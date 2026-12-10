@@ -382,8 +382,8 @@ final class SSHHostAdapter: HostAdapter {
         }
         let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
         let token = SSHHostServiceDeviceToken(
-            host: host.id, store: environment.hostService.tokens, pairing: SSHHostServicePairing(execute: execute),
-            deviceName: environment.hostService.deviceName)
+            host: host.id, connection: host.currentConnectionID, store: environment.hostService.tokens,
+            pairing: SSHHostServicePairing(execute: execute), deviceName: environment.hostService.deviceName)
         let connection = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() },
             appVersion: environment.hostService.appVersion)

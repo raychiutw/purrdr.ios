@@ -81,11 +81,25 @@ public struct PendingHostMerge: Equatable, Sendable {
     /// 新加、合併後會消失的主機。
     public var addedID: UUID
     public var addedName: String
+    /// 身分驗證的結果(ADR-0034):`.unverifiable` 時畫面要白話說明「沒辦法確認是不是同一台主機」並由使用者明確確認。
+    public var identity: HostMerge.Identity
 
-    public init(keptID: UUID, keptName: String, addedID: UUID, addedName: String) {
+    public init(keptID: UUID, keptName: String, addedID: UUID, addedName: String, identity: HostMerge.Identity = .matched) {
         self.keptID = keptID
         self.keptName = keptName
         self.addedID = addedID
+        self.addedName = addedName
+        self.identity = identity
+    }
+}
+
+/// 加為連線方式被身分驗證擋下(兩邊的身分釘選不同,可能不是同一台主機):畫面警告,兩筆主機都保留(ADR-0034)。
+public struct BlockedHostMerge: Equatable, Sendable {
+    public var keptName: String
+    public var addedName: String
+
+    public init(keptName: String, addedName: String) {
+        self.keptName = keptName
         self.addedName = addedName
     }
 }
@@ -661,7 +675,7 @@ public final class HostsModel {
     /// 撤銷是使用者在主機上的決定,所以只由明確的按鈕觸發,不自動重換。
     public func resetHostServicePairing(for id: UUID) {
         guard let host = hosts.first(where: { $0.id == id }), host.ssh != nil else { return }
-        try? hostService.tokens.setDeviceToken(nil, for: id)
+        try? hostService.tokens.setDeviceToken(nil, for: host)
     }
 
     /// 這台舊主機要不要自動跳出更新詢問(#779):只問一次,之後使用者從主機首頁自行再開。
@@ -1016,10 +1030,22 @@ public final class HostsModel {
         }
         // 刪配對要再連一次主機：祕密刪掉前先讀出來，給刪配對用的連線。
         let secret = try? credentials.secrets.secret(for: id)
-        let deviceToken = try? hostService.tokens.deviceToken(for: id)
+        let deviceToken = removed.flatMap { try? hostService.tokens.deviceToken(for: $0) } ?? (try? hostService.tokens.deviceToken(for: id))
+        // 其他組連線方式各自有權杖(#1268):清掉,HTTPS 的不等待地請主機撤銷(目前使用那組由 adapter 收尾)。
+        var otherTokens: [(address: HostServiceAddress, token: String)] = []
+        if let removed {
+            for entry in removed.connections where entry.id != removed.currentConnectionID {
+                guard let token = try? hostService.tokens.deviceToken(for: id, connection: entry.id) else { continue }
+                if cleansUpHost, let address = entry.connection.hostService { otherTokens.append((address, token)) }
+            }
+            for entry in removed.connections where entry.id != removed.currentConnectionID {
+                try hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id)
+            }
+        }
         try credentials.secrets.setSecret(nil, for: id)
-        try hostService.tokens.setDeviceToken(nil, for: id)
+        try hostService.tokens.setDeviceToken(nil, for: id, connection: removed?.currentConnectionID ?? .legacy(for: id))
         try store.delete(id)
+        for other in otherTokens { hostService.revokeWithoutWaiting(other.token, at: other.address) }
         // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572);其餘由該連線方式的 adapter 收尾。
         if cleansUpHost, let removed, !removed.needsReconfirmation {
             let cleanUp = adapter(for: removed).cleanUpAfterRemoval(
@@ -1054,14 +1080,17 @@ public final class HostsModel {
 
     // MARK: - 同一台主機合併(#780、ADR-0018 主機 ID)
 
-    /// 合併後沒能撤銷被併入 SSH 主機的裝置權杖的留下主機(#887):它的「已配對裝置」可能多一筆沒人用的,畫面標出來讓使用者自己撤銷。只在這次執行期間記著。
+    /// 沒能撤銷的舊裝置權杖留在這台主機的「已配對裝置」裡的主機(#887):畫面標出來讓使用者自己撤銷。只在這次執行期間記著。
+    /// 加為連線方式不再撤銷任何權杖(ADR-0034),所以合併不會設它;之後刪除連線方式撤銷失敗時才用。
     public private(set) var possibleOrphanDevices: Set<UUID> = []
 
     /// 使用者在那台主機的已配對裝置撤銷了任何一筆:提示的使命完成。
     public func acknowledgePossibleOrphan(on id: UUID) { possibleOrphanDevices.remove(id) }
 
-    /// 測試接點:取代預設的「臨時連線列出、留下主機撤銷」。參數是被併入的主機設定、祕密、它的裝置權杖與留下主機 id。
-    package var retiredTokenRevoker: (@MainActor (HostConfiguration, HostSecret?, String, UUID) async -> RetiredDeviceRevocation.Outcome)?
+    /// 加為連線方式被身分驗證擋下時的警告;使用者看過後清掉。
+    public private(set) var blockedMerge: BlockedHostMerge?
+
+    public func dismissBlockedMerge() { blockedMerge = nil }
 
     /// 使用者看過「公鑰還留在主機上」的提示。
     public func dismissDeviceKeyLeftBehind() { deviceKeyLeftBehind = nil }
@@ -1073,7 +1102,19 @@ public final class HostsModel {
         try store.save(host)
         hosts = (try? sortedHosts()) ?? hosts
         guard pendingMerge == nil, let kept = HostMerge.candidate(for: host, among: hosts) else { return }
-        pendingMerge = PendingHostMerge(keptID: kept.id, keptName: kept.name, addedID: host.id, addedName: host.name)
+        let identity = HostMerge.identity(existing: kept, added: host)
+        guard identity != .mismatch else {
+            blockAddition(of: host, to: kept)
+            return
+        }
+        pendingMerge = PendingHostMerge(keptID: kept.id, keptName: kept.name, addedID: host.id, addedName: host.name, identity: identity)
+    }
+
+    /// 兩邊的主機身分釘選不同:不加為連線方式,警告使用者,被加的那筆留成獨立主機、之後不再問(ADR-0034)。
+    private func blockAddition(of added: HostConfiguration, to kept: HostConfiguration) {
+        blockedMerge = BlockedHostMerge(keptName: kept.name, addedName: added.name)
+        try? store.save(HostMerge.declined(added))
+        hosts = (try? sortedHosts()) ?? hosts
     }
 
     /// 向還不知道主機 ID 的主機讀它(經主機服務;連不上或舊版主機沒有就略過)。
@@ -1086,33 +1127,30 @@ public final class HostsModel {
         }
     }
 
-    /// 使用者確認合併:新加的主機併進既有主機，祕密、裝置權杖、推播配對與圖示歸到既有主機(既有主機自己有的不蓋掉)，再刪掉新加的。
+    /// 使用者確認加為連線方式:新加那筆主機的連線方式附進既有主機(兩組都保留、各自的裝置權杖),祕密、推播配對與圖示歸到既有主機(既有主機自己有的不蓋掉),再刪掉新加那筆。
+    /// 不撤銷任何裝置權杖(ADR-0034);權杖先複製到新鍵並讀回確認,任一步失敗就整個中止、兩筆主機與權杖都原樣保留,可重試。
     public func confirmPendingMerge() async throws {
         guard let pending = pendingMerge else { return }
         pendingMerge = nil
         guard let kept = hosts.first(where: { $0.id == pending.keptID }), let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
-        let merged = HostMerge.merged(kept, with: added)
-        // 兩台都有裝置權杖時被併入那台的不會搬過去:撤銷它,主機上才不會留一筆沒人用的已配對裝置(B9)。
-        let leftoverToken = (try? hostService.tokens.deviceToken(for: kept.id)) != nil ? (try? hostService.tokens.deviceToken(for: added.id)) : nil
+        // 確認時再驗一次:釘選可能在詢問之後才記下。
+        guard HostMerge.identity(existing: kept, added: added) != .mismatch else {
+            blockAddition(of: added, to: kept)
+            return
+        }
+        let result = HostMerge.adding(added, to: kept)
         // 兩台都有推播配對時留下的保留自己的,被併入那組只在後台撤銷(失敗進待撤銷清單重送;#887)。
-        if let push = pushService, push.store.keyHash(forHost: kept.id.uuidString) != nil,
-            push.store.keyHash(forHost: added.id.uuidString) != nil
-        {
-            push.forget(hostID: added.id.uuidString, installer: nil)
+        let bothPaired =
+            pushService.map {
+                $0.store.keyHash(forHost: kept.id.uuidString) != nil && $0.store.keyHash(forHost: added.id.uuidString) != nil
+            } ?? false
+        // 先複製所有權杖並確認(舊鍵這時還在,失敗可重試);舊鍵之後隨 `remove(added.id)` 一併清掉。
+        for (from, to) in result.connectionIDMap {
+            try hostService.tokens.copyDeviceToken(from: (added.id, from), to: (kept.id, to))
         }
-        // SSH 主機沒有位址可直接撤銷:留到合併完成後經臨時連線找出它的 device_id,由留下的主機撤銷(#887)。
-        let retiredSecret = try? credentials.secrets.secret(for: added.id)
-        let retiredAdapter = adapter(for: added)
         try moveSettings(from: added.id, to: kept.id)
-        var sshLeftoverToken: String?
-        if let leftoverToken {
-            if let address = added.hostService {
-                hostService.revokeWithoutWaiting(leftoverToken, at: address)
-            } else if added.ssh != nil {
-                sshLeftoverToken = leftoverToken
-            }
-        }
-        try store.save(merged.host)
+        try store.save(result.host)
+        if bothPaired, let push = pushService { push.forget(hostID: added.id.uuidString, installer: nil) }
         hosts = (try? sortedHosts()) ?? hosts
         dropChannel(of: kept.id)
         members[.host(kept.id)] = nil
@@ -1120,30 +1158,6 @@ public final class HostsModel {
         try await remove(added.id, cleansUpHost: false)
         changeRecorder?.hostSaved(kept.id)
         changeRecorder?.hostDeleted(added.id)
-        if let sshLeftoverToken {
-            revokeRetiredSSHToken(added, secret: retiredSecret, token: sshLeftoverToken, adapter: retiredAdapter, keptID: kept.id)
-        }
-    }
-
-    /// 不等待地撤銷被併入 SSH 主機的裝置權杖;沒能撤銷時標出留下主機可能有孤兒裝置(#887)。合併本身不受影響。
-    private func revokeRetiredSSHToken(
-        _ added: HostConfiguration, secret: HostSecret?, token: String, adapter: any HostAdapter, keptID: UUID
-    ) {
-        Task { [weak self] in
-            guard let self else { return }
-            let outcome: RetiredDeviceRevocation.Outcome
-            if let override = retiredTokenRevoker {
-                outcome = await override(added, secret, token, keptID)
-            } else if let retired = adapter.temporaryPairedDevices(for: added, secret: secret, deviceToken: token),
-                let kept = hostStatusConnection(for: keptID) as? any PairedDevicesManaging
-            {
-                outcome = await RetiredDeviceRevocation.run(retired: retired.devices, kept: kept)
-                await retired.close()
-            } else {
-                outcome = .failed
-            }
-            if outcome == .failed { possibleOrphanDevices.insert(keptID) }
-        }
     }
 
     /// 使用者選擇不合併(例如複製的虛擬機):兩台都留著，新加的標記為不再詢問。
@@ -1155,14 +1169,10 @@ public final class HostsModel {
         hosts = (try? sortedHosts()) ?? hosts
     }
 
-    /// 把被併入主機的祕密、裝置權杖、推播配對、圖示與寫入同意搬到留下的主機;留下的主機已有的不蓋掉。
+    /// 把被併入主機的祕密、推播配對、圖示與寫入同意搬到留下的主機;留下的主機已有的不蓋掉。
     private func moveSettings(from retiredID: UUID, to keptID: UUID) throws {
         if try credentials.secrets.secret(for: keptID) == nil, let secret = try credentials.secrets.secret(for: retiredID) {
             try credentials.secrets.setSecret(secret, for: keptID)
-        }
-        if try hostService.tokens.deviceToken(for: keptID) == nil, let token = try hostService.tokens.deviceToken(for: retiredID) {
-            try hostService.tokens.setDeviceToken(token, for: keptID)
-            try hostService.tokens.setDeviceToken(nil, for: retiredID)
         }
         if let store = pushService?.store, let keyHash = store.keyHash(forHost: retiredID.uuidString),
             store.keyHash(forHost: keptID.uuidString) == nil
@@ -1402,7 +1412,7 @@ public final class HostsModel {
     private func refreshPairing() {
         let tokens = hostService.tokens
         for host in hosts {
-            let unpaired = adapter(for: host).traits.usesHostService && (try? tokens.deviceToken(for: host.id)) == nil
+            let unpaired = adapter(for: host).traits.usesHostService && (try? tokens.deviceToken(for: host)) == nil
             ensureState(for: host.id).setPaired(!unpaired)
         }
     }

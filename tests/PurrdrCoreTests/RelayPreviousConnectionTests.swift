@@ -91,22 +91,17 @@ struct RelayPreviousConnectionTests {
         #expect(host.alternateConnections.isEmpty)
     }
 
-    @Test("合併:既有的是中繼、併入的是其他連線方式,併入的設定記成先前連線;既有的不是中繼時照舊不記")
-    func mergeRecordsAddedConnectionOnRelayHost() {
+    @Test("加為連線方式:既有的是中繼主機時,併入的連線成為第二組,不再記成先前連線")
+    func addingOnRelayHostAppendsConnection() {
         var relayHost = Self.https().switchingConnection(to: Self.relay)
         relayHost.alternateConnections = []
         relayHost.hostServiceID = "id1"
         var added = Self.tailscale()
         added.hostServiceID = "id1"
 
-        let merged = HostMerge.merged(relayHost, with: added).host
+        let merged = HostMerge.adding(added, to: relayHost).host
         #expect(merged.connectionMethod == .relay)
-        #expect(merged.previousConnection(.tailscaleSSH) == added.connection)
-
-        var plain = Self.tailscale()
-        plain.hostServiceID = "id1"
-        var addedHTTPS = Self.https()
-        addedHTTPS.hostServiceID = "id1"
-        #expect(HostMerge.merged(plain, with: addedHTTPS).host.alternateConnections.isEmpty)
+        #expect(merged.connections.map(\.connection.method) == [.relay, .tailscaleSSH])
+        #expect(merged.alternateConnections.isEmpty)
     }
 }

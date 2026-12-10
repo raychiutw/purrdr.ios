@@ -65,7 +65,8 @@ public struct HostServiceAccess {
     func connection(for host: HostConfiguration, address: HostServiceAddress) -> any HostConnection {
         let tokens = tokens
         let id = host.id
-        return makeConnection(address) { try tokens.deviceToken(for: id) }
+        let connectionID = host.currentConnectionID
+        return makeConnection(address) { try tokens.deviceToken(for: id, connection: connectionID) }
     }
 
     /// 已存的中繼主機的連線:同一份主機服務協定與裝置權杖,傳輸換成中繼(#979)。
@@ -74,7 +75,8 @@ public struct HostServiceAccess {
         guard let makeRelayConnection else { return FailingHostConnection(error: HostServiceError.unsupported("relay")) }
         let tokens = tokens
         let id = host.id
-        return makeRelayConnection(relay) { try tokens.deviceToken(for: id) }
+        let connectionID = host.currentConnectionID
+        return makeRelayConnection(relay) { try tokens.deviceToken(for: id, connection: connectionID) }
     }
 }
 
@@ -200,7 +202,9 @@ private struct DeferredRelayTickets: RelayTicketProviding {
     }
 }
 
-/// 裝置權杖存 Keychain:每台主機一個 generic password 項目，與主機設定、SSH 祕密分開。
+/// 裝置權杖存 Keychain:每台主機每組連線方式一個 generic password 項目(#1268),與主機設定、SSH 祕密分開。
+/// 舊式識別(`ConnectionID.legacy`,每台主機的第一組)的 account 仍是主機 id,所以 0.59 以前存的項目不必搬、舊版 app 照讀;
+/// 其他組的 account 是 `<主機 id>:<連線識別>`。
 /// 可存取等級「解鎖時、僅此裝置」,不經 iCloud 同步(GLOSSARY「裝置權杖」)。
 public struct KeychainDeviceTokenStore: DeviceTokenStore {
     private let keychain: any KeychainAPI
@@ -211,8 +215,8 @@ public struct KeychainDeviceTokenStore: DeviceTokenStore {
         self.service = service
     }
 
-    public func deviceToken(for host: UUID) throws -> String? {
-        var query = itemQuery(host)
+    public func deviceToken(for host: UUID, connection: ConnectionID) throws -> String? {
+        var query = itemQuery(host, connection)
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         query[kSecReturnData as String] = true
         let (status, result) = keychain.copyMatching(query)
@@ -221,32 +225,33 @@ public struct KeychainDeviceTokenStore: DeviceTokenStore {
         return String(decoding: data, as: UTF8.self)
     }
 
-    public func setDeviceToken(_ token: String?, for host: UUID) throws {
+    public func setDeviceToken(_ token: String?, for host: UUID, connection: ConnectionID) throws {
         guard let token else {
-            let status = keychain.delete(itemQuery(host))
+            let status = keychain.delete(itemQuery(host, connection))
             guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
             return
         }
         let data = Data(token.utf8)
-        var attributes = itemQuery(host)
+        var attributes = itemQuery(host, connection)
         attributes[kSecValueData as String] = data
         // 可存取等級只能在新增項目時設定。
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         attributes[kSecAttrLabel as String] = "Purrdr device token"
         let status = keychain.add(attributes)
         if status == errSecDuplicateItem {
-            let updated = keychain.update(itemQuery(host), [kSecValueData as String: data])
+            let updated = keychain.update(itemQuery(host, connection), [kSecValueData as String: data])
             guard updated == errSecSuccess else { throw KeychainError(status: updated) }
             return
         }
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
-    private func itemQuery(_ host: UUID) -> [String: Any] {
-        [
+    private func itemQuery(_ host: UUID, _ connection: ConnectionID) -> [String: Any] {
+        let account = connection == .legacy(for: host) ? host.uuidString : "\(host.uuidString):\(connection.rawValue.uuidString)"
+        return [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: host.uuidString,
+            kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: false,
             kSecUseDataProtectionKeychain as String: true,
         ]

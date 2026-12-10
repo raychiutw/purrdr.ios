@@ -56,37 +56,80 @@ struct HostMergeTests {
         #expect(HostMerge.candidate(for: Self.httpsHost(), among: [kept]) == nil)
     }
 
-    @Test("合併後保留原主機的身分、設定與連線方式,不記備用連線")
-    func mergedKeepsExistingAndRecordsNoAlternates() {
+    @Test("加為連線方式:保留原主機的身分與設定,被加的連線附成第二組、兩組都在")
+    func addingKeepsBothConnections() {
         let existing = Self.sshHost(agents: [AgentID(herdrName: "claude")])
         let added = Self.httpsHost()
 
-        let result = HostMerge.merged(existing, with: added)
+        let result = HostMerge.adding(added, to: existing)
 
         #expect(result.host.id == existing.id)
         #expect(result.host.name == "Studio Mac")
         #expect(result.host.enabledAgents == [AgentID(herdrName: "claude")])
-        #expect(result.host.connection == existing.connection)
-        #expect(result.host.connectionMethod == .openSSH)
+        #expect(result.host.connection == existing.connection)  // 目前使用不變
+        #expect(result.host.connections.map(\.connection) == [existing.connection, added.connection])
         #expect(result.host.alternateConnections.isEmpty)
         #expect(result.retiredID == added.id)
+        #expect(result.addedConnectionID == result.host.connections[1].id)
+        #expect(result.addedConnectionID == ConnectionID.legacy(for: added.id))
         #expect(result.host.hostServiceID == Self.sharedHostID)
     }
 
-    @Test("合併保留身分釘選:既有的優先,既有沒有才沿用被併入的")
-    func mergedKeepsHostIdentityPin() throws {
-        let pinA = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
-        let pinB = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
-        var added = Self.httpsHost()
-        added.hostIdentityPin = pinB
-
-        #expect(HostMerge.merged(Self.sshHost(), with: added).host.hostIdentityPin == pinB)
-
+    @Test("身分驗證:兩邊都有身分釘選且相同才算比對通過")
+    func identityMatched() {
+        let pin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
         var existing = Self.sshHost()
-        existing.hostIdentityPin = pinA
-        #expect(HostMerge.merged(existing, with: added).host.hostIdentityPin == pinA)
+        existing.hostIdentityPin = pin
+        var added = Self.httpsHost()
+        added.hostIdentityPin = pin
+        #expect(HostMerge.identity(existing: existing, added: added) == .matched)
+    }
 
-        #expect(HostMerge.merged(Self.sshHost(), with: Self.httpsHost()).host.hostIdentityPin == nil)
+    @Test("身分驗證:兩邊都有身分釘選卻不同,一律不符(擋下)")
+    func identityMismatch() {
+        var existing = Self.sshHost()
+        existing.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        var added = Self.httpsHost()
+        added.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
+        #expect(HostMerge.identity(existing: existing, added: added) == .mismatch)
+    }
+
+    @Test("身分驗證:中繼的 Noise 公鑰兩邊都有時也要比對")
+    func relayKeysAreCompared() throws {
+        func relayHost(_ key: Character) -> HostConfiguration {
+            var host = HostConfiguration(
+                name: "R", connection: .relay(RelayAddress(keyHash: String(repeating: "a", count: 64), hostPublicKey: String(repeating: key, count: 64))!))
+            host.hostServiceID = Self.sharedHostID
+            return host
+        }
+        #expect(HostMerge.identity(existing: relayHost("b"), added: relayHost("b")) == .matched)
+        #expect(HostMerge.identity(existing: relayHost("b"), added: relayHost("c")) == .mismatch)
+    }
+
+    @Test("身分驗證:新組沒有可比對的釘選(例如舊版主機服務不出示身分),要使用者明確確認")
+    func identityUnverifiable() {
+        var existing = Self.sshHost()
+        existing.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        #expect(HostMerge.identity(existing: existing, added: Self.httpsHost()) == .unverifiable)
+        #expect(HostMerge.identity(existing: Self.sshHost(), added: Self.httpsHost()) == .unverifiable)
+    }
+
+    @Test("身分驗證:SSH host key 與主機服務身分是不同的金鑰,不互相比對")
+    func sshHostKeyIsNotComparedWithServiceIdentity() {
+        var existing = Self.sshHost()
+        var settings = existing.ssh!
+        settings.hostKeyPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 9, count: 32))
+        existing.connection = .openSSH(settings, authentication: .password)
+        var added = Self.httpsHost()
+        added.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        #expect(HostMerge.identity(existing: existing, added: added) == .unverifiable)
+    }
+
+    @Test("加為連線方式不帶走被加那台的身分釘選(釘選屬於那一組,不跨組沿用)")
+    func addingDoesNotAdoptPin() {
+        var added = Self.httpsHost()
+        added.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
+        #expect(HostMerge.adding(added, to: Self.sshHost()).host.hostIdentityPin == nil)
     }
 
     @Test("舊版存的備用連線欄位原樣保留(讀回、寫出不變)")
@@ -100,9 +143,9 @@ struct HostMergeTests {
         #expect(decoded.alternateConnections.map(\.method) == [.https])
     }
 
-    @Test("合併後存檔再讀回來")
+    @Test("加為連線方式後存檔再讀回來")
     func mergedSurvivesCodableRoundTrip() throws {
-        let merged = HostMerge.merged(Self.sshHost(), with: Self.httpsHost()).host
+        let merged = HostMerge.adding(Self.httpsHost(), to: Self.sshHost()).host
 
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(merged))
 

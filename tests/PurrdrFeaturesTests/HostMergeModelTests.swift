@@ -71,10 +71,13 @@ struct HostMergeModelTests {
         try model.learnHostServiceID(Self.sharedHostID, for: https.id)
 
         #expect(model.hosts.count == 2)
-        #expect(model.pendingMerge == PendingHostMerge(keptID: ssh.id, keptName: "Studio Mac", addedID: https.id, addedName: https.name))
+        #expect(
+            model.pendingMerge
+                == PendingHostMerge(
+                    keptID: ssh.id, keptName: "Studio Mac", addedID: https.id, addedName: https.name, identity: .unverifiable))
     }
 
-    @Test("確認合併:保留既有連線方式、不記備用連線、被併入的主機刪除、同步收到刪除")
+    @Test("確認加為連線方式:目前使用不變、被加的成為第二組、單獨的那筆主機刪除、同步收到刪除")
     func confirmMergesAndDeletesRetiredHost() async throws {
         let model = makeModel(hosts: [ssh, https])
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
@@ -86,6 +89,7 @@ struct HostMergeModelTests {
         #expect(model.hosts.count == 1)
         #expect(store.hosts.map(\.id) == [ssh.id])
         #expect(kept.connectionMethod == .openSSH)
+        #expect(kept.connections.map(\.connection.method) == [.openSSH, .https])
         #expect(kept.alternateConnections.isEmpty)
         #expect(kept.enabledAgents == [Self.claude])
         #expect(model.pendingMerge == nil)
@@ -93,8 +97,8 @@ struct HostMergeModelTests {
         #expect(recorder.saved.contains(ssh.id))
     }
 
-    @Test("兩台都有裝置權杖時,被併入主機的權杖要撤銷,不在主機上留下沒人用的已配對裝置(B9)")
-    func retiredDeviceTokenIsRevokedWhenKeptHostHasItsOwn() async throws {
+    @Test("兩台都有裝置權杖時兩把都保留、不撤銷(ADR-0034):各自存在自己那組連線的鍵下")
+    func bothTokensKeptAndNothingRevoked() async throws {
         try tokens.setDeviceToken("kept-token", for: ssh.id)
         try tokens.setDeviceToken("retired-token", for: https.id)
         let model = makeModel(hosts: [ssh, https])
@@ -102,14 +106,72 @@ struct HostMergeModelTests {
         try model.learnHostServiceID(Self.sharedHostID, for: https.id)
 
         try await model.confirmPendingMerge()
+        try await Task.sleep(for: .milliseconds(100))
 
-        await pollWhile(interval: .milliseconds(20)) { http.requests.isEmpty }
-        #expect(try tokens.deviceToken(for: ssh.id) == "kept-token")
-        #expect(http.requests.map(\.bearerToken) == ["retired-token"], "被併入主機的權杖沒有撤銷")
-        #expect(http.requests.first?.url.path() == "/v1/revoke")
+        let kept = try #require(model.hosts.first)
+        let httpsConnection = try #require(kept.connections.first { $0.connection.method == .https })
+        #expect(try tokens.deviceToken(for: kept) == "kept-token")
+        #expect(try tokens.deviceToken(for: ssh.id, connection: httpsConnection.id) == "retired-token")
+        #expect(try tokens.deviceToken(for: https.id) == nil, "舊鍵要在搬到新鍵後才刪")
+        #expect(http.requests.isEmpty, "不可撤銷任何權杖")
+        #expect(model.possibleOrphanDevices.isEmpty)
     }
 
-    @Test("確認合併後祕密、裝置權杖、推播配對與圖示都歸到留下的主機，不遺失")
+    @Test("權杖搬不過去(寫入失敗)就不刪舊鍵、被加的主機保留,可重試")
+    func tokenMoveFailureLosesNothing() async throws {
+        let flaky = FlakyHostTokenStore()
+        try flaky.inner.setDeviceToken("retired-token", for: https.id)
+        store.hosts = [ssh, https]
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets),
+            hostService: HostServiceAccess(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
+        model.load()
+        try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
+        try model.learnHostServiceID(Self.sharedHostID, for: https.id)
+        flaky.failSet = true
+
+        await #expect(throws: (any Error).self) { try await model.confirmPendingMerge() }
+
+        #expect(try flaky.inner.deviceToken(for: https.id) == "retired-token")
+        #expect(model.hosts.count == 2, "搬不過去時兩筆主機都留著")
+        #expect(Set(store.hosts.map(\.id)) == Set([ssh.id, https.id]))
+    }
+
+    @Test("兩邊身分釘選不同:擋下、不加為連線方式,並白話警告;被加的主機保留成獨立主機")
+    func identityMismatchBlocks() throws {
+        var pinnedSSH = ssh
+        pinnedSSH.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        var pinnedHTTPS = https
+        pinnedHTTPS.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
+        let model = makeModel(hosts: [pinnedSSH, pinnedHTTPS])
+
+        try model.learnHostServiceID(Self.sharedHostID, for: pinnedSSH.id)
+        try model.learnHostServiceID(Self.sharedHostID, for: pinnedHTTPS.id)
+
+        #expect(model.pendingMerge == nil)
+        #expect(model.blockedMerge == BlockedHostMerge(keptName: "Studio Mac", addedName: https.name))
+        #expect(model.hosts.count == 2)
+        model.dismissBlockedMerge()
+        #expect(model.blockedMerge == nil)
+    }
+
+    @Test("兩邊身分釘選相同:通過,不需要額外確認")
+    func identityMatchAsksNormally() throws {
+        let pin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        var pinnedSSH = ssh
+        pinnedSSH.hostIdentityPin = pin
+        var pinnedHTTPS = https
+        pinnedHTTPS.hostIdentityPin = pin
+        let model = makeModel(hosts: [pinnedSSH, pinnedHTTPS])
+
+        try model.learnHostServiceID(Self.sharedHostID, for: pinnedSSH.id)
+        try model.learnHostServiceID(Self.sharedHostID, for: pinnedHTTPS.id)
+
+        #expect(model.pendingMerge?.identity == .matched)
+        #expect(model.blockedMerge == nil)
+    }
+
+    @Test("確認加為連線方式後祕密、裝置權杖、推播配對與圖示都歸到留下的主機，不遺失")
     func confirmMovesSecretsTokenPushAndIcon() async throws {
         pairings.setKeyHash("hash-https", forHost: https.id.uuidString)
         pairings.setRegisteredToken("apns-token", forKeyHash: "hash-https")
@@ -124,7 +186,8 @@ struct HostMergeModelTests {
         try await model.confirmPendingMerge()
 
         #expect(try secrets.secret(for: ssh.id) == .password("hunter2"))
-        #expect(try tokens.deviceToken(for: ssh.id) == "device-token")
+        let httpsConnection = try #require(model.hosts.first?.connections.first { $0.connection.method == .https })
+        #expect(try tokens.deviceToken(for: ssh.id, connection: httpsConnection.id) == "device-token")
         #expect(try tokens.deviceToken(for: https.id) == nil)
         #expect(pairings.keyHash(forHost: ssh.id.uuidString) == "hash-https")
         #expect(pairings.keyHash(forHost: https.id.uuidString) == nil)
@@ -221,5 +284,21 @@ struct HostMergeModelTests {
         try await waitUntil { await model.pendingMerge != nil }
         #expect(model.pendingMerge?.keptID == known.id)
         #expect(model.pendingMerge?.addedID == https.id)
+    }
+}
+
+/// 可注入寫入失敗的權杖庫,給遷移失敗的測試。
+final class FlakyHostTokenStore: DeviceTokenStore, @unchecked Sendable {
+    struct Failure: Error {}
+    let inner = InMemoryDeviceTokenStore()
+    var failSet = false
+
+    func deviceToken(for host: UUID, connection: ConnectionID) throws -> String? {
+        try inner.deviceToken(for: host, connection: connection)
+    }
+
+    func setDeviceToken(_ token: String?, for host: UUID, connection: ConnectionID) throws {
+        if token != nil, failSet { throw Failure() }
+        try inner.setDeviceToken(token, for: host, connection: connection)
     }
 }
