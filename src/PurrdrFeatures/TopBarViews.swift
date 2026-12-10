@@ -124,7 +124,7 @@ private struct TopBarSearchModifier: ViewModifier {
     }
 }
 
-/// 電腦圖示:系統選單按鈕。已篩選某台主機時圖示右上角有小圓點(VoiceOver 念主機名,圓點不讀)。
+/// 電腦圖示:系統選單按鈕。已篩選某台主機時圖示右上角有小圓點(VoiceOver 念主機名,圓點不讀);聊天 tab 是篩選圖示,篩選中為實心、沒有小圓點(#1255)。
 private struct TopBarHostScopeMenu: View {
     let content: TopBarContent
     let menu: AnyView
@@ -133,9 +133,9 @@ private struct TopBarHostScopeMenu: View {
         Menu {
             menu
         } label: {
-            Image(systemName: "desktopcomputer")
+            Image(systemName: content.hostScope.symbolName(for: content.tab))
                 .overlay(alignment: .topTrailing) {
-                    if content.hostScope.showsDot {
+                    if content.hostScope.showsDot(for: content.tab) {
                         // 系統符號當小圓點(隨字級縮放,不寫死直徑,#615)。
                         Image(systemName: "circle.fill")
                             .font(.caption2)

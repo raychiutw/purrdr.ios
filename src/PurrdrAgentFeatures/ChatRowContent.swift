@@ -4,13 +4,13 @@ import PurrdrCore
 /// 聊天列(#502,設計稿 A 寬鬆版)的內容:純值,不含版面。列 view(`ChatRowView`)只負責把它畫出來。
 ///
 /// 每列統一的兩行主資訊加預覽(#505):第一行 Tab 名稱(沒有名稱時是「Tab N」),
-/// 第二行 session 標題(與第一行相同或沒有就省略;「離開期間」小標籤放這一行開頭),第三行預覽;右欄是時間與用量環。
+/// 第二行 session 標題(與第一行相同或沒有就省略;「離開期間」小標籤放這一行開頭),第三行預覽;右欄是狀態文字或時間(#1255 起沒有用量環)。
 public struct ChatRowContent: Equatable, Sendable {
     public enum Line: Equatable, Sendable {
         /// 第一行:Tab 名稱(17pt Semibold);沒有 Tab 的 pane 是它的內容標題。
         case title(String)
         /// 第二行(單一列表,#1224):「主機 · Workspace · Agent 短名」(縮寫規則在 `ChatRowLabels`)。
-        case location(String)
+        case location(ChatRowLocation)
         /// 開頭是「離開期間」小標籤(有才有),後面是 session 標題(次要色)。
         case detail(awayBadge: String?, sessionTitle: String?)
         /// 第三行:預覽(次要色)。
@@ -29,8 +29,11 @@ public struct ChatRowContent: Equatable, Sendable {
     public var time: AgentRow.Time?
     /// 右欄的狀態文字(Agent 的列才有;終端機沒有)。
     public var statusText: String?
-    /// 用量環的 context 百分比。
-    public var contextPercent: Int?
+    /// 狀態文字的色調(#1255)。
+    public enum StatusTone: Equatable, Sendable { case needsYou, working, neutral }
+    public var statusTone: StatusTone = .neutral
+    /// 右欄顯示狀態文字(需要你、工作中;沒有時間時其餘狀態也顯示)而不是時間(#1255)。
+    public var showsStatusText: Bool { statusText != nil && (statusTone != .neutral || time == nil) }
     /// 已釘選(#1226):標題後顯示釘選圖示,VoiceOver 念「已釘選」。
     public var isPinned = false
 
@@ -41,6 +44,11 @@ public struct ChatRowContent: Equatable, Sendable {
             avatar = .agent(kind: kind)
             statusDot = status.statusDot
             statusText = String(localized: status.title)
+            statusTone = switch status {
+            case .blocked: .needsYou
+            case .working: .working
+            case .done, .idle, .unknown: .neutral
+            }
         case .terminal:
             avatar = .terminal
             statusDot = tab.shellActivity.map(Self.dot(for:))
@@ -49,9 +57,12 @@ public struct ChatRowContent: Equatable, Sendable {
         let second = first == tab.contentTitle ? nil : tab.contentTitle
         var lines: [Line] = [.title(first)]
         if let hostName = tab.hostName, let workspace = tab.workspace {
-            // 單一列表(#1224、ADR-0032):兩行式——Tab 名稱與位置。session 標題、預覽與「離開期間」標籤不在列上(預覽在聊天內看)。
-            let agent: AgentID? = if case .agent(let kind, _) = tab.avatar { AgentID(herdrName: kind) } else { nil }
-            lines.append(.location(ChatRowLabels.location(hostName: hostName, workspace: workspace, agent: agent)))
+            // 單一列表(#1224、ADR-0032;#1255 起三行):Tab 名稱、主機 · Workspace(沒有 Agent 短名)、預覽。
+            // session 標題與「離開期間」標籤不在列上。
+            lines.append(.location(ChatRowLocation(hostName: hostName, workspace: workspace)))
+            if let agent = tab.agent, let text = Self.previewText(agent.preview) {
+                lines.append(.preview(text))
+            }
         } else {
             let badge = tab.agent.flatMap { $0.isAway ? Self.awayBadgeText(turns: $0.awayTurns) : nil }
             if badge != nil || second != nil {
@@ -63,7 +74,6 @@ public struct ChatRowContent: Equatable, Sendable {
         }
         self.lines = lines
         time = tab.agent?.time
-        contextPercent = tab.agent?.progress?.contextPercent
     }
 
     /// 終端機列的圓點(#1011):沿用 Agent 的工作中(主色實心)與閒置(中性空心)。

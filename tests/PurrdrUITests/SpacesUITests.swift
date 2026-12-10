@@ -12,7 +12,7 @@ final class SpacesUITests: XCTestCase {
         XCTContext.runActivity(named: name) { _ in body() }
     }
 
-    /// 單一列表(#1224):AX5 字級下兩行式的列不截斷——列比預設字級高(折行而不是截成一行),朗讀句仍有完整主機與 Workspace。
+    /// 單一列表(#1224、#1255 三行):AX5 字級下三行式的列不截斷——列比預設字級高(折行而不是截成一行),朗讀句仍有完整主機與 Workspace。
     @MainActor
     func testRowGrowsInsteadOfTruncatingAtAX5() {
         let normal = XCUIApplication.launchUITesting()

@@ -45,13 +45,12 @@ struct ChatRowContentTests {
         #expect(ChatRowContent(tab: tab).statusDot == AgentStatus.working.statusDot)
     }
 
-    @Test("第一行 Tab 名稱、第二行 session 標題、第三行預覽;右欄是時間與用量")
+    @Test("沒有位置資訊的列:第一行 Tab 名稱、第二行 session 標題、第三行預覽;右欄是時間(沒有用量環,#1255)")
     func threeLines() {
         let content = ChatRowContent(tab: Self.tab(agent: Self.agent(percent: 64)))
 
         #expect(content.lines == [.title("Tab 2"), .detail(awayBadge: nil, sessionTitle: "CSV 匯出"), .preview("好,已經改好了")])
         #expect(content.time == .now)
-        #expect(content.contextPercent == 64)
     }
 
     @Test("改過名的 Tab 與沒改名的版面一致:名稱(或編號)在上、session 標題在下")
@@ -98,7 +97,6 @@ struct ChatRowContentTests {
 
         #expect(content.lines == [.title("Tab 2")])
         #expect(content.time == nil)
-        #expect(content.contextPercent == nil)
     }
 
     @Test("預覽:需要你、自己送出的、一般訊息")

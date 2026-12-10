@@ -176,7 +176,7 @@ struct AgentKindAvatar: View {
         switch size {
         case .compact: .caption2.bold()
         case .regular: .subheadline.bold()
-        case .row: .headline.bold()
+        case .row: .subheadline.bold()
         }
     }
 }

@@ -84,7 +84,7 @@ struct AvatarStatusDotView: View {
 
 /// 只有終端機的 Tab:中性底色的終端機符號，大小與 Agent 種類頭像相同。
 private struct TerminalAvatar: View {
-    @ScaledMetric(relativeTo: .subheadline) private var symbolSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .subheadline) private var symbolSize: CGFloat = 18
 
     var body: some View {
         AvatarBox(fill: AgentKindAvatarStyle(kind: .other("")).palette.color, size: .row)
@@ -104,14 +104,14 @@ struct AvatarBox: View {
         case compact
         /// 一般(36pt)。
         case regular
-        /// 聊天列(#502,設計稿 A 寬鬆版:48pt、圓角 14)。
+        /// 聊天列(#1255,設計稿 A2:36pt 圓形)。
         case row
 
         var base: CGFloat {
             switch self {
             case .compact: 20
             case .regular: 36
-            case .row: 48
+            case .row: 36
             }
         }
 
@@ -119,7 +119,7 @@ struct AvatarBox: View {
             switch self {
             case .compact: 6
             case .regular: 10
-            case .row: 14
+            case .row: 18
             }
         }
 
