@@ -21,6 +21,7 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["hosts.status.pair"].tap()
             let address = app.textFields["guide.field.pairAddress"]
             XCTAssertTrue(address.waitUntilExists(timeout: 5), "沒有直接到配對")
+            XCTAssertTrue(app.buttons["guide.close"].exists, "配對引導是 sheet,第一頁左上應有關閉鈕(#1266)")
             XCTAssertEqual(address.value as? String, "studio.tail1234.ts.net")
             XCTAssertFalse(app.buttons["guide.next"].isEnabled, "沒有配對碼不能往下")
             // 掃 QR code(`-uiTestingPairingScan` 一開就掃到配對碼 K7QM-2XPA):帶入配對碼並直接測試連線。

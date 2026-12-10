@@ -325,7 +325,7 @@ private struct RootTabs<Chats: View>: View {
                     openAgentsHostID: $navigation.pendingAgentSettings,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
-                    settings: generalSettings)
+                    settings: generalSettings, isSelected: navigation.tab == .settings)
                     .tint(ProminentFillStyle())
             }
         }

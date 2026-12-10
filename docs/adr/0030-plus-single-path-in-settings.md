@@ -42,6 +42,6 @@
 - 登入與加入會員(含 sheet 內的開通 Plus、通知、完成各步)統一為一個 sheet(`SignInSheet`),設定各入口(帳號卡、主機通知頁、主機同步、中繼匯入)與付費牆的「登入以訂閱」共用(兩處都傳入 Plus model,登入後可接著走 sheet 內的開通 Plus;原本付費牆的 sheet 沒傳、加入步驟會是空頁,一併修正);步驟在 sheet 自己的堆疊裡導航,不佔設定堆疊。`SettingsRoute.accountEntry` 與 `requestSignIn` 的「append 帳號頁再退回」邏輯刪除,`SettingsFlow.requestSignIn()` 只開 sheet(`isSignInPresented`),path 不動,登入完成或關閉都停在原頁。
 - 帳號頁只有已登入版;沒登入時帳號卡開 sheet,登出時帳號頁自路徑拿掉(`accountSignedOut`)。
 - `purrdr://plus` 已登入時路徑是 [帳號, Plus],返回依序是帳號、設定根頁(取代「只有 Plus 頁」);沒登入沒有帳號頁,只有 [Plus]。
-- 通知頁的配對引導改 `openPairing`(換路徑成 [主機詳細頁, 配對引導]),不再是第 4 層。
+- 通知頁的配對引導改 `openPairing`:開 sheet、路徑不動(P18,#1266 起;原本換路徑成 [主機詳細頁, 配對引導]),不再是第 4 層。
 - 守門:`SettingsFlowTests`、`SettingsRouteDepthTests`(P10 待遷移項已移除)。
 - 在登入 sheet 內開通 Plus 時,設定的「開通後收起 Plus 頁」(`SettingsFlow.plusActivated`)不動作(`isSignInPresented` 為真時略過),由 sheet 自己走完。

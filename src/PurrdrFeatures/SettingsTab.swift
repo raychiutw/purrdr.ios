@@ -32,6 +32,8 @@ struct SettingsTab: View {
     @Binding var openPlusPage: Bool
     /// 一般設定各頁、支援與關於用的 App 設定內容(#853)。
     let settings: GeneralSettings
+    /// 設定 tab 是不是目前選中的 tab;離開 tab(例如推播導向聊天)時收起全螢幕與 sheet,避免它們蓋在別的 tab 上。
+    var isSelected = true
 
     @State private var flow = SettingsFlow()
     /// 只給帳號頁的通知對話框用(登入／加入流程在 sheet 自己的狀態裡,#1263)。
@@ -54,7 +56,9 @@ struct SettingsTab: View {
                 .topBarPage(topBarContent)
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
+        .onChange(of: isSelected) { _, selected in if !selected { flow.closeModals() } }
         .loginShellCover(flow: flow, hosts: hosts)
+        .hostTaskSheets(flow: flow, hosts: hosts)
         // 帳號的對話框(帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現;登入 sheet 開著時由 sheet 自己處理。
         .accountEntryAlerts(model: member, entry: $alertsEntry, isActive: flow.isOnAccount && !flow.isSignInPresented)
         // 登入、加入是 sheet(任務型流程,#1263):做完或關閉都回原頁,不在設定堆疊上多推層。
@@ -163,17 +167,6 @@ struct SettingsTab: View {
                         hosts.didSave(host)
                         finish()
                     }, onSignIn: { flow.requestSignIn() }, onOtherMethods: { flow.path = [.addHost] })
-            case .pairGuide(let id):
-                AddHostGuideScreen(
-                    make: {
-                        hosts.hosts.first { $0.id == id }.flatMap { try? hosts.screens.makePairingGuide(for: $0) } ?? hosts.screens.makeAddHostGuide()
-                    }
-                ) { _ in
-                    flow.finishCurrentPage()
-                } onAdded: { hosts.didSave($0) } hostPush: { id in
-                    hosts.hostPushes.first { $0.host == .host(id) }
-                } onPair: { flow.openPairing(of: $0) }
-                .registered(in: flow)
             case .connectionMethods(let id):
                 // 連線方式(#1269):清單、排序、目前使用、自動備援;新增與編輯單組連線在 sheet。
                 ConnectionMethodsPage(
@@ -201,13 +194,6 @@ struct SettingsTab: View {
                     HostServiceInstallScreen(
                         installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
                     ) { flow.path.removeLast() }
-                        .appPageContentWidth()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .share(let id):
-                if let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
-                    HostShareView(name: host.name, link: link)
                         .appPageContentWidth()
                 } else {
                     SettingsPageUnavailable()
@@ -359,6 +345,7 @@ struct SettingsTab: View {
     private func openPendingImport() {
         guard let url = importURL else { return }
         importURL = nil
+        flow.closeModals()
         // 帶中繼欄位的配對 QR code:只走中繼配對這一條路,不經 HTTPS 測試頁、不消耗配對碼(#1045)。
         // 中繼入口依會員狀態決定;冷啟動時還沒進過設定 tab,會員狀態可能還沒讀,先讀完再判斷(否則已登入也被當成未登入)。
         if RelayImportDecision.isRelayLink(url) {
@@ -374,12 +361,14 @@ struct SettingsTab: View {
     private func openPendingAdd() {
         guard addHost else { return }
         addHost = false
+        flow.closeModals()
         flow.path = [.addHost]
     }
 
     private func openPendingAllUsage() {
         guard openAllUsage else { return }
         openAllUsage = false
+        flow.closeModals()
         flow.path = [.allUsage]
     }
 
@@ -387,18 +376,21 @@ struct SettingsTab: View {
         guard let id = openAgentsHostID else { return }
         openAgentsHostID = nil
         guard hosts.canOpenInSettings(id) else { return }
+        flow.closeModals()
         flow.openAgents(of: id)
     }
 
     private func openPendingAccount() {
         guard openAccountPage else { return }
         openAccountPage = false
+        flow.closeModals()
         flow.openAccount(signedOut: member.phase == .signedOut)
     }
 
     private func openPendingPlus() {
         guard openPlusPage else { return }
         openPlusPage = false
+        flow.closeModals()
         flow.openPlus(signedOut: member.phase == .signedOut)
     }
 
@@ -406,6 +398,7 @@ struct SettingsTab: View {
         guard let id = hostServiceID else { return }
         hostServiceID = nil
         guard hosts.canOpenInSettings(id) else { return }
+        flow.closeModals()
         flow.openHostService(of: id)
     }
 
@@ -413,6 +406,7 @@ struct SettingsTab: View {
         guard let id = openHostID else { return }
         openHostID = nil
         guard hosts.canOpenInSettings(id) else { return }
+        flow.closeModals()
         flow.path = [.host(.host(id))]
     }
 }
@@ -719,5 +713,39 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+extension View {
+    /// 分享與配對引導是任務型流程(ADR-0025 補遺、#1266):用 sheet,sheet 內自己的堆疊;結束或關閉都回到原頁(path 不動)。
+    fileprivate func hostTaskSheets(flow: SettingsFlow, hosts: HostsModel) -> some View {
+        sheet(isPresented: Binding(get: { flow.sharingHost != nil }, set: { if !$0 { flow.sharingHost = nil } })) {
+            NavigationStack {
+                if let id = flow.sharingHost, let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
+                    HostShareView(name: host.name, link: link)
+                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
+                } else {
+                    SettingsPageUnavailable()
+                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
+                }
+            }
+        }
+        .sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
+            if let id = flow.pairingHost {
+                NavigationStack {
+                    AddHostGuideScreen(
+                        make: {
+                            hosts.hosts.first { $0.id == id }.flatMap { try? hosts.screens.makePairingGuide(for: $0) } ?? hosts.screens.makeAddHostGuide()
+                        }
+                    ) { _ in
+                        flow.pairingHost = nil
+                    } onAdded: { hosts.didSave($0) } hostPush: { id in
+                        hosts.hostPushes.first { $0.host == .host(id) }
+                    } onPair: { flow.openPairing(of: $0) }
+                    .registered(in: flow)
+                    .toolbar { SheetCloseToolbar(identifier: "guide.close") { flow.pairingHost = nil } }
+                }
+            }
+        }
     }
 }

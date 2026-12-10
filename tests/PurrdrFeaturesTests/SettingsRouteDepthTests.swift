@@ -28,9 +28,7 @@ struct SettingsRouteDepthTests {
             ("importGuide", [.importGuide(SettingsRouteTests.importURL)]),
             ("relayImport", [.relayImport(SettingsRouteTests.importURL)]),
             ("importFailed", [.importFailed]),
-            ("pairGuide", [.host(h), .pairGuide(id)]),
             ("connectionMethods", [.host(h), .connectionMethods(id)]),
-            ("share", [.host(h), .share(id)]),
             ("hostServiceUpdate", [.host(h), .hostService(id), .hostServiceUpdate(id)]),
             ("hostServiceInstall", [.host(h), .hostService(id), .hostServiceInstall(id)]),
             ("allUsage", [.allUsage]),
@@ -55,8 +53,8 @@ struct SettingsRouteDepthTests {
     }
 
     /// 待遷移允許清單:現況超過 3 層的路由 → 由哪張後續票移除。移除時整列刪掉;清單只減不增。
-    /// P18(#1266)已完成:通知只剩主機頁入口、外觀與 App 鎖就地化、登入方式與裝置併頁、登入 Shell 全螢幕(不在路徑上),
-    /// 它本來就沒有超過 3 層的路由,所以沒有項目要從這份清單移除。
+    /// P18(#1266)已完成:通知只剩主機頁入口、外觀與 App 鎖就地化、登入方式與裝置併頁、登入 Shell 全螢幕(不在路徑上)、
+    /// 分享與配對引導改 sheet(不在路徑上)。它們本來就沒有超過 3 層的路由,所以沒有項目要從這份清單移除。
     static let pendingMigration: [String: String] = [
         // P12(#1264):主機服務頁重整(更新說明、安裝改 sheet,已配對裝置併進主機服務頁)。
         "hostServiceUpdate": "P12",
@@ -76,11 +74,11 @@ struct SettingsRouteDepthTests {
         plus.openPlus(signedOut: false)
         let pairing = SettingsFlow()
         pairing.path = [.host(h), .notifications(h)]
-        pairing.openPairing(of: id)
+        pairing.openPairing(of: id)  // sheet:路徑不動
         return [
             ("notifications.viaRequestSignIn", signIn.path),
             ("plus.viaOpenPlus", plus.path),
-            ("pairGuide.viaNotifications", pairing.path),
+            ("notifications.viaOpenPairing", pairing.path),
         ]
     }
 

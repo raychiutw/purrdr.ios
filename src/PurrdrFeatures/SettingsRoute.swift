@@ -8,7 +8,7 @@ enum SettingsRoute: Hashable {
     /// 新增主機引導的各種入口(引導頁本身,不含其他設定頁)。
     var isHostGuide: Bool {
         switch self {
-        case .addHost, .importGuide, .pairGuide: true
+        case .addHost, .importGuide: true
         default: false
         }
     }
@@ -23,11 +23,8 @@ enum SettingsRoute: Hashable {
     case relayImport(URL)
     /// 匯入的連結不是 Purrdr 主機，或是新版 app 做的。
     case importFailed
-    /// 配對引導:同步來還沒配對的主機直接到配對。
-    case pairGuide(UUID)
     /// 連線設定:連線方式、位址、登入、配對碼、測試連線。
     case connectionMethods(UUID)
-    case share(UUID)
     case hostServiceUpdate(UUID)
     /// 主機服務沒裝、太舊或連不上時:檢查、同意、代裝或更新(#778,ADR-0018)。
     case hostServiceInstall(UUID)
@@ -70,7 +67,7 @@ enum SettingsRoute: Hashable {
     var hostID: UUID? {
         switch self {
         case .host(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
-            .pairGuide(let id), .connectionMethods(let id), .share(let id),
+            .connectionMethods(let id),
             .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
             .hostName(let id), .appearance(let id), .advanced(let id):
             id
@@ -149,6 +146,20 @@ final class SettingsFlow {
 
     func closeLoginShell() { loginShell = nil }
 
+    /// 分享的 sheet 開著(#1266、ADR-0025 補遺):任務型流程不佔設定堆疊,關閉就回到原頁,path 不動;值是主機 id。
+    var sharingHost: UUID?
+    /// 配對引導的 sheet 開著(同上;sheet 內的步驟在它自己的堆疊裡);值是主機 id。
+    var pairingHost: UUID?
+
+    func openShare(of id: UUID) { sharingHost = id }
+
+    /// 外部導覽(深層連結、推播)要去別處時,先收起全螢幕的登入 Shell 與分享、配對的 sheet(否則它們蓋在新畫面上,使用者看不到導覽結果)。
+    func closeModals() {
+        loginShell = nil
+        sharingHost = nil
+        pairingHost = nil
+    }
+
     /// 目前畫面上的新增主機引導(由引導畫面登記;弱參照,畫面離開後自然失效)。
     weak var activeGuide: AddHostGuideModel?
     /// 引導進行中收到外部連結、等使用者決定是否放棄引導時,連結要換成的路徑(F10、#1163)。
@@ -156,7 +167,7 @@ final class SettingsFlow {
 
     /// 路徑停在新增主機引導(含匯入、配對引導)而且使用者已填了東西。
     var isGuideInProgress: Bool {
-        guard let last = path.last, last.isHostGuide else { return false }
+        guard pairingHost != nil || path.last?.isHostGuide == true else { return false }
         return activeGuide?.hasProgress == true
     }
 
@@ -165,6 +176,7 @@ final class SettingsFlow {
         if isGuideInProgress {
             pendingExternalEntry = route
         } else {
+            closeModals()
             path = route
         }
     }
@@ -173,6 +185,7 @@ final class SettingsFlow {
     func acceptExternalEntry() {
         guard let route = pendingExternalEntry else { return }
         pendingExternalEntry = nil
+        closeModals()
         path = route
     }
 
@@ -201,9 +214,11 @@ final class SettingsFlow {
         path = [.host(.host(id)), .agents(.host(id))]
     }
 
-    /// 引導最後一頁的「Pair This Host First」:換成那台主機的配對引導。
+    /// 配對引導(主機頁的「Enter Pairing Code」、通知頁與引導最後一頁的「Pair This Host First」):開 sheet(#1266),
+    /// 結束或關閉都回到原頁。從新增主機引導(推入頁)開時,把路徑換成那台主機的詳細頁,不讓引導留在底下。
     func openPairing(of id: UUID) {
-        path = [.host(.host(id)), .pairGuide(id)]
+        if path.last?.isHostGuide == true { path = [.host(.host(id))] }
+        pairingHost = id
     }
 
     // MARK: - 帳號(#852)
@@ -234,6 +249,8 @@ final class SettingsFlow {
     /// 範例主機與沒有主機的頁不受影響。
     func pruneMissingHosts(existing: Set<UUID>) {
         if case .host(let id) = loginShell, !existing.contains(id) { loginShell = nil }
+        if let id = sharingHost, !existing.contains(id) { sharingHost = nil }
+        if let id = pairingHost, !existing.contains(id) { pairingHost = nil }
         guard let index = path.firstIndex(where: { route in route.hostID.map { !existing.contains($0) } ?? false }) else { return }
         path = Array(path.prefix(index))
     }

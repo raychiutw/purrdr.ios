@@ -159,9 +159,10 @@ struct HostOverviewView: View {
                 FileManagementSwitchRow(model: hosts.member(for: overview.host).fileManagementSwitch)
             }
             if let hostID, HostHomeLayout.showsShare(overview) {
-                NavigationLink(value: SettingsRoute.share(hostID)) {
+                Button { flow.openShare(of: hostID) } label: {
                     HostRowLabel(title: "Share…")
                 }
+                .listAction()
                 .accessibilityIdentifier("hosts.share")
             }
         } header: {
@@ -209,7 +210,7 @@ struct HostOverviewView: View {
     }
 
     private func pair() {
-        if let hostID { openRoute(.pairGuide(hostID)) }
+        if let hostID { flow.openPairing(of: hostID) }
     }
 }
 
