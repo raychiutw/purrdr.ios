@@ -505,6 +505,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hitchMonitor?.note(.reconfigure(count: reconfigureIDs.count))
         dataSource.apply(snapshot, animatingDifferences: false)
         collectionView.layoutIfNeeded()
+        if targetLogForTesting.count < 200 {
+            targetLogForTesting.append("  apply rows=\(newContent.ids.count) anchor=\(anchor.map { String($0.rowID.suffix(6)) } ?? "nil") dist=\(Int(anchor?.distanceFromVisibleTop ?? -1)) y=\(Int(collectionView.contentOffset.y)) loading=\(isOlderPageLoading)")
+        }
         positioning.receive(.contentApplied(anchorRowID: anchor?.rowID, hasContent: !newContent.ids.isEmpty))
         // 第一次有內容:先定位到最底再量測、判斷補讀舊頁(還停在頂端時會誤以為在讀最舊的內容而一路補讀)。
         if previous.ids.isEmpty, !newContent.ids.isEmpty { positionNow() }
@@ -629,6 +632,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private func restore(_ anchor: ChatListScrollAnchor) {
         guard let indexPath = dataSource.indexPath(for: anchor.rowID), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return }
         let target = anchor.targetOffset(newRowMinY: Double(frame.minY), insetTop: Double(collectionView.adjustedContentInset.top))
+        if targetLogForTesting.count < 200 {
+            targetLogForTesting.append("  restore row=\(anchor.rowID.suffix(6)) dist=\(Int(anchor.distanceFromVisibleTop)) minY=\(Int(frame.minY)) target=\(Int(target)) from=\(Int(collectionView.contentOffset.y)) rows=\(content.ids.count)")
+        }
         if abs(target - collectionView.contentOffset.y) > 0.5 {
             hitchMonitor?.note(.offsetCorrection(points: target - collectionView.contentOffset.y))
             sizingProbe.noteProgrammaticOffset(points: target - collectionView.contentOffset.y)
