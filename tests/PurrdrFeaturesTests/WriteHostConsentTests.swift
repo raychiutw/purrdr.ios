@@ -112,9 +112,7 @@ struct WriteHostConsentTests {
             let open = match.range.upperBound
             guard open < t.count, t[open].text == "(", let close = SourceScanner.closer(of: open, in: t) else { continue }
             // 括號內(agree、cancel)任何 `Task { … }` 都違規:不只 `accept…()`,`Task { await model.confirm() }` 一樣會落空。
-            // 例外:Agent 整合的 `confirmConsent()`——它的 sheet binding 看 pendingConsent、開頭才清掉,Task 不會晚於收起。
             for i in open ..< close where t[i].kind == .identifier && t[i].text == "Task" {
-                if t[i ..< close].contains(where: { $0.kind == .identifier && $0.text == "confirmConsent" }) { continue }
                 found.append(SourceMatch(file: file.name, line: t[i].line, range: i ..< i + 1))
             }
         }

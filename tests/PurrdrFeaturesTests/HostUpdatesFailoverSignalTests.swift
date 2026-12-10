@@ -17,6 +17,7 @@ struct HostUpdatesFailoverSignalTests {
         updates.failoverObserver = { signal in
             switch signal {
             case .connected: seen.kinds.append("connected")
+            case .lost: seen.kinds.append("lost")
             case .failed: seen.kinds.append("failed")
             case .connectingStuck: seen.kinds.append("stuck")
             }
@@ -53,5 +54,23 @@ struct HostUpdatesFailoverSignalTests {
         await connection.stub(.snapshot, HostSnapshot(version: "0.9.5", agents: []))
         await updates.load()
         #expect(seen.kinds == ["connected"])
+    }
+
+    @Test("連上之後掉線:先送 lost、再送 failed;沒連上過的失敗不送 lost;後續連續失敗不重複送 lost")
+    func lostIsSentOnlyWhenALoadedConnectionBreaks() async {
+        let connection = FakeHostConnection()
+        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: RecordingSleeper().sleep)
+        let seen = record(updates)
+        await connection.stub(.snapshot, failure: HostServiceError.unreachable)
+        await updates.load()
+        #expect(seen.kinds == ["failed"], "從沒連上過,不算掉線")
+
+        await connection.stub(.snapshot, HostSnapshot(version: "0.9.5", agents: []))
+        await updates.load()
+        await connection.stub(.snapshot, failure: HostServiceError.unreachable)
+        await updates.load()
+        await connection.stub(.snapshot, failure: HostServiceError.unreachable)
+        await updates.load()
+        #expect(seen.kinds == ["failed", "connected", "lost", "failed", "failed"])
     }
 }

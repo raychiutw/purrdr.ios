@@ -105,8 +105,8 @@ struct HostMergeModelTests {
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
         try model.learnHostServiceID(Self.sharedHostID, for: https.id)
 
+        // 合併全程 await、`cleansUpHost: false` 不開背景撤銷任務,所以回來時就能斷言沒有任何請求。
         try await model.confirmPendingMerge()
-        try await Task.sleep(for: .milliseconds(100))
 
         let kept = try #require(model.hosts.first)
         let httpsConnection = try #require(kept.connections.first { $0.connection.method == .https })

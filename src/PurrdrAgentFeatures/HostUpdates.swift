@@ -21,18 +21,23 @@ public final class HostUpdates {
         }
     }
 
-    /// 給備援引擎(#1271)的訊號:連上、讀取失敗(帶錯誤,由呼叫端分類)、連線中超過 `stuckThreshold`。
+    /// 給備援引擎(#1271)的訊號:連上、連上之後掉線、讀取失敗(帶錯誤,由呼叫端分類)、連線中超過 `stuckThreshold`。
     public enum FailoverSignal: Sendable {
         case connected
+        /// 已經連上的連線壞了、要重新建立(在同一次失敗的 `failed` 之前送出):引擎據此從優先序第一組重新開始試。
+        case lost(any Error)
         case failed(any Error)
         case connectingStuck
     }
 
     @ObservationIgnored public var failoverObserver: (@MainActor (FailoverSignal) -> Void)? {
-        didSet {
-            phaseChangedAt = ContinuousClock.now
-            if phase == .loading { armStuckTimer() }
-        }
+        didSet { observerAttached() }
+    }
+
+    /// 接上診斷或備援觀察者時,從現在起算「連線中」的時間。
+    private func observerAttached() {
+        phaseChangedAt = ContinuousClock.now
+        if phase == .loading { armStuckTimer() }
     }
 
     /// 診斷事件(#1211,只有中繼主機接上):連線狀態轉換、連線中超過 15 秒、被吞掉的失敗。只記固定代碼與毫秒,不改任何行為。
@@ -49,10 +54,7 @@ public final class HostUpdates {
     public static let stuckThreshold: Duration = .seconds(15)
 
     @ObservationIgnored public var diagnosticsObserver: (@MainActor (Diagnostic) -> Void)? {
-        didSet {
-            phaseChangedAt = ContinuousClock.now
-            if phase == .loading { armStuckTimer() }
-        }
+        didSet { observerAttached() }
     }
     @ObservationIgnored private var phaseChangedAt = ContinuousClock.now
     @ObservationIgnored private var stuckTimer: Task<Void, Never>?
@@ -448,6 +450,8 @@ public final class HostUpdates {
         }
         failureDescriptor = ErrorDescriptor(error)
         lastFailure = error
+        // 已經連上的連線壞了(loaded → failed):先告訴備援引擎「要重新建立連線了」,再送這次失敗。
+        if phase == .loaded { failoverObserver?(.lost(error)) }
         switch error {
         case HerdrError.herdr(_, let message):
             // 未知碼保留 herdr 原文(行為規格 §3.8)。

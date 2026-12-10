@@ -69,12 +69,14 @@ final class HostFailover {
     }
 
     /// 使用者手動指定目前使用:同一組設定、從指定的那組開始的新引擎。
-    func rebuiltEngine(for host: HostConfiguration, startingAt: ConnectionID) -> ConnectionFailoverEngine {
+    func rebuiltEngine(
+        for host: HostConfiguration, startingAt: ConnectionID, unpaired: Set<ConnectionID>
+    ) -> ConnectionFailoverEngine {
         switchedAutomatically = false
         return ConnectionFailoverEngine(
             paths: host.connections.map { .init(id: $0.id, isRelay: $0.connection.method == .relay) },
             enabled: true, allowsRelay: host.allowsRelayFailover, configuredCurrent: host.currentConnectionID, now: Date(),
-            startingAt: startingAt)
+            startingAt: startingAt, unpairedPaths: unpaired)
     }
 
     var status: HostFailoverStatus {

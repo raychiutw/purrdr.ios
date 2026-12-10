@@ -119,7 +119,7 @@ struct AgentIntegrationConsentSheet: View {
     var body: some View {
         WriteHostConsentSheet(
             consent: .agentIntegration(agent), idPrefix: "agentIntegration.consent",
-            agree: { Task { await model.confirmConsent() } },  // 同意 sheet 的 binding 看 pendingConsent,confirmConsent 開頭才清掉,Task 不會晚於收起
+            agree: { model.acceptConsent() },
             cancel: { model.cancelConsent() },
             later: { model.deferForLater() })
     }

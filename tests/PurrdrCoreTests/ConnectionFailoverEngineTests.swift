@@ -35,7 +35,8 @@ struct ConnectionFailoverEngineTests {
     func disabledNeverSwitches() {
         var engine = makeEngine(enabled: false, current: b)
         #expect(engine.active == b)
-        for _ in 0..<10 { #expect(engine.noteFailure(.connectFailed, identityPinned: true, now: now) == .stay) }
+        let decisions = (0..<10).map { _ in engine.noteFailure(.connectFailed, identityPinned: true, now: now) }
+        #expect(decisions == Array(repeating: .stay, count: 10))
         #expect(engine.noteFailure(.stuck, identityPinned: true, now: now) == .stay)
         #expect(engine.noteFailure(.identityMismatch, identityPinned: true, now: now) == .stay)
         #expect(engine.noteConnectionLost(now: now) == .stay)
@@ -45,7 +46,8 @@ struct ConnectionFailoverEngineTests {
     @Test("只有一組時開著也不換路")
     func singlePathNeverSwitches() {
         var engine = ConnectionFailoverEngine(paths: [.init(id: a, isRelay: false)], enabled: true, allowsRelay: false, configuredCurrent: a, now: now)
-        for _ in 0..<5 { #expect(engine.noteFailure(.connectFailed, identityPinned: true, now: now) == .stay) }
+        let decisions = (0..<5).map { _ in engine.noteFailure(.connectFailed, identityPinned: true, now: now) }
+        #expect(decisions == Array(repeating: .stay, count: 5))
         #expect(engine.active == a)
     }
 

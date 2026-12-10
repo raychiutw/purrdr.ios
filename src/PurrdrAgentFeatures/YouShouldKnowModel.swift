@@ -94,12 +94,19 @@ public final class YouShouldKnowModel {
         await write(action, on: note)
     }
 
-    public func confirmConsent() async {
-        guard let pending = pendingConsent else { return }
+    /// 按鈕要呼叫這個:**同步**取走確認狀態(清掉 `pendingConsent`、記下同意),再開 Task 寫入(#1002)。
+    @discardableResult
+    public func acceptConsent() -> Task<Void, Never>? {
+        guard let pending = pendingConsent else { return nil }
         pendingConsent = nil
         consent.grant(YouShouldKnowFeature.id, host: hostID)
         isGranted = true
-        await write(pending.action, on: pending.note)
+        return Task { await write(pending.action, on: pending.note) }
+    }
+
+    /// 同 `acceptConsent()`,等寫入做完才返回(測試用)。
+    public func confirmConsent() async {
+        await acceptConsent()?.value
     }
 
     public func cancelConsent() { pendingConsent = nil }

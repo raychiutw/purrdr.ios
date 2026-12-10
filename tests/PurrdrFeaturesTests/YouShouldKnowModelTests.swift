@@ -68,6 +68,22 @@ struct YouShouldKnowModelTests {
         #expect(model.note(forSession: Self.sessionA) == nil)
     }
 
+    @Test("acceptConsent 同步取走確認狀態(#1002):回傳前 pendingConsent 已清、同意已記,寫入在回傳的 Task 裡")
+    func acceptConsentTakesStateSynchronously() async throws {
+        let host = FakeYouShouldKnowHost(store: Self.store)
+        let model = model(host)
+        await model.refresh()
+        await model.perform(.knewIt, on: try #require(model.note(forSession: Self.sessionA)))
+
+        let task = model.acceptConsent()
+
+        #expect(model.pendingConsent == nil)
+        #expect(consent.isGranted(YouShouldKnowFeature.id, host: "mac"))
+        await task?.value
+        #expect(host.performed.count == 1)
+        #expect(model.acceptConsent() == nil)
+    }
+
     @Test("取消同意：不寫入，註記還在")
     func cancelConsent() async throws {
         let host = FakeYouShouldKnowHost(store: Self.store)
