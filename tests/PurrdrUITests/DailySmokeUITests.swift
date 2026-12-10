@@ -499,9 +499,11 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("account.join.notificationsHint").exists, "第 3 步應說明到設定分頁開通知")
             XCTAssertTrue(app.staticTexts["Open Settings, choose a host, and turn on notifications there."].exists)
             // 設定根頁有「App 鎖」的就地開關(#1266,識別碼 settings.appLock):只排除它這一個,其餘任何開關出現都算失敗。
-            XCTAssertEqual(
-                app.switches.matching(NSPredicate(format: "identifier != 'settings.appLock'")).count, 0,
-                "加入流程不再逐台畫主機通知開關(只允許設定根頁的 App 鎖開關)")
+            // App 鎖的 Toggle 在 accessibility tree 有兩個節點:外層 settings.appLock 與沒有識別碼的內層開關(最多一個)。
+            // 其餘任何開關(尤其是逐台主機的通知開關)出現都算失敗。
+            let stray = app.switches.allElementsBoundByIndex.filter { $0.identifier != "settings.appLock" && !$0.identifier.isEmpty }
+            XCTAssertTrue(stray.isEmpty, "加入流程不再逐台畫主機通知開關;多出:\(stray.map(\.identifier))")
+            XCTAssertLessThanOrEqual(app.switches.matching(identifier: "").count, 1, "沒有識別碼的開關只能是 App 鎖的內層開關")
             XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 3 of 3")
             XCTAssertTrue(app.buttons["account.join.primary"].label.contains("Continue"))
             XCTAssertFalse(app.staticTexts["Notifications need Purrdr Plus. You chose to activate it later, so this step is skipped for now."].exists)

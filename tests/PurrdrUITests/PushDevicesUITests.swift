@@ -25,9 +25,14 @@ final class PushDevicesUITests: XCTestCase {
         // 登入中的裝置左滑登出。
         let signInDevices = app.element("member.signInAndDevices")
         XCTAssertTrue(app.scrollSheet("sheet.account", to: signInDevices, search: .down, timeout: 10), "帳號頁沒有登入中的裝置")
-        // 列在底部時可能落在 tab bar 邊緣:再往上捲一次讓它離開邊緣再點。
+        // `scrollSheet` 只等列出現在 accessibility tree(lazy 列在 tab bar 後面就已存在),捲到底後才真的離開 tab bar:
+        // 捲到底再驗證列完整在 tab bar 之上,證明不是版面被擋住(內容底部有系統 inset)。
         app.element("sheet.account").swipeUp()
         XCTAssertTrue(signInDevices.waitUntilHittable(timeout: 5), "登入與裝置列點不到")
+        let tabBar = app.tabBars.firstMatch
+        if tabBar.exists {
+            XCTAssertLessThanOrEqual(signInDevices.frame.maxY, tabBar.frame.minY + 1, "捲到底,登入與裝置列仍被 tab bar 擋住(版面問題)")
+        }
         signInDevices.tap()
         XCTAssertTrue(app.element("account.signInAndDevices").waitUntilExists(timeout: 10), "沒有推入登入與裝置頁")
         let sessionIPad = app.element("account.signInDevice.ui-session-ipad")
