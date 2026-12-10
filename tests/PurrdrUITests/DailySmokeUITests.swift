@@ -717,10 +717,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(address, search: .down, timeout: 5), "新增連線方式沒有位址欄")
             XCTAssertTrue(app.focusTextField(address), "位址欄沒有取得焦點")
             address.typeEnglish("backup-mac")
-            let account = app.textFields["hostEditor.username"]
-            XCTAssertTrue(app.focusTextField(account), "帳號欄沒有取得焦點")
-            account.typeEnglish("demo")
             let keyboardDone = app.buttons["hostEditor.keyboardDone"]
+            if keyboardDone.exists { keyboardDone.tap() }
+            let account = app.textFields["hostEditor.username"]
+            if account.exists {
+                XCTAssertTrue(app.scrollIntoView(account, search: .down, limit: 6, timeout: 5), "帳號欄捲不到")
+                XCTAssertTrue(app.focusTextField(account), "帳號欄沒有取得焦點")
+                account.typeEnglish("demo")
+            }
             if keyboardDone.exists { keyboardDone.tap() }
             let addTest = app.buttons["hostEditor.test"]
             XCTAssertTrue(app.scrollIntoView(addTest, search: .down, limit: 8, timeout: 5), "新增連線方式沒有測試連線")

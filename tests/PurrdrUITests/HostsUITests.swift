@@ -335,14 +335,14 @@ final class HostsUITests: XCTestCase {
 
         let result = app.descendants(matching: .any)["hostEditor.result"].firstMatch
         XCTAssertTrue(result.waitUntilExists(timeout: 20), "沒有連線結果")
-        app.scrollIntoView(result, timeout: 5)
+        app.scrollIntoView(result, search: .down, timeout: 5)
         XCTAssertTrue(app.staticTexts["Can’t reach the host"].firstMatch.exists, "headline 不是白話的連不到")
         let segments = app.descendants(matching: .any)["hostEditor.diagnosis.segments"].firstMatch
         XCTAssertTrue(segments.waitUntilExists(timeout: 5), "沒有分段狀態")
         XCTAssertFalse(app.descendants(matching: .any)["hostEditor.details"].firstMatch.exists, "進階資訊應預設收合")
 
         let details = app.descendants(matching: .any)["hostEditor.detailsToggle"].firstMatch
-        app.scrollIntoView(details, timeout: 5)
+        app.scrollIntoView(details, search: .down, timeout: 5)
         details.tap()
         let raw = app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS 'timedOut' OR value CONTAINS 'timedOut'")).firstMatch
         XCTAssertTrue(raw.waitUntilExists(timeout: 5), "展開後沒有原始原因")
