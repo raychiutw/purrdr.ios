@@ -49,7 +49,6 @@ struct HostServicePage: View {
                         Text("Paired Devices")
                             .foregroundStyle(.secondaryText)
                     }
-                    .accessibilityIdentifier("hosts.pairedDevices")
                 }
             }
             .listRowBackground(AppSurface.groupedRow)
@@ -85,9 +84,10 @@ struct HostServicePage: View {
                     showsUpdateInstructions = false
                 }
             } label: {
+                // 識別碼只放標籤:放在 DisclosureGroup 上會蓋掉展開內容裡各元素自己的識別碼。
                 Label("How to Update the Host Service", systemImage: "arrow.up.circle")
+                    .accessibilityIdentifier("hosts.update.\(hostID.uuidString)")
             }
-            .accessibilityIdentifier("hosts.update.\(hostID.uuidString)")
             .onAppear { if HostHomeLayout.needsHostServiceUpgrade(content: service.content) { showsUpdateInstructions = true } }
         }
         // 沒裝、太舊或連不上時:同一個檢查、同意、安裝流程(#778),在 sheet 裡做完回到這頁。

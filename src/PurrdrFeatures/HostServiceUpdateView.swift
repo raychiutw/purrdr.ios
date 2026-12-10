@@ -10,7 +10,7 @@ struct HostServiceUpdateView: View {
     let dismissUpdate: () -> Void
 
     var body: some View {
-        HostServiceCommandRows(message: explanation, commands: commands, identifier: "hostServiceUpdate")
+        HostServiceCommandRows(message: explanation, commands: commands, identifier: "hostServiceUpdate", keepsChildIdentifiers: true)
         Link(destination: PurrdrLinks.hostServiceGuide) {
             Label("Host Service Guide", systemImage: "book")
         }
@@ -36,14 +36,23 @@ struct HostServiceCommandRows: View {
     let message: String
     let commands: HostServiceUpdateCommands
     let identifier: String
+    /// 容器的識別碼是否保留各元素自己的識別碼(`.contain`);預設沿用整塊一個識別碼(既有呼叫端的 UI 測試找得到它)。
+    var keepsChildIdentifiers = false
 
     var body: some View {
+        if keepsChildIdentifiers {
+            rows.accessibilityElement(children: .contain).accessibilityIdentifier(identifier)
+        } else {
+            rows.accessibilityIdentifier(identifier)
+        }
+    }
+
+    private var rows: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label { Text(verbatim: message) } icon: { Image(systemName: "arrow.down.circle") }
             command(String(localized: "macOS and Linux"), commands.posix, key: "posix")
             command(String(localized: "Windows (PowerShell)"), commands.windows, key: "windows")
         }
-        .accessibilityIdentifier(identifier)
     }
 
     private func command(_ title: String, _ command: String, key: String) -> some View {

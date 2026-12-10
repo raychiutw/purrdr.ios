@@ -126,18 +126,23 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(updates.firstMatch, timeout: 5), "主機 tab 沒有更新提示")
             let before = updates.count
             // 「怎麼更新」就地展開(P12):點開後指令出現在同一頁,不推新頁。
-            updates.firstMatch.tap()
-
+            // 版本低於最低需求時自動詢問、預設已展開;沒展開才點。
             let posix = app.staticTexts["hostServiceUpdate.command.posix"]
-            XCTAssertTrue(posix.waitUntilExists(timeout: 5), "沒有 macOS／Linux 的更新指令")
+            // 列表是 lazy,收起或在畫面外都不在 accessibility tree:先捲找,找不到才點開(不能直接點,已展開時會把它收起來)。
+            if !app.scrollIntoView(posix, search: .down, limit: 6, timeout: 3) {
+                XCTAssertTrue(app.scrollIntoView(updates.firstMatch, search: .up, limit: 8, timeout: 5), "找不到怎麼更新")
+                updates.firstMatch.tap()
+            }
+            XCTAssertTrue(app.scrollIntoView(posix, search: .down, limit: 8, timeout: 5), "沒有 macOS／Linux 的更新指令")
             XCTAssertTrue(posix.label.contains("install.sh | sh"), posix.label)
             XCTAssertTrue(app.staticTexts["hostServiceUpdate.command.windows"].label.contains("install.ps1 | iex"))
             let dismiss = app.buttons["hostServiceUpdate.dismiss"]
-            XCTAssertTrue(dismiss.waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.scrollIntoView(dismiss, search: .down, limit: 8, timeout: 5), "沒有不再提醒鈕")
             dismiss.tap()
 
             XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 5), "沒有回到主機服務頁")
-            XCTAssertTrue(UITestWait.until(timeout: 5) { updates.count == before - 1 }, "關閉後那台仍有更新提示(\(before) → \(updates.count))")
+            XCTAssertGreaterThan(before, 0, "展開前就沒有更新提示")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { updates.count == 0 }, "關閉後那台仍有更新提示(\(before) → \(updates.count))")
         }
     }
 

@@ -15,7 +15,7 @@ final class PairedDevicesUITests: XCTestCase {
         openPairedDevices(app)
 
         let otherDevice = app.descendants(matching: .any)["pairedDevices.row.ui-testing-ipad"].firstMatch
-        XCTAssertTrue(app.scrollIntoView(otherDevice, timeout: 10), "沒有另一支裝置")
+        XCTAssertTrue(app.scrollIntoView(otherDevice, search: .down, limit: 14, timeout: 10), "沒有另一支裝置")
         let thisDevice = app.descendants(matching: .any)["pairedDevices.row.ui-testing"].firstMatch
         XCTAssertTrue(thisDevice.label.contains("This Device"), thisDevice.label)
 
