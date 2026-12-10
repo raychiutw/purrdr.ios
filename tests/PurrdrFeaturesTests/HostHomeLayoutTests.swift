@@ -82,4 +82,34 @@ struct HostHomeLayoutTests {
     }
 
     static let member = Member(id: "m1", identities: [])
+
+    @Test("維護區(還原筆記):有 model 而且已同意才出現(P12)")
+    func maintenanceVisibility() {
+        #expect(HostHomeLayout.showsMaintenance(hasNotesModel: true, isGranted: true))
+        #expect(!HostHomeLayout.showsMaintenance(hasNotesModel: true, isGranted: false))
+        #expect(!HostHomeLayout.showsMaintenance(hasNotesModel: false, isGranted: true))
+    }
+
+    @Test("舊主機自動詢問的去向:有安裝器開安裝,否則有更新指令到說明,都沒有就不問(P12)")
+    func upgradePromptDestinations() {
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, hasUpdateInstructions: true) == .install)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, hasUpdateInstructions: false) == .install)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, hasUpdateInstructions: true) == .updateInstructions)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, hasUpdateInstructions: false) == nil)
+    }
+
+    @Test("還原筆記在主機服務頁的維護區,不在別處;主機服務頁就地列出已配對裝置、怎麼更新是頁內展開(P12)")
+    func hostServicePageOwnsMaintenanceAndDevices() throws {
+        let subpages = try SourceScan.file("HostSubpages.swift")
+        let page = try #require(subpages.declaration("struct", "HostServicePage"))
+        #expect(page.contains("YouShouldKnowRows("), "還原筆記要在主機服務頁")
+        #expect(page.contains("PairedDevicesRows("), "已配對裝置就地列出")
+        #expect(page.contains("DisclosureGroup(isExpanded"), "怎麼更新是頁內展開")
+        #expect(page.contains("flow.consumeUpdateInstructionsExpansion"), "只在自動詢問帶來時展開")
+        #expect(!subpages.contains("HostAdvancedPage"))
+        let sections = try SourceScan.file("HostHomeSections.swift")
+        let overview = try SourceScan.file("HostOverviewView.swift")
+        #expect(!sections.contains("SettingsRoute.advanced"))
+        #expect(!overview.contains("SettingsRoute.hostService"), "分流在 SettingsFlow,畫面不自己決定")
+    }
 }

@@ -38,7 +38,6 @@ final class HostMenuUITests: XCTestCase {
             ("名稱", app.element("hosts.nameRow")),
             ("連線方式", app.buttons["hosts.connection"]),
             ("外觀", app.element("hosts.appearance")),
-            ("進階", app.element("hosts.advanced")),
             ("移除主機", app.buttons["hosts.delete"]),
         ])
         for gone in ["hosts.settings", "hosts.edit", "hosts.settings.page"] {
@@ -221,12 +220,8 @@ final class HostMenuUITests: XCTestCase {
             app.goBackOnePage()
         }
 
-        step("進階子頁:Codex 啟動器與還原筆記") {
-            let advanced = app.element("hosts.advanced")
-            XCTAssertTrue(app.scrollIntoView(advanced, search: .down, limit: 8, timeout: 5), "主機頁沒有進階")
-            advanced.tap()
-            XCTAssertTrue(app.element("hosts.advanced.page").waitUntilExists(timeout: 5), "沒有開出進階頁")
-            app.goBackOnePage()
+        step("首頁沒有「進階」(還原筆記搬到主機服務頁的維護區,Codex 啟動器在 Agent 頁)") {
+            XCTAssertFalse(app.element("hosts.advanced").exists, "首頁不該再有進階")
         }
 
         step("連線方式頁(第 3 階)與連線設定 sheet:沒有名稱與圖示,只有連線的東西") {

@@ -29,9 +29,11 @@ struct HostServicePage: View {
     let hostID: UUID
     let models: HostStatusModels
     let flow: SettingsFlow
+    let settings: HostSettings?
+    let isReadOnly: Bool
 
     @State private var removal: HostServiceRemovalModel?
-    /// 「怎麼更新」展開與否:太舊(自動詢問)時預設展開。
+    /// 「怎麼更新」展開與否:預設收起;只有舊主機自動詢問帶來的那一次展開(`SettingsFlow.consumeUpdateInstructionsExpansion`)。
     @State private var showsUpdateInstructions = false
 
     var body: some View {
@@ -41,6 +43,9 @@ struct HostServicePage: View {
                     HostServiceSection(model: service, workingAgents: hosts.workingAgentCount(on: hostID), repair: repairAction, removal: removal) {
                         extraRows(service)
                     }
+                }
+                if let notes = settings?.youShouldKnow, HostHomeLayout.showsMaintenance(hasNotesModel: true, isGranted: notes.isGranted) {
+                    maintenance(notes)
                 }
                 if let devices = models.pairedDevices {
                     Section {
@@ -65,7 +70,30 @@ struct HostServicePage: View {
             guard old == hostID, new == nil else { return }
             Task { await models.hostService?.refresh() }
         }
+        // 舊主機自動詢問帶來的那一次才展開「怎麼更新」;使用者收合後離開再回來不重展開。
+        .onAppear { if flow.consumeUpdateInstructionsExpansion(for: hostID) { showsUpdateInstructions = true } }
         .accessibilityIdentifier("hosts.hostService.page")
+    }
+
+    /// 維護區(P12):還原筆記收在展開裡;會寫入主機,唯讀裝置停用並說明。
+    private func maintenance(_ notes: YouShouldKnowModel) -> some View {
+        Section {
+            DisclosureGroup {
+                YouShouldKnowRows(model: notes, isReadOnly: isReadOnly)
+                if isReadOnly {
+                    Text("Read-only devices can’t change this")
+                        .font(.footnote) // help:exempt 唯讀裝置的停用原因
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("hosts.readOnly")
+                }
+            } label: {
+                Label("More Options", systemImage: "wrench.and.screwdriver")
+            }
+            .accessibilityIdentifier("hosts.maintenance")
+        } header: {
+            Text("Maintenance")
+                .foregroundStyle(.secondaryText)
+        }
     }
 
     /// 權杖被撤銷後的「重新連線」:只有 SSH 主機給(HTTPS 主機的重新配對在連線設定)。
@@ -88,7 +116,6 @@ struct HostServicePage: View {
                 Label("How to Update the Host Service", systemImage: "arrow.up.circle")
                     .accessibilityIdentifier("hosts.update.\(hostID.uuidString)")
             }
-            .onAppear { if HostHomeLayout.needsHostServiceUpgrade(content: service.content) { showsUpdateInstructions = true } }
         }
         // 沒裝、太舊或連不上時:同一個檢查、同意、安裝流程(#778),在 sheet 裡做完回到這頁。
         if HostHomeLayout.offersHostServiceInstall(
@@ -96,7 +123,7 @@ struct HostServicePage: View {
             hasInstaller: hosts.hosts.first(where: { $0.id == hostID }).flatMap({ hosts.hostServiceInstaller(for: $0) }) != nil)
         {
             Button {
-                flow.presentHostServiceInstall(of: hostID)
+                flow.presentHostServiceInstall(of: hostID, canInstall: true)
             } label: {
                 Label("Install or Update the Host Service", systemImage: "arrow.down.circle")
             }
@@ -194,32 +221,5 @@ struct HostAppearancePage: View {
         }
         .appGroupedList()
         .accessibilityIdentifier("hosts.appearance.page")
-    }
-}
-
-/// 進階子頁(#855):還原筆記(Codex 啟動器在 Agent 頁 Codex 的進階,#1265);唯讀裝置停用並說明。
-struct HostAdvancedPage: View {
-    let settings: HostSettings?
-    let isReadOnly: Bool
-
-    var body: some View {
-        List {
-            Group {
-                Section {
-                    if let notes = settings?.youShouldKnow { YouShouldKnowRows(model: notes, isReadOnly: isReadOnly) }
-                }
-                if isReadOnly {
-                    Section {
-                        Text("Read-only devices can’t change this")
-                            .font(.footnote) // help:exempt 唯讀裝置的停用原因
-                            .foregroundStyle(.secondaryText)
-                            .accessibilityIdentifier("hosts.readOnly")
-                    }
-                }
-            }
-            .listRowBackground(AppSurface.groupedRow)
-        }
-        .appGroupedList()
-        .accessibilityIdentifier("hosts.advanced.page")
     }
 }

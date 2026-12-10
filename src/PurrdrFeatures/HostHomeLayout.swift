@@ -98,8 +98,13 @@ enum HostHomeLayout {
         }
     }
 
-    /// 進階頁(Codex 啟動器、還原筆記):要連得上、主機有主機設定,而且有東西可改。
-    static func showsAdvanced(_ overview: HostOverview, settings: HostSettings?) -> Bool {
+    /// 外觀頁的主機設定(主題色):要連得上、主機有主機設定,而且有東西可改。
+    static func canChangeHostSettings(_ overview: HostOverview, settings: HostSettings?) -> Bool {
         showsAgents(overview) && settings != nil
+    }
+
+    /// 主機服務頁的「維護」區(P12、#1264):還原 Purrdr 對筆記的修改,Purrdr 改過才有(有 model 而且已同意)。
+    static func showsMaintenance(hasNotesModel: Bool, isGranted: Bool) -> Bool {
+        hasNotesModel && isGranted
     }
 }

@@ -161,6 +161,16 @@ struct SettingsTab: View {
                     }
                 }
             }
+        } else {
+            // 沒有安裝器:不留空白 sheet,說明並給關閉。
+            NavigationStack {
+                SettingsPageUnavailable()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { flow.hostServiceInstallHost = nil }
+                        }
+                    }
+            }
         }
     }
 
@@ -247,7 +257,10 @@ struct SettingsTab: View {
                 }
             case .hostService(let id):
                 if let models = statusCache.models(for: id, hosts: hosts) {
-                    HostServicePage(hosts: hosts, hostID: id, models: models, flow: flow)
+                    HostServicePage(
+                        hosts: hosts, hostID: id, models: models, flow: flow,
+                        settings: hosts.member(for: .host(id)).settings(),
+                        isReadOnly: hosts.overview(for: .host(id))?.status == .readOnly)
                         .navigationTitle("Host Service")
                         .hidesCollapsedTitle()
                 } else {
@@ -270,17 +283,9 @@ struct SettingsTab: View {
                     let settings = hosts.member(for: .host(id)).settings()
                     HostAppearancePage(
                         hosts: hosts, hostID: id, settings: settings,
-                        canChangeHostSettings: HostHomeLayout.showsAdvanced(overview, settings: settings),
+                        canChangeHostSettings: HostHomeLayout.canChangeHostSettings(overview, settings: settings),
                         isReadOnly: overview.status == .readOnly)
                         .navigationTitle("Host Appearance")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .advanced(let id):
-                if let overview = hosts.overview(for: .host(id)) {
-                    HostAdvancedPage(settings: hosts.member(for: .host(id)).settings(), isReadOnly: overview.status == .readOnly)
-                        .navigationTitle("Advanced")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()

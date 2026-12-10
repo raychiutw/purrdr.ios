@@ -40,7 +40,6 @@ struct SettingsRouteDepthTests {
             ("hostService", [.host(h), .hostService(id)]),
             ("hostName", [.host(h), .hostName(id)]),
             ("appearance", [.host(h), .appearance(id)]),
-            ("advanced", [.host(h), .advanced(id)]),
             ("liveActivity", [.liveActivity]),
             ("chatAndInput", [.chatAndInput]),
             ("demoMode", [.demoMode]),

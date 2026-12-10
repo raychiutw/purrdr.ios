@@ -81,8 +81,8 @@ struct HostOverviewView: View {
             let destination = upgradePromptDestination(for: hostID)
         else { return }
         hosts.markHostServiceUpgradePrompted(hostID)
-        // 沒有安裝器的(HTTPS)主機到主機服務頁,「怎麼更新」會自動展開;SSH 主機直接開安裝 sheet(P12)。
-        if destination == .install { flow.presentHostServiceInstall(of: hostID) } else { openRoute(.hostService(hostID)) }
+        // 分流在 `SettingsFlow.openUpgradePrompt`:SSH 主機開安裝 sheet,HTTPS 主機到主機服務頁並展開「怎麼更新」(P12)。
+        flow.openUpgradePrompt(destination, hostID: hostID)
     }
 
     @ViewBuilder
@@ -118,9 +118,7 @@ struct HostOverviewView: View {
             }
         case .host:
             if let hostID {
-                HostIdentitySection(
-                    overview: overview, hostID: hostID,
-                    showsAdvanced: HostHomeLayout.showsAdvanced(overview, settings: hosts.member(for: .host(hostID)).settings()))
+                HostIdentitySection(overview: overview, hostID: hostID)
             }
         case .remove:
             if let hostID { removeSection(hostID) }

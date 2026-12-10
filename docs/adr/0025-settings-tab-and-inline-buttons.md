@@ -51,4 +51,5 @@
 - 主機詳細頁的「主機服務」列推入主機服務頁(第 3 層),它底下沒有更深的路由:`.hostServiceUpdate`、`.hostServiceInstall`、`.pairedDevices` 已刪除。
 - 「怎麼更新」是頁內 `DisclosureGroup`(太舊自動詢問時預設展開),已配對裝置在頁內獨立區塊就地列出(別支裝置可撤銷,確認用 confirmationDialog),安裝或更新主機服務是 sheet(`SettingsFlow.hostServiceInstallHost`,path 不動,做完或關閉回主機服務頁)。
 - 更新提示只有一個元件:`HostServiceUpdateView` 以共用的 `HostServiceCommandRows` 畫指令,與新增聊天、變更頁等「要更新才能用」的地方同一種說法。
-- 票原寫的「還原筆記搬到主機服務頁的『維護』區」未做(進階頁仍在,深度 3,不違反最多 3 層)。
+- 還原筆記搬到主機服務頁的「維護」區(收在展開裡,唯讀裝置停用並說明);進階頁因此沒有內容,連同路由與首頁的「進階」列一併刪除(Codex 啟動器早在 Agent 頁,#1265)。
+- 「怎麼更新」預設收起,只有舊主機自動詢問帶來的那一次展開(`SettingsFlow.consumeUpdateInstructionsExpansion`),使用者收合後離開再回來不重展開。

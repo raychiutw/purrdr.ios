@@ -253,13 +253,11 @@ struct HostNotificationsSection: View {
 
 // MARK: - 主機(名稱、連線設定、外觀、進階)
 
-/// 主機區(#855):四列都推入子頁——名稱(單欄位編輯頁)、連線設定、外觀(圖示、主題色)、進階(Codex 啟動器、還原筆記)。
+/// 主機區(#855、P12):三列都推入子頁——名稱(單欄位編輯頁)、連線方式、外觀(圖示、主題色)。
 /// 會在主機上寫東西的項目在唯讀裝置的子頁停用並說明。
 struct HostIdentitySection: View {
     let overview: HostOverview
     let hostID: UUID
-    /// 進階頁有東西可改:要連得上、主機有這些功能。
-    let showsAdvanced: Bool
 
     var body: some View {
         Section {
@@ -275,12 +273,6 @@ struct HostIdentitySection: View {
                 HostRowLabel(title: "Host Appearance")
             }
             .accessibilityIdentifier("hosts.appearance")
-            if showsAdvanced {
-                NavigationLink(value: SettingsRoute.advanced(hostID)) {
-                    HostRowLabel(title: "Advanced")
-                }
-                .accessibilityIdentifier("hosts.advanced")
-            }
         } header: {
             Text("Host")
                 .foregroundStyle(.secondaryText)
