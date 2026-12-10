@@ -236,6 +236,12 @@ public final class HostsModel {
     public var diagnosticEvents: DiagnosticEvents = .discarding {
         didSet { connections?.diagnosticEvents = diagnosticEvents }
     }
+    /// 自動備援引擎(#1271):每台開了自動備援的主機一份,只在記憶體(不存檔、不同步)。
+    @ObservationIgnored private var failovers: [UUID: HostFailover] = [:]
+    /// 使用者手動指定「目前使用」後,下一次建立引擎從那組開始(不是優先序第一組)。
+    @ObservationIgnored private var failoverStartOverrides: [UUID: ConnectionID] = [:]
+    /// 備援狀態有變就加一:畫面讀 `failoverStatus(of:)` 時依賴它(引擎本身不是觀察對象)。
+    private var failoverRevision = 0
     /// 等待(HTTPS 偵測 Agent 的重試間隔);測試注入。
     private let sleep: Sleep
     /// 各清單骨架的列數(上次的數量,#496)。
@@ -453,7 +459,7 @@ public final class HostsModel {
         let configuration: HostConfiguration?
         if case .host(let hostID) = selected {
             guard let found = hosts.first(where: { $0.id == hostID }) else { return nil }
-            configuration = found
+            configuration = effectiveConfiguration(found)
         } else {
             configuration = nil
         }
@@ -496,7 +502,38 @@ public final class HostsModel {
             showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
             canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
-            isSaved: configuration != nil)
+            isSaved: configuration != nil, failoverNote: isReady ? configuration.flatMap(failoverNote(for:)) : nil)
+    }
+
+    /// 狀態卡的備援說明(#1271);沒開自動備援、沒有任何可說的就 `nil`。
+    private func failoverNote(for configuration: HostConfiguration) -> HostOverview.FailoverNote? {
+        guard let status = failoverStatus(of: configuration.id) else { return nil }
+        func name(_ id: ConnectionID) -> String {
+            guard let entry = configuration.connections.first(where: { $0.id == id }) else { return "" }
+            let plain = entry.connection.method.plainName
+            // 兩組白話名稱相同(例如 Tailscale SSH 與 HTTPS 都叫 Tailscale)時加上位址,說明才分得出是哪一組。
+            guard configuration.connections.filter({ $0.connection.method.plainName == plain }).count > 1 else { return plain }
+            let address = entry.connection.ssh?.endpoint.host ?? entry.connection.hostService?.url.host ?? ""
+            return address.isEmpty ? plain : "\(plain) (\(address))"
+        }
+        var notices: [String] = []
+        for (id, reason) in status.skipped.sorted(by: { $0.key.rawValue.uuidString < $1.key.rawValue.uuidString }) {
+            switch reason {
+            case .relayLimit:
+                notices.append(String(localized: "Relay Mode can’t be used right now (today’s limit or the device limit is reached), so Purrdr skipped it."))
+            case .identityMismatch:
+                notices.append(String(localized: "\(name(id)) may not be the same host, so Purrdr won’t use it."))
+            case .needsPairing:
+                notices.append(String(localized: "\(name(id)) isn’t set up on this device yet, so Purrdr skipped it."))
+            }
+        }
+        if status.waitsForIdentity {
+            notices.append(String(localized: "Reconnect through your first connection method once so Purrdr can check this host before it switches."))
+        }
+        if status.noneAvailable { notices.append(String(localized: "None of your connection methods can be used right now.")) }
+        let kind: HostOverview.FailoverNote.Kind? = status.isFailedOver ? .failedOver : (status.isManualChoice ? .manual : nil)
+        guard kind != nil || !notices.isEmpty else { return nil }
+        return HostOverview.FailoverNote(kind: kind, currentName: name(status.activeID), preferredName: name(status.preferredID), notices: notices)
     }
 
     /// 登入 Shell 的主機挑選鈕列得出這台主機(檔案的挑選鈕仍只看 SSH):SSH 主機,或 HTTPS 主機且主機服務沒有被確認缺少 `login_shell`
@@ -532,7 +569,7 @@ public final class HostsModel {
         // 設定 tab 出現時(列表多半已讀到快照),補上還沒設定過的主機的 Agent 設定(#477)。
         for host in hosts where host.enabledAgents == nil { await initializeAgentSettings(for: host.id, isNewHost: false) }
         let targetHost: HostConfiguration?
-        if case .host(let targetID) = target ?? selection { targetHost = hosts.first { $0.id == targetID } } else { targetHost = nil }
+        if case .host(let targetID) = target ?? selection { targetHost = hosts.first { $0.id == targetID }.map(effectiveConfiguration) } else { targetHost = nil }
         guard let host = targetHost, canConnect(host),
             let connection = hostStatusConnection(for: host.id)
         else { return }
@@ -611,7 +648,9 @@ public final class HostsModel {
     }
 
     public var rows: [HostRow] {
-        hosts.map { host in
+        hosts.map { stored in
+            // 備援中時看實際在用的那組(副標、更新指令);存下的設定不變。
+            let host = effectiveConfiguration(stored)
             let update = hostServiceUpdate(for: host.id)
             let subtitle = adapter(for: host).addressDescription(of: host)
             return HostRow(
@@ -663,7 +702,7 @@ public final class HostsModel {
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已存且已確認的主機(HTTPS 與 SSH 橋接)才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
         guard let stored = hosts.first(where: { $0.id == id }), canConnect(stored) else { return nil }
-        let host = stored
+        let host = effectiveConfiguration(stored)
         if host.ssh != nil { return connections.ssh.hostStatusConnection(for: host) }
         return connections.https.connection(for: host)
     }
@@ -819,6 +858,8 @@ public final class HostsModel {
         hosts = (try? sortedHosts()) ?? hosts
         refreshPairing()
         let oldAlive = connections.aliveMilliseconds(of: host.id)
+        // 存檔後重新建立連線:備援引擎從頭來(手動指定目前使用時由 `failoverStartOverrides` 決定起點)。
+        failovers[host.id] = nil
         let closing = connections.drop(host.id).compactMap { $0 }
         let closed: Task<Void, Never>? = closing.isEmpty ? nil : Task { for task in closing { await task.value } }
         members[.host(host.id)] = nil
@@ -1556,6 +1597,7 @@ public final class HostsModel {
         let queue = offlineQueue(for: host)
         member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
         attachRelayDiagnostics(to: member, host: host)
+        attachFailover(to: member, host: host)
         return member
     }
 
@@ -1574,7 +1616,7 @@ public final class HostsModel {
                 host: host, hostID: Self.demoID, capabilities: connections.demo.demoHostCapabilities(),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
-        let configuration = stored
+        let configuration = effectiveConfiguration(stored)
         // 同步改了位址或 host key、使用者還沒重新確認:不開任何連線(#572)。
         let capabilities = configuration.needsReconfirmation
             ? SSHHostAdapter.blocked(configuration, consent: hostConsent)
@@ -1667,6 +1709,8 @@ public final class HostsModel {
         else { return }
         let updated = host.selectingConnection(connection)
         try store.save(updated)
+        // 使用者明確指定:備援開著時也從這組開始,不被改回優先序第一組。
+        if updated.automaticFailover { failoverStartOverrides[id] = connection }
         didSave(updated, selectingHost: false)
     }
 
@@ -1720,10 +1764,173 @@ public final class HostsModel {
         return true
     }
 
+    // MARK: - 自動備援(#1271、ADR-0033)
+
+    /// 這台主機的自動備援狀態(畫面用);沒開自動備援時是 `nil`。
+    public func failoverStatus(of id: UUID) -> HostFailoverStatus? {
+        _ = failoverRevision
+        guard let stored = hosts.first(where: { $0.id == id }), let failover = failover(for: stored) else { return nil }
+        return failover.status
+    }
+
+    /// 狀態卡的「切回」:清掉備援、從優先序第一組重新建立連線。
+    public func switchBackToPreferred(of id: UUID) {
+        guard let stored = hosts.first(where: { $0.id == id }), let failover = failover(for: stored) else { return }
+        let decision = failover.engine.switchBack(now: Date())
+        failover.switchedAutomatically = false
+        failover.waitsForIdentity = false
+        failover.noneAvailable = false
+        applyFailover(decision, hostID: id, failover: failover, reason: "switch_back")
+        failoverRevision += 1
+    }
+
+    /// 開了自動備援(而且有 2 組以上)的主機才有引擎;設定變了(識別、種類、目前使用、中繼同意)就重建。
+    private func failover(for stored: HostConfiguration) -> HostFailover? {
+        guard stored.automaticFailover, stored.connections.count >= 2 else {
+            failovers[stored.id] = nil
+            failoverStartOverrides[stored.id] = nil
+            return nil
+        }
+        let signature = HostFailover.Signature(stored)
+        var startingAt = failoverStartOverrides.removeValue(forKey: stored.id)
+        if let existing = failovers[stored.id] {
+            if !existing.signature.needsRebuild(for: signature) {
+                existing.signature = signature
+                if let startingAt { existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt) }
+                return existing
+            }
+            // 設定變了(重新確認、換了身分):重建並清掉被擋下的組,但不打斷正在用的那條。
+            startingAt = startingAt ?? existing.engine.active
+        }
+        // 沒有權杖的 HTTPS 與中繼組不能當換路的目標(SSH 組由橋接自動配對,不受影響)。
+        let tokens = hostService.tokens
+        let unpaired = Set(
+            stored.connections.filter { entry in
+                entry.connection.method.usesHostService && ((try? tokens.deviceToken(for: stored.id, connection: entry.id)) ?? nil) == nil
+            }.map(\.id))
+        let created = HostFailover(host: stored, startingAt: startingAt, unpaired: unpaired, now: Date())
+        failovers[stored.id] = created
+        if let member = members[.host(stored.id)] { attachFailover(to: member, host: .host(stored.id), failover: created) }
+        return created
+    }
+
+    /// 實際用來連線的設定:備援開著時是引擎選的那組當成「目前使用」,否則就是存下的設定。只改記憶體裡的副本,不存檔、不同步。
+    private func effectiveConfiguration(_ stored: HostConfiguration) -> HostConfiguration {
+        guard let failover = failover(for: stored) else { return stored }
+        return stored.selectingConnection(failover.engine.active)
+    }
+
+    private func attachFailover(to member: HostMember, host: HostSelection) {
+        guard case .host(let id) = host, let stored = hosts.first(where: { $0.id == id }), let failover = failover(for: stored) else { return }
+        attachFailover(to: member, host: host, failover: failover)
+    }
+
+    private func attachFailover(to member: HostMember, host: HostSelection, failover: HostFailover) {
+        guard case .host(let id) = host else { return }
+        let generation = failover.generation
+        member.list.updates.failoverObserver = { [weak self, weak failover] signal in
+            guard let self, let failover, failover.generation == generation else { return }
+            self.handleFailover(signal, hostID: id, failover: failover)
+        }
+    }
+
+    private func handleFailover(_ signal: HostUpdates.FailoverSignal, hostID: UUID, failover: HostFailover) {
+        guard let stored = hosts.first(where: { $0.id == hostID }) else { return }
+        let now = Date()
+        let pinned = stored.hostIdentityPin != nil
+        var reason = "connect_failed"
+        let decision: ConnectionFailoverEngine.Decision
+        switch signal {
+        case .connected:
+            failover.engine.noteConnected()
+            if failover.waitsForIdentity || failover.noneAvailable {
+                failover.waitsForIdentity = false
+                failover.noneAvailable = false
+                failoverRevision += 1
+            }
+            return
+        case .connectingStuck:
+            reason = "stuck"
+            decision = failover.engine.noteFailure(.stuck, identityPinned: pinned, now: now)
+        case .failed(let error):
+            guard let failure = FailoverClassifier.failure(of: error, now: now) else { return }
+            switch failure {
+            case .identityMismatch: reason = "identity_mismatch"
+            case .relayLimit: reason = "relay_limit"
+            case .needsPairing: reason = "needs_pairing"
+            default: break
+            }
+            // 連上過的連線:單次失敗不算掉線(引擎要連續 2 次才當作重新建立、回到第一組)。
+            decision = failover.engine.noteFailure(failure, identityPinned: pinned, now: now)
+        }
+        applyFailover(decision, hostID: hostID, failover: failover, reason: reason)
+        failoverRevision += 1
+    }
+
+    private func applyFailover(_ decision: ConnectionFailoverEngine.Decision, hostID: UUID, failover: HostFailover, reason: String) {
+        switch decision {
+        case .stay: return
+        case .noneAvailable:
+            failover.noneAvailable = true
+        case .unverifiedIdentity:
+            failover.waitsForIdentity = true
+        case .switched(let to, let from):
+            failover.generation += 1
+            failover.switchedAutomatically = reason != "switch_back"
+            failover.waitsForIdentity = false
+            failover.noneAvailable = false
+            guard let stored = hosts.first(where: { $0.id == hostID }) else { return }
+            let target = stored.selectingConnection(to)
+            let origin = stored.selectingConnection(from)
+            diagnosticEvents.record(.relay(
+                host: Self.diagnosticLabel(of: target), code: "failover_switched", stage: nil, reason: reason, wire: nil, value: nil,
+                fields: [
+                    "from": Self.transportCode(of: origin).rawValue, "to": Self.transportCode(of: target).rawValue,
+                    "transport": Self.transportCode(of: target).rawValue,
+                ]))
+            // 舊連線關閉、換成新那組重建(退避與計次都屬於各自的連線,所以換路後從頭開始)。
+            // 全部連不上時,繞回來的換路要先等 `switchDelay`(5 秒起倍增、上限 60 秒):新連線的退避從頭算,不節流兩組會輪流狂撥(中繼還耗額度)。
+            // 等待期間舊成員的訊號因 generation 已變而被丟掉。
+            let delay = failover.engine.switchDelay
+            let generation = failover.generation
+            if delay > .zero {
+                let sleep = sleep
+                Task { @MainActor [weak self, weak failover] in
+                    try? await sleep(delay)
+                    guard let self, let failover, failover.generation == generation, self.failovers[hostID] === failover else { return }
+                    self.rebuildForFailover(hostID)
+                }
+            } else {
+                rebuildForFailover(hostID)
+            }
+        }
+    }
+
+    private func rebuildForFailover(_ hostID: UUID) {
+        connections.drop(hostID)
+        members[.host(hostID)] = nil
+        rebuildMembers()
+        agentList.retryNow()
+        failoverRevision += 1
+    }
+
     /// 只改這支裝置的連線方式設定(順序、備援開關):存起來、更新清單,不重連。
     private func commitLocalConnectionChange(_ updated: HostConfiguration) throws {
+        // 連線中途改備援設定、順序:不打斷正在用的那條,引擎從現在用的那組接手(掉線後才從頭試)。
+        let live = failovers[updated.id]?.engine.active ?? hosts.first(where: { $0.id == updated.id })?.currentConnectionID
+        let wasConnected = agentList.list(for: .host(updated.id))?.phase == .loaded
         try store.save(updated)
         replaceHost(updated)
+        failovers[updated.id] = nil
+        if updated.automaticFailover, let live {
+            failoverStartOverrides[updated.id] = live
+            if let created = failover(for: updated) {
+                if wasConnected { created.engine.noteConnected() }
+                // 正在用的成員還連著舊引擎的訊號:換成新引擎的。
+                if let member = members[.host(updated.id)] { attachFailover(to: member, host: .host(updated.id)) }
+            }
+        }
+        failoverRevision += 1
     }
 
     private func replaceHost(_ updated: HostConfiguration) {
@@ -1874,6 +2081,26 @@ public struct HostOverview: Equatable, Sendable {
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。
     public var isSaved: Bool
+    /// 自動備援的說明(備援中、已改用某組、被跳過的連線方式);沒開自動備援或沒有可說的是 `nil`(#1271)。
+    public var failoverNote: FailoverNote?
+
+    /// 狀態卡上關於自動備援的說明。名稱是白話的連線方式名稱(Tailscale、SSH、Relay Mode)。
+    public struct FailoverNote: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable {
+            /// 備援中:前面的連線方式連不上,改用後面那組(GLOSSARY「備援中」)。
+            case failedOver
+            /// 使用者自己指定了非第一組,不算備援。
+            case manual
+        }
+
+        public var kind: Kind?
+        public var currentName: String
+        public var preferredName: String
+        /// 提醒:被跳過的組、無從比對身分、沒有可用的組。
+        public var notices: [String]
+        /// 切回按鈕只在備援中出現。
+        public var canSwitchBack: Bool { kind == .failedOver }
+    }
 
     /// 狀態卡要不要畫骨架(#496):只有「第一次連線、還沒讀到任何內容」才畫;重連時(已有 herdr 版本)保留最後已知的內容。
     public var showsSkeleton: Bool { status == .connecting && herdrVersion == nil }
@@ -1890,4 +2117,15 @@ public enum ConnectionProbeResult: Sendable {
     case connected
     /// 連不上:附白話原因(`HostErrorText`)。不自動換回舊連線。
     case failed(DisplayedError)
+}
+
+extension HostConfiguration.ConnectionMethod {
+    /// 畫面用的白話名稱(狀態卡的連線方式行也用這組字)。
+    var plainName: String {
+        switch self {
+        case .tailscaleSSH, .https: String(localized: "Tailscale")
+        case .openSSH: String(localized: "SSH")
+        case .relay: String(localized: "Relay Mode")
+        }
+    }
 }

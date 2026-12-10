@@ -378,7 +378,11 @@ final class SSHHostAdapter: HostAdapter {
 
     /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。
     private func hostServiceConnection(for host: HostConfiguration, channel: any HostChannel) -> any HostConnection {
-        if let connection = hostServiceConnections[host.id] { return connection }
+        if let connection = hostServiceConnections[host.id] {
+            // 剛開啟自動備援時既有的連線也補上身分驗證(下次握手起生效)。
+            if host.automaticFailover { configureFailoverIdentity(connection, host: host) }
+            return connection
+        }
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
             let replaced = makeBridgeConnection(host, channel)
             hostServiceConnections[host.id] = replaced
@@ -393,11 +397,22 @@ final class SSHHostAdapter: HostAdapter {
             transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() },
             appVersion: environment.hostService.appVersion)
         connection.attachDiagnostics(environment.eventContext(host.id.uuidString, .ssh))
+        // 自動備援開著時 SSH 橋接也驗主機身分(#1271):主機服務的身分是整台主機的,記下來之後備援到別組(例如 HTTPS)才有東西比對。
+        // 沒開備援時維持原狀(不驗),重裝主機服務換了身分也不會把原本能連的 SSH 擋下。
+        if host.automaticFailover { configureFailoverIdentity(connection, host: host) }
         environment.traffic.wire(connection, hostID: host.id)
         connection.attachTimings(environment.operationTimings())
         hostServiceConnections[host.id] = connection
         openedAt[host.id] = .now
         return connection
+    }
+
+    private func configureFailoverIdentity(_ connection: any HostConnection, host: HostConfiguration) {
+        let record = environment.recordHostIdentity
+        let hostID = host.id
+        (connection as? HTTPSHostConnection)?.identityPinning.configure(
+            pin: host.needsReconfirmation ? nil : host.hostIdentityPin,
+            onRemember: { fingerprint in Task { @MainActor in record(fingerprint, hostID) } })
     }
 
     /// 還沒重新確認的主機(#572):不開任何連線。

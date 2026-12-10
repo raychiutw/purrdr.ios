@@ -151,6 +151,9 @@ enum UITestingEnvironment {
                     base: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
                     hostServiceVersion: configuration.hostServiceIsOutdated ? "0.0.1" : FixedHostServiceReleases.uiTestingLatestVersion,
                     pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
+                    // `-demoFailover`:第二組(HTTPS)已配對;第一組(SSH 橋接)一律連不上。
+                    pairedConnections: seeded.contains(.failoverBox) ? [(failoverHost.id, failoverBackupID)] : [],
+                    unreachableBridgeHosts: seeded.contains(.failoverBox) ? [failoverHost.id] : [],
                     // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
                     directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
                     // `-uiTestingRelayMode`:中繼配對與啟用走假的,不連網路(#1098)。
@@ -161,7 +164,9 @@ enum UITestingEnvironment {
                 // `-seedUnreachableHost` 的主機一律連不上(多主機情境:一台連不上不影響其他台)。
                 makeChannel: { endpoint, pin, _ in
                     if configuration.promptsHostKey, pin == nil { return DemoHostKeyPromptChannel() as any HostChannel }
-                    if endpoint.host == unreachableHost.ssh?.endpoint.host { return DemoUnreachableChannel() as any HostChannel }
+                    if endpoint.host == unreachableHost.ssh?.endpoint.host || endpoint.host == failoverHost.ssh?.endpoint.host {
+                        return DemoUnreachableChannel() as any HostChannel
+                    }
                     return demo
                 }),
             services: HostsServices(
@@ -294,8 +299,22 @@ enum UITestingEnvironment {
         id: UUID(uuidString: "5EED0000-0000-4000-8000-000000000006")!, name: "Studio",
         hostService: HostServiceAddress("studio.tail1234.ts.net")!)
 
+    /// `-demoFailover`(#1271):兩組連線方式的主機。第一組 Tailscale SSH 一律連不上、第二組 HTTPS 正常;
+    /// 自動備援開著、已記下主機身分,所以連續失敗後會改用第二組,狀態卡出現「Using backup」。
+    private static let failoverBackupID = ConnectionID(UUID(uuidString: "5EED0000-0000-4000-8000-0000000000F2")!)
+    private static let failoverHost: HostConfiguration = {
+        var host = HostConfiguration(
+            id: UUID(uuidString: "5EED0000-0000-4000-8000-0000000000F1")!, name: "Failover Box",
+            endpoint: SSHEndpoint(host: "failover-box.invalid", username: "demo"), operatingSystem: .macOS
+        ).addingConnection(.https(HostServiceAddress("failover.tail1234.ts.net")!), id: failoverBackupID)
+        host.automaticFailover = true
+        host.hostIdentityPin = HostKeyFingerprint(stored: "COBpO4JIzmE5SXJiDiFEv8QW0IgLEE4H3vB2W6wHLww")
+        return host
+    }()
+
     private static func seededHosts(_ seeded: LaunchConfiguration.SeededHosts) -> [HostConfiguration] {
-        (seeded.contains(.studioMac) ? [seededHost] : []) + (seeded.contains(.buildBox) ? [unreachableHost] : [])
+        (seeded.contains(.failoverBox) ? [failoverHost] : [])
+            + (seeded.contains(.studioMac) ? [seededHost] : []) + (seeded.contains(.buildBox) ? [unreachableHost] : [])
             + (seeded.contains(.unpairedHTTPS) ? [unpairedHTTPSHost] : [])
             + (seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost] : [])
     }
