@@ -82,9 +82,13 @@ struct HTMLPreviewWebViewTests {
 
     @Test("內容規則編譯成功(JSON 合法)")
     func contentRuleListCompiles() async throws {
-        let compiled = try await WKContentRuleListStore.default().compileContentRuleList(
+        // 用這次專屬的暫存 store 與識別碼:預設 store 是整個使用者共用的磁碟資料夾,
+        // 同時在跑的其他 swift test(別的 worktree、CI 工具)或上次殘留的同名規則會互相干擾移除(曾偶發 WKErrorDomain 8)。
+        let directory = FileManager.default.temporaryDirectory.appending(path: "purrdr-rule-store-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try #require(WKContentRuleListStore(url: directory))
+        let compiled = try await store.compileContentRuleList(
             forIdentifier: "purrdr.html-preview.test", encodedContentRuleList: HTMLPreviewPolicy.contentRuleListJSON)
         #expect(compiled != nil)
-        try await WKContentRuleListStore.default().removeContentRuleList(forIdentifier: "purrdr.html-preview.test")
     }
 }

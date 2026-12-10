@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// HTTPS 連線方式的主機連線(ADR-0010):經真正的 WebSocket(URLSession)連假的主機服務，從 `HerdrClient` 這一端驗證。
@@ -176,9 +177,15 @@ struct HTTPSHostConnectionTests {
     func deadline() async throws {
         let service = try await FakeHostService.start(.init(agentsReply: .silent))
         defer { Task { await service.stop() } }
-        // 計時縮成四十分之一:標準期限 20 秒到 0.5 秒就到。
+        // 假時鐘:只有「整段操作 20 秒期限」的計時在主機服務收到 agents.list(之後它不回應)才到點;
+        // 其他計時(心跳、歡迎逾時)一律不到,不依賴真實時間與機器負載。
+        let sleep: Sleep = { duration in
+            guard duration == HostCommandDeadline.standard else { try await suspendUntilCancelled(); return }
+            await pollWhile { service.messages(ofType: "agents.list").isEmpty }
+        }
         let connection = HTTPSHostConnection(
-            address: service.address, deviceToken: { "token-ok" }, appVersion: "9.9.9", sleep: { try await Task.sleep(for: $0 / 40) })
+            transport: WebSocketHostServiceTransport(address: service.address, connecting: URLSessionHostServiceTransport()),
+            deviceToken: { "token-ok" }, appVersion: "9.9.9", sleep: sleep, welcomeTimeout: .seconds(3600))
 
         await #expect(throws: HerdrError.deadlineExceeded) {
             _ = try await connection.readSnapshot()

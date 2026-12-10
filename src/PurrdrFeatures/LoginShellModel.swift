@@ -76,7 +76,8 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting,
     private var releasedByUs = false
     private var detachTask: Task<Void, Never>?
     /// 主機以 `too_slow` 放開時,退避後自動接回(#1110):連續失敗的次數、等待中的任務,與「這次結束是 too_slow」的記號。
-    private var reattachFailures = 0
+    /// package 唯讀:測試以它等「穩定計時已歸零」這個效果(計時請求出現不等於效果已套用)。
+    package private(set) var reattachFailures = 0
     private var reattachTask: Task<Void, Never>?
     /// 退避等待中(使用者可以不等、直接手動重新連線)。
     private var reattachPending = false

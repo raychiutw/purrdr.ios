@@ -256,7 +256,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有打開終端機")
             // 頂列沒有標題與副標題,右上只有「聊天」與字級;聊天頂列的終端機鈕念「Terminal」。
             XCTAssertFalse(app.terminalHeader.contains("Tidy up the CSV export"), "終端機頂列不該有標題:\(app.terminalHeader)")
-            XCTAssertTrue(app.buttons["terminal.fontSize"].firstMatch.exists, "終端機頂列沒有字級鈕")
+            // 終端機畫面一出現就立刻查頂列會在工具列還沒掛好時落空(偶發):等它出現,不用 `.exists` 單次取樣。
+            XCTAssertTrue(app.buttons["terminal.fontSize"].firstMatch.waitUntilExists(timeout: 10), "終端機頂列沒有字級鈕")
             XCTAssertFalse(app.buttons["terminal.close"].firstMatch.exists, "從聊天進來的終端機不該有關閉鈕")
             // 終端機模式按返回直接回聊天列表(不是回聊天)。
             back(app)
