@@ -104,3 +104,10 @@ Codex 的共用 app-server daemon 讓主機服務能收到 Codex 的核准與提
 - **詳細頁的整合與 hook 同在預設收起的「Advanced」**:整合列(`AgentIntegrationRow`)、Claude Code hook、Antigravity 手機核准、Codex 標題設定同一區;兩套安裝的同意仍分開,不合併。需要設定、安裝中或裝好等重開時預設展開,使用者點過就照使用者的。
 - **整合安裝文案只有一份來源**:`AgentIntegrationCopy`(標題、各情境說明、唯讀說明、重開提示)。聊天卡片 `AgentIntegrationCard`、提問／核准卡入口 `TerminalAnswerIntegrationOffer`(重用同一張卡)與設定頁整合列共用它;失敗原因與手動指令仍由 `AgentIntegrationModel` 給。
 - 聊天(動線 C)、新增聊天(動線 B)、新增主機引導的位置與行為不變。
+
+## 補遺(2026-12-10):Agent 頁併入詳細頁、用量讀取在展開內(spec #1260、票 #1261)
+
+延續 2026-12-08 補遺,同意規則仍不變(整合每台主機一次、hook 每次都問)。設定最多 3 層(ADR-0025 補遺)後:
+
+- **Agent 詳細頁(第 4 層)併進 Agent 頁**:每種 Agent 一列(啟用開關加一句狀態,「Needs Setup」仍標在列上),**展開才看設定**,展開內依序「常用、用量讀取、進階」;整合、Claude Code hook、Antigravity 手機核准、Codex 標題設定與 Codex 啟動器同在「進階」,各自的同意仍分開。
+- 「讀取用量」開關只在這裡(ADR-0028 補遺),不在主機頁與用量頁。
