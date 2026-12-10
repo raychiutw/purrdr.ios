@@ -3,7 +3,6 @@ import PurrdrAgentFeatures
 import SwiftUI
 import Testing
 import UIKit
-import PurrdrTestSupport
 
 @testable import PurrdrFeatures
 
@@ -37,11 +36,14 @@ struct ChatRowLocationWidthTests {
         window.rootViewController = host
         window.makeKeyAndVisible()
         host.view.layoutIfNeeded()
-        // 等兩個部位都回報過寬度(同一輪排版內可能先後回報,再多等一輪讓版面穩定)。
-        await pollWhile { box.host == 0 || box.workspace == 0 }
-        for _ in 0..<3 {
-            await pollWhile(limit: .milliseconds(30)) { true }
+        // 等兩個部位的寬度連續兩次相同才返回(排版過程可能先回報過渡值);最多 60 輪。
+        var previous: (CGFloat, CGFloat)?
+        for _ in 0..<60 {
+            try? await chatListPause(.milliseconds(30))
             host.view.layoutIfNeeded()
+            let current = (box.host, box.workspace)
+            if current.0 > 0, current.1 > 0, let previous, previous == current { break }
+            previous = current
         }
         window.isHidden = true
         return (box.host, box.workspace)

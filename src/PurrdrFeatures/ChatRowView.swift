@@ -220,14 +220,19 @@ struct ChatRowLocationView: View {
     /// 主機文字:一行不折行;一般版面 `fixedSize` 保住完整寬度,只有堆疊版面(列寬可能放不下)才允許尾端省略。
     @ViewBuilder
     private func hostText(truncatable: Bool) -> some View {
-        let text = Text(verbatim: location.host)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.primary)
-            .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
         if truncatable {
-            text.truncationMode(.tail).measured(.host, probe)
+            Text(verbatim: location.host)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
+                .truncationMode(.tail)
+                .measured(.host, probe)
         } else {
-            text.fixedSize(horizontal: true, vertical: false)
+            Text(verbatim: location.host)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
+                .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(ChatRowLocation.hostLayoutPriority)
                 .measured(.host, probe)
         }

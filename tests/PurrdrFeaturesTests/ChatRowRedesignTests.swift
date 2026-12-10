@@ -47,8 +47,13 @@ struct ChatRowRedesignTests {
         // 主機:不折行(lineLimit 依 hostWrapsLines)、水平 fixedSize、較高 priority。
         #expect(ChatRowLocation.hostLayoutPriority > ChatRowLocation.workspaceLayoutPriority)
         #expect(!ChatRowLocation.hostWrapsLines)
-        #expect(row.contains(".fixedSize(horizontal: true, vertical: false)"), "主機文字要水平 fixedSize,窄寬度才不被壓縮")
-        #expect(row.contains(".layoutPriority(ChatRowLocation.hostLayoutPriority)"))
+        // 一般版面的主機文字(緊接在 `Text(verbatim: location.host)` 後的修飾鏈)要有水平 fixedSize 與較高 priority。
+        let hostChains = row.matches("Text(verbatim: location.host)").map { row.all.modifierChain(after: $0) }
+        #expect(hostChains.contains {
+            $0.contains(".fixedSize(horizontal: true, vertical: false)")
+                && $0.contains(".layoutPriority(ChatRowLocation.hostLayoutPriority)")
+                && $0.contains(".lineLimit(")
+        }, "主機文字要水平 fixedSize 加較高 priority,窄寬度才不被壓縮")
         // Workspace:緊接在 `Text(verbatim: " · " + location.workspace)` 後的修飾鏈。
         let hit = try #require(row.matches(#"Text(verbatim: " · " + location.workspace)"#).first)
         let chain = row.all.modifierChain(after: hit)
