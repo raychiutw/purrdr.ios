@@ -218,8 +218,7 @@ extension ChatRowContent {
             tabName: "Tab name",
             agent: AgentRow(
                 paneID: "placeholder-\(index)", title: "Agent name placeholder", subtitle: "",
-                preview: .message("The latest message from this agent", fromYou: false), time: .now, status: .idle,
-                progress: AgentProgress(contextPercent: 50)))
+                preview: .message("The latest message from this agent", fromYou: false), time: .now, status: .idle))
         tab.hostName = "Host name"
         tab.workspace = "Workspace"
         return ChatRowContent(tab: tab)
