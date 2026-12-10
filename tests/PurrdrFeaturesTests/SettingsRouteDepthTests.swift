@@ -11,7 +11,7 @@ import Testing
 /// 新增路由超過 3 層、或清單裡的路由已經 ≤ 3 層卻沒從清單拿掉,都會紅燈。
 ///
 /// **限制**:`reachable` 的靜態鏈是手寫的(對照 `NavigationLink(value:)` 的來源),看不到「在當前 path 後面 append」的入口;
-/// 那類入口(`requestSignIn()`、`openPlus` 的 append)改由 `SettingsFlow` 實際驅動後取得路徑(`driven`),比手寫貼近實際。
+/// 那類入口(`requestSignIn()`、`openPlus`、`openPairing`)改由 `SettingsFlow` 實際驅動後取得路徑(`driven`),比手寫貼近實際。
 /// 新增入口時兩邊都要想:靜態鏈漏了就守不到。
 @Suite("設定路徑深度守門")
 struct SettingsRouteDepthTests {
@@ -41,20 +41,6 @@ struct SettingsRouteDepthTests {
             ("pushDevices", [.account, .pushDevices]),
             ("signInMethods", [.account, .signInMethods]),
             ("signInDevices", [.account, .signInDevices]),
-            ("accountEntry.signIn", [.account, .accountEntry(.signIn)]),
-            ("accountEntry.join", [.account, .accountEntry(.join)]),
-            ("accountEntry.joinStep.activatePlus", [.account, .accountEntry(.join), .accountEntry(.joinStep(.activatePlus))]),
-            (
-                "accountEntry.joinStep.turnOnNotifications",
-                [.account, .accountEntry(.join), .accountEntry(.joinStep(.activatePlus)), .accountEntry(.joinStep(.turnOnNotifications))]
-            ),
-            (
-                "accountEntry.joinStep.finished",
-                [
-                    .account, .accountEntry(.join), .accountEntry(.joinStep(.activatePlus)),
-                    .accountEntry(.joinStep(.turnOnNotifications)), .accountEntry(.joinStep(.finished)),
-                ]
-            ),
             ("notifications", [.host(h), .notifications(h)]),
             ("agents", [.host(h), .agents(h)]),
             ("hostService", [.host(h), .hostService(id)]),
@@ -78,32 +64,29 @@ struct SettingsRouteDepthTests {
     /// 另:`SettingsRouteTests.onlyLoginShellHidesTabBar`(斷言只有登入 Shell 隱藏 tab bar)隨「登入 Shell 全螢幕」改,歸 **P18(#1266)**,
     /// 與登入方式／已登入裝置併頁同一張票;它不影響深度,所以不在這份清單。
     static let pendingMigration: [String: String] = [
-        // P10(#1263):登入／加入改 sheet,加入流程各步驟不再是 push;requestSignIn 的 append 型入口也一併消失。
-        "account.viaRequestSignIn": "P10",
-        "accountEntry.viaRequestSignIn.signIn": "P10",
-        "plus.viaRequestSignIn": "P10",
-        "accountEntry.joinStep.activatePlus": "P10",
-        "accountEntry.joinStep.turnOnNotifications": "P10",
-        "accountEntry.joinStep.finished": "P10",
         // P12(#1264):主機服務頁重整(更新說明、安裝改 sheet,已配對裝置併進主機服務頁)。
         "hostServiceUpdate": "P12",
         "hostServiceInstall": "P12",
         "pairedDevices": "P12",
     ]
 
-    /// 直接驅動 `SettingsFlow` 得到的路徑(從主機通知子頁要求登入、再開 Plus 等 append 型入口)。
+    /// 直接驅動 `SettingsFlow` 得到的路徑(append 型入口):從主機通知子頁要求登入(開 sheet、路徑不動,#1263),
+    /// 與 `purrdr://plus`(已登入 [帳號, Plus])。
     @MainActor
     static var driven: [(name: String, path: [SettingsRoute])] {
         let h = host
         let signIn = SettingsFlow()
         signIn.path = [.host(h), .notifications(h)]
         signIn.requestSignIn()
-        var plus = signIn.path
-        plus.append(.plus)  // SettingsTab 的 openPlus: flow.path.append(.plus)
+        let plus = SettingsFlow()
+        plus.openPlus(signedOut: false)
+        let pairing = SettingsFlow()
+        pairing.path = [.host(h), .notifications(h)]
+        pairing.openPairing(of: id)
         return [
-            ("account.viaRequestSignIn", signIn.path),
-            ("accountEntry.viaRequestSignIn.signIn", signIn.path + [.accountEntry(.signIn)]),
-            ("plus.viaRequestSignIn", plus),
+            ("notifications.viaRequestSignIn", signIn.path),
+            ("plus.viaOpenPlus", plus.path),
+            ("pairGuide.viaNotifications", pairing.path),
         ]
     }
 

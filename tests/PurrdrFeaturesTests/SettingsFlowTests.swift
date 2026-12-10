@@ -98,18 +98,6 @@ struct SettingsFlowTests {
         #expect(flow.path.isEmpty)
     }
 
-    @Test("purrdr://plus:換成只有 Purrdr Plus 頁的路徑,返回回設定根頁(ADR-0030)")
-    func openPlusReplacesPath() {
-        let flow = SettingsFlow()
-        flow.path = [.generalNotifications]
-
-        flow.openPlus()
-
-        #expect(flow.path == [.plus])
-        flow.path.removeLast()
-        #expect(flow.path.isEmpty)
-    }
-
     @Test("主機被移除後:該主機的子頁連同它之後的畫面一起退回,留下之前的頁(F9)")
     func missingHostPagesArePruned() {
         let flow = SettingsFlow()
@@ -190,107 +178,84 @@ struct SettingsFlowTests {
 
     // MARK: - 帳號(#852)
 
-    @Test("帳號卡:換成只有帳號頁的路徑")
+    @Test("已登入點帳號卡:換成只有帳號頁的路徑")
     func openingAccountReplacesPath() {
         let flow = SettingsFlow()
         flow.path = [.addHost]
 
-        flow.openAccount()
+        flow.openAccount(signedOut: false)
 
         #expect(flow.path == [.account])
+        #expect(!flow.isSignInPresented)
     }
 
-    @Test("需要登入(主機頁的通知、主機同步):在同一個堆疊推入帳號頁,登入完成回到原頁")
-    func signInReturnsToOriginPage() {
+    @Test("沒登入點帳號卡:開登入 sheet,路徑不動(帳號頁只有已登入版)")
+    func signedOutAccountOpensSheet() {
         let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID))]
+        flow.path = [.generalNotifications]
 
-        flow.requestSignIn()
-        #expect(flow.path == [.host(.host(Self.studioID)), .account])
+        flow.openAccount(signedOut: true)
 
-        flow.signInFinished()
-        #expect(flow.path == [.host(.host(Self.studioID))])
+        #expect(flow.isSignInPresented)
+        #expect(flow.path == [.generalNotifications])
     }
 
-    @Test("登入走到加入流程的推入頁,完成後仍回到原頁")
-    func signInReturnsFromEntryPages() {
+    @Test("需要登入(主機頁的通知、主機同步):開 sheet、不推第 4 層;登入完成關 sheet 後仍在原頁")
+    func signInIsSheetAndReturnsToOrigin() {
         let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID))]
+        let origin: [SettingsRoute] = [.host(.host(Self.studioID)), .notifications(.host(Self.studioID))]
+        flow.path = origin
+
         flow.requestSignIn()
-        flow.showEntryPages([.join])
-        #expect(flow.path == [.host(.host(Self.studioID)), .account, .accountEntry(.join)])
+        #expect(flow.isSignInPresented)
+        #expect(flow.path == origin)
 
-        flow.signInFinished()
-
-        #expect(flow.path == [.host(.host(Self.studioID))])
+        flow.isSignInPresented = false  // sheet 完成或使用者關閉
+        #expect(flow.path == origin)
     }
 
-    @Test("從設定根頁需要登入:登入完成回到根頁")
-    func signInReturnsToRoot() {
+    @Test("從設定根頁需要登入:同樣是 sheet,路徑維持根頁")
+    func signInFromRootKeepsRoot() {
         let flow = SettingsFlow()
 
         flow.requestSignIn()
-        flow.signInFinished()
 
+        #expect(flow.isSignInPresented)
         #expect(flow.path.isEmpty)
     }
 
-    @Test("從帳號卡進帳號頁(不是被要求登入):登入完成留在帳號頁")
-    func signInFromAccountCardStaysOnAccount() {
+    @Test("purrdr://plus:已登入是 [帳號, Plus],返回依序是帳號、設定根頁(ADR-0030)")
+    func openPlusWhenSignedInStacksAccountThenPlus() {
         let flow = SettingsFlow()
-        flow.openAccount()
+        flow.path = [.generalNotifications]
 
-        flow.signInFinished()
+        flow.openPlus(signedOut: false)
 
+        #expect(flow.path == [.account, .plus])
+        flow.path.removeLast()
         #expect(flow.path == [.account])
+        flow.path.removeLast()
+        #expect(flow.path.isEmpty)
     }
 
-    @Test("使用者自己返回原頁後,不再當成登入要求:之後從帳號卡進帳號頁登入不會被踢回")
-    func manualBackCancelsPendingReturn() {
+    @Test("purrdr://plus 沒登入:沒有帳號頁,只有 Plus 頁")
+    func openPlusWhenSignedOutIsPlusOnly() {
         let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID))]
-        flow.requestSignIn()
 
-        flow.path = [.host(.host(Self.studioID))]
-        flow.path.append(.account)
-        flow.signInFinished()
+        flow.openPlus(signedOut: true)
 
-        #expect(flow.path == [.host(.host(Self.studioID)), .account])
+        #expect(flow.path == [.plus])
+        #expect(!flow.isSignInPresented)
     }
 
-    @Test("沒登入流程的頁面接在帳號頁後面;流程回到選擇頁就收掉,前面的路徑不動")
-    func entryPagesFollowAccountPage() {
+    @Test("登出:帳號頁從路徑拿掉,其他頁留著")
+    func signedOutRemovesAccountPage() {
         let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID)), .account]
+        flow.path = [.account, .plus]
 
-        flow.showEntryPages([.signIn])
-        #expect(flow.path == [.host(.host(Self.studioID)), .account, .accountEntry(.signIn)])
-        #expect(flow.entryPagesOnPath == [.signIn])
+        flow.accountSignedOut()
 
-        flow.showEntryPages([])
-        #expect(flow.path == [.host(.host(Self.studioID)), .account])
-        #expect(flow.entryPagesOnPath.isEmpty)
-    }
-
-    @Test("路徑上沒有帳號頁時,沒登入流程不推頁")
-    func entryPagesNeedAccountPage() {
-        let flow = SettingsFlow()
-        flow.path = [.addHost]
-
-        flow.showEntryPages([.signIn])
-
-        #expect(flow.path == [.addHost])
-    }
-
-    @Test("加入流程第 2 步起左上關閉:收掉流程的頁,留在帳號頁")
-    func closingEntryReturnsToAccount() {
-        let flow = SettingsFlow()
-        flow.path = [.account]
-        flow.showEntryPages([.join, .joinStep(.activatePlus)])
-
-        flow.closeEntry()
-
-        #expect(flow.path == [.account])
+        #expect(flow.path == [.plus])
     }
 
     @Test("在帳號頁開通 Purrdr Plus 後:收起 Purrdr Plus 頁回帳號頁;不在 Purrdr Plus 頁時不動")
@@ -303,6 +268,27 @@ struct SettingsFlowTests {
         flow.path = [.account, .pushDevices]
         flow.plusActivated()
         #expect(flow.path == [.account, .pushDevices])
+    }
+
+    @Test("登入 sheet 開著時開通 Plus:不收底下的 Plus 頁")
+    func plusActivatedIgnoredWhileSignInSheetOpen() {
+        let flow = SettingsFlow()
+        flow.path = [.account, .plus]
+        flow.requestSignIn()
+
+        flow.plusActivated()
+
+        #expect(flow.path == [.account, .plus])
+    }
+
+    @Test("新增主機引導的「先配對」:換成 [主機詳細頁, 配對引導]")
+    func openPairingReplacesPath() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID)), .notifications(.host(Self.studioID))]
+
+        flow.openPairing(of: Self.studioID)
+
+        #expect(flow.path == [.host(.host(Self.studioID)), .pairGuide(Self.studioID)])
     }
 
     @Test("帳號頁在路徑上才算:用來決定離開帳號頁時重設沒登入流程")

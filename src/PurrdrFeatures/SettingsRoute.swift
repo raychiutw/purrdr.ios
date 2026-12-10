@@ -35,7 +35,7 @@ enum SettingsRoute: Hashable {
     case loginShell(HostSelection)
     /// 所有主機用量頁(#794、ADR-0023):直接在設定底下。
     case allUsage
-    /// 帳號頁(#852):已登入是會員資訊與各列,沒登入是登入／加入的選擇頁。直接在設定底下。
+    /// 帳號頁(#852):只有已登入版;沒登入時登入／加入是 sheet(`SettingsFlow.isSignInPresented`,#1263)。直接在設定底下。
     case account
     /// Purrdr Plus 頁(帳號頁的一列)。
     case plus
@@ -45,8 +45,6 @@ enum SettingsRoute: Hashable {
     case signInMethods
     /// 已登入裝置頁(帳號頁的一列)。
     case signInDevices
-    /// 沒登入流程推入的頁:登入、加入與加入的各步驟(接在帳號頁後面)。
-    case accountEntry(AccountEntryFlow.Page)
     /// 主機通知子頁(#854):開關、通知種類、測試通知。
     case notifications(HostSelection)
     /// Agent 子頁(#854、#1265):這台主機的每種 Agent,就地展開常用、用量讀取、進階(沒有第 4 層詳細頁)。
@@ -87,7 +85,7 @@ enum SettingsRoute: Hashable {
             .hostName(let id), .appearance(let id), .advanced(let id):
             id
         case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
-            .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry,
+            .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices,
             .generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
             nil
         }
@@ -166,12 +164,10 @@ extension SettingsRoute: HidesTabBarOnPush {
 @MainActor
 @Observable
 final class SettingsFlow {
-    var path: [SettingsRoute] = [] {
-        // 使用者自己退回要求登入的那一頁(或更前面):不再當成登入要求,之後從帳號卡進帳號頁登入不會被踢回。
-        didSet {
-            if let depth = signInReturnDepth, path.count <= depth { signInReturnDepth = nil }
-        }
-    }
+    var path: [SettingsRoute] = []
+
+    /// 登入／加入的 sheet 開著(#1263、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回到原頁,path 不動。
+    var isSignInPresented = false
 
     /// 目前畫面上的新增主機引導(由引導畫面登記;弱參照,畫面離開後自然失效)。
     weak var activeGuide: AddHostGuideModel?
@@ -205,9 +201,6 @@ final class SettingsFlow {
         pendingExternalEntry = nil
     }
 
-    /// 要求登入時原頁以上(含)的層數;登入完成時退回這麼多層。`nil` 是沒有登入要求。
-    private var signInReturnDepth: Int?
-
     /// 路徑上最後一個帶主機的頁面所屬的主機:在設定瀏覽的主機,不是選取中主機。
     var browsingHost: HostSelection? {
         path.last(where: { $0.hostSelection != nil })?.hostSelection
@@ -238,14 +231,18 @@ final class SettingsFlow {
     /// 路徑上有沒有帳號頁(離開帳號頁時重設沒登入流程)。
     var isOnAccount: Bool { path.contains(.account) }
 
-    /// 點設定根頁的帳號卡、通知或外部開帳號頁:換成只有帳號頁的路徑。
-    func openAccount() {
-        path = [.account]
+    /// 點設定根頁的帳號卡、通知或外部開帳號頁:已登入換成只有帳號頁的路徑;沒登入開登入 sheet(帳號頁只有已登入版)。
+    func openAccount(signedOut: Bool) {
+        if signedOut {
+            requestSignIn()
+        } else {
+            path = [.account]
+        }
     }
 
-    /// 開 Purrdr Plus 頁(`purrdr://plus`,ADR-0030):換成只有 Plus 頁的路徑,返回回設定根頁。
-    func openPlus() {
-        path = [.plus]
+    /// 開 Purrdr Plus 頁(`purrdr://plus`,ADR-0030):已登入是 [帳號, Plus],返回依序是帳號、設定根頁;沒登入沒有帳號頁,只有 [Plus]。
+    func openPlus(signedOut: Bool) {
+        path = signedOut ? [.plus] : [.account, .plus]
     }
 
     /// 存好或配對完成:退回上一層(從主機詳細頁進來就回到那台主機,#1145)。沒有上一層時什麼也不做。
@@ -260,41 +257,20 @@ final class SettingsFlow {
         path = Array(path.prefix(index))
     }
 
-    /// 需要登入的入口(主機頁通知與主機同步的「登入」):在同一個堆疊推入帳號頁,登入完成後回到原頁。
+    /// 需要登入的入口(主機頁通知、主機同步、帳號卡):開登入 sheet,不動 path;登入完成或關閉 sheet 都停在原頁。
     func requestSignIn() {
-        signInReturnDepth = path.count
-        path.append(.account)
+        isSignInPresented = true
     }
 
-    /// 登入(或加入)流程走完:若這次是被要求登入,退回原頁;從帳號卡進來的留在帳號頁。
-    func signInFinished() {
-        guard let depth = signInReturnDepth else { return }
-        signInReturnDepth = nil
-        path = Array(path.prefix(depth))
-    }
-
-    /// 路徑上接在帳號頁後面的沒登入流程頁。
-    var entryPagesOnPath: [AccountEntryFlow.Page] {
-        path.compactMap { route in
-            if case .accountEntry(let page) = route { page } else { nil }
-        }
-    }
-
-    /// 沒登入流程的頁面堆疊(由流程狀態推導)改變:接在帳號頁後面;路徑上沒有帳號頁時不動。
-    func showEntryPages(_ pages: [AccountEntryFlow.Page]) {
-        guard let accountIndex = path.lastIndex(of: .account) else { return }
-        let next = Array(path.prefix(through: accountIndex)) + pages.map(SettingsRoute.accountEntry)
-        if path != next { path = next }
-    }
-
-    /// 加入流程第 2 步起左上的關閉:收掉流程的頁,留在帳號頁。
-    func closeEntry() {
-        showEntryPages([])
+    /// 登出後帳號頁沒有內容:把它從路徑拿掉(Plus 頁等其他頁留著)。
+    func accountSignedOut() {
+        path.removeAll { $0 == .account }
     }
 
     /// 在帳號頁開通 Purrdr Plus 後:收起 Purrdr Plus 頁回帳號頁(開帳號頁時讀回訂閱不算剛開通)。
     func plusActivated() {
-        guard path.last == .plus else { return }
+        // 登入 sheet 內開通 Plus 由 sheet 自己走完,不收底下的 Plus 頁。
+        guard !isSignInPresented, path.last == .plus else { return }
         path.removeLast()
     }
 
