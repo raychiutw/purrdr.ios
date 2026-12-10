@@ -3659,17 +3659,6 @@
         }
       }
     },
-    "Checking %@…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在查詢 %@…"
-          }
-        }
-      }
-    },
     "Checking This Host…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3688,17 +3677,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查金鑰…"
-          }
-        }
-      }
-    },
-    "Checking the host…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在檢查主機…"
           }
         }
       }
@@ -10217,17 +10195,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有記錄輸出"
-          }
-        }
-      }
-    },
-    "No plan usage yet. Turn on usage reading from a host’s page in Settings, then pull down to check again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有方案用量。請先到設定裡的主機頁開啟用量讀取，再往下拉查詢。"
           }
         }
       }
@@ -24804,6 +24771,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量讀取"
+          }
+        }
+      }
+    },
+    "Add a Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增主機"
+          }
+        }
+      }
+    },
+    "No plan usage yet. Turn on usage reading for an agent, then come back and pull down to check again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有用量。請先為 Agent 開啟用量讀取，再回來下拉重新整理。"
+          }
+        }
+      }
+    },
+    "Turn On Usage Reading on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「%@」開啟用量讀取"
           }
         }
       }

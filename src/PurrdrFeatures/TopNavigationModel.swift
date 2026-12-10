@@ -51,6 +51,8 @@ public final class TopNavigationModel {
     /// 要檔案 tab 開到哪個資料夾(聊天檔案卡片的「在檔案中顯示」,#1142);檔案 tab 套用後清掉。
     package var pendingFilesReveal: FilesRevealRequest?
     private var filesRevealSerial = 0
+    /// 要開某台主機的 Agent 頁(聊天用量面板的「開啟用量讀取」,#1267);設定 tab 開啟後清掉。
+    public var pendingAgentSettings: UUID?
     /// 要開所有主機用量頁(點了方案用量通知或聊天面板的入口);設定 tab 開啟後清掉。
     public var pendingAllUsage = false
     /// 點了新裝置核准通知(#1016):核准提示看到它變動,就讓那台主機按過「稍後」的請求重新出現。`count` 讓連點同一台也算變動。
@@ -304,6 +306,13 @@ public final class TopNavigationModel {
         filesRevealSerial += 1
         pendingFilesReveal = FilesRevealRequest(host: host, routes: routes, serial: filesRevealSerial)
         tab = .files
+    }
+
+    /// 開某台主機的 Agent 頁(聊天用量面板的「開啟用量讀取」,#1267):切到設定 tab,路徑 [主機詳細頁, Agent]。
+    public func openAgentSettings(of id: UUID) {
+        pendingAgentSettings = id
+        tab = .settings
+        sheet = nil
     }
 
     /// 開所有主機用量頁:切到設定 tab。

@@ -485,10 +485,6 @@ public final class HostsModel {
         let isReady = status != .needsPairing && status != .needsReconfirmation
         // SSH 主機也經橋接用主機服務(ADR-0018):已存且已確認的主機都有「主機服務」區(沒裝時提供安裝入口,A1)。
         let pairedHostService = configuration != nil && isReady
-        let hasUsageSource: Bool = switch status {
-        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
-        case .connecting, .online, .readOnly, .offline: true
-        }
         var offlineDiagnosis: ConnectionDiagnosis?
         if case .offline = status, let error = list?.failureError {
             offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
@@ -496,7 +492,7 @@ public final class HostsModel {
         return HostOverview(
             offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
-            showsUsage: hasUsageSource, showsHostService: pairedHostService,
+            showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
             canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil)
@@ -1869,7 +1865,6 @@ public struct HostOverview: Equatable, Sendable {
     public var herdrVersion: String?
     /// HTTPS 主機的主機服務位址。
     public var address: String?
-    public var showsUsage: Bool
     /// 已存且已確認的主機(HTTPS 與 SSH 橋接):主機服務版本、更新與已配對裝置。
     public var showsHostService: Bool
     public var showsLoginShell: Bool

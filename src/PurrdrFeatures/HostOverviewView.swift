@@ -18,10 +18,6 @@ struct HostOverviewView: View {
     let openAccount: () -> Void
     let openRoute: (SettingsRoute) -> Void
 
-    @Environment(\.usageSections) private var usage
-    /// 用量區的下拉重新查詢(#743):整頁的 `.refreshable` 轉給用量區的 model。
-    @State private var usageRefresh = UsageRefreshHandle()
-
     private var hostID: UUID? {
         if case .host(let id) = overview.host { return id }
         return nil
@@ -52,7 +48,6 @@ struct HostOverviewView: View {
         .refreshable {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.refreshOverviewFacts(for: overview.host)
-            await usageRefresh.refresh()
         }
         .task {
             // 主機服務狀態在首頁就讀一次:舊主機各問一次的自動詢問(#779)靠它;之前只有進子頁才讀,詢問永遠不會觸發。
@@ -100,11 +95,6 @@ struct HostOverviewView: View {
                     switchConnection: { if let hostID { openRoute(.connectionMethods(hostID)) } })
             } else {
                 HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } })
-            }
-        case .usage:
-            if let usage {
-                HostUsageSection(model: usage.planUsage(overview.host, nil), refresh: usageRefresh)
-                    .id(UsageSectionIdentity(host: overview.host, enabled: hosts.enabledAgents(on: overview.host)))
             }
         case .notifications:
             if HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) || pushState != nil {
@@ -451,8 +441,3 @@ extension HostOverview {
     }
 }
 
-/// 用量區的身分:換主機或這台主機啟用的 Agent 變了(#477)就重建用量區 model,不查剛關掉的、補查剛打開的。
-struct UsageSectionIdentity: Hashable {
-    let host: HostSelection
-    let enabled: Set<AgentID>
-}

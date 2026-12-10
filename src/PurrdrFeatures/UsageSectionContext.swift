@@ -14,8 +14,17 @@ extension EnvironmentValues {
     @Entry var usageSections: UsageSectionContext?
     /// 對話所在的主機(面板的用量區用)。
     @Entry var usageHost: HostSelection?
-    /// 開所有主機用量頁(聊天面板的入口);沒有任何用量來源時是 `nil`,入口不出現。
+    /// 開用量頁(聊天面板的入口)。
     @Entry var openAllUsage: OpenAllUsageAction?
+    /// 開某台主機的 Agent 頁(聊天面板「開啟用量讀取」,#1267)。
+    @Entry var openAgentSettings: OpenAgentSettingsAction?
+}
+
+/// 開某台已存主機的 Agent 頁的動作。
+struct OpenAgentSettingsAction {
+    let open: @MainActor (UUID) -> Void
+
+    @MainActor func callAsFunction(_ host: UUID) { open(host) }
 }
 
 /// 開所有主機用量頁的動作;包成型別，環境值不直接存 closure。

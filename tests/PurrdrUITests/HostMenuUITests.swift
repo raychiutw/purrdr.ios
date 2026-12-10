@@ -259,24 +259,21 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 用量(#743),XXXL:主機首頁的用量區直接是圓環卡(週期與重置時間不被截斷),沒有單獨的「用量」頁與入口;
-    /// 有多個 Agent 時在原處切換;開啟用量顯示就地完成,同意後仍在主機首頁、圓環卡原地出現。
+    /// 用量(#743、#1267),XXXL:用量只有設定根頁的「用量」頁,圓環卡(週期與重置時間)不被截斷;主機首頁沒有用量區。
     @MainActor
     func testUsageRingCardsInPlaceAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
         app.openHostDetail()
-        // Claude 經主機服務的 API 直接是圓環卡(#793),不必開啟用量顯示。
-        let claude = app.element("usage.card.claudeCode.fiveHour")
-        XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 10, timeout: 10), "用量區沒有 Claude Code 圓環卡")
-        XCTAssertFalse(app.element("usage.openAgents.claudeCode").exists, "Claude 用量走 API,用量區不該導去開啟用量讀取(#793)")
-        XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口")
-        XCTAssertFalse(app.buttons["hosts.settings.usageCapture"].exists, "舊的用量擷取入口還在")
+        XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
+        XCTAssertFalse(app.element("usage.agent").exists, "主機首頁不該有用量區的 Agent 選擇")
+        app.goBackOnePage()
 
-        step("多個 Agent:Agent 選擇在用量區,切到 Codex 就是它的圓環卡") {
-            XCTAssertTrue(app.element("usage.agent").exists, "有多個 Agent 時用量區沒有 Agent 選擇")
-            app.buttons["Codex"].firstMatch.tap()
+        step("用量頁:Claude 經 API 直接是圓環卡,每個帳號一組,Codex 也在") {
+            app.openUsagePage()
+            let claude = app.element("usage.card.claudeCode.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 10, timeout: 10), "用量頁沒有 Claude Code 圓環卡")
             let card = app.element("usage.card.codex.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "Codex 沒有 5 小時圓環卡")
+            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "用量頁沒有 Codex 5 小時圓環卡")
             XCTAssertTrue(card.label.hasPrefix("Codex, 5 Hours, "), "圓環卡的 VoiceOver 句子不對:\(card.label)")
             XCTAssertTrue(card.label.contains("used"), "圓環卡沒有寫已用:\(card.label)")
             XCTAssertTrue(card.label.contains("Resets"), "圓環卡沒有重置時間:\(card.label)")
@@ -285,28 +282,18 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertTrue(app.element("usage.card.codex.week").waitUntilExists(timeout: 5), "Codex 沒有 7 天圓環卡")
             XCTAssertLessThan(card.frame.minY, app.element("usage.card.codex.week").frame.minY, "5 小時要排在 7 天前面")
         }
+    }
 
-        step("開啟用量讀取(Antigravity 要改主機設定):開關只在 Agent 展開內,同意後回主機首頁,圓環卡出現(#1265)") {
-            app.buttons["Antigravity"].firstMatch.tap()
-            let link = app.buttons["usage.openAgents.antigravity"]
-            XCTAssertTrue(app.scrollIntoView(link, search: .both, limit: 10, timeout: 10), "切到 Antigravity 沒有導向 Agent 頁的入口")
-            XCTAssertFalse(app.switches["hosts.agents.agy.usage.toggle"].exists, "主機首頁不該有讀用量的開關")
-            link.tap()
-            XCTAssertTrue(app.element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有導到 Agent 頁")
-            app.expandHostAgent("agy")
-            let toggle = app.switches["hosts.agents.agy.usage.toggle"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Agent 展開內沒有用量讀取開關")
-            toggle.tapSwitchControl()
-            let agree = app.buttons["hosts.agents.agy.usage.consent.agree"].firstMatch
-            XCTAssertTrue(agree.waitUntilExists(timeout: 10), "沒有詢問同意")
-            agree.tap()
-            toggle.expectValue("1")
-            app.goBackOnePage()
-            let card = app.element("usage.card.antigravity.gemini.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "同意後沒有 Antigravity 的圓環卡")
-            XCTAssertTrue(card.label.contains("9% used"), "5 小時預設不是已用比例:\(card.label)")
-            XCTAssertFalse(app.navigationBars["Plan Usage"].exists, "同意後被帶到單獨的用量頁")
-        }
+    /// 用量頁空狀態(#1267):沒有任何主機時說明下一步,一鍵到新增主機(深度不超過 3 層)。
+    @MainActor
+    func testUsageEmptyStateGuidesToAddHost() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts])
+        app.openUsagePage()
+        XCTAssertTrue(app.element("crossHostUsage.empty").waitUntilExists(timeout: 10), "空狀態沒有說明")
+        let add = app.buttons["crossHostUsage.addHost"].firstMatch
+        XCTAssertTrue(app.scrollIntoView(add, search: .down) || add.exists, "空狀態沒有一鍵到達的下一步")
+        add.tap()
+        XCTAssertTrue(app.staticTexts["guide.title"].waitUntilExists(timeout: 10), "沒有開出新增主機引導")
     }
 
     /// 帳號與設定沒有主機通知的開關、種類與測試通知,只留帳號層級的「通知裝置」。
