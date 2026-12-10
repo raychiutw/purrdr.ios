@@ -234,8 +234,8 @@ struct SettingsTab: View {
             case .allUsage:
                 CrossHostUsageView(
                     model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay,
-                    setupSteps: UsageSetupGuide.steps(
-                        hosts: hosts.settingsHostSelections.map { ($0, hosts.overview(for: $0)?.name ?? "") }))
+                    guide: UsageSetupGuide.guide(
+                        hosts: hosts.settingsHostSelections.map { ($0, hosts.overview(for: $0)?.name ?? "", hosts.canTurnOnUsageReading(on: $0)) }))
             case .account:
                 accountPage
             case .plus:

@@ -24786,24 +24786,24 @@
         }
       }
     },
-    "No plan usage yet. Turn on usage reading for an agent, then come back and pull down to check again." : {
+    "No plan usage yet. Choose a host below to turn on usage reading." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還沒有用量。請先為 Agent 開啟用量讀取，再回來下拉重新整理。"
+            "value" : "還沒有用量。請在下方選一台主機，開啟用量讀取。"
           }
         }
       }
     },
-    "Turn On Usage Reading on %@" : {
+    "No plan usage yet. Claude Code and Codex are read automatically once a host is connected." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在「%@」開啟用量讀取"
+            "value" : "還沒有用量。連上主機後，會自動讀取 Claude Code 與 Codex 的用量。"
           }
         }
       }

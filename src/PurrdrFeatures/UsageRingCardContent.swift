@@ -38,13 +38,3 @@ struct UsageRingCardContent: Equatable, Identifiable {
         date.timeIntervalSince(now) < PlanUsage.Period.day ? .dateTime.hour().minute() : .dateTime.weekday(.abbreviated).hour().minute()
     }
 }
-
-extension PlanUsageModel {
-    /// 主機頁用量區的圓環卡(週期順序固定)。
-    var cards: [UsageRingCardContent] {
-        rows.map { UsageRingCardContent(agentName: agent.planUsageName, agentKey: agent.planUsageKey, row: $0, display: display) }
-    }
-
-    /// 這台主機有多個 Agent 時才出現 Agent 選擇。
-    var showsAgentPicker: Bool { agents.count > 1 }
-}

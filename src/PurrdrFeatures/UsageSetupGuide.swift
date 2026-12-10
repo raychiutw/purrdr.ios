@@ -1,9 +1,18 @@
 import Foundation
 import PurrdrAgentFeatures
 
-/// 用量頁空狀態的下一步(#1267、ADR-0023 補遺):用量頁只顯示結果,讀取用量的開關只在主機 > Agent 展開內,
-/// 所以沒有任何用量時,頁內導向「哪台主機的 Agent 頁」(沒有主機就先新增主機)。純值,可單測。
+/// 用量頁空狀態的下一步(#1267、ADR-0023 補遺):用量頁只顯示結果,讀取用量的開關只在主機 > Agent 展開內
+/// (目前只有 Antigravity 有開關;Claude Code 與 Codex 經主機服務自動讀取,沒有開關)。
+/// 所以只為「有可開的開關」的主機列入口;沒有任何主機有開關時說明自動讀取並導向新增主機,不給點進去沒東西的死路。純值,可單測。
 enum UsageSetupGuide {
+    /// 空狀態上方的一句說明。
+    enum Message: Equatable {
+        /// 有主機可以開啟用量讀取:請從下面挑一台。
+        case turnOn
+        /// 沒有可開的開關:Claude Code 與 Codex 自動讀取,有主機連上後就會顯示。
+        case automatic
+    }
+
     enum Step: Equatable {
         case addHost
         case hostAgents(UUID, name: String)
@@ -17,12 +26,17 @@ enum UsageSetupGuide {
         }
     }
 
-    /// 每台已存主機一個入口(依清單順序);範例主機不列。沒有已存主機時只有「新增主機」。
-    static func steps(hosts: [(selection: HostSelection, name: String)]) -> [Step] {
-        let saved = hosts.compactMap { host -> Step? in
-            guard case .host(let id) = host.selection else { return nil }
+    struct Guide: Equatable {
+        var message: Message
+        var steps: [Step]
+    }
+
+    /// `canTurnOn`:這台主機有啟用的 Agent、它有用量讀取開關、而且還沒開。範例主機不列。
+    static func guide(hosts: [(selection: HostSelection, name: String, canTurnOn: Bool)]) -> Guide {
+        let steps = hosts.compactMap { host -> Step? in
+            guard host.canTurnOn, case .host(let id) = host.selection else { return nil }
             return .hostAgents(id, name: host.name)
         }
-        return saved.isEmpty ? [.addHost] : saved
+        return steps.isEmpty ? Guide(message: .automatic, steps: [.addHost]) : Guide(message: .turnOn, steps: steps)
     }
 }

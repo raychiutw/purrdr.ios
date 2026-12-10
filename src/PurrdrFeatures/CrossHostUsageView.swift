@@ -8,13 +8,13 @@ struct CrossHostUsageView: View {
     @State private var model: CrossHostUsageModel
     let display: UsageDisplaySetting
     /// 空狀態的下一步(#1267):到哪台主機的 Agent 頁開啟用量讀取,或先新增主機。
-    let setupSteps: [UsageSetupGuide.Step]
+    let guide: UsageSetupGuide.Guide
     @State private var showsEmail = false
 
-    init(model: @autoclosure () -> CrossHostUsageModel, display: UsageDisplaySetting, setupSteps: [UsageSetupGuide.Step]) {
+    init(model: @autoclosure () -> CrossHostUsageModel, display: UsageDisplaySetting, guide: UsageSetupGuide.Guide) {
         _model = State(wrappedValue: model())
         self.display = display
-        self.setupSteps = setupSteps
+        self.guide = guide
     }
 
     var body: some View {
@@ -66,17 +66,16 @@ struct CrossHostUsageView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityIdentifier("crossHostUsage.loading")
             } else {
-                Text("No plan usage yet. Turn on usage reading for an agent, then come back and pull down to check again.")
+                Text(guide.message.text)
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("crossHostUsage.empty")
             }
         }
         if !model.isLoading {
             Section {
-                ForEach(setupSteps, id: \.route) { step in
+                ForEach(guide.steps, id: \.route) { step in
                     NavigationLink(value: step.route) {
-                        Text(step.title)
-                            .frame(minHeight: 44, alignment: .leading)
+                        step.title
                     }
                     .accessibilityIdentifier(step.identifier)
                 }
@@ -136,12 +135,22 @@ struct CrossHostUsageView: View {
     }
 }
 
+extension UsageSetupGuide.Message {
+    /// 空狀態上方的一句說明(只有這一句,下面的入口不再重複)。
+    var text: LocalizedStringKey {
+        switch self {
+        case .turnOn: "No plan usage yet. Choose a host below to turn on usage reading."
+        case .automatic: "No plan usage yet. Claude Code and Codex are read automatically once a host is connected."
+        }
+    }
+}
+
 extension UsageSetupGuide.Step {
     /// 空狀態的一鍵入口文字(白話動作,不寫技術名詞)。
-    var title: LocalizedStringKey {
+    var title: Text {
         switch self {
-        case .addHost: "Add a Host"
-        case .hostAgents(_, let name): "Turn On Usage Reading on \(name)"
+        case .addHost: Text("Add a Host")
+        case .hostAgents(_, let name): Text(verbatim: name)
         }
     }
 

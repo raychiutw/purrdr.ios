@@ -409,11 +409,12 @@ public final class HostsModel {
     /// 選取中主機的「You should know」註記(設定頁撤掉修改用，#23)。每台主機各自一份，寫回的同意以主機為單位記住。
     public var youShouldKnow: YouShouldKnowModel { member(for: selection).youShouldKnow }
 
-    /// 有任何一台主機的任何 Agent 有方案用量來源(Demo 一律有範例):所有主機用量的入口只在這時出現。
-    var hasAnyPlanUsageSource: Bool {
-        isDemoMode || hostOptions { _ in true }.contains { option in
-            AgentHostCapabilities.planUsageAgents.contains { hasListedPlanUsageSource(option.id, $0) }
-        }
+    /// 這台主機有沒有「用量讀取開關可開、而且還沒開」(#1267):啟用了有開關的 Agent(目前只有 Antigravity)、
+    /// 它的用量來源要先同意修改主機設定、而且還沒同意。用量頁空狀態只為這樣的主機給入口。
+    func canTurnOnUsageReading(on host: HostSelection) -> Bool {
+        guard case .host = host, enabledAgents(on: host).contains(.agy) else { return false }
+        guard let write = planUsageSource(host, .agy)?.hostWrite else { return false }
+        return !write.isGranted()
     }
 
     /// 這台主機啟用這種 Agent 的用量顯示、而且有來源。
