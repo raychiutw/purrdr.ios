@@ -693,11 +693,11 @@ final class DailySmokeUITests: XCTestCase {
             app.goBackOnePage()
             app.openHostDetail("Studio Mac")
         }
-        step("主機頁(#855):外觀是子頁、連線方式是第 3 階、移除主機只有最底一個入口") {
-            let appearance = app.element("hosts.nameAndAppearance")
-            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 12, timeout: 5), "主機頁沒有外觀")
-            appearance.tap()
-            XCTAssertTrue(app.scrollIntoView(app.buttons["hostEditor.icon.board"], search: .down, limit: 8, timeout: 5), "外觀頁沒有圖示")
+        step("主機頁(#855、#1272):名稱與外觀是子頁、連線方式是第 3 層、移除主機只有最底一個入口") {
+            let nameAndAppearance = app.element("hosts.nameAndAppearance")
+            XCTAssertTrue(app.scrollIntoView(nameAndAppearance, search: .down, limit: 12, timeout: 5), "主機頁沒有名稱與外觀")
+            nameAndAppearance.tap()
+            XCTAssertTrue(app.scrollIntoView(app.buttons["hostEditor.icon.board"], search: .down, limit: 8, timeout: 5), "名稱與外觀頁沒有圖示")
             back(app)
             let connection = app.buttons["hosts.connection"]
             XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 8, timeout: 5), "首頁沒有連線設定")

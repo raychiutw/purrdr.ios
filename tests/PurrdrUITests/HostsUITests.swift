@@ -75,13 +75,13 @@ final class HostsUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機詳細頁內不該有主機清單列")
         }
 
-        // 主機的「外觀」子頁(#274、#855)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
+        // 主機的「名稱與外觀」頁(#274、#855、#1272)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
         step("主機主題") {
-            let appearance = app.element("hosts.nameAndAppearance")
-            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 10, timeout: 5), "主機頁沒有外觀")
-            appearance.tap()
+            let nameAndAppearance = app.element("hosts.nameAndAppearance")
+            XCTAssertTrue(app.scrollIntoView(nameAndAppearance, search: .down, limit: 10, timeout: 5), "主機頁沒有名稱與外觀")
+            nameAndAppearance.tap()
             let toggle = app.switches["settings.hostTheme"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 5), "外觀頁沒有主機主題開關")
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 5), "名稱與外觀頁沒有主機主題開關")
             toggle.switches.firstMatch.tap()
             let alert = app.alerts.firstMatch
             XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
@@ -165,11 +165,11 @@ final class HostsUITests: XCTestCase {
             cancelEditingWithKeyboardUp(app, edits: true, label: "en")
         }
 
-        // 首頁「進階」展開後的圖示欄位：11 種加「無」;改了立刻存起來(不必重新測試連線),收起再展開仍是選的那個。
-        step("外觀頁改圖示") {
-            let appearance = app.element("hosts.nameAndAppearance")
-            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 10, timeout: 5), "主機頁沒有外觀")
-            appearance.tap()
+        // 名稱與外觀頁的圖示欄位：11 種加「無」;改了立刻存起來(不必重新測試連線)。
+        step("名稱與外觀頁改圖示") {
+            let nameAndAppearance = app.element("hosts.nameAndAppearance")
+            XCTAssertTrue(app.scrollIntoView(nameAndAppearance, search: .down, limit: 10, timeout: 5), "主機頁沒有名稱與外觀")
+            nameAndAppearance.tap()
             let desktop = app.buttons["hostEditor.icon.desktop"]
             XCTAssertTrue(app.scrollIntoView(desktop, search: .down, limit: 8, timeout: 5))
             XCTAssertTrue(desktop.isSelected, "沒選過圖示的主機是桌機")
@@ -184,8 +184,8 @@ final class HostsUITests: XCTestCase {
             app.goBackOnePage()
         }
 
-        // 名稱直接在首頁改,不必重新測試連線;頂列的主機選單換成新名稱。
-        step("名稱子頁改名") {
+        // 名稱在名稱與外觀頁改,不必重新測試連線;頂列的主機選單換成新名稱。
+        step("名稱與外觀頁改名") {
             let nameRow = app.element("hosts.nameAndAppearance")
             XCTAssertTrue(app.scrollIntoView(nameRow, search: .up, limit: 10, timeout: 5), "主機頁沒有名稱列")
             nameRow.tap()

@@ -53,12 +53,7 @@ struct ThirdPartyLicensesView: View {
         .sheet(item: $presented) { entry in
             NavigationStack {
                 ThirdPartyLicenseDetailView(entry: entry)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { presented = nil }
-                                .accessibilityIdentifier("licenses.detail.done")
-                        }
-                    }
+                    .toolbar { SheetCloseToolbar(identifier: "licenses.detail.done") }
             }
         }
     }

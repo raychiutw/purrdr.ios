@@ -1,7 +1,7 @@
 import XCTest
 
 /// 主機 tab 的選單階層(#742,方案 B「攤平首頁」),XXXL 字級:首頁一頁長 List,通知、Agent 與主機同步的開關直接在首頁,
-/// 低頻的收進「進階」展開,最深 2 階;帳號與設定裡沒有主機通知;沒登入帳號時通知與主機同步顯示「需要登入帳號」。
+/// 低頻的收進各子頁(設定最多 3 層);帳號與設定裡沒有主機通知;沒登入帳號時通知與主機同步顯示「需要登入帳號」。
 final class HostMenuUITests: XCTestCase {
     static let xxxl = "UICTContentSizeCategoryXXXL"
 
@@ -22,7 +22,7 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 首頁的區塊順序:狀態 → 通知 › → Agent › → 工具 → 主機 → 移除主機(最底);主機同步在帳號頁(#853);連線設定與進階都在首頁,不用進子頁。
+    /// 首頁的區塊順序:狀態 → 通知 › → Agent › → 工具 → 主機 → 移除主機(最底);主機同步在帳號頁(#853);名稱與外觀、連線方式各一列,點進第 3 層頁。
     @MainActor
     func testHomeSectionOrderAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
@@ -187,36 +187,29 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 「主機」區:名稱直接在首頁改;「進階」展開才有圖示;連線設定是第 2 階,沒有名稱與圖示;移除主機要確認。
+    /// 「主機」區:名稱與外觀(名稱、圖示)是同一頁;連線方式是第 3 層頁,沒有名稱與圖示;移除主機要確認。
     @MainActor
     func testHostSectionNameAdvancedConnectionAndRemoveAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
         app.openHostDetail()
 
-        step("名稱在子頁改,按 return 儲存並返回") {
-            let nameRow = app.element("hosts.nameAndAppearance")
-            XCTAssertTrue(app.scrollIntoView(nameRow, search: .down, limit: 12, timeout: 5), "主機頁沒有名稱列")
-            nameRow.tap()
+        step("名稱與外觀頁:圖示與名稱同一頁,改名按 return 儲存並返回") {
+            let row = app.element("hosts.nameAndAppearance")
+            XCTAssertTrue(app.scrollIntoView(row, search: .down, limit: 12, timeout: 5), "主機頁沒有名稱與外觀列")
+            XCTAssertFalse(app.buttons["hostEditor.icon.board"].exists, "主機頁不該直接看到圖示")
+            row.tap()
+            let board = app.buttons["hostEditor.icon.board"]
+            XCTAssertTrue(app.scrollIntoView(board, search: .down, limit: 8, timeout: 5), "名稱與外觀頁沒有圖示")
+            board.tap()
+            XCTAssertTrue(board.isSelected, "點圖示後沒有選中")
             let name = app.textFields["hosts.name"]
-            XCTAssertTrue(name.waitUntilExists(timeout: 5), "沒有開出名稱編輯頁")
+            XCTAssertTrue(app.scrollIntoView(name, search: .up, limit: 8, timeout: 5), "名稱與外觀頁沒有名稱欄")
             XCTAssertEqual(name.value as? String, "Studio Mac")
             XCTAssertTrue(app.focusTextField(name), "名稱欄沒有取得焦點")
             name.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ((name.value as? String) ?? "").count))
             name.typeEnglish("Office Mac")
             app.keyboards.buttons["Done"].firstMatch.tap()
             XCTAssertTrue(app.navigationBars["Office Mac"].waitUntilExists(timeout: 10), "詳細頁的標題沒有換成新名稱")
-        }
-
-        step("外觀子頁:圖示在裡面") {
-            let appearance = app.element("hosts.nameAndAppearance")
-            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 8, timeout: 5), "主機頁沒有外觀")
-            XCTAssertFalse(app.buttons["hostEditor.icon.board"].exists, "主機頁不該直接看到圖示")
-            appearance.tap()
-            let board = app.buttons["hostEditor.icon.board"]
-            XCTAssertTrue(app.scrollIntoView(board, search: .down, limit: 8, timeout: 5), "進階展開後沒有圖示")
-            board.tap()
-            XCTAssertTrue(board.isSelected, "點圖示後沒有選中")
-            app.goBackOnePage()
         }
 
         step("首頁沒有「進階」(還原筆記搬到主機服務頁的維護區,Codex 啟動器在 Agent 頁)") {

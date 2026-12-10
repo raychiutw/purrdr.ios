@@ -21,9 +21,6 @@ struct SettingsPageTreeSnapshotTests {
         "plus.viaOpenPlus", "pushDevices", "signInAndDevices",
     ]
 
-    /// 第 4 層以上:不允許任何頁面(ADR-0025 補遺)。
-    static let deeper: [String] = []
-
     @MainActor
     static func names(atDepth depth: Int) -> [String] {
         SettingsRouteDepthTests.all.filter { SettingsRouteDepthTests.depth($0.path) == depth }.map(\.name).sorted()
@@ -42,16 +39,9 @@ struct SettingsPageTreeSnapshotTests {
     }
 
     @MainActor
-    @Test("第 4 層以上沒有任何頁面")
-    func nothingDeeperThanThree() {
-        let deeper = SettingsRouteDepthTests.all.filter { SettingsRouteDepthTests.depth($0.path) > 3 }.map(\.name)
-        #expect(deeper == Self.deeper, "出現超過 3 層的頁面:\(deeper)")
-    }
-
-    @MainActor
     @Test("快照沒有孤兒、可到達表沒有漏列")
     func snapshotCoversEveryReachableEntry() {
-        let snapshot = Set(Self.layer2 + Self.layer3 + Self.deeper)
+        let snapshot = Set(Self.layer2 + Self.layer3)
         let actual = Set(SettingsRouteDepthTests.all.map(\.name))
         #expect(snapshot == actual)
     }
