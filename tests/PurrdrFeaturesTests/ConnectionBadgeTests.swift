@@ -33,20 +33,22 @@ struct ConnectionBadgeTests {
     func voiceOver() throws {
         #expect(try #require(badge(.https)).voiceOver == "Connected through Tailscale")
         #expect(try #require(badge(.relay)).voiceOver == "Connected through Relay Mode, uses your relay quota")
-        #expect(try #require(badge(.openSSH, .connecting)).voiceOver == "Connecting through SSH")
+        #expect(try #require(badge(.openSSH, .connecting)).voiceOver == "Through SSH")
     }
 
-    @Test("連線中與連不上")
+    @Test("連線中與連不上:只補狀態列沒有的資訊(哪個方式、已試幾種),不重複「連線中」「連不上」")
     func states() throws {
         let connecting = try #require(badge(.https, .connecting))
-        #expect(connecting.text == "Connecting…")
+        #expect(connecting.text == "Tailscale")
         #expect(connecting.symbol == "lock")
         let offline = try #require(badge(.https, Self.offline, tried: 3))
         #expect(offline.symbol == "exclamationmark.triangle")
-        #expect(offline.text == "Can’t connect (tried 3)")
-        #expect(offline.voiceOver == "Can’t connect, tried 3 connection methods")
-        #expect(try #require(badge(.https, Self.offline, tried: 1)).text == "Can’t connect")
-        #expect(try #require(badge(.https, Self.offline)).text == "Can’t connect")
+        #expect(offline.text == "Tried 3 connection methods")
+        #expect(offline.voiceOver == "Tried 3 connection methods")
+        let single = try #require(badge(.openSSH, Self.offline, tried: 1))
+        #expect(single.text == "SSH")
+        #expect(single.voiceOver == "Couldn’t connect through SSH")
+        #expect(try #require(badge(.https, Self.offline)).text == "Tailscale")
     }
 
     @Test("備援中與已改用是兩件事")

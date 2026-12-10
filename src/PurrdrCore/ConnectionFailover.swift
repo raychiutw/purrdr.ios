@@ -102,6 +102,11 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         paths.first { isEligible($0, now: .distantPast) }?.id
     }
 
+    /// 從上次連上以來已經試過幾組(現在這組加上已經換走的,最多是設定的組數);「連不上(已試 N 種)」用(#1270)。
+    public var triedSinceConnected: Int {
+        min(consecutiveSwitches + 1, max(paths.count, 1))
+    }
+
     /// 備援中:開著、而且現在用的不是優先序第一個可用的組。
     public var isFailedOver: Bool {
         enabled && preferred.map { $0 != active } ?? false

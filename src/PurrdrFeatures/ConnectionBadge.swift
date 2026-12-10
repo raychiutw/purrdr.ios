@@ -39,18 +39,20 @@ package struct ConnectionBadge: Equatable, Sendable {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld:
             return nil
         case .offline:
+            // 狀態列已經寫「連不上這台主機」:這一行只補狀態列沒有的資訊(已試幾種、是哪個方式)。
             symbol = "exclamationmark.triangle"
             if let triedCount, triedCount > 1 {
-                text = String(localized: "Can’t connect (tried \(triedCount))")
-                voiceOver = String(localized: "Can’t connect, tried \(triedCount) connection methods")
+                text = String(localized: "Tried \(triedCount) connection methods")
+                voiceOver = text
             } else {
-                text = String(localized: "Can’t connect")
-                voiceOver = String(localized: "Can’t connect")
+                text = name
+                voiceOver = String(localized: "Couldn’t connect through \(name)")
             }
         case .connecting:
+            // 狀態列已經寫「連線中」:這一行只補是哪個方式。
             symbol = icon
-            text = String(localized: "Connecting…")
-            voiceOver = String(localized: "Connecting through \(name)")
+            text = name
+            voiceOver = String(localized: "Through \(name)")
         case .online, .readOnly:
             switch marker {
             case .failedOver:

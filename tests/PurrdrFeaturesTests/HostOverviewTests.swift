@@ -146,6 +146,20 @@ struct HostOverviewTests {
         #expect(diagnosis?.segments.isEmpty == false)
     }
 
+    @Test("連不上的主機走過 HostsModel:狀態離線,清單列標示是異常圖示(#1270)")
+    func offlineHostShowsWarningBadge() async {
+        let connection = FakeHostConnection()
+        await connection.stub(.snapshot, failure: HostServiceError.unreachable)
+        let model = Self.httpsModel(connection: connection)
+        await model.agentList.load()
+
+        guard case .offline? = model.overview?.status else {
+            Issue.record("預期離線,實際是 \(String(describing: model.overview?.status))")
+            return
+        }
+        #expect(model.overview?.connectionBadge?.symbol == "exclamationmark.triangle")
+    }
+
     @Test("連得上的主機沒有診斷")
     func onlineHasNoDiagnosis() async {
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])

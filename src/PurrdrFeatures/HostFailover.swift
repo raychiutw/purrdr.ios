@@ -19,6 +19,8 @@ public struct HostFailoverStatus: Equatable, Sendable {
     public var noneAvailable: Bool
     /// 剛換路後建立新連線前要先等多久(全部連不上時越來越久)。
     public var switchDelay: Duration
+    /// 從上次連上以來已經試過幾種連線方式(連不上時說明用)。
+    public var triedCount: Int
 }
 
 /// 一台主機的備援引擎加上畫面要的附註(只在記憶體,不存檔、不同步)。
@@ -80,7 +82,8 @@ final class HostFailover {
         return HostFailoverStatus(
             activeID: engine.active, preferredID: preferred, isFailedOver: engine.isFailedOver && switchedAutomatically,
             isManualChoice: engine.active != preferred && !switchedAutomatically, skipped: engine.skipped,
-            waitsForIdentity: waitsForIdentity, noneAvailable: noneAvailable, switchDelay: engine.switchDelay)
+            waitsForIdentity: waitsForIdentity, noneAvailable: noneAvailable, switchDelay: engine.switchDelay,
+            triedCount: engine.triedSinceConnected)
     }
 }
 

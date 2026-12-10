@@ -503,7 +503,7 @@ public final class HostsModel {
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
             canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil, failoverNote: isReady ? configuration.flatMap(failoverNote(for:)) : nil,
-            triedConnectionCount: configuration.flatMap { failoverStatus(of: $0.id)?.noneAvailable == true ? $0.connections.count : nil })
+            triedConnectionCount: configuration.flatMap { failoverStatus(of: $0.id)?.triedCount })
     }
 
     /// 狀態卡的備援說明(#1271);沒開自動備援、沒有任何可說的就 `nil`。
@@ -2084,7 +2084,7 @@ public struct HostOverview: Equatable, Sendable {
     public var isSaved: Bool
     /// 自動備援的說明(備援中、已改用某組、被跳過的連線方式);沒開自動備援或沒有可說的是 `nil`(#1271)。
     public var failoverNote: FailoverNote?
-    /// 連不上時已試過幾種連線方式(備援引擎回報「全部都不可用」時才有;沒開自動備援是 `nil`)。
+    /// 連不上時已試過幾種連線方式(備援引擎從上次連上以來換過幾組;沒開自動備援是 `nil`,只有一組不顯示次數)。
     package var triedConnectionCount: Int?
 
     /// 狀態卡上關於自動備援的說明。名稱是白話的連線方式名稱(Tailscale、SSH、Relay Mode)。

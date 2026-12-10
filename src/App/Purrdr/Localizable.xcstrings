@@ -12,39 +12,6 @@
         }
       }
     },
-    "Can’t connect" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法連線"
-          }
-        }
-      }
-    },
-    "Can’t connect (tried %lld)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法連線(已試 %lld 種)"
-          }
-        }
-      }
-    },
-    "Can’t connect, tried %lld connection methods" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法連線，已試 %lld 種連線方式"
-          }
-        }
-      }
-    },
     "Connected through Relay Mode, uses your relay quota" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -56,13 +23,13 @@
         }
       }
     },
-    "Connecting through %@" : {
+    "Couldn’t connect through %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在透過 %@ 連線"
+            "value" : "無法透過 %@ 連線"
           }
         }
       }
@@ -206,6 +173,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機現在改用中繼模式連線。"
+          }
+        }
+      }
+    },
+    "Through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過 %@"
+          }
+        }
+      }
+    },
+    "Tried %lld connection methods" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已試 %lld 種連線方式"
           }
         }
       }
