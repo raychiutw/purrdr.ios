@@ -34,18 +34,15 @@ struct ClaudeHooksSection: View {
     }
 
     private func section<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        Section {
+        // 放在 Agent 展開(DisclosureGroup)裡的列,不自帶 Section 與標題(#1265)。
+        Group {
             content()
             if let error = model.actionError {
                 ErrorLabel(error.text, area: "ClaudeHooksSection", error: error.descriptor)
                     .font(.footnote) // help:exempt 錯誤訊息,非說明
                     .accessibilityIdentifier("hostStatus.claudeHook.actionError")
             }
-        } header: {
-            Text("Claude Code Hook")
-                .foregroundStyle(.secondaryText)
-        } footer: { // help:exempt 停用原因
-            footerNote
+            footerNote // help:exempt 停用原因
         }
     }
 

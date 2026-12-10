@@ -11,10 +11,10 @@ import Testing
 struct WriteHostConsentTests {
     // MARK: 內容(model 層純值)
 
-    @Test("五個入口都列出至少一個會改的檔案,且有同意按鈕文字")
+    @Test("六個入口都列出至少一個會改的檔案,且有同意按鈕文字")
     func everyEntryListsFiles() {
         let all: [WriteHostConsent] = [
-            .agentIntegration(.claude), .claudeHook, .antigravityApproval, .codexPaneTitle, .codexLauncher,
+            .agentIntegration(.claude), .claudeHook, .antigravityApproval, .codexPaneTitle, .codexLauncher, .antigravityUsage,
         ]
         for consent in all {
             #expect(!consent.files.isEmpty, "\(consent.title) 沒列出會改的檔案")
@@ -63,7 +63,8 @@ struct WriteHostConsentTests {
         ("HostAgentPages.swift", "antigravityApproval"),
         ("HostAgentPages.swift", "codexPaneTitle"),
         ("ConversationView.swift", "claudeHook"),  // 聊天的提問卡與核准卡
-        ("CodexLauncherSection.swift", "codexLauncher"),
+        ("HostAgentPages.swift", "codexLauncher"),  // Codex 啟動器收在 Agent 頁 Codex 的進階(#1265)
+        ("HostAgentPages.swift", "antigravityUsage"),  // 用量讀取的開關只在 Agent 展開內(#1265)
     ]
 
     /// 掛載同意 sheet 的呼叫:`WriteHostConsentSheet(…)` 或 `writeHostConsent(…)`。

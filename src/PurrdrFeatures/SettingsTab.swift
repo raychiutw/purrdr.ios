@@ -268,19 +268,12 @@ struct SettingsTab: View {
                     .hidesCollapsedTitle()
             case .agents(let selection):
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
-                    HostAgentsPage(host: selection, model: model, integration: hosts.member(for: selection).agentIntegrationModel())
-                        .navigationTitle("Agent")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .agent(let selection, let agent):
-                if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
-                    HostAgentDetailPage(
-                        agent: agent, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
+                    HostAgentsPage(
+                        host: selection, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
                         statusModels: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
+                        settings: hosts.member(for: selection).settings(),
                         isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
-                        .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
+                        .navigationTitle("Agent")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()

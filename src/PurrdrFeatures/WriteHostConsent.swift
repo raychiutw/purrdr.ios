@@ -28,7 +28,7 @@ struct WriteHostConsent: Equatable {
     /// 同意前一定要讓使用者看到的後果(沒有就是 nil)。
     var caution: String?
 
-    // MARK: 五個入口
+    // MARK: 六個入口
 
     /// Agent 整合:列出 `AgentIntegrationCatalog.touchedFiles`(照主機端實測)。
     static func agentIntegration(_ agent: AgentID) -> WriteHostConsent {
@@ -69,6 +69,16 @@ struct WriteHostConsent: Equatable {
                 File(name: String(localized: "Codex’s settings file"), isPath: false, change: .addsOwnItems),
                 File(name: String(localized: "A small Purrdr note, so this can be undone later"), isPath: false, change: .new),
             ],
+            confirmTitle: String(localized: "Turn On"),
+            caution: nil)
+    }
+
+    /// Antigravity 方案用量讀取(#1265):用量讀取的開關只在 Agent 展開內,同意一樣用統一 sheet。
+    static var antigravityUsage: WriteHostConsent {
+        WriteHostConsent(
+            title: String(localized: "Turn On Antigravity Usage Reading"),
+            summary: String(localized: "Purrdr will let Antigravity on this host save its plan usage, so you can see it here. Turning this off puts it back."),
+            files: [File(name: String(localized: "Antigravity’s status line setting"), isPath: false, change: .addsOwnItems)],
             confirmTitle: String(localized: "Turn On"),
             caution: nil)
     }
