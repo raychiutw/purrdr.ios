@@ -668,11 +668,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 12, timeout: 10), "回不到 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
+            // 結果看用量頁(#1267):回到設定根頁,關掉的 Codex 不在,Claude 還在。
             app.goBackOnePage()
-            XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
-            XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
-            // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。
-            XCTAssertTrue(app.buttons["Codex"].waitUntilGone(timeout: 5), "關掉 Codex 後 Agent 選擇還列著它")
+            app.goBackOnePage()
+            app.openUsagePage()
+            XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 10), "Claude 用量被一起關掉了")
+            XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量頁還列著它")
+            app.goBackOnePage()
+            app.openHostDetail("Studio Mac")
         }
         step("主機頁(#855):外觀是子頁、連線方式是第 3 階、移除主機只有最底一個入口") {
             let appearance = app.element("hosts.appearance")
