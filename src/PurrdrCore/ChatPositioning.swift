@@ -282,6 +282,7 @@ public struct ChatPositioning: Sendable, Equatable {
     private mutating func clearOneShots() {
         releaseHold()
         pendingAnimatedBottom = false
+        pendingRevealRowID = nil
         pendingFallbackHold = false
         pendingTopEdgePin = false
     }
