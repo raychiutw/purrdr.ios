@@ -33,27 +33,30 @@ struct ConversationRevealTests {
         #expect(timeline.rowID(forMessageID: "a") == nil, "前綴相同但不是同一則訊息")
     }
 
-    @Test("捲到某列:輸出一個捲動指令、不再跟隨最新")
+    @Test("捲到某列:輸出一個捲動目標、改成閱讀")
     func revealScrollsOnceAndStopsFollowing() {
-        var decider = ConversationScrollDecider()
-        #expect(decider.isFollowingLatest)
+        var positioning = ChatPositioning()
+        positioning.receive(.contentApplied(anchorRowID: nil, hasContent: true))
+        #expect(positioning.isPinnedToLatest)
 
-        decider.receive(.revealRow(id: "r2"))
+        positioning.receive(.revealRow(id: "r2"))
 
-        #expect(decider.flush(at: 1) == .scrollToRow(id: "r2", animated: true))
-        #expect(decider.flush(at: 2) == nil)
-        #expect(!decider.isFollowingLatest)
+        #expect(positioning.nextTarget(distanceFromBottom: 500) == .row(id: "r2", animated: true))
+        #expect(positioning.nextTarget(distanceFromBottom: 500) == nil)
+        #expect(!positioning.isPinnedToLatest)
     }
 
     @Test("捲到某列之後,新的回覆不把畫面拉回底部")
     func newContentDoesNotPullBack() {
-        var decider = ConversationScrollDecider()
-        decider.receive(.revealRow(id: "r2"))
-        _ = decider.flush(at: 1)
+        var positioning = ChatPositioning()
+        positioning.receive(.contentApplied(anchorRowID: nil, hasContent: true))
+        positioning.receive(.revealRow(id: "r2"))
+        _ = positioning.nextTarget(distanceFromBottom: 500)
 
-        decider.receive(.timeline(ConversationTimeline.Update(
+        positioning.receive(.timeline(ConversationTimeline.Update(
             cause: .agentReply, changes: [.inserted(ConversationRow(id: "r9", entry: .item(.agentText(AgentText(id: "r9", markdown: "新", date: nil)))), at: 9)])))
+        positioning.receive(.contentApplied(anchorRowID: nil, hasContent: true))
 
-        #expect(decider.flush(at: 3) == nil)
+        #expect(positioning.nextTarget(distanceFromBottom: 500) == nil)
     }
 }

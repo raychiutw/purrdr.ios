@@ -74,9 +74,6 @@ public enum ChatListLayoutMath {
         wanted && abs(distance) <= maximumAnimatedScreens * max(visibleHeight, 1)
     }
 
-    /// 直接跳(沒有動畫)到估計的底部後,目的地的列才被量到實際高度、內容高度跟著變:最多在同一輪排版內再對準幾次。
-    public static let maximumSettlePasses = 4
-
     /// 往上補舊訊息、內容變動後，讓錨點列維持在畫面上原本的位置時的 contentOffset.y。
     public static func offsetKeepingRow(newRowMinY: Double, distanceFromVisibleTop: Double, insetTop: Double) -> Double {
         newRowMinY - distanceFromVisibleTop - insetTop

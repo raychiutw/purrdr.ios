@@ -2,19 +2,9 @@ import Foundation
 import PurrdrCore
 import Testing
 
-/// 聊天列表的初次定位、套用內容的時機與延伸到玻璃底下的 inset 計算(#487 補件)。
-@Suite("聊天列表:初次定位、延後套用、inset")
+/// 聊天列表套用內容的時機與延伸到玻璃底下的 inset 計算(#487 補件)。
+@Suite("聊天列表:延後套用、inset")
 struct ChatListPolicyTests {
-    // MARK: - 初次定位
-
-    @Test("打開時捲到底的時機是第一次有內容的套用,空內容的第一次套用不算")
-    func initialScrollWaitsForFirstContent() {
-        #expect(!ChatListInitialPosition.needsScroll(hadContent: false, hasContent: false))
-        #expect(ChatListInitialPosition.needsScroll(hadContent: false, hasContent: true))
-        #expect(!ChatListInitialPosition.needsScroll(hadContent: true, hasContent: true))
-        #expect(!ChatListInitialPosition.needsScroll(hadContent: true, hasContent: false))
-    }
-
     // MARK: - 延後套用
 
     @Test("拖曳、鍵盤動畫、選單開著時延後套用內容;第一次套用與一般狀態不延後")

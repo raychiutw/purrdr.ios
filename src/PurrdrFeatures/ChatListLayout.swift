@@ -2,6 +2,12 @@
 import PurrdrCore
 import UIKit
 
+/// 聊天列表的定位狀態(#1281):控制器與 layout 共用同一份,位移補償與捲動目標問的是同一個意圖,不再各持一份複本。
+@MainActor
+final class ChatPositioningBox {
+    var value = ChatPositioning()
+}
+
 /// 聊天列表自適應高度與位移補償的累計數字(診斷與測試用;只加數字,不做 I/O)。
 @MainActor
 final class ChatListSizingProbe {
@@ -49,8 +55,8 @@ final class ChatListSizingProbe {
 /// 聊天列表的單欄 layout(ADR-0014):全寬自適應高度的列，內容比畫面矮時貼著底部。
 /// 列高在量到實際高度(preferred attributes)的同一次排版內補 contentOffset,位移的算法在 `ChatListLayoutMath`。
 final class ChatListLayout: UICollectionViewFlowLayout {
-    /// 跟隨最新時任何一列變高都保持底部不動;閱讀中只補頂緣在可見頂端上方的列(#765)。
-    var isFollowingLatest = true
+    /// 位移補償問的意圖來源(與控制器的定位是同一份,#1281):貼最新時任何一列變高都保持底部不動;閱讀中只補頂緣在可見頂端上方的列(#765)。
+    var positioning: ChatPositioningBox?
     var probe: ChatListSizingProbe?
     /// 已確定高度不對、要重新自適應的列(hosted view 自己變高後):量到不同的高度時不看跟隨與否,一律重算。
     var forcedInvalidation = Set<IndexPath>()
@@ -118,9 +124,10 @@ final class ChatListLayout: UICollectionViewFlowLayout {
         if forcedInvalidation.remove(preferredAttributes.indexPath) != nil, preferredAttributes.frame.height != originalAttributes.frame.height {
             return true
         }
-        return ChatListLayoutMath.invalidatesForSelfSizing(
+        guard let positioning else { return systemDecision }
+        return positioning.value.invalidatesForSelfSizing(
             oldHeight: Double(originalAttributes.frame.height), newHeight: Double(preferredAttributes.frame.height),
-            isFollowingLatest: isFollowingLatest, systemDecision: systemDecision)
+            systemDecision: systemDecision)
     }
 
     override func invalidationContext(
@@ -128,15 +135,14 @@ final class ChatListLayout: UICollectionViewFlowLayout {
         withOriginalAttributes originalAttributes: UICollectionViewLayoutAttributes
     ) -> UICollectionViewLayoutInvalidationContext {
         let context = super.invalidationContext(forPreferredLayoutAttributes: preferredAttributes, withOriginalAttributes: originalAttributes)
-        guard let collectionView, preferredAttributes.indexPath.item >= 0 else { return context }
-        let adjustment = ChatListLayoutMath.offsetAdjustment(
+        guard let collectionView, let positioning, preferredAttributes.indexPath.item >= 0 else { return context }
+        let adjustment = positioning.value.offsetAdjustment(
             rowMinY: originalAttributes.frame.minY,
             oldHeight: originalAttributes.frame.height,
             newHeight: preferredAttributes.frame.height,
             visibleTop: collectionView.contentOffset.y + collectionView.adjustedContentInset.top,
             contentHeight: super.collectionViewContentSize.height,
-            visibleHeight: visibleHeight,
-            isFollowingLatest: isFollowingLatest)
+            visibleHeight: visibleHeight)
         if adjustment != 0 {
             probe?.noteLayoutAdjustment(points: adjustment)
             context.contentOffsetAdjustment.y += CGFloat(adjustment)

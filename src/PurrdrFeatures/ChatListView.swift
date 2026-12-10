@@ -154,8 +154,6 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private var content = ChatListContent()
     private var hasAppliedContent = false
-    private var hadContent = false
-    private var needsInitialScroll = false
     private var hasMeasuredInsets = false
     /// 拖曳、鍵盤動畫、選單開著時先留著的最新內容,安全了再套用。
     private var pendingContent: ChatListContent?
@@ -163,9 +161,16 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var menuTracker = ChatListMenuTracker()
     private var isMenuOpen: Bool { menuTracker.isOpen }
 
-    private var decider = ConversationScrollDecider()
-    private var flushTask: Task<Void, Never>?
-    private var flushPolicy = ChatListFlushPolicy()
+    /// 定位(#1281):意圖與目標的唯一來源;layout 的位移補償讀同一份。
+    private let positioningBox = ChatPositioningBox()
+    private var positioning: ChatPositioning {
+        get { positioningBox.value }
+        set { positioningBox.value = newValue }
+    }
+    /// app 在前景(scenePhase);不在前景時不下捲動指令,回前景補一次。
+    private var isSceneActive = true
+    private var positionTask: Task<Void, Never>?
+    private var isPositioning = false
     private var keyboardSettleTask: Task<Void, Never>?
     private var lastReportedFollowing = true
     private var lastReportedShowsJump = false
@@ -189,10 +194,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var anchorPin = ChatListAnchorPin()
 
     /// 目前是不是「跟隨最新」(測試與診斷用)。
-    var isFollowingLatest: Bool { decider.isFollowingLatest }
+    var isFollowingLatest: Bool { positioning.isPinnedToLatest }
 
     /// 測試用:捲動決策者目前記得的離底距離(決定「跳到最新」鈕)。
-    var measuredDistanceFromBottomForTesting: Double { decider.distanceFromBottom }
+    var measuredDistanceFromBottomForTesting: Double { positioning.distanceFromBottom }
 
     private var isUserDriven: Bool { collectionView.isDragging || collectionView.isDecelerating }
 
@@ -212,6 +217,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         collectionView.accessibilityIdentifier = "conversation.list"
         view.addSubview(collectionView)
         layout.probe = sizingProbe
+        layout.positioning = positioningBox
         if let hitchRecorder {
             hitchMonitor = ChatHitchMonitor(
                 recorder: hitchRecorder, scrollView: collectionView, visibleCells: { [weak self] in self?.collectionView.visibleCells.count ?? 0 })
@@ -336,7 +342,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         resumeAfterLeaving()
-        hitchRecorder?.setSceneActive(flushPolicy.isSceneActive)
+        hitchRecorder?.setSceneActive(isSceneActive)
         updateHitchWorkingFlag()
         hitchMonitor?.appear()
     }
@@ -363,27 +369,20 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         if bounds.height != lastBoundsHeight {
             let isFirstLayout = lastBoundsHeight == 0
             lastBoundsHeight = bounds.height
-            if !isFirstLayout {
-                decider.receive(.inputBarHeightChanged)
-                // 版面事件:只排一次處理,不補重試額度(高度反覆變動不會無限重試)。
-                scheduleFlush(after: 0.05, reason: .layout)
-            }
+            if !isFirstLayout { positioning.receive(.viewportChanged) }
         }
         updateInsets()
-        scrollToInitialPositionIfPossible()
+        positionNow()
         reportMeasurement()
     }
 
     /// 內容高度變了(列被量到實際高度、內容併入)而位移沒變時 `scrollViewDidScroll` 不會來:
-    /// 跟隨最新卻離底部變遠,補一次排程貼底(`.layout` 不補重試額度,不會無限重試)。
-    /// 離底距離也要重量,閱讀中同樣:列高估計大幅改變時,layout 先補位移(此刻 `contentSize` 還是舊的,
-    /// `scrollViewDidScroll` 量到的離底距離是負的),之後只改 `contentSize`、不再捲動;不重量的話「跳到最新」鈕會消失。
+    /// 離底距離要重量(列高估計大幅改變時,layout 先補位移、此刻 `contentSize` 還是舊的,`scrollViewDidScroll` 量到的離底距離是負的),
+    /// 再問定位要不要補貼底(貼最新時,量到變遠就是還沒收斂)。
     private func contentSizeChanged() {
         guard hasAppliedContent, !isUserDriven, collectionView != nil else { return }
-        decider.receive(.layoutMeasured(distanceFromBottom: distanceFromBottom))
-        if decider.isFollowingLatest, distanceFromBottom > ConversationScrollDecider.settleTolerance {
-            scheduleFlush(after: 0.05, reason: .layout)
-        }
+        positioning.receive(.measured(distanceFromBottom: distanceFromBottom))
+        schedulePositioning()
         scheduleStateReports()
     }
 
@@ -415,21 +414,12 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         collectionView.contentInset = target
         collectionView.verticalScrollIndicatorInsets = target
         layout.invalidateLayout()
-        decider.receive(.topInsetChanged(wasAtTopEdge: wasAtTopEdge))
+        positioning.receive(.topInsetChanged(wasAtTopEdge: wasAtTopEdge))
         if wasMeasured, target.bottom != current.bottom {
-            decider.receive(.inputBarHeightChanged)
+            positioning.receive(.viewportChanged)
         }
-        flushNow()
-        scrollToInitialPositionIfPossible()
+        positionNow()
         reportMeasurement()
-    }
-
-    /// 打開時直接停在最底:有尺寸之後才告訴捲動決策者「開啟了」,位置由它決定。
-    private func scrollToInitialPositionIfPossible() {
-        guard needsInitialScroll, hasMeasuredInsets, collectionView.bounds.height > 0 else { return }
-        needsInitialScroll = false
-        decider.receive(.openedWithContent)
-        flushNow()
     }
 
     func detach() {
@@ -437,7 +427,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hitchMonitor = nil
         contentSizeObservation = nil
         model?.onTimelineUpdate = nil
-        flushTask?.cancel()
+        positionTask?.cancel()
         applyTask?.cancel()
         keyboardSettleTask?.cancel()
         NotificationCenter.default.removeObserver(self)
@@ -460,7 +450,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         }
         let delay = hasAppliedContent
             ? ChatListApplyBatch.delay(
-                now: ProcessInfo.processInfo.systemUptime, lastApplyAt: lastApplyAt, interval: ConversationScrollDecider.batchInterval)
+                now: ProcessInfo.processInfo.systemUptime, lastApplyAt: lastApplyAt, interval: ChatListApplyBatch.interval)
             : 0
         if delay > 0 {
             pendingContent = newContent
@@ -500,13 +490,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private func apply(_ newContent: ChatListContent) {
         let previous = content
         let anchor = resolveAnchor()
-        let hasContentNow = !newContent.ids.isEmpty
-        let needsInitial = ChatListInitialPosition.needsScroll(hadContent: hadContent, hasContent: hasContentNow)
         content = newContent
         lastApplyAt = ProcessInfo.processInfo.systemUptime
         hasAppliedContent = true
-        hadContent = hadContent || hasContentNow
-        layout.isFollowingLatest = decider.isFollowingLatest
 
         let environmentChanged = appliedRowEnvironment.map { $0 != rowEnvironment } ?? false
         appliedRowEnvironment = rowEnvironment
@@ -518,14 +504,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hitchMonitor?.note(.reconfigure(count: reconfigureIDs.count))
         dataSource.apply(snapshot, animatingDifferences: false)
         collectionView.layoutIfNeeded()
-        decider.receive(.contentApplied(anchorRowID: anchor?.rowID))
-        if needsInitial {
-            needsInitialScroll = true
-            scrollToInitialPositionIfPossible()
-        }
+        positioning.receive(.contentApplied(anchorRowID: anchor?.rowID, hasContent: !newContent.ids.isEmpty))
         reportMeasurement()
         checkOlderPage()
-        flushNow()
+        positionNow()
     }
 
     /// 目前的 snapshot 依序套用有序增量(#765):順序沒變的列原地保留,只刪、插、重畫有變的列。
@@ -551,30 +533,37 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         return snapshot
     }
 
-    /// 時間軸的變更(來自聊天 model):餵捲動決策者,內容套用後再排定處理。
+    /// 時間軸的變更(來自聊天 model):餵定位;列表內容套用後(`apply`)才輪到「維持位置」。
     func receive(_ update: ConversationTimeline.Update) {
-        decider.receive(.timeline(update))
-        scheduleFlush(after: update.cause == .userSent ? 0.05 : ConversationScrollDecider.batchInterval)
+        note(positioning.receive(.timeline(update)))
+        reportFollowing()
+        schedulePositioning()
     }
 
-    /// 「跳到最新」鈕。下拉重新整理後不跳:由決策者依 `.refreshed` 維持原位。
+    /// 「跳到最新」鈕。下拉重新整理後不跳:定位依 `.refreshed` 在閱讀中維持原位。
     func jumpToLatest() {
-        decider.receive(.jumpToLatest(lastRowID: content.ids.last ?? ""))
-        reportFollowing(cause: "jumpToLatest")
-        scheduleFlush(after: 0)
+        note(positioning.receive(.jumpToLatest))
+        reportFollowing()
+        schedulePositioning()
     }
 
-    /// 搜尋命中:捲到那一列,並停止跟隨最新。
+    /// 搜尋命中:捲到那一列,並進入閱讀。
     func reveal(rowID: String) {
-        decider.receive(.revealRow(id: rowID))
-        reportFollowing(cause: "revealRow")
-        scheduleFlush(after: 0)
+        note(positioning.receive(.revealRow(id: rowID)))
+        reportFollowing()
+        schedulePositioning()
     }
 
     /// 輸入列上方的元素重新安排(註記卡、建議提示詞收放)。
     func inputBarArranged() {
-        decider.receive(.inputBarHeightChanged)
-        scheduleFlush(after: 0.05)
+        positioning.receive(.viewportChanged)
+        schedulePositioning()
+    }
+
+    /// 意圖改變時留診斷記錄(只有類別與原因,不含內容)。
+    private func note(_ change: ChatPositioning.IntentChange?) {
+        guard let change else { return }
+        hitchRecorder?.positioningChanged(from: change.from.kind, to: change.to.kind, cause: change.cause.rawValue)
     }
 
     // MARK: - 錨點
@@ -585,7 +574,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     /// 這次套用要維持的錨;跟隨最新時沒有(由捲動決策者捲到底)。
     private func resolveAnchor() -> ChatListScrollAnchor? {
-        let candidate = hasAppliedContent && !decider.isFollowingLatest ? captureAnchor() : nil
+        let candidate = hasAppliedContent && !positioning.isPinnedToLatest ? captureAnchor() : nil
         return anchorPin.resolve(
             candidate: candidate, at: ProcessInfo.processInfo.systemUptime, holdsPin: isOlderPageLoading,
             isPresent: { [self] id in dataSource.indexPath(for: id) != nil })
@@ -644,73 +633,72 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         }
     }
 
-    // MARK: - 排定與執行指令
+    // MARK: - 定位:每次排版完問目標,做到收斂
 
-    /// 排定一次處理(合併多次要求,取最早的時間);沒指令且還有待辦時再試幾次。
-    private func scheduleFlush(after delay: TimeInterval, reason: ChatListFlushPolicy.Reason = .event) {
-        guard flushPolicy.schedule(reason) else { return }
-        flushTask?.cancel()
-        flushTask = Task { [weak self] in
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-            guard !Task.isCancelled else { return }
-            self?.runFlush()
-        }
-    }
-
-    /// 同一次更新內立刻處理(內容套用、開啟定位、inset 改變時,不能多等一個畫面):決策仍是捲動決策者的。
-    private func flushNow() {
-        guard flushPolicy.schedule(.event) else { return }
-        flushTask?.cancel()
-        runFlush()
-    }
-
-    /// app 前景狀態改變(由 SwiftUI 的 scenePhase 傳來):進背景停止排程,回前景補一次處理。
+    /// app 前景狀態改變(由 SwiftUI 的 scenePhase 傳來):進背景不下捲動指令,回前景補一次定位。
     func setSceneActive(_ isActive: Bool) {
         hitchRecorder?.setSceneActive(isActive)
-        guard flushPolicy.isSceneActive != isActive else { return }
-        flushPolicy.isSceneActive = isActive
-        if isActive { scheduleFlush(after: 0.05) } else { flushTask?.cancel() }
+        guard isSceneActive != isActive else { return }
+        isSceneActive = isActive
+        if isActive { schedulePositioning() } else { positionTask?.cancel(); positionTask = nil }
     }
 
-    private func runFlush() {
-        guard flushPolicy.mayRunFlush else { return }
-        let command = decider.flush(at: ProcessInfo.processInfo.systemUptime)
-        reportFollowing()
-        if let command {
-            perform(command)
-        } else if flushPolicy.consumeRetry() {
-            flushTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(ConversationScrollDecider.batchInterval))
-                guard !Task.isCancelled else { return }
-                self?.runFlush()
-            }
+    /// 排定一次定位(下一輪主執行緒;同一輪的多次要求合併成一次)。沒有時間參數:排版量準後 `contentSize` 變動會再要求一次。
+    private func schedulePositioning() {
+        guard isSceneActive, positionTask == nil else { return }
+        positionTask = Task { [weak self] in
+            await Task.yield()
+            guard !Task.isCancelled, let self else { return }
+            positionTask = nil
+            positionNow()
         }
     }
 
-    private func perform(_ command: ConversationScrollDecider.Command) {
-        switch command {
-        case .scrollToBottom, .scrollToRow:
-            // 決策者要求的程式化捲動(跳到最新、搜尋命中):釘住的閱讀錨作廢(#923)。
+    /// 同一次更新內立刻定位(內容套用、開啟、inset 改變時,不能多等一個畫面)。
+    private func positionNow() {
+        guard isSceneActive, !isPositioning, collectionView != nil, hasAppliedContent, hasMeasuredInsets,
+              collectionView.bounds.height > 0, !isUserDriven else { return }
+        isPositioning = true
+        defer { isPositioning = false }
+        // 每一輪問目標、執行;回 nil(已在目標,或被擋下)就是收斂。每一輪至少讓一列量準,所以最多列數加一輪。
+        var rounds = 0
+        while rounds <= content.ids.count + 1 {
+            rounds += 1
+            collectionView.layoutIfNeeded()
+            let before = collectionView.contentOffset.y
+            guard let target = positioning.nextTarget(distanceFromBottom: bottomOffsetGap) else { return }
+            perform(target)
+            // 位移沒動、也沒開動畫:排版不會再變,結束(一次性目標已被取走,不會重複)。
+            if collectionView.contentOffset.y == before, !isScrollAnimating { return }
+        }
+    }
+
+    private func perform(_ target: ChatPositioning.Target) {
+        switch target {
+        case .bottom, .row:
+            // 程式化捲動(貼底、跳到最新、搜尋命中):釘住的閱讀錨作廢(#923)。
             anchorPin.releaseForProgrammaticScroll()
-        case .keepVisible, .pinToTopEdge:
-            // `.pinToTopEdge` 只是上方 inset 改變後維持貼頂的維護動作,不是新的捲動目標:
+        case .keepVisible, .topEdge:
+            // `.topEdge` 只是上方 inset 改變後維持貼頂的維護動作,不是新的捲動目標:
             // 往上補讀(載入中頁首列出現、inset 改變)時它會先於 `.keepVisible` 到,釋放釘住的錨
             // 會讓之後的還原失效,補讀後錨點列位移整段(#1097)。
             break
         }
-        switch command {
-        case .scrollToBottom(let animated):
+        switch target {
+        case .bottom(let animated):
             scrollToBottom(animated: animated)
-        case .scrollToRow(let id, let animated):
+        case .row(let id, let animated):
             scrollToRow(id: id, animated: animated)
-        case .pinToTopEdge:
+        case .topEdge:
             setOffsetY(-collectionView.adjustedContentInset.top, animated: false)
         case .keepVisible(let rowID):
-            if let anchor = anchorPin.restorable(rowID: rowID, at: ProcessInfo.processInfo.systemUptime, holdsPin: isOlderPageLoading), !isUserDriven {
+            if let anchor = anchorPin.restorable(rowID: rowID, at: ProcessInfo.processInfo.systemUptime, holdsPin: isOlderPageLoading) {
                 restore(anchor)
             }
         }
     }
+
+    private var isScrollAnimating = false
 
     private func bottomTarget() -> Double {
         let inset = collectionView.adjustedContentInset
@@ -719,9 +707,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             insetTop: inset.top, insetBottom: inset.bottom)
     }
 
+    /// 離最底還差多少 pt(以排版為準)。
+    private var bottomOffsetGap: Double {
+        bottomTarget() - Double(collectionView.contentOffset.y)
+    }
+
     private func scrollToBottom(animated: Bool) {
-        collectionView.layoutIfNeeded()
-        settleOffset(animated: animated) { [self] in bottomTarget() }
+        goToOffset(animated: animated) { [self] in bottomTarget() }
     }
 
     /// 捲到指定列(底緣停在可見底緣);找不到列或它就是最後一列時等同捲到底。
@@ -730,8 +722,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             scrollToBottom(animated: animated)
             return
         }
-        collectionView.layoutIfNeeded()
-        settleOffset(animated: animated) { [self] in
+        goToOffset(animated: animated) { [self] in
             guard let indexPath = dataSource.indexPath(for: id), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else {
                 return bottomTarget()
             }
@@ -742,25 +733,27 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         }
     }
 
-    /// 捲到 `target()` 算出的位置。距離不遠且要動畫才用動畫;否則直接跳,並在同一輪排版內重算對準
-    /// (目的地的列這時才被量到實際高度,估計的內容高度會變,一次跳不準)。
-    private func settleOffset(animated: Bool, target: () -> Double) {
-        var goal = target()
+    /// 捲到 `goal()` 算出的位置:距離不遠且要動畫才用動畫(落地由 `scrollViewDidEndScrollingAnimation` 通知定位);
+    /// 否則直接跳,目的地的列這時才被量到實際高度、內容高度會變,對準到目標不再變為止(每次迴圈至少讓一列量準,所以以列數為界)。
+    private func goToOffset(animated: Bool, goal: () -> Double) {
+        collectionView.layoutIfNeeded()
+        var current = goal()
         let animates = ChatListLayoutMath.animatesJump(
-            wanted: animated && !UIAccessibility.isReduceMotionEnabled, distance: goal - Double(collectionView.contentOffset.y),
+            wanted: animated && !UIAccessibility.isReduceMotionEnabled, distance: current - Double(collectionView.contentOffset.y),
             visibleHeight: visibleHeight)
-        guard !animates else {
-            setOffsetY(goal, animated: true)
+        if animates {
+            isScrollAnimating = true
+            positioning.receive(.scrollAnimation(isRunning: true))
+            setOffsetY(current, animated: true)
             return
         }
-        for _ in 0..<ChatListLayoutMath.maximumSettlePasses {
-            setOffsetY(goal, animated: false)
+        for _ in 0...content.ids.count {
+            setOffsetY(current, animated: false)
             collectionView.layoutIfNeeded()
-            let next = target()
-            if abs(next - goal) <= 0.5 { return }
-            goal = next
+            let next = goal()
+            if abs(next - current) <= 0.5 { return }
+            current = next
         }
-        setOffsetY(goal, animated: false)
     }
 
     private func setOffsetY(_ target: Double, animated: Bool) {
@@ -788,7 +781,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         let firstVisible = readingAnchorRow()?.id
         if firstVisible != lastFirstVisibleRowID {
             lastFirstVisibleRowID = firstVisible
-            decider.receive(.firstVisibleRowChanged(id: firstVisible))
+            positioning.receive(.firstVisibleRowChanged(id: firstVisible))
         }
         #if DEBUG
         trackReadingDrift()
@@ -809,7 +802,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     private func deliverStateReports() {
         guard collectionView != nil else { return }
-        let showsJump = decider.distanceFromBottom > ConversationScrollDecider.nearBottomThreshold
+        let showsJump = positioning.distanceFromBottom > ChatPositioning.nearBottomThreshold
         if showsJump != lastReportedShowsJump {
             lastReportedShowsJump = showsJump
             onShowsJumpToLatestChanged(showsJump)
@@ -825,7 +818,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 驗收用量測(UI 測試讀 `conversation.list` 的 value):閱讀中停下後基準列離可見頂端的最大位移,實際上下 inset 與列數(測試用來等內容真的接上,不靠固定秒數)。
     private func trackReadingDrift() {
         guard tracksReadingDrift else { return }
-        if isUserDriven || decider.isFollowingLatest {
+        if isUserDriven || positioning.isPinnedToLatest {
             driftTracker.clear()
         } else if driftTracker.baselineRowID == nil {
             if let top = readingAnchorRow() { driftTracker.setBaseline(rowID: top.id, distanceFromVisibleTop: top.minY - visibleTop) }
@@ -837,7 +830,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         let inset = collectionView.adjustedContentInset
         collectionView.accessibilityValue = String(
             format: "drift=%@ jumps=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
-            inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, decider.isFollowingLatest ? 1 : 0)
+            inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, positioning.isPinnedToLatest ? 1 : 0)
     }
     #endif
 
@@ -857,14 +850,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         #endif
     }
 
-    /// `cause` 是造成這次轉變的事件類別(診斷記錄用,只記類別)。
-    private func reportFollowing(cause: String = "flush") {
-        guard decider.isFollowingLatest != lastReportedFollowing else { return }
-        hitchRecorder?.positioningChanged(
-            from: lastReportedFollowing ? "following" : "reading", to: decider.isFollowingLatest ? "following" : "reading", cause: cause)
-        lastReportedFollowing = decider.isFollowingLatest
-        layout.isFollowingLatest = decider.isFollowingLatest
-        model?.isFollowingLatest = decider.isFollowingLatest
+    private func reportFollowing() {
+        let pinned = positioning.isPinnedToLatest
+        guard pinned != lastReportedFollowing else { return }
+        lastReportedFollowing = pinned
+        model?.isFollowingLatest = pinned
     }
 
     /// 距頂端 ≤ 1 個畫面高就讀上一頁;內容還不夠填滿畫面時不必等使用者拖動(有頁數上限,#473)。
@@ -892,21 +882,20 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         userHasDragged = true
         anchorPin.release()
-        decider.receive(.userBeganDragging)
+        isScrollAnimating = false
+        positioning.receive(.scrollAnimation(isRunning: false))
+        positioning.receive(.userBeganDragging)
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard hasAppliedContent else { return }
         sampleDragDrift()
         if isUserDriven {
-            decider.receive(.userScrolled(distanceFromBottom: distanceFromBottom))
-            reportFollowing(cause: "userScrolled")
+            note(positioning.receive(.userScrolled(distanceFromBottom: distanceFromBottom)))
         } else {
-            decider.receive(.layoutMeasured(distanceFromBottom: distanceFromBottom))
-            // 跟隨最新卻被排版留在離底很遠的位置(A1):排一次處理補貼底部。
-            if decider.isFollowingLatest, distanceFromBottom > ConversationScrollDecider.settleTolerance {
-                scheduleFlush(after: 0.05, reason: .layout)
-            }
+            // 排版或程式造成的位移:只更新量測,不碰意圖;貼最新卻被留在離底很遠的位置,定位會補。
+            positioning.receive(.measured(distanceFromBottom: distanceFromBottom))
+            schedulePositioning()
         }
         reportFollowing()
         reportMeasurement()
@@ -918,25 +907,27 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         dragDriftTracker.endDrag()
         #endif
         guard !decelerate else { return }
-        decider.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom))
+        note(positioning.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom)))
         applyPendingContentIfSafe()
-        reportFollowing(cause: "userEnded")
+        reportFollowing()
         reportMeasurement()
-        scheduleFlush(after: 0.05)
+        schedulePositioning()
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        decider.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom))
+        note(positioning.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom)))
         applyPendingContentIfSafe()
-        reportFollowing(cause: "userEnded")
+        reportFollowing()
         reportMeasurement()
-        scheduleFlush(after: 0.05)
+        schedulePositioning()
     }
 
-    /// 動畫捲到底的途中列高又被量準了:交給捲動決策者判斷落地後要不要再貼一次底部。
+    /// 動畫捲到底的途中列高又被量準了:落地後交給定位判斷要不要再貼一次底部。
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        decider.receive(.scrollAnimationEnded(distanceFromBottom: distanceFromBottom))
-        flushNow()
+        isScrollAnimating = false
+        positioning.receive(.scrollAnimation(isRunning: false))
+        positioning.receive(.measured(distanceFromBottom: distanceFromBottom))
+        positionNow()
     }
 
     // MARK: - 長按選單
@@ -980,10 +971,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     private func menuChanged(isOpen: Bool) {
         guard let changedTo = menuTracker.menuDidChange(isOpen: isOpen) else { return }
-        decider.receive(.menu(isOpen: changedTo))
+        positioning.receive(.menu(isOpen: changedTo))
         guard !changedTo else { return }
         applyPendingContentIfSafe()
-        scheduleFlush(after: 0.05)
+        schedulePositioning()
     }
 
     private func presentShare(_ url: URL, from indexPath: IndexPath) {
@@ -1010,17 +1001,17 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     @objc private func keyboardWillChangeFrame(_ notification: Notification) {
         let duration = (notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
-        decider.receive(.keyboardHeightChanged)
-        decider.receive(.keyboardAnimation(isRunning: true))
+        positioning.receive(.viewportChanged)
+        positioning.receive(.keyboardAnimation(isRunning: true))
         isKeyboardAnimating = true
         keyboardSettleTask?.cancel()
         keyboardSettleTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(duration + 0.05))
             guard !Task.isCancelled, let self else { return }
-            self.decider.receive(.keyboardAnimation(isRunning: false))
+            self.positioning.receive(.keyboardAnimation(isRunning: false))
             self.isKeyboardAnimating = false
             self.applyPendingContentIfSafe()
-            self.scheduleFlush(after: 0)
+            self.schedulePositioning()
         }
     }
 
