@@ -616,6 +616,7 @@ private struct AccountCardRow: View {
 /// 主機清單的一列:圖示、名稱、狀態圓點與一行副標。
 private struct SettingsHostRow: View {
     let overview: HostOverview
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: 12) {
@@ -630,7 +631,9 @@ private struct SettingsHostRow: View {
                 }
                 if let badge = overview.connectionBadge {
                     // 圖示加文字,不只靠顏色;文字可折行(AX 字級不截斷);VoiceOver 念完整句子,圖示隱藏。
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    // AX 字級時圖示放到文字上方,文字才有整列的寬度、不會在字中間斷開。
+                    let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+                    layout {
                         Image(systemName: badge.symbol)
                             .accessibilityHidden(true)
                         Text(verbatim: badge.text)

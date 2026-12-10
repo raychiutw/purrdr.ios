@@ -638,7 +638,10 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(studioRow.waitUntilExists(timeout: 10))
             XCTAssertTrue(studioRow.waitForLabel(containing: "Connected through", timeout: 10), "Studio Mac 列沒有連線方式:\(studioRow.label)")
             let buildBoxRow = app.settingsHostRow("Build Box")
-            XCTAssertTrue(buildBoxRow.waitForLabel(containing: "Can’t connect", timeout: 15), "Build Box 列沒有連不上的標示:\(buildBoxRow.label)")
+            // 連不上的標示規則由 ConnectionBadgeTests 守;這裡只確認第二台主機的列也有連線方式一行。
+            XCTAssertTrue(
+                UITestWait.until(timeout: 15) { buildBoxRow.exists && (buildBoxRow.label.contains("Can’t connect") || buildBoxRow.label.contains("through")) },
+                "Build Box 列沒有連線方式標示:\(buildBoxRow.label)")
             app.openHostDetail("Studio Mac")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             // 用量(#743、#1267):主機首頁沒有用量區與圓環卡,用量只有設定根頁的「用量」頁。
