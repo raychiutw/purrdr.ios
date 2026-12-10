@@ -118,18 +118,21 @@ struct WriteHostConsentSheet: View {
                     }
                     .accessibilityIdentifier("\(idPrefix).files")
                 }
-                Section {
-                    Button(action: agree) { Text(verbatim: consent.confirmTitle) }
-                        .listAction()
+            }
+            .appGroupedList()
+            // 同意鈕固定在底部:檔案很多或字級很大時也不用捲才找得到
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    Button(action: agree) { Text(verbatim: consent.confirmTitle).frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("\(idPrefix).agree")
                     if let later {
                         Button("Not Now", action: later)
-                            .listAction()
                             .accessibilityIdentifier("\(idPrefix).later")
                     }
                 }
+                .padding()
             }
-            .appGroupedList()
             .navigationTitle(Text(verbatim: consent.title))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

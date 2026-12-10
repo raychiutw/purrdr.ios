@@ -72,10 +72,6 @@ struct CodexPaneTitleSection: View {
             Button("Turn On…") { model.requestInstall() }
                 .listAction()
                 .accessibilityIdentifier("hostStatus.codexTitle.turnOn")
-                .writeHostConsent(
-                    .codexPaneTitle, isPresented: model.isConfirmingInstall, idPrefix: "hostStatus.codexTitle.consent",
-                    agree: { model.acceptInstall() }, cancel: { model.cancelConfirmation() }
-                )
         }
         if model.canRestore {
             Button("Restore") { Task { await model.restore() } }
@@ -145,5 +141,15 @@ struct CodexPaneTitleSection: View {
                 }
             }
         }
+    }
+}
+
+extension View {
+    /// 開啟 Codex 標題設定的同意:統一的「寫入主機設定」sheet(每次都問,#1262);掛在設定頁整頁,不掛在列上。
+    func codexPaneTitleConsent(_ model: CodexPaneTitleSettingsModel?) -> some View {
+        writeHostConsent(
+            .codexPaneTitle, isPresented: model?.isConfirmingInstall ?? false, idPrefix: "hostStatus.codexTitle.consent",
+            agree: { model?.acceptInstall() }, cancel: { model?.cancelConfirmation() }
+        )
     }
 }

@@ -39,10 +39,6 @@ struct CodexLauncherRows: View {
                 .foregroundStyle(.secondaryText)
         }
         .task { await model.load() }
-        .writeHostConsent(
-            .codexLauncher, isPresented: model.isConfirmingInstall, idPrefix: "settings.codexLauncher.consent",
-            agree: { model.acceptInstall() }, cancel: { model.cancelConsent() }
-        )
     }
 
     private var isBusy: Bool {
@@ -59,4 +55,14 @@ struct CodexLauncherRows: View {
         }
     }
 
+}
+
+extension View {
+    /// 安裝 Codex 啟動器的同意:統一的「寫入主機設定」sheet(#1262);掛在進階頁整頁,不掛在列上。
+    func codexLauncherConsent(_ model: CodexLauncherModel?) -> some View {
+        writeHostConsent(
+            .codexLauncher, isPresented: model?.isConfirmingInstall ?? false, idPrefix: "settings.codexLauncher.consent",
+            agree: { model?.acceptInstall() }, cancel: { model?.cancelConsent() }
+        )
+    }
 }

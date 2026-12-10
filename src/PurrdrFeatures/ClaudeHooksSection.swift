@@ -58,7 +58,7 @@ struct ClaudeHooksSection: View {
         )
         .disabled(!model.canTurnOff && !model.canInstall)
         .accessibilityIdentifier("hostStatus.claudeHook.toggle")
-        .claudeHooksConfirmation(model)
+        .claudeHooksTurnOffConfirmation(model)
     }
 
     @ViewBuilder
@@ -78,16 +78,19 @@ struct ClaudeHooksSection: View {
 }
 
 extension View {
-    /// 開啟 hook 的同意(統一的「寫入主機設定」sheet,每次都問、不記住)與關閉 hook 的確認對話框(主機設定頁與聊天卡片共用)。
-    /// 關閉是點按鈕觸發的破壞性確認 → confirmationDialog;開啟要使用者同意 → 同意 sheet(#1262)。
-    /// confirmationDialog:anchor 觸發的是掛上它的那個畫面元素。
-    func claudeHooksConfirmation(_ model: ClaudeHooksSettingsModel) -> some View {
+    /// 開啟 hook 的同意:統一的「寫入主機設定」sheet(每次都問、不記住,#1262)。
+    /// 掛在穩定的上層(設定頁整頁、聊天的卡片),不掛在 List 的列上(列會隨狀態重建,sheet 會跟著消失)。
+    func claudeHooksConsent(_ model: ClaudeHooksSettingsModel?) -> some View {
         writeHostConsent(
-            .claudeHook, isPresented: model.isConfirmingInstall, idPrefix: "hostStatus.claudeHook.consent",
-            agree: { model.acceptInstall() }, cancel: { model.cancelConfirmation() }
+            .claudeHook, isPresented: model?.isConfirmingInstall ?? false, idPrefix: "hostStatus.claudeHook.consent",
+            agree: { model?.acceptInstall() }, cancel: { model?.cancelConfirmation() }
         )
-        // confirmationDialog:anchor 掛在呼叫端的開關或按鈕上(modifier 套在觸發元素)
-        .confirmationDialog(
+    }
+
+    /// 關閉 hook 的確認:點按鈕觸發的破壞性確認 → confirmationDialog。
+    func claudeHooksTurnOffConfirmation(_ model: ClaudeHooksSettingsModel) -> some View {
+        // confirmationDialog:anchor 掛在呼叫端的開關上(modifier 套在觸發元素)
+        confirmationDialog(
             Text("Turn Off the Claude Code Hook?"),
             isPresented: Binding(get: { model.confirmation == .turnOff }, set: { if !$0 { model.cancelConfirmation() } }),
             titleVisibility: .visible
@@ -98,6 +101,11 @@ extension View {
         } message: {
             Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
         }
+    }
+
+    /// 聊天卡片用:開啟的同意加關閉的確認(同一個 model)。
+    func claudeHooksConfirmation(_ model: ClaudeHooksSettingsModel) -> some View {
+        claudeHooksConsent(model).claudeHooksTurnOffConfirmation(model)
     }
 }
 

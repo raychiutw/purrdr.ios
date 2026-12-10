@@ -64,11 +64,6 @@ struct AntigravityHooksSection: View {
         )
         .disabled(!model.canTurnOff && !model.canInstall)
         .accessibilityIdentifier("hostStatus.antigravityHook.toggle")
-        // 開啟:統一的「寫入主機設定」同意 sheet(每次都問、不記住);關閉:confirmationDialog(#1262)
-        .writeHostConsent(
-            .antigravityApproval, isPresented: model.isConfirmingInstall, idPrefix: "hostStatus.antigravityHook.consent",
-            agree: { model.acceptInstall() }, cancel: { model.cancelConfirmation() }
-        )
         // confirmationDialog:anchor 觸發的是這個開關(Toggle)
         .confirmationDialog(
             Text("Turn Off Phone Approval?"),
@@ -100,5 +95,15 @@ struct AntigravityHooksSection: View {
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("hostStatus.antigravityHook.readOnly")
         }
+    }
+}
+
+extension View {
+    /// 開啟手機核准的同意:統一的「寫入主機設定」sheet(每次都問、不記住,#1262);掛在設定頁整頁,不掛在列上。
+    func antigravityHooksConsent(_ model: AntigravityHooksSettingsModel?) -> some View {
+        writeHostConsent(
+            .antigravityApproval, isPresented: model?.isConfirmingInstall ?? false, idPrefix: "hostStatus.antigravityHook.consent",
+            agree: { model?.acceptInstall() }, cancel: { model?.cancelConfirmation() }
+        )
     }
 }
