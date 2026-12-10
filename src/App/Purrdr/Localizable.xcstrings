@@ -40,7 +40,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法連線,已試 %lld 種連線方式"
+            "value" : "無法連線，已試 %lld 種連線方式"
           }
         }
       }
@@ -51,7 +51,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "透過中繼模式連線,會用掉你的中繼額度"
+            "value" : "透過中繼模式連線，會用掉你的中繼額度"
           }
         }
       }
@@ -216,7 +216,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在使用備援連線,透過 %@"
+            "value" : "正在使用備援連線，透過 %@"
           }
         }
       }
