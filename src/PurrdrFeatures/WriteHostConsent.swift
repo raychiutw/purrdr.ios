@@ -124,10 +124,11 @@ struct WriteHostConsentSheet: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     Button(action: agree) { Text(verbatim: consent.confirmTitle).frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
+                        .primaryInlineButton()
                         .accessibilityIdentifier("\(idPrefix).agree")
                     if let later {
                         Button("Not Now", action: later)
+                            .secondaryInlineButton()
                             .accessibilityIdentifier("\(idPrefix).later")
                     }
                 }
