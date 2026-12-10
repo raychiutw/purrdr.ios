@@ -23,7 +23,7 @@ struct SettingsFlowTests {
     @Test("推入 Agent 頁時瀏覽中的主機仍是那台主機")
     func browsingHostInsideAgentPage() {
         let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID)), .agents(.host(Self.studioID)), .agent(.host(Self.studioID), .codex)]
+        flow.path = [.host(.host(Self.studioID)), .agents(.host(Self.studioID))]
         #expect(flow.browsingHost == .host(Self.studioID))
     }
 
@@ -102,7 +102,7 @@ struct SettingsFlowTests {
         let flow = SettingsFlow()
         let host = HostSelection.host(Self.studioID)
         let other = UUID(uuidString: "6F1C2B3A-0000-4000-8000-000000000009")!
-        flow.path = [.host(.host(other)), .host(host), .agents(host), .agent(host, .codex)]
+        flow.path = [.host(.host(other)), .host(host), .agents(host), .hostService(Self.studioID)]
 
         flow.pruneMissingHosts(existing: [other])
 

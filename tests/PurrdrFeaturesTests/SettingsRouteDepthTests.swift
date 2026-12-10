@@ -56,7 +56,6 @@ struct SettingsRouteDepthTests {
             ),
             ("notifications", [.host(h), .notifications(h)]),
             ("agents", [.host(h), .agents(h)]),
-            ("agent", [.host(h), .agents(h), .agent(h, .codex)]),
             ("hostService", [.host(h), .hostService(id)]),
             ("pairedDevices", [.host(h), .hostService(id), .pairedDevices(id)]),
             ("hostName", [.host(h), .hostName(id)]),
@@ -85,8 +84,6 @@ struct SettingsRouteDepthTests {
         "accountEntry.joinStep.activatePlus": "P10",
         "accountEntry.joinStep.turnOnNotifications": "P10",
         "accountEntry.joinStep.finished": "P10",
-        // P11(#1265):Agent 詳細頁併進 Agent 頁(就地展開)。
-        "agent": "P11",
         // P12(#1264):主機服務頁重整(更新說明、安裝改 sheet,已配對裝置併進主機服務頁)。
         "hostServiceUpdate": "P12",
         "hostServiceInstall": "P12",

@@ -113,7 +113,7 @@ final class HostsUITests: XCTestCase {
             // 已存主機的通道是 Demo 主機,用範例資料。Agent 選擇在用量區:預設 Claude Code。
             let fiveHour = app.element("usage.card.claudeCode.fiveHour")
             XCTAssertTrue(app.scrollIntoView(fiveHour, search: .down, limit: 10, timeout: 10), "沒有 Claude Code 5 小時圓環卡")
-            XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該要求開啟用量顯示(#793)")
+            XCTAssertFalse(app.element("usage.openAgents.claudeCode").exists, "Claude 用量走 API,用量區不該導去開啟用量讀取(#793)")
             XCTAssertFalse(app.element("planUsage.display").exists, "用量區還有顯示方式選項")
             XCTAssertTrue(fiveHour.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(fiveHour.label)")
             XCTAssertTrue(fiveHour.label.contains("Resets"), "5 小時沒有重置時間:\(fiveHour.label)")
@@ -123,27 +123,33 @@ final class HostsUITests: XCTestCase {
 
             // Antigravity 要先同意改主機設定。
             app.buttons["Antigravity"].firstMatch.tap()
-            let consent = app.buttons["usage.enable.antigravity"]
-            XCTAssertTrue(app.scrollIntoView(consent, search: .both, limit: 10, timeout: 10), "Antigravity 用量區沒有請使用者開啟用量顯示")
-            consent.tap()
-            let alert = app.alerts.firstMatch
-            XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
-            let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            XCTAssertTrue(message.contains("Antigravity setting"), "沒說明會改什麼:\(message)")
-            alert.buttons["Change Settings"].tap()
+            // 用量讀取的開關只在 Agent 設定的展開內(#1265):主機首頁只導向 Agent 頁。
+            let link = app.buttons["usage.openAgents.antigravity"]
+            XCTAssertTrue(app.scrollIntoView(link, search: .both, limit: 10, timeout: 10), "Antigravity 用量區沒有導向 Agent 頁的入口")
+            link.tap()
+            XCTAssertTrue(app.element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有導到 Agent 頁")
+            app.expandHostAgent("agy")
+            let toggle = app.switches["hosts.agents.agy.usage.toggle"]
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Agent 展開內沒有用量讀取開關")
+            toggle.tapSwitchControl()
+            let agree = app.buttons["hosts.agents.agy.usage.consent.agree"].firstMatch
+            XCTAssertTrue(agree.waitUntilExists(timeout: 10), "沒有詢問同意")
+            let message = app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+            XCTAssertTrue(message.contains("Antigravity"), "沒說明會改什麼:\(message)")
+            agree.tap()
+            toggle.expectValue("1")
+            app.goBackOnePage()
 
             let agy = app.element("usage.card.antigravity.gemini.fiveHour")
             XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "同意後沒有 Antigravity 圓環卡")
-            XCTAssertTrue(app.element("hosts.status").exists || app.element("hosts.advanced").exists || app.buttons["hosts.delete"].exists, "同意後離開了主機首頁")
 
-            // 關閉並還原:低頻動作收在用量區的「用量選項」展開列。
-            let options = app.element("usage.options")
-            XCTAssertTrue(app.scrollIntoView(options, search: .down, limit: 10, timeout: 5), "用量區沒有用量選項")
-            options.tap()
-            let turnOff = app.element("usage.turnOff")
-            XCTAssertTrue(app.scrollIntoView(turnOff, search: .down, limit: 6, timeout: 5), "用量選項裡沒有關閉")
-            turnOff.tap()
-            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.enable.antigravity"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
+            // 關閉並還原:回 Agent 展開把用量讀取關掉。
+            app.openHostAgent("agy")
+            let toggleAgain = app.switches["hosts.agents.agy.usage.toggle"]
+            XCTAssertTrue(app.scrollIntoView(toggleAgain, search: .down, limit: 8, timeout: 10), "回到 Agent 展開沒有用量讀取開關")
+            XCTAssertTrue(toggleAgain.setSwitch(to: "0"), "用量讀取沒有關掉")
+            app.goBackOnePage()
+            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.openAgents.antigravity"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
         }
     }
 

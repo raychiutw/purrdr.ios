@@ -3472,17 +3472,6 @@
         }
       }
     },
-    "Change Settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改設定"
-          }
-        }
-      }
-    },
     "Changes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20842,17 +20831,6 @@
         }
       }
     },
-    "Update Claude Usage Script" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新 Claude 用量腳本"
-          }
-        }
-      }
-    },
     "Update Host Service" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21212,17 +21190,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量顯示"
-          }
-        }
-      }
-    },
-    "Usage Options" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量選項"
           }
         }
       }
@@ -24749,6 +24716,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已經有位址相同的連線方式。"
+          }
+        }
+      }
+    },
+    "%@ Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 設定"
+          }
+        }
+      }
+    },
+    "Antigravity’s status line setting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 的狀態列設定"
+          }
+        }
+      }
+    },
+    "Common" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常用"
+          }
+        }
+      }
+    },
+    "Plan usage is read automatically. Nothing to set up." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方案用量會自動讀取，不用另外設定。"
+          }
+        }
+      }
+    },
+    "Purrdr will let Antigravity on this host save its plan usage, so you can see it here. Turning this off puts it back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會讓這台主機上的 Antigravity 記下方案用量，你就能在這裡看到。關閉後會還原。"
+          }
+        }
+      }
+    },
+    "Turn On Antigravity Usage Reading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Antigravity 用量讀取"
+          }
+        }
+      }
+    },
+    "Turn this Agent on to change its settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先開啟這個 Agent，才能改它的設定。"
+          }
+        }
+      }
+    },
+    "Usage Reading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量讀取"
           }
         }
       }

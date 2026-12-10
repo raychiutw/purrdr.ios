@@ -49,10 +49,8 @@ enum SettingsRoute: Hashable {
     case accountEntry(AccountEntryFlow.Page)
     /// 主機通知子頁(#854):開關、通知種類、測試通知。
     case notifications(HostSelection)
-    /// Agent 列表子頁(#854):這台主機的每種 Agent。
+    /// Agent 子頁(#854、#1265):這台主機的每種 Agent,就地展開常用、用量讀取、進階(沒有第 4 層詳細頁)。
     case agents(HostSelection)
-    /// 某種 Agent 的詳細頁(#854):啟用、偵測結果、Hook 與手機核准(第 4 層)。
-    case agent(HostSelection, AgentID)
     /// 主機服務子頁(#855):版本、自動更新、怎麼更新、已配對裝置。
     case hostService(UUID)
     /// 已配對裝置清單頁(#855,主機服務底下)。
@@ -84,11 +82,11 @@ enum SettingsRoute: Hashable {
     var hostID: UUID? {
         switch self {
         case .host(.host(let id)), .loginShell(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
-            .agent(.host(let id), _), .pairGuide(let id), .connectionMethods(let id), .share(let id),
+            .pairGuide(let id), .connectionMethods(let id), .share(let id),
             .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
             .hostName(let id), .appearance(let id), .advanced(let id):
             id
-        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .agent(.demo, _), .addHost, .importGuide, .relayImport, .importFailed,
+        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry,
             .generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
             nil
@@ -98,8 +96,7 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機(範例主機也算);沒有主機的頁面是 `nil`。
     var hostSelection: HostSelection? {
         switch self {
-        case .host(let selection), .loginShell(let selection), .notifications(let selection), .agents(let selection),
-            .agent(let selection, _):
+        case .host(let selection), .loginShell(let selection), .notifications(let selection), .agents(let selection):
             return selection
         default: return hostID.map { HostSelection.host($0) }
         }

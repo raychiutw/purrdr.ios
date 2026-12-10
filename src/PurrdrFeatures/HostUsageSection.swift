@@ -14,7 +14,7 @@ final class UsageRefreshHandle {
 
 /// 主機首頁的用量區(#743):每個用量週期一張圓環卡(`UsageRingCard`),沒有單獨的用量頁。
 /// 這台主機有多個 Agent 時,最上面是 Agent 選擇(勾選列);下拉整頁重新查詢,說明查詢方式(需要傳輸、不耗 token)。
-/// 開啟用量顯示(Claude、Antigravity 要先同意修改主機設定)就地完成:同意後留在主機頁、圓環卡原地出現。
+/// 用量讀取的開關只在 Agent 設定的展開內(#1265):這裡沒開啟時只說明並導向 Agent 頁,不放開關。
 /// 讀取中、需要開啟、讀不到都是區塊內的白話說明,區塊不無聲消失。
 struct HostUsageSection: View {
     @State private var model: PlanUsageModel
@@ -47,18 +47,11 @@ struct HostUsageSection: View {
                     .accessibilityIdentifier("usage.agent")
                 }
                 content
-                    .alert(copy.consentAlertTitle, isPresented: confirming) {
-                        Button("Change Settings") { Task { await model.confirm() } }
-                        Button("Cancel", role: .cancel) { model.cancelConsent() }
-                    } message: {
-                        Text(consentMessage)
-                    }
                 if let message = model.message {
                     ErrorLabel(message.text, area: "HostUsage", error: message.descriptor)
                         .font(.footnote) // help:exempt 錯誤訊息,非說明
                         .accessibilityIdentifier("usage.message")
                 }
-                if model.canTurnOff { options }
             } header: {
                 // 查詢的生命週期掛在標題上:區塊在畫面上才查,離開或進背景就停(Section 本身沒有單一的出現與消失)。
                 HStack {
@@ -103,15 +96,12 @@ struct HostUsageSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("To see \(copy.shortName)’s plan usage, turn on usage reading for \(hostName).")
                     .foregroundStyle(.secondaryText)
-                Button {
-                    Task { await model.requestConsent() }
-                } label: {
+                NavigationLink(value: SettingsRoute.agents(model.host)) {
                     Text("Turn On Usage Reading")
                         .fontWeight(.semibold)
                         .frame(minHeight: 44)
                 }
-                .listAction()
-                .accessibilityIdentifier("usage.enable.\(model.agent.planUsageKey)")
+                .accessibilityIdentifier("usage.openAgents.\(model.agent.planUsageKey)")
             }
             .padding(.vertical, 4)
         case .checking:
@@ -164,29 +154,6 @@ struct HostUsageSection: View {
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 
-    // MARK: 進階(關閉、更新腳本)
-
-    /// 低頻動作收在展開列裡(#742:不開第 3 階):更新舊的用量腳本、關閉用量顯示並還原主機設定。
-    private var options: some View {
-        DisclosureGroup {
-            if model.wrapperUpdateAvailable {
-                Button("Update Claude Usage Script", systemImage: "arrow.triangle.2.circlepath") {
-                    Task { await model.requestWrapperUpdate() }
-                }
-                .listAction()
-                .accessibilityIdentifier("usage.updateWrapper")
-            }
-            Button(copy.turnOffTitle, systemImage: "arrow.uturn.backward") {
-                Task { await model.turnOff() }
-            }
-            .destructiveListAction()
-            .accessibilityIdentifier("usage.turnOff")
-        } label: {
-            Text("Usage Options")
-                .accessibilityIdentifier("usage.options")
-        }
-    }
-
     // MARK: 說明
 
     /// 資料更新時間(查詢方式的說明改放 `HelpTopic.usageReading`)。
@@ -202,20 +169,6 @@ struct HostUsageSection: View {
 
     private var agentSelection: Binding<AgentID> {
         Binding { model.agent } set: { model.select(agent: $0) }
-    }
-
-    private var confirming: Binding<Bool> {
-        Binding {
-            if case .confirming = model.state { return true }
-            return false
-        } set: { _ in
-            // alert 關閉時 SwiftUI 會先設 false 再執行按鈕;狀態交給按鈕處理，否則「確認」會先被當成取消。
-        }
-    }
-
-    private var consentMessage: String {
-        guard case .confirming(let user) = model.state else { return "" }
-        return copy.consentMessage(user)
     }
 }
 

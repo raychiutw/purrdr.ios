@@ -34,7 +34,6 @@ struct SettingsRouteTests {
             "accountEntry": .accountEntry(.signIn),
             "notifications": .notifications(.host(id)),
             "agents": .agents(.host(id)),
-            "agent": .agent(.host(id), .codex),
             "hostService": .hostService(id),
             "pairedDevices": .pairedDevices(id),
             "hostName": .hostName(id),
@@ -67,7 +66,7 @@ struct SettingsRouteTests {
     func backWalksPathToRoot() {
         let host = HostSelection.host(Self.hostID)
         let paths: [[SettingsRoute]] = [
-            [.host(host), .agents(host), .agent(host, .codex)],
+            [.host(host), .agents(host)],
             [.host(host), .hostService(Self.hostID), .pairedDevices(Self.hostID)],
             [.account, .pushDevices],
         ]
@@ -120,7 +119,7 @@ struct SettingsRouteTests {
         #expect(SettingsRoute.connectionMethods(Self.hostID).hostID == Self.hostID)
         #expect(SettingsRoute.loginShell(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.notifications(.host(Self.hostID)).hostID == Self.hostID)
-        #expect(SettingsRoute.agent(.host(Self.hostID), .codex).hostID == Self.hostID)
+        #expect(SettingsRoute.agents(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.agents(.demo).hostID == nil)
         #expect(SettingsRoute.host(.demo).hostID == nil)
         #expect(SettingsRoute.loginShell(.demo).hostID == nil)

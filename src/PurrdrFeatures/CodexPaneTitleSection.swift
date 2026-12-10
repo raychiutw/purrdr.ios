@@ -34,7 +34,8 @@ struct CodexPaneTitleSection: View {
     }
 
     private func section<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        Section {
+        // 放在 Agent 展開(DisclosureGroup)裡的列,不自帶 Section 與標題(#1265)。
+        Group {
             content()
             if let notice = model.notice {
                 Text(noticeText(notice))
@@ -56,11 +57,7 @@ struct CodexPaneTitleSection: View {
                     .accessibilityIdentifier("hostStatus.codexTitle.actionDetails")
                 }
             }
-        } header: {
-            Text("Codex Title Setting")
-                .foregroundStyle(.secondaryText)
-        } footer: { // help:exempt 停用原因與主機上的步驟
-            footerNote
+            footerNote // help:exempt 停用原因與主機上的步驟
         }
     }
 

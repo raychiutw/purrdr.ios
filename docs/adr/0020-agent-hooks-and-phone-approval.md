@@ -100,7 +100,7 @@ Codex 的共用 app-server daemon 讓主機服務能收到 Codex 的核准與提
 
 **只改呈現位置,不改同意規則**:Agent 整合(每台主機同意一次、「之後再說」被記住、`AgentIntegrationModel` 狀態機)與各種 hook 的確認(每次都問、不記住)都照舊,上面所有決定不變。
 
-- **啟用開關在 Agent 列表頁**(設定 > 主機 > Agent):每種 Agent 一組,列上就是 switch;下一列進詳細頁,整合沒裝或剛裝失敗時(已啟用且偵測到)直接標「Needs Setup」,不必進到第 4 層才看得到(`AgentSetupPresentation.needsSetup`)。
+- **啟用開關在 Agent 列表頁**(設定 > 主機 > Agent):每種 Agent 一組,列上就是 switch;下一列是就地展開的系統 DisclosureGroup(標籤「<Agent 名> Settings」),沒有第 4 層詳細頁,整合沒裝或剛裝失敗時(已啟用且偵測到)直接標「Needs Setup」,不必進到第 4 層才看得到(`AgentSetupPresentation.needsSetup`)。
 - **詳細頁的整合與 hook 同在預設收起的「Advanced」**:整合列(`AgentIntegrationRow`)、Claude Code hook、Antigravity 手機核准、Codex 標題設定同一區;兩套安裝的同意仍分開,不合併。需要設定、安裝中或裝好等重開時預設展開,使用者點過就照使用者的。
 - **整合安裝文案只有一份來源**:`AgentIntegrationCopy`(標題、各情境說明、唯讀說明、重開提示)。聊天卡片 `AgentIntegrationCard`、提問／核准卡入口 `TerminalAnswerIntegrationOffer`(重用同一張卡)與設定頁整合列共用它;失敗原因與手動指令仍由 `AgentIntegrationModel` 給。
 - 聊天(動線 C)、新增聊天(動線 B)、新增主機引導的位置與行為不變。
@@ -109,7 +109,7 @@ Codex 的共用 app-server daemon 讓主機服務能收到 Codex 的核准與提
 
 延續 2026-12-08 補遺,同意規則仍不變(整合每台主機一次、hook 每次都問)。設定最多 3 層(ADR-0025 補遺)後:
 
-- **Agent 詳細頁(第 4 層)併進 Agent 頁**:每種 Agent 一列(啟用開關加一句狀態,「Needs Setup」仍標在列上),**展開才看設定**,展開內依序「常用、用量讀取、進階」;整合、Claude Code hook、Antigravity 手機核准、Codex 標題設定與 Codex 啟動器同在「進階」,各自的同意仍分開。
+- **Agent 詳細頁(第 4 層)併進 Agent 頁**:每種 Agent 一列(啟用開關加一句狀態,「Needs Setup」仍標在列上),**展開才看設定**,展開內依序「常用、用量讀取、進階」(#1265 實作,規則在 `AgentExpansionPlan`):**常用**是偵測結果、整合安裝狀態與提醒(需要設定時預設展開)、手機核准入口(Claude Code hook、Antigravity 手機核准);**用量讀取**是讀用量的開關(全 app 唯一,Antigravity 要先同意;Claude、Codex 走 API 沒有開關);**進階**是低頻的 Codex 標題設定與 Codex 啟動器(沒有低頻項目的 Agent 不顯示進階)。各自的同意仍分開、一律用統一的「寫入主機設定」sheet。沒啟用的 Agent 只留偵測結果並請先開啟;唯讀裝置停用會寫主機的項目並說明。(取代原「整合與手機核准都收在進階」:需要設定的提醒不該藏在進階裡。)
 - 「讀取用量」開關只在這裡(ADR-0028 補遺),不在主機頁與用量頁。
 
 ## 補遺(2026-12-10):統一的「寫入主機設定」同意 sheet(spec #1260、票 #1262)

@@ -108,7 +108,7 @@ final class HostMenuUITests: XCTestCase {
             app.goBackOnePage()
             app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 列表頁沒有 Codex 開關")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 10), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
         }
     }
@@ -140,11 +140,9 @@ final class HostMenuUITests: XCTestCase {
         }
 
         step("Claude Code hook(#1002):確認對話框按下去真的會送出,開關跟著變") {
-            app.goBackOnePage()
-            app.goBackOnePage()
-            app.openHostAgent("claude")
+            app.expandHostAgent("claude")
             let claude = app.switches["hostStatus.claudeHook.toggle"]
-            XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 8, timeout: 10), "Claude Code 詳細頁沒有 hook 開關")
+            XCTAssertTrue(app.scrollIntoView(claude, search: .both, limit: 10, timeout: 10), "Claude Code 展開內沒有 hook 開關")
             // Demo 主機的 hook 一開始就是開的:先關(關閉確認),再開(開啟確認)
             claude.expectValue("1")
             claude.tapSwitchControl()
@@ -270,7 +268,7 @@ final class HostMenuUITests: XCTestCase {
         // Claude 經主機服務的 API 直接是圓環卡(#793),不必開啟用量顯示。
         let claude = app.element("usage.card.claudeCode.fiveHour")
         XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 10, timeout: 10), "用量區沒有 Claude Code 圓環卡")
-        XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該要求開啟用量顯示(#793)")
+        XCTAssertFalse(app.element("usage.openAgents.claudeCode").exists, "Claude 用量走 API,用量區不該導去開啟用量讀取(#793)")
         XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口")
         XCTAssertFalse(app.buttons["hosts.settings.usageCapture"].exists, "舊的用量擷取入口還在")
 
@@ -288,19 +286,25 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertLessThan(card.frame.minY, app.element("usage.card.codex.week").frame.minY, "5 小時要排在 7 天前面")
         }
 
-        step("開啟用量顯示(Antigravity 要改主機設定):就地同意,仍在主機首頁,圓環卡原地出現") {
+        step("開啟用量讀取(Antigravity 要改主機設定):開關只在 Agent 展開內,同意後回主機首頁,圓環卡出現(#1265)") {
             app.buttons["Antigravity"].firstMatch.tap()
-            let enable = app.buttons["usage.enable.antigravity"]
-            XCTAssertTrue(app.scrollIntoView(enable, search: .both, limit: 10, timeout: 10), "切到 Antigravity 沒有「開啟用量顯示」")
-            enable.tap()
-            let alert = app.alerts.firstMatch
-            XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
-            alert.buttons["Change Settings"].tap()
+            let link = app.buttons["usage.openAgents.antigravity"]
+            XCTAssertTrue(app.scrollIntoView(link, search: .both, limit: 10, timeout: 10), "切到 Antigravity 沒有導向 Agent 頁的入口")
+            XCTAssertFalse(app.switches["hosts.agents.agy.usage.toggle"].exists, "主機首頁不該有讀用量的開關")
+            link.tap()
+            XCTAssertTrue(app.element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有導到 Agent 頁")
+            app.expandHostAgent("agy")
+            let toggle = app.switches["hosts.agents.agy.usage.toggle"]
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Agent 展開內沒有用量讀取開關")
+            toggle.tapSwitchControl()
+            let agree = app.buttons["hosts.agents.agy.usage.consent.agree"].firstMatch
+            XCTAssertTrue(agree.waitUntilExists(timeout: 10), "沒有詢問同意")
+            agree.tap()
+            toggle.expectValue("1")
+            app.goBackOnePage()
             let card = app.element("usage.card.antigravity.gemini.fiveHour")
             XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "同意後沒有 Antigravity 的圓環卡")
             XCTAssertTrue(card.label.contains("9% used"), "5 小時預設不是已用比例:\(card.label)")
-            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5) || app.buttons["hosts.delete"].exists || app.element("hosts.advanced").exists,
-                          "同意後離開了主機首頁")
             XCTAssertFalse(app.navigationBars["Plan Usage"].exists, "同意後被帶到單獨的用量頁")
         }
     }

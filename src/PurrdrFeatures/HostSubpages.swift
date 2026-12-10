@@ -200,7 +200,7 @@ struct HostAppearancePage: View {
     }
 }
 
-/// 進階子頁(#855):Codex 啟動器、還原筆記;唯讀裝置停用並說明。
+/// 進階子頁(#855):還原筆記(Codex 啟動器在 Agent 頁 Codex 的進階,#1265);唯讀裝置停用並說明。
 struct HostAdvancedPage: View {
     let settings: HostSettings?
     let isReadOnly: Bool
@@ -209,7 +209,6 @@ struct HostAdvancedPage: View {
         List {
             Group {
                 Section {
-                    if let launcher = settings?.codexLauncher { CodexLauncherRows(model: launcher, isReadOnly: isReadOnly) }
                     if let notes = settings?.youShouldKnow { YouShouldKnowRows(model: notes, isReadOnly: isReadOnly) }
                 }
                 if isReadOnly {
@@ -224,7 +223,6 @@ struct HostAdvancedPage: View {
             .listRowBackground(AppSurface.groupedRow)
         }
         .appGroupedList()
-        .codexLauncherConsent(settings?.codexLauncher)
         .accessibilityIdentifier("hosts.advanced.page")
     }
 }

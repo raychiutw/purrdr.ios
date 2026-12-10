@@ -628,7 +628,7 @@ final class DailySmokeUITests: XCTestCase {
             // 用量(#743):用量區直接是圓環卡,沒有單獨的用量頁;多個 Agent 時在用量區切換,預設 Claude Code。
             // Claude 經主機服務的 API 讀(#793、ADR-0023),不必先開啟用量顯示、也不改主機設定。
             XCTAssertTrue(app.element("usage.card.claudeCode.fiveHour").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有 Claude Code 圓環卡(#793)")
-            XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該再要求開啟用量顯示(#793)")
+            XCTAssertFalse(app.element("usage.openAgents.claudeCode").exists, "Claude 用量走 API,用量區不該導去開啟用量讀取(#793)")
             XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口(#743)")
             XCTAssertTrue(app.element("usage.agent").exists, "有多個 Agent 時用量區沒有 Agent 選擇")
             app.buttons["Codex"].firstMatch.tap()
@@ -654,11 +654,11 @@ final class DailySmokeUITests: XCTestCase {
             // 啟用開關在 Agent 列表頁的列上(#1148),整合與 Hook 在詳細頁的 Advanced。
             app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 列表頁沒有 Codex 開關")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 10), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
-            app.goBackOnePage()
-            app.openHostAgent("codex")
+            // 就地展開 Codex(#1265:沒有第 4 層詳細頁),標題設定在它的進階裡。
+            app.expandHostAgent("codex")
             // Codex 標題設定(#1014):開啟前先確認、同意後開啟並提示重開,還原不再問。
             let titleState = app.element("hostStatus.codexTitle.state")
             XCTAssertTrue(app.scrollIntoView(titleState, search: .down, limit: 8, timeout: 10), "Codex 詳細頁沒有「Codex 標題設定」(#1014)")
@@ -667,12 +667,13 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(titleConfirm.waitUntilExists(timeout: 10), "開啟 Codex 標題設定前沒有確認")
             titleConfirm.tap()
             XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "開啟後沒有還原(#1014)")
-            XCTAssertTrue(app.element("hostStatus.codexTitle.notice").exists, "開啟後沒有提示要重開 Codex")
+            XCTAssertTrue(app.scrollIntoView(app.element("hostStatus.codexTitle.notice"), search: .both, limit: 8, timeout: 5), "開啟後沒有提示要重開 Codex")
+            XCTAssertTrue(app.scrollIntoView(app.buttons["hostStatus.codexTitle.restore"], search: .both, limit: 8, timeout: 5), "找不到還原")
             app.buttons["hostStatus.codexTitle.restore"].tap()
             XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
-            app.goBackOnePage()
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
-            XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "回不到 Codex 開關")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 12, timeout: 10), "回不到 Codex 開關")
+            XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
             app.goBackOnePage()
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
