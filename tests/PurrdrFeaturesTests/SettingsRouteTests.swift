@@ -4,7 +4,7 @@ import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
 
-/// 設定 tab 的單一路徑模型(#851、ADR-0025):返回由 path 決定(沒有 parent／title),只有登入 Shell 隱藏 tab bar。
+/// 設定 tab 的單一路徑模型(#851、ADR-0025):返回由 path 決定(沒有 parent／title),沒有任何設定路由隱藏 tab bar(登入 Shell 是全螢幕呈現,不在路徑上,#1266)。
 @Suite("設定路徑模型")
 struct SettingsRouteTests {
     static let hostID = UUID(uuidString: "6F1C2B3A-0000-4000-8000-000000000002")!
@@ -19,27 +19,20 @@ struct SettingsRouteTests {
             "importGuide": .importGuide(importURL),
             "relayImport": .relayImport(importURL),
             "importFailed": .importFailed,
-            "pairGuide": .pairGuide(id),
             "connectionMethods": .connectionMethods(id),
-            "share": .share(id),
-            "loginShell": .loginShell(.host(id)),
             "allUsage": .allUsage,
             "account": .account,
             "plus": .plus,
             "pushDevices": .pushDevices,
-            "signInMethods": .signInMethods,
-            "signInDevices": .signInDevices,
+            "signInAndDevices": .signInAndDevices,
             "notifications": .notifications(.host(id)),
             "agents": .agents(.host(id)),
             "hostService": .hostService(id),
             "hostName": .hostName(id),
             "appearance": .appearance(id),
             "advanced": .advanced(id),
-            "generalNotifications": .generalNotifications,
             "liveActivity": .liveActivity,
-            "generalAppearance": .generalAppearance,
             "chatAndInput": .chatAndInput,
-            "appLock": .appLock,
             "demoMode": .demoMode,
             "support": .support,
             "about": .about,
@@ -79,7 +72,7 @@ struct SettingsRouteTests {
     @Test("一般設定各頁、帳號頁、用量與新增主機不帶主機(#853、#852)")
     func rootChildrenCarryNoHost() {
         for route in [
-            SettingsRoute.generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about,
+            SettingsRoute.liveActivity, .chatAndInput, .demoMode, .support, .about,
             .allUsage, .addHost, .importGuide(Self.importURL), .relayImport(Self.importURL), .importFailed,
         ] {
             #expect(route.hostID == nil)
@@ -106,31 +99,28 @@ struct SettingsRouteTests {
 
     @Test("帳號相關路由不帶主機(在設定瀏覽主機不受影響)")
     func accountRoutesCarryNoHost() {
-        for route in [SettingsRoute.account, .plus, .pushDevices, .signInMethods, .signInDevices] {
+        for route in [SettingsRoute.account, .plus, .pushDevices, .signInAndDevices] {
             #expect(route.hostID == nil)
             #expect(route.hostSelection == nil)
         }
     }
 
-    @Test("只有登入 Shell 隱藏 tab bar")
-    func onlyLoginShellHidesTabBar() {
-        for (name, route) in Self.samples {
-            #expect(route.hidesTabBar == (name == "loginShell"), "\(name)")
-        }
-        #expect([SettingsRoute.loginShell(.host(Self.hostID))].hidesTabBar)
-        #expect(![SettingsRoute.host(.host(Self.hostID)), .share(Self.hostID), .addHost].hidesTabBar)
+    @Test("沒有任何設定路由隱藏 tab bar:登入 Shell 改全螢幕呈現,例外已取消(#1266)")
+    func noSettingsRouteHidesTabBar() throws {
+        let route = try SourceScan.file("SettingsRoute.swift")
+        #expect(!route.contains("HidesTabBarOnPush"), "SettingsRoute 不再有隱藏 tab bar 的例外")
+        #expect(!route.contains("case loginShell"), "登入 Shell 不是路徑上的一頁")
+        #expect(!(try SourceScan.file("SettingsTab.swift")).contains("tabBarHidden"), "設定堆疊不再隱藏 tab bar")
     }
 
     @Test("路由帶的主機 id")
     func hostIDs() {
         #expect(SettingsRoute.host(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.connectionMethods(Self.hostID).hostID == Self.hostID)
-        #expect(SettingsRoute.loginShell(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.notifications(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.agents(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.agents(.demo).hostID == nil)
         #expect(SettingsRoute.host(.demo).hostID == nil)
-        #expect(SettingsRoute.loginShell(.demo).hostID == nil)
         #expect(SettingsRoute.addHost.hostID == nil)
     }
 }

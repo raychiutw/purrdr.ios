@@ -15,92 +15,24 @@ private struct SettingsPageList<Content: View>: View {
     }
 }
 
-/// 通知頁(#853):所有主機的通知狀態,點一台進那台主機的通知子頁。
-/// 列出的主機與主機詳細頁「通知」列同一個判斷(`HostHomeLayout.listsInNotifications`,W5);
-/// 通知裝置只從帳號頁進,這裡只有說明文字、沒有捷徑(ADR-0030)。
-struct GeneralNotificationsPage: View {
-    let hosts: HostsModel
-    let member: MemberModel
-
-    private var listedPushes: [HostPush] {
-        hosts.hostPushes.filter { HostHomeLayout.listsInNotifications(hosts.overview(for: $0.host)?.status) }
-    }
-
-    private var needsSignIn: Bool { HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) }
-
-    var body: some View {
-        SettingsPageList {
-            Section {
-                if hosts.hostPushes.isEmpty {
-                    ContentUnavailableView("No Hosts", systemImage: "desktopcomputer")
-                        .listRowBackground(Color.clear)
-                }
-                ForEach(listedPushes) { push in
-                    NavigationLink(value: SettingsRoute.notifications(push.host)) {
-                        HostNotificationRow(push: push, needsSignIn: needsSignIn)
-                    }
-                    .accessibilityIdentifier("settings.notifications.host.\(push.name)")
-                }
-            } header: {
-                Text("Hosts")
-                    .foregroundStyle(.secondaryText)
-            }
-        }
-        .navigationTitle("Notifications")
-        .hidesCollapsedTitle()
-    }
-}
-
-/// 通知頁的一列:主機圖示、名稱與通知開或關(沒登入帳號是「需要登入」)。
-private struct HostNotificationRow: View {
-    let push: HostPush
-    let needsSignIn: Bool
-
-    var body: some View {
-        HStack(spacing: 12) {
-            HostIconBadge(push.icon)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: push.name)
-                status
-                    .font(.footnote) // help:exempt 通知狀態文字,非說明
-                    .foregroundStyle(.secondaryText)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private var status: some View {
-        if needsSignIn {
-            Text("Sign-In Required")
-        } else if push.model.state == .on {
-            Text("Notifications On")
-        } else {
-            Text("Notifications Off")
-        }
-    }
-}
-
-/// 外觀頁(#853):自動、淺色、深色,即時生效。
-struct AppearanceSettingsPage: View {
+/// 外觀(#853、#1266):設定根頁自己的一個區段,選項攤開成勾選列(自動、淺色、深色,#313),即時生效,不推頁。
+struct AppearanceInlineRow: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        SettingsPageList {
-            Section {
-                Picker("Appearance", selection: $model.appearance) {
-                    Text("Automatic").tag(AppearancePreference.automatic)
-                    Text("Light").tag(AppearancePreference.light)
-                    Text("Dark").tag(AppearancePreference.dark)
-                }
-                // 選項攤開成勾選列(#313)。
-                .pickerStyle(.inline)
-                .labelsHidden()
-                .accessibilityIdentifier("settings.appearance")
+        Section {
+            Picker("Appearance", selection: $model.appearance) {
+                Text("Automatic").tag(AppearancePreference.automatic)
+                Text("Light").tag(AppearancePreference.light)
+                Text("Dark").tag(AppearancePreference.dark)
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            .accessibilityIdentifier("settings.appearance")
+        } header: {
+            Text("Appearance")
+                .foregroundStyle(.secondaryText)
         }
-        .navigationTitle("Appearance")
-        .hidesCollapsedTitle()
     }
 }
 
@@ -138,18 +70,43 @@ struct ChatAndInputSettingsPage: View {
     }
 }
 
-/// App 鎖頁(#853)。
-struct AppLockSettingsPage: View {
+/// App 鎖(#284、#1266):設定根頁「一般」區的就地開關;不能用時列尾下方一行說明原因。
+struct AppLockInlineRow: View {
     let lock: AppLock
 
     var body: some View {
-        SettingsPageList {
-            AppLockSettingsSection(lock: lock)
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: Binding(get: { lock.isEnabled }, set: { enabled in Task { await lock.setEnabled(enabled) } })) {
+                Label { toggleTitle } icon: { Image(systemName: "lock") }
+            }
+            .disabled(!lock.availability.canAuthenticate || lock.isAuthenticating)
+            .accessibilityIdentifier("settings.appLock")
+            if let unavailableReason {
+                unavailableReason
+                    .font(.footnote) // help:exempt 不能用的原因(狀態訊息),非功能說明
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("settings.appLock.footer")
+            }
         }
-        .navigationTitle("App Lock")
-        .hidesCollapsedTitle()
         // 使用者可能剛到系統設定加上或移除裝置密碼。
         .task { lock.refreshAvailability() }
+    }
+
+    private var toggleTitle: Text {
+        switch lock.availability {
+        case .available(.faceID): Text("Require Face ID")
+        case .available(.touchID): Text("Require Touch ID")
+        case .available(.opticID): Text("Require Optic ID")
+        case .available(.passcodeOnly), .passcodeNotSet, .unavailable: Text("Require Passcode")
+        }
+    }
+
+    private var unavailableReason: Text? {
+        switch lock.availability {
+        case .available: nil
+        case .passcodeNotSet: Text("Set a device passcode in the Settings app to use App Lock.")
+        case .unavailable: Text("App Lock isn’t available on this device.")
+        }
     }
 }
 

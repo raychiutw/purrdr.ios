@@ -17,14 +17,14 @@
 
 - **Plus 單一路徑**:Purrdr Plus 只有設定 tab 的 `.plus` 路由一種呈現。`purrdr://plus` 切到設定 tab、堆疊換成 Plus 頁(`TopNavigationModel.openPlus`、`SettingsFlow.openPlus(signedOut:)`;已登入是 [帳號, Plus]、返回依序帳號與設定根頁,沒登入沒有帳號頁、只有 [Plus],見 2026-12-10 補遺);`TopLevelSheet.plus` 與 `PlusSheet` 刪除,`TopLevelSheet` 只剩歡迎頁。Plus 關閉(#676)時 `purrdr://plus` 仍不動作。Plus 頁的功能列(通知、主機同步、通知裝置)一律只是說明,**不再 push 子頁**(更新 #619:Plus 頁功能列不再是「列尾 `>` 一律 push」的例外)。
   - 取捨:付費牆從 sheet 變成頁面,關閉不再是一鍵(要返回);曝光路徑少了 sheet 的獨立感。以「單一路徑、少一套要維護的畫面」為優先;若日後轉換率資料顯示需要,再另開 ADR 評估(訂閱頁本身不受影響)。
-- **通知裝置只留帳號頁入口**(`member.pushDevices`):一般 > 通知改成說明文字(「要管理收通知的裝置,請到帳號」),不再有捷徑,`SettingsFlow.openPushDevices` 刪除;帳號頁該區塊的標題改「Notifications」,不再與列同名。通知裝置的改名維持 Plus 才有(`canRename: hasPlus`),不再有第二處硬寫 true。
-- **同層不同名**:主機層級的頁與列標題加「主機」前綴:「Host Notifications／主機通知」「Host Appearance／主機外觀」;App 層級(設定 > 一般)維持「Notifications／通知」「Appearance／外觀」;支援頁內開網頁的那列改「Contact Support／聯絡支援」。`SettingsNamingTests` 以原始碼掃描守門:設定 tab 的頁標題不得重複。
+- **通知裝置只留帳號頁入口**(`member.pushDevices`):沒有第二個捷徑(`SettingsFlow.openPushDevices` 刪除);一般 > 通知總覽已整頁移除(#1266),通知只從主機頁進;帳號頁該區塊的標題是「Notifications」,不與列同名。通知裝置的改名維持 Plus 才有(`canRename: hasPlus`),不再有第二處硬寫 true。
+- **同層不同名**:主機層級的頁與列標題加「主機」前綴:「Host Notifications／主機通知」「Host Appearance／主機外觀」;App 層級的「Appearance／外觀」是設定根頁的就地勾選列(通知只在主機頁,沒有 App 層級的同名頁);支援頁內開網頁的那列改「Contact Support／聯絡支援」。`SettingsNamingTests` 以原始碼掃描守門:設定 tab 的頁標題不得重複。
 - **「裝置」清單用語**:已配對裝置(主機服務底下,撤銷別支裝置)、通知裝置(帳號頁)、登入中的裝置(帳號頁)三者名稱維持並已互相區分;通知頁的「Other devices here」改「Other devices getting notifications／這台主機上其他收通知的裝置」,不再與「已配對裝置」混淆。
-- **一般 > 通知與主機頁同一個判斷**:列出的主機用 `HostHomeLayout.listsInNotifications`(即 `reachableForNotifications`),需要配對、重新確認、herdr 太舊與範例主機都不列,與主機詳細頁「通知」列的出現條件一致。
+- **主機頁「通知」列的出現條件**:需要配對、重新確認、herdr 太舊與範例主機都不列(`reachableForNotifications`);因為通知只有這一個入口,不再有「一般 > 通知」要與它對齊。
 
 ## 不在本 ADR 決定(等使用者確認)
 
-- 設定 > 一般 > 外觀(淺色／深色)是否改為跟隨系統:HIG〈Settings〉建議尊重系統設定、避免重複版本。**建議但未實作**,利弊見票 #1149 與 PR 說明。
+- 外觀(淺色／深色)是否改為跟隨系統:HIG〈Settings〉建議尊重系統設定、避免重複版本。**建議但未實作**,利弊見票 #1149 與 PR 說明;現況是設定根頁的就地勾選列。
 
 ## 後果
 
@@ -42,6 +42,6 @@
 - 登入與加入會員(含 sheet 內的開通 Plus、通知、完成各步)統一為一個 sheet(`SignInSheet`),設定各入口(帳號卡、主機通知頁、主機同步、中繼匯入)與付費牆的「登入以訂閱」共用(兩處都傳入 Plus model,登入後可接著走 sheet 內的開通 Plus;原本付費牆的 sheet 沒傳、加入步驟會是空頁,一併修正);步驟在 sheet 自己的堆疊裡導航,不佔設定堆疊。`SettingsRoute.accountEntry` 與 `requestSignIn` 的「append 帳號頁再退回」邏輯刪除,`SettingsFlow.requestSignIn()` 只開 sheet(`isSignInPresented`),path 不動,登入完成或關閉都停在原頁。
 - 帳號頁只有已登入版;沒登入時帳號卡開 sheet,登出時帳號頁自路徑拿掉(`accountSignedOut`)。
 - `purrdr://plus` 已登入時路徑是 [帳號, Plus],返回依序是帳號、設定根頁(取代「只有 Plus 頁」);沒登入沒有帳號頁,只有 [Plus]。
-- 通知頁的配對引導改 `openPairing`(換路徑成 [主機詳細頁, 配對引導]),不再是第 4 層。
+- 通知頁的配對引導改 `openPairing`:開 sheet、路徑不動(P18,#1266 起;原本換路徑成 [主機詳細頁, 配對引導]),不再是第 4 層。
 - 守門:`SettingsFlowTests`、`SettingsRouteDepthTests`(P10 待遷移項已移除)。
 - 在登入 sheet 內開通 Plus 時,設定的「開通後收起 Plus 頁」(`SettingsFlow.plusActivated`)不動作(`isSignInPresented` 為真時略過),由 sheet 自己走完。

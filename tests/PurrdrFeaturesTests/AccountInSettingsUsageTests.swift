@@ -31,7 +31,7 @@ struct AccountInSettingsUsageTests {
     func accountLivesInSettingsStack() throws {
         let tab = try SourceScan.file("SettingsTab.swift")
         #expect(tab.contains(#"accessibilityIdentifier("settings.accountCard")"#))
-        for route in ["case .account:", "case .plus:", "case .pushDevices:", "case .signInMethods:", "case .signInDevices:"] {
+        for route in ["case .account:", "case .plus:", "case .pushDevices:", "case .signInAndDevices:"] {
             #expect(tab.contains(route), "設定的導覽目的地少了 \(route)")
         }
         #expect(tab.contains("NavigationLink(value: SettingsRoute.account)"), "已登入的帳號卡點了在同一個堆疊推入帳號頁")
@@ -47,7 +47,7 @@ struct AccountInSettingsUsageTests {
     @Test("帳號頁的子頁用路由推入(單一路徑模型),不在帳號頁裡另開 NavigationLink 目的地")
     func accountSubPagesUseRoutes() throws {
         let member = try SourceScan.file("MemberView.swift")
-        for route in ["SettingsRoute.pushDevices", "SettingsRoute.signInMethods", "SettingsRoute.signInDevices"] {
+        for route in ["SettingsRoute.pushDevices", "SettingsRoute.signInAndDevices"] {
             #expect(member.contains("NavigationLink(value: \(route))"), "帳號頁少了 \(route) 的列")
         }
         #expect(!member.contains("PushDevicesView(model: pushDevices"), "通知裝置頁由設定的目的地建立,帳號頁不直接建立")

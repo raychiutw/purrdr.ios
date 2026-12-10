@@ -60,14 +60,15 @@ struct SettingsFlowTests {
         #expect(flow.path == [.host(.host(Self.studioID))])
     }
 
-    @Test("新增主機引導最後一頁點「Pair This Host First」:換成那台主機的配對引導")
+    @Test("新增主機引導最後一頁點「Pair This Host First」:路徑換成那台主機的詳細頁,配對引導是 sheet")
     func pairingFromGuideReplacesPath() {
         let flow = SettingsFlow()
         flow.path = [.addHost]
 
         flow.openPairing(of: Self.studioID)
 
-        #expect(flow.path == [.host(.host(Self.studioID)), .pairGuide(Self.studioID)])
+        #expect(flow.path == [.host(.host(Self.studioID))])
+        #expect(flow.pairingHost == Self.studioID)
     }
 
     @Test("連線設定儲存後退回上一層:回到那台主機的詳細頁,不是設定根頁(F1)")
@@ -80,14 +81,17 @@ struct SettingsFlowTests {
         #expect(flow.path == [.host(.host(Self.studioID))])
     }
 
-    @Test("配對完成退回上一層:從通知子頁進來就回通知子頁(F1)")
-    func finishingPairingReturnsToWhereItStarted() {
+    @Test("配對是 sheet:從通知子頁開、結束後路徑不動,回通知子頁(F1、#1266)")
+    func pairingSheetLeavesPathAlone() {
         let flow = SettingsFlow()
         let host = HostSelection.host(Self.studioID)
-        flow.path = [.host(host), .notifications(host), .pairGuide(Self.studioID)]
+        flow.path = [.host(host), .notifications(host)]
 
-        flow.finishCurrentPage()
+        flow.openPairing(of: Self.studioID)
+        #expect(flow.pairingHost == Self.studioID)
+        #expect(flow.path == [.host(host), .notifications(host)])
 
+        flow.pairingHost = nil  // 配對完成或使用者關閉 sheet
         #expect(flow.path == [.host(host), .notifications(host)])
     }
 
@@ -192,12 +196,12 @@ struct SettingsFlowTests {
     @Test("沒登入點帳號卡:開登入 sheet,路徑不動(帳號頁只有已登入版)")
     func signedOutAccountOpensSheet() {
         let flow = SettingsFlow()
-        flow.path = [.generalNotifications]
+        flow.path = [.liveActivity]
 
         flow.openAccount(signedOut: true)
 
         #expect(flow.isSignInPresented)
-        #expect(flow.path == [.generalNotifications])
+        #expect(flow.path == [.liveActivity])
     }
 
     @Test("需要登入(主機頁的通知、主機同步):開 sheet、不推第 4 層;登入完成關 sheet 後仍在原頁")
@@ -227,7 +231,7 @@ struct SettingsFlowTests {
     @Test("purrdr://plus:已登入是 [帳號, Plus],返回依序是帳號、設定根頁(ADR-0030)")
     func openPlusWhenSignedInStacksAccountThenPlus() {
         let flow = SettingsFlow()
-        flow.path = [.generalNotifications]
+        flow.path = [.liveActivity]
 
         flow.openPlus(signedOut: false)
 
@@ -281,14 +285,60 @@ struct SettingsFlowTests {
         #expect(flow.path == [.account, .plus])
     }
 
-    @Test("新增主機引導的「先配對」:換成 [主機詳細頁, 配對引導]")
-    func openPairingReplacesPath() {
+    @Test("分享是 sheet:開啟只記下主機、路徑不動;關閉後仍在原頁(#1266)")
+    func shareIsSheetNotPushed() {
         let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID)), .notifications(.host(Self.studioID))]
+        flow.path = [.host(.host(Self.studioID))]
 
+        flow.openShare(of: Self.studioID)
+
+        #expect(flow.sharingHost == Self.studioID)
+        #expect(flow.path == [.host(.host(Self.studioID))])
+        flow.sharingHost = nil
+        #expect(flow.path == [.host(.host(Self.studioID))])
+    }
+
+    @Test("外部導覽(深層連結、推播、離開設定 tab)先收起登入 Shell 與分享、配對的 sheet(#1266)")
+    func closeModalsClosesEverythingPresented() {
+        let flow = SettingsFlow()
+        flow.openLoginShell(.host(Self.studioID))
+        flow.openShare(of: Self.studioID)
         flow.openPairing(of: Self.studioID)
 
-        #expect(flow.path == [.host(.host(Self.studioID)), .pairGuide(Self.studioID)])
+        flow.closeModals()
+
+        #expect(flow.loginShell == nil)
+        #expect(flow.sharingHost == nil)
+        #expect(flow.pairingHost == nil)
+    }
+
+    @Test("外部連結換路徑時一併收起 sheet;引導進行中先問,同意後才收")
+    func externalImportClosesPresentedSheets() {
+        let flow = SettingsFlow()
+        flow.openShare(of: Self.studioID)
+        flow.openLoginShell(.host(Self.studioID))
+
+        flow.openExternalImport([.importFailed])
+
+        #expect(flow.path == [.importFailed])
+        #expect(flow.sharingHost == nil)
+        #expect(flow.loginShell == nil)
+    }
+
+    @Test("主機被移除:那台主機的分享與配對 sheet 一併關閉,別台不受影響")
+    func pruningClosesSheetsOfMissingHosts() {
+        let flow = SettingsFlow()
+        flow.openShare(of: Self.studioID)
+        flow.openPairing(of: Self.studioID)
+
+        flow.pruneMissingHosts(existing: [UUID()])
+
+        #expect(flow.sharingHost == nil)
+        #expect(flow.pairingHost == nil)
+
+        flow.openShare(of: Self.studioID)
+        flow.pruneMissingHosts(existing: [Self.studioID])
+        #expect(flow.sharingHost == Self.studioID)
     }
 
     @Test("帳號頁在路徑上才算:用來決定離開帳號頁時重設沒登入流程")
