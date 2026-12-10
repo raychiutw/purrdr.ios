@@ -3,16 +3,17 @@ import PurrdrCore
 import PurrdrHTTPS
 import SwiftUI
 
+private struct StatusRunKey: Equatable {
+    let active: Bool
+    let selected: Bool
+    /// 與聊天同一個 key(`MergedAgentListModel.runKey`):連線方式改變、進出 Demo 模式換掉 list 時才會重來。
+    let lists: [ObjectIdentifier]
+}
+
 /// 設定 tab(#851、#852、#853、#1266、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「用量」、一般設定(外觀與 App 鎖就地控制,即時動態、聊天與輸入、Demo 模式推頁;通知只在主機頁)與支援、關於。
 ///
 /// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單與頭像。點帳號卡推入帳號頁、點主機推入它的詳細頁(第 2 層,標題是主機名稱);
 /// 在設定瀏覽主機不改選取中主機與目前主機。新增主機引導、帳號頁與子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
-private struct StatusRunKey: Equatable {
-    let active: Bool
-    let selected: Bool
-    let hosts: [UUID]
-}
-
 struct SettingsTab: View {
     let hosts: HostsModel
     let member: MemberModel
@@ -66,7 +67,7 @@ struct SettingsTab: View {
         .onChange(of: isSelected) { _, selected in if !selected { flow.closeModals() } }
         // 主機狀態跟聊天列表同一份更新來源(每台主機的 `HostUpdates`):聊天 tab 的即時更新在 tab 切走時會停,
         // 設定顯示期間(前景且選中)自己掛上去,列與詳細頁的狀態才會隨斷線、恢復、備援變動。
-        .task(id: StatusRunKey(active: scenePhase == .active, selected: isSelected, hosts: hosts.hosts.map(\.id))) {
+        .task(id: StatusRunKey(active: scenePhase == .active, selected: isSelected, lists: hosts.agentList.runKey)) {
             guard scenePhase == .active, isSelected else { return }
             await hosts.runHostStatus()
         }

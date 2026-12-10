@@ -35,4 +35,30 @@ struct SettingsHostStatusLiveTests {
             }
         }
     }
+
+    @Test("編輯連線方式(didSave 重建 list):runKey 會變,設定的 task 才會改掛新 list")
+    func runKeyChangesWhenConnectionEdited() {
+        let store = MemoryHostStore()
+        store.hosts = [HostOverviewTests.studio]
+        let service = FakeHostConnection()
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostService: BridgesByAddress(["studio-mac": service]).access(),
+            makeChannel: ChannelFactory().make)
+        model.load()
+        let before = model.agentList.runKey
+
+        let edited = HostOverviewTests.studio.editingSSH { $0.endpoint.port = 2200 }
+        store.hosts = [edited]
+        model.didSave(edited)
+
+        #expect(model.agentList.runKey != before, "list 被換掉但 runKey 沒變:設定會掛在被淘汰的舊 list 上")
+    }
+
+    @Test("進出 Demo 模式(已存主機清單不變、來源換掉):runKey 會變")
+    func runKeyChangesWhenEnteringDemo() {
+        let model = HostOverviewTests.httpsModel()
+        let before = model.agentList.runKey
+        model.enterDemoMode()
+        #expect(model.agentList.runKey != before)
+    }
 }
