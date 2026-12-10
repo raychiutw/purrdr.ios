@@ -99,7 +99,9 @@ struct HostOverviewView: View {
                     name: overview.name, signIn: openAccount,
                     switchConnection: { if let hostID { openRoute(.connectionMethods(hostID)) } })
             } else {
-                HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } })
+                HostStatusRow(
+                    overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } },
+                    switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
             }
         case .usage:
             if let usage {
@@ -259,6 +261,8 @@ struct HostStatusRow: View {
     let retry: () -> Void
     let pair: () -> Void
     let update: () -> Void
+    /// 備援中的「切回」(#1271);沒給就不顯示。
+    var switchBack: (() -> Void)?
 
     var body: some View {
         Section {
@@ -288,6 +292,7 @@ struct HostStatusRow: View {
                             .foregroundStyle(.secondaryText)
                             .accessibilityIdentifier("hosts.status.transport")
                     }
+                    failoverNote
                     action
                     offlineDiagnosis
                 }
@@ -295,6 +300,40 @@ struct HostStatusRow: View {
             .padding(.vertical, 4)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("hosts.status")
+        }
+    }
+
+    /// 自動備援的說明(#1271):備援中或已改用某組、被跳過的連線方式;備援中有「切回」。
+    @ViewBuilder
+    private var failoverNote: some View {
+        if let note = overview.failoverNote {
+            VStack(alignment: .leading, spacing: 6) {
+                switch note.kind {
+                case .failedOver:
+                    Label("Using backup: \(note.currentName)", systemImage: "arrow.triangle.swap")
+                        .font(.footnote.weight(.semibold)) // help:exempt 狀態,非說明
+                        .accessibilityIdentifier("hosts.status.failover")
+                    Text("\(note.preferredName) couldn’t connect, so Purrdr switched. It stays on this one until you switch back or the connection drops.")
+                        .font(.footnote) // help:exempt 狀態,非說明
+                        .foregroundStyle(.secondaryText)
+                case .manual:
+                    Label("Switched to \(note.currentName)", systemImage: "arrow.triangle.swap")
+                        .font(.footnote.weight(.semibold)) // help:exempt 狀態,非說明
+                        .accessibilityIdentifier("hosts.status.manualSwitch")
+                case nil:
+                    EmptyView()
+                }
+                ForEach(note.notices, id: \.self) { notice in
+                    Text(notice)
+                        .font(.footnote) // help:exempt 狀態,非說明
+                        .foregroundStyle(.secondaryText)
+                }
+                if note.canSwitchBack {
+                    Button("Switch Back to \(note.preferredName)") { switchBack?() }
+                        .secondaryInlineButton()
+                        .accessibilityIdentifier("hosts.status.switchBack")
+                }
+            }
         }
     }
 
@@ -412,16 +451,11 @@ extension HostOverview.Status {
 
 extension HostOverview {
     /// 狀態卡的「連線方式」一行(#1200):白話的方式名稱加目前狀態。
-    /// 來源是這台主機的設定:app 沒有備援連線(`alternateConnections` 只記錄),建立連線一律照設定的方式,所以設定值就是實際走的方式。
+    /// 來源是這台主機實際在用的連線方式(自動備援開著時是引擎選的那組,否則是存下的目前使用)。
     /// 範例主機與還沒能連線的狀態(未配對、待重新確認、herdr 太舊)沒有這一行。
     package var transportLine: String? {
         guard let connection else { return nil }
-        let name: String
-        switch connection {
-        case .tailscaleSSH, .https: name = String(localized: "Tailscale")
-        case .openSSH: name = String(localized: "SSH")
-        case .relay: name = String(localized: "Relay Mode")
-        }
+        let name = connection.plainName
         switch status {
         case .online, .readOnly: return String(localized: "Connected through \(name)")
         case .connecting: return String(localized: "Connecting through \(name)…")

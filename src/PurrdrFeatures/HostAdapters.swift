@@ -393,6 +393,15 @@ final class SSHHostAdapter: HostAdapter {
             transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() },
             appVersion: environment.hostService.appVersion)
         connection.attachDiagnostics(environment.eventContext(host.id.uuidString, .ssh))
+        // 自動備援開著時 SSH 橋接也驗主機身分(#1271):主機服務的身分是整台主機的,記下來之後備援到別組(例如 HTTPS)才有東西比對。
+        // 沒開備援時維持原狀(不驗),重裝主機服務換了身分也不會把原本能連的 SSH 擋下。
+        if host.automaticFailover {
+            let record = environment.recordHostIdentity
+            let hostID = host.id
+            connection.identityPinning.configure(
+                pin: host.needsReconfirmation ? nil : host.hostIdentityPin,
+                onRemember: { fingerprint in Task { @MainActor in record(fingerprint, hostID) } })
+        }
         environment.traffic.wire(connection, hostID: host.id)
         connection.attachTimings(environment.operationTimings())
         hostServiceConnections[host.id] = connection

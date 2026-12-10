@@ -23,6 +23,14 @@ struct ConnectionFailoverEngineTests {
         #expect(makeEngine(current: b).active == a)
     }
 
+    @Test("指定起點:從那組開始(連線中途改設定不打斷正在用的),掉線後才回到第一組")
+    func startingAtKeepsLiveConnection() {
+        var engine = ConnectionFailoverEngine(paths: paths(), enabled: true, allowsRelay: false, configuredCurrent: a, now: now, startingAt: b)
+        #expect(engine.active == b)
+        engine.noteConnected()
+        #expect(engine.noteConnectionLost(now: now) == .switched(to: a, from: b))
+    }
+
     @Test("關閉時只用目前使用那組,任何失敗都不換路")
     func disabledNeverSwitches() {
         var engine = makeEngine(enabled: false, current: b)

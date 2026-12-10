@@ -61,13 +61,23 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
     private var unavailableUntil: [ConnectionID: Date] = [:]
     private var wasConnected = false
 
-    /// - Parameter configuredCurrent: 使用者指定的「目前使用」:關閉備援(或只有一組)時就是用它;開啟時只在完全沒有可用組時退回它。
-    public init(paths: [Path], enabled: Bool, allowsRelay: Bool, configuredCurrent: ConnectionID, now: Date) {
+    /// - Parameters:
+    ///   - configuredCurrent: 使用者指定的「目前使用」:關閉備援(或只有一組)時就是用它;開啟時只在完全沒有可用組時退回它。
+    ///   - startingAt: 不從優先序第一組開始、改從這組開始(連線中途改設定、使用者手動指定目前使用時,不打斷正在用的那條);不在 `paths` 裡就忽略。
+    public init(
+        paths: [Path], enabled: Bool, allowsRelay: Bool, configuredCurrent: ConnectionID, now: Date, startingAt: ConnectionID? = nil
+    ) {
         self.paths = paths
         self.enabled = enabled && paths.count >= 2
         self.allowsRelay = allowsRelay
         active = configuredCurrent
-        if self.enabled, let first = firstEligible(now: now) { active = first }
+        if self.enabled {
+            if let startingAt, paths.contains(where: { $0.id == startingAt }) {
+                active = startingAt
+            } else if let first = firstEligible(now: now) {
+                active = first
+            }
+        }
     }
 
     /// 目前被跳過的組與原因(給畫面說明)。
