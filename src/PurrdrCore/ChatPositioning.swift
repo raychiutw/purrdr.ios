@@ -108,6 +108,8 @@ public struct ChatPositioning: Sendable, Equatable {
     private var pendingAnimatedBottom = false
     private var pendingRevealRowID: String?
     private var pendingKeepRowID: String?
+    /// 剛維持過位置的那一列:列高在之後才量準,第二次維持(補讀、重新整理)仍以它為準(第一次還原後畫面上第一列可能已不是它)。
+    private var lastKeptRowID: String?
     private var pendingOlderLoaded = false
     private var pendingRefreshed = false
     private var pendingTopEdgePin = false
@@ -164,6 +166,7 @@ public struct ChatPositioning: Sendable, Equatable {
         case .userBeganDragging:
             isDragging = true
             pendingTopEdgePin = false
+            lastKeptRowID = nil
         case .userEndedDragging(let distance):
             isDragging = false
             cause = applyUserScroll(distance)
@@ -224,17 +227,18 @@ public struct ChatPositioning: Sendable, Equatable {
                 // 往上補讀與重新整理的待辦留著:列高在這之後才量準,下一次詢問(執行端下一輪)再維持一次位置。
                 pendingKeepRowID = nil
                 pendingTopEdgePin = false
+                lastKeptRowID = rowID
                 return .keepVisible(rowID: rowID)
             }
             if pendingOlderLoaded, isContentCurrent {
                 pendingOlderLoaded = false
                 pendingTopEdgePin = false
-                if let rowID = firstVisibleRowID ?? anchor { return .keepVisible(rowID: rowID) }
+                if let rowID = lastKeptRowID ?? firstVisibleRowID ?? anchor { return .keepVisible(rowID: rowID) }
             }
             if pendingRefreshed, isContentCurrent {
                 pendingRefreshed = false
                 pendingTopEdgePin = false
-                if let rowID = firstVisibleRowID ?? anchor { return .keepVisible(rowID: rowID) }
+                if let rowID = lastKeptRowID ?? firstVisibleRowID ?? anchor { return .keepVisible(rowID: rowID) }
             }
             if pendingTopEdgePin {
                 pendingTopEdgePin = false
@@ -263,6 +267,7 @@ public struct ChatPositioning: Sendable, Equatable {
     }
 
     private mutating func clearOneShots() {
+        lastKeptRowID = nil
         pendingAnimatedBottom = false
         pendingKeepRowID = nil
         pendingOlderLoaded = false
