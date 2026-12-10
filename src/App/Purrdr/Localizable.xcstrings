@@ -24521,6 +24521,17 @@
           }
         }
       }
+    },
+    "Couldn’t add this connection. Nothing was changed. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法加入這個連線方式，什麼都沒有改動。請再試一次。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

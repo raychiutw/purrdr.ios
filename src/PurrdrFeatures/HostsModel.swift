@@ -1038,13 +1038,14 @@ public final class HostsModel {
                 guard let token = try? hostService.tokens.deviceToken(for: id, connection: entry.id) else { continue }
                 if cleansUpHost, let address = entry.connection.hostService { otherTokens.append((address, token)) }
             }
-            for entry in removed.connections where entry.id != removed.currentConnectionID {
-                try hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id)
-            }
         }
+        // 祕密刪不掉就不刪主機(避免留下找不到主人的祕密);主機設定先於權杖刪:刪不掉時主機還在,權杖也要還在。
         try credentials.secrets.setSecret(nil, for: id)
-        try hostService.tokens.setDeviceToken(nil, for: id, connection: removed?.currentConnectionID ?? .legacy(for: id))
         try store.delete(id)
+        try? hostService.tokens.setDeviceToken(nil, for: id, connection: removed?.currentConnectionID ?? .legacy(for: id))
+        for entry in removed?.connections ?? [] where entry.id != removed?.currentConnectionID {
+            try? hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id)
+        }
         for other in otherTokens { hostService.revokeWithoutWaiting(other.token, at: other.address) }
         // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572);其餘由該連線方式的 adapter 收尾。
         if cleansUpHost, let removed, !removed.needsReconfirmation {
@@ -1092,6 +1093,9 @@ public final class HostsModel {
 
     public func dismissBlockedMerge() { blockedMerge = nil }
 
+    /// 確認加為連線方式失敗(權杖複製不過去、存檔失敗…)時的白話說明;提問會再出現讓使用者重試,下次確認或「保持分開」時清掉。
+    public private(set) var mergeError: DisplayedError?
+
     /// 使用者看過「公鑰還留在主機上」的提示。
     public func dismissDeviceKeyLeftBehind() { deviceKeyLeftBehind = nil }
 
@@ -1132,6 +1136,18 @@ public final class HostsModel {
     public func confirmPendingMerge() async throws {
         guard let pending = pendingMerge else { return }
         pendingMerge = nil
+        mergeError = nil
+        do {
+            try await performMerge(pending)
+        } catch {
+            // 失敗可重試:提問回來、顯示白話原因(兩邊主機與權杖都原樣保留)。
+            pendingMerge = pending
+            mergeError = DisplayedError(String(localized: "Couldn’t add this connection. Nothing was changed. Try again."), error: error)
+            throw error
+        }
+    }
+
+    private func performMerge(_ pending: PendingHostMerge) async throws {
         guard let kept = hosts.first(where: { $0.id == pending.keptID }), let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
         // 確認時再驗一次:釘選可能在詢問之後才記下。
         guard HostMerge.identity(existing: kept, added: added) != .mismatch else {
@@ -1145,11 +1161,18 @@ public final class HostsModel {
                 $0.store.keyHash(forHost: kept.id.uuidString) != nil && $0.store.keyHash(forHost: added.id.uuidString) != nil
             } ?? false
         // 先複製所有權杖並確認(舊鍵這時還在,失敗可重試);舊鍵之後隨 `remove(added.id)` 一併清掉。
-        for (from, to) in result.connectionIDMap {
-            try hostService.tokens.copyDeviceToken(from: (added.id, from), to: (kept.id, to))
+        // 存檔前任何一步失敗,都清掉這次已複製出去的新鍵(重試時連線識別會重新產生,不留孤兒)。
+        var copiedKeys: [ConnectionID] = []
+        do {
+            for (from, to) in result.connectionIDMap {
+                if try hostService.tokens.copyDeviceToken(from: (added.id, from), to: (kept.id, to)) { copiedKeys.append(to) }
+            }
+            try moveSettings(from: added.id, to: kept.id)
+            try store.save(result.host)
+        } catch {
+            for key in copiedKeys { try? hostService.tokens.setDeviceToken(nil, for: kept.id, connection: key) }
+            throw error
         }
-        try moveSettings(from: added.id, to: kept.id)
-        try store.save(result.host)
         if bothPaired, let push = pushService { push.forget(hostID: added.id.uuidString, installer: nil) }
         hosts = (try? sortedHosts()) ?? hosts
         dropChannel(of: kept.id)
@@ -1164,6 +1187,7 @@ public final class HostsModel {
     public func declinePendingMerge() throws {
         guard let pending = pendingMerge else { return }
         pendingMerge = nil
+        mergeError = nil
         guard let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
         try store.save(HostMerge.declined(added))
         hosts = (try? sortedHosts()) ?? hosts

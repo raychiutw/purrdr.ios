@@ -137,6 +137,91 @@ struct HostMergeModelTests {
         #expect(Set(store.hosts.map(\.id)) == Set([ssh.id, https.id]))
     }
 
+    private func flakyModel(_ flaky: FlakyHostTokenStore, hosts: [HostConfiguration]) throws -> HostsModel {
+        store.hosts = hosts
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets),
+            hostService: HostServiceAccess(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
+        model.load()
+        try model.learnHostServiceID(Self.sharedHostID, for: hosts[0].id)
+        try model.learnHostServiceID(Self.sharedHostID, for: hosts[1].id)
+        return model
+    }
+
+    @Test("複製權杖失敗:提問回來、顯示白話原因,再試一次成功(可重試)")
+    func failedConfirmCanBeRetried() async throws {
+        let flaky = FlakyHostTokenStore()
+        try flaky.inner.setDeviceToken("retired-token", for: https.id)
+        let model = try flakyModel(flaky, hosts: [ssh, https])
+        flaky.failSet = true
+
+        await #expect(throws: (any Error).self) { try await model.confirmPendingMerge() }
+        #expect(model.pendingMerge?.addedID == https.id, "失敗後提問要回來")
+        #expect(model.mergeError != nil)
+
+        flaky.failSet = false
+        try await model.confirmPendingMerge()
+        #expect(model.hosts.map(\.id) == [ssh.id])
+        #expect(model.mergeError == nil)
+        let httpsConnection = try #require(model.hosts.first?.connections.first { $0.connection.method == .https })
+        #expect(try flaky.inner.deviceToken(for: ssh.id, connection: httpsConnection.id) == "retired-token")
+    }
+
+    @Test("被加那台有兩組連線、第二組複製失敗:已複製的第一組新鍵要清掉,不留孤兒")
+    func partialCopyIsRolledBack() async throws {
+        let flaky = FlakyHostTokenStore()
+        let twoGroups = https.addingConnection(
+            .tailscaleSSH(.init(endpoint: SSHEndpoint(host: "studio-ts", username: "ray"))))
+        try flaky.inner.setDeviceToken("a", for: twoGroups.id, connection: twoGroups.connections[0].id)
+        try flaky.inner.setDeviceToken("b", for: twoGroups.id, connection: twoGroups.connections[1].id)
+        let model = try flakyModel(flaky, hosts: [ssh, twoGroups])
+        flaky.failSetsAfter = 1
+
+        await #expect(throws: (any Error).self) { try await model.confirmPendingMerge() }
+
+        #expect(flaky.inner.storedConnections(for: ssh.id).isEmpty, "已複製到留下主機的新鍵必須清掉")
+        #expect(try flaky.inner.deviceToken(for: twoGroups.id, connection: twoGroups.connections[0].id) == "a")
+        #expect(try flaky.inner.deviceToken(for: twoGroups.id, connection: twoGroups.connections[1].id) == "b")
+        #expect(model.hosts.count == 2)
+    }
+
+    @Test("權杖複製成功後存檔失敗:新鍵清掉、兩筆主機不變,錯誤排除後可重試")
+    func saveFailureAfterCopyRollsBack() async throws {
+        try tokens.setDeviceToken("retired-token", for: https.id)
+        let model = makeModel(hosts: [ssh, https])
+        try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
+        try model.learnHostServiceID(Self.sharedHostID, for: https.id)
+        struct Boom: Error {}
+        store.saveError = Boom()
+
+        await #expect(throws: Boom.self) { try await model.confirmPendingMerge() }
+        #expect(tokens.storedConnections(for: ssh.id).isEmpty)
+        #expect(try tokens.deviceToken(for: https.id) == "retired-token")
+        #expect(model.pendingMerge != nil)
+
+        store.saveError = nil
+        try await model.confirmPendingMerge()
+        #expect(model.hosts.map(\.id) == [ssh.id])
+    }
+
+    @Test("刪除被加那筆主機失敗(store.delete):它的權杖還在,重試後完成")
+    func removeFailureKeepsTokensAndRetries() async throws {
+        try tokens.setDeviceToken("retired-token", for: https.id)
+        let model = makeModel(hosts: [ssh, https])
+        try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
+        try model.learnHostServiceID(Self.sharedHostID, for: https.id)
+        struct Boom: Error {}
+        store.deleteError = Boom()
+
+        await #expect(throws: Boom.self) { try await model.confirmPendingMerge() }
+        #expect(try tokens.deviceToken(for: https.id) == "retired-token", "主機還在,權杖不能先不見")
+
+        store.deleteError = nil
+        try await model.confirmPendingMerge()
+        #expect(model.hosts.map(\.id) == [ssh.id])
+        #expect(try tokens.deviceToken(for: https.id) == nil)
+    }
+
     @Test("兩邊身分釘選不同:擋下、不加為連線方式,並白話警告;被加的主機保留成獨立主機")
     func identityMismatchBlocks() throws {
         var pinnedSSH = ssh
@@ -292,6 +377,8 @@ final class FlakyHostTokenStore: DeviceTokenStore, @unchecked Sendable {
     struct Failure: Error {}
     let inner = InMemoryDeviceTokenStore()
     var failSet = false
+    /// 有值時:再成功這麼多次寫入後,之後的寫入一律失敗。
+    var failSetsAfter: Int?
 
     func deviceToken(for host: UUID, connection: ConnectionID) throws -> String? {
         try inner.deviceToken(for: host, connection: connection)
@@ -299,6 +386,10 @@ final class FlakyHostTokenStore: DeviceTokenStore, @unchecked Sendable {
 
     func setDeviceToken(_ token: String?, for host: UUID, connection: ConnectionID) throws {
         if token != nil, failSet { throw Failure() }
+        if token != nil, let remaining = failSetsAfter {
+            if remaining <= 0 { throw Failure() }
+            failSetsAfter = remaining - 1
+        }
         try inner.setDeviceToken(token, for: host, connection: connection)
     }
 }

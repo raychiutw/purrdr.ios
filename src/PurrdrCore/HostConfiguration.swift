@@ -482,9 +482,11 @@ public enum HostMerge {
     }
 
     /// 把 `added` 的連線方式加進 `existing`:保留既有主機的 id、名稱、Agent 設定、目前使用與身分釘選;被加的連線附在最後。
-    /// 被加那筆的身分釘選不帶過來(釘選屬於各自那組連線,不跨組沿用);身分驗證由呼叫端先做(`identity`)。
+    /// `hostIdentityPin` 是主機層級欄位(主機服務身分是整台主機的):既有主機沒有釘選時沿用被加那筆的,有就以既有的為準
+    /// (兩邊都有且不同的情形已由 `identity` 擋下)。身分驗證由呼叫端先做(`identity`)。
     public static func adding(_ added: HostConfiguration, to existing: HostConfiguration) -> Result {
         var host = existing
+        host.hostIdentityPin = existing.hostIdentityPin ?? added.hostIdentityPin
         host.hostServiceID = existing.hostServiceID ?? added.hostServiceID
         let addedID = ConnectionID.legacy(for: added.id)
         var idMap: [ConnectionID: ConnectionID] = [:]

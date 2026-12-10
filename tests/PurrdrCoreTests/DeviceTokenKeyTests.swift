@@ -43,6 +43,18 @@ struct DeviceTokenKeyTests {
         #expect(try store.deviceToken(for: config.id, connection: second) == "second")
     }
 
+    @Test("刪掉舊式識別那組後:剩下那組用自己的鍵,舊式鍵的權杖不會被誤讀成它的")
+    func removingLegacyGroupDoesNotInheritToken() throws {
+        let store = InMemoryDeviceTokenStore()
+        var config = HostConfiguration(name: "S", hostService: HostServiceAddress("a.ts.net")!)
+        config = config.addingConnection(.https(HostServiceAddress("b.ts.net")!))
+        try store.setDeviceToken("first", for: config)
+        let survivor = try #require(config.removingConnection(config.currentConnectionID))
+        #expect(survivor.currentConnectionID != .legacy(for: survivor.id))
+        #expect(try store.deviceToken(for: survivor) == nil)
+        #expect(try store.deviceToken(for: survivor.id) == "first", "舊式鍵還在,等呼叫端清掉")
+    }
+
     // MARK: 搬移
 
     private let target = ConnectionID(UUID())

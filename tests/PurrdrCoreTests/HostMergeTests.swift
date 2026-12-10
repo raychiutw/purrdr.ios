@@ -125,11 +125,23 @@ struct HostMergeTests {
         #expect(HostMerge.identity(existing: existing, added: added) == .unverifiable)
     }
 
-    @Test("加為連線方式不帶走被加那台的身分釘選(釘選屬於那一組,不跨組沿用)")
-    func addingDoesNotAdoptPin() {
+    @Test("加為連線方式:既有主機沒有身分釘選時沿用被加那台的(hostIdentityPin 是主機層級)")
+    func addingAdoptsPinWhenExistingHasNone() {
+        let pin = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
         var added = Self.httpsHost()
-        added.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
-        #expect(HostMerge.adding(added, to: Self.sshHost()).host.hostIdentityPin == nil)
+        added.hostIdentityPin = pin
+        #expect(HostMerge.adding(added, to: Self.sshHost()).host.hostIdentityPin == pin)
+    }
+
+    @Test("加為連線方式:既有主機已有身分釘選就以既有的為準")
+    func addingKeepsExistingPin() {
+        let kept = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        var existing = Self.sshHost()
+        existing.hostIdentityPin = kept
+        var added = Self.httpsHost()
+        added.hostIdentityPin = kept
+        #expect(HostMerge.adding(added, to: existing).host.hostIdentityPin == kept)
+        #expect(HostMerge.adding(Self.httpsHost(), to: existing).host.hostIdentityPin == kept)
     }
 
     @Test("舊版存的備用連線欄位原樣保留(讀回、寫出不變)")

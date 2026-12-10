@@ -278,6 +278,11 @@ public final class InMemoryDeviceTokenStore: DeviceTokenStore {
         tokens.withLock { $0[Key(host: host, connection: connection)] }
     }
 
+    /// 這台主機目前有權杖的連線識別(測試檢查沒有留下孤兒鍵用)。
+    public func storedConnections(for host: UUID) -> [ConnectionID] {
+        tokens.withLock { $0.keys.filter { $0.host == host }.map(\.connection) }
+    }
+
     public func setDeviceToken(_ token: String?, for host: UUID, connection: ConnectionID) throws {
         tokens.withLock { $0[Key(host: host, connection: connection)] = token }
     }
