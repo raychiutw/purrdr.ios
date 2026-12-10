@@ -86,17 +86,41 @@ struct WriteHostConsentTests {
         }
     }
 
-    @Test("同意 sheet 的按鈕同步呼叫 accept…(),不包進 Task(#1002)")
-    func sheetButtonsAreSynchronous() throws {
-        for (name, _) in Self.entries {
-            let file = try SourceScan.file(name)
-            for block in file.all.blocks(after: "writeHostConsent") + file.all.blocks(after: "WriteHostConsentSheet") {
-                let t = block.tokens
-                for i in t.indices where t[i].text == "Task" {
-                    #expect(!block.contains("accept"), "\(name):同意 sheet 的 agree 不可包進 Task:\n\(t[i].line)")
+    /// 違規:`writeHostConsent(…)` 括號內把 `accept…()` 包進 `Task`(括號內的引數閉包,`blocks(after:)` 只認尾隨閉包,所以自己走 token)。
+    static func taskWrappedAccepts(in file: SourceFile) -> [SourceMatch] {
+        var found: [SourceMatch] = []
+        for match in file.matches("writeHostConsent") {
+            let t = file.tokens
+            let open = match.range.upperBound
+            guard open < t.count, t[open].text == "(", let close = SourceScanner.closer(of: open, in: t) else { continue }
+            for i in open ..< close where t[i].kind == .identifier && t[i].text == "Task" {
+                for j in i ..< close
+                where t[j].kind == .identifier && t[j].text.hasPrefix("accept") && j > 0 && t[j - 1].text == "." {
+                    found.append(SourceMatch(file: file.name, line: t[j].line, range: j ..< j + 1))
                 }
             }
         }
+        return found
+    }
+
+    @Test("同意 sheet 的按鈕同步呼叫 accept…(),不包進 Task(#1002)")
+    func sheetButtonsAreSynchronous() throws {
+        var checked = 0
+        for (name, _) in Self.entries {
+            let file = try SourceScan.file(name)
+            checked += file.count("writeHostConsent")
+            let violations = Self.taskWrappedAccepts(in: file)
+            #expect(violations.isEmpty, "\(name):agree 要同步呼叫 accept…():\n\(SourceScan.report(violations))")
+        }
+        #expect(checked >= 4, "掃不到 writeHostConsent 呼叫(掃描規則壞了?)")
+    }
+
+    @Test("掃描:包進 Task 的 accept 會被抓到,同步的不會")
+    func scannerCatchesTaskWrappedAccept() {
+        let bad = SourceFile(name: "B.swift", text: "x.writeHostConsent(.a, isPresented: p, idPrefix: \"x\", agree: { Task { model.acceptInstall() } }, cancel: {})")
+        #expect(!Self.taskWrappedAccepts(in: bad).isEmpty)
+        let good = SourceFile(name: "G.swift", text: "x.writeHostConsent(.a, isPresented: p, idPrefix: \"x\", agree: { model.acceptInstall() }, cancel: {})")
+        #expect(Self.taskWrappedAccepts(in: good).isEmpty)
     }
 
     @Test("掃描:confirmationDialog／alert 做的同意會被抓到,統一 sheet 不會")
