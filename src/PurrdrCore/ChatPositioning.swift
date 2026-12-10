@@ -221,9 +221,8 @@ public struct ChatPositioning: Sendable, Equatable {
         case .reading(let anchor):
             if let rowID = pendingKeepRowID {
                 // 維持位置已包含「離可見頂端多遠」,貼頂的待辦不能在它之後再把畫面拉去頂端。
+                // 往上補讀與重新整理的待辦留著:列高在這之後才量準,下一次詢問(執行端下一輪)再維持一次位置。
                 pendingKeepRowID = nil
-                pendingOlderLoaded = false
-                pendingRefreshed = false
                 pendingTopEdgePin = false
                 return .keepVisible(rowID: rowID)
             }

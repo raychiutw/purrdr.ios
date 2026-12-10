@@ -505,10 +505,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         dataSource.apply(snapshot, animatingDifferences: false)
         collectionView.layoutIfNeeded()
         positioning.receive(.contentApplied(anchorRowID: anchor?.rowID, hasContent: !newContent.ids.isEmpty))
-        // 先定位再量測、判斷要不要補讀舊頁:第一次套用還停在頂端時量測會誤以為在讀最舊的內容而一路補讀。
-        positionNow()
+        // 第一次有內容:先定位到最底再量測、判斷補讀舊頁(還停在頂端時會誤以為在讀最舊的內容而一路補讀)。
+        if previous.ids.isEmpty, !newContent.ids.isEmpty { positionNow() }
         reportMeasurement()
         checkOlderPage()
+        positionNow()
     }
 
     /// 目前的 snapshot 依序套用有序增量(#765):順序沒變的列原地保留,只刪、插、重畫有變的列。
@@ -669,8 +670,14 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             let before = collectionView.contentOffset.y
             guard let target = positioning.nextTarget(distanceFromBottom: bottomOffsetGap) else { return }
             perform(target)
-            // 位移沒動、也沒開動畫:排版不會再變,結束(一次性目標已被取走,不會重複)。
-            if collectionView.contentOffset.y == before, !isScrollAnimating { return }
+            if case .bottom = target {
+                // 位移沒動、也沒開動畫:排版不會再變,結束。
+                if collectionView.contentOffset.y == before, !isScrollAnimating { return }
+            } else {
+                // 一次性的目標(維持位置、貼頂、搜尋命中):列高在之後才量準,下一輪再問一次(而不是同一輪連續執行)。
+                schedulePositioning()
+                return
+            }
         }
     }
 
