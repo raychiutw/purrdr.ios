@@ -126,7 +126,7 @@ final class HostMenuUITests: XCTestCase {
 
         step("開啟前先同意:說明指令會先問手機、主機上看不到提問;同意後才開") {
             toggle.tapSwitchControl()
-            let confirm = app.buttons["hostStatus.antigravityHook.confirmInstall"].firstMatch
+            let confirm = app.buttons["hostStatus.antigravityHook.consent.agree"].firstMatch
             XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "開啟前沒有同意畫面")
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "no question")).firstMatch.exists, "同意畫面沒有說明主機上看不到提問")
             XCTAssertEqual(toggle.value as? String, "0", "同意前不該已經開啟")
@@ -153,7 +153,7 @@ final class HostMenuUITests: XCTestCase {
             off.tap()
             claude.expectValue("0")
             claude.tapSwitchControl()
-            let confirm = app.buttons["hostStatus.claudeHook.confirmInstall"].firstMatch
+            let confirm = app.buttons["hostStatus.claudeHook.consent.agree"].firstMatch
             XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "開啟前沒有確認")
             confirm.tap()
             claude.expectValue("1")

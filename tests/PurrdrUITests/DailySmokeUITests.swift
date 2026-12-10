@@ -663,7 +663,7 @@ final class DailySmokeUITests: XCTestCase {
             let titleState = app.element("hostStatus.codexTitle.state")
             XCTAssertTrue(app.scrollIntoView(titleState, search: .down, limit: 8, timeout: 10), "Codex 詳細頁沒有「Codex 標題設定」(#1014)")
             app.buttons["hostStatus.codexTitle.turnOn"].tap()
-            let titleConfirm = app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch
+            let titleConfirm = app.buttons["hostStatus.codexTitle.consent.agree"].firstMatch
             XCTAssertTrue(titleConfirm.waitUntilExists(timeout: 10), "開啟 Codex 標題設定前沒有確認")
             titleConfirm.tap()
             XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "開啟後沒有還原(#1014)")

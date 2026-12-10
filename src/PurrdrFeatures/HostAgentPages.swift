@@ -195,6 +195,9 @@ struct HostAgentDetailPage: View {
         }
         // Agent 整合的同意畫面(#828):每台主機同意一次;對話框掛在觸發安裝的這一頁。
         .agentIntegrationConsent(integration)
+        // 寫入主機設定的同意 sheet 掛在整頁,不掛在 List 的列上(#1262);
+        // 放在 background 的獨立節點:同一個畫面上疊兩個 sheet 修飾詞,SwiftUI 只呈現其中一個。
+        .background { Color.clear.modifier(AgentHookConsents(statusModels: statusModels)) }
         .accessibilityIdentifier("hosts.agents.detail")
     }
 
@@ -216,6 +219,53 @@ struct HostAgentDetailPage: View {
         case .detected: Text("Found on this host")
         case .notDetected: Text("Not found")
         case .checking, .unknown: nil
+        }
+    }
+}
+
+/// 各種 hook 與設定的同意 sheet(統一的「寫入主機設定」);一次只會有一個 model 在等同意,
+/// 所以只掛一個 sheet(多個 sheet 修飾詞疊在同一個畫面上時,SwiftUI 只呈現其中一個)。
+/// 用 `sheet(item:)`:收起的動畫期間 SwiftUI 保留最後的項目,內容不會閃成空白。
+private struct AgentHookConsents: ViewModifier {
+    let statusModels: HostStatusModels?
+
+    private enum Pending: String, Identifiable {
+        case claude, antigravity, codexTitle
+        var id: String { rawValue }
+    }
+
+    private var pending: Pending? {
+        if statusModels?.claudeHooks?.isConfirmingInstall == true { return .claude }
+        if statusModels?.antigravityHooks?.isConfirmingInstall == true { return .antigravity }
+        if statusModels?.codexTitle?.isConfirmingInstall == true { return .codexTitle }
+        return nil
+    }
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(get: { pending }, set: { if $0 == nil { cancelPending() } })) { item in
+            switch item {
+            case .claude:
+                WriteHostConsentSheet(
+                    consent: .claudeHook, idPrefix: "hostStatus.claudeHook.consent",
+                    agree: { statusModels?.claudeHooks?.acceptInstall() }, cancel: { statusModels?.claudeHooks?.cancelConfirmation() })
+            case .antigravity:
+                WriteHostConsentSheet(
+                    consent: .antigravityApproval, idPrefix: "hostStatus.antigravityHook.consent",
+                    agree: { statusModels?.antigravityHooks?.acceptInstall() }, cancel: { statusModels?.antigravityHooks?.cancelConfirmation() })
+            case .codexTitle:
+                WriteHostConsentSheet(
+                    consent: .codexPaneTitle, idPrefix: "hostStatus.codexTitle.consent",
+                    agree: { statusModels?.codexTitle?.acceptInstall() }, cancel: { statusModels?.codexTitle?.cancelConfirmation() })
+            }
+        }
+    }
+
+    private func cancelPending() {
+        switch pending {
+        case .claude: statusModels?.claudeHooks?.cancelConfirmation()
+        case .antigravity: statusModels?.antigravityHooks?.cancelConfirmation()
+        case .codexTitle: statusModels?.codexTitle?.cancelConfirmation()
+        case nil: break
         }
     }
 }

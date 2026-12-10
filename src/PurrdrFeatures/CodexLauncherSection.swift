@@ -39,13 +39,6 @@ struct CodexLauncherRows: View {
                 .foregroundStyle(.secondaryText)
         }
         .task { await model.load() }
-        .alert("Install Codex Launcher?", isPresented: Binding(get: { isConfirming }, set: { _ in })) {
-            // 按鈕動作前 binding 會先被設成 false:取消與確認都交給按鈕處理(#22 地雷)。
-            Button("Install") { Task { await model.confirm() } }
-            Button("Cancel", role: .cancel) { model.cancelConsent() }
-        } message: {
-            Text("Purrdr will add a small Codex launcher on this host. It changes nothing else. You can turn it off here at any time.")
-        }
     }
 
     private var isBusy: Bool {
@@ -62,8 +55,14 @@ struct CodexLauncherRows: View {
         }
     }
 
-    private var isConfirming: Bool {
-        if case .confirming = model.state { return true }
-        return false
+}
+
+extension View {
+    /// 安裝 Codex 啟動器的同意:統一的「寫入主機設定」sheet(#1262);掛在進階頁整頁,不掛在列上。
+    func codexLauncherConsent(_ model: CodexLauncherModel?) -> some View {
+        writeHostConsent(
+            .codexLauncher, isPresented: model?.isConfirmingInstall ?? false, idPrefix: "settings.codexLauncher.consent",
+            agree: { model?.acceptInstall() }, cancel: { model?.cancelConsent() }
+        )
     }
 }

@@ -72,17 +72,6 @@ struct CodexPaneTitleSection: View {
             Button("Turn On…") { model.requestInstall() }
                 .listAction()
                 .accessibilityIdentifier("hostStatus.codexTitle.turnOn")
-                .confirmationDialog(
-                    Text("Turn On Codex Title Setting?"),
-                    isPresented: Binding(get: { model.isConfirmingInstall }, set: { if !$0 { model.cancelConfirmation() } }),
-                    titleVisibility: .visible
-                ) {
-                    Button("Turn On") { model.acceptInstall() }
-                        .accessibilityIdentifier("hostStatus.codexTitle.confirmInstall")
-                    Button("Cancel", role: .cancel) { model.cancelConfirmation() }
-                } message: {
-                    Text("Purrdr will change two files on this host: Codex’s settings file, and a small Purrdr note so this can be undone later. It adds one item and keeps your other settings.")
-                }
         }
         if model.canRestore {
             Button("Restore") { Task { await model.restore() } }
