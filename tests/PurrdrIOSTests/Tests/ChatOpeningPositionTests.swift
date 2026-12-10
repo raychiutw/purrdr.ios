@@ -79,5 +79,26 @@ struct ChatOpeningPositionTests {
         print("SIZING staleTail afterCache=\(r.afterCache) final=\(final) following=\(controller.isFollowingLatest) rows=\(r.scroll.numberOfItems(inSection: 0))")
         #expect(final <= 1, "主機內容接上後離最底 \(final)pt")
     }
+
+    @Test("開啟(XXXL):各種快取與主機視窗的組合,沒有手勢,最終都停在最底")
+    func cacheAndHostWindowMatrix() async throws {
+        let cases: [(name: String, range: Range<Int>, total: Int)] = [
+            ("headCache", 0..<94, 100),
+            ("olderThanHostWindow", 10..<60, 400),
+            ("tinyTail", 380..<394, 400),
+            ("longStaleTail", 300..<394, 400),
+        ]
+        var failures: [String] = []
+        for item in cases {
+            let r = try await openWithMiddleCache(cacheRange: item.range, total: item.total, category: Self.category)
+            let final = ChatSelfSizingTests.distanceFromBottom(r.scroll)
+            let controller = DiagnosticRecorderIOSTests.controller(of: r.scroll)
+            print("SIZING matrix \(item.name) afterCache=\(r.afterCache) final=\(final) following=\(controller?.isFollowingLatest ?? false) rows=\(r.scroll.numberOfItems(inSection: 0))")
+            if final > 1 { failures.append("\(item.name):\(final)") }
+            r.mounted.chat.cancel()
+            r.mounted.window.isHidden = true
+        }
+        #expect(failures.isEmpty, "最終沒停在最底:\(failures)")
+    }
 }
 #endif
