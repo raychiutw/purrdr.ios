@@ -90,10 +90,10 @@ struct HostConnectionsModelTests {
         #expect(decoded == host)
     }
 
-    @Test("舊欄位繼續寫出:舊版 app 讀到的是『目前使用』那一組")
+    @Test("舊欄位繼續寫出:目前使用就是舊式那組時,舊版 app 讀到它;換到別組的情況見 HostConnectionsPageTests")
     func legacyFieldsDescribeCurrent() throws {
         var host = Self.host().addingConnection(Self.https)
-        host = host.selectingConnection(host.connections[1].id)
+        host = try #require(host.removingConnection(ConnectionID.legacy(for: host.id)))
         let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(host)) as? [String: Any])
         let nested = try #require(object["connection"] as? [String: Any])
         #expect(nested["method"] as? String == "https")

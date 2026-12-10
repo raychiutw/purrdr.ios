@@ -1032,11 +1032,12 @@ public final class HostsModel {
         let secret = try? credentials.secrets.secret(for: id)
         let deviceToken = removed.flatMap { try? hostService.tokens.deviceToken(for: $0) } ?? (try? hostService.tokens.deviceToken(for: id))
         // 其他組連線方式各自有權杖(#1268):清掉,HTTPS 的不等待地請主機撤銷(目前使用那組由 adapter 收尾)。
-        var otherTokens: [(address: HostServiceAddress, token: String)] = []
+        // HTTPS、SSH 橋接與中繼的權杖都要撤銷(#1269):各自經該連線方式的 adapter。
+        var otherTokens: [(entry: HostConfiguration, token: String)] = []
         if let removed {
             for entry in removed.connections where entry.id != removed.currentConnectionID {
                 guard let token = try? hostService.tokens.deviceToken(for: id, connection: entry.id) else { continue }
-                if cleansUpHost, let address = entry.connection.hostService { otherTokens.append((address, token)) }
+                if cleansUpHost, !removed.needsReconfirmation { otherTokens.append((removed.selectingConnection(entry.id), token)) }
             }
         }
         // 祕密刪不掉就不刪主機(避免留下找不到主人的祕密);主機設定先於權杖刪:刪不掉時主機還在,權杖也要還在。
@@ -1046,7 +1047,9 @@ public final class HostsModel {
         for entry in removed?.connections ?? [] where entry.id != removed?.currentConnectionID {
             try? hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id)
         }
-        for other in otherTokens { hostService.revokeWithoutWaiting(other.token, at: other.address) }
+        for other in otherTokens {
+            _ = connectionTokenRevoker?(other.entry, other.token) ?? adapter(for: other.entry).revokeDeviceToken(of: other.entry, secret: secret, deviceToken: other.token)
+        }
         // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572);其餘由該連線方式的 adapter 收尾。
         if cleansUpHost, let removed, !removed.needsReconfirmation {
             let cleanUp = adapter(for: removed).cleanUpAfterRemoval(
@@ -1637,6 +1640,108 @@ public final class HostsModel {
     private func dropChannel(of id: UUID) {
         connections.drop(id)
     }
+
+    // MARK: - 連線方式頁(#1269、ADR-0033、ADR-0034)
+
+    /// 測試用:攔下「刪除連線方式時要撤銷的權杖」(給的是那一組當成目前使用的單組設定與權杖);沒設定就交給 adapter。
+    package var connectionTokenRevoker: (@MainActor (HostConfiguration, String) -> Task<Bool, Never>?)?
+
+    /// 一台主機的連線方式列(順序即優先序)。
+    public func connectionRows(of id: UUID) -> [HostConnectionRow] {
+        guard let host = hosts.first(where: { $0.id == id }) else { return [] }
+        return host.connections.map { entry in
+            let single = host.selectingConnection(entry.id)
+            return HostConnectionRow(
+                id: entry.id, method: entry.connection.method, detail: adapter(for: single).addressDescription(of: single),
+                isCurrent: entry.id == host.currentConnectionID)
+        }
+    }
+
+    /// 拖拉排序:給新的識別順序(必須是現有識別的排列)。只改本機順序,不重連、不同步。
+    public func reorderConnections(of id: UUID, to ids: [ConnectionID]) throws {
+        guard let host = hosts.first(where: { $0.id == id }), let updated = host.reorderingConnections(ids), updated != host else { return }
+        try commitLocalConnectionChange(updated)
+    }
+
+    /// 指定「目前使用」:連線換成那一組(舊連線關閉重建,並做一次主動探測);同步與分享帶的連線也跟著換。
+    public func selectConnection(_ connection: ConnectionID, of id: UUID) throws {
+        guard let host = hosts.first(where: { $0.id == id }), host.currentConnectionID != connection,
+            host.connections.contains(where: { $0.id == connection })
+        else { return }
+        let updated = host.selectingConnection(connection)
+        try store.save(updated)
+        didSave(updated, selectingHost: false)
+    }
+
+    /// 自動備援開關:只有存 2 組以上才能開(否則維持關)。只存這支裝置、不同步;備援引擎在 P15。
+    public func setAutomaticFailover(_ enabled: Bool, of id: UUID) throws {
+        guard var host = hosts.first(where: { $0.id == id }) else { return }
+        host.automaticFailover = enabled && host.connections.count >= 2
+        // 關閉自動備援時一併收回中繼同意,之後重開不會直接恢復舊同意。
+        if !host.automaticFailover { host.allowsRelayFailover = false }
+        guard host != hosts.first(where: { $0.id == id }) else { return }
+        try commitLocalConnectionChange(host)
+    }
+
+    /// 同意(或收回)自動備援可以換到中繼:會用到每日訊息額度與裝置名額,要使用者明確同意。只有存了中繼那一組才能同意。
+    public func setRelayFailoverConsent(_ allowed: Bool, of id: UUID) throws {
+        guard var host = hosts.first(where: { $0.id == id }) else { return }
+        host.allowsRelayFailover = allowed && host.connections.contains { $0.connection.method == .relay }
+        guard host != hosts.first(where: { $0.id == id }) else { return }
+        try commitLocalConnectionChange(host)
+    }
+
+    /// 刪一組連線方式:最後一組不能刪。刪掉的那組的裝置權杖清掉並請主機撤銷(HTTPS 直接撤銷;SSH 組經臨時橋接、中繼組連同後台配對,
+    /// 不等待、失敗不擋刪除);刪的是目前使用那組時改用第一組並重連。回傳是否真的刪了。
+    @discardableResult
+    public func removeConnection(_ connection: ConnectionID, of id: UUID) throws -> Bool {
+        guard let host = hosts.first(where: { $0.id == id }), var updated = host.removingConnection(connection) else { return false }
+        if updated.connections.count < 2 { updated.automaticFailover = false }
+        if !updated.automaticFailover { updated.allowsRelayFailover = false }
+        if !updated.connections.contains(where: { $0.connection.method == .relay }) { updated.allowsRelayFailover = false }
+        let removed = host.selectingConnection(connection)
+        let token = try? hostService.tokens.deviceToken(for: id, connection: connection)
+        let secret = try? credentials.secrets.secret(for: id)
+        try store.save(updated)
+        try? hostService.tokens.setDeviceToken(nil, for: id, connection: connection)
+        // 最後一組 OpenSSH 被刪:共用的密碼或私鑰不再有人用,一併清掉(先前連線備份還記著 OpenSSH 時留著,改回去才不必重新輸入)。
+        if !updated.connections.contains(where: { $0.connection.method == .openSSH }), updated.previousConnection(.openSSH) == nil {
+            try? credentials.secrets.setSecret(nil, for: id)
+        }
+        // 還沒重新確認的主機(同步來的位址可能被改過)不連線撤銷:不對它送出祕密或權杖,只刪本機權杖(#572)。
+        if let token, !host.needsReconfirmation {
+            let task = connectionTokenRevoker?(removed, token) ?? adapter(for: removed).revokeDeviceToken(of: removed, secret: secret, deviceToken: token)
+            if let task {
+                Task { if await task.value == false { possibleOrphanDevices.insert(id) } }
+            }
+        }
+        if host.currentConnectionID == connection {
+            didSave(updated, selectingHost: false)
+        } else {
+            replaceHost(updated)
+        }
+        return true
+    }
+
+    /// 只改這支裝置的連線方式設定(順序、備援開關):存起來、更新清單,不重連。
+    private func commitLocalConnectionChange(_ updated: HostConfiguration) throws {
+        try store.save(updated)
+        replaceHost(updated)
+    }
+
+    private func replaceHost(_ updated: HostConfiguration) {
+        guard let index = hosts.firstIndex(where: { $0.id == updated.id }) else { return }
+        hosts[index] = updated
+    }
+}
+
+/// 連線方式頁的一列(順序即優先序)。
+public struct HostConnectionRow: Identifiable, Equatable, Sendable {
+    public var id: ConnectionID
+    public var method: HostConfiguration.ConnectionMethod
+    /// 位址(中繼沒有位址是空字串)。
+    public var detail: String
+    public var isCurrent: Bool
 }
 
 /// 一台主機能不能開通知。

@@ -22,13 +22,16 @@ struct HostEditorView: View {
     let onIconSaved: () -> Void
     /// 名稱與圖示在表單最上面(新增與匯入用);已存主機的「連線設定」頁不顯示(名稱與圖示在主機首頁改,#742)。
     let showsIdentity: Bool
+    /// 連線方式頁的新增／編輯 sheet(#1269):左上是關閉鈕(有未存修改先確認),不是系統返回鈕。
+    let isSheet: Bool
 
     init(
-        model: HostEditorModel, showsIdentity: Bool = true,
+        model: HostEditorModel, showsIdentity: Bool = true, isSheet: Bool = false,
         onSaved: @escaping (HostConfiguration) -> Void, onIconSaved: @escaping () -> Void
     ) {
         _model = State(initialValue: model)
         self.showsIdentity = showsIdentity
+        self.isSheet = isSheet
         // 有自訂 herdr 設定的主機一打開就看得到。
         _showsAdvanced = State(initialValue: model.detailsExpandedInitially)
         self.onSaved = onSaved
@@ -108,12 +111,12 @@ struct HostEditorView: View {
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
         }
-        .navigationTitle(model.isEditing ? "Connection Settings" : "Add Host")
+        .navigationTitle(model.isAddingConnection ? "Add Connection Method" : (model.isEditing ? "Connection Settings" : "Add Host"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         // 左上是系統返回鈕;有沒存的修改時,離開前先問要不要放棄(#622)。
-        .discardChangesGuard(hasChanges: model.hasChanges, title: "Discard your changes to this host?")
+        .modifier(EditorDismissal(isSheet: isSheet, hasChanges: model.hasChanges))
         // 離開畫面(返回、存好):配對拿到但沒存下的權杖請主機撤銷;存好的不受影響。
         .onDisappear { model.discardUnsavedPairing() }
         .toolbar {
@@ -703,5 +706,34 @@ private extension View {
         #else
         self
         #endif
+    }
+}
+
+
+/// 編輯器離開時的保護:push 的頁用 `discardChangesGuard`;sheet 用關閉鈕,有未存修改先問,也擋掉下滑關閉。
+private struct EditorDismissal: ViewModifier {
+    let isSheet: Bool
+    let hasChanges: Bool
+    @State private var confirming = false
+    @Environment(\.dismiss) private var dismiss
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isSheet {
+            content
+                .interactiveDismissDisabled(hasChanges)
+                .toolbar {
+                    SheetCloseToolbar(identifier: "hostEditor.close") {
+                        if hasChanges { confirming = true } else { dismiss() }
+                    }
+                }
+                // confirmationDialog:anchor 由關閉鈕觸發,關閉鈕在工具列,對話框掛在 sheet 內容上
+                .confirmationDialog("Discard your changes to this connection?", isPresented: $confirming, titleVisibility: .visible) {
+                    Button("Discard Changes", role: .destructive) { dismiss() }
+                    Button("Keep Editing", role: .cancel) {}
+                }
+        } else {
+            content.discardChangesGuard(hasChanges: hasChanges, title: "Discard your changes to this host?")
+        }
     }
 }

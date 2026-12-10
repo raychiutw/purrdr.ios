@@ -24,7 +24,7 @@ struct HostPushPagesUsageTests {
 
     @Test("編輯主機有未存修改時離開先確認:用 discardChangesGuard")
     func editorGuardsUnsavedChanges() throws {
-        #expect(try SourceScan.file("HostEditorView.swift").contains(".discardChangesGuard(hasChanges: model.hasChanges"))
+        #expect(try SourceScan.file("HostEditorView.swift").contains(".discardChangesGuard(hasChanges: hasChanges"))
         #expect(try SourceScan.file("DiscardChangesGuard.swift").contains("navigationBarBackButtonHidden(hasChanges)"), "只有未存修改時才換掉系統返回鈕")
     }
 
