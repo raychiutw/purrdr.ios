@@ -133,6 +133,7 @@ struct WriteHostConsentSheet: View {
                     }
                 }
                 .padding()
+                .background(.bar)
             }
             .navigationTitle(Text(verbatim: consent.title))
             #if os(iOS)
