@@ -41,10 +41,8 @@ enum SettingsRoute: Hashable {
     case agents(HostSelection)
     /// 主機服務子頁(#855、P12):版本、自動更新、怎麼更新(就地展開)、已配對裝置(就地列出);安裝／更新是 sheet,沒有更深一層。
     case hostService(UUID)
-    /// 主機名稱編輯頁(#855)。
-    case hostName(UUID)
-    /// 外觀子頁(#855):主機圖示、主題色。
-    case appearance(UUID)
+    /// 名稱與外觀頁(#855、#1272):主機名稱、圖示、主題色。
+    case nameAndAppearance(UUID)
     /// 一般設定:即時動態的狀態與「重新顯示」(#987)。
     case liveActivity
     /// 一般設定:Return 送出、觸覺、送出可撤回、用量顯示(#853)。
@@ -55,6 +53,8 @@ enum SettingsRoute: Hashable {
     case support
     /// 關於:版本、隱私權政策、授權(#853)。
     case about
+    /// 第三方授權清單(關於頁的一列,#802、#1272);各套件的授權全文開 sheet,不再多一層。
+    case licenses
 
     /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
     var hostID: UUID? {
@@ -62,11 +62,11 @@ enum SettingsRoute: Hashable {
         case .host(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
             .connectionMethods(let id),
             .hostService(let id),
-            .hostName(let id), .appearance(let id):
+            .nameAndAppearance(let id):
             id
         case .host(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInAndDevices,
-            .liveActivity, .chatAndInput, .demoMode, .support, .about:
+            .liveActivity, .chatAndInput, .demoMode, .support, .about, .licenses:
             nil
         }
     }

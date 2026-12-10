@@ -280,26 +280,17 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .hostName(let id):
-                if let overview = hosts.overview(for: .host(id)) {
-                    HostNamePage(
-                    hosts: hosts, hostID: id, name: overview.name,
-                    close: { flow.path.removeLast() },
-                    onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
-                    onSaved: { actionError = nil })
-                        .navigationTitle("Name")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .appearance(let id):
+            case .nameAndAppearance(let id):
                 if let overview = hosts.overview(for: .host(id)) {
                     let settings = hosts.member(for: .host(id)).settings()
-                    HostAppearancePage(
-                        hosts: hosts, hostID: id, settings: settings,
+                    HostNameAndAppearancePage(
+                        hosts: hosts, hostID: id, name: overview.name, settings: settings,
                         canChangeHostSettings: HostHomeLayout.canChangeHostSettings(overview, settings: settings),
-                        isReadOnly: overview.status == .readOnly)
-                        .navigationTitle("Host Appearance")
+                        isReadOnly: overview.status == .readOnly,
+                        close: { flow.path.removeLast() },
+                        onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
+                        onSaved: { actionError = nil })
+                        .navigationTitle("Name & Appearance")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
@@ -322,6 +313,8 @@ struct SettingsTab: View {
                 SupportSettingsPage(model: settings.model, openWelcome: settings.openWelcome)
             case .about:
                 AboutSettingsPage(model: settings.model)
+            case .licenses:
+                ThirdPartyLicensesView()
             case .importFailed:
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",

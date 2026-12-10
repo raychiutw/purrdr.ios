@@ -28,13 +28,13 @@ struct SettingsRouteTests {
             "notifications": .notifications(.host(id)),
             "agents": .agents(.host(id)),
             "hostService": .hostService(id),
-            "hostName": .hostName(id),
-            "appearance": .appearance(id),
+            "nameAndAppearance": .nameAndAppearance(id),
             "liveActivity": .liveActivity,
             "chatAndInput": .chatAndInput,
             "demoMode": .demoMode,
             "support": .support,
             "about": .about,
+            "licenses": .licenses,
         ]
     }
 

@@ -173,7 +173,7 @@ struct AboutSettingsPage: View {
                 Button("Privacy Policy", systemImage: "hand.raised") { model.openPrivacyPolicy() }
                     .listAction()
                     .accessibilityIdentifier("settings.privacy")
-                NavigationLink("Third-Party Licenses") { ThirdPartyLicensesView() }
+                NavigationLink("Third-Party Licenses", value: SettingsRoute.licenses)
                     .accessibilityIdentifier("settings.licenses")
             }
         }

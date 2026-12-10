@@ -80,6 +80,19 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["herdr on Host"].exists)
         XCTAssertTrue(app.element("settings.version").waitUntilExists(timeout: 5))
         XCTAssertTrue(app.element("settings.privacy").exists)
+        // 第三方授權:第 3 層清單,授權全文開 sheet(設定最多 3 層,#1272),關閉後回到清單。
+        let licenses = app.element("settings.licenses")
+        XCTAssertTrue(app.scrollIntoView(licenses, search: .down, timeout: 5), "關於頁沒有第三方授權")
+        licenses.tap()
+        XCTAssertTrue(app.element("licenses.list").waitUntilExists(timeout: 5), "沒有開出第三方授權清單")
+        let firstLicense = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "licenses.row.")).firstMatch
+        XCTAssertTrue(firstLicense.waitUntilExists(timeout: 5), "授權清單沒有任何套件")
+        firstLicense.tap()
+        let done = app.buttons["licenses.detail.done"]
+        XCTAssertTrue(done.waitUntilExists(timeout: 5), "授權全文沒有開成 sheet")
+        done.tap()
+        XCTAssertTrue(app.element("licenses.list").waitUntilExists(timeout: 5), "關閉授權全文後沒回到清單")
+        app.buttons["BackButton"].firstMatch.tap()
 
         // 外觀即時生效(#322、#1266):設定根頁的就地勾選列,不推頁;選了之後頁面本身立刻變深或變淺,切回自動回到系統的深淺色。
         // 以頁面截圖的平均亮度判斷(accessibility 樹看不到深淺色)。`-uiTesting` 每次啟動都清掉偏好,最後切回自動只是為了驗證它。

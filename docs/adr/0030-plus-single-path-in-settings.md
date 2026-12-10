@@ -18,7 +18,7 @@
 - **Plus 單一路徑**:Purrdr Plus 只有設定 tab 的 `.plus` 路由一種呈現。`purrdr://plus` 切到設定 tab、堆疊換成 Plus 頁(`TopNavigationModel.openPlus`、`SettingsFlow.openPlus(signedOut:)`;已登入是 [帳號, Plus]、返回依序帳號與設定根頁,沒登入沒有帳號頁、只有 [Plus],見 2026-12-10 補遺);`TopLevelSheet.plus` 與 `PlusSheet` 刪除,`TopLevelSheet` 只剩歡迎頁。Plus 關閉(#676)時 `purrdr://plus` 仍不動作。Plus 頁的功能列(通知、主機同步、通知裝置)一律只是說明,**不再 push 子頁**(更新 #619:Plus 頁功能列不再是「列尾 `>` 一律 push」的例外)。
   - 取捨:付費牆從 sheet 變成頁面,關閉不再是一鍵(要返回);曝光路徑少了 sheet 的獨立感。以「單一路徑、少一套要維護的畫面」為優先;若日後轉換率資料顯示需要,再另開 ADR 評估(訂閱頁本身不受影響)。
 - **通知裝置只留帳號頁入口**(`member.pushDevices`):沒有第二個捷徑(`SettingsFlow.openPushDevices` 刪除);一般 > 通知總覽已整頁移除(#1266),通知只從主機頁進;帳號頁該區塊的標題是「Notifications」,不與列同名。通知裝置的改名維持 Plus 才有(`canRename: hasPlus`),不再有第二處硬寫 true。
-- **同層不同名**:主機層級的頁與列標題加「主機」前綴:「Host Notifications／主機通知」「Host Appearance／主機外觀」;App 層級的「Appearance／外觀」是設定根頁的就地勾選列(通知只在主機頁,沒有 App 層級的同名頁);支援頁內開網頁的那列改「Contact Support／聯絡支援」。`SettingsNamingTests` 以原始碼掃描守門:設定 tab 的頁標題不得重複。
+- **同層不同名**:主機層級的頁與列標題加「主機」前綴:「Host Notifications／主機通知」「Name & Appearance／名稱與外觀」(#1272:名稱與外觀併成一頁);App 層級的「Appearance／外觀」是設定根頁的就地勾選列(通知只在主機頁,沒有 App 層級的同名頁);支援頁內開網頁的那列改「Contact Support／聯絡支援」。`SettingsNamingTests` 以原始碼掃描守門:設定 tab 的頁標題不得重複。
 - **「裝置」清單用語**:已配對裝置(主機服務底下,撤銷別支裝置)、通知裝置(帳號頁)、登入中的裝置(帳號頁)三者名稱維持並已互相區分;通知頁的「Other devices here」改「Other devices getting notifications／這台主機上其他收通知的裝置」,不再與「已配對裝置」混淆。
 - **主機頁「通知」列的出現條件**:需要配對、重新確認、herdr 太舊與範例主機都不列(`reachableForNotifications`);因為通知只有這一個入口,不再有「一般 > 通知」要與它對齊。
 

@@ -77,7 +77,7 @@ final class HostsUITests: XCTestCase {
 
         // 主機的「外觀」子頁(#274、#855)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
         step("主機主題") {
-            let appearance = app.element("hosts.appearance")
+            let appearance = app.element("hosts.nameAndAppearance")
             XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 10, timeout: 5), "主機頁沒有外觀")
             appearance.tap()
             let toggle = app.switches["settings.hostTheme"]
@@ -167,7 +167,7 @@ final class HostsUITests: XCTestCase {
 
         // 首頁「進階」展開後的圖示欄位：11 種加「無」;改了立刻存起來(不必重新測試連線),收起再展開仍是選的那個。
         step("外觀頁改圖示") {
-            let appearance = app.element("hosts.appearance")
+            let appearance = app.element("hosts.nameAndAppearance")
             XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 10, timeout: 5), "主機頁沒有外觀")
             appearance.tap()
             let desktop = app.buttons["hostEditor.icon.desktop"]
@@ -186,7 +186,7 @@ final class HostsUITests: XCTestCase {
 
         // 名稱直接在首頁改,不必重新測試連線;頂列的主機選單換成新名稱。
         step("名稱子頁改名") {
-            let nameRow = app.element("hosts.nameRow")
+            let nameRow = app.element("hosts.nameAndAppearance")
             XCTAssertTrue(app.scrollIntoView(nameRow, search: .up, limit: 10, timeout: 5), "主機頁沒有名稱列")
             nameRow.tap()
             let name = app.textFields["hosts.name"]

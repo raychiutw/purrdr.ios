@@ -22900,13 +22900,13 @@
         }
       }
     },
-    "Host Appearance" : {
+    "Name & Appearance" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機外觀"
+            "value" : "名稱與外觀"
           }
         }
       }

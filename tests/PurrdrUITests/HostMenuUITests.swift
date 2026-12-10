@@ -35,9 +35,8 @@ final class HostMenuUITests: XCTestCase {
             ("登入 Shell", app.buttons["hosts.tool.loginShell"]),
             ("分享", app.buttons["hosts.share"]),
             ("主機服務", app.element("hosts.hostService")),
-            ("名稱", app.element("hosts.nameRow")),
+            ("名稱與外觀", app.element("hosts.nameAndAppearance")),
             ("連線方式", app.buttons["hosts.connection"]),
-            ("外觀", app.element("hosts.appearance")),
             ("移除主機", app.buttons["hosts.delete"]),
         ])
         for gone in ["hosts.settings", "hosts.edit", "hosts.settings.page"] {
@@ -195,7 +194,7 @@ final class HostMenuUITests: XCTestCase {
         app.openHostDetail()
 
         step("名稱在子頁改,按 return 儲存並返回") {
-            let nameRow = app.element("hosts.nameRow")
+            let nameRow = app.element("hosts.nameAndAppearance")
             XCTAssertTrue(app.scrollIntoView(nameRow, search: .down, limit: 12, timeout: 5), "主機頁沒有名稱列")
             nameRow.tap()
             let name = app.textFields["hosts.name"]
@@ -209,7 +208,7 @@ final class HostMenuUITests: XCTestCase {
         }
 
         step("外觀子頁:圖示在裡面") {
-            let appearance = app.element("hosts.appearance")
+            let appearance = app.element("hosts.nameAndAppearance")
             XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 8, timeout: 5), "主機頁沒有外觀")
             XCTAssertFalse(app.buttons["hostEditor.icon.board"].exists, "主機頁不該直接看到圖示")
             appearance.tap()

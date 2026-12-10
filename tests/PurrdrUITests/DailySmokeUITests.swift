@@ -694,7 +694,7 @@ final class DailySmokeUITests: XCTestCase {
             app.openHostDetail("Studio Mac")
         }
         step("主機頁(#855):外觀是子頁、連線方式是第 3 階、移除主機只有最底一個入口") {
-            let appearance = app.element("hosts.appearance")
+            let appearance = app.element("hosts.nameAndAppearance")
             XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 12, timeout: 5), "主機頁沒有外觀")
             appearance.tap()
             XCTAssertTrue(app.scrollIntoView(app.buttons["hostEditor.icon.board"], search: .down, limit: 8, timeout: 5), "外觀頁沒有圖示")
