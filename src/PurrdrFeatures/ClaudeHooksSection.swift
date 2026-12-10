@@ -78,15 +78,6 @@ struct ClaudeHooksSection: View {
 }
 
 extension View {
-    /// 開啟 hook 的同意:統一的「寫入主機設定」sheet(每次都問、不記住,#1262)。
-    /// 掛在穩定的上層(設定頁整頁、聊天的卡片),不掛在 List 的列上(列會隨狀態重建,sheet 會跟著消失)。
-    func claudeHooksConsent(_ model: ClaudeHooksSettingsModel?) -> some View {
-        writeHostConsent(
-            .claudeHook, isPresented: model?.isConfirmingInstall ?? false, idPrefix: "hostStatus.claudeHook.consent",
-            agree: { model?.acceptInstall() }, cancel: { model?.cancelConfirmation() }
-        )
-    }
-
     /// 關閉 hook 的確認:點按鈕觸發的破壞性確認 → confirmationDialog。
     func claudeHooksTurnOffConfirmation(_ model: ClaudeHooksSettingsModel) -> some View {
         // confirmationDialog:anchor 掛在呼叫端的開關上(modifier 套在觸發元素)
@@ -101,11 +92,6 @@ extension View {
         } message: {
             Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
         }
-    }
-
-    /// 聊天卡片用:開啟的同意加關閉的確認(同一個 model)。
-    func claudeHooksConfirmation(_ model: ClaudeHooksSettingsModel) -> some View {
-        claudeHooksConsent(model).claudeHooksTurnOffConfirmation(model)
     }
 }
 
@@ -128,7 +114,6 @@ struct ClaudeHookOffer: View {
                         Button("Turn On Phone Replies") { hooks.requestInstall() }
                             .primaryInlineButton()
                             .accessibilityIdentifier("prompt.claudeHook.turnOn")
-                            .claudeHooksConfirmation(hooks)
                         if let error = hooks.actionError {
                             ErrorLabel(error.text, area: "ClaudeHookOffer", error: error.descriptor)
                                 .font(.footnote) // help:exempt 錯誤訊息,非說明

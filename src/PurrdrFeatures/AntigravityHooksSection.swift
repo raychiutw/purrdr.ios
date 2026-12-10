@@ -97,13 +97,3 @@ struct AntigravityHooksSection: View {
         }
     }
 }
-
-extension View {
-    /// 開啟手機核准的同意:統一的「寫入主機設定」sheet(每次都問、不記住,#1262);掛在設定頁整頁,不掛在列上。
-    func antigravityHooksConsent(_ model: AntigravityHooksSettingsModel?) -> some View {
-        writeHostConsent(
-            .antigravityApproval, isPresented: model?.isConfirmingInstall ?? false, idPrefix: "hostStatus.antigravityHook.consent",
-            agree: { model?.acceptInstall() }, cancel: { model?.cancelConfirmation() }
-        )
-    }
-}

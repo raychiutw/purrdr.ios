@@ -225,10 +225,14 @@ struct HostAgentDetailPage: View {
 
 /// 各種 hook 與設定的同意 sheet(統一的「寫入主機設定」);一次只會有一個 model 在等同意,
 /// 所以只掛一個 sheet(多個 sheet 修飾詞疊在同一個畫面上時,SwiftUI 只呈現其中一個)。
+/// 用 `sheet(item:)`:收起的動畫期間 SwiftUI 保留最後的項目,內容不會閃成空白。
 private struct AgentHookConsents: ViewModifier {
     let statusModels: HostStatusModels?
 
-    private enum Pending { case claude, antigravity, codexTitle }
+    private enum Pending: String, Identifiable {
+        case claude, antigravity, codexTitle
+        var id: String { rawValue }
+    }
 
     private var pending: Pending? {
         if statusModels?.claudeHooks?.isConfirmingInstall == true { return .claude }
@@ -238,8 +242,8 @@ private struct AgentHookConsents: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: Binding(get: { pending != nil }, set: { if !$0 { cancelPending() } })) {
-            switch pending {
+        content.sheet(item: Binding(get: { pending }, set: { if $0 == nil { cancelPending() } })) { item in
+            switch item {
             case .claude:
                 WriteHostConsentSheet(
                     consent: .claudeHook, idPrefix: "hostStatus.claudeHook.consent",
@@ -252,8 +256,6 @@ private struct AgentHookConsents: ViewModifier {
                 WriteHostConsentSheet(
                     consent: .codexPaneTitle, idPrefix: "hostStatus.codexTitle.consent",
                     agree: { statusModels?.codexTitle?.acceptInstall() }, cancel: { statusModels?.codexTitle?.cancelConfirmation() })
-            case nil:
-                EmptyView()
             }
         }
     }

@@ -56,14 +56,18 @@ struct WriteHostConsentTests {
 
     // MARK: 原始碼守門
 
-    /// 五個入口檔案各自必須呼叫統一元件。
+    /// 實際掛載同意 sheet 的地方(每個同意內容都要在這些檔案裡被掛上;只在無人呼叫的擴充裡出現不算)。
     static let entries: [(file: String, factory: String)] = [
         ("AgentIntegrationViews.swift", "agentIntegration"),
-        ("ClaudeHooksSection.swift", "claudeHook"),
-        ("AntigravityHooksSection.swift", "antigravityApproval"),
-        ("CodexPaneTitleSection.swift", "codexPaneTitle"),
+        ("HostAgentPages.swift", "claudeHook"),
+        ("HostAgentPages.swift", "antigravityApproval"),
+        ("HostAgentPages.swift", "codexPaneTitle"),
+        ("ConversationView.swift", "claudeHook"),  // 聊天的提問卡與核准卡
         ("CodexLauncherSection.swift", "codexLauncher"),
     ]
+
+    /// 掛載同意 sheet 的呼叫:`WriteHostConsentSheet(…)` 或 `writeHostConsent(…)`。
+    static let mountNames = ["WriteHostConsentSheet", "writeHostConsent"]
 
     /// 違規:同意用 confirmationDialog 或 alert 做(「開啟／安裝」的同意),而不是統一 sheet。
     static func consentViolations(in file: SourceFile) -> [SourceMatch] {
@@ -75,12 +79,25 @@ struct WriteHostConsentTests {
         return found
     }
 
-    @Test("五個入口的同意都用統一的 writeHostConsent sheet")
+    /// 同意內容 `factory` 是否出現在某個掛載呼叫的括號內(`consent: .x`、`writeHostConsent(.x`、`.agentIntegration(…)`)。
+    static func mounts(_ factory: String, in file: SourceFile) -> Bool {
+        let t = file.tokens
+        for name in mountNames {
+            for match in file.matches(name) {
+                let open = match.range.upperBound
+                guard open < t.count, t[open].text == "(", let close = SourceScanner.closer(of: open, in: t) else { continue }
+                for i in open ..< close where t[i].kind == .identifier && t[i].text == factory && i > 0 && t[i - 1].text == "." { return true }
+            }
+        }
+        return false
+    }
+
+    @Test("同意內容都實際掛在某個呼叫上(不是無人呼叫的擴充)")
     func entriesUseUnifiedSheet() throws {
         for (name, factory) in Self.entries {
             let file = try SourceScan.file(name)
-            #expect(file.contains("writeHostConsent") || file.contains("WriteHostConsentSheet"), "\(name) 沒有用統一的同意 sheet")
-            #expect(file.contains("WriteHostConsent.\(factory)") || file.contains(".\(factory)"), "\(name) 沒有用 \(factory) 的同意內容")
+            #expect(Self.mountNames.contains { file.contains($0) }, "\(name) 沒有用統一的同意 sheet")
+            #expect(Self.mounts(factory, in: file), "\(name) 沒有在同意 sheet 的呼叫裡用 \(factory) 的同意內容")
             let violations = Self.consentViolations(in: file)
             #expect(violations.isEmpty, "\(name) 的同意不可用 confirmationDialog／alert:\n\(SourceScan.report(violations))")
         }
@@ -89,7 +106,7 @@ struct WriteHostConsentTests {
     /// 違規:`writeHostConsent(…)` 括號內把 `accept…()` 包進 `Task`(括號內的引數閉包,`blocks(after:)` 只認尾隨閉包,所以自己走 token)。
     static func taskWrappedAccepts(in file: SourceFile) -> [SourceMatch] {
         var found: [SourceMatch] = []
-        for match in file.matches("writeHostConsent") {
+        for match in mountNames.flatMap({ file.matches($0) }) {
             let t = file.tokens
             let open = match.range.upperBound
             guard open < t.count, t[open].text == "(", let close = SourceScanner.closer(of: open, in: t) else { continue }
@@ -108,11 +125,20 @@ struct WriteHostConsentTests {
         var checked = 0
         for (name, _) in Self.entries {
             let file = try SourceScan.file(name)
-            checked += file.count("writeHostConsent")
+            checked += Self.mountNames.reduce(0) { $0 + file.count($1) }
             let violations = Self.taskWrappedAccepts(in: file)
             #expect(violations.isEmpty, "\(name):agree 要同步呼叫 accept…():\n\(SourceScan.report(violations))")
         }
-        #expect(checked >= 4, "掃不到 writeHostConsent 呼叫(掃描規則壞了?)")
+        #expect(checked >= 6, "掃不到同意 sheet 的呼叫(掃描規則壞了?)")
+    }
+
+    @Test("掃描:WriteHostConsentSheet 直接建構時,包進 Task 的 accept 也抓得到;掛載偵測要在括號內")
+    func scannerCoversSheetConstruction() {
+        let bad = SourceFile(name: "B.swift", text: "WriteHostConsentSheet(consent: .claudeHook, idPrefix: \"x\", agree: { Task { m.acceptInstall() } }, cancel: {})")
+        #expect(!Self.taskWrappedAccepts(in: bad).isEmpty)
+        #expect(Self.mounts("claudeHook", in: bad))
+        let dead = SourceFile(name: "D.swift", text: "extension View { func f() -> some View { x } }  // .claudeHook 只在註解與無關處")
+        #expect(!Self.mounts("claudeHook", in: dead))
     }
 
     @Test("掃描:包進 Task 的 accept 會被抓到,同步的不會")
@@ -137,6 +163,17 @@ struct WriteHostConsentTests {
         Toggle("x", isOn: b).writeHostConsent(.claudeHook, isPresented: p, idPrefix: "x", agree: { model.acceptInstall() }, cancel: {})
         """)
         #expect(Self.consentViolations(in: sheet).isEmpty)
+    }
+
+    @Test("聊天的卡片不自己掛同意 sheet(卡片會隨輪詢重建);同意只掛在 ConversationView 整頁")
+    func cardsDoNotMountConsent() throws {
+        for name in ["NeedsYouCard.swift", "AgentRequestCardViews.swift", "ClaudeHooksSection.swift"] {
+            let file = try SourceScan.file(name)
+            for mount in Self.mountNames {
+                #expect(!file.contains(mount), "\(name) 不可掛同意 sheet(\(mount)):掛在輪詢重建的卡片上,sheet 會被收掉")
+            }
+        }
+        #expect(Self.mounts("claudeHook", in: try SourceScan.file("ConversationView.swift")))
     }
 
     @Test("關閉(破壞性)仍是 confirmationDialog,不改成 sheet")

@@ -11,6 +11,8 @@ struct WriteHostConsent: Equatable {
             case new
             /// 在既有檔案加一項,其餘原樣保留。
             case addsItem
+            /// 只加入 Purrdr 自己的項目(可能不只一項,檔案不存在時會新建),其餘設定不動。
+            case addsOwnItems
         }
 
         /// 檔案路徑(逐字顯示);沒有確定路徑時是白話描述(已在地化)。
@@ -45,7 +47,7 @@ struct WriteHostConsent: Equatable {
         WriteHostConsent(
             title: String(localized: "Turn On Phone Replies for Claude Code"),
             summary: String(localized: "This lets Claude Code on this host send its questions and approvals to your phone."),
-            files: [File(name: "~/.claude/settings.json", isPath: true, change: .addsItem)],
+            files: [File(name: "~/.claude/settings.json", isPath: true, change: .addsOwnItems)],
             confirmTitle: String(localized: "Turn On"),
             caution: nil)
     }
@@ -54,7 +56,7 @@ struct WriteHostConsent: Equatable {
         WriteHostConsent(
             title: String(localized: "Turn On Phone Approval"),
             summary: String(localized: "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own."),
-            files: [File(name: "~/.gemini/config/hooks.json", isPath: true, change: .addsItem)],
+            files: [File(name: "~/.gemini/config/hooks.json", isPath: true, change: .addsOwnItems)],
             confirmTitle: String(localized: "Turn On"),
             caution: String(localized: "While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it."))
     }
@@ -64,7 +66,7 @@ struct WriteHostConsent: Equatable {
             title: String(localized: "Turn On Codex Title Setting"),
             summary: String(localized: "Codex chats will show up correctly in Purrdr, with phone approval."),
             files: [
-                File(name: "~/.codex/config.toml", isPath: true, change: .addsItem),
+                File(name: String(localized: "Codex’s settings file"), isPath: false, change: .addsOwnItems),
                 File(name: String(localized: "A small Purrdr note, so this can be undone later"), isPath: false, change: .new),
             ],
             confirmTitle: String(localized: "Turn On"),
@@ -75,9 +77,20 @@ struct WriteHostConsent: Equatable {
         WriteHostConsent(
             title: String(localized: "Install Codex Launcher"),
             summary: String(localized: "Purrdr will add a small Codex launcher on this host so each Codex chat shows up correctly."),
-            files: [File(name: String(localized: "A small Codex launcher"), isPath: false, change: .new)],
+            files: [File(name: String(localized: "A small Codex launcher"), isPath: false, change: .addsOwnItems)],
             confirmTitle: String(localized: "Install"),
             caution: nil)
+    }
+}
+
+extension WriteHostConsent.File.Change {
+    /// 檔案清單每列下方的白話說明。
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .new: "A new file"
+        case .addsItem: "One line is added. Everything else stays."
+        case .addsOwnItems: "Purrdr only adds its own items. Your other settings stay the same."
+        }
     }
 }
 
@@ -110,7 +123,7 @@ struct WriteHostConsentSheet: View {
                             } else {
                                 Text(verbatim: file.name)
                             }
-                            Text(file.change == .new ? "A new file" : "One line is added. Everything else stays.")
+                            Text(file.change.explanation)
                                 .font(.footnote) // help:exempt 同意內容:會在主機上改動的檔案
                                 .foregroundStyle(.secondaryText)
                         }
