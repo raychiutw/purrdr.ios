@@ -458,10 +458,6 @@ struct ConversationScreen: View {
                 // 終端機模式的頂列由終端機畫面自己放(只有「聊天」與字級,#1193)。
                 if terminal == nil {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        // 進入聊天準備超過約 0.4 秒才出現(#940);此時用量環讓出轉圈、顯示空軌道(#1123),頂列同一時間只有一個轉圈。
-                        if model.showsOpenProgress {
-                            ProgressView().accessibilityIdentifier("conversation.openProgress")
-                        }
                         usageRing
                         terminalButton
                         moreMenu

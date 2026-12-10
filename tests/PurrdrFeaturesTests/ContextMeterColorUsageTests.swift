@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// DESIGN.md「狀態色」:顏色只上符號與圓點,文字不上橙／紅。context 百分比文字維持一般文字色，只讓圓環與進度條變色;
+/// DESIGN.md「狀態色」:顏色只上符號與圓點,文字不上橙／紅。context 百分比文字維持一般文字色，只讓圓環與進度條變色(聊天列上的小環已於 #1255 移除,這裡守的是面板與用量環);
 /// 顏色的對應只在 `ContextLevel.tint` 一處(不在畫面裡重複寫巢狀三元式)。畫面原始碼掃描守門。
 @Suite("context 用量的顏色")
 struct ContextMeterColorUsageTests {

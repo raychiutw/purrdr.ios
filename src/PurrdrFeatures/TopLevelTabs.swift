@@ -57,6 +57,8 @@ struct TabUnavailableView: View {
 struct FilesTab: View {
     let hosts: HostsModel
     let addHost: () -> Void
+    /// 檔案 tab 目前是不是被選中的 tab(TabView 會讓去過的 tab 留在階層,同意畫面與自動彈出只在選中時作用)。
+    let isSelected: Bool
     /// 聊天檔案卡片的「在檔案中顯示」(#1142):套用後清掉。
     @Binding var reveal: FilesRevealRequest?
 
@@ -79,6 +81,7 @@ struct FilesTab: View {
             } else {
                 FileManagementGateView(
                     gate: hosts.selectedFileManagementGate,
+                    switchModel: hosts.selectedFileManagementSwitch, isSelected: isSelected,
                     unavailableContent: { unavailableContent(picker: hosts.screens.selectedHostPicker()) },
                     available: { FilesScreen(hosts: hosts, picker: hosts.screens.selectedHostPicker(), actions: actions, path: $folderPath) })
                     .id(hosts.selection)
@@ -122,6 +125,9 @@ struct TrafficTab: View {
 /// 進來與回到前景都重新判斷;文字白話、只給可拷貝的指令。
 private struct FileManagementGateView<Available: View>: View {
     let gate: FileManagementGate
+    /// 同一台主機的開關與同意(設定頁共用,#1251)。
+    let switchModel: FileManagementSwitchModel
+    let isSelected: Bool
     let unavailableContent: () -> TopBarContent
     let available: () -> Available
     @Environment(\.scenePhase) private var scenePhase
@@ -147,15 +153,42 @@ private struct FileManagementGateView<Available: View>: View {
                 .accessibilityIdentifier("files.unsupported")
                 .topBarPage(unavailableContent())
             case .switchedOff:
-                TabUnavailableView(
-                    title: "File Management Is Off", systemImage: "folder",
-                    message: "Turn on File Management for this host in Settings.", identifier: "files.switchedOff")
-                    .topBarPage(unavailableContent())
+                ContentUnavailableView {
+                    Label("File Management Isn’t On Yet", systemImage: "folder")
+                        .accessibilityIdentifier("files.switchedOff")
+                } description: {
+                    Text("Turn it on to see the files on this host.")
+                } actions: {
+                    Button("Turn On File Management") { switchModel.setOn(true) }
+                        .primaryInlineButton()
+                        .accessibilityIdentifier("files.switchedOff.enable")
+                }
+                .topBarPage(unavailableContent())
             case .offline:
                 TabUnavailableView(
                     title: "Can’t Reach This Host", systemImage: "wifi.slash",
                     message: "Check that the host is on, then try again.", identifier: "files.offline")
                     .topBarPage(unavailableContent())
+            }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { switchModel.presentsConsentInFilesGate(filesTabIsSelected: isSelected) },
+                set: { if !$0 && isSelected { switchModel.cancelConsent() } })
+        ) {
+            FileManagementConsentSheet(model: switchModel)
+        }
+        // 進入「開關沒開」時,第一次(沒同意、沒「之後再說」)自動問一次;規則在 model(#1251)。
+        // 只在檔案 tab 選中時問;變成選中時補判斷一次,離開時收掉自己彈的同意並重置(不留給設定頁的開關)。
+        .onChange(of: gate.state, initial: true) { _, state in
+            if state == .switchedOff { switchModel.autoRequestConsentIfNeeded(filesTabIsSelected: isSelected) }
+        }
+        .onChange(of: isSelected) { _, selected in
+            if selected {
+                if gate.state == .switchedOff { switchModel.autoRequestConsentIfNeeded(filesTabIsSelected: true) }
+            } else {
+                if switchModel.isAskingConsent { switchModel.cancelConsent() }
+                switchModel.resetAutoPrompt()
             }
         }
         .task { await gate.refresh() }

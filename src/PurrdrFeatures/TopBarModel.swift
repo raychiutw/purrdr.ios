@@ -50,7 +50,16 @@ public struct TopBarHostScope: Equatable, Sendable {
         TopBarHostScope(filteredHostName: hostName, isSelection: true)
     }
 
+    /// 電腦圖示(各 tab);聊天 tab 改篩選圖示,篩選中為實心(#1255)。
+    public func symbolName(for tab: TopLevelTab) -> String {
+        guard tab == .chats else { return "desktopcomputer" }
+        return filteredHostName == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+    }
+
     public var showsDot: Bool { !isSelection && filteredHostName != nil }
+
+    /// 小圓點只給仍用電腦圖示的 tab(流量);聊天改用實心篩選圖示表示篩選中(#1255)。
+    public func showsDot(for tab: TopLevelTab) -> Bool { tab != .chats && showsDot }
 
     /// VoiceOver 念的主機範圍(小圓點只是視覺,名字放在這裡)。
     public var accessibilityLabel: String {

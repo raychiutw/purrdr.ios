@@ -306,7 +306,7 @@ private struct RootTabs<Chats: View>: View {
             }
             .badge(badge.count)
             Tab("Files", systemImage: "folder.fill", value: TopLevelTab.files) {
-                FilesTab(hosts: hosts, addHost: { navigation.openAddHost() }, reveal: $navigation.pendingFilesReveal)
+                FilesTab(hosts: hosts, addHost: { navigation.openAddHost() }, isSelected: navigation.tab == .files, reveal: $navigation.pendingFilesReveal)
                     .tint(ProminentFillStyle())
             }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {
