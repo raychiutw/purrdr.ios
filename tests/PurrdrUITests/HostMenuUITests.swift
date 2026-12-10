@@ -108,7 +108,7 @@ final class HostMenuUITests: XCTestCase {
             app.goBackOnePage()
             app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 列表頁沒有 Codex 開關")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 10), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
         }
     }

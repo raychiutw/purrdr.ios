@@ -80,10 +80,12 @@ struct HostAgentsPage: View {
             Group {
                 ForEach(model.rows) { row in
                     Section {
+                        header(row)
                         DisclosureGroup(isExpanded: expansion(for: row)) {
                             expandedContent(row)
                         } label: {
-                            header(row)
+                            Text("Settings")
+                                .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
                         }
                     }
                 }
@@ -114,9 +116,10 @@ struct HostAgentsPage: View {
 
     // MARK: 列(啟用開關與一句狀態)
 
+    /// 啟用開關加一句狀態(整列是 Toggle,辨識碼 `hosts.agents.<名稱>`);展開在下一列的系統 DisclosureGroup。
     private func header(_ row: HostAgentSettingsModel.Row) -> some View {
         let key = row.agent.canonicalName
-        return HStack(spacing: 12) {
+        return Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(row.agent, $0) })) {
             HStack(spacing: 12) {
                 AgentKindAvatar(kind: AgentID(herdrName: key))
                     .accessibilityHidden(true)
@@ -125,21 +128,14 @@ struct HostAgentsPage: View {
                     status(for: row)
                 }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("hosts.agents.row.\(key)")
-            Spacer(minLength: 8)
-            Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(row.agent, $0) })) {
-                Text(verbatim: row.name)
-            }
-            .labelsHidden()
-            .accessibilityIdentifier("hosts.agents.\(key)")
         }
+        .accessibilityIdentifier("hosts.agents.\(key)")
     }
 
     /// 列的一句狀態:需要設定(橙)、沒偵測到、已停用(次要色);都不是且偵測到就說在主機上找到了。
     @ViewBuilder
     private func status(for row: HostAgentSettingsModel.Row) -> some View {
-        let id = "hosts.agents.row.\(row.agent.canonicalName)"
+        let id = "hosts.agents.status.\(row.agent.canonicalName)"
         switch AgentSetupPresentation.badge(row, status: integration?.status(for: row.agent)) {
         case .needsSetup:
             Label("Needs Setup", systemImage: "exclamationmark.circle")

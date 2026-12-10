@@ -654,7 +654,7 @@ final class DailySmokeUITests: XCTestCase {
             // 啟用開關在 Agent 列表頁的列上(#1148),整合與 Hook 在詳細頁的 Advanced。
             app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 列表頁沒有 Codex 開關")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 10), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
             // 就地展開 Codex(#1265:沒有第 4 層詳細頁),標題設定在它的進階裡。
@@ -667,11 +667,13 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(titleConfirm.waitUntilExists(timeout: 10), "開啟 Codex 標題設定前沒有確認")
             titleConfirm.tap()
             XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "開啟後沒有還原(#1014)")
-            XCTAssertTrue(app.element("hostStatus.codexTitle.notice").exists, "開啟後沒有提示要重開 Codex")
+            XCTAssertTrue(app.scrollIntoView(app.element("hostStatus.codexTitle.notice"), search: .both, limit: 8, timeout: 5), "開啟後沒有提示要重開 Codex")
+            XCTAssertTrue(app.scrollIntoView(app.buttons["hostStatus.codexTitle.restore"], search: .both, limit: 8, timeout: 5), "找不到還原")
             app.buttons["hostStatus.codexTitle.restore"].tap()
             XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
-            XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "回不到 Codex 開關")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 12, timeout: 10), "回不到 Codex 開關")
+            XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
             app.goBackOnePage()
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
