@@ -631,7 +631,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     private func restore(_ anchor: ChatListScrollAnchor) {
         guard let indexPath = dataSource.indexPath(for: anchor.rowID), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return }
-        let target = anchor.targetOffset(newRowMinY: Double(frame.minY), insetTop: Double(collectionView.adjustedContentInset.top))
+        // 還原的位置只能在可捲範圍內:錨上方的列高暫時變小(補讀中的「更早」列)時,算出的位置會超出頂端,
+        // 超出後畫面上沒有任何列,錨就量不到而被清掉(#1281)。
+        let minOffset = -Double(collectionView.adjustedContentInset.top)
+        let rawTarget = anchor.targetOffset(newRowMinY: Double(frame.minY), insetTop: Double(collectionView.adjustedContentInset.top))
+        let target = min(max(rawTarget, minOffset), max(minOffset, bottomTarget()))
         if targetLogForTesting.count < 200 {
             targetLogForTesting.append("  restore row=\(anchor.rowID.suffix(6)) dist=\(Int(anchor.distanceFromVisibleTop)) minY=\(Int(frame.minY)) target=\(Int(target)) from=\(Int(collectionView.contentOffset.y)) rows=\(content.ids.count)")
         }
