@@ -9858,6 +9858,17 @@
         }
       }
     },
+    "New Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新動態"
+          }
+        }
+      }
+    },
     "New Chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20794,17 +20805,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消釘選"
-          }
-        }
-      }
-    },
-    "Unread" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未讀"
           }
         }
       }

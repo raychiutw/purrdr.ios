@@ -11,7 +11,10 @@ import PurrdrCore
 /// - 打開那個聊天(`markSeen`)= 已看過,同一個動態不會再變粗體;
 /// - 聊天正開著時發生的動態不算未看過(使用者正在看);
 /// - 一台主機第一次被觀察(app 剛升級、剛新增主機)只記下現況當基準,不把既有的動態都算成未看過;
-///   基準要等預覽讀完第一輪才建立(`AgentListModel.previewsAreSettled`),否則晚到的預覽會讓完成的聊天被當成新動態。
+///   「完成」的基準要等預覽讀完第一輪才建立(`AgentListModel.previewsAreSettled`),否則晚到的預覽會讓完成的聊天被當成新動態;
+///   預覽讀不到時完成沒有動態、不粗體,「需要你」與預覽無關、照常運作;
+/// - 輪詢是取樣:若一輪的「工作中」完全落在兩次輪詢之間,前後同樣是完成,就不算新動態;
+/// - 快照整個是空的(主機剛重啟或重連)時不修剪已記的 Tab,無害:之後有 Tab 時才依實際存在的清理。
 /// 記錄只存這支裝置(不同步、不進分享連結、不上傳),以主機鍵與 Tab 為鍵,刪除主機時清掉。
 public enum ChatActivity: String, Codable, Equatable, Sendable {
     case needsYou
@@ -30,14 +33,27 @@ public enum ChatActivity: String, Codable, Equatable, Sendable {
 
 /// 一台主機的記錄:每個 Tab 上次觀察到的動態,與其中使用者還沒看過的。
 public struct ChatSeenRecord: Codable, Equatable, Sendable {
-    /// 這台主機已經觀察過(基準已建立)。
+    /// 這台主機已經觀察過(「需要你」的基準已建立)。
     public var initialized = false
+    /// 「完成」的基準已建立:完成是否未讀依預覽決定,預覽比快照晚到(或讀不到),所以完成的基準獨立、等預覽讀完第一輪才建。
+    /// 預覽一直讀不到時永遠是 false:完成不會有動態(不粗體),需要你照常運作。
+    public var doneBaselined = false
     /// Tab key → 上次觀察到的動態(沒有動態的 Tab 不存)。
     public var known: [String: ChatActivity] = [:]
     /// 還沒看過動態的 Tab key。
     public var unseen: Set<String> = []
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case initialized, doneBaselined, known, unseen }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        initialized = try c.decodeIfPresent(Bool.self, forKey: .initialized) ?? false
+        doneBaselined = try c.decodeIfPresent(Bool.self, forKey: .doneBaselined) ?? initialized
+        known = try c.decodeIfPresent([String: ChatActivity].self, forKey: .known) ?? [:]
+        unseen = try c.decodeIfPresent(Set<String>.self, forKey: .unseen) ?? []
+    }
 
     public struct Observed: Equatable, Sendable {
         public var key: String
@@ -53,21 +69,30 @@ public struct ChatSeenRecord: Codable, Equatable, Sendable {
     }
 
     /// 吃一次觀察(這台主機目前的全部 Tab)。回傳記錄有沒有變。
+    /// - Parameter previewsSettled: 預覽讀完第一輪了。沒讀完(或讀不到)時「完成」看不出來(沒有預覽就沒有未讀),
+    ///   所以完成的動態一律不動(已記的保留、不新增、不清掉);「需要你」與預覽無關,照常判定。
+    ///   預覽第一次讀完那一輪,完成只記基準、不算新動態(否則晚到的預覽會讓早已完成的聊天被當成剛完成)。
     @discardableResult
-    public mutating func observe(_ tabs: [Observed]) -> Bool {
+    public mutating func observe(_ tabs: [Observed], previewsSettled: Bool = true) -> Bool {
         let before = self
+        let baselinesDone = previewsSettled && !doneBaselined
+        defer { if baselinesDone { doneBaselined = true } }
         if !initialized {
-            known = Dictionary(tabs.compactMap { tab in tab.activity.map { (tab.key, $0) } }, uniquingKeysWith: { first, _ in first })
+            known = Dictionary(
+                tabs.compactMap { tab in tab.activity.flatMap { $0 == .done && !previewsSettled ? nil : (tab.key, $0) } },
+                uniquingKeysWith: { first, _ in first })
             unseen = []
             initialized = true
-            return self != before
+            return self != before || baselinesDone
         }
         for tab in tabs {
             let previous = known[tab.key]
             if let activity = tab.activity {
+                if activity == .done && !previewsSettled { continue }
                 known[tab.key] = activity
-                if activity != previous && !tab.isVisible { unseen.insert(tab.key) }
+                if activity != previous && !tab.isVisible && !(activity == .done && baselinesDone) { unseen.insert(tab.key) }
             } else {
+                if previous == .done && !previewsSettled { continue }
                 known[tab.key] = nil
                 unseen.remove(tab.key)
             }
@@ -78,7 +103,7 @@ public struct ChatSeenRecord: Codable, Equatable, Sendable {
             known = known.filter { live.contains($0.key) }
             unseen = unseen.filter { live.contains($0) }
         }
-        return self != before
+        return self != before || baselinesDone
     }
 
     public mutating func markSeen(_ key: String) { unseen.remove(key) }
@@ -124,18 +149,26 @@ public final class UserDefaultsChatSeenStore: ChatSeenStoring {
 @Observable
 public final class ChatSeenModel {
     private var records: [String: ChatSeenRecord] = [:]
+    /// 從存放處讀過的記錄快取:畫面求值(`hasUnseenActivity`)時 miss 也不重複解 JSON;不被觀察(求值中不能寫被觀察的狀態)。
+    @ObservationIgnored private var loaded: [String: ChatSeenRecord] = [:]
     @ObservationIgnored private let store: any ChatSeenStoring
     @ObservationIgnored private var driver: Task<Void, Never>?
 
     public init(store: any ChatSeenStoring = InMemoryChatSeenStore()) { self.store = store }
 
     private func record(_ hostKey: String) -> ChatSeenRecord {
-        records[hostKey] ?? store.load(hostKey: hostKey)
+        // 先讀被觀察的 `records`(登記觀察),沒有再用讀過的快取、最後才讀存放處。
+        if let record = records[hostKey] { return record }
+        if let cached = loaded[hostKey] { return cached }
+        let record = store.load(hostKey: hostKey)
+        loaded[hostKey] = record
+        return record
     }
 
     private func commit(_ record: ChatSeenRecord, hostKey: String) {
-        guard records[hostKey] != record else { return }
+        guard self.record(hostKey) != record else { return }
         records[hostKey] = record
+        loaded[hostKey] = record
         store.save(record, hostKey: hostKey)
     }
 
@@ -150,9 +183,12 @@ public final class ChatSeenModel {
     public struct HostInput: Equatable, Sendable {
         public var host: HostSelection
         public var tabs: [SpacesTab]
-        public init(host: HostSelection, tabs: [SpacesTab]) {
+        /// 這台主機的預覽讀完第一輪了(`AgentListModel.previewsAreSettled`);沒讀完時完成的動態不判定。
+        public var previewsSettled: Bool
+        public init(host: HostSelection, tabs: [SpacesTab], previewsSettled: Bool = true) {
             self.host = host
             self.tabs = tabs
+            self.previewsSettled = previewsSettled
         }
     }
 
@@ -163,7 +199,7 @@ public final class ChatSeenModel {
             var updated = record(hostKey)
             updated.observe(input.tabs.map { tab in
                 .init(key: tab.key, activity: ChatActivity(tab: tab), isVisible: Self.isVisible(tab, in: visible))
-            })
+            }, previewsSettled: input.previewsSettled)
             commit(updated, hostKey: hostKey)
         }
     }
@@ -184,6 +220,7 @@ public final class ChatSeenModel {
     /// 刪除主機:清掉它的記錄。
     public func forget(host: HostSelection) {
         records[host.storedValue] = nil
+        loaded[host.storedValue] = nil
         store.forget(hostKey: host.storedValue)
     }
 
@@ -199,7 +236,11 @@ public final class ChatSeenModel {
     }
 
     public func run(observing merged: MergedAgentListModel) async {
+        // Observations 在任何相依變動時都會重算;值沒變就不往下處理(比對一次比逐台逐列寫記錄便宜)。
+        var last: MergedAgentListModel.ChatSeenInput?
         for await input in Observations({ merged.chatSeenInput }) {
+            if input == last { continue }
+            last = input
             observe(input.hosts, visible: input.visible)
         }
     }
@@ -211,11 +252,13 @@ extension MergedAgentListModel {
         package var visible: Set<ChatRoute>
     }
 
-    /// 有快照、且預覽讀完第一輪的主機與它們的 Tab(不受主機篩選與搜尋影響)。
+    /// 有快照的主機與它們的 Tab(不受主機篩選與搜尋影響);預覽沒讀完的主機帶 `previewsSettled == false`(只影響完成的判定)。
     package var chatSeenInput: ChatSeenInput {
         let tabs = Dictionary(grouping: allTabs, by: \.host)
         return ChatSeenInput(
-            hosts: sources.filter { $0.list.previewsAreSettled }.map { .init(host: $0.host, tabs: tabs[$0.host] ?? []) },
+            hosts: sources.filter { $0.list.snapshot != nil }.map {
+                .init(host: $0.host, tabs: tabs[$0.host] ?? [], previewsSettled: $0.list.previewsAreSettled)
+            },
             visible: visibleChats)
     }
 }

@@ -118,11 +118,78 @@ struct ChatSeenTests {
         #expect(ChatActivity(tab: Self.tab(status: .idle)) == nil)
     }
 
-    @Test("VoiceOver 句子:未看過時念出 Unread,字重不是唯一差異")
+    @Test("VoiceOver 句子:有新動態時句首先念 New Activity,字重不是唯一差異")
     func accessibilityText() {
         let tab = Self.tab(status: .blocked)
-        #expect(ChatRowView.accessibilityText(tab, hasUnseenActivity: true).contains("Unread"))
-        #expect(!ChatRowView.accessibilityText(tab).contains("Unread"))
+        let unseen = ChatRowView.accessibilityText(tab, hasUnseenActivity: true)
+        let seen = ChatRowView.accessibilityText(tab)
+        #expect(unseen.hasPrefix("New Activity, Tab 1"))
+        #expect(unseen == "New Activity, " + seen)
+        #expect(!seen.contains("New Activity"))
+    }
+
+    // MARK: 預覽沒讀完或讀不到(「完成」看不出來,「需要你」與預覽無關)
+
+    @Test("預覽讀不到:需要你照常成為未看過,完成不會")
+    func previewFailureOnlyAffectsDone() {
+        var record = ChatSeenRecord()
+        record.observe([Obs(key: "a", activity: nil, isVisible: false), Obs(key: "b", activity: nil, isVisible: false)], previewsSettled: false)
+        record.observe([Obs(key: "a", activity: .needsYou, isVisible: false), Obs(key: "b", activity: .done, isVisible: false)], previewsSettled: false)
+        #expect(record.unseen == ["a"])
+        #expect(record.known["b"] == nil)
+        #expect(!record.doneBaselined)
+    }
+
+    @Test("預覽稍後才讀到:早已存在的完成只當基準,不是新動態;之後新的完成才算")
+    func lateSettledPreviewsBaselineDone() {
+        var record = ChatSeenRecord()
+        record.observe([Obs(key: "a", activity: nil, isVisible: false), Obs(key: "b", activity: nil, isVisible: false)], previewsSettled: false)
+        record.observe([Obs(key: "a", activity: nil, isVisible: false), Obs(key: "b", activity: .done, isVisible: false)], previewsSettled: true)
+        #expect(record.unseen.isEmpty)
+        #expect(record.doneBaselined)
+        record.observe([Obs(key: "a", activity: .done, isVisible: false), Obs(key: "b", activity: .done, isVisible: false)], previewsSettled: true)
+        #expect(record.unseen == ["a"])
+    }
+
+    @Test("預覽讀到之前就有的需要你,在預覽讀完那一輪不受完成基準影響;已記的完成在預覽暫時讀不到時保留")
+    func unsettledKeepsKnownDone() {
+        var record = Self.baselined(.done)
+        #expect(record.doneBaselined)
+        record.observe(Self.obs(nil), previewsSettled: false)
+        #expect(record.known["t1"] == .done)
+        record.observe(Self.obs(.done), previewsSettled: true)
+        #expect(record.unseen.isEmpty)
+    }
+
+    @Test("舊記錄(沒有 doneBaselined 欄位)讀回時,已建立基準的視為完成也建立過")
+    func legacyRecordDecodes() throws {
+        let json = #"{"initialized":true,"known":{"t1":"done"},"unseen":[]}"#
+        let record = try JSONDecoder().decode(ChatSeenRecord.self, from: Data(json.utf8))
+        #expect(record.doneBaselined && record.initialized)
+    }
+
+    @Test("model 層:預覽沒讀完的主機,需要你成為未看過、完成不會")
+    func modelHonorsPreviewsSettled() {
+        let model = ChatSeenModel()
+        let host = HostSelection.host(UUID())
+        model.observe([.init(host: host, tabs: [Self.tab(status: .idle, key: "a"), Self.tab(status: .idle, key: "b")], previewsSettled: false)], visible: [])
+        model.observe([.init(host: host, tabs: [Self.tab(status: .blocked, key: "a"), Self.tab(status: .done, key: "b")], previewsSettled: false)], visible: [])
+        #expect(model.hasUnseenActivity(host: host, key: "a"))
+        #expect(!model.hasUnseenActivity(host: host, key: "b"))
+    }
+
+    @Test("畫面求值(hasUnseenActivity)只讀一次存放處,不重複解 JSON")
+    func loadsStoreOncePerHost() {
+        final class CountingStore: ChatSeenStoring {
+            var loads = 0
+            func load(hostKey: String) -> ChatSeenRecord { loads += 1; return ChatSeenRecord() }
+            func save(_ record: ChatSeenRecord, hostKey: String) {}
+            func forget(hostKey: String) {}
+        }
+        let store = CountingStore()
+        let model = ChatSeenModel(store: store)
+        for _ in 0..<5 { _ = model.hasUnseenActivity(host: .demo, key: "t1") }
+        #expect(store.loads == 1)
     }
 
     // MARK: 記錄存取與接線
@@ -176,10 +243,11 @@ struct ChatSeenTests {
         #expect(!merged.chatSeen.hasUnseenActivity(tab))
     }
 
-    @Test("預覽讀完(或沒有預覽可讀)的主機才進觀察輸入:載入後的主機在裡面")
+    @Test("每台有快照的主機都進觀察輸入,並帶預覽是否讀完(沒讀完的主機也在,只是完成不判定)")
     func settledHostsAreObserved() async {
         let merged = await AgentListHostFilterTests.loadedModel { _ in }
         #expect(merged.sources.allSatisfy { $0.list.previewsAreSettled })
         #expect(merged.chatSeenInput.hosts.count == merged.sources.count)
+        #expect(merged.chatSeenInput.hosts.allSatisfy { $0.previewsSettled })
     }
 }

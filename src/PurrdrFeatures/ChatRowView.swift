@@ -155,11 +155,13 @@ struct ChatRowView: View {
         }
     }
 
-    /// VoiceOver 句子:Tab 名稱、session 標題、主機與 Workspace、Agent 名稱、狀態、離開期間、預覽、時間(列上沒有用量環,#1255)。狀態圓點不另成元素,由這句念出。
+    /// VoiceOver 句子:(有新動態時先念「New Activity」)Tab 名稱、session 標題、主機與 Workspace、Agent 名稱、狀態、離開期間、預覽、時間(列上沒有用量環,#1255)。狀態圓點不另成元素,由這句念出。
     static func accessibilityText(_ tab: SpacesTab, justNow: Bool = false, hasUnseenActivity: Bool = false) -> String {
         let first = tab.tabName ?? tab.contentTitle
-        var parts: [String?] = [first, first == tab.contentTitle ? nil : tab.contentTitle]
-        if hasUnseenActivity { parts.append(String(localized: "Unread")) }
+        // 有新動態時句首先念「New Activity」,使用者在列表上先知道哪一列有新動態(粗體不是唯一差異)。
+        var parts: [String?] = [
+            hasUnseenActivity ? String(localized: "New Activity") : nil, first, first == tab.contentTitle ? nil : tab.contentTitle,
+        ]
         if tab.pinnedAt != nil { parts.append(String(localized: "Pinned")) }
         // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)與 Workspace;沒有段落標題,所以沒有 VoiceOver 標題轉子。
         if let hostName = tab.hostName, let workspace = tab.workspace {
