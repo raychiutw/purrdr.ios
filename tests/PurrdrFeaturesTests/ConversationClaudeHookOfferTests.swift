@@ -59,9 +59,8 @@ struct ConversationClaudeHookOfferTests {
         let (setup, hooks, _) = try Self.setup(hooks: Self.notInstalled)
         await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
         await setup.model.poll()
-        #expect(setup.model.claudeHookOffer == nil)
-
-        await setup.model.prepareClaudeHook()
+        // 提示一出現,model 自己在背景讀 hook 狀態,不靠卡片 view 的 `.task`(#1288:聊天列表的卡片沒有執行它,入口永遠不出現)。
+        await setup.model.claudeHookPreparation?.value
         #expect(setup.model.claudeHookOffer == .install)
 
         hooks.requestInstall()

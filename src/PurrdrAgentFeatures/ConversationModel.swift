@@ -1214,6 +1214,8 @@ public final class ConversationModel {
         let agentDialect = AgentCatalog.profile(forHerdrName: agent.kind).transcript
         let readScreens = { [self] in
             await refreshPrompt(agent)
+            // 提示出現(可能只能到終端機回答)時由 model 讀一次 hook 狀態,入口才有依據;不靠卡片 view 的 `.task`(#1288)。
+            if prompt != nil { prepareClaudeHookInBackground() }
             let suggestionRead = await readSuggestion(agent)
             await refreshPanel(agent)
             applySuggestion(suggestionRead, agent: agent)
@@ -1348,10 +1350,29 @@ public final class ConversationModel {
         return nil
     }
 
-    /// 入口出現時讀一次 hook 狀態(讀過就不再讀;失敗用 `retryClaudeHook`)。
+    /// 進行中的 hook 狀態讀取:背景與卡片 view 共用同一次,不各打一次請求(後開始的 `refresh()` 會讓先開始的作廢)。
+    @ObservationIgnored package var claudeHookPreparation: Task<Void, Never>?
+
+    /// 提示出現時在背景讀一次 hook 狀態(讀過、讀失敗、進行中都不再啟動;失敗用 `retryClaudeHook`)。
+    func prepareClaudeHookInBackground() {
+        _ = startClaudeHookPreparation()
+    }
+
+    /// 還沒讀過才啟動(已在進行就沿用);Codex 等非 Claude Code 的聊天不讀。
+    private func startClaudeHookPreparation() -> Task<Void, Never>? {
+        guard isClaudeChat, let hooks = claudeHooks, hooks.needsLoad else { return claudeHookPreparation }
+        if let running = claudeHookPreparation { return running }
+        let task = Task { [weak self] in
+            await hooks.refresh()
+            self?.claudeHookPreparation = nil
+        }
+        claudeHookPreparation = task
+        return task
+    }
+
+    /// 入口出現時讀一次 hook 狀態(讀過就不再讀;失敗用 `retryClaudeHook`);與背景讀取共用同一次。
     public func prepareClaudeHook() async {
-        guard isClaudeChat, let hooks = claudeHooks, hooks.needsLoad else { return }
-        await hooks.refresh()
+        await startClaudeHookPreparation()?.value
     }
 
     /// 讀不到狀態時卡片上的「再試一次」。

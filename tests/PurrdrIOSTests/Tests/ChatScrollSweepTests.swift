@@ -27,6 +27,10 @@ struct ChatScrollSweepTests {
 
     static func sweep(_ scroll: UIScrollView, window: UIWindow, positions: [CGFloat]) async throws -> Sweep {
         var result = Sweep()
+        // 掃描代表使用者用手指來回捲動:不是使用者手勢的位移在貼最新時會被補貼底(#1281),手勢中不會。
+        let controller = DiagnosticRecorderIOSTests.controller(of: scroll)
+        controller?.scrollViewWillBeginDragging(scroll)
+        defer { controller?.scrollViewDidEndDragging(scroll, willDecelerate: false) }
         var lastSize = scroll.contentSize.height
         let start = ContinuousClock.now
         for y in positions {
