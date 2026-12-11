@@ -72,7 +72,7 @@ struct HostFailoverModelTests {
         #expect(status?.preferredID == host.connections[0].id)
         let note = model.overview(for: .host(host.id))?.failoverNote
         #expect(note?.kind == .failedOver && note?.canSwitchBack == true)
-        #expect(note?.currentName == "Tailscale" && note?.preferredName == "SSH")
+        #expect(note?.currentName == "Tailscale (Secure Connection)" && note?.preferredName == "SSH")
         #expect(model.hosts.first { $0.id == host.id }?.currentConnectionID == host.currentConnectionID, "換路不改存下的目前使用")
 
         model.switchBackToPreferred(of: host.id)
@@ -407,8 +407,8 @@ struct HostFailoverModelTests {
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
     }
 
-    @Test("兩組白話名稱相同(Tailscale SSH 與 HTTPS)時,狀態卡名稱加位址以便分辨")
-    func sameNamesGetAddresses() {
+    @Test("Tailscale SSH 與 HTTPS 的白話名稱不同,狀態卡名稱不加位址")
+    func differentNamesHaveNoAddresses() {
         var host = HostConfiguration(
             name: "Studio", connection: .tailscaleSSH(.init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray"))))
             .addingConnection(.https(Self.address))
@@ -417,7 +417,20 @@ struct HostFailoverModelTests {
         let (model, _) = makeModel(host)
         send(.connectingStuck, to: host, in: model)
         let note = model.overview(for: .host(host.id))?.failoverNote
-        #expect(note?.currentName == "Tailscale (studio.tail1234.ts.net)")
-        #expect(note?.preferredName == "Tailscale (studio-mac)")
+        #expect(note?.currentName == "Tailscale (Secure Connection)")
+        #expect(note?.preferredName == "Tailscale (SSH)")
+    }
+
+    @Test("兩組白話名稱相同(兩組 HTTPS)時,狀態卡名稱加位址以便分辨")
+    func sameNamesGetAddresses() {
+        var host = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress("studio-a.tail1234.ts.net")!))
+            .addingConnection(.https(Self.address))
+        host.automaticFailover = true
+        host.hostIdentityPin = Self.pin
+        let (model, _) = makeModel(host)
+        send(.connectingStuck, to: host, in: model)
+        let note = model.overview(for: .host(host.id))?.failoverNote
+        #expect(note?.currentName == "Tailscale (Secure Connection) (studio.tail1234.ts.net)")
+        #expect(note?.preferredName == "Tailscale (Secure Connection) (studio-a.tail1234.ts.net)")
     }
 }

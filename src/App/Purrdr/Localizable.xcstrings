@@ -24121,17 +24121,6 @@
         }
       }
     },
-    "Tailscale" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tailscale"
-          }
-        }
-      }
-    },
     "Tailscale (SSH)" : {
       "extractionState" : "manual",
       "localizations" : {

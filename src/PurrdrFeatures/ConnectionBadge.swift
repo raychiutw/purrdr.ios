@@ -27,13 +27,13 @@ package struct ConnectionBadge: Equatable, Sendable {
     ///   - triedCount: 連不上時已試過幾種連線方式(備援引擎提供);`nil` 或 1 不顯示次數。
     package init?(method: HostConfiguration.ConnectionMethod?, status: HostOverview.Status, marker: Marker? = nil, triedCount: Int? = nil) {
         guard let method else { return nil }
-        let name: String
+        let name = method.plainName
         let icon: String
         switch method {
-        case .tailscaleSSH: (name, icon) = (String(localized: "Tailscale (SSH)"), "network")
-        case .https: (name, icon) = (String(localized: "Tailscale (Secure Connection)"), "lock")
-        case .openSSH: (name, icon) = (String(localized: "SSH"), "terminal")
-        case .relay: (name, icon) = (String(localized: "Relay Mode"), "point.3.connected.trianglepath.dotted")
+        case .tailscaleSSH: icon = "network"
+        case .https: icon = "lock"
+        case .openSSH: icon = "terminal"
+        case .relay: icon = "point.3.connected.trianglepath.dotted"
         }
         switch status {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld:

@@ -519,7 +519,7 @@ public final class HostsModel {
         func name(_ id: ConnectionID) -> String {
             guard let entry = configuration.connections.first(where: { $0.id == id }) else { return "" }
             let plain = entry.connection.method.plainName
-            // 兩組白話名稱相同(例如 Tailscale SSH 與 HTTPS 都叫 Tailscale)時加上位址,說明才分得出是哪一組。
+            // 兩組白話名稱相同(例如兩組都是 HTTPS)時加上位址,說明才分得出是哪一組。
             guard configuration.connections.filter({ $0.connection.method.plainName == plain }).count > 1 else { return plain }
             let address = entry.connection.ssh?.endpoint.host ?? entry.connection.hostService?.url.host ?? ""
             return address.isEmpty ? plain : "\(plain) (\(address))"
@@ -2159,7 +2159,8 @@ extension HostConfiguration.ConnectionMethod {
     /// 畫面用的白話名稱(狀態卡的連線方式行也用這組字)。
     var plainName: String {
         switch self {
-        case .tailscaleSSH, .https: String(localized: "Tailscale")
+        case .tailscaleSSH: String(localized: "Tailscale (SSH)")
+        case .https: String(localized: "Tailscale (Secure Connection)")
         case .openSSH: String(localized: "SSH")
         case .relay: String(localized: "Relay Mode")
         }
