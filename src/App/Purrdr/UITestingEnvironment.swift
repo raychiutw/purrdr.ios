@@ -153,7 +153,8 @@ enum UITestingEnvironment {
                     pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
                     // `-demoFailover`:第二組(HTTPS)已配對;第一組(SSH 橋接)一律連不上。
                     pairedConnections: seeded.contains(.failoverBox) ? [(failoverHost.id, failoverBackupID)] : [],
-                    unreachableBridgeHosts: seeded.contains(.failoverBox) ? [failoverHost.id] : [],
+                    // `-seedUnreachableHost`:Build Box 的橋接也連不上,清單列才會顯示警告與「Couldn’t connect through …」。
+                    unreachableBridgeHosts: Set((seeded.contains(.failoverBox) ? [failoverHost.id] : []) + (seeded.contains(.buildBox) ? [unreachableHost.id] : [])),
                     // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
                     directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
                     // `-uiTestingRelayMode`:中繼配對與啟用走假的,不連網路(#1098)。

@@ -30,8 +30,8 @@ package struct ConnectionBadge: Equatable, Sendable {
         let name: String
         let icon: String
         switch method {
-        case .tailscaleSSH: (name, icon) = (String(localized: "Tailscale"), "network")
-        case .https: (name, icon) = (String(localized: "Tailscale"), "lock")
+        case .tailscaleSSH: (name, icon) = (String(localized: "Tailscale (SSH)"), "network")
+        case .https: (name, icon) = (String(localized: "Tailscale (Secure Connection)"), "lock")
         case .openSSH: (name, icon) = (String(localized: "SSH"), "terminal")
         case .relay: (name, icon) = (String(localized: "Relay Mode"), "point.3.connected.trianglepath.dotted")
         }

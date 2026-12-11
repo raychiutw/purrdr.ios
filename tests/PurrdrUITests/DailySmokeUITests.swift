@@ -642,11 +642,11 @@ final class DailySmokeUITests: XCTestCase {
             app.openSettingsTab()
             let studioRow = app.settingsHostRow("Studio Mac")
             XCTAssertTrue(studioRow.waitUntilExists(timeout: 10))
-            XCTAssertTrue(studioRow.waitForLabel(containing: "Connected through", timeout: 10), "Studio Mac 列沒有連線方式:\(studioRow.label)")
-            // 夾具現況:Build Box(`-seedUnreachableHost`)的主機服務橋接是 Demo 支撐、連得上,只有登入 Shell 的通道連不上;
-            // 所以兩台都是已連線。連不上的標示規則由 `ConnectionBadgeTests` 與 `HostOverviewTests.offlineHostShowsWarningBadge`(走 HostsModel)守。
+            XCTAssertTrue(studioRow.waitForLabel(containing: "Connected through Tailscale (SSH)", timeout: 10), "Studio Mac 列沒有連線方式:\(studioRow.label)")
+            // Build Box(`-seedUnreachableHost`)一律連不上:清單列要寫明哪種連線方式連不上(圖示是警告、對 VoiceOver 隱藏,規則由 `ConnectionBadgeTests` 守)。
             let buildBoxRow = app.settingsHostRow("Build Box")
-            XCTAssertTrue(buildBoxRow.waitForLabel(containing: "Connected through", timeout: 15), "Build Box 列沒有連線方式:\(buildBoxRow.label)")
+            XCTAssertTrue(buildBoxRow.waitForLabel(containing: "Couldn’t connect through Tailscale (SSH)", timeout: 30), "Build Box 列沒有寫明連不上的連線方式:\(buildBoxRow.label)")
+            XCTAssertFalse(buildBoxRow.label.contains("Connected through"), "連不上的 Build Box 不該顯示已連線:\(buildBoxRow.label)")
             app.openHostDetail("Studio Mac")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             // 用量(#743、#1267):主機首頁沒有用量區與圓環卡,用量只有設定根頁的「用量」頁。

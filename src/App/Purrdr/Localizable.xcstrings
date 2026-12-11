@@ -24132,6 +24132,28 @@
         }
       }
     },
+    "Tailscale (SSH)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale（SSH）"
+          }
+        }
+      }
+    },
+    "Tailscale (Secure Connection)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale（安全連線）"
+          }
+        }
+      }
+    },
     "Connected through %@" : {
       "extractionState" : "manual",
       "localizations" : {
