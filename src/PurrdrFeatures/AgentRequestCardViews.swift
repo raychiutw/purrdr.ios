@@ -98,8 +98,8 @@ struct PermissionApprovalCard: View {
                 details(permission)
                 if card.isAwaiting {
                     actions(permission)
-                } else if let resolution = card.resolution {
-                    AgentRequestNote(text: ApprovalResolutionText.text(for: resolution), identifier: "approval.resolution")
+                } else if let resolution = card.resolution, let text = ApprovalResolutionText.text(for: resolution) {
+                    AgentRequestNote(text: text, identifier: "approval.resolution")
                 }
             }
         }
@@ -244,12 +244,11 @@ struct PermissionApprovalCard: View {
 }
 
 /// 核准卡結束後的說明文字(`approval.resolution` 的內容;獨立出來讓測試守住每種結果的字)。
-/// 逾時、不再等與無法確認時請使用者看畫面或終端機(不自動重送)。
+/// 逾時、不再等與無法確認時請使用者看畫面或終端機(不自動重送)。已回答的卡片直接收掉、沒有說明(`nil`)。
 package enum ApprovalResolutionText {
-    package static func text(for resolution: AgentRequestResolution) -> String {
+    package static func text(for resolution: AgentRequestResolution) -> String? {
         switch resolution {
-        case .answered: String(localized: "Answered.")
-        case .answeredOnTerminal: String(localized: "Already answered on the host.")
+        case .answered, .answeredOnTerminal: nil
         case .deniedReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent.")
         case .answeredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Answer on the screen below instead.")
