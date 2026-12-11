@@ -67,7 +67,7 @@ final class HostMenuUITests: XCTestCase {
         XCTAssertFalse(app.element("hostServiceUpdate.explanation").exists, "不該出現貼指令的說明頁")
 
         step("維護區(還原筆記,#1264):沒同意過不出現;同意後收在「More Options」,展開才看得到還原") {
-            XCTAssertFalse(app.element("hosts.maintenance").exists, "還沒同意寫入筆記,不該有維護區")
+            XCTAssertFalse(app.buttons["More Options"].firstMatch.exists, "還沒同意寫入筆記,不該有維護區")
             // 在這台主機的 ledger 聊天略過註記並同意,維護區才有東西可還原。
             app.goBackOnePage()
             app.goBackOnePage()
@@ -85,18 +85,12 @@ final class HostMenuUITests: XCTestCase {
             let serviceRow = app.element("hosts.hostService")
             XCTAssertTrue(app.scrollIntoView(serviceRow, search: .down, limit: 12, timeout: 5), "主機頁沒有主機服務列")
             serviceRow.tap()
-            let maintenance = app.element("hosts.maintenance")
+            let maintenance = app.buttons["More Options"].firstMatch
             XCTAssertTrue(app.scrollIntoView(maintenance, search: .down, limit: 14, timeout: 10), "同意後主機服務頁沒有維護區")
             XCTAssertTrue(app.staticTexts["More Options"].exists, "維護區沒有收在「More Options」")
             XCTAssertFalse(app.buttons["settings.youShouldKnow.undo"].exists, "還原不該在展開前就看得到")
-            print("DBGM before \(maintenance.frame) value=\(String(describing: maintenance.value)) type=\(maintenance.elementType.rawValue)")
             maintenance.tap()
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
-            print("DBGM after value=\(String(describing: maintenance.value)) undoExists=\(app.buttons["settings.youShouldKnow.undo"].exists)")
-            print("DBGTREE \(app.debugDescription)")
             let undo = app.buttons["settings.youShouldKnow.undo"]
-            // 先等展開的內容出現再捲:展開動畫中就開始滑,滑動會把這一列在動畫中蓋掉,之後一直找不到。
-            XCTAssertTrue(undo.waitUntilExists(timeout: 5), "展開後沒有還原")
             XCTAssertTrue(app.scrollIntoView(undo, search: .down, limit: 6, timeout: 5), "展開後看不到還原")
         }
     }
