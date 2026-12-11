@@ -457,7 +457,7 @@ final class ConversationUITests: XCTestCase {
         closeQuickLook(reportPreview)
         XCTAssertTrue(reportPreview.waitUntilGone(timeout: 5))
         let pathImage = app.links["/Users/demo/ledger/docs/export-preview.png"].firstMatch
-        XCTAssertTrue(app.revealInConversation(pathImage), "訊息中的圖片路徑不是連結")
+        XCTAssertTrue(app.revealInConversation(pathImage), "訊息中的圖片路徑不是連結(診斷)link=\(pathImage.exists) \(pathImage.frame) visible=\(app.visibleConversationRange(of: app.conversationList)) list=\(app.conversationList.frame) pdf=\(report.frame) hit=\(pathImage.isHittable) kb=\(app.keyboards.count) cover=\(ConversationLayout.coverIdentifiers.map { "\($0):\(app.element($0).exists)" })")
         pathImage.tap()
         XCTAssertTrue(app.element("imageViewer").waitUntilExists(timeout: 10), "點了圖片路徑沒有全螢幕檢視")
         app.element("imageViewer.close").tap()
