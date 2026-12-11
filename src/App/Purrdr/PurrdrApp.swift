@@ -90,6 +90,8 @@ struct PurrdrApp: App {
             if phase == .active { backgroundRetention.didBecomeActive() }
             // 「需要你」通知的唯一驅動點(#589):整體進入前景才訂閱,背景不推進(#492)。
             root.hosts.agentList.needsYou.drive(observing: root.hosts.agentList, isActive: phase == .active)
+            // 聊天列「未看過的動態」:同樣只在前景推進。
+            root.hosts.agentList.chatSeen.drive(observing: root.hosts.agentList, isActive: phase == .active)
             // 即時動態與小工具(#763):同樣只在前景推進;背景由後台推播更新。
             root.liveActivity.drive(isActive: phase == .active)
             // 回前景重讀會員資料(#1194):後台開通中繼等變更不必重新登入;有節流、失敗靜默。

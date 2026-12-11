@@ -49,6 +49,7 @@ enum ProductionEnvironment {
         let relayNotEnabled = RelayNotEnabledReporter()
         return LaunchEnvironment(
             disablesAnimations: false,
+            chatSeenStore: UserDefaultsChatSeenStore(),
             memberSession: session,
             relayNotEnabled: relayNotEnabled,
             partition: partition,

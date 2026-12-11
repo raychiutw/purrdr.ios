@@ -9891,6 +9891,17 @@
         }
       }
     },
+    "New Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新動態"
+          }
+        }
+      }
+    },
     "New Chat" : {
       "extractionState" : "manual",
       "localizations" : {

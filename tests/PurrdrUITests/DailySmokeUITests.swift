@@ -38,6 +38,11 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.reveal(ledger), "沒有看到 Demo 主機的 Agent")
             XCTAssertTrue(ledger.label.contains("Done"), "列沒有狀態文字:\(ledger.label)")
             XCTAssertTrue(ledger.label.contains("On Demo, ledger"), "列的朗讀句沒有主機與 workspace:\(ledger.label)")
+            // 第一次載入既有的動態只當基準(完成的 ledger、一開始就需要你的 weather-app 都不是未看過)。
+            // 否定斷言只在句子格式確定存在時才有意義:有正向案例(下面 notes 句首是 New Activity),這裡先確認句子以 Tab 名稱開頭。
+            // 字重本身無法由 UI 測試讀取,由截圖(PR 證據)與單元層(`ChatSeenTests`、`ChatRowContent.hasUnseenActivity`)證明。
+            XCTAssertTrue(ledger.label.hasPrefix("Tab 1, "), "列的朗讀句格式不對:\(ledger.label)")
+            XCTAssertFalse(ledger.label.contains("New Activity"), "第一次載入時既有的完成不該算未看過:\(ledger.label)")
         }
         step("釘選:長按釘選、左滑取消、左滑釘選、長按取消(#1226)") {
             XCTAssertFalse(app.element("pinned.header").exists, "沒有釘選時不該有已釘選組")
@@ -130,6 +135,10 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(UITestWait.until(timeout: 15) { notes.label.contains("Needs You") }, "notes 沒有變成需要你:\(notes.label)")
             // 預設:需要你的(weather-app、notes〔時間為空〕)在完成(ledger)前面。
             XCTAssertLessThan(weather.frame.minY, ledger.frame.minY, "預設排序:需要你的聊天沒有在完成前面")
+            // 未看過的動態:notes 是在 app 裡才轉成需要你(未看過,朗讀「New Activity」);weather-app 一開始就需要你(基準,不算)。
+            XCTAssertTrue(UITestWait.until(timeout: 10) { notes.label.hasPrefix("New Activity, Tab 1") }, "notes 新變成需要你,朗讀句該有 New Activity:\(notes.label)")
+            XCTAssertTrue(weather.label.hasPrefix("Tab 1, ") && weather.label.contains("Needs You"), "weather-app 朗讀句格式不對:\(weather.label)")
+            XCTAssertFalse(weather.label.contains("New Activity"), "一開始就需要你的 weather-app 不該算未看過:\(weather.label)")
             XCTAssertLessThan(notes.frame.minY, ledger.frame.minY, "預設排序:需要你的聊天沒有在完成前面")
             app.buttons["toolbar.currentHost"].firstMatch.tap()
             let recent = app.buttons["Recent Activity"].firstMatch
@@ -288,6 +297,9 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.reveal(notes), "返回後列表沒有 notes")
             XCTAssertTrue(notes.label.contains("Needs You"), "notes 沒有需要你的狀態:\(notes.label)")
             XCTAssertTrue(notes.label.contains("Just now"), "最新轉變成需要你的 notes 沒有「剛剛」標記:\(notes.label)")
+            // 剛打開過 notes 的聊天:看過了,不再是未看過(Tab 名稱回一般字重)。
+            XCTAssertTrue(notes.label.hasPrefix("Tab 1, "), "notes 朗讀句格式不對(開過後句首不該再有 New Activity):\(notes.label)")
+            XCTAssertFalse(notes.label.contains("New Activity"), "打開過的 notes 不該還是未看過:\(notes.label)")
             XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "spaces.tab.demo/w2:t1").count, 1, "weather-app 在列表中只該出現一次")
         }
         // 接在最後(會改 weather-app 的狀態):從「需要你」段落打開 weather-app,subagent 卡、回答 Bash 權限。

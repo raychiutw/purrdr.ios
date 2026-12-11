@@ -51,6 +51,8 @@ struct LaunchEnvironment {
     }
 
     var disablesAnimations: Bool
+    /// 聊天列「未看過的動態」記錄的存放處:正式存 UserDefaults(本機、不同步),UI 測試在記憶體。
+    var chatSeenStore: any ChatSeenStoring
     var memberSession: MemberSession
     /// 中繼連線發現會員沒開通時的訊號(#980):`AppAssembly` 接到會員 model。
     var relayNotEnabled: RelayNotEnabledReporter
