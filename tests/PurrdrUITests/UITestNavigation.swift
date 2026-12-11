@@ -259,7 +259,15 @@ extension XCUIApplication {
         row.tap()
         // 欄位出現時還在展開動畫裡(實測第一次點到時只有 114×8、位置也不對,點下去沒有拿到焦點,`typeText` 失敗):
         // 等位置與大小停下來才回傳,呼叫端接著點欄位。
-        XCTAssertTrue(textFields["guide.field.pairAddress"].waitUntilExistsAndSettled(timeout: 5), "「Enter It Manually」沒有展開", file: file, line: line)
+        let field = textFields["guide.field.pairAddress"]
+        XCTAssertTrue(field.waitUntilExists(timeout: 5), "「Enter It Manually」沒有展開", file: file, line: line)
+        // 展開後 app 還會再捲一次,把欄位捲到面板上緣之上(`onChange(of: manualExpanded)` 延後 350ms 才捲):
+        // 展開動畫停下來時那一捲還沒開始(實測欄位 y 628 → 519 → 461),此時點欄位會點在移動中的位置、沒有拿到焦點。
+        // 以「欄位已在面板玻璃上緣之上」當完成條件(不是等一段時間),之後再等位置停下。
+        if panel.exists {
+            XCTAssertTrue(field.wait(timeout: 5) { $0.frame.maxY <= panel.frame.minY - glassInset }, "欄位沒有捲到底部面板上方:\(field.frame) \(panel.frame)", file: file, line: line)
+        }
+        field.waitUntilFrameStops()
     }
 
     /// 帳號頁／設定頁等 sheet 是 lazy List:捲到元素出現。

@@ -89,7 +89,11 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(maintenance, search: .down, limit: 14, timeout: 10), "同意後主機服務頁沒有維護區")
             XCTAssertTrue(app.staticTexts["More Options"].exists, "維護區沒有收在「More Options」")
             XCTAssertFalse(app.buttons["settings.youShouldKnow.undo"].exists, "還原不該在展開前就看得到")
+            print("DBGM before \(maintenance.frame) value=\(String(describing: maintenance.value)) type=\(maintenance.elementType.rawValue)")
             maintenance.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            print("DBGM after value=\(String(describing: maintenance.value)) undoExists=\(app.buttons["settings.youShouldKnow.undo"].exists)")
+            print("DBGTREE \(app.debugDescription)")
             let undo = app.buttons["settings.youShouldKnow.undo"]
             XCTAssertTrue(app.scrollIntoView(undo, search: .down, limit: 6, timeout: 5), "展開後看不到還原")
         }
