@@ -92,6 +92,9 @@ public struct HostScreens {
         }
         editor.relayActivation = targetsCurrent ? editing.flatMap { makeRelayActivation(for: $0) } : nil
         editor.attachTraffic(hosts.trafficProvider)
+        editor.attachTokenRetirement { [weak hosts] single, secret, token in
+            hosts?.retireReplacedToken(of: single, secret: secret, token: token)
+        }
         return editor
     }
 

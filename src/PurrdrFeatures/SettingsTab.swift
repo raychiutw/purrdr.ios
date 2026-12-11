@@ -447,6 +447,9 @@ private struct SettingsRootView: View {
                     AccountCardRow(member: member, hasPlus: hasPlus, flow: flow)
                 }
                 Section {
+                    if hosts.hasUnrevokedRemovedHost {
+                        unrevokedRemovedHostNotice
+                    }
                     if hosts.settingsHostSelections.isEmpty {
                         noHostsState
                     }
@@ -503,6 +506,18 @@ private struct SettingsRootView: View {
         }
         .appGroupedList()
         .accessibilityIdentifier("settings.root")
+    }
+
+    /// 刪掉主機時沒能通知它撤銷這支裝置:一次性提示,按「知道了」就不再出現。
+    private var unrevokedRemovedHostNotice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("A removed host couldn’t be told to forget this device. You can remove this device from that host yourself.")
+                .font(.subheadline)
+                .accessibilityIdentifier("hosts.unrevokedNotice")
+            Button("OK") { hosts.dismissUnrevokedRemovedHostNotice() }
+                .listAction()
+                .accessibilityIdentifier("hosts.unrevokedNotice.dismiss")
+        }
     }
 
     /// 沒有主機時主機區的空狀態:說明與一顆「新增主機」主要按鈕。

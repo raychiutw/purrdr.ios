@@ -153,6 +153,11 @@ package final class HostConnectionFlow {
     @ObservationIgnored package var traffic: ((UUID) -> TrafficRecording)?
     private var recorder: TrafficRecording? { traffic?(hostID) }
 
+    /// 這組連線方式被換掉(種類或位址不同了)時,舊權杖要請主機撤銷(spec #1260 收尾):
+    /// 參數是「那一組當成目前使用」的單組設定、當時的祕密(SSH 組要用它開臨時橋接)與權杖。不等待、失敗不擋存檔。
+    /// 沒設定時只有 HTTPS 組直接請主機撤銷(舊行為)。
+    @ObservationIgnored package var retireToken: (@MainActor (HostConfiguration, HostSecret?, String) -> Void)?
+
     private func metered(_ channel: any HostChannel) -> any HostChannel {
         (channel as? SSHHostChannel)?.attachTraffic(recorder)
         return channel
@@ -502,6 +507,8 @@ package final class HostConnectionFlow {
     /// 祕密先寫(寫不進 Keychain 就什麼都不存),再存主機設定;不再需要的祕密刪掉。
     package func save(_ draft: HostConnectionDraft?) -> HostConfiguration? {
         guard canSave(draft), let tested else { return nil }
+        // 替換連線方式時舊組要用的祕密:先讀出來,後面可能刪掉共用的祕密。
+        let oldSecret = (try? credentials.secrets.secret(for: hostID)) ?? nil
         if case .https(let address, let pairingCode) = tested.draft.connection {
             // 新增一組:位址跟這台主機現有的 HTTPS 連線重複就擋下(兩組一樣的連線沒有意義)。
             if isAdding, existing?.connections.contains(where: { $0.connection.hostService == address }) == true {
@@ -512,7 +519,7 @@ package final class HostConnectionFlow {
             let host = composed(
                 name: tested.draft.name, connection: .https(address), operatingSystem: nil,
                 identityPin: testedIdentity ?? identityPin(for: address))
-            return saveHostService(host, pairingCode: pairingCode)
+            return saveHostService(host, pairingCode: pairingCode, oldSecret: oldSecret)
         }
         guard case .ssh(let ssh) = tested.draft.connection else { return nil }
         let host = composed(name: tested.draft.name, connection: ssh.connection, operatingSystem: tested.operatingSystem, identityPin: nil)
@@ -534,7 +541,7 @@ package final class HostConnectionFlow {
         }
         do {
             try store.save(host)
-            retireHostServiceToken(afterSavingAs: host)
+            retireReplacedToken(afterSavingAs: host, oldSecret: oldSecret)
             return host
         } catch {
             // 新主機沒存成：不要留下沒有主機的祕密。
@@ -545,7 +552,7 @@ package final class HostConnectionFlow {
     }
 
     /// HTTPS 主機：新配對的權杖先寫(寫不進 Keychain 就什麼都不存),再存主機設定;SSH 的祕密不再需要，刪掉。
-    private func saveHostService(_ host: HostConfiguration, pairingCode: String?) -> HostConfiguration? {
+    private func saveHostService(_ host: HostConfiguration, pairingCode: String?, oldSecret: HostSecret?) -> HostConfiguration? {
         let newToken = pairingCode == nil ? nil : pairing?.device.deviceToken
         let slot = entryID
         let previousToken = try? hostService.tokens.deviceToken(for: host.id, connection: slot)
@@ -568,23 +575,46 @@ package final class HostConnectionFlow {
             return nil
         }
         if newToken != nil { pairing?.isSaved = true }
-        // 重新配對換了權杖：舊的請主機撤銷。
-        if let newToken, let previousToken, previousToken != newToken, let existing, !existing.needsReconfirmation, let previousAddress = existingEntry?.connection.hostService {
-            hostService.revokeWithoutWaiting(previousToken, at: previousAddress)
-        }
+        // 重新配對換了權杖(含 SSH 橋接或中繼組改成 HTTPS):舊的請主機撤銷。
+        if let newToken, let previousToken, previousToken != newToken { retire(token: previousToken, secret: oldSecret) }
         return host
     }
 
-    /// 編輯時把那組從 HTTPS 改成 SSH:它在這組 Keychain 鍵上的裝置權杖不再有用,刪掉並(位址可信時)請主機撤銷。
+    /// 編輯時換掉了那組連線方式(種類或位址不同,例如 HTTPS 改 SSH、SSH 改 HTTPS 或換了 SSH 主機):
+    /// 它在這組 Keychain 鍵上的裝置權杖不再有用,刪掉並(位址可信時)請主機撤銷。
     private struct DuplicateConnectionAddress: Error {}
 
-    private func retireHostServiceToken(afterSavingAs host: HostConfiguration) {
-        guard !isAdding, let existing, let entry = existingEntry, let address = entry.connection.hostService,
-            host.connections.first(where: { $0.id == entryID })?.connection.hostService == nil,
+    private func retireReplacedToken(afterSavingAs host: HostConfiguration, oldSecret: HostSecret?) {
+        guard !isAdding, let existing, let entry = existingEntry,
+            let new = host.connections.first(where: { $0.id == entryID })?.connection,
+            !Self.tokenSurvives(from: entry.connection, to: new, previousHTTPS: existing.previousConnection(.https)),
             let token = try? hostService.tokens.deviceToken(for: existing.id, connection: entryID)
         else { return }
         try? hostService.tokens.setDeviceToken(nil, for: existing.id, connection: entryID)
-        if !existing.needsReconfirmation { hostService.revokeWithoutWaiting(token, at: address) }
+        retire(token: token, secret: oldSecret)
+    }
+
+    /// 舊那組的權杖還能用在新的連線方式上嗎:同一個 HTTPS 位址、同一台 SSH 主機(位址與埠)、換成中繼(中繼用同一把 HTTPS 權杖)。
+    private static func tokenSurvives(
+        from old: HostConfiguration.Connection, to new: HostConfiguration.Connection, previousHTTPS: HostConfiguration.Connection?
+    ) -> Bool {
+        if case .relay = new { return true }
+        if let oldAddress = old.hostService, let newAddress = new.hostService { return oldAddress == newAddress }
+        if case .relay = old, let newAddress = new.hostService { return previousHTTPS?.hostService == newAddress }
+        if let oldSSH = old.ssh, let newSSH = new.ssh {
+            return oldSSH.endpoint.host == newSSH.endpoint.host && oldSSH.endpoint.port == newSSH.endpoint.port
+        }
+        return false
+    }
+
+    /// 請主機撤銷被換掉那組的權杖:有接點(HostsModel 接上)就交給它(失敗會標出可能留有裝置),沒有就只有 HTTPS 組直接撤銷。
+    private func retire(token: String, secret: HostSecret?) {
+        guard let existing, !existing.needsReconfirmation, let entry = existingEntry else { return }
+        if let retireToken {
+            retireToken(existing.selectingConnection(entry.id), secret, token)
+        } else if let address = entry.connection.hostService {
+            hostService.revokeWithoutWaiting(token, at: address)
+        }
     }
 
     /// 存檔後的主機裡,作用那組以外還有沒有 OpenSSH 的連線(它的密碼或私鑰存在主機共用的那份祕密裡)。

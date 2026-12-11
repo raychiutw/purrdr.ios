@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A removed host couldn’t be told to forget this device. You can remove this device from that host yourself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一台已移除的主機沒能收到「忘記這支裝置」的通知。你可以自己到那台主機上移除這支裝置。"
+          }
+        }
+      }
+    },
     "Backup in Use · %@" : {
       "extractionState" : "manual",
       "localizations" : {

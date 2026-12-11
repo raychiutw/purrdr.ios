@@ -266,6 +266,13 @@ public final class HostEditorModel {
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
     }
+    /// 接上舊組權杖的撤銷(spec #1260 收尾):替換連線方式時舊權杖請主機撤銷,失敗由 `HostsModel` 標出可能留有的裝置。
+    package func attachTokenRetirement(_ retire: @escaping @MainActor (HostConfiguration, HostSecret?, String) -> Void) {
+        flow.retireToken = retire
+    }
+
+    /// 測試用:是否已接上舊組權杖的撤銷。
+    package var hasTokenRetirement: Bool { flow.retireToken != nil }
     private let originalIcon: HostIcon
     /// 儲存後套用圖示(主機 id 存好才知道)。
     private let saveIcon: @MainActor (HostIcon, UUID) -> Void
