@@ -49,6 +49,23 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertTrue(working.waitUntilGone(timeout: 5), "停下後指示沒有消失")
     }
 
+    /// 聊天用量面板的「開啟用量讀取」(#1267):Antigravity 還沒開用量讀取時,按它收掉面板、切到設定 tab,推入該主機的 Agent 頁(返回回到主機頁)。
+    /// 規則的單元測試是 `TopNavigationModel.openAgentSettings`;這裡守畫面真的接上。
+    @MainActor
+    func testUsagePanelOpensAgentSettingsWhenReadingIsOff() {
+        let host = "5EED0000-0000-4000-8000-000000000001"
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w4:p1", host: host, flags: [.seedHost, .demoAntigravity])
+        app.buttons["conversation.usage"].firstMatch.tap()
+        XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
+        let open = app.buttons["usage.sheet.openAgents"]
+        XCTAssertTrue(app.scrollIntoView(open, search: .down, limit: 8, timeout: 10), "面板沒有「Turn On Usage Reading」")
+        open.tap()
+        XCTAssertTrue(app.element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有推入該主機的 Agent 頁")
+        XCTAssertTrue(app.element("conversation.panel").waitUntilGone(timeout: 5), "面板沒有收掉")
+        app.goBackOnePage()
+        XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "返回沒有回到主機頁")
+    }
+
     /// 聊天面板的方案用量(#743):和主機頁同一個圓環卡(5 小時、7 天各一張,順序固定),XXXL 字級不超出螢幕;
     /// Context 也是圓環卡(#873)。資料來自 Demo 主機的 Codex。
     @MainActor

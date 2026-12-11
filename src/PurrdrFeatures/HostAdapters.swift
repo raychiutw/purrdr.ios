@@ -128,6 +128,8 @@ struct HostAdapterEnvironment {
     var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID) -> Void = { _, _ in }
     /// 刪除中繼主機後,後台配對撤銷的結果(#1216):寫診斷事件用;參數是主機 id 與固定代碼。
     var relayRemovalReport: @MainActor (UUID, RelayRemovalOutcome) -> Void = { _, _ in }
+    /// 刪除主機時請主機撤銷這支裝置的權杖失敗:讓設定的主機清單提示一次(只給主機 id)。
+    var removalRevocationFailed: @MainActor (UUID) -> Void = { _ in }
     /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
     var eventContext: @MainActor (_ host: String, _ transport: RelayTransportKind) -> RelayDiagnosticsContext? = { _, _ in nil }
 }
@@ -763,16 +765,21 @@ final class HTTPSHostAdapter: HostAdapter {
         let host = removal.configuration
         let pairing = environment.hostService.pairing
         let recorder = environment.traffic.recorder(for: host.id)
+        let failed = environment.removalRevocationFailed
+        let hostID = host.id
         guard let pushService = environment.pushService, pushService.store.keyHash(forHost: host.id.uuidString) != nil,
             let connection = environment.hostService.makeConnection(address, { deviceToken }) as? HTTPSHostConnection
         else {
-            environment.hostService.revokeWithoutWaiting(deviceToken, at: address, traffic: recorder)
+            let task = environment.hostService.revokeWithoutWaiting(deviceToken, at: address, traffic: recorder)
+            Task { @MainActor in if await task.value == false { failed(hostID) } }
             return nil
         }
         connection.attachTraffic(recorder)
         pushService.forget(hostID: host.id.uuidString, installer: pushService.hostServiceInstaller(connection: connection)) {
             await connection.disconnect()
-            try? await pairing.revoke(address: address, deviceToken: deviceToken, traffic: recorder)
+            do { try await pairing.revoke(address: address, deviceToken: deviceToken, traffic: recorder) } catch {
+                await MainActor.run { failed(hostID) }
+            }
         }
         return nil
     }

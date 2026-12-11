@@ -52,3 +52,8 @@
 - **撤銷範圍補齊**:刪除連線方式與刪除主機時,非目前使用的 HTTPS(不等待撤銷)、SSH 橋接(臨時橋接連線送 `device.revoke_self`)與中繼(`RelayRemovalCleanup`,不動推播配對)的權杖都請主機撤銷;失敗只記診斷、不擋刪除。取代 P13 紀錄「權杖與刪除的限制」。
 - 自動備援開關(預設關、只存這支裝置、不同步、不進分享連結)與「備援到中繼」的同意(`allowsRelayFailover`)只有狀態與說明,引擎在 P15。新增連線方式不提供中繼、編輯非目前使用那組也不提供中繼啟用(中繼啟用是取代目前使用那組)。
 - **已知限制**:SSH 的祕密(密碼或私鑰)在主機層級只存一份,同一台主機多組 SSH 連線共用它。
+
+## 實作紀錄(spec #1260 收尾,2026-12-11)
+
+- **替換連線方式時撤銷舊權杖**:編輯單組連線時,那組的種類或位址換了(HTTPS 改 SSH、SSH 改 HTTPS、換了 SSH 主機〔位址或埠〕),舊權杖本機刪掉並請主機撤銷(`HostConnectionFlow.retireToken`,由 `HostsModel.retireReplacedToken` 接上:HTTPS 直接撤銷、SSH 橋接與中繼走各自 adapter 的 `revokeDeviceToken`)。失敗不擋存檔,記入 `possibleOrphanDevices`(只在本次執行)。換成中繼、同位址、同一台 SSH 主機時權杖照用不撤銷。
+- **刪除整台主機撤銷失敗**:`HostsModel.unrevokedRemovedHostCount` 加診斷一行(只有主機 id);設定根頁主機區顯示一次白話提示,按「OK」關閉即清除。只在本次執行期間記著(沒有跨重啟保存,取捨:避免常駐噪音與多一份儲存)。

@@ -337,6 +337,7 @@ public final class HostsModel {
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
             recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) },
             relayRemovalReport: { [weak self] id, outcome in self?.recordRelayRemoval(outcome, for: id) },
+            removalRevocationFailed: { [weak self] id in self?.recordUnrevokedRemovedHost(id) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
             })
@@ -1094,7 +1095,8 @@ public final class HostsModel {
             try? hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id)
         }
         for other in otherTokens {
-            _ = connectionTokenRevoker?(other.entry, other.token) ?? adapter(for: other.entry).revokeDeviceToken(of: other.entry, secret: secret, deviceToken: other.token)
+            let task = connectionTokenRevoker?(other.entry, other.token) ?? adapter(for: other.entry).revokeDeviceToken(of: other.entry, secret: secret, deviceToken: other.token)
+            if let task { Task { if await task.value == false { recordUnrevokedRemovedHost(id) } } }
         }
         // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572);其餘由該連線方式的 adapter 收尾。
         if cleansUpHost, let removed, !removed.needsReconfirmation {
@@ -1137,6 +1139,27 @@ public final class HostsModel {
 
     /// 使用者在那台主機的已配對裝置撤銷了任何一筆:提示的使命完成。
     public func acknowledgePossibleOrphan(on id: UUID) { possibleOrphanDevices.remove(id) }
+
+    /// 整台主機被刪掉時沒能請主機撤銷這支裝置的權杖(離線、連不上)的次數:主機上可能還留著這支裝置的配對。
+    /// 設定的主機清單顯示一次白話提示,使用者關閉就清掉;只在這次執行期間記著(診斷紀錄另留一行,不含名稱與位址)。
+    public private(set) var unrevokedRemovedHostCount = 0
+
+    public var hasUnrevokedRemovedHost: Bool { unrevokedRemovedHostCount > 0 }
+
+    public func dismissUnrevokedRemovedHostNotice() { unrevokedRemovedHostCount = 0 }
+
+    package func recordUnrevokedRemovedHost(_ id: UUID) {
+        unrevokedRemovedHostCount += 1
+        diagnostics.error("Device token revoke failed on removing host \(id)")
+    }
+
+    /// 編輯時某一組連線方式被換掉(HTTPS 改 SSH、換主機位址…):舊權杖不等待地請主機撤銷,
+    /// 失敗只標出這台主機「已配對裝置」可能多一筆沒人用的(不擋存檔)。`single` 是舊那組當成目前使用的單組設定。
+    package func retireReplacedToken(of single: HostConfiguration, secret: HostSecret?, token: String) {
+        let id = single.id
+        let task = connectionTokenRevoker?(single, token) ?? adapter(for: single).revokeDeviceToken(of: single, secret: secret, deviceToken: token)
+        if let task { Task { if await task.value == false { possibleOrphanDevices.insert(id) } } }
+    }
 
     /// 加為連線方式被身分驗證擋下時的警告;使用者看過後清掉。
     public private(set) var blockedMerge: BlockedHostMerge?

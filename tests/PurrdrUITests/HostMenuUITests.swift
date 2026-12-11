@@ -4,6 +4,7 @@ import XCTest
 /// 低頻的收進各子頁(設定最多 3 層);帳號與設定裡沒有主機通知;沒登入帳號時通知與主機同步顯示「需要登入帳號」。
 final class HostMenuUITests: XCTestCase {
     static let xxxl = "UICTContentSizeCategoryXXXL"
+    static let seededHost = "5EED0000-0000-4000-8000-000000000001"
 
     override func setUp() {
         continueAfterFailure = false
@@ -64,6 +65,34 @@ final class HostMenuUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hosts.update.")).firstMatch.exists, "SSH 主機不該叫人貼指令更新")
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hostServiceUpdate.command.")).firstMatch.exists, "不該出現貼指令的說明")
         XCTAssertFalse(app.element("hostServiceUpdate.explanation").exists, "不該出現貼指令的說明頁")
+
+        step("維護區(還原筆記,#1264):沒同意過不出現;同意後收在「More Options」,展開才看得到還原") {
+            XCTAssertFalse(app.element("hosts.maintenance").exists, "還沒同意寫入筆記,不該有維護區")
+            // 在這台主機的 ledger 聊天略過註記並同意,維護區才有東西可還原。
+            app.goBackOnePage()
+            app.goBackOnePage()
+            app.openTab(.chats)
+            app.openConversation(paneID: "w1:p1", host: Self.seededHost)
+            let note = app.element("youShouldKnow.note")
+            XCTAssertTrue(note.waitUntilExists(timeout: 15), "ledger 沒有註記")
+            app.buttons["youShouldKnow.dismiss"].tap()
+            let allow = app.alerts.firstMatch.buttons["Allow"].firstMatch
+            XCTAssertTrue(allow.waitUntilExists(timeout: 5), "略過註記沒有詢問同意")
+            allow.tap()
+            XCTAssertTrue(note.waitUntilGone(timeout: 10), "略過後註記沒有消失")
+            app.goBackOnePage()
+            app.openHostDetail()
+            let serviceRow = app.element("hosts.hostService")
+            XCTAssertTrue(app.scrollIntoView(serviceRow, search: .down, limit: 12, timeout: 5), "主機頁沒有主機服務列")
+            serviceRow.tap()
+            let maintenance = app.element("hosts.maintenance")
+            XCTAssertTrue(app.scrollIntoView(maintenance, search: .down, limit: 14, timeout: 10), "同意後主機服務頁沒有維護區")
+            XCTAssertTrue(app.staticTexts["More Options"].exists, "維護區沒有收在「More Options」")
+            XCTAssertFalse(app.buttons["settings.youShouldKnow.undo"].exists, "還原不該在展開前就看得到")
+            maintenance.tap()
+            let undo = app.buttons["settings.youShouldKnow.undo"]
+            XCTAssertTrue(app.scrollIntoView(undo, search: .down, limit: 6, timeout: 5), "展開後看不到還原")
+        }
     }
 
     /// 通知與 Agent 的開關在首頁就能切換:開通知(先確認安裝)、展開種類、傳測試通知;關掉 Codex 後用量區不再列它。
