@@ -34,20 +34,75 @@ struct AgentRequestBoardTests {
         #expect(board.cards.first { $0.id == "old" }?.resolution == .gone)
     }
 
-    @Test("被 TUI 先答:同一張卡更新成已在電腦上回答,不再等待", arguments: [
-        (HostServiceProtocol.AgentRequestOutcome.answeredOnTerminal, AgentRequestResolution.answeredOnTerminal),
-        (.answered, .answered),
+    @Test("被 TUI 先答或自己答完:卡片立刻從對話收掉,但仍記得這個識別碼", arguments: [
+        HostServiceProtocol.AgentRequestOutcome.answeredOnTerminal,
+        .answered,
     ])
-    func closedUpdatesTheSameCard(outcome: HostServiceProtocol.AgentRequestOutcome, expected: AgentRequestResolution) {
+    func answeredCardIsDismissedButRemembered(outcome: HostServiceProtocol.AgentRequestOutcome) {
         var board = AgentRequestBoard()
         board.apply(.opened(Self.permission("a")))
 
         board.apply(.closed(id: "a", outcome: outcome))
 
+        #expect(board.card(forPane: "w1:p6") == nil)
         #expect(board.cards.count == 1)
+        #expect(!board.suppressesScreenPrompt(paneID: "w1:p6"))
+    }
+
+    @Test("沒生效或沒送到的結果:卡片留著說明", arguments: [
+        HostServiceProtocol.AgentRequestOutcome.timedOut, .gone, .unconfirmed,
+    ])
+    func unresolvedOutcomesStayVisible(outcome: HostServiceProtocol.AgentRequestOutcome) {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+
+        board.apply(.closed(id: "a", outcome: outcome))
+
         #expect(board.card(forPane: "w1:p6")?.id == "a")
-        #expect(board.card(forPane: "w1:p6")?.resolution == expected)
         #expect(board.card(forPane: "w1:p6")?.isAwaiting == false)
+    }
+
+    @Test("理由沒送到、別處先答:自己答完(markResolved)後卡片留著")
+    func markedResultsStayVisible() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.markResolved("a", as: .deniedReasonNotDelivered)
+        #expect(board.card(forPane: "w1:p6")?.resolution == .deniedReasonNotDelivered)
+
+        board.apply(.opened(Self.permission("b", pane: "w2:p1")))
+        board.markResolved("b", as: .answeredElsewhere(actual: []))
+        #expect(board.card(forPane: "w2:p1")?.id == "b")
+    }
+
+    @Test("自己答完收掉的卡:重複或同義的晚到通知(已回答、電腦上答了、不再等)與重送的清單不讓它重新出現")
+    func answeredCardStaysGoneOnDuplicateEvents() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.markAnswered("a")
+        #expect(board.card(forPane: "w1:p6") == nil)
+
+        board.apply(.closed(id: "a", outcome: .answered))
+        board.apply(.closed(id: "a", outcome: .answeredOnTerminal))
+        board.apply(.closed(id: "a", outcome: .gone))
+        board.apply(.opened(Self.permission("a")))
+        board.apply(.snapshot([Self.permission("a")]))
+
+        #expect(board.card(forPane: "w1:p6") == nil)
+        #expect(board.cards.count == 1)
+    }
+
+    @Test("自己答完後主機卻說逾時或無法確認:答案可能沒生效,卡片升級成要顯示的結果", arguments: [
+        (HostServiceProtocol.AgentRequestOutcome.timedOut, AgentRequestResolution.timedOut),
+        (.unconfirmed, .unconfirmed),
+    ])
+    func answeredThenTimedOutResurfaces(outcome: HostServiceProtocol.AgentRequestOutcome, expected: AgentRequestResolution) {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.markAnswered("a")
+
+        board.apply(.closed(id: "a", outcome: outcome))
+
+        #expect(board.card(forPane: "w1:p6")?.resolution == expected)
     }
 
     @Test("逾時、Agent 不再等、無法確認:退回看畫面;已回答的不退回", arguments: [
@@ -64,7 +119,7 @@ struct AgentRequestBoardTests {
 
         board.apply(.closed(id: "a", outcome: outcome))
 
-        #expect(board.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == expected)
+        #expect(board.cards.first { $0.id == "a" }?.resolution?.fallsBackToScreen == expected)
     }
 
     @Test("卡片還在等時蓋掉畫面讀出的核准提示;結束後(逾時)讓畫面接手")
@@ -89,13 +144,14 @@ struct AgentRequestBoardTests {
         #expect(board.card(forPane: "w1:p6")?.isAwaiting == true)
     }
 
-    @Test("自己答了就標已回答;收掉後卡片不見")
+    @Test("自己答了就標已回答並收掉;之後移除記錄也不留卡")
     func markAnsweredThenDismiss() {
         var board = AgentRequestBoard()
         board.apply(.opened(Self.permission("a")))
 
         board.markAnswered("a")
-        #expect(board.card(forPane: "w1:p6")?.resolution == .answered)
+        #expect(board.cards.first?.resolution == .answered)
+        #expect(board.card(forPane: "w1:p6") == nil)
 
         board.dismiss("a")
         #expect(board.card(forPane: "w1:p6") == nil)

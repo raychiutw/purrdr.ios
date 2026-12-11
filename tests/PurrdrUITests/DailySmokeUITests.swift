@@ -330,9 +330,12 @@ final class DailySmokeUITests: XCTestCase {
             text.typeEnglish("use rg instead")
             app.element("composer.send").tap()
             XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilGone(timeout: 10), "送出後說明還在")
-            let resolution = app.element("approval.resolution")
-            XCTAssertTrue(resolution.waitUntilExists(timeout: 10), "沒有顯示已回答")
-            XCTAssertEqual(resolution.label, "Answered.", "核准後的說明不對:\(resolution.label)")
+            // 回答後核准卡立刻收掉(沒有「已回答」結果樣式),只在對話裡留一行所選的內容。
+            XCTAssertTrue(card.waitUntilGone(timeout: 10), "回答後核准卡還在")
+            XCTAssertFalse(app.element("approval.resolution").exists, "回答後不該再有結果樣式")
+            XCTAssertFalse(allow.exists || app.element("approval.deny").exists, "回答後選項按鈕應該收掉")
+            XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "對話裡沒有留下選了什麼")
+            XCTAssertTrue(app.element("prompt.answered").label.contains("use rg instead"), "回音沒有帶出拒絕理由:\(app.element("prompt.answered").label)")
         }
     }
 
