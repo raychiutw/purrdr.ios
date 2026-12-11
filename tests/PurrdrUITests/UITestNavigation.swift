@@ -257,7 +257,9 @@ extension XCUIApplication {
         }
         XCTAssertFalse(panel.exists && row.frame.maxY > panel.frame.minY - glassInset, "「Enter It Manually」被底部面板蓋住:\(row.frame) \(panel.frame)", file: file, line: line)
         row.tap()
-        XCTAssertTrue(textFields["guide.field.pairAddress"].waitUntilExists(timeout: 5), "「Enter It Manually」沒有展開", file: file, line: line)
+        // 欄位出現時還在展開動畫裡(實測第一次點到時只有 114×8、位置也不對,點下去沒有拿到焦點,`typeText` 失敗):
+        // 等位置與大小停下來才回傳,呼叫端接著點欄位。
+        XCTAssertTrue(textFields["guide.field.pairAddress"].waitUntilExistsAndSettled(timeout: 5), "「Enter It Manually」沒有展開", file: file, line: line)
     }
 
     /// 帳號頁／設定頁等 sheet 是 lazy List:捲到元素出現。
