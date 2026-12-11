@@ -255,6 +255,13 @@ extension XCUIApplication {
     /// 從帳號頁(或它的子頁)一層層返回到設定根頁(#852:帳號頁是設定 tab 堆疊裡的一頁,沒有 X)並等它消失。
     @MainActor
     func closeAccountSheet(file: StaticString = #filePath, line: UInt = #line) {
+        // 沒登入時帳號卡開的是登入／加入 sheet(#1263),不是推入的帳號頁:先按左上關閉鈕收掉它
+        // (sheet 蓋住設定根頁時 hosts.add 仍在階層裡,不收掉的話 openSettingsTab 看不出來)。
+        let cancel = buttons["member.signIn.cancel"].firstMatch
+        if cancel.exists || element("account.signedOut").exists {
+            XCTAssertTrue(cancel.waitUntilExists(timeout: 5), "登入／加入 sheet 沒有關閉鈕", file: file, line: line)
+            cancel.tap()
+        }
         openSettingsTab(file: file, line: line)
         XCTAssertTrue(
             UITestWait.until(timeout: 5) { !self.element("sheet.account").exists && !self.element("account.signedOut").exists },
