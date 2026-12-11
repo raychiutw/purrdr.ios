@@ -25,7 +25,16 @@ public final class AgentRequestsModel {
         case failed
     }
 
+    /// 回答成功後留在對話裡的「你選了什麼」(每個 Pane 一則,只在這支裝置本機)。選項卡本身已收掉,
+    /// 這一則照 `AnsweredCardAnchor` 的規則(Agent 寫出新文字、或只有工具步驟但過了保留時間)收起,
+    /// 所以主機的對話紀錄帶出同樣內容時不會重複顯示。
+    public struct AnswerEcho: Equatable, Sendable {
+        public var prompt: AnsweredPrompt
+        package var anchor: AnsweredCardAnchor
+    }
+
     public private(set) var board = AgentRequestBoard()
+    public private(set) var answerEchoes: [String: AnswerEcho] = [:]
     public private(set) var features: [String]?
     public private(set) var isReadOnly = false
     public private(set) var isOnline = true
@@ -36,6 +45,9 @@ public final class AgentRequestsModel {
     @ObservationIgnored private let draftStore: (any QuestionDraftStoring)?
     @ObservationIgnored private var cardModels: [String: QuestionCardModel] = [:]
     @ObservationIgnored private var isRunning = false
+    /// 各 Pane 的聊天回報「現在對話最後一列」的方式(回音的錨點);聊天出現時註冊。
+    @ObservationIgnored package var lastEntryIDProviders: [String: @MainActor () -> String?] = [:]
+    @ObservationIgnored package var now: @MainActor () -> Date = { Date() }
 
     /// 有接草稿存放(正式組合要有:app 重開後提問草稿還在)。
     package var hasDraftStore: Bool { draftStore != nil }
@@ -181,6 +193,57 @@ public final class AgentRequestsModel {
     /// 提示更新主機服務時附的連結:只在提示出現時才有(`showsDenyReasonUpdateHint`),沒有主機頁就是 `nil`。
     package var denyReasonUpdateLink: URL? { showsDenyReasonUpdateHint ? hostSettingsURL : nil }
 
+    /// 這個 Pane 回答後留在對話裡的回音。
+    public func answerEcho(forPane paneID: String) -> AnswerEcho? { answerEchoes[paneID] }
+
+    /// 依對話目前的列決定回音要不要收起。
+    package func refreshAnswerEcho(forPane paneID: String, rows: [AnsweredCardAnchor.Row]) {
+        guard let echo = answerEchoes[paneID], !echo.anchor.isShowing(rows: rows, at: now()) else { return }
+        answerEchoes[paneID] = nil
+    }
+
+    private func recordEcho(_ prompt: AnsweredPrompt, forPane paneID: String) {
+        let anchor = AnsweredCardAnchor(lastEntryID: lastEntryIDProviders[paneID]?(), sentAt: now())
+        answerEchoes[paneID] = AnswerEcho(prompt: prompt, anchor: anchor)
+    }
+
+    /// 回音的長度上限(指令與理由截到這個字數)。
+    private static let echoLimit = 80
+
+    private static func oneLine(_ text: String) -> String {
+        let flat = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return flat.count > echoLimit ? String(flat.prefix(echoLimit)) + "…" : flat
+    }
+
+    package static func permissionEcho(_ permission: HostServiceProtocol.PermissionContent, choice: PermissionChoice) -> AnsweredPrompt {
+        let summary = oneLine(ApprovalText.preview(toolName: permission.toolName, toolInputJSON: permission.toolInputJson))
+        let subject = summary.isEmpty ? permission.toolName : "\(permission.toolName)：\(summary)"
+        let text: String
+        switch choice {
+        case .allowOnce: text = String(localized: "Allowed once")
+        case .deny: text = String(localized: "Denied")
+        // 機密偵測已在送出前擋下,走到這裡的理由是可以顯示的。
+        case .denyWithReason(let reason): text = String(localized: "Denied: \(oneLine(reason))")
+        case .option: text = String(localized: "Allowed and remembered")
+        }
+        return AnsweredPrompt(question: subject, choice: text)
+    }
+
+    package static func questionEcho(_ content: HostServiceProtocol.QuestionContent, answers: [HostServiceProtocol.QuestionAnswerItem]) -> AnsweredPrompt? {
+        var lines: [(question: String, answer: String)] = []
+        for (index, question) in content.questions.enumerated() {
+            guard index < answers.count else { break }
+            let item = answers[index]
+            var parts = item.selected ?? []
+            if let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty { parts.append(text) }
+            guard !parts.isEmpty else { continue }
+            lines.append((question.header ?? question.question, ListFormatter.localizedString(byJoining: parts)))
+        }
+        guard !lines.isEmpty else { return nil }
+        if lines.count == 1 { return AnsweredPrompt(question: lines[0].question, choice: lines[0].answer) }
+        return AnsweredPrompt(question: nil, choice: lines.map { "\($0.question)：\($0.answer)" }.joined(separator: "\n"))
+    }
+
     public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
         guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
         let current = availability
@@ -206,6 +269,9 @@ public final class AgentRequestsModel {
                 return .sentReasonNotDelivered
             }
             board.markAnswered(card.id)
+            if let permission = card.request.permission {
+                recordEcho(Self.permissionEcho(permission, choice: choice), forPane: card.request.paneId)
+            }
             return .sent
         } catch AgentRequestError.gone {
             board.apply(.closed(id: card.id, outcome: .gone))
@@ -249,6 +315,9 @@ public final class AgentRequestsModel {
             switch result.outcome {
             case .adopted:
                 board.markAnswered(requestID)
+                if action == .answer, let echo = Self.questionEcho(question, answers: answers) {
+                    recordEcho(echo, forPane: card.request.paneId)
+                }
                 return .adopted
             case .answeredElsewhere:
                 let actual = result.actualAnswers ?? []

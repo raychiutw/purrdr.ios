@@ -568,7 +568,7 @@ public final class ConversationModel {
     /// 已送出、還在等結果的回答(選項全部鎖住)。
     public var answerInFlight: PromptAnswer? { answerFlow.inFlight }
     /// 最近一次已送達的回答(畫面清楚顯示選了什麼);Agent 寫出新的文字後收起(#213)。
-    public var lastAnswer: AnsweredPrompt? { answerFlow.lastAnswer }
+    public var lastAnswer: AnsweredPrompt? { answerFlow.lastAnswer ?? agentRequests?.answerEcho(forPane: paneID)?.prompt }
     public var answerNotice: AnswerNotice? { answerFlow.notice }
 
     /// 改動狀態機:只有真的變了才寫回(輪詢每 2 秒走一次,不能讓畫面每次都重繪)。
@@ -582,7 +582,9 @@ public final class ConversationModel {
 
     public let paneID: String
     /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
-    @ObservationIgnored public var agentRequests: AgentRequestsModel?
+    @ObservationIgnored public var agentRequests: AgentRequestsModel? {
+        didSet { agentRequests?.lastEntryIDProviders[paneID] = { [weak self] in self?.entries.last?.id } }
+    }
     /// 這個聊天(Pane)等待中或剛結束的核准卡。
     public var approvalCard: AgentRequestCard? { agentRequests?.card(forPane: paneID) }
     /// 使用者在哪一張核准卡上取消了「輸入列文字當拒絕理由」(#976);只管那一張。請求識別碼不會重複,
@@ -2186,8 +2188,11 @@ public final class ConversationModel {
     /// 已回答卡片：Agent 寫出新的文字，或只有工具步驟但已過保留時間就收起(#213)。
     private func refreshAnsweredCard() {
         // 沒有已回答卡片時不必整理對話列(每輪輪詢都會走到這裡)。
-        guard answerFlow.lastAnswer != nil else { return }
+        let hasEcho = agentRequests?.answerEcho(forPane: paneID) != nil
+        guard answerFlow.lastAnswer != nil || hasEcho else { return }
         let rows = answeredCardRows
+        if hasEcho { agentRequests?.refreshAnswerEcho(forPane: paneID, rows: rows) }
+        guard answerFlow.lastAnswer != nil else { return }
         let now = clock.now()
         mutateAnswerFlow { $0.refreshAnsweredCard(rows: rows, now: now) }
     }

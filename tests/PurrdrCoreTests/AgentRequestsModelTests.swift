@@ -119,7 +119,7 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("答:送出選擇、卡片標成已回答")
+    @Test("答:送出選擇、卡片立刻收掉,選了什麼留在對話裡(只一份)")
     func answerSendsAndMarksAnswered() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
@@ -130,7 +130,13 @@ struct AgentRequestsModelTests {
         #expect(outcome == .sent)
         #expect(host.answers.withLock { $0.map(\.id) } == ["a"])
         #expect(host.answers.withLock { $0.first?.choice } == .allowOnce)
-        #expect(model.card(forPane: "w1:p6")?.resolution == .answered)
+        #expect(model.card(forPane: "w1:p6") == nil)
+        #expect(model.board.cards.first { $0.id == "a" }?.resolution == .answered)
+        #expect(!model.suppressesScreenPrompt(paneID: "w1:p6"))
+        let echo = model.answerEcho(forPane: "w1:p6")
+        #expect(echo?.prompt.choice == "Allowed once")
+        #expect(echo?.prompt.question?.hasPrefix("Bash") == true)
+        #expect(model.answerEchoes.count == 1)
         observing.cancel()
     }
 
@@ -199,7 +205,9 @@ struct AgentRequestsModelTests {
         await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
         let outcome = await model.answer(.allowOnce, forPane: "w1:p6")
 
-        #expect(model.card(forPane: "w1:p6")?.resolution == .answeredOnTerminal)
+        #expect(model.card(forPane: "w1:p6") == nil)
+        #expect(model.board.cards.first?.resolution == .answeredOnTerminal)
+        #expect(model.answerEcho(forPane: "w1:p6") == nil)
         #expect(outcome == .ended)
         #expect(host.answers.withLock { $0.isEmpty })
         observing.cancel()
@@ -230,7 +238,7 @@ struct AgentRequestsModelTests {
         #expect(model.card(forPane: "w1:p6")?.isAwaiting == false)
 
         host.push(.closed(id: "a", outcome: .answeredOnTerminal))
-        await Self.waitWhile { model.card(forPane: "w1:p6")?.resolution != .answeredOnTerminal }
+        await Self.waitWhile { model.board.cards.first?.resolution != .answeredOnTerminal }
         observing.cancel()
     }
 
@@ -342,7 +350,7 @@ struct AgentRequestsModelTests {
 
     private static let chosenA = [HostServiceProtocol.QuestionAnswerItem(selected: ["甲"])]
 
-    @Test("提問:送出整組答案,採用後卡片標成已回答")
+    @Test("提問:送出整組答案,採用後卡片收掉、所選選項留在對話裡")
     func questionAdoptedMarksAnswered() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
@@ -352,7 +360,52 @@ struct AgentRequestsModelTests {
 
         #expect(outcome == .adopted)
         #expect(host.questionAnswers.withLock { $0 } == [.init(id: "q1", action: .answer, answers: Self.chosenA, note: nil)])
-        #expect(model.card(forPane: "w1:p6")?.resolution == .answered)
+        #expect(model.card(forPane: "w1:p6") == nil)
+        #expect(model.board.cards.first { $0.id == "q1" }?.resolution == .answered)
+        #expect(model.answerEcho(forPane: "w1:p6")?.prompt == AnsweredPrompt(question: "Q", choice: "甲"))
+        observing.cancel()
+    }
+
+    @Test("多題多選與自訂回答:回音列出每一題完整所選")
+    func questionEchoListsEveryAnswer() {
+        let content = HostServiceProtocol.QuestionContent(questions: [
+            .init(question: "Q1", header: "H1", options: [.init(label: "甲"), .init(label: "乙")], multiSelect: true),
+            .init(question: "Q2", options: [.init(label: "丙")], multiSelect: false),
+        ])
+        let echo = AgentRequestsModel.questionEcho(content, answers: [.init(selected: ["甲", "乙"]), .init(text: "自訂")])
+        #expect(echo?.question == nil)
+        #expect(echo?.choice.contains("H1：") == true)
+        #expect(echo?.choice.contains("甲") == true && echo?.choice.contains("乙") == true)
+        #expect(echo?.choice.contains("Q2：自訂") == true)
+    }
+
+    @Test("拒絕附理由:回音含理由")
+    func denyEchoCarriesReason() async {
+        let host = FakeAgentRequestHost(features: ["agent_requests", "deny_reason"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        _ = await model.answer(.denyWithReason("太危險"), forPane: "w1:p6")
+
+        #expect(model.answerEcho(forPane: "w1:p6")?.prompt.choice == "Denied: 太危險")
+        observing.cancel()
+    }
+
+    @Test("回音照錨點規則收起:Agent 寫出新文字後不再顯示")
+    func echoClearsWhenAgentWrites() async {
+        let host = FakeAgentRequestHost()
+        let model = AgentRequestsModel(host: host)
+        model.lastEntryIDProviders["w1:p6"] = { "e1" }
+        let start = Date(timeIntervalSince1970: 1_000)
+        model.now = { start }
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+
+        model.now = { start.addingTimeInterval(10) }
+        model.refreshAnswerEcho(forPane: "w1:p6", rows: [.init(id: "e1", showsText: true)])
+        #expect(model.answerEcho(forPane: "w1:p6") != nil)
+        model.refreshAnswerEcho(forPane: "w1:p6", rows: [.init(id: "e1", showsText: true), .init(id: "e2", showsText: true)])
+        #expect(model.answerEcho(forPane: "w1:p6") == nil)
         observing.cancel()
     }
 

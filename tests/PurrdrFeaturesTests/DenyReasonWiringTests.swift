@@ -40,10 +40,11 @@ struct DenyReasonWiringTests {
         #expect(composer.contains("model.cancelDenyReason()"), "輸入列說明沒有接取消")
     }
 
-    @Test("核准卡結束說明:允許後是 Answered.,說明沒送到有專屬文字")
+    @Test("核准卡結束說明:已回答的收掉沒有說明,說明沒送到等有專屬文字")
     func resolutionTexts() {
-        #expect(ApprovalResolutionText.text(for: .answered) == "Answered.")
+        #expect(ApprovalResolutionText.text(for: .answered) == nil)
+        #expect(ApprovalResolutionText.text(for: .answeredOnTerminal) == nil)
         #expect(ApprovalResolutionText.text(for: .deniedReasonNotDelivered) == "Denied, but your note didn’t reach the agent.")
-        #expect(ApprovalResolutionText.text(for: .deniedReasonNotDelivered) != ApprovalResolutionText.text(for: .answered))
+        #expect(ApprovalResolutionText.text(for: .timedOut) != nil)
     }
 }

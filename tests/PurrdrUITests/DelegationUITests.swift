@@ -121,9 +121,9 @@ final class DelegationUITests: XCTestCase {
 
         allow.tap()
 
-        let resolution = app.element("approval.resolution")
-        XCTAssertTrue(resolution.waitUntilExists(timeout: 10), "沒有顯示已回答")
-        XCTAssertEqual(resolution.label, "Answered.", "核准後的說明不對:\(resolution.label)")
         XCTAssertTrue(allow.waitUntilGone(timeout: 10), "回答後動作應消失")
+        XCTAssertTrue(card.waitUntilGone(timeout: 10), "回答後核准卡應整張收掉")
+        XCTAssertFalse(app.element("approval.resolution").exists, "回答後不該再有結果樣式")
+        XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "對話裡沒有留下選了什麼")
     }
 }
