@@ -10,7 +10,8 @@ import PurrdrCore
 /// - 動態消失(回到工作中、閒置,或已讀)= 清掉;
 /// - 打開那個聊天(`markSeen`)= 已看過,同一個動態不會再變粗體;
 /// - 聊天正開著時發生的動態不算未看過(使用者正在看);
-/// - 一台主機第一次被觀察(app 剛升級、剛新增主機)只記下現況當基準,不把既有的動態都算成未看過。
+/// - 一台主機第一次被觀察(app 剛升級、剛新增主機)只記下現況當基準,不把既有的動態都算成未看過;
+///   基準要等預覽讀完第一輪才建立(`AgentListModel.previewsAreSettled`),否則晚到的預覽會讓完成的聊天被當成新動態。
 /// 記錄只存這支裝置(不同步、不進分享連結、不上傳),以主機鍵與 Tab 為鍵,刪除主機時清掉。
 public enum ChatActivity: String, Codable, Equatable, Sendable {
     case needsYou
@@ -206,15 +207,15 @@ public final class ChatSeenModel {
 
 extension MergedAgentListModel {
     package struct ChatSeenInput: Equatable {
-        var hosts: [ChatSeenModel.HostInput]
-        var visible: Set<ChatRoute>
+        package var hosts: [ChatSeenModel.HostInput]
+        package var visible: Set<ChatRoute>
     }
 
-    /// 有快照的主機與它們的 Tab(不受主機篩選與搜尋影響)。
+    /// 有快照、且預覽讀完第一輪的主機與它們的 Tab(不受主機篩選與搜尋影響)。
     package var chatSeenInput: ChatSeenInput {
         let tabs = Dictionary(grouping: allTabs, by: \.host)
         return ChatSeenInput(
-            hosts: sources.filter { $0.list.snapshot != nil }.map { .init(host: $0.host, tabs: tabs[$0.host] ?? []) },
+            hosts: sources.filter { $0.list.previewsAreSettled }.map { .init(host: $0.host, tabs: tabs[$0.host] ?? []) },
             visible: visibleChats)
     }
 }

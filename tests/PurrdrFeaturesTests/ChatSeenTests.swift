@@ -175,4 +175,11 @@ struct ChatSeenTests {
         merged.chatAppeared(ChatRoute(host: tab.host, paneID: "w1:pB"))
         #expect(!merged.chatSeen.hasUnseenActivity(tab))
     }
+
+    @Test("預覽讀完(或沒有預覽可讀)的主機才進觀察輸入:載入後的主機在裡面")
+    func settledHostsAreObserved() async {
+        let merged = await AgentListHostFilterTests.loadedModel { _ in }
+        #expect(merged.sources.allSatisfy { $0.list.previewsAreSettled })
+        #expect(merged.chatSeenInput.hosts.count == merged.sources.count)
+    }
 }
