@@ -2,10 +2,10 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 共用聊天列(#502;#1255 起依設計稿 A2「三行」):Spaces 的 Tab 列與載入骨架(#496)都用它。
+/// 共用聊天列(#502;#1255 起依設計稿 A2「三行」;Tab 名稱只有未看過的新動態才粗體):Spaces 的 Tab 列與載入骨架(#496)都用它。
 ///
 /// 左邊是 36pt 圓形頭像(右下角四色狀態圓點),中間三行:Tab 名稱(16pt Semibold)靠左加狀態文字(需要你、工作中上色)
-/// 或時間靠右;「主機 · Workspace」(主機粗體不折行、Workspace 次要色先被截);預覽一行。
+/// 或時間靠右;「主機 · Workspace」(主機名稱一般字重、不折行,Workspace 次要色先被截);預覽一行。
 /// 沒有用量環與 Agent 短名(VoiceOver 句子仍念 Agent 名稱)。輔助使用字級時右欄堆到標題下方。內容在 `ChatRowContent`,這裡只有版面。
 struct ChatRowView: View {
     let content: ChatRowContent
@@ -56,7 +56,7 @@ struct ChatRowView: View {
             // 按鈕列的 label 會被 tint 染成主色;`.primary` 在按鈕裡解析成 tint,要用 `Color.primary`。
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(verbatim: text)
-                    .font(.callout.weight(.semibold))
+                    .font(.callout.weight(content.hasUnseenActivity ? .semibold : .regular))
                     .foregroundStyle(Color.primary)
                     .lineLimit(lineLimit)
                     .fixedSize(horizontal: false, vertical: isStacked)
@@ -156,9 +156,10 @@ struct ChatRowView: View {
     }
 
     /// VoiceOver 句子:Tab 名稱、session 標題、主機與 Workspace、Agent 名稱、狀態、離開期間、預覽、時間(列上沒有用量環,#1255)。狀態圓點不另成元素,由這句念出。
-    static func accessibilityText(_ tab: SpacesTab, justNow: Bool = false) -> String {
+    static func accessibilityText(_ tab: SpacesTab, justNow: Bool = false, hasUnseenActivity: Bool = false) -> String {
         let first = tab.tabName ?? tab.contentTitle
         var parts: [String?] = [first, first == tab.contentTitle ? nil : tab.contentTitle]
+        if hasUnseenActivity { parts.append(String(localized: "Unread")) }
         if tab.pinnedAt != nil { parts.append(String(localized: "Pinned")) }
         // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)與 Workspace;沒有段落標題,所以沒有 VoiceOver 標題轉子。
         if let hostName = tab.hostName, let workspace = tab.workspace {
@@ -202,7 +203,7 @@ extension ChatRowContent {
     }
 }
 
-/// 聊天列第二行「主機 · Workspace」(#1255):主機粗體、主要色、不折行且完整保留;Workspace 次要色,空間不夠先被截。
+/// 聊天列第二行「主機 · Workspace」(#1255):主機一般字重、主要色、不折行且完整保留;Workspace 次要色,空間不夠先被截。
 /// 一行放得下就一行;輔助使用字級放不下時改成主機一行、Workspace 在下面可折行(主機超過列寬才尾端省略,不裁切)。
 struct ChatRowLocationView: View {
     /// 量測的部位(測試用,`probe` 回報各部位的實際寬度)。
@@ -235,14 +236,14 @@ struct ChatRowLocationView: View {
     private func hostText(truncatable: Bool) -> some View {
         if truncatable {
             Text(verbatim: location.host)
-                .font(.footnote.weight(.semibold))
+                .font(.footnote)
                 .foregroundStyle(Color.primary)
                 .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
                 .truncationMode(.tail)
                 .measured(.host, probe)
         } else {
             Text(verbatim: location.host)
-                .font(.footnote.weight(.semibold))
+                .font(.footnote)
                 .foregroundStyle(Color.primary)
                 .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
                 .fixedSize(horizontal: true, vertical: false)

@@ -1110,6 +1110,7 @@ public final class HostsModel {
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
         fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
         chatModes.forget(hostKey: HostSelection.host(id).storedValue)
+        agentList.chatSeen.forget(host: .host(id))
         if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
         // 刪除主機也清掉它的離線佇列(#301)。
         offlineQueues.discard(.host(id))

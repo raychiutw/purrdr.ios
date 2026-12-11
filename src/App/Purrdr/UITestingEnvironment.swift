@@ -78,6 +78,7 @@ enum UITestingEnvironment {
         return LaunchEnvironment(
             // 關掉動畫,XCTest 每次互動前等動畫結束的 1 秒左右就不用等(#374);要驗動畫本身的測試帶 `-uiTestingAnimations`。
             disablesAnimations: configuration.disablesAnimations,
+            chatSeenStore: InMemoryChatSeenStore(),
             memberSession: memberSession(configuration.member, relayMode: configuration.enablesRelayMode),
             relayNotEnabled: RelayNotEnabledReporter(),
             partition: partition,
