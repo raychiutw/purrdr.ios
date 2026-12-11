@@ -18,10 +18,6 @@ struct HostOverviewView: View {
     let openAccount: () -> Void
     let openRoute: (SettingsRoute) -> Void
 
-    @Environment(\.usageSections) private var usage
-    /// 用量區的下拉重新查詢(#743):整頁的 `.refreshable` 轉給用量區的 model。
-    @State private var usageRefresh = UsageRefreshHandle()
-
     private var hostID: UUID? {
         if case .host(let id) = overview.host { return id }
         return nil
@@ -52,7 +48,6 @@ struct HostOverviewView: View {
         .refreshable {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.refreshOverviewFacts(for: overview.host)
-            await usageRefresh.refresh()
         }
         .task {
             // 主機服務狀態在首頁就讀一次:舊主機各問一次的自動詢問(#779)靠它;之前只有進子頁才讀,詢問永遠不會觸發。
@@ -86,7 +81,8 @@ struct HostOverviewView: View {
             let destination = upgradePromptDestination(for: hostID)
         else { return }
         hosts.markHostServiceUpgradePrompted(hostID)
-        openRoute(destination == .install ? .hostServiceInstall(hostID) : .hostServiceUpdate(hostID))
+        // 分流在 `SettingsFlow.openUpgradePrompt`:SSH 主機開安裝 sheet,HTTPS 主機到主機服務頁並展開「怎麼更新」(P12)。
+        flow.openUpgradePrompt(destination, hostID: hostID)
     }
 
     @ViewBuilder
@@ -97,18 +93,18 @@ struct HostOverviewView: View {
                 // 中繼主機沒登入(#1208 B):說明需要登入,給「登入」與「改用其他連線方式」兩條路。
                 RelaySignedOutStatusRow(
                     name: overview.name, signIn: openAccount,
-                    switchConnection: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+                    switchConnection: { if let hostID { openRoute(.connectionMethods(hostID)) } })
             } else {
-                HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionSettings(hostID)) } })
-            }
-        case .usage:
-            if let usage {
-                HostUsageSection(model: usage.planUsage(overview.host, nil), refresh: usageRefresh)
-                    .id(UsageSectionIdentity(host: overview.host, enabled: hosts.enabledAgents(on: overview.host)))
+                HostStatusRow(
+                    overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } },
+                    switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
             }
         case .notifications:
-            if HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) || pushState != nil {
-                HostNotificationsRow(host: overview.host)
+            let needsSignIn = HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)
+            if needsSignIn || pushState != nil {
+                HostNotificationsRow(
+                    host: overview.host,
+                    status: .resolve(isOn: pushState.map { $0.model.state == .on }, needsSignIn: needsSignIn))
             }
         case .agents:
             if let model = statusCache.agentSettings(for: overview.host, hosts: hosts) {
@@ -122,9 +118,7 @@ struct HostOverviewView: View {
             }
         case .host:
             if let hostID {
-                HostIdentitySection(
-                    overview: overview, hostID: hostID,
-                    showsAdvanced: HostHomeLayout.showsAdvanced(overview, settings: hosts.member(for: .host(hostID)).settings()))
+                HostIdentitySection(overview: overview, hostID: hostID)
             }
         case .remove:
             if let hostID { removeSection(hostID) }
@@ -152,9 +146,11 @@ struct HostOverviewView: View {
                         .accessibilityAddTraits(.isStaticText)
                         .accessibilityIdentifier("hosts.tool.loginShell.readOnly")
                 } else {
-                    NavigationLink(value: SettingsRoute.loginShell(overview.host)) {
+                    // 全螢幕開啟,不是 push(#1266)。
+                    Button { flow.openLoginShell(overview.host) } label: {
                         HostRowLabel(title: "Login Shell")
                     }
+                    .listAction()
                     .accessibilityIdentifier("hosts.tool.loginShell")
                 }
             }
@@ -162,9 +158,10 @@ struct HostOverviewView: View {
                 FileManagementSwitchRow(model: hosts.member(for: overview.host).fileManagementSwitch)
             }
             if let hostID, HostHomeLayout.showsShare(overview) {
-                NavigationLink(value: SettingsRoute.share(hostID)) {
+                Button { flow.openShare(of: hostID) } label: {
                     HostRowLabel(title: "Share…")
                 }
+                .listAction()
                 .accessibilityIdentifier("hosts.share")
             }
         } header: {
@@ -212,7 +209,7 @@ struct HostOverviewView: View {
     }
 
     private func pair() {
-        if let hostID { openRoute(.pairGuide(hostID)) }
+        if let hostID { flow.openPairing(of: hostID) }
     }
 }
 
@@ -259,6 +256,8 @@ struct HostStatusRow: View {
     let retry: () -> Void
     let pair: () -> Void
     let update: () -> Void
+    /// 備援中的「切回」(#1271);沒給就不顯示。
+    var switchBack: (() -> Void)?
 
     var body: some View {
         Section {
@@ -288,6 +287,7 @@ struct HostStatusRow: View {
                             .foregroundStyle(.secondaryText)
                             .accessibilityIdentifier("hosts.status.transport")
                     }
+                    failoverNote
                     action
                     offlineDiagnosis
                 }
@@ -295,6 +295,40 @@ struct HostStatusRow: View {
             .padding(.vertical, 4)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("hosts.status")
+        }
+    }
+
+    /// 自動備援的說明(#1271):備援中或已改用某組、被跳過的連線方式;備援中有「切回」。
+    @ViewBuilder
+    private var failoverNote: some View {
+        if let note = overview.failoverNote {
+            VStack(alignment: .leading, spacing: 6) {
+                switch note.kind {
+                case .failedOver:
+                    Label("Using backup: \(note.currentName)", systemImage: "arrow.triangle.swap")
+                        .font(.footnote.weight(.semibold)) // help:exempt 狀態,非說明
+                        .accessibilityIdentifier("hosts.status.failover")
+                    Text("\(note.preferredName) couldn’t connect, so Purrdr switched. It stays on this one until you switch back or the connection drops.")
+                        .font(.footnote) // help:exempt 狀態,非說明
+                        .foregroundStyle(.secondaryText)
+                case .manual:
+                    Label("Switched to \(note.currentName)", systemImage: "arrow.triangle.swap")
+                        .font(.footnote.weight(.semibold)) // help:exempt 狀態,非說明
+                        .accessibilityIdentifier("hosts.status.manualSwitch")
+                case nil:
+                    EmptyView()
+                }
+                ForEach(note.notices, id: \.self) { notice in
+                    Text(notice)
+                        .font(.footnote) // help:exempt 狀態,非說明
+                        .foregroundStyle(.secondaryText)
+                }
+                if note.canSwitchBack {
+                    Button("Switch Back to \(note.preferredName)") { switchBack?() }
+                        .secondaryInlineButton()
+                        .accessibilityIdentifier("hosts.status.switchBack")
+                }
+            }
         }
     }
 
@@ -412,16 +446,11 @@ extension HostOverview.Status {
 
 extension HostOverview {
     /// 狀態卡的「連線方式」一行(#1200):白話的方式名稱加目前狀態。
-    /// 來源是這台主機的設定:app 沒有備援連線(`alternateConnections` 只記錄),建立連線一律照設定的方式,所以設定值就是實際走的方式。
+    /// 來源是這台主機實際在用的連線方式(自動備援開著時是引擎選的那組,否則是存下的目前使用)。
     /// 範例主機與還沒能連線的狀態(未配對、待重新確認、herdr 太舊)沒有這一行。
     package var transportLine: String? {
         guard let connection else { return nil }
-        let name: String
-        switch connection {
-        case .tailscaleSSH, .https: name = String(localized: "Tailscale")
-        case .openSSH: name = String(localized: "SSH")
-        case .relay: name = String(localized: "Relay Mode")
-        }
+        let name = connection.plainName
         switch status {
         case .online, .readOnly: return String(localized: "Connected through \(name)")
         case .connecting: return String(localized: "Connecting through \(name)…")
@@ -451,8 +480,3 @@ extension HostOverview {
     }
 }
 
-/// 用量區的身分:換主機或這台主機啟用的 Agent 變了(#477)就重建用量區 model,不查剛關掉的、補查剛打開的。
-struct UsageSectionIdentity: Hashable {
-    let host: HostSelection
-    let enabled: Set<AgentID>
-}

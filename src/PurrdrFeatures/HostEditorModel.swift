@@ -144,8 +144,26 @@ public final class HostEditorModel {
     /// herdr 過舊時能不能由 Purrdr 更新(SSH 才能;HTTPS 請使用者在主機上更新)。
     public var canUpdateHerdr: Bool { connectionMethod?.usesHostService != true }
 
-    /// HTTPS 主機要輸入配對碼：新主機，或這支裝置還沒有它的裝置權杖(例如主機同步帶來的)。
-    public var needsPairingCode: Bool { connectionMethod?.usesHostService == true && !hasStoredDeviceToken }
+    /// HTTPS 主機要輸入配對碼：新主機，或這支裝置還沒有它的裝置權杖(例如主機同步帶來的),
+    /// 或位址改了(#1269:舊權杖是那台主機發的,不能送到新位址,一定要重新配對)。
+    public var needsPairingCode: Bool {
+        connectionMethod?.usesHostService == true && (!hasStoredDeviceToken || addressChanged)
+    }
+
+    /// 編輯已存的 HTTPS 連線:位址與 Port 跟已存的不同。
+    private var addressChanged: Bool {
+        guard let saved = existing?.hostService, let entered = HostServiceAddress(addressField: address, portField: port, policy: addressPolicy) else {
+            // 還沒填完整的位址:只要跟已存的欄位字面不同就算改了。
+            return existing?.hostService.map { $0.hostName != address.trimmingCharacters(in: .whitespaces) } ?? false
+        }
+        return entered != saved
+    }
+
+    /// 這次編輯器作用的連線方式(#1269);沒有 = 新主機或編輯目前使用那一組。
+    public let connectionTarget: HostConnectionTarget?
+
+    /// 在已存主機上新增一組連線方式。
+    public var isAddingConnection: Bool { if case .add? = connectionTarget { true } else { false } }
 
     /// 會員有開通中繼模式(#979):才列出「中繼模式」。未登入、未開通都不列。
     public var relayAvailable = false
@@ -248,6 +266,13 @@ public final class HostEditorModel {
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
     }
+    /// 接上舊組權杖的撤銷(spec #1260 收尾):替換連線方式時舊權杖請主機撤銷,失敗由 `HostsModel` 標出可能留有的裝置。
+    package func attachTokenRetirement(_ retire: @escaping @MainActor (HostConfiguration, HostSecret?, String) -> Void) {
+        flow.retireToken = retire
+    }
+
+    /// 測試用:是否已接上舊組權杖的撤銷。
+    package var hasTokenRetirement: Bool { flow.retireToken != nil }
     private let originalIcon: HostIcon
     /// 儲存後套用圖示(主機 id 存好才知道)。
     private let saveIcon: @MainActor (HostIcon, UUID) -> Void
@@ -266,22 +291,33 @@ public final class HostEditorModel {
         hostService: HostServiceAccess = HostServiceAccess(),
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
+        connectionTarget: HostConnectionTarget? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         self.store = store
         self.renameHost = renameHost
-        existing = editing
+        self.connectionTarget = connectionTarget
+        // 編輯某一組連線方式:欄位照那一組讀(把它當成目前使用);新增一組:欄位是空的(名稱沿用主機)。
+        let readable: HostConfiguration?
+        switch connectionTarget {
+        case .edit(let id)?: readable = editing?.selectingConnection(id)
+        case .add?: readable = nil
+        case nil: readable = editing
+        }
+        existing = readable
         flow = HostConnectionFlow(
-            store: store, existing: editing, credentials: credentials, hostService: hostService, makeChannel: makeChannel)
+            store: store, existing: editing, credentials: credentials, hostService: hostService, target: connectionTarget,
+            makeChannel: makeChannel)
         self.icon = icon
         originalIcon = icon
         self.saveIcon = saveIcon
         self.credentials = credentials
         self.hostService = hostService
-        hasStoredDeviceToken = editing.map {
-            $0.connectionMethod.usesHostService && !$0.needsReconfirmation && (try? hostService.tokens.deviceToken(for: $0.id)) != nil
+        hasStoredDeviceToken = readable.map {
+            $0.connectionMethod.usesHostService && !$0.needsReconfirmation && (try? hostService.tokens.deviceToken(for: $0)) != nil
         } ?? false
-        guard let editing else { return }
+        if case .add? = connectionTarget, let editing { name = editing.name }
+        guard let editing = readable else { return }
         name = editing.name
         chosenMethod = editing.connectionMethod
         if let settings = editing.ssh {
@@ -407,6 +443,8 @@ public final class HostEditorModel {
 
     private var settingsChanged: Bool {
         guard let existing else {
+            // 新增一組連線方式:名稱是沿用主機的,不算使用者輸入。
+            if isAddingConnection { return secretsEntered || !(address.isEmpty && username.isEmpty && herdrPath.isEmpty && herdrSession.isEmpty) }
             return secretsEntered || !(name.isEmpty && address.isEmpty && username.isEmpty && herdrPath.isEmpty && herdrSession.isEmpty)
         }
         guard let draft else { return true }

@@ -182,7 +182,16 @@ public final class AgentListModel {
     /// 各 pane 上次讀到的對話紀錄版本(下次讀預覽時帶回)。
     @ObservationIgnored private var previewVersions: [String: PreviewVersion] = [:]
     /// 已經成功讀過一次全部的預覽。
-    @ObservationIgnored private var hasReadAllPreviews = false
+    /// 預覽第一輪讀完了(讀失敗不算)。要被觀察:「完成是否未讀」依預覽決定,`previewsAreSettled` 翻轉時要重算。
+    private var hasReadAllPreviews = false
+
+    /// 這台主機的預覽已經讀完第一輪,或根本沒有預覽可讀(沒有對話紀錄讀取器、沒有可讀的 Agent)。
+    /// 「未看過的動態」要等它為真才建立基準:預覽比快照晚到,先到的快照裡完成的 Agent 還看不出未讀,
+    /// 預覽一到就會被當成「剛變成完成」。
+    package var previewsAreSettled: Bool {
+        guard let snapshot else { return false }
+        return hasReadAllPreviews || transcripts == nil || !snapshot.agents.contains { $0.transcriptTarget != nil }
+    }
 
     /// 讀對話紀錄檔尾更新預覽與時間(行為規格 §4.7):第一次以一次往返讀全部可讀 agent;之後只讀狀態變了、
     /// 事件指名或還沒讀過這個 session 的 Agent,合併成一次往返(#164)。

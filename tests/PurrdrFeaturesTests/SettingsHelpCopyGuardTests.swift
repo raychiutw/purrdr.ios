@@ -12,7 +12,7 @@ struct SettingsHelpCopyGuardTests {
     static let pages = [
         "SettingsView.swift", "SettingsTab.swift", "GeneralSettingsPages.swift", "HostOverviewView.swift", "HostHomeSections.swift",
         "HostEditorView.swift", "HostSubpages.swift", "HostAgentPages.swift", "HostServiceSection.swift", "HostServiceInstallView.swift",
-        "HostSyncSection.swift", "HostUsageSection.swift", "HostShareView.swift", "MemberView.swift", "AccountEntryViews.swift",
+        "HostSyncSection.swift", "HostShareView.swift", "MemberView.swift", "AccountEntryViews.swift",
         "PlusView.swift", "PushDevicesSection.swift", "ClaudeHooksSection.swift", "AntigravityHooksSection.swift",
         "CodexPaneTitleSection.swift", "PermissionModeSection.swift", "RelayActivationSection.swift", "LiveActivitySettingsPage.swift",
         "DevicePublicKeyView.swift", "AgentIntegrationViews.swift", "CrossHostUsageView.swift", "HostServiceUpdateView.swift",

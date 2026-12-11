@@ -200,6 +200,16 @@ public final class MergedAgentListModel {
         if visibleCounts[route] == nil, let opened = openedAt(route) { awayStarts[route] = opened }
         visibleCounts[route, default: 0] += 1
         markOpened(route)
+        markSeen(route)
+    }
+
+    /// 打開聊天就標記「未看過的動態」已看過(Tab 以 pane 對回:單一 pane 的 Tab、或 Tab 的代表 Agent)。
+    private func markSeen(_ route: ChatRoute) {
+        guard let tab = allTabs.first(where: { tab in
+            tab.host == route.host
+                && (tab.target == .pane(route) || tab.agent?.paneID == route.paneID || tab.blockedPaneIDs.contains(route.paneID))
+        }) else { return }
+        chatSeen.markSeen(host: route.host, key: tab.key)
     }
 
     /// 這個聊天這次開著之前，上次離開的時間(#308)。開著期間不變;只有進聊天(`chatAppeared`)之後才有，沒開過的聊天是 `nil`。
@@ -371,6 +381,9 @@ public final class MergedAgentListModel {
 
     /// 使用者選進即時動態的聊天(#1228、ADR-0032);app 組裝時換成存本機的實作,預設只在記憶體。
     public var liveActivity = LiveActivitySelection()
+
+    /// 聊天列「未看過的動態」(粗體 Tab 名稱)的記錄與判定;app 組裝時換成存本機的實作,預設只在記憶體。
+    public var chatSeen = ChatSeenModel()
 
     /// 已釘選組以外的聊天,依聊天排序(#1225)排好的單一列表:套用目前主機與搜尋,但別台主機需要你的聊天仍在(不受主機篩選)。
     public var chatRows: [SpacesTab] { projection.rows }

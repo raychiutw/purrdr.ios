@@ -121,7 +121,7 @@ struct StateAndSwipeUsageTests {
     @Test("原本自拼的錯誤列已換成 ErrorLabel")
     func formerInlineErrorsAreErrorLabels() throws {
         let expected = [
-            "CodexLauncherSection.swift", "PermissionModeSection.swift", "HostUsageSection.swift", "HostPushSection.swift",
+            "CodexLauncherSection.swift", "PermissionModeSection.swift", "HostPushSection.swift",
             "PushDevicesSection.swift", "HostOverviewView.swift",
         ]
         for name in expected {

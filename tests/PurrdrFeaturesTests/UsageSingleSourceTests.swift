@@ -36,7 +36,7 @@ struct UsageSingleSourceTests {
 
     @Test("「用量顯示」只指已用／剩餘;同意讀取叫「開啟用量讀取」")
     func vocabularySplit() throws {
-        let section = try SourceScan.file("HostUsageSection.swift")
+        let section = try SourceScan.file("ConversationUsageViews.swift")
         #expect(section.contains(#""Turn On Usage Reading""#))
         #expect(!section.contains(#""Turn On Usage Display""#))
         #expect(!section.contains(#""*turn on usage display*""#))
@@ -59,6 +59,39 @@ struct UsageSingleSourceTests {
     @Test("所有主機用量頁的空狀態給下一步")
     func emptyStateHasNextStep() throws {
         let view = try SourceScan.file("CrossHostUsageView.swift")
-        #expect(view.contains(#""*Turn on usage reading*""#))
+        #expect(view.contains("UsageSetupGuide"))
+        #expect(view.contains(#""crossHostUsage.setup.\(id.uuidString)""#))
+        #expect(view.contains(#""crossHostUsage.addHost""#))
+    }
+
+    @Test("主機頁沒有用量區與圓環卡(#1267);用量只有設定的一頁")
+    func hostPageHasNoUsage() throws {
+        let overview = try SourceScan.file("HostOverviewView.swift")
+        #expect(!overview.contains("HostUsageSection"))
+        #expect(!overview.contains("UsageRingCard"))
+        #expect(!SourceScan.files(.features).contains { $0.name == "HostUsageSection.swift" })
+    }
+
+    @Test("設定根頁的用量入口一律在(空狀態在頁內導向 Agent),不再依有沒有來源出現")
+    func rootUsageRowAlwaysListed() throws {
+        let tab = try SourceScan.file("SettingsTab.swift")
+        #expect(tab.contains(#"accessibilityIdentifier("hosts.allUsage")"#))
+        #expect(!tab.contains("hasAnyPlanUsageSource"))
+    }
+
+    @Test("主機頁用量區留下的死碼不殘留(#1267)")
+    func noDeadHostUsageCode() throws {
+        for file in SourceScan.files(.features) {
+            #expect(!file.contains("hasAnyPlanUsageSource"), "\(file.name) 還有已沒人用的 hasAnyPlanUsageSource")
+            #expect(!file.contains("showsAgentPicker"), "\(file.name) 還有已沒人用的 showsAgentPicker")
+            #expect(!file.contains("UsageRefreshHandle"), "\(file.name) 還有已沒人用的 UsageRefreshHandle")
+        }
+    }
+
+    @Test("聊天用量面板「開啟用量讀取」是可點的連結,不是死路文字(#1267)")
+    func chatPanelLinksToAgentSettings() throws {
+        let panel = try SourceScan.file("ConversationUsageViews.swift")
+        #expect(panel.contains("openAgentSettings"))
+        #expect(panel.contains(#""usage.sheet.openAgents""#))
     }
 }

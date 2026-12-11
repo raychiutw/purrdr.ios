@@ -92,6 +92,23 @@ struct AgentIntegrationModelTests {
         #expect(model.status(for: .claude) == .installed(restartRequired: true))
     }
 
+    @Test("acceptConsent 同步取走確認狀態(#1002):回傳前 pendingConsent 已清、同意已記,安裝在回傳的 Task 裡")
+    func acceptConsentTakesStateSynchronously() async {
+        let provider = ScriptedIntegration(status: Self.entries([(.claude, .notInstalled)]))
+        let consent = InMemoryAgentIntegrationConsent()
+        let model = Self.model(provider: provider, consent: consent)
+        await model.refresh()
+        await model.requestInstall(.claude)
+
+        let task = model.acceptConsent()
+
+        #expect(model.pendingConsent == nil)
+        #expect(consent.hasConsent(hostKey: "host-a"))
+        await task?.value
+        #expect(provider.installed == [.claude])
+        #expect(model.acceptConsent() == nil, "沒有待確認的就什麼都不做")
+    }
+
     @Test("安裝成功後該 Agent 不再需要安裝")
     func installedAgentNoLongerNeedsInstall() async {
         let provider = ScriptedIntegration(status: Self.entries([(.claude, .notInstalled)]))

@@ -101,7 +101,7 @@ struct LaunchConfigurationLegacyParityTests {
     func remainingFlags() {
         let seeds: [(String, LaunchConfiguration.SeededHosts)] = [
             ("-seedHost", .studioMac), ("-seedUnreachableHost", .buildBox), ("-seedUnpairedHTTPSHost", .unpairedHTTPS),
-            ("-seedPairedHTTPSHost", .pairedHTTPS),
+            ("-seedPairedHTTPSHost", .pairedHTTPS), ("-demoFailover", .failoverBox),
         ]
         for (flag, option) in seeds { #expect(parse([flag]).seededHosts == option, "\(flag)") }
         #expect(parse(seeds.map(\.0)).seededHosts == seeds.reduce(into: LaunchConfiguration.SeededHosts()) { $0.formUnion($1.1) })
@@ -118,7 +118,7 @@ struct LaunchConfigurationLegacyParityTests {
         let covered = Set(Self.legacyDemoOrder.map(\.0)).union(Self.legacyMemberOrder.map(\.0))
             .union(Self.booleans.map(\.flag))
             .union([
-                "-seedHost", "-seedUnreachableHost", "-seedUnpairedHTTPSHost", "-seedPairedHTTPSHost",
+                "-seedHost", "-seedUnreachableHost", "-seedUnpairedHTTPSHost", "-seedPairedHTTPSHost", "-demoFailover",
                 "-uiTestingPairingScan", "-uiTestingCameraDenied", "-uiTestingRecentPhotos", "-uiTestingAnimations",
             ])
         let legacyAll = Set(LaunchFlag.allCases.map(\.rawValue))

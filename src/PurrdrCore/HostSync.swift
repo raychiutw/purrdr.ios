@@ -193,7 +193,8 @@ extension SyncedHost {
             return nil
         }
         // 換成這種連線方式了:同種類的先前連線(#1208)不再需要。
-        host.alternateConnections.removeAll { $0.method == host.connection.method }
+        let method = host.connection.method
+        host.alternateConnections.removeAll { $0.method == method }
         return host
     }
 

@@ -47,7 +47,7 @@
 | 2.4 | 發版前遞增 `MARKETING_VERSION`(專案 6 處:app、Notification Service Extension、UI 測試 × Debug/Release;每次上傳都要比上一版大) | 主 session | ⬜ |
 | 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy`(0.55.2 已補開機時間 35F9.1、檔案時間戳 C617.1、UserDefaults CA92.1／1C8F.1,extension 有自己的 `PrivacyInfo.xcprivacy`;`PrivacyManifestTests` 掃 `src/` 守門,**新增用到這類 API 的程式要同步宣告**) | 主 session | ⬜ |
 | 2.6 | TestFlight 內部群組「內部測試」,開啟自動分發，加入測試者 | 主 session | ✅ |
-| 2.8 | beta build(#910):合併進 `master` 後 Actions 的「TestFlight（beta build）」會自動跑。**stage 後台建好之前(#912)不要依賴 beta build**:stage 網址不在 repo,來自 GitHub Actions 變數 `PURRDR_STAGE_BACKEND_URL`(Settings > Secrets and variables > Actions > Variables,值是 stage 後台的 https 網址,沒設 beta build 會直接失敗;#958),第一次 beta build 要在 TestFlight 安裝後實機確認:設定頁版本文字帶 `beta`、帳號頁能連到 stage 後台;不通就先修網址。beta 的版本號每次合併遞增(`scripts/beta-version.sh`:最近正式 tag 的 x.y.(z+N),例如 `v0.58.0` 之後第 7 次合併是 `0.58.7`,#1207),第一次這樣的 beta build 要在 TestFlight 確認版本號是算出的值;build 號是 `GITHUB_RUN_ID`。正式版號必須大於當時的 beta 版號(preflight 會擋)。 | 使用者 | ⬜ |
+| 2.8 | beta build(#910):合併進 `master` 後 Actions 的「TestFlight（beta build）」會自動跑。**stage 後台建好之前(#912)不要依賴 beta build**:stage 網址不在 repo,來自 GitHub Actions 變數 `PURRDR_STAGE_BACKEND_URL`(Settings > Secrets and variables > Actions > Variables,值是 stage 後台的 https 網址,沒設 beta build 會直接失敗;#958),第一次 beta build 要在 TestFlight 安裝後實機確認:設定頁版本文字帶 `beta`、帳號頁能連到 stage 後台;不通就先修網址。beta 的版本號是 max(最近正式 tag 的 x.y.(z+N), 專案 `MARKETING_VERSION`)(`scripts/beta-version.sh`,#1207):兩個正式版之間每次合併遞增(例如 `v0.58.0` 之後第 7 次合併是 `0.58.7`);發版 PR 把專案版本遞增後、正式 tag 還沒打時就是新版本號(專案 0.59.0、tag 仍是 v0.58.0 → `0.59.0`,同版本多個 beta 以 build 號區分)。第一次這樣的 beta build 要在 TestFlight 確認版本號是預期值;build 號是 `GITHUB_RUN_ID`。正式版號必須大於或等於當時的 beta 版號(preflight 會擋較低的)。 | 使用者 | ⬜ |
 | 2.7 | 驗收:TestFlight 能從 CI 收到 build(`wait-for-testflight.rb` 回報 ready for internal testing) | 主 session | ⬜ |
 
 ## 2B. 正式 build 與送審前的 TestFlight 驗證(#911、ADR-0026)
@@ -139,6 +139,15 @@ app 端行為(升級時,#414):
 | 3E.4 | 改過主機名稱後的推播:副標題沿用後台記的名稱(縮寫),不會變成「新名 · 舊名」;單段副標題(缺 Tab 或後台沒有主機名稱)原樣顯示,不由本機補 | 真機,改名後觸發一則通知 | 主 session | ⬜ |
 | 3E.5 | 後台沒帶新欄位(舊 loc-key「有 Agent 需要你。」):顯示照舊 | 對 production 後台(尚未部署新版)收一則 | 主 session | ⬜ |
 | 3E.6 | 點推播開到那個聊天,聊天列表上的「目前主機」篩選不變(開到另一台主機的聊天時也一樣) | 真機 | 主 session | ⬜ |
+
+## 3F. 自動備援的合併前人工驗證(#1271、ADR-0033)
+
+備援引擎的規則在單元測試驗過,下面兩項要真主機或真後台才看得到,合併進 0.59.0 整合分支前各跑一次。
+
+| # | 步驟 | 驗證方式 | 誰做 | 狀態 |
+|---|---|---|---|---|
+| 3F.1 | SSH 橋接上主機服務出示的 `host_identity` 簽章,與 HTTPS 驗到的是同一個指紋(備援開著時 SSH 橋接也驗並記下身分) | 真主機:一台主機存 SSH 加 HTTPS 兩組、開自動備援;先連第一組(SSH)一次,確認主機設定記下了身分;再讓第一組連不上、換到 HTTPS,確認沒有誤報身分不符 | 主 session | ⬜ |
+| 3F.2 | 中繼備援的額度行為:額度用完或裝置已滿時當下跳下一組、狀態卡說明、`retryDelay` 到了才再列入 | 真後台:一台主機存 SSH、中繼兩組並同意備援到中繼;用盡當日額度後讓 SSH 連不上,確認不會一直嘗試中繼、狀態卡有說明 | 主 session | ⬜ |
 
 ## 3A. 主機服務發行(#198)
 

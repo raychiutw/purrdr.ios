@@ -128,6 +128,8 @@ struct HostAdapterEnvironment {
     var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID) -> Void = { _, _ in }
     /// 刪除中繼主機後,後台配對撤銷的結果(#1216):寫診斷事件用;參數是主機 id 與固定代碼。
     var relayRemovalReport: @MainActor (UUID, RelayRemovalOutcome) -> Void = { _, _ in }
+    /// 刪除主機時請主機撤銷這支裝置的權杖失敗:讓設定的主機清單提示一次(只給主機 id)。
+    var removalRevocationFailed: @MainActor (UUID) -> Void = { _ in }
     /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
     var eventContext: @MainActor (_ host: String, _ transport: RelayTransportKind) -> RelayDiagnosticsContext? = { _, _ in nil }
 }
@@ -172,6 +174,10 @@ protocol HostAdapter: AnyObject {
     func cleanUpAfterRemoval(_ removal: HostRemoval) -> Task<DeviceKeyLeftBehind?, Never>?
     /// 另開一條只用來列出與撤銷已配對裝置的臨時連線(合併主機時撤銷被併入 SSH 主機的權杖,#887);沒有就是 `nil`。
     func temporaryPairedDevices(for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> TemporaryPairedDevices?
+    /// 只撤銷某一組連線方式的裝置權杖(不動推播配對、公鑰與其他組,#1269 刪除連線方式用):不等待,失敗也不影響刪除。
+    /// `configuration` 是「那一組當成目前使用」的單組設定。
+    /// 回傳的 Task 結果是有沒有撤銷成功;沒有結果可看(中繼、沒有可撤銷的)回 `nil`。
+    func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>?
     /// 所有連線的關閉動作(網路路徑改變時丟棄用)。
     func disconnectors() -> [@Sendable () async -> Void]
     /// 預先撥號(#550):回前景丟掉連線後立刻建立新連線,後面的畫面請求沿用它。失敗不處理(請求自己會重試)。
@@ -181,6 +187,7 @@ protocol HostAdapter: AnyObject {
 extension HostAdapter {
     func prewarmers() -> [@Sendable () async -> Void] { [] }
     func temporaryPairedDevices(for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> TemporaryPairedDevices? { nil }
+    func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>? { nil }
 }
 
 // MARK: - 以通道為基礎的能力組(SSH 與 Demo 共用)
@@ -373,7 +380,11 @@ final class SSHHostAdapter: HostAdapter {
 
     /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。
     private func hostServiceConnection(for host: HostConfiguration, channel: any HostChannel) -> any HostConnection {
-        if let connection = hostServiceConnections[host.id] { return connection }
+        if let connection = hostServiceConnections[host.id] {
+            // 剛開啟自動備援時既有的連線也補上身分驗證(下次握手起生效)。
+            if host.automaticFailover { configureFailoverIdentity(connection, host: host) }
+            return connection
+        }
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
             let replaced = makeBridgeConnection(host, channel)
             hostServiceConnections[host.id] = replaced
@@ -382,17 +393,28 @@ final class SSHHostAdapter: HostAdapter {
         }
         let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
         let token = SSHHostServiceDeviceToken(
-            host: host.id, store: environment.hostService.tokens, pairing: SSHHostServicePairing(execute: execute),
-            deviceName: environment.hostService.deviceName)
+            host: host.id, connection: host.currentConnectionID, store: environment.hostService.tokens,
+            pairing: SSHHostServicePairing(execute: execute), deviceName: environment.hostService.deviceName)
         let connection = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() },
             appVersion: environment.hostService.appVersion)
         connection.attachDiagnostics(environment.eventContext(host.id.uuidString, .ssh))
+        // 自動備援開著時 SSH 橋接也驗主機身分(#1271):主機服務的身分是整台主機的,記下來之後備援到別組(例如 HTTPS)才有東西比對。
+        // 沒開備援時維持原狀(不驗),重裝主機服務換了身分也不會把原本能連的 SSH 擋下。
+        if host.automaticFailover { configureFailoverIdentity(connection, host: host) }
         environment.traffic.wire(connection, hostID: host.id)
         connection.attachTimings(environment.operationTimings())
         hostServiceConnections[host.id] = connection
         openedAt[host.id] = .now
         return connection
+    }
+
+    private func configureFailoverIdentity(_ connection: any HostConnection, host: HostConfiguration) {
+        let record = environment.recordHostIdentity
+        let hostID = host.id
+        (connection as? HTTPSHostConnection)?.identityPinning.configure(
+            pin: host.needsReconfirmation ? nil : host.hostIdentityPin,
+            onRemember: { fingerprint in Task { @MainActor in record(fingerprint, hostID) } })
     }
 
     /// 還沒重新確認的主機(#572):不開任何連線。
@@ -453,6 +475,33 @@ final class SSHHostAdapter: HostAdapter {
     func temporaryPairedDevices(
         for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String
     ) -> TemporaryPairedDevices? {
+        guard let (connection, base) = temporaryBridge(configuration, secret: secret, deviceToken: deviceToken) else { return nil }
+        return TemporaryPairedDevices(devices: connection) {
+            await connection.disconnect()
+            await base.disconnect()
+        }
+    }
+
+    /// SSH 主機沒有位址可直接呼叫撤銷:用那組的權杖經臨時橋接連線,請主機撤銷「這支裝置自己」(`device.revoke_self`)。
+    /// 連不上、主機服務太舊都只留診斷紀錄,不影響刪除連線方式(主機端「已配對裝置」可能留一筆,使用者可自行撤銷)。
+    func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>? {
+        guard let (connection, base) = temporaryBridge(configuration, secret: secret, deviceToken: deviceToken) else { return nil }
+        let diagnostics = environment.diagnostics
+        return Task {
+            var succeeded = true
+            do { _ = try await HostServiceDeviceRevokeSelf(connection: connection).revoke() } catch {
+                succeeded = false
+                diagnostics.error("Couldn’t revoke the device token of a removed SSH connection: \(error)")
+            }
+            await connection.disconnect()
+            await base.disconnect()
+            return succeeded
+        }
+    }
+
+    private func temporaryBridge(
+        _ configuration: HostConfiguration, secret: HostSecret?, deviceToken: String
+    ) -> (HTTPSHostConnection, any HostChannel)? {
         guard let settings = configuration.ssh else { return nil }
         let base = temporaryChannel(configuration, settings: settings, secret: secret)
         let channel = configuration.operatingSystem?.channel(base) ?? OperatingSystemDetectingChannel(base) { _ in }
@@ -460,10 +509,7 @@ final class SSHHostAdapter: HostAdapter {
         let connection = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { deviceToken },
             appVersion: environment.hostService.appVersion)
-        return TemporaryPairedDevices(devices: connection) {
-            await connection.disconnect()
-            await base.disconnect()
-        }
+        return (connection, base)
     }
 
     /// 臨時連線:刪除主機會關閉它原本的連線,所以另開一條不放進 `channels` 的。
@@ -719,16 +765,21 @@ final class HTTPSHostAdapter: HostAdapter {
         let host = removal.configuration
         let pairing = environment.hostService.pairing
         let recorder = environment.traffic.recorder(for: host.id)
+        let failed = environment.removalRevocationFailed
+        let hostID = host.id
         guard let pushService = environment.pushService, pushService.store.keyHash(forHost: host.id.uuidString) != nil,
             let connection = environment.hostService.makeConnection(address, { deviceToken }) as? HTTPSHostConnection
         else {
-            environment.hostService.revokeWithoutWaiting(deviceToken, at: address, traffic: recorder)
+            let task = environment.hostService.revokeWithoutWaiting(deviceToken, at: address, traffic: recorder)
+            Task { @MainActor in if await task.value == false { failed(hostID) } }
             return nil
         }
         connection.attachTraffic(recorder)
         pushService.forget(hostID: host.id.uuidString, installer: pushService.hostServiceInstaller(connection: connection)) {
             await connection.disconnect()
-            try? await pairing.revoke(address: address, deviceToken: deviceToken, traffic: recorder)
+            do { try await pairing.revoke(address: address, deviceToken: deviceToken, traffic: recorder) } catch {
+                await MainActor.run { failed(hostID) }
+            }
         }
         return nil
     }
@@ -738,7 +789,23 @@ extension HTTPSHostAdapter {
     /// 刪除中繼主機(#1216):不等待地依序做——主機上的推播配對(`push.remove`)、這支裝置的權杖(`device.revoke_self`),
     /// 這兩步要經中繼連線,所以放在後台中繼配對撤銷之前;最後撤銷後台配對。任何一步失敗都不擋刪除。
     /// 沒有後台工作階段(沒登入後台的組合)沒有憑證可撤銷:略過並記診斷。
-    private func cleanUpRelay(_ removal: HostRemoval, relay: RelayAddress) -> Task<DeviceKeyLeftBehind?, Never>? {
+    /// 刪除某一組連線方式(#1269):HTTPS 請主機撤銷權杖;中繼撤銷後台配對與這支裝置的權杖(不碰主機上的推播配對:它屬於整台主機)。
+    func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>? {
+        switch configuration.connection {
+        case .https(let address):
+            return environment.hostService.revokeWithoutWaiting(
+                deviceToken, at: address, traffic: environment.traffic.recorder(for: configuration.id))
+        case .relay(let relay):
+            cleanUpRelay(
+                HostRemoval(configuration: configuration, secret: nil, deviceToken: deviceToken, restoresDeviceKey: false),
+                relay: relay, removesPush: false)
+            return nil
+        case .tailscaleSSH, .openSSH: return nil
+        }
+    }
+
+    @discardableResult
+    private func cleanUpRelay(_ removal: HostRemoval, relay: RelayAddress, removesPush: Bool = true) -> Task<DeviceKeyLeftBehind?, Never>? {
         let host = removal.configuration
         let access = environment.hostService
         let report = environment.relayRemovalReport
@@ -757,7 +824,7 @@ extension HTTPSHostAdapter {
         {
             connection.attachTraffic(recorder)
             let pushService = environment.pushService
-            let pushRemoval = pushService.flatMap { service in
+            let pushRemoval = (removesPush ? pushService : nil).flatMap { service in
                 service.store.keyHash(forHost: hostID.uuidString) != nil
                     ? service.forget(hostID: hostID.uuidString, installer: service.hostServiceInstaller(connection: connection)) : nil
             }

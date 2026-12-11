@@ -46,7 +46,7 @@
   | Antigravity | 對話紀錄(作答前就有) | 主機一次送完整串按鍵，送鍵前後核對畫面;對不上就停手、不重送。真 TUI 原型沒過就不開放 |
 
 - **沒有結構化提問就到終端機答**:沒有 hook、主機服務太舊、逾時都一樣;不再逐鍵作答。權限與信任的按鍵回答不變(Codex 的提問見文末 2026-12-07 更新)。
-- **已回答以對話紀錄為準**:hook 不知道自己有沒有贏，所以主機看到結果才回覆。與送出的不同就說明「已在電腦上回答」並顯示實際答案;逾時未確認就說明，不自動重送。
+- **已回答以對話紀錄為準**:hook 不知道自己有沒有贏，所以主機看到結果才回覆。與送出的不同就說明「已在電腦上回答」並顯示實際答案;逾時未確認就說明，不自動重送。自己答成功或在電腦上答掉的卡片立刻收掉(2026-12-11 更新),在對話最底留一行所選內容的本機回音(不上傳);回音只在使用者送出新訊息、提問的答案已出現在對話紀錄(整題比對)、或核准之後紀錄出現較新的內容時收起,錨點不明一律保留(細節見 AGENTS.md 與 `AnswerEcho`);沒生效或沒送到的結果(理由沒送到、別處先答、逾時、不再等、無法確認)才留在卡片上說明。
 - **流程比照 Claude TUI**:一次一題加頁籤;單題單選點了就送，多題的單選點了自動前進，多選只切換;多題或有多選時最後是檢閱頁。「自行輸入」在題目內就地打字，多選時與勾選並存。「先討論」與「取消提問」(Antigravity 為「略過」,沒有「先討論」)分開。提問期間不能送一般訊息。
 - 版面方向:題目與選項隨訊息捲動，頁籤與動作固定在底部、取代輸入框;實作時先做原型再定。
 
@@ -100,7 +100,23 @@ Codex 的共用 app-server daemon 讓主機服務能收到 Codex 的核准與提
 
 **只改呈現位置,不改同意規則**:Agent 整合(每台主機同意一次、「之後再說」被記住、`AgentIntegrationModel` 狀態機)與各種 hook 的確認(每次都問、不記住)都照舊,上面所有決定不變。
 
-- **啟用開關在 Agent 列表頁**(設定 > 主機 > Agent):每種 Agent 一組,列上就是 switch;下一列進詳細頁,整合沒裝或剛裝失敗時(已啟用且偵測到)直接標「Needs Setup」,不必進到第 4 層才看得到(`AgentSetupPresentation.needsSetup`)。
+- **啟用開關在 Agent 列表頁**(設定 > 主機 > Agent):每種 Agent 一組,列上就是 switch;下一列是就地展開的系統 DisclosureGroup(標籤「<Agent 名> Settings」),沒有第 4 層詳細頁,整合沒裝或剛裝失敗時(已啟用且偵測到)直接標「Needs Setup」,不必進到第 4 層才看得到(`AgentSetupPresentation.needsSetup`)。
 - **詳細頁的整合與 hook 同在預設收起的「Advanced」**:整合列(`AgentIntegrationRow`)、Claude Code hook、Antigravity 手機核准、Codex 標題設定同一區;兩套安裝的同意仍分開,不合併。需要設定、安裝中或裝好等重開時預設展開,使用者點過就照使用者的。
 - **整合安裝文案只有一份來源**:`AgentIntegrationCopy`(標題、各情境說明、唯讀說明、重開提示)。聊天卡片 `AgentIntegrationCard`、提問／核准卡入口 `TerminalAnswerIntegrationOffer`(重用同一張卡)與設定頁整合列共用它;失敗原因與手動指令仍由 `AgentIntegrationModel` 給。
 - 聊天(動線 C)、新增聊天(動線 B)、新增主機引導的位置與行為不變。
+
+## 補遺(2026-12-10):Agent 頁併入詳細頁、用量讀取在展開內(spec #1260、票 #1261)
+
+延續 2026-12-08 補遺,同意規則仍不變(整合每台主機一次、hook 每次都問)。設定最多 3 層(ADR-0025 補遺)後:
+
+- **Agent 詳細頁(第 4 層)併進 Agent 頁**:每種 Agent 一列(啟用開關加一句狀態,「Needs Setup」仍標在列上),**展開才看設定**,展開內依序「常用、用量讀取、進階」(#1265 實作,規則在 `AgentExpansionPlan`):**常用**是偵測結果、整合安裝狀態與提醒(需要設定時預設展開)、手機核准入口(Claude Code hook、Antigravity 手機核准);**用量讀取**是讀用量的開關(全 app 唯一,Antigravity 要先同意;Claude、Codex 走 API 沒有開關);**進階**是低頻的 Codex 標題設定與 Codex 啟動器(沒有低頻項目的 Agent 不顯示進階)。各自的同意仍分開、一律用統一的「寫入主機設定」sheet。沒啟用的 Agent 只留偵測結果並請先開啟;唯讀裝置停用會寫主機的項目並說明。(取代原「整合與手機核准都收在進階」:需要設定的提醒不該藏在進階裡。)
+- 「讀取用量」開關只在這裡(ADR-0028 補遺),不在主機頁與用量頁。
+
+## 補遺(2026-12-10):統一的「寫入主機設定」同意 sheet(spec #1260、票 #1262)
+
+- **五處同意畫面形式一致**:Agent 整合、Claude Code hook(設定頁與聊天卡片)、Antigravity 手機核准、Codex 標題設定、Codex 啟動器,一律用同一個 sheet(`WriteHostConsentSheet`,內容 `WriteHostConsent`):摘要、**列出會改的檔案**、必知後果、同意與取消。取代 hook 與 Codex 標題設定的 confirmationDialog、Codex 啟動器的 alert。
+- **記憶規則不變**:hook、Antigravity、Codex 標題與啟動器**每次都問、不記住**;Agent 整合**每台主機同意一次**並有「之後再說」(sheet 多一顆)。票文「每次都問、不記住」與 Agent 整合現有規則衝突時,**採本 ADR 條文**(整合維持每台主機一次)。
+- **修訂 Claude hook「不需要檔案清單」的理由(上方 #989 第 (2) 點)**:統一元件要求列出會改的檔案,Claude hook 現在也列 `~/.claude/settings.json`;「每次都問、不記住」不變。
+- **關閉仍是 confirmationDialog**(點按鈕觸發的破壞性確認,DESIGN「確認元件」)。
+- 同意按鈕同步呼叫 `accept…()`(#1002)。Codex 啟動器新增 `acceptInstall()`(同步離開確認狀態再開 Task)。
+- 檔案路徑照主機端實測;**Antigravity 的 `~/.gemini/config/hooks.json` 與 Codex 啟動器、Codex 標題設定的備註檔未經主機端逐項核對**,待 purrdr.host 回報實際路徑後校正。

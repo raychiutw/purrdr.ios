@@ -106,7 +106,7 @@ struct SpacesSectionsContent: View {
     }
 
     private func chatRow(_ tab: SpacesTab, justNow: Bool) -> some View {
-        ChatRowView(content: ChatRowContent(tab: tab), justNowText: justNow ? JustNowLabel.text : nil)
+        ChatRowView(content: ChatRowContent(tab: tab, hasUnseenActivity: model.chatSeen.hasUnseenActivity(tab)), justNowText: justNow ? JustNowLabel.text : nil)
     }
 
     @ViewBuilder
@@ -124,7 +124,7 @@ struct SpacesSectionsContent: View {
                 }
             }
             .listRowInsets(ChatRowView.rowInsets)
-            .accessibilityLabel(Text(verbatim: ChatRowView.accessibilityText(tab, justNow: justNow)))
+            .accessibilityLabel(Text(verbatim: ChatRowView.accessibilityText(tab, justNow: justNow, hasUnseenActivity: model.chatSeen.hasUnseenActivity(tab))))
             .selectionFill(for: route)
         case .layout(let workspaceID, let tabID):
             // 多 Pane 的 Tab:點列往右 push 版面圖頁(#619、#641):系統 NavigationLink,列尾的 > 由系統給。
@@ -138,7 +138,7 @@ struct SpacesSectionsContent: View {
                 }
             }
             .listRowInsets(ChatRowView.rowInsets)
-            .accessibilityLabel(Text(verbatim: ChatRowView.accessibilityText(tab, justNow: justNow)))
+            .accessibilityLabel(Text(verbatim: ChatRowView.accessibilityText(tab, justNow: justNow, hasUnseenActivity: model.chatSeen.hasUnseenActivity(tab))))
             .accessibilityHint(Text("Shows this tab’s layout."))
         }
     }

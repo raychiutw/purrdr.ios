@@ -71,17 +71,30 @@ public struct HostScreens {
     }
 
     /// 新增主機(`editing` 為 `nil`)或編輯既有主機的畫面 model。`method`:新增時預選的連線方式。
-    public func makeEditor(editing: HostConfiguration? = nil, method: HostConfiguration.ConnectionMethod? = nil) -> HostEditorModel {
+    public func makeEditor(
+        editing: HostConfiguration? = nil, method: HostConfiguration.ConnectionMethod? = nil, connectionTarget: HostConnectionTarget? = nil
+    ) -> HostEditorModel {
         let hosts = hosts
         let editor = HostEditorModel(
             store: hosts.store, editing: editing, credentials: hosts.credentials, hostService: hosts.hostService,
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
-            renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, makeChannel: hosts.makeChannel)
+            renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget,
+            makeChannel: hosts.makeChannel)
         if editing == nil, let method { editor.connectionMethod = method }
         // 已存主機可改用中繼模式(#1045:有啟用動作);新增主機走引導的「用中繼配對」。
         editor.relayAvailable = hosts.relayAvailability()
-        editor.relayActivation = editing.flatMap { makeRelayActivation(for: $0) }
+        // 連線方式頁的 sheet(#1269):中繼的啟用是取代「目前使用」那組,所以只有編輯目前使用那組時才有(新增與編輯其他組沒有,P15 起再開放新增)。
+        let targetsCurrent: Bool
+        switch connectionTarget {
+        case nil: targetsCurrent = true
+        case .edit(let id)?: targetsCurrent = id == editing?.currentConnectionID
+        case .add?: targetsCurrent = false
+        }
+        editor.relayActivation = targetsCurrent ? editing.flatMap { makeRelayActivation(for: $0) } : nil
         editor.attachTraffic(hosts.trafficProvider)
+        editor.attachTokenRetirement { [weak hosts] single, secret, token in
+            hosts?.retireReplacedToken(of: single, secret: secret, token: token)
+        }
         return editor
     }
 
@@ -104,7 +117,7 @@ public struct HostScreens {
         guard let runtime = hosts.hostService.relayRuntime else { return nil }
         let hosts = hosts
         var connection: HTTPSHostConnection?
-        if let address = host.hostService, (try? hosts.hostService.tokens.deviceToken(for: host.id)) != nil {
+        if let address = host.hostService, (try? hosts.hostService.tokens.deviceToken(for: host)) != nil {
             connection = hosts.hostService.connection(for: host, address: address) as? HTTPSHostConnection
         }
         let paired = connection
@@ -140,7 +153,7 @@ public struct HostScreens {
     /// UI 測試的假中繼(#1098):有裝置權杖的 HTTPS 主機可以啟用,啟用不碰主機與後台,存下來的主機連線方式換成中繼。
     private func makeFakeRelayActivation(for host: HostConfiguration) -> RelayActivationModel {
         let hosts = hosts
-        let hasToken = host.hostService != nil && (try? hosts.hostService.tokens.deviceToken(for: host.id)) != nil
+        let hasToken = host.hostService != nil && (try? hosts.hostService.tokens.deviceToken(for: host)) != nil
         return RelayActivationModel(
             host: host, availability: hasToken ? .canActivate : .needsRelayPairing,
             isAvailable: { hosts.relayAvailability() },
@@ -173,12 +186,12 @@ public struct HostScreens {
             isAvailable: { hosts.relayAvailability() }, deviceName: hosts.hostService.deviceName, pair: pair,
             saveHost: { host, token in
                 let tokens = hosts.hostService.tokens
-                try tokens.setDeviceToken(token, for: host.id)
+                try tokens.setDeviceToken(token, for: host)
                 do {
                     try hosts.store.save(host)
                 } catch {
                     // 主機沒存成:不要留下沒有主機的權杖。
-                    try? tokens.setDeviceToken(nil, for: host.id)
+                    try? tokens.setDeviceToken(nil, for: host)
                     throw error
                 }
             })

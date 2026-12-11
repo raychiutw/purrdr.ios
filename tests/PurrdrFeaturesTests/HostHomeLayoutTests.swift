@@ -13,7 +13,7 @@ struct HostHomeLayoutTests {
     ) -> HostOverview {
         HostOverview(
             host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, connection: connection, herdrVersion: "0.9.6",
-            address: nil, showsUsage: true, showsHostService: showsHostService, showsLoginShell: showsLoginShell, canShare: canShare,
+            address: nil, showsHostService: showsHostService, showsLoginShell: showsLoginShell, canShare: canShare,
             hasHostSettings: hasHostSettings, isSaved: isSaved)
     }
 
@@ -21,13 +21,13 @@ struct HostHomeLayoutTests {
     func sshHostOrder() {
         #expect(
             HostHomeLayout.sections(for: Self.overview())
-                == [.status, .usage, .notifications, .agents, .tools, .host, .remove])
+                == [.status, .notifications, .agents, .tools, .host, .remove])
     }
 
     @Test("已配對的 HTTPS 主機多一個主機服務區,在工具與主機之間;沒有登入 Shell")
     func httpsHostOrder() {
         let https = Self.overview(connection: .https, showsHostService: true, showsLoginShell: false)
-        #expect(HostHomeLayout.sections(for: https) == [.status, .usage, .notifications, .agents, .tools, .hostService, .host, .remove])
+        #expect(HostHomeLayout.sections(for: https) == [.status, .notifications, .agents, .tools, .hostService, .host, .remove])
     }
 
     @Test("沒有登入 Shell 也不能分享時整個工具區不出現")
@@ -61,10 +61,10 @@ struct HostHomeLayoutTests {
         #expect(sections.contains(.remove))
     }
 
-    @Test("範例主機(Demo 模式的退出在別處,#741):只有狀態、用量與登入 Shell")
+    @Test("範例主機(Demo 模式的退出在別處,#741):只有狀態與登入 Shell")
     func demoHost() {
         let demo = Self.overview(status: .demo, connection: nil, canShare: false, isSaved: false)
-        #expect(HostHomeLayout.sections(for: demo) == [.status, .usage, .tools])
+        #expect(HostHomeLayout.sections(for: demo) == [.status, .tools])
     }
 
     @Test("通知:只有明確沒登入才要求登入帳號(讀取中、已登入都不要求);主機同步已搬到帳號頁(#853)")
@@ -82,4 +82,34 @@ struct HostHomeLayoutTests {
     }
 
     static let member = Member(id: "m1", identities: [])
+
+    @Test("維護區(還原筆記):有 model 而且已同意才出現(P12)")
+    func maintenanceVisibility() {
+        #expect(HostHomeLayout.showsMaintenance(hasNotesModel: true, isGranted: true))
+        #expect(!HostHomeLayout.showsMaintenance(hasNotesModel: true, isGranted: false))
+        #expect(!HostHomeLayout.showsMaintenance(hasNotesModel: false, isGranted: true))
+    }
+
+    @Test("舊主機自動詢問的去向:有安裝器開安裝,否則有更新指令到說明,都沒有就不問(P12)")
+    func upgradePromptDestinations() {
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, hasUpdateInstructions: true) == .install)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, hasUpdateInstructions: false) == .install)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, hasUpdateInstructions: true) == .updateInstructions)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, hasUpdateInstructions: false) == nil)
+    }
+
+    @Test("還原筆記在主機服務頁的維護區,不在別處;主機服務頁就地列出已配對裝置、怎麼更新是頁內展開(P12)")
+    func hostServicePageOwnsMaintenanceAndDevices() throws {
+        let subpages = try SourceScan.file("HostSubpages.swift")
+        let page = try #require(subpages.declaration("struct", "HostServicePage"))
+        #expect(page.contains("YouShouldKnowRows("), "還原筆記要在主機服務頁")
+        #expect(page.contains("PairedDevicesRows("), "已配對裝置就地列出")
+        #expect(page.contains("DisclosureGroup(isExpanded"), "怎麼更新是頁內展開")
+        #expect(page.contains("flow.consumeUpdateInstructionsExpansion"), "只在自動詢問帶來時展開")
+        #expect(!subpages.contains("HostAdvancedPage"))
+        let sections = try SourceScan.file("HostHomeSections.swift")
+        let overview = try SourceScan.file("HostOverviewView.swift")
+        #expect(!sections.contains("SettingsRoute.advanced"))
+        #expect(!overview.contains("SettingsRoute.hostService"), "分流在 SettingsFlow,畫面不自己決定")
+    }
 }

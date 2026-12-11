@@ -69,7 +69,6 @@ struct HostOverviewTests {
         model.enterDemoMode()
         let overview = model.overview
         #expect(overview?.status == .demo)
-        #expect(overview?.showsUsage == false)
         #expect(overview?.showsLoginShell == true)
         #expect(overview?.canShare == false)
         #expect(overview?.showsHostService == false)
@@ -85,7 +84,6 @@ struct HostOverviewTests {
         #expect(overview?.herdrVersion == "0.9.5")
         #expect(overview?.connection == .tailscaleSSH)
         #expect(overview?.connectionSummary.hasSuffix("herdr 0.9.5") == true)
-        #expect(overview?.showsUsage == true)
         #expect(overview?.showsLoginShell == true)
         #expect(overview?.showsHostService == true)
         #expect(overview?.canShare == true)
@@ -148,6 +146,20 @@ struct HostOverviewTests {
         #expect(diagnosis?.segments.isEmpty == false)
     }
 
+    @Test("連不上的主機走過 HostsModel:狀態離線,清單列標示是異常圖示(#1270)")
+    func offlineHostShowsWarningBadge() async {
+        let connection = FakeHostConnection()
+        await connection.stub(.snapshot, failure: HostServiceError.unreachable)
+        let model = Self.httpsModel(connection: connection)
+        await model.agentList.load()
+
+        guard case .offline? = model.overview?.status else {
+            Issue.record("預期離線,實際是 \(String(describing: model.overview?.status))")
+            return
+        }
+        #expect(model.overview?.connectionBadge?.symbol == "exclamationmark.triangle")
+    }
+
     @Test("連得上的主機沒有診斷")
     func onlineHasNoDiagnosis() async {
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
@@ -163,7 +175,6 @@ struct HostOverviewTests {
         let model = Self.httpsModel(paired: false)
         let overview = model.overview
         #expect(overview?.status == .needsPairing)
-        #expect(overview?.showsUsage == false)
         #expect(overview?.showsHostService == false)
         #expect(overview?.showsLoginShell == false)
         #expect(overview?.canShare == true)
@@ -181,7 +192,6 @@ struct HostOverviewTests {
         #expect(overview?.address?.contains("buildbox.tail1234.ts.net") == true)
         #expect(overview?.showsHostService == true)
         #expect(overview?.showsLoginShell == false)
-        #expect(overview?.showsUsage == true)
         // herdr 版本只在主機 tab 逐台顯示(#419):HTTPS 主機也要有,不被位址取代。
         #expect(overview?.connectionSummary.hasSuffix("herdr 0.9.5") == true)
         #expect(overview?.connectionSummary.contains("buildbox.tail1234.ts.net") == true)
@@ -260,7 +270,6 @@ struct HostOverviewTests {
 
         let overview = model.overview
         #expect(overview?.status == .needsReconfirmation)
-        #expect(overview?.showsUsage == false)
         #expect(overview?.showsHostService == false)
         #expect(overview?.showsLoginShell == false)
         #expect(model.hostStatusConnection(for: pending.id) == nil)
@@ -280,7 +289,6 @@ struct HostOverviewTests {
         let model = Self.httpsModel(connection: service.connection())
         await model.agentList.load()
         #expect(model.overview?.status == .herdrTooOld(version: "0.9.3"))
-        #expect(model.overview?.showsUsage == false)
     }
 }
 
@@ -290,7 +298,7 @@ struct HostTransportLineTests {
     private func overview(_ connection: HostConfiguration.ConnectionMethod?, _ status: HostOverview.Status) -> HostOverview {
         HostOverview(
             host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, connection: connection, herdrVersion: nil,
-            address: nil, showsUsage: false, showsHostService: false, showsLoginShell: false, canShare: false,
+            address: nil, showsHostService: false, showsLoginShell: false, canShare: false,
             hasHostSettings: true, isSaved: true)
     }
 
@@ -298,11 +306,12 @@ struct HostTransportLineTests {
     func table() {
         #expect(overview(.relay, .online).transportLine == "Connected through Relay Mode")
         #expect(overview(.relay, .readOnly).transportLine == "Connected through Relay Mode")
-        #expect(overview(.https, .online).transportLine == "Connected through Tailscale")
-        #expect(overview(.tailscaleSSH, .online).transportLine == "Connected through Tailscale")
-        #expect(overview(.https, .connecting).transportLine == "Connecting through Tailscale…")
+        #expect(overview(.https, .online).transportLine == "Connected through Tailscale (Secure Connection)")
+        #expect(overview(.tailscaleSSH, .online).transportLine == "Connected through Tailscale (SSH)")
+        #expect(overview(.https, .connecting).transportLine == "Connecting through Tailscale (Secure Connection)…")
         #expect(overview(.relay, .offline(message: "x", lastConnected: nil)).transportLine == "Set to connect through Relay Mode")
         #expect(overview(.openSSH, .online).transportLine == "Connected through SSH")
+        #expect(overview(.tailscaleSSH, .offline(message: "x", lastConnected: nil)).transportLine == "Set to connect through Tailscale (SSH)")
         #expect(overview(.relay, .needsPairing).transportLine == nil)
         #expect(overview(nil, .demo).transportLine == nil)
     }

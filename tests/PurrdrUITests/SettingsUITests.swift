@@ -13,7 +13,7 @@ final class SettingsUITests: XCTestCase {
         UIPasteboard.general.items = []
     }
 
-    /// 設定的內容(#32、#246、#274、#276、#853):根頁列出一般設定分類與支援、關於,每類一頁短頁(外觀、聊天與輸入、App 鎖、支援、關於);
+    /// 設定的內容(#32、#246、#274、#276、#853):根頁列出一般設定分類與支援、關於,即時動態、聊天與輸入、支援、關於各一頁短頁,外觀與 App 鎖是根頁的就地控制項(#1266);
     /// 外觀下的「自動」與送出可撤回的秒數說明、支援頁的隱私揭露是例外;主機設定與會員不在這裡。
     /// 一次啟動由上而下檢查(#372:原本四個測試各啟動一次);啟動本身就是深層連結 `purrdr://settings` 的冷啟動
     /// (沒有先啟動再開連結:冷啟動要直接切到設定 tab,#852),不進帳號頁,直接逐頁檢查。
@@ -27,7 +27,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(app.switches["settings.codexLauncher"].exists, "Codex 啟動器應在主機頁")
         XCTAssertFalse(app.element("settings.member").exists, "設定不該有會員")
         XCTAssertFalse(app.element("settings.hostSync").exists, "設定不該有主機同步")
-        for page in ["notifications", "liveActivity", "appearance", "chatAndInput", "support", "about"] {
+        for page in ["liveActivity", "chatAndInput", "support", "about"] {
             let row = app.buttons["settings.nav.\(page)"].firstMatch
             app.scrollIntoView(row, search: .both)
             XCTAssertTrue(row.exists, "設定根頁沒有 \(page) 這一列")
@@ -80,29 +80,51 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["herdr on Host"].exists)
         XCTAssertTrue(app.element("settings.version").waitUntilExists(timeout: 5))
         XCTAssertTrue(app.element("settings.privacy").exists)
+        // 第三方授權:第 3 層清單,授權全文開 sheet(設定最多 3 層,#1272),關閉後回到清單。
+        let licenses = app.element("settings.licenses")
+        XCTAssertTrue(app.scrollIntoView(licenses, search: .down, timeout: 5), "關於頁沒有第三方授權")
+        licenses.tap()
+        XCTAssertTrue(app.element("licenses.list").waitUntilExists(timeout: 5), "沒有開出第三方授權清單")
+        let firstLicense = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "licenses.row.")).firstMatch
+        XCTAssertTrue(firstLicense.waitUntilExists(timeout: 5), "授權清單沒有任何套件")
+        firstLicense.tap()
+        let done = app.buttons["licenses.detail.done"]
+        XCTAssertTrue(done.waitUntilExists(timeout: 5), "授權全文沒有開成 sheet")
+        done.tap()
+        XCTAssertTrue(app.element("licenses.list").waitUntilExists(timeout: 5), "關閉授權全文後沒回到清單")
+        app.buttons["BackButton"].firstMatch.tap()
 
-        // 外觀即時生效(#322):在外觀頁切換,頁面本身立刻變深或變淺;切回自動回到系統的深淺色。
+        // 外觀即時生效(#322、#1266):設定根頁的就地勾選列,不推頁;選了之後頁面本身立刻變深或變淺,切回自動回到系統的深淺色。
         // 以頁面截圖的平均亮度判斷(accessibility 樹看不到深淺色)。`-uiTesting` 每次啟動都清掉偏好,最後切回自動只是為了驗證它。
-        app.openSettingsPage("appearance")
-        XCTAssertTrue(app.buttons["Automatic"].waitUntilExists(timeout: 5))
+        app.buttons["BackButton"].firstMatch.tap()
+        app.openSettingsTab()
+        let automatic = app.buttons["Automatic"].firstMatch
+        app.scrollIntoView(automatic, search: .both)
+        XCTAssertTrue(automatic.waitUntilExists(timeout: 5), "設定根頁沒有外觀的勾選列")
+        XCTAssertFalse(app.buttons["settings.nav.appearance"].exists, "外觀不再是推頁的列")
         let sheet = app.windows.firstMatch
         let system = luminance(of: sheet)
+        func choose(_ name: String) {
+            let row = app.buttons[name].firstMatch
+            app.scrollIntoView(row, search: .both)
+            row.tap()
+        }
 
-        app.buttons["Dark"].tap()
+        choose("Dark")
         XCTAssertTrue(waitForLuminance(of: sheet) { $0 < 0.3 }, "選深色後設定頁不是深色(亮度 \(luminance(of: sheet)))")
-        app.buttons["Light"].tap()
+        choose("Light")
         XCTAssertTrue(waitForLuminance(of: sheet) { $0 > 0.7 }, "選淺色後設定頁不是淺色(亮度 \(luminance(of: sheet)))")
-        app.buttons["Dark"].tap()
+        choose("Dark")
         XCTAssertTrue(waitForLuminance(of: sheet) { $0 < 0.3 }, "再選深色後設定頁不是深色(亮度 \(luminance(of: sheet)))")
-        app.buttons["Automatic"].tap()
+        choose("Automatic")
         XCTAssertTrue(
             waitForLuminance(of: sheet) { abs($0 - system) < 0.1 },
             "切回自動後設定頁沒有回到系統的深淺色(亮度 \(luminance(of: sheet)),系統 \(system))")
 
-        // App 鎖(#284):預設關閉;開啟時先驗證，在前景開啟不會馬上鎖住(放最後)。
-        app.openSettingsPage("appLock")
+        // App 鎖(#284、#1266):設定根頁的就地開關;預設關閉;開啟時先驗證，在前景開啟不會馬上鎖住(放最後)。
         let lock = app.switches["settings.appLock"]
-        XCTAssertTrue(lock.waitUntilExists(timeout: 5), "App 鎖頁沒有開關")
+        app.scrollIntoView(lock, search: .both)
+        XCTAssertTrue(lock.waitUntilExists(timeout: 5), "設定根頁沒有 App 鎖開關")
         XCTAssertEqual(lock.label, "Require Face ID")
         XCTAssertEqual(lock.value as? String, "0", "App 鎖預設應關閉")
         XCTAssertFalse(app.descendants(matching: .any)["settings.appLock.footer"].exists, "能用時不放功能說明(#276)")

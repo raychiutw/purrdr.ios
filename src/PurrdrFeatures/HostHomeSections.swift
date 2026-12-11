@@ -251,36 +251,24 @@ struct HostNotificationsSection: View {
     }
 }
 
-// MARK: - 主機(名稱、連線設定、外觀、進階)
+// MARK: - 主機(名稱與外觀、連線設定)
 
-/// 主機區(#855):四列都推入子頁——名稱(單欄位編輯頁)、連線設定、外觀(圖示、主題色)、進階(Codex 啟動器、還原筆記)。
+/// 主機區(#855、P12、#1272):兩列都推入子頁——名稱與外觀(名稱、圖示、主題色)、連線方式。
 /// 會在主機上寫東西的項目在唯讀裝置的子頁停用並說明。
 struct HostIdentitySection: View {
     let overview: HostOverview
     let hostID: UUID
-    /// 進階頁有東西可改:要連得上、主機有這些功能。
-    let showsAdvanced: Bool
 
     var body: some View {
         Section {
-            NavigationLink(value: SettingsRoute.hostName(hostID)) {
-                HostRowLabel(title: "Name", detail: Text(verbatim: overview.name))
+            NavigationLink(value: SettingsRoute.nameAndAppearance(hostID)) {
+                HostRowLabel(title: "Name & Appearance", detail: Text(verbatim: overview.name))
             }
-            .accessibilityIdentifier("hosts.nameRow")
-            NavigationLink(value: SettingsRoute.connectionSettings(hostID)) {
-                HostRowLabel(title: "Connection Settings", detail: Text(verbatim: overview.connectionMethodTitle))
+            .accessibilityIdentifier("hosts.nameAndAppearance")
+            NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
+                HostRowLabel(title: "Connection Methods", detail: Text(verbatim: overview.connectionMethodTitle))
             }
             .accessibilityIdentifier("hosts.connection")
-            NavigationLink(value: SettingsRoute.appearance(hostID)) {
-                HostRowLabel(title: "Host Appearance")
-            }
-            .accessibilityIdentifier("hosts.appearance")
-            if showsAdvanced {
-                NavigationLink(value: SettingsRoute.advanced(hostID)) {
-                    HostRowLabel(title: "Advanced")
-                }
-                .accessibilityIdentifier("hosts.advanced")
-            }
         } header: {
             Text("Host")
                 .foregroundStyle(.secondaryText)

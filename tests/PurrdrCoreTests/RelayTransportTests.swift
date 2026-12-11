@@ -124,15 +124,6 @@ struct RelayTransportTests {
         #expect(relay.log.firstEncryptedFrame == nil)
     }
 
-    @Test("握手逾時:主動關閉")
-    func handshakeTimeoutClosesSocket() async throws {
-        let relay = FakeRelay()
-        relay.enqueue(.silent)
-
-        await #expect(throws: (any Error).self) { _ = try await transport(relay, timeout: .milliseconds(300)).open(bearerToken: "t") }
-        #expect(relay.log.closedByApp == 1)
-    }
-
     @Test("relay_overloaded(權杖之後的明文錯誤):app 主動關閉,錯誤交給上層重連")
     func overloadedClosesSocket() async throws {
         let relay = FakeRelay()

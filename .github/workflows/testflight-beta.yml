@@ -4,7 +4,8 @@ name: TestFlight（beta build）
 # 環境與後台網址以 scripts/app-environment.sh beta-settings 覆寫 build 設定(PURRDR_APP_ENVIRONMENT=beta、PURRDR_BACKEND_URL=Actions 變數 PURRDR_STAGE_BACKEND_URL)。
 # 上架用的正式 build 只走手動的 testflight-production.yml;beta build 不建立 GitHub Release(避免與正式版 tag 衝突)。
 # 版本號(#1207):每次 beta 都遞增,TestFlight 一眼看出有更新。建置時由 scripts/beta-version.sh 算出
-# (最近正式版 tag 的 x.y.z,修訂號加上 tag 之後合併的次數),以 xcodebuild 命令列的 MARKETING_VERSION 覆寫;
+# (取 max(最近正式版 tag 的 x.y.(z+N), 專案的 MARKETING_VERSION);發版 PR 已遞增專案版本時就是新版本號,同版本多個 beta 以 build 號區分),
+# 以 xcodebuild 命令列的 MARKETING_VERSION 覆寫;
 # 專案檔的 MARKETING_VERSION 不動(正式版本號、CHANGELOG 檢查與正式 build 不受影響)。
 # build 號用 GITHUB_RUN_ID(與正式 build 共用同一個單調遞增的號碼,同版本也不會撞號)。
 # 上傳做法參照 raychiutw/my-money.ios 與 raychiutw/vocaby 的 TestFlight workflow。

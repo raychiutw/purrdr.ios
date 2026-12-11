@@ -3,7 +3,14 @@ import PurrdrCore
 import PurrdrHTTPS
 import SwiftUI
 
-/// 設定 tab(#851、#852、#853、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「所有主機用量」、一般設定(通知、外觀、聊天與輸入、App 鎖、Demo 模式)與支援、關於。
+private struct StatusRunKey: Equatable {
+    let active: Bool
+    let selected: Bool
+    /// 與聊天同一個 key(`MergedAgentListModel.runKey`):連線方式改變、進出 Demo 模式換掉 list 時才會重來。
+    let lists: [ObjectIdentifier]
+}
+
+/// 設定 tab(#851、#852、#853、#1266、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「用量」、一般設定(外觀與 App 鎖就地控制,即時動態、聊天與輸入、Demo 模式推頁;通知只在主機頁)與支援、關於。
 ///
 /// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單與頭像。點帳號卡推入帳號頁、點主機推入它的詳細頁(第 2 層,標題是主機名稱);
 /// 在設定瀏覽主機不改選取中主機與目前主機。新增主機引導、帳號頁與子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
@@ -22,6 +29,8 @@ struct SettingsTab: View {
     @Binding var addHost: Bool
     /// 要直接開所有主機用量頁(點了方案用量通知或聊天面板的入口);開啟後清掉。
     @Binding var openAllUsage: Bool
+    /// 要直接開某台主機的 Agent 頁(聊天用量面板的「開啟用量讀取」,#1267);開啟後清掉。
+    @Binding var openAgentsHostID: UUID?
     /// 要直接開某台主機的詳細頁(`purrdr://settings/host/<id>`);開啟後清掉。
     @Binding var openHostID: UUID?
     /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
@@ -30,10 +39,13 @@ struct SettingsTab: View {
     @Binding var openPlusPage: Bool
     /// 一般設定各頁、支援與關於用的 App 設定內容(#853)。
     let settings: GeneralSettings
+    /// 設定 tab 是不是目前選中的 tab;離開 tab(例如推播導向聊天)時收起全螢幕與 sheet,避免它們蓋在別的 tab 上。
+    var isSelected = true
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var flow = SettingsFlow()
-    /// 沒登入流程(選擇、登入、加入)的狀態;離開帳號頁就重設。
-    @State private var entry = AccountEntryFlow()
+    /// 只給帳號頁的通知對話框用(登入／加入流程在 sheet 自己的狀態裡,#1263)。
+    @State private var alertsEntry = AccountEntryFlow()
     @State private var statusCache = HostStatusCache()
     @State private var actionError: DisplayedError?
     /// 這支裝置剛做過購買或恢復購買。冷啟動時 Plus 狀態讀回來也是 hasPlus 由 false 變 true,
@@ -52,13 +64,24 @@ struct SettingsTab: View {
                 .topBarPage(topBarContent)
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
-        .tabBarHidden(for: flow.path)
-        // 帳號的對話框(查無會員、帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現。
-        .accountEntryAlerts(model: member, entry: $entry, isActive: flow.isOnAccount)
-        .onChange(of: shownEntryPath) { _, pages in flow.showEntryPages(pages) }
-        .onChange(of: flow.entryPagesOnPath) { _, pages in applyEntryPagesFromStack(pages) }
-        .onChange(of: flow.isOnAccount) { _, isOnAccount in if !isOnAccount { entry.reset() } }
-        .onChange(of: isEntryFinished) { _, finished in if finished { flow.signInFinished() } }
+        .onChange(of: isSelected) { _, selected in if !selected { flow.closeModals() } }
+        // 主機狀態跟聊天列表同一份更新來源(每台主機的 `HostUpdates`):聊天 tab 的即時更新在 tab 切走時會停,
+        // 設定顯示期間(前景且選中)自己掛上去,列與詳細頁的狀態才會隨斷線、恢復、備援變動。
+        .task(id: StatusRunKey(active: scenePhase == .active, selected: isSelected, lists: hosts.agentList.runKey)) {
+            guard scenePhase == .active, isSelected else { return }
+            await hosts.runHostStatus()
+        }
+        .loginShellCover(flow: flow, hosts: hosts)
+        .hostTaskSheets(flow: flow, hosts: hosts)
+        // 帳號的對話框(帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現;登入 sheet 開著時由 sheet 自己處理。
+        .accountEntryAlerts(model: member, entry: $alertsEntry, isActive: flow.isOnAccount && !flow.isSignInPresented)
+        // 登入、加入是 sheet(任務型流程,#1263):做完或關閉都回原頁,不在設定堆疊上多推層。
+        .sheet(isPresented: $flow.isSignInPresented) { SignInSheet(model: member, plus: plus) }
+        // 安裝、更新主機服務也是 sheet(P12、#1264):做完或關閉都回主機服務頁。
+        .sheet(isPresented: Binding(get: { flow.hostServiceInstallHost != nil }, set: { if !$0 { flow.hostServiceInstallHost = nil } })) {
+            if let id = flow.hostServiceInstallHost { hostServiceInstallSheet(id) }
+        }
+        .onChange(of: member.phase) { _, phase in if phase == .signedOut { flow.accountSignedOut() } }
         .onChange(of: plus?.isWorking == true) { _, working in
             plusTracker.workChanged(isWorking: working, hasPlus: hasPlus)
         }
@@ -75,6 +98,8 @@ struct SettingsTab: View {
         .onChange(of: addHost) { openPendingAdd() }
         .onAppear(perform: openPendingAllUsage)
         .onChange(of: openAllUsage) { openPendingAllUsage() }
+        .onAppear(perform: openPendingAgents)
+        .onChange(of: openAgentsHostID) { openPendingAgents() }
         .onAppear(perform: openPendingHost)
         .onChange(of: openHostID) { openPendingHost() }
         .onAppear(perform: openPendingAccount)
@@ -89,23 +114,6 @@ struct SettingsTab: View {
         AccountState(authentication: member.phase.isSignedIn ? .signedIn : .signedOut, plus: plus?.plusStatus ?? .none).hasPlus
     }
 
-    /// 流程狀態推導出的沒登入流程頁(流程狀態是唯一的來源,堆疊跟著它)。
-    private var shownEntryPath: [AccountEntryFlow.Page] {
-        entry.shownScreen(phase: member.phase, hasPlus: plus != nil) == nil ? [] : entry.path
-    }
-
-    /// 登入或加入走完(已登入、流程回到帳號頁):要求登入的入口據此退回原頁。
-    private var isEntryFinished: Bool {
-        member.phase.isSignedIn && entry.shownScreen(phase: member.phase, hasPlus: plus != nil) == nil
-    }
-
-    /// 堆疊 → 流程:選擇頁點列推入、系統返回;第 2 步起不能返回的頁被拉回流程狀態。
-    private func applyEntryPagesFromStack(_ pages: [AccountEntryFlow.Page]) {
-        guard pages != shownEntryPath else { return }
-        entry.apply(path: pages)
-        if flow.entryPagesOnPath != shownEntryPath { flow.showEntryPages(shownEntryPath) }
-    }
-
     /// 設定 tab 的 Purrdr Plus 頁(`purrdr://plus` 也開這頁,ADR-0030):功能列只是說明。
     private var plusFeatures: PlusFeatureLinks {
         PlusFeatureLinks(
@@ -117,7 +125,8 @@ struct SettingsTab: View {
     private var accountPage: some View {
         MemberContent(
             model: member, plus: plus, pushes: hosts.hostPushes, pushDevices: hosts.pushDevices, hosts: hosts,
-            hostSync: hostSync, isPlusOpen: flow.path.last == .plus, openPlus: { flow.path.append(.plus) }, entry: $entry)
+            hostSync: hostSync, isPlusOpen: flow.path.last == .plus, openPlus: { flow.path.append(.plus) },
+            signIn: { flow.requestSignIn() })
             .appPageContentWidth()
             // 通知區塊依主機服務版本判斷 HTTPS 主機能不能開。
             .task { await hosts.checkHostServiceVersions() }
@@ -145,6 +154,37 @@ struct SettingsTab: View {
                 .appPageContentWidth()
                 .navigationTitle(overview.name)
                 .hidesCollapsedTitle()
+        }
+    }
+
+    // MARK: - 安裝／更新主機服務 sheet
+
+    @ViewBuilder
+    private func hostServiceInstallSheet(_ id: UUID) -> some View {
+        if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
+            NavigationStack {
+                HostServiceInstallScreen(
+                    installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
+                ) {
+                    flow.hostServiceInstallHost = nil
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { flow.hostServiceInstallHost = nil }
+                            .accessibilityIdentifier("hostServiceInstall.close")
+                    }
+                }
+            }
+        } else {
+            // 沒有安裝器:不留空白 sheet,說明並給關閉。
+            NavigationStack {
+                SettingsPageUnavailable()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { flow.hostServiceInstallHost = nil }
+                        }
+                    }
+            }
         }
     }
 
@@ -176,63 +216,21 @@ struct SettingsTab: View {
                         hosts.didSave(host)
                         finish()
                     }, onSignIn: { flow.requestSignIn() }, onOtherMethods: { flow.path = [.addHost] })
-            case .pairGuide(let id):
-                AddHostGuideScreen(
-                    make: {
-                        hosts.hosts.first { $0.id == id }.flatMap { try? hosts.screens.makePairingGuide(for: $0) } ?? hosts.screens.makeAddHostGuide()
-                    }
-                ) { _ in
-                    flow.finishCurrentPage()
-                } onAdded: { hosts.didSave($0) } hostPush: { id in
-                    hosts.hostPushes.first { $0.host == .host(id) }
-                } onPair: { flow.openPairing(of: $0) }
-                .registered(in: flow)
-            case .connectionSettings:
-                // 連線設定:連線方式、位址、登入、配對碼與測試連線;名稱與圖示在詳細頁改。
-                HostEditorView(
-                    model: hosts.screens.makeEditor(editing: route.hostID.flatMap { id in hosts.hosts.first { $0.id == id } }),
-                    showsIdentity: false
-                ) { host in
-                    // 編輯已存主機不改選取中主機(在設定瀏覽的不一定是選取中那台)。
-                    hosts.didSave(host, selectingHost: route.hostID == nil)
-                    statusCache.invalidate(host.id)
-                    flow.finishCurrentPage()
-                } onIconSaved: {
-                    flow.finishCurrentPage()
-                }
+            case .connectionMethods(let id):
+                // 連線方式(#1269):清單、排序、目前使用、自動備援;新增與編輯單組連線在 sheet。
+                ConnectionMethodsPage(
+                    hosts: hosts, hostID: id,
+                    onSaved: { statusCache.invalidate($0.id) },
+                    onFailure: { actionError = DisplayedError(error: $0) }
+                )
                 .appPageContentWidth()
-            case .hostServiceUpdate(let id):
-                if let row = hosts.rows.first(where: { $0.id == id }), let version = row.hostServiceUpdate,
-                    let commands = row.hostServiceUpdateCommands
-                {
-                    HostServiceUpdateView(hostName: row.title, version: version, commands: commands) {
-                        hosts.dismissHostServiceUpdate(for: id)
-                        flow.path.removeLast()
-                    }
-                    .appPageContentWidth()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .hostServiceInstall(let id):
-                if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
-                    HostServiceInstallScreen(
-                        installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
-                    ) { flow.path.removeLast() }
-                        .appPageContentWidth()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .share(let id):
-                if let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
-                    HostShareView(name: host.name, link: link)
-                        .appPageContentWidth()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .loginShell(let selection):
-                LoginShellTool(hosts: hosts, host: selection)
+                .navigationTitle("Connection Methods")
+                .hidesCollapsedTitle()
             case .allUsage:
-                CrossHostUsageView(model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay)
+                CrossHostUsageView(
+                    model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay,
+                    guide: UsageSetupGuide.guide(
+                        hosts: hosts.settingsHostSelections.map { ($0, hosts.overview(for: $0)?.name ?? "", hosts.canTurnOnUsageReading(on: $0)) }))
             case .account:
                 accountPage
             case .plus:
@@ -247,110 +245,64 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .signInMethods:
+            case .signInAndDevices:
                 if case .signedIn(let signedInMember) = member.phase {
-                    SignInMethodsView(model: member, member: signedInMember)
+                    SignInAndDevicesView(model: member, member: signedInMember)
                 } else {
                     SettingsPageUnavailable()
-                }
-            case .signInDevices:
-                SignInDevicesView(model: member.signInDevices)
-            case .accountEntry(let page):
-                AccountEntryPage(model: member, entry: $entry, plus: plus, page: page) {
-                    entry.reset()
-                    flow.closeEntry()
                 }
             case .notifications(let selection):
                 HostNotificationsPage(
                     hosts: hosts, host: selection, member: member, openAccount: { flow.requestSignIn() },
-                    pair: { flow.path.append(.pairGuide($0)) })
+                    pair: { flow.openPairing(of: $0) })
                     .navigationTitle("Host Notifications")
                     .hidesCollapsedTitle()
             case .agents(let selection):
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
-                    HostAgentsPage(host: selection, model: model, integration: hosts.member(for: selection).agentIntegrationModel())
-                        .navigationTitle("Agent")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .agent(let selection, let agent):
-                if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
-                    HostAgentDetailPage(
-                        agent: agent, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
+                    HostAgentsPage(
+                        host: selection, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
                         statusModels: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
+                        settings: hosts.member(for: selection).settings(),
                         isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
-                        .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
+                        .navigationTitle("Agent")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
                 }
             case .hostService(let id):
                 if let models = statusCache.models(for: id, hosts: hosts) {
-                    HostServicePage(hosts: hosts, hostID: id, models: models)
+                    HostServicePage(
+                        hosts: hosts, hostID: id, models: models, flow: flow,
+                        settings: hosts.member(for: .host(id)).settings(),
+                        isReadOnly: hosts.overview(for: .host(id))?.status == .readOnly)
                         .navigationTitle("Host Service")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .pairedDevices(let id):
-                if let devices = statusCache.models(for: id, hosts: hosts)?.pairedDevices {
-                    PairedDevicesPage(model: devices)
-                        .navigationTitle("Paired Devices")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .hostName(let id):
-                if let overview = hosts.overview(for: .host(id)) {
-                    HostNamePage(
-                    hosts: hosts, hostID: id, name: overview.name,
-                    close: { flow.path.removeLast() },
-                    onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
-                    onSaved: { actionError = nil })
-                        .navigationTitle("Name")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .appearance(let id):
+            case .nameAndAppearance(let id):
                 if let overview = hosts.overview(for: .host(id)) {
                     let settings = hosts.member(for: .host(id)).settings()
-                    HostAppearancePage(
-                        hosts: hosts, hostID: id, settings: settings,
-                        canChangeHostSettings: HostHomeLayout.showsAdvanced(overview, settings: settings),
-                        isReadOnly: overview.status == .readOnly)
-                        .navigationTitle("Host Appearance")
+                    HostNameAndAppearancePage(
+                        hosts: hosts, hostID: id, name: overview.name, settings: settings,
+                        canChangeHostSettings: HostHomeLayout.canChangeHostSettings(overview, settings: settings),
+                        isReadOnly: overview.status == .readOnly,
+                        close: { flow.path.removeLast() },
+                        onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
+                        onSaved: { actionError = nil })
+                        .navigationTitle("Name & Appearance")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .advanced(let id):
-                if let overview = hosts.overview(for: .host(id)) {
-                    HostAdvancedPage(settings: hosts.member(for: .host(id)).settings(), isReadOnly: overview.status == .readOnly)
-                        .navigationTitle("Advanced")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .generalNotifications:
-                GeneralNotificationsPage(hosts: hosts, member: member)
             case .liveActivity:
                 if let model = settings.liveActivity {
                     LiveActivitySettingsPage(model: model, settings: settings.model)
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .generalAppearance:
-                AppearanceSettingsPage(model: settings.model)
             case .chatAndInput:
                 ChatAndInputSettingsPage(model: settings.model)
-            case .appLock:
-                if let appLock = settings.appLock {
-                    AppLockSettingsPage(lock: appLock)
-                } else {
-                    SettingsPageUnavailable()
-                }
             case .demoMode:
                 if let demo = settings.demo {
                     DemoModeSettingsPage(demo: demo)
@@ -361,6 +313,8 @@ struct SettingsTab: View {
                 SupportSettingsPage(model: settings.model, openWelcome: settings.openWelcome)
             case .about:
                 AboutSettingsPage(model: settings.model)
+            case .licenses:
+                ThirdPartyLicensesView()
             case .importFailed:
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
@@ -399,6 +353,7 @@ struct SettingsTab: View {
     private func openPendingImport() {
         guard let url = importURL else { return }
         importURL = nil
+        flow.closeModals()
         // 帶中繼欄位的配對 QR code:只走中繼配對這一條路,不經 HTTPS 測試頁、不消耗配對碼(#1045)。
         // 中繼入口依會員狀態決定;冷啟動時還沒進過設定 tab,會員狀態可能還沒讀,先讀完再判斷(否則已登入也被當成未登入)。
         if RelayImportDecision.isRelayLink(url) {
@@ -414,31 +369,44 @@ struct SettingsTab: View {
     private func openPendingAdd() {
         guard addHost else { return }
         addHost = false
+        flow.closeModals()
         flow.path = [.addHost]
     }
 
     private func openPendingAllUsage() {
         guard openAllUsage else { return }
         openAllUsage = false
+        flow.closeModals()
         flow.path = [.allUsage]
+    }
+
+    private func openPendingAgents() {
+        guard let id = openAgentsHostID else { return }
+        openAgentsHostID = nil
+        guard hosts.canOpenInSettings(id) else { return }
+        flow.closeModals()
+        flow.openAgents(of: id)
     }
 
     private func openPendingAccount() {
         guard openAccountPage else { return }
         openAccountPage = false
-        flow.openAccount()
+        flow.closeModals()
+        flow.openAccount(signedOut: member.phase == .signedOut)
     }
 
     private func openPendingPlus() {
         guard openPlusPage else { return }
         openPlusPage = false
-        flow.openPlus()
+        flow.closeModals()
+        flow.openPlus(signedOut: member.phase == .signedOut)
     }
 
     private func openPendingHostService() {
         guard let id = hostServiceID else { return }
         hostServiceID = nil
         guard hosts.canOpenInSettings(id) else { return }
+        flow.closeModals()
         flow.openHostService(of: id)
     }
 
@@ -446,6 +414,7 @@ struct SettingsTab: View {
         guard let id = openHostID else { return }
         openHostID = nil
         guard hosts.canOpenInSettings(id) else { return }
+        flow.closeModals()
         flow.path = [.host(.host(id))]
     }
 }
@@ -459,11 +428,9 @@ private struct SettingsRootView: View {
     let actionError: DisplayedError?
     let settings: GeneralSettings
 
-    @Environment(\.usageSections) private var usage
-
     private var generalCategories: [GeneralSettingsCategory] {
         GeneralSettingsCategory.categories(
-            hasLiveActivity: settings.liveActivity != nil, hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
+            hasLiveActivity: settings.liveActivity != nil, hasDemo: settings.demo != nil)
     }
 
     var body: some View {
@@ -477,9 +444,12 @@ private struct SettingsRootView: View {
                     }
                 }
                 Section {
-                    AccountCardRow(member: member, hasPlus: hasPlus)
+                    AccountCardRow(member: member, hasPlus: hasPlus, flow: flow)
                 }
                 Section {
+                    if hosts.hasUnrevokedRemovedHost {
+                        unrevokedRemovedHostNotice
+                    }
                     if hosts.settingsHostSelections.isEmpty {
                         noHostsState
                     }
@@ -500,15 +470,17 @@ private struct SettingsRootView: View {
                     Text("Hosts")
                         .foregroundStyle(.secondaryText)
                 }
-                if usage != nil, hosts.hasAnyPlanUsageSource {
-                    Section {
-                        NavigationLink(value: SettingsRoute.allUsage) {
-                            HostRowLabel(title: "Usage on All Hosts")
-                        }
-                        .accessibilityIdentifier("hosts.allUsage")
-                    }
-                }
                 Section {
+                    NavigationLink(value: SettingsRoute.allUsage) {
+                        Label("Usage", systemImage: "gauge.with.dots.needle.50percent")
+                    }
+                    .accessibilityIdentifier("hosts.allUsage")
+                }
+                AppearanceInlineRow(model: settings.model)
+                Section {
+                    if let appLock = settings.appLock {
+                        AppLockInlineRow(lock: appLock)
+                    }
                     ForEach(generalCategories, id: \.self) { category in
                         NavigationLink(value: category.route) {
                             GeneralCategoryLabel(category: category)
@@ -536,6 +508,18 @@ private struct SettingsRootView: View {
         .accessibilityIdentifier("settings.root")
     }
 
+    /// 刪掉主機時沒能通知它撤銷這支裝置:一次性提示,按「知道了」就不再出現。
+    private var unrevokedRemovedHostNotice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("A removed host couldn’t be told to forget this device. You can remove this device from that host yourself.")
+                .font(.subheadline)
+                .accessibilityIdentifier("hosts.unrevokedNotice")
+            Button("OK") { hosts.dismissUnrevokedRemovedHostNotice() }
+                .listAction()
+                .accessibilityIdentifier("hosts.unrevokedNotice.dismiss")
+        }
+    }
+
     /// 沒有主機時主機區的空狀態:說明與一顆「新增主機」主要按鈕。
     private var noHostsState: some View {
         ContentUnavailableView {
@@ -558,11 +542,8 @@ private struct GeneralCategoryLabel: View {
 
     var body: some View {
         switch category {
-        case .notifications: Label("Notifications", systemImage: category.systemImage)
         case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
-        case .appearance: Label("Appearance", systemImage: category.systemImage)
         case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
-        case .appLock: Label("App Lock", systemImage: category.systemImage)
         case .demoMode: Label("Demo Mode", systemImage: category.systemImage)
         }
     }
@@ -572,6 +553,7 @@ private struct GeneralCategoryLabel: View {
 private struct AccountCardRow: View {
     let member: MemberModel
     let hasPlus: Bool
+    let flow: SettingsFlow
 
     private var card: AccountCardState {
         AccountCardState(phase: member.phase, isWorking: member.isWorking, hasPlus: hasPlus)
@@ -583,23 +565,35 @@ private struct AccountCardRow: View {
     }
 
     var body: some View {
-        NavigationLink(value: SettingsRoute.account) {
-            HStack(spacing: 12) {
-                AccountAvatar(member: signedInMember)
-                    .font(.title3)
-                    .frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    title
-                        .fontWeight(.semibold)
-                    subtitle
-                        .font(.footnote) // help:exempt 帳號列副標(身分資料),非說明
-                        .foregroundStyle(.secondaryText)
-                }
-            }
-            .accessibilityElement(children: .combine)
+        // 沒登入:登入／加入是 sheet(#1263),不是推入帳號頁。
+        if member.phase == .signedOut {
+            Button { flow.requestSignIn() } label: { label } // listAction:exempt 帳號卡本身的列樣式
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings.accountCard")
+                .task { if member.phase == .unknown { await member.restore() } }
+        } else {
+            NavigationLink(value: SettingsRoute.account) { label }
+                .accessibilityIdentifier("settings.accountCard")
+                .task { if member.phase == .unknown { await member.restore() } }
         }
-        .accessibilityIdentifier("settings.accountCard")
-        .task { if member.phase == .unknown { await member.restore() } }
+    }
+
+    private var label: some View {
+        HStack(spacing: 12) {
+            AccountAvatar(member: signedInMember)
+                .font(.title3)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .fontWeight(.semibold)
+                subtitle
+                    .font(.footnote) // help:exempt 帳號列副標(身分資料),非說明
+                    .foregroundStyle(.secondaryText)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -626,6 +620,7 @@ private struct AccountCardRow: View {
 /// 主機清單的一列:圖示、名稱、狀態圓點與一行副標。
 private struct SettingsHostRow: View {
     let overview: HostOverview
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: 12) {
@@ -637,6 +632,20 @@ private struct SettingsHostRow: View {
                     overview.status.titleText
                         .font(.footnote) // help:exempt 主機狀態文字,非說明
                         .foregroundStyle(.secondaryText)
+                }
+                if let badge = overview.connectionBadge {
+                    // 圖示加文字,不只靠顏色;文字可折行(AX 字級不截斷);VoiceOver 念完整句子,圖示隱藏。
+                    // AX 字級時圖示放到文字上方,文字才有整列的寬度、不會在字中間斷開。
+                    let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+                    layout {
+                        Image(systemName: badge.symbol)
+                            .accessibilityHidden(true)
+                        Text(verbatim: badge.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(badge.voiceOver)
+                    }
+                    .font(.footnote) // help:exempt 連線方式,非說明
+                    .foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -703,5 +712,63 @@ struct SettingsPageUnavailable: View {
             "This Page Isn’t Available", systemImage: "questionmark.folder",
             description: Text("The host may have been removed. Go back to continue."))
             .accessibilityIdentifier("settings.pageUnavailable")
+    }
+}
+
+extension View {
+    /// 登入 Shell 全螢幕(#1266):不在 path 上,不用為它隱藏 tab bar。macOS 沒有全螢幕 cover,原樣不動(只有 `swift test` 會編到)。
+    @ViewBuilder
+    fileprivate func loginShellCover(flow: SettingsFlow, hosts: HostsModel) -> some View {
+        #if os(iOS)
+        fullScreenCover(isPresented: Binding(get: { flow.loginShell != nil }, set: { if !$0 { flow.closeLoginShell() } })) {
+            if let selection = flow.loginShell {
+                NavigationStack {
+                    LoginShellTool(hosts: hosts, host: selection)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("Close", systemImage: "xmark") { flow.closeLoginShell() }
+                                    .accessibilityIdentifier("loginShell.close")
+                            }
+                        }
+                }
+            }
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+extension View {
+    /// 分享與配對引導是任務型流程(ADR-0025 補遺、#1266):用 sheet,sheet 內自己的堆疊;結束或關閉都回到原頁(path 不動)。
+    fileprivate func hostTaskSheets(flow: SettingsFlow, hosts: HostsModel) -> some View {
+        sheet(isPresented: Binding(get: { flow.sharingHost != nil }, set: { if !$0 { flow.sharingHost = nil } })) {
+            NavigationStack {
+                if let id = flow.sharingHost, let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
+                    HostShareView(name: host.name, link: link)
+                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
+                } else {
+                    SettingsPageUnavailable()
+                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
+                }
+            }
+        }
+        .sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
+            if let id = flow.pairingHost {
+                NavigationStack {
+                    AddHostGuideScreen(
+                        make: {
+                            hosts.hosts.first { $0.id == id }.flatMap { try? hosts.screens.makePairingGuide(for: $0) } ?? hosts.screens.makeAddHostGuide()
+                        }
+                    ) { _ in
+                        flow.pairingHost = nil
+                    } onAdded: { hosts.didSave($0) } hostPush: { id in
+                        hosts.hostPushes.first { $0.host == .host(id) }
+                    } onPair: { flow.openPairing(of: $0) }
+                    .registered(in: flow)
+                    .toolbar { SheetCloseToolbar(identifier: "guide.close") { flow.pairingHost = nil } }
+                }
+            }
+        }
     }
 }

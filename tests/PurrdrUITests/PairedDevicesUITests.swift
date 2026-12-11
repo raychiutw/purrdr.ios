@@ -15,7 +15,7 @@ final class PairedDevicesUITests: XCTestCase {
         openPairedDevices(app)
 
         let otherDevice = app.descendants(matching: .any)["pairedDevices.row.ui-testing-ipad"].firstMatch
-        XCTAssertTrue(app.scrollIntoView(otherDevice, timeout: 10), "沒有另一支裝置")
+        XCTAssertTrue(app.scrollIntoView(otherDevice, search: .down, limit: 14, timeout: 10), "沒有另一支裝置")
         let thisDevice = app.descendants(matching: .any)["pairedDevices.row.ui-testing"].firstMatch
         XCTAssertTrue(thisDevice.label.contains("This Device"), thisDevice.label)
 
@@ -42,14 +42,12 @@ final class PairedDevicesUITests: XCTestCase {
     @MainActor
     private func openPairedDevices(_ app: XCUIApplication) {
         app.openHostDetail()
-        // 主機頁 › 主機服務 › 已配對裝置(#855):兩層子頁,不再用展開列。
+        // 主機頁 › 主機服務(P12、#1264):已配對裝置就地列在主機服務頁,不再有第 4 層。
         let service = app.element("hosts.hostService")
         XCTAssertTrue(app.scrollIntoView(service, search: .down, limit: 12, timeout: 10), "主機頁沒有主機服務")
         service.tap()
-        let link = app.element("hosts.pairedDevices")
-        XCTAssertTrue(link.waitUntilExists(timeout: 10), "主機服務頁沒有已配對裝置")
-        link.tap()
-        XCTAssertTrue(app.element("hosts.pairedDevices.page").waitUntilExists(timeout: 10), "沒有開出已配對裝置清單頁")
+        XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 10), "沒有開出主機服務頁")
+        XCTAssertFalse(app.element("hosts.pairedDevices.page").exists, "已配對裝置不該再是獨立的一頁")
     }
 
 }

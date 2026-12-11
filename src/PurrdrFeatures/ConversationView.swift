@@ -60,6 +60,13 @@ public struct ConversationView: View {
             }
             .safeAreaBar(edge: .bottom) { ConversationBottomBar(model: model, conversationHeight: conversationHeight) }
             .secretCheckSheet(model.secretCheck)
+            // 提問卡與核准卡的「開啟 Claude hook」同意:掛在聊天整頁,不掛在輪詢會重建的卡片上(#1262)
+            .background {
+                Color.clear.writeHostConsent(
+                    .claudeHook, isPresented: model.claudeHooks?.isConfirmingInstall ?? false, idPrefix: "hostStatus.claudeHook.consent",
+                    agree: { model.claudeHooks?.acceptInstall() }, cancel: { model.claudeHooks?.cancelConfirmation() }
+                )
+            }
             .environment(\.bubbleImages, BubbleImageContext(
                 localImage: { [model] in model.localImage(forHostPath: $0) },
                 show: { viewerItem = $0 }

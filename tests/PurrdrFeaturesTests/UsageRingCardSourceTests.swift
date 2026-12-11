@@ -37,9 +37,9 @@ struct UsageRingCardSourceTests {
         #expect(!overview.contains("*sage*Screen"), "主機首頁還有用量頁")
     }
 
-    @Test("主機頁用量區與聊天面板都用同一個圓環卡")
+    @Test("所有主機用量頁與聊天面板都用同一個圓環卡")
     func bothSurfacesUseRingCard() throws {
-        #expect(try SourceScan.file("HostUsageSection.swift").contains("UsageRingCard("))
+        #expect(try SourceScan.file("CrossHostUsageView.swift").contains("UsageRingCard("))
         #expect(try SourceScan.file("ConversationUsageViews.swift").contains("UsageRingCard("))
     }
 
@@ -54,12 +54,19 @@ struct UsageRingCardSourceTests {
         }
     }
 
-    @Test("主機頁用量區在原處開啟用量顯示:不導向其他頁")
-    func enablesInPlace() throws {
-        let section = try SourceScan.file("HostUsageSection.swift")
-        #expect(!section.contains("NavigationLink"))
-        #expect(section.contains("requestConsent"))
-        #expect(section.contains(#""usage.enable.\(model.agent.planUsageKey)""#))
+    @Test("用量讀取的開關只在 Agent 展開內:主機頁用量區只導向 Agent 頁,不放開關也不開同意(#1265)")
+    func usageReadingToggleLivesOnlyInAgentExpansion() throws {
+        let usagePage = try SourceScan.file("CrossHostUsageView.swift")
+        #expect(usagePage.contains("UsageSetupGuide"))
+        #expect(!usagePage.contains("requestConsent"))
+        #expect(!usagePage.contains("turnOff"))
+        let rows = try SourceScan.file("AgentUsageReadingRows.swift")
+        #expect(rows.contains("requestConsent"))
+        #expect(rows.contains("Toggle("))
+        // 其他畫面不能再有讀用量的開關或同意入口。
+        for file in SourceScan.files(.features) where file.name != "AgentUsageReadingRows.swift" && file.name != "PlanUsageModel.swift" {
+            #expect(!file.contains("requestConsent"), "\(file.name) 不可自己開用量讀取的同意")
+        }
     }
 
     @Test("圓環卡不截斷:文字可折行,寬度有上限(iPad 不拉成超寬)")

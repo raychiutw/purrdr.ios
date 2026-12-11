@@ -16,15 +16,14 @@ struct AlertUsageTests {
         "AccountEntryViews.swift": 3,  // 加入流程的購買失敗、找不到會員、帳號結果通知(後兩者掛在 NavigationStack 外層,#623)
         "HostThemeViews.swift": 1,  // 主機主題同意
         "HostHomeSections.swift": 1,  // 通知帶內容的同意(內容會經後台與 Apple、鎖定畫面可能被看到,#961)
-        "HostUsageSection.swift": 1,  // 主機頁用量區就地開啟用量顯示的同意(#743)
         "PushDevicesSection.swift": 1,  // 重新命名(輸入文字)
         "MemberView.swift": 4,  // 訂閱結果、鎖定提示、Plus 已開啟、刪除會員、重新命名
         "WorkspaceActionsViews.swift": 2,  // 重新命名(輸入文字)、關閉失敗
-        "CodexLauncherSection.swift": 1,  // Codex 啟動器同意
         "DemoModeViews.swift": 1,  // 開啟與結束 Demo 模式的確認(開啟會收起真實主機,#741)
         "FileOperationsViews.swift": 1,  // 永久刪除的確認(沒有垃圾桶;選單、滑動與多選三個入口共用同一個兩段確認,資料夾先列數量)
         "TextEditorView.swift": 1,  // 另存新檔的檔名(輸入文字)
-        "TopNavigationView.swift": 3,  // 結束 Demo 模式的確認(退出膠囊,#741)、同一台主機要不要合併(要使用者決定,#780)、刪除主機後公鑰還留在主機上(主機已刪,沒有頁面可放說明;附拷貝清除指令,#869)
+        "TopNavigationView.swift": 2,  // 結束 Demo 模式的確認(退出膠囊,#741)、刪除主機後公鑰還留在主機上(主機已刪,沒有頁面可放說明;附拷貝清除指令,#869)
+        "HostConnectionAdditionAlerts.swift": 2,  // 同一台主機要不要加為連線方式(要使用者決定,#780、#1268)、身分驗證不符被擋下的警告(安全警告、新加的主機已保留成獨立主機,#1268)
     ]
 
     @Test("每個檔案的 alert 數量不超過登記的上限")

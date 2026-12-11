@@ -3,7 +3,7 @@ import PurrdrCore
 
 /// 主機詳細頁的區塊(#742、#851):由上到下依常用度排列。
 enum HostHomeSection: Equatable {
-    case status, usage, notifications, agents, tools, hostService, host, remove
+    case status, notifications, agents, tools, hostService, host, remove
 }
 
 /// 帳號層級的功能:沒登入帳號時,主機首頁在對應的列顯示「需要登入帳號」。
@@ -58,7 +58,6 @@ enum HostHomeLayout {
     /// 連線方式、唯讀、主機服務版本不足的項目可見性沿用既有規則(`HostOverview`、`HostState.supports`),不在這裡新增判斷。
     static func sections(for overview: HostOverview) -> [HostHomeSection] {
         var result: [HostHomeSection] = [.status]
-        if overview.showsUsage { result.append(.usage) }
         if overview.status == .demo {
             if overview.showsLoginShell { result.append(.tools) }
             return result
@@ -82,11 +81,6 @@ enum HostHomeLayout {
         }
     }
 
-    /// 設定 > 一般 > 通知列不列這台主機:與主機詳細頁的「通知」列同一個判斷(W5);沒有總覽(主機不在了)也不列。
-    static func listsInNotifications(_ status: HostOverview.Status?) -> Bool {
-        status.map(reachableForNotifications) ?? false
-    }
-
     static func showsShare(_ overview: HostOverview) -> Bool {
         reachableForNotifications(overview.status) && overview.canShare
     }
@@ -104,8 +98,13 @@ enum HostHomeLayout {
         }
     }
 
-    /// 進階頁(Codex 啟動器、還原筆記):要連得上、主機有主機設定,而且有東西可改。
-    static func showsAdvanced(_ overview: HostOverview, settings: HostSettings?) -> Bool {
+    /// 外觀頁的主機設定(主題色):要連得上、主機有主機設定,而且有東西可改。
+    static func canChangeHostSettings(_ overview: HostOverview, settings: HostSettings?) -> Bool {
         showsAgents(overview) && settings != nil
+    }
+
+    /// 主機服務頁的「維護」區(P12、#1264):還原 Purrdr 對筆記的修改,Purrdr 改過才有(有 model 而且已同意)。
+    static func showsMaintenance(hasNotesModel: Bool, isGranted: Bool) -> Bool {
+        hasNotesModel && isGranted
     }
 }

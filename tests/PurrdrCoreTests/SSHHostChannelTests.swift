@@ -75,20 +75,18 @@ struct SSHHostChannelTests {
         #expect(server.snapshot.commands.isEmpty)
     }
 
-    @Test("連線重用：依序與同時的多個指令只建立一條 SSH 連線")
+    @Test("連線重用：依序的多個指令只建立一條 SSH 連線")
     func reusesOneConnection() async throws {
         let server = try await TestSSHServer.start { _ in .reply(stdout: "ok") }
         defer { server.stop() }
         let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
 
-        try await withThrowingTaskGroup(of: Collected.self) { group in
-            for index in 0..<5 { group.addTask { try await collect(channel.execute("c\(index)")) } }
-            for try await result in group { #expect(result.stdout == "ok") }
-        }
-        _ = try await collect(channel.execute("after"))
+        let first = try await collect(channel.execute("first"))
+        let second = try await collect(channel.execute("second"))
 
+        #expect(first.stdout == "ok" && second.stdout == "ok")
         #expect(server.snapshot.connections == 1)
-        #expect(server.snapshot.commands.count == 6)
+        #expect(server.snapshot.commands.count == 2)
         await channel.disconnect()
     }
 

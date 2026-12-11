@@ -34,18 +34,15 @@ struct ClaudeHooksSection: View {
     }
 
     private func section<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        Section {
+        // 放在 Agent 展開(DisclosureGroup)裡的列,不自帶 Section 與標題(#1265)。
+        Group {
             content()
             if let error = model.actionError {
                 ErrorLabel(error.text, area: "ClaudeHooksSection", error: error.descriptor)
                     .font(.footnote) // help:exempt 錯誤訊息,非說明
                     .accessibilityIdentifier("hostStatus.claudeHook.actionError")
             }
-        } header: {
-            Text("Claude Code Hook")
-                .foregroundStyle(.secondaryText)
-        } footer: { // help:exempt 停用原因
-            footerNote
+            footerNote // help:exempt 停用原因
         }
     }
 
@@ -58,7 +55,7 @@ struct ClaudeHooksSection: View {
         )
         .disabled(!model.canTurnOff && !model.canInstall)
         .accessibilityIdentifier("hostStatus.claudeHook.toggle")
-        .claudeHooksConfirmation(model)
+        .claudeHooksTurnOffConfirmation(model)
     }
 
     @ViewBuilder
@@ -78,28 +75,19 @@ struct ClaudeHooksSection: View {
 }
 
 extension View {
-    /// 開啟或關閉 hook 前的確認對話框(主機設定頁與聊天卡片共用同一套文字與流程)。
-    /// confirmationDialog:anchor 觸發的是掛上它的那個畫面元素,開啟與關閉共用同一個,內容依目前要確認的動作換。
-    func claudeHooksConfirmation(_ model: ClaudeHooksSettingsModel) -> some View {
+    /// 關閉 hook 的確認:點按鈕觸發的破壞性確認 → confirmationDialog。
+    func claudeHooksTurnOffConfirmation(_ model: ClaudeHooksSettingsModel) -> some View {
+        // confirmationDialog:anchor 掛在呼叫端的開關上(modifier 套在觸發元素)
         confirmationDialog(
-            model.isConfirmingInstall ? Text("Turn On Phone Replies for Claude Code?") : Text("Turn Off the Claude Code Hook?"),
-            isPresented: Binding(get: { model.confirmation != nil }, set: { if !$0 { model.cancelConfirmation() } }),
+            Text("Turn Off the Claude Code Hook?"),
+            isPresented: Binding(get: { model.confirmation == .turnOff }, set: { if !$0 { model.cancelConfirmation() } }),
             titleVisibility: .visible
         ) {
-            if model.isConfirmingInstall {
-                Button("Turn On") { model.acceptInstall() }
-                    .accessibilityIdentifier("hostStatus.claudeHook.confirmInstall")
-            } else {
-                Button("Turn Off Hook", role: .destructive) { model.acceptTurnOff() }
-                    .accessibilityIdentifier("hostStatus.claudeHook.confirm")
-            }
+            Button("Turn Off Hook", role: .destructive) { model.acceptTurnOff() }
+                .accessibilityIdentifier("hostStatus.claudeHook.confirm")
             Button("Cancel", role: .cancel) { model.cancelConfirmation() }
         } message: {
-            if model.isConfirmingInstall {
-                Text("This lets Claude Code on this host send its questions and approvals to your phone. Purrdr only adds its own item. Your other settings stay the same.")
-            } else {
-                Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
-            }
+            Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
         }
     }
 }
@@ -123,7 +111,6 @@ struct ClaudeHookOffer: View {
                         Button("Turn On Phone Replies") { hooks.requestInstall() }
                             .primaryInlineButton()
                             .accessibilityIdentifier("prompt.claudeHook.turnOn")
-                            .claudeHooksConfirmation(hooks)
                         if let error = hooks.actionError {
                             ErrorLabel(error.text, area: "ClaudeHookOffer", error: error.descriptor)
                                 .font(.footnote) // help:exempt 錯誤訊息,非說明

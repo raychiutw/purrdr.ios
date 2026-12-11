@@ -21,8 +21,8 @@ import Testing
 ///   (用 `presenting:`／參數帶對象,或 model 方法不讀會被收掉的狀態)。新增這類呼叫時要自己確認 model 開頭沒有 guard 對話框狀態。
 /// - 只看 dialog 動作閉包內的直接寫法;按鈕呼叫 view 上的 helper 再由 helper 開 Task(例如 `action: confirmTurnOff`)抓不到。
 /// - 只掃 `confirmationDialog`,不掃 `.alert`:`.alert` 的 binding setter 寫成空的(`set: { _ in }`,#22 地雷的既有寫法),
-///   狀態不會先被收掉,`Task { await model.confirm() }` 在 alert 裡可行(HostUsageSection、CodexLauncherSection、HostThemeViews、
-///   YouShouldKnowViews 即是);`.alert` 若改成會取消狀態的 setter 就會落入同一個坑,改時要同步改按鈕。
+///   狀態不會先被收掉,`Task { await model.confirm() }` 在 alert 裡可行(HostThemeViews 即是;
+///   YouShouldKnowViews 與 Agent 整合的同意已改同步 `acceptConsent()`,Codex 啟動器已改統一同意 sheet,#1262);`.alert` 若改成會取消狀態的 setter 就會落入同一個坑,改時要同步改按鈕。
 @Suite("確認對話框的 Task 寫法")
 struct ConfirmationDialogTaskTests {
     struct Violation { var match: SourceMatch; var exemptTest: String? }

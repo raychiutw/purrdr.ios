@@ -1,6 +1,105 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A removed host couldn’t be told to forget this device. You can remove this device from that host yourself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一台已移除的主機沒能收到「忘記這支裝置」的通知。你可以自己到那台主機上移除這支裝置。"
+          }
+        }
+      }
+    },
+    "Allowed once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已允許一次"
+          }
+        }
+      }
+    },
+    "Backup in Use · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用備援 · %@"
+          }
+        }
+      }
+    },
+    "Chose an option" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選擇選項"
+          }
+        }
+      }
+    },
+    "Connected through Relay Mode, uses your relay quota" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過中繼模式連線，會用掉你的中繼額度"
+          }
+        }
+      }
+    },
+    "Couldn’t connect through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法透過 %@ 連線"
+          }
+        }
+      }
+    },
+    "Denied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕"
+          }
+        }
+      }
+    },
+    "Denied: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕：%@"
+          }
+        }
+      }
+    },
+    "Relay Mode · Uses Quota" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式 · 會用額度"
+          }
+        }
+      }
+    },
     "Someone sent a link to add a host. Adding that host will lose what you’ve entered. If you keep adding, the link won’t be kept. Tap it again when you need it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -111,6 +210,17 @@
         }
       }
     },
+    "Switched to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已改用 %@"
+          }
+        }
+      }
+    },
     "This host now connects through Relay Mode." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -118,6 +228,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機現在改用中繼模式連線。"
+          }
+        }
+      }
+    },
+    "Through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過 %@"
+          }
+        }
+      }
+    },
+    "Tried %lld connection methods" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已試 %lld 種連線方式"
+          }
+        }
+      }
+    },
+    "Using a backup connection through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用備援連線，透過 %@"
           }
         }
       }
@@ -590,17 +733,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：%2$@"
-          }
-        }
-      }
-    },
-    "%lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
           }
         }
       }
@@ -1488,6 +1620,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 等你一陣子了,再提醒一次。"
+          }
+        }
+      }
+    },
+    "A small Codex launcher" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一個小型 Codex 啟動器"
+          }
+        }
+      }
+    },
+    "A small Purrdr note, so this can be undone later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一則 Purrdr 的小備註，之後才能還原"
           }
         }
       }
@@ -2449,17 +2603,6 @@
         }
       }
     },
-    "Answered." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已回答。"
-          }
-        }
-      }
-    },
     "Antigravity goes back to asking on the host. Your own Antigravity settings aren’t changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2610,17 +2753,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用對外位址隨處連線"
-          }
-        }
-      }
-    },
-    "App Lock" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App 鎖"
           }
         }
       }
@@ -3450,17 +3582,6 @@
         }
       }
     },
-    "Change Settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改設定"
-          }
-        }
-      }
-    },
     "Changes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3648,17 +3769,6 @@
         }
       }
     },
-    "Checking %@…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在查詢 %@…"
-          }
-        }
-      }
-    },
     "Checking This Host…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3677,17 +3787,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查金鑰…"
-          }
-        }
-      }
-    },
-    "Checking the host…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在檢查主機…"
           }
         }
       }
@@ -4154,6 +4253,17 @@
         }
       }
     },
+    "Codex chats will show up correctly in Purrdr, with phone approval." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 的聊天會在 Purrdr 正確顯示，也能在手機上核准。"
+          }
+        }
+      }
+    },
     "Codex couldn’t get plan usage: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4238,6 +4348,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些數字是 Codex 回報的，屬於這台主機上 Codex 登入的 ChatGPT 方案。"
+          }
+        }
+      }
+    },
+    "Codex’s settings file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 的設定檔"
           }
         }
       }
@@ -8384,13 +8505,13 @@
         }
       }
     },
-    "Install Codex Launcher?" : {
+    "Install Codex Launcher" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要安裝 Codex 啟動器嗎?"
+            "value" : "安裝 Codex 啟動器"
           }
         }
       }
@@ -9495,28 +9616,6 @@
         }
       }
     },
-    "Merge" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合併"
-          }
-        }
-      }
-    },
-    "Merge into one host?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要合併成同一台主機嗎？"
-          }
-        }
-      }
-    },
     "Message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9799,6 +9898,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從不詢問"
+          }
+        }
+      }
+    },
+    "New Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新動態"
           }
         }
       }
@@ -10206,17 +10316,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有記錄輸出"
-          }
-        }
-      }
-    },
-    "No plan usage yet. Turn on usage reading from a host’s page in Settings, then pull down to check again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有方案用量。請先到設定裡的主機頁開啟用量讀取，再往下拉查詢。"
           }
         }
       }
@@ -11123,13 +11222,13 @@
         }
       }
     },
-    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it." : {
+    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟後，Antigravity 要執行的每個指令都會先問手機，連它原本會自己執行的也一樣。等你回答時，主機上不會看到提問。如果 Antigravity 自己的安全檢查還是要你確認，你允許後它會再在主機上問一次。"
+            "value" : "開啟後，Antigravity 要執行的每個指令都會先問你的手機，連它原本會自己執行的也一樣。"
           }
         }
       }
@@ -12400,17 +12499,6 @@
         }
       }
     },
-    "This lets Claude Code on this host send its questions and approvals to your phone. Purrdr only adds its own item. Your other settings stay the same." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這會讓這台主機上的 Claude Code 把提問與核准傳到手機。Purrdr 只會新增自己的項目，不會改你的其他設定。"
-          }
-        }
-      }
-    },
     "Purrdr Is Locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12928,6 +13016,17 @@
         }
       }
     },
+    "Purrdr only adds its own items. Your other settings stay the same." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 只會加入自己的項目，你的其他設定不會變動。"
+          }
+        }
+      }
+    },
     "Purrdr reads this host’s colors and adds a small note file, signed in as %@. It never changes your settings. Turning this off removes the file." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12983,24 +13082,13 @@
         }
       }
     },
-    "Purrdr will add a small Codex launcher on this host. It changes nothing else. You can turn it off here at any time." : {
+    "Purrdr will add a small Codex launcher on this host so each Codex chat shows up correctly." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會在這台主機加入一個小型 Codex 啟動器，不會更動其他東西。你隨時可以在這裡關閉。"
-          }
-        }
-      }
-    },
-    "Purrdr will change two files on this host: Codex’s settings file, and a small Purrdr note so this can be undone later. It adds one item and keeps your other settings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會修改這台主機上的兩個檔案：Codex 的設定檔，以及一份 Purrdr 的小紀錄（之後才能還原）。只會加一項，你原本的設定都會保留。"
+            "value" : "Purrdr 會在這台主機加一個小型 Codex 啟動器，讓每個 Codex 聊天正確顯示。"
           }
         }
       }
@@ -15621,6 +15709,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 Apple 註冊"
+          }
+        }
+      }
+    },
+    "Sign-In and Devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入與裝置"
           }
         }
       }
@@ -19302,6 +19401,17 @@
         }
       }
     },
+    "This lets Claude Code on this host send its questions and approvals to your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這會讓這台主機上的 Claude Code 把提問和核准傳到你的手機。"
+          }
+        }
+      }
+    },
     "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20336,13 +20446,13 @@
         }
       }
     },
-    "Turn On Codex Title Setting?" : {
+    "Turn On Codex Title Setting" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要開啟 Codex 標題設定嗎？"
+            "value" : "開啟 Codex 標題設定"
           }
         }
       }
@@ -20380,13 +20490,13 @@
         }
       }
     },
-    "Turn On Phone Approval?" : {
+    "Turn On Phone Approval" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要開啟手機核准嗎？"
+            "value" : "開啟手機核准"
           }
         }
       }
@@ -20402,13 +20512,13 @@
         }
       }
     },
-    "Turn On Phone Replies for Claude Code?" : {
+    "Turn On Phone Replies for Claude Code" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要為 Claude Code 開啟手機回答嗎？"
+            "value" : "開啟 Claude Code 的手機回覆"
           }
         }
       }
@@ -20820,28 +20930,6 @@
         }
       }
     },
-    "Update Claude Usage Script" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新 Claude 用量腳本"
-          }
-        }
-      }
-    },
-    "Update Host Service" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新主機服務"
-          }
-        }
-      }
-    },
     "Update Notes on This Host?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21190,17 +21278,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量顯示"
-          }
-        }
-      }
-    },
-    "Usage Options" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量選項"
           }
         }
       }
@@ -21766,6 +21843,17 @@
         }
       }
     },
+    "While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等你回答時，主機上看不到提問。若 Antigravity 自己的安全檢查仍要確認某個指令，你允許後它會在主機上再問一次。"
+          }
+        }
+      }
+    },
     "While you were away · %@ · worked %lld min" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22188,17 +22276,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 Purrdr Plus 訂閱已在這個會員啟用。"
-          }
-        }
-      }
-    },
-    "Your answer was used." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已採用你的回答。"
           }
         }
       }
@@ -22840,17 +22917,6 @@
         }
       }
     },
-    "“%@” and “%@” look like the same host. Merge them into one host? Purrdr keeps the connection settings of “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」和「%@」看起來是同一台主機。要合併成一台嗎？連線設定會沿用「%@」的。"
-          }
-        }
-      }
-    },
     "“%@” wants to use %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22878,13 +22944,13 @@
         }
       }
     },
-    "Host Appearance" : {
+    "Name & Appearance" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機外觀"
+            "value" : "名稱與外觀"
           }
         }
       }
@@ -24099,13 +24165,24 @@
         }
       }
     },
-    "Tailscale" : {
+    "Tailscale (SSH)" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale"
+            "value" : "Tailscale（SSH）"
+          }
+        }
+      }
+    },
+    "Tailscale (Secure Connection)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale（安全連線）"
           }
         }
       }
@@ -24485,6 +24562,479 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前連線：%@"
+          }
+        }
+      }
+    },
+    "Add Connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加為連線方式"
+          }
+        }
+      }
+    },
+    "Add as another connection?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要加成另一種連線方式嗎？"
+          }
+        }
+      }
+    },
+    "This may not be the same host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這可能不是同一台主機"
+          }
+        }
+      }
+    },
+    "“%@” didn’t match “%@”, so it was kept as a separate host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」跟「%2$@」對不上，所以保留成另一台主機。"
+          }
+        }
+      }
+    },
+    "“%@” looks like the same host as “%@”, but Purrdr can’t confirm it. Only add it if you’re sure it’s the same host. Both ways of connecting are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」看起來和「%2$@」是同一台主機，但 Purrdr 沒辦法確認。確定是同一台再加入。兩種連線方式都會保留。"
+          }
+        }
+      }
+    },
+    "“%@” looks like the same host as “%@”. Add it as another way to connect to “%@”? Both ways of connecting are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」看起來和「%2$@」是同一台主機。要加成「%3$@」的另一種連線方式嗎？兩種連線方式都會保留。"
+          }
+        }
+      }
+    },
+    "Couldn’t add this connection. Nothing was changed. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法加入這個連線方式，什麼都沒有改動。請再試一次。"
+          }
+        }
+      }
+    },
+    "Add Connection Method" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增連線方式"
+          }
+        }
+      }
+    },
+    "Add Connection Method…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增連線方式⋯"
+          }
+        }
+      }
+    },
+    "Allow Relay Mode as a Backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許用中繼模式備援"
+          }
+        }
+      }
+    },
+    "Automatic Failover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動備援"
+          }
+        }
+      }
+    },
+    "Connection Methods" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線方式"
+          }
+        }
+      }
+    },
+    "Discard your changes to this connection?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要捨棄對這組連線的修改嗎？"
+          }
+        }
+      }
+    },
+    "Purrdr uses the one marked In Use. Drag to set the order. Swipe right on a row to use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會用標示「使用中」的那一組。拖拉可以調整順序，在某一列向右滑就改用它。"
+          }
+        }
+      }
+    },
+    "Relay Mode counts toward your daily message limit. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式會用掉每日的訊息額度。只有你在這裡允許，Purrdr 才會改用它；你隨時都可以自己選它。"
+          }
+        }
+      }
+    },
+    "Remove this connection method?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要移除這組連線方式嗎？"
+          }
+        }
+      }
+    },
+    "Turn On Automatic Failover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟自動備援"
+          }
+        }
+      }
+    },
+    "Use This One" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用這組"
+          }
+        }
+      }
+    },
+    "When on, Purrdr tries your connection methods in order, starting from the top, each time it has to reconnect. It never switches while a connection is working. This setting stays on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，每次需要重新連線時，Purrdr 會從最上面開始依序試你的連線方式。連線正常時不會切換。這個設定只留在這支裝置上。"
+          }
+        }
+      }
+    },
+    "You can add it again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後可以再新增。"
+          }
+        }
+      }
+    },
+    "You now have more than one way to connect. If Purrdr can’t reach this host, should it try the next one for you?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你現在有不只一種連線方式。如果 Purrdr 連不上這台主機，要幫你試下一種嗎？"
+          }
+        }
+      }
+    },
+    "This host already has a connection method with this address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機已經有位址相同的連線方式。"
+          }
+        }
+      }
+    },
+    "%@ Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 設定"
+          }
+        }
+      }
+    },
+    "Antigravity’s status line setting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 的狀態列設定"
+          }
+        }
+      }
+    },
+    "Common" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常用"
+          }
+        }
+      }
+    },
+    "Plan usage is read automatically. Nothing to set up." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方案用量會自動讀取，不用另外設定。"
+          }
+        }
+      }
+    },
+    "Purrdr will let Antigravity on this host save its plan usage, so you can see it here. Turning this off puts it back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會讓這台主機上的 Antigravity 記下方案用量，你就能在這裡看到。關閉後會還原。"
+          }
+        }
+      }
+    },
+    "Turn On Antigravity Usage Reading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Antigravity 用量讀取"
+          }
+        }
+      }
+    },
+    "Turn this Agent on to change its settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先開啟這個 Agent，才能改它的設定。"
+          }
+        }
+      }
+    },
+    "Usage Reading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量讀取"
+          }
+        }
+      }
+    },
+    "Add a Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增主機"
+          }
+        }
+      }
+    },
+    "No plan usage yet. Choose a host below to turn on usage reading." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有用量。請在下方選一台主機，開啟用量讀取。"
+          }
+        }
+      }
+    },
+    "No plan usage yet. Claude Code and Codex are read automatically once a host is connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有用量。連上主機後，會自動讀取 Claude Code 與 Codex 的用量。"
+          }
+        }
+      }
+    },
+    "Using backup: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "備援中：改用 %@"
+          }
+        }
+      }
+    },
+    "%@ couldn’t connect, so Purrdr switched. It stays on this one until you switch back or the connection drops." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 連不上，所以 Purrdr 改用了別的連線方式。在你切回或連線中斷之前，會一直用這一種。"
+          }
+        }
+      }
+    },
+    "Switch Back to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切回 %@"
+          }
+        }
+      }
+    },
+    "%@ may not be the same host, so Purrdr won’t use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 可能不是同一台主機，所以 Purrdr 不會使用它。"
+          }
+        }
+      }
+    },
+    "Reconnect through your first connection method once so Purrdr can check this host before it switches." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請用第一種連線方式重新連線一次，讓 Purrdr 確認這台主機後，才會自動換連線方式。"
+          }
+        }
+      }
+    },
+    "%@ isn’t set up on this device yet, so Purrdr skipped it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置還沒設定好「%@」，所以 Purrdr 跳過它。"
+          }
+        }
+      }
+    },
+    "None of your connection methods can be used right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有能用的連線方式。"
+          }
+        }
+      }
+    },
+    "Relay Mode can’t be used right now (today’s limit or the device limit is reached), so Purrdr skipped it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式目前無法使用（今天的額度或裝置數已滿），所以先跳過。"
+          }
+        }
+      }
+    },
+    "Maintenance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "維護"
+          }
+        }
+      }
+    },
+    "More Options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多選項"
           }
         }
       }

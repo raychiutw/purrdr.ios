@@ -255,6 +255,13 @@ extension XCUIApplication {
     /// 從帳號頁(或它的子頁)一層層返回到設定根頁(#852:帳號頁是設定 tab 堆疊裡的一頁,沒有 X)並等它消失。
     @MainActor
     func closeAccountSheet(file: StaticString = #filePath, line: UInt = #line) {
+        // 沒登入時帳號卡開的是登入／加入 sheet(#1263),不是推入的帳號頁:先按左上關閉鈕收掉它
+        // (sheet 蓋住設定根頁時 hosts.add 仍在階層裡,不收掉的話 openSettingsTab 看不出來)。
+        let cancel = buttons["member.signIn.cancel"].firstMatch
+        if cancel.exists || element("account.signedOut").exists {
+            XCTAssertTrue(cancel.waitUntilExists(timeout: 5), "登入／加入 sheet 沒有關閉鈕", file: file, line: line)
+            cancel.tap()
+        }
         openSettingsTab(file: file, line: line)
         XCTAssertTrue(
             UITestWait.until(timeout: 5) { !self.element("sheet.account").exists && !self.element("account.signedOut").exists },
@@ -290,6 +297,16 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.status").waitUntilExists(timeout: 10), "沒有開出主機詳細頁", file: file, line: line)
     }
 
+    /// 設定根頁 → 「用量」列,推入用量頁(#1267:全 app 唯一的用量頁,所有主機合併)。
+    @MainActor
+    func openUsagePage(file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsTab(file: file, line: line)
+        let row = buttons["hosts.allUsage"].firstMatch
+        XCTAssertTrue(scrollIntoView(row, search: .down) || row.exists, "設定根頁沒有用量入口", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(element("crossHostUsage.display").waitUntilExists(timeout: 10), "沒有開出用量頁", file: file, line: line)
+    }
+
     /// 主機詳細頁 → 「通知」列,推入通知子頁(#854)。
     @MainActor
     func openHostNotifications(file: StaticString = #filePath, line: UInt = #line) {
@@ -299,7 +316,7 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.notifications.page").waitUntilExists(timeout: 10), "沒有開出通知子頁", file: file, line: line)
     }
 
-    /// 主機詳細頁 → 「Agent」列,停在 Agent 列表頁(每種 Agent 的啟用開關 `hosts.agents.<名稱>` 在這一頁,#1148)。
+    /// 主機詳細頁 → 「Agent」列,停在 Agent 列表頁(每種 Agent 一列、啟用開關 `hosts.agents.<名稱>` 在列上,就地展開,#1148、#1265)。
     @MainActor
     func openHostAgentsList(file: StaticString = #filePath, line: UInt = #line) {
         let agents = element("hosts.agents")
@@ -308,20 +325,30 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有開出 Agent 列表", file: file, line: line)
     }
 
-    /// 主機詳細頁 → 「Agent」列 → 某種 Agent(`canonicalName`,例如 `codex`),推入第 4 層 Agent 詳細頁(#854)。
-    /// 整合與 Hook 在詳細頁預設收起的「Advanced」(#1148);`expandAdvanced` 為真時把它展開(沒展開才點)。
+    /// 在 Agent 頁就地展開某種 Agent(`canonicalName`,例如 `codex`,#1265:沒有第 4 層詳細頁)。
+    /// 常用、用量讀取在展開裡;`expandAdvanced` 為真時把「進階」也展開(那一種 Agent 有進階才會點)。
+    @MainActor
+    func expandHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
+        let row = element("hosts.agents.row.\(canonicalName)")
+        XCTAssertTrue(scrollIntoView(row, search: .both, limit: 10, timeout: 10), "Agent 頁沒有 \(canonicalName)", file: file, line: line)
+        // 展開內一定有「用量讀取」組(Claude、Codex、Antigravity 都有)。
+        let content = element("hosts.agents.\(canonicalName).group.usage")
+        // 先看展開狀態(系統 DisclosureGroup 的 value:expanded／collapsed)再決定點不點,不靠等待逾時。
+        let state = (row.value as? String)?.lowercased() ?? ""
+        let isExpanded = state.contains("collapsed") ? false : state.contains("expanded") ? true : content.exists
+        if !isExpanded { row.tap() }
+        XCTAssertTrue(scrollIntoView(content, search: .both, limit: 8, timeout: 10), "沒有展開 \(canonicalName)", file: file, line: line)
+        if expandAdvanced {
+            let advanced = element("hosts.agents.\(canonicalName).advanced")
+            if scrollIntoView(advanced, search: .down, limit: 8, timeout: 3) { advanced.tap() }
+        }
+    }
+
+    /// 主機詳細頁 → 「Agent」列 → 就地展開某種 Agent。
     @MainActor
     func openHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         openHostAgentsList(file: file, line: line)
-        let row = element("hosts.agents.row.\(canonicalName)")
-        XCTAssertTrue(row.waitUntilExists(timeout: 10), "Agent 列表沒有 \(canonicalName)", file: file, line: line)
-        row.tap()
-        XCTAssertTrue(element("hosts.agents.detail").waitUntilExists(timeout: 10), "沒有開出 Agent 詳細頁", file: file, line: line)
-        if expandAdvanced {
-            let advanced = buttons["hosts.agents.advanced"]
-            XCTAssertTrue(advanced.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Advanced", file: file, line: line)
-            if (advanced.value as? String) == "Collapsed" { advanced.tap() }
-        }
+        expandHostAgent(canonicalName, expandAdvanced: expandAdvanced, file: file, line: line)
     }
 
     /// 返回上一頁(導覽列左上的返回鈕)。
@@ -360,6 +387,17 @@ extension XCUIApplication {
         _ = row.waitUntilExists(timeout: 10)
         scrollIntoView(row, timeout: 5)
         return row
+    }
+
+    /// 主機詳細頁 → 連線方式頁(設定第 3 層,#1269)→ 點目前使用那一組:開出「Connection Settings」sheet(單組連線的編輯器)。
+    @MainActor
+    func openConnectionSettings(file: StaticString = #filePath, line: UInt = #line) {
+        overviewRow("hosts.connection").tap()
+        XCTAssertTrue(navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "沒有開出連線方式頁", file: file, line: line)
+        let rows = descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
+        XCTAssertTrue(rows.firstMatch.waitUntilExists(timeout: 5), "連線方式頁沒有任何一列", file: file, line: line)
+        rows.firstMatch.tap()
+        XCTAssertTrue(navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定 sheet", file: file, line: line)
     }
 
     /// 檔案 tab 右上電腦圖示選單選了某一台:改選取中主機(選單的項目名稱是主機名稱)。

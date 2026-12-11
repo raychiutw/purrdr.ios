@@ -94,6 +94,7 @@ enum AppAssembly {
         // 使用者自己選最多 3 筆聊天(#1228、ADR-0032):選擇存本機、聊天列表的長按選單與設定頁共用同一份。
         let liveActivitySelection = LiveActivitySelection(store: environment.liveActivity.choices)
         hosts.agentList.liveActivity = liveActivitySelection
+        hosts.agentList.chatSeen = ChatSeenModel(store: environment.chatSeenStore)
         // 後台只認得有推播配對(開了通知)的已存主機;範例主機(Demo 與示範主機)不是已存主機,不受限。
         liveActivitySelection.isHostEligible = { host in
             guard let id = UUID(uuidString: host), hosts.hosts.contains(where: { $0.id == id }) else { return true }

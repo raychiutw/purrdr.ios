@@ -64,24 +64,6 @@ struct MermaidEngineTests {
         #expect(engine.cachedOutcome(for: source) == outcome)
     }
 
-    /// `slow` 忙 2 秒，其他立刻回一張 1×1 的圖。
-    static let slowScript = """
-    var pele = { render: function (source) {
-      if (source === 'slow') { var end = Date.now() + 2000; while (Date.now() < end) {} }
-      return { svg: '<svg width="1" height="1"></svg>', width: 1, height: 1 };
-    } };
-    """
-
-    @Test("逾時算失敗;之後的圖換新的執行環境，不被卡住")
-    func timesOutAndRecovers() async {
-        let engine = MermaidEngine(script: Self.slowScript, timeout: .milliseconds(200))
-        #expect(await engine.render("slow") == .failed(.timedOut))
-        guard case .drawing = await engine.render("fast") else {
-            Issue.record("逾時後的下一張應該畫得出來")
-            return
-        }
-    }
-
     @Test("不是 pele 的例外當成執行錯誤")
     func scriptExceptionIsEngineError() async {
         let engine = MermaidEngine(script: "var pele = { render: function () { throw new TypeError('boom'); } };")

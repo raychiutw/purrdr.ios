@@ -567,8 +567,9 @@ public final class ConversationModel {
     public var prompt: BlockedPrompt? { answerFlow.prompt }
     /// 已送出、還在等結果的回答(選項全部鎖住)。
     public var answerInFlight: PromptAnswer? { answerFlow.inFlight }
-    /// 最近一次已送達的回答(畫面清楚顯示選了什麼);Agent 寫出新的文字後收起(#213)。
-    public var lastAnswer: AnsweredPrompt? { answerFlow.lastAnswer }
+    /// 最近一次已送達的回答(畫面清楚顯示選了什麼)。讀畫面回答的:Agent 寫出新的文字後收起(#213);
+    /// 手機核准與提問卡答完後的本機回音(`AnswerEcho`):留在最底的「需要你」列,規則見 `AnswerEcho`。
+    public var lastAnswer: AnsweredPrompt? { answerFlow.lastAnswer ?? agentRequests?.answerEcho(forPane: paneID)?.prompt }
     public var answerNotice: AnswerNotice? { answerFlow.notice }
 
     /// 改動狀態機:只有真的變了才寫回(輪詢每 2 秒走一次,不能讓畫面每次都重繪)。
@@ -582,7 +583,9 @@ public final class ConversationModel {
 
     public let paneID: String
     /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
-    @ObservationIgnored public var agentRequests: AgentRequestsModel?
+    @ObservationIgnored public var agentRequests: AgentRequestsModel? {
+        didSet { agentRequests?.echoAnchorProviders[paneID] = { [weak self] in AnswerEcho.Anchor.current(in: self?.entries ?? []) } }
+    }
     /// 這個聊天(Pane)等待中或剛結束的核准卡。
     public var approvalCard: AgentRequestCard? { agentRequests?.card(forPane: paneID) }
     /// 使用者在哪一張核准卡上取消了「輸入列文字當拒絕理由」(#976);只管那一張。請求識別碼不會重複,
@@ -2207,6 +2210,7 @@ public final class ConversationModel {
     /// 已回答卡片：Agent 寫出新的文字，或只有工具步驟但已過保留時間就收起(#213)。
     private func refreshAnsweredCard() {
         // 沒有已回答卡片時不必整理對話列(每輪輪詢都會走到這裡)。
+        agentRequests?.refreshAnswerEcho(forPane: paneID, entries: entries)
         guard answerFlow.lastAnswer != nil else { return }
         let rows = answeredCardRows
         let now = clock.now()

@@ -49,6 +49,61 @@ expect_fail "不存在的 commit 報錯" ver nonexistent
 # 輸出格式:三段純數字(App Store Connect 的 CFBundleShortVersionString)。
 if ver | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then pass "格式 x.y.z"; else bad "格式 x.y.z"; fi
 
+# 專案版本(project.pbxproj 的 MARKETING_VERSION)與 tag 算法取較大者。
+proj="src/App/Purrdr.xcodeproj/project.pbxproj"
+setproj() { # 版本...(每個參數一處)
+  mkdir -p "$(dirname "$proj")"; : > "$proj"
+  for v in "$@"; do printf '\t\t\t\tMARKETING_VERSION = %s;\n' "$v" >> "$proj"; done
+  git add "$proj"; git commit -q -m "proj $*"
+}
+git checkout -q -B master; git tag -d v9.9.9 >/dev/null
+# 此時最近正式 tag 是 v0.59.0(含 hotfix merge 後);用全新的 repo 模擬發版情境。
+cd "$work" && git init -q -b master rel && cd rel
+git config user.email t@t; git config user.name t; git config commit.gpgsign false
+c root; git tag v0.58.0; c m1; c m2
+setproj 0.58.0 0.58.0
+eq "專案版本等於 tag、之後有 commit:遞增(專案檔 commit 也算 1 次)" "$(ver)" "0.58.3"
+setproj 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0
+eq "專案版本 0.59.0 大於 tag 算法(0.58.4):beta 是 0.59.0" "$(ver)" "0.59.0"
+c m3; c m4; c m5; c m6
+eq "tag 還是 v0.58.0、再合併多次:仍是 0.59.0" "$(ver)" "0.59.0"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do c x$i; done
+eq "tag 算法超過專案版本(0.58.24 < 0.59.0 仍 0.59.0)" "$(ver)" "0.59.0"
+git tag v0.59.0
+eq "正式版 tag 後:專案版本等於 tag,回到遞增起點" "$(ver)" "0.59.0"
+c n1; eq "正式版之後的平常 master:遞增(專案版本不大於算法結果)" "$(ver)" "0.59.1"
+c n2; eq "再一次" "$(ver)" "0.59.2"
+setproj 0.59.0 0.59.1
+expect_fail "專案版本 8 處不一致報錯" ver
+setproj 0.59.0 0.59.0
+setproj 0.59 0.59
+expect_fail "專案版本不是 x.y.z 報錯" ver
+setproj 0.59.0 0.59.0
+eq "較早的 commit 用當時的專案版本" "$(ver HEAD~5)" "0.59.1"
+# check-formal:正式版 >= beta
+cf() { sh "$script" check-formal "$@"; }
+git checkout -q -B rel2 v0.59.0
+c r1; setproj 0.60.0 0.60.0
+eq "發版 PR 合併後 beta 是 0.60.0" "$(ver)" "0.60.0"
+cf 0.60.0 HEAD && pass "check-formal:正式版等於 beta 通過" || bad "check-formal:正式版等於 beta 通過"
+cf 0.60.1 HEAD && pass "check-formal:正式版大於 beta 通過" || bad "check-formal:正式版大於 beta 通過"
+expect_fail "check-formal:正式版低於 beta 拒絕" cf 0.59.9 HEAD
+# 熱修:專案版本不大於 tag 算法結果時 beta 是遞增值,正式版低於它仍拒絕。
+git checkout -q -B hot v0.59.0
+c h1; c h2; setproj 0.59.0 0.59.0
+eq "熱修線:beta 仍是 tag 算法(0.59.3)" "$(ver)" "0.59.3"
+expect_fail "熱修版本 0.59.1 低於 beta 拒絕" cf 0.59.1 HEAD
+cf 0.59.3 HEAD && pass "熱修版本等於 beta 通過" || bad "熱修版本等於 beta 通過"
+
+# mutation:把實作改壞,對應的情境必須轉紅(證明上面的斷言不是恆真)。
+c mu1; setproj 0.60.0 0.60.0
+mutscript() { sed "$1" "$script" > "$work/mut.sh"; if cmp -s "$script" "$work/mut.sh"; then bad "mutation 沒有改到任何東西:$1"; fi; }
+mutscript 's/if greater "\$versions" "\$computed"; then computed="\$versions"; fi/:/'
+eq "mutation:只用 tag 算法(拿掉 max),不再是 0.60.0" "$(sh "$work/mut.sh")" "0.59.5"
+eq "對照:未改壞的實作是 0.60.0" "$(ver)" "0.60.0"
+mutscript 's/\[ "\$formal" != "\$beta" \] && //'
+expect_fail "mutation:>= 改回 >,正式版等於 beta 被拒" sh "$work/mut.sh" check-formal 0.60.0 HEAD
+
 # greater
 g() { sh "$script" greater "$@"; }
 g 0.59.0 0.58.7 && pass "0.59.0 > 0.58.7" || bad "0.59.0 > 0.58.7"

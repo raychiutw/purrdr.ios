@@ -55,8 +55,8 @@ final class SignInUITests: XCTestCase {
         let google = app.buttons["member.signIn.google"]
         XCTAssertTrue(apple.waitUntilExists(timeout: 10), "沒有 Sign in with Apple 按鈕(\(label))")
         XCTAssertTrue(google.exists)
-        XCTAssertGreaterThanOrEqual(apple.frame.width, google.frame.width, label)
-        XCTAssertGreaterThanOrEqual(apple.frame.height, google.frame.height, label)
+        XCTAssertGreaterThanOrEqual(apple.frame.width, google.frame.width - 0.5, label)  // sheet 內版面有次像素誤差
+        XCTAssertGreaterThanOrEqual(apple.frame.height, google.frame.height - 0.5, label)
         XCTAssertGreaterThanOrEqual(apple.frame.width, 140)
         XCTAssertGreaterThanOrEqual(apple.frame.height, 44)
         // 不需捲動：兩個按鈕都完整落在視窗內且可以點。

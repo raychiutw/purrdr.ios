@@ -170,13 +170,21 @@ public final class AgentIntegrationModel {
     }
 
     /// 使用者在同意畫面按「同意並安裝」:記下這台主機的同意,安裝等著的那一個。
-    public func confirmConsent() async {
-        guard let agent = pendingConsent else { return }
+    /// 按鈕要呼叫這個:**同步**取走確認狀態(記下同意、清掉 `pendingConsent`),再開 Task 安裝(#1002);
+    /// 若在按鈕裡包 `Task { await confirm…() }`,等 Task 開始時確認狀態可能已被畫面收掉、什麼都不裝。
+    @discardableResult
+    public func acceptConsent() -> Task<Void, Never>? {
+        guard let agent = pendingConsent else { return nil }
         consent.recordConsent(hostKey: hostKey)
         consent.setDeferred(false, hostKey: hostKey)
         consentRevision += 1
         pendingConsent = nil
-        await runInstall(agent)
+        return Task { await runInstall(agent) }
+    }
+
+    /// 同 `acceptConsent()`,等安裝做完才返回(測試與流程內呼叫用)。
+    public func confirmConsent() async {
+        await acceptConsent()?.value
     }
 
     /// 同意畫面按「取消」:什麼都沒寫,下次還會問。

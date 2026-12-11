@@ -401,33 +401,16 @@ struct PlanUsageModelTests {
         #expect(host.restores == 1)
     }
 
-    @Test("已裝舊版包裝(#388):提示更新,不靜默覆寫;確認後重新安裝,取消則維持原樣")
-    func oldWrapperPromptsUpdate() async throws {
+    @Test("同意鈕同步取走確認狀態:sheet 收起的取消不會讓安裝落空(#1002)")
+    func acceptConsentIsSynchronous() async throws {
         let model = model()
         model.appeared()
         await model.requestConsent()
-        await model.confirm()
-        agentReportsUsage()
-        await model.refresh()
-        #expect(!model.wrapperUpdateAvailable)
-
-        host.outdated = true
-        await model.refresh()
-        #expect(model.wrapperUpdateAvailable)
-        #expect(host.installs == 1, "只提示,不能自己覆寫")
-
-        await model.requestWrapperUpdate()
         guard case .confirming = model.state else { Issue.record("沒有請使用者確認:\(model.state)"); return }
-        model.cancelConsent()
-        await model.untilIdle()
-        #expect(model.state != .needsConsent)
+        let task = model.acceptConsent()
+        model.cancelConsent()  // sheet 收起時的取消
+        await task?.value
         #expect(host.installs == 1)
-
-        await model.requestWrapperUpdate()
-        await model.confirm()
-        await model.untilIdle()
-        #expect(!model.wrapperUpdateAvailable)
-        #expect(host.installs == 2)
     }
 
     @Test("主機上的設定檔壞了:說明原因，不詢問、不修改")
@@ -502,7 +485,6 @@ final class FakePlanUsageHost: @unchecked Sendable {
         var installs = 0
         var restores = 0
         var installed = false
-        var outdated = false
         var holding = false
         var waiting = 0
     }
@@ -512,7 +494,6 @@ final class FakePlanUsageHost: @unchecked Sendable {
     var usage: PlanUsage? { get { with { $0.usage } } set { with { $0.usage = newValue } } }
     var failure: (any Error)? { get { with { $0.failure } } set { with { $0.failure = newValue } } }
     var inspectFailure: (any Error)? { get { with { $0.inspectFailure } } set { with { $0.inspectFailure = newValue } } }
-    var outdated: Bool { get { with { $0.outdated } } set { with { $0.outdated = newValue } } }
     var reads: Int { with { $0.reads } }
     var installs: Int { with { $0.installs } }
     var restores: Int { with { $0.restores } }
@@ -570,7 +551,6 @@ final class FakePlanUsageHost: @unchecked Sendable {
                 with {
                     $0.installs += 1
                     $0.installed = true
-                    $0.outdated = false
                 }
                 consent.grant(feature, host: hostID)
             },
@@ -580,8 +560,7 @@ final class FakePlanUsageHost: @unchecked Sendable {
                     $0.installed = false
                 }
                 consent.revoke(feature, host: hostID)
-            },
-            isOutdated: { [self] in outdated })
+            })
         return PlanUsageSource(cost: cost, hostWrite: hostWrite) { [self] in try await read() }
     }
 }

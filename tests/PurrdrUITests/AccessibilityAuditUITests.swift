@@ -188,8 +188,8 @@ final class AccessibilityAuditUITests: XCTestCase {
             app.overviewRow("hosts.share").tap()
             XCTAssertTrue(app.element("hostShare.qr").waitUntilExists(timeout: 5))
             try audit(app, "分享主機", contentSize: size)
-            // 返回鈕:AX5 時系統只留箭頭，不以標題找。
-            app.navigationBars["Share Host"].buttons.firstMatch.tap()
+            // 分享是 sheet(#1266):以關閉鈕收起。
+            app.buttons["hostShare.close"].tap()
 
             // 返回主機詳細頁後再返回設定根頁,「＋」只在根頁。
             app.navigationBars.buttons.element(boundBy: 0).tap()

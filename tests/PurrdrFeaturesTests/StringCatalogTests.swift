@@ -215,7 +215,6 @@ struct StringCatalogTests {
         "First time here. We’ll set up Plus with you.",
         "Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions.",
         "Hosts: %lld",
-        "Install Codex Launcher?",
         "It’s under %@. After you move it, the payment method and renewal date stay the same and future renewals go to this member. The original member loses Plus, and its notifications and host sync stop.",
         "Join Beta?",
         "Members that both have an active subscription can’t be combined. Cancel one of them first.",

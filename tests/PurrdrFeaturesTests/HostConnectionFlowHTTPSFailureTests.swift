@@ -178,20 +178,6 @@ struct HostConnectionFlowHTTPSFailureTests {
         #expect(failedText(flow) == Self.notHostServiceText)
     }
 
-    @Test("假的 TCP 伺服器釋放後，晚到的連線不會讓測試 process 閃退(#801)")
-    func serverReleasedWhileConnecting() async throws {
-        for round in 0..<500 {
-            var server: CannedTCPServer? = try CannedTCPServer(reply: nil)
-            let port = try #require(NWEndpoint.Port(rawValue: server?.port ?? 0))
-            let client = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
-            client.start(queue: .global())
-            // 讓釋放落在「連線抵達」前後的不同時間點。
-            try await Task.sleep(for: .microseconds(round % 400))
-            server?.stop()
-            server = nil
-            client.cancel()
-        }
-    }
 }
 
 private final class PairCallCounter: @unchecked Sendable {

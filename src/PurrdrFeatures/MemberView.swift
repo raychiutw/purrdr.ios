@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 帳號頁的內容(#246、#852):設定 tab 堆疊裡的一頁,沒有自己的 NavigationStack 與關閉鈕。
 ///
-/// 已登入是帳號頁(`AccountView`),沒登入是登入／加入的選擇頁;登入、加入的各頁由設定的堆疊推入(`SettingsRoute.accountEntry`)。
+/// 只有已登入版(`AccountView`);登入、加入是 sheet(`SignInSheet`,#1263)。
 /// 聊天與終端機不需要會員或訂閱，這個畫面不會擋在任何功能前面。
 public struct MemberContent: View {
     @Bindable var model: MemberModel
@@ -18,12 +18,13 @@ public struct MemberContent: View {
     /// Purrdr Plus 頁開著:提示由那一頁自己顯示,帳號頁不重複。
     let isPlusOpen: Bool
     let openPlus: () -> Void
-    @Binding var entry: AccountEntryFlow
+    /// 沒登入時(登出後的瞬間)帳號頁沒有內容,只給登入 sheet 的入口(#1263)。
+    let signIn: () -> Void
 
     init(
         model: MemberModel, plus: SubscriptionModel? = nil, pushes: [HostPush] = [], pushDevices: PushDevicesModel? = nil,
         hosts: HostsModel? = nil, hostSync: HostSyncModel? = nil, isPlusOpen: Bool = false, openPlus: @escaping () -> Void = {},
-        entry: Binding<AccountEntryFlow>
+        signIn: @escaping () -> Void = {}
     ) {
         self.hostSync = hostSync
         self.model = model
@@ -33,7 +34,7 @@ public struct MemberContent: View {
         self.hosts = hosts
         self.isPlusOpen = isPlusOpen
         self.openPlus = openPlus
-        self._entry = entry
+        self.signIn = signIn
     }
 
     public var body: some View {
@@ -50,9 +51,13 @@ public struct MemberContent: View {
 
     @ViewBuilder
     private var content: some View {
-        if entry.shownScreen(phase: model.phase, hasPlus: plus != nil) != nil {
-            // 沒登入先選「登入」或「加入會員」(#408);登入、加入與加入的各步驟都是推入的頁(#623)。
-            ChoosePage(value: { SettingsRoute.accountEntry($0) })
+        if model.phase == .signedOut {
+            // 登入、加入是 sheet(#1263);帳號頁只有已登入版,這裡只是登出後路徑被收掉前的一瞬間。
+            ContentUnavailableView {
+                Label("Sign In or Join", systemImage: "person.crop.circle")
+            } actions: {
+                Button("Sign In", action: signIn) // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
+            }
         } else if model.phase == .unknown {
             if model.isWorking {
                 // 後台還沒回應、沒有上次的會員資料:帳號頁骨架(#496)。
@@ -86,15 +91,17 @@ public struct MemberContent: View {
     }
 }
 
-/// 只有登入的 sheet(付費牆的「登入以訂閱」):先選登入或加入,登入完成就自動關閉。
+/// 登入／加入的單一 sheet(#1263、ADR-0030):設定各入口與付費牆的「登入以訂閱」共用。
+/// 先選登入或加入,加入的步驟(開通 Plus、通知、完成)都在 sheet 自己的堆疊裡;走完自動關閉,回到開啟它的那一頁。
 struct SignInSheet: View {
     let model: MemberModel
+    var plus: SubscriptionModel?
     @State private var entry = AccountEntryFlow()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         AccountEntryStack(
-            model: model, entry: $entry, plus: nil, onClose: { dismiss() }
+            model: model, entry: $entry, plus: plus, onClose: { dismiss() }
         ) {
             ChoosePage(value: { $0 })
                 .navigationTitle("Account")
@@ -103,9 +110,15 @@ struct SignInSheet: View {
                 #endif
                 .toolbar { SheetCloseToolbar(identifier: "member.signIn.cancel") }
         }
-        .onChange(of: model.phase) { _, phase in
-            if case .signedIn = phase { dismiss() }
+        .onChange(of: isFinished) { _, finished in
+            if finished { dismiss() }
         }
+    }
+
+    /// (onChange 只看變化:已登入時才開的 sheet 初始值就是 true、不會自動關;目前入口都是沒登入才開。)
+    /// 已登入且流程走完(登入完成、加入的完成頁離開);加入中途(開通 Plus、通知)留在 sheet。
+    private var isFinished: Bool {
+        model.phase.isSignedIn && entry.shownScreen(phase: model.phase, hasPlus: plus != nil) == nil
     }
 }
 
@@ -326,20 +339,12 @@ struct AccountView: View {
 
             if let member = signedInMember {
                 Section {
-                    NavigationLink(value: SettingsRoute.signInMethods) {
-                        LabeledContent("Sign-In Methods") {
+                    NavigationLink(value: SettingsRoute.signInAndDevices) {
+                        LabeledContent("Sign-In and Devices") {
                             Text(verbatim: member.identities.map(\.method.shortName).formatted(.list(type: .and)))
                         }
                     }
-                    .accessibilityIdentifier("member.signInMethods")
-                    NavigationLink(value: SettingsRoute.signInDevices) {
-                        LabeledContent("Signed-In Devices") {
-                            if let count = model.signInDevices.devices?.count {
-                                Text("\(count) devices")
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("member.signInDevices")
+                    .accessibilityIdentifier("member.signInAndDevices")
                 }
                 Section {
                     Button("Sign Out", role: .destructive) { confirmingSignOut = true }
@@ -489,12 +494,38 @@ extension MemberSubscription.Store {
     }
 }
 
-/// 登入中的裝置(#409):每支裝置一列,可撤銷其他裝置(= 把它登出,要先確認是本人)。
-struct SignInDevicesView: View {
-    @Bindable var model: SignInDevicesModel
+/// 登入與裝置頁(#409、#410、#1266):登入方式(新增、移除、合併)與登入中的裝置(可撤銷其他裝置)併成一頁。
+struct SignInAndDevicesView: View {
+    @Bindable var model: MemberModel
+    let member: Member
 
     var body: some View {
         List {
+            SignInMethodsSections(model: model, member: member)
+            SignInDevicesSections(model: model.signInDevices)
+        }
+        .appGroupedList()
+        .disabled(model.isWorking)
+        .accessibilityIdentifier("account.signInAndDevices")
+        .navigationTitle("Sign-In and Devices")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .task { await model.signInDevices.load() }
+        .sheet(isPresented: Binding(get: { model.pendingMerge != nil }, set: { if !$0 { model.cancelMerge() } })) {
+            if let proposal = model.pendingMerge {
+                MergeConfirmView(model: model, summary: proposal.summary)
+            }
+        }
+    }
+}
+
+/// 登入中的裝置區段:每支裝置一列,可撤銷其他裝置(= 把它登出,要先確認是本人)。
+private struct SignInDevicesSections: View {
+    @Bindable var model: SignInDevicesModel
+
+    var body: some View {
+        Group {
             if let problem = model.problem {
                 Section {
                     ErrorLabel(problem.text, area: "MemberView", error: problem.descriptor)
@@ -520,15 +551,11 @@ struct SignInDevicesView: View {
                     // 整頁第一次載入:骨架(#626)。
                     RowsSkeleton(identifier: "account.signInDevices.loading")
                 }
+            } header: {
+                Text("Signed-In Devices")
+                    .foregroundStyle(.secondaryText)
             }
         }
-        .appGroupedList()
-        .accessibilityIdentifier("account.signInDevices")
-        .navigationTitle("Signed-In Devices")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .task { await model.load() }
     }
 }
 
@@ -671,15 +698,15 @@ struct AccountAvatar: View {
     }
 }
 
-/// 登入方式(#410、設計稿第 28 組):已綁定的方式與移除(至少保留一種)、新增另一種;
+/// 登入方式區段(#410、設計稿第 28 組):已綁定的方式與移除(至少保留一種)、新增另一種;
 /// 新增、移除、合併都要先確認身分。新增時發現已屬另一個會員,出合併確認頁(兩邊摘要)。
-struct SignInMethodsView: View {
+private struct SignInMethodsSections: View {
     @Bindable var model: MemberModel
     let member: Member
     @State private var removing: SignInMethod?
 
     var body: some View {
-        List {
+        Group {
             Section {
                 ForEach(member.identities, id: \.method) { identity in
                     LabeledContent {
@@ -722,6 +749,9 @@ struct SignInMethodsView: View {
                         }
                     }
                 }
+            } header: {
+                Text("Sign-In Methods")
+                    .foregroundStyle(.secondaryText)
             }
 
             let unlinked = SignInMethod.allCases.filter { member.identity($0) == nil }
@@ -733,17 +763,6 @@ struct SignInMethodsView: View {
                     Text("Add Sign-In Method")
                         .foregroundStyle(.secondaryText)
                 }
-            }
-        }
-        .appGroupedList()
-        .disabled(model.isWorking)
-        .navigationTitle("Sign-In Methods")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .sheet(isPresented: Binding(get: { model.pendingMerge != nil }, set: { if !$0 { model.cancelMerge() } })) {
-            if let proposal = model.pendingMerge {
-                MergeConfirmView(model: model, summary: proposal.summary)
             }
         }
     }

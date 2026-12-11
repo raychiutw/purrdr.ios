@@ -76,10 +76,25 @@ public final class CodexLauncherModel {
         if case .confirming = state { state = .off }
     }
 
+    /// 同意 sheet 開著(等使用者確認安裝)。
+    public var isConfirmingInstall: Bool { state == .confirming }
+
+    /// 同意 sheet 的同意鈕:**同步**取走確認狀態、再開 Task 安裝(#1002;與 `ClaudeHooksSettingsModel.acceptInstall()` 同一慣例)。
+    @discardableResult
+    public func acceptInstall() -> Task<Void, Never>? {
+        guard state == .confirming else { return nil }
+        state = .installing  // 同步離開確認狀態:sheet 收起時的 cancelConsent() 不會把它改回去
+        return Task { await runInstall() }
+    }
+
     /// 使用者確認:安裝。
     public func confirm() async {
         guard case .confirming = state else { return }
         state = .installing
+        await runInstall()
+    }
+
+    private func runInstall() async {
         do {
             try await host.install()
             state = .on

@@ -7,11 +7,14 @@ import SwiftUI
 struct CrossHostUsageView: View {
     @State private var model: CrossHostUsageModel
     let display: UsageDisplaySetting
+    /// 空狀態的下一步(#1267):到哪台主機的 Agent 頁開啟用量讀取,或先新增主機。
+    let guide: UsageSetupGuide.Guide
     @State private var showsEmail = false
 
-    init(model: @autoclosure () -> CrossHostUsageModel, display: UsageDisplaySetting) {
+    init(model: @autoclosure () -> CrossHostUsageModel, display: UsageDisplaySetting, guide: UsageSetupGuide.Guide) {
         _model = State(wrappedValue: model())
         self.display = display
+        self.guide = guide
     }
 
     var body: some View {
@@ -27,7 +30,7 @@ struct CrossHostUsageView: View {
             }
         }
         .appGroupedList()
-        .navigationTitle("Usage on All Hosts")
+        .navigationTitle("Usage")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -47,9 +50,15 @@ struct CrossHostUsageView: View {
             }
             .pickerStyle(.inline)
             .accessibilityIdentifier("crossHostUsage.display")
+        } header: {
+            HStack {
+                Spacer()
+                HelpInfoButton(topic: .usageReading)
+            }
         }
     }
 
+    @ViewBuilder
     private var emptyState: some View {
         Section {
             if model.isLoading {
@@ -57,9 +66,19 @@ struct CrossHostUsageView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityIdentifier("crossHostUsage.loading")
             } else {
-                Text("No plan usage yet. Turn on usage reading from a host’s page in Settings, then pull down to check again.")
+                Text(guide.message.text)
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("crossHostUsage.empty")
+            }
+        }
+        if !model.isLoading {
+            Section {
+                ForEach(guide.steps, id: \.route) { step in
+                    NavigationLink(value: step.route) {
+                        step.title
+                    }
+                    .accessibilityIdentifier(step.identifier)
+                }
             }
         }
     }
@@ -113,5 +132,40 @@ struct CrossHostUsageView: View {
             Toggle("Show Email Addresses", isOn: $showsEmail)
                 .accessibilityIdentifier("crossHostUsage.showEmail")
         }
+    }
+}
+
+extension UsageSetupGuide.Message {
+    /// 空狀態上方的一句說明(只有這一句,下面的入口不再重複)。
+    var text: LocalizedStringKey {
+        switch self {
+        case .turnOn: "No plan usage yet. Choose a host below to turn on usage reading."
+        case .automatic: "No plan usage yet. Claude Code and Codex are read automatically once a host is connected."
+        }
+    }
+}
+
+extension UsageSetupGuide.Step {
+    /// 空狀態的一鍵入口文字(白話動作,不寫技術名詞)。
+    var title: Text {
+        switch self {
+        case .addHost: Text("Add a Host")
+        case .hostAgents(_, let name): Text(verbatim: name)
+        }
+    }
+
+    var identifier: String {
+        switch self {
+        case .addHost: "crossHostUsage.addHost"
+        case .hostAgents(let id, _): "crossHostUsage.setup.\(id.uuidString)"
+        }
+    }
+}
+
+extension UsageRingCardContent {
+    /// UI 測試與無障礙識別:`usage.card.<Agent>.<週期>`,有模型群組(Antigravity)時多一段群組。
+    var accessibilityIdentifier: String {
+        let agent = row.group == .general ? "" : ".\(row.group.accessibilityKey)"
+        return "usage.card.\(agentKey)\(agent).\(row.period.accessibilityKey)"
     }
 }

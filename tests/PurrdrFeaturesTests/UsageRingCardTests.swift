@@ -98,13 +98,6 @@ struct UsageRingCardTests {
                 == "Antigravity, Gemini Models, 5 Hours, 10% used")
     }
 
-    @Test("Agent 選擇只在這台主機有多個 Agent 時出現")
-    func agentPickerOnlyWithSeveralAgents() {
-        #expect(!Self.model(agents: [.claude], result: .success(nil)).showsAgentPicker)
-        #expect(Self.model(agents: [.claude, .codex], result: .success(nil)).showsAgentPicker)
-        #expect(!Self.model(agents: [], result: .success(nil)).showsAgentPicker)
-    }
-
     @Test("讀取中:沒有卡片;讀到後出現")
     func loadingThenCards() async {
         let model = Self.model(result: .success(Self.usage([Self.period(.fiveHour, used: 38)])))
@@ -128,5 +121,12 @@ struct UsageRingCardTests {
         }
         #expect(failing.cards.isEmpty)
         failing.disappeared()
+    }
+}
+
+extension PlanUsageModel {
+    /// 測試用:這個 model 的圓環卡(週期順序固定)。畫面已不用它(#1267,用量頁走跨主機彙總),所以不留在 src。
+    fileprivate var cards: [UsageRingCardContent] {
+        rows.map { UsageRingCardContent(agentName: agent.planUsageName, agentKey: agent.planUsageKey, row: $0, display: display) }
     }
 }

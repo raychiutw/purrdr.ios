@@ -183,10 +183,11 @@ struct ClaudeHookOfferWiringTests {
 
     @Test("同意文字:用使用者定案的白話,不寫原理(#1119)")
     func consentCopyIsPlain() throws {
-        let section = try Self.file("ClaudeHooksSection.swift")
+        // 同意內容在統一的「寫入主機設定」sheet(#1262);「只加自己的項目」由檔案清單的說明句提供
+        let section = try Self.file("WriteHostConsent.swift")
         let text = section.tokens.map(\.text).joined(separator: " ")
         #expect(text.contains("This lets Claude Code on this host send its questions and approvals to your phone."))
-        #expect(text.contains("Purrdr only adds its own item. Your other settings stay the same."))
+        #expect(text.contains("Purrdr only adds its own items. Your other settings stay the same."))
         #expect(!text.contains("Purrdr adds one small item to Claude Code on this host"))
     }
 }

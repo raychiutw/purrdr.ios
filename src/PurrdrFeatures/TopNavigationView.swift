@@ -69,10 +69,14 @@ public struct TopNavigationView: View {
         self.notifications = notifications
     }
 
-    /// 聊天面板的「所有主機用量」入口;沒有任何用量來源時沒有。
-    private var openAllUsageAction: OpenAllUsageAction? {
-        guard hosts.hasAnyPlanUsageSource else { return nil }
-        return OpenAllUsageAction { [navigation] in navigation.openAllUsage() }
+    /// 聊天面板的「用量」入口(一律有:沒有用量時頁內導向 Agent 設定,#1267)。
+    private var openAllUsageAction: OpenAllUsageAction {
+        OpenAllUsageAction { [navigation] in navigation.openAllUsage() }
+    }
+
+    /// 聊天面板的「開啟用量讀取」:開那台主機的 Agent 頁。
+    private var openAgentSettingsAction: OpenAgentSettingsAction {
+        OpenAgentSettingsAction { [navigation] in navigation.openAgentSettings(of: $0) }
     }
 
     /// 聊天檔案卡片的「在檔案中顯示」(#1142):資料來源是各主機成員的,動作是切到檔案 tab 並開到那個資料夾。
@@ -87,6 +91,7 @@ public struct TopNavigationView: View {
         tabs
             .environment(\.usageSections, UsageSectionContext(hosts: hosts))
             .environment(\.openAllUsage, openAllUsageAction)
+            .environment(\.openAgentSettings, openAgentSettingsAction)
             .environment(\.revealInFiles, revealInFilesContext)
             // 對話頂部的跨聊天「需要你」橫幅(#530):點了把目前的聊天換成那個聊天。
             .registersAsMainWindow()
@@ -317,9 +322,10 @@ private struct RootTabs<Chats: View>: View {
                 SettingsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
+                    openAgentsHostID: $navigation.pendingAgentSettings,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
-                    settings: generalSettings)
+                    settings: generalSettings, isSelected: navigation.tab == .settings)
                     .tint(ProminentFillStyle())
             }
         }
@@ -332,14 +338,7 @@ private struct RootTabs<Chats: View>: View {
         } message: {
             Text(DemoModeText.message(true, hasSavedHosts: !hosts.hosts.isEmpty))
         }
-        .alert("Merge into one host?", isPresented: mergePrompt, presenting: hosts.pendingMerge) { _ in
-            Button("Merge") { Task { try? await hosts.confirmPendingMerge() } }
-                .accessibilityIdentifier("hosts.merge.confirm")
-            Button("Keep Separate", role: .cancel) { try? hosts.declinePendingMerge() }
-                .accessibilityIdentifier("hosts.merge.decline")
-        } message: { pending in
-            Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same host. Merge them into one host? Purrdr keeps the connection settings of “\(pending.keptName)”.")
-        }
+        .hostConnectionAdditionAlerts(hosts)
         .alert("Key left on the host", isPresented: leftBehindPrompt, presenting: hosts.deviceKeyLeftBehind) { leftBehind in
             Button("Copy Command") {
                 Clipboard.copy(leftBehind.command)
@@ -356,11 +355,6 @@ private struct RootTabs<Chats: View>: View {
     /// 刪除主機後公鑰還留在主機上時顯示;任何關閉方式都算看過。
     private var leftBehindPrompt: Binding<Bool> {
         Binding(get: { hosts.deviceKeyLeftBehind != nil }, set: { if !$0 { hosts.dismissDeviceKeyLeftBehind() } })
-    }
-
-    /// 有等使用者決定的合併時顯示;關閉提示(點外面)不代表決定，所以不清掉。
-    private var mergePrompt: Binding<Bool> {
-        Binding(get: { hosts.pendingMerge != nil }, set: { _ in })
     }
 }
 
