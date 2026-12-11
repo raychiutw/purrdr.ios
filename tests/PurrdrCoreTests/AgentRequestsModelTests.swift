@@ -119,7 +119,7 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("答:送出選擇、卡片標成已回答")
+    @Test("答:送出選擇、卡片立刻收掉,選了什麼留在對話裡(只一份)")
     func answerSendsAndMarksAnswered() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
@@ -130,7 +130,13 @@ struct AgentRequestsModelTests {
         #expect(outcome == .sent)
         #expect(host.answers.withLock { $0.map(\.id) } == ["a"])
         #expect(host.answers.withLock { $0.first?.choice } == .allowOnce)
-        #expect(model.card(forPane: "w1:p6")?.resolution == .answered)
+        #expect(model.card(forPane: "w1:p6") == nil)
+        #expect(model.board.cards.first { $0.id == "a" }?.resolution == .answered)
+        #expect(!model.suppressesScreenPrompt(paneID: "w1:p6"))
+        let echo = model.answerEcho(forPane: "w1:p6")
+        #expect(echo?.prompt.choice == "Allowed once")
+        #expect(echo?.prompt.question?.hasPrefix("Bash") == true)
+        #expect(model.answerEchoes.count == 1)
         observing.cancel()
     }
 
@@ -199,7 +205,9 @@ struct AgentRequestsModelTests {
         await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
         let outcome = await model.answer(.allowOnce, forPane: "w1:p6")
 
-        #expect(model.card(forPane: "w1:p6")?.resolution == .answeredOnTerminal)
+        #expect(model.card(forPane: "w1:p6") == nil)
+        #expect(model.board.cards.first?.resolution == .answeredOnTerminal)
+        #expect(model.answerEcho(forPane: "w1:p6") == nil)
         #expect(outcome == .ended)
         #expect(host.answers.withLock { $0.isEmpty })
         observing.cancel()
@@ -230,7 +238,7 @@ struct AgentRequestsModelTests {
         #expect(model.card(forPane: "w1:p6")?.isAwaiting == false)
 
         host.push(.closed(id: "a", outcome: .answeredOnTerminal))
-        await Self.waitWhile { model.card(forPane: "w1:p6")?.resolution != .answeredOnTerminal }
+        await Self.waitWhile { model.board.cards.first?.resolution != .answeredOnTerminal }
         observing.cancel()
     }
 
@@ -342,7 +350,7 @@ struct AgentRequestsModelTests {
 
     private static let chosenA = [HostServiceProtocol.QuestionAnswerItem(selected: ["甲"])]
 
-    @Test("提問:送出整組答案,採用後卡片標成已回答")
+    @Test("提問:送出整組答案,採用後卡片收掉、所選選項留在對話裡")
     func questionAdoptedMarksAnswered() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
@@ -352,8 +360,87 @@ struct AgentRequestsModelTests {
 
         #expect(outcome == .adopted)
         #expect(host.questionAnswers.withLock { $0 } == [.init(id: "q1", action: .answer, answers: Self.chosenA, note: nil)])
-        #expect(model.card(forPane: "w1:p6")?.resolution == .answered)
+        #expect(model.card(forPane: "w1:p6") == nil)
+        #expect(model.board.cards.first { $0.id == "q1" }?.resolution == .answered)
+        #expect(model.answerEcho(forPane: "w1:p6")?.prompt == AnsweredPrompt(question: "Q", choice: "甲"))
         observing.cancel()
+    }
+
+    @Test("多題多選與自訂回答:回音列出每一題完整所選,自訂文字去前後空白")
+    func questionEchoListsEveryAnswer() {
+        let content = HostServiceProtocol.QuestionContent(questions: [
+            .init(question: "Q1", header: "H1", options: [.init(label: "甲"), .init(label: "乙")], multiSelect: true),
+            .init(question: "Q2", options: [.init(label: "丙")], multiSelect: false),
+        ])
+        let echo = AgentRequestsModel.questionEcho(content, answers: [.init(selected: ["甲", "乙"]), .init(text: " \n自訂\n ")])
+        #expect(echo?.prompt.question == nil)
+        #expect(echo?.prompt.choice.contains("H1：") == true)
+        #expect(echo?.prompt.choice.contains("Q2：自訂") == true)
+        #expect(echo?.expected == [.init(question: "Q1", parts: ["甲", "乙"]), .init(question: "Q2", parts: ["自訂"])])
+    }
+
+    @Test("核准選項回音用該選項自己的標題,找不到才退回一般說法")
+    func optionEchoUsesOptionTitle() {
+        let permission = HostServiceProtocol.PermissionContent(
+            toolName: "Bash", toolInputJson: #"{"command":"cargo test"}"#,
+            options: [.init(index: 1, suggestionJson: #"{"type":"addRules","behavior":"allow","rules":[{"toolName":"Bash","ruleContent":"cargo test:*"}]}"#)])
+
+        #expect(AgentRequestsModel.permissionEcho(permission, choice: .option(1)).choice == "Always allow Bash(cargo test:*)")
+        #expect(AgentRequestsModel.permissionEcho(permission, choice: .option(9)).choice == "Chose an option")
+        #expect(AgentRequestsModel.permissionEcho(permission, choice: .allowOnce).choice == "Allowed once")
+    }
+
+    @Test("拒絕附理由:回音含理由")
+    func denyEchoCarriesReason() async {
+        let host = FakeAgentRequestHost(features: ["agent_requests", "deny_reason"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        _ = await model.answer(.denyWithReason("太危險"), forPane: "w1:p6")
+
+        #expect(model.answerEcho(forPane: "w1:p6")?.prompt.choice == "Denied: 太危險")
+        observing.cancel()
+    }
+
+    private static func askCall(question: String = "Q", result: String) -> ToolCallStep {
+        ToolCallStep(
+            name: "AskUserQuestion", category: .question,
+            input: "questions: [{\"header\":\"H\",\"multiSelect\":false,\"options\":[{\"label\":\"甲\"}],\"question\":\"\(question)\"}]",
+            path: nil, result: result, isError: false)
+    }
+
+    private static func answered(_ question: String, _ answer: String) -> String {
+        "User has answered your questions: \"\(question)\"=\"\(answer)\". You can now continue with the user's answers in mind."
+    }
+
+    private static func echo(expected: [AnswerEcho.ExpectedAnswer]) -> AnswerEcho {
+        AnswerEcho(prompt: AnsweredPrompt(question: nil, choice: "x"), expected: expected, anchor: .init(position: .start))
+    }
+
+    @Test("提問去重:整題比對題目與完整答案;子字串、別題、別的答案都不算已帶出")
+    func questionDedupMatchesWholeAnswers() {
+        let want = Self.echo(expected: [.init(question: "Q", parts: ["1"])])
+        func settled(_ call: ToolCallStep) -> Bool { want.isSettled(by: .init(questionCalls: [call])) }
+
+        #expect(settled(Self.askCall(result: Self.answered("Q", "1"))))
+        #expect(!settled(Self.askCall(result: Self.answered("Q", "10"))), "「1」不能被「10」誤命中")
+        #expect(!settled(Self.askCall(result: Self.answered("Q", "21"))))
+        #expect(!settled(Self.askCall(question: "別題", result: Self.answered("別題", "1"))), "別題的同樣答案不算")
+        #expect(!want.isSettled(by: .init(hasNewerRecord: true)), "提問回音不因較新的紀錄就收起")
+
+        let multi = Self.echo(expected: [.init(question: "Q", parts: ["甲", "乙"])])
+        #expect(multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲, 乙"))])))
+        #expect(multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "乙, 甲"))])), "多選順序不同仍算")
+        #expect(!multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲"))])), "只含其中一項不算")
+    }
+
+    @Test("核准回音:有較新的 Agent 紀錄才收起;新一輪一律收起;提問結果不相干")
+    func approvalEchoSettlesOnNewerRecords() {
+        let approval = Self.echo(expected: [])
+        #expect(!approval.isSettled(by: .init()))
+        #expect(approval.isSettled(by: .init(hasNewerRecord: true)))
+        #expect(approval.isSettled(by: .init(startsNewTurn: true)))
+        #expect(!approval.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲"))])))
     }
 
     @Test("提問:先討論帶說明、取消提問不帶答案")
