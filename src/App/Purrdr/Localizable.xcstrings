@@ -1,17 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Allowed and remembered" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已允許並記住"
-          }
-        }
-      }
-    },
     "Allowed once" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30,6 +19,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用備援 · %@"
+          }
+        }
+      }
+    },
+    "Chose an option" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選擇選項"
           }
         }
       }

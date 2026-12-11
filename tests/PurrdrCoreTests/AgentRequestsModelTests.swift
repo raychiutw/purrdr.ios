@@ -366,17 +366,28 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("多題多選與自訂回答:回音列出每一題完整所選")
+    @Test("多題多選與自訂回答:回音列出每一題完整所選,自訂文字去前後空白")
     func questionEchoListsEveryAnswer() {
         let content = HostServiceProtocol.QuestionContent(questions: [
             .init(question: "Q1", header: "H1", options: [.init(label: "甲"), .init(label: "乙")], multiSelect: true),
             .init(question: "Q2", options: [.init(label: "丙")], multiSelect: false),
         ])
-        let echo = AgentRequestsModel.questionEcho(content, answers: [.init(selected: ["甲", "乙"]), .init(text: "自訂")])
-        #expect(echo?.question == nil)
-        #expect(echo?.choice.contains("H1：") == true)
-        #expect(echo?.choice.contains("甲") == true && echo?.choice.contains("乙") == true)
-        #expect(echo?.choice.contains("Q2：自訂") == true)
+        let echo = AgentRequestsModel.questionEcho(content, answers: [.init(selected: ["甲", "乙"]), .init(text: " \n自訂\n ")])
+        #expect(echo?.prompt.question == nil)
+        #expect(echo?.prompt.choice.contains("H1：") == true)
+        #expect(echo?.prompt.choice.contains("Q2：自訂") == true)
+        #expect(echo?.expected == [.init(question: "Q1", parts: ["甲", "乙"]), .init(question: "Q2", parts: ["自訂"])])
+    }
+
+    @Test("核准選項回音用該選項自己的標題,找不到才退回一般說法")
+    func optionEchoUsesOptionTitle() {
+        let permission = HostServiceProtocol.PermissionContent(
+            toolName: "Bash", toolInputJson: #"{"command":"cargo test"}"#,
+            options: [.init(index: 1, suggestionJson: #"{"type":"addRules","behavior":"allow","rules":[{"toolName":"Bash","ruleContent":"cargo test:*"}]}"#)])
+
+        #expect(AgentRequestsModel.permissionEcho(permission, choice: .option(1)).choice == "Always allow Bash(cargo test:*)")
+        #expect(AgentRequestsModel.permissionEcho(permission, choice: .option(9)).choice == "Chose an option")
+        #expect(AgentRequestsModel.permissionEcho(permission, choice: .allowOnce).choice == "Allowed once")
     }
 
     @Test("拒絕附理由:回音含理由")
@@ -391,60 +402,45 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    private static func askCall(result: String) -> ToolCallStep {
+    private static func askCall(question: String = "Q", result: String) -> ToolCallStep {
         ToolCallStep(
             name: "AskUserQuestion", category: .question,
-            input: #"questions: [{"header":"H","multiSelect":false,"options":[{"label":"甲"}],"question":"Q"}]"#,
+            input: "questions: [{\"header\":\"H\",\"multiSelect\":false,\"options\":[{\"label\":\"甲\"}],\"question\":\"\(question)\"}]",
             path: nil, result: result, isError: false)
     }
 
-    @Test("核准回音持續留著:Agent 寫了新文字也不收起,對話紀錄的提問結果也不算數")
-    func approvalEchoPersists() async {
-        let host = FakeAgentRequestHost()
-        let model = AgentRequestsModel(host: host)
-        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
-        _ = await model.answer(.allowOnce, forPane: "w1:p6")
-
-        model.refreshAnswerEcho(forPane: "w1:p6", startsNewTurn: false, questionResults: [])
-        model.refreshAnswerEcho(
-            forPane: "w1:p6", startsNewTurn: false,
-            questionResults: [Self.askCall(result: #"User has answered your questions: "Q"="甲". You can now continue."#)])
-
-        #expect(model.answerEcho(forPane: "w1:p6") != nil)
-        observing.cancel()
+    private static func answered(_ question: String, _ answer: String) -> String {
+        "User has answered your questions: \"\(question)\"=\"\(answer)\". You can now continue with the user's answers in mind."
     }
 
-    @Test("提問回音持續留著,直到對話紀錄帶出同樣的答案才換成紀錄那份")
-    func questionEchoSettlesOnlyWhenTranscriptCarriesIt() async {
-        let host = FakeAgentRequestHost()
-        let model = AgentRequestsModel(host: host)
-        let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
-        _ = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
-
-        model.refreshAnswerEcho(forPane: "w1:p6", startsNewTurn: false, questionResults: [])
-        #expect(model.answerEcho(forPane: "w1:p6") != nil)
-        model.refreshAnswerEcho(
-            forPane: "w1:p6", startsNewTurn: false,
-            questionResults: [Self.askCall(result: #"User has answered your questions: "Q"="乙". You can now continue."#)])
-        #expect(model.answerEcho(forPane: "w1:p6") != nil, "紀錄裡是別的答案,不能當成已帶出")
-        model.refreshAnswerEcho(
-            forPane: "w1:p6", startsNewTurn: false,
-            questionResults: [Self.askCall(result: #"User has answered your questions: "Q"="甲". You can now continue."#)])
-        #expect(model.answerEcho(forPane: "w1:p6") == nil)
-        observing.cancel()
+    private static func echo(expected: [AnswerEcho.ExpectedAnswer]) -> AnswerEcho {
+        AnswerEcho(prompt: AnsweredPrompt(question: nil, choice: "x"), expected: expected, anchor: .init(position: .start))
     }
 
-    @Test("使用者送出新訊息(新的一輪):回音收起")
-    func newTurnClearsEcho() async {
-        let host = FakeAgentRequestHost()
-        let model = AgentRequestsModel(host: host)
-        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
-        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+    @Test("提問去重:整題比對題目與完整答案;子字串、別題、別的答案都不算已帶出")
+    func questionDedupMatchesWholeAnswers() {
+        let want = Self.echo(expected: [.init(question: "Q", parts: ["1"])])
+        func settled(_ call: ToolCallStep) -> Bool { want.isSettled(by: .init(questionCalls: [call])) }
 
-        model.refreshAnswerEcho(forPane: "w1:p6", startsNewTurn: true, questionResults: [])
+        #expect(settled(Self.askCall(result: Self.answered("Q", "1"))))
+        #expect(!settled(Self.askCall(result: Self.answered("Q", "10"))), "「1」不能被「10」誤命中")
+        #expect(!settled(Self.askCall(result: Self.answered("Q", "21"))))
+        #expect(!settled(Self.askCall(question: "別題", result: Self.answered("別題", "1"))), "別題的同樣答案不算")
+        #expect(!want.isSettled(by: .init(hasNewerRecord: true)), "提問回音不因較新的紀錄就收起")
 
-        #expect(model.answerEcho(forPane: "w1:p6") == nil)
-        observing.cancel()
+        let multi = Self.echo(expected: [.init(question: "Q", parts: ["甲", "乙"])])
+        #expect(multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲, 乙"))])))
+        #expect(multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "乙, 甲"))])), "多選順序不同仍算")
+        #expect(!multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲"))])), "只含其中一項不算")
+    }
+
+    @Test("核准回音:有較新的 Agent 紀錄才收起;新一輪一律收起;提問結果不相干")
+    func approvalEchoSettlesOnNewerRecords() {
+        let approval = Self.echo(expected: [])
+        #expect(!approval.isSettled(by: .init()))
+        #expect(approval.isSettled(by: .init(hasNewerRecord: true)))
+        #expect(approval.isSettled(by: .init(startsNewTurn: true)))
+        #expect(!approval.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲"))])))
     }
 
     @Test("提問:先討論帶說明、取消提問不帶答案")

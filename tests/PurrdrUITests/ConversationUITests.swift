@@ -57,6 +57,7 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(
             option.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "選了選項後提問卡沒有結束")
         XCTAssertFalse(app.element("question.resolution").exists, "回答後不該再有結果樣式")
+        XCTAssertFalse(app.element("question.card").exists, "回答後提問卡應該整張收掉")
         XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "對話裡沒有留下選了什麼")
     }
 

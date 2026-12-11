@@ -74,20 +74,35 @@ struct AgentRequestBoardTests {
         #expect(board.card(forPane: "w2:p1")?.id == "b")
     }
 
-    @Test("自己答完收掉的卡,晚到的結束通知與重送的清單都不讓它重新出現")
-    func answeredCardStaysGoneOnLateEvents() {
+    @Test("自己答完收掉的卡:重複或同義的晚到通知(已回答、電腦上答了、不再等)與重送的清單不讓它重新出現")
+    func answeredCardStaysGoneOnDuplicateEvents() {
         var board = AgentRequestBoard()
         board.apply(.opened(Self.permission("a")))
         board.markAnswered("a")
         #expect(board.card(forPane: "w1:p6") == nil)
 
-        board.apply(.closed(id: "a", outcome: .timedOut))
+        board.apply(.closed(id: "a", outcome: .answered))
+        board.apply(.closed(id: "a", outcome: .answeredOnTerminal))
         board.apply(.closed(id: "a", outcome: .gone))
         board.apply(.opened(Self.permission("a")))
         board.apply(.snapshot([Self.permission("a")]))
 
         #expect(board.card(forPane: "w1:p6") == nil)
         #expect(board.cards.count == 1)
+    }
+
+    @Test("自己答完後主機卻說逾時或無法確認:答案可能沒生效,卡片升級成要顯示的結果", arguments: [
+        (HostServiceProtocol.AgentRequestOutcome.timedOut, AgentRequestResolution.timedOut),
+        (.unconfirmed, .unconfirmed),
+    ])
+    func answeredThenTimedOutResurfaces(outcome: HostServiceProtocol.AgentRequestOutcome, expected: AgentRequestResolution) {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.markAnswered("a")
+
+        board.apply(.closed(id: "a", outcome: outcome))
+
+        #expect(board.card(forPane: "w1:p6")?.resolution == expected)
     }
 
     @Test("逾時、Agent 不再等、無法確認:退回看畫面;已回答的不退回", arguments: [

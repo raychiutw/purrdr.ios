@@ -567,7 +567,8 @@ public final class ConversationModel {
     public var prompt: BlockedPrompt? { answerFlow.prompt }
     /// 已送出、還在等結果的回答(選項全部鎖住)。
     public var answerInFlight: PromptAnswer? { answerFlow.inFlight }
-    /// 最近一次已送達的回答(畫面清楚顯示選了什麼);Agent 寫出新的文字後收起(#213)。
+    /// 最近一次已送達的回答(畫面清楚顯示選了什麼)。讀畫面回答的:Agent 寫出新的文字後收起(#213);
+    /// 手機核准與提問卡答完後的本機回音(`AnswerEcho`):留在最底的「需要你」列,規則見 `AnswerEcho`。
     public var lastAnswer: AnsweredPrompt? { answerFlow.lastAnswer ?? agentRequests?.answerEcho(forPane: paneID)?.prompt }
     public var answerNotice: AnswerNotice? { answerFlow.notice }
 
@@ -583,7 +584,7 @@ public final class ConversationModel {
     public let paneID: String
     /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
     @ObservationIgnored public var agentRequests: AgentRequestsModel? {
-        didSet { agentRequests?.lastEntryIDProviders[paneID] = { [weak self] in self?.entries.last?.id } }
+        didSet { agentRequests?.echoAnchorProviders[paneID] = { [weak self] in AnswerEcho.Anchor.current(in: self?.entries ?? []) } }
     }
     /// 這個聊天(Pane)等待中或剛結束的核准卡。
     public var approvalCard: AgentRequestCard? { agentRequests?.card(forPane: paneID) }
@@ -2188,25 +2189,7 @@ public final class ConversationModel {
     /// 已回答卡片：Agent 寫出新的文字，或只有工具步驟但已過保留時間就收起(#213)。
     private func refreshAnsweredCard() {
         // 沒有已回答卡片時不必整理對話列(每輪輪詢都會走到這裡)。
-        if let echo = agentRequests?.answerEcho(forPane: paneID) {
-            let anchorIndex = echo.lastEntryID.flatMap { id in entries.lastIndex { $0.id == id } }
-            let fresh = entries[(anchorIndex.map { $0 + 1 } ?? 0)...]
-            let startsNewTurn = fresh.contains { entry in
-                switch entry {
-                case .item(.user), .echo: true
-                default: false
-                }
-            }
-            // 回答當下的最後一列若是工具串,提問的呼叫可能就併在那一列裡(同一個 key 原地更新),所以結果從那一列起算。
-            let resultScope = entries[(anchorIndex ?? 0)...]
-            let results = resultScope.flatMap { entry -> [ToolCallStep] in
-                guard case .item(.toolRun(let run)) = entry else { return [] }
-                return run.steps.compactMap { step in
-                    if case .call(let call) = step.kind, call.category == .question { call } else { nil }
-                }
-            }
-            agentRequests?.refreshAnswerEcho(forPane: paneID, startsNewTurn: startsNewTurn, questionResults: results)
-        }
+        agentRequests?.refreshAnswerEcho(forPane: paneID, entries: entries)
         guard answerFlow.lastAnswer != nil else { return }
         let rows = answeredCardRows
         let now = clock.now()

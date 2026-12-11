@@ -155,9 +155,16 @@ public struct AgentRequestBoard: Sendable, Equatable {
             guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
             // 提問在這支裝置送出後已拿到實際答案,之後的結束通知不蓋掉它。
             if case .answeredElsewhere = cards[index].resolution { return }
-            // 已回答而收掉的卡,晚到的結束通知(逾時、不再等…)不讓它再冒出來。
-            if let resolved = cards[index].resolution, !resolved.showsResult { return }
-            cards[index].resolution = AgentRequestResolution(outcome: outcome)
+            let incoming = AgentRequestResolution(outcome: outcome)
+            // 已回答而收掉的卡,重複或同義的結束通知(已回答、在電腦上答了、Agent 不再等)不讓它再冒出來;
+            // 逾時與無法確認表示答案可能沒生效,使用者要知道,照常升級成要顯示的結果。
+            if let resolved = cards[index].resolution, !resolved.showsResult {
+                switch incoming {
+                case .answered, .answeredOnTerminal, .gone: return
+                default: break
+                }
+            }
+            cards[index].resolution = incoming
         }
         trimResolved()
     }
