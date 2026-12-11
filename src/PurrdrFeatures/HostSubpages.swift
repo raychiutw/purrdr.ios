@@ -89,7 +89,8 @@ struct HostServicePage: View {
             } label: {
                 Label("More Options", systemImage: "wrench.and.screwdriver")
             }
-            .accessibilityIdentifier("hosts.maintenance")
+            // 不在 DisclosureGroup 上設識別碼:它會被展開內容的列繼承、蓋掉它們自己的(還原鈕變成 hosts.maintenance)。
+            // UI 測試以標籤文字「More Options」找展開鈕。
         } header: {
             Text("Maintenance")
                 .foregroundStyle(.secondaryText)
