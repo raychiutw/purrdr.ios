@@ -47,7 +47,7 @@ expect_ok "preflight:目前版本有 CHANGELOG 段落" sh scripts/production-pre
 printf '# Changelog\n\n## 0.0.1\n\n- 舊的\n' > "$work/CHANGELOG.md"
 expect_fail "mutation:CHANGELOG 沒有這個版本($version)" env PURRDR_CHANGELOG="$work/CHANGELOG.md" sh scripts/production-preflight.sh
 
-# preflight:正式版必須大於 beta 版本號(#1207);這個 repo 的 tag 可能不全(淺層 clone),所以用暫存 repo 驗證。
+# preflight:正式版必須大於或等於 beta 版本號(#1207);這個 repo 的 tag 可能不全(淺層 clone),所以用暫存 repo 驗證。
 order="$work/order"; mkdir -p "$order"
 ( cd "$order" && git init -q -b master . && git config user.email t@t && git config user.name t && git config commit.gpgsign false
   git commit -q --allow-empty -m a && git tag v0.58.0 && git commit -q --allow-empty -m b && git commit -q --allow-empty -m c )
@@ -55,7 +55,7 @@ beta="$(cd "$order" && sh "$OLDPWD/scripts/beta-version.sh")"
 check_formal() { ( cd "$order" && sh "$OLDPWD/scripts/beta-version.sh" check-formal "$1" HEAD ); }
 expect_ok "preflight:下一個 minor($beta 之後的 0.59.0)通過" check_formal 0.59.0
 expect_ok "preflight:熱修版本號大於 beta 通過" check_formal 0.58.3
-expect_fail "mutation:熱修版本號等於 beta($beta)" check_formal "$beta"
+expect_ok "preflight:版本號等於 beta($beta)通過(發新版時 beta 就是該版本)" check_formal "$beta"
 expect_fail "mutation:熱修版本號小於 beta" check_formal 0.58.1
 expect_ok "preflight 有呼叫 beta 版本號比對" grep -q 'beta-version.sh check-formal' scripts/production-preflight.sh
 grep -v 'beta-version.sh check-formal' scripts/production-preflight.sh > "$work/preflight.sh"

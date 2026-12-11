@@ -3,7 +3,7 @@
 #   1. Release 設定是 production、後台網址不是 stage(scripts/app-environment.sh check-release)
 #   2. 8 處 MARKETING_VERSION 一致(scripts/marketing-version.sh)
 #   3. CHANGELOG.md 有這個版本的段落(GitHub Release 的「本版更新」取自它)
-#   3b. 版本號必須大於這個 commit 的 beta 版本號(#1207;beta 版本號是最近正式 tag 之後遞增,見 scripts/beta-version.sh);
+#   3b. 版本號必須大於或等於這個 commit 的 beta 版本號(#1207;beta = max(最近正式 tag 之後遞增, 專案版本),見 scripts/beta-version.sh);
 #       設 PURRDR_SKIP_BETA_ORDER=1 略過(本機沒有 tag 或淺層 clone)
 #   4. GitHub Release v<版本> 還不存在(已存在表示這個版本發過了,要先遞增版本號);設 PURRDR_SKIP_RELEASE_LOOKUP=1 略過(本機沒有 gh 或離線)
 # 測試可用 PURRDR_CHANGELOG 指向另一份 CHANGELOG。
