@@ -12,6 +12,17 @@
         }
       }
     },
+    "Allowed once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已允許一次"
+          }
+        }
+      }
+    },
     "Backup in Use · %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19,6 +30,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用備援 · %@"
+          }
+        }
+      }
+    },
+    "Chose an option" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選擇選項"
           }
         }
       }
@@ -41,6 +63,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法透過 %@ 連線"
+          }
+        }
+      }
+    },
+    "Denied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕"
+          }
+        }
+      }
+    },
+    "Denied: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕：%@"
           }
         }
       }
@@ -2555,17 +2599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已答"
-          }
-        }
-      }
-    },
-    "Answered." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已回答。"
           }
         }
       }
@@ -22232,17 +22265,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 Purrdr Plus 訂閱已在這個會員啟用。"
-          }
-        }
-      }
-    },
-    "Your answer was used." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已採用你的回答。"
           }
         }
       }

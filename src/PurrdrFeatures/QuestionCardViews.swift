@@ -72,10 +72,12 @@ private struct QuestionResolutionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: Self.text(for: resolution))
-                .font(.subheadline)
-                .foregroundStyle(.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+            if let text = Self.text(for: resolution) {
+                Text(verbatim: text)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if case .answeredElsewhere(let actual) = resolution {
                 ForEach(actual.indices, id: \.self) { index in
                     Text(verbatim: "\(actual[index].question)：\(actual[index].answer)")
@@ -87,10 +89,11 @@ private struct QuestionResolutionView: View {
         .accessibilityIdentifier("question.resolution")
     }
 
-    static func text(for resolution: AgentRequestResolution) -> String {
+    /// 已回答的卡片直接收掉、沒有說明(`nil`);別處先答、逾時、不再等、無法確認才留著說明。
+    static func text(for resolution: AgentRequestResolution) -> String? {
         switch resolution {
-        case .answered: String(localized: "Your answer was used.")
-        case .answeredOnTerminal, .answeredElsewhere: String(localized: "Already answered on the host.")
+        case .answered, .answeredOnTerminal: nil
+        case .answeredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Answer in the terminal instead.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         // `.deniedReasonNotDelivered` 是權限專屬結果、提問卡不會出現;萬一出現也不說「答案已採用」。

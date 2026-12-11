@@ -81,6 +81,15 @@ public enum AgentRequestResolution: Sendable, Equatable {
         }
     }
 
+    /// 結束後要不要留一張帶結果的卡在對話裡。已回答(自己答的或在主機上答的)沒有什麼要告訴使用者,直接收掉;
+    /// 沒生效或沒送到的(別處先答且答案不同、理由沒送到、逾時、不再等、無法確認)要留著說明。
+    public var showsResult: Bool {
+        switch self {
+        case .answered, .answeredOnTerminal: false
+        case .deniedReasonNotDelivered, .answeredElsewhere, .timedOut, .gone, .unconfirmed: true
+        }
+    }
+
     init(outcome: HostServiceProtocol.AgentRequestOutcome) {
         switch outcome {
         case .answered: self = .answered
@@ -103,6 +112,8 @@ public struct AgentRequestCard: Sendable, Equatable, Identifiable {
         self.resolution = resolution
     }
     public var isAwaiting: Bool { resolution == nil }
+    /// 卡片要不要出現在對話裡:還在等,或結束了但有結果要說明(`AgentRequestResolution.showsResult`)。
+    public var isVisible: Bool { resolution?.showsResult ?? true }
 }
 
 /// 這支裝置能不能回答。
@@ -144,7 +155,16 @@ public struct AgentRequestBoard: Sendable, Equatable {
             guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
             // 提問在這支裝置送出後已拿到實際答案,之後的結束通知不蓋掉它。
             if case .answeredElsewhere = cards[index].resolution { return }
-            cards[index].resolution = AgentRequestResolution(outcome: outcome)
+            let incoming = AgentRequestResolution(outcome: outcome)
+            // 已回答而收掉的卡,重複或同義的結束通知(已回答、在電腦上答了、Agent 不再等)不讓它再冒出來;
+            // 逾時與無法確認表示答案可能沒生效,使用者要知道,照常升級成要顯示的結果。
+            if let resolved = cards[index].resolution, !resolved.showsResult {
+                switch incoming {
+                case .answered, .answeredOnTerminal, .gone: return
+                default: break
+                }
+            }
+            cards[index].resolution = incoming
         }
         trimResolved()
     }
@@ -165,9 +185,9 @@ public struct AgentRequestBoard: Sendable, Equatable {
         cards.removeAll { $0.id == id }
     }
 
-    /// 這個 Pane 最新的一張卡。
+    /// 這個 Pane 最新、要顯示的一張卡(已回答而收掉的不算,但仍留在 `cards` 記住識別碼,晚到的事件不會讓它重新出現)。
     public func card(forPane paneID: String) -> AgentRequestCard? {
-        cards.last { $0.request.paneId == paneID }
+        cards.last { $0.request.paneId == paneID && $0.isVisible }
     }
 
     /// 卡片還在等時,畫面讀出的核准提示不重複顯示;結束後(逾時)讓畫面接手。
