@@ -24121,13 +24121,24 @@
         }
       }
     },
-    "Tailscale" : {
+    "Tailscale (SSH)" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale"
+            "value" : "Tailscale（SSH）"
+          }
+        }
+      }
+    },
+    "Tailscale (Secure Connection)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale（安全連線）"
           }
         }
       }

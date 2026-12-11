@@ -306,11 +306,12 @@ struct HostTransportLineTests {
     func table() {
         #expect(overview(.relay, .online).transportLine == "Connected through Relay Mode")
         #expect(overview(.relay, .readOnly).transportLine == "Connected through Relay Mode")
-        #expect(overview(.https, .online).transportLine == "Connected through Tailscale")
-        #expect(overview(.tailscaleSSH, .online).transportLine == "Connected through Tailscale")
-        #expect(overview(.https, .connecting).transportLine == "Connecting through Tailscale…")
+        #expect(overview(.https, .online).transportLine == "Connected through Tailscale (Secure Connection)")
+        #expect(overview(.tailscaleSSH, .online).transportLine == "Connected through Tailscale (SSH)")
+        #expect(overview(.https, .connecting).transportLine == "Connecting through Tailscale (Secure Connection)…")
         #expect(overview(.relay, .offline(message: "x", lastConnected: nil)).transportLine == "Set to connect through Relay Mode")
         #expect(overview(.openSSH, .online).transportLine == "Connected through SSH")
+        #expect(overview(.tailscaleSSH, .offline(message: "x", lastConnected: nil)).transportLine == "Set to connect through Tailscale (SSH)")
         #expect(overview(.relay, .needsPairing).transportLine == nil)
         #expect(overview(nil, .demo).transportLine == nil)
     }
