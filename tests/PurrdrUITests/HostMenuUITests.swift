@@ -96,6 +96,7 @@ final class HostMenuUITests: XCTestCase {
             print("DBGTREE \(app.debugDescription)")
             let undo = app.buttons["settings.youShouldKnow.undo"]
             // 先等展開的內容出現再捲:展開動畫中就開始滑,滑動會把這一列在動畫中蓋掉,之後一直找不到。
+            if !undo.waitUntilExists(timeout: 5) { print("DBGTREE \(app.debugDescription)") }
             XCTAssertTrue(undo.waitUntilExists(timeout: 5), "展開後沒有還原")
             XCTAssertTrue(app.scrollIntoView(undo, search: .down, limit: 6, timeout: 5), "展開後看不到還原")
         }
