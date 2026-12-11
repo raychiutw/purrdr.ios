@@ -26,11 +26,31 @@ public final class AgentRequestsModel {
     }
 
     /// 回答成功後留在對話裡的「你選了什麼」(每個 Pane 一則,只在這支裝置本機)。選項卡本身已收掉,
-    /// 這一則照 `AnsweredCardAnchor` 的規則(Agent 寫出新文字、或只有工具步驟但過了保留時間)收起,
-    /// 所以主機的對話紀錄帶出同樣內容時不會重複顯示。
+    /// 這一則**持續留著**,不因 Agent 寫出新文字而消失(使用者要看得到自己選了什麼);
+    /// 只在(a)主機的對話紀錄已帶出同樣的提問答案(換成紀錄那份,不重複顯示)、(b)使用者送出新訊息(新的一輪)、
+    /// (c)同一個 Pane 有下一則回音時才收起。
     public struct AnswerEcho: Equatable, Sendable {
         public var prompt: AnsweredPrompt
-        package var anchor: AnsweredCardAnchor
+        /// 提問所選的每一段答案文字(核准是空的);對話紀錄的提問結果行都含這些文字才算「已帶出」。
+        package var answers: [String]
+        /// 回答當下對話最後一列的 id;之後的列才算新的。
+        package var lastEntryID: String?
+
+        /// 這些對話紀錄的新內容讓回音可以收起了嗎。
+        /// - Parameters:
+        ///   - startsNewTurn: 回答之後使用者又送出了訊息。
+        ///   - questionResults: 回答之後對話紀錄裡提問工具呼叫的結果(Claude Code 的 AskUserQuestion)。
+        package func isSettled(startsNewTurn: Bool, questionResults: [ToolCallStep]) -> Bool {
+            if startsNewTurn { return true }
+            guard !answers.isEmpty else { return false }
+            return questionResults.contains { call in
+                guard let lines = QuestionTranscriptLines.lines(for: call) else { return false }
+                let recorded = lines.compactMap { line -> String? in
+                    if case .answered(let text) = line.outcome { text } else { nil }
+                }.joined(separator: "\n")
+                return answers.allSatisfy { recorded.contains($0) }
+            }
+        }
     }
 
     public private(set) var board = AgentRequestBoard()
@@ -47,7 +67,6 @@ public final class AgentRequestsModel {
     @ObservationIgnored private var isRunning = false
     /// 各 Pane 的聊天回報「現在對話最後一列」的方式(回音的錨點);聊天出現時註冊。
     @ObservationIgnored package var lastEntryIDProviders: [String: @MainActor () -> String?] = [:]
-    @ObservationIgnored package var now: @MainActor () -> Date = { Date() }
 
     /// 有接草稿存放(正式組合要有:app 重開後提問草稿還在)。
     package var hasDraftStore: Bool { draftStore != nil }
@@ -196,15 +215,14 @@ public final class AgentRequestsModel {
     /// 這個 Pane 回答後留在對話裡的回音。
     public func answerEcho(forPane paneID: String) -> AnswerEcho? { answerEchoes[paneID] }
 
-    /// 依對話目前的列決定回音要不要收起。
-    package func refreshAnswerEcho(forPane paneID: String, rows: [AnsweredCardAnchor.Row]) {
-        guard let echo = answerEchoes[paneID], !echo.anchor.isShowing(rows: rows, at: now()) else { return }
+    /// 依回答之後對話的變化決定回音要不要收起(規則在 `AnswerEcho.isSettled`)。
+    package func refreshAnswerEcho(forPane paneID: String, startsNewTurn: Bool, questionResults: [ToolCallStep]) {
+        guard let echo = answerEchoes[paneID], echo.isSettled(startsNewTurn: startsNewTurn, questionResults: questionResults) else { return }
         answerEchoes[paneID] = nil
     }
 
-    private func recordEcho(_ prompt: AnsweredPrompt, forPane paneID: String) {
-        let anchor = AnsweredCardAnchor(lastEntryID: lastEntryIDProviders[paneID]?(), sentAt: now())
-        answerEchoes[paneID] = AnswerEcho(prompt: prompt, anchor: anchor)
+    private func recordEcho(_ prompt: AnsweredPrompt, answers: [String] = [], forPane paneID: String) {
+        answerEchoes[paneID] = AnswerEcho(prompt: prompt, answers: answers, lastEntryID: lastEntryIDProviders[paneID]?())
     }
 
     /// 回音的長度上限(指令與理由截到這個字數)。
@@ -316,7 +334,8 @@ public final class AgentRequestsModel {
             case .adopted:
                 board.markAnswered(requestID)
                 if action == .answer, let echo = Self.questionEcho(question, answers: answers) {
-                    recordEcho(echo, forPane: card.request.paneId)
+                    let texts = answers.flatMap { ($0.selected ?? []) + [$0.text].compactMap { $0 } }.filter { !$0.isEmpty }
+                    recordEcho(echo, answers: texts, forPane: card.request.paneId)
                 }
                 return .adopted
             case .answeredElsewhere:

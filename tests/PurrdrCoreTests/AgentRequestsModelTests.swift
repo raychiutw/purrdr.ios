@@ -391,20 +391,58 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("回音照錨點規則收起:Agent 寫出新文字後不再顯示")
-    func echoClearsWhenAgentWrites() async {
+    private static func askCall(result: String) -> ToolCallStep {
+        ToolCallStep(
+            name: "AskUserQuestion", category: .question,
+            input: #"questions: [{"header":"H","multiSelect":false,"options":[{"label":"甲"}],"question":"Q"}]"#,
+            path: nil, result: result, isError: false)
+    }
+
+    @Test("核准回音持續留著:Agent 寫了新文字也不收起,對話紀錄的提問結果也不算數")
+    func approvalEchoPersists() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
-        model.lastEntryIDProviders["w1:p6"] = { "e1" }
-        let start = Date(timeIntervalSince1970: 1_000)
-        model.now = { start }
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
         _ = await model.answer(.allowOnce, forPane: "w1:p6")
 
-        model.now = { start.addingTimeInterval(10) }
-        model.refreshAnswerEcho(forPane: "w1:p6", rows: [.init(id: "e1", showsText: true)])
+        model.refreshAnswerEcho(forPane: "w1:p6", startsNewTurn: false, questionResults: [])
+        model.refreshAnswerEcho(
+            forPane: "w1:p6", startsNewTurn: false,
+            questionResults: [Self.askCall(result: #"User has answered your questions: "Q"="甲". You can now continue."#)])
+
         #expect(model.answerEcho(forPane: "w1:p6") != nil)
-        model.refreshAnswerEcho(forPane: "w1:p6", rows: [.init(id: "e1", showsText: true), .init(id: "e2", showsText: true)])
+        observing.cancel()
+    }
+
+    @Test("提問回音持續留著,直到對話紀錄帶出同樣的答案才換成紀錄那份")
+    func questionEchoSettlesOnlyWhenTranscriptCarriesIt() async {
+        let host = FakeAgentRequestHost()
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
+        _ = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+
+        model.refreshAnswerEcho(forPane: "w1:p6", startsNewTurn: false, questionResults: [])
+        #expect(model.answerEcho(forPane: "w1:p6") != nil)
+        model.refreshAnswerEcho(
+            forPane: "w1:p6", startsNewTurn: false,
+            questionResults: [Self.askCall(result: #"User has answered your questions: "Q"="乙". You can now continue."#)])
+        #expect(model.answerEcho(forPane: "w1:p6") != nil, "紀錄裡是別的答案,不能當成已帶出")
+        model.refreshAnswerEcho(
+            forPane: "w1:p6", startsNewTurn: false,
+            questionResults: [Self.askCall(result: #"User has answered your questions: "Q"="甲". You can now continue."#)])
+        #expect(model.answerEcho(forPane: "w1:p6") == nil)
+        observing.cancel()
+    }
+
+    @Test("使用者送出新訊息(新的一輪):回音收起")
+    func newTurnClearsEcho() async {
+        let host = FakeAgentRequestHost()
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+
+        model.refreshAnswerEcho(forPane: "w1:p6", startsNewTurn: true, questionResults: [])
+
         #expect(model.answerEcho(forPane: "w1:p6") == nil)
         observing.cancel()
     }

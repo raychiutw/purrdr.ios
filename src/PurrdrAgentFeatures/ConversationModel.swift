@@ -2188,11 +2188,27 @@ public final class ConversationModel {
     /// 已回答卡片：Agent 寫出新的文字，或只有工具步驟但已過保留時間就收起(#213)。
     private func refreshAnsweredCard() {
         // 沒有已回答卡片時不必整理對話列(每輪輪詢都會走到這裡)。
-        let hasEcho = agentRequests?.answerEcho(forPane: paneID) != nil
-        guard answerFlow.lastAnswer != nil || hasEcho else { return }
-        let rows = answeredCardRows
-        if hasEcho { agentRequests?.refreshAnswerEcho(forPane: paneID, rows: rows) }
+        if let echo = agentRequests?.answerEcho(forPane: paneID) {
+            let anchorIndex = echo.lastEntryID.flatMap { id in entries.lastIndex { $0.id == id } }
+            let fresh = entries[(anchorIndex.map { $0 + 1 } ?? 0)...]
+            let startsNewTurn = fresh.contains { entry in
+                switch entry {
+                case .item(.user), .echo: true
+                default: false
+                }
+            }
+            // 回答當下的最後一列若是工具串,提問的呼叫可能就併在那一列裡(同一個 key 原地更新),所以結果從那一列起算。
+            let resultScope = entries[(anchorIndex ?? 0)...]
+            let results = resultScope.flatMap { entry -> [ToolCallStep] in
+                guard case .item(.toolRun(let run)) = entry else { return [] }
+                return run.steps.compactMap { step in
+                    if case .call(let call) = step.kind, call.category == .question { call } else { nil }
+                }
+            }
+            agentRequests?.refreshAnswerEcho(forPane: paneID, startsNewTurn: startsNewTurn, questionResults: results)
+        }
         guard answerFlow.lastAnswer != nil else { return }
+        let rows = answeredCardRows
         let now = clock.now()
         mutateAnswerFlow { $0.refreshAnsweredCard(rows: rows, now: now) }
     }
