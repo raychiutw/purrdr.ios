@@ -132,7 +132,7 @@ enum ProductionEnvironment {
                                 // 領憑證時後台標註中繼版本過舊:提示並在有權杖時自動更新(#1312)。
                                 onUpdateRequired: {
                                     Task { @MainActor in
-                                        let member = (try? session.cachedMember()) ?? nil
+                                        let member = (try? await session.cachedMember()) ?? nil
                                         await relayBinding.noteTicketUpdateRequired(for: member)
                                     }
                                 },
