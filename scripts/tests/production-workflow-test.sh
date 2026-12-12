@@ -23,8 +23,6 @@ mutate "加上 push 觸發" 's/^  workflow_dispatch:/  push:\
   workflow_dispatch:/'
 mutate "覆寫成 beta" 's/CODE_SIGNING_ALLOWED=NO/PURRDR_APP_ENVIRONMENT=beta CODE_SIGNING_ALLOWED=NO/'
 mutate "build 號不是 run id" 's/CURRENT_PROJECT_VERSION="\$GITHUB_RUN_ID"/CURRENT_PROJECT_VERSION=1/'
-mutate "preflight 沒取完整歷史" '/fetch-depth: 0/d'
-mutate "preflight 沒取 tag" '/fetch-tags: true/d'
 mutate "拿掉發版前檢查" '/production-preflight\.sh/d'
 mutate "拿掉建立 Release" 's/gh release create/echo skip/'
 
@@ -42,23 +40,23 @@ expect_fail "mutation:掃描排在匯出之後" check "$work/late.yml"
 
 # preflight:CHANGELOG 要有版本段落
 version="$(sh scripts/marketing-version.sh HEAD)"
-export PURRDR_SKIP_RELEASE_LOOKUP=1 PURRDR_SKIP_BETA_ORDER=1
+export PURRDR_SKIP_RELEASE_LOOKUP=1
 expect_ok "preflight:目前版本有 CHANGELOG 段落" sh scripts/production-preflight.sh
 printf '# Changelog\n\n## 0.0.1\n\n- 舊的\n' > "$work/CHANGELOG.md"
 expect_fail "mutation:CHANGELOG 沒有這個版本($version)" env PURRDR_CHANGELOG="$work/CHANGELOG.md" sh scripts/production-preflight.sh
 
-# preflight:正式版必須大於或等於 beta 版本號(#1207);這個 repo 的 tag 可能不全(淺層 clone),所以用暫存 repo 驗證。
-order="$work/order"; mkdir -p "$order"
-( cd "$order" && git init -q -b master . && git config user.email t@t && git config user.name t && git config commit.gpgsign false
-  git commit -q --allow-empty -m a && git tag v0.58.0 && git commit -q --allow-empty -m b && git commit -q --allow-empty -m c )
-beta="$(cd "$order" && sh "$OLDPWD/scripts/beta-version.sh")"
-check_formal() { ( cd "$order" && sh "$OLDPWD/scripts/beta-version.sh" check-formal "$1" HEAD ); }
-expect_ok "preflight:下一個 minor($beta 之後的 0.59.0)通過" check_formal 0.59.0
-expect_ok "preflight:熱修版本號大於 beta 通過" check_formal 0.58.3
-expect_ok "preflight:版本號等於 beta($beta)通過(發新版時 beta 就是該版本)" check_formal "$beta"
-expect_fail "mutation:熱修版本號小於 beta" check_formal 0.58.1
-expect_ok "preflight 有呼叫 beta 版本號比對" grep -q 'beta-version.sh check-formal' scripts/production-preflight.sh
-grep -v 'beta-version.sh check-formal' scripts/production-preflight.sh > "$work/preflight.sh"
-expect_fail "mutation:preflight 少了 beta 版本號比對" grep -q 'beta-version.sh check-formal' "$work/preflight.sh"
+# preflight 不再比對 beta 版本號(ADR-0035:正式 App 與 Beta App 版本互不相干)。
+# mutation:把比對加回 preflight,檢查(下面的 grep)必須轉紅。
+no_beta_order() { ! grep -qE 'beta-version\.sh|BETA_ORDER' scripts/production-preflight.sh; }
+expect_ok "preflight 沒有 beta 版本號比對(版本互不相干)" no_beta_order
+{ cat scripts/production-preflight.sh; printf '%s\n' 'sh scripts/beta-version.sh check-formal "$version" HEAD'; } > "$work/preflight.sh"
+if ! grep -qE 'beta-version\.sh|BETA_ORDER' "$work/preflight.sh"; then bad "mutation:加回比對竟然沒被偵測"; else pass "mutation:加回 beta 版本號比對會被偵測到"; fi
+# 在正式 workflow 或 preflight 設定略過旗標也算殘留
+expect_ok "preflight 與 workflow 沒有 PURRDR_SKIP_BETA_ORDER" sh -c '! grep -rq PURRDR_SKIP_BETA_ORDER scripts/production-preflight.sh .github/workflows/testflight-production.yml'
+
+# 正式 build 的 workflow 不可出現 Beta App 的識別(ADR-0035):bundle id、scheme、Beta 設定。
+mutate "正式 workflow 改用 Purrdr Beta scheme" 's/-scheme Purrdr \\/-scheme "Purrdr Beta" \\/'
+mutate "正式 workflow 改用 Beta 設定" 's/-configuration Release/-configuration Beta/'
+mutate "正式 workflow 的 TestFlight 等待改指向 Beta bundle id" 's/--bundle-id com\.raychiu\.purrdr /--bundle-id com.raychiu.purrdr.beta /'
 
 exit "$fail"

@@ -1,8 +1,11 @@
 name: TestFlight（beta build）
 
-# beta build(連 stage 後台;#910、ADR-0026):合併進 master 就自動 archive 並上傳 TestFlight,不看版本號有沒有變。
+# beta build(連 stage 後台;#910、ADR-0026、ADR-0035):合併進 master 就自動 archive「Purrdr Beta」並上傳到 Beta App 的 TestFlight,不看版本號有沒有變。
+# Beta App 是另一顆 App(bundle id com.raychiu.purrdr.beta、擴充 .beta.notification-service 與 .beta.widgets、App Group group.com.raychiu.purrdr.beta、URL scheme purrdr-beta),
+# 在 App Store Connect 有自己的記錄;不與正式 App 共用 TestFlight 群組,永不送審(ADR-0035)。
 # 環境與後台網址以 scripts/app-environment.sh beta-settings 覆寫 build 設定(PURRDR_APP_ENVIRONMENT=beta、PURRDR_BACKEND_URL=Actions 變數 PURRDR_STAGE_BACKEND_URL)。
 # 上架用的正式 build 只走手動的 testflight-production.yml;beta build 不建立 GitHub Release(避免與正式版 tag 衝突)。
+# 兩顆 App 的版本號互不相干(ADR-0035):beta 版本號只用來讓 Beta App 的 TestFlight 每次遞增。
 # 版本號(#1207):每次 beta 都遞增,TestFlight 一眼看出有更新。建置時由 scripts/beta-version.sh 算出
 # (取 max(最近正式版 tag 的 x.y.(z+N), 專案的 MARKETING_VERSION);發版 PR 已遞增專案版本時就是新版本號,同版本多個 beta 以 build 號區分),
 # 以 xcodebuild 命令列的 MARKETING_VERSION 覆寫;
@@ -73,7 +76,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   deploy:
-    name: Archive 並上傳到 TestFlight（beta）
+    name: Archive 並上傳到 TestFlight（Beta App）
     # test 被略過(PR 的 CI 已通過)時也要上傳，所以不用預設的 success()。只有 master 會上傳。
     if: ${{ !cancelled() && github.ref == 'refs/heads/master' && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     needs: [check, test]
@@ -122,7 +125,11 @@ jobs:
           : "${PURRDR_STAGE_BACKEND_URL:?缺少 GitHub Actions 變數 PURRDR_STAGE_BACKEND_URL(stage 後台的 https 網址,#958)}"
 
           key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
-          archive_path="$RUNNER_TEMP/Purrdr.xcarchive"
+          archive_path="$RUNNER_TEMP/PurrdrBeta.xcarchive"
+          # Beta App 的識別(ADR-0035):與 project.pbxproj 的 Beta 設定一致,archive 後逐項核對。
+          beta_bundle_id="com.raychiu.purrdr.beta"
+          beta_app_group="group.com.raychiu.purrdr.beta"
+          beta_url_scheme="purrdr-beta"
           trap 'rm -f "$key_path"' EXIT
           umask 077
           printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
@@ -136,8 +143,8 @@ jobs:
 
           xcodebuild archive \
             -project src/App/Purrdr.xcodeproj \
-            -scheme Purrdr \
-            -configuration Release \
+            -scheme "Purrdr Beta" \
+            -configuration Beta \
             -destination 'generic/platform=iOS' \
             -archivePath "$archive_path" \
             -derivedDataPath "$RUNNER_TEMP/ArchiveDerivedData" \
@@ -158,6 +165,25 @@ jobs:
             exit 1
           fi
 
+          # Beta App 的識別守門(ADR-0035):bundle id、URL scheme 必須是 Beta 的,否則會蓋掉或冒充正式 App。
+          built_bundle_id="$(plutil -extract CFBundleIdentifier raw -o - "$archive_path"/Products/Applications/*.app/Info.plist)"
+          if [ "$built_bundle_id" != "$beta_bundle_id" ]; then
+            echo "::error::archive 的 CFBundleIdentifier 是「$built_bundle_id」,Beta App 必須是 $beta_bundle_id"
+            exit 1
+          fi
+          built_url_scheme="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$archive_path"/Products/Applications/*.app/Info.plist)"
+          if [ "$built_url_scheme" != "$beta_url_scheme" ]; then
+            echo "::error::archive 的 URL scheme 是「$built_url_scheme」,Beta App 必須是 $beta_url_scheme"
+            exit 1
+          fi
+          for plist in "$archive_path"/Products/Applications/*.app/PlugIns/*.appex/Info.plist; do
+            extension_id="$(plutil -extract CFBundleIdentifier raw -o - "$plist")"
+            case "$extension_id" in
+              "$beta_bundle_id.notification-service"|"$beta_bundle_id.widgets") ;;
+              *) echo "::error::擴充的 bundle id 是「$extension_id」,Beta App 的擴充必須是 $beta_bundle_id.notification-service 或 $beta_bundle_id.widgets"; exit 1 ;;
+            esac
+          done
+
           # beta 版本號的守門(#1207):app 與每個 extension 的版本都必須是算出來的值(不一致會被 App Store Connect 擋下)。
           for plist in "$archive_path"/Products/Applications/*.app/Info.plist "$archive_path"/Products/Applications/*.app/PlugIns/*.appex/Info.plist; do
             built_version="$(plutil -extract CFBundleShortVersionString raw -o - "$plist")"
@@ -170,11 +196,29 @@ jobs:
           # entitlements 是簽章時才寫進執行檔的：不簽章的 archive 沒有推播與 Sign in with Apple 的 entitlement,
           # 匯出重簽也不會補(my-money.ios #346)。先用 ad-hoc 簽章寫進去，匯出時再換成正式簽章。
           # Notification Service Extension(#431)同樣要先寫 entitlements(App Group);由內往外簽:extension 先、App 後。
+          # entitlements 檔裡的 App Group 是 build setting 變數($(PURRDR_APP_GROUP)),不簽章的 archive 不會展開,
+          # 所以這裡先換成 Beta 的 App Group 再簽(ADR-0035),否則寫進去的是字面的變數名稱。
           app_path="$(echo "$archive_path"/Products/Applications/*.app)"
-          codesign --force --sign - --entitlements src/App/PurrdrNotificationService.entitlements --timestamp=none --generate-entitlement-der "$app_path"/PlugIns/PurrdrNotificationService.appex
-          # 桌面小工具與即時動態 extension(#763)同樣要 App Group。
-          codesign --force --sign - --entitlements src/App/PurrdrWidgets.entitlements --timestamp=none --generate-entitlement-der "$app_path"/PlugIns/PurrdrWidgets.appex
-          codesign --force --sign - --entitlements src/App/Purrdr.entitlements --timestamp=none --generate-entitlement-der "$app_path"
+          entitlements_dir="$RUNNER_TEMP/BetaEntitlements"
+          mkdir -p "$entitlements_dir"
+          for name in Purrdr PurrdrNotificationService PurrdrWidgets; do
+            sed "s/\$(PURRDR_APP_GROUP)/$beta_app_group/g" "src/App/$name.entitlements" > "$entitlements_dir/$name.entitlements"
+            if grep -q 'PURRDR_APP_GROUP' "$entitlements_dir/$name.entitlements"; then
+              echo "::error::$name.entitlements 的 App Group 變數沒有展開"
+              exit 1
+            fi
+          done
+          # 擴充依 bundle id 對應 entitlements(PlugIns 裡的檔名不寫死):由內往外簽,extension 先、App 後。
+          for appex in "$app_path"/PlugIns/*.appex; do
+            extension_id="$(plutil -extract CFBundleIdentifier raw -o - "$appex/Info.plist")"
+            case "$extension_id" in
+              *.notification-service) name=PurrdrNotificationService ;;
+              *.widgets) name=PurrdrWidgets ;;
+              *) echo "::error::不認得的擴充 $extension_id"; exit 1 ;;
+            esac
+            codesign --force --sign - --entitlements "$entitlements_dir/$name.entitlements" --timestamp=none --generate-entitlement-der "$appex"
+          done
+          codesign --force --sign - --entitlements "$entitlements_dir/Purrdr.entitlements" --timestamp=none --generate-entitlement-der "$app_path"
 
           # 不簽章的 archive 裡沒有團隊資訊：匯出設定要帶 teamID(Team ID 在 environment 變數裡)。
           export_options="$RUNNER_TEMP/ExportOptions.plist"
@@ -201,19 +245,25 @@ jobs:
           time_sensitive="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.usernotifications.time-sensitive' "$entitlements" 2>/dev/null || true)"
           apple_sign_in="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.applesignin:0' "$entitlements" 2>/dev/null || true)"
           app_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$entitlements" 2>/dev/null || true)"
-          extension_entitlements="$RUNNER_TEMP/EntitlementsCheck/extension-entitlements.plist"
-          codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrNotificationService.appex > "$extension_entitlements" 2>/dev/null || true
-          extension_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$extension_entitlements" 2>/dev/null || true)"
-          widgets_entitlements="$RUNNER_TEMP/EntitlementsCheck/widgets-entitlements.plist"
-          codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrWidgets.appex > "$widgets_entitlements" 2>/dev/null || true
-          widgets_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$widgets_entitlements" 2>/dev/null || true)"
+          # 擴充依 bundle id 取 App Group(PlugIns 的檔名不寫死)
+          extension_group=""
+          widgets_group=""
+          for appex in "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/*.appex; do
+            appex_entitlements="$RUNNER_TEMP/EntitlementsCheck/appex-entitlements.plist"
+            codesign -d --entitlements - --xml "$appex" > "$appex_entitlements" 2>/dev/null || true
+            appex_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$appex_entitlements" 2>/dev/null || true)"
+            case "$(plutil -extract CFBundleIdentifier raw -o - "$appex/Info.plist")" in
+              "$beta_bundle_id.notification-service") extension_group="$appex_group" ;;
+              "$beta_bundle_id.widgets") widgets_group="$appex_group" ;;
+            esac
+          done
           echo "aps-environment=$aps time-sensitive=$time_sensitive applesignin=$apple_sign_in app-group=$app_group extension-app-group=$extension_group widgets-app-group=$widgets_group"
           if [ "$aps" != "production" ] || [ "$time_sensitive" != "true" ] || [ "$apple_sign_in" != "Default" ]; then
             echo "::error::匯出的 App entitlements 不對(要 aps-environment=production、time-sensitive、Sign in with Apple);檢查 App ID 的 Push Notifications、Time Sensitive Notifications、Sign in with Apple capability"
             exit 1
           fi
-          if [ "$app_group" != "group.com.raychiu.purrdr" ] || [ "$extension_group" != "group.com.raychiu.purrdr" ] || [ "$widgets_group" != "group.com.raychiu.purrdr" ]; then
-            echo "::error::App、Notification Service Extension 或小工具 Extension 的 App Group 不對(要 group.com.raychiu.purrdr);檢查 Apple Developer 的 App Group 識別碼,以及 App ID com.raychiu.purrdr、com.raychiu.purrdr.notification-service 與 com.raychiu.purrdr.widgets 的 App Groups capability(docs/launch/checklist.md 1.16–1.18)"
+          if [ "$app_group" != "$beta_app_group" ] || [ "$extension_group" != "$beta_app_group" ] || [ "$widgets_group" != "$beta_app_group" ]; then
+            echo "::error::App、Notification Service Extension 或小工具 Extension 的 App Group 不對(要 $beta_app_group);檢查 Apple Developer 的 Beta App Group 識別碼,以及 App ID $beta_bundle_id、$beta_bundle_id.notification-service 與 $beta_bundle_id.widgets 的 App Groups capability(票 #1325)"
             exit 1
           fi
 
@@ -228,7 +278,7 @@ jobs:
 
           version="$(plutil -extract ApplicationProperties.CFBundleShortVersionString raw -o - "$archive_path/Info.plist")"
           ASC_KEY_PATH="$key_path" ruby scripts/wait-for-testflight.rb \
-            --bundle-id com.raychiu.purrdr \
+            --bundle-id "$beta_bundle_id" \
             --version "$version" \
             --build-number "$GITHUB_RUN_ID" \
             --timeout 1800 \
@@ -241,16 +291,16 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          dsyms="$RUNNER_TEMP/Purrdr.xcarchive/dSYMs"
+          dsyms="$RUNNER_TEMP/PurrdrBeta.xcarchive/dSYMs"
           if [ -d "$dsyms" ]; then
-            (cd "$dsyms" && zip -qry "$RUNNER_TEMP/Purrdr-dSYMs.zip" .)
+            (cd "$dsyms" && zip -qry "$RUNNER_TEMP/PurrdrBeta-dSYMs.zip" .)
             echo "found=true" >> "$GITHUB_OUTPUT"
           fi
       - name: 上傳 dSYM
         if: always() && steps.dsym.outputs.found == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: Purrdr-dSYMs-${{ github.run_id }}
-          path: ${{ runner.temp }}/Purrdr-dSYMs.zip
+          name: PurrdrBeta-dSYMs-${{ github.run_id }}
+          path: ${{ runner.temp }}/PurrdrBeta-dSYMs.zip
           retention-days: 90
           if-no-files-found: error
