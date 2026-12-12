@@ -167,9 +167,13 @@ public final class MemberModel {
     /// 回前景時重讀會員資料(#1194):後台側的變更(開通中繼等)不必登出再登入。
     /// 整體 scenePhase 改變時呼叫(#1194):只有轉成 active 才重讀,背景與 inactive 不推進(#492)。
     public func foregroundChanged(isActive: Bool) async {
-        if isActive {
-            await refreshIfStale()
-            if case .signedIn(let member) = phase { await relayTokenExpiry?.refresh(for: member) } else { await relayTokenExpiry?.refresh(for: nil) }
+        guard isActive else { return }
+        await refreshIfStale()
+        if case .signedIn(let member) = phase {
+            await relayTokenExpiry?.refresh(for: member)
+            await relayBinding?.refreshOnForeground(for: member)
+        } else {
+            await relayTokenExpiry?.refresh(for: nil)
         }
     }
 
@@ -315,7 +319,12 @@ public final class MemberModel {
             } else {
                 guard await leaveLocalState(unreachable: .signOutBackendUnreachable) else { return }
             }
+            let signedOutMemberID: String? = if case .signedIn(let member) = phase { member.id } else { nil }
             try await session.signOut()
+            if let signedOutMemberID {
+                relayBinding?.forgetToken(memberID: signedOutMemberID)
+                await relayTokenExpiry?.refresh(for: nil)
+            }
             phase = .signedOut
             localState?.discardAll()
         }

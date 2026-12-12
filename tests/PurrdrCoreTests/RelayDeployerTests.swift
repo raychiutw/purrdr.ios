@@ -245,6 +245,38 @@ struct RelayDeployerTests {
         await #expect(throws: BackendError.unreachable) { try await deployer.deploy(token: "t") }
     }
 
+    static let otherAccountID = "ffffffffffffffffffffffffffffffff"
+
+    @Test("權杖屬於另一個帳號:先要使用者確認,什麼都不寫、不回報後台")
+    func differentAccountNeedsConfirmation() async throws {
+        let (deployer, cloudflare, backend) = try makeDeployer(Self.happyRoutes())
+        await #expect(throws: RelayDeploymentError.accountChanged(accountID: Self.accountID)) {
+            try await deployer.deploy(token: "t", boundAccountID: Self.otherAccountID)
+        }
+        let sent = await cloudflare.requests
+        #expect(sent.contains { $0.method == "PUT" || $0.method == "POST" } == false)
+        #expect(await backend.calls.isEmpty)
+    }
+
+    @Test("確認換帳號後:部署到新帳號、回報後台,並帶出舊帳號 ID 讓畫面提示自己刪舊 Worker")
+    func confirmedSwitchDeploysToNewAccount() async throws {
+        let (deployer, cloudflare, backend) = try makeDeployer(Self.happyRoutes())
+        let deployment = try await deployer.deploy(token: "t", accountID: Self.accountID, boundAccountID: Self.otherAccountID, confirmedSwitch: true)
+
+        #expect(deployment.accountID == Self.accountID)
+        #expect(deployment.previousAccountID == Self.otherAccountID)
+        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+        #expect(await cloudflare.requests.contains { $0.method == "DELETE" } == false)
+        #expect(await backend.calls.first == .bind(accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", deviceID: "device-1"))
+    }
+
+    @Test("權杖屬於目前綁定的帳號:不需確認、不算換帳號")
+    func sameAccountIsNotASwitch() async throws {
+        let (deployer, _, _) = try makeDeployer(Self.happyRoutes())
+        let deployment = try await deployer.deploy(token: "t", boundAccountID: Self.accountID)
+        #expect(deployment.previousAccountID == nil)
+    }
+
     @Test("建立權杖的連結帶預先勾好的權限")
     func tokenCreationLink() throws {
         let link = CloudflareTokenLink.url.absoluteString
@@ -285,12 +317,17 @@ actor FakeRelayBackend: RelayBindingBackend {
     enum Call: Equatable {
         case bind(accountID: String, relayURL: String, relayVersion: String, deviceID: String)
         case token(tokenID: String, expiresAt: Date?, deviceID: String)
+        case unbind
     }
 
     private(set) var calls: [Call] = []
     private let bindError: (any Error)?
+    private let unbindError: (any Error)?
 
-    init(bindError: (any Error)? = nil) { self.bindError = bindError }
+    init(bindError: (any Error)? = nil, unbindError: (any Error)? = nil) {
+        self.bindError = bindError
+        self.unbindError = unbindError
+    }
 
     func relayBinding() async throws -> RelayBinding? { nil }
 
@@ -301,5 +338,10 @@ actor FakeRelayBackend: RelayBindingBackend {
 
     func reportRelayToken(tokenID: String, expiresAt: Date?, deviceID: String) async throws {
         calls.append(.token(tokenID: tokenID, expiresAt: expiresAt, deviceID: deviceID))
+    }
+
+    func unbindRelay() async throws {
+        if let unbindError { throw unbindError }
+        calls.append(.unbind)
     }
 }

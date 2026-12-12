@@ -49,6 +49,8 @@ public enum RelayDeploymentError: Error, Equatable {
     /// 權杖沒有部署需要的權限(Cloudflare 回 403)。
     case insufficientPermission
     case noAccount
+    /// 權杖屬於另一個 Cloudflare 帳號(不是目前綁定的):請使用者確認後,帶 `confirmedSwitch` 重試;這時還沒寫任何東西。
+    case accountChanged(accountID: String)
     /// 權杖看得到多個帳號:請使用者選一個,再帶 `accountID` 重試。
     case multipleAccounts([CloudflareAccount])
     /// 連不上 Cloudflare。
@@ -76,8 +78,13 @@ public struct RelayDeployment: Sendable, Equatable {
     public var outcome: Outcome
     public var tokenID: String
     public var tokenExpiresAt: Date?
+    /// 這次是換帳號時,原本綁定的帳號 ID(舊帳號的 Worker 不會自動刪,要提示使用者自己刪)。
+    public var previousAccountID: String?
 
-    public init(accountID: String, relayURL: String, version: String, outcome: Outcome, tokenID: String, tokenExpiresAt: Date?) {
+    public init(
+        accountID: String, relayURL: String, version: String, outcome: Outcome, tokenID: String, tokenExpiresAt: Date?, previousAccountID: String? = nil
+    ) {
+        self.previousAccountID = previousAccountID
         self.accountID = accountID
         self.relayURL = relayURL
         self.version = version
@@ -140,8 +147,13 @@ public struct RelayDeployer: Sendable {
     }
 
     /// - Parameter accountID: 權杖看得到多個帳號時使用者選的帳號。
+    /// - Parameter boundAccountID: 後台目前綁定的帳號;解出的帳號與它不同就是換帳號。
+    /// - Parameter confirmedSwitch: 使用者已確認換帳號;沒確認就丟 `accountChanged`,不寫任何東西。
     /// - Parameter progress: 每進入一步呼叫一次。
-    public func deploy(token: String, accountID: String? = nil, progress: (@Sendable (RelayDeployStep) -> Void)? = nil) async throws -> RelayDeployment {
+    public func deploy(
+        token: String, accountID: String? = nil, boundAccountID: String? = nil, confirmedSwitch: Bool = false,
+        progress: (@Sendable (RelayDeployStep) -> Void)? = nil
+    ) async throws -> RelayDeployment {
         progress?(.checkingToken)
         let verified: VerifiedToken = try await call(token: token, "GET", "\(Self.apiBase)/user/tokens/verify")
         guard verified.status == "active" else { throw RelayDeploymentError.tokenInactive }
@@ -149,6 +161,8 @@ public struct RelayDeployer: Sendable {
 
         progress?(.findingAccount)
         let account = try await resolveAccount(token: token, chosen: accountID)
+        let previousAccountID = boundAccountID.flatMap { $0 == account ? nil : $0 }
+        if previousAccountID != nil, !confirmedSwitch { throw RelayDeploymentError.accountChanged(accountID: account) }
         let accountURL = "\(Self.apiBase)/accounts/\(account)"
 
         progress?(.preparingAddress)
@@ -182,7 +196,8 @@ public struct RelayDeployer: Sendable {
         try await backend.bindRelay(accountID: account, relayURL: relayURL, relayVersion: version, deviceID: deviceID)
         try await backend.reportRelayToken(tokenID: verified.id, expiresAt: tokenExpiresAt, deviceID: deviceID)
         return RelayDeployment(
-            accountID: account, relayURL: relayURL, version: version, outcome: outcome, tokenID: verified.id, tokenExpiresAt: tokenExpiresAt)
+            accountID: account, relayURL: relayURL, version: version, outcome: outcome, tokenID: verified.id, tokenExpiresAt: tokenExpiresAt,
+            previousAccountID: previousAccountID)
     }
 
     // MARK: - 步驟

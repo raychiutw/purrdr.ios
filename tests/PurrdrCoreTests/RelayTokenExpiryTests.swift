@@ -279,6 +279,8 @@ actor ExpiryFakeBackend: RelayBindingBackend {
 
     func bindRelay(accountID: String, relayURL: String, relayVersion: String, deviceID: String) async throws {}
 
+    func unbindRelay() async throws {}
+
     func reportRelayToken(tokenID: String, expiresAt: Date?, deviceID: String) async throws {
         if reportFails { throw BackendError.invalidResponse }
         reports.append(Report(tokenID: tokenID, expiresAt: expiresAt, deviceID: deviceID))

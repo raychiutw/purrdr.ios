@@ -18,14 +18,18 @@ struct RelayBindingModelTests {
         RelayDeployResponse(status: 200, body: Data(#"{"success":true,"errors":[],"result":\#(result)}"#.utf8))
     }
 
-    static func routes() -> [String: RelayDeployResponse] {
-        [
+    static let otherAccountID = "ffffffffffffffffffffffffffffffff"
+
+    static func routes(account: String = accountID) -> [String: RelayDeployResponse] {
+        let base = "\(api)/accounts/\(account)"
+        return [
             "GET \(api)/user/tokens/verify": ok(#"{"id":"tok-1","status":"active","expires_on":"2027-01-31T00:00:00Z"}"#),
-            "GET \(api)/accounts": ok(#"[{"id":"\#(accountID)","name":"Ray"}]"#),
+            "GET \(api)/accounts": ok(#"[{"id":"\#(account)","name":"Ray"}]"#),
             "GET \(base)/workers/subdomain": ok(#"{"subdomain":"mysub"}"#),
             "GET \(base)/workers/scripts": ok("[]"),
             "PUT \(base)/workers/scripts/purrdr-relay": ok(#"{"id":"purrdr-relay"}"#),
             "POST \(base)/workers/scripts/purrdr-relay/subdomain": ok(#"{"enabled":true}"#),
+            "DELETE \(base)/workers/scripts/purrdr-relay?force=true": ok(#"{"id":"purrdr-relay"}"#),
         ]
     }
 
@@ -40,12 +44,12 @@ struct RelayBindingModelTests {
 
     func makeModel(
         _ routes: [String: RelayDeployResponse] = routes(), backend: FakeBinding = FakeBinding(), tokens: InMemoryRelayTokenStore = InMemoryRelayTokenStore(),
-        artifact: RelayArtifact? = try? artifact()
+        artifact: RelayArtifact? = try? artifact(), now: @escaping @MainActor () -> Date = { Date(timeIntervalSince1970: 1_800_000_000) }
     ) -> (RelayBindingModel, FakeBinding, InMemoryRelayTokenStore, FakeRoutes) {
         let transport = FakeRoutes(routes)
         let model = RelayBindingModel(
             backend: backend, tokens: tokens, transport: transport, artifact: artifact, backendURL: "https://api.purrdr.test/",
-            deviceID: { "device-1" }, deviceName: { $0 == "device-9" ? "Studio iPad" : nil })
+            deviceID: { "device-1" }, deviceName: { $0 == "device-9" ? "Studio iPad" : nil }, now: now)
         return (model, backend, tokens, transport)
     }
 
@@ -153,12 +157,204 @@ struct RelayBindingModelTests {
         #expect(model.phase == .problem(.unavailable))
         #expect(await transport.requests.isEmpty)
     }
+
+    // MARK: - 換帳號與解綁(#1314)
+
+    /// 已用 A 帳號綁定好、權杖存在這支手機的模型。
+    func boundModel(shared: Bool = false, routes: [String: RelayDeployResponse] = routes()) async -> (RelayBindingModel, FakeBinding, InMemoryRelayTokenStore, FakeRoutes) {
+        let made = makeModel(routes)
+        await made.0.load(for: Self.memberA)
+        made.0.tokenInput = "cf-secret"
+        await made.0.deploy()
+        if shared { await made.1.setShared(true) }
+        await made.0.load(for: Self.memberA)
+        return made
+    }
+
+    @Test("權杖屬於另一個帳號:先要確認,確認前不寫 Cloudflare、後台維持原綁定")
+    func switchNeedsConfirmation() async throws {
+        let (model, backend, _, transport) = await boundModel()
+        let requestsBefore = await transport.requests.count
+        await transport.replace(Self.routes(account: Self.otherAccountID))
+        model.tokenInput = "token-of-other-account"
+        await model.deploy()
+
+        #expect(model.phase == .confirmSwitch(accountID: Self.otherAccountID))
+        #expect(await transport.requests.dropFirst(requestsBefore).contains { $0.method == "PUT" || $0.method == "POST" } == false)
+        #expect(await backend.currentBinding?.accountID == Self.accountID)
+    }
+
+    @Test("確認換帳號:中繼搬到新帳號、後台改記新帳號,並記下舊帳號讓畫面提示自己刪舊 Worker")
+    func confirmedSwitchMovesRelay() async throws {
+        let (model, backend, tokens, transport) = await boundModel()
+        await transport.replace(Self.routes(account: Self.otherAccountID))
+        model.tokenInput = "token-of-other-account"
+        await model.deploy()
+        await model.confirmSwitch()
+
+        #expect(model.phase == .done(.deployed))
+        #expect(model.switchedFromAccountID == Self.accountID)
+        #expect(await backend.currentBinding?.accountID == Self.otherAccountID)
+        #expect(try tokens.token(memberID: "member-a") == "token-of-other-account")
+        #expect(await transport.requests.contains { $0.method == "DELETE" } == false)
+    }
+
+    @Test("取消換帳號:回到原狀,不存新權杖")
+    func cancelledSwitchChangesNothing() async throws {
+        let (model, _, tokens, transport) = await boundModel()
+        await transport.replace(Self.routes(account: Self.otherAccountID))
+        model.tokenInput = "token-of-other-account"
+        await model.deploy()
+        model.cancelSwitch()
+
+        #expect(model.phase == .idle)
+        #expect(model.tokenInput.isEmpty)
+        #expect(try tokens.token(memberID: "member-a") == "cf-secret")
+    }
+
+    @Test("解綁(有權杖、沒有其他會員):預設一併刪除 Worker,清掉綁定與這支手機的權杖")
+    func unbindDeletesWorkerByDefault() async throws {
+        let (model, backend, tokens, transport) = await boundModel()
+        #expect(model.canOfferWorkerDeletion)
+        #expect(model.deleteWorkerOnUnbind)
+        await model.unbind()
+
+        #expect(model.phase == .unbound(workerDeleted: true))
+        #expect(model.binding == nil)
+        #expect(model.hasStoredToken == false)
+        #expect(try tokens.token(memberID: "member-a") == nil)
+        #expect(await backend.currentBinding == nil)
+        #expect(await transport.requests.contains { $0.method == "DELETE" })
+    }
+
+    @Test("解綁時取消勾選刪除:Worker 留著,權杖仍從手機移除")
+    func unbindKeepingWorker() async throws {
+        let (model, _, tokens, transport) = await boundModel()
+        model.deleteWorkerOnUnbind = false
+        await model.unbind()
+
+        #expect(model.phase == .unbound(workerDeleted: false))
+        #expect(try tokens.token(memberID: "member-a") == nil)
+        #expect(await transport.requests.contains { $0.method == "DELETE" } == false)
+    }
+
+    @Test("其他會員也綁在這個帳號:不提供刪除、解綁時不刪 Worker")
+    func sharedAccountDoesNotOfferDeletion() async throws {
+        let (model, _, _, transport) = await boundModel(shared: true)
+        #expect(model.canOfferWorkerDeletion == false)
+        await model.unbind()
+
+        #expect(model.phase == .unbound(workerDeleted: false))
+        #expect(await transport.requests.contains { $0.method == "DELETE" } == false)
+    }
+
+    @Test("沒有權杖的手機也能解綁:不提供刪除、不呼叫 Cloudflare,不需要權杖")
+    func unbindWithoutToken() async throws {
+        let binding = RelayBinding(accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")
+        let (model, backend, _, transport) = makeModel(backend: FakeBinding(binding: binding))
+        await model.load(for: Self.memberA)
+        #expect(model.hasStoredToken == false)
+        #expect(model.canOfferWorkerDeletion == false)
+        await model.unbind()
+
+        #expect(model.phase == .unbound(workerDeleted: false))
+        #expect(await backend.currentBinding == nil)
+        #expect(await transport.requests.isEmpty)
+    }
+
+    @Test("刪 Worker 失敗:說明問題、仍是綁定狀態、權杖留著,可取消勾選重試")
+    func workerDeletionFailureKeepsBinding() async throws {
+        var routes = Self.routes()
+        routes["DELETE \(Self.base)/workers/scripts/purrdr-relay?force=true"] = RelayDeployResponse(status: 403, body: Data(#"{"success":false,"errors":[{"code":10000,"message":"no"}]}"#.utf8))
+        let (model, backend, tokens, _) = await boundModel(routes: routes)
+        await model.unbind()
+
+        #expect(model.phase == .problem(.workerDeleteFailed))
+        #expect(await backend.currentBinding != nil)
+        #expect(try tokens.token(memberID: "member-a") == "cf-secret")
+
+        model.deleteWorkerOnUnbind = false
+        await model.unbind()
+        #expect(model.phase == .unbound(workerDeleted: false))
+    }
+
+    @Test("後台解綁失敗:說明問題、權杖留著")
+    func backendUnbindFailureKeepsToken() async throws {
+        let (model, backend, tokens, _) = await boundModel()
+        await backend.setUnbindError(BackendError.unreachable)
+        await model.unbind()
+
+        #expect(model.phase == .problem(.unbindFailed))
+        #expect(model.binding != nil)
+        #expect(try tokens.token(memberID: "member-a") == "cf-secret")
+    }
+
+    @Test("別支手機已解綁:回前景重讀發現後台沒有綁定,自動刪掉這支手機的權杖並提示")
+    func unboundElsewhereDeletesLocalToken() async throws {
+        let (model, backend, tokens, _) = await boundModel()
+        await backend.forgetBinding()
+        await model.load(for: Self.memberA)
+
+        #expect(model.hasStoredToken == false)
+        #expect(try tokens.token(memberID: "member-a") == nil)
+        #expect(model.unboundElsewhere)
+    }
+
+    @Test("讀不到後台:不能當成已解綁,權杖不刪")
+    func loadFailureKeepsToken() async throws {
+        let (model, backend, tokens, _) = await boundModel()
+        await backend.setLoadError(BackendError.unreachable)
+        await model.load(for: Self.memberA)
+
+        #expect(model.loadFailed)
+        #expect(try tokens.token(memberID: "member-a") == "cf-secret")
+        #expect(model.unboundElsewhere == false)
+    }
+
+    @Test("回前景:有權杖才重讀後台,而且一分鐘內不重複讀")
+    func foregroundRefreshIsThrottledAndOnlyWithToken() async throws {
+        let clock = ClockBox()
+        let binding = RelayBinding(accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")
+        let (model, backend, tokens, _) = makeModel(backend: FakeBinding(binding: binding), now: { clock.date })
+        await model.load(for: Self.memberA)
+        let readsWithoutToken = await backend.readCount
+        await model.refreshOnForeground(for: Self.memberA)
+        #expect(await backend.readCount == readsWithoutToken)
+
+        try tokens.setToken("cf-secret", memberID: "member-a")
+        await model.refreshOnForeground(for: Self.memberA)
+        let readsAfterFirst = await backend.readCount
+        #expect(readsAfterFirst == readsWithoutToken + 1)
+        await model.refreshOnForeground(for: Self.memberA)
+        #expect(await backend.readCount == readsAfterFirst)
+        clock.date.addTimeInterval(61)
+        await model.refreshOnForeground(for: Self.memberA)
+        #expect(await backend.readCount == readsAfterFirst + 1)
+    }
+
+    @Test("登出:刪掉該會員在這支手機的權杖,不動其他會員的")
+    func signOutDeletesThisMembersToken() async throws {
+        let (model, _, tokens, _) = await boundModel()
+        try tokens.setToken("token-of-b", memberID: "member-b")
+        model.forgetToken(memberID: "member-a")
+
+        #expect(try tokens.token(memberID: "member-a") == nil)
+        #expect(try tokens.token(memberID: "member-b") == "token-of-b")
+        #expect(model.hasStoredToken == false)
+    }
+}
+
+final class ClockBox {
+    var date = Date(timeIntervalSince1970: 1_800_000_000)
 }
 
 actor FakeRoutes: RelayDeployTransport {
-    private let routes: [String: RelayDeployResponse]
+    private var routes: [String: RelayDeployResponse]
     private(set) var requests: [RelayDeployRequest] = []
     init(_ routes: [String: RelayDeployResponse]) { self.routes = routes }
+
+    /// 換一組回應表(例如換成另一個 Cloudflare 帳號的)。
+    func replace(_ newRoutes: [String: RelayDeployResponse]) { routes = newRoutes }
 
     func send(_ request: RelayDeployRequest) async throws -> RelayDeployResponse {
         requests.append(request)
@@ -167,18 +363,30 @@ actor FakeRoutes: RelayDeployTransport {
     }
 }
 
-/// 綁定後 `relayBinding()` 回剛綁定的資料。
+/// 綁定後 `relayBinding()` 回剛綁定的資料;解綁後回 `nil`。
 actor FakeBinding: RelayBindingBackend {
     private var binding: RelayBinding?
     private var bindError: (any Error)?
+    private var unbindError: (any Error)?
+    private var loadError: (any Error)?
+    private(set) var readCount = 0
     init(binding: RelayBinding? = nil, bindError: (any Error)? = nil) {
         self.binding = binding
         self.bindError = bindError
     }
 
+    var currentBinding: RelayBinding? { binding }
     func forgetBinding() { binding = nil }
     func setBindError(_ error: (any Error)?) { bindError = error }
-    func relayBinding() async throws -> RelayBinding? { binding }
+    func setUnbindError(_ error: (any Error)?) { unbindError = error }
+    func setLoadError(_ error: (any Error)?) { loadError = error }
+    func setShared(_ shared: Bool) { binding?.sharedWithOtherMembers = shared }
+
+    func relayBinding() async throws -> RelayBinding? {
+        readCount += 1
+        if let loadError { throw loadError }
+        return binding
+    }
 
     func bindRelay(accountID: String, relayURL: String, relayVersion: String, deviceID: String) async throws {
         if let bindError { throw bindError }
@@ -187,5 +395,10 @@ actor FakeBinding: RelayBindingBackend {
 
     func reportRelayToken(tokenID: String, expiresAt: Date?, deviceID: String) async throws {
         binding?.tokens = [RelayBindingToken(tokenID: tokenID, expiresAt: expiresAt, deviceID: deviceID)]
+    }
+
+    func unbindRelay() async throws {
+        if let unbindError { throw unbindError }
+        binding = nil
     }
 }

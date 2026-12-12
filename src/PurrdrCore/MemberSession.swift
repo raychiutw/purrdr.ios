@@ -1041,4 +1041,8 @@ extension MemberSession: RelayBindingBackend {
         let body = try JSONEncoder().encode(RelayBindingWire.TokenReport(tokenId: tokenID, expiresAt: expiresAt.map(RelayBindingWire.format), deviceId: deviceID))
         _ = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/relay-binding/tokens", body: body))
     }
+
+    public func unbindRelay() async throws {
+        _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/relay-binding"))
+    }
 }
