@@ -38,22 +38,6 @@ struct RelayWireRobustnessTests {
         #expect(buffer.lastSent == 2)
     }
 
-    // MARK: - 溢位
-
-    @Test("今日用量:極大值不溢位 trap")
-    func usageOverflow() {
-        let reset = Date(timeIntervalSince1970: 0)
-        let huge = RelayDailyUsage(limit: Int.max, used: Int.max - 1, resetsAt: reset, hosts: [])
-        #expect(huge.level == .nearLimit)
-        let big = RelayDailyUsage(limit: Int.max, used: Int.max / 2, resetsAt: reset, hosts: [])
-        #expect(big.level == .normal)
-        let over = RelayDailyUsage(limit: 10, used: Int.max, resetsAt: reset, hosts: [])
-        #expect(over.level == .exhausted)
-        let normal = RelayDailyUsage(limit: 100, used: 79, resetsAt: reset, hosts: [])
-        #expect(normal.level == .normal)
-        #expect(RelayDailyUsage(limit: 100, used: 80, resetsAt: reset, hosts: []).level == .nearLimit)
-    }
-
     // MARK: - 框
 
     private static func plaintext(kind: UInt8, json: String) -> Data { Data([kind]) + Data(json.utf8) }

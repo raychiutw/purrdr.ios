@@ -13,7 +13,7 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
     case handshakeFailed
     /// 今日額度用完(後台 `relay_quota_exhausted`、中繼服務 429;UTC 0:00 恢復,#980 的畫面處理)。
     case quotaExhausted
-    /// 會員沒有開通中繼模式(`relay_not_enabled`)。
+    /// 後台說這位會員不能用中繼模式(`relay_not_enabled`);營運者開通已取消,現在對應「沒綁定 Cloudflare 帳號」。
     case notEnabled
     /// 配對金鑰不認得或已撤銷(`relay_pairing_invalid`):要重新啟用。
     case pairingInvalid

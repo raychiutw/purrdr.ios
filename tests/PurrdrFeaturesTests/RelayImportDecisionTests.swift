@@ -61,11 +61,11 @@ struct RelayImportDecisionTests {
         #expect(hosts.screens.relayImportDecision(for: Self.plainLink) == .notRelay)
     }
 
-    @Test("已登入且開通:主機清單的判斷是直接配對")
+    @Test("已登入且已綁定:主機清單的判斷是直接配對")
     func hostsModelWithMember() {
         let hosts = HostsModel(
             store: MemoryHostStore(), demoChannel: InertHostChannel(), relayAvailability: { true }, makeChannel: ChannelFactory().make)
-        hosts.relayMember = { Member(id: "m1", identities: [], relayMode: true) }
+        hosts.relayMember = { Member(id: "m1", identities: []) }
 
         guard case .pair = hosts.screens.relayImportDecision(for: Self.relayLink) else {
             Issue.record("應該直接中繼配對")

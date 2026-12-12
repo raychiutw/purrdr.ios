@@ -144,7 +144,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let fileManagementStartsOff: Bool
     /// `-uiTestingLiveActivityOff`:模擬使用者在 iPhone 設定關掉即時動態(#987);要有 `-uiTesting`。
     public let disablesLiveActivity: Bool
-    /// `-uiTestingRelayMode`:假後台的會員已開通中繼模式、中繼配對與啟用用假的(不連網路),配對碼 `K7QM-2XPA` 核准、`DENY-0001` 被拒(#1098);要有 `-uiTesting`。
+    /// `-uiTestingRelayMode`:假後台的會員已綁定 Cloudflare 帳號、中繼配對與啟用用假的(不連網路),配對碼 `K7QM-2XPA` 核准、`DENY-0001` 被拒(#1098);要有 `-uiTesting`。
     public let enablesRelayMode: Bool
     /// 登入頁用測試登入(只看原始旗標,不受會員情境優先順序影響)。
     public let usesTestingSignIn: Bool

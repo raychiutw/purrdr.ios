@@ -94,7 +94,7 @@ struct PurrdrApp: App {
             root.hosts.agentList.chatSeen.drive(observing: root.hosts.agentList, isActive: phase == .active)
             // 即時動態與小工具(#763):同樣只在前景推進;背景由後台推播更新。
             root.liveActivity.drive(isActive: phase == .active)
-            // 回前景重讀會員資料(#1194):後台開通中繼等變更不必重新登入;有節流、失敗靜默。
+            // 回前景重讀會員資料(#1194):後台側的變更不必重新登入;有節流、失敗靜默。
             Task { await root.member.foregroundChanged(isActive: phase == .active) }
         }
         // 「在新視窗開啟」的 Agent 對話或 Pane 終端機(#31)。

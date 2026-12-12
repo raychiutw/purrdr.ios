@@ -787,7 +787,7 @@ struct AddHostGuideView: View {
                 sshOption
                 httpsOption
             }
-            // 純中繼配對(#1045):只對開通中繼模式的會員顯示。
+            // 純中繼配對(#1045):只對已綁定 Cloudflare 帳號的會員顯示。
             if model.offersRelayPairing {
                 option(
                     "relay", "Relay Mode", detail: "Scan a QR code from your host. No Tailscale needed.",

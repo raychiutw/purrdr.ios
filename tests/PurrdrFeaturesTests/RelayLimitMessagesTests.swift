@@ -104,7 +104,7 @@ struct RelayLimitMessagesTests {
         Row(name: "額度用完", error: RelayConnectionError.quotaExhausted, failed: .relay, headline: "Relay Mode is paused for today", commands: []),
         Row(name: "4429 關閉", error: RelayConnectionError.closed(code: 4429), failed: .relay, headline: "Relay Mode is paused for today", commands: []),
         Row(name: "裝置已滿", error: RelayConnectionError.deviceLimit, failed: .relay, headline: "This host already has 3 devices connected", commands: []),
-        Row(name: "沒開通", error: RelayConnectionError.notEnabled, failed: .relay, headline: "Relay Mode isn’t turned on for your account", commands: []),
+        Row(name: "沒綁定", error: RelayConnectionError.notEnabled, failed: .relay, headline: "Relay Mode needs your Cloudflare account", commands: []),
         Row(name: "配對失效", error: RelayConnectionError.pairingInvalid, failed: .relay, headline: "Relay Mode needs to be set up again", commands: []),
         Row(name: "握手失敗", error: RelayConnectionError.handshakeFailed, failed: .relay, headline: "This host doesn’t look like the one you added", commands: []),
         Row(name: "續傳版本太舊", error: RelayConnectionError.unsupportedResumeVersion, failed: .relay, headline: "Purrdr is too old for Relay Mode with this host", commands: []),
@@ -187,13 +187,17 @@ struct RelayModeTurnedOffTests {
         try tokens.setRefreshToken("refresh-0")
         try tokens.setAccessToken(StoredAccessToken(token: "access-old", expiresAt: Date(timeIntervalSince1970: 0)))
         backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(refreshToken: "refresh-1", member: Replies.appleMember)))
-        backend.on("GET", "/v1/members/me", .json(200, #"{"member": {"id": "member-1", "identities": [], "relayMode": true}}"#))
+        backend.on("GET", "/v1/members/me", .json(200, #"{"member": {"id": "member-1", "identities": []}}"#))
         let model = makeModel()
         await model.restore()
+        model.relayBinding = RelayBindingModel(
+            backend: FakeBinding(binding: RelayBinding(accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")),
+            tokens: InMemoryRelayTokenStore(), transport: FakeRoutes([:]), artifact: nil, backendURL: "https://api.purrdr.test", deviceID: { "device-1" })
+        await model.foregroundChanged(isActive: true)
         return model
     }
 
-    @Test("開通的會員看得到中繼模式;領憑證被告知沒開通後就隱藏並留下提示旗標")
+    @Test("已綁定的會員看得到中繼模式;領憑證被告知不能用後就隱藏並留下提示旗標")
     func hidesAfterNotEnabled() async throws {
         let model = try await restoreWithRelayMode()
         try #require(model.relayModeAvailable)

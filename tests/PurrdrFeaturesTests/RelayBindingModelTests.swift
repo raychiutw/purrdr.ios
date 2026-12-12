@@ -324,25 +324,44 @@ struct RelayBindingModelTests {
         #expect(model.unboundElsewhere == false)
     }
 
-    @Test("回前景:有權杖才重讀後台,而且一分鐘內不重複讀")
-    func foregroundRefreshIsThrottledAndOnlyWithToken() async throws {
+    @Test("回前景:已綁定時重讀後台,而且一分鐘內不重複讀")
+    func foregroundRefreshIsThrottledWhenBound() async throws {
         let clock = ClockBox()
         let binding = RelayBinding(accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")
-        let (model, backend, tokens, _) = makeModel(backend: FakeBinding(binding: binding), now: { clock.date })
+        let (model, backend, _, _) = makeModel(backend: FakeBinding(binding: binding), now: { clock.date })
         await model.load(for: Self.memberA)
-        let readsWithoutToken = await backend.readCount
-        await model.refreshOnForeground(for: Self.memberA)
-        #expect(await backend.readCount == readsWithoutToken)
+        let readsAfterLoad = await backend.readCount
 
-        try tokens.setToken("cf-secret", memberID: "member-a")
         await model.refreshOnForeground(for: Self.memberA)
         let readsAfterFirst = await backend.readCount
-        #expect(readsAfterFirst == readsWithoutToken + 1)
+        #expect(readsAfterFirst == readsAfterLoad + 1)
         await model.refreshOnForeground(for: Self.memberA)
         #expect(await backend.readCount == readsAfterFirst)
         clock.date.addTimeInterval(61)
         await model.refreshOnForeground(for: Self.memberA)
         #expect(await backend.readCount == readsAfterFirst + 1)
+    }
+
+    @Test("回前景:讀過、沒綁定、也沒權杖就不再讀後台")
+    func foregroundSkipsWhenUnboundAndNoToken() async throws {
+        let (model, backend, _, _) = makeModel()
+        await model.load(for: Self.memberA)
+        let readsAfterLoad = await backend.readCount
+
+        await model.refreshOnForeground(for: Self.memberA)
+
+        #expect(await backend.readCount == readsAfterLoad)
+    }
+
+    @Test("回前景:還沒讀過綁定(別支手機綁的、這支沒有權杖)也讀一次,中繼模式選項才出得來")
+    func foregroundLoadsBindingOnceEvenWithoutToken() async throws {
+        let binding = RelayBinding(accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")
+        let (model, backend, _, _) = makeModel(backend: FakeBinding(binding: binding))
+        await model.refreshOnForeground(for: Self.memberA)
+
+        #expect(model.binding == binding)
+        #expect(model.hasStoredToken == false)
+        #expect(await backend.readCount == 1)
     }
 
     // MARK: - 只往新版更新與需要更新(#1312)

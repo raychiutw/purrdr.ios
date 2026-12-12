@@ -312,7 +312,7 @@ public final class AddHostGuideModel {
 
     /// 純中繼配對(#1045):「用中繼配對」入口的 model;沒接(Demo、測試、沒有中繼執行設定)就沒有入口。
     public private(set) var relayPairing: RelayPairingModel?
-    /// 「用中繼配對」要不要顯示:只有開通中繼模式的會員看得到。
+    /// 「用中繼配對」要不要顯示:只有已綁定 Cloudflare 帳號的會員看得到。
     public var offersRelayPairing: Bool { relayPairing?.isOffered == true }
 
     package func attachRelayPairing(_ model: RelayPairingModel?) {

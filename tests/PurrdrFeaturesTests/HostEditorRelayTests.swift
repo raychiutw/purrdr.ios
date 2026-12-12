@@ -9,6 +9,8 @@ import Testing
 @MainActor
 final class MemberBox {
     var member: Member?
+    /// 會員是否已綁定 Cloudflare 帳號(中繼模式的閘門)。
+    var isRelayBound = false
 }
 
 @MainActor
@@ -42,22 +44,18 @@ struct HostEditorRelayTests {
         #expect(hosts.screens.makeEditor().selectableMethods == [.tailscaleSSH, .openSSH, .https])
     }
 
-    @Test("閘門跟會員狀態走:開通才開,未登入或未開通都關;編輯器不因此多出還沒有啟用動作的「中繼模式」(#1067)")
-    func gateFollowsMember() {
-        let enabled = Member(id: "m1", identities: [], relayMode: true)
-        let notEnabled = Member(id: "m2", identities: [], relayMode: false)
+    @Test("閘門跟綁定狀態走:已綁定才開,沒綁定就關;編輯器不因此多出還沒有啟用動作的「中繼模式」(#1067)")
+    func gateFollowsRelayBinding() {
         let box = MemberBox()
         let hosts = HostsModel(
             store: MemoryHostStore(), demoChannel: InertHostChannel(),
-            relayAvailability: { RelayModeAvailability.isAvailable(for: box.member) }, makeChannel: ChannelFactory().make)
+            relayAvailability: { box.isRelayBound }, makeChannel: ChannelFactory().make)
 
         #expect(hosts.relayAvailability() == false)
-        box.member = notEnabled
-        #expect(hosts.relayAvailability() == false)
-        box.member = enabled
+        box.isRelayBound = true
         #expect(hosts.relayAvailability() == true)
         #expect(hosts.screens.makeEditor().selectableMethods == [.tailscaleSSH, .openSSH, .https])
-        box.member = nil
+        box.isRelayBound = false
         #expect(hosts.relayAvailability() == false)
     }
 

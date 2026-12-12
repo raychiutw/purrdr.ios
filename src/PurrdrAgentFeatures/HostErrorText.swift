@@ -124,7 +124,7 @@ package enum HostErrorText {
                 ])
         case .notEnabled:
             return RelayGuidance(
-                concernsHost: false, headline: String(localized: "Relay Mode isn’t turned on for your account"),
+                concernsHost: false, headline: String(localized: "Relay Mode needs your Cloudflare account"),
                 steps: [String(localized: "Open Settings > Hosts, pick this host, and choose another way to connect.")])
         case .pairingInvalid:
             return RelayGuidance(

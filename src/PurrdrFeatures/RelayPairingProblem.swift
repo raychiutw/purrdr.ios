@@ -139,7 +139,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .hostOffline: return String(localized: "The host isn’t online")
         case .hostBusy: return String(localized: "The host is busy")
         case .connectionLost: return String(localized: "The connection dropped")
-        case .notEnabled: return String(localized: "Relay Mode isn’t turned on for your account")
+        case .notEnabled: return String(localized: "Relay Mode needs your Cloudflare account")
         case .signInRequired: return String(localized: "Sign in to use Relay Mode")
         case .notReady: return String(localized: "Relay Mode isn’t ready yet")
         case .appTooOld: return String(localized: "Purrdr is too old to pair with this host")

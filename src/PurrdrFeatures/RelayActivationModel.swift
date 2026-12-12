@@ -59,7 +59,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
 
     public var headline: String {
         switch self {
-        case .notEnabled: return String(localized: "Relay Mode isn’t turned on for your account")
+        case .notEnabled: return String(localized: "Relay Mode needs your Cloudflare account")
         case .signedOut: return String(localized: "Sign in to Purrdr first")
         case .readOnlyDevice: return String(localized: "This device can only look")
         case .hostNeedsUpdate: return String(localized: "The host needs an update first")
@@ -182,7 +182,7 @@ public final class RelayActivationModel {
         self.discard = discard
     }
 
-    /// 這個選項要不要顯示:只有開通中繼模式的會員看得到;已經是中繼主機的不需要再啟用。
+    /// 這個選項要不要顯示:只有已綁定 Cloudflare 帳號的會員看得到;已經是中繼主機的不需要再啟用。
     public var isOffered: Bool { isAvailable() && host.connectionMethod != .relay }
 
     /// 主要按鈕能不能按。

@@ -211,10 +211,14 @@ public final class RelayBindingModel {
         await reloadBinding(for: memberID)
     }
 
-    /// 回前景時呼叫(不必先開帳號頁):這支手機有權杖才重讀後台(一分鐘內不重複),後台已沒有綁定就由 `load` 刪掉權杖並標記 `unboundElsewhere`。
+    /// 回前景時呼叫(不必先開帳號頁):中繼模式選項靠綁定狀態,所以這個會員還沒讀過、已綁定或這支手機有權杖時重讀(一分鐘內不重複);
+    /// 讀過且沒綁定、也沒權杖就不讀。後台已沒有綁定就由 `load` 刪掉權杖並標記 `unboundElsewhere`。
     public func refreshOnForeground(for member: Member?) async {
-        guard let member, ((try? tokens.token(memberID: member.id)) ?? nil) != nil else { return }
-        if let lastForegroundRead, now().timeIntervalSince(lastForegroundRead) < Self.foregroundRefreshInterval { return }
+        guard let member else { return }
+        if memberID == member.id, hasLoaded {
+            guard binding != nil || ((try? tokens.token(memberID: member.id)) ?? nil) != nil else { return }
+            if let lastForegroundRead, now().timeIntervalSince(lastForegroundRead) < Self.foregroundRefreshInterval { return }
+        }
         lastForegroundRead = now()
         await load(for: member)
         await updateIfBundleIsNewer()
