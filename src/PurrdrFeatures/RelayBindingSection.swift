@@ -6,6 +6,8 @@ import SwiftUI
 /// 清單與權杖只在這支手機,與會員登入無關;沒有權杖的項目只顯示狀態。文字一步一句,不寫技術名詞。
 struct RelayBindingSection: View {
     @Bindable var model: RelayBindingModel
+    /// 給了就在每個中繼服務多一列「用這個中繼服務」(中繼模式引導用,purrdr.ios#1330)。
+    var onUse: ((RelayService) -> Void)?
     /// 正在確認「從這支手機移除」的帳號 ID。
     @State private var confirmingRemoval: String?
     var expiry: RelayTokenExpiryModel?
@@ -87,6 +89,12 @@ struct RelayBindingSection: View {
     /// 移除只刪這支手機的權杖與項目(先展開確認);刪除 Worker 另外要求、需要該帳號的權杖。
     @ViewBuilder
     private func actionRows(for service: RelayService) -> some View {
+        if let onUse {
+            Button("Use This Relay") { onUse(service) }
+                .primaryInlineButton()
+                .disabled(model.isDeploying)
+                .accessibilityIdentifier("account.relayBinding.use")
+        }
         if model.hasToken(accountID: service.accountID), !model.needsAppUpdate(for: service.accountID) {
             Button("Update Relay") { Task { await model.update(accountID: service.accountID) } }
                 .listAction()
@@ -266,5 +274,22 @@ private extension View {
         #else
         self
         #endif
+    }
+}
+
+/// 設定的「中繼服務」頁(purrdr.host#329):不需要登入,管理這支手機上的中繼服務(部署、更新、移除、刪除 Worker)。
+struct RelayServicesSettingsPage: View {
+    @Bindable var model: RelayBindingModel
+    var expiry: RelayTokenExpiryModel?
+
+    var body: some View {
+        List {
+            RelayBindingSection(model: model, expiry: expiry)
+        }
+        .navigationTitle("Relay Services")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .accessibilityIdentifier("settings.relayServices")
     }
 }

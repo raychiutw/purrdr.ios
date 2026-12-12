@@ -7,12 +7,12 @@ import Testing
 struct RelayDeployerTests {
     static let accountID = "0123456789abcdef0123456789abcdef"
     static let manifestJSON = #"""
-    {"version":"1.1.0","mainModule":"index.js","bytes":9,"gzipBytes":9,"requiredVars":["BACKEND_URL"],
+    {"version":"1.1.0","mainModule":"index.js","bytes":9,"gzipBytes":9,"requiredVars":[],
      "initialMetadata":{"main_module":"index.js","compatibility_date":"2026-10-01",
-       "bindings":[{"type":"durable_object_namespace","name":"ROOM","class_name":"Room"},{"type":"plain_text","name":"BACKEND_URL"}],
+       "bindings":[{"type":"durable_object_namespace","name":"ROOM","class_name":"Room"}],
        "migrations":{"new_tag":"v1","new_sqlite_classes":["Room"]}},
      "updateMetadata":{"main_module":"index.js","compatibility_date":"2026-10-01",
-       "bindings":[{"type":"durable_object_namespace","name":"ROOM","class_name":"Room"},{"type":"plain_text","name":"BACKEND_URL"}]}}
+       "bindings":[{"type":"durable_object_namespace","name":"ROOM","class_name":"Room"}]}}
     """#
 
     static func artifact() throws -> RelayArtifact {
@@ -60,7 +60,7 @@ struct RelayDeployerTests {
         let cloudflare = FakeCloudflare(routes)
         let deployer = RelayDeployer(
             transport: cloudflare, artifact: try Self.artifact(),
-            variables: ["BACKEND_URL": "https://api.purrdr.test"], makeSubdomainName: { subdomainName }, makeBoundary: { "BOUNDARY" })
+            makeSubdomainName: { subdomainName }, makeBoundary: { "BOUNDARY" })
         return (deployer, cloudflare)
     }
 
@@ -92,7 +92,7 @@ struct RelayDeployerTests {
         let body = String(decoding: try #require(upload.body), as: UTF8.self)
         #expect(body.contains(#"name="metadata""#))
         #expect(body.contains(#""new_sqlite_classes":["Room"]"#))
-        #expect(body.contains(#""text":"https:\/\/api.purrdr.test""#) || body.contains(#""text":"https://api.purrdr.test""#))
+        #expect(!body.contains("BACKEND_URL"))
         #expect(body.contains(#"name="index.js"; filename="index.js""#))
         #expect(body.contains("Content-Type: application/javascript+module"))
         #expect(body.contains("export {};"))
@@ -287,10 +287,13 @@ struct RelayDeployerTests {
         #expect(decoded.contains(#"{"key":"account_settings","type":"read"}"#))
     }
 
-    @Test("產物缺少必填變數時不能組出上傳內容")
-    func artifactNeedsRequiredVars() throws {
+    @Test("manifest 帶舊的 requiredVars 欄位也照常解碼;上傳 metadata 不含任何要填的變數")
+    func legacyRequiredVarsAreIgnored() throws {
         let artifact = try Self.artifact()
-        #expect(throws: RelayArtifactError.missingVariable("BACKEND_URL")) { try artifact.metadata(initial: true, variables: [:]) }
+        let metadata = String(decoding: try artifact.metadata(initial: true), as: UTF8.self)
+
+        #expect(!metadata.contains("plain_text"))
+        #expect(metadata.contains("new_sqlite_classes"))
     }
 
     @Test("產物的 manifest 壞掉")

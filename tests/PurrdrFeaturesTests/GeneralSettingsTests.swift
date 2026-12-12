@@ -10,6 +10,14 @@ struct GeneralSettingsTests {
         #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true) == [.liveActivity, .chatAndInput, .demoMode])
     }
 
+    @Test("中繼服務一類在聊天與輸入之後、Demo 模式之前;沒有中繼服務 model 的版本不列")
+    func relayServicesCategory() {
+        #expect(
+            GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true, hasRelayServices: true)
+                == [.liveActivity, .chatAndInput, .relayServices, .demoMode])
+        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true, hasRelayServices: false).contains(.relayServices) == false)
+    }
+
     @Test("沒有 Demo 入口或即時動態 model 的版本不列那一類,不留空白頁")
     func optionalCategoriesHidden() {
         #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: false) == [.liveActivity, .chatAndInput])
@@ -21,6 +29,7 @@ struct GeneralSettingsTests {
         let expected: [(GeneralSettingsCategory, SettingsRoute)] = [
             (.liveActivity, .liveActivity),
             (.chatAndInput, .chatAndInput),
+            (.relayServices, .relayServices),
             (.demoMode, .demoMode),
         ]
         for (category, route) in expected {
@@ -30,7 +39,7 @@ struct GeneralSettingsTests {
 
     @Test("列的識別碼各自獨立,不和子頁內的列撞名")
     func identifiersAreUnique() {
-        let all = GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true)
+        let all = GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true, hasRelayServices: true)
         let identifiers = all.map(\.identifier) + ["settings.nav.support", "settings.nav.about"]
         #expect(Set(identifiers).count == identifiers.count)
         #expect(all.allSatisfy { $0.identifier.hasPrefix("settings.nav.") })

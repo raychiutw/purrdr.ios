@@ -45,20 +45,17 @@ public final class RelayBindingModel {
     let tokens: any RelayTokenStore
     let transport: any CloudflareTransport
     let artifact: RelayArtifact?
-    let variables: [String: String]
     let now: @MainActor () -> Date
     var lastForegroundCheck: Date?
 
-    /// - Parameter variables: 填進中繼產物 `requiredVars` 的變數(例如 `BACKEND_URL`)。
     public init(
         services: any RelayServiceStore, tokens: any RelayTokenStore, transport: any CloudflareTransport, artifact: RelayArtifact?,
-        variables: [String: String] = [:], now: @escaping @MainActor () -> Date = { Date() }
+        now: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.serviceStore = services
         self.tokens = tokens
         self.transport = transport
         self.artifact = artifact
-        self.variables = variables
         self.now = now
     }
 
@@ -120,7 +117,7 @@ public final class RelayBindingModel {
         guard let artifact else { return .problem(.unavailable) }
         phase = .deploying(.checkingToken)
         let knownVersions = Dictionary(services.map { ($0.accountID, $0.version) }, uniquingKeysWith: { first, _ in first })
-        let deployer = RelayDeployer(transport: transport, artifact: artifact, variables: variables)
+        let deployer = RelayDeployer(transport: transport, artifact: artifact)
         do {
             let deployment = try await deployer.deploy(token: token, accountID: accountID, knownVersions: knownVersions, isAutomatic: isAutomatic) { [weak self] step in
                 Task { @MainActor in self?.advance(to: step) }

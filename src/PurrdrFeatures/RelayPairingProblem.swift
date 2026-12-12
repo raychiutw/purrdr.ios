@@ -2,7 +2,7 @@ import Foundation
 import PurrdrCore
 import PurrdrHTTPS
 
-/// 純中繼配對(#1045、#1046、purrdr.host ADR-0030)沒成功時,要對使用者說的話。
+/// 純中繼配對(#1045、#1046、purrdr.host ADR-0030、ADR-0032)沒成功時,要對使用者說的話。
 ///
 /// 一種原因一則文案:標題一句話加一到兩步「接下來做什麼」,不寫技術名詞、不解釋原理(AGENTS.md「畫面文字給不熟悉技術的人看」)。
 /// 英文用 host,繁中用「主機」。`suggestsOtherMethods` 為真時畫面多放「改用 HTTPS 或 SSH 配對」的出口(#1046)。
@@ -25,10 +25,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
     case hostOffline
     case hostBusy
     case connectionLost
-    case notBound
-    /// 沒登入:中繼模式要用帳號(QR code 走中繼配對時,#1045)。
-    case signInRequired
-    case notReady
     case appTooOld
     case pairingInvalid
     // QR 與主機的條件(#1046):不送配對請求,引導改用 HTTPS 或 SSH。
@@ -62,8 +58,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
             self = Self.problem(for: error)
         } else if let error = error as? HostServiceError {
             self = Self.problem(for: error)
-        } else if let error = error as? RelayEndpointError, error == .notProvisioned {
-            self = .notReady
         } else {
             self = .somethingWentWrong
         }
@@ -71,7 +65,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
 
     private static func problem(for error: RelayPairingError) -> RelayPairingProblem {
         switch error {
-        case .relayNotBound: return .notBound
         case .invitationLacksRelay: return .qrLacksRelay
         case .hostFingerprintMismatch: return .wrongHost
         // 主機沒給公鑰:舊版主機服務,不會純中繼配對。
@@ -84,7 +77,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
     private static func problem(for error: RelayConnectionError) -> RelayPairingProblem {
         switch error {
         case .deviceLimit: return .deviceLimit
-        case .notBound: return .notBound
         case .pairingInvalid: return .pairingInvalid
         case .overloaded: return .hostBusy
         case .unsupportedSuite, .unsupportedResumeVersion: return .appTooOld
@@ -103,8 +95,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 要不要多放「改用 HTTPS 或 SSH 配對」(#1046):這條路現在走不通,或要等很久。
     public var suggestsOtherMethods: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notBound, .signInRequired, .notReady,
-             .noApprovedDevice, .noApproverAvailable:
+        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .noApproverAvailable:
             return true
         default:
             return false
@@ -114,8 +105,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 重新掃一次 QR code 有機會成功。
     public var canScanAgain: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notBound, .signInRequired, .appTooOld,
-             .noApprovedDevice:
+        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .appTooOld:
             return false
         default:
             return true
@@ -136,9 +126,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .hostOffline: return String(localized: "The host isn’t online")
         case .hostBusy: return String(localized: "The host is busy")
         case .connectionLost: return String(localized: "The connection dropped")
-        case .notBound: return String(localized: "Relay Mode needs your Cloudflare account")
-        case .signInRequired: return String(localized: "Sign in to use Relay Mode")
-        case .notReady: return String(localized: "Relay Mode isn’t ready yet")
         case .appTooOld: return String(localized: "Purrdr is too old to pair with this host")
         case .pairingInvalid: return String(localized: "This QR code is no longer valid")
         case .manualCodeNeedsQR: return String(localized: "Relay Mode needs the QR code")
@@ -163,8 +150,8 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [String(localized: "Wait a moment, then scan the QR code again.")]
         case .noApprovedDevice:
             return [
-                String(localized: "First pair one device with this host using HTTPS or SSH."),
-                String(localized: "After that, you can add more devices this way."),
+                String(localized: "On the host, run purrdr pair in a terminal and leave it open."),
+                String(localized: "Then scan the QR code it shows."),
             ]
         case .noApproverAvailable:
             return [
@@ -189,16 +176,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [String(localized: "Try again in a moment.")]
         case .connectionLost:
             return [String(localized: "Scan the QR code again to start over.")]
-        case .notBound:
-            return [String(localized: "Pair with HTTPS or SSH instead.")]
-        case .signInRequired:
-            return [
-                String(localized: "This QR code pairs through Relay Mode, which needs your account."),
-                String(localized: "Sign in, then scan the QR code again."),
-                String(localized: "Or pair with HTTPS or SSH instead."),
-            ]
-        case .notReady:
-            return [String(localized: "Please try again later."), String(localized: "Or pair with HTTPS or SSH instead.")]
         case .appTooOld:
             return [String(localized: "Update Purrdr, then try again.")]
         case .pairingInvalid:

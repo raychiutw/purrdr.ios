@@ -47,6 +47,8 @@ enum SettingsRoute: Hashable {
     case liveActivity
     /// 一般設定:Return 送出、觸覺、送出可撤回、用量顯示(#853)。
     case chatAndInput
+    /// 一般設定:中繼服務(purrdr.host#329):部署、更新、移除;不需要登入。
+    case relayServices
     /// 一般設定:Demo 模式(#853)。
     case demoMode
     /// 支援:歡迎頁、評分、聯絡、診斷(#853)。
@@ -66,7 +68,7 @@ enum SettingsRoute: Hashable {
             id
         case .host(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInAndDevices,
-            .liveActivity, .chatAndInput, .demoMode, .support, .about, .licenses:
+            .liveActivity, .chatAndInput, .relayServices, .demoMode, .support, .about, .licenses:
             nil
         }
     }
@@ -84,14 +86,15 @@ enum SettingsRoute: Hashable {
 /// 設定根頁「一般」區要點進去的分類(#853、#1266):即時動態、聊天與輸入、Demo 模式各一頁短頁。
 /// 通知只從主機頁進;外觀與 App 鎖是根頁的就地控制項,不是分類。
 enum GeneralSettingsCategory: Equatable, CaseIterable {
-    case liveActivity, chatAndInput, demoMode
+    case liveActivity, chatAndInput, relayServices, demoMode
 
-    /// 這個版本有的分類,順序固定;即時動態與 Demo 入口沒有 model 時不列(不留空白頁)。
-    static func categories(hasLiveActivity: Bool, hasDemo: Bool) -> [GeneralSettingsCategory] {
+    /// 這個版本有的分類,順序固定;即時動態、中繼服務與 Demo 入口沒有 model 時不列(不留空白頁)。
+    static func categories(hasLiveActivity: Bool, hasDemo: Bool, hasRelayServices: Bool = false) -> [GeneralSettingsCategory] {
         allCases.filter { category in
             switch category {
             case .liveActivity: hasLiveActivity
             case .demoMode: hasDemo
+            case .relayServices: hasRelayServices
             case .chatAndInput: true
             }
         }
@@ -101,6 +104,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
         switch self {
         case .liveActivity: .liveActivity
         case .chatAndInput: .chatAndInput
+        case .relayServices: .relayServices
         case .demoMode: .demoMode
         }
     }
@@ -109,6 +113,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
         switch self {
         case .liveActivity: "platter.filled.bottom.iphone"
         case .chatAndInput: "keyboard"
+        case .relayServices: "antenna.radiowaves.left.and.right"
         case .demoMode: "play.circle"
         }
     }
@@ -118,6 +123,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
         switch self {
         case .liveActivity: "settings.nav.liveActivity"
         case .chatAndInput: "settings.nav.chatAndInput"
+        case .relayServices: "settings.nav.relayServices"
         case .demoMode: "settings.nav.demoMode"
         }
     }

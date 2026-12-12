@@ -284,11 +284,9 @@ public final class HostsModel {
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
-        relayAvailability: @escaping @MainActor () -> Bool = { false },
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
-        self.relayAvailability = relayAvailability
         self.deviceApprovalModelOverride = deviceApprovalModels
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
@@ -336,7 +334,6 @@ public final class HostsModel {
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
             recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) },
-            relayRemovalReport: { [weak self] id, outcome in self?.recordRelayRemoval(outcome, for: id) },
             removalRevocationFailed: { [weak self] id in self?.recordUnrevokedRemovedHost(id) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
@@ -825,7 +822,6 @@ public final class HostsModel {
             hosts = loaded
             refreshPairing()
             loadError = nil
-            retryPendingRelayRevocations()
         case .failure(let error):
             loadError = DisplayedError(
                 String(localized: "Couldn’t read saved hosts on this device. \(error.localizedDescription)"), error: error)
@@ -1071,9 +1067,10 @@ public final class HostsModel {
     /// - Parameter cleansUpHost: `false` 時不動主機上的東西(不撤銷推播配對、不還原裝置金鑰):合併時被併入的主機，主機上的設定還在用。
     private func remove(_ id: UUID, cleansUpHost: Bool = true) async throws {
         let removed = hosts.first { $0.id == id }
-        // 診斷(#1211):刪中繼主機時沒有任何後台撤銷(`revoked` 0),配對雜湊留在後台直到使用者在帳號頁關閉。
+        // 診斷(#1211):刪中繼主機。app 金鑰留給 adapter 在主機這一端收尾後清掉(連線要用);不收尾時立刻清。
         if let removed, removed.connectionMethod == .relay {
-            recordRelay("host_removed", host: removed, fields: ["revoked": 0, "cleans_up": cleansUpHost ? 1 : 0])
+            recordRelay("host_removed", host: removed, fields: ["cleans_up": cleansUpHost ? 1 : 0])
+            if !cleansUpHost { try? hostService.relayAppKeys.setAppKey(nil, for: id) }
         }
         // 刪配對要再連一次主機：祕密刪掉前先讀出來，給刪配對用的連線。
         let secret = try? credentials.secrets.secret(for: id)
@@ -1393,11 +1390,8 @@ public final class HostsModel {
         return open(route, pairings: pushService.store)
     }
 
-    /// 中繼模式能不能用(#979):會員已綁定 Cloudflare 帳號才行,組合根在建構時接上會員狀態;沒接就是看不到。
-    public let relayAvailability: @MainActor () -> Bool
-
-    /// 目前登入的會員(純中繼配對的連線端只要求已登入,#1045);組合根接上,沒接就是未登入。
-    public var relayMember: @MainActor () -> Member? = { nil }
+    /// 這支手機上的中繼服務(部署、清單;與會員登入無關,purrdr.host#329);組合根接上,沒接就沒有中繼引導。
+    public var relayServices: RelayBindingModel?
 
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
     var guideSignedInCheck: @MainActor () async -> Bool {
@@ -1674,24 +1668,6 @@ public final class HostsModel {
         } catch {
             diagnostics.error("Couldn’t save the detected operating system (\(operatingSystem.rawValue)) for host \(id): \(error)")
         }
-    }
-
-    /// 刪除中繼主機後後台配對撤銷的結果(#1216),依發生順序;只在這次執行期間記著(診斷事件的 `revoked` 用這組固定代碼)。
-    package private(set) var relayRemovalOutcomes: [(host: UUID, outcome: RelayRemovalOutcome)] = []
-
-    package func recordRelayRemoval(_ outcome: RelayRemovalOutcome, for id: UUID) {
-        relayRemovalOutcomes.append((id, outcome))
-        // 只記主機 id 與固定代碼,不記名稱、位址或配對雜湊。
-        diagnostics.error("Relay pairing revoke on removing host \(id): \(outcome.rawValue)")
-    }
-
-    /// 重送上次刪除中繼主機時沒撤銷成功的後台配對(#1216);沒有待撤銷的、沒有後台工作階段時什麼都不做。
-    private func retryPendingRelayRevocations() {
-        let pending = hostService.pendingRelayRevocations
-        guard !pending.keyHashes.isEmpty, let runtime = hostService.relayRuntime else { return }
-        let cleanup = RelayRemovalCleanup(
-            revoke: { try await runtime.session.revoke(keyHash: $0) }, pending: pending, report: { _ in })
-        Task { await cleanup.retryPending() }
     }
 
     /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);

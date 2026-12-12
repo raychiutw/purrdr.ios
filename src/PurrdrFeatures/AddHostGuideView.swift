@@ -59,7 +59,7 @@ struct AddHostGuideView: View {
     @State private var showOtherWays = false
     @State private var scanning = false
     @State private var manualExpanded = false
-    @State private var showRelayPairing = false
+    @State private var showRelaySetup = false
     @Environment(\.pairingCodeScanSource) private var scanSource
     @FocusState private var focus: AddHostGuideModel.Field?
 
@@ -155,9 +155,9 @@ struct AddHostGuideView: View {
             AddHostGuideView(
                 model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
         }
-        .navigationDestination(isPresented: $showRelayPairing) {
-            if let relay = model.relayPairing {
-                RelayPairingView(model: relay) { host in
+        .navigationDestination(isPresented: $showRelaySetup) {
+            if let relay = model.relaySetup {
+                RelaySetupView(model: relay) { host in
                     // 登記主機後離開引導:中繼配對核准後沒有後面的步驟,「完成」不能停在原頁(返回鈕在核准後是隱藏的)。
                     onAdded(host)
                     onSaved(host)
@@ -787,12 +787,12 @@ struct AddHostGuideView: View {
                 sshOption
                 httpsOption
             }
-            // 純中繼配對(#1045):只對已綁定 Cloudflare 帳號的會員顯示。
-            if model.offersRelayPairing {
+            // 中繼模式(#1330):不需要登入或 Cloudflare 權杖(沒有中繼服務時引導部署)。
+            if model.offersRelaySetup {
                 option(
-                    "relay", "Relay Mode", detail: "Scan a QR code from your host. No Tailscale needed.",
+                    "relay", "Relay Mode", detail: "Connect through your own relay. No Tailscale needed.",
                     symbol: "antenna.radiowaves.left.and.right"
-                ) { showRelayPairing = true }
+                ) { showRelaySetup = true }
             }
         case .tailscale:
             primary("I’ve Got Tailscale on Both", id: "guide.next", enabled: true) { model.advance() }

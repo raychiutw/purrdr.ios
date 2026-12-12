@@ -63,36 +63,40 @@ final class StepClock: Sendable {
     }
 }
 
-/// 純中繼配對的狀態機(#1045、#1046):只對開通的會員開始;待核准顯示驗證碼與倒數;核准後存權杖與中繼主機;條件不符不送配對請求。
+/// 純中繼配對的狀態機(#1045、#1046、purrdr.host#ADR-0032):不需要登入或權杖;待核准顯示驗證碼與倒數;核准後存權杖、app 金鑰與中繼主機;條件不符不送配對請求。
 @MainActor
 @Suite("純中繼配對:畫面 model")
 struct RelayPairingModelTests {
     static let keyHash = String(repeating: "ab", count: 32)
     static let fingerprint = String(repeating: "cd", count: 32)
+    static let appKey = String(repeating: "7a", count: 32)
+    static let pairingAppKey = String(repeating: "ef", count: 32)
+    static let relayFields =
+        "&relay_key_hash=\(keyHash)&host_fingerprint=\(fingerprint)&relay_url=https%3A%2F%2Frelay.example.test&pairing_app_key=\(pairingAppKey)"
 
     static func invitation(relay: Bool = true) throws -> RelayPairingInvitation {
         var link = "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA"
-        if relay { link += "&relay_key_hash=\(keyHash)&host_fingerprint=\(fingerprint)" }
+        if relay { link += relayFields }
         let url = try #require(URL(string: link))
         return try #require(RelayPairingInvitation(link: url))
     }
 
     final class Saved {
-        var hosts: [(host: HostConfiguration, token: String)] = []
+        var hosts: [(host: HostConfiguration, token: String, appKey: String)] = []
         var error: (any Error)?
     }
 
     struct SaveFailure: Error {}
 
     static func model(
-        _ pairing: FakeRelayPairing, saved: Saved = Saved(), available: Bool = true, clock: StepClock = StepClock(), sleep: Sleep? = nil
+        _ pairing: FakeRelayPairing, saved: Saved = Saved(), clock: StepClock = StepClock(), sleep: Sleep? = nil
     ) -> RelayPairingModel {
         RelayPairingModel(
-            isAvailable: { available }, deviceName: "Ray 的 iPhone",
+            deviceName: "Ray 的 iPhone",
             pair: { invitation, name, onKey in pairing.pair(invitation, name, onKey) },
-            saveHost: { host, token in
+            saveHost: { host, token, appKey in
                 if let error = saved.error { throw error }
-                saved.hosts.append((host, token))
+                saved.hosts.append((host, token, appKey))
             },
             now: { clock.now }, sleep: sleep ?? { _ in })
     }
@@ -110,7 +114,7 @@ struct RelayPairingModelTests {
         let pairing = FakeRelayPairing()
         let clock = StepClock()
         let expires = ISO8601DateFormatter().string(from: clock.base.addingTimeInterval(600))
-        pairing.statuses = [.pending(verificationCode: "123456", expiresAt: expires), .approved(deviceToken: "purrdr_dt_abc")]
+        pairing.statuses = [.pending(verificationCode: "123456", expiresAt: expires), .approved(deviceToken: "purrdr_dt_abc", appKey: Self.appKey)]
         let saved = RelayPairingModelTests.Saved()
         let model = Self.model(pairing, saved: saved, clock: clock)
 
@@ -120,11 +124,13 @@ struct RelayPairingModelTests {
         #expect(pairing.deviceNames == ["Ray 的 iPhone"])
         let entry = try #require(saved.hosts.first)
         #expect(entry.token == "purrdr_dt_abc")
+        #expect(entry.appKey == Self.appKey)
         guard case .relay(let address) = entry.host.connection else {
             Issue.record("存下的不是中繼主機")
             return
         }
         #expect(address.keyHash == Self.keyHash)
+        #expect(address.relayURL == "https://relay.example.test")
         #expect(address.hostPublicKey == String(repeating: "ab", count: 32))
         #expect(entry.host.name == "studio.example.ts.net")
         #expect(model.savedHost?.id == entry.host.id)
@@ -167,7 +173,7 @@ struct RelayPairingModelTests {
 
         model.begin(try Self.invitation())
         await Self.waitUntil { model.isWaitingForApproval }
-        pairing.send(.approved(deviceToken: "tok"))
+        pairing.send(.approved(deviceToken: "tok", appKey: Self.appKey))
         await model.settled()
 
         #expect(model.phase == .approved)
@@ -250,23 +256,12 @@ struct RelayPairingModelTests {
         }
     }
 
-    @Test("會員沒開通(或未登入):不開始、不送配對請求")
-    func unavailableDoesNotStart() async throws {
-        let pairing = FakeRelayPairing()
-        let model = Self.model(pairing, available: false)
-
-        #expect(!model.isOffered)
-        await model.run(try Self.invitation())
-
-        #expect(model.phase == .problem(.notBound))
-        #expect(pairing.invitations.isEmpty)
-    }
-
-    @Test("核准但沒帶權杖:算沒完成,不存主機")
-    func approvedWithoutToken() async throws {
-        for token in [nil, ""] as [String?] {
+    @Test("核准但沒帶權杖或 app 金鑰:算沒完成,不存主機")
+    func approvedWithoutTokenOrAppKey() async throws {
+        let cases: [(String?, String?)] = [(nil, Self.appKey), ("", Self.appKey), ("tok", nil), ("tok", ""), (nil, nil)]
+        for (token, appKey) in cases {
             let pairing = FakeRelayPairing()
-            pairing.statuses = [.approved(deviceToken: token)]
+            pairing.statuses = [.approved(deviceToken: token, appKey: appKey)]
             let saved = Saved()
             let model = Self.model(pairing, saved: saved)
 
@@ -280,7 +275,7 @@ struct RelayPairingModelTests {
     @Test("存不進這支裝置:說明存檔失敗,不當作成功")
     func saveFailure() async throws {
         let pairing = FakeRelayPairing()
-        pairing.statuses = [.approved(deviceToken: "tok")]
+        pairing.statuses = [.approved(deviceToken: "tok", appKey: Self.appKey)]
         let saved = Saved()
         saved.error = SaveFailure()
         let model = Self.model(pairing, saved: saved)
@@ -356,7 +351,7 @@ struct RelayPairingModelTests {
         #expect(model.scan("not a url at all") == false)
         #expect(pairing.invitations.isEmpty)
 
-        let link = "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_key_hash=\(Self.keyHash)&host_fingerprint=\(Self.fingerprint)"
+        let link = "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA" + Self.relayFields
         #expect(model.scan(" \(link)\n") == true)
         await model.settled()
         #expect(pairing.invitations.count == 1)
@@ -375,7 +370,7 @@ struct RelayPairingModelTests {
         #expect(pairing.invitations.isEmpty)
     }
 
-    @Test("開始配對:立刻進連線中,畫面不會閃過掃描頁;不可用時維持原狀")
+    @Test("開始配對:立刻進連線中,畫面不會閃過掃描頁")
     func beginShowsConnectingImmediately() async throws {
         let pairing = FakeRelayPairing()
         pairing.keepsOpen = true
@@ -384,11 +379,6 @@ struct RelayPairingModelTests {
         model.begin(try Self.invitation())
         #expect(model.phase == .connecting)
         model.cancel()
-
-        let blocked = Self.model(FakeRelayPairing(), available: false)
-        blocked.begin(try Self.invitation())
-        #expect(blocked.phase == .idle)
-        blocked.cancel()
     }
 
     @Test("重來:回到掃描前")

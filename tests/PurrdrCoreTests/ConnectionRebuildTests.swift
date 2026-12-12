@@ -42,11 +42,11 @@ struct ConnectionRebuildTests {
     }
 
     private func transport(
-        _ relay: FakeRelay, tickets: (any RelayTicketProviding)? = nil, context: RelayDiagnosticsContext? = nil, clock: Clock? = nil,
+        _ relay: FakeRelay, credentials: (any RelayCredentialProviding)? = nil, context: RelayDiagnosticsContext? = nil, clock: Clock? = nil,
         silence: Duration = RelayResumableSession.hostSilenceTimeout
     ) -> RelayHostServiceTransport {
         RelayHostServiceTransport(
-            hostPublicKey: relay.hostPublicKey, tickets: tickets ?? relay, connecting: relay, handshakeTimeout: .seconds(5),
+            hostPublicKey: relay.hostPublicKey, credentials: credentials ?? relay, connecting: relay, handshakeTimeout: .seconds(5),
             now: { clock?.now() ?? ContinuousClock.now }, sleep: RecordingSleeper(fires: { _ in true }).sleep,
             diagnostics: context, hostSilenceTimeout: silence)
     }

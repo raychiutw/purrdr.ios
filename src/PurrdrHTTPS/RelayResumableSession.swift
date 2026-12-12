@@ -319,13 +319,13 @@ package actor RelayResumableSession: WebSocketSession {
         await active.wire.close()
     }
 
-    /// 重連的錯誤是否重試也沒用(裝置已滿、沒綁定、配對失效、版本不合、握手被拒、拿不到中繼網址、被取消)。
+    /// 重連的錯誤是否重試也沒用(裝置已滿、金鑰失效、版本不合、握手被拒、沒有中繼網址或金鑰、被取消)。
     static func isFatal(_ error: any Error) -> Bool {
         if error is CancellationError || error is RelayEndpointError { return true }
         guard let relay = error as? RelayConnectionError else { return false }
         switch relay {
         // 裝置已滿、確定性的握手失敗(主機身分不符、被拒)重試也不會好,不轟炸(#980)。
-        case .notBound, .pairingInvalid, .unsupportedSuite, .unsupportedResumeVersion, .deviceLimit, .handshakeFailed:
+        case .pairingInvalid, .unsupportedSuite, .unsupportedResumeVersion, .deviceLimit, .handshakeFailed:
             return true
         // 關閉碼(例如被回收的 1006)可以重試。
         case .closed: return false

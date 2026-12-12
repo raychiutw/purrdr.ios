@@ -55,7 +55,8 @@ struct RelayPairingView: View {
                 .font(.headline)
                 .accessibilityIdentifier("relayPairing.connecting")
         case .pending(let code, _):
-            DeviceApprovalWaitingContent(code: code)
+            // 第一台裝置由主機終端機核准;主機上已有可核准的裝置時,那台裝置或終端機都行。
+            DeviceApprovalWaitingContent(code: code, approver: .approvedDeviceOrHostTerminal)
             if let seconds = model.remainingSeconds {
                 Text("Time left: \(RelayPairingModel.clockText(seconds: seconds))")
                     .font(.subheadline.monospacedDigit())

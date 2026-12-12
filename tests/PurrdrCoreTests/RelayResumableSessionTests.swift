@@ -284,8 +284,8 @@ struct RelayResumableSessionTests {
         #expect(await rig.sleeper.requested.count == RelayResumableSession.maximumReconnectAttempts - 1)
     }
 
-    @Test("沒綁定、配對失效、裝置已滿、握手被拒:不重試,錯誤原樣交給上層", arguments: [
-        RelayConnectionError.notBound, .pairingInvalid, .deviceLimit, .handshakeFailed,
+    @Test("金鑰失效、裝置已滿、握手被拒:不重試,錯誤原樣交給上層", arguments: [
+        RelayConnectionError.pairingInvalid, .deviceLimit, .handshakeFailed,
         .unsupportedSuite, .unsupportedResumeVersion,
     ])
     func fatalErrorsAreNotRetried(error: RelayConnectionError) async throws {
@@ -330,12 +330,12 @@ struct RelayResumableSessionTests {
     func missingRelayURLIsNotRetried() async throws {
         let rig = try await makeRig()
         defer { Task { await rig.stop() } }
-        rig.network.failNextConnections(with: [RelayEndpointError.notProvisioned])
+        rig.network.failNextConnections(with: [RelayEndpointError.notConfigured])
 
         rig.network.drop()
 
         try await waitUntil { await rig.reader.failure != nil }
-        #expect(await rig.reader.failure as? RelayEndpointError == .notProvisioned)
+        #expect(await rig.reader.failure as? RelayEndpointError == .notConfigured)
     }
 
     // MARK: - 什麼算斷線

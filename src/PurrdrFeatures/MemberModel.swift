@@ -16,7 +16,6 @@ public final class MemberModel {
 
     public private(set) var phase: Phase = .unknown {
         didSet {
-            if phase == .signedOut { relayReportedNotBound = false }
             // 只有「從沒登入變成登入」才通知;已登入換成另一份會員資料不算。
             if case .signedIn = phase {
                 if case .signedIn = oldValue { return }
@@ -28,21 +27,6 @@ public final class MemberModel {
     /// 從沒登入(或還在確認)變成登入時呼叫(#1208):中繼主機因為沒登入連不上時,登入後立刻重連、不必重開 app。組合根接上。
     @ObservationIgnored public var onSignedIn: (@MainActor () -> Void)?
 
-    /// 「中繼模式」連線方式要不要出現(#979、#1329):登入(中繼連線暫時仍向後台領憑證),而且這支手機有至少一個中繼服務。
-    /// 中繼服務與會員無關,登出再登入不影響清單;未登入或沒有中繼服務看不到。
-    public var relayModeAvailable: Bool {
-        if relayReportedNotBound { return false }
-        guard case .signedIn = phase, let relayBinding else { return false }
-        return relayBinding.hasServices
-    }
-
-    /// 後台說不能用中繼(領憑證回 `relay_not_bound`):選項隱藏,直到登出再登入。
-    public private(set) var relayReportedNotBound = false
-
-    /// 領中繼憑證時被後台告知不能用中繼:隱藏中繼模式選項(畫面另以連線失敗說明需要 Cloudflare 帳號)。
-    public func reportRelayNotBound() {
-        relayReportedNotBound = true
-    }
     /// 正在跟 Apple／Google／後台溝通;畫面據此停用按鈕、顯示進度。
     public private(set) var isWorking = false
     /// 已登入、但這一刻連不上 Purrdr 後台(#406):帳號頁顯示「暫時連不上,你仍是登入狀態」。連得上就消失。

@@ -89,16 +89,9 @@ struct HostOverviewView: View {
     private func sectionView(_ section: HostHomeSection) -> some View {
         switch section {
         case .status:
-            if HostAccountRequirement.relayHostNeedsSignIn(connection: overview.connection, phase: member.phase) {
-                // 中繼主機沒登入(#1208 B):說明需要登入,給「登入」與「改用其他連線方式」兩條路。
-                RelaySignedOutStatusRow(
-                    name: overview.name, signIn: openAccount,
-                    switchConnection: { if let hostID { openRoute(.connectionMethods(hostID)) } })
-            } else {
-                HostStatusRow(
-                    overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } },
-                    switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
-            }
+            HostStatusRow(
+                overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } },
+                switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
         case .notifications:
             let needsSignIn = HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)
             if needsSignIn || pushState != nil {

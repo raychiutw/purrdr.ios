@@ -61,19 +61,16 @@ public struct RelayDeployer: Sendable {
 
     private let cloudflare: CloudflareClient
     private let artifact: RelayArtifact
-    private let variables: [String: String]
     private let makeSubdomainName: @Sendable () -> String
     private let makeBoundary: @Sendable () -> String
 
-    /// - Parameter variables: 填進產物 manifest `requiredVars` 的 `plain_text` binding(例如 `BACKEND_URL`)。
     public init(
-        transport: any CloudflareTransport, artifact: RelayArtifact, variables: [String: String] = [:],
+        transport: any CloudflareTransport, artifact: RelayArtifact,
         makeSubdomainName: @escaping @Sendable () -> String = RelayDeployer.randomSubdomainName,
         makeBoundary: @escaping @Sendable () -> String = { "purrdr-\(UUID().uuidString)" }
     ) {
         self.cloudflare = CloudflareClient(transport: transport)
         self.artifact = artifact
-        self.variables = variables
         self.makeSubdomainName = makeSubdomainName
         self.makeBoundary = makeBoundary
     }
@@ -179,7 +176,7 @@ public struct RelayDeployer: Sendable {
     }
 
     private func upload(token: String, accountURL: String, initial: Bool) async throws {
-        let metadata = try artifact.metadata(initial: initial, variables: variables)
+        let metadata = try artifact.metadata(initial: initial)
         let boundary = makeBoundary()
         var body = Data()
         func append(_ text: String) { body.append(Data(text.utf8)) }

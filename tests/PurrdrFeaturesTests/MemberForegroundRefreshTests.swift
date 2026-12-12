@@ -86,32 +86,33 @@ struct MemberForegroundRefreshTests {
 
     enum SetupError: Error { case notSignedIn }
 
-    @Test("已登入回前景:這支手機有了中繼服務,中繼選項出現")
-    func foregroundLoadsServicesAndTurnsRelayOn() async throws {
+    @Test("已登入回前景:重讀這支手機的中繼服務清單")
+    func foregroundLoadsServices() async throws {
         let model = try await signedIn(later: [])
         let store = attachRelayBinding(to: model, services: [])
         await model.foregroundChanged(isActive: true)
-        #expect(!model.relayModeAvailable)
+        #expect(model.relayBinding?.services.isEmpty == true)
 
         store.upsert(Self.relayService)
+        clock.date.addTimeInterval(61)
         await model.foregroundChanged(isActive: true)
 
-        #expect(model.relayModeAvailable)
+        #expect(model.relayBinding?.services == [Self.relayService])
     }
 
-    @Test("這支手機沒有中繼服務就看不到中繼選項;移除最後一個後選項消失")
-    func relayOffWithoutServices() async throws {
+    @Test("移除最後一個中繼服務後清單是空的")
+    func removingTheLastService() async throws {
         let model = try await signedIn(later: [])
         _ = attachRelayBinding(to: model, services: [Self.relayService])
         await model.foregroundChanged(isActive: true)
-        #expect(model.relayModeAvailable)
+        #expect(model.relayBinding?.services == [Self.relayService])
 
         await model.relayBinding?.remove(accountID: Self.relayService.accountID)
 
-        #expect(!model.relayModeAvailable)
+        #expect(model.relayBinding?.services.isEmpty == true)
     }
 
-    @Test("登出不清除中繼服務與權杖:登出時選項隨登入狀態消失,再登入就回來")
+    @Test("登出不清除中繼服務與權杖")
     func signOutKeepsRelayServices() async throws {
         let model = try await signedIn(later: [])
         let relayTokens = InMemoryRelayTokenStore()
@@ -123,7 +124,6 @@ struct MemberForegroundRefreshTests {
         await model.signOut()
 
         #expect(model.phase == .signedOut)
-        #expect(!model.relayModeAvailable)
         #expect(model.relayBinding?.services == [Self.relayService])
         #expect(try relayTokens.token(accountID: Self.relayService.accountID) == "cf-token")
     }
@@ -200,25 +200,6 @@ struct MemberForegroundRefreshTests {
         #expect(model.isConnectionLimited == false)
     }
 
-    @Test("領憑證被告知不能用:隱藏選項,但不動這支手機的中繼服務與權杖;回前景不會自己解除")
-    func notBoundTicketHidesOptionOnly() async throws {
-        let model = try await signedIn(later: [])
-        let relayTokens = InMemoryRelayTokenStore()
-        try relayTokens.setToken("cf-token", accountID: Self.relayService.accountID)
-        _ = attachRelayBinding(to: model, services: [Self.relayService], tokens: relayTokens)
-        await model.foregroundChanged(isActive: true)
-        #expect(model.relayModeAvailable)
-
-        model.reportRelayNotBound()
-        clock.date.addTimeInterval(61)
-        await model.foregroundChanged(isActive: true)
-
-        #expect(model.relayReportedNotBound)
-        #expect(!model.relayModeAvailable)
-        #expect(model.relayBinding?.services == [Self.relayService])
-        #expect(try relayTokens.token(accountID: Self.relayService.accountID) == "cf-token")
-    }
-
     @Test("foregroundChanged:非 active 不讀,active 才讀")
     func foregroundChangedOnlyReadsWhenActive() async throws {
         let model = try await signedIn(later: [.json(200, Self.memberJSON())])
@@ -259,6 +240,5 @@ struct MemberForegroundRefreshTests {
         await refresh.value
 
         #expect(model.phase == .signedIn(Replies.expectedGoogleMember))
-        #expect(!model.relayModeAvailable)
     }
 }

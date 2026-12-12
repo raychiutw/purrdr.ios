@@ -93,7 +93,6 @@ enum UITestingEnvironment {
             chatSeenStore: InMemoryChatSeenStore(),
             memberSession: session,
             relayBinding: relayBinding,
-            relayNotBound: RelayNotBoundReporter(),
             partition: partition,
             // 轉移訂閱、撤銷其他裝置前確認是本人(#409);替身一律通過。
             deviceOwner: UITestingDeviceOwnerAuthenticator(),

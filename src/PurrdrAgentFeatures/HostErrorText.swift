@@ -31,8 +31,8 @@ package enum HostErrorText {
             connection == .openSSH
                 ? String(localized: "The host refused the connection. Check that Remote Login is on.")
                 : String(localized: "The host refused the connection. Check that Tailscale is on, on the host.")
-        case RelayEndpointError.notProvisioned:
-            String(localized: "Relay Mode isn’t ready yet. Please try again later.")
+        case RelayEndpointError.notConfigured:
+            String(localized: "Relay Mode needs to be set up on this host again.")
         case HostCredentialError.missingSecret:
             String(localized: "This host’s password or key isn’t on this device. Edit the host and enter it again.")
         case DeviceKeyError.secureEnclaveUnavailable:
@@ -114,10 +114,6 @@ package enum HostErrorText {
                     String(localized: "Disconnect Purrdr on another device, then try again."),
                     String(localized: "Or open Settings > Hosts, pick this host, and choose another way to connect."),
                 ])
-        case .notBound:
-            return RelayGuidance(
-                concernsHost: false, headline: String(localized: "Relay Mode needs your Cloudflare account"),
-                steps: [String(localized: "Open Settings > Hosts, pick this host, and choose another way to connect.")])
         case .pairingInvalid:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Relay Mode needs to be set up again"),
@@ -146,22 +142,6 @@ package enum HostErrorText {
                     String(localized: "If it keeps failing, check this host is the one you added in Settings > Hosts."),
                 ])
         }
-    }
-
-    /// 中繼模式每次連線都要登入帳號(#1208 B):沒登入或登入失效時不是「連不上」,說明要登入,並給不登入的出路。
-    package static var relaySignedOutGuidance: RelayGuidance {
-        RelayGuidance(
-            concernsHost: false, headline: String(localized: "Relay Mode needs you signed in"),
-            steps: [
-                String(localized: "Open Settings, tap Account, and sign in."),
-                String(localized: "Or open Settings > Hosts, pick this host, and choose another way to connect."),
-            ])
-    }
-
-    package static var relaySignedOutMessage: String {
-        let guidance = relaySignedOutGuidance
-        let steps = guidance.steps.joined(separator: " ")
-        return String(localized: "\(guidance.headline). \(steps)")
     }
 
     /// 中繼模式失敗的一句話說明:headline 加上步驟。

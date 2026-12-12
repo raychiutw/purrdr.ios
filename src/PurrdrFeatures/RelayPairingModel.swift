@@ -4,10 +4,12 @@ import PurrdrCore
 import PurrdrHTTPS
 import Synchronization
 
-/// 純中繼配對的畫面 model(#1045、#1046、purrdr.host ADR-0030):掃到帶中繼欄位的 QR 後,只靠中繼完成配對。
+/// 純中繼配對的畫面 model(#1045、#1046、purrdr.host ADR-0030、ADR-0032):掃到帶中繼欄位的 QR 後,只靠中繼完成配對,
+/// 不需要登入或 Cloudflare 權杖。
 ///
 /// 只管狀態與文案:連線與握手在 `RelayPairingClient`(PurrdrHTTPS),這裡吃它的狀態串流,依狀態自動前進(不需手動重新整理)。
-/// 核准後把裝置權杖與中繼主機一起存下(`saveHost`),之後走一般流程連線。
+/// 核准後把裝置權杖、這台裝置的 app 金鑰與中繼主機一起存下(`saveHost`),之後走一般流程連線。
+/// 第一台裝置由主機終端機核准:手機顯示驗證碼,使用者在終端機輸入。
 /// 條件不符(手動輸入短碼、QR 沒有中繼欄位、主機沒有純中繼配對能力)時不送配對請求,直接引導改用 HTTPS 或 SSH(#1046)。
 @MainActor
 @Observable
@@ -28,8 +30,8 @@ public final class RelayPairingModel {
         _ invitation: RelayPairingInvitation, _ deviceName: String, _ onHostPublicKey: @escaping @Sendable (Data) -> Void
     ) -> AsyncThrowingStream<RelayPairingStatus, any Error>
 
-    /// 存下核准後的中繼主機與它的裝置權杖(權杖先寫,存不進去就整個失敗)。
-    public typealias SaveHost = @MainActor (_ host: HostConfiguration, _ deviceToken: String) throws -> Void
+    /// 存下核准後的中繼主機、它的裝置權杖與這台裝置的 app 金鑰(金鑰與權杖先寫,存不進去就整個失敗)。
+    public typealias SaveHost = @MainActor (_ host: HostConfiguration, _ deviceToken: String, _ appKey: String) throws -> Void
 
     public private(set) var phase: Phase = .idle
     /// 剩餘秒數(只在 `pending` 且有到期時間時有值),由 `runCountdown()` 更新。
@@ -39,17 +41,19 @@ public final class RelayPairingModel {
 
     @ObservationIgnored private let pair: Pair
     @ObservationIgnored private let saveHost: SaveHost
-    @ObservationIgnored private let isAvailable: @MainActor () -> Bool
     @ObservationIgnored private let deviceName: String
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: Sleep
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// 這次配對的主機名稱;沒給用 QR 的位址或「Host」。
+    @ObservationIgnored private var hostNameOverride: String?
+    /// 這次預期的房間 id(設定碼引導產生的):QR 不是它(別台主機)就中止、不送配對請求。
+    @ObservationIgnored private var expectedRoomID: String?
 
     public init(
-        isAvailable: @escaping @MainActor () -> Bool, deviceName: String, pair: @escaping Pair, saveHost: @escaping SaveHost,
+        deviceName: String, pair: @escaping Pair, saveHost: @escaping SaveHost,
         now: @escaping @Sendable () -> Date = { Date() }, sleep: @escaping Sleep = Sleeping.task
     ) {
-        self.isAvailable = isAvailable
         self.deviceName = deviceName
         self.pair = pair
         self.saveHost = saveHost
@@ -63,8 +67,11 @@ public final class RelayPairingModel {
         return false
     }
 
-    /// 這個入口要不要顯示:只有已綁定 Cloudflare 帳號的會員看得到(#1045)。
-    public var isOffered: Bool { isAvailable() }
+    /// 設定碼引導交來的條件(只影響之後的配對):主機名稱、預期的房間 id。沒給就是掃到什麼配什麼。
+    public func expect(roomID: String?, hostName: String?) {
+        expectedRoomID = roomID
+        hostNameOverride = hostName
+    }
 
     // MARK: - 入口
 
@@ -82,7 +89,7 @@ public final class RelayPairingModel {
     public func begin(_ invitation: RelayPairingInvitation) {
         task?.cancel()
         // 先進連線中,畫面不會閃過「掃描」那一頁。
-        if isAvailable(), invitation.relay != nil { phase = .connecting }
+        if invitation.relay != nil { phase = .connecting }
         task = Task { await run(invitation) }
     }
 
@@ -115,12 +122,12 @@ public final class RelayPairingModel {
 
     /// 跑完一次配對。
     public func run(_ invitation: RelayPairingInvitation) async {
-        guard isAvailable() else {
-            phase = .problem(.notBound)
-            return
-        }
         guard let relay = invitation.relay else {
             phase = .problem(.qrLacksRelay)
+            return
+        }
+        if let expectedRoomID, relay.keyHash != expectedRoomID {
+            phase = .problem(.wrongHost)
             return
         }
         savedHost = nil
@@ -152,8 +159,8 @@ public final class RelayPairingModel {
             phase = .pending(verificationCode: code, expiresAt: expires)
             remainingSeconds = expires.map { Self.secondsLeft(until: $0, now: now()) }
             return false
-        case .approved(let token):
-            finishApproved(token: token, invitation: invitation, relay: relay, hostKey: hostKey)
+        case .approved(let token, let appKey):
+            finishApproved(token: token, appKey: appKey, invitation: invitation, relay: relay, hostKey: hostKey)
             return true
         case .denied:
             phase = .problem(.denied)
@@ -167,19 +174,23 @@ public final class RelayPairingModel {
         }
     }
 
-    private func finishApproved(token: String?, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?) {
+    private func finishApproved(
+        token: String?, appKey: String?, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?
+    ) {
         remainingSeconds = nil
-        guard let token, !token.isEmpty else {
+        guard let token, !token.isEmpty, let appKey, !appKey.isEmpty else {
             phase = .problem(.approvalIncomplete)
             return
         }
-        guard let hostKey, let address = RelayAddress(keyHash: relay.keyHash, hostPublicKey: Self.hex(hostKey)) else {
+        guard let hostKey,
+              let address = RelayAddress(keyHash: relay.keyHash, hostPublicKey: Self.hex(hostKey), relayURL: relay.serviceURL)
+        else {
             phase = .problem(.somethingWentWrong)
             return
         }
-        let host = HostConfiguration(name: Self.hostName(for: invitation), connection: .relay(address))
+        let host = HostConfiguration(name: hostNameOverride ?? Self.hostName(for: invitation), connection: .relay(address))
         do {
-            try saveHost(host, token)
+            try saveHost(host, token, appKey)
             savedHost = host
             phase = .approved
         } catch {

@@ -215,7 +215,7 @@ struct SettingsTab: View {
                     onSaved: { host in
                         hosts.didSave(host)
                         finish()
-                    }, onSignIn: { flow.requestSignIn() }, onOtherMethods: { flow.path = [.addHost] })
+                    }, onOtherMethods: { flow.path = [.addHost] })
             case .connectionMethods(let id):
                 // 連線方式(#1269):清單、排序、目前使用、自動備援;新增與編輯單組連線在 sheet。
                 ConnectionMethodsPage(
@@ -303,6 +303,17 @@ struct SettingsTab: View {
                 }
             case .chatAndInput:
                 ChatAndInputSettingsPage(model: settings.model)
+            case .relayServices:
+                // 中繼服務與登入無關(purrdr.host#329):沒登入也能部署、更新、移除。
+                if let binding = member.relayBinding {
+                    RelayServicesSettingsPage(model: binding, expiry: member.relayTokenExpiry)
+                        .task {
+                            binding.load()
+                            await member.relayTokenExpiry?.refresh()
+                        }
+                } else {
+                    SettingsPageUnavailable()
+                }
             case .demoMode:
                 if let demo = settings.demo {
                     DemoModeSettingsPage(demo: demo)
@@ -355,12 +366,8 @@ struct SettingsTab: View {
         importURL = nil
         flow.closeModals()
         // 帶中繼欄位的配對 QR code:只走中繼配對這一條路,不經 HTTPS 測試頁、不消耗配對碼(#1045)。
-        // 中繼入口依會員狀態決定;冷啟動時還沒進過設定 tab,會員狀態可能還沒讀,先讀完再判斷(否則已登入也被當成未登入)。
         if RelayImportDecision.isRelayLink(url) {
-            Task {
-                await member.restoreIfUnknown()
-                flow.openExternalImport([.relayImport(url)])
-            }
+            flow.openExternalImport([.relayImport(url)])
             return
         }
         flow.openExternalImport([(try? hosts.screens.makeImportGuide(url)) != nil ? .importGuide(url) : .importFailed])
@@ -430,7 +437,7 @@ private struct SettingsRootView: View {
 
     private var generalCategories: [GeneralSettingsCategory] {
         GeneralSettingsCategory.categories(
-            hasLiveActivity: settings.liveActivity != nil, hasDemo: settings.demo != nil)
+            hasLiveActivity: settings.liveActivity != nil, hasDemo: settings.demo != nil, hasRelayServices: member.relayBinding != nil)
     }
 
     var body: some View {
@@ -544,6 +551,7 @@ private struct GeneralCategoryLabel: View {
         switch category {
         case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
         case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
+        case .relayServices: Label("Relay Services", systemImage: category.systemImage)
         case .demoMode: Label("Demo Mode", systemImage: category.systemImage)
         }
     }

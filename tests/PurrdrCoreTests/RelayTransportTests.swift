@@ -12,7 +12,7 @@ struct RelayTransportTests {
         _ relay: FakeRelay, hostKey: Data? = nil, timeout: Duration = .seconds(120), sleep: @escaping Sleep = Sleeping.task
     ) -> RelayHostServiceTransport {
         RelayHostServiceTransport(
-            hostPublicKey: hostKey ?? relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: timeout, sleep: sleep)
+            hostPublicKey: hostKey ?? relay.hostPublicKey, credentials: relay, connecting: relay, handshakeTimeout: timeout, sleep: sleep)
     }
 
     @Test("握手後依序送裝置權杖與接回請求(同一個 session id,第一次連線最後序號 0),主機回覆後才開始收送")
@@ -27,7 +27,7 @@ struct RelayTransportTests {
         #expect(requests.first?.sessionID.count == 32)
     }
 
-    @Test("中繼回收連線:每次重連領新憑證,以同一個 session id 接回;斷線瞬間送的訊息補送,主機不漏不重複")
+    @Test("中繼回收連線:每次重連重取憑證,以同一個 session id 接回;斷線瞬間送的訊息補送,主機不漏不重複")
     func reconnectsAndResumesAfterTheRelayRecyclesTheConnection() async throws {
         let relay = FakeRelay()
         let sleeper = RecordingSleeper(fires: { _ in true })
@@ -44,32 +44,34 @@ struct RelayTransportTests {
         let requests = relay.log.resumeRequests
         #expect(requests.count == 2)
         #expect(Set(requests.map(\.sessionID)).count == 1)
-        #expect(relay.log.ticketsIssued == 2)
+        #expect(relay.log.credentialsIssued == 2)
         #expect(relay.hostArrivals == [1, 2])
         reader.cancel()
         await session.close()
     }
 
-    @Test("連到後台下發的 relayUrl:production 與 stage 各自取後台給的值,不拼路徑")
-    func connectsToTheURLTheBackendGave() async throws {
+    @Test("連到主機配對時記下的中繼服務網址,帶房間 id 與這台裝置的 app 金鑰,不拼路徑(路徑由連線器加)")
+    func connectsWithTheHostsRelayURLRoomAndAppKey() async throws {
         for url in ["wss://purrdr-relay.example.workers.dev", "wss://relay-stage.example.test"] {
             let relay = FakeRelay(relayURL: URL(string: url))
             let session = try await transport(relay).open(bearerToken: "t")
             await session.close()
             #expect(relay.log.connectedURLs.map(\.absoluteString) == [url])
+            #expect(relay.log.connectedRooms == [FakeRelay.room])
+            #expect(relay.log.connectedAppKeys == relay.log.appKeys)
         }
     }
 
-    @Test("後台沒給 relayUrl(舊後台、尚未開通):明確失敗、不連線、不猜網址")
+    @Test("主機沒有記中繼網址(舊設定):明確失敗、不連線、不猜網址")
     func missingRelayURLFailsWithoutConnecting() async throws {
         let relay = FakeRelay(relayURL: nil)
 
-        await #expect(throws: RelayEndpointError.notProvisioned) { _ = try await transport(relay).open(bearerToken: "t") }
+        await #expect(throws: RelayEndpointError.notConfigured) { _ = try await transport(relay).open(bearerToken: "t") }
         #expect(relay.log.connections == 0)
         #expect(relay.log.connectedURLs.isEmpty)
     }
 
-    @Test("經中繼取 Agent 列表:每次連線領一次憑證,握手後第一個加密訊息是裝置權杖")
+    @Test("經中繼取 Agent 列表:每次連線取一次憑證,握手後第一個加密訊息是裝置權杖")
     func agentListOverRelay() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -82,7 +84,7 @@ struct RelayTransportTests {
         await connection.disconnect()
 
         #expect(snapshot.agents.map(\.paneID) == ["w1:p6", "w2:p1"])
-        #expect(relay.log.ticketsIssued == 1)
+        #expect(relay.log.credentialsIssued == 1)
         #expect(relay.log.connections == 1)
         #expect(relay.log.firstEncryptedFrame == .auth("token-ok"))
         #expect(service.log.authorizations == ["Bearer token-ok"])
@@ -134,10 +136,10 @@ struct RelayTransportTests {
         #expect(relay.log.firstEncryptedFrame == .auth("t"))
     }
 
-    @Test("領憑證失敗:不連中繼服務")
-    func ticketFailureDoesNotConnect() async throws {
+    @Test("取憑證失敗:不連中繼服務")
+    func credentialFailureDoesNotConnect() async throws {
         let relay = FakeRelay()
-        relay.failTickets(with: HostServiceError.unreachable)
+        relay.failCredentials(with: HostServiceError.unreachable)
 
         await #expect(throws: HostServiceError.unreachable) { _ = try await transport(relay).open(bearerToken: "t") }
         #expect(relay.log.connections == 0)
@@ -145,7 +147,7 @@ struct RelayTransportTests {
 
     // MARK: - 握手階段等主機上線(#1197)
 
-    @Test("握手時主機不在線(peer down):不送 hello、留在同一條連線;peer up 後才握手成功,只開一條連線、只領一次憑證")
+    @Test("握手時主機不在線(peer down):不送 hello、留在同一條連線;peer up 後才握手成功,只開一條連線、只取一次憑證")
     func waitsForPeerUpBeforeSendingHello() async throws {
         let relay = FakeRelay()
         relay.enqueue(.hostAbsent)
@@ -158,7 +160,7 @@ struct RelayTransportTests {
         relay.hostComesOnline()
         let session = try await opening.value
         #expect(relay.log.connections == 1)
-        #expect(relay.log.ticketsIssued == 1)
+        #expect(relay.log.credentialsIssued == 1)
         #expect(relay.log.closedByApp == 0)
         await session.close()
     }
@@ -169,7 +171,7 @@ struct RelayTransportTests {
         relay.enqueue(.hostAbsent)
         let gate = RelayEstablishDeadlineTests.Gate()
         let transport = RelayHostServiceTransport(
-            hostPublicKey: relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: .seconds(30),
+            hostPublicKey: relay.hostPublicKey, credentials: relay, connecting: relay, handshakeTimeout: .seconds(30),
             deadlineSleep: { _ in await gate.wait() })
         let opening = Task { try await transport.open(bearerToken: "t") }
         try await waitUntil { relay.log.connections == 1 }
@@ -179,7 +181,7 @@ struct RelayTransportTests {
         await #expect(throws: HostServiceError.unreachable) { _ = try await opening.value }
         #expect(relay.wires[0].sentCount == 0)
         #expect(relay.log.closedByApp == 1)
-        #expect(relay.log.ticketsIssued == 1)
+        #expect(relay.log.credentialsIssued == 1)
     }
 
     @Test("等 peer up 的期間取消:立刻結束並關閉 wire")
@@ -201,7 +203,7 @@ struct RelayTransportTests {
         let relay = FakeRelay()
         let session = try await transport(relay).open(bearerToken: "t")
         #expect(relay.log.connections == 1)
-        #expect(relay.log.ticketsIssued == 1)
+        #expect(relay.log.credentialsIssued == 1)
         await session.close()
     }
 }
