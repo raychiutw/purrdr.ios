@@ -183,7 +183,7 @@ public final class RelayPairingModel {
             return
         }
         guard let hostKey,
-              let address = RelayAddress(keyHash: relay.keyHash, hostPublicKey: Self.hex(hostKey), relayURL: relay.serviceURL)
+              let address = RelayAddress(keyHash: relay.keyHash, hostPublicKey: hostKey.lowercaseHex, relayURL: relay.serviceURL)
         else {
             phase = .problem(.somethingWentWrong)
             return
@@ -237,9 +237,5 @@ public final class RelayPairingModel {
         private let storage = Mutex<Data?>(nil)
         var value: Data? { storage.withLock { $0 } }
         func set(_ key: Data) { storage.withLock { $0 = key } }
-    }
-
-    private static func hex(_ data: Data) -> String {
-        data.map { String(format: "%02x", $0) }.joined()
     }
 }

@@ -35,8 +35,3 @@ public enum RelayFreeTier {
     /// 用量達到這個比例就提醒。
     public static let warningFraction = 0.8
 }
-
-/// 讀主機的中繼狀態(`relay.status`);連線型別依主機服務支援與否實作。
-public protocol HostRelayStatusReading: Sendable {
-    func relayStatus() async throws -> HostRelayStatus
-}

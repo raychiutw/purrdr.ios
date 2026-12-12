@@ -70,7 +70,7 @@ public struct RelayPairingInvitation: Equatable, Sendable {
 
     /// 主機 Noise 靜態公鑰(32 bytes 原始位元組)的指紋:SHA-256,小寫 hex。
     public static func fingerprint(ofHostPublicKey key: Data) -> String {
-        SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined()
+        Data(SHA256.hash(data: key)).lowercaseHex
     }
 }
 

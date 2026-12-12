@@ -10,14 +10,14 @@ struct RelayWireRobustnessTests {
 
     @Test("十六進位解碼:只收 ASCII 十六進位,非 ASCII、正負號、奇數長度都回 nil(不 trap)")
     func hexDecoding() {
-        #expect(HostServiceRelayStatusReader.data(hex: "00ff10") == Data([0x00, 0xFF, 0x10]))
-        #expect(HostServiceRelayStatusReader.data(hex: "") == Data())
-        #expect(HostServiceRelayStatusReader.data(hex: "+1") == nil)
-        #expect(HostServiceRelayStatusReader.data(hex: "-1") == nil)
-        #expect(HostServiceRelayStatusReader.data(hex: "é") == nil)
-        #expect(HostServiceRelayStatusReader.data(hex: "éé") == nil)
-        #expect(HostServiceRelayStatusReader.data(hex: "abc") == nil)
-        #expect(HostServiceRelayStatusReader.data(hex: "zz") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "00ff10") == Data([0x00, 0xFF, 0x10]))
+        #expect(HostIdentityVerifier.bytes(hex: "") == Data())
+        #expect(HostIdentityVerifier.bytes(hex: "+1") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "-1") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "é") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "éé") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "abc") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "zz") == nil)
     }
 
     // MARK: - 緩衝夾限

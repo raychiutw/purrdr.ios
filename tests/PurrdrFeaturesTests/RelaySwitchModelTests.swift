@@ -170,7 +170,7 @@ struct RelaySwitchModelTests {
     func unsupportedHostFallsBackToPairing() async throws {
         let parts = Self.makeParts()
         let roomID = try Self.codeRoom(parts)
-        parts.reads.reading = .failure(RelayEnrollmentError.hostLacksRelay)
+        parts.reads.reading = .failure(RelayHostSupportError.hostLacksRelay)
 
         await parts.model.confirmHostSet()
 
