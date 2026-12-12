@@ -95,6 +95,7 @@ struct RelaySetupView: View {
                     step("3", Text("Your host shows a QR code. Scan it next."))
                     TextField("Host name", text: $model.hostName, prompt: Text("Studio Mac"))
                         .textFieldStyle(.roundedBorder)
+                        .inputFieldTint()
                         .accessibilityIdentifier("relaySetup.hostName")
                 } else {
                     step("3", Text("Purrdr then switches this host to Relay Mode for you. You don’t need to scan anything."))

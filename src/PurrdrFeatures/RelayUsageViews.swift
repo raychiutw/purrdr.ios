@@ -37,13 +37,8 @@ struct RelayUsageSection: View {
             case .normal:
                 EmptyView()
             case .warning:
-                Label {
-                    Text("Your relay has used \(Int(service.fraction * 100))% of Cloudflare’s free daily limit.")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(AccessibleColors.planUsageLow.color)
-                }
-                .accessibilityIdentifier("account.relayUsage.warning")
+                RelayWarningLabel { Text("Your relay has used \(Int(service.fraction * 100))% of Cloudflare’s free daily limit.") }
+                    .accessibilityIdentifier("account.relayUsage.warning")
             case .exceeded:
                 ErrorLabel(
                     String(localized: "Your relay has reached Cloudflare’s free daily limit. Connections may fail until it resets at 00:00 UTC."),

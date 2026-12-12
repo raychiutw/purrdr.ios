@@ -12,7 +12,7 @@ struct RelayServiceURLTests {
 
     @Test("不合規:http、路徑、尾端斜線、query、fragment、帳密、空白、非 ASCII、超過 2048 bytes", arguments: [
         "http://a.example", "wss://a.example", "https://a.example/", "https://a.example/v1", "https://a.example?x", "https://a.example#f",
-        "https://u:p@a.example", "https://a .example", "https://相機.example", "https://", "",
+        "https://u:p@example.com", "https://a .example", "https://相機.example", "https://", "",
         "https://" + String(repeating: "a", count: 2048) + ".example",
     ])
     func rejects(text: String) {

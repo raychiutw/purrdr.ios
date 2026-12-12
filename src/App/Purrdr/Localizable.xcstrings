@@ -18498,17 +18498,6 @@
         }
       }
     },
-    "This device can only look" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置只能查看"
-          }
-        }
-      }
-    },
     "This device can only view this host, so it can’t change this." : {
       "extractionState" : "manual",
       "localizations" : {
