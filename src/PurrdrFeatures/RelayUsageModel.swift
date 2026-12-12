@@ -1,0 +1,116 @@
+import Foundation
+import Observation
+import PurrdrCore
+
+/// 中繼用量(purrdr.ios#1332、purrdr.host#329):每台主機今日的收送訊息數,以及同一個中繼服務底下這支手機知道的主機加總,
+/// 對照 Cloudflare 免費額度(每天約 200 萬則入站訊息,見 `RelayFreeTier`)。
+///
+/// 估算:主機送出的與 app 送出的訊息都進中繼服務,主機記的「收到」就是 app 經中繼轉來的,所以兩個方向相加。
+/// 只加總這支手機有的主機,其他手機的主機也用同一個中繼服務時實際用量更高。
+@MainActor
+@Observable
+public final class RelayUsageModel {
+    /// 一台要讀用量的主機。`relayURL` 是配對時記下的中繼服務網址,沒有就不歸到任何服務。
+    public struct Source {
+        public var hostID: UUID
+        public var hostName: String
+        public var relayURL: String?
+        public var reader: any HostRelayStatusReading
+
+        public init(hostID: UUID, hostName: String, relayURL: String?, reader: any HostRelayStatusReading) {
+            self.hostID = hostID
+            self.hostName = hostName
+            self.relayURL = relayURL
+            self.reader = reader
+        }
+    }
+
+    /// 一台主機今日的用量(日期不是今天時數字為 0)。
+    public struct HostUsage: Equatable, Sendable {
+        public var hostName: String
+        public var messagesReceived: Int
+        public var messagesSent: Int
+        public var connectedApps: Int
+    }
+
+    public enum Level: Equatable, Sendable {
+        case normal
+        /// 達到免費額度的 80%。
+        case warning
+        /// 用滿免費額度。
+        case exceeded
+    }
+
+    /// 一個中繼服務底下的加總。
+    public struct ServiceUsage: Equatable, Identifiable, Sendable {
+        public var relayURL: String
+        public var hostNames: [String]
+        public var estimatedMessages: Int
+        public var id: String { relayURL }
+
+        /// 佔免費額度的比例(可超過 1)。
+        public var fraction: Double { Double(estimatedMessages) / Double(RelayFreeTier.dailyInboundMessages) }
+
+        public var level: Level {
+            if estimatedMessages >= RelayFreeTier.dailyInboundMessages { return .exceeded }
+            return fraction >= RelayFreeTier.warningFraction ? .warning : .normal
+        }
+    }
+
+    /// 畫面列出的一台主機。
+    public struct HostRow: Identifiable, Equatable, Sendable {
+        public var id: UUID
+        public var usage: HostUsage
+    }
+
+    public private(set) var services: [ServiceUsage] = []
+    /// 讀得到用量的主機,依來源順序。
+    public private(set) var hostRows: [HostRow] = []
+    public private(set) var isLoading = false
+
+    private var hostUsages: [UUID: HostUsage] = [:]
+    private let sources: @MainActor () -> [Source]
+    private let now: @MainActor () -> Date
+
+    public init(sources: @escaping @MainActor () -> [Source], now: @escaping @MainActor () -> Date = { Date() }) {
+        self.sources = sources
+        self.now = now
+    }
+
+    /// 有任何中繼服務達到提醒門檻。
+    public var hasWarning: Bool { services.contains { $0.level != .normal } }
+
+    /// 這台主機今日的用量;舊版主機沒有用量欄位或讀不到時是 `nil`。
+    public func usage(for hostID: UUID) -> HostUsage? { hostUsages[hostID] }
+
+    /// 讀每台主機的 `relay.status` 並重新加總;讀不到的主機略過。
+    public func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        let today = RelayUsage.utcDateString(for: now())
+        var readings: [(source: Source, usage: HostUsage)] = []
+        for source in sources() {
+            guard let status = try? await source.reader.relayStatus(), let usage = status.usage else { continue }
+            let isToday = usage.date == today
+            readings.append((source, HostUsage(
+                hostName: source.hostName, messagesReceived: isToday ? usage.messagesReceived : 0,
+                messagesSent: isToday ? usage.messagesSent : 0, connectedApps: status.connectedApps)))
+        }
+        hostUsages = Dictionary(readings.map { ($0.source.hostID, $0.usage) }, uniquingKeysWith: { _, latest in latest })
+        hostRows = readings.map { HostRow(id: $0.source.hostID, usage: $0.usage) }
+        services = Self.aggregate(readings.map { ($0.source.relayURL, $0.usage) })
+    }
+
+    private static func aggregate(_ readings: [(relayURL: String?, usage: HostUsage)]) -> [ServiceUsage] {
+        var services: [ServiceUsage] = []
+        for (relayURL, usage) in readings {
+            guard let relayURL, RelayServiceURL.isSameService(relayURL, relayURL) else { continue }
+            let index = services.firstIndex { RelayServiceURL.isSameService($0.relayURL, relayURL) }
+                ?? { services.append(ServiceUsage(relayURL: relayURL, hostNames: [], estimatedMessages: 0)); return services.count - 1 }()
+            services[index].hostNames.append(usage.hostName)
+            services[index].estimatedMessages += usage.messagesReceived + usage.messagesSent
+        }
+        return services
+    }
+}

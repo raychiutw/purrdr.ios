@@ -49,6 +49,20 @@ public struct HostScreens {
             cache: hosts.crossHostUsageCache)
     }
 
+    /// 中繼用量(purrdr.ios#1332):有中繼連線方式的已存主機,各自經現有連線讀 `relay.status`;Demo 模式沒有。
+    public func relayUsage() -> RelayUsageModel {
+        let hosts = hosts
+        return RelayUsageModel(sources: { [weak hosts] in
+            guard let hosts, !hosts.isDemoMode else { return [] }
+            return hosts.hosts.compactMap { host in
+                guard let relayAddress = host.connections.lazy.compactMap({ $0.connection.relay }).first,
+                    let reader = hosts.hostStatusConnection(for: host.id) as? any HostRelayStatusReading
+                else { return nil }
+                return RelayUsageModel.Source(hostID: host.id, hostName: host.name, relayURL: relayAddress.relayURL, reader: reader)
+            }
+        })
+    }
+
     /// 登入 Shell、檔案的主機挑選鈕(#245):只列支援的主機,預設上次選的電腦或選取中主機。
     /// 檔案只有 SSH 主機;登入 Shell 還包括主機服務有 `login_shell` 的 HTTPS 主機。
     public func hostPicker(for scope: HostPickerScope, preferring: HostSelection? = nil) -> HostPickerModel {
