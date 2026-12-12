@@ -56,6 +56,8 @@ struct LaunchEnvironment {
     var memberSession: MemberSession
     /// 帳號頁的中繼綁定(#1311):正式有,UI 測試沒有(整區不顯示、不連 Cloudflare)。
     var relayBinding: RelayBindingModel?
+    /// 權杖到期提醒(#1313):正式有,UI 測試沒有(不查 Cloudflare、不排通知)。
+    var relayTokenExpiry: RelayTokenExpiryModel?
     /// 中繼連線發現會員沒開通時的訊號(#980):`AppAssembly` 接到會員 model。
     var relayNotEnabled: RelayNotEnabledReporter
     var partition: MemberPartition
