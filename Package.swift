@@ -85,7 +85,7 @@ let package = Package(
         // 傳輸 seam 的 adapter:HTTPS(WSS)與 SSH 橋接(exec 的 stdio 上跑 WebSocket;升級驗證用 swift-crypto 的 SHA-1)。
         .target(
             name: "PurrdrHTTPS",
-            dependencies: ["PurrdrCore", .product(name: "Crypto", package: "swift-crypto")],
+            dependencies: ["PurrdrCore", "PurrdrNotificationContent", .product(name: "Crypto", package: "swift-crypto")],
             path: "src/PurrdrHTTPS",
             swiftSettings: strictSettings
         ),
