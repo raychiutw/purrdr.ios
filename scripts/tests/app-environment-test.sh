@@ -59,6 +59,7 @@ cat > "$app/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>Purrdr</string>
+<key>CFBundleIdentifier</key><string>com.raychiu.purrdr</string>
 <key>PurrdrAppEnvironment</key><string>production</string>
 <key>PurrdrBackendURL</key><string>https://purrdr-backend.lean-lean.workers.dev</string>
 </dict></plist>
@@ -86,6 +87,29 @@ dirty="$work/DirtyNamePattern.app"
 cp -R "$app" "$dirty"
 printf 'binary https://purrdr-backend-stage.other.example end' > "$dirty/Purrdr"
 expect_fail "掃描:自訂 stage 網域時,執行檔仍含 stage 名稱樣式" env PURRDR_STAGE_BACKEND_URL=https://stage.custom.example sh scripts/scan-archive-for-stage.sh "$dirty"
+# Beta App 的識別不得出現在正式 build(ADR-0035)。正式 id 是 Beta id 的前綴:乾淨 .app 用正式 id(與 .notification-service、.widgets、App Group)必須通過。
+good_ids="$work/GoodIds.app"
+cp -R "$app" "$good_ids"
+printf 'binary com.raychiu.purrdr com.raychiu.purrdr.notification-service com.raychiu.purrdr.widgets group.com.raychiu.purrdr purrdr:// end' > "$good_ids/Purrdr"
+expect_ok "掃描:正式 id(含前綴相同的擴充、App Group)不被誤判成 Beta" sh scripts/scan-archive-for-stage.sh "$good_ids"
+for beta_text in com.raychiu.purrdr.beta com.raychiu.purrdr.beta.notification-service com.raychiu.purrdr.beta.widgets group.com.raychiu.purrdr.beta purrdr-beta://; do
+  dirty="$work/BetaId.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
+  printf 'binary %s end' "$beta_text" > "$dirty/Purrdr"
+  expect_fail "掃描:執行檔含 Beta 識別 $beta_text" sh scripts/scan-archive-for-stage.sh "$dirty"
+done
+dirty="$work/BetaBundle.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
+sed 's|<string>com.raychiu.purrdr</string>|<string>com.raychiu.purrdr.beta</string>|' "$app/Info.plist" > "$dirty/Info.plist"
+expect_fail "掃描:Info.plist 的 CFBundleIdentifier 是 Beta id" sh scripts/scan-archive-for-stage.sh "$dirty"
+dirty="$work/BetaScheme.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
+sed 's|</dict></plist>|<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>purrdr-beta</string></array></dict></array></dict></plist>|' "$app/Info.plist" > "$dirty/Info.plist"
+expect_fail "掃描:Info.plist 註冊了 purrdr-beta scheme" sh scripts/scan-archive-for-stage.sh "$dirty"
+dirty="$work/OtherBundle.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
+sed 's|<string>com.raychiu.purrdr</string>|<string>com.raychiu.purrdr.other</string>|' "$app/Info.plist" > "$dirty/Info.plist"
+expect_fail "掃描:CFBundleIdentifier 不是恰好的正式 id" sh scripts/scan-archive-for-stage.sh "$dirty"
+# mutation:把掃描的 Beta 規則拿掉,上面的 Beta 案例必須因此「通過」(證明斷言不是恆真)。
+sed -e '/Beta App 的識別不得出現/,/^fi$/d' scripts/scan-archive-for-stage.sh > "$work/scan-no-beta.sh"
+dirty="$work/BetaId2.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"; printf 'binary com.raychiu.purrdr.beta end' > "$dirty/Purrdr"
+expect_ok "mutation:拿掉 Beta 識別規則後,含 Beta id 的 app 竟然通過(=規則確實是它在擋)" sh "$work/scan-no-beta.sh" "$dirty"
 expect_fail "掃描:路徑不存在" sh scripts/scan-archive-for-stage.sh "$work/nope.app"
 
 # 7. Beta 設定(ADR-0035):環境是 beta、網址是占位(不是正式網址、也不是 stage),Plus 關閉

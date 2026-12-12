@@ -43,6 +43,19 @@ mutate "拿掉版本不符的失敗訊息" 's/必須是 \$beta_version/必須是
 mutate "改寫專案檔版本號" '$a\
           sed -i "" s/0.58.0/0.58.7/ src\/App\/Purrdr.xcodeproj\/project.pbxproj'
 
+# Beta App(ADR-0035):識別與簽章都是 Beta 的。
+mutate "archive 改回正式 scheme" 's/-scheme "Purrdr Beta"/-scheme Purrdr/'
+mutate "archive 改回 Release 設定" 's/-configuration Beta/-configuration Release/'
+mutate "Beta bundle id 改成正式 id" 's/beta_bundle_id="com\.raychiu\.purrdr\.beta"/beta_bundle_id="com.raychiu.purrdr"/'
+mutate "Beta App Group 改成正式的" 's/beta_app_group="group\.com\.raychiu\.purrdr\.beta"/beta_app_group="group.com.raychiu.purrdr"/'
+mutate "Beta URL scheme 改成 purrdr" 's/beta_url_scheme="purrdr-beta"/beta_url_scheme="purrdr"/'
+mutate "拿掉 bundle id 核對" 's/archive 的 CFBundleIdentifier 是/archive 的 X 是/'
+mutate "拿掉 URL scheme 核對" 's/CFBundleURLTypes:0:CFBundleURLSchemes:0/CFBundleURLTypes:0:Foo/'
+mutate "拿掉擴充 bundle id 核對" 's/Beta App 的擴充必須是/擴充是/'
+mutate "不展開 entitlements 的 App Group 變數" 's/sed "s\/\\$(PURRDR_APP_GROUP)/sed "s\/XX(PURRDR_APP_GROUP)/'
+mutate "App Group 檢查改用正式值" 's/"\$app_group" != "\$beta_app_group"/"$app_group" != "group.com.raychiu.purrdr"/'
+mutate "TestFlight 等待指向正式 bundle id" 's/--bundle-id "\$beta_bundle_id"/--bundle-id com.raychiu.purrdr/'
+
 # 舊的 testflight.yml 不能留著(它會在版號變動時出 production 設定的 build)。
 expect_fail "舊的 testflight.yml 已移除" test -e .github/workflows/testflight.yml
 
