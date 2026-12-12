@@ -1,6 +1,9 @@
 import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// 中繼模式引導(#1330、purrdr.host#329、purrdr.host#ADR-0032):選中繼服務 → 顯示設定碼與主機指令 → 掃主機的配對 QR → 終端機核准。
 /// 文字一步一句、不寫技術名詞;狀態與文案都在 `RelaySetupModel`、`RelayPairingModel`。
@@ -70,9 +73,15 @@ struct RelaySetupView: View {
                 step("2", Text("When it asks, paste this setup code:"))
                 if let setup = model.setupCode {
                     codeBox(Text(verbatim: setup.code), identifier: "relaySetup.code")
-                    Button(copied ? "Copied" : "Copy Setup Code", systemImage: copied ? "checkmark" : "document.on.document") {
+                    Button {
                         Self.copy(setup.code)
                         copied = true
+                    } label: {
+                        if copied {
+                            Label("Copied", systemImage: "checkmark")
+                        } else {
+                            Label("Copy Setup Code", systemImage: "document.on.document")
+                        }
                     }
                     .secondaryInlineButton(size: .compact)
                     .accessibilityIdentifier("relaySetup.copy")
