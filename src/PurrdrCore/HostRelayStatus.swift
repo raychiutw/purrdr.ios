@@ -7,14 +7,31 @@ public struct HostRelayStatus: Equatable, Sendable {
     public let updateRequired: Bool
     /// 後台的最低中繼版本;只在 `updateRequired` 時有值。
     public let minRelayVersion: String?
+    /// 目前經中繼連線中的 app 數。
+    public let connectedApps: Int
+    /// 主機記到的當日用量;舊版主機沒有這些欄位時為 `nil`。
+    public let usage: RelayUsage?
 
-    public init(keyHash: String? = nil, updateRequired: Bool = false, minRelayVersion: String? = nil) {
+    public init(
+        keyHash: String? = nil, updateRequired: Bool = false, minRelayVersion: String? = nil, connectedApps: Int = 0, usage: RelayUsage? = nil
+    ) {
         self.keyHash = keyHash
         self.updateRequired = updateRequired
         self.minRelayVersion = updateRequired ? minRelayVersion : nil
+        self.connectedApps = connectedApps
+        self.usage = usage
     }
 
     public init(_ result: HostServiceProtocol.RelayStatusResult) {
-        self.init(keyHash: result.keyHash, updateRequired: result.updateRequired ?? false, minRelayVersion: result.minRelayVersion)
+        // 日期與數字要同時有才算有用量;只缺一個方向的數字當成 0。
+        let usage: RelayUsage? =
+            if let date = result.usageDate, result.messagesReceivedToday != nil || result.messagesSentToday != nil {
+                RelayUsage(date: date, messagesReceived: result.messagesReceivedToday ?? 0, messagesSent: result.messagesSentToday ?? 0)
+            } else {
+                nil
+            }
+        self.init(
+            keyHash: result.keyHash, updateRequired: result.updateRequired ?? false, minRelayVersion: result.minRelayVersion,
+            connectedApps: result.apps, usage: usage)
     }
 }

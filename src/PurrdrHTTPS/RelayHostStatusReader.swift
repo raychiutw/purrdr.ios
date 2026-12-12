@@ -44,3 +44,9 @@ public struct HostServiceRelayStatusReader: Sendable {
     /// 嚴格的 ASCII 十六進位解碼(與主機身分驗證共用同一份,不收正負號與非 ASCII)。
     package static func data(hex: String) -> Data? { HostIdentityVerifier.bytes(hex: hex) }
 }
+
+extension HTTPSHostConnection: HostRelayStatusReading {
+    public func relayStatus() async throws -> HostRelayStatus {
+        try await HostServiceRelayStatusReader(connection: self).status()
+    }
+}
