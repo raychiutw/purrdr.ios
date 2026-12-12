@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import Security
+import PurrdrNotificationContent
 
 /// 把 Cloudflare API 權杖存在 Keychain(#1311、#1329):每個 Cloudflare 帳號一個項目(與會員無關),只在這支裝置、第一次解鎖後可讀,
 /// 不設 `kSecAttrSynchronizable`(不進 iCloud 鑰匙圈),也不送後台。寫入先更新、沒有才新增(同 `KeychainTokenStore`)。
@@ -10,7 +11,7 @@ public struct KeychainRelayTokenStore: RelayTokenStore {
 
     static let accountPrefix = "relay.cloudflareToken."
 
-    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = "com.raychiu.purrdr") {
+    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = AppIdentity.current.keychainService()) {
         self.keychain = keychain
         self.service = service
     }
