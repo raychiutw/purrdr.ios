@@ -1,26 +1,41 @@
 import Crypto
 import Foundation
+import PurrdrCore
 import PurrdrNotificationContent
 
 // 純中繼配對的格式(#1044、purrdr.host ADR-0030):QR 連結的中繼欄位,以及握手後的兩種加密訊息——
 // 種類 11 配對請求(app → 主機)與種類 12 配對狀態(主機 → app)。沒有 I/O,位元組與 purrdr.host 的
 // `fixtures/relay-pairing/vectors.json` 對拍(`RelayPairingVectorTests`)。
 
-/// 配對 QR／連結:`purrdr://pair?address=…&code=…[&relay_key_hash=<64hex>&host_fingerprint=<64hex>]`。
+/// 配對 QR／連結:`purrdr://pair?address=…&code=…[&relay_key_hash=<64hex>&host_fingerprint=<64hex>&relay_url=<https 網址>&pairing_app_key=<64hex>]`。
+/// 只靠中繼連線的主機沒有 HTTPS 位址,`address` 是空值或缺席(purrdr.host#ADR-0032)。
 public struct RelayPairingInvitation: Equatable, Sendable {
-    /// 中繼欄位;兩個一起出現且格式正確才有值,否則是 `nil`(退回既有的 HTTPS 或 SSH 配對)。
-    public struct Relay: Equatable, Sendable {
-        /// 中繼配對金鑰的 SHA-256(小寫 hex,64 字元);向後台領憑證、找到主機的房間。
+    /// 中繼欄位;四個一起出現且格式正確才有值,否則是 `nil`(退回既有的 HTTPS 或 SSH 配對)。
+    public struct Relay: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+        /// 房間 id:主機中繼金鑰的 SHA-256(小寫 hex,64 字元);配對連線以它找到主機的房間。
         public let keyHash: String
         /// 主機 Noise 靜態公鑰的 SHA-256(小寫 hex,64 字元);握手前釘住。
         public let hostFingerprint: String
+        /// 中繼服務網址(`https://…`)。
+        public let serviceURL: String
+        /// 配對用 app 金鑰(小寫 hex,64 字元;5 分鐘作廢),只用來完成這次配對,不得進 log。
+        public let pairingAppKey: String
+
+        public var description: String { "Relay(room: \(keyHash.prefix(8))…, key: <redacted>)" }
+        public var debugDescription: String { description }
+
+        /// 配對連線用的憑證;網址不合規(建構時已擋)才會是 `nil`。
+        public var credential: RelayCredential? {
+            RelayServiceURL.webSocketURL(fromHTTPS: serviceURL).map { RelayCredential(url: $0, room: keyHash, appKey: pairingAppKey) }
+        }
     }
 
+    /// 主機的 HTTPS 位址;只靠中繼的主機是空字串。
     public let address: String
     public let pairingCode: String
     public let relay: Relay?
 
-    /// 不是 `purrdr://pair` 或缺位址、配對碼時回 `nil`。
+    /// 不是 `purrdr://pair`、缺配對碼,或沒有中繼欄位而缺位址時回 `nil`。
     public init?(link: URL) {
         guard let scheme = link.scheme?.lowercased(), AppIdentity.current.acceptedLinkSchemes.contains(scheme), link.host?.lowercased() == "pair",
               let components = URLComponents(url: link, resolvingAgainstBaseURL: false)
@@ -29,14 +44,21 @@ public struct RelayPairingInvitation: Equatable, Sendable {
         for item in components.queryItems ?? [] {
             if let value = item.value, values[item.name] == nil { values[item.name] = value }
         }
-        guard let address = values["address"], !address.isEmpty, let code = values["code"], !code.isEmpty else { return nil }
+        guard let code = values["code"], !code.isEmpty else { return nil }
+        let parsedRelay = Self.relay(from: values)
+        let address = values["address"] ?? ""
+        guard parsedRelay != nil || !address.isEmpty else { return nil }
         self.address = address
         pairingCode = code
-        if let keyHash = Self.hex64(values["relay_key_hash"]), let fingerprint = Self.hex64(values["host_fingerprint"]) {
-            relay = Relay(keyHash: keyHash, hostFingerprint: fingerprint)
-        } else {
-            relay = nil
-        }
+        relay = parsedRelay
+    }
+
+    private static func relay(from values: [String: String]) -> Relay? {
+        guard let keyHash = hex64(values["relay_key_hash"]), let fingerprint = hex64(values["host_fingerprint"]),
+              let serviceURL = values["relay_url"], RelayServiceURL.validatedHTTPS(serviceURL) != nil,
+              let appKey = hex64(values["pairing_app_key"])
+        else { return nil }
+        return Relay(keyHash: keyHash, hostFingerprint: fingerprint, serviceURL: serviceURL, pairingAppKey: appKey)
     }
 
     private static func hex64(_ text: String?) -> String? {
@@ -84,8 +106,8 @@ public enum RelayPairingFailure: String, Equatable, Sendable {
 public enum RelayPairingStatus: Equatable, Sendable {
     /// 待核准:驗證碼只顯示在這支新裝置,等已核准的裝置輸入;`expiresAt` 是 RFC 3339 UTC 原文。
     case pending(verificationCode: String, expiresAt: String)
-    /// 已核准:`deviceToken` 只在這一則出現一次;沒帶(舊解碼端的相容形)就只知道核准。
-    case approved(deviceToken: String?)
+    /// 已核准:`deviceToken` 與這台裝置專屬的 `appKey`(64 位小寫 hex)只在這一則出現一次;沒帶(舊主機的相容形)就只知道核准。
+    case approved(deviceToken: String?, appKey: String? = nil)
     case denied
     case expired
     case failed(RelayPairingFailure, retryAfterMs: Int?)
@@ -121,9 +143,10 @@ public enum RelayPairingCodec {
         switch status {
         case .pending(let code, let expires):
             json += #""pending","verification_code":\#(string(code)),"expires_at":\#(string(expires))"#
-        case .approved(let token):
+        case .approved(let token, let appKey):
             json += #""approved""#
             if let token { json += #","device_token":\#(string(token))"# }
+            if let appKey { json += #","app_key":\#(string(appKey))"# }
         case .denied: json += #""denied""#
         case .expired: json += #""expired""#
         case .failed(let reason, let retryAfter):
@@ -151,11 +174,17 @@ public enum RelayPairingCodec {
             else { throw RelayPairingDecodeError.malformed }
             return .pending(verificationCode: code, expiresAt: expires)
         case "approved":
+            var token: String?
             if let raw = object["device_token"] {
-                guard let token = raw as? String else { throw RelayPairingDecodeError.malformed }
-                return .approved(deviceToken: token)
+                guard let text = raw as? String else { throw RelayPairingDecodeError.malformed }
+                token = text
             }
-            return .approved(deviceToken: nil)
+            var appKey: String?
+            if let raw = object["app_key"] {
+                guard let text = raw as? String else { throw RelayPairingDecodeError.malformed }
+                appKey = text
+            }
+            return .approved(deviceToken: token, appKey: appKey)
         case "denied": return .denied
         case "expired": return .expired
         case "failed":

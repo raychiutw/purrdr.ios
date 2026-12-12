@@ -11,20 +11,16 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
     /// 主機不認得 app 的接回協定版本(`relay_unsupported_version`,#982):app 太舊或太新,不重試。
     case unsupportedResumeVersion
     case handshakeFailed
-    /// 後台說這位會員還沒綁定自己的 Cloudflare 帳號(`relay_not_bound`)。
-    case notBound
-    /// 配對金鑰不認得或已撤銷(`relay_pairing_invalid`):要重新啟用。
+    /// 中繼服務不認得這台裝置的 app 金鑰或房間(401 `relay_unauthorized`,或關閉碼 4001 之後重連):金鑰被撤銷或主機換了金鑰,要重新配對。
     case pairingInvalid
     /// 中繼服務關閉連線。
     case closed(code: Int?)
 
     public var requiresAppUpdate: Bool { self == .unsupportedSuite || self == .unsupportedResumeVersion }
 
-    /// 裝置已滿或沒綁定:換個時間或由使用者到主機設定改連線方式才會好,app 不持續重撥、不自動換連線方式。
-    public var isLimit: Bool {
-        self == .deviceLimit || self == .notBound
-    }
+    /// 裝置已滿:換個時間或由使用者到主機設定改連線方式才會好,app 不持續重撥、不自動換連線方式。
+    public var isLimit: Bool { self == .deviceLimit }
 
-    /// 這個失敗之後多久再重撥:沒綁定 1 小時,其餘 300 秒(#980)。
-    public var retryDelay: TimeInterval { self == .notBound ? 3600 : 300 }
+    /// 這個失敗之後多久再重撥:300 秒(#980)。
+    public var retryDelay: TimeInterval { 300 }
 }

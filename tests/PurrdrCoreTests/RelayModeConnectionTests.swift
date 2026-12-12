@@ -2,7 +2,7 @@ import Foundation
 import PurrdrCore
 import Testing
 
-/// 中繼模式連線方式的資料面(#979):會員綁定才看得到、主機設定存取相容、不同步、不匯出。
+/// 中繼模式連線方式的資料面(#979):編輯器選項、主機設定存取相容、不同步、不匯出。
 @Suite("中繼模式:可見性與主機設定")
 struct RelayModeConnectionTests {
     static let keyHash = String(repeating: "ab", count: 32)
@@ -14,120 +14,10 @@ struct RelayModeConnectionTests {
 
     // MARK: - 可見性
 
-    @Test("已綁定時中繼模式列在最後;沒綁定看不到")
-    func visibilityFollowsRelayBinding() {
+    @Test("編輯器的選項:允許時中繼模式列在最後")
+    func visibilityFollowsAvailability() {
         #expect(RelayModeAvailability.selectableMethods(relayAvailable: true) == [.tailscaleSSH, .openSSH, .https, .relay])
         #expect(RelayModeAvailability.selectableMethods(relayAvailable: false) == [.tailscaleSSH, .openSSH, .https])
-    }
-
-    typealias FakeBackend = MemberSessionPushDevicesTests.FakeBackend
-
-    private func session(_ backend: FakeBackend) throws -> MemberSession {
-        let tokens = InMemoryTokenStore()
-        try tokens.setRefreshToken("refresh-1")
-        return MemberSession(transport: backend, tokenStore: tokens)
-    }
-
-    @Test("舊後台的 member 還帶 relayMode、relayUsage 欄位:忽略,會員照常解出來")
-    func memberIgnoresLegacyRelayFields() async throws {
-        let body = #"{"member":{"id":"m1","identities":[],"relayMode":true,"relayUsage":{"limit":1,"used":0,"resetsAt":"2026-12-07T00:00:00.000Z"}}}"#
-        let backend = FakeBackend(["GET /v1/members/me": MemberSessionPushDevicesTests.json(200, body)])
-
-        let member = try #require(try await session(backend).currentMember())
-
-        #expect(member == Member(id: "m1", identities: []))
-    }
-
-    // MARK: - 後台 API
-
-    @Test("領憑證:POST relay-tickets 帶 keyHash 與推播裝置 id,回憑證字串")
-    func ticketRequest() async throws {
-        let backend = FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(
-            200, #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z"}"#)])
-        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
-
-        let grant = try await session(backend).relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
-
-        #expect(grant.ticket == "t.k.n")
-        // 沒有 relayUrl(舊後台、後台尚未開通中繼網址):不猜網址,交給連線端當成「還沒開通」。
-        #expect(grant.relayURL == nil)
-        let body = try #require(backend.requests.first?.body)
-        let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: String])
-        #expect(json == ["keyHash": Self.keyHash, "deviceId": deviceID.backendValue])
-    }
-
-    @Test("領憑證:回應的 relayUrl 原樣當連線網址(production 與 stage 各自取後台給的值)")
-    func ticketCarriesRelayURL() async throws {
-        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
-        for url in ["wss://purrdr-relay.example.workers.dev", "wss://relay-stage.example.test"] {
-            let body = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z","relayUrl":"\#(url)"}"#
-            let backend = FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, body)])
-            let grant = try await session(backend).relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
-            #expect(grant.relayURL?.absoluteString == url)
-        }
-    }
-
-    @Test("領憑證:後台標註需要更新時帶出 updateRequired 與最低版本;沒標註(欄位缺席)就是不需要")
-    func ticketCarriesUpdateRequired() async throws {
-        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
-        let flagged = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z","updateRequired":true,"minRelayVersion":"1.2.0"}"#
-        let flaggedGrant = try await session(FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, flagged)]))
-            .relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
-        #expect(flaggedGrant.updateRequired)
-        #expect(flaggedGrant.minRelayVersion == "1.2.0")
-
-        let plain = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z"}"#
-        let plainGrant = try await session(FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, plain)]))
-            .relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
-        #expect(plainGrant.updateRequired == false)
-        #expect(plainGrant.minRelayVersion == nil)
-    }
-
-    @Test("領憑證:relayUrl 不合規格(不是 wss、帶路徑、query、fragment、帳密、空字串、null、不是字串)一律當作沒有")
-    func invalidRelayURLIsTreatedAsMissing() async throws {
-        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
-        let invalid = [
-            #""relayUrl":"ws://relay.example.test""#, #""relayUrl":"https://relay.example.test""#,
-            #""relayUrl":"wss://relay.example.test/v1/ws""#, #""relayUrl":"wss://relay.example.test/""#,
-            #""relayUrl":"wss://relay.example.test?x=1""#, #""relayUrl":"wss://relay.example.test#frag""#,
-            #""relayUrl":"wss://user:pw@example.com""#, #""relayUrl":"wss://""#, #""relayUrl":"""#,
-            #""relayUrl":null"#, #""relayUrl":7"#,
-        ]
-        for field in invalid {
-            let body = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z",\#(field)}"#
-            let backend = FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, body)])
-            let grant = try await session(backend).relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
-            #expect(grant.ticket == "t.k.n", "憑證本身照常取得: \(field)")
-            #expect(grant.relayURL == nil, "\(field)")
-        }
-    }
-
-    @Test("領憑證失敗:後台的錯誤碼原樣丟出(裝置數、沒綁定、配對失效)")
-    func ticketErrorsKeepBackendCode() async throws {
-        for (status, code) in [(409, "relay_device_limit"), (409, "relay_not_bound"), (404, "relay_pairing_invalid")] {
-            let body = #"{"error":{"code":"\#(code)","message":"m"}}"#
-            let backend = FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(status, body)])
-            let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
-            await #expect(throws: BackendError.backend(status: status, code: code, message: "m")) {
-                _ = try await session(backend).relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
-            }
-        }
-    }
-
-    @Test("註冊與撤銷中繼配對只送雜湊")
-    func registerAndRevokePairing() async throws {
-        let backend = FakeBackend(["POST /v1/members/me/relay-pairings": MemberSessionPushDevicesTests.json(201, #"{"registered":true}"#)])
-        let session = try session(backend)
-
-        try await session.registerRelayPairing(keyHash: Self.keyHash, name: "Studio")
-        try await session.revokeRelayPairing(keyHash: Self.keyHash)
-
-        let requests = backend.requests
-        #expect(requests.map(\.method) == ["POST", "DELETE"])
-        #expect(requests.map(\.path) == ["/v1/members/me/relay-pairings", "/v1/members/me/relay-pairings/\(Self.keyHash)"])
-        let first = try #require(requests.first?.body)
-        let json = try #require(try JSONSerialization.jsonObject(with: first) as? [String: String])
-        #expect(json == ["keyHash": Self.keyHash, "name": "Studio"])
     }
 
     // MARK: - 主機設定
@@ -144,8 +34,8 @@ struct RelayModeConnectionTests {
         #expect(decoded.relay == (try Self.address()))
         #expect(decoded.supportsLoginShell == false)
         let text = String(decoding: data, as: UTF8.self)
-        #expect(!text.contains("ticket"))
         #expect(!text.contains("token"))
+        #expect(!text.contains("appKey"))
     }
 
     @Test("格式不對的雜湊或公鑰不接受")

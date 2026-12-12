@@ -5,12 +5,12 @@ import PurrdrHTTPS
 import PurrdrTestSupport
 import Synchronization
 
-/// 假的中繼(#979):行程內、不連網路,同時扮演「後台發憑證」、「中繼服務」與「主機的握手層」。
+/// 假的中繼(#979):行程內、不連網路,同時扮演「憑證來源」、「中繼服務」與「主機的握手層」。
 ///
 /// 主機這一端是獨立照 purrdr.host#ADR-0027 寫的響應端(不重用 app 的發起端程式碼,只共用 Noise 原語),
 /// 握手完成後把解密的文字轉給真的 `FakeHostService`(經 WebSocket),回覆再加密送回。
 /// 記錄 app 做了什麼(領了幾次憑證、第一個加密訊息的內容、有沒有主動關閉),測試以這些記錄守門。
-final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
+final class FakeRelay: RelayCredentialProviding, RelayWireConnecting, Sendable {
     /// 這次連線的行為(測試用)。
     enum Behavior: Sendable, Equatable {
         case normal
@@ -29,10 +29,13 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
     }
 
     struct Log: Sendable, Equatable {
-        var ticketsIssued = 0
+        var credentialsIssued = 0
         var connections = 0
-        var tickets: [String] = []
-        /// 每條連線連去的網址(後台下發的 `relayUrl`,不是 app 內建的)。
+        /// 每次取得的 app 金鑰,以及每條連線實際帶的房間與 app 金鑰。
+        var appKeys: [String] = []
+        var connectedRooms: [String] = []
+        var connectedAppKeys: [String] = []
+        /// 每條連線連去的網址(主機配對時記下的中繼服務網址,不是 app 內建的)。
         var connectedURLs: [URL] = []
         /// 主機解開的第一個加密訊息(裝置權杖);沒握手成功就是 `nil`。
         var firstEncryptedFrame: RelayFrame?
@@ -54,7 +57,7 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
     /// 假主機端的接回狀態(purrdr.host#ADR-0029):每個 session id 一份,跨連線存活。
     private let hostSessions = Mutex<[String: FakeHostSession]>([:])
     private let wireList = Mutex<[FakeRelayWire]>([])
-    /// 後台下發的中繼網址;`nil` 模擬舊後台或後台尚未開通中繼網址(回應沒有 `relayUrl`)。
+    /// 這台主機記的中繼網址;`nil` 模擬舊設定(沒有記網址,取憑證失敗)。
     let relayURL: URL?
     private let state = Mutex(State())
     private let pingers = Mutex<[@Sendable () -> Void]>([])
@@ -69,7 +72,7 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         var replacesPrevious = false
         var behaviors: [Behavior] = []
         var log = Log()
-        var ticketFailure: (any Error)?
+        var credentialFailure: (any Error)?
     }
 
     init(
@@ -148,24 +151,29 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
 
     /// 下一條連線的行為(依序取用,沒有就是 `normal`)。
     func enqueue(_ behavior: Behavior) { state.withLock { $0.behaviors.append(behavior) } }
-    /// 領憑證失敗(例如額度用完)。
-    func failTickets(with error: (any Error)?) { state.withLock { $0.ticketFailure = error } }
+    /// 取憑證失敗(例如金鑰讀不到)。
+    func failCredentials(with error: (any Error)?) { state.withLock { $0.credentialFailure = error } }
 
-    func ticket() async throws -> RelayTicketGrant {
+    static let room = String(repeating: "ab", count: 32)
+
+    func credential() async throws -> RelayCredential {
         let relayURL = relayURL
         return try state.withLock { state in
-            if let failure = state.ticketFailure { throw failure }
-            state.log.ticketsIssued += 1
-            let ticket = "fake-ticket-\(state.log.ticketsIssued)"
-            state.log.tickets.append(ticket)
-            return RelayTicketGrant(ticket: ticket, relayURL: relayURL)
+            if let failure = state.credentialFailure { throw failure }
+            guard let relayURL else { throw RelayEndpointError.notConfigured }
+            state.log.credentialsIssued += 1
+            let appKey = String(format: "%064x", state.log.credentialsIssued)
+            state.log.appKeys.append(appKey)
+            return RelayCredential(url: relayURL, room: Self.room, appKey: appKey)
         }
     }
 
-    func connect(to url: URL, ticket: String) async throws -> any RelayWireSession {
+    func connect(to url: URL, room: String, appKey: String) async throws -> any RelayWireSession {
         let behavior: Behavior = state.withLock {
             $0.log.connections += 1
             $0.log.connectedURLs.append(url)
+            $0.log.connectedRooms.append(room)
+            $0.log.connectedAppKeys.append(appKey)
             return $0.behaviors.isEmpty ? .normal : $0.behaviors.removeFirst()
         }
         if state.withLock({ $0.replacesPrevious }) {

@@ -55,8 +55,8 @@ struct RelayPairingStallTests {
         let passing: Int
         let made: WireBox
 
-        func connect(to url: URL, ticket: String) async throws -> any RelayWireSession {
-            let wire = StallingWire(inner: try await relay.connect(to: url, ticket: ticket), passing: passing)
+        func connect(to url: URL, room: String, appKey: String) async throws -> any RelayWireSession {
+            let wire = StallingWire(inner: try await relay.connect(to: url, room: room, appKey: appKey), passing: passing)
             made.wire.withLock { $0 = wire }
             return wire
         }
@@ -65,12 +65,13 @@ struct RelayPairingStallTests {
     private func invitation(for relay: FakePairingRelay) throws -> RelayPairingInvitation {
         let pinned = RelayPairingInvitation.fingerprint(ofHostPublicKey: relay.hostPublicKey)
         let link = "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_key_hash=\(Self.keyHash)&host_fingerprint=\(pinned)"
+            + "&relay_url=https%3A%2F%2Frelay.example.test&pairing_app_key=\(String(repeating: "ef", count: 32))"
         let url = try #require(URL(string: link))
         return try #require(RelayPairingInvitation(link: url))
     }
 
     private func client(_ connecting: Connecting, timeout: Duration) -> RelayPairingClient {
-        RelayPairingClient(tickets: { _ in FakePairingTickets() }, connecting: connecting, handshakeTimeout: timeout)
+        RelayPairingClient(connecting: connecting, handshakeTimeout: timeout)
     }
 
     @Test("讀狀態卡在不理會取消的 receive:串流被放掉(取消)時關閉 wire")
@@ -80,7 +81,7 @@ struct RelayPairingStallTests {
         // 握手 2 次 receive + 1 個 pending 狀態通過,之後卡住。
         let connecting = Connecting(relay: relay, passing: 3, made: made)
         let stream = client(connecting, timeout: .seconds(30)).pair(
-            invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member)
+            invitation: try invitation(for: relay), deviceName: "iPhone")
         let gotFirst = Mutex(false)
         let reader = Task {
             for try await _ in stream { gotFirst.withLock { $0 = true } }

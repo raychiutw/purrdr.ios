@@ -6,7 +6,7 @@ import Synchronization
 
 /// 假的中繼,給純中繼配對(#1044、ADR-0030)用:行程內、不連網路。主機端是獨立照 ADR-0027 寫的響應端
 /// (重用 `FakeRelayWire` 與 `NoiseNKpsk0Responder`),握手後只認種類 11,依腳本回種類 12。
-/// 記錄 app 做了什麼(領憑證用的 key hash、主機解開的第一個訊息、連線與主動關閉次數),測試以這些記錄守門。
+/// 記錄 app 做了什麼(連線用的網址、房間與 app 金鑰、主機解開的第一個訊息、連線與主動關閉次數),測試以這些記錄守門。
 final class FakePairingRelay: RelayWireConnecting, Sendable {
     /// 主機收到配對請求後的行為。
     enum Script: Sendable {
@@ -36,6 +36,10 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
         /// 主機收到 Noise 第一則(app 通過指紋核對後才會送)。
         var noiseMessage1Seen = false
         var connections = 0
+        /// 每條連線用的網址、`Purrdr-Room` 與 `Purrdr-Relay-Key`。
+        var urls: [URL] = []
+        var rooms: [String] = []
+        var appKeys: [String] = []
         /// 握手後主機解開的所有加密訊息的明文(依序);配對連線只該有種類 11 一則。
         var plaintexts: [Data] = []
         var closedByApp = 0
@@ -65,8 +69,13 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
     var log: Log { state.withLock { $0 } }
     var wires: [FakeRelayWire] { wireList.withLock { $0 } }
 
-    func connect(to url: URL, ticket: String) async throws -> any RelayWireSession {
-        state.withLock { $0.connections += 1 }
+    func connect(to url: URL, room: String, appKey: String) async throws -> any RelayWireSession {
+        state.withLock {
+            $0.connections += 1
+            $0.urls.append(url)
+            $0.rooms.append(room)
+            $0.appKeys.append(appKey)
+        }
         let wire = FakeRelayWire(onClose: { [self] in self.state.withLock { $0.closedByApp += 1 } })
         wireList.withLock { $0.append(wire) }
         let secret = hostStaticSecret
@@ -143,24 +152,5 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
         }
         // 保持連線,等 app 關閉(串流結束)。
         while await next() != nil {}
-    }
-}
-
-/// 固定回傳同一張憑證、記錄收到的 key hash 的來源。
-final class FakePairingTickets: RelayTicketProviding, Sendable {
-    let relayURL: URL?
-    private let keyHashes = Mutex<[String]>([])
-    private let issued = Mutex(0)
-
-    init(relayURL: URL? = URL(string: "wss://relay.example.test")) { self.relayURL = relayURL }
-
-    var requestedKeyHashes: [String] { keyHashes.withLock { $0 } }
-    var ticketsIssued: Int { issued.withLock { $0 } }
-
-    func recordKeyHash(_ keyHash: String) { keyHashes.withLock { $0.append(keyHash) } }
-
-    func ticket() async throws -> RelayTicketGrant {
-        issued.withLock { $0 += 1 }
-        return RelayTicketGrant(ticket: "fake-pairing-ticket", relayURL: relayURL)
     }
 }

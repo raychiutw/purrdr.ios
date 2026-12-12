@@ -15,7 +15,7 @@ public struct RelayDiagnosticEvent: Sendable, Equatable {
     public var wire: Int?
     public var value: Int?
     public var fields: [String: Int]
-    /// 事件發生在哪個階段(固定代碼,例如 `ticket`、`host_wait`、`hello`、`noise`、`resume`)。
+    /// 事件發生在哪個階段(固定代碼,例如 `connect`、`host_wait`、`hello`、`noise`、`resume`)。
     public var stage: String?
 
     public init(
@@ -45,7 +45,6 @@ public final class RelayDiagnosticsContext: Sendable {
     private struct State {
         var wires = 0
         var live = 0
-        var tickets = 0
     }
 
     private let sink: RelayDiagnostics
@@ -77,8 +76,6 @@ public final class RelayDiagnosticsContext: Sendable {
     func wireConnected() -> Int { state.withLock { $0.live += 1; return $0.live } }
     /// 存活的連線結束:回目前存活數。
     func wireClosed() -> Int { state.withLock { $0.live = max(0, $0.live - 1); return $0.live } }
-    /// 領第幾張憑證(行程內遞增:連線每次撥號都重領,看得出重領頻率)。
-    func nextTicket() -> Int { state.withLock { $0.tickets += 1; return $0.tickets } }
     /// 目前存活的連線數。
     public var live: Int { state.withLock { $0.live } }
 
@@ -137,7 +134,7 @@ final class RelayWireTrace: Sendable {
     let context: RelayDiagnosticsContext
     let wire: Int
     let start: ContinuousClock.Instant
-    private let currentStage = Mutex("ticket")
+    private let currentStage = Mutex("connect")
 
     init(context: RelayDiagnosticsContext) {
         self.context = context

@@ -120,7 +120,7 @@ struct RelayPongWaitersTests {
     }
 }
 
-/// 中繼的 URLSession 拒絕重新導向(#1068,#574 的做法):升級請求帶 Bearer 憑證,跟隨導向會把憑證送到別的主機。
+/// 中繼的 URLSession 拒絕重新導向(#1068,#574 的做法):升級請求帶房間金鑰,跟隨導向會把憑證送到別的主機。
 @Suite("中繼 wire:拒絕重新導向")
 struct RelayRedirectRefusalTests {
     @Test("重新導向的回呼拿到 nil(不跟隨),呼叫端收到 3xx 回應本身")
@@ -149,5 +149,36 @@ struct RelayRedirectRefusalTests {
         defer { session.invalidateAndCancel() }
 
         #expect(session.delegate is RedirectRefusingDelegate)
+    }
+}
+
+/// app 連中繼服務的升級請求(purrdr.host#ADR-0032):路徑 `/v1/app`,房間與金鑰只放 header。
+@Suite("中繼 wire:升級請求的路徑與 header")
+struct RelayUpgradeRequestTests {
+    private static let appKey = String(repeating: "ab", count: 32)
+    private static let room = String(repeating: "cd", count: 32)
+
+    @Test("路徑是 /v1/app;Purrdr-Room 與 Purrdr-Relay-Key 帶房間 id 與 app 金鑰")
+    func pathAndHeaders() throws {
+        let base = try #require(URL(string: "wss://purrdr-relay.example.workers.dev"))
+
+        let request = URLSessionRelayWireConnecting.request(for: base, room: Self.room, appKey: Self.appKey)
+
+        #expect(request.url?.absoluteString == "wss://purrdr-relay.example.workers.dev/v1/app")
+        #expect(request.value(forHTTPHeaderField: "Purrdr-Room") == Self.room)
+        #expect(request.value(forHTTPHeaderField: "Purrdr-Relay-Key") == Self.appKey)
+    }
+
+    @Test("金鑰不進網址,也不用 URLSession 自己管理的 Authorization")
+    func keyIsNeverInTheURLOrAuthorization() throws {
+        let base = try #require(URL(string: "wss://relay.example.test:8443"))
+
+        let request = URLSessionRelayWireConnecting.request(for: base, room: Self.room, appKey: Self.appKey)
+
+        let url = try #require(request.url?.absoluteString)
+        #expect(!url.contains(Self.appKey))
+        #expect(!url.contains(Self.room))
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(url == "wss://relay.example.test:8443/v1/app")
     }
 }

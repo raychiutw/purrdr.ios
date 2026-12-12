@@ -31,8 +31,8 @@ package enum HostErrorText {
             connection == .openSSH
                 ? String(localized: "The host refused the connection. Check that Remote Login is on.")
                 : String(localized: "The host refused the connection. Check that Tailscale is on, on the host.")
-        case RelayEndpointError.notProvisioned:
-            String(localized: "Relay Mode isn’t ready yet. Please try again later.")
+        case RelayEndpointError.notConfigured:
+            String(localized: "Relay Mode needs to be set up on this host again.")
         case HostCredentialError.missingSecret:
             String(localized: "This host’s password or key isn’t on this device. Edit the host and enter it again.")
         case DeviceKeyError.secureEnclaveUnavailable:
@@ -114,10 +114,6 @@ package enum HostErrorText {
                     String(localized: "Disconnect Purrdr on another device, then try again."),
                     String(localized: "Or open Settings > Hosts, pick this host, and choose another way to connect."),
                 ])
-        case .notBound:
-            return RelayGuidance(
-                concernsHost: false, headline: String(localized: "Relay Mode needs your Cloudflare account"),
-                steps: [String(localized: "Open Settings > Hosts, pick this host, and choose another way to connect.")])
         case .pairingInvalid:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Relay Mode needs to be set up again"),

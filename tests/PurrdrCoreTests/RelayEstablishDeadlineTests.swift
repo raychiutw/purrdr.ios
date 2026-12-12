@@ -65,15 +65,15 @@ struct RelayEstablishDeadlineTests {
     struct StubbornReceiveConnecting: RelayWireConnecting {
         let wire: StubbornWire
 
-        func connect(to url: URL, ticket: String) async throws -> any RelayWireSession { wire }
+        func connect(to url: URL, room: String, appKey: String) async throws -> any RelayWireSession { wire }
     }
 
     private func transport(
-        _ relay: FakeRelay, tickets: (any RelayTicketProviding)? = nil, connecting: (any RelayWireConnecting)? = nil,
+        _ relay: FakeRelay, credentials: (any RelayCredentialProviding)? = nil, connecting: (any RelayWireConnecting)? = nil,
         timeout: Duration
     ) -> RelayHostServiceTransport {
         RelayHostServiceTransport(
-            hostPublicKey: relay.hostPublicKey, tickets: tickets ?? relay, connecting: connecting ?? relay, handshakeTimeout: timeout)
+            hostPublicKey: relay.hostPublicKey, credentials: credentials ?? relay, connecting: connecting ?? relay, handshakeTimeout: timeout)
     }
 
     @Test("外層取消:立刻丟取消並關閉 wire")
@@ -83,7 +83,7 @@ struct RelayEstablishDeadlineTests {
         let opening = Task {
             try await transport(relay, connecting: StubbornReceiveConnecting(wire: wire), timeout: .seconds(3600)).open(bearerToken: "t")
         }
-        try await waitUntil { relay.log.ticketsIssued == 1 }
+        try await waitUntil { relay.log.credentialsIssued == 1 }
 
         opening.cancel()
 
@@ -126,7 +126,7 @@ struct RelayEstablishDeadlineTests {
         let relay = FakeRelay()
         let gate = Gate()
         let transport = RelayHostServiceTransport(
-            hostPublicKey: relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: .seconds(3600),
+            hostPublicKey: relay.hostPublicKey, credentials: relay, connecting: relay, handshakeTimeout: .seconds(3600),
             deadlineSleep: { _ in await gate.wait() },
             afterComplete: {
                 // complete() 已通過:此刻讓期限到,並等競賽把工作取消(期限贏了),closure 之後才返回 link。
