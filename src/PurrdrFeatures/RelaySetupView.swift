@@ -11,6 +11,8 @@ struct RelaySetupView: View {
     @Bindable var model: RelaySetupModel
     /// 核准並存好之後:交給一般流程連線。
     let onSaved: (HostConfiguration) -> Void
+    /// 既有主機改用中繼(#1331):按「我已設定好主機」改由呼叫端處理(讀主機的中繼資訊),沒給就是進到掃 QR。
+    var confirmHostSet: (() -> Void)?
     @State private var copied = false
 
     var body: some View {
@@ -89,10 +91,14 @@ struct RelaySetupView: View {
                         .font(.footnote) // help:exempt 提醒,非說明
                         .foregroundStyle(.secondaryText)
                 }
-                step("3", Text("Your host shows a QR code. Scan it next."))
-                TextField("Host name", text: $model.hostName, prompt: Text("Studio Mac"))
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("relaySetup.hostName")
+                if confirmHostSet == nil {
+                    step("3", Text("Your host shows a QR code. Scan it next."))
+                    TextField("Host name", text: $model.hostName, prompt: Text("Studio Mac"))
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("relaySetup.hostName")
+                } else {
+                    step("3", Text("Purrdr then switches this host to Relay Mode for you. You don’t need to scan anything."))
+                }
             }
             .frame(maxWidth: 560, alignment: .leading)
             .padding(.horizontal, 16)
@@ -101,7 +107,9 @@ struct RelaySetupView: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                Button("I’ve Set Up My Host") { model.beginScanning() }
+                Button("I’ve Set Up My Host") {
+                    if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
+                }
                     .primaryInlineButton()
                     .accessibilityIdentifier("relaySetup.next")
                 Button("Choose Another Relay") { model.backToServices() }
