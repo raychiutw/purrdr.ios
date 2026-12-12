@@ -62,10 +62,15 @@ public struct RelayTicketGrant: Sendable, Equatable {
     public let ticket: String
     /// 後台下發的 `relayUrl`;`nil` 代表後台沒給或不合規格(後台沒有這位會員的中繼網址)。
     public let relayURL: URL?
+    /// 後台標註會員的中繼版本低於最低版本(purrdr.server#100);憑證照發,欄位缺席就是不需要。
+    public let updateRequired: Bool
+    public let minRelayVersion: String?
 
-    public init(ticket: String, relayURL: URL?) {
+    public init(ticket: String, relayURL: URL?, updateRequired: Bool = false, minRelayVersion: String? = nil) {
         self.ticket = ticket
         self.relayURL = relayURL
+        self.updateRequired = updateRequired
+        self.minRelayVersion = minRelayVersion
     }
 }
 

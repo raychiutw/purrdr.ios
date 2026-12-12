@@ -23072,6 +23072,28 @@
         }
       }
     },
+    "Your relay needs an update. Paste your Cloudflare token to update it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼需要更新。請貼上 Cloudflare 權杖來更新。"
+          }
+        }
+      }
+    },
+    "Your relay needs an update. Update Purrdr from the App Store." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼需要更新。請先到 App Store 更新 Purrdr。"
+          }
+        }
+      }
+    },
     "Your sign-in expired. Sign in again to continue." : {
       "extractionState" : "manual",
       "localizations" : {

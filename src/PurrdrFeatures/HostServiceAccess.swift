@@ -92,6 +92,8 @@ public struct RelayRuntime: Sendable {
     public var connecting: any RelayWireConnecting
     /// 後台說會員不能用中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
     public var onNotEnabled: (@Sendable () -> Void)?
+    /// 領憑證時後台標註中繼版本過舊(purrdr.ios#1312);組合根據此提示並在有權杖時自動更新。
+    public var onUpdateRequired: (@Sendable () -> Void)?
     /// 後台 `POST /v1/relay/host-ticket` 的完整網址(依環境);啟用已存主機的中繼模式時交給主機服務(#1045)。沒給就不能啟用。
     public var hostTicketURL: URL?
     /// 中繼模式的診斷出口(#1211):連線、握手、接回、憑證、啟用各階段;`nil` 時不記。
@@ -100,8 +102,10 @@ public struct RelayRuntime: Sendable {
     public init(
         session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
         connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
-        onNotEnabled: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil, diagnostics: DiagnosticEvents? = nil
+        onNotEnabled: (@Sendable () -> Void)? = nil, onUpdateRequired: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil,
+        diagnostics: DiagnosticEvents? = nil
     ) {
+        self.onUpdateRequired = onUpdateRequired
         self.diagnostics = diagnostics
         self.hostTicketURL = hostTicketURL
         self.session = session
@@ -138,6 +142,7 @@ extension RelayRuntime {
             guard let hostTicket = runtime.hostTicketURL else { throw RelayEndpointError.notProvisioned }
             let grant = try await MemberRelayTickets(
                 session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
+                onUpdateRequired: runtime.onUpdateRequired,
                 diagnostics: diagnostics
             ).ticket()
             // 後台還沒下發中繼網址就是沒有可用的中繼:先擋下,不把配對裝到主機上。
@@ -201,6 +206,7 @@ private struct DeferredRelayTickets: RelayTicketProviding {
     func ticket() async throws -> RelayTicketGrant {
         try await MemberRelayTickets(
             session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
+                onUpdateRequired: runtime.onUpdateRequired,
             diagnostics: diagnostics
         ).ticket()
     }
