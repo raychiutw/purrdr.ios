@@ -232,6 +232,28 @@
         }
       }
     },
+    "It expires in %lld days. Create a new token in Purrdr to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天後到期。到 Purrdr 建立新的權杖,中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "It expires tomorrow. Create a new token in Purrdr to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天到期。到 Purrdr 建立新的權杖,中繼才能繼續使用。"
+          }
+        }
+      }
+    },
     "Last updated by" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -690,6 +712,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Windows 主機的通知可能會延遲。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token expires in %lld days. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖 %lld 天後到期。建立新的權杖,中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token expires today. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖今天到期。建立新的權杖,中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token expires tomorrow. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖明天到期。建立新的權杖,中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token has expired. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖已過期。建立新的權杖,中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token is expiring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖快到期了"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token no longer works. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖已經失效。建立新的權杖,中繼才能繼續使用。"
           }
         }
       }

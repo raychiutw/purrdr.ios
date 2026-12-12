@@ -317,7 +317,7 @@ struct AccountView: View {
                 RelayUsageSection(model: model.relayUsage)
             }
             if signedInMember != nil, let relayBinding = model.relayBinding {
-                RelayBindingSection(model: relayBinding)
+                RelayBindingSection(model: relayBinding, expiry: model.relayTokenExpiry)
             }
             if signedInMember != nil, let pushDevices {
                 // 訂閱到期也顯示：仍可遠端關閉遺失的裝置。
@@ -427,6 +427,7 @@ struct AccountView: View {
         await model.signInDevices.load()
         await model.relayUsage.load(for: signedInMember)
         await model.relayBinding?.load(for: signedInMember)
+        await model.relayTokenExpiry?.refresh(for: signedInMember)
         await hosts?.pushUsage?.load()
     }
 

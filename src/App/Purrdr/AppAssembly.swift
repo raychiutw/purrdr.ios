@@ -48,6 +48,7 @@ enum AppAssembly {
             confirmOwner: confirmOwner,
             ownerVerificationAvailable: { owner.availability().canAuthenticate })
         member.relayBinding = environment.relayBinding
+        member.relayTokenExpiry = environment.relayTokenExpiry
         let push = PushService(
             session: session, platform: environment.push.platform, store: environment.push.store,
             loadDevice: environment.push.loadDevice,
