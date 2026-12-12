@@ -14,18 +14,7 @@ public final class MemberModel {
         case signedIn(Member)
     }
 
-    public private(set) var phase: Phase = .unknown {
-        didSet {
-            // 只有「從沒登入變成登入」才通知;已登入換成另一份會員資料不算。
-            if case .signedIn = phase {
-                if case .signedIn = oldValue { return }
-                onSignedIn?()
-            }
-        }
-    }
-
-    /// 從沒登入(或還在確認)變成登入時呼叫(#1208):中繼主機因為沒登入連不上時,登入後立刻重連、不必重開 app。組合根接上。
-    @ObservationIgnored public var onSignedIn: (@MainActor () -> Void)?
+    public private(set) var phase: Phase = .unknown
 
     /// 正在跟 Apple／Google／後台溝通;畫面據此停用按鈕、顯示進度。
     public private(set) var isWorking = false
