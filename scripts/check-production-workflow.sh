@@ -18,8 +18,11 @@ forbid "push／pull_request／schedule 自動觸發" '^  (push|pull_request|sche
 forbid "覆寫成 beta 或 stage 的建置設定" 'PURRDR_(APP_ENVIRONMENT|BACKEND_URL)|beta-settings'
 need "archive 後掃描不含 stage 網址" 'scripts/scan-archive-for-stage\.sh "\$archive_path"'
 need "發版前檢查" 'scripts/production-preflight\.sh'
-need "preflight 的 checkout 取完整歷史與 tag(比對 beta 版本號,#1207)" 'fetch-depth: 0'
-need "preflight 的 checkout 取 tag" 'fetch-tags: true'
+forbid "Beta App 的識別(Purrdr Beta scheme、Beta 設定、.beta bundle id、purrdr-beta scheme;ADR-0035)" 'Purrdr Beta|-configuration Beta|com\.raychiu\.purrdr\.beta|purrdr-beta|group\.com\.raychiu\.purrdr\.beta'
+need "正式 App 的 scheme" '-scheme Purrdr \\'
+need "Release 設定" '-configuration Release'
+need "TestFlight 等待指向正式 bundle id(精確比對,不是 Beta 的前綴)" '--bundle-id com\.raychiu\.purrdr \\'
+need "正式 App Group 簽 entitlements" 'group\.com\.raychiu\.purrdr/g'
 need "build 號用 GITHUB_RUN_ID" 'CURRENT_PROJECT_VERSION="\$GITHUB_RUN_ID"'
 need "只在 master 上傳" "github\.ref == 'refs/heads/master'"
 need "上傳等 TestFlight 可測試" 'wait-for-testflight\.rb'
