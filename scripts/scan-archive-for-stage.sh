@@ -50,10 +50,12 @@ if [ "$bundle_id" != "com.raychiu.purrdr" ]; then
   exit 1
 fi
 
-# Beta App 的識別不得出現在正式 build 的任何檔案(Info.plist、entitlements、執行檔、擴充)。
-if grep -arlE 'com\.raychiu\.purrdr\.beta|purrdr-beta' "$root" >/dev/null 2>&1; then
+# Beta App 的識別不得出現在正式 build 的設定檔(Info.plist、entitlements、擴充的 plist)。
+# 不掃執行檔:AppIdentity 的程式裡本來就有 Beta 的字面值(Beta 與正式用同一份原始碼),掃執行檔會讓每個正式 build 都失敗。
+beta_pattern='com\.raychiu\.purrdr\.beta|purrdr-beta'
+if grep -arlE --include='*.plist' --include='*.entitlements' "$beta_pattern" "$root" >/dev/null 2>&1; then
   echo "正式 build 含 Beta App 的識別(bundle id 或 purrdr-beta scheme):" >&2
-  grep -arlE 'com\.raychiu\.purrdr\.beta|purrdr-beta' "$root" >&2
+  grep -arlE --include='*.plist' --include='*.entitlements' "$beta_pattern" "$root" >&2
   exit 1
 fi
 

@@ -91,11 +91,14 @@ expect_fail "掃描:自訂 stage 網域時,執行檔仍含 stage 名稱樣式" e
 good_ids="$work/GoodIds.app"
 cp -R "$app" "$good_ids"
 printf 'binary com.raychiu.purrdr com.raychiu.purrdr.notification-service com.raychiu.purrdr.widgets group.com.raychiu.purrdr purrdr:// end' > "$good_ids/Purrdr"
+# 執行檔裡有 Beta 字面值是正常的(AppIdentity 的程式碼),不能因此擋下正式 build。
+printf 'binary com.raychiu.purrdr.beta purrdr-beta end' > "$good_ids/Purrdr"
+expect_ok "掃描:執行檔內含 AppIdentity 的 Beta 字面值仍通過" sh scripts/scan-archive-for-stage.sh "$good_ids"
 expect_ok "掃描:正式 id(含前綴相同的擴充、App Group)不被誤判成 Beta" sh scripts/scan-archive-for-stage.sh "$good_ids"
 for beta_text in com.raychiu.purrdr.beta com.raychiu.purrdr.beta.notification-service com.raychiu.purrdr.beta.widgets group.com.raychiu.purrdr.beta purrdr-beta://; do
   dirty="$work/BetaId.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
-  printf 'binary %s end' "$beta_text" > "$dirty/Purrdr"
-  expect_fail "掃描:執行檔含 Beta 識別 $beta_text" sh scripts/scan-archive-for-stage.sh "$dirty"
+  printf '<plist>%s</plist>' "$beta_text" > "$dirty/PlugIns.entitlements"
+  expect_fail "掃描:設定檔含 Beta 識別 $beta_text" sh scripts/scan-archive-for-stage.sh "$dirty"
 done
 dirty="$work/BetaBundle.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
 sed 's|<string>com.raychiu.purrdr</string>|<string>com.raychiu.purrdr.beta</string>|' "$app/Info.plist" > "$dirty/Info.plist"
@@ -108,7 +111,7 @@ sed 's|<string>com.raychiu.purrdr</string>|<string>com.raychiu.purrdr.other</str
 expect_fail "掃描:CFBundleIdentifier 不是恰好的正式 id" sh scripts/scan-archive-for-stage.sh "$dirty"
 # mutation:把掃描的 Beta 規則拿掉,上面的 Beta 案例必須因此「通過」(證明斷言不是恆真)。
 sed -e '/Beta App 的識別不得出現/,/^fi$/d' scripts/scan-archive-for-stage.sh > "$work/scan-no-beta.sh"
-dirty="$work/BetaId2.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"; printf 'binary com.raychiu.purrdr.beta end' > "$dirty/Purrdr"
+dirty="$work/BetaId2.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"; printf '<plist>com.raychiu.purrdr.beta</plist>' > "$dirty/PlugIns.entitlements"
 expect_ok "mutation:拿掉 Beta 識別規則後,含 Beta id 的 app 竟然通過(=規則確實是它在擋)" sh "$work/scan-no-beta.sh" "$dirty"
 expect_fail "掃描:路徑不存在" sh scripts/scan-archive-for-stage.sh "$work/nope.app"
 
