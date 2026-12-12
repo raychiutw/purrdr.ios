@@ -2,7 +2,7 @@
 
 ## 專案性質
 
-Purrdr:在 iPhone／iPad 上看、回覆、操作主機上由 herdr 管理的 coding agent,並開終端機進那台主機。原生 SwiftUI,最低 iOS 26,用 Xcode 27 建置,Universal,bundle id `com.raychiu.purrdr`,要上架 App Store。
+Purrdr:在 iPhone／iPad 上看、回覆、操作主機上由 herdr 管理的 coding agent,並開終端機進那台主機。原生 SwiftUI,最低 iOS 26,用 Xcode 27 建置,Universal,bundle id `com.raychiu.purrdr`,要上架 App Store。測試版是另一顆 **Purrdr Beta**(`com.raychiu.purrdr.beta`,連 stage、只發它自己的 TestFlight、永不送審,ADR-0035)。
 
 - 詞彙在 `GLOSSARY.md`,UI 規範在 `DESIGN.md`,難以逆轉的決策在 `docs/adr/`,一手來源研究在 `docs/research/`。
 - **參考 herdrchat 與 Heeler**(ADR-0012,取代 ADR-0001 的 clean-room):可以閱讀兩者的原始碼參考做法;複製或改寫程式碼時照 Apache-2.0 保留授權與來源聲明(檔頭註明,並把它登記到第三方清單、見下一條),herdrchat 的 `legacy/` 不複製。目前 repo 裡沒有複製或改寫自兩者的程式碼(只有參考做法的註解),所以清單沒有它們;日後真的複製或改寫時才加。
@@ -118,6 +118,7 @@ App → Features → SSH → Core
 App → Features → HTTPS → Core
 App → Demo → SSH
 Features → NotificationContent(無依賴)
+Core／HTTPS／AgentFeatures → NotificationContent(只為 `AppIdentity`:由 bundle id 衍生 Keychain 服務名、App Group、URL scheme、log subsystem,ADR-0035、#1320;Core 不轉出它)
 App／Notification Service Extension → NotificationContent
 ```
 
