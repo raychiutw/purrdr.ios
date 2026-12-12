@@ -225,6 +225,18 @@ jobs:
       - name: 比對 purrdr.host 的同步副本
         run: scripts/sync-purrdr-host.sh --check
 
+  # 中繼程式在 raychiutw/purrdr.server:src/PurrdrFeatures/Resources/relay/ 的 index.js、manifest.json 是建置出來的副本(scripts/sync-purrdr-relay.sh)。
+  # 依 VERSION 記的 commit 重新建置比對(runner 內建 node;只取公開 repo,不連 Cloudflare)。
+  purrdr-relay-sync:
+    name: 中繼程式同步檢查(sync-purrdr-relay --check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: 比對 purrdr.server 的建置結果
+        run: scripts/sync-purrdr-relay.sh --check
+
   # Purrdr Plus 編譯開關(#676):上架版(Release)不提供訂閱與主機同步。要開放 Plus 時同步改這裡的預期值與 docs/launch/checklist.md 5.5。
   plus-flag:
     name: Purrdr Plus 編譯開關(Release 要關閉)

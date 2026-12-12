@@ -54,6 +54,10 @@ _避免_:合併主機(舊稱,P13 已改成「加為連線方式」)
 第四種連線方式,經 purrdr 的中繼服務連到主機服務,不需要 Tailscale。只開放給營運者開通的會員(`GET /v1/members/me` 的 `relayMode`);沒開通或沒登入完全看不到。app 與主機之間端對端加密(外層 ML-KEM-768 加手寫的 Noise NKpsk0),中繼只看得到密文;握手後第一個加密訊息是裝置權杖,主機公鑰在啟用時釘住、之後不符一律擋下。主機設定只存配對金鑰的雜湊與釘住的主機公鑰(`RelayAddress`),金鑰只在主機上;中繼主機只存在這支裝置:不同步、不產生分享連結。不支援登入 Shell。選它時提醒「公司主機的監控可能標記這條長時間連到海外的加密連線,請先問 IT」。
 _避免_:Relay(單獨使用)
 
+**我的中繼**(Your Relay,#1311、purrdr.server#ADR-0021):
+部署在會員**自己的 Cloudflare 帳號**裡的中繼服務(Worker `purrdr-relay`,網址 `wss://purrdr-relay.<子網域>.workers.dev`)。會員在帳號頁貼上 Cloudflare API 權杖(權限 `Workers Scripts: Edit`、`Account Settings: Read`),app 只呼叫 Cloudflare API 部署,再把綁定(帳號 ID、中繼網址、版本)與**權杖 ID、到期日**(非機密)回報後台;權杖本身只存這支裝置的 Keychain、依會員區分,不送後台、不進 iCloud。沒有權杖的裝置在帳號頁只看得到狀態(中繼版本、權杖到期日、上次更新的裝置)。中繼程式與版本號打包在 app 裡。與「中繼模式」(連線方式)的關係:中繼模式的連線改連這份中繼。
+_避免_:Relay(單獨使用,同「中繼模式」)、Cloudflare 帳戶
+
 **新增主機引導**(Add host guide):
 新增一台主機時一頁問一件事、帶使用者在主機上做好準備並填完連線設定的流程，最後測試連線。編輯已存的主機不經引導(用主機編輯頁)。畫面上 OpenSSH 只稱「SSH」(與 Tailscale SSH 並列時也是,#477;程式內部與註解仍可稱原生 SSH)。
 _避免_:精靈、Wizard、Onboarding(那是 app 第一次開啟的歡迎頁)

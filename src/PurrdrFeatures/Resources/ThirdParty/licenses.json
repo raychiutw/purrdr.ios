@@ -23,6 +23,17 @@
       ]
     },
     {
+      "id": "jose",
+      "name": "jose",
+      "version": "6.2.15",
+      "license": "MIT",
+      "sourceURL": "https://github.com/panva/jose",
+      "licenseFile": "relay/LICENSE",
+      "resources": [
+        "relay"
+      ]
+    },
+    {
       "id": "swiftmath",
       "name": "SwiftMath",
       "version": "1.7.3",

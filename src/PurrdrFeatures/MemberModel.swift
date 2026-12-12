@@ -97,6 +97,8 @@ public final class MemberModel {
     public let signInDevices: SignInDevicesModel
     /// 中繼模式的今日用量(#981):帳號頁在會員已開通時顯示。
     public let relayUsage: RelayUsageModel
+    /// 中繼綁定(#1311):帳號頁貼上 Cloudflare 權杖部署中繼;`nil` 時(UI 測試)整區不顯示。composition root 設定。
+    public var relayBinding: RelayBindingModel?
 
     /// - Parameter confirmOwner: 撤銷其他裝置、新增與移除登入方式、合併等會改動帳號的操作前,要求裝置擁有者驗證;`nil` 時不驗證(只有測試)。
     /// - Parameter ownerVerificationAvailable: 這支裝置能不能驗證本人(有沒有設定密碼);`nil` 視為可以。
