@@ -38,6 +38,48 @@ struct HostServiceRelayInstallTests {
     }
 }
 
+/// 主機服務在 `relay.status.result` 標註「中繼需要更新」(raychiutw/purrdr.host#325、purrdr.ios#1312)。
+@Suite("中繼模式:主機標註需要更新", .timeLimit(.minutes(1)))
+struct HostServiceRelayUpdateRequiredTests {
+    private static let updateRequiredStatus =
+        #"{"type":"relay.status.result","paired":true,"state":"connected","apps":0,"key_hash":"ab","update_required":true,"min_relay_version":"1.2.0"}"#
+
+    private static func connection(statusReply: String?) -> HTTPSHostConnection {
+        let socket = RelayInstallSocket(reply: "{}", statusReply: statusReply)
+        return HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
+    }
+
+    @Test("relay.status 回 update_required:status() 帶出標示與最低版本")
+    func statusCarriesUpdateRequired() async throws {
+        let installer = HostServiceRelayInstaller(connection: Self.connection(statusReply: Self.updateRequiredStatus))
+
+        let status = try await installer.status()
+
+        #expect(status == HostRelayStatus(keyHash: "ab", updateRequired: true, minRelayVersion: "1.2.0"))
+    }
+
+    @Test("讀到主機標註需要更新:通知 onUpdateRequired(與後台標註同樣處理)")
+    func updateRequiredStatusNotifies() async throws {
+        let notified = Mutex(0)
+        let installer = HostServiceRelayInstaller(
+            connection: Self.connection(statusReply: Self.updateRequiredStatus), onUpdateRequired: { notified.withLock { $0 += 1 } })
+
+        _ = try await installer.installedKeyHash()
+
+        #expect(notified.withLock { $0 } == 1)
+    }
+
+    @Test("主機沒有標註:不通知")
+    func plainStatusDoesNotNotify() async throws {
+        let notified = Mutex(0)
+        let installer = HostServiceRelayInstaller(connection: Self.connection(statusReply: nil), onUpdateRequired: { notified.withLock { $0 += 1 } })
+
+        _ = try await installer.installedKeyHash()
+
+        #expect(notified.withLock { $0 } == 0)
+    }
+}
+
 /// 經 `RelayRuntime.enroll` 的啟用路徑:後台沒下發中繼網址(`relayUrl` 缺席)就是還沒開通,
 /// 要在啟用前擋下(`notProvisioned`),主機服務不會收到 `relay.install`,後台剛註冊的雜湊也要撤銷。
 @Suite("中繼模式:啟用路徑與後台下發的網址", .timeLimit(.minutes(1)))
@@ -95,8 +137,11 @@ private final class RelayInstallSocket: HostServiceTransport, WebSocketSession {
     private let mailbox = RelayInstallMailbox()
     private static let noiseKey = String(repeating: "cd", count: 32)
 
-    init(reply: String, identityKey: Curve25519.Signing.PrivateKey? = nil) {
+    private let statusReply: String?
+
+    init(reply: String, statusReply: String? = nil, identityKey: Curve25519.Signing.PrivateKey? = nil) {
         self.reply = reply
+        self.statusReply = statusReply
         self.identityKey = identityKey
     }
 
@@ -137,6 +182,7 @@ private final class RelayInstallSocket: HostServiceTransport, WebSocketSession {
             if let identity = try identity(challenge: message["challenge"] as? String ?? "") { out["host_identity"] = identity }
         } else if type == "relay.status" {
             out = ["type": "relay.status.result", "paired": false, "state": "not_configured", "apps": 0]
+            if let statusReply, let object = try JSONSerialization.jsonObject(with: Data(statusReply.utf8)) as? [String: Any] { out = object }
         } else {
             guard type == "relay.install",
                   let object = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] else { return }

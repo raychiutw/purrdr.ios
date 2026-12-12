@@ -215,8 +215,13 @@ extension MemberSession: RelayPairingRegistering {
 /// 主機服務這一端的真實實作:經現有的主機連線送 `relay.status`／`relay.install`(主機服務 0.58.0 起)。
 public struct HostServiceRelayInstaller: RelayHostInstalling {
     let connection: HTTPSHostConnection
+    /// 主機標註中繼需要更新時通知(與後台標註同樣處理,purrdr.ios#1312)。
+    let onUpdateRequired: (@Sendable () -> Void)?
 
-    public init(connection: HTTPSHostConnection) { self.connection = connection }
+    public init(connection: HTTPSHostConnection, onUpdateRequired: (@Sendable () -> Void)? = nil) {
+        self.connection = connection
+        self.onUpdateRequired = onUpdateRequired
+    }
 
     public func hostNoisePublicKey() async throws -> Data {
         let welcome = try await connection.hostServiceInfo()
@@ -226,14 +231,19 @@ public struct HostServiceRelayInstaller: RelayHostInstalling {
         return key
     }
 
-    public func installedKeyHash() async throws -> String? {
+    public func installedKeyHash() async throws -> String? { try await status().keyHash }
+
+    /// 讀主機的中繼狀態(`relay.status`);主機標註需要更新時同時通知 `onUpdateRequired`。
+    public func status() async throws -> HostRelayStatus {
         let connection = connection
         let reply = try await connection.withDeadline(HostCommandDeadline.standard) {
             try await connection.sendKeepingErrors { .relayStatus(.init(requestId: $0)) }
         }
         if case .errorMessage(let error) = reply { throw HTTPSHostConnection.error(for: error) }
         guard case .relayStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        return result.keyHash
+        let status = HostRelayStatus(result)
+        if status.updateRequired { onUpdateRequired?() }
+        return status
     }
 
     public func install(key: String, endpoints: RelayEndpoints) async throws {

@@ -136,7 +136,9 @@ extension RelayRuntime {
         on connection: HTTPSHostConnection, name: String?, diagnostics: RelayDiagnosticsContext? = nil
     ) async throws -> RelayAddress {
         let runtime = self
-        let enrollment = RelayEnrollment(host: HostServiceRelayInstaller(connection: connection), backend: session, diagnostics: diagnostics)
+        let enrollment = RelayEnrollment(
+            host: HostServiceRelayInstaller(connection: connection, onUpdateRequired: runtime.onUpdateRequired), backend: session,
+            diagnostics: diagnostics)
         return try await enrollment.enroll(name: name) { keyHash in
             // 中繼服務網址由後台隨憑證下發:雜湊註冊後才領得到。
             guard let hostTicket = runtime.hostTicketURL else { throw RelayEndpointError.notProvisioned }
