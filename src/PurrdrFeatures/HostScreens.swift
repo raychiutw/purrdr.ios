@@ -163,7 +163,7 @@ public struct HostScreens {
         return RelaySwitchModel(
             host: host, setup: setup,
             readAccess: {
-                guard let reader = hosts.relayAccessReader(for: hostID) else { throw RelayEnrollmentError.hostLacksRelay }
+                guard let reader = hosts.relayAccessReader(for: hostID) else { throw RelayHostSupportError.hostLacksRelay }
                 return try await reader.access()
             },
             apply: { updated, connection, appKey in

@@ -5,7 +5,7 @@
 #   scripts/sync-purrdr-relay.sh --check  依 src/PurrdrFeatures/Resources/relay/VERSION 記的 commit 重新建置比對,不同就 exit 1(CI 跑,需要 node)
 #
 # 產出(src/PurrdrFeatures/Resources/relay/):index.js(中繼程式)、manifest.json(版本與上傳 metadata)、VERSION(來源 commit 與中繼版本);
-# 同資料夾的 LICENSE 與 SOURCE.md(打包進 index.js 的 jose 的授權)是手寫的,本腳本不動。
+# 中繼 2.0.0 起不含第三方程式碼,資料夾沒有授權檔。
 # 不要手改;中繼改版在 purrdr.server 升 relay/version.json 並合併,再跑本腳本(purrdr.server#ADR-0021、purrdr.ios#1311)。
 # PURRDR_SERVER_REPO 可改來源(本機路徑或網址),預設 GitHub。
 set -eu

@@ -1,3 +1,4 @@
+import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
@@ -30,18 +31,23 @@ struct RelayUsageSection: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: URL(string: service.relayURL)?.host ?? service.relayURL)
                 .font(.headline)
-            Text(verbatim: String(localized: "About \(service.estimatedMessages.formatted()) of about \(RelayFreeTier.dailyInboundMessages.formatted()) free messages today"))
+            Text("About \(service.estimatedMessages.formatted()) of about \(RelayFreeTier.dailyInboundMessages.formatted()) free messages today")
             ProgressView(value: min(service.fraction, 1))
             switch service.level {
             case .normal:
                 EmptyView()
             case .warning:
-                Label(String(localized: "Your relay has used \(Int(service.fraction * 100))% of Cloudflare’s free daily limit."), systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                    .accessibilityIdentifier("account.relayUsage.warning")
+                Label {
+                    Text("Your relay has used \(Int(service.fraction * 100))% of Cloudflare’s free daily limit.")
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(AccessibleColors.planUsageLow.color)
+                }
+                .accessibilityIdentifier("account.relayUsage.warning")
             case .exceeded:
-                Label("Your relay has reached Cloudflare’s free daily limit. Connections may fail until it resets at 00:00 UTC.", systemImage: "exclamationmark.octagon.fill")
-                    .foregroundStyle(.red)
+                ErrorLabel(
+                    String(localized: "Your relay has reached Cloudflare’s free daily limit. Connections may fail until it resets at 00:00 UTC."),
+                    area: "RelayUsage", error: ErrorDescriptor(category: "relay_usage", code: "daily_limit_exceeded"))
                     .accessibilityIdentifier("account.relayUsage.exceeded")
             }
         }

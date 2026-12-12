@@ -34,4 +34,26 @@ struct RelayServiceURLTests {
         #expect(!RelayServiceURL.isSameService("wss://a.example", "https://b.example"))
         #expect(!RelayServiceURL.isSameService("wss://a.example", nil))
     }
+
+    @Test("不分寫法取 https 文字:https 與 wss 都收,其餘不合規是 nil;保留原本大小寫")
+    func httpsTextFromEitherScheme() {
+        #expect(RelayServiceURL.httpsText(from: "https://A.example") == "https://A.example")
+        #expect(RelayServiceURL.httpsText(from: "wss://a.example:8443") == "https://a.example:8443")
+        #expect(RelayServiceURL.httpsText(from: "http://a.example") == nil)
+        #expect(RelayServiceURL.httpsText(from: "wss://a.example/x") == nil)
+        #expect(RelayServiceURL.httpsText(from: nil) == nil)
+    }
+
+    @Test("明確的格式驗證:https 或 wss 合規才算")
+    func isValid() {
+        #expect(RelayServiceURL.isValid("wss://a.example"))
+        #expect(RelayServiceURL.isValid("https://a.example"))
+        #expect(!RelayServiceURL.isValid("a.example"))
+        #expect(!RelayServiceURL.isValid(nil))
+    }
+
+    @Test("由 workers.dev 主機名組出中繼服務清單的 wss 寫法")
+    func webSocketTextFromHost() {
+        #expect(RelayServiceURL.webSocketText(host: "purrdr-relay.a.workers.dev") == "wss://purrdr-relay.a.workers.dev")
+    }
 }

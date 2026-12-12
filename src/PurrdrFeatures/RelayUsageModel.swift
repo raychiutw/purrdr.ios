@@ -28,9 +28,12 @@ public final class RelayUsageModel {
     /// 一台主機今日的用量(日期不是今天時數字為 0)。
     public struct HostUsage: Equatable, Sendable {
         public var hostName: String
-        public var messagesReceived: Int
-        public var messagesSent: Int
+        /// 今天的用量(主機回的日期不是今天時,已歸零)。
+        public var today: RelayUsage
         public var connectedApps: Int
+
+        public var messagesReceived: Int { today.messagesReceived }
+        public var messagesSent: Int { today.messagesSent }
     }
 
     public enum Level: Equatable, Sendable {
@@ -92,10 +95,8 @@ public final class RelayUsageModel {
         var readings: [(source: Source, usage: HostUsage)] = []
         for source in sources() {
             guard let status = try? await source.reader.relayStatus(), let usage = status.usage else { continue }
-            let isToday = usage.date == today
-            readings.append((source, HostUsage(
-                hostName: source.hostName, messagesReceived: isToday ? usage.messagesReceived : 0,
-                messagesSent: isToday ? usage.messagesSent : 0, connectedApps: status.connectedApps)))
+            let todayUsage = usage.date == today ? usage : RelayUsage(date: today, messagesReceived: 0, messagesSent: 0)
+            readings.append((source, HostUsage(hostName: source.hostName, today: todayUsage, connectedApps: status.connectedApps)))
         }
         hostUsages = Dictionary(readings.map { ($0.source.hostID, $0.usage) }, uniquingKeysWith: { _, latest in latest })
         hostRows = readings.map { HostRow(id: $0.source.hostID, usage: $0.usage) }
@@ -105,11 +106,13 @@ public final class RelayUsageModel {
     private static func aggregate(_ readings: [(relayURL: String?, usage: HostUsage)]) -> [ServiceUsage] {
         var services: [ServiceUsage] = []
         for (relayURL, usage) in readings {
-            guard let relayURL, RelayServiceURL.isSameService(relayURL, relayURL) else { continue }
-            let index = services.firstIndex { RelayServiceURL.isSameService($0.relayURL, relayURL) }
-                ?? { services.append(ServiceUsage(relayURL: relayURL, hostNames: [], estimatedMessages: 0)); return services.count - 1 }()
-            services[index].hostNames.append(usage.hostName)
-            services[index].estimatedMessages += usage.messagesReceived + usage.messagesSent
+            guard let relayURL, RelayServiceURL.isValid(relayURL) else { continue }
+            if let index = services.firstIndex(where: { RelayServiceURL.isSameService($0.relayURL, relayURL) }) {
+                services[index].hostNames.append(usage.hostName)
+                services[index].estimatedMessages += usage.today.estimatedInboundMessages
+            } else {
+                services.append(ServiceUsage(relayURL: relayURL, hostNames: [usage.hostName], estimatedMessages: usage.today.estimatedInboundMessages))
+            }
         }
         return services
     }

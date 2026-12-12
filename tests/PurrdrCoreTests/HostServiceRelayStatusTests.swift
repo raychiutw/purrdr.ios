@@ -82,7 +82,7 @@ struct HostServiceRelayAccessTests {
     func unsupportedHostIsNeverAsked() async throws {
         let (reader, socket) = Self.reader(features: ["relay_mode"], accessReply: Self.grantedReply)
 
-        await #expect(throws: RelayEnrollmentError.hostLacksRelay) { try await reader.access() }
+        await #expect(throws: RelayHostSupportError.hostLacksRelay) { try await reader.access() }
         #expect(socket.messages(ofType: "relay.access").isEmpty)
     }
 }

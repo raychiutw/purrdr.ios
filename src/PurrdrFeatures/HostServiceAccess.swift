@@ -80,7 +80,7 @@ public struct HostServiceAccess {
         let tokens = tokens
         let id = host.id
         let connectionID = host.currentConnectionID
-        return makeRelayConnection(relay) { try tokens.deviceToken(for: id, connection: connectionID) }
+        return makeRelayConnection(id, relay) { try tokens.deviceToken(for: id, connection: connectionID) }
     }
 }
 

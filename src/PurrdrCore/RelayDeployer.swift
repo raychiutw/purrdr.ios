@@ -126,7 +126,7 @@ public struct RelayDeployer: Sendable {
                 json: #"{"enabled":true,"previews_enabled":false}"#)
         }
 
-        let relayURL = "wss://\(relayHost)"
+        let relayURL = RelayServiceURL.webSocketText(host: relayHost)
         let version = if case .newerDeployed(let deployedVersion) = outcome { deployedVersion } else { artifact.version }
         return RelayDeployment(
             accountID: account, relayURL: relayURL, version: version, outcome: outcome, tokenID: verified.id, tokenExpiresAt: tokenExpiresAt)

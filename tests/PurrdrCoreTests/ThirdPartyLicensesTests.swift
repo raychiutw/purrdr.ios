@@ -9,6 +9,8 @@ struct ThirdPartyLicensesTests {
     static let resourcesRoot = repoRoot.appending(path: "src/PurrdrFeatures/Resources")
     static let manifestFile = resourcesRoot.appending(path: ThirdPartyLicenseCatalog.manifestPath)
     static let noticeFile = repoRoot.appending(path: "NOTICE")
+    /// Purrdr 自己的資源(不是第三方):授權清單本身與中繼程式(`relay/`,2.0.0 起不含任何第三方程式碼)。
+    static let ownResources: Set<String> = ["ThirdParty", "relay"]
 
     static func json(_ packages: String) -> Data { Data("{\"packages\":[\(packages)]}".utf8) }
 
@@ -136,11 +138,19 @@ struct ThirdPartyLicensesTests {
     func everyBundledResourceIsListed() throws {
         let claimed = Set(try Self.repoManifest().packages.flatMap(\.resources))
         let entries = try FileManager.default.contentsOfDirectory(at: Self.resourcesRoot, includingPropertiesForKeys: nil)
-        let bundled = entries.map(\.lastPathComponent).filter { $0 != "ThirdParty" && !$0.hasPrefix(".") }
+        let bundled = entries.map(\.lastPathComponent).filter { !Self.ownResources.contains($0) && !$0.hasPrefix(".") }
         #expect(!bundled.isEmpty)
         for name in bundled {
             #expect(claimed.contains(name), "Resources/\(name) 沒有登記在 licenses.json:漏列第三方資源(登記方式見 AGENTS.md「第三方授權」)")
         }
+    }
+
+    @Test("守門:中繼程式是 Purrdr 自己的,不登記成第三方資源,資料夾也沒有第三方授權檔")
+    func relayBundleIsOwnCode() throws {
+        let claimed = Set(try Self.repoManifest().packages.flatMap(\.resources))
+        #expect(!claimed.contains("relay"))
+        #expect(!FileManager.default.fileExists(atPath: Self.resourcesRoot.appending(path: "relay/LICENSE").path))
+        #expect(!FileManager.default.fileExists(atPath: Self.resourcesRoot.appending(path: "relay/SOURCE.md").path))
     }
 
     @Test("清單登記了 highlight.js")

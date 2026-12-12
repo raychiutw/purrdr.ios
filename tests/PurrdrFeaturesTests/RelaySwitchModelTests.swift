@@ -142,11 +142,35 @@ struct RelaySwitchModelTests {
         #expect(parts.setup.setupCode != nil)
     }
 
+    @Test("主機設的是別的房間、手機已有這台主機的中繼連線:主機已換掉 app 金鑰,用新金鑰與房間、網址更新那一組,不切換、不丟掉")
+    func otherRoomRefreshesAnExistingRelayEntry() async throws {
+        let oldAddress = try #require(RelayAddress(keyHash: String(repeating: "11", count: 32), hostPublicKey: Self.hostPublicKey, relayURL: Self.relayURL))
+        let host = Self.existingHost().addingConnection(.relay(oldAddress))
+        let relayEntryID = try #require(host.connections.last?.id)
+        let parts = Self.makeParts(host: host)
+        _ = try Self.codeRoom(parts)
+        let otherRoomID = String(repeating: "99", count: 32)
+        parts.reads.reading = .success(Self.grant(roomID: otherRoomID, relayURL: "https://other-relay.mysub.workers.dev"))
+
+        await parts.model.confirmHostSet()
+
+        #expect(parts.model.phase == .retry(.otherRoom))
+        let call = try #require(parts.applied.calls.first)
+        #expect(call.appKey == Self.appKey)
+        #expect(call.connection == relayEntryID)
+        #expect(call.host.connections.count == 2)
+        let refreshed = try #require(call.host.connections.first { $0.id == relayEntryID }?.connection.relay)
+        #expect(refreshed.keyHash == otherRoomID)
+        #expect(refreshed.relayURL == "https://other-relay.mysub.workers.dev")
+        #expect(call.host.currentConnectionID == host.currentConnectionID)
+        #expect(parts.setup.setupCode != nil)
+    }
+
     @Test("主機不支援 relay_access:引導到主機執行 purrdr pair --wait,進到掃 QR(預期的房間 id 沿用)")
     func unsupportedHostFallsBackToPairing() async throws {
         let parts = Self.makeParts()
         let roomID = try Self.codeRoom(parts)
-        parts.reads.reading = .failure(RelayEnrollmentError.hostLacksRelay)
+        parts.reads.reading = .failure(RelayHostSupportError.hostLacksRelay)
 
         await parts.model.confirmHostSet()
 

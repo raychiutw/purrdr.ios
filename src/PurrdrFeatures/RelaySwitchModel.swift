@@ -79,6 +79,7 @@ public final class RelaySwitchModel {
             phase = .retry(.hostNotSet)
         case .granted(let grant):
             guard grant.roomID == roomID else {
+                refreshExistingRelayEntry(with: grant)
                 phase = .retry(.otherRoom)
                 return
             }
@@ -112,6 +113,14 @@ public final class RelaySwitchModel {
             setup.finish()
             phase = .saveFailed
         }
+    }
+
+    /// 讀取 `relay.access` 時主機已換掉這台裝置的 app 金鑰:手機上已有這台主機的中繼連線就用新值更新它(不切換),不然舊金鑰連不上。
+    private func refreshExistingRelayEntry(with grant: RelayAccessGrant) {
+        guard let existing = host.connections.first(where: { $0.connection.method == .relay }),
+              let address = RelayAddress(keyHash: grant.roomID, hostPublicKey: grant.hostPublicKey, relayURL: grant.relayURL)
+        else { return }
+        try? apply(host.replacingConnection(existing.id, with: .relay(address)), existing.id, grant.appKey)
     }
 
     private func fallBackToPairing() {

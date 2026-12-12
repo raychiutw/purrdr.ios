@@ -30,12 +30,11 @@ public struct RelaySetupCode: Sendable, Equatable, CustomStringConvertible, Cust
         relayURL: String, key: Data = Data(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) })
     ) -> RelaySetupCode? {
         guard key.count == keyBytes else { return nil }
-        let httpsURL = RelayServiceURL.validatedHTTPS(relayURL) != nil ? relayURL : RelayServiceURL.httpsText(fromWebSocket: relayURL)
-        guard let httpsURL, RelayServiceURL.validatedHTTPS(httpsURL) != nil else { return nil }
+        guard let httpsURL = RelayServiceURL.httpsText(from: relayURL) else { return nil }
         let signed = key + Data(httpsURL.utf8)
         let checksum = Data(SHA256.hash(data: signed).prefix(checksumBytes))
         let code = prefix + base64URL(signed + checksum)
-        return RelaySetupCode(code: code, roomID: hex(Data(SHA256.hash(data: key))))
+        return RelaySetupCode(code: code, roomID: Data(SHA256.hash(data: key)).lowercaseHex)
     }
 
     public var description: String { "RelaySetupCode(<redacted>)" }
@@ -45,6 +44,4 @@ public struct RelaySetupCode: Sendable, Equatable, CustomStringConvertible, Cust
         data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
     }
-
-    private static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
 }

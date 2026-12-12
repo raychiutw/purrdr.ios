@@ -35,3 +35,8 @@ public struct HostRelayStatus: Equatable, Sendable {
             connectedApps: result.apps, usage: usage)
     }
 }
+
+/// 讀主機的中繼狀態(`relay.status`);連線型別依主機服務支援與否實作。
+public protocol HostRelayStatusReading: Sendable {
+    func relayStatus() async throws -> HostRelayStatus
+}

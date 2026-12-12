@@ -92,7 +92,7 @@ public final class RelayDiagnosticsContext: Sendable {
         if error is RelayConnectionError { return "relay." + caseName(error) }
         if error is RelayHandshakeError { return "handshake." + caseName(error) }
         if error is RelayEndpointError { return "endpoint." + caseName(error) }
-        if error is RelayEnrollmentError { return "enrollment." + caseName(error) }
+        if error is RelayHostSupportError { return "hostSupport." + caseName(error) }
         if error is HostServiceError { return "service." + caseName(error) }
         if error is BackendError { return "backend." + caseName(error) }
         if let error = error as? URLError { return "URLError.\(error.code.rawValue)" }

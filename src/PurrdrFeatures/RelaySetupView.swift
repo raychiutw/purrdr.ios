@@ -146,11 +146,11 @@ struct RelaySetupView: View {
             .accessibilityIdentifier(identifier)
     }
 
-    /// 設定碼含主機中繼金鑰:只放本機剪貼簿(不經 Handoff／通用剪貼簿同步),兩分鐘後自動清掉。
+    /// 設定碼含主機中繼金鑰:要能貼到 Mac 終端機,所以走通用剪貼簿,兩分鐘後自動清掉。
     private static func copy(_ code: String) {
         #if os(iOS)
         UIPasteboard.general.setItems(
-            [["public.utf8-plain-text": code]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+            [["public.utf8-plain-text": code]], options: [.expirationDate: Date().addingTimeInterval(120)])
         #else
         Clipboard.copy(code)
         #endif
