@@ -227,6 +227,19 @@ struct RelayBindingModelTests {
         #expect(await transport.requests.contains { $0.method == "DELETE" })
     }
 
+    @Test("解綁成功:立刻通知外部(清掉到期通知);失敗時不通知")
+    func unbindNotifiesOnlyOnSuccess() async throws {
+        let (model, backend, _, _) = await boundModel()
+        var notifiedCount = 0
+        model.onUnbound = { notifiedCount += 1 }
+        await backend.setUnbindError(BackendError.unreachable)
+        await model.unbind()
+        #expect(notifiedCount == 0)
+        await backend.setUnbindError(nil)
+        await model.unbind()
+        #expect(notifiedCount == 1)
+    }
+
     @Test("解綁時取消勾選刪除:Worker 留著,權杖仍從手機移除")
     func unbindKeepingWorker() async throws {
         let (model, _, tokens, transport) = await boundModel()

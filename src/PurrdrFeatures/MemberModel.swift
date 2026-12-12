@@ -299,7 +299,12 @@ public final class MemberModel {
     public func deleteMember() async {
         await run {
             guard await ownerConfirmed() else { return }
+            let deletedMemberID: String? = if case .signedIn(let member) = phase { member.id } else { nil }
             try await session.deleteMember()
+            if let deletedMemberID {
+                relayBinding?.forgetToken(memberID: deletedMemberID)
+                await relayTokenExpiry?.refresh(for: nil)
+            }
             phase = .signedOut
             _ = await localState?.leave(force: true)
             localState?.discardAll()

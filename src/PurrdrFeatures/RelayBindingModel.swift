@@ -124,6 +124,9 @@ public final class RelayBindingModel {
     /// 回前景時發現後台已沒有綁定(別支手機解綁了),已自動刪掉這支手機的權杖。
     public private(set) var unboundElsewhere = false
 
+    /// 解綁成功後呼叫(清掉到期通知,#1313)。
+    public var onUnbound: (@MainActor () async -> Void)?
+
     private let backend: any RelayBindingBackend
     private let tokens: any RelayTokenStore
     private let transport: any RelayDeployTransport
@@ -244,6 +247,7 @@ public final class RelayBindingModel {
             tokenInput = ""
             switchedFromAccountID = nil
             phase = .unbound(workerDeleted: result.workerDeleted)
+            await onUnbound?()
         } catch is CancellationError {
             return
         } catch let error as RelayDeploymentError {
