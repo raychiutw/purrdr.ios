@@ -43,8 +43,6 @@ package enum HostErrorText {
             bridgeMessage(error)
         case let error as RelayConnectionError:
             relayMessage(error)
-        case BackendError.signedOut:
-            relaySignedOutMessage
         case let error as HostServiceError:
             hostServiceText(error, connection: connection)
         default:
