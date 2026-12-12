@@ -6,11 +6,14 @@ import SwiftUI
 /// 狀態列(版本、權杖到期日、上次更新的裝置)是後台記的,沒有權杖的裝置也看得到。文字一步一句,不寫技術名詞。
 struct RelayBindingSection: View {
     @Bindable var model: RelayBindingModel
+    @State private var confirmingUnbind = false
 
     var body: some View {
         Section {
+            unboundElsewhereRow
             statusRows
             setupRows
+            unbindRows
         } header: {
             Text("Your Relay")
                 .foregroundStyle(.secondaryText)
@@ -52,6 +55,54 @@ struct RelayBindingSection: View {
         } else if model.hasLoaded {
             Text("Your relay isn’t set up yet.")
                 .accessibilityIdentifier("account.relayBinding.notSet")
+        }
+    }
+
+    /// 別支手機解綁後,這支手機的權杖已自動刪掉(#1314)。
+    @ViewBuilder
+    private var unboundElsewhereRow: some View {
+        if model.unboundElsewhere {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Your relay was unlinked on another device. The token on this device was deleted.", systemImage: "info.circle")
+                Button("OK") { model.dismissUnboundElsewhere() }
+                    .listAction()
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("account.relayBinding.unboundElsewhere")
+        }
+    }
+
+    /// 解綁(#1314):任何已登入的手機都能做,不需要權杖;先展開確認區,再按「解除綁定」才執行。
+    @ViewBuilder
+    private var unbindRows: some View {
+        if model.binding != nil {
+            if confirmingUnbind {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Unlink this relay from your Purrdr account? Your hosts can’t connect through it until you set it up again.")
+                    if model.canOfferWorkerDeletion {
+                        Toggle("Also remove the relay from Cloudflare", isOn: $model.deleteWorkerOnUnbind)
+                            .accessibilityIdentifier("account.relayBinding.deleteWorker")
+                    }
+                    Button("Unlink", role: .destructive) {
+                        confirmingUnbind = false
+                        Task { await model.unbind() }
+                    }
+                    .destructiveListAction()
+                    .accessibilityIdentifier("account.relayBinding.unbind.confirm")
+                    Button("Cancel", role: .cancel) { confirmingUnbind = false }
+                        .listAction()
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("account.relayBinding.unbind.confirmation")
+            } else {
+                Button("Unlink Relay", role: .destructive) {
+                    model.deleteWorkerOnUnbind = true
+                    confirmingUnbind = true
+                }
+                .destructiveListAction()
+                .disabled(model.isDeploying)
+                .accessibilityIdentifier("account.relayBinding.unbind")
+            }
         }
     }
 
@@ -102,10 +153,38 @@ struct RelayBindingSection: View {
                 }
             }
             .accessibilityIdentifier("account.relayBinding.chooseAccount")
+        case .confirmSwitch:
+            VStack(alignment: .leading, spacing: 8) {
+                Text("This token belongs to a different Cloudflare account.")
+                    .font(.headline)
+                Text("Move your relay there? The old relay isn’t removed automatically: delete it from your previous Cloudflare account yourself.")
+                Button("Move Relay") { Task { await model.confirmSwitch() } }
+                    .listAction()
+                    .accessibilityIdentifier("account.relayBinding.switch.confirm")
+                Button("Cancel", role: .cancel) { model.cancelSwitch() }
+                    .listAction()
+                    .accessibilityIdentifier("account.relayBinding.switch.cancel")
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("account.relayBinding.confirmSwitch")
+        case .unbound(let workerDeleted):
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Your relay is unlinked", systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                if workerDeleted {
+                    Text("The relay was also removed from Cloudflare.")
+                }
+                Text("Revoke the Cloudflare token you made for Purrdr in your Cloudflare account so it can’t be used any more.")
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("account.relayBinding.unbound")
         case .done(let outcome):
             VStack(alignment: .leading, spacing: 6) {
                 Label(Self.text(for: outcome), systemImage: "checkmark.circle.fill")
                     .font(.headline)
+                if model.switchedFromAccountID != nil {
+                    Text("Your relay moved to a new Cloudflare account. Delete the old relay (purrdr-relay) from your previous Cloudflare account yourself.")
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("account.relayBinding.done")

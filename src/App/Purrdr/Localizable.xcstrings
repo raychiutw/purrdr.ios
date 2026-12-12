@@ -23,6 +23,17 @@
         }
       }
     },
+    "Also remove the relay from Cloudflare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時從 Cloudflare 刪除中繼"
+          }
+        }
+      }
+    },
     "Another Purrdr member uses this Cloudflare account too." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -166,6 +177,17 @@
         }
       }
     },
+    "Couldn’t remove the relay from Cloudflare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法從 Cloudflare 刪除中繼"
+          }
+        }
+      }
+    },
     "Couldn’t save the token on this device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -173,6 +195,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法把權杖存在這支裝置"
+          }
+        }
+      }
+    },
+    "Couldn’t stop using this relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法解除中繼綁定"
           }
         }
       }
@@ -243,6 +276,28 @@
         }
       }
     },
+    "Move Relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搬移中繼"
+          }
+        }
+      }
+    },
+    "Move your relay there? The old relay isn’t removed automatically: delete it from your previous Cloudflare account yourself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要把中繼搬到那個帳號嗎？舊的中繼不會自動刪除，請自己到原本的 Cloudflare 帳號刪掉。"
+          }
+        }
+      }
+    },
     "No expiry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -305,6 +360,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中繼版本"
+          }
+        }
+      }
+    },
+    "Revoke the Cloudflare token you made for Purrdr in your Cloudflare account so it can’t be used any more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到 Cloudflare 撤銷為 Purrdr 建立的 API 權杖，避免它被繼續使用。"
           }
         }
       }
@@ -518,6 +584,17 @@
         }
       }
     },
+    "The relay was also removed from Cloudflare." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare 上的中繼也已刪除。"
+          }
+        }
+      }
+    },
     "This device isn’t ready yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -536,6 +613,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機現在改用中繼模式連線。"
+          }
+        }
+      }
+    },
+    "This token belongs to a different Cloudflare account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這把權杖屬於另一個 Cloudflare 帳號。"
           }
         }
       }
@@ -617,6 +705,17 @@
         }
       }
     },
+    "Try again, or turn off “Also remove the relay from Cloudflare” and stop using it anyway." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請再試一次，或關閉「同時從 Cloudflare 刪除中繼」後仍然解除綁定。"
+          }
+        }
+      }
+    },
     "Turning the relay on…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -624,6 +723,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在開啟中繼⋯"
+          }
+        }
+      }
+    },
+    "Unlink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解除綁定"
+          }
+        }
+      }
+    },
+    "Unlink Relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解除中繼綁定"
+          }
+        }
+      }
+    },
+    "Unlink this relay from your Purrdr account? Your hosts can’t connect through it until you set it up again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要解除這個中繼與 Purrdr 帳號的綁定嗎？重新設定之前，你的主機無法透過它連線。"
           }
         }
       }
@@ -8023,6 +8155,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機可能已被移除。請返回繼續。"
+          }
+        }
+      }
+    },
+    "Your relay is unlinked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已解除中繼綁定"
+          }
+        }
+      }
+    },
+    "Your relay moved to a new Cloudflare account. Delete the old relay (purrdr-relay) from your previous Cloudflare account yourself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼已搬到新的 Cloudflare 帳號。請自己到原本的帳號刪掉舊的中繼(purrdr-relay)。"
+          }
+        }
+      }
+    },
+    "Your relay was unlinked on another device. The token on this device was deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼已在另一支裝置解除綁定，這支裝置上的權杖已刪除。"
           }
         }
       }

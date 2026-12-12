@@ -55,6 +55,8 @@ public protocol RelayBindingBackend: Sendable {
     func bindRelay(accountID: String, relayURL: String, relayVersion: String, deviceID: String) async throws
     /// 同一個 `tokenID` 重報只更新到期日與裝置。
     func reportRelayToken(tokenID: String, expiresAt: Date?, deviceID: String) async throws
+    /// 解綁(後台冪等):清掉綁定與權杖清單、不再發中繼憑證。
+    func unbindRelay() async throws
 }
 
 /// 中繼綁定 wire 的編解碼。
