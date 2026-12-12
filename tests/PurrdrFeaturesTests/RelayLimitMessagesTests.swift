@@ -29,10 +29,10 @@ struct RelayLimitMessagesTests {
         #expect(text.contains("Settings > Hosts"))
     }
 
-    @Test("沒開通:說明已不再開通、改用別的方式連線")
+    @Test("沒綁定:說明中繼模式需要 Cloudflare 帳號、改用別的方式連線")
     func notEnabledText() {
         let text = HostErrorText.message(for: RelayConnectionError.notEnabled, connection: .relay)
-        #expect(text.contains("isn’t turned on"))
+        #expect(text.contains("Cloudflare account"))
         #expect(text.contains("Settings > Hosts"))
     }
 

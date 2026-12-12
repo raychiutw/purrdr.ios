@@ -20677,17 +20677,6 @@
         }
       }
     },
-    "Today %lld of %lld messages" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日 %1$lld／%2$lld 則訊息"
-          }
-        }
-      }
-    },
     "Today’s limit reached" : {
       "extractionState" : "manual",
       "localizations" : {

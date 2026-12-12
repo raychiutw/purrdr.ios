@@ -24,10 +24,10 @@ struct MemberForegroundRefreshTests {
     static let boundRelay = RelayBinding(accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")
 
     /// 接上中繼綁定(中繼模式選項看它):`binding` 為 `nil` 是沒綁定。
-    func attachRelayBinding(to model: MemberModel, binding: RelayBinding?) -> FakeBinding {
+    func attachRelayBinding(to model: MemberModel, binding: RelayBinding?, tokens: InMemoryRelayTokenStore = InMemoryRelayTokenStore()) -> FakeBinding {
         let fake = FakeBinding(binding: binding)
         model.relayBinding = RelayBindingModel(
-            backend: fake, tokens: InMemoryRelayTokenStore(), transport: FakeRoutes([:]), artifact: nil, backendURL: "https://api.purrdr.test",
+            backend: fake, tokens: tokens, transport: FakeRoutes([:]), artifact: nil, backendURL: "https://api.purrdr.test",
             deviceID: { "device-1" }, now: { [clock] in clock.date })
         return fake
     }
@@ -87,10 +87,13 @@ struct MemberForegroundRefreshTests {
     @Test("已登入回前景:讀到綁定後中繼選項出現")
     func foregroundLoadsBindingAndTurnsRelayOn() async throws {
         let model = try await signedIn(later: [])
-        let fake = attachRelayBinding(to: model, binding: nil)
+        let relayTokens = InMemoryRelayTokenStore()
+        let fake = attachRelayBinding(to: model, binding: nil, tokens: relayTokens)
         await model.foregroundChanged(isActive: true)
         #expect(!model.relayModeAvailable)
 
+        // 另一台裝置綁定後,這支手機有權杖才會在回前景重讀。
+        try relayTokens.setToken("cf-token", memberID: "member-1")
         try await fake.bindRelay(accountID: Self.boundRelay.accountID, relayURL: Self.boundRelay.relayURL, relayVersion: "1.1.0", deviceID: "device-9")
         clock.date.addTimeInterval(61)
         await model.foregroundChanged(isActive: true)
