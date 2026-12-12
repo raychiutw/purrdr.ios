@@ -990,26 +990,3 @@ extension Wire.Lossy: Encodable where Value: Encodable {
         try value?.encode(to: encoder)
     }
 }
-
-// MARK: - 中繼綁定(purrdr.ios#1311、purrdr.server#98)
-
-extension MemberSession: RelayBindingBackend {
-    public func relayBinding() async throws -> RelayBinding? {
-        let response = try await authorized(BackendRequest(method: "GET", path: "/v1/members/me/relay-binding"))
-        return try RelayBindingWire.decode(response.body)
-    }
-
-    public func bindRelay(accountID: String, relayURL: String, relayVersion: String, deviceID: String) async throws {
-        let body = try JSONEncoder().encode(["accountId": accountID, "relayUrl": relayURL, "relayVersion": relayVersion, "deviceId": deviceID])
-        _ = try await authorized(BackendRequest(method: "PUT", path: "/v1/members/me/relay-binding", body: body))
-    }
-
-    public func reportRelayToken(tokenID: String, expiresAt: Date?, deviceID: String) async throws {
-        let body = try JSONEncoder().encode(RelayBindingWire.TokenReport(tokenId: tokenID, expiresAt: expiresAt.map(RelayBindingWire.format), deviceId: deviceID))
-        _ = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/relay-binding/tokens", body: body))
-    }
-
-    public func unbindRelay() async throws {
-        _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/relay-binding"))
-    }
-}

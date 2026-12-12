@@ -54,9 +54,9 @@ struct LaunchEnvironment {
     /// 聊天列「未看過的動態」記錄的存放處:正式存 UserDefaults(本機、不同步),UI 測試在記憶體。
     var chatSeenStore: any ChatSeenStoring
     var memberSession: MemberSession
-    /// 帳號頁的中繼綁定(#1311):正式有,UI 測試沒有(整區不顯示、不連 Cloudflare)。
+    /// 帳號頁的中繼服務清單(#1311、#1329):正式有,UI 測試只在 `-uiTestingRelayMode` 有(不連 Cloudflare)。
     var relayBinding: RelayBindingModel?
-    /// 權杖到期提醒(#1313):正式有,UI 測試沒有(不查 Cloudflare、不排通知)。
+    /// 權杖到期提醒(#1313、#1329):正式有,UI 測試沒有(不查 Cloudflare、不排通知)。
     var relayTokenExpiry: RelayTokenExpiryModel?
     /// 中繼連線發現後台說不能用中繼時的訊號(#980):`AppAssembly` 接到會員 model。
     var relayNotBound: RelayNotBoundReporter

@@ -1,4 +1,4 @@
-/// 中繼只往新版更新的規則(purrdr.ios#1312):版本比較只在這裡;自動更新與「要更新 App」兩種情況互斥。
+/// 中繼只往新版更新的規則(purrdr.ios#1312、#1329):版本比較只在這裡;自動更新與「要更新 App」兩種情況互斥。
 public enum RelayUpdatePolicy {
     /// 打包版與已部署版的關係;任一邊看不懂是 `incomparable`。
     public enum Relation: Sendable, Equatable {
@@ -20,8 +20,8 @@ public enum RelayUpdatePolicy {
         }
     }
 
-    /// 後台說需要更新、但這版 App 的打包版沒有比已部署的新:更新中繼之前得先更新 App。
-    public static func needsAppUpdate(bundledVersion: String, deployedVersion: String, updateRequired: Bool) -> Bool {
-        updateRequired && !shouldAutoUpdate(bundledVersion: bundledVersion, deployedVersion: deployedVersion)
+    /// 已部署的比這版 App 打包的新:要使用者先更新 App(看不懂的版本不算)。
+    public static func isDeployedNewer(bundledVersion: String, deployedVersion: String) -> Bool {
+        relation(bundledVersion: bundledVersion, deployedVersion: deployedVersion) == .deployedNewer
     }
 }

@@ -1,19 +1,23 @@
 import Foundation
 import Synchronization
 
-/// Cloudflare API 權杖到期提醒的日期規則(#1313、purrdr.server#ADR-0021):到期前 30、7、1 天各提醒一次。
+/// Cloudflare API 權杖到期提醒的日期規則(#1313、#1329):到期前 30、7、1 天各提醒一次,依 Cloudflare 帳號分開排。
 public enum RelayTokenExpiryReminder {
     /// 到期前幾天提醒。
     public static let leadDays = [30, 7, 1]
     /// 提醒排在當天幾點(本地時間)。
     static let fireHour = 10
 
-    /// 一則要排的本機通知;`identifier` 固定,重排同天數的通知會蓋掉舊的。
+    /// 通知識別碼的共同開頭;清掉舊提醒時靠它辨認。
+    public static let identifierPrefix = "relay-token-expiry-"
+
+    /// 一則要排的本機通知;`identifier` 固定(帶帳號 ID),重排同帳號同天數的通知會蓋掉舊的。
     public struct Notice: Sendable, Equatable {
+        public var accountID: String
         public var daysBefore: Int
         public var fireDate: Date
 
-        public var identifier: String { "relay-token-expiry-\(daysBefore)" }
+        public var identifier: String { "\(RelayTokenExpiryReminder.identifierPrefix)\(accountID)-\(daysBefore)" }
     }
 
     /// 帳號頁要顯示的提醒。
@@ -23,12 +27,12 @@ public enum RelayTokenExpiryReminder {
     }
 
     /// 還沒過的提醒日;沒有到期日或已過期是空的。
-    public static func notices(expiresAt: Date?, now: Date, calendar: Calendar = .current) -> [Notice] {
+    public static func notices(accountID: String, expiresAt: Date?, now: Date, calendar: Calendar = .current) -> [Notice] {
         guard let expiresAt, expiresAt > now else { return [] }
         return leadDays.compactMap { days in
             guard let leadDate = calendar.date(byAdding: .day, value: -days, to: expiresAt),
                   let fireDate = calendar.date(bySettingHour: fireHour, minute: 0, second: 0, of: leadDate), fireDate > now else { return nil }
-            return Notice(daysBefore: days, fireDate: fireDate)
+            return Notice(accountID: accountID, daysBefore: days, fireDate: fireDate)
         }
     }
 
@@ -42,6 +46,7 @@ public enum RelayTokenExpiryReminder {
 }
 
 /// 本機通知的排程介面:iOS 的實作是 `PurrdrFeatures.SystemRelayExpiryNotifier`,測試換成假的。
+/// 一次替換所有帳號的提醒。
 public protocol RelayExpiryNotificationScheduling: Sendable {
     /// 以這批取代先前排的到期提醒(空的就是全部清掉)。
     func replace(with notices: [RelayTokenExpiryReminder.Notice]) async
@@ -62,10 +67,10 @@ public struct RelayTokenCheck: Sendable, Equatable {
     }
 }
 
-/// 上次查權杖的紀錄(以會員區分):每天最多查一次靠它。正式存 UserDefaults(只在這支裝置)。
+/// 上次查權杖的紀錄(以 Cloudflare 帳號區分):每天最多查一次靠它。正式存 UserDefaults(只在這支裝置)。
 public protocol RelayTokenCheckLog: Sendable {
-    func lastCheck(memberID: String) -> RelayTokenCheck?
-    func record(_ check: RelayTokenCheck, memberID: String)
+    func lastCheck(accountID: String) -> RelayTokenCheck?
+    func record(_ check: RelayTokenCheck, accountID: String)
 }
 
 /// 只存在記憶體的查詢紀錄:測試使用。
@@ -74,21 +79,20 @@ public final class InMemoryRelayTokenCheckLog: RelayTokenCheckLog {
 
     public init() {}
 
-    public func lastCheck(memberID: String) -> RelayTokenCheck? { checks.withLock { $0[memberID] } }
+    public func lastCheck(accountID: String) -> RelayTokenCheck? { checks.withLock { $0[accountID] } }
 
-    public func record(_ check: RelayTokenCheck, memberID: String) { checks.withLock { $0[memberID] = check } }
+    public func record(_ check: RelayTokenCheck, accountID: String) { checks.withLock { $0[accountID] = check } }
 }
 
-/// 每天最多一次以 `GET /user/tokens/verify` 更新權杖到期日、回報後台並排本機通知;沒有權杖的裝置改用後台記的到期日。
+/// 每天最多一次(每個帳號各自)以 `GET /user/tokens/verify` 更新權杖到期日、記進中繼服務清單並排本機通知。
+/// 只處理這支手機存有權杖的中繼服務,不連後台。
 public struct RelayTokenExpiryMonitor: Sendable {
     public enum Outcome: Sendable, Equatable {
-        /// 有權杖:今天查過(或沿用今天稍早的結果)。`nil` 是沒設到期日。
+        /// 今天查過(或沿用今天稍早的結果)。`nil` 是沒設到期日。
         case checked(expiresAt: Date?)
-        /// 權杖過期、被撤銷或停用:請會員重建權杖。
+        /// 權杖過期、被撤銷或停用:請使用者換新權杖。
         case tokenInvalid
-        /// 沒有權杖:後台記的到期日(`nil` 是沒綁定或沒設到期日)。
-        case fromBackend(expiresAt: Date?)
-        /// 連不上 Cloudflare 或後台:什麼都不動,下次再試。
+        /// 連不上 Cloudflare:什麼都不動,下次再試。
         case unavailable
     }
 
@@ -96,42 +100,52 @@ public struct RelayTokenExpiryMonitor: Sendable {
     static let checkInterval: TimeInterval = 24 * 3600
 
     private let cloudflare: CloudflareClient
-    private let backend: any RelayBindingBackend
+    private let services: any RelayServiceStore
     private let tokens: any RelayTokenStore
     private let log: any RelayTokenCheckLog
     private let scheduler: any RelayExpiryNotificationScheduling
     private let calendar: Calendar
 
     public init(
-        transport: any CloudflareTransport, backend: any RelayBindingBackend, tokens: any RelayTokenStore, log: any RelayTokenCheckLog,
+        transport: any CloudflareTransport, services: any RelayServiceStore, tokens: any RelayTokenStore, log: any RelayTokenCheckLog,
         scheduler: any RelayExpiryNotificationScheduling, calendar: Calendar = .current
     ) {
         self.cloudflare = CloudflareClient(transport: transport)
-        self.backend = backend
+        self.services = services
         self.tokens = tokens
         self.log = log
         self.scheduler = scheduler
         self.calendar = calendar
     }
 
-    /// 進前景與進帳號頁時呼叫:該查才查,並重排通知。
-    /// - Parameter deviceID: 回報後台時的裝置(推播裝置 id);讀不到時不回報。
-    public func refresh(memberID: String, deviceID: String?, now: Date = .now) async -> Outcome {
-        if let token = tokens.storedToken(memberID: memberID) {
-            return await refreshHolder(memberID: memberID, token: token, deviceID: deviceID, now: now)
+    /// 進前景與進帳號頁時呼叫:該查才查,並重排通知。回傳各帳號 ID 的結果(沒有權杖的中繼服務不在內)。
+    @discardableResult
+    public func refresh(now: Date = .now) async -> [String: Outcome] {
+        var outcomes: [String: Outcome] = [:]
+        var notices: [RelayTokenExpiryReminder.Notice] = []
+        for service in services.load() {
+            guard let token = tokens.storedToken(accountID: service.accountID) else { continue }
+            let outcome = await check(service: service, token: token, now: now)
+            outcomes[service.accountID] = outcome
+            switch outcome {
+            case .checked(let expiresAt):
+                notices += RelayTokenExpiryReminder.notices(accountID: service.accountID, expiresAt: expiresAt, now: now, calendar: calendar)
+            case .unavailable:
+                notices += RelayTokenExpiryReminder.notices(accountID: service.accountID, expiresAt: service.tokenExpiresAt, now: now, calendar: calendar)
+            case .tokenInvalid:
+                break
+            }
         }
-        return await refreshFromBackend(now: now)
+        let everythingUnavailable = !outcomes.isEmpty && outcomes.values.allSatisfy { $0 == .unavailable }
+        if !everythingUnavailable { await scheduler.replace(with: notices) }
+        return outcomes
     }
 
-    /// 登出時清掉排好的提醒。
-    public func clear() async {
-        await scheduler.replace(with: [])
-    }
-
-    private func refreshHolder(memberID: String, token: String, deviceID: String?, now: Date) async -> Outcome {
+    private func check(service: RelayService, token: String, now: Date) async -> Outcome {
+        let accountID = service.accountID
         let digest = Self.digest(of: token)
-        if let last = log.lastCheck(memberID: memberID), last.tokenDigest == digest, now.timeIntervalSince(last.checkedAt) < Self.checkInterval {
-            return await apply(last, now: now)
+        if let last = log.lastCheck(accountID: accountID), last.tokenDigest == digest, now.timeIntervalSince(last.checkedAt) < Self.checkInterval {
+            return last.invalid ? .tokenInvalid : .checked(expiresAt: last.expiresAt)
         }
         let verified: Verification
         do {
@@ -139,33 +153,12 @@ public struct RelayTokenExpiryMonitor: Sendable {
         } catch {
             return .unavailable
         }
-        let check = RelayTokenCheck(checkedAt: now, tokenDigest: digest, invalid: verified.invalid, expiresAt: verified.expiresAt)
-        log.record(check, memberID: memberID)
-        if !verified.invalid, let tokenID = verified.tokenID, let deviceID {
-            try? await backend.reportRelayToken(tokenID: tokenID, expiresAt: verified.expiresAt, deviceID: deviceID)
+        log.record(RelayTokenCheck(checkedAt: now, tokenDigest: digest, invalid: verified.invalid, expiresAt: verified.expiresAt), accountID: accountID)
+        if verified.invalid { return .tokenInvalid }
+        if let tokenID = verified.tokenID {
+            services.updateToken(accountID: accountID, tokenID: tokenID, expiresAt: verified.expiresAt)
         }
-        return await apply(check, now: now)
-    }
-
-    private func apply(_ check: RelayTokenCheck, now: Date) async -> Outcome {
-        if check.invalid {
-            await scheduler.replace(with: [])
-            return .tokenInvalid
-        }
-        await scheduler.replace(with: RelayTokenExpiryReminder.notices(expiresAt: check.expiresAt, now: now, calendar: calendar))
-        return .checked(expiresAt: check.expiresAt)
-    }
-
-    private func refreshFromBackend(now: Date) async -> Outcome {
-        let binding: RelayBinding?
-        do {
-            binding = try await backend.relayBinding()
-        } catch {
-            return .unavailable
-        }
-        let expiresAt = binding?.latestTokenExpiry
-        await scheduler.replace(with: RelayTokenExpiryReminder.notices(expiresAt: expiresAt, now: now, calendar: calendar))
-        return .fromBackend(expiresAt: expiresAt)
+        return .checked(expiresAt: verified.expiresAt)
     }
 
     // MARK: - Cloudflare
@@ -188,7 +181,7 @@ public struct RelayTokenExpiryMonitor: Sendable {
     }
 
     /// 權杖的指紋(FNV-1a 64 位元):只用來辨認「是不是同一把權杖」,不能還原。
-    static func digest(of token: String) -> String {
+    public static func digest(of token: String) -> String {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
         for byte in token.utf8 {
             hash ^= UInt64(byte)

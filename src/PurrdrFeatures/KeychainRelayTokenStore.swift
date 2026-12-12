@@ -2,7 +2,7 @@ import Foundation
 import PurrdrCore
 import Security
 
-/// 把會員的 Cloudflare API 權杖存在 Keychain(#1311):每位會員一個項目,只在這支裝置、第一次解鎖後可讀,
+/// 把 Cloudflare API 權杖存在 Keychain(#1311、#1329):每個 Cloudflare 帳號一個項目(與會員無關),只在這支裝置、第一次解鎖後可讀,
 /// 不設 `kSecAttrSynchronizable`(不進 iCloud 鑰匙圈),也不送後台。寫入先更新、沒有才新增(同 `KeychainTokenStore`)。
 public struct KeychainRelayTokenStore: RelayTokenStore {
     private let keychain: any KeychainAPI
@@ -15,8 +15,8 @@ public struct KeychainRelayTokenStore: RelayTokenStore {
         self.service = service
     }
 
-    public func token(memberID: String) throws -> String? {
-        var query = baseQuery(memberID)
+    public func token(accountID: String) throws -> String? {
+        var query = baseQuery(accountID)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         let (status, result) = keychain.copyMatching(query)
@@ -25,8 +25,8 @@ public struct KeychainRelayTokenStore: RelayTokenStore {
         return String(decoding: data, as: UTF8.self)
     }
 
-    public func setToken(_ token: String?, memberID: String) throws {
-        let query = baseQuery(memberID)
+    public func setToken(_ token: String?, accountID: String) throws {
+        let query = baseQuery(accountID)
         guard let token else {
             let status = keychain.delete(query)
             guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
@@ -43,11 +43,11 @@ public struct KeychainRelayTokenStore: RelayTokenStore {
         guard addStatus == errSecSuccess else { throw KeychainError(status: addStatus) }
     }
 
-    private func baseQuery(_ memberID: String) -> [String: Any] {
+    private func baseQuery(_ accountID: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: Self.accountPrefix + memberID,
+            kSecAttrAccount as String: Self.accountPrefix + accountID,
         ]
     }
 }

@@ -31,8 +31,6 @@ final class UITestingBackendTransport: BackendTransport {
     let linkFindsAnotherMember: Bool
     /// `-uiTestingNoMember`(#453):沒有會員的帳號。登入頁(`createMember: false`)回 404 `member_not_found`,加入頁照舊新建。
     let hasNoMember: Bool
-    /// `-uiTestingRelayMode`(#1098):這個會員已綁定 Cloudflare 帳號(`GET /v1/members/me/relay-binding` 回綁定)。
-    let relayBound: Bool
     /// 這個會員已綁定 Google(連結或合併成功之後)。
     private let googleLinked = Mutex(false)
 
@@ -59,11 +57,7 @@ final class UITestingBackendTransport: BackendTransport {
         self.init(scenario: isPlusActive ? .active : .none, startsSignedIn: startsSignedIn)
     }
 
-    init(
-        scenario: Scenario, startsSignedIn: Bool = true, linkFindsAnotherMember: Bool = false, hasNoMember: Bool = false,
-        relayBound: Bool = false
-    ) {
-        self.relayBound = relayBound
+    init(scenario: Scenario, startsSignedIn: Bool = true, linkFindsAnotherMember: Bool = false, hasNoMember: Bool = false) {
         self.hasNoMember = hasNoMember
         self.scenario = scenario
         self.startsSignedIn = startsSignedIn
@@ -117,8 +111,6 @@ final class UITestingBackendTransport: BackendTransport {
         case ("GET", "/v1/push-kinds"):
             // 種類清單(ADR-0016):與後台同形狀;順序、預設、連線方式與最低版本由這份決定。
             return Self.json(Self.pushKindsJSON)
-        case ("GET", "/v1/members/me/relay-binding"):
-            return Self.json(relayBound ? Self.relayBindingJSON : #"{"binding":null}"#)
         case ("GET", "/v1/members/me/push-pairings"):
             let deviceID = request.query.first { $0.name == "deviceId" }?.value
             return Self.json(pairingsJSON(deviceID: deviceID))
@@ -283,9 +275,6 @@ final class UITestingBackendTransport: BackendTransport {
         let data = (try? JSONSerialization.data(withJSONObject: fields)) ?? Data()
         return String(decoding: data, as: UTF8.self)
     }
-
-    static let relayBindingJSON =
-        #"{"binding":{"accountId":"0123456789abcdef0123456789abcdef","relayUrl":"wss://purrdr-relay.ui-testing.workers.dev","relayVersion":"1.0.0","updatedDeviceId":"\#(thisDeviceID)","updatedAt":"2026-01-01T00:00:00.000Z","tokens":[]}}"#
 
     static let memberJSON =
         #"{"id":"ui-testing-member","identities":[{"provider":"apple","email":"ray@example.com","linkedAt":"2026-01-01T00:00:00.000Z"}]}"#

@@ -23,28 +23,6 @@
         }
       }
     },
-    "Also remove the relay from Cloudflare" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同時從 Cloudflare 刪除中繼"
-          }
-        }
-      }
-    },
-    "Another Purrdr member uses this Cloudflare account too." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一位 Purrdr 會員也在用這個 Cloudflare 帳號。"
-          }
-        }
-      }
-    },
     "Backup in Use · %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -144,17 +122,6 @@
         }
       }
     },
-    "Couldn’t check the relay status" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法確認中繼服務的狀態"
-          }
-        }
-      }
-    },
     "Couldn’t connect through %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -177,17 +144,6 @@
         }
       }
     },
-    "Couldn’t read the relay status. Pull down to try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "讀不到中繼的狀態。下拉重新整理再試一次。"
-          }
-        }
-      }
-    },
     "Couldn’t remove the relay from Cloudflare" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -206,17 +162,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法把權杖存在這支裝置"
-          }
-        }
-      }
-    },
-    "Couldn’t stop using this relay" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法解除中繼綁定"
           }
         }
       }
@@ -309,28 +254,6 @@
         }
       }
     },
-    "Move Relay" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搬移中繼"
-          }
-        }
-      }
-    },
-    "Move your relay there? The old relay isn’t removed automatically: delete it from your previous Cloudflare account yourself." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要把中繼搬到那個帳號嗎？舊的中繼不會自動刪除，請自己到原本的 Cloudflare 帳號刪掉。"
-          }
-        }
-      }
-    },
     "No expiry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -419,17 +342,6 @@
         }
       }
     },
-    "Saving to your Purrdr account…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在記到你的 Purrdr 帳號⋯"
-          }
-        }
-      }
-    },
     "Set Up Relay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -448,17 +360,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在設定中繼⋯"
-          }
-        }
-      }
-    },
-    "Sign in to your account, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入你的帳號後，再試一次。"
           }
         }
       }
@@ -617,39 +518,6 @@
         }
       }
     },
-    "The relay is set up, but Purrdr couldn’t save it" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼已設定好，但 Purrdr 沒能記下來"
-          }
-        }
-      }
-    },
-    "The relay was also removed from Cloudflare." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare 上的中繼也已刪除。"
-          }
-        }
-      }
-    },
-    "This device isn’t ready yet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置還沒準備好"
-          }
-        }
-      }
-    },
     "This host now connects through Relay Mode." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -657,17 +525,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機現在改用中繼模式連線。"
-          }
-        }
-      }
-    },
-    "This token belongs to a different Cloudflare account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這把權杖屬於另一個 Cloudflare 帳號。"
           }
         }
       }
@@ -749,17 +606,6 @@
         }
       }
     },
-    "Try again, or turn off “Also remove the relay from Cloudflare” and stop using it anyway." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請再試一次，或關閉「同時從 Cloudflare 刪除中繼」後仍然解除綁定。"
-          }
-        }
-      }
-    },
     "Turning the relay on…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -778,39 +624,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解除綁定"
-          }
-        }
-      }
-    },
-    "Unlink Relay" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解除中繼綁定"
-          }
-        }
-      }
-    },
-    "Unlink this relay from your Purrdr account? Your hosts can’t connect through it until you set it up again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要解除這個中繼與 Purrdr 帳號的綁定嗎？重新設定之前，你的主機無法透過它連線。"
-          }
-        }
-      }
-    },
-    "Unlock this device, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解鎖這支裝置後，再試一次。"
           }
         }
       }
@@ -8210,39 +8023,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機可能已被移除。請返回繼續。"
-          }
-        }
-      }
-    },
-    "Your relay is unlinked" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已解除中繼綁定"
-          }
-        }
-      }
-    },
-    "Your relay moved to a new Cloudflare account. Delete the old relay (purrdr-relay) from your previous Cloudflare account yourself." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼已搬到新的 Cloudflare 帳號。請自己到原本的帳號刪掉舊的中繼(purrdr-relay)。"
-          }
-        }
-      }
-    },
-    "Your relay was unlinked on another device. The token on this device was deleted." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的中繼已在另一支裝置解除綁定，這支裝置上的權杖已刪除。"
           }
         }
       }
@@ -22984,17 +22764,6 @@
         }
       }
     },
-    "Your Relay" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的中繼"
-          }
-        }
-      }
-    },
     "Your relay is already up to date" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23035,39 +22804,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的中繼還沒設定。"
-          }
-        }
-      }
-    },
-    "Your relay needs an update." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的中繼需要更新。"
-          }
-        }
-      }
-    },
-    "Your relay needs an update. Paste your Cloudflare token to update it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的中繼需要更新。請貼上 Cloudflare 權杖來更新。"
-          }
-        }
-      }
-    },
-    "Your relay needs an update. Update Purrdr from the App Store." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的中繼需要更新。請先到 App Store 更新 Purrdr。"
           }
         }
       }
@@ -25651,6 +25387,171 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多選項"
+          }
+        }
+      }
+    },
+    "Relay Services" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼服務"
+          }
+        }
+      }
+    },
+    "A newer relay is available. Paste this account’s Cloudflare token to update it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有較新的中繼版本。貼上這個帳號的 Cloudflare 權杖來更新。"
+          }
+        }
+      }
+    },
+    "Token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "權杖"
+          }
+        }
+      }
+    },
+    "Not on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支手機上沒有"
+          }
+        }
+      }
+    },
+    "Remove this relay from this device? The token saved here is deleted. The relay in Cloudflare and your other devices aren’t affected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要從這支手機移除這個中繼服務嗎？存在這裡的權杖會被刪除，Cloudflare 上的中繼與你其他的裝置不受影響。"
+          }
+        }
+      }
+    },
+    "Remove from This Device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從這支手機移除"
+          }
+        }
+      }
+    },
+    "Delete Relay from Cloudflare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 Cloudflare 刪除中繼"
+          }
+        }
+      }
+    },
+    "Delete this relay from Cloudflare?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要從 Cloudflare 刪除這個中繼嗎？"
+          }
+        }
+      }
+    },
+    "Hosts on this device that use a relay:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支手機上使用中繼的主機："
+          }
+        }
+      }
+    },
+    "Hosts on your other devices may use it too. They can’t connect through it any more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你其他裝置上的主機可能也在用它，刪除後它們就無法經由它連線。"
+          }
+        }
+      }
+    },
+    "Delete Relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除中繼"
+          }
+        }
+      }
+    },
+    "Add Relay or Replace Token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增中繼服務或換新權杖"
+          }
+        }
+      }
+    },
+    "The relay was removed from this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從這支手機移除中繼服務"
+          }
+        }
+      }
+    },
+    "The relay was deleted from Cloudflare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從 Cloudflare 刪除中繼"
+          }
+        }
+      }
+    },
+    "Check your internet connection and that the token still works, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請檢查網路連線與權杖是否仍有效，再試一次。"
           }
         }
       }

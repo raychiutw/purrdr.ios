@@ -2,133 +2,152 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 帳號頁的中繼區塊(#1311):貼上 Cloudflare 權杖,Purrdr 把中繼放進你自己的 Cloudflare 帳號。
-/// 狀態列(版本、權杖到期日、上次更新的裝置)是後台記的,沒有權杖的裝置也看得到。文字一步一句,不寫技術名詞。
+/// 帳號頁的中繼服務清單(#1311、#1329):每個 Cloudflare 帳號一筆,貼上權杖就把中繼放進那個帳號。
+/// 清單與權杖只在這支手機,與會員登入無關;沒有權杖的項目只顯示狀態。文字一步一句,不寫技術名詞。
 struct RelayBindingSection: View {
     @Bindable var model: RelayBindingModel
-    @State private var confirmingUnbind = false
+    /// 正在確認「從這支手機移除」的帳號 ID。
+    @State private var confirmingRemoval: String?
     var expiry: RelayTokenExpiryModel?
 
     var body: some View {
         Section {
-            expiryRows
-            unboundElsewhereRow
-            statusRows
+            serviceRows
+            workerDeletionRows
             setupRows
-            unbindRows
         } header: {
-            Text("Your Relay")
+            Text("Relay Services")
                 .foregroundStyle(.secondaryText)
         }
         .accessibilityIdentifier("account.relayBinding")
     }
 
+    // MARK: - 清單
+
     @ViewBuilder
-    private var expiryRows: some View {
-        if let expiry {
-            if expiry.tokenInvalid {
+    private var serviceRows: some View {
+        if model.services.isEmpty {
+            Text("Your relay isn’t set up yet.")
+                .accessibilityIdentifier("account.relayBinding.notSet")
+        }
+        ForEach(model.services) { service in
+            serviceRows(for: service)
+        }
+    }
+
+    @ViewBuilder
+    private func serviceRows(for service: RelayService) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: URL(string: service.relayURL)?.host ?? service.relayURL)
+                .font(.headline)
+            LabeledContent("Relay version") { Text(verbatim: service.version) }
+                .accessibilityIdentifier("account.relayBinding.version")
+            tokenRows(for: service)
+            if model.needsAppUpdate(for: service.accountID) {
+                Label("Your relay is newer than this version of Purrdr. Update Purrdr from the App Store.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("account.relayBinding.updateRequired")
+            } else if model.isUpdateAvailable(for: service.accountID), !model.hasToken(accountID: service.accountID) {
+                Label("A newer relay is available. Paste this account’s Cloudflare token to update it.", systemImage: "arrow.up.circle")
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("account.relayBinding.updateAvailable")
+            }
+            actionRows(for: service)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("account.relayBinding.service.\(service.accountID)")
+    }
+
+    @ViewBuilder
+    private func tokenRows(for service: RelayService) -> some View {
+        if model.hasToken(accountID: service.accountID) {
+            if let expiry, expiry.isTokenInvalid(accountID: service.accountID) {
                 Label("Your Cloudflare token no longer works. Create a new one to keep your relay working.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .accessibilityIdentifier("account.relayBinding.tokenInvalid")
-            } else if let reminder = expiry.reminder {
+            } else if let expiry, let reminder = expiry.reminder(for: service.accountID) {
                 Label(Self.text(for: reminder), systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .accessibilityIdentifier("account.relayBinding.expiryReminder")
             }
-        }
-    }
-
-    /// 有權杖且打包版較新時回前景會自動更新;打包版不比已部署的新要先更新 App;沒有權杖請貼上權杖。
-    private var updateRequiredText: LocalizedStringKey {
-        if model.needsAppUpdate { return "Your relay needs an update. Update Purrdr from the App Store." }
-        if !model.hasStoredToken { return "Your relay needs an update. Paste your Cloudflare token to update it." }
-        return "Your relay needs an update."
-    }
-
-    @ViewBuilder
-    private var statusRows: some View {
-        if let binding = model.binding {
-            LabeledContent("Relay version") { Text(verbatim: binding.relayVersion) }
-                .accessibilityIdentifier("account.relayBinding.version")
-            if binding.updateRequired || model.ticketReportedUpdateRequired {
-                Label(updateRequiredText, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                    .accessibilityIdentifier("account.relayBinding.updateRequired")
-            }
             LabeledContent("Token expires") {
-                if let expiry = binding.latestTokenExpiry {
-                    Text(expiry, format: .dateTime.year().month().day())
+                if let expiresAt = service.tokenExpiresAt {
+                    Text(expiresAt, format: .dateTime.year().month().day())
                 } else {
                     Text("No expiry")
                 }
             }
             .accessibilityIdentifier("account.relayBinding.expiry")
-            if let name = model.updatedDeviceName {
-                LabeledContent("Last updated by") { Text(verbatim: name) }
-                    .accessibilityIdentifier("account.relayBinding.device")
-            }
-            if binding.sharedWithOtherMembers {
-                Text("Another Purrdr member uses this Cloudflare account too.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
-            }
-        } else if model.loadFailed {
-            Text("Couldn’t read the relay status. Pull down to try again.")
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("account.relayBinding.loadFailed")
-        } else if model.hasLoaded {
-            Text("Your relay isn’t set up yet.")
-                .accessibilityIdentifier("account.relayBinding.notSet")
+        } else {
+            LabeledContent("Token") { Text("Not on this device") }
+                .accessibilityIdentifier("account.relayBinding.noToken")
         }
     }
 
-    /// 別支手機解綁後,這支手機的權杖已自動刪掉(#1314)。
+    /// 移除只刪這支手機的權杖與項目(先展開確認);刪除 Worker 另外要求、需要該帳號的權杖。
     @ViewBuilder
-    private var unboundElsewhereRow: some View {
-        if model.unboundElsewhere {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Your relay was unlinked on another device. The token on this device was deleted.", systemImage: "info.circle")
-                Button("OK") { model.dismissUnboundElsewhere() }
+    private func actionRows(for service: RelayService) -> some View {
+        if model.hasToken(accountID: service.accountID), !model.needsAppUpdate(for: service.accountID) {
+            Button("Update Relay") { Task { await model.update(accountID: service.accountID) } }
+                .listAction()
+                .disabled(model.isDeploying)
+                .accessibilityIdentifier("account.relayBinding.update")
+        }
+        if confirmingRemoval == service.accountID {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Remove this relay from this device? The token saved here is deleted. The relay in Cloudflare and your other devices aren’t affected.")
+                Button("Remove", role: .destructive) {
+                    confirmingRemoval = nil
+                    Task { await model.remove(accountID: service.accountID) }
+                }
+                .destructiveListAction()
+                .accessibilityIdentifier("account.relayBinding.remove.confirm")
+                Button("Cancel", role: .cancel) { confirmingRemoval = nil }
                     .listAction()
             }
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("account.relayBinding.unboundElsewhere")
+            .accessibilityIdentifier("account.relayBinding.remove.confirmation")
+        } else {
+            Button("Remove from This Device", role: .destructive) { confirmingRemoval = service.accountID }
+                .destructiveListAction()
+                .disabled(model.isDeploying)
+                .accessibilityIdentifier("account.relayBinding.remove")
+        }
+        if model.hasToken(accountID: service.accountID) {
+            Button("Delete Relay from Cloudflare", role: .destructive) { model.requestWorkerDeletion(accountID: service.accountID) }
+                .destructiveListAction()
+                .disabled(model.isDeploying)
+                .accessibilityIdentifier("account.relayBinding.deleteWorker")
         }
     }
 
-    /// 解綁(#1314):任何已登入的手機都能做,不需要權杖;先展開確認區,再按「解除綁定」才執行。
+    /// 明確刪除 Worker 前(#1329):列出這支手機上用它的主機,並提醒其他手機的主機也可能在用。
     @ViewBuilder
-    private var unbindRows: some View {
-        if model.binding != nil {
-            if confirmingUnbind {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Unlink this relay from your Purrdr account? Your hosts can’t connect through it until you set it up again.")
-                    if model.canOfferWorkerDeletion {
-                        Toggle("Also remove the relay from Cloudflare", isOn: $model.deleteWorkerOnUnbind)
-                            .accessibilityIdentifier("account.relayBinding.deleteWorker")
+    private var workerDeletionRows: some View {
+        if let prompt = model.workerDeletionPrompt {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Delete this relay from Cloudflare?")
+                    .font(.headline)
+                if !prompt.hostNames.isEmpty {
+                    Text("Hosts on this device that use a relay:")
+                    ForEach(prompt.hostNames, id: \.self) { name in
+                        Text(verbatim: "• \(name)")
                     }
-                    Button("Unlink", role: .destructive) {
-                        confirmingUnbind = false
-                        Task { await model.unbind() }
-                    }
+                }
+                Text("Hosts on your other devices may use it too. They can’t connect through it any more.")
+                Button("Delete Relay", role: .destructive) { Task { await model.confirmWorkerDeletion() } }
                     .destructiveListAction()
-                    .accessibilityIdentifier("account.relayBinding.unbind.confirm")
-                    Button("Cancel", role: .cancel) { confirmingUnbind = false }
-                        .listAction()
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("account.relayBinding.unbind.confirmation")
-            } else {
-                Button("Unlink Relay", role: .destructive) {
-                    model.deleteWorkerOnUnbind = true
-                    confirmingUnbind = true
-                }
-                .destructiveListAction()
-                .disabled(model.isDeploying)
-                .accessibilityIdentifier("account.relayBinding.unbind")
+                    .accessibilityIdentifier("account.relayBinding.deleteWorker.confirm")
+                Button("Cancel", role: .cancel) { model.cancelWorkerDeletion() }
+                    .listAction()
+                    .accessibilityIdentifier("account.relayBinding.deleteWorker.cancel")
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("account.relayBinding.deleteWorker.confirmation")
         }
     }
+
+    // MARK: - 新增或換新權杖
 
     @ViewBuilder
     private var setupRows: some View {
@@ -145,7 +164,7 @@ struct RelayBindingSection: View {
         Button {
             Task { await model.deploy() }
         } label: {
-            if model.binding == nil { Text("Set Up Relay") } else { Text("Update Relay") }
+            if model.services.isEmpty { Text("Set Up Relay") } else { Text("Add Relay or Replace Token") }
         }
         .listAction()
         .disabled(!model.canDeploy)
@@ -178,41 +197,26 @@ struct RelayBindingSection: View {
                 }
             }
             .accessibilityIdentifier("account.relayBinding.chooseAccount")
-        case .confirmSwitch:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("This token belongs to a different Cloudflare account.")
-                    .font(.headline)
-                Text("Move your relay there? The old relay isn’t removed automatically: delete it from your previous Cloudflare account yourself.")
-                Button("Move Relay") { Task { await model.confirmSwitch() } }
-                    .listAction()
-                    .accessibilityIdentifier("account.relayBinding.switch.confirm")
-                Button("Cancel", role: .cancel) { model.cancelSwitch() }
-                    .listAction()
-                    .accessibilityIdentifier("account.relayBinding.switch.cancel")
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("account.relayBinding.confirmSwitch")
-        case .unbound(let workerDeleted):
+        case .removed:
             VStack(alignment: .leading, spacing: 6) {
-                Label("Your relay is unlinked", systemImage: "checkmark.circle.fill")
+                Label("The relay was removed from this device", systemImage: "checkmark.circle.fill")
                     .font(.headline)
-                if workerDeleted {
-                    Text("The relay was also removed from Cloudflare.")
-                }
                 Text("Revoke the Cloudflare token you made for Purrdr in your Cloudflare account so it can’t be used any more.")
             }
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("account.relayBinding.unbound")
-        case .done(let outcome):
+            .accessibilityIdentifier("account.relayBinding.removed")
+        case .workerDeleted:
             VStack(alignment: .leading, spacing: 6) {
-                Label(Self.text(for: outcome), systemImage: "checkmark.circle.fill")
+                Label("The relay was deleted from Cloudflare", systemImage: "checkmark.circle.fill")
                     .font(.headline)
-                if model.switchedFromAccountID != nil {
-                    Text("Your relay moved to a new Cloudflare account. Delete the old relay (purrdr-relay) from your previous Cloudflare account yourself.")
-                }
+                Text("Revoke the Cloudflare token you made for Purrdr in your Cloudflare account so it can’t be used any more.")
             }
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("account.relayBinding.done")
+            .accessibilityIdentifier("account.relayBinding.workerDeleted")
+        case .done(let outcome):
+            Label(Self.text(for: outcome), systemImage: "checkmark.circle.fill")
+                .font(.headline)
+                .accessibilityIdentifier("account.relayBinding.done")
         case .problem(let problem):
             VStack(alignment: .leading, spacing: 6) {
                 ErrorLabel(problem.headline, area: "RelayBinding", error: ErrorDescriptor(category: "relay_binding", code: problem.recordCode))
@@ -242,7 +246,6 @@ struct RelayBindingSection: View {
         case .preparingAddress: String(localized: "Preparing the relay address…")
         case .uploading: String(localized: "Setting up the relay…")
         case .publishing: String(localized: "Turning the relay on…")
-        case .reporting: String(localized: "Saving to your Purrdr account…")
         }
     }
 

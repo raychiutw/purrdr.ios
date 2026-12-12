@@ -1,6 +1,6 @@
 import Foundation
 
-/// 部署沒成功的原因(後台回報失敗時原樣丟出 `BackendError`,不在這裡)。
+/// 部署沒成功的原因。
 public enum RelayDeploymentError: Error, Equatable {
     /// 權杖無效(Cloudflare 回 401)。
     case tokenRejected
@@ -9,10 +9,8 @@ public enum RelayDeploymentError: Error, Equatable {
     /// 權杖沒有部署需要的權限(Cloudflare 回 403)。
     case insufficientPermission
     case noAccount
-    /// 不知道已部署的中繼版本(查不到、後台也沒記),自動更新不敢蓋上去;要使用者明確操作。
+    /// 不知道已部署的中繼版本(查不到、本機也沒記),自動更新不敢蓋上去;要使用者明確操作。
     case versionUnknown
-    /// 權杖屬於另一個 Cloudflare 帳號(不是目前綁定的):請使用者確認後,帶 `confirmedSwitch` 重試;這時還沒寫任何東西。
-    case accountChanged(accountID: String)
     /// 權杖看得到多個帳號:請使用者選一個,再帶 `accountID` 重試。
     case multipleAccounts([CloudflareAccount])
     /// 連不上 Cloudflare。
@@ -40,13 +38,8 @@ public struct RelayDeployment: Sendable, Equatable {
     public var outcome: Outcome
     public var tokenID: String
     public var tokenExpiresAt: Date?
-    /// 這次是換帳號時,原本綁定的帳號 ID(舊帳號的 Worker 不會自動刪,要提示使用者自己刪)。
-    public var previousAccountID: String?
 
-    public init(
-        accountID: String, relayURL: String, version: String, outcome: Outcome, tokenID: String, tokenExpiresAt: Date?, previousAccountID: String? = nil
-    ) {
-        self.previousAccountID = previousAccountID
+    public init(accountID: String, relayURL: String, version: String, outcome: Outcome, tokenID: String, tokenExpiresAt: Date?) {
         self.accountID = accountID
         self.relayURL = relayURL
         self.version = version
@@ -58,34 +51,29 @@ public struct RelayDeployment: Sendable, Equatable {
 
 /// 部署進度,給畫面顯示目前在哪一步。
 public enum RelayDeployStep: Sendable, Equatable {
-    case checkingToken, findingAccount, preparingAddress, uploading, publishing, reporting
+    case checkingToken, findingAccount, preparingAddress, uploading, publishing
 }
 
-/// 把打包的中繼部署到會員的 Cloudflare 帳號並回報後台(ADR-0021):只呼叫 Cloudflare API,不經過 wrangler。
+/// 把打包的中繼部署到使用者的 Cloudflare 帳號(ADR-0021、purrdr.ios#1329):只呼叫 Cloudflare API,不經過 wrangler,也不回報後台。
 public struct RelayDeployer: Sendable {
     public static let scriptName = "purrdr-relay"
     private static let apiBase = CloudflareClient.apiBase
 
     private let cloudflare: CloudflareClient
-    private let backend: any RelayBindingBackend
     private let artifact: RelayArtifact
-    private let backendURL: String
-    private let deviceID: String
+    private let variables: [String: String]
     private let makeSubdomainName: @Sendable () -> String
     private let makeBoundary: @Sendable () -> String
 
-    /// - Parameter backendURL: 中繼抓憑證公鑰用的後台網址,填進 `BACKEND_URL` binding。
-    /// - Parameter deviceID: 回報後台時的「上次更新的裝置」(推播裝置 id)。
+    /// - Parameter variables: 填進產物 manifest `requiredVars` 的 `plain_text` binding(例如 `BACKEND_URL`)。
     public init(
-        transport: any CloudflareTransport, backend: any RelayBindingBackend, artifact: RelayArtifact, backendURL: String, deviceID: String,
+        transport: any CloudflareTransport, artifact: RelayArtifact, variables: [String: String] = [:],
         makeSubdomainName: @escaping @Sendable () -> String = RelayDeployer.randomSubdomainName,
         makeBoundary: @escaping @Sendable () -> String = { "purrdr-\(UUID().uuidString)" }
     ) {
         self.cloudflare = CloudflareClient(transport: transport)
-        self.backend = backend
         self.artifact = artifact
-        self.backendURL = backendURL
-        self.deviceID = deviceID
+        self.variables = variables
         self.makeSubdomainName = makeSubdomainName
         self.makeBoundary = makeBoundary
     }
@@ -97,12 +85,11 @@ public struct RelayDeployer: Sendable {
     }
 
     /// - Parameter accountID: 權杖看得到多個帳號時使用者選的帳號。
-    /// - Parameter bound: 後台目前的綁定(沒綁定是 `nil`);解出的帳號與它不同就是換帳號,查不到已部署版本時改用它記的版本判斷。
-    /// - Parameter confirmedSwitch: 使用者已確認換帳號;沒確認就丟 `accountChanged`,不寫任何東西。
+    /// - Parameter knownVersions: 本機記的各帳號中繼版本(帳號 ID 為鍵);Worker 的 `/version` 查不到時改用這個判斷。
     /// - Parameter isAutomatic: 不是使用者明確操作(自動更新):已部署版本不明時不上傳,丟 `versionUnknown`。
     /// - Parameter progress: 每進入一步呼叫一次。
     public func deploy(
-        token: String, accountID: String? = nil, bound: RelayBinding? = nil, confirmedSwitch: Bool = false, isAutomatic: Bool = false,
+        token: String, accountID: String? = nil, knownVersions: [String: String] = [:], isAutomatic: Bool = false,
         progress: (@Sendable (RelayDeployStep) -> Void)? = nil
     ) async throws -> RelayDeployment {
         progress?(.checkingToken)
@@ -112,9 +99,6 @@ public struct RelayDeployer: Sendable {
 
         progress?(.findingAccount)
         let account = try await resolveAccount(token: token, chosen: accountID)
-        let boundHere = bound.flatMap { $0.accountID == account ? $0 : nil }
-        let previousAccountID = bound.flatMap { $0.accountID == account ? nil : $0.accountID }
-        if previousAccountID != nil, !confirmedSwitch { throw RelayDeploymentError.accountChanged(accountID: account) }
         let accountURL = "\(Self.apiBase)/accounts/\(account)"
 
         progress?(.preparingAddress)
@@ -125,7 +109,7 @@ public struct RelayDeployer: Sendable {
         let exists = scripts.contains { $0.id == Self.scriptName }
         var outcome = RelayDeployment.Outcome.deployed
         if exists {
-            if let deployed = await deployedVersion(host: relayHost) ?? boundHere?.relayVersion {
+            if let deployed = await deployedVersion(host: relayHost) ?? knownVersions[account] {
                 switch RelayUpdatePolicy.relation(bundledVersion: artifact.version, deployedVersion: deployed) {
                 case .deployedNewer: outcome = .newerDeployed(deployedVersion: deployed)
                 case .same: outcome = .alreadyCurrent
@@ -145,17 +129,10 @@ public struct RelayDeployer: Sendable {
                 json: #"{"enabled":true,"previews_enabled":false}"#)
         }
 
-        progress?(.reporting)
         let relayURL = "wss://\(relayHost)"
         let version = if case .newerDeployed(let deployedVersion) = outcome { deployedVersion } else { artifact.version }
-        let bindingMatches = boundHere.map { $0.relayURL == relayURL && $0.relayVersion == version } ?? false
-        if outcome == .deployed || !bindingMatches {
-            try await backend.bindRelay(accountID: account, relayURL: relayURL, relayVersion: version, deviceID: deviceID)
-        }
-        try await backend.reportRelayToken(tokenID: verified.id, expiresAt: tokenExpiresAt, deviceID: deviceID)
         return RelayDeployment(
-            accountID: account, relayURL: relayURL, version: version, outcome: outcome, tokenID: verified.id, tokenExpiresAt: tokenExpiresAt,
-            previousAccountID: previousAccountID)
+            accountID: account, relayURL: relayURL, version: version, outcome: outcome, tokenID: verified.id, tokenExpiresAt: tokenExpiresAt)
     }
 
     // MARK: - 步驟
@@ -202,7 +179,7 @@ public struct RelayDeployer: Sendable {
     }
 
     private func upload(token: String, accountURL: String, initial: Bool) async throws {
-        let metadata = try artifact.metadata(initial: initial, variables: ["BACKEND_URL": backendURL])
+        let metadata = try artifact.metadata(initial: initial, variables: variables)
         let boundary = makeBoundary()
         var body = Data()
         func append(_ text: String) { body.append(Data(text.utf8)) }
