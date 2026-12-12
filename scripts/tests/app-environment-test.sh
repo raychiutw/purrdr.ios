@@ -88,4 +88,25 @@ printf 'binary https://purrdr-backend-stage.other.example end' > "$dirty/Purrdr"
 expect_fail "掃描:自訂 stage 網域時,執行檔仍含 stage 名稱樣式" env PURRDR_STAGE_BACKEND_URL=https://stage.custom.example sh scripts/scan-archive-for-stage.sh "$dirty"
 expect_fail "掃描:路徑不存在" sh scripts/scan-archive-for-stage.sh "$work/nope.app"
 
+# 7. Beta 設定(ADR-0035):環境是 beta、網址是占位(不是正式網址、也不是 stage),Plus 關閉
+expect_ok "目前的 Beta 設定通過 check-beta" sh scripts/app-environment.sh check-beta
+[ "$(sh scripts/app-environment.sh Beta | head -1)" = "PURRDR_APP_ENVIRONMENT=beta" ] && pass "Beta 環境值" || bad "Beta 環境值"
+[ "$(sh scripts/plus-enabled.sh Beta)" = "NO" ] && pass "Beta 的 Purrdr Plus 關閉" || bad "Beta 的 Purrdr Plus 關閉"
+expect_ok "Release 仍是 production(多了 Beta 設定不影響)" sh scripts/app-environment.sh check-release
+# mutation:只改 name = Beta 那一組 buildSettings(先緩衝整組,看到 name 再決定要不要改)
+beta_block_edit() {
+  awk -v from="$1" -v to="$2" '
+    /^\t\t[0-9A-F]+ \/\* [A-Za-z]+ \*\/ = \{$/ { buf = $0 "\n"; grouping = 1; next }
+    grouping { buf = buf $0 "\n"; if ($0 ~ /^\t\t\};$/) { if (buf ~ /name = Beta;/ && buf ~ /PURRDR_APP_ENVIRONMENT/) gsub(from, to, buf); printf "%s", buf; grouping = 0 } ; next }
+    { print }' "$project"
+}
+beta_block_edit 'PURRDR_APP_ENVIRONMENT = beta;' 'PURRDR_APP_ENVIRONMENT = production;' > "$work/beta-prod-env.pbxproj"
+expect_fail "mutation:Beta 的環境是 production" env PURRDR_PROJECT_FILE="$work/beta-prod-env.pbxproj" sh scripts/app-environment.sh check-beta
+beta_block_edit 'https://beta-backend-url-not-set.invalid' 'https://purrdr-backend.lean-lean.workers.dev' > "$work/beta-prod-url.pbxproj"
+expect_fail "mutation:Beta 的網址是正式網址" env PURRDR_PROJECT_FILE="$work/beta-prod-url.pbxproj" sh scripts/app-environment.sh check-beta
+beta_block_edit 'https://beta-backend-url-not-set.invalid' "$stage_url" > "$work/beta-stage-url.pbxproj"
+expect_fail "mutation:Beta 的網址寫進 stage 網址" env PURRDR_PROJECT_FILE="$work/beta-stage-url.pbxproj" sh scripts/app-environment.sh check-beta
+grep -v 'PURRDR_BACKEND_URL = "https://beta-backend' "$project" > "$work/beta-no-url.pbxproj"
+expect_fail "mutation:Beta 漏設後台網址" env PURRDR_PROJECT_FILE="$work/beta-no-url.pbxproj" sh scripts/app-environment.sh check-beta
+
 exit "$fail"
