@@ -310,7 +310,9 @@ public actor MemberSession {
         let body = try JSONEncoder().encode(["keyHash": keyHash, "deviceId": deviceID.backendValue])
         let response = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/relay-tickets", body: body))
         let decoded = try Wire.decode(Wire.RelayTicket.self, from: response)
-        return RelayTicketGrant(ticket: decoded.ticket, relayURL: RelayURL.validated(decoded.relayUrl))
+        return RelayTicketGrant(
+            ticket: decoded.ticket, relayURL: RelayURL.validated(decoded.relayUrl), updateRequired: decoded.updateRequired ?? false,
+            minRelayVersion: decoded.minRelayVersion)
     }
 
     /// 註冊中繼配對(只送金鑰的雜湊):`POST /v1/members/me/relay-pairings`。未開通回 403 `relay_not_enabled`。
@@ -582,13 +584,18 @@ private enum Wire {
         var ticket: String
         /// 後台選填、`wss://<網域>`;缺席、null 或不是字串都當沒有(格式由 `RelayURL.validated` 檢查)。
         var relayUrl: String?
+        /// 後台選填:缺席或型別不對都當不需要更新。
+        var updateRequired: Bool?
+        var minRelayVersion: String?
 
-        private enum CodingKeys: String, CodingKey { case ticket, relayUrl }
+        private enum CodingKeys: String, CodingKey { case ticket, relayUrl, updateRequired, minRelayVersion }
 
         init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             ticket = try container.decode(String.self, forKey: .ticket)
             relayUrl = try? container.decodeIfPresent(String.self, forKey: .relayUrl)
+            updateRequired = try? container.decodeIfPresent(Bool.self, forKey: .updateRequired)
+            minRelayVersion = try? container.decodeIfPresent(String.self, forKey: .minRelayVersion)
         }
     }
 

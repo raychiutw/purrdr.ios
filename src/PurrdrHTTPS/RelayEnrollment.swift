@@ -142,14 +142,17 @@ public struct MemberRelayTickets: RelayTicketProviding {
     private let keyHash: String
     private let deviceID: PushDeviceID
     private let onNotEnabled: (@Sendable () -> Void)?
+    private let onUpdateRequired: (@Sendable () -> Void)?
     private let diagnostics: RelayDiagnosticsContext?
 
     /// - Parameter onNotEnabled: 後台說這位會員沒有開通中繼模式時呼叫(上層據此隱藏中繼模式選項,#980)。
+    /// - Parameter onUpdateRequired: 憑證回應標註會員的中繼版本過舊時呼叫(上層據此提示或自動更新,purrdr.ios#1312)。
     /// - Parameter diagnostics: 領憑證的開始、成功、失敗(HTTP 狀態碼與固定原因代碼,#1211);沒給就不記。
     public init(
         session: MemberSession, keyHash: String, deviceID: PushDeviceID, onNotEnabled: (@Sendable () -> Void)? = nil,
-        diagnostics: RelayDiagnosticsContext? = nil
+        onUpdateRequired: (@Sendable () -> Void)? = nil, diagnostics: RelayDiagnosticsContext? = nil
     ) {
+        self.onUpdateRequired = onUpdateRequired
         self.diagnostics = diagnostics
         self.session = session
         self.keyHash = keyHash
@@ -176,7 +179,9 @@ public struct MemberRelayTickets: RelayTicketProviding {
 
     private func fetchTicket() async throws -> RelayTicketGrant {
         do {
-            return try await session.relayTicket(keyHash: keyHash, deviceID: deviceID)
+            let grant = try await session.relayTicket(keyHash: keyHash, deviceID: deviceID)
+            if grant.updateRequired { onUpdateRequired?() }
+            return grant
         } catch let BackendError.backend(status, code, message) {
             // 後台的 HTTP 狀態碼與錯誤碼(只收已知的中繼錯誤碼,其他一律 `other`;不記訊息原文)。
             diagnostics?.emit(RelayDiagnosticEvent(

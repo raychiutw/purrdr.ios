@@ -129,6 +129,13 @@ enum ProductionEnvironment {
                                 session: session, deviceID: { try KeychainPushDeviceID().load() },
                                 // 後台說會員沒開通:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
                                 onNotEnabled: relayNotEnabled.report,
+                                // 領憑證時後台標註中繼版本過舊:提示並在有權杖時自動更新(#1312)。
+                                onUpdateRequired: {
+                                    Task { @MainActor in
+                                        let member = (try? session.cachedMember()) ?? nil
+                                        await relayBinding.noteTicketUpdateRequired(for: member)
+                                    }
+                                },
                                 // 啟用已存主機的中繼模式時,主機服務用它向後台領中繼憑證(#1045)。
                                 hostTicketURL: BackendConfiguration.backend.baseURL.appending(path: "v1/relay/host-ticket"),
                                 diagnostics: diagnosticEvents)),

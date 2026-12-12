@@ -52,6 +52,26 @@ struct RelayLimitTests {
         #expect(notEnabledCalls.withLock { $0 } == 0)
     }
 
+    @Test("領憑證時後台標註需要更新:通知上層(purrdr.ios#1312);沒標註不通知")
+    func updateRequiredTicketNotifiesCaller() async throws {
+        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
+        let flaggedBody = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z","updateRequired":true,"minRelayVersion":"1.2.0"}"#
+        let plainBody = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z"}"#
+        for (body, expectedCalls) in [(flaggedBody, 1), (plainBody, 0)] {
+            let backend = MemberSessionPushDevicesTests.FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, body)])
+            let tokens = InMemoryTokenStore()
+            try tokens.setRefreshToken("refresh-1")
+            let updateCalls = Mutex<Int>(0)
+            let tickets = MemberRelayTickets(
+                session: MemberSession(transport: backend, tokenStore: tokens), keyHash: String(repeating: "ab", count: 32), deviceID: deviceID,
+                onUpdateRequired: { updateCalls.withLock { $0 += 1 } })
+
+            let grant = try await tickets.ticket()
+            #expect(grant.ticket == "t.k.n")
+            #expect(updateCalls.withLock { $0 } == expectedCalls)
+        }
+    }
+
     @Test("領憑證時被取消:丟 CancellationError,不轉成連不上(#1067)")
     func cancellationIsNotUnreachable() async throws {
         struct Cancelling: BackendTransport {
