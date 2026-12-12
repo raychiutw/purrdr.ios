@@ -2,8 +2,9 @@
 # app 環境(beta／正式)的建置設定(#882、ADR-0026)。
 #
 # 用法:
-#   scripts/app-environment.sh <Debug|Release> [commit]   印出該設定的 PURRDR_APP_ENVIRONMENT 與 PURRDR_BACKEND_URL(各一行)
+#   scripts/app-environment.sh <Debug|Release|Beta> [commit]   印出該設定的 PURRDR_APP_ENVIRONMENT 與 PURRDR_BACKEND_URL(各一行)
 #   scripts/app-environment.sh check-release [commit]     確認 Release 是 production 且後台網址不是 stage(CI 的 app-environment job)
+#   scripts/app-environment.sh check-beta [commit]        確認 Beta 設定(ADR-0035)環境是 beta、網址是「未設定」占位(不是正式網址、也不是 stage:stage 網址只在建置時覆寫)
 #   scripts/app-environment.sh beta-settings              印出 beta build 要加在 xcodebuild 後面的設定(TestFlight 的 beta 流程用,#910)
 #
 # 測試可用環境變數 PURRDR_PROJECT_FILE 指向另一份 project.pbxproj。
@@ -43,7 +44,11 @@ setting() { # 設定名稱 設定檔 [commit]
   printf '%s\n' "$values"
 }
 
-case "${1:?用法:$0 <Debug|Release|check-release|beta-settings> [commit]}" in
+# Beta 設定(ADR-0035)的後台網址占位:不是正式網址,所以建置時漏了 beta-settings 的覆寫,Beta App 會連不上(明顯失敗),
+# 而不是靜默連到正式後台(`BackendConfiguration` 在網址沒被取代時才會退回正式網址)。
+BETA_URL_PLACEHOLDER="https://beta-backend-url-not-set.invalid"
+
+case "${1:?用法:$0 <Debug|Release|Beta|check-release|check-beta|beta-settings> [commit]}" in
   beta-settings)
     case "$STAGE_BACKEND_URL" in
       https://*) ;;
@@ -82,12 +87,25 @@ case "${1:?用法:$0 <Debug|Release|check-release|beta-settings> [commit]}" in
         ;;
     esac
     ;;
-  Debug|Release)
+  check-beta)
+    commit="${2:-}"
+    environment="$(setting PURRDR_APP_ENVIRONMENT Beta "$commit")"
+    url="$(setting PURRDR_BACKEND_URL Beta "$commit")"
+    if [ "$environment" != "beta" ]; then
+      echo "Beta 的 PURRDR_APP_ENVIRONMENT 是 $environment,Beta 設定必須是 beta(ADR-0035)" >&2
+      exit 1
+    fi
+    if [ "$url" != "$BETA_URL_PLACEHOLDER" ]; then
+      echo "Beta 的 PURRDR_BACKEND_URL 必須是占位 $BETA_URL_PLACEHOLDER(不得寫入正式或 stage 網址,stage 網址只在建置時覆寫,ADR-0026),現在是:$url" >&2
+      exit 1
+    fi
+    ;;
+  Debug|Release|Beta)
     echo "PURRDR_APP_ENVIRONMENT=$(setting PURRDR_APP_ENVIRONMENT "$1" "${2:-}")"
     echo "PURRDR_BACKEND_URL=$(setting PURRDR_BACKEND_URL "$1" "${2:-}")"
     ;;
   *)
-    echo "用法:$0 <Debug|Release|check-release|beta-settings> [commit]" >&2
+    echo "用法:$0 <Debug|Release|Beta|check-release|check-beta|beta-settings> [commit]" >&2
     exit 2
     ;;
 esac

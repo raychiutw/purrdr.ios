@@ -1,7 +1,7 @@
 # ADR-0026:beta 與正式分開建置,以建置設定分環境
 
 日期:2026-12-05
-狀態:已決定(spec #881;本票 #882 實作建置設定與守門)。
+狀態:已決定(spec #881;本票 #882 實作建置設定與守門)。**2026-12-12:「同一個 bundle id、同一個 App Store Connect app」與「不拿同一個 build 送審」兩段已被 ADR-0035 取代(Beta App 另開 bundle id);其餘(建置設定分環境、守門、beta 版本號)續用。**
 
 要讓 TestFlight 的使用者先試新版(連獨立的 stage 後台、主機服務 beta 頻道),又不能讓上架的版本沾到 stage。決定:
 
@@ -24,7 +24,7 @@ beta 每次合併都要讓 TestFlight 一眼看出有更新,所以 beta 的 `CFB
 - `scripts/beta-version.sh`:max(tag 算法, 專案版本),以 x.y.z 數字比較。tag 算法 = 最近一個正式版 tag `v<x.y.z>`(必須是該 commit 的祖先)的 `x.y.(z+N)`,N = 該 tag 之後沿 first-parent 的 commit 數(master 上就是 tag 之後合併的次數),例:`v0.58.0` 之後第 7 次合併 → `0.58.7`;專案版本 = 該 commit 的 `project.pbxproj` 的 `MARKETING_VERSION`(8 處必須一致,否則失敗)。無狀態、同一個 commit 重算得同一個值;tag 前進後從新 tag 重算。沒有 tag 就失敗(beta workflow 的 checkout 要 `fetch-depth: 0`、`fetch-tags: true`)。
 - beta workflow 以 xcodebuild 命令列 `MARKETING_VERSION=<算出的值>` 一次覆寫所有 target;專案檔的 8 處 `MARKETING_VERSION` 不動(只在發版 PR 改),所以 CHANGELOG 檢查、正式 build 與 `production-preflight.sh` 的既有規則不受影響。archive 後核對 app 與每個 extension 的版本都是算出的值。build 號仍是 `GITHUB_RUN_ID`。
 - 格式依據(Apple 官方文件):`CFBundleShortVersionString` 必須是三段以句點分隔的整數、只含 0-9 與句點,所以不能寫 `-beta`(app 內的 `beta` 字樣來自 `AppEnvironment.versionLabel`)。
-- **與正式版的順序**:正式版號大於或等於同一 commit 的 beta 版號。發新版時專案版本就是 beta 版本,所以等於也通過;熱修要把 patch 加到不低於當時 beta(`0.58.N`)。`production-preflight.sh` 以 `beta-version.sh check-formal` 強制,避免在 TestFlight 已有較高 beta 版本的 App 上再送較低的正式版本(Apple 沒有明文規定能不能這樣送;論壇有被擋的回報,所以保守處理)。
+- **與正式版的順序(2026-12-12 已由 ADR-0035 取消:兩顆 App 版本互不相干,check-formal 已移除)**:正式版號大於或等於同一 commit 的 beta 版號。發新版時專案版本就是 beta 版本,所以等於也通過;熱修要把 patch 加到不低於當時 beta(`0.58.N`)。`production-preflight.sh` 以 `beta-version.sh check-formal` 強制,避免在 TestFlight 已有較高 beta 版本的 App 上再送較低的正式版本(Apple 沒有明文規定能不能這樣送;論壇有被擋的回報,所以保守處理)。
 - 已知限制:序號依賴 master first-parent 歷史,不可 force push 讓 commit 數倒退(master 本來就禁止);revert 也是一個新的 commit,只會讓序號繼續增加。
 
 ### 更新(2026-12-11):取 max(tag 算法, 專案版本)、正式版可等於 beta

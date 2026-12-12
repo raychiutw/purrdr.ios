@@ -2,6 +2,7 @@ import Foundation
 import PurrdrCore
 import Security
 import Synchronization
+import PurrdrNotificationContent
 
 /// OpenSSH 主機的祕密：密碼，或匯入的私鑰(原文)。永不同步(GLOSSARY「主機同步」)。
 public enum HostSecret: Sendable, Hashable, Codable {
@@ -26,7 +27,7 @@ public struct KeychainHostSecretStore: HostSecretStore {
     private let keychain: any KeychainAPI
     private let service: String
 
-    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = "com.raychiu.purrdr.host-secret") {
+    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = AppIdentity.current.keychainService("host-secret")) {
         self.keychain = keychain
         self.service = service
     }

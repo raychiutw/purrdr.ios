@@ -3,6 +3,7 @@ import Foundation
 import PurrdrCore
 import Security
 import Synchronization
+import PurrdrNotificationContent
 
 /// 這支裝置的 SSH 金鑰(Seam 3 平台服務)。所有 OpenSSH 主機共用同一把;第一次用到時才產生。
 public protocol DeviceKey: Sendable {
@@ -53,7 +54,7 @@ public final class SecureEnclaveDeviceKey: DeviceKey {
     /// - Parameter comment: 公鑰的註解，讓主機上的 `authorized_keys` 認得是哪支裝置。
     public init(
         keychain: any KeychainAPI = SystemKeychain(), enclave: any SecureEnclaveAPI = SystemSecureEnclave(),
-        comment: String, service: String = "com.raychiu.purrdr.device-key"
+        comment: String, service: String = AppIdentity.current.keychainService("device-key")
     ) {
         self.keychain = keychain
         self.enclave = enclave

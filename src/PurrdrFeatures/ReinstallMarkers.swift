@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import Security
+import PurrdrNotificationContent
 
 /// UserDefaults 的「裝過新版」標記(刪 App 時一起消失)。
 public struct UserDefaultsInstallMarker: InstallMarker, @unchecked Sendable {
@@ -17,7 +18,7 @@ public struct UserDefaultsInstallMarker: InstallMarker, @unchecked Sendable {
 
 /// Keychain 的「裝過新版」標記(僅此裝置、不同步;刪 App 後仍在)。
 public struct KeychainInstallMarker: InstallMarker {
-    public static let service = "com.raychiu.purrdr.install-marker"
+    public static var service: String { AppIdentity.current.keychainService("install-marker") }
     private let keychain: any KeychainAPI
 
     public init(keychain: any KeychainAPI = SystemKeychain()) {
@@ -51,14 +52,7 @@ public struct KeychainInstallMarker: InstallMarker {
 
 /// 重裝時要清掉的 App Keychain 項目(以 service 為單位;不含標記本身)。
 public enum AppKeychainPurge {
-    public static let services = [
-        "com.raychiu.purrdr.host",
-        "com.raychiu.purrdr.host-secret",
-        "com.raychiu.purrdr.device-key",
-        "com.raychiu.purrdr.device-token",
-        "com.raychiu.purrdr",
-        "purrdr.offlineQueue",
-    ]
+    public static var services: [String] { AppIdentity.current.purgeKeychainServices }
 
     public static func purge(keychain: any KeychainAPI) {
         for service in services {

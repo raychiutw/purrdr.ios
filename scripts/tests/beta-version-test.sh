@@ -80,20 +80,16 @@ setproj 0.59 0.59
 expect_fail "專案版本不是 x.y.z 報錯" ver
 setproj 0.59.0 0.59.0
 eq "較早的 commit 用當時的專案版本" "$(ver HEAD~5)" "0.59.1"
-# check-formal:正式版 >= beta
-cf() { sh "$script" check-formal "$@"; }
+# 熱修線:專案版本不大於 tag 算法結果時 beta 是遞增值。
 git checkout -q -B rel2 v0.59.0
 c r1; setproj 0.60.0 0.60.0
 eq "發版 PR 合併後 beta 是 0.60.0" "$(ver)" "0.60.0"
-cf 0.60.0 HEAD && pass "check-formal:正式版等於 beta 通過" || bad "check-formal:正式版等於 beta 通過"
-cf 0.60.1 HEAD && pass "check-formal:正式版大於 beta 通過" || bad "check-formal:正式版大於 beta 通過"
-expect_fail "check-formal:正式版低於 beta 拒絕" cf 0.59.9 HEAD
-# 熱修:專案版本不大於 tag 算法結果時 beta 是遞增值,正式版低於它仍拒絕。
 git checkout -q -B hot v0.59.0
 c h1; c h2; setproj 0.59.0 0.59.0
 eq "熱修線:beta 仍是 tag 算法(0.59.3)" "$(ver)" "0.59.3"
-expect_fail "熱修版本 0.59.1 低於 beta 拒絕" cf 0.59.1 HEAD
-cf 0.59.3 HEAD && pass "熱修版本等於 beta 通過" || bad "熱修版本等於 beta 通過"
+# ADR-0035:兩顆 App 版本互不相干,check-formal 已移除(不再有「正式版 >= beta」的限制)。
+expect_fail "check-formal 已移除(被當成 commit 名稱而失敗)" sh "$script" check-formal 0.59.0 HEAD
+if grep -q 'check-formal' "$script"; then bad "beta-version.sh 不應再有 check-formal"; else pass "beta-version.sh 沒有 check-formal"; fi
 
 # mutation:把實作改壞,對應的情境必須轉紅(證明上面的斷言不是恆真)。
 c mu1; setproj 0.60.0 0.60.0
@@ -101,8 +97,6 @@ mutscript() { sed "$1" "$script" > "$work/mut.sh"; if cmp -s "$script" "$work/mu
 mutscript 's/if greater "\$versions" "\$computed"; then computed="\$versions"; fi/:/'
 eq "mutation:只用 tag 算法(拿掉 max),不再是 0.60.0" "$(sh "$work/mut.sh")" "0.59.5"
 eq "對照:未改壞的實作是 0.60.0" "$(ver)" "0.60.0"
-mutscript 's/\[ "\$formal" != "\$beta" \] && //'
-expect_fail "mutation:>= 改回 >,正式版等於 beta 被拒" sh "$work/mut.sh" check-formal 0.60.0 HEAD
 
 # greater
 g() { sh "$script" greater "$@"; }

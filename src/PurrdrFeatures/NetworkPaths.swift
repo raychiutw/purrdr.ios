@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import PurrdrNotificationContent
 
 /// 網路路徑的監看(行為規格 §7.4,Seam 3 平台服務)。
 ///
@@ -10,7 +11,7 @@ public enum NetworkPaths {
         AsyncStream { continuation in
             let monitor = NWPathMonitor()
             monitor.pathUpdateHandler = { path in continuation.yield(signature(of: path)) }
-            monitor.start(queue: DispatchQueue(label: "com.raychiu.purrdr.network-path"))
+            monitor.start(queue: DispatchQueue(label: AppIdentity.current.queueLabel("network-path")))
             continuation.onTermination = { _ in monitor.cancel() }
         }
     }
