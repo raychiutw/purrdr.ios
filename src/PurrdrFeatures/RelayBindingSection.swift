@@ -130,7 +130,7 @@ struct RelayBindingSection: View {
         }
         .accessibilityIdentifier("account.relayBinding.createToken")
         SecureField("Cloudflare token", text: $model.tokenInput)
-            .plainTextInput()
+            .tokenInput()
             .autocorrectionDisabled()
             .accessibilityIdentifier("account.relayBinding.token")
         phaseRows
@@ -244,5 +244,16 @@ struct RelayBindingSection: View {
         case .alreadyCurrent: String(localized: "Your relay is already up to date")
         case .newerDeployed: String(localized: "Your relay is newer than this version of Purrdr. Update Purrdr from the App Store.")
         }
+    }
+}
+
+private extension View {
+    /// 權杖欄:不自動大寫(macOS 沒有這個修飾器)。
+    func tokenInput() -> some View {
+        #if os(iOS)
+        textInputAutocapitalization(.never)
+        #else
+        self
+        #endif
     }
 }
