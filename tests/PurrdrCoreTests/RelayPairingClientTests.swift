@@ -173,7 +173,7 @@ struct RelayPairingClientTests {
         let relay = FakePairingRelay(script: .statuses([]))
         for member in [Member?.none] {
             let tickets = FakePairingTickets()
-            await #expect(throws: RelayPairingError.relayNotEnabled) {
+            await #expect(throws: RelayPairingError.relayNotBound) {
                 _ = try await collect(
                     client(relay, tickets: tickets).pair(
                         invitation: try invitation(for: relay), deviceName: "iPhone", member: member))

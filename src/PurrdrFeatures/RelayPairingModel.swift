@@ -116,7 +116,7 @@ public final class RelayPairingModel {
     /// 跑完一次配對。
     public func run(_ invitation: RelayPairingInvitation) async {
         guard isAvailable() else {
-            phase = .problem(.notEnabled)
+            phase = .problem(.notBound)
             return
         }
         guard let relay = invitation.relay else {

@@ -158,14 +158,112 @@ struct RelayDeployerTests {
         #expect(await cloudflare.requests.contains { $0.method == "PUT" } == false)
     }
 
-    @Test("查不到已部署的版本:當成要更新")
-    func unknownDeployedVersionIsUpdated() async throws {
-        var routes = Self.happyRoutes()
-        routes["GET \(Self.base)/workers/scripts"] = Self.scriptsWithRelay
-        routes["GET \(Self.relayVersionURL)"] = RelayDeployResponse(status: 404, body: Data())
-        let (deployer, cloudflare, _) = try makeDeployer(routes)
+    /// 已綁定中繼、Worker 存在、`/version` 查不到的回應表。
+    static func routesWithUnreachableVersion() -> [String: RelayDeployResponse] {
+        var routes = happyRoutes()
+        routes["GET \(base)/workers/scripts"] = scriptsWithRelay
+        routes["GET \(relayVersionURL)"] = RelayDeployResponse(status: 404, body: Data())
+        return routes
+    }
+
+    static func binding(
+        accountID: String = accountID, relayURL: String = "wss://purrdr-relay.mysub.workers.dev", relayVersion: String = "1.1.0",
+        updatedDeviceID: String = "device-9"
+    ) -> RelayBinding {
+        RelayBinding(accountID: accountID, relayURL: relayURL, relayVersion: relayVersion, updatedDeviceID: updatedDeviceID)
+    }
+
+    @Test("查不到已部署的版本、後台也沒記版本:使用者明確操作時才上傳")
+    func unknownDeployedVersionIsUploadedOnlyWhenExplicit() async throws {
+        let (deployer, cloudflare, _) = try makeDeployer(Self.routesWithUnreachableVersion())
         _ = try await deployer.deploy(token: "t")
         #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+    }
+
+    @Test("查不到已部署的版本、後台也沒記版本:自動更新不上傳也不回報")
+    func unknownDeployedVersionIsNotUploadedAutomatically() async throws {
+        let (deployer, cloudflare, backend) = try makeDeployer(Self.routesWithUnreachableVersion())
+        await #expect(throws: RelayDeploymentError.versionUnknown) { try await deployer.deploy(token: "t", isAutomatic: true) }
+        #expect(await cloudflare.requests.contains { $0.method == "PUT" } == false)
+        #expect(await backend.calls.isEmpty)
+    }
+
+    @Test("查不到已部署的版本:退回用後台記的版本判斷,後台記的比打包新就不蓋回舊版")
+    func unreachableVersionFallsBackToBoundVersion() async throws {
+        let (deployer, cloudflare, _) = try makeDeployer(Self.routesWithUnreachableVersion())
+        let deployment = try await deployer.deploy(token: "t", bound: Self.binding(relayVersion: "1.2.0"), isAutomatic: true)
+
+        #expect(deployment.outcome == .newerDeployed(deployedVersion: "1.2.0"))
+        #expect(await cloudflare.requests.contains { $0.method == "PUT" } == false)
+    }
+
+    @Test("查不到已部署的版本、後台記的比打包舊:更新")
+    func unreachableVersionUpdatesWhenBoundVersionIsOlder() async throws {
+        let (deployer, cloudflare, _) = try makeDeployer(Self.routesWithUnreachableVersion())
+        let deployment = try await deployer.deploy(token: "t", bound: Self.binding(relayVersion: "1.0.0"), isAutomatic: true)
+
+        #expect(deployment.outcome == .deployed)
+        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+    }
+
+    @Test("換帳號時後台記的版本是舊帳號的:不拿來判斷新帳號的 Worker")
+    func boundVersionOfAnotherAccountIsIgnored() async throws {
+        let (deployer, cloudflare, _) = try makeDeployer(Self.routesWithUnreachableVersion())
+        let otherAccount = Self.binding(accountID: Self.otherAccountID, relayVersion: "9.0.0")
+        let deployment = try await deployer.deploy(token: "t", bound: otherAccount, confirmedSwitch: true)
+
+        #expect(deployment.outcome == .deployed)
+        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+    }
+
+    @Test("沒部署、後台綁定與實際相符:不覆寫後台的綁定(上次更新的裝置不變),權杖照報")
+    func unchangedBindingIsNotReported() async throws {
+        var routes = Self.happyRoutes()
+        routes["GET \(Self.base)/workers/scripts"] = Self.scriptsWithRelay
+        routes["GET \(Self.relayVersionURL)"] = Self.version("1.1.0")
+        let (deployer, _, backend) = try makeDeployer(routes)
+        let deployment = try await deployer.deploy(token: "t", bound: Self.binding())
+
+        #expect(deployment.outcome == .alreadyCurrent)
+        #expect(await backend.calls == [.token(tokenID: "tok-1", expiresAt: Date(timeIntervalSince1970: 1_801_353_600), deviceID: "device-1")])
+    }
+
+    @Test("已部署的版本比打包的新、後台記的版本相同:不覆寫後台的綁定")
+    func newerDeployedWithMatchingBindingIsNotReported() async throws {
+        var routes = Self.happyRoutes()
+        routes["GET \(Self.base)/workers/scripts"] = Self.scriptsWithRelay
+        routes["GET \(Self.relayVersionURL)"] = Self.version("1.2.0")
+        let (deployer, _, backend) = try makeDeployer(routes)
+        _ = try await deployer.deploy(token: "t", bound: Self.binding(relayVersion: "1.2.0"))
+
+        #expect(await backend.calls.contains { if case .bind = $0 { true } else { false } } == false)
+    }
+
+    @Test("沒部署、但後台綁定的網址或版本與實際不符:回報後台修正")
+    func mismatchedBindingIsReported() async throws {
+        var routes = Self.happyRoutes()
+        routes["GET \(Self.base)/workers/scripts"] = Self.scriptsWithRelay
+        routes["GET \(Self.relayVersionURL)"] = Self.version("1.1.0")
+        let (deployer, _, backend) = try makeDeployer(routes)
+        _ = try await deployer.deploy(token: "t", bound: Self.binding(relayURL: "wss://purrdr-relay.old.workers.dev"))
+        #expect(await backend.calls.first == .bind(
+            accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", deviceID: "device-1"))
+
+        let (versionDeployer, _, versionBackend) = try makeDeployer(routes)
+        _ = try await versionDeployer.deploy(token: "t", bound: Self.binding(relayVersion: "1.0.0"))
+        #expect(await versionBackend.calls.first == .bind(
+            accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", deviceID: "device-1"))
+    }
+
+    @Test("實際部署:一律回報後台(上次更新的裝置是這支手機)")
+    func deploymentIsAlwaysReported() async throws {
+        var routes = Self.happyRoutes()
+        routes["GET \(Self.base)/workers/scripts"] = Self.scriptsWithRelay
+        routes["GET \(Self.relayVersionURL)"] = Self.version("1.0.0")
+        let (deployer, _, backend) = try makeDeployer(routes)
+        _ = try await deployer.deploy(token: "t", bound: Self.binding(relayVersion: "1.0.0", updatedDeviceID: "device-9"))
+        #expect(await backend.calls.first == .bind(
+            accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", deviceID: "device-1"))
     }
 
     @Test("權杖被拒:不再呼叫其他 API、不回報後台")
@@ -251,7 +349,7 @@ struct RelayDeployerTests {
     func differentAccountNeedsConfirmation() async throws {
         let (deployer, cloudflare, backend) = try makeDeployer(Self.happyRoutes())
         await #expect(throws: RelayDeploymentError.accountChanged(accountID: Self.accountID)) {
-            try await deployer.deploy(token: "t", boundAccountID: Self.otherAccountID)
+            try await deployer.deploy(token: "t", bound: Self.binding(accountID: Self.otherAccountID))
         }
         let sent = await cloudflare.requests
         #expect(sent.contains { $0.method == "PUT" || $0.method == "POST" } == false)
@@ -261,7 +359,7 @@ struct RelayDeployerTests {
     @Test("確認換帳號後:部署到新帳號、回報後台,並帶出舊帳號 ID 讓畫面提示自己刪舊 Worker")
     func confirmedSwitchDeploysToNewAccount() async throws {
         let (deployer, cloudflare, backend) = try makeDeployer(Self.happyRoutes())
-        let deployment = try await deployer.deploy(token: "t", accountID: Self.accountID, boundAccountID: Self.otherAccountID, confirmedSwitch: true)
+        let deployment = try await deployer.deploy(token: "t", accountID: Self.accountID, bound: Self.binding(accountID: Self.otherAccountID), confirmedSwitch: true)
 
         #expect(deployment.accountID == Self.accountID)
         #expect(deployment.previousAccountID == Self.otherAccountID)
@@ -273,7 +371,7 @@ struct RelayDeployerTests {
     @Test("權杖屬於目前綁定的帳號:不需確認、不算換帳號")
     func sameAccountIsNotASwitch() async throws {
         let (deployer, _, _) = try makeDeployer(Self.happyRoutes())
-        let deployment = try await deployer.deploy(token: "t", boundAccountID: Self.accountID)
+        let deployment = try await deployer.deploy(token: "t", bound: Self.binding(accountID: Self.accountID))
         #expect(deployment.previousAccountID == nil)
     }
 

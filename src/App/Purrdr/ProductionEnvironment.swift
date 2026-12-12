@@ -46,7 +46,7 @@ enum ProductionEnvironment {
         // 舊版把「已進入範例主機」記在這裡;Demo 模式不持久化(#741),清掉殘留。
         UserDefaults.standard.removeObject(forKey: "demoHostEnabled")
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-        let relayNotEnabled = RelayNotEnabledReporter()
+        let relayNotBound = RelayNotBoundReporter()
         // 中繼綁定(#1311):權杖存 Keychain 依會員區分;裝置 id 是推播裝置 id(與後台的裝置對得上)。
         let relayBinding = RelayBindingModel(
             backend: session, tokens: KeychainRelayTokenStore(), transport: URLSessionRelayDeployTransport(),
@@ -69,7 +69,7 @@ enum ProductionEnvironment {
             memberSession: session,
             relayBinding: relayBinding,
             relayTokenExpiry: relayTokenExpiry,
-            relayNotEnabled: relayNotEnabled,
+            relayNotBound: relayNotBound,
             partition: partition,
             deviceOwner: SystemDeviceOwnerAuthenticator(),
             // StoreKit:在 Xcode 執行時,scheme 指定的 StoreKit 設定檔(src/App/Purrdr.storekit)提供商品,不連 App Store。
@@ -128,7 +128,7 @@ enum ProductionEnvironment {
                             relay: RelayRuntime(
                                 session: session, deviceID: { try KeychainPushDeviceID().load() },
                                 // 後台說不能用中繼:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
-                                onNotEnabled: relayNotEnabled.report,
+                                onNotBound: relayNotBound.report,
                                 // 領憑證時後台標註中繼版本過舊:提示並在有權杖時自動更新(#1312)。
                                 onUpdateRequired: {
                                     Task { @MainActor in

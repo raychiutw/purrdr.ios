@@ -144,6 +144,17 @@
         }
       }
     },
+    "Couldn’t check the relay status" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認中繼服務的狀態"
+          }
+        }
+      }
+    },
     "Couldn’t connect through %@" : {
       "extractionState" : "manual",
       "localizations" : {

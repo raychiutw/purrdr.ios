@@ -87,13 +87,11 @@ struct MemberForegroundRefreshTests {
     @Test("已登入回前景:讀到綁定後中繼選項出現")
     func foregroundLoadsBindingAndTurnsRelayOn() async throws {
         let model = try await signedIn(later: [])
-        let relayTokens = InMemoryRelayTokenStore()
-        let fake = attachRelayBinding(to: model, binding: nil, tokens: relayTokens)
+        let fake = attachRelayBinding(to: model, binding: nil)
         await model.foregroundChanged(isActive: true)
         #expect(!model.relayModeAvailable)
 
-        // 另一台裝置綁定後,這支手機有權杖才會在回前景重讀。
-        try relayTokens.setToken("cf-token", memberID: "member-1")
+        // 另一台裝置綁定後,這支手機沒有權杖也會在回前景重讀。
         try await fake.bindRelay(accountID: Self.boundRelay.accountID, relayURL: Self.boundRelay.relayURL, relayVersion: "1.1.0", deviceID: "device-9")
         clock.date.addTimeInterval(61)
         await model.foregroundChanged(isActive: true)
@@ -191,14 +189,33 @@ struct MemberForegroundRefreshTests {
     func rereadingBindingClearsTurnedOff() async throws {
         let model = try await signedIn(later: [])
         _ = attachRelayBinding(to: model, binding: Self.boundRelay)
-        model.reportRelayNotEnabled()
-        #expect(model.relayWasTurnedOff)
+        model.reportRelayNotBound()
+        #expect(model.relayReportedNotBound)
         clock.date.addTimeInterval(61)
 
         await model.foregroundChanged(isActive: true)
 
-        #expect(!model.relayWasTurnedOff)
+        #expect(!model.relayReportedNotBound)
         #expect(model.relayModeAvailable)
+    }
+
+    @Test("領憑證被告知沒綁定:隱藏選項並重讀綁定,別支手機解綁了就清掉這支的權杖")
+    func notBoundTicketRereadsBinding() async throws {
+        let model = try await signedIn(later: [])
+        let relayTokens = InMemoryRelayTokenStore()
+        try relayTokens.setToken("cf-token", memberID: "member-1")
+        let fake = attachRelayBinding(to: model, binding: Self.boundRelay, tokens: relayTokens)
+        await model.foregroundChanged(isActive: true)
+        #expect(model.relayModeAvailable)
+        await fake.forgetBinding()
+        let readsBefore = await fake.readCount
+
+        await model.noteRelayNotBound()
+
+        #expect(await fake.readCount == readsBefore + 1)
+        #expect(!model.relayModeAvailable)
+        #expect(model.relayBinding?.binding == nil)
+        #expect(model.relayBinding?.unboundElsewhere == true)
     }
 
     @Test("foregroundChanged:非 active 不讀,active 才讀")

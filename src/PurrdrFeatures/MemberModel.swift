@@ -16,7 +16,7 @@ public final class MemberModel {
 
     public private(set) var phase: Phase = .unknown {
         didSet {
-            if phase == .signedOut { relayWasTurnedOff = false }
+            if phase == .signedOut { relayReportedNotBound = false }
             // 只有「從沒登入變成登入」才通知;已登入換成另一份會員資料不算。
             if case .signedIn = phase {
                 if case .signedIn = oldValue { return }
@@ -30,16 +30,27 @@ public final class MemberModel {
 
     /// 「中繼模式」連線方式要不要出現(#979):登入且已綁定自己的 Cloudflare 帳號(purrdr.server#95)。未登入、未綁定、綁定還沒讀到都看不到。
     public var relayModeAvailable: Bool {
-        if relayWasTurnedOff { return false }
+        if relayReportedNotBound { return false }
         guard case .signedIn(let member) = phase, let relayBinding else { return false }
         return relayBinding.memberID == member.id && relayBinding.binding != nil
     }
 
-    /// 後台說這位會員不能用中繼模式(領憑證回 `relay_not_enabled`,#980):選項隱藏,直到重新讀到綁定或登出再登入。
-    public private(set) var relayWasTurnedOff = false
+    /// 後台說這位會員沒綁定(領憑證回 `relay_not_bound`):選項隱藏,直到重新讀到綁定或登出再登入。
+    public private(set) var relayReportedNotBound = false
 
-    /// 領中繼憑證時被後台告知不能用:隱藏中繼模式選項(畫面另以連線失敗說明需要 Cloudflare 帳號)。
-    public func reportRelayNotEnabled() { relayWasTurnedOff = true }
+    /// 領中繼憑證時被後台告知沒綁定:隱藏中繼模式選項並重讀綁定(畫面另以連線失敗說明需要 Cloudflare 帳號)。
+    public func reportRelayNotBound() {
+        relayReportedNotBound = true
+        Task { await noteRelayNotBound() }
+    }
+
+    /// `reportRelayNotBound` 的本體:別支手機可能剛解綁,重讀讓這支手機的綁定狀態與權杖跟上;讀到仍有綁定就不再隱藏。
+    public func noteRelayNotBound() async {
+        relayReportedNotBound = true
+        guard case .signedIn(let member) = phase else { return }
+        await relayBinding?.load(for: member)
+        if relayBinding?.binding != nil { relayReportedNotBound = false }
+    }
     /// 正在跟 Apple／Google／後台溝通;畫面據此停用按鈕、顯示進度。
     public private(set) var isWorking = false
     /// 已登入、但這一刻連不上 Purrdr 後台(#406):帳號頁顯示「暫時連不上,你仍是登入狀態」。連得上就消失。
@@ -169,7 +180,7 @@ public final class MemberModel {
         if case .signedIn(let member) = phase {
             await relayTokenExpiry?.refresh(for: member)
             await relayBinding?.refreshOnForeground(for: member)
-            if relayBinding?.binding != nil { relayWasTurnedOff = false }
+            if relayBinding?.binding != nil { relayReportedNotBound = false }
         } else {
             await relayTokenExpiry?.refresh(for: nil)
         }

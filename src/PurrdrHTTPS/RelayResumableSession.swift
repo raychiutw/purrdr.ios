@@ -325,7 +325,7 @@ package actor RelayResumableSession: WebSocketSession {
         guard let relay = error as? RelayConnectionError else { return false }
         switch relay {
         // 裝置已滿、確定性的握手失敗(主機身分不符、被拒)重試也不會好,不轟炸(#980)。
-        case .quotaExhausted, .notEnabled, .pairingInvalid, .unsupportedSuite, .unsupportedResumeVersion, .deviceLimit, .handshakeFailed:
+        case .quotaExhausted, .notBound, .pairingInvalid, .unsupportedSuite, .unsupportedResumeVersion, .deviceLimit, .handshakeFailed:
             return true
         // 4429 是額度用完的明確結束;其他關閉碼(例如被回收的 1006)可以重試。
         case .closed(let code): return code == RelayConnectionError.quotaCloseCode

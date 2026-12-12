@@ -20,7 +20,7 @@ struct RelayLimitTests {
 
     @Test("限制類錯誤:額度用完、裝置已滿、沒開通、4429 關閉;一般連線失敗不是")
     func limitClassification() {
-        let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notEnabled, .closed(code: 4429)]
+        let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notBound, .closed(code: 4429)]
         for error in errors {
             #expect(error.isLimit, "\(error)")
         }
@@ -32,24 +32,24 @@ struct RelayLimitTests {
     func retryDelays() {
         #expect(RelayConnectionError.quotaExhausted.retryDelay(now: Self.tenAM) == 14 * 3600)
         #expect(RelayConnectionError.closed(code: 4429).retryDelay(now: Self.tenAM) == 14 * 3600)
-        #expect(RelayConnectionError.notEnabled.retryDelay(now: Self.tenAM) == 3600)
+        #expect(RelayConnectionError.notBound.retryDelay(now: Self.tenAM) == 3600)
         #expect(RelayConnectionError.deviceLimit.retryDelay(now: Self.tenAM) == 300)
         let midnight = Date(timeIntervalSince1970: 1_796_601_600)
         #expect(RelayConnectionError.quotaExhausted.retryDelay(now: midnight) == 86_400)
     }
 
     @Test("領憑證時沒登入:原樣丟 signedOut,不當成沒開通、不通知上層(#1067)")
-    func signedOutIsNotNotEnabled() async throws {
+    func signedOutIsNotNotBound() async throws {
         let backend = MemberSessionPushDevicesTests.FakeBackend([:])
         let session = MemberSession(transport: backend, tokenStore: InMemoryTokenStore())
         let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
-        let notEnabledCalls = Mutex<Int>(0)
+        let notBoundCalls = Mutex<Int>(0)
         let tickets = MemberRelayTickets(
             session: session, keyHash: String(repeating: "ab", count: 32), deviceID: deviceID,
-            onNotEnabled: { notEnabledCalls.withLock { $0 += 1 } })
+            onNotBound: { notBoundCalls.withLock { $0 += 1 } })
 
         await #expect(throws: BackendError.signedOut) { _ = try await tickets.ticket() }
-        #expect(notEnabledCalls.withLock { $0 } == 0)
+        #expect(notBoundCalls.withLock { $0 } == 0)
     }
 
     @Test("領憑證時後台標註需要更新:通知上層(purrdr.ios#1312);沒標註不通知")
@@ -86,11 +86,11 @@ struct RelayLimitTests {
         await #expect(throws: CancellationError.self) { _ = try await tickets.ticket() }
     }
 
-    @Test("領憑證的錯誤碼對應:額度、裝置已滿、沒開通、配對失效;沒開通時通知上層")
+    @Test("領憑證的錯誤碼對應:額度、裝置已滿、沒綁定、配對失效;沒綁定時通知上層")
     func ticketErrorCodes() async throws {
         let table: [(String, Int, RelayConnectionError)] = [
             ("relay_quota_exhausted", 429, .quotaExhausted), ("relay_device_limit", 409, .deviceLimit),
-            ("relay_not_enabled", 403, .notEnabled), ("relay_pairing_invalid", 404, .pairingInvalid),
+            ("relay_not_bound", 409, .notBound), ("relay_pairing_invalid", 404, .pairingInvalid),
         ]
         for (code, status, expected) in table {
             let body = #"{"error":{"code":"\#(code)","message":"x"}}"#
@@ -101,13 +101,13 @@ struct RelayLimitTests {
             try tokens.setRefreshToken("refresh-1")
             let session = MemberSession(transport: backend, tokenStore: tokens)
             let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
-            let notEnabledCalls = Mutex<Int>(0)
+            let notBoundCalls = Mutex<Int>(0)
             let tickets = MemberRelayTickets(
                 session: session, keyHash: String(repeating: "ab", count: 32), deviceID: deviceID,
-                onNotEnabled: { notEnabledCalls.withLock { $0 += 1 } })
+                onNotBound: { notBoundCalls.withLock { $0 += 1 } })
             await #expect(throws: expected) { _ = try await tickets.ticket() }
-            let expectedCalls: Int = expected == .notEnabled ? 1 : 0
-            #expect(notEnabledCalls.withLock { $0 } == expectedCalls, "\(code)")
+            let expectedCalls: Int = expected == .notBound ? 1 : 0
+            #expect(notBoundCalls.withLock { $0 } == expectedCalls, "\(code)")
         }
     }
 }

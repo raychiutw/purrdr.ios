@@ -285,7 +285,7 @@ struct RelayResumableSessionTests {
     }
 
     @Test("額度用完、沒開通、配對失效、裝置已滿、握手被拒、4429:不重試,錯誤原樣交給上層", arguments: [
-        RelayConnectionError.quotaExhausted, .notEnabled, .pairingInvalid, .deviceLimit, .handshakeFailed,
+        RelayConnectionError.quotaExhausted, .notBound, .pairingInvalid, .deviceLimit, .handshakeFailed,
         .unsupportedSuite, .unsupportedResumeVersion, .closed(code: 4429),
     ])
     func fatalErrorsAreNotRetried(error: RelayConnectionError) async throws {

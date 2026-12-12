@@ -49,6 +49,8 @@ public enum RelayDeploymentError: Error, Equatable {
     /// 權杖沒有部署需要的權限(Cloudflare 回 403)。
     case insufficientPermission
     case noAccount
+    /// 不知道已部署的中繼版本(查不到、後台也沒記),自動更新不敢蓋上去;要使用者明確操作。
+    case versionUnknown
     /// 權杖屬於另一個 Cloudflare 帳號(不是目前綁定的):請使用者確認後,帶 `confirmedSwitch` 重試;這時還沒寫任何東西。
     case accountChanged(accountID: String)
     /// 權杖看得到多個帳號:請使用者選一個,再帶 `accountID` 重試。
@@ -162,11 +164,12 @@ public struct RelayDeployer: Sendable {
     }
 
     /// - Parameter accountID: 權杖看得到多個帳號時使用者選的帳號。
-    /// - Parameter boundAccountID: 後台目前綁定的帳號;解出的帳號與它不同就是換帳號。
+    /// - Parameter bound: 後台目前的綁定(沒綁定是 `nil`);解出的帳號與它不同就是換帳號,查不到已部署版本時改用它記的版本判斷。
     /// - Parameter confirmedSwitch: 使用者已確認換帳號;沒確認就丟 `accountChanged`,不寫任何東西。
+    /// - Parameter isAutomatic: 不是使用者明確操作(自動更新):已部署版本不明時不上傳,丟 `versionUnknown`。
     /// - Parameter progress: 每進入一步呼叫一次。
     public func deploy(
-        token: String, accountID: String? = nil, boundAccountID: String? = nil, confirmedSwitch: Bool = false,
+        token: String, accountID: String? = nil, bound: RelayBinding? = nil, confirmedSwitch: Bool = false, isAutomatic: Bool = false,
         progress: (@Sendable (RelayDeployStep) -> Void)? = nil
     ) async throws -> RelayDeployment {
         progress?(.checkingToken)
@@ -176,7 +179,8 @@ public struct RelayDeployer: Sendable {
 
         progress?(.findingAccount)
         let account = try await resolveAccount(token: token, chosen: accountID)
-        let previousAccountID = boundAccountID.flatMap { $0 == account ? nil : $0 }
+        let boundHere = bound.flatMap { $0.accountID == account ? $0 : nil }
+        let previousAccountID = bound.flatMap { $0.accountID == account ? nil : $0.accountID }
         if previousAccountID != nil, !confirmedSwitch { throw RelayDeploymentError.accountChanged(accountID: account) }
         let accountURL = "\(Self.apiBase)/accounts/\(account)"
 
@@ -187,12 +191,17 @@ public struct RelayDeployer: Sendable {
         let scripts: [ScriptEntry] = try await call(token: token, "GET", "\(accountURL)/workers/scripts")
         let exists = scripts.contains { $0.id == Self.scriptName }
         var outcome = RelayDeployment.Outcome.deployed
-        if exists, let deployed = await deployedVersion(host: relayHost), let deployedVersion = HostServiceVersion(deployed),
-           let bundled = HostServiceVersion(artifact.version) {
-            if bundled.precedes(deployedVersion) {
-                outcome = .newerDeployed(deployedVersion: deployed)
-            } else if !deployedVersion.precedes(bundled) {
-                outcome = .alreadyCurrent
+        if exists {
+            if let deployed = await deployedVersion(host: relayHost) ?? boundHere?.relayVersion {
+                if let bundled = HostServiceVersion(artifact.version), let deployedVersion = HostServiceVersion(deployed) {
+                    if bundled.precedes(deployedVersion) {
+                        outcome = .newerDeployed(deployedVersion: deployed)
+                    } else if !deployedVersion.precedes(bundled) {
+                        outcome = .alreadyCurrent
+                    }
+                }
+            } else if isAutomatic {
+                throw RelayDeploymentError.versionUnknown
             }
         }
 
@@ -208,7 +217,10 @@ public struct RelayDeployer: Sendable {
         progress?(.reporting)
         let relayURL = "wss://\(relayHost)"
         let version = if case .newerDeployed(let deployedVersion) = outcome { deployedVersion } else { artifact.version }
-        try await backend.bindRelay(accountID: account, relayURL: relayURL, relayVersion: version, deviceID: deviceID)
+        let bindingMatches = boundHere.map { $0.relayURL == relayURL && $0.relayVersion == version } ?? false
+        if outcome == .deployed || !bindingMatches {
+            try await backend.bindRelay(accountID: account, relayURL: relayURL, relayVersion: version, deviceID: deviceID)
+        }
         try await backend.reportRelayToken(tokenID: verified.id, expiresAt: tokenExpiresAt, deviceID: deviceID)
         return RelayDeployment(
             accountID: account, relayURL: relayURL, version: version, outcome: outcome, tokenID: verified.id, tokenExpiresAt: tokenExpiresAt,
@@ -250,7 +262,7 @@ public struct RelayDeployer: Sendable {
         throw lastError
     }
 
-    /// 已部署的中繼版本(`GET /version`);查不到(還沒生效、連不上)是 `nil`,當成要更新。
+    /// 已部署的中繼版本(`GET /version`);查不到(還沒生效、連不上、舊版沒有端點)是 `nil`。
     private func deployedVersion(host: String) async -> String? {
         guard let url = URL(string: "https://\(host)/version"),
               let response = try? await transport.send(RelayDeployRequest(method: "GET", url: url)), response.status == 200,

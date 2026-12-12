@@ -122,7 +122,7 @@ package enum HostErrorText {
                     String(localized: "Disconnect Purrdr on another device, then try again."),
                     String(localized: "Or open Settings > Hosts, pick this host, and choose another way to connect."),
                 ])
-        case .notEnabled:
+        case .notBound:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Relay Mode needs your Cloudflare account"),
                 steps: [String(localized: "Open Settings > Hosts, pick this host, and choose another way to connect.")])

@@ -30,8 +30,8 @@ struct RelayLimitMessagesTests {
     }
 
     @Test("沒綁定:說明中繼模式需要 Cloudflare 帳號、改用別的方式連線")
-    func notEnabledText() {
-        let text = HostErrorText.message(for: RelayConnectionError.notEnabled, connection: .relay)
+    func notBoundText() {
+        let text = HostErrorText.message(for: RelayConnectionError.notBound, connection: .relay)
         #expect(text.contains("Cloudflare account"))
         #expect(text.contains("Settings > Hosts"))
     }
@@ -56,7 +56,7 @@ struct RelayLimitMessagesTests {
     func everyRelayErrorHasText() {
         let generic = String(localized: "Couldn’t reach this host. Try again.")
         let errors: [RelayConnectionError] = [
-            .quotaExhausted, .deviceLimit, .notEnabled, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
+            .quotaExhausted, .deviceLimit, .notBound, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
             .closed(code: nil), .closed(code: 1006),
         ]
         for error in errors {
@@ -68,7 +68,7 @@ struct RelayLimitMessagesTests {
     @Test("說明與診斷出自同一份來源:說明含診斷的 headline 與每一步")
     func messageAndDiagnosisShareOneSource() {
         let errors: [RelayConnectionError] = [
-            .quotaExhausted, .deviceLimit, .notEnabled, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
+            .quotaExhausted, .deviceLimit, .notBound, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
             .closed(code: nil), .closed(code: 4429),
         ]
         for error in errors {
@@ -104,7 +104,7 @@ struct RelayLimitMessagesTests {
         Row(name: "額度用完", error: RelayConnectionError.quotaExhausted, failed: .relay, headline: "Relay Mode is paused for today", commands: []),
         Row(name: "4429 關閉", error: RelayConnectionError.closed(code: 4429), failed: .relay, headline: "Relay Mode is paused for today", commands: []),
         Row(name: "裝置已滿", error: RelayConnectionError.deviceLimit, failed: .relay, headline: "This host already has 3 devices connected", commands: []),
-        Row(name: "沒綁定", error: RelayConnectionError.notEnabled, failed: .relay, headline: "Relay Mode needs your Cloudflare account", commands: []),
+        Row(name: "沒綁定", error: RelayConnectionError.notBound, failed: .relay, headline: "Relay Mode needs your Cloudflare account", commands: []),
         Row(name: "配對失效", error: RelayConnectionError.pairingInvalid, failed: .relay, headline: "Relay Mode needs to be set up again", commands: []),
         Row(name: "握手失敗", error: RelayConnectionError.handshakeFailed, failed: .relay, headline: "This host doesn’t look like the one you added", commands: []),
         Row(name: "續傳版本太舊", error: RelayConnectionError.unsupportedResumeVersion, failed: .relay, headline: "Purrdr is too old for Relay Mode with this host", commands: []),
@@ -131,7 +131,7 @@ struct RelayLimitMessagesTests {
 
     @Test("三種限制的下一步都指向主機設定,不說自動改用別的連線")
     func limitStepsPointToHostSettings() {
-        let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notEnabled]
+        let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notBound]
         for error in errors {
             let diagnosis = ConnectionDiagnosis(method: .relay, error: error)
             #expect(diagnosis.steps.contains { $0.text.contains("Settings > Hosts") }, "\(error)")
@@ -162,7 +162,7 @@ struct RelayLimitMessagesTests {
     @Test("裝置已滿 300 秒、沒開通 1 小時;其他錯誤維持原本的指數退避")
     func backoffForOtherLimits() {
         #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.deviceLimit, now: Self.tenAM) == .seconds(300))
-        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.notEnabled, now: Self.tenAM) == .seconds(3600))
+        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.notBound, now: Self.tenAM) == .seconds(3600))
         #expect(HostUpdates.backoff(afterFailures: 1, error: HostServiceError.unreachable, now: Self.tenAM) == .seconds(1))
         #expect(HostUpdates.backoff(afterFailures: 3, error: nil, now: Self.tenAM) == .seconds(4))
         #expect(HostUpdates.backoff(afterFailures: 20, error: HostServiceError.unreachable, now: Self.tenAM) == .seconds(30))
@@ -198,14 +198,14 @@ struct RelayModeTurnedOffTests {
     }
 
     @Test("已綁定的會員看得到中繼模式;領憑證被告知不能用後就隱藏並留下提示旗標")
-    func hidesAfterNotEnabled() async throws {
+    func hidesAfterNotBound() async throws {
         let model = try await restoreWithRelayMode()
         try #require(model.relayModeAvailable)
-        #expect(!model.relayWasTurnedOff)
+        #expect(!model.relayReportedNotBound)
 
-        model.reportRelayNotEnabled()
+        model.reportRelayNotBound()
 
         #expect(!model.relayModeAvailable)
-        #expect(model.relayWasTurnedOff)
+        #expect(model.relayReportedNotBound)
     }
 }

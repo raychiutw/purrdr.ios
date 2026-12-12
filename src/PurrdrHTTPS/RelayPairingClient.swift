@@ -8,7 +8,7 @@ import PurrdrCore
 
 public enum RelayPairingError: Error, Equatable, Sendable {
     /// 沒登入(或沒綁定 Cloudflare 帳號):不能純中繼配對。
-    case relayNotEnabled
+    case relayNotBound
     /// QR 沒有中繼欄位(手動輸入的短碼同理):退回既有的 HTTPS 或 SSH 配對。
     case invitationLacksRelay
     /// 主機明文回覆的 `host_public_key` 的 SHA-256 不等於 QR 的指紋:中止,不送 Noise 第一則、不送配對請求。
@@ -54,7 +54,7 @@ public struct RelayPairingClient: Sendable {
     ) -> AsyncThrowingStream<RelayPairingStatus, any Error> {
         let (stream, continuation) = AsyncThrowingStream<RelayPairingStatus, any Error>.makeStream()
         guard member != nil else {
-            continuation.finish(throwing: RelayPairingError.relayNotEnabled)
+            continuation.finish(throwing: RelayPairingError.relayNotBound)
             return stream
         }
         guard let relay = invitation.relay else {

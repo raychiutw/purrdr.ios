@@ -224,7 +224,7 @@ struct RelayActivationModelTests {
         #expect(model.isOffered == false)
         await model.activate(name: "Mac")
 
-        #expect(model.phase == .problem(.notEnabled))
+        #expect(model.phase == .problem(.notBound))
         #expect(recorder.enrolledNames.isEmpty)
     }
 
@@ -314,8 +314,8 @@ struct RelayActivationModelTests {
             (HostServiceError.unreachable, .hostOffline),
             (HostServiceError.connectionLost, .hostOffline),
             (BackendError.signedOut, .signedOut),
-            (BackendError.backend(status: 403, code: "relay_not_enabled", message: ""), .notEnabled),
-            (RelayConnectionError.notEnabled, .notEnabled),
+            (BackendError.backend(status: 409, code: "relay_not_bound", message: ""), .notBound),
+            (RelayConnectionError.notBound, .notBound),
             (BackendError.unreachable, .notReady),
             (RelayEndpointError.notProvisioned, .notReady),
             (SaveFailure(), .somethingWentWrong),
@@ -328,7 +328,7 @@ struct RelayActivationModelTests {
     @Test("每種失敗都有標題與步驟,標題彼此不同")
     func everyProblemHasCopy() {
         let all: [RelayActivationProblem] = [
-            .notEnabled, .signedOut, .readOnlyDevice, .hostNeedsUpdate, .hostNeedsPairing, .hostOffline, .notReady, .saveFailed,
+            .notBound, .signedOut, .readOnlyDevice, .hostNeedsUpdate, .hostNeedsPairing, .hostOffline, .notReady, .saveFailed,
             .somethingWentWrong,
         ]
         #expect(Set(all.map(\.headline)).count == all.count)

@@ -41,7 +41,7 @@ struct RelayPairingProblemTests {
     @Test("連線與握手的錯誤各對應到白話說明")
     func errorsMapToProblems() {
         let cases: [(any Error, RelayPairingProblem)] = [
-            (RelayPairingError.relayNotEnabled, .notEnabled),
+            (RelayPairingError.relayNotBound, .notBound),
             (RelayPairingError.invitationLacksRelay, .qrLacksRelay),
             (RelayPairingError.hostFingerprintMismatch, .wrongHost),
             (RelayPairingError.hostPublicKeyMissing, .hostCannotPairViaRelay),
@@ -51,7 +51,7 @@ struct RelayPairingProblemTests {
             (RelayConnectionError.deviceLimit, .deviceLimit),
             (RelayConnectionError.quotaExhausted, .quotaExhausted),
             (RelayConnectionError.closed(code: RelayConnectionError.quotaCloseCode), .quotaExhausted),
-            (RelayConnectionError.notEnabled, .notEnabled),
+            (RelayConnectionError.notBound, .notBound),
             (RelayConnectionError.pairingInvalid, .pairingInvalid),
             (RelayConnectionError.overloaded, .hostBusy),
             (RelayConnectionError.unsupportedSuite, .appTooOld),
@@ -70,7 +70,7 @@ struct RelayPairingProblemTests {
     func everyProblemHasDistinctCopy() {
         let all: [RelayPairingProblem] = [
             .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .noApproverAvailable, .expired, .denied, .pairingUnavailable,
-            .deviceLimit, .quotaExhausted, .hostOffline, .hostBusy, .connectionLost, .notEnabled, .signInRequired, .notReady, .appTooOld,
+            .deviceLimit, .quotaExhausted, .hostOffline, .hostBusy, .connectionLost, .notBound, .signInRequired, .notReady, .appTooOld,
             .pairingInvalid, .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
             .saveFailed, .somethingWentWrong,
         ]
@@ -90,7 +90,7 @@ struct RelayPairingProblemTests {
             #expect(!problem.canScanAgain)
             #expect(problem.steps.joined().contains("HTTPS"))
         }
-        #expect(RelayPairingProblem.notEnabled.suggestsOtherMethods)
+        #expect(RelayPairingProblem.notBound.suggestsOtherMethods)
         #expect(RelayPairingProblem.signInRequired.suggestsOtherMethods)
         #expect(!RelayPairingProblem.signInRequired.canScanAgain)
         #expect(RelayPairingProblem.quotaExhausted.suggestsOtherMethods)

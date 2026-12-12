@@ -115,7 +115,7 @@ public final class RelayDiagnosticsContext: Sendable {
     /// 後台錯誤碼 → 固定代碼(只收已知的中繼錯誤碼,其他一律 `other`,不把後台文字寫進記錄)。
     public static func backendCode(of error: any Error) -> String? {
         guard case BackendError.backend(_, let code, _)? = error as? BackendError else { return nil }
-        let known: Set<String> = ["relay_not_enabled", "relay_quota_exhausted", "relay_device_limit", "relay_pairing_invalid", "invalid_access_token", "invalid_refresh_token"]
+        let known: Set<String> = ["relay_not_bound", "relay_quota_exhausted", "relay_device_limit", "relay_pairing_invalid", "invalid_access_token", "invalid_refresh_token"]
         return known.contains(code) ? code : "other"
     }
 }

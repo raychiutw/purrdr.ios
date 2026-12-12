@@ -17,6 +17,6 @@ public enum RelayImportDecision: Equatable, Sendable {
     public static func decide(link: URL, isSignedIn: Bool, relayAvailable: Bool) -> RelayImportDecision {
         guard let invitation = RelayPairingInvitation(link: link), invitation.relay != nil else { return .notRelay }
         if relayAvailable { return .pair(invitation) }
-        return .blocked(isSignedIn ? .notEnabled : .signInRequired)
+        return .blocked(isSignedIn ? .notBound : .signInRequired)
     }
 }

@@ -259,7 +259,7 @@ struct RelayPairingModelTests {
         #expect(!model.isOffered)
         await model.run(try Self.invitation())
 
-        #expect(model.phase == .problem(.notEnabled))
+        #expect(model.phase == .problem(.notBound))
         #expect(pairing.invitations.isEmpty)
     }
 

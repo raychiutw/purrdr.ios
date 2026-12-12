@@ -141,15 +141,15 @@ public struct MemberRelayTickets: RelayTicketProviding {
     private let session: MemberSession
     private let keyHash: String
     private let deviceID: PushDeviceID
-    private let onNotEnabled: (@Sendable () -> Void)?
+    private let onNotBound: (@Sendable () -> Void)?
     private let onUpdateRequired: (@Sendable () -> Void)?
     private let diagnostics: RelayDiagnosticsContext?
 
-    /// - Parameter onNotEnabled: 後台說這位會員沒有開通中繼模式時呼叫(上層據此隱藏中繼模式選項,#980)。
+    /// - Parameter onNotBound: 後台說這位會員還沒綁定中繼時呼叫(上層據此隱藏中繼模式選項並重讀綁定)。
     /// - Parameter onUpdateRequired: 憑證回應標註會員的中繼版本過舊時呼叫(上層據此提示或自動更新,purrdr.ios#1312)。
     /// - Parameter diagnostics: 領憑證的開始、成功、失敗(HTTP 狀態碼與固定原因代碼,#1211);沒給就不記。
     public init(
-        session: MemberSession, keyHash: String, deviceID: PushDeviceID, onNotEnabled: (@Sendable () -> Void)? = nil,
+        session: MemberSession, keyHash: String, deviceID: PushDeviceID, onNotBound: (@Sendable () -> Void)? = nil,
         onUpdateRequired: (@Sendable () -> Void)? = nil, diagnostics: RelayDiagnosticsContext? = nil
     ) {
         self.onUpdateRequired = onUpdateRequired
@@ -157,7 +157,7 @@ public struct MemberRelayTickets: RelayTicketProviding {
         self.session = session
         self.keyHash = keyHash
         self.deviceID = deviceID
-        self.onNotEnabled = onNotEnabled
+        self.onNotBound = onNotBound
     }
 
     public func ticket() async throws -> RelayTicketGrant {
@@ -191,16 +191,16 @@ public struct MemberRelayTickets: RelayTicketProviding {
             switch code {
             case "relay_quota_exhausted": throw RelayConnectionError.quotaExhausted
             case "relay_device_limit": throw RelayConnectionError.deviceLimit
-            case "relay_not_enabled":
-                onNotEnabled?()
-                throw RelayConnectionError.notEnabled
+            case "relay_not_bound":
+                onNotBound?()
+                throw RelayConnectionError.notBound
             case "relay_pairing_invalid": throw RelayConnectionError.pairingInvalid
             default: throw HostServiceError.unreachable
             }
         } catch is CancellationError {
             throw CancellationError()
         } catch BackendError.signedOut {
-            // 沒登入或登入失效不是「沒開通」:原樣交給上層(不通知隱藏中繼模式)。
+            // 沒登入或登入失效不是「沒綁定」:原樣交給上層(不通知隱藏中繼模式)。
             throw BackendError.signedOut
         } catch {
             throw HostServiceError.unreachable

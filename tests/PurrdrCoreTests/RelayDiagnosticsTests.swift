@@ -224,7 +224,7 @@ struct RelayDiagnosticsTests {
     func ticketFailureCodes() async throws {
         let cases: [(Int, String, String)] = [
             (429, "relay_quota_exhausted", "relay.quotaExhausted"), (409, "relay_device_limit", "relay.deviceLimit"),
-            (403, "relay_not_enabled", "relay.notEnabled"), (404, "relay_pairing_invalid", "relay.pairingInvalid"),
+            (409, "relay_not_bound", "relay.notBound"), (404, "relay_pairing_invalid", "relay.pairingInvalid"),
             (400, "boom_internal_secret", "service.unreachable"),
         ]
         for (status, code, reason) in cases {

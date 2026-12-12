@@ -13,8 +13,8 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
     case handshakeFailed
     /// 今日額度用完(後台 `relay_quota_exhausted`、中繼服務 429;UTC 0:00 恢復,#980 的畫面處理)。
     case quotaExhausted
-    /// 後台說這位會員不能用中繼模式(`relay_not_enabled`);營運者開通已取消,現在對應「沒綁定 Cloudflare 帳號」。
-    case notEnabled
+    /// 後台說這位會員還沒綁定自己的 Cloudflare 帳號(`relay_not_bound`)。
+    case notBound
     /// 配對金鑰不認得或已撤銷(`relay_pairing_invalid`):要重新啟用。
     case pairingInvalid
     /// 中繼服務關閉連線(4429 是今日額度用完,#980)。
@@ -30,15 +30,15 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
         self == .quotaExhausted || self == .closed(code: Self.quotaCloseCode)
     }
 
-    /// 額度用完、裝置已滿或沒開通:換個時間或由使用者到主機設定改連線方式才會好,app 不持續重撥、不自動換連線方式。
+    /// 額度用完、裝置已滿或沒綁定:換個時間或由使用者到主機設定改連線方式才會好,app 不持續重撥、不自動換連線方式。
     public var isLimit: Bool {
-        isQuotaExhausted || self == .deviceLimit || self == .notEnabled
+        isQuotaExhausted || self == .deviceLimit || self == .notBound
     }
 
-    /// 這個失敗之後多久再重撥:額度用完等到下一個 UTC 0:00,沒開通 1 小時,其餘 300 秒(#980)。
+    /// 這個失敗之後多久再重撥:額度用完等到下一個 UTC 0:00,沒綁定 1 小時,其餘 300 秒(#980)。
     public func retryDelay(now: Date) -> TimeInterval {
         if isQuotaExhausted { return Self.secondsUntilNextUTCMidnight(from: now) }
-        if self == .notEnabled { return 3600 }
+        if self == .notBound { return 3600 }
         return 300
     }
 

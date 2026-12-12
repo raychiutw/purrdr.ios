@@ -26,7 +26,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     case hostOffline
     case hostBusy
     case connectionLost
-    case notEnabled
+    case notBound
     /// 沒登入:中繼模式要用帳號(QR code 走中繼配對時,#1045)。
     case signInRequired
     case notReady
@@ -72,7 +72,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
 
     private static func problem(for error: RelayPairingError) -> RelayPairingProblem {
         switch error {
-        case .relayNotEnabled: return .notEnabled
+        case .relayNotBound: return .notBound
         case .invitationLacksRelay: return .qrLacksRelay
         case .hostFingerprintMismatch: return .wrongHost
         // 主機沒給公鑰:舊版主機服務,不會純中繼配對。
@@ -86,7 +86,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         if error.isQuotaExhausted { return .quotaExhausted }
         switch error {
         case .deviceLimit: return .deviceLimit
-        case .notEnabled: return .notEnabled
+        case .notBound: return .notBound
         case .pairingInvalid: return .pairingInvalid
         case .overloaded: return .hostBusy
         case .unsupportedSuite, .unsupportedResumeVersion: return .appTooOld
@@ -105,7 +105,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 要不要多放「改用 HTTPS 或 SSH 配對」(#1046):這條路現在走不通,或要等很久。
     public var suggestsOtherMethods: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notEnabled, .signInRequired, .notReady, .quotaExhausted,
+        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notBound, .signInRequired, .notReady, .quotaExhausted,
              .noApprovedDevice, .noApproverAvailable:
             return true
         default:
@@ -116,7 +116,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 重新掃一次 QR code 有機會成功。
     public var canScanAgain: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notEnabled, .signInRequired, .appTooOld, .quotaExhausted,
+        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notBound, .signInRequired, .appTooOld, .quotaExhausted,
              .noApprovedDevice:
             return false
         default:
@@ -139,7 +139,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .hostOffline: return String(localized: "The host isn’t online")
         case .hostBusy: return String(localized: "The host is busy")
         case .connectionLost: return String(localized: "The connection dropped")
-        case .notEnabled: return String(localized: "Relay Mode needs your Cloudflare account")
+        case .notBound: return String(localized: "Relay Mode needs your Cloudflare account")
         case .signInRequired: return String(localized: "Sign in to use Relay Mode")
         case .notReady: return String(localized: "Relay Mode isn’t ready yet")
         case .appTooOld: return String(localized: "Purrdr is too old to pair with this host")
@@ -194,7 +194,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [String(localized: "Try again in a moment.")]
         case .connectionLost:
             return [String(localized: "Scan the QR code again to start over.")]
-        case .notEnabled:
+        case .notBound:
             return [String(localized: "Pair with HTTPS or SSH instead.")]
         case .signInRequired:
             return [

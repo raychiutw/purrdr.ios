@@ -23,6 +23,8 @@ public enum RelayBindingProblem: Equatable, Sendable {
     case workerDeleteFailed
     /// Purrdr 帳號那邊解綁沒成功。
     case unbindFailed
+    /// 讀不到 Purrdr 帳號記的中繼綁定,不能判斷是首次綁定還是換帳號,所以不部署。
+    case bindingUnavailable
     case somethingWentWrong
 
     /// 操作記錄用的錯誤碼(只有案例名)。
@@ -44,6 +46,7 @@ public enum RelayBindingProblem: Equatable, Sendable {
         case .deviceNotReady: String(localized: "This device isn’t ready yet")
         case .workerDeleteFailed: String(localized: "Couldn’t remove the relay from Cloudflare")
         case .unbindFailed: String(localized: "Couldn’t stop using this relay")
+        case .bindingUnavailable: String(localized: "Couldn’t check the relay status")
         case .somethingWentWrong: String(localized: "Something went wrong")
         }
     }
@@ -74,7 +77,7 @@ public enum RelayBindingProblem: Equatable, Sendable {
             [String(localized: "Unlock this device, then try again.")]
         case .workerDeleteFailed:
             [String(localized: "Try again, or turn off “Also remove the relay from Cloudflare” and stop using it anyway.")]
-        case .unbindFailed:
+        case .unbindFailed, .bindingUnavailable:
             [String(localized: "Check your internet connection, then try again.")]
         }
     }
@@ -83,7 +86,7 @@ public enum RelayBindingProblem: Equatable, Sendable {
     public var canRetry: Bool {
         switch self {
         case .tokenMissing, .tokenRejected, .tokenInactive, .insufficientPermission, .noAccount, .signedOut, .unavailable: false
-        case .unreachable, .cloudflareRejected, .reportFailed, .saveFailed, .deviceNotReady, .workerDeleteFailed, .unbindFailed, .somethingWentWrong: true
+        case .unreachable, .cloudflareRejected, .reportFailed, .saveFailed, .deviceNotReady, .workerDeleteFailed, .unbindFailed, .bindingUnavailable, .somethingWentWrong: true
         }
     }
 }
@@ -215,10 +218,8 @@ public final class RelayBindingModel {
     /// 讀過且沒綁定、也沒權杖就不讀。後台已沒有綁定就由 `load` 刪掉權杖並標記 `unboundElsewhere`。
     public func refreshOnForeground(for member: Member?) async {
         guard let member else { return }
-        if memberID == member.id, hasLoaded {
-            guard binding != nil || ((try? tokens.token(memberID: member.id)) ?? nil) != nil else { return }
-            if let lastForegroundRead, now().timeIntervalSince(lastForegroundRead) < Self.foregroundRefreshInterval { return }
-        }
+        if memberID == member.id, hasLoaded,
+           let lastForegroundRead, now().timeIntervalSince(lastForegroundRead) < Self.foregroundRefreshInterval { return }
         lastForegroundRead = now()
         await load(for: member)
         await updateIfBundleIsNewer()
@@ -241,7 +242,7 @@ public final class RelayBindingModel {
         case .deploying, .chooseAccount, .confirmSwitch, .unbound: false
         }
         guard mayRun, RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: artifact.version, deployedVersion: deployed) else { return }
-        await deploy()
+        await deploy(isAutomatic: true)
     }
 
     /// 提示已讀:收起「別支手機已解綁」的訊息。
@@ -300,7 +301,8 @@ public final class RelayBindingModel {
 
     /// - Parameter accountID: 權杖看得到多個帳號時使用者選的帳號。
     /// - Parameter confirmedSwitch: 使用者已確認換帳號(權杖屬於和目前綁定不同的帳號)。
-    public func deploy(accountID: String? = nil, confirmedSwitch: Bool = false) async {
+    /// - Parameter isAutomatic: 回前景的自動更新(不是使用者明確操作):已部署版本不明時不部署。
+    public func deploy(accountID: String? = nil, confirmedSwitch: Bool = false, isAutomatic: Bool = false) async {
         guard let memberID, !isDeploying else { return }
         guard let artifact else {
             phase = .problem(.unavailable)
@@ -309,6 +311,14 @@ public final class RelayBindingModel {
         guard let deviceID = deviceID() else {
             phase = .problem(.deviceNotReady)
             return
+        }
+        if !hasLoaded || loadFailed {
+            await reloadBinding(for: memberID)
+            guard self.memberID == memberID else { return }
+            if loadFailed {
+                phase = .problem(.bindingUnavailable)
+                return
+            }
         }
         guard let token = currentToken(memberID: memberID) else {
             phase = .problem(.tokenMissing)
@@ -321,7 +331,7 @@ public final class RelayBindingModel {
         let deployer = RelayDeployer(transport: transport, backend: backend, artifact: artifact, backendURL: backendURL, deviceID: deviceID)
         do {
             let deployment = try await deployer.deploy(
-                token: token, accountID: accountID, boundAccountID: binding?.accountID, confirmedSwitch: confirmedSwitch
+                token: token, accountID: accountID, bound: binding, confirmedSwitch: confirmedSwitch, isAutomatic: isAutomatic
             ) { [weak self] step in
                 Task { @MainActor in self?.advance(to: step) }
             }
@@ -336,7 +346,7 @@ public final class RelayBindingModel {
             tokenInput = ""
             switchedFromAccountID = deployment.previousAccountID
             phase = .done(deployment.outcome)
-            if deployment.outcome == .deployed { ticketReportedUpdateRequired = false }
+            if deployment.outcome == .deployed || deployment.outcome == .alreadyCurrent { ticketReportedUpdateRequired = false }
             await reloadBinding(for: memberID)
         } catch is CancellationError {
             phase = .idle
@@ -394,7 +404,7 @@ public final class RelayBindingModel {
         case .noAccount: .noAccount
         case .unreachable: .unreachable
         case .cloudflare: .cloudflareRejected
-        case .invalidResponse, .multipleAccounts, .accountChanged: .somethingWentWrong
+        case .invalidResponse, .multipleAccounts, .accountChanged, .versionUnknown: .somethingWentWrong
         }
     }
 

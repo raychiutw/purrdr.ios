@@ -88,13 +88,13 @@ struct RelayDiagnosticsFeaturesTests {
         #expect(recorder.first("activation_done")?.value != nil)
     }
 
-    @Test("沒開通:activation_blocked(notEnabled),不開始")
-    func blockedWhenNotEnabled() async throws {
+    @Test("沒綁定:activation_blocked(notBound),不開始")
+    func blockedWhenNotBound() async throws {
         let recorder = Recorder()
         let model = try makeModel(Knobs(), recorder: recorder, available: false)
         await model.activate(name: "Mac")
         #expect(recorder.codes == ["activation_blocked"])
-        #expect(recorder.first("activation_blocked")?.reason == "notEnabled")
+        #expect(recorder.first("activation_blocked")?.reason == "notBound")
     }
 
     @Test("登錄失敗:activation_problem 帶階段 enroll 與問題代碼")

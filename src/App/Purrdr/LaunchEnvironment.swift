@@ -59,7 +59,7 @@ struct LaunchEnvironment {
     /// 權杖到期提醒(#1313):正式有,UI 測試沒有(不查 Cloudflare、不排通知)。
     var relayTokenExpiry: RelayTokenExpiryModel?
     /// 中繼連線發現後台說不能用中繼時的訊號(#980):`AppAssembly` 接到會員 model。
-    var relayNotEnabled: RelayNotEnabledReporter
+    var relayNotBound: RelayNotBoundReporter
     var partition: MemberPartition
     var deviceOwner: any DeviceOwnerAuthenticating
     var plusStore: any PlusStore

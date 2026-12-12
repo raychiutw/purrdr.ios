@@ -78,7 +78,7 @@ enum AppAssembly {
             if case .signedIn(let signedIn) = member.phase { Task { await member.relayBinding?.load(for: signedIn) } }
         }
         if environment.startsInDemoMode { hosts.enterDemoMode() }
-        environment.relayNotEnabled.handler = { member.reportRelayNotEnabled() }
+        environment.relayNotBound.handler = { member.reportRelayNotBound() }
         hosts.haptics = SystemHaptics()
         hosts.diagnosticEvents = environment.diagnosticEvents
         let trafficMeter = TrafficMeter(store: environment.trafficStore, launchGate: launchGate)

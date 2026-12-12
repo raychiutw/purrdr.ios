@@ -30,11 +30,11 @@ struct RelayImportDecisionTests {
     }
 
     @Test("帶中繼欄位但帳號沒開通:說明原因,引導改用 HTTPS 或 SSH")
-    func notEnabledIsBlocked() {
+    func notBoundIsBlocked() {
         let decision = RelayImportDecision.decide(link: Self.relayLink, isSignedIn: true, relayAvailable: false)
 
-        #expect(decision == .blocked(.notEnabled))
-        #expect(RelayPairingProblem.notEnabled.suggestsOtherMethods)
+        #expect(decision == .blocked(.notBound))
+        #expect(RelayPairingProblem.notBound.suggestsOtherMethods)
     }
 
     @Test("沒有中繼欄位(或不是配對連結):維持原本的 HTTPS 配對")

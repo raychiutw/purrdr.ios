@@ -148,6 +148,24 @@ struct RelayBindingModelTests {
         #expect(model.phase == .done(.deployed))
     }
 
+    @Test("後台的綁定狀態讀不到:不部署、不連 Cloudflare;讀得到之後才部署")
+    func deployWaitsForBindingToBeRead() async throws {
+        let (model, backend, _, transport) = makeModel()
+        await backend.setLoadError(BackendError.unreachable)
+        await model.load(for: Self.memberA)
+        #expect(model.loadFailed)
+        model.tokenInput = "t"
+        await model.deploy()
+
+        #expect(model.phase == .problem(.bindingUnavailable))
+        #expect(await transport.requests.isEmpty)
+        #expect(model.tokenInput == "t")
+
+        await backend.setLoadError(nil)
+        await model.deploy()
+        #expect(model.phase == .done(.deployed))
+    }
+
     @Test("這個版本沒有打包中繼程式:不呼叫 Cloudflare")
     func missingArtifact() async throws {
         let (model, _, _, transport) = makeModel(artifact: nil)
@@ -342,15 +360,24 @@ struct RelayBindingModelTests {
         #expect(await backend.readCount == readsAfterFirst + 1)
     }
 
-    @Test("回前景:讀過、沒綁定、也沒權杖就不再讀後台")
-    func foregroundSkipsWhenUnboundAndNoToken() async throws {
-        let (model, backend, _, _) = makeModel()
+    @Test("回前景:讀過、沒綁定、也沒權杖也重讀(別支手機綁定後這支才看得到),一分鐘最多一次")
+    func foregroundRereadsWhenUnboundAndNoToken() async throws {
+        let clock = ClockBox()
+        let (model, backend, _, _) = makeModel(now: { clock.date })
         await model.load(for: Self.memberA)
         let readsAfterLoad = await backend.readCount
 
         await model.refreshOnForeground(for: Self.memberA)
+        #expect(await backend.readCount == readsAfterLoad + 1)
+        await model.refreshOnForeground(for: Self.memberA)
+        #expect(await backend.readCount == readsAfterLoad + 1)
 
-        #expect(await backend.readCount == readsAfterLoad)
+        let binding = RelayBinding(accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")
+        try await backend.bindRelay(accountID: binding.accountID, relayURL: binding.relayURL, relayVersion: "1.1.0", deviceID: "device-9")
+        clock.date.addTimeInterval(61)
+        await model.refreshOnForeground(for: Self.memberA)
+        #expect(model.binding == binding)
+        #expect(model.hasStoredToken == false)
     }
 
     @Test("回前景:還沒讀過綁定(別支手機綁的、這支沒有權杖)也讀一次,中繼模式選項才出得來")
@@ -439,6 +466,31 @@ struct RelayBindingModelTests {
 
         #expect(await transport.requests.isEmpty)
         #expect(model.binding?.updateRequired == true)
+        #expect(model.needsAppUpdate == false)
+    }
+
+    @Test("沒部署(已是最新)時不改「上次更新的裝置」")
+    func upToDateDeployDoesNotChangeUpdatedDevice() async throws {
+        let (model, backend, transport) = try updateModel(deployed: "1.1.0", updateRequired: false)
+        await model.load(for: Self.memberA)
+        await model.deploy()
+
+        #expect(model.phase == .done(.alreadyCurrent))
+        #expect(await transport.requests.contains { $0.method == "PUT" } == false)
+        #expect(await backend.currentBinding?.updatedDeviceID == "device-9")
+    }
+
+    @Test("領憑證標註需要更新、之後檢查發現已是最新:清掉提示,以後台重讀的為準")
+    func alreadyCurrentClearsTicketUpdateHint() async throws {
+        let (model, _, _) = try updateModel(deployed: "1.1.0", updateRequired: false)
+        await model.load(for: Self.memberA)
+        await model.noteTicketUpdateRequired(for: Self.memberA)
+        #expect(model.ticketReportedUpdateRequired)
+
+        await model.deploy()
+
+        #expect(model.phase == .done(.alreadyCurrent))
+        #expect(model.ticketReportedUpdateRequired == false)
         #expect(model.needsAppUpdate == false)
     }
 
