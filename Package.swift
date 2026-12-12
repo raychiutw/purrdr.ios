@@ -63,6 +63,8 @@ let package = Package(
                 // 出口合規：只用系統加密(CryptoKit 介面;swift-crypto 在 Apple 平台就是轉呼叫 CryptoKit)。
                 // 不加入 `_CryptoExtras` 或任何自寫的加密演算法，見 docs/launch/checklist.md。
                 .product(name: "Crypto", package: "swift-crypto"),
+                // App 識別(bundle id 衍生的字串、URL scheme),純值、無依賴(ADR-0035)。
+                "PurrdrNotificationContent",
             ],
             path: "src/PurrdrCore",
             swiftSettings: strictSettings
@@ -97,7 +99,7 @@ let package = Package(
         // 上層功能(Agent 列表、對話、Pane 終端機)的畫面 model:只經主機連線，看不到主機通道(不依賴 PurrdrSSH)。
         .target(
             name: "PurrdrAgentFeatures",
-            dependencies: ["PurrdrCore"],
+            dependencies: ["PurrdrCore", "PurrdrNotificationContent"],
             path: "src/PurrdrAgentFeatures",
             swiftSettings: strictSettings
         ),
