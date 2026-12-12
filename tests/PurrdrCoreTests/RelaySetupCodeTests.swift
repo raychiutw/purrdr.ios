@@ -39,7 +39,7 @@ struct RelaySetupCodeTests {
 
     @Test("網址不合格:不產生設定碼", arguments: [
         "http://purrdr-relay.example.workers.dev", "https://purrdr-relay.example.workers.dev/", "https://a.example/path",
-        "https://a.example?x=1", "https://user@a.example", "https://a b.example", "", "not a url",
+        "https://a.example?x=1", "https://user@example.com", "https://a b.example", "", "not a url",
     ])
     func invalidURLProducesNothing(url: String) {
         #expect(RelaySetupCode.make(relayURL: url, key: Self.fixedKey) == nil)

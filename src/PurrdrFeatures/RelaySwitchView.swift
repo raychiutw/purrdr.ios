@@ -39,6 +39,7 @@ struct RelaySwitchView: View {
         .frame(maxWidth: 560)
         .navigationTitle("Relay Mode")
         #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         #endif
     }
