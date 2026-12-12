@@ -271,7 +271,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 天後到期。到 Purrdr 建立新的權杖,中繼才能繼續使用。"
+            "value" : "%lld 天後到期。到 Purrdr 建立新的權杖，中繼才能繼續使用。"
           }
         }
       }
@@ -282,7 +282,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "明天到期。到 Purrdr 建立新的權杖,中繼才能繼續使用。"
+            "value" : "明天到期。到 Purrdr 建立新的權杖，中繼才能繼續使用。"
           }
         }
       }
@@ -854,7 +854,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Cloudflare 權杖 %lld 天後到期。建立新的權杖,中繼才能繼續使用。"
+            "value" : "你的 Cloudflare 權杖 %lld 天後到期。建立新的權杖，中繼才能繼續使用。"
           }
         }
       }
@@ -865,7 +865,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Cloudflare 權杖今天到期。建立新的權杖,中繼才能繼續使用。"
+            "value" : "你的 Cloudflare 權杖今天到期。建立新的權杖，中繼才能繼續使用。"
           }
         }
       }
@@ -876,7 +876,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Cloudflare 權杖明天到期。建立新的權杖,中繼才能繼續使用。"
+            "value" : "你的 Cloudflare 權杖明天到期。建立新的權杖，中繼才能繼續使用。"
           }
         }
       }
@@ -887,7 +887,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Cloudflare 權杖已過期。建立新的權杖,中繼才能繼續使用。"
+            "value" : "你的 Cloudflare 權杖已過期。建立新的權杖，中繼才能繼續使用。"
           }
         }
       }
@@ -909,7 +909,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Cloudflare 權杖已經失效。建立新的權杖,中繼才能繼續使用。"
+            "value" : "你的 Cloudflare 權杖已經失效。建立新的權杖，中繼才能繼續使用。"
           }
         }
       }

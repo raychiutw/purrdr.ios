@@ -131,6 +131,7 @@ struct RelayBindingSection: View {
         .accessibilityIdentifier("account.relayBinding.createToken")
         SecureField("Cloudflare token", text: $model.tokenInput)
             .tokenInput()
+            .inputFieldTint()
             .autocorrectionDisabled()
             .accessibilityIdentifier("account.relayBinding.token")
         phaseRows
