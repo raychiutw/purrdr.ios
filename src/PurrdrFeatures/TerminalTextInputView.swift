@@ -1,5 +1,4 @@
 #if canImport(UIKit)
-import PurrdrNotificationContent
 import os
 import PurrdrCore
 import UIKit
