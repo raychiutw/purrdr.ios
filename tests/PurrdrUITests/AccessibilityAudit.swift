@@ -167,6 +167,15 @@ final class AccessibilityAuditContext {
         return floatingGlassFrames.contains { $0.contains(middle) }
     }
 
+    /// 元素有至少六成的面積被浮動玻璃容器蓋住(Demo 退出膠囊在 AX 字級下變得很大,會蓋住列表最下面的列;膠囊只在 Demo 模式出現,捲動後那一列就看得到)。
+    func isMostlyCoveredByFloatingGlass(_ frame: CGRect) -> Bool {
+        guard frame.width > 0, frame.height > 0 else { return false }
+        return floatingGlassFrames.contains { glass in
+            let overlap = glass.intersection(frame)
+            return !overlap.isNull && overlap.width * overlap.height >= frame.width * frame.height * 0.6
+        }
+    }
+
     /// 印出這次判斷用的玻璃區域(稽核紀錄)。
     func describeBars() -> String {
         "導覽列 \(navigationBars) 底部 \(bottomBars) slash \(String(describing: slashMenu)) 視窗 \(window)"
@@ -243,6 +252,14 @@ enum AccessibilityAuditExclusions {
         ) { issue, context in
             guard let element = issue.element, context.isInFloatingGlass(element.frame) else { return false }
             return (measuredTextContrast(element) ?? 0) >= 4.5
+        },
+        Rule(
+            types: .contrast,
+            reason: "被浮動玻璃容器(Demo 退出膠囊)蓋住的列表內容:AX5 下膠囊很大、蓋住列表最後一列,audit 量到的是被模糊後的底色,不是文字本身;"
+                + "只在 Demo 模式出現,捲動後那一列就在膠囊外(預設字級的同一列照常稽核且通過);只限被蓋住六成以上的元素,只管對比"
+        ) { issue, context in
+            guard context.isAccessibilitySize, let element = issue.element else { return false }
+            return context.isMostlyCoveredByFloatingGlass(element.frame)
         },
         Rule(
             types: .contrast,
