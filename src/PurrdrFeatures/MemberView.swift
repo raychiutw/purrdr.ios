@@ -421,8 +421,8 @@ struct AccountView: View {
     private func loadAccountPage() async {
         await plus?.refresh()
         await model.signInDevices.load()
-        await model.relayBinding?.load(for: signedInMember)
-        await model.relayTokenExpiry?.refresh(for: signedInMember)
+        model.relayBinding?.load()
+        await model.relayTokenExpiry?.refresh()
         await hosts?.pushUsage?.load()
     }
 

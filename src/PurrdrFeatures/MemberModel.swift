@@ -28,28 +28,20 @@ public final class MemberModel {
     /// 從沒登入(或還在確認)變成登入時呼叫(#1208):中繼主機因為沒登入連不上時,登入後立刻重連、不必重開 app。組合根接上。
     @ObservationIgnored public var onSignedIn: (@MainActor () -> Void)?
 
-    /// 「中繼模式」連線方式要不要出現(#979):登入且已綁定自己的 Cloudflare 帳號(purrdr.server#95)。未登入、未綁定、綁定還沒讀到都看不到。
+    /// 「中繼模式」連線方式要不要出現(#979、#1329):登入(中繼連線暫時仍向後台領憑證),而且這支手機有至少一個中繼服務。
+    /// 中繼服務與會員無關,登出再登入不影響清單;未登入或沒有中繼服務看不到。
     public var relayModeAvailable: Bool {
         if relayReportedNotBound { return false }
-        guard case .signedIn(let member) = phase, let relayBinding else { return false }
-        return relayBinding.memberID == member.id && relayBinding.binding != nil
+        guard case .signedIn = phase, let relayBinding else { return false }
+        return relayBinding.hasServices
     }
 
-    /// 後台說這位會員沒綁定(領憑證回 `relay_not_bound`):選項隱藏,直到重新讀到綁定或登出再登入。
+    /// 後台說不能用中繼(領憑證回 `relay_not_bound`):選項隱藏,直到登出再登入。
     public private(set) var relayReportedNotBound = false
 
-    /// 領中繼憑證時被後台告知沒綁定:隱藏中繼模式選項並重讀綁定(畫面另以連線失敗說明需要 Cloudflare 帳號)。
+    /// 領中繼憑證時被後台告知不能用中繼:隱藏中繼模式選項(畫面另以連線失敗說明需要 Cloudflare 帳號)。
     public func reportRelayNotBound() {
         relayReportedNotBound = true
-        Task { await noteRelayNotBound() }
-    }
-
-    /// `reportRelayNotBound` 的本體:別支手機可能剛解綁,重讀讓這支手機的綁定狀態與權杖跟上;讀到仍有綁定就不再隱藏。
-    public func noteRelayNotBound() async {
-        relayReportedNotBound = true
-        guard case .signedIn(let member) = phase else { return }
-        await relayBinding?.load(for: member)
-        if relayBinding?.binding != nil { relayReportedNotBound = false }
     }
     /// 正在跟 Apple／Google／後台溝通;畫面據此停用按鈕、顯示進度。
     public private(set) var isWorking = false
@@ -106,9 +98,9 @@ public final class MemberModel {
 
     /// 登入中的裝置(#409):帳號頁列出並撤銷其他裝置。
     public let signInDevices: SignInDevicesModel
-    /// 中繼綁定(#1311):帳號頁貼上 Cloudflare 權杖部署中繼;`nil` 時(UI 測試)整區不顯示。composition root 設定。
+    /// 中繼服務清單(#1311、#1329):帳號頁貼上 Cloudflare 權杖部署中繼;`nil` 時(UI 測試)整區不顯示。composition root 設定。
     public var relayBinding: RelayBindingModel?
-    /// 權杖到期提醒(#1313):回前景與進帳號頁時更新;`nil` 時(UI 測試)不查、不排通知。composition root 設定。
+    /// 權杖到期提醒(#1313、#1329):回前景與進帳號頁時更新;`nil` 時(UI 測試)不查、不排通知。composition root 設定。
     public var relayTokenExpiry: RelayTokenExpiryModel?
 
     /// - Parameter confirmOwner: 撤銷其他裝置、新增與移除登入方式、合併等會改動帳號的操作前,要求裝置擁有者驗證;`nil` 時不驗證(只有測試)。
@@ -177,13 +169,9 @@ public final class MemberModel {
     public func foregroundChanged(isActive: Bool) async {
         guard isActive else { return }
         await refreshIfStale()
-        if case .signedIn(let member) = phase {
-            await relayTokenExpiry?.refresh(for: member)
-            await relayBinding?.refreshOnForeground(for: member)
-            if relayBinding?.binding != nil { relayReportedNotBound = false }
-        } else {
-            await relayTokenExpiry?.refresh(for: nil)
-        }
+        // 中繼服務與登入無關:登出時也照常更新與提醒(#1329)。
+        await relayTokenExpiry?.refresh()
+        await relayBinding?.refreshOnForeground()
     }
 
     /// 只在已登入、距上次讀取(啟動讀取或上次重讀)超過 `foregroundRefreshInterval` 時才讀。
@@ -307,12 +295,7 @@ public final class MemberModel {
     public func deleteMember() async {
         await run {
             guard await ownerConfirmed() else { return }
-            let deletedMemberID: String? = if case .signedIn(let member) = phase { member.id } else { nil }
             try await session.deleteMember()
-            if let deletedMemberID {
-                relayBinding?.forgetToken(memberID: deletedMemberID)
-                await relayTokenExpiry?.refresh(for: nil)
-            }
             phase = .signedOut
             _ = await localState?.leave(force: true)
             localState?.discardAll()
@@ -332,12 +315,7 @@ public final class MemberModel {
             } else {
                 guard await leaveLocalState(unreachable: .signOutBackendUnreachable) else { return }
             }
-            let signedOutMemberID: String? = if case .signedIn(let member) = phase { member.id } else { nil }
             try await session.signOut()
-            if let signedOutMemberID {
-                relayBinding?.forgetToken(memberID: signedOutMemberID)
-                await relayTokenExpiry?.refresh(for: nil)
-            }
             phase = .signedOut
             localState?.discardAll()
         }

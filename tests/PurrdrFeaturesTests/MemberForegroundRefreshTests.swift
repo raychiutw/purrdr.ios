@@ -21,15 +21,17 @@ struct MemberForegroundRefreshTests {
         #"{"member": {"id": "member-1", "identities": []}}"#
     }
 
-    static let boundRelay = RelayBinding(accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")
+    static let relayService = RelayService(accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.mysub.workers.dev", version: "1.1.0")
 
-    /// 接上中繼綁定(中繼模式選項看它):`binding` 為 `nil` 是沒綁定。
-    func attachRelayBinding(to model: MemberModel, binding: RelayBinding?, tokens: InMemoryRelayTokenStore = InMemoryRelayTokenStore()) -> FakeBinding {
-        let fake = FakeBinding(binding: binding)
+    /// 接上中繼服務清單(中繼模式選項看它);`services` 是這支手機一開始就有的中繼服務。
+    func attachRelayBinding(
+        to model: MemberModel, services: [RelayService], tokens: InMemoryRelayTokenStore = InMemoryRelayTokenStore()
+    ) -> InMemoryRelayServiceStore {
+        let store = InMemoryRelayServiceStore()
+        for service in services { store.upsert(service) }
         model.relayBinding = RelayBindingModel(
-            backend: fake, tokens: tokens, transport: FakeRoutes([:]), artifact: nil, backendURL: "https://api.purrdr.test",
-            deviceID: { "device-1" }, now: { [clock] in clock.date })
-        return fake
+            services: store, tokens: tokens, transport: FakeRoutes([:]), artifact: nil, now: { [clock] in clock.date })
+        return store
     }
 
     /// 擋住 `GET /v1/members/me`,直到測試放行(模擬讀取途中使用者登出又換人登入)。
@@ -84,33 +86,46 @@ struct MemberForegroundRefreshTests {
 
     enum SetupError: Error { case notSignedIn }
 
-    @Test("已登入回前景:讀到綁定後中繼選項出現")
-    func foregroundLoadsBindingAndTurnsRelayOn() async throws {
+    @Test("已登入回前景:這支手機有了中繼服務,中繼選項出現")
+    func foregroundLoadsServicesAndTurnsRelayOn() async throws {
         let model = try await signedIn(later: [])
-        let fake = attachRelayBinding(to: model, binding: nil)
+        let store = attachRelayBinding(to: model, services: [])
         await model.foregroundChanged(isActive: true)
         #expect(!model.relayModeAvailable)
 
-        // 另一台裝置綁定後,這支手機沒有權杖也會在回前景重讀。
-        try await fake.bindRelay(accountID: Self.boundRelay.accountID, relayURL: Self.boundRelay.relayURL, relayVersion: "1.1.0", deviceID: "device-9")
-        clock.date.addTimeInterval(61)
+        store.upsert(Self.relayService)
         await model.foregroundChanged(isActive: true)
 
         #expect(model.relayModeAvailable)
     }
 
-    @Test("沒綁定的會員看不到中繼選項;別支手機解綁後回前景選項消失")
-    func relayOffWhenUnbound() async throws {
+    @Test("這支手機沒有中繼服務就看不到中繼選項;移除最後一個後選項消失")
+    func relayOffWithoutServices() async throws {
         let model = try await signedIn(later: [])
-        let fake = attachRelayBinding(to: model, binding: Self.boundRelay)
+        _ = attachRelayBinding(to: model, services: [Self.relayService])
         await model.foregroundChanged(isActive: true)
         #expect(model.relayModeAvailable)
 
-        await fake.forgetBinding()
-        clock.date.addTimeInterval(61)
-        await model.foregroundChanged(isActive: true)
+        await model.relayBinding?.remove(accountID: Self.relayService.accountID)
 
         #expect(!model.relayModeAvailable)
+    }
+
+    @Test("登出不清除中繼服務與權杖:登出時選項隨登入狀態消失,再登入就回來")
+    func signOutKeepsRelayServices() async throws {
+        let model = try await signedIn(later: [])
+        let relayTokens = InMemoryRelayTokenStore()
+        try relayTokens.setToken("cf-token", accountID: Self.relayService.accountID)
+        _ = attachRelayBinding(to: model, services: [Self.relayService], tokens: relayTokens)
+        await model.foregroundChanged(isActive: true)
+        backend.on("POST", "/v1/sessions/revoke", .empty(204))
+
+        await model.signOut()
+
+        #expect(model.phase == .signedOut)
+        #expect(!model.relayModeAvailable)
+        #expect(model.relayBinding?.services == [Self.relayService])
+        #expect(try relayTokens.token(accountID: Self.relayService.accountID) == "cf-token")
     }
 
     @Test("節流:60 秒內第二次不讀,過了才讀")
@@ -185,37 +200,23 @@ struct MemberForegroundRefreshTests {
         #expect(model.isConnectionLimited == false)
     }
 
-    @Test("領憑證被告知不能用後,重新讀到綁定:隱藏旗標解除")
-    func rereadingBindingClearsTurnedOff() async throws {
-        let model = try await signedIn(later: [])
-        _ = attachRelayBinding(to: model, binding: Self.boundRelay)
-        model.reportRelayNotBound()
-        #expect(model.relayReportedNotBound)
-        clock.date.addTimeInterval(61)
-
-        await model.foregroundChanged(isActive: true)
-
-        #expect(!model.relayReportedNotBound)
-        #expect(model.relayModeAvailable)
-    }
-
-    @Test("領憑證被告知沒綁定:隱藏選項並重讀綁定,別支手機解綁了就清掉這支的權杖")
-    func notBoundTicketRereadsBinding() async throws {
+    @Test("領憑證被告知不能用:隱藏選項,但不動這支手機的中繼服務與權杖;回前景不會自己解除")
+    func notBoundTicketHidesOptionOnly() async throws {
         let model = try await signedIn(later: [])
         let relayTokens = InMemoryRelayTokenStore()
-        try relayTokens.setToken("cf-token", memberID: "member-1")
-        let fake = attachRelayBinding(to: model, binding: Self.boundRelay, tokens: relayTokens)
+        try relayTokens.setToken("cf-token", accountID: Self.relayService.accountID)
+        _ = attachRelayBinding(to: model, services: [Self.relayService], tokens: relayTokens)
         await model.foregroundChanged(isActive: true)
         #expect(model.relayModeAvailable)
-        await fake.forgetBinding()
-        let readsBefore = await fake.readCount
 
-        await model.noteRelayNotBound()
+        model.reportRelayNotBound()
+        clock.date.addTimeInterval(61)
+        await model.foregroundChanged(isActive: true)
 
-        #expect(await fake.readCount == readsBefore + 1)
+        #expect(model.relayReportedNotBound)
         #expect(!model.relayModeAvailable)
-        #expect(model.relayBinding?.binding == nil)
-        #expect(model.relayBinding?.unboundElsewhere == true)
+        #expect(model.relayBinding?.services == [Self.relayService])
+        #expect(try relayTokens.token(accountID: Self.relayService.accountID) == "cf-token")
     }
 
     @Test("foregroundChanged:非 active 不讀,active 才讀")

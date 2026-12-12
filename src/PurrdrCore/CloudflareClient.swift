@@ -59,7 +59,7 @@ public struct CloudflareVerifiedToken: Decodable, Sendable, Equatable {
     public var expiresOn: String?
 
     /// 沒設到期日(不會過期)是 `nil`。
-    public var expiresAt: Date? { expiresOn.flatMap(RelayBindingWire.parse) }
+    public var expiresAt: Date? { expiresOn.flatMap(CloudflareDate.parse) }
 
     private enum CodingKeys: String, CodingKey {
         case id, status
@@ -130,5 +130,15 @@ public struct CloudflareClient: Sendable {
     private struct CloudflareError: Decodable {
         var code: Int?
         var message: String?
+    }
+}
+
+/// Cloudflare 回的 ISO 8601 時間(有無小數秒都收)。
+enum CloudflareDate {
+    static func parse(_ text: String) -> Date? {
+        let plain = ISO8601DateFormatter()
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return plain.date(from: text) ?? fractional.date(from: text)
     }
 }

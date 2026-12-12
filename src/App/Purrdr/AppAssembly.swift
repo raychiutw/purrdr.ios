@@ -49,9 +49,6 @@ enum AppAssembly {
             ownerVerificationAvailable: { owner.availability().canAuthenticate })
         member.relayBinding = environment.relayBinding
         member.relayTokenExpiry = environment.relayTokenExpiry
-        if let relayTokenExpiry = environment.relayTokenExpiry {
-            environment.relayBinding?.onUnbound = { await relayTokenExpiry.refresh(for: nil) }
-        }
         let push = PushService(
             session: session, platform: environment.push.platform, store: environment.push.store,
             loadDevice: environment.push.loadDevice,
@@ -72,11 +69,13 @@ enum AppAssembly {
             if case .signedIn(let signedIn) = member.phase { return signedIn }
             return nil
         }
-        // 登入後立刻重連(#1208):中繼主機沒登入時連不上,登入後不必重開 app;同時讀綁定,中繼模式選項才出得來。
+        // 登入後立刻重連(#1208):中繼主機沒登入時連不上,登入後不必重開 app;同時重讀中繼服務清單。
         member.onSignedIn = {
             hosts.agentList.retryNow()
-            if case .signedIn(let signedIn) = member.phase { Task { await member.relayBinding?.load(for: signedIn) } }
+            member.relayBinding?.load()
         }
+        // 刪除 Worker 前列出這支手機上的中繼模式主機(#1329):主機還沒記自己用哪個中繼服務,所以列全部,並提醒其他手機的主機也可能在用。
+        member.relayBinding?.hostNamesUsingRelay = { _ in hosts.hosts.filter { $0.relay != nil }.map(\.name) }
         if environment.startsInDemoMode { hosts.enterDemoMode() }
         environment.relayNotBound.handler = { member.reportRelayNotBound() }
         hosts.haptics = SystemHaptics()

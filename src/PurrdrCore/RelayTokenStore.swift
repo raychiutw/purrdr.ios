@@ -1,18 +1,18 @@
 import Foundation
 import Synchronization
 
-/// 會員的 Cloudflare API 權杖存放處。**以會員 ID 區分**:換登入其他會員時讀不到前一位的權杖。
-/// iOS 的實作是 Keychain(`PurrdrFeatures.KeychainRelayTokenStore`,只在這支裝置、不進 iCloud、不送後台)。
+/// Cloudflare API 權杖存放處。**以 Cloudflare 帳號 ID 區分**(一支手機可存多把),與會員無關(purrdr.ios#1329)。
+/// iOS 的實作是 Keychain(`PurrdrFeatures.KeychainRelayTokenStore`,只在這支裝置、不進 iCloud)。
 public protocol RelayTokenStore: Sendable {
-    func token(memberID: String) throws -> String?
+    func token(accountID: String) throws -> String?
     /// `nil` 表示刪除。
-    func setToken(_ token: String?, memberID: String) throws
+    func setToken(_ token: String?, accountID: String) throws
 }
 
 extension RelayTokenStore {
     /// 讀得到的權杖;讀取失敗與空字串都當沒有。
-    public func storedToken(memberID: String) -> String? {
-        guard let token = try? token(memberID: memberID), !token.isEmpty else { return nil }
+    public func storedToken(accountID: String) -> String? {
+        guard let token = try? token(accountID: accountID), !token.isEmpty else { return nil }
         return token
     }
 }
@@ -23,11 +23,11 @@ public final class InMemoryRelayTokenStore: RelayTokenStore {
 
     public init() {}
 
-    public func token(memberID: String) throws -> String? {
-        tokens.withLock { $0[memberID] }
+    public func token(accountID: String) throws -> String? {
+        tokens.withLock { $0[accountID] }
     }
 
-    public func setToken(_ token: String?, memberID: String) throws {
-        tokens.withLock { $0[memberID] = token }
+    public func setToken(_ token: String?, accountID: String) throws {
+        tokens.withLock { $0[accountID] = token }
     }
 }

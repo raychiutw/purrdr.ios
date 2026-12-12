@@ -75,13 +75,18 @@ enum UITestingEnvironment {
             hidesOtherAgentsWaiting: configuration.hidesOtherAgentsWaiting)
         let hitchLog = DiagnosticLogFile(
             directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-ui-testing-hitch-\(UUID().uuidString)"))
-        // `-uiTestingRelayMode`:會員已綁定 Cloudflare 帳號,中繼模式選項才出現;部署走不到網路(UI 測試不部署)。
-        let session = memberSession(configuration.member, relayBound: configuration.enablesRelayMode)
+        // `-uiTestingRelayMode`:這支手機已有一個中繼服務,中繼模式選項才出現;部署走不到網路(UI 測試不部署)。
+        let session = memberSession(configuration.member)
+        let relayServices = InMemoryRelayServiceStore()
+        if configuration.enablesRelayMode {
+            relayServices.upsert(RelayService(
+                accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.ui-testing.workers.dev", version: "1.0.0"))
+        }
         let relayBinding = configuration.enablesRelayMode
             ? RelayBindingModel(
-                backend: session, tokens: InMemoryRelayTokenStore(), transport: UITestingCloudflareTransport(), artifact: nil,
-                backendURL: "https://backend.invalid", deviceID: { UITestingBackendTransport.thisDeviceID })
+                services: relayServices, tokens: InMemoryRelayTokenStore(), transport: UITestingCloudflareTransport(), artifact: nil)
             : nil
+        relayBinding?.load()
         return LaunchEnvironment(
             // 關掉動畫,XCTest 每次互動前等動畫結束的 1 秒左右就不用等(#374);要驗動畫本身的測試帶 `-uiTestingAnimations`。
             disablesAnimations: configuration.disablesAnimations,
@@ -192,7 +197,7 @@ enum UITestingEnvironment {
 
     /// UI 測試模式:權杖只放記憶體(不碰 Keychain)、後台指向不存在的位址(不連網路)。
     /// 假後台的會員情境改用 app 的 `UITestingBackendTransport`(帳號頁的開通流程,#246)。
-    private static func memberSession(_ scenario: LaunchConfiguration.MemberScenario, relayBound: Bool) -> MemberSession {
+    private static func memberSession(_ scenario: LaunchConfiguration.MemberScenario) -> MemberSession {
         let deviceID: @Sendable () -> String? = { UITestingBackendTransport.thisDeviceID }
         switch scenario {
         case .loading:
@@ -205,19 +210,19 @@ enum UITestingEnvironment {
                 transport: URLSessionBackendTransport(baseURL: URL(string: "https://backend.invalid")!), tokenStore: InMemoryTokenStore(),
                 deviceID: deviceID, diagnostics: { _ in }, supportsSignInOnly: true)
         default:
-            let backend = backendTransport(scenario, relayBound: relayBound)
+            let backend = backendTransport(scenario)
             let tokens = backend.startsSignedIn ? InMemoryTokenStore(refreshToken: UITestingBackendTransport.refreshToken) : InMemoryTokenStore()
             return MemberSession(transport: backend, tokenStore: tokens, deviceID: deviceID, supportsSignInOnly: true)
         }
     }
 
     /// 假後台的各會員情境(只在 `scenario.usesFakeBackend` 時呼叫)。
-    private static func backendTransport(_ scenario: LaunchConfiguration.MemberScenario, relayBound: Bool) -> UITestingBackendTransport {
+    private static func backendTransport(_ scenario: LaunchConfiguration.MemberScenario) -> UITestingBackendTransport {
         switch scenario {
-        case .plus: UITestingBackendTransport(scenario: .active, relayBound: relayBound)
+        case .plus: UITestingBackendTransport(scenario: .active)
         // 帳號頁「登入方式」新增 Google 時發現它已屬另一個會員(合併確認,#410)。
         case .linkMerge: UITestingBackendTransport(scenario: .none, linkFindsAnotherMember: true)
-        case .member: UITestingBackendTransport(scenario: .none, relayBound: relayBound)
+        case .member: UITestingBackendTransport(scenario: .none)
         // 沒登入且這個帳號沒有會員:登入頁擋下並問要不要加入(#453)。
         case .noMember: UITestingBackendTransport(scenario: .none, startsSignedIn: false, hasNoMember: true)
         case .none, .loading: preconditionFailure("沒有假後台的會員情境")

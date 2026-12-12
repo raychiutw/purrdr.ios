@@ -46,22 +46,20 @@ enum ProductionEnvironment {
         UserDefaults.standard.removeObject(forKey: "demoHostEnabled")
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let relayNotBound = RelayNotBoundReporter()
-        // 中繼綁定(#1311):權杖存 Keychain 依會員區分;裝置 id 是推播裝置 id(與後台的裝置對得上)。
+        // 中繼服務清單(#1311、#1329):權杖存 Keychain、清單存本機,都依 Cloudflare 帳號區分,與會員無關;不呼叫後台。
+        // `BACKEND_URL` 是目前打包的中繼程式要求的變數,中繼改成不需要後台後由同步的產物決定。
+        let relayServices = UserDefaultsRelayServiceStore()
+        let relayTokens = KeychainRelayTokenStore()
         let relayBinding = RelayBindingModel(
-            backend: session, tokens: KeychainRelayTokenStore(), transport: URLSessionCloudflareTransport(),
-            artifact: RelayBundledArtifact.load(), backendURL: BackendConfiguration.baseURL.absoluteString,
-            deviceID: currentBackendDeviceID,
-            deviceName: { deviceID in
-                guard let current = currentBackendDeviceID(),
-                      let devices = try? await session.pushDevices(currentDeviceID: current) else { return nil }
-                return devices.first { $0.id == deviceID }?.name
-            })
-        // 權杖到期提醒(#1313):與綁定共用權杖庫與裝置 id,每天最多查一次 Cloudflare。
+            services: relayServices, tokens: relayTokens, transport: URLSessionCloudflareTransport(),
+            artifact: RelayBundledArtifact.load(), variables: ["BACKEND_URL": BackendConfiguration.baseURL.absoluteString])
+        relayBinding.load()
+        // 權杖到期提醒(#1313、#1329):與清單共用權杖庫,每天最多查一次 Cloudflare,只在存有該權杖的手機提醒。
         let relayTokenExpiry = RelayTokenExpiryModel(
             monitor: RelayTokenExpiryMonitor(
-                transport: URLSessionCloudflareTransport(), backend: session, tokens: KeychainRelayTokenStore(),
-                log: UserDefaultsRelayTokenCheckLog(), scheduler: SystemRelayExpiryNotifier()),
-            deviceID: currentBackendDeviceID)
+                transport: URLSessionCloudflareTransport(), services: relayServices, tokens: relayTokens,
+                log: UserDefaultsRelayTokenCheckLog(), scheduler: SystemRelayExpiryNotifier()))
+        relayBinding.onServicesChanged = { await relayTokenExpiry.refresh() }
         return LaunchEnvironment(
             disablesAnimations: false,
             chatSeenStore: UserDefaultsChatSeenStore(),
@@ -128,13 +126,6 @@ enum ProductionEnvironment {
                                 session: session, deviceID: { try KeychainPushDeviceID().load() },
                                 // 後台說不能用中繼:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
                                 onNotBound: relayNotBound.report,
-                                // 領憑證時後台標註中繼版本過舊:提示並在有權杖時自動更新(#1312)。
-                                onUpdateRequired: {
-                                    Task { @MainActor in
-                                        let member = (try? await session.cachedMember()) ?? nil
-                                        await relayBinding.noteTicketUpdateRequired(for: member)
-                                    }
-                                },
                                 // 啟用已存主機的中繼模式時,主機服務用它向後台領中繼憑證(#1045)。
                                 hostTicketURL: BackendConfiguration.backend.baseURL.appending(path: "v1/relay/host-ticket"),
                                 diagnostics: diagnosticEvents)),

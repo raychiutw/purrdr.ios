@@ -170,14 +170,14 @@ struct RelayModeTurnedOffTests {
         backend.on("GET", "/v1/members/me", .json(200, #"{"member": {"id": "member-1", "identities": []}}"#))
         let model = makeModel()
         await model.restore()
-        model.relayBinding = RelayBindingModel(
-            backend: FakeBinding(binding: RelayBinding(accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", updatedDeviceID: "device-9")),
-            tokens: InMemoryRelayTokenStore(), transport: FakeRoutes([:]), artifact: nil, backendURL: "https://api.purrdr.test", deviceID: { "device-1" })
+        let services = InMemoryRelayServiceStore()
+        services.upsert(RelayService(accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.mysub.workers.dev", version: "1.1.0"))
+        model.relayBinding = RelayBindingModel(services: services, tokens: InMemoryRelayTokenStore(), transport: FakeRoutes([:]), artifact: nil)
         await model.foregroundChanged(isActive: true)
         return model
     }
 
-    @Test("已綁定的會員看得到中繼模式;領憑證被告知不能用後就隱藏並留下提示旗標")
+    @Test("登入且這支手機有中繼服務就看得到中繼模式;領憑證被告知不能用後就隱藏並留下提示旗標")
     func hidesAfterNotBound() async throws {
         let model = try await restoreWithRelayMode()
         try #require(model.relayModeAvailable)
