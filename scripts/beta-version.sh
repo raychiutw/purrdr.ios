@@ -3,7 +3,7 @@
 #   版本號 = max(tag 算法, 專案版本)(以 x.y.z 數字比較):
 #     tag 算法:最近一個正式版 tag(v<x.y.z>,必須是該 commit 的祖先)的 x.y.(z + N),
 #       N = 該 tag 之後、該 commit 沿 first-parent 的 commit 數(master 上等於 tag 之後合併的 PR 數)。
-#     專案版本:該 commit 的 project.pbxproj 的 MARKETING_VERSION(8 處必須一致,不一致就失敗)。
+#     專案版本:該 commit 的 project.pbxproj 的 MARKETING_VERSION(12 處(含 Beta 設定)必須一致,不一致就失敗)。
 #   所以發版 PR 已把專案版本遞增到新版、tag 還停在舊版時,beta 就是新版本號(例:專案 0.59.0、tag v0.58.0 → 0.59.0);
 #   兩個正式版之間專案版本不大於 tag 算法結果,維持每次合併遞增。同一個版本號可有多個 build(build 號是 GITHUB_RUN_ID)。
 #   該 commit 沒有專案檔(測試用的暫存 repo)時只用 tag 算法。

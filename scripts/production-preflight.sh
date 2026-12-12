@@ -1,7 +1,7 @@
 #!/bin/sh
 # 正式 build 開跑前的檢查(#911、ADR-0026):testflight-production.yml 的第一關,本機也能跑。
 #   1. Release 設定是 production、後台網址不是 stage(scripts/app-environment.sh check-release)
-#   2. 8 處 MARKETING_VERSION 一致(scripts/marketing-version.sh)
+#   2. 12 處(含 Beta 設定) MARKETING_VERSION 一致(scripts/marketing-version.sh)
 #   3. CHANGELOG.md 有這個版本的段落(GitHub Release 的「本版更新」取自它)
 #   3b. 版本號必須大於或等於這個 commit 的 beta 版本號(#1207;beta = max(最近正式 tag 之後遞增, 專案版本),見 scripts/beta-version.sh);
 #       設 PURRDR_SKIP_BETA_ORDER=1 略過(本機沒有 tag 或淺層 clone)
