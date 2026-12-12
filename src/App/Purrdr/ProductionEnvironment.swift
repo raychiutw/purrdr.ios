@@ -47,10 +47,21 @@ enum ProductionEnvironment {
         UserDefaults.standard.removeObject(forKey: "demoHostEnabled")
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let relayNotEnabled = RelayNotEnabledReporter()
+        // 中繼綁定(#1311):權杖存 Keychain 依會員區分;裝置 id 是推播裝置 id(與後台的裝置對得上)。
+        let relayBinding = RelayBindingModel(
+            backend: session, tokens: KeychainRelayTokenStore(), transport: URLSessionRelayDeployTransport(),
+            artifact: RelayBundledArtifact.load(), backendURL: BackendConfiguration.baseURL.absoluteString,
+            deviceID: { (try? KeychainPushDeviceID().load())?.backendValue },
+            deviceName: { deviceID in
+                guard let current = (try? KeychainPushDeviceID().load())?.backendValue,
+                      let devices = try? await session.pushDevices(currentDeviceID: current) else { return nil }
+                return devices.first { $0.id == deviceID }?.name
+            })
         return LaunchEnvironment(
             disablesAnimations: false,
             chatSeenStore: UserDefaultsChatSeenStore(),
             memberSession: session,
+            relayBinding: relayBinding,
             relayNotEnabled: relayNotEnabled,
             partition: partition,
             deviceOwner: SystemDeviceOwnerAuthenticator(),
