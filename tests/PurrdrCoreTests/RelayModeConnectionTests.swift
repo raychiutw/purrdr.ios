@@ -2,7 +2,7 @@ import Foundation
 import PurrdrCore
 import Testing
 
-/// 中繼模式連線方式的資料面(#979):會員開通才看得到、主機設定存取相容、不同步、不匯出。
+/// 中繼模式連線方式的資料面(#979):會員綁定才看得到、主機設定存取相容、不同步、不匯出。
 @Suite("中繼模式:可見性與主機設定")
 struct RelayModeConnectionTests {
     static let keyHash = String(repeating: "ab", count: 32)
@@ -12,18 +12,12 @@ struct RelayModeConnectionTests {
         try #require(RelayAddress(keyHash: keyHash, hostPublicKey: hostKey))
     }
 
-    static func member(relayMode: Bool) -> Member {
-        Member(id: "m1", identities: [], relayMode: relayMode)
-    }
-
     // MARK: - 可見性
 
-    @Test("開通的會員看得到中繼模式,並列在最後;未開通、未登入都看不到")
-    func visibilityFollowsMemberRelayMode() {
-        #expect(RelayModeAvailability.selectableMethods(for: Self.member(relayMode: true)) == [.tailscaleSSH, .openSSH, .https, .relay])
-        #expect(RelayModeAvailability.selectableMethods(for: Self.member(relayMode: false)) == [.tailscaleSSH, .openSSH, .https])
-        #expect(RelayModeAvailability.selectableMethods(for: nil) == [.tailscaleSSH, .openSSH, .https])
-        #expect(RelayModeAvailability.isAvailable(for: nil) == false)
+    @Test("已綁定時中繼模式列在最後;沒綁定看不到")
+    func visibilityFollowsRelayBinding() {
+        #expect(RelayModeAvailability.selectableMethods(relayAvailable: true) == [.tailscaleSSH, .openSSH, .https, .relay])
+        #expect(RelayModeAvailability.selectableMethods(relayAvailable: false) == [.tailscaleSSH, .openSSH, .https])
     }
 
     typealias FakeBackend = MemberSessionPushDevicesTests.FakeBackend
@@ -34,14 +28,14 @@ struct RelayModeConnectionTests {
         return MemberSession(transport: backend, tokenStore: tokens)
     }
 
-    @Test("後台的 member.relayMode 解出來;舊後台沒有這個欄位視為未開通")
-    func memberDecodesRelayMode() async throws {
-        for (field, expected) in [(#","relayMode":true"#, true), (#","relayMode":false"#, false), ("", false)] {
-            let body = #"{"member":{"id":"m1","identities":[]\#(field)}}"#
-            let backend = FakeBackend(["GET /v1/members/me": MemberSessionPushDevicesTests.json(200, body)])
-            let member = try #require(try await session(backend).currentMember())
-            #expect(member.relayMode == expected)
-        }
+    @Test("舊後台的 member 還帶 relayMode、relayUsage 欄位:忽略,會員照常解出來")
+    func memberIgnoresLegacyRelayFields() async throws {
+        let body = #"{"member":{"id":"m1","identities":[],"relayMode":true,"relayUsage":{"limit":1,"used":0,"resetsAt":"2026-12-07T00:00:00.000Z"}}}"#
+        let backend = FakeBackend(["GET /v1/members/me": MemberSessionPushDevicesTests.json(200, body)])
+
+        let member = try #require(try await session(backend).currentMember())
+
+        #expect(member == Member(id: "m1", identities: []))
     }
 
     // MARK: - 後台 API

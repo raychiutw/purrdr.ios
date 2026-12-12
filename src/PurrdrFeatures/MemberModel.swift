@@ -28,17 +28,17 @@ public final class MemberModel {
     /// 從沒登入(或還在確認)變成登入時呼叫(#1208):中繼主機因為沒登入連不上時,登入後立刻重連、不必重開 app。組合根接上。
     @ObservationIgnored public var onSignedIn: (@MainActor () -> Void)?
 
-    /// 「中繼模式」連線方式要不要出現(#979):登入且營運者已開通。未登入、未開通、還沒確認都看不到。
+    /// 「中繼模式」連線方式要不要出現(#979):登入且已綁定自己的 Cloudflare 帳號(purrdr.server#95)。未登入、未綁定、綁定還沒讀到都看不到。
     public var relayModeAvailable: Bool {
         if relayWasTurnedOff { return false }
-        if case .signedIn(let member) = phase { return RelayModeAvailability.isAvailable(for: member) }
-        return false
+        guard case .signedIn(let member) = phase, let relayBinding else { return false }
+        return relayBinding.memberID == member.id && relayBinding.binding != nil
     }
 
-    /// 後台說這位會員已不再開通中繼模式(領憑證回 `relay_not_enabled`,#980):選項隱藏,直到登出再登入。
+    /// 後台說這位會員不能用中繼模式(領憑證回 `relay_not_enabled`,#980):選項隱藏,直到重新讀到綁定或登出再登入。
     public private(set) var relayWasTurnedOff = false
 
-    /// 領中繼憑證時被後台告知沒開通:隱藏中繼模式選項(畫面另以連線失敗說明「已不再開通」)。
+    /// 領中繼憑證時被後台告知不能用:隱藏中繼模式選項(畫面另以連線失敗說明需要 Cloudflare 帳號)。
     public func reportRelayNotEnabled() { relayWasTurnedOff = true }
     /// 正在跟 Apple／Google／後台溝通;畫面據此停用按鈕、顯示進度。
     public private(set) var isWorking = false
@@ -95,8 +95,6 @@ public final class MemberModel {
 
     /// 登入中的裝置(#409):帳號頁列出並撤銷其他裝置。
     public let signInDevices: SignInDevicesModel
-    /// 中繼模式的今日用量(#981):帳號頁在會員已開通時顯示。
-    public let relayUsage: RelayUsageModel
     /// 中繼綁定(#1311):帳號頁貼上 Cloudflare 權杖部署中繼;`nil` 時(UI 測試)整區不顯示。composition root 設定。
     public var relayBinding: RelayBindingModel?
     /// 權杖到期提醒(#1313):回前景與進帳號頁時更新;`nil` 時(UI 測試)不查、不排通知。composition root 設定。
@@ -118,7 +116,6 @@ public final class MemberModel {
         self.localState = localState
         self.confirmOwner = confirmOwner
         signInDevices = SignInDevicesModel(session: session, confirmOwner: confirmOwner)
-        relayUsage = RelayUsageModel(session: session)
     }
 
     /// 還沒確認會員狀態(`.unknown`)才讀一次;已確認(已登入或未登入)就不動。給「要先知道有沒有登入才能決定」的入口用(例如點開中繼配對連結,
@@ -164,7 +161,7 @@ public final class MemberModel {
     /// 回前景重讀的最短間隔(#1194)。
     public static let foregroundRefreshInterval: TimeInterval = 60
 
-    /// 回前景時重讀會員資料(#1194):後台側的變更(開通中繼等)不必登出再登入。
+    /// 回前景時重讀會員資料(#1194):後台側的變更(例如中繼綁定)不必登出再登入。
     /// 整體 scenePhase 改變時呼叫(#1194):只有轉成 active 才重讀,背景與 inactive 不推進(#492)。
     public func foregroundChanged(isActive: Bool) async {
         guard isActive else { return }
@@ -172,6 +169,7 @@ public final class MemberModel {
         if case .signedIn(let member) = phase {
             await relayTokenExpiry?.refresh(for: member)
             await relayBinding?.refreshOnForeground(for: member)
+            if relayBinding?.binding != nil { relayWasTurnedOff = false }
         } else {
             await relayTokenExpiry?.refresh(for: nil)
         }
@@ -201,7 +199,6 @@ public final class MemberModel {
             return
         }
         isConnectionLimited = false
-        if member.relayMode { relayWasTurnedOff = false }
         if member != current {
             phase = .signedIn(member)
             localState?.activate(member)

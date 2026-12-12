@@ -7,7 +7,7 @@ import PurrdrCore
 // 不碰裝置權杖的儲存:`approved` 帶的權杖由呼叫端(#1045)存進 `DeviceTokenStore` 後,再以種類 5 的一般流程連線。
 
 public enum RelayPairingError: Error, Equatable, Sendable {
-    /// 會員沒有被營運者開通中繼模式:不能純中繼配對。
+    /// 沒登入(或沒綁定 Cloudflare 帳號):不能純中繼配對。
     case relayNotEnabled
     /// QR 沒有中繼欄位(手動輸入的短碼同理):退回既有的 HTTPS 或 SSH 配對。
     case invitationLacksRelay
@@ -46,14 +46,14 @@ public struct RelayPairingClient: Sendable {
     /// 連線問題以錯誤結束。取消(串流被放掉)會主動關閉中繼連線,中繼才會釋放名額。
     ///
     /// - Parameters:
-    ///   - member: 目前的會員;`relayMode` 不是 true 時不連線。
+    ///   - member: 目前的會員;沒登入(`nil`)時不連線;有沒有綁定由呼叫端的 `isAvailable` 把關。
     ///   - onHostPublicKey: 握手核對指紋通過後呼叫一次,交出主機的 Noise 公鑰(32 bytes);呼叫端核准後要存成中繼主機的身分釘選(#1045)。
     public func pair(
         invitation: RelayPairingInvitation, deviceName: String, member: Member?,
         onHostPublicKey: (@Sendable (Data) -> Void)? = nil
     ) -> AsyncThrowingStream<RelayPairingStatus, any Error> {
         let (stream, continuation) = AsyncThrowingStream<RelayPairingStatus, any Error>.makeStream()
-        guard RelayModeAvailability.isAvailable(for: member) else {
+        guard member != nil else {
             continuation.finish(throwing: RelayPairingError.relayNotEnabled)
             return stream
         }

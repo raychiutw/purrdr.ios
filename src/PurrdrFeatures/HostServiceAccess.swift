@@ -90,7 +90,7 @@ public struct RelayRuntime: Sendable {
     public var session: MemberSession
     public var deviceID: @Sendable () throws -> PushDeviceID
     public var connecting: any RelayWireConnecting
-    /// 後台說會員沒開通中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
+    /// 後台說會員不能用中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
     public var onNotEnabled: (@Sendable () -> Void)?
     /// 後台 `POST /v1/relay/host-ticket` 的完整網址(依環境);啟用已存主機的中繼模式時交給主機服務(#1045)。沒給就不能啟用。
     public var hostTicketURL: URL?
@@ -140,7 +140,7 @@ extension RelayRuntime {
                 session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
                 diagnostics: diagnostics
             ).ticket()
-            // 後台還沒下發中繼網址就是還沒開通:先擋下,不把配對裝到主機上。
+            // 後台還沒下發中繼網址就是沒有可用的中繼:先擋下,不把配對裝到主機上。
             guard grant.relayURL != nil else { throw RelayEndpointError.notProvisioned }
             return RelayEndpoints(hostTicket: hostTicket)
         }
@@ -170,7 +170,7 @@ private struct NoRelayHost: RelayHostInstalling {
     func install(key: String, endpoints: RelayEndpoints) async throws {}
 }
 
-/// 「會員沒開通中繼模式」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
+/// 「會員不能用中繼模式」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
 /// `ProductionEnvironment` 建連線時還沒有 `MemberModel`,所以先給這個轉接盒,`AppAssembly` 再設 `handler`。
 public final class RelayNotEnabledReporter: Sendable {
     private let handlerBox = Mutex<(@MainActor @Sendable () -> Void)?>(nil)

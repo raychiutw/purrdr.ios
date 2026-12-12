@@ -61,7 +61,7 @@ Contact: lean.lean@gmail.com
 | 上架版沒有訂閱與主機同步 | `PlusAvailability.assemble`;`scripts/plus-enabled.sh Release` 印 `NO` |
 | 刪除會員在帳號頁最下面 | `MemberView`(`member.delete`) |
 | CDN 只有 HTML 預覽引用時 | `HTMLPreviewPolicy.allowedHosts` |
-| 中繼模式只有營運者開通的會員看得到(審查員看不到);內容端對端加密、中繼只經手密文;中繼資料如實揭露 | `RelayModeAvailability`(`GET /v1/members/me` 的 `relayMode`);purrdr.server ADR-0019;`privacy-labels.md`「中繼模式更新」 |
+| 中繼模式只有已綁定自己 Cloudflare 帳號的會員看得到(審查員預設看不到);內容端對端加密、中繼只經手密文;中繼資料如實揭露 | `MemberModel.relayModeAvailable`(`GET /v1/members/me/relay-binding`);purrdr.server ADR-0021;`privacy-labels.md`「中繼模式更新」 |
 
 ## 送審前的前提(否則審查會卡在登入或訂閱)
 

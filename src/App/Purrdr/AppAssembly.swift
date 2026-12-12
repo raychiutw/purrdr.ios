@@ -66,14 +66,17 @@ enum AppAssembly {
         push.launchGate = launchGate
         if let sender = environment.push.testSender { push.testNotifications = sender }
 
-        // 「中繼模式」入口(#1045):只有登入且營運者已開通的會員看得到;未登入、未開通、還沒確認都沒有任何中繼入口。
+        // 「中繼模式」入口(#1045):只有登入且已綁定 Cloudflare 帳號的會員看得到;未登入、未綁定、綁定還沒讀到都沒有任何中繼入口。
         let hosts = HostsModel(environment.makeHosts(push), relayAvailability: { member.relayModeAvailable })
         hosts.relayMember = {
             if case .signedIn(let signedIn) = member.phase { return signedIn }
             return nil
         }
-        // 登入後立刻重連(#1208):中繼主機沒登入時連不上,登入後不必重開 app。
-        member.onSignedIn = { hosts.agentList.retryNow() }
+        // 登入後立刻重連(#1208):中繼主機沒登入時連不上,登入後不必重開 app;同時讀綁定,中繼模式選項才出得來。
+        member.onSignedIn = {
+            hosts.agentList.retryNow()
+            if case .signedIn(let signedIn) = member.phase { Task { await member.relayBinding?.load(for: signedIn) } }
+        }
         if environment.startsInDemoMode { hosts.enterDemoMode() }
         environment.relayNotEnabled.handler = { member.reportRelayNotEnabled() }
         hosts.haptics = SystemHaptics()

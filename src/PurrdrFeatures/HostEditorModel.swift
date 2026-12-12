@@ -165,7 +165,7 @@ public final class HostEditorModel {
     /// 在已存主機上新增一組連線方式。
     public var isAddingConnection: Bool { if case .add? = connectionTarget { true } else { false } }
 
-    /// 會員有開通中繼模式(#979):才列出「中繼模式」。未登入、未開通都不列。
+    /// 會員已綁定 Cloudflare 帳號(#979):才列出「中繼模式」。未登入、未綁定都不列。
     public var relayAvailable = false
 
     /// 已存主機改用中繼模式的啟用流程(#1045);沒有中繼執行設定的組合(UI 測試、沒登入後台)是 `nil`。

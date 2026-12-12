@@ -127,7 +127,7 @@ enum ProductionEnvironment {
                             // 中繼模式(#1047):用會員工作階段領憑證,中繼服務網址由後台隨憑證下發(production 與 stage 各自的值,app 不內建)。
                             relay: RelayRuntime(
                                 session: session, deviceID: { try KeychainPushDeviceID().load() },
-                                // 後台說會員沒開通:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
+                                // 後台說不能用中繼:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
                                 onNotEnabled: relayNotEnabled.report,
                                 // 啟用已存主機的中繼模式時,主機服務用它向後台領中繼憑證(#1045)。
                                 hostTicketURL: BackendConfiguration.backend.baseURL.appending(path: "v1/relay/host-ticket"),

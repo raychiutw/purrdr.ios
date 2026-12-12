@@ -9,7 +9,7 @@ import Testing
 @Suite("純中繼配對:連線端")
 struct RelayPairingClientTests {
     private static let keyHash = String(repeating: "ab", count: 32)
-    private static let member = Member(id: "m1", identities: [], relayMode: true)
+    private static let member = Member(id: "m1", identities: [])
 
     private func invitation(for relay: FakePairingRelay, fingerprint: String? = nil) throws -> RelayPairingInvitation {
         let pinned = fingerprint ?? RelayPairingInvitation.fingerprint(ofHostPublicKey: relay.hostPublicKey)
@@ -168,10 +168,10 @@ struct RelayPairingClientTests {
         #expect(relay.log.connections == 0)
     }
 
-    @Test("會員沒有開通中繼模式(或沒登入):不能純中繼配對,不領憑證")
-    func relayModeRequired() async throws {
+    @Test("沒登入:不能純中繼配對,不領憑證")
+    func signInRequired() async throws {
         let relay = FakePairingRelay(script: .statuses([]))
-        for member in [Member(id: "m1", identities: [], relayMode: false), nil] {
+        for member in [Member?.none] {
             let tickets = FakePairingTickets()
             await #expect(throws: RelayPairingError.relayNotEnabled) {
                 _ = try await collect(
