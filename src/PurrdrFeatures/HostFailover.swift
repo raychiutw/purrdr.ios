@@ -11,7 +11,7 @@ public struct HostFailoverStatus: Equatable, Sendable {
     public var isFailedOver: Bool
     /// 使用者自己指定了非第一組(「已改用 X」,不是備援)。
     public var isManualChoice: Bool
-    /// 被跳過的組與原因(中繼額度用完或裝置已滿、主機身分不符)。
+    /// 被跳過的組與原因(中繼裝置已滿或沒綁定、主機身分不符)。
     public var skipped: [ConnectionID: ConnectionFailoverEngine.SkipReason]
     /// 還沒有記下主機身分、無從比對,所以暫時不換路。
     public var waitsForIdentity: Bool
@@ -107,7 +107,7 @@ enum FailoverClassifier {
             default: return .connectFailed
             }
         case let error as RelayConnectionError:
-            if error.isLimit { return .relayLimit(retryAfter: now.addingTimeInterval(error.retryDelay(now: now))) }
+            if error.isLimit { return .relayLimit(retryAfter: now.addingTimeInterval(error.retryDelay)) }
             return error.requiresAppUpdate ? nil : .connectFailed
         case let error as SSHConnectionError:
             switch error {

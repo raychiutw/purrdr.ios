@@ -284,9 +284,9 @@ struct RelayResumableSessionTests {
         #expect(await rig.sleeper.requested.count == RelayResumableSession.maximumReconnectAttempts - 1)
     }
 
-    @Test("額度用完、沒開通、配對失效、裝置已滿、握手被拒、4429:不重試,錯誤原樣交給上層", arguments: [
-        RelayConnectionError.quotaExhausted, .notEnabled, .pairingInvalid, .deviceLimit, .handshakeFailed,
-        .unsupportedSuite, .unsupportedResumeVersion, .closed(code: 4429),
+    @Test("沒綁定、配對失效、裝置已滿、握手被拒:不重試,錯誤原樣交給上層", arguments: [
+        RelayConnectionError.notBound, .pairingInvalid, .deviceLimit, .handshakeFailed,
+        .unsupportedSuite, .unsupportedResumeVersion,
     ])
     func fatalErrorsAreNotRetried(error: RelayConnectionError) async throws {
         let rig = try await makeRig()
@@ -352,15 +352,15 @@ struct RelayResumableSessionTests {
         try await waitUntil { rig.network.host.delivered == ["m1"] }
     }
 
-    @Test("中繼的明確結束(額度用完 4429)不重連,原樣交給上層")
+    @Test("中繼的明確結束(被取代 4000)不重連,原樣交給上層")
     func explicitCloseIsNotRecycled() async throws {
         let rig = try await makeRig()
         defer { Task { await rig.stop() } }
 
-        rig.network.drop(code: 4429)
+        rig.network.drop(code: 4000)
 
         try await waitUntil { await rig.reader.closedCode != nil }
-        #expect(await rig.reader.closedCode == .some(4429))
+        #expect(await rig.reader.closedCode == .some(4000))
         #expect(rig.network.connections == 1)
     }
 

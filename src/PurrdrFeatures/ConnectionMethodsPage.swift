@@ -143,7 +143,7 @@ struct ConnectionMethodsPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("When on, Purrdr tries your connection methods in order, starting from the top, each time it has to reconnect. It never switches while a connection is working. This setting stays on this device.")
                 if rows.contains(where: { $0.method == .relay }) {
-                    Text("Relay Mode counts toward your daily message limit. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time.")
+                    Text("Relay Mode uses your Cloudflare account’s free quota. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time.")
                 }
             }
         }

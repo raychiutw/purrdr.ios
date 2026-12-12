@@ -48,16 +48,10 @@ public struct RelayAddress: Sendable, Hashable, Codable {
     }
 }
 
-/// 「中繼模式」這個連線方式要不要出現(#979):只看會員有沒有被營運者開通(`GET /v1/members/me` 的 `relayMode`)。
-/// 未登入、未開通、舊後台(沒有這個欄位)一律看不到。已存的中繼主機不受影響(畫面仍照主機的連線方式顯示)。
+/// 「中繼模式」這個連線方式要不要出現(#979):會員已綁定自己的 Cloudflare 帳號才看得到(`MemberModel.relayModeAvailable`,purrdr.server#95)。
+/// 已存的中繼主機不受影響(畫面仍照主機的連線方式顯示)。
 public enum RelayModeAvailability {
-    public static func isAvailable(for member: Member?) -> Bool { member?.relayMode == true }
-
-    /// 新增與編輯主機可選的連線方式(依畫面順序):中繼模式只在開通時加在最後。
-    public static func selectableMethods(for member: Member?) -> [HostConfiguration.ConnectionMethod] {
-        selectableMethods(relayAvailable: isAvailable(for: member))
-    }
-
+    /// 新增與編輯主機可選的連線方式(依畫面順序):中繼模式只在已綁定時加在最後。
     public static func selectableMethods(relayAvailable: Bool) -> [HostConfiguration.ConnectionMethod] {
         [.tailscaleSSH, .openSSH, .https] + (relayAvailable ? [.relay] : [])
     }
@@ -66,12 +60,17 @@ public enum RelayModeAvailability {
 /// 後台發的中繼憑證加上這個環境的中繼服務網址(#1047,purrdr.server#87)。
 public struct RelayTicketGrant: Sendable, Equatable {
     public let ticket: String
-    /// 後台下發的 `relayUrl`;`nil` 代表後台沒給或不合規格(後台尚未開通中繼網址)。
+    /// 後台下發的 `relayUrl`;`nil` 代表後台沒給或不合規格(後台沒有這位會員的中繼網址)。
     public let relayURL: URL?
+    /// 後台標註會員的中繼版本低於最低版本(purrdr.server#100);憑證照發,欄位缺席就是不需要。
+    public let updateRequired: Bool
+    public let minRelayVersion: String?
 
-    public init(ticket: String, relayURL: URL?) {
+    public init(ticket: String, relayURL: URL?, updateRequired: Bool = false, minRelayVersion: String? = nil) {
         self.ticket = ticket
         self.relayURL = relayURL
+        self.updateRequired = updateRequired
+        self.minRelayVersion = minRelayVersion
     }
 }
 
@@ -93,6 +92,6 @@ public enum RelayURL {
 
 /// 中繼服務的網址還拿不到(#1047):連線端不猜網址,明確失敗;畫面文字由上層決定。
 public enum RelayEndpointError: Error, Equatable, Sendable {
-    /// 後台沒下發 `relayUrl`(舊後台,或營運者還沒開通中繼網址)。
+    /// 後台沒下發 `relayUrl`(舊後台,或會員還沒綁定中繼)。
     case notProvisioned
 }

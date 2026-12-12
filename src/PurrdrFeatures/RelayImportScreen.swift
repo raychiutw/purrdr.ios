@@ -4,7 +4,7 @@ import PurrdrHTTPS
 import SwiftUI
 
 /// 帶中繼欄位的配對 QR code(#1045):入口可用就直接進中繼配對(掃一次、連線中、等核准、完成);
-/// 不可用(沒登入、沒開通)就說明原因,給一個下一步——不靜默落到 HTTPS 頁、不消耗配對碼。
+/// 不可用(沒登入、沒綁定)就說明原因,給一個下一步——不靜默落到 HTTPS 頁、不消耗配對碼。
 struct RelayImportScreen: View {
     let decision: RelayImportDecision
     let make: () -> RelayPairingModel?

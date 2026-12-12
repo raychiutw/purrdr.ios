@@ -10,7 +10,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
         String(String(describing: self).prefix { $0 != "(" })
     }
 
-    case notEnabled
+    case notBound
     case signedOut
     case readOnlyDevice
     case hostNeedsUpdate
@@ -26,7 +26,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
         if let error = error as? RelayEnrollmentError, error == .hostLacksRelay {
             self = .hostNeedsUpdate
         } else if let error = error as? RelayConnectionError {
-            self = error == .notEnabled ? .notEnabled : .somethingWentWrong
+            self = error == .notBound ? .notBound : .somethingWentWrong
         } else if let error = error as? HostServiceError {
             self = Self.problem(for: error)
         } else if let error = error as? BackendError {
@@ -51,7 +51,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
     private static func problem(for error: BackendError) -> RelayActivationProblem {
         switch error {
         case .signedOut: return .signedOut
-        case .backend(_, let code, _): return code == "relay_not_enabled" ? .notEnabled : .somethingWentWrong
+        case .backend(_, let code, _): return code == "relay_not_bound" ? .notBound : .somethingWentWrong
         case .unreachable: return .notReady
         default: return .somethingWentWrong
         }
@@ -59,7 +59,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
 
     public var headline: String {
         switch self {
-        case .notEnabled: return String(localized: "Relay Mode isn’t turned on for your account")
+        case .notBound: return String(localized: "Relay Mode needs your Cloudflare account")
         case .signedOut: return String(localized: "Sign in to Purrdr first")
         case .readOnlyDevice: return String(localized: "This device can only look")
         case .hostNeedsUpdate: return String(localized: "The host needs an update first")
@@ -74,7 +74,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
 
     public var steps: [String] {
         switch self {
-        case .notEnabled:
+        case .notBound:
             return [String(localized: "Keep using your current connection.")]
         case .signedOut:
             return [String(localized: "Open Settings, sign in to your account, then try again.")]
@@ -106,7 +106,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
     /// 再按一次有機會成功。
     public var canRetry: Bool {
         switch self {
-        case .notEnabled, .signedOut, .readOnlyDevice, .hostNeedsUpdate, .hostNeedsPairing: return false
+        case .notBound, .signedOut, .readOnlyDevice, .hostNeedsUpdate, .hostNeedsPairing: return false
         case .hostOffline, .notReady, .saveFailed, .relayUnreachable, .somethingWentWrong: return true
         }
     }
@@ -182,7 +182,7 @@ public final class RelayActivationModel {
         self.discard = discard
     }
 
-    /// 這個選項要不要顯示:只有開通中繼模式的會員看得到;已經是中繼主機的不需要再啟用。
+    /// 這個選項要不要顯示:只有已綁定 Cloudflare 帳號的會員看得到;已經是中繼主機的不需要再啟用。
     public var isOffered: Bool { isAvailable() && host.connectionMethod != .relay }
 
     /// 主要按鈕能不能按。
@@ -205,8 +205,8 @@ public final class RelayActivationModel {
     public func activate(name: String) async {
         guard canActivate else { return }
         guard isAvailable() else {
-            record("activation_blocked", reason: RelayActivationProblem.notEnabled.recordCode)
-            phase = .problem(.notEnabled)
+            record("activation_blocked", reason: RelayActivationProblem.notBound.recordCode)
+            phase = .problem(.notBound)
             return
         }
         let started = ContinuousClock.now

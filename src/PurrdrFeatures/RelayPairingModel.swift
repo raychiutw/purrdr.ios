@@ -63,7 +63,7 @@ public final class RelayPairingModel {
         return false
     }
 
-    /// 這個入口要不要顯示:只有開通中繼模式的會員看得到(#1045)。
+    /// 這個入口要不要顯示:只有已綁定 Cloudflare 帳號的會員看得到(#1045)。
     public var isOffered: Bool { isAvailable() }
 
     // MARK: - 入口
@@ -116,7 +116,7 @@ public final class RelayPairingModel {
     /// 跑完一次配對。
     public func run(_ invitation: RelayPairingInvitation) async {
         guard isAvailable() else {
-            phase = .problem(.notEnabled)
+            phase = .problem(.notBound)
             return
         }
         guard let relay = invitation.relay else {

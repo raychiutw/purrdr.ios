@@ -9,7 +9,7 @@ import Testing
 @MainActor
 @Suite("中繼模式:沒登入")
 struct RelaySignedOutTests {
-    static let member = Member(id: "m1", identities: [], relayMode: true)
+    static let member = Member(id: "m1", identities: [])
 
     @Test("只有中繼主機沒登入才要求登入;其他連線方式、已登入、還在確認登入狀態都不擋")
     func requirementRule() {

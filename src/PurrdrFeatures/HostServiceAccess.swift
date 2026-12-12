@@ -91,8 +91,10 @@ public struct RelayRuntime: Sendable {
     public var session: MemberSession
     public var deviceID: @Sendable () throws -> PushDeviceID
     public var connecting: any RelayWireConnecting
-    /// 後台說會員沒開通中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
-    public var onNotEnabled: (@Sendable () -> Void)?
+    /// 後台說會員還沒綁定中繼時呼叫(組合根據此隱藏中繼模式選項並重讀綁定)。
+    public var onNotBound: (@Sendable () -> Void)?
+    /// 領憑證時後台標註中繼版本過舊(purrdr.ios#1312);組合根據此提示並在有權杖時自動更新。
+    public var onUpdateRequired: (@Sendable () -> Void)?
     /// 後台 `POST /v1/relay/host-ticket` 的完整網址(依環境);啟用已存主機的中繼模式時交給主機服務(#1045)。沒給就不能啟用。
     public var hostTicketURL: URL?
     /// 中繼模式的診斷出口(#1211):連線、握手、接回、憑證、啟用各階段;`nil` 時不記。
@@ -101,14 +103,16 @@ public struct RelayRuntime: Sendable {
     public init(
         session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
         connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
-        onNotEnabled: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil, diagnostics: DiagnosticEvents? = nil
+        onNotBound: (@Sendable () -> Void)? = nil, onUpdateRequired: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil,
+        diagnostics: DiagnosticEvents? = nil
     ) {
+        self.onUpdateRequired = onUpdateRequired
         self.diagnostics = diagnostics
         self.hostTicketURL = hostTicketURL
         self.session = session
         self.deviceID = deviceID
         self.connecting = connecting
-        self.onNotEnabled = onNotEnabled
+        self.onNotBound = onNotBound
     }
 
     /// 給 `HostServiceAccess(makeRelayConnection:)`:`HTTPSHostConnection` 加上中繼傳輸(同一份主機服務協定)。
@@ -133,15 +137,18 @@ extension RelayRuntime {
         on connection: HTTPSHostConnection, name: String?, diagnostics: RelayDiagnosticsContext? = nil
     ) async throws -> RelayAddress {
         let runtime = self
-        let enrollment = RelayEnrollment(host: HostServiceRelayInstaller(connection: connection), backend: session, diagnostics: diagnostics)
+        let enrollment = RelayEnrollment(
+            host: HostServiceRelayInstaller(connection: connection, onUpdateRequired: runtime.onUpdateRequired), backend: session,
+            diagnostics: diagnostics)
         return try await enrollment.enroll(name: name) { keyHash in
             // 中繼服務網址由後台隨憑證下發:雜湊註冊後才領得到。
             guard let hostTicket = runtime.hostTicketURL else { throw RelayEndpointError.notProvisioned }
             let grant = try await MemberRelayTickets(
-                session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
+                session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotBound: runtime.onNotBound,
+                onUpdateRequired: runtime.onUpdateRequired,
                 diagnostics: diagnostics
             ).ticket()
-            // 後台還沒下發中繼網址就是還沒開通:先擋下,不把配對裝到主機上。
+            // 後台還沒下發中繼網址就是沒有可用的中繼:先擋下,不把配對裝到主機上。
             guard grant.relayURL != nil else { throw RelayEndpointError.notProvisioned }
             return RelayEndpoints(hostTicket: hostTicket)
         }
@@ -171,20 +178,20 @@ private struct NoRelayHost: RelayHostInstalling {
     func install(key: String, endpoints: RelayEndpoints) async throws {}
 }
 
-/// 「會員沒開通中繼模式」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
+/// 「會員還沒綁定中繼」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
 /// `ProductionEnvironment` 建連線時還沒有 `MemberModel`,所以先給這個轉接盒,`AppAssembly` 再設 `handler`。
-public final class RelayNotEnabledReporter: Sendable {
+public final class RelayNotBoundReporter: Sendable {
     private let handlerBox = Mutex<(@MainActor @Sendable () -> Void)?>(nil)
 
     public init() {}
 
-    /// 在主執行緒執行的處理(例如 `member.reportRelayNotEnabled()`)。
+    /// 在主執行緒執行的處理(例如 `member.reportRelayNotBound()`)。
     public var handler: (@MainActor @Sendable () -> Void)? {
         get { handlerBox.withLock { $0 } }
         set { handlerBox.withLock { $0 = newValue } }
     }
 
-    /// 給 `RelayRuntime(onNotEnabled:)`:可從任何執行緒呼叫,處理丟到主執行緒。
+    /// 給 `RelayRuntime(onNotBound:)`:可從任何執行緒呼叫,處理丟到主執行緒。
     public var report: @Sendable () -> Void {
         { [self] in
             let handler = handler
@@ -201,7 +208,8 @@ private struct DeferredRelayTickets: RelayTicketProviding {
 
     func ticket() async throws -> RelayTicketGrant {
         try await MemberRelayTickets(
-            session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
+            session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotBound: runtime.onNotBound,
+                onUpdateRequired: runtime.onUpdateRequired,
             diagnostics: diagnostics
         ).ticket()
     }

@@ -33,25 +33,40 @@ enum ProductionEnvironment {
         // 通知與主機同步的本機狀態依會員分區(#405);升級時清掉舊的全域狀態(沒綁會員,登入後依會員重新整理)。
         let partition = MemberPartition()
         MemberLocalState.removeLegacyGlobalState()
+        // 這支裝置在後台的 id(推播裝置 id,Keychain);讀不到是 `nil`。
+        let currentBackendDeviceID: @Sendable () -> String? = { (try? KeychainPushDeviceID().load())?.backendValue }
         let session = MemberSession(
             transport: URLSessionBackendTransport(baseURL: BackendConfiguration.baseURL), tokenStore: KeychainTokenStore(),
-            deviceID: {
-                // 登入時帶這支裝置的 id(與推播共用,Keychain);讀不到時不帶,照常登入。
-                guard let id = try? KeychainPushDeviceID().load() else { return nil }
-                return id.backendValue
-            },
+            // 登入時帶這支裝置的 id(與推播共用,Keychain);讀不到時不帶,照常登入。
+            deviceID: currentBackendDeviceID,
             diagnostics: MemberLog.events(diagnosticEvents),
             // 後台 `createMember: false`(purrdr.server#34 已上線):登入頁查無會員不新建,改問要不要加入(#434、#453)。
             supportsSignInOnly: true)
         // 舊版把「已進入範例主機」記在這裡;Demo 模式不持久化(#741),清掉殘留。
         UserDefaults.standard.removeObject(forKey: "demoHostEnabled")
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-        let relayNotEnabled = RelayNotEnabledReporter()
+        let relayNotBound = RelayNotBoundReporter()
+        // 中繼服務清單(#1311、#1329):權杖存 Keychain、清單存本機,都依 Cloudflare 帳號區分,與會員無關;不呼叫後台。
+        // `BACKEND_URL` 是目前打包的中繼程式要求的變數,中繼改成不需要後台後由同步的產物決定。
+        let relayServices = UserDefaultsRelayServiceStore()
+        let relayTokens = KeychainRelayTokenStore()
+        let relayBinding = RelayBindingModel(
+            services: relayServices, tokens: relayTokens, transport: URLSessionCloudflareTransport(),
+            artifact: RelayBundledArtifact.load(), variables: ["BACKEND_URL": BackendConfiguration.baseURL.absoluteString])
+        relayBinding.load()
+        // 權杖到期提醒(#1313、#1329):與清單共用權杖庫,每天最多查一次 Cloudflare,只在存有該權杖的手機提醒。
+        let relayTokenExpiry = RelayTokenExpiryModel(
+            monitor: RelayTokenExpiryMonitor(
+                transport: URLSessionCloudflareTransport(), services: relayServices, tokens: relayTokens,
+                log: UserDefaultsRelayTokenCheckLog(), scheduler: SystemRelayExpiryNotifier()))
+        relayBinding.onServicesChanged = { await relayTokenExpiry.refresh() }
         return LaunchEnvironment(
             disablesAnimations: false,
             chatSeenStore: UserDefaultsChatSeenStore(),
             memberSession: session,
-            relayNotEnabled: relayNotEnabled,
+            relayBinding: relayBinding,
+            relayTokenExpiry: relayTokenExpiry,
+            relayNotBound: relayNotBound,
             partition: partition,
             deviceOwner: SystemDeviceOwnerAuthenticator(),
             // StoreKit:在 Xcode 執行時,scheme 指定的 StoreKit 設定檔(src/App/Purrdr.storekit)提供商品,不連 App Store。
@@ -109,8 +124,8 @@ enum ProductionEnvironment {
                             // 中繼模式(#1047):用會員工作階段領憑證,中繼服務網址由後台隨憑證下發(production 與 stage 各自的值,app 不內建)。
                             relay: RelayRuntime(
                                 session: session, deviceID: { try KeychainPushDeviceID().load() },
-                                // 後台說會員沒開通:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
-                                onNotEnabled: relayNotEnabled.report,
+                                // 後台說不能用中繼:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
+                                onNotBound: relayNotBound.report,
                                 // 啟用已存主機的中繼模式時,主機服務用它向後台領中繼憑證(#1045)。
                                 hostTicketURL: BackendConfiguration.backend.baseURL.appending(path: "v1/relay/host-ticket"),
                                 diagnostics: diagnosticEvents)),

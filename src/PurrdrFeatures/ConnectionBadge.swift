@@ -67,7 +67,7 @@ package struct ConnectionBadge: Equatable, Sendable {
                 symbol = icon
                 if method == .relay {
                     text = String(localized: "Relay Mode · Uses Quota")
-                    voiceOver = String(localized: "Connected through Relay Mode, uses your relay quota")
+                    voiceOver = String(localized: "Connected through Relay Mode, uses your Cloudflare free quota")
                 } else {
                     text = name
                     voiceOver = String(localized: "Connected through \(name)")

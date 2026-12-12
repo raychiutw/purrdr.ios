@@ -232,11 +232,10 @@ struct RelayPairingModelTests {
         }
     }
 
-    @Test("連線錯誤:裝置已滿、額度用完、主機不在線、握手失敗各有說明")
+    @Test("連線錯誤:裝置已滿、主機不在線、握手失敗各有說明")
     func connectionErrors() async throws {
         let cases: [(any Error, RelayPairingProblem)] = [
             (RelayConnectionError.deviceLimit, .deviceLimit),
-            (RelayConnectionError.quotaExhausted, .quotaExhausted),
             (HostServiceError.unreachable, .hostOffline),
             (RelayPairingError.hostFingerprintMismatch, .wrongHost),
         ]
@@ -259,7 +258,7 @@ struct RelayPairingModelTests {
         #expect(!model.isOffered)
         await model.run(try Self.invitation())
 
-        #expect(model.phase == .problem(.notEnabled))
+        #expect(model.phase == .problem(.notBound))
         #expect(pairing.invitations.isEmpty)
     }
 

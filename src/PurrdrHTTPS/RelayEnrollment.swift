@@ -141,20 +141,23 @@ public struct MemberRelayTickets: RelayTicketProviding {
     private let session: MemberSession
     private let keyHash: String
     private let deviceID: PushDeviceID
-    private let onNotEnabled: (@Sendable () -> Void)?
+    private let onNotBound: (@Sendable () -> Void)?
+    private let onUpdateRequired: (@Sendable () -> Void)?
     private let diagnostics: RelayDiagnosticsContext?
 
-    /// - Parameter onNotEnabled: 後台說這位會員沒有開通中繼模式時呼叫(上層據此隱藏中繼模式選項,#980)。
+    /// - Parameter onNotBound: 後台說這位會員還沒綁定中繼時呼叫(上層據此隱藏中繼模式選項並重讀綁定)。
+    /// - Parameter onUpdateRequired: 憑證回應標註會員的中繼版本過舊時呼叫(上層據此提示或自動更新,purrdr.ios#1312)。
     /// - Parameter diagnostics: 領憑證的開始、成功、失敗(HTTP 狀態碼與固定原因代碼,#1211);沒給就不記。
     public init(
-        session: MemberSession, keyHash: String, deviceID: PushDeviceID, onNotEnabled: (@Sendable () -> Void)? = nil,
-        diagnostics: RelayDiagnosticsContext? = nil
+        session: MemberSession, keyHash: String, deviceID: PushDeviceID, onNotBound: (@Sendable () -> Void)? = nil,
+        onUpdateRequired: (@Sendable () -> Void)? = nil, diagnostics: RelayDiagnosticsContext? = nil
     ) {
+        self.onUpdateRequired = onUpdateRequired
         self.diagnostics = diagnostics
         self.session = session
         self.keyHash = keyHash
         self.deviceID = deviceID
-        self.onNotEnabled = onNotEnabled
+        self.onNotBound = onNotBound
     }
 
     public func ticket() async throws -> RelayTicketGrant {
@@ -176,7 +179,9 @@ public struct MemberRelayTickets: RelayTicketProviding {
 
     private func fetchTicket() async throws -> RelayTicketGrant {
         do {
-            return try await session.relayTicket(keyHash: keyHash, deviceID: deviceID)
+            let grant = try await session.relayTicket(keyHash: keyHash, deviceID: deviceID)
+            if grant.updateRequired { onUpdateRequired?() }
+            return grant
         } catch let BackendError.backend(status, code, message) {
             // 後台的 HTTP 狀態碼與錯誤碼(只收已知的中繼錯誤碼,其他一律 `other`;不記訊息原文)。
             diagnostics?.emit(RelayDiagnosticEvent(
@@ -184,18 +189,17 @@ public struct MemberRelayTickets: RelayTicketProviding {
                 reason: RelayDiagnosticsContext.backendCode(of: BackendError.backend(status: status, code: code, message: message)),
                 fields: ["status": status]))
             switch code {
-            case "relay_quota_exhausted": throw RelayConnectionError.quotaExhausted
             case "relay_device_limit": throw RelayConnectionError.deviceLimit
-            case "relay_not_enabled":
-                onNotEnabled?()
-                throw RelayConnectionError.notEnabled
+            case "relay_not_bound":
+                onNotBound?()
+                throw RelayConnectionError.notBound
             case "relay_pairing_invalid": throw RelayConnectionError.pairingInvalid
             default: throw HostServiceError.unreachable
             }
         } catch is CancellationError {
             throw CancellationError()
         } catch BackendError.signedOut {
-            // 沒登入或登入失效不是「沒開通」:原樣交給上層(不通知隱藏中繼模式)。
+            // 沒登入或登入失效不是「沒綁定」:原樣交給上層(不通知隱藏中繼模式)。
             throw BackendError.signedOut
         } catch {
             throw HostServiceError.unreachable
@@ -211,8 +215,13 @@ extension MemberSession: RelayPairingRegistering {
 /// 主機服務這一端的真實實作:經現有的主機連線送 `relay.status`／`relay.install`(主機服務 0.58.0 起)。
 public struct HostServiceRelayInstaller: RelayHostInstalling {
     let connection: HTTPSHostConnection
+    /// 主機標註中繼需要更新時通知(與後台標註同樣處理,purrdr.ios#1312)。
+    let onUpdateRequired: (@Sendable () -> Void)?
 
-    public init(connection: HTTPSHostConnection) { self.connection = connection }
+    public init(connection: HTTPSHostConnection, onUpdateRequired: (@Sendable () -> Void)? = nil) {
+        self.connection = connection
+        self.onUpdateRequired = onUpdateRequired
+    }
 
     public func hostNoisePublicKey() async throws -> Data {
         let welcome = try await connection.hostServiceInfo()
@@ -222,14 +231,19 @@ public struct HostServiceRelayInstaller: RelayHostInstalling {
         return key
     }
 
-    public func installedKeyHash() async throws -> String? {
+    public func installedKeyHash() async throws -> String? { try await status().keyHash }
+
+    /// 讀主機的中繼狀態(`relay.status`);主機標註需要更新時同時通知 `onUpdateRequired`。
+    public func status() async throws -> HostRelayStatus {
         let connection = connection
         let reply = try await connection.withDeadline(HostCommandDeadline.standard) {
             try await connection.sendKeepingErrors { .relayStatus(.init(requestId: $0)) }
         }
         if case .errorMessage(let error) = reply { throw HTTPSHostConnection.error(for: error) }
         guard case .relayStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        return result.keyHash
+        let status = HostRelayStatus(result)
+        if status.updateRequired { onUpdateRequired?() }
+        return status
     }
 
     public func install(key: String, endpoints: RelayEndpoints) async throws {

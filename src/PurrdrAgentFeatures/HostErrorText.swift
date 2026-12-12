@@ -106,14 +106,6 @@ package enum HostErrorText {
     }
 
     package static func relayGuidance(_ error: RelayConnectionError) -> RelayGuidance {
-        if error.isQuotaExhausted {
-            return RelayGuidance(
-                concernsHost: false, headline: String(localized: "Relay Mode is paused for today"),
-                steps: [
-                    String(localized: "It comes back at 0:00 UTC."),
-                    String(localized: "To connect now, open Settings > Hosts, pick this host, and choose another way to connect."),
-                ])
-        }
         switch error {
         case .deviceLimit:
             return RelayGuidance(
@@ -122,9 +114,9 @@ package enum HostErrorText {
                     String(localized: "Disconnect Purrdr on another device, then try again."),
                     String(localized: "Or open Settings > Hosts, pick this host, and choose another way to connect."),
                 ])
-        case .notEnabled:
+        case .notBound:
             return RelayGuidance(
-                concernsHost: false, headline: String(localized: "Relay Mode isn’t turned on for your account"),
+                concernsHost: false, headline: String(localized: "Relay Mode needs your Cloudflare account"),
                 steps: [String(localized: "Open Settings > Hosts, pick this host, and choose another way to connect.")])
         case .pairingInvalid:
             return RelayGuidance(
@@ -146,7 +138,7 @@ package enum HostErrorText {
                     String(localized: "Try again."),
                     String(localized: "If it keeps failing, open this host in Settings, remove it, then add it again."),
                 ])
-        case .quotaExhausted, .closed:
+        case .closed:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Can’t connect to the relay service"),
                 steps: [

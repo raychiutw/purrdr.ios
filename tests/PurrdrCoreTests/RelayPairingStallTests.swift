@@ -8,7 +8,7 @@ import Testing
 @Suite("純中繼配對:逾時與取消不等卡住的 receive", .timeLimit(.minutes(1)))
 struct RelayPairingStallTests {
     private static let keyHash = String(repeating: "ab", count: 32)
-    private static let member = Member(id: "m1", identities: [], relayMode: true)
+    private static let member = Member(id: "m1", identities: [])
 
     /// 前 `passing` 次 receive 轉給真的假中繼,之後的 receive 卡住、不理會取消,只有 `close()` 才返回(像真的 WebSocket)。
     final class StallingWire: RelayWireSession, Sendable {

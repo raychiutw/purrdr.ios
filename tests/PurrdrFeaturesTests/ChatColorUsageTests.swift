@@ -39,10 +39,10 @@ struct ChatColorUsageTests {
         #expect(found.isEmpty, "指令名稱與輸入框元素改用主色 tint:\n\(SourceScan.report(found))")
     }
 
-    /// 錯誤圖示只在 `ErrorLabel`、subagent 狀態圖示(只有圖示、念狀態名)、用量條的偏高警示三角(#389,不是錯誤,依級距上色)與終端機狀態列摘要的警告三角(#931,Claude Code 狀態列的警告,不是 app 的錯誤)。
+    /// 錯誤圖示只在 `ErrorLabel`、subagent 狀態圖示(只有圖示、念狀態名)、用量條的偏高警示三角(#389,不是錯誤,依級距上色)與終端機狀態列摘要的警告三角(#931,Claude Code 狀態列的警告,不是 app 的錯誤)與中繼區塊的權杖到期、需要更新提醒(橙色警示,不是錯誤,不該記成錯誤顯示)。
     @Test("錯誤訊息不自組 Label,一律用 ErrorLabel")
     func errorsUseErrorLabel() {
-        let allowed: Set<String> = ["ErrorLabel.swift", "DelegationViews.swift", "TerminalStatusBarView.swift"]
+        let allowed: Set<String> = ["ErrorLabel.swift", "DelegationViews.swift", "TerminalStatusBarView.swift", "RelayBindingSection.swift"]
         let found = SourceScan.find([#""exclamationmark.triangle.fill""#], in: Self.features(), excluding: allowed)
         #expect(found.isEmpty, "改用 ErrorLabel:\n\(SourceScan.report(found))")
     }

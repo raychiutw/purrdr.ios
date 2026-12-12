@@ -2,9 +2,9 @@ import Foundation
 import PurrdrFeatures
 import Testing
 
-/// 中繼連線發現會員沒開通時(#980、#1047):訊號從背景執行緒丟到主執行緒的處理(組合根接到 `member.reportRelayNotEnabled()`)。
-@Suite("中繼模式:未開通訊號")
-struct RelayNotEnabledReporterTests {
+/// 中繼連線發現會員沒綁定時(#980、#1047):訊號從背景執行緒丟到主執行緒的處理(組合根接到 `member.reportRelayNotBound()`)。
+@Suite("中繼模式:未綁定訊號")
+struct RelayNotBoundReporterTests {
     @MainActor
     final class Counter {
         var count = 0
@@ -13,7 +13,7 @@ struct RelayNotEnabledReporterTests {
     @Test("report 會在主執行緒呼叫接上的處理")
     @MainActor
     func reportReachesTheMainActorHandler() async {
-        let reporter = RelayNotEnabledReporter()
+        let reporter = RelayNotBoundReporter()
         let counter = Counter()
         reporter.handler = { counter.count += 1 }
 
@@ -26,6 +26,6 @@ struct RelayNotEnabledReporterTests {
 
     @Test("還沒接上處理時 report 不做事、不當掉")
     func reportWithoutHandlerIsHarmless() {
-        RelayNotEnabledReporter().report()
+        RelayNotBoundReporter().report()
     }
 }

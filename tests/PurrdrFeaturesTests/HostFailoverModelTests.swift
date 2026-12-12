@@ -163,7 +163,7 @@ struct HostFailoverModelTests {
         send(.connectingStuck, to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[2].id)
 
-        send(.failed(RelayConnectionError.quotaExhausted), to: host, in: model)
+        send(.failed(RelayConnectionError.deviceLimit), to: host, in: model)
 
         let status = model.failoverStatus(of: host.id)
         #expect(status?.activeID == host.connections[0].id)
@@ -381,7 +381,7 @@ struct HostFailoverModelTests {
         let (relayModel, _) = makeModel(relayHost)
         send(.connectingStuck, to: relayHost, in: relayModel)
         send(.connectingStuck, to: relayHost, in: relayModel)   // 到中繼
-        send(.failed(RelayConnectionError.quotaExhausted), to: relayHost, in: relayModel)   // 中繼被跳過,回第一組
+        send(.failed(RelayConnectionError.deviceLimit), to: relayHost, in: relayModel)   // 中繼被跳過,回第一組
         let relayStatus = relayModel.failoverStatus(of: relayHost.id)
         #expect(relayStatus?.skipped[relayHost.connections[2].id] == .relayLimit)
         #expect(relayStatus?.triedCount == 3)

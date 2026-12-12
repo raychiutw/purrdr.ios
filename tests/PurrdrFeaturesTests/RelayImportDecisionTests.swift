@@ -30,11 +30,11 @@ struct RelayImportDecisionTests {
     }
 
     @Test("帶中繼欄位但帳號沒開通:說明原因,引導改用 HTTPS 或 SSH")
-    func notEnabledIsBlocked() {
+    func notBoundIsBlocked() {
         let decision = RelayImportDecision.decide(link: Self.relayLink, isSignedIn: true, relayAvailable: false)
 
-        #expect(decision == .blocked(.notEnabled))
-        #expect(RelayPairingProblem.notEnabled.suggestsOtherMethods)
+        #expect(decision == .blocked(.notBound))
+        #expect(RelayPairingProblem.notBound.suggestsOtherMethods)
     }
 
     @Test("沒有中繼欄位(或不是配對連結):維持原本的 HTTPS 配對")
@@ -61,11 +61,11 @@ struct RelayImportDecisionTests {
         #expect(hosts.screens.relayImportDecision(for: Self.plainLink) == .notRelay)
     }
 
-    @Test("已登入且開通:主機清單的判斷是直接配對")
+    @Test("已登入且已綁定:主機清單的判斷是直接配對")
     func hostsModelWithMember() {
         let hosts = HostsModel(
             store: MemoryHostStore(), demoChannel: InertHostChannel(), relayAvailability: { true }, makeChannel: ChannelFactory().make)
-        hosts.relayMember = { Member(id: "m1", identities: [], relayMode: true) }
+        hosts.relayMember = { Member(id: "m1", identities: []) }
 
         guard case .pair = hosts.screens.relayImportDecision(for: Self.relayLink) else {
             Issue.record("應該直接中繼配對")
