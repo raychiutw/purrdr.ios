@@ -1304,6 +1304,30 @@ public final class HostsModel {
         return (model, { [weak self] in self?.enabledAgents(on: host) ?? [] })
     }
 
+    /// 改用中繼(#1331)讀 `relay.access` 的讀取器;沒有主機服務連線時 `nil`。
+    func relayAccessReader(for id: UUID) -> HostServiceRelayStatusReader? {
+        member(for: .host(id)).relayAccessReader()
+    }
+
+    /// 改用中繼(#1331):存下新的 app 金鑰、把目前連線的裝置權杖複製給中繼那一組(目的地已有權杖不蓋掉,所以不必重新核准),
+    /// 存主機後切過去。金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
+    func applyRelaySwitch(_ updated: HostConfiguration, connection: ConnectionID, appKey: String, previous: HostConfiguration) throws {
+        let access = hostService
+        let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
+        try access.relayAppKeys.setAppKey(appKey, for: updated.id)
+        var copiedToken = false
+        do {
+            copiedToken = try access.tokens.copyDeviceToken(
+                from: (previous.id, previous.currentConnectionID), to: (updated.id, connection))
+            try store.save(updated)
+        } catch {
+            if copiedToken { try? access.tokens.setDeviceToken(nil, for: updated.id, connection: connection) }
+            try? access.relayAppKeys.setAppKey(previousAppKey, for: updated.id)
+            throw error
+        }
+        didSave(updated, selectingHost: false)
+    }
+
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
         connections.ssh.hostServiceInstaller(for: configuration)
     }

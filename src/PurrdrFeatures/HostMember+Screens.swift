@@ -158,6 +158,11 @@ extension HostMember {
             youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow, codexLauncher: launcher)
     }
 
+    /// 改用中繼時讀 `relay.access` 的讀取器(#1331):走現有的 HTTPS／SSH 橋接連線(**不走中繼連線**);沒有主機服務連線(UI 測試的替身)時沒有。
+    package func relayAccessReader() -> HostServiceRelayStatusReader? {
+        capabilities.hostServiceConnection.value.map { HostServiceRelayStatusReader(connection: $0) }
+    }
+
     /// 這台主機的 Agent 整合 model(#828):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。
     package func agentIntegrationModel() -> AgentIntegrationModel? {
         if let agentIntegration { return agentIntegration }

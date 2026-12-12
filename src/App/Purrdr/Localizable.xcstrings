@@ -25467,6 +25467,94 @@
           }
         }
       }
+    },
+    "Use Relay Mode…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用中繼模式⋯"
+          }
+        }
+      }
+    },
+    "Purrdr then switches this host to Relay Mode for you. You don’t need to scan anything." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著 Purrdr 會替你把這台主機切換成中繼模式，不需要掃描任何東西。"
+          }
+        }
+      }
+    },
+    "Relay Mode is on. Purrdr now reaches this host through your relay. Your other connection methods are still saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式已開啟。Purrdr 現在經你的中繼服務連到這台主機，其他連線方式仍保留。"
+          }
+        }
+      }
+    },
+    "Checking your host…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查你的主機⋯"
+          }
+        }
+      }
+    },
+    "Your host isn’t set up yet. Run the command on your host and paste the setup code, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機還沒設定好。請在主機上執行指令並貼上設定碼，再試一次。"
+          }
+        }
+      }
+    },
+    "Your host was set up with a different setup code. Paste the code shown here, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機設定的是另一組設定碼。請貼上這裡顯示的設定碼，再試一次。"
+          }
+        }
+      }
+    },
+    "Purrdr couldn’t save the change, so nothing was switched. Choose a relay and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法儲存這項變更，所以沒有切換。請重新選擇中繼服務再試一次。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t switch this host automatically. On your host, run this command, then scan the QR code it shows:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法自動切換這台主機。請在主機上執行這個指令，再掃描它顯示的 QR code："
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

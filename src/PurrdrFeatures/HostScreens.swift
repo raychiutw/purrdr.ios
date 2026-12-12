@@ -154,6 +154,23 @@ public struct HostScreens {
         return RelaySetupModel(binding: binding, pairing: pairing)
     }
 
+    /// 既有主機改用中繼(#1331):設定碼引導同第一台主機,確認後讀 `relay.access` 切換,連不上或不支援就掃 QR 重新配對。
+    /// 這台主機目前已用中繼、或沒有配對入口與中繼服務清單(Demo、測試)時 `nil`,不顯示入口。
+    public func makeRelaySwitch(for host: HostConfiguration) -> RelaySwitchModel? {
+        guard RelaySwitchModel.canSwitch(host), let setup = makeRelaySetup() else { return nil }
+        let hosts = hosts
+        let hostID = host.id
+        return RelaySwitchModel(
+            host: host, setup: setup,
+            readAccess: {
+                guard let reader = hosts.relayAccessReader(for: hostID) else { throw RelayEnrollmentError.hostLacksRelay }
+                return try await reader.access()
+            },
+            apply: { updated, connection, appKey in
+                try hosts.applyRelaySwitch(updated, connection: connection, appKey: appKey, previous: host)
+            })
+    }
+
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
     public func makeImportGuide(_ url: URL) throws -> AddHostGuideModel {
         let guide = try AddHostGuideModel(

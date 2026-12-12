@@ -47,6 +47,46 @@ struct HostServiceRelayUpdateRequiredTests {
     }
 }
 
+/// 既有主機改用中繼(purrdr.ios#1331、purrdr.host#334):`relay.access` 讀這台裝置的房間資訊與新的 app 金鑰。
+@Suite("中繼模式:relay.access 讀取", .timeLimit(.minutes(1)))
+struct HostServiceRelayAccessTests {
+    private static let identityKey = Curve25519.Signing.PrivateKey()
+    private static let grantedReply =
+        #"{"type":"relay.access.result","paired":true,"relay_url":"https://purrdr-relay.example.workers.dev","room_id":"ef56","app_key":"ab12"}"#
+
+    private static func reader(features: [String], accessReply: String?) -> (HostServiceRelayStatusReader, RelayStatusSocket) {
+        let socket = RelayStatusSocket(reply: "{}", accessReply: accessReply, features: features, identityKey: identityKey)
+        let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
+        return (HostServiceRelayStatusReader(connection: connection), socket)
+    }
+
+    @Test("主機宣告 relay_access 且設了中繼:回房間資訊、新的 app 金鑰,與經驗證的主機公鑰")
+    func readsTheGrant() async throws {
+        let (reader, socket) = Self.reader(features: ["relay_mode", "relay_access"], accessReply: Self.grantedReply)
+
+        let reading = try await reader.access()
+
+        #expect(reading == .granted(RelayAccessGrant(
+            relayURL: "https://purrdr-relay.example.workers.dev", roomID: "ef56", appKey: "ab12", hostPublicKey: String(repeating: "cd", count: 32))))
+        #expect(socket.messages(ofType: "relay.access").count == 1)
+    }
+
+    @Test("主機沒設中繼:paired 為 false,回 notConfigured")
+    func notConfigured() async throws {
+        let (reader, _) = Self.reader(features: ["relay_mode", "relay_access"], accessReply: #"{"type":"relay.access.result","paired":false}"#)
+
+        #expect(try await reader.access() == .notConfigured)
+    }
+
+    @Test("主機沒宣告 relay_access:不送請求(送了會換掉金鑰),丟 hostLacksRelay")
+    func unsupportedHostIsNeverAsked() async throws {
+        let (reader, socket) = Self.reader(features: ["relay_mode"], accessReply: Self.grantedReply)
+
+        await #expect(throws: RelayEnrollmentError.hostLacksRelay) { try await reader.access() }
+        #expect(socket.messages(ofType: "relay.access").isEmpty)
+    }
+}
+
 private final class RelayStatusSocket: HostServiceTransport, WebSocketSession {
     private let reply: String
     private let identityKey: Curve25519.Signing.PrivateKey?
@@ -56,9 +96,17 @@ private final class RelayStatusSocket: HostServiceTransport, WebSocketSession {
 
     private let statusReply: String?
 
-    init(reply: String, statusReply: String? = nil, identityKey: Curve25519.Signing.PrivateKey? = nil) {
+    private let accessReply: String?
+    private let features: [String]
+
+    init(
+        reply: String, statusReply: String? = nil, accessReply: String? = nil, features: [String] = ["relay_mode"],
+        identityKey: Curve25519.Signing.PrivateKey? = nil
+    ) {
         self.reply = reply
         self.statusReply = statusReply
+        self.accessReply = accessReply
+        self.features = features
         self.identityKey = identityKey
     }
 
@@ -94,12 +142,15 @@ private final class RelayStatusSocket: HostServiceTransport, WebSocketSession {
             out = [
                 "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.24.0",
                 "herdr": ["version": "0.9.5", "protocol": 22, "capabilities": [String]()] as [String: Any], "read_only": false,
-                "features": ["relay_mode"],
+                "features": features,
             ]
             if let identity = try identity(challenge: message["challenge"] as? String ?? "") { out["host_identity"] = identity }
         } else if type == "relay.status" {
             out = ["type": "relay.status.result", "paired": false, "state": "not_configured", "apps": 0]
             if let statusReply, let object = try JSONSerialization.jsonObject(with: Data(statusReply.utf8)) as? [String: Any] { out = object }
+        } else if type == "relay.access" {
+            guard let accessReply, let object = try JSONSerialization.jsonObject(with: Data(accessReply.utf8)) as? [String: Any] else { return }
+            out = object
         } else {
             guard type == "relay.install",
                   let object = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] else { return }
