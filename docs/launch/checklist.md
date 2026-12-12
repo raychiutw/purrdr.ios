@@ -58,7 +58,7 @@
 
 | # | 步驟 | 誰做 | 狀態 |
 |---|---|---|---|
-| 2B.1 | 遞增 `MARKETING_VERSION`(8 處)並在 `CHANGELOG.md` 寫 `## <版本號>` 段落,PR 合併進 `master` | 本 repo(發版 PR) | 每次 |
+| 2B.1 | 遞增 `MARKETING_VERSION`(12 處(含 Beta 設定))並在 `CHANGELOG.md` 寫 `## <版本號>` 段落,PR 合併進 `master` | 本 repo(發版 PR) | 每次 |
 | 2B.2 | **使用者下令**後觸發 `testflight-production.yml`。它先跑 `scripts/production-preflight.sh`(Release 是 production、版本號一致、CHANGELOG 有該版段落、GitHub Release `v<版號>` 尚未存在),再 archive | 使用者 | 每次 |
 | 2B.3 | archive 後 `scripts/scan-archive-for-stage.sh` 確認環境是 production、整個 app 不含 stage 網址;失敗就停,不匯出、不上傳(修好再重新觸發,**不要重跑同一次 run**,見下方 build 號) | CI | 每次 |
 | 2B.4 | 上傳成功後 `github-release` job 以 CHANGELOG 該段建立 GitHub Release `v<版號>` | CI | 每次 |
