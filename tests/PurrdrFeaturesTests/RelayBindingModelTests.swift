@@ -345,6 +345,126 @@ struct RelayBindingModelTests {
         #expect(await backend.readCount == readsAfterFirst + 1)
     }
 
+    // MARK: - 只往新版更新與需要更新(#1312)
+
+    static let relayHost = "https://purrdr-relay.mysub.workers.dev"
+
+    /// 已部署 `deployed` 版中繼的回應表(Worker 存在、`/version` 回 `deployed`)。
+    static func routes(deployed: String) -> [String: RelayDeployResponse] {
+        var table = routes()
+        table["GET \(base)/workers/scripts"] = ok(#"[{"id":"purrdr-relay"}]"#)
+        table["GET \(relayHost)/version"] = RelayDeployResponse(status: 200, body: Data(#"{"version":"\#(deployed)"}"#.utf8))
+        return table
+    }
+
+    static func deployedBinding(version: String, updateRequired: Bool) -> RelayBinding {
+        RelayBinding(
+            accountID: accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: version, updatedDeviceID: "device-9",
+            updateRequired: updateRequired, minRelayVersion: updateRequired ? "1.1.0" : nil)
+    }
+
+    func updateModel(
+        deployed: String, updateRequired: Bool, token: String? = "cf-secret"
+    ) throws -> (RelayBindingModel, FakeBinding, FakeRoutes) {
+        let tokens = InMemoryRelayTokenStore()
+        if let token { try tokens.setToken(token, memberID: "member-a") }
+        let made = makeModel(
+            Self.routes(deployed: deployed), backend: FakeBinding(binding: Self.deployedBinding(version: deployed, updateRequired: updateRequired)),
+            tokens: tokens)
+        return (made.0, made.1, made.3)
+    }
+
+    @Test("回前景:有權杖、打包版比已部署的新:自動更新中繼,後台改記新版")
+    func foregroundUpdatesToNewerBundle() async throws {
+        let (model, backend, transport) = try updateModel(deployed: "1.0.0", updateRequired: true)
+        await model.load(for: Self.memberA)
+        await model.refreshOnForeground(for: Self.memberA)
+
+        #expect(await transport.requests.contains { $0.method == "PUT" })
+        #expect(await backend.currentBinding?.relayVersion == "1.1.0")
+        #expect(model.phase == .done(.deployed))
+        #expect(model.needsAppUpdate == false)
+    }
+
+    @Test("後台沒標註需要更新、但打包版較新:有權杖也自動更新")
+    func foregroundUpdatesWithoutServerFlag() async throws {
+        let (model, backend, transport) = try updateModel(deployed: "1.0.0", updateRequired: false)
+        await model.load(for: Self.memberA)
+        await model.refreshOnForeground(for: Self.memberA)
+
+        #expect(await transport.requests.contains { $0.method == "PUT" })
+        #expect(await backend.currentBinding?.relayVersion == "1.1.0")
+    }
+
+    @Test("已部署的版本相同或比打包版新:不自動更新;需要更新時改提示更新 App")
+    func foregroundNeverGoesBackwards() async throws {
+        let (sameModel, _, sameTransport) = try updateModel(deployed: "1.1.0", updateRequired: false)
+        await sameModel.load(for: Self.memberA)
+        await sameModel.refreshOnForeground(for: Self.memberA)
+        #expect(await sameTransport.requests.isEmpty)
+        #expect(sameModel.needsAppUpdate == false)
+
+        let (newerModel, newerBackend, newerTransport) = try updateModel(deployed: "1.2.0", updateRequired: true)
+        await newerModel.load(for: Self.memberA)
+        await newerModel.refreshOnForeground(for: Self.memberA)
+        #expect(await newerTransport.requests.isEmpty)
+        #expect(await newerBackend.currentBinding?.relayVersion == "1.2.0")
+        #expect(newerModel.needsAppUpdate)
+    }
+
+    @Test("沒有權杖的手機:不連 Cloudflare;後台標註需要更新時不是「要更新 App」,而是請貼上權杖")
+    func noTokenDoesNotAutoUpdate() async throws {
+        let (model, _, transport) = try updateModel(deployed: "1.0.0", updateRequired: true, token: nil)
+        await model.load(for: Self.memberA)
+        await model.refreshOnForeground(for: Self.memberA)
+
+        #expect(await transport.requests.isEmpty)
+        #expect(model.binding?.updateRequired == true)
+        #expect(model.needsAppUpdate == false)
+    }
+
+    @Test("使用者正在輸入別的權杖:不拿它自動更新")
+    func typedTokenIsNotUsedForAutoUpdate() async throws {
+        let (model, _, transport) = try updateModel(deployed: "1.0.0", updateRequired: true)
+        await model.load(for: Self.memberA)
+        model.tokenInput = "half-typed"
+        await model.refreshOnForeground(for: Self.memberA)
+
+        #expect(await transport.requests.isEmpty)
+    }
+
+    @Test("領憑證時後台標註需要更新:有權杖且打包版較新就自動更新")
+    func ticketSignalTriggersUpdate() async throws {
+        let (model, backend, transport) = try updateModel(deployed: "1.0.0", updateRequired: false)
+        await model.load(for: Self.memberA)
+        await model.noteTicketUpdateRequired(for: Self.memberA)
+
+        #expect(await transport.requests.contains { $0.method == "PUT" })
+        #expect(await backend.currentBinding?.relayVersion == "1.1.0")
+        #expect(model.needsAppUpdate == false)
+    }
+
+    @Test("領憑證時後台標註需要更新、但打包版沒有比較新:顯示需要更新 App,不部署")
+    func ticketSignalWithoutNewerBundleNeedsAppUpdate() async throws {
+        let (model, _, transport) = try updateModel(deployed: "1.1.0", updateRequired: false)
+        await model.load(for: Self.memberA)
+        #expect(model.needsAppUpdate == false)
+        await model.noteTicketUpdateRequired(for: Self.memberA)
+
+        #expect(await transport.requests.isEmpty)
+        #expect(model.needsAppUpdate)
+    }
+
+    @Test("換登入其他會員:清掉上一位會員的需要更新標註")
+    func ticketSignalIsPerMember() async throws {
+        let (model, _, _) = try updateModel(deployed: "1.1.0", updateRequired: false)
+        await model.load(for: Self.memberA)
+        await model.noteTicketUpdateRequired(for: Self.memberA)
+        #expect(model.needsAppUpdate)
+        await model.load(for: Self.memberB)
+        #expect(model.needsAppUpdate == false)
+    }
+
     @Test("登出:刪掉該會員在這支手機的權杖,不動其他會員的")
     func signOutDeletesThisMembersToken() async throws {
         let (model, _, tokens, _) = await boundModel()

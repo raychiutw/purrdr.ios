@@ -296,6 +296,41 @@ struct RelayDeployerTests {
     func malformedManifest() {
         #expect(throws: RelayArtifactError.malformedManifest) { try RelayArtifact(manifestData: Data("nope".utf8), module: Data()) }
     }
+
+    // MARK: - 只往新版更新與需要更新(#1312)
+
+    @Test("自動更新規則:打包版比已部署的新才更新,相同或較舊都不更新")
+    func autoUpdateOnlyForwards() {
+        #expect(RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: "1.2.0", deployedVersion: "1.1.0"))
+        #expect(RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: "1.10.0", deployedVersion: "1.9.0"))
+        #expect(RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: "1.1.0", deployedVersion: "1.1.0") == false)
+        #expect(RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: "1.1.0", deployedVersion: "1.2.0") == false)
+    }
+
+    @Test("自動更新規則:已部署的版本看不懂時,打包版看得懂就更新;打包版看不懂不動")
+    func autoUpdateWithUnparsableVersions() {
+        #expect(RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: "1.1.0", deployedVersion: "weird"))
+        #expect(RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: "weird", deployedVersion: "1.1.0") == false)
+    }
+
+    @Test("需要更新但打包版沒有比已部署的新:要使用者更新 App,不是自動更新")
+    func needsAppUpdateWhenBundleIsNotNewer() {
+        #expect(RelayUpdatePolicy.needsAppUpdate(bundledVersion: "1.1.0", deployedVersion: "1.1.0", updateRequired: true))
+        #expect(RelayUpdatePolicy.needsAppUpdate(bundledVersion: "1.1.0", deployedVersion: "1.2.0", updateRequired: true))
+        #expect(RelayUpdatePolicy.needsAppUpdate(bundledVersion: "1.2.0", deployedVersion: "1.1.0", updateRequired: true) == false)
+        #expect(RelayUpdatePolicy.needsAppUpdate(bundledVersion: "1.1.0", deployedVersion: "1.1.0", updateRequired: false) == false)
+    }
+
+    @Test("已部署的版本是預發行版:打包的正式版視為較新,會更新")
+    func prereleaseDeployedIsOlderThanRelease() async throws {
+        var routes = Self.happyRoutes()
+        routes["GET \(Self.base)/workers/scripts"] = Self.scriptsWithRelay
+        routes["GET \(Self.relayVersionURL)"] = Self.version("1.1.0-beta.1")
+        let (deployer, cloudflare, _) = try makeDeployer(routes)
+        let deployment = try await deployer.deploy(token: "tok")
+        #expect(deployment.outcome == .deployed)
+        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+    }
 }
 
 /// 以 `method url` 查表回應的假 Cloudflare;查不到的請求視為連不上。

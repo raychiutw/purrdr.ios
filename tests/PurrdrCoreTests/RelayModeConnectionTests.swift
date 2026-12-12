@@ -73,6 +73,22 @@ struct RelayModeConnectionTests {
         }
     }
 
+    @Test("領憑證:後台標註需要更新時帶出 updateRequired 與最低版本;沒標註(欄位缺席)就是不需要")
+    func ticketCarriesUpdateRequired() async throws {
+        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
+        let flagged = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z","updateRequired":true,"minRelayVersion":"1.2.0"}"#
+        let flaggedGrant = try await session(FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, flagged)]))
+            .relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
+        #expect(flaggedGrant.updateRequired)
+        #expect(flaggedGrant.minRelayVersion == "1.2.0")
+
+        let plain = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z"}"#
+        let plainGrant = try await session(FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, plain)]))
+            .relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
+        #expect(plainGrant.updateRequired == false)
+        #expect(plainGrant.minRelayVersion == nil)
+    }
+
     @Test("領憑證:relayUrl 不合規格(不是 wss、帶路徑、query、fragment、帳密、空字串、null、不是字串)一律當作沒有")
     func invalidRelayURLIsTreatedAsMissing() async throws {
         let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))

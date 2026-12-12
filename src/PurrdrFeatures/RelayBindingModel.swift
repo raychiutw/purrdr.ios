@@ -123,6 +123,8 @@ public final class RelayBindingModel {
     public var deleteWorkerOnUnbind = true
     /// 回前景時發現後台已沒有綁定(別支手機解綁了),已自動刪掉這支手機的權杖。
     public private(set) var unboundElsewhere = false
+    /// 領中繼憑證時後台標註需要更新(purrdr.server#100):綁定狀態還沒重讀到之前也先提示;更新成功或換會員就清掉。
+    public private(set) var ticketReportedUpdateRequired = false
 
     /// 解綁成功後呼叫(清掉到期通知,#1313)。
     public var onUnbound: (@MainActor () async -> Void)?
@@ -176,6 +178,13 @@ public final class RelayBindingModel {
         return RelayUnbinder.canDeleteWorker(hasToken: hasStoredToken, binding: binding)
     }
 
+    /// 需要更新、但這版 App 的打包中繼沒有比已部署的新:要先更新 App(有權杖且打包版較新時,回前景會自動更新,不算在內)。
+    public var needsAppUpdate: Bool {
+        guard let binding, binding.updateRequired || ticketReportedUpdateRequired else { return false }
+        guard let artifact else { return true }
+        return RelayUpdatePolicy.needsAppUpdate(bundledVersion: artifact.version, deployedVersion: binding.relayVersion, updateRequired: true)
+    }
+
     private var trimmedInput: String { tokenInput.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// 進帳號頁、下拉重新整理與會員改變時呼叫:換了會員(含登出)先清掉畫面狀態,再讀後台的綁定。
@@ -190,6 +199,7 @@ public final class RelayBindingModel {
             tokenInput = ""
             switchedFromAccountID = nil
             unboundElsewhere = false
+            ticketReportedUpdateRequired = false
             deleteWorkerOnUnbind = true
             lastForegroundRead = nil
         }
@@ -207,6 +217,27 @@ public final class RelayBindingModel {
         if let lastForegroundRead, now().timeIntervalSince(lastForegroundRead) < Self.foregroundRefreshInterval { return }
         lastForegroundRead = now()
         await load(for: member)
+        await updateIfBundleIsNewer()
+    }
+
+    /// 領中繼憑證時後台標註需要更新(`RelayTicketGrant.updateRequired`):記下來讓畫面提示,有權杖就趁機更新(沿用回前景的一分鐘間隔)。
+    public func noteTicketUpdateRequired(for member: Member?) async {
+        guard let member else { return }
+        if member.id != memberID { await load(for: member) }
+        ticketReportedUpdateRequired = true
+        await refreshOnForeground(for: member)
+    }
+
+    /// 有權杖、沒有進行中或待使用者回答的操作、也沒有半途輸入的權杖,而且打包版比已部署的新才更新;從不往舊版或同版部署。
+    private func updateIfBundleIsNewer() async {
+        guard hasStoredToken, trimmedInput.isEmpty, let artifact, let deployed = binding?.relayVersion else { return }
+        let mayRun: Bool = switch phase {
+        case .idle, .done: true
+        case .problem(let problem): problem.canRetry
+        case .deploying, .chooseAccount, .confirmSwitch, .unbound: false
+        }
+        guard mayRun, RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: artifact.version, deployedVersion: deployed) else { return }
+        await deploy()
     }
 
     /// 提示已讀:收起「別支手機已解綁」的訊息。
@@ -301,6 +332,7 @@ public final class RelayBindingModel {
             tokenInput = ""
             switchedFromAccountID = deployment.previousAccountID
             phase = .done(deployment.outcome)
+            if deployment.outcome == .deployed { ticketReportedUpdateRequired = false }
             await reloadBinding(for: memberID)
         } catch is CancellationError {
             phase = .idle

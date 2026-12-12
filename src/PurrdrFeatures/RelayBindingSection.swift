@@ -38,13 +38,20 @@ struct RelayBindingSection: View {
         }
     }
 
+    /// 有權杖且打包版較新時回前景會自動更新;打包版不比已部署的新要先更新 App;沒有權杖請貼上權杖。
+    private var updateRequiredText: LocalizedStringKey {
+        if model.needsAppUpdate { return "Your relay needs an update. Update Purrdr from the App Store." }
+        if !model.hasStoredToken { return "Your relay needs an update. Paste your Cloudflare token to update it." }
+        return "Your relay needs an update."
+    }
+
     @ViewBuilder
     private var statusRows: some View {
         if let binding = model.binding {
             LabeledContent("Relay version") { Text(verbatim: binding.relayVersion) }
                 .accessibilityIdentifier("account.relayBinding.version")
-            if binding.updateRequired {
-                Label("Your relay needs an update.", systemImage: "exclamationmark.triangle.fill")
+            if binding.updateRequired || model.ticketReportedUpdateRequired {
+                Label(updateRequiredText, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .accessibilityIdentifier("account.relayBinding.updateRequired")
             }
