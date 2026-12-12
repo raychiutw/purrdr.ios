@@ -1,6 +1,94 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Relay Usage Today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日中繼用量"
+          }
+        }
+      }
+    },
+    "The estimate counts only the hosts this device knows about." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "估算只計入這支裝置上的主機；其他裝置的主機若用同一個中繼服務，實際用量會更高。"
+          }
+        }
+      }
+    },
+    "About %@ of about %@ free messages today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天約 %1$@ 則，免費額度約 %2$@ 則"
+          }
+        }
+      }
+    },
+    "Your relay has used %lld%% of Cloudflare’s free daily limit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼已用掉 Cloudflare 免費每日額度的 %lld%%。"
+          }
+        }
+      }
+    },
+    "Your relay has reached Cloudflare’s free daily limit. Connections may fail until it resets at 00:00 UTC." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼已用滿 Cloudflare 的免費每日額度，連線可能失敗，直到 UTC 00:00 重新計算。"
+          }
+        }
+      }
+    },
+    "Messages received" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到的訊息"
+          }
+        }
+      }
+    },
+    "Messages sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出的訊息"
+          }
+        }
+      }
+    },
+    "Apps connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中的 App"
+          }
+        }
+      }
+    },
     "A removed host couldn’t be told to forget this device. You can remove this device from that host yourself." : {
       "extractionState" : "manual",
       "localizations" : {

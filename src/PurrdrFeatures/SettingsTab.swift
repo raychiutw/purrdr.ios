@@ -306,7 +306,7 @@ struct SettingsTab: View {
             case .relayServices:
                 // 中繼服務與登入無關(purrdr.host#329):沒登入也能部署、更新、移除。
                 if let binding = member.relayBinding {
-                    RelayServicesSettingsPage(model: binding, expiry: member.relayTokenExpiry)
+                    RelayServicesSettingsPage(model: binding, expiry: member.relayTokenExpiry, usage: hosts.screens.relayUsage())
                         .task {
                             binding.load()
                             await member.relayTokenExpiry?.refresh()
