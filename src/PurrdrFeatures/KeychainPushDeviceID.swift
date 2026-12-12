@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import Security
+import PurrdrNotificationContent
 
 /// 這支裝置的推播 id 存在 Keychain(只在這支裝置、不進 iCloud 鑰匙圈),重裝 app 仍相同。
 ///
@@ -15,7 +16,7 @@ public struct KeychainPushDeviceID {
     let legacyDefaults: UserDefaults
 
     public init(
-        keychain: any KeychainAPI = SystemKeychain(), service: String = "com.raychiu.purrdr", legacyDefaults: UserDefaults = .standard
+        keychain: any KeychainAPI = SystemKeychain(), service: String = AppIdentity.current.keychainService(), legacyDefaults: UserDefaults = .standard
     ) {
         self.keychain = keychain
         self.service = service

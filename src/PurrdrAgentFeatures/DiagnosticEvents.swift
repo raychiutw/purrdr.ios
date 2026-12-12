@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import Synchronization
 import os
+import PurrdrNotificationContent
 
 // 診斷事件(#688、spec #679):型別化的連線事件,只有兩個出口——
 // 系統 Console(固定文字公開、主機位址與動態內容私密)與可分享的診斷檔(只有類別、代碼、主機匿名序號)。
@@ -281,7 +282,7 @@ public final class DiagnosticEvents: Sendable {
 
     /// 系統 Console(`os.Logger`):固定文字 public,主機位址與動態內容 private。
     public static let systemConsole: @Sendable (DiagnosticEvent) -> Void = { event in
-        let logger = Logger(subsystem: "com.raychiu.purrdr", category: event.consoleCategory)
+        let logger = Logger(subsystem: AppIdentity.current.logSubsystem, category: event.consoleCategory)
         let text = event.consoleFixedText
         let detail = event.consoleDetail ?? ""
         switch event {

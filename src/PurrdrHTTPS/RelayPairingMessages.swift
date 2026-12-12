@@ -1,5 +1,6 @@
 import Crypto
 import Foundation
+import PurrdrNotificationContent
 
 // 純中繼配對的格式(#1044、purrdr.host ADR-0030):QR 連結的中繼欄位,以及握手後的兩種加密訊息——
 // 種類 11 配對請求(app → 主機)與種類 12 配對狀態(主機 → app)。沒有 I/O,位元組與 purrdr.host 的
@@ -21,7 +22,7 @@ public struct RelayPairingInvitation: Equatable, Sendable {
 
     /// 不是 `purrdr://pair` 或缺位址、配對碼時回 `nil`。
     public init?(link: URL) {
-        guard link.scheme?.lowercased() == "purrdr", link.host?.lowercased() == "pair",
+        guard let scheme = link.scheme?.lowercased(), AppIdentity.current.acceptedLinkSchemes.contains(scheme), link.host?.lowercased() == "pair",
               let components = URLComponents(url: link, resolvingAgainstBaseURL: false)
         else { return nil }
         var values: [String: String] = [:]

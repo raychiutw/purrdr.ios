@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrNotificationContent
 
 /// 分享出去的主機設定(QR code 與分享連結的內容)。
 ///
@@ -63,11 +64,11 @@ public enum HostShareLink {
     static let version = 1
 
     /// 分享連結;中繼主機沒有(`nil`)。
-    public static func url(sharing host: HostConfiguration) -> URL? {
-        SharedHost(sharing: host).map { url(for: $0) }
+    public static func url(sharing host: HostConfiguration, scheme: String = AppIdentity.current.urlScheme) -> URL? {
+        SharedHost(sharing: host).map { url(for: $0, scheme: scheme) }
     }
 
-    public static func url(for host: SharedHost) -> URL {
+    public static func url(for host: SharedHost, scheme: String = AppIdentity.current.urlScheme) -> URL {
         let wire = Wire(
             v: version, name: host.name, host: host.endpoint.host, port: host.endpoint.port, user: host.endpoint.username,
             method: host.connectionMethod.rawValue,
@@ -78,14 +79,16 @@ public enum HostShareLink {
         // 只有字串與整數，編碼不會失敗。
         let data = (try? encoder.encode(wire)) ?? Data()
         var components = URLComponents()
-        components.scheme = "purrdr"
+        components.scheme = scheme
         components.host = "host"
         components.queryItems = [URLQueryItem(name: "d", value: base64URL(data))]
         return components.url!
     }
 
-    public static func decode(_ url: URL, policy: HostServiceAddress.Policy = .current) throws -> SharedHost {
-        guard url.scheme?.lowercased() == "purrdr", url.host()?.lowercased() == "host" else { throw HostShareLinkError.notAHostLink }
+    public static func decode(
+        _ url: URL, policy: HostServiceAddress.Policy = .current, acceptedSchemes: [String] = AppIdentity.current.acceptedLinkSchemes
+    ) throws -> SharedHost {
+        guard let scheme = url.scheme?.lowercased(), acceptedSchemes.contains(scheme), url.host()?.lowercased() == "host" else { throw HostShareLinkError.notAHostLink }
         guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "d" })?.value,
               let data = fromBase64URL(value)
         else { throw HostShareLinkError.malformed }

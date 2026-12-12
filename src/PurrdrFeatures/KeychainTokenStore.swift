@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import Security
+import PurrdrNotificationContent
 
 /// 把後台的登入資料存在 Keychain(只在這支裝置、第一次解鎖後可讀，不進 iCloud 鑰匙圈)。#406
 ///
@@ -14,7 +15,7 @@ public struct KeychainTokenStore: TokenStore {
     static let accessAccount = "backend.accessToken"
     static let memberAccount = "backend.member"
 
-    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = "com.raychiu.purrdr") {
+    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = AppIdentity.current.keychainService()) {
         self.keychain = keychain
         self.service = service
     }

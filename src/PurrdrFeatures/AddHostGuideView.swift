@@ -702,7 +702,7 @@ struct AddHostGuideView: View {
                 }
             case .signIn?:
                 Button {
-                    if let url = URL(string: "purrdr://settings") { openURL(url) }
+                    if let url = URL(string: "\(TopNavigationModel.urlScheme)://settings") { openURL(url) }
                 } label: {
                     Label("Want notifications? Sign in", systemImage: "bell.badge")
                         .frame(maxWidth: .infinity, alignment: .leading)

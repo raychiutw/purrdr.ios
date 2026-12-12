@@ -5,6 +5,7 @@ import PurrdrHTTPS
 import PurrdrSSH
 import Security
 import Synchronization
+import PurrdrNotificationContent
 
 /// HTTPS 主機(主機服務，ADR-0010)要用的東西：裝置權杖、連線配對與主機連線的建立方式。
 public struct HostServiceAccess {
@@ -222,7 +223,7 @@ public struct KeychainDeviceTokenStore: DeviceTokenStore {
     private let keychain: any KeychainAPI
     private let service: String
 
-    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = "com.raychiu.purrdr.device-token") {
+    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = AppIdentity.current.keychainService("device-token")) {
         self.keychain = keychain
         self.service = service
     }

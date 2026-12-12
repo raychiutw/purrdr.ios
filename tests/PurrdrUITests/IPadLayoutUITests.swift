@@ -126,7 +126,9 @@ final class IPadLayoutUITests: XCTestCase {
             // (中線剛好在 scroll edge effect 外，排除規則判斷不到)，audit 量到被模糊的那一塊。AX5 只等列出現、
             // 不捲動，稽核的是列表最上面(含大標題)的樣子。
             // AX5 的列表每列很高,w2 的列在第一個畫面外(LazyVStack 沒排出來,不存在於無障礙樹):等第一個工作區的列。
-            let listAnchor = size == nil ? row : app.element("spaces.tab.demo/w1:t1")
+            // 列表現在依狀態排序(需要你、工作中在前),第一個畫面內是哪一列不固定:AX5 只等「任何一列」出現。
+            let listAnchor = size == nil ? row : app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier BEGINSWITH 'spaces.tab.'")).firstMatch
             XCTAssertTrue(size == nil ? app.reveal(row) : listAnchor.waitUntilExists(timeout: 15), "沒有看到 Agent 列表")
             if size == nil {
                 row.tap()

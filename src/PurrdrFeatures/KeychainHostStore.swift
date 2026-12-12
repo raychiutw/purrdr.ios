@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import Security
+import PurrdrNotificationContent
 
 /// Keychain 的 SecItem 介面(Seam 3 平台服務):正式用 `SystemKeychain`,測試用假實作。
 public protocol KeychainAPI: Sendable {
@@ -51,7 +52,7 @@ public final class KeychainHostStore: HostStore {
 
     /// - Parameter diagnostics: 讀不懂的項目記在這裡(不給使用者看)。
     public init(
-        keychain: any KeychainAPI = SystemKeychain(), service: String = "com.raychiu.purrdr.host",
+        keychain: any KeychainAPI = SystemKeychain(), service: String = AppIdentity.current.keychainService("host"),
         diagnostics: DiagnosticLog = .system(category: "hosts")
     ) {
         self.keychain = keychain
