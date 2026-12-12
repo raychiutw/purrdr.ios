@@ -14,13 +14,13 @@ struct RelayBindingModelTests {
     static let memberA = Member(id: "member-a", identities: [])
     static let memberB = Member(id: "member-b", identities: [])
 
-    static func ok(_ result: String) -> RelayDeployResponse {
-        RelayDeployResponse(status: 200, body: Data(#"{"success":true,"errors":[],"result":\#(result)}"#.utf8))
+    static func ok(_ result: String) -> CloudflareResponse {
+        CloudflareResponse(status: 200, body: Data(#"{"success":true,"errors":[],"result":\#(result)}"#.utf8))
     }
 
     static let otherAccountID = "ffffffffffffffffffffffffffffffff"
 
-    static func routes(account: String = accountID) -> [String: RelayDeployResponse] {
+    static func routes(account: String = accountID) -> [String: CloudflareResponse] {
         let base = "\(api)/accounts/\(account)"
         return [
             "GET \(api)/user/tokens/verify": ok(#"{"id":"tok-1","status":"active","expires_on":"2027-01-31T00:00:00Z"}"#),
@@ -43,7 +43,7 @@ struct RelayBindingModelTests {
     }
 
     func makeModel(
-        _ routes: [String: RelayDeployResponse] = routes(), backend: FakeBinding = FakeBinding(), tokens: InMemoryRelayTokenStore = InMemoryRelayTokenStore(),
+        _ routes: [String: CloudflareResponse] = routes(), backend: FakeBinding = FakeBinding(), tokens: InMemoryRelayTokenStore = InMemoryRelayTokenStore(),
         artifact: RelayArtifact? = try? artifact(), now: @escaping @MainActor () -> Date = { Date(timeIntervalSince1970: 1_800_000_000) }
     ) -> (RelayBindingModel, FakeBinding, InMemoryRelayTokenStore, FakeRoutes) {
         let transport = FakeRoutes(routes)
@@ -67,7 +67,7 @@ struct RelayBindingModelTests {
         #expect(model.hasStoredToken)
         #expect(try tokens.token(memberID: "member-a") == "cf-secret")
         #expect(await transport.requests.first?.headers["Authorization"] == "Bearer cf-secret")
-        let upload = try #require(await transport.requests.first { $0.method == "PUT" })
+        let upload = try #require(await transport.requests.first { $0.method == .put })
         #expect(String(decoding: try #require(upload.body), as: UTF8.self).contains(#""text":"https://api.purrdr.test""#))
     }
 
@@ -109,7 +109,7 @@ struct RelayBindingModelTests {
     @Test("權杖被 Cloudflare 拒絕:說明問題、不存權杖")
     func rejectedToken() async throws {
         var routes = Self.routes()
-        routes["GET \(Self.api)/user/tokens/verify"] = RelayDeployResponse(status: 401, body: Data(#"{"success":false,"errors":[{"code":1000,"message":"bad"}]}"#.utf8))
+        routes["GET \(Self.api)/user/tokens/verify"] = CloudflareResponse(status: 401, body: Data(#"{"success":false,"errors":[{"code":1000,"message":"bad"}]}"#.utf8))
         let (model, _, tokens, _) = makeModel(routes)
         await model.load(for: Self.memberA)
         model.tokenInput = "bad"
@@ -179,7 +179,7 @@ struct RelayBindingModelTests {
     // MARK: - 換帳號與解綁(#1314)
 
     /// 已用 A 帳號綁定好、權杖存在這支手機的模型。
-    func boundModel(shared: Bool = false, routes: [String: RelayDeployResponse] = routes()) async -> (RelayBindingModel, FakeBinding, InMemoryRelayTokenStore, FakeRoutes) {
+    func boundModel(shared: Bool = false, routes: [String: CloudflareResponse] = routes()) async -> (RelayBindingModel, FakeBinding, InMemoryRelayTokenStore, FakeRoutes) {
         let made = makeModel(routes)
         await made.0.load(for: Self.memberA)
         made.0.tokenInput = "cf-secret"
@@ -198,7 +198,7 @@ struct RelayBindingModelTests {
         await model.deploy()
 
         #expect(model.phase == .confirmSwitch(accountID: Self.otherAccountID))
-        #expect(await transport.requests.dropFirst(requestsBefore).contains { $0.method == "PUT" || $0.method == "POST" } == false)
+        #expect(await transport.requests.dropFirst(requestsBefore).contains { $0.method == .put || $0.method == .post } == false)
         #expect(await backend.currentBinding?.accountID == Self.accountID)
     }
 
@@ -214,7 +214,7 @@ struct RelayBindingModelTests {
         #expect(model.switchedFromAccountID == Self.accountID)
         #expect(await backend.currentBinding?.accountID == Self.otherAccountID)
         #expect(try tokens.token(memberID: "member-a") == "token-of-other-account")
-        #expect(await transport.requests.contains { $0.method == "DELETE" } == false)
+        #expect(await transport.requests.contains { $0.method == .delete } == false)
     }
 
     @Test("取消換帳號:回到原狀,不存新權杖")
@@ -242,7 +242,7 @@ struct RelayBindingModelTests {
         #expect(model.hasStoredToken == false)
         #expect(try tokens.token(memberID: "member-a") == nil)
         #expect(await backend.currentBinding == nil)
-        #expect(await transport.requests.contains { $0.method == "DELETE" })
+        #expect(await transport.requests.contains { $0.method == .delete })
     }
 
     @Test("解綁成功:立刻通知外部(清掉到期通知);失敗時不通知")
@@ -266,7 +266,7 @@ struct RelayBindingModelTests {
 
         #expect(model.phase == .unbound(workerDeleted: false))
         #expect(try tokens.token(memberID: "member-a") == nil)
-        #expect(await transport.requests.contains { $0.method == "DELETE" } == false)
+        #expect(await transport.requests.contains { $0.method == .delete } == false)
     }
 
     @Test("其他會員也綁在這個帳號:不提供刪除、解綁時不刪 Worker")
@@ -276,7 +276,7 @@ struct RelayBindingModelTests {
         await model.unbind()
 
         #expect(model.phase == .unbound(workerDeleted: false))
-        #expect(await transport.requests.contains { $0.method == "DELETE" } == false)
+        #expect(await transport.requests.contains { $0.method == .delete } == false)
     }
 
     @Test("沒有權杖的手機也能解綁:不提供刪除、不呼叫 Cloudflare,不需要權杖")
@@ -296,7 +296,7 @@ struct RelayBindingModelTests {
     @Test("刪 Worker 失敗:說明問題、仍是綁定狀態、權杖留著,可取消勾選重試")
     func workerDeletionFailureKeepsBinding() async throws {
         var routes = Self.routes()
-        routes["DELETE \(Self.base)/workers/scripts/purrdr-relay?force=true"] = RelayDeployResponse(status: 403, body: Data(#"{"success":false,"errors":[{"code":10000,"message":"no"}]}"#.utf8))
+        routes["DELETE \(Self.base)/workers/scripts/purrdr-relay?force=true"] = CloudflareResponse(status: 403, body: Data(#"{"success":false,"errors":[{"code":10000,"message":"no"}]}"#.utf8))
         let (model, backend, tokens, _) = await boundModel(routes: routes)
         await model.unbind()
 
@@ -396,10 +396,10 @@ struct RelayBindingModelTests {
     static let relayHost = "https://purrdr-relay.mysub.workers.dev"
 
     /// 已部署 `deployed` 版中繼的回應表(Worker 存在、`/version` 回 `deployed`)。
-    static func routes(deployed: String) -> [String: RelayDeployResponse] {
+    static func routes(deployed: String) -> [String: CloudflareResponse] {
         var table = routes()
         table["GET \(base)/workers/scripts"] = ok(#"[{"id":"purrdr-relay"}]"#)
-        table["GET \(relayHost)/version"] = RelayDeployResponse(status: 200, body: Data(#"{"version":"\#(deployed)"}"#.utf8))
+        table["GET \(relayHost)/version"] = CloudflareResponse(status: 200, body: Data(#"{"version":"\#(deployed)"}"#.utf8))
         return table
     }
 
@@ -426,7 +426,7 @@ struct RelayBindingModelTests {
         await model.load(for: Self.memberA)
         await model.refreshOnForeground(for: Self.memberA)
 
-        #expect(await transport.requests.contains { $0.method == "PUT" })
+        #expect(await transport.requests.contains { $0.method == .put })
         #expect(await backend.currentBinding?.relayVersion == "1.1.0")
         #expect(model.phase == .done(.deployed))
         #expect(model.needsAppUpdate == false)
@@ -438,7 +438,7 @@ struct RelayBindingModelTests {
         await model.load(for: Self.memberA)
         await model.refreshOnForeground(for: Self.memberA)
 
-        #expect(await transport.requests.contains { $0.method == "PUT" })
+        #expect(await transport.requests.contains { $0.method == .put })
         #expect(await backend.currentBinding?.relayVersion == "1.1.0")
     }
 
@@ -476,7 +476,7 @@ struct RelayBindingModelTests {
         await model.deploy()
 
         #expect(model.phase == .done(.alreadyCurrent))
-        #expect(await transport.requests.contains { $0.method == "PUT" } == false)
+        #expect(await transport.requests.contains { $0.method == .put } == false)
         #expect(await backend.currentBinding?.updatedDeviceID == "device-9")
     }
 
@@ -510,7 +510,7 @@ struct RelayBindingModelTests {
         await model.load(for: Self.memberA)
         await model.noteTicketUpdateRequired(for: Self.memberA)
 
-        #expect(await transport.requests.contains { $0.method == "PUT" })
+        #expect(await transport.requests.contains { $0.method == .put })
         #expect(await backend.currentBinding?.relayVersion == "1.1.0")
         #expect(model.needsAppUpdate == false)
     }
@@ -552,15 +552,15 @@ final class ClockBox {
     var date = Date(timeIntervalSince1970: 1_800_000_000)
 }
 
-actor FakeRoutes: RelayDeployTransport {
-    private var routes: [String: RelayDeployResponse]
-    private(set) var requests: [RelayDeployRequest] = []
-    init(_ routes: [String: RelayDeployResponse]) { self.routes = routes }
+actor FakeRoutes: CloudflareTransport {
+    private var routes: [String: CloudflareResponse]
+    private(set) var requests: [CloudflareRequest] = []
+    init(_ routes: [String: CloudflareResponse]) { self.routes = routes }
 
     /// 換一組回應表(例如換成另一個 Cloudflare 帳號的)。
-    func replace(_ newRoutes: [String: RelayDeployResponse]) { routes = newRoutes }
+    func replace(_ newRoutes: [String: CloudflareResponse]) { routes = newRoutes }
 
-    func send(_ request: RelayDeployRequest) async throws -> RelayDeployResponse {
+    func send(_ request: CloudflareRequest) async throws -> CloudflareResponse {
         requests.append(request)
         guard let response = routes["\(request.method) \(request.url.absoluteString)"] else { throw URLError(.cannotConnectToHost) }
         return response

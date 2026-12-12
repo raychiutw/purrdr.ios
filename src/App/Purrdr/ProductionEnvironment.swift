@@ -33,13 +33,12 @@ enum ProductionEnvironment {
         // 通知與主機同步的本機狀態依會員分區(#405);升級時清掉舊的全域狀態(沒綁會員,登入後依會員重新整理)。
         let partition = MemberPartition()
         MemberLocalState.removeLegacyGlobalState()
+        // 這支裝置在後台的 id(推播裝置 id,Keychain);讀不到是 `nil`。
+        let currentBackendDeviceID: @Sendable () -> String? = { (try? KeychainPushDeviceID().load())?.backendValue }
         let session = MemberSession(
             transport: URLSessionBackendTransport(baseURL: BackendConfiguration.baseURL), tokenStore: KeychainTokenStore(),
-            deviceID: {
-                // 登入時帶這支裝置的 id(與推播共用,Keychain);讀不到時不帶,照常登入。
-                guard let id = try? KeychainPushDeviceID().load() else { return nil }
-                return id.backendValue
-            },
+            // 登入時帶這支裝置的 id(與推播共用,Keychain);讀不到時不帶,照常登入。
+            deviceID: currentBackendDeviceID,
             diagnostics: MemberLog.events(diagnosticEvents),
             // 後台 `createMember: false`(purrdr.server#34 已上線):登入頁查無會員不新建,改問要不要加入(#434、#453)。
             supportsSignInOnly: true)
@@ -49,20 +48,20 @@ enum ProductionEnvironment {
         let relayNotBound = RelayNotBoundReporter()
         // 中繼綁定(#1311):權杖存 Keychain 依會員區分;裝置 id 是推播裝置 id(與後台的裝置對得上)。
         let relayBinding = RelayBindingModel(
-            backend: session, tokens: KeychainRelayTokenStore(), transport: URLSessionRelayDeployTransport(),
+            backend: session, tokens: KeychainRelayTokenStore(), transport: URLSessionCloudflareTransport(),
             artifact: RelayBundledArtifact.load(), backendURL: BackendConfiguration.baseURL.absoluteString,
-            deviceID: { (try? KeychainPushDeviceID().load())?.backendValue },
+            deviceID: currentBackendDeviceID,
             deviceName: { deviceID in
-                guard let current = (try? KeychainPushDeviceID().load())?.backendValue,
+                guard let current = currentBackendDeviceID(),
                       let devices = try? await session.pushDevices(currentDeviceID: current) else { return nil }
                 return devices.first { $0.id == deviceID }?.name
             })
         // 權杖到期提醒(#1313):與綁定共用權杖庫與裝置 id,每天最多查一次 Cloudflare。
         let relayTokenExpiry = RelayTokenExpiryModel(
             monitor: RelayTokenExpiryMonitor(
-                transport: URLSessionRelayDeployTransport(), backend: session, tokens: KeychainRelayTokenStore(),
+                transport: URLSessionCloudflareTransport(), backend: session, tokens: KeychainRelayTokenStore(),
                 log: UserDefaultsRelayTokenCheckLog(), scheduler: SystemRelayExpiryNotifier()),
-            deviceID: { (try? KeychainPushDeviceID().load())?.backendValue })
+            deviceID: currentBackendDeviceID)
         return LaunchEnvironment(
             disablesAnimations: false,
             chatSeenStore: UserDefaultsChatSeenStore(),

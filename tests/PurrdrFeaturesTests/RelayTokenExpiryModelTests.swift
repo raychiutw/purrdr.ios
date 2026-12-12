@@ -14,15 +14,15 @@ struct RelayTokenExpiryModelTests {
     static let tenDaysLater = now.addingTimeInterval(10 * 86_400)
     static let verifyURL = "https://api.cloudflare.com/client/v4/user/tokens/verify"
 
-    static func verifyResponse(expiresAt: Date?, status: String = "active") -> RelayDeployResponse {
+    static func verifyResponse(expiresAt: Date?, status: String = "active") -> CloudflareResponse {
         let expiry = expiresAt.map { #","expires_on":"\#(ISO8601DateFormatter().string(from: $0))""# } ?? ""
-        return RelayDeployResponse(status: 200, body: Data(#"{"success":true,"errors":[],"result":{"id":"tok-1","status":"\#(status)"\#(expiry)}}"#.utf8))
+        return CloudflareResponse(status: 200, body: Data(#"{"success":true,"errors":[],"result":{"id":"tok-1","status":"\#(status)"\#(expiry)}}"#.utf8))
     }
 
-    static let revoked = RelayDeployResponse(status: 401, body: Data(#"{"success":false,"errors":[{"code":1000,"message":"bad"}]}"#.utf8))
+    static let revoked = CloudflareResponse(status: 401, body: Data(#"{"success":false,"errors":[{"code":1000,"message":"bad"}]}"#.utf8))
 
     func makeModel(
-        transport: any RelayDeployTransport, binding: RelayBinding? = nil, tokenOfMemberA: String? = "cf-secret"
+        transport: any CloudflareTransport, binding: RelayBinding? = nil, tokenOfMemberA: String? = "cf-secret"
     ) throws -> (RelayTokenExpiryModel, ModelExpiryScheduler) {
         let tokens = InMemoryRelayTokenStore()
         if let tokenOfMemberA { try tokens.setToken(tokenOfMemberA, memberID: Self.memberA.id) }
@@ -142,14 +142,14 @@ actor ModelExpiryScheduler: RelayExpiryNotificationScheduling {
 }
 
 /// 第一個請求卡住,直到測試放行(模擬讀取途中使用者換了會員)。
-actor GatedCloudflare: RelayDeployTransport {
-    private let response: RelayDeployResponse
+actor GatedCloudflare: CloudflareTransport {
+    private let response: CloudflareResponse
     private var continuation: CheckedContinuation<Void, Never>?
     private(set) var arrived = false
 
-    init(response: RelayDeployResponse) { self.response = response }
+    init(response: CloudflareResponse) { self.response = response }
 
-    func send(_ request: RelayDeployRequest) async throws -> RelayDeployResponse {
+    func send(_ request: CloudflareRequest) async throws -> CloudflareResponse {
         arrived = true
         await withCheckedContinuation { continuation = $0 }
         return response

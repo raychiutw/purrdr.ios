@@ -79,7 +79,7 @@ enum UITestingEnvironment {
         let session = memberSession(configuration.member, relayBound: configuration.enablesRelayMode)
         let relayBinding = configuration.enablesRelayMode
             ? RelayBindingModel(
-                backend: session, tokens: InMemoryRelayTokenStore(), transport: UITestingRelayDeployTransport(), artifact: nil,
+                backend: session, tokens: InMemoryRelayTokenStore(), transport: UITestingCloudflareTransport(), artifact: nil,
                 backendURL: "https://backend.invalid", deviceID: { UITestingBackendTransport.thisDeviceID })
             : nil
         return LaunchEnvironment(
@@ -331,8 +331,8 @@ enum UITestingEnvironment {
 }
 
 /// UI 測試的 Cloudflare:不連網路,任何請求都失敗。
-private struct UITestingRelayDeployTransport: RelayDeployTransport {
-    func send(_ request: RelayDeployRequest) async throws -> RelayDeployResponse {
+private struct UITestingCloudflareTransport: CloudflareTransport {
+    func send(_ request: CloudflareRequest) async throws -> CloudflareResponse {
         throw URLError(.notConnectedToInternet)
     }
 }

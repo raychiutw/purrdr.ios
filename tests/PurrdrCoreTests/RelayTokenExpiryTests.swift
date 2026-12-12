@@ -81,7 +81,7 @@ struct RelayTokenExpiryTests {
     static let now = taipei(2026, 12, 12, 9)
 
     func makeMonitor(
-        _ routes: [String: RelayDeployResponse], backend: ExpiryFakeBackend = ExpiryFakeBackend(), tokens: [String: String] = ["member-1": "cf-secret"],
+        _ routes: [String: CloudflareResponse], backend: ExpiryFakeBackend = ExpiryFakeBackend(), tokens: [String: String] = ["member-1": "cf-secret"],
         log: InMemoryRelayTokenCheckLog = InMemoryRelayTokenCheckLog(), scheduler: RecordingExpiryScheduler = RecordingExpiryScheduler()
     ) -> (RelayTokenExpiryMonitor, FakeCloudflare, ExpiryFakeBackend, RecordingExpiryScheduler, InMemoryRelayTokenCheckLog) {
         let cloudflare = FakeCloudflare(routes)
@@ -92,9 +92,9 @@ struct RelayTokenExpiryTests {
         return (monitor, cloudflare, backend, scheduler, log)
     }
 
-    static func verified(expiresOn: String?, status: String = "active") -> RelayDeployResponse {
+    static func verified(expiresOn: String?, status: String = "active") -> CloudflareResponse {
         let expires = expiresOn.map { #","expires_on":"\#($0)""# } ?? ""
-        return RelayDeployResponse(status: 200, body: Data(#"{"success":true,"errors":[],"messages":[],"result":{"id":"tok-1","status":"\#(status)"\#(expires)}}"#.utf8))
+        return CloudflareResponse(status: 200, body: Data(#"{"success":true,"errors":[],"messages":[],"result":{"id":"tok-1","status":"\#(status)"\#(expires)}}"#.utf8))
     }
 
     @Test("有權杖:查 tokens/verify、回報後台新的到期日、排通知")

@@ -19,12 +19,12 @@ struct RelayDeployerTests {
         try RelayArtifact(manifestData: Data(manifestJSON.utf8), module: Data("export {};".utf8))
     }
 
-    static func cloudflare(_ result: String) -> RelayDeployResponse {
-        RelayDeployResponse(status: 200, body: Data(#"{"success":true,"errors":[],"messages":[],"result":\#(result)}"#.utf8))
+    static func cloudflare(_ result: String) -> CloudflareResponse {
+        CloudflareResponse(status: 200, body: Data(#"{"success":true,"errors":[],"messages":[],"result":\#(result)}"#.utf8))
     }
 
-    static func failure(_ status: Int, code: Int, message: String = "x") -> RelayDeployResponse {
-        RelayDeployResponse(status: status, body: Data(#"{"success":false,"errors":[{"code":\#(code),"message":"\#(message)"}],"messages":[],"result":null}"#.utf8))
+    static func failure(_ status: Int, code: Int, message: String = "x") -> CloudflareResponse {
+        CloudflareResponse(status: status, body: Data(#"{"success":false,"errors":[{"code":\#(code),"message":"\#(message)"}],"messages":[],"result":null}"#.utf8))
     }
 
     static let verifyActive = cloudflare(#"{"id":"tok-1","status":"active","expires_on":"2027-01-31T00:00:00Z"}"#)
@@ -34,8 +34,8 @@ struct RelayDeployerTests {
     static let scriptsWithRelay = cloudflare(#"[{"id":"other-worker"},{"id":"purrdr-relay"}]"#)
     static let uploaded = cloudflare(#"{"id":"purrdr-relay"}"#)
     static let enabled = cloudflare(#"{"enabled":true,"previews_enabled":false}"#)
-    static func version(_ value: String) -> RelayDeployResponse {
-        RelayDeployResponse(status: 200, body: Data(#"{"version":"\#(value)"}"#.utf8))
+    static func version(_ value: String) -> CloudflareResponse {
+        CloudflareResponse(status: 200, body: Data(#"{"version":"\#(value)"}"#.utf8))
     }
 
     static let api = "https://api.cloudflare.com/client/v4"
@@ -43,7 +43,7 @@ struct RelayDeployerTests {
     static let relayVersionURL = "https://purrdr-relay.mysub.workers.dev/version"
 
     /// 一般首次部署用的回應表(以 `method url` 為鍵)。
-    static func happyRoutes() -> [String: RelayDeployResponse] {
+    static func happyRoutes() -> [String: CloudflareResponse] {
         [
             "GET \(api)/user/tokens/verify": verifyActive,
             "GET \(api)/accounts": accountsOne,
@@ -55,7 +55,7 @@ struct RelayDeployerTests {
     }
 
     func makeDeployer(
-        _ routes: [String: RelayDeployResponse], backend: FakeRelayBackend = FakeRelayBackend(), subdomainName: String = "purrdr-abc123"
+        _ routes: [String: CloudflareResponse], backend: FakeRelayBackend = FakeRelayBackend(), subdomainName: String = "purrdr-abc123"
     ) throws -> (RelayDeployer, FakeCloudflare, FakeRelayBackend) {
         let cloudflare = FakeCloudflare(routes)
         let deployer = RelayDeployer(
@@ -87,7 +87,7 @@ struct RelayDeployerTests {
         ])
         #expect(sent.allSatisfy { $0.headers["Authorization"] == "Bearer cf-secret" })
 
-        let upload = try #require(sent.first { $0.method == "PUT" })
+        let upload = try #require(sent.first { $0.method == .put })
         #expect(upload.headers["Content-Type"] == "multipart/form-data; boundary=BOUNDARY")
         let body = String(decoding: try #require(upload.body), as: UTF8.self)
         #expect(body.contains(#"name="metadata""#))
@@ -116,7 +116,7 @@ struct RelayDeployerTests {
         let deployment = try await deployer.deploy(token: "t")
 
         #expect(deployment.relayURL == "wss://purrdr-relay.purrdr-abc123.workers.dev")
-        let create = try #require(await cloudflare.requests.first { $0.method == "PUT" && $0.url.path.hasSuffix("/workers/subdomain") })
+        let create = try #require(await cloudflare.requests.first { $0.method == .put && $0.url.path.hasSuffix("/workers/subdomain") })
         #expect(String(decoding: try #require(create.body), as: UTF8.self) == #"{"subdomain":"purrdr-abc123"}"#)
     }
 
@@ -129,7 +129,7 @@ struct RelayDeployerTests {
         let deployment = try await deployer.deploy(token: "t")
 
         #expect(deployment.outcome == .deployed)
-        let upload = try #require(await cloudflare.requests.first { $0.method == "PUT" })
+        let upload = try #require(await cloudflare.requests.first { $0.method == .put })
         #expect(!String(decoding: try #require(upload.body), as: UTF8.self).contains("migrations"))
     }
 
@@ -142,7 +142,7 @@ struct RelayDeployerTests {
         let deployment = try await deployer.deploy(token: "t")
 
         #expect(deployment.outcome == .alreadyCurrent)
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" } == false)
+        #expect(await cloudflare.requests.contains { $0.method == .put } == false)
         #expect(await backend.calls.count == 2)
     }
 
@@ -155,14 +155,14 @@ struct RelayDeployerTests {
         let deployment = try await deployer.deploy(token: "t")
 
         #expect(deployment.outcome == .newerDeployed(deployedVersion: "1.2.0"))
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" } == false)
+        #expect(await cloudflare.requests.contains { $0.method == .put } == false)
     }
 
     /// 已綁定中繼、Worker 存在、`/version` 查不到的回應表。
-    static func routesWithUnreachableVersion() -> [String: RelayDeployResponse] {
+    static func routesWithUnreachableVersion() -> [String: CloudflareResponse] {
         var routes = happyRoutes()
         routes["GET \(base)/workers/scripts"] = scriptsWithRelay
-        routes["GET \(relayVersionURL)"] = RelayDeployResponse(status: 404, body: Data())
+        routes["GET \(relayVersionURL)"] = CloudflareResponse(status: 404, body: Data())
         return routes
     }
 
@@ -177,14 +177,14 @@ struct RelayDeployerTests {
     func unknownDeployedVersionIsUploadedOnlyWhenExplicit() async throws {
         let (deployer, cloudflare, _) = try makeDeployer(Self.routesWithUnreachableVersion())
         _ = try await deployer.deploy(token: "t")
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+        #expect(await cloudflare.requests.contains { $0.method == .put })
     }
 
     @Test("查不到已部署的版本、後台也沒記版本:自動更新不上傳也不回報")
     func unknownDeployedVersionIsNotUploadedAutomatically() async throws {
         let (deployer, cloudflare, backend) = try makeDeployer(Self.routesWithUnreachableVersion())
         await #expect(throws: RelayDeploymentError.versionUnknown) { try await deployer.deploy(token: "t", isAutomatic: true) }
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" } == false)
+        #expect(await cloudflare.requests.contains { $0.method == .put } == false)
         #expect(await backend.calls.isEmpty)
     }
 
@@ -194,7 +194,7 @@ struct RelayDeployerTests {
         let deployment = try await deployer.deploy(token: "t", bound: Self.binding(relayVersion: "1.2.0"), isAutomatic: true)
 
         #expect(deployment.outcome == .newerDeployed(deployedVersion: "1.2.0"))
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" } == false)
+        #expect(await cloudflare.requests.contains { $0.method == .put } == false)
     }
 
     @Test("查不到已部署的版本、後台記的比打包舊:更新")
@@ -203,7 +203,7 @@ struct RelayDeployerTests {
         let deployment = try await deployer.deploy(token: "t", bound: Self.binding(relayVersion: "1.0.0"), isAutomatic: true)
 
         #expect(deployment.outcome == .deployed)
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+        #expect(await cloudflare.requests.contains { $0.method == .put })
     }
 
     @Test("換帳號時後台記的版本是舊帳號的:不拿來判斷新帳號的 Worker")
@@ -213,7 +213,7 @@ struct RelayDeployerTests {
         let deployment = try await deployer.deploy(token: "t", bound: otherAccount, confirmedSwitch: true)
 
         #expect(deployment.outcome == .deployed)
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+        #expect(await cloudflare.requests.contains { $0.method == .put })
     }
 
     @Test("沒部署、後台綁定與實際相符:不覆寫後台的綁定(上次更新的裝置不變),權杖照報")
@@ -352,7 +352,7 @@ struct RelayDeployerTests {
             try await deployer.deploy(token: "t", bound: Self.binding(accountID: Self.otherAccountID))
         }
         let sent = await cloudflare.requests
-        #expect(sent.contains { $0.method == "PUT" || $0.method == "POST" } == false)
+        #expect(sent.contains { $0.method == .put || $0.method == .post } == false)
         #expect(await backend.calls.isEmpty)
     }
 
@@ -363,8 +363,8 @@ struct RelayDeployerTests {
 
         #expect(deployment.accountID == Self.accountID)
         #expect(deployment.previousAccountID == Self.otherAccountID)
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
-        #expect(await cloudflare.requests.contains { $0.method == "DELETE" } == false)
+        #expect(await cloudflare.requests.contains { $0.method == .put })
+        #expect(await cloudflare.requests.contains { $0.method == .delete } == false)
         #expect(await backend.calls.first == .bind(accountID: Self.accountID, relayURL: "wss://purrdr-relay.mysub.workers.dev", relayVersion: "1.1.0", deviceID: "device-1"))
     }
 
@@ -411,6 +411,15 @@ struct RelayDeployerTests {
         #expect(RelayUpdatePolicy.shouldAutoUpdate(bundledVersion: "weird", deployedVersion: "1.1.0") == false)
     }
 
+    @Test("版本關係:打包版較新、相同、已部署較新,任一邊看不懂是無法比較")
+    func versionRelation() {
+        #expect(RelayUpdatePolicy.relation(bundledVersion: "1.2.0", deployedVersion: "1.1.0") == .bundledNewer)
+        #expect(RelayUpdatePolicy.relation(bundledVersion: "1.1.0", deployedVersion: "1.1.0") == .same)
+        #expect(RelayUpdatePolicy.relation(bundledVersion: "1.1.0", deployedVersion: "1.2.0") == .deployedNewer)
+        #expect(RelayUpdatePolicy.relation(bundledVersion: "1.1.0", deployedVersion: "weird") == .incomparable)
+        #expect(RelayUpdatePolicy.relation(bundledVersion: "weird", deployedVersion: "1.1.0") == .incomparable)
+    }
+
     @Test("需要更新但打包版沒有比已部署的新:要使用者更新 App,不是自動更新")
     func needsAppUpdateWhenBundleIsNotNewer() {
         #expect(RelayUpdatePolicy.needsAppUpdate(bundledVersion: "1.1.0", deployedVersion: "1.1.0", updateRequired: true))
@@ -427,18 +436,18 @@ struct RelayDeployerTests {
         let (deployer, cloudflare, _) = try makeDeployer(routes)
         let deployment = try await deployer.deploy(token: "tok")
         #expect(deployment.outcome == .deployed)
-        #expect(await cloudflare.requests.contains { $0.method == "PUT" })
+        #expect(await cloudflare.requests.contains { $0.method == .put })
     }
 }
 
 /// 以 `method url` 查表回應的假 Cloudflare;查不到的請求視為連不上。
-actor FakeCloudflare: RelayDeployTransport {
-    private let routes: [String: RelayDeployResponse]
-    private(set) var requests: [RelayDeployRequest] = []
+actor FakeCloudflare: CloudflareTransport {
+    private let routes: [String: CloudflareResponse]
+    private(set) var requests: [CloudflareRequest] = []
 
-    init(_ routes: [String: RelayDeployResponse]) { self.routes = routes }
+    init(_ routes: [String: CloudflareResponse]) { self.routes = routes }
 
-    func send(_ request: RelayDeployRequest) async throws -> RelayDeployResponse {
+    func send(_ request: CloudflareRequest) async throws -> CloudflareResponse {
         requests.append(request)
         guard let response = routes["\(request.method) \(request.url.absoluteString)"] else { throw URLError(.cannotConnectToHost) }
         return response

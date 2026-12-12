@@ -1,12 +1,12 @@
 import Foundation
 import PurrdrCore
 
-/// `RelayDeployTransport` 的 iOS 實作:以 `URLSession` 呼叫 Cloudflare API 與已部署中繼的 `/version`(#1311)。
+/// `CloudflareTransport` 的 iOS 實作:以 `URLSession` 呼叫 Cloudflare API 與已部署中繼的 `/version`(#1311)。
 /// 不帶 cookie、不留快取;上傳中繼程式比一般請求久,逾時放寬。
-public struct URLSessionRelayDeployTransport: RelayDeployTransport {
+public struct URLSessionCloudflareTransport: CloudflareTransport {
     private let session: URLSession
 
-    public init(session: URLSession = URLSessionRelayDeployTransport.makeSession()) {
+    public init(session: URLSession = URLSessionCloudflareTransport.makeSession()) {
         self.session = session
     }
 
@@ -17,14 +17,14 @@ public struct URLSessionRelayDeployTransport: RelayDeployTransport {
         return URLSession(configuration: configuration)
     }
 
-    public func send(_ request: RelayDeployRequest) async throws -> RelayDeployResponse {
+    public func send(_ request: CloudflareRequest) async throws -> CloudflareResponse {
         var urlRequest = URLRequest(url: request.url)
-        urlRequest.httpMethod = request.method
+        urlRequest.httpMethod = request.method.rawValue
         urlRequest.httpBody = request.body
         for (field, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: field) }
         let (data, response) = try await session.data(for: urlRequest)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        return RelayDeployResponse(status: http.statusCode, body: data)
+        return CloudflareResponse(status: http.statusCode, body: data)
     }
 }
 

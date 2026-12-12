@@ -94,9 +94,8 @@ public struct RelayTokenExpiryMonitor: Sendable {
 
     /// 兩次查詢至少相隔這麼久。
     static let checkInterval: TimeInterval = 24 * 3600
-    private static let verifyURL = URL(string: "https://api.cloudflare.com/client/v4/user/tokens/verify")!
 
-    private let transport: any RelayDeployTransport
+    private let cloudflare: CloudflareClient
     private let backend: any RelayBindingBackend
     private let tokens: any RelayTokenStore
     private let log: any RelayTokenCheckLog
@@ -104,10 +103,10 @@ public struct RelayTokenExpiryMonitor: Sendable {
     private let calendar: Calendar
 
     public init(
-        transport: any RelayDeployTransport, backend: any RelayBindingBackend, tokens: any RelayTokenStore, log: any RelayTokenCheckLog,
+        transport: any CloudflareTransport, backend: any RelayBindingBackend, tokens: any RelayTokenStore, log: any RelayTokenCheckLog,
         scheduler: any RelayExpiryNotificationScheduling, calendar: Calendar = .current
     ) {
-        self.transport = transport
+        self.cloudflare = CloudflareClient(transport: transport)
         self.backend = backend
         self.tokens = tokens
         self.log = log
@@ -118,7 +117,7 @@ public struct RelayTokenExpiryMonitor: Sendable {
     /// 進前景與進帳號頁時呼叫:該查才查,並重排通知。
     /// - Parameter deviceID: 回報後台時的裝置(推播裝置 id);讀不到時不回報。
     public func refresh(memberID: String, deviceID: String?, now: Date = .now) async -> Outcome {
-        if let token = (try? tokens.token(memberID: memberID)) ?? nil, !token.isEmpty {
+        if let token = tokens.storedToken(memberID: memberID) {
             return await refreshHolder(memberID: memberID, token: token, deviceID: deviceID, now: now)
         }
         return await refreshFromBackend(now: now)
@@ -177,32 +176,15 @@ public struct RelayTokenExpiryMonitor: Sendable {
         var expiresAt: Date? = nil
     }
 
-    private struct VerifyEnvelope: Decodable {
-        var result: Result?
-
-        struct Result: Decodable {
-            var id: String
-            var status: String
-            var expiresOn: String?
-
-            private enum CodingKeys: String, CodingKey {
-                case id, status
-                case expiresOn = "expires_on"
-            }
-        }
-    }
-
-    private struct Unverifiable: Error {}
-
     /// 401 與 status 不是 `active` 都是權杖失效;其他(連不上、403、5xx、格式不符)丟錯,當作這次查不到。
     private func verify(token: String) async throws -> Verification {
-        let response = try await transport.send(RelayDeployRequest(method: "GET", url: Self.verifyURL, headers: ["Authorization": "Bearer \(token)"]))
-        if response.status == 401 { return Verification(invalid: true) }
-        guard (200..<300).contains(response.status), let result = (try? JSONDecoder().decode(VerifyEnvelope.self, from: response.body))?.result else {
-            throw Unverifiable()
+        do {
+            let verified = try await cloudflare.verifyToken(token)
+            guard verified.status == .active else { return Verification(invalid: true) }
+            return Verification(invalid: false, tokenID: verified.id, expiresAt: verified.expiresAt)
+        } catch RelayDeploymentError.tokenRejected {
+            return Verification(invalid: true)
         }
-        guard result.status == "active" else { return Verification(invalid: true) }
-        return Verification(invalid: false, tokenID: result.id, expiresAt: result.expiresOn.flatMap(RelayBindingWire.parse))
     }
 
     /// 權杖的指紋(FNV-1a 64 位元):只用來辨認「是不是同一把權杖」,不能還原。

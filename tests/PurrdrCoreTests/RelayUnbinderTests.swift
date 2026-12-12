@@ -13,7 +13,7 @@ struct RelayUnbinderTests {
     }
 
     func makeUnbinder(
-        _ routes: [String: RelayDeployResponse] = ["DELETE \(deleteURL)": RelayDeployerTests.cloudflare(#"{"id":"purrdr-relay"}"#)],
+        _ routes: [String: CloudflareResponse] = ["DELETE \(deleteURL)": RelayDeployerTests.cloudflare(#"{"id":"purrdr-relay"}"#)],
         backend: FakeRelayBackend = FakeRelayBackend()
     ) -> (RelayUnbinder, FakeCloudflare, FakeRelayBackend) {
         let cloudflare = FakeCloudflare(routes)

@@ -1,45 +1,5 @@
 import Foundation
 
-/// 對 Cloudflare API(與已部署中繼的 `/version`)送請求的介面。可攜核心不直接用 `URLSession`:
-/// iOS 的實作是 `PurrdrFeatures.URLSessionRelayDeployTransport`,測試換成假的。
-public protocol RelayDeployTransport: Sendable {
-    func send(_ request: RelayDeployRequest) async throws -> RelayDeployResponse
-}
-
-public struct RelayDeployRequest: Sendable, Equatable {
-    public var method: String
-    public var url: URL
-    public var headers: [String: String]
-    public var body: Data?
-
-    public init(method: String, url: URL, headers: [String: String] = [:], body: Data? = nil) {
-        self.method = method
-        self.url = url
-        self.headers = headers
-        self.body = body
-    }
-}
-
-public struct RelayDeployResponse: Sendable, Equatable {
-    public var status: Int
-    public var body: Data
-
-    public init(status: Int, body: Data) {
-        self.status = status
-        self.body = body
-    }
-}
-
-public struct CloudflareAccount: Sendable, Equatable, Identifiable {
-    public var id: String
-    public var name: String
-
-    public init(id: String, name: String) {
-        self.id = id
-        self.name = name
-    }
-}
-
 /// 部署沒成功的原因(後台回報失敗時原樣丟出 `BackendError`,不在這裡)。
 public enum RelayDeploymentError: Error, Equatable {
     /// 權杖無效(Cloudflare 回 401)。
@@ -101,39 +61,12 @@ public enum RelayDeployStep: Sendable, Equatable {
     case checkingToken, findingAccount, preparingAddress, uploading, publishing, reporting
 }
 
-/// 建立 Cloudflare API 權杖的網頁連結,預先勾好部署需要的權限(`Workers Scripts: Edit`、`Account Settings: Read`)。
-public enum CloudflareTokenLink {
-    public static var url: URL {
-        var components = URLComponents(string: "https://dash.cloudflare.com/profile/api-tokens")!
-        components.queryItems = [
-            URLQueryItem(name: "permissionGroupKeys", value: #"[{"key":"workers_scripts","type":"edit"},{"key":"account_settings","type":"read"}]"#),
-            URLQueryItem(name: "name", value: "Purrdr"),
-        ]
-        return components.url!
-    }
-}
-
-/// 中繼只往新版更新的規則(purrdr.ios#1312):自動更新與「要更新 App」兩種情況互斥。
-public enum RelayUpdatePolicy {
-    /// 打包版比已部署的新才自動更新;已部署的版本看不懂時,打包版看得懂就更新(與部署時「查不到版本」一致)。
-    public static func shouldAutoUpdate(bundledVersion: String, deployedVersion: String) -> Bool {
-        guard let bundled = HostServiceVersion(bundledVersion) else { return false }
-        guard let deployed = HostServiceVersion(deployedVersion) else { return true }
-        return deployed.precedes(bundled)
-    }
-
-    /// 後台說需要更新、但這版 App 的打包版沒有比已部署的新:更新中繼之前得先更新 App。
-    public static func needsAppUpdate(bundledVersion: String, deployedVersion: String, updateRequired: Bool) -> Bool {
-        updateRequired && !shouldAutoUpdate(bundledVersion: bundledVersion, deployedVersion: deployedVersion)
-    }
-}
-
 /// 把打包的中繼部署到會員的 Cloudflare 帳號並回報後台(ADR-0021):只呼叫 Cloudflare API,不經過 wrangler。
 public struct RelayDeployer: Sendable {
     public static let scriptName = "purrdr-relay"
-    private static let apiBase = "https://api.cloudflare.com/client/v4"
+    private static let apiBase = CloudflareClient.apiBase
 
-    private let transport: any RelayDeployTransport
+    private let cloudflare: CloudflareClient
     private let backend: any RelayBindingBackend
     private let artifact: RelayArtifact
     private let backendURL: String
@@ -144,11 +77,11 @@ public struct RelayDeployer: Sendable {
     /// - Parameter backendURL: 中繼抓憑證公鑰用的後台網址,填進 `BACKEND_URL` binding。
     /// - Parameter deviceID: 回報後台時的「上次更新的裝置」(推播裝置 id)。
     public init(
-        transport: any RelayDeployTransport, backend: any RelayBindingBackend, artifact: RelayArtifact, backendURL: String, deviceID: String,
+        transport: any CloudflareTransport, backend: any RelayBindingBackend, artifact: RelayArtifact, backendURL: String, deviceID: String,
         makeSubdomainName: @escaping @Sendable () -> String = RelayDeployer.randomSubdomainName,
         makeBoundary: @escaping @Sendable () -> String = { "purrdr-\(UUID().uuidString)" }
     ) {
-        self.transport = transport
+        self.cloudflare = CloudflareClient(transport: transport)
         self.backend = backend
         self.artifact = artifact
         self.backendURL = backendURL
@@ -173,9 +106,9 @@ public struct RelayDeployer: Sendable {
         progress: (@Sendable (RelayDeployStep) -> Void)? = nil
     ) async throws -> RelayDeployment {
         progress?(.checkingToken)
-        let verified: VerifiedToken = try await call(token: token, "GET", "\(Self.apiBase)/user/tokens/verify")
-        guard verified.status == "active" else { throw RelayDeploymentError.tokenInactive }
-        let tokenExpiresAt = verified.expiresOn.flatMap(RelayBindingWire.parse)
+        let verified = try await cloudflare.verifyToken(token)
+        guard verified.status == .active else { throw RelayDeploymentError.tokenInactive }
+        let tokenExpiresAt = verified.expiresAt
 
         progress?(.findingAccount)
         let account = try await resolveAccount(token: token, chosen: accountID)
@@ -188,17 +121,15 @@ public struct RelayDeployer: Sendable {
         let subdomain = try await resolveSubdomain(token: token, accountURL: accountURL)
         let relayHost = "\(Self.scriptName).\(subdomain).workers.dev"
 
-        let scripts: [ScriptEntry] = try await call(token: token, "GET", "\(accountURL)/workers/scripts")
+        let scripts: [ScriptEntry] = try await cloudflare.call(token: token, .get, "\(accountURL)/workers/scripts")
         let exists = scripts.contains { $0.id == Self.scriptName }
         var outcome = RelayDeployment.Outcome.deployed
         if exists {
             if let deployed = await deployedVersion(host: relayHost) ?? boundHere?.relayVersion {
-                if let bundled = HostServiceVersion(artifact.version), let deployedVersion = HostServiceVersion(deployed) {
-                    if bundled.precedes(deployedVersion) {
-                        outcome = .newerDeployed(deployedVersion: deployed)
-                    } else if !deployedVersion.precedes(bundled) {
-                        outcome = .alreadyCurrent
-                    }
+                switch RelayUpdatePolicy.relation(bundledVersion: artifact.version, deployedVersion: deployed) {
+                case .deployedNewer: outcome = .newerDeployed(deployedVersion: deployed)
+                case .same: outcome = .alreadyCurrent
+                case .bundledNewer, .incomparable: break
                 }
             } else if isAutomatic {
                 throw RelayDeploymentError.versionUnknown
@@ -209,8 +140,8 @@ public struct RelayDeployer: Sendable {
             progress?(.uploading)
             try await upload(token: token, accountURL: accountURL, initial: !exists)
             progress?(.publishing)
-            let _: Ignored = try await call(
-                token: token, "POST", "\(accountURL)/workers/scripts/\(Self.scriptName)/subdomain",
+            let _: CloudflareClient.Ignored = try await cloudflare.call(
+                token: token, .post, "\(accountURL)/workers/scripts/\(Self.scriptName)/subdomain",
                 json: #"{"enabled":true,"previews_enabled":false}"#)
         }
 
@@ -231,7 +162,7 @@ public struct RelayDeployer: Sendable {
 
     private func resolveAccount(token: String, chosen: String?) async throws -> String {
         if let chosen { return chosen }
-        let accounts: [AccountEntry] = try await call(token: token, "GET", "\(Self.apiBase)/accounts")
+        let accounts: [AccountEntry] = try await cloudflare.call(token: token, .get, "\(Self.apiBase)/accounts")
         switch accounts.count {
         case 0: throw RelayDeploymentError.noAccount
         case 1: return accounts[0].id
@@ -243,7 +174,7 @@ public struct RelayDeployer: Sendable {
     private func resolveSubdomain(token: String, accountURL: String) async throws -> String {
         let url = "\(accountURL)/workers/subdomain"
         do {
-            let existing: SubdomainEntry = try await call(token: token, "GET", url)
+            let existing: SubdomainEntry = try await cloudflare.call(token: token, .get, url)
             if let name = existing.subdomain, !name.isEmpty { return name }
         } catch RelayDeploymentError.cloudflare(let status, _, _) where status == 404 {
             // 新帳號還沒有子網域:往下建立。
@@ -252,7 +183,7 @@ public struct RelayDeployer: Sendable {
         for _ in 0..<3 {
             let name = makeSubdomainName()
             do {
-                let created: SubdomainEntry = try await call(token: token, "PUT", url, json: #"{"subdomain":"\#(name)"}"#)
+                let created: SubdomainEntry = try await cloudflare.call(token: token, .put, url, json: #"{"subdomain":"\#(name)"}"#)
                 return created.subdomain ?? name
             } catch let error as RelayDeploymentError {
                 guard case .cloudflare(let status, _, _) = error, (400..<500).contains(status) else { throw error }
@@ -265,7 +196,7 @@ public struct RelayDeployer: Sendable {
     /// 已部署的中繼版本(`GET /version`);查不到(還沒生效、連不上、舊版沒有端點)是 `nil`。
     private func deployedVersion(host: String) async -> String? {
         guard let url = URL(string: "https://\(host)/version"),
-              let response = try? await transport.send(RelayDeployRequest(method: "GET", url: url)), response.status == 200,
+              let response = try? await cloudflare.send(CloudflareRequest(method: .get, url: url)), response.status == 200,
               let decoded = try? JSONDecoder().decode(VersionBody.self, from: response.body) else { return nil }
         return decoded.version
     }
@@ -281,69 +212,12 @@ public struct RelayDeployer: Sendable {
         append("Content-Type: application/javascript+module\r\n\r\n")
         body.append(artifact.module)
         append("\r\n--\(boundary)--\r\n")
-        let _: Ignored = try await call(
-            token: token, "PUT", "\(accountURL)/workers/scripts/\(Self.scriptName)", body: body,
+        let _: CloudflareClient.Ignored = try await cloudflare.call(
+            token: token, .put, "\(accountURL)/workers/scripts/\(Self.scriptName)", body: body,
             contentType: "multipart/form-data; boundary=\(boundary)")
     }
 
-    // MARK: - Cloudflare 呼叫
-
-    private func call<Result: Decodable & Sendable>(
-        token: String, _ method: String, _ url: String, json: String? = nil, body: Data? = nil, contentType: String? = nil
-    ) async throws -> Result {
-        guard let url = URL(string: url) else { throw RelayDeploymentError.invalidResponse }
-        var headers = ["Authorization": "Bearer \(token)"]
-        if let contentType { headers["Content-Type"] = contentType } else if json != nil { headers["Content-Type"] = "application/json" }
-        let request = RelayDeployRequest(method: method, url: url, headers: headers, body: body ?? json.map { Data($0.utf8) })
-        let response: RelayDeployResponse
-        do {
-            response = try await transport.send(request)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            throw RelayDeploymentError.unreachable
-        }
-        let envelope = try? JSONDecoder().decode(Envelope<Result>.self, from: response.body)
-        guard (200..<300).contains(response.status), envelope?.success != false else {
-            if response.status == 401 { throw RelayDeploymentError.tokenRejected }
-            if response.status == 403 { throw RelayDeploymentError.insufficientPermission }
-            let first = envelope?.errors?.first
-            throw RelayDeploymentError.cloudflare(status: response.status, code: first?.code, message: first?.message ?? "")
-        }
-        guard let result = envelope?.result else {
-            if Result.self == Ignored.self { return Ignored() as! Result }
-            throw RelayDeploymentError.invalidResponse
-        }
-        return result
-    }
-
-    private struct Envelope<Result: Decodable>: Decodable {
-        var success: Bool?
-        var errors: [CloudflareError]?
-        var result: Result?
-    }
-
-    private struct CloudflareError: Decodable {
-        var code: Int?
-        var message: String?
-    }
-
-    /// 不看內容的成功回應。
-    private struct Ignored: Decodable, Sendable {
-        init() {}
-        init(from decoder: any Decoder) throws {}
-    }
-
-    private struct VerifiedToken: Decodable, Sendable {
-        var id: String
-        var status: String
-        var expiresOn: String?
-
-        private enum CodingKeys: String, CodingKey {
-            case id, status
-            case expiresOn = "expires_on"
-        }
-    }
+    // MARK: - Cloudflare 回應
 
     private struct AccountEntry: Decodable, Sendable {
         var id: String

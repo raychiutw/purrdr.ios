@@ -9,6 +9,14 @@ public protocol RelayTokenStore: Sendable {
     func setToken(_ token: String?, memberID: String) throws
 }
 
+extension RelayTokenStore {
+    /// 讀得到的權杖;讀取失敗與空字串都當沒有。
+    public func storedToken(memberID: String) -> String? {
+        guard let token = try? token(memberID: memberID), !token.isEmpty else { return nil }
+        return token
+    }
+}
+
 /// 只存在記憶體的權杖存放:測試使用(不碰 Keychain)。
 public final class InMemoryRelayTokenStore: RelayTokenStore {
     private let tokens = Mutex<[String: String]>([:])
