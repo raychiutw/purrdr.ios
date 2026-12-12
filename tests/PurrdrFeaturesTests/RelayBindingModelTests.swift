@@ -50,7 +50,7 @@ struct RelayBindingModelTests {
         var services: InMemoryRelayServiceStore
         var tokens: InMemoryRelayTokenStore
         var transport: FakeRoutes
-        var changes: ChangeCounter
+        var changes: RelayBindingChangeCounter
     }
 
     func makeModel(
@@ -59,7 +59,7 @@ struct RelayBindingModelTests {
         now: @escaping @MainActor () -> Date = { Date(timeIntervalSince1970: 1_800_000_000) }
     ) -> Parts {
         let transport = FakeRoutes(routes)
-        let changes = ChangeCounter()
+        let changes = RelayBindingChangeCounter()
         let model = RelayBindingModel(
             services: services, tokens: tokens, transport: transport, artifact: artifact,
             variables: ["BACKEND_URL": "https://api.purrdr.test"], now: now)
@@ -395,7 +395,7 @@ struct RelayBindingModelTests {
     }
 }
 
-final class ChangeCounter: @unchecked Sendable {
+final class RelayBindingChangeCounter: @unchecked Sendable {
     var count = 0
 }
 

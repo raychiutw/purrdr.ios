@@ -243,17 +243,6 @@
         }
       }
     },
-    "Last updated by" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次更新的裝置"
-          }
-        }
-      }
-    },
     "No expiry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -613,17 +602,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在開啟中繼⋯"
-          }
-        }
-      }
-    },
-    "Unlink" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解除綁定"
           }
         }
       }
