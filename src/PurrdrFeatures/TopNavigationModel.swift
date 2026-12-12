@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrNotificationContent
 
 /// 一個視窗的導覽狀態(#37 故事 21、#31):Agent 列表之上以 sheet 開啟的畫面、兩欄的選取、鍵盤快捷鍵。
 ///
@@ -454,7 +455,7 @@ public final class TopNavigationModel {
     }
 
     /// app 註冊的 URL scheme(app 的 Info.plist `CFBundleURLTypes` 要一致)。
-    public static let urlScheme = "purrdr"
+    public static var urlScheme: String { AppIdentity.current.urlScheme }
 }
 
 /// 頂層 tab(#376、#848):聊天、檔案、流量、設定。

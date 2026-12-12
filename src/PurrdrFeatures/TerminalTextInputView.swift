@@ -1,7 +1,9 @@
 #if canImport(UIKit)
+import PurrdrNotificationContent
 import os
 import PurrdrCore
 import UIKit
+import PurrdrNotificationContent
 
 /// 終端機的鍵盤輸入元件(#136):透明、放在遠端游標格子上的 first responder,自己處理輸入法組字。
 /// 文件內容只有組字中的文字;確認的文字與按鍵經 `onSend` 送出，組字期間不送任何東西。
@@ -30,7 +32,7 @@ final class TerminalTextInputView: UIView, UITextInput {
     }
     private var keyRepeat: Timer?
     /// 輸入法診斷紀錄：Console 篩 subsystem com.raychiu.purrdr、category ime;只記字元類別與長度。
-    private static let imeLog = Logger(subsystem: "com.raychiu.purrdr", category: "ime")
+    private static let imeLog = Logger(subsystem: AppIdentity.current.logSubsystem, category: "ime")
 
     override init(frame: CGRect) {
         super.init(frame: frame)

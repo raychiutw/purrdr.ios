@@ -2,6 +2,7 @@ import Foundation
 import PurrdrCore
 import Security
 import Synchronization
+import PurrdrNotificationContent
 
 /// 待撤銷的推播配對清單(#691):撤銷後台配對失敗(離線、後台暫時連不上)的 key hash 先記在這裡,
 /// 啟動與網路恢復時重送,成功才移除。key hash 本身就能撤銷配對,屬機密:不進 log、診斷與備份。
@@ -30,7 +31,7 @@ public final class KeychainPendingPushRevocations: PendingPushRevocations, @unch
     private let lock = NSLock()
     static let account = "push.pendingRevocations"
 
-    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = "com.raychiu.purrdr.push-revocations") {
+    public init(keychain: any KeychainAPI = SystemKeychain(), service: String = AppIdentity.current.keychainService("push-revocations")) {
         self.keychain = keychain
         self.service = service
     }

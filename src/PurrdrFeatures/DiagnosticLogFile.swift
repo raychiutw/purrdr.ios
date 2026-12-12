@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrAgentFeatures
+import PurrdrNotificationContent
 
 /// 診斷記錄檔(`hitch-log.jsonl`,JSON Lines;卡頓與閃退共用):所有檔案 I/O 都在一條背景序列佇列上,呼叫端(含主執行緒與畫面回呼)不會被擋住。
 /// 超過大小上限就丟最舊的行;排除備份,隨 app 刪除;不上傳任何地方。
@@ -7,7 +8,7 @@ import PurrdrAgentFeatures
 public final class DiagnosticLogFile: DiagnosticLogStoring, @unchecked Sendable {
     public static let fileName = "hitch-log.jsonl"
 
-    private let queue = DispatchQueue(label: "com.raychiu.purrdr.hitch-log", qos: .utility)
+    private let queue = DispatchQueue(label: AppIdentity.current.queueLabel("hitch-log"), qos: .utility)
     private let directory: URL
     private let maxBytes: Int
     /// 只在 `queue` 上讀寫。

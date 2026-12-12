@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrNotificationContent
 import PurrdrTestSupport
 import Testing
 
@@ -23,6 +24,18 @@ struct HostShareLinkTests {
             name: "Studio Mac", endpoint: SSHEndpoint(host: "studio-mac", port: 2222, username: "demo"),
             connectionMethod: .tailscaleSSH, herdr: HerdrInstallation(path: "herdr", session: "work"),
             hostKeyPin: Self.pin))
+    }
+
+    @Test("Beta App 的分享連結用 purrdr-beta://,Beta 認自己的與 purrdr://,正式 App 不認 purrdr-beta://")
+    func betaScheme() throws {
+        let beta = AppIdentity(bundleID: "com.raychiu.purrdr.beta")
+        let production = AppIdentity(bundleID: "com.raychiu.purrdr")
+        let url = try #require(HostShareLink.url(sharing: Self.studio, scheme: beta.urlScheme))
+
+        #expect(url.scheme == "purrdr-beta")
+        #expect(try HostShareLink.decode(url, acceptedSchemes: beta.acceptedLinkSchemes).name == "Studio Mac")
+        #expect(try HostShareLink.decode(HostShareLink.url(for: Self.studio), acceptedSchemes: beta.acceptedLinkSchemes).name == "Studio Mac")
+        #expect(throws: HostShareLinkError.notAHostLink) { try HostShareLink.decode(url, acceptedSchemes: production.acceptedLinkSchemes) }
     }
 
     @Test("分享連結不帶 herdr 路徑(匯入後會被當成指令執行)")

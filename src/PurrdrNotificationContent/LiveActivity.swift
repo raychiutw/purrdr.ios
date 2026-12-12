@@ -206,7 +206,7 @@ public struct LiveActivityLink: Equatable, Sendable {
     }
 
     public init?(url: URL) {
-        guard url.scheme?.lowercased() == "purrdr", url.host()?.lowercased() == "activity",
+        guard let scheme = url.scheme?.lowercased(), AppIdentity.current.acceptedLinkSchemes.contains(scheme), url.host()?.lowercased() == "activity",
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
               let pairing = items.first(where: { $0.name == "pairing" })?.value, !pairing.isEmpty,
               let id = items.first(where: { $0.name == "id" })?.value, !id.isEmpty
@@ -217,7 +217,7 @@ public struct LiveActivityLink: Equatable, Sendable {
 
     public var url: URL {
         var components = URLComponents()
-        components.scheme = "purrdr"
+        components.scheme = AppIdentity.current.urlScheme
         components.host = "activity"
         components.queryItems = [URLQueryItem(name: "pairing", value: pairing), URLQueryItem(name: "id", value: agentID)]
             + (approvalId.map { [URLQueryItem(name: "approval", value: $0)] } ?? [])
@@ -225,7 +225,7 @@ public struct LiveActivityLink: Equatable, Sendable {
     }
 
     /// 沒有指定 Agent(空的小工具、標頭):只開 app 的聊天列表。
-    public static let overviewURL = URL(string: "purrdr://chats") ?? URL(fileURLWithPath: "/")
+    public static var overviewURL: URL { URL(string: "\(AppIdentity.current.urlScheme)://chats") ?? URL(fileURLWithPath: "/") }
 }
 
 /// app 寫、小工具讀的最新內容(正式是 App Group)。
@@ -238,7 +238,7 @@ public protocol LiveActivitySnapshotSharing: Sendable {
 /// 存在 `UserDefaults` 套件(正式是 App Group `group.com.raychiu.purrdr`)。內容只有 `LiveActivityContentState` 的欄位。
 /// `@unchecked`:唯一的儲存屬性是 `let defaults`,`UserDefaults` 官方文件保證執行緒安全。
 public struct UserDefaultsLiveActivitySnapshot: LiveActivitySnapshotSharing, @unchecked Sendable {
-    public static let appGroupID = "group.com.raychiu.purrdr"
+    public static var appGroupID: String { AppIdentity.current.appGroup }
     static let key = "liveActivity.snapshot"
     private let defaults: UserDefaults?
 

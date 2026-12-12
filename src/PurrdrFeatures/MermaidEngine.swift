@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import Synchronization
+import PurrdrNotificationContent
 #if canImport(JavaScriptCore)
 import JavaScriptCore
 #endif
@@ -72,7 +73,7 @@ actor MermaidEngine {
 #if canImport(JavaScriptCore)
 /// 一個 `JSContext` 與它專用的序列佇列;context 只在這個佇列上用。
 private final class MermaidJSWorker: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.raychiu.purrdr.mermaid", qos: .userInitiated)
+    private let queue = DispatchQueue(label: AppIdentity.current.queueLabel("mermaid"), qos: .userInitiated)
     private let script: String
     private var renderFunction: JSValue?
     private var loadFailed = false

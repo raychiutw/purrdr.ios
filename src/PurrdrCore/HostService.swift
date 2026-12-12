@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrNotificationContent
 import Synchronization
 
 /// HTTPS 連線方式的主機服務位址(ADR-0010):`https://<主機>.<tailnet>.ts.net`,只有 scheme、主機與埠。
@@ -146,7 +147,7 @@ public struct HostServicePairingLink: Sendable, Equatable {
     }
 
     public init(url: URL, policy: HostServiceAddress.Policy = .current) throws(HostServicePairingLinkError) {
-        guard url.scheme?.lowercased() == "purrdr", url.host()?.lowercased() == "pair" else { throw .notAPairingLink }
+        guard Self.isPairingLink(url) else { throw .notAPairingLink }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let code = items.first { $0.name == "code" }?.value?.trimmingCharacters(in: .whitespaces) ?? ""
         guard let address = items.first(where: { $0.name == "address" })?.value.flatMap({ HostServiceAddress($0, policy: policy) }), !code.isEmpty
@@ -156,7 +157,7 @@ public struct HostServicePairingLink: Sendable, Equatable {
 
     /// 是不是配對連結(不檢查內容)。
     public static func isPairingLink(_ url: URL) -> Bool {
-        url.scheme?.lowercased() == "purrdr" && url.host()?.lowercased() == "pair"
+        url.scheme.map { AppIdentity.current.acceptedLinkSchemes.contains($0.lowercased()) } == true && url.host()?.lowercased() == "pair"
     }
 }
 
