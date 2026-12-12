@@ -165,26 +165,11 @@ public final class HostEditorModel {
     /// 在已存主機上新增一組連線方式。
     public var isAddingConnection: Bool { if case .add? = connectionTarget { true } else { false } }
 
-    /// 會員已綁定 Cloudflare 帳號(#979):才列出「中繼模式」。未登入、未綁定都不列。
-    public var relayAvailable = false
-
-    /// 已存主機改用中繼模式的啟用流程(#1045);沒有中繼執行設定的組合(UI 測試、沒登入後台)是 `nil`。
-    public var relayActivation: RelayActivationModel?
-
-    /// 可選的連線方式(依畫面順序)。已存的中繼主機一律列出,不因為會員狀態暫時改變而選不到自己的方式。
-    /// 「中繼模式」只在編輯已存主機時列出(有啟用動作):新增主機走引導的「用中繼配對」(#1045)。
+    /// 可選的連線方式(依畫面順序)。「中繼模式」只給已存的中繼主機(顯示目前方式);新增主機走引導的「中繼模式」,
+    /// 既有主機改用中繼另有引導(purrdr.host#329)。
     public var selectableMethods: [HostConfiguration.ConnectionMethod] {
-        let offersActivation = relayAvailable && isEditing && relayActivation != nil
-        return RelayModeAvailability.selectableMethods(relayAvailable: offersActivation || existing?.connectionMethod == .relay)
+        RelayModeAvailability.selectableMethods(relayAvailable: existing?.connectionMethod == .relay)
     }
-
-    /// 已存的(非中繼)主機選了「中繼模式」:下面顯示啟用說明與主要按鈕,不是位址欄位與連線測試。
-    public var isChoosingRelayActivation: Bool {
-        isEditing && connectionMethod == .relay && existing?.connectionMethod != .relay
-    }
-
-    /// 中繼啟用完成後(#1205):主機已在連線測試通過時存下,畫面上的名稱、圖示與連線方式再改不會套用,所以鎖住、不誤導。
-    public var isIdentityLocked: Bool { isChoosingRelayActivation && relayActivation?.phase == .done }
 
     /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
     private var isEditingRelayHost: Bool { existing?.connectionMethod == .relay && connectionMethod == .relay }
@@ -196,7 +181,7 @@ public final class HostEditorModel {
         case .tailscaleSSH?: [.address, .port, .username, .advanced]
         case .openSSH?: [.address, .port, .username, .signIn, .advanced]
         case .https?: [.address, .port, .pairingCode]
-        // 中繼模式沒有位址與 Port:由「啟用中繼模式」的動作設定,不問使用者技術欄位(#979)。
+        // 中繼模式沒有位址與 Port:由設定碼與配對設定,不問使用者技術欄位(#979)。
         case .relay?: []
         }
     }
@@ -406,14 +391,14 @@ public final class HostEditorModel {
 
     /// 最近一次測試成功，而且之後沒有改過任何欄位。
     public var canSave: Bool {
-        // 啟用中繼模式有自己的主要按鈕;已存的中繼主機沒有連線測試,只能改名稱與圖示。
-        if isChoosingRelayActivation || isEditingRelayHost { return changesOnlyAppearance }
+        // 已存的中繼主機沒有連線測試,只能改名稱與圖示。
+        if isEditingRelayHost { return changesOnlyAppearance }
         return changesOnlyAppearance || flow.canSave(draft)
     }
 
     /// 有沒有未儲存的變更(按取消時要確認放棄)。
     public var hasChanges: Bool {
-        if isChoosingRelayActivation || isEditingRelayHost, let existing {
+        if isEditingRelayHost, let existing {
             return icon != originalIcon || trimmedName != existing.name
         }
         return settingsChanged || icon != originalIcon
@@ -426,7 +411,7 @@ public final class HostEditorModel {
     public var changesOnlyAppearance: Bool {
         guard let existing, !trimmedName.isEmpty else { return false }
         if isEditingRelayHost { return icon != originalIcon || trimmedName != existing.name }
-        guard !connectionChanged, !isChoosingRelayActivation else { return false }
+        guard !connectionChanged else { return false }
         return icon != originalIcon || trimmedName != existing.name
     }
 

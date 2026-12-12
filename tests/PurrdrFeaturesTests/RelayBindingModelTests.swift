@@ -38,9 +38,9 @@ struct RelayBindingModelTests {
 
     static func artifact() throws -> RelayArtifact {
         let manifest = #"""
-        {"version":"1.1.0","mainModule":"index.js","requiredVars":["BACKEND_URL"],
-         "initialMetadata":{"main_module":"index.js","bindings":[{"type":"plain_text","name":"BACKEND_URL"}],"migrations":{"new_tag":"v1"}},
-         "updateMetadata":{"main_module":"index.js","bindings":[{"type":"plain_text","name":"BACKEND_URL"}]}}
+        {"version":"1.1.0","mainModule":"index.js","requiredVars":[],
+         "initialMetadata":{"main_module":"index.js","bindings":[],"migrations":{"new_tag":"v1"}},
+         "updateMetadata":{"main_module":"index.js","bindings":[]}}
         """#
         return try RelayArtifact(manifestData: Data(manifest.utf8), module: Data("export {};".utf8))
     }
@@ -62,7 +62,7 @@ struct RelayBindingModelTests {
         let changes = RelayBindingChangeCounter()
         let model = RelayBindingModel(
             services: services, tokens: tokens, transport: transport, artifact: artifact,
-            variables: ["BACKEND_URL": "https://api.purrdr.test"], now: now)
+            now: now)
         model.onServicesChanged = { changes.count += 1 }
         return Parts(model: model, services: services, tokens: tokens, transport: transport, changes: changes)
     }
@@ -185,8 +185,7 @@ struct RelayBindingModelTests {
         let transport = FakeRoutes(Self.routes())
         let services = InMemoryRelayServiceStore()
         let model = RelayBindingModel(
-            services: services, tokens: FailingTokenStore(), transport: transport, artifact: try? Self.artifact(),
-            variables: ["BACKEND_URL": "https://api.purrdr.test"])
+            services: services, tokens: FailingTokenStore(), transport: transport, artifact: try? Self.artifact())
         model.load()
         model.tokenInput = "t"
         await model.deploy()

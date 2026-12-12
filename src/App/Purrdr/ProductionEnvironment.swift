@@ -45,14 +45,12 @@ enum ProductionEnvironment {
         // 舊版把「已進入範例主機」記在這裡;Demo 模式不持久化(#741),清掉殘留。
         UserDefaults.standard.removeObject(forKey: "demoHostEnabled")
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-        let relayNotBound = RelayNotBoundReporter()
         // 中繼服務清單(#1311、#1329):權杖存 Keychain、清單存本機,都依 Cloudflare 帳號區分,與會員無關;不呼叫後台。
-        // `BACKEND_URL` 是目前打包的中繼程式要求的變數,中繼改成不需要後台後由同步的產物決定。
         let relayServices = UserDefaultsRelayServiceStore()
         let relayTokens = KeychainRelayTokenStore()
         let relayBinding = RelayBindingModel(
             services: relayServices, tokens: relayTokens, transport: URLSessionCloudflareTransport(),
-            artifact: RelayBundledArtifact.load(), variables: ["BACKEND_URL": BackendConfiguration.baseURL.absoluteString])
+            artifact: RelayBundledArtifact.load())
         relayBinding.load()
         // 權杖到期提醒(#1313、#1329):與清單共用權杖庫,每天最多查一次 Cloudflare,只在存有該權杖的手機提醒。
         let relayTokenExpiry = RelayTokenExpiryModel(
@@ -66,7 +64,6 @@ enum ProductionEnvironment {
             memberSession: session,
             relayBinding: relayBinding,
             relayTokenExpiry: relayTokenExpiry,
-            relayNotBound: relayNotBound,
             partition: partition,
             deviceOwner: SystemDeviceOwnerAuthenticator(),
             // StoreKit:在 Xcode 執行時,scheme 指定的 StoreKit 設定檔(src/App/Purrdr.storekit)提供商品,不連 App Store。
@@ -121,14 +118,8 @@ enum ProductionEnvironment {
                             deviceName: UIDevice.current.model,
                             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
                             diagnostics: diagnosticEvents,
-                            // 中繼模式(#1047):用會員工作階段領憑證,中繼服務網址由後台隨憑證下發(production 與 stage 各自的值,app 不內建)。
-                            relay: RelayRuntime(
-                                session: session, deviceID: { try KeychainPushDeviceID().load() },
-                                // 後台說不能用中繼:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
-                                onNotBound: relayNotBound.report,
-                                // 啟用已存主機的中繼模式時,主機服務用它向後台領中繼憑證(#1045)。
-                                hostTicketURL: BackendConfiguration.backend.baseURL.appending(path: "v1/relay/host-ticket"),
-                                diagnostics: diagnosticEvents)),
+                            // 中繼模式(purrdr.host#ADR-0032):房間金鑰協定,不經後台、不需要會員;app 金鑰依主機存 Keychain。
+                            relay: RelayRuntime(appKeys: KeychainRelayAppKeyStore(), diagnostics: diagnosticEvents)),
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
                         hostServiceUpdates: HostServiceUpdates(
                             releases: GitHubHostServiceReleases(), appEnvironment: BackendConfiguration.backend.environment,

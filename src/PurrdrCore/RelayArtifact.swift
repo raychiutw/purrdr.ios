@@ -5,7 +5,6 @@ public struct RelayArtifact: Sendable, Equatable {
     public let version: String
     public let mainModule: String
     public let module: Data
-    private let requiredVariables: [String]
     private let initialMetadata: RelayMetadataValue
     private let updateMetadata: RelayMetadataValue
 
@@ -15,28 +14,21 @@ public struct RelayArtifact: Sendable, Equatable {
         guard let manifest = try? JSONDecoder().decode(Manifest.self, from: manifestData) else { throw RelayArtifactError.malformedManifest }
         version = manifest.version
         mainModule = manifest.mainModule
-        requiredVariables = manifest.requiredVars
         initialMetadata = manifest.initialMetadata
         updateMetadata = manifest.updateMetadata
         self.module = module
     }
 
-    /// 上傳用的 `metadata` JSON:首次部署帶 DO migration,更新不帶;`plain_text` binding 的值由 `variables` 填入。
-    public func metadata(initial: Bool, variables: [String: String]) throws -> Data {
-        var filled = initial ? initialMetadata : updateMetadata
-        for name in requiredVariables {
-            guard let value = variables[name] else { throw RelayArtifactError.missingVariable(name) }
-            filled = filled.settingPlainText(named: name, to: value)
-        }
+    /// 上傳用的 `metadata` JSON:首次部署帶 DO migration,更新不帶。
+    public func metadata(initial: Bool) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(filled)
+        return try encoder.encode(initial ? initialMetadata : updateMetadata)
     }
 
     private struct Manifest: Decodable {
         var version: String
         var mainModule: String
-        var requiredVars: [String]
         var initialMetadata: RelayMetadataValue
         var updateMetadata: RelayMetadataValue
     }
@@ -44,11 +36,9 @@ public struct RelayArtifact: Sendable, Equatable {
 
 public enum RelayArtifactError: Error, Equatable {
     case malformedManifest
-    /// 部署端沒給 manifest `requiredVars` 要求的變數。
-    case missingVariable(String)
 }
 
-/// manifest 內 metadata 的 JSON 值(只為了填 `plain_text` binding 的 `text`,其餘原樣帶回)。
+/// manifest 內 metadata 的 JSON 值(原樣帶回上傳)。
 enum RelayMetadataValue: Codable, Sendable, Equatable {
     case object([String: RelayMetadataValue])
     case array([RelayMetadataValue])
@@ -84,16 +74,5 @@ enum RelayMetadataValue: Codable, Sendable, Equatable {
         case .bool(let value): try container.encode(value)
         case .null: try container.encodeNil()
         }
-    }
-
-    /// 把 `bindings` 裡名稱相符的 `plain_text` binding 填上 `text`。
-    func settingPlainText(named name: String, to text: String) -> RelayMetadataValue {
-        guard case .object(var fields) = self, case .array(let bindings)? = fields["bindings"] else { return self }
-        fields["bindings"] = .array(bindings.map { entry in
-            guard case .object(var binding) = entry, binding["type"] == .string("plain_text"), binding["name"] == .string(name) else { return entry }
-            binding["text"] = .string(text)
-            return .object(binding)
-        })
-        return .object(fields)
     }
 }

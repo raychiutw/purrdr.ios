@@ -14,6 +14,7 @@ struct RelayUITestingFakesTests {
     private func invitation(code: String) throws -> RelayPairingInvitation {
         let text = "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net%3A8443&code=\(code)"
             + "&relay_key_hash=\(Self.keyHash)&host_fingerprint=\(Self.fingerprint)"
+            + "&relay_url=https%3A%2F%2Frelay.example.test&pairing_app_key=\(String(repeating: "e", count: 64))"
         let url = try #require(URL(string: text))
         return try #require(RelayPairingInvitation(link: url))
     }
@@ -28,13 +29,13 @@ struct RelayUITestingFakesTests {
         return (collected, box.value)
     }
 
-    @Test("核准的配對碼:先待核准、再核准並交出裝置權杖與主機公鑰")
+    @Test("核准的配對碼:先待核准、再核准並交出裝置權杖、app 金鑰與主機公鑰")
     func approved() async throws {
         let result = try await statuses(code: RelayUITestingFakes.approvedPairingCode)
         #expect(result.statuses.count == 2)
         let pending = RelayPairingStatus.pending(verificationCode: RelayUITestingFakes.verificationCode, expiresAt: "2099-01-01T00:00:00Z")
         #expect(result.statuses.first == pending)
-        #expect(result.statuses.last == .approved(deviceToken: RelayUITestingFakes.deviceToken))
+        #expect(result.statuses.last == .approved(deviceToken: RelayUITestingFakes.deviceToken, appKey: RelayUITestingFakes.appKey))
         #expect(result.hostKey?.count == 32)
     }
 
@@ -49,13 +50,6 @@ struct RelayUITestingFakesTests {
     func wrongCode() async throws {
         let result = try await statuses(code: "ZZZZ-9999")
         #expect(result.statuses == [.failed(.invalidPairingCode, retryAfterMs: nil)])
-    }
-
-    @Test("啟用已存主機的中繼模式:回一組合法的中繼位址")
-    func enrollReturnsAddress() async throws {
-        let address = try await RelayUITestingFakes.enroll(name: "Studio")
-        #expect(address.keyHash.count == 64)
-        #expect(address.hostPublicKey.count == 64)
     }
 
     @Test("掃描替身的內容:帶中繼欄位,而且是核准的配對碼")

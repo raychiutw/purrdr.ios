@@ -20,13 +20,6 @@ struct RelayLimitMessagesTests {
         #expect(text.contains("Settings > Hosts"))
     }
 
-    @Test("沒綁定:說明中繼模式需要 Cloudflare 帳號、改用別的方式連線")
-    func notBoundText() {
-        let text = HostErrorText.message(for: RelayConnectionError.notBound, connection: .relay)
-        #expect(text.contains("Cloudflare account"))
-        #expect(text.contains("Settings > Hosts"))
-    }
-
     @Test("已存中繼主機的身分對不上(握手失敗):說身分和之前記住的不一樣,下一步是移除再重新加入,不提供略過")
     func pinMismatchExplainsIdentityChange() {
         let text = HostErrorText.message(for: RelayConnectionError.handshakeFailed, connection: .relay)
@@ -47,7 +40,7 @@ struct RelayLimitMessagesTests {
     func everyRelayErrorHasText() {
         let generic = String(localized: "Couldn’t reach this host. Try again.")
         let errors: [RelayConnectionError] = [
-            .deviceLimit, .notBound, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
+            .deviceLimit, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
             .closed(code: nil), .closed(code: 1006),
         ]
         for error in errors {
@@ -59,7 +52,7 @@ struct RelayLimitMessagesTests {
     @Test("說明與診斷出自同一份來源:說明含診斷的 headline 與每一步")
     func messageAndDiagnosisShareOneSource() {
         let errors: [RelayConnectionError] = [
-            .deviceLimit, .notBound, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
+            .deviceLimit, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
             .closed(code: nil), .closed(code: 4429),
         ]
         for error in errors {
@@ -94,7 +87,6 @@ struct RelayLimitMessagesTests {
     private static let rows: [Row] = [
         Row(name: "關閉碼", error: RelayConnectionError.closed(code: 4429), failed: .relay, headline: "Can’t connect to the relay service", commands: []),
         Row(name: "裝置已滿", error: RelayConnectionError.deviceLimit, failed: .relay, headline: "This host already has 3 devices connected", commands: []),
-        Row(name: "沒綁定", error: RelayConnectionError.notBound, failed: .relay, headline: "Relay Mode needs your Cloudflare account", commands: []),
         Row(name: "配對失效", error: RelayConnectionError.pairingInvalid, failed: .relay, headline: "Relay Mode needs to be set up again", commands: []),
         Row(name: "握手失敗", error: RelayConnectionError.handshakeFailed, failed: .relay, headline: "This host doesn’t look like the one you added", commands: []),
         Row(name: "續傳版本太舊", error: RelayConnectionError.unsupportedResumeVersion, failed: .relay, headline: "Purrdr is too old for Relay Mode with this host", commands: []),
@@ -119,9 +111,9 @@ struct RelayLimitMessagesTests {
         #expect(!diagnosis.steps.isEmpty)
     }
 
-    @Test("兩種限制的下一步都指向主機設定,不說自動改用別的連線")
+    @Test("限制的下一步指向主機設定,不說自動改用別的連線")
     func limitStepsPointToHostSettings() {
-        let errors: [RelayConnectionError] = [.deviceLimit, .notBound]
+        let errors: [RelayConnectionError] = [.deviceLimit]
         for error in errors {
             let diagnosis = ConnectionDiagnosis(method: .relay, error: error)
             #expect(diagnosis.steps.contains { $0.text.contains("Settings > Hosts") }, "\(error)")
@@ -139,53 +131,11 @@ struct RelayLimitMessagesTests {
 
     // MARK: - 重連退避沿用冷卻
 
-    @Test("裝置已滿 300 秒、沒綁定 1 小時;其他錯誤維持原本的指數退避")
+    @Test("裝置已滿 300 秒;其他錯誤維持原本的指數退避")
     func backoffForOtherLimits() {
         #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.deviceLimit) == .seconds(300))
-        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.notBound) == .seconds(3600))
         #expect(HostUpdates.backoff(afterFailures: 1, error: HostServiceError.unreachable) == .seconds(1))
         #expect(HostUpdates.backoff(afterFailures: 3, error: nil) == .seconds(4))
         #expect(HostUpdates.backoff(afterFailures: 20, error: HostServiceError.unreachable) == .seconds(30))
-    }
-}
-
-/// 後台說沒開通時,中繼模式選項隱藏(#980)。
-@MainActor
-@Suite("會員:中繼模式被關閉")
-struct RelayModeTurnedOffTests {
-    let backend = HTTPStub()
-    let tokens = InMemoryTokenStore()
-
-    func makeModel() -> MemberModel {
-        MemberModel(
-            session: MemberSession(
-                transport: URLSessionBackendTransport(baseURL: backend.baseURL, session: backend.urlSession), tokenStore: tokens),
-            google: GoogleSignIn(configuration: GoogleSignIn.Configuration(clientID: "123-abc.apps.googleusercontent.com")))
-    }
-
-    func restoreWithRelayMode() async throws -> MemberModel {
-        try tokens.setRefreshToken("refresh-0")
-        try tokens.setAccessToken(StoredAccessToken(token: "access-old", expiresAt: Date(timeIntervalSince1970: 0)))
-        backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(refreshToken: "refresh-1", member: Replies.appleMember)))
-        backend.on("GET", "/v1/members/me", .json(200, #"{"member": {"id": "member-1", "identities": []}}"#))
-        let model = makeModel()
-        await model.restore()
-        let services = InMemoryRelayServiceStore()
-        services.upsert(RelayService(accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.mysub.workers.dev", version: "1.1.0"))
-        model.relayBinding = RelayBindingModel(services: services, tokens: InMemoryRelayTokenStore(), transport: FakeRoutes([:]), artifact: nil)
-        await model.foregroundChanged(isActive: true)
-        return model
-    }
-
-    @Test("登入且這支手機有中繼服務就看得到中繼模式;領憑證被告知不能用後就隱藏並留下提示旗標")
-    func hidesAfterNotBound() async throws {
-        let model = try await restoreWithRelayMode()
-        try #require(model.relayModeAvailable)
-        #expect(!model.relayReportedNotBound)
-
-        model.reportRelayNotBound()
-
-        #expect(!model.relayModeAvailable)
-        #expect(model.relayReportedNotBound)
     }
 }

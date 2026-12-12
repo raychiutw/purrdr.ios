@@ -7,9 +7,9 @@ import Synchronization
 import Testing
 @testable import PurrdrFeatures
 
-/// 中繼模式的診斷(#1211)在 Features 這一層:事件對應到診斷檔的固定欄位、啟用流程各階段、主機連線狀態。只記固定代碼與數字。
+/// 中繼模式的診斷(#1211)在 Features 這一層:事件對應到診斷檔的固定欄位、主機連線狀態。只記固定代碼與數字。
 @MainActor
-@Suite("中繼診斷:對應、啟用流程、主機狀態", .timeLimit(.minutes(1)))
+@Suite("中繼診斷:對應、主機狀態", .timeLimit(.minutes(1)))
 struct RelayDiagnosticsFeaturesTests {
     final class Recorder: Sendable {
         private let stored = Mutex<[RelayDiagnosticEvent]>([])
@@ -44,98 +44,10 @@ struct RelayDiagnosticsFeaturesTests {
         #expect(line.contains("\"fields\":{"))
     }
 
-    // MARK: - 啟用流程
-
-    static let address = RelayAddress(keyHash: String(repeating: "ab", count: 32), hostPublicKey: String(repeating: "cd", count: 32))!
-
-    struct Failure: Error {}
-
     final class SeenBox: Sendable {
         private let stored = Mutex<[HostUpdates.Diagnostic]>([])
         var items: [HostUpdates.Diagnostic] { stored.withLock { $0 } }
         func append(_ item: HostUpdates.Diagnostic) { stored.withLock { $0.append(item) } }
-    }
-
-    final class Knobs: @unchecked Sendable {
-        var enrollError: (any Error)?
-        var verifyError: (any Error)?
-        var saveError: (any Error)?
-    }
-
-    private func makeModel(_ knobs: Knobs, recorder: Recorder, available: Bool = true, deadline: Duration = .seconds(30)) throws -> RelayActivationModel {
-        RelayActivationModel(
-            host: HostConfiguration(name: "Mac", hostService: try #require(HostServiceAddress("mac.tail1234.ts.net"))),
-            availability: .canActivate, isAvailable: { available }, isReadOnly: { false },
-            enroll: { _ in
-                if let error = knobs.enrollError { throw error }
-                return Self.address
-            },
-            verify: { _ in
-                if let error = knobs.verifyError { throw error }
-            },
-            save: { _ in if let error = knobs.saveError { throw error } },
-            discard: { _ in }, verifyDeadline: deadline, diagnostics: recorder.context())
-    }
-
-    @Test("啟用成功:依序記開始、登錄、連線測試、儲存、完成(毫秒)")
-    func activationSuccessSequence() async throws {
-        let recorder = Recorder()
-        let model = try makeModel(Knobs(), recorder: recorder)
-
-        await model.activate(name: "Mac")
-
-        #expect(recorder.codes == ["activation_started", "enroll_done", "verify_started", "verify_ok", "save_ok", "activation_done"])
-        #expect(recorder.first("activation_done")?.value != nil)
-    }
-
-    @Test("沒綁定:activation_blocked(notBound),不開始")
-    func blockedWhenNotBound() async throws {
-        let recorder = Recorder()
-        let model = try makeModel(Knobs(), recorder: recorder, available: false)
-        await model.activate(name: "Mac")
-        #expect(recorder.codes == ["activation_blocked"])
-        #expect(recorder.first("activation_blocked")?.reason == "notBound")
-    }
-
-    @Test("登錄失敗:activation_problem 帶階段 enroll 與問題代碼")
-    func enrollFailure() async throws {
-        let recorder = Recorder()
-        let knobs = Knobs()
-        knobs.enrollError = RelayEnrollmentError.hostLacksRelay
-        try await makeModel(knobs, recorder: recorder).activate(name: "Mac")
-        let problem = try #require(recorder.first("activation_problem"))
-        #expect(problem.stage == "enroll")
-        #expect(problem.reason == "hostNeedsUpdate")
-    }
-
-    @Test("連線測試失敗:verify_failed 帶固定原因(unreachable),問題代碼 relayUnreachable")
-    func verifyFailure() async throws {
-        let failing = Recorder()
-        let knobs = Knobs()
-        knobs.verifyError = HostServiceError.unreachable
-        try await makeModel(knobs, recorder: failing).activate(name: "Mac")
-        #expect(failing.first("verify_failed")?.reason == "service.unreachable")
-        #expect(failing.first("activation_problem")?.reason == "relayUnreachable")
-    }
-
-    @Test("儲存失敗:save_failed 與 activation_problem(saveFailed)")
-    func saveFailure() async throws {
-        let recorder = Recorder()
-        let knobs = Knobs()
-        knobs.saveError = Failure()
-        try await makeModel(knobs, recorder: recorder).activate(name: "Mac")
-        #expect(recorder.first("save_failed")?.stage == "save")
-        #expect(recorder.first("activation_problem")?.reason == "saveFailed")
-    }
-
-    @Test("啟用事件不含主機名稱、位址、金鑰雜湊")
-    func activationEventsAreClean() async throws {
-        let recorder = Recorder()
-        let knobs = Knobs()
-        knobs.verifyError = Failure()
-        try await makeModel(knobs, recorder: recorder).activate(name: "Private-Name-Studio")
-        let text = recorder.events.map { "\($0.code) \($0.reason ?? "") \($0.stage ?? "") \($0.fields)" }.joined()
-        for word in ["Private-Name-Studio", "mac.tail1234", Self.address.keyHash, Self.address.hostPublicKey] { #expect(!text.contains(word)) }
     }
 
     // MARK: - 主機連線狀態

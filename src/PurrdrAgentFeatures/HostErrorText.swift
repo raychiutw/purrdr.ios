@@ -144,22 +144,6 @@ package enum HostErrorText {
         }
     }
 
-    /// 中繼模式每次連線都要登入帳號(#1208 B):沒登入或登入失效時不是「連不上」,說明要登入,並給不登入的出路。
-    package static var relaySignedOutGuidance: RelayGuidance {
-        RelayGuidance(
-            concernsHost: false, headline: String(localized: "Relay Mode needs you signed in"),
-            steps: [
-                String(localized: "Open Settings, tap Account, and sign in."),
-                String(localized: "Or open Settings > Hosts, pick this host, and choose another way to connect."),
-            ])
-    }
-
-    package static var relaySignedOutMessage: String {
-        let guidance = relaySignedOutGuidance
-        let steps = guidance.steps.joined(separator: " ")
-        return String(localized: "\(guidance.headline). \(steps)")
-    }
-
     /// 中繼模式失敗的一句話說明:headline 加上步驟。
     package static func relayMessage(_ error: RelayConnectionError) -> String {
         let guidance = relayGuidance(error)
