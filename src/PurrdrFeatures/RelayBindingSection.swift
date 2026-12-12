@@ -46,12 +46,10 @@ struct RelayBindingSection: View {
                 .accessibilityIdentifier("account.relayBinding.version")
             tokenRows(for: service)
             if model.needsAppUpdate(for: service.accountID) {
-                Label("Your relay is newer than this version of Purrdr. Update Purrdr from the App Store.", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                RelayWarningLabel("Your relay is newer than this version of Purrdr. Update Purrdr from the App Store.", systemImage: "exclamationmark.triangle.fill")
                     .accessibilityIdentifier("account.relayBinding.updateRequired")
             } else if model.isUpdateAvailable(for: service.accountID), !model.hasToken(accountID: service.accountID) {
-                Label("A newer relay is available. Paste this account’s Cloudflare token to update it.", systemImage: "arrow.up.circle")
-                    .foregroundStyle(.orange)
+                RelayWarningLabel("A newer relay is available. Paste this account’s Cloudflare token to update it.", systemImage: "arrow.up.circle")
                     .accessibilityIdentifier("account.relayBinding.updateAvailable")
             }
             actionRows(for: service)
@@ -64,12 +62,10 @@ struct RelayBindingSection: View {
     private func tokenRows(for service: RelayService) -> some View {
         if model.hasToken(accountID: service.accountID) {
             if let expiry, expiry.isTokenInvalid(accountID: service.accountID) {
-                Label("Your Cloudflare token no longer works. Create a new one to keep your relay working.", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                RelayWarningLabel("Your Cloudflare token no longer works. Create a new one to keep your relay working.", systemImage: "exclamationmark.triangle.fill")
                     .accessibilityIdentifier("account.relayBinding.tokenInvalid")
             } else if let expiry, let reminder = expiry.reminder(for: service.accountID) {
-                Label(Self.text(for: reminder), systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                RelayWarningLabel(Self.text(for: reminder), systemImage: "exclamationmark.triangle.fill")
                     .accessibilityIdentifier("account.relayBinding.expiryReminder")
             }
             LabeledContent("Token expires") {
@@ -302,5 +298,24 @@ struct RelayServicesSettingsPage: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .accessibilityIdentifier("settings.relayServices")
+    }
+}
+
+/// 警示列:文字用主要色,警告色只上在圖示(DESIGN.md「橙色警示」)。
+private struct RelayWarningLabel: View {
+    let text: String
+    let systemImage: String
+
+    init(_ text: String, systemImage: String) {
+        self.text = text
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Label {
+            Text(LocalizedStringKey(text))
+        } icon: {
+            Image(systemName: systemImage).foregroundStyle(AccessibleColors.planUsageLow.color)
+        }
     }
 }
