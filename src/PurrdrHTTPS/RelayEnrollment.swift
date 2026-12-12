@@ -189,7 +189,6 @@ public struct MemberRelayTickets: RelayTicketProviding {
                 reason: RelayDiagnosticsContext.backendCode(of: BackendError.backend(status: status, code: code, message: message)),
                 fields: ["status": status]))
             switch code {
-            case "relay_quota_exhausted": throw RelayConnectionError.quotaExhausted
             case "relay_device_limit": throw RelayConnectionError.deviceLimit
             case "relay_not_bound":
                 onNotBound?()

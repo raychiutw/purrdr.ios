@@ -22,7 +22,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
     case pairingUnavailable
     // 中繼這一段。
     case deviceLimit
-    case quotaExhausted
     case hostOffline
     case hostBusy
     case connectionLost
@@ -83,14 +82,13 @@ public enum RelayPairingProblem: Equatable, Sendable {
     }
 
     private static func problem(for error: RelayConnectionError) -> RelayPairingProblem {
-        if error.isQuotaExhausted { return .quotaExhausted }
         switch error {
         case .deviceLimit: return .deviceLimit
         case .notBound: return .notBound
         case .pairingInvalid: return .pairingInvalid
         case .overloaded: return .hostBusy
         case .unsupportedSuite, .unsupportedResumeVersion: return .appTooOld
-        case .handshakeFailed, .closed, .quotaExhausted: return .connectionLost
+        case .handshakeFailed, .closed: return .connectionLost
         }
     }
 
@@ -105,7 +103,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 要不要多放「改用 HTTPS 或 SSH 配對」(#1046):這條路現在走不通,或要等很久。
     public var suggestsOtherMethods: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notBound, .signInRequired, .notReady, .quotaExhausted,
+        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notBound, .signInRequired, .notReady,
              .noApprovedDevice, .noApproverAvailable:
             return true
         default:
@@ -116,7 +114,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 重新掃一次 QR code 有機會成功。
     public var canScanAgain: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notBound, .signInRequired, .appTooOld, .quotaExhausted,
+        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notBound, .signInRequired, .appTooOld,
              .noApprovedDevice:
             return false
         default:
@@ -135,7 +133,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .denied: return String(localized: "The request was declined")
         case .pairingUnavailable: return String(localized: "The host can’t pair right now")
         case .deviceLimit: return String(localized: "This host already has 3 devices connected")
-        case .quotaExhausted: return String(localized: "Relay Mode is paused for today")
         case .hostOffline: return String(localized: "The host isn’t online")
         case .hostBusy: return String(localized: "The host is busy")
         case .connectionLost: return String(localized: "The connection dropped")
@@ -183,8 +180,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [String(localized: "Make sure the Purrdr host service is running on it, then try again.")]
         case .deviceLimit:
             return [String(localized: "Disconnect Purrdr on another device, then scan the QR code again.")]
-        case .quotaExhausted:
-            return [String(localized: "It comes back at 0:00 UTC."), String(localized: "To pair now, use HTTPS or SSH instead.")]
         case .hostOffline:
             return [
                 String(localized: "Make sure the host is awake and connected to the internet."),

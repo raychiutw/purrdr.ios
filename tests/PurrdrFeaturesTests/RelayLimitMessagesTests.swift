@@ -5,22 +5,13 @@ import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
-/// 中繼模式額度用完與裝置已滿的畫面文字、分段診斷與自動改走的說明(#980)。
+/// 中繼模式裝置已滿與沒綁定的畫面文字、分段診斷與自動改走的說明(#980)。
 @Suite("中繼模式:提示與診斷")
 struct RelayLimitMessagesTests {
     typealias Kind = ConnectionDiagnosis.Segment.Kind
     typealias Status = ConnectionDiagnosis.Segment.Status
 
     // MARK: - 錯誤說明
-
-    @Test("額度用完:今日暫停、UTC 0:00 恢復")
-    func quotaText() {
-        let text = HostErrorText.message(for: RelayConnectionError.quotaExhausted, connection: .relay)
-        #expect(text.contains("paused for today"))
-        #expect(text.contains("0:00 UTC"))
-        #expect(text.contains("Settings > Hosts"))
-        #expect(HostErrorText.message(for: RelayConnectionError.closed(code: 4429), connection: .relay) == text)
-    }
 
     @Test("裝置已滿:這台主機已有 3 支裝置在連線")
     func deviceLimitText() {
@@ -56,7 +47,7 @@ struct RelayLimitMessagesTests {
     func everyRelayErrorHasText() {
         let generic = String(localized: "Couldn’t reach this host. Try again.")
         let errors: [RelayConnectionError] = [
-            .quotaExhausted, .deviceLimit, .notBound, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
+            .deviceLimit, .notBound, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
             .closed(code: nil), .closed(code: 1006),
         ]
         for error in errors {
@@ -68,7 +59,7 @@ struct RelayLimitMessagesTests {
     @Test("說明與診斷出自同一份來源:說明含診斷的 headline 與每一步")
     func messageAndDiagnosisShareOneSource() {
         let errors: [RelayConnectionError] = [
-            .quotaExhausted, .deviceLimit, .notBound, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
+            .deviceLimit, .notBound, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
             .closed(code: nil), .closed(code: 4429),
         ]
         for error in errors {
@@ -101,8 +92,7 @@ struct RelayLimitMessagesTests {
     }
 
     private static let rows: [Row] = [
-        Row(name: "額度用完", error: RelayConnectionError.quotaExhausted, failed: .relay, headline: "Relay Mode is paused for today", commands: []),
-        Row(name: "4429 關閉", error: RelayConnectionError.closed(code: 4429), failed: .relay, headline: "Relay Mode is paused for today", commands: []),
+        Row(name: "關閉碼", error: RelayConnectionError.closed(code: 4429), failed: .relay, headline: "Can’t connect to the relay service", commands: []),
         Row(name: "裝置已滿", error: RelayConnectionError.deviceLimit, failed: .relay, headline: "This host already has 3 devices connected", commands: []),
         Row(name: "沒綁定", error: RelayConnectionError.notBound, failed: .relay, headline: "Relay Mode needs your Cloudflare account", commands: []),
         Row(name: "配對失效", error: RelayConnectionError.pairingInvalid, failed: .relay, headline: "Relay Mode needs to be set up again", commands: []),
@@ -129,9 +119,9 @@ struct RelayLimitMessagesTests {
         #expect(!diagnosis.steps.isEmpty)
     }
 
-    @Test("三種限制的下一步都指向主機設定,不說自動改用別的連線")
+    @Test("兩種限制的下一步都指向主機設定,不說自動改用別的連線")
     func limitStepsPointToHostSettings() {
-        let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notBound]
+        let errors: [RelayConnectionError] = [.deviceLimit, .notBound]
         for error in errors {
             let diagnosis = ConnectionDiagnosis(method: .relay, error: error)
             #expect(diagnosis.steps.contains { $0.text.contains("Settings > Hosts") }, "\(error)")
@@ -141,7 +131,7 @@ struct RelayLimitMessagesTests {
 
     @Test("中繼段落有自己的名稱")
     func segmentTitles() {
-        let diagnosis = ConnectionDiagnosis(method: .relay, error: RelayConnectionError.quotaExhausted)
+        let diagnosis = ConnectionDiagnosis(method: .relay, error: RelayConnectionError.deviceLimit)
         let titles = diagnosis.segments.map(\.title)
         #expect(titles.contains("Purrdr’s relay service"))
         #expect(titles.contains("The host on the relay"))
@@ -149,23 +139,13 @@ struct RelayLimitMessagesTests {
 
     // MARK: - 重連退避沿用冷卻
 
-    private static let tenAM = Date(timeIntervalSince1970: 1_796_637_600)
-
-    @Test("額度用完:重連退避等到下一個 UTC 0:00,不持續重撥")
-    func backoffWaitsForQuota() {
-        let wait = HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.quotaExhausted, now: Self.tenAM)
-        #expect(wait == .seconds(14 * 3600))
-        let closed = HostUpdates.backoff(afterFailures: 9, error: RelayConnectionError.closed(code: 4429), now: Self.tenAM)
-        #expect(closed == .seconds(14 * 3600))
-    }
-
-    @Test("裝置已滿 300 秒、沒開通 1 小時;其他錯誤維持原本的指數退避")
+    @Test("裝置已滿 300 秒、沒綁定 1 小時;其他錯誤維持原本的指數退避")
     func backoffForOtherLimits() {
-        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.deviceLimit, now: Self.tenAM) == .seconds(300))
-        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.notBound, now: Self.tenAM) == .seconds(3600))
-        #expect(HostUpdates.backoff(afterFailures: 1, error: HostServiceError.unreachable, now: Self.tenAM) == .seconds(1))
-        #expect(HostUpdates.backoff(afterFailures: 3, error: nil, now: Self.tenAM) == .seconds(4))
-        #expect(HostUpdates.backoff(afterFailures: 20, error: HostServiceError.unreachable, now: Self.tenAM) == .seconds(30))
+        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.deviceLimit) == .seconds(300))
+        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.notBound) == .seconds(3600))
+        #expect(HostUpdates.backoff(afterFailures: 1, error: HostServiceError.unreachable) == .seconds(1))
+        #expect(HostUpdates.backoff(afterFailures: 3, error: nil) == .seconds(4))
+        #expect(HostUpdates.backoff(afterFailures: 20, error: HostServiceError.unreachable) == .seconds(30))
     }
 }
 

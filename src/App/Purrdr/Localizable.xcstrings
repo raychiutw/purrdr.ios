@@ -133,13 +133,13 @@
         }
       }
     },
-    "Connected through Relay Mode, uses your relay quota" : {
+    "Connected through Relay Mode, uses your Cloudflare free quota" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "透過中繼模式連線，會用掉你的中繼額度"
+            "value" : "透過中繼模式連線，會用到你 Cloudflare 帳號的免費額度"
           }
         }
       }
@@ -371,6 +371,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在準備中繼的位址⋯"
+          }
+        }
+      }
+    },
+    "Relay Mode uses your Cloudflare account’s free quota. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式會用到你 Cloudflare 帳號的免費額度。只有你在這裡允許，Purrdr 才會改用它；你隨時都可以自己選它。"
           }
         }
       }
@@ -822,6 +833,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新中繼"
+          }
+        }
+      }
+    },
+    "Use Cloudflare Quota?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要使用 Cloudflare 額度嗎？"
           }
         }
       }
@@ -9231,17 +9253,6 @@
         }
       }
     },
-    "It comes back at 0:00 UTC." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "UTC 0:00 恢復。"
-          }
-        }
-      }
-    },
     "It starts by itself when you sign in to this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14180,17 +14191,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中繼模式已開啟"
-          }
-        }
-      }
-    },
-    "Relay Mode is paused for today" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式今日暫停"
           }
         }
       }
@@ -20589,17 +20589,6 @@
         }
       }
     },
-    "To connect now, open Settings > Hosts, pick this host, and choose another way to connect." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要現在連線，請到「設定 > 主機」開啟這台主機的設定，改用其他連線方式。"
-          }
-        }
-      }
-    },
     "To mark notes, Purrdr updates Claude Code’s notes on this host. You can undo Purrdr’s changes in Settings." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20607,17 +20596,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為了標記註記，Purrdr 會更新這台主機上 Claude Code 的註記。可以在設定中復原 Purrdr 的變更。"
-          }
-        }
-      }
-    },
-    "To pair now, use HTTPS or SSH instead." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想現在配對，請改用 HTTPS 或 SSH。"
           }
         }
       }
@@ -23577,6 +23555,28 @@
         }
       }
     },
+    "“%@” is %@. Downloading it through the relay uses part of your Cloudflare free quota." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」大小為 %2$@。經中繼下載會用掉一部分你 Cloudflare 帳號的免費額度。"
+          }
+        }
+      }
+    },
+    "“%@” is %@. Sending it through the relay uses part of your Cloudflare free quota." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」大小為 %2$@。經中繼傳送會用掉一部分你 Cloudflare 帳號的免費額度。"
+          }
+        }
+      }
+    },
     "“%@” wants to use %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24704,39 +24704,6 @@
         }
       }
     },
-    "Use Relay Quota?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要使用中繼額度嗎？"
-          }
-        }
-      }
-    },
-    "“%@” is %@. Sending it through the relay uses part of your relay quota." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」大小為 %2$@。經中繼傳送會用掉一部分中繼額度。"
-          }
-        }
-      }
-    },
-    "“%@” is %@. Downloading it through the relay uses part of your relay quota." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」大小為 %2$@。經中繼下載會用掉一部分中繼額度。"
-          }
-        }
-      }
-    },
     "Sending “%@”…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25376,17 +25343,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會用標示「使用中」的那一組。拖拉可以調整順序，在某一列向右滑就改用它。"
-          }
-        }
-      }
-    },
-    "Relay Mode counts toward your daily message limit. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式會用掉每日的訊息額度。只有你在這裡允許，Purrdr 才會改用它；你隨時都可以自己選它。"
           }
         }
       }

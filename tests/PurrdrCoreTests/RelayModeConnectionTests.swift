@@ -102,9 +102,9 @@ struct RelayModeConnectionTests {
         }
     }
 
-    @Test("領憑證失敗:後台的錯誤碼原樣丟出(額度、裝置數、未開通、配對失效)")
+    @Test("領憑證失敗:後台的錯誤碼原樣丟出(裝置數、沒綁定、配對失效)")
     func ticketErrorsKeepBackendCode() async throws {
-        for (status, code) in [(429, "relay_quota_exhausted"), (409, "relay_device_limit"), (409, "relay_not_bound"), (404, "relay_pairing_invalid")] {
+        for (status, code) in [(409, "relay_device_limit"), (409, "relay_not_bound"), (404, "relay_pairing_invalid")] {
             let body = #"{"error":{"code":"\#(code)","message":"m"}}"#
             let backend = FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(status, body)])
             let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))

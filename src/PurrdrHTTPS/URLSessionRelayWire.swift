@@ -3,7 +3,7 @@ import PurrdrCore
 import Synchronization
 
 /// 以 `URLSessionWebSocketTask`(系統 TLS)連中繼服務的 WebSocket(#979):`Authorization: Bearer <憑證>`,只收送二進位訊息;
-/// 中繼服務的控制通知(文字 JSON)原樣交給上層。連線被拒(401、409 `relay_device_limit`、429 額度用完)到第一次收送才知道。
+/// 中繼服務的控制通知(文字 JSON)原樣交給上層。連線被拒(401、409 `relay_device_limit`)到第一次收送才知道。
 /// 升級請求帶 Bearer 憑證,所以拒絕所有重新導向(#574 的做法,#1068)。
 public struct URLSessionRelayWireConnecting: RelayWireConnecting {
     public init() {}
@@ -89,7 +89,6 @@ final class URLSessionRelayWire: RelayWireSession, @unchecked Sendable {
     /// 升級被拒的 HTTP 狀態對應成中繼的明確錯誤(purrdr.server#ADR-0019);其他當成連線中斷。
     private static func map(response: URLResponse?) -> any Error {
         switch (response as? HTTPURLResponse)?.statusCode {
-        case 429: RelayConnectionError.quotaExhausted
         case 409: RelayConnectionError.deviceLimit
         case 401: RelayConnectionError.pairingInvalid
         case 503: HostServiceError.unreachable

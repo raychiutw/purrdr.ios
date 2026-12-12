@@ -4,38 +4,25 @@ import PurrdrHTTPS
 import Synchronization
 import Testing
 
-/// 中繼模式的額度用完與裝置已滿(#980):錯誤分類、重撥等待、領憑證的錯誤碼對應。
-@Suite("中繼模式:額度與裝置上限")
+/// 中繼模式的裝置已滿與沒綁定(#980):錯誤分類、重撥等待、領憑證的錯誤碼對應。
+@Suite("中繼模式:裝置上限與沒綁定")
 struct RelayLimitTests {
-    /// 2026-12-07 10:00:00 UTC
-    static let tenAM = Date(timeIntervalSince1970: 1_796_637_600)
-
-    @Test("連線被中繼以 4429 關閉也算額度用完")
-    func closeCodeIsQuota() {
-        #expect(RelayConnectionError.quotaExhausted.isQuotaExhausted)
-        #expect(RelayConnectionError.closed(code: 4429).isQuotaExhausted)
-        #expect(!RelayConnectionError.closed(code: 1006).isQuotaExhausted)
-        #expect(!RelayConnectionError.deviceLimit.isQuotaExhausted)
-    }
-
-    @Test("限制類錯誤:額度用完、裝置已滿、沒開通、4429 關閉;一般連線失敗不是")
+    @Test("限制類錯誤:裝置已滿、沒綁定;一般連線失敗與任何關閉碼都不是")
     func limitClassification() {
-        let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notBound, .closed(code: 4429)]
+        let errors: [RelayConnectionError] = [.deviceLimit, .notBound]
         for error in errors {
             #expect(error.isLimit, "\(error)")
         }
         #expect(!RelayConnectionError.handshakeFailed.isLimit)
         #expect(!RelayConnectionError.closed(code: 1006).isLimit)
+        #expect(!RelayConnectionError.closed(code: 4429).isLimit)
     }
 
-    @Test("重撥等待:額度用完到下一個 UTC 0:00,沒開通 1 小時,裝置已滿與其他 300 秒")
+    @Test("重撥等待:沒綁定 1 小時,裝置已滿與其他 300 秒")
     func retryDelays() {
-        #expect(RelayConnectionError.quotaExhausted.retryDelay(now: Self.tenAM) == 14 * 3600)
-        #expect(RelayConnectionError.closed(code: 4429).retryDelay(now: Self.tenAM) == 14 * 3600)
-        #expect(RelayConnectionError.notBound.retryDelay(now: Self.tenAM) == 3600)
-        #expect(RelayConnectionError.deviceLimit.retryDelay(now: Self.tenAM) == 300)
-        let midnight = Date(timeIntervalSince1970: 1_796_601_600)
-        #expect(RelayConnectionError.quotaExhausted.retryDelay(now: midnight) == 86_400)
+        #expect(RelayConnectionError.notBound.retryDelay == 3600)
+        #expect(RelayConnectionError.deviceLimit.retryDelay == 300)
+        #expect(RelayConnectionError.closed(code: 4429).retryDelay == 300)
     }
 
     @Test("領憑證時沒登入:原樣丟 signedOut,不當成沒開通、不通知上層(#1067)")
@@ -86,11 +73,10 @@ struct RelayLimitTests {
         await #expect(throws: CancellationError.self) { _ = try await tickets.ticket() }
     }
 
-    @Test("領憑證的錯誤碼對應:額度、裝置已滿、沒綁定、配對失效;沒綁定時通知上層")
+    @Test("領憑證的錯誤碼對應:裝置已滿、沒綁定、配對失效;沒綁定時通知上層")
     func ticketErrorCodes() async throws {
         let table: [(String, Int, RelayConnectionError)] = [
-            ("relay_quota_exhausted", 429, .quotaExhausted), ("relay_device_limit", 409, .deviceLimit),
-            ("relay_not_bound", 409, .notBound), ("relay_pairing_invalid", 404, .pairingInvalid),
+            ("relay_device_limit", 409, .deviceLimit), ("relay_not_bound", 409, .notBound), ("relay_pairing_invalid", 404, .pairingInvalid),
         ]
         for (code, status, expected) in table {
             let body = #"{"error":{"code":"\#(code)","message":"x"}}"#

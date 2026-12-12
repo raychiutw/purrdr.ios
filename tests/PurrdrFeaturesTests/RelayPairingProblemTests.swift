@@ -49,8 +49,7 @@ struct RelayPairingProblemTests {
             (RelayPairingError.connectionLost, .connectionLost),
             (RelayPairingError.unexpectedMessage, .somethingWentWrong),
             (RelayConnectionError.deviceLimit, .deviceLimit),
-            (RelayConnectionError.quotaExhausted, .quotaExhausted),
-            (RelayConnectionError.closed(code: RelayConnectionError.quotaCloseCode), .quotaExhausted),
+            (RelayConnectionError.closed(code: 4429), .connectionLost),
             (RelayConnectionError.notBound, .notBound),
             (RelayConnectionError.pairingInvalid, .pairingInvalid),
             (RelayConnectionError.overloaded, .hostBusy),
@@ -70,7 +69,7 @@ struct RelayPairingProblemTests {
     func everyProblemHasDistinctCopy() {
         let all: [RelayPairingProblem] = [
             .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .noApproverAvailable, .expired, .denied, .pairingUnavailable,
-            .deviceLimit, .quotaExhausted, .hostOffline, .hostBusy, .connectionLost, .notBound, .signInRequired, .notReady, .appTooOld,
+            .deviceLimit, .hostOffline, .hostBusy, .connectionLost, .notBound, .signInRequired, .notReady, .appTooOld,
             .pairingInvalid, .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
             .saveFailed, .somethingWentWrong,
         ]
@@ -93,7 +92,6 @@ struct RelayPairingProblemTests {
         #expect(RelayPairingProblem.notBound.suggestsOtherMethods)
         #expect(RelayPairingProblem.signInRequired.suggestsOtherMethods)
         #expect(!RelayPairingProblem.signInRequired.canScanAgain)
-        #expect(RelayPairingProblem.quotaExhausted.suggestsOtherMethods)
         #expect(!RelayPairingProblem.wrongCode.suggestsOtherMethods)
         #expect(RelayPairingProblem.wrongCode.canScanAgain)
         #expect(RelayPairingProblem.expired.canScanAgain)

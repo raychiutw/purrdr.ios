@@ -20,7 +20,7 @@ public enum RelayWireMessage: Sendable, Equatable {
     case binary(Data)
     /// 中繼服務的控制通知(JSON 文字):`{"type":"peer","state":"up"|"down"}`、`{"type":"dropped","reason":"host_offline"}`。
     case control(String)
-    /// 中繼服務關閉連線(帶 close code,例如額度用完 4429)。
+    /// 中繼服務關閉連線(帶 close code)。
     case closed(code: Int?)
 }
 
