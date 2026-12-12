@@ -235,9 +235,20 @@ extension AccessibleColors {
     )
 }
 
+extension AccessibleColors {
+    /// 聊天列「工作中」狀態文字(iPad 稽核 `testAccessibilityAuditTwoColumns` 量到:主色在被選取的列〔底色是主色調〕上對比不足):
+    /// 比主色深一階(淺色)／亮一階(深色),選取底色上也 ≥ 4.5:1。
+    static let statusWorking = ContrastPalette(
+        light: ThemeColor(red: 0x07, green: 0x5C, blue: 0x45),
+        dark: ThemeColor(red: 0x5D, green: 0xE0, blue: 0xB3),
+        lightHighContrast: ThemeColor(red: 0x05, green: 0x45, blue: 0x34),
+        darkHighContrast: ThemeColor(red: 0x8A, green: 0xF0, blue: 0xCC)
+    )
+}
+
 extension ShapeStyle where Self == Color {
     /// 聊天列「需要你」狀態文字色。
     static var statusNeedsYouText: Color { AccessibleColors.statusNeedsYou.color }
-    /// 聊天列「工作中」狀態文字色:直接用 app 主色(`AccentColor`,淺色對白底 5.3:1、深色對黑底 10.6:1)。
-    static var statusWorkingText: Color { .appAccent }
+    /// 聊天列「工作中」狀態文字色(比主色深／亮一階,見 `AccessibleColors.statusWorking`)。
+    static var statusWorkingText: Color { AccessibleColors.statusWorking.color }
 }
