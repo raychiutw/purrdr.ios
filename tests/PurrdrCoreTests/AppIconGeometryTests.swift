@@ -91,23 +91,15 @@ struct AppIconGeometryTests {
         #expect(assets.sorted() == ["1-paw.svg"], "資產 = \(assets)")
     }
 
-    @Test("貓掌淺色填色是翡翠綠 #0B7A5C")
-    func pawLightFillIsEmerald() throws {
+    @Test("貓掌只有一種綠色 #258B69,淺色與深色外觀相同(對比取兩種底色的折衷)")
+    func pawUsesOneGreenInLightAndDark() throws {
         let fill = try #require(try Self.svg("1-paw.svg").firstMatch(of: /<g fill="(#[0-9A-Fa-f]{6})"/)).1
-        #expect(fill.uppercased() == "#0B7A5C")
-    }
-
-    @Test("貓掌深色 fill-specialization 是翡翠綠 #3CCF9E")
-    func pawDarkFillIsEmerald() throws {
+        #expect(fill.uppercased() == "#258B69")
         let data = try Data(contentsOf: Self.iconFolder.appending(path: "icon.json"))
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let layers = (root["groups"] as? [[String: Any]] ?? []).flatMap { $0["layers"] as? [[String: Any]] ?? [] }
         let paw = try #require(layers.first { $0["image-name"] as? String == "1-paw.svg" })
         let specializations = paw["fill-specializations"] as? [[String: Any]] ?? []
-        let dark = try #require(specializations.first { $0["appearance"] as? String == "dark" })
-        let solid = try #require((dark["value"] as? [String: Any])?["solid"] as? String)
-        let channels = solid.dropFirst("srgb:".count).split(separator: ",").compactMap { Double($0) }
-        let hex = channels.prefix(3).map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined()
-        #expect(hex == "3CCF9E", "dark = \(solid)")
+        #expect(!specializations.contains { $0["appearance"] as? String == "dark" }, "深色外觀不另設綠色")
     }
 }
