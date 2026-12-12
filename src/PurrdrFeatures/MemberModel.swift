@@ -99,6 +99,8 @@ public final class MemberModel {
     public let relayUsage: RelayUsageModel
     /// 中繼綁定(#1311):帳號頁貼上 Cloudflare 權杖部署中繼;`nil` 時(UI 測試)整區不顯示。composition root 設定。
     public var relayBinding: RelayBindingModel?
+    /// 權杖到期提醒(#1313):回前景與進帳號頁時更新;`nil` 時(UI 測試)不查、不排通知。composition root 設定。
+    public var relayTokenExpiry: RelayTokenExpiryModel?
 
     /// - Parameter confirmOwner: 撤銷其他裝置、新增與移除登入方式、合併等會改動帳號的操作前,要求裝置擁有者驗證;`nil` 時不驗證(只有測試)。
     /// - Parameter ownerVerificationAvailable: 這支裝置能不能驗證本人(有沒有設定密碼);`nil` 視為可以。
@@ -167,7 +169,12 @@ public final class MemberModel {
     public func foregroundChanged(isActive: Bool) async {
         guard isActive else { return }
         await refreshIfStale()
-        if case .signedIn(let member) = phase { await relayBinding?.refreshOnForeground(for: member) }
+        if case .signedIn(let member) = phase {
+            await relayTokenExpiry?.refresh(for: member)
+            await relayBinding?.refreshOnForeground(for: member)
+        } else {
+            await relayTokenExpiry?.refresh(for: nil)
+        }
     }
 
     /// 只在已登入、距上次讀取(啟動讀取或上次重讀)超過 `foregroundRefreshInterval` 時才讀。
@@ -314,7 +321,10 @@ public final class MemberModel {
             }
             let signedOutMemberID: String? = if case .signedIn(let member) = phase { member.id } else { nil }
             try await session.signOut()
-            if let signedOutMemberID { relayBinding?.forgetToken(memberID: signedOutMemberID) }
+            if let signedOutMemberID {
+                relayBinding?.forgetToken(memberID: signedOutMemberID)
+                await relayTokenExpiry?.refresh(for: nil)
+            }
             phase = .signedOut
             localState?.discardAll()
         }

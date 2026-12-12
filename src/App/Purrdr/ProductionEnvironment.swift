@@ -57,11 +57,18 @@ enum ProductionEnvironment {
                       let devices = try? await session.pushDevices(currentDeviceID: current) else { return nil }
                 return devices.first { $0.id == deviceID }?.name
             })
+        // 權杖到期提醒(#1313):與綁定共用權杖庫與裝置 id,每天最多查一次 Cloudflare。
+        let relayTokenExpiry = RelayTokenExpiryModel(
+            monitor: RelayTokenExpiryMonitor(
+                transport: URLSessionRelayDeployTransport(), backend: session, tokens: KeychainRelayTokenStore(),
+                log: UserDefaultsRelayTokenCheckLog(), scheduler: SystemRelayExpiryNotifier()),
+            deviceID: { (try? KeychainPushDeviceID().load())?.backendValue })
         return LaunchEnvironment(
             disablesAnimations: false,
             chatSeenStore: UserDefaultsChatSeenStore(),
             memberSession: session,
             relayBinding: relayBinding,
+            relayTokenExpiry: relayTokenExpiry,
             relayNotEnabled: relayNotEnabled,
             partition: partition,
             deviceOwner: SystemDeviceOwnerAuthenticator(),

@@ -7,9 +7,11 @@ import SwiftUI
 struct RelayBindingSection: View {
     @Bindable var model: RelayBindingModel
     @State private var confirmingUnbind = false
+    var expiry: RelayTokenExpiryModel?
 
     var body: some View {
         Section {
+            expiryRows
             unboundElsewhereRow
             statusRows
             setupRows
@@ -19,6 +21,21 @@ struct RelayBindingSection: View {
                 .foregroundStyle(.secondaryText)
         }
         .accessibilityIdentifier("account.relayBinding")
+    }
+
+    @ViewBuilder
+    private var expiryRows: some View {
+        if let expiry {
+            if expiry.tokenInvalid {
+                Label("Your Cloudflare token no longer works. Create a new one to keep your relay working.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("account.relayBinding.tokenInvalid")
+            } else if let reminder = expiry.reminder {
+                Label(Self.text(for: reminder), systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("account.relayBinding.expiryReminder")
+            }
+        }
     }
 
     @ViewBuilder
@@ -198,6 +215,15 @@ struct RelayBindingSection: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("account.relayBinding.problem")
+        }
+    }
+
+    private static func text(for reminder: RelayTokenExpiryReminder.Status) -> String {
+        switch reminder {
+        case .expired: String(localized: "Your Cloudflare token has expired. Create a new one to keep your relay working.")
+        case .upcoming(let daysLeft, _) where daysLeft <= 0: String(localized: "Your Cloudflare token expires today. Create a new one to keep your relay working.")
+        case .upcoming(let daysLeft, _) where daysLeft == 1: String(localized: "Your Cloudflare token expires tomorrow. Create a new one to keep your relay working.")
+        case .upcoming(let daysLeft, _): String(localized: "Your Cloudflare token expires in \(daysLeft) days. Create a new one to keep your relay working.")
         }
     }
 
