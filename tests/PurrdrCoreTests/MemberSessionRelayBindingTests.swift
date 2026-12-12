@@ -63,4 +63,15 @@ struct MemberSessionRelayBindingTests {
         #expect(reported["deviceId"] as? String == "dev-1")
         #expect(reported["expiresAt"] is NSNull)
     }
+
+    @Test("解綁:DELETE 綁定,不帶 body")
+    func sendsUnbind() async throws {
+        let backend = FakeBackend([:])
+        try await makeSession(backend).unbindRelay()
+
+        let request = try #require(backend.requests.last)
+        #expect(request.method == "DELETE")
+        #expect(request.path == "/v1/members/me/relay-binding")
+        #expect(request.body == nil)
+    }
 }
