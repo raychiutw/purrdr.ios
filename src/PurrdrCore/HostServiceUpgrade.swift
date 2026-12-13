@@ -5,9 +5,9 @@ import PurrdrNotificationContent
 public enum HostServiceRequirement {
     /// 正式 App 的最低版本。提高它要等主機服務穩定版發行、`vendor/purrdr-host/VERSION` 同步之後(見 AGENTS.md)。
     public static let productionMinimumVersion = HostServiceVersion(0, 19, 0)
-    /// Beta App 的最低版本(ADR-0035):Beta 連 beta 頻道的主機服務(`0.25.0-beta.N`),門檻比正式版高。
-    /// 比較只看數字(`HostServiceVersion` 的 `>=`),所以 `0.25.0-beta.N` 都算達到;正式 App 的門檻不受影響。
-    public static let betaMinimumVersion = HostServiceVersion(0, 25, 0)
+    /// Beta App 的最低版本(ADR-0035):Beta 連 beta 頻道的主機服務,要有房間金鑰中繼(purrdr.host#329)。
+    /// 比較只看數字(`HostServiceVersion` 的 `>=`),所以 `0.26.0-beta.N` 都算達到;正式 App 的門檻不受影響。
+    public static let betaMinimumVersion = HostServiceVersion(0, 26, 0)
 
     /// 這顆 App(正式或 Beta)要求的最低版本。
     public static func minimumVersion(for identity: AppIdentity) -> HostServiceVersion {
