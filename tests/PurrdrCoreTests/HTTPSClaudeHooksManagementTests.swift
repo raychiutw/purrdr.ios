@@ -8,7 +8,7 @@ import Testing
 @Suite("HTTPS 主機：Claude Code hook", .timeLimit(.minutes(1)))
 struct HTTPSClaudeHooksManagementTests {
     private static func start(
-        _ replies: [String: [String]] = [:], version: String = "0.19.0", readOnly: Bool = false
+        _ replies: [String: [String]] = [:], version: String = "0.25.0", readOnly: Bool = false
     ) async throws -> FakeHostService {
         var settings = FakeHostService.Settings(hostServiceVersion: version)
         settings.usageReplies = replies

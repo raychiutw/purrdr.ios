@@ -15,7 +15,7 @@ import Synchronization
 /// 回應內容來自 `vendor/purrdr-host/protocol/examples/`(兩端共用的範例，從 purrdr.host 同步)。
 final class FakeHostService: Sendable {
     /// 預設回報的主機服務版本:要不低於 app 要求的最低版本(`HostServiceRequirement.minimumVersion`),否則 HTTPS 功能一律被擋。
-    static let currentVersion = "0.20.0"
+    static let currentVersion = "0.25.0"
 
     /// `agents.list` 的回應方式。
     enum AgentsReply: Sendable {

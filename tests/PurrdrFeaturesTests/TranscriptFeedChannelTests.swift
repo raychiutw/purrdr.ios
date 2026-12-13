@@ -332,7 +332,7 @@ struct TranscriptFeedChannelTests {
     @Test("主機太舊(沒有聊天通道能力):讀取失敗並要求更新主機服務,不退回逐行讀法")
     func oldHostRequiresHostServiceUpdate() async throws {
         let setup = await Self.setup(openPage: Page(reset: true, messages: []))
-        let updateRequired = HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: "0.19.0")
+        let updateRequired = HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: "0.25.0")
         await setup.channel.setOpenError(updateRequired)
 
         let result = await Self.opened(setup)

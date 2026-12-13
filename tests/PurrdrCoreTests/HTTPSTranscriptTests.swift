@@ -93,10 +93,10 @@ struct HTTPSTranscriptTests {
         #expect(sent["lines"] as? Int == 300)
     }
 
-    @Test("視窗帶位元組上限：主機服務達最低版本(0.19.0)才送 max_bytes,更舊只限行數(#356)")
+    @Test("視窗帶位元組上限：主機服務達最低版本(0.25.0)才送 max_bytes,更舊只限行數(#356)")
     func windowSendsMaxBytesOnlyWhenHostSupportsIt() async throws {
         let reply = #"{"type":"transcript.window.result","start":100,"end":130,"records":[{"length":20,"text":"{\"n\":1}"},{"length":8,"text":"{\"n\":2}"}]}"#
-        for (version, expected) in [("0.19.0", 65_536), ("0.18.0", nil)] as [(String, Int?)] {
+        for (version, expected) in [("0.25.0", 65_536), ("0.18.0", nil)] as [(String, Int?)] {
             let service = try await FakeHostService.start(.init(transcriptReplies: ["transcript.window": reply], hostServiceVersion: version))
             defer { Task { await service.stop() } }
 

@@ -103,9 +103,9 @@ struct PlanUsageHostServiceTests {
         #expect(!PlanUsage.Account(email: nil, workspace: "Team").isSameAccount(as: .init(email: nil, workspace: "Team")))
     }
 
-    @Test("主機服務 0.19.0 起的方案用量:更舊的主機沒有 refresh、帳號與 Antigravity")
+    @Test("主機服務 0.25.0 起的方案用量:更舊的主機沒有 refresh、帳號與 Antigravity")
     func planUsageAPIVersion() {
-        #expect(HostServiceRequirement.isSatisfied(by: "0.19.0"))
+        #expect(HostServiceRequirement.isSatisfied(by: "0.25.0"))
         #expect(!HostServiceRequirement.isSatisfied(by: "0.18.2"))
     }
 }

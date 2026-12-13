@@ -11,7 +11,7 @@ import Testing
 @Suite("移除主機服務", .timeLimit(.minutes(1)))
 struct HostServiceRemovalTests {
     static let loaded = HostServiceStatusModel.Content.loaded(
-        HostServiceUpdateStatus(installedVersion: "0.19.0", updateAvailable: false, autoUpdate: true))
+        HostServiceUpdateStatus(installedVersion: "0.25.0", updateAvailable: false, autoUpdate: true))
     static let failed = HostServiceStatusModel.Content.failed(DisplayedError(error: HostServiceError.connectionLost))
 
     // MARK: - 入口
@@ -89,7 +89,7 @@ struct HostServiceRemovalTests {
                 return .init()
             }
             if command == HostServiceCommand.version {
-                return installed.value ? .init(stdout: "installed: 0.19.0\n") : .init(stderr: "command not found", exitCode: 127)
+                return installed.value ? .init(stdout: "installed: 0.25.0\n") : .init(stderr: "command not found", exitCode: 127)
             }
             installed.value = true
             return .init(stdout: HostServiceInstallModelTests.installSucceeded)

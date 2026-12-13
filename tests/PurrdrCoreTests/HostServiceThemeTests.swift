@@ -60,7 +60,7 @@ struct HostServiceThemeTests {
     @Test("主機服務沒宣告 herdr_theme(太舊):照實回報，不送訊息也不退回 SSH")
     func outdatedHostService() async throws {
         let (theme, socket) = Self.theme(features: nil)
-        let expected = HostServiceError.hostServiceUpdateRequired(.herdrTheme, installedVersion: "0.19.0")
+        let expected = HostServiceError.hostServiceUpdateRequired(.herdrTheme, installedVersion: "0.25.0")
 
         await #expect(throws: expected) { try await theme.readTheme(ifChangedFrom: nil) }
         await #expect(throws: expected) { try await theme.inspect() }
@@ -119,7 +119,7 @@ private final class ThemeSocket: HostServiceTransport, WebSocketSession {
         switch type {
         case "hello":
             reply = [
-                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.19.0",
+                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.25.0",
                 "herdr": ["version": "0.9.5", "protocol": 22, "capabilities": [String]()] as [String: Any], "read_only": readOnly,
             ]
             if let features { reply["features"] = features }

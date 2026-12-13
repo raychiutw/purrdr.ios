@@ -22,7 +22,7 @@ struct InMemoryHostServiceTests {
         #expect(service.openCount == 1)
     }
 
-    @Test("預設回報同步進來的主機服務版本,不低於 0.19.0")
+    @Test("預設回報同步進來的主機服務版本,不低於 0.25.0")
     func defaultVersionIsTheSyncedHostServiceVersion() async throws {
         let welcome = try await Self.connection(over: InMemoryHostService()).hostServiceInfo()
 

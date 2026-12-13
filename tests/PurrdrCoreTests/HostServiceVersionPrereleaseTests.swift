@@ -24,10 +24,10 @@ struct HostServiceVersionPrereleaseTests {
         #expect(try Self.v("0.23.0-beta.9").precedes(Self.v("0.23.1")))
     }
 
-    @Test("門檻比較不受預發行影響(0.19.0-beta.1 仍算 0.19.0)")
+    @Test("門檻比較不受預發行影響(0.25.0-beta.1 仍算 0.25.0)")
     func gatingIgnoresPrerelease() throws {
-        #expect(try Self.v("0.19.0-beta.1") == Self.v("0.19.0"))
-        #expect(try Self.v("0.19.0-beta.1") >= Self.v("0.19.0"))
+        #expect(try Self.v("0.25.0-beta.1") == Self.v("0.25.0"))
+        #expect(try Self.v("0.25.0-beta.1") >= Self.v("0.25.0"))
     }
 
     @Test("description 保留預發行標記;看不懂的預發行標記讀成 nil")

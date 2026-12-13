@@ -55,7 +55,7 @@ struct HostServiceCodexLauncherTests {
     @Test("主機服務沒宣告 codex_launcher(太舊):照實回報,不送訊息也不退回 SSH")
     func outdatedHostService() async throws {
         let (launcher, socket) = Self.launcher(features: nil)
-        let expected = HostServiceError.hostServiceUpdateRequired(.codexLauncher, installedVersion: "0.19.0")
+        let expected = HostServiceError.hostServiceUpdateRequired(.codexLauncher, installedVersion: "0.25.0")
 
         await #expect(throws: expected) { try await launcher.inspect() }
         await #expect(throws: expected) { try await launcher.install() }
@@ -121,7 +121,7 @@ private final class CodexLauncherSocket: HostServiceTransport, WebSocketSession 
         var reply: [String: Any]
         if type == "hello" {
             reply = [
-                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.19.0",
+                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.25.0",
                 "herdr": ["version": "0.9.5", "protocol": 22, "capabilities": [String]()] as [String: Any], "read_only": readOnly,
             ]
             if let features { reply["features"] = features }

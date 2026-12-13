@@ -23,7 +23,7 @@ struct HostServiceChannelTests {
         status: String = stableStatus, features: [String]? = ["conversation_channel", "update_channel"],
         _ change: @escaping @Sendable (inout FakeHostService.Settings) -> Void = { _ in }
     ) async throws -> FakeHostService {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.23.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.25.0"))
         service.update {
             $0.hostServiceStatusReply = status
             $0.features = features
@@ -70,7 +70,7 @@ struct HostServiceChannelTests {
         let service = try await Self.start(features: ["conversation_channel"])
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.updateChannel, installedVersion: "0.23.0")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.updateChannel, installedVersion: "0.25.0")) {
             try await Self.connection(service).setHostServiceChannel(.beta)
         }
         #expect(service.messages(ofType: "host_service.set_channel").isEmpty)

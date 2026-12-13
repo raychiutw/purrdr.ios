@@ -73,7 +73,7 @@ struct HostServiceAgentIntegrationTests {
     @Test("主機服務沒宣告 agent_integration(太舊):照實回報,不送訊息")
     func outdatedHostService() async throws {
         let (integration, socket) = Self.integration(features: nil)
-        let expected = HostServiceError.hostServiceUpdateRequired(.agentIntegration, installedVersion: "0.19.0")
+        let expected = HostServiceError.hostServiceUpdateRequired(.agentIntegration, installedVersion: "0.25.0")
 
         await #expect(throws: expected) { try await integration.status() }
         await #expect(throws: expected) { try await integration.install(.claude) }
@@ -144,7 +144,7 @@ private final class AgentIntegrationSocket: HostServiceTransport, WebSocketSessi
         var reply: [String: Any]
         if type == "hello" {
             reply = [
-                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.19.0",
+                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.25.0",
                 "herdr": ["version": "0.9.5", "protocol": 22, "capabilities": [String]()] as [String: Any], "read_only": readOnly,
             ]
             if let features { reply["features"] = features }

@@ -3,7 +3,7 @@ import PurrdrCore
 @testable import PurrdrHTTPS
 import Testing
 
-/// 主機服務 0.19.0 新訊息(Claude hooks、Agent 請求、提問、主題)只做路由,行為由各自的票實作。
+/// 主機服務 0.25.0 新訊息(Claude hooks、Agent 請求、提問、主題)只做路由,行為由各自的票實作。
 @Suite("Agent 請求新訊息的路由")
 struct AgentRequestRoutingTests {
     static func server(_ name: String) throws -> HostServiceProtocol.ServerMessage {

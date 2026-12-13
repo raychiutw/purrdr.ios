@@ -85,7 +85,7 @@ struct HTTPSDeviceApprovalsTests {
     func withoutFeatureRequiresUpdate() async throws {
         let (connection, socket) = Self.start(features: [])
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.deviceApproval, installedVersion: "0.19.0")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.deviceApproval, installedVersion: "0.25.0")) {
             _ = try await connection.subscribeToDeviceApprovals()
         }
         #expect(socket.messages(ofType: "device_approvals.subscribe").isEmpty)
@@ -127,7 +127,7 @@ private final class ApprovalSocket: HostServiceTransport, WebSocketSession {
         switch type {
         case "hello":
             reply = [
-                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.19.0",
+                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.25.0",
                 "herdr": ["version": "0.9.5", "protocol": 22, "capabilities": [String]()] as [String: Any], "read_only": readOnly,
             ]
             if let features { reply["features"] = features }

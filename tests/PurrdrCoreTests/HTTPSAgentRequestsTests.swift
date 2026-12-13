@@ -129,7 +129,7 @@ struct HTTPSAgentRequestsTests {
     func subscribeWithoutCapabilityRequiresUpdate() async throws {
         let (connection, socket) = Self.start(features: nil)
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentRequests, installedVersion: "0.19.0")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentRequests, installedVersion: "0.25.0")) {
             _ = try await connection.subscribeToAgentRequests()
         }
         #expect(socket.messages(ofType: "agent_requests.subscribe").isEmpty)
@@ -376,7 +376,7 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
         switch type {
         case "hello":
             reply = [
-                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.19.0",
+                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.25.0",
                 "herdr": ["version": "0.9.5", "protocol": 22, "capabilities": [String]()] as [String: Any], "read_only": readOnly,
             ]
             if let features { reply["features"] = features }

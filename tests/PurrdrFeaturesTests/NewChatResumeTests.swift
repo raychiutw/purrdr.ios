@@ -17,7 +17,7 @@ struct NewChatResumeTests {
     ]
 
     /// 回 session 清單、建立 workspace(w4)、啟動 agent(就緒)與送出訊息的主機服務。
-    static func hostService(hostServiceVersion: String = "0.19.0") -> InMemoryHostService {
+    static func hostService(hostServiceVersion: String = "0.25.0") -> InMemoryHostService {
         let savedSessions = sessions
         return InMemoryHostService(hostServiceVersion: hostServiceVersion) { message in
             switch message {

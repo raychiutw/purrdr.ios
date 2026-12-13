@@ -46,7 +46,7 @@ struct RevealInFilesRuleTests {
     @Test("閘門不是可用(檢查中、要更新主機服務、開關沒開、離線):不顯示")
     func gateNotAvailable() {
         let path = "/Users/demo/ledger/a.txt"
-        for state: FileManagementGate.State in [.checking, .needsNewerHostService(installedVersion: "0.19.0"), .switchedOff, .offline] {
+        for state: FileManagementGate.State in [.checking, .needsNewerHostService(installedVersion: "0.25.0"), .switchedOff, .offline] {
             #expect(Self.routes(path, gate: state) == nil, "\(state)")
         }
     }

@@ -7,7 +7,7 @@ import Testing
 @Suite("HTTPS 主機的 slash 清單")
 struct HTTPSSlashListTests {
     private static func start(
-        _ replies: [String: [String]] = [:], version: String = "0.19.0", features: [String]? = nil
+        _ replies: [String: [String]] = [:], version: String = "0.25.0", features: [String]? = nil
     ) async throws -> FakeHostService {
         var settings = FakeHostService.Settings(hostServiceVersion: version)
         settings.usageReplies = replies
@@ -76,7 +76,7 @@ struct HTTPSSlashListTests {
         #expect(catalog.sections.map(\.source) == [.builtIn])
     }
 
-    @Test("舊版主機服務(0.19.0 以前):不送出,退回只有內建指令且標示不完整")
+    @Test("舊版主機服務(0.25.0 以前):不送出,退回只有內建指令且標示不完整")
     func oldHostServiceFallsBackToBuiltIn() async throws {
         let service = try await Self.start(version: "0.18.9")
         defer { Task { await service.stop() } }

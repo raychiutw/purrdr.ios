@@ -68,11 +68,11 @@ struct HostServiceInstallerTests {
 
     @Test("檢查:已裝的主機服務回版本,只送唯讀的 version 指令")
     func checkFindsInstalledVersion() async throws {
-        let host = Host { _ in Reply(stdout: "installed: 0.19.0\nlatest: 0.19.0 (up to date)\n") }
+        let host = Host { _ in Reply(stdout: "installed: 0.25.0\nlatest: 0.25.0 (up to date)\n") }
 
         let result = try await Self.installer(host).check()
 
-        #expect(result == .installed(version: "0.19.0"))
+        #expect(result == .installed(version: "0.25.0"))
         #expect(host.commands == [HostServiceCommand.version])
     }
 

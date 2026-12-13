@@ -16,7 +16,7 @@ struct NewChatAntigravityAndPermissionTests {
 
     @Test("Antigravity 列不出過去的對話:退回「接續最近一次」,不送 sessions.list")
     func antigravityFallsBackToContinueLatest() async {
-        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.19.0")
+        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.25.0")
         let model = Self.model(service)
         model.agent = .agy
         model.folder = "/Users/demo/ledger"
@@ -55,7 +55,7 @@ struct NewChatAntigravityAndPermissionTests {
 
     @Test("Claude 沒有「接續最近一次」:清單照舊")
     func claudeHasNoContinueLatest() async {
-        let model = Self.model(NewChatResumeTests.hostService(hostServiceVersion: "0.19.0"))
+        let model = Self.model(NewChatResumeTests.hostService(hostServiceVersion: "0.25.0"))
         model.folder = "/Users/demo/ledger"
 
         #expect(!model.canContinueLast)
@@ -94,7 +94,7 @@ struct NewChatAntigravityAndPermissionTests {
 
     @Test("確認過略過權限才開始:agent.start 帶 bypassPermissions;沒確認什麼都不送")
     func confirmedBypassStartsWithMode() async {
-        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.19.0")
+        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.25.0")
         let model = Self.model(service)
         model.folder = "/Users/demo/ledger"
         model.message = "hello"
@@ -111,7 +111,7 @@ struct NewChatAntigravityAndPermissionTests {
 
     @Test("Antigravity 選「接續最近一次」:訊息可留空,agent.start 的 args 帶 -c")
     func continueLatestStartsWithFlag() async {
-        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.19.0")
+        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.25.0")
         let model = Self.model(service)
         model.agent = .agy
         model.folder = "/Users/demo/ledger"

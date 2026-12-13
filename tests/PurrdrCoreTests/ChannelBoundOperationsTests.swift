@@ -60,7 +60,7 @@ struct ChannelBoundOperationsTests {
     @Test("主機服務版本取自主機服務(SSH 本身沒有),新增聊天才會走主機服務的就緒判斷")
     func hostServiceVersionComesFromService() async throws {
         let fixture = Fixture()
-        await fixture.service.setHostServiceVersion("0.19.0")
-        #expect(try await fixture.routed.hostServiceVersion() == "0.19.0")
+        await fixture.service.setHostServiceVersion("0.25.0")
+        #expect(try await fixture.routed.hostServiceVersion() == "0.25.0")
     }
 }

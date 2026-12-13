@@ -306,7 +306,7 @@ struct HTTPSStructureOperationsTests {
     /// 只略過設定檔(Codex)啟動參數那一組,不是依名稱濾掉:別種 Agent 帶同名參數、或使用者自己多帶一個,都照送給主機服務判定(#795)。
     @Test("--no-daemon 只在設定檔有這組啟動參數的種類(Codex)才略過;其餘照送 args、由主機服務判定")
     func noDaemonIsSkippedOnlyForProfileLaunchArguments() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.19.0"))
+        let service = try await Self.start(.init(hostServiceVersion: "0.25.0"))
         defer { Task { await service.stop() } }
 
         try await Self.client(to: service).startAgent(
@@ -320,7 +320,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("清單外的 Agent 參數:app 不自己擋,照送 args、由主機服務以 agent_argument_not_allowed 拒絕")
     func startAgentLeavesArgumentAllowListToHost() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.19.0"))
+        let service = try await Self.start(.init(hostServiceVersion: "0.25.0"))
         defer { Task { await service.stop() } }
 
         try await Self.client(to: service).startAgent(

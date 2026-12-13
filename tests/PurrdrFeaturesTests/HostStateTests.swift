@@ -37,7 +37,7 @@ struct HostStateTests {
     @Test("supports:全部功能共用單一最低版本,剛好等於可用、低一版不可用、較新可用")
     func supportsFollowsSingleMinimum() {
         let state = HostState()
-        for (version, expected) in [("0.19.0", true), ("0.18.9", false), ("0.30.0", true), ("1.0.0", true)] {
+        for (version, expected) in [("0.25.0", true), ("0.18.9", false), ("0.30.0", true), ("1.0.0", true)] {
             state.setHostServiceVersion(version)
             for feature in HostServiceFeature.allCases { #expect(state.supports(feature) == expected, "\(feature) @ \(version)") }
         }

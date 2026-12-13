@@ -1,34 +1,22 @@
 import Foundation
-import PurrdrNotificationContent
 
 /// app 要求的主機服務版本(ADR-0018):單一最低版本,取代逐項功能的門檻。主機較新一律可用。
 public enum HostServiceRequirement {
-    /// 正式 App 的最低版本。提高它要等主機服務穩定版發行、`vendor/purrdr-host/VERSION` 同步之後(見 AGENTS.md)。
-    public static let productionMinimumVersion = HostServiceVersion(0, 19, 0)
-    /// Beta App 的最低版本(ADR-0035):Beta 連 beta 頻道的主機服務(`0.25.0-beta.N`),門檻比正式版高。
-    /// 比較只看數字(`HostServiceVersion` 的 `>=`),所以 `0.25.0-beta.N` 都算達到;正式 App 的門檻不受影響。
-    public static let betaMinimumVersion = HostServiceVersion(0, 25, 0)
-
-    /// 這顆 App(正式或 Beta)要求的最低版本。
-    public static func minimumVersion(for identity: AppIdentity) -> HostServiceVersion {
-        identity.isBeta ? betaMinimumVersion : productionMinimumVersion
-    }
-
-    /// 目前執行中的 App 的最低版本。
-    public static var minimumVersion: HostServiceVersion { minimumVersion(for: .current) }
+    /// 0.25.0:主機服務穩定版(beta 的 0.25.0-beta.N 也算,比較只看數字)。Beta 與正式 App 相同。
+    public static let minimumVersion = HostServiceVersion(0, 25, 0)
 
     /// 回報 `installedVersion` 的主機服務夠不夠新;沒回報或看不懂的版本算不夠。
-    public static func isSatisfied(by installedVersion: String?, for identity: AppIdentity = .current) -> Bool {
+    public static func isSatisfied(by installedVersion: String?) -> Bool {
         guard let installed = installedVersion.flatMap(HostServiceVersion.init) else { return false }
-        return installed >= minimumVersion(for: identity)
+        return installed >= minimumVersion
     }
 
     /// 握手 `features` 一定要有的能力(版本號之外的保證:0.56.0 的主機版號未定,以能力旗標判斷)。
     public static let requiredCapabilities = ["conversation_channel"]
 
     /// 版本夠新、且握手回報的 `features` 含全部必要能力;沒回報 `features` 算沒有。
-    public static func isSatisfied(by installedVersion: String?, features: [String]?, for identity: AppIdentity = .current) -> Bool {
-        guard isSatisfied(by: installedVersion, for: identity), let features else { return false }
+    public static func isSatisfied(by installedVersion: String?, features: [String]?) -> Bool {
+        guard isSatisfied(by: installedVersion), let features else { return false }
         return requiredCapabilities.allSatisfy(features.contains)
     }
 

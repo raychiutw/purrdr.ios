@@ -45,7 +45,7 @@ struct CodexLauncherModelTests {
 
     @Test("讀不到狀態(主機服務太舊或連不上):不能操作,說明原因,不退回 SSH")
     func loadFailureIsReported() async {
-        let launcher = FakeCodexLauncher(failure: HostServiceError.hostServiceUpdateRequired(.codexLauncher, installedVersion: "0.19.0"))
+        let launcher = FakeCodexLauncher(failure: HostServiceError.hostServiceUpdateRequired(.codexLauncher, installedVersion: "0.25.0"))
         let model = model(launcher)
 
         await model.load()

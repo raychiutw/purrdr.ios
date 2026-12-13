@@ -8,7 +8,7 @@ import Testing
 @Suite("主機首頁：安裝或更新主機服務入口")
 struct HostServiceInstallEntryTests {
     static let loaded = HostServiceStatusModel.Content.loaded(
-        HostServiceUpdateStatus(installedVersion: "0.19.0", updateAvailable: false, autoUpdate: true))
+        HostServiceUpdateStatus(installedVersion: "0.25.0", updateAvailable: false, autoUpdate: true))
 
     @Test("SSH 主機(有安裝器)主機服務太舊或讀取失敗:有入口")
     func offeredWhenOutdatedOrFailed() {
