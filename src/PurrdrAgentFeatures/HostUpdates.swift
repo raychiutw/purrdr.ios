@@ -310,7 +310,7 @@ public final class HostUpdates {
             failures += 1
             needsSnapshot = snapshot == nil
             do {
-                try await backoff(Self.backoff(afterFailures: failures, error: lastFailure, now: now()))
+                try await backoff(Self.backoff(afterFailures: failures, error: lastFailure))
             } catch {
                 return
             }
@@ -357,11 +357,11 @@ public final class HostUpdates {
     /// 沒有事件訂閱可用時重讀的間隔。
     package static let pollingInterval: Duration = .seconds(30)
 
-    /// 1 秒起倍增、上限 30 秒。中繼模式的限制(額度用完、裝置已滿、沒開通)改等冷卻時間,不持續重撥(#980);
+    /// 1 秒起倍增、上限 30 秒。中繼模式的限制(裝置已滿、沒綁定)改等冷卻時間,不持續重撥(#980);
     /// 使用者按「再試一次」或網路恢復(`retryNow`)會提前結束等待。
-    nonisolated package static func backoff(afterFailures failures: Int, error: (any Error)? = nil, now: Date = Date()) -> Duration {
+    nonisolated package static func backoff(afterFailures failures: Int, error: (any Error)? = nil) -> Duration {
         if let relay = error as? RelayConnectionError, relay.isLimit {
-            return .seconds(relay.retryDelay(now: now))
+            return .seconds(relay.retryDelay)
         }
         return .seconds(min(30, 1 << min(failures - 1, 5)))
     }

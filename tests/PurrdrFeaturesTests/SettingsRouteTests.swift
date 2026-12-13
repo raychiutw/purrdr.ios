@@ -31,6 +31,7 @@ struct SettingsRouteTests {
             "nameAndAppearance": .nameAndAppearance(id),
             "liveActivity": .liveActivity,
             "chatAndInput": .chatAndInput,
+            "relayServices": .relayServices,
             "demoMode": .demoMode,
             "support": .support,
             "about": .about,

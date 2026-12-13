@@ -1,154 +1,165 @@
-#if os(macOS)
 import Foundation
 import PurrdrCore
-import PurrdrFeatures
-import PurrdrTestSupport
 import Testing
 
-/// 會員頁的中繼模式用量(#981):進頁讀一次、下拉再讀;沒開通完全不顯示;顯示文字與時區。
+@testable import PurrdrFeatures
+
+/// 中繼用量 model(purrdr.ios#1332、purrdr.host#329):單台顯示、依中繼服務加總、接近免費額度時提醒。
 @MainActor
-@Suite("中繼模式用量")
+@Suite("中繼用量:model")
 struct RelayUsageModelTests {
-    static let utcMidnight = Date(timeIntervalSince1970: 1_795_824_000)  // 2026-11-28T00:00:00Z
-    static let taipei = TimeZone(identifier: "Asia/Taipei")!
-    static let english = Locale(identifier: "en_US")
+    nonisolated static let now = Date(timeIntervalSince1970: 1_797_100_000)  // 2026-12-12T18:26:40Z
+    static let today = RelayUsage.utcDateString(for: now)
+    static let relayA = "wss://purrdr-relay.alpha.workers.dev"
+    static let relayB = "wss://purrdr-relay.beta.workers.dev"
 
-    let backend = HTTPStub()
-    let tokens = InMemoryTokenStore()
-
-    init() throws {
-        try tokens.setRefreshToken("refresh-1")
-        backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(refreshToken: "refresh-2", member: SubscriptionReplies.member)))
+    struct FakeReader: HostRelayStatusReading {
+        var result: Result<HostRelayStatus, any Error>
+        func relayStatus() async throws -> HostRelayStatus { try result.get() }
     }
 
-    func model() -> RelayUsageModel {
-        let session = MemberSession(
-            transport: URLSessionBackendTransport(baseURL: backend.baseURL, session: backend.urlSession), tokenStore: tokens)
-        return RelayUsageModel(session: session)
+    struct Unreachable: Error {}
+
+    static func status(received: Int, sent: Int, apps: Int = 1, date: String = today) -> HostRelayStatus {
+        HostRelayStatus(connectedApps: apps, usage: RelayUsage(date: date, messagesReceived: received, messagesSent: sent))
     }
 
-    static func member(_ extra: String) -> String {
-        #"{"member":{"id":"member-1","identities":[]\#(extra)}}"#
+    static func source(_ name: String, relay: String?, status: HostRelayStatus?) -> RelayUsageModel.Source {
+        RelayUsageModel.Source(
+            hostID: UUID(), hostName: name, relayURL: relay,
+            reader: FakeReader(result: status.map { .success($0) } ?? .success(HostRelayStatus())))
     }
 
-    static let enabled = #","relayMode":true,"relayUsage":{"limit":1000,"used":250,"resetsAt":"2026-11-28T00:00:00.000Z","hosts":[{"name":"Studio Mac","devices":2,"deviceLimit":3}]}"#
+    func makeModel(_ sources: [RelayUsageModel.Source]) -> RelayUsageModel {
+        RelayUsageModel(sources: { sources }, now: { Self.now })
+    }
 
-    @Test("開通的會員:讀到用量")
-    func loadsUsage() async throws {
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(Self.enabled)))
-        let model = model()
+    @Test("單台:顯示今日收送訊息數與連線中的 app 數")
+    func singleHostShowsTodayCounts() async {
+        let host = Self.source("Mac mini", relay: Self.relayA, status: Self.status(received: 120, sent: 340, apps: 2))
+        let model = makeModel([host])
+
         await model.load()
-        let usage = try #require(model.usage)
-        #expect(usage.used == 250)
-        #expect(usage.hosts.count == 1)
-        #expect(model.loadFailed == false)
+
+        let usage = model.usage(for: host.hostID)
+        #expect(usage?.messagesReceived == 120)
+        #expect(usage?.messagesSent == 340)
+        #expect(usage?.connectedApps == 2)
     }
 
-    @Test("沒開通:沒有用量,畫面整區不顯示")
-    func notEnabledShowsNothing() async {
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(#","relayMode":false"#)))
-        let model = model()
+    @Test("舊主機沒有用量欄位:不顯示、不計入加總")
+    func hostWithoutUsageFieldsIsHidden() async {
+        let old = Self.source("舊主機", relay: Self.relayA, status: HostRelayStatus(connectedApps: 1))
+        let model = makeModel([old])
+
         await model.load()
-        #expect(model.usage == nil)
-        #expect(model.loadFailed == false)
+
+        #expect(model.usage(for: old.hostID) == nil)
+        #expect(model.services.isEmpty)
     }
 
-    @Test("用量為 0 與用完")
-    func zeroAndExhausted() async throws {
-        let zero = #","relayMode":true,"relayUsage":{"limit":1000,"used":0,"resetsAt":"2026-11-28T00:00:00.000Z","hosts":[]}"#
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(zero)))
-        let model = model()
-        await model.load()
-        #expect(try #require(model.usage).level == .normal)
+    @Test("讀不到狀態的主機:略過,其他主機照常")
+    func unreadableHostIsSkipped() async {
+        let broken = RelayUsageModel.Source(hostID: UUID(), hostName: "斷線", relayURL: Self.relayA, reader: FakeReader(result: .failure(Unreachable())))
+        let fine = Self.source("正常", relay: Self.relayA, status: Self.status(received: 10, sent: 20))
+        let model = makeModel([broken, fine])
 
-        let full = #","relayMode":true,"relayUsage":{"limit":1000,"used":1000,"resetsAt":"2026-11-28T00:00:00.000Z","hosts":[]}"#
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(full)))
         await model.load()
-        #expect(try #require(model.usage).level == .exhausted)
+
+        #expect(model.usage(for: broken.hostID) == nil)
+        #expect(model.services.first?.estimatedMessages == 30)
+        #expect(model.services.first?.hostNames == ["正常"])
     }
 
-    @Test("讀不到:保留上次的值並標示失敗;之後讀成功就清掉")
-    func failureKeepsLastValue() async throws {
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(Self.enabled)))
-        let model = model()
+    @Test("多台:同一個中繼服務的主機加總(兩個方向相加),不同服務分開;網址 https 與 wss 寫法視為同一個")
+    func hostsOnSameServiceAreSummed() async {
+        let first = Self.source("A1", relay: Self.relayA, status: Self.status(received: 100, sent: 200))
+        let second = Self.source("A2", relay: "https://PURRDR-relay.alpha.workers.dev", status: Self.status(received: 10, sent: 20))
+        let other = Self.source("B1", relay: Self.relayB, status: Self.status(received: 1, sent: 2))
+        let model = makeModel([first, second, other])
+
         await model.load()
-        backend.on("GET", "/v1/members/me", .json(500, #"{"error":{"code":"server_error","message":"x"}}"#))
-        await model.load()
-        #expect(model.usage?.used == 250)
-        #expect(model.loadFailed)
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(Self.enabled)))
-        await model.load()
-        #expect(!model.loadFailed)
+
+        #expect(model.services.count == 2)
+        let alpha = model.services.first { RelayServiceURL.isSameService($0.relayURL, Self.relayA) }
+        #expect(alpha?.estimatedMessages == 330)
+        #expect(alpha?.hostNames == ["A1", "A2"])
+        let beta = model.services.first { RelayServiceURL.isSameService($0.relayURL, Self.relayB) }
+        #expect(beta?.estimatedMessages == 3)
     }
 
-    @Test("後來變成沒開通:清掉舊的用量")
-    func disabledLaterClearsUsage() async {
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(Self.enabled)))
-        let model = model()
+    @Test("沒有記錄中繼服務網址的主機:單台顯示,但不歸到任何服務")
+    func hostWithoutRelayURLIsNotAggregated() async {
+        let host = Self.source("舊配對", relay: nil, status: Self.status(received: 5, sent: 5))
+        let model = makeModel([host])
+
         await model.load()
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(#","relayMode":false"#)))
+
+        #expect(model.usage(for: host.hostID)?.messagesSent == 5)
+        #expect(model.services.isEmpty)
+    }
+
+    @Test("門檻:低於 80% 不提醒,達到 80% 警告,達到 100% 超過")
+    func thresholdLevels() async {
+        let limit = RelayFreeTier.dailyInboundMessages
+        let cases: [(Int, RelayUsageModel.Level)] = [
+            (limit * 79 / 100, .normal), (limit * 80 / 100, .warning), (limit - 1, .warning), (limit, .exceeded), (limit * 2, .exceeded),
+        ]
+        for (messages, expected) in cases {
+            let host = Self.source("H", relay: Self.relayA, status: Self.status(received: 0, sent: messages))
+            let model = makeModel([host])
+            await model.load()
+            #expect(model.services.first?.level == expected, "訊息數 \(messages)")
+        }
+    }
+
+    @Test("有任一個服務達警告:model 回報需要提醒")
+    func warningSurfacesOnModel() async {
+        let heavy = Self.source("H", relay: Self.relayA, status: Self.status(received: 0, sent: RelayFreeTier.dailyInboundMessages * 9 / 10))
+        let light = Self.source("L", relay: Self.relayB, status: Self.status(received: 1, sent: 1))
+        let model = makeModel([heavy, light])
+
         await model.load()
-        #expect(model.usage == nil)
+
+        #expect(model.hasWarning)
+        #expect(model.services.first { RelayServiceURL.isSameService($0.relayURL, Self.relayB) }?.level == .normal)
     }
 
-    @Test("顯示文字:今日訊息數、用完、歸零時間(UTC 0:00 在台灣是 8:00)")
-    func text() {
-        let usage = RelayDailyUsage(limit: 1000, used: 250, resetsAt: Self.utcMidnight, hosts: [])
-        let text = RelayUsageText(usage, timeZone: Self.taipei, locale: Self.english)
-        #expect(text.summary == "Today 250 of 1,000 messages")
-        #expect(text.resetTime.hasPrefix("8:00"))
-        let full = RelayUsageText(
-            RelayDailyUsage(limit: 1000, used: 1000, resetsAt: Self.utcMidnight, hosts: []), timeZone: Self.taipei, locale: Self.english)
-        #expect(full.summary == "Paused for today")
-    }
+    @Test("沒有任何服務達門檻:不需要提醒")
+    func noWarningWhenFarBelowLimit() async {
+        let model = makeModel([Self.source("H", relay: Self.relayA, status: Self.status(received: 1, sent: 1))])
 
-    @Test("非中繼會員:不呼叫後台的用量請求,也清掉舊值")
-    func nonRelayMemberMakesNoRequest() async {
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(Self.enabled)))
-        let model = model()
         await model.load()
-        #expect(model.usage != nil)
-        let before = backend.requests(to: "/v1/members/me").count
-        await model.load(for: Member(id: "member-1", identities: [], relayMode: false))
-        await model.load(for: nil)
-        #expect(backend.requests(to: "/v1/members/me").count == before)
-        #expect(model.usage == nil)
-        #expect(model.loadFailed == false)
+
+        #expect(model.hasWarning == false)
     }
 
-    @Test("中繼會員:照常讀用量")
-    func relayMemberLoads() async {
-        backend.on("GET", "/v1/members/me", .json(200, Self.member(Self.enabled)))
-        let model = model()
-        await model.load(for: Member(id: "member-1", identities: [], relayMode: true))
-        #expect(model.usage?.used == 250)
-        #expect(backend.requests(to: "/v1/members/me").count == 1)
+    @Test("主機回報的日期不是今天(UTC):今天的數字視為 0,不把昨天的用量加進來")
+    func staleDateCountsAsZero() async {
+        let stale = Self.source("H", relay: Self.relayA, status: Self.status(received: 900_000, sent: 900_000, date: "2026-12-11"))
+        let model = makeModel([stale])
+
+        await model.load()
+
+        #expect(model.usage(for: stale.hostID)?.messagesReceived == 0)
+        #expect(model.usage(for: stale.hostID)?.messagesSent == 0)
+        #expect(model.services.first?.level == .normal)
     }
 
-    @Test("用完的說明:當天重置只有時間,非當天重置含日期")
-    func exhaustedHintIncludesDateWhenNotToday() {
-        let full = RelayDailyUsage(limit: 1000, used: 1000, resetsAt: Self.utcMidnight, hosts: [])
-        // 台灣 2026-11-27 20:00(UTC 12:00):重置是台灣 11/28 8:00,不是同一天。
-        let evening = Self.utcMidnight.addingTimeInterval(-12 * 3600)
-        let tomorrow = RelayUsageText(full, timeZone: Self.taipei, locale: Self.english, now: evening)
-        let hint = tomorrow.hint ?? ""
-        #expect(hint.contains("Nov 28"))
-        #expect(hint.contains("8:00"))
-        // 台灣 2026-11-28 07:00(UTC 前一天 23:00 之後不算;改用同一天內的早晨)重置在同一天:只有時間。
-        let sameDay = RelayUsageText(
-            RelayDailyUsage(limit: 1000, used: 1000, resetsAt: Self.utcMidnight.addingTimeInterval(1 * 3600), hosts: []),
-            timeZone: Self.taipei, locale: Self.english, now: Self.utcMidnight.addingTimeInterval(-3600))
-        #expect(sameDay.hint?.contains("Nov") == false)
-        #expect(sameDay.hint?.contains("9:00") == true)
+    @Test("重新讀取:用量更新,不重複加總")
+    func reloadReplacesPreviousResult() async {
+        let sources = Mutable([Self.source("H", relay: Self.relayA, status: Self.status(received: 1, sent: 1))])
+        let model = RelayUsageModel(sources: { sources.value }, now: { Self.now })
+        await model.load()
+
+        sources.value = [Self.source("H", relay: Self.relayA, status: Self.status(received: 5, sent: 5))]
+        await model.load()
+
+        #expect(model.services.first?.estimatedMessages == 10)
     }
 
-    @Test("主機列文字:名稱沒取時用預設名稱;裝置數 / 上限")
-    func hostText() {
-        let named = RelayHostUsageText(RelayHostUsage(name: "Studio Mac", devices: 2, deviceLimit: 3))
-        #expect(named.title == "Studio Mac")
-        #expect(named.devices == "2 of 3 devices")
-        #expect(RelayHostUsageText(RelayHostUsage(name: nil, devices: 0, deviceLimit: 3)).title == "Unnamed host")
-        #expect(RelayHostUsageText(RelayHostUsage(name: "  ", devices: 1, deviceLimit: 3)).title == "Unnamed host")
+    final class Mutable<Value> {
+        var value: Value
+        init(_ value: Value) { self.value = value }
     }
 }
-#endif

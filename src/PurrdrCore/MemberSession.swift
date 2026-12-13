@@ -300,31 +300,6 @@ public actor MemberSession {
         _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/push-devices/\(deviceID)"))
     }
 
-    // MARK: - 中繼模式(#979、purrdr.server#75、purrdr.server#ADR-0019)
-
-    /// 領 app 的中繼憑證(2 分鐘有效,只在連上中繼服務那一刻驗證):`POST /v1/members/me/relay-tickets`。
-    /// 回應的選填 `relayUrl` 是這個環境(production／stage)的中繼服務網址(#1047):app 不內建網址,有就直接用它連線;
-    /// 沒有(舊後台、後台尚未開通)或不合規格(`RelayURL.validated`)時 `relayURL` 是 `nil`,連線端明確失敗、不猜網址。
-    /// 後台錯誤碼原樣丟出:`relay_not_enabled`(403)、`relay_quota_exhausted`(429)、`relay_device_limit`(409)、`relay_pairing_invalid`(404)、`relay_unavailable`(503)。
-    public func relayTicket(keyHash: String, deviceID: PushDeviceID) async throws -> RelayTicketGrant {
-        let body = try JSONEncoder().encode(["keyHash": keyHash, "deviceId": deviceID.backendValue])
-        let response = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/relay-tickets", body: body))
-        let decoded = try Wire.decode(Wire.RelayTicket.self, from: response)
-        return RelayTicketGrant(ticket: decoded.ticket, relayURL: RelayURL.validated(decoded.relayUrl))
-    }
-
-    /// 註冊中繼配對(只送金鑰的雜湊):`POST /v1/members/me/relay-pairings`。未開通回 403 `relay_not_enabled`。
-    public func registerRelayPairing(keyHash: String, name: String?) async throws {
-        var fields = ["keyHash": keyHash]
-        if let name { fields["name"] = name }
-        _ = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/relay-pairings", body: try JSONEncoder().encode(fields)))
-    }
-
-    /// 撤銷中繼配對(冪等):`DELETE /v1/members/me/relay-pairings/{keyHash}`。
-    public func revokeRelayPairing(keyHash: String) async throws {
-        _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/relay-pairings/\(keyHash)"))
-    }
-
     // MARK: - 今日推播用量(#677)
 
     /// 今日推播上限、已送則數與下次歸零時間(需要會員登入,不需要訂閱)。
@@ -334,19 +309,6 @@ public actor MemberSession {
         let body = try Wire.decode(Wire.MemberEnvelope.self, from: response).member
         remember(body)
         return try body.pushUsage?.domain()
-    }
-
-    // MARK: - 中繼模式今日用量(#981)
-
-    /// 中繼模式今日訊息數、上限、歸零時間與各主機連線裝置數。
-    /// 後台併在會員快照(`GET /v1/members/me` 的 `relayUsage`,purrdr.server#76);沒開通(`relayMode` 不是 true)、舊後台沒有欄位、
-    /// 欄位壞掉都回 `nil`(畫面整區不顯示),不丟錯。
-    public func relayUsage() async throws -> RelayDailyUsage? {
-        let response = try await authorized(BackendRequest(method: "GET", path: "/v1/members/me"))
-        let body = try Wire.decode(Wire.MemberEnvelope.self, from: response).member
-        remember(body)
-        guard body.relayMode == true else { return nil }
-        return body.relayUsage?.value?.domain()
     }
 
     // MARK: - 登入中的裝置(#409)
@@ -556,10 +518,6 @@ private enum Wire {
         var identities: [Identity]
         /// 今日推播用量(後台 purrdr.server#37 起;舊後台沒有)。
         var pushUsage: PushUsageBody?
-        /// 營運者開通的中繼模式(purrdr.server#66;舊後台沒有)。
-        var relayMode: Bool?
-        /// 中繼模式今日用量(purrdr.server#76;舊後台沒有)。讀不懂不影響會員本身。
-        var relayUsage: Lossy<RelayUsageBody>?
 
         struct Identity: Codable {
             var provider: String
@@ -574,21 +532,7 @@ private enum Wire {
                 guard let linkedAt = Wire.date(identity.linkedAt) else { throw BackendError.invalidResponse }
                 return MemberIdentity(method: method, email: identity.email, linkedAt: linkedAt)
             }
-            return Member(id: id, identities: identities, relayMode: relayMode ?? false)
-        }
-    }
-
-    struct RelayTicket: Decodable {
-        var ticket: String
-        /// 後台選填、`wss://<網域>`;缺席、null 或不是字串都當沒有(格式由 `RelayURL.validated` 檢查)。
-        var relayUrl: String?
-
-        private enum CodingKeys: String, CodingKey { case ticket, relayUrl }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            ticket = try container.decode(String.self, forKey: .ticket)
-            relayUrl = try? container.decodeIfPresent(String.self, forKey: .relayUrl)
+            return Member(id: id, identities: identities)
         }
     }
 
@@ -793,29 +737,6 @@ private enum Wire {
 
         init(from decoder: any Decoder) throws {
             value = try? Value(from: decoder)
-        }
-    }
-
-    struct RelayUsageBody: Codable {
-        var limit: Int
-        var used: Int
-        /// ISO 8601(UTC)。
-        var resetsAt: String
-        var hosts: [Lossy<RelayHostUsageBody>]?
-
-        func domain() -> RelayDailyUsage? {
-            guard let reset = Wire.date(resetsAt) else { return nil }
-            return RelayDailyUsage(limit: limit, used: used, resetsAt: reset, hosts: (hosts ?? []).compactMap { $0.value?.domain() })
-        }
-    }
-
-    struct RelayHostUsageBody: Codable {
-        var name: String?
-        var devices: Int
-        var deviceLimit: Int
-
-        func domain() -> RelayHostUsage {
-            RelayHostUsage(name: name, devices: devices, deviceLimit: deviceLimit)
         }
     }
 

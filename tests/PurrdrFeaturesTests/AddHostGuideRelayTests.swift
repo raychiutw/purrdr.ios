@@ -5,26 +5,33 @@ import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
-/// 新增主機引導的「用中繼配對」入口(#1045):只對開通中繼模式的會員出現。
+/// 新增主機引導的「中繼模式」入口(#1330、purrdr.host#329):不需要登入或 Cloudflare 權杖,有引導 model 就出現。
 @MainActor
-@Suite("新增主機引導:用中繼配對入口")
+@Suite("新增主機引導:中繼模式入口")
 struct AddHostGuideRelayTests {
-    static func guide(available: Bool, attached: Bool = true) -> AddHostGuideModel {
-        let guide = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
-        if attached {
-            let model = RelayPairingModel(
-                isAvailable: { available }, deviceName: "iPhone",
-                pair: { _, _, _ in AsyncThrowingStream<RelayPairingStatus, any Error> { $0.finish() } },
-                saveHost: { _, _ in })
-            guide.attachRelayPairing(model)
-        }
-        return guide
+    static func setup() -> RelaySetupModel {
+        let binding = RelayBindingModel(
+            services: InMemoryRelayServiceStore(), tokens: InMemoryRelayTokenStore(),
+            transport: RelaySetupModelTests.NoCloudflare(), artifact: nil)
+        let pairing = RelayPairingModel(
+            deviceName: "iPhone", pair: { _, _, _ in AsyncThrowingStream<RelayPairingStatus, any Error> { $0.finish() } },
+            saveHost: { _, _, _ in })
+        return RelaySetupModel(binding: binding, pairing: pairing)
     }
 
-    @Test("未開通的會員、未登入者、沒有中繼執行設定:完全看不到「用中繼配對」")
-    func hiddenUnlessAvailable() {
-        #expect(Self.guide(available: false).offersRelayPairing == false)
-        #expect(Self.guide(available: true, attached: false).offersRelayPairing == false)
-        #expect(Self.guide(available: true).offersRelayPairing == true)
+    @Test("沒有中繼執行設定的組合(Demo、測試):看不到「中繼模式」")
+    func hiddenWithoutSetupModel() {
+        let guide = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
+
+        #expect(guide.offersRelaySetup == false)
+    }
+
+    @Test("有引導 model:出現,不看是否登入、也不要求先有中繼服務")
+    func shownWhenAttached() {
+        let guide = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
+        guide.attachRelaySetup(Self.setup())
+
+        #expect(guide.offersRelaySetup)
+        #expect(guide.relaySetup?.services.isEmpty == true)
     }
 }

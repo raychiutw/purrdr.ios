@@ -126,8 +126,6 @@ struct HostAdapterEnvironment {
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
     /// 第一次連上 HTTPS 主機時看到它的身分指紋:存回主機設定(purrdr.ios#903)。
     var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID) -> Void = { _, _ in }
-    /// 刪除中繼主機後,後台配對撤銷的結果(#1216):寫診斷事件用;參數是主機 id 與固定代碼。
-    var relayRemovalReport: @MainActor (UUID, RelayRemovalOutcome) -> Void = { _, _ in }
     /// 刪除主機時請主機撤銷這支裝置的權杖失敗:讓設定的主機清單提示一次(只給主機 id)。
     var removalRevocationFailed: @MainActor (UUID) -> Void = { _ in }
     /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
@@ -786,10 +784,7 @@ final class HTTPSHostAdapter: HostAdapter {
 }
 
 extension HTTPSHostAdapter {
-    /// 刪除中繼主機(#1216):不等待地依序做——主機上的推播配對(`push.remove`)、這支裝置的權杖(`device.revoke_self`),
-    /// 這兩步要經中繼連線,所以放在後台中繼配對撤銷之前;最後撤銷後台配對。任何一步失敗都不擋刪除。
-    /// 沒有後台工作階段(沒登入後台的組合)沒有憑證可撤銷:略過並記診斷。
-    /// 刪除某一組連線方式(#1269):HTTPS 請主機撤銷權杖;中繼撤銷後台配對與這支裝置的權杖(不碰主機上的推播配對:它屬於整台主機)。
+    /// 刪除某一組連線方式(#1269):HTTPS 請主機撤銷權杖;中繼撤銷這支裝置的權杖並清掉 app 金鑰(不碰主機上的推播配對:它屬於整台主機)。
     func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>? {
         switch configuration.connection {
         case .https(let address):
@@ -804,23 +799,19 @@ extension HTTPSHostAdapter {
         }
     }
 
+    /// 刪除中繼主機(#1216、purrdr.host#ADR-0032):不等待地依序做——主機上的推播配對(`push.remove`)、這支裝置的權杖(`device.revoke_self`),
+    /// 這兩步要經中繼連線,所以 app 金鑰留到最後才清;任何一步失敗都不擋刪除。不經後台。
     @discardableResult
     private func cleanUpRelay(_ removal: HostRemoval, relay: RelayAddress, removesPush: Bool = true) -> Task<DeviceKeyLeftBehind?, Never>? {
         let host = removal.configuration
         let access = environment.hostService
-        let report = environment.relayRemovalReport
         let hostID = host.id
-        guard let runtime = access.relayRuntime else {
-            report(hostID, .skippedSignedOut)
-            return nil
-        }
-        let cleanup = RelayRemovalCleanup(
-            revoke: { try await runtime.session.revoke(keyHash: $0) }, pending: access.pendingRelayRevocations,
-            report: { outcome in Task { @MainActor in report(hostID, outcome) } })
+        let appKeys = access.relayAppKeys
+        let cleanup = RelayRemovalCleanup(clearAppKey: { try? appKeys.setAppKey(nil, for: hostID) })
         let recorder = environment.traffic.recorder(for: hostID)
         var hostSteps: (@Sendable () async -> Void)?
         if let deviceToken = removal.deviceToken,
-            let connection = access.makeRelayConnection?(relay, { deviceToken }) as? HTTPSHostConnection
+            let connection = access.makeRelayConnection?(hostID, relay, { deviceToken }) as? HTTPSHostConnection
         {
             connection.attachTraffic(recorder)
             let pushService = environment.pushService
@@ -834,7 +825,7 @@ extension HTTPSHostAdapter {
                 await connection.disconnect()
             }
         }
-        Task { await cleanup.run(keyHash: relay.keyHash, hostSteps: hostSteps) }
+        Task { await cleanup.run(hostSteps: hostSteps) }
         return nil
     }
 }

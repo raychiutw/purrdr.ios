@@ -12,7 +12,14 @@ public struct DeviceApprovalSource: Identifiable {
 
 /// 新裝置在等核准時顯示的畫面內容:要在另一支裝置上輸入的驗證碼(#904)。一步一句,不寫技術名詞。
 struct DeviceApprovalWaitingContent: View {
+    /// 誰來核准:已經在用的裝置,或(經中繼配對時)已經在用的裝置或主機終端機;第一台裝置只能由終端機核准(purrdr.host#ADR-0032)。
+    enum Approver {
+        case approvedDevice
+        case approvedDeviceOrHostTerminal
+    }
+
     let code: String?
+    var approver: Approver = .approvedDevice
 
     var body: some View {
         VStack(spacing: 12) {
@@ -20,8 +27,14 @@ struct DeviceApprovalWaitingContent: View {
                 .controlSize(.large)
             Text("Waiting for approval")
                 .font(.headline)
-            Text("Open Purrdr on a device you already use with this host.")
-                .multilineTextAlignment(.center)
+            switch approver {
+            case .approvedDevice:
+                Text("Open Purrdr on a device you already use with this host.")
+                    .multilineTextAlignment(.center)
+            case .approvedDeviceOrHostTerminal:
+                Text("Open Purrdr on a device you already use with this host, or go to the terminal where purrdr pair is running.")
+                    .multilineTextAlignment(.center)
+            }
             if let code {
                 Text("When it asks, type this number:")
                     .multilineTextAlignment(.center)

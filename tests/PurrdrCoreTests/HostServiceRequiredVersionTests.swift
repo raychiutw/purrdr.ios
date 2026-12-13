@@ -55,20 +55,20 @@ struct HostServiceRequiredVersionTests {
 
     // MARK: Beta App 的最低版本(ADR-0035:Beta 連 beta 頻道的主機服務,門檻比正式版高;正式版的 0.19.0 不動)
 
-    @Test("正式 App 的最低版本仍是 0.19.0,Beta App 是 0.25.0")
+    @Test("正式 App 的最低版本仍是 0.19.0,Beta App 是 0.26.0(中繼改用房間金鑰,purrdr.host#329)")
     func minimumDependsOnTheApp() {
         #expect(HostServiceRequirement.minimumVersion(for: AppIdentity(bundleID: AppIdentity.productionBundleID)) == HostServiceVersion(0, 19, 0))
-        #expect(HostServiceRequirement.minimumVersion(for: AppIdentity(bundleID: AppIdentity.betaBundleID)) == HostServiceVersion(0, 25, 0))
+        #expect(HostServiceRequirement.minimumVersion(for: AppIdentity(bundleID: AppIdentity.betaBundleID)) == HostServiceVersion(0, 26, 0))
         // extension 換算成它所屬的主 App
-        #expect(HostServiceRequirement.minimumVersion(for: AppIdentity(bundleID: "com.raychiu.purrdr.beta.notification-service")) == HostServiceVersion(0, 25, 0))
+        #expect(HostServiceRequirement.minimumVersion(for: AppIdentity(bundleID: "com.raychiu.purrdr.beta.notification-service")) == HostServiceVersion(0, 26, 0))
     }
 
-    @Test("Beta App:0.25.0 起(含預發行標記)可用", arguments: ["0.25.0", "0.25.0-beta.79", "0.25.1", "0.26.0", "1.0.0"])
+    @Test("Beta App:0.26.0 起(含預發行標記)可用", arguments: ["0.26.0", "0.26.0-beta.1", "0.26.1", "0.27.0", "1.0.0"])
     func betaAcceptsFromTheBetaMinimum(_ installed: String) {
         #expect(HostServiceRequirement.isSatisfied(by: installed, for: AppIdentity(bundleID: AppIdentity.betaBundleID)))
     }
 
-    @Test("Beta App:正式版夠用的 0.24.0 與更舊的不可用", arguments: ["0.24.0", "0.19.0", "0.24.9", "0.4.0"])
+    @Test("Beta App:沒有房間金鑰中繼的 0.25.x 與更舊的不可用", arguments: ["0.25.0", "0.25.0-beta.79", "0.25.9", "0.24.0", "0.19.0", "0.4.0"])
     func betaRejectsOlderThanTheBetaMinimum(_ installed: String) {
         #expect(!HostServiceRequirement.isSatisfied(by: installed, for: AppIdentity(bundleID: AppIdentity.betaBundleID)))
     }
@@ -81,7 +81,7 @@ struct HostServiceRequiredVersionTests {
     @Test("Beta App 含必要能力的判斷也用 Beta 的門檻")
     func betaCapabilityCheckUsesTheBetaMinimum() {
         let beta = AppIdentity(bundleID: AppIdentity.betaBundleID)
-        #expect(HostServiceRequirement.isSatisfied(by: "0.25.0-beta.79", features: ["conversation_channel"], for: beta))
-        #expect(!HostServiceRequirement.isSatisfied(by: "0.24.0", features: ["conversation_channel"], for: beta))
+        #expect(HostServiceRequirement.isSatisfied(by: "0.26.0-beta.1", features: ["conversation_channel"], for: beta))
+        #expect(!HostServiceRequirement.isSatisfied(by: "0.25.0", features: ["conversation_channel"], for: beta))
     }
 }

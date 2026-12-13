@@ -14,7 +14,7 @@ struct SettingsHelpCopyGuardTests {
         "HostEditorView.swift", "HostSubpages.swift", "HostAgentPages.swift", "HostServiceSection.swift", "HostServiceInstallView.swift",
         "HostSyncSection.swift", "HostShareView.swift", "MemberView.swift", "AccountEntryViews.swift",
         "PlusView.swift", "PushDevicesSection.swift", "ClaudeHooksSection.swift", "AntigravityHooksSection.swift",
-        "CodexPaneTitleSection.swift", "PermissionModeSection.swift", "RelayActivationSection.swift", "LiveActivitySettingsPage.swift",
+        "CodexPaneTitleSection.swift", "PermissionModeSection.swift", "RelayBindingSection.swift", "LiveActivitySettingsPage.swift",
         "DevicePublicKeyView.swift", "AgentIntegrationViews.swift", "CrossHostUsageView.swift", "HostServiceUpdateView.swift",
         "HostStatusSections.swift", "HostPushSection.swift", "AgentSetupPresentation.swift",
     ]

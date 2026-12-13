@@ -147,7 +147,7 @@ public struct HostsDependencies {
 
 extension HostsModel {
     /// app 入口用的建構式:依賴一次給齊、沒有預設值。
-    public convenience init(_ dependencies: HostsDependencies, relayAvailability: @escaping @MainActor () -> Bool = { false }) {
+    public convenience init(_ dependencies: HostsDependencies) {
         let stores = dependencies.stores
         let connectivity = dependencies.connectivity
         let services = dependencies.services
@@ -164,7 +164,7 @@ extension HostsModel {
             offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent,
             fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
-            publicModelCatalog: services.publicModelCatalog, sleep: services.sleep, relayAvailability: relayAvailability,
+            publicModelCatalog: services.publicModelCatalog, sleep: services.sleep,
             makeChannel: connectivity.makeChannel)
     }
 }

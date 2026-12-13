@@ -2,15 +2,15 @@ import Foundation
 import PurrdrCore
 import Synchronization
 
-/// 以 `URLSessionWebSocketTask`(系統 TLS)連中繼服務的 WebSocket(#979):`Authorization: Bearer <憑證>`,只收送二進位訊息;
-/// 中繼服務的控制通知(文字 JSON)原樣交給上層。連線被拒(401、409 `relay_device_limit`、429 額度用完)到第一次收送才知道。
-/// 升級請求帶 Bearer 憑證,所以拒絕所有重新導向(#574 的做法,#1068)。
+/// 以 `URLSessionWebSocketTask`(系統 TLS)連中繼服務的 `/v1/app`(#979、purrdr.host#ADR-0032):header 帶 `Purrdr-Room` 與 `Purrdr-Relay-Key`
+/// (金鑰不放網址、也不用 URLSession 自己管理的 `Authorization`),只收送二進位訊息;中繼服務的控制通知(文字 JSON)原樣交給上層。
+/// 連線被拒(401 `relay_unauthorized`、409 `relay_device_limit`)到第一次收送才知道。
+/// 升級請求帶金鑰,所以拒絕所有重新導向(#574 的做法,#1068)。
 public struct URLSessionRelayWireConnecting: RelayWireConnecting {
     public init() {}
 
-    public func connect(to url: URL, ticket: String) async throws -> any RelayWireSession {
-        var request = URLRequest(url: url)
-        request.setValue("Bearer \(ticket)", forHTTPHeaderField: "Authorization")
+    public func connect(to url: URL, room: String, appKey: String) async throws -> any RelayWireSession {
+        let request = Self.request(for: url, room: room, appKey: appKey)
         let session = Self.makeSession()
         let task = session.webSocketTask(with: request)
         // 與主機服務的 WebSocket 一致的訊息上限。
@@ -18,6 +18,20 @@ public struct URLSessionRelayWireConnecting: RelayWireConnecting {
         task.resume()
         return URLSessionRelayWire(task: task, session: session)
     }
+
+    package static let roomHeader = "Purrdr-Room"
+    package static let keyHeader = "Purrdr-Relay-Key"
+
+    /// 升級請求:金鑰只放 header(網址會進中繼服務的請求紀錄),不用 URLSession 自己管理的 `Authorization`。
+    package static func request(for base: URL, room: String, appKey: String) -> URLRequest {
+        var request = URLRequest(url: appURL(for: base))
+        request.setValue(room, forHTTPHeaderField: roomHeader)
+        request.setValue(appKey, forHTTPHeaderField: keyHeader)
+        return request
+    }
+
+    /// `wss://<網域>` 加上 app 的連線路徑。
+    package static func appURL(for base: URL) -> URL { base.appending(path: "v1/app") }
 
     /// 連中繼服務用的 URLSession:不跟隨重新導向(憑證不能被帶到別的主機)。
     package static func makeSession() -> URLSession {
@@ -86,10 +100,9 @@ final class URLSessionRelayWire: RelayWireSession, @unchecked Sendable {
         session.finishTasksAndInvalidate()
     }
 
-    /// 升級被拒的 HTTP 狀態對應成中繼的明確錯誤(purrdr.server#ADR-0019);其他當成連線中斷。
+    /// 升級被拒的 HTTP 狀態對應成中繼的明確錯誤(purrdr.host#ADR-0032):401 金鑰不被接受、409 裝置已滿;其他當成連線中斷。
     private static func map(response: URLResponse?) -> any Error {
         switch (response as? HTTPURLResponse)?.statusCode {
-        case 429: RelayConnectionError.quotaExhausted
         case 409: RelayConnectionError.deviceLimit
         case 401: RelayConnectionError.pairingInvalid
         case 503: HostServiceError.unreachable

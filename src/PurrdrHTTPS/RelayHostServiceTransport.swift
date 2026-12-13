@@ -2,16 +2,16 @@ import Foundation
 import PurrdrCore
 import Synchronization
 
-// 中繼模式的傳輸 adapter(#979;purrdr.server#ADR-0018、purrdr.server#ADR-0019、purrdr.host#ADR-0027)。
+// 中繼模式的傳輸 adapter(#979;purrdr.host#ADR-0027、purrdr.host#ADR-0032)。
 // 對上仍是 `HostServiceTransport`:`HTTPSHostConnection` 與主機服務協定完全不知道中間隔了中繼服務。
 // 兩個對外的縫(seam),測試以假的中繼換掉,不連網路:
-// - `RelayTicketProviding`:向後台領 2 分鐘的中繼憑證(每次連線領一次);
-// - `RelayWireConnecting`:以憑證連上中繼服務的 WebSocket(只收送二進位訊息與中繼的文字通知)。
+// - `RelayCredentialProviding`:每次連線取得中繼服務網址、房間 id 與這台裝置的 app 金鑰(不經後台);
+// - `RelayWireConnecting`:以房間金鑰連上中繼服務的 WebSocket(只收送二進位訊息與中繼的文字通知)。
 
-/// 向後台領中繼憑證(`POST /v1/members/me/relay-tickets`)。憑證內容不進 log。
-/// 回的 `relayURL` 是後台下發的中繼網址(#1047),直接當連線網址。
-public protocol RelayTicketProviding: Sendable {
-    func ticket() async throws -> RelayTicketGrant
+/// 取得這次連線的房間金鑰憑證(中繼服務網址、房間 id、app 金鑰)。金鑰不進 log。
+/// 沒有網址或金鑰(舊設定、金鑰不在這支手機)時丟 `RelayEndpointError.notConfigured`。
+public protocol RelayCredentialProviding: Sendable {
+    func credential() async throws -> RelayCredential
 }
 
 /// 中繼服務 WebSocket 上收到的東西。
@@ -20,7 +20,7 @@ public enum RelayWireMessage: Sendable, Equatable {
     case binary(Data)
     /// 中繼服務的控制通知(JSON 文字):`{"type":"peer","state":"up"|"down"}`、`{"type":"dropped","reason":"host_offline"}`。
     case control(String)
-    /// 中繼服務關閉連線(帶 close code,例如額度用完 4429)。
+    /// 中繼服務關閉連線(帶 close code)。
     case closed(code: Int?)
 }
 
@@ -35,10 +35,11 @@ public protocol RelayWireSession: Sendable {
 }
 
 public protocol RelayWireConnecting: Sendable {
-    func connect(to url: URL, ticket: String) async throws -> any RelayWireSession
+    /// 連 `<url>/v1/app`,header 帶 `Purrdr-Room` 與 `Purrdr-Relay-Key`(金鑰不放網址)。`url` 是 `wss://<網域>`。
+    func connect(to url: URL, room: String, appKey: String) async throws -> any RelayWireSession
 }
 
-/// 中繼模式的傳輸。中繼服務網址不內建:每次連線領憑證時由後台下發(`relayUrl`,#1047),沒有就 `RelayEndpointError.notProvisioned`。
+/// 中繼模式的傳輸。中繼服務網址不內建:取自這台主機配對時記下的設定(`RelayAddress.relayURL`),沒有就 `RelayEndpointError.notConfigured`。
 /// `hostPublicKey` 是 app 配對時釘住的主機身分(X25519,32 bytes);不符的主機握手必然失敗。
 public struct RelayHostServiceTransport: HostServiceTransport {
     /// 握手(含領憑證與連線)的預設期限;用中繼連線測試的期限以它為底(#1116),不另寫數字。
@@ -47,7 +48,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     public static let defaultHostSilenceTimeout: Duration = .seconds(45)
 
     private let hostPublicKey: Data
-    private let tickets: any RelayTicketProviding
+    private let credentials: any RelayCredentialProviding
     private let connecting: any RelayWireConnecting
     private let handshakeTimeout: Duration
     private let replay: RelayReplaySettings
@@ -67,7 +68,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     ///   - deadlineSleep: 握手期限與心跳等 pong 的計時(測試注入;與 `sleep` 分開,因為重連退避常被測試設成立刻返回)。
     ///   - afterComplete: 測試縫:協商完成、`complete()` 通過之後、交出連線之前呼叫,讓測試決定性地重現「期限在這之後才搶到結果」(#1116)。
     public init(
-        hostPublicKey: Data, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting,
+        hostPublicKey: Data, credentials: any RelayCredentialProviding, connecting: any RelayWireConnecting,
         handshakeTimeout: Duration = RelayHostServiceTransport.defaultHandshakeTimeout, replay: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
         deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = RelayHostServiceTransport.noAfterComplete,
@@ -81,7 +82,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         self.now = now
         self.sleep = sleep
         self.hostPublicKey = hostPublicKey
-        self.tickets = tickets
+        self.credentials = credentials
         self.connecting = connecting
         self.handshakeTimeout = handshakeTimeout
     }
@@ -99,7 +100,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
             reestablish: { request in try await self.establish(bearerToken: bearerToken, request: request) })
     }
 
-    /// 領憑證、連中繼服務、握手、送裝置權杖與接回請求、等接回回覆。整段(含領憑證與連線)受握手逾時限制;
+    /// 取憑證、連中繼服務、握手、送裝置權杖與接回請求、等接回回覆。整段(含取憑證與連線)受握手逾時限制;
     /// 到期立刻返回並關閉 wire,不等卡住的 receive 配合取消(`HostCommandDeadline.run`,#1068)。
     private func establish(
         bearerToken: String, request: RelayResumeRequest, waitsForHost: Bool = false
@@ -107,7 +108,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         let attempt = RelayEstablishAttempt()
         let trace = diagnostics.map { RelayWireTrace(context: $0) }
         trace?.emit("dial_started", fields: ["reconnect": waitsForHost ? 0 : 1])
-        let tickets = self.tickets
+        let credentials = self.credentials
         let connecting = self.connecting
         let hostPublicKey = self.hostPublicKey
         let afterComplete = self.afterComplete
@@ -116,13 +117,12 @@ public struct RelayHostServiceTransport: HostServiceTransport {
             // 內層的 `Task.checkCancellation()` 看不到取消、會連進房間把新連線以 4000 踢掉(#1211)。
             return try await withTaskCancellationHandler {
                 try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
-                    let grant = try await tickets.ticket()
+                    let credential = try await credentials.credential()
                     // 已被取消(`close()`、斷線重撥):不再連進房間。
                     try Task.checkCancellation()
                     if attempt.isAbandoned { throw CancellationError() }
-                    guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
                     trace?.enter("connect")
-                    let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
+                    let wire = try await connecting.connect(to: credential.url, room: credential.room, appKey: credential.appKey)
                     trace?.emit("wire_opened", stage: "connect", value: trace?.elapsedMilliseconds)
                     guard attempt.attach(wire) else {
                         await wire.close()

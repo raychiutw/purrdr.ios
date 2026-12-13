@@ -14,6 +14,8 @@ struct ConnectionMethodsPage: View {
     let onFailure: (Error) -> Void
 
     @State private var sheet: EditorSheet?
+    /// 改用中繼(#1331)的引導;非 `nil` 就顯示 sheet。
+    @State private var relaySwitch: RelaySwitchModel?
     @State private var removing: HostConnectionRow?
     /// 剛加到第 2 組連線方式:最後問一次要不要連不上時自動改用。
     @State private var asksFailover = false
@@ -54,6 +56,15 @@ struct ConnectionMethodsPage: View {
                 }
                 .listAction()
                 .accessibilityIdentifier("connections.add")
+                if let host, hosts.relayServices != nil, RelaySwitchModel.canSwitch(host) {
+                    Button {
+                        relaySwitch = hosts.screens.makeRelaySwitch(for: host)
+                    } label: {
+                        Label("Use Relay Mode…", systemImage: "point.3.connected.trianglepath.dotted")
+                    }
+                    .listAction()
+                    .accessibilityIdentifier("connections.useRelay")
+                }
             } header: {
                 Text("Connection Methods")
                     .foregroundStyle(.secondaryText)
@@ -68,6 +79,14 @@ struct ConnectionMethodsPage: View {
         .toolbar { EditButton().accessibilityIdentifier("connections.edit") }
         #endif
         .sheet(item: $sheet) { item in editorSheet(item) }
+        .sheet(item: $relaySwitch) { model in
+            NavigationStack {
+                RelaySwitchView(model: model) {
+                    relaySwitch = nil
+                    if let host { onSaved(host) }
+                }
+            }
+        }
         // confirmationDialog:anchor 從左滑與長按選單觸發,沒有單一按鈕可掛,掛在整頁
         .confirmationDialog(
             "Remove this connection method?", isPresented: removalPresented, titleVisibility: .visible, presenting: removing
@@ -143,7 +162,7 @@ struct ConnectionMethodsPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("When on, Purrdr tries your connection methods in order, starting from the top, each time it has to reconnect. It never switches while a connection is working. This setting stays on this device.")
                 if rows.contains(where: { $0.method == .relay }) {
-                    Text("Relay Mode counts toward your daily message limit. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time.")
+                    Text("Relay Mode uses your Cloudflare account’s free quota. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time.")
                 }
             }
         }

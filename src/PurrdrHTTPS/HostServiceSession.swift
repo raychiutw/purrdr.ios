@@ -568,7 +568,7 @@ extension HostServiceProtocol.ServerMessage {
         // 0.58.0 協定的 Codex 即時推送(`conversation.open` 帶 `live` 才會有;app 還沒要求,沒有對應串流就略過)。
         case .conversationLive(let message): message.streamId
         // relay 尚未啟用,#979 之後才用:同步 purrdr.host fefbe959 連帶進來的 relay.* 型別,這裡只維持 switch 完整(回應、沒有串流),不開啟任何行為。
-        case .relayStatusResult, .relayInstallResult, .relayRemoveResult,
+        case .relayStatusResult, .relayInstallResult, .relayRemoveResult, .relayAccessResult,
             .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
             .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
@@ -778,6 +778,7 @@ extension HostServiceProtocol.ServerMessage {
         case .relayStatusResult(let message): message.requestId
         case .relayInstallResult(let message): message.requestId
         case .relayRemoveResult(let message): message.requestId
+        case .relayAccessResult(let message): message.requestId
         case .antigravityHooksStatusResult(let message): message.requestId
         case .antigravityHooksInstallResult(let message): message.requestId
         case .antigravityHooksRemoveResult(let message): message.requestId

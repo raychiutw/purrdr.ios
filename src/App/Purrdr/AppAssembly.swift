@@ -47,6 +47,8 @@ enum AppAssembly {
             localState: localState,
             confirmOwner: confirmOwner,
             ownerVerificationAvailable: { owner.availability().canAuthenticate })
+        member.relayBinding = environment.relayBinding
+        member.relayTokenExpiry = environment.relayTokenExpiry
         let push = PushService(
             session: session, platform: environment.push.platform, store: environment.push.store,
             loadDevice: environment.push.loadDevice,
@@ -61,16 +63,16 @@ enum AppAssembly {
         push.launchGate = launchGate
         if let sender = environment.push.testSender { push.testNotifications = sender }
 
-        // 「中繼模式」入口(#1045):只有登入且營運者已開通的會員看得到;未登入、未開通、還沒確認都沒有任何中繼入口。
-        let hosts = HostsModel(environment.makeHosts(push), relayAvailability: { member.relayModeAvailable })
-        hosts.relayMember = {
-            if case .signedIn(let signedIn) = member.phase { return signedIn }
-            return nil
+        // 「中繼模式」(purrdr.host#329):不需要登入或 Cloudflare 權杖,中繼服務清單與會員無關。
+        let hosts = HostsModel(environment.makeHosts(push))
+        hosts.relayServices = environment.relayBinding
+        // 刪除 Worker 前列出這支手機上用它的主機(#1329):主機配對時記下自己用的中繼服務網址,只列真正用它的;其他手機的主機也可能在用。
+        member.relayBinding?.hostNamesUsingRelay = { relayURL in
+            hosts.hosts.filter { host in
+                host.connections.contains { RelayServiceURL.isSameService($0.connection.relay?.relayURL, relayURL) }
+            }.map(\.name)
         }
-        // 登入後立刻重連(#1208):中繼主機沒登入時連不上,登入後不必重開 app。
-        member.onSignedIn = { hosts.agentList.retryNow() }
         if environment.startsInDemoMode { hosts.enterDemoMode() }
-        environment.relayNotEnabled.handler = { member.reportRelayNotEnabled() }
         hosts.haptics = SystemHaptics()
         hosts.diagnosticEvents = environment.diagnosticEvents
         let trafficMeter = TrafficMeter(store: environment.trafficStore, launchGate: launchGate)

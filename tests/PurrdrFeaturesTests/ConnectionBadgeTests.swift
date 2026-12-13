@@ -33,7 +33,7 @@ struct ConnectionBadgeTests {
     func voiceOver() throws {
         #expect(try #require(badge(.https)).voiceOver == "Connected through Tailscale (Secure Connection)")
         #expect(try #require(badge(.tailscaleSSH)).voiceOver == "Connected through Tailscale (SSH)")
-        #expect(try #require(badge(.relay)).voiceOver == "Connected through Relay Mode, uses your relay quota")
+        #expect(try #require(badge(.relay)).voiceOver == "Connected through Relay Mode, uses your Cloudflare free quota")
         #expect(try #require(badge(.openSSH, .connecting)).voiceOver == "Through SSH")
     }
 

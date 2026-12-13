@@ -49,6 +49,20 @@ public struct HostScreens {
             cache: hosts.crossHostUsageCache)
     }
 
+    /// 中繼用量(purrdr.ios#1332):有中繼連線方式的已存主機,各自經現有連線讀 `relay.status`;Demo 模式沒有。
+    public func relayUsage() -> RelayUsageModel {
+        let hosts = hosts
+        return RelayUsageModel(sources: { [weak hosts] in
+            guard let hosts, !hosts.isDemoMode else { return [] }
+            return hosts.hosts.compactMap { host in
+                guard let relayAddress = host.connections.lazy.compactMap({ $0.connection.relay }).first,
+                    let reader = hosts.hostStatusConnection(for: host.id) as? any HostRelayStatusReading
+                else { return nil }
+                return RelayUsageModel.Source(hostID: host.id, hostName: host.name, relayURL: relayAddress.relayURL, reader: reader)
+            }
+        })
+    }
+
     /// 登入 Shell、檔案的主機挑選鈕(#245):只列支援的主機,預設上次選的電腦或選取中主機。
     /// 檔案只有 SSH 主機;登入 Shell 還包括主機服務有 `login_shell` 的 HTTPS 主機。
     public func hostPicker(for scope: HostPickerScope, preferring: HostSelection? = nil) -> HostPickerModel {
@@ -81,16 +95,6 @@ public struct HostScreens {
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget,
             makeChannel: hosts.makeChannel)
         if editing == nil, let method { editor.connectionMethod = method }
-        // 已存主機可改用中繼模式(#1045:有啟用動作);新增主機走引導的「用中繼配對」。
-        editor.relayAvailable = hosts.relayAvailability()
-        // 連線方式頁的 sheet(#1269):中繼的啟用是取代「目前使用」那組,所以只有編輯目前使用那組時才有(新增與編輯其他組沒有,P15 起再開放新增)。
-        let targetsCurrent: Bool
-        switch connectionTarget {
-        case nil: targetsCurrent = true
-        case .edit(let id)?: targetsCurrent = id == editing?.currentConnectionID
-        case .add?: targetsCurrent = false
-        }
-        editor.relayActivation = targetsCurrent ? editing.flatMap { makeRelayActivation(for: $0) } : nil
         editor.attachTraffic(hosts.trafficProvider)
         editor.attachTokenRetirement { [weak hosts] single, secret, token in
             hosts?.retireReplacedToken(of: single, secret: secret, token: token)
@@ -106,66 +110,12 @@ public struct HostScreens {
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
-        guide.attachRelayPairing(makeRelayPairing())
+        guide.attachRelaySetup(makeRelaySetup())
         return guide
     }
 
-    /// 已存主機改用中繼模式的啟用流程(#1045);沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`。
-    /// 已用 HTTPS 配對過(有裝置權杖)的主機經那條連線請主機服務登錄;SSH 主機與沒配對過的沒有裝置權杖,引導改走「用中繼配對」。
-    public func makeRelayActivation(for host: HostConfiguration) -> RelayActivationModel? {
-        if hosts.hostService.usesRelayFakes { return makeFakeRelayActivation(for: host) }
-        guard let runtime = hosts.hostService.relayRuntime else { return nil }
-        let hosts = hosts
-        var connection: HTTPSHostConnection?
-        if let address = host.hostService, (try? hosts.hostService.tokens.deviceToken(for: host)) != nil {
-            connection = hosts.hostService.connection(for: host, address: address) as? HTTPSHostConnection
-        }
-        let paired = connection
-        // 啟用流程的診斷(#1211):以主機 id 換匿名序號。
-        let diagnostics = runtime.diagnostics.map { RelayConnectionLog.context($0, host: host.id.uuidString) }
-        return RelayActivationModel(
-            host: host, availability: paired == nil ? .needsRelayPairing : .canActivate,
-            isAvailable: { hosts.relayAvailability() },
-            isReadOnly: { (try? await paired?.isReadOnlyDevice()) ?? false },
-            enroll: { name in
-                guard let paired else { throw HostServiceError.notPaired }
-                return try await runtime.enroll(on: paired, name: name, diagnostics: diagnostics)
-            },
-            verify: { address in
-                // 沿用連線測試同款的輕量讀取:經中繼讀一次 Agent 列表,用完就斷線。
-                let connection = hosts.hostService.connection(for: host, relay: address)
-                diagnostics?.emit(RelayDiagnosticEvent("verify_connection_opened"))
-                do {
-                    _ = try await HerdrClient(connection: connection).snapshot()
-                    await connection.disconnect()
-                    diagnostics?.emit(RelayDiagnosticEvent("verify_connection_closed", reason: "ok"))
-                } catch {
-                    await connection.disconnect()
-                    diagnostics?.emit(RelayDiagnosticEvent("verify_connection_closed", reason: RelayDiagnosticsContext.reason(of: error)))
-                    throw error
-                }
-            },
-            save: { updated in try hosts.store.save(updated) },
-            discard: { address in await runtime.discard(address, diagnostics: diagnostics) },
-            diagnostics: diagnostics)
-    }
-
-    /// UI 測試的假中繼(#1098):有裝置權杖的 HTTPS 主機可以啟用,啟用不碰主機與後台,存下來的主機連線方式換成中繼。
-    private func makeFakeRelayActivation(for host: HostConfiguration) -> RelayActivationModel {
-        let hosts = hosts
-        let hasToken = host.hostService != nil && (try? hosts.hostService.tokens.deviceToken(for: host)) != nil
-        return RelayActivationModel(
-            host: host, availability: hasToken ? .canActivate : .needsRelayPairing,
-            isAvailable: { hosts.relayAvailability() },
-            isReadOnly: { false },
-            enroll: { name in try await RelayUITestingFakes.enroll(name: name) },
-            verify: { _ in },
-            save: { updated in try hosts.store.save(updated) },
-            discard: { _ in })
-    }
-
-    /// 純中繼配對(#1045)的畫面 model;沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`,不顯示入口。
-    /// 核准後把裝置權杖與中繼主機存下,再交給 `hosts.didSave` 以一般流程連線(由畫面的 `onSaved` 呼叫)。
+    /// 純中繼配對(#1045)的畫面 model;沒有中繼執行設定(UI 測試以外的舊組合)時 `nil`,不顯示入口。
+    /// 核准後把裝置權杖、app 金鑰與中繼主機存下,再交給 `hosts.didSave` 以一般流程連線(由畫面的 `onSaved` 呼叫)。
     public func makeRelayPairing() -> RelayPairingModel? {
         let hosts = hosts
         let pair: RelayPairingModel.Pair
@@ -176,24 +126,48 @@ public struct HostScreens {
             }
         } else if let client = hosts.hostService.relayPairingClient {
             pair = { invitation, deviceName, onHostPublicKey in
-                client.pair(
-                    invitation: invitation, deviceName: deviceName, member: hosts.relayMember(), onHostPublicKey: onHostPublicKey)
+                client.pair(invitation: invitation, deviceName: deviceName, onHostPublicKey: onHostPublicKey)
             }
         } else {
             return nil
         }
         return RelayPairingModel(
-            isAvailable: { hosts.relayAvailability() }, deviceName: hosts.hostService.deviceName, pair: pair,
-            saveHost: { host, token in
-                let tokens = hosts.hostService.tokens
-                try tokens.setDeviceToken(token, for: host)
+            deviceName: hosts.hostService.deviceName, pair: pair,
+            saveHost: { host, token, appKey in
+                let access = hosts.hostService
+                try access.tokens.setDeviceToken(token, for: host)
                 do {
+                    try access.relayAppKeys.setAppKey(appKey, for: host.id)
                     try hosts.store.save(host)
                 } catch {
-                    // 主機沒存成:不要留下沒有主機的權杖。
-                    try? tokens.setDeviceToken(nil, for: host)
+                    // 主機沒存成:不要留下沒有主機的權杖與金鑰。
+                    try? access.tokens.setDeviceToken(nil, for: host)
+                    try? access.relayAppKeys.setAppKey(nil, for: host.id)
                     throw error
                 }
+            })
+    }
+
+    /// 第一台主機的中繼引導(#1330):選中繼服務、設定碼、掃 QR、終端機核准。沒有配對入口或中繼服務清單(Demo、測試)時 `nil`。
+    public func makeRelaySetup() -> RelaySetupModel? {
+        guard let binding = hosts.relayServices, let pairing = makeRelayPairing() else { return nil }
+        return RelaySetupModel(binding: binding, pairing: pairing)
+    }
+
+    /// 既有主機改用中繼(#1331):設定碼引導同第一台主機,確認後讀 `relay.access` 切換,連不上或不支援就掃 QR 重新配對。
+    /// 這台主機目前已用中繼、或沒有配對入口與中繼服務清單(Demo、測試)時 `nil`,不顯示入口。
+    public func makeRelaySwitch(for host: HostConfiguration) -> RelaySwitchModel? {
+        guard RelaySwitchModel.canSwitch(host), let setup = makeRelaySetup() else { return nil }
+        let hosts = hosts
+        let hostID = host.id
+        return RelaySwitchModel(
+            host: host, setup: setup,
+            readAccess: {
+                guard let reader = hosts.relayAccessReader(for: hostID) else { throw RelayHostSupportError.hostLacksRelay }
+                return try await reader.access()
+            },
+            apply: { updated, connection, appKey in
+                try hosts.applyRelaySwitch(updated, connection: connection, appKey: appKey, previous: host)
             })
     }
 
@@ -205,14 +179,13 @@ public struct HostScreens {
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
-        guide.attachRelayPairing(makeRelayPairing())
         return guide
     }
 
     /// 帶中繼欄位的配對 QR code(`purrdr://pair?…&relay_key_hash=…`)怎麼走(#1045):
-    /// 入口可用就直接中繼配對(不經 HTTPS 測試頁、不消耗配對碼);不可用就說明原因與下一步;沒有中繼欄位維持 HTTPS 配對。
+    /// 直接中繼配對(不經 HTTPS 測試頁、不消耗配對碼,不需要登入或權杖);沒有中繼欄位維持 HTTPS 配對。
     public func relayImportDecision(for url: URL) -> RelayImportDecision {
-        RelayImportDecision.decide(link: url, isSignedIn: hosts.relayMember() != nil, relayAvailable: hosts.relayAvailability())
+        RelayImportDecision.decide(link: url)
     }
 
     /// 同步來、這支裝置還沒配對的 HTTPS 主機:直接到配對步驟(#344)。

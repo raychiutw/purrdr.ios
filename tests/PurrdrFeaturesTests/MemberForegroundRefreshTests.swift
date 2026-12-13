@@ -17,8 +17,21 @@ struct MemberForegroundRefreshTests {
         var date = Date(timeIntervalSince1970: 1_800_000_000)
     }
 
-    static func memberJSON(relay: Bool) -> String {
-        #"{"member": {"id": "member-1", "identities": [], "relayMode": \#(relay)}}"#
+    static func memberJSON() -> String {
+        #"{"member": {"id": "member-1", "identities": []}}"#
+    }
+
+    static let relayService = RelayService(accountID: "0123456789abcdef0123456789abcdef", relayURL: "wss://purrdr-relay.mysub.workers.dev", version: "1.1.0")
+
+    /// 接上中繼服務清單(中繼模式選項看它);`services` 是這支手機一開始就有的中繼服務。
+    func attachRelayBinding(
+        to model: MemberModel, services: [RelayService], tokens: InMemoryRelayTokenStore = InMemoryRelayTokenStore()
+    ) -> InMemoryRelayServiceStore {
+        let store = InMemoryRelayServiceStore()
+        for service in services { store.upsert(service) }
+        model.relayBinding = RelayBindingModel(
+            services: store, tokens: tokens, transport: FakeRoutes([:]), artifact: nil, now: { [clock] in clock.date })
+        return store
     }
 
     /// 擋住 `GET /v1/members/me`,直到測試放行(模擬讀取途中使用者登出又換人登入)。
@@ -60,11 +73,11 @@ struct MemberForegroundRefreshTests {
             now: { clock.date })
     }
 
-    /// 已登入(relayMode 為 false)、之後 `GET /v1/members/me` 依序回 `later`。
+    /// 已登入、之後 `GET /v1/members/me` 依序回 `later`。
     func signedIn(later: [HTTPStub.Reply], gate: Gate? = nil) async throws -> MemberModel {
         try tokens.setRefreshToken("refresh-0")
         backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(refreshToken: "refresh-1", member: Replies.appleMember)))
-        backend.on("GET", "/v1/members/me", replies: [.json(200, Self.memberJSON(relay: false))] + later)
+        backend.on("GET", "/v1/members/me", replies: [.json(200, Self.memberJSON())] + later)
         let model = makeModel(gate: gate)
         await model.restore()
         guard case .signedIn = model.phase else { throw SetupError.notSignedIn }
@@ -73,34 +86,51 @@ struct MemberForegroundRefreshTests {
 
     enum SetupError: Error { case notSignedIn }
 
-    @Test("已登入回前景:重讀一次並更新快照,relayMode 轉真後中繼選項出現")
-    func refreshesAndTurnsRelayOn() async throws {
-        let model = try await signedIn(later: [.json(200, Self.memberJSON(relay: true))])
-        #expect(!model.relayModeAvailable)
+    @Test("已登入回前景:重讀這支手機的中繼服務清單")
+    func foregroundLoadsServices() async throws {
+        let model = try await signedIn(later: [])
+        let store = attachRelayBinding(to: model, services: [])
+        await model.foregroundChanged(isActive: true)
+        #expect(model.relayBinding?.services.isEmpty == true)
+
+        store.upsert(Self.relayService)
         clock.date.addTimeInterval(61)
+        await model.foregroundChanged(isActive: true)
 
-        await model.refreshIfStale()
-
-        #expect(backend.requests(to: "/v1/members/me").count == 2)
-        #expect(model.relayModeAvailable)
+        #expect(model.relayBinding?.services == [Self.relayService])
     }
 
-    @Test("relayMode 由真轉假,中繼選項消失")
-    func refreshTurnsRelayOff() async throws {
-        let model = try await signedIn(later: [.json(200, Self.memberJSON(relay: true)), .json(200, Self.memberJSON(relay: false))])
-        clock.date.addTimeInterval(61)
-        await model.refreshIfStale()
-        #expect(model.relayModeAvailable)
-        clock.date.addTimeInterval(61)
+    @Test("移除最後一個中繼服務後清單是空的")
+    func removingTheLastService() async throws {
+        let model = try await signedIn(later: [])
+        _ = attachRelayBinding(to: model, services: [Self.relayService])
+        await model.foregroundChanged(isActive: true)
+        #expect(model.relayBinding?.services == [Self.relayService])
 
-        await model.refreshIfStale()
+        await model.relayBinding?.remove(accountID: Self.relayService.accountID)
 
-        #expect(!model.relayModeAvailable)
+        #expect(model.relayBinding?.services.isEmpty == true)
+    }
+
+    @Test("登出不清除中繼服務與權杖")
+    func signOutKeepsRelayServices() async throws {
+        let model = try await signedIn(later: [])
+        let relayTokens = InMemoryRelayTokenStore()
+        try relayTokens.setToken("cf-token", accountID: Self.relayService.accountID)
+        _ = attachRelayBinding(to: model, services: [Self.relayService], tokens: relayTokens)
+        await model.foregroundChanged(isActive: true)
+        backend.on("POST", "/v1/sessions/revoke", .empty(204))
+
+        await model.signOut()
+
+        #expect(model.phase == .signedOut)
+        #expect(model.relayBinding?.services == [Self.relayService])
+        #expect(try relayTokens.token(accountID: Self.relayService.accountID) == "cf-token")
     }
 
     @Test("節流:60 秒內第二次不讀,過了才讀")
     func throttles() async throws {
-        let model = try await signedIn(later: [.json(200, Self.memberJSON(relay: true)), .json(200, Self.memberJSON(relay: true))])
+        let model = try await signedIn(later: [.json(200, Self.memberJSON()), .json(200, Self.memberJSON())])
         clock.date.addTimeInterval(61)
         await model.refreshIfStale()
         #expect(backend.requests(to: "/v1/members/me").count == 2)
@@ -116,7 +146,7 @@ struct MemberForegroundRefreshTests {
 
     @Test("剛讀過(啟動讀取)後馬上回前景不重讀")
     func skipsRightAfterRestore() async throws {
-        let model = try await signedIn(later: [.json(200, Self.memberJSON(relay: true))])
+        let model = try await signedIn(later: [.json(200, Self.memberJSON())])
 
         await model.refreshIfStale()
 
@@ -170,22 +200,9 @@ struct MemberForegroundRefreshTests {
         #expect(model.isConnectionLimited == false)
     }
 
-    @Test("後台關閉後營運者重新開通:隱藏旗標解除")
-    func reEnablingClearsTurnedOff() async throws {
-        let model = try await signedIn(later: [.json(200, Self.memberJSON(relay: true))])
-        model.reportRelayNotEnabled()
-        #expect(model.relayWasTurnedOff)
-        clock.date.addTimeInterval(61)
-
-        await model.refreshIfStale()
-
-        #expect(!model.relayWasTurnedOff)
-        #expect(model.relayModeAvailable)
-    }
-
     @Test("foregroundChanged:非 active 不讀,active 才讀")
     func foregroundChangedOnlyReadsWhenActive() async throws {
-        let model = try await signedIn(later: [.json(200, Self.memberJSON(relay: true))])
+        let model = try await signedIn(later: [.json(200, Self.memberJSON())])
         clock.date.addTimeInterval(61)
 
         await model.foregroundChanged(isActive: false)
@@ -193,12 +210,11 @@ struct MemberForegroundRefreshTests {
 
         await model.foregroundChanged(isActive: true)
         #expect(backend.requests(to: "/v1/members/me").count == 2)
-        #expect(model.relayModeAvailable)
     }
 
     @Test("失敗也佔用節流視窗:60 秒內不重試(刻意行為)")
     func failureOccupiesThrottleWindow() async throws {
-        let model = try await signedIn(later: [.unreachable, .json(200, Self.memberJSON(relay: true))])
+        let model = try await signedIn(later: [.unreachable, .json(200, Self.memberJSON())])
         clock.date.addTimeInterval(61)
         await model.refreshIfStale()
         #expect(backend.requests(to: "/v1/members/me").count == 2)
@@ -211,7 +227,7 @@ struct MemberForegroundRefreshTests {
     @Test("讀取途中換了會員登入:舊會員的快照丟棄,不寫回")
     func discardsStaleMemberAfterAccountSwitch() async throws {
         let gate = Gate()
-        let model = try await signedIn(later: [.json(200, Self.memberJSON(relay: true))], gate: gate)
+        let model = try await signedIn(later: [.json(200, Self.memberJSON())], gate: gate)
         backend.on("POST", "/v1/sessions", .json(200, Replies.session(refreshToken: "refresh-2", member: Replies.googleMember)))
         clock.date.addTimeInterval(61)
         await gate.arm()
@@ -224,6 +240,5 @@ struct MemberForegroundRefreshTests {
         await refresh.value
 
         #expect(model.phase == .signedIn(Replies.expectedGoogleMember))
-        #expect(!model.relayModeAvailable)
     }
 }

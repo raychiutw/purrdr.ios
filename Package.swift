@@ -114,7 +114,8 @@ let package = Package(
             path: "src/PurrdrFeatures",
             // highlight.js(BSD-3-Clause)、pele(MIT,Mermaid 繪製)原樣放在 Resources 下,版本與來源見各資料夾的 SOURCE.md。
             // 第三方清單 Resources/ThirdParty/licenses.json 是 NOTICE 與設定頁授權頁的唯一來源(#802);新增資源資料夾要在這裡加 .copy,並登記到清單。
-            resources: [.copy("Resources/highlightjs"), .copy("Resources/pele"), .copy("Resources/ThirdParty")],
+            // 中繼程式(Resources/relay)由 scripts/sync-purrdr-relay.sh 從 purrdr.server 建出,首次綁定時部署到會員的 Cloudflare 帳號(#1311)。
+            resources: [.copy("Resources/highlightjs"), .copy("Resources/pele"), .copy("Resources/relay"), .copy("Resources/ThirdParty")],
             swiftSettings: strictSettings
         ),
         // 假主機與錄製回應：核心與畫面 model 的測試共用(Seam 1)。

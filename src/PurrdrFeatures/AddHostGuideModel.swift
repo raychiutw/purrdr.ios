@@ -310,13 +310,13 @@ public final class AddHostGuideModel {
         makeHostServiceInstaller = make
     }
 
-    /// 純中繼配對(#1045):「用中繼配對」入口的 model;沒接(Demo、測試、沒有中繼執行設定)就沒有入口。
-    public private(set) var relayPairing: RelayPairingModel?
-    /// 「用中繼配對」要不要顯示:只有開通中繼模式的會員看得到。
-    public var offersRelayPairing: Bool { relayPairing?.isOffered == true }
+    /// 中繼模式引導(#1330、purrdr.host#329):選中繼服務、設定碼、掃 QR、終端機核准的 model;沒接(Demo、測試、沒有中繼執行設定)就沒有入口。
+    public private(set) var relaySetup: RelaySetupModel?
+    /// 「中繼模式」要不要顯示:不需要登入或 Cloudflare 權杖,有引導 model 就顯示。
+    public var offersRelaySetup: Bool { relaySetup != nil }
 
-    package func attachRelayPairing(_ model: RelayPairingModel?) {
-        relayPairing = model
+    package func attachRelaySetup(_ model: RelaySetupModel?) {
+        relaySetup = model
     }
 
     /// 接上 Agent 整合:存好主機(且主機服務就緒)後多一頁,問已啟用 Agent 的整合要不要現在安裝。沒接(Demo、測試)就照舊直接完成。

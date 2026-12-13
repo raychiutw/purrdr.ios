@@ -1,6 +1,94 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Relay Usage Today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日中繼用量"
+          }
+        }
+      }
+    },
+    "The estimate counts only the hosts this device knows about." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "估算只計入這支裝置上的主機；其他裝置的主機若用同一個中繼服務，實際用量會更高。"
+          }
+        }
+      }
+    },
+    "About %@ of about %@ free messages today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天約 %1$@ 則，免費額度約 %2$@ 則"
+          }
+        }
+      }
+    },
+    "Your relay has used %lld%% of Cloudflare’s free daily limit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼已用掉 Cloudflare 免費每日額度的 %lld%%。"
+          }
+        }
+      }
+    },
+    "Your relay has reached Cloudflare’s free daily limit. Connections may fail until it resets at 00:00 UTC." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼已用滿 Cloudflare 的免費每日額度，連線可能失敗，直到 UTC 00:00 重新計算。"
+          }
+        }
+      }
+    },
+    "Messages received" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到的訊息"
+          }
+        }
+      }
+    },
+    "Messages sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出的訊息"
+          }
+        }
+      }
+    },
+    "Apps connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中的 App"
+          }
+        }
+      }
+    },
     "A removed host couldn’t be told to forget this device. You can remove this device from that host yourself." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34,6 +122,50 @@
         }
       }
     },
+    "Check your internet connection, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認網路連線後，再試一次。"
+          }
+        }
+      }
+    },
+    "Checking the token…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查權杖⋯"
+          }
+        }
+      }
+    },
+    "Choose a Cloudflare account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇 Cloudflare 帳號"
+          }
+        }
+      }
+    },
+    "Choose Another Relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇其他中繼服務"
+          }
+        }
+      }
+    },
     "Chose an option" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -45,13 +177,68 @@
         }
       }
     },
-    "Connected through Relay Mode, uses your relay quota" : {
+    "Cloudflare couldn’t set up the relay" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "透過中繼模式連線，會用掉你的中繼額度"
+            "value" : "Cloudflare 無法設定中繼"
+          }
+        }
+      }
+    },
+    "Cloudflare didn’t accept this token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare 不接受這個權杖"
+          }
+        }
+      }
+    },
+    "Cloudflare token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare 權杖"
+          }
+        }
+      }
+    },
+    "Connect through your own relay. No Tailscale needed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過你自己的中繼服務連線，不需要 Tailscale。"
+          }
+        }
+      }
+    },
+    "Connected through Relay Mode, uses your Cloudflare free quota" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過中繼模式連線，會用到你 Cloudflare 帳號的免費額度"
+          }
+        }
+      }
+    },
+    "Copy Setup Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷貝設定碼"
           }
         }
       }
@@ -63,6 +250,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法透過 %@ 連線"
+          }
+        }
+      }
+    },
+    "Couldn’t reach Cloudflare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上 Cloudflare"
+          }
+        }
+      }
+    },
+    "Couldn’t remove the relay from Cloudflare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法從 Cloudflare 刪除中繼"
+          }
+        }
+      }
+    },
+    "Couldn’t save the token on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法把權杖存在這支裝置"
+          }
+        }
+      }
+    },
+    "Create Token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立權杖"
           }
         }
       }
@@ -89,6 +320,204 @@
         }
       }
     },
+    "Finding your Cloudflare account…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在找你的 Cloudflare 帳號⋯"
+          }
+        }
+      }
+    },
+    "Host name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機名稱"
+          }
+        }
+      }
+    },
+    "If it keeps failing, update Purrdr." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果一直失敗，請更新 Purrdr。"
+          }
+        }
+      }
+    },
+    "It expires in %lld days. Create a new token in Purrdr to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天後到期。到 Purrdr 建立新的權杖，中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "It expires tomorrow. Create a new token in Purrdr to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天到期。到 Purrdr 建立新的權杖，中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "I’ve Set Up My Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已經設定好主機"
+          }
+        }
+      }
+    },
+    "My Host Is Already Set Up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的主機已經設定好了"
+          }
+        }
+      }
+    },
+    "No expiry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有到期日"
+          }
+        }
+      }
+    },
+    "On the host, run purrdr pair in a terminal and leave it open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機的終端機執行 purrdr pair，並保持開啟。"
+          }
+        }
+      }
+    },
+    "On your host, open a terminal and run:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上開啟終端機，執行："
+          }
+        }
+      }
+    },
+    "Open Purrdr on a device you already use with this host, or go to the terminal where purrdr pair is running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在已經連著這台主機的裝置上開啟 Purrdr，或到主機上執行 purrdr pair 的終端機。"
+          }
+        }
+      }
+    },
+    "Paste a Cloudflare token below to set up your relay first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先在下方貼上 Cloudflare 權杖，設定你的中繼服務。"
+          }
+        }
+      }
+    },
+    "Paste the new token here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把新的權杖貼到這裡。"
+          }
+        }
+      }
+    },
+    "Paste your Cloudflare token first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先貼上 Cloudflare 權杖"
+          }
+        }
+      }
+    },
+    "Preparing the relay address…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在準備中繼的位址⋯"
+          }
+        }
+      }
+    },
+    "Relay Mode connects through a relay you run in your own Cloudflare account. No Tailscale needed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式會透過你自己 Cloudflare 帳號裡的中繼服務連線，不需要 Tailscale。"
+          }
+        }
+      }
+    },
+    "Relay Mode needs to be set up on this host again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機的中繼模式需要重新設定。"
+          }
+        }
+      }
+    },
+    "Relay Mode uses your Cloudflare account’s free quota. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式會用到你 Cloudflare 帳號的免費額度。只有你在這裡允許，Purrdr 才會改用它；你隨時都可以自己選它。"
+          }
+        }
+      }
+    },
     "Relay Mode · Uses Quota" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -96,6 +525,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中繼模式 · 會用額度"
+          }
+        }
+      }
+    },
+    "Relay version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼版本"
+          }
+        }
+      }
+    },
+    "Revoke the Cloudflare token you made for Purrdr in your Cloudflare account so it can’t be used any more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到 Cloudflare 撤銷為 Purrdr 建立的 API 權杖，避免它被繼續使用。"
+          }
+        }
+      }
+    },
+    "Scan the QR code your host shows. You don’t need a Cloudflare token for this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描主機顯示的 QR code。這一步不需要 Cloudflare 權杖。"
+          }
+        }
+      }
+    },
+    "Set Up Relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定中繼"
+          }
+        }
+      }
+    },
+    "Set up your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定你的主機"
+          }
+        }
+      }
+    },
+    "Setting up the relay…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在設定中繼⋯"
           }
         }
       }
@@ -199,17 +694,6 @@
         }
       }
     },
-    "It’s saved. To change the name, tap Done, then open Name on the host page." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已經存好了。要改名稱，請先點「完成」，再到主機頁開啟「名稱」。"
-          }
-        }
-      }
-    },
     "Switched to %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -221,13 +705,112 @@
         }
       }
     },
-    "This host now connects through Relay Mode." : {
+    "Tap Create Token to make a new one, then paste it here." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機現在改用中繼模式連線。"
+            "value" : "點「建立權杖」做一個新的，再貼到這裡。"
+          }
+        }
+      }
+    },
+    "Tap Create Token, then paste the token here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點「建立權杖」，再把權杖貼到這裡。"
+          }
+        }
+      }
+    },
+    "Tap Create Token: the permissions are already filled in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點「建立權杖」：權限已經幫你勾好。"
+          }
+        }
+      }
+    },
+    "The code is only for this host. Don’t share it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這組設定碼只給這台主機使用，請不要分享。"
+          }
+        }
+      }
+    },
+    "Then scan the QR code it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著掃描它顯示的 QR code。"
+          }
+        }
+      }
+    },
+    "This relay’s address doesn’t look right. Remove it and set it up again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個中繼服務的網址看起來不對。請移除後重新設定。"
+          }
+        }
+      }
+    },
+    "This token can’t see a Cloudflare account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個權杖看不到任何 Cloudflare 帳號"
+          }
+        }
+      }
+    },
+    "This token can’t set up the relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個權杖沒有設定中繼的權限"
+          }
+        }
+      }
+    },
+    "This token has expired or been turned off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個權杖已過期或被關閉"
+          }
+        }
+      }
+    },
+    "This version of Purrdr can’t set up the relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個版本的 Purrdr 無法設定中繼"
           }
         }
       }
@@ -243,6 +826,17 @@
         }
       }
     },
+    "Token expires" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "權杖到期日"
+          }
+        }
+      }
+    },
     "Tried %lld connection methods" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -254,6 +848,61 @@
         }
       }
     },
+    "Turning the relay on…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在開啟中繼⋯"
+          }
+        }
+      }
+    },
+    "Update Purrdr from the App Store, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到 App Store 更新 Purrdr 後，再試一次。"
+          }
+        }
+      }
+    },
+    "Update Relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新中繼"
+          }
+        }
+      }
+    },
+    "Use Cloudflare Quota?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要使用 Cloudflare 額度嗎？"
+          }
+        }
+      }
+    },
+    "Use This Relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用這個中繼服務"
+          }
+        }
+      }
+    },
     "Using a backup connection through %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -261,6 +910,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用備援連線，透過 %@"
+          }
+        }
+      }
+    },
+    "When it asks, paste this setup code:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出現提示時，貼上這組設定碼："
           }
         }
       }
@@ -283,6 +943,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Windows 主機的通知可能會延遲。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token expires in %lld days. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖 %lld 天後到期。建立新的權杖，中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token expires today. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖今天到期。建立新的權杖，中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token expires tomorrow. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖明天到期。建立新的權杖，中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token has expired. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖已過期。建立新的權杖，中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token is expiring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖快到期了"
+          }
+        }
+      }
+    },
+    "Your Cloudflare token no longer works. Create a new one to keep your relay working." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Cloudflare 權杖已經失效。建立新的權杖，中繼才能繼續使用。"
+          }
+        }
+      }
+    },
+    "Your host shows a QR code. Scan it next." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機會顯示 QR code，接著掃描它。"
           }
         }
       }
@@ -1066,17 +1803,6 @@
         }
       }
     },
-    "%lld of %lld devices" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld／%2$lld 台裝置"
-          }
-        }
-      }
-    },
     "%lld of %lld done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1653,17 +2379,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讓手機和 Agent 溝通的小程式。"
-          }
-        }
-      }
-    },
-    "After that, you can add more devices this way." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "之後就能用這個方式加入其他裝置。"
           }
         }
       }
@@ -2264,17 +2979,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "快完成了"
-          }
-        }
-      }
-    },
-    "Almost used up for today." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天的額度快用完了。"
           }
         }
       }
@@ -3050,28 +3754,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "返回"
-          }
-        }
-      }
-    },
-    "Back at %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 恢復。"
-          }
-        }
-      }
-    },
-    "Back on %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 恢復。"
           }
         }
       }
@@ -4990,17 +5672,6 @@
         }
       }
     },
-    "Couldn’t connect through Relay Mode" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法透過中繼模式連線"
-          }
-        }
-      }
-    },
     "Couldn’t download the helper. Check this host’s internet connection." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5045,17 +5716,6 @@
         }
       }
     },
-    "Couldn’t reach the host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連不到主機"
-          }
-        }
-      }
-    },
     "Couldn’t save files on this host. Check its free space and permissions." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5063,17 +5723,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法在這台主機上儲存檔案。請檢查剩餘空間與權限。"
-          }
-        }
-      }
-    },
-    "Couldn’t save this change on this device" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法把這項變更存在這支裝置上"
           }
         }
       }
@@ -5899,17 +6548,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法排版這個數學式:%@"
-          }
-        }
-      }
-    },
-    "Couldn’t update Relay Mode usage. Pull down to try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法更新中繼模式的用量。下拉再試一次。"
           }
         }
       }
@@ -7125,17 +7763,6 @@
         }
       }
     },
-    "First pair one device with this host using HTTPS or SSH." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先用 HTTPS 或 SSH 配對第一支裝置。"
-          }
-        }
-      }
-    },
     "First time connecting to this host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7308,17 +7935,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整輸出"
-          }
-        }
-      }
-    },
-    "Full. Another device can connect once one disconnects." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已滿。其中一台裝置斷線後，其他裝置才能連上。"
           }
         }
       }
@@ -8626,17 +9242,6 @@
         }
       }
     },
-    "It comes back at 0:00 UTC." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "UTC 0:00 恢復。"
-          }
-        }
-      }
-    },
     "It starts by itself when you sign in to this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8864,17 +9469,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請至少保留一種登入方式。"
-          }
-        }
-      }
-    },
-    "Keep using your current connection." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請繼續使用目前的連線方式。"
           }
         }
       }
@@ -9403,17 +9997,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac mini"
-          }
-        }
-      }
-    },
-    "Make sure the host is awake and connected to the internet, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請確認主機沒有睡著、也連著網路，然後再試一次。"
           }
         }
       }
@@ -11387,17 +11970,6 @@
         }
       }
     },
-    "Open Settings, sign in to your account, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請到設定登入你的帳號，再試一次。"
-          }
-        }
-      }
-    },
     "Open Shell" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11805,28 +12377,6 @@
         }
       }
     },
-    "Pair this device with the host again, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請重新讓這支裝置和主機配對，再試一次。"
-          }
-        }
-      }
-    },
-    "Pair this device with the host first" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先讓這支裝置和主機配對"
-          }
-        }
-      }
-    },
     "Pair with HTTPS or SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12080,17 +12630,6 @@
         }
       }
     },
-    "Paused for today" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日已暫停"
-          }
-        }
-      }
-    },
     "Paused: this chat changed on the host. Edit or delete the first message to continue." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12319,17 +12858,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放影片"
-          }
-        }
-      }
-    },
-    "Please try again later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請稍後再試。"
           }
         }
       }
@@ -13093,17 +13621,6 @@
         }
       }
     },
-    "Purrdr will connect to this host through its relay, with no Tailscale needed. Login Shell and Files won’t be available." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會透過中繼連到這台主機，不需要 Tailscale。無法使用登入 Shell 和檔案。"
-          }
-        }
-      }
-    },
     "Purrdr will install a small notification helper on this host, as %@. Turning notifications off removes only this device; the helper is removed when the last device turns off." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13575,61 +14092,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中繼模式"
-          }
-        }
-      }
-    },
-    "Relay Mode is on" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式已開啟"
-          }
-        }
-      }
-    },
-    "Relay Mode is paused for today" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式今日暫停"
-          }
-        }
-      }
-    },
-    "Relay Mode isn’t ready yet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式還沒準備好"
-          }
-        }
-      }
-    },
-    "Relay Mode isn’t ready yet. Please try again later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式還沒開通，請稍後再試。"
-          }
-        }
-      }
-    },
-    "Relay Mode isn’t turned on for your account" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的帳號沒有開通中繼模式"
           }
         }
       }
@@ -14327,17 +14789,6 @@
         }
       }
     },
-    "Scan a QR code from your host. No Tailscale needed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "掃描主機上的 QR code。不需要 Tailscale。"
-          }
-        }
-      }
-    },
     "Scan Again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14400,39 +14851,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請在主機上顯示配對用的 QR code，然後掃描它。"
-          }
-        }
-      }
-    },
-    "Sign in to Purrdr first" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先登入 Purrdr"
-          }
-        }
-      }
-    },
-    "Sign in to use Relay Mode" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入才能使用中繼模式"
-          }
-        }
-      }
-    },
-    "Sign in, then scan the QR code again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先登入，再重新掃描 QR code。"
           }
         }
       }
@@ -16903,17 +17321,6 @@
         }
       }
     },
-    "The host needs an update first" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機要先更新"
-          }
-        }
-      }
-    },
     "The password you use to sign in to that host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17970,17 +18377,6 @@
         }
       }
     },
-    "Then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "然後再試一次。"
-          }
-        }
-      }
-    },
     "There’s no such folder on the host. Check the location, or choose a folder on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18102,28 +18498,6 @@
         }
       }
     },
-    "This device can only look" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置只能查看"
-          }
-        }
-      }
-    },
-    "This device can’t change the host. Ask someone with full access to turn on Relay Mode." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置不能更改主機。請讓有完整權限的人開啟中繼模式。"
-          }
-        }
-      }
-    },
     "This device can only view this host, so it can’t change this." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18241,17 +18615,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已準備好。"
-          }
-        }
-      }
-    },
-    "This host isn’t paired with this device yet. Add it again with Relay Mode: tap + in Hosts, then choose Relay Mode." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機還沒和這支裝置配對。請用中繼模式重新加入：在「主機」點 +，然後選「中繼模式」。"
           }
         }
       }
@@ -19731,17 +20094,6 @@
         }
       }
     },
-    "This QR code pairs through Relay Mode, which needs your account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 QR code 要透過中繼模式配對，需要用到你的帳號。"
-          }
-        }
-      }
-    },
     "This repo’s worktree workspaces are still open. Close them first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19995,17 +20347,6 @@
         }
       }
     },
-    "To connect now, open Settings > Hosts, pick this host, and choose another way to connect." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要現在連線，請到「設定 > 主機」開啟這台主機的設定，改用其他連線方式。"
-          }
-        }
-      }
-    },
     "To mark notes, Purrdr updates Claude Code’s notes on this host. You can undo Purrdr’s changes in Settings." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20013,17 +20354,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為了標記註記，Purrdr 會更新這台主機上 Claude Code 的註記。可以在設定中復原 Purrdr 的變更。"
-          }
-        }
-      }
-    },
-    "To pair now, use HTTPS or SSH instead." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想現在配對，請改用 HTTPS 或 SSH。"
           }
         }
       }
@@ -20090,17 +20420,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今日 %1$lld／%2$lld 則"
-          }
-        }
-      }
-    },
-    "Today %lld of %lld messages" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日 %1$lld／%2$lld 則訊息"
           }
         }
       }
@@ -20523,17 +20842,6 @@
         }
       }
     },
-    "Turn On Relay Mode" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟中繼模式"
-          }
-        }
-      }
-    },
     "Turn On Usage Reading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20607,17 +20915,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在關閉通知…"
-          }
-        }
-      }
-    },
-    "Turning on Relay Mode…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在開啟中繼模式…"
           }
         }
       }
@@ -20821,17 +21118,6 @@
       }
     },
     "Unnamed Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未命名的主機"
-          }
-        }
-      }
-    },
-    "Unnamed host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -22212,17 +22498,6 @@
         }
       }
     },
-    "Your current connection is unchanged." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你目前的連線設定沒有改變。"
-          }
-        }
-      }
-    },
     "Your host appears to be offline." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22430,6 +22705,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple 已確認你的購買。Purrdr 會在下次連上網路時完成確認。"
+          }
+        }
+      }
+    },
+    "Your relay is already up to date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼已是最新版"
+          }
+        }
+      }
+    },
+    "Your relay is newer than this version of Purrdr. Update Purrdr from the App Store." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼比這個版本的 Purrdr 還新。請到 App Store 更新 Purrdr。"
+          }
+        }
+      }
+    },
+    "Your relay is ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼已經準備好了"
+          }
+        }
+      }
+    },
+    "Your relay isn’t set up yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的中繼還沒設定。"
           }
         }
       }
@@ -22913,6 +23232,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年"
+          }
+        }
+      }
+    },
+    "“%@” is %@. Downloading it through the relay uses part of your Cloudflare free quota." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」大小為 %2$@。經中繼下載會用掉一部分你 Cloudflare 帳號的免費額度。"
+          }
+        }
+      }
+    },
+    "“%@” is %@. Sending it through the relay uses part of your Cloudflare free quota." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」大小為 %2$@。經中繼傳送會用掉一部分你 Cloudflare 帳號的免費額度。"
           }
         }
       }
@@ -24044,39 +24385,6 @@
         }
       }
     },
-    "Use Relay Quota?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要使用中繼額度嗎？"
-          }
-        }
-      }
-    },
-    "“%@” is %@. Sending it through the relay uses part of your relay quota." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」大小為 %2$@。經中繼傳送會用掉一部分中繼額度。"
-          }
-        }
-      }
-    },
-    "“%@” is %@. Downloading it through the relay uses part of your relay quota." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」大小為 %2$@。經中繼下載會用掉一部分中繼額度。"
-          }
-        }
-      }
-    },
     "Sending “%@”…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24216,50 +24524,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定為透過 %@ 連線"
-          }
-        }
-      }
-    },
-    "Relay Mode needs you signed in" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式需要登入帳號"
-          }
-        }
-      }
-    },
-    "Open Settings, tap Account, and sign in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開「設定」，點「帳號」，登入。"
-          }
-        }
-      }
-    },
-    "Sign in to your account to connect to %@ through Relay Mode." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入帳號，才能透過中繼模式連到 %@。"
-          }
-        }
-      }
-    },
-    "Use Another Way to Connect" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改用其他連線方式"
           }
         }
       }
@@ -24720,17 +24984,6 @@
         }
       }
     },
-    "Relay Mode counts toward your daily message limit. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式會用掉每日的訊息額度。只有你在這裡允許，Purrdr 才會改用它；你隨時都可以自己選它。"
-          }
-        }
-      }
-    },
     "Remove this connection method?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25035,6 +25288,259 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多選項"
+          }
+        }
+      }
+    },
+    "Relay Services" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼服務"
+          }
+        }
+      }
+    },
+    "A newer relay is available. Paste this account’s Cloudflare token to update it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有較新的中繼版本。貼上這個帳號的 Cloudflare 權杖來更新。"
+          }
+        }
+      }
+    },
+    "Token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "權杖"
+          }
+        }
+      }
+    },
+    "Not on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支手機上沒有"
+          }
+        }
+      }
+    },
+    "Remove this relay from this device? The token saved here is deleted. The relay in Cloudflare and your other devices aren’t affected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要從這支手機移除這個中繼服務嗎？存在這裡的權杖會被刪除，Cloudflare 上的中繼與你其他的裝置不受影響。"
+          }
+        }
+      }
+    },
+    "Remove from This Device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從這支手機移除"
+          }
+        }
+      }
+    },
+    "Delete Relay from Cloudflare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 Cloudflare 刪除中繼"
+          }
+        }
+      }
+    },
+    "Delete this relay from Cloudflare?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要從 Cloudflare 刪除這個中繼嗎？"
+          }
+        }
+      }
+    },
+    "Hosts on this device that use a relay:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支手機上使用中繼的主機："
+          }
+        }
+      }
+    },
+    "Hosts on your other devices may use it too. They can’t connect through it any more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你其他裝置上的主機可能也在用它，刪除後它們就無法經由它連線。"
+          }
+        }
+      }
+    },
+    "Delete Relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除中繼"
+          }
+        }
+      }
+    },
+    "Add Relay or Replace Token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增中繼服務或換新權杖"
+          }
+        }
+      }
+    },
+    "The relay was removed from this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從這支手機移除中繼服務"
+          }
+        }
+      }
+    },
+    "The relay was deleted from Cloudflare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從 Cloudflare 刪除中繼"
+          }
+        }
+      }
+    },
+    "Check your internet connection and that the token still works, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請檢查網路連線與權杖是否仍有效，再試一次。"
+          }
+        }
+      }
+    },
+    "Use Relay Mode…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用中繼模式⋯"
+          }
+        }
+      }
+    },
+    "Purrdr then switches this host to Relay Mode for you. You don’t need to scan anything." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著 Purrdr 會替你把這台主機切換成中繼模式，不需要掃描任何東西。"
+          }
+        }
+      }
+    },
+    "Relay Mode is on. Purrdr now reaches this host through your relay. Your other connection methods are still saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式已開啟。Purrdr 現在經你的中繼服務連到這台主機，其他連線方式仍保留。"
+          }
+        }
+      }
+    },
+    "Checking your host…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查你的主機⋯"
+          }
+        }
+      }
+    },
+    "Your host isn’t set up yet. Run the command on your host and paste the setup code, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機還沒設定好。請在主機上執行指令並貼上設定碼，再試一次。"
+          }
+        }
+      }
+    },
+    "Your host was set up with a different setup code. Paste the code shown here, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機設定的是另一組設定碼。請貼上這裡顯示的設定碼，再試一次。"
+          }
+        }
+      }
+    },
+    "Purrdr couldn’t save the change, so nothing was switched. Choose a relay and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法儲存這項變更，所以沒有切換。請重新選擇中繼服務再試一次。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t switch this host automatically. On your host, run this command, then scan the QR code it shows:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法自動切換這台主機。請在主機上執行這個指令，再掃描它顯示的 QR code："
           }
         }
       }

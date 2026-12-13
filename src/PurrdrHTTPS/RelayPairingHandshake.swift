@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrCore
 
 // 純中繼配對的握手(#1044、purrdr.host ADR-0027／ADR-0030):app 只有 QR 的主機公鑰指紋,
 // Noise NKpsk0 的遠端靜態公鑰取自主機明文回覆的 `host_public_key`(64 位小寫 hex);
@@ -33,14 +34,6 @@ extension RelayHandshake {
 
     private static func lowercaseHex32(_ text: String) -> Data? {
         guard text.utf8.count == 64, text.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) }) else { return nil }
-        var data = Data()
-        var index = text.startIndex
-        while index < text.endIndex {
-            let next = text.index(index, offsetBy: 2)
-            guard let byte = UInt8(text[index..<next], radix: 16) else { return nil }
-            data.append(byte)
-            index = next
-        }
-        return data
+        return HostIdentityVerifier.bytes(hex: text)
     }
 }

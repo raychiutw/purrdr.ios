@@ -9,7 +9,7 @@ import Foundation
 /// - 該組連續 `failureThreshold` 次連不上(撥號失敗、welcome 逾時、主機沉默)、或「連線中」超過 15 秒(`stuck`)就換下一組;
 ///   換路後新舊兩組的次數都歸零。
 /// - **不在連線中途回切**:連上之後只有 `noteConnectionLost`(連線已經掉了、要重新建立)才會回到優先序第一組。
-/// - 身分不符的組一律擋下、不再選到;中繼額度用完或裝置已滿的組在恢復時間前不可用;
+/// - 身分不符的組一律擋下、不再選到;中繼裝置已滿或沒綁定的組在恢復時間前不可用;
 ///   沒同意備援到中繼時中繼那組不列入。
 /// - 還沒有已記下的主機身分(沒有東西可比對)時不自動換路:換過去的那組只能靠第一次看到的身分,等於沒有驗證。
 public struct ConnectionFailoverEngine: Sendable, Equatable {
@@ -33,7 +33,7 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         case stuck
         /// 主機身分和已記下的不一樣:擋下這組。
         case identityMismatch
-        /// 中繼額度用完或裝置已滿:到 `retryAfter` 之前不可用。
+        /// 中繼裝置已滿或沒綁定:到 `retryAfter` 之前不可用。
         case relayLimit(retryAfter: Date)
         /// 這組在這支裝置還沒配對(沒有裝置權杖):換過去只會卡在要配對,所以跳過。
         case needsPairing
@@ -119,7 +119,7 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
     }
 
     /// 剛換路後,建立新連線前要先等多久:第一輪(每個可用的組各試一次)不等,繞回來之後從 5 秒起倍增、上限 60 秒。
-    /// 沒有它,全部連不上時兩組會輪流無節流地撥號(新連線的退避從頭算,中繼那組還耗額度)。
+    /// 沒有它,全部連不上時兩組會輪流無節流地撥號(新連線的退避從頭算)。
     public var switchDelay: Duration {
         let round = max(paths.count, 1)   // 設定的組數(不隨被擋下的組變動)
         let extra = consecutiveSwitches - round

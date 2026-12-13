@@ -10,14 +10,14 @@ struct RelayWireRobustnessTests {
 
     @Test("十六進位解碼:只收 ASCII 十六進位,非 ASCII、正負號、奇數長度都回 nil(不 trap)")
     func hexDecoding() {
-        #expect(HostServiceRelayInstaller.data(hex: "00ff10") == Data([0x00, 0xFF, 0x10]))
-        #expect(HostServiceRelayInstaller.data(hex: "") == Data())
-        #expect(HostServiceRelayInstaller.data(hex: "+1") == nil)
-        #expect(HostServiceRelayInstaller.data(hex: "-1") == nil)
-        #expect(HostServiceRelayInstaller.data(hex: "é") == nil)
-        #expect(HostServiceRelayInstaller.data(hex: "éé") == nil)
-        #expect(HostServiceRelayInstaller.data(hex: "abc") == nil)
-        #expect(HostServiceRelayInstaller.data(hex: "zz") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "00ff10") == Data([0x00, 0xFF, 0x10]))
+        #expect(HostIdentityVerifier.bytes(hex: "") == Data())
+        #expect(HostIdentityVerifier.bytes(hex: "+1") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "-1") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "é") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "éé") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "abc") == nil)
+        #expect(HostIdentityVerifier.bytes(hex: "zz") == nil)
     }
 
     // MARK: - 緩衝夾限
@@ -36,22 +36,6 @@ struct RelayWireRobustnessTests {
         #expect(buffer.push("hello", at: now) == 1)
         #expect(buffer.push("world", at: now) == 2)
         #expect(buffer.lastSent == 2)
-    }
-
-    // MARK: - 溢位
-
-    @Test("今日用量:極大值不溢位 trap")
-    func usageOverflow() {
-        let reset = Date(timeIntervalSince1970: 0)
-        let huge = RelayDailyUsage(limit: Int.max, used: Int.max - 1, resetsAt: reset, hosts: [])
-        #expect(huge.level == .nearLimit)
-        let big = RelayDailyUsage(limit: Int.max, used: Int.max / 2, resetsAt: reset, hosts: [])
-        #expect(big.level == .normal)
-        let over = RelayDailyUsage(limit: 10, used: Int.max, resetsAt: reset, hosts: [])
-        #expect(over.level == .exhausted)
-        let normal = RelayDailyUsage(limit: 100, used: 79, resetsAt: reset, hosts: [])
-        #expect(normal.level == .normal)
-        #expect(RelayDailyUsage(limit: 100, used: 80, resetsAt: reset, hosts: []).level == .nearLimit)
     }
 
     // MARK: - 框

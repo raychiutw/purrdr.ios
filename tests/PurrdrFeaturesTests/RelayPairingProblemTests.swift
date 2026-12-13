@@ -41,7 +41,6 @@ struct RelayPairingProblemTests {
     @Test("連線與握手的錯誤各對應到白話說明")
     func errorsMapToProblems() {
         let cases: [(any Error, RelayPairingProblem)] = [
-            (RelayPairingError.relayNotEnabled, .notEnabled),
             (RelayPairingError.invitationLacksRelay, .qrLacksRelay),
             (RelayPairingError.hostFingerprintMismatch, .wrongHost),
             (RelayPairingError.hostPublicKeyMissing, .hostCannotPairViaRelay),
@@ -49,16 +48,13 @@ struct RelayPairingProblemTests {
             (RelayPairingError.connectionLost, .connectionLost),
             (RelayPairingError.unexpectedMessage, .somethingWentWrong),
             (RelayConnectionError.deviceLimit, .deviceLimit),
-            (RelayConnectionError.quotaExhausted, .quotaExhausted),
-            (RelayConnectionError.closed(code: RelayConnectionError.quotaCloseCode), .quotaExhausted),
-            (RelayConnectionError.notEnabled, .notEnabled),
+            (RelayConnectionError.closed(code: 4429), .connectionLost),
             (RelayConnectionError.pairingInvalid, .pairingInvalid),
             (RelayConnectionError.overloaded, .hostBusy),
             (RelayConnectionError.unsupportedSuite, .appTooOld),
             (RelayConnectionError.handshakeFailed, .connectionLost),
             (HostServiceError.unreachable, .hostOffline),
             (HostServiceError.connectionLost, .connectionLost),
-            (RelayEndpointError.notProvisioned, .notReady),
             (CancellationError(), .somethingWentWrong),
         ]
         for (error, expected) in cases {
@@ -70,7 +66,7 @@ struct RelayPairingProblemTests {
     func everyProblemHasDistinctCopy() {
         let all: [RelayPairingProblem] = [
             .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .noApproverAvailable, .expired, .denied, .pairingUnavailable,
-            .deviceLimit, .quotaExhausted, .hostOffline, .hostBusy, .connectionLost, .notEnabled, .signInRequired, .notReady, .appTooOld,
+            .deviceLimit, .hostOffline, .hostBusy, .connectionLost, .appTooOld,
             .pairingInvalid, .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
             .saveFailed, .somethingWentWrong,
         ]
@@ -90,10 +86,10 @@ struct RelayPairingProblemTests {
             #expect(!problem.canScanAgain)
             #expect(problem.steps.joined().contains("HTTPS"))
         }
-        #expect(RelayPairingProblem.notEnabled.suggestsOtherMethods)
-        #expect(RelayPairingProblem.signInRequired.suggestsOtherMethods)
-        #expect(!RelayPairingProblem.signInRequired.canScanAgain)
-        #expect(RelayPairingProblem.quotaExhausted.suggestsOtherMethods)
+        // 第一台裝置:指到主機終端機的 purrdr pair,重新掃新的 QR 有機會成功,不必改用其他方式。
+        #expect(!RelayPairingProblem.noApprovedDevice.suggestsOtherMethods)
+        #expect(RelayPairingProblem.noApprovedDevice.canScanAgain)
+        #expect(RelayPairingProblem.noApprovedDevice.steps.joined().contains("purrdr pair"))
         #expect(!RelayPairingProblem.wrongCode.suggestsOtherMethods)
         #expect(RelayPairingProblem.wrongCode.canScanAgain)
         #expect(RelayPairingProblem.expired.canScanAgain)

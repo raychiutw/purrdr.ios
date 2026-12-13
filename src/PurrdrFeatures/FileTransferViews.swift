@@ -37,7 +37,7 @@ private struct FileTransferModifier: ViewModifier {
             }
             // confirmationDialog:anchor 由背景的上傳或下載流程觸發(沒有可掛的按鈕),掛在整頁
             .confirmationDialog(
-                Text("Use Relay Quota?"),
+                Text("Use Cloudflare Quota?"),
                 isPresented: Binding(
                     get: { transfer.confirmation != nil },
                     set: { if !$0 { transfer.declineRelayQuota() } }),
@@ -62,9 +62,9 @@ private struct FileTransferModifier: ViewModifier {
         let size = confirmation.size.formatted(.byteCount(style: .file))
         switch confirmation.direction {
         case .upload:
-            return "“\(confirmation.name)” is \(size). Sending it through the relay uses part of your relay quota."
+            return "“\(confirmation.name)” is \(size). Sending it through the relay uses part of your Cloudflare free quota."
         case .download:
-            return "“\(confirmation.name)” is \(size). Downloading it through the relay uses part of your relay quota."
+            return "“\(confirmation.name)” is \(size). Downloading it through the relay uses part of your Cloudflare free quota."
         }
     }
 }

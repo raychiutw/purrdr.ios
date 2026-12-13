@@ -15,18 +15,18 @@ public struct HostServiceAccess {
     public let deviceName: String
     /// 依位址與權杖來源建立主機連線(權杖在撥號時才讀)。
     public let makeConnection: @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection
-    /// 依中繼設定與權杖來源建立中繼模式的主機連線(#979);`nil`(沒有登入後台的組合、舊測試)時中繼主機一律以 `unsupported` 失敗,不連網路。
-    public let makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
+    /// 依主機 id、中繼設定與權杖來源建立中繼模式的主機連線(#979);`nil`(UI 測試、舊測試)時中繼主機一律以 `unsupported` 失敗,不連網路。
+    public let makeRelayConnection: (@MainActor (UUID, RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
     /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
     public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
-    /// 純中繼配對的連線端(#1045);沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`。
+    /// 純中繼配對的連線端(#1045);沒有中繼執行設定(UI 測試)時 `nil`。
     public let relayPairingClient: RelayPairingClient?
-    /// 中繼模式的執行設定(啟用已存主機用,#1045);沒有時不能啟用。
+    /// 中繼模式的執行設定;沒有時中繼主機不能連線。
     public let relayRuntime: RelayRuntime?
-    /// UI 測試的假中繼(#1098):中繼配對與啟用走 `RelayUITestingFakes`,不連網路;正式 app 恆為 `false`。
+    /// UI 測試的假中繼(#1098):中繼配對走 `RelayUITestingFakes`,不連網路;正式 app 恆為 `false`。
     package let usesRelayFakes: Bool
-    /// 刪除中繼主機時沒撤銷成功的後台配對(#1216);預設只放記憶體,app 組合根給存本機的。
-    public let pendingRelayRevocations: PendingRelayRevocations
+    /// 這台裝置在各中繼主機上的 app 金鑰(配對時存、刪除主機時清);沒有中繼執行設定時放記憶體。
+    public let relayAppKeys: any RelayAppKeyStore
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
 
@@ -37,12 +37,11 @@ public struct HostServiceAccess {
             HTTPSHostConnection(address: $0, deviceToken: $1)
         },
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
-        makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
+        makeRelayConnection: (@MainActor (UUID, RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
         relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
-        appVersion: String? = nil, usesRelayFakes: Bool = false,
-        pendingRelayRevocations: PendingRelayRevocations = PendingRelayRevocations()
+        appVersion: String? = nil, usesRelayFakes: Bool = false, relayAppKeys: (any RelayAppKeyStore)? = nil
     ) {
-        self.pendingRelayRevocations = pendingRelayRevocations
+        self.relayAppKeys = relayAppKeys ?? relayRuntime?.appKeys ?? InMemoryRelayAppKeyStore()
         self.usesRelayFakes = usesRelayFakes
         self.relayRuntime = relayRuntime
         self.relayPairingClient = relayPairingClient
@@ -81,129 +80,63 @@ public struct HostServiceAccess {
         let tokens = tokens
         let id = host.id
         let connectionID = host.currentConnectionID
-        return makeRelayConnection(relay) { try tokens.deviceToken(for: id, connection: connectionID) }
+        return makeRelayConnection(id, relay) { try tokens.deviceToken(for: id, connection: connectionID) }
     }
 }
 
-/// 中繼模式在正式 app 的執行設定(#979、#1047):後台會員工作階段(領憑證;中繼服務網址由後台隨憑證下發,依 production／stage 各自的值)、這支裝置的推播裝置 id。
-/// 沒建立時(沒有登入後台的組合)中繼主機以 `unsupported` 失敗,不連網路。
+/// 中繼模式在正式 app 的執行設定(#979、purrdr.host#ADR-0032):這台裝置的 app 金鑰存放與中繼連線器。不經後台、不需要會員。
+/// 沒建立時(UI 測試、舊組合)中繼主機以 `unsupported` 失敗,不連網路。
 public struct RelayRuntime: Sendable {
-    public var session: MemberSession
-    public var deviceID: @Sendable () throws -> PushDeviceID
+    public var appKeys: any RelayAppKeyStore
     public var connecting: any RelayWireConnecting
-    /// 後台說會員沒開通中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
-    public var onNotEnabled: (@Sendable () -> Void)?
-    /// 後台 `POST /v1/relay/host-ticket` 的完整網址(依環境);啟用已存主機的中繼模式時交給主機服務(#1045)。沒給就不能啟用。
-    public var hostTicketURL: URL?
-    /// 中繼模式的診斷出口(#1211):連線、握手、接回、憑證、啟用各階段;`nil` 時不記。
+    /// 主機標註中繼需要更新(舊版主機服務才會帶,purrdr.ios#1312);組合根據此提示並在有權杖時自動更新。
+    public var onUpdateRequired: (@Sendable () -> Void)?
+    /// 中繼模式的診斷出口(#1211):連線、握手、接回各階段;`nil` 時不記。
     public var diagnostics: DiagnosticEvents?
 
     public init(
-        session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
-        connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
-        onNotEnabled: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil, diagnostics: DiagnosticEvents? = nil
+        appKeys: any RelayAppKeyStore, connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
+        onUpdateRequired: (@Sendable () -> Void)? = nil, diagnostics: DiagnosticEvents? = nil
     ) {
+        self.onUpdateRequired = onUpdateRequired
         self.diagnostics = diagnostics
-        self.hostTicketURL = hostTicketURL
-        self.session = session
-        self.deviceID = deviceID
+        self.appKeys = appKeys
         self.connecting = connecting
-        self.onNotEnabled = onNotEnabled
     }
 
     /// 給 `HostServiceAccess(makeRelayConnection:)`:`HTTPSHostConnection` 加上中繼傳輸(同一份主機服務協定)。
-    public func connectionFactory(appVersion: String?) -> @MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection {
+    /// 第一個參數是主機 id:app 金鑰依主機存放,連線時才讀。
+    public func connectionFactory(appVersion: String?) -> @MainActor (UUID, RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection {
         let runtime = self
-        return { address, token in
-            // 診斷以配對雜湊當主機識別(只換成匿名序號,不寫進記錄)。
+        return { hostID, address, token in
+            // 診斷以房間 id 當主機識別(只換成匿名序號,不寫進記錄)。
             let context = runtime.diagnostics.map { RelayConnectionLog.context($0, host: address.keyHash) }
-            let tickets = DeferredRelayTickets(runtime: runtime, keyHash: address.keyHash, diagnostics: context)
+            let credentials = StoredRelayCredentials(hostID: hostID, address: address, appKeys: runtime.appKeys)
             return HTTPSHostConnection(
                 transport: RelayHostServiceTransport(
-                    hostPublicKey: address.hostPublicKeyData, tickets: tickets, connecting: runtime.connecting, diagnostics: context),
+                    hostPublicKey: address.hostPublicKeyData, credentials: credentials, connecting: runtime.connecting, diagnostics: context),
                 deviceToken: { try token() }, appVersion: appVersion, relayDiagnostics: context)
         }
     }
-}
 
-extension RelayRuntime {
-    /// 啟用已存的 HTTPS 主機的中繼模式(#1045):經那條既有連線請主機服務登錄,後台註冊雜湊。
-    /// - Parameter diagnostics: 啟用各階段與領憑證的診斷(#1211)。
-    public func enroll(
-        on connection: HTTPSHostConnection, name: String?, diagnostics: RelayDiagnosticsContext? = nil
-    ) async throws -> RelayAddress {
-        let runtime = self
-        let enrollment = RelayEnrollment(host: HostServiceRelayInstaller(connection: connection), backend: session, diagnostics: diagnostics)
-        return try await enrollment.enroll(name: name) { keyHash in
-            // 中繼服務網址由後台隨憑證下發:雜湊註冊後才領得到。
-            guard let hostTicket = runtime.hostTicketURL else { throw RelayEndpointError.notProvisioned }
-            let grant = try await MemberRelayTickets(
-                session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
-                diagnostics: diagnostics
-            ).ticket()
-            // 後台還沒下發中繼網址就是還沒開通:先擋下,不把配對裝到主機上。
-            guard grant.relayURL != nil else { throw RelayEndpointError.notProvisioned }
-            return RelayEndpoints(hostTicket: hostTicket)
-        }
-    }
-
-    /// 刪掉沒存成的啟用:後台撤銷那組雜湊(主機上的設定留著,下次啟用會換掉)。
-    public func discard(_ address: RelayAddress, diagnostics: RelayDiagnosticsContext? = nil) async {
-        await RelayEnrollment(host: NoRelayHost(), backend: session, diagnostics: diagnostics).revoke(address, purpose: "discard")
-    }
-
-    /// 純中繼配對的連線端(#1045):領憑證用會員工作階段與這支裝置的 id,連線用同一個中繼連線器。
+    /// 純中繼配對的連線端(#1045):用 QR 的配對用 app 金鑰連線,不需要憑證來源。
     public func pairingClient() -> RelayPairingClient {
-        let runtime = self
-        return RelayPairingClient(
-            tickets: { keyHash in
-                DeferredRelayTickets(
-                    runtime: runtime, keyHash: keyHash,
-                    diagnostics: runtime.diagnostics.map { RelayConnectionLog.context($0, host: keyHash) })
-            }, connecting: connecting)
+        RelayPairingClient(connecting: connecting)
     }
 }
 
-/// 只為了用 `RelayEnrollment.revoke`:不碰主機。
-private struct NoRelayHost: RelayHostInstalling {
-    func hostNoisePublicKey() async throws -> Data { throw RelayEnrollmentError.hostLacksRelay }
-    func installedKeyHash() async throws -> String? { nil }
-    func install(key: String, endpoints: RelayEndpoints) async throws {}
-}
+/// 連線時才取憑證:中繼服務網址取自這台主機配對時記下的設定,app 金鑰讀 Keychain(讀取可能失敗)。
+/// 舊設定沒有網址、或這支手機沒有這台主機的 app 金鑰,都是 `RelayEndpointError.notConfigured`(要重新設定中繼)。
+private struct StoredRelayCredentials: RelayCredentialProviding {
+    let hostID: UUID
+    let address: RelayAddress
+    let appKeys: any RelayAppKeyStore
 
-/// 「會員沒開通中繼模式」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
-/// `ProductionEnvironment` 建連線時還沒有 `MemberModel`,所以先給這個轉接盒,`AppAssembly` 再設 `handler`。
-public final class RelayNotEnabledReporter: Sendable {
-    private let handlerBox = Mutex<(@MainActor @Sendable () -> Void)?>(nil)
-
-    public init() {}
-
-    /// 在主執行緒執行的處理(例如 `member.reportRelayNotEnabled()`)。
-    public var handler: (@MainActor @Sendable () -> Void)? {
-        get { handlerBox.withLock { $0 } }
-        set { handlerBox.withLock { $0 = newValue } }
-    }
-
-    /// 給 `RelayRuntime(onNotEnabled:)`:可從任何執行緒呼叫,處理丟到主執行緒。
-    public var report: @Sendable () -> Void {
-        { [self] in
-            let handler = handler
-            Task { @MainActor in handler?() }
+    func credential() async throws -> RelayCredential {
+        guard let url = address.webSocketURL, let appKey = try appKeys.appKey(for: hostID), !appKey.isEmpty else {
+            throw RelayEndpointError.notConfigured
         }
-    }
-}
-
-/// 連線時才讀裝置 id、領憑證(裝置 id 在 Keychain,讀取可能失敗)。
-private struct DeferredRelayTickets: RelayTicketProviding {
-    let runtime: RelayRuntime
-    let keyHash: String
-    var diagnostics: RelayDiagnosticsContext?
-
-    func ticket() async throws -> RelayTicketGrant {
-        try await MemberRelayTickets(
-            session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
-            diagnostics: diagnostics
-        ).ticket()
+        return RelayCredential(url: url, room: address.keyHash, appKey: appKey)
     }
 }
 
@@ -277,7 +210,7 @@ struct UnsupportedHostChannel: HostChannel {
 extension HostServiceAccess {
     /// 正式 app:權杖存 Keychain,連線經 `URLSession`(系統 TLS)。
     /// - Parameter diagnostics: 連線診斷(#689):Console category `https`;沒有就不記。
-    /// - Parameter relay: 中繼模式的執行設定(#1047:領憑證的會員工作階段與裝置 id,中繼網址由後台下發);`nil` 時中繼主機以 `unsupported` 失敗。
+    /// - Parameter relay: 中繼模式的執行設定(app 金鑰存放與連線器);`nil` 時中繼主機以 `unsupported` 失敗。
     public static func system(
         deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil, relay: RelayRuntime? = nil
     ) -> HostServiceAccess {
@@ -286,8 +219,7 @@ extension HostServiceAccess {
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
         }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
-            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion,
-            pendingRelayRevocations: PendingRelayRevocations(defaults: .standard))
+            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion)
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;
@@ -307,9 +239,9 @@ extension HostServiceAccess {
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
         // 拆成獨立的具名變數:放在三元運算式裡,Xcode 27 的 iOS 編譯器會當掉(failed to produce diagnostic);
         // 編譯器修好後可還原成三元寫法。
-        var relayFake: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
+        var relayFake: (@MainActor (UUID, RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
         if relayFakes {
-            relayFake = { _, deviceToken in
+            relayFake = { _, _, deviceToken in
                 UITestingHostServiceConnection(
                     base: base, deviceToken: deviceToken, directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))

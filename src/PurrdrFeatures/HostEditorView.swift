@@ -54,7 +54,6 @@ struct HostEditorView: View {
             if showsIdentity {
                 Section {
                     field("Name", text: $model.name, prompt: "Studio Mac", identifier: "name", focus: .name)
-                        .disabled(model.isIdentityLocked)
                 } header: {
                     Text("Host")
                         .foregroundStyle(.secondaryText)
@@ -62,7 +61,6 @@ struct HostEditorView: View {
 
                 Section {
                     HostIconGrid(selection: $model.icon)
-                        .disabled(model.isIdentityLocked)
                 } header: {
                     Text("Icon")
                         .foregroundStyle(.secondaryText)
@@ -167,19 +165,14 @@ struct HostEditorView: View {
         }
     }
 
-    /// 中繼模式(#1045):已存的非中繼主機選了它是啟用說明與按鈕;已是中繼的主機只說明目前狀態。
-    @ViewBuilder
+    /// 中繼模式:已是中繼的主機只說明目前狀態。
     private var relaySection: some View {
-        if model.isChoosingRelayActivation, let activation = model.relayActivation {
-            RelayActivationSection(model: activation, name: model.name, onActivated: onSaved)
-        } else {
-            Section {
-                HStack {
-                    Text("This host connects through Relay Mode.")
-                        .accessibilityIdentifier("hostEditor.relay.current")
-                    Spacer()
-                    HelpInfoButton(topic: .relayMonitoring)
-                }
+        Section {
+            HStack {
+                Text("This host connects through Relay Mode.")
+                    .accessibilityIdentifier("hostEditor.relay.current")
+                Spacer()
+                HelpInfoButton(topic: .relayMonitoring)
             }
         }
     }
@@ -203,7 +196,6 @@ struct HostEditorView: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
-            .disabled(model.isIdentityLocked)
         } header: {
             Text("Connection")
                 .foregroundStyle(.secondaryText)

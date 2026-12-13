@@ -6,7 +6,7 @@ import Testing
 
 /// 純中繼配對對拍(#1044、purrdr.host ADR-0030):以 purrdr.host 的 `fixtures/relay-pairing/vectors.json`
 /// 逐案比對 QR 連結解析、種類 11／12 的明文位元組與格式錯誤的處理。向量是主機端手寫的規格,不是從實作算出來的。
-/// 向量檔拷貝自 purrdr.host c3e36eb(見 Fixtures/relay-pairing/README.md)。
+/// 向量檔拷貝自 purrdr.host 的 integration/95-relay-member-cloudflare(3d33563)(見 Fixtures/relay-pairing/README.md)。
 @Suite("純中繼配對:對拍 purrdr.host 的測試向量")
 struct RelayPairingVectorTests {
     private let root: [String: Any]
@@ -44,7 +44,7 @@ struct RelayPairingVectorTests {
         #expect(Self.hex(Data(SHA256.hash(data: relayKey))) == inputs["relay_key_hash"])
     }
 
-    @Test("主機啟用中繼的連結:取得位址、配對碼與兩個中繼欄位")
+    @Test("主機啟用中繼的連結:取得位址、配對碼與四個中繼欄位")
     func relayEnabledLink() throws {
         let qr = try #require(root["qr"] as? [String: Any])
         let inputs = try #require(qr["inputs"] as? [String: String])
@@ -58,9 +58,11 @@ struct RelayPairingVectorTests {
         #expect(invitation.pairingCode == inputs["code"])
         #expect(invitation.relay?.keyHash == inputs["relay_key_hash"])
         #expect(invitation.relay?.hostFingerprint == inputs["host_fingerprint"])
+        #expect(invitation.relay?.serviceURL == inputs["relay_url"])
+        #expect(invitation.relay?.pairingAppKey == inputs["pairing_app_key"])
     }
 
-    @Test("沒有啟用中繼的連結:兩個欄位都沒有,不能走純中繼配對")
+    @Test("沒有啟用中繼的連結:中繼欄位都沒有,不能走純中繼配對")
     func relayDisabledLink() throws {
         let qr = try #require(root["qr"] as? [String: Any])
         let inputs = try #require(qr["inputs"] as? [String: String])
@@ -96,7 +98,7 @@ struct RelayPairingVectorTests {
     @Test("配對狀態:每個案例解碼得到預期內容,再編碼回同樣的位元組")
     func statusesDecodeAndEncode() throws {
         let cases = messages("pairing_status")
-        #expect(cases.count >= 11)
+        #expect(cases.count >= 12)
         for entry in cases {
             let name = try #require(entry["name"] as? String)
             let plaintext = Self.bytes(hex: try #require(entry["plaintext"] as? String))
@@ -112,6 +114,8 @@ struct RelayPairingVectorTests {
         case "pending": .pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z")
         case "approved": .approved(deviceToken: nil)
         case "approved_with_device_token": .approved(deviceToken: "purrdr_dt_0123456789abcdef")
+        case "approved_with_device_token_and_app_key":
+            .approved(deviceToken: "purrdr_dt_0123456789abcdef", appKey: "c0c1c2c3c4c5c6c7c8c9cacbcccdcecf303132333435363738393a3b3c3d3e3f")
         case "denied": .denied
         case "expired": .expired
         case "failed_invalid_pairing_code": .failed(.invalidPairingCode, retryAfterMs: nil)

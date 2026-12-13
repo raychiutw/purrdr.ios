@@ -214,70 +214,27 @@ final class AddHostGuideUITests: XCTestCase {
         }
     }
 
-    /// 中繼模式的啟用(#1098,補 #979、#1045 的畫面):已配對的 HTTPS 主機在連線設定選「中繼模式」、按啟用,存下後這台就是中繼主機。
-    /// `-uiTestingRelayMode` 讓假後台的會員已開通中繼模式、中繼配對與啟用用假的(不連網路);`-seedPairedHTTPSHost` 是已配對的主機 Studio。
-    /// 兩個測試各只有一台主機:假的主機服務回報同一個主機 ID,兩台並存會跳出合併確認。
-    @MainActor
-    func testRelayModeActivation() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember, .uiTestingRelayMode, .seedPairedHTTPSHost])
-
-        step("編輯頁啟用中繼模式") {
-            app.openHostDetail("Studio")
-            // 狀態卡的連線方式一行(#1200):啟用前是 Tailscale。
-            XCTAssertTrue(app.staticTexts["hosts.status.transport"].waitUntilExists(timeout: 15), "狀態卡沒有連線方式一行")
-            XCTAssertTrue(app.staticTexts["hosts.status.transport"].label.contains("Tailscale"), "啟用前應顯示 Tailscale:\(app.staticTexts["hosts.status.transport"].label)")
-            app.openConnectionSettings()
-            // 會員資料是啟動後才讀到:開通後才列出「中繼模式」。
-            let method = app.descendants(matching: .any)["hostEditor.method.relay"].firstMatch
-            XCTAssertTrue(method.waitUntilExists(timeout: 15), "開通中繼模式的會員沒有看到「中繼模式」\n\(app.debugDescription)")
-            method.tap()
-            let activate = app.buttons["hostEditor.relay.activate"]
-            XCTAssertTrue(app.scrollIntoView(activate, search: .down, limit: 6, timeout: 5), "選了中繼模式沒有出現啟用按鈕")
-            activate.tap()
-            // 啟用完成後停在編輯頁(#1198):看得到完成狀態,按「Done」才回主機頁。
-            XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.done"].firstMatch.waitUntilExists(timeout: 30), "啟用成功後沒有停在原頁顯示完成\n\(app.debugDescription)")
-            XCTAssertFalse(app.buttons["hostEditor.relay.activate"].exists, "完成後啟用鈕還在")
-            XCTAssertTrue(app.navigationBars["Connection Settings"].exists, "完成後不該自動離開編輯頁")
-            // 主機已存下(#1205):連線設定頁沒有名稱與圖示欄(改名在「名稱」子頁),連線方式選項鎖住,不讓人以為改了會套用。
-            XCTAssertFalse(app.descendants(matching: .any)["hostEditor.name"].firstMatch.exists, "連線設定頁不該有名稱欄")
-            let otherMethod = app.descendants(matching: .any)["hostEditor.method.https"].firstMatch
-            XCTAssertTrue(app.scrollIntoView(otherMethod, search: .up, limit: 6, timeout: 5) || otherMethod.exists, "找不到連線方式選項")
-            XCTAssertFalse(otherMethod.isEnabled, "完成後連線方式選項還能改")
-            let finish = app.buttons["hostEditor.relay.finish"]
-            XCTAssertTrue(app.scrollIntoView(finish, search: .down, limit: 6, timeout: 5), "完成後沒有「Done」按鈕")
-            finish.tap()
-            // 已存下:sheet 收起、回到連線方式頁,再返回主機頁(#1269)。
-            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 10), "完成後沒有回到連線方式頁")
-            app.goBackOnePage()
-            // 回到主機頁;再開這台主機的連線設定,看到它已經是中繼模式。
-            app.openHostDetail("Studio")
-            let transport = app.staticTexts["hosts.status.transport"]
-            XCTAssertTrue(transport.waitUntilExists(timeout: 15), "啟用後狀態卡沒有連線方式一行")
-            XCTAssertTrue(transport.label.contains("Relay Mode"), "啟用後應顯示中繼模式:\(transport.label)")
-            app.openConnectionSettings()
-            XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.current"].firstMatch.waitUntilExists(timeout: 15), "啟用後這台主機沒有變成中繼模式\n\(app.debugDescription)")
-            // 先前的連線設定還在(#1208):有「先前使用」提示;選回 HTTPS 位址已預填,不必重新輸入。
-            XCTAssertTrue(app.descendants(matching: .any)["hostEditor.previousConnection"].firstMatch.waitUntilExists(timeout: 5), "中繼主機沒有先前使用的提示")
-            let https = app.descendants(matching: .any)["hostEditor.method.https"].firstMatch
-            XCTAssertTrue(app.scrollIntoView(https, search: .up, limit: 6, timeout: 5) || https.exists, "找不到 HTTPS 選項")
-            https.tap()
-            let address = app.textFields["hostEditor.address"]
-            XCTAssertTrue(app.scrollIntoView(address, search: .down, limit: 6, timeout: 5) || address.exists, "選回 HTTPS 沒有出現位址欄")
-            XCTAssertFalse((address.value as? String ?? "").isEmpty, "選回 HTTPS 位址沒有預填")
-        }
-    }
-
-    /// 中繼配對(#1098,補 #1045、#1046 的畫面):新增引導的「用中繼配對」(掃碼 → 等核准 → 完成),以及被拒時的說明與出口。
+    /// 中繼模式引導(#1098、#1330):新增引導的「中繼模式」——選中繼服務、顯示設定碼與主機指令;已設好的主機直接掃 QR(沒有權杖的手機),
+    /// 掃碼 → 等核准 → 完成;以及被拒時的說明與出口。
     /// `-uiTestingPairingScan` 在 `-uiTestingRelayMode` 下掃到的是帶中繼欄位的 QR code(配對碼 `K7QM-2XPA` 核准,`DENY-0001` 被拒)。
-    /// 未登入的說明頁併在 `HostsUITests` 的深層連結步驟。
     @MainActor
-    func testRelayPairingFlows() {
+    func testRelaySetupFlows() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember, .uiTestingRelayMode, .uiTestingPairingScan])
 
-        step("新增引導:用中繼配對,掃碼、等核准、完成") {
+        step("新增引導:中繼模式,選中繼服務後顯示設定碼與主機指令") {
             openGuide(app)
             app.buttons["guide.option.macOS"].tap()
             app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
+            app.buttons["account.relayBinding.use"].tapWhenReady()
+            XCTAssertTrue(app.element("relaySetup.code").waitUntilExists(timeout: 10), "選了中繼服務沒有顯示設定碼\n\(app.debugDescription)")
+            XCTAssertTrue(app.element("relaySetup.command").exists, "沒有顯示要在主機上執行的指令")
+            XCTAssertTrue(app.buttons["relaySetup.copy"].exists, "沒有複製設定碼的按鈕")
+            app.buttons["relaySetup.back"].tap()
+            XCTAssertTrue(app.element("relaySetup.chooseService").waitUntilExists(timeout: 10), "回上一步沒有回到選中繼服務")
+        }
+
+        step("已設好的主機:不需要權杖,掃碼、等核准、完成") {
+            app.buttons["relaySetup.alreadySetUp"].tapWhenReady()
             app.buttons["relayPairing.scan"].tapWhenReady()
             // 假主機先要求核准(顯示驗證碼),幾秒後核准。
             XCTAssertTrue(app.element("deviceApproval.waiting").waitUntilExists(timeout: 15), "掃碼後沒有進入等核准\n\(app.debugDescription)")
@@ -291,7 +248,8 @@ final class AddHostGuideUITests: XCTestCase {
         step("中繼配對被拒:說明原因與出口") {
             let hash = String(repeating: "a", count: 64)
             let fingerprint = String(repeating: "b", count: 64)
-            app.open(URL(string: "purrdr://pair?address=https%3A%2F%2Fother.tail1234.ts.net%3A8443&code=DENY-0001&relay_key_hash=\(hash)&host_fingerprint=\(fingerprint)")!)
+            let appKey = String(repeating: "e", count: 64)
+            app.open(URL(string: "purrdr://pair?address=&code=DENY-0001&relay_key_hash=\(hash)&host_fingerprint=\(fingerprint)&relay_url=https%3A%2F%2Frelay.example.test&pairing_app_key=\(appKey)")!)
             XCTAssertTrue(app.element("relayPairing.problem").waitUntilExists(timeout: 30), "被拒後沒有顯示說明\n\(app.debugDescription)")
             // 被拒的出口是「重新掃描」(`RelayPairingProblem.denied`:canScanAgain、不建議改用其他方式;「改用 HTTPS 或 SSH」只給入口根本不可用的說明頁)。
             XCTAssertTrue(app.buttons["relayPairing.scanAgain"].exists, "被拒的說明沒有「重新掃描」\n\(app.debugDescription)")
