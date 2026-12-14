@@ -1,6 +1,72 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Daily numbers are what this device read from each host. Days without a reading show No data." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每日數字是這支手機從各主機讀到的；沒有讀到的日子顯示「沒有資料」。"
+          }
+        }
+      }
+    },
+    "Clear Usage History" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除用量記錄"
+          }
+        }
+      }
+    },
+    "Clear usage history stored on this device?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除存在這支手機上的用量記錄嗎？"
+          }
+        }
+      }
+    },
+    "Daily Usage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每日用量"
+          }
+        }
+      }
+    },
+    "%@ received, %@ sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到 %1$@ 則、送出 %2$@ 則"
+          }
+        }
+      }
+    },
+    "No data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有資料"
+          }
+        }
+      }
+    },
     "Relay Usage Today" : {
       "extractionState" : "manual",
       "localizations" : {

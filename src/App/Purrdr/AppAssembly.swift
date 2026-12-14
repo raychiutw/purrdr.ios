@@ -79,6 +79,7 @@ enum AppAssembly {
         environment.seedTraffic?(trafficMeter)
         let trafficNetwork = TrafficNetworkMonitor(meter: trafficMeter)
         hosts.trafficMeter = trafficMeter
+        hosts.relayUsageLog = RelayUsageLog(store: environment.relayUsageStore)
         hosts.reviewPrompt = environment.reviewPrompt
         let hitchRecorder = DiagnosticRecorder(sink: environment.hitchLog, defaults: .standard, system: { HitchSystemState.current() })
         // 新增聊天／續接各步驟與 SSH 關鍵請求的耗時(#635):記錄開著才寫進診斷記錄;計時可能來自任何執行緒。要在載入主機(建立連線)前設定。
