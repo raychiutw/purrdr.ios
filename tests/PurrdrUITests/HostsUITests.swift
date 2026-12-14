@@ -74,6 +74,16 @@ final class HostsUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hosts.demo"].exists, "不該再有主機清單")
             XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機詳細頁內不該有主機清單列")
         }
+
+        // 主機主題已拔除(#1347):主機頁與「名稱與外觀」頁都不該有主機主題開關。
+        step("沒有主機主題") {
+            XCTAssertFalse(app.switches["settings.hostTheme"].exists, "主機頁不該有主機主題")
+            let nameAndAppearance = app.element("hosts.nameAndAppearance")
+            XCTAssertTrue(app.scrollIntoView(nameAndAppearance, search: .down, limit: 10, timeout: 5), "主機頁沒有名稱與外觀")
+            nameAndAppearance.tap()
+            XCTAssertTrue(app.element("hosts.nameAndAppearance.page").waitUntilExists(timeout: 5), "沒有進入名稱與外觀頁")
+            XCTAssertFalse(app.scrollIntoView(app.switches["settings.hostTheme"], search: .down, limit: 5, timeout: 1), "名稱與外觀頁不該有主機主題")
+        }
     }
 
     /// 方案用量(#177)獨立啟動:不從設定子頁返回總頁,避開轉場中返回鈕被換掉的不確定性。
