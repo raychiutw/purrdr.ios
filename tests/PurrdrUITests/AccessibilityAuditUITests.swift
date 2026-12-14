@@ -223,7 +223,6 @@ final class AccessibilityAuditUITests: XCTestCase {
             // AX5 時方案卡在畫面外(List 是 lazy,不在無障礙樹),先等頁面出來再捲到方案卡。
             XCTAssertTrue(app.collectionViews.firstMatch.waitUntilExists(timeout: 15), "沒有開出付費牆")
             XCTAssertTrue(app.reveal(app.element("plus.plan.com.raychiu.purrdr.plus.monthly"), timeout: 15), "找不到月方案")
-            if size == nil { app.collectionViews.firstMatch.swipeUp() }
             try audit(app, "付費牆", contentSize: size)
             app.terminate()
         }
