@@ -7,7 +7,8 @@ import PurrdrNotificationContent
 // 種類 11 配對請求(app → 主機)與種類 12 配對狀態(主機 → app)。沒有 I/O,位元組與 purrdr.host 的
 // `fixtures/relay-pairing/vectors.json` 對拍(`RelayPairingVectorTests`)。
 
-/// 配對 QR／連結:`purrdr://pair?address=…&code=…[&relay_key_hash=<64hex>&host_fingerprint=<64hex>&relay_url=<https 網址>&pairing_app_key=<64hex>]`。
+/// 配對 QR／連結:`purrdr://pair?address=…&code=…[&rk=<b64url>&hf=<b64url>&ru=<主機名稱>&ak=<b64url>]`(精簡格式,QR 較小),
+/// 也收舊格式 `[&relay_key_hash=<64hex>&host_fingerprint=<64hex>&relay_url=<https 網址>&pairing_app_key=<64hex>]`。
 /// 只靠中繼連線的主機沒有 HTTPS 位址,`address` 是空值或缺席(purrdr.host#ADR-0032)。
 public struct RelayPairingInvitation: Equatable, Sendable {
     /// 中繼欄位;四個一起出現且格式正確才有值,否則是 `nil`(退回既有的 HTTPS 或 SSH 配對)。
@@ -54,11 +55,40 @@ public struct RelayPairingInvitation: Equatable, Sendable {
     }
 
     private static func relay(from values: [String: String]) -> Relay? {
+        compactRelay(from: values) ?? legacyRelay(from: values)
+    }
+
+    /// 精簡格式(QR 變小;主機 purrdr.host 0.26.0-beta.83 起送):`rk`、`hf`、`ak` 是 32 位元組的 base64url(無填充,43 字元),
+    /// `ru` 是中繼服務的主機名稱(省略 `https://`)。四個都在且合規才有值。
+    private static func compactRelay(from values: [String: String]) -> Relay? {
+        guard let keyHash = hexOf(base64URL: values["rk"]), let fingerprint = hexOf(base64URL: values["hf"]),
+              let appKey = hexOf(base64URL: values["ak"]), let host = values["ru"], !host.isEmpty, !host.contains("://"),
+              RelayServiceURL.validatedHTTPS("https://" + host) != nil
+        else { return nil }
+        return Relay(keyHash: keyHash, hostFingerprint: fingerprint, serviceURL: "https://" + host, pairingAppKey: appKey)
+    }
+
+    /// 舊格式:`relay_key_hash`、`host_fingerprint`、`pairing_app_key` 是 64 位 hex,`relay_url` 是完整網址。
+    private static func legacyRelay(from values: [String: String]) -> Relay? {
         guard let keyHash = hex64(values["relay_key_hash"]), let fingerprint = hex64(values["host_fingerprint"]),
               let serviceURL = values["relay_url"], RelayServiceURL.validatedHTTPS(serviceURL) != nil,
               let appKey = hex64(values["pairing_app_key"])
         else { return nil }
         return Relay(keyHash: keyHash, hostFingerprint: fingerprint, serviceURL: serviceURL, pairingAppKey: appKey)
+    }
+
+    /// 43 字元的 base64url(無填充)解成 32 位元組,回小寫 hex;長度、字元集或編碼不是唯一的正規形式(尾端位元非零)都回 `nil`。
+    private static func hexOf(base64URL text: String?) -> String? {
+        guard let text, text.utf8.count == 43,
+              text.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x41 && $0 <= 0x5a) || ($0 >= 0x61 && $0 <= 0x7a) || $0 == 0x2d || $0 == 0x5f })
+        else { return nil }
+        let standard = text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/") + "="
+        guard let data = Data(base64Encoded: standard), data.count == 32 else { return nil }
+        // 正規形式:重新編碼要與原文相同(43 字元的最後一個字元低 2 位必須是 0)。
+        let reencoded = data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        guard reencoded == text else { return nil }
+        return data.lowercaseHex
     }
 
     private static func hex64(_ text: String?) -> String? {

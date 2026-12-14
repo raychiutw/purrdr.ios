@@ -31,6 +31,52 @@ struct RelayPairingInvitationTests {
             url: URL(string: "wss://purrdr-relay.example.workers.dev")!, room: Self.hash, appKey: Self.appKey))
     }
 
+    // MARK: - 精簡格式(QR 變小,purrdr.ios#1331 熱修)
+
+    /// 精簡格式:欄位名縮短、金鑰與指紋用 base64url(43 字元,原本 64 位 hex),網址省略 `https://`,`address` 的 `:` `/` 不編碼。
+    private static let compactHash = "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s"
+    private static let compactFingerprint = "zc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc0"
+    private static let compactKey = "7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-8"
+    private static let compactFields =
+        "&rk=" + compactHash + "&hf=" + compactFingerprint + "&ru=purrdr-relay.example.workers.dev&ak=" + compactKey
+    private static let compactBase = "purrdr://pair?address=https://studio.example.ts.net:9443&code=K7QM-2XPA"
+
+    @Test("精簡格式:解出與舊格式相同的房間 id、指紋、網址與金鑰;address 照舊")
+    func parsesTheCompactFormat() throws {
+        let compact = try #require(invitation(Self.compactBase + Self.compactFields))
+        let legacy = try #require(invitation(Self.base + Self.relayFields))
+
+        #expect(compact.relay == legacy.relay)
+        #expect(compact.relay?.keyHash == Self.hash)
+        #expect(compact.relay?.serviceURL == "https://purrdr-relay.example.workers.dev")
+        #expect(compact.address == "https://studio.example.ts.net:9443")
+        #expect(compact.pairingCode == "K7QM-2XPA")
+    }
+
+    @Test("精簡格式缺任何一個欄位:當成沒有中繼欄位", arguments: ["&rk=", "&hf=", "&ru=", "&ak="])
+    func compactFormatNeedsAllFourFields(missing: String) throws {
+        let fields = Self.compactFields.components(separatedBy: "&").filter { !$0.isEmpty && !("&" + $0).hasPrefix(missing) }
+        let parsed = try #require(invitation(Self.compactBase + "&" + fields.joined(separator: "&")))
+
+        #expect(parsed.relay == nil)
+    }
+
+    @Test("精簡格式欄位不合規(長度不對、不是 base64url、尾端位元非零、網址帶 scheme 或路徑):當成沒有中繼欄位")
+    func malformedCompactFieldsAreIgnored() throws {
+        let shortKey = try #require(invitation(Self.compactBase + Self.compactFields.replacingOccurrences(of: Self.compactKey, with: "abcd")))
+        let notBase64 = try #require(invitation(Self.compactBase + Self.compactFields.replacingOccurrences(of: Self.compactKey, with: String(repeating: "!", count: 43))))
+        // 43 字元 base64url 的最後一個字元只有高 4 位有意義;低 2 位非零是不合規的編碼。
+        let nonCanonical = try #require(invitation(Self.compactBase + Self.compactFields.replacingOccurrences(of: Self.compactKey, with: String(Self.compactKey.dropLast()) + "B")))
+        let withScheme = try #require(invitation(Self.compactBase + Self.compactFields.replacingOccurrences(of: "&ru=", with: "&ru=https://")))
+        let withPath = try #require(invitation(Self.compactBase + Self.compactFields.replacingOccurrences(of: ".dev", with: ".dev/v1")))
+
+        #expect(shortKey.relay == nil)
+        #expect(notBase64.relay == nil)
+        #expect(nonCanonical.relay == nil)
+        #expect(withScheme.relay == nil)
+        #expect(withPath.relay == nil)
+    }
+
     private static let hashField = "&relay_key_hash=" + hash
     private static let fingerprintField = "&host_fingerprint=" + fingerprint
     private static let urlField = "&relay_url=" + serviceURL

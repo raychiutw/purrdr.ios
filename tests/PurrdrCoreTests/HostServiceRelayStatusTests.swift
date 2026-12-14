@@ -85,19 +85,46 @@ struct HostServiceRelayAccessTests {
         await #expect(throws: RelayHostSupportError.hostLacksRelay) { try await reader.access() }
         #expect(socket.messages(ofType: "relay.access").isEmpty)
     }
+
+    @Test("連線在主機設好中繼之前就建立了:welcome 的舊清單沒有 relay_access,access() 要重新握手,不能直接說不支援(purrdr.ios#1331 熱修)")
+    func reconnectsWhenTheCachedWelcomeLacksRelayAccess() async throws {
+        let socket = RelayStatusSocket(reply: "{}", accessReply: Self.grantedReply, features: ["relay_mode"], identityKey: Self.identityKey)
+        let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
+        // App 先連上主機(這時主機還沒設中繼,welcome 沒有 relay_access),之後使用者才在主機上執行 `purrdr relay set`。
+        _ = try await connection.hostServiceInfo()
+        socket.features = ["relay_mode", "relay_access"]
+
+        let reading = try await HostServiceRelayStatusReader(connection: connection).access()
+
+        #expect(reading == .granted(RelayAccessGrant(
+            relayURL: "https://purrdr-relay.example.workers.dev", roomID: "ef56", appKey: "ab12", hostPublicKey: String(repeating: "cd", count: 32))))
+    }
+
+    @Test("重新握手後主機仍然沒宣告 relay_access:照舊丟 hostLacksRelay,不送請求")
+    func stillUnsupportedAfterReconnect() async throws {
+        let socket = RelayStatusSocket(reply: "{}", accessReply: Self.grantedReply, features: ["relay_mode"], identityKey: Self.identityKey)
+        let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
+        _ = try await connection.hostServiceInfo()
+
+        await #expect(throws: RelayHostSupportError.hostLacksRelay) { try await HostServiceRelayStatusReader(connection: connection).access() }
+        #expect(socket.messages(ofType: "relay.access").isEmpty)
+    }
 }
 
-private final class RelayStatusSocket: HostServiceTransport, WebSocketSession {
+private final class RelayStatusSocket: HostServiceTransport {
     private let reply: String
     private let identityKey: Curve25519.Signing.PrivateKey?
     private let recorded = Mutex<[String]>([])
-    private let mailbox = RelayStatusMailbox()
     private static let noiseKey = String(repeating: "cd", count: 32)
 
     private let statusReply: String?
 
     private let accessReply: String?
-    private let features: [String]
+    private let featureList: Mutex<[String]>
+    var features: [String] {
+        get { featureList.withLock { $0 } }
+        set { featureList.withLock { $0 = newValue } }
+    }
 
     init(
         reply: String, statusReply: String? = nil, accessReply: String? = nil, features: [String] = ["relay_mode"],
@@ -106,7 +133,7 @@ private final class RelayStatusSocket: HostServiceTransport, WebSocketSession {
         self.reply = reply
         self.statusReply = statusReply
         self.accessReply = accessReply
-        self.features = features
+        featureList = Mutex(features)
         self.identityKey = identityKey
     }
 
@@ -131,12 +158,14 @@ private final class RelayStatusSocket: HostServiceTransport, WebSocketSession {
             .filter { $0["type"] as? String == type }
     }
 
-    func open(bearerToken: String) async throws -> any WebSocketSession { self }
+    /// 每次連線一條獨立的 session(各自的信箱),與真的 WebSocket 一樣:舊連線關閉後不會偷新連線的回應。
+    func open(bearerToken: String) async throws -> any WebSocketSession { RelayStatusSession(owner: self) }
 
-    func send(_ text: String) async throws {
-        recorded.withLock { $0.append(text) }
+    fileprivate func record(_ text: String) { recorded.withLock { $0.append(text) } }
+
+    fileprivate func response(to text: String) throws -> String? {
         let message = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] ?? [:]
-        guard let type = message["type"] as? String, let requestID = message["request_id"] as? String else { return }
+        guard let type = message["type"] as? String, let requestID = message["request_id"] as? String else { return nil }
         var out: [String: Any]
         if type == "hello" {
             out = [
@@ -149,15 +178,27 @@ private final class RelayStatusSocket: HostServiceTransport, WebSocketSession {
             out = ["type": "relay.status.result", "paired": false, "state": "not_configured", "apps": 0]
             if let statusReply, let object = try JSONSerialization.jsonObject(with: Data(statusReply.utf8)) as? [String: Any] { out = object }
         } else if type == "relay.access" {
-            guard let accessReply, let object = try JSONSerialization.jsonObject(with: Data(accessReply.utf8)) as? [String: Any] else { return }
+            guard let accessReply, let object = try JSONSerialization.jsonObject(with: Data(accessReply.utf8)) as? [String: Any] else { return nil }
             out = object
         } else {
             guard type == "relay.install",
-                  let object = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] else { return }
+                  let object = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] else { return nil }
             out = object
         }
         out["request_id"] = requestID
-        await mailbox.put(String(decoding: try JSONSerialization.data(withJSONObject: out), as: UTF8.self))
+        return String(decoding: try JSONSerialization.data(withJSONObject: out), as: UTF8.self)
+    }
+}
+
+private final class RelayStatusSession: WebSocketSession {
+    private let owner: RelayStatusSocket
+    private let mailbox = RelayStatusMailbox()
+
+    init(owner: RelayStatusSocket) { self.owner = owner }
+
+    func send(_ text: String) async throws {
+        owner.record(text)
+        if let reply = try owner.response(to: text) { await mailbox.put(reply) }
     }
 
     func receive() async throws -> WebSocketMessage { .text(await mailbox.take()) }

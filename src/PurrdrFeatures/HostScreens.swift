@@ -116,7 +116,12 @@ public struct HostScreens {
 
     /// 純中繼配對(#1045)的畫面 model;沒有中繼執行設定(UI 測試以外的舊組合)時 `nil`,不顯示入口。
     /// 核准後把裝置權杖、app 金鑰與中繼主機存下,再交給 `hosts.didSave` 以一般流程連線(由畫面的 `onSaved` 呼叫)。
+    /// `saveHost` 預設存成一台新的中繼主機;既有主機改用中繼退回掃 QR 時改成併進原主機(`makeRelaySwitch`)。
     public func makeRelayPairing() -> RelayPairingModel? {
+        makeRelayPairing(saveHost: nil)
+    }
+
+    func makeRelayPairing(saveHost customSave: RelayPairingModel.SaveHost?) -> RelayPairingModel? {
         let hosts = hosts
         let pair: RelayPairingModel.Pair
         if hosts.hostService.usesRelayFakes {
@@ -131,34 +136,42 @@ public struct HostScreens {
         } else {
             return nil
         }
-        return RelayPairingModel(
-            deviceName: hosts.hostService.deviceName, pair: pair,
-            saveHost: { host, token, appKey in
-                let access = hosts.hostService
-                try access.tokens.setDeviceToken(token, for: host)
-                do {
-                    try access.relayAppKeys.setAppKey(appKey, for: host.id)
-                    try hosts.store.save(host)
-                } catch {
-                    // 主機沒存成:不要留下沒有主機的權杖與金鑰。
-                    try? access.tokens.setDeviceToken(nil, for: host)
-                    try? access.relayAppKeys.setAppKey(nil, for: host.id)
-                    throw error
-                }
-            })
+        let newHostSave: RelayPairingModel.SaveHost = { host, token, appKey in
+            let access = hosts.hostService
+            try access.tokens.setDeviceToken(token, for: host)
+            do {
+                try access.relayAppKeys.setAppKey(appKey, for: host.id)
+                try hosts.store.save(host)
+            } catch {
+                // 主機沒存成:不要留下沒有主機的權杖與金鑰。
+                try? access.tokens.setDeviceToken(nil, for: host)
+                try? access.relayAppKeys.setAppKey(nil, for: host.id)
+                throw error
+            }
+        }
+        return RelayPairingModel(deviceName: hosts.hostService.deviceName, pair: pair, saveHost: customSave ?? newHostSave)
     }
 
     /// 第一台主機的中繼引導(#1330):選中繼服務、設定碼、掃 QR、終端機核准。沒有配對入口或中繼服務清單(Demo、測試)時 `nil`。
     public func makeRelaySetup() -> RelaySetupModel? {
-        guard let binding = hosts.relayServices, let pairing = makeRelayPairing() else { return nil }
+        makeRelaySetup(saveHost: nil)
+    }
+
+    func makeRelaySetup(saveHost: RelayPairingModel.SaveHost?) -> RelaySetupModel? {
+        guard let binding = hosts.relayServices, let pairing = makeRelayPairing(saveHost: saveHost) else { return nil }
         return RelaySetupModel(binding: binding, pairing: pairing)
     }
 
     /// 既有主機改用中繼(#1331):設定碼引導同第一台主機,確認後讀 `relay.access` 切換,連不上或不支援就掃 QR 重新配對。
     /// 這台主機目前已用中繼、或沒有配對入口與中繼服務清單(Demo、測試)時 `nil`,不顯示入口。
     public func makeRelaySwitch(for host: HostConfiguration) -> RelaySwitchModel? {
-        guard RelaySwitchModel.canSwitch(host), let setup = makeRelaySetup() else { return nil }
         let hosts = hosts
+        // 退回掃 QR 重新配對時,配對得到的中繼連線併進這台主機(不另存新主機,#1331 熱修)。
+        let saveIntoThisHost: RelayPairingModel.SaveHost = { paired, token, appKey in
+            guard case .relay(let address) = paired.connection else { throw RelayHostSupportError.hostLacksRelay }
+            try hosts.applyRelayPairing(to: host, address: address, deviceToken: token, appKey: appKey)
+        }
+        guard RelaySwitchModel.canSwitch(host), let setup = makeRelaySetup(saveHost: saveIntoThisHost) else { return nil }
         let hostID = host.id
         return RelaySwitchModel(
             host: host, setup: setup,

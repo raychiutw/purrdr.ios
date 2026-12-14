@@ -1328,6 +1328,36 @@ public final class HostsModel {
         didSave(updated, selectingHost: false)
     }
 
+    /// 改用中繼、退回掃 QR 重新配對(#1331 熱修):配對得到的中繼連線併進**原本那台主機**當一組連線方式並切過去,不另存新主機。
+    /// 裝置權杖是這次配對新發的(新裝置),存在中繼那一組的鍵下;原本的連線與權杖不動。已有中繼那組就換掉它的位址(識別不變)。
+    /// 金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
+    func applyRelayPairing(to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String) throws {
+        let access = hostService
+        // 引導進行中使用者可能改過這台主機:以目前存著的為準,不在才用開引導時那份。
+        let current = hosts.first { $0.id == previous.id } ?? previous
+        let connectionID: ConnectionID
+        let updated: HostConfiguration
+        if let existing = current.connections.first(where: { $0.connection.method == .relay }) {
+            connectionID = existing.id
+            updated = current.replacingConnection(existing.id, with: .relay(address)).selectingConnection(existing.id)
+        } else {
+            connectionID = ConnectionID(UUID())
+            updated = current.addingConnection(.relay(address), id: connectionID).selectingConnection(connectionID)
+        }
+        let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
+        let previousToken = try? access.tokens.deviceToken(for: updated.id, connection: connectionID)
+        try access.relayAppKeys.setAppKey(appKey, for: updated.id)
+        do {
+            try access.tokens.setDeviceToken(deviceToken, for: updated.id, connection: connectionID)
+            try store.save(updated)
+        } catch {
+            try? access.tokens.setDeviceToken(previousToken, for: updated.id, connection: connectionID)
+            try? access.relayAppKeys.setAppKey(previousAppKey, for: updated.id)
+            throw error
+        }
+        didSave(updated, selectingHost: false)
+    }
+
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
         connections.ssh.hostServiceInstaller(for: configuration)
     }
