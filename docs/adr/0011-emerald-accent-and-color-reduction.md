@@ -15,5 +15,5 @@
 ## Consequences
 
 - 淺色高對比 `#075C45` 對 `#EFEFF0` 是 7.0:1 弱一點點(6.96),低於 ADR-0008 時代自訂的 7:1 門檻;依「只要符合 HIG」的決定，高對比值只要求 ≥ 4.5:1 且比一般值更強。
-- 主機主題的填色只檢查過白字，所以主機主題填色上維持白字;主色填色上才用 `onAccent`。兩者經 `prominentFill`／`onProminentFill` 一起取用，不要單獨拿 `Color.accentColor` 當底。
+- 主色填色上的字用 `onAccent`;填色與字色經 `prominentFill`／`onProminentFill` 一起取用，不要單獨拿 `Color.accentColor` 當底。(主機主題已於 #1347 拔除,原本主機主題填色上維持白字的分支一併刪除。)
 - App 圖示(紅色貓掌)不在這次範圍，另議。

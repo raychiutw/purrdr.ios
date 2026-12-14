@@ -9,7 +9,7 @@
 - **其他 tab 的頭像鈕拿掉**,帳號只從設定 tab 進入。
 - **解除層數上限**,改用研究第 5 節的十條多層導覽規則:往下一律 push、設定 tab 每層保留 tab bar(沒有例外:登入 Shell 是全螢幕,不在堆疊上)、六種列型、設定值即時生效(只有要跟主機驗證的表單用右上 ✓)、錯誤在頁首、需要登入時同堆疊推入帳號頁、每頁只有一個父頁。
 - 在設定裡看某台主機**不改選取中主機**。
-- **頁內按鈕(內容區，不含導覽列與工具列)**:只有**實心**與**文字**兩種樣式,而且**只用 iOS 原生樣式**——實心是系統 `.borderedProminent` 加膠囊,文字是系統 `.borderless`,按下回饋與「按鈕形狀」輔助使用設定都交給系統,不自繪外框、底色或按下效果。一律置中,不用 Liquid Glass;標準 50pt、卡片內工具 34pt(可點範圍外擴到 44pt)。顏色只有主色與紅色:主色實心＝主要(一頁最多一顆)、主色文字＝次要、紅色實心＝確認後真的破壞(`InlineButtonKind.destructive` 與 `ButtonRole.destructive` 一致)、紅色文字＝警告性質的次要動作。文字對比一律 ≥ 4.5:1;「增加對比」有自己的值(淺色主色 `#075C45`、深色 `#7FE3C1`;紅淺色 `#9C0010`、深色 `#FFB4AE`);主機主題色當文字色對比不足就退回預設主色。清單的導覽列、設定列不是按鈕,維持清單樣式;破壞性入口(移除主機、刪除會員)與登出是**置中的紅字列**,點了先經系統確認,確認選項帶圖示、不只靠顏色。
+- **頁內按鈕(內容區，不含導覽列與工具列)**:只有**實心**與**文字**兩種樣式,而且**只用 iOS 原生樣式**——實心是系統 `.borderedProminent` 加膠囊,文字是系統 `.borderless`,按下回饋與「按鈕形狀」輔助使用設定都交給系統,不自繪外框、底色或按下效果。一律置中,不用 Liquid Glass;標準 50pt、卡片內工具 34pt(可點範圍外擴到 44pt)。顏色只有主色與紅色:主色實心＝主要(一頁最多一顆)、主色文字＝次要、紅色實心＝確認後真的破壞(`InlineButtonKind.destructive` 與 `ButtonRole.destructive` 一致)、紅色文字＝警告性質的次要動作。文字對比一律 ≥ 4.5:1;「增加對比」有自己的值(淺色主色 `#075C45`、深色 `#7FE3C1`;紅淺色 `#9C0010`、深色 `#FFB4AE`)。清單的導覽列、設定列不是按鈕,維持清單樣式;破壞性入口(移除主機、刪除會員)與登出是**置中的紅字列**,點了先經系統確認,確認選項帶圖示、不只靠顏色。
 - **系統底部工具列與自繪底部區**:底部固定的動作區現在都是自繪的——`safeAreaBar(edge: .bottom)`(登入、加入頁)與 `safeAreaInset(edge: .bottom)`(新增主機引導的底部面板、Tailscale 確認),裡面的按鈕一律用共用的實心／文字樣式、不寫 `.glass`／`.glassProminent`;新增主機引導的面板本身是一片玻璃容器(控制層),面板裡的按鈕照樣是實心／文字。若某個畫面改用系統 `.toolbar(placement: .bottomBar)`,系統會自動套玻璃,那屬於工具列、不算內容區,按鈕用系統預設樣式、不套共用修飾;同一個畫面不混用兩種寫法。
 
 依據:`docs/research/settings-ia-and-inline-buttons.md`、`docs/research/ios27-inline-button-glass-convention.md`(HIG〈Materials〉「Don't use Liquid Glass in the content layer」、WWDC26 SwiftUI Group Lab 8120)、設計案例 `docs/research/inline-button-unified-cases.html`。
@@ -56,6 +56,6 @@
 
 ## 補遺(2026-12-11,票 #1272):設定頁面樹最終版
 
-- 「名稱」與「外觀」併成「名稱與外觀」(`SettingsRoute.nameAndAppearance`,名稱欄位、主機圖示、主機主題色同一頁);`.hostName`、`.appearance` 路由已刪。
+- 「名稱」與「外觀」併成「名稱與外觀」(`SettingsRoute.nameAndAppearance`,名稱欄位與主機圖示同一頁);`.hostName`、`.appearance` 路由已刪。
 - 第三方授權是關於頁推入的 `SettingsRoute.licenses`(第 3 層),各套件授權全文改開 sheet,不再多一層(原本清單 → 詳細頁是第 4 層,且不在路由表上)。
 - 最終頁面樹由 `SettingsPageTreeSnapshotTests` 逐項守住:第 2 層 12 項(含 4 個新增主機引導與匯入入口)、第 3 層 9 頁(另有 4 個同頁的替代入口)、第 4 層 0 頁。與 spec 估的「第 2 層 9 頁、第 3 層 ≤ 11 頁」不同:新增主機引導、匯入連結等入口也是第 2 層的推入頁,實際數量以程式為準。

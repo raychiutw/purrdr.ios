@@ -282,11 +282,8 @@ struct SettingsTab: View {
                 }
             case .nameAndAppearance(let id):
                 if let overview = hosts.overview(for: .host(id)) {
-                    let settings = hosts.member(for: .host(id)).settings()
                     HostNameAndAppearancePage(
-                        hosts: hosts, hostID: id, name: overview.name, settings: settings,
-                        canChangeHostSettings: HostHomeLayout.canChangeHostSettings(overview, settings: settings),
-                        isReadOnly: overview.status == .readOnly,
+                        hosts: hosts, hostID: id, name: overview.name,
                         close: { flow.path.removeLast() },
                         onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
                         onSaved: { actionError = nil })

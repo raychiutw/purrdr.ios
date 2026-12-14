@@ -43,12 +43,12 @@ struct HostMemberEnvironment {
     }
 }
 
-/// 列表上一台主機的連線與 model:各自的通道、herdr client、列表、列操作、草稿、推播開關、「You should know」註記與主機主題。
+/// 列表上一台主機的連線與 model:各自的通道、herdr client、列表、列操作、草稿、推播開關、「You should know」註記。
 /// 這台主機的畫面 model 由成員自己建(`HostMember+Screens.swift`)。
 @MainActor
 package final class HostMember {
     let host: HostSelection
-    /// 只有 SSH 才有的功能(登入 Shell、推播外掛、主題、資料夾…)用;上層功能的 client 經主機連線建立。
+    /// 只有 SSH 才有的功能(登入 Shell、推播外掛、資料夾…)用;上層功能的 client 經主機連線建立。
     let channel: any HostChannel
     let client: HerdrClient
     let transcripts: TranscriptReader
@@ -61,8 +61,6 @@ package final class HostMember {
     let push: PushModel
     /// 這台主機的「You should know」註記(#23)。
     let youShouldKnow: YouShouldKnowModel
-    /// 這台主機的主機主題(#23);選取中主機的才套用到畫面。
-    let hostTheme: HostThemeModel
     /// 聊天裡圖片卡片的縮圖(#225)與點開的檔案(#228),這台主機的聊天共用一份快取。
     let agentFiles: AgentFileLoads
     /// 聊天附加的圖片與檔案上傳到主機(#286)。
@@ -95,10 +93,8 @@ package final class HostMember {
     let traits: HostAdapterTraits
     /// 這台主機的狀態(配對、版本、唯讀;#669):由主機清單建立、存檔重建成員時沿用同一份。
     let state: HostState
-    /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供);主題與 Codex 啟動器走主機服務,不看這個。
+    /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供);Codex 啟動器走主機服務,不看這個。
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
-    /// 主機主題走主機服務(`hostTheme` 能力),與設定頁的主題列看同一個能力(B4);不看 `machineSettings`。
-    var offersHostTheme: Bool { capabilities.hostTheme.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?
     /// 這台主機的登入 Shell 記憶(purrdr.host#208):離開畫面後 shell 還在主機上,下次進來接回同一個;成員重建時一起丟掉。
@@ -161,7 +157,9 @@ package final class HostMember {
             downloadDirectory: AgentFileLoads.defaultDownloadDirectory.appending(path: hostID, directoryHint: .isDirectory))
         youShouldKnow = YouShouldKnowModel(
             host: capabilities.youShouldKnow.value ?? UnavailableYouShouldKnow(), hostID: hostID, consent: capabilities.consent)
-        hostTheme = HostThemeModel(
-            host: capabilities.hostTheme.value ?? UnavailableHostTheme(), hostID: hostID, consent: capabilities.consent)
+        // 連上這台主機(建立成員)時背景清除舊版 app 留下的主題參考檔(#1347;唯讀裝置不動,失敗靜默)。
+        if let cleaner = capabilities.themeReferenceCleaner.value {
+            Task { await HostThemeReferenceCleanup.run(host: cleaner, isReadOnly: { [state] in state.readOnly.isReadOnly }) }
+        }
     }
 }
