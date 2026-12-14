@@ -76,8 +76,10 @@ struct ConnectionMethodsPage: View {
             if rows.count >= 2 { failoverSection }
         }
         .appGroupedList()
+        #if os(iOS)
         // 2 組以上:排序圖示常駐(編輯模式恆開,沒有刪除鈕——移除走明細選單或長按選單)。
         .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))
+        #endif
         .sheet(item: $sheet) { item in editorSheet(item) }
         .sheet(item: $relaySwitch) { model in
             NavigationStack {
@@ -248,7 +250,11 @@ struct ConnectionMethodsPage: View {
                 }
                 .toolbar {
                     if case .edit(let id) = item, let row = rows.first(where: { $0.id == id }), !row.isCurrent || rows.count > 1 {
+                        #if os(iOS)
                         ToolbarItem(placement: .topBarLeading) { detailMenu(for: row) }
+                        #else
+                        ToolbarItem(placement: .navigation) { detailMenu(for: row) }
+                        #endif
                     }
                 }
             }
