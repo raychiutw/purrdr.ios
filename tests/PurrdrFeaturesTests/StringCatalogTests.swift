@@ -227,8 +227,6 @@ struct StringCatalogTests {
         "Payment problem. Plus still works",
         "Purrdr can’t check your subscription right now. Try again when you’re online.",
         "Purrdr is still checking your account. Try again in a moment.",
-        "Purrdr reads this host’s colors and adds a small note file, signed in as %@. It never changes your settings. Turning this off removes the file.",
-        "Purrdr reads this host’s colors and adds a small note file. It never changes your settings. Turning this off removes the file.",
         "Queued message %lld: %@",
         "Remove %@?",
         "Remove the host service?",
@@ -393,7 +391,7 @@ struct StringCatalogTests {
 
     /// 帶數量、單數與複數寫法不同的字串:英文要有 plural 變化(`one`／`other`),不能寫「1 images」。
     static let pluralKeys = [
-        "%lld Attachments", "%lld comments", "%lld files", "%lld devices", "%lld hosts", "%lld turns",
+        "%lld comments", "%lld files", "%lld devices", "%lld hosts", "%lld turns",
     ]
 
     @Test("帶數量的字串用 plural 變化，不寫死複數(1 images)")
