@@ -259,9 +259,9 @@ struct DataUsageModelTests {
         let task = Task { await usage.run() }
 
         await sleeper.advance()
-        await UndoSendTests.until { usage.refreshCount == 1 }
+        await TestWaiting.until { usage.refreshCount == 1 }
         await sleeper.advance()
-        await UndoSendTests.until { usage.refreshCount == 2 }
+        await TestWaiting.until { usage.refreshCount == 2 }
         #expect(await sleeper.requested.allSatisfy { $0 == .seconds(2) })
         #expect(usage.refreshCount == 2)
 

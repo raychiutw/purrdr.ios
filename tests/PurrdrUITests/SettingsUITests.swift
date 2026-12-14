@@ -1,7 +1,7 @@
 import UIKit
 import XCTest
 
-/// 設定 tab 的一般設定分類子頁(#32、#246、#853):外觀、聊天與輸入(Return 送出、觸覺回饋、送出可撤回、用量顯示)、App 鎖、
+/// 設定 tab 的一般設定分類子頁(#32、#246、#853):外觀、App 鎖、
 /// 支援(評分、診斷資訊)、關於(版本、隱私權政策);會員與 Purrdr Plus 不在這裡(在帳號頁);繁體中文介面。
 final class SettingsUITests: XCTestCase {
     override func setUp() {
@@ -13,8 +13,8 @@ final class SettingsUITests: XCTestCase {
         UIPasteboard.general.items = []
     }
 
-    /// 設定的內容(#32、#246、#274、#276、#853):根頁列出一般設定分類與支援、關於,即時動態、聊天與輸入、支援、關於各一頁短頁,外觀與 App 鎖是根頁的就地控制項(#1266);
-    /// 外觀下的「自動」與送出可撤回的秒數說明、支援頁的隱私揭露是例外;主機設定與會員不在這裡。
+    /// 設定的內容(#32、#246、#274、#276、#853):根頁列出一般設定分類與支援、關於,即時動態、支援、關於各一頁短頁,外觀與 App 鎖是根頁的就地控制項(#1266);
+    /// 外觀下的「自動」、支援頁的隱私揭露是例外;主機設定與會員不在這裡。
     /// 一次啟動由上而下檢查(#372:原本四個測試各啟動一次);啟動本身就是深層連結 `purrdr://settings` 的冷啟動
     /// (沒有先啟動再開連結:冷啟動要直接切到設定 tab,#852),不進帳號頁,直接逐頁檢查。
     @MainActor
@@ -26,7 +26,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(app.switches["settings.codexLauncher"].exists, "Codex 啟動器應在主機頁")
         XCTAssertFalse(app.element("settings.member").exists, "設定不該有會員")
         XCTAssertFalse(app.element("settings.hostSync").exists, "設定不該有主機同步")
-        for page in ["liveActivity", "chatAndInput", "support", "about"] {
+        for page in ["liveActivity", "support", "about"] {
             let row = app.buttons["settings.nav.\(page)"].firstMatch
             app.scrollIntoView(row, search: .both)
             XCTAssertTrue(row.exists, "設定根頁沒有 \(page) 這一列")
@@ -42,16 +42,9 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(showAgain.isEnabled, "沒登入時「重新顯示」要停用")
         app.buttons["BackButton"].firstMatch.tap()
 
-        // 聊天與輸入:Return 送出、觸覺、送出可撤回(0–10 秒的 Stepper,說明在註腳)。
-        app.openSettingsPage("chatAndInput")
-        XCTAssertTrue(app.staticTexts["Keyboard and Haptics"].firstMatch.waitUntilExists(timeout: 5), "聊天與輸入沒有「鍵盤與觸覺」")
-        let undoSend = app.steppers["settings.undoSend"].firstMatch
-        app.scrollIntoView(undoSend, search: .down)
-        XCTAssertTrue(undoSend.exists, "聊天與輸入沒有送出可撤回")
-        for identifier in ["settings.returnSends", "settings.haptics"] {
-            let entry = app.element(identifier)
-            app.scrollIntoView(entry, search: .both)
-            XCTAssertTrue(entry.waitUntilExists(timeout: 5), "聊天與輸入沒有 \(identifier)")
+        // 聊天與輸入頁、Return 送出、觸覺、送出可撤回已拔除(#1341)。
+        for identifier in ["settings.nav.chatAndInput", "settings.returnSends", "settings.haptics", "settings.undoSend"] {
+            XCTAssertFalse(app.element(identifier).exists, "設定不該再有 \(identifier)")
         }
         XCTAssertFalse(app.element("settings.dataUsage").exists, "數據用量已移到流量 tab")
 
@@ -151,13 +144,6 @@ final class SettingsUITests: XCTestCase {
 
         // 聊天頂列:新增聊天鈕在(搜尋欄 placeholder 的繁中由 StringCatalogTests 與 `scripts/strings.sh check` 守,不必往下拉出搜尋欄)。
         XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 10), "沒有看到列表")
-        app.openSettingsPage("chatAndInput")
-        XCTAssertTrue(app.navigationBars["聊天與輸入"].waitUntilExists(timeout: 5), "聊天與輸入頁標題不是繁體中文")
-        // 「用量顯示」已搬到所有主機用量頁(#1147);聊天與輸入頁現在是鍵盤與觸覺、送出可撤回。
-        let undoSend = app.descendants(matching: .any)["settings.undoSend"].firstMatch
-        app.scrollIntoView(undoSend, search: .down)
-        XCTAssertTrue(undoSend.waitUntilExists(timeout: 5), "聊天與輸入沒有 settings.undoSend")
-        XCTAssertTrue(undoSend.label.contains("送出可撤回"), "送出可撤回沒有翻成繁體中文:\(undoSend.label)")
         app.openSettingsPage("support")
         let rate = app.buttons["為 Purrdr 評分"]
         app.scrollIntoView(rate, search: .down)

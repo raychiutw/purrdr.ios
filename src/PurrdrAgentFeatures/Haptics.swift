@@ -23,27 +23,12 @@ public final class SilentHaptics: Haptics {
     public func play(_ feedback: HapticFeedback) {}
 }
 
-/// 觸覺設定(HIG 20.7:haptic 可關閉)。
-public enum HapticSettings {
-    /// `@AppStorage` key,預設開啟。
-    public static let enabledKey = "haptics.enabled"
-
-    package static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: enabledKey) as? Bool ?? true
-    }
-}
-
 #if canImport(UIKit)
-/// 系統觸覺：選擇用 `UISelectionFeedbackGenerator`,結果用 notification haptic(HIG 20.7)。尊重設定。
+/// 系統觸覺：選擇用 `UISelectionFeedbackGenerator`,結果用 notification haptic(HIG 20.7)。固定開啟,系統層級的觸覺設定仍由 iOS 決定。
 public final class SystemHaptics: Haptics {
-    private let defaults: UserDefaults
-
-    public init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
+    public init() {}
 
     public func play(_ feedback: HapticFeedback) {
-        guard HapticSettings.isEnabled(defaults) else { return }
         switch feedback {
         case .selection:
             UISelectionFeedbackGenerator().selectionChanged()

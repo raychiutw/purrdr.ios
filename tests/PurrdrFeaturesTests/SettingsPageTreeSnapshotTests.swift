@@ -10,7 +10,7 @@ import Testing
 struct SettingsPageTreeSnapshotTests {
     /// 第 2 層:設定根頁直接推入的頁面。
     static let layer2: [String] = [
-        "about", "account", "addHost", "allUsage", "chatAndInput", "demoMode", "host", "importFailed",
+        "about", "account", "addHost", "allUsage", "demoMode", "host", "importFailed",
         "importGuide", "liveActivity", "relayImport", "relayServices", "support",
     ]
 

@@ -152,8 +152,6 @@ public final class HostsModel {
     public var operationTimings: OperationTimingSink?
     /// 成功送出幾次 prompt 後請求評分(#34);`nil` 時不請求。所有主機、所有聊天共用一份計數。
     public var reviewPrompt: ReviewPrompt?
-    /// 送出可撤回的秒數(#300),每次送出時讀;預設讀本機偏好(設定頁改的那一個)。
-    @ObservationIgnored public var undoSendSeconds: @MainActor () -> Int = { UndoSendSettings.seconds(in: .standard) }
 
     /// 主機名冊(#759):已存主機的清單、名稱、圖示與 Agent 設定;成員直接向它查。
     let roster: HostRoster
@@ -350,7 +348,6 @@ public final class HostsModel {
             trafficMeter: { [weak self] in self?.trafficMeter },
             operationTimings: { [weak self] in self?.operationTimings },
             diagnosticEvents: { [weak self] in self?.diagnosticEvents ?? .discarding },
-            undoSendSeconds: { [weak self] in self?.undoSendSeconds() ?? 0 },
             publicModelCatalog: publicModelCatalog,
             reviewPrompt: { [weak self] in self?.reviewPrompt },
             skeletonRowCounts: skeletonRowCounts,

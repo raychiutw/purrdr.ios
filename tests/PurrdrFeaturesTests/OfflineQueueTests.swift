@@ -355,30 +355,6 @@ struct OfflineQueueTests {
         #expect(queue.entries.first?.workspaceID == "w1")
     }
 
-    @Test("聊天：倒數期間斷線，倒數結束時才判斷:排進佇列、不送主機;倒數期間恢復連線則照送")
-    func reachabilityIsDecidedWhenCountdownEnds() async throws {
-        let queue = Self.queue()
-        let countdown = UndoSendCountdown(seconds: { 5 })
-        let setup = try await ConversationSendTests.opened { client, transcripts, drafts in
-            ConversationModel(
-                client: client, transcripts: transcripts, paneID: ConversationSendTests.paneID,
-                knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
-                clock: TestClock().clock, drafts: drafts, sendStages: SendStages(undo: countdown, offlineQueue: OfflineQueueStep(queue: queue)),
-                sleep: RecordingSleeper().sleep)
-        }
-        setup.model.draft = "倒數中斷線"
-        let sending = Task { await setup.model.send() }
-        await UndoSendTests.until { countdown.pending != nil }
-        #expect(!setup.model.isOffline)
-
-        await Self.goOffline(setup)
-        countdown.sendNow()
-        await sending.value
-
-        #expect(setup.model.queuedPrompts.map(\.text) == ["倒數中斷線"])
-        #expect(await ConversationSendTests.promptRequests(setup).isEmpty)
-    }
-
     @Test("聊天：重連後讀到的 Agent 列表交給佇列補送")
     func reconnectedPollDeliversQueue() async throws {
         let deliveries = Deliveries()

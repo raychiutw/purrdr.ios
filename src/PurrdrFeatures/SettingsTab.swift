@@ -298,8 +298,6 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .chatAndInput:
-                ChatAndInputSettingsPage(model: settings.model)
             case .relayServices:
                 // 中繼服務與登入無關(purrdr.host#329):沒登入也能部署、更新、移除。
                 if let binding = member.relayBinding {
@@ -547,7 +545,6 @@ private struct GeneralCategoryLabel: View {
     var body: some View {
         switch category {
         case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
-        case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
         case .relayServices: Label("Relay Services", systemImage: category.systemImage)
         case .demoMode: Label("Demo Mode", systemImage: category.systemImage)
         }

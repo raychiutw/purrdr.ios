@@ -137,10 +137,6 @@ public struct ConversationView: View {
             if position == 1, let sendWhenDone = model.sendWhenDone {
                 SendWhenDoneQueueView(conversation: model, model: sendWhenDone)
             }
-        case .undoCountdown:
-            if let undoSend = model.undoSend, let pending = undoSend.pending {
-                PendingSendBubbleView(pending: pending, imageCount: model.attachments.count, undo: undoSend.undo, sendNow: undoSend.sendNow)
-            }
         }
     }
 
@@ -270,7 +266,7 @@ public struct ConversationView: View {
                 })
             }
         case .pending(let item):
-            // 待送項目(#347):離線排隊、做完再送、撤回倒數統一從 `pendingItems` 讀，接在最後一則訊息後面。
+            // 待送項目(#347):離線排隊、做完再送統一從 `pendingItems` 讀，接在最後一則訊息後面。
             pendingRow(item)
         case .notice(let shown):
             ErrorLabel(shown.text, area: "ConversationView", error: shown.descriptor)

@@ -152,7 +152,6 @@ enum ProductionEnvironment {
                 guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }
                 AppStore.requestReview(in: scene)
             },
-            undoSendSeconds: nil,
             hostSyncStore: UserDefaultsHostSyncStore(partition: partition),
             hitchLog: hitchLog,
             diagnosticEvents: diagnosticEvents,

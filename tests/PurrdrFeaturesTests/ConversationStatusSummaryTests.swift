@@ -6,7 +6,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 聊天狀態摘要與待送項目(#347,spec #336):頂列、工作中膠囊、狀態 sheet、目前橫幅都從同一份摘要讀;
-/// 撤回倒數、離線佇列、做完再送統一成待送項目。每種資訊只出現在摘要的一處。
+/// 離線佇列、做完再送統一成待送項目。每種資訊只出現在摘要的一處。
 @MainActor
 @Suite("聊天狀態摘要")
 struct ConversationStatusSummaryTests {
@@ -172,26 +172,24 @@ struct ConversationStatusSummaryTests {
 
     // MARK: 待送項目
 
-    @Test("待送項目：撤回倒數、離線排隊、做完再送統一成一份清單，順序是排隊、做完再送、倒數")
+    @Test("待送項目：離線排隊、做完再送統一成一份清單，順序是排隊、做完再送")
     func pendingItemsUnify() {
         let queued = QueuedPrompt(text: "排隊的", paneID: "w1:p6", workspaceID: "w1", sessionID: "s-1", createdAt: Self.since)
         let failed = QueuedPrompt(text: "沒送出的", paneID: "w1:p6", workspaceID: "w1", sessionID: "s-1", createdAt: Self.since, problem: .expired)
         let done = [SendWhenDoneItem(id: "a", text: "先做完", expectedSession: "s-1"), SendWhenDoneItem(id: "b", text: "再做", expectedSession: "s-1")]
-        let undo = UndoSendCountdown.Pending(text: "倒數的", remainingSeconds: 3)
 
-        let items = PendingItem.items(queued: [queued, failed], sendWhenDone: done, undo: undo)
+        let items = PendingItem.items(queued: [queued, failed], sendWhenDone: done)
 
-        #expect(items.map(\.text) == ["排隊的", "沒送出的", "先做完", "再做", "倒數的"])
+        #expect(items.map(\.text) == ["排隊的", "沒送出的", "先做完", "再做"])
         #expect(items.map(\.kind) == [
             .offlineQueued, .offlineProblem(.expired), .sendWhenDone(position: 1), .sendWhenDone(position: 2),
-            .undoCountdown(remainingSeconds: 3),
         ])
-        #expect(Set(items.map(\.id)).count == 5)
+        #expect(Set(items.map(\.id)).count == 4)
     }
 
     @Test("沒有任何待送：清單是空的")
     func noPendingItems() {
-        #expect(PendingItem.items(queued: [], sendWhenDone: [], undo: nil).isEmpty)
+        #expect(PendingItem.items(queued: [], sendWhenDone: []).isEmpty)
     }
 
     // MARK: 經 model

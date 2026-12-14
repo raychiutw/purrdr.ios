@@ -22,7 +22,6 @@ struct HostMemberEnvironment {
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
     /// 診斷事件的入口(讀對話失敗、作答結果;Console 與操作記錄)。
     var diagnosticEvents: @MainActor () -> DiagnosticEvents = { .discarding }
-    var undoSendSeconds: @MainActor () -> Int = { 0 }
     var publicModelCatalog: (any PublicModelCatalogFetching)?
     var reviewPrompt: @MainActor () -> ReviewPrompt? = { nil }
     var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
