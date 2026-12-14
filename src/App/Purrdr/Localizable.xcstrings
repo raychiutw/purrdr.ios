@@ -24973,13 +24973,13 @@
         }
       }
     },
-    "Purrdr uses the one marked In Use. Drag to set the order. Swipe right on a row to use it." : {
+    "Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to use or remove it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會用標示「使用中」的那一組。拖拉可以調整順序，在某一列向右滑就改用它。"
+            "value" : "Purrdr 會用標示「使用中」的那一組。拖拉右側圖示可以調整順序，點開某一列可以改用或移除它。"
           }
         }
       }
