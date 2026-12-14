@@ -35,11 +35,45 @@ extension EnvironmentValues {
     @Entry public var pairingCodeScanSource: PairingCodeScanSource = .camera
 }
 
+/// 掃描畫面的備案動作(#1352):由呼叫端依流程有沒有手動輸入決定,文字與辨識碼集中在這裡。
+enum PairingScanFallback: Sendable, Equatable {
+    /// 有手動輸入配對碼的流程(HTTPS、SSH):回到手動輸入。
+    case manualEntry
+    /// 沒有手動輸入的流程(中繼模式):只提供關閉。
+    case close
+
+    var offersManualEntry: Bool { self == .manualEntry }
+
+    var deniedDescription: LocalizedStringKey {
+        switch self {
+        case .manualEntry:
+            "Allow camera access for Purrdr in Settings to scan the pairing QR code, or enter the address and pairing code yourself."
+        case .close:
+            "Allow camera access for Purrdr in Settings to scan the pairing QR code."
+        }
+    }
+
+    var buttonTitle: LocalizedStringKey {
+        switch self {
+        case .manualEntry: "Enter Manually"
+        case .close: "Close"
+        }
+    }
+
+    var buttonIdentifier: String {
+        switch self {
+        case .manualEntry: "scanner.manual"
+        case .close: "scanner.dismiss"
+        }
+    }
+}
+
 /// 全螢幕掃描配對 QR code(VisionKit 資料掃描器，只認 QR code):對準框、手電筒、取消、改手動輸入。
 ///
 /// `onScan` 回 `true` 表示採用(是配對連結),這時震動回饋並關閉;否則繼續掃。
 struct PairingCodeScannerView: View {
     let source: PairingCodeScanSource
+    var fallback: PairingScanFallback = .manualEntry
     let onScan: (String) -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var permission: CameraPermission = .checking
@@ -87,9 +121,11 @@ struct PairingCodeScannerView: View {
                         .secondaryInlineButton()
                         .accessibilityIdentifier("scanner.torch")
                     }
-                    Button("Enter Manually") { dismiss() }
-                        .secondaryInlineButton()
-                        .accessibilityIdentifier("scanner.manual")
+                    if fallback.offersManualEntry {
+                        Button(fallback.buttonTitle) { dismiss() }
+                            .secondaryInlineButton()
+                            .accessibilityIdentifier(fallback.buttonIdentifier)
+                    }
                 }
                 .padding(.bottom)
             }
@@ -101,15 +137,15 @@ struct PairingCodeScannerView: View {
         ContentUnavailableView {
             Label("Camera Access Is Off", systemImage: "camera.fill")
         } description: {
-            Text("Allow camera access for Purrdr in Settings to scan the pairing QR code, or enter the address and pairing code yourself.")
+            Text(fallback.deniedDescription)
         } actions: {
             #if os(iOS)
             if let settings = URL(string: UIApplication.openSettingsURLString) {
                 Link("Open Settings", destination: settings)
             }
             #endif
-            Button("Enter Manually") { dismiss() }
-                .accessibilityIdentifier("scanner.manual")
+            Button(fallback.buttonTitle) { dismiss() }
+                .accessibilityIdentifier(fallback.buttonIdentifier)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("scanner.denied")

@@ -116,12 +116,10 @@ struct RelaySetupView: View {
                     .primaryInlineButton()
                     .accessibilityIdentifier("relaySetup.next")
                 Button("Choose Another Relay") { model.backToServices() }
-                    .secondaryInlineButton()
+                    .barSecondaryButton()
                     .accessibilityIdentifier("relaySetup.back")
             }
-            .padding(14)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
+            .bottomActionBar()
         }
         .navigationTitle("Relay Mode")
         #if os(iOS)
