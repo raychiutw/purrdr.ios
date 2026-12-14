@@ -6925,6 +6925,17 @@
         }
       }
     },
+    "Demo Mode · End Demo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo 模式 · 結束 Demo"
+          }
+        }
+      }
+    },
     "Denied, but your note didn’t reach the agent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7438,17 +7449,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End"
-          }
-        }
-      }
-    },
-    "End Demo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "結束 Demo"
           }
         }
       }

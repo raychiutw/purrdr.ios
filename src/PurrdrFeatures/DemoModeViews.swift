@@ -69,31 +69,17 @@ enum DemoModeText {
 struct DemoExitAccessory: View {
     let ask: () -> Void
 
-    private var title: some View {
-        Text("Demo Mode")
+    private var label: some View {
+        Text("Demo Mode · End Demo")
             .fontWeight(.semibold)
-    }
-
-    private var endLabel: some View {
-        Text("End Demo")
-            .foregroundStyle(.destructiveText)
+            .foregroundStyle(.primary)
     }
 
     var body: some View {
         Button(action: ask) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    title
-                    Text(verbatim: "·")
-                        .foregroundStyle(.secondaryText)
-                    endLabel
-                }
-                .lineLimit(1)
-                VStack(spacing: 2) {
-                    title
-                    endLabel
-                }
-                .multilineTextAlignment(.center)
+                label.lineLimit(1)
+                label.multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .contentShape(.rect)

@@ -66,7 +66,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(contentSize: size)
             _ = openChat("w2:p1", in: app)
-            XCTAssertTrue(app.element("prompt.card").waitUntilExists(timeout: 15))
+            XCTAssertTrue(app.element("approval.card").waitUntilExists(timeout: 15))
             try audit(app, "對話(需要你、subagent)", contentSize: size)
             app.terminate()
         }
@@ -265,6 +265,10 @@ final class AccessibilityAuditUITests: XCTestCase {
             let app = XCUIApplication.launchAuditing(contentSize: size)
             openMenu("menu.newChat", in: app)
             XCTAssertTrue(app.element("newChat.page").waitUntilExists(timeout: 10))
+            // 表單比畫面長:停在最上面時下半列落在底部玻璃(Demo 膠囊與 home indicator)底下,audit 量到被模糊的底色。捲到底再稽核,內容都在玻璃上方。
+            if size == nil {
+                for _ in 0..<3 { app.element("newChat.page").swipeUp(velocity: .fast) }
+            }
             try audit(app, "新增對話", contentSize: size)
             app.terminate()
         }

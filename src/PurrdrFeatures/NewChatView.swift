@@ -104,6 +104,7 @@ public struct NewChatView: View {
                                 .accessibilityIdentifier("newChat.updateHostServiceHint")
                         } else {
                             Text("Type the folder’s location on the host.")
+                                .foregroundStyle(.secondaryText)
                                 .accessibilityIdentifier("newChat.fullPathHint")
                         }
                     }
@@ -133,8 +134,10 @@ public struct NewChatView: View {
                 } footer: {
                     if model.selectedWorkspace == nil {
                         Text("Leave these empty to use the folder’s name.")
+                            .foregroundStyle(.secondaryText)
                     } else {
                         Text("Leave this empty to use the default name.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
 

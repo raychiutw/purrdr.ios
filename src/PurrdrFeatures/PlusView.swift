@@ -69,6 +69,14 @@ public struct PlusView: View {
             legalSection
         }
         .appSheetList()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsPinnedSubscribe {
+                subscribeButton
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .disabled(model.isWorking)
+            }
+        }
         .accessibilityIdentifier("plus.list")
         .disabled(model.isWorking)
         .navigationTitle("Purrdr Plus")
@@ -206,11 +214,6 @@ public struct PlusView: View {
                 }
             } header: {
                 Text("Plan")
-            }
-            Section {
-                subscribeButton
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
             } footer: { // help:exempt (b) 訂閱條款就地揭露(App Store 3.1.2)
                 if let plan = selectedPlan {
                     Text(plan.disclosure)
@@ -220,6 +223,11 @@ public struct PlusView: View {
                 }
             }
         }
+    }
+
+    private var showsPinnedSubscribe: Bool {
+        guard case .available = model.storefront else { return false }
+        return model.subscription?.isActive != true && !model.isPlusProvisional
     }
 
     private var subscribeButton: some View {
