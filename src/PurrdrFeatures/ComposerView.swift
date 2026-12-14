@@ -1071,7 +1071,7 @@ final class KeyHandlingTextView: UITextView {
         didSet { if oldValue != inlineSlashNames { highlightSlashToken() } }
     }
 
-    /// 開頭的 skill／slash 指令與訊息中間在清單裡的指令用主色(`tintColor`,跟著 SwiftUI 的 tint 與主機主題;#329、#469),其餘是主要文字色。組字中不動(改屬性會打斷組字)。
+    /// 開頭的 skill／slash 指令與訊息中間在清單裡的指令用主色(`tintColor`,跟著 SwiftUI 的 tint;#329、#469),其餘是主要文字色。組字中不動(改屬性會打斷組字)。
     func highlightSlashToken(force: Bool = false) {
         guard markedTextRange == nil else { return }
         let storage = textStorage
@@ -1103,7 +1103,7 @@ final class KeyHandlingTextView: UITextView {
         return result
     }
 
-    /// 繼承來的主色(跟著 SwiftUI 的 tint 與主機主題):指令著色用它。
+    /// 繼承來的主色(跟著 SwiftUI 的 tint):指令著色用它。
     private var accentTint: UIColor { super.tintColor }
 
     /// 輸入元件的 tint 是系統文字色(#647):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。

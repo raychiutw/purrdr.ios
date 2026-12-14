@@ -10,7 +10,7 @@ extension View {
         buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill)
     }
 
-    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
+    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色。
     /// 內容區改用 `primaryInlineButton()`(`InlineButtonGuardTests`)。
     func filledProminentButtonStyle() -> some View {
         modifier(FilledProminentModifier())
@@ -69,13 +69,6 @@ struct ProminentFillStyle: ShapeStyle {
 struct OnProminentFillStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
         .onAccent
-    }
-}
-
-extension View {
-    /// 承載字的填色(徽章)與它上面的字色:`prominentFill` 底、`onProminentFill` 字。
-    func hostFill<S: Shape>(in shape: S) -> some View {
-        foregroundStyle(.onProminentFill).background(.prominentFill, in: shape)
     }
 }
 

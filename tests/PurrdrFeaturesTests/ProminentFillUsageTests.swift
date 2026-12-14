@@ -16,6 +16,6 @@ struct ProminentFillUsageTests {
         let files = SourceScan.files(.features)
         #expect(files.count > 10, "找不到 src/PurrdrFeatures 的原始碼")
         let violations = SourceScan.find(Self.forbiddenPatterns, in: files, excluding: [Self.prominentStyleFile])
-        #expect(violations.isEmpty, "改用 .prominentFill／.onProminentFill／.hostFill／.filledProminent:\n\(SourceScan.report(violations))")
+        #expect(violations.isEmpty, "改用 .prominentFill／.onProminentFill／.filledProminent:\n\(SourceScan.report(violations))")
     }
 }

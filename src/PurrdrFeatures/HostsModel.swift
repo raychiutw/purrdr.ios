@@ -1668,6 +1668,7 @@ public final class HostsModel {
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
         member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
+        member.list.updates.onConnected = { [weak member] in member?.connectionEstablished() }
         attachRelayDiagnostics(to: member, host: host)
         attachFailover(to: member, host: host)
         return member

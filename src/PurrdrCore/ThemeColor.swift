@@ -26,17 +26,15 @@ public struct ThemeColor: Hashable, Sendable, CustomStringConvertible {
     /// WCAG 2 相對亮度。
     var luminance: Double {
         func channel(_ value: UInt8) -> Double {
-            let c = Double(value) / 255
-            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+            let normalized = Double(value) / 255
+            return normalized <= 0.04045 ? normalized / 12.92 : pow((normalized + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
     }
 
     /// WCAG 2 對比(1～21)。
     public func contrastRatio(with other: ThemeColor) -> Double {
-        let (a, b) = (luminance, other.luminance)
-        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        let (ownLuminance, otherLuminance) = (luminance, other.luminance)
+        return (max(ownLuminance, otherLuminance) + 0.05) / (min(ownLuminance, otherLuminance) + 0.05)
     }
-
-    static let white = ThemeColor(red: 255, green: 255, blue: 255)
 }

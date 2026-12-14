@@ -36,6 +36,16 @@ struct HostThemeReferenceCleanupTests {
         #expect(host.removeCount == 0)
     }
 
+    @Test("讀不到是否唯讀：不查也不送")
+    func skipsWhenReadOnlyUnknown() async {
+        let host = FakeThemeReferenceHost(installed: true)
+
+        await HostThemeReferenceCleanup.run(host: host, isReadOnly: { throw HostServiceError.unexpectedResponse })
+
+        #expect(host.statusCount == 0)
+        #expect(host.removeCount == 0)
+    }
+
     @Test("查狀態失敗：靜默略過，不送 remove")
     func swallowsStatusFailure() async {
         let host = FakeThemeReferenceHost(installed: true, statusError: HostServiceError.unexpectedResponse)

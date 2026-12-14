@@ -3,7 +3,7 @@ import PurrdrCore
 import SwiftUI
 
 // 第一階 tab 的頂列(#499、#615、spec #612):全部是系統原生——大標題、右側 `ToolbarItemGroup` 膠囊、
-// `searchable`。帳號不在頂列(搬進設定 tab,#852)。邏輯在 `TopBarModel.swift`。顏色一律系統單色(`.primary`),不吃外層 tint、也不吃主機主題。
+// `searchable`。帳號不在頂列(搬進設定 tab,#852)。邏輯在 `TopBarModel.swift`。顏色一律系統單色(`.primary`),不吃外層 tint。
 
 /// 檔案 tab 的頂列動作(#500):由 `TopNavigationView` 提供,畫面本身不知道有哪些 sheet。
 package struct TabTopBarActions {

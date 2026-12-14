@@ -61,7 +61,7 @@ struct InputTintUsageTests {
         #expect(Self.isReadOnly(reader.body), "聊天訊息文字元件應該不可編輯")
         let override = try #require(reader.body.matches("override var tintColor").first, "聊天訊息文字元件要覆寫 tintColor")
         let window = SourceSlice(file: file.name, tokens: Array(reader.body.tokens[override.range.lowerBound...].prefix(24)))
-        #expect(window.contains("get { UIColor.appAccent }"), "tint 要用 app 主色，不跟主機主題、不用系統文字色")
+        #expect(window.contains("get { UIColor.appAccent }"), "tint 要用 app 主色，不用系統文字色")
         #expect(!reader.body.contains("linkTextAttributes"), "連結色跟著 tint,不另設")
     }
 
