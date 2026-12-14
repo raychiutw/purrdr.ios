@@ -1,12 +1,12 @@
 #if os(macOS)
 import Foundation
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Synchronization
 import Testing
 
-/// 主機連線建立後在背景清除舊版 app 留下的主題參考檔(#1347):已安裝才移除、唯讀裝置不動、失敗不影響連線。
+/// 每次主機連線建立後在背景清除舊版 app 留下的主題參考檔(#1347):已安裝才移除、唯讀裝置不動、失敗不影響連線、重新連線再試。
 @MainActor
 @Suite("主題參考檔:連線建立後背景清除")
 struct HostThemeReferenceCleanupWiringTests {
@@ -14,63 +14,102 @@ struct HostThemeReferenceCleanupWiringTests {
     static let studio = HostConfiguration(
         name: "Studio", endpoint: SSHEndpoint(host: "studio", username: "demo"), operatingSystem: .macOS, hostKeyPin: pin)
 
-    private func makeModel(connection: CleaningHostConnection) -> HostsModel {
+    private func makeMember(connection: CleaningHostConnection) -> HostMember {
         let bridges = BridgesByAddress(["studio": connection])
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), makeChannel: bridges.make)
         model.load()
-        return model
+        return model.member(for: .host(Self.studio.id))
     }
 
-    @Test("參考檔已安裝：連線建立後背景送 remove")
-    func removesInstalledReferenceInBackground() async throws {
+    /// 讓主機更新來源讀到一份快照(連線建立),等這次連線觸發的清除跑完。
+    private func connect(_ member: HostMember, through connection: CleaningHostConnection) async {
+        await connection.fake.stub(.snapshot, HostSnapshot(version: "0.9.5", agents: []))
+        await member.list.updates.load()
+        await member.themeReferenceCleanup?.value
+    }
+
+    @Test("參考檔已安裝：連線建立後送 remove")
+    func removesInstalledReferenceAfterConnecting() async {
         let connection = CleaningHostConnection(installed: true)
-        let model = makeModel(connection: connection)
+        let member = makeMember(connection: connection)
 
-        _ = model.member(for: .host(Self.studio.id))
+        await connect(member, through: connection)
 
-        try await waitUntil { connection.removeCount >= 1 }
+        #expect(connection.statusCount == 1)
+        #expect(connection.removeCount == 1)
+    }
+
+    @Test("還沒連線:不查也不送")
+    func doesNothingBeforeConnecting() async {
+        let connection = CleaningHostConnection(installed: true)
+        let member = makeMember(connection: connection)
+
+        #expect(member.themeReferenceCleanup == nil)
+        #expect(connection.statusCount == 0)
+        #expect(connection.removeCount == 0)
     }
 
     @Test("參考檔沒安裝：只查狀態，不送 remove")
-    func doesNotWriteWhenNotInstalled() async throws {
+    func doesNotRemoveWhenNotInstalled() async {
         let connection = CleaningHostConnection(installed: false)
-        let model = makeModel(connection: connection)
+        let member = makeMember(connection: connection)
 
-        _ = model.member(for: .host(Self.studio.id))
+        await connect(member, through: connection)
 
-        try await waitUntil { connection.statusCount >= 1 }
+        #expect(connection.statusCount == 1)
         #expect(connection.removeCount == 0)
     }
 
-    @Test("唯讀裝置：不查也不送")
-    func skipsReadOnlyDevice() async throws {
+    @Test("連線回報唯讀裝置：不查也不送，並記下唯讀")
+    func skipsReadOnlyDeviceReportedByConnection() async {
         let connection = CleaningHostConnection(installed: true)
-        let model = makeModel(connection: connection)
-        model.member(for: .host(Self.studio.id)).state.readOnly.replace(isReadOnly: true)
+        await connection.fake.setReadOnlyDevice(true)
+        let member = makeMember(connection: connection)
 
-        for _ in 0..<100 { await Task.yield() }
+        await connect(member, through: connection)
 
+        #expect(connection.statusCount == 0)
         #expect(connection.removeCount == 0)
+        #expect(member.state.readOnly.isReadOnly)
     }
 
-    @Test("清除失敗：連線照常建立")
-    func failureDoesNotBreakConnection() async throws {
+    @Test("清除失敗：連線仍是已連線")
+    func failureKeepsConnectionLoaded() async {
         let connection = CleaningHostConnection(installed: true, failing: true)
-        let model = makeModel(connection: connection)
+        let member = makeMember(connection: connection)
 
-        _ = model.member(for: .host(Self.studio.id))
+        await connect(member, through: connection)
 
-        try await waitUntil { connection.statusCount >= 1 }
+        #expect(connection.statusCount == 1)
         #expect(connection.removeCount == 0)
+        #expect(member.list.updates.phase == .loaded)
+    }
+
+    @Test("重新連線：再清除一次;已連線期間的快照不重複清除")
+    func retriesOnReconnect() async {
+        let connection = CleaningHostConnection(installed: true)
+        let member = makeMember(connection: connection)
+
+        await connect(member, through: connection)
+        await connect(member, through: connection)
+        #expect(connection.statusCount == 1)
+
+        await connection.fake.stub(.snapshot, failure: HostServiceError.unreachable)
+        await member.list.updates.load()
+        await connect(member, through: connection)
+
+        #expect(connection.statusCount == 2)
+        #expect(connection.removeCount == 2)
     }
 }
 
-/// 主機服務連線的替身:主題參考檔的狀態與移除可以計數、注入失敗(其餘操作一律立刻失敗(unreachable))。
+/// 主機服務連線的替身:快照與唯讀由 `fake` 控制，主題參考檔的狀態與移除可以計數、注入失敗。
 private final class CleaningHostConnection: ForwardingHostConnection, HostThemeReferenceClearing {
-    let base: any HostConnection = InMemoryHostService.unreachable().connection()
+    let fake = FakeHostConnection()
+    var base: any HostConnection { fake }
     private let installed: Bool
     private let failing: Bool
     private let counts = Mutex<(status: Int, remove: Int)>((0, 0))
