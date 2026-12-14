@@ -2194,17 +2194,6 @@
         }
       }
     },
-    "A code typed by hand can’t be used with Relay Mode." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "手動輸入的配對碼無法用在中繼模式。"
-          }
-        }
-      }
-    },
     "A Codex launcher that Purrdr didn’t add is already on this host, so Purrdr left it unchanged." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14096,17 +14085,6 @@
         }
       }
     },
-    "Relay Mode needs the QR code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式需要掃描 QR code"
-          }
-        }
-      }
-    },
     "Relay Mode needs to be set up again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20915,17 +20893,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在關閉通知…"
-          }
-        }
-      }
-    },
-    "Type a Code Instead" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改為輸入配對碼"
           }
         }
       }
