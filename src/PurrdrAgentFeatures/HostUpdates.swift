@@ -168,6 +168,9 @@ public final class HostUpdates {
     /// 每讀到一份快照就同步呼叫(離線佇列重連後補送,#301)。
     @ObservationIgnored public var onSnapshot: (@MainActor (HostSnapshot) -> Void)?
 
+    /// 每次連線建立(從連線中或失敗轉為已連線)呼叫一次;已連線期間的快照不呼叫(#1347)。
+    @ObservationIgnored public var onConnected: (@MainActor () -> Void)?
+
     private let client: HerdrClient
     private let sleep: Sleep
     /// 訂閱期間定期重讀快照的計時(#810);與退避的 `sleep` 分開，測試才能各自控制。
@@ -378,12 +381,14 @@ public final class HostUpdates {
         if snapshot != fresh { snapshot = fresh }
         isRestarting = false
         lastFailure = nil
-        if phase != .loaded { phase = .loaded }
+        let isNewConnection = phase != .loaded
+        if isNewConnection { phase = .loaded }
         failoverObserver?(.connected)
         lastLoadedAt = now()
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
         for reader in snapshotReaders.values { reader.yield(namedPanes) }
         onSnapshot?(fresh)
+        if isNewConnection { onConnected?() }
     }
 
     private static func isLayoutUpdated(_ event: HerdrEvent) -> Bool {

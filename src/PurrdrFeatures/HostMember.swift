@@ -156,9 +156,22 @@ package final class HostMember {
             downloadDirectory: AgentFileLoads.defaultDownloadDirectory.appending(path: hostID, directoryHint: .isDirectory))
         youShouldKnow = YouShouldKnowModel(
             host: capabilities.youShouldKnow.value ?? UnavailableYouShouldKnow(), hostID: hostID, consent: capabilities.consent)
-        // 連上這台主機(建立成員)時背景清除舊版 app 留下的主題參考檔(#1347;唯讀裝置不動,失敗靜默)。
-        if let cleaner = capabilities.themeReferenceCleaner.value {
-            Task { await HostThemeReferenceCleanup.run(host: cleaner, isReadOnly: { [state] in state.readOnly.isReadOnly }) }
+    }
+
+    /// 最近一次連線建立後的主題參考檔清除(#1347)。
+    private(set) var themeReferenceCleanup: Task<Void, Never>?
+
+    /// 每次連線建立後呼叫:背景清除舊版 app 留下的主題參考檔;唯讀以這次連線讀到的為準並記下。
+    func connectionEstablished() {
+        guard let cleaner = capabilities.themeReferenceCleaner.value else { return }
+        let herdrClient = self.client
+        let hostState = self.state
+        themeReferenceCleanup = Task {
+            await HostThemeReferenceCleanup.run(host: cleaner, isReadOnly: {
+                let isReadOnly = try await herdrClient.isReadOnlyDevice()
+                hostState.readOnly.replace(isReadOnly: isReadOnly)
+                return isReadOnly
+            })
         }
     }
 }
