@@ -145,8 +145,7 @@ public final class RelayUsageLog: Sendable {
 
     private func persist(_ days: [RelayUsageDay]) {
         let store = store
-        let saveLock = saveLock
-        scheduler { saveLock.withLock { store.save(days) } }
+        scheduler { [self] in saveLock.withLock { _ in store.save(days) } }
     }
 
     static func cutoffDate(now: Date) -> String {
