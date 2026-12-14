@@ -14,6 +14,8 @@ struct ConnectionFailureView: View {
     /// 區分兩個畫面的識別碼前綴(`guide`、`hostEditor`)。
     let idPrefix: String
 
+    @State private var showsDetails = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ErrorLabel(diagnosis?.headline ?? message.text, area: area, error: message.descriptor)
@@ -31,16 +33,33 @@ struct ConnectionFailureView: View {
                 }
             }
             if let details {
-                DisclosureGroup {
+                // 不用 DisclosureGroup:這個畫面常被放進外層的 DisclosureGroup(主機狀態卡的「查看原因」),
+                // 巢狀時內層點不開(實機與 UI 測試都重現),所以用明確的狀態與按鈕。
+                Button {
+                    withAnimation { showsDetails.toggle() }
+                } label: {
+                    HStack {
+                        Text("Details")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .rotationEffect(.degrees(showsDetails ? 90 : 0))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)  // listAction:exempt 展開列,沿用內文色
+                .accessibilityIdentifier("\(idPrefix).detailsToggle")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityValue(showsDetails ? Text("Expanded") : Text("Collapsed"))
+                .font(.footnote)
+                if showsDetails {
                     Text(verbatim: details)
                         .font(.purrdr(.command))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("\(idPrefix).details")
-                } label: {
-                    Text("Details").accessibilityIdentifier("\(idPrefix).detailsToggle")
                 }
-                .font(.footnote)
             }
         }
     }
