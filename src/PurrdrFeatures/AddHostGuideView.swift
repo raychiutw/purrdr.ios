@@ -699,6 +699,11 @@ struct AddHostGuideView: View {
                         .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("guide.notifications")
+                    Text("Turn this on to get a notification on this phone when an Agent needs your reply or finishes. Afterwards, open this host in Settings and tap “Send Test Notification” to check it works.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("guide.notifications.hint")
                 }
             case .signIn?:
                 Button {

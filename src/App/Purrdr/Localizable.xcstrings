@@ -23162,6 +23162,17 @@
         }
       }
     },
+    "Turn this on to get a notification on this phone when an Agent needs your reply or finishes. Afterwards, open this host in Settings and tap “Send Test Notification” to check it works." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開後，Agent 需要你回覆或做完時，這支手機會收到通知。之後可以到「設定」開啟這台主機，點「傳送測試通知」確認有收到。"
+          }
+        }
+      }
+    },
     "Turn this on to see and manage the files on this host from this device." : {
       "extractionState" : "manual",
       "localizations" : {

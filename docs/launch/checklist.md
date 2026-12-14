@@ -79,6 +79,7 @@ build 號:同一個 App Store Connect app,build 號全域遞增(同一個版本�
 | 2C.4 | 第一次 Beta 上傳:合併 master 後看 Actions「TestFlight(beta build)」:`-scheme "Purrdr Beta" -configuration Beta` 的 archive 能成功、擴充檔名、核對 bundle id 與 URL scheme、匯出的 entitlements(三個 target 的 Beta App Group)、`wait-for-testflight.rb` 以 Beta bundle id 找得到 Beta App。失敗訊息會指出缺哪一項 | 使用者 | ⬜ |
 | 2C.5 | 真機同時安裝 Purrdr 與 Purrdr Beta:桌面圖示看得出差異(Beta 有左上橘色 BETA 緞帶;確認 tinted、深色外觀與圓角遮罩下緞帶清楚)、顯示名稱 Purrdr Beta | 使用者 | ⬜ |
 | 2C.6 | Beta 實測一輪(stage):登入、重新配對一台主機、聊天送出、推播(含通知擴充與小工具、鎖定畫面分組)、深層連結 `purrdr-beta://` 只開 Beta 且 `purrdr://` 仍開正式 | 使用者 | ⬜ |
+| 2C.6a | Beta 推播驗證(每次換 Stage Key 或改 stage 後台都要重做):Purrdr Beta 登入 stage → 新增或開啟一台主機 → 開啟該主機的通知 → 按「傳送測試通知」,手機要收到測試通知。收不到時依序查:(1) Stage Key 的 Primary App ID 是 Beta bundle id `com.raychiu.purrdr.beta`、(2) stage 後台已部署且接受 Beta、(3) 手機的通知權限。新增主機引導最後一頁的通知開關下方應有白話說明 | 使用者 | ⬜ |
 | 2C.7 | 發版 PR 遞增版本現在要改 `MARKETING_VERSION` 12 處(含 Beta 設定);正式 build 的 `scan-archive-for-stage.sh` 會擋含 Beta 識別的 archive;下一次正式 build 第一次實跑 entitlements 的 `$(PURRDR_APP_GROUP)` 展開步驟,要看 workflow 是否通過 | 使用者 | 每次發版 |
 
 ## 3. 後台(Cloudflare)
