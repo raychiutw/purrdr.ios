@@ -9,7 +9,7 @@ import Testing
 @MainActor
 @Suite("用量單一來源")
 struct UsageSingleSourceTests {
-    @Test("設定 > 聊天與輸入不再有已用／剩餘,SettingsModel 也不再持有它")
+    @Test("設定頁不再有已用／剩餘,SettingsModel 也不再持有它")
     func settingsNoLongerOwnsDisplay() throws {
         let page = try SourceScan.file("GeneralSettingsPages.swift")
         #expect(!page.contains("planUsageDisplay"))

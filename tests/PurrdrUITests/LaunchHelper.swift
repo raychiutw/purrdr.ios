@@ -190,7 +190,7 @@ extension XCUIApplication {
         if !button.isSelected { button.tap() }
     }
 
-    /// 設定 tab 根頁的一般設定分類或支援、關於(#853):`notifications`、`appearance`、`chatAndInput`、`appLock`、`demoMode`、`support`、`about`。
+    /// 設定 tab 根頁的一般設定分類或支援、關於(#853):`notifications`、`appearance`、`appLock`、`demoMode`、`support`、`about`。
     /// 在根頁捲到那一列(lazy 清單)再點,推入那一頁短頁。
     @MainActor
     func openSettingsPage(_ page: String, file: StaticString = #filePath, line: UInt = #line) {

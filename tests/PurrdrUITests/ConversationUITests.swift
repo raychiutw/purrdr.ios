@@ -682,37 +682,24 @@ final class ConversationUITests: XCTestCase {
         XCTAssertEqual(text.value as? String, "1\n2\n3\n4\n5\n6\n7\n8", "草稿不完整")
     }
 
-    /// 送出可撤回(#300):送出後訊息先以倒數泡泡出現，撤回把文字放回輸入框;再送一次按「立即送出」就變成回音。
+    /// 送出立即交給主機(#1341):不出現倒數泡泡，輸入框清空，訊息直接變成回音。
     @MainActor
-    func testUndoSendRestoresDraftAndSendNowDelivers() {
-        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.uiTestingUndoSend])
+    func testSendDeliversImmediatelyWithoutCountdown() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
         let text = app.element("composer.text")
         let send = app.element("composer.send")
         XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有輸入框")
         text.tap()
-        text.typeEnglish("Wait, not yet")
+        text.typeEnglish("Send right away")
         send.tap()
         app.dismissKeyboard()
 
-        let countdown = app.element("conversation.pendingSend.countdown")
-        XCTAssertTrue(countdown.waitUntilExists(timeout: 5), "沒有倒數泡泡")
-        XCTAssertTrue(countdown.label.hasPrefix("Sending in"), "倒數文字：\(countdown.label)")
-        let undo = app.element("conversation.pendingSend.undo")
-        XCTAssertHitTarget(undo)
-        undo.tap()
-        XCTAssertTrue(app.element("conversation.pendingSend").waitUntilGone(timeout: 5), "撤回後倒數泡泡應消失")
-        text.expectValue("Wait, not yet")
-        XCTAssertFalse(app.element("conversation.echo").exists, "撤回後不應有回音")
-
-        send.tap()
-        let sendNow = app.element("conversation.pendingSend.sendNow")
-        XCTAssertTrue(sendNow.waitUntilExists(timeout: 5), "沒有立即送出")
-        sendNow.tap()
         let echoOrReply = app.descendants(matching: .any).matching(NSPredicate(
             format: "label CONTAINS %@ OR (identifier == 'conversation.agent' AND label CONTAINS 'This is the demo host')",
-            "Wait, not yet")).firstMatch
-        XCTAssertTrue(echoOrReply.waitUntilExists(timeout: 5), "立即送出後沒有回音")
-        XCTAssertTrue(app.element("conversation.pendingSend").waitUntilGone(timeout: 5), "立即送出後倒數泡泡應消失")
+            "Send right away")).firstMatch
+        XCTAssertTrue(echoOrReply.waitUntilExists(timeout: 5), "送出後沒有回音")
+        XCTAssertFalse(app.element("conversation.pendingSend").exists, "送出後不該有倒數泡泡")
+        XCTAssertFalse(app.element("conversation.pendingSend.undo").exists, "送出後不該有撤回")
     }
 
     /// 軟體鍵盤出現時(#196):You should know 卡片讓位(收成一行或暫時拿掉),對話至少留 132pt、看得到訊息;

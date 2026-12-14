@@ -14,10 +14,10 @@ struct UITestingPreferencesTests {
     @Test func 重置後上一個測試留下的偏好都不見() {
         let (defaults, name) = suite()
         defer { defaults.removePersistentDomain(forName: name) }
-        defaults.set(false, forKey: ComposerSettings.returnSendsKey)
+        defaults.set(true, forKey: AppLock.enabledKey)
 
         UITestingPreferences.resetPersistedState(in: defaults, domain: name)
 
-        #expect(defaults.object(forKey: ComposerSettings.returnSendsKey) == nil)
+        #expect(defaults.object(forKey: AppLock.enabledKey) == nil)
     }
 }

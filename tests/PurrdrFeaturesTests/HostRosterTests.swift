@@ -76,7 +76,7 @@ struct HostRosterTests {
 @Suite("成員環境不回頭問清單")
 struct HostMemberEnvironmentClosureTests {
     static let appWideSettings: Set<String> = [
-        "haptics", "trafficMeter", "operationTimings", "diagnosticEvents", "undoSendSeconds", "reviewPrompt",
+        "haptics", "trafficMeter", "operationTimings", "diagnosticEvents", "reviewPrompt",
         "questionDrafts",
     ]
 

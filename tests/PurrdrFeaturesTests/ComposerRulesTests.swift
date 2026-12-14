@@ -26,28 +26,27 @@ struct ComposerRulesTests {
 
     @Test("Command-Return:可送時送出，不可送時什麼都不做")
     func commandReturnSends() {
-        #expect(ComposerKeys.actionForReturn(modifiers: .command, returnSends: false, canSend: true, isComposing: false) == .send)
-        #expect(ComposerKeys.actionForReturn(modifiers: .command, returnSends: true, canSend: false, isComposing: false) == .ignore)
+        #expect(ComposerKeys.actionForReturn(modifiers: .command, canSend: true, isComposing: false) == .send)
+        #expect(ComposerKeys.actionForReturn(modifiers: .command, canSend: false, isComposing: false) == .ignore)
     }
 
-    @Test("Shift-Return、Option-Return:在游標處換行(不論設定)")
+    @Test("Shift-Return、Option-Return:在游標處換行")
     func shiftAndOptionReturnInsertNewline() {
         for modifiers: ReturnModifiers in [.shift, .option] {
-            #expect(ComposerKeys.actionForReturn(modifiers: modifiers, returnSends: true, canSend: true, isComposing: false) == .insertNewline)
+            #expect(ComposerKeys.actionForReturn(modifiers: modifiers, canSend: true, isComposing: false) == .insertNewline)
         }
     }
 
-    @Test("Return:設定「Return 送出」開時可送就送、不可送什麼都不做(不送空、不插換行);關時換行")
-    func plainReturnFollowsSetting() {
-        #expect(ComposerKeys.actionForReturn(modifiers: [], returnSends: true, canSend: true, isComposing: false) == .send)
-        #expect(ComposerKeys.actionForReturn(modifiers: [], returnSends: true, canSend: false, isComposing: false) == .ignore)
-        #expect(ComposerKeys.actionForReturn(modifiers: [], returnSends: false, canSend: true, isComposing: false) == .insertNewline)
+    @Test("Return:可送就送、不可送什麼都不做(不送空、不插換行)")
+    func plainReturnSendsWhenPossible() {
+        #expect(ComposerKeys.actionForReturn(modifiers: [], canSend: true, isComposing: false) == .send)
+        #expect(ComposerKeys.actionForReturn(modifiers: [], canSend: false, isComposing: false) == .ignore)
     }
 
     @Test("CJK 輸入法組字中不攔截 Return(交給系統確定選字)")
     func composingIsNeverIntercepted() {
         for modifiers: ReturnModifiers in [[], .command, .shift] {
-            #expect(ComposerKeys.actionForReturn(modifiers: modifiers, returnSends: true, canSend: true, isComposing: true) == .system)
+            #expect(ComposerKeys.actionForReturn(modifiers: modifiers, canSend: true, isComposing: true) == .system)
         }
     }
 
