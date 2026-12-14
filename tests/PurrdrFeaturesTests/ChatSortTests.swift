@@ -18,7 +18,7 @@ struct ChatSortTests {
             host: .demo, key: id, title: name ?? id, target: .pane(ChatRoute(host: .demo, paneID: id)),
             avatar: status.map { .agent(kind: "claude", status: $0) } ?? .terminal, tabName: name ?? id,
             shellActivity: shell)
-        tab.hostName = host
+        tab.location = SpacesTab.Location(hostName: host, workspaceID: "w1", workspace: "ledger")
         if let status {
             tab.agent = AgentRow(paneID: id, title: id, subtitle: "", preview: .none, time: time, status: status)
         }
@@ -101,7 +101,7 @@ struct ChatSortTests {
     @Test("主機排序:hostName 為 nil 的排最前並維持原順序")
     func hostNameNil() {
         var noHost = Self.tab("none")
-        noHost.hostName = nil
+        noHost.location = nil
         let tabs = [Self.tab("a", host: "Beta"), noHost, Self.tab("b", host: "Alpha")]
         #expect(Self.ids(ChatSort.ordered(tabs, by: .host)) == ["none", "b", "a"])
     }

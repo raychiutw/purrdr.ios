@@ -40,8 +40,7 @@ struct ChatRowLabelsTests {
         var tab = SpacesTab(
             host: .demo, key: "w1:t2", title: "Tab 2", target: .pane(ChatRoute(host: .demo, paneID: "w1:p1")),
             avatar: .agent(kind: "claude", status: .done), tabName: "Tab 2", contentTitle: "Tab 2")
-        tab.hostName = "Studio Mac Pro Max"
-        tab.workspace = "ledger"
+        tab.location = SpacesTab.Location(hostName: "Studio Mac Pro Max", workspaceID: "w1", workspace: "ledger")
         let text = ChatRowView.accessibilityText(tab)
         #expect(text.contains("Studio Mac Pro Max"))
         #expect(!text.contains("Studio M…"))
@@ -59,8 +58,7 @@ struct ChatRowLabelsTests {
             host: .demo, key: "w1:t2", title: "Tab 2", target: .pane(ChatRoute(host: .demo, paneID: "w1:p1")),
             avatar: .agent(kind: "claude", status: .working), tabName: "Tab 2", contentTitle: "Tab 2")
         #expect(ChatRowContent(tab: tab).lines == [.title("Tab 2")])
-        tab.hostName = "Studio Mac"
-        tab.workspace = "ledger"
+        tab.location = SpacesTab.Location(hostName: "Studio Mac", workspaceID: "w1", workspace: "ledger")
         #expect(ChatRowContent(tab: tab).lines == [.title("Tab 2"), .location(ChatRowLocation(hostName: "Studio Mac", workspace: "ledger"))])
         #expect(ChatRowContent(tab: tab).statusText == String(localized: AgentStatus.working.title))
     }

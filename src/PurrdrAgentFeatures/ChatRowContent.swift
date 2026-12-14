@@ -62,10 +62,10 @@ public struct ChatRowContent: Equatable, Sendable {
         let first = tab.tabName ?? tab.contentTitle
         let second = first == tab.contentTitle ? nil : tab.contentTitle
         var lines: [Line] = [.title(first)]
-        if let hostName = tab.hostName, let workspace = tab.workspace {
+        if let location = tab.location {
             // 單一列表(#1224、ADR-0032;#1255 起三行):Tab 名稱、主機 · Workspace(沒有 Agent 短名)、預覽。
             // session 標題與「離開期間」標籤不在列上。
-            lines.append(.location(ChatRowLocation(hostName: hostName, workspace: workspace)))
+            lines.append(.location(ChatRowLocation(hostName: location.hostName, workspace: location.workspace)))
             if let agent = tab.agent, let text = Self.previewText(agent.preview) {
                 lines.append(.preview(text))
             }

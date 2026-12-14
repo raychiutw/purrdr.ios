@@ -159,8 +159,8 @@ struct ChatRowView: View {
         ]
         if tab.pinnedAt != nil { parts.append(String(localized: "Pinned")) }
         // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)與 Workspace;沒有段落標題,所以沒有 VoiceOver 標題轉子。
-        if let hostName = tab.hostName, let workspace = tab.workspace {
-            parts.append(String(localized: "On \(hostName), \(workspace)"))
+        if let location = tab.location {
+            parts.append(String(localized: "On \(location.hostName), \(location.workspace)"))
         }
         switch tab.avatar {
         case .agent(let kind, let status):
@@ -194,8 +194,7 @@ extension ChatRowContent {
             agent: AgentRow(
                 paneID: "placeholder-\(index)", title: "Agent name placeholder", subtitle: "",
                 preview: .message("The latest message from this agent", fromYou: false), time: .now, status: .idle))
-        tab.hostName = "Host name"
-        tab.workspace = "Workspace"
+        tab.location = SpacesTab.Location(hostName: "Host name", workspaceID: "placeholder", workspace: "Workspace")
         return ChatRowContent(tab: tab)
     }
 }
