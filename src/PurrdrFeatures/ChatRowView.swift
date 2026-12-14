@@ -133,7 +133,7 @@ struct ChatRowView: View {
                     if content.showsStatusText {
                         Text(verbatim: "·")
                             .font(.footnote)
-                            .foregroundStyle(Color.secondaryText)
+                            .foregroundStyle(Color.chatRowSeparatorText)
                             .accessibilityHidden(true)
                     }
                     Text(time.text())

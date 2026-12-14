@@ -146,6 +146,11 @@ struct ChatRowRedesignTests {
         AccessibleColorsTests.expectReadable(AccessibleColors.statusWorking)
     }
 
+    @Test("狀態文字與時間之間的「·」用深一階的色票,被選取的列上也 ≥ 4.5:1、增加對比 ≥ 7:1(iPad 稽核)")
+    func separatorColorReadable() {
+        AccessibleColorsTests.expectReadable(AccessibleColors.chatRowSeparator)
+    }
+
     @Test("需要你的色值與設計稿 A2 一致(淺 #9A4A00、深 #FFB35C);主色本身不變")
     func statusColorsMatchDesign() throws {
         #expect(AccessibleColors.statusNeedsYou.light == ThemeColor(red: 0x9A, green: 0x4A, blue: 0x00))
