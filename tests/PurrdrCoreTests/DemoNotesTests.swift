@@ -5,20 +5,16 @@ import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
-/// Demo 主機的主機主題與「You should know」註記(#23;行為規格 F21:Demo 演不出來的功能先加 Demo 情境)。
-@Suite("Demo 主機：主題與註記")
-struct DemoThemeAndNotesTests {
-    @Test("Demo 的 herdr 主題是 tokyo-night;參考檔裝上後可完整移除(經主機服務,#783)")
-    func demoTheme() async throws {
+/// Demo 主機的「You should know」註記與主題參考檔(#23、#1347;行為規格 F21:Demo 演不出來的功能先加 Demo 情境)。
+@Suite("Demo 主機：註記與主題參考檔")
+struct DemoNotesTests {
+    @Test("Demo 主機沒有主題參考檔:連線時的清除不必做任何事")
+    func demoHasNoThemeReference() async throws {
         let demo = DemoHost()
-        let theme = HostServiceTheme(
+        let reference = HostServiceThemeReference(
             connection: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }))
-        #expect(try await theme.readTheme(ifChangedFrom: nil).requireChanged().name == "tokyo-night")
-        #expect(try await theme.inspect() == HostThemeInspection(user: nil, isInstalled: false))
-        try await theme.install()
-        #expect(try await theme.inspect().isInstalled)
-        try await theme.restore()
-        #expect(try await theme.inspect().isInstalled == false)
+
+        #expect(try await reference.isInstalled() == false)
     }
 
     @Test("Demo 有一則給 ledger(w1:p1)的註記，經主機服務可以「早就知道」並還原")
