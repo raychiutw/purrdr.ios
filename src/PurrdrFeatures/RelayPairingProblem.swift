@@ -79,7 +79,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .pairingInvalid: return .pairingInvalid
         case .overloaded: return .hostBusy
         case .unsupportedSuite, .unsupportedResumeVersion: return .appTooOld
-        case .handshakeFailed, .closed: return .connectionLost
+        case .handshakeFailed, .closed, .upgradeRejected: return .connectionLost
         }
     }
 

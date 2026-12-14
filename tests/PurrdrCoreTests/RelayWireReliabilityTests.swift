@@ -182,3 +182,32 @@ struct RelayUpgradeRequestTests {
         #expect(url == "wss://relay.example.test:8443/v1/app")
     }
 }
+
+/// 升級被拒的 HTTP 狀態要對應成看得出原因的錯誤(實機:中繼連不上、診斷卻全是問號,因為其他狀態被當成一般連線中斷)。
+@Suite("中繼連線:升級被拒的狀態碼")
+struct RelayUpgradeStatusTests {
+    private func response(_ status: Int?) -> URLResponse? {
+        guard let status else { return nil }
+        return HTTPURLResponse(url: URL(string: "https://relay.example/v1/app")!, statusCode: status, httpVersion: nil, headerFields: nil)
+    }
+
+    @Test("401 金鑰不被接受、409 裝置已滿、503 連不上(既有行為不變)")
+    func knownStatuses() {
+        #expect(RelayUpgradeFailure.error(for: response(401)) as? RelayConnectionError == .pairingInvalid)
+        #expect(RelayUpgradeFailure.error(for: response(409)) as? RelayConnectionError == .deviceLimit)
+        #expect(RelayUpgradeFailure.error(for: response(503)) as? HostServiceError == .unreachable)
+    }
+
+    @Test("其他狀態(例如 404、426、500)帶著狀態碼,進階資訊看得到", arguments: [404, 426, 500, 502, 429])
+    func otherStatusesCarryTheCode(status: Int) {
+        let error = RelayUpgradeFailure.error(for: response(status))
+
+        #expect(error as? RelayConnectionError == .upgradeRejected(status: status))
+        #expect("\(error)".contains("\(status)"))
+    }
+
+    @Test("沒有 HTTP 回應(例如網路層失敗):維持一般的連線中斷")
+    func noResponseStaysConnectionLost() {
+        #expect(RelayUpgradeFailure.error(for: response(nil)) as? HostServiceError == .connectionLost)
+    }
+}

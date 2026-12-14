@@ -328,7 +328,7 @@ package actor RelayResumableSession: WebSocketSession {
         case .pairingInvalid, .unsupportedSuite, .unsupportedResumeVersion, .deviceLimit, .handshakeFailed:
             return true
         // 關閉碼(例如被回收的 1006)可以重試。
-        case .closed: return false
+        case .closed, .upgradeRejected: return false
         // 主機忙:重連有次數上限。
         case .overloaded: return false
         }

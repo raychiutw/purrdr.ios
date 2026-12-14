@@ -100,13 +100,19 @@ final class URLSessionRelayWire: RelayWireSession, @unchecked Sendable {
         session.finishTasksAndInvalidate()
     }
 
-    /// 升級被拒的 HTTP 狀態對應成中繼的明確錯誤(purrdr.host#ADR-0032):401 金鑰不被接受、409 裝置已滿;其他當成連線中斷。
-    private static func map(response: URLResponse?) -> any Error {
-        switch (response as? HTTPURLResponse)?.statusCode {
-        case 409: RelayConnectionError.deviceLimit
-        case 401: RelayConnectionError.pairingInvalid
-        case 503: HostServiceError.unreachable
-        default: HostServiceError.connectionLost
+    private static func map(response: URLResponse?) -> any Error { RelayUpgradeFailure.error(for: response) }
+}
+
+/// 升級被拒的 HTTP 狀態對應成中繼的明確錯誤(purrdr.host#ADR-0032):401 金鑰不被接受、409 裝置已滿、503 連不上;
+/// 其他狀態帶著狀態碼(`upgradeRejected`,進階資訊看得到);沒有 HTTP 回應(網路層失敗)才是一般的連線中斷。
+package enum RelayUpgradeFailure {
+    package static func error(for response: URLResponse?) -> any Error {
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { return HostServiceError.connectionLost }
+        switch status {
+        case 409: return RelayConnectionError.deviceLimit
+        case 401: return RelayConnectionError.pairingInvalid
+        case 503: return HostServiceError.unreachable
+        default: return RelayConnectionError.upgradeRejected(status: status)
         }
     }
 }
