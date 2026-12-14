@@ -15,6 +15,8 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
     case pairingInvalid
     /// 中繼服務關閉連線。
     case closed(code: Int?)
+    /// 連線升級被中繼拒絕,而且不是已知的 401、409、503(例如 404、426、500):帶著狀態碼讓進階資訊看得出原因。重試可能好,所以不算致命。
+    case upgradeRejected(status: Int)
 
     public var requiresAppUpdate: Bool { self == .unsupportedSuite || self == .unsupportedResumeVersion }
 

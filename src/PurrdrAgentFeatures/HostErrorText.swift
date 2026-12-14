@@ -132,7 +132,7 @@ package enum HostErrorText {
                     String(localized: "Try again."),
                     String(localized: "If it keeps failing, open this host in Settings, remove it, then add it again."),
                 ])
-        case .closed:
+        case .closed, .upgradeRejected:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Can’t connect to the relay service"),
                 steps: [

@@ -59,6 +59,14 @@ struct ConnectionDiagnosisTests {
         Row(name: "沒有連線方式", method: nil, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: tailscaleCommands),
     ]
 
+    @Test("中繼升級被拒(例如 404):指到中繼服務這一段,進階資訊帶著狀態碼")
+    func relayUpgradeRejectedShowsTheStatusCode() throws {
+        let diagnosis = ConnectionDiagnosis(method: .relay, error: RelayConnectionError.upgradeRejected(status: 404))
+
+        #expect(diagnosis.failedSegment?.kind == .relay)
+        #expect(try #require(diagnosis.rawReason).contains("404"))
+    }
+
     @Test("每個情境:失敗那段標失敗、前面正常、後面未知;headline 與指令對得上", arguments: rows.map(\.name))
     func table(name: String) throws {
         let row = try #require(Self.rows.first { $0.name == name })
