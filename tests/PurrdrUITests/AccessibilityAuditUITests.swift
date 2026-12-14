@@ -265,6 +265,15 @@ final class AccessibilityAuditUITests: XCTestCase {
             let app = XCUIApplication.launchAuditing(contentSize: size)
             openMenu("menu.newChat", in: app)
             XCTAssertTrue(app.element("newChat.page").waitUntilExists(timeout: 10))
+            let chooseFolder = app.element("newChat.chooseFolder")
+            if size == nil, chooseFolder.waitUntilExists(timeout: 5) {
+                // 表單比畫面長:行落在底部玻璃與 home indicator 底下時 audit 量到的是被模糊的底色。把它拖到畫面中段再稽核。
+                let window = app.windows.firstMatch.frame
+                for _ in 0..<3 where chooseFolder.frame.midY > window.height * 0.7 {
+                    let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -(chooseFolder.frame.midY - window.height * 0.5))))
+                }
+            }
             try audit(app, "新增對話", contentSize: size)
             app.terminate()
         }
