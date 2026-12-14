@@ -66,7 +66,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(contentSize: size)
             _ = openChat("w2:p1", in: app)
-            XCTAssertTrue(app.element("prompt.card").waitUntilExists(timeout: 15))
+            XCTAssertTrue(app.element("approval.card").waitUntilExists(timeout: 15))
             try audit(app, "對話(需要你、subagent)", contentSize: size)
             app.terminate()
         }

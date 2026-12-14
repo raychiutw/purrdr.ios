@@ -107,7 +107,7 @@ final class AccessibilityAuditContext {
     }
 
     /// 半透明填色的內容卡片(需要你、subagent、workflow)。
-    lazy var cards: [CGRect] = ["prompt.card", "conversation.subagent", "conversation.workflow"].flatMap { identifier in
+    lazy var cards: [CGRect] = ["prompt.card", "approval.card", "conversation.subagent", "conversation.workflow"].flatMap { identifier in
         app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex.map(\.frame)
     }.filter { !$0.isEmpty }
 
