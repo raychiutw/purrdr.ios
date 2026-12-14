@@ -270,7 +270,7 @@ public struct TopNavigationView: View {
         RootTabs(
             navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge,
             generalSettings: generalSettings, endDemo: { endDemoMode() },
-            chats: chatsRoot.selectedHostTheme(hosts).tint(ProminentFillStyle()))
+            chats: chatsRoot.tint(ProminentFillStyle()))
     }
 
     /// 設定 tab 一般設定各頁用的 App 設定內容(外觀、App 鎖、歡迎頁、Demo 模式)。

@@ -16,7 +16,6 @@ public struct ConversationView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.hitchRecorder) private var hitchRecorder
     @Environment(\.tracksReadingDrift) private var tracksReadingDrift
-    @Environment(\.hostTheme) private var hostTheme
     /// 檔案卡片的「在檔案中顯示」(#1142):對話所在的主機與切到檔案 tab 的動作。
     @Environment(\.usageHost) private var usageHost
     @Environment(\.revealInFiles) private var revealInFiles
@@ -174,7 +173,6 @@ public struct ConversationView: View {
                 ))
                 .environment(\.markdownBlocks, MarkdownBlockSource(blocks: { [model] in model.markdownBlocks(for: $0) }))
                 .environment(\.quoteReply, QuoteReplySource(quote: { [model] in model.quote($0) }))
-                .environment(\.hostTheme, hostTheme)
         )
     }
 
@@ -295,8 +293,7 @@ public struct ConversationView: View {
                 .accessibilityHidden(true)
             ChatListView(
                 content: listContent,
-                rowEnvironment: ChatListRowEnvironment(
-                    hostTheme: hostTheme, inlineSlashNames: model.inlineSlashNames),
+                rowEnvironment: ChatListRowEnvironment(inlineSlashNames: model.inlineSlashNames),
                 isSceneActive: scenePhase == .active,
                 model: model, handle: listHandle, rowView: { rowView($0) }, menuEntries: { menuEntries(for: $0) },
                 safeAreaFrame: safeAreaFrame,

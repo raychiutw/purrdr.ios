@@ -74,29 +74,6 @@ final class HostsUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hosts.demo"].exists, "不該再有主機清單")
             XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機詳細頁內不該有主機清單列")
         }
-
-        // 主機的「名稱與外觀」頁(#274、#855、#1272)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
-        step("主機主題") {
-            let nameAndAppearance = app.element("hosts.nameAndAppearance")
-            XCTAssertTrue(app.scrollIntoView(nameAndAppearance, search: .down, limit: 10, timeout: 5), "主機頁沒有名稱與外觀")
-            nameAndAppearance.tap()
-            let toggle = app.switches["settings.hostTheme"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 5), "名稱與外觀頁沒有主機主題開關")
-            toggle.switches.firstMatch.tap()
-            let alert = app.alerts.firstMatch
-            XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
-            let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            // 主機服務不回報主機上的使用者,同意說明不再帶使用者名稱(#783)。
-            XCTAssertTrue(message.contains("colors") && message.contains("note file"), "沒說明讀寫什麼:\(message)")
-            alert.buttons["Use Theme"].firstMatch.tap()
-
-            let name = app.element("settings.hostTheme.name")
-            XCTAssertTrue(name.waitUntilExists(timeout: 10), "沒有顯示主機主題")
-            XCTAssertTrue(name.label.contains("tokyo-night"), "主題名稱不對:\(name.label)")
-
-            toggle.switches.firstMatch.tap()
-            XCTAssertTrue(name.waitUntilGone(timeout: 10), "關閉後仍顯示主題")
-        }
     }
 
     /// 方案用量(#177)獨立啟動:不從設定子頁返回總頁,避開轉場中返回鈕被換掉的不確定性。

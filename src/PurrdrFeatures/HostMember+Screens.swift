@@ -145,14 +145,13 @@ extension HostMember {
         }
     }
 
-    /// 這台主機的主機設定(#274):主機頁(主機清單的 ⓘ)下方的主機主題、You should know、Codex 啟動器。
+    /// 這台主機的主機設定(#274):主機頁(主機清單的 ⓘ)下方的 You should know、Codex 啟動器。
     /// 不是已存主機時是 `nil`;這台主機沒有的項目(HTTPS 沒有通道,#730)在 `HostSettings` 裡是 `nil`,畫面不顯示。
     package func settings() -> HostSettings? {
         guard case .host(let id) = host, environment.roster.isSaved(id) else { return nil }
-        // 主機主題、You should know 與 Codex 啟動器都走主機服務(#757、#796、#783);連線沒有的項目是 `nil`,畫面不顯示。
+        // You should know 與 Codex 啟動器都走主機服務(#796、#783);連線沒有的項目是 `nil`,畫面不顯示。
         let launcher = codexLauncherModel()
         return HostSettings(
-            hostTheme: capabilities.hostTheme.value == nil ? nil : hostTheme,
             youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow, codexLauncher: launcher)
     }
 

@@ -53,8 +53,6 @@ public struct TerminalSessionView: View {
     @State private var clipboardRequests = ClipboardWriteRequests()
     /// 手動關閉登入 Shell 的確認(主機服務持有的 shell 才有關閉鈕)。
     @State private var confirmsClose = false
-    /// 主機主題的終端機配色(#23);`nil` 時用預設深色。
-    @Environment(\.hostTheme) private var hostTheme
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
     public init(
@@ -112,7 +110,7 @@ public struct TerminalSessionView: View {
             if let banner = model.bannerText {
                 TerminalBanner(text: banner, model: model)
             }
-            TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, theme: hostTheme?.terminal,
+            TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests,
                            obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight))
                 .padding(.horizontal, TerminalScreenLayout.horizontalInset)
             // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡(不蓋住最底列的游標)。
@@ -142,7 +140,7 @@ public struct TerminalSessionView: View {
                     .padding(.bottom, keyBarHeight)
             }
         }
-        .background(hostTheme?.terminal.map { SwiftUI.Color($0.background) } ?? SwiftUI.Color.black)
+        .background(SwiftUI.Color.black)
         .environment(\.colorScheme, .dark)
         // 從聊天進來(終端機模式)頂列沒有標題與副標題(#1193);其他終端機用系統標題(#621),連線狀態當副標題。
         .modifier(TerminalNavigationTitle(isChatMode: openChat != nil, title: paneWindowTitle ?? model.title, connectionText: model.statusText))
@@ -717,8 +715,6 @@ struct TerminalScreen: UIViewRepresentable {
     let model: any TerminalSessionModel
     let handle: TerminalScreenHandle
     let clipboardRequests: ClipboardWriteRequests
-    /// 主機主題的配色;`nil` = 預設(黑底、淺灰字、SwiftTerm 的 ANSI 色)。
-    var theme: TerminalTheme?
     /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
     var obscuredBottom: Double = 0
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
@@ -736,8 +732,7 @@ struct TerminalScreen: UIViewRepresentable {
         view.terminalDelegate = context.coordinator
         // 按鍵列由 SwiftUI 畫(不透明底);SwiftTerm 自帶的 accessory 關掉。
         view.inputAccessoryView = nil
-        Self.apply(theme, to: view)
-        context.coordinator.appliedTheme = theme
+        Self.applyDefaultColors(to: view)
         // Pane 終端機:主機認得重播時歷史在本機 scrollback(模擬器自己捲);不認得時 scrollback 是空的
         // (herdr 每次都重畫整個 viewport),滑動改送 terminal.scroll。登入 Shell 的 scrollback 一直在本機。
         // alternate screen 的程式(vim、less)自己處理捲動,滾輪送給程式(`usesRemoteScroll` 為真)。
@@ -817,10 +812,6 @@ struct TerminalScreen: UIViewRepresentable {
 
     func updateUIView(_ screen: TerminalScreenContainer, context: Context) {
         let view = screen.terminalView
-        if context.coordinator.appliedTheme != theme {
-            Self.apply(theme, to: view)
-            context.coordinator.appliedTheme = theme
-        }
         if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }
         // 本機捲動與遠端捲動隨連線與 alternate screen 切換(model 的 `usesRemoteScroll` 讀取會讓這裡跟著更新)。
         let scrollsLocally = !model.usesRemoteScroll
@@ -833,21 +824,13 @@ struct TerminalScreen: UIViewRepresentable {
         }
     }
 
-    /// 套用終端機配色;主題的文字與背景對比已在 `HostTheme` 檢查過(不足 4.5:1 時 `theme` 是 `nil`)。
-    static func apply(_ theme: TerminalTheme?, to view: PurrdrTerminalView) {
-        if let theme {
-            view.installColors(theme.swiftTermColors)
-            view.installedPalette = theme.swiftTermColors
-            view.nativeBackgroundColor = UIColor(theme.background)
-            view.nativeForegroundColor = UIColor(theme.foreground)
-            view.caretColor = theme.cursor.map(UIColor.init) ?? .systemGray
-        } else {
-            view.installColors(SwiftTerm.Color.defaultInstalledColors)
-            view.installedPalette = SwiftTerm.Color.defaultInstalledColors
-            view.nativeBackgroundColor = .black
-            view.nativeForegroundColor = UIColor(white: 0.92, alpha: 1)
-            view.caretColor = .systemGray
-        }
+    /// 預設終端機配色(黑底、淺灰字、SwiftTerm 的 ANSI 色)。
+    static func applyDefaultColors(to view: PurrdrTerminalView) {
+        view.installColors(SwiftTerm.Color.defaultInstalledColors)
+        view.installedPalette = SwiftTerm.Color.defaultInstalledColors
+        view.nativeBackgroundColor = .black
+        view.nativeForegroundColor = UIColor(white: 0.92, alpha: 1)
+        view.caretColor = .systemGray
     }
 
     static func font(_ size: Double, bold: Bool = false) -> UIFont {
@@ -857,7 +840,6 @@ struct TerminalScreen: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, TerminalViewDelegate, UIGestureRecognizerDelegate, UIContextMenuInteractionDelegate {
         let model: any TerminalSessionModel
-        var appliedTheme: TerminalTheme?
         private var stepper = TerminalScrollStepper(rowHeight: TerminalTypography.cellHeight(fontSize: 13))
         private var lastTranslationY = 0.0
         private var momentum: TerminalScrollMomentum?
@@ -1294,24 +1276,6 @@ final class PurrdrTerminalView: TerminalView {
             .trimmingCharacters(in: .newlines)
         }
         set {}
-    }
-}
-
-// MARK: - 主機主題的終端機配色(#23)
-
-extension TerminalTheme {
-    /// SwiftTerm 的 16 色;主題丟掉的格子用 SwiftTerm 預設。
-    var swiftTermColors: [SwiftTerm.Color] {
-        let defaults = SwiftTerm.Color.defaultInstalledColors
-        return ansi.enumerated().map { index, color in
-            color.map(SwiftTerm.Color.init) ?? defaults[index]
-        }
-    }
-}
-
-extension SwiftTerm.Color {
-    convenience init(_ color: ThemeColor) {
-        self.init(red: UInt16(color.red) * 257, green: UInt16(color.green) * 257, blue: UInt16(color.blue) * 257)
     }
 }
 

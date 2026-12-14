@@ -13454,28 +13454,6 @@
         }
       }
     },
-    "Purrdr reads this host’s colors and adds a small note file, signed in as %@. It never changes your settings. Turning this off removes the file." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會讀取這台主機的配色並新增一個小說明檔(以帳號 %@)。不會更動你的設定;關閉後會移除這個檔案。"
-          }
-        }
-      }
-    },
-    "Purrdr reads this host’s colors and adds a small note file. It never changes your settings. Turning this off removes the file." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會讀取這台主機的配色並新增一個小說明檔。不會更動你的設定;關閉後會移除這個檔案。"
-          }
-        }
-      }
-    },
     "Purrdr stopped because this host no longer looks like the one you trusted before. This happens if it was reinstalled or reset, and also if someone is intercepting the connection. If you didn’t reinstall or reset it, don’t connect.\n\nIf you did, delete this host and add it again.\n\nKey now:\n%@\n\nKey you trusted:\n%@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21445,39 +21423,6 @@
         }
       }
     },
-    "Use Host Theme" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用主機主題"
-          }
-        }
-      }
-    },
-    "Use Host Theme?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要使用主機主題嗎？"
-          }
-        }
-      }
-    },
-    "Use Theme" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用主題"
-          }
-        }
-      }
-    },
     "Use This Device’s Key Instead" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22785,17 +22730,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "herdr 路徑"
-          }
-        }
-      }
-    },
-    "herdr Theme" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "herdr 主題"
           }
         }
       }

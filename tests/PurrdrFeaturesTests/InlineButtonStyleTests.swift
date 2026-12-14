@@ -119,7 +119,7 @@ struct InlineButtonStyleTests {
     }
 }
 
-/// 文字按鈕的字色(spec #862):主機主題色對比不足時退回預設主色。
+/// 文字按鈕的字色(spec #862)。
 @Suite("頁內按鈕字色")
 struct InlineButtonTextColorTests {
     static let darkPageAndCards = [
@@ -131,41 +131,18 @@ struct InlineButtonTextColorTests {
         ThemeColor(red: 0xEF, green: 0xEF, blue: 0xF0),
     ]
 
-    @Test("沒有主機主題:次要用預設主色、警告用預設紅色")
+    @Test("次要用預設主色、警告用預設紅色")
     func defaultColors() {
-        #expect(InlineButtonAppearance.textColor(kind: .secondary, isDark: false, highContrast: false, hostTint: nil)
+        #expect(InlineButtonAppearance.textColor(kind: .secondary, isDark: false, highContrast: false)
             == AccessibleColors.inlineButtonText.light)
-        #expect(InlineButtonAppearance.textColor(kind: .destructiveSecondary, isDark: true, highContrast: true, hostTint: nil)
+        #expect(InlineButtonAppearance.textColor(kind: .destructiveSecondary, isDark: true, highContrast: true)
             == AccessibleColors.destructiveButtonText.darkHighContrast)
     }
 
     @Test("實心沒有文字色(字色由實心規則決定)")
     func solidHasNoTextColor() {
-        #expect(InlineButtonAppearance.textColor(kind: .primary, isDark: false, highContrast: false, hostTint: nil) == nil)
-        #expect(InlineButtonAppearance.textColor(kind: .destructive, isDark: true, highContrast: false, hostTint: nil) == nil)
-    }
-
-    @Test("主題色對比足夠(≥ 4.5:1)時照用")
-    func readableThemeTintIsUsed() {
-        let darkGreen = ThemeColor(red: 0x00, green: 0x50, blue: 0x30)
-        #expect(InlineButtonAppearance.textColor(kind: .secondary, isDark: false, highContrast: false, hostTint: darkGreen) == darkGreen)
-    }
-
-    @Test("主題色對比不足時退回預設主色(淺色用淺黃、深色用深藍)")
-    func unreadableThemeTintFallsBack() {
-        let paleYellow = ThemeColor(red: 0xFF, green: 0xF4, blue: 0xB0)
-        let navy = ThemeColor(red: 0x10, green: 0x20, blue: 0x60)
-        #expect(InlineButtonAppearance.textColor(kind: .secondary, isDark: false, highContrast: false, hostTint: paleYellow)
-            == AccessibleColors.inlineButtonText.light)
-        #expect(InlineButtonAppearance.textColor(kind: .secondary, isDark: true, highContrast: false, hostTint: navy)
-            == AccessibleColors.inlineButtonText.dark)
-    }
-
-    @Test("警告(紅字)不受主機主題色影響")
-    func destructiveIgnoresThemeTint() {
-        let darkGreen = ThemeColor(red: 0x00, green: 0x50, blue: 0x30)
-        #expect(InlineButtonAppearance.textColor(kind: .destructiveSecondary, isDark: false, highContrast: false, hostTint: darkGreen)
-            == AccessibleColors.destructiveButtonText.light)
+        #expect(InlineButtonAppearance.textColor(kind: .primary, isDark: false, highContrast: false) == nil)
+        #expect(InlineButtonAppearance.textColor(kind: .destructive, isDark: true, highContrast: false) == nil)
     }
 
     @Test("深色與淺色頁面、卡片上的文字按鈕字色都 ≥ 4.5:1(含增加對比)")

@@ -250,27 +250,13 @@ actor DemoHostServiceSession: WebSocketSession {
                 await host.waitForUsageReadIfDelayed()
                 return .usageSessionContextResult(.init(requestId: request.requestId, sessions: []))
             }
-        case .herdrThemeRead(let request):
-            await serve(request.requestId) {
-                let isUnchanged = request.knownVersion == Self.themeVersion
-                return .herdrThemeReadResult(.init(
-                    requestId: request.requestId, state: .theme, unchanged: isUnchanged, version: Self.themeVersion,
-                    toml: isUnchanged ? nil : DemoFiles.sampleHerdrConfig))
-            }
         case .themeReferenceStatus(let request):
             await serve(request.requestId) {
-                let isInstalled = await host.protocolState.themeReferenceInstalled
-                return .themeReferenceStatusResult(.init(requestId: request.requestId, installed: isInstalled))
-            }
-        case .themeReferenceInstall(let request):
-            await serve(request.requestId) {
-                await host.updateProtocolState { $0.themeReferenceInstalled = true }
-                return .themeReferenceInstallResult(.init(requestId: request.requestId, installed: true))
+                .themeReferenceStatusResult(.init(requestId: request.requestId, installed: false))
             }
         case .themeReferenceRemove(let request):
             await serve(request.requestId) {
-                await host.updateProtocolState { $0.themeReferenceInstalled = false }
-                return .themeReferenceRemoveResult(.init(requestId: request.requestId, installed: false))
+                .themeReferenceRemoveResult(.init(requestId: request.requestId, installed: false))
             }
         case .codexLauncherStatus(let request):
             await serve(request.requestId) {
@@ -906,9 +892,7 @@ actor DemoHostServiceSession: WebSocketSession {
         reply(.gitDiffResult(.init(requestId: request.requestId, files: files, truncated: false)))
     }
 
-    // MARK: - 用量、主題、上傳
-
-    private static let themeVersion = "demo-theme-1"
+    // MARK: - 用量、上傳
 
     private static let antigravityPeriods: [HostServiceProtocol.AntigravityUsagePeriod] = [
         .init(group: .gemini, kind: .fiveHour, usedPercentage: 9, resetsAt: timestamp(2 * 3600 + 13 * 60)),

@@ -94,8 +94,6 @@ public struct PaneWindowView: View {
             }
             .appNavigationBackground()
         }
-        // 跟主視窗一樣套用選取中主機的主題(#23)。
-        .selectedHostTheme(hosts)
     }
 }
 

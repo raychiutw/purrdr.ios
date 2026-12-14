@@ -79,11 +79,11 @@ extension SourceSlice {
 }
 
 /// 綠色統一為主色(#649,ADR-0011):app 自己畫的綠只有主色(翡翠綠)。
-/// 終端機 ANSI、主機主題的綠是語意色,不在掃描範圍(它們在 PurrdrCore 的 XtermPalette／HostTheme 與 PaneTerminalView、HostThemeViews)。
+/// 終端機 ANSI 的綠是語意色,不在掃描範圍(它在 PurrdrCore 的 XtermPalette 與 PaneTerminalView)。
 @Suite("綠色只用主色")
 struct GreenUsageTests {
-    /// 不屬於 app 自繪色的檔案:終端機與主機主題。
-    private static let exempt: Set<String> = ["PaneTerminalView.swift", "HostThemeViews.swift"]
+    /// 不屬於 app 自繪色的檔案:終端機。
+    private static let exempt: Set<String> = ["PaneTerminalView.swift"]
 
     private static func scanned() throws -> [SourceFile] {
         let features = SourceScan.files(.features)

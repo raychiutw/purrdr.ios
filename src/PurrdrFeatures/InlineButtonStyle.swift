@@ -79,23 +79,16 @@ extension ContrastPalette {
 
 /// 頁內按鈕外觀的純規則(可單元測試)。
 enum InlineButtonAppearance {
-    /// 文字按鈕的字色;實心回 `nil`。主機主題色對各背景不到 4.5:1 就退回預設主色。
-    static func textColor(kind: InlineButtonKind, isDark: Bool, highContrast: Bool, hostTint: ThemeColor?) -> ThemeColor? {
+    /// 文字按鈕的字色;實心回 `nil`。
+    static func textColor(kind: InlineButtonKind, isDark: Bool, highContrast: Bool) -> ThemeColor? {
         switch kind {
         case .primary, .destructive:
             return nil
         case .destructiveSecondary:
             return AccessibleColors.destructiveButtonText.value(isDark: isDark, highContrast: highContrast)
         case .secondary:
-            let defaultTint = AccessibleColors.inlineButtonText.value(isDark: isDark, highContrast: highContrast)
-            guard let hostTint, isReadable(hostTint, isDark: isDark, highContrast: highContrast) else { return defaultTint }
-            return hostTint
+            return AccessibleColors.inlineButtonText.value(isDark: isDark, highContrast: highContrast)
         }
-    }
-
-    private static func isReadable(_ color: ThemeColor, isDark: Bool, highContrast: Bool) -> Bool {
-        let backgrounds = ContrastBackdrops.backgrounds(isDark: isDark, highContrast: highContrast)
-        return backgrounds.allSatisfy { color.contrastRatio(with: $0) >= 4.5 }
     }
 }
 
@@ -107,7 +100,6 @@ private struct InlineButtonModifier: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.hostTheme) private var hostTheme
 
     func body(content: Content) -> some View {
         if kind.hasFill {
@@ -132,9 +124,8 @@ private struct InlineButtonModifier: ViewModifier {
     }
 
     private func text(_ content: Content) -> some View {
-        let hostTint = hostTheme?.app(ThemeAppearance(colorScheme)).tint
         let resolved = InlineButtonAppearance.textColor(
-            kind: kind, isDark: colorScheme == .dark, highContrast: contrast == .increased, hostTint: hostTint)
+            kind: kind, isDark: colorScheme == .dark, highContrast: contrast == .increased)
         let tint = resolved.map(Color.init) ?? Color.appAccent
         return sized(content.buttonStyle(.borderless).tint(tint))
     }

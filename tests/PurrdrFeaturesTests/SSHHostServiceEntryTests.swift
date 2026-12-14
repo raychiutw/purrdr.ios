@@ -156,13 +156,6 @@ struct SSHHostServiceEntryTests {
         #expect(model.member(for: .host(Self.studio.id)).sendWhenDoneHost != nil)
     }
 
-    @Test("HTTPS 主機的主題設定列與主題套用看同一個能力:設定頁能開主題,畫面就套用(B4)")
-    func httpsHostThemeIsAppliedWhereItCanBeSet() {
-        let model = HostOverviewTests.httpsModel(connection: InMemoryHostService.unreachable().connection())
-        model.select(.host(HostOverviewTests.buildBox.id))
-        #expect(model.offersHostTheme, "主題設定列看得到,選取中主機卻不套用主題")
-    }
-
     @Test("提問草稿存在各主機自己的資料夾:app 重開還在、一台的清理不動另一台的(B6)")
     func questionDraftsArePerHostAndDurable() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "drafts-\(UUID().uuidString)", directoryHint: .isDirectory)

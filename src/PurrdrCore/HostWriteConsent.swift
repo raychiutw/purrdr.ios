@@ -18,8 +18,6 @@ public enum HostWriteFeatureID {
     public static let antigravityUsage = "antigravity-usage"
     /// 用密碼加入的裝置公鑰(舊版 app;只剩刪除主機時還原用,#869)。
     public static let authorizedKey = "authorized-key"
-    /// 主機主題的參考檔(`theme_reference.*`)。
-    public static let theme = "theme"
 }
 
 /// 只存在記憶體的同意(測試、UI 測試、Demo 用)。
