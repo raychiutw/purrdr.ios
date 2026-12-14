@@ -23,8 +23,7 @@ public struct TranscriptMetadata: Sendable, Equatable, Codable {
     }
 
     /// 模型顯示名：去掉 `[…]` 尾碼與 `provider/` 前綴;`claude-opus-4-1-…` → 「Opus 4.1」;
-    /// 舊式 `claude-3-5-sonnet` → 「Sonnet 3.5」;非 Claude id 只去掉 `provider/` 前綴(行為規格 F5.7、R-I18:
-    /// Pi／OMP 的模型帶 provider 前綴)。
+    /// 舊式 `claude-3-5-sonnet` → 「Sonnet 3.5」;非 Claude id 只去掉 `provider/` 前綴(行為規格 F5.7、R-I18)。
     public static func displayName(ofModel model: String) -> String {
         let unprefixed = model.lastIndex(of: "/").map { String(model[model.index(after: $0)...]) } ?? model
         var id = unprefixed

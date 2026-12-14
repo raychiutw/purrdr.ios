@@ -20,7 +20,7 @@ struct HostServiceAgentIntegrationTests {
       {"agent":"claude","state":"not_installed","installed_by_purrdr":false},
       {"agent":"codex","state":"current","version":2,"latest_version":2,"installed_by_purrdr":true},
       {"agent":"agy","state":"outdated","version":1,"latest_version":2,"installed_by_purrdr":false},
-      {"agent":"grok","state":"unsupported","installed_by_purrdr":false},
+      {"agent":"gemini","state":"unsupported","installed_by_purrdr":false},
       {"agent":"copilot","state":"current","installed_by_purrdr":false}
     ]}
     """#
@@ -36,11 +36,11 @@ struct HostServiceAgentIntegrationTests {
         #expect(entries.first { $0.agent == .codex }?.state == .current)
         #expect(entries.first { $0.agent == .codex }?.installedByPurrdr == true)
         #expect(entries.first { $0.agent == .agy }?.state == .outdated)
-        #expect(entries.first { $0.agent == .grok }?.state == .unsupported)
+        #expect(entries.first { $0.agent == .gemini }?.state == .unsupported)
         #expect(entries.first { $0.agent == .claude }?.needsInstall == true)
         #expect(entries.first { $0.agent == .agy }?.needsInstall == true)
         #expect(entries.first { $0.agent == .codex }?.needsInstall == false)
-        #expect(entries.first { $0.agent == .grok }?.needsInstall == false)
+        #expect(entries.first { $0.agent == .gemini }?.needsInstall == false)
     }
 
     @Test("安裝:送 agent_integration.install 帶 agent 名稱,成功回新狀態與需要重開")

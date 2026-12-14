@@ -2,14 +2,14 @@
 /// (`src/detect/mod.rs` 的 `agent_label`／`lookup_agent`)。herdr 回報的字串**只在這裡**轉成種類;
 /// 核心以外不要直接比對 Agent 字串,一律問 `AgentCatalog` 的設定檔。認不得的是 `.other(原文)`。
 public enum AgentID: Hashable, Sendable {
-    case pi, claude, codex, gemini, cursor, devin, agy, cline, omp, mastracode, opencode, copilot
-    case kimi, kiro, droid, amp, grok, hermes, kilo, qodercli, qwen, letta, maki, muse
+    case claude, codex, gemini, cursor, devin, agy, cline, mastracode, opencode, copilot
+    case kimi, kiro, droid, amp, hermes, kilo, qodercli, qwen, letta, maki, muse
     case other(String)
 
     /// herdr 認得的種類(不含 `.other`)。
     public static let allCases: [AgentID] = [
-        .pi, .claude, .codex, .gemini, .cursor, .devin, .agy, .cline, .omp, .mastracode, .opencode, .copilot,
-        .kimi, .kiro, .droid, .amp, .grok, .hermes, .kilo, .qodercli, .qwen, .letta, .maki, .muse,
+        .claude, .codex, .gemini, .cursor, .devin, .agy, .cline, .mastracode, .opencode, .copilot,
+        .kimi, .kiro, .droid, .amp, .hermes, .kilo, .qodercli, .qwen, .letta, .maki, .muse,
     ]
 
     /// herdr 回報的 `agent` 字串 → 種類。正式名稱、herdr 的別名，以及舊版 Purrdr 誤用的 `open_code`、`github_copilot` 都認得。
@@ -20,7 +20,6 @@ public enum AgentID: Hashable, Sendable {
     /// herdr 的正式名稱;其他種類是原文。
     public var canonicalName: String {
         switch self {
-        case .pi: "pi"
         case .claude: "claude"
         case .codex: "codex"
         case .gemini: "gemini"
@@ -28,7 +27,6 @@ public enum AgentID: Hashable, Sendable {
         case .devin: "devin"
         case .agy: "agy"
         case .cline: "cline"
-        case .omp: "omp"
         case .mastracode: "mastracode"
         case .opencode: "opencode"
         case .copilot: "copilot"
@@ -36,7 +34,6 @@ public enum AgentID: Hashable, Sendable {
         case .kiro: "kiro"
         case .droid: "droid"
         case .amp: "amp"
-        case .grok: "grok"
         case .hermes: "hermes"
         case .kilo: "kilo"
         case .qodercli: "qodercli"
@@ -61,7 +58,6 @@ public enum AgentID: Hashable, Sendable {
         "kimi-code": .kimi, "kimi code": .kimi,
         "kiro-cli": .kiro,
         "amp-local": .amp,
-        "grok-build": .grok,
         "hermes-agent": .hermes,
         "kilo-code": .kilo, "kilo code": .kilo,
         "qoderclicn": .qodercli, "qoder": .qodercli, "qodercn": .qodercli,
@@ -172,23 +168,18 @@ public enum AgentCatalog {
         case .claude: AgentFootprint(configurationFolder: ".claude", showedUsageBeforeSettings: true)
         case .codex: AgentFootprint(configurationFolder: ".codex", showedUsageBeforeSettings: true)
         case .agy: AgentFootprint(configurationFolder: ".gemini/antigravity-cli")
-        case .grok: AgentFootprint(configurationFolder: ".grok")
-        case .pi: AgentFootprint(configurationFolder: ".pi")
-        case .omp: AgentFootprint(configurationFolder: ".omp")
         default: .none
         }
     }
 
     /// app 能開新聊天的種類(新聊天畫面的選單順序)。
-    public static let startableAgents: [AgentID] = [.claude, .codex, .grok, .agy, .pi, .omp]
+    public static let startableAgents: [AgentID] = [.claude, .codex, .agy]
 
     private static func session(for id: AgentID) -> SessionDialect {
         switch id {
         case .claude: .claude
         case .codex: .codex
-        case .grok: .grok
         case .agy: .antigravity
-        case .pi, .omp: .piJournal
         default: .generic
         }
     }
@@ -207,8 +198,6 @@ public enum AgentCatalog {
         case .claude: .claude
         case .codex: .codex
         case .agy: .antigravity
-        case .grok: .grok
-        case .pi, .omp: .piJournal
         default: .generic
         }
     }
@@ -217,9 +206,7 @@ public enum AgentCatalog {
         switch id {
         case .claude: .claude
         case .codex: .codex
-        case .grok: .grok
         case .agy: .antigravity
-        case .pi, .omp: .piJournal
         default: nil
         }
     }
@@ -245,10 +232,7 @@ public enum AgentCatalog {
             AgentPresentation(displayName: "opencode", symbolName: "curlybraces", avatar: AgentAvatar(letter: "O", normal: color(0x8A, 0x4F, 0x66), highContrast: color(0x6D, 0x3A, 0x4F)))
         case .copilot:
             AgentPresentation(displayName: "GitHub Copilot", symbolName: "airplane", avatar: AgentAvatar(letter: "P", normal: color(0x6A, 0x58, 0x84), highContrast: color(0x58, 0x49, 0x6E)))
-        case .grok: AgentPresentation(displayName: "Grok", symbolName: "bolt")
         case .agy: AgentPresentation(displayName: "Antigravity", symbolName: "arrow.up.forward.circle")
-        case .pi: AgentPresentation(displayName: "Pi", symbolName: "function")
-        case .omp: AgentPresentation(displayName: "OMP", symbolName: "hexagon")
         case .cline: AgentPresentation(displayName: "Cline", symbolName: "line.diagonal")
         case .amp: AgentPresentation(displayName: "Amp", symbolName: "waveform")
         case .droid: AgentPresentation(displayName: "Droid", symbolName: "cpu")

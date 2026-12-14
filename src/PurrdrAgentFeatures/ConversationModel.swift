@@ -930,7 +930,7 @@ public final class ConversationModel {
         }
     }
 
-    /// 這個 agent 的 slash 清單(#15):Claude 在主機上發現;Grok、Antigravity 用固定清單;其他沒有選單(`nil`)。
+    /// 這個 agent 的 slash 清單(#15):Claude 在主機上發現;Antigravity 用固定清單;其他沒有選單(`nil`)。
     /// 還沒輪詢過時先讀一次 snapshot 以知道 agent 種類。沒有發現器時(測試)只有內建指令並標示不完整。
     private func slashCatalog() async -> SlashCatalog? {
         var agent = currentAgent

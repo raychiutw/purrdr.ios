@@ -228,7 +228,7 @@ extension HostConfiguration: Codable {
         id = try container.decode(UUID.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
         operatingSystem = try container.decodeIfPresent(HostOperatingSystem.self, forKey: .operatingSystem)
-        enabledAgents = try container.decodeIfPresent([String].self, forKey: .enabledAgents).map { Set($0.map(AgentID.init(herdrName:))) }
+        enabledAgents = try container.decodeIfPresent([String].self, forKey: .enabledAgents).map { Set($0.map(AgentID.init(herdrName:)).filter(HostAgentSettings.configurable.contains)) }
         needsReconfirmation = try container.decodeIfPresent(Bool.self, forKey: .needsReconfirmation) ?? false
         hostServiceID = try container.decodeIfPresent(String.self, forKey: .hostServiceID)
         keepSeparate = try container.decodeIfPresent(Bool.self, forKey: .keepSeparate) ?? false

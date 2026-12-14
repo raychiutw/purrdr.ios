@@ -13,8 +13,6 @@ public struct SessionDialect: Sendable, Equatable {
         case sessionTitleThenTerminal
         /// Codex:`title` 是被截斷的第一個 prompt;真正的名稱是終端機標題去掉結尾「 | 資料夾」。
         case terminalTitleBeforeFolderSuffix
-        /// Grok:終端機標題取「 - grok」前一段,去掉前導 spinner 與「Action Required」。
-        case grokTerminalTitle
     }
 
     public let name: String
@@ -70,23 +68,13 @@ public struct SessionDialect: Sendable, Equatable {
             terminalTitle.flatMap { title in
                 title.range(of: " | ", options: .backwards).map { String(title[..<$0.lowerBound]) }
             }
-        case .grokTerminalTitle: terminalTitle.map(Self.grokTitle)
         }
         guard let title = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
               !Self.isDefaultTerminalTitle(title) else { return nil }
         return title
     }
 
-    private static func grokTitle(_ terminalTitle: String) -> String {
-        var title = terminalTitle
-        if let suffix = title.range(of: " - grok", options: [.backwards, .caseInsensitive]) {
-            title = String(title[..<suffix.lowerBound])
-        }
-        title = title.replacingOccurrences(of: "Action Required", with: "")
-        return String(title.drop { !$0.isLetter && !$0.isNumber })
-    }
-
-    private static let defaultTitles: Set<String> = ["claude code", "claude", "codex", "grok", "omp", "agy"]
+    private static let defaultTitles: Set<String> = ["claude code", "claude", "codex", "agy"]
 
     private static func isDefaultTerminalTitle(_ title: String) -> Bool {
         let lowered = title.lowercased()
@@ -134,17 +122,11 @@ extension SessionDialect {
         name: "codex", verification: .verified(agentVersion: "Codex 0.157–0.163"), startsNewChat: true, resumeKind: "codex",
         titleRule: .terminalTitleBeforeFolderSuffix, launchArguments: [noDaemonFlag], executableName: "codex"
     )
-    static let grok = SessionDialect(
-        name: "grok", verification: .unverified(documentedFor: "Grok 1.0.52"), startsNewChat: true, titleRule: .grokTerminalTitle
-    )
     /// Antigravity:能開新聊天(`--kind agy`);恢復用啟動旗標 `--conversation <id>`、接續最近一次用 `-c`(agy 1.5.14 `--help`)。
     /// 主機服務還不能列出 agy 的過去 session(`resumeKind` 為 `nil`;`agy conversations list` 能否列出舊對話尚未在有裝 agy 的主機確認),所以畫面退回「接續最近一次」。
     static let antigravity = SessionDialect(
         name: "antigravity", verification: .verified(agentVersion: "Antigravity CLI 1.5.14"), startsNewChat: true,
         resumeConversationFlag: "--conversation", continueFlag: "-c"
-    )
-    static let piJournal = SessionDialect(
-        name: "pi-journal", verification: .unverified(documentedFor: "Pi coding-agent"), startsNewChat: true
     )
     /// 其他種類:不能開新聊天、不能恢復;標題照 herdr 回報。
     public static let generic = SessionDialect(name: "generic", verification: .unverified(documentedFor: "none"))

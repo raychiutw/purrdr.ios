@@ -23,7 +23,7 @@ struct AgentIntegrationModelTests {
     @Test("查狀態:沒裝與太舊的 Agent 需要安裝,已是最新與不支援的不用")
     func refreshFindsAgentsNeedingInstall() async {
         let provider = ScriptedIntegration(
-            status: Self.entries([(.claude, .notInstalled), (.codex, .current), (.agy, .outdated), (.grok, .unsupported)]))
+            status: Self.entries([(.claude, .notInstalled), (.codex, .current), (.agy, .outdated), (.gemini, .unsupported)]))
         let model = Self.model(provider: provider)
 
         await model.refresh()
@@ -31,8 +31,7 @@ struct AgentIntegrationModelTests {
         #expect(model.needsInstall(.claude))
         #expect(model.needsInstall(.agy))
         #expect(!model.needsInstall(.codex))
-        #expect(!model.needsInstall(.grok))
-        #expect(!model.needsInstall(.gemini))
+                #expect(!model.needsInstall(.gemini))
     }
 
     @Test("讀狀態失敗要看得見(#949):留下原因、hasLoaded 仍為 false;重試成功就清掉")

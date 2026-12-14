@@ -371,7 +371,7 @@ struct MultiHostTests {
 struct AgentKindSymbolTests {
     @Test("每種 agent 有自己的圖示，不認得的種類用終端機")
     func symbolsDifferByKind() {
-        let kinds = ["claude", "codex", "grok", "agy", "gemini", "pi", "omp", "open_code", "github_copilot"]
+        let kinds = ["claude", "codex", "agy", "gemini", "open_code", "github_copilot"]
         let symbols = kinds.map(AgentKindSymbol.name(for:))
         #expect(Set(symbols).count == kinds.count, "不同種類的圖示重複:\(symbols)")
         #expect(AgentKindSymbol.name(for: "antigravity") == AgentKindSymbol.name(for: "agy"))

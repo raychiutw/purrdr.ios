@@ -4,7 +4,7 @@ import Foundation
 /// 對話紀錄的逐行解析由主機服務做(ADR-0024,`conversation.*`),app 不再解析。
 /// 沒有這一組的 Agent 沒有可讀的對話紀錄(畫面顯示不支援)。
 ///
-/// 方言是常數表,以 `name` 為身分(同一份方言可以給多種 Agent 用,例如 Pi 與 OMP)。
+/// 方言是常數表,以 `name` 為身分。
 public struct TranscriptDialect: Sendable, Equatable, Hashable {
     /// 方言的驗證狀態(每組記錄驗證過的 Agent 版本)。
     public enum Verification: Sendable, Equatable {
@@ -18,7 +18,7 @@ public struct TranscriptDialect: Sendable, Equatable, Hashable {
     public let verification: Verification
     /// 以 session id 定位的位置規則。
     public let locator: TranscriptLocator
-    /// 接受路徑參照(integration 以路徑回報,agy、Pi、OMP)時的位置規則;`nil` 表示只接受 id。
+    /// 接受路徑參照(integration 以路徑回報,agy)時的位置規則;`nil` 表示只接受 id。
     public let reportedPathLocator: TranscriptLocator?
     public let slashMenu: SlashMenuSource
     /// 有 subagent、workflow 與背景 agents 窗格(Claude Code)。
@@ -63,23 +63,11 @@ extension TranscriptDialect {
         slashMenu: .discovered, supportsSubagents: true, readsSessionStatus: true
     )
 
-    /// Grok 的 ACP `session/update` log(§4.3)。【未實測】
-    public static let grok = TranscriptDialect(
-        name: "grok", verification: .unverified(documentedFor: "Grok 1.0.52"), locator: .grok,
-        slashMenu: .fixed(SlashMenuSource.grokCommands)
-    )
-
     /// Antigravity(`agy`)的 step JSONL(§4.4)。
     public static let antigravity = TranscriptDialect(
         name: "antigravity", verification: .verified(agentVersion: "Antigravity CLI 1.5.14"), locator: .antigravity,
         reportedPathLocator: .reportedPath(),
         slashMenu: .fixed(SlashMenuSource.antigravityCommands), readsSessionStatus: true
-    )
-
-    /// Pi 與 OMP 共用的 journal(§4.5)。【未實測】
-    public static let piJournal = TranscriptDialect(
-        name: "pi-journal", verification: .unverified(documentedFor: "Pi coding-agent session format"), locator: .piJournal,
-        reportedPathLocator: .reportedPath(headerCheck: TranscriptLocator.piJournal.headerCheck)
     )
 
     /// Codex 的 rollout JSONL(§4.2)。【未實測】
@@ -89,5 +77,5 @@ extension TranscriptDialect {
     )
 
     /// 全部的方言。
-    public static let all: [TranscriptDialect] = [.claude, .grok, .antigravity, .piJournal, .codex]
+    public static let all: [TranscriptDialect] = [.claude, .antigravity, .codex]
 }

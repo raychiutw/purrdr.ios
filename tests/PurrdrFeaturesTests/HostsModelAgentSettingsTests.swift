@@ -24,7 +24,7 @@ struct HostsModelAgentSettingsTests {
     }
 
     /// 主機服務(經 SSH 橋接)回報主機上裝了哪些 Agent(`agents.installed`,#783)。
-    static func service(installed: Set<String> = [], all: [String] = ["claude", "codex", "grok", "agy", "pi", "omp"]) -> InMemoryHostService {
+    static func service(installed: Set<String> = [], all: [String] = ["claude", "codex", "agy", "grok", "pi", "omp"]) -> InMemoryHostService {
         InMemoryHostService { message in
             guard case .agentsInstalled(let request) = message else { return [] }
             return [.agentsInstalledResult(.init(requestId: request.requestId, agents: all.map { .init(agent: $0, installed: installed.contains($0)) }))]
@@ -51,6 +51,28 @@ struct HostsModelAgentSettingsTests {
         #expect(model.enabledAgents(on: .demo) == Set(HostAgentSettings.configurable))
         let (configured, _) = Self.model(Self.host(enabled: [.agy]))
         #expect(configured.enabledAgents(on: configured.selection) == [.agy])
+    }
+
+    @Test("舊的 enabledAgents 含已移除的 Grok、Pi、OMP:讀得進來、忽略它們、選單不列")
+    func removedAgentsInStoredSettingsAreIgnored() throws {
+        let host = Self.host(enabled: [.claude])
+        let encoded = try #require(String(data: JSONEncoder().encode(host), encoding: .utf8))
+        #expect(encoded.contains(#""enabledAgents":["claude"]"#))
+        let legacy = encoded.replacingOccurrences(of: #""enabledAgents":["claude"]"#, with: #""enabledAgents":["claude","grok","pi","omp"]"#)
+        let decoded = try JSONDecoder().decode(HostConfiguration.self, from: Data(legacy.utf8))
+        #expect(decoded.enabledAgents == [.claude])
+
+        let (model, _) = Self.model(decoded)
+        #expect(model.enabledAgents(on: .host(decoded.id)) == [.claude])
+        #expect(HostAgentSettings.newChatAgents(enabled: model.enabledAgents(on: .host(decoded.id))) == [.claude])
+    }
+
+    @Test("偵測到主機上有 Grok、Pi、OMP 也不會打開它們")
+    func detectedRemovedAgentsAreNotEnabled() async {
+        let host = Self.host()
+        let (model, store) = Self.model(host, service: Self.service(installed: ["claude", "grok", "pi", "omp"]))
+        await model.initializeAgentSettings(for: host.id, isNewHost: true)
+        #expect(store.hosts.first?.enabledAgents == [.claude])
     }
 
     @Test("改設定存進主機設定,不算主機的修改(不同步)、不重建連線")

@@ -50,7 +50,7 @@ public enum TranscriptReadError: Error, Equatable {
     case compressed
     /// 對話紀錄超過主機服務的讀取上限(16 MiB),讀不滿行數:不是不存在,手機上也讀不了。
     case tooLarge
-    /// 檔案的 header 與回報的 session 不符(Pi／OMP,§4.5)。下次重新定位。
+    /// 檔案的 header 與回報的 session 不符(Codex)。下次重新定位。
     case mismatch
     /// 讀取中檔案變了或回應格式不對：重試。
     case changed
@@ -359,7 +359,7 @@ public struct PreviewReading: Sendable, Equatable {
 
 extension TranscriptReader {
     /// 列表預覽(行為規格 §4.7、R-L01):一次往返請主機算好所有聊天的預覽(`conversation.previews`);帶已知版本的沒變只回 unchanged(#205)。
-    /// session id 或路徑不安全的請求略過。回傳 key → 讀取結果;沒有檔案、有歧義或 header 不符(Pi／OMP、Codex)的聊天不在結果裡。
+    /// session id 或路徑不安全的請求略過。回傳 key → 讀取結果;沒有檔案、有歧義或 header 不符(Codex)的聊天不在結果裡。
     /// 連線沒有聊天通道時丟需要更新主機服務。
     public func previewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] {
         guard requests.contains(where: { TranscriptCommand.PreviewEntry($0) != nil }) else { return [:] }

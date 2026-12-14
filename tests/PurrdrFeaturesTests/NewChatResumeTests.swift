@@ -54,7 +54,7 @@ struct NewChatResumeTests {
         #expect(request.agentKind == .claude)
     }
 
-    @Test("換 agent 或資料夾:選擇回到「新的聊天」;Grok 這類不能續接的 agent 不讀清單")
+    @Test("換 agent 或資料夾:選擇回到「新的聊天」;Gemini 這類不能續接的 agent 不讀清單")
     func resetsChoiceAndSkipsUnsupportedAgents() async {
         let service = Self.hostService()
         let model = Self.model(service)
@@ -62,7 +62,7 @@ struct NewChatResumeTests {
         await model.refreshSessions()
         model.choice = .resume("48b84c34-58a1-465f-94b2-370ed0699957")
 
-        model.agent = .grok
+        model.agent = .gemini
         #expect(model.choice == .new)
         await model.refreshSessions()
 

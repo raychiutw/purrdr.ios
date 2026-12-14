@@ -90,14 +90,6 @@ struct BlockedPromptParserTests {
         #expect(prompt.options.filter { AnswerKeys.keys(for: .option($0), agentKind: "claude") == nil }.map(\.number) == [10, 11])
     }
 
-    @Test("Grok 的 (●)/(○) 列;字母列不是選項")
-    func grokRows() throws {
-        let prompt = try Self.parse("grok-permission", kind: "grok")
-
-        #expect(prompt.question == "Allow this command?")
-        #expect(Self.labels(prompt) == ["Yes, proceed", "Yes, always allow in this session", "No, cancel"])
-    }
-
     @Test("Codex:游標是 ›;Would you like to… 段落成為細節(指令是內容，散文是摘要)")
     func codexCommand() throws {
         let prompt = try Self.parse("codex-command", kind: "codex")

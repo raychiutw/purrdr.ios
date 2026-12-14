@@ -3,26 +3,24 @@ import PurrdrCore
 import PurrdrTestSupport
 import Testing
 
-/// 各 agent 打 `/` 時的選單來源(行為規格 F9.1、#37 G17)。Grok、Antigravity 用固定清單(取自各自的官方文件,
-/// 【未實測】);Pi／OMP 沒有選單;Claude 的清單由主機上發現(#15)。
+/// 各 agent 打 `/` 時的選單來源(行為規格 F9.1、#37 G17)。Antigravity 用固定清單;其他 agent 沒有選單;Claude 的清單由主機上發現(#15)。
 @Suite("Slash 選單來源")
 struct SlashMenuSourceTests {
     static func menu(_ kind: String) -> SlashMenuSource {
         AgentCatalog.profile(forHerdrName: kind).transcript?.slashMenu ?? SlashMenuSource.none
     }
 
-    @Test("Grok 與 Antigravity 有各自的固定清單;Pi、OMP 沒有選單;Claude 由主機發現")
+    @Test("Antigravity 有固定清單;Grok、Pi、OMP 與其他 agent 沒有選單;Claude 由主機發現")
     func menuSourceByAgentKind() {
         #expect(Self.menu("pi") == .none)
         #expect(Self.menu("omp") == .none)
+        #expect(Self.menu("grok") == .none)
         #expect(Self.menu("amp") == .none)
         #expect(Self.menu("claude") == .discovered)
-        guard case .fixed(let grok) = Self.menu("grok"), case .fixed(let agy) = Self.menu("agy") else {
-            Issue.record("Grok／agy 沒有固定清單")
+        guard case .fixed(let agy) = Self.menu("agy") else {
+            Issue.record("agy 沒有固定清單")
             return
         }
-        #expect(grok.first { $0.name == "model" } == SlashCommand(name: "model", argumentHint: "<name>", summary: "Switch the active model"))
-        #expect(grok.contains { $0.name == "compact" && $0.argumentHint == "[context]" })
         #expect(agy.contains { $0.name == "rewind" })
         #expect(agy.contains { $0.name == "voice" })
         #expect(!agy.contains { $0.name == "compact-mode" })
@@ -52,7 +50,7 @@ struct SlashMenuSourceTests {
     /// 選單只在草稿是 `/` 加 `[\w:-]*` 時出現(F9.3),名稱必須符合同樣的字元;同一份清單不可重複。
     @Test("固定清單的名稱不重複，且只含選單比對用的字元")
     func fixedListsAreWellFormed() {
-        for kind in ["grok", "agy", "codex"] {
+        for kind in ["agy", "codex"] {
             guard case .fixed(let commands) = Self.menu(kind) else {
                 Issue.record("\(kind) 沒有固定清單")
                 continue

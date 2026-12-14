@@ -6,9 +6,8 @@ extension TranscriptLocation {
         TranscriptLocation(locator: locator, reference: .id(id), cwd: cwd)
     }
 
-    /// 回報路徑(Pi／OMP 路徑要檢查 header,agy 不用)。
-    public static func path(_ path: String, readsHeader: Bool = false) -> TranscriptLocation {
-        let dialect: TranscriptDialect = readsHeader ? .piJournal : .antigravity
+    public static func path(_ path: String) -> TranscriptLocation {
+        let dialect: TranscriptDialect = .antigravity
         return TranscriptLocation(locator: dialect.reportedPathLocator ?? dialect.locator, reference: .path(path))
     }
 }
@@ -19,6 +18,6 @@ extension TranscriptTarget {
     }
 
     public static func path(_ dialect: TranscriptDialect, _ path: String) -> TranscriptTarget {
-        TranscriptTarget(dialect: dialect, location: .path(path, readsHeader: dialect == .piJournal), sessionKey: path)
+        TranscriptTarget(dialect: dialect, location: .path(path), sessionKey: path)
     }
 }

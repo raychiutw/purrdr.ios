@@ -15,7 +15,7 @@ extension HTTPSHostConnection {
         }
     }
 
-    /// 每個請求都有一筆(沒讀到的是空內容,同 SSH 預覽腳本只印「標記 key」);讀得到的帶範圍與版本(Pi／Codex 的整段檔尾另帶 header)。
+    /// 每個請求都有一筆(沒讀到的是空內容,同 SSH 預覽腳本只印「標記 key」);讀得到的帶範圍與版本(Codex 的整段檔尾另帶 header)。
     private func readPreviews(_ requests: [PreviewRequest]) async throws -> [String: TranscriptPreviewBody] {
         var located: [(request: PreviewRequest, location: PreviewLocation)] = []
         for request in requests {
@@ -126,7 +126,7 @@ extension HTTPSHostConnection {
     }
 }
 
-/// 列表預覽定位到的對話紀錄;`header` 只有要檢查 header 的格式(Pi／Codex)有。
+/// 列表預覽定位到的對話紀錄;`header` 只有要檢查 header 的格式(Codex)有。
 struct PreviewLocation: Sendable {
     let path: String
     let header: [String]?
