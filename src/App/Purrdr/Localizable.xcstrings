@@ -1474,41 +1474,6 @@
         }
       }
     },
-    "%lld Attachments" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Attachment"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Attachments"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hant" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld 個附件"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld added, %lld removed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1832,28 +1797,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 個執行中"
-          }
-        }
-      }
-    },
-    "%lld s" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 秒"
-          }
-        }
-      }
-    },
-    "%lld seconds" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 秒"
           }
         }
       }
@@ -4326,17 +4269,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法取得對話內容"
-          }
-        }
-      }
-    },
-    "Chat and Input" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "聊天與輸入"
           }
         }
       }
@@ -8291,17 +8223,6 @@
         }
       }
     },
-    "Haptics" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "觸覺回饋"
-          }
-        }
-      }
-    },
     "Has Purrdr Plus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9480,17 +9401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "金鑰還留在主機上"
-          }
-        }
-      }
-    },
-    "Keyboard and Haptics" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鍵盤與觸覺"
           }
         }
       }
@@ -14635,17 +14545,6 @@
         }
       }
     },
-    "Return Key Sends" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按 Return 送出"
-          }
-        }
-      }
-    },
     "Review" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15075,17 +14974,6 @@
         }
       }
     },
-    "Send Now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立即送出"
-          }
-        }
-      }
-    },
     "Send Test Notification" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15148,28 +15036,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在傳送 %@…"
-          }
-        }
-      }
-    },
-    "Sending in %lld seconds. Undo is available." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 秒後送出，可以撤回。"
-          }
-        }
-      }
-    },
-    "Sending in %llds" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 秒後送出"
           }
         }
       }
@@ -20996,17 +20862,6 @@
         }
       }
     },
-    "Undo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤回"
-          }
-        }
-      }
-    },
     "Undo Purrdr’s Changes to Notes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21014,17 +20869,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "復原 Purrdr 對註記的變更"
-          }
-        }
-      }
-    },
-    "Undo Send" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送出可撤回"
           }
         }
       }
@@ -22606,17 +22450,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你送出的文字會拒絕這個請求，並告訴 Agent 原因。"
-          }
-        }
-      }
-    },
-    "Your message, not sent yet. %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的訊息，還沒送出。%@"
           }
         }
       }

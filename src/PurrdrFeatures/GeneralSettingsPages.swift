@@ -36,40 +36,6 @@ struct AppearanceInlineRow: View {
     }
 }
 
-/// 聊天與輸入頁(#853):Return 送出、觸覺、送出可撤回、用量顯示。
-struct ChatAndInputSettingsPage: View {
-    @Bindable var model: SettingsModel
-
-    var body: some View {
-        SettingsPageList {
-            Section {
-                Toggle("Return Key Sends", isOn: $model.returnSends)
-                    .accessibilityIdentifier("settings.returnSends")
-                Toggle("Haptics", isOn: $model.hapticsEnabled)
-                    .accessibilityIdentifier("settings.haptics")
-            } header: {
-                Text("Keyboard and Haptics")
-                    .foregroundStyle(.secondaryText)
-            }
-
-            // 送出可撤回(#300):0–10 秒,0 為關閉。
-            Section {
-                Stepper(value: $model.undoSendSeconds, in: UndoSendSettings.range) {
-                    LabeledContent("Undo Send") {
-                        Text(model.undoSendSeconds == 0 ? String(localized: "Off") : String(localized: "\(model.undoSendSeconds) s"))
-                            .monospacedDigit()
-                    }
-                }
-                .accessibilityValue(Text(model.undoSendSeconds == 0
-                    ? String(localized: "Off") : String(localized: "\(model.undoSendSeconds) seconds")))
-                .accessibilityIdentifier("settings.undoSend")
-            }
-        }
-        .navigationTitle("Chat and Input")
-        .hidesCollapsedTitle()
-    }
-}
-
 /// App 鎖(#284、#1266):設定根頁「一般」區的就地開關;不能用時列尾下方一行說明原因。
 struct AppLockInlineRow: View {
     let lock: AppLock

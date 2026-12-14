@@ -57,5 +57,4 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case uiTestingRecentPhotos = "-uiTestingRecentPhotos"
     case uiTestingSimulatedFileUpload = "-uiTestingSimulatedFileUpload"
     case uiTestingSimulatedVideo = "-uiTestingSimulatedVideo"
-    case uiTestingUndoSend = "-uiTestingUndoSend"
 }

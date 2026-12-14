@@ -645,10 +645,8 @@ public final class ConversationModel {
     private let safeSend: SafeSend
     /// 同一個對話依序送出(#892)。
     private let sendLane: SendLane
-    /// 送出前依序經過的步驟(#299):機密偵測、撤回倒數、離線佇列…由建立者注入。
+    /// 送出前依序經過的步驟(#299):機密偵測、離線佇列…由建立者注入。
     private let sendPipeline: SendPipeline
-    /// 送出管線裡的撤回倒數(#300):畫面以它在對話最下面畫出倒數中的訊息;沒有這個步驟時是 `nil`。
-    public let undoSend: UndoSendCountdown?
     /// 管線裡的離線佇列(#301):離線時送出的訊息排在這台主機的佇列;沒有這個步驟時離線不能送出。
     public var offlineQueue: OfflineQueue? { offlineQueueStep?.queue }
     private let offlineQueueStep: OfflineQueueStep?
@@ -899,7 +897,6 @@ public final class ConversationModel {
         screens = PaneScreenRound(read: { format in try await client.readPane(paneID: paneID, format: format) })
         secretCheck = sendStages.secretCheck
         sendWhenDoneStep = sendStages.sendWhenDone
-        undoSend = sendStages.undo
         offlineQueueStep = sendStages.offlineQueue
         youShouldKnow = links.youShouldKnow
         agentFiles = links.agentFiles
@@ -1692,7 +1689,7 @@ public final class ConversationModel {
         // 行動網路上要傳大影片:先提醒會用掉多少流量,使用者確認才送(#474)。
         if composerAttachments.requestCellularConfirmation() { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        // 核准等待中:文字當拒絕理由,不經送出管線(拒絕送出就不可撤回、也不排隊;機密偵測在 `AgentRequestsModel.answer`)(#976)。
+        // 核准等待中:文字當拒絕理由,不經送出管線(拒絕送出也不排隊;機密偵測在 `AgentRequestsModel.answer`)(#976)。
         if denyReasonCard != nil, !text.isEmpty {
             await sendAsDenyReason(text)
             return
@@ -1783,7 +1780,7 @@ public final class ConversationModel {
                 text: text, paneID: paneID, expectedSession: boundSessionID ?? knownSessionID, createdAt: clock.now(),
                 workspaceID: currentAgent?.workspaceID)
         }
-        // 連線狀態在步驟輪到時才讀:撤回倒數期間可能斷線或恢復。
+        // 連線狀態在步驟輪到時才讀。
         switch await sendPipeline.prepare(outgoing, isHostReachable: { [weak self] in !(self?.isOffline ?? false) }) {
         case .proceed(let prepared):
             if let carried { carriedSends.removeAll { $0.key == carried.key } }
@@ -1791,7 +1788,7 @@ public final class ConversationModel {
         case .halt(let halt):
             // 離線佇列接手時(不放回草稿),佇列保存的 OutgoingPrompt 已帶這個識別碼,在這裡用掉。
             if !halt.restoresDraft, let carried { carriedSends.removeAll { $0.key == carried.key } }
-            // 放回的是使用者打的原文(不是步驟改過的);步驟等待期間(撤回倒數)又打了字時，原文放在前面、不蓋掉新打的。
+            // 放回的是使用者打的原文(不是步驟改過的);步驟等待期間(機密偵測)又打了字時，原文放在前面、不蓋掉新打的。
             if halt.restoresDraft { putBackInDraft(text) }
         }
     }
