@@ -358,6 +358,7 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(t.minY, c.minY - 0.5, "\(label):開關上緣超出卡片 card=\(c) toggle=\(t)")
             XCTAssertLessThanOrEqual(t.maxY, c.maxY + 0.5, "\(label):開關下緣超出卡片(被截斷) card=\(c) toggle=\(t)")
             XCTAssertTrue(toggle.isHittable, "\(label):開關點不到")
+            XCTAssertTrue(app.element("guide.notifications.hint").exists, "\(label):沒有通知說明")
             app.terminate()
         }
     }
