@@ -3,7 +3,8 @@ import SwiftUI
 
 /// 連線方式頁(設定第 3 層,#1269、ADR-0033、ADR-0034):一台主機存的所有連線方式。
 ///
-/// 系統清單:`EditButton` 加 `.onMove` 拖拉排序(順序就是優先序)、「目前使用」可指定、有 2 組以上才出現「自動備援」開關(預設關)。
+/// 系統清單:`.onMove` 拖拉排序(順序就是優先序;2 組以上時系統的排序圖示常駐,不必先按「編輯」)、「目前使用」可指定
+/// (列的長按選單,或點進明細右上選單的「啟用」)、有 2 組以上才出現「自動備援」開關(預設關)。
 /// 新增與編輯單組連線用 sheet(任務型流程:連線測試、host key 確認與掃 QR 都在 sheet 自己的堆疊內)。
 struct ConnectionMethodsPage: View {
     let hosts: HostsModel
@@ -69,14 +70,15 @@ struct ConnectionMethodsPage: View {
                 Text("Connection Methods")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Purrdr uses the one marked In Use. Drag to set the order. Swipe right on a row to use it.")
+                Text("Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to use or remove it.")
             }
             .listRowBackground(AppSurface.groupedRow)
             if rows.count >= 2 { failoverSection }
         }
         .appGroupedList()
         #if os(iOS)
-        .toolbar { EditButton().accessibilityIdentifier("connections.edit") }
+        // 2 組以上:排序圖示常駐(編輯模式恆開,沒有刪除鈕——移除走明細選單或長按選單)。
+        .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))
         #endif
         .sheet(item: $sheet) { item in editorSheet(item) }
         .sheet(item: $relaySwitch) { model in
@@ -209,6 +211,28 @@ struct ConnectionMethodsPage: View {
 
     // MARK: - 編輯 sheet
 
+    /// 明細左上的選單:啟用這一組(不是目前使用的才有)、移除(多於一組才有,先關 sheet 再問確認)。
+    private func detailMenu(for row: HostConnectionRow) -> some View {
+        Menu {
+            if !row.isCurrent {
+                Button("Use This One", systemImage: "checkmark.circle") {
+                    sheet = nil
+                    use(row)
+                }
+            }
+            if rows.count > 1 {
+                Button("Remove", systemImage: "trash", role: .destructive) {
+                    sheet = nil
+                    removing = row
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("connections.detail.menu")
+    }
+
     @ViewBuilder
     private func editorSheet(_ item: EditorSheet) -> some View {
         if let host {
@@ -223,6 +247,15 @@ struct ConnectionMethodsPage: View {
                     if case .add = item, saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
                 } onIconSaved: {
                     sheet = nil
+                }
+                .toolbar {
+                    if case .edit(let id) = item, let row = rows.first(where: { $0.id == id }), !row.isCurrent || rows.count > 1 {
+                        #if os(iOS)
+                        ToolbarItem(placement: .topBarLeading) { detailMenu(for: row) }
+                        #else
+                        ToolbarItem(placement: .navigation) { detailMenu(for: row) }
+                        #endif
+                    }
                 }
             }
         }

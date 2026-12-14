@@ -766,8 +766,21 @@ final class DailySmokeUITests: XCTestCase {
             let failover = app.switches["connections.failover"]
             XCTAssertTrue(app.scrollIntoView(failover, search: .down, limit: 6, timeout: 5), "有兩組連線方式卻沒有自動備援開關")
             XCTAssertEqual(failover.value as? String, "1", "按「開啟自動備援」後開關沒有打開")
-            // 刪除第 2 組:先確認;只剩一組時開關消失。
-            rows.element(boundBy: 1).swipeLeft()
+            // 兩組以上:每列右側常駐系統的排序圖示(不必先按「編輯」),拖拉就能調優先順序。
+            let handles = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Reorder'"))
+            XCTAssertTrue(UITestWait.until(timeout: 5) { handles.count >= 2 }, "兩組以上的連線方式沒有排序圖示")
+            // 點一列看明細:右上選單有「啟用」(不是目前使用的那組才有),選了就改用它。
+            rows.element(boundBy: 1).tap()
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "點第 2 列沒有開出明細")
+            let more = app.buttons["connections.detail.menu"]
+            XCTAssertTrue(more.waitUntilExists(timeout: 5), "明細右上沒有選單")
+            more.tap()
+            app.buttons["Use This One"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "啟用後沒有關掉明細")
+            XCTAssertTrue(rows.element(boundBy: 1).label.contains("In Use"), "啟用後第 2 組沒有標示使用中")
+            // 刪除現在不是使用中的那一組:明細選單 → 移除 → 確認;只剩一組時開關消失。
+            rows.element(boundBy: 0).tap()
+            app.buttons["connections.detail.menu"].tapWhenReady()
             app.buttons["Remove"].firstMatch.tapWhenReady()
             app.buttons["Remove"].firstMatch.tapWhenReady()
             XCTAssertTrue(UITestWait.until(timeout: 5) { rows.count == 1 }, "刪除後沒有剩一組連線方式")
