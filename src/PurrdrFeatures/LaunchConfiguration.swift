@@ -118,7 +118,6 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let hostServiceIsOutdated: Bool
     public let hasNoHosts: Bool
     public let seedsDataUsage: Bool
-    public let undoSendCountdown: Bool
     public let showsWelcome: Bool
     public let simulatesVideo: Bool
     /// `-uiTestingSimulatedFileUpload`:檔案 tab 的「上傳檔案」不開文件挑選器,直接上傳一個與家目錄已有項目同名的檔案(#626)。
@@ -183,7 +182,6 @@ public struct LaunchConfiguration: Equatable, Sendable {
         hasNoHosts = has(.uiTestingNoHosts)
         startsInDemoMode = has(.selectDemo) || (!has(.uiTestingNoHosts) && seeded.isEmpty)
         seedsDataUsage = has(.seedDataUsage)
-        undoSendCountdown = has(.uiTestingUndoSend)
         showsWelcome = has(.showWelcome)
         simulatesVideo = has(.uiTestingSimulatedVideo)
         simulatesFileUpload = has(.uiTestingSimulatedFileUpload)

@@ -119,30 +119,6 @@ struct SettingsModelTests {
 
     // MARK: - 偏好
 
-    @Test("Return 送出預設開，改了存在輸入列讀的同一個 key")
-    func returnSendsDefaultsOnAndPersists() {
-        let defaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!
-        let model = Self.model(defaults: defaults)
-        #expect(model.returnSends)
-
-        model.returnSends = false
-
-        #expect(defaults.object(forKey: ComposerSettings.returnSendsKey) as? Bool == false)
-        #expect(Self.model(defaults: defaults).returnSends == false)
-    }
-
-    @Test("觸覺回饋預設開，改了存在觸覺讀的同一個 key")
-    func hapticsDefaultsOnAndPersists() {
-        let defaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!
-        let model = Self.model(defaults: defaults)
-        #expect(model.hapticsEnabled)
-
-        model.hapticsEnabled = false
-
-        #expect(defaults.object(forKey: HapticSettings.enabledKey) as? Bool == false)
-        #expect(Self.model(defaults: defaults).hapticsEnabled == false)
-    }
-
     @Test("外觀預設自動，改了存在 app 根畫面讀的同一個 key")
     func appearanceDefaultsAutomaticAndPersists() {
         let defaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!

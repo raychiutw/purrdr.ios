@@ -73,8 +73,6 @@ struct LaunchEnvironment {
     var seedTraffic: (@MainActor (TrafficMeter) -> Void)?
     var liveActivity: LiveActivityParts
     var reviewPrompt: ReviewPrompt
-    /// 送出可撤回的秒數;`nil` 沿用使用者的本機偏好。
-    var undoSendSeconds: (@MainActor () -> Int)?
     var hostSyncStore: any HostSyncStore
     var hitchLog: DiagnosticLogFile
     /// 診斷事件(#688):連線、網路切換、回前景決策、會員流程;正式寫進 `hitchLog`(受「操作記錄」開關控制),UI 測試不記。

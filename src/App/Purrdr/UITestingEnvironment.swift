@@ -35,7 +35,6 @@ enum UITestingEnvironment {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let usesFakeBackend = configuration.member.usesFakeBackend
         let seedTraffic: (@MainActor (TrafficMeter) -> Void)? = configuration.seedsDataUsage ? { @MainActor meter in UITestingEnvironment.seedLaunchTraffic(meter) } : nil
-        let undoSendSeconds: @MainActor () -> Int = { configuration.undoSendCountdown ? 10 : 0 }
         let pushParts = LaunchEnvironment.PushParts(
             platform: UITestingPushPlatform(isAuthorized: usesFakeBackend), store: InMemoryPushPairingStore(partition: partition),
             loadDevice: {
@@ -111,8 +110,6 @@ enum UITestingEnvironment {
                 controller: NoLiveActivityController(areActivitiesEnabled: !configuration.disablesLiveActivity), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader(),
                 choices: InMemoryLiveActivityChoiceStore(LiveActivityChoices(hintAcknowledged: true))),
             reviewPrompt: ReviewPrompt(store: InMemoryReviewPromptStore(), appVersion: version) {},
-            // 送出可撤回(#300):預設關閉(其他測試送出不等倒數);`-uiTestingUndoSend` 開 10 秒倒數。
-            undoSendSeconds: undoSendSeconds,
             // 主機同步:不讀寫這台模擬器的 UserDefaults(後台是 backend.invalid,開啟時一律提示需要 Purrdr Plus)。
             hostSyncStore: InMemoryHostSyncStore(partition: partition),
             // 每次啟動各用一個新資料夾:模擬器的 tmp 會跨測試保留,共用同一個資料夾會讓前面測試捲動留下的記錄

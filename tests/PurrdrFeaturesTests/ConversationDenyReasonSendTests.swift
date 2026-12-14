@@ -8,7 +8,7 @@ import Testing
 
 /// 核准等待中,輸入列送出的文字當拒絕理由(#976,#900 剩餘項)。
 /// 守分支:有無核准、有無 `deny_reason` 旗標、唯讀、離線、取消改回一般送出;
-/// 並確認走拒絕理由時不經送出管線(撤回倒數、離線佇列、做完再送),一般送出的路徑不變。
+/// 並確認走拒絕理由時不經送出管線(離線佇列、做完再送),一般送出的路徑不變。
 @MainActor
 @Suite("核准等待中的輸入列送出", .timeLimit(.minutes(1)))
 struct ConversationDenyReasonSendTests {
@@ -385,7 +385,7 @@ struct ConversationDenyReasonSendTests {
 
     // MARK: - 送出管線不受影響
 
-    @Test("走拒絕理由不經送出管線(撤回倒數不等待、做完再送不排隊);取消後的一般送出照常經過管線")
+    @Test("走拒絕理由不經送出管線(做完再送不排隊);取消後的一般送出照常經過管線")
     func pipelineUntouched() async throws {
         let calls = Mutex(0)
         let step = SendStepClosure { prompt, _ in

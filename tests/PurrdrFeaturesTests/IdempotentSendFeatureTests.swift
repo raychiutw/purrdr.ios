@@ -289,7 +289,7 @@ struct IdempotentSendFeatureTests {
         return (connection, model, prompts)
     }
 
-    @Test("放回後第一次送出被管線擋下(機密偵測、撤回)而放回草稿:再送仍沿用原識別碼,Agent 只收到一次")
+    @Test("放回後第一次送出被管線擋下(機密偵測)而放回草稿:再送仍沿用原識別碼,Agent 只收到一次")
     func putBackKeySurvivesPipelineHalt() async throws {
         var halts = 1
         let haltOnce = SendStepClosure { prompt, _ in

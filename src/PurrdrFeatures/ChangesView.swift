@@ -6,7 +6,7 @@ import SwiftUI
 /// 有評論時底部固定「N 則評論，共 M 個檔案 · 送出評論」。
 struct ChangesView: View {
     let model: ChangesModel
-    /// 送出評論：組好的訊息交給聊天(畫面先回到聊天，撤回倒數才看得到)。
+    /// 送出評論：組好的訊息交給聊天(畫面先回到聊天)。
     let submit: (String) -> Void
 
     var body: some View {

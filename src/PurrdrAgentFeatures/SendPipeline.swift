@@ -2,7 +2,7 @@ import Foundation
 import PurrdrCore
 
 /// 送出管線給步驟的環境(測試注入):現在時間、等待,以及**此刻**連不連得上主機。
-/// 撤回倒數、離線佇列的過期判斷用時鐘;離線佇列在輪到它時才問連線狀態(倒數期間連線可能變了)。
+/// 離線佇列的過期判斷用時鐘;離線佇列在輪到它時才問連線狀態。
 public struct SendPipelineClock: Sendable {
     public var now: @Sendable () -> Date
     public var sleep: Sleep
@@ -56,7 +56,7 @@ public struct OutgoingPrompt: Sendable, Equatable {
 
 /// 步驟擋下送出。
 public struct SendHalt: Sendable, Equatable {
-    /// 文字放回輸入框(撤回、機密偵測取消);`false` 表示步驟接手了這則訊息(例如排進離線佇列),輸入框維持清空。
+    /// 文字放回輸入框(機密偵測取消);`false` 表示步驟接手了這則訊息(例如排進離線佇列),輸入框維持清空。
     public var restoresDraft: Bool
 
     public init(restoresDraft: Bool) {
@@ -72,7 +72,7 @@ public enum SendStepResult: Sendable, Equatable {
     case halt(SendHalt)
 }
 
-/// 送出管線的一個步驟(機密偵測、撤回倒數、離線佇列…)。
+/// 送出管線的一個步驟(機密偵測、離線佇列…)。
 @MainActor
 public protocol SendStep {
     func process(_ prompt: OutgoingPrompt, clock: SendPipelineClock) async -> SendStepResult
@@ -93,22 +93,20 @@ public struct SendStepClosure: SendStep {
 }
 
 /// 聊天的送出管線有哪些步驟(#566):各步驟以具名欄位給,畫面直接拿到它們,管線不必以型別取回。
-/// 順序固定:機密偵測、Send When Done、撤回倒數、離線佇列,最後才是 `custom`(測試或其他步驟)。
+/// 順序固定:機密偵測、Send When Done、離線佇列,最後才是 `custom`(測試或其他步驟)。
 @MainActor
 public struct SendStages {
     public var secretCheck: SecretCheck?
     public var sendWhenDone: SendWhenDoneStep?
-    public var undo: UndoSendCountdown?
     public var offlineQueue: OfflineQueueStep?
     public var custom: [any SendStep]
 
     public init(
-        secretCheck: SecretCheck? = nil, sendWhenDone: SendWhenDoneStep? = nil, undo: UndoSendCountdown? = nil,
+        secretCheck: SecretCheck? = nil, sendWhenDone: SendWhenDoneStep? = nil,
         offlineQueue: OfflineQueueStep? = nil, custom: [any SendStep] = []
     ) {
         self.secretCheck = secretCheck
         self.sendWhenDone = sendWhenDone
-        self.undo = undo
         self.offlineQueue = offlineQueue
         self.custom = custom
     }
@@ -118,7 +116,6 @@ public struct SendStages {
         var all: [any SendStep] = []
         if let secretCheck { all.append(secretCheck) }
         if let sendWhenDone { all.append(sendWhenDone) }
-        if let undo { all.append(undo) }
         if let offlineQueue { all.append(offlineQueue) }
         return all + custom
     }
@@ -136,7 +133,7 @@ public struct SendPipeline {
         self.clock = clock
     }
 
-    /// 依序跑步驟;有步驟擋下就停，後面的不跑。`isHostReachable` 給步驟輪到時查連線狀態(離線佇列在倒數結束時才判斷)。
+    /// 依序跑步驟;有步驟擋下就停，後面的不跑。`isHostReachable` 給步驟輪到時查連線狀態。
     public func prepare(_ prompt: OutgoingPrompt, isHostReachable: @escaping @MainActor @Sendable () -> Bool = { true }) async -> SendStepResult {
         var current = prompt
         var stepClock = clock
@@ -151,7 +148,7 @@ public struct SendPipeline {
     }
 }
 
-/// 管線步驟「等使用者決定」的共用機制(撤回倒數、機密偵測):等到有人 `resolve`;
+/// 管線步驟「等使用者決定」的共用機制(機密偵測):等到有人 `resolve`;
 /// 等的 task 被取消(離開聊天)就當作「不送」,只收掉自己這一次。
 @MainActor
 final class UserDecision {

@@ -29,7 +29,7 @@ struct ComposerFormMeasureTests {
             ComposerTextEditor(
                 text: $text, isFocused: $isFocused,
                 options: ComposerEditorOptions(
-                    placeholder: "Message", returnSends: false, canSend: true,
+                    placeholder: "Message", canSend: true,
                     slashKey: { _ in false }, pasteAction: { .system }, onPasteImages: {}, onSend: {},
                     measureWidthReduction: reduction,
                     onLineMeasure: { probe.measure = $0 }

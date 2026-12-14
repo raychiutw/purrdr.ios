@@ -19,7 +19,6 @@ enum ConversationListContentBuilder {
         switch item.kind {
         case .offlineQueued, .offlineProblem: model.queuedPrompts.contains { "queued-\($0.id.uuidString)" == item.id }
         case .sendWhenDone(let position): position == 1 && model.sendWhenDone != nil
-        case .undoCountdown: model.undoSend?.pending != nil
         }
     }
 

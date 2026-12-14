@@ -65,7 +65,6 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoOutdatedHostService", [], { $0.hostServiceIsOutdated }),
         ("-uiTestingNoHosts", [], { $0.hasNoHosts }),
         ("-seedDataUsage", [], { $0.seedsDataUsage }),
-        ("-uiTestingUndoSend", [], { $0.undoSendCountdown }),
         ("-showWelcome", [], { $0.showsWelcome }),
         ("-uiTestingSimulatedVideo", [], { $0.simulatesVideo }),
         ("-uiTestingSimulatedFileUpload", [], { $0.simulatesFileUpload }),
