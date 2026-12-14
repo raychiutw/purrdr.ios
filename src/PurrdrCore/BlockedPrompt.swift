@@ -200,10 +200,6 @@ public enum BlockedPromptParser {
         }
         let column = index
         let rest = String(characters[index...])
-        // Grok:`2 (○) Yes, proceed`;字母列(`z (○) …`)不是選項。
-        if let grok = rest.wholeMatch(of: grokOption) {
-            return OptionLine(number: Int(grok.output.1) ?? 0, label: cleanLabel(String(grok.output.2)), checked: nil, isCursor: isCursor, column: column)
-        }
         guard let match = rest.wholeMatch(of: numberedOption), let number = Int(match.output.1) else { return nil }
         var label = String(match.output.2)
         var checked: Bool?
@@ -217,7 +213,6 @@ public enum BlockedPromptParser {
     }
 
     // 正規式只建一次(#585)。Regex 不是 Sendable,但建好後不可變、只讀,所以 nonisolated(unsafe)。
-    nonisolated(unsafe) private static let grokOption = /([1-9]) \([●○]\) (.+)/
     nonisolated(unsafe) private static let numberedOption = /(\d{1,2})[.)]\s+(.+)/
     nonisolated(unsafe) private static let checkbox = /\[([ xX✔✓])\]\s*/
     nonisolated(unsafe) private static let sidePanel = /\s{2,}[│┃┌└├╭╰]/

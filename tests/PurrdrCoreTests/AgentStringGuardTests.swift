@@ -54,7 +54,7 @@ struct AgentStringGuardTests {
                     if let range = Range(match.range(at: group), in: line) { found.append((index + 1, String(line[range]))) }
                 }
             }
-            // `case "grok", "agy":`:冒號之前的每個字面值都算。
+            // `case "kimi", "agy":`:冒號之前的每個字面值都算。
             if trimmed.hasPrefix("case \""), let colon = line.firstIndex(of: ":") {
                 let head = String(line[..<colon])
                 for match in literal?.matches(in: head, range: NSRange(head.startIndex..., in: head)) ?? [] {
@@ -80,7 +80,7 @@ struct AgentStringGuardTests {
         #expect(problems.isEmpty, "\(problems)")
     }
 
-    /// 找出 shell `case` 分支(`claude)`、`pi|pipath|codex)`)裡的 Agent 名稱。
+    /// 找出 shell `case` 分支(`claude)`、`kimi|codex)`)裡的 Agent 名稱。
     static func shellCaseViolations(inSource source: String) -> [(line: Int, literal: String)] {
         let alternatives = names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
         guard let pattern = try? NSRegularExpression(pattern: "^\\s*((?:[A-Za-z0-9_-]+\\|)*(?:[A-Za-z0-9_-]+))\\)\\s*(?:;;.*|[^\\s].*)?$"),
@@ -117,7 +117,7 @@ struct AgentStringGuardTests {
         claude)
         @X@
         ;;
-        pi|pipath|codex)
+        kimi|codex)
         echo
         ;;
         whole)
@@ -125,7 +125,7 @@ struct AgentStringGuardTests {
         esac
         """
         let hits = Self.shellCaseViolations(inSource: source).map { "\($0.line):\($0.literal)" }
-        #expect(hits == ["2:claude", "5:pi", "5:codex"], "\(hits)")
+        #expect(hits == ["2:claude", "5:kimi", "5:codex"], "\(hits)")
     }
 
     @Test("掃描器抓得到各種比對寫法，不誤判註解與一般字串")
@@ -134,7 +134,7 @@ struct AgentStringGuardTests {
         if kind == "claude" { }
         if "codex" != agent { }
         switch kind {
-        case "grok", "agy": break
+        case "kimi", "agy": break
         case .claude: break
         }
         // kind == "claude" 在註解裡不算
@@ -143,7 +143,7 @@ struct AgentStringGuardTests {
         guard agentKind != "antigravity" else { return }
         """
         let hits = Self.violations(inSource: source).map { "\($0.line):\($0.literal)" }
-        #expect(hits.sorted() == ["1:claude", "10:antigravity", "2:codex", "4:agy", "4:grok"].sorted(), "\(hits)")
+        #expect(hits.sorted() == ["1:claude", "10:antigravity", "2:codex", "4:agy", "4:kimi"].sorted(), "\(hits)")
     }
 
     @Test("AgentKind 已退場:程式碼不再出現(註解與文件不算)")

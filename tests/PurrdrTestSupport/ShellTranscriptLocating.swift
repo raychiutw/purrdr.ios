@@ -67,18 +67,8 @@ enum ShellTranscriptLocating {
                 .filter { fileManager.fileExists(atPath: $0.path(percentEncoded: false)) }
             guard let first = others.first else { throw TranscriptReadError.absent }
             return first.path(percentEncoded: false)
-        case .grok:
-            let sessions = home.appending(path: ".grok/sessions")
-            let folders = children(sessions).flatMap(children).filter { $0.lastPathComponent == id }
-            return try exactlyOne(folders.map { $0.appending(path: "updates.jsonl").path(percentEncoded: false) })
         case .antigravity:
             return home.appending(path: ".gemini/antigravity-cli/brain/\(id)/.system_generated/logs/transcript.jsonl").path(percentEncoded: false)
-        case .piJournal:
-            var roots = [".pi/agent/sessions", ".omp/agent/sessions", ".omp/agent/profiles"].map { home.appending(path: $0) }
-            roots.append(home.appending(path: ".local/share/omp"))
-            let matches = roots.flatMap { files(under: $0, depth: 3) }
-                .filter { $0.lastPathComponent == "\(id).jsonl" || $0.lastPathComponent.hasSuffix("_\(id).jsonl") }
-            return try exactlyOne(matches.map { $0.path(percentEncoded: false) })
         case .codex:
             let root = home.appending(path: ".codex")
             let rollouts = ["sessions", "archived_sessions"].flatMap { files(under: root.appending(path: $0), depth: 6) }

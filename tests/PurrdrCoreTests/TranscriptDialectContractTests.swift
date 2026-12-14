@@ -21,11 +21,11 @@ struct TranscriptDialectContractTests {
 
     @Test("Agent 種類 → 方言:別名統一、認不得的沒有對話紀錄、只有設定檔接受路徑的才收路徑參照")
     func catalogMapsKindsToDialects() throws {
-        for (kind, dialect) in [("claude", TranscriptDialect.claude), ("claude-code", .claude), ("codex", .codex), ("grok", .grok), ("grok-build", .grok),
-                                ("agy", .antigravity), ("antigravity", .antigravity), ("antigravity-cli", .antigravity), ("pi", .piJournal), ("omp", .piJournal)] {
+        for (kind, dialect) in [("claude", TranscriptDialect.claude), ("claude-code", .claude), ("codex", .codex),
+                                ("agy", .antigravity), ("antigravity", .antigravity), ("antigravity-cli", .antigravity)] {
             #expect(AgentCatalog.profile(forHerdrName: kind).transcript == dialect, "\(kind)")
         }
-        for kind in ["opencode", "copilot", "gemini", "future-agent", ""] {
+        for kind in ["opencode", "copilot", "gemini", "grok", "grok-build", "pi", "omp", "future-agent", ""] {
             #expect(AgentCatalog.profile(forHerdrName: kind).transcript == nil, "\(kind)")
         }
         for dialect in TranscriptDialect.all {
@@ -41,7 +41,6 @@ struct TranscriptDialectContractTests {
         #expect(TranscriptDialect.all.filter(\.supportsSubagents) == [.claude])
         #expect(TranscriptDialect.all.filter(\.readsSessionStatus) == [.claude, .antigravity])
         #expect(TranscriptDialect.claude.slashMenu == .discovered)
-        #expect(TranscriptDialect.piJournal.slashMenu == .none)
     }
 
     @Test("每份方言記錄驗證過(或文件描述)的 Agent 版本")

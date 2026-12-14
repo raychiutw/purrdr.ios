@@ -51,7 +51,7 @@ public struct SlashCatalog: Sendable, Equatable {
 
     public static let empty = SlashCatalog(sections: [], isComplete: true)
 
-    /// 固定清單(Grok、Antigravity)只有一個「內建」分組。
+    /// 固定清單(Antigravity)只有一個「內建」分組。
     public init(fixed commands: [SlashCommand]) {
         self.init(sections: [SlashSection(source: .builtIn, commands: commands)], isComplete: true)
     }
