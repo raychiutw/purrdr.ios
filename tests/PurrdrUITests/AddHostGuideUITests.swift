@@ -263,6 +263,22 @@ final class AddHostGuideUITests: XCTestCase {
         }
     }
 
+    /// 中繼模式掃 QR 沒有相機權限(#1352):說明不叫人手動輸入,備案是「關閉」而不是到不了的「改手動輸入」。
+    @MainActor
+    func testRelayScannerCameraDeniedOffersCloseNotManualEntry() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember, .uiTestingRelayMode, .uiTestingCameraDenied])
+        openGuide(app)
+        app.buttons["guide.option.macOS"].tap()
+        app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
+        app.buttons["account.relayBinding.use"].tapWhenReady()
+        app.buttons["relaySetup.next"].tapWhenReady()
+        app.buttons["relayPairing.scan"].tapWhenReady(timeout: 10)
+        XCTAssertTrue(app.descendants(matching: .any)["scanner.denied"].waitUntilExists(timeout: 5), "沒有說明相機權限")
+        XCTAssertFalse(app.buttons["scanner.manual"].exists, "中繼模式沒有手動輸入,不該有「改手動輸入」")
+        app.buttons["scanner.dismiss"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["relayPairing.scan"].waitUntilExists(timeout: 5), "關閉掃描後沒有回到配對畫面")
+    }
+
     /// 引導進行中收到 `purrdr://pair` 連結(F10、#1163、ADR-0029 第三節):已填位址時先問,選「繼續新增」保留已填內容,
     /// 再收到一次選「放棄並新增那台主機」才換成匯入頁。走真實接線(`openPendingImport` → `SettingsFlow` → 引導畫面登記)。
     @MainActor

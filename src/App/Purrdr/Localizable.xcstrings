@@ -2893,6 +2893,17 @@
         }
       }
     },
+    "Allow camera access for Purrdr in Settings to scan the pairing QR code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到「設定」允許 Purrdr 使用相機即可掃描配對 QR code。"
+          }
+        }
+      }
+    },
     "Allow “%@”?" : {
       "extractionState" : "manual",
       "localizations" : {
