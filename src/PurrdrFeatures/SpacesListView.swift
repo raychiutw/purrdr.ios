@@ -150,21 +150,23 @@ struct AgentKindAvatar: View {
     static let baseSide: CGFloat = 36
     // 方塊隨字級放大但有上限(#314、使用者決定);字母用實際字級(固定字級的字母會被稽核判為 Dynamic Type 不支援)。
     private let size: AvatarBox.Size
+    private let capsTypeSize: Bool
 
     /// `compact` 是對話裡每輪開頭的小頭像(#351,20pt);`size: .row` 是聊天列的頭像(#502)。
     init(kind: AgentID, compact: Bool = false) {
         self.init(kind: kind, size: compact ? .compact : .regular)
     }
 
-    init(kind: AgentID, size: AvatarBox.Size) {
+    init(kind: AgentID, size: AvatarBox.Size, capsTypeSize: Bool = true) {
         self.kind = kind
         self.size = size
+        self.capsTypeSize = capsTypeSize
     }
 
     var body: some View {
         let style = AgentKindAvatarStyle(kind: kind)
         AvatarBox(fill: style.palette.color, size: size)
-            .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
+            .dynamicTypeSize(capsTypeSize ? ...AgentStatusAvatar.largestTypeSize : ...DynamicTypeSize.accessibility5)
             .overlay {
                 Text(verbatim: style.letter)
                     .font(letterFont)

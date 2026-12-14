@@ -111,7 +111,7 @@ struct HostAgentsContent: View {
         let key = row.agent.canonicalName
         return Toggle(isOn: Binding(get: { row.isEnabled }, set: { setEnabled(row, $0) })) {
             HStack(spacing: 12) {
-                AgentKindAvatar(kind: AgentID(herdrName: key))
+                AgentKindAvatar(kind: AgentID(herdrName: key), size: .regular, capsTypeSize: false)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: row.name)
