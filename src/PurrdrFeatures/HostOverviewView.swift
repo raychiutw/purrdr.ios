@@ -252,6 +252,7 @@ struct HostRowLabel: View {
         if let detail {
             LabeledContent {
                 detail
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.trailing)
             } label: {
                 Text(title)
