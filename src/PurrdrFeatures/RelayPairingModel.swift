@@ -93,13 +93,6 @@ public final class RelayPairingModel {
         task = Task { await run(invitation) }
     }
 
-    /// 使用者不掃 QR、要手動輸入短碼(#1046):中繼配對沒有這條路,不送任何請求,引導改用 HTTPS 或 SSH。
-    public func useManualCode() {
-        task?.cancel()
-        remainingSeconds = nil
-        phase = .problem(.manualCodeNeedsQR)
-    }
-
     /// 回到掃描前(「再掃一次」)。
     public func reset() {
         cancel()

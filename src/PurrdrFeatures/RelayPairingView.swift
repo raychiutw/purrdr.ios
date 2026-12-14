@@ -108,13 +108,6 @@ struct RelayPairingView: View {
                 }
                 .primaryInlineButton()
                 .accessibilityIdentifier("relayPairing.scan")
-                Button {
-                    model.useManualCode()
-                } label: {
-                    Text("Type a Code Instead")
-                }
-                .secondaryInlineButton()
-                .accessibilityIdentifier("relayPairing.manual")
                 backButton
             case .connecting, .pending:
                 // 等核准或連線中也能退出:中斷配對、回到上一步。

@@ -67,7 +67,7 @@ struct RelayPairingProblemTests {
         let all: [RelayPairingProblem] = [
             .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .noApproverAvailable, .expired, .denied, .pairingUnavailable,
             .deviceLimit, .hostOffline, .hostBusy, .connectionLost, .appTooOld,
-            .pairingInvalid, .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
+            .pairingInvalid, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
             .saveFailed, .somethingWentWrong,
         ]
         #expect(Set(all.map(\.headline)).count == all.count)
@@ -81,7 +81,7 @@ struct RelayPairingProblemTests {
     @Test("走不通的條件要引導改用 HTTPS 或 SSH;重掃有機會成功的才給「再掃一次」")
     func guidanceFlags() {
         // #1046:手動短碼、QR 沒有中繼欄位、舊主機。
-        for problem in [RelayPairingProblem.manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay] {
+        for problem in [RelayPairingProblem.qrLacksRelay, .hostCannotPairViaRelay] {
             #expect(problem.suggestsOtherMethods)
             #expect(!problem.canScanAgain)
             #expect(problem.steps.joined().contains("HTTPS"))

@@ -299,20 +299,6 @@ struct RelayPairingModelTests {
 
     // MARK: - #1046 條件不符時引導
 
-    @Test("手動輸入短碼:不送配對請求,引導改用 HTTPS 或 SSH")
-    func manualCodeRedirects() {
-        let pairing = FakeRelayPairing()
-        let model = Self.model(pairing)
-
-        model.useManualCode()
-
-        #expect(model.phase == .problem(.manualCodeNeedsQR))
-        #expect(pairing.invitations.isEmpty)
-        if case .problem(let problem) = model.phase {
-            #expect(problem.suggestsOtherMethods)
-        }
-    }
-
     @Test("QR 沒有中繼欄位:不送配對請求,引導改用 HTTPS 或 SSH")
     func qrWithoutRelayFieldsRedirects() async throws {
         let pairing = FakeRelayPairing()

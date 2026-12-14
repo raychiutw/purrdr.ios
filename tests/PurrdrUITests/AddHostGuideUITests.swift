@@ -229,15 +229,10 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.element("relaySetup.code").waitUntilExists(timeout: 10), "選了中繼服務沒有顯示設定碼\n\(app.debugDescription)")
             XCTAssertTrue(app.element("relaySetup.command").exists, "沒有顯示要在主機上執行的指令")
             XCTAssertTrue(app.buttons["relaySetup.copy"].exists, "沒有複製設定碼的按鈕")
-            // 實機曾卡死:掃 QR 那步沒有返回;「改輸入配對碼」進到不支援的畫面也出不來。
+            // 實機曾卡死:掃 QR 那步沒有返回;另外中繼配對沒有手動輸入配對碼這條路,入口已拿掉。
             app.buttons["relaySetup.next"].tapWhenReady()
-            let manual = app.buttons["relayPairing.manual"]
-            XCTAssertTrue(manual.waitUntilExists(timeout: 10), "沒有進到掃 QR 那一步")
-            manual.tap()
-            let problemBack = app.buttons["relayPairing.back"]
-            XCTAssertTrue(problemBack.waitUntilExists(timeout: 5), "「改輸入配對碼」的說明畫面沒有出口")
-            problemBack.tap()
-            XCTAssertTrue(app.buttons["relayPairing.scan"].waitUntilExists(timeout: 5), "按返回沒有回到掃 QR 那一步")
+            XCTAssertTrue(app.buttons["relayPairing.scan"].waitUntilExists(timeout: 10), "沒有進到掃 QR 那一步")
+            XCTAssertFalse(app.buttons["relayPairing.manual"].exists, "中繼配對用不了手動輸入配對碼,不該有這個入口")
             app.buttons["relayPairing.backToSetup"].tap()
             XCTAssertTrue(app.element("relaySetup.code").waitUntilExists(timeout: 10), "掃 QR 那一步按返回沒有回到設定碼")
             app.buttons["relaySetup.back"].tap()

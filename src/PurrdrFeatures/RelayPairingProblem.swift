@@ -28,7 +28,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
     case appTooOld
     case pairingInvalid
     // QR 與主機的條件(#1046):不送配對請求,引導改用 HTTPS 或 SSH。
-    case manualCodeNeedsQR
     case qrLacksRelay
     case hostCannotPairViaRelay
     // 其他。
@@ -95,7 +94,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 要不要多放「改用 HTTPS 或 SSH 配對」(#1046):這條路現在走不通,或要等很久。
     public var suggestsOtherMethods: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .noApproverAvailable:
+        case .qrLacksRelay, .hostCannotPairViaRelay, .noApproverAvailable:
             return true
         default:
             return false
@@ -105,7 +104,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 重新掃一次 QR code 有機會成功。
     public var canScanAgain: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .appTooOld:
+        case .qrLacksRelay, .hostCannotPairViaRelay, .appTooOld:
             return false
         default:
             return true
@@ -128,7 +127,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .connectionLost: return String(localized: "The connection dropped")
         case .appTooOld: return String(localized: "Purrdr is too old to pair with this host")
         case .pairingInvalid: return String(localized: "This QR code is no longer valid")
-        case .manualCodeNeedsQR: return String(localized: "Relay Mode needs the QR code")
         case .qrLacksRelay: return String(localized: "This QR code doesn’t work with Relay Mode")
         case .hostCannotPairViaRelay: return String(localized: "This host can’t pair through Relay Mode yet")
         case .wrongHost: return String(localized: "This QR code doesn’t match the host")
@@ -180,11 +178,6 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [String(localized: "Update Purrdr, then try again.")]
         case .pairingInvalid:
             return [String(localized: "Create a new QR code on the host, then scan it again.")]
-        case .manualCodeNeedsQR:
-            return [
-                String(localized: "A code typed by hand can’t be used with Relay Mode."),
-                String(localized: "Pair with HTTPS or SSH instead."),
-            ]
         case .qrLacksRelay:
             return [String(localized: "Pair with HTTPS or SSH instead.")]
         case .hostCannotPairViaRelay:
