@@ -218,7 +218,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     @MainActor
     func testPaywall() throws {
         for size in [nil, Self.ax5] {
-            let app = XCUIApplication.launchAuditing(contentSize: size)
+            let app = XCUIApplication.launchAuditing(flags: [.seedHost], contentSize: size)
             app.openPlusPaywall()
             // AX5 時方案卡在畫面外(List 是 lazy,不在無障礙樹),先等頁面出來再捲到方案卡。
             XCTAssertTrue(app.collectionViews.firstMatch.waitUntilExists(timeout: 15), "沒有開出付費牆")
