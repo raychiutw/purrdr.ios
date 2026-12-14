@@ -778,7 +778,7 @@ struct UserBubbleView: View {
     @Environment(\.bubbleImages) private var context
     @Environment(\.inlineSlashNames) private var slashNames
 
-    /// 開頭的 skill／slash 指令用主色(有主機主題時是主題 accent;#329),其餘照泡泡的文字色。
+    /// 開頭的 skill／slash 指令用主色(#329),其餘照泡泡的文字色。
     static func highlighted(_ text: String, known: Set<String> = []) -> AttributedString {
         var attributed = AttributedString(text)
         for range in SlashToken.ranges(in: text, known: known) {

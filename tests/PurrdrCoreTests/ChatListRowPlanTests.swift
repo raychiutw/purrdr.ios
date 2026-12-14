@@ -49,7 +49,7 @@ struct ChatListRowPlanTests {
         #expect(ChatListRowPlan.changedIDs(previous: previous, current: current) == ["b"])
     }
 
-    @Test("環境值(主機主題、玻璃設定、slash 名稱)改變時所有留著的列都要重畫,內容沒變也一樣")
+    @Test("環境值(玻璃設定、slash 名稱)改變時所有留著的列都要重畫,內容沒變也一樣")
     func environmentChangeReconfiguresEverySurvivingRow() {
         let previous = ["a": 1, "b": 2]
         let current = ["a": 1, "b": 2, "c": 3]

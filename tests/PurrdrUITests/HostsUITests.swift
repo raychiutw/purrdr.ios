@@ -54,7 +54,7 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.waitForKeyboardToHide(timeout: 5), "離開連線設定後鍵盤沒有收起")
     }
 
-    /// 已存主機的首頁與主機主題(#742:設定與編輯整併,主題在「主機」區)。
+    /// 已存主機的首頁(#742:設定與編輯整併);主機主題已拔除(#1347)。
     @MainActor
     func testSeededHostOverviewAndTheme() throws {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])

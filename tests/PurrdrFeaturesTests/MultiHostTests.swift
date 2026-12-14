@@ -292,7 +292,7 @@ struct MultiHostTests {
         #expect(studio.header.segments.first == "Studio 2")
     }
 
-    @Test("主機頁的主機設定(#274):主機主題、You should know、Codex 啟動器依那台主機取得，不是選取中主機;沒有這台主機時沒有")
+    @Test("主機頁的主機設定(#274):You should know、Codex 啟動器依那台主機取得，不是選取中主機;沒有這台主機時沒有")
     func hostSettingsFollowTheHost() {
         let model = Self.model(BridgesByAddress([:]))
         model.load()

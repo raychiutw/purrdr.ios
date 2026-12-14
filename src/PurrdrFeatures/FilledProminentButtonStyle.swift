@@ -10,7 +10,7 @@ extension View {
         buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill)
     }
 
-    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
+    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色。
     /// 內容區改用 `primaryInlineButton()`(`InlineButtonGuardTests`)。
     func filledProminentButtonStyle() -> some View {
         modifier(FilledProminentModifier())
