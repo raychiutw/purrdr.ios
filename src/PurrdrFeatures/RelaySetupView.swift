@@ -20,7 +20,7 @@ struct RelaySetupView: View {
             switch model.step {
             case .chooseService: chooseService
             case .showCode: showCode
-            case .scanning: RelayPairingView(model: model.pairing, onSaved: onSaved)
+            case .scanning: RelayPairingView(model: model.pairing, onSaved: onSaved, onBack: { model.backFromScanning() })
             }
         }
         // 離開引導:設定碼(含主機中繼金鑰)立刻丟掉,配對中斷。
@@ -106,6 +106,8 @@ struct RelaySetupView: View {
             .padding(.top, 24)
             .frame(maxWidth: .infinity)
         }
+        // 識別碼要套在捲動區上、在 safeAreaInset 之前,否則會蓋掉底部兩顆按鈕自己的識別碼。
+        .accessibilityIdentifier("relaySetup.showCode")
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
                 Button("I’ve Set Up My Host") {
@@ -125,7 +127,6 @@ struct RelaySetupView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .accessibilityIdentifier("relaySetup.showCode")
     }
 
     private func step(_ number: String, _ text: Text) -> some View {

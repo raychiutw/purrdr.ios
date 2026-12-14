@@ -8,6 +8,8 @@ struct RelayPairingView: View {
     @Bindable var model: RelayPairingModel
     /// 核准並存好之後:交給一般流程連線。
     let onSaved: (HostConfiguration) -> Void
+    /// 掃描那一步的返回(回到上一步的引導畫面);沒給就沒有這顆鈕(單獨使用的配對畫面由系統返回處理)。
+    var onBack: (() -> Void)?
     @Environment(\.pairingCodeScanSource) private var scanSource
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
@@ -113,8 +115,10 @@ struct RelayPairingView: View {
                 }
                 .secondaryInlineButton()
                 .accessibilityIdentifier("relayPairing.manual")
+                backButton
             case .connecting, .pending:
-                EmptyView()
+                // 等核准或連線中也能退出:中斷配對、回到上一步。
+                backButton
             case .approved:
                 Button {
                     if let host = model.savedHost { onSaved(host) }
@@ -151,10 +155,33 @@ struct RelayPairingView: View {
                     .primaryInlineButton()
                     .accessibilityIdentifier("relayPairing.otherMethods")
                 }
+                // 任何問題畫面都有出口:回到掃描前(「改輸入配對碼」不能用中繼時,以前只剩一顆沒作用的鈕,卡死)。
+                Button {
+                    model.reset()
+                } label: {
+                    Text("Back")
+                }
+                .secondaryInlineButton()
+                .accessibilityIdentifier("relayPairing.back")
             }
         }
         .padding(14)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
+    }
+
+    /// 回到上一步的引導畫面(中斷配對);沒給 `onBack` 就不顯示。
+    @ViewBuilder
+    private var backButton: some View {
+        if let onBack {
+            Button {
+                model.cancel()
+                onBack()
+            } label: {
+                Text("Back")
+            }
+            .secondaryInlineButton()
+            .accessibilityIdentifier("relayPairing.backToSetup")
+        }
     }
 }
