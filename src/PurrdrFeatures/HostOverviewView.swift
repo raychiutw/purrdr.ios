@@ -113,7 +113,7 @@ struct HostOverviewView: View {
                 switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
         case .connection:
             if let hostID {
-                HostConnectionRow(hostID: hostID, overview: overview)
+                HostConnectionSection(hostID: hostID, overview: overview)
             }
         case .notifications:
             let needsSignIn = HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)
@@ -272,7 +272,7 @@ struct HostRowLabel: View {
 }
 
 /// 連線方式區塊(#1354):目前用哪一種連線方式,點了進連線方式頁(切換、備援);中繼模式的額度提醒在標示文字裡。
-struct HostConnectionRow: View {
+struct HostConnectionSection: View {
     let hostID: UUID
     let overview: HostOverview
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
