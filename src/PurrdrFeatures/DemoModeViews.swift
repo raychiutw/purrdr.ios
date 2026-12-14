@@ -71,14 +71,9 @@ struct DemoExitAccessory: View {
 
     var body: some View {
         Button(action: ask) {
-            HStack(spacing: 8) {
-                Text("Demo Mode")
-                    .fontWeight(.semibold)
-                Text(verbatim: "·")
-                    .foregroundStyle(.secondaryText)
-                Text("End Demo")
-                    .foregroundStyle(.red)
-            }
+            Text("Demo Mode · End Demo")
+                .fontWeight(.semibold)
+                .foregroundStyle(.primary)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
