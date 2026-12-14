@@ -318,6 +318,23 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
     }
 
+    /// 主機詳細頁的狀態卡:展開「查看原因」後,裡面的「詳細資訊」要點得開、顯示原始原因(實機曾點不開:巢狀 DisclosureGroup)。
+    @MainActor
+    func testOfflineStatusCardDetailsExpandInsideFindOutWhy() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
+        app.openHostDetail("Build Box")
+
+        let why = app.descendants(matching: .any)["hosts.status.diagnosisToggle"].firstMatch
+        XCTAssertTrue(why.waitUntilExists(timeout: 15), "連不上的主機沒有「查看原因」")
+        why.tap()
+        let details = app.descendants(matching: .any)["hostOverview.detailsToggle"].firstMatch
+        app.scrollIntoView(details, timeout: 5)
+        XCTAssertTrue(details.waitUntilExists(timeout: 5), "展開「查看原因」後沒有「詳細資訊」")
+        details.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["hostOverview.details"].firstMatch.waitUntilExists(timeout: 5), "點了「詳細資訊」沒有展開原始原因")
+    }
+
     /// 分段連線診斷(#898):連不上的主機測試連線,顯示 headline、分段與下一步,原始原因收在「Details」。
     @MainActor
     func testUnreachableHostShowsConnectionDiagnosis() {
