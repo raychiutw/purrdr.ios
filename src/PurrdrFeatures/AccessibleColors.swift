@@ -246,17 +246,7 @@ extension AccessibleColors {
     )
 }
 
-extension AccessibleColors {
-    static let chatRowSeparator = ContrastPalette(
-        light: ThemeColor(red: 0x48, green: 0x48, blue: 0x4A),
-        dark: ThemeColor(red: 0xAE, green: 0xAE, blue: 0xB2),
-        lightHighContrast: ThemeColor(red: 0x3A, green: 0x3A, blue: 0x3C),
-        darkHighContrast: ThemeColor(red: 0xD1, green: 0xD1, blue: 0xD6)
-    )
-}
-
 extension ShapeStyle where Self == Color {
-    static var chatRowSeparatorText: Color { AccessibleColors.chatRowSeparator.color }
     /// 聊天列「需要你」狀態文字色。
     static var statusNeedsYouText: Color { AccessibleColors.statusNeedsYou.color }
     /// 聊天列「工作中」狀態文字色(比主色深／亮一階,見 `AccessibleColors.statusWorking`)。
