@@ -15,8 +15,7 @@ struct ChatRowRedesignTests {
             agent: AgentRow(
                 paneID: "w1:p1", title: "x", subtitle: "", preview: preview, time: .now, status: status,
                 progress: AgentProgress(contextPercent: 42)))
-        tab.hostName = host
-        tab.workspace = workspace
+        tab.location = SpacesTab.Location(hostName: host, workspaceID: "w1", workspace: workspace)
         return tab
     }
 
