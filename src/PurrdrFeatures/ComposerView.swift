@@ -510,7 +510,7 @@ private struct ComposerHintLabel: View {
     var body: some View {
         Label(text, systemImage: symbol)
             .font(.footnote)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.primary)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
