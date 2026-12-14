@@ -28,6 +28,8 @@ public final class RelaySetupModel {
     public private(set) var problem: Problem?
     /// 目前的設定碼(含主機中繼金鑰);離開顯示頁、開始掃描、完成或離開引導時立刻丟掉,不進 log。
     public private(set) var setupCode: RelaySetupCode?
+    /// 最後選的中繼服務帳號(掃描時按返回要回到它);直接掃已設定好的主機時是 `nil`。
+    public private(set) var selectedAccountID: String?
     /// 使用者替這台主機取的名稱;留白用預設名稱。
     public var hostName = ""
 
@@ -54,6 +56,7 @@ public final class RelaySetupModel {
             return
         }
         setupCode = code
+        selectedAccountID = accountID
         step = .showCode
     }
 
@@ -74,7 +77,20 @@ public final class RelaySetupModel {
     /// 主機已經設好(例如家人的手機要連已設好的主機):不產生設定碼,直接掃它的配對 QR。
     public func scanExistingHost() {
         setupCode = nil
+        selectedAccountID = nil
         startScanning(expecting: nil)
+    }
+
+    /// 掃 QR 那一步按返回(實機:原本回不去、只能重開 app):配對中斷,回到顯示設定碼。
+    /// 設定碼的金鑰在進掃描時就丟掉了,所以回來是**新的**設定碼(新金鑰、新房間),要在主機重新貼一次;
+    /// 直接掃已設定好的主機(沒選中繼服務)則回到選中繼服務。
+    public func backFromScanning() {
+        pairing.reset()
+        if let accountID = selectedAccountID, binding.services.contains(where: { $0.accountID == accountID }) {
+            select(accountID: accountID)
+        } else {
+            backToServices()
+        }
     }
 
     /// 離開引導:設定碼丟掉、配對中斷。

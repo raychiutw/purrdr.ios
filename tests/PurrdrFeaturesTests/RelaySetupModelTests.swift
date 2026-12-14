@@ -49,6 +49,53 @@ struct RelaySetupModelTests {
             + "&relay_url=\(relayURL)&pairing_app_key=\(pairingAppKey)"
     }
 
+    // MARK: - 從掃 QR 回頭(實機:掃描那一步回不去,只能重開 app)
+
+    @Test("掃 QR 時按返回:回到顯示設定碼,是新的設定碼(舊的已丟掉),掃描中的配對中斷")
+    func backFromScanningShowsANewSetupCode() throws {
+        let parts = Self.makeParts()
+        parts.setup.select(accountID: Self.accountID)
+        let firstRoom = try #require(parts.setup.setupCode?.roomID)
+        parts.setup.beginScanning()
+        #expect(parts.setup.step == .scanning)
+        #expect(parts.setup.setupCode == nil)
+
+        parts.setup.backFromScanning()
+
+        #expect(parts.setup.step == .showCode)
+        let newRoom = try #require(parts.setup.setupCode?.roomID)
+        #expect(newRoom != firstRoom, "舊設定碼的金鑰已丟掉,回來得到新的")
+        #expect(parts.setup.pairing.phase == .idle)
+    }
+
+    @Test("「我的主機已經設定好了」直接掃 QR 時按返回:回到選中繼服務(沒有設定碼可回)")
+    func backFromScanningAnExistingHostGoesToChoosingAService() {
+        let parts = Self.makeParts()
+        parts.setup.scanExistingHost()
+
+        parts.setup.backFromScanning()
+
+        #expect(parts.setup.step == .chooseService)
+        #expect(parts.setup.setupCode == nil)
+    }
+
+    @Test("再次選別的中繼服務後掃描再返回:回到最後選的那個")
+    func backFromScanningReturnsToTheLastChosenService() {
+        let other = "fedcba9876543210fedcba9876543210"
+        let parts = Self.makeParts(services: [
+            RelayService(accountID: Self.accountID, relayURL: Self.relayURL, version: "2.0.0"),
+            RelayService(accountID: other, relayURL: "wss://purrdr-relay.other.workers.dev", version: "2.0.0"),
+        ])
+        parts.setup.select(accountID: other)
+        parts.setup.beginScanning()
+
+        parts.setup.backFromScanning()
+
+        #expect(parts.setup.step == .showCode)
+        #expect(parts.setup.selectedAccountID == other)
+        #expect(parts.setup.setupCode != nil)
+    }
+
     // MARK: - 選中繼服務與設定碼
 
     @Test("一開始在選中繼服務:列出手機上的中繼服務,還沒有設定碼")
