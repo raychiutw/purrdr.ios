@@ -134,13 +134,10 @@ struct HostServicePage: View {
     }
 }
 
-/// 名稱與外觀頁(#855、#1272):名稱欄位、主機圖示、主機主題色放在同一頁;名稱返回或按 return 儲存。
+/// 名稱與外觀頁(#855、#1272):名稱欄位與主機圖示放在同一頁;名稱返回或按 return 儲存。
 struct HostNameAndAppearancePage: View {
     let hosts: HostsModel
     let hostID: UUID
-    let settings: HostSettings?
-    let canChangeHostSettings: Bool
-    let isReadOnly: Bool
     /// 按 return 儲存成功後回到主機頁。
     let close: () -> Void
     /// 離開頁面時名稱沒存成(附原因),由主機頁顯示。
@@ -149,14 +146,11 @@ struct HostNameAndAppearancePage: View {
     @State private var model: HostNameEditModel
 
     init(
-        hosts: HostsModel, hostID: UUID, name: String, settings: HostSettings?, canChangeHostSettings: Bool, isReadOnly: Bool,
+        hosts: HostsModel, hostID: UUID, name: String,
         close: @escaping () -> Void, onRejected: @escaping (String) -> Void = { _ in }, onSaved: @escaping () -> Void = {}
     ) {
         self.hosts = hosts
         self.hostID = hostID
-        self.settings = settings
-        self.canChangeHostSettings = canChangeHostSettings
-        self.isReadOnly = isReadOnly
         self.close = close
         self.onRejected = onRejected
         self.onSaved = onSaved
@@ -185,11 +179,6 @@ struct HostNameAndAppearancePage: View {
                 }
                 Section {
                     HostIconGrid(selection: iconBinding)
-                }
-                if canChangeHostSettings, let theme = settings?.hostTheme {
-                    Section {
-                        HostThemeRows(model: theme, isReadOnly: isReadOnly)
-                    }
                 }
             }
             .listRowBackground(AppSurface.groupedRow)

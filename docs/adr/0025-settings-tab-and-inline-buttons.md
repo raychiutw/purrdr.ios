@@ -9,7 +9,7 @@
 - **其他 tab 的頭像鈕拿掉**,帳號只從設定 tab 進入。
 - **解除層數上限**,改用研究第 5 節的十條多層導覽規則:往下一律 push、設定 tab 每層保留 tab bar(沒有例外:登入 Shell 是全螢幕,不在堆疊上)、六種列型、設定值即時生效(只有要跟主機驗證的表單用右上 ✓)、錯誤在頁首、需要登入時同堆疊推入帳號頁、每頁只有一個父頁。
 - 在設定裡看某台主機**不改選取中主機**。
-- **頁內按鈕(內容區，不含導覽列與工具列)**:只有**實心**與**文字**兩種樣式,而且**只用 iOS 原生樣式**——實心是系統 `.borderedProminent` 加膠囊,文字是系統 `.borderless`,按下回饋與「按鈕形狀」輔助使用設定都交給系統,不自繪外框、底色或按下效果。一律置中,不用 Liquid Glass;標準 50pt、卡片內工具 34pt(可點範圍外擴到 44pt)。顏色只有主色與紅色:主色實心＝主要(一頁最多一顆)、主色文字＝次要、紅色實心＝確認後真的破壞(`InlineButtonKind.destructive` 與 `ButtonRole.destructive` 一致)、紅色文字＝警告性質的次要動作。文字對比一律 ≥ 4.5:1;「增加對比」有自己的值(淺色主色 `#075C45`、深色 `#7FE3C1`;紅淺色 `#9C0010`、深色 `#FFB4AE`);主機主題色當文字色對比不足就退回預設主色。清單的導覽列、設定列不是按鈕,維持清單樣式;破壞性入口(移除主機、刪除會員)與登出是**置中的紅字列**,點了先經系統確認,確認選項帶圖示、不只靠顏色。
+- **頁內按鈕(內容區，不含導覽列與工具列)**:只有**實心**與**文字**兩種樣式,而且**只用 iOS 原生樣式**——實心是系統 `.borderedProminent` 加膠囊,文字是系統 `.borderless`,按下回饋與「按鈕形狀」輔助使用設定都交給系統,不自繪外框、底色或按下效果。一律置中,不用 Liquid Glass;標準 50pt、卡片內工具 34pt(可點範圍外擴到 44pt)。顏色只有主色與紅色:主色實心＝主要(一頁最多一顆)、主色文字＝次要、紅色實心＝確認後真的破壞(`InlineButtonKind.destructive` 與 `ButtonRole.destructive` 一致)、紅色文字＝警告性質的次要動作。文字對比一律 ≥ 4.5:1;「增加對比」有自己的值(淺色主色 `#075C45`、深色 `#7FE3C1`;紅淺色 `#9C0010`、深色 `#FFB4AE`)。清單的導覽列、設定列不是按鈕,維持清單樣式;破壞性入口(移除主機、刪除會員)與登出是**置中的紅字列**,點了先經系統確認,確認選項帶圖示、不只靠顏色。
 - **系統底部工具列與自繪底部區**:底部固定的動作區現在都是自繪的——`safeAreaBar(edge: .bottom)`(登入、加入頁)與 `safeAreaInset(edge: .bottom)`(新增主機引導的底部面板、Tailscale 確認),裡面的按鈕一律用共用的實心／文字樣式、不寫 `.glass`／`.glassProminent`;新增主機引導的面板本身是一片玻璃容器(控制層),面板裡的按鈕照樣是實心／文字。若某個畫面改用系統 `.toolbar(placement: .bottomBar)`,系統會自動套玻璃,那屬於工具列、不算內容區,按鈕用系統預設樣式、不套共用修飾;同一個畫面不混用兩種寫法。
 
 依據:`docs/research/settings-ia-and-inline-buttons.md`、`docs/research/ios27-inline-button-glass-convention.md`(HIG〈Materials〉「Don't use Liquid Glass in the content layer」、WWDC26 SwiftUI Group Lab 8120)、設計案例 `docs/research/inline-button-unified-cases.html`。
@@ -40,7 +40,7 @@
 - **設定最多 3 層(設定根頁 = 第 1 層)**:取代「解除層數上限」。同一件事只有一個入口(用量、通知、Agent 設定各自收斂,見 ADR-0020 補遺、ADR-0028 補遺、ADR-0030 補遺)。守門:`SettingsRouteDepthTests` 列舉所有可到達的路由、斷言深度 ≤ 3;待遷移允許清單已清空(P10〔#1263〕、P12〔#1264〕、P11〔#1265〕都已完成,有測試確認它是空的、守門仍擋得住超過 3 層),新增路由超過 3 層就紅。另有 `SettingsPageTreeSnapshotTests` 頁面樹快照(P19、#1272):第 2 層、第 3 層頁面逐項列出、第 4 層必須是空,新增或搬動路由沒更新快照就紅。
 - **任務型流程用 sheet,不是往右 push**:登入／加入會員、安裝或更新主機服務、編輯或新增連線方式、分享、配對引導。它們是「做完回到原頁」的任務(HIG〈Sheets〉),sheet 內不再 push 階層;取代原「需要登入時同堆疊推入帳號頁」(帳號頁本身仍是第 2 層的頁,登入改 sheet)。
 - **登入 Shell 是全螢幕**(P18,#1266):主機頁「登入 Shell」列開 `fullScreenCover`(`SettingsFlow.loginShell`,不在 `path` 上;全螢幕內自有 `NavigationStack`,左上「Close」關閉),關閉回到進來的那頁。設定的路由沒有任何一個隱藏 tab bar(`SettingsRoute` 不再有 `HidesTabBarOnPush`、設定堆疊不呼叫 `tabBarHidden`);聊天 tab 的對話與 Pane 終端機隱藏 tab bar 的規則不變,見 DESIGN。
-- **單一控制項的頁就地化**(P18,#1266):根頁的外觀是獨立區段的就地勾選列(自動／淺色／深色,維持 #313 的攤開勾選列、不用選單,`AppearanceInlineRow`)、App 鎖是就地開關(`AppLockInlineRow`),不再各佔一個子頁;「一般」仍推頁的只有即時動態、聊天與輸入、Demo 模式(內容不止一個控制項)。**通知只從主機頁進**:一般 > 通知已移除,主機頁「通知」列尾顯示開／關／需要登入(`HostNotificationsStatus`)。**登入方式與已登入裝置併成一頁**「登入與裝置」(`SettingsRoute.signInAndDevices`,帳號頁底下)。
+- **單一控制項的頁就地化**(P18,#1266):根頁的外觀是獨立區段的就地勾選列(自動／淺色／深色,維持 #313 的攤開勾選列、不用選單,`AppearanceInlineRow`)、App 鎖是就地開關(`AppLockInlineRow`),不再各佔一個子頁;「一般」仍推頁的只有即時動態、Demo 模式(內容不止一個控制項;聊天與輸入頁已於 #1341 拔除)。**通知只從主機頁進**:一般 > 通知已移除,主機頁「通知」列尾顯示開／關／需要登入(`HostNotificationsStatus`)。**登入方式與已登入裝置併成一頁**「登入與裝置」(`SettingsRoute.signInAndDevices`,帳號頁底下)。
 - **連線設定改為「連線方式」**:取代單頁「連線設定」,見 [ADR-0033](0033-multiple-connections-optional-failover.md)、[ADR-0034](0034-connection-data-model.md);設定樹的第 3 層是連線方式頁,單組連線的編輯用 sheet。
 - 進度:本補遺是決定;各頁實際搬動由 P9–P19(#1262–#1272)各票完成,P19(#1272)收尾:文件與程式一致,深度守門允許清單已清空。分享與配對引導改 sheet 已在 P18(#1266)完成:`SettingsFlow.sharingHost`／`pairingHost` 驅動兩個 sheet(`SettingsTab.hostTaskSheets`),不在 path 上、`SettingsRoute.share`／`pairGuide` 已刪;sheet 內的配對步驟在自己的 `NavigationStack`,左上「關閉」;結束或關閉回原頁(path 不動),只有從新增主機引導(推入頁)開配對時才把 path 換成那台主機詳細頁。**外部導覽**(深層連結、推播、離開設定 tab)進來時先 `SettingsFlow.closeModals()` 收起登入 Shell、分享與配對 sheet,再導覽;引導進行中的外部連結照舊先問(同意後才收起)。新增主機引導(`addHost`、`importGuide`)本身仍是推入頁,未改 sheet。
 
@@ -56,6 +56,6 @@
 
 ## 補遺(2026-12-11,票 #1272):設定頁面樹最終版
 
-- 「名稱」與「外觀」併成「名稱與外觀」(`SettingsRoute.nameAndAppearance`,名稱欄位、主機圖示、主機主題色同一頁);`.hostName`、`.appearance` 路由已刪。
+- 「名稱」與「外觀」併成「名稱與外觀」(`SettingsRoute.nameAndAppearance`,名稱欄位與主機圖示同一頁);`.hostName`、`.appearance` 路由已刪。
 - 第三方授權是關於頁推入的 `SettingsRoute.licenses`(第 3 層),各套件授權全文改開 sheet,不再多一層(原本清單 → 詳細頁是第 4 層,且不在路由表上)。
 - 最終頁面樹由 `SettingsPageTreeSnapshotTests` 逐項守住:第 2 層 12 項(含 4 個新增主機引導與匯入入口)、第 3 層 9 頁(另有 4 個同頁的替代入口)、第 4 層 0 頁。與 spec 估的「第 2 層 9 頁、第 3 層 ≤ 11 頁」不同:新增主機引導、匯入連結等入口也是第 2 層的推入頁,實際數量以程式為準。

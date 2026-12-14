@@ -10,7 +10,7 @@ private struct StatusRunKey: Equatable {
     let lists: [ObjectIdentifier]
 }
 
-/// 設定 tab(#851、#852、#853、#1266、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「用量」、一般設定(外觀與 App 鎖就地控制,即時動態、聊天與輸入、Demo 模式推頁;通知只在主機頁)與支援、關於。
+/// 設定 tab(#851、#852、#853、#1266、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「用量」、一般設定(外觀與 App 鎖就地控制,即時動態、Demo 模式推頁;通知只在主機頁)與支援、關於。
 ///
 /// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單與頭像。點帳號卡推入帳號頁、點主機推入它的詳細頁(第 2 層,標題是主機名稱);
 /// 在設定瀏覽主機不改選取中主機與目前主機。新增主機引導、帳號頁與子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
@@ -282,11 +282,8 @@ struct SettingsTab: View {
                 }
             case .nameAndAppearance(let id):
                 if let overview = hosts.overview(for: .host(id)) {
-                    let settings = hosts.member(for: .host(id)).settings()
                     HostNameAndAppearancePage(
-                        hosts: hosts, hostID: id, name: overview.name, settings: settings,
-                        canChangeHostSettings: HostHomeLayout.canChangeHostSettings(overview, settings: settings),
-                        isReadOnly: overview.status == .readOnly,
+                        hosts: hosts, hostID: id, name: overview.name,
                         close: { flow.path.removeLast() },
                         onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
                         onSaved: { actionError = nil })
@@ -301,8 +298,6 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .chatAndInput:
-                ChatAndInputSettingsPage(model: settings.model)
             case .relayServices:
                 // 中繼服務與登入無關(purrdr.host#329):沒登入也能部署、更新、移除。
                 if let binding = member.relayBinding {
@@ -550,7 +545,6 @@ private struct GeneralCategoryLabel: View {
     var body: some View {
         switch category {
         case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
-        case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
         case .relayServices: Label("Relay Services", systemImage: category.systemImage)
         case .demoMode: Label("Demo Mode", systemImage: category.systemImage)
         }

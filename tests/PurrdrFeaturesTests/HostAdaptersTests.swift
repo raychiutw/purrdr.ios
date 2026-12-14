@@ -88,7 +88,7 @@ struct HostAdaptersTests {
         #expect(caps.hostServiceConnection.gap == .connectionLacksSupport)
     }
 
-    @Test("主機設定的能力(主題、You should know、Codex 啟動器):SSH 與 Demo 提供,HTTPS 不提供(#730)")
+    @Test("主機設定的能力(You should know、Codex 啟動器):SSH 與 Demo 提供,HTTPS 不提供(#730)")
     func machineSettingsOfferedOnlyWithChannel() {
         let ssh = SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost)
         let https = HTTPSHostAdapter(environment: environment()).capabilities(for: Self.httpsHost)
@@ -99,9 +99,9 @@ struct HostAdaptersTests {
         #expect(demo.companionCapabilities(channel: FakeHost()).machineSettings.value != nil)
         #expect(https.machineSettings.gap == .notOfferedByConnectionMethod)
         #expect(httpsPlain.machineSettings.gap == .notOfferedByConnectionMethod)
-        #expect(https.hostTheme.value != nil)
-        #expect(httpsPlain.hostTheme.gap == .connectionLacksSupport)
-        #expect(ssh.hostTheme.value is HostServiceTheme)
+        #expect(https.themeReferenceCleaner.value != nil)
+        #expect(httpsPlain.themeReferenceCleaner.gap == .connectionLacksSupport)
+        #expect(ssh.themeReferenceCleaner.value is HostServiceThemeReference)
     }
 
     @Test("註記、Agent 偵測、模型目錄經主機服務(#783):SSH 與 HTTPS 都有;替身連線說明原因;Demo 照常有")
@@ -119,7 +119,7 @@ struct HostAdaptersTests {
         #expect(httpsPlain.modelCatalog.gap == .connectionLacksSupport)
     }
 
-    @Test("成員:設定頁的主題、You should know 與 Codex 啟動器都經主機服務(#757、#796、#783),SSH 與 HTTPS 一樣;聊天也有註記")
+    @Test("成員:設定頁的 You should know 與 Codex 啟動器都經主機服務(#796、#783),SSH 與 HTTPS 一樣;聊天也有註記")
     func memberOffersHostServiceSettings() {
         func member(_ host: HostConfiguration, _ caps: HostCapabilities) -> HostMember {
             var environment = HostMemberEnvironment.inert
@@ -133,7 +133,6 @@ struct HostAdaptersTests {
         let https = member(Self.httpsHost, HTTPSHostAdapter(environment: environment()).capabilities(for: Self.httpsHost))
         let httpsSettings = https.settings()
         #expect(httpsSettings != nil, "用量擷取仍在設定頁")
-        #expect(httpsSettings?.hostTheme != nil, "主機主題經主機服務,HTTPS 也有")
         #expect(httpsSettings?.youShouldKnow != nil, "註記經主機服務,HTTPS 也有")
         #expect(httpsSettings?.codexLauncher != nil, "Codex 啟動器經主機服務,HTTPS 也有")
         #expect(!https.offersMachineSettings)
@@ -141,7 +140,6 @@ struct HostAdaptersTests {
 
         let ssh = member(Self.sshHost, SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost))
         let sshSettings = ssh.settings()
-        #expect(sshSettings?.hostTheme != nil)
         #expect(sshSettings?.youShouldKnow != nil)
         #expect(sshSettings?.codexLauncher != nil)
         #expect(ssh.offersMachineSettings)

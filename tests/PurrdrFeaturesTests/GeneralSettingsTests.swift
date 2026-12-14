@@ -2,33 +2,32 @@ import Foundation
 import Testing
 @testable import PurrdrFeatures
 
-/// 設定根頁的一般設定分類(#853、ADR-0025、#1266):即時動態、聊天與輸入、Demo 模式各一頁短頁,外觀與 App 鎖就地,支援與關於在最下面。
+/// 設定根頁的一般設定分類(#853、ADR-0025、#1266):即時動態、Demo 模式各一頁短頁,外觀與 App 鎖就地,支援與關於在最下面。
 @Suite("一般設定分類", .timeLimit(.minutes(1)))
 struct GeneralSettingsTests {
-    @Test("分類順序固定:即時動態、聊天與輸入、Demo 模式(通知只在主機頁,外觀與 App 鎖是根頁就地控制項,#1266)")
+    @Test("分類順序固定:即時動態、Demo 模式(通知只在主機頁,外觀與 App 鎖是根頁就地控制項,#1266)")
     func categoryOrder() {
-        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true) == [.liveActivity, .chatAndInput, .demoMode])
+        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true) == [.liveActivity, .demoMode])
     }
 
-    @Test("中繼服務一類在聊天與輸入之後、Demo 模式之前;沒有中繼服務 model 的版本不列")
+    @Test("中繼服務一類在即時動態之後、Demo 模式之前;沒有中繼服務 model 的版本不列")
     func relayServicesCategory() {
         #expect(
             GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true, hasRelayServices: true)
-                == [.liveActivity, .chatAndInput, .relayServices, .demoMode])
+                == [.liveActivity, .relayServices, .demoMode])
         #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true, hasRelayServices: false).contains(.relayServices) == false)
     }
 
     @Test("沒有 Demo 入口或即時動態 model 的版本不列那一類,不留空白頁")
     func optionalCategoriesHidden() {
-        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: false) == [.liveActivity, .chatAndInput])
-        #expect(GeneralSettingsCategory.categories(hasLiveActivity: false, hasDemo: true) == [.chatAndInput, .demoMode])
+        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: false) == [.liveActivity])
+        #expect(GeneralSettingsCategory.categories(hasLiveActivity: false, hasDemo: true) == [.demoMode])
     }
 
     @Test("每一類推入對應的路由")
     func routes() {
         let expected: [(GeneralSettingsCategory, SettingsRoute)] = [
             (.liveActivity, .liveActivity),
-            (.chatAndInput, .chatAndInput),
             (.relayServices, .relayServices),
             (.demoMode, .demoMode),
         ]
@@ -74,7 +73,7 @@ struct GeneralSettingsSplitUsageTests {
     func destinationsRegistered() throws {
         let tab = try SourceScan.file("SettingsTab.swift")
         for route in [
-            "case .liveActivity:", "case .chatAndInput:", "case .demoMode:",
+            "case .liveActivity:", "case .demoMode:",
             "case .support:", "case .about:",
         ] {
             #expect(tab.contains(route), "設定的導覽目的地少了 \(route)")
@@ -84,10 +83,10 @@ struct GeneralSettingsSplitUsageTests {
     @Test("設定值仍綁同一個 SettingsModel(偏好的 UserDefaults 不變)")
     func settingsStayOnSettingsModel() throws {
         let page = try SourceScan.file("GeneralSettingsPages.swift")
-        for binding in [
-            "$model.appearance", "$model.returnSends", "$model.hapticsEnabled", "$model.undoSendSeconds",
-        ] {
-            #expect(page.contains(binding), "少了 \(binding)")
+        #expect(page.contains("$model.appearance"), "少了 $model.appearance")
+        #expect(!page.contains("ChatAndInputSettingsPage"), "聊天與輸入頁已拔除")
+        for removed in ["$model.returnSends", "$model.hapticsEnabled", "$model.undoSendSeconds"] {
+            #expect(!page.contains(removed), "設定頁不該再綁 \(removed)")
         }
     }
 }

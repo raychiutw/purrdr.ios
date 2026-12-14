@@ -484,7 +484,7 @@ struct ConversationScreen: View {
             .navigationDestination(isPresented: Binding(get: { changes != nil }, set: { if !$0 { changes = nil } })) {
                 if let changes {
                     ChangesView(model: changes) { message in
-                        // 先回到聊天再送：撤回倒數與機密偵測的確認都在聊天畫面。
+                        // 先回到聊天再送：機密偵測的確認在聊天畫面。
                         self.changes = nil
                         Task { await model.sendReview(message) }
                     }

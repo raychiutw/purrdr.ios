@@ -400,36 +400,13 @@ struct DemoHostServiceTransportTests {
         #expect(emptyPath != path)
     }
 
-    @Test("主機主題經協定:讀到 Demo 的主題，版本相同時回未變")
-    func themeReadOverProtocol() async throws {
-        let theme = HostServiceTheme(connection: makeConnection())
+    @Test("主題參考檔:示範主機沒有,清除什麼都不用做")
+    func themeReferenceIsNeverInstalled() async throws {
+        let reference = HostServiceThemeReference(connection: makeConnection())
 
-        let first = try await theme.readTheme(ifChangedFrom: nil)
-        guard case .changed(_, let version) = first else {
-            Issue.record("第一次讀應該是 changed")
-            return
-        }
-        let second = try await theme.readTheme(ifChangedFrom: version)
-
-        guard case .unchanged = second else {
-            Issue.record("版本相同應該是 unchanged")
-            return
-        }
-    }
-
-    @Test("主題參考檔:安裝與還原會改變狀態")
-    func themeReferenceLifecycle() async throws {
-        let theme = HostServiceTheme(connection: makeConnection())
-
-        let before = try await theme.inspect()
-        try await theme.install()
-        let installed = try await theme.inspect()
-        try await theme.restore()
-        let restored = try await theme.inspect()
-
-        #expect(before.isInstalled == false)
-        #expect(installed.isInstalled)
-        #expect(restored.isInstalled == false)
+        #expect(try await reference.isInstalled() == false)
+        try await reference.remove()
+        #expect(try await reference.isInstalled() == false)
     }
 
     @Test("Codex 啟動器:示範主機宣告 codex_launcher,安裝與移除會改變狀態")

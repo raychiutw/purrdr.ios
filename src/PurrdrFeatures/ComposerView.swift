@@ -2,11 +2,6 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 硬體鍵盤「Return 送出」設定的 key(`@AppStorage`)。預設開(行為規格 F6.3)。
-public enum ComposerSettings {
-    public static let returnSendsKey = "composer.returnSends"
-}
-
 /// 對話目前的可見高度(#196):`ConversationView` 從捲動量測寫入，只有輸入列讀。
 @MainActor @Observable
 final class ConversationVisibleHeight {
@@ -39,7 +34,6 @@ struct ComposerBar: View {
     @Bindable var model: ConversationModel
     /// 對話目前的可見高度(`ConversationView` 從捲動量測回報)。
     var conversationHeight: ConversationVisibleHeight
-    @AppStorage(ComposerSettings.returnSendsKey) private var returnSends = true
     @State private var isFocused = false
     /// 輸入列形態(#512):只看草稿需要的行數、換行與附件，不看聚焦;收回要有遲滯，所以記著目前的形態。
     @State private var form = ComposerForm.collapsed
@@ -319,7 +313,7 @@ struct ComposerBar: View {
         ComposerTextEditor(
             text: $model.draft, isFocused: $isFocused, availableHeight: $availableHeight,
             options: ComposerEditorOptions(
-                placeholder: placeholder, returnSends: returnSends, canSend: model.canSend,
+                placeholder: placeholder, canSend: model.canSend,
                 slashKey: { model.slash.handle($0) },
                 tabKey: acceptSuggestion,
                 inlineSlashNames: model.inlineSlashNames,
@@ -698,42 +692,6 @@ struct EchoBubbleView: View {
     }
 }
 
-/// 撤回倒數中的訊息(#300,原型 #t300-b):虛線、半透明的使用者泡泡，下方「N 秒後送出 · 撤回 · 立即送出」。
-/// 訊息還只在本機;倒數結束、立即送出後換成一般的回音，撤回時文字放回輸入框。
-struct PendingSendBubbleView: View {
-    let pending: UndoSendCountdown.Pending
-    /// 一起送出的圖片數(還在輸入框的附件)。
-    let imageCount: Int
-    let undo: () -> Void
-    let sendNow: () -> Void
-
-    var body: some View {
-        PendingBubbleRow(
-            text: pending.text.isEmpty ? String(localized: "\(imageCount) Attachments") : pending.text,
-            bubbleLabel: Text("Your message, not sent yet. \(pending.text)")
-        ) {
-            HStack(spacing: 4) {
-                Text("Sending in \(pending.remainingSeconds)s")
-                    .foregroundStyle(.secondaryText)
-                    .monospacedDigit()
-                    .accessibilityIdentifier("conversation.pendingSend.countdown")
-                Text(verbatim: "·").foregroundStyle(.secondaryText).accessibilityHidden(true)
-                Button(action: undo) { HitTarget("Undo") }
-                    .fontWeight(.semibold)
-                    .accessibilityIdentifier("conversation.pendingSend.undo")
-                Text(verbatim: "·").foregroundStyle(.secondaryText).accessibilityHidden(true)
-                Button(action: sendNow) { HitTarget("Send Now") }
-                    .accessibilityIdentifier("conversation.pendingSend.sendNow")
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("conversation.pendingSend")
-        .onAppear {
-            AccessibilityNotification.Announcement(String(localized: "Sending in \(pending.remainingSeconds) seconds. Undo is available.")).post()
-        }
-    }
-}
-
 /// 離線佇列裡的訊息(#301,原型 #t301-b 泡泡上標「排隊中」):半透明的使用者泡泡，下方「排隊中 · 連上後送出」;
 /// 長按取消。沒送出的泡泡紅框，下方寫原因與「放回輸入框」「刪除」。
 struct QueuedPromptBubbleView: View {
@@ -815,7 +773,6 @@ struct ComposerEditorOptions {
     var identifier = "composer.text"
     /// 輸入框的提示，也當朗讀標籤。
     var placeholder: String
-    var returnSends: Bool
     var canSend: Bool
     /// slash 選單顯示時攔截硬體鍵盤的上下、Return、Tab、Esc(回傳 true 表示已處理)。
     var slashKey: (SlashMenuModel.Key) -> Bool
@@ -881,7 +838,7 @@ struct ComposerTextEditor: UIViewRepresentable {
         context.coordinator.parent = self
         view.accessibilityLabel = options.placeholder
         view.returnAction = { modifiers, isComposing in
-            ComposerKeys.actionForReturn(modifiers: modifiers, returnSends: options.returnSends, canSend: options.canSend, isComposing: isComposing)
+            ComposerKeys.actionForReturn(modifiers: modifiers, canSend: options.canSend, isComposing: isComposing)
         }
         view.onSend = options.onSend
         view.slashKey = options.slashKey
@@ -1114,7 +1071,7 @@ final class KeyHandlingTextView: UITextView {
         didSet { if oldValue != inlineSlashNames { highlightSlashToken() } }
     }
 
-    /// 開頭的 skill／slash 指令與訊息中間在清單裡的指令用主色(`tintColor`,跟著 SwiftUI 的 tint 與主機主題;#329、#469),其餘是主要文字色。組字中不動(改屬性會打斷組字)。
+    /// 開頭的 skill／slash 指令與訊息中間在清單裡的指令用主色(`tintColor`,跟著 SwiftUI 的 tint;#329、#469),其餘是主要文字色。組字中不動(改屬性會打斷組字)。
     func highlightSlashToken(force: Bool = false) {
         guard markedTextRange == nil else { return }
         let storage = textStorage
@@ -1146,7 +1103,7 @@ final class KeyHandlingTextView: UITextView {
         return result
     }
 
-    /// 繼承來的主色(跟著 SwiftUI 的 tint 與主機主題):指令著色用它。
+    /// 繼承來的主色(跟著 SwiftUI 的 tint):指令著色用它。
     private var accentTint: UIColor { super.tintColor }
 
     /// 輸入元件的 tint 是系統文字色(#647):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。

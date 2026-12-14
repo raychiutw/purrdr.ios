@@ -125,12 +125,12 @@ struct LaunchConfigurationTests {
     func booleanFlags() {
         let config = parse(
             .uiTesting, .demoCompanions, .selectDemo, .demoOutdatedHostService, .uiTestingNoHosts, .seedDataUsage,
-            .uiTestingUndoSend, .showWelcome, .uiTestingSimulatedVideo,
+            .showWelcome, .uiTestingSimulatedVideo,
             .uiTestingAppLock, .uiTestingPushTestFails,
             .seedPairedHTTPSHost, .uiTestingSimulatedFileUpload, .uiTestingOversizedClipboard, .uiTestingLargeImageClipboard, .uiTestingHostKeyPrompt)
         #expect(config.promptsHostKey)
         #expect(config.showsDemoCompanions && config.selectsDemo && config.hostServiceIsOutdated && config.hasNoHosts)
-        #expect(config.seedsDataUsage && config.undoSendCountdown && config.showsWelcome)
+        #expect(config.seedsDataUsage && config.showsWelcome)
         #expect(config.simulatesVideo && config.appLockEnabled && config.pushTestFails)
         #expect(config.simulatesFileUpload && config.seedsOversizedClipboard && config.seedsLargeImageClipboard)
         #expect(config.seededHosts.contains(.pairedHTTPS))

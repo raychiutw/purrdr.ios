@@ -10,7 +10,7 @@ extension View {
         buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill)
     }
 
-    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
+    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色。
     /// 內容區改用 `primaryInlineButton()`(`InlineButtonGuardTests`)。
     func filledProminentButtonStyle() -> some View {
         modifier(FilledProminentModifier())
@@ -58,22 +58,22 @@ private struct DisabledProminentButtonBody: View {
     }
 }
 
-/// 承載字的填色(ADR-0011):主機主題的填色(白字對比已檢查),沒有就用主色 `AccentColor`。
+/// 承載字的填色(ADR-0011):主色 `AccentColor`。
 struct ProminentFillStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.hostThemeColor(\.fill)
+        Color.accentColor
     }
 }
 
-/// `ProminentFillStyle` 上的字與符號：主機主題填色用白字，主色用 `onAccent`。
+/// `ProminentFillStyle` 上的字與符號:`onAccent`。
 struct OnProminentFillStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.hostAppColors?.fill == nil ? .onAccent : .white
+        .onAccent
     }
 }
 
 extension ShapeStyle where Self == ProminentFillStyle {
-    /// 承載字的填色：主色，或主機主題的填色。
+    /// 承載字的填色:主色。
     static var prominentFill: ProminentFillStyle { ProminentFillStyle() }
 }
 
@@ -82,13 +82,13 @@ extension ShapeStyle where Self == OnProminentFillStyle {
     static var onProminentFill: OnProminentFillStyle { OnProminentFillStyle() }
 }
 
-/// 淡主色底:tint(主色或主機主題 accent)加不透明度，上面的字與符號用 `.tint`。
+/// 淡主色底:主色加不透明度，上面的字與符號用 `.tint`。
 struct SoftAccentFillStyle: ShapeStyle {
     /// 固定不透明度;`nil` 是淺色 12%、深色 16%(主機圖示的圓形底)。
     var opacity: Double?
 
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.hostThemeColor(\.tint).opacity(opacity ?? (environment.colorScheme == .dark ? 0.16 : 0.12))
+        Color.accentColor.opacity(opacity ?? (environment.colorScheme == .dark ? 0.16 : 0.12))
     }
 }
 
@@ -100,24 +100,15 @@ extension ShapeStyle where Self == SoftAccentFillStyle {
     static func softAccentFill(opacity: Double) -> SoftAccentFillStyle { SoftAccentFillStyle(opacity: opacity) }
 }
 
-extension EnvironmentValues {
-    /// 主機主題在目前深淺色的 App 配色;沒有主機主題時是 `nil`。
-    fileprivate var hostAppColors: AppThemeColors? { hostTheme?.app(ThemeAppearance(colorScheme)) }
-
-    /// 主機主題的 tint;沒有主機主題是 `nil`。
-    var hostThemeTint: Color? { hostAppColors?.tint.map(Color.init) }
-
-    /// 主機主題的某個顏色，沒有就用主色 `AccentColor`。
-    fileprivate func hostThemeColor(_ color: KeyPath<AppThemeColors, ThemeColor?>) -> Color {
-        hostAppColors?[keyPath: color].map(Color.init) ?? Color.accentColor
-    }
-}
-
 extension Color {
-    /// app 的主色(emerald,ADR-0011),不跟主機主題(#477):頂端的主機下拉與「+」用它,各 tab 一致。
+    init(_ color: ThemeColor) {
+        self.init(.sRGB, red: Double(color.red) / 255, green: Double(color.green) / 255, blue: Double(color.blue) / 255)
+    }
+
+    /// app 的主色(emerald,ADR-0011):頂端的主機下拉與「+」用它,各 tab 一致。
     static var appAccent: Color { .accentColor }
 
-    /// 承載文字的主色(跟著 tint 與主機主題;#329):AttributedString 的指令著色拿不到 `.tint` 樣式，用它取代直接寫 accentColor。
+    /// 承載文字的主色(跟著 tint;#329):AttributedString 的指令著色拿不到 `.tint` 樣式，用它取代直接寫 accentColor。
     static var commandText: Color { .accentColor }
 }
 

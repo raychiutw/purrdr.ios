@@ -212,10 +212,9 @@ public actor DemoHost: HostChannel {
         ])
     }
 
-    /// 主機服務傳輸(#775)的記憶體狀態:Antigravity 用量包裝、主題參考檔是否已裝上，與已開始的上傳數。
+    /// 主機服務傳輸(#775)的記憶體狀態:Antigravity 用量包裝與已開始的上傳數。
     struct ProtocolState {
         var antigravityUsageInstalled = false
-        var themeReferenceInstalled = false
         var codexLauncherInstalled = false
         /// herdr 整合還沒裝的 Agent 名稱(`agent_integration.status`;只有 `agentIntegration` 情境一開始有 claude)。
         var agentIntegrationMissing: Set<String> = []

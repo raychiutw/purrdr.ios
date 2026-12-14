@@ -7,12 +7,12 @@ import Testing
 /// 設定動線 P18(#1266、spec #1260):通知只剩主機頁、外觀與 App 鎖就地、登入方式與裝置併頁、登入 Shell 全螢幕。
 @Suite("設定收斂(P18)")
 struct SettingsConsolidationTests {
-    @Test("一般設定只剩要點進去的頁:即時動態、聊天與輸入、Demo 模式;通知、外觀、App 鎖不再是分類")
+    @Test("一般設定只剩要點進去的頁:即時動態、Demo 模式;通知、外觀、App 鎖不再是分類")
     func generalCategories() {
         #expect(
             GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true)
-                == [.liveActivity, .chatAndInput, .demoMode])
-        #expect(GeneralSettingsCategory.categories(hasLiveActivity: false, hasDemo: false) == [.chatAndInput])
+                == [.liveActivity, .demoMode])
+        #expect(GeneralSettingsCategory.categories(hasLiveActivity: false, hasDemo: false).isEmpty)
     }
 
     @MainActor

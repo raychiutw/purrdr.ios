@@ -28,12 +28,12 @@ public enum ComposerKeyAction: Sendable, Equatable {
 public enum ComposerKeys {
     /// - Command-Return 永遠送出(可送時)。
     /// - Shift-Return、Option-Return 在游標處換行。
-    /// - Return:設定「Return 送出」開(預設)時可送就送、不可送**什麼都不做**(不送空、不插換行);關時換行。
+    /// - Return:可送就送、不可送**什麼都不做**(不送空、不插換行)。
     /// - CJK 輸入法組字中一律不攔截(Return 是確定選字)。
-    public static func actionForReturn(modifiers: ReturnModifiers, returnSends: Bool, canSend: Bool, isComposing: Bool) -> ComposerKeyAction {
+    public static func actionForReturn(modifiers: ReturnModifiers, canSend: Bool, isComposing: Bool) -> ComposerKeyAction {
         if isComposing { return .system }
         if modifiers.contains(.command) { return canSend ? .send : .ignore }
-        if !modifiers.isDisjoint(with: [.shift, .option]) || !returnSends { return .insertNewline }
+        if !modifiers.isDisjoint(with: [.shift, .option]) { return .insertNewline }
         return canSend ? .send : .ignore
     }
 }

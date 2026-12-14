@@ -114,7 +114,7 @@ public enum HostManagementError: Error, Equatable {
 ///
 /// - 所有主機的 Agent 合併在同一個列表(`agentList`):每台主機各自一條主機通道、各自的 herdr client、
 ///   列表、列操作、草稿與推播開關(`HostMember`);一台連不上不影響其他台。
-/// - 選取中主機只決定新聊天開在哪裡、列表排序與哪些列標示主機名、套用誰的主題(#23)、推播設定讀哪台;
+/// - 選取中主機只決定新聊天開在哪裡、列表排序與哪些列標示主機名、推播設定讀哪台;
 ///   切換不關閉、不重建任何連線。
 /// - Demo 主機只在沒有已存主機、或使用者選了它時出現在列表。
 /// - 選取存在本機(`HostSelectionStore`),重新啟動後選回同一台;存的主機已刪除時選第一台，沒有主機就選 Demo 主機。
@@ -152,8 +152,6 @@ public final class HostsModel {
     public var operationTimings: OperationTimingSink?
     /// 成功送出幾次 prompt 後請求評分(#34);`nil` 時不請求。所有主機、所有聊天共用一份計數。
     public var reviewPrompt: ReviewPrompt?
-    /// 送出可撤回的秒數(#300),每次送出時讀;預設讀本機偏好(設定頁改的那一個)。
-    @ObservationIgnored public var undoSendSeconds: @MainActor () -> Int = { UndoSendSettings.seconds(in: .standard) }
 
     /// 主機名冊(#759):已存主機的清單、名稱、圖示與 Agent 設定;成員直接向它查。
     let roster: HostRoster
@@ -350,7 +348,6 @@ public final class HostsModel {
             trafficMeter: { [weak self] in self?.trafficMeter },
             operationTimings: { [weak self] in self?.operationTimings },
             diagnosticEvents: { [weak self] in self?.diagnosticEvents ?? .discarding },
-            undoSendSeconds: { [weak self] in self?.undoSendSeconds() ?? 0 },
             publicModelCatalog: publicModelCatalog,
             reviewPrompt: { [weak self] in self?.reviewPrompt },
             skeletonRowCounts: skeletonRowCounts,
@@ -405,11 +402,6 @@ public final class HostsModel {
     public var notifyingHostNames: [String] {
         hostPushes.notifyingHostNames
     }
-    /// 選取中主機的主機主題(#23;DESIGN.md:選取中主機決定套用誰的主題)。每台主機各自一份、同意以主機為單位記住;
-    /// 換選取中主機就換成那台的(讀過的主題留著，切回來不必等下一次輪詢)。
-    public var hostTheme: HostThemeModel { member(for: selection).hostTheme }
-    /// 選取中主機有沒有主機主題(HTTPS 主機沒有,#730):沒有就不套用也不輪詢。
-    var offersHostTheme: Bool { member(for: selection).offersHostTheme }
     /// 選取中主機的「You should know」註記(設定頁撤掉修改用，#23)。每台主機各自一份，寫回的同意以主機為單位記住。
     public var youShouldKnow: YouShouldKnowModel { member(for: selection).youShouldKnow }
 
@@ -1676,6 +1668,7 @@ public final class HostsModel {
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
         member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
+        member.list.updates.onConnected = { [weak member] in member?.connectionEstablished() }
         attachRelayDiagnostics(to: member, host: host)
         attachFailover(to: member, host: host)
         return member
@@ -2106,12 +2099,11 @@ extension PushService {
 /// 一台主機的主機設定(#274):在主機頁下方，作用在那台主機。
 @MainActor
 public struct HostSettings: Equatable {
-    public let hostTheme: HostThemeModel?
     public let youShouldKnow: YouShouldKnowModel?
     public let codexLauncher: CodexLauncherModel?
 
     public nonisolated static func == (lhs: HostSettings, rhs: HostSettings) -> Bool {
-        lhs.hostTheme === rhs.hostTheme && lhs.youShouldKnow === rhs.youShouldKnow && lhs.codexLauncher === rhs.codexLauncher
+        lhs.youShouldKnow === rhs.youShouldKnow && lhs.codexLauncher === rhs.codexLauncher
     }
 }
 
@@ -2151,7 +2143,7 @@ public struct HostOverview: Equatable, Sendable {
     public var showsHostService: Bool
     public var showsLoginShell: Bool
     public var canShare: Bool
-    /// 主機主題、You should know、Codex 啟動器與用量擷取。
+    /// You should know、Codex 啟動器與用量擷取。
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。
     public var isSaved: Bool

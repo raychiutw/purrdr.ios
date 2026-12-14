@@ -56,36 +56,16 @@ public struct SettingsLinks: Sendable, Equatable {
 }
 
 /// 設定頁的 model(行為規格 F15,範圍依 #32):版本、複製診斷資訊、評分、支援與隱私權連結、
-/// Return 送出偏好、外觀(#246)。
+/// 外觀(#246)。
 @MainActor
 @Observable
 public final class SettingsModel {
     /// 剛複製過診斷資訊(畫面把按鈕改成「已拷貝」)。
     public private(set) var copiedDiagnostics = false
 
-    /// 接實體鍵盤時 Return 是否送出(預設開;關掉時 Return 換行、Command-Return 送出)。#2 故事 50。
-    /// 存在輸入列(`ComposerBar` 的 `@AppStorage`)讀的同一個 key。
-    public var returnSends: Bool {
-        didSet { defaults.set(returnSends, forKey: ComposerSettings.returnSendsKey) }
-    }
-
-    /// 觸覺回饋(預設開;#14 回答 Agent 時的觸覺)。存在 `HapticSettings.enabledKey`,跟 `SystemHaptics` 讀同一個 key。
-    public var hapticsEnabled: Bool {
-        didSet { defaults.set(hapticsEnabled, forKey: HapticSettings.enabledKey) }
-    }
-
     /// 外觀(#246;預設自動)。存在 `AppearancePreference.storageKey`,app 根畫面以 `@AppStorage` 讀同一個 key 立即套用。
     public var appearance: AppearancePreference {
         didSet { appearance.store(in: defaults) }
-    }
-
-    /// 送出可撤回的秒數(#300;預設 3、0–10,0 為關閉)。存在 `UndoSendSettings.secondsKey`,下一則送出就生效。
-    public var undoSendSeconds: Int {
-        didSet {
-            let clamped = UndoSendSettings.clamped(undoSendSeconds)
-            if clamped != undoSendSeconds { undoSendSeconds = clamped }
-            defaults.set(clamped, forKey: UndoSendSettings.secondsKey)
-        }
     }
 
     /// 操作記錄(診斷:捲動卡頓與顯示給使用者的錯誤;預設開、只記數字與錯誤碼不含對話內容、只存在這支手機,由使用者自己分享)。沒有記錄器時(例如測試)為 false。
@@ -119,10 +99,7 @@ public final class SettingsModel {
         self.defaults = defaults
         self.platform = platform
         self.links = links
-        returnSends = defaults.object(forKey: ComposerSettings.returnSendsKey) as? Bool ?? true
-        hapticsEnabled = HapticSettings.isEnabled(defaults)
         appearance = AppearancePreference.stored(in: defaults)
-        undoSendSeconds = UndoSendSettings.seconds(in: defaults)
     }
 
     public var appVersionText: String { "\(app.version) (\(app.build))" }

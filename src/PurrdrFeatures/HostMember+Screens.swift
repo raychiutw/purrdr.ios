@@ -92,13 +92,11 @@ extension HostMember {
                 uploader: uploader, store: environment.attachmentStore, videoCompressor: AVVideoCompressor(),
                 isOnCellular: { [meter = environment.trafficMeter()] in meter?.currentNetwork == .cellular }),
             updates: list.updates,
-            // 送出管線(#299):機密偵測在最前面(#302,只在本機判斷),再來是撤回倒數(#300),
-            // 倒數結束時離線就排進這台主機的離線佇列(#301)。
-            // 「做完再送」開著時排進主機的佇列(#305),不經撤回倒數與離線佇列。
+            // 送出管線(#299):機密偵測在最前面(#302,只在本機判斷),離線時排進這台主機的離線佇列(#301)。
+            // 「做完再送」開著時排進主機的佇列(#305),不經離線佇列。
             sendStages: SendStages(
                 secretCheck: SecretCheck(),
                 sendWhenDone: SendWhenDoneStep(model: SendWhenDoneModel(host: sendWhenDoneHost, paneID: route.paneID)),
-                undo: UndoSendCountdown(seconds: { environment.undoSendSeconds() }),
                 offlineQueue: OfflineQueueStep(queue: environment.offlineQueues.queue(for: host))),
             // 註記屬於聊天所在的主機(#23)、圖片縮圖讀這台(#225)、變更頁讀這台的 git(#310)、
             // context 取自這台主機服務的 session 狀態(#388、#793)、
@@ -147,14 +145,13 @@ extension HostMember {
         }
     }
 
-    /// 這台主機的主機設定(#274):主機頁(主機清單的 ⓘ)下方的主機主題、You should know、Codex 啟動器。
+    /// 這台主機的主機設定(#274):主機頁(主機清單的 ⓘ)下方的 You should know、Codex 啟動器。
     /// 不是已存主機時是 `nil`;這台主機沒有的項目(HTTPS 沒有通道,#730)在 `HostSettings` 裡是 `nil`,畫面不顯示。
     package func settings() -> HostSettings? {
         guard case .host(let id) = host, environment.roster.isSaved(id) else { return nil }
-        // 主機主題、You should know 與 Codex 啟動器都走主機服務(#757、#796、#783);連線沒有的項目是 `nil`,畫面不顯示。
+        // You should know 與 Codex 啟動器都走主機服務(#796、#783);連線沒有的項目是 `nil`,畫面不顯示。
         let launcher = codexLauncherModel()
         return HostSettings(
-            hostTheme: capabilities.hostTheme.value == nil ? nil : hostTheme,
             youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow, codexLauncher: launcher)
     }
 

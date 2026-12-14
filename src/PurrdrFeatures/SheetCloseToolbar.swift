@@ -17,7 +17,7 @@ struct SheetCloseToolbar: ToolbarContent {
     }
 }
 
-/// 有確認動作的 modal 右上角唯一的 ✓(#613):prominent 樣式,底色經 `prominentFill`(主機主題色優先),
+/// 有確認動作的 modal 右上角唯一的 ✓(#613):prominent 樣式,底色經 `prominentFill`,
 /// 還不能按時停用、不填色。明確指定樣式,不依賴系統是否自動把確認角色變 prominent。
 /// `title` 是 VoiceOver 念的具體動作名(信任、儲存、建立、合併),不是「確定」。
 struct ModalConfirmToolbar: ToolbarContent {

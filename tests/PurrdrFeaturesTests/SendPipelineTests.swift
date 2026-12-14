@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 送出管線(#299):聊天輸入列的「送出」依序經過可注入的步驟，最後才交給主機。
-/// 之後的機密偵測、撤回倒數、離線佇列、帶 `expected_session` 都是插進來的步驟。
+/// 之後的機密偵測、離線佇列、帶 `expected_session` 都是插進來的步驟。
 @MainActor
 @Suite("送出管線")
 struct SendPipelineTests {
@@ -26,6 +26,38 @@ struct SendPipelineTests {
         let other = OutgoingPrompt(text: "bye", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start, idempotencyKey: "k-1")
         #expect(first == second)
         #expect(first != other)
+    }
+
+    @Test("連得上主機：送出立刻交給下一步，不經任何等待(#1346)")
+    func reachableSendProceedsWithoutWaiting() async {
+        let sleeper = RecordingSleeper()
+        var handedOver: [String] = []
+        let pipeline = SendPipeline(steps: [
+            OfflineQueueStep(queue: OfflineQueueTests.queue()),
+            SendStepClosure { prompt, _ in
+                handedOver.append(prompt.text)
+                return .proceed(prompt)
+            },
+        ], clock: Self.clock(sleeper: sleeper))
+
+        let result = await pipeline.prepare(Self.prompt("馬上送"))
+
+        #expect(result == .proceed(Self.prompt("馬上送")))
+        #expect(handedOver == ["馬上送"])
+        #expect(await sleeper.requested.isEmpty)
+    }
+
+    @Test("連不上主機：送出立刻排進離線佇列，不經任何等待(#1346)")
+    func unreachableSendQueuesWithoutWaiting() async {
+        let sleeper = RecordingSleeper()
+        let queue = OfflineQueueTests.queue()
+        let pipeline = SendPipeline(steps: [OfflineQueueStep(queue: queue)], clock: Self.clock(sleeper: sleeper))
+
+        let result = await pipeline.prepare(Self.prompt("離線排隊"), isHostReachable: { false })
+
+        #expect(result == .halt(SendHalt(restoresDraft: false)))
+        #expect(queue.entries.map(\.text) == ["離線排隊"])
+        #expect(await sleeper.requested.isEmpty)
     }
 
     @Test("沒有步驟：原樣通過")

@@ -72,11 +72,9 @@ public struct ConversationStatusSummary: Equatable {
     }
 }
 
-/// 待送項目(#347):撤回倒數、離線佇列、做完再送是同一種「還沒送出」的訊息，畫面用同一個元件畫，標籤與動作依種類。
+/// 待送項目(#347):離線佇列、做完再送是同一種「還沒送出」的訊息，畫面用同一個元件畫，標籤與動作依種類。
 public struct PendingItem: Equatable, Identifiable {
     public enum Kind: Equatable {
-        /// 撤回倒數中(還在本機)。
-        case undoCountdown(remainingSeconds: Int)
         /// 離線排隊中，連上後補送。
         case offlineQueued
         /// 離線佇列裡沒有補送的訊息，附原因。
@@ -89,16 +87,13 @@ public struct PendingItem: Equatable, Identifiable {
     public var text: String
     public var kind: Kind
 
-    /// 依畫面順序：離線佇列、做完再送、撤回倒數。
-    public static func items(queued: [QueuedPrompt], sendWhenDone: [SendWhenDoneItem], undo: UndoSendCountdown.Pending?) -> [PendingItem] {
+    /// 依畫面順序：離線佇列、做完再送。
+    public static func items(queued: [QueuedPrompt], sendWhenDone: [SendWhenDoneItem]) -> [PendingItem] {
         var items = queued.map {
             PendingItem(id: "queued-\($0.id.uuidString)", text: $0.text, kind: $0.problem.map(Kind.offlineProblem) ?? .offlineQueued)
         }
         items += sendWhenDone.enumerated().map {
             PendingItem(id: "sendWhenDone-\($0.element.id)", text: $0.element.text, kind: .sendWhenDone(position: $0.offset + 1))
-        }
-        if let undo {
-            items.append(PendingItem(id: "undo", text: undo.text, kind: .undoCountdown(remainingSeconds: undo.remainingSeconds)))
         }
         return items
     }
@@ -116,6 +111,6 @@ extension ConversationModel {
 
     /// 還沒送出的訊息，統一成一份清單。
     public var pendingItems: [PendingItem] {
-        PendingItem.items(queued: queuedPrompts, sendWhenDone: sendWhenDone?.items ?? [], undo: undoSend?.pending)
+        PendingItem.items(queued: queuedPrompts, sendWhenDone: sendWhenDone?.items ?? [])
     }
 }

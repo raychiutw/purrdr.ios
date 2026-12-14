@@ -16,7 +16,6 @@ public struct ConversationView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.hitchRecorder) private var hitchRecorder
     @Environment(\.tracksReadingDrift) private var tracksReadingDrift
-    @Environment(\.hostTheme) private var hostTheme
     /// 檔案卡片的「在檔案中顯示」(#1142):對話所在的主機與切到檔案 tab 的動作。
     @Environment(\.usageHost) private var usageHost
     @Environment(\.revealInFiles) private var revealInFiles
@@ -138,10 +137,6 @@ public struct ConversationView: View {
             if position == 1, let sendWhenDone = model.sendWhenDone {
                 SendWhenDoneQueueView(conversation: model, model: sendWhenDone)
             }
-        case .undoCountdown:
-            if let undoSend = model.undoSend, let pending = undoSend.pending {
-                PendingSendBubbleView(pending: pending, imageCount: model.attachments.count, undo: undoSend.undo, sendNow: undoSend.sendNow)
-            }
         }
     }
 
@@ -178,7 +173,6 @@ public struct ConversationView: View {
                 ))
                 .environment(\.markdownBlocks, MarkdownBlockSource(blocks: { [model] in model.markdownBlocks(for: $0) }))
                 .environment(\.quoteReply, QuoteReplySource(quote: { [model] in model.quote($0) }))
-                .environment(\.hostTheme, hostTheme)
         )
     }
 
@@ -272,7 +266,7 @@ public struct ConversationView: View {
                 })
             }
         case .pending(let item):
-            // 待送項目(#347):離線排隊、做完再送、撤回倒數統一從 `pendingItems` 讀，接在最後一則訊息後面。
+            // 待送項目(#347):離線排隊、做完再送統一從 `pendingItems` 讀，接在最後一則訊息後面。
             pendingRow(item)
         case .notice(let shown):
             ErrorLabel(shown.text, area: "ConversationView", error: shown.descriptor)
@@ -299,8 +293,7 @@ public struct ConversationView: View {
                 .accessibilityHidden(true)
             ChatListView(
                 content: listContent,
-                rowEnvironment: ChatListRowEnvironment(
-                    hostTheme: hostTheme, inlineSlashNames: model.inlineSlashNames),
+                rowEnvironment: ChatListRowEnvironment(inlineSlashNames: model.inlineSlashNames),
                 isSceneActive: scenePhase == .active,
                 model: model, handle: listHandle, rowView: { rowView($0) }, menuEntries: { menuEntries(for: $0) },
                 safeAreaFrame: safeAreaFrame,
@@ -785,7 +778,7 @@ struct UserBubbleView: View {
     @Environment(\.bubbleImages) private var context
     @Environment(\.inlineSlashNames) private var slashNames
 
-    /// 開頭的 skill／slash 指令用主色(有主機主題時是主題 accent;#329),其餘照泡泡的文字色。
+    /// 開頭的 skill／slash 指令用主色(#329),其餘照泡泡的文字色。
     static func highlighted(_ text: String, known: Set<String> = []) -> AttributedString {
         var attributed = AttributedString(text)
         for range in SlashToken.ranges(in: text, known: known) {

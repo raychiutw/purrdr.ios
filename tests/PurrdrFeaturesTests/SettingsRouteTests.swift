@@ -30,7 +30,6 @@ struct SettingsRouteTests {
             "hostService": .hostService(id),
             "nameAndAppearance": .nameAndAppearance(id),
             "liveActivity": .liveActivity,
-            "chatAndInput": .chatAndInput,
             "relayServices": .relayServices,
             "demoMode": .demoMode,
             "support": .support,
@@ -72,7 +71,7 @@ struct SettingsRouteTests {
     @Test("一般設定各頁、帳號頁、用量與新增主機不帶主機(#853、#852)")
     func rootChildrenCarryNoHost() {
         for route in [
-            SettingsRoute.liveActivity, .chatAndInput, .demoMode, .support, .about,
+            SettingsRoute.liveActivity, .demoMode, .support, .about,
             .allUsage, .addHost, .importGuide(Self.importURL), .relayImport(Self.importURL), .importFailed,
         ] {
             #expect(route.hostID == nil)

@@ -30,10 +30,8 @@ struct ConversationInitInjectionTests {
     @Test("送出管線的步驟以具名欄位給,畫面直接拿到各步驟")
     func namedStages() {
         let check = SecretCheck()
-        let countdown = UndoSendCountdown(seconds: { 3 })
-        let model = Self.make(stages: SendStages(secretCheck: check, undo: countdown))
+        let model = Self.make(stages: SendStages(secretCheck: check))
         #expect(model.secretCheck === check)
-        #expect(model.undoSend === countdown)
         #expect(model.sendWhenDone == nil)
         #expect(model.offlineQueue == nil)
     }
