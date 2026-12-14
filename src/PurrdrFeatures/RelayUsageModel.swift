@@ -163,3 +163,30 @@ public final class RelayUsageModel {
         return byDate.map { ServiceUsage.DailyTotal(date: $0.key, estimatedMessages: $0.value) }.sorted { $0.date > $1.date }
     }
 }
+
+/// 主機詳細頁「中繼用量」列的內容:今天的估算、近 7 天概況與 30 天明細(`history` 今天在前,沒讀到的日子 `usage` 為 `nil`)。
+public struct RelayUsageSummary: Equatable, Sendable {
+    public var history: [RelayUsageModel.DayUsage]
+
+    public static let recentDays = 7
+
+    public init(days: [RelayUsageDay], now: Date) {
+        let byDate = Dictionary(days.map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
+        history = RelayUsageLog.recentDates(now: now).map { RelayUsageModel.DayUsage(date: $0, usage: byDate[$0]) }
+    }
+
+    /// 還沒有任何一天的讀取。
+    public var isEmpty: Bool { history.allSatisfy { $0.usage == nil } }
+
+    /// 今天的估算訊息數;今天還沒讀到是 `nil`(不是 0)。
+    public var todayEstimate: Int? { history.first?.usage?.estimatedInboundMessages }
+
+    /// 近 7 天(含今天)有讀到的日子。
+    public var recentDaysWithData: [RelayUsageModel.DayUsage] { history.prefix(Self.recentDays).filter { $0.usage != nil } }
+
+    /// 近 7 天已讀到的估算加總;沒有任何一天有資料時是 `nil`。
+    public var recentEstimate: Int? {
+        let days = recentDaysWithData
+        return days.isEmpty ? nil : days.reduce(0) { $0 + ($1.usage?.estimatedInboundMessages ?? 0) }
+    }
+}

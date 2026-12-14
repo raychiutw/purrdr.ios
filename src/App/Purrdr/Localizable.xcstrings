@@ -1,6 +1,83 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Relay Usage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼用量"
+          }
+        }
+      }
+    },
+    "No usage read yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有讀到用量"
+          }
+        }
+      }
+    },
+    "Today: No data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天：沒有資料"
+          }
+        }
+      }
+    },
+    "Today: about %@ messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天：約 %@ 則訊息"
+          }
+        }
+      }
+    },
+    "Last 7 days: about %@ messages on %lld days with data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 7 天：約 %@ 則訊息（%lld 天有資料）"
+          }
+        }
+      }
+    },
+    "Numbers are estimates from what this device read from the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "數字是這支手機從主機讀到的估算值。"
+          }
+        }
+      }
+    },
+    "Couldn’t read the relay usage yet. It shows up after this host connects and reports it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還讀不到中繼用量。主機連上並回報後就會出現。"
+          }
+        }
+      }
+    },
     "Daily numbers are what this device read from each host. Days without a reading show No data." : {
       "extractionState" : "manual",
       "localizations" : {

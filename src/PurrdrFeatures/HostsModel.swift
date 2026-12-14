@@ -1547,11 +1547,21 @@ public final class HostsModel {
         await recordRelayUsage()
     }
 
+    /// 這台主機目前用的是中繼模式(主機詳細頁的「中繼用量」列只在這時出現)。
+    public func usesRelayMode(_ id: UUID) -> Bool {
+        hosts.first { $0.id == id }?.connection.relay != nil
+    }
+
+    /// 這台主機近 30 天的每日統計(只讀本機記錄,不連線)。
+    public func relayUsageSummary(for id: UUID, now: Date = Date()) -> RelayUsageSummary {
+        RelayUsageSummary(days: relayUsageLog.days(for: id.uuidString), now: now)
+    }
+
     /// 有中繼連線方式的已存主機,各自經現有連線讀 `relay.status` 的來源;Demo 模式沒有。
-    func relayUsageSources() -> [RelayUsageModel.Source] {
+    func relayUsageSources(only hostID: UUID? = nil) -> [RelayUsageModel.Source] {
         guard !isDemoMode else { return [] }
         return hosts.compactMap { host in
-            guard let relayAddress = host.connections.lazy.compactMap({ $0.connection.relay }).first,
+            guard hostID == nil || host.id == hostID, let relayAddress = host.connections.lazy.compactMap({ $0.connection.relay }).first,
                 let reader = hostStatusConnection(for: host.id) as? any HostRelayStatusReading
             else { return nil }
             return RelayUsageModel.Source(hostID: host.id, hostName: host.name, relayURL: relayAddress.relayURL, reader: reader)
@@ -1559,8 +1569,8 @@ public final class HostsModel {
     }
 
     /// 讀一次各中繼主機的用量並記進每日統計(回前景時);連不上的略過、不補零。
-    func recordRelayUsage() async {
-        let sources = relayUsageSources()
+    func recordRelayUsage(only hostID: UUID? = nil) async {
+        let sources = relayUsageSources(only: hostID)
         guard !sources.isEmpty else { return }
         await RelayUsageModel(sources: { sources }, log: relayUsageLog).load()
     }
@@ -1690,7 +1700,10 @@ public final class HostsModel {
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
         member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
-        member.list.updates.onConnected = { [weak member] in member?.connectionEstablished() }
+        member.list.updates.onConnected = { [weak member, weak self] in
+            member?.connectionEstablished()
+            if case .host(let id) = host { Task { await self?.recordRelayUsage(only: id) } }
+        }
         attachRelayDiagnostics(to: member, host: host)
         attachFailover(to: member, host: host)
         return member
