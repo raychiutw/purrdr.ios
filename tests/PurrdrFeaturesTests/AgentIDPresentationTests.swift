@@ -12,7 +12,7 @@ struct AgentIDPresentationTests {
         #expect(AgentID(herdrName: "gemini") == .gemini)
         #expect(AgentID(herdrName: "open_code") == .opencode)
         #expect(AgentID(herdrName: "github_copilot") == .copilot)
-        #expect(AgentID(herdrName: "grok") == .grok)
+        #expect(AgentID(herdrName: "grok") == .other("grok"))
         #expect(AgentID(herdrName: "") == .other(""))
     }
 

@@ -32,7 +32,7 @@ struct RelayPairingView: View {
         .navigationBarBackButtonHidden(model.phase == .approved)
         #endif
         .sheet(isPresented: $scanning) {
-            PairingCodeScannerView(source: scanSource) { model.scan($0) }
+            PairingCodeScannerView(source: scanSource, fallback: .close) { model.scan($0) }
         }
         // 倒數只在 app 在前景、正在等核准時推進(進背景不寫狀態)。
         .task(id: scenePhase == .active && model.isWaitingForApproval) {
@@ -136,7 +136,7 @@ struct RelayPairingView: View {
                         } label: {
                             Text("Pair with HTTPS or SSH")
                         }
-                        .secondaryInlineButton()
+                        .barSecondaryButton()
                         .accessibilityIdentifier("relayPairing.otherMethods")
                     }
                 } else if problem.suggestsOtherMethods {
@@ -154,13 +154,11 @@ struct RelayPairingView: View {
                 } label: {
                     Text("Back")
                 }
-                .secondaryInlineButton()
+                .barSecondaryButton()
                 .accessibilityIdentifier("relayPairing.back")
             }
         }
-        .padding(14)
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity)
+        .bottomActionBar()
     }
 
     /// 回到上一步的引導畫面(中斷配對);沒給 `onBack` 就不顯示。
@@ -173,7 +171,7 @@ struct RelayPairingView: View {
             } label: {
                 Text("Back")
             }
-            .secondaryInlineButton()
+            .barSecondaryButton()
             .accessibilityIdentifier("relayPairing.backToSetup")
         }
     }

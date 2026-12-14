@@ -54,7 +54,7 @@ struct AddHostGuideAgentIntegrationTests {
 
     @Test("沒啟用的 Agent 不問")
     func ignoresDisabledAgents() async throws {
-        let (integration, _, _) = Self.integration([AgentIntegrationEntry(agent: .grok, state: .notInstalled)])
+        let (integration, _, _) = Self.integration([AgentIntegrationEntry(agent: .agy, state: .notInstalled)])
         let model = try await Self.savedGuide(integration: integration, enabled: [.claude])
 
         await model.loadAgentIntegration()

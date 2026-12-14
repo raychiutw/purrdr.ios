@@ -161,3 +161,22 @@ extension View {
     /// 破壞性次要按鈕(紅字,沒有底色),用在警告性質的次要動作(例如登出);`Button` 要帶 `role: .destructive`。
     func destructiveSecondaryInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(.destructiveSecondary, size: size) }
 }
+
+extension View {
+    /// 底部動作列的次要按鈕:與主要膠囊同寬同高的系統 bordered 底色(沒有底色的文字鈕放在底部會被誤認成說明文字)。
+    func barSecondaryButton() -> some View {
+        buttonStyle(.bordered)
+            .tint(Color.appAccent)
+            .controlSize(.large)
+            .buttonSizing(.flexible)
+            .frame(minWidth: InlineButtonSize.standard.minWidth)
+    }
+
+    /// 底部動作列的容器:置中、限寬,並有系統 bar 背景,捲動內容不會穿過按鈕後面疊字。
+    func bottomActionBar() -> some View {
+        padding(14)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+    }
+}

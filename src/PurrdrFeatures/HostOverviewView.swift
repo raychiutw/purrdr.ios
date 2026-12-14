@@ -25,7 +25,20 @@ struct HostOverviewView: View {
 
     private var isReadOnly: Bool { overview.status == .readOnly }
 
+    @State private var antigravityUsage: PlanUsageModel?
+
     var body: some View {
+        ScrollViewReader { proxy in
+            list
+                .onChange(of: flow.agentsScrollHost, initial: true) {
+                    if let hostID, flow.consumeAgentsScroll(of: hostID) {
+                        withAnimation { proxy.scrollTo(HostAgentsContent.scrollAnchor, anchor: .top) }
+                    }
+                }
+        }
+    }
+
+    private var list: some View {
         List {
             Group {
                 if let message = actionError ?? hosts.loadError {
@@ -45,6 +58,12 @@ struct HostOverviewView: View {
         .appGroupedList()
         .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("sheet.hosts")
+        .background {
+            Color.clear.modifier(
+                AgentHookConsents(
+                    statusModels: hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
+                    launcher: hosts.member(for: overview.host).settings()?.codexLauncher, usage: antigravityUsage))
+        }
         .refreshable {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.refreshOverviewFacts(for: overview.host)
@@ -92,6 +111,10 @@ struct HostOverviewView: View {
             HostStatusRow(
                 overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } },
                 switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
+        case .connection:
+            if let hostID {
+                HostConnectionSection(hostID: hostID, overview: overview)
+            }
         case .notifications:
             let needsSignIn = HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)
             if needsSignIn || pushState != nil {
@@ -101,7 +124,11 @@ struct HostOverviewView: View {
             }
         case .agents:
             if let model = statusCache.agentSettings(for: overview.host, hosts: hosts) {
-                HostAgentsRow(host: overview.host, model: model)
+                HostAgentsContent(
+                    host: overview.host, model: model, integration: hosts.member(for: overview.host).agentIntegrationModel(),
+                    statusModels: hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
+                    settings: hosts.member(for: overview.host).settings(), isReadOnly: isReadOnly,
+                    antigravityUsage: $antigravityUsage)
             }
         case .tools:
             toolsSection
@@ -224,6 +251,7 @@ struct HostRowLabel: View {
         if let detail {
             LabeledContent {
                 detail
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.trailing)
             } label: {
                 Text(title)
@@ -239,6 +267,42 @@ struct HostRowLabel: View {
             }
             // 列高交給 List 的標準列高(再疊 minHeight 44 會讓主機 tab 的列比設定 tab 高約 22pt,設計稿 Host 是標準列高)。
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// 連線方式區塊(#1354):目前用哪一種連線方式,點了進連線方式頁(切換、備援);中繼模式的額度提醒在標示文字裡。
+struct HostConnectionSection: View {
+    let hostID: UUID
+    let overview: HostOverview
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Section {
+            NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Connection Methods")
+                    detail
+                        .font(.footnote) // help:exempt 連線方式,非說明
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+            .accessibilityIdentifier("hosts.connection")
+        }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let badge = overview.connectionBadge {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+            layout {
+                Image(systemName: badge.symbol)
+                    .accessibilityHidden(true)
+                Text(verbatim: badge.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(badge.voiceOver)
+            }
+            .accessibilityIdentifier("hosts.connection.current")
         }
     }
 }
@@ -269,16 +333,12 @@ struct HostStatusRow: View {
                         VStack(alignment: .leading, spacing: 2) {
                             title
                                 .font(.headline)
-                            subtitle
-                                .font(.footnote) // help:exempt 主機狀態,非說明
-                                .foregroundStyle(.secondaryText)
+                            if let subtitle {
+                                subtitle
+                                    .font(.footnote) // help:exempt 主機狀態,非說明
+                                    .foregroundStyle(.secondaryText)
+                            }
                         }
-                    }
-                    if let line = overview.transportLine {
-                        Text(verbatim: line)
-                            .font(.footnote) // help:exempt 連線方式,非說明
-                            .foregroundStyle(.secondaryText)
-                            .accessibilityIdentifier("hosts.status.transport")
                     }
                     failoverNote
                     action
@@ -350,10 +410,10 @@ struct HostStatusRow: View {
 
     private var title: Text { overview.status.titleText }
 
-    private var subtitle: Text {
+    private var subtitle: Text? {
         switch overview.status {
         case .demo: Text("Try Purrdr with sample conversations. Nothing connects to a host.")
-        case .connecting, .online: Text(verbatim: connectionText)
+        case .connecting, .online: overview.herdrLine.map { Text(verbatim: $0) }
         case .readOnly: Text("This device can only look. It can’t send or answer.")
         case .offline(let message, let last):
             if let last {
@@ -366,8 +426,6 @@ struct HostStatusRow: View {
         case .herdrTooOld: Text("Purrdr needs herdr 0.9.5 or later.")
         }
     }
-
-    private var connectionText: String { overview.connectionSummary }
 
     // MARK: 動作
 
@@ -438,38 +496,8 @@ extension HostOverview.Status {
 }
 
 extension HostOverview {
-    /// 狀態卡的「連線方式」一行(#1200):白話的方式名稱加目前狀態。
-    /// 來源是這台主機實際在用的連線方式(自動備援開著時是引擎選的那組,否則是存下的目前使用)。
-    /// 範例主機與還沒能連線的狀態(未配對、待重新確認、herdr 太舊)沒有這一行。
-    package var transportLine: String? {
-        guard let connection else { return nil }
-        let name = connection.plainName
-        switch status {
-        case .online, .readOnly: return String(localized: "Connected through \(name)")
-        case .connecting: return String(localized: "Connecting through \(name)…")
-        case .offline: return String(localized: "Set to connect through \(name)")
-        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: return nil
-        }
-    }
-
-    /// 「Tailscale SSH · herdr 0.9.6」「HTTPS · buildbox.tail1234.ts.net · herdr 0.9.6」。
-    /// herdr 版本逐台顯示在這裡(設定 tab 不再顯示,#419);HTTPS 主機也要顯示。
-    package var connectionSummary: String {
-        var parts: [String] = []
-        switch connection {
-        case .tailscaleSSH: parts.append(String(localized: "Tailscale SSH"))
-        case .openSSH: parts.append(String(localized: "SSH"))
-        case .https: parts.append(String(localized: "HTTPS"))
-        case .relay: parts.append(String(localized: "Relay Mode"))
-        case nil: break
-        }
-        if let address {
-            parts.append(address.replacingOccurrences(of: "https://", with: ""))
-        }
-        if let herdrVersion {
-            parts.append("herdr \(herdrVersion)")
-        }
-        return parts.joined(separator: " · ")
+    /// 狀態卡的次要一行:herdr 版本(連線方式只在連線方式區塊出現一次,#1354);版本未知就沒有這一行。
+    package var herdrLine: String? {
+        herdrVersion.map { "herdr \($0)" }
     }
 }
-

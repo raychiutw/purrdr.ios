@@ -42,3 +42,7 @@ Purrdr 對不同 Agent(Claude Code、Codex、Antigravity、Grok…)的差異，�
 ## 更新(2026-12-01):加入 hook 當結構化來源
 
 已決定，尚未實作(ADR-0020)。仍只接 Pane、不由主機啟動 Agent;Agent 設定檔之外多一個主機端來源，畫面只看能力。「需要你以 herdr 為準」仍是預設;Claude 的手機核准由 hook 的請求驅動，Antigravity 的判斷驗過真 TUI 才開放。
+
+## 更新(2026-12-14):移除 Grok、Pi、OMP 的專屬支援(#1349)
+
+三種都沒有真實錄製的 fixture、也沒有真機驗證,維護成本高於價值。`AgentID` 不再有 `grok`、`pi`、`omp`(含別名 `grok-build`),herdr 回報這三種時走 `.other(原文)` 的通用路徑:列表照常顯示、沒有專屬名稱與圖示、沒有對話紀錄、不能開新聊天。可啟動清單與 Agent 整合可安裝清單只剩 Claude Code、Codex、Antigravity;Grok 方言、Pi journal 方言、slash 來源、session 標題規則與畫面辨識一併刪除。舊的 `enabledAgents` 讀到這三個值時忽略,下次存檔自然清掉。協定(`vendor/purrdr-host`)不動,app 不再送出或使用這三個名稱。

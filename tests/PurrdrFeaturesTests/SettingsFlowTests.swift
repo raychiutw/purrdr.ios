@@ -20,10 +20,10 @@ struct SettingsFlowTests {
         #expect(flow.browsingHost == .host(Self.studioID))
     }
 
-    @Test("推入 Agent 頁時瀏覽中的主機仍是那台主機")
-    func browsingHostInsideAgentPage() {
+    @Test("推入通知頁時瀏覽中的主機仍是那台主機")
+    func browsingHostInsideNotificationsPage() {
         let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID)), .agents(.host(Self.studioID))]
+        flow.path = [.host(.host(Self.studioID)), .notifications(.host(Self.studioID))]
         #expect(flow.browsingHost == .host(Self.studioID))
     }
 
@@ -47,17 +47,16 @@ struct SettingsFlowTests {
         #expect(flow.path == [.host(.host(Self.studioID))], "返回回到主機詳細頁,不是設定根頁")
     }
 
-    @Test("從用量頁或聊天用量面板開某台主機的 Agent 頁(#1267):[主機詳細頁, Agent],返回回主機頁,深度 3")
+    @Test("從用量頁或聊天用量面板開某台主機的詳細頁並捲到 Agent 區(#1267、#1354):Agent 就地展開,沒有 Agent 頁")
     func openingAgentsReplacesPathWithHostThenAgents() {
         let flow = SettingsFlow()
         flow.path = [.allUsage]
 
         flow.openAgents(of: Self.studioID)
 
-        #expect(flow.path == [.host(.host(Self.studioID)), .agents(.host(Self.studioID))])
-        #expect(flow.path.count + 1 <= 3)
-        flow.finishCurrentPage()
         #expect(flow.path == [.host(.host(Self.studioID))])
+        #expect(flow.consumeAgentsScroll(of: Self.studioID))
+        #expect(!flow.consumeAgentsScroll(of: Self.studioID))
     }
 
     @Test("新增主機引導最後一頁點「Pair This Host First」:路徑換成那台主機的詳細頁,配對引導是 sheet")
@@ -107,7 +106,7 @@ struct SettingsFlowTests {
         let flow = SettingsFlow()
         let host = HostSelection.host(Self.studioID)
         let other = UUID(uuidString: "6F1C2B3A-0000-4000-8000-000000000009")!
-        flow.path = [.host(.host(other)), .host(host), .agents(host), .hostService(Self.studioID)]
+        flow.path = [.host(.host(other)), .host(host), .notifications(host), .hostService(Self.studioID)]
 
         flow.pruneMissingHosts(existing: [other])
 
@@ -117,11 +116,11 @@ struct SettingsFlowTests {
     @Test("範例主機與沒有主機的頁不受影響")
     func pruneKeepsDemoAndHostlessPages() {
         let flow = SettingsFlow()
-        flow.path = [.host(.demo), .agents(.demo), .allUsage]
+        flow.path = [.host(.demo), .notifications(.demo), .allUsage]
 
         flow.pruneMissingHosts(existing: [])
 
-        #expect(flow.path == [.host(.demo), .agents(.demo), .allUsage])
+        #expect(flow.path == [.host(.demo), .notifications(.demo), .allUsage])
     }
 
     @Test("取不到 model 的目的頁:共用說明頁,不再有空白頁(F9)")

@@ -62,16 +62,16 @@ struct HTTPSTranscriptTests {
         #expect(sent["header"] as? Bool == true)
     }
 
-    @Test("Pi 以路徑回報的 session 照原樣送出 kind path")
+    @Test("agy 以路徑回報的 session 照原樣送出 kind path")
     func reportedPathSession() async throws {
-        let journal = "/Users/demo/.pi/agent/sessions/2026-11-17_abc.jsonl"
+        let journal = "/Users/demo/.gemini/antigravity-cli/brain/abc/transcript.jsonl"
         let header = #"{\"type\":\"session\",\"id\":\"abc\"}"#
         let service = try await Self.start([
             "transcript.locate": #"{"type":"transcript.locate.result","path":"\#(journal)","size":3,"header":["\#(header)"]}"#,
         ])
         defer { Task { await service.stop() } }
 
-        _ = try? await Self.reader(for: service).0.locate(TranscriptTarget.path(.piJournal, journal))
+        _ = try? await Self.reader(for: service).0.locate(TranscriptTarget.path(.antigravity, journal))
 
         let sent = try #require(service.messages(ofType: "transcript.locate").first)
         #expect(sent["session"] as? [String: String] == ["kind": "path", "value": journal])
@@ -257,7 +257,7 @@ struct HTTPSTranscriptTests {
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.unsupported("transcript")) {
-            try await Self.reader(for: service).0.locate(TranscriptTarget.id(.grok, "abc"))
+            try await Self.reader(for: service).0.locate(TranscriptTarget.id(.antigravity, "abc"))
         }
     }
 }

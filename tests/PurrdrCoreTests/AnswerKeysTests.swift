@@ -22,7 +22,7 @@ struct AnswerKeysTests {
     }
 
     /// #440:回答按鍵沒驗證過就不送(送錯鍵可能誤放行危險操作);畫面改讓使用者打字或到終端機操作。
-    @Test("按鍵沒驗證過的 agent(Grok、Pi、OMP)與只有顯示資訊的 agent 不送任何回答按鍵", arguments: ["grok", "grok-build", "pi", "omp", "opencode", "copilot", "somebody-new", ""])
+    @Test("沒有專屬支援的 agent(含 Grok、Pi、OMP)與只有顯示資訊的 agent 不送任何回答按鍵", arguments: ["grok", "grok-build", "pi", "omp", "opencode", "copilot", "somebody-new", ""])
     func unverifiedAgentsSendNothing(kind: String) {
         let option = Self.option(2)
         #expect(AnswerKeys.keys(for: .option(option), agentKind: kind) == nil)

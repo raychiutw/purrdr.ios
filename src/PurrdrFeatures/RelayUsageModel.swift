@@ -49,7 +49,15 @@ public final class RelayUsageModel {
         public var relayURL: String
         public var hostNames: [String]
         public var estimatedMessages: Int
+        /// 這支手機認得的主機每日加總(今天在前),只含至少有一台主機讀到的日子。
+        public var dailyTotals: [DailyTotal] = []
         public var id: String { relayURL }
+
+        public struct DailyTotal: Equatable, Identifiable, Sendable {
+            public var date: String
+            public var estimatedMessages: Int
+            public var id: String { date }
+        }
 
         /// 佔免費額度的比例(可超過 1)。
         public var fraction: Double { Double(estimatedMessages) / Double(RelayFreeTier.dailyInboundMessages) }
@@ -60,10 +68,18 @@ public final class RelayUsageModel {
         }
     }
 
-    /// 畫面列出的一台主機。
+    /// 某一天的用量;`usage` 為 `nil` 表示那天這支手機沒有讀到(不是 0)。
+    public struct DayUsage: Equatable, Identifiable, Sendable {
+        public var date: String
+        public var usage: RelayUsageDay?
+        public var id: String { date }
+    }
+
+    /// 畫面列出的一台主機。`history` 是近 30 天(今天在前),沒有讀到的日子 `usage` 為 `nil`。
     public struct HostRow: Identifiable, Equatable, Sendable {
         public var id: UUID
         public var usage: HostUsage
+        public var history: [DayUsage] = []
     }
 
     public private(set) var services: [ServiceUsage] = []
@@ -74,10 +90,25 @@ public final class RelayUsageModel {
     private var hostUsages: [UUID: HostUsage] = [:]
     private let sources: @MainActor () -> [Source]
     private let now: @MainActor () -> Date
+    private let log: RelayUsageLog?
 
-    public init(sources: @escaping @MainActor () -> [Source], now: @escaping @MainActor () -> Date = { Date() }) {
+    public init(sources: @escaping @MainActor () -> [Source], log: RelayUsageLog? = nil, now: @escaping @MainActor () -> Date = { Date() }) {
         self.sources = sources
+        self.log = log
         self.now = now
+    }
+
+    /// 清掉這支手機存的每日統計(中繼服務頁的「清除」)。
+    public func clearHistory() {
+        log?.removeAll()
+        hostRows = hostRows.map { HostRow(id: $0.id, usage: $0.usage, history: history(for: $0.id)) }
+        services = services.map { var service = $0; service.dailyTotals = []; return service }
+    }
+
+    private func history(for hostID: UUID) -> [DayUsage] {
+        guard let log else { return [] }
+        let byDate = Dictionary(log.days(for: hostID.uuidString).map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
+        return RelayUsageLog.recentDates(now: now()).map { DayUsage(date: $0, usage: byDate[$0]) }
     }
 
     /// 有任何中繼服務達到提醒門檻。
@@ -95,25 +126,40 @@ public final class RelayUsageModel {
         var readings: [(source: Source, usage: HostUsage)] = []
         for source in sources() {
             guard let status = try? await source.reader.relayStatus(), let usage = status.usage else { continue }
+            log?.record(hostID: source.hostID.uuidString, usage: usage)
             let todayUsage = usage.date == today ? usage : RelayUsage(date: today, messagesReceived: 0, messagesSent: 0)
             readings.append((source, HostUsage(hostName: source.hostName, today: todayUsage, connectedApps: status.connectedApps)))
         }
         hostUsages = Dictionary(readings.map { ($0.source.hostID, $0.usage) }, uniquingKeysWith: { _, latest in latest })
-        hostRows = readings.map { HostRow(id: $0.source.hostID, usage: $0.usage) }
-        services = Self.aggregate(readings.map { ($0.source.relayURL, $0.usage) })
+        let rows = readings.map { HostRow(id: $0.source.hostID, usage: $0.usage, history: history(for: $0.source.hostID)) }
+        hostRows = rows
+        services = Self.aggregate(zip(readings, rows).map { ($0.source.relayURL, $0.usage, $1.history) })
     }
 
-    private static func aggregate(_ readings: [(relayURL: String?, usage: HostUsage)]) -> [ServiceUsage] {
+    private static func aggregate(_ readings: [(relayURL: String?, usage: HostUsage, history: [DayUsage])]) -> [ServiceUsage] {
         var services: [ServiceUsage] = []
-        for (relayURL, usage) in readings {
+        for (relayURL, usage, history) in readings {
             guard let relayURL, RelayServiceURL.isValid(relayURL) else { continue }
             if let index = services.firstIndex(where: { RelayServiceURL.isSameService($0.relayURL, relayURL) }) {
                 services[index].hostNames.append(usage.hostName)
                 services[index].estimatedMessages += usage.today.estimatedInboundMessages
+                services[index].dailyTotals = merge(services[index].dailyTotals, history)
             } else {
-                services.append(ServiceUsage(relayURL: relayURL, hostNames: [usage.hostName], estimatedMessages: usage.today.estimatedInboundMessages))
+                services.append(
+                    ServiceUsage(
+                        relayURL: relayURL, hostNames: [usage.hostName], estimatedMessages: usage.today.estimatedInboundMessages,
+                        dailyTotals: merge([], history)))
             }
         }
         return services
+    }
+
+    private static func merge(_ totals: [ServiceUsage.DailyTotal], _ history: [DayUsage]) -> [ServiceUsage.DailyTotal] {
+        var byDate = Dictionary(totals.map { ($0.date, $0.estimatedMessages) }, uniquingKeysWith: { first, _ in first })
+        for day in history {
+            guard let usage = day.usage else { continue }
+            byDate[day.date, default: 0] += usage.estimatedInboundMessages
+        }
+        return byDate.map { ServiceUsage.DailyTotal(date: $0.key, estimatedMessages: $0.value) }.sorted { $0.date > $1.date }
     }
 }

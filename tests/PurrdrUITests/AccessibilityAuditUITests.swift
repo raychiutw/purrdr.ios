@@ -182,6 +182,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             openMenu("menu.hosts", in: app)
             let share = app.overviewRow("hosts.share")
             XCTAssertTrue(share.exists)
+            _ = app.overviewRow("hosts.delete")
             try audit(app, "主機總頁", contentSize: size)
 
             // 稽核可能捲動過頁面:重新找一次(lazy)再點。

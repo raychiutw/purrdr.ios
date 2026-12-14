@@ -35,7 +35,7 @@ struct UsageSetupGuideTests {
 
     @Test("入口的路由是那台主機的 Agent 頁(從用量頁進去深度 3)")
     func routeIsAgents() {
-        #expect(UsageSetupGuide.Step.hostAgents(Self.studio, name: "Studio Mac").route == .agents(.host(Self.studio)))
+        #expect(UsageSetupGuide.Step.hostAgents(Self.studio, name: "Studio Mac").route == .host(.host(Self.studio)))
         #expect(UsageSetupGuide.Step.addHost.route == .addHost)
     }
 }

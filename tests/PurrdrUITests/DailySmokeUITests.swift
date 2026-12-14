@@ -676,7 +676,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "首頁沒有登入 Shell")
         }
         step("主機的 Agent 設定在首頁:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477、#742)") {
-            // 啟用開關在 Agent 列表頁的列上(#1148),整合與 Hook 在詳細頁的 Advanced。
+            // 啟用開關在主機頁 Agent 區的列上(#1148、#1354),整合與 Hook 在展開內的 Advanced。
             app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
             XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 10), "Agent 列表頁沒有 Codex 開關")
@@ -701,7 +701,6 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
             // 結果看用量頁(#1267):回到設定根頁,關掉的 Codex 不在,Claude 還在。
-            app.goBackOnePage()
             app.goBackOnePage()
             app.openUsagePage()
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 10), "Claude 用量被一起關掉了")

@@ -25,7 +25,7 @@ public enum PushChatFields {
     /// herdr 的 Agent 正式名稱 → 短名(同 `ChatRowLabels.agentName`:顯示名稱,Claude Code 縮成 Claude)。
     private static let agentShortNames: [String: String] = [
         "claude": "Claude", "codex": "Codex", "gemini": "Gemini", "opencode": "opencode", "copilot": "GitHub Copilot",
-        "grok": "Grok", "agy": "Antigravity", "pi": "Pi", "omp": "OMP", "cline": "Cline", "amp": "Amp", "droid": "Droid",
+        "agy": "Antigravity", "cline": "Cline", "amp": "Amp", "droid": "Droid",
         "cursor": "Cursor", "devin": "Devin", "mastracode": "Mastra Code", "kimi": "Kimi", "kiro": "Kiro", "hermes": "Hermes",
         "kilo": "Kilo", "qodercli": "Qoder", "qwen": "Qwen", "letta": "Letta", "maki": "Maki", "muse": "Muse",
     ]

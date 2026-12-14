@@ -56,9 +56,9 @@ public enum AgentIntegrationError: Error, Equatable, Sendable {
     case failed(String)
 }
 
-/// Purrdr 代裝整合的 Agent(主機服務只接受這六種)。
+/// Purrdr 代裝整合的 Agent(主機服務只接受這三種)。
 public enum AgentIntegrationCatalog {
-    public static let installable: [AgentID] = [.claude, .codex, .grok, .agy, .pi, .omp]
+    public static let installable: [AgentID] = [.claude, .codex, .agy]
 
     public static func isInstallable(_ agent: AgentID) -> Bool { installable.contains(agent) }
 
@@ -75,10 +75,7 @@ public enum AgentIntegrationCatalog {
         return switch agent {
         case .claude: [new("~/.claude/hooks/herdr-agent-state.sh"), edit("~/.claude/settings.json")]
         case .codex: [new("~/.codex/herdr-agent-state.sh"), new("~/.codex/hooks.json"), edit("~/.codex/config.toml")]
-        case .grok: [new("~/.grok/hooks/herdr-agent-state.sh"), new("~/.grok/hooks/herdr.json")]
         case .agy: [new("~/.gemini/config/hooks/herdr-agent-state.sh"), new("~/.gemini/config/hooks.json")]
-        case .pi: [new("~/.pi/agent/extensions/herdr-agent-state.ts")]
-        case .omp: [new("~/.omp/agent/extensions/herdr-omp-agent-state.ts")]
         default: []
         }
     }

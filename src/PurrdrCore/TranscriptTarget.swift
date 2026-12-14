@@ -60,7 +60,7 @@ extension Agent {
     /// 這個 Agent 的對話紀錄;還不知道是哪個 session、參照不安全或這種 agent 沒有可讀的對話紀錄時為 `nil`。
     ///
     /// - kind `id`:必須是安全字元(`^[A-Za-z0-9-]+$`),不符合就拒絕而不是引號化(R-I12)。
-    /// - kind `path`:只有設定檔接受路徑參照的 Agent(agy、Pi、OMP),且必須是絕對、`.jsonl` 結尾、沒有 `..` 段與 NUL／CR／LF 的路徑(§4.0)。
+    /// - kind `path`:只有設定檔接受路徑參照的 Agent(agy),且必須是絕對、`.jsonl` 結尾、沒有 `..` 段與 NUL／CR／LF 的路徑(§4.0)。
     public var transcriptTarget: TranscriptTarget? {
         guard let dialect = AgentCatalog.profile(forHerdrName: kind).transcript, let session else { return nil }
         guard let location = dialect.location(kind: session.kind, value: session.value, cwd: cwd ?? ""), location.isSafe else { return nil }

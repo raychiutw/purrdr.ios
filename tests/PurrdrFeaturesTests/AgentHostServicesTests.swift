@@ -46,7 +46,7 @@ struct AgentHostServicesTests {
             rows.append(Row(agent: .claude, connection: connection, expected: caps(true, ssh, true, true, false, resume: listed)))
             rows.append(Row(agent: .codex, connection: connection, expected: caps(true, false, false, false, true, resume: listed)))
             rows.append(Row(agent: .agy, connection: connection, expected: caps(true, true, ssh, false, false, resume: flagOnly)))
-            for other in [AgentID.grok, .gemini, .other("x")] {
+            for other in [AgentID.other("grok"), .gemini, .other("x")] {
                 rows.append(Row(agent: other, connection: connection, expected: .none))
             }
         }

@@ -104,6 +104,7 @@ enum UITestingEnvironment {
             // UI 測試預設就在 Demo 模式;有種主機、`-uiTestingNoHosts` 時不在,`-selectDemo` 強制在(#741;規則在 `LaunchConfiguration`)。
             startsInDemoMode: configuration.startsInDemoMode,
             trafficStore: InMemoryTrafficStore(days: configuration.seedsDataUsage ? seededTrafficDays() : []),
+            relayUsageStore: InMemoryRelayUsageStore(),
             seedTraffic: seedTraffic,
             // 只在記憶體計數、不叫出系統的評分對話框(會擋住後面的操作)。
             liveActivity: LaunchEnvironment.LiveActivityParts(

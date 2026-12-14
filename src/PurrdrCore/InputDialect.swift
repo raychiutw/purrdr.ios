@@ -67,14 +67,6 @@ extension InputDialect {
         name: "antigravity", acceptsSlashCommands: true, acceptsShellCommands: true,
         answers: AnswerDialect(verification: .verified(agentVersion: "Antigravity CLI 1.5.14"), digitAnswer: .digitAlone)
     )
-    static let grok = InputDialect(
-        name: "grok", acceptsSlashCommands: true,
-        answers: AnswerDialect(verification: .unverified(documentedFor: "Grok 1.0.52"), digitAnswer: .digitAlone)
-    )
-    static let piJournal = InputDialect(
-        name: "pi-journal",
-        answers: AnswerDialect(verification: .unverified(documentedFor: "Pi coding-agent"), digitAnswer: .digitThenEnter)
-    )
     /// 其他種類:不當 slash 送、沒有回答方式。
     static let generic = InputDialect(name: "generic")
 }

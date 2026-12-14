@@ -98,15 +98,14 @@ struct ConversationSlashTests {
         #expect(model.slash.highlighted == "compact")
     }
 
-    @Test("Grok 用固定清單;Pi 沒有選單")
+    @Test("Grok 與 Pi 沒有專屬支援,沒有選單")
     func otherAgents() async throws {
         let (grokHost, grok) = try Self.setup()
         await grokHost.bridge.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson") { SnapshotEdit.agent(Self.paneID, in: &$0) { $0["agent"] = "grok" } })
         await grok.poll()
         grok.draft = "/"
         await grok.slash.load()
-        #expect(grok.slash.sections.map(\.source) == [.builtIn])
-        #expect(grok.slash.sections.first?.commands.contains { $0.name == "imagine" } == true)
+        #expect(!grok.slash.isVisible)
 
         let (piHost, pi) = try Self.setup()
         await piHost.bridge.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson") { SnapshotEdit.agent(Self.paneID, in: &$0) { $0["agent"] = "pi" } })

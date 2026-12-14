@@ -215,7 +215,7 @@ struct SlashMenuModelTests {
         #expect(menu.isVisible)
     }
 
-    @Test("這種 agent 沒有選單(Pi／OMP)時不出現;清單不完整時照實標示")
+    @Test("這種 agent 沒有選單時不出現;清單不完整時照實標示")
     func noMenuAndIncomplete() async {
         let none = Self.menu(nil)
         none.update(draft: "/")
