@@ -42,7 +42,7 @@ struct ConversationReviewTests {
         #expect(setup.model.draft == "還沒打完")
     }
 
-    @Test("管線擋下(例如撤回):評論放回輸入框，接在原本的草稿前面")
+    @Test("管線擋下(例如機密偵測取消):評論放回輸入框，接在原本的草稿前面")
     func haltedReviewReturnsToDraft() async throws {
         let setup = try await Self.opened(steps: [SendStepClosure { _, _ in .halt(SendHalt(restoresDraft: true)) }])
         setup.model.draft = "還沒打完"

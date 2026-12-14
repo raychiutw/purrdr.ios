@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 送出管線(#299):聊天輸入列的「送出」依序經過可注入的步驟，最後才交給主機。
-/// 之後的機密偵測、撤回倒數、離線佇列、帶 `expected_session` 都是插進來的步驟。
+/// 之後的機密偵測、離線佇列、帶 `expected_session` 都是插進來的步驟。
 @MainActor
 @Suite("送出管線")
 struct SendPipelineTests {

@@ -6,7 +6,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 聊天狀態摘要與待送項目(#347,spec #336):頂列、工作中膠囊、狀態 sheet、目前橫幅都從同一份摘要讀;
-/// 撤回倒數、離線佇列、做完再送統一成待送項目。每種資訊只出現在摘要的一處。
+/// 離線佇列、做完再送統一成待送項目。每種資訊只出現在摘要的一處。
 @MainActor
 @Suite("聊天狀態摘要")
 struct ConversationStatusSummaryTests {
