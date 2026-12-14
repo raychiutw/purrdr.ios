@@ -69,6 +69,7 @@ struct LaunchEnvironment {
     /// 啟動時是否已在 Demo 模式(#741):正式一律否(app 重新啟動回到非 Demo,不記錄);UI 測試依旗標。
     var startsInDemoMode: Bool
     var trafficStore: any TrafficStore
+    var relayUsageStore: any RelayUsageStore
     /// 流量計量建好後的種子資料(UI 測試);正式沒有。
     var seedTraffic: (@MainActor (TrafficMeter) -> Void)?
     var liveActivity: LiveActivityParts

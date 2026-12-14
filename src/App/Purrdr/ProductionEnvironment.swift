@@ -142,6 +142,7 @@ enum ProductionEnvironment {
             startsInDemoMode: false,
             // 流量計量(#353):存在 Application Support(只在這支裝置)。
             trafficStore: FileTrafficStore(url: URL.applicationSupportDirectory.appending(path: "traffic-usage.json")),
+            relayUsageStore: FileRelayUsageStore(url: URL.applicationSupportDirectory.appending(path: "relay-usage.json")),
             seedTraffic: nil,
             // 成功送出幾次 prompt 後請求評分(#34)。
             liveActivity: LaunchEnvironment.LiveActivityParts(

@@ -158,6 +158,85 @@ struct RelayUsageModelTests {
         #expect(model.services.first?.estimatedMessages == 10)
     }
 
+    func makeLoggedModel(_ sources: [RelayUsageModel.Source], log: RelayUsageLog) -> RelayUsageModel {
+        RelayUsageModel(sources: { sources }, log: log, now: { Self.now })
+    }
+
+    static func makeLog() -> RelayUsageLog {
+        RelayUsageLog(store: InMemoryRelayUsageStore(), now: { now }, scheduler: { $0() })
+    }
+
+    @Test("每日序列:今天有讀到,其他日子是沒有資料而不是 0")
+    func historyDistinguishesNoDataFromZero() async {
+        let log = Self.makeLog()
+        let host = Self.source("H", relay: Self.relayA, status: Self.status(received: 0, sent: 0))
+        log.record(hostID: host.hostID.uuidString, usage: RelayUsage(date: "2026-12-10", messagesReceived: 4, messagesSent: 6))
+        let model = makeLoggedModel([host], log: log)
+
+        await model.load()
+
+        let history = model.hostRows.first?.history ?? []
+        #expect(history.count == RelayUsageLog.retentionDays)
+        #expect(history.first?.date == Self.today)
+        #expect(history.first?.usage?.estimatedInboundMessages == 0)
+        #expect(history[1].usage == nil)
+        #expect(history[2].usage?.estimatedInboundMessages == 10)
+    }
+
+    @Test("讀不到的主機不補零;先前記到的歷史不受影響")
+    func unreadableHostRecordsNothing() async {
+        let log = Self.makeLog()
+        let broken = RelayUsageModel.Source(hostID: UUID(), hostName: "斷線", relayURL: Self.relayA, reader: FakeReader(result: .failure(Unreachable())))
+        let model = makeLoggedModel([broken], log: log)
+
+        await model.load()
+
+        #expect(log.days(for: broken.hostID.uuidString).isEmpty)
+    }
+
+    @Test("同一天讀兩次、第二次較小(主機重啟):歷史保留較大值")
+    func restartKeepsLargerValue() async {
+        let log = Self.makeLog()
+        let id = UUID()
+        let big = RelayUsageModel.Source(hostID: id, hostName: "H", relayURL: Self.relayA, reader: FakeReader(result: .success(Self.status(received: 100, sent: 100))))
+        let small = RelayUsageModel.Source(hostID: id, hostName: "H", relayURL: Self.relayA, reader: FakeReader(result: .success(Self.status(received: 1, sent: 1))))
+        await makeLoggedModel([big], log: log).load()
+        let model = makeLoggedModel([small], log: log)
+
+        await model.load()
+
+        #expect(model.hostRows.first?.history.first?.usage?.estimatedInboundMessages == 200)
+    }
+
+    @Test("服務每日加總:同服務的主機各日相加,只含有資料的日子")
+    func serviceDailyTotals() async {
+        let log = Self.makeLog()
+        let first = Self.source("A1", relay: Self.relayA, status: Self.status(received: 1, sent: 2))
+        let second = Self.source("A2", relay: Self.relayA, status: Self.status(received: 10, sent: 20))
+        log.record(hostID: first.hostID.uuidString, usage: RelayUsage(date: "2026-12-11", messagesReceived: 100, messagesSent: 0))
+        log.record(hostID: second.hostID.uuidString, usage: RelayUsage(date: "2026-12-11", messagesReceived: 0, messagesSent: 5))
+        let model = makeLoggedModel([first, second], log: log)
+
+        await model.load()
+
+        let totals = model.services.first?.dailyTotals ?? []
+        #expect(totals.map(\.date) == [Self.today, "2026-12-11"])
+        #expect(totals.map(\.estimatedMessages) == [33, 105])
+    }
+
+    @Test("清除歷史:每日序列變成沒有資料")
+    func clearHistoryEmptiesSeries() async {
+        let log = Self.makeLog()
+        let host = Self.source("H", relay: Self.relayA, status: Self.status(received: 1, sent: 1))
+        let model = makeLoggedModel([host], log: log)
+        await model.load()
+
+        model.clearHistory()
+
+        #expect(model.hostRows.first?.history.allSatisfy { $0.usage == nil } == true)
+        #expect(model.services.first?.dailyTotals.isEmpty == true)
+    }
+
     final class Mutable<Value> {
         var value: Value
         init(_ value: Value) { self.value = value }

@@ -148,6 +148,8 @@ public final class HostsModel {
     public var haptics: any Haptics = SilentHaptics()
     /// 數據用量的流量計量(#353):建立主機連線時接上(之後建的連線才算;app 啟動時就設好)。
     public var trafficMeter: TrafficMeter?
+    /// 中繼用量的每日統計(purrdr.ios#1355):只存這支裝置;app 啟動時由 composition root 換成檔案存放。
+    public var relayUsageLog = RelayUsageLog(store: InMemoryRelayUsageStore())
     /// 新增聊天／續接的步驟與 SSH 關鍵請求的耗時(#635);由 composition root 接到診斷記錄，在載入主機(建立連線)前設定。
     public var operationTimings: OperationTimingSink?
     /// 成功送出幾次 prompt 後請求評分(#34);`nil` 時不請求。所有主機、所有聊天共用一份計數。
@@ -1102,6 +1104,7 @@ public final class HostsModel {
         fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
         chatModes.forget(hostKey: HostSelection.host(id).storedValue)
         agentList.chatSeen.forget(host: .host(id))
+        relayUsageLog.removeHost(id.uuidString)
         if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
         // 刪除主機也清掉它的離線佇列(#301)。
         offlineQueues.discard(.host(id))
@@ -1541,6 +1544,25 @@ public final class HostsModel {
     /// 回到前景(#550):背景超過保留時間就丟棄重撥,沒超過沿用現有連線。
     public func sceneDidBecomeActive(at date: Date) async {
         await connections.sceneDidBecomeActive(at: date)
+        await recordRelayUsage()
+    }
+
+    /// 有中繼連線方式的已存主機,各自經現有連線讀 `relay.status` 的來源;Demo 模式沒有。
+    func relayUsageSources() -> [RelayUsageModel.Source] {
+        guard !isDemoMode else { return [] }
+        return hosts.compactMap { host in
+            guard let relayAddress = host.connections.lazy.compactMap({ $0.connection.relay }).first,
+                let reader = hostStatusConnection(for: host.id) as? any HostRelayStatusReading
+            else { return nil }
+            return RelayUsageModel.Source(hostID: host.id, hostName: host.name, relayURL: relayAddress.relayURL, reader: reader)
+        }
+    }
+
+    /// 讀一次各中繼主機的用量並記進每日統計(回前景時);連不上的略過、不補零。
+    func recordRelayUsage() async {
+        let sources = relayUsageSources()
+        guard !sources.isEmpty else { return }
+        await RelayUsageModel(sources: { sources }, log: relayUsageLog).load()
     }
 
     // MARK: - 內部
