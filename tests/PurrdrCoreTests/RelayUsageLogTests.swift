@@ -55,18 +55,18 @@ struct RelayUsageLogTests {
     @Test("只保留近 30 天(含今天,UTC):更早的丟掉")
     func retainsThirtyDays() {
         let log = Self.makeLog()
-        log.record(hostID: "h", usage: Self.usage("2026-11-13", 1, 1))
-        log.record(hostID: "h", usage: Self.usage("2026-11-14", 2, 2))
+        log.record(hostID: "h", usage: Self.usage("2026-11-12", 1, 1))
+        log.record(hostID: "h", usage: Self.usage("2026-11-13", 2, 2))
         log.record(hostID: "h", usage: Self.usage("2026-12-12", 3, 3))
 
-        #expect(log.days(for: "h").map(\.date) == ["2026-12-12", "2026-11-14"])
+        #expect(log.days(for: "h").map(\.date) == ["2026-12-12", "2026-11-13"])
     }
 
     @Test("時間往前走:已記的舊資料在讀取時依新的今天修剪")
     func pruningFollowsClock() {
         let clock = Clock(Self.day)
         let log = Self.makeLog(clock: clock)
-        log.record(hostID: "h", usage: Self.usage("2026-11-14", 2, 2))
+        log.record(hostID: "h", usage: Self.usage("2026-11-13", 2, 2))
 
         clock.date = Self.day.addingTimeInterval(86_400)
 
