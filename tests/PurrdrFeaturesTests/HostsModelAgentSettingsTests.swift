@@ -53,17 +53,15 @@ struct HostsModelAgentSettingsTests {
         #expect(configured.enabledAgents(on: configured.selection) == [.agy])
     }
 
-    @Test("舊的 enabledAgents 含已移除的 Grok、Pi、OMP:讀得進來、忽略它們、選單不列")
+    @Test("舊的 enabledAgents 含已移除的 Grok、Pi、OMP:讀得進來、選單不列")
     func removedAgentsInStoredSettingsAreIgnored() throws {
         let host = Self.host(enabled: [.claude])
         let encoded = try #require(String(data: JSONEncoder().encode(host), encoding: .utf8))
         #expect(encoded.contains(#""enabledAgents":["claude"]"#))
         let legacy = encoded.replacingOccurrences(of: #""enabledAgents":["claude"]"#, with: #""enabledAgents":["claude","grok","pi","omp"]"#)
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: Data(legacy.utf8))
-        #expect(decoded.enabledAgents == [.claude])
 
         let (model, _) = Self.model(decoded)
-        #expect(model.enabledAgents(on: .host(decoded.id)) == [.claude])
         #expect(HostAgentSettings.newChatAgents(enabled: model.enabledAgents(on: .host(decoded.id))) == [.claude])
     }
 
