@@ -25,14 +25,14 @@ struct RelayUsageSection: View {
                 Button("Clear Usage History", role: .destructive) { confirmsClear = true }
                     .destructiveListAction()
                     .accessibilityIdentifier("account.relayUsage.clear")
+                    .confirmationDialog("Clear usage history stored on this device?", isPresented: $confirmsClear, titleVisibility: .visible) {
+                        Button("Clear Usage History", role: .destructive) { model.clearHistory() }
+                    }
             } header: {
                 Text("Relay Usage Today")
                     .foregroundStyle(.secondaryText)
             }
             .accessibilityIdentifier("account.relayUsage")
-            .confirmationDialog("Clear usage history stored on this device?", isPresented: $confirmsClear, titleVisibility: .visible) {
-                Button("Clear Usage History", role: .destructive) { model.clearHistory() }
-            }
         }
     }
 
