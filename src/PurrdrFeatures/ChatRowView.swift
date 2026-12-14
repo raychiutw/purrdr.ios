@@ -130,7 +130,8 @@ struct ChatRowView: View {
                         .accessibilityIdentifier("chatRow.status")
                 }
                 if content.showsTime, let time = content.time {
-                    Text(verbatim: content.showsStatusText ? "· \(time.text())" : time.text())
+                    let timeText = content.showsStatusText ? "· \(time.text())" : time.text()
+                    Text(verbatim: timeText)
                         .font(.footnote)
                         .foregroundStyle(Color.secondaryText)
                         .lineLimit(1)

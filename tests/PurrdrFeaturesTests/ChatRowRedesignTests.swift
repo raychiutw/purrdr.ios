@@ -117,7 +117,7 @@ struct ChatRowRedesignTests {
         let statusChain = row.all.modifierChain(after: status)
         #expect(statusChain.contains(".fixedSize(horizontal: !isStacked, vertical: false)"))
         #expect(statusChain.contains(".layoutPriority(1)"))
-        let time = try #require(row.matches("Text(time.text())").first)
+        let time = try #require(row.matches("Text(verbatim: timeText)").first)
         let timeChain = row.all.modifierChain(after: time)
         #expect(timeChain.contains(".lineLimit(1)"))
         #expect(timeChain.contains(".truncationMode(.tail)"))
