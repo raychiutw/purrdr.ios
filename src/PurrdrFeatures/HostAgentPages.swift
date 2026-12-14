@@ -81,14 +81,28 @@ struct HostAgentsContent: View {
                 Section {
                     header(row)
                     if !plan(for: row).isEmpty {
-                        DisclosureGroup(isExpanded: expansion(for: row)) {
-                            expandedContent(row)
+                        let isExpanded = expansion(for: row)
+                        Button {
+                            isExpanded.wrappedValue.toggle()
                         } label: {
-                            // 帶 Agent 名,VoiceOver 才分得出是哪一種 Agent 的展開。
-                            Text("\(row.name) Settings")
-                                .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
-                                // 展開狀態寫成 value:UI 測試靠它決定要不要點(系統沒有公開)。
-                                .accessibilityValue(Text(verbatim: expansion(for: row).wrappedValue ? "expanded" : "collapsed"))
+                            HStack {
+                                // 帶 Agent 名,VoiceOver 才分得出是哪一種 Agent 的展開。
+                                Text("\(row.name) Settings")
+                                Spacer(minLength: 8)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold)) // help:exempt 展開箭頭,裝飾
+                                    .foregroundStyle(.secondaryText)
+                                    .rotationEffect(.degrees(isExpanded.wrappedValue ? 90 : 0))
+                                    .accessibilityHidden(true)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .listAction()
+                        .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
+                        // 展開狀態寫成 value:UI 測試靠它決定要不要點,VoiceOver 也念得出。
+                        .accessibilityValue(Text(verbatim: isExpanded.wrappedValue ? "expanded" : "collapsed"))
+                        if isExpanded.wrappedValue {
+                            expandedContent(row)
                         }
                     }
                 }
