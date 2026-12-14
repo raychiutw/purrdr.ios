@@ -70,6 +70,8 @@ struct HostAgentsContent: View {
     let isReadOnly: Bool
     @Binding var antigravityUsage: PlanUsageModel?
 
+    static let scrollAnchor = "hosts.agents.section"
+
     @Environment(\.usageSections) private var usageSections
     /// 使用者點過的展開狀態,以及開關動作造成的展開或收合;沒有時依「需要設定」決定預設。
     @State private var userExpanded: [AgentID: Bool] = [:]
@@ -80,6 +82,9 @@ struct HostAgentsContent: View {
             ForEach(model.rows) { row in
                 Section {
                     header(row)
+                    status(for: row)
+                        .padding(.leading, 48)
+                        .listRowSeparator(.hidden, edges: .top)
                     if !plan(for: row).isEmpty {
                         DisclosureGroup(isExpanded: expansion(for: row)) {
                             expandedContent(row)
@@ -92,6 +97,7 @@ struct HostAgentsContent: View {
                         }
                     }
                 }
+                .id(row.agent == model.rows.first?.agent ? Self.scrollAnchor : row.agent.canonicalName)
             }
         }
         .task {
@@ -113,10 +119,7 @@ struct HostAgentsContent: View {
             HStack(spacing: 12) {
                 AgentKindAvatar(kind: AgentID(herdrName: key))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: row.name)
-                    status(for: row)
-                }
+                Text(verbatim: row.name)
             }
         }
         .accessibilityIdentifier("hosts.agents.\(key)")

@@ -32,7 +32,7 @@ struct HostOverviewView: View {
             list
                 .onChange(of: flow.agentsScrollHost, initial: true) {
                     if let hostID, flow.consumeAgentsScroll(of: hostID) {
-                        withAnimation { proxy.scrollTo("hosts.agents.section", anchor: .top) }
+                        withAnimation { proxy.scrollTo(HostAgentsContent.scrollAnchor, anchor: .top) }
                     }
                 }
         }
@@ -129,7 +129,6 @@ struct HostOverviewView: View {
                     statusModels: hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
                     settings: hosts.member(for: overview.host).settings(), isReadOnly: isReadOnly,
                     antigravityUsage: $antigravityUsage)
-                    .id("hosts.agents.section")
             }
         case .tools:
             toolsSection

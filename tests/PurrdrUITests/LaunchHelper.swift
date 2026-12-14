@@ -383,8 +383,31 @@ extension XCUIApplication {
     func overviewRow(_ identifier: String) -> XCUIElement {
         let row = buttons[identifier].firstMatch
         _ = row.waitUntilExists(timeout: 10)
-        scrollIntoView(row, timeout: 5)
+        scrollIntoView(row, limit: 24, timeout: 5)
+        bringIntoVisibleBand(row)
         return row
+    }
+
+    @MainActor
+    private func bringIntoVisibleBand(_ row: XCUIElement) {
+        let navBar = navigationBars.firstMatch
+        let tabBar = tabBars.firstMatch
+        guard row.exists, navBar.exists, tabBar.exists else { return }
+        let top = navBar.frame.maxY + 8
+        let bottom = tabBar.frame.minY - 8
+        for _ in 0..<4 {
+            let frame = row.frame
+            let delta: CGFloat
+            if frame.maxY > bottom {
+                delta = -(frame.maxY - bottom + 24)
+            } else if frame.minY < top {
+                delta = top - frame.minY + 24
+            } else {
+                return
+            }
+            let start = windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)))
+        }
     }
 
     /// 主機詳細頁 → 連線方式頁(設定第 3 層,#1269)→ 點目前使用那一組:開出「Connection Settings」sheet(單組連線的編輯器)。
