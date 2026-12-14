@@ -28,6 +28,38 @@ struct SendPipelineTests {
         #expect(first != other)
     }
 
+    @Test("連得上主機：送出立刻交給下一步，不經任何等待(#1346)")
+    func reachableSendProceedsWithoutWaiting() async {
+        let sleeper = RecordingSleeper()
+        var handedOver: [String] = []
+        let pipeline = SendPipeline(steps: [
+            OfflineQueueStep(queue: OfflineQueueTests.queue()),
+            SendStepClosure { prompt, _ in
+                handedOver.append(prompt.text)
+                return .proceed(prompt)
+            },
+        ], clock: Self.clock(sleeper: sleeper))
+
+        let result = await pipeline.prepare(Self.prompt("馬上送"))
+
+        #expect(result == .proceed(Self.prompt("馬上送")))
+        #expect(handedOver == ["馬上送"])
+        #expect(await sleeper.requested.isEmpty)
+    }
+
+    @Test("連不上主機：送出立刻排進離線佇列，不經任何等待(#1346)")
+    func unreachableSendQueuesWithoutWaiting() async {
+        let sleeper = RecordingSleeper()
+        let queue = OfflineQueueTests.queue()
+        let pipeline = SendPipeline(steps: [OfflineQueueStep(queue: queue)], clock: Self.clock(sleeper: sleeper))
+
+        let result = await pipeline.prepare(Self.prompt("離線排隊"), isHostReachable: { false })
+
+        #expect(result == .halt(SendHalt(restoresDraft: false)))
+        #expect(queue.entries.map(\.text) == ["離線排隊"])
+        #expect(await sleeper.requested.isEmpty)
+    }
+
     @Test("沒有步驟：原樣通過")
     func noStepsPassesThrough() async {
         let pipeline = SendPipeline(steps: [], clock: Self.clock())
