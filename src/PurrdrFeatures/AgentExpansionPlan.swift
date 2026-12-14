@@ -24,6 +24,9 @@ struct AgentExpansionPlan: Equatable {
     /// 用量讀取的開關是否停用(唯讀)。
     var usageIsDisabled = false
 
+    /// 啟用開關動作後的展開狀態(#1353):打開就展開、關閉就收合;開關動作優先於上一次手動的展開狀態。
+    static func expandedAfterToggle(isEnabled: Bool) -> Bool { isEnabled }
+
     /// 展開內由上到下的組別。
     var groups: [Group] {
         var result: [Group] = []

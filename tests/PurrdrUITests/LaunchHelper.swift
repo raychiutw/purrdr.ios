@@ -316,13 +316,11 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.notifications.page").waitUntilExists(timeout: 10), "沒有開出通知子頁", file: file, line: line)
     }
 
-    /// 主機詳細頁 → 「Agent」列,停在 Agent 列表頁(每種 Agent 一列、啟用開關 `hosts.agents.<名稱>` 在列上,就地展開,#1148、#1265)。
+    /// 主機詳細頁的 Agent 區(每種 Agent 一列、啟用開關 `hosts.agents.<名稱>` 在列上,就地展開,#1148、#1265、#1354):沒有獨立的 Agent 頁,捲到區塊即可。
     @MainActor
     func openHostAgentsList(file: StaticString = #filePath, line: UInt = #line) {
-        let agents = element("hosts.agents")
-        XCTAssertTrue(scrollIntoView(agents, search: .down, limit: 12, timeout: 5), "主機頁沒有 Agent 列", file: file, line: line)
-        agents.tap()
-        XCTAssertTrue(element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有開出 Agent 列表", file: file, line: line)
+        let codex = switches["hosts.agents.codex"]
+        XCTAssertTrue(scrollIntoView(codex, search: .down, limit: 12, timeout: 10), "主機頁沒有 Agent 區", file: file, line: line)
     }
 
     /// 在 Agent 頁就地展開某種 Agent(`canonicalName`,例如 `codex`,#1265:沒有第 4 層詳細頁)。

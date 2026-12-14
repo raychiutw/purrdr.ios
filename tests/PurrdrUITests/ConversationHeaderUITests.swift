@@ -60,10 +60,8 @@ final class ConversationHeaderUITests: XCTestCase {
         let open = app.buttons["usage.sheet.openAgents"]
         XCTAssertTrue(app.scrollIntoView(open, search: .down, limit: 8, timeout: 10), "面板沒有「Turn On Usage Reading」")
         open.tap()
-        XCTAssertTrue(app.element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有推入該主機的 Agent 頁")
+        XCTAssertTrue(app.switches["hosts.agents.agy"].waitUntilExists(timeout: 10), "沒有開出該主機詳細頁並捲到 Agent 區")
         XCTAssertTrue(app.element("conversation.panel").waitUntilGone(timeout: 5), "面板沒有收掉")
-        app.goBackOnePage()
-        XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "返回沒有回到主機頁")
     }
 
     /// 聊天面板的方案用量(#743):和主機頁同一個圓環卡(5 小時、7 天各一張,順序固定),XXXL 字級不超出螢幕;

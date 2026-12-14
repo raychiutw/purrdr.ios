@@ -51,8 +51,7 @@ struct HostOverviewTests {
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         #expect(model.overview?.connection == .openSSH)
-        #expect(model.overview?.connectionSummary.hasPrefix("SSH") == true)
-        #expect(model.overview?.connectionSummary.contains("OpenSSH") == false)
+        #expect(model.overview?.connectionBadge?.text == "SSH")
     }
 
     @Test("沒有任何主機也沒有範例主機時沒有總頁")
@@ -83,7 +82,7 @@ struct HostOverviewTests {
         #expect(overview?.status == .online)
         #expect(overview?.herdrVersion == "0.9.5")
         #expect(overview?.connection == .tailscaleSSH)
-        #expect(overview?.connectionSummary.hasSuffix("herdr 0.9.5") == true)
+        #expect(overview?.herdrLine == "herdr 0.9.5")
         #expect(overview?.showsLoginShell == true)
         #expect(overview?.showsHostService == true)
         #expect(overview?.canShare == true)
@@ -193,8 +192,7 @@ struct HostOverviewTests {
         #expect(overview?.showsHostService == true)
         #expect(overview?.showsLoginShell == false)
         // herdr 版本只在主機 tab 逐台顯示(#419):HTTPS 主機也要有,不被位址取代。
-        #expect(overview?.connectionSummary.hasSuffix("herdr 0.9.5") == true)
-        #expect(overview?.connectionSummary.contains("buildbox.tail1234.ts.net") == true)
+        #expect(overview?.herdrLine == "herdr 0.9.5")
     }
 
     @Test("已配對的 HTTPS 主機:主機服務有 login_shell 才有登入 Shell(讀到能力之後);沒有就不顯示")
@@ -293,26 +291,26 @@ struct HostOverviewTests {
 }
 
 
-@Suite("主機狀態卡的連線方式一行(#1200)")
-struct HostTransportLineTests {
-    private func overview(_ connection: HostConfiguration.ConnectionMethod?, _ status: HostOverview.Status) -> HostOverview {
+@Suite("主機狀態卡的次要一行(#1354)")
+struct HostHerdrLineTests {
+    private func overview(herdrVersion: String?, address: String? = nil) -> HostOverview {
         HostOverview(
-            host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, connection: connection, herdrVersion: nil,
-            address: nil, showsHostService: false, showsLoginShell: false, canShare: false,
+            host: .host(UUID()), name: "Studio Mac", icon: .default, status: .online, connection: .relay, herdrVersion: herdrVersion,
+            address: address, showsHostService: false, showsLoginShell: false, canShare: false,
             hasHostSettings: true, isSaved: true)
     }
 
-    @Test("連線方式 × 狀態")
+    @Test("只有 herdr 版本;沒有版本就沒有這一行,不留分隔點")
     func table() {
-        #expect(overview(.relay, .online).transportLine == "Connected through Relay Mode")
-        #expect(overview(.relay, .readOnly).transportLine == "Connected through Relay Mode")
-        #expect(overview(.https, .online).transportLine == "Connected through Tailscale (Secure Connection)")
-        #expect(overview(.tailscaleSSH, .online).transportLine == "Connected through Tailscale (SSH)")
-        #expect(overview(.https, .connecting).transportLine == "Connecting through Tailscale (Secure Connection)…")
-        #expect(overview(.relay, .offline(message: "x", lastConnected: nil)).transportLine == "Set to connect through Relay Mode")
-        #expect(overview(.openSSH, .online).transportLine == "Connected through SSH")
-        #expect(overview(.tailscaleSSH, .offline(message: "x", lastConnected: nil)).transportLine == "Set to connect through Tailscale (SSH)")
-        #expect(overview(.relay, .needsPairing).transportLine == nil)
-        #expect(overview(nil, .demo).transportLine == nil)
+        #expect(overview(herdrVersion: "0.9.5").herdrLine == "herdr 0.9.5")
+        #expect(overview(herdrVersion: "0.9.5", address: "").herdrLine == "herdr 0.9.5")
+        #expect(overview(herdrVersion: nil, address: "").herdrLine == nil)
+    }
+
+    @Test("狀態卡不再有連線方式一行")
+    func statusCardHasNoTransportLine() throws {
+        let view = try SourceScan.file("HostOverviewView.swift")
+        #expect(!view.contains("transportLine"))
+        #expect(!view.contains("connectionSummary"))
     }
 }

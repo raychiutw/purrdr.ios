@@ -36,26 +36,6 @@ struct HostNotificationsRow: View {
     }
 }
 
-/// 主機頁上的「Agent」導覽列(#854);右側顯示啟用中的 Agent 名稱。
-struct HostAgentsRow: View {
-    let host: HostSelection
-    let model: HostAgentSettingsModel
-
-    var body: some View {
-        Section {
-            NavigationLink(value: SettingsRoute.agents(host)) {
-                HostRowLabel(title: "Agent", detail: enabledNames.map { Text(verbatim: $0) })
-            }
-            .accessibilityIdentifier("hosts.agents")
-        }
-    }
-
-    private var enabledNames: String? {
-        let names = model.enabledNames
-        return names.isEmpty ? nil : names.joined(separator: ", ")
-    }
-}
-
 /// 通知子頁(#854):開關、通知種類勾選列、傳送測試通知。
 struct HostNotificationsPage: View {
     let hosts: HostsModel
@@ -77,64 +57,51 @@ struct HostNotificationsPage: View {
     }
 }
 
-/// Agent 頁(#854、#1148、#1265):每種 Agent 一列(啟用開關加一句狀態),就地展開依序是「常用」「用量讀取」「進階」,
-/// 不再推第 4 層詳細頁(設定最多 3 層)。展開用系統 `DisclosureGroup`;編排規則在 `AgentExpansionPlan`。
-/// 開著的才顯示用量、才能在這台主機新增聊天;需要設定的 Agent 預設展開。
-struct HostAgentsPage: View {
+/// 主機詳細頁上的 Agent 區(#854、#1148、#1265、#1353、#1354):每種 Agent 一列(啟用開關加一句狀態),就地展開依序是「常用」「用量讀取」「進階」,
+/// 沒有獨立的 Agent 頁(設定最多 3 層)。展開用系統 `DisclosureGroup`;編排規則在 `AgentExpansionPlan`。
+/// 開著的才顯示用量、才能在這台主機新增聊天;需要設定的 Agent 預設展開;開關打開就展開、關閉就收合。
+/// 寫入主機設定的同意 sheet 掛在整頁(`AgentHookConsents`,由主機詳細頁掛上),不掛在列上(#1262)。
+struct HostAgentsContent: View {
     let host: HostSelection
     let model: HostAgentSettingsModel
     let integration: AgentIntegrationModel?
     let statusModels: HostStatusModels?
     let settings: HostSettings?
     let isReadOnly: Bool
+    @Binding var antigravityUsage: PlanUsageModel?
 
     @Environment(\.usageSections) private var usageSections
-    /// 使用者點過的展開狀態;沒點過的依「需要設定」決定預設。
+    /// 使用者點過的展開狀態,以及開關動作造成的展開或收合;沒有時依「需要設定」決定預設。
     @State private var userExpanded: [AgentID: Bool] = [:]
     @State private var advancedOpen: Set<AgentID> = []
-    /// Antigravity 的用量讀取 model(讀用量的同意與還原;開關只在展開內,同意 sheet 掛在整頁)。
-    @State private var antigravityUsage: PlanUsageModel?
 
     var body: some View {
-        List {
-            Group {
-                ForEach(model.rows) { row in
-                    Section {
-                        header(row)
-                        if !plan(for: row).isEmpty {
-                            DisclosureGroup(isExpanded: expansion(for: row)) {
-                                expandedContent(row)
-                            } label: {
-                                // 帶 Agent 名,VoiceOver 才分得出是哪一種 Agent 的展開。
-                                Text("\(row.name) Settings")
-                                    .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
-                                    // 展開狀態寫成 value:UI 測試靠它決定要不要點(系統沒有公開)。
-                                    .accessibilityValue(Text(verbatim: expansion(for: row).wrappedValue ? "expanded" : "collapsed"))
-                            }
+        Group {
+            ForEach(model.rows) { row in
+                Section {
+                    header(row)
+                    if !plan(for: row).isEmpty {
+                        DisclosureGroup(isExpanded: expansion(for: row)) {
+                            expandedContent(row)
+                        } label: {
+                            // 帶 Agent 名,VoiceOver 才分得出是哪一種 Agent 的展開。
+                            Text("\(row.name) Settings")
+                                .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
+                                // 展開狀態寫成 value:UI 測試靠它決定要不要點(系統沒有公開)。
+                                .accessibilityValue(Text(verbatim: expansion(for: row).wrappedValue ? "expanded" : "collapsed"))
                         }
                     }
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
         }
-        .appGroupedList()
         .task {
             await model.load()
             await integration?.refreshIfNeeded()
-            // 從通知或深層連結直接進來時主機首頁沒讀過,這裡補讀一次(讀過就不重讀)。
             await statusModels?.settings.loadIfNeeded()
             if antigravityUsage == nil, model.rows.contains(where: { $0.agent == .agy }) {
                 antigravityUsage = usageSections?.planUsage(host, .agy)
             }
         }
-        // Agent 整合的同意畫面(#828):每台主機同意一次;對話框掛在觸發安裝的這一頁。
-        .agentIntegrationConsent(integration)
-        // 寫入主機設定的同意 sheet 掛在整頁,不掛在 List 的列上(#1262);
-        // 放在 background 的獨立節點:同一個畫面上疊兩個 sheet 修飾詞,SwiftUI 只呈現其中一個。
-        .background {
-            Color.clear.modifier(AgentHookConsents(statusModels: statusModels, launcher: settings?.codexLauncher, usage: antigravityUsage))
-        }
-        .accessibilityIdentifier("hosts.agents.page")
     }
 
     // MARK: 列(啟用開關與一句狀態)
@@ -142,7 +109,7 @@ struct HostAgentsPage: View {
     /// 啟用開關加一句狀態(整列是 Toggle,辨識碼 `hosts.agents.<名稱>`);展開在下一列的系統 DisclosureGroup。
     private func header(_ row: HostAgentSettingsModel.Row) -> some View {
         let key = row.agent.canonicalName
-        return Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(row.agent, $0) })) {
+        return Toggle(isOn: Binding(get: { row.isEnabled }, set: { setEnabled(row, $0) })) {
             HStack(spacing: 12) {
                 AgentKindAvatar(kind: AgentID(herdrName: key))
                     .accessibilityHidden(true)
@@ -153,6 +120,13 @@ struct HostAgentsPage: View {
             }
         }
         .accessibilityIdentifier("hosts.agents.\(key)")
+    }
+
+    /// 開關事件優先於上一次手動的展開狀態:打開就展開、關閉就收合並結束進階區(#1353)。
+    private func setEnabled(_ row: HostAgentSettingsModel.Row, _ isOn: Bool) {
+        model.setEnabled(row.agent, isOn)
+        userExpanded[row.agent] = AgentExpansionPlan.expandedAfterToggle(isEnabled: isOn)
+        if !isOn { advancedOpen.remove(row.agent) }
     }
 
     /// 列的一句狀態:需要設定(橙)、沒偵測到、已停用(次要色);都不是且偵測到就說在主機上找到了。
@@ -305,7 +279,7 @@ struct HostAgentsPage: View {
 /// 各種 hook 與設定的同意 sheet(統一的「寫入主機設定」);一次只會有一個 model 在等同意,
 /// 所以只掛一個 sheet(多個 sheet 修飾詞疊在同一個畫面上時,SwiftUI 只呈現其中一個)。
 /// 用 `sheet(item:)`:收起的動畫期間 SwiftUI 保留最後的項目,內容不會閃成空白。
-private struct AgentHookConsents: ViewModifier {
+struct AgentHookConsents: ViewModifier {
     let statusModels: HostStatusModels?
     let launcher: CodexLauncherModel?
     let usage: PlanUsageModel?
