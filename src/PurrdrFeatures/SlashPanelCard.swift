@@ -218,7 +218,8 @@ struct SlashPanelBar: View {
 
             Text(verbatim: panel.title ?? "")
                 .font(.headline)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
 

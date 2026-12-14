@@ -214,6 +214,7 @@ public struct PlusView: View {
             } footer: { // help:exempt (b) 訂閱條款就地揭露(App Store 3.1.2)
                 if let plan = selectedPlan {
                     Text(plan.disclosure)
+                        .foregroundStyle(.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("plus.disclosure")
                 }

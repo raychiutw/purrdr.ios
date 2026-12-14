@@ -498,7 +498,7 @@ private struct ComposerHintCard: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(.bar, in: RoundedRectangle(cornerRadius: 12))
+            .background(AppSurface.card, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -510,7 +510,7 @@ private struct ComposerHintLabel: View {
     var body: some View {
         Label(text, systemImage: symbol)
             .font(.footnote)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.primary)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -564,7 +564,7 @@ struct SendNoticeView: View {
             .accessibilityIdentifier("composer.notice.dismiss")
         }
         .padding(.leading, 12)
-        .background(.bar, in: RoundedRectangle(cornerRadius: 12))
+        .background(AppSurface.card, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("composer.notice")
     }
