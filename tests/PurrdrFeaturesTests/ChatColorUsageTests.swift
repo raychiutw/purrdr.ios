@@ -58,7 +58,7 @@ struct ChatColorUsageTests {
     func userBubbleIsNeutral(view: String) throws {
         let files = Self.features()
         let bubble = try #require(Self.declaration(view, in: files))
-        for prominent in ["*hostFill*", "*prominentFill*", ".tint*"] {
+        for prominent in ["*prominentFill*", ".tint*"] {
             #expect(!bubble.contains(prominent), "\(view) 不該用主色:\(prominent)")
         }
         #expect(bubble.contains(".userBubbleFill("), "\(view) 沒有用 userBubbleFill")

@@ -72,13 +72,6 @@ struct OnProminentFillStyle: ShapeStyle {
     }
 }
 
-extension View {
-    /// 承載字的填色(徽章)與它上面的字色:`prominentFill` 底、`onProminentFill` 字。
-    func hostFill<S: Shape>(in shape: S) -> some View {
-        foregroundStyle(.onProminentFill).background(.prominentFill, in: shape)
-    }
-}
-
 extension ShapeStyle where Self == ProminentFillStyle {
     /// 承載字的填色:主色。
     static var prominentFill: ProminentFillStyle { ProminentFillStyle() }

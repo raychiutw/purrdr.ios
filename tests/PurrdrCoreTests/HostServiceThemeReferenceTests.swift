@@ -11,7 +11,7 @@ struct HostServiceThemeReferenceTests {
     private static func reference(
         features: [String]? = ["herdr_theme"], readOnly: Bool = false
     ) -> (reference: HostServiceThemeReference, socket: ThemeSocket) {
-        let socket = ThemeSocket(replies: [:], features: features, readOnly: readOnly)
+        let socket = ThemeSocket(features: features, readOnly: readOnly)
         let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
         return (HostServiceThemeReference(connection: connection), socket)
     }
@@ -49,16 +49,14 @@ struct HostServiceThemeReferenceTests {
     }
 }
 
-/// 照協定回應的內存主機服務：`hello` 回帶 `features` 的 welcome，其餘訊息回 `replies`(沒設定的主題訊息回預設值)。
+/// 照協定回應的內存主機服務：`hello` 回帶 `features` 的 welcome,`theme_reference.status`／`remove` 回結果，其他訊息不回。
 private final class ThemeSocket: HostServiceTransport, WebSocketSession {
-    private let replies: [String: String]
     private let features: [String]?
     private let readOnly: Bool
     private let recorded = Mutex<[String]>([])
     private let mailbox = ThemeMailbox()
 
-    init(replies: [String: String], features: [String]?, readOnly: Bool) {
-        self.replies = replies
+    init(features: [String]?, readOnly: Bool) {
         self.features = features
         self.readOnly = readOnly
     }
@@ -89,9 +87,7 @@ private final class ThemeSocket: HostServiceTransport, WebSocketSession {
         case "theme_reference.status":
             reply = ["type": "theme_reference.status.result", "installed": false]
         default:
-            guard let scripted = replies[type],
-                  let object = try JSONSerialization.jsonObject(with: Data(scripted.utf8)) as? [String: Any] else { return }
-            reply = object
+            return
         }
         reply["request_id"] = requestID
         await mailbox.put(String(decoding: try JSONSerialization.data(withJSONObject: reply), as: UTF8.self))
