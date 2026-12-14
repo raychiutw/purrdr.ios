@@ -316,13 +316,11 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.notifications.page").waitUntilExists(timeout: 10), "沒有開出通知子頁", file: file, line: line)
     }
 
-    /// 主機詳細頁 → 「Agent」列,停在 Agent 列表頁(每種 Agent 一列、啟用開關 `hosts.agents.<名稱>` 在列上,就地展開,#1148、#1265)。
+    /// 主機詳細頁的 Agent 區(每種 Agent 一列、啟用開關 `hosts.agents.<名稱>` 在列上,就地展開,#1148、#1265、#1354):沒有獨立的 Agent 頁,捲到區塊即可。
     @MainActor
     func openHostAgentsList(file: StaticString = #filePath, line: UInt = #line) {
-        let agents = element("hosts.agents")
-        XCTAssertTrue(scrollIntoView(agents, search: .down, limit: 12, timeout: 5), "主機頁沒有 Agent 列", file: file, line: line)
-        agents.tap()
-        XCTAssertTrue(element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有開出 Agent 列表", file: file, line: line)
+        let codex = switches["hosts.agents.codex"]
+        XCTAssertTrue(scrollIntoView(codex, search: .down, limit: 12, timeout: 10), "主機頁沒有 Agent 區", file: file, line: line)
     }
 
     /// 在 Agent 頁就地展開某種 Agent(`canonicalName`,例如 `codex`,#1265:沒有第 4 層詳細頁)。
@@ -385,8 +383,31 @@ extension XCUIApplication {
     func overviewRow(_ identifier: String) -> XCUIElement {
         let row = buttons[identifier].firstMatch
         _ = row.waitUntilExists(timeout: 10)
-        scrollIntoView(row, timeout: 5)
+        scrollIntoView(row, limit: 24, timeout: 5)
+        bringIntoVisibleBand(row)
         return row
+    }
+
+    @MainActor
+    private func bringIntoVisibleBand(_ row: XCUIElement) {
+        let navBar = navigationBars.firstMatch
+        let tabBar = tabBars.firstMatch
+        guard row.exists, navBar.exists, tabBar.exists else { return }
+        let top = navBar.frame.maxY + 8
+        let bottom = tabBar.frame.minY - 8
+        for _ in 0..<4 {
+            let frame = row.frame
+            let delta: CGFloat
+            if frame.maxY > bottom {
+                delta = -(frame.maxY - bottom + 24)
+            } else if frame.minY < top {
+                delta = top - frame.minY + 24
+            } else {
+                return
+            }
+            let start = windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)))
+        }
     }
 
     /// 主機詳細頁 → 連線方式頁(設定第 3 層,#1269)→ 點目前使用那一組:開出「Connection Settings」sheet(單組連線的編輯器)。

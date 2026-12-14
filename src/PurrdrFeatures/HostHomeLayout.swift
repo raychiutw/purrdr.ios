@@ -3,7 +3,7 @@ import PurrdrCore
 
 /// 主機詳細頁的區塊(#742、#851):由上到下依常用度排列。
 enum HostHomeSection: Equatable {
-    case status, notifications, agents, tools, hostService, host, remove
+    case status, connection, notifications, agents, tools, hostService, host, remove
 }
 
 /// 帳號層級的功能:沒登入帳號時,主機首頁在對應的列顯示「需要登入帳號」。
@@ -55,6 +55,7 @@ enum HostHomeLayout {
             if overview.showsLoginShell { result.append(.tools) }
             return result
         }
+        if overview.isSaved { result.append(.connection) }
         if reachableForNotifications(overview.status) { result.append(.notifications) }
         if showsAgents(overview) { result.append(.agents) }
         if overview.showsLoginShell || showsShare(overview) || showsFileManagement(overview) { result.append(.tools) }

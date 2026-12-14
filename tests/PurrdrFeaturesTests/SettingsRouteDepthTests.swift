@@ -30,13 +30,12 @@ struct SettingsRouteDepthTests {
             ("importFailed", [.importFailed]),
             ("connectionMethods", [.host(h), .connectionMethods(id)]),
             ("allUsage", [.allUsage]),
-            ("agents.fromUsage", [.allUsage, .agents(h)]),
+            ("host.fromUsage", [.allUsage, .host(h)]),
             ("account", [.account]),
             ("plus", [.account, .plus]),
             ("pushDevices", [.account, .pushDevices]),
             ("signInAndDevices", [.account, .signInAndDevices]),
             ("notifications", [.host(h), .notifications(h)]),
-            ("agents", [.host(h), .agents(h)]),
             ("hostService", [.host(h), .hostService(id)]),
             ("nameAndAppearance", [.host(h), .nameAndAppearance(id)]),
             ("liveActivity", [.liveActivity]),
@@ -110,7 +109,7 @@ struct SettingsRouteDepthTests {
     func emptyPendingListStillGuards() {
         #expect(Self.pendingMigration.isEmpty, "待遷移清單只減不增,P19 起應為空:\(Self.pendingMigration.keys)")
         // 假想的第 4 層路由:守門(`violations`)必須認它違規,而且清單是空的所以沒有豁免。
-        let fake: [(name: String, path: [SettingsRoute])] = [("fake.tooDeep", [.host(Self.host), .agents(Self.host), .about, .licenses])]
+        let fake: [(name: String, path: [SettingsRoute])] = [("fake.tooDeep", [.host(Self.host), .notifications(Self.host), .about, .licenses])]
         #expect(Self.violations(in: fake) == ["fake.tooDeep"])
     }
 

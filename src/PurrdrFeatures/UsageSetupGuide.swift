@@ -17,11 +17,11 @@ enum UsageSetupGuide {
         case addHost
         case hostAgents(UUID, name: String)
 
-        /// 點了去哪:那台主機的 Agent 頁(從用量頁進去是第 3 層)或新增主機引導。
+        /// 點了去哪:那台主機的詳細頁(Agent 就地展開,#1354;從用量頁進去是第 2 層)或新增主機引導。
         var route: SettingsRoute {
             switch self {
             case .addHost: .addHost
-            case .hostAgents(let id, _): .agents(.host(id))
+            case .hostAgents(let id, _): .host(.host(id))
             }
         }
     }

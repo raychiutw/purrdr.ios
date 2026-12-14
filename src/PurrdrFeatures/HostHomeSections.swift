@@ -224,7 +224,7 @@ struct HostNotificationsSection: View {
 
 // MARK: - 主機(名稱與外觀、連線設定)
 
-/// 主機區(#855、P12、#1272):兩列都推入子頁——名稱與外觀(名稱、圖示、主題色)、連線方式。
+/// 主機區(#855、P12、#1272、#1354):名稱與外觀(名稱、圖示、主題色)推入子頁;連線方式在狀態之後的獨立區塊。
 /// 會在主機上寫東西的項目在唯讀裝置的子頁停用並說明。
 struct HostIdentitySection: View {
     let overview: HostOverview
@@ -236,26 +236,9 @@ struct HostIdentitySection: View {
                 HostRowLabel(title: "Name & Appearance", detail: Text(verbatim: overview.name))
             }
             .accessibilityIdentifier("hosts.nameAndAppearance")
-            NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
-                HostRowLabel(title: "Connection Methods", detail: Text(verbatim: overview.connectionMethodTitle))
-            }
-            .accessibilityIdentifier("hosts.connection")
         } header: {
             Text("Host")
                 .foregroundStyle(.secondaryText)
-        }
-    }
-}
-
-extension HostOverview {
-    /// 「連線設定」列右側的連線方式。
-    var connectionMethodTitle: String {
-        switch connection {
-        case .tailscaleSSH: String(localized: "Tailscale SSH")
-        case .openSSH: String(localized: "SSH")
-        case .https: String(localized: "HTTPS")
-        case .relay: String(localized: "Relay Mode")
-        case nil: ""
         }
     }
 }

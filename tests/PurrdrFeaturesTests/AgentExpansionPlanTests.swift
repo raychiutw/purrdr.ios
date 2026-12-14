@@ -8,6 +8,12 @@ import Testing
 /// Agent 頁就地展開的編排(#1265):依序「常用」「用量讀取」「進階」,低頻收進進階,唯讀停用並說明。
 @Suite("Agent 展開編排")
 struct AgentExpansionPlanTests {
+    @Test("開關打開就展開、關閉就收合(#1353)")
+    func toggleDrivesExpansion() {
+        #expect(AgentExpansionPlan.expandedAfterToggle(isEnabled: true))
+        #expect(!AgentExpansionPlan.expandedAfterToggle(isEnabled: false))
+    }
+
     static func plan(
         _ agent: AgentID, enabled: Bool = true, missing: Bool = false, integration: Bool = false, readOnly: Bool = false) -> AgentExpansionPlan {
         .make(agent: agent, isEnabled: enabled, detectionMissing: missing, showsIntegration: integration, isReadOnly: readOnly)

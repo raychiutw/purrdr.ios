@@ -37,8 +37,6 @@ enum SettingsRoute: Hashable {
     case signInAndDevices
     /// 主機通知子頁(#854):開關、通知種類、測試通知。
     case notifications(HostSelection)
-    /// Agent 子頁(#854、#1265):這台主機的每種 Agent,就地展開常用、用量讀取、進階(沒有第 4 層詳細頁)。
-    case agents(HostSelection)
     /// 主機服務子頁(#855、P12):版本、自動更新、怎麼更新(就地展開)、已配對裝置(就地列出);安裝／更新是 sheet,沒有更深一層。
     case hostService(UUID)
     /// 名稱與外觀頁(#855、#1272):主機名稱、圖示、主題色。
@@ -59,12 +57,12 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
     var hostID: UUID? {
         switch self {
-        case .host(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
+        case .host(.host(let id)), .notifications(.host(let id)),
             .connectionMethods(let id),
             .hostService(let id),
             .nameAndAppearance(let id):
             id
-        case .host(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
+        case .host(.demo), .notifications(.demo), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInAndDevices,
             .liveActivity, .relayServices, .demoMode, .support, .about, .licenses:
             nil
@@ -74,7 +72,7 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機(範例主機也算);沒有主機的頁面是 `nil`。
     var hostSelection: HostSelection? {
         switch self {
-        case .host(let selection), .notifications(let selection), .agents(let selection):
+        case .host(let selection), .notifications(let selection):
             return selection
         default: return hostID.map { HostSelection.host($0) }
         }
@@ -236,9 +234,19 @@ final class SettingsFlow {
         path = [.host(.host(id)), .hostService(id)]
     }
 
-    /// 從用量頁空狀態或聊天用量面板開某台主機的 Agent 頁(#1267、ADR-0029):換成 [主機詳細頁, Agent],返回回到主機頁,深度 3。
+    /// 要捲到 Agent 區的那台主機:聊天用量面板的「開啟用量讀取」帶來的那一次,主機頁用掉就清掉。
+    private(set) var agentsScrollHost: UUID?
+
+    /// 從聊天用量面板開某台主機的詳細頁並捲到 Agent 區(#1267、#1354):Agent 已就地展開在主機頁,不再有 Agent 頁。
     func openAgents(of id: UUID) {
-        path = [.host(.host(id)), .agents(.host(id))]
+        path = [.host(.host(id))]
+        agentsScrollHost = id
+    }
+
+    func consumeAgentsScroll(of id: UUID) -> Bool {
+        guard agentsScrollHost == id else { return false }
+        agentsScrollHost = nil
+        return true
     }
 
     /// 配對引導(主機頁的「Enter Pairing Code」、通知頁與引導最後一頁的「Pair This Host First」):開 sheet(#1266),
