@@ -332,16 +332,19 @@ public enum BlockedPromptParser {
 
     // MARK: - 資料夾信任(§5.4)
 
-    private struct TrustVariant {
-        var headerMatches: (String) -> Bool
+    private struct TrustVariant: Sendable {
+        var header: String
+        var isSuffix: Bool
         var yesLabel: String
+
+        func headerMatches(_ line: String) -> Bool { isSuffix ? line.hasSuffix(header) : line == header }
     }
 
     private static let worktreeHeaderSuffix = " wants to use a worktree of:"
 
     private static let trustVariants = [
-        TrustVariant(headerMatches: { $0 == "Accessing workspace:" }, yesLabel: "Yes, I trust this folder"),
-        TrustVariant(headerMatches: { $0.hasSuffix(worktreeHeaderSuffix) }, yesLabel: "Yes, trust this repository"),
+        TrustVariant(header: "Accessing workspace:", isSuffix: false, yesLabel: "Yes, I trust this folder"),
+        TrustVariant(header: worktreeHeaderSuffix, isSuffix: true, yesLabel: "Yes, trust this repository"),
     ]
 
     private static func trustPrompt(_ lines: [String]) -> BlockedPrompt? {
