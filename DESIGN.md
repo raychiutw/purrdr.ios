@@ -4,7 +4,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 ## 選定方向
 
-- **App 圖示：貓掌泡泡(T3,ADR-0009)**。四顆圓形腳趾(中間兩顆大、外側兩顆小)加上一個帶尾巴的圓角對話泡泡當肉墊，泡泡裡沒有「…」(#846)。淺色底、翡翠綠貓掌(#280,色值 `#258B69`,淺深色相同,與 app 內的主色一對(ADR-0011)不同;tinted 仍是系統著色)。**光學置中**(#280):貓掌(含尾巴)的外框中心在 1024 畫布的 (526, 505),容許 ±4——比幾何中心略往右(尾巴在左下，視覺重量偏左)、略高(圓形腳趾上方較輕，置中時看起來偏下)。`AppIconGeometryTests` 讀 SVG 與 icon.json 把關。一個圖層(貓掌),以 Icon Composer 製作，六種外觀(default、dark、clear light／dark、tinted light／dark)都要辨識得出;tinted 外觀貓掌為白色。不用紅色滿版底，因為「紅漸層底 + 白色圖形」跟 Apple Music 圖示太像。原型見 https://claude.ai/artifact/2P1YePb33dgAnAGgsWsoCT。
+- **App 圖示：貓掌泡泡(T3,ADR-0009)**。四顆圓形腳趾(中間兩顆大、外側兩顆小)加上一個帶尾巴的圓角對話泡泡當肉墊，泡泡裡沒有「…」(#846)。淺色底、翡翠綠貓掌(#280):淺色外觀 `#217A5C`(SVG 填色)、深色外觀 `#6DB19A`(`icon.json` 貓掌圖層的 dark 指定),與 app 內的主色一對相同(ADR-0011,`AppIconGeometryTests` 對照 `BrandColor`);tinted 仍是系統著色。**光學置中**(#280):貓掌(含尾巴)的外框中心在 1024 畫布的 (526, 505),容許 ±4——比幾何中心略往右(尾巴在左下，視覺重量偏左)、略高(圓形腳趾上方較輕，置中時看起來偏下)。`AppIconGeometryTests` 讀 SVG 與 icon.json 把關。一個圖層(貓掌),以 Icon Composer 製作，六種外觀(default、dark、clear light／dark、tinted light／dark)都要辨識得出;tinted 外觀貓掌為白色。不用紅色滿版底，因為「紅漸層底 + 白色圖形」跟 Apple Music 圖示太像。原型見 https://claude.ai/artifact/2P1YePb33dgAnAGgsWsoCT。
 - **畫面：方向 A「系統清單風」**。Agent 列表是 iOS 標準 grouped list,依「需要你／工作中／閒置」分 section;對話用標準泡泡;終端機全螢幕(不疊任何輸入列、膠囊或卡片,見「終端機」),按鍵列是不透明底(不用玻璃)、常駐顯示(鍵盤收起也在,#991)。
 
 ## 顏色(ADR-0011,取代 ADR-0008)

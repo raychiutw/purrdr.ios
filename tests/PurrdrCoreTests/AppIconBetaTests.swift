@@ -94,13 +94,6 @@ struct AppIconBetaTests {
         #expect(ribbonInnerEdge + 20 < pawNearest, "緞帶內緣 \(ribbonInnerEdge) 與肉球 \(pawNearest) 太近")
     }
 
-    @Test("肉球只有一種綠色,深色外觀沒有另一組綠色")
-    func pawHasNoDarkGreen() throws {
-        let paw = try #require(Self.groups(Self.beta).flatMap(Self.layers).first { $0["image-name"] as? String == "1-paw.svg" })
-        let specializations = paw["fill-specializations"] as? [[String: Any]] ?? []
-        #expect(!specializations.contains { $0["appearance"] as? String == "dark" })
-    }
-
     @Test("tinted 外觀:緞帶白色、文字深色(才讀得出來)")
     func tintedRibbon() throws {
         let layers = try Self.groups(Self.beta).flatMap(Self.layers)
