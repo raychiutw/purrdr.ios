@@ -123,4 +123,16 @@ struct ApprovalTextTests {
         #expect(ApprovalText.preview(toolName: "Bash", toolInputJSON: json) == ApprovalText.inputPreview(json))
         #expect(ApprovalText.preview(toolName: "Edit", toolInputJSON: #"{"file_path":"/a"}"#) == "/a")
     }
+
+    @Test("沒有任何參數的工具(例如 EnterWorktree):預覽是空的,不顯示 {}", arguments: ["{}", "{ }", "  {\n}\n"])
+    func emptyInputHasNoPreview(json: String) {
+        #expect(ApprovalText.inputPreview(json).isEmpty)
+        #expect(ApprovalText.preview(toolName: "EnterWorktree", toolInputJSON: json).isEmpty)
+    }
+
+    @Test("有欄位但不是常見欄位:仍顯示整包原文(核准卡是安全畫面)")
+    func unknownFieldsStillShowRaw() {
+        let json = #"{"name":"feature"}"#
+        #expect(ApprovalText.inputPreview(json) == json)
+    }
 }
