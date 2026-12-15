@@ -48,14 +48,14 @@ struct BrandColorUsageTests {
     @Test("原始碼沒有舊主色的色值;舊主色(含已不用的固定 258B69)一律不得出現(例外在該行寫 // brandColor:exempt 原因)")
     func noHandWrittenBrandHex() {
         var violations: [String] = []
-        let files = Self.textFiles(under: "src", extensions: ["swift", "json", "html", "js"]) + Self.textFiles(under: "tests", extensions: ["swift"])
+        let files = Self.textFiles(under: "src", extensions: ["swift", "json", "html", "js", "svg"]) + Self.textFiles(under: "tests", extensions: ["swift"])
         for file in files {
             if file.path == "src/PurrdrCore/BrandColor.swift" || file.path.hasSuffix("BrandColorUsageTests.swift") { continue }
             if file.path.hasSuffix("AccentColor.colorset/Contents.json") { continue }
             for (index, line) in file.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
                 if line.contains("brandColor:exempt") { continue }
                 let upper = line.uppercased()
-                let stale = file.path.hasPrefix("src/") ? Self.retiredHexes + Self.currentHexes : Self.retiredHexes
+                let stale = file.path.hasPrefix("src/") && !file.path.hasSuffix(".svg") ? Self.retiredHexes + Self.currentHexes : Self.retiredHexes
                 if stale.contains(where: { upper.contains($0) }) { violations.append("\(file.path):\(index + 1)") }
             }
         }

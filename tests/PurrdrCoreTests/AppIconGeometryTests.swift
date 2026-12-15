@@ -1,7 +1,8 @@
 import Foundation
 import Testing
+import PurrdrCore
 
-/// App 圖示(AppIcon.icon)的光學置中與翡翠綠色值(#280,ADR-0011;定義見 DESIGN.md)。
+/// App 圖示(AppIcon.icon)的光學置中與主色那一對綠(#280,ADR-0011;定義見 DESIGN.md)。
 @Suite("App 圖示")
 struct AppIconGeometryTests {
     static let opticalCenter = (x: 526.0, y: 505.0)
@@ -91,15 +92,20 @@ struct AppIconGeometryTests {
         #expect(assets.sorted() == ["1-paw.svg"], "資產 = \(assets)")
     }
 
-    @Test("貓掌只有一種綠色 #258B69,淺色與深色外觀相同(對比取兩種底色的折衷)") // brandColor:exempt 主畫面圖示的圖檔色值,與 app 內的主色一對不同
-    func pawUsesOneGreenInLightAndDark() throws {
+    @Test("貓掌是 app 內主色的那一對:淺色外觀 SVG 填淺色綠,深色外觀指定深色綠")
+    func pawUsesBrandPair() throws {
         let fill = try #require(try Self.svg("1-paw.svg").firstMatch(of: /<g fill="(#[0-9A-Fa-f]{6})"/)).1
-        #expect(fill.uppercased() == "#258B69") // brandColor:exempt 主畫面圖示的圖檔色值
+        #expect(ThemeColor(hex: String(fill)) == BrandColor.light, "SVG 填色 = \(fill)")
         let data = try Data(contentsOf: Self.iconFolder.appending(path: "icon.json"))
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let layers = (root["groups"] as? [[String: Any]] ?? []).flatMap { $0["layers"] as? [[String: Any]] ?? [] }
         let paw = try #require(layers.first { $0["image-name"] as? String == "1-paw.svg" })
         let specializations = paw["fill-specializations"] as? [[String: Any]] ?? []
-        #expect(!specializations.contains { $0["appearance"] as? String == "dark" }, "深色外觀不另設綠色")
+        let dark = try #require(specializations.first { $0["appearance"] as? String == "dark" })
+        let solid = try #require((dark["value"] as? [String: Any])?["solid"] as? String)
+        let parts = solid.replacingOccurrences(of: "srgb:", with: "").split(separator: ",").compactMap { Double($0) }
+        let components = try #require(parts.count == 4 ? parts : nil)
+        let expected = [BrandColor.dark.red, BrandColor.dark.green, BrandColor.dark.blue].map { Double($0) / 255 }
+        for (actual, want) in zip(components, expected) { #expect(abs(actual - want) < 0.001, "深色外觀的色 = \(solid)") }
     }
 }
