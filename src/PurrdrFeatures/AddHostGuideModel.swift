@@ -96,13 +96,13 @@ public final class AddHostGuideModel {
         }
     }
 
-    public func notificationNote(support: HostPushSupport, isReadOnly: Bool) -> NotificationNote? {
+    public func notificationNote(support: HostPushSupport, isReadOnly: Bool, isOn: Bool) -> NotificationNote? {
         guard let notificationOffer else { return nil }
         if notificationOffer == .signIn { return .signInRequired }
         switch support {
         case .needsPairing: return .needsPairing
         case .demoHost, .unsupported, .needsHostService: return nil
-        case .supported: return isReadOnly ? .readOnly : .turnOn
+        case .supported: return isReadOnly ? .readOnly : (isOn ? nil : .turnOn)
         }
     }
 

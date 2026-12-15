@@ -692,7 +692,7 @@ struct AddHostGuideView: View {
             case .toggle?:
                 if let host = model.savedHost, let push = hostPush(host.id) {
                     // 不用 List(它沒有自適應內容的高度):一般卡片列,隨字級長高(#727)。
-                    let note = model.notificationNote(support: push.support, isReadOnly: push.isReadOnly)
+                    let note = model.notificationNote(support: push.support, isReadOnly: push.isReadOnly, isOn: push.model.state == .on)
                     VStack(alignment: .leading, spacing: 12) {
                         HostPushRow(push: push, pair: onPair)
                             .padding(.horizontal, 16)
