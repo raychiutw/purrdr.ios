@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import PurrdrCore
+@testable import PurrdrFeatures
 
 /// App 主色只有一個來源:`BrandColor`(核心)加 Asset Catalog 的 `AccentColor`(Asset 只能寫字面值,由這裡比對)。
 /// 要換品牌色:改 `BrandColor.swift` 與 `AccentColor.colorset/Contents.json` 兩處,再改下面 `pinnedHex`(DESIGN.md「主色」段有步驟)。
