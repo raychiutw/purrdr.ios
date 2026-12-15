@@ -28,8 +28,6 @@ struct AnswerKeysTests {
         #expect(AnswerKeys.keys(for: .option(option), agentKind: kind) == nil)
         #expect(AnswerKeys.keys(for: .option(Self.option(nil, keys: ["down", "enter"])), agentKind: kind) == nil)
         #expect(AnswerKeys.keys(for: .closePicker, agentKind: kind) == nil)
-        #expect(AnswerKeys.keys(for: .generic(.confirm), agentKind: kind) == nil)
-        #expect(AnswerKeys.keys(for: .generic(.escape), agentKind: kind) == nil)
         #expect(AnswerKeys.inputs(for: .option(option), agentKind: kind) == nil)
     }
 
@@ -63,13 +61,9 @@ struct AnswerKeysTests {
         #expect(AnswerKeys.keys(for: .option(Self.option(nil)), agentKind: "claude") == nil)
     }
 
-    @Test("關閉選擇器送 esc;通用鈕")
+    @Test("關閉選擇器送 esc")
     func otherAnswers() {
         #expect(AnswerKeys.keys(for: .closePicker, agentKind: "codex") == ["esc"])
-        #expect(AnswerKeys.keys(for: .generic(.confirm), agentKind: "claude") == ["enter"])
-        #expect(AnswerKeys.keys(for: .generic(.one), agentKind: "claude") == ["1", "enter"])
-        #expect(AnswerKeys.keys(for: .generic(.two), agentKind: "claude") == ["2", "enter"])
-        #expect(AnswerKeys.keys(for: .generic(.escape), agentKind: "claude") == ["esc"])
     }
 
     // MARK: - 提問形狀的選單(#807):改由提問卡回答,不送按鍵

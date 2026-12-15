@@ -2347,7 +2347,7 @@ public final class ConversationModel {
         return true
     }
 
-    /// HTTPS 主機的主機服務太舊、讀不了 Pane 畫面時的說明(#303):「需要你」卡只能給通用鈕，看不到選項、計畫與建議。
+    /// HTTPS 主機的主機服務太舊、讀不了 Pane 畫面時的說明(#303):看不到選項、計畫與建議(沒有可答的請求時不顯示卡片)。
     /// 讀得到畫面或是其他原因失敗時為 `nil`。
     public private(set) var screenUpdateRequiredMessage: String?
 

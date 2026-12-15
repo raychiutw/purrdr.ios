@@ -133,17 +133,6 @@ struct NeedsYouCard: View {
             OptionGroup {
                 answerRow(.closePicker, title: String(localized: "Close File Picker"), identifier: "prompt.closePicker")
             }
-        case .unrecognized:
-            Text("Couldn’t read the choices. These send common answers; check the terminal if you’re not sure.")
-                .font(.subheadline)
-                .foregroundStyle(.secondaryText)
-            // 主機服務太舊、讀不了畫面(#303)的說明只在頂部橫幅(#349)。
-            OptionGroup {
-                answerRow(.generic(.confirm), title: String(localized: "Confirm (Return)"), identifier: "prompt.generic.confirm")
-                answerRow(.generic(.one), title: String(localized: "Choose 1"), identifier: "prompt.generic.one")
-                answerRow(.generic(.two), title: String(localized: "Choose 2"), identifier: "prompt.generic.two")
-                answerRow(.generic(.escape), title: String(localized: "Cancel (Esc)"), identifier: "prompt.generic.escape")
-            }
         }
     }
 

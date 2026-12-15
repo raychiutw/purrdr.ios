@@ -9,8 +9,6 @@ public struct BlockedPrompt: Sendable, Equatable {
         case trust
         /// Codex 的 `@` 檔案選擇器：只能關閉(§5.1)。
         case filePicker
-        /// 畫面上看不出選單：只給通用鈕。
-        case unrecognized
     }
 
     public var kind: Kind
@@ -29,9 +27,6 @@ public struct BlockedPrompt: Sendable, Equatable {
         self.detailsOffscreen = detailsOffscreen
         self.options = options
     }
-
-    /// 沒解析到選單時的提示。
-    public static let unrecognized = BlockedPrompt(kind: .unrecognized, question: nil)
 
     /// 有勾選列 = 多選。
     public var isMultiSelect: Bool { options.contains { $0.checked != nil } }

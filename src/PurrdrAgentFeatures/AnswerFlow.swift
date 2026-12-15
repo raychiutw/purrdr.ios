@@ -13,7 +13,7 @@ import Synchronization
 /// 規則摘要:
 /// - 送出前就鎖住所有選項(`inFlight`);之後每輪觀察判定:提示不見了或換成別的 → 已送達(留下已回答卡片);
 ///   同一個提示超過期限 → 解鎖並提示可能沒送到(R-Q05)。
-/// - 答完後 herdr 的 blocked 可能還沒更新:畫面不是選單時,期限內不冒通用鈕(其按鍵會真的打進 Agent,#468)。
+/// - 畫面上不是選單(含讀不到)時不顯示任何卡片:沒有可答的結構化請求就不送按鍵。
 /// - 讀不到畫面 = 未知,永不當成新提示,只看逾時。
 /// - 提問形狀的選單(勾選、自訂回答、聊聊)不送按鍵,改由提問卡回答(#807)。
 public struct AnswerFlow: Sendable, Equatable {
@@ -37,8 +37,6 @@ public struct AnswerFlow: Sendable, Equatable {
     /// 已送達按鍵的時間與當時對話最後一列(`nil` = 按鍵還沒送完)。
     private var sent: AnsweredCardAnchor?
     private var answeredAnchor: AnsweredCardAnchor?
-    /// 答完後到這個時間為止,blocked 但畫面不是選單時視為過時狀態、不顯示通用鈕(#468)。
-    private var staleBlockedUntil: Date?
     private var probeRequested = false
 
     /// 回答期限:max(12 秒, 3 × 輪詢間隔)(blocked 時每 2 秒輪詢;慢輪詢下好答案曾被判逾時,R-Q05)。
@@ -103,7 +101,7 @@ public struct AnswerFlow: Sendable, Equatable {
 
     /// 要不要在畫面上找提示(§5.1)。
     ///
-    /// - blocked(或 input_pending)每輪都讀;看不出選單就給通用鈕。
+    /// - blocked(或 input_pending)每輪都讀;看不出選單就沒有卡片。
     /// - herdr 0.9.5 沒有 `input_pending`:閒置且沒有 session、送出時被告知在等回答、或畫面上已有提示時也讀,
     ///   但**只認資料夾信任**(閒置畫面上對話中的編號清單不是提示)。工作中 = 沒有在等任何回答。
     public mutating func begin(_ observation: Observation) -> Step {
@@ -156,10 +154,8 @@ public struct AnswerFlow: Sendable, Equatable {
     /// 讀畫面的結果(已解析)。`parsed` 為外層 `nil` = 讀不到(未知);內層 `nil` = 畫面上沒有提示。
     public mutating func observe(parsed parsedScreen: BlockedPrompt??, _ observation: Observation) -> Outcome {
         guard let parsedScreen else {
-            // 讀不到畫面 = 未知:永不當成新提示,只看逾時。剛答完的期限內不冒通用鈕(#468)。
+            // 讀不到畫面 = 未知:永不當成新提示,只看逾時。
             var outcome = Outcome()
-            let isWithinStaleWindow = staleBlockedUntil.map { observation.now < $0 } ?? false
-            if observation.isBlocked, prompt == nil, !isWithinStaleWindow { prompt = .unrecognized }
             if prompt != nil { outcome.agentBlocked = true }
             outcome.haptic = checkDeadline(observation.now)
             if outcome.haptic != nil { outcome.result = .mayNotHaveArrived }
@@ -167,16 +163,10 @@ public struct AnswerFlow: Sendable, Equatable {
         }
         let parsed = parsedScreen
         if observation.isBlocked, parsed == nil, inFlight != nil, sent == nil, prompt != nil {
-            // 送出還沒返回、按鍵可能已到 Agent 而畫面重繪:維持原卡片,不換成通用鈕(#468)。
+            // 送出還沒返回、按鍵可能已到 Agent 而畫面重繪:維持原卡片(#468)。
             return Outcome(agentBlocked: true)
         }
-        var next = observation.isBlocked ? (parsed ?? .unrecognized) : (parsed?.kind == .trust ? parsed : nil)
-        if parsed != nil { staleBlockedUntil = nil }
-        if observation.isBlocked, parsed == nil {
-            // 答完後 herdr 的 blocked 狀態可能還沒更新:畫面不是選單時不冒出通用鈕,到期限為止。
-            if let sent, inFlight != nil { staleBlockedUntil = sent.sentAt.addingTimeInterval(Self.deadline) }
-            if let until = staleBlockedUntil, observation.now < until { next = nil }
-        }
+        let next = observation.isBlocked ? parsed : (parsed?.kind == .trust ? parsed : nil)
         var outcome = settle(next: next, observation)
         if next != nil { outcome.agentBlocked = true }
         return outcome
@@ -236,7 +226,6 @@ public struct AnswerFlow: Sendable, Equatable {
         switch answer {
         case .option(let option): return prompt.options.contains(option) && !prompt.isQuestionShaped
         case .closePicker: return prompt.kind == .filePicker
-        case .generic: return prompt.kind == .unrecognized
         }
     }
 
@@ -248,7 +237,6 @@ public struct AnswerFlow: Sendable, Equatable {
         signature = prompt.signature
         question = prompt.question
         sent = nil
-        staleBlockedUntil = nil
         notice = nil
         return inputs
     }
@@ -334,10 +322,6 @@ public struct AnswerFlow: Sendable, Equatable {
         switch answer {
         case .option(let option): option.label
         case .closePicker: String(localized: "Close File Picker")
-        case .generic(.confirm): String(localized: "Confirm")
-        case .generic(.one): "1"
-        case .generic(.two): "2"
-        case .generic(.escape): String(localized: "Esc")
         }
     }
 }

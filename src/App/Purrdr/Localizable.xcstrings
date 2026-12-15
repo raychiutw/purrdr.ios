@@ -4020,17 +4020,6 @@
         }
       }
     },
-    "Cancel (Esc)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消(Esc)"
-          }
-        }
-      }
-    },
     "Cancel Question" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4555,28 +4544,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查金鑰…"
-          }
-        }
-      }
-    },
-    "Choose 1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選 1"
-          }
-        }
-      }
-    },
-    "Choose 2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選 2"
           }
         }
       }
@@ -5303,17 +5270,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "確認"
-          }
-        }
-      }
-    },
-    "Confirm (Return)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認(Return)"
           }
         }
       }
@@ -6282,17 +6238,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法讀取這支影片。"
-          }
-        }
-      }
-    },
-    "Couldn’t read the choices. These send common answers; check the terminal if you’re not sure." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取選項。這些按鈕會送出常見的回答；不確定的話請查看終端機。"
           }
         }
       }
@@ -7647,17 +7592,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把它顯示的內容填進這台主機的設定。"
-          }
-        }
-      }
-    },
-    "Esc" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esc"
           }
         }
       }

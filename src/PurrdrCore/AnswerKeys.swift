@@ -29,8 +29,6 @@ public enum PromptAnswer: Sendable, Equatable, Hashable {
     case option(PromptOption)
     /// 關閉 Codex 的 `@` 檔案選擇器。
     case closePicker
-    /// 沒解析到選項時的通用鈕。
-    case generic(GenericAnswer)
 }
 
 /// 回答時依序送給 pane 的一段輸入。
@@ -68,14 +66,6 @@ extension PromptOption {
     var isQuestionRow: Bool { checked != nil || isTypeSomething || isChatAboutThis }
 }
 
-/// 沒解析到選項時的通用鈕(行為規格 F8)。
-public enum GenericAnswer: String, Sendable, Equatable, Hashable, CaseIterable {
-    case confirm
-    case one
-    case two
-    case escape
-}
-
 /// 回答提示時送給 pane 的按鍵(herdr 鍵名，`pane.send_keys`;行為規格 §5.5)。
 public enum AnswerKeys {
     /// `answer` 要送的按鍵;`nil` = 不能從手機回答(顯示但停用)。
@@ -93,14 +83,6 @@ public enum AnswerKeys {
             if dialect.digitAnswer == .digitAlone { return [digit] }
             return [digit, "enter"]
         case .closePicker:
-            return ["esc"]
-        case .generic(.confirm):
-            return ["enter"]
-        case .generic(.one):
-            return ["1", "enter"]
-        case .generic(.two):
-            return ["2", "enter"]
-        case .generic(.escape):
             return ["esc"]
         }
     }
