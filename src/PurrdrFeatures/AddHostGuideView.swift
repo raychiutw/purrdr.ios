@@ -971,6 +971,7 @@ struct AddHostGuideView: View {
                     .foregroundStyle(.tint)
                     .frame(width: 36, height: 36)
                     .background(.fill.tertiary, in: .circle)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     if let detail {
@@ -984,6 +985,7 @@ struct AddHostGuideView: View {
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
             }
             .padding(.vertical, 10)
             .padding(.leading, 10)
