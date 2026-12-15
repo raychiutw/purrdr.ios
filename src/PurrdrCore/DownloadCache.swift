@@ -14,7 +14,9 @@ struct DownloadCache: Sendable {
     }
 
     /// 先寫到暫存檔,`fill` 寫完才改名成 `file`;取消或失敗時刪掉暫存檔(資料夾空了也刪)。成功後刪掉同路徑的其他版本。
-    func write(to file: URL, path: String, fill: (FileHandle) async throws -> Void) async throws {
+    func write(
+        to file: URL, path: String, isolation: isolated (any Actor)? = #isolation, fill: (FileHandle) async throws -> Void
+    ) async throws {
         let folder = file.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let partial = folder.appending(path: ".partial-\(UUID().uuidString)")
