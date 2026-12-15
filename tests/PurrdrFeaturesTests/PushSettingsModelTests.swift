@@ -141,6 +141,22 @@ struct PushSettingsModelTests {
         #expect(unknown.availability == .available)
     }
 
+    @Test("開啟後勾選的種類與通知設定頁用的預設相同(同一份清單、同一台主機)")
+    func guideDefaultsEqualSettingsDefaults() async {
+        backend.on("GET", "/v1/push-kinds", .json(200, Self.catalogJSON))
+        backend.on("GET", "/v1/members/me/push-pairings", .json(200, #"{"pairings":[]}"#))
+        backend.on("POST", "/v1/members/me/push-pairings", .json(201, Self.paired))
+        let service = service()
+        await service.settings.load()
+        let context = PushKindContext(installsViaHostService: true, hostServiceVersion: HostServiceVersion(0, 16, 0))
+
+        let model = await turnedOn(service, context: context)
+
+        #expect(model.kinds == service.settings.defaultKinds(for: context))
+        let onInPage = Set(model.kindChoices(context: context).filter { model.kinds.contains($0.kind) }.map(\.kind))
+        #expect(onInPage == model.kinds)
+    }
+
     @Test("新配對預設收清單預設開、而且這台主機現在就能用的:SSH 沒有 queue_paused")
     func defaultKindsFollowCatalogAndHost() async {
         backend.on("GET", "/v1/push-kinds", .json(200, Self.catalogJSON))

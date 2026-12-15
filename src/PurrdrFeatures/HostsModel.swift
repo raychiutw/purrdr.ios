@@ -385,12 +385,18 @@ public final class HostsModel {
     /// 選取中主機的推播開關(#29)。
     public var push: PushModel { member(for: selection).push }
     /// 列表上每台主機的推播開關(依列表順序;spec #261:通知按主機管理，不綁選取中主機)。
+    private func isReadOnlyDevice(on host: HostSelection) -> Bool {
+        guard case .host(let id) = host else { return false }
+        return state(for: id).readOnly.isReadOnly
+    }
+
     public var hostPushes: [HostPush] {
         listedHosts.compactMap { host in
             members[host].map {
                 HostPush(
                     host: host, name: name(of: host), icon: icon(of: host), support: pushSupport(of: host),
-                    installsViaHostService: pushViaHostService(host), hostServiceVersion: hostServiceVersion(of: host), model: $0.push)
+                    installsViaHostService: pushViaHostService(host), hostServiceVersion: hostServiceVersion(of: host),
+                    isReadOnly: isReadOnlyDevice(on: host), model: $0.push)
             }
         }
     }
@@ -2101,6 +2107,7 @@ public struct HostPush: Identifiable {
     public let installsViaHostService: Bool
     /// HTTPS 主機回報的主機服務版本(還沒連上、看不懂或 SSH 主機是 `nil`);較新的通知種類依它判斷能不能選(#311)。
     public var hostServiceVersion: HostServiceVersion? = nil
+    public var isReadOnly: Bool = false
     public let model: PushModel
 
     public var id: HostSelection { host }

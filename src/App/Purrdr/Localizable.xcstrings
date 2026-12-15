@@ -23239,6 +23239,39 @@
         }
       }
     },
+    "Sign in to your account to get a notification on this phone when an Agent needs your reply or finishes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入帳號後，Agent 需要你回覆或做完時，這支手機才會收到通知。"
+          }
+        }
+      }
+    },
+    "This device can only view this host, so it can’t turn on notifications." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看這台主機，無法開啟通知。"
+          }
+        }
+      }
+    },
+    "Pair this device with the host first. Then you can turn on notifications." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先配對這台主機，之後就能開啟通知。"
+          }
+        }
+      }
+    },
     "Turn this on to get a notification on this phone when an Agent needs your reply or finishes. Afterwards, open this host in Settings and tap “Send Test Notification” to check it works." : {
       "extractionState" : "manual",
       "localizations" : {

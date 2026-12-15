@@ -692,18 +692,37 @@ struct AddHostGuideView: View {
             case .toggle?:
                 if let host = model.savedHost, let push = hostPush(host.id) {
                     // 不用 List(它沒有自適應內容的高度):一般卡片列,隨字級長高(#727)。
-                    HostPushRow(push: push, pair: onPair)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                        .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("guide.notifications")
-                    Text("Turn this on to get a notification on this phone when an Agent needs your reply or finishes. Afterwards, open this host in Settings and tap “Send Test Notification” to check it works.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("guide.notifications.hint")
+                    let note = model.notificationNote(support: push.support, isReadOnly: push.isReadOnly)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HostPushRow(push: push, pair: onPair)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+                            .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("guide.notifications")
+                        if let note {
+                            Text(verbatim: note.text)
+                                .font(.footnote)
+                                .foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("guide.notifications.hint")
+                        }
+                        if push.model.state == .on {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Notification Types")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondaryText)
+                                    .accessibilityAddTraits(.isHeader)
+                                PushKindToggles(push: push)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                            .accessibilityIdentifier("guide.notifications.kinds")
+                        }
+                    }
                 }
             case .signIn?:
                 Button {
@@ -713,6 +732,11 @@ struct AddHostGuideView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .accessibilityIdentifier("guide.signIn")
+                Text(verbatim: AddHostGuideModel.NotificationNote.signInRequired.text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("guide.notifications.hint")
             case nil:
                 EmptyView()
             }
@@ -946,7 +970,6 @@ struct AddHostGuideView: View {
                     .foregroundStyle(.tint)
                     .frame(width: 36, height: 36)
                     .background(.fill.tertiary, in: .circle)
-                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     if let detail {
@@ -960,7 +983,6 @@ struct AddHostGuideView: View {
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondaryText)
-                    .accessibilityHidden(true)
             }
             .padding(.vertical, 10)
             .padding(.leading, 10)

@@ -119,6 +119,34 @@ struct AddHostGuideFailureAndNotificationTests {
         #expect(!rig.model.suggestsHostService)
     }
 
+    @Test("最後一頁的通知說明依狀態:可開、需要登入、唯讀、還沒配對")
+    func notificationNotePerState() async throws {
+        let signedIn = try await Self.saved(signedIn: true)
+        #expect(signedIn.notificationNote(support: .supported, isReadOnly: false) == .turnOn)
+        #expect(signedIn.notificationNote(support: .supported, isReadOnly: true) == .readOnly)
+        #expect(signedIn.notificationNote(support: .needsPairing, isReadOnly: false) == .needsPairing)
+        #expect(signedIn.notificationNote(support: .demoHost, isReadOnly: false) == nil)
+        let signedOut = try await Self.saved(signedIn: false)
+        #expect(signedOut.notificationNote(support: .supported, isReadOnly: false) == .signInRequired)
+    }
+
+    @Test("通知說明文字:只有可開的提到傳送測試通知,唯讀與未登入各說原因")
+    func notificationNoteTexts() {
+        typealias Note = AddHostGuideModel.NotificationNote
+        #expect(Note.turnOn.text.contains("Send Test Notification"))
+        #expect(!Note.readOnly.text.contains("Send Test Notification"))
+        #expect(!Note.signInRequired.text.contains("Send Test Notification"))
+        #expect(!Note.needsPairing.text.contains("Send Test Notification"))
+        #expect(Set([Note.turnOn, .signInRequired, .readOnly, .needsPairing].map(\.text)).count == 4)
+    }
+
+    @Test("最後一頁以前沒有通知說明")
+    func noNoteBeforeFinish() async {
+        let model = AddHostGuideModel(store: MemoryHostStore(), isSignedIn: { true }, makeChannel: ChannelFactory().make)
+        await model.loadNotificationOffer()
+        #expect(model.notificationNote(support: .supported, isReadOnly: false) == nil)
+    }
+
     @Test("最後一頁以前不提供通知選項")
     func noOfferBeforeFinish() async {
         let model = AddHostGuideModel(store: MemoryHostStore(), isSignedIn: { true }, makeChannel: ChannelFactory().make)

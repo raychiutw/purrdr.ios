@@ -36,7 +36,7 @@ struct HostPushRow: View {
                 Text(verbatim: push.name)
             }
             .labelsHidden()
-            .disabled(push.support != .supported || isWorking)
+            .disabled(push.support != .supported || isWorking || push.isReadOnly)
             .accessibilityLabel(Text(verbatim: push.name))
             .accessibilityValue(isOnOrPending ? Text("Notifications On") : Text("Notifications Off"))
             .accessibilityIdentifier("account.push.\(push.host.storedValue)")
