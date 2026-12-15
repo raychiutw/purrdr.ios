@@ -1285,14 +1285,7 @@ public final class HostsModel {
         // 留下的主機自己有任何紀錄就以它為準(不蓋掉),完全沒有才沿用被併入的;被併入的那份之後由 `remove` 清掉。
         let keptKey = HostSelection.host(keptID).storedValue
         let retiredKey = HostSelection.host(retiredID).storedValue
-        let keptHasRecord =
-            fileManagementSettings.isOn(hostKey: keptKey) || fileManagementSettings.hasConsent(hostKey: keptKey)
-            || fileManagementSettings.isDeferred(hostKey: keptKey)
-        if !keptHasRecord {
-            if fileManagementSettings.hasConsent(hostKey: retiredKey) { fileManagementSettings.recordConsent(hostKey: keptKey) }
-            if fileManagementSettings.isOn(hostKey: retiredKey) { fileManagementSettings.setOn(true, hostKey: keptKey) }
-            if fileManagementSettings.isDeferred(hostKey: retiredKey) { fileManagementSettings.setDeferred(true, hostKey: keptKey) }
-        }
+        fileManagementSettings.merge(from: retiredKey, into: keptKey)
         let keyFeature = HostWriteFeatureID.authorizedKey
         if hostConsent.isGranted(keyFeature, host: retiredID.uuidString) { hostConsent.grant(keyFeature, host: keptID.uuidString) }
     }

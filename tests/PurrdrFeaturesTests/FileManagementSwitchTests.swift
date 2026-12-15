@@ -228,3 +228,35 @@ struct FileManagementSwitchTests {
         #expect(model.presentsConsentInFilesGate(filesTabIsSelected: true))
     }
 }
+
+@Suite("檔案管理設定:合併主機", .timeLimit(.minutes(1)))
+struct FileManagementSettingsMergeTests {
+    @Test("留下的主機沒有任何紀錄:沿用被併入的開關、同意與「之後再說」,被併入的那份不動")
+    func adoptsRetiredRecords() {
+        let store = InMemoryFileManagementSettings(on: ["old"], consented: ["old"], deferred: ["old"])
+        store.merge(from: "old", into: "new")
+        #expect(store.isOn(hostKey: "new"))
+        #expect(store.hasConsent(hostKey: "new"))
+        #expect(store.isDeferred(hostKey: "new"))
+        #expect(store.isOn(hostKey: "old"))
+        #expect(store.hasConsent(hostKey: "old"))
+    }
+
+    @Test("留下的主機自己有任何一項紀錄:以它為準,不蓋掉也不補")
+    func keptRecordWins() {
+        let store = InMemoryFileManagementSettings(on: ["old"], consented: ["old", "new"])
+        store.merge(from: "old", into: "new")
+        #expect(!store.isOn(hostKey: "new"))
+        #expect(store.hasConsent(hostKey: "new"))
+        #expect(!store.isDeferred(hostKey: "new"))
+    }
+
+    @Test("被併入的主機沒有紀錄:留下的維持沒有")
+    func nothingToAdopt() {
+        let store = InMemoryFileManagementSettings()
+        store.merge(from: "old", into: "new")
+        #expect(!store.isOn(hostKey: "new"))
+        #expect(!store.hasConsent(hostKey: "new"))
+        #expect(!store.isDeferred(hostKey: "new"))
+    }
+}
