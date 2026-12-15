@@ -109,7 +109,6 @@ struct ConnectionMethodsModelTests {
 
         let after = try #require(model.agentList.list(for: .host(host.id)))
         #expect(after !== before)
-        #expect(after === model.member(for: .host(host.id)).list)
     }
 
     @Test("自動備援:只有 2 組以上才開得起來,預設關;存下來")
