@@ -33,12 +33,8 @@ enum InlineButtonSpacing {
 }
 
 extension AccessibleColors {
-    /// 文字按鈕(次要)的主色字:一般值與主色相同;深色增加對比用使用者定案的 `#7FE3C1`(#862),對各背景都 ≥ 4.5:1。
-    static let inlineButtonText = ContrastPalette(
-        light: planUsageAmple.light, dark: planUsageAmple.dark,
-        lightHighContrast: planUsageAmple.lightHighContrast,
-        darkHighContrast: ThemeColor(red: 0x7F, green: 0xE3, blue: 0xC1)
-    )
+    /// 文字按鈕(次要)的主色字:由主色推出的文字色(`brandText`),對各背景都 ≥ 4.5:1。
+    static let inlineButtonText = brandText
 
     /// 文字按鈕(警告)的紅字。
     static let destructiveButtonText = ContrastPalette(

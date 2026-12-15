@@ -67,7 +67,6 @@ public struct NewChatView: View {
                     }
                     // 選項攤開成勾選列(#313)。
                     .pickerStyle(.inline)
-                    .iconMonochrome()
                     .labelsHidden()
                     .accessibilityIdentifier("newChat.agent")
                 } header: {
@@ -283,7 +282,6 @@ public struct NewChatView: View {
                 }
             }
             .pickerStyle(.inline)
-            .iconMonochrome()
             .labelsHidden()
             .accessibilityIdentifier("newChat.placement")
         } header: {
@@ -310,7 +308,6 @@ public struct NewChatView: View {
             }
             // 選項攤開成勾選列(#313)。
             .pickerStyle(.inline)
-            .iconMonochrome()
             .labelsHidden()
             .accessibilityIdentifier("newChat.permissionMode")
         } header: {
@@ -382,7 +379,6 @@ public struct NewChatView: View {
                     }
                 }
                 .pickerStyle(.inline)
-                .iconMonochrome()
                 .labelsHidden()
                 .accessibilityIdentifier("newChat.sessions")
             } header: {

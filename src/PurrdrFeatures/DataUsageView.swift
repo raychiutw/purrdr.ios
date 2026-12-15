@@ -238,7 +238,6 @@ private struct DataUsageHostMenu: View {
             Text("Host")
         }
         .pickerStyle(.inline)
-        .iconMonochrome()
     }
 
     private var selection: Binding<HostSelection?> {
@@ -336,7 +335,6 @@ private struct DataUsageOptionsSheet: View {
                         ForEach(DataUsagePeriod.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.inline)
-                    .iconMonochrome()
                     .labelsHidden()
                     .accessibilityIdentifier("dataUsage.periodOptions")
                 case .category:
@@ -344,7 +342,6 @@ private struct DataUsageOptionsSheet: View {
                         ForEach(DataUsageCategory.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.inline)
-                    .iconMonochrome()
                     .labelsHidden()
                     .accessibilityIdentifier("dataUsage.categoryOptions")
                 }

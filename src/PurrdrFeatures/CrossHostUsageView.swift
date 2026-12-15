@@ -49,7 +49,6 @@ struct CrossHostUsageView: View {
                 Text("Remaining").tag(PlanUsageModel.Display.remaining)
             }
             .pickerStyle(.inline)
-            .iconMonochrome()
             .accessibilityIdentifier("crossHostUsage.display")
         } header: {
             HStack {

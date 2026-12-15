@@ -508,7 +508,6 @@ struct CurrentHostMenu: View {
             Text("Sort Chats")
         }
         .pickerStyle(.inline)
-        .iconMonochrome()
         .accessibilityIdentifier("chatSort.picker")
         if let addHost {
             Divider()

@@ -63,23 +63,6 @@ struct IconColorUsageTests {
         #expect(list.contains("moreMenu.iconMonochrome()"), "聊天頂列「⋯」要去色")
     }
 
-    @Test("內嵌選單式(inline)Picker 的勾選去色")
-    func inlinePickerCheckmarksAreMonochrome() {
-        var violations: [String] = []
-        var scanned = 0
-        for file in Self.features() {
-            for match in file.matches(".pickerStyle(.inline)") {
-                scanned += 1
-                let window = SourceSlice(file: file.name, tokens: Array(file.tokens[match.range.lowerBound...].prefix(14)))
-                if !window.contains(".iconMonochrome()"), !file.hasComment(containing: Self.exempt, in: max(1, match.line - 2) ... match.line + 2) {
-                    violations.append(match.location)
-                }
-            }
-        }
-        #expect(scanned >= 10, "掃描器找不到 inline Picker(掃描規則壞了?)")
-        #expect(violations.isEmpty, "inline Picker 後面接 .iconMonochrome():\n\(violations.joined(separator: "\n"))")
-    }
-
     @Test("清單共用修飾器把 Label 圖示去色")
     func sharedListModifiersUseMonochromeLabels() throws {
         let surface = try SourceScan.file("AppSurface.swift")

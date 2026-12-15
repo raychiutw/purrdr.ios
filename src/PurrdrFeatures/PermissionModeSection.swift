@@ -33,7 +33,6 @@ struct PermissionModeSection: View {
                 }
             }
             .pickerStyle(.inline)
-            .iconMonochrome()
             .labelsHidden()
             .disabled(!model.canSwitchPermissionMode)
             .accessibilityIdentifier("permissionMode.picker")

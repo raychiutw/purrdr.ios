@@ -124,7 +124,6 @@ struct ModelContentView: View {
                         }
                     }
                     .pickerStyle(.inline)
-                    .iconMonochrome()
                     .labelsHidden()
                     .disabled(model.isOperatingPanel)
                     .accessibilityIdentifier("model.picker")
@@ -219,7 +218,6 @@ private struct EffortPage: View {
                         }
                     }
                     .pickerStyle(.inline)
-                    .iconMonochrome()
                     .labelsHidden()
                     .disabled(model.isOperatingPanel)
                     .accessibilityIdentifier("effort.picker")

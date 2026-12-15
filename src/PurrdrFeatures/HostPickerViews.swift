@@ -17,7 +17,6 @@ struct HostSelectionMenu: View {
             Text("Host")
         }
         .pickerStyle(.inline)
-        .iconMonochrome()
         if let addHost {
             Divider()
             Button("Add Host…", systemImage: "plus", action: addHost)

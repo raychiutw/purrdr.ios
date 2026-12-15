@@ -27,8 +27,6 @@ struct AppearanceInlineRow: View {
                 Text("Dark").tag(AppearancePreference.dark)
             }
             .pickerStyle(.inline)
-            .iconMonochrome()
-            .listItemTint(Color.iconInk)
             .labelsHidden()
             .accessibilityIdentifier("settings.appearance")
         } header: {

@@ -277,7 +277,7 @@ enum DemoTranscripts {
 
     ```html
     <!doctype html>
-    <style>body { font: 17px -apple-system; padding: 16px } b { color: #0B7A5C }</style>
+    <style>body { font: 17px -apple-system; padding: 16px } b { color: \#(BrandColor.hex) }</style>
     <h2>Export summary</h2>
     <p><b>128</b> rows exported.</p>
     ```
