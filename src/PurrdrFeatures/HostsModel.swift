@@ -1559,7 +1559,7 @@ public final class HostsModel {
     func relayUsageSources(only hostID: UUID? = nil) -> [RelayUsageModel.Source] {
         guard !isDemoMode else { return [] }
         return hosts.compactMap { host in
-            guard hostID == nil || host.id == hostID, let relayAddress = host.connections.lazy.compactMap({ $0.connection.relay }).first,
+            guard hostID == nil || host.id == hostID, usesRelayMode(host.id), let relayAddress = host.connection.relay,
                 let reader = hostStatusConnection(for: host.id) as? any HostRelayStatusReading
             else { return nil }
             return RelayUsageModel.Source(hostID: host.id, hostName: host.name, relayURL: relayAddress.relayURL, reader: reader)
