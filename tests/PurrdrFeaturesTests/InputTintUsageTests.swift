@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
-/// 輸入元件的 tint 一律是系統文字色(#647、spec #645):鍵盤輸入法提示膠囊(聽寫、「國」)、游標與選取反白都跟著 tint,
-/// 深色白底深字、淺色黑底淺字。不再把主色壓暗給膠囊用,也不讓輸入元件用主色。
+/// 輸入元件的 tint 一律是選取色 `selectionTint`(App 主色綠,#1366,取代 #647 的系統文字色):
+/// 游標、選取反白與把手、輸入法提示膠囊都跟著 tint,深色模式用對比足夠的綠。
 @Suite("輸入元件 tint 用法")
 struct InputTintUsageTests {
     private static func sources() -> [SourceFile] {
@@ -31,7 +31,7 @@ struct InputTintUsageTests {
         return result
     }
 
-    @Test("每個 UIKit 輸入元件的 tintColor 覆寫都回傳系統文字色,不從主色推導")
+    @Test("每個 UIKit 輸入元件的 tintColor 覆寫都回傳選取色 selectionTint")
     func uikitInputsUseLabelTint() {
         var inputs: [String] = []
         var violations: [String] = []
@@ -43,12 +43,12 @@ struct InputTintUsageTests {
                     continue
                 }
                 let window = SourceSlice(file: file.name, tokens: Array(body.tokens[override.range.lowerBound...].prefix(24)))
-                if !window.contains("get { UIColor.label }") { violations.append("\(file.name):\(override.line) getter 不是 UIColor.label") }
+                if !window.contains("get { UIColor.selectionTint }") { violations.append("\(file.name):\(override.line) getter 不是 UIColor.selectionTint") }
             }
             for hit in file.matches("*indicatorTint*") { violations.append("\(hit.location) 仍有 indicatorTint") }
         }
         #expect(inputs.count >= 2, "至少找得到聊天輸入框與終端機輸入元件(找到 \(inputs)),偵測規則失效")
-        #expect(violations.isEmpty, "tint 改回傳 UIColor.label:\n\(violations.joined(separator: "\n"))")
+        #expect(violations.isEmpty, "tint 改回傳 UIColor.selectionTint:\n\(violations.joined(separator: "\n"))")
     }
 
     /// 不可編輯的文字元件(聊天訊息)不是輸入元件，tint 另有規則。
@@ -81,14 +81,14 @@ struct InputTintUsageTests {
         #expect(missing.isEmpty, "這些輸入元件沒有 .inputFieldTint():\n\(missing.joined(separator: "\n"))")
     }
 
-    @Test("搜尋欄(.searchable)的輸入框 tint 經 UISearchTextField 外觀代理設成系統文字色")
+    @Test("搜尋欄(.searchable)的輸入框 tint 經 UISearchTextField 外觀代理設成選取色")
     func searchFieldUsesLabelTint() throws {
         #expect(Self.sources().contains { $0.contains(".searchable(") }, "預期有畫面用 .searchable")
         let install = try SourceScan.file("InputFieldTint.swift")
-        #expect(install.contains("UISearchTextField.appearance().tintColor = UIColor.label"))
+        #expect(install.contains("UISearchTextField.appearance().tintColor = UIColor.selectionTint"))
     }
 
-    @Test("輸入元件 tint 不用主色")
+    @Test("輸入元件 tint 走 selectionTint,不直接引用 accent 或 ProminentFill")
     func inputTintIsNotAccent() {
         for file in Self.sources() {
             for hit in file.matches("*inputFieldTint*") {

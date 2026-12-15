@@ -16,9 +16,7 @@ struct StopBarWidthTests {
     ) -> CGSize {
         let row = StopBarWorkingRow(
             isWriting: false, since: since, subagentCount: subagents, showSubagents: {}
-        ) {
-            Text(verbatim: "Stop")
-        }
+        )
         .environment(\.dynamicTypeSize, type)
         let controller = NSHostingController(rootView: row)
         return controller.sizeThatFits(in: CGSize(width: Self.proposedWidth, height: 1000))

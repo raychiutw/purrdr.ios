@@ -56,11 +56,11 @@ final class TerminalTextInputView: UIView, UITextInput {
         set { super.accessibilityFrame = newValue }
     }
 
-    /// 輸入元件的 tint 是系統文字色(#647):系統畫的輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,
+    /// 輸入元件的 tint 是選取色(App 主色綠,#1366):系統畫的輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,
     /// 深色白底深字、淺色黑底淺字。
-    /// getter 固定回傳 label:setter 照存給 super,但外部設定 tint 不會讓這個元件變色(刻意,#647)。
+    /// getter 固定回傳 selectionTint:setter 照存給 super,但外部設定 tint 不會讓這個元件變色(刻意,#1366)。
     override var tintColor: UIColor! {
-        get { UIColor.label }
+        get { UIColor.selectionTint }
         set { super.tintColor = newValue }
     }
 

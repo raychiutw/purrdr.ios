@@ -156,12 +156,15 @@ struct ChatRowRedesignTests {
 
     // MARK: 篩選圖示
 
-    @Test("聊天 tab 的右上圖示是篩選圖示,篩選某台主機時實心;檔案與流量維持電腦圖示")
+    @Test("聊天 tab 的右上圖示是無圓框的篩選圖示,篩選某台主機時變主色;檔案與流量維持電腦圖示")
     func filterSymbol() {
         let all = TopBarHostScope(filteredHostName: nil)
         let one = TopBarHostScope(filteredHostName: "Studio Mac")
-        #expect(all.symbolName(for: .chats) == "line.3.horizontal.decrease.circle")
-        #expect(one.symbolName(for: .chats) == "line.3.horizontal.decrease.circle.fill")
+        #expect(all.symbolName(for: .chats) == "line.3.horizontal.decrease")
+        #expect(one.symbolName(for: .chats) == "line.3.horizontal.decrease")
+        #expect(!all.tintsSymbol(for: .chats))
+        #expect(one.tintsSymbol(for: .chats))
+        #expect(!one.tintsSymbol(for: .files))
         for tabKind in [TopLevelTab.files, .traffic] {
             #expect(all.symbolName(for: tabKind) == "desktopcomputer")
             #expect(one.symbolName(for: tabKind) == "desktopcomputer")

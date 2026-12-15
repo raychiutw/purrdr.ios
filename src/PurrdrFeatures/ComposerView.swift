@@ -26,7 +26,8 @@ final class ConversationVisibleHeight {
 /// - 輸入框最多 5 行(`ComposerSizing`,且不超過鍵盤上方可用高度的 40%),超過在框內捲動。沒有收鍵盤鈕與展開鈕:
 ///   收鍵盤靠對話往下拖曳與點空白處(`ConversationView`)。
 /// - 送出鈕是唯一 tinted 主要動作(44pt),送出中顯示轉圈。「+」與送出都 ≥ 44pt;離線時「+」停用外觀、點了說明。
-/// - agent 工作中時，玻璃卡片最上面是停止列(#220,`StopBar`);送出鈕維持原樣，工作中仍可打字送出。
+/// - agent 工作中時，玻璃卡片最上面是工作中膠囊(#220,`StopBar`,不含停止鈕);輸入框內動作鈕依 `ComposerActionMode`:
+///   工作中且沒有可送的內容是停止(`ComposerStopButton`),有文字或附件變送出,清空回停止(#1366)。
 /// - 自訂回答(#120):點問題卡的「Type something.」後輸入框取得焦點、提示改成打回答，上方有可取消的說明;
 ///   這時不能附圖。打過字之後清空輸入框也會取消(#127,`ConversationModel`)。
 /// - 鍵盤出現時 You should know 註記與建議提示詞依 `ComposerKeyboardLayout` 收成一行或暫時拿掉，對話至少留最小可見高度(#196)。
@@ -238,8 +239,13 @@ struct ComposerBar: View {
                 ModelCapsule(model: model)
                     .composerCardRole(.model)
             }
-            ComposerSendButton(model: model, identifier: "composer.send", action: send)
-                .composerCardRole(.send)
+            Group {
+                switch model.composerActionMode {
+                case .stop: ComposerStopButton(model: model)
+                case .send: ComposerSendButton(model: model, identifier: "composer.send", action: send)
+                }
+            }
+            .composerCardRole(.send)
         }
         .floatingGlass(in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
         .accessibilityElement(children: .contain)
@@ -453,6 +459,35 @@ private struct NeutralDisabledSendButtonStyle: ButtonStyle {
             .foregroundStyle(.secondaryText)
             .padding(7)
             .background(.fill.tertiary, in: Circle())
+    }
+}
+
+/// 輸入框內的停止鈕(取代送出鈕,`ComposerActionMode.stop`):點一下送 Esc,長按開出選單,強制結束要再確認。
+/// 外觀與送出鈕同尺寸(44pt 觸控範圍)。
+struct ComposerStopButton: View {
+    let model: ConversationModel
+
+    var body: some View {
+        Menu {
+            Button("Force Quit…", systemImage: "xmark.octagon", role: .destructive) {
+                model.confirmsForceQuit = true
+            }
+            .disabled(!model.canForceQuit)
+            .accessibilityIdentifier("composer.stop.forceQuit")
+        } label: {
+            Image(systemName: "stop.fill")
+                .fontWeight(.semibold)
+                .frame(width: 30, height: 30)
+        } primaryAction: {
+            Task { await model.stop() }
+        }
+        .menuStyle(.button)
+        .filledProminentButtonStyle()
+        .buttonBorderShape(.circle)
+        .frame(minWidth: 44, minHeight: 44)
+        .accessibilityLabel(Text("Stop \(model.agentName)"))
+        .accessibilityHint(Text("Interrupts the agent’s current turn. Touch and hold for Force Quit."))
+        .accessibilityIdentifier("composer.stop")
     }
 }
 
@@ -1106,11 +1141,11 @@ final class KeyHandlingTextView: UITextView {
     /// 繼承來的主色(跟著 SwiftUI 的 tint):指令著色用它。
     private var accentTint: UIColor { super.tintColor }
 
-    /// 輸入元件的 tint 是系統文字色(#647):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。
+    /// 輸入元件的 tint 是選取色(App 主色綠,#1366):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。
     /// 指令著色仍用繼承來的主色(`accentTint`)。
-    /// getter 固定回傳 label:setter 照存給 super,但外部設定 tint 不會讓這個元件變色(刻意,#647)。
+    /// getter 固定回傳 selectionTint:setter 照存給 super,但外部設定 tint 不會讓這個元件變色(刻意,#1366)。
     override var tintColor: UIColor! {
-        get { UIColor.label }
+        get { UIColor.selectionTint }
         set { super.tintColor = newValue }
     }
 
