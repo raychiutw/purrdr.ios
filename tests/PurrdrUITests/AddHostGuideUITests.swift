@@ -263,9 +263,10 @@ final class AddHostGuideUITests: XCTestCase {
                 "用量列沒有顯示近 7 天的估算")
             XCTAssertFalse(app.element("hosts.relayUsage.unreadable").exists)
             let today = Self.utcToday()
-            XCTAssertFalse(app.element("hosts.relayUsage.day.\(today)").exists, "展開前不該列出每日列")
+            let todayLabel = NSPredicate(format: "label BEGINSWITH %@", "\(today), 1,200 received, 800 sent")
+            XCTAssertFalse(app.staticTexts.containing(todayLabel).firstMatch.exists, "展開前不該列出每日列")
             usage.buttons.firstMatch.tap()
-            let todayRow = app.element("hosts.relayUsage.day.\(today)")
+            let todayRow = app.staticTexts.containing(todayLabel).firstMatch
             XCTAssertTrue(todayRow.waitUntilExists(timeout: 5), "展開後沒有今天的每日列\n\(app.debugDescription)")
             XCTAssertTrue(app.element("hosts.relayUsage.caveat").exists, "展開後沒有估算說明")
 
@@ -277,7 +278,7 @@ final class AddHostGuideUITests: XCTestCase {
             let history = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "account.relayUsage.history.")).firstMatch
             XCTAssertTrue(app.scrollIntoView(history, timeout: 10) || history.exists, "中繼服務頁沒有每日用量")
             history.buttons.firstMatch.tap()
-            XCTAssertTrue(app.element("account.relayUsage.day.\(today)").waitUntilExists(timeout: 5), "中繼服務頁展開後沒有今天的每日列")
+            XCTAssertTrue(app.staticTexts.containing(todayLabel).firstMatch.waitUntilExists(timeout: 5), "中繼服務頁展開後沒有今天的每日列")
         }
 
         step("中繼配對被拒:說明原因與出口") {
