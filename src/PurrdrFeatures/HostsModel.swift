@@ -867,7 +867,7 @@ public final class HostsModel {
         let closing = connections.drop(host.id).compactMap { $0 }
         let closed: Task<Void, Never>? = closing.isEmpty ? nil : Task { for task in closing { await task.value } }
         members[.host(host.id)] = nil
-        if selectingHost { select(.host(host.id)) }
+        if selectingHost { select(.host(host.id)) } else { rebuildMembers() }
         probeAfterSwitch(of: host, from: previousHost, closed: closed, oldAliveMilliseconds: oldAlive)
         // 新增主機:偵測有哪些 Agent 並預先打開(#477);改設定的既有主機沒設定過才補初始化。
         Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
