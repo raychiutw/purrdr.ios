@@ -150,8 +150,8 @@ struct ChatRowRedesignTests {
         #expect(AccessibleColors.statusNeedsYou.light == ThemeColor(red: 0x9A, green: 0x4A, blue: 0x00))
         #expect(AccessibleColors.statusNeedsYou.dark == ThemeColor(red: 0xFF, green: 0xB3, blue: 0x5C))
         let accent = try AccentColorTests.accentColorAsset()
-        #expect(accent.light == ThemeColor(red: 0x0B, green: 0x7A, blue: 0x5C))
-        #expect(accent.dark == ThemeColor(red: 0x3C, green: 0xCF, blue: 0x9E))
+        #expect(accent.light == BrandColor.theme)
+        #expect(accent.dark == BrandColor.theme)
     }
 
     // MARK: 篩選圖示

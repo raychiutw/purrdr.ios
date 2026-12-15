@@ -12,6 +12,7 @@ struct SheetCloseToolbar: ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Close", systemImage: "xmark") { (action ?? { dismiss() })() }
                 .keyboardShortcut(.cancelAction)
+                .iconMonochrome()
                 .accessibilityIdentifier(identifier)
         }
     }

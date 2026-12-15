@@ -24,7 +24,7 @@ struct RelaySwitchView: View {
 
     private var switched: some View {
         VStack(spacing: 16) {
-            Image(systemName: "checkmark.circle")
+            Image(systemName: "checkmark.circle") // iconColor:exempt 成功打勾
                 .font(.largeTitle)
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)

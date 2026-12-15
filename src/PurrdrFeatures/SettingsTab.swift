@@ -702,6 +702,7 @@ extension View {
                         .toolbar {
                             ToolbarItem(placement: .topBarLeading) {
                                 Button("Close", systemImage: "xmark") { flow.closeLoginShell() }
+                                    .iconMonochrome()
                                     .accessibilityIdentifier("loginShell.close")
                             }
                         }

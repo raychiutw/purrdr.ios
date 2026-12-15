@@ -239,6 +239,7 @@ public struct NewChatView: View {
                 if interceptsBack {
                     ToolbarItem(placement: .navigation) {
                         Button { confirmingLeave = true } label: { Image(systemName: "chevron.left") }
+                            .iconMonochrome()
                             .disabled(model.isStarting)
                             .accessibilityLabel(Text("Back"))
                             .accessibilityIdentifier("newChat.back")

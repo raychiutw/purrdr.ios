@@ -469,7 +469,7 @@ struct HostEditorView: View {
                     .foregroundStyle(.secondaryText)
             }
         } icon: {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) // iconColor:exempt 成功打勾
         }
         .accessibilityIdentifier("hostEditor.result")
     }

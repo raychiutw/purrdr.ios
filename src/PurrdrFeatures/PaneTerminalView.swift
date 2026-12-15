@@ -20,6 +20,7 @@ public struct PaneSwitchButton: View {
                 Image(symbolName: target.symbol)
             }
         }
+        .iconMonochrome()
         .accessibilityIdentifier(target.identifier)
     }
 }
@@ -158,6 +159,7 @@ public struct TerminalSessionView: View {
                     FontSizeMenu(model: model)
                     if model.canCloseSession {
                         Button { confirmsClose = true } label: { Image(systemName: "xmark.circle") }
+                            .iconMonochrome()
                             .accessibilityLabel("Close Terminal")
                             .accessibilityIdentifier("terminal.close")
                     }

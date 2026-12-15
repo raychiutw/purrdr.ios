@@ -37,7 +37,7 @@ struct PromptSuggestionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text("Fill In")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(AccessibleColors.brandText.color)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
                     .background(.softAccentFill(opacity: Self.fillInTintOpacity), in: Capsule())

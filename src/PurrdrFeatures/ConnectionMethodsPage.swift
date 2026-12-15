@@ -251,7 +251,7 @@ struct ConnectionMethodsPage: View {
                 .toolbar {
                     if case .edit(let id) = item, let row = rows.first(where: { $0.id == id }), !row.isCurrent || rows.count > 1 {
                         #if os(iOS)
-                        ToolbarItem(placement: .topBarLeading) { detailMenu(for: row) }
+                        ToolbarItem(placement: .topBarLeading) { detailMenu(for: row).iconMonochrome() }
                         #else
                         ToolbarItem(placement: .navigation) { detailMenu(for: row) }
                         #endif

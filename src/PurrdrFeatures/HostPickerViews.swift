@@ -44,6 +44,7 @@ struct HostMenuButton: View {
             Image(systemName: "desktopcomputer")
         }
         // 工具列的 Menu 不會把 accessibilityValue 帶給 VoiceOver,主機名放進 label。
+        .iconMonochrome()
         .accessibilityLabel(Text("Host: \(name)"))
         .accessibilityIdentifier(identifier)
     }
