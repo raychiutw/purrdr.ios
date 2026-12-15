@@ -1,5 +1,8 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrFeatures
+import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
