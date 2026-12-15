@@ -51,6 +51,7 @@ extension View {
     /// grouped 清單／表單套用 App 底色層次:頁面與列都用 `AppSurface`。
     func appGroupedList() -> some View {
         scrollContentBackground(.hidden)
+            .labelStyle(.monochromeIcon)
             .background(AppSurface.groupedPage)
             .listRowBackground(AppSurface.groupedRow)
     }
@@ -71,6 +72,7 @@ extension View {
     /// 列底用系統預設,不自訂不透明底色。可讀性交給系統,「減少透明度」也由系統處理。
     func appSheetList() -> some View {
         scrollContentBackground(.hidden)
+            .labelStyle(.monochromeIcon)
     }
 
     /// 有 detent 的 sheet:只設 `presentationDetents`,不蓋 sheet 的系統玻璃(`GlassLevelUsageTests` 守門)。

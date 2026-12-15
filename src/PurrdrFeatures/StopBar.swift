@@ -5,7 +5,7 @@ import SwiftUI
 /// 輸入卡片上方置中的工作中膠囊(原型 purrdr-screens 定案版:「● 工作中 0:42 [停止]」;實機回報 2026-11-20):
 /// 主色圓點、「Working…／Writing…」與經過時間、停止鈕(長按開強制結束選單);停止中與停止的結果也在這顆膠囊裡。
 ///
-/// 停止鈕是系統 bordered 膠囊(中性色)，送出維持輸入列唯一的主色主要動作。結果有前導符號與文字(不只靠顏色),
+/// 停止鈕在輸入框內(`ComposerStopButton`),這顆膠囊不放停止鈕。結果有前導符號與文字(不只靠顏色),
 /// 顏色只上在符號(`StopPhase.tone`);出現時有觸覺回饋與 VoiceOver 公告;「已停止」由 model 2 秒後收起。
 /// 這顆膠囊就是輸入框上方「工作中」那一樣(`ComposerTopAccessory`),也是畫面上唯一的工作中指示。
 struct StopBar: View {
@@ -39,41 +39,13 @@ struct StopBar: View {
                 isWriting: model.livePreview != nil, since: model.workingSince,
                 subagentCount: model.statusSummary.working?.runningBackgroundAgents ?? 0,
                 showSubagents: { model.showsBackgroundAgentsSheet = true }
-            ) { stopButton }
+            )
         case .stopping?: stoppingButton
         case let phase?: result(phase)
         }
     }
 
-    // MARK: - 停止鈕
-
-    /// 點一下送 Esc(不確認);長按開出選單，強制結束要再確認。
-    private var stopButton: some View {
-        Menu {
-            Section {
-                Button("Force Quit…", systemImage: "xmark.octagon", role: .destructive) {
-                    model.confirmsForceQuit = true
-                }
-                .disabled(!model.canForceQuit)
-                .accessibilityIdentifier("stopBar.forceQuit")
-            } footer: {
-                // 只說明「需要你」;離線、唯讀時停止列本身就不在。
-                if model.agentStatus == .blocked {
-                    Text("An agent that needs you can’t be interrupted.")
-                }
-            }
-        } label: {
-            Text("Stop")
-                .font(.footnote.weight(.semibold))
-        } primaryAction: {
-            Task { await model.stop() }
-        }
-        .menuStyle(.button)
-        .stopBarButton()
-        .accessibilityLabel(Text("Stop \(model.agentName)"))
-        .accessibilityHint(Text("Interrupts the agent’s current turn. Touch and hold for Force Quit."))
-        .accessibilityIdentifier("stopBar.stop")
-    }
+    // MARK: - 停止中
 
     private var stoppingButton: some View {
         Button {} label: {
@@ -260,31 +232,20 @@ extension StopPhase {
     }
 }
 
-/// 工作中膠囊的內容(「● Working… 0s 1 subagent　[Stop]」)。
+/// 工作中膠囊的內容(「● Working… 0s 1 subagent」)。
 ///
 /// 寬度只由給的寬度決定、不隨內容改變(#943):計時與背景子 Agent 數晚一點才讀到,
-/// 膠囊若貼著內容收縮,進入聊天後約 0.3 秒會變寬一次;所以內容靠左、停止鈕靠右,中間留白吃掉差異。
-struct StopBarWorkingRow<Stop: View>: View {
+/// 膠囊若貼著內容收縮,進入聊天後約 0.3 秒會變寬一次;所以內容靠左,右邊留白吃掉差異。
+struct StopBarWorkingRow: View {
     let isWriting: Bool
     let since: Date?
     let subagentCount: Int
     let showSubagents: () -> Void
-    @ViewBuilder let stop: Stop
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        // AX 字級時停止鈕換到下一行，文字不截斷。
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            status
-            if !dynamicTypeSize.isAccessibilitySize {
-                Spacer(minLength: 0)
-            }
-            stop
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        status
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// 主色圓點、「Working…」(有即時預覽時「Writing…」)與經過時間。

@@ -50,11 +50,14 @@ public struct TopBarHostScope: Equatable, Sendable {
         TopBarHostScope(filteredHostName: hostName, isSelection: true)
     }
 
-    /// 電腦圖示(各 tab);聊天 tab 改篩選圖示,篩選中為實心(#1255)。
+    /// 電腦圖示(各 tab);聊天 tab 改篩選圖示(無圓框),篩選中改主色(#1255、#1366)。
     public func symbolName(for tab: TopLevelTab) -> String {
         guard tab == .chats else { return "desktopcomputer" }
-        return filteredHostName == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+        return "line.3.horizontal.decrease"
     }
+
+    /// 聊天 tab 的篩選圖示在篩選中變主色(圖示本身沒有實心版本)。
+    public func tintsSymbol(for tab: TopLevelTab) -> Bool { tab == .chats && filteredHostName != nil }
 
     public var showsDot: Bool { !isSelection && filteredHostName != nil }
 

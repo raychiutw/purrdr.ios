@@ -167,12 +167,12 @@ struct InlineButtonTextColorTests {
         }
     }
 
-    @Test("增加對比的新值:主色深色 #7FE3C1(使用者定案,#862)、淺色 #075C45;紅淺色 #9C0010、深色 #FFB4AE,且都不同於一般值")
+    @Test("增加對比的新值:主色文字取自 AccentColor;紅淺色 #9C0010、深色 #FFB4AE,且都不同於一般值")
     func highContrastValuesDifferFromNormal() {
         let accent = AccessibleColors.inlineButtonText
         let red = AccessibleColors.destructiveButtonText
-        #expect(accent.lightHighContrast == ThemeColor(red: 0x07, green: 0x5C, blue: 0x45))
-        #expect(accent.darkHighContrast == ThemeColor(red: 0x7F, green: 0xE3, blue: 0xC1))
+        #expect(accent.lightHighContrast == AccessibleColors.accent.lightHighContrast)
+        #expect(accent.darkHighContrast == AccessibleColors.accent.darkHighContrast)
         #expect(red.lightHighContrast == ThemeColor(red: 0x9C, green: 0x00, blue: 0x10))
         #expect(red.darkHighContrast == ThemeColor(red: 0xFF, green: 0xB4, blue: 0xAE))
         for palette in [accent, red, AccessibleColors.destructiveButtonFill] {

@@ -166,7 +166,7 @@ struct ModelContentView: View {
                 Text(verbatim: model.modelSummary ?? String(localized: "Model"))
                 Spacer()
                 Image(systemName: "checkmark")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(Color.primary)
                     .accessibilityHidden(true)
             }
             .accessibilityIdentifier("model.current")

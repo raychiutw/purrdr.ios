@@ -125,57 +125,43 @@ struct AccentColorTests {
         )
     }
 
-    @Test("AccentColor 是翡翠綠四值")
-    func accentColorIsEmerald() throws {
+    static let lightSurfaces = [white, ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7), ThemeColor(red: 0xEF, green: 0xEF, blue: 0xF0)]
+    static let darkSurfaces = [black, ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E), ThemeColor(red: 0x2C, green: 0x2C, blue: 0x2E)]
+
+    @Test("AccentColor 四個值等於 BrandColor 推導的一對加增加對比")
+    func accentColorIsDerivedFromBrandColor() throws {
         let accent = try Self.accentColorAsset()
-        #expect(accent.light == ThemeColor(hex: "#0B7A5C"))
-        #expect(accent.dark == ThemeColor(hex: "#3CCF9E"))
-        #expect(accent.lightHighContrast == ThemeColor(hex: "#075C45"))
-        #expect(accent.darkHighContrast == ThemeColor(hex: "#5DE0B3"))
+        #expect(accent.light == BrandColor.light)
+        #expect(accent.dark == BrandColor.dark)
+        #expect(accent.lightHighContrast == BrandColor.lightHighContrast)
+        #expect(accent.darkHighContrast == BrandColor.darkHighContrast)
     }
 
-    /// HIG:一般文字 ≥ 4.5:1;「增加對比」的值要比一般值更強。
-    @Test("主色文字：四值對主要、grouped 與卡片背景 ≥ 4.5:1,高對比值更強")
-    func accentTextContrast() throws {
-        let accent = try Self.accentColorAsset()
-        let cases: [(String, ThemeColor, ThemeColor, [ThemeColor])] = [
-            ("淺色", accent.light, accent.lightHighContrast, AccessibleColorsTests.lightSecondaryBackgrounds),
-            ("深色", accent.dark, accent.darkHighContrast, AccessibleColorsTests.darkSecondaryBackgrounds),
-        ]
-        for (name, normal, highContrast, backgrounds) in cases {
-            for background in backgrounds {
-                let normalRatio = normal.contrastRatio(with: background)
-                let highContrastRatio = highContrast.contrastRatio(with: background)
-                #expect(normalRatio >= 4.5, "\(name) \(normal) 對 \(background) 只有 \(normalRatio)")
-                #expect(highContrastRatio >= 4.5, "\(name)高對比 \(highContrast) 對 \(background) 只有 \(highContrastRatio)")
-                #expect(highContrastRatio > normalRatio, "\(name)高對比 \(highContrast) 沒有比一般值更強")
-            }
+    @Test("主色文字:淺色對白、#F2F2F7、#EFEFF0 與深色對黑、#1C1C1E、#2C2C2E 都 ≥ 4.5:1;增加對比 ≥ 7:1")
+    func accentTextContrast() {
+        let accent = AccessibleColors.accent
+        for background in Self.lightSurfaces { #expect(accent.light.contrastRatio(with: background) >= 4.5, "淺色 對 \(background)") }
+        for background in Self.darkSurfaces { #expect(accent.dark.contrastRatio(with: background) >= 4.5, "深色 對 \(background)") }
+        let selectedRow = ThemeColor(red: 0x3A, green: 0x3A, blue: 0x3C)
+        #expect(accent.dark.contrastRatio(with: selectedRow) >= 4.5, "深色 對選取列 \(selectedRow)")
+        for background in AccessibleColorsTests.lightHighContrastBackgrounds {
+            #expect(accent.lightHighContrast.contrastRatio(with: background) >= 7, "淺色高對比 對 \(background)")
+        }
+        for background in AccessibleColorsTests.darkHighContrastBackgrounds {
+            #expect(accent.darkHighContrast.contrastRatio(with: background) >= 7, "深色高對比 對 \(background)")
         }
     }
 
-    @Test("主色上的字色：淺色白、深色黑")
-    func onAccentIsWhiteInLightAndBlackInDark() {
+    @Test("主色上的字色:淺色白、深色黑,對各自的主色 ≥ 4.5:1(增加對比 ≥ 7:1)")
+    func onAccentContrast() {
         let onAccent = AccessibleColors.onAccent
-        #expect(onAccent.light == Self.white)
-        #expect(onAccent.lightHighContrast == Self.white)
-        #expect(onAccent.dark == Self.black)
-        #expect(onAccent.darkHighContrast == Self.black)
-    }
-
-    @Test("主色上的字色：對主色四值 ≥ 4.5:1")
-    func onAccentContrast() throws {
-        let accent = try Self.accentColorAsset()
-        let onAccent = AccessibleColors.onAccent
-        let cases: [(String, ThemeColor, ThemeColor)] = [
-            ("淺色", onAccent.light, accent.light),
-            ("深色", onAccent.dark, accent.dark),
-            ("淺色高對比", onAccent.lightHighContrast, accent.lightHighContrast),
-            ("深色高對比", onAccent.darkHighContrast, accent.darkHighContrast),
-        ]
-        for (name, foreground, background) in cases {
-            let ratio = foreground.contrastRatio(with: background)
-            #expect(ratio >= 4.5, "\(name) \(foreground) 對主色 \(background) 只有 \(ratio)")
-        }
+        let accent = AccessibleColors.accent
+        #expect(onAccent.light == Self.white && onAccent.lightHighContrast == Self.white)
+        #expect(onAccent.dark == Self.black && onAccent.darkHighContrast == Self.black)
+        #expect(onAccent.light.contrastRatio(with: accent.light) >= 4.5)
+        #expect(onAccent.dark.contrastRatio(with: accent.dark) >= 4.5)
+        #expect(onAccent.lightHighContrast.contrastRatio(with: accent.lightHighContrast) >= 7)
+        #expect(onAccent.darkHighContrast.contrastRatio(with: accent.darkHighContrast) >= 7)
     }
 }
 
@@ -347,7 +333,7 @@ struct SuggestionFillInContrastTests {
 
     @Test("主色字對淡綠底：四值 ≥ 4.5:1")
     @MainActor func fillInTextContrast() throws {
-        let accent = try AccentColorTests.accentColorAsset()
+        let accent = AccessibleColors.accent
         let opacity = PromptSuggestionView.fillInTintOpacity
         let darkCards = [ThemeColor(red: 0x00, green: 0x00, blue: 0x00), ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E)]
         let cases: [(String, ThemeColor, [ThemeColor])] = [

@@ -21,6 +21,14 @@ public struct ThemeColor: Hashable, Sendable, CustomStringConvertible {
         self.init(red: UInt8(value >> 16 & 0xff), green: UInt8(value >> 8 & 0xff), blue: UInt8(value & 0xff))
     }
 
+    /// 往 `other` 混合 `amount`(0 是自己、1 是 `other`),各分量四捨五入。
+    public func mixed(with other: ThemeColor, amount: Double) -> ThemeColor {
+        func channel(_ from: UInt8, _ to: UInt8) -> UInt8 {
+            UInt8(min(255, max(0, (Double(from) * (1 - amount) + Double(to) * amount).rounded())))
+        }
+        return ThemeColor(red: channel(red, other.red), green: channel(green, other.green), blue: channel(blue, other.blue))
+    }
+
     public var description: String { String(format: "#%02x%02x%02x", red, green, blue) }
 
     /// WCAG 2 相對亮度。

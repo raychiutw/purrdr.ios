@@ -925,6 +925,7 @@ struct AccountEntryPageToolbar: ToolbarContent {
             // 所有 modal 的關閉都在左上角「X」(#613)。
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close", systemImage: "xmark", action: onClose)
+                    .iconMonochrome()
                     .accessibilityLabel(Text("Close. Continue in Account Later"))
                     .accessibilityIdentifier("member.signIn.cancel")
             }

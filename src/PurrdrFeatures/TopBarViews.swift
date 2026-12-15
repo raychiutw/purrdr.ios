@@ -134,6 +134,7 @@ private struct TopBarHostScopeMenu: View {
             menu
         } label: {
             Image(systemName: content.hostScope.symbolName(for: content.tab))
+                .foregroundStyle(content.hostScope.tintsSymbol(for: content.tab) ? Color.appAccent : Color.primary)
                 .overlay(alignment: .topTrailing) {
                     if content.hostScope.showsDot(for: content.tab) {
                         // 系統符號當小圓點(隨字級縮放,不寫死直徑,#615)。

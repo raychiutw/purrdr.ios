@@ -1,0 +1,14 @@
+ Claude Code wants to use a worktree of:
+
+ /Users/demo/Projects/trip-planner.flutter
+
+ You haven't trusted this repository. Is this a directory you created or one you trust?
+ Claude Code'll be able to read, edit, and execute files here. Its settings, hooks, and
+ git config can run commands. A Yes is saved for later sessions.
+
+ Security guide
+
+ ❯ No, don't use it
+   Yes, trust this repository
+
+ enter to confirm · esc to cancel

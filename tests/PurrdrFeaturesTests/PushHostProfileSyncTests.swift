@@ -14,7 +14,7 @@ struct PushHostProfileSyncTests {
     static let hash = PushDevicesModelTests.studioHash
     static let tokenHex = PushDevicesModelTests.tokenHex
     static let patchPath = "/v1/members/me/push-pairings/\(PushDevicesModelTests.studioHash)"
-    static let studioIcon = PushHostIcon(symbol: "desktopcomputer", color: "#0B7A5C")!
+    static let studioIcon = PushHostIcon(symbol: "desktopcomputer", color: "#217A5C")!
     static let studio = PushHostProfile(name: "Studio Mac", icon: studioIcon)
 
     let backend = HTTPStub()
@@ -67,13 +67,13 @@ struct PushHostProfileSyncTests {
         #expect(patches.count == 1)
         let body = try #require(patches.first?.json)
         #expect(body["name"] as? String == "Studio Mac")
-        #expect(body["icon"] as? [String: String] == ["symbol": "desktopcomputer", "color": "#0B7A5C"])
+        #expect(body["icon"] as? [String: String] == ["symbol": "desktopcomputer", "color": "#217A5C"])
         #expect(body["kinds"] == nil)
     }
 
     @Test("後台已經有一樣的名稱與圖示:啟動不重送")
     func launchSkipsWhatBackendHas() async {
-        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#0b7a5c"}"##)
+        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#217a5c"}"##)
         let service = service()
         service.updateHostProfiles(["studio": Self.studio])
 
@@ -84,7 +84,7 @@ struct PushHostProfileSyncTests {
 
     @Test("在 app 改名:同步 PATCH 新名稱;沒變的圖示不影響")
     func renameSyncs() async throws {
-        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#0B7A5C"}"##)
+        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#217A5C"}"##)
         backend.on("PATCH", Self.patchPath, Self.patched)
         let service = service()
         service.updateHostProfiles(["studio": Self.studio])
@@ -99,19 +99,19 @@ struct PushHostProfileSyncTests {
 
     @Test("換圖示:同步新圖示;換成「無」送 icon: null 清掉")
     func iconChangeSyncs() async throws {
-        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#0B7A5C"}"##)
+        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#217A5C"}"##)
         backend.on("PATCH", Self.patchPath, Self.patched)
         let service = service()
         service.updateHostProfiles(["studio": Self.studio])
         await service.refreshAtLaunch()
 
-        let laptop = PushHostIcon(symbol: "laptopcomputer", color: "#0B7A5C")
+        let laptop = PushHostIcon(symbol: "laptopcomputer", color: "#217A5C")
         await service.updateHostProfiles(["studio": PushHostProfile(name: "Studio Mac", icon: laptop)])?.value
         await service.updateHostProfiles(["studio": PushHostProfile(name: "Studio Mac", icon: nil)])?.value
 
         let patches = backend.requests(to: Self.patchPath)
         #expect(patches.count == 2)
-        #expect(patches[0].json?["icon"] as? [String: String] == ["symbol": "laptopcomputer", "color": "#0B7A5C"])
+        #expect(patches[0].json?["icon"] as? [String: String] == ["symbol": "laptopcomputer", "color": "#217A5C"])
         #expect(patches[1].json?["icon"] is NSNull)
     }
 
@@ -187,7 +187,7 @@ struct PushHostProfileSyncTests {
         store.setRegisteredToken(nil, forKeyHash: Self.hash)
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
         // 註冊成功後,後台的配對清單就是剛帶上去的值。
-        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#0B7A5C"}"##)
+        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#217A5C"}"##)
         let service = service()
         service.updateHostProfiles(["studio": Self.studio])
 
@@ -218,7 +218,7 @@ struct PushHostProfileSyncTests {
         store.setRegisteredToken(Self.tokenHex, forKeyHash: hash)
         let path = "/v1/members/me/push-pairings/\(hash)"
         backend.on("GET", "/v1/members/me/push-pairings", .json(200, """
-            {"pairings":[{"keyHash":"\(hash)","name":"\(studio.name)","icon":{"symbol":"desktopcomputer","color":"#0B7A5C"},"kinds":["blocked"]}]}
+            {"pairings":[{"keyHash":"\(hash)","name":"\(studio.name)","icon":{"symbol":"desktopcomputer","color":"#217A5C"},"kinds":["blocked"]}]}
             """))
         backend.on("PATCH", path, Self.patched)
         let service = service()

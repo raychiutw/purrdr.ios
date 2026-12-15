@@ -3305,17 +3305,6 @@
         }
       }
     },
-    "An agent that needs you can’t be interrupted." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「需要你」的 agent 不會被中斷。"
-          }
-        }
-      }
-    },
     "An update of the host service is already in progress." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16466,17 +16455,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還是連不上這個聊天，請稍後再試。"
-          }
-        }
-      }
-    },
-    "Stop" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止"
           }
         }
       }

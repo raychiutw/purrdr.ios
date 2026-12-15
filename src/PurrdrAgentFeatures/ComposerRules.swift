@@ -53,6 +53,16 @@ public enum ComposerSendAppearance: Sendable, Equatable {
     public var isTappable: Bool { self == .prominent }
 }
 
+/// 輸入框內動作鈕的兩態:Agent 工作中且沒有可送的內容是停止,有內容(或送出中)是送出。
+public enum ComposerActionMode: Sendable, Equatable {
+    case send
+    case stop
+
+    public init(canSend: Bool, canStop: Bool, isSending: Bool) {
+        self = canStop && !canSend && !isSending ? .stop : .send
+    }
+}
+
 // MARK: - 長高
 
 /// 輸入框的高度與是否在框內捲動。

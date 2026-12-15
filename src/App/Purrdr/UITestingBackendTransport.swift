@@ -266,7 +266,7 @@ final class UITestingBackendTransport: BackendTransport {
     private func json(_ device: Device, current: String?) -> String {
         // 開了通知的主機(名稱與圖示,purrdr.server#45):註冊來的裝置由配對的紀錄組,種子裝置用內建的。
         let hosts: [[String: Any]] = device.keyHashes.isEmpty
-            ? device.seedHosts.map { ["keyHash": "seed-\($0.name)", "name": $0.name, "icon": ["symbol": $0.symbol, "color": "#0B7A5C"]] }
+            ? device.seedHosts.map { ["keyHash": "seed-\($0.name)", "name": $0.name, "icon": ["symbol": $0.symbol, "color": BrandColor.lightHex]] }
             : device.keyHashes.sorted().map { ["keyHash": $0, "name": profileFields($0).name, "icon": profileFields($0).icon] }
         let fields: [String: Any] = [
             "deviceId": device.id, "name": device.name ?? NSNull(), "model": device.model ?? NSNull(),

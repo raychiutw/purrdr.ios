@@ -97,7 +97,7 @@ struct AnsweredPromptView: View {
                     .font(.subheadline)
             }
         } icon: {
-            Image(systemName: "checkmark.circle.fill")
+            Image(systemName: "checkmark.circle.fill") // iconColor:exempt 成功打勾
                 .foregroundStyle(.tint)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

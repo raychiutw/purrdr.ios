@@ -4,7 +4,7 @@
 
 ## 決策
 
-- **主色翡翠綠**:light `#0B7A5C`／dark `#3CCF9E`／light 高對比 `#075C45`／dark 高對比 `#5DE0B3`。Asset Catalog 的 `AccentColor` 是唯一來源，程式碼不另存一份;對比測試直接讀 Asset。
+- **主色翡翠綠**:app 內的綠只有淺色 `#217A5C`、深色 `#6DB19A` 一對(#1366,2026-12-15;增加對比 `#175842`、`#C6E1D8`),因為單一值不可能同時對白底與深色底 ≥ 4.5:1。單一來源是核心 `BrandColor`,Asset Catalog 的 `AccentColor` 與它一致由 `BrandColorUsageTests` 守住。主畫面 App 圖示的貓掌仍是圖檔色 `#258B69`。(原 light `#0B7A5C`／dark `#3CCF9E`／高對比 `#075C45`、`#5DE0B3`。)
 - 主色文字與主色填色共用同一組值;填色上的字用 `onAccent`:淺色白字、深色黑字。紅色時代要拆成紅字與紅底兩組(ADR-0008),因為深色紅字要亮、白字紅底要暗;改成深色黑字後一組就夠。
 - 刪除 `brandText`、`brandFill`、`selectionFill`、`selectedRowText`、`linkText`;連結直接用主色。
 - 語意色只用系統色：錯誤與破壞性動作是系統紅，「需要你」與注意是系統橙，都只上在符號與圓點，不承載文字;其他狀態一律中性灰。

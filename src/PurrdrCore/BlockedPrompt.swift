@@ -332,9 +332,31 @@ public enum BlockedPromptParser {
 
     // MARK: - 資料夾信任(§5.4)
 
+    private struct TrustVariant: Sendable {
+        var header: String
+        var isSuffix: Bool
+        var yesLabel: String
+
+        func headerMatches(_ line: String) -> Bool { isSuffix ? line.hasSuffix(header) : line == header }
+    }
+
+    private static let worktreeHeaderSuffix = " wants to use a worktree of:"
+
+    private static let trustVariants = [
+        TrustVariant(header: "Accessing workspace:", isSuffix: false, yesLabel: "Yes, I trust this folder"),
+        TrustVariant(header: worktreeHeaderSuffix, isSuffix: true, yesLabel: "Yes, trust this repository"),
+    ]
+
     private static func trustPrompt(_ lines: [String]) -> BlockedPrompt? {
-        guard let header = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "Accessing workspace:" }),
-              let yes = lines.lastIndex(where: { trustLabel($0) == "Yes, I trust this folder" }) else { return nil }
+        for variant in trustVariants {
+            if let prompt = trustPrompt(lines, variant: variant) { return prompt }
+        }
+        return nil
+    }
+
+    private static func trustPrompt(_ lines: [String], variant: TrustVariant) -> BlockedPrompt? {
+        guard let header = lines.firstIndex(where: { variant.headerMatches($0.trimmingCharacters(in: .whitespaces)) }),
+              let yes = lines.lastIndex(where: { trustLabel($0) == variant.yesLabel }) else { return nil }
         var start = yes
         while start > 0, !lines[start - 1].isBlank { start -= 1 }
         var end = yes
@@ -343,7 +365,7 @@ public enum BlockedPromptParser {
         guard let cursor = rows.first(where: { isTrustCursor(lines[$0]) }) else { return nil }
         let options = rows.compactMap { row -> PromptOption? in
             let label = trustLabel(lines[row])
-            guard label == "Yes, I trust this folder" || label.hasPrefix("No") else { return nil }
+            guard label == variant.yesLabel || label.hasPrefix("No") else { return nil }
             let distance = row - cursor
             let moves = Array(repeating: distance > 0 ? "down" : "up", count: abs(distance))
             return PromptOption(number: nil, label: label, keys: moves + ["enter"], isCursor: row == cursor)
@@ -357,7 +379,7 @@ public enum BlockedPromptParser {
             index += 1
         }
         let agent = lines.lazy.compactMap { line -> String? in
-            guard let range = line.range(of: " requires permission to") else { return nil }
+            guard let range = line.range(of: " requires permission to") ?? line.range(of: worktreeHeaderSuffix) else { return nil }
             let name = line[..<range.lowerBound].trimmingCharacters(in: .whitespaces)
             return name.isEmpty ? nil : name
         }.first ?? "Claude Code"

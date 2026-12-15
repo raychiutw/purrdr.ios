@@ -24,7 +24,7 @@ struct PlusCardView: View {
                     }
                     if case .active = card.kind {
                         // 設計稿第 27 組:已開通的標題前有綠色打勾圖示。
-                        Image(systemName: "checkmark.circle")
+                        Image(systemName: "checkmark.circle") // iconColor:exempt 成功打勾
                             .foregroundStyle(.tint)
                             .accessibilityHidden(true)
                     }

@@ -30,7 +30,7 @@ final class DelegationUITests: XCTestCase {
     func testForceQuitConfirmationThenWorkflowScreenThenSubagentCardThenAnsweringBashPermission() {
         let app = XCUIApplication.launchUITesting()
         app.openConversation(paneID: "w3:p1")
-        let stop = app.element("stopBar.stop")
+        let stop = app.element("composer.stop")
         XCTAssertTrue(stop.waitUntilExists(timeout: 10))
 
         stop.press(forDuration: 1.0)

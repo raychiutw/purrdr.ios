@@ -156,7 +156,7 @@ private struct FileRowOperations: ViewModifier {
             .safeAreaInset(edge: .trailing, spacing: 8) {
                 if selecting && selected {
                     Image(systemName: "checkmark")
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(Color.primary)
                         .accessibilityHidden(true)
                 }
             }
