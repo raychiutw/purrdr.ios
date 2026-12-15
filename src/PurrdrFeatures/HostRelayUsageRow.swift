@@ -7,8 +7,15 @@ struct HostRelayUsageRow: View {
     let hosts: HostsModel
     @State private var summary: RelayUsageSummary?
     @State private var expanded = false
+    @State private var statusReportedNoUsage = false
 
     var body: some View {
+        if summary.map({ RelayUsageRowVisibility.isShown(summary: $0, statusReportedNoUsage: statusReportedNoUsage) }) ?? true {
+            row
+        }
+    }
+
+    private var row: some View {
         DisclosureGroup(isExpanded: $expanded) {
             if let summary {
                 if summary.isEmpty {
@@ -31,13 +38,14 @@ struct HostRelayUsageRow: View {
                     overview(summary)
                         .font(.footnote) // help:exempt 用量概況,非說明
                         .foregroundStyle(.secondaryText)
+                        .accessibilityValue(summary.isEmpty ? Text(verbatim: "") : summary.dailyAverageLabel)
                 }
             }
         }
         .accessibilityIdentifier("hosts.relayUsage")
         .task {
             summary = hosts.relayUsageSummary(for: hostID)
-            await hosts.recordRelayUsage(only: hostID)
+            statusReportedNoUsage = await hosts.recordRelayUsage(only: hostID)
             summary = hosts.relayUsageSummary(for: hostID)
         }
     }
@@ -57,6 +65,7 @@ struct HostRelayUsageRow: View {
                 if let recent = summary.recentEstimate {
                     Text("Last 7 days: about \(recent.formatted()) messages on \(summary.recentDaysWithData.count) days with data")
                 }
+                RelayUsageBars(bars: summary.recentBars)
             }
             .accessibilityIdentifier("hosts.relayUsage.summary")
         }
@@ -74,5 +83,40 @@ struct HostRelayUsageRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("hosts.relayUsage.day.\(day.date)")
+    }
+}
+
+private struct RelayUsageBars: View {
+    let bars: [RelayUsageSummary.Bar]
+    @ScaledMetric(relativeTo: .footnote) private var height = 28.0
+
+    var body: some View {
+        let peak = max(bars.compactMap(\.estimate).max() ?? 0, 1)
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(bars) { bar in
+                ZStack(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: 2).fill(AccessibleColors.usageTrack)
+                    if let estimate = bar.estimate {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(AccessibleColors.planUsageAmple.color)
+                            .frame(height: max(3, height * CGFloat(estimate) / CGFloat(peak)))
+                    }
+                }
+                .frame(width: 8, height: height)
+            }
+        }
+        .padding(.top, 2)
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("hosts.relayUsage.bars")
+    }
+}
+
+private extension RelayUsageSummary {
+    var dailyAverageLabel: Text {
+        if let dailyAverage = recentDailyAverage {
+            Text("Last 7 days: about \(dailyAverage.formatted()) messages a day")
+        } else {
+            Text(verbatim: "")
+        }
     }
 }
