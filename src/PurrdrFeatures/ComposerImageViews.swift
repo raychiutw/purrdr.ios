@@ -256,7 +256,7 @@ struct AttachmentStrip: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
         } else {
             Image(systemName: attachment.duration == nil ? "doc.fill" : "video.fill")
-                .foregroundStyle(.tint)
+                .foregroundStyle(Color.primary)
                 .frame(width: 40, height: 40)
                 .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 10))
         }

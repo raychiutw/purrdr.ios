@@ -23,7 +23,7 @@ struct TodoRow: View {
             case .completed:
                 Image(systemName: "checkmark.square.fill").foregroundStyle(.secondaryText)
             case .inProgress:
-                Image(systemName: "square").foregroundStyle(.tint)
+                Image(systemName: "square").foregroundStyle(Color.primary)
             case .pending:
                 Image(systemName: "square").foregroundStyle(.secondaryText)
             }

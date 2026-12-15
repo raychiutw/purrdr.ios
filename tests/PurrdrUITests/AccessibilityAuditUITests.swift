@@ -88,7 +88,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(contentSize: size)
             _ = openChat("w3:p1", in: app)
-            let stop = app.element("stopBar.stop")
+            let stop = app.element("composer.stop")
             XCTAssertTrue(stop.waitUntilExists(timeout: 15))
             // 停止列出現時輸入卡片長高、對話跟著捲動：等版面停下再稽核。
             XCTAssertTrue(app.waitForSettledLayout([stop, app.element("conversation.working")], timeout: 5), "版面沒有停下")

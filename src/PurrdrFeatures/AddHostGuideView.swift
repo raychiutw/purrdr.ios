@@ -241,7 +241,7 @@ struct AddHostGuideView: View {
     private var hero: some View {
         Image(systemName: heroSymbol)
             .font(.system(size: 38, weight: .semibold))
-            .foregroundStyle(.tint)
+            .foregroundStyle(Color.primary)
             .frame(width: 84, height: 84)
             .background(.fill.tertiary, in: .rect(cornerRadius: 26))
             .padding(.top, 12)
@@ -968,7 +968,7 @@ struct AddHostGuideView: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.headline)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(Color.primary)
                     .frame(width: 36, height: 36)
                     .background(.fill.tertiary, in: .circle)
                     .accessibilityHidden(true)

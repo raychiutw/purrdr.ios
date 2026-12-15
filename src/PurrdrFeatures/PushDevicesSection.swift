@@ -249,7 +249,7 @@ private struct PushDeviceHostRow: View {
             }
         } icon: {
             Image(symbolName: host.icon?.symbol ?? "desktopcomputer")
-                .foregroundStyle(.tint)
+                .foregroundStyle(Color.primary)
         }
         .font(.subheadline)
         .foregroundStyle(.secondaryText)

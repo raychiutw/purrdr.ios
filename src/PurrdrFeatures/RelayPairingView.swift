@@ -88,7 +88,7 @@ struct RelayPairingView: View {
         VStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 44))
-                .foregroundStyle(.tint)
+                .foregroundStyle(Color.primary)
                 .accessibilityHidden(true)
             title
                 .font(.title2.weight(.semibold))

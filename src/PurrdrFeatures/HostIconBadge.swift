@@ -23,7 +23,7 @@ public struct HostIconBadge: View {
             if let symbol = showsNoIconSymbol ? icon.pickerSymbol : icon.symbol {
                 Image(symbolName: symbol)
                     .font(.system(size: diameter * 0.5))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(Color.primary)
                     .frame(width: diameter, height: diameter)
                     .background(.softAccentFill, in: Circle())
             } else {

@@ -15,11 +15,22 @@ final class ConversationHeaderUITests: XCTestCase {
         let working = app.element("conversation.working")
         XCTAssertTrue(working.waitUntilExists(timeout: 10), "工作中沒有指示")
         XCTAssertFalse(app.element("conversation.stop").exists, "標題列不該再有停止")
-        XCTAssertTrue(app.element("composer.send").exists, "送出鈕應該維持原樣")
 
-        let stop = app.element("stopBar.stop")
-        XCTAssertTrue(stop.waitUntilExists(timeout: 5), "工作中沒有停止列的停止鈕")
+        let stop = app.element("composer.stop")
+        XCTAssertTrue(stop.waitUntilExists(timeout: 5), "工作中沒有輸入框內的停止鈕")
         XCTAssertEqual(stop.label, "Stop Codex")
+        XCTAssertFalse(app.element("composer.send").exists, "輸入框沒文字時動作鈕應是停止、不是送出")
+        XCTAssertFalse(app.element("stopBar.stop").exists, "停止列不該再有停止鈕")
+        XCTAssertGreaterThanOrEqual(stop.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(stop.frame.height, 44)
+
+        let field = app.element("composer.text")
+        field.tap()
+        field.typeEnglish("x")
+        XCTAssertTrue(app.element("composer.send").waitUntilExists(timeout: 5), "有文字後動作鈕沒有變成送出")
+        XCTAssertFalse(stop.exists, "有文字後停止鈕還在")
+        field.typeEnglish(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(stop.waitUntilExists(timeout: 5), "清空文字後沒有回到停止")
 
         // 工作中只有一顆膠囊(同一資訊只出現一處);背景 agents 列已移除，清單在「⋯」→ 背景子 Agent。
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "conversation.working").count, 1, "工作中應只出現一處")
