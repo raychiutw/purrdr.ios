@@ -385,11 +385,6 @@ public final class HostsModel {
     /// 選取中主機的推播開關(#29)。
     public var push: PushModel { member(for: selection).push }
     /// 列表上每台主機的推播開關(依列表順序;spec #261:通知按主機管理，不綁選取中主機)。
-    private func isReadOnlyDevice(on host: HostSelection) -> Bool {
-        guard case .host(let id) = host else { return false }
-        return state(for: id).readOnly.isReadOnly
-    }
-
     public var hostPushes: [HostPush] {
         listedHosts.compactMap { host in
             members[host].map {
@@ -399,6 +394,10 @@ public final class HostsModel {
                     isReadOnly: isReadOnlyDevice(on: host), model: $0.push)
             }
         }
+    }
+    private func isReadOnlyDevice(on host: HostSelection) -> Bool {
+        guard case .host(let id) = host else { return false }
+        return state(for: id).readOnly.isReadOnly
     }
     /// 列表上每台主機的新裝置核准來源(#904):有請求時由畫面最上層的提示開出核准畫面。
     public var deviceApprovalSources: [DeviceApprovalSource] {
