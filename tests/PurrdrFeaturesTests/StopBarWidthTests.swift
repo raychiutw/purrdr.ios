@@ -38,26 +38,33 @@ struct StopBarWidthTests {
         #expect(full.width == bare.width)
     }
 
-    @Test("AX5:寬度不變,子 Agent 出現時高度只往下長、文字不截斷")
-    func widthIsStableAtAX5() {
-        let large = size(since: nil, subagents: 0, type: .large)
-        let bare = size(since: nil, subagents: 0, type: .accessibility5)
-        let full = size(since: Date(), subagents: 2, type: .accessibility5)
-        #expect(bare.height > large.height, "字級沒有真的變大,斷言會恆真")
-        #expect(bare.width == Self.proposedWidth)
-        #expect(full.width == bare.width)
-        #expect(full.height >= bare.height)
+    private func narrowSize(type: DynamicTypeSize) -> CGSize {
+        let row = StopBarWorkingRow(isWriting: false, since: Date(), subagentCount: 0, showSubagents: {})
+            .environment(\.dynamicTypeSize, type)
+        let controller = NSHostingController(rootView: row)
+        return controller.sizeThatFits(in: CGSize(width: 50, height: 1000))
     }
 
-    @Test("AX1～AX3:字級每一級都真的變大(先斷言高度變了),寬度仍不變")
+    /// 膠囊已不含停止鈕(停止鈕在輸入框),macOS 的系統字不隨 Dynamic Type 放大,所以量「AX 字級可以折行、一般字級單行」這個行為本身:
+    /// 給很窄的寬度,一般字級只佔一行(截斷),AX 字級折成多行、不截斷(DESIGN.md:支援到 AX5 不截斷)。
+    @Test("AX 字級窄寬度時折行(文字不截斷),一般字級維持單行")
+    func accessibilitySizesWrapInsteadOfTruncating() {
+        let large = narrowSize(type: .large)
+        #expect(large.height < 30, "一般字級要單行,實測 \(large.height)")
+        for type in [DynamicTypeSize.accessibility1, .accessibility3, .accessibility5] {
+            let wrapped = narrowSize(type: type)
+            #expect(wrapped.height > large.height, "\(type) 窄寬度沒有折行(\(wrapped) vs \(large))")
+        }
+    }
+
+    @Test("AX 字級:寬度不變,子 Agent 出現時高度只往下長")
     func widthIsStableAtAccessibilitySizes() {
-        let large = size(since: nil, subagents: 0, type: .large)
-        for type in [DynamicTypeSize.accessibility1, .accessibility3] {
+        for type in [DynamicTypeSize.accessibility1, .accessibility3, .accessibility5] {
             let bare = size(since: nil, subagents: 0, type: type)
-            let full = size(since: Date(), subagents: 1, type: type)
-            #expect(bare.height > large.height, "\(type) 字級沒有真的變大,斷言會恆真")
+            let full = size(since: Date(), subagents: 2, type: type)
             #expect(bare.width == Self.proposedWidth)
             #expect(full.width == bare.width)
+            #expect(full.height >= bare.height)
         }
     }
 }

@@ -14,7 +14,7 @@ import UIKit
 ///   **需實機確認**:游標、選取反白與輸入法膠囊在搜尋欄真的是選取色(單元測試只能比對原始碼,看不到 UIKit 實際行為)。
 extension UIColor {
     /// 輸入元件的 tint(游標、選取反白與把手、輸入法膠囊,#1366):App 主色(`BrandColor`),不分深淺。
-    static var selectionTint: UIColor { UIColor(Color(BrandColor.theme)) }
+    static var selectionTint: UIColor { UIColor { $0.userInterfaceStyle == .dark ? UIColor(Color(BrandColor.dark)) : UIColor(Color(BrandColor.light)) } }
 }
 
 @MainActor public enum InputFieldAppearance {

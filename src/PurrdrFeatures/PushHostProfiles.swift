@@ -4,7 +4,7 @@ import PurrdrCore
 
 /// 主機圖示在後台的顏色:app 的主色(`BrandColor`);後台只存不解讀,其他裝置畫圖示時用它。
 enum PushHostIconColor {
-    static let accent = BrandColor.hex
+    static let accent = BrandColor.lightHex
 }
 
 extension HostIcon {

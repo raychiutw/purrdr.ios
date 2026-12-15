@@ -57,26 +57,19 @@ enum AccessibleColors {
         highContrast: ThemeColor(red: 0x48, green: 0x48, blue: 0x4A)   // 白底 9.1:1、增加對比的 #EBEBF0 7.7:1
     )
 
-    /// 主色上的字與符號(ADR-0011):主色是 `BrandColor`,這組只配它當底。主色固定一個值、白字只有 4.2:1,所以一律黑字(4.98:1)。
+    /// 系統主色(`AccentColor`)的深淺各一值與增加對比值:由 `BrandColor` 推出,與 Asset Catalog 同值(`BrandColorUsageTests`)。
+    /// 一般外觀文字 ≥ 4.5:1、增加對比 ≥ 7:1(對實際表面,`AccessibleColorsTests`)。
+    static let accent = ContrastPalette(
+        light: BrandColor.light, dark: BrandColor.dark,
+        lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
+
+    /// 主色填色上的字與符號(ADR-0011):淺色白字(5.25:1)、深色黑字(6.87:1);增加對比 8.36:1、15.16:1。
     static let onAccent = ContrastPalette(
-        light: ThemeColor(red: 0x00, green: 0x00, blue: 0x00),
+        light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
         dark: ThemeColor(red: 0x00, green: 0x00, blue: 0x00),
-        lightHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00),
+        lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
         darkHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00)
     )
-
-    /// 承載文字的主色(連結以外的主色字、狀態字):由 `BrandColor` 依外觀混黑(淺色)或混白(深色)推出,
-    /// 達到 4.5:1(增加對比 7:1;`AccessibleColorsTests`)。圖形與填色直接用 `BrandColor`。
-    static let brandText = ContrastPalette(
-        light: BrandColor.theme.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.14),
-        dark: BrandColor.theme.mixed(with: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), amount: 0.36),
-        lightHighContrast: BrandColor.theme.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.40),
-        darkHighContrast: BrandColor.theme.mixed(with: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), amount: 0.76)
-    )
-
-    /// 主色固定一個值(不分外觀):用在圖形與填色。
-    static let brandFixed = ContrastPalette(
-        light: BrandColor.theme, dark: BrandColor.theme, lightHighContrast: BrandColor.theme, darkHighContrast: BrandColor.theme)
 }
 
 extension AccessibleColors {
@@ -191,7 +184,7 @@ extension AccessibleColors {
         }
     }
 
-    static let planUsageAmple = brandFixed
+    static let planUsageAmple = accent
 
     /// 用量條與用量環的軌道:系統 `tertiarySystemFill`(rgba 118,118,128,淺色 α.12、深色 α.24),不手刻顏色(#646)。
     static var usageTrack: Color {
@@ -221,13 +214,13 @@ extension AccessibleColors {
 extension AccessibleColors {
     /// 數據用量長條圖的兩階綠(#354、#649):行動網路 = 主色(翡翠綠),Wi-Fi = 主色同色相的另一階
     /// (淺色較淺、深色較暗,各自對頁面 ≥ 3:1,與行動網路亮度差 ≥ 1.5:1);圖例與數值另有文字。
-    static let dataUsageCellular = brandFixed
+    static let dataUsageCellular = accent
 
     static let dataUsageWifi = ContrastPalette(
-        light: BrandColor.theme.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.25),
-        dark: BrandColor.theme.mixed(with: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), amount: 0.28),
-        lightHighContrast: BrandColor.theme.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.45),
-        darkHighContrast: BrandColor.theme.mixed(with: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), amount: 0.45)
+        light: accent.light.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.25),
+        dark: accent.dark.mixed(with: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), amount: 0.55),
+        lightHighContrast: accent.lightHighContrast.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.34),
+        darkHighContrast: accent.darkHighContrast.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.30)
     )
 }
 
@@ -245,7 +238,7 @@ extension AccessibleColors {
 extension AccessibleColors {
     /// 聊天列「工作中」狀態文字(iPad 稽核 `testAccessibilityAuditTwoColumns` 量到:主色在被選取的列〔底色是主色調〕上對比不足):
     /// 比主色深一階(淺色)／亮一階(深色),選取底色上也 ≥ 4.5:1。
-    static let statusWorking = brandText
+    static let statusWorking = accent
 }
 
 extension ShapeStyle where Self == Color {
