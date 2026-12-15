@@ -714,13 +714,13 @@ struct AddHostGuideView: View {
                                     .font(.footnote)
                                     .foregroundStyle(.secondaryText)
                                     .accessibilityAddTraits(.isHeader)
+                                    .accessibilityIdentifier("guide.notifications.kinds")
                                 PushKindToggles(push: push)
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
-                            .accessibilityIdentifier("guide.notifications.kinds")
                         }
                     }
                 }
