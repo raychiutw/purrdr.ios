@@ -73,7 +73,7 @@ struct PushHostProfileSyncTests {
 
     @Test("後台已經有一樣的名稱與圖示:啟動不重送")
     func launchSkipsWhatBackendHas() async {
-        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#258b69"}"##)
+        backendHas(name: "Studio Mac", icon: ##"{"symbol":"desktopcomputer","color":"#217a5c"}"##)
         let service = service()
         service.updateHostProfiles(["studio": Self.studio])
 
