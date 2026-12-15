@@ -225,14 +225,15 @@ public enum AgentCatalog {
         case .claude:
             AgentPresentation(displayName: "Claude Code", symbolName: "sparkle", avatar: AgentAvatar(letter: "C", normal: color(0x8A, 0x5A, 0x48), highContrast: color(0x6D, 0x47, 0x39)))
         case .codex:
-            AgentPresentation(displayName: "Codex", symbolName: "chevron.left.forwardslash.chevron.right", avatar: AgentAvatar(letter: "X", normal: color(0x55, 0x56, 0x5C), highContrast: color(0x4F, 0x50, 0x56)))
+            AgentPresentation(displayName: "Codex", symbolName: "chevron.left.forwardslash.chevron.right", avatar: AgentAvatar(letter: "X", normal: color(0x6B, 0x62, 0x58), highContrast: color(0x55, 0x4E, 0x46)))
         case .gemini:
             AgentPresentation(displayName: "Gemini", symbolName: "star", avatar: AgentAvatar(letter: "G", normal: color(0x4A, 0x5F, 0x86), highContrast: color(0x3E, 0x50, 0x71)))
         case .opencode:
             AgentPresentation(displayName: "opencode", symbolName: "curlybraces", avatar: AgentAvatar(letter: "O", normal: color(0x8A, 0x4F, 0x66), highContrast: color(0x6D, 0x3A, 0x4F)))
         case .copilot:
             AgentPresentation(displayName: "GitHub Copilot", symbolName: "airplane", avatar: AgentAvatar(letter: "P", normal: color(0x6A, 0x58, 0x84), highContrast: color(0x58, 0x49, 0x6E)))
-        case .agy: AgentPresentation(displayName: "Antigravity", symbolName: "arrow.up.forward.circle")
+        case .agy:
+            AgentPresentation(displayName: "Antigravity", symbolName: "arrow.up.forward.circle", avatar: AgentAvatar(letter: "A", normal: color(0x4A, 0x5F, 0x86), highContrast: color(0x3E, 0x50, 0x71)))
         case .cline: AgentPresentation(displayName: "Cline", symbolName: "line.diagonal")
         case .amp: AgentPresentation(displayName: "Amp", symbolName: "waveform")
         case .droid: AgentPresentation(displayName: "Droid", symbolName: "cpu")

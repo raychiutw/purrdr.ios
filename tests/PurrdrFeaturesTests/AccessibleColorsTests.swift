@@ -186,16 +186,17 @@ struct SpacesColorsTests {
 
     @Test("Agent 種類頭像：已知種類各有字母，其他種類用顯示名的首字母")
     func avatarLetters() {
-        let kinds: [AgentID] = [.claude, .codex, .gemini, .opencode, .copilot, .kimi]
+        let kinds: [AgentID] = [.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy]
         let letters = kinds.map { AgentKindAvatarStyle(kind: $0).letter }
-        #expect(letters == ["C", "X", "G", "O", "P", "K"])
+        #expect(letters == ["C", "X", "G", "O", "P", "K", "A"])
     }
 
     @Test("Agent 種類頭像底色是低飽和多色(#242 方案 B),深淺色共用、高對比更深")
     func avatarColorsAreMutedPalette() {
         let expected: [(AgentID, String, String)] = [
-            (.claude, "#8A5A48", "#6D4739"), (.codex, "#55565C", "#4F5056"), (.gemini, "#4A5F86", "#3E5071"),
+            (.claude, "#8A5A48", "#6D4739"), (.codex, "#6B6258", "#554E46"), (.gemini, "#4A5F86", "#3E5071"),
             (.opencode, "#8A4F66", "#6D3A4F"), (.copilot, "#6A5884", "#58496E"), (.kimi, "#5A5A5F", "#505055"),
+            (.agy, "#4A5F86", "#3E5071"),
         ]
         for (kind, normal, highContrast) in expected {
             let palette = AgentKindAvatarStyle(kind: kind).palette
@@ -208,10 +209,18 @@ struct SpacesColorsTests {
         }
     }
 
+    @Test("終端機頭像是深石墨")
+    func terminalAvatarColor() {
+        let palette = AgentKindAvatarStyle.terminalPalette
+        #expect(palette.light == ThemeColor(hex: "#46484E"))
+        #expect(palette.dark == ThemeColor(hex: "#46484E"))
+        #expect(palette.lightHighContrast == ThemeColor(hex: "#383A3F"))
+        #expect(palette.darkHighContrast == ThemeColor(hex: "#383A3F"))
+    }
+
     @Test("Agent 種類頭像的白色字母：底色深淺色 ≥ 4.5:1,高對比 ≥ 7:1")
     func avatarContrast() {
-        for kind in [AgentID.claude, .codex, .gemini, .opencode, .copilot, .kimi] {
-            let palette = AgentKindAvatarStyle(kind: kind).palette
+        for (kind, palette) in ([AgentID.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy].map { ($0, AgentKindAvatarStyle(kind: $0).palette) } + [(AgentID.other("shell"), AgentKindAvatarStyle.terminalPalette)]) {
             for (name, color, minimum) in [
                 ("淺色", palette.light, 4.5), ("深色", palette.dark, 4.5),
                 ("淺色高對比", palette.lightHighContrast, 7.0), ("深色高對比", palette.darkHighContrast, 7.0),

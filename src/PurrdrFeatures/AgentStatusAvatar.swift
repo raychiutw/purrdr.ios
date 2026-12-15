@@ -82,12 +82,12 @@ struct AvatarStatusDotView: View {
     }
 }
 
-/// 只有終端機的 Tab:中性底色的終端機符號，大小與 Agent 種類頭像相同。
+/// 只有終端機的 Tab:深石墨底色的終端機符號，大小與 Agent 種類頭像相同。
 private struct TerminalAvatar: View {
     @ScaledMetric(relativeTo: .subheadline) private var symbolSize: CGFloat = 18
 
     var body: some View {
-        AvatarBox(fill: AgentKindAvatarStyle(kind: .other("")).palette.color, size: .row)
+        AvatarBox(fill: AgentKindAvatarStyle.terminalPalette.color, size: .row)
             .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
             .overlay {
                 Image(symbolName: TerminalSymbol.name)
