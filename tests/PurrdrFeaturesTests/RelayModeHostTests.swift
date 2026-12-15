@@ -9,7 +9,7 @@ import Testing
 @testable import PurrdrFeatures
 
 @MainActor
-@Suite("中繼模式主機的判斷")
+@Suite("中繼模式主機的判斷(任一組連線是中繼)")
 struct RelayModeHostTests {
     static let relayConnection = HostConfiguration.Connection.relay(
         RelayAddress(keyHash: String(repeating: "a", count: 64), hostPublicKey: String(repeating: "b", count: 64))!)
@@ -28,15 +28,21 @@ struct RelayModeHostTests {
         return model
     }
 
-    @Test("目前使用的是中繼連線才算中繼模式主機")
+    @Test("目前使用的是中繼連線算中繼模式主機")
     func currentRelayConnectionCounts() {
         let host = HostConfiguration(name: "Studio", connection: Self.relayConnection)
         #expect(makeModel(host).usesRelayMode(host.id))
     }
 
-    @Test("有中繼連線方式但目前用別組:不算中繼模式主機,也不讀用量")
-    func relayAsAlternateDoesNotCount() {
+    @Test("只有備援連線是中繼也算中繼模式主機")
+    func relayAsAlternateCounts() {
         let host = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(Self.relayConnection)
+        #expect(makeModel(host).usesRelayMode(host.id))
+    }
+
+    @Test("沒有任何中繼連線:不算")
+    func noRelayDoesNotCount() {
+        let host = HostConfiguration(name: "Studio", connection: Self.sshConnection)
         let model = makeModel(host)
         #expect(!model.usesRelayMode(host.id))
         #expect(model.relayUsageSources().isEmpty)
