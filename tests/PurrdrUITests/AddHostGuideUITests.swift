@@ -367,7 +367,7 @@ final class AddHostGuideUITests: XCTestCase {
                 install.tap()
                 XCTAssertTrue(app.element("guide.notifications.kinds").waitUntilExists(timeout: 10), "開啟後沒有通知種類")
                 let needsYou = app.switches.matching(NSPredicate(format: "identifier ENDSWITH '.kind.blocked'")).firstMatch
-                XCTAssertTrue(needsYou.waitUntilExists(timeout: 5), "沒有「需要你」種類")
+                XCTAssertTrue(needsYou.waitUntilExists(timeout: 5), "沒有「需要你」種類\n\(app.debugDescription)")
                 XCTAssertEqual(needsYou.value as? String, "1", "「需要你」預設應開啟")
             }
             app.terminate()
