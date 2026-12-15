@@ -1574,11 +1574,14 @@ public final class HostsModel {
         }
     }
 
-    /// 讀一次各中繼主機的用量並記進每日統計(回前景時);連不上的略過、不補零。
-    func recordRelayUsage(only hostID: UUID? = nil) async {
+    /// 讀一次各中繼主機的用量並記進每日統計(回前景時);連不上的略過、不補零。回傳是否有主機讀成功卻沒帶用量欄位(舊版主機服務)。
+    @discardableResult
+    func recordRelayUsage(only hostID: UUID? = nil) async -> Bool {
         let sources = relayUsageSources(only: hostID)
-        guard !sources.isEmpty else { return }
-        await RelayUsageModel(sources: { sources }, log: relayUsageLog).load()
+        guard !sources.isEmpty else { return false }
+        let model = RelayUsageModel(sources: { sources }, log: relayUsageLog)
+        await model.load()
+        return sources.contains { model.statusReportedNoUsage(for: $0.hostID) }
     }
 
     // MARK: - 內部
