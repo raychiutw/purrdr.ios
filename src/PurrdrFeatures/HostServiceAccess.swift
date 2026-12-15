@@ -402,6 +402,13 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     }
 }
 
+extension UITestingHostServiceConnection: HostRelayStatusReading {
+    func relayStatus() async throws -> HostRelayStatus {
+        HostRelayStatus(
+            connectedApps: 1, usage: RelayUsage(date: RelayUsage.utcDateString(for: Date()), messagesReceived: 1_200, messagesSent: 800))
+    }
+}
+
 /// UI 測試的資料夾上傳:與主機服務一樣,唯讀權杖被拒;其餘交給底層連線(Demo 的主機服務)。
 extension UITestingHostServiceConnection: FolderUploading {
     func uploadToFolder(_ upload: FolderUpload, payload: Data) async throws -> FolderUploadOutcome {
