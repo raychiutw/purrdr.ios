@@ -23,6 +23,7 @@ struct DiscardChangesGuard: ViewModifier {
                 if hasChanges {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Back", systemImage: "chevron.backward") { confirming = true }
+                            .iconMonochrome()
                             .accessibilityIdentifier("discardGuard.back")
                             // 確認對話框掛在觸發的返回鈕上,錨定在鈕(#625)。
                             .confirmationDialog(title, isPresented: $confirming, titleVisibility: .visible) {

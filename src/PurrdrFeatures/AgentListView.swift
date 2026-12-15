@@ -459,8 +459,8 @@ struct ConversationScreen: View {
                 if terminal == nil {
                     ToolbarItemGroup(placement: .primaryAction) {
                         usageRing
-                        terminalButton
-                        moreMenu
+                        terminalButton.iconMonochrome()
+                        moreMenu.iconMonochrome()
                     }
                 }
             }

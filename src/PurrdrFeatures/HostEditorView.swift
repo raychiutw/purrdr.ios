@@ -195,6 +195,7 @@ struct HostEditorView: View {
                 }
             }
             .pickerStyle(.inline)
+            .iconMonochrome()
             .labelsHidden()
         } header: {
             Text("Connection")
@@ -338,6 +339,7 @@ struct HostEditorView: View {
             }
             // 選項攤開成勾選列(#313,原型 agent-observer 第 2 版 A)。
             .pickerStyle(.inline)
+            .iconMonochrome()
             .labelsHidden()
             .accessibilityIdentifier("hostEditor.signIn")
             switch model.authentication {
@@ -469,7 +471,7 @@ struct HostEditorView: View {
                     .foregroundStyle(.secondaryText)
             }
         } icon: {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) // iconColor:exempt 成功打勾
         }
         .accessibilityIdentifier("hostEditor.result")
     }

@@ -100,6 +100,7 @@ struct ImageViewer: View {
                         ShareLink(item: file) {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
+                        .iconMonochrome()
                         .accessibilityIdentifier("imageViewer.share")
                     }
                 }

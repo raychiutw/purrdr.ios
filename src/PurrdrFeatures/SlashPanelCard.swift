@@ -84,6 +84,7 @@ struct SlashPanelContent: View {
             }
         }
         .pickerStyle(.inline)
+        .iconMonochrome()
         .labelsHidden()
         .disabled(!panel.options.contains(where: \.isCursor))
         .accessibilityIdentifier("panel.options")
@@ -102,6 +103,7 @@ struct SlashPanelContent: View {
             }
         }
         .pickerStyle(.inline)
+        .iconMonochrome()
         .labelsHidden()
         .disabled(slider.current == nil)
         .accessibilityIdentifier("panel.levels")

@@ -32,6 +32,7 @@ struct ConversationPanelView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Refresh", systemImage: "arrow.clockwise") { refresh() }
+                        .iconMonochrome()
                         .disabled(isRefreshing || usageSection == nil)
                         .accessibilityIdentifier("panel.refresh")
                 }
