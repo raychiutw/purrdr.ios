@@ -28,7 +28,7 @@ struct FolderBrowserFilesTests {
         let directory = cacheDirectory ?? FileManager.default.temporaryDirectory.appending(path: "purrdr-browse-\(UUID().uuidString)")
         return FolderBrowserModel(
             listing: HostFilesFolderListing(files: files), folders: HostFolders(transport: FolderBrowserModelTests.Uploader()),
-            hostName: "Studio Mac", files: files, downloader: HostFilesDownloader(files: files, directory: directory))
+            hostName: "Studio Mac", files: files, downloader: HostFileManagementDownloader(files: files, directory: directory))
     }
 
     static func names(_ model: FolderBrowserModel) -> [String] { model.visibleEntries.map(\.name) }

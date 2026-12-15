@@ -73,7 +73,7 @@ public final class FolderBrowserModel {
     /// 主機檔案管理(`files.roots`;沒有主機服務時是 `nil`,不顯示允許的根目錄)。
     private let files: (any HostFileManaging)?
     /// QuickLook 預覽用的下載(`files.download`);沒有時檔案列不能預覽。
-    private let downloader: HostFilesDownloader?
+    private let downloader: HostFileManagementDownloader?
     private var previewTask: Task<Void, Never>?
     /// 寫入類動作(#1141):刪除、重新命名、新增資料夾、移動、複製與多選批次;沒有主機服務連線時是 `nil`。
     private let fileOperationsBackend: (any HostFileOperating)?
@@ -92,7 +92,7 @@ public final class FolderBrowserModel {
     public init(
         listing: any HostFolderListing, folders: HostFolders, hostName: String,
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
-        files: (any HostFileManaging)? = nil, downloader: HostFilesDownloader? = nil,
+        files: (any HostFileManaging)? = nil, downloader: HostFileManagementDownloader? = nil,
         operations: (any HostFileOperating)? = nil, isReadOnly: @escaping @MainActor () -> Bool = { false },
         transferSetup: FileTransferSetup = FileTransferSetup()
     ) {

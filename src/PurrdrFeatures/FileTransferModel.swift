@@ -7,13 +7,13 @@ import PurrdrCore
 ///
 /// 大小規則在核心的 `HostFileTransferPolicy`(直連 200 MiB;中繼超過 10 MiB 先確認、超過 50 MiB 不給傳),這裡只負責流程:
 /// 判斷 → (需要時等使用者確認)→ 傳輸 → 進度與取消。同一時間只做一件事。
-/// 上傳沿用 `folder.upload.*`(同名自動改名、永不覆寫);下載是 `files.download` 分塊寫進快取(`HostFilesDownloader`,取消或失敗不留暫存檔)。
+/// 上傳沿用 `folder.upload.*`(同名自動改名、永不覆寫);下載是 `files.download` 分塊寫進快取(`HostFileManagementDownloader`,取消或失敗不留暫存檔)。
 /// 檔案頁建立傳輸 model 要的設定(連線方式決定走直連還是中繼規則、下載器)。
 public struct FileTransferSetup: Sendable {
-    public var downloader: HostFilesDownloader?
+    public var downloader: HostFileManagementDownloader?
     public var route: HostFileTransferPolicy.Route
 
-    public init(downloader: HostFilesDownloader? = nil, route: HostFileTransferPolicy.Route = .direct) {
+    public init(downloader: HostFileManagementDownloader? = nil, route: HostFileTransferPolicy.Route = .direct) {
         self.downloader = downloader
         self.route = route
     }
@@ -50,7 +50,7 @@ public final class FileTransferModel {
     public var shareFile: URL?
 
     private let folders: HostFolders
-    private let downloader: HostFilesDownloader?
+    private let downloader: HostFileManagementDownloader?
     private let route: HostFileTransferPolicy.Route
     private let hostMaximum: @MainActor () -> Int?
     private let reportError: @MainActor (DisplayedError) -> Void
@@ -68,7 +68,7 @@ public final class FileTransferModel {
     ///   - didUpload: 上傳完成後(檔案頁重新整理清單)。
     ///   - addFolderCommand: 主機拒絕這個資料夾(不在允許的資料夾內)時,要顯示的「加入資料夾」指令範例(`files.roots` 的 `add_command_example`);拿不到就只說明不能存。
     public init(
-        folders: HostFolders, downloader: HostFilesDownloader?, route: HostFileTransferPolicy.Route,
+        folders: HostFolders, downloader: HostFileManagementDownloader?, route: HostFileTransferPolicy.Route,
         hostMaximum: @escaping @MainActor () -> Int? = { nil },
         reportError: @escaping @MainActor (DisplayedError) -> Void, reportRenamed: @escaping @MainActor (String) -> Void,
         didUpload: @escaping @MainActor () async -> Void,
