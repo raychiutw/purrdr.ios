@@ -1,7 +1,6 @@
 import PurrdrCore
 import SwiftUI
 
-/// 主機詳細頁的「中繼用量」列(purrdr.ios#1355):今天的估算與近 7 天概況,展開看 30 天明細;沒讀到的日子寫「No data」,不當成 0。
 struct HostRelayUsageRow: View {
     let hostID: UUID
     let hosts: HostsModel

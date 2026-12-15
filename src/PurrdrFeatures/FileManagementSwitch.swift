@@ -16,7 +16,6 @@ public protocol FileManagementSettingsStoring: Sendable {
 }
 
 extension FileManagementSettingsStoring {
-    /// 合併主機時沿用被併入主機的紀錄:留下的主機自己有任何紀錄就以它為準,完全沒有才沿用被併入的(不清掉被併入的,那份由刪除主機時 `forget`)。
     public func merge(from retiredKey: String, into keptKey: String) {
         guard !(isOn(hostKey: keptKey) || hasConsent(hostKey: keptKey) || isDeferred(hostKey: keptKey)) else { return }
         if hasConsent(hostKey: retiredKey) { recordConsent(hostKey: keptKey) }

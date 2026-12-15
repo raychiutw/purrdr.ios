@@ -118,7 +118,6 @@ public final class RelayUsageModel {
     /// 這台主機今日的用量;舊版主機沒有用量欄位或讀不到時是 `nil`。
     public func usage(for hostID: UUID) -> HostUsage? { hostUsages[hostID] }
 
-    /// 最近一次讀取成功、但主機沒帶用量欄位(舊版主機服務)。
     public func statusReportedNoUsage(for hostID: UUID) -> Bool { noUsageHosts.contains(hostID) }
 
     /// 讀每台主機的 `relay.status` 並重新加總;讀不到的主機略過。
@@ -173,7 +172,6 @@ public final class RelayUsageModel {
     }
 }
 
-/// 主機詳細頁「中繼用量」列的內容:今天的估算、近 7 天概況與 30 天明細(`history` 今天在前,沒讀到的日子 `usage` 為 `nil`)。
 public struct RelayUsageSummary: Equatable, Sendable {
     public var history: [RelayUsageModel.DayUsage]
 
@@ -184,13 +182,10 @@ public struct RelayUsageSummary: Equatable, Sendable {
         history = RelayUsageLog.recentDates(now: now).map { RelayUsageModel.DayUsage(date: $0, usage: byDate[$0]) }
     }
 
-    /// 還沒有任何一天的讀取。
     public var isEmpty: Bool { history.allSatisfy { $0.usage == nil } }
 
-    /// 今天的估算訊息數;今天還沒讀到是 `nil`(不是 0)。
     public var todayEstimate: Int? { history.first?.usage?.estimatedInboundMessages }
 
-    /// 近 7 天(含今天)有讀到的日子。
     public var recentDaysWithData: [RelayUsageModel.DayUsage] { history.prefix(Self.recentDays).filter { $0.usage != nil } }
 
     public struct Bar: Equatable, Identifiable, Sendable {
@@ -199,28 +194,22 @@ public struct RelayUsageSummary: Equatable, Sendable {
         public var id: String { date }
     }
 
-    /// 近 7 天的長條資料,最舊在前、今天在最後;沒讀到的日子 `estimate` 為 `nil`。
     public var recentBars: [Bar] {
         history.prefix(Self.recentDays).reversed().map { Bar(date: $0.date, estimate: $0.usage?.estimatedInboundMessages) }
     }
 
-    /// 近 7 天有讀到的日子的每日平均估算(四捨五入);沒有任何一天有資料時是 `nil`。
     public var recentDailyAverage: Int? {
         let days = recentDaysWithData
         guard let total = recentEstimate else { return nil }
         return Int((Double(total) / Double(days.count)).rounded())
     }
 
-    /// 近 7 天已讀到的估算加總;沒有任何一天有資料時是 `nil`。
     public var recentEstimate: Int? {
         let days = recentDaysWithData
         return days.isEmpty ? nil : days.reduce(0) { $0 + ($1.usage?.estimatedInboundMessages ?? 0) }
     }
 }
 
-/// 主機詳細頁「中繼用量」列何時顯示。協定沒有專屬的用量能力旗標(`welcome.features` 只有 `relay_mode`),
-/// 舊版主機服務的 `relay.status` 不帶 `usage_date`,所以只有「讀取成功但沒帶用量,而且這支手機沒有這台主機的歷史」才隱藏;
-/// 讀不到(連不上)不隱藏,因為不知道它支不支援。
 public enum RelayUsageRowVisibility {
     public static func isShown(summary: RelayUsageSummary, statusReportedNoUsage: Bool) -> Bool {
         !(statusReportedNoUsage && summary.isEmpty)

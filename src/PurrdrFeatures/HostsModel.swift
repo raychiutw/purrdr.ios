@@ -1545,12 +1545,10 @@ public final class HostsModel {
         await recordRelayUsage()
     }
 
-    /// 這台主機目前用的是中繼模式(主機詳細頁的「中繼用量」列只在這時出現)。
     public func usesRelayMode(_ id: UUID) -> Bool {
         hosts.first { $0.id == id }?.connection.relay != nil
     }
 
-    /// 這台主機近 30 天的每日統計(只讀本機記錄,不連線)。
     public func relayUsageSummary(for id: UUID, now: Date = Date()) -> RelayUsageSummary {
         RelayUsageSummary(days: relayUsageLog.days(for: id.uuidString), now: now)
     }
@@ -1566,7 +1564,7 @@ public final class HostsModel {
         }
     }
 
-    /// 讀一次各中繼主機的用量並記進每日統計(回前景時);連不上的略過、不補零。回傳是否有主機讀成功卻沒帶用量欄位(舊版主機服務)。
+    /// 讀一次各中繼主機的用量並記進每日統計(回前景時);連不上的略過、不補零。
     @discardableResult
     func recordRelayUsage(only hostID: UUID? = nil) async -> Bool {
         let sources = relayUsageSources(only: hostID)

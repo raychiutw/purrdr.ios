@@ -653,7 +653,7 @@ final class DailySmokeUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost, .seedDataUsage])
         step("主機 tab 總頁:狀態、用量區、這台主機的入口(#392)") {
             // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):在設定明確點 Studio Mac(不改選取中主機)。
-            // 主機清單列只留線上狀態(#1354):連線方式移到詳細頁的連線方式列。
+            // 主機清單列顯示目前連線方式(#1270):圖示加文字,VoiceOver 念完整句子。
             app.openSettingsTab()
             let studioRow = app.settingsHostRow("Studio Mac")
             XCTAssertTrue(studioRow.waitUntilExists(timeout: 10))
@@ -661,7 +661,7 @@ final class DailySmokeUITests: XCTestCase {
             let buildBoxRow = app.settingsHostRow("Build Box")
             XCTAssertTrue(buildBoxRow.waitUntilExists(timeout: 10))
             XCTAssertFalse(buildBoxRow.label.contains("through"), "主機清單列不該再有連線方式:\(buildBoxRow.label)")
-            // Build Box(`-seedUnreachableHost`)一律連不上:詳細頁的連線方式列要寫明哪種連線方式連不上(規則由 `ConnectionBadgeTests` 守)。
+            // Build Box(`-seedUnreachableHost`)一律連不上:清單列要寫明哪種連線方式連不上(圖示是警告、對 VoiceOver 隱藏,規則由 `ConnectionBadgeTests` 守)。
             app.openHostDetail("Build Box")
             let buildBoxConnection = app.element("hosts.connection.current")
             XCTAssertTrue(buildBoxConnection.waitForLabel(containing: "Couldn’t connect through Tailscale (SSH)", timeout: 30), "Build Box 詳細頁沒有寫明連不上的連線方式:\(buildBoxConnection.label)")
