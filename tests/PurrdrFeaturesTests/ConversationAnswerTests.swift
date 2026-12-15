@@ -187,6 +187,36 @@ struct ConversationAnswerTests {
         #expect(await Self.keyRequests(setup) == [Self.keys(["down", "enter"])])
     }
 
+    @Test("repository 信任(blocked):Yes 送 down + enter,No 送 enter")
+    func worktreeTrustAnswers() async throws {
+        let setup = try Self.setup()
+        await Self.expectPoll(setup, screen: "claude-worktree-trust")
+        await setup.model.poll()
+        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
+
+        #expect(setup.model.prompt?.kind == .trust)
+        #expect(setup.model.agentStatus == .blocked)
+        let yes = try #require(setup.model.prompt?.options.first { $0.label == "Yes, trust this repository" })
+
+        await setup.model.answer(.option(yes))
+
+        #expect(await Self.keyRequests(setup) == [Self.keys(["down", "enter"])])
+        #expect(setup.model.answerInFlight == .option(yes))
+    }
+
+    @Test("repository 信任:選「No, don't use it」只送 enter")
+    func worktreeTrustDecline() async throws {
+        let setup = try Self.setup()
+        await Self.expectPoll(setup, screen: "claude-worktree-trust")
+        await setup.model.poll()
+        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
+        let no = try #require(setup.model.prompt?.options.first { $0.label == "No, don't use it" })
+
+        await setup.model.answer(.option(no))
+
+        #expect(await Self.keyRequests(setup) == [Self.keys(["enter"])])
+    }
+
     @Test("編號 10 以上：顯示但不能作答，不送任何按鍵")
     func optionAboveNineIsDisabled() async throws {
         let setup = try Self.setup()

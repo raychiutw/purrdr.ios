@@ -134,6 +134,26 @@ struct BlockedPromptParserTests {
         #expect(prompt.question == "Trust /Users/demo/weather-app? Claude Code will be able to read, edit, and run files there.")
     }
 
+    @Test("Claude 的 repository 信任(EnterWorktree 之後):游標起在「No, don't use it」,Yes 是 down + enter;說明文字與「enter to confirm」不被當成提問")
+    func claudeWorktreeTrust() throws {
+        let prompt = try Self.parse("claude-worktree-trust")
+
+        #expect(prompt.kind == .trust)
+        #expect(!prompt.isQuestionShaped)
+        #expect(Self.labels(prompt) == ["No, don't use it", "Yes, trust this repository"])
+        #expect(prompt.options.map(\.isCursor) == [true, false])
+        #expect(prompt.options.map(\.number) == [nil, nil])
+        #expect(AnswerKeys.keys(for: .option(prompt.options[0]), agentKind: "claude") == ["enter"])
+        #expect(AnswerKeys.keys(for: .option(prompt.options[1]), agentKind: "claude") == ["down", "enter"])
+        #expect(prompt.question == "Trust /Users/demo/Projects/trip-planner.flutter? Claude Code will be able to read, edit, and run files there.")
+    }
+
+    @Test("少了 Yes 選項就不是 repository 信任,也不退回通用卡")
+    func worktreeTrustNeedsBothOptions() {
+        let screen = "Claude Code wants to use a worktree of:\n\n/Users/demo/x\n\n❯ No, don't use it\n\nenter to confirm · esc to cancel\n"
+        #expect(BlockedPromptParser.parse(screen: screen, agentKind: "claude") == nil)
+    }
+
     @Test("Antigravity 資料夾信任：游標在 Yes;折行的資料夾接回一條路徑(不加空白)")
     func antigravityTrust() throws {
         let prompt = try Self.parse("agy-trust", kind: "agy")
