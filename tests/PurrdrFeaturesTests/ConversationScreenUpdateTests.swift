@@ -45,14 +45,14 @@ struct ConversationScreenUpdateTests {
 
     static let updateMessage = HostErrorText.hostServiceMessage(.hostServiceUpdateRequired(.paneRead, installedVersion: "0.6.0"))
 
-    @Test("需要你但主機服務太舊：給通用鈕，並說明更新主機服務")
+    @Test("需要你但主機服務太舊：不顯示卡片，說明更新主機服務")
     func blockedOnOldHostService() async throws {
         let setup = try Self.setup()
         await setup.host.bridge.expect(Self.bridge, reply: ConversationModelTests.snapshot { $0["agent_status"] = "blocked" })
 
         await setup.model.poll()
 
-        #expect(setup.model.prompt?.kind == .unrecognized)
+        #expect(setup.model.prompt == nil)
         #expect(setup.model.screenUpdateRequiredMessage == Self.updateMessage)
     }
 
@@ -65,7 +65,7 @@ struct ConversationScreenUpdateTests {
 
         await setup.model.poll()
 
-        #expect(setup.model.prompt?.kind == .unrecognized)
+        #expect(setup.model.prompt == nil)
         #expect(setup.model.screenUpdateRequiredMessage == nil)
     }
 
