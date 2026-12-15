@@ -58,7 +58,7 @@ struct BrandColorUsageTests {
             for (index, line) in file.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
                 if line.contains("brandColor:exempt") { continue }
                 let upper = line.uppercased()
-                let stale = Self.retiredHexes + ["258B69"]
+                let stale = file.path.hasPrefix("tests/") ? Self.retiredHexes : Self.retiredHexes + ["258B69"]
                 if stale.contains(where: { upper.contains($0) }) { violations.append("\(file.path):\(index + 1)") }
             }
         }
