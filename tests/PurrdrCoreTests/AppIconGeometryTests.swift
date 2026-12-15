@@ -91,10 +91,10 @@ struct AppIconGeometryTests {
         #expect(assets.sorted() == ["1-paw.svg"], "資產 = \(assets)")
     }
 
-    @Test("貓掌只有一種綠色 #258B69,淺色與深色外觀相同(對比取兩種底色的折衷)")
+    @Test("貓掌只有一種綠色 #258B69,淺色與深色外觀相同(對比取兩種底色的折衷)") // brandColor:exempt 主畫面圖示的圖檔色值,與 app 內的主色一對不同
     func pawUsesOneGreenInLightAndDark() throws {
         let fill = try #require(try Self.svg("1-paw.svg").firstMatch(of: /<g fill="(#[0-9A-Fa-f]{6})"/)).1
-        #expect(fill.uppercased() == "#258B69")
+        #expect(fill.uppercased() == "#258B69") // brandColor:exempt 主畫面圖示的圖檔色值
         let data = try Data(contentsOf: Self.iconFolder.appending(path: "icon.json"))
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let layers = (root["groups"] as? [[String: Any]] ?? []).flatMap { $0["layers"] as? [[String: Any]] ?? [] }

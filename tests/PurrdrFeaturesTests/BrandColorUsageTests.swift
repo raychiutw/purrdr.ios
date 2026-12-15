@@ -7,13 +7,17 @@ import PurrdrCore
 /// 要換品牌色:改 `BrandColor.swift` 與 `AccentColor.colorset/Contents.json` 兩處,再改下面 `pinnedHex`(DESIGN.md「主色」段有步驟)。
 @Suite("品牌色單一來源")
 struct BrandColorUsageTests {
-    static let pinnedHex = "#258B69"
+    static let pinnedLight = "#217A5C"
+    static let pinnedDark = "#6DB19A"
+
+    /// 現行的一對(含增加對比):src 只能寫在 `BrandColor.swift` 與 Asset Catalog,其他地方取 `BrandColor`。
+    static let currentHexes = ["217A5C", "6DB19A", "175842", "C6E1D8"]
 
     private static let root = URL(filePath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
     /// 舊主色(翡翠綠四值與輸入元件深色值):不得再出現在原始碼。
-    static let retiredHexes = ["0B7A5C", "3CCF9E", "075C45", "5DE0B3", "15805F"]
+    static let retiredHexes = ["0B7A5C", "3CCF9E", "075C45", "5DE0B3", "15805F", "258B69", "51A287"]
 
     private static func textFiles(under folder: String, extensions: Set<String>) -> [(path: String, text: String)] {
         let base = root.appending(path: folder)
@@ -26,30 +30,22 @@ struct BrandColorUsageTests {
         return result
     }
 
-    @Test("共用常數就是定案的主色")
+    @Test("共用常數是定案的淺、深一對")
     func sharedConstantIsPinned() {
-        #expect(BrandColor.hex == Self.pinnedHex)
-        #expect(BrandColor.theme == ThemeColor(hex: Self.pinnedHex))
+        #expect(BrandColor.lightHex == Self.pinnedLight && BrandColor.light == ThemeColor(hex: Self.pinnedLight))
+        #expect(BrandColor.darkHex == Self.pinnedDark && BrandColor.dark == ThemeColor(hex: Self.pinnedDark))
     }
 
-    @Test("Asset Catalog 的 AccentColor 四個值等於 BrandColor 推導的一對(淺、深)加增加對比")
+    @Test("Asset Catalog 的 AccentColor 四個值等於 BrandColor(淺、深加各自的增加對比)")
     func accentColorAssetMatchesBrandColor() throws {
         let asset = try AccentColorTests.accentColorAsset()
-        #expect(asset.light == BrandColor.accentLight, "淺色 \(asset.light)")
-        #expect(asset.dark == BrandColor.accentDark, "深色 \(asset.dark)")
-        #expect(asset.lightHighContrast == BrandColor.accentLightHighContrast)
-        #expect(asset.darkHighContrast == BrandColor.accentDarkHighContrast)
+        #expect(asset.light == BrandColor.light, "淺色 \(asset.light)")
+        #expect(asset.dark == BrandColor.dark, "深色 \(asset.dark)")
+        #expect(asset.lightHighContrast == BrandColor.lightHighContrast)
+        #expect(asset.darkHighContrast == BrandColor.darkHighContrast)
     }
 
-    @Test("推導的一對由 BrandColor.theme 往黑、白混合而來,不是另存的色值")
-    func pairIsDerivedFromBase() {
-        let black = ThemeColor(red: 0, green: 0, blue: 0)
-        let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
-        #expect(BrandColor.accentLight == BrandColor.theme.mixed(with: black, amount: 0.12))
-        #expect(BrandColor.accentDark == BrandColor.theme.mixed(with: white, amount: 0.20))
-    }
-
-    @Test("原始碼沒有舊主色的色值;主色 hex 只出現在共用常數(例外在該行寫 // brandColor:exempt 原因)")
+    @Test("原始碼沒有舊主色的色值;舊主色(含已不用的固定 258B69)一律不得出現(例外在該行寫 // brandColor:exempt 原因)")
     func noHandWrittenBrandHex() {
         var violations: [String] = []
         let files = Self.textFiles(under: "src", extensions: ["swift", "json", "html", "js"]) + Self.textFiles(under: "tests", extensions: ["swift"])
@@ -59,7 +55,7 @@ struct BrandColorUsageTests {
             for (index, line) in file.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
                 if line.contains("brandColor:exempt") { continue }
                 let upper = line.uppercased()
-                let stale = file.path.hasPrefix("tests/") ? Self.retiredHexes : Self.retiredHexes + ["258B69"]
+                let stale = file.path.hasPrefix("src/") ? Self.retiredHexes + Self.currentHexes : Self.retiredHexes
                 if stale.contains(where: { upper.contains($0) }) { violations.append("\(file.path):\(index + 1)") }
             }
         }

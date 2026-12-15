@@ -1,16 +1,11 @@
 import Foundation
 
 public enum BrandColor {
-    public static let hex = "#258B69"
-    public static let theme = ThemeColor(red: 0x25, green: 0x8B, blue: 0x69)
+    public static let light = ThemeColor(red: 0x21, green: 0x7A, blue: 0x5C)
+    public static let dark = ThemeColor(red: 0x6D, green: 0xB1, blue: 0x9A)
+    public static let lightHighContrast = ThemeColor(red: 0x17, green: 0x58, blue: 0x42)
+    public static let darkHighContrast = ThemeColor(red: 0xC6, green: 0xE1, blue: 0xD8)
 
-    private static let black = ThemeColor(red: 0, green: 0, blue: 0)
-    private static let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
-
-    public static let accentLight = theme.mixed(with: black, amount: 0.12)
-    public static let accentDark = theme.mixed(with: white, amount: 0.20)
-    /// 承載小字、且要落在最亮的深色表面(`#3A3A3C` 選取列)上的深色值:混白 33%,對 `#3A3A3C` 4.54:1。
-    public static let accentTextDark = theme.mixed(with: white, amount: 0.33)
-    public static let accentLightHighContrast = theme.mixed(with: black, amount: 0.37)
-    public static let accentDarkHighContrast = theme.mixed(with: white, amount: 0.74)
+    public static let lightHex = "#217A5C"
+    public static let darkHex = "#6DB19A"
 }

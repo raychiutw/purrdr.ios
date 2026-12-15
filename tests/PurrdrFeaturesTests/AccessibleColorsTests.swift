@@ -131,10 +131,10 @@ struct AccentColorTests {
     @Test("AccentColor 四個值等於 BrandColor 推導的一對加增加對比")
     func accentColorIsDerivedFromBrandColor() throws {
         let accent = try Self.accentColorAsset()
-        #expect(accent.light == BrandColor.accentLight)
-        #expect(accent.dark == BrandColor.accentDark)
-        #expect(accent.lightHighContrast == BrandColor.accentLightHighContrast)
-        #expect(accent.darkHighContrast == BrandColor.accentDarkHighContrast)
+        #expect(accent.light == BrandColor.light)
+        #expect(accent.dark == BrandColor.dark)
+        #expect(accent.lightHighContrast == BrandColor.lightHighContrast)
+        #expect(accent.darkHighContrast == BrandColor.darkHighContrast)
     }
 
     @Test("主色文字:淺色對白、#F2F2F7、#EFEFF0 與深色對黑、#1C1C1E、#2C2C2E 都 ≥ 4.5:1;增加對比 ≥ 7:1")
@@ -142,6 +142,8 @@ struct AccentColorTests {
         let accent = AccessibleColors.accent
         for background in Self.lightSurfaces { #expect(accent.light.contrastRatio(with: background) >= 4.5, "淺色 對 \(background)") }
         for background in Self.darkSurfaces { #expect(accent.dark.contrastRatio(with: background) >= 4.5, "深色 對 \(background)") }
+        let selectedRow = ThemeColor(red: 0x3A, green: 0x3A, blue: 0x3C)
+        #expect(accent.dark.contrastRatio(with: selectedRow) >= 4.5, "深色 對選取列 \(selectedRow)")
         for background in AccessibleColorsTests.lightHighContrastBackgrounds {
             #expect(accent.lightHighContrast.contrastRatio(with: background) >= 7, "淺色高對比 對 \(background)")
         }
@@ -160,11 +162,6 @@ struct AccentColorTests {
         #expect(onAccent.dark.contrastRatio(with: accent.dark) >= 4.5)
         #expect(onAccent.lightHighContrast.contrastRatio(with: accent.lightHighContrast) >= 7)
         #expect(onAccent.darkHighContrast.contrastRatio(with: accent.darkHighContrast) >= 7)
-    }
-
-    @Test("固定品牌綠 #258B69 只給不隨模式變的填色(App 圖示、頭像):白字 4.22:1 不達標,所以不拿它承載文字")
-    func fixedBrandColorIsNotUsedForText() {
-        #expect(Self.white.contrastRatio(with: BrandColor.theme) < 4.5)
     }
 }
 
