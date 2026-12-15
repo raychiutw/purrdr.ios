@@ -268,7 +268,7 @@ final class AddHostGuideUITests: XCTestCase {
             usage.buttons.firstMatch.tap()
             let todayRow = app.staticTexts.containing(todayLabel).firstMatch
             XCTAssertTrue(todayRow.waitUntilExists(timeout: 5), "展開後沒有今天的每日列\n\(app.debugDescription)")
-            XCTAssertTrue(app.element("hosts.relayUsage.caveat").exists, "展開後沒有估算說明")
+            XCTAssertTrue(app.staticTexts["Numbers are estimates from what this device read from the host."].exists, "展開後沒有估算說明")
 
             app.openSettingsTab()
             let relayServices = app.buttons["settings.nav.relayServices"].firstMatch
