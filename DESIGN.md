@@ -26,9 +26,9 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 | 用途 | 色碼 | 說明 |
 |---|---|---|
-| 主色(`BrandColor` 加 Asset Catalog `AccentColor`;唯一來源) | 固定 `#258B69`,淺色、深色、增加對比都是同一個值 | tint、連結、勾選、選取態、圖形與填色(主要按鈕、送出鍵、用量條)。對白底 4.22:1、`#F2F2F7` 3.78:1、`#EFEFF0` 3.67:1;對黑底 4.98:1、`#1C1C1E` 4.03:1、`#2C2C2E` 3.30:1。**單一來源與更換步驟**:色值只寫在 `src/PurrdrCore/BrandColor.swift`(可攜常數,只有 hex 與 sRGB 分量)與 `AccentColor.colorset/Contents.json`(Asset 只能寫字面值);SwiftUI `Color`、`selectionTint`、`AccessibleColors` 的主色 token、推播主機圖示顏色(`PushHostIconColor.accent`)、Demo 的 HTML 都取自 `BrandColor`。換品牌色:改這兩處、改 `BrandColorUsageTests.pinnedHex`,再跑 `swift test`(`BrandColorUsageTests` 比對 Asset 與常數、掃描原始碼不得手寫主色 hex;舊值 0B7A5C、3CCF9E、075C45、5DE0B3、15805F 完全不得出現,例外在該行寫 `// brandColor:exempt <原因>`) |
-| 承載文字的主色 `brandText` | 由主色推出:淺色混黑 14%(`#217A5C` 等級)、深色混白 36%;增加對比淺色混黑 40%、深色混白 76% | 工作中狀態字、文字按鈕、建議卡「填入」字。一般 ≥ 4.5:1、增加對比 ≥ 7:1(`AccessibleColorsTests`) |
-| 主色上的字 `onAccent` | 一律黑 | 主色填色上的字與符號。主色固定後白字只有 4.22:1(< 4.5),黑字 4.98:1 |
+| 系統主色 `AccentColor`(即系統 tint:連結、無框文字按鈕、`commandText`、開關、勾選、主要按鈕與送出鍵的填色、用量條) | 淺色 `#217A5C`／深色 `#51A287`;增加對比淺色 `#175842`／深色 `#C6E1D8`。都由 `BrandColor` 以 `#258B69` 為基準往黑(淺色混 12%、增加對比 37%)或白(深色混 20%、增加對比 74%)**推導**,Asset Catalog 四個值與推導一致由 `BrandColorUsageTests` 守住 | 對比精算:淺色 `#217A5C` 對白 5.25、`#F2F2F7` 4.70、`#EFEFF0` 4.57;深色 `#51A287` 對黑 6.87、`#1C1C1E` 5.56、`#2C2C2E` 4.56;圖形表面 `#3A3A3C` 3.71(≥ 3);增加對比淺色對白 8.36、`#EBEBF0` 7.49;深色 `#C6E1D8` 對黑 15.16、`#444446` 8.19。為什麼不能只用一個值:白底要亮度 ≲ 0.16、深色 `#1C1C1E` 要 ≳ 0.23,單一值不可能同時 ≥ 4.5:1 |
+| 固定品牌綠 `BrandColor.theme` | `#258B69`,淺深色相同(與 App 圖示貓掌同色) | 不隨模式變的填色與圖示:App 圖示、輸入元件的 `selectionTint`(游標、選取、輸入法膠囊白字 4.22:1)、推播主機圖示顏色(`PushHostIconColor.accent`)、Demo 的 HTML。**不承載文字**(白字 4.22:1、白底 4.22:1 都 < 4.5)。**單一來源與更換步驟**:基準色與推導只寫在 `src/PurrdrCore/BrandColor.swift`(可攜,只有 hex 與 sRGB 分量);Asset 只能寫字面值,所以改基準色或混合比例後要同步改 `AccentColor.colorset/Contents.json` 四個值,再跑 `swift test`(`BrandColorUsageTests` 比對 Asset 與常數、掃描原始碼不得手寫主色 hex;舊值 0B7A5C、3CCF9E、075C45、5DE0B3、15805F 完全不得出現,例外在該行寫 `// brandColor:exempt <原因>`) |
+| 主色上的字 `onAccent` | 淺色(含增加對比)白、深色(含增加對比)黑 | 主色填色上的字與符號:白字對 `#217A5C` 5.25:1(增加對比 8.36)、黑字對 `#51A287` 6.87:1(增加對比 15.16) |
 | 次要文字 `secondaryText`(#67、#646) | 深色(含增加對比):系統 `secondaryLabel`;淺色:light `#636366`／light 高對比 `#48484A` | 系統 `secondaryLabel` 深色對純黑 6.4:1、對 elevated `#3A3A3C` 4.6:1,已達 4.5:1,所以深色不自訂;淺色 `secondaryLabel` 白底只有 3.4:1、grouped `#F2F2F7` 3.3:1,不足,所以淺色用自訂灰:對白底 6.0:1、`#F2F2F7` 5.4:1、淡填色卡片 `#EFEFF0` 5.2:1;高對比 `#48484A` 對白底 9.1:1、`#EBEBF0` 7.7:1。`AccessibleColorsTests`、`AppAppearanceTests` 守門 |
 
 - **保留的自訂色(其餘都是系統色)**:淺色 `secondaryText`(系統 3.4:1 不足)、`destructiveText`(系統紅當文字在深色 `#2C2C2E` 以上約 4.1:1)、`unreadBadge`(系統紅底白字 3.4～3.6:1)、`onAccent`(主色上的字)、主色本身(ADR-0011)。每個保留值都對它**實際出現的系統背景**(淺色 `#FFFFFF`／`#F2F2F7`／`#EBEBF0`、深色 base 與 elevated 含增加對比至 `#444446`)計算:一般 ≥ 4.5:1、增加對比 ≥ 7:1(`AccessibleColorsTests`)。`tabSelection` 已移除(#646):tab 選取態由系統以主色(`AccentColor`)畫。
@@ -37,7 +37,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 - **清單動作列不被主色染色**(#638、spec #634;HIG Branding「Apply your app's accent color judiciously … Minimize its use on controls」、WWDC25 219「Avoid tinting all your elements」):SwiftUI 的 List 會自動把 Button 染成主色,整頁動作列會一片綠。List 內的一般動作 Button(非導覽、非破壞性)一律加 `.listAction()`(`ListActionStyle.swift`):文字主要標籤色、圖示次要色,明確指定、不吃 tint。主色只留給主要動作(prominent)、連結、勾選／選取與狀態圖示。`ListActionColorUsageTests` 直接掃原始碼(`ListButtonScanner`:大括號深度追蹤,找 List／Section 內、不在 Menu／swipe／contextMenu／alert／toolbar 裡的 Button),新增的動作列自動被發現;已指定 `.buttonStyle(…)`、`filledProminentButtonStyle()` 的不用加,其餘例外在按鈕那行寫 `// listAction:exempt <原因>`。
 - **破壞性動作統一紅色**(#639):List 內的破壞性 Button(清除記錄、刪除會員、移除主機…)保留 `role: .destructive`(VoiceOver 與系統行為不變),再加 `.destructiveListAction()`(`ListActionStyle.swift`):文字與圖示同為 `destructiveText`。不直接吃系統 role 的紅:系統紅 `#FF453A` 在深色卡片 `#2C2C2E` 只有約 4.1:1,文字要 4.5:1。不用 `.listAction()`(圖示會變次要色、與紅字不同色),也不寫死 `.red`。選單、swipe、對話框由系統畫,不改。守門:`ListActionColorUsageTests`。
 - **不能點的狀態文字不用主色**(#639):主色代表可以點。Plus「使用中」用主要標籤色加粗;狀態要有顏色就上色圖示、文字保持中性。`StatusTextColorUsageTests` 守門。 拖放提示(「Drop to Attach」)也不能點,用次要文字色(#864)。**例外**:ConversationView 的 skill 名稱用主色,是 2026-11-20 實機回報指定的,保留。
-- **輸入元件 tint 與選取色**(#1366,取代 #647 的系統文字色):輸入框、終端機輸入元件與 SwiftUI 文字輸入元件(`.inputFieldTint()`)的 tint 一律是選取色 `UIColor.selectionTint`(App 主色 `BrandColor`,淺深色相同;輸入法膠囊白字對比 4.2),游標、選取反白與把手、輸入法指示膠囊跟著。搜尋欄(`.searchable`)的 `UISearchTextField` 以外觀代理設成同一個值(process 全域,**需實機確認**)。聊天訊息文字元件的 tint 是 `appAccent`。`InputTintUsageTests` 逐個輸入元件守門(原始碼層級)。
+- **輸入元件 tint 與選取色**(#1366,取代 #647 的系統文字色):輸入框、終端機輸入元件與 SwiftUI 文字輸入元件(`.inputFieldTint()`)的 tint 一律是選取色 `UIColor.selectionTint`(固定品牌綠 `BrandColor.theme` `#258B69`,淺深色相同;輸入法膠囊白字對比 4.22),游標、選取反白與把手、輸入法指示膠囊跟著。搜尋欄(`.searchable`)的 `UISearchTextField` 以外觀代理設成同一個值(process 全域,**需實機確認**)。聊天訊息文字元件的 tint 是 `appAccent`。`InputTintUsageTests` 逐個輸入元件守門(原始碼層級)。
 - **圖示色彩**(#1366):按鈕、列表與一般裝飾圖示維持黑白(`Color.primary`,跟隨淺深色),不用 `.tint` 染成主色;語意色保留:Agent 頭像與狀態圓點、「需要你」深橙、破壞性紅、錯誤與警告色、成功的打勾圓圈。主色只留在實心主要動作(送出、停止)的填色、開關與選取。共用修飾 `iconMonochrome()`(工具列純圖示鈕、sheet 關閉鈕)與 `.labelStyle(.monochromeIcon)`(`appGroupedList()`／`appSheetList()` 內的 Label 圖示)去色,`IconColorUsageTests` 掃原始碼守門,例外在該行寫 `// iconColor:exempt <原因>`(成功打勾圓圈等)。**例外**:內嵌 Picker 的勾選是系統畫的選取狀態,維持主色(試過 `tint`、`listItemTint` 都改不動系統繪製)。聊天 tab 右上的篩選圖示是無圓框的 `line.3.horizontal.decrease`,篩選中改主色。
 - **未讀數字徽章**(#639):聊天 tab 的徽章仍是系統 tab bar 畫的,只經 `UITabBarItem.appearance()` 換底色為 `AccessibleColors.unreadBadge`(白字對底 ≥ 4.5:1,高對比 ≥ 7:1;系統紅底白字只有約 3.4～3.6:1)。`AccessibleColorsTests` 守門。
 - **深色底層次**(#379,**已被 #646 取代**):原本深色頁面用提亮的 `#1C1C1E`／`#2C2C2E`／`#3A3A3C`(整組等於系統 elevated),代價是 sheet 與頁面同色階。改回系統色的理由:HIG〈Dark Mode〉「Prefer the system background colors … Using a custom background color can make it harder for people to perceive these system-provided visual distinctions」,系統 base 就是純黑、elevated 由系統在 sheet／popover 提亮;寫死三個值也沒有「增加對比」變體,層次比系統弱(研究:`docs/research/ios27-dark-mode-colors.md` §1、對 Purrdr 的建議 1、2)。`AppSurface` 現在只是系統語意背景色的命名。純黑原本只留給終端機與全螢幕圖片,現在也是深色頁面底。紅字按鈕文字仍用 `destructiveText`(深色 `#FF8A82`,系統紅對深色卡片不到 4.5:1)。
@@ -68,7 +68,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 | 級距 | light | dark | light 高對比 | dark 高對比 |
 |---|---|---|---|---|
-| 正常(充足) | 主色 `#258B69` | 主色 `#258B69` | 主色 `#258B69` | 主色 `#258B69` |
+| 正常(充足) | 主色 `#217A5C` | 主色 `#51A287` | 主色 `#175842` | 主色 `#C6E1D8` |
 | 70% 起 | 自訂 `#9E6E40` | 系統橙(約 `#FF9230`) | 自訂 `#7D5230` | 系統橙(約 `#FFB340`) |
 | 85% 起 | 自訂 `#B0645D` | 自訂 `#C98078` | 自訂 `#843D38` | 自訂 `#EFAEA7` |
 
@@ -305,5 +305,3 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 - 完整的逐畫面檢核清單在 `docs/research/apple-hig-drover-chat.md` 第 20 節，實作每個畫面時逐項檢查。
 
 - **輸入框內動作鈕兩態**(#1366,`ComposerActionMode`):Agent 工作中、非唯讀、非離線且沒有可送的內容(沒文字也沒附件)時是停止(`stop.fill`,`composer.stop`,點一下送 Esc、長按有強制結束),有內容或送出中是送出(向上箭頭,`composer.send`),清空又回停止;兩顆同尺寸、觸控範圍 ≥ 44pt,VoiceOver 標籤各自獨立(「Stop <Agent>」、「Send」)。工作中膠囊(`StopBar`)只剩狀態、計時、背景子 Agent 與停止結果,不再放停止鈕。
-
-**主色固定 `#258B69` 的對比例外(#1366,使用者決定單一固定值)**:非文字圖形要求 3:1(增加對比 4.5:1),固定主色在這些處不足,已列在測試例外並以數字與三角形輔助、不只靠顏色:用量「充足」對深色軌道 2.5～3.0:1(`PlanUsageColorsTests.levelContrast` 的降低門檻:一般 3、深色 2.5、增加對比 2.2);深色卡片 `#2C2C2E` 3.3:1、增加對比底 2.3～3.7:1。系統 tint 的文字(連結、`.borderless` 文字按鈕、`commandText`)走 `AccentColor`,淺色白底 4.22:1、`#F2F2F7` 3.78:1,低於 4.5:1(待使用者決定是否改用 `brandText`)。

@@ -31,21 +31,21 @@ struct BrandColorUsageTests {
         #expect(BrandColor.theme == ThemeColor(hex: Self.pinnedHex))
     }
 
-    @Test("Asset Catalog 的 AccentColor 只有一個值(不分深淺與高對比),等於共用常數")
+    @Test("Asset Catalog 的 AccentColor 四個值等於 BrandColor 推導的一對(淺、深)加增加對比")
     func accentColorAssetMatchesBrandColor() throws {
-        let url = Self.root.appending(path: "src/App/Purrdr/Assets.xcassets/AccentColor.colorset/Contents.json")
-        let json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        let entries = try #require(json["colors"] as? [[String: Any]])
-        #expect(entries.count == 1, "AccentColor 要固定一個值,不分外觀")
-        let entry = try #require(entries.first)
-        #expect(entry["appearances"] == nil, "AccentColor 不分外觀")
-        let components = try #require((entry["color"] as? [String: Any])?["components"] as? [String: String])
-        func channel(_ key: String) throws -> UInt8 {
-            let text = try #require(components[key])
-            return try #require(UInt8(text.dropFirst(2), radix: 16))
-        }
-        let asset = ThemeColor(red: try channel("red"), green: try channel("green"), blue: try channel("blue"))
-        #expect(asset == BrandColor.theme, "Asset \(asset) 與 BrandColor \(BrandColor.theme) 不同")
+        let asset = try AccentColorTests.accentColorAsset()
+        #expect(asset.light == BrandColor.accentLight, "淺色 \(asset.light)")
+        #expect(asset.dark == BrandColor.accentDark, "深色 \(asset.dark)")
+        #expect(asset.lightHighContrast == BrandColor.accentLightHighContrast)
+        #expect(asset.darkHighContrast == BrandColor.accentDarkHighContrast)
+    }
+
+    @Test("推導的一對由 BrandColor.theme 往黑、白混合而來,不是另存的色值")
+    func pairIsDerivedFromBase() {
+        let black = ThemeColor(red: 0, green: 0, blue: 0)
+        let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
+        #expect(BrandColor.accentLight == BrandColor.theme.mixed(with: black, amount: 0.12))
+        #expect(BrandColor.accentDark == BrandColor.theme.mixed(with: white, amount: 0.20))
     }
 
     @Test("原始碼沒有舊主色的色值;主色 hex 只出現在共用常數(例外在該行寫 // brandColor:exempt 原因)")
