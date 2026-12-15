@@ -122,12 +122,18 @@ struct AddHostGuideFailureAndNotificationTests {
     @Test("最後一頁的通知說明依狀態:可開、需要登入、唯讀、還沒配對")
     func notificationNotePerState() async throws {
         let signedIn = try await Self.saved(signedIn: true)
-        #expect(signedIn.notificationNote(support: .supported, isReadOnly: false) == .turnOn)
-        #expect(signedIn.notificationNote(support: .supported, isReadOnly: true) == .readOnly)
-        #expect(signedIn.notificationNote(support: .needsPairing, isReadOnly: false) == .needsPairing)
-        #expect(signedIn.notificationNote(support: .demoHost, isReadOnly: false) == nil)
+        #expect(signedIn.notificationNote(support: .supported, isReadOnly: false, isOn: false) == .turnOn)
+        #expect(signedIn.notificationNote(support: .supported, isReadOnly: true, isOn: false) == .readOnly)
+        #expect(signedIn.notificationNote(support: .needsPairing, isReadOnly: false, isOn: false) == .needsPairing)
+        #expect(signedIn.notificationNote(support: .demoHost, isReadOnly: false, isOn: false) == nil)
         let signedOut = try await Self.saved(signedIn: false)
-        #expect(signedOut.notificationNote(support: .supported, isReadOnly: false) == .signInRequired)
+        #expect(signedOut.notificationNote(support: .supported, isReadOnly: false, isOn: false) == .signInRequired)
+    }
+
+    @Test("開關已開啟:不再顯示「打開後」的說明")
+    func noTurnOnNoteOnceOn() async throws {
+        let signedIn = try await Self.saved(signedIn: true)
+        #expect(signedIn.notificationNote(support: .supported, isReadOnly: false, isOn: true) == nil)
     }
 
     @Test("通知說明文字:只有可開的提到傳送測試通知,唯讀與未登入各說原因")
@@ -144,7 +150,7 @@ struct AddHostGuideFailureAndNotificationTests {
     func noNoteBeforeFinish() async {
         let model = AddHostGuideModel(store: MemoryHostStore(), isSignedIn: { true }, makeChannel: ChannelFactory().make)
         await model.loadNotificationOffer()
-        #expect(model.notificationNote(support: .supported, isReadOnly: false) == nil)
+        #expect(model.notificationNote(support: .supported, isReadOnly: false, isOn: false) == nil)
     }
 
     @Test("最後一頁以前不提供通知選項")
