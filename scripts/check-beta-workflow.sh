@@ -51,4 +51,10 @@ need "App Group 檢查" 'App Group 不對'
 need "上傳等 TestFlight 可測試" 'wait-for-testflight\.rb'
 need "保留 dSYM" 'actions/upload-artifact'
 need "PR 的 CI 沒過先跑 ci.yml" 'uses: \./\.github/workflows/ci\.yml'
+need "上傳經逾時重試" 'export_with_retry upload \\'
+need "簽章檢查匯出經逾時重試" 'export_with_retry check \\'
+forbid "不經重試的 exportArchive(向 Apple 連線逾時會讓整個 build 白做)" 'xcodebuild -exportArchive \\$'
+need "重跑時取回先前的 archive" 'actions/download-artifact@'
+need "有沿用 archive 時略過編譯" "steps\\.reuse\\.outputs\\.reused != 'true'"
+need "保存 archive 供重跑" 'PurrdrBeta-archive-\$\{\{ github\.run_id \}\}'
 exit "$fail"

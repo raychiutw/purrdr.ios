@@ -56,6 +56,13 @@ mutate "不展開 entitlements 的 App Group 變數" 's/sed "s\/\\$(PURRDR_APP_G
 mutate "App Group 檢查改用正式值" 's/"\$app_group" != "\$beta_app_group"/"$app_group" != "group.com.raychiu.purrdr"/'
 mutate "TestFlight 等待指向正式 bundle id" 's/--bundle-id "\$beta_bundle_id"/--bundle-id com.raychiu.purrdr/'
 
+# 匯出與上傳的逾時重試、重跑時沿用 archive。
+mutate "上傳不經逾時重試" 's/export_with_retry upload \\/xcodebuild -exportArchive \\/'
+mutate "簽章檢查匯出不經逾時重試" 's/export_with_retry check \\/xcodebuild -exportArchive \\/'
+mutate "拿掉重跑時取回 archive" 's/actions\/download-artifact@/actions\/noop@/'
+mutate "沿用 archive 時仍重新編譯" "s/steps\.reuse\.outputs\.reused != 'true'/true/"
+mutate "不保存 archive" 's/PurrdrBeta-archive-\${{ github.run_id }}/x/'
+
 # 舊的 testflight.yml 不能留著(它會在版號變動時出 production 設定的 build)。
 expect_fail "舊的 testflight.yml 已移除" test -e .github/workflows/testflight.yml
 
