@@ -28,6 +28,7 @@ struct AppearanceInlineRow: View {
             }
             .pickerStyle(.inline)
             .iconMonochrome()
+            .listItemTint(Color.iconInk)
             .labelsHidden()
             .accessibilityIdentifier("settings.appearance")
         } header: {

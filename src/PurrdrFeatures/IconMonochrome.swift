@@ -1,11 +1,20 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
-extension View {
-    func iconMonochrome() -> some View { tint(Color.primary) }
+extension Color {
+    static var iconInk: Color {
+        #if canImport(UIKit)
+        Color(uiColor: .label)
+        #else
+        Color.primary
+        #endif
+    }
 }
 
-extension Image {
-    func iconMonochrome() -> some View { foregroundStyle(Color.primary) }
+extension View {
+    func iconMonochrome() -> some View { tint(Color.iconInk) }
 }
 
 struct MonochromeIconLabelStyle: LabelStyle {
@@ -13,7 +22,7 @@ struct MonochromeIconLabelStyle: LabelStyle {
         Label {
             configuration.title
         } icon: {
-            configuration.icon.tint(Color.primary)
+            configuration.icon.foregroundStyle(Color.iconInk)
         }
     }
 }
