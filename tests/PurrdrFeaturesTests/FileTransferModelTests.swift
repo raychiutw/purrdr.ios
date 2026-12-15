@@ -158,7 +158,7 @@ struct FileTransferModelTests {
             listing: HostFilesFolderListing(files: files), folders: HostFolders(transport: FolderBrowserModelTests.Uploader()),
             hostName: "Studio Mac", files: files,
             transferSetup: FileTransferSetup(
-                downloader: HostFilesDownloader(
+                downloader: HostFileManagementDownloader(
                     files: files, directory: directory, chunkBytes: chunkBytes, maximumBytes: HostFileTransferPolicy.absoluteMaximum),
                 route: route))
     }

@@ -5,7 +5,7 @@ import Testing
 
 /// 主機檔案管理的下載到快取(#1137):分塊、版本、快取、上限、失敗不留殘檔。
 @Suite("主機檔案管理:下載到快取")
-struct HostFilesDownloaderTests {
+struct HostFileManagementDownloaderTests {
     static let path = "/Users/demo/report.pdf"
 
     static func directory() -> URL {
@@ -27,7 +27,7 @@ struct HostFilesDownloaderTests {
         let files = Self.files(body)
         let directory = Self.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let downloader = HostFilesDownloader(files: files, directory: directory, chunkBytes: 1000)
+        let downloader = HostFileManagementDownloader(files: files, directory: directory, chunkBytes: 1000)
         let progress = ProgressLog()
 
         let url = try await downloader.download(Self.path) { received, total in progress.add(received, total) }
@@ -49,7 +49,7 @@ struct HostFilesDownloaderTests {
         let files = Self.files(Data(repeating: 1, count: 3000))
         let directory = Self.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let downloader = HostFilesDownloader(files: files, directory: directory, chunkBytes: 1000)
+        let downloader = HostFileManagementDownloader(files: files, directory: directory, chunkBytes: 1000)
 
         let first = try await downloader.download(Self.path)
         let callsAfterFirst = files.downloadCalls.count
@@ -73,7 +73,7 @@ struct HostFilesDownloaderTests {
         let files = Self.files(body)
         let directory = Self.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let downloader = HostFilesDownloader(files: files, directory: directory, chunkBytes: 1000)
+        let downloader = HostFileManagementDownloader(files: files, directory: directory, chunkBytes: 1000)
 
         // 第一塊就丟 versionMismatch(替身依序失敗):下載器重來一次後成功。
         files.queueDownloadFailures([HostFileManagementError.versionMismatch])
@@ -90,7 +90,7 @@ struct HostFilesDownloaderTests {
         let files = Self.files(Data(repeating: 0, count: 5000))
         let directory = Self.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let downloader = HostFilesDownloader(files: files, directory: directory, chunkBytes: 1000, maximumBytes: 4000)
+        let downloader = HostFileManagementDownloader(files: files, directory: directory, chunkBytes: 1000, maximumBytes: 4000)
 
         await #expect(throws: HostFileManagementError.tooLarge) { _ = try await downloader.download(Self.path) }
 
@@ -103,7 +103,7 @@ struct HostFilesDownloaderTests {
         let files = Self.files(Data())
         let directory = Self.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let downloader = HostFilesDownloader(files: files, directory: directory)
+        let downloader = HostFileManagementDownloader(files: files, directory: directory)
 
         let url = try await downloader.download(Self.path)
 
@@ -115,7 +115,7 @@ struct HostFilesDownloaderTests {
         let files = Self.files(Data("x".utf8))
         let directory = Self.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let downloader = HostFilesDownloader(files: files, directory: directory)
+        let downloader = HostFileManagementDownloader(files: files, directory: directory)
 
         await #expect(throws: HostFileManagementError.outOfScope) { _ = try await downloader.download("/etc/passwd") }
         await #expect(throws: HostFileManagementError.notFound) { _ = try await downloader.download("/Users/demo/missing.txt") }
