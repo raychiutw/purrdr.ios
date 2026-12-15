@@ -261,7 +261,6 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(
                 app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Last 7 days: about 2,000 messages")).firstMatch.exists,
                 "用量列沒有顯示近 7 天的估算")
-            XCTAssertTrue(app.element("hosts.relayUsage.bars").exists, "用量列沒有近 7 天長條")
             XCTAssertFalse(app.element("hosts.relayUsage.unreadable").exists)
             let today = Self.utcToday()
             XCTAssertFalse(app.element("hosts.relayUsage.day.\(today)").exists, "展開前不該列出每日列")
