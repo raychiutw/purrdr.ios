@@ -1,6 +1,94 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Relay Usage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼用量"
+          }
+        }
+      }
+    },
+    "No usage read yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有讀到用量"
+          }
+        }
+      }
+    },
+    "Today: No data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天：沒有資料"
+          }
+        }
+      }
+    },
+    "Today: about %@ messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天：約 %@ 則訊息"
+          }
+        }
+      }
+    },
+    "Last 7 days: about %@ messages a day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 7 天：每日約 %@ 則訊息"
+          }
+        }
+      }
+    },
+    "Last 7 days: about %@ messages on %lld days with data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 7 天：約 %@ 則訊息（%lld 天有資料）"
+          }
+        }
+      }
+    },
+    "Numbers are estimates from what this device read from the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "數字是這支手機從主機讀到的估算值。"
+          }
+        }
+      }
+    },
+    "Couldn’t read the relay usage yet. It shows up after this host connects and reports it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還讀不到中繼用量。主機連上並回報後就會出現。"
+          }
+        }
+      }
+    },
     "Daily numbers are what this device read from each host. Days without a reading show No data." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3932,17 +4020,6 @@
         }
       }
     },
-    "Cancel (Esc)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消(Esc)"
-          }
-        }
-      }
-    },
     "Cancel Question" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4467,28 +4544,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查金鑰…"
-          }
-        }
-      }
-    },
-    "Choose 1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選 1"
-          }
-        }
-      }
-    },
-    "Choose 2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選 2"
           }
         }
       }
@@ -5215,17 +5270,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "確認"
-          }
-        }
-      }
-    },
-    "Confirm (Return)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認(Return)"
           }
         }
       }
@@ -6194,17 +6238,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法讀取這支影片。"
-          }
-        }
-      }
-    },
-    "Couldn’t read the choices. These send common answers; check the terminal if you’re not sure." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取選項。這些按鈕會送出常見的回答；不確定的話請查看終端機。"
           }
         }
       }
@@ -7559,17 +7592,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把它顯示的內容填進這台主機的設定。"
-          }
-        }
-      }
-    },
-    "Esc" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esc"
           }
         }
       }
@@ -23158,6 +23180,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟檔案管理"
+          }
+        }
+      }
+    },
+    "Sign in to your account to get a notification on this phone when an Agent needs your reply or finishes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入帳號後，Agent 需要你回覆或做完時，這支手機才會收到通知。"
+          }
+        }
+      }
+    },
+    "This device can only view this host, so it can’t turn on notifications." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看這台主機，無法開啟通知。"
+          }
+        }
+      }
+    },
+    "Pair this device with the host first. Then you can turn on notifications." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先配對這台主機，之後就能開啟通知。"
+          }
+        }
+      }
+    },
+    "Turn this on to get a notification on this phone when an Agent needs your reply or finishes. Afterwards, open this host in Settings and tap “Send Test Notification” to check it works." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開後，Agent 需要你回覆或做完時，這支手機會收到通知。之後可以到「設定」開啟這台主機，點「傳送測試通知」確認有收到。"
           }
         }
       }

@@ -390,9 +390,14 @@ public final class HostsModel {
             members[host].map {
                 HostPush(
                     host: host, name: name(of: host), icon: icon(of: host), support: pushSupport(of: host),
-                    installsViaHostService: pushViaHostService(host), hostServiceVersion: hostServiceVersion(of: host), model: $0.push)
+                    installsViaHostService: pushViaHostService(host), hostServiceVersion: hostServiceVersion(of: host),
+                    isReadOnly: isReadOnlyDevice(on: host), model: $0.push)
             }
         }
+    }
+    private func isReadOnlyDevice(on host: HostSelection) -> Bool {
+        guard case .host(let id) = host else { return false }
+        return state(for: id).readOnly.isReadOnly
     }
     /// 列表上每台主機的新裝置核准來源(#904):有請求時由畫面最上層的提示開出核准畫面。
     public var deviceApprovalSources: [DeviceApprovalSource] {
@@ -862,7 +867,7 @@ public final class HostsModel {
         let closing = connections.drop(host.id).compactMap { $0 }
         let closed: Task<Void, Never>? = closing.isEmpty ? nil : Task { for task in closing { await task.value } }
         members[.host(host.id)] = nil
-        if selectingHost { select(.host(host.id)) }
+        if selectingHost { select(.host(host.id)) } else { rebuildMembers() }
         probeAfterSwitch(of: host, from: previousHost, closed: closed, oldAliveMilliseconds: oldAlive)
         // 新增主機:偵測有哪些 Agent 並預先打開(#477);改設定的既有主機沒設定過才補初始化。
         Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
@@ -1279,14 +1284,7 @@ public final class HostsModel {
         // 留下的主機自己有任何紀錄就以它為準(不蓋掉),完全沒有才沿用被併入的;被併入的那份之後由 `remove` 清掉。
         let keptKey = HostSelection.host(keptID).storedValue
         let retiredKey = HostSelection.host(retiredID).storedValue
-        let keptHasRecord =
-            fileManagementSettings.isOn(hostKey: keptKey) || fileManagementSettings.hasConsent(hostKey: keptKey)
-            || fileManagementSettings.isDeferred(hostKey: keptKey)
-        if !keptHasRecord {
-            if fileManagementSettings.hasConsent(hostKey: retiredKey) { fileManagementSettings.recordConsent(hostKey: keptKey) }
-            if fileManagementSettings.isOn(hostKey: retiredKey) { fileManagementSettings.setOn(true, hostKey: keptKey) }
-            if fileManagementSettings.isDeferred(hostKey: retiredKey) { fileManagementSettings.setDeferred(true, hostKey: keptKey) }
-        }
+        fileManagementSettings.merge(from: retiredKey, into: keptKey)
         let keyFeature = HostWriteFeatureID.authorizedKey
         if hostConsent.isGranted(keyFeature, host: retiredID.uuidString) { hostConsent.grant(keyFeature, host: keptID.uuidString) }
     }
@@ -1547,11 +1545,23 @@ public final class HostsModel {
         await recordRelayUsage()
     }
 
+    public func usesRelayMode(_ id: UUID) -> Bool {
+        hosts.first { $0.id == id }.flatMap(relayAddress(of:)) != nil
+    }
+
+    private func relayAddress(of host: HostConfiguration) -> RelayAddress? {
+        host.connections.lazy.compactMap { $0.connection.relay }.first
+    }
+
+    public func relayUsageSummary(for id: UUID, now: Date = Date()) -> RelayUsageSummary {
+        RelayUsageSummary(days: relayUsageLog.days(for: id.uuidString), now: now)
+    }
+
     /// 有中繼連線方式的已存主機,各自經現有連線讀 `relay.status` 的來源;Demo 模式沒有。
-    func relayUsageSources() -> [RelayUsageModel.Source] {
+    func relayUsageSources(only hostID: UUID? = nil) -> [RelayUsageModel.Source] {
         guard !isDemoMode else { return [] }
         return hosts.compactMap { host in
-            guard let relayAddress = host.connections.lazy.compactMap({ $0.connection.relay }).first,
+            guard hostID == nil || host.id == hostID, let relayAddress = relayAddress(of: host),
                 let reader = hostStatusConnection(for: host.id) as? any HostRelayStatusReading
             else { return nil }
             return RelayUsageModel.Source(hostID: host.id, hostName: host.name, relayURL: relayAddress.relayURL, reader: reader)
@@ -1559,10 +1569,13 @@ public final class HostsModel {
     }
 
     /// 讀一次各中繼主機的用量並記進每日統計(回前景時);連不上的略過、不補零。
-    func recordRelayUsage() async {
-        let sources = relayUsageSources()
-        guard !sources.isEmpty else { return }
-        await RelayUsageModel(sources: { sources }, log: relayUsageLog).load()
+    @discardableResult
+    func recordRelayUsage(only hostID: UUID? = nil) async -> Bool {
+        let sources = relayUsageSources(only: hostID)
+        guard !sources.isEmpty else { return false }
+        let model = RelayUsageModel(sources: { sources }, log: relayUsageLog)
+        await model.load()
+        return sources.contains { model.statusReportedNoUsage(for: $0.hostID) }
     }
 
     // MARK: - 內部
@@ -1690,7 +1703,10 @@ public final class HostsModel {
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
         member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
-        member.list.updates.onConnected = { [weak member] in member?.connectionEstablished() }
+        member.list.updates.onConnected = { [weak member, weak self] in
+            member?.connectionEstablished()
+            if case .host(let id) = host { Task { await self?.recordRelayUsage(only: id) } }
+        }
         attachRelayDiagnostics(to: member, host: host)
         attachFailover(to: member, host: host)
         return member
@@ -2088,6 +2104,7 @@ public struct HostPush: Identifiable {
     public let installsViaHostService: Bool
     /// HTTPS 主機回報的主機服務版本(還沒連上、看不懂或 SSH 主機是 `nil`);較新的通知種類依它判斷能不能選(#311)。
     public var hostServiceVersion: HostServiceVersion? = nil
+    public var isReadOnly: Bool = false
     public let model: PushModel
 
     public var id: HostSelection { host }

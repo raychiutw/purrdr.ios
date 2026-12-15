@@ -88,6 +88,7 @@ public final class RelayUsageModel {
     public private(set) var isLoading = false
 
     private var hostUsages: [UUID: HostUsage] = [:]
+    private var noUsageHosts: Set<UUID> = []
     private let sources: @MainActor () -> [Source]
     private let now: @MainActor () -> Date
     private let log: RelayUsageLog?
@@ -117,6 +118,8 @@ public final class RelayUsageModel {
     /// 這台主機今日的用量;舊版主機沒有用量欄位或讀不到時是 `nil`。
     public func usage(for hostID: UUID) -> HostUsage? { hostUsages[hostID] }
 
+    public func statusReportedNoUsage(for hostID: UUID) -> Bool { noUsageHosts.contains(hostID) }
+
     /// 讀每台主機的 `relay.status` 並重新加總;讀不到的主機略過。
     public func load() async {
         guard !isLoading else { return }
@@ -125,7 +128,12 @@ public final class RelayUsageModel {
         let today = RelayUsage.utcDateString(for: now())
         var readings: [(source: Source, usage: HostUsage)] = []
         for source in sources() {
-            guard let status = try? await source.reader.relayStatus(), let usage = status.usage else { continue }
+            guard let status = try? await source.reader.relayStatus() else { continue }
+            guard let usage = status.usage else {
+                noUsageHosts.insert(source.hostID)
+                continue
+            }
+            noUsageHosts.remove(source.hostID)
             log?.record(hostID: source.hostID.uuidString, usage: usage)
             let todayUsage = usage.date == today ? usage : RelayUsage(date: today, messagesReceived: 0, messagesSent: 0)
             readings.append((source, HostUsage(hostName: source.hostName, today: todayUsage, connectedApps: status.connectedApps)))
@@ -161,5 +169,49 @@ public final class RelayUsageModel {
             byDate[day.date, default: 0] += usage.estimatedInboundMessages
         }
         return byDate.map { ServiceUsage.DailyTotal(date: $0.key, estimatedMessages: $0.value) }.sorted { $0.date > $1.date }
+    }
+}
+
+public struct RelayUsageSummary: Equatable, Sendable {
+    public var history: [RelayUsageModel.DayUsage]
+
+    public static let recentDays = 7
+
+    public init(days: [RelayUsageDay], now: Date) {
+        let byDate = Dictionary(days.map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
+        history = RelayUsageLog.recentDates(now: now).map { RelayUsageModel.DayUsage(date: $0, usage: byDate[$0]) }
+    }
+
+    public var isEmpty: Bool { history.allSatisfy { $0.usage == nil } }
+
+    public var todayEstimate: Int? { history.first?.usage?.estimatedInboundMessages }
+
+    public var recentDaysWithData: [RelayUsageModel.DayUsage] { history.prefix(Self.recentDays).filter { $0.usage != nil } }
+
+    public struct Bar: Equatable, Identifiable, Sendable {
+        public var date: String
+        public var estimate: Int?
+        public var id: String { date }
+    }
+
+    public var recentBars: [Bar] {
+        history.prefix(Self.recentDays).reversed().map { Bar(date: $0.date, estimate: $0.usage?.estimatedInboundMessages) }
+    }
+
+    public var recentDailyAverage: Int? {
+        let days = recentDaysWithData
+        guard let total = recentEstimate else { return nil }
+        return Int((Double(total) / Double(days.count)).rounded())
+    }
+
+    public var recentEstimate: Int? {
+        let days = recentDaysWithData
+        return days.isEmpty ? nil : days.reduce(0) { $0 + ($1.usage?.estimatedInboundMessages ?? 0) }
+    }
+}
+
+public enum RelayUsageRowVisibility {
+    public static func isShown(summary: RelayUsageSummary, statusReportedNoUsage: Bool) -> Bool {
+        !(statusReportedNoUsage && summary.isEmpty)
     }
 }

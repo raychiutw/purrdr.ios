@@ -43,6 +43,18 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
         case terminal
     }
 
+    public struct Location: Equatable, Sendable {
+        public var hostName: String
+        public var workspaceID: String
+        public var workspace: String
+
+        public init(hostName: String, workspaceID: String, workspace: String) {
+            self.hostName = hostName
+            self.workspaceID = workspaceID
+            self.workspace = workspace
+        }
+    }
+
     public var host: HostSelection
     /// Tab id;沒有 Tab 的 pane 是 pane id。
     public var key: String
@@ -65,9 +77,7 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     /// 只有終端機的列:Pane 裡指令的工作中／閒置(#1011);有 Agent、主機沒提供時為 `nil`。
     public var shellActivity: ShellActivity?
     /// 單一列表(#1224)第二行用:所在主機的名稱與 Workspace(投影時填入;沒填就不畫位置行)。
-    public var hostName: String?
-    public var workspaceID: String?
-    public var workspace: String?
+    public var location: Location?
     /// 釘選時間(#1226):這個 Tab 底下所有 Agent 的聊天都已釘選才有值(取最晚的那一個,即「整個 Tab 釘上」的時間);否則 `nil`。
     public var pinnedAt: Date?
 
@@ -184,9 +194,7 @@ extension AgentListProjection {
                 let label = labels[workspaceID].flatMap { $0 } ?? agent.map(AgentRowText.workspaceName) ?? workspaceID
                 let located = tabs.map { tab -> SpacesTab in
                     var tab = tab
-                    tab.hostName = source.name
-                    tab.workspaceID = workspaceID
-                    tab.workspace = label
+                    tab.location = SpacesTab.Location(hostName: source.name, workspaceID: workspaceID, workspace: label)
                     return tab
                 }
                 return SpacesSection(

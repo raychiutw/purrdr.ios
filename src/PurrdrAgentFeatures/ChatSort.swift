@@ -81,7 +81,7 @@ public enum ChatSort {
             case .recent:
                 if let recent = ChatStatusOrder.isMoreRecent(a.agent?.time, than: b.agent?.time) { return recent }
             case .host:
-                let result = compare(a.hostName, b.hostName)
+                let result = compare(a.location?.hostName, b.location?.hostName)
                 if result != .orderedSame { return result == .orderedAscending }
             case .name:
                 let result = compare(a.tabName ?? a.contentTitle, b.tabName ?? b.contentTitle)

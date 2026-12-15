@@ -358,6 +358,18 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(t.minY, c.minY - 0.5, "\(label):開關上緣超出卡片 card=\(c) toggle=\(t)")
             XCTAssertLessThanOrEqual(t.maxY, c.maxY + 0.5, "\(label):開關下緣超出卡片(被截斷) card=\(c) toggle=\(t)")
             XCTAssertTrue(toggle.isHittable, "\(label):開關點不到")
+            XCTAssertTrue(app.element("guide.notifications.hint").exists, "\(label):沒有通知說明")
+            if size == nil {
+                XCTAssertFalse(app.element("guide.notifications.kinds").exists, "開關關著不該顯示通知種類")
+                toggle.tap()
+                let install = app.alerts.buttons["settings.push.install"].firstMatch
+                XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有開啟通知的確認")
+                install.tap()
+                XCTAssertTrue(app.element("guide.notifications.kinds").waitUntilExists(timeout: 10), "開啟後沒有通知種類")
+                let needsYou = app.switches.matching(NSPredicate(format: "identifier ENDSWITH '.kind.blocked'")).firstMatch
+                XCTAssertTrue(needsYou.waitUntilExists(timeout: 5), "沒有「需要你」種類")
+                XCTAssertEqual(needsYou.value as? String, "1", "「需要你」預設應開啟")
+            }
             app.terminate()
         }
     }

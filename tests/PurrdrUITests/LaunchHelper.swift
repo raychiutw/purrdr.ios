@@ -320,7 +320,7 @@ extension XCUIApplication {
     @MainActor
     func openHostAgentsList(file: StaticString = #filePath, line: UInt = #line) {
         let codex = switches["hosts.agents.codex"]
-        XCTAssertTrue(scrollIntoView(codex, search: .down, limit: 12, timeout: 10), "主機頁沒有 Agent 區", file: file, line: line)
+        XCTAssertTrue(scrollIntoView(codex, search: .both, limit: 12, timeout: 10), "主機頁沒有 Agent 區", file: file, line: line)
     }
 
     /// 在 Agent 頁就地展開某種 Agent(`canonicalName`,例如 `codex`,#1265:沒有第 4 層詳細頁)。

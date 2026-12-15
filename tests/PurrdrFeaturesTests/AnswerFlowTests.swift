@@ -62,11 +62,11 @@ struct AnswerFlowTests {
         #expect(!outcome.promptGone)
     }
 
-    @Test("blocked 但畫面不是選單:給通用鈕")
-    func unrecognizedWhenBlocked() {
+    @Test("blocked 但畫面不是選單:不顯示任何卡片")
+    func noCardWhenBlockedWithoutMenu() {
         var flow = AnswerFlow(agentKind: "claude")
         Self.poll(&flow, screen: Self.idle)
-        #expect(flow.prompt?.kind == .unrecognized)
+        #expect(flow.prompt == nil)
     }
 
     @Test("閒置、有 session、沒要求探測:不讀畫面,結算為沒有提示")
@@ -95,7 +95,7 @@ struct AnswerFlowTests {
         #expect(flow.prompt == nil)
     }
 
-    @Test("讀不到畫面:不把它當新提示的依據之一以外的任何東西——已有提示就維持,沒有且 blocked 才給通用鈕")
+    @Test("讀不到畫面:已有提示就維持,沒有就不顯示卡片")
     func unreadableScreen() {
         var flow = AnswerFlow(agentKind: "claude")
         Self.poll(&flow, screen: Self.permission)
@@ -106,7 +106,8 @@ struct AnswerFlowTests {
 
         var fresh = AnswerFlow(agentKind: "claude")
         Self.poll(&fresh, screen: nil)
-        #expect(fresh.prompt?.kind == .unrecognized)
+        #expect(fresh.prompt == nil)
+        #expect(Self.poll(&fresh, screen: nil).agentBlocked == false)
     }
 
     // MARK: 回答
@@ -187,7 +188,7 @@ struct AnswerFlowTests {
         let first = try #require(flow.prompt?.options.first)
         let answer = PromptAnswer.option(first)
         _ = flow.begin(answer: answer, isReadOnly: false)
-        let follow = flow.finish(.generic(.confirm), result: .failed)
+        let follow = flow.finish(.closePicker, result: .failed)
         #expect(follow == AnswerFlow.Follow())
         #expect(flow.inFlight == answer)
     }
@@ -282,15 +283,14 @@ struct AnswerFlowTests {
         #expect(flow.notice == .mayNotHaveArrived)
     }
 
-    @Test("答完 12 秒內 blocked 但畫面不是選單:不冒通用鈕(#468),過了期限才冒")
-    func staleBlockedWindow() {
+    @Test("答完後 blocked 但畫面不是選單:任何時候都不冒卡片")
+    func staleBlockedNeverShowsCard() {
         var (flow, _) = Self.answered()
-        // 先結算掉已送達(畫面是選單以外、仍 blocked):期限內視為沒有提示
         Self.poll(&flow, screen: Self.idle, at: 3)
-        #expect(flow.prompt?.kind != .unrecognized)
+        #expect(flow.prompt == nil)
         #expect(flow.inFlight != nil || flow.lastAnswer != nil)
         Self.poll(&flow, screen: Self.idle, at: 13)
-        #expect(flow.prompt?.kind == .unrecognized)
+        #expect(flow.prompt == nil)
     }
 
     @Test("按鍵還沒送完而畫面重繪看不出選單:維持原卡片,不換成通用鈕(#468)")
@@ -305,7 +305,7 @@ struct AnswerFlowTests {
         #expect(outcome.agentBlocked)
     }
 
-    @Test("答完的期限內讀不到畫面:不冒通用鈕")
+    @Test("答完後讀不到畫面:不冒卡片")
     func staleWindowWhenUnreadable() {
         var (flow, _) = Self.answered()
         // 先讓畫面不是選單、blocked,設定過時期限並清掉提示
@@ -315,7 +315,7 @@ struct AnswerFlowTests {
         let answer = PromptAnswer.option(fresh.prompt!.options[0])
         _ = fresh.begin(answer: answer, isReadOnly: false)
         _ = fresh.finish(answer, result: .sent(lastEntryID: nil, at: Self.t0))
-        Self.poll(&fresh, screen: Self.idle, at: 1)  // 設定 staleBlockedUntil,卡片視為已送達
+        Self.poll(&fresh, screen: Self.idle, at: 1)  // 卡片視為已送達
         #expect(fresh.prompt == nil)
         Self.poll(&fresh, screen: nil, at: 2)
         #expect(fresh.prompt == nil)

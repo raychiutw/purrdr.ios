@@ -4,16 +4,16 @@ import PurrdrCore
 import PurrdrTestSupport
 import Testing
 
-/// 診斷用:回答「需要你」之後卡片退回通用鈕(「Agent 正在等你。」＋確認／選 1／選 2／取消)的情形。
+/// 診斷用:回答「需要你」之後卡片退回卡片(「Agent 正在等你。」＋確認／選 1／選 2／取消)的情形。
 /// 用權限選單(`claude-bash`):提問形狀的選單已不送按鍵(#807),按鍵作答只剩權限、信任、Codex 與 Antigravity。
 @MainActor
-@Suite("回答需要你後的通用鈕")
+@Suite("回答需要你後的卡片")
 struct ConversationNeedsYouFallbackTests {
     typealias A = ConversationAnswerTests
 
     /// 答了一題;之後 herdr 的狀態(過時的快照或事件)仍是 blocked,畫面卻已是別的(Agent 回到輸入列)。
-    /// 期望:不能把「已答完」的卡片換成通用鈕——通用鈕的 Return／1／2／Esc 會真的打進 Agent。
-    @Test("答完後狀態還是 blocked、畫面不是選單：不顯示通用鈕")
+    /// 期望:不能把「已答完」的卡片換成卡片——卡片的 Return／1／2／Esc 會真的打進 Agent。
+    @Test("答完後狀態還是 blocked、畫面不是選單：不顯示卡片")
     func staleBlockedAfterAnswerDoesNotShowGenericButtons() async throws {
         let setup = try A.setup()
         await A.expectPoll(setup, screen: "claude-bash")
@@ -24,13 +24,13 @@ struct ConversationNeedsYouFallbackTests {
         await A.expectPoll(setup, status: "blocked", screen: "claude-idle")
         await setup.model.poll()
 
-        #expect(setup.model.prompt?.kind != .unrecognized, "答完的題目被通用鈕取代:\(String(describing: setup.model.prompt?.kind))")
+        #expect(setup.model.prompt == nil, "答完後冒出卡片:\(String(describing: setup.model.prompt?.kind))")
     }
 
     /// 使用者的實際情形:送出還在進行中(`pane.send_keys` 還沒回,`answerSent` 仍是 nil),
-    /// 按鍵其實已到 Agent、畫面重繪成不是選單的樣子,此時輪詢(blocked + 讀畫面)把卡片換成通用鈕;
+    /// 按鍵其實已到 Agent、畫面重繪成不是選單的樣子,此時輪詢(blocked + 讀畫面)把卡片換成卡片;
     /// 回應回來後回答才算送出。期望:送出中卡片維持原本的題目與選項。
-    @Test("送出進行中、輪詢讀到非選單畫面(狀態仍 blocked):卡片維持原題目，不切成通用鈕")
+    @Test("送出進行中、輪詢讀到非選單畫面(狀態仍 blocked):卡片維持原題目，不切成卡片")
     func redrawDuringSendKeepsParsedPrompt() async throws {
         let setup = try A.setup()
         await A.expectPoll(setup, screen: "claude-bash")
@@ -69,8 +69,8 @@ struct ConversationNeedsYouFallbackTests {
         #expect(await A.keyRequests(setup) == [A.keys(["1"])])
     }
 
-    /// 答完後 herdr 的 blocked 還沒更新、畫面又讀不到(離線):期限內不能因為「沒有提示」就冒出通用鈕。
-    @Test("答完後狀態還是 blocked、之後讀不到畫面(離線)：期限內不顯示通用鈕")
+    /// 答完後 herdr 的 blocked 還沒更新、畫面又讀不到(離線):期限內不能因為「沒有提示」就冒出卡片。
+    @Test("答完後狀態還是 blocked、之後讀不到畫面(離線)：期限內不顯示卡片")
     func staleBlockedThenOfflineDoesNotShowGenericButtons() async throws {
         let setup = try A.setup()
         await A.expectPoll(setup, screen: "claude-bash")
@@ -83,7 +83,7 @@ struct ConversationNeedsYouFallbackTests {
         await A.expectPoll(setup, status: "blocked", screen: nil)  // 畫面讀不到
         await setup.model.poll()
 
-        #expect(setup.model.prompt?.kind != .unrecognized, "離線時答完的題目冒出通用鈕:\(String(describing: setup.model.prompt?.kind))")
+        #expect(setup.model.prompt == nil, "離線時答完後冒出卡片:\(String(describing: setup.model.prompt?.kind))")
     }
 
     /// 守門:送出中畫面上真的出現下一題(不同的選單)時要換成新題目,不能卡在舊卡。
@@ -102,21 +102,20 @@ struct ConversationNeedsYouFallbackTests {
         await setup.model.poll()
 
         #expect(setup.model.prompt?.question != original.question)
-        #expect(setup.model.prompt?.kind != .unrecognized)
         sending.cancel()
     }
 
-    /// 守門:沒在回答時,真的讀不懂的提示(畫面讀得到但不是選單、或讀不到畫面)仍給通用鈕。
-    @Test("沒在回答時的未知提示仍顯示通用鈕(讀得到畫面與讀不到畫面)")
-    func unknownPromptWithoutAnswerStillShowsGenericButtons() async throws {
+    /// 沒在回答時,畫面讀得到但不是選單、或讀不到畫面:都不顯示卡片(沒有可答的結構化請求就不送任何按鍵)。
+    @Test("沒在回答時的未知提示不顯示卡片(讀得到畫面與讀不到畫面)")
+    func unknownPromptShowsNoCard() async throws {
         let readable = try A.setup()
         await A.expectPoll(readable, screen: "claude-idle")
         await readable.model.poll()
-        #expect(readable.model.prompt?.kind == .unrecognized)
+        #expect(readable.model.prompt == nil)
 
         let unreadable = try A.setup()
         await A.expectPoll(unreadable, status: "blocked", screen: nil)
         await unreadable.model.poll()
-        #expect(unreadable.model.prompt?.kind == .unrecognized)
+        #expect(unreadable.model.prompt == nil)
     }
 }

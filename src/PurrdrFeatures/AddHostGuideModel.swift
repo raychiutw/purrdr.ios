@@ -76,6 +76,36 @@ public final class AddHostGuideModel {
         case signIn
     }
 
+    public enum NotificationNote: Equatable, Sendable {
+        case turnOn
+        case signInRequired
+        case readOnly
+        case needsPairing
+
+        public var text: String {
+            switch self {
+            case .turnOn:
+                String(localized: "Turn this on to get a notification on this phone when an Agent needs your reply or finishes. Afterwards, open this host in Settings and tap “Send Test Notification” to check it works.")
+            case .signInRequired:
+                String(localized: "Sign in to your account to get a notification on this phone when an Agent needs your reply or finishes.")
+            case .readOnly:
+                String(localized: "This device can only view this host, so it can’t turn on notifications.")
+            case .needsPairing:
+                String(localized: "Pair this device with the host first. Then you can turn on notifications.")
+            }
+        }
+    }
+
+    public func notificationNote(support: HostPushSupport, isReadOnly: Bool, isOn: Bool) -> NotificationNote? {
+        guard let notificationOffer else { return nil }
+        if notificationOffer == .signIn { return .signInRequired }
+        switch support {
+        case .needsPairing: return .needsPairing
+        case .demoHost, .unsupported, .needsHostService: return nil
+        case .supported: return isReadOnly ? .readOnly : (isOn ? nil : .turnOn)
+        }
+    }
+
     public enum Kind: Hashable, Sendable {
         case ssh
         case https

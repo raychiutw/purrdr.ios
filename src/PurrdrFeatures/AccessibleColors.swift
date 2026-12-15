@@ -154,6 +154,11 @@ struct AgentKindAvatarStyle {
     var letter: String
     var palette: ContrastPalette
 
+    static let terminalPalette = ContrastPalette(
+        light: ThemeColor(red: 0x46, green: 0x48, blue: 0x4E), dark: ThemeColor(red: 0x46, green: 0x48, blue: 0x4E),
+        lightHighContrast: ThemeColor(red: 0x38, green: 0x3A, blue: 0x3F), darkHighContrast: ThemeColor(red: 0x38, green: 0x3A, blue: 0x3F)
+    )
+
     init(kind: AgentID) {
         let presentation = AgentCatalog.profile(for: kind).presentation
         let avatar = presentation.avatar

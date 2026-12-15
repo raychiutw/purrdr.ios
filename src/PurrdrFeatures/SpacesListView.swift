@@ -66,8 +66,8 @@ struct SpacesSectionsContent: View {
     /// Workspace 資訊取自 Tab 自己(投影時填入),所以不受主機篩選影響。
     private func actionableRow(_ tab: SpacesTab, justNow: Bool = false) -> some View {
         let host = tab.host
-        let workspaceID = tab.workspaceID ?? ""
-        let workspace = tab.workspace ?? workspaceID
+        let workspaceID = tab.location?.workspaceID ?? ""
+        let workspace = tab.location?.workspace ?? workspaceID
         return tabRow(tab, host: host, justNow: justNow)
             .workspaceActionsMenu(
                 WorkspaceTarget(workspaceID: workspaceID, label: workspace, snapshot: model.snapshot(for: host)),

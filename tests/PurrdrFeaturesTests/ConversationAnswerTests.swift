@@ -99,14 +99,14 @@ struct ConversationAnswerTests {
         #expect(count.onMain == 0)
     }
 
-    @Test("blocked 但畫面看不出選單：通用鈕的提示")
-    func blockedWithoutMenuIsUnrecognized() async throws {
+    @Test("blocked 但畫面看不出選單：不顯示卡片")
+    func blockedWithoutMenuShowsNoCard() async throws {
         let setup = try Self.setup()
         await Self.expectPoll(setup, screen: "claude-idle")
 
         await setup.model.poll()
 
-        #expect(setup.model.prompt?.kind == .unrecognized)
+        #expect(setup.model.prompt == nil)
     }
 
     @Test("閒置且有 session 的 agent 不讀畫面(指令預算)")

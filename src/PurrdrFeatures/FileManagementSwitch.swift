@@ -15,6 +15,15 @@ public protocol FileManagementSettingsStoring: Sendable {
     func forget(hostKey: String)
 }
 
+extension FileManagementSettingsStoring {
+    public func merge(from retiredKey: String, into keptKey: String) {
+        guard !(isOn(hostKey: keptKey) || hasConsent(hostKey: keptKey) || isDeferred(hostKey: keptKey)) else { return }
+        if hasConsent(hostKey: retiredKey) { recordConsent(hostKey: keptKey) }
+        if isOn(hostKey: retiredKey) { setOn(true, hostKey: keptKey) }
+        if isDeferred(hostKey: retiredKey) { setDeferred(true, hostKey: keptKey) }
+    }
+}
+
 /// 記憶體實作(測試與 UI 測試的預設)。
 public final class InMemoryFileManagementSettings: FileManagementSettingsStoring {
     private struct State {

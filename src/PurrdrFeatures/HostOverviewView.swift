@@ -113,7 +113,7 @@ struct HostOverviewView: View {
                 switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
         case .connection:
             if let hostID {
-                HostConnectionSection(hostID: hostID, overview: overview)
+                HostConnectionSection(hostID: hostID, overview: overview, hosts: hosts)
             }
         case .notifications:
             let needsSignIn = HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)
@@ -275,6 +275,7 @@ struct HostRowLabel: View {
 struct HostConnectionSection: View {
     let hostID: UUID
     let overview: HostOverview
+    let hosts: HostsModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -288,6 +289,9 @@ struct HostConnectionSection: View {
                 }
             }
             .accessibilityIdentifier("hosts.connection")
+            if hosts.usesRelayMode(hostID) {
+                HostRelayUsageRow(hostID: hostID, hosts: hosts)
+            }
         }
     }
 

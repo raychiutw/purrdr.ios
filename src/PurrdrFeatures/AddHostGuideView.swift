@@ -692,13 +692,37 @@ struct AddHostGuideView: View {
             case .toggle?:
                 if let host = model.savedHost, let push = hostPush(host.id) {
                     // 不用 List(它沒有自適應內容的高度):一般卡片列,隨字級長高(#727)。
-                    HostPushRow(push: push, pair: onPair)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                        .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("guide.notifications")
+                    let note = model.notificationNote(support: push.support, isReadOnly: push.isReadOnly, isOn: push.model.state == .on)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HostPushRow(push: push, pair: onPair)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+                            .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("guide.notifications")
+                        if let note {
+                            Text(verbatim: note.text)
+                                .font(.footnote)
+                                .foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("guide.notifications.hint")
+                        }
+                        if push.model.state == .on {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Notification Types")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondaryText)
+                                    .accessibilityAddTraits(.isHeader)
+                                    .accessibilityIdentifier("guide.notifications.kinds")
+                                PushKindToggles(push: push)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                        }
+                    }
                 }
             case .signIn?:
                 Button {
@@ -708,6 +732,11 @@ struct AddHostGuideView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .accessibilityIdentifier("guide.signIn")
+                Text(verbatim: AddHostGuideModel.NotificationNote.signInRequired.text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("guide.notifications.hint")
             case nil:
                 EmptyView()
             }
@@ -720,6 +749,7 @@ struct AddHostGuideView: View {
                     .accessibilityIdentifier("guide.hostServiceHint")
             }
         }
+        .hostPushConfirmation(model.savedHost.flatMap { hostPush($0.id) }.map { [$0] } ?? [])
     }
 
     // MARK: - 底部玻璃面板(控制層)

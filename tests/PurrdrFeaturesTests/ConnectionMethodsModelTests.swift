@@ -98,6 +98,19 @@ struct ConnectionMethodsModelTests {
         #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, true, false])
     }
 
+    @Test("指定目前使用:合併列表立刻換成新連線的成員,不留著舊連線")
+    func selectCurrentRebuildsMergedListSource() throws {
+        let host = HostConfiguration(name: "Studio", connection: Self.relayConnection).addingConnection(Self.sshConnection)
+        let model = makeModel(host)
+        model.select(.host(host.id))
+        let before = try #require(model.agentList.list(for: .host(host.id)))
+
+        try model.selectConnection(host.connections[1].id, of: host.id)
+
+        let after = try #require(model.agentList.list(for: .host(host.id)))
+        #expect(after !== before)
+    }
+
     @Test("自動備援:只有 2 組以上才開得起來,預設關;存下來")
     func failoverNeedsTwoConnections() throws {
         let single = HostConfiguration(name: "Studio", connection: Self.sshConnection)
