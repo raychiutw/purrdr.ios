@@ -9,6 +9,8 @@ public enum BrandColor {
 
     public static let accentLight = theme.mixed(with: black, amount: 0.12)
     public static let accentDark = theme.mixed(with: white, amount: 0.20)
+    /// 承載小字、且要落在最亮的深色表面(`#3A3A3C` 選取列)上的深色值:混白 33%,對 `#3A3A3C` 4.54:1。
+    public static let accentTextDark = theme.mixed(with: white, amount: 0.33)
     public static let accentLightHighContrast = theme.mixed(with: black, amount: 0.37)
     public static let accentDarkHighContrast = theme.mixed(with: white, amount: 0.74)
 }

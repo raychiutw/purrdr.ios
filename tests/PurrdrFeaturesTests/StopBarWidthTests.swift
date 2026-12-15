@@ -42,7 +42,7 @@ struct StopBarWidthTests {
         let row = StopBarWorkingRow(isWriting: false, since: Date(), subagentCount: 0, showSubagents: {})
             .environment(\.dynamicTypeSize, type)
         let controller = NSHostingController(rootView: row)
-        return controller.sizeThatFits(in: CGSize(width: 80, height: 1000))
+        return controller.sizeThatFits(in: CGSize(width: 50, height: 1000))
     }
 
     /// 膠囊已不含停止鈕(停止鈕在輸入框),macOS 的系統字不隨 Dynamic Type 放大,所以量「AX 字級可以折行、一般字級單行」這個行為本身:
@@ -53,7 +53,7 @@ struct StopBarWidthTests {
         #expect(large.height < 30, "一般字級要單行,實測 \(large.height)")
         for type in [DynamicTypeSize.accessibility1, .accessibility3, .accessibility5] {
             let wrapped = narrowSize(type: type)
-            #expect(wrapped.height > large.height, "\(type) 窄寬度沒有折行(\(wrapped.height) vs \(large.height))")
+            #expect(wrapped.height > large.height, "\(type) 窄寬度沒有折行(\(wrapped) vs \(large))")
         }
     }
 

@@ -33,8 +33,8 @@ enum InlineButtonSpacing {
 }
 
 extension AccessibleColors {
-    /// 文字按鈕(次要)的主色字:`AccessibleColors.accent`,對各背景都 ≥ 4.5:1。
-    static let inlineButtonText = accent
+    /// 文字按鈕(次要)的主色字:`AccessibleColors.accentText`,對各背景都 ≥ 4.5:1。
+    static let inlineButtonText = accentText
 
     /// 文字按鈕(警告)的紅字。
     static let destructiveButtonText = ContrastPalette(

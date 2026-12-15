@@ -63,6 +63,11 @@ enum AccessibleColors {
         light: BrandColor.accentLight, dark: BrandColor.accentDark,
         lightHighContrast: BrandColor.accentLightHighContrast, darkHighContrast: BrandColor.accentDarkHighContrast)
 
+    /// 狀態字與文字按鈕的主色字:同 `accent`,深色改用較亮的 `accentTextDark`(對選取列 `#3A3A3C` 也 ≥ 4.5:1)。
+    static let accentText = ContrastPalette(
+        light: BrandColor.accentLight, dark: BrandColor.accentTextDark,
+        lightHighContrast: BrandColor.accentLightHighContrast, darkHighContrast: BrandColor.accentDarkHighContrast)
+
     /// 主色填色上的字與符號(ADR-0011):淺色白字(5.25:1)、深色黑字(6.87:1);增加對比 8.36:1、15.16:1。
     static let onAccent = ContrastPalette(
         light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
@@ -238,7 +243,7 @@ extension AccessibleColors {
 extension AccessibleColors {
     /// 聊天列「工作中」狀態文字(iPad 稽核 `testAccessibilityAuditTwoColumns` 量到:主色在被選取的列〔底色是主色調〕上對比不足):
     /// 比主色深一階(淺色)／亮一階(深色),選取底色上也 ≥ 4.5:1。
-    static let statusWorking = accent
+    static let statusWorking = accentText
 }
 
 extension ShapeStyle where Self == Color {
