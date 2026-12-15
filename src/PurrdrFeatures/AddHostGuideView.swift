@@ -749,6 +749,7 @@ struct AddHostGuideView: View {
                     .accessibilityIdentifier("guide.hostServiceHint")
             }
         }
+        .hostPushConfirmation(model.savedHost.flatMap { hostPush($0.id) }.map { [$0] } ?? [])
     }
 
     // MARK: - 底部玻璃面板(控制層)
