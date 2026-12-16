@@ -131,4 +131,16 @@ struct TokenRetirementEngineTests {
         _ = engine.handle(.retire(1, request(relaySlot, key: key)))
         #expect(engine.handle(.retire(2, request(relaySlot, token: "z", key: other))) == [.acquireLease(other), .start(2, deadline: .seconds(10))])
     }
+
+    @Test("排隊中(不是隊首)的退役收到結果或期限事件:丟掉,不提早結算、也不動別人的租約")
+    func queuedRetirementIgnoresEarlyEvents() {
+        var engine = TokenRetirementEngine()
+        _ = engine.handle(.retire(1, request(relaySlot, token: "a", key: key)))
+        _ = engine.handle(.retire(2, request(httpsSlot, token: "b", key: key)))
+
+        #expect(engine.handle(.attemptSucceeded(2, inUse: true)) == [])
+        #expect(engine.handle(.deadlineReached(2, inUse: true)) == [])
+        // 隊首結算後才輪到第二筆。
+        #expect(engine.handle(.attemptSucceeded(1, inUse: false)).contains(.start(2, deadline: .seconds(10))))
+    }
 }

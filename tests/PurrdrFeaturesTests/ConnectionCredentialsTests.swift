@@ -176,7 +176,9 @@ struct ConnectionCredentialsTests {
     func deadlineReleasesTheLease() async throws {
         relay.behavior = .hang
         let credentials = makeCredentials(sleeper: RecordingSleeper(fires: { _ in true }))
-        _ = await credentials.retire(retiring(relaySlot, token: "old", via: relayVia), reason: .replaced).outcome
+        let retirement = credentials.retire(retiring(relaySlot, token: "old", via: relayVia), reason: .replaced)
+        #expect(throws: DialDeferred.self) { try credentials.dialPermit(for: relaySlot, method: .relay) }
+        #expect(await retirement.outcome == .orphaned(.deadlineExceeded))
         try credentials.dialPermit(for: relaySlot, method: .relay)
     }
 
@@ -195,6 +197,9 @@ struct ConnectionCredentialsTests {
         inUse.value = true
         _ = await credentials.retire(retiring(httpsSlot, token: "old", via: httpsVia), reason: .replaced).outcome
         #expect(reconnects.slots.isEmpty)
+        // 對照:同樣「在用」,有互斥鍵的中繼組就會重連(證明上面的「不重連」不是恆真)。
+        _ = await credentials.retire(retiring(relaySlot, token: "old2", via: relayVia), reason: .replaced).outcome
+        #expect(reconnects.slots == [relaySlot])
     }
 
     // MARK: - install(Saga)
@@ -259,6 +264,10 @@ struct ConnectionCredentialsTests {
         #expect(first == nil)
         #expect(same == nil)
         #expect(https.revocations.isEmpty)
+        // 對照:新舊不同就退役(證明上面的「不退役」不是恆真)。
+        let changed = try credentials.install(IssuedCredential(deviceToken: "t2"), at: httpsSlot, via: httpsVia) {}
+        #expect(await changed?.outcome == .revoked)
+        #expect(https.log.all.filter { $0.hasPrefix("revoke:") } == ["revoke:t1"])
     }
 
     // MARK: - replace(編輯時換掉一組)
