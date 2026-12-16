@@ -417,21 +417,14 @@ struct AgentRequestsModelTests {
         AnswerEcho(prompt: AnsweredPrompt(question: nil, choice: "x"), expected: expected, anchor: .init(position: .start))
     }
 
-    @Test("提問去重:整題比對題目與完整答案;子字串、別題、別的答案都不算已帶出")
-    func questionDedupMatchesWholeAnswers() {
+    @Test("提問回音:收起只看有沒有較新的紀錄,不比對答案內容;沒有新紀錄、只有提問結果的證據都不收")
+    func questionEchoSettlesOnNewerRecordNotOnAnswerText() {
         let want = Self.echo(expected: [.init(question: "Q", parts: ["1"])])
-        func settled(_ call: ToolCallStep) -> Bool { want.isSettled(by: .init(questionCalls: [call])) }
-
-        #expect(settled(Self.askCall(result: Self.answered("Q", "1"))))
-        #expect(!settled(Self.askCall(result: Self.answered("Q", "10"))), "「1」不能被「10」誤命中")
-        #expect(!settled(Self.askCall(result: Self.answered("Q", "21"))))
-        #expect(!settled(Self.askCall(question: "別題", result: Self.answered("別題", "1"))), "別題的同樣答案不算")
-        #expect(!want.isSettled(by: .init(hasNewerRecord: true)), "提問回音不因較新的紀錄就收起")
-
-        let multi = Self.echo(expected: [.init(question: "Q", parts: ["甲", "乙"])])
-        #expect(multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲, 乙"))])))
-        #expect(multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "乙, 甲"))])), "多選順序不同仍算")
-        #expect(!multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲"))])), "只含其中一項不算")
+        #expect(!want.isSettled(by: .init()), "沒有新紀錄就保留")
+        #expect(want.isSettled(by: .init(hasNewerRecord: true)), "較新的紀錄出現就收起,不論答案是否相同")
+        #expect(want.isSettled(by: .init(startsNewTurn: true)))
+        // 提問結果單獨不是證據:是否較新由錨點判斷(hasNewerRecord)。
+        #expect(!want.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "1"))])))
     }
 
     @Test("核准回音:有較新的 Agent 紀錄才收起;新一輪一律收起;提問結果不相干")

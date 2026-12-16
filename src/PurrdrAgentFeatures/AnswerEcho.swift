@@ -4,10 +4,8 @@ import PurrdrCore
 /// 回答核准或提問成功後留在對話裡的「你選了什麼」(每個 Pane 一則,只在這支裝置本機、不上傳)。
 /// 選項卡本身已收掉;這一則留在對話最底的「需要你」列,規則如下(都只看錨點之後的新內容,**錨點找不到就保留**):
 /// - 使用者之後又送出訊息(新的一輪):收起。
-/// - 提問:對話紀錄裡錨點之後新增的提問工具結果,逐題比對題目與完整答案都相同才算已帶出(換成紀錄那份,不重複顯示);
-///   紀錄沒有提問工具結果的 Agent(Codex、Antigravity)留到下一輪。
-/// - 核准:紀錄沒有「已允許」可比對,所以錨點之後出現任何較新的 Agent 紀錄(被核准動作的工具結果、之後的文字)就收起,
-///   讓紀錄以更新的內容接手顯示。
+/// - 提問與核准共用同一條保險網:錨點之後出現任何較新的 Agent 紀錄(新的列、錨點那串工具多了步驟或結果)就收起,
+///   讓紀錄以更新的內容接手顯示;收起不依賴答案比對(紀錄的措辭、Agent 種類或主機版本都不影響)。
 /// - 同一個 Pane 有下一則回音時被取代。
 public struct AnswerEcho: Equatable, Sendable {
     /// 回答當下對話的位置;之後新增的內容才算新的。
@@ -116,27 +114,10 @@ public struct AnswerEcho: Equatable, Sendable {
         return Evidence(startsNewTurn: startsNewTurn, hasNewerRecord: newer, questionCalls: calls)
     }
 
-    /// 這些新內容讓回音可以收起了嗎。
+    /// 這些新內容讓回音可以收起了嗎。收起規則只在這裡,提問與核准共用:
+    /// 新的一輪,或錨點之後出現任何較新的 Agent 紀錄(這一輪已繼續往下走)就收起,不依賴答案比對。
     package func isSettled(by evidence: Evidence) -> Bool {
-        if evidence.startsNewTurn { return true }
-        if expected.isEmpty { return evidence.hasNewerRecord }
-        let recorded = evidence.questionCalls.flatMap { QuestionTranscriptLines.lines(for: $0) ?? [] }
-        return expected.allSatisfy { want in
-            recorded.contains { line in
-                guard line.question.trimmingCharacters(in: .whitespacesAndNewlines) == want.question,
-                    case .answered(let text) = line.outcome
-                else { return false }
-                return Self.sameAnswer(text, want)
-            }
-        }
-    }
-
-    /// 整題比對:去前後空白後完全相同,或以逗號分隔的各段(多選)集合相同;不做子字串比對(「1」不會命中「10」)。
-    private static func sameAnswer(_ recorded: String, _ want: ExpectedAnswer) -> Bool {
-        let text = recorded.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text == want.joined { return true }
-        let pieces = text.components(separatedBy: ", ").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        return Set(pieces) == Set(want.parts) && pieces.count == want.parts.count
+        evidence.startsNewTurn || evidence.hasNewerRecord
     }
 
     static func filledResultCount(_ run: ToolRun) -> Int {
