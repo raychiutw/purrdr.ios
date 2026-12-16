@@ -142,6 +142,49 @@ struct RelayPairingIntoExistingHostTests {
         #expect(try appKeys.appKey(for: https.id) == "old-key")
     }
 
+    @Test("重新配對遇到主機重裝(使用者確認後):只換這一組的身分,別組不動,新權杖與金鑰換上,備援對這組的身分封鎖要解除")
+    func acceptedIdentityChangeReplacesOnlyThisGroup() throws {
+        try tokens.setDeviceToken("https-token", for: https)
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        let afterFirst = try #require(model.hosts.first)
+        let relayEntry = try #require(afterFirst.connections.first { $0.connection.method == .relay })
+        let reinstalled = try #require(
+            RelayAddress(
+                keyHash: Self.address.keyHash, hostPublicKey: String(repeating: "cd", count: 32), relayURL: Self.address.relayURL))
+
+        try model.applyRelayPairing(
+            to: afterFirst, address: reinstalled, deviceToken: "new-token", appKey: "new-key", selecting: false, acceptingIdentityChange: true)
+
+        let updated = try #require(model.hosts.first)
+        #expect(updated.connections.count == 2)
+        let newRelay = try #require(updated.connections.first { $0.id == relayEntry.id })
+        #expect(newRelay.identity == .relayPublicKey(String(repeating: "cd", count: 32)))
+        #expect(newRelay.connection.relay == reinstalled)
+        let https = try #require(updated.connections.first { $0.connection.method == .https })
+        #expect(https == afterFirst.connections.first { $0.connection.method == .https })
+        #expect(try tokens.deviceToken(for: self.https.id, connection: relayEntry.id) == "new-token")
+        #expect(try tokens.deviceToken(for: self.https) == "https-token")
+        #expect(try appKeys.appKey(for: self.https.id) == "new-key")
+        let oldSignature = HostFailover.Signature(afterFirst)
+        #expect(oldSignature.replacedIdentities(in: HostFailover.Signature(updated)) == [relayEntry.id])
+    }
+
+    @Test("沒有確認時換身分照舊被擋:什麼都不寫")
+    func unacceptedIdentityChangeIsStillRejected() throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        let afterFirst = try #require(model.hosts.first)
+        let reinstalled = try #require(
+            RelayAddress(
+                keyHash: Self.address.keyHash, hostPublicKey: String(repeating: "cd", count: 32), relayURL: Self.address.relayURL))
+
+        #expect(throws: RelayHostSupportError.differentHost) {
+            try model.applyRelayPairing(to: afterFirst, address: reinstalled, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        }
+        #expect(model.hosts.first == afterFirst)
+    }
+
     /// 撤銷記錄:token、經哪個連線(位址)、當時帶的 app 金鑰。
     struct Revocation { var token: String; var via: HostConfiguration.Connection; var appKey: String? }
 

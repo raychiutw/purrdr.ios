@@ -22,6 +22,8 @@ public final class RelayPairingModel {
         /// 等已核准的裝置核准;`expiresAt` 是主機給的到期時間(讀不懂時 `nil`,只顯示等待)。
         case pending(verificationCode: String, expiresAt: Date?)
         case approved
+        /// 重新配對時掃到的主機公鑰與這組原本釘住的不同(主機可能重裝過):停下來等使用者確認是不是同一台,確認前不連線。
+        case confirmingIdentityChange
         case problem(RelayPairingProblem)
     }
 
@@ -51,6 +53,12 @@ public final class RelayPairingModel {
     @ObservationIgnored private var expectedRoomID: String?
     /// 重新配對或換中繼服務(#1375):握手拿到的主機公鑰必須等於這組原本釘住的(小寫十六進位),否則是另一台主機。
     @ObservationIgnored private var requiredHostPublicKey: String?
+    /// 公鑰不符時是請使用者確認(重新配對),還是直接當成別台主機擋下(換中繼服務以外的情況)。
+    @ObservationIgnored private var allowsIdentityChange = false
+    /// 使用者已確認「是同一台」:這次配對不再比對釘住的公鑰,存檔時要帶著它(`applyRelayPairing(acceptingIdentityChange:)`)。每次重新掃描都歸零。
+    public private(set) var identityChangeAccepted = false
+    /// 等使用者確認時暫存的邀請;確認後才用它連線。
+    @ObservationIgnored private var invitationAwaitingIdentityConfirmation: RelayPairingInvitation?
     /// 核准後才發現不是同一台主機(備援):剛拿到、不會存下的裝置權杖要撤銷再丟棄。參數:這次的中繼位址、權杖、這次的 app 金鑰。
     @ObservationIgnored public var unwantedTokenDiscarder: (@MainActor (RelayAddress, String, String) -> Void)?
     /// 這次是更新既有那組中繼連線(重新配對、換中繼服務),不是新增:完成文字不同。
@@ -88,8 +96,23 @@ public final class RelayPairingModel {
     }
 
     /// 要求主機公鑰(十六進位,不分大小寫)相同:掃到別台主機的 QR 在核准前就中止。與 `expect` 分開,不被它覆蓋。
-    public func requireHostPublicKey(_ hex: String?) {
+    /// `allowingIdentityChange`:不符時改為請使用者確認(`confirmingIdentityChange`),不直接擋下。
+    public func requireHostPublicKey(_ hex: String?, allowingIdentityChange: Bool = false) {
         requiredHostPublicKey = hex
+        allowsIdentityChange = allowingIdentityChange
+    }
+
+    /// 使用者確認「是同一台」:這一次配對改以新的主機身分完成。同步呼叫(不經 Task,#1002)。
+    public func acceptIdentityChange() {
+        guard phase == .confirmingIdentityChange, let invitation = invitationAwaitingIdentityConfirmation else { return }
+        invitationAwaitingIdentityConfirmation = nil
+        identityChangeAccepted = true
+        begin(invitation)
+    }
+
+    /// 使用者取消:什麼都不寫,回到掃描前。
+    public func declineIdentityChange() {
+        reset()
     }
 
     // MARK: - 入口
@@ -100,6 +123,7 @@ public final class RelayPairingModel {
         guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
               let invitation = RelayPairingInvitation(link: url)
         else { return false }
+        identityChangeAccepted = false
         begin(invitation)
         return true
     }
@@ -116,6 +140,8 @@ public final class RelayPairingModel {
     public func reset() {
         cancel()
         remainingSeconds = nil
+        identityChangeAccepted = false
+        invitationAwaitingIdentityConfirmation = nil
         phase = .idle
     }
 
@@ -143,10 +169,15 @@ public final class RelayPairingModel {
             return
         }
         // 掃描當下就比對:QR 的主機指紋不是釘住公鑰的指紋,就是另一台主機,不連線、不送核准請求。
-        if let required = requiredHostPublicKey, let pinned = HostIdentityVerifier.bytes(hex: required),
+        if !identityChangeAccepted, let required = requiredHostPublicKey, let pinned = HostIdentityVerifier.bytes(hex: required),
            RelayPairingInvitation.fingerprint(ofHostPublicKey: pinned) != relay.hostFingerprint.lowercased()
         {
-            phase = .problem(.differentHost)
+            if allowsIdentityChange {
+                invitationAwaitingIdentityConfirmation = invitation
+                phase = .confirmingIdentityChange
+            } else {
+                phase = .problem(.differentHost)
+            }
             return
         }
         savedHost = nil
@@ -208,7 +239,7 @@ public final class RelayPairingModel {
     }
 
     private func isDifferentHost(_ hostKey: Data?) -> Bool {
-        guard let requiredHostPublicKey, let hostKey else { return false }
+        guard !identityChangeAccepted, let requiredHostPublicKey, let hostKey else { return false }
         return ConnectionIdentity.relayPublicKey(hostKey.lowercaseHex) != .relayPublicKey(requiredHostPublicKey)
     }
 

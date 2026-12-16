@@ -154,6 +154,59 @@ struct RelayPairingModelTests {
         #expect(saved.hosts.isEmpty)
     }
 
+    @Test("重新配對遇到主機重裝(2026-12-16):掃描當下停下來請使用者確認,確認前不連線、不送核准請求、不存任何東西")
+    func reinstalledHostAsksBeforeConnecting() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32), allowingIdentityChange: true)
+
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+
+        #expect(model.phase == .confirmingIdentityChange)
+        #expect(pairing.invitations.isEmpty)
+        #expect(saved.hosts.isEmpty)
+        #expect(!model.identityChangeAccepted)
+    }
+
+    @Test("重新配對遇到主機重裝:使用者確認「是同一台」後才連線、核准並存下,存檔時帶著已確認")
+    func acceptingTheNewIdentityCompletesPairing() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32), allowingIdentityChange: true)
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+
+        model.acceptIdentityChange()
+        await model.settled()
+
+        #expect(model.phase == .approved)
+        #expect(model.identityChangeAccepted)
+        #expect(saved.hosts.count == 1)
+        #expect(pairing.invitations.count == 1)
+    }
+
+    @Test("重新配對遇到主機重裝:取消什麼都不做,回到掃描前;重新掃描仍會再問,不沿用上次的確認")
+    func decliningTheNewIdentityChangesNothing() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32), allowingIdentityChange: true)
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+
+        model.declineIdentityChange()
+
+        #expect(model.phase == .idle)
+        #expect(pairing.invitations.isEmpty)
+        #expect(saved.hosts.isEmpty)
+        #expect(!model.identityChangeAccepted)
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+        #expect(model.phase == .confirmingIdentityChange)
+    }
+
     @Test("重新配對(#1375):QR 指紋相符(釘住的公鑰)照常配對並存下")
     func pinnedHostKeyMatchApproves() async throws {
         let pairing = FakeRelayPairing()

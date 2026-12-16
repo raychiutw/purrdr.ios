@@ -1300,9 +1300,11 @@ public final class HostsModel {
     /// 在既有主機新增、換服務或重新配對一組中繼連線(#1331、#1375):配對得到的中繼連線併進**原本那台主機**當一組連線方式,不另存新主機;
     /// `selecting` 為真時切過去。不經 HTTPS／SSH 連線、不呼叫 `relay.access`、不複製其他連線的裝置權杖。
     /// 裝置權杖是這次配對新發的(新裝置),存在中繼那一組的鍵下;原本的連線與權杖不動。已有中繼那組就換掉它的位址(識別不變)。
+    /// `acceptingIdentityChange`:重新配對時使用者確認過「主機重裝、是同一台」,才接受這一組換成新的主機公鑰(只影響這一組)。
     /// 金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
     func applyRelayPairing(
-        to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String, selecting: Bool = true
+        to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String, selecting: Bool = true,
+        acceptingIdentityChange: Bool = false
     ) throws {
         // 引導進行中使用者可能改過這台主機:以目前存著的為準,不在才用開引導時那份。
         let current = hosts.first { $0.id == previous.id } ?? previous
@@ -1320,7 +1322,8 @@ public final class HostsModel {
         }
         // 這組原本釘住的主機公鑰:掃到的不是同一台主機就拒絕(#1375;只比這組自己的,不比其他連線方式)。
         let oldRelay = current.connections.first { $0.id == connectionID }?.connection.relay
-        if let oldRelay, oldRelay.hostIdentity != address.hostIdentity {
+        // 使用者已確認主機重裝(`acceptingIdentityChange`)才換這一組的身分;身分寫入只經 `replacingConnection`(`HostConnectionEntry.replace`)。
+        if let oldRelay, oldRelay.hostIdentity != address.hostIdentity, !acceptingIdentityChange {
             throw RelayHostSupportError.differentHost
         }
         // 先存新的、再撤銷舊的(#1383):新權杖與 app 金鑰寫入並讀回 → 存主機設定並同步更新記憶體的 hosts(其他存檔不會把舊位址寫回)→

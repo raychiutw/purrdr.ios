@@ -127,4 +127,18 @@ struct NoSSHHostOperationsGuardTests {
         }
         #expect(offenders.isEmpty, "Demo 以外仍開 herdr bridge:\(offenders)")
     }
+
+    /// `relay.access` 已從 app 移除(使用者 2026-12-16 決定):中繼的設定與換金鑰完全獨立,不經 HTTPS／SSH 讀主機的中繼資訊。
+    /// 只剩 codegen 同步來的協定型別(`HostServiceProtocol.swift`,不能手改;`.relayAccessResult` 出現在窮舉的 switch 是編譯器要求);
+    /// 送請求(`.relayAccess(`)、字串 `"relay.access"`、能力 `relay_access` 與 `HostServiceFeature.relayAccess` 都不得再出現。
+    @Test("app 不再呼叫 relay.access")
+    func noRelayAccessCalls() throws {
+        let banned = [".relayAccess(", "\"relay.access\"", "\"relay_access\"", "HostServiceFeature.relayAccess", "case relayAccess"]
+        var offenders: [String] = []
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
+            guard source.url.lastPathComponent != "HostServiceProtocol.swift" else { continue }
+            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+        }
+        #expect(offenders.isEmpty, "仍有 relay.access 呼叫:\(offenders)")
+    }
 }

@@ -159,25 +159,34 @@ public struct HostScreens {
         let hosts = hosts
         let hostID = host.id
         guard RelayConnectionOffer.canReplace(host) == (replacing != nil) else { return nil }
+        // 存檔時要知道使用者有沒有確認過「主機重裝」:問配對 model 本身(它是唯一知道的),不另存一份旗標。
+        let pairingBox = WeakPairing()
         let saveIntoThisHost: RelayPairingModel.SaveHost = { paired, token, appKey in
             guard case .relay(let address) = paired.connection else { throw RelayHostSupportError.hostLacksRelay }
             let current = hosts.hosts.first { $0.id == hostID } ?? host
-            try hosts.applyRelayPairing(to: current, address: address, deviceToken: token, appKey: appKey, selecting: false)
+            try hosts.applyRelayPairing(
+                to: current, address: address, deviceToken: token, appKey: appKey, selecting: false,
+                acceptingIdentityChange: pairingBox.model?.identityChangeAccepted ?? false)
         }
         let setup = makeRelaySetup(saveHost: saveIntoThisHost)
+        pairingBox.model = setup?.pairing
         setup?.hostName = host.name
         // 完成畫面與回呼拿到的是這台既有主機(不是配對時暫時產生的那筆)。
         setup?.pairing.savedHostResolver = { [weak hosts] _ in hosts?.hosts.first { $0.id == hostID } ?? host }
         setup?.pairing.updatesExistingConnection = replacing != nil
         // 重新配對與換服務:只能是同一台主機,公鑰要等於這組原本釘住的(只比這組自己的,不比其他連線方式)。
         if let replacing, let pinned = host.connections.first(where: { $0.id == replacing })?.connection.relay?.hostPublicKey {
-            setup?.pairing.requireHostPublicKey(pinned)
+            setup?.pairing.requireHostPublicKey(pinned, allowingIdentityChange: true)
             setup?.pairing.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
                 // 配對到不是同一台主機:剛拿到、不會存下的權杖經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
                 hosts?.discardUnwantedRelayToken(host: hostID, connection: replacing, address: address, token: token, appKey: appKey)
             }
         }
         return setup
+    }
+
+    @MainActor private final class WeakPairing {
+        weak var model: RelayPairingModel?
     }
 
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。

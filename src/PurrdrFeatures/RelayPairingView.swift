@@ -69,6 +69,16 @@ struct RelayPairingView: View {
             header(symbol: "checkmark.circle.fill", title: Text("You’re connected"))
             Text(verbatim: model.completionMessage)
                 .multilineTextAlignment(.center)
+        case .confirmingIdentityChange:
+            header(symbol: "questionmark.circle", title: Text("This host looks different"))
+            VStack(spacing: 6) {
+                Text("This host’s identity has changed.")
+                Text("If you just reinstalled the host, tap “Same Host” to continue.")
+                Text("If you’re not sure, tap Cancel.")
+            }
+            .multilineTextAlignment(.center)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("relayPairing.confirmIdentity")
         case .problem(let problem):
             ErrorLabel(problem.headline, area: "RelayPairing", error: ErrorDescriptor(category: "relay_pairing", code: problem.recordCode))
                 .font(.title2.weight(.semibold))
@@ -120,6 +130,22 @@ struct RelayPairingView: View {
                 }
                 .primaryInlineButton()
                 .accessibilityIdentifier("relayPairing.done")
+            case .confirmingIdentityChange:
+                // 同步呼叫(#1002):確認前什麼都不寫,取消回到掃描前。
+                Button {
+                    model.acceptIdentityChange()
+                } label: {
+                    Text("Same Host")
+                }
+                .primaryInlineButton()
+                .accessibilityIdentifier("relayPairing.sameHost")
+                Button {
+                    model.declineIdentityChange()
+                } label: {
+                    Text("Cancel")
+                }
+                .barSecondaryButton()
+                .accessibilityIdentifier("relayPairing.cancelIdentity")
             case .problem(let problem):
                 if problem.canScanAgain {
                     Button {
