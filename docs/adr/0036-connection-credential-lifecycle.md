@@ -9,22 +9,30 @@
 
 ## 決策
 
-`ConnectionCredentials`(`PurrdrFeatures`)是憑證生命週期的唯一入口,規則只在它與核心的 `TokenRetirementEngine`:
+`ConnectionCredentials`(`PurrdrFeatures`)是憑證生命週期的唯一入口,規則只在它與核心的 `TokenRetirementEngine`。**沒有任何對 `HostsModel` 的回呼**:有哪幾組(拓撲)隨呼叫傳入,撥號端以 `ConnectionRef`(slot 加連線方式)傳入。
 
-- **Strategy `CredentialAdapter`**(每種連線方式一個:HTTPS、SSH、中繼):撥號互斥鍵(`exclusivityKey`;中繼是 app 金鑰)、改設定後舊權杖還能不能用(`credentialSurvives`)、附屬憑證(中繼 app 金鑰)的寫入與補償(`stageAttachments`)、怎麼請主機撤銷(`revocation` 回 `RevocationPlan`:嘗試、不需要、沒有路徑)。
+- **Strategy `CredentialAdapter`**(每種連線方式一個:HTTPS 與 SSH 共用 `TokenAdapter`、中繼是 `RelayAdapter`):家族 `family`(`CredentialFamily` 列舉)、撥號互斥鍵(`exclusivityKey(for:revoking:)`;只有中繼有,鍵是 app 金鑰的值,型別是 `ExclusivityKey` 列舉)、改設定後舊權杖還能不能用(`credentialSurvives`)、附屬憑證(中繼 app 金鑰)的寫入與補償(`stageAttachments`)、怎麼請主機撤銷(`revocation` 回 `RevocationPlan`:嘗試、不需要、沒有路徑)、整台主機刪除時的收尾(`hostRemoved`)。對 `ConnectionMethod` 的 exhaustive switch 只有 `CredentialAdapters.adapter(for:)` 一處。撤銷管道(開臨時連線)在 `RevocationChannels`,由 composition root 注入;`HostAdapter` 不再有撤銷或清理。
 - **Saga `install`**:先寫新權杖與附屬憑證並讀回確認 → `commit`(存主機設定)→ 才退役舊的。`commit` 失敗就補償還原,**什麼都不撤銷**。
-- **Lease `DialLeaseTable`**:退役期間持有互斥鍵的租約;唯一的撥號閘門在取憑證處(`StoredRelayCredentials.credential()`),租約持有時丟可重試的 `DialDeferred`(備援不計次、`HostErrorText` 說白話)。撤銷連線自己用記憶體的金鑰庫,不經閘門。
-- **純值狀態機 `TokenRetirementEngine`**(形狀同 `ConnectionFailoverEngine`:事件進、決策出、不讀時鐘):同一把互斥鍵的退役排隊序列化;共用權杖(同一台主機另一組存著同一把)是 `keptShared`,由模組自己讀存檔判斷、呼叫端不傳旗標;未重新確認的主機不送權杖(`orphaned(.hostUnconfirmed)`);沒有撤銷路徑是 `orphaned(.noRevocationPath)`;等核准的 HTTPS 配對是 `expiresOnHost`(不是孤兒)。期限由注入的 `Sleep` 計時,到了放棄、記孤兒、釋放租約。
-- **結算**:孤兒記進 `possibleOrphans`(已配對裝置頁的白話提示);刪主機時失敗的另計 `unrevokedRemovedHostCount`(主機清單提示)。結算時那組仍在用(目前使用或備援引擎使用中)就關掉舊連線、重建。診斷事件 `credential_retired`(固定代碼,不記權杖與位址)。
+- **退役 `retire(intent)`**:`replaced`、`connectionRemoved`、`hostRemoved`、`discarded` 四種意圖。**刪除整台主機也走同一條路**:每一組(含目前使用)各自退役;目前使用那組的撤銷工作順便做主機端清理(推播配對移除、還原公鑰),**清理與撤銷在同一個工作、同一條臨時連線、同一個期限**(刪除主機 20 秒,其餘 10 秒,`RetirementPolicy`);位址未確認的主機每一組一律標孤兒、不送出任何權杖。
+- **撥號閘門 `DialGating.permit(ref)`**:退役期間持有互斥鍵的租約(從入列到結算,按鍵計數);撥號在取憑證前(`StoredRelayCredentials.credential()`)問閘門,鍵被持有就**等待**(可取消),全部結算才放行。**不丟錯、沒有重連回呼**:等待的撥號放行後以新憑證撥號。撤銷連線自己不經閘門。目前只有中繼有互斥鍵,所以閘門只接在中繼傳輸;HTTPS 與 SSH 的鍵是 nil,閘門本來就是 no-op。
+- **純值狀態機 `TokenRetirementEngine`**(形狀同 `ConnectionFailoverEngine`:事件進、決策出、不讀時鐘):**唯一的排程規則**:兩筆退役同 slot 或同互斥鍵就依到達順序排隊,否則並行。共用權杖(同一台主機另一組存著同一把;整台刪除除外,同一把只撤銷一次)是 `keptShared`,由模組自己讀存檔判斷;重複退役(同主機同權杖)共用同一筆;未重新確認的主機不送權杖(`orphaned(.hostUnconfirmed)`);沒有撤銷路徑是 `orphaned(.noRevocationPath)`;等核准的 HTTPS 配對是 `expiresOnHost`(不是孤兒)。期限由執行器(`RetirementExecuting`,正式 `TaskRetirementExecutor` 加注入的 `Sleep`,測試 `ManualRetirementExecutor` 同步驅動)計時,到了取消、記孤兒、釋放租約。
+- **結算**:孤兒記進 `orphans`(已配對裝置頁的白話提示);整台刪除失敗的另計 `removedHostCount`(主機清單提示)。還沒還原的公鑰放在 `RevocationSink`,期限取消也留得住,由 `Retirement.deviceKeyLeftBehind` 帶給畫面。
 
 ## 補充 ADR-0034
 
 - **撤銷只經那一組自己的連線方式**(#1379):不跨組借通道,所以 `RetiredDeviceRevocation`(經另一組開臨時橋接撤銷)已刪除。
 - **換成不同種類的連線一律退役舊權杖**(不再「中繼沿用 HTTPS 權杖」);Tailscale SSH 與 OpenSSH 同屬 SSH 家族、同一台主機仍沿用。
-- 刪除的舊程式:`retireReplacedToken`、`retireRelayToken`、`discardUnwantedRelayToken`、`pausedConnectionHosts`(暫停整台主機連線,改成只擋那把金鑰的撥號)、撤銷側的 `DeadlineRace`、`tokenSurvives`、`RetiredDeviceRevocation`。
+- 刪除的舊程式:`retireReplacedToken`、`retireRelayToken`、`discardUnwantedRelayToken`、`pausedConnectionHosts`、撤銷側的 `DeadlineRace`、`tokenSurvives`、`RetiredDeviceRevocation`、`DialLeaseTable`、`DialDeferred`、`HostAdapter.cleanUpAfterRemoval／revocation(of:)`、`HostsModel.revocationConfiguration`。
+
+## 行為變化
+
+- 位址未確認的主機整台刪除:每一組一律標孤兒(含目前使用那組),不再略過。
+- 被擋的中繼撥號改為等待,不再丟 `DialDeferred`;畫面不再有「更新登入中」的說明。
+- 整台刪除時目前使用的 SSH 那組的權杖現在也會撤銷(以前只清理公鑰與推播)。
+- 主機清單與刪除主機的提示計數,改由模組的帳本提供。
 
 ## 後果
 
 - 新增連線方式只要寫一個 adapter;撤銷、期限、互斥、孤兒標示不必再抄。
 - `IssuedCredential.identityPin` 先帶著、尚未由此模組存檔(主機身分仍是主機層級欄位)。
-- 重建連線用「丟掉該主機的成員再重建」,期間有一次短暫重連。
+- `HostsModel.connectionCredentials` 是 IUO、init 結尾指派一次:環境(`HostAdapterEnvironment`)的閉包要在 init 完成前捕捉 `self`,與 `connections`、`memberEnvironment` 同一個模式;測試要換 adapter 或執行器,在建構時給。
