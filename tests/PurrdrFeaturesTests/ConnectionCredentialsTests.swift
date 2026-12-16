@@ -352,7 +352,7 @@ struct ConnectionCredentialsTests {
         let retirements = credentials.retire(.hostRemoved(topology, secret: nil, cleanup: HostCleanup(restoresDeviceKey: false)))
         await executor.runAll()
 
-        #expect(retirements.count == 3)
+        try #require(retirements.count == 3, "每一組都要有一個把手")
         #expect(retirements[0] === retirements[2])
         #expect(retirements.allSatisfy { $0.settledOutcome == .revoked })
         #expect(https.revocations.map(\.token) == ["same"])
