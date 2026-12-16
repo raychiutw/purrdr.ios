@@ -15,14 +15,11 @@ public struct ReportedControl: Equatable, Sendable {
     public var value: String?
     /// 給人看的名稱(只有模型會有);沒有就用 `value`。
     public var display: String?
-    /// 這個值從哪來(診斷用)。
-    public var source: String?
 
-    public init(state: State, value: String? = nil, display: String? = nil, source: String? = nil) {
+    public init(state: State, value: String? = nil, display: String? = nil) {
         self.state = state
         self.value = value
         self.display = display
-        self.source = source
     }
 
     init(_ wire: HostServiceProtocol.AgentControlValue) {
@@ -34,7 +31,6 @@ public struct ReportedControl: Equatable, Sendable {
         }
         value = wire.value
         display = wire.display
-        source = wire.source
     }
 
     /// 讀到的值;不是 known(或沒有值)是 `nil`。
@@ -43,8 +39,6 @@ public struct ReportedControl: Equatable, Sendable {
 
 /// 一個 Pane 的 Agent 控制狀態(`agent.controls.result`):目前值與主機確定的可選項。
 public struct ReportedAgentControls: Equatable, Sendable {
-    public var agent: String?
-    public var agentVersion: String?
     public var model: ReportedControl
     public var effort: ReportedControl
     public var permissionMode: ReportedControl
@@ -57,12 +51,10 @@ public struct ReportedAgentControls: Equatable, Sendable {
     public var effortOptionsSource: String?
 
     public init(
-        agent: String? = nil, agentVersion: String? = nil, model: ReportedControl, effort: ReportedControl,
+        model: ReportedControl, effort: ReportedControl,
         permissionMode: ReportedControl, approvalPolicy: String? = nil, permissionModeOptions: [String] = [],
         effortOptions: [String] = [], effortOptionsSource: String? = nil
     ) {
-        self.agent = agent
-        self.agentVersion = agentVersion
         self.model = model
         self.effort = effort
         self.permissionMode = permissionMode
@@ -74,7 +66,7 @@ public struct ReportedAgentControls: Equatable, Sendable {
 
     public init(_ result: HostServiceProtocol.AgentControlsResult) {
         self.init(
-            agent: result.agent, agentVersion: result.agentVersion, model: ReportedControl(result.model),
+            model: ReportedControl(result.model),
             effort: ReportedControl(result.effort), permissionMode: ReportedControl(result.permissionMode),
             approvalPolicy: result.approvalPolicy, permissionModeOptions: result.permissionModeOptions,
             effortOptions: result.effortOptions, effortOptionsSource: result.effortOptionsSource)
@@ -84,11 +76,4 @@ public struct ReportedAgentControls: Equatable, Sendable {
     public var unknownControls: [String] {
         [("model", model), ("effort", effort), ("permission_mode", permissionMode)].compactMap { $0.1.state == .unknown ? $0.0 : nil }
     }
-}
-
-/// 讀一個 Pane 目前的 Agent 控制狀態(主機服務的 `agent.controls`)。
-/// 主機服務沒宣告 `agent_controls` 時丟 `HostServiceError.hostServiceUpdateRequired(.agentControls, …)`,
-/// 呼叫端顯示「需要更新主機服務」,**不退回解析畫面或對話紀錄**(ADR-0037)。
-public protocol AgentControlsReading: Sendable {
-    func agentControls(paneID: String) async throws -> ReportedAgentControls
 }

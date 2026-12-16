@@ -24,7 +24,7 @@ struct HTTPSAgentControlsTests {
 
         let controls = try await Self.connection(service).agentControls(paneID: "w1:p1")
 
-        #expect(controls.model == ReportedControl(state: .known, value: "claude-opus-5-5", source: "transcript"))
+        #expect(controls.model == ReportedControl(state: .known, value: "claude-opus-5-5"))
         #expect(controls.effort.knownValue == "medium")
         #expect(controls.permissionMode.knownValue == "acceptEdits")
         #expect(controls.permissionModeOptions == ["normal", "acceptEdits", "plan"])
@@ -105,7 +105,6 @@ struct AgentControlsSharedCasesTests {
                 #expect(control.state == (state == "known" ? .known : state == "unsupported" ? .unsupported : .unknown), Comment(rawValue: name))
                 #expect(control.value == wire["value"] as? String, Comment(rawValue: name))
                 #expect(control.display == wire["display"] as? String, Comment(rawValue: name))
-                #expect(control.source == wire["source"] as? String, Comment(rawValue: name))
             }
             #expect(reported.permissionModeOptions == expect["permission_mode_options"] as? [String], Comment(rawValue: name))
             #expect(reported.effortOptions == expect["effort_options"] as? [String] ?? [], Comment(rawValue: name))

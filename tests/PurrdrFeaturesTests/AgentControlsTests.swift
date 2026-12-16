@@ -151,10 +151,11 @@ struct AgentControlsTests {
 
     // MARK: 顯示
 
-    @Test("膠囊顯示與標題列:Claude 一律顯示,Codex 要讀到模型,標題列只有可切換或有狀態列的 Agent 帶模式")
+    @Test("膠囊顯示:主機回報有權限模式的顯示,Codex 要讀到模型;還沒讀到主機回報都先不顯示")
     func displays() {
         let claudeBare = Self.controls(Self.claude, nil)
-        #expect(claudeBare.showsModelCapsule)
+        #expect(!claudeBare.showsModelCapsule)
+        #expect(Self.controls(Self.claude, .claude()).showsModelCapsule)
         let codexBare = Self.controls(Self.codex, nil)
         #expect(!codexBare.showsModelCapsule)
         let codexModel = Self.controls(Self.codex, .codex(model: "gpt-5.5", approvalPolicy: "on-request"))
@@ -181,5 +182,56 @@ struct AgentControlsTests {
         #expect(!claude().canChooseModel(.init(isChoosingModel: true)))
         let codex = AgentControls(dialect: Self.codex, reported: nil, link: .init(agentStatus: .idle))
         #expect(!codex.canChooseModel(open))
+    }
+
+    // MARK: 這個 Agent 支不支援:以主機回報為準
+
+    @Test("有沒有權限模式看主機的 state,不看 Agent 方言:Claude 方言收到 unsupported 就沒有;Codex 方言收到 known 就有")
+    func supportFollowsHostState() {
+        let unsupported = ReportedAgentControls(
+            model: .value("claude-opus-4-7"), effort: .value("medium"), permissionMode: ReportedControl(state: .unsupported))
+        #expect(!Self.controls(Self.claude, unsupported).supportsPermissionMode)
+        #expect(!Self.controls(Self.claude, unsupported).canSwitchPermissionMode(isSwitching: false))
+        #expect(Self.controls(Self.codex, .claude()).supportsPermissionMode)
+        #expect(!Self.controls(Self.claude, nil).supportsPermissionMode, "還沒讀到主機回報:先不顯示")
+        #expect(Self.controls(Self.claude, nil, needsHostUpdate: true).supportsPermissionMode, "主機太舊:顯示並說明需要更新")
+    }
+
+    @Test("模型膠囊:有權限模式、或主機讀到模型才顯示;Codex 沒讀到模型就不顯示")
+    func capsuleFollowsHost() {
+        #expect(Self.controls(Self.claude, .claude(model: nil)).showsModelCapsule)
+        #expect(Self.controls(Self.codex, .codex()).showsModelCapsule)
+        let codexUnknown = ReportedAgentControls(
+            model: ReportedControl(state: .unknown), effort: ReportedControl(state: .unknown),
+            permissionMode: ReportedControl(state: .unsupported))
+        #expect(!Self.controls(Self.codex, codexUnknown).showsModelCapsule)
+    }
+
+    @Test("effort 選項取自主機;來源是 default 時標出來")
+    func effortOptionsFromHost() {
+        let catalog = ReportedAgentControls(
+            model: .value("m"), effort: .value("low"), permissionMode: .value("normal"),
+            effortOptions: ["low", "high"], effortOptionsSource: "catalog")
+        #expect(Self.controls(Self.claude, catalog).effortOptions == ["low", "high"])
+        #expect(!Self.controls(Self.claude, catalog).effortOptionsAreDefault)
+        #expect(Self.controls(Self.claude, .claude()).effortOptionsAreDefault)
+        #expect(Self.controls(Self.claude, nil).effortOptions.isEmpty)
+    }
+
+    // MARK: SwitchedMode 的結束條件
+
+    @Test("SwitchedMode:主機值變了就跟上;連續讀到舊值 maximumReads 次就過期")
+    func switchedModeLifecycle() {
+        var switched = AgentControls.SwitchedMode(mode: .plan, reportedValue: "normal")
+        #expect(switched.afterRead(hostValue: "acceptEdits") == .caughtUp)
+        #expect(switched.afterRead(hostValue: nil) == .caughtUp, "讀不出來也不是舊值")
+        for _ in 1..<AgentControls.SwitchedMode.maximumReads {
+            guard case .keep(let next) = switched.afterRead(hostValue: "normal") else {
+                Issue.record("未達上限應該繼續保留")
+                return
+            }
+            switched = next
+        }
+        #expect(switched.afterRead(hostValue: "normal") == .expired)
     }
 }

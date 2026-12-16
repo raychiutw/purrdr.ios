@@ -25410,6 +25410,17 @@
           }
         }
       }
+    },
+    "These are the usual levels. The host couldn’t confirm which ones this model supports." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些是常見的層級，主機無法確認這個模型實際支援哪些。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -15,8 +15,8 @@ struct ConversationModelChoiceTests {
     static func opened(
         kind: String = "claude", status: String = "idle", sleeper: RecordingSleeper = RecordingSleeper { $0 == .milliseconds(300) }
     ) async throws -> ConversationAnswerTests.Setup {
-        let setup = try ConversationAnswerTests.setup(
-            sleeper: sleeper, links: .init(agentControlsReader: FakeAgentControlsReader(.claude(model: "claude-opus-5-5"))))
+        let setup = try ConversationAnswerTests.setup(sleeper: sleeper)
+        await setup.host.setAgentControls(.claude(model: "claude-opus-5-5"))
         await setup.host.bridge.expect(bridge, reply: ConversationAnswerTests.snapshot(status: status, kind: kind))
         await setup.model.poll()
         await setup.model.refreshControls()

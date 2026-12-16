@@ -95,6 +95,7 @@ public actor FakeHostConnection: HostConnection {
         case ping
         case integrations = "integration.list"
         case reportPresence = "pane.report_metadata"
+        case agentControls = "agent.controls"
         case workspaceRename = "workspace.rename"
         case tabRename = "tab.rename"
         case tabClose = "tab.close"
@@ -257,6 +258,13 @@ public actor FakeHostConnection: HostConnection {
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
         let call = "reportPresence \(paneID) \(model ?? "-") \(seq)"
         if try await takeStub(.reportPresence, as: Void.self, call: call, params: ["pane_id": paneID]) != nil { return }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
+
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls {
+        let call = "agentControls \(paneID)"
+        if let controls = try await takeStub(.agentControls, as: ReportedAgentControls.self, call: call, params: ["pane_id": paneID]) { return controls }
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)
     }

@@ -17,6 +17,10 @@ package final class UnknownInterpretationReporter {
         record(UnknownInterpretation.kinds(in: controls), agent: agent, to: events)
     }
 
+    package func noteSwitchedModeExpired(agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(switchedModeExpired: true), agent: agent, to: events)
+    }
+
     private func record(_ kinds: Set<InterpretationKind>, agent: String?, to events: DiagnosticEvents?) {
         for kind in kinds.subtracting(reported).sorted(by: { $0.rawValue < $1.rawValue }) {
             reported.insert(kind)

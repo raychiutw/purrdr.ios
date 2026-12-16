@@ -137,8 +137,6 @@ public final class ConversationModel {
     public private(set) var sessionStatus: ClaudeSessionStatus?
     /// 讀 session 狀態的來源(SSH 主機上的 session 檔、HTTPS 的 `usage.session_context`);`nil` 時只用退回算法。
     public let sessionStatusReader: (any ClaudeSessionStatusReading)?
-    /// 主機的 Agent 控制狀態來源(模型、effort、權限模式;`agent.controls`,#1406);`nil` 時不顯示控制值。
-    public let agentControlsReader: (any AgentControlsReading)?
     /// 這台主機的 Agent 整合(#828):沒有 session 時說明原因並提供安裝。
     public let agentIntegration: AgentIntegrationModel?
     /// 這台主機的 Claude Code hook 設定(#989):提問或核准只能到終端機回答時,卡片給「開啟」入口;`nil` 時沒有入口。
@@ -813,7 +811,6 @@ public final class ConversationModel {
         public var agentFiles: AgentFileLoads?
         public var gitChanges: (any GitChangesReading)?
         public var sessionStatusReader: (any ClaudeSessionStatusReading)?
-        public var agentControlsReader: (any AgentControlsReading)?
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
         /// 這台主機的 Agent 整合(#828):聊天讀不到 session 時說明並提供安裝;`nil` 時行為不變。
         public var agentIntegration: AgentIntegrationModel?
@@ -837,9 +834,8 @@ public final class ConversationModel {
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
             diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil,
-            claudeHooks: ClaudeHooksSettingsModel? = nil, agentControlsReader: (any AgentControlsReading)? = nil
+            claudeHooks: ClaudeHooksSettingsModel? = nil
         ) {
-            self.agentControlsReader = agentControlsReader
             self.claudeHooks = claudeHooks
             self.sendLane = sendLane
             self.agentIntegration = agentIntegration
@@ -906,7 +902,6 @@ public final class ConversationModel {
         agentFiles = links.agentFiles
         gitChanges = links.gitChanges
         sessionStatusReader = links.sessionStatusReader
-        agentControlsReader = links.agentControlsReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
         agentIntegration = links.agentIntegration
         claudeHooks = links.claudeHooks
@@ -1594,8 +1589,8 @@ public final class ConversationModel {
             let nowMillis = UInt64(max(0, clock.now().timeIntervalSince1970 * 1000))
             // herdr 忽略不大於上次的 seq(即使過了 TTL):以時鐘起算並保持單調(R-H22)。
             let seq = presenceSequence.next(nowMilliseconds: nowMillis)
-            let model = metadata.model.map(TranscriptMetadata.displayName(ofModel:))
-            try? await client.reportPresence(paneID: paneID, model: model, seq: seq)
+            // 目前模型與控制項同一個來源(主機的 `agent.controls`),不另讀對話紀錄 metadata。
+            try? await client.reportPresence(paneID: paneID, model: controls.modelName, seq: seq)
             do {
                 try await sleep(.seconds(30))
             } catch {
@@ -2389,7 +2384,7 @@ public final class ConversationModel {
     public private(set) var reportedControls: ReportedAgentControls?
     /// 主機服務沒宣告 `agent_controls`:控制項顯示「需要更新主機服務」,不退回解析畫面或對話紀錄。
     public private(set) var controlsNeedHostUpdate = false
-    /// 剛切換權限模式後 app 自己記得的模式(主機回報的值一變就作廢)。
+    /// 剛切換權限模式後 app 自己記得的模式(主機回報的值一變、或讀了幾次仍沒變就作廢;過渡機制,由 #1407 移除)。
     private var switchedMode: AgentControls.SwitchedMode?
     @ObservationIgnored private var controlsReadAt: Date?
     @ObservationIgnored private var controlsReadStatus: AgentStatus?
@@ -2400,7 +2395,7 @@ public final class ConversationModel {
 
     /// 輪詢迴圈每輪呼叫:第一次、Agent 狀態變了、切換之後或隔了一段時間才讀(指令預算:平常的輪詢不多讀)。
     private func refreshControlsIfDue() async {
-        guard !isOffline, agentControlsReader != nil else { return }
+        guard !isOffline else { return }
         let now = clock.now()
         let due = controlsStale || controlsReadStatus != agentStatus
             || controlsReadAt.map { now.timeIntervalSince($0) >= Self.controlsInterval } ?? true
@@ -2411,16 +2406,24 @@ public final class ConversationModel {
     /// 向主機讀一次這個 Pane 的控制狀態。主機服務太舊(沒宣告 `agent_controls`)時記下、顯示更新提示;
     /// 其他失敗(連線、Pane 不見)沿用上次的值。
     public func refreshControls() async {
-        guard let reader = agentControlsReader else { return }
         controlsStale = false
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
         do {
-            let result = try await reader.agentControls(paneID: paneID)
+            let result = try await client.agentControls(paneID: paneID)
             guard !Task.isCancelled else { return }
             if controlsNeedHostUpdate { controlsNeedHostUpdate = false }
             if result != reportedControls { reportedControls = result }
             unknownInterpretations.note(result, agent: agentKind, to: diagnosticEvents)
+            if let switched = switchedMode {
+                switch switched.afterRead(hostValue: result.permissionMode.knownValue) {
+                case .keep(let next): switchedMode = next
+                case .caughtUp: switchedMode = nil
+                case .expired:
+                    switchedMode = nil
+                    unknownInterpretations.noteSwitchedModeExpired(agent: agentKind, to: diagnosticEvents)
+                }
+            }
         } catch HostServiceError.hostServiceUpdateRequired {
             guard !Task.isCancelled else { return }
             if !controlsNeedHostUpdate { controlsNeedHostUpdate = true }
@@ -2523,6 +2526,24 @@ public final class ConversationModel {
     /// 子頁上的層級滑桿(讀到 `/effort` 面板後才有)。
     public var effortSlider: SlashPanelSlider? { controlSwitcher.effortSlider }
 
+    /// effort 子頁列出的層級:主機依模型給的選項(`agent.controls` 的 `effort_options`);主機沒給時才用面板滑桿上有的。
+    public var effortChoices: [String] {
+        let hostOptions = controls.effortOptions
+        return hostOptions.isEmpty ? (effortSlider?.levels ?? []) : hostOptions
+    }
+
+    /// 目前在滑桿上選到的層級(面板的滑桿位置,切換進行中以它為準)。
+    public var currentEffortChoice: String? {
+        guard let slider = effortSlider, let index = slider.current, slider.levels.indices.contains(index) else { return nil }
+        return slider.levels[index].lowercased()
+    }
+
+    /// 點一個層級(以名稱):對到面板滑桿的同名層級再移動;滑桿上沒有這個層級(面板與主機的選項不一致)就不動。
+    public func chooseEffort(named level: String) async {
+        guard let index = effortSlider?.levels.firstIndex(where: { $0.lowercased() == level.lowercased() }) else { return }
+        await chooseEffortLevel(index)
+    }
+
     /// Ultracode 開關只在目前模型支援 xhigh 時出現。
     public var showsUltracode: Bool { controlSwitcher.showsUltracode }
 
@@ -2545,11 +2566,6 @@ public final class ConversationModel {
 
     /// 面板 sheet 被使用者關掉(下滑或「完成」)時:面板還開著就按 Esc 取消,不改設定(#366)。
     public func dismissPanel() async { await controlSwitcher.dismissPanel() }
-
-    // MARK: - 狀態列(#446)
-
-    /// 這個 Agent 的畫面有可讀的狀態列(Antigravity):模式、模型、effort 只顯示、不能在 app 切換。
-    public var readsStatusLine: Bool { controls.readsStatusLine }
 
     // MARK: - 權限模式(#306、#383)
 

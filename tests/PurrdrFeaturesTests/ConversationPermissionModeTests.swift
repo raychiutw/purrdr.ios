@@ -3,6 +3,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// Claude 權限模式膠囊(#306、#1406):目前模式與可選項來自主機的 `agent.controls`(結構化欄位,不讀畫面);
@@ -26,17 +27,15 @@ struct ConversationPermissionModeTests {
 
     /// 開好聊天,並讀一次主機回報的控制狀態(`reported` 預設是一般模式、三種可切換)。
     static func opened(
-        reported: ReportedAgentControls = .claude(), reader: FakeAgentControlsReader? = nil,
+        reported: ReportedAgentControls = .claude(), reply: AgentControlsReply? = nil,
         links: ConversationModel.HostLinks = .init()
-    ) async throws -> (setup: ConversationAnswerTests.Setup, reader: FakeAgentControlsReader) {
-        let reader = reader ?? FakeAgentControlsReader(reported)
-        var links = links
-        links.agentControlsReader = reader
+    ) async throws -> (setup: ConversationAnswerTests.Setup, reader: RoutingHost) {
         let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, links: links)
+        await setup.host.setAgentControls(reply ?? .controls(reported))
         await setup.host.bridge.expect(bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
         await setup.model.poll()
         await setup.model.refreshControls()
-        return (setup, reader)
+        return (setup, setup.host)
     }
 
     static func shiftTabCount(_ setup: ConversationAnswerTests.Setup) async -> Int {
@@ -178,7 +177,7 @@ struct ConversationPermissionModeTests {
         let (setup, reader) = try await Self.opened(reported: .claude(mode: "plan"))
         #expect(setup.model.permissionMode == .plan)
 
-        await reader.set(.claude(mode: "acceptEdits"))
+        await reader.setAgentControls(.claude(mode: "acceptEdits"))
         await setup.model.refreshControls()
 
         #expect(setup.model.permissionMode == .acceptEdits)
@@ -218,9 +217,78 @@ struct ConversationPermissionModeTests {
         await setup.model.refreshControls()
         #expect(setup.model.permissionMode == .acceptEdits, "主機的值沒變,仍顯示切到的")
 
-        await reader.set(.claude(mode: "plan"))
+        await reader.setAgentControls(.claude(mode: "plan"))
         await setup.model.refreshControls()
         #expect(setup.model.permissionMode == .plan, "電腦端又改了,以主機為準")
+    }
+
+    @Test("切換沒反映出來:主機連續讀到舊值 N 次就作廢、改顯示主機的值,並記一筆 unknown 診斷")
+    func switchedModeExpiresWhenHostNeverCatchesUp() async throws {
+        let recorded = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
+        let (setup, _) = try await Self.opened(reported: .claude(mode: "normal"), links: .init(diagnosticEvents: events))
+        await setup.host.bridge.expect(Self.bridge, reply: Self.screen(.normal))
+        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
+        await setup.host.bridge.expect(Self.bridge, reply: Self.screen(.acceptEdits))
+        await setup.model.setPermissionMode(.acceptEdits)
+
+        for _ in 1..<AgentControls.SwitchedMode.maximumReads {
+            await setup.model.refreshControls()
+            #expect(setup.model.permissionMode == .acceptEdits, "還沒到上限,仍顯示切到的")
+        }
+        await setup.model.refreshControls()
+        await events.flush()
+
+        #expect(setup.model.permissionMode == .normal, "到上限:不再顯示切到的,以主機的值為準")
+        let kinds = recorded.withLock { $0 }.compactMap { event -> String? in
+            if case .interpretationUnknown(let kind, _) = event { kind } else { nil }
+        }
+        #expect(kinds == ["permission_mode_switch"])
+    }
+
+    @Test("主機的值在上限內跟上:作廢但不記診斷")
+    func switchedModeCaughtUpIsNotReported() async throws {
+        let recorded = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
+        let (setup, reader) = try await Self.opened(reported: .claude(mode: "normal"), links: .init(diagnosticEvents: events))
+        await setup.host.bridge.expect(Self.bridge, reply: Self.screen(.normal))
+        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
+        await setup.host.bridge.expect(Self.bridge, reply: Self.screen(.acceptEdits))
+        await setup.model.setPermissionMode(.acceptEdits)
+
+        await reader.setAgentControls(.claude(mode: "acceptEdits"))
+        await setup.model.refreshControls()
+        await reader.setAgentControls(.claude(mode: "plan"))
+        await setup.model.refreshControls()
+        await events.flush()
+
+        #expect(setup.model.permissionMode == .plan)
+        #expect(recorded.withLock { $0 }.isEmpty)
+    }
+
+    @Test("主機回報這個 Agent 沒有權限模式(unsupported):不顯示權限模式控制,即使它是 Claude 方言")
+    func unsupportedFromHostHidesPermissionMode() async throws {
+        let unsupported = ReportedAgentControls(
+            model: .value("claude-opus-5-5"), effort: .value("medium"), permissionMode: ReportedControl(state: .unsupported))
+        let (setup, _) = try await Self.opened(reported: unsupported)
+
+        #expect(!setup.model.supportsPermissionMode)
+        #expect(!setup.model.canSwitchPermissionMode)
+    }
+
+    @Test("effort 選項取自主機(不從模型目錄推);主機只給預設五級時標出來")
+    func effortChoicesComeFromHost() async throws {
+        let narrowed = ReportedAgentControls(
+            model: .value("claude-opus-5-5"), effort: .value("medium"), permissionMode: .value("normal"),
+            permissionModeOptions: ["normal"], effortOptions: ["low", "medium", "high"], effortOptionsSource: "catalog")
+        let (setup, reader) = try await Self.opened(reported: narrowed)
+        #expect(setup.model.controls.effortOptions == ["low", "medium", "high"])
+        #expect(!setup.model.controls.effortOptionsAreDefault)
+
+        await reader.setAgentControls(.claude())
+        await setup.model.refreshControls()
+        #expect(setup.model.controls.effortOptions == ["low", "medium", "high", "xhigh", "max"])
+        #expect(setup.model.controls.effortOptionsAreDefault)
     }
 
     // MARK: - 可選項與切不到
@@ -230,7 +298,7 @@ struct ConversationPermissionModeTests {
         let (setup, reader) = try await Self.opened(reported: .claude(mode: "plan"))
         #expect(setup.model.permissionModeOptions == [.normal, .acceptEdits, .plan])
 
-        await reader.set(.claude(mode: "plan", options: ["normal", "acceptEdits", "plan", "auto"]))
+        await reader.setAgentControls(.claude(mode: "plan", options: ["normal", "acceptEdits", "plan", "auto"]))
         await setup.model.refreshControls()
 
         #expect(setup.model.permissionModeOptions == [.normal, .acceptEdits, .plan, .auto])
@@ -251,8 +319,7 @@ struct ConversationPermissionModeTests {
 
     @Test("主機沒宣告 agent_controls:顯示需要更新主機服務,不退回讀畫面或對話紀錄")
     func hostWithoutCapabilityDoesNotFallBack() async throws {
-        let reader = FakeAgentControlsReader(.updateRequired)
-        let (setup, _) = try await Self.opened(reader: reader)
+        let (setup, _) = try await Self.opened(reply: .updateRequired)
 
         #expect(setup.model.controlsNeedHostUpdate)
         #expect(setup.model.permissionMode == nil)
@@ -267,7 +334,7 @@ struct ConversationPermissionModeTests {
     func readFailureKeepsLastValues() async throws {
         let (setup, reader) = try await Self.opened(reported: .claude(mode: "plan"))
 
-        await reader.set(.failure)
+        await reader.setAgentControls(.failure)
         await setup.model.refreshControls()
 
         #expect(setup.model.permissionMode == .plan)
@@ -276,11 +343,10 @@ struct ConversationPermissionModeTests {
 
     @Test("主機升級後重讀:更新提示消失、值出現")
     func upgradeClearsUpdateHint() async throws {
-        let reader = FakeAgentControlsReader(.updateRequired)
-        let (setup, _) = try await Self.opened(reader: reader)
+        let (setup, reader) = try await Self.opened(reply: .updateRequired)
         #expect(setup.model.controlsNeedHostUpdate)
 
-        await reader.set(.claude(mode: "plan"))
+        await reader.setAgentControls(.claude(mode: "plan"))
         await setup.model.refreshControls()
 
         #expect(!setup.model.controlsNeedHostUpdate)

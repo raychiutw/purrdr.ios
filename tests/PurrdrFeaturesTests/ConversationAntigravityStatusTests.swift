@@ -24,13 +24,11 @@ struct ConversationAntigravityStatusTests {
         return setup
     }
 
-    static func opened(controls: ReportedAgentControls, links: ConversationModel.HostLinks = .init()) async throws -> (setup: ConversationModelTests.Setup, reader: FakeAgentControlsReader) {
-        let reader = FakeAgentControlsReader(controls)
-        var links = links
-        links.agentControlsReader = reader
+    static func opened(controls: ReportedAgentControls, links: ConversationModel.HostLinks = .init()) async throws -> (setup: ConversationModelTests.Setup, reader: RoutingHost) {
         let setup = try await opened(links: links)
+        await setup.host.setAgentControls(controls)
         await setup.model.refreshControls()
-        return (setup, reader)
+        return (setup, setup.host)
     }
 
     @Test("主機回報 plan 模式:顯示模型膠囊,但不能切換模型;不讀畫面")
@@ -74,7 +72,7 @@ struct ConversationAntigravityStatusTests {
         let (setup, reader) = try await Self.opened(controls: .antigravity(mode: "acceptEdits"))
         #expect(setup.model.permissionMode == .acceptEdits)
 
-        await reader.set(.failure)
+        await reader.setAgentControls(.failure)
         await setup.model.refreshControls()
 
         #expect(setup.model.permissionMode == .acceptEdits)
@@ -82,8 +80,8 @@ struct ConversationAntigravityStatusTests {
 
     @Test("主機沒宣告 agent_controls:不退回讀畫面,顯示需要更新主機服務")
     func hostWithoutCapabilityShowsUpdateHint() async throws {
-        let reader = FakeAgentControlsReader(.updateRequired)
-        let setup = try await Self.opened(links: .init(agentControlsReader: reader))
+        let setup = try await Self.opened()
+        await setup.host.setAgentControls(.updateRequired)
         await setup.model.refreshControls()
 
         #expect(setup.model.controlsNeedHostUpdate)

@@ -204,17 +204,17 @@ private struct EffortPage: View {
 
     var body: some View {
         List {
-            if let slider = model.effortSlider {
+            if model.effortSlider != nil {
                 Section {
-                    Picker(String(localized: "Effort"), selection: selection(slider)) {
-                        ForEach(Array(slider.levels.enumerated()), id: \.offset) { index, level in
+                    Picker(String(localized: "Effort"), selection: selection) {
+                        ForEach(model.effortChoices, id: \.self) { level in
                             HStack(spacing: 8) {
                                 Text(verbatim: ConversationModel.effortName(of: level) ?? level)
                                 if let badge = model.effortOption(level)?.badge {
                                     CatalogBadgeView(badge: badge)
                                 }
                             }
-                            .tag(index)
+                            .tag(level.lowercased())
                         }
                     }
                     .pickerStyle(.inline)
@@ -265,13 +265,19 @@ private struct EffortPage: View {
     }
 
     private var explanation: some View {
-        Text("Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions.")
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions.")
+            if model.controls.effortOptionsAreDefault {
+                Text("These are the usual levels. The host couldn’t confirm which ones this model supports.")
+                    .accessibilityIdentifier("effort.defaultOptions")
+            }
+        }
     }
 
-    private func selection(_ slider: SlashPanelSlider) -> Binding<Int> {
+    private var selection: Binding<String> {
         Binding(
-            get: { slider.current ?? -1 },
-            set: { level in Task { await model.chooseEffortLevel(level) } }
+            get: { model.currentEffortChoice ?? "" },
+            set: { level in Task { await model.chooseEffort(named: level) } }
         )
     }
 }

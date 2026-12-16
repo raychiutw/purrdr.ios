@@ -101,6 +101,11 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
     public func readSnapshot() async throws -> HostSnapshot { try await client.snapshot() }
     public func herdrVersion() async throws -> String { try await client.ping() }
     public func listIntegrations() async throws -> [AgentIntegration] { try await client.integrations() }
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls {
+        guard let provider = channel as? any AgentControlsProviding else { throw HostServiceError.unsupported("agent.controls") }
+        return try await provider.agentControls(paneID: paneID)
+    }
+
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
         try await client.reportPresence(paneID: paneID, model: model, seq: seq)
     }

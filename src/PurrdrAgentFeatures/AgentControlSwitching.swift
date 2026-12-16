@@ -87,7 +87,7 @@ package final class AgentControlSwitcher {
     /// 目標是略過權限或自動時,輪替一圈回到看過的模式就停(這個 session 沒開,再按也不會出現)。
     /// 失敗記在 `permissionModeFailure`,可再試;離開聊天(取消)時直接結束、不算失敗。
     package func setPermissionMode(_ target: AgentPermissionMode) async {
-        guard let host, host.controls.supportsPermissionMode, !isSwitchingPermissionMode, target.isSwitchable else { return }
+        guard let host, host.controls.switchesPermissionModeByKeys, !isSwitchingPermissionMode, target.isSwitchable else { return }
         // 有自己輪替的 Agent:目標不在輪替裡(例如略過權限)按不出來,一個鍵都不送。
         if let cycle = host.permissionModeCycle, !cycle.contains(target) { return }
         guard !host.isReadOnly else {

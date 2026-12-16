@@ -13,9 +13,8 @@ struct ConversationAntigravityModeTests {
     static let bridge = HerdrCommand.bridge()
 
     static func opened(status: String = "idle") async throws -> ConversationAnswerTests.Setup {
-        let reader = FakeAgentControlsReader(.antigravity(mode: "auto"))
-        let setup = try ConversationAnswerTests.setup(
-            sleeper: RecordingSleeper { $0 == .milliseconds(300) }, links: .init(agentControlsReader: reader))
+        let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) })
+        await setup.host.setAgentControls(.antigravity(mode: "auto"))
         await setup.host.bridge.expect(bridge, reply: ConversationAnswerTests.snapshot(status: status, kind: "agy", session: false))
         await setup.model.poll()
         await setup.model.refreshControls()

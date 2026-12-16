@@ -81,14 +81,39 @@ public struct AgentControls: Sendable, Equatable {
 
     /// 切換權限模式後 app 自己知道「剛切到哪個模式」:主機回報的值還是切換當下那個(對話紀錄尚未寫入、畫面又只能推測)時,
     /// 先顯示切到的模式;主機的值一變就以主機為準。這是 app 對自己動作的記憶,不是解析任何文字。
+    ///
+    /// **過渡機制,由 #1407 移除**:切換程序改由主機做、回報切換後的值之後就不需要它。
+    /// 有明確的結束條件,切換失敗時不會永遠顯示錯的值:主機的值變了(跟上了),或切換後主機連續讀 `maximumReads` 次仍是舊值(作廢並記診斷)。
     public struct SwitchedMode: Sendable, Equatable {
+        /// 切換後最多讀幾次主機狀態;仍是舊值就作廢。
+        public static let maximumReads = 3
+
         public var mode: AgentPermissionMode
         /// 切換當下主機回報的權限模式原值。
         public var reportedValue: String?
+        /// 切換後已讀過幾次主機狀態(主機值仍是舊值的次數)。
+        public private(set) var reads = 0
 
         public init(mode: AgentPermissionMode, reportedValue: String?) {
             self.mode = mode
             self.reportedValue = reportedValue
+        }
+
+        public enum Outcome: Sendable, Equatable {
+            /// 主機還沒跟上,繼續顯示切到的模式。
+            case keep(SwitchedMode)
+            /// 主機的值變了:以主機為準,記憶作廢。
+            case caughtUp
+            /// 讀了 `maximumReads` 次仍是舊值:作廢,呼叫端記診斷。
+            case expired
+        }
+
+        /// 主機又回報了一次權限模式原值(`nil` 是讀不出來)之後的結果。
+        public func afterRead(hostValue: String?) -> Outcome {
+            if hostValue != reportedValue { return .caughtUp }
+            var next = self
+            next.reads += 1
+            return next.reads >= Self.maximumReads ? .expired : .keep(next)
         }
     }
 
@@ -111,9 +136,6 @@ public struct AgentControls: Sendable, Equatable {
     }
 
     // MARK: - 值
-
-    /// 這個 Agent 的畫面有可讀的狀態列(Antigravity):模式、模型、effort 只顯示、不能在 app 切換。
-    public var readsStatusLine: Bool { dialect.statusLine != nil }
 
     /// 目前模型的顯示名稱;主機還沒回報或讀不出是 `nil`。
     public var modelName: String? {
@@ -163,8 +185,20 @@ public struct AgentControls: Sendable, Equatable {
 
     // MARK: - 可選項與能力
 
-    /// 只有畫面方言有權限模式(Claude Code)且驗證過才開放切換。
-    public var supportsPermissionMode: Bool { dialect.switchesPermissionMode }
+    /// 這個 Agent 有權限模式:以主機回報為準(`unsupported` 就沒有),不看 app 端的 Agent 方言。
+    /// 主機服務太舊時也顯示(控制項說明「需要更新主機服務」)。
+    public var supportsPermissionMode: Bool {
+        needsHostUpdate || (reported.map { $0.permissionMode.state != .unsupported } ?? false)
+    }
+
+    /// app 能用按鍵切換這個 Agent 的權限模式(Shift+Tab 加讀畫面驗證):切換程序還在 app,所以仍看方言。**由 #1407 移除**。
+    public var switchesPermissionModeByKeys: Bool { supportsPermissionMode && dialect.switchesPermissionMode }
+
+    /// 目前模型可選的 effort 層級(主機依模型目錄給);還沒讀到是空的。
+    public var effortOptions: [String] { reported?.effortOptions ?? [] }
+
+    /// 主機給的 effort 層級只是預設的五級、不是依模型目錄確定的(`effort_options_source == default`)。
+    public var effortOptionsAreDefault: Bool { reported?.effortOptionsSource == "default" }
 
     /// 面板上的模式選項(依輪替順序,主機只列可切換的,app 不再過濾);目前是 `dontAsk` 這類不在輪替裡的模式時多一列只顯示的它。
     public var permissionModeOptions: [AgentPermissionMode] {
@@ -173,8 +207,9 @@ public struct AgentControls: Sendable, Equatable {
         return options
     }
 
-    /// 模型膠囊要顯示:Claude(可切換),或 Codex 有讀到目前模型(只顯示、說明不能在 app 內切換,#384)。
-    public var showsModelCapsule: Bool { supportsPermissionMode || (dialect.showsModelName && modelName != nil) }
+    /// 模型膠囊要顯示:這個 Agent 有權限模式(Claude 這類可控制的),或主機讀到目前模型(Codex 只顯示、說明不能在 app 內切換,#384),
+    /// 或主機服務太舊要提示更新。全以主機回報為準。
+    public var showsModelCapsule: Bool { supportsPermissionMode || modelName != nil }
 
     // MARK: - 停用原因
 
@@ -183,11 +218,13 @@ public struct AgentControls: Sendable, Equatable {
         if link.isReadOnly { return .readOnlyDevice }
         if link.isOffline { return .offline }
         if link.agentStatus == .blocked { return .waitingForYou }
+        // 切換程序只驗證過閒置時(Antigravity):屬切換程序的限制,由 #1407 移除。
         if link.agentStatus == .working, dialect.switchesPermissionModeOnlyWhenIdle { return .working }
         return nil
     }
 
     public var modelChoiceLock: ModelChoiceLock? {
+        // 這個 Agent 的 app 端切換程序做不到:屬切換程序的限制,由 #1407 移除。
         if link.hasAgent, let reason = dialect.modelChoiceUnavailability { return ModelChoiceLock(reason) }
         if needsHostUpdate { return .hostServiceOutdated }
         if link.isReadOnly { return .readOnlyDevice }
@@ -225,7 +262,7 @@ public struct AgentControls: Sendable, Equatable {
 
     /// 膠囊可以操作:讀到目前模式、沒在切換、沒有停用原因。
     public func canSwitchPermissionMode(isSwitching: Bool) -> Bool {
-        supportsPermissionMode && permissionMode != nil && !isSwitching && permissionModeLock == nil
+        switchesPermissionModeByKeys && permissionMode != nil && !isSwitching && permissionModeLock == nil
     }
 }
 
