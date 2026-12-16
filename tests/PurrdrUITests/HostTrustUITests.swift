@@ -21,10 +21,13 @@ final class HostTrustUITests: XCTestCase {
         XCTAssertTrue(app.scrollIntoView(address, search: .down, timeout: 5), "新增連線方式沒有位址欄")
         XCTAssertTrue(app.focusTextField(address), "位址欄沒有取得焦點")
         address.typeEnglish("backup-mac")
+        let addressDone = app.buttons["hostEditor.keyboardDone"]
+        if addressDone.exists { addressDone.tap() }
         let account = app.textFields["hostEditor.username"]
         XCTAssertTrue(app.scrollIntoView(account, search: .down, limit: 6, timeout: 5), "帳號欄捲不到")
         XCTAssertTrue(app.focusTextField(account), "帳號欄沒有取得焦點")
         account.typeEnglish("demo")
+        if addressDone.exists { addressDone.tap() }
         let signIn = app.descendants(matching: .any)["hostEditor.signIn"].firstMatch
         app.scrollIntoView(signIn, timeout: 5)
         app.buttons["Password"].firstMatch.tapWhenReady()
