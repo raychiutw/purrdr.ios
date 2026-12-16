@@ -42,17 +42,4 @@ public struct QuestionResult: Sendable, Equatable, Codable {
         }
         return QuestionResult(outcome: Outcome(rawValue: name) ?? .unknown, answers: answers)
     }
-
-    /// 編碼回主機片段的欄位(Demo 與測試替身用)。
-    public var wireFields: [String: Any] {
-        var fields: [String: Any] = ["outcome": outcome.rawValue]
-        if outcome == .answered {
-            fields["answers"] = answers.map { answer -> [String: Any] in
-                var item: [String: Any] = ["question": answer.question, "selected": answer.selected]
-                item["custom"] = answer.custom
-                return item
-            }
-        }
-        return fields
-    }
 }
