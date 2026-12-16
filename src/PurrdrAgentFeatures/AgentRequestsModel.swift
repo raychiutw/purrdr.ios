@@ -193,8 +193,8 @@ public final class AgentRequestsModel {
         answerEchoes[paneID] = nil
     }
 
-    private func recordEcho(_ prompt: AnsweredPrompt, expected: [AnswerEcho.ExpectedAnswer] = [], forPane paneID: String) {
-        answerEchoes[paneID] = AnswerEcho(prompt: prompt, expected: expected, anchor: echoAnchorProviders[paneID]?())
+    private func recordEcho(_ prompt: AnsweredPrompt, forPane paneID: String) {
+        answerEchoes[paneID] = AnswerEcho(prompt: prompt, anchor: echoAnchorProviders[paneID]?())
     }
 
     /// 回音的長度上限(指令與理由截到這個字數)。
@@ -226,9 +226,8 @@ public final class AgentRequestsModel {
 
     package static func questionEcho(
         _ content: HostServiceProtocol.QuestionContent, answers: [HostServiceProtocol.QuestionAnswerItem]
-    ) -> (prompt: AnsweredPrompt, expected: [AnswerEcho.ExpectedAnswer])? {
+    ) -> AnsweredPrompt? {
         var lines: [(title: String, answer: String)] = []
-        var expected: [AnswerEcho.ExpectedAnswer] = []
         for (index, question) in content.questions.enumerated() {
             guard index < answers.count else { break }
             let item = answers[index]
@@ -237,11 +236,10 @@ public final class AgentRequestsModel {
             parts.removeAll { $0.isEmpty }
             guard !parts.isEmpty else { continue }
             lines.append((question.header ?? question.question, ListFormatter.localizedString(byJoining: parts)))
-            expected.append(.init(question: question.question.trimmingCharacters(in: .whitespacesAndNewlines), parts: parts))
         }
         guard !lines.isEmpty else { return nil }
-        if lines.count == 1 { return (AnsweredPrompt(question: lines[0].title, choice: lines[0].answer), expected) }
-        return (AnsweredPrompt(question: nil, choice: lines.map { "\($0.title)：\($0.answer)" }.joined(separator: "\n")), expected)
+        if lines.count == 1 { return AnsweredPrompt(question: lines[0].title, choice: lines[0].answer) }
+        return AnsweredPrompt(question: nil, choice: lines.map { "\($0.title)：\($0.answer)" }.joined(separator: "\n"))
     }
 
     public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
@@ -315,8 +313,8 @@ public final class AgentRequestsModel {
             switch result.outcome {
             case .adopted:
                 board.markAnswered(requestID)
-                if action == .answer, let echo = Self.questionEcho(question, answers: answers) {
-                    recordEcho(echo.prompt, expected: echo.expected, forPane: card.request.paneId)
+                if action == .answer, let prompt = Self.questionEcho(question, answers: answers) {
+                    recordEcho(prompt, forPane: card.request.paneId)
                 }
                 return .adopted
             case .answeredElsewhere:

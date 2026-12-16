@@ -373,10 +373,9 @@ struct AgentRequestsModelTests {
             .init(question: "Q2", options: [.init(label: "丙")], multiSelect: false),
         ])
         let echo = AgentRequestsModel.questionEcho(content, answers: [.init(selected: ["甲", "乙"]), .init(text: " \n自訂\n ")])
-        #expect(echo?.prompt.question == nil)
-        #expect(echo?.prompt.choice.contains("H1：") == true)
-        #expect(echo?.prompt.choice.contains("Q2：自訂") == true)
-        #expect(echo?.expected == [.init(question: "Q1", parts: ["甲", "乙"]), .init(question: "Q2", parts: ["自訂"])])
+        #expect(echo?.question == nil)
+        #expect(echo?.choice.contains("H1：") == true)
+        #expect(echo?.choice.contains("Q2：自訂") == true)
     }
 
     @Test("核准選項回音用該選項自己的標題,找不到才退回一般說法")
@@ -402,38 +401,12 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    private static func askCall(question: String = "Q", result: String) -> ToolCallStep {
-        ToolCallStep(
-            name: "AskUserQuestion", category: .question,
-            input: "questions: [{\"header\":\"H\",\"multiSelect\":false,\"options\":[{\"label\":\"甲\"}],\"question\":\"\(question)\"}]",
-            path: nil, result: result, isError: false)
-    }
-
-    private static func answered(_ question: String, _ answer: String) -> String {
-        "User has answered your questions: \"\(question)\"=\"\(answer)\". You can now continue with the user's answers in mind."
-    }
-
-    private static func echo(expected: [AnswerEcho.ExpectedAnswer]) -> AnswerEcho {
-        AnswerEcho(prompt: AnsweredPrompt(question: nil, choice: "x"), expected: expected, anchor: .init(position: .start))
-    }
-
-    @Test("提問回音:收起只看有沒有較新的紀錄,不比對答案內容;沒有新紀錄、只有提問結果的證據都不收")
-    func questionEchoSettlesOnNewerRecordNotOnAnswerText() {
-        let want = Self.echo(expected: [.init(question: "Q", parts: ["1"])])
-        #expect(!want.isSettled(by: .init()), "沒有新紀錄就保留")
-        #expect(want.isSettled(by: .init(hasNewerRecord: true)), "較新的紀錄出現就收起,不論答案是否相同")
-        #expect(want.isSettled(by: .init(startsNewTurn: true)))
-        // 提問結果單獨不是證據:是否較新由錨點判斷(hasNewerRecord)。
-        #expect(!want.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "1"))])))
-    }
-
-    @Test("核准回音:有較新的 Agent 紀錄才收起;新一輪一律收起;提問結果不相干")
-    func approvalEchoSettlesOnNewerRecords() {
-        let approval = Self.echo(expected: [])
-        #expect(!approval.isSettled(by: .init()))
-        #expect(approval.isSettled(by: .init(hasNewerRecord: true)))
-        #expect(approval.isSettled(by: .init(startsNewTurn: true)))
-        #expect(!approval.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲"))])))
+    @Test("回音收起:新一輪或錨點之後有較新的 Agent 紀錄就收起(提問與核准同一規則);沒有新紀錄就保留")
+    func echoSettlesOnNewerRecordsOnly() {
+        let echo = AnswerEcho(prompt: AnsweredPrompt(question: nil, choice: "x"), anchor: .init(position: .start))
+        #expect(!echo.isSettled(by: .init()), "沒有新紀錄就保留")
+        #expect(echo.isSettled(by: .init(hasNewerRecord: true)))
+        #expect(echo.isSettled(by: .init(startsNewTurn: true)))
     }
 
     @Test("提問:先討論帶說明、取消提問不帶答案")

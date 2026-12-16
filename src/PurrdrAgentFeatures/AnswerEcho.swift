@@ -18,17 +18,15 @@ public struct AnswerEcho: Equatable, Sendable {
         }
 
         public var position: Position
-        /// 最後一列若是工具串:當時的步驟數、已有結果的步驟數、已有結果的提問呼叫數。
+        /// 最後一列若是工具串:當時的步驟數、已有結果的步驟數。
         /// (工具串的後續步驟與結果會原地更新同一列,所以要記基準才分得出哪些是回答之後才有的。)
         public var steps: Int
         public var filledResults: Int
-        public var filledQuestionCalls: Int
 
-        public init(position: Position, steps: Int = 0, filledResults: Int = 0, filledQuestionCalls: Int = 0) {
+        public init(position: Position, steps: Int = 0, filledResults: Int = 0) {
             self.position = position
             self.steps = steps
             self.filledResults = filledResults
-            self.filledQuestionCalls = filledQuestionCalls
         }
 
         /// 對話目前的位置(回答成功的當下記下)。
@@ -36,20 +34,7 @@ public struct AnswerEcho: Equatable, Sendable {
             guard let last = entries.last else { return Anchor(position: .start) }
             guard case .item(.toolRun(let run)) = last else { return Anchor(position: .entry(last.id)) }
             return Anchor(
-                position: .entry(last.id), steps: run.steps.count, filledResults: AnswerEcho.filledResultCount(run),
-                filledQuestionCalls: AnswerEcho.filledQuestionCalls(run).count)
-        }
-    }
-
-    /// 提問的一題:題目文字與這題所選的每一段答案(已去前後空白)。
-    public struct ExpectedAnswer: Equatable, Sendable {
-        public var question: String
-        public var parts: [String]
-        var joined: String { parts.joined(separator: ", ") }
-
-        public init(question: String, parts: [String]) {
-            self.question = question
-            self.parts = parts
+                position: .entry(last.id), steps: run.steps.count, filledResults: AnswerEcho.filledResultCount(run))
         }
     }
 
@@ -57,24 +42,19 @@ public struct AnswerEcho: Equatable, Sendable {
     package struct Evidence: Equatable {
         var startsNewTurn: Bool
         var hasNewerRecord: Bool
-        var questionCalls: [ToolCallStep]
 
-        package init(startsNewTurn: Bool = false, hasNewerRecord: Bool = false, questionCalls: [ToolCallStep] = []) {
+        package init(startsNewTurn: Bool = false, hasNewerRecord: Bool = false) {
             self.startsNewTurn = startsNewTurn
             self.hasNewerRecord = hasNewerRecord
-            self.questionCalls = questionCalls
         }
     }
 
     public var prompt: AnsweredPrompt
-    /// 提問所選的答案(核准是空的)。
-    public var expected: [ExpectedAnswer]
     /// `nil`:聊天沒有回報位置,無法判斷,保留。
     public var anchor: Anchor?
 
-    public init(prompt: AnsweredPrompt, expected: [ExpectedAnswer], anchor: Anchor?) {
+    public init(prompt: AnsweredPrompt, anchor: Anchor?) {
         self.prompt = prompt
-        self.expected = expected
         self.anchor = anchor
     }
 
@@ -92,10 +72,8 @@ public struct AnswerEcho: Equatable, Sendable {
             if case .item(.toolRun(let run)) = entries[index] { anchorRun = run }
         }
         var newer = false
-        var calls: [ToolCallStep] = []
         if let run = anchorRun {
             newer = run.steps.count > anchor.steps || Self.filledResultCount(run) > anchor.filledResults
-            calls += Self.filledQuestionCalls(run).dropFirst(anchor.filledQuestionCalls)
         }
         var startsNewTurn = false
         for entry in fresh {
@@ -104,14 +82,13 @@ public struct AnswerEcho: Equatable, Sendable {
                 startsNewTurn = true
             case .item(.user):
                 startsNewTurn = true
-            case .item(.toolRun(let run)):
+            case .item(.toolRun):
                 newer = true
-                calls += Self.filledQuestionCalls(run)
             case .item:
                 newer = true
             }
         }
-        return Evidence(startsNewTurn: startsNewTurn, hasNewerRecord: newer, questionCalls: calls)
+        return Evidence(startsNewTurn: startsNewTurn, hasNewerRecord: newer)
     }
 
     /// 這些新內容讓回音可以收起了嗎。收起規則只在這裡,提問與核准共用:
@@ -123,12 +100,6 @@ public struct AnswerEcho: Equatable, Sendable {
     static func filledResultCount(_ run: ToolRun) -> Int {
         run.steps.count { step in
             if case .call(let call) = step.kind { call.result != nil } else { false }
-        }
-    }
-
-    static func filledQuestionCalls(_ run: ToolRun) -> [ToolCallStep] {
-        run.steps.compactMap { step in
-            if case .call(let call) = step.kind, call.category == .question, call.result != nil { call } else { nil }
         }
     }
 }

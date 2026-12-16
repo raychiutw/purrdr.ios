@@ -157,7 +157,7 @@ struct AnswerEchoIntegrationTests {
     // MARK: 提問
 
     @Test("提問回音:沒有新紀錄時留著;Agent 寫了新文字(這一輪已往下走)就收起,不管答案是否相同")
-    func questionEchoSettlesWhenTranscriptCarriesTheAnswer() async throws {
+    func questionEchoSettlesOnNewerRecordEvenIfAnswerDiffers() async throws {
         let f = try await Self.fixture(pending: [Self.question("q1")])
         defer { f.observing.cancel() }
         let outcome = await f.requests.answerQuestion(.answer, answers: [.init(selected: ["甲"])], forRequest: "q1")
@@ -177,25 +177,8 @@ struct AnswerEchoIntegrationTests {
         #expect(f.setup.model.lastAnswer != nil)
     }
 
-    @Test("先前同一串裡已有相同答案的提問:只看回答之後新增的呼叫,不誤判已帶出")
-    func earlierIdenticalAnswerInSameRunIsNotCounted() async throws {
-        let f = try await Self.fixture(pending: [])
-        defer { f.observing.cancel() }
-        // 先前已經有一組「Q=甲」寫在紀錄裡(與之後的回答完全相同)。
-        try await Self.append([Self.askCall("c1", toolID: "toolu_old"), Self.askResult("c2", toolID: "toolu_old", answer: "甲")], to: f.setup)
-        f.host.push(.opened(Self.question("q2")))
-        await pollWhile(interval: .milliseconds(10)) { f.requests.board.cards.first { $0.id == "q2" } == nil }
-
-        _ = await f.requests.answerQuestion(.answer, answers: [.init(selected: ["甲"])], forRequest: "q2")
-        await Self.poll(f.setup)
-        #expect(f.setup.model.lastAnswer == AnsweredPrompt(question: "Q", choice: "甲"), "舊的同樣答案不能讓新回音收起")
-
-        try await Self.append([Self.askCall("c3", toolID: "toolu_new"), Self.askResult("c4", toolID: "toolu_new", answer: "甲")], to: f.setup)
-        #expect(f.setup.model.lastAnswer == nil)
-    }
-
-    @Test("紀錄用新版結果文字「Your questions have been answered」帶出同樣答案時,回音也要收起")
-    func echoSettlesWhenTranscriptUsesNewResultFormat() async throws {
+    @Test("提問結果文字看不懂(例如新版措辭「Your questions have been answered」)時,Agent 接著寫了新回覆,回音也照樣收起")
+    func questionEchoSettlesEvenWhenResultTextIsUnrecognized() async throws {
         let question = "要怎麼處理?(重新配對)"
         let label = "確認後接受新金鑰 (Recommended)"
         let f = try await Self.fixture(pending: [
@@ -213,6 +196,6 @@ struct AnswerEchoIntegrationTests {
         let result = Self.line("d2", type: "user", message: #"{"role":"user","content":[{"tool_use_id":"toolu_n","type":"tool_result","content":"\#(text)","is_error":false}]}"#)
         try await Self.append([call, result, Self.agentText("d3", "好,我照這個做")], to: f.setup)
 
-        #expect(f.setup.model.lastAnswer == nil, "紀錄已帶出同樣答案,回音應收起")
+        #expect(f.setup.model.lastAnswer == nil, "錨點之後有較新的 Agent 紀錄,回音應收起")
     }
 }
