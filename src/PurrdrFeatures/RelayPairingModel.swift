@@ -89,7 +89,7 @@ public final class RelayPairingModel {
 
     /// 要求主機公鑰(十六進位,不分大小寫)相同:掃到別台主機的 QR 在核准前就中止。與 `expect` 分開,不被它覆蓋。
     public func requireHostPublicKey(_ hex: String?) {
-        requiredHostPublicKey = hex?.lowercased()
+        requiredHostPublicKey = hex
     }
 
     // MARK: - 入口
@@ -209,7 +209,7 @@ public final class RelayPairingModel {
 
     private func isDifferentHost(_ hostKey: Data?) -> Bool {
         guard let requiredHostPublicKey, let hostKey else { return false }
-        return hostKey.lowercaseHex != requiredHostPublicKey
+        return ConnectionIdentity.relayPublicKey(hostKey.lowercaseHex) != .relayPublicKey(requiredHostPublicKey)
     }
 
     private func finishApproved(

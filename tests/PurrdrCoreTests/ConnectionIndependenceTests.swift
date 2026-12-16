@@ -138,4 +138,15 @@ struct ConnectionIndependenceTests {
         #expect(engine.skipped[a] == nil)
         #expect(engine.skipped[b] == .identityMismatch)
     }
+
+    @Test("兩個身分是否相同只有一份規則:中繼公鑰大小寫不同視為同一身分(雜湊也一致),不同種類不相等")
+    func identityEqualityNormalizesRelayKey() {
+        let lower = ConnectionIdentity.relayPublicKey(String(repeating: "ab", count: 32))
+        let upper = ConnectionIdentity.relayPublicKey(String(repeating: "AB", count: 32))
+        #expect(lower == upper)
+        #expect(Set([lower, upper]).count == 1)
+        #expect(lower != .relayPublicKey(String(repeating: "cd", count: 32)))
+        let pin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        #expect(ConnectionIdentity.hostService(pin) != .hostKey(pin))
+    }
 }

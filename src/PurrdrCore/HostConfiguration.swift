@@ -71,10 +71,37 @@ public struct HostConnectionEntry: Sendable, Hashable, Identifiable {
 }
 
 /// 一組連線方式記下的主機身分(可比較的值;只比同一組前後的值,不跨組)。
+/// 「兩個身分是否相同」只有這一份規則:中繼公鑰是十六進位字串,比較與雜湊都不分大小寫(正規化只在這裡)。
 public enum ConnectionIdentity: Sendable, Hashable {
     case hostService(HostKeyFingerprint)
     case hostKey(HostKeyFingerprint)
     case relayPublicKey(String)
+
+    private var normalized: ConnectionIdentity {
+        if case .relayPublicKey(let key) = self { return .relayPublicKey(key.lowercased()) }
+        return self
+    }
+
+    public static func == (lhs: ConnectionIdentity, rhs: ConnectionIdentity) -> Bool {
+        switch (lhs.normalized, rhs.normalized) {
+        case (.hostService(let a), .hostService(let b)), (.hostKey(let a), .hostKey(let b)): a == b
+        case (.relayPublicKey(let a), .relayPublicKey(let b)): a == b
+        default: false
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        switch normalized {
+        case .hostService(let value): hasher.combine(0); hasher.combine(value)
+        case .hostKey(let value): hasher.combine(1); hasher.combine(value)
+        case .relayPublicKey(let key): hasher.combine(2); hasher.combine(key)
+        }
+    }
+}
+
+extension RelayAddress {
+    /// 這個中繼位址釘住的主機身分。
+    public var hostIdentity: ConnectionIdentity { .relayPublicKey(hostPublicKey) }
 }
 
 /// 一台已存的主機(GLOSSARY「主機」):怎麼連(有序的連線方式與它們自己的欄位)、主機的作業系統。

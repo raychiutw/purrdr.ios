@@ -1320,7 +1320,7 @@ public final class HostsModel {
         }
         // 這組原本釘住的主機公鑰:掃到的不是同一台主機就拒絕(#1375;只比這組自己的,不比其他連線方式)。
         let oldRelay = current.connections.first { $0.id == connectionID }?.connection.relay
-        if let oldRelay, oldRelay.hostPublicKey.lowercased() != address.hostPublicKey.lowercased() {
+        if let oldRelay, oldRelay.hostIdentity != address.hostIdentity {
             throw RelayHostSupportError.differentHost
         }
         // 先存新的、再撤銷舊的(#1383):新權杖與 app 金鑰寫入並讀回 → 存主機設定並同步更新記憶體的 hosts(其他存檔不會把舊位址寫回)→
