@@ -247,7 +247,6 @@ struct ConnectionRowLabel: View {
                 Image(systemName: "checkmark")
                     .foregroundStyle(.secondaryText)
                     .accessibilityLabel("In Use")
-                    .accessibilityIdentifier("connections.row.inUse")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
