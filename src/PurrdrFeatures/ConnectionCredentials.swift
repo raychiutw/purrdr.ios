@@ -15,7 +15,7 @@ package struct CredentialAttachments: Sendable, Equatable {
 struct IssuedCredential: Sendable {
     var deviceToken: String
     var attachments: CredentialAttachments = .none
-    /// 主機身分跟著每一組走(#1379 鋪路;目前主機身分仍存在主機層級,這裡只是帶著)。
+    /// 主機身分跟著每一組走(#1379):這一組連線時第一次看到的身分。
     var identityPin: HostKeyFingerprint?
 }
 
@@ -382,7 +382,7 @@ public final class ConnectionCredentials {
             return [
                 submit(
                     RetiringCredential(
-                        slot: slot, token: token, via: old, host: host, secret: secret, isUnconfirmed: host.needsReconfirmation),
+                        slot: slot, token: token, via: old, host: host, secret: secret, isUnconfirmed: host.needsReconfirmation(of: slot.connection)),
                     reason: .replaced)
             ]
         case .connectionRemoved(let slot, let connection, let secret, let host):
@@ -390,7 +390,7 @@ public final class ConnectionCredentials {
             return [
                 submit(
                     RetiringCredential(
-                        slot: slot, token: token, via: connection, host: host, secret: secret, isUnconfirmed: host.needsReconfirmation),
+                        slot: slot, token: token, via: connection, host: host, secret: secret, isUnconfirmed: host.needsReconfirmation(of: slot.connection)),
                     reason: .connectionRemoved)
             ]
         case .hostRemoved(let host, let secret, let cleanup):
@@ -408,7 +408,7 @@ public final class ConnectionCredentials {
                     submit(
                         RetiringCredential(
                             slot: slot, token: token, via: entry.connection, host: host, secret: secret,
-                            isUnconfirmed: host.needsReconfirmation, cleanup: entryCleanup),
+                            isUnconfirmed: entry.needsReconfirmation, cleanup: entryCleanup),
                         reason: .hostRemoved, batch: batch))
             }
             send(.endBatch(batch))

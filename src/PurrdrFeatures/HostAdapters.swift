@@ -125,12 +125,34 @@ struct HostAdapterEnvironment {
     /// 新增聊天／續接的步驟與 SSH 關鍵請求的耗時(#635);建立連線時讀。
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
     /// 第一次連上 HTTPS 主機時看到它的身分指紋:存回主機設定(purrdr.ios#903)。
-    var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID, ConnectionID) -> Void = { _, _, _ in }
+    var recordHostIdentity: @MainActor (HostKeyFingerprint, ConnectionSlot) -> Void = { _, _ in }
     /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
     var eventContext: @MainActor (_ host: String, _ transport: RelayTransportKind) -> RelayDiagnosticsContext? = { _, _ in nil }
 }
 
 /// 一種連線方式固定的性質:主機清單與成員問 adapter,不自己依連線方式分支。
+/// SSH 橋接那一組建構主機服務連線要用的值(K4、#1379 J3):這一組的識別、種類與 SSH 設定,**沒有整台主機的設定**,
+/// 所以那條建構路徑在編譯期就拿不到備援開關、其他組的身分或待確認狀態。
+public struct SSHBridgeTarget: Sendable {
+    public let slot: ConnectionSlot
+    public let method: HostConfiguration.ConnectionMethod
+    public let settings: HostConfiguration.SSHSettings
+
+    public init(slot: ConnectionSlot, method: HostConfiguration.ConnectionMethod, settings: HostConfiguration.SSHSettings) {
+        self.slot = slot
+        self.method = method
+        self.settings = settings
+    }
+
+    /// 目前使用那一組(SSH 才有);不是 SSH 組是 `nil`。
+    public init?(_ configuration: HostConfiguration) {
+        guard let settings = configuration.ssh else { return nil }
+        self.init(
+            slot: ConnectionSlot(host: configuration.id, connection: configuration.currentConnectionID),
+            method: configuration.connectionMethod, settings: settings)
+    }
+}
+
 struct HostAdapterTraits: Equatable, Sendable {
     /// 經主機服務(裝置權杖、主機服務版本與更新、配對、唯讀裝置)。
     var usesHostService: Bool
@@ -344,35 +366,42 @@ final class SSHHostAdapter: HostAdapter {
     }
 
     /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。
-    private func hostServiceConnection(for host: HostConfiguration, channel: any HostChannel) -> any HostConnection {
-        if let connection = hostServiceConnections[host.id] {
+    /// 只收這一組的值(`SSHBridgeTarget`,K4/J3):建構路徑看不到整台主機的設定,所以不可能讀到備援開關或別組的狀態。
+    private func hostServiceConnection(for configuration: HostConfiguration, channel: any HostChannel) -> any HostConnection {
+        guard let target = SSHBridgeTarget(configuration) else { return FailingHostConnection(error: HostServiceError.unsupported("ssh")) }
+        return hostServiceConnection(for: target, channel: channel)
+    }
+
+    private func hostServiceConnection(for target: SSHBridgeTarget, channel: any HostChannel) -> any HostConnection {
+        let hostID = target.slot.host
+        if let connection = hostServiceConnections[hostID] {
             return connection
         }
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
-            let replaced = makeBridgeConnection(host, channel)
-            hostServiceConnections[host.id] = replaced
-            openedAt[host.id] = .now
+            let replaced = makeBridgeConnection(target, channel)
+            hostServiceConnections[hostID] = replaced
+            openedAt[hostID] = .now
             return replaced
         }
         let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
         let token = SSHHostServiceDeviceToken(
-            host: host.id, connection: host.currentConnectionID, store: environment.hostService.tokens,
+            host: hostID, connection: target.slot.connection, store: environment.hostService.tokens,
             pairing: SSHHostServicePairing(execute: execute), deviceName: environment.hostService.deviceName)
         // 撥號閘門(#1383):取權杖(含 ssh-pair 換權杖)之前先問,退役舊權杖持有租約時等到釋放。
         let source = environment.hostService.tokenSource(
-            for: ConnectionRef(slot: ConnectionSlot(host: host.id, connection: host.currentConnectionID), method: host.connection.method))
+            for: ConnectionRef(slot: target.slot, method: target.method))
         let connection = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: {
                 try await source.permit()
                 return try await token.token()
             },
             appVersion: environment.hostService.appVersion)
-        connection.attachDiagnostics(environment.eventContext(host.id.uuidString, .ssh))
+        connection.attachDiagnostics(environment.eventContext(hostID.uuidString, .ssh))
         // SSH 橋接這組不驗主機服務身分(#1379、J3):它自己有 SSH host key 釘選,而且驗不驗不隨備援開關改變。
-        environment.traffic.wire(connection, hostID: host.id)
+        environment.traffic.wire(connection, hostID: hostID)
         connection.attachTimings(environment.operationTimings())
-        hostServiceConnections[host.id] = connection
-        openedAt[host.id] = .now
+        hostServiceConnections[hostID] = connection
+        openedAt[hostID] = .now
         return connection
     }
 
@@ -456,16 +485,15 @@ final class HTTPSHostAdapter: HostAdapter {
         case .tailscaleSSH, .openSSH: return nil
         }
         let record = environment.recordHostIdentity
-        let hostID = configuration.id
-        let entryID = configuration.currentConnectionID
+        let slot = ConnectionSlot(host: configuration.id, connection: configuration.currentConnectionID)
         // 已記下的身分每次握手都驗;還沒記下的(舊版存的主機)在第一次看到時記下。
         // 診斷:relay 的連線已在建立時帶 context(中繼傳輸也要用同一個);HTTPS 在這裡接上。
         if case .https = configuration.connection {
             (connection as? HTTPSHostConnection)?.attachDiagnostics(environment.eventContext(configuration.id.uuidString, .https))
         }
         (connection as? HTTPSHostConnection)?.identityPinning.configure(
-            pin: configuration.needsReconfirmation ? nil : configuration.currentIdentityPin,
-            onRemember: { fingerprint in Task { @MainActor in record(fingerprint, hostID, entryID) } })
+            pin: configuration.currentPinToVerify,
+            onRemember: { fingerprint in Task { @MainActor in record(fingerprint, slot) } })
         environment.traffic.wire(connection, hostID: configuration.id)
         // 關鍵請求的耗時(#689):出口建立連線時讀,與 SSH 連線相同。
         (connection as? HTTPSHostConnection)?.attachTimings(environment.operationTimings())

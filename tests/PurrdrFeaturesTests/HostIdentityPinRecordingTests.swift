@@ -26,10 +26,10 @@ struct HostIdentityPinRecordingTests {
     func reconfirmationOverwritesOldPin() {
         var host = HostConfiguration(name: "Studio", hostService: Self.address)
         host = host.settingIdentityPin(Self.oldPin, for: host.currentConnectionID)
-        host.needsReconfirmation = true
+        host = host.settingNeedsReconfirmation(true, for: host.currentConnectionID)
         let (model, store) = makeModel(with: host)
 
-        model.recordHostIdentity(Self.newPin, for: host.id, connection: host.currentConnectionID)
+        model.recordHostIdentity(Self.newPin, at: ConnectionSlot(host: host.id, connection: host.currentConnectionID))
 
         #expect(model.hosts.first?.currentIdentityPin == Self.newPin)
         #expect(store.hosts.first?.currentIdentityPin == Self.newPin)
@@ -41,14 +41,14 @@ struct HostIdentityPinRecordingTests {
         host = host.settingIdentityPin(Self.oldPin, for: host.currentConnectionID)
         let (model, store) = makeModel(with: host)
 
-        model.recordHostIdentity(Self.newPin, for: host.id, connection: host.currentConnectionID)
+        model.recordHostIdentity(Self.newPin, at: ConnectionSlot(host: host.id, connection: host.currentConnectionID))
 
         #expect(model.hosts.first?.currentIdentityPin == Self.oldPin)
         #expect(store.hosts.first?.currentIdentityPin == Self.oldPin)
 
         let fresh = HostConfiguration(name: "Fresh", hostService: Self.address)
         let (freshModel, _) = makeModel(with: fresh)
-        freshModel.recordHostIdentity(Self.newPin, for: fresh.id, connection: fresh.currentConnectionID)
+        freshModel.recordHostIdentity(Self.newPin, at: ConnectionSlot(host: fresh.id, connection: fresh.currentConnectionID))
         #expect(freshModel.hosts.first?.currentIdentityPin == Self.newPin)
     }
 

@@ -135,6 +135,12 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         return move(to: first)
     }
 
+    /// 某一組的身分改變了(重新確認、重新配對):只解除這一組被身分擋下的狀態、重算它的失敗次數,別組的封鎖不動。
+    public mutating func resetIdentityBlock(of id: ConnectionID) {
+        blocked.remove(id)
+        failures[id] = 0
+    }
+
     /// 使用者按「切回」:清掉次數,從優先序第一組重來。
     public mutating func switchBack(now: Date) -> Decision {
         failures = [:]

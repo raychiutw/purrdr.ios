@@ -185,7 +185,7 @@ struct ConnectionMethodsReviewTests {
     func needsReconfirmationNeverRevokes() async throws {
         var host = HostConfiguration(name: "Studio", connection: .https(Base.address))
             .addingConnection(Base.sshConnection).addingConnection(.https(Base.otherAddress))
-        host.needsReconfirmation = true
+        host = host.settingAllNeedReconfirmation(true)
         try tokens.setDeviceToken("t1", for: host.id, connection: host.connections[1].id)
         try tokens.setDeviceToken("t2", for: host.id, connection: host.connections[2].id)
         let model = makeModel(host)

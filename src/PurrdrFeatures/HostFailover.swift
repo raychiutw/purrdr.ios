@@ -24,11 +24,12 @@ public struct HostFailoverStatus: Equatable, Sendable {
 /// 一台主機的備援引擎加上畫面要的附註(只在記憶體,不存檔、不同步)。
 @MainActor
 final class HostFailover {
+    /// 設定的快照。結構(組的識別與種類、目前使用、中繼同意)改變才重建整個引擎;某一組的身分改變只重置那一組(K2)。
     struct Signature: Equatable {
         struct Path: Equatable {
             var id: ConnectionID
             var method: HostConfiguration.ConnectionMethod
-            /// 這一組自己已記下的主機身分:第一次記下(nil → 有值)不算改變;換成別的(重新確認、重新配對)才要重建引擎,清掉被擋下的這一組。
+            /// 這一組自己已記下的主機身分。
             var pin: HostKeyFingerprint?
         }
 
@@ -42,11 +43,15 @@ final class HostFailover {
             allowsRelay = host.allowsRelayFailover
         }
 
-        /// 引擎要不要重建。
+        /// 引擎要不要整個重建:只看結構,不看身分。
         func needsRebuild(for new: Signature) -> Bool {
-            paths.map { [$0.id.rawValue.uuidString, $0.method.rawValue] } != new.paths.map { [$0.id.rawValue.uuidString, $0.method.rawValue] }
-                || current != new.current || allowsRelay != new.allowsRelay
-                || zip(paths, new.paths).contains { $0.pin != nil && $0.pin != $1.pin }
+            guard paths.count == new.paths.count, current == new.current, allowsRelay == new.allowsRelay else { return true }
+            return zip(paths, new.paths).contains { $0.id != $1.id || $0.method != $1.method }
+        }
+
+        /// 身分被換成別的值的組(第一次記下 nil → 有值不算):只重置這些組被身分擋下的狀態,別組的封鎖不動。
+        func replacedIdentities(in new: Signature) -> [ConnectionID] {
+            zip(paths, new.paths).filter { old, new in old.pin != nil && old.pin != new.pin }.map { old, _ in old.id }
         }
     }
 

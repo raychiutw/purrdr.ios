@@ -329,7 +329,7 @@ public final class HostsModel {
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
-            recordHostIdentity: { [weak self] fingerprint, id, entry in self?.recordHostIdentity(fingerprint, for: id, connection: entry) },
+            recordHostIdentity: { [weak self] fingerprint, slot in self?.recordHostIdentity(fingerprint, at: slot) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
             })
@@ -1331,7 +1331,7 @@ public final class HostsModel {
         let replacedIsInUse = current.currentConnectionID == connectionID || failovers[updated.id]?.engine.active == connectionID
         try connectionCredentials.install(
             IssuedCredential(deviceToken: deviceToken, attachments: .relay(appKey: appKey)), at: ConnectionRef(slot: slot, method: .relay), in: updated,
-            isUnconfirmed: current.needsReconfirmation
+            isUnconfirmed: current.needsReconfirmation(of: connectionID)
         ) {
             try store.save(updated)
             replaceHost(updated)
@@ -1750,10 +1750,11 @@ public final class HostsModel {
 
     /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);
     /// 不是使用者的修改,不通知主機同步。存不進去只留診斷紀錄,下次連上再記一次。
-    package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, for id: UUID, connection entryID: ConnectionID) {
+    package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, at slot: ConnectionSlot) {
+        let (id, entryID) = (slot.host, slot.connection)
         // 身分記在連線的那一組(#1379、J1)。還沒記下才記;需要重新確認時(換了位址)舊 pin 已作廢,重新確認看到的身分要能覆寫它。
         guard let index = hosts.firstIndex(where: { $0.id == id }),
-              hosts[index].identityPin(of: entryID) == nil || hosts[index].needsReconfirmation else { return }
+              hosts[index].identityPin(of: entryID) == nil || hosts[index].needsReconfirmation(of: entryID) else { return }
         hosts[index] = hosts[index].settingIdentityPin(fingerprint, for: entryID)
         do {
             try store.save(hosts[index])
@@ -1877,6 +1878,7 @@ public final class HostsModel {
         var startingAt = failoverStartOverrides.removeValue(forKey: stored.id)
         if let existing = failovers[stored.id] {
             if !existing.signature.needsRebuild(for: signature) {
+                for id in existing.signature.replacedIdentities(in: signature) { existing.engine.resetIdentityBlock(of: id) }
                 existing.signature = signature
                 if let startingAt {
                     existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored))

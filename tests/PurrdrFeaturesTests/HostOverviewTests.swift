@@ -251,7 +251,7 @@ struct HostOverviewTests {
     @Test("同步改了位址、需要重新確認的 HTTPS 主機:不開主機服務連線，不顯示用量、主機服務與登入 Shell(#572)")
     func needsReconfirmationHTTPS() async {
         var pending = Self.buildBox
-        pending.needsReconfirmation = true
+        pending = pending.settingNeedsReconfirmation(true, for: pending.currentConnectionID)
         let store = MemoryHostStore()
         store.hosts = [pending]
         let connection = FakeHostConnection()

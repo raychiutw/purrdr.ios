@@ -23,4 +23,25 @@ struct HostFailoverRebuiltEngineTests {
         #expect(engine.noteFailure(.stuck, now: Date()) == .stay)
         #expect(engine.active == first)
     }
+
+    @Test("某一組的身分改變:不重建整個引擎,只重置那一組(別組的封鎖不動)")
+    func identityChangeDoesNotRebuildTheWholeEngine() {
+        let pin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        var host = HostConfiguration(name: "Studio", connection: HostFailoverModelTests.sshConnection)
+            .addingConnection(.https(HostFailoverModelTests.address))
+        host.automaticFailover = true
+        let httpsID = host.connections[1].id
+        let before = HostFailover.Signature(host.settingIdentityPin(pin, for: httpsID))
+        let first = HostFailover.Signature(host.settingIdentityPin(pin, for: httpsID))
+        let replaced = HostFailover.Signature(host.settingIdentityPin(HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32)), for: httpsID))
+        let recorded = HostFailover.Signature(host)
+
+        #expect(!before.needsRebuild(for: replaced))
+        #expect(before.replacedIdentities(in: replaced) == [httpsID])
+        #expect(first.replacedIdentities(in: first).isEmpty)
+        #expect(recorded.replacedIdentities(in: first).isEmpty)  // 第一次記下(沒有值 → 有值)不算改變
+        #expect(!recorded.needsRebuild(for: first))
+        // 結構改變才重建
+        #expect(before.needsRebuild(for: HostFailover.Signature(host.selectingConnection(host.connections[1].id))))
+    }
 }

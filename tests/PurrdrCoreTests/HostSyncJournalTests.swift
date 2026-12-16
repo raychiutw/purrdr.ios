@@ -158,7 +158,7 @@ struct HostSyncJournalTests {
             $0.hostKeyPin = newer.hostKeyPin
         }
         expected.name = "Renamed on iPad"
-        expected.needsReconfirmation = true
+        expected = expected.settingNeedsReconfirmation(true, for: expected.currentConnectionID)
         #expect(outcome == HostSyncOutcome(saves: [expected]))
         #expect(journal.pendingChanges(hosts: [expected], now: Self.t3).isEmpty, "採用後台的版本後不再上傳")
     }
@@ -363,7 +363,7 @@ struct HostSyncJournalTests {
     func reconfirmationIsSticky() throws {
         var journal = HostSyncJournal()
         var pending = Self.studio
-        pending.needsReconfirmation = true
+        pending = pending.settingNeedsReconfirmation(true, for: pending.currentConnectionID)
         var remote = Self.remote(at: Self.t2)
         remote.name = "Renamed"
 

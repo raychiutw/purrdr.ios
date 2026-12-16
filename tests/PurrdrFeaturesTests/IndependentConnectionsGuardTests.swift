@@ -1,14 +1,16 @@
 import Foundation
 import Testing
 
-/// #1379 J3:同一組連線的驗證行為與備援開關無關。連線的建立(`HostAdapters.swift`)不得讀 `automaticFailover`。
+/// #1379 J3/K4:同一組連線的驗證行為與備援開關無關。
+/// 結構保證是 `SSHBridgeTarget`(建構 SSH 橋接連線的路徑只收這一組的值);這裡再守住所有 adapter 檔不得出現備援開關。
 @Suite("連線方式各自獨立(守門)")
 struct IndependentConnectionsGuardTests {
-    @Test("建立連線的程式不看備援開關:驗證行為不隨開關改變(J3)")
-    func connectionSetupIgnoresFailoverSwitch() throws {
-        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(contentsOf: root.appending(path: "src/PurrdrFeatures/HostAdapters.swift"), encoding: .utf8)
-        let code = source.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
-        #expect(!code.contains("automaticFailover"))
+    @Test("所有 adapter 檔都不看備援開關:驗證行為不隨開關改變(J3)")
+    func adaptersIgnoreFailoverSwitch() throws {
+        let names = ["HostAdapters.swift", "CredentialAdapters.swift", "RevocationChannels.swift", "HostServiceAccess.swift"]
+        let files = try names.map { try SourceScan.file($0) }
+        #expect(files.count == names.count)
+        let hits = SourceScan.find(["automaticFailover", "allowsRelayFailover"], in: files)
+        #expect(hits.isEmpty, "adapter 不得讀備援設定:\n\(SourceScan.report(hits))")
     }
 }
