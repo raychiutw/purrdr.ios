@@ -1117,7 +1117,24 @@ public final class HostsModel {
                 for entry in removed.connections { try? hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id) }
             }
         }
+        await forgetLocalData(of: id, removed: removed)
+    }
+
+    /// I11 的驗證用:這台主機在記憶體裡是否還有狀態(備援、探測、測試版提示、孤兒標記)。只給 `HostRemovalForgetsEverythingTests` 用,
+    /// 因為這些字典都是 private、沒有別的觀察點;其餘本機存放(Keychain、UserDefaults、記憶體 store)可直接在注入的 store 上查。
+    package func hasInMemoryState(for id: UUID) -> Bool {
+        failovers[id] != nil || failoverStartOverrides[id] != nil || connectionProbes[id] != nil || betaHostServiceOffers[id] != nil
+            || hostStates[id] != nil || possibleOrphanDevices.contains(id)
+    }
+
+    /// **刪除主機時本機資料的唯一清除處**(I11):以主機 id 為鍵的本機存放(權杖、app 金鑰由憑證模組那一條、其餘全在這裡),
+    /// 不論撤銷成功、失敗、逾時或位址未確認都照做;撤銷工作只做主機端的事。新增以主機 id 為鍵的本機資料要加在這裡
+    /// (`HostRemovalForgetsEverythingTests` 與 `CredentialLifecycleGuardTests` 守門)。
+    private func forgetLocalData(of id: UUID, removed: HostConfiguration?) async {
         try? hostService.tokens.setDeviceToken(nil, for: id, connection: removed?.currentConnectionID ?? .legacy(for: id))
+        // 本機推播配對紀錄:不依賴撤銷工作是否執行(位址未確認的主機沒有清理工作);主機端移除與後台撤銷仍由撤銷工作做,
+        // 它在排程時就記下了配對雜湊。
+        pushService?.forgetLocalRecord(hostID: id.uuidString)
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
         fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
@@ -1135,6 +1152,11 @@ public final class HostsModel {
         hostIcons.setIcon(nil, for: id)
         try? FileManager.default.removeItem(at: AgentFileLoads.defaultDownloadDirectory.appending(path: id.uuidString, directoryHint: .isDirectory))
         hostStates[id] = nil
+        betaHostServiceOffers[id] = nil
+        failovers[id] = nil
+        failoverStartOverrides[id] = nil
+        connectionProbes[id] = nil
+        connectionCredentials.orphans.acknowledge(host: id)
         hostServiceUpdates.store.setDismissedVersion(nil, for: id)
         hostServiceUpdates.upgradePrompts.forget(id)
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }

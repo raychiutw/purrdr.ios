@@ -19,7 +19,8 @@ struct RevocationChannels {
         let pairing = environment.hostService.pairing
         let recorder = environment.traffic.recorder(for: host)
         let pushService = environment.pushService
-        guard credential.cleanup != nil, let pushService, pushService.store.keyHash(forHost: host.uuidString) != nil,
+        let pairingKeyHash = pushService?.pairingKeyHash(forHost: host.uuidString)
+        guard credential.cleanup != nil, let pushService, let pairingKeyHash,
             let connection = environment.hostService.makeConnection(
                 address, .fixed(token, ref: ConnectionRef(slot: credential.slot, method: .https))) as? HTTPSHostConnection
         else {
@@ -28,7 +29,7 @@ struct RevocationChannels {
         connection.attachTraffic(recorder)
         return .attempt({ _ in
             try await Self.disconnecting(connection) {
-                await Self.forgetPush(pushService, host: host, connection: connection)
+                await Self.forgetPush(pushService, keyHash: pairingKeyHash, connection: connection)
                 await connection.disconnect()
                 try await pairing.revoke(address: address, deviceToken: token, traffic: recorder)
             }
@@ -54,11 +55,11 @@ struct RevocationChannels {
             relay, .fixed(token, ref: ConnectionRef(slot: credential.slot, method: .relay))) as? HTTPSHostConnection
         else { return .unavailable(.noRevocationPath) }
         let pushService = environment.pushService
-        let forgetsPush = credential.cleanup != nil && pushService?.store.keyHash(forHost: host.uuidString) != nil
+        let pairingKeyHash = credential.cleanup != nil ? pushService?.pairingKeyHash(forHost: host.uuidString) : nil
         connection.attachTraffic(environment.traffic.recorder(for: host))
         return .attempt({ _ in
             try await Self.disconnecting(connection) {
-                if forgetsPush, let pushService { await Self.forgetPush(pushService, host: host, connection: connection) }
+                if let pushService, let pairingKeyHash { await Self.forgetPush(pushService, keyHash: pairingKeyHash, connection: connection) }
                 _ = try await HostServiceDeviceRevokeSelf(connection: connection).revoke()
             }
         })
@@ -76,13 +77,13 @@ struct RevocationChannels {
         let token = credential.token
         let cleanup = credential.cleanup
         let pushService = environment.pushService
-        let forgetsPush = cleanup != nil && pushService?.store.keyHash(forHost: host.uuidString) != nil
+        let pairingKeyHash = cleanup != nil ? pushService?.pairingKeyHash(forHost: host.uuidString) : nil
         let restores = cleanup?.restoresDeviceKey == true
         // 沒有權杖、也不用還原公鑰:只剩後台的推播配對要撤銷(不開任何連線)。
         if token == nil, !restores {
-            guard forgetsPush, let pushService else { return .notNeeded(.revoked) }
+            guard let pairingKeyHash, let pushService else { return .notNeeded(.revoked) }
             return .attempt({ _ in
-                await MainActor.run { pushService.forget(hostID: host.uuidString, installer: nil) }?.value
+                await MainActor.run { pushService.finishForgetting(keyHash: pairingKeyHash, installer: nil) }.value
             })
         }
         let base = temporaryChannel(configuration, settings: settings, secret: credential.secret)
@@ -99,7 +100,7 @@ struct RevocationChannels {
         let revokesOwnToken = token != nil
         return .attempt({ sink in
             try await Self.disconnecting(connection, also: base) {
-                if forgetsPush, let pushService { await Self.forgetPush(pushService, host: host, connection: connection) }
+                if let pushService, let pairingKeyHash { await Self.forgetPush(pushService, keyHash: pairingKeyHash, connection: connection) }
                 if restores {
                     sink.deviceKeyLeftBehind = await Self.restoreKey(
                         connection: connection, deviceKey: deviceKey, host: configuration, isWindows: isWindows, diagnostics: diagnostics)
@@ -118,12 +119,12 @@ struct RevocationChannels {
 
     // MARK: 共用
 
-    /// 移除這台主機上的推播配對(經這條連線)並撤銷後台配對。在 main actor 上呼叫 `forget`(它同步清本機配對紀錄)。
-    private static func forgetPush(_ pushService: PushService, host: UUID, connection: HTTPSHostConnection) async {
+    /// 移除這台主機上的推播配對(經這條連線)並撤銷後台配對。本機配對紀錄由 `HostsModel` 的本機清除處負責,這裡只做主機端與後台。
+    private static func forgetPush(_ pushService: PushService, keyHash: String, connection: HTTPSHostConnection) async {
         let task = await MainActor.run {
-            pushService.forget(hostID: host.uuidString, installer: pushService.hostServiceInstaller(connection: connection))
+            pushService.finishForgetting(keyHash: keyHash, installer: pushService.hostServiceInstaller(connection: connection))
         }
-        await task?.value
+        await task.value
     }
 
     /// 做完或被取消都關掉臨時連線。

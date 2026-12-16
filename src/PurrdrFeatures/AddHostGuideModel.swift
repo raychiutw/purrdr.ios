@@ -278,7 +278,7 @@ public final class AddHostGuideModel {
             if HostServicePairingLink.isPairingLink(url) {
                 let link = try HostServicePairingLink(url: url, policy: addressPolicy)
                 self.init(
-                store: store, dependencies: dependencies, isSignedIn: isSignedIn)
+                    store: store, dependencies: dependencies, isSignedIn: isSignedIn)
                 self.addressPolicy = addressPolicy
                 kind = .https
                 load(link.address)

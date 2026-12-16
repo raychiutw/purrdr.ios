@@ -441,6 +441,9 @@ public final class ConnectionCredentials {
                 handle.settle(outcome, deviceKeyLeftBehind: nil)
                 return handle
             }
+            // 不可能的形狀:引擎說還在進行中(`settled == nil`),而 `handles` 只在結算時才移除——所以一定找得到把手。
+            // 走到這裡是引擎與模組的帳對不上,往下當新的一筆處理只會留下永遠不結算的把手,所以直接中止(測試與 debug 立刻看到)。
+            preconditionFailure("引擎回報進行中的重複退役,但模組沒有它的把手")
         }
         // 共用權杖:同主機其他組存著同一把,撤銷會把它們一起登出(由模組讀存檔判斷,呼叫端不傳旗標)。
         // 整台刪除時所有組都要清掉,共用只是「同一把撤銷一次」(引擎依主機與權杖去重)。
