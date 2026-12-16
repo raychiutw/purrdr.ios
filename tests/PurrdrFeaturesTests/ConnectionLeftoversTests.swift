@@ -27,7 +27,7 @@ struct ConnectionLeftoversTests {
     func flow(_ host: HostConfiguration, target: HostConnectionTarget, https: Bool, log: RetireLog) async -> HostConnectionFlow {
         // 真的 adapter 規則(互斥鍵、沿用判斷),撤銷工作換成記錄;權杖存放與這支流程用的相同,建構時就交給流程(不換實例)。
         log.result = true
-        let credentials = ConnectionCredentials(
+        let credentials = ConnectionCredentials.assemble(
             store: reviews.tokens, adapters: log.adapters(), executor: reviews.executor, policy: .standard)
         let flow: HostConnectionFlow
         if https {
@@ -35,7 +35,7 @@ struct ConnectionLeftoversTests {
         } else {
             flow = HostConnectionFlow(
                 store: reviews.store, existing: host, credentials: HostCredentials(secrets: reviews.secrets),
-                hostService: HostServiceAccess(tokens: reviews.tokens), connectionCredentials: credentials, target: target,
+                hostService: HostServiceAccess.ungated(tokens: reviews.tokens), connectionCredentials: credentials, target: target,
                 makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         }
         return flow
@@ -125,16 +125,6 @@ struct ConnectionLeftoversTests {
 
         #expect(model.possibleOrphanDevices.contains(host.id))
         #expect(reviews.revoked.calls.map(\.token) == ["t1", "t2"])
-    }
-
-    @Test("A6:編輯器由 HostsModel 建立時共用它的憑證生命週期")
-    func editorIsWiredToHostsModel() async throws {
-        let host = HostConfiguration(name: "Studio", connection: Base.sshConnection)
-        let model = reviews.makeModel(host)
-
-        let editor = model.screens.makeEditor(editing: host, connectionTarget: .edit(host.currentConnectionID))
-
-        #expect(editor.usesCredentials(of: model))
     }
 
     @Test("B1:刪除整台主機時其他組撤銷失敗:有一次性提示,關閉後消失")

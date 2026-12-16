@@ -275,7 +275,7 @@ public final class HostsModel {
         hostPicker hostPickerStore: any HostPickerStore = InMemoryHostPickerStore(),
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(),
         hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), credentials: HostCredentials = HostCredentials(),
-        hostService givenHostService: HostServiceAccess = HostServiceAccess(),
+        hostService: HostServiceAccess,
         hostServiceUpdates: HostServiceUpdates = HostServiceUpdates(store: InMemoryHostServiceUpdateStore()),
         push pushService: PushService? = nil, tailscaleCheck: TailscaleCheckModel? = nil,
         attachmentStore: any AttachmentStore = FileAttachmentStore.app(),
@@ -288,27 +288,11 @@ public final class HostsModel {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
-        connectionCredentials: ConnectionCredentials? = nil,
-        credentialAdapters: CredentialAdapters? = nil, retirementExecutor: (any RetirementExecuting)? = nil,
-        retirementPolicy: RetirementPolicy = .standard,
+        connectionCredentials: ConnectionCredentials,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
-        // 憑證模組:正式 app 由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門)。
-        // 沒給的(只有測試的 package 建構式)在這裡用同樣的組裝函式建一次,同一份撤銷依賴、不回呼 `self`。
-        let hostService: HostServiceAccess
-        if let connectionCredentials {
-            self.connectionCredentials = connectionCredentials
-            hostService = givenHostService
-        } else {
-            let revocation = RevocationEnvironment(
-                makeChannel: makeChannel, credentials: credentials, hostService: givenHostService, pushService: pushService,
-                trafficMeter: { nil }, diagnostics: diagnostics)
-            let module = ConnectionCredentials.assemble(
-                store: givenHostService.tokens, adapters: credentialAdapters ?? .standard(environment: revocation),
-                executor: retirementExecutor ?? TaskRetirementExecutor(sleep: sleep), policy: retirementPolicy)
-            self.connectionCredentials = module
-            hostService = givenHostService.gated(by: module)
-        }
+        // 憑證模組由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門);這裡沒有預設值、不自建、不換實例(ADR-0036)。
+        self.connectionCredentials = connectionCredentials
         self.deviceApprovalModelOverride = deviceApprovalModels
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep

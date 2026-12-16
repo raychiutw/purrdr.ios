@@ -36,7 +36,7 @@ struct ConnectionMethodsReviewTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens), credentialAdapters: revoked.adapters(), retirementExecutor: executor,
+            hostService: HostServiceAccess.ungated(tokens: tokens), credentialAdapters: revoked.adapters(), retirementExecutor: executor,
             makeChannel: ChannelFactory().make)
         model.load()
         return model
@@ -50,12 +50,17 @@ struct ConnectionMethodsReviewTests {
         }
         let service = await InMemoryHostService.serving(
             recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], hostIdentity: provider)
-        let access = HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: PairingHTTP()), deviceName: "iPhone") { _, _ in
+        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: PairingHTTP()), deviceName: "iPhone") { _, _ in
             service.connection()
         }
+        guard let connectionCredentials else {
+            return HostConnectionFlow(
+                store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: access,
+                target: target, makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
+        }
         return HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: access, connectionCredentials: connectionCredentials,
-            target: target, makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
+            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: access,
+            connectionCredentials: connectionCredentials, target: target, makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
     }
 
     func sshDraft() -> HostConnectionDraft {
@@ -73,7 +78,7 @@ struct ConnectionMethodsReviewTests {
         try secrets.setSecret(.password("pw"), for: host.id)
         store.hosts = [host]
         let flow = HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: HostServiceAccess(tokens: tokens),
+            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: HostServiceAccess.ungated(tokens: tokens),
             target: .add(ConnectionID(UUID())), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         let tested = sshDraft()
         await flow.test(tested)
@@ -117,7 +122,7 @@ struct ConnectionMethodsReviewTests {
         try tokens.setDeviceToken("token-https", for: host.id, connection: httpsID)
         store.hosts = [host]
         let flow = HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: HostServiceAccess(tokens: tokens),
+            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: HostServiceAccess.ungated(tokens: tokens),
             target: .edit(httpsID), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         let tested = sshDraft()
         await flow.test(tested)
@@ -156,7 +161,7 @@ struct ConnectionMethodsReviewTests {
     func editingNonCurrentRelayEntryShowsRelay() throws {
         let host = HostConfiguration(name: "Studio", connection: Base.sshConnection).addingConnection(Base.relayConnection)
         let editor = HostEditorModel(
-            store: store, editing: host, hostService: HostServiceAccess(tokens: tokens), connectionTarget: .edit(host.connections[1].id),
+            store: store, editing: host, hostService: HostServiceAccess.ungated(tokens: tokens), connectionTarget: .edit(host.connections[1].id),
             makeChannel: ChannelFactory().make)
 
         #expect(editor.connectionMethod == .relay)

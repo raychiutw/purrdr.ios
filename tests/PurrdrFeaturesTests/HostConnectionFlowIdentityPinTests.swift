@@ -26,7 +26,7 @@ struct HostConnectionFlowIdentityPinTests {
         }
         let service = await InMemoryHostService.serving(
             recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], hostIdentity: provider)
-        let access = HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: PairOnlyHTTP()), deviceName: "iPhone") { _, _ in
+        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: PairOnlyHTTP()), deviceName: "iPhone") { _, _ in
             service.connection()
         }
         return HostConnectionFlow(

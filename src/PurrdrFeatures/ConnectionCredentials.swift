@@ -280,9 +280,10 @@ public final class ConnectionCredentials {
     /// 等著撥號的:撥號時這把鍵被租約持有,等租約釋放(`releaseLease` 決策)才前進。
     @ObservationIgnored private var dialWaiters: [UUID: (key: ExclusivityKey, continuation: CheckedContinuation<Void, any Error>)] = [:]
 
-    init(
-        store: any DeviceTokenStore, adapters: CredentialAdapters, executor: any RetirementExecuting = TaskRetirementExecutor(),
-        policy: RetirementPolicy = .standard
+    /// `private`:只有本檔的 `assemble` 建得出來(編譯期保證沒有別的建立處,#1383、ADR-0036)。
+    private init(
+        store: any DeviceTokenStore, adapters: CredentialAdapters, executor: any RetirementExecuting,
+        policy: RetirementPolicy
     ) {
         self.store = store
         self.adapters = adapters
@@ -530,5 +531,28 @@ public final class ConnectionCredentials {
             if reason == .hostRemoved { orphans.recordRemovedHost() } else { orphans.record(host: handle.slot.host) }
         }
         handle.settle(outcome, deviceKeyLeftBehind: report)
+    }
+}
+
+extension ConnectionCredentials {
+    /// 建立**唯一**的憑證模組(#1383、ADR-0036),並把它的撥號閘門換進主機服務存取。
+    /// 這是 `ConnectionCredentials` 唯一的建立處(`CredentialLifecycleGuardTests` 守門):composition root 呼叫一次,
+    /// 之後以 initializer 傳給 `HostsModel`、各畫面 model;沒有換實例、先建後設或回呼 `HostsModel` 的路徑。
+    @MainActor
+    public static func assemble(
+        environment: RevocationEnvironment, sleep: @escaping Sleep = Sleeping.task
+    ) -> CredentialWiring {
+        let credentials = ConnectionCredentials(
+            store: environment.hostService.tokens, adapters: .standard(environment: environment), executor: TaskRetirementExecutor(sleep: sleep),
+            policy: .standard)
+        return CredentialWiring(credentials: credentials, hostService: environment.hostService.gated(by: credentials))
+    }
+
+    /// 測試用:指定 adapter 與執行器(測試在建構時給,不換實例)。
+    @MainActor
+    package static func assemble(
+        store: any DeviceTokenStore, adapters: CredentialAdapters, executor: any RetirementExecuting, policy: RetirementPolicy = .standard
+    ) -> ConnectionCredentials {
+        ConnectionCredentials(store: store, adapters: adapters, executor: executor, policy: policy)
     }
 }

@@ -249,8 +249,8 @@ public final class AddHostGuideModel {
     @ObservationIgnored private var archivedPages: [Step] = []
 
     public init(
-        store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess = HostServiceAccess(),
-        connectionCredentials: ConnectionCredentials? = nil,
+        store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess,
+        connectionCredentials: ConnectionCredentials,
         existing: HostConfiguration? = nil, isSignedIn: @escaping @MainActor () async -> Bool = { false },
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
@@ -263,8 +263,8 @@ public final class AddHostGuideModel {
 
     /// 帶著資料進來:匯入(資料已齊直接到測試連線;HTTPS 分享連結沒有配對碼，到配對)或待配對(直接到配對)。
     public convenience init(
-        store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess = HostServiceAccess(),
-        connectionCredentials: ConnectionCredentials? = nil,
+        store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess,
+        connectionCredentials: ConnectionCredentials,
         isSignedIn: @escaping @MainActor () async -> Bool = { false },
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
         shortcut: Shortcut, addressPolicy: HostServiceAddress.Policy = .current

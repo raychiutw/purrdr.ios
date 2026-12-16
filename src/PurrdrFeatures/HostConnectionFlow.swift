@@ -155,7 +155,7 @@ package final class HostConnectionFlow {
 
     /// 連線方式的憑證生命週期(#1383):配對換新、這組被換掉、取消未存的配對時,舊權杖的退役都經它
     /// (共用權杖、撥號互斥、期限、失敗標孤兒的規則只在那裡)。composition root 建立的唯一實例,由 `HostScreens` 以 initializer 傳進來、
-    /// 之後不換;沒有傳的(沒有 composition root 的測試)才由 `ConnectionCredentials.standalone` 依這個流程自己的依賴建一個。
+    /// 之後不換、沒有預設值也不自建。
     @ObservationIgnored let lifecycle: ConnectionCredentials
 
     private func metered(_ channel: any HostChannel) -> any HostChannel {
@@ -165,7 +165,7 @@ package final class HostConnectionFlow {
 
     package init(
         store: any HostStore, existing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(), connectionCredentials: ConnectionCredentials? = nil,
+        hostService: HostServiceAccess, connectionCredentials: ConnectionCredentials,
         target: HostConnectionTarget? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
         sleep: @escaping Sleep = Sleeping.task
@@ -177,10 +177,7 @@ package final class HostConnectionFlow {
         self.credentials = credentials
         self.hostService = hostService
         self.makeChannel = makeChannel
-        lifecycle = connectionCredentials ?? .standalone(
-            RevocationEnvironment(
-                makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: nil, trafficMeter: { nil },
-                diagnostics: .system(category: "hosts")))
+        lifecycle = connectionCredentials
         hostID = existing?.id ?? UUID()
     }
 

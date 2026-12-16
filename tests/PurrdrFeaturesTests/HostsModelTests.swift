@@ -146,7 +146,7 @@ struct HostsModelTests {
                 requestId: request.requestId, path: request.path, directories: [], truncated: false,
                 entries: request.includeFiles == true ? [] : nil))]
         }
-        return HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() })
+        return HostServiceAccess.ungated(makeBridgeConnection: { _, _ in service.connection() })
     }
 
     @Test("登入 Shell 與檔案瀏覽開在選取中主機上，標題／副標是主機名稱")
@@ -192,7 +192,7 @@ struct HostsModelTests {
             }
         }
         let model = HostsModel(
-            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() }),
+            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess.ungated(makeBridgeConnection: { _, _ in service.connection() }),
             makeChannel: ChannelFactory(real).make)
         model.load()
 

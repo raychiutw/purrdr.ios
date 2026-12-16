@@ -274,7 +274,7 @@ public final class HostEditorModel {
 
     public init(
         store: any HostStore, editing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(), connectionCredentials: ConnectionCredentials? = nil,
+        hostService: HostServiceAccess, connectionCredentials: ConnectionCredentials,
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
         connectionTarget: HostConnectionTarget? = nil,
@@ -323,7 +323,7 @@ public final class HostEditorModel {
     /// 所以連線測試只接受那一把 key(主機出示別的 key 時一樣阻擋);仍要測試通過才能儲存。
     public convenience init(
         store: any HostStore, importing shared: SharedHost, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(), connectionCredentials: ConnectionCredentials? = nil,
+        hostService: HostServiceAccess, connectionCredentials: ConnectionCredentials,
         saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
@@ -347,7 +347,7 @@ public final class HostEditorModel {
     /// 從主機配對指令的 QR code(`purrdr://pair?…`)新增 HTTPS 主機：帶入位址與配對碼，名稱預設是主機名稱的第一段。
     public convenience init(
         store: any HostStore, pairing link: HostServicePairingLink, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(), connectionCredentials: ConnectionCredentials? = nil,
+        hostService: HostServiceAccess, connectionCredentials: ConnectionCredentials,
         saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
@@ -626,6 +626,4 @@ extension HostEditorModel.KeyCheck {
 }
 
 extension HostEditorModel {
-    /// 測試用:這個編輯器用的憑證生命週期是不是這台 `HostsModel` 共用的那一個。
-    func usesCredentials(of hosts: HostsModel) -> Bool { flow.lifecycle === hosts.connectionCredentials }
 }

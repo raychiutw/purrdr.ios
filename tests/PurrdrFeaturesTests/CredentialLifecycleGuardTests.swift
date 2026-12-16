@@ -49,22 +49,38 @@ struct CredentialLifecycleGuardTests {
         #expect(adapters.matches("source.permit()").count == 1)
     }
 
-    @Test("全 app 只有一個憑證模組:ConnectionCredentials 只在 CredentialWiring 建構,assemble 只在 composition root(與測試用的退路),沒有換實例的入口")
+    @Test("全 app 只有一個憑證模組:ConnectionCredentials 只在自己的檔案建構(init 是 private),assemble(environment:) 只在兩個 composition root 環境檔,沒有換實例的入口")
     func oneCredentialModuleBuiltAtTheRoot() throws {
         let files = SourceScan.files(.features) + SourceScan.files(.core) + SourceScan.files(.app)
         let constructions = Set(SourceScan.find(["ConnectionCredentials ("], in: files).map { $0.file })
-        #expect(constructions == ["CredentialWiring.swift"])
+        #expect(constructions == ["ConnectionCredentials.swift"])
         let assembles = Set(SourceScan.find(["ConnectionCredentials . assemble ("], in: files).map { $0.file })
-        #expect(assembles == ["ProductionEnvironment.swift", "UITestingEnvironment.swift", "HostsModel.swift"])
+        #expect(assembles == ["ProductionEnvironment.swift", "UITestingEnvironment.swift"])
         // 兩個環境各建立一次、不多不少。
         #expect(try SourceScan.file("ProductionEnvironment.swift", in: .app).matches("ConnectionCredentials . assemble (").count == 1)
         #expect(try SourceScan.file("UITestingEnvironment.swift", in: .app).matches("ConnectionCredentials . assemble (").count == 1)
-        // 沒有 composition root 的流程才自建(只有連線流程的測試用退路)。
-        let standalone = Set(SourceScan.find(["ConnectionCredentials . standalone ("], in: files).map { $0.file })
-        #expect(standalone.isSubset(of: ["HostConnectionFlow.swift"]))
+        // 交給 HostsModel 的主機服務存取必須是換上模組閘門的那份(`wiring.hostService`),不是沒有閘門的基底。
+        for name in ["ProductionEnvironment.swift", "UITestingEnvironment.swift"] {
+            let env = try SourceScan.file(name, in: .app)
+            #expect(env.contains("hostService : wiring . hostService"), "\(name)")
+            #expect(env.contains("credentials : wiring . credentials"), "\(name)")
+        }
         // 流程持有的是建構時給的那一個,不能換。
         let flow = try SourceScan.file("HostConnectionFlow.swift")
         #expect(flow.contains("let lifecycle : ConnectionCredentials"))
         #expect(!flow.contains("var lifecycle"))
+    }
+
+    @Test("沒有任何形式的預設值或自建:憑證模組參數不可為 optional、不可 = nil,撥號閘門沒有預設的 OpenDialGate(),也沒有 standalone")
+    func noFallbackForTheCredentialModule() {
+        let files = SourceScan.files(.features) + SourceScan.files(.core) + SourceScan.files(.app)
+        let hits = SourceScan.find(
+            [
+                "connectionCredentials : ConnectionCredentials ?", "ConnectionCredentials ? =", "credentials : ConnectionCredentials ?",
+                "gate : any DialGating =", "= OpenDialGate (", "ConnectionCredentials . standalone", "standalone (",
+                "credentialAdapters :", "retirementExecutor :", "retirementPolicy :",
+            ], in: files)
+        #expect(files.count > 50)
+        #expect(hits.isEmpty, "\n\(SourceScan.report(hits))")
     }
 }

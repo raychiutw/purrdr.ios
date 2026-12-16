@@ -38,7 +38,7 @@ struct RelayPairingIntoExistingHostTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: EphemeralHostSecretStore()),
-            hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: FakeHostServiceHTTP()), relayAppKeys: appKeys),
+            hostService: HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: FakeHostServiceHTTP()), relayAppKeys: appKeys),
             push: service, fileManagementSettings: InMemoryFileManagementSettings(),
             credentialAdapters: revoke.map { .recording(appKeys: appKeys, revoke: $0) }, retirementExecutor: executor,
             makeChannel: ChannelFactory().make)

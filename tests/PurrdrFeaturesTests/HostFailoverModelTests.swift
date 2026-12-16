@@ -43,7 +43,7 @@ struct HostFailoverModelTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: EphemeralHostSecretStore()),
-            hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: tokens), makeChannel: ChannelFactory().make)
         let sink = RecordingDiagnosticSink()
         model.diagnosticEvents = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in }, clock: { Date(timeIntervalSince1970: 1_800_000_000) })
         model.migratesAgentSettingsOnLoad = false

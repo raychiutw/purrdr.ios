@@ -79,7 +79,7 @@ public struct HostServiceAccess {
         makeRelayConnection: (@MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection)? = nil,
         relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
         appVersion: String? = nil, usesRelayFakes: Bool = false, relayAppKeys: (any RelayAppKeyStore)? = nil,
-        gate: any DialGating = OpenDialGate()
+        gate: any DialGating
     ) {
         self.gate = gate
         self.relayAppKeys = relayAppKeys ?? relayRuntime?.appKeys ?? InMemoryRelayAppKeyStore()
@@ -275,7 +275,9 @@ extension HostServiceAccess {
                 address: address, deviceToken: { try await source.token() }, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
         }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
-            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion)
+            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion,
+            // 沒有閘門的基底:composition root 隨後以 `ConnectionCredentials.assemble` 換上憑證模組的閘門。
+            gate: OpenDialGate())
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;
@@ -323,7 +325,7 @@ extension HostServiceAccess {
             },
             // 中繼主機(`-uiTestingRelayMode`,#1098)的連線也是同一個替身,畫面看到 Demo 的 Agent。
             makeRelayConnection: relayFake,
-            usesRelayFakes: relayFakes)
+            usesRelayFakes: relayFakes, gate: OpenDialGate())
     }
 }
 

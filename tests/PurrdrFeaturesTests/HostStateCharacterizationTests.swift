@@ -197,7 +197,7 @@ struct ConnectionSwitchMatrixTests {
             return queued[kind]?.isEmpty == false ? queued[kind]!.removeFirst() : FakeHostConnection()
         }
         func access(tokens: InMemoryDeviceTokenStore) -> HostServiceAccess {
-            HostServiceAccess(
+            HostServiceAccess.ungated(
                 tokens: tokens, deviceName: "iPhone",
                 makeConnection: { _, _ in self.next(.https) },
                 makeBridgeConnection: { _, _ in self.next(.ssh) },

@@ -35,7 +35,7 @@ struct ConnectionMethodsModelTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens), credentialAdapters: revoked.adapters(), retirementExecutor: executor,
+            hostService: HostServiceAccess.ungated(tokens: tokens), credentialAdapters: revoked.adapters(), retirementExecutor: executor,
             makeChannel: ChannelFactory().make)
         model.load()
         return model
@@ -244,7 +244,7 @@ struct ConnectionMethodsModelTests {
         let host = HostConfiguration(name: "Studio", hostService: Self.address)
         try tokens.setDeviceToken("token-old", for: host.id)
         let editor = HostEditorModel(
-            store: store, editing: host, hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
+            store: store, editing: host, hostService: HostServiceAccess.ungated(tokens: tokens), makeChannel: ChannelFactory().make)
         #expect(!editor.needsPairingCode)
 
         editor.address = "studio-2.tail1234.ts.net"
@@ -258,7 +258,7 @@ struct ConnectionMethodsModelTests {
         let host = HostConfiguration(name: "Studio", hostService: Self.address)
         try tokens.setDeviceToken("token-old", for: host.id)
         let editor = HostEditorModel(
-            store: store, editing: host, hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
+            store: store, editing: host, hostService: HostServiceAccess.ungated(tokens: tokens), makeChannel: ChannelFactory().make)
 
         editor.name = "Studio Mac"
 
@@ -271,7 +271,7 @@ struct ConnectionMethodsModelTests {
         try tokens.setDeviceToken("token-old", for: host.id)
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
         let dialed = DialCounter()
-        let access = HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: NoNetworkHTTP()), deviceName: "iPhone") { _, _ in
+        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: NoNetworkHTTP()), deviceName: "iPhone") { _, _ in
             dialed.count += 1
             return service.connection()
         }
@@ -292,7 +292,7 @@ struct ConnectionMethodsModelTests {
         let newID = ConnectionID(UUID())
         let factory = ChannelFactory(await HostEditorModelTests.healthyHost())
         let flow = HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(), hostService: HostServiceAccess(tokens: tokens),
+            store: store, existing: host, credentials: HostCredentials(), hostService: HostServiceAccess.ungated(tokens: tokens),
             target: .add(newID), makeChannel: factory.make)
         let endpoint = SSHEndpoint(host: "studio-mac", port: 22, username: "ray")
         let tested = HostConnectionDraft(
@@ -318,7 +318,7 @@ struct ConnectionMethodsModelTests {
         let httpsID = host.connections[1].id
         store.hosts = [host]
         let editor = HostEditorModel(
-            store: store, editing: host, hostService: HostServiceAccess(tokens: tokens), connectionTarget: .edit(httpsID),
+            store: store, editing: host, hostService: HostServiceAccess.ungated(tokens: tokens), connectionTarget: .edit(httpsID),
             makeChannel: ChannelFactory().make)
 
         #expect(editor.connectionMethod == .https)

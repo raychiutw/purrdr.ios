@@ -133,7 +133,7 @@ struct HostManagementTests {
             default: return []
             }
         }
-        let access = HostServiceAccess(
+        let access = HostServiceAccess.ungated(
             tokens: InMemoryDeviceTokenStore(tokens: storedToken.map { [office.id: $0] } ?? [:]), makeBridgeConnection: { _, _ in service.connection() })
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostConsent: consent, credentials: HostCredentials(deviceKey: deviceKey),

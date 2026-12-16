@@ -40,7 +40,7 @@ struct ConnectionCredentialsTests {
     }
 
     func makeCredentials(policy: RetirementPolicy = .standard) -> ConnectionCredentials {
-        ConnectionCredentials(
+        ConnectionCredentials.assemble(
             store: store, adapters: CredentialAdapters(https: https, ssh: ssh, relay: relay), executor: executor, policy: policy)
     }
 
@@ -409,7 +409,7 @@ struct ConnectionCredentialsTests {
         let current = topology.currentConnectionID
         try store.setDeviceToken("same", for: host, connection: current)
         try store.setDeviceToken("same", for: host, connection: httpsSlot.connection)
-        let credentials = ConnectionCredentials(
+        let credentials = ConnectionCredentials.assemble(
             store: store, adapters: CredentialAdapters(https: https, ssh: ssh, relay: relay), executor: ImmediateRetirementExecutor(),
             policy: .standard)
 
