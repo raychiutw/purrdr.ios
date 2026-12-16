@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Updating this host’s sign-in. Reconnecting in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新這台主機的登入資訊,馬上重新連線。"
+          }
+        }
+      }
+    },
     "Relay Usage" : {
       "extractionState" : "manual",
       "localizations" : {
