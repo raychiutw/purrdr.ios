@@ -26,12 +26,15 @@ public enum ConversationMessageEncoder {
             object["id"] = id
             object["path"] = path
             return object
-        case .toolResult(let callID, let text, let isError, let source):
+        case .toolResult(let callID, let text, let isError, let source, let question):
             var object: [String: Any] = ["type": "toolResult", "text": text, "isError": isError]
             object["callId"] = callID
             if let source {
                 object["truncated"] = true
                 object["source"] = source
+            }
+            if let question {
+                object.merge(question.wireFields) { _, new in new }
             }
             return object
         case .skill(let name):

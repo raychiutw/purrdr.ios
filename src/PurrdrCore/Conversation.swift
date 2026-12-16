@@ -155,8 +155,10 @@ public struct ToolCallStep: Sendable, Equatable {
     public var isError: Bool
     /// 結果被摘錄截斷時主機給的來源(#901):展開後可經 `conversation.tool_output` 分頁讀全文;沒截斷或舊主機為 `nil`。
     public var fullOutputSource: String?
+    /// 提問(AskUserQuestion)的結構化結果,由主機解析好;沒有(舊版主機、還沒有結果、不是提問)為 `nil`。
+    public var questionResult: QuestionResult?
 
-    public init(name: String, category: ToolCategory, input: String, path: String?, result: String?, isError: Bool, fullOutputSource: String? = nil) {
+    public init(name: String, category: ToolCategory, input: String, path: String?, result: String?, isError: Bool, fullOutputSource: String? = nil, questionResult: QuestionResult? = nil) {
         self.name = name
         self.category = category
         self.input = input
@@ -164,6 +166,7 @@ public struct ToolCallStep: Sendable, Equatable {
         self.result = result
         self.isError = isError
         self.fullOutputSource = fullOutputSource
+        self.questionResult = questionResult
     }
 }
 
@@ -352,6 +355,7 @@ public enum Conversation {
             var isError: Bool
             var date: Date?
             var source: String?
+            var question: QuestionResult?
         }
 
         mutating func add(_ message: TranscriptMessage) {
@@ -381,18 +385,18 @@ public enum Conversation {
                     let location = append(ToolStep(id: partID, kind: .call(call)))
                     if let callID { callsByID[callID] = location } else { callsWithoutID.append(location) }
                     if let callID, let path { callPaths[callID] = path }
-                case .toolResult(let callID, let text, let isError, let source):
+                case .toolResult(let callID, let text, let isError, let source, let question):
                     resultCallID = callID
                     if let callID, let index = delegationsByCall[callID] {
                         delegationResult(text: text, isError: isError, date: message.date, at: index)
                     } else {
                         let resumed = DelegationResultText.resumedAgentID(in: text)
                         let resumeFailed = resumed.map { !resume(agentID: $0) } ?? false
-                        if !attach(result: text, isError: isError, source: source, to: callID) {
+                        if !attach(result: text, isError: isError, source: source, question: question, to: callID) {
                             if resumed != nil {
                                 needsFullRebuildToPrepend = true
                             } else {
-                                orphans.append(OrphanResult(callID: callID, text: text, isError: isError, date: message.date, source: source))
+                                orphans.append(OrphanResult(callID: callID, text: text, isError: isError, date: message.date, source: source, question: question))
                             }
                         } else if resumeFailed {
                             needsFullRebuildToPrepend = true
@@ -464,7 +468,7 @@ public enum Conversation {
         }
 
         @discardableResult
-        mutating func attach(result: String, isError: Bool, source: String? = nil, to callID: String?) -> Bool {
+        mutating func attach(result: String, isError: Bool, source: String? = nil, question: QuestionResult? = nil, to callID: String?) -> Bool {
             let location: (item: Int, step: Int)?
             if let callID {
                 location = callsByID.removeValue(forKey: callID)
@@ -476,6 +480,7 @@ public enum Conversation {
                 call.result = result
                 call.isError = isError
                 call.fullOutputSource = source
+                call.questionResult = question
                 run.steps[location.step].kind = .call(call)
             }
             items[location.item] = .toolRun(run)
@@ -634,7 +639,7 @@ public enum Conversation {
             for orphan in orphans {
                 if let callID = orphan.callID, let index = older.delegationsByCall[callID] {
                     older.delegationResult(text: orphan.text, isError: orphan.isError, date: orphan.date, at: index)
-                } else if !older.attach(result: orphan.text, isError: orphan.isError, source: orphan.source, to: orphan.callID) {
+                } else if !older.attach(result: orphan.text, isError: orphan.isError, source: orphan.source, question: orphan.question, to: orphan.callID) {
                     remaining.append(orphan)
                 }
             }

@@ -978,8 +978,8 @@ struct ToolStepView: View {
                     .keepsIconColor()
             }
         case .call(let call):
-            if let lines = QuestionTranscriptLines.lines(for: call) {
-                QuestionResultLinesView(lines: lines)
+            if let question = call.questionResult, question.outcome != .unknown {
+                QuestionResultLinesView(result: question)
             } else if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
                     VStack(alignment: .leading, spacing: 6) {

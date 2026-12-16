@@ -488,9 +488,16 @@ struct ConversationBottomBar: View {
     }
 }
 
-/// 對話紀錄裡一次提問的結果:每題一行(已回答、取消、先討論、略過)。
+/// 對話紀錄裡一次提問的結果:已回答時每題一行,取消與先討論各一行(主機解析好的結構化結果,#1404)。
 struct QuestionResultLinesView: View {
-    let lines: [QuestionTranscriptLines.Line]
+    struct Line: Equatable {
+        var question: String
+        var text: String
+    }
+
+    let result: QuestionResult
+
+    var lines: [Line] { Self.lines(for: result) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -501,9 +508,8 @@ struct QuestionResultLinesView: View {
         .accessibilityIdentifier("conversation.questionResult")
     }
 
-    private func row(_ line: QuestionTranscriptLines.Line) -> some View {
-        let outcome = Self.text(for: line.outcome)
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+    private func row(_ line: Line) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "questionmark.bubble")
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
@@ -514,7 +520,7 @@ struct QuestionResultLinesView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
                 }
-                Text(verbatim: outcome)
+                Text(verbatim: line.text)
                     .font(.subheadline)
                     .foregroundStyle(Color.primary)
             }
@@ -523,12 +529,13 @@ struct QuestionResultLinesView: View {
         .accessibilityElement(children: .combine)
     }
 
-    static func text(for outcome: QuestionTranscriptLines.Outcome) -> String {
-        switch outcome {
-        case .answered(let answer): answer
-        case .cancelled: String(localized: "Cancelled")
-        case .discussed: String(localized: "Discussed first")
-        case .skipped: String(localized: "Skipped")
+    static func lines(for result: QuestionResult) -> [Line] {
+        switch result.outcome {
+        case .answered:
+            result.answers.map { Line(question: $0.question, text: $0.display) }
+        case .declined: [Line(question: "", text: String(localized: "Cancelled"))]
+        case .discuss: [Line(question: "", text: String(localized: "Discussed first"))]
+        case .unknown: []
         }
     }
 }
