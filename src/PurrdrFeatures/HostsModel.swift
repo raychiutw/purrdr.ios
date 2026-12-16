@@ -1297,34 +1297,13 @@ public final class HostsModel {
         return (model, { [weak self] in self?.enabledAgents(on: host) ?? [] })
     }
 
-    /// 改用中繼(#1331)讀 `relay.access` 的讀取器;沒有主機服務連線時 `nil`。
-    func relayAccessReader(for id: UUID) -> HostServiceRelayStatusReader? {
-        member(for: .host(id)).relayAccessReader()
-    }
-
-    /// 改用中繼(#1331):存下新的 app 金鑰、把目前連線的裝置權杖複製給中繼那一組(目的地已有權杖不蓋掉,所以不必重新核准),
-    /// 存主機後切過去。金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
-    func applyRelaySwitch(_ updated: HostConfiguration, connection: ConnectionID, appKey: String, previous: HostConfiguration) throws {
-        let access = hostService
-        let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
-        try access.relayAppKeys.setAppKey(appKey, for: updated.id)
-        var copiedToken = false
-        do {
-            copiedToken = try access.tokens.copyDeviceToken(
-                from: (previous.id, previous.currentConnectionID), to: (updated.id, connection))
-            try store.save(updated)
-        } catch {
-            if copiedToken { try? access.tokens.setDeviceToken(nil, for: updated.id, connection: connection) }
-            try? access.relayAppKeys.setAppKey(previousAppKey, for: updated.id)
-            throw error
-        }
-        didSave(updated, selectingHost: false)
-    }
-
-    /// 改用中繼、退回掃 QR 重新配對(#1331 熱修):配對得到的中繼連線併進**原本那台主機**當一組連線方式並切過去,不另存新主機。
+    /// 在既有主機新增、換服務或重新配對一組中繼連線(#1331、#1375):配對得到的中繼連線併進**原本那台主機**當一組連線方式,不另存新主機;
+    /// `selecting` 為真時切過去。不經 HTTPS／SSH 連線、不呼叫 `relay.access`、不複製其他連線的裝置權杖。
     /// 裝置權杖是這次配對新發的(新裝置),存在中繼那一組的鍵下;原本的連線與權杖不動。已有中繼那組就換掉它的位址(識別不變)。
     /// 金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
-    func applyRelayPairing(to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String) throws {
+    func applyRelayPairing(
+        to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String, selecting: Bool = true
+    ) throws {
         let access = hostService
         // 引導進行中使用者可能改過這台主機:以目前存著的為準,不在才用開引導時那份。
         let current = hosts.first { $0.id == previous.id } ?? previous
@@ -1332,10 +1311,13 @@ public final class HostsModel {
         let updated: HostConfiguration
         if let existing = current.connections.first(where: { $0.connection.method == .relay }) {
             connectionID = existing.id
-            updated = current.replacingConnection(existing.id, with: .relay(address)).selectingConnection(existing.id)
+            // 重新配對(#1375)不改目前使用的連線。
+            let replaced = current.replacingConnection(existing.id, with: .relay(address))
+            updated = selecting ? replaced.selectingConnection(existing.id) : replaced
         } else {
             connectionID = ConnectionID(UUID())
-            updated = current.addingConnection(.relay(address), id: connectionID).selectingConnection(connectionID)
+            let added = current.addingConnection(.relay(address), id: connectionID)
+            updated = selecting ? added.selectingConnection(connectionID) : added
         }
         let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
         let previousToken = try? access.tokens.deviceToken(for: updated.id, connection: connectionID)

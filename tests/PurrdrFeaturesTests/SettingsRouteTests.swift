@@ -20,6 +20,7 @@ struct SettingsRouteTests {
             "relayImport": .relayImport(importURL),
             "importFailed": .importFailed,
             "connectionMethods": .connectionMethods(id),
+            "connectionEdit": .connectionEdit(id, ConnectionID(UUID(uuidString: "00000000-0000-0000-0000-0000000000C1")!)),
             "allUsage": .allUsage,
             "account": .account,
             "plus": .plus,
@@ -159,5 +160,31 @@ struct SettingsRouteTests {
         #expect(SettingsRoute.notifications(.demo).hostID == nil)
         #expect(SettingsRoute.host(.demo).hostID == nil)
         #expect(SettingsRoute.addHost.hostID == nil)
+    }
+
+    @MainActor
+    @Test("編輯單組連線屬於那台主機;返回一層回連線方式頁,連線被移除時退回(#1375)")
+    func connectionEditRoute() {
+        let connection = ConnectionID(UUID(uuidString: "00000000-0000-0000-0000-0000000000C2")!)
+        let host = HostSelection.host(Self.hostID)
+        let route = SettingsRoute.connectionEdit(Self.hostID, connection)
+        #expect(route.hostID == Self.hostID)
+
+        let flow = SettingsFlow()
+        flow.path = [.host(host), .connectionMethods(Self.hostID), route]
+        flow.finishCurrentPage()
+        #expect(flow.path == [.host(host), .connectionMethods(Self.hostID)])
+
+        // 那一組還在:不動。
+        flow.path = [.host(host), .connectionMethods(Self.hostID), route]
+        flow.pruneMissingConnections(existing: [Self.hostID: [connection]])
+        #expect(flow.path.count == 3)
+        // 那一組不在了:退回連線方式頁。
+        flow.pruneMissingConnections(existing: [Self.hostID: []])
+        #expect(flow.path == [.host(host), .connectionMethods(Self.hostID)])
+        // 主機不在了:整條退回。
+        flow.path = [.host(host), .connectionMethods(Self.hostID), route]
+        flow.pruneMissingHosts(existing: [])
+        #expect(flow.path.isEmpty)
     }
 }

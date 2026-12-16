@@ -106,3 +106,7 @@ public final class RelaySetupModel {
         step = .scanning
     }
 }
+
+extension RelaySetupModel: Identifiable {
+    public nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
+}

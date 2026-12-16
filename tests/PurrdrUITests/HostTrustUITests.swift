@@ -11,12 +11,20 @@ final class HostTrustUITests: XCTestCase {
     func testTrustPromptHasCloseAndConfirmAndWorks() throws {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .uiTestingHostKeyPrompt])
         app.openHostDetail()
-        app.openConnectionSettings()
-
-        // 改成自己的 sshd + 密碼登入(Tailscale SSH 的身分由 tailnet 確認,不會問)。
+        // 編輯單組連線沒有連線方式選擇(#1375):改從「新增連線方式」加一組自己的 sshd + 密碼登入(Tailscale SSH 的身分由 tailnet 確認,不會問)。
+        app.overviewRow("hosts.connection").tap()
+        app.buttons["connections.add"].tapWhenReady()
         let openSSH = app.descendants(matching: .any)["hostEditor.method.openSSH"].firstMatch
         app.scrollIntoView(openSSH, timeout: 5)
         openSSH.tap()
+        let address = app.textFields["hostEditor.address"]
+        XCTAssertTrue(app.scrollIntoView(address, search: .down, timeout: 5), "新增連線方式沒有位址欄")
+        XCTAssertTrue(app.focusTextField(address), "位址欄沒有取得焦點")
+        address.typeEnglish("backup-mac")
+        let account = app.textFields["hostEditor.username"]
+        XCTAssertTrue(app.scrollIntoView(account, search: .down, limit: 6, timeout: 5), "帳號欄捲不到")
+        XCTAssertTrue(app.focusTextField(account), "帳號欄沒有取得焦點")
+        account.typeEnglish("demo")
         let signIn = app.descendants(matching: .any)["hostEditor.signIn"].firstMatch
         app.scrollIntoView(signIn, timeout: 5)
         app.buttons["Password"].firstMatch.tapWhenReady()

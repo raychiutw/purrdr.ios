@@ -1,11 +1,12 @@
 import PurrdrCore
 import SwiftUI
 
-/// 連線方式頁(設定第 3 層,#1269、ADR-0033、ADR-0034):一台主機存的所有連線方式。
+/// 連線方式頁(設定第 3 層,#1269、ADR-0033、ADR-0034;編輯單組連線推入第 4 層,#1375):一台主機存的所有連線方式。
 ///
 /// 系統清單:`.onMove` 拖拉排序(順序就是優先序;2 組以上時系統的排序圖示常駐,不必先按「編輯」)、「目前使用」可指定
-/// (列的長按選單,或點進明細右上選單的「啟用」)、有 2 組以上才出現「自動備援」開關(預設關)。
-/// 新增與編輯單組連線用 sheet(任務型流程:連線測試、host key 確認與掃 QR 都在 sheet 自己的堆疊內)。
+/// (列的左滑與長按選單)、有 2 組以上才出現「自動備援」開關(預設關)。
+/// 新增連線方式用 sheet(任務型流程:連線測試、host key 確認與掃 QR 都在 sheet 自己的堆疊內);中繼模式也併在新增的選項裡。
+/// 編輯單組連線是推入頁(`SettingsRoute.connectionEdit`,`ConnectionEditPage`)。
 struct ConnectionMethodsPage: View {
     let hosts: HostsModel
     let hostID: UUID
@@ -13,30 +14,18 @@ struct ConnectionMethodsPage: View {
     let onSaved: (HostConfiguration) -> Void
     /// 存檔或刪除失敗的說明。
     let onFailure: (Error) -> Void
+    /// 點列或長按選單的「編輯」:推入那一組的編輯頁。
+    let onEdit: (ConnectionID) -> Void
 
-    @State private var sheet: EditorSheet?
-    /// 改用中繼(#1331)的引導;非 `nil` 就顯示 sheet。
-    @State private var relaySwitch: RelaySwitchModel?
+    @State private var addSheet: AddSheet?
+    /// 新增連線方式選了中繼(#1331、#1375)的引導(同第一台主機的中繼流程);非 `nil` 就顯示 sheet。
+    @State private var relaySetup: RelaySetupModel?
     @State private var removing: HostConnectionRow?
     /// 剛加到第 2 組連線方式:最後問一次要不要連不上時自動改用。
     @State private var asksFailover = false
 
-    enum EditorSheet: Identifiable, Equatable {
-        case edit(ConnectionID)
-        case add(ConnectionID)
-
-        var id: UUID {
-            switch self {
-            case .edit(let id), .add(let id): id.rawValue
-            }
-        }
-
-        var target: HostConnectionTarget {
-            switch self {
-            case .edit(let id): .edit(id)
-            case .add(let id): .add(id)
-            }
-        }
+    struct AddSheet: Identifiable, Equatable {
+        let id: ConnectionID
     }
 
     private var host: HostConfiguration? { hosts.hosts.first { $0.id == hostID } }
@@ -51,26 +40,17 @@ struct ConnectionMethodsPage: View {
                 }
                 .onMove(perform: move)
                 Button {
-                    sheet = .add(ConnectionID(UUID()))
+                    addSheet = AddSheet(id: ConnectionID(UUID()))
                 } label: {
                     Label("Add Connection Method…", systemImage: "plus")
                 }
                 .listAction()
                 .accessibilityIdentifier("connections.add")
-                if let host, hosts.relayServices != nil, RelaySwitchModel.canSwitch(host) {
-                    Button {
-                        relaySwitch = hosts.screens.makeRelaySwitch(for: host)
-                    } label: {
-                        Label("Use Relay Mode…", systemImage: "point.3.connected.trianglepath.dotted")
-                    }
-                    .listAction()
-                    .accessibilityIdentifier("connections.useRelay")
-                }
             } header: {
                 Text("Connection Methods")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to use or remove it.")
+                Text("Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to edit it.")
             }
             .listRowBackground(AppSurface.groupedRow)
             if rows.count >= 2 { failoverSection }
@@ -80,13 +60,14 @@ struct ConnectionMethodsPage: View {
         // 2 組以上:排序圖示常駐(編輯模式恆開,沒有刪除鈕——移除走明細選單或長按選單)。
         .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))
         #endif
-        .sheet(item: $sheet) { item in editorSheet(item) }
-        .sheet(item: $relaySwitch) { model in
+        .sheet(item: $addSheet) { item in addEditorSheet(item) }
+        .sheet(item: $relaySetup) { model in
             NavigationStack {
-                RelaySwitchView(model: model) {
-                    relaySwitch = nil
-                    if let host { onSaved(host) }
+                RelaySetupView(model: model) { saved in
+                    relaySetup = nil
+                    onSaved(saved)
                 }
+                .toolbar { SheetCloseToolbar(identifier: "relaySetup.close") { relaySetup = nil } }
             }
         }
         // confirmationDialog:anchor 從左滑與長按選單觸發,沒有單一按鈕可掛,掛在整頁
@@ -104,7 +85,7 @@ struct ConnectionMethodsPage: View {
     // MARK: - 列
 
     private func rowView(_ row: HostConnectionRow) -> some View {
-        Button { sheet = .edit(row.id) } label: { ConnectionRowLabel(row: row) }
+        Button { onEdit(row.id) } label: { ConnectionRowLabel(row: row) }
             .listAction()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(row.isCurrent ? .isSelected : [])
@@ -122,6 +103,7 @@ struct ConnectionMethodsPage: View {
             }
         }
         .contextMenu {
+            Button("Edit", systemImage: "pencil") { onEdit(row.id) }
             if !row.isCurrent {
                 Button("Use This One", systemImage: "checkmark.circle") { use(row) }
             }
@@ -130,6 +112,7 @@ struct ConnectionMethodsPage: View {
             }
         }
         .accessibilityAction(named: Text("Use This One")) { if !row.isCurrent { use(row) } }
+        .accessibilityAction(named: Text("Edit")) { onEdit(row.id) }
     }
 
     // MARK: - 自動備援
@@ -209,62 +192,39 @@ struct ConnectionMethodsPage: View {
         Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
     }
 
-    // MARK: - 編輯 sheet
-
-    /// 明細左上的選單:啟用這一組(不是目前使用的才有)、移除(多於一組才有,先關 sheet 再問確認)。
-    private func detailMenu(for row: HostConnectionRow) -> some View {
-        Menu {
-            if !row.isCurrent {
-                Button("Use This One", systemImage: "checkmark.circle") {
-                    sheet = nil
-                    use(row)
-                }
-            }
-            if rows.count > 1 {
-                Button("Remove", systemImage: "trash", role: .destructive) {
-                    sheet = nil
-                    removing = row
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
-        }
-        .accessibilityLabel("More")
-        .accessibilityIdentifier("connections.detail.menu")
-    }
+    // MARK: - 新增 sheet
 
     @ViewBuilder
-    private func editorSheet(_ item: EditorSheet) -> some View {
+    private func addEditorSheet(_ item: AddSheet) -> some View {
         if let host {
-            let target = item.target
             NavigationStack {
                 HostEditorView(
-                    model: hosts.screens.makeEditor(editing: host, connectionTarget: target), showsIdentity: false, isSheet: true
+                    model: hosts.screens.makeEditor(editing: host, connectionTarget: .add(item.id)), showsIdentity: false, isSheet: true,
+                    onUseRelay: {
+                        // 選了中繼:關掉新增畫面,轉進中繼自己的流程(選中繼服務、設定碼、主機指令、掃 QR、核准)。
+                        addSheet = nil
+                        relaySetup = hosts.screens.makeRelayConnectionSetup(for: host)
+                    }
                 ) { saved in
                     hosts.didSave(saved, selectingHost: false)
                     onSaved(saved)
-                    sheet = nil
-                    if case .add = item, saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
+                    addSheet = nil
+                    if saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
                 } onIconSaved: {
-                    sheet = nil
-                }
-                .toolbar {
-                    if case .edit(let id) = item, let row = rows.first(where: { $0.id == id }), !row.isCurrent || rows.count > 1 {
-                        #if os(iOS)
-                        ToolbarItem(placement: .topBarLeading) { detailMenu(for: row).iconMonochrome() }
-                        #else
-                        ToolbarItem(placement: .navigation) { detailMenu(for: row) }
-                        #endif
-                    }
+                    addSheet = nil
                 }
             }
         }
     }
 }
 
-/// 一列連線方式:圖示加文字(不只靠顏色),目前使用的標「In Use」。
+/// 一列連線方式(#1375):左邊圖示表示種類(不只靠顏色),種類名稱一行、位址一行(過長從中間省略);
+/// 目前使用的只放勾選圖示(VoiceOver 念「In Use」)。AX 字級允許換行,文字區佔滿剩餘寬度。
 struct ConnectionRowLabel: View {
     let row: HostConnectionRow
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var lineLimit: Int? { dynamicTypeSize.isAccessibilitySize ? nil : 1 }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -273,20 +233,30 @@ struct ConnectionRowLabel: View {
                 .foregroundStyle(.secondaryText)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: row.method.title)
+                title
+                    .lineLimit(lineLimit)
                 if !row.detail.isEmpty {
                     Text(verbatim: row.detail)
                         .foregroundStyle(.secondaryText)
+                        .lineLimit(lineLimit)
+                        .truncationMode(.middle)
                 }
             }
-            Spacer(minLength: 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if row.isCurrent {
-                Label("In Use", systemImage: "checkmark")
-                    .labelStyle(.titleAndIcon)
+                Image(systemName: "checkmark")
                     .foregroundStyle(.secondaryText)
+                    .accessibilityLabel("In Use")
+                    .accessibilityIdentifier("connections.row.inUse")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        // 「Relay Mode」要翻譯;其他是產品名稱,不翻。
+        if row.method == .relay { Text("Relay Mode") } else { Text(verbatim: row.method.title) }
     }
 }
 

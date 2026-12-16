@@ -81,4 +81,39 @@ struct RelayPairingIntoExistingHostTests {
         #expect(try tokens.deviceToken(for: https.id, connection: relayID) == "new-token")
         #expect(try appKeys.appKey(for: https.id) == "new-key")
     }
+
+    @Test("重新配對(#1375):換掉同一組中繼連線,沿用識別,目前使用的連線不變")
+    func repairKeepsTheSelection() throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        let afterFirst = try #require(model.hosts.first)
+        let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
+        let httpsID = try #require(afterFirst.connections.first { $0.connection.method == .https }).id
+        let reselected = afterFirst.selectingConnection(httpsID)
+        try store.save(reselected)
+        model.load()
+
+        try model.applyRelayPairing(to: reselected, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+
+        let updated = try #require(model.hosts.first)
+        #expect(updated.connections.count == 2)
+        #expect(updated.currentConnectionID == httpsID)
+        #expect(try tokens.deviceToken(for: https.id, connection: relayID) == "new-token")
+        #expect(try appKeys.appKey(for: https.id) == "new-key")
+    }
+
+    @Test("新增連線方式選中繼(selecting: false):加一組中繼,目前使用的連線不變,原連線與權杖保留,不複製權杖")
+    func addingKeepsTheSelection() throws {
+        try tokens.setDeviceToken("https-token", for: https)
+        let model = makeModel(hosts: [https])
+
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "relay-token", appKey: "relay-app-key", selecting: false)
+
+        let updated = try #require(model.hosts.first)
+        #expect(updated.connections.count == 2)
+        #expect(updated.currentConnectionID == https.currentConnectionID)
+        let relay = try #require(updated.connections.first { $0.connection.method == .relay })
+        #expect(try tokens.deviceToken(for: https.id, connection: relay.id) == "relay-token")
+        #expect(try tokens.deviceToken(for: https) == "https-token")
+    }
 }
