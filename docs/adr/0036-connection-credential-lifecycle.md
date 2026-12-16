@@ -35,4 +35,4 @@
 
 - 新增連線方式只要寫一個 adapter;撤銷、期限、互斥、孤兒標示不必再抄。
 - `IssuedCredential.identityPin` 先帶著、尚未由此模組存檔(主機身分仍是主機層級欄位)。
-- 憑證模組由 composition root 建立**唯一一個**(`ConnectionCredentials.assemble`),以 initializer 傳給 `HostsModel`、`HostServiceAccess`(只換上閘門)與畫面 model。它依賴的撤銷環境(`RevocationEnvironment`:通道工廠、權杖庫、推播、流量、診斷)不含任何 `HostsModel` 回呼,所以能先於 `HostsModel` 建好,沒有 IUO、先建後設或換實例;測試要換 adapter 或執行器,在建構時給。
+- 憑證模組由 composition root 建立**唯一一個**(`ConnectionCredentials.assemble`),交出 `HostConnectionDependencies`(模組、已接閘門的 `HostServiceAccess`、SSH 憑證、通道工廠;init 是 package)給 `HostsModel`,畫面 model 只收這一個值。會帶閘門的 `HostServiceAccess.init`、`gated(by:)` 與 `OpenDialGate` 對 App module 不可見(package),所以 App 只能成對取得模組與已接閘門的存取。它依賴的撤銷環境(`RevocationEnvironment`:通道工廠、權杖庫、推播、流量、診斷)不含任何 `HostsModel` 回呼,所以能先於 `HostsModel` 建好,沒有 IUO、先建後設或換實例;測試要換 adapter 或執行器,在建構時給。
