@@ -264,7 +264,8 @@ private struct QuestionOptionLabel: View {
     }
 }
 
-/// 檢閱頁:每題的答案一行(純顯示、不可點,回去重答只經下方分頁),沒答的標出來;沒答完的警告在底部動作區。
+/// 檢閱頁:每題的答案一行,沒答的標出來;沒答完的警告在底部動作區。
+/// 只顯示、不可點(#1386):連點選項時不會落在這裡而跳回某題;要重答走下方題號分頁。
 private struct QuestionReviewView: View {
     let model: QuestionCardModel
 
@@ -274,24 +275,24 @@ private struct QuestionReviewView: View {
             Text("Review your answers")
                 .font(.body.weight(.semibold))
             ForEach(session.questions.indices, id: \.self) { index in
+                let question = session.questions[index].question
+                let answer = answerText(session.answerParts(of: index))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: session.questions[index].question)
+                    Text(verbatim: question)
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
                         .multilineTextAlignment(.leading)
-                    Text(verbatim: answerText(session.answerParts(of: index)))
+                    Text(verbatim: answer)
                         .multilineTextAlignment(.leading)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(Color.primary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
-                // 只顯示、不可點(#1386):連點選項時不會落在這裡而跳回某題;要重答走下方題號分頁。
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: session.questions[index].question))
-                .accessibilityValue(Text(verbatim: answerText(session.answerParts(of: index))))
+                .accessibilityLabel(Text(verbatim: question))
+                .accessibilityValue(Text(verbatim: answer))
                 .accessibilityIdentifier("question.review.\(index)")
             }
         }
