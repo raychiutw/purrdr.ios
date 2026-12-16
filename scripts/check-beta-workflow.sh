@@ -5,6 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 file="${1:-.github/workflows/testflight-beta.yml}"
 fail=0
+. scripts/workflow-guards.sh
 need() { # 說明 pattern
   if ! grep -qE -- "$2" "$file"; then echo "$file 缺少:$1" >&2; fail=1; fi
 }
@@ -61,4 +62,17 @@ forbid "不經重試的 exportArchive(向 Apple 連線逾時會讓整個 build �
 need "重跑時取回先前的 archive" 'actions/download-artifact@'
 need "有沿用 archive 時略過編譯" "steps\\.reuse\\.outputs\\.reused != 'true'"
 need "保存 archive 供重跑" 'PurrdrBeta-archive-\$\{\{ github\.run_id \}\}'
+
+# 發版守門四條不變式(#1391,函式在 scripts/workflow-guards.sh)。
+# 容錯允許清單(每項附理由):
+#   步驟「取回先前的 archive」「保存 archive」「上傳 archive」:重跑沿用 archive 只是省編譯時間,
+#   失敗就當作沒有、照常重新 archive,不影響 build 與上傳結果。
+#   `|| true` 在 PlistBuddy 讀 entitlements 與 codesign 匯出 entitlements 的那幾行:讀不到得到空字串,
+#   後面緊接著逐項比對期望值,空值一律失敗,所以不是吞錯。
+TOLERATED_STEPS='取回先前的 archive|保存 archive|上傳 archive'
+TOLERATED_LINES="PlistBuddy -c 'Print :|codesign -d --entitlements"
+guard_pins_commit "$file" || fail=1
+guard_no_error_tolerance "$file" || fail=1
+guard_secrets_step_scoped "$file" || fail=1
+guard_concurrency "$file" testflight-beta || fail=1
 exit "$fail"

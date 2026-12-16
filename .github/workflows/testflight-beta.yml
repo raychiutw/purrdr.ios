@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: testflight
+  group: testflight-beta
   cancel-in-progress: false
 
 jobs:
@@ -90,9 +90,6 @@ jobs:
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       PURRDR_STAGE_BACKEND_URL: ${{ vars.PURRDR_STAGE_BACKEND_URL }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
     steps:
       # beta 版本號要數「最近正式版 tag 之後的 commit 數」(scripts/beta-version.sh):要完整歷史與 tag。
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -257,7 +254,12 @@ jobs:
           retention-days: 2
           if-no-files-found: error
 
+      # 機密只給這一步(匯出與上傳):archive 與其他步驟的環境拿不到 App Store Connect key(#1391)。
       - name: 匯出並上傳到 TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           : "${APPLE_TEAM_ID:?testflight environment 缺少變數 APPLE_TEAM_ID}"
