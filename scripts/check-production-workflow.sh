@@ -40,4 +40,13 @@ if [ -z "$scan_line" ] || [ -z "$export_line" ] || [ "$scan_line" -ge "$export_l
   echo "$file:stage 掃描要排在 exportArchive 之前" >&2
   fail=1
 fi
+
+# 發版守門四條不變式(#1391):鎖 commit、不容錯、機密只在步驟 env、concurrency 分開。
+# 以 YAML 語法樹判斷(scripts/workflow-guards.rb,不靠縮排或 pattern 黑名單)。
+# 容錯允許清單(每行附理由):scripts/workflow-tolerated/production.tsv(`|| true` 只在讀 entitlements 的行)。
+# 正式 build 沒有任何步驟可以 continue-on-error。
+if ! ruby scripts/workflow-guards.rb "$file" --group testflight-production --tolerated scripts/workflow-tolerated/production.tsv; then
+  fail=1
+fi
+# beta(testflight-beta)與正式不共用 group,等待中的正式 build 才不會被 beta 取代。
 exit "$fail"

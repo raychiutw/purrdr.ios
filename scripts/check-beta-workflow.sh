@@ -13,7 +13,11 @@ forbid() { # 說明 pattern
 }
 
 need "合併進 master 自動觸發" '^    branches: \[master\]'
-forbid "版號變動才上傳的 paths 篩選" '^    paths:'
+forbid "paths 白名單篩選(只允許 paths-ignore 固定清單)" '^    paths:'
+need "略過只改文件的合併(#1388)" '^    paths-ignore:'
+ignored="$(awk '/^    paths-ignore:/{f=1;next} f&&/^      - /{sub(/^      - /,"");print;next} f{f=0}' "$file")"
+expected="$(printf '%s\n' "'**/*.md'" "'docs/**'")"
+if [ "$ignored" != "$expected" ]; then echo "$file 的 paths-ignore 必須剛好是 '**/*.md'、'docs/**'(不多不少)" >&2; fail=1; fi
 forbid "手動觸發(beta 只由合併觸發;正式 build 才手動)" '^  workflow_dispatch:'
 need "以 beta-settings 覆寫環境與後台網址" 'scripts/app-environment\.sh beta-settings'
 need "stage 網址來自 Actions 變數(#958)" 'PURRDR_STAGE_BACKEND_URL: \$\{\{ vars\.PURRDR_STAGE_BACKEND_URL \}\}'
@@ -27,7 +31,7 @@ need "archive 後核對 CFBundleIdentifier 是 Beta id" 'archive 的 CFBundleIde
 need "archive 後核對 URL scheme 是 purrdr-beta" 'CFBundleURLTypes:0:CFBundleURLSchemes:0'
 need "擴充 bundle id 核對" 'Beta App 的擴充必須是'
 need "entitlements 的 App Group 變數先展開再簽" 'sed "s/\\\$\(PURRDR_APP_GROUP\)/\$beta_app_group/g"'
-need "App Group 檢查用 Beta 值" '\$app_group" != "\$beta_app_group"'
+need "App Group 檢查用 Beta 值" '!= "\$beta_app_group \$beta_app_group \$beta_app_group"'
 forbid "正式 App Group 值" 'group\.com\.raychiu\.purrdr[^.]'
 forbid "把正式 bundle id 當 TestFlight 目標" '--bundle-id com\.raychiu\.purrdr( |$)'
 need "TestFlight 等待指向 Beta bundle id" '--bundle-id "\$beta_bundle_id"'
@@ -57,4 +61,13 @@ forbid "不經重試的 exportArchive(向 Apple 連線逾時會讓整個 build �
 need "重跑時取回先前的 archive" 'actions/download-artifact@'
 need "有沿用 archive 時略過編譯" "steps\\.reuse\\.outputs\\.reused != 'true'"
 need "保存 archive 供重跑" 'PurrdrBeta-archive-\$\{\{ github\.run_id \}\}'
+
+# 發版守門四條不變式(#1391):鎖 commit、不容錯、機密只在步驟 env、concurrency 分開。
+# 以 YAML 語法樹判斷(scripts/workflow-guards.rb,不靠縮排或 pattern 黑名單)。
+# 容錯允許清單(每行附理由):scripts/workflow-tolerated/beta.tsv(`|| true` 只在讀 entitlements 的行)。
+# continue-on-error 只放行這三個步驟(完整名稱):重跑沿用 archive 只是省編譯時間,失敗就當作沒有、照常重新 archive。
+if ! ruby scripts/workflow-guards.rb "$file" --group testflight-beta --tolerated scripts/workflow-tolerated/beta.tsv \
+  --tolerate-step "取回先前的 archive(重跑時)" --tolerate-step "保存 archive(重跑時可略過編譯)" --tolerate-step "上傳 archive"; then
+  fail=1
+fi
 exit "$fail"
