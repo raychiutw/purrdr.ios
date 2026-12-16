@@ -1,0 +1,47 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+import Testing
+
+/// 主機的判讀 app 看不懂(unknown)時記診斷(spec #1401):只記類別與 Agent 種類,同一次對話同類只記一次。
+@Suite("看不懂的判讀記進診斷")
+@MainActor
+struct UnknownInterpretationDiagnosticsTests {
+    private func message(_ outcome: QuestionResult.Outcome, text: String = "SECRET-ANSWER-TEXT") -> TranscriptMessage {
+        TranscriptMessage(
+            id: UUID().uuidString, role: .user, date: nil, isSidechain: false,
+            parts: [.toolResult(callID: "c", text: text, isError: false, source: nil, question: QuestionResult(outcome: outcome))])
+    }
+
+    private func run(_ batches: [[TranscriptMessage]]) async -> PushTestFailureDiagnosticsTests.MemorySink {
+        let sink = PushTestFailureDiagnosticsTests.MemorySink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
+        let reporter = UnknownInterpretationReporter()
+        for batch in batches { reporter.note(batch, agent: "claude", to: events) }
+        await events.flush()
+        return sink
+    }
+
+    @Test("unknown 記一筆:類別與 Agent 種類,不含內容")
+    func unknownIsRecordedWithoutContent() async throws {
+        let sink = await run([[message(.unknown)]])
+        let record = try #require(sink.records.first)
+        #expect(sink.records.count == 1)
+        #expect(record.category == "interpretation")
+        #expect(record.code == "interpretation_unknown")
+        #expect(record.reason == "question_result:claude")
+        #expect(try !#require(sink.lines.first).contains("SECRET-ANSWER-TEXT"))
+    }
+
+    @Test("正常的判讀值不記")
+    func knownValuesAreNotRecorded() async {
+        let sink = await run([[message(.answered), message(.declined), message(.discuss)]])
+        #expect(sink.records.isEmpty)
+    }
+
+    @Test("同一次對話同類只記一次")
+    func recordedOncePerConversation() async {
+        let sink = await run([[message(.unknown)], [message(.unknown)]])
+        #expect(sink.records.count == 1)
+    }
+}

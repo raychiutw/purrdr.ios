@@ -16173,17 +16173,6 @@
         }
       }
     },
-    "Skipped" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已略過"
-          }
-        }
-      }
-    },
     "Slack token" : {
       "extractionState" : "manual",
       "localizations" : {

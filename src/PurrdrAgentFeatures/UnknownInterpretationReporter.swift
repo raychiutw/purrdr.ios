@@ -1,0 +1,18 @@
+import Foundation
+import PurrdrCore
+
+/// 把主機判讀為 unknown 的類別記進診斷(spec #1401)。一個聊天一個實例:同一次對話同一類別只記一次;
+/// 只記類別與 Agent 種類,不記任何內容。
+@MainActor
+package final class UnknownInterpretationReporter {
+    private var reported: Set<InterpretationKind> = []
+
+    package init() {}
+
+    package func note(_ messages: [TranscriptMessage], agent: String?, to events: DiagnosticEvents?) {
+        for kind in UnknownInterpretation.kinds(in: messages).subtracting(reported).sorted(by: { $0.rawValue < $1.rawValue }) {
+            reported.insert(kind)
+            events?.record(.interpretationUnknown(kind: kind.rawValue, agent: agent ?? "unknown"))
+        }
+    }
+}

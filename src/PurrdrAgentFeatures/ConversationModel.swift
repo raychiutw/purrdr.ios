@@ -1459,8 +1459,10 @@ public final class ConversationModel {
         case .none:
             break
         case .rebuild(let messages):
+            noteUnknownInterpretations(messages)
             applyTimeline(timeline.reset(messages))
         case .append(let added, let dropped):
+            noteUnknownInterpretations(added)
             let appendUpdate = timeline.append(added)
             if let dropped {
                 let trimUpdate = timeline.dropOldest(messageCount: dropped)
@@ -1469,10 +1471,18 @@ public final class ConversationModel {
                 applyTimeline(appendUpdate)
             }
         case .prepend(let page):
+            noteUnknownInterpretations(page)
             applyTimeline(timeline.prependOlder(page))
         case .replace(let messages):
+            noteUnknownInterpretations(messages)
             applyTimeline(timeline.replaceAll(messages))
         }
+    }
+
+    private let unknownInterpretations = UnknownInterpretationReporter()
+
+    private func noteUnknownInterpretations(_ messages: [TranscriptMessage]) {
+        unknownInterpretations.note(messages, agent: agentKind, to: diagnosticEvents)
     }
 
     /// 讀對話紀錄失敗時的畫面狀態(找不到檔案、不只一個、壓縮了:來源已放掉檔案)。

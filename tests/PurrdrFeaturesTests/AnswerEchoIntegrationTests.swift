@@ -86,7 +86,7 @@ struct AnswerEchoIntegrationTests {
     }
 
     static func askResult(_ uuid: String, toolID: String, question: String = "Q", answer: String) -> String {
-        let text = #"User has answered your questions: \"\#(question)\"=\"\#(answer)\". You can now continue with the user's answers in mind."#
+        let text = "tool result (\(question) / \(answer))"
         return line(uuid, type: "user", message: #"{"role":"user","content":[{"tool_use_id":"\#(toolID)","type":"tool_result","content":"\#(text)","is_error":false}]}"#)
     }
 
@@ -192,7 +192,7 @@ struct AnswerEchoIntegrationTests {
 
         let input = #"{"questions":[{"question":"\#(question)","header":"H","multiSelect":false,"options":[{"label":"\#(label)","description":"d"}]}]}"#
         let call = Self.line("d1", type: "assistant", message: #"{"role":"assistant","content":[{"type":"tool_use","id":"toolu_n","name":"AskUserQuestion","input":\#(input)}]}"#)
-        let text = #"Your questions have been answered: \"\#(question)\"=\"\#(label)\". You can now continue with the user's answers in mind."#
+        let text = "tool result (\(question) / \(label))"
         let result = Self.line("d2", type: "user", message: #"{"role":"user","content":[{"tool_use_id":"toolu_n","type":"tool_result","content":"\#(text)","is_error":false}]}"#)
         try await Self.append([call, result, Self.agentText("d3", "好,我照這個做")], to: f.setup)
 
