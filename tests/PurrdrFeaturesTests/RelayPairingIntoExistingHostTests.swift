@@ -258,4 +258,57 @@ struct RelayPairingIntoExistingHostTests {
         #expect(store.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
         release.yield(())
     }
+
+    @Test("被換掉的中繼那組不是目前使用的(#1375):撤銷期間 HTTPS 主連線照常跑,不暫停、不關掉;hosts 立刻是新設定")
+    func revokingAnUnusedRelayConnectionDoesNotPauseTheHost() async throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", selecting: false)
+        let afterFirst = try #require(model.hosts.first)
+        #expect(afterFirst.currentConnectionID == https.currentConnectionID)
+        let newService = try #require(
+            RelayAddress(
+                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
+                relayURL: "https://purrdr-relay.other.workers.dev"))
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        model.relayTokenRetirer = { _, _, _, _ in
+            Task {
+                for await _ in gate { break }
+                return true
+            }
+        }
+
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(model.isConnectionPaused(for: https.id) == false)
+        #expect(model.hasLiveConnection(for: https.id))
+        #expect(model.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
+        release.yield(())
+    }
+
+    @Test("撤銷期限(#1375):期限一到(注入的時鐘)就放棄撤銷、記孤兒、恢復連線,不等卡住的撤銷連線")
+    func deadlineResumesTheConnectionWithoutWaiting() async throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        let afterFirst = try #require(model.hosts.first)
+        let newService = try #require(
+            RelayAddress(
+                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
+                relayURL: "https://purrdr-relay.other.workers.dev"))
+        // 撤銷連線永遠卡住(不理會取消)。
+        model.relayTokenRetirer = { _, _, _, _ in
+            Task {
+                await withCheckedContinuation { (_: CheckedContinuation<Void, Never>) in }
+                return true
+            }
+        }
+        model.relayRetirementSleep = { _ in }
+
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        for _ in 0..<500 where model.isConnectionPaused(for: https.id) { await Task.yield() }
+
+        #expect(model.isConnectionPaused(for: https.id) == false)
+        #expect(model.hasLiveConnection(for: https.id))
+        #expect(model.possibleOrphanDevices.contains(https.id))
+    }
 }

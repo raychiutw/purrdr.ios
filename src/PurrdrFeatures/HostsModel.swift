@@ -1348,17 +1348,36 @@ public final class HostsModel {
         }
         // 先撤銷、後重連:撤銷連線與主連線用同一把 app 金鑰,同時連中繼會互相以 4000 取代。
         // 所以立刻存檔並更新 `hosts`(其他存檔不會把舊位址寫回)、關掉這台主機現有的連線,並暫停重建;撤銷(有期限)結束後才建新的主連線。
+        // 只有被換掉的中繼那組正是在用的(目前使用,或備援下實際在用)才需要暫停;否則別的連線照常跑,不關、不重建。
+        let replacedIsInUse = current.currentConnectionID == connectionID || failovers[updated.id]?.engine.active == connectionID
         if let revocation {
             let id = updated.id
-            pausedConnectionHosts.insert(id)
-            didSave(updated, selectingHost: false)
-            Task {
-                if await revocation.value == false { possibleOrphanDevices.insert(id) }
-                pausedConnectionHosts.remove(id)
-                rebuildMembers()
+            let bounded = boundedByDeadline(revocation)
+            if replacedIsInUse {
+                pausedConnectionHosts.insert(id)
+                didSave(updated, selectingHost: false)
+            } else {
+                replaceHost(updated)
             }
+            Task {
+                if await bounded.value == false { possibleOrphanDevices.insert(id) }
+                if pausedConnectionHosts.remove(id) != nil { rebuildMembers() }
+            }
+        } else if oldRelay != nil, !replacedIsInUse {
+            replaceHost(updated)
         } else {
             didSave(updated, selectingHost: false)
+        }
+    }
+
+    /// 撤銷的期限(測試可注入時鐘):期限一到就放棄(算失敗)、取消撤銷連線並立刻返回,不等卡住的連線。
+    package var relayRetirementSleep: Sleep = Sleeping.task
+
+    private func boundedByDeadline(_ task: Task<Bool, Never>) -> Task<Bool, Never> {
+        let sleep = relayRetirementSleep
+        let deadline = Self.relayRetirementDeadline
+        return Task {
+            await DeadlineRace.run(deadline: deadline, sleep: sleep, work: { await task.value }, onTimeout: { task.cancel() })
         }
     }
 
@@ -1395,16 +1414,12 @@ public final class HostsModel {
         runtime.appKeys = oldKeys
         guard let connection = runtime.connectionFactory(appVersion: hostService.appVersion)(host, relay, { token }) as? HTTPSHostConnection
         else { return nil }
-        let deadline = Self.relayRetirementDeadline
+        // 期限由呼叫端的 `boundedByDeadline` 管:到了會取消這個 task,取消就關掉撤銷用的連線。
         return Task {
-            let revoked = await withTaskGroup(of: Bool.self) { group in
-                group.addTask { (try? await HostServiceDeviceRevokeSelf(connection: connection).revoke()) != nil }
-                group.addTask {
-                    try? await Task.sleep(for: deadline)
-                    return false
-                }
-                defer { group.cancelAll() }
-                return await group.next() ?? false
+            let revoked = await withTaskCancellationHandler {
+                (try? await HostServiceDeviceRevokeSelf(connection: connection).revoke()) != nil
+            } onCancel: {
+                Task { await connection.disconnect() }
             }
             await connection.disconnect()
             return revoked
