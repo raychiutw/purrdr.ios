@@ -14,7 +14,7 @@
 - **備援設定與順序只存這支裝置**:不進 `SyncedHost`、`SharedHost`,同步與分享仍只帶目前使用那一組;`HostConfiguration.applied(to:)` 沿用本機的 `connections` 順序與開關(同 `enabledAgents` 的處理);同步來的連線改變只更新同一個識別的那一組(找不到就不動順序)。
 - **裝置權杖以「主機 × 連線方式」為鍵**(`DeviceTokenStore` 的鍵由主機 id 改為 `(hostID, ConnectionID)`):每組 HTTPS／SSH 橋接連線各自配對、各自一把權杖,撤銷也各自撤銷(`HostServiceAccess.revokeWithoutWaiting`、刪除連線方式、「已配對裝置」清單的「這支裝置」判斷)。中繼的權杖原本就另存 Keychain,一併納入同一個鍵。**一次性 Keychain 遷移**:第一次啟動時把舊的「主機 id」權杖搬成「主機 id × 該主機現有那一組連線」,搬成功才刪舊項;任一筆讀寫失敗不刪、下次再試(遷移是阻擋項,先於備援引擎)。
 - **推播配對仍以主機為單位**(`push-<裝置 id>` 配對檔與後台配對由主機 id 與裝置 id 決定,與用哪一組連線無關):多組連線方式指向同一台主機、同一個配對檔,所以「加為連線方式」**不需要**舊合併流程的推播配對搬移或後台撤銷(AGENTS.md「合併時的推播配對」只留給從舊版升級後還存在的重複主機)。
-- **「加為連線方式」取代合併**:同一個主機 ID 再加入時(主機服務的隨機主機 ID),問使用者是否加成另一種連線方式;確認後新增一項 `connections`(各自配對、各自權杖),**不丟棄任何一組**。`HostMerge.merged` 與 `RetiredDeviceRevocation`／`revokeRetiredSSHToken` 的「被併入的權杖撤銷」流程已由新模型取代(P13):兩組都有權杖時**都保留**,不撤銷;`possibleOrphanDevices` 只剩使用者刪除連線方式時撤銷失敗的情況。〔此段為票內補充。〕
+- **「加為連線方式」取代合併**:同一個主機 ID 再加入時(主機服務的隨機主機 ID),問使用者是否加成另一種連線方式;確認後新增一項 `connections`(各自配對、各自權杖),**不丟棄任何一組**。`HostMerge.merged` 的「被併入的權杖撤銷」流程已由新模型取代(P13):兩組都有權杖時**都保留**,不撤銷;撤銷失敗的孤兒提示(`HostsModel.possibleOrphanDevices`,讀 `ConnectionCredentials.orphans`)只剩使用者刪除連線方式、換掉連線方式或整台刪除時撤銷沒成功的情況(ADR-0036)。〔此段為票內補充;舊的 `RetiredDeviceRevocation` 已由 ADR-0036 的憑證模組取代並刪除。〕
 - **加為連線方式的身分驗證**(主機 ID 只用來辨識、不是憑證,不能只憑它就信任新組):加入時,既有那組與新那組**都有身分釘選**(`hostIdentityPin`、中繼的 `RelayAddress.hostPublicKey`)就**必須比對**,不符一律擋下、不加入,並警告「這可能不是同一台主機」(同 `HostIdentityPinning` 的「不符不能略過」);新組是第一次看到釘選(沒有可比對的另一邊,例如既有組是舊版主機服務沒出示身分)時,以新組自己的 TOFU 記下,畫面白話說明「這台主機沒辦法確認是不是同一台」並由使用者明確確認。這是 P13(#1268)的驗收項。〔使用者決定外的審查補充。〕
 - **舊重複主機的遷移**(從舊版同步或升級而來、已經有兩筆同主機 ID 的設定):遷移路徑**不撤銷任何權杖**——以「留下的主機」(使用者原本選的、或較早建立的那筆)為準,被併入那筆的連線方式轉成留下主機的第二組 `connections`,**兩筆各自的裝置權杖原樣保留**(權杖鍵由舊的主機 id 搬成「主機 id × 該組連線」);釘選依上一條的規則處理(同種才比對、既有沒有時沿用被加那筆的;身分驗證同樣適用,不符就不轉、保留成兩筆並提示)。推播配對以主機為單位:**保留留下主機的配對與種類**,被併入那筆若也開過通知,它的 `keyHash` 與留下的不同時只在後台撤銷被併入那組(沿用 #887 現行行為,失敗進待撤銷清單重送),不搬移、不重複註冊;只有被併入那筆有配對而留下的沒有時,搬到留下的主機。這取代舊流程「被併入那組權杖撤銷」,P13 實作並以測試固定。〔票內補充。〕
 - **Relay 的限制**仍由 `RelayConnectionError.isLimit` 分類,`retryDelay(now:)` 決定重連等待(`HostUpdates.backoff`),但改為**按連線方式各自計算**(ADR-0033)。主機身分釘選(`hostIdentityPin`、中繼的 `RelayAddress.hostPublicKey`)的比對只在同種之間:既有主機沒有 `hostIdentityPin` 時沿用被加那筆的(使用者已確認是同一台主機;P13 刻意設計,2026-12-11 使用者定案以程式為準),既有已有就以既有的為準;兩邊都有但不同種(例如一邊是身分指紋、一邊是 Noise 公鑰或 SSH host key)不互相比對。〔此段為票內補充,2026-12-11 依實作修正。〕
@@ -55,5 +55,16 @@
 
 ## 實作紀錄(spec #1260 收尾,2026-12-11)
 
-- **替換連線方式時撤銷舊權杖**:編輯單組連線時,那組的種類或位址換了(HTTPS 改 SSH、SSH 改 HTTPS、換了 SSH 主機〔位址或埠〕),舊權杖本機刪掉並請主機撤銷(`HostConnectionFlow.retireToken`,由 `HostsModel.retireReplacedToken` 接上:HTTPS 直接撤銷、SSH 橋接與中繼走各自 adapter 的 `revokeDeviceToken`)。失敗不擋存檔,記入 `possibleOrphanDevices`(只在本次執行)。換成中繼、同位址、同一台 SSH 主機時權杖照用不撤銷。
+- **替換連線方式時撤銷舊權杖**:編輯單組連線時,那組的種類或位址換了(HTTPS 改 SSH、SSH 改 HTTPS、換了 SSH 主機〔位址或埠〕),舊權杖本機刪掉並請主機撤銷(經 `ConnectionCredentials.retire(.replaced…)`,由那一組自己的連線方式 adapter 撤銷,規則見 ADR-0036;原 `HostConnectionFlow.retireToken`／`HostsModel.retireReplacedToken` 與各 adapter 的 `revokeDeviceToken` 已刪)。失敗不擋存檔,記入 `possibleOrphanDevices`(只在本次執行)。換成中繼、同位址、同一台 SSH 主機時權杖照用不撤銷。
 - **刪除整台主機撤銷失敗**:`HostsModel.unrevokedRemovedHostCount` 加診斷一行(只有主機 id);設定根頁主機區顯示一次白話提示,按「OK」關閉即清除。只在本次執行期間記著(沒有跨重啟保存,取捨:避免常駐噪音與多一份儲存)。
+
+## 更新 2026-12-16(#1379):身分每組一份、加為連線方式不比對
+
+取代上面「加為連線方式的身分驗證」「`hostIdentityPin` 仍是主機層級」「身分驗證的限制」三段:
+
+- **身分存在每一組**:`HostConfiguration.hostIdentityPin` 刪除,改為 `HostConnectionEntry.identityPin`(讀寫用 `identityPin(of:)`／`settingIdentityPin(_:for:)`,連線建立時用 `currentIdentityPin`)。連線方式換種類、HTTPS 組換位址時那一組的身分作廢,重新記下。
+- **加為連線方式不比對身分**(`HostMerge.Identity`、`blockedMerge`、`PendingHostMerge.identity`、「這可能不是同一台主機」警告都刪除):詢問後直接加成一組,被加那組帶著自己記下的身分;既有同連線已存在時,既有沒有身分才採用被加那筆的。
+- **Keychain 遷移**(K3):舊格式的主機層級 `hostIdentityPin`(主機服務指紋)讀入時搬給「能產生這個身分的那一組」(`identityCarrier`:舊式識別那組若是 HTTPS 就是它,否則第一個 HTTPS 組,沒有 HTTPS 組就丟掉);新格式每組在 `connections` 項目裡寫自己的 `identityPin` 與 `needsReconfirmation`,並照舊寫出主機層級 `hostIdentityPin`(內容是同一個 `identityCarrier` 那組的身分,給舊版 app 讀,讀寫對稱)。`connections` 項目只要有任一項帶這兩個鍵(`hasOwnState`),就以各組自己的為準,否則才用主機層級值遷移。SSH host key 與中繼公鑰本來就各在自己那組的設定裡,不需遷移。
+- 權杖搬鍵(`copyDeviceToken`)是同一組自己換鍵,不算組間關聯,保留。
+- **審查補充(#1379 K1–K4)**:(K1)「這次寫入是否取代那一組(種類、位址、SSH 端點或中繼房間不同)並重置它的身分」只有 `HostConnectionEntry.replace(with:)` 一個擁有者(`Connection.replaces` 判斷),entry 的 `connection`、`identityPin`、`needsReconfirmation` 都是 `private(set)`;編輯、同步套用(`SyncedHost.applied`)、加為連線方式都經它,繞過在編譯期不可能。裝置權杖的退役仍由 `ConnectionCredentials`(換位址的編輯走 `.replaced`;同步換位址靠待確認擋住送出)。(K2)`needsReconfirmation` 也屬於每一組(`HostConnectionEntry.needsReconfirmation`;`HostConfiguration.needsReconfirmation` 是「目前使用那組」的唯讀代理,依組判斷用 `needsReconfirmation(of:)`),刪除主機時「位址未確認一律標孤兒」各組看自己的旗標。`hostServiceID` 維持主機層級:它只是主機服務的辨識值、只拿來挑「加為連線方式」候選,不擋任何連線。備援引擎在某一組身分改變時只重置那一組(`ConnectionFailoverEngine.resetIdentityBlock(of:)`),不重建整個引擎、不解除別組的封鎖。(K3)舊的主機層級 `hostIdentityPin` 是主機服務(HTTPS)指紋,遷移給「能產生這種身分的那組」:舊式識別那組若是 HTTPS 就給它,否則給第一組 HTTPS,沒有 HTTPS 組就丟掉;寫出相容欄位用同一條規則(讀寫對稱)。舊版 app 改存後(丟掉每組欄位)再讀回,身分仍落在原組;若兩個 HTTPS 組都有身分,經舊版 app 改存後只剩承載組那一個(已知限制)。(K4)SSH 橋接連線的建構只收 `SSHBridgeTarget`(這一組的識別、種類與 SSH 設定),拿不到整台主機設定,所以讀不到備援開關;`IndependentConnectionsGuardTests` 再掃所有 adapter 檔。
+

@@ -36,7 +36,7 @@ struct HostsModelAgentSettingsTests {
         store: MemoryHostStore = MemoryHostStore()
     ) -> (HostsModel, MemoryHostStore) {
         store.hosts = [host]
-        let access = HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() })
+        let access = HostServiceAccess.ungated(makeBridgeConnection: { _, _ in service.connection() })
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostService: access, makeChannel: ChannelFactory().make)
         model.migratesAgentSettingsOnLoad = false  // 測試自己呼叫 initializeAgentSettings,不讓載入時的背景補初始化搶先寫入
         model.load()

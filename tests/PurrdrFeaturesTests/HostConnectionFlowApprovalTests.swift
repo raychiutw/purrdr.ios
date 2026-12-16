@@ -55,7 +55,7 @@ struct HostConnectionFlowApprovalTests {
 
     private func flow(_ http: ApprovalHTTP, sleep: @escaping Sleep) async -> HostConnectionFlow {
         let connection = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
-        let access = HostServiceAccess(
+        let access = HostServiceAccess.ungated(
             tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing(http: http), deviceName: "iPhone"
         ) { _, _ in connection }
         return HostConnectionFlow(

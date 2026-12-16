@@ -16,7 +16,8 @@ check() { sh scripts/check-production-workflow.sh "$1"; }
 
 expect_ok "目前的正式 workflow 通過" check "$wf"
 
-mutate() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/m.yml"; expect_fail "mutation:$name" check "$work/m.yml"; }
+. scripts/tests/mutation-helper.sh
+mutate() { name="$1"; script="$2"; sed_mutation "mutation:$name" "$script" "$wf" "$work/m.yml" && expect_fail "mutation:$name" check "$work/m.yml"; }
 mutate "拿掉 stage 掃描" '/scan-archive-for-stage\.sh/d'
 mutate "拿掉手動觸發" 's/^  workflow_dispatch:/  workflow_call:/'
 mutate "加上 push 觸發" 's/^  workflow_dispatch:/  push:\
@@ -58,5 +59,17 @@ expect_ok "preflight 與 workflow 沒有 PURRDR_SKIP_BETA_ORDER" sh -c '! grep -
 mutate "正式 workflow 改用 Purrdr Beta scheme" 's/-scheme Purrdr \\/-scheme "Purrdr Beta" \\/'
 mutate "正式 workflow 改用 Beta 設定" 's/-configuration Release/-configuration Beta/'
 mutate "正式 workflow 的 TestFlight 等待改指向 Beta bundle id" 's/--bundle-id com\.raychiu\.purrdr /--bundle-id com.raychiu.purrdr.beta /'
+
+
+# 發版守門結構式不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-production --tolerated "${COMMON_TSV:-scripts/workflow-tolerated/common.tsv}" --tolerated scripts/workflow-tolerated/production.tsv --allowed-if "${COMMON_IF:-scripts/workflow-tolerated/common-if.tsv}" --allowed-if scripts/workflow-tolerated/production-if.tsv; }
+. scripts/tests/workflow-guard-mutations.sh
+workflow_guard_mutations
+mutate "正式 build 與 beta 共用 group" 's/^  group: testflight-production/  group: testflight/'
+mutate "正式 build 的 group 被改名" 's/^  group: testflight-production/  group: release/'
+# 正式 build 的 archive 步驟不得拿到機密(第三方 build plugin 讀得到 env):機密只在匯出上傳步驟。
+mutate "archive 步驟拿到機密" 's/^      - name: Archive.*$/&\
+        env:\
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}/'
 
 exit "$fail"

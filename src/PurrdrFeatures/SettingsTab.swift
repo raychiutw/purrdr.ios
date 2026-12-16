@@ -89,6 +89,9 @@ struct SettingsTab: View {
             if plusTracker.hasPlusChanged(from: previous, to: current) { flow.plusActivated() }
         }
         .onChange(of: hosts.hosts.map(\.id)) { _, ids in flow.pruneMissingHosts(existing: Set(ids)) }
+        .onChange(of: hosts.hosts.map { [$0.id: Set($0.connections.map(\.id))] }) { _, entries in
+            flow.pruneMissingConnections(existing: entries.reduce(into: [:]) { $0.merge($1) { first, _ in first } })
+        }
         .externalEntryAlert(flow: flow)
         .onAppear(perform: openPendingImport)
         .onChange(of: importURL) { openPendingImport() }
@@ -221,11 +224,20 @@ struct SettingsTab: View {
                 ConnectionMethodsPage(
                     hosts: hosts, hostID: id,
                     onSaved: { statusCache.invalidate($0.id) },
-                    onFailure: { actionError = DisplayedError(error: $0) }
+                    onFailure: { actionError = DisplayedError(error: $0) },
+                    onEdit: { flow.path.append(.connectionEdit(id, $0)) }
                 )
                 .appPageContentWidth()
                 .navigationTitle("Connection Methods")
                 .hidesCollapsedTitle()
+            case .connectionEdit(let id, let connection):
+                // 編輯單組連線(#1375):推入頁,左上是系統返回鈕;存好退回連線方式頁。
+                ConnectionEditPage(
+                    hosts: hosts, hostID: id, connectionID: connection,
+                    onSaved: { statusCache.invalidate($0.id) },
+                    onFinished: { flow.finishCurrentPage() }
+                )
+                .appPageContentWidth()
             case .allUsage:
                 CrossHostUsageView(
                     model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay,
@@ -313,6 +325,7 @@ struct SettingsTab: View {
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
                     description: Text("This link isn’t a Purrdr host, or it was made by a newer version of Purrdr."))
+                    .emptyStateLabels()
                     .accessibilityIdentifier("hosts.importFailed")
             }
         }
@@ -521,6 +534,7 @@ private struct SettingsRootView: View {
                 .primaryInlineButton()
                 .accessibilityIdentifier("settings.addHost")
         }
+        .emptyStateLabels()
         .accessibilityIdentifier("hosts.noHost")
         .listRowBackground(Color.clear)
     }
@@ -686,6 +700,7 @@ struct SettingsPageUnavailable: View {
         ContentUnavailableView(
             "This Page Isn’t Available", systemImage: "questionmark.folder",
             description: Text("The host may have been removed. Go back to continue."))
+            .emptyStateLabels()
             .accessibilityIdentifier("settings.pageUnavailable")
     }
 }

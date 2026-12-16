@@ -51,8 +51,6 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         case switched(to: ConnectionID, from: ConnectionID)
         /// 沒有任何可用的組(全部被擋或不可用);維持現在這組。
         case noneAvailable
-        /// 該換了,但還沒有已記下的主機身分、無從比對,所以不換。
-        case unverifiedIdentity
     }
 
     public private(set) var paths: [Path]
@@ -137,6 +135,12 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         return move(to: first)
     }
 
+    /// 某一組的身分改變了(重新確認、重新配對):只解除這一組被身分擋下的狀態、重算它的失敗次數,別組的封鎖不動。
+    public mutating func resetIdentityBlock(of id: ConnectionID) {
+        blocked.remove(id)
+        failures[id] = 0
+    }
+
     /// 使用者按「切回」:清掉次數,從優先序第一組重來。
     public mutating func switchBack(now: Date) -> Decision {
         failures = [:]
@@ -146,7 +150,7 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         return move(to: first)
     }
 
-    public mutating func noteFailure(_ failure: Failure, identityPinned: Bool, now: Date) -> Decision {
+    public mutating func noteFailure(_ failure: Failure, now: Date) -> Decision {
         guard enabled else { return .stay }
         switch failure {
         case .connectFailed:
@@ -165,10 +169,6 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         guard let target = nextEligible(after: active, now: now) else {
             failures[active] = 0
             return isEligible(path(active), now: now) ? .stay : .noneAvailable
-        }
-        guard identityPinned else {
-            failures[active] = 0
-            return .unverifiedIdentity
         }
         return move(to: target)
     }

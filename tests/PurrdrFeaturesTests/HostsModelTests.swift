@@ -146,7 +146,7 @@ struct HostsModelTests {
                 requestId: request.requestId, path: request.path, directories: [], truncated: false,
                 entries: request.includeFiles == true ? [] : nil))]
         }
-        return HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() })
+        return HostServiceAccess.ungated(makeBridgeConnection: { _, _ in service.connection() })
     }
 
     @Test("登入 Shell 與檔案瀏覽開在選取中主機上，標題／副標是主機名稱")
@@ -192,7 +192,7 @@ struct HostsModelTests {
             }
         }
         let model = HostsModel(
-            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() }),
+            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess.ungated(makeBridgeConnection: { _, _ in service.connection() }),
             makeChannel: ChannelFactory(real).make)
         model.load()
 
@@ -337,7 +337,7 @@ struct HostsModelTests {
     @Test("同步後需要重新確認的主機：所有主機選單的選項都標出來，沒被標記的不標(#572)")
     func hostOptionsFlagHostsNeedingReconfirmation() {
         var flagged = Self.httpsStudio
-        flagged.needsReconfirmation = true
+        flagged = flagged.settingNeedsReconfirmation(true, for: flagged.currentConnectionID)
         let store = MemoryHostStore()
         store.hosts = [Self.studio, flagged]
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)

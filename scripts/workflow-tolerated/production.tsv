@@ -1,0 +1,4 @@
+只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrNotificationService.appex > "$extension_entitlements" 2>/dev/null || true
+只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	extension_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$extension_entitlements" 2>/dev/null || true)"
+只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrWidgets.appex > "$widgets_entitlements" 2>/dev/null || true
+只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	widgets_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$widgets_entitlements" 2>/dev/null || true)"

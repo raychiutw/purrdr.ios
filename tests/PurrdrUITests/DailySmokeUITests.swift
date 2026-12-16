@@ -729,8 +729,11 @@ final class DailySmokeUITests: XCTestCase {
             let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
             XCTAssertEqual(rows.count, 1, "種子主機應該只有一組連線方式")
             rows.firstMatch.tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定 sheet")
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有推入連線設定頁")
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄")
+            // 編輯單組連線(#1375、設定第 4 層):沒有連線方式三選一、沒有「⋯」選單,左上只有系統返回鈕。
+            XCTAssertFalse(app.descendants(matching: .any)["hostEditor.method.https"].firstMatch.exists, "編輯單組連線不該列連線方式")
+            XCTAssertFalse(app.buttons["connections.detail.menu"].exists, "編輯單組連線左上不該有「⋯」選單")
             // 存檔前要先測試連線(沒改任何東西時儲存是停用的)。
             let test = app.buttons["hostEditor.test"]
             XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 8, timeout: 5), "連線設定沒有測試連線")
@@ -740,7 +743,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(UITestWait.until(timeout: 20) { save.isEnabled }, "測試連線後儲存仍是停用")
             save.tap()
             // 儲存後 sheet 收起、回到連線方式頁,再返回那台主機的詳細頁。
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "儲存後沒有關掉連線設定")
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "儲存後沒有退出連線設定頁")
             XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "儲存後沒有回到連線方式頁")
             // 新增第 2 組(Tailscale SSH):在 sheet 內測試連線、存檔;出現一次性的自動備援提問,開啟後有開關。
             app.buttons["connections.add"].tap()
@@ -773,18 +776,13 @@ final class DailySmokeUITests: XCTestCase {
             // 兩組以上:每列右側常駐系統的排序圖示(不必先按「編輯」),拖拉就能調優先順序。
             let handles = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Reorder'"))
             XCTAssertTrue(UITestWait.until(timeout: 5) { handles.count >= 2 }, "兩組以上的連線方式沒有排序圖示")
-            // 點一列看明細:右上選單有「啟用」(不是目前使用的那組才有),選了就改用它。
-            rows.element(boundBy: 1).tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "點第 2 列沒有開出明細")
-            let more = app.buttons["connections.detail.menu"]
-            XCTAssertTrue(more.waitUntilExists(timeout: 5), "明細右上沒有選單")
-            more.tap()
+            // 長按一列:選單有「編輯」與「改用這組」(不是目前使用的那組才有),選了就改用它。
+            rows.element(boundBy: 1).press(forDuration: 1.0)
+            XCTAssertTrue(app.buttons["Edit"].firstMatch.waitUntilExists(timeout: 5), "長按選單沒有「編輯」")
             app.buttons["Use This One"].firstMatch.tapWhenReady()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "啟用後沒有關掉明細")
             XCTAssertTrue(rows.element(boundBy: 1).label.contains("In Use"), "啟用後第 2 組沒有標示使用中")
-            // 刪除現在不是使用中的那一組:明細選單 → 移除 → 確認;只剩一組時開關消失。
-            rows.element(boundBy: 0).tap()
-            app.buttons["connections.detail.menu"].tapWhenReady()
+            // 刪除現在不是使用中的那一組:長按選單 → 移除 → 確認;只剩一組時開關消失。
+            rows.element(boundBy: 0).press(forDuration: 1.0)
             app.buttons["Remove"].firstMatch.tapWhenReady()
             app.buttons["Remove"].firstMatch.tapWhenReady()
             XCTAssertTrue(UITestWait.until(timeout: 5) { rows.count == 1 }, "刪除後沒有剩一組連線方式")

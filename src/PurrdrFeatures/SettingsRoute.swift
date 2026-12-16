@@ -25,6 +25,8 @@ enum SettingsRoute: Hashable {
     case importFailed
     /// 連線設定:連線方式、位址、登入、配對碼、測試連線。
     case connectionMethods(UUID)
+    /// 編輯單組連線(#1375、ADR-0025 補遺:設定第 4 層):從連線方式頁推入,只放這一組的欄位;帶主機 id 與那一組的 `ConnectionID`。
+    case connectionEdit(UUID, ConnectionID)
     /// 所有主機用量頁(#794、ADR-0023):直接在設定底下。
     case allUsage
     /// 帳號頁(#852):只有已登入版;沒登入時登入／加入是 sheet(`SettingsFlow.isSignInPresented`,#1263)。直接在設定底下。
@@ -58,7 +60,7 @@ enum SettingsRoute: Hashable {
     var hostID: UUID? {
         switch self {
         case .host(.host(let id)), .notifications(.host(let id)),
-            .connectionMethods(let id),
+            .connectionMethods(let id), .connectionEdit(let id, _),
             .hostService(let id),
             .nameAndAppearance(let id):
             id
@@ -278,6 +280,15 @@ final class SettingsFlow {
     /// 存好或配對完成:退回上一層(從主機詳細頁進來就回到那台主機,#1145)。沒有上一層時什麼也不做。
     func finishCurrentPage() {
         if !path.isEmpty { path.removeLast() }
+    }
+
+    /// 某組連線被移除(例如另一台裝置同步刪掉)時,把編輯那一組的頁退回(#1375)。`connections` 是每台主機目前還有的連線識別。
+    func pruneMissingConnections(existing connections: [UUID: Set<ConnectionID>]) {
+        guard let index = path.firstIndex(where: { route in
+            guard case .connectionEdit(let host, let connection) = route else { return false }
+            return !(connections[host]?.contains(connection) ?? false)
+        }) else { return }
+        path = Array(path.prefix(index))
     }
 
     /// 主機被移除(例如另一台裝置同步刪掉)時,把那台主機的子頁連同之後的畫面一起退回(#1145)。

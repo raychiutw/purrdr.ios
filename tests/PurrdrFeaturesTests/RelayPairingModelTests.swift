@@ -74,9 +74,15 @@ struct RelayPairingModelTests {
     static let relayFields =
         "&relay_key_hash=\(keyHash)&host_fingerprint=\(fingerprint)&relay_url=https%3A%2F%2Frelay.example.test&pairing_app_key=\(pairingAppKey)"
 
-    static func invitation(relay: Bool = true) throws -> RelayPairingInvitation {
+    static let pinnedCD = ConnectionIdentity.relayPublicKey(String(repeating: "cd", count: 32))
+    static let fingerprintAB = RelayPairingInvitation.fingerprint(ofHostPublicKey: Data(repeating: 0xAB, count: 32))
+
+    static func invitation(relay: Bool = true, hostKey: Data? = nil) throws -> RelayPairingInvitation {
         var link = "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA"
         if relay { link += relayFields }
+        if let hostKey {
+            link = link.replacingOccurrences(of: "host_fingerprint=\(fingerprint)", with: "host_fingerprint=\(RelayPairingInvitation.fingerprint(ofHostPublicKey: hostKey))")
+        }
         let url = try #require(URL(string: link))
         return try #require(RelayPairingInvitation(link: url))
     }
@@ -84,6 +90,8 @@ struct RelayPairingModelTests {
     final class Saved {
         var hosts: [(host: HostConfiguration, token: String, appKey: String)] = []
         var error: (any Error)?
+        /// 存檔時收到的預期主機身分(每次存檔一筆)。
+        var expected: [ExpectedHostIdentity?] = []
     }
 
     struct SaveFailure: Error {}
@@ -94,8 +102,9 @@ struct RelayPairingModelTests {
         RelayPairingModel(
             deviceName: "Ray 的 iPhone",
             pair: { invitation, name, onKey in pairing.pair(invitation, name, onKey) },
-            saveHost: { host, token, appKey in
+            saveHost: { host, token, appKey, expected in
                 if let error = saved.error { throw error }
+                saved.expected.append(expected)
                 saved.hosts.append((host, token, appKey))
             },
             now: { clock.now }, sleep: sleep ?? { _ in })
@@ -134,6 +143,199 @@ struct RelayPairingModelTests {
         #expect(address.hostPublicKey == String(repeating: "ab", count: 32))
         #expect(entry.host.name == "studio.example.ts.net")
         #expect(model.savedHost?.id == entry.host.id)
+    }
+
+    @Test("重新配對(#1375):QR 的主機指紋不是這組釘住公鑰的指紋,掃描當下就中止:不連線、不送核准請求、不存任何東西")
+    func scanTimeFingerprintMismatchNeverConnects() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32))
+
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+
+        #expect(model.phase == .problem(.differentHost))
+        #expect(pairing.invitations.isEmpty)
+        #expect(saved.hosts.isEmpty)
+    }
+
+    @Test("重新配對遇到主機重裝(2026-12-16):掃描當下停下來請使用者確認,確認前不連線、不送核准請求、不存任何東西")
+    func reinstalledHostAsksBeforeConnecting() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32), allowingIdentityChange: true)
+
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+
+        #expect(model.phase == .confirmingIdentityChange)
+        #expect(pairing.invitations.isEmpty)
+        #expect(saved.hosts.isEmpty)
+        #expect(model.identityApproval == .awaitingConfirmation(old: Self.pinnedCD, newFingerprint: Self.fingerprintAB))
+    }
+
+    @Test("重新配對遇到主機重裝:使用者確認「是同一台」後才連線、核准並存下,存檔時帶著已確認")
+    func acceptingTheNewIdentityCompletesPairing() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32), allowingIdentityChange: true)
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+
+        model.acceptIdentityChange()
+        await model.settled()
+
+        #expect(model.phase == .approved)
+        #expect(model.identityApproval == .accepted(old: Self.pinnedCD, fingerprint: Self.fingerprintAB))
+        #expect(saved.hosts.count == 1)
+        #expect(saved.expected == [.acceptedFingerprint(Self.fingerprintAB)])
+        #expect(pairing.invitations.count == 1)
+    }
+
+    @Test("確認接受 A 之後握手出現第三把公鑰 B:擋下,不存,剛拿到的權杖撤銷後丟棄")
+    func acceptedKeyDoesNotAdmitAThirdKey() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "fresh", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32), allowingIdentityChange: true)
+        var discarded: [String] = []
+        model.unwantedTokenDiscarder = { _, token, _ in discarded.append(token) }
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+        pairing.hostKey = Data(repeating: 0xEF, count: 32)
+
+        model.acceptIdentityChange()
+        await model.settled()
+
+        #expect(model.phase == .problem(.differentHost))
+        #expect(saved.hosts.isEmpty)
+        #expect(discarded == ["fresh"])
+    }
+
+    @Test("確認之後重新掃描:回到只接受釘住的身分,會再問一次,不沿用上次的確認")
+    func rescanAfterAcceptingAsksAgain() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32), allowingIdentityChange: true)
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+        model.acceptIdentityChange()
+        await model.settled()
+        #expect(model.phase == .approved)
+
+        model.begin(try Self.invitation(hostKey: Data(repeating: 0x77, count: 32)))
+        await model.settled()
+
+        #expect(model.phase == .confirmingIdentityChange)
+        #expect(model.identityApproval == .awaitingConfirmation(old: Self.pinnedCD, newFingerprint: RelayPairingInvitation.fingerprint(ofHostPublicKey: Data(repeating: 0x77, count: 32))))
+        #expect(saved.hosts.count == 1)
+    }
+
+    @Test("重新配對遇到主機重裝:取消什麼都不做,回到掃描前;重新掃描仍會再問,不沿用上次的確認")
+    func decliningTheNewIdentityChangesNothing() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32), allowingIdentityChange: true)
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+
+        model.declineIdentityChange()
+
+        #expect(model.phase == .idle)
+        #expect(pairing.invitations.isEmpty)
+        #expect(saved.hosts.isEmpty)
+        #expect(model.identityApproval == nil)
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+        #expect(model.phase == .confirmingIdentityChange)
+    }
+
+    @Test("重新配對(#1375):QR 指紋相符(釘住的公鑰)照常配對並存下")
+    func pinnedHostKeyMatchApproves() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "AB", count: 32))
+
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xAB, count: 32)))
+
+        #expect(model.phase == .approved)
+        #expect(saved.hosts.count == 1)
+    }
+
+    @Test("備援(#1375):QR 指紋相符但握手的公鑰不同,核准時才發現:不存,剛拿到的權杖不等待地撤銷再丟棄")
+    func approvedOnADifferentHostDiscardsTheToken() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "fresh-token", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32))
+        var discarded: [(address: RelayAddress, token: String, appKey: String)] = []
+        model.unwantedTokenDiscarder = { address, token, appKey in discarded.append((address, token, appKey)) }
+
+        await model.run(try Self.invitation(hostKey: Data(repeating: 0xCD, count: 32)))
+
+        #expect(model.phase == .problem(.differentHost))
+        #expect(saved.hosts.isEmpty)
+        #expect(discarded.count == 1)
+        #expect(discarded.first?.token == "fresh-token")
+        #expect(discarded.first?.appKey == Self.appKey)
+        #expect(discarded.first?.address.keyHash == Self.keyHash)
+        #expect(discarded.first?.address.hostPublicKey == String(repeating: "ab", count: 32))
+    }
+
+    @Test("存檔時才發現不是同一台主機(#1375):說明是不同主機而不是存檔失敗,剛拿到的權杖同樣撤銷後丟棄")
+    func differentHostAtSaveIsNotASaveFailure() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "fresh-token", appKey: Self.appKey)]
+        let saved = Saved()
+        saved.error = RelayHostSupportError.differentHost
+        let model = Self.model(pairing, saved: saved)
+        var discarded: [String] = []
+        model.unwantedTokenDiscarder = { _, token, _ in discarded.append(token) }
+
+        await model.run(try Self.invitation())
+
+        #expect(model.phase == .problem(.differentHost))
+        #expect(discarded == ["fresh-token"])
+        #expect(model.savedHost == nil)
+    }
+
+    @Test("存好的主機可以換成實際的那台(併進既有主機時用既有的 id 與名稱)")
+    func savedHostResolverReplacesTheTemporaryHost() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let existing = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)
+        let model = Self.model(pairing)
+        model.savedHostResolver = { _ in existing }
+
+        await model.run(try Self.invitation())
+
+        #expect(model.savedHost?.id == existing.id)
+        #expect(model.savedHost?.name == "書房主機")
+    }
+
+    @Test("完成文字:新增一組說已加入;更新既有那組(重新配對、換服務)說已更新中繼連線")
+    func completionMessageDependsOnAddingOrUpdating() async throws {
+        let existing = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let model = Self.model(pairing)
+        model.savedHostResolver = { _ in existing }
+
+        await model.run(try Self.invitation())
+        #expect(model.completionMessage == "書房主機 was added.")
+
+        let updating = Self.model(pairing)
+        updating.updatesExistingConnection = true
+        updating.savedHostResolver = { _ in existing }
+        await updating.run(try Self.invitation())
+        #expect(updating.completionMessage == "Updated the relay connection for 書房主機.")
     }
 
     @Test("待核准:帶出驗證碼、到期時間與剩餘秒數;時間格式讀不懂時只顯示等待")

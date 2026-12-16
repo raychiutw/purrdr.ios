@@ -17,8 +17,8 @@ struct HostAdaptersTests {
         name: "Box", hostService: HostServiceAddress(host: "box.tail1234.ts.net", port: 443)!)
 
     func environment(connection: (any HostConnection)? = nil) -> HostAdapterEnvironment {
-        let access = connection.map { fake in HostServiceAccess(tokens: InMemoryDeviceTokenStore()) { _, _ in fake } }
-            ?? HostServiceAccess(tokens: InMemoryDeviceTokenStore())
+        let access = connection.map { fake in HostServiceAccess.ungated(tokens: InMemoryDeviceTokenStore()) { _, _ in fake } }
+            ?? HostServiceAccess.ungated(tokens: InMemoryDeviceTokenStore())
         return HostAdapterEnvironment(
             makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
@@ -36,7 +36,7 @@ struct HostAdaptersTests {
 
     @Test("SSH 橋接的主機服務連線握手帶 app 版本:否則主機只回舊版認得的錯誤碼,you_should_know_conflict 會變成 internal_error(#783)")
     func sshBridgeCarriesAppVersion() async {
-        let access = HostServiceAccess(tokens: InMemoryDeviceTokenStore(), appVersion: "7.7.7")
+        let access = HostServiceAccess.ungated(tokens: InMemoryDeviceTokenStore(), appVersion: "7.7.7")
         let adapter = SSHHostAdapter(environment: HostAdapterEnvironment(
             makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
@@ -57,7 +57,7 @@ struct HostAdaptersTests {
     func sshWithPlainBridgeExplainsGaps() {
         let environment = HostAdapterEnvironment(
             makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(),
-            hostService: HostServiceAccess(
+            hostService: HostServiceAccess.ungated(
                 tokens: InMemoryDeviceTokenStore(), makeConnection: { _, _ in FakeHostConnection() },
                 makeBridgeConnection: { _, _ in FakeHostConnection() }),
             pushService: nil, traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),

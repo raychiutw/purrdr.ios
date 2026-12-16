@@ -247,6 +247,9 @@ jobs:
           scripts/check-beta-workflow.sh
           sh scripts/tests/beta-workflow-test.sh
 
+      - name: 守門的逐步驟指令輸出測試(#1396)
+        run: sh scripts/tests/workflow-guard-commands-json-test.sh
+
       - name: beta 版本號計算的測試(#1207)
         run: sh scripts/tests/beta-version-test.sh
 

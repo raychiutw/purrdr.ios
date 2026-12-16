@@ -128,7 +128,7 @@ struct SSHHostServiceEntryTests {
         let bridge = ManagedBridge(base: FakeHostConnection(), status: .failure(HostServiceError.deviceTokenRevoked))
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(),
-            hostService: HostServiceAccess(tokens: tokens, makeBridgeConnection: { _, _ in bridge }),
+            hostService: HostServiceAccess.ungated(tokens: tokens, makeBridgeConnection: { _, _ in bridge }),
             makeChannel: ChannelFactory().make)
         model.load()
         let service = try #require(HostStatusCache().models(for: Self.studio.id, hosts: model)?.hostService)

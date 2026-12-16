@@ -24685,39 +24685,6 @@
         }
       }
     },
-    "This may not be the same host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這可能不是同一台主機"
-          }
-        }
-      }
-    },
-    "“%@” didn’t match “%@”, so it was kept as a separate host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」跟「%2$@」對不上，所以保留成另一台主機。"
-          }
-        }
-      }
-    },
-    "“%@” looks like the same host as “%@”, but Purrdr can’t confirm it. Only add it if you’re sure it’s the same host. Both ways of connecting are kept." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」看起來和「%2$@」是同一台主機，但 Purrdr 沒辦法確認。確定是同一台再加入。兩種連線方式都會保留。"
-          }
-        }
-      }
-    },
     "“%@” looks like the same host as “%@”. Add it as another way to connect to “%@”? Both ways of connecting are kept." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24802,17 +24769,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要捨棄對這組連線的修改嗎？"
-          }
-        }
-      }
-    },
-    "Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to use or remove it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會用標示「使用中」的那一組。拖拉右側圖示可以調整順序，點開某一列可以改用或移除它。"
           }
         }
       }
@@ -25059,17 +25015,6 @@
         }
       }
     },
-    "Reconnect through your first connection method once so Purrdr can check this host before it switches." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請用第一種連線方式重新連線一次，讓 Purrdr 確認這台主機後，才會自動換連線方式。"
-          }
-        }
-      }
-    },
     "%@ isn’t set up on this device yet, so Purrdr skipped it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25290,17 +25235,6 @@
         }
       }
     },
-    "Use Relay Mode…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改用中繼模式⋯"
-          }
-        }
-      }
-    },
     "Purrdr then switches this host to Relay Mode for you. You don’t need to scan anything." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25312,68 +25246,156 @@
         }
       }
     },
-    "Relay Mode is on. Purrdr now reaches this host through your relay. Your other connection methods are still saved." : {
+    "Change Relay Service…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中繼模式已開啟。Purrdr 現在經你的中繼服務連到這台主機，其他連線方式仍保留。"
+            "value" : "換一個中繼服務…"
           }
         }
       }
     },
-    "Checking your host…" : {
+    "Pair Again…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在檢查你的主機⋯"
+            "value" : "重新配對…"
           }
         }
       }
     },
-    "Your host isn’t set up yet. Run the command on your host and paste the setup code, then try again." : {
+    "Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to edit it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機還沒設定好。請在主機上執行指令並貼上設定碼，再試一次。"
+            "value" : "Purrdr 會使用標示「使用中」的那一組。拖曳把手可調整順序，點一列即可編輯。"
           }
         }
       }
     },
-    "Your host was set up with a different setup code. Paste the code shown here, then try again." : {
+    "Relay Mode connects through a relay in your own Cloudflare account." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機設定的是另一組設定碼。請貼上這裡顯示的設定碼，再試一次。"
+            "value" : "中繼模式會透過你自己 Cloudflare 帳號裡的中繼連線。"
           }
         }
       }
     },
-    "Purrdr couldn’t save the change, so nothing was switched. Choose a relay and try again." : {
+    "This device can only view this host, so it can’t change this connection." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 無法儲存這項變更，所以沒有切換。請重新選擇中繼服務再試一次。"
+            "value" : "這支裝置只能查看這台主機，不能修改這個連線。"
           }
         }
       }
     },
-    "Purrdr can’t switch this host automatically. On your host, run this command, then scan the QR code it shows:" : {
+    "This isn’t the same host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 無法自動切換這台主機。請在主機上執行這個指令，再掃描它顯示的 QR code："
+            "value" : "這不是同一台主機"
+          }
+        }
+      }
+    },
+    "Create a new QR code on the host this connection belongs to, then scan it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在這組連線所屬的主機上重新產生 QR code，再掃一次。"
+          }
+        }
+      }
+    },
+    "Set up a relay service in Settings first, then add Relay Mode again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先到設定建立中繼服務，再新增中繼模式。"
+          }
+        }
+      }
+    },
+    "Updated the relay connection for %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已更新 %@ 的中繼連線。"
+          }
+        }
+      }
+    },
+    "Change Relay Service moves this host to another relay. Pair Again pairs this phone with the same host again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「換一個中繼服務」會把這台主機改接到另一個中繼。「重新配對」會讓這支手機再次與同一台主機配對。"
+          }
+        }
+      }
+    },
+    "Same Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "是同一台"
+          }
+        }
+      }
+    },
+    "If you just reinstalled the host, tap “Same Host” to continue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你剛重裝過主機，請按「是同一台」繼續。"
+          }
+        }
+      }
+    },
+    "If you’re not sure, tap Cancel." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定的話，請按「取消」。"
+          }
+        }
+      }
+    },
+    "Purrdr doesn’t recognize this as the host you set up before." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 認不出這是你先前設定的那台主機。"
           }
         }
       }

@@ -1,0 +1,6 @@
+# 每行:理由<TAB>位置(job 或 job/步驟名稱)<TAB>完整 if 條件字串。不在這裡的 if 一律被 workflow-guards.rb 擋下(#1396)。
+重跑沿用 archive:只有重跑才取回	deploy/取回先前的 archive(重跑時)	github.run_attempt != '1'
+重跑沿用 archive:取回成功才解開	deploy/解開先前的 archive	steps.restore.outcome == 'success'
+有沿用 archive 就略過編譯	deploy/Archive	steps.reuse.outputs.reused != 'true'
+archive 成功才保存供重跑	deploy/保存 archive(重跑時可略過編譯)	steps.archive.outcome == 'success'
+archive 成功才上傳	deploy/上傳 archive	steps.archive.outcome == 'success'

@@ -32,10 +32,10 @@ struct SlashPanelUsageTests {
         #expect(!(try SourceScan.file("ConversationView.swift")).contains("slashPanelSheet"))
     }
 
-    @Test("輸入框位置的 ✓ 用 prominent 填色樣式、X 是系統玻璃圓鈕")
+    @Test("輸入框位置的 ✓ 用 brandSolid 實心樣式、X 是系統玻璃圓鈕")
     func headerButtonsAreSystemStyles() throws {
         let panel = try SourceScan.file("SlashPanelCard.swift")
-        #expect(panel.contains("filledProminentButtonStyle()"))
+        #expect(panel.contains("brandSolidButtonStyle()"))
         #expect(panel.contains(".buttonStyle(.glass)"))
         #expect(panel.contains(#""xmark""#))
     }

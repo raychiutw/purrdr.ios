@@ -168,8 +168,16 @@ public final class HostEditorModel {
     /// 可選的連線方式(依畫面順序)。「中繼模式」只給已存的中繼主機(顯示目前方式);新增主機走引導的「中繼模式」,
     /// 既有主機改用中繼另有引導(purrdr.host#329)。
     public var selectableMethods: [HostConfiguration.ConnectionMethod] {
-        RelayModeAvailability.selectableMethods(relayAvailable: existing?.connectionMethod == .relay)
+        // 新增一組連線方式(#1375):中繼併進選項,選了轉進改用中繼的引導;條件由呼叫端判斷(`offersRelayWhenAdding`)。
+        if isAddingConnection { return RelayModeAvailability.selectableMethods(relayAvailable: offersRelayWhenAdding) }
+        return RelayModeAvailability.selectableMethods(relayAvailable: existing?.connectionMethod == .relay)
     }
+
+    /// 新增一組連線方式時要不要列出「中繼模式」(這台主機還沒有中繼那一組、手機有中繼服務;`RelayConnectionOffer.canOfferWhenAdding`)。
+    public var offersRelayWhenAdding = false
+
+    /// 要不要顯示「連線方式」三選一:編輯既有的一組時不顯示(使用者不需要換種類);新增主機與新增一組才顯示(#1375)。
+    public var showsConnectionMethodChoice: Bool { !isEditing || isAddingConnection }
 
     /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
     private var isEditingRelayHost: Bool { existing?.connectionMethod == .relay && connectionMethod == .relay }
@@ -251,13 +259,6 @@ public final class HostEditorModel {
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
     }
-    /// 接上舊組權杖的撤銷(spec #1260 收尾):替換連線方式時舊權杖請主機撤銷,失敗由 `HostsModel` 標出可能留有的裝置。
-    package func attachTokenRetirement(_ retire: @escaping @MainActor (HostConfiguration, HostSecret?, String) -> Void) {
-        flow.retireToken = retire
-    }
-
-    /// 測試用:是否已接上舊組權杖的撤銷。
-    package var hasTokenRetirement: Bool { flow.retireToken != nil }
     private let originalIcon: HostIcon
     /// 儲存後套用圖示(主機 id 存好才知道)。
     private let saveIcon: @MainActor (HostIcon, UUID) -> Void
@@ -272,13 +273,13 @@ public final class HostEditorModel {
     private var checked: (input: HostSecret, result: KeyCheck)?
 
     public init(
-        store: any HostStore, editing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
+        store: any HostStore, editing: HostConfiguration? = nil, dependencies: HostConnectionDependencies,
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
-        connectionTarget: HostConnectionTarget? = nil,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        connectionTarget: HostConnectionTarget? = nil
     ) {
+        let credentials = dependencies.sshCredentials
+        let hostService = dependencies.hostService
         self.store = store
         self.renameHost = renameHost
         self.connectionTarget = connectionTarget
@@ -291,8 +292,7 @@ public final class HostEditorModel {
         }
         existing = readable
         flow = HostConnectionFlow(
-            store: store, existing: editing, credentials: credentials, hostService: hostService, target: connectionTarget,
-            makeChannel: makeChannel)
+            store: store, existing: editing, dependencies: dependencies, target: connectionTarget)
         self.icon = icon
         originalIcon = icon
         self.saveIcon = saveIcon
@@ -320,14 +320,11 @@ public final class HostEditorModel {
     /// 從主機分享連結匯入：新主機，欄位帶入分享內容。分享內容附的 host key 指紋視為已確認，
     /// 所以連線測試只接受那一把 key(主機出示別的 key 時一樣阻擋);仍要測試通過才能儲存。
     public convenience init(
-        store: any HostStore, importing shared: SharedHost, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        store: any HostStore, importing shared: SharedHost, dependencies: HostConnectionDependencies,
+        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in }
     ) {
         self.init(
-            store: store, editing: nil, credentials: credentials, hostService: hostService, saveIcon: saveIcon,
-            makeChannel: makeChannel)
+            store: store, editing: nil, dependencies: dependencies, saveIcon: saveIcon)
         name = shared.name
         chosenMethod = shared.connectionMethod
         if let hostService = shared.hostService {
@@ -344,14 +341,11 @@ public final class HostEditorModel {
 
     /// 從主機配對指令的 QR code(`purrdr://pair?…`)新增 HTTPS 主機：帶入位址與配對碼，名稱預設是主機名稱的第一段。
     public convenience init(
-        store: any HostStore, pairing link: HostServicePairingLink, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        store: any HostStore, pairing link: HostServicePairingLink, dependencies: HostConnectionDependencies,
+        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in }
     ) {
         self.init(
-            store: store, editing: nil, credentials: credentials, hostService: hostService, saveIcon: saveIcon,
-            makeChannel: makeChannel)
+            store: store, editing: nil, dependencies: dependencies, saveIcon: saveIcon)
         apply(link)
     }
 
@@ -393,6 +387,8 @@ public final class HostEditorModel {
     public var canSave: Bool {
         // 已存的中繼主機沒有連線測試,只能改名稱與圖示。
         if isEditingRelayHost { return changesOnlyAppearance }
+        // 新增時選了中繼:要走改用中繼的引導,不能在這裡儲存。
+        if isAddingConnection, connectionMethod == .relay { return false }
         return changesOnlyAppearance || flow.canSave(draft)
     }
 

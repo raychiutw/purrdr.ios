@@ -81,25 +81,11 @@ public struct PendingHostMerge: Equatable, Sendable {
     /// 新加、合併後會消失的主機。
     public var addedID: UUID
     public var addedName: String
-    /// 身分驗證的結果(ADR-0034):`.unverifiable` 時畫面要白話說明「沒辦法確認是不是同一台主機」並由使用者明確確認。
-    public var identity: HostMerge.Identity
 
-    public init(keptID: UUID, keptName: String, addedID: UUID, addedName: String, identity: HostMerge.Identity = .matched) {
+    public init(keptID: UUID, keptName: String, addedID: UUID, addedName: String) {
         self.keptID = keptID
         self.keptName = keptName
         self.addedID = addedID
-        self.addedName = addedName
-        self.identity = identity
-    }
-}
-
-/// 加為連線方式被身分驗證擋下(兩邊的身分釘選不同,可能不是同一台主機):畫面警告,兩筆主機都保留(ADR-0034)。
-public struct BlockedHostMerge: Equatable, Sendable {
-    public var keptName: String
-    public var addedName: String
-
-    public init(keptName: String, addedName: String) {
-        self.keptName = keptName
         self.addedName = addedName
     }
 }
@@ -236,6 +222,11 @@ public final class HostsModel {
     public var diagnosticEvents: DiagnosticEvents = .discarding {
         didSet { connections?.diagnosticEvents = diagnosticEvents }
     }
+    /// 連線方式的憑證生命週期(#1383):換新、退役舊權杖、撥號許可。撤銷的規則只在這裡與 `TokenRetirementEngine`。
+    /// composition root 建立的**唯一**實例,以 initializer 傳進來、之後不換;測試要換 adapter 或執行器,在建構時給。
+    @ObservationIgnored let connectionCredentials: ConnectionCredentials
+    /// 畫面 model 共用的連線依賴(`HostScreens` 取它轉交,不再逐項傳)。
+    @ObservationIgnored let connectionDependencies: HostConnectionDependencies
     /// 自動備援引擎(#1271):每台開了自動備援的主機一份,只在記憶體(不存檔、不同步)。
     @ObservationIgnored private var failovers: [UUID: HostFailover] = [:]
     /// 使用者手動指定「目前使用」後,下一次建立引擎從那組開始(不是優先序第一組)。
@@ -271,8 +262,8 @@ public final class HostsModel {
         usageDisplay: UsageDisplaySetting = UsageDisplaySetting(),
         hostPicker hostPickerStore: any HostPickerStore = InMemoryHostPickerStore(),
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(),
-        hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
+        hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(),
+        connection: HostConnectionDependencies,
         hostServiceUpdates: HostServiceUpdates = HostServiceUpdates(store: InMemoryHostServiceUpdateStore()),
         push pushService: PushService? = nil, tailscaleCheck: TailscaleCheckModel? = nil,
         attachmentStore: any AttachmentStore = FileAttachmentStore.app(),
@@ -285,8 +276,13 @@ public final class HostsModel {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
+        // 憑證模組由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門);這裡沒有預設值、不自建、不換實例(ADR-0036)。
+        self.connectionDependencies = connection
+        self.connectionCredentials = connection.credentialLifecycle
+        let credentials = connection.sshCredentials
+        let hostService = connection.hostService
+        let makeChannel = connection.makeChannel
         self.deviceApprovalModelOverride = deviceApprovalModels
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
@@ -333,8 +329,7 @@ public final class HostsModel {
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
-            recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) },
-            removalRevocationFailed: { [weak self] id in self?.recordUnrevokedRemovedHost(id) },
+            recordHostIdentity: { [weak self] fingerprint, slot in self?.recordHostIdentity(fingerprint, at: slot) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
             })
@@ -531,9 +526,6 @@ public final class HostsModel {
             case .needsPairing:
                 notices.append(String(localized: "\(name(id)) isn’t set up on this device yet, so Purrdr skipped it."))
             }
-        }
-        if status.waitsForIdentity {
-            notices.append(String(localized: "Reconnect through your first connection method once so Purrdr can check this host before it switches."))
         }
         if status.noneAvailable { notices.append(String(localized: "None of your connection methods can be used right now.")) }
         let kind: HostOverview.FailoverNote.Kind? = status.isFailedOver ? .failedOver : (status.isManualChoice ? .manual : nil)
@@ -852,11 +844,13 @@ public final class HostsModel {
 
     /// 新增或編輯主機並儲存後：重讀清單並選取它。設定改了，那台主機的連線一律關閉重建。
     /// `selectingHost` 為 `false` 時不改選取中主機(在設定瀏覽另一台主機時儲存連線設定)。
-    public func didSave(_ host: HostConfiguration, selectingHost: Bool = true) {
+    /// - Parameter replacing: 這次存檔之前的設定。呼叫端已經先把新設定放進 `hosts`(例如憑證換新要與存檔一起同步記憶體)時帶它,
+    ///   切換探測與診斷才比得到「連線方式改變了」;沒帶就取 `hosts` 裡現有的。
+    public func didSave(_ host: HostConfiguration, selectingHost: Bool = true, replacing previous: HostConfiguration? = nil) {
         // Demo 模式中新增自己的主機:結束 Demo 模式,新主機才看得到(Demo 中真實主機一律隱藏,#741)。
         if isDemoMode { exitDemoMode() }
-        let isNewHost = !hosts.contains { $0.id == host.id }
-        let previousHost = hosts.first { $0.id == host.id }
+        let isNewHost = previous == nil && !hosts.contains { $0.id == host.id }
+        let previousHost = previous ?? hosts.first { $0.id == host.id }
         recordRelaySave(of: host, previous: previousHost)
         changeRecorder?.hostSaved(host.id)
         hosts = (try? sortedHosts()) ?? hosts
@@ -894,6 +888,8 @@ public final class HostsModel {
         }
     }
 
+    // MARK: - 診斷
+
     /// 診斷用的傳輸代碼(固定):中繼、HTTPS、SSH。
     static func transportCode(of configuration: HostConfiguration) -> RelayTransportKind {
         switch configuration.connection {
@@ -912,6 +908,11 @@ public final class HostsModel {
     /// 切換連線方式後主動探測新連線的期限(#1211):不等下一次輪詢。
     public static let switchProbeDeadline: Duration = .seconds(20)
 
+    /// 測試接點(正式程式不讀):最近一次 `connection_switched` 的記錄工作,測試 `await` 它、不輪詢也不睡。
+    /// 保留的理由:這是 model 自己的 fire-and-forget 工作(等舊連線關閉後才記事件),沒有可注入的 executor 或 recorder 能代為觀察
+    /// 「何時記完」(`DiagnosticEvents` 只有 flush,不知道還有沒有待記的工作)。
+    @ObservationIgnored package private(set) var switchRecord: Task<Void, Never>?
+
     /// 最近一次切換連線方式後的探測結果(主機 id → 結果);失敗附白話原因。不自動換回舊連線。
     public private(set) var connectionProbes: [UUID: ConnectionProbeResult] = [:]
 
@@ -924,11 +925,15 @@ public final class HostsModel {
         let to = Self.transportCode(of: host).rawValue
         let from = Self.transportCode(of: previous).rawValue
         let events = diagnosticEvents
-        Task { @MainActor [weak self] in
+        let recorded = Task { @MainActor in
             await closed?.value
             events.record(.relay(
                 host: label, code: "connection_switched", stage: nil, reason: nil, wire: nil, value: nil,
                 fields: ["from": from, "to": to, "old_closed": 1, "old_alive_ms": oldAliveMilliseconds ?? -1, "transport": to]))
+        }
+        switchRecord = recorded
+        Task { @MainActor [weak self] in
+            await recorded.value
             guard let self, let connection = self.hostStatusConnection(for: id) else { return }
             events.record(.relay(host: label, code: "probe_started", stage: nil, reason: nil, wire: nil, value: nil, fields: ["transport": to]))
             let clock = ContinuousClock()
@@ -1073,37 +1078,46 @@ public final class HostsModel {
         }
         // 刪配對要再連一次主機：祕密刪掉前先讀出來，給刪配對用的連線。
         let secret = try? credentials.secrets.secret(for: id)
-        let deviceToken = removed.flatMap { try? hostService.tokens.deviceToken(for: $0) } ?? (try? hostService.tokens.deviceToken(for: id))
-        // 其他組連線方式各自有權杖(#1268):清掉,HTTPS 的不等待地請主機撤銷(目前使用那組由 adapter 收尾)。
-        // HTTPS、SSH 橋接與中繼的權杖都要撤銷(#1269):各自經該連線方式的 adapter。
-        var otherTokens: [(entry: HostConfiguration, token: String)] = []
-        if let removed {
-            for entry in removed.connections where entry.id != removed.currentConnectionID {
-                guard let token = try? hostService.tokens.deviceToken(for: id, connection: entry.id) else { continue }
-                if cleansUpHost, !removed.needsReconfirmation { otherTokens.append((removed.selectingConnection(entry.id), token)) }
-            }
-        }
         // 祕密刪不掉就不刪主機(避免留下找不到主人的祕密);主機設定先於權杖刪:刪不掉時主機還在,權杖也要還在。
         try credentials.secrets.setSecret(nil, for: id)
         try store.delete(id)
-        try? hostService.tokens.setDeviceToken(nil, for: id, connection: removed?.currentConnectionID ?? .legacy(for: id))
-        for entry in removed?.connections ?? [] where entry.id != removed?.currentConnectionID {
-            try? hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id)
-        }
-        for other in otherTokens {
-            let task = connectionTokenRevoker?(other.entry, other.token) ?? adapter(for: other.entry).revokeDeviceToken(of: other.entry, secret: secret, deviceToken: other.token)
-            if let task { Task { if await task.value == false { recordUnrevokedRemovedHost(id) } } }
-        }
-        // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572);其餘由該連線方式的 adapter 收尾。
-        if cleansUpHost, let removed, !removed.needsReconfirmation {
-            let cleanUp = adapter(for: removed).cleanUpAfterRemoval(
-                HostRemoval(
-                    configuration: removed, secret: secret, deviceToken: deviceToken,
-                    restoresDeviceKey: hostConsent.isGranted(HostWriteFeatureID.authorizedKey, host: id.uuidString)))
-            if let cleanUp {
-                Task { deviceKeyLeftBehind = await cleanUp.value ?? deviceKeyLeftBehind }
+        // 整台刪除(#1383):每一組(含目前使用)的權杖都經 `ConnectionCredentials` 退役——同一條路徑、同一個期限(20 秒)、失敗標孤兒;
+        // 目前使用那組的撤銷連線順便做主機端的清理(推播配對、還原公鑰),同一條臨時連線。共用的同一把權杖只撤銷一次。
+        // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572),每一組一律標孤兒。
+        // 合併被併入的主機(`cleansUpHost == false`)只清本機的鍵:主機上的設定還在用。
+        if let removed {
+            if cleansUpHost {
+                let cleanup = removed.needsReconfirmation
+                    ? nil : HostCleanup(restoresDeviceKey: hostConsent.isGranted(HostWriteFeatureID.authorizedKey, host: id.uuidString))
+                let retirements = connectionCredentials.retire(.hostRemoved(removed, secret: secret, cleanup: cleanup))
+                removalSettlement = Task {
+                    for retirement in retirements {
+                        _ = await retirement.outcome
+                        if let left = retirement.deviceKeyLeftBehind { deviceKeyLeftBehind = left }
+                    }
+                }
+            } else {
+                for entry in removed.connections { try? hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id) }
             }
         }
+        await forgetLocalData(of: id, removed: removed)
+    }
+
+    /// I11 的驗證用:這台主機在記憶體裡是否還有狀態(備援、探測、測試版提示、孤兒標記)。只給 `HostRemovalForgetsEverythingTests` 用,
+    /// 因為這些字典都是 private、沒有別的觀察點;其餘本機存放(Keychain、UserDefaults、記憶體 store)可直接在注入的 store 上查。
+    package func hasInMemoryState(for id: UUID) -> Bool {
+        failovers[id] != nil || failoverStartOverrides[id] != nil || connectionProbes[id] != nil || betaHostServiceOffers[id] != nil
+            || hostStates[id] != nil || possibleOrphanDevices.contains(id)
+    }
+
+    /// **刪除主機時本機資料的唯一清除處**(I11):以主機 id 為鍵的本機存放(權杖、app 金鑰由憑證模組那一條、其餘全在這裡),
+    /// 不論撤銷成功、失敗、逾時或位址未確認都照做;撤銷工作只做主機端的事。新增以主機 id 為鍵的本機資料要加在這裡
+    /// (`HostRemovalForgetsEverythingTests` 與 `CredentialLifecycleGuardTests` 守門)。
+    private func forgetLocalData(of id: UUID, removed: HostConfiguration?) async {
+        try? hostService.tokens.setDeviceToken(nil, for: id, connection: removed?.currentConnectionID ?? .legacy(for: id))
+        // 本機推播配對紀錄:不依賴撤銷工作是否執行(位址未確認的主機沒有清理工作);主機端移除與後台撤銷仍由撤銷工作做,
+        // 它在排程時就記下了配對雜湊。
+        pushService?.forgetLocalRecord(hostID: id.uuidString)
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
         fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
@@ -1121,6 +1135,11 @@ public final class HostsModel {
         hostIcons.setIcon(nil, for: id)
         try? FileManager.default.removeItem(at: AgentFileLoads.defaultDownloadDirectory.appending(path: id.uuidString, directoryHint: .isDirectory))
         hostStates[id] = nil
+        betaHostServiceOffers[id] = nil
+        failovers[id] = nil
+        failoverStartOverrides[id] = nil
+        connectionProbes[id] = nil
+        connectionCredentials.orphans.acknowledge(host: id)
         hostServiceUpdates.store.setDismissedVersion(nil, for: id)
         hostServiceUpdates.upgradePrompts.forget(id)
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }
@@ -1130,38 +1149,35 @@ public final class HostsModel {
 
     // MARK: - 同一台主機合併(#780、ADR-0018 主機 ID)
 
-    /// 沒能撤銷的舊裝置權杖留在這台主機的「已配對裝置」裡的主機(#887):畫面標出來讓使用者自己撤銷。只在這次執行期間記著。
-    /// 加為連線方式不再撤銷任何權杖(ADR-0034),所以合併不會設它;之後刪除連線方式撤銷失敗時才用。
-    public private(set) var possibleOrphanDevices: Set<UUID> = []
+    /// 測試接點(正式程式不讀):最近一次整台刪除的撤銷全部結算(含清理的結果寫進 `deviceKeyLeftBehind`)之後才完成的工作;
+    /// 測試 `await` 它來斷言「沒有發生」的事,不必用 `Task.yield` 迴圈猜。
+    /// 保留的理由:這些測試用真的(假主機服務)撤銷連線,結算由真 `TaskRetirementExecutor` 驅動,不經 `ManualRetirementExecutor`,
+    /// 所以測試端拿不到 `Retirement` 把手;「結算後才寫進 `deviceKeyLeftBehind`」這一步是 model 自己的。
+    @ObservationIgnored package private(set) var removalSettlement: Task<Void, Never>?
+
+    /// 重新配對時配到不是同一台主機:剛拿到、不會存下的中繼權杖,經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
+    /// 撤銷的意圖屬於擁有主機清單的這個 model,不寫在畫面組裝層。
+    package func discardUnwantedRelayToken(host: UUID, connection: ConnectionID, address: RelayAddress, token: String, appKey: String) {
+        connectionCredentials.retire(
+            .discarded(
+                token: token, slot: ConnectionSlot(host: host, connection: connection), via: .relay(address),
+                attachments: .relay(appKey: appKey), isPendingApproval: false, reason: .wrongHost))
+    }
+
+    /// 沒能撤銷的舊裝置權杖留在這台主機的「已配對裝置」裡的主機(#887、#1383):畫面標出來讓使用者自己撤銷。只在這次執行期間記著。
+    /// 來源是 `ConnectionCredentials`(撤銷失敗、逾時、沒有撤銷管道、位址未確認一律算)。
+    public var possibleOrphanDevices: Set<UUID> { connectionCredentials.orphans.hosts }
 
     /// 使用者在那台主機的已配對裝置撤銷了任何一筆:提示的使命完成。
-    public func acknowledgePossibleOrphan(on id: UUID) { possibleOrphanDevices.remove(id) }
+    public func acknowledgePossibleOrphan(on id: UUID) { connectionCredentials.orphans.acknowledge(host: id) }
 
     /// 整台主機被刪掉時沒能請主機撤銷這支裝置的權杖(離線、連不上)的次數:主機上可能還留著這支裝置的配對。
     /// 設定的主機清單顯示一次白話提示,使用者關閉就清掉;只在這次執行期間記著(診斷紀錄另留一行,不含名稱與位址)。
-    public private(set) var unrevokedRemovedHostCount = 0
+    public var unrevokedRemovedHostCount: Int { connectionCredentials.orphans.removedHostCount }
 
     public var hasUnrevokedRemovedHost: Bool { unrevokedRemovedHostCount > 0 }
 
-    public func dismissUnrevokedRemovedHostNotice() { unrevokedRemovedHostCount = 0 }
-
-    package func recordUnrevokedRemovedHost(_ id: UUID) {
-        unrevokedRemovedHostCount += 1
-        diagnostics.error("Device token revoke failed on removing host \(id)")
-    }
-
-    /// 編輯時某一組連線方式被換掉(HTTPS 改 SSH、換主機位址…):舊權杖不等待地請主機撤銷,
-    /// 失敗只標出這台主機「已配對裝置」可能多一筆沒人用的(不擋存檔)。`single` 是舊那組當成目前使用的單組設定。
-    package func retireReplacedToken(of single: HostConfiguration, secret: HostSecret?, token: String) {
-        let id = single.id
-        let task = connectionTokenRevoker?(single, token) ?? adapter(for: single).revokeDeviceToken(of: single, secret: secret, deviceToken: token)
-        if let task { Task { if await task.value == false { possibleOrphanDevices.insert(id) } } }
-    }
-
-    /// 加為連線方式被身分驗證擋下時的警告;使用者看過後清掉。
-    public private(set) var blockedMerge: BlockedHostMerge?
-
-    public func dismissBlockedMerge() { blockedMerge = nil }
+    public func dismissUnrevokedRemovedHostNotice() { connectionCredentials.orphans.dismissRemovedNotice() }
 
     /// 確認加為連線方式失敗(權杖複製不過去、存檔失敗…)時的白話說明;提問會再出現讓使用者重試,下次確認或「保持分開」時清掉。
     public private(set) var mergeError: DisplayedError?
@@ -1176,19 +1192,8 @@ public final class HostsModel {
         try store.save(host)
         hosts = (try? sortedHosts()) ?? hosts
         guard pendingMerge == nil, let kept = HostMerge.candidate(for: host, among: hosts) else { return }
-        let identity = HostMerge.identity(existing: kept, added: host)
-        guard identity != .mismatch else {
-            blockAddition(of: host, to: kept)
-            return
-        }
-        pendingMerge = PendingHostMerge(keptID: kept.id, keptName: kept.name, addedID: host.id, addedName: host.name, identity: identity)
-    }
-
-    /// 兩邊的主機身分釘選不同:不加為連線方式,警告使用者,被加的那筆留成獨立主機、之後不再問(ADR-0034)。
-    private func blockAddition(of added: HostConfiguration, to kept: HostConfiguration) {
-        blockedMerge = BlockedHostMerge(keptName: kept.name, addedName: added.name)
-        try? store.save(HostMerge.declined(added))
-        hosts = (try? sortedHosts()) ?? hosts
+        // 不比對兩邊的主機身分(#1379、J4):每組連線方式各自驗自己的,使用者確認後直接加成一組。
+        pendingMerge = PendingHostMerge(keptID: kept.id, keptName: kept.name, addedID: host.id, addedName: host.name)
     }
 
     /// 向還不知道主機 ID 的主機讀它(經主機服務;連不上或舊版主機沒有就略過)。
@@ -1219,11 +1224,6 @@ public final class HostsModel {
 
     private func performMerge(_ pending: PendingHostMerge) async throws {
         guard let kept = hosts.first(where: { $0.id == pending.keptID }), let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
-        // 確認時再驗一次:釘選可能在詢問之後才記下。
-        guard HostMerge.identity(existing: kept, added: added) != .mismatch else {
-            blockAddition(of: added, to: kept)
-            return
-        }
         let result = HostMerge.adding(added, to: kept)
         // 兩台都有推播配對時留下的保留自己的,被併入那組只在後台撤銷(失敗進待撤銷清單重送;#887)。
         let bothPaired =
@@ -1297,59 +1297,54 @@ public final class HostsModel {
         return (model, { [weak self] in self?.enabledAgents(on: host) ?? [] })
     }
 
-    /// 改用中繼(#1331)讀 `relay.access` 的讀取器;沒有主機服務連線時 `nil`。
-    func relayAccessReader(for id: UUID) -> HostServiceRelayStatusReader? {
-        member(for: .host(id)).relayAccessReader()
-    }
-
-    /// 改用中繼(#1331):存下新的 app 金鑰、把目前連線的裝置權杖複製給中繼那一組(目的地已有權杖不蓋掉,所以不必重新核准),
-    /// 存主機後切過去。金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
-    func applyRelaySwitch(_ updated: HostConfiguration, connection: ConnectionID, appKey: String, previous: HostConfiguration) throws {
-        let access = hostService
-        let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
-        try access.relayAppKeys.setAppKey(appKey, for: updated.id)
-        var copiedToken = false
-        do {
-            copiedToken = try access.tokens.copyDeviceToken(
-                from: (previous.id, previous.currentConnectionID), to: (updated.id, connection))
-            try store.save(updated)
-        } catch {
-            if copiedToken { try? access.tokens.setDeviceToken(nil, for: updated.id, connection: connection) }
-            try? access.relayAppKeys.setAppKey(previousAppKey, for: updated.id)
-            throw error
-        }
-        didSave(updated, selectingHost: false)
-    }
-
-    /// 改用中繼、退回掃 QR 重新配對(#1331 熱修):配對得到的中繼連線併進**原本那台主機**當一組連線方式並切過去,不另存新主機。
+    /// 在既有主機新增、換服務或重新配對一組中繼連線(#1331、#1375):配對得到的中繼連線併進**原本那台主機**當一組連線方式,不另存新主機;
+    /// `selecting` 為真時切過去。不經 HTTPS／SSH 連線、不呼叫 `relay.access`、不複製其他連線的裝置權杖。
     /// 裝置權杖是這次配對新發的(新裝置),存在中繼那一組的鍵下;原本的連線與權杖不動。已有中繼那組就換掉它的位址(識別不變)。
+    /// `expectedIdentity`:這次配對預期的主機身分(配對 model 交來:釘住的身分,或使用者確認接受的那一把新公鑰);`nil` 是沒有額外預期,
+    /// 既有那組仍須是它自己釘住的身分。**任何其他公鑰都擋(`differentHost`)**;換身分只影響這一組。
     /// 金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
-    func applyRelayPairing(to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String) throws {
-        let access = hostService
+    func applyRelayPairing(
+        to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String, selecting: Bool = true,
+        expectedIdentity: ExpectedHostIdentity?
+    ) throws {
         // 引導進行中使用者可能改過這台主機:以目前存著的為準,不在才用開引導時那份。
         let current = hosts.first { $0.id == previous.id } ?? previous
         let connectionID: ConnectionID
         let updated: HostConfiguration
         if let existing = current.connections.first(where: { $0.connection.method == .relay }) {
             connectionID = existing.id
-            updated = current.replacingConnection(existing.id, with: .relay(address)).selectingConnection(existing.id)
+            // 重新配對(#1375)不改目前使用的連線。
+            let replaced = current.replacingConnection(existing.id, with: .relay(address))
+            updated = selecting ? replaced.selectingConnection(existing.id) : replaced
         } else {
             connectionID = ConnectionID(UUID())
-            updated = current.addingConnection(.relay(address), id: connectionID).selectingConnection(connectionID)
+            let added = current.addingConnection(.relay(address), id: connectionID)
+            updated = selecting ? added.selectingConnection(connectionID) : added
         }
-        let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
-        let previousToken = try? access.tokens.deviceToken(for: updated.id, connection: connectionID)
-        try access.relayAppKeys.setAppKey(appKey, for: updated.id)
-        do {
-            try access.tokens.setDeviceToken(deviceToken, for: updated.id, connection: connectionID)
+        // 這組原本釘住的主機公鑰:掃到的不是同一台主機就拒絕(#1375;只比這組自己的,不比其他連線方式)。
+        let oldRelay = current.connections.first { $0.id == connectionID }?.connection.relay
+        // 公鑰必須是預期的那一把;身分寫入只經 `replacingConnection`(`HostConnectionEntry.replace`)。
+        if let oldRelay, !(expectedIdentity ?? .pinned(oldRelay.hostIdentity)).admits(publicKeyHex: address.hostPublicKey) {
+            throw RelayHostSupportError.differentHost
+        }
+        // 先存新的、再撤銷舊的(#1383):新權杖與 app 金鑰寫入並讀回 → 存主機設定並同步更新記憶體的 hosts(其他存檔不會把舊位址寫回)→
+        // 才經**新的**中繼連線(新位址、新 app 金鑰)以舊權杖撤銷。撤銷期間這組的撥號在閘門等待(同一把 app 金鑰同時連中繼會以 4000 互踢),
+        // 租約釋放後以新憑證撥號。順序、共用權杖、期限、孤兒提示都在 `ConnectionCredentials`。
+        let slot = ConnectionSlot(host: updated.id, connection: connectionID)
+        // 只有被換掉的中繼那組正是在用的(目前使用,或備援下實際在用)才需要重建連線;否則別的連線照常跑,不關、不重建。
+        let replacedIsInUse = current.currentConnectionID == connectionID || failovers[updated.id]?.engine.active == connectionID
+        try connectionCredentials.install(
+            IssuedCredential(deviceToken: deviceToken, attachments: .relay(appKey: appKey)), at: ConnectionRef(slot: slot, method: .relay), in: updated,
+            isUnconfirmed: current.needsReconfirmation(of: connectionID)
+        ) {
             try store.save(updated)
-        } catch {
-            try? access.tokens.setDeviceToken(previousToken, for: updated.id, connection: connectionID)
-            try? access.relayAppKeys.setAppKey(previousAppKey, for: updated.id)
-            throw error
+            replaceHost(updated)
         }
-        didSave(updated, selectingHost: false)
+        if oldRelay == nil || replacedIsInUse { didSave(updated, selectingHost: false, replacing: current) }
     }
+
+    /// 這台主機目前有沒有成員(連線與 model);測試用。
+    package func hasLiveConnection(for id: UUID) -> Bool { members[.host(id)] != nil }
 
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
         connections.ssh.hostServiceInstaller(for: configuration)
@@ -1676,7 +1671,9 @@ public final class HostsModel {
         let wanted = listedHosts
         for host in hosts { _ = ensureState(for: host.id) }
         members = members.filter { wanted.contains($0.key) }
-        for host in wanted where members[host] == nil { members[host] = makeMember(host) }
+        for host in wanted where members[host] == nil {
+            members[host] = makeMember(host)
+        }
         let sources = wanted.compactMap { host in
             members[host].map { member in
                 MergedAgentListModel.Source(
@@ -1757,11 +1754,12 @@ public final class HostsModel {
 
     /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);
     /// 不是使用者的修改,不通知主機同步。存不進去只留診斷紀錄,下次連上再記一次。
-    package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, for id: UUID) {
-        // 還沒記下身分才記;需要重新確認時(換了位址)舊 pin 已作廢,重新確認看到的身分要能覆寫它。
+    package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, at slot: ConnectionSlot) {
+        let (id, entryID) = (slot.host, slot.connection)
+        // 身分記在連線的那一組(#1379、J1)。還沒記下才記;需要重新確認時(換了位址)舊 pin 已作廢,重新確認看到的身分要能覆寫它。
         guard let index = hosts.firstIndex(where: { $0.id == id }),
-              hosts[index].hostIdentityPin == nil || hosts[index].needsReconfirmation else { return }
-        hosts[index].hostIdentityPin = fingerprint
+              hosts[index].identityPin(of: entryID) == nil || hosts[index].needsReconfirmation(of: entryID) else { return }
+        hosts[index] = hosts[index].settingIdentityPin(fingerprint, for: entryID)
         do {
             try store.save(hosts[index])
         } catch {
@@ -1774,9 +1772,6 @@ public final class HostsModel {
     }
 
     // MARK: - 連線方式頁(#1269、ADR-0033、ADR-0034)
-
-    /// 測試用:攔下「刪除連線方式時要撤銷的權杖」(給的是那一組當成目前使用的單組設定與權杖);沒設定就交給 adapter。
-    package var connectionTokenRevoker: (@MainActor (HostConfiguration, String) -> Task<Bool, Never>?)?
 
     /// 一台主機的連線方式列(順序即優先序)。
     public func connectionRows(of id: UUID) -> [HostConnectionRow] {
@@ -1834,20 +1829,19 @@ public final class HostsModel {
         if !updated.automaticFailover { updated.allowsRelayFailover = false }
         if !updated.connections.contains(where: { $0.connection.method == .relay }) { updated.allowsRelayFailover = false }
         let removed = host.selectingConnection(connection)
-        let token = try? hostService.tokens.deviceToken(for: id, connection: connection)
         let secret = try? credentials.secrets.secret(for: id)
         try store.save(updated)
-        try? hostService.tokens.setDeviceToken(nil, for: id, connection: connection)
         // 最後一組 OpenSSH 被刪:共用的密碼或私鑰不再有人用,一併清掉(先前連線備份還記著 OpenSSH 時留著,改回去才不必重新輸入)。
         if !updated.connections.contains(where: { $0.connection.method == .openSSH }), updated.previousConnection(.openSSH) == nil {
             try? credentials.secrets.setSecret(nil, for: id)
         }
-        // 還沒重新確認的主機(同步來的位址可能被改過)不連線撤銷:不對它送出祕密或權杖,只刪本機權杖(#572)。
-        if let token, !host.needsReconfirmation {
-            let task = connectionTokenRevoker?(removed, token) ?? adapter(for: removed).revokeDeviceToken(of: removed, secret: secret, deviceToken: token)
-            if let task {
-                Task { if await task.value == false { possibleOrphanDevices.insert(id) } }
-            }
+        // 這一組的權杖退役(#1383):清本機鍵、經它自己的連線方式請主機撤銷(不等待、失敗標孤兒、不擋刪除)。
+        // 還沒重新確認的主機(同步來的位址可能被改過)不送出祕密或權杖,只刪本機權杖並標出(#572)。
+        connectionCredentials.retire(
+            .connectionRemoved(slot: ConnectionSlot(host: id, connection: connection), connection: removed.connection, secret: secret, in: host))
+        // 被刪的是中繼那組:這支裝置在這台主機的 app 金鑰不再有人用(撤銷已帶著它的副本)。
+        if removed.relay != nil, !updated.connections.contains(where: { $0.connection.method == .relay }) {
+            try? hostService.relayAppKeys.setAppKey(nil, for: id)
         }
         // 備援引擎正在用的那條被刪(不是存下的「目前使用」):它的權杖已清,不能繼續連著,同樣要重建連線。
         if host.currentConnectionID == connection || failovers[id]?.engine.active == connection {
@@ -1872,7 +1866,6 @@ public final class HostsModel {
         guard let stored = hosts.first(where: { $0.id == id }), let failover = failover(for: stored) else { return }
         let decision = failover.engine.switchBack(now: Date())
         failover.switchedAutomatically = false
-        failover.waitsForIdentity = false
         failover.noneAvailable = false
         applyFailover(decision, hostID: id, failover: failover, reason: "switch_back")
         failoverRevision += 1
@@ -1889,6 +1882,7 @@ public final class HostsModel {
         var startingAt = failoverStartOverrides.removeValue(forKey: stored.id)
         if let existing = failovers[stored.id] {
             if !existing.signature.needsRebuild(for: signature) {
+                for id in existing.signature.replacedIdentities(in: signature) { existing.engine.resetIdentityBlock(of: id) }
                 existing.signature = signature
                 if let startingAt {
                     existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored))
@@ -1934,29 +1928,26 @@ public final class HostsModel {
     }
 
     private func handleFailover(_ signal: HostUpdates.FailoverSignal, hostID: UUID, failover: HostFailover) {
-        guard let stored = hosts.first(where: { $0.id == hostID }) else { return }
+        guard hosts.contains(where: { $0.id == hostID }) else { return }
         let now = Date()
-        let pinned = stored.hostIdentityPin != nil
         var reason = "connect_failed"
         let decision: ConnectionFailoverEngine.Decision
         switch signal {
         case .connected:
             failover.engine.noteConnected()
-            if failover.waitsForIdentity || failover.noneAvailable {
-                failover.waitsForIdentity = false
+            if failover.noneAvailable {
                 failover.noneAvailable = false
                 failoverRevision += 1
             }
             return
         case .lost(let error):
             // 連上之後掉線 = 重新建立連線:依優先序從第一組重新開始試(只有真的連不上的錯誤才算;身分不符、要配對等由 failed 處理)。
-            // 沒有已記下的主機身分時不主動換路(同 `noteFailure`)。
-            guard pinned, case .connectFailed? = FailoverClassifier.failure(of: error, now: now) else { return }
+            guard case .connectFailed? = FailoverClassifier.failure(of: error, now: now) else { return }
             reason = "connection_lost"
             decision = failover.engine.noteConnectionLost(now: now)
         case .connectingStuck:
             reason = "stuck"
-            decision = failover.engine.noteFailure(.stuck, identityPinned: pinned, now: now)
+            decision = failover.engine.noteFailure(.stuck, now: now)
         case .failed(let error):
             guard let failure = FailoverClassifier.failure(of: error, now: now) else { return }
             switch failure {
@@ -1966,7 +1957,7 @@ public final class HostsModel {
             default: break
             }
             // 連上過的連線:單次失敗不算掉線(引擎要連續 2 次才當作重新建立、回到第一組)。
-            decision = failover.engine.noteFailure(failure, identityPinned: pinned, now: now)
+            decision = failover.engine.noteFailure(failure, now: now)
         }
         applyFailover(decision, hostID: hostID, failover: failover, reason: reason)
         failoverRevision += 1
@@ -1977,12 +1968,9 @@ public final class HostsModel {
         case .stay: return
         case .noneAvailable:
             failover.noneAvailable = true
-        case .unverifiedIdentity:
-            failover.waitsForIdentity = true
         case .switched(let to, let from):
             failover.generation += 1
             failover.switchedAutomatically = reason != "switch_back"
-            failover.waitsForIdentity = false
             failover.noneAvailable = false
             guard let stored = hosts.first(where: { $0.id == hostID }) else { return }
             let target = stored.selectingConnection(to)

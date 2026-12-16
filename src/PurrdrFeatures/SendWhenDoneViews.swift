@@ -43,6 +43,7 @@ struct SendWhenDoneQueueView: View {
                 Label("Paused: this chat changed on the host. Edit or delete the first message to continue.", systemImage: "pause.circle")
                     .font(.caption)
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .multilineTextAlignment(.trailing)
                     .accessibilityIdentifier("conversation.sendWhenDone.paused")

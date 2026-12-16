@@ -27,14 +27,17 @@ struct HostFailoverModelTests {
         if withRelay { host = host.addingConnection(Self.relayConnection) }
         host.automaticFailover = failover
         host.allowsRelayFailover = relayConsent
-        if pinned { host.hostIdentityPin = Self.pin }
+        // 每一組各自記下自己的身分(#1379、J1);`pinned: false` 是每一組都還沒記下。
+        if pinned { for entry in host.connections { host = host.settingIdentityPin(Self.pin, for: entry.id) } }
         return host
     }
 
     /// `paired`:HTTPS 與中繼組都有裝置權杖(沒有權杖的組不會被換過去)。
-    func makeModel(_ host: HostConfiguration, paired: Bool = true) -> (HostsModel, RecordingDiagnosticSink) {
+    func makeModel(
+        _ host: HostConfiguration, paired: Bool = true, tokens: InMemoryDeviceTokenStore = InMemoryDeviceTokenStore(),
+        executor: (any RetirementExecuting)? = nil
+    ) -> (HostsModel, RecordingDiagnosticSink) {
         store.hosts = [host]
-        let tokens = InMemoryDeviceTokenStore()
         if paired {
             for entry in host.connections where entry.connection.method.usesHostService {
                 try? tokens.setDeviceToken("token", for: host.id, connection: entry.id)
@@ -43,7 +46,7 @@ struct HostFailoverModelTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: EphemeralHostSecretStore()),
-            hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: tokens), retirementExecutor: executor, makeChannel: ChannelFactory().make)
         let sink = RecordingDiagnosticSink()
         model.diagnosticEvents = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in }, clock: { Date(timeIntervalSince1970: 1_800_000_000) })
         model.migratesAgentSettingsOnLoad = false
@@ -55,6 +58,36 @@ struct HostFailoverModelTests {
     func send(_ signal: HostUpdates.FailoverSignal, to host: HostConfiguration, in model: HostsModel) {
         _ = model.member(for: .host(host.id))
         model.agentList.list(for: .host(host.id))?.updates.failoverObserver?(signal)
+    }
+
+    /// I10:切換「目前使用」與自動備援換路、切回,絕不退役任何一組的權杖;只有編輯換掉、刪除、丟掉未存的配對才會。
+    @Test("I10:手動切換目前使用、備援換路與切回:沒有送出任何退役,各組權杖都在")
+    func switchingNeverRetiresAnyToken() throws {
+        let host = host(relayConsent: true, withRelay: true)
+        let tokens = InMemoryDeviceTokenStore()
+        let executor = ManualRetirementExecutor()
+        let (model, _) = makeModel(host, tokens: tokens, executor: executor)
+        _ = model.member(for: .host(host.id))
+        func assertIntact() throws {
+            #expect(executor.jobs.isEmpty && executor.cancelled.isEmpty, "沒有任何退役被送出")
+            #expect(model.possibleOrphanDevices.isEmpty)
+            for entry in host.connections where entry.connection.method.usesHostService {
+                #expect(try tokens.deviceToken(for: host.id, connection: entry.id) == "token", "各組成功配對的權杖都留著")
+            }
+        }
+
+        try model.selectConnection(host.connections[1].id, of: host.id)
+        try assertIntact()
+        try model.selectConnection(host.connections[2].id, of: host.id)
+        try assertIntact()
+
+        // 備援換路:從 SSH 起,卡住換到下一組,再切回。
+        try model.selectConnection(host.connections[0].id, of: host.id)
+        send(.connectingStuck, to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.isFailedOver == true)
+        try assertIntact()
+        model.switchBackToPreferred(of: host.id)
+        try assertIntact()
     }
 
     @Test("連線中超過 15 秒:換下一組,狀態是備援中並能切回")
@@ -111,15 +144,14 @@ struct HostFailoverModelTests {
         #expect(model.failoverStatus(of: single.id) == nil)
     }
 
-    @Test("沒有已記下的主機身分:不換路,狀態卡說明要先連上一次")
-    func unpinnedDoesNotSwitch() {
+    @Test("沒有已記下的主機身分也照常換路,狀態卡沒有「先連上一次」的說明(J2)")
+    func unpinnedStillSwitches() {
         let host = host(pinned: false)
         let (model, _) = makeModel(host)
         send(.connectingStuck, to: host, in: model)
         let status = model.failoverStatus(of: host.id)
-        #expect(status?.activeID == host.connections[0].id)
-        #expect(status?.waitsForIdentity == true)
-        #expect(model.overview(for: .host(host.id))?.failoverNote?.notices.isEmpty == false)
+        #expect(status?.activeID == host.connections[1].id)
+        #expect(model.overview(for: .host(host.id))?.failoverNote?.notices.isEmpty ?? true)
     }
 
     @Test("身分不符的那組被擋下:不換過去,狀態卡警告")
@@ -233,7 +265,6 @@ struct HostFailoverModelTests {
     func removingTheActiveFailoverPathRebuildsTheConnection() throws {
         let host = host(withRelay: true)
         let (model, _) = makeModel(host)
-        model.connectionTokenRevoker = { _, _ in nil }
         let before = model.member(for: .host(host.id))
         send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
         let afterSwitch = model.member(for: .host(host.id))
@@ -267,18 +298,43 @@ struct HostFailoverModelTests {
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
     }
 
+    @Test("SSH 那組 host key 不符被擋下 → 重新確認 host key 後恢復可用,別組的封鎖不動(L1)")
+    func reconfirmingSSHHostKeyClearsOnlyThatGroup() throws {
+        var configured = host()
+        let sshID = configured.connections[0].id
+        configured = configured.replacingConnection(
+            sshID, with: .openSSH(.init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray"), hostKeyPin: Self.pin), authentication: .password))
+        let (model, _) = makeModel(configured)
+        send(.failed(SSHConnectionError.hostKeyChanged(presented: Self.otherPin, pinned: Self.pin)), to: configured, in: model)
+        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: configured, in: model)
+        let httpsID = configured.connections[1].id
+        let blocked = model.failoverStatus(of: configured.id)?.skipped ?? [:]
+        #expect(blocked[sshID] == ConnectionFailoverEngine.SkipReason.identityMismatch)
+        #expect(blocked[httpsID] == ConnectionFailoverEngine.SkipReason.identityMismatch)
+        // 使用者重新確認 SSH host key:只改 SSH 那組的 hostKeyPin。
+        let updated = configured.replacingConnection(
+            sshID, with: .openSSH(.init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray"), hostKeyPin: Self.otherPin), authentication: .password))
+        store.hosts = [updated]
+        model.load()
+        _ = model.member(for: .host(configured.id))
+        let after = model.failoverStatus(of: configured.id)?.skipped ?? [:]
+        #expect(after[sshID] == nil)
+        #expect(after[httpsID] == ConnectionFailoverEngine.SkipReason.identityMismatch)
+    }
+
     @Test("重新確認主機身分(換了記下的指紋)後,被擋下的組恢復可用")
     func reconfirmingClearsBlocked() throws {
         let host = host()
         let (model, _) = makeModel(host)
+        send(.connectingStuck, to: host, in: model)  // SSH → HTTPS
         send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
-        #expect(model.failoverStatus(of: host.id)?.skipped[host.connections[0].id] == .identityMismatch)
+        #expect(model.failoverStatus(of: host.id)?.skipped[host.connections[1].id] == .identityMismatch)
         var updated = try #require(model.hosts.first { $0.id == host.id })
-        updated.hostIdentityPin = Self.otherPin
+        updated = updated.settingIdentityPin(Self.otherPin, for: host.connections[1].id)
         store.hosts = [updated]
         model.load()
         _ = model.member(for: .host(host.id))
-        #expect(model.failoverStatus(of: host.id)?.skipped[host.connections[0].id] == nil)
+        #expect(model.failoverStatus(of: host.id)?.skipped[host.connections[1].id] == nil)
     }
 
     @Test("兩組都連不上:繞回來的換路要先等(5 秒起),等待中舊連線的訊號被丟掉、不連環換路")
@@ -413,7 +469,6 @@ struct HostFailoverModelTests {
             name: "Studio", connection: .tailscaleSSH(.init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray"))))
             .addingConnection(.https(Self.address))
         host.automaticFailover = true
-        host.hostIdentityPin = Self.pin
         let (model, _) = makeModel(host)
         send(.connectingStuck, to: host, in: model)
         let note = model.overview(for: .host(host.id))?.failoverNote
@@ -426,7 +481,6 @@ struct HostFailoverModelTests {
         var host = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress("studio-a.tail1234.ts.net")!))
             .addingConnection(.https(Self.address))
         host.automaticFailover = true
-        host.hostIdentityPin = Self.pin
         let (model, _) = makeModel(host)
         send(.connectingStuck, to: host, in: model)
         let note = model.overview(for: .host(host.id))?.failoverNote

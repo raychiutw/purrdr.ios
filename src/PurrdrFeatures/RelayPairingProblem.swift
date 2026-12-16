@@ -32,6 +32,8 @@ public enum RelayPairingProblem: Equatable, Sendable {
     case hostCannotPairViaRelay
     // 其他。
     case wrongHost
+    /// 重新配對時掃到的是另一台主機(主機公鑰與這組原本釘住的不同,#1375)。
+    case differentHost
     case approvalIncomplete
     case saveFailed
     case somethingWentWrong
@@ -130,6 +132,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .qrLacksRelay: return String(localized: "This QR code doesn’t work with Relay Mode")
         case .hostCannotPairViaRelay: return String(localized: "This host can’t pair through Relay Mode yet")
         case .wrongHost: return String(localized: "This QR code doesn’t match the host")
+        case .differentHost: return String(localized: "This isn’t the same host")
         case .approvalIncomplete: return String(localized: "Approved, but the pairing didn’t finish")
         case .saveFailed: return String(localized: "Couldn’t save this host on this device")
         case .somethingWentWrong: return String(localized: "Something went wrong")
@@ -187,6 +190,10 @@ public enum RelayPairingProblem: Equatable, Sendable {
             ]
         case .wrongHost:
             return [String(localized: "Create a new QR code on the host you want to add, then scan it again.")]
+        case .differentHost:
+            return [
+                String(localized: "Create a new QR code on the host this connection belongs to, then scan it again."),
+            ]
         case .approvalIncomplete:
             return [String(localized: "Scan the QR code again to start over.")]
         case .saveFailed:

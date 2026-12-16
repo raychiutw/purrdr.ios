@@ -424,7 +424,7 @@ struct ComposerSendButton: View {
             Group {
                 if model.isSending {
                     ProgressView()
-                        .tint(OnProminentFillStyle())
+                        .tint(.white)
                 } else {
                     Image(systemName: "arrow.up")
                         .fontWeight(.semibold)
@@ -445,7 +445,7 @@ struct ComposerSendButton: View {
     private func styled(_ button: some View) -> some View {
         switch appearance {
         case .prominent, .sending:
-            button.filledProminentButtonStyle()
+            button.brandSolidButtonStyle()
         case .neutralDisabled:
             button.buttonStyle(NeutralDisabledSendButtonStyle())
         }
@@ -482,7 +482,7 @@ struct ComposerStopButton: View {
             Task { await model.stop() }
         }
         .menuStyle(.button)
-        .filledProminentButtonStyle()
+        .brandSolidButtonStyle()
         .buttonBorderShape(.circle)
         .frame(minWidth: 44, minHeight: 44)
         .accessibilityLabel(Text("Stop \(model.agentName)"))
@@ -546,6 +546,7 @@ private struct ComposerHintLabel: View {
         Label(text, systemImage: symbol)
             .font(.footnote)
             .foregroundStyle(.primary)
+            .keepsIconColor()
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -772,6 +773,7 @@ struct QueuedPromptBubbleView: View {
             HStack(spacing: 4) {
                 Label("Queued · Sends when reconnected", systemImage: "clock")
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .accessibilityIdentifier("conversation.queued.status")
                 Button(action: delete) { HitTarget("Cancel") }
                     .accessibilityIdentifier("conversation.queued.cancel")

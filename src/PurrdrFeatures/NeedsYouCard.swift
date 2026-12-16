@@ -61,6 +61,7 @@ struct NeedsYouCard: View {
                 Label("The start of this prompt is off screen. Check the terminal for the details.", systemImage: "terminal")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
             }
             if let details = prompt.details {
                 PromptDetailsView(details: details)

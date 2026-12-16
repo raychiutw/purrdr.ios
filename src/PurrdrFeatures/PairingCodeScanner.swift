@@ -147,6 +147,7 @@ struct PairingCodeScannerView: View {
             Button(fallback.buttonTitle) { dismiss() }
                 .accessibilityIdentifier(fallback.buttonIdentifier)
         }
+        .emptyStateLabels()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("scanner.denied")
     }

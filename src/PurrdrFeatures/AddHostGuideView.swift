@@ -746,6 +746,7 @@ struct AddHostGuideView: View {
                     systemImage: "lock.shield")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .accessibilityIdentifier("guide.hostServiceHint")
             }
         }

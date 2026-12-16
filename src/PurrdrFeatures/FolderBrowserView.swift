@@ -168,6 +168,7 @@ struct FolderBrowserView: View {
                         .primaryInlineButton()
                         .accessibilityIdentifier("files.retry")
                 }
+                .emptyStateLabels()
                 .accessibilityIdentifier("files.error")
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
@@ -188,6 +189,7 @@ struct FolderBrowserView: View {
                             .accessibilityIdentifier("files.outOfScope.showAllowed")
                     }
                 }
+                .emptyStateLabels()
                 .accessibilityIdentifier("files.outOfScope")
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
@@ -242,12 +244,14 @@ struct FolderBrowserView: View {
                 if model.hasMore { loadMoreSection }
                 if listing.entries.isEmpty {
                     ContentUnavailableView("This Folder Is Empty", systemImage: "folder")
+                        .emptyStateLabels()
                         .accessibilityIdentifier("files.empty")
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 } else if model.visibleEntries.isEmpty {
                     ContentUnavailableView.search(text: model.query)
+                        .emptyStateLabels()
                         .accessibilityIdentifier("files.noResults")
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
@@ -406,7 +410,7 @@ struct FolderEntryLabel: View {
             }
         } icon: {
             Image(systemName: symbol)
-                .foregroundStyle(entry.kind == .folder ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.secondary))
+                .foregroundStyle(entry.kind == .folder ? AnyShapeStyle(Color.brandSolid) : AnyShapeStyle(.secondary))
                 .accessibilityLabel(kindLabel)
         }
         .frame(minHeight: 44)

@@ -46,7 +46,7 @@ struct HostMergeModelTests {
             isSignedIn: { true })
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: icons, credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, fileManagementSettings: fileManagement, makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, fileManagementSettings: fileManagement, makeChannel: ChannelFactory().make)
         model.changeRecorder = recorder
         model.load()
         return model
@@ -74,7 +74,7 @@ struct HostMergeModelTests {
         #expect(
             model.pendingMerge
                 == PendingHostMerge(
-                    keptID: ssh.id, keptName: "Studio Mac", addedID: https.id, addedName: https.name, identity: .unverifiable))
+                    keptID: ssh.id, keptName: "Studio Mac", addedID: https.id, addedName: https.name))
     }
 
     @Test("確認加為連線方式:目前使用不變、被加的成為第二組、單獨的那筆主機刪除、同步收到刪除")
@@ -124,7 +124,7 @@ struct HostMergeModelTests {
         store.hosts = [ssh, https]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
         model.load()
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
         try model.learnHostServiceID(Self.sharedHostID, for: https.id)
@@ -141,7 +141,7 @@ struct HostMergeModelTests {
         store.hosts = hosts
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
         model.load()
         try model.learnHostServiceID(Self.sharedHostID, for: hosts[0].id)
         try model.learnHostServiceID(Self.sharedHostID, for: hosts[1].id)
@@ -222,38 +222,25 @@ struct HostMergeModelTests {
         #expect(try tokens.deviceToken(for: https.id) == nil)
     }
 
-    @Test("兩邊身分釘選不同:擋下、不加為連線方式,並白話警告;被加的主機保留成獨立主機")
-    func identityMismatchBlocks() throws {
+    @Test("兩邊身分不同也照常詢問、確認後各組帶著自己的身分(J4)")
+    func differentIdentitiesAreNotCompared() async throws {
         var pinnedSSH = ssh
-        pinnedSSH.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        let a = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        let b = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
+        pinnedSSH = pinnedSSH.settingIdentityPin(a, for: pinnedSSH.currentConnectionID)
         var pinnedHTTPS = https
-        pinnedHTTPS.hostIdentityPin = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
+        pinnedHTTPS = pinnedHTTPS.settingIdentityPin(b, for: pinnedHTTPS.currentConnectionID)
         let model = makeModel(hosts: [pinnedSSH, pinnedHTTPS])
 
         try model.learnHostServiceID(Self.sharedHostID, for: pinnedSSH.id)
         try model.learnHostServiceID(Self.sharedHostID, for: pinnedHTTPS.id)
-
-        #expect(model.pendingMerge == nil)
-        #expect(model.blockedMerge == BlockedHostMerge(keptName: "Studio Mac", addedName: https.name))
+        #expect(model.pendingMerge != nil)
         #expect(model.hosts.count == 2)
-        model.dismissBlockedMerge()
-        #expect(model.blockedMerge == nil)
-    }
 
-    @Test("兩邊身分釘選相同:通過,不需要額外確認")
-    func identityMatchAsksNormally() throws {
-        let pin = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
-        var pinnedSSH = ssh
-        pinnedSSH.hostIdentityPin = pin
-        var pinnedHTTPS = https
-        pinnedHTTPS.hostIdentityPin = pin
-        let model = makeModel(hosts: [pinnedSSH, pinnedHTTPS])
-
-        try model.learnHostServiceID(Self.sharedHostID, for: pinnedSSH.id)
-        try model.learnHostServiceID(Self.sharedHostID, for: pinnedHTTPS.id)
-
-        #expect(model.pendingMerge?.identity == .matched)
-        #expect(model.blockedMerge == nil)
+        try await model.confirmPendingMerge()
+        let merged = try #require(model.hosts.first)
+        #expect(merged.identityPin(of: merged.connections[0].id) == a)
+        #expect(merged.identityPin(of: merged.connections[1].id) == b)
     }
 
     @Test("確認加為連線方式後祕密、裝置權杖、推播配對與圖示都歸到留下的主機，不遺失")
@@ -357,7 +344,7 @@ struct HostMergeModelTests {
         store.hosts = [known]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(),
-            hostService: HostServiceAccess(
+            hostService: HostServiceAccess.ungated(
                 tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token"]), makeConnection: { _, _ in IdentifiedConnection() }),
             makeChannel: ChannelFactory().make)
         model.migratesAgentSettingsOnLoad = false

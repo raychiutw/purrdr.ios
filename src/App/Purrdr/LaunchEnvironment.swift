@@ -65,7 +65,8 @@ struct LaunchEnvironment {
     var plusAvailability: PlusAvailability
     var push: PushParts
     /// 主機清單的依賴(要推播服務,所以是工廠)。
-    var makeHosts: @MainActor (PushService) -> HostsDependencies
+    /// 流量計量由 AppAssembly 先建好交進來:憑證模組的撤銷連線也要記流量。
+    var makeHosts: @MainActor (PushService, TrafficMeter) -> HostsDependencies
     /// 啟動時是否已在 Demo 模式(#741):正式一律否(app 重新啟動回到非 Demo,不記錄);UI 測試依旗標。
     var startsInDemoMode: Bool
     var trafficStore: any TrafficStore

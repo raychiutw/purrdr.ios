@@ -1,0 +1,2 @@
+# 每行:理由<TAB>位置(job 或 job/步驟名稱)<TAB>完整 if 條件字串。不在這裡的 if 一律被 workflow-guards.rb 擋下(#1396)。
+發版 build 上傳成功才建立 GitHub Release	github-release	${{ !cancelled() && needs.deploy.result == 'success' }}

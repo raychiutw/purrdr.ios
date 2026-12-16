@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: testflight
+  group: testflight-production
   cancel-in-progress: false
 
 jobs:
@@ -94,9 +94,6 @@ jobs:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       # 只給 archive 後的 stage 掃描用(#958);沒設時掃描退回名稱樣式。
       PURRDR_STAGE_BACKEND_URL: ${{ vars.PURRDR_STAGE_BACKEND_URL }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
@@ -119,19 +116,12 @@ jobs:
       # (my-money.ios 2026-10-02 踩過;這把 key 若跟其他專案共用更快)。
       # 版本號沿用專案的 MARKETING_VERSION(每次發佈前要遞增),build 號用 GITHUB_RUN_ID。
       # -skipPackagePluginValidation:SwiftTerm 1.19 的 build-tool plugin 在命令列無法手動信任(同 ci.yml)。
-      - name: Archive 並上傳到 TestFlight
+      - name: Archive(不簽章,不帶機密)
         run: |
           set -euo pipefail
           : "${APPLE_TEAM_ID:?testflight environment 缺少變數 APPLE_TEAM_ID}"
-          : "${ASC_KEY_ID:?testflight environment 缺少 secret ASC_KEY_ID}"
-          : "${ASC_ISSUER_ID:?testflight environment 缺少 secret ASC_ISSUER_ID}"
-          : "${ASC_PRIVATE_KEY:?testflight environment 缺少 secret ASC_PRIVATE_KEY}"
 
-          key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
           archive_path="$RUNNER_TEMP/Purrdr.xcarchive"
-          trap 'rm -f "$key_path"' EXIT
-          umask 077
-          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
 
           xcodebuild archive \
             -project src/App/Purrdr.xcodeproj \
@@ -172,6 +162,25 @@ jobs:
           codesign --force --sign - --entitlements "$entitlements_dir/PurrdrWidgets.entitlements" --timestamp=none --generate-entitlement-der "$app_path"/PlugIns/PurrdrWidgets.appex
           codesign --force --sign - --entitlements "$entitlements_dir/Purrdr.entitlements" --timestamp=none --generate-entitlement-der "$app_path"
 
+      # 機密只給這一步(匯出與上傳):archive 與其他步驟的環境拿不到 App Store Connect key(#1391)。
+      - name: 匯出並上傳到 TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${APPLE_TEAM_ID:?testflight environment 缺少變數 APPLE_TEAM_ID}"
+          : "${ASC_KEY_ID:?testflight environment 缺少 secret ASC_KEY_ID}"
+          : "${ASC_ISSUER_ID:?testflight environment 缺少 secret ASC_ISSUER_ID}"
+          : "${ASC_PRIVATE_KEY:?testflight environment 缺少 secret ASC_PRIVATE_KEY}"
+
+          key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          archive_path="$RUNNER_TEMP/Purrdr.xcarchive"
+          trap 'rm -f "$key_path"' EXIT
+          umask 077
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
+
           # 不簽章的 archive 裡沒有團隊資訊：匯出設定要帶 teamID(Team ID 在 environment 變數裡)。
           export_options="$RUNNER_TEMP/ExportOptions.plist"
           cp .github/ExportOptions.plist "$export_options"
@@ -204,11 +213,11 @@ jobs:
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrWidgets.appex > "$widgets_entitlements" 2>/dev/null || true
           widgets_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$widgets_entitlements" 2>/dev/null || true)"
           echo "aps-environment=$aps time-sensitive=$time_sensitive applesignin=$apple_sign_in app-group=$app_group extension-app-group=$extension_group widgets-app-group=$widgets_group"
-          if [ "$aps" != "production" ] || [ "$time_sensitive" != "true" ] || [ "$apple_sign_in" != "Default" ]; then
+          if [ "$aps $time_sensitive $apple_sign_in" != "production true Default" ]; then
             echo "::error::匯出的 App entitlements 不對(要 aps-environment=production、time-sensitive、Sign in with Apple);檢查 App ID 的 Push Notifications、Time Sensitive Notifications、Sign in with Apple capability"
             exit 1
           fi
-          if [ "$app_group" != "group.com.raychiu.purrdr" ] || [ "$extension_group" != "group.com.raychiu.purrdr" ] || [ "$widgets_group" != "group.com.raychiu.purrdr" ]; then
+          if [ "$app_group $extension_group $widgets_group" != "group.com.raychiu.purrdr group.com.raychiu.purrdr group.com.raychiu.purrdr" ]; then
             echo "::error::App、Notification Service Extension 或小工具 Extension 的 App Group 不對(要 group.com.raychiu.purrdr);檢查 Apple Developer 的 App Group 識別碼,以及 App ID com.raychiu.purrdr、com.raychiu.purrdr.notification-service 與 com.raychiu.purrdr.widgets 的 App Groups capability(docs/launch/checklist.md 1.16–1.18)"
             exit 1
           fi

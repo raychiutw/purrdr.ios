@@ -277,6 +277,7 @@ struct DelegationDestination: View {
 
     private var unavailable: some View {
         ContentUnavailableView("Not on This Host", systemImage: "questionmark.folder")
+        .emptyStateLabels()
     }
 }
 
@@ -292,6 +293,7 @@ private struct SubagentScreenHolder: View {
             SubagentScreen(model: model)
         } else {
             ContentUnavailableView("Not on This Host", systemImage: "questionmark.folder")
+            .emptyStateLabels()
         }
     }
 }
@@ -330,20 +332,24 @@ struct SubagentScreen: View {
                 } description: {
                     Text("The subagent’s messages appear here once it starts.")
                 }
+                .emptyStateLabels()
             case .notOnHost:
                 ContentUnavailableView {
                     Label("Not on This Host", systemImage: "questionmark.folder")
                 } description: {
                     Text("This subagent’s messages aren’t on this host.")
                 }
+                .emptyStateLabels()
             case .unavailable(let reason):
                 ContentUnavailableView {
                     Label("Host Service Update Needed", systemImage: "arrow.down.circle")
                 } description: {
                     Text(reason)
                 }
+                .emptyStateLabels()
             case .ready:
                 ContentUnavailableView("No Messages Yet", systemImage: "bubble.left.and.bubble.right")
+                .emptyStateLabels()
             }
         } else {
             ScrollView {
@@ -452,12 +458,14 @@ struct WorkflowScreen: View {
                 } description: {
                     Text(reason)
                 }
+                .emptyStateLabels()
             } else if model.run == nil, model.rawContent == nil {
                 ContentUnavailableView {
                     Label("Starting", systemImage: "hourglass")
                 } description: {
                     Text("The workflow’s phases appear here once it starts.")
                 }
+                .emptyStateLabels()
             }
         }
         .task(id: scenePhase == .active) {
