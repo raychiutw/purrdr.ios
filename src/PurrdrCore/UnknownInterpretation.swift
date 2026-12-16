@@ -6,6 +6,8 @@ import Foundation
 public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     /// 提問(AskUserQuestion)的結果,`outcome` 是 `unknown`。
     case questionResult = "question_result"
+    /// 委派工具(Agent／Task／Workflow、SendMessage)的結果,`outcome` 是 `unknown`。
+    case delegationResult = "delegation_result"
 }
 
 public enum UnknownInterpretation {
@@ -14,9 +16,9 @@ public enum UnknownInterpretation {
         var found: Set<InterpretationKind> = []
         for message in messages {
             for part in message.parts {
-                if case .toolResult(_, _, _, _, let question?) = part, question.outcome == .unknown {
-                    found.insert(.questionResult)
-                }
+                guard case .toolResult(_, _, _, _, let question, let delegation) = part else { continue }
+                if question?.outcome == .unknown { found.insert(.questionResult) }
+                if delegation?.outcome == .unknown { found.insert(.delegationResult) }
             }
         }
         return found

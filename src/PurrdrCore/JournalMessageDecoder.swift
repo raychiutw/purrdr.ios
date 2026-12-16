@@ -27,7 +27,7 @@ public enum JournalMessageDecoder {
             // 截斷的結果才帶來源(truncated 與 source 同時有才算,#901)。
             let source = (object["truncated"] as? Bool == true ? object["source"] as? String : nil).flatMap { $0.isEmpty ? nil : $0 }
             return .toolResult(callID: object["callId"] as? String, text: text ?? "", isError: object["isError"] as? Bool ?? false, source: source,
-                               question: QuestionResult.decode(from: object))
+                               question: QuestionResult.decode(from: object), delegation: DelegationResult.decode(from: object))
         case "skill":
             if let name = object["name"] as? String { return .skill(name: name) }
         case "interruption":

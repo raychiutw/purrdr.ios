@@ -211,11 +211,14 @@ enum DemoTranscripts {
             <usage>subagent_tokens: 21500
             tool_uses: 6
             duration_ms: 66000</usage>
-            """),
+            """, delegation: DelegationResult(
+                outcome: .completed, agentID: subagentID, tokens: 21500, toolUses: 6, durationMs: 66000,
+                report: "The widget's timeline asks for a new entry every 15 minutes.\nEach entry calls `ForecastClient.fetchHourly()`, so a cache keyed by hour saves three of every four calls.")),
             delegate("d3m0-w-04c", "2026-11-16T08:41:20.000Z", DelegationCall(
                 kind: .workflow, callID: "toolu_demo_14", title: "forecast-audit",
                 detail: "Check the cache, then review the widget copy", isBackground: true)),
-            toolResult("d3m0-w-04d", "2026-11-16T08:41:20.200Z", id: "toolu_demo_14", text: "Workflow launched in the background.\nRun ID: \(workflowRun)\nYou will be notified when it finishes."),
+            toolResult("d3m0-w-04d", "2026-11-16T08:41:20.200Z", id: "toolu_demo_14", text: "Workflow launched in the background.\nRun ID: \(workflowRun)\nYou will be notified when it finishes.",
+                       delegation: DelegationResult(outcome: .workflowLaunched, runID: workflowRun)),
             call("d3m0-w-05", "2026-11-16T08:40:15.000Z", id: "toolu_demo_12", name: "Write",
                  input: "/Users/demo/weather-app/Sources/Forecast/ForecastCache.swift",
                  path: "/Users/demo/weather-app/Sources/Forecast/ForecastCache.swift"),
@@ -417,14 +420,16 @@ enum DemoTranscripts {
         TranscriptMessage(id: id, role: .assistant, date: at(stamp), parts: [.delegation(call)])
     }
 
-    private static func toolResult(_ id: String, _ stamp: String, id callID: String, text: String, files: [AgentFileReference] = []) -> TranscriptMessage {
-        toolResult(id, at(stamp), id: callID, text: text, files: files)
+    private static func toolResult(_ id: String, _ stamp: String, id callID: String, text: String, files: [AgentFileReference] = [],
+                                   delegation: DelegationResult? = nil) -> TranscriptMessage {
+        toolResult(id, at(stamp), id: callID, text: text, files: files, delegation: delegation)
     }
 
-    private static func toolResult(_ id: String, _ date: Date?, id callID: String, text: String, files: [AgentFileReference] = []) -> TranscriptMessage {
+    private static func toolResult(_ id: String, _ date: Date?, id callID: String, text: String, files: [AgentFileReference] = [],
+                                   delegation: DelegationResult? = nil) -> TranscriptMessage {
         TranscriptMessage(
             id: id, role: .user, date: date,
-            parts: [.toolResult(callID: callID, text: text, isError: false)] + files.map(TranscriptPart.agentFile))
+            parts: [.toolResult(callID: callID, text: text, isError: false, delegation: delegation)] + files.map(TranscriptPart.agentFile))
     }
 
     /// Write 新建檔案的結果:檔案卡片帶寫入的內容與大小。

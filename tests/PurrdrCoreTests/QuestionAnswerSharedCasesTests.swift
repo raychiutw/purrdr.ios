@@ -61,7 +61,7 @@ struct QuestionAnswerSharedCasesTests {
     @Test("認不得的 outcome 原始值當 unknown,並被唯一診斷入口認出")
     func unrecognizedOutcomeIsUnknownAndReported() throws {
         let decoded = try #require(JournalMessageDecoder.decode(try Self.message(resultFields: ["outcome": "some_future_value"])))
-        guard case .toolResult(_, _, _, _, let question?) = decoded.parts[1] else { Issue.record("沒有提問結果"); return }
+        guard case .toolResult(_, _, _, _, let question?, _) = decoded.parts[1] else { Issue.record("沒有提問結果"); return }
         #expect(question.outcome == .unknown)
         #expect(UnknownInterpretation.kinds(in: [decoded]) == [.questionResult])
     }

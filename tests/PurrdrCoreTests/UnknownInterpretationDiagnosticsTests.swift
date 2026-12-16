@@ -13,6 +13,12 @@ struct UnknownInterpretationDiagnosticsTests {
             parts: [.toolResult(callID: "c", text: text, isError: false, source: nil, question: QuestionResult(outcome: outcome))])
     }
 
+    private func delegationMessage(_ outcome: DelegationResult.Outcome) -> TranscriptMessage {
+        TranscriptMessage(
+            id: UUID().uuidString, role: .user, date: nil, isSidechain: false,
+            parts: [.toolResult(callID: "c", text: "SECRET-REPORT", isError: false, delegation: DelegationResult(outcome: outcome))])
+    }
+
     private func run(_ batches: [[TranscriptMessage]]) async -> PushTestFailureDiagnosticsTests.MemorySink {
         let sink = PushTestFailureDiagnosticsTests.MemorySink()
         let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
@@ -43,5 +49,14 @@ struct UnknownInterpretationDiagnosticsTests {
     func recordedOncePerConversation() async {
         let sink = await run([[message(.unknown)], [message(.unknown)]])
         #expect(sink.records.count == 1)
+    }
+
+    @Test("委派結果 unknown 記一筆 delegation_result,正常的值不記")
+    func unknownDelegationIsRecorded() async throws {
+        let sink = await run([[delegationMessage(.unknown), delegationMessage(.completed), delegationMessage(.resumed)]])
+        let record = try #require(sink.records.first)
+        #expect(sink.records.count == 1)
+        #expect(record.reason == "delegation_result:claude")
+        #expect(try !#require(sink.lines.first).contains("SECRET-REPORT"))
     }
 }

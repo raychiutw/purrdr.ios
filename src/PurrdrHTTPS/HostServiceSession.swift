@@ -613,7 +613,7 @@ extension HostServiceProtocol.ServerMessage {
              .claudeHooksStatusResult, .claudeHooksInstallResult, .claudeHooksRemoveResult,
              .codexPaneTitleStatusResult, .codexPaneTitleInstallResult, .codexPaneTitleRestoreResult,
              .agentRequestsSubscribeResult, .agentRequestsUnsubscribeResult, .permissionAnswerResult,
-             .questionAnswerResult, .herdrThemeReadResult,
+             .questionAnswerResult, .agentControlsResult, .herdrThemeReadResult,
              .youShouldKnowReadResult, .youShouldKnowAddKnownResult, .youShouldKnowRemoveKnownResult, .youShouldKnowKnewItResult,
              .youShouldKnowRestoreResult, .youShouldKnowDismissResult, .youShouldKnowLearnMoreResult,
              .agentIntegrationStatusResult, .agentIntegrationInstallResult, .agentIntegrationRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
@@ -735,6 +735,7 @@ extension HostServiceProtocol.ServerMessage {
         case .agentRequestsUnsubscribeResult(let message): message.requestId
         case .permissionAnswerResult(let message): message.requestId
         case .questionAnswerResult(let message): message.requestId
+        case .agentControlsResult(let message): message.requestId
         case .herdrThemeReadResult(let message): message.requestId
         case .youShouldKnowReadResult(let message): message.requestId
         case .youShouldKnowAddKnownResult(let message): message.requestId

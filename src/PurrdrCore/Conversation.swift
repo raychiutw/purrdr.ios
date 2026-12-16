@@ -356,6 +356,7 @@ public enum Conversation {
             var date: Date?
             var source: String?
             var question: QuestionResult?
+            var delegation: DelegationResult?
         }
 
         mutating func add(_ message: TranscriptMessage) {
@@ -385,18 +386,18 @@ public enum Conversation {
                     let location = append(ToolStep(id: partID, kind: .call(call)))
                     if let callID { callsByID[callID] = location } else { callsWithoutID.append(location) }
                     if let callID, let path { callPaths[callID] = path }
-                case .toolResult(let callID, let text, let isError, let source, let question):
+                case .toolResult(let callID, let text, let isError, let source, let question, let delegation):
                     resultCallID = callID
                     if let callID, let index = delegationsByCall[callID] {
-                        delegationResult(text: text, isError: isError, date: message.date, at: index)
+                        delegationResult(text: text, isError: isError, date: message.date, delegation: delegation, at: index)
                     } else {
-                        let resumed = DelegationResultText.resumedAgentID(in: text)
+                        let resumed = delegation?.outcome == .resumed ? delegation?.resumedAgentID : nil
                         let resumeFailed = resumed.map { !resume(agentID: $0) } ?? false
                         if !attach(result: text, isError: isError, source: source, question: question, to: callID) {
                             if resumed != nil {
                                 needsFullRebuildToPrepend = true
                             } else {
-                                orphans.append(OrphanResult(callID: callID, text: text, isError: isError, date: message.date, source: source, question: question))
+                                orphans.append(OrphanResult(callID: callID, text: text, isError: isError, date: message.date, source: source, question: question, delegation: delegation))
                             }
                         } else if resumeFailed {
                             needsFullRebuildToPrepend = true
@@ -540,34 +541,42 @@ public enum Conversation {
         }
 
         /// 呼叫的工具結果：背景 agent 與 workflow 的啟動結果不算結束(R-W01);前景 agent 的結果就是結束。
-        mutating func delegationResult(text: String, isError: Bool, date: Date?, at index: Int) {
+        /// 只讀主機給的 `delegation`(purrdr.host#343),不比對結果文字;沒有(舊版主機)或 `unknown` 時
+        /// 不猜:依 `isError` 結束並原樣顯示結果文字。
+        mutating func delegationResult(text: String, isError: Bool, date: Date?, delegation: DelegationResult?, at index: Int) {
+            let fallbackReport = text.trimmingCharacters(in: .whitespacesAndNewlines)
             switch items[index] {
             case .subagent(var card):
-                if !isError, let agentID = DelegationResultText.asyncAgentID(in: text) {
+                if !isError, delegation?.outcome == .asyncLaunched, let agentID = delegation?.agentID {
                     card.agentID = agentID
                     card.isBackground = true
                     delegationsByTask[agentID] = index
                 } else {
+                    let done = delegation?.outcome == .completed ? delegation : nil
                     card.status = isError ? .failed : .completed
-                    if let start = card.startedAt, let date { card.duration = max(0, date.timeIntervalSince(start)) }
-                    let usage = DelegationResultText.usage(in: text)
-                    card.tokens = usage.tokens
-                    card.toolCalls = usage.toolUses
-                    card.result = DelegationResultText.report(in: text)
-                    if let agentID = DelegationResultText.agentID(in: text) {
+                    if let start = card.startedAt, let date {
+                        card.duration = max(0, date.timeIntervalSince(start))
+                    } else if let ms = done?.durationMs {
+                        card.duration = Double(ms) / 1000
+                    }
+                    card.tokens = done?.tokens
+                    card.toolCalls = done?.toolUses
+                    card.result = done?.report ?? fallbackReport
+                    if let agentID = done?.agentID {
                         card.agentID = agentID
                         delegationsByTask[agentID] = index
                     }
                 }
                 items[index] = .subagent(card)
             case .workflow(var card):
-                if !isError, let runID = DelegationResultText.workflowRunID(in: text) {
+                if !isError, delegation?.outcome == .workflowLaunched, let runID = delegation?.runID {
                     card.runID = runID
                     delegationsByTask[runID] = index
                 } else {
+                    let done = delegation?.outcome == .completed ? delegation : nil
                     card.status = isError ? .failed : .completed
                     if let start = card.startedAt, let date { card.duration = max(0, date.timeIntervalSince(start)) }
-                    card.result = DelegationResultText.report(in: text)
+                    card.result = done?.report ?? fallbackReport
                 }
                 items[index] = .workflow(card)
             default:
@@ -638,7 +647,7 @@ public enum Conversation {
             var remaining: [OrphanResult] = []
             for orphan in orphans {
                 if let callID = orphan.callID, let index = older.delegationsByCall[callID] {
-                    older.delegationResult(text: orphan.text, isError: orphan.isError, date: orphan.date, at: index)
+                    older.delegationResult(text: orphan.text, isError: orphan.isError, date: orphan.date, delegation: orphan.delegation, at: index)
                 } else if !older.attach(result: orphan.text, isError: orphan.isError, source: orphan.source, question: orphan.question, to: orphan.callID) {
                     remaining.append(orphan)
                 }
