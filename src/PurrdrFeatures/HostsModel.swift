@@ -1346,16 +1346,29 @@ public final class HostsModel {
         if oldRelay != nil, let previousToken, !previousToken.isEmpty, !tokenIsShared {
             revocation = startRelayTokenRevocation(host: updated.id, relay: address, token: previousToken, appKey: appKey)
         }
-        // 先撤銷、後重連:撤銷連線與主連線用同一把 app 金鑰,同時連中繼會互相以 4000 取代。撤銷(有期限)結束之後才以新設定重建連線。
+        // 先撤銷、後重連:撤銷連線與主連線用同一把 app 金鑰,同時連中繼會互相以 4000 取代。
+        // 所以立刻存檔並更新 `hosts`(其他存檔不會把舊位址寫回)、關掉這台主機現有的連線,並暫停重建;撤銷(有期限)結束後才建新的主連線。
         if let revocation {
+            let id = updated.id
+            pausedConnectionHosts.insert(id)
+            didSave(updated, selectingHost: false)
             Task {
-                if await revocation.value == false { possibleOrphanDevices.insert(updated.id) }
-                didSave(updated, selectingHost: false)
+                if await revocation.value == false { possibleOrphanDevices.insert(id) }
+                pausedConnectionHosts.remove(id)
+                rebuildMembers()
             }
         } else {
             didSave(updated, selectingHost: false)
         }
     }
+
+    /// 重新配對撤銷舊權杖期間(#1375):這台主機不連線也不建新連線(撤銷連線用的是同一把 app 金鑰)。
+    private var pausedConnectionHosts: Set<UUID> = []
+
+    package func isConnectionPaused(for id: UUID) -> Bool { pausedConnectionHosts.contains(id) }
+
+    /// 這台主機目前有沒有成員(連線與 model);測試用。
+    package func hasLiveConnection(for id: UUID) -> Bool { members[.host(id)] != nil }
 
     private func startRelayTokenRevocation(host hostID: UUID, relay: RelayAddress, token: String, appKey: String) -> Task<Bool, Never>? {
         relayTokenRetirer?(hostID, relay, token, appKey) ?? retireRelayToken(host: hostID, relay: relay, token: token, appKey: appKey)
@@ -1651,7 +1664,7 @@ public final class HostsModel {
 
     /// 「已配對、不需重新確認」:能用這台主機的連線讀取狀態與用量的唯一判斷(#669)。
     private func canConnect(_ host: HostConfiguration) -> Bool {
-        state(for: host.id).isPaired && !host.needsReconfirmation
+        state(for: host.id).isPaired && !host.needsReconfirmation && !pausedConnectionHosts.contains(host.id)
     }
 
     private func sortedHosts() throws -> [HostConfiguration] {
@@ -1723,7 +1736,10 @@ public final class HostsModel {
         let wanted = listedHosts
         for host in hosts { _ = ensureState(for: host.id) }
         members = members.filter { wanted.contains($0.key) }
-        for host in wanted where members[host] == nil { members[host] = makeMember(host) }
+        for host in wanted where members[host] == nil {
+            if case .host(let id) = host, pausedConnectionHosts.contains(id) { continue }
+            members[host] = makeMember(host)
+        }
         let sources = wanted.compactMap { host in
             members[host].map { member in
                 MergedAgentListModel.Source(
