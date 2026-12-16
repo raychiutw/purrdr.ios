@@ -29,6 +29,7 @@ struct PushDevicesView: View {
                     ContentUnavailableView(
                         "No Notification Devices", systemImage: "bell.slash",
                         description: Text("No devices receive notifications yet."))
+                        .emptyStateLabels()
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .accessibilityIdentifier("account.pushDevices.empty")

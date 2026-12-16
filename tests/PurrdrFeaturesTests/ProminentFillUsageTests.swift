@@ -11,11 +11,14 @@ struct ProminentFillUsageTests {
     /// 定義 `prominentFill` 與 `.filledProminent` 系列的檔案。
     static let prominentStyleFile = "FilledProminentButtonStyle.swift"
 
+    /// 固定品牌綠的實心按鈕樣式(#1376):底是 `brandSolid`、符號白色,不是 `prominentFill`。
+    static let brandSolidFile = "BrandSolid.swift"
+
     @Test("畫面不直接以 tint 或 AccentColor 當填色")
     func screensUseProminentFill() {
         let files = SourceScan.files(.features)
         #expect(files.count > 10, "找不到 src/PurrdrFeatures 的原始碼")
-        let violations = SourceScan.find(Self.forbiddenPatterns, in: files, excluding: [Self.prominentStyleFile])
+        let violations = SourceScan.find(Self.forbiddenPatterns, in: files, excluding: [Self.prominentStyleFile, Self.brandSolidFile])
         #expect(violations.isEmpty, "改用 .prominentFill／.onProminentFill／.filledProminent:\n\(SourceScan.report(violations))")
     }
 }

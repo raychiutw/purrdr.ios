@@ -32,6 +32,7 @@ struct SelectTextView: View {
             ContentUnavailableView {
                 ErrorLabel(error.text, area: "TerminalSelectText", error: error.descriptor)
             }
+            .emptyStateLabels()
         } else {
             ProgressView()
         }

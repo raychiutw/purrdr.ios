@@ -49,6 +49,7 @@ struct TabUnavailableView: View {
 
     var body: some View {
         ContentUnavailableView(title, systemImage: systemImage, description: Text(message))
+            .emptyStateLabels()
             .accessibilityIdentifier(identifier)
     }
 }
@@ -150,6 +151,7 @@ private struct FileManagementGateView<Available: View>: View {
                         message: HostServiceUpdateHint.manageFilesCommand,
                         commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "files.update")
                 }
+                .emptyStateLabels()
                 .accessibilityIdentifier("files.unsupported")
                 .topBarPage(unavailableContent())
             case .switchedOff:
@@ -163,6 +165,7 @@ private struct FileManagementGateView<Available: View>: View {
                         .primaryInlineButton()
                         .accessibilityIdentifier("files.switchedOff.enable")
                 }
+                .emptyStateLabels()
                 .topBarPage(unavailableContent())
             case .offline:
                 TabUnavailableView(

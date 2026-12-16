@@ -325,6 +325,7 @@ struct SettingsTab: View {
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
                     description: Text("This link isn’t a Purrdr host, or it was made by a newer version of Purrdr."))
+                    .emptyStateLabels()
                     .accessibilityIdentifier("hosts.importFailed")
             }
         }
@@ -533,6 +534,7 @@ private struct SettingsRootView: View {
                 .primaryInlineButton()
                 .accessibilityIdentifier("settings.addHost")
         }
+        .emptyStateLabels()
         .accessibilityIdentifier("hosts.noHost")
         .listRowBackground(Color.clear)
     }
@@ -698,6 +700,7 @@ struct SettingsPageUnavailable: View {
         ContentUnavailableView(
             "This Page Isn’t Available", systemImage: "questionmark.folder",
             description: Text("The host may have been removed. Go back to continue."))
+            .emptyStateLabels()
             .accessibilityIdentifier("settings.pageUnavailable")
     }
 }

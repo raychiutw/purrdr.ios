@@ -81,6 +81,7 @@ struct SpacesLayoutContent: View {
                 systemImage: "rectangle.split.3x1",
                 description: Text("Couldn’t read this host’s layout.")
             )
+            .emptyStateLabels()
         }
     }
 

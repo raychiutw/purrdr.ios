@@ -57,6 +57,7 @@ struct WindowDetailContent: View {
                 .environment(\.usageHost, route.host)
         } else {
             ContentUnavailableView("Select a Chat", systemImage: "bubble.left.and.bubble.right")
+                .emptyStateLabels()
                 .accessibilityIdentifier("detail.empty")
         }
     }
@@ -88,6 +89,7 @@ public struct PaneWindowView: View {
                     systemImage: "desktopcomputer",
                     description: Text("This window’s host was removed from this device.")
                 )
+                .emptyStateLabels()
                 .navigationTitle(window.title)
                 .hidesCollapsedTitle()
             }

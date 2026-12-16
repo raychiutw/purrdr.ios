@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 清單裡的一般動作列(#638、spec #634):文字用主要標籤色、圖示用次要色。
+/// 清單裡的一般動作列(#638、spec #634):文字用主要標籤色、圖示用固定品牌綠 `brandSolid`(#1376)。
 ///
 /// SwiftUI 的 List 會把 Button 整個染成 app 主色,一頁動作列就整片綠。HIG 要求主色節制使用,
 /// 所以主色只留給主要動作(`filledProminentButtonStyle`)、連結、勾選／選取與狀態圖示;
@@ -11,7 +11,7 @@ struct ListActionLabelStyle: LabelStyle {
         Label {
             configuration.title.foregroundStyle(.primary)
         } icon: {
-            configuration.icon.foregroundStyle(.secondary)
+            configuration.icon.foregroundStyle(Color.brandSolid)
         }
     }
 }

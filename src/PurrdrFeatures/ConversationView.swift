@@ -439,6 +439,7 @@ public struct ConversationView: View {
                     Text("Waiting for the agent to get ready. Its messages appear here soon.")
                 }
             }
+            .emptyStateLabels()
         case .missingSession:
             ContentUnavailableView {
                 Label("Can’t Identify This Chat", systemImage: "questionmark.bubble")
@@ -462,6 +463,7 @@ public struct ConversationView: View {
                     Text("This chat can’t be shown yet. Update this agent’s herdr integration on the host, then open the chat again.")
                 }
             }
+            .emptyStateLabels()
         case .needsIntegration:
             // Agent 整合還沒裝好(#828):inline 卡片說明、提供安裝,取代空等。同意畫面接在卡片上。
             AgentIntegrationCard(
@@ -480,12 +482,14 @@ public struct ConversationView: View {
             } description: {
                 Text("This agent’s chat can’t be shown yet. Use the terminal to see it.")
             }
+            .emptyStateLabels()
         case .agentNotStarted:
             ContentUnavailableView {
                 Label("Agent Didn’t Start", systemImage: "exclamationmark.bubble")
             } description: {
                 Text("No agent is running in this pane. Use the terminal to see what happened.")
             }
+            .emptyStateLabels()
             .accessibilityIdentifier("conversation.agentNotStarted")
         case .agentGone:
             ContentUnavailableView {
@@ -493,12 +497,14 @@ public struct ConversationView: View {
             } description: {
                 Text("This pane no longer has an agent running.")
             }
+            .emptyStateLabels()
         case .newConversation:
             ContentUnavailableView {
                 Label("New Conversation", systemImage: "bubble.left.and.bubble.right")
             } description: {
                 Text("Its messages appear here after you send the first message.")
             }
+            .emptyStateLabels()
             .accessibilityIdentifier("conversation.new")
         case .ready:
             ContentUnavailableView {
@@ -506,6 +512,7 @@ public struct ConversationView: View {
             } description: {
                 Text(model.agentStatus == .working ? "The agent is working. Its reply will appear here." : "Messages in this chat appear here.")
             }
+            .emptyStateLabels()
         }
     }
 
@@ -968,6 +975,7 @@ struct ToolStepView: View {
                 Label("Thinking", systemImage: "brain")
                     .font(.subheadline)
                     .foregroundStyle(Color.primary)
+                    .keepsIconColor()
             }
         case .call(let call):
             if let lines = QuestionTranscriptLines.lines(for: call) {

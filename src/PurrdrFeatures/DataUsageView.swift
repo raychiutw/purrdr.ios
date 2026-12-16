@@ -50,6 +50,7 @@ public struct DataUsageView: View {
                     ContentUnavailableView(
                         "No Traffic Yet", systemImage: "chart.bar",
                         description: Text("Once Purrdr talks to your hosts, the data it sends and receives shows up here."))
+                        .emptyStateLabels()
                         .accessibilityIdentifier("dataUsage.empty")
                         .plainRow()
                 } footer: {

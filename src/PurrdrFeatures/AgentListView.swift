@@ -207,6 +207,7 @@ public struct AgentListView: View {
                         .accessibilityIdentifier("agentList.addHost")
                 }
             }
+            .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.noHosts")
         case .offline:
@@ -220,6 +221,7 @@ public struct AgentListView: View {
                     .primaryInlineButton()
                     .accessibilityIdentifier("agentList.retry")
             }
+            .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.offline")
         case .failed(let message):
@@ -232,6 +234,7 @@ public struct AgentListView: View {
                     .primaryInlineButton()
                     .accessibilityIdentifier("agentList.retry")
             }
+            .emptyStateLabels()
             .reportsErrorDisplay(
                 fingerprint: message.hashValue, descriptor: model.allFailedDescriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
                 area: "AgentList")
@@ -241,6 +244,7 @@ public struct AgentListView: View {
                 systemImage: "bubble.left.and.text.bubble.right",
                 description: Text("Agents you start in herdr on your hosts appear here.")
             )
+            .emptyStateLabels()
         case .list:
             list
         }
@@ -275,6 +279,7 @@ public struct AgentListView: View {
                 Label("No internet connection. Showing agents from your last connection.", systemImage: "wifi.slash")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .accessibilityIdentifier("agentList.offlineBanner")
             }
         }
@@ -327,6 +332,7 @@ public struct AgentListView: View {
         .overlay {
             if searchHasNoMatch(sections) {
                 ContentUnavailableView.search(text: model.query)
+                    .emptyStateLabels()
                     .accessibilityIdentifier("agentList.noMatches")
             }
         }
@@ -366,6 +372,7 @@ public struct AgentListView: View {
                 ContentUnavailableView(
                     "No Agents", systemImage: "bubble.left.and.bubble.right",
                     description: Text("No agents on \(filtered.name)."))
+                    .emptyStateLabels()
                     .accessibilityIdentifier("agentList.filterEmpty")
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -379,6 +386,7 @@ public struct AgentListView: View {
                     Label(failure.text, systemImage: "wifi.exclamationmark")
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
+                        .keepsIconColor()
                         .accessibilityIdentifier("agentList.error.\(failure.host.storedValue)")
                         .reportsErrorDisplay(
                             fingerprint: failure.text.hashValue, descriptor: failure.descriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
