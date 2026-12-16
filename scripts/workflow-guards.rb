@@ -9,7 +9,7 @@
 #      run 內 set 指令的參數若有 + 開頭的選項或單獨的 `-` 也禁止(解析參數,不看前面有什麼選項),以 `; true`／`&& :` 收尾也禁止;
 #      檔內含多份 YAML 文件直接失敗;任何步驟的 with 存在時必須是 mapping(運算式字串會讓 ref 看不見,#1393);步驟層 shell 與任何層級的 defaults.run.shell 只能是字面 `bash`(#1393,其他值可能關掉 errexit)。
 #   3. 機密:`secrets` 這個字(點號、bracket、key、run 內文都算)只能出現在步驟層 env 的值,而且值必須剛好是 ${{ secrets.NAME }},
-#      該步驟的 run 還要真的用到 $NAME;機密衍生變數(env 宣告的 NAME)只能在宣告它的那一步 run 用,任何步驟都不得把它寫進 $GITHUB_ENV／$GITHUB_OUTPUT(#1393)。
+#      該步驟的 run 還要真的用到 $NAME;機密衍生變數(env 宣告的 NAME)只能在宣告它的那一步 run 用,env 帶機密的步驟 run 內不得出現 GITHUB_ENV／GITHUB_OUTPUT／GITHUB_STEP_SUMMARY／GITHUB_STATE 這幾個字(結構式,不看那一行,#1393)。
 #   4. concurrency:最上層 group 等於指定值、cancel-in-progress 是布林 false;job 層不得另設。
 require "yaml"
 
@@ -153,16 +153,16 @@ jobs.each do |jname, job|
       err.("#{label} 的 run 不可以用 ; true／&& : 收尾吞掉失敗:#{s}") if s =~ /(;|&&)\s*(true|:)\s*$/
     end
 
-    # 3a. 機密只能在宣告它的那一步用;3b. 任何步驟都不得把機密或衍生變數寫進 $GITHUB_ENV／$GITHUB_OUTPUT(會流到其他步驟)
+    # 3a. 機密只能在宣告它的那一步用
     declared_here = step["env"].is_a?(Hash) ? step["env"].keys.map(&:to_s) : []
     secret_names.each do |n|
       next unless run =~ /\$\{?#{Regexp.escape(n)}\b/
       err.("#{label} 的 run 用了機密衍生變數 #{n},但這一步的 env 沒有宣告它") unless declared_here.include?(n)
     end
-    run.each_line do |l|
-      next unless l =~ /GITHUB_(ENV|OUTPUT)\b/
-      leaked = secret_names.find { |n| l =~ /\$\{?#{Regexp.escape(n)}\b/ } || (l =~ /\bsecrets\b/ && "secrets")
-      err.("#{label} 的 run 不可以把機密(#{leaked})寫進 GITHUB_ENV／GITHUB_OUTPUT:#{l.strip}") if leaked
+    # 3b. 結構式:env 帶任何機密的步驟,run 內不得出現這些檔案變數名(不論怎麼寫,heredoc 跨行也一樣)
+    has_secret_env = step["env"].is_a?(Hash) && step["env"].values.any? { |v| v.to_s =~ /\bsecrets\b/ }
+    if has_secret_env && (m = run.match(/GITHUB_(ENV|OUTPUT|STEP_SUMMARY|STATE)\b/))
+      err.("#{label} 的 env 帶有機密,run 內不可以出現 #{m[0]}(會把機密流到其他步驟或日誌)")
     end
 
     # 3. 步驟層 env 的機密必須是單純的 ${{ secrets.NAME }},且 run 要用到

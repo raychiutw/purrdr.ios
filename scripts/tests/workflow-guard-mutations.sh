@@ -154,6 +154,19 @@ permissions:/'
           echo "KEY=$ASC_KEY_ID" >> "$GITHUB_ENV"'
   mutate_guard "宣告機密的那一步把它寫進 GITHUB_OUTPUT" '/: "\${ASC_KEY_ID:?/a\
           echo "key=${ASC_KEY_ID}" >> "$GITHUB_OUTPUT"'
+  # 結構式:env 帶機密的步驟,run 內不得出現這幾個字(heredoc、變數拼接、換行都一樣),不看那一行有沒有機密。
+  mutate_guard "heredoc 把機密寫進 GITHUB_ENV(跨行)" '/: "\${ASC_KEY_ID:?/a\
+          cat >> "$GITHUB_ENV" <<EOF\
+          KEY=$ASC_KEY_ID\
+          EOF'
+  mutate_guard "heredoc 寫進 GITHUB_OUTPUT" '/: "\${ASC_KEY_ID:?/a\
+          cat >> "$GITHUB_OUTPUT" <<EOF\
+          key=$ASC_KEY_ID\
+          EOF'
+  mutate_guard "機密步驟提到 GITHUB_STEP_SUMMARY" '/: "\${ASC_KEY_ID:?/a\
+          echo hi >> "$GITHUB_STEP_SUMMARY"'
+  mutate_guard "機密步驟提到 GITHUB_STATE" '/: "\${ASC_KEY_ID:?/a\
+          echo hi >> "$GITHUB_STATE"'
   mutate_guard "把機密衍生變數寫進 GITHUB_ENV(未宣告的步驟)" 's/run: xcodebuild -version/run: echo "K=$ASC_PRIVATE_KEY" >> "$GITHUB_ENV"/'
 
   # 4. concurrency
