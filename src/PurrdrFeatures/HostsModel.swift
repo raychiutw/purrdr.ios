@@ -1338,10 +1338,27 @@ public final class HostsModel {
         // 覆寫掉的舊裝置權杖:配對完成後經**新的**中繼連線(新位址、新 app 金鑰)以舊權杖送 `device.revoke_self`,不等待,
         // 不然主機上孤兒裝置會累積(換服務後舊房間已不在,不能走舊連線)。裝置權杖由主機服務驗證,與房間、app 金鑰無關。
         // 失敗或連不上就記進可能孤兒裝置(已配對裝置頁的提示)。不經 HTTPS／SSH。
-        if oldRelay != nil, let previousToken, !previousToken.isEmpty {
-            discardUnwantedRelayToken(host: updated.id, relay: address, token: previousToken, appKey: appKey)
+        // 舊版「改用中繼」(#1331)曾把其他連線的權杖複製過來:相同就不撤銷(會把那些連線一起登出),只換掉這組自己的。
+        let tokenIsShared = previousToken.map { old in
+            current.connections.contains { $0.id != connectionID && ((try? access.tokens.deviceToken(for: updated.id, connection: $0.id)) ?? nil) == old }
+        } ?? false
+        var revocation: Task<Bool, Never>?
+        if oldRelay != nil, let previousToken, !previousToken.isEmpty, !tokenIsShared {
+            revocation = startRelayTokenRevocation(host: updated.id, relay: address, token: previousToken, appKey: appKey)
         }
-        didSave(updated, selectingHost: false)
+        // 先撤銷、後重連:撤銷連線與主連線用同一把 app 金鑰,同時連中繼會互相以 4000 取代。撤銷(有期限)結束之後才以新設定重建連線。
+        if let revocation {
+            Task {
+                if await revocation.value == false { possibleOrphanDevices.insert(updated.id) }
+                didSave(updated, selectingHost: false)
+            }
+        } else {
+            didSave(updated, selectingHost: false)
+        }
+    }
+
+    private func startRelayTokenRevocation(host hostID: UUID, relay: RelayAddress, token: String, appKey: String) -> Task<Bool, Never>? {
+        relayTokenRetirer?(hostID, relay, token, appKey) ?? retireRelayToken(host: hostID, relay: relay, token: token, appKey: appKey)
     }
 
     /// 經指定的中繼連線不等待地撤銷一把不要的裝置權杖;失敗記進可能孤兒裝置。
@@ -1355,7 +1372,7 @@ public final class HostsModel {
     package var relayTokenRetirer: (@MainActor (UUID, RelayAddress, String, String) -> Task<Bool, Never>?)?
 
     /// 舊權杖的撤銷期限:卡住也不能一直佔著連線。
-    static let relayRetirementDeadline: Duration = .seconds(30)
+    static let relayRetirementDeadline: Duration = .seconds(10)
 
     /// 以給定的中繼位址與 app 金鑰(固定帶入,不讀 Keychain)、用要撤銷的那把權杖送 `device.revoke_self`。沒有中繼執行設定(UI 測試)時不做。
     private func retireRelayToken(host: UUID, relay: RelayAddress, token: String, appKey: String) -> Task<Bool, Never>? {

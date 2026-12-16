@@ -180,4 +180,55 @@ struct RelayPairingIntoExistingHostTests {
         for _ in 0..<50 { await Task.yield() }
         #expect(model.possibleOrphanDevices.isEmpty)
     }
+
+    @Test("舊版「改用中繼」複製過權杖(#1331):舊權杖與其他連線方式的相同就不撤銷(免得把它們一起登出),也不標孤兒;中繼那組的權杖照樣換新")
+    func sharedTokenIsNotRevoked() async throws {
+        let model = makeModel(hosts: [https])
+        try tokens.setDeviceToken("shared-token", for: https)
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "shared-token", appKey: "old-key")
+        let afterFirst = try #require(model.hosts.first)
+        let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
+        var calls = 0
+        model.relayTokenRetirer = { _, _, _, _ in
+            calls += 1
+            return Task { false }
+        }
+
+        try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+
+        #expect(calls == 0)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(model.possibleOrphanDevices.isEmpty)
+        #expect(try tokens.deviceToken(for: https.id, connection: relayID) == "new-token")
+        #expect(try tokens.deviceToken(for: https) == "shared-token")
+    }
+
+    @Test("先撤銷、後重連(#1375):舊權杖的撤銷連線結束之前不重建主連線(同一把 app 金鑰同時連會被中繼以 4000 互踢);結束後才以新設定重建")
+    func reconnectWaitsForTheRevocation() async throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        let afterFirst = try #require(model.hosts.first)
+        let newService = try #require(
+            RelayAddress(
+                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
+                relayURL: "https://purrdr-relay.other.workers.dev"))
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        model.relayTokenRetirer = { _, _, _, _ in
+            Task {
+                for await _ in gate { break }
+                return true
+            }
+        }
+
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(model.hosts.first == afterFirst)
+        #expect(try tokens.deviceToken(for: https.id, connection: afterFirst.connections.first { $0.connection.method == .relay }!.id) == "new-token")
+
+        release.yield(())
+        for _ in 0..<500 where model.hosts.first == afterFirst { await Task.yield() }
+        #expect(model.hosts.first != afterFirst)
+        #expect(model.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
+    }
 }

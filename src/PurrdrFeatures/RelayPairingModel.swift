@@ -231,6 +231,10 @@ public final class RelayPairingModel {
             try saveHost(host, token, appKey)
             savedHost = savedHostResolver?(host) ?? host
             phase = .approved
+        } catch RelayHostSupportError.differentHost {
+            // 存檔時才發現不是同一台主機:不是存檔失敗;剛拿到的權杖撤銷後丟棄。
+            unwantedTokenDiscarder?(address, token, appKey)
+            phase = .problem(.differentHost)
         } catch {
             phase = .problem(.saveFailed)
         }

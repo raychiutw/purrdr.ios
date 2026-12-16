@@ -189,6 +189,23 @@ struct RelayPairingModelTests {
         #expect(discarded.first?.address.hostPublicKey == String(repeating: "ab", count: 32))
     }
 
+    @Test("存檔時才發現不是同一台主機(#1375):說明是不同主機而不是存檔失敗,剛拿到的權杖同樣撤銷後丟棄")
+    func differentHostAtSaveIsNotASaveFailure() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "fresh-token", appKey: Self.appKey)]
+        let saved = Saved()
+        saved.error = RelayHostSupportError.differentHost
+        let model = Self.model(pairing, saved: saved)
+        var discarded: [String] = []
+        model.unwantedTokenDiscarder = { _, token, _ in discarded.append(token) }
+
+        await model.run(try Self.invitation())
+
+        #expect(model.phase == .problem(.differentHost))
+        #expect(discarded == ["fresh-token"])
+        #expect(model.savedHost == nil)
+    }
+
     @Test("存好的主機可以換成實際的那台(併進既有主機時用既有的 id 與名稱)")
     func savedHostResolverReplacesTheTemporaryHost() async throws {
         let pairing = FakeRelayPairing()
