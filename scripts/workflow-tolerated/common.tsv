@@ -1,0 +1,5 @@
+# beta 與正式 workflow 共用的允許項(每行「理由<TAB>完整那一行」);兩邊各自獨有的在 beta.tsv、production.tsv。
+只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	aps="$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$entitlements" 2>/dev/null || true)"
+只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	time_sensitive="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.usernotifications.time-sensitive' "$entitlements" 2>/dev/null || true)"
+只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	apple_sign_in="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.applesignin:0' "$entitlements" 2>/dev/null || true)"
+只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	app_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$entitlements" 2>/dev/null || true)"

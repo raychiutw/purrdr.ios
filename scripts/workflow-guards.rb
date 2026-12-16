@@ -1,6 +1,6 @@
 #!/usr/bin/env ruby
-# 發版 workflow 的四條結構式不變式(#1391);由 check-beta-workflow.sh、check-production-workflow.sh 呼叫。
-# 用法:ruby scripts/workflow-guards.rb <workflow> --group <concurrency group> [--tolerated <tsv>] [--tolerate-step <完整步驟名稱>]... [--allowed-if <tsv>]
+# 發版 workflow 的結構式不變式(#1391);由 check-beta-workflow.sh、check-production-workflow.sh 呼叫。
+# 用法:ruby scripts/workflow-guards.rb <workflow> --group <concurrency group> [--tolerated <tsv>]... [--tolerate-step <完整步驟名稱>]... [--allowed-if <tsv>]...
 #       ruby scripts/workflow-guards.rb <workflow> --print-commands
 #       ruby scripts/workflow-guards.rb <workflow> --print-commands-json
 #
@@ -12,29 +12,29 @@
 #      檔內含多份 YAML 文件直接失敗;任何步驟的 with 存在時必須是 mapping(運算式字串會讓 ref 看不見,#1393);步驟層 shell 與任何層級的 defaults.run.shell 只能是字面 `bash`(#1393,其他值可能關掉 errexit)。
 #   3. 機密:`secrets` 這個字(點號、bracket、key、run 內文都算)只能出現在步驟層 env 的值,而且值必須剛好是 ${{ secrets.NAME }},
 #      該步驟的 run 還要真的用到 $NAME;機密衍生變數(env 宣告的 NAME)只能在宣告它的那一步 run 用,env 帶機密的步驟 run 內不得出現 GITHUB_ENV／GITHUB_OUTPUT／GITHUB_STEP_SUMMARY／GITHUB_STATE 這幾個字(結構式,不看那一行,#1393)。
-#   5. 條件式(#1396):任何步驟與 job 的 `if` 只有 --allowed-if 檔逐條列出(位置＋完整條件字串＋理由)才放行,
+#   4. 條件式(#1396):任何步驟與 job 的 `if` 只有 --allowed-if 檔逐條列出(位置＋完整條件字串＋理由)才放行,
 #      其餘(`if: false`、`${{ false }}`、job 層 if、允許清單步驟改了條件)一律擋;列入的條件字串要完全相同。
-#   6. 必要指令:`--print-commands` 印出每個 run 步驟「實際會執行的指令」(去掉 shell 註解,含行尾;
+#   5. 必要指令:`--print-commands` 印出每個 run 步驟「實際會執行的指令」(去掉 shell 註解,含行尾;
 #      單雙引號內的 `#`、`$#`、`${#x}`、`\#` 不算註解),各 check 腳本的必要項檢查只讀它,行尾註解不算數。
 #      `--print-commands-json` 輸出同一份資料的結構:{"jobs":{"<job id>":[{"index","name","if","commands"}…]}}
 #      (index 是步驟序號;name、if、沒有 run 的 commands 是 null),由語法樹直接產生、不插任何字串標記,
 #      需要「哪一步是哪個指令」的呼叫端讀它(#1396);`--print-commands` 由同一份結構串接而來。
-#   4. concurrency:最上層 group 等於指定值、cancel-in-progress 是布林 false;job 層不得另設。
+#   6. concurrency:最上層 group 等於指定值、cancel-in-progress 是布林 false;job 層不得另設。
 require "yaml"
 
 path = ARGV.shift or abort "用法:workflow-guards.rb <workflow> --group G [--tolerated tsv] [--tolerate-step 名稱]..."
 group = nil
-tolerated_file = nil
+tolerated_files = []
 tolerated_steps = []
-allowed_if_file = nil
+allowed_if_files = []
 print_commands = false
 print_json = false
 until ARGV.empty?
   case (opt = ARGV.shift)
   when "--group" then group = ARGV.shift
-  when "--tolerated" then tolerated_file = ARGV.shift
+  when "--tolerated" then tolerated_files << ARGV.shift
   when "--tolerate-step" then tolerated_steps << ARGV.shift
-  when "--allowed-if" then allowed_if_file = ARGV.shift
+  when "--allowed-if" then allowed_if_files << ARGV.shift
   when "--print-commands" then print_commands = true
   when "--print-commands-json" then print_json = true
   else abort "不認得的參數 #{opt}"
@@ -81,7 +81,7 @@ effective_commands = lambda do |run|
 end
 
 tolerated = {}
-if tolerated_file
+tolerated_files.each do |tolerated_file|
   File.readlines(tolerated_file, chomp: true).each do |l|
     next if l.strip.empty? || l.start_with?("#")
     reason, line = l.split("\t", 2)
@@ -135,9 +135,9 @@ walk = lambda do |node, where, &blk|
   end
 end
 
-# ---- 5. 條件式:允許清單每行「理由<TAB>位置<TAB>完整條件」,位置是 job 名稱或「job 名稱/步驟名稱」
+# ---- 4. 條件式:允許清單每行「理由<TAB>位置<TAB>完整條件」,位置是 job 名稱或「job 名稱/步驟名稱」
 allowed_if = {}
-if allowed_if_file
+allowed_if_files.each do |allowed_if_file|
   File.readlines(allowed_if_file, chomp: true).each do |l|
     next if l.strip.empty? || l.start_with?("#")
     reason, where, cond = l.split("\t", 3)
@@ -149,11 +149,11 @@ check_if = lambda do |node, where|
   next unless node.key?("if")
   cond = node["if"]
   unless cond.is_a?(String) && allowed_if.key?([where, cond.strip])
-    err.("#{where} 的 if 不在允許清單(位置、完整條件都要一致;#{allowed_if_file || "沒有給 --allowed-if"}):#{cond.inspect}")
+    err.("#{where} 的 if 不在允許清單(位置、完整條件都要一致;#{allowed_if_files.empty? ? "沒有給 --allowed-if" : allowed_if_files.join("、")}):#{cond.inspect}")
   end
 end
 
-# ---- 4. concurrency
+# ---- 6. concurrency
 c = doc["concurrency"]
 if !c.is_a?(Hash) then err.("最上層沒有 concurrency")
 else

@@ -1,7 +1,3 @@
-只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	aps="$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$entitlements" 2>/dev/null || true)"
-只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	time_sensitive="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.usernotifications.time-sensitive' "$entitlements" 2>/dev/null || true)"
-只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	apple_sign_in="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.applesignin:0' "$entitlements" 2>/dev/null || true)"
-只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	app_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$entitlements" 2>/dev/null || true)"
 只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrNotificationService.appex > "$extension_entitlements" 2>/dev/null || true
 只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	extension_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$extension_entitlements" 2>/dev/null || true)"
 只是讀 entitlements:讀不到得到空字串,後面逐項比對期望值,空值一律失敗,不是吞錯	codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrWidgets.appex > "$widgets_entitlements" 2>/dev/null || true

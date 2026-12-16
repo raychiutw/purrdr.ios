@@ -66,12 +66,12 @@ need "重跑時取回先前的 archive" 'actions/download-artifact@'
 need "有沿用 archive 時略過編譯" "steps\\.reuse\\.outputs\\.reused != 'true'"
 need "保存 archive 供重跑" 'PurrdrBeta-archive-\$\{\{ github\.run_id \}\}'
 
-# 發版守門四條不變式(#1391):鎖 commit、不容錯、機密只在步驟 env、concurrency 分開。
+# 發版守門結構式不變式(#1391):鎖 commit、不容錯、機密只在步驟 env、concurrency 分開。
 # 以 YAML 語法樹判斷(scripts/workflow-guards.rb,不靠縮排或 pattern 黑名單)。
-# if 允許清單(每行附理由):scripts/workflow-tolerated/beta-if.tsv;不在清單的步驟與 job 條件(含 if: false)一律擋(#1396)。
-# 容錯允許清單(每行附理由):scripts/workflow-tolerated/beta.tsv(`|| true` 只在讀 entitlements 的行)。
+# if 允許清單(每行附理由):scripts/workflow-tolerated/common-if.tsv(兩邊共用)加 beta-if.tsv(獨有);不在清單的步驟與 job 條件(含 if: false)一律擋(#1396)。
+# 容錯允許清單(每行附理由):scripts/workflow-tolerated/common.tsv(兩邊共用)加 beta.tsv(獨有)(`|| true` 只在讀 entitlements 的行)。
 # continue-on-error 只放行這三個步驟(完整名稱):重跑沿用 archive 只是省編譯時間,失敗就當作沒有、照常重新 archive。
-if ! ruby scripts/workflow-guards.rb "$file" --group testflight-beta --tolerated scripts/workflow-tolerated/beta.tsv --allowed-if scripts/workflow-tolerated/beta-if.tsv \
+if ! ruby scripts/workflow-guards.rb "$file" --group testflight-beta --tolerated scripts/workflow-tolerated/common.tsv --tolerated scripts/workflow-tolerated/beta.tsv --allowed-if scripts/workflow-tolerated/common-if.tsv --allowed-if scripts/workflow-tolerated/beta-if.tsv \
   --tolerate-step "取回先前的 archive(重跑時)" --tolerate-step "保存 archive(重跑時可略過編譯)" --tolerate-step "上傳 archive"; then
   fail=1
 fi

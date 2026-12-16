@@ -61,8 +61,8 @@ mutate "正式 workflow 改用 Beta 設定" 's/-configuration Release/-configura
 mutate "正式 workflow 的 TestFlight 等待改指向 Beta bundle id" 's/--bundle-id com\.raychiu\.purrdr /--bundle-id com.raychiu.purrdr.beta /'
 
 
-# 發版守門四條不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
-guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-production --tolerated scripts/workflow-tolerated/production.tsv --allowed-if scripts/workflow-tolerated/production-if.tsv; }
+# 發版守門結構式不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-production --tolerated "${COMMON_TSV:-scripts/workflow-tolerated/common.tsv}" --tolerated scripts/workflow-tolerated/production.tsv --allowed-if "${COMMON_IF:-scripts/workflow-tolerated/common-if.tsv}" --allowed-if scripts/workflow-tolerated/production-if.tsv; }
 . scripts/tests/workflow-guard-mutations.sh
 workflow_guard_mutations
 mutate "正式 build 與 beta 共用 group" 's/^  group: testflight-production/  group: testflight/'

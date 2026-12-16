@@ -1,8 +1,4 @@
 # 每行:理由<TAB>位置(job 或 job/步驟名稱)<TAB>完整 if 條件字串。不在這裡的 if 一律被 workflow-guards.rb 擋下(#1396)。
-deploy 只在 master 且前置 job 成功(或測試被略過)時執行	deploy	${{ !cancelled() && github.ref == 'refs/heads/master' && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
-CI 已通過就略過 ci.yml 的測試 job	test	needs.check.outputs.tested != 'true'
-不論前面成敗都要整理 dSYM(閃退符號化用)	deploy/壓縮 dSYM	always()
-有找到 dSYM 才上傳,不論前面成敗	deploy/上傳 dSYM	always() && steps.dsym.outputs.found == 'true'
 重跑沿用 archive:只有重跑才取回	deploy/取回先前的 archive(重跑時)	github.run_attempt != '1'
 重跑沿用 archive:取回成功才解開	deploy/解開先前的 archive	steps.restore.outcome == 'success'
 有沿用 archive 就略過編譯	deploy/Archive	steps.reuse.outputs.reused != 'true'

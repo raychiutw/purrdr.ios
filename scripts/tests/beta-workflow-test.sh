@@ -78,8 +78,8 @@ expect_fail "舊的 testflight.yml 已移除" test -e .github/workflows/testflig
 expect_fail "正式 workflow 不是 beta workflow" check .github/workflows/testflight-production.yml
 
 
-# 發版守門四條不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
-guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-beta --tolerated scripts/workflow-tolerated/beta.tsv --allowed-if scripts/workflow-tolerated/beta-if.tsv \
+# 發版守門結構式不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-beta --tolerated "${COMMON_TSV:-scripts/workflow-tolerated/common.tsv}" --tolerated scripts/workflow-tolerated/beta.tsv --allowed-if "${COMMON_IF:-scripts/workflow-tolerated/common-if.tsv}" --allowed-if scripts/workflow-tolerated/beta-if.tsv \
   --tolerate-step "取回先前的 archive(重跑時)" --tolerate-step "保存 archive(重跑時可略過編譯)" --tolerate-step "上傳 archive"; }
 . scripts/tests/workflow-guard-mutations.sh
 workflow_guard_mutations
