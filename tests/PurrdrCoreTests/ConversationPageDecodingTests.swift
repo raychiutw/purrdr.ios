@@ -96,13 +96,4 @@ struct ConversationPageDecodingTests {
         #expect(ConversationPageDecoding.progress(applying: Page(reset: false, messages: []), to: previous) == previous)
         #expect(ConversationPageDecoding.progress(applying: Page(reset: true, messages: []), to: previous).isEmpty)
     }
-
-    @Test("權限模式:曾出現的模式依序，再加上目前的")
-    func observedPermissionModesIncludeCurrent() {
-        let page = Page(
-            reset: true, messages: [], progress: .init(permissionMode: "plan", observedPermissionModes: ["normal", "bypassPermissions"]))
-
-        #expect(ConversationPageDecoding.observedPermissionModes(in: page) == ["normal", "bypassPermissions", "plan"])
-        #expect(ConversationPageDecoding.observedPermissionModes(in: Page(reset: false, messages: [])).isEmpty)
-    }
 }

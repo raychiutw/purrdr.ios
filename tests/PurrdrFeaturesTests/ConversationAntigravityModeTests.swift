@@ -13,9 +13,12 @@ struct ConversationAntigravityModeTests {
     static let bridge = HerdrCommand.bridge()
 
     static func opened(status: String = "idle") async throws -> ConversationAnswerTests.Setup {
-        let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) })
+        let reader = FakeAgentControlsReader(.antigravity(mode: "auto"))
+        let setup = try ConversationAnswerTests.setup(
+            sleeper: RecordingSleeper { $0 == .milliseconds(300) }, links: .init(agentControlsReader: reader))
         await setup.host.bridge.expect(bridge, reply: ConversationAnswerTests.snapshot(status: status, kind: "agy", session: false))
         await setup.model.poll()
+        await setup.model.refreshControls()
         return setup
     }
 
@@ -67,7 +70,7 @@ struct ConversationAntigravityModeTests {
         #expect(await Self.shiftTabCount(setup) == 0)
     }
 
-    @Test("選項只有 agy 輪替裡的四種(不含略過權限與不詢問),依畫面順序")
+    @Test("選項取自主機回報:agy 輪替裡的四種(不含略過權限與不詢問)")
     func options() async throws {
         let setup = try await Self.opened()
         #expect(setup.model.permissionModeOptions == [.normal, .acceptEdits, .plan, .auto])

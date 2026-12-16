@@ -119,58 +119,6 @@ struct PermissionModeScreenTests {
     }
 }
 
-@Suite("權限模式可用清單")
-struct PermissionModeAvailabilityTests {
-    @Test("預設:一般、接受編輯、Plan")
-    func defaults() {
-        let availability = PermissionModeAvailability()
-        #expect(availability.options(current: nil) == [.normal, .acceptEdits, .plan])
-    }
-
-    @Test("看過略過權限或自動就加進清單,依輪替順序")
-    func observedModesAreAdded() {
-        var availability = PermissionModeAvailability()
-        availability.observe(.auto)
-        #expect(availability.options(current: .auto) == [.normal, .acceptEdits, .plan, .auto])
-        availability.observe(.bypassPermissions)
-        #expect(availability.options(current: .auto) == [.normal, .acceptEdits, .plan, .bypassPermissions, .auto])
-    }
-
-    @Test("看過 dontAsk 不會變成可切換的選項,但目前是它時附在最後顯示")
-    func dontAskOnlyShownWhenCurrent() {
-        var availability = PermissionModeAvailability()
-        availability.observe(.dontAsk)
-        #expect(availability.options(current: .plan) == [.normal, .acceptEdits, .plan])
-        #expect(availability.options(current: .dontAsk) == [.normal, .acceptEdits, .plan, .dontAsk])
-    }
-
-    @Test(
-        "從 claude 啟動參數判斷",
-        arguments: [
-            ("claude --dangerously-skip-permissions", [AgentPermissionMode.bypassPermissions]),
-            ("claude --allow-dangerously-skip-permissions", [.bypassPermissions]),
-            ("claude --permission-mode auto", [.auto]),
-            ("claude --permission-mode=bypassPermissions", [.bypassPermissions]),
-            ("claude --permission-mode plan", []),
-            ("claude --enable-auto-mode", [.auto]),
-            ("claude", []),
-        ]
-    )
-    func launchCommand(command: String, added: [AgentPermissionMode]) {
-        var availability = PermissionModeAvailability()
-        availability.apply(launchCommand: command, settingsJSON: [])
-        #expect(availability.modes.subtracting(AgentPermissionMode.defaultAvailable) == Set(added))
-    }
-
-    @Test("從設定的 permissions.defaultMode 判斷;壞掉的設定忽略")
-    func settingsDefaultMode() {
-        var availability = PermissionModeAvailability()
-        availability.apply(launchCommand: nil, settingsJSON: ["not json", #"{"permissions":{"defaultMode":"auto"}}"#])
-        #expect(availability.modes.contains(.auto))
-        #expect(!availability.modes.contains(.bypassPermissions))
-    }
-}
-
 @Suite("對話紀錄的權限模式")
 struct TranscriptPermissionModeTests {
     @Test("permission-mode 紀錄:以最後一筆為準")

@@ -1,0 +1,115 @@
+import Foundation
+import PurrdrCore
+import PurrdrHTTPS
+import Testing
+
+/// 主機的 Agent 控制狀態(`agent.controls`,#1406、purrdr.host#344):app 只讀結構化欄位,不解析畫面或對話紀錄。
+@Suite("HTTPS 主機的 Agent 控制狀態")
+struct HTTPSAgentControlsTests {
+    private static func connection(_ service: FakeHostService) -> HTTPSHostConnection {
+        HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
+    }
+
+    private static func start(features: [String]?, reply: String? = nil) async throws -> FakeHostService {
+        var settings = FakeHostService.Settings(hostServiceVersion: "0.25.0")
+        settings.features = features
+        if let reply { settings.usageReplies = ["agent.controls": [reply]] }
+        return try await FakeHostService.start(settings)
+    }
+
+    @Test("宣告 agent_controls:送 agent.controls 帶 pane_id,回應轉成型別化的值")
+    func readsControls() async throws {
+        let service = try await Self.start(features: ["agent_controls"])
+        defer { Task { await service.stop() } }
+
+        let controls = try await Self.connection(service).agentControls(paneID: "w1:p1")
+
+        #expect(controls.model == ReportedControl(state: .known, value: "claude-opus-5-5", source: "transcript"))
+        #expect(controls.effort.knownValue == "medium")
+        #expect(controls.permissionMode.knownValue == "acceptEdits")
+        #expect(controls.permissionModeOptions == ["normal", "acceptEdits", "plan"])
+        #expect(controls.effortOptionsSource == "default")
+        let sent = service.messages(ofType: "agent.controls")
+        #expect(sent.count == 1)
+        #expect(sent.first?["pane_id"] as? String == "w1:p1")
+    }
+
+    @Test("沒宣告 agent_controls:丟需要更新主機服務,不送任何訊息、不退回讀畫面")
+    func withoutCapabilityDoesNotFallBack() async throws {
+        let service = try await Self.start(features: ["conversation_channel"])
+        defer { Task { await service.stop() } }
+
+        await #expect(throws: HostServiceError.self) {
+            _ = try await Self.connection(service).agentControls(paneID: "w1:p1")
+        }
+
+        #expect(service.messages(ofType: "agent.controls").isEmpty)
+        #expect(service.messages(ofType: "pane.read").isEmpty)
+    }
+
+    @Test("主機回 unknown 與不認得的 state:都當 unknown,並列在 unknownControls 供診斷")
+    func unknownStates() async throws {
+        let reply = #"{"type":"agent.controls.result","agent":"claude","model":{"state":"unknown"},"effort":{"state":"future-state"},"permission_mode":{"state":"known","value":"plan","source":"screen"},"permission_mode_options":["normal","acceptEdits","plan"],"effort_options":[]}"#
+        let service = try await Self.start(features: ["agent_controls"], reply: reply)
+        defer { Task { await service.stop() } }
+
+        let controls = try await Self.connection(service).agentControls(paneID: "w1:p1")
+
+        #expect(controls.model.state == .unknown)
+        #expect(controls.effort.state == .unknown)
+        #expect(controls.unknownControls == ["model", "effort"])
+    }
+
+    @Test("Pane 不在:主機回錯誤,丟出(app 沿用上次的值)")
+    func errorIsThrown() async throws {
+        let reply = #"{"type":"error","code":"herdr_error","message":"pane not found"}"#
+        let service = try await Self.start(features: ["agent_controls"], reply: reply)
+        defer { Task { await service.stop() } }
+
+        await #expect(throws: (any Error).self) {
+            _ = try await Self.connection(service).agentControls(paneID: "w9:p9")
+        }
+    }
+}
+
+/// 共用案例(`agent-controls-cases.json`,purrdr.host#344):app 讀主機回報的結構化欄位,與案例期望的目前值、可選項一致。
+/// 優先序只在主機;這裡確認 app 型別沒有漏欄位、不重算。
+@Suite("共用案例:app 讀主機的 Agent 控制狀態")
+struct AgentControlsSharedCasesTests {
+    private static func cases() throws -> [[String: Any]] {
+        let url = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "vendor/purrdr-host/protocol/agent-controls-cases.json")
+        let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        return try #require(root["cases"] as? [[String: Any]])
+    }
+
+    @Test("每個案例的期望值(解碼成 agent.controls.result)原樣進到 ReportedAgentControls")
+    func expectedValuesAreReadAsIs() throws {
+        let all = try Self.cases()
+        #expect(!all.isEmpty)
+        for item in all {
+            var expect = try #require(item["expect"] as? [String: Any])
+            expect["type"] = "agent.controls.result"
+            expect["request_id"] = "r1"
+            let data = try JSONSerialization.data(withJSONObject: expect)
+            let message = try JSONDecoder().decode(HostServiceProtocol.ServerMessage.self, from: data)
+            guard case .agentControlsResult(let result) = message else {
+                Issue.record("\(item["name"] ?? "")"); continue
+            }
+            let reported = ReportedAgentControls(result)
+            let name = "\(item["name"] ?? "")"
+            for (key, control) in [("model", reported.model), ("effort", reported.effort), ("permission_mode", reported.permissionMode)] {
+                let wire = try #require(expect[key] as? [String: Any], Comment(rawValue: name))
+                let state = wire["state"] as? String
+                #expect(control.state == (state == "known" ? .known : state == "unsupported" ? .unsupported : .unknown), Comment(rawValue: name))
+                #expect(control.value == wire["value"] as? String, Comment(rawValue: name))
+                #expect(control.display == wire["display"] as? String, Comment(rawValue: name))
+                #expect(control.source == wire["source"] as? String, Comment(rawValue: name))
+            }
+            #expect(reported.permissionModeOptions == expect["permission_mode_options"] as? [String], Comment(rawValue: name))
+            #expect(reported.effortOptions == expect["effort_options"] as? [String] ?? [], Comment(rawValue: name))
+            #expect(reported.effortOptionsSource == expect["effort_options_source"] as? String, Comment(rawValue: name))
+        }
+    }
+}

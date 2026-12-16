@@ -1,54 +1,11 @@
 import Foundation
 import PurrdrCore
 
-/// 這個聊天看過的 Agent 控制來源(#561):畫面狀態列、畫面認出的權限模式、看過哪些模式。
-/// 只收「觀察」,不做判斷;判斷(優先序、可選項、停用原因)全在 `AgentControls`。
-public struct AgentControlObservations: Sendable, Equatable {
-    /// 畫面最底下狀態列讀到的模式、模型與 effort(Antigravity,#446);還沒讀到或沒有狀態列是 `nil`。
-    public private(set) var screenStatusLine: AgentStatusLine?
-
-    /// 畫面讀到的模式與當時對話紀錄的原文。紀錄沒變就用畫面補「剛切換、紀錄尚未寫入」的空檔;紀錄一更新就以紀錄為準。
-    struct ScreenMode: Sendable, Equatable {
-        var mode: AgentPermissionMode
-        var transcriptValue: String?
-    }
-
-    private(set) var screenMode: ScreenMode?
-    /// 這個聊天看過的模式(畫面標示、對話紀錄),用來決定輪替裡有沒有略過權限與自動。
-    private(set) var observedModes: Set<AgentPermissionMode> = []
-
-    public init() {}
-
-    /// 對話紀錄最新的權限模式原文(載入、還原快取、追蹤更新後呼叫)。
-    public mutating func noteTranscript(permissionMode value: String?) {
-        if let mode = value.flatMap({ AgentPermissionMode(transcriptValue: $0) }) { observedModes.insert(mode) }
-    }
-
-    /// 畫面認出的模式:對話紀錄還沒有模式時當作目前模式(`transcriptValue` 是當時紀錄的原文,之後紀錄更新就作廢)。
-    public mutating func observeScreen(mode: AgentPermissionMode, transcriptValue: String?) {
-        observedModes.insert(mode)
-        screenMode = ScreenMode(mode: mode, transcriptValue: transcriptValue)
-    }
-
-    /// 畫面認出的模式只用來記錄「看過哪些」(對話紀錄已有模式,以紀錄為準)。
-    public mutating func noteSeen(mode: AgentPermissionMode) {
-        observedModes.insert(mode)
-    }
-
-    /// 畫面狀態列;認不出時呼叫端不要呼叫(沿用上次)。
-    public mutating func observeStatusLine(_ line: AgentStatusLine) {
-        screenStatusLine = line
-    }
-}
-
-/// Agent 控制(#561,延伸 ADR-0013):模型、effort、權限模式的**目前值、可選項與停用原因**,收在一個純值型別裡。
+/// Agent 控制(#561,延伸 ADR-0013、ADR-0037):模型、effort、權限模式的**目前值、可選項與停用原因**,收在一個純值型別裡。
 ///
-/// 三個來源只在這裡排優先序:
-/// 1. status line 檔(`ClaudeSessionStatus`,Antigravity 裝了 statusline 包裝時)
-/// 2. 畫面狀態列(`AgentControlObservations.screenStatusLine`,Antigravity)
-/// 3. 對話紀錄 metadata(Claude Code、Codex);權限模式另有畫面補「剛切換、紀錄尚未寫入」的空檔
-///
-/// 狀態列方言(Antigravity)的權限模式只認 1、2(它的對話紀錄沒有權限模式);其他 Agent 只認 3 加畫面補空檔。
+/// 目前值與可選項一律來自主機服務的 `agent.controls`(`ReportedAgentControls`):來源優先序(status line 檔、對話紀錄 metadata、
+/// 畫面判讀)只在主機,app 不讀畫面狀態列、不比對 Agent 文字。這裡只合成顯示與停用原因。
+/// 主機沒宣告 `agent_controls`(`needsHostUpdate`)時不顯示值,說明「需要更新主機服務」,不退回解析。
 /// 標題列、輸入列膠囊、面板都讀同一份,不各自重寫。停用原因(`permissionModeLock`)也只有一套。
 /// 不碰主機、不讀時鐘;切換程序(按鍵、驗證)仍在聊天 model,見 #561 第二步。
 public struct AgentControls: Sendable, Equatable {
@@ -82,6 +39,8 @@ public struct AgentControls: Sendable, Equatable {
         case working
         /// Agent 在等使用者回覆:這時 Shift+Tab 會變成「核准」。
         case waitingForYou
+        /// 主機服務太舊、不提供控制狀態(沒宣告 `agent_controls`):請使用者更新主機服務。
+        case hostServiceOutdated
     }
 
     /// 模型選擇為什麼停用(#384);可選時是 `nil`。停用時膠囊仍可點開 sheet,sheet 只顯示目前模型與這個原因。
@@ -98,6 +57,8 @@ public struct AgentControls: Sendable, Equatable {
         case notVerified(documentedFor: String)
         /// 這台主機做不到。
         case hostCannot
+        /// 主機服務太舊、不提供控制狀態(沒宣告 `agent_controls`):請使用者更新主機服務。
+        case hostServiceOutdated
 
         public init(_ unavailability: FeatureUnavailability) {
             switch unavailability {
@@ -113,32 +74,40 @@ public struct AgentControls: Sendable, Equatable {
             case .agentLacksFeature: .agentLacksFeature
             case .notVerified(let version): .notVerified(documentedFor: version)
             case .hostCannot: .hostCannot
-            case .readOnlyDevice, .offline, .waitingForYou, .working: nil
+            case .readOnlyDevice, .offline, .waitingForYou, .working, .hostServiceOutdated: nil
             }
         }
     }
 
+    /// 切換權限模式後 app 自己知道「剛切到哪個模式」:主機回報的值還是切換當下那個(對話紀錄尚未寫入、畫面又只能推測)時,
+    /// 先顯示切到的模式;主機的值一變就以主機為準。這是 app 對自己動作的記憶,不是解析任何文字。
+    public struct SwitchedMode: Sendable, Equatable {
+        public var mode: AgentPermissionMode
+        /// 切換當下主機回報的權限模式原值。
+        public var reportedValue: String?
+
+        public init(mode: AgentPermissionMode, reportedValue: String?) {
+            self.mode = mode
+            self.reportedValue = reportedValue
+        }
+    }
+
     private let dialect: ScreenDialect
-    private let metadata: TranscriptMetadata
-    private let observations: AgentControlObservations
-    private let statusFile: AgentStatusLine?
+    private let reported: ReportedAgentControls?
+    private let switched: SwitchedMode?
     private let link: Link
+    /// 主機服務沒宣告 `agent_controls`:不顯示任何值,說明需要更新主機服務。
+    public let needsHostUpdate: Bool
 
     public init(
-        dialect: ScreenDialect, metadata: TranscriptMetadata, sessionStatus: ClaudeSessionStatus? = nil,
-        observations: AgentControlObservations = AgentControlObservations(), link: Link = Link()
+        dialect: ScreenDialect, reported: ReportedAgentControls? = nil, needsHostUpdate: Bool = false,
+        switched: SwitchedMode? = nil, link: Link = Link()
     ) {
         self.dialect = dialect
-        self.metadata = metadata
-        self.observations = observations
+        self.reported = needsHostUpdate ? nil : reported
+        self.needsHostUpdate = needsHostUpdate
+        self.switched = switched
         self.link = link
-        if dialect.statusLine != nil, let status = sessionStatus {
-            statusFile = AgentStatusLine(
-                mode: status.cycleMode.flatMap { AgentPermissionMode(antigravityCycleMode: $0) }, model: status.antigravityModelName,
-                effort: status.effort)
-        } else {
-            statusFile = nil
-        }
     }
 
     // MARK: - 值
@@ -146,13 +115,17 @@ public struct AgentControls: Sendable, Equatable {
     /// 這個 Agent 的畫面有可讀的狀態列(Antigravity):模式、模型、effort 只顯示、不能在 app 切換。
     public var readsStatusLine: Bool { dialect.statusLine != nil }
 
-    /// 目前模型的顯示名稱;還沒讀到是 `nil`。
+    /// 目前模型的顯示名稱;主機還沒回報或讀不出是 `nil`。
     public var modelName: String? {
-        statusFile?.model ?? observations.screenStatusLine?.model ?? metadata.model.map(TranscriptMetadata.displayName(ofModel:))
+        guard let model = reported?.model, let value = model.knownValue else { return nil }
+        return model.display.flatMap { $0.isEmpty ? nil : $0 } ?? TranscriptMetadata.displayName(ofModel: value)
     }
 
+    /// 目前模型的原值(對模型目錄用)。
+    public var modelID: String? { reported?.model.knownValue }
+
     /// 目前的 effort 原值。
-    public var effortLevel: String? { statusFile?.effort ?? observations.screenStatusLine?.effort ?? metadata.effort }
+    public var effortLevel: String? { reported?.effort.knownValue }
 
     /// 目前的 effort 顯示名稱(「中」);還沒讀到是 `nil`。
     public var effortDisplayName: String? { effortLevel.flatMap(Self.effortName(of:)) }
@@ -175,43 +148,38 @@ public struct AgentControls: Sendable, Equatable {
         }
     }
 
-    /// 目前的權限模式。狀態列方言以 status line 檔、畫面狀態列為準;其他以對話紀錄尾端最後一筆為準
-    /// (電腦端改了也會同步),畫面只補空檔;都沒有是 `nil`。
+    /// 目前的權限模式(主機回報;Agent 沒有、讀不出、不認得的值是 `nil`)。
     public var permissionMode: AgentPermissionMode? {
-        if dialect.statusLine != nil, let mode = statusFile?.mode ?? observations.screenStatusLine?.mode { return mode }
-        let fromTranscript = metadata.permissionMode.flatMap { AgentPermissionMode(transcriptValue: $0) }
-        if let seen = observations.screenMode, seen.transcriptValue == metadata.permissionMode { return seen.mode }
-        return fromTranscript ?? observations.screenMode?.mode
+        let reportedValue = reported?.permissionMode.knownValue
+        if let switched, switched.reportedValue == reportedValue { return switched.mode }
+        return reportedValue.flatMap { AgentPermissionMode(transcriptValue: $0) }
     }
 
-    /// Codex 的核准政策原文(例:`on-request`);只顯示,不能在手機切換。其他 Agent 是 `nil`。
-    public var approvalPolicy: String? { dialect.showsApprovalPolicy ? metadata.approvalPolicy : nil }
+    /// 主機回報的權限模式原值(切換後記下當下的值用)。
+    public var reportedPermissionModeValue: String? { reported?.permissionMode.knownValue }
+
+    /// Codex 的核准政策原文(例:`on-request`);只顯示,不能在手機切換。
+    public var approvalPolicy: String? { reported?.approvalPolicy }
 
     // MARK: - 可選項與能力
 
     /// 只有畫面方言有權限模式(Claude Code)且驗證過才開放切換。
     public var supportsPermissionMode: Bool { dialect.switchesPermissionMode }
 
-    /// Shift+Tab 輪替裡有哪些模式:預設一般、接受編輯、Plan;看過略過權限或自動才加入。
-    public var permissionModeAvailability: PermissionModeAvailability {
-        var availability = PermissionModeAvailability()
-        for mode in observations.observedModes { availability.observe(mode) }
-        if let permissionMode { availability.observe(permissionMode) }
-        return availability
-    }
-
-    /// 面板上的模式選項(依輪替順序);目前是 `dontAsk` 時多一列只顯示的它。有自己輪替的 Agent(Antigravity)固定是它輪替裡的幾種。
+    /// 面板上的模式選項(依輪替順序,主機只列可切換的,app 不再過濾);目前是 `dontAsk` 這類不在輪替裡的模式時多一列只顯示的它。
     public var permissionModeOptions: [AgentPermissionMode] {
-        dialect.switchablePermissionModes ?? permissionModeAvailability.options(current: permissionMode)
+        var options = (reported?.permissionModeOptions ?? []).compactMap { AgentPermissionMode(transcriptValue: $0) }
+        if let permissionMode, !options.isEmpty, !options.contains(permissionMode) { options.append(permissionMode) }
+        return options
     }
 
     /// 模型膠囊要顯示:Claude(可切換),或 Codex 有讀到目前模型(只顯示、說明不能在 app 內切換,#384)。
     public var showsModelCapsule: Bool { supportsPermissionMode || (dialect.showsModelName && modelName != nil) }
 
-
     // MARK: - 停用原因
 
     public var permissionModeLock: PermissionModeLock? {
+        if needsHostUpdate { return .hostServiceOutdated }
         if link.isReadOnly { return .readOnlyDevice }
         if link.isOffline { return .offline }
         if link.agentStatus == .blocked { return .waitingForYou }
@@ -221,6 +189,7 @@ public struct AgentControls: Sendable, Equatable {
 
     public var modelChoiceLock: ModelChoiceLock? {
         if link.hasAgent, let reason = dialect.modelChoiceUnavailability { return ModelChoiceLock(reason) }
+        if needsHostUpdate { return .hostServiceOutdated }
         if link.isReadOnly { return .readOnlyDevice }
         if link.isOffline { return .offline }
         if link.agentStatus == .blocked || link.hasPrompt { return .waitingForYou }

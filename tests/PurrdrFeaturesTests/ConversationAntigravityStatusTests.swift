@@ -24,12 +24,18 @@ struct ConversationAntigravityStatusTests {
         return setup
     }
 
-    @Test("讀畫面:plan 模式讀得到,模型膠囊顯示,但不能切換權限模式或模型")
-    func planModeShownReadOnly() async throws {
-        let setup = try await Self.opened()
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("agy-idle-plan"))
+    static func opened(controls: ReportedAgentControls, links: ConversationModel.HostLinks = .init()) async throws -> (setup: ConversationModelTests.Setup, reader: FakeAgentControlsReader) {
+        let reader = FakeAgentControlsReader(controls)
+        var links = links
+        links.agentControlsReader = reader
+        let setup = try await opened(links: links)
+        await setup.model.refreshControls()
+        return (setup, reader)
+    }
 
-        await setup.model.refreshStatusLine()
+    @Test("主機回報 plan 模式:顯示模型膠囊,但不能切換模型;不讀畫面")
+    func planModeShownFromHost() async throws {
+        let (setup, _) = try await Self.opened(controls: .antigravity(mode: "plan"))
 
         #expect(setup.model.permissionMode == .plan)
         #expect(setup.model.showsModelCapsule)
@@ -37,39 +43,52 @@ struct ConversationAntigravityStatusTests {
         #expect(setup.model.canSwitchPermissionMode)
         #expect(!setup.model.canChooseModel)
         #expect(setup.model.modelChoiceLock == .notVerified(documentedFor: "Antigravity CLI 1.5.14"))
+        #expect(await setup.host.bridge.executions.filter { $0.stdinText.contains(#""method":"pane.read""#) }.isEmpty)
     }
 
-    @Test("default 模式(狀態列沒有模式那一段)是一般模式")
-    func defaultModeHasNoBadge() async throws {
-        let setup = try await Self.opened()
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("agy-idle-default"))
-
-        await setup.model.refreshStatusLine()
+    @Test("主機回報 normal(default 模式)是一般模式")
+    func defaultMode() async throws {
+        let (setup, _) = try await Self.opened(controls: .antigravity(mode: "normal"))
 
         #expect(setup.model.permissionMode == .normal)
     }
 
-    @Test("畫面讀不出狀態列(讀不到或被蓋住)沿用上次的值")
-    func unreadableKeepsLast() async throws {
-        let setup = try await Self.opened()
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("agy-idle-accept-edits"))
-        await setup.model.refreshStatusLine()
+    @Test("主機回報的模型與 effort:顯示名稱與摘要")
+    func modelAndEffortFromHost() async throws {
+        let (setup, _) = try await Self.opened(controls: .antigravity(model: "Gemini 4 Neon", effort: "medium"))
+
+        #expect(setup.model.modelName == "Gemini 4 Neon")
+        #expect(setup.model.modelSummary == "Gemini 4 Neon · \(String(localized: "Medium"))")
+    }
+
+    @Test("主機讀不出模式(unknown):沒有目前模式,不猜")
+    func unknownModeIsNil() async throws {
+        let (setup, _) = try await Self.opened(controls: .antigravity(mode: nil))
+
+        #expect(setup.model.permissionMode == nil)
+        #expect(!setup.model.canSwitchPermissionMode)
+    }
+
+    @Test("讀取失敗沿用上次的值")
+    func failureKeepsLast() async throws {
+        let (setup, reader) = try await Self.opened(controls: .antigravity(mode: "acceptEdits"))
         #expect(setup.model.permissionMode == .acceptEdits)
 
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read(text: "nothing useful here\n"))
-        await setup.model.refreshStatusLine()
+        await reader.set(.failure)
+        await setup.model.refreshControls()
 
         #expect(setup.model.permissionMode == .acceptEdits)
     }
 
-    @Test("Claude 與其他種類不讀狀態列:不送 pane.read")
-    func otherAgentsDoNotRead() async throws {
-        let setup = try ConversationModelTests.setup()
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationModelTests.snapshot())
-        await setup.model.poll()
+    @Test("主機沒宣告 agent_controls:不退回讀畫面,顯示需要更新主機服務")
+    func hostWithoutCapabilityShowsUpdateHint() async throws {
+        let reader = FakeAgentControlsReader(.updateRequired)
+        let setup = try await Self.opened(links: .init(agentControlsReader: reader))
+        await setup.model.refreshControls()
 
-        await setup.model.refreshStatusLine()
-
+        #expect(setup.model.controlsNeedHostUpdate)
+        #expect(setup.model.permissionMode == nil)
+        #expect(setup.model.modelName == nil)
         #expect(await setup.host.bridge.executions.filter { $0.stdinText.contains(#""method":"pane.read""#) }.isEmpty)
     }
 
@@ -92,41 +111,12 @@ struct ConversationAntigravityStatusTests {
         return setup
     }
 
-    @Test("裝了 statusline 包裝:context 百分比取自 statusline,模型與 effort 優先用它(去掉模型名稱後面的括號)")
-    func statusLineFileGivesContextModelEffort() async throws {
+    @Test("裝了 statusline 包裝:context 百分比取自 statusline;模型與 effort 取自主機回報")
+    func statusLineFileGivesContext() async throws {
         let setup = try await Self.opened(statusFile: "statusline-default-idle", contextPercent: 37.4)
+        await setup.model.refreshControls()
 
         #expect(setup.model.header.progress.contextPercent == 37)
-        #expect(setup.model.modelName == "Gemini 4 Neon")
-        #expect(setup.model.modelSummary == "Gemini 4 Neon · Medium")
-    }
-
-    @Test("裝了 statusline 包裝:權限模式取自 cycle_mode,不必讀畫面")
-    func cycleModeGivesPermissionMode() async throws {
-        for (name, mode) in [("statusline-plan-idle", AgentPermissionMode.plan), ("statusline-auto-idle", .auto), ("statusline-accept-edits-idle", .acceptEdits)] {
-            let setup = try await Self.opened(statusFile: name)
-            #expect(setup.model.permissionMode == mode, "\(name)")
-        }
-    }
-
-    @Test("default 模式的 statusline 沒有 cycle_mode:權限模式照畫面狀態列")
-    func defaultModeFallsBackToScreen() async throws {
-        let setup = try await Self.opened(statusFile: "statusline-default-idle")
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("agy-idle-default"))
-        await setup.model.refreshStatusLine()
-
-        #expect(setup.model.permissionMode == .normal)
-    }
-
-    @Test("沒有 statusline 檔:照舊用畫面與對話紀錄")
-    func withoutStatusFileUsesScreen() async throws {
-        let setup = try await Self.opened(links: .init(agentSessionStatusReaders: [.agy: ConversationSessionStatusTests.Reader()]))
-        await setup.model.refreshSessionStatusIfDue()
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("agy-idle-plan"))
-        await setup.model.refreshStatusLine()
-
-        #expect(setup.model.sessionStatus == nil)
-        #expect(setup.model.permissionMode == .plan)
-        #expect(setup.model.modelName == "Gemini 4 Neon")
+        #expect(setup.model.modelName == nil, "沒有 reader 時不從 statusline 檔讀模型")
     }
 }

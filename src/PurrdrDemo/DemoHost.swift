@@ -521,6 +521,32 @@ public actor DemoHost: HostChannel {
         return DemoSnapshot.response(to: requestLine, state: &state)
     }
 
+    /// `agent.controls`:Demo 直接給結構化的控制狀態(模型、effort、權限模式與可選項),不經任何畫面文字(ADR-0037)。
+    /// 權限模式跟著 Demo 自己記的目前值(Shift+Tab 輪替後會變);Codex 沒有權限模式,沒有對話紀錄時模型與 effort 是 unknown。
+    func agentControlsResult(requestID: String, paneID: String) -> HostServiceProtocol.AgentControlsResult {
+        typealias Value = HostServiceProtocol.AgentControlValue
+        let defaultEfforts = ["low", "medium", "high", "xhigh", "max"]
+        if paneID == DemoAntigravity.paneID, scenario == .antigravity {
+            let mode = answers.permissionModes[paneID] ?? DemoAntigravity.initialMode
+            return .init(
+                requestId: requestID, agent: "agy", model: Value(state: "known", value: "Gemini 4 Neon", display: "Gemini 4 Neon", source: "status_line"),
+                effort: Value(state: "known", value: "medium", source: "status_line"),
+                permissionMode: Value(state: "known", value: mode.rawValue, source: "status_line"),
+                permissionModeOptions: ["normal", "acceptEdits", "plan", "auto"], effortOptions: defaultEfforts, effortOptionsSource: "default")
+        }
+        if paneID == "w3:p1" || paneID == "term_demo03" {
+            return .init(
+                requestId: requestID, agent: "codex", model: Value(state: "unknown"), effort: Value(state: "unknown"),
+                permissionMode: Value(state: "unsupported"), permissionModeOptions: [], effortOptions: [])
+        }
+        let mode = answers.permissionModes[paneID] ?? .normal
+        return .init(
+            requestId: requestID, agent: "claude", model: Value(state: "known", value: "claude-opus-5-5", source: "transcript"),
+            effort: Value(state: "known", value: "medium", source: "transcript"),
+            permissionMode: Value(state: "known", value: mode.rawValue, source: "screen"),
+            permissionModeOptions: ["normal", "acceptEdits", "plan"], effortOptions: defaultEfforts, effortOptionsSource: "default")
+    }
+
     /// `pane.read`(各 pane 畫面上的提示)、`pane.send_keys` 與 `pane.send_text`(回答提示)。其他請求回 `nil`。
     private func paneResponse(to requestLine: Data) -> (line: Data, keepsOpen: Bool)? {
         let request = (try? JSONSerialization.jsonObject(with: requestLine)) as? [String: Any]

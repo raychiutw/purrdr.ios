@@ -137,6 +137,8 @@ public final class ConversationModel {
     public private(set) var sessionStatus: ClaudeSessionStatus?
     /// 讀 session 狀態的來源(SSH 主機上的 session 檔、HTTPS 的 `usage.session_context`);`nil` 時只用退回算法。
     public let sessionStatusReader: (any ClaudeSessionStatusReading)?
+    /// 主機的 Agent 控制狀態來源(模型、effort、權限模式;`agent.controls`,#1406);`nil` 時不顯示控制值。
+    public let agentControlsReader: (any AgentControlsReading)?
     /// 這台主機的 Agent 整合(#828):沒有 session 時說明原因並提供安裝。
     public let agentIntegration: AgentIntegrationModel?
     /// 這台主機的 Claude Code hook 設定(#989):提問或核准只能到終端機回答時,卡片給「開啟」入口;`nil` 時沒有入口。
@@ -811,6 +813,7 @@ public final class ConversationModel {
         public var agentFiles: AgentFileLoads?
         public var gitChanges: (any GitChangesReading)?
         public var sessionStatusReader: (any ClaudeSessionStatusReading)?
+        public var agentControlsReader: (any AgentControlsReading)?
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
         /// 這台主機的 Agent 整合(#828):聊天讀不到 session 時說明並提供安裝;`nil` 時行為不變。
         public var agentIntegration: AgentIntegrationModel?
@@ -834,8 +837,9 @@ public final class ConversationModel {
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
             diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil,
-            claudeHooks: ClaudeHooksSettingsModel? = nil
+            claudeHooks: ClaudeHooksSettingsModel? = nil, agentControlsReader: (any AgentControlsReading)? = nil
         ) {
+            self.agentControlsReader = agentControlsReader
             self.claudeHooks = claudeHooks
             self.sendLane = sendLane
             self.agentIntegration = agentIntegration
@@ -902,6 +906,7 @@ public final class ConversationModel {
         agentFiles = links.agentFiles
         gitChanges = links.gitChanges
         sessionStatusReader = links.sessionStatusReader
+        agentControlsReader = links.agentControlsReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
         agentIntegration = links.agentIntegration
         claudeHooks = links.claudeHooks
@@ -1081,8 +1086,7 @@ public final class ConversationModel {
             while !Task.isCancelled {
                 await poll()
                 await refreshSessionStatusIfDue()
-                await controlSwitcher.probePermissionModeIfNeeded()
-                await refreshStatusLineIfDue()
+                await refreshControlsIfDue()
                 do {
                     // 輪詢期間被叫醒就不等。
                     try await pollDue.wait(atMost: pollInterval)
@@ -1448,13 +1452,6 @@ public final class ConversationModel {
         if delta.metadata != metadata { metadata = delta.metadata }
         if delta.progress != progress { progress = delta.progress }
         if delta.older != older { older = delta.older }
-        switch delta.permissionModes {
-        case .none: break
-        case .metadata: noteTranscriptPermissionMode()
-        case .host(let observedModes):
-            for mode in observedModes { controlObservations.noteTranscript(permissionMode: mode) }
-            noteTranscriptPermissionMode()
-        }
         switch delta.timeline {
         case .none:
             break
@@ -2368,21 +2365,64 @@ public final class ConversationModel {
 
     // MARK: - 模型膠囊(#350)
 
-    /// Agent 控制(#561):模型、effort、權限模式的目前值、可選項與停用原因,標題列、膠囊與面板都讀這一份。
-    /// 三個來源(status line 檔、畫面狀態列、對話紀錄)的優先序只寫在 `AgentControls`。
+    /// Agent 控制(#561、ADR-0037):模型、effort、權限模式的目前值、可選項與停用原因,標題列、膠囊與面板都讀這一份。
+    /// 值與可選項來自主機服務的 `agent.controls`(來源優先序只在主機);這裡只合成顯示與停用原因。
     public var controls: AgentControls {
         AgentControls(
-            dialect: screenDialect, metadata: metadata, sessionStatus: sessionStatus, observations: controlObservations,
+            dialect: screenDialect, reported: reportedControls, needsHostUpdate: controlsNeedHostUpdate, switched: switchedMode,
             link: AgentControls.Link(
                 isReadOnly: isReadOnly, isOffline: isOffline, hasAgent: currentAgent != nil, hasPrompt: prompt != nil,
                 agentStatus: agentStatus ?? .unknown))
     }
 
+    /// 主機最近一次回報的控制狀態;還沒讀到、讀失敗(沿用上次)或主機服務太舊是 `nil`。
+    public private(set) var reportedControls: ReportedAgentControls?
+    /// 主機服務沒宣告 `agent_controls`:控制項顯示「需要更新主機服務」,不退回解析畫面或對話紀錄。
+    public private(set) var controlsNeedHostUpdate = false
+    /// 剛切換權限模式後 app 自己記得的模式(主機回報的值一變就作廢)。
+    private var switchedMode: AgentControls.SwitchedMode?
+    @ObservationIgnored private var controlsReadAt: Date?
+    @ObservationIgnored private var controlsReadStatus: AgentStatus?
+    @ObservationIgnored private var controlsStale = true
+
+    /// 控制狀態至少隔這麼久才重讀(狀態變了、切換後、對話紀錄的 metadata 變了會提早)。
+    private static let controlsInterval: TimeInterval = 10
+
+    /// 輪詢迴圈每輪呼叫:第一次、Agent 狀態變了、切換之後或隔了一段時間才讀(指令預算:平常的輪詢不多讀)。
+    private func refreshControlsIfDue() async {
+        guard !isOffline, agentControlsReader != nil else { return }
+        let now = clock.now()
+        let due = controlsStale || controlsReadStatus != agentStatus
+            || controlsReadAt.map { now.timeIntervalSince($0) >= Self.controlsInterval } ?? true
+        guard due else { return }
+        await refreshControls()
+    }
+
+    /// 向主機讀一次這個 Pane 的控制狀態。主機服務太舊(沒宣告 `agent_controls`)時記下、顯示更新提示;
+    /// 其他失敗(連線、Pane 不見)沿用上次的值。
+    public func refreshControls() async {
+        guard let reader = agentControlsReader else { return }
+        controlsStale = false
+        controlsReadAt = clock.now()
+        controlsReadStatus = agentStatus
+        do {
+            let result = try await reader.agentControls(paneID: paneID)
+            guard !Task.isCancelled else { return }
+            if controlsNeedHostUpdate { controlsNeedHostUpdate = false }
+            if result != reportedControls { reportedControls = result }
+            // TODO(#1404、PR #1418 合併後):result.unknownControls 非空時,經 app 端唯一的判讀診斷入口記類別事件
+            // (只記 Agent 與哪一項,不含內容);入口還沒進整合分支,這裡不另做一份。
+        } catch HostServiceError.hostServiceUpdateRequired {
+            guard !Task.isCancelled else { return }
+            if !controlsNeedHostUpdate { controlsNeedHostUpdate = true }
+            if reportedControls != nil { reportedControls = nil }
+        } catch {
+            // 沿用上次的值;下一輪再試。
+        }
+    }
+
     /// 切換程序(#561 第二步):權限模式輪替、模型與 effort sheet;狀態與流程都在它裡面。
     let controlSwitcher = AgentControlSwitcher()
-
-    /// 這個聊天看過的控制來源(畫面狀態列、畫面認出的權限模式、看過的模式)。
-    public private(set) var controlObservations = AgentControlObservations()
 
     /// 輸入框模型膠囊顯示的目前模型(取自對話紀錄最新的模型 id);還沒讀到是 `nil`。
     public var modelName: String? { controls.modelName }
@@ -2452,7 +2492,7 @@ public final class ConversationModel {
 
     /// 目前模型在目錄裡的項目(依對話紀錄的模型 id);投入程度子頁的徽章取自它。
     public var currentModelEntry: ModelCatalogEntry? {
-        metadata.model.flatMap { modelCatalog.catalog.entry(id: $0) }
+        controls.modelID.flatMap { modelCatalog.catalog.entry(id: $0) }
     }
 
     /// 目前模型的某個 effort 層級在目錄裡的選項(名稱與徽章);目錄沒有就是 `nil`。
@@ -2497,49 +2537,15 @@ public final class ConversationModel {
     /// 面板 sheet 被使用者關掉(下滑或「完成」)時:面板還開著就按 Esc 取消,不改設定(#366)。
     public func dismissPanel() async { await controlSwitcher.dismissPanel() }
 
-    // MARK: - 畫面狀態列(#446)
+    // MARK: - 狀態列(#446)
 
     /// 這個 Agent 的畫面有可讀的狀態列(Antigravity):模式、模型、effort 只顯示、不能在 app 切換。
     public var readsStatusLine: Bool { controls.readsStatusLine }
 
-    /// 畫面最底下狀態列讀到的模式、模型與 effort(Antigravity,#446);還沒讀到或這個 Agent 沒有狀態列是 `nil`。
-    public var screenStatusLine: AgentStatusLine? { controlObservations.screenStatusLine }
-    @ObservationIgnored private var statusLineReadStatus: AgentStatus?
-    @ObservationIgnored private var pollsSinceStatusLine = 0
-
-    /// 這個 Agent 的狀態列每隔幾次輪詢重讀一次(輪詢 2～4 秒一次,約半分鐘),狀態變了(開始工作、做完)也重讀。
-    private static let statusLineRefreshPolls = 8
-
-    /// 讀一次畫面的狀態列;認不出(被蓋住、讀不到)沿用上次。只讀、不送按鍵。
-    public func refreshStatusLine() async {
-        screens.begin()
-        await readStatusLine()
-    }
-
-    /// 與這輪的其他用途共用同一份畫面(#559)。
-    private func readStatusLine() async {
-        guard screenDialect.statusLine != nil, !isOffline, let screen = await readScreen(for: .statusLine) else { return }
-        pollsSinceStatusLine = 0
-        statusLineReadStatus = agentStatus
-        if let line = screenDialect.readStatusLine(in: screen) { controlObservations.observeStatusLine(line) }
-    }
-
-    /// 輪詢迴圈每輪呼叫:第一次、Agent 狀態變了或隔了一段時間才讀(指令預算:平常的輪詢不讀畫面)。
-    private func refreshStatusLineIfDue() async {
-        guard screenDialect.statusLine != nil, !isOffline else { return }
-        pollsSinceStatusLine += 1
-        guard screenStatusLine == nil && statusLineReadStatus == nil
-            || statusLineReadStatus != agentStatus || pollsSinceStatusLine >= Self.statusLineRefreshPolls else { return }
-        await readStatusLine()
-    }
-
     // MARK: - 權限模式(#306、#383)
 
-    /// Claude 目前的權限模式:對話紀錄尾端最後一筆為準(電腦端改了也會同步),畫面只補空檔;都沒有是 `nil`。
+    /// 目前的權限模式(主機回報;Agent 沒有或讀不出是 `nil`)。
     public var permissionMode: AgentPermissionMode? { controls.permissionMode }
-
-    /// Shift+Tab 輪替裡有哪些模式:預設一般、接受編輯、Plan;看過略過權限或自動才加入。
-    public var permissionModeAvailability: PermissionModeAvailability { controls.permissionModeAvailability }
 
     /// 面板上的模式選項(依輪替順序);目前是 `dontAsk` 時多一列只顯示的它。
     /// 有自己輪替的 Agent(Antigravity)固定是它輪替裡的幾種。
@@ -2547,10 +2553,6 @@ public final class ConversationModel {
 
     /// Codex 的核准政策原文(例:`on-request`);只顯示,不能在手機切換。其他 Agent 是 `nil`。
     public var approvalPolicy: String? { controls.approvalPolicy }
-
-    private func noteTranscriptPermissionMode() {
-        controlObservations.noteTranscript(permissionMode: metadata.permissionMode)
-    }
 
     /// 正在切到這個模式(膠囊顯示進行中)。
     public var switchingPermissionMode: AgentPermissionMode? { controlSwitcher.switchingPermissionMode }
@@ -2567,12 +2569,6 @@ public final class ConversationModel {
     /// 面板的權限選項為什麼停用(#380);可切換時是 `nil`。
     public var permissionModeLock: PermissionModeLock? { controls.permissionModeLock }
 
-    /// 讀一次畫面:對話紀錄還沒有模式時用它當目前模式,紀錄有值就以紀錄為準(畫面只用來記錄看過哪些模式);認不出沿用上次。
-    public func refreshPermissionMode() async {
-        screens.begin()
-        await controlSwitcher.readPermissionModeFromScreen()
-    }
-
     /// 最近一次切換失敗的原因(#306);切換成功、再試或換 Agent 時清掉。膠囊的 sheet 顯示說明與「再試一次」。
     public var permissionModeFailure: PermissionModeFailure? { controlSwitcher.permissionModeFailure }
 
@@ -2582,14 +2578,11 @@ public final class ConversationModel {
     /// 送 Shift+Tab(herdr `shift+tab`)到畫面顯示目標模式(程序與驗證在 `AgentControlSwitcher`)。
     public func setPermissionMode(_ target: AgentPermissionMode) async { await controlSwitcher.setPermissionMode(target) }
 
-    /// 讀畫面認出目前的權限模式(依畫面方言);狀態列方言順便更新狀態列,讓膠囊與標題跟著變。
-    /// `verifying` 為真(切換後確認)一律重讀;探測時與這輪其他用途共用畫面(#559)。
+    /// 切換程序確認用:讀畫面認出目前的權限模式(依畫面方言),每次都重讀。只用在切換的驗證;顯示用的目前值一律來自主機(ADR-0037),
+    /// 這段屬於切換程序,由 #1407 改成主機回報結果後移除。
     fileprivate func readPermissionMode(verifying: Bool = false) async -> AgentPermissionMode? {
-        guard let screen = await readScreen(for: verifying ? .permissionModeVerify : .permissionMode) else { return nil }
-        if screenDialect.statusLine != nil, let line = screenDialect.readStatusLine(in: screen) {
-            controlObservations.observeStatusLine(line)
-            return line.mode
-        }
+        guard let screen = await readScreen(for: .permissionModeVerify) else { return nil }
+        if screenDialect.statusLine != nil { return screenDialect.readStatusLine(in: screen)?.mode }
         return screenDialect.readPermissionMode(in: screen)
     }
 
@@ -2887,15 +2880,8 @@ extension ConversationModel: AgentControlSwitchingHost {
     package func readScreenPermissionMode(verifying: Bool) async -> AgentPermissionMode? { await readPermissionMode(verifying: verifying) }
 
     package func recordSwitchedScreenMode(_ mode: AgentPermissionMode) {
-        controlObservations.observeScreen(mode: mode, transcriptValue: metadata.permissionMode)
-    }
-
-    package func recordProbedScreenMode(_ mode: AgentPermissionMode) {
-        if metadata.permissionMode == nil {
-            recordSwitchedScreenMode(mode)
-        } else {
-            controlObservations.noteSeen(mode: mode)
-        }
+        switchedMode = AgentControls.SwitchedMode(mode: mode, reportedValue: controls.reportedPermissionModeValue)
+        controlsStale = true
     }
 
     package func sendShiftTab() async throws {
