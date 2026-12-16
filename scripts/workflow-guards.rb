@@ -7,7 +7,7 @@
 #   2. 不容錯:任何層級的 continue-on-error(任何值)一律禁止,只有 --tolerate-step 逐一列出的步驟(完整名稱、值必須是 true)放行;
 #      run 內任何 `||` 一律禁止,只有 --tolerated 檔(每行「理由<TAB>完整那一行」)逐條放行,且該行只能有一個 `||`;
 #      run 內 set 指令的參數若有 + 開頭的選項或單獨的 `-` 也禁止(解析參數,不看前面有什麼選項),以 `; true`／`&& :` 收尾也禁止;
-#      檔內含多份 YAML 文件直接失敗。
+#      檔內含多份 YAML 文件直接失敗;步驟層 shell 與任何層級的 defaults.run.shell 只能是字面 `bash`(#1393,其他值可能關掉 errexit)。
 #   3. 機密:`secrets` 這個字(點號、bracket、key、run 內文都算)只能出現在步驟層 env 的值,而且值必須剛好是 ${{ secrets.NAME }},
 #      該步驟的 run 還要真的用到 $NAME。
 #   4. concurrency:最上層 group 等於指定值、cancel-in-progress 是布林 false;job 層不得另設。
