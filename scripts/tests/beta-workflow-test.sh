@@ -23,6 +23,13 @@ mutate "改成不在 master 觸發" 's/branches: \[master\]/branches: [develop]/
 mutate "加回版號變動才上傳的 paths 篩選" 's/^    branches: \[master\]/    branches: [master]\
     paths:\
       - "src\/App\/Purrdr.xcodeproj\/project.pbxproj"/'
+# 只改文件的合併不出 build(#1388):忽略清單固定為 **/*.md 與 docs/**,不多不少。
+mutate "拿掉 paths-ignore 清單" '/^    paths-ignore:/,/^      - .docs\/\*\*.$/d'
+mutate "paths-ignore 少一項" "/^      - 'docs\/\*\*'/d"
+mutate "paths-ignore 多一項" "/^      - 'docs\/\*\*'/a\\
+      - 'src/**'"
+mutate "paths-ignore 換成別的項目" "s/^      - 'docs\/\*\*'/      - 'scripts\/**'/"
+mutate "paths-ignore 改成 paths 白名單" 's/^    paths-ignore:/    paths:/'
 mutate "加上 GitHub Release" '$a\
           gh release create v1'
 mutate "build 號不是 run id" 's/CURRENT_PROJECT_VERSION="\$GITHUB_RUN_ID"/CURRENT_PROJECT_VERSION=1/'
