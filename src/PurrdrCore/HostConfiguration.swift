@@ -56,8 +56,25 @@ public struct HostConnectionEntry: Sendable, Hashable, Identifiable {
     public mutating func setIdentityPin(_ pin: HostKeyFingerprint?) { identityPin = pin }
     public mutating func setNeedsReconfirmation(_ flag: Bool) { needsReconfirmation = flag }
 
+    /// 「這一組的身分」唯一的定義(涵蓋三種種類):HTTPS 是主機服務身分指紋(`identityPin`)、SSH 是 host key(`SSHSettings.hostKeyPin`)、
+    /// 中繼是主機公鑰(`RelayAddress.hostPublicKey`)。還沒記下是 `nil`。備援引擎要不要解除這一組的身分封鎖,只看這個值有沒有變。
+    public var identity: ConnectionIdentity? {
+        switch connection {
+        case .https: identityPin.map(ConnectionIdentity.hostService)
+        case .tailscaleSSH(let settings), .openSSH(let settings, _): settings.hostKeyPin.map(ConnectionIdentity.hostKey)
+        case .relay(let relay): .relayPublicKey(relay.hostPublicKey)
+        }
+    }
+
     /// 這一組身分的比對對象:位址未確認時舊身分不算數(重新確認時看到的身分才會被記下)。
     public var pinToVerify: HostKeyFingerprint? { needsReconfirmation ? nil : identityPin }
+}
+
+/// 一組連線方式記下的主機身分(可比較的值;只比同一組前後的值,不跨組)。
+public enum ConnectionIdentity: Sendable, Hashable {
+    case hostService(HostKeyFingerprint)
+    case hostKey(HostKeyFingerprint)
+    case relayPublicKey(String)
 }
 
 /// 一台已存的主機(GLOSSARY「主機」):怎麼連(有序的連線方式與它們自己的欄位)、主機的作業系統。

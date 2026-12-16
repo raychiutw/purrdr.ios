@@ -44,4 +44,28 @@ struct HostFailoverRebuiltEngineTests {
         // 結構改變才重建
         #expect(before.needsRebuild(for: HostFailover.Signature(host.selectingConnection(host.connections[1].id))))
     }
+
+    @Test("身分的定義涵蓋三種種類:SSH host key、中繼公鑰變了也算該組身分被換掉,別組不受影響(L1)")
+    func signatureCoversAllIdentityKinds() {
+        let pinA = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        let pinB = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
+        func ssh(_ pin: HostKeyFingerprint?) -> HostConfiguration.Connection {
+            .openSSH(.init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray"), hostKeyPin: pin), authentication: .password)
+        }
+        func relay(_ key: String) -> HostConfiguration.Connection {
+            .relay(RelayAddress(keyHash: String(repeating: "a", count: 64), hostPublicKey: String(repeating: key, count: 64))!)
+        }
+        var host = HostConfiguration(name: "Studio", connection: ssh(pinA)).addingConnection(.https(HostFailoverModelTests.address))
+            .addingConnection(relay("b"))
+        host.automaticFailover = true
+        let sshID = host.connections[0].id
+        let relayID = host.connections[2].id
+        let before = HostFailover.Signature(host)
+        let sshChanged = HostFailover.Signature(host.replacingConnection(sshID, with: ssh(pinB)))
+        let relayChanged = HostFailover.Signature(host.replacingConnection(relayID, with: relay("c")))
+        #expect(before.replacedIdentities(in: sshChanged) == [sshID])
+        #expect(before.replacedIdentities(in: relayChanged) == [relayID])
+        #expect(!before.needsRebuild(for: sshChanged))
+        #expect(!before.needsRebuild(for: relayChanged))
+    }
 }

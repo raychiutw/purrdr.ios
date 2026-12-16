@@ -29,8 +29,8 @@ final class HostFailover {
         struct Path: Equatable {
             var id: ConnectionID
             var method: HostConfiguration.ConnectionMethod
-            /// 這一組自己已記下的主機身分。
-            var pin: HostKeyFingerprint?
+            /// 這一組自己的身分(`HostConnectionEntry.identity`,涵蓋 HTTPS、SSH、中繼)。
+            var identity: ConnectionIdentity?
         }
 
         var paths: [Path]
@@ -38,7 +38,7 @@ final class HostFailover {
         var allowsRelay: Bool
 
         init(_ host: HostConfiguration) {
-            paths = host.connections.map { Path(id: $0.id, method: $0.connection.method, pin: $0.identityPin) }
+            paths = host.connections.map { Path(id: $0.id, method: $0.connection.method, identity: $0.identity) }
             current = host.currentConnectionID
             allowsRelay = host.allowsRelayFailover
         }
@@ -51,7 +51,7 @@ final class HostFailover {
 
         /// 身分被換成別的值的組(第一次記下 nil → 有值不算):只重置這些組被身分擋下的狀態,別組的封鎖不動。
         func replacedIdentities(in new: Signature) -> [ConnectionID] {
-            zip(paths, new.paths).filter { old, new in old.pin != nil && old.pin != new.pin }.map { old, _ in old.id }
+            zip(paths, new.paths).filter { old, new in old.identity != nil && old.identity != new.identity }.map { old, _ in old.id }
         }
     }
 
