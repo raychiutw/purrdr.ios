@@ -190,4 +190,25 @@ struct AnswerEchoIntegrationTests {
         try await Self.append([Self.askCall("c3", toolID: "toolu_new"), Self.askResult("c4", toolID: "toolu_new", answer: "甲")], to: f.setup)
         #expect(f.setup.model.lastAnswer == nil)
     }
+    @Test("診斷:紀錄用新版結果文字「Your questions have been answered」帶出同樣答案時,回音也要收起")
+    func echoSettlesWhenTranscriptUsesNewResultFormat() async throws {
+        let question = "要怎麼處理?(重新配對)"
+        let label = "確認後接受新金鑰 (Recommended)"
+        let f = try await Self.fixture(pending: [
+            .init(
+                agentRequestId: "q9", kind: .question, paneId: Self.paneID, sessionId: "s", openedAt: 1,
+                question: .init(questions: [.init(question: question, header: "重裝重新配對", options: [.init(label: label), .init(label: "維持擋下")], multiSelect: false)]))
+        ])
+        defer { f.observing.cancel() }
+        _ = await f.requests.answerQuestion(.answer, answers: [.init(selected: [label])], forRequest: "q9")
+        #expect(f.setup.model.lastAnswer != nil)
+
+        let input = #"{"questions":[{"question":"\#(question)","header":"H","multiSelect":false,"options":[{"label":"\#(label)","description":"d"}]}]}"#
+        let call = Self.line("d1", type: "assistant", message: #"{"role":"assistant","content":[{"type":"tool_use","id":"toolu_n","name":"AskUserQuestion","input":\#(input)}]}"#)
+        let text = #"Your questions have been answered: \"\#(question)\"=\"\#(label)\". You can now continue with the user's answers in mind."#
+        let result = Self.line("d2", type: "user", message: #"{"role":"user","content":[{"tool_use_id":"toolu_n","type":"tool_result","content":"\#(text)","is_error":false}]}"#)
+        try await Self.append([call, result, Self.agentText("d3", "好,我照這個做")], to: f.setup)
+
+        #expect(f.setup.model.lastAnswer == nil, "紀錄已帶出同樣答案,回音應收起")
+    }
 }
