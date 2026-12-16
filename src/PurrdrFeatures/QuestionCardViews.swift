@@ -264,7 +264,7 @@ private struct QuestionOptionLabel: View {
     }
 }
 
-/// 檢閱頁:每題的答案一行,沒答的標出來;沒答完的警告在底部動作區。
+/// 檢閱頁:每題的答案一行(純顯示、不可點,回去重答只經下方分頁),沒答的標出來;沒答完的警告在底部動作區。
 private struct QuestionReviewView: View {
     let model: QuestionCardModel
 
@@ -274,26 +274,24 @@ private struct QuestionReviewView: View {
             Text("Review your answers")
                 .font(.body.weight(.semibold))
             ForEach(session.questions.indices, id: \.self) { index in
-                Button {
-                    model.jump(to: index)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: session.questions[index].question)
-                            .font(.footnote)
-                            .foregroundStyle(.secondaryText)
-                            .multilineTextAlignment(.leading)
-                        Text(verbatim: answerText(session.answerParts(of: index)))
-                            .multilineTextAlignment(.leading)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(Color.primary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
-                    .contentShape(.rect)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: session.questions[index].question)
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                        .multilineTextAlignment(.leading)
+                    Text(verbatim: answerText(session.answerParts(of: index)))
+                        .multilineTextAlignment(.leading)
                 }
-                .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(Color.primary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+                // 只顯示、不可點(#1386):連點選項時不會落在這裡而跳回某題;要重答走下方題號分頁。
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: session.questions[index].question))
+                .accessibilityValue(Text(verbatim: answerText(session.answerParts(of: index))))
                 .accessibilityIdentifier("question.review.\(index)")
             }
         }

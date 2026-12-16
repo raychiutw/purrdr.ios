@@ -112,4 +112,36 @@ final class QuestionCardKeyboardUITests: XCTestCase {
         assertLayout(app, "切換輸入法")
         assertEveryOptionReachable(app, "切換輸入法")
     }
+
+    /// #1386:確認頁的答案列只顯示、不可點(連點選項走到確認頁時,不會被帶回第 1 題);要回去重答只經下方題號分頁。
+    @MainActor func testReviewRowsAreNotTappableButTabsJumpBack() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
+        raiseQuestionCard(in: app)
+        // 第 1 題單選:點選項自動前進。
+        let first = app.element("question.option.0")
+        XCTAssertTrue(app.revealInConversation(first), "第 1 題沒有選項")
+        first.tap()
+        // 第 2 題多選:選一個後按 Continue。
+        let second = app.element("question.option.0")
+        XCTAssertTrue(second.waitUntilExists(timeout: 5), "沒有第 2 題")
+        second.tap()
+        // 動作鈕的識別碼被 dock 容器蓋掉,改用標籤找。
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitUntilExists(timeout: 5), "第 2 題沒有 Continue")
+        next.tap()
+        // 第 3 題單選:自動前進到確認頁。
+        let third = app.element("question.option.0")
+        XCTAssertTrue(app.revealInConversation(third), "沒有第 3 題")
+        third.tap()
+        let row = app.element("question.review.0")
+        XCTAssertTrue(row.waitUntilExists(timeout: 5), "沒有走到確認頁")
+        XCTAssertTrue(app.revealInConversation(row), "確認頁第 1 列捲不到")
+        row.tap()
+        XCTAssertTrue(app.buttons["Send"].firstMatch.exists, "確認頁點答案列後送出鈕不見了(跳走了)")
+        XCTAssertTrue(app.element("question.review.0").exists, "點答案列後離開了確認頁")
+        XCTAssertFalse(app.element("question.option.0").exists, "點答案列後跳回了某一題")
+        // 下方分頁仍可跳回。
+        app.element("question.tab.0").tap()
+        XCTAssertTrue(app.element("question.option.0").waitUntilExists(timeout: 5), "分頁沒有跳回第 1 題")
+    }
 }
