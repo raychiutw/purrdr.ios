@@ -968,6 +968,7 @@ struct ToolStepView: View {
                 Label("Thinking", systemImage: "brain")
                     .font(.subheadline)
                     .foregroundStyle(Color.primary)
+                    .keepsIconColor()
             }
         case .call(let call):
             if let lines = QuestionTranscriptLines.lines(for: call) {

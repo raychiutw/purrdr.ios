@@ -19,19 +19,35 @@ extension ShapeStyle where Self == BrandSolidStyle {
 extension View {
     /// 控制層的實心按鈕(右上 ✓／＋、輸入框送出與停止):`brandSolid` 底加白色符號(兩種模式都白)。
     /// 停用時沿用中性停用外觀(`DisabledProminentButtonStyle`)。
-    func brandSolidButtonStyle() -> some View {
-        modifier(BrandSolidButtonModifier())
+    /// `isCircle`:圓形鈕(工具列 ＋)停用時也保持圓形,不變成有內距的膠囊。
+    func brandSolidButtonStyle(isCircle: Bool = false) -> some View {
+        modifier(BrandSolidButtonModifier(isCircle: isCircle))
     }
 }
 
 struct BrandSolidButtonModifier: ViewModifier {
+    let isCircle: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         if !isEnabled {
-            content.buttonStyle(DisabledProminentButtonStyle())
+            if isCircle {
+                content.buttonStyle(NeutralDisabledCircleButtonStyle())
+            } else {
+                content.buttonStyle(DisabledProminentButtonStyle())
+            }
         } else {
             content.buttonStyle(.borderedProminent).tint(.brandSolid).foregroundStyle(.white)
         }
+    }
+}
+
+/// 圓形實心鈕停用時的中性外觀:淡灰圓底加次要色符號(與送出鈕停用一致)。
+struct NeutralDisabledCircleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.secondaryText)
+            .padding(7)
+            .background(.fill.tertiary, in: Circle())
     }
 }

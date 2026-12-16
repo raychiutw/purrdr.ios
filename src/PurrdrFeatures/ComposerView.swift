@@ -546,6 +546,7 @@ private struct ComposerHintLabel: View {
         Label(text, systemImage: symbol)
             .font(.footnote)
             .foregroundStyle(.primary)
+            .keepsIconColor()
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -772,6 +773,7 @@ struct QueuedPromptBubbleView: View {
             HStack(spacing: 4) {
                 Label("Queued · Sends when reconnected", systemImage: "clock")
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .accessibilityIdentifier("conversation.queued.status")
                 Button(action: delete) { HitTarget("Cancel") }
                     .accessibilityIdentifier("conversation.queued.cancel")

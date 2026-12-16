@@ -169,6 +169,7 @@ struct FolderBrowserView: View {
                         .accessibilityIdentifier("files.retry")
                 }
                 .accessibilityIdentifier("files.error")
+                .labelStyle(.automatic) // 錯誤空狀態是系統的灰色圖示,不套清單的品牌綠
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -189,6 +190,7 @@ struct FolderBrowserView: View {
                     }
                 }
                 .accessibilityIdentifier("files.outOfScope")
+                .labelStyle(.automatic) // 錯誤空狀態是系統的灰色圖示,不套清單的品牌綠
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)

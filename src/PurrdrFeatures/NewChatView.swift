@@ -159,6 +159,7 @@ public struct NewChatView: View {
                     Section {
                         Label(readOnlyReason, systemImage: "lock")
                             .foregroundStyle(.secondaryText)
+                            .keepsIconColor()
                             .accessibilityIdentifier("newChat.readOnly")
                     }
                 }

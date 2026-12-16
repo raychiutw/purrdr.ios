@@ -27,7 +27,7 @@ struct BrandSolidUsageTests {
         let confirm = try #require(try SourceScan.file("SheetCloseToolbar.swift").declaration("struct", "ModalConfirmToolbar"))
         #expect(confirm.contains("brandSolidButtonStyle()"))
         let plus = try #require(try SourceScan.file("TopBarViews.swift").declaration("struct", "TopBarPlusButton"))
-        #expect(plus.contains("brandSolidButtonStyle()"))
+        #expect(plus.contains("brandSolidButtonStyle(isCircle: true)"))
         let composer = try SourceScan.file("ComposerView.swift")
         for name in ["ComposerSendButton", "ComposerStopButton"] {
             let body = try #require(composer.declaration("struct", name), "找不到 \(name)")
@@ -60,5 +60,39 @@ struct BrandSolidUsageTests {
     func destructiveStaysRed() throws {
         let style = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "DestructiveListActionLabelStyle"))
         #expect(style.contains("configuration.icon.foregroundStyle(Color.destructiveText)"))
+    }
+
+    @Test("停用的工具列 ＋ 保持圓形(中性灰圓底),不變成有內距的膠囊(#1376 審查)")
+    func disabledPlusStaysCircle() throws {
+        let file = try SourceScan.file("BrandSolid.swift")
+        let modifier = try #require(file.declaration("struct", "BrandSolidButtonModifier"))
+        #expect(modifier.contains("NeutralDisabledCircleButtonStyle()"), "圓形停用樣式")
+        #expect(file.contains("struct NeutralDisabledCircleButtonStyle"))
+        let plus = try #require(try SourceScan.file("TopBarViews.swift").declaration("struct", "TopBarPlusButton"))
+        #expect(plus.contains("brandSolidButtonStyle(isCircle: true)"))
+    }
+
+    @Test("清單圖示色只是預設:Label 自己指定顏色(狀態、警告)時保留,label style 讀 keepsLabelIconColor")
+    func labelKeepsOwnColor() throws {
+        let icon = try #require(try SourceScan.file("IconMonochrome.swift").declaration("struct", "BrandIconLabelStyle"))
+        #expect(icon.contains("keepsLabelIconColor"), "label style 要尊重 Label 自己的顏色")
+        var violations: [String] = []
+        var scanned = 0
+        for file in SourceScan.files(.features) {
+            for match in file.matches("Label(") {
+                let chain = file.all.modifierChain(after: match)
+                guard chain.contains(".foregroundStyle(") || chain.contains(".foregroundColor(") else { continue }
+                scanned += 1
+                if !chain.contains("keepsIconColor()") { violations.append(match.location) }
+            }
+        }
+        #expect(scanned >= 5, "掃描器找不到指定顏色的 Label(掃描規則壞了?)")
+        #expect(violations.isEmpty, "自己指定顏色的 Label 要加 .keepsIconColor():\n\(violations.joined(separator: "\n"))")
+    }
+
+    @Test("檔案頁的空狀態錯誤畫面不被清單圖示色染成綠色")
+    func folderErrorPlaceholdersAreNotGreen() throws {
+        let folder = try SourceScan.file("FolderBrowserView.swift")
+        #expect(folder.matches(".labelStyle(.automatic)").count >= 2, "兩個錯誤空狀態(讀不了、不在允許範圍)各自還原預設 label style")
     }
 }

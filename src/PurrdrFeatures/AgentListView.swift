@@ -275,6 +275,7 @@ public struct AgentListView: View {
                 Label("No internet connection. Showing agents from your last connection.", systemImage: "wifi.slash")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .accessibilityIdentifier("agentList.offlineBanner")
             }
         }
@@ -379,6 +380,7 @@ public struct AgentListView: View {
                     Label(failure.text, systemImage: "wifi.exclamationmark")
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
+                        .keepsIconColor()
                         .accessibilityIdentifier("agentList.error.\(failure.host.storedValue)")
                         .reportsErrorDisplay(
                             fingerprint: failure.text.hashValue, descriptor: failure.descriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),

@@ -293,6 +293,7 @@ struct AccountView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Label("Can’t reach Purrdr for now. You’re still signed in.", systemImage: "wifi.exclamationmark")
                             .foregroundStyle(.secondaryText)
+                            .keepsIconColor()
                         Button("Try Again") { Task { await model.restore() } }
                             .listAction()
                             .accessibilityIdentifier("account.connectionLimited.retry")

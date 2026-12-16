@@ -284,6 +284,7 @@ struct ConnectionRowLabel: View {
                 Label("In Use", systemImage: "checkmark")
                     .labelStyle(.titleAndIcon)
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

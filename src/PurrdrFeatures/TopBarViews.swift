@@ -163,7 +163,7 @@ struct TopBarPlusButton: View {
         Button(action: action) {
             Image(systemName: "plus")
         }
-        .brandSolidButtonStyle()
+        .brandSolidButtonStyle(isCircle: true)
         .buttonBorderShape(.circle)
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier(identifier)
