@@ -43,7 +43,18 @@ struct RelayCredentialAdapter: CredentialAdapter {
     var appKeys: any RelayAppKeyStore
     var revoke: @MainActor (RetiringCredential) -> RevocationPlan
 
-    func exclusivityKey(for slot: ConnectionSlot) -> ExclusivityKey? { .appKey(host: slot.host) }
+    /// 這組撥號用的是這台主機存著的 app 金鑰;沒有金鑰就沒有互斥。
+    func exclusivityKey(for slot: ConnectionSlot) -> ExclusivityKey? {
+        guard let key = (try? appKeys.appKey(for: slot.host)) ?? nil, !key.isEmpty else { return nil }
+        return .appKey(host: slot.host, value: key)
+    }
+
+    /// 撤銷連線實際用的金鑰:明確帶的(剛換新、或要丟掉的別台主機的),沒帶就是存著的。
+    func exclusivityKey(forRevoking credential: RetiringCredential) -> ExclusivityKey? {
+        let key = credential.attachments.relayAppKey ?? ((try? appKeys.appKey(for: credential.slot.host)) ?? nil)
+        guard let key, !key.isEmpty else { return nil }
+        return .appKey(host: credential.slot.host, value: key)
+    }
 
     /// 同一個房間(金鑰雜湊)、同一把釘住的主機公鑰才沿用。
     func credentialSurvives(from old: HostConfiguration.Connection, to new: HostConfiguration.Connection) -> Bool {

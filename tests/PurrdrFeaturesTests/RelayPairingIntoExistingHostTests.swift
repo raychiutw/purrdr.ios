@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
@@ -298,5 +299,61 @@ struct RelayPairingIntoExistingHostTests {
         #expect(model.possibleOrphanDevices.contains(https.id))
         #expect(throws: Never.self) { try model.connectionCredentials.dialPermit(for: slot, method: .relay) }
         #expect(model.hasLiveConnection(for: https.id))
+    }
+
+    @Test("第一次加中繼並選用(#1385):切換探測照跑,記 connection_switched")
+    func firstRelayAdditionRecordsTheConnectionSwitch() async throws {
+        let model = makeModel(hosts: [https])
+        let codes = Mutex<[String]>([])
+        model.diagnosticEvents = DiagnosticEvents(
+            sink: nil, isEnabled: { false },
+            console: { event in if case .relay(_, let code, _, _, _, _, _) = event { codes.withLock { $0.append(code) } } })
+
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "relay-token", appKey: "relay-key")
+        for _ in 0..<200 where !codes.withLock({ $0.contains("connection_switched") }) {
+            await model.diagnosticEvents.flush()
+            await Task.yield()
+        }
+
+        #expect(codes.withLock { $0 }.contains("connection_switched"))
+    }
+
+    @Test("丟掉別台主機的權杖(#1385):用的是還沒存下的另一把 app 金鑰,不鎖這台主機的中繼撥號、也不重建它的連線")
+    func discardingAForeignTokenDoesNotLockTheHostsRelay() async throws {
+        let (model, afterFirst, _) = try repairedModel()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        model.useCredentialAdapters(credentialRegistry(appKeys: appKeys) { _ in
+            .attempt { for await _ in gate { break } }
+        })
+        let slot = relaySlot(afterFirst)
+        let member = model.member(for: .host(https.id))
+
+        model.connectionCredentials.discard(
+            token: "foreign", at: slot, via: .relay(Self.address), attachments: .relay(appKey: "someone-elses-key"), reason: .wrongHost)
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(throws: Never.self) { try model.connectionCredentials.dialPermit(for: slot, method: .relay) }
+        release.yield(())
+        for _ in 0..<50 { await Task.yield() }
+        #expect(model.member(for: .host(https.id)) === member)
+    }
+
+    @Test("整台刪除(#1385):目前使用是 SSH(清理不撤銷權杖),另一組 HTTPS 存同一把權杖:仍撤銷一次,不是 keptShared")
+    func deletingAHostRevokesTheSharedTokenWhenCleanupWouldNot() async throws {
+        let host = HostConfiguration(name: "Studio", connection: ConnectionMethodsModelTests.sshConnection)
+            .addingConnection(.https(ConnectionMethodsModelTests.address))
+        try tokens.setDeviceToken("same", for: host.id, connection: host.connections[0].id)
+        try tokens.setDeviceToken("same", for: host.id, connection: host.connections[1].id)
+        let model = makeModel(hosts: [host])
+        var calls: [String] = []
+        model.useCredentialAdapters(credentialRegistry { credential in
+            calls.append(credential.token)
+            return .attempt {}
+        })
+
+        _ = try await model.delete(host.id)
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(calls == ["same"])
     }
 }

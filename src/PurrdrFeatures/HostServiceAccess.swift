@@ -143,10 +143,11 @@ struct StoredRelayCredentials: RelayCredentialProviding {
 
     func credential() async throws -> RelayCredential {
         // 唯一的撥號閘門(#1383):退役舊權杖期間這把 app 金鑰被租約持有,所有撥號(聊天、設定頁、備援、預撥、重連)一律在這裡被擋下。
-        try leases?.checkPermit(.appKey(host: hostID))
+        // 鍵是實際要用的 app 金鑰的值:撤銷用的是別把金鑰時,這條撥號不受影響。
         guard let url = address.webSocketURL, let appKey = try appKeys.appKey(for: hostID), !appKey.isEmpty else {
             throw RelayEndpointError.notConfigured
         }
+        try leases?.checkPermit(.appKey(host: hostID, value: appKey))
         return RelayCredential(url: url, room: address.keyHash, appKey: appKey)
     }
 }

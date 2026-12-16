@@ -855,11 +855,13 @@ public final class HostsModel {
 
     /// 新增或編輯主機並儲存後：重讀清單並選取它。設定改了，那台主機的連線一律關閉重建。
     /// `selectingHost` 為 `false` 時不改選取中主機(在設定瀏覽另一台主機時儲存連線設定)。
-    public func didSave(_ host: HostConfiguration, selectingHost: Bool = true) {
+    /// - Parameter replacing: 這次存檔之前的設定。呼叫端已經先把新設定放進 `hosts`(例如憑證換新要與存檔一起同步記憶體)時帶它,
+    ///   切換探測與診斷才比得到「連線方式改變了」;沒帶就取 `hosts` 裡現有的。
+    public func didSave(_ host: HostConfiguration, selectingHost: Bool = true, replacing previous: HostConfiguration? = nil) {
         // Demo 模式中新增自己的主機:結束 Demo 模式,新主機才看得到(Demo 中真實主機一律隱藏,#741)。
         if isDemoMode { exitDemoMode() }
-        let isNewHost = !hosts.contains { $0.id == host.id }
-        let previousHost = hosts.first { $0.id == host.id }
+        let isNewHost = previous == nil && !hosts.contains { $0.id == host.id }
+        let previousHost = previous ?? hosts.first { $0.id == host.id }
         recordRelaySave(of: host, previous: previousHost)
         changeRecorder?.hostSaved(host.id)
         hosts = (try? sortedHosts()) ?? hosts
@@ -1164,8 +1166,18 @@ public final class HostsModel {
         // 失敗標出;目前使用那組由 adapter 收尾(推播配對、公鑰、撤銷)。要先退役其他組、再清目前使用那組的鍵:共用權杖由模組讀存檔判斷。
         // 合併被併入的主機(`cleansUpHost == false`)只清本機的鍵:主機上的設定還在用。
         if let removed {
+            // 整台刪除:同一把權杖存在好幾組只撤銷一次。目前使用那組是 HTTPS 或中繼時,它的清理自己會撤銷那把,別組同一把就不重複。
+            var revoked = Set<String>()
+            if cleansUpHost, removed.connection.method == .https || removed.connection.method == .relay,
+                let current = try? hostService.tokens.deviceToken(for: id, connection: removed.currentConnectionID) {
+                revoked.insert(current)
+            }
             for entry in removed.connections where entry.id != removed.currentConnectionID {
                 if cleansUpHost {
+                    if let token = try? hostService.tokens.deviceToken(for: id, connection: entry.id), !revoked.insert(token).inserted {
+                        try? hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id)
+                        continue
+                    }
                     let appKey = entry.connection.relay == nil ? nil : ((try? hostService.relayAppKeys.appKey(for: id)) ?? nil)
                     connectionCredentials.remove(
                         at: ConnectionSlot(host: id, connection: entry.id), connection: entry.connection, secret: secret,
@@ -1415,7 +1427,7 @@ public final class HostsModel {
             try store.save(updated)
             replaceHost(updated)
         }
-        if oldRelay == nil || replacedIsInUse { didSave(updated, selectingHost: false) }
+        if oldRelay == nil || replacedIsInUse { didSave(updated, selectingHost: false, replacing: current) }
     }
 
     /// 這台主機目前有沒有成員(連線與 model);測試用。

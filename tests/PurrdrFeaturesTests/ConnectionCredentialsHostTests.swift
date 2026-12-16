@@ -21,13 +21,18 @@ struct ConnectionCredentialsHostTests {
         let leases = DialLeaseTable()
         let provider = StoredRelayCredentials(hostID: host, address: Self.address, appKeys: appKeys, leases: leases)
 
-        leases.acquire(.appKey(host: host))
+        // 別把金鑰(例如要丟掉的別台主機權杖用的)持有租約:這條撥號不受影響。
+        leases.acquire(.appKey(host: host, value: "other"))
+        _ = try await provider.credential()
+        leases.release(.appKey(host: host, value: "other"))
+
+        leases.acquire(.appKey(host: host, value: "k"))
         await #expect(throws: DialDeferred.self) { _ = try await provider.credential() }
         // 另一台主機的鍵不受影響。
         let other = StoredRelayCredentials(hostID: UUID(), address: Self.address, appKeys: appKeys, leases: leases)
         await #expect(throws: RelayEndpointError.self) { _ = try await other.credential() }
 
-        leases.release(.appKey(host: host))
+        leases.release(.appKey(host: host, value: "k"))
         let credential = try await provider.credential()
         #expect(credential.appKey == "k")
     }

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import PurrdrCore
+import Synchronization
 
 /// 這一組連線方式附帶的憑證(#1383):中繼的 app 金鑰;HTTPS 與 SSH 沒有。
 struct CredentialAttachments: Sendable, Equatable {
@@ -52,8 +53,10 @@ struct Compensation {
 /// 引擎與呼叫端不改。一個 adapter 只看得到自己這一組(#1379)。
 @MainActor
 protocol CredentialAdapter {
-    /// 撥號互斥:撤銷連線與主連線會不會互踢。`nil` = 不互斥(HTTPS 撤銷是獨立的請求、SSH 臨時橋接各自一條)。
+    /// 撥號互斥:這一組撥號時用的鍵(撥號許可看它)。`nil` = 不互斥(HTTPS 撤銷是獨立的請求、SSH 臨時橋接各自一條)。
     func exclusivityKey(for slot: ConnectionSlot) -> ExclusivityKey?
+    /// 撤銷這把權杖的連線會用的鍵:與 `exclusivityKey(for: slot)` 相同才會與這組的主連線互踢(中繼:同一把 app 金鑰的值)。
+    func exclusivityKey(forRevoking credential: RetiringCredential) -> ExclusivityKey?
     /// 同一種方式內,改設定之後舊權杖還能不能用(取代 `HostConnectionFlow.tokenSurvives`)。種類不同由模組判定一律不能。
     func credentialSurvives(from old: HostConfiguration.Connection, to new: HostConfiguration.Connection) -> Bool
     /// 寫入這組的附屬憑證,回傳補償。權杖本身由模組寫。
@@ -63,6 +66,7 @@ protocol CredentialAdapter {
 }
 
 extension CredentialAdapter {
+    func exclusivityKey(forRevoking credential: RetiringCredential) -> ExclusivityKey? { exclusivityKey(for: credential.slot) }
     func stageAttachments(_ attachments: CredentialAttachments, at slot: ConnectionSlot) throws -> Compensation { .none }
 }
 
@@ -121,6 +125,10 @@ final class ConnectionCredentials {
     @ObservationIgnored private let slotsOfHost: (UUID) -> [ConnectionID]
     @ObservationIgnored private let sleep: Sleep
     @ObservationIgnored private let leases: DialLeaseTable
+    /// 這個實例目前持有的租約鍵:實例被換掉(釋放)時 `deinit` 一併釋放,否則撥號永遠被擋。
+    @ObservationIgnored private let heldKeys = Mutex<Set<ExclusivityKey>>([])
+    /// 這筆退役會不會與該組的主連線互踢:只有會互踢時,結算才需要重建那組連線。
+    @ObservationIgnored private var collides: [TokenRetirementEngine.ID: Bool] = [:]
     @ObservationIgnored private let isInUse: (ConnectionSlot) -> Bool
     @ObservationIgnored private let reconnect: (ConnectionSlot) -> Void
     @ObservationIgnored private var onSettled: ((ConnectionSlot, RetirementReason, RetirementOutcome) -> Void)?
@@ -150,6 +158,10 @@ final class ConnectionCredentials {
         self.reconnect = reconnect
         self.onSettled = onSettled
         engine = TokenRetirementEngine(deadline: deadline)
+    }
+
+    deinit {
+        for key in heldKeys.withLock({ $0 }) { leases.release(key) }
     }
 
     // MARK: - 撥號許可
@@ -213,7 +225,8 @@ final class ConnectionCredentials {
         }
         let adapter = adapters.adapter(for: credential.via.method)
         // 共用權杖:同主機其他組存著同一把,撤銷會把它們一起登出(由模組讀存檔判斷,呼叫端不傳旗標)。
-        let isShared = slotsOfHost(slot.host).contains { other in
+        // 整台刪除(`.hostRemoved`)時所有組都要清掉,共用只是「同一把撤銷一次」(由呼叫端去重),不能因共用就全都不撤銷。
+        let isShared = reason != .hostRemoved && slotsOfHost(slot.host).contains { other in
             other != slot.connection && ((try? store.deviceToken(for: slot.host, connection: other)) ?? nil) == credential.token
         }
         var plan = TokenRetirementEngine.Plan.attempt
@@ -234,9 +247,10 @@ final class ConnectionCredentials {
         nextID += 1
         let handle = Retirement(slot: slot)
         handles[id] = (handle, reason)
+        collides[id] = adapter.exclusivityKey(forRevoking: credential) == adapter.exclusivityKey(for: slot)
         works[id] = work
         let request = TokenRetirementEngine.Request(
-            slot: slot, token: credential.token, exclusivityKey: adapter.exclusivityKey(for: slot), isShared: isShared,
+            slot: slot, token: credential.token, exclusivityKey: adapter.exclusivityKey(forRevoking: credential), isShared: isShared,
             isUnconfirmed: credential.isUnconfirmed, plan: plan)
         var duplicate: Retirement?
         apply(engine.handle(.retire(id, request)), duplicate: &duplicate)
@@ -307,8 +321,12 @@ final class ConnectionCredentials {
     private func apply(_ decisions: [TokenRetirementEngine.Decision], duplicate: inout Retirement?) {
         for decision in decisions {
             switch decision {
-            case .acquireLease(let key): leases.acquire(key)
-            case .releaseLease(let key): leases.release(key)
+            case .acquireLease(let key):
+                heldKeys.withLock { _ = $0.insert(key) }
+                leases.acquire(key)
+            case .releaseLease(let key):
+                heldKeys.withLock { _ = $0.remove(key) }
+                leases.release(key)
             case .start(let id, let deadline): start(id, deadline: deadline)
             case .cancel(let id): attempts[id]?.cancel()
             case .settled(let id, let outcome): settle(id, outcome)
@@ -323,17 +341,22 @@ final class ConnectionCredentials {
         attempts[id] = Task { [weak self] in
             do {
                 try await work()
-                self?.send(.attemptSucceeded(id, inUse: self?.isInUse(slot) ?? false))
+                self?.send(.attemptSucceeded(id, inUse: self?.affectsRunningConnection(id, slot) ?? false))
             } catch {
                 let code = error is CancellationError ? "cancelled" : String(describing: type(of: error))
-                self?.send(.attemptFailed(id, code: code, inUse: self?.isInUse(slot) ?? false))
+                self?.send(.attemptFailed(id, code: code, inUse: self?.affectsRunningConnection(id, slot) ?? false))
             }
         }
         let sleep = sleep
         timers[id] = Task { [weak self] in
             do { try await sleep(deadline) } catch { return }
-            self?.send(.deadlineReached(id, inUse: self?.isInUse(slot) ?? false))
+            self?.send(.deadlineReached(id, inUse: self?.affectsRunningConnection(id, slot) ?? false))
         }
+    }
+
+    /// 結算時要不要重建這組連線:這組在用,而且撤銷用的鍵與它的主連線相同(不同就沒踢過它,不必重建)。
+    private func affectsRunningConnection(_ id: TokenRetirementEngine.ID, _ slot: ConnectionSlot) -> Bool {
+        (collides[id] ?? false) && isInUse(slot)
     }
 
     private func settle(_ id: TokenRetirementEngine.ID, _ outcome: RetirementOutcome) {
@@ -341,6 +364,7 @@ final class ConnectionCredentials {
         timers[id] = nil
         attempts[id] = nil
         works[id] = nil
+        collides[id] = nil
         guard let (handle, reason) = handles[id] else { return }
         handles[id] = nil
         if case .orphaned = outcome {

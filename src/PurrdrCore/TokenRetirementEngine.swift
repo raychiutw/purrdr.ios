@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 
 /// 一組連線方式的位置:主機 × 連線識別(ADR-0034)。權杖、租約、退役狀態都以它為鍵。
@@ -13,6 +14,7 @@ public struct ConnectionSlot: Hashable, Sendable {
 
 /// 撥號互斥鍵(#1383):同一把鍵同一時間只能有一條連線。
 /// 中繼是 app 金鑰(同一把金鑰的第二條連線,中繼會以 4000 取代前一條);HTTPS 與 SSH 沒有。
+/// 鍵只看「實際用的那把 app 金鑰的值」(雜湊):撤銷用的金鑰與主連線不同(例如丟掉別台主機的權杖),就不互踢、不必鎖。
 public struct ExclusivityKey: Hashable, Sendable {
     public let host: UUID
     public let kind: String
@@ -23,6 +25,12 @@ public struct ExclusivityKey: Hashable, Sendable {
     }
 
     public static func appKey(host: UUID) -> ExclusivityKey { ExclusivityKey(host: host, kind: "app_key") }
+
+    /// 這台主機、這把 app 金鑰(以值的 SHA-256 前 8 bytes 區分,不存金鑰本身)。
+    public static func appKey(host: UUID, value: String) -> ExclusivityKey {
+        let digest = SHA256.hash(data: Data(value.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return ExclusivityKey(host: host, kind: "app_key:" + digest)
+    }
 }
 
 public enum OrphanReason: Equatable, Sendable {

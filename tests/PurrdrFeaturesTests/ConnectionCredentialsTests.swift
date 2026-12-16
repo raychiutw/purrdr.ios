@@ -281,6 +281,36 @@ struct ConnectionCredentialsTests {
         https.survives = false
         #expect(await credentials.replace(at: httpsSlot, from: httpsVia, to: httpsVia, secret: nil, isUnconfirmed: false)?.outcome == .revoked)
     }
+    // MARK: - 審查修正(PR #1385)
+
+    @Test("實例被釋放:持有中的租約跟著釋放,撥號恢復(不會永遠 DialDeferred)")
+    func releasingTheInstanceReleasesItsLeases() async throws {
+        let leases = DialLeaseTable()
+        relay.behavior = .hang
+        var credentials: ConnectionCredentials? = ConnectionCredentials(
+            store: store, adapters: CredentialAdapterRegistry { [relay] _ in relay }, slotsOfHost: { _ in [] },
+            sleep: RecordingSleeper().sleep, leases: leases)
+        _ = credentials?.retire(retiring(relaySlot, token: "old", via: relayVia), reason: .replaced)
+        #expect(leases.isHeld(.appKey(host: host)))
+
+        credentials = nil
+
+        #expect(!leases.isHeld(.appKey(host: host)))
+    }
+
+    @Test("整台刪除:同一把權杖存在好幾組也要撤銷(不判成 keptShared),且只撤銷一次")
+    func hostRemovalRevokesASharedTokenOnce() async throws {
+        try store.setDeviceToken("T", for: host, connection: relaySlot.connection)
+        try store.setDeviceToken("T", for: host, connection: httpsSlot.connection)
+        let credentials = makeCredentials()
+
+        let outcome = await credentials.remove(
+            at: httpsSlot, connection: httpsVia, secret: nil, isUnconfirmed: false, reason: .hostRemoved)?.outcome
+
+        #expect(outcome == .revoked)
+        #expect(https.log.all == ["revoke:T"])
+    }
+
 }
 
 @MainActor
