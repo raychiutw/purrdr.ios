@@ -25356,13 +25356,46 @@
         }
       }
     },
-    "If the host was reinstalled, remove this relay connection and add a new one." : {
+    "Same Host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果主機重新安裝過，請先刪除這組中繼連線，再新增一組。"
+            "value" : "是同一台"
+          }
+        }
+      }
+    },
+    "If you just reinstalled the host, tap “Same Host” to continue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你剛重裝過主機，請按「是同一台」繼續。"
+          }
+        }
+      }
+    },
+    "If you’re not sure, tap Cancel." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定的話，請按「取消」。"
+          }
+        }
+      }
+    },
+    "Purrdr doesn’t recognize this as the host you set up before." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 認不出這是你先前設定的那台主機。"
           }
         }
       }

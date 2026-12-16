@@ -51,7 +51,7 @@ struct RelayPairingIntoExistingHostTests {
         try tokens.setDeviceToken("https-token", for: https)
         let model = makeModel(hosts: [https])
 
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "relay-token", appKey: "relay-app-key")
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "relay-token", appKey: "relay-app-key", expectedIdentity: nil)
 
         #expect(model.hosts.count == 1)
         let updated = try #require(model.hosts.first)
@@ -70,7 +70,7 @@ struct RelayPairingIntoExistingHostTests {
     @Test("原主機已有中繼連線:換掉那組的位址與權杖,不重複加")
     func replacesAnExistingRelayConnection() throws {
         let model = makeModel(hosts: [https])
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", expectedIdentity: nil)
         let afterFirst = try #require(model.hosts.first)
         let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
         let other = try #require(
@@ -78,7 +78,7 @@ struct RelayPairingIntoExistingHostTests {
                 keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
                 relayURL: "https://purrdr-relay.other.workers.dev"))
 
-        try model.applyRelayPairing(to: afterFirst, address: other, deviceToken: "new-token", appKey: "new-key")
+        try model.applyRelayPairing(to: afterFirst, address: other, deviceToken: "new-token", appKey: "new-key", expectedIdentity: nil)
 
         let updated = try #require(model.hosts.first)
         #expect(updated.connections.count == 2)
@@ -90,7 +90,7 @@ struct RelayPairingIntoExistingHostTests {
     @Test("重新配對(#1375):換掉同一組中繼連線,沿用識別,目前使用的連線不變")
     func repairKeepsTheSelection() throws {
         let model = makeModel(hosts: [https])
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", expectedIdentity: nil)
         let afterFirst = try #require(model.hosts.first)
         let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
         let httpsID = try #require(afterFirst.connections.first { $0.connection.method == .https }).id
@@ -98,7 +98,7 @@ struct RelayPairingIntoExistingHostTests {
         try store.save(reselected)
         model.load()
 
-        try model.applyRelayPairing(to: reselected, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: reselected, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
 
         let updated = try #require(model.hosts.first)
         #expect(updated.connections.count == 2)
@@ -112,7 +112,7 @@ struct RelayPairingIntoExistingHostTests {
         try tokens.setDeviceToken("https-token", for: https)
         let model = makeModel(hosts: [https])
 
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "relay-token", appKey: "relay-app-key", selecting: false)
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "relay-token", appKey: "relay-app-key", selecting: false, expectedIdentity: nil)
 
         let updated = try #require(model.hosts.first)
         #expect(updated.connections.count == 2)
@@ -125,7 +125,7 @@ struct RelayPairingIntoExistingHostTests {
     @Test("重新配對(#1375):掃到的主機公鑰不是這組原本釘住的,拒絕、不存檔、權杖與金鑰不動")
     func repairRejectsADifferentHost() throws {
         let model = makeModel(hosts: [https])
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", expectedIdentity: nil)
         let afterFirst = try #require(model.hosts.first)
         let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
         let otherHost = try #require(
@@ -134,12 +134,73 @@ struct RelayPairingIntoExistingHostTests {
                 relayURL: "https://purrdr-relay.other.workers.dev"))
 
         #expect(throws: RelayHostSupportError.differentHost) {
-            try model.applyRelayPairing(to: afterFirst, address: otherHost, deviceToken: "new-token", appKey: "new-key", selecting: false)
+            try model.applyRelayPairing(to: afterFirst, address: otherHost, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
         }
 
         #expect(model.hosts.first == afterFirst)
         #expect(try tokens.deviceToken(for: https.id, connection: relayID) == "old-token")
         #expect(try appKeys.appKey(for: https.id) == "old-key")
+    }
+
+    @Test("重新配對遇到主機重裝(使用者確認接受那一把公鑰後):只換這一組的身分,別組不動,新權杖與金鑰換上,備援對這組的身分封鎖要解除")
+    func acceptedIdentityReplacesOnlyThisGroup() throws {
+        try tokens.setDeviceToken("https-token", for: https)
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", expectedIdentity: nil)
+        let afterFirst = try #require(model.hosts.first)
+        let relayEntry = try #require(afterFirst.connections.first { $0.connection.method == .relay })
+        let newKey = String(repeating: "cd", count: 32)
+        let reinstalled = try #require(RelayAddress(keyHash: Self.address.keyHash, hostPublicKey: newKey, relayURL: Self.address.relayURL))
+        let accepted = ExpectedHostIdentity.acceptedFingerprint(
+            RelayPairingInvitation.fingerprint(ofHostPublicKey: try #require(HostIdentityVerifier.bytes(hex: newKey))))
+
+        try model.applyRelayPairing(
+            to: afterFirst, address: reinstalled, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: accepted)
+
+        let updated = try #require(model.hosts.first)
+        #expect(updated.connections.count == 2)
+        let newRelay = try #require(updated.connections.first { $0.id == relayEntry.id })
+        #expect(newRelay.identity == .relayPublicKey(newKey))
+        #expect(newRelay.connection.relay == reinstalled)
+        #expect(updated.connections.first { $0.connection.method == .https } == afterFirst.connections.first { $0.connection.method == .https })
+        #expect(try tokens.deviceToken(for: self.https.id, connection: relayEntry.id) == "new-token")
+        #expect(try tokens.deviceToken(for: self.https) == "https-token")
+        #expect(try appKeys.appKey(for: self.https.id) == "new-key")
+        #expect(HostFailover.Signature(afterFirst).replacedIdentities(in: HostFailover.Signature(updated)) == [relayEntry.id])
+    }
+
+    @Test("確認接受 A 之後存檔時出現第三把公鑰 B:擋下,什麼都不寫")
+    func acceptedFingerprintRejectsAThirdKey() throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", expectedIdentity: nil)
+        let afterFirst = try #require(model.hosts.first)
+        let keyA = String(repeating: "cd", count: 32)
+        let keyB = String(repeating: "ef", count: 32)
+        let accepted = ExpectedHostIdentity.acceptedFingerprint(
+            RelayPairingInvitation.fingerprint(ofHostPublicKey: try #require(HostIdentityVerifier.bytes(hex: keyA))))
+        let third = try #require(RelayAddress(keyHash: Self.address.keyHash, hostPublicKey: keyB, relayURL: Self.address.relayURL))
+
+        #expect(throws: RelayHostSupportError.differentHost) {
+            try model.applyRelayPairing(
+                to: afterFirst, address: third, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: accepted)
+        }
+        #expect(model.hosts.first == afterFirst)
+    }
+
+    @Test("沒有確認(預期是釘住的身分)時換身分被擋:什麼都不寫")
+    func unconfirmedIdentityChangeIsRejected() throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", expectedIdentity: nil)
+        let afterFirst = try #require(model.hosts.first)
+        let reinstalled = try #require(
+            RelayAddress(keyHash: Self.address.keyHash, hostPublicKey: String(repeating: "cd", count: 32), relayURL: Self.address.relayURL))
+
+        #expect(throws: RelayHostSupportError.differentHost) {
+            try model.applyRelayPairing(
+                to: afterFirst, address: reinstalled, deviceToken: "new-token", appKey: "new-key", selecting: false,
+                expectedIdentity: .pinned(Self.address.hostIdentity))
+        }
+        #expect(model.hosts.first == afterFirst)
     }
 
     /// 撤銷記錄:token、經哪個連線(位址)、當時帶的 app 金鑰。
@@ -150,7 +211,7 @@ struct RelayPairingIntoExistingHostTests {
         revoke: @escaping @MainActor (RetiringCredential) -> RevocationPlan
     ) throws -> (model: HostsModel, afterFirst: HostConfiguration, newService: RelayAddress) {
         let model = makeModel(hosts: [https], revoke: revoke)
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", expectedIdentity: nil)
         let afterFirst = try #require(model.hosts.first)
         let newService = try #require(
             RelayAddress(
@@ -171,7 +232,7 @@ struct RelayPairingIntoExistingHostTests {
             return .attempt({ _ in throw HostServiceError.unreachable })
         }
 
-        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
         await executor.runAll()
 
         #expect(calls.count == 1)
@@ -188,11 +249,11 @@ struct RelayPairingIntoExistingHostTests {
             calls += 1
             return .attempt({ _ in })
         }
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", expectedIdentity: nil)
         #expect(calls == 0)
         let afterFirst = try #require(model.hosts.first)
 
-        try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
         await executor.runAll()
 
         #expect(calls == 1)
@@ -207,11 +268,11 @@ struct RelayPairingIntoExistingHostTests {
             return .attempt({ _ in throw HostServiceError.unreachable })
         }
         try tokens.setDeviceToken("shared-token", for: https)
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "shared-token", appKey: "old-key")
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "shared-token", appKey: "old-key", expectedIdentity: nil)
         let afterFirst = try #require(model.hosts.first)
         let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
 
-        try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
         await executor.runAll()
 
         #expect(calls == 0)
@@ -225,7 +286,7 @@ struct RelayPairingIntoExistingHostTests {
         let (model, afterFirst, newService) = try repairedModel { _ in .attempt({ _ in }) }
         let ref = ConnectionRef(slot: relaySlot(afterFirst), method: .relay)
 
-        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
 
         // 立刻是新設定(與存檔一致);撤銷期間撥號等待。
         #expect(model.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
@@ -240,7 +301,7 @@ struct RelayPairingIntoExistingHostTests {
     @Test("撤銷期間改名(#1375):存回去的是新位址,不會把舊位址寫回")
     func renamingDuringRevocationKeepsTheNewAddress() async throws {
         let (model, afterFirst, newService) = try repairedModel { _ in .attempt({ _ in }) }
-        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
 
         try model.rename(https.id, to: "新名字")
 
@@ -251,7 +312,7 @@ struct RelayPairingIntoExistingHostTests {
     @Test("被換掉的中繼那組不是目前使用的(#1383):撤銷期間 HTTPS 的撥號不受影響(互斥只在 app 金鑰上),hosts 立刻是新設定")
     func revokingAnUnusedRelayConnectionDoesNotBlockHTTPS() async throws {
         let model = makeModel(hosts: [https]) { _ in .attempt({ _ in }) }
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", selecting: false)
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", selecting: false, expectedIdentity: nil)
         let afterFirst = try #require(model.hosts.first)
         #expect(afterFirst.currentConnectionID == https.currentConnectionID)
         let newService = try #require(
@@ -260,7 +321,7 @@ struct RelayPairingIntoExistingHostTests {
                 relayURL: "https://purrdr-relay.other.workers.dev"))
         let httpsRef = ConnectionRef(slot: ConnectionSlot(host: https.id, connection: https.currentConnectionID), method: .https)
 
-        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
 
         try await model.connectionCredentials.gate.permit(httpsRef)
         #expect(executor.waitingDialCount == 0)
@@ -273,7 +334,7 @@ struct RelayPairingIntoExistingHostTests {
         let (model, afterFirst, newService) = try repairedModel { _ in .attempt({ _ in }) }
         let ref = ConnectionRef(slot: relaySlot(afterFirst), method: .relay)
 
-        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false, expectedIdentity: nil)
         let dial = executor.dial { try await model.connectionCredentials.gate.permit(ref) }
         #expect(await executor.waitUntilDialWaiting(1))
         executor.fireDeadline(try #require(executor.runningIDs.first))
@@ -291,7 +352,7 @@ struct RelayPairingIntoExistingHostTests {
             sink: nil, isEnabled: { false },
             console: { event in if case .relay(_, let code, _, _, _, _, _) = event { codes.withLock { $0.append(code) } } })
 
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "relay-token", appKey: "relay-key")
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "relay-token", appKey: "relay-key", expectedIdentity: nil)
         await model.switchRecord?.value
         await model.diagnosticEvents.flush()
 

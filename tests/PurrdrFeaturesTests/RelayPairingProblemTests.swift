@@ -96,10 +96,10 @@ struct RelayPairingProblemTests {
         #expect(RelayPairingProblem.denied.canScanAgain)
     }
 
-    @Test("不是同一台主機(#1375):說明多一步——主機重新安裝過就先刪除這組中繼連線再新增")
-    func differentHostSuggestsRemovingAndAddingAgain() {
+    @Test("不是同一台主機(#1375):只請使用者在對的主機上重新產生 QR code,不說要刪掉重加(重裝有確認流程)")
+    func differentHostOnlyAsksForANewQRCode() {
         let steps = RelayPairingProblem.differentHost.steps
-        #expect(steps.count == 2)
-        #expect(steps.last?.contains("remove this relay connection") == true)
+        #expect(steps.count == 1)
+        #expect(steps.first?.contains("remove") == false)
     }
 }

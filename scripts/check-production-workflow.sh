@@ -45,12 +45,12 @@ if [ -z "$scan_line" ] || [ -z "$export_line" ] || [ "$scan_line" -ge "$export_l
   fail=1
 fi
 
-# 發版守門四條不變式(#1391):鎖 commit、不容錯、機密只在步驟 env、concurrency 分開。
+# 發版守門結構式不變式(#1391):鎖 commit、不容錯、機密只在步驟 env、concurrency 分開。
 # 以 YAML 語法樹判斷(scripts/workflow-guards.rb,不靠縮排或 pattern 黑名單)。
-# if 允許清單(每行附理由):scripts/workflow-tolerated/production-if.tsv;不在清單的步驟與 job 條件(含 if: false)一律擋(#1396)。
-# 容錯允許清單(每行附理由):scripts/workflow-tolerated/production.tsv(`|| true` 只在讀 entitlements 的行)。
+# if 允許清單(每行附理由):scripts/workflow-tolerated/common-if.tsv(兩邊共用)加 production-if.tsv(獨有);不在清單的步驟與 job 條件(含 if: false)一律擋(#1396)。
+# 容錯允許清單(每行附理由):scripts/workflow-tolerated/common.tsv(兩邊共用)加 production.tsv(獨有)(`|| true` 只在讀 entitlements 的行)。
 # 正式 build 沒有任何步驟可以 continue-on-error。
-if ! ruby scripts/workflow-guards.rb "$file" --group testflight-production --tolerated scripts/workflow-tolerated/production.tsv --allowed-if scripts/workflow-tolerated/production-if.tsv; then
+if ! ruby scripts/workflow-guards.rb "$file" --group testflight-production --tolerated scripts/workflow-tolerated/common.tsv --tolerated scripts/workflow-tolerated/production.tsv --allowed-if scripts/workflow-tolerated/common-if.tsv --allowed-if scripts/workflow-tolerated/production-if.tsv; then
   fail=1
 fi
 # beta(testflight-beta)與正式不共用 group,等待中的正式 build 才不會被 beta 取代。

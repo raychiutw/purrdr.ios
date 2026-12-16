@@ -126,7 +126,7 @@ public struct HostScreens {
         } else {
             return nil
         }
-        let newHostSave: RelayPairingModel.SaveHost = { host, token, appKey in
+        let newHostSave: RelayPairingModel.SaveHost = { host, token, appKey, _ in
             let access = hosts.hostService
             try access.tokens.setDeviceToken(token, for: host)
             do {
@@ -159,10 +159,11 @@ public struct HostScreens {
         let hosts = hosts
         let hostID = host.id
         guard RelayConnectionOffer.canReplace(host) == (replacing != nil) else { return nil }
-        let saveIntoThisHost: RelayPairingModel.SaveHost = { paired, token, appKey in
+        let saveIntoThisHost: RelayPairingModel.SaveHost = { paired, token, appKey, expected in
             guard case .relay(let address) = paired.connection else { throw RelayHostSupportError.hostLacksRelay }
             let current = hosts.hosts.first { $0.id == hostID } ?? host
-            try hosts.applyRelayPairing(to: current, address: address, deviceToken: token, appKey: appKey, selecting: false)
+            try hosts.applyRelayPairing(
+                to: current, address: address, deviceToken: token, appKey: appKey, selecting: false, expectedIdentity: expected)
         }
         let setup = makeRelaySetup(saveHost: saveIntoThisHost)
         setup?.hostName = host.name
@@ -171,7 +172,7 @@ public struct HostScreens {
         setup?.pairing.updatesExistingConnection = replacing != nil
         // 重新配對與換服務:只能是同一台主機,公鑰要等於這組原本釘住的(只比這組自己的,不比其他連線方式)。
         if let replacing, let pinned = host.connections.first(where: { $0.id == replacing })?.connection.relay?.hostPublicKey {
-            setup?.pairing.requireHostPublicKey(pinned)
+            setup?.pairing.requireHostPublicKey(pinned, allowingIdentityChange: true)
             setup?.pairing.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
                 // 配對到不是同一台主機:剛拿到、不會存下的權杖經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
                 hosts?.discardUnwantedRelayToken(host: hostID, connection: replacing, address: address, token: token, appKey: appKey)

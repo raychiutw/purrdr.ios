@@ -1,5 +1,5 @@
 #!/bin/sh
-# 發版 workflow 四條結構式不變式(#1391,scripts/workflow-guards.rb)的 mutation,beta 與正式的測試共用。
+# 發版 workflow 結構式不變式(#1391,scripts/workflow-guards.rb)的 mutation,beta 與正式的測試共用。
 # 載入前要先有 mutate、expect_ok、expect_fail、work、wf,並定義 guard_only <檔案>(只跑 workflow-guards.rb,參數同 check 腳本)。
 
 # 先以 sed 改成 m.yml,再整份改成 4 格縮排(Psych 重新輸出),驗證守門不依賴縮排風格。
@@ -169,7 +169,7 @@ permissions:/'
           echo hi >> "$GITHUB_STATE"'
   mutate_guard "把機密衍生變數寫進 GITHUB_ENV(未宣告的步驟)" 's/run: xcodebuild -version/run: echo "K=$ASC_PRIVATE_KEY" >> "$GITHUB_ENV"/'
 
-  # 5. 步驟與 job 的 if 只有允許清單放行(#1396)。只跑守門,確保是 if 規則本身擋下。
+  # 4. 步驟與 job 的 if 只有允許清單放行(#1396)。只跑守門,確保是 if 規則本身擋下。
   mutate_guard "關鍵步驟加 if: false" 's/^      - name: 工具鏈版本/&\
         if: false/'
   mutate_guard '關鍵步驟加 if: 運算式 false' 's/^      - name: 工具鏈版本/&\
@@ -184,7 +184,13 @@ permissions:/'
   mutate_reindented "關鍵步驟加 if: false" 's/^      - name: 工具鏈版本/&\
         if: false/'
 
-  # 6. 必要指令只認「實際會執行的指令」:行尾註解不算,引號內與 $#、${#x} 的 # 不是註解。
+  # 共用允許清單(common-if.tsv、common.tsv):兩邊都讀它,所以共用檔裡的條件或行被改,守門也要紅(去重後不能讓共用項失效)。
+  sed_mutation "共用 if 允許清單的條件被改" 's/\talways() && steps.dsym/\talways() \&\& false \&\& steps.dsym/' scripts/workflow-tolerated/common-if.tsv "$work/common-if.tsv" &&
+    { COMMON_IF="$work/common-if.tsv"; expect_fail "共用 if 允許清單的條件被改,守門要紅" guard_only "$wf"; unset COMMON_IF; }
+  sed_mutation "共用容錯清單的行被改" 's/aps="\$(/aps2="$(/' scripts/workflow-tolerated/common.tsv "$work/common.tsv" &&
+    { COMMON_TSV="$work/common.tsv"; expect_fail "共用容錯清單的行被改,守門要紅" guard_only "$wf"; unset COMMON_TSV; }
+
+  # 5. 必要指令只認「實際會執行的指令」:行尾註解不算,引號內與 $#、${#x} 的 # 不是註解。
   mutate "必要指令只出現在行尾註解" 's/ruby scripts\/wait-for-testflight\.rb/true # ruby scripts\/wait-for-testflight.rb/'
   mutate "必要指令只出現在整行註解" 's/ruby scripts\/wait-for-testflight\.rb/true\
           # ruby scripts\/wait-for-testflight.rb/'
@@ -197,7 +203,7 @@ permissions:/'
   ruby scripts/workflow-guards.rb "$work/c.yml" --print-commands > "$work/c.out"
   expect_fail "--print-commands 去掉行尾註解" grep -q "# 說明" "$work/c.out"
 
-  # 4. concurrency
+  # 6. concurrency
   mutate "job 層另設 concurrency" 's/^    environment: testflight/&\
     concurrency: other/'
   mutate "cancel-in-progress 改 true" 's/cancel-in-progress: false/cancel-in-progress: true/'
