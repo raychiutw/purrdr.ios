@@ -24,10 +24,14 @@ public struct ConnectionID: Sendable, Hashable, Codable {
 public struct HostConnectionEntry: Sendable, Hashable, Identifiable {
     public var id: ConnectionID
     public var connection: HostConfiguration.Connection
+    /// 這一組連線方式自己記下的主機身分(#1379、J1):HTTPS 的主機服務身分指紋。只和這一組上次記下的比對,不跨組、不拿去備援或加為連線方式的比對。
+    /// `nil` 是還沒記下(下次連上時記下)。SSH 的 host key 在 `SSHSettings.hostKeyPin`、中繼的公鑰在 `RelayAddress`,各自獨立。只存這支裝置,不同步。
+    public var identityPin: HostKeyFingerprint?
 
-    public init(id: ConnectionID, connection: HostConfiguration.Connection) {
+    public init(id: ConnectionID, connection: HostConfiguration.Connection, identityPin: HostKeyFingerprint? = nil) {
         self.id = id
         self.connection = connection
+        self.identityPin = identityPin
     }
 }
 
@@ -133,8 +137,20 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         get { connections.first { $0.id == currentConnectionID }?.connection ?? connections[0].connection }
         set {
             guard let index = connections.firstIndex(where: { $0.id == currentConnectionID }) else { return }
+            if connections[index].connection.method != newValue.method { connections[index].identityPin = nil }
             connections[index].connection = newValue
         }
+    }
+    /// 某一組自己記下的主機身分(J1:身分只屬於那一組)。
+    public func identityPin(of id: ConnectionID) -> HostKeyFingerprint? { connections.first { $0.id == id }?.identityPin }
+    /// 目前使用那一組的主機身分(連線建立時用:連線對的是目前使用那一組)。
+    public var currentIdentityPin: HostKeyFingerprint? { identityPin(of: currentConnectionID) }
+    /// 寫入某一組的主機身分;沒有這個識別就不動。
+    public func settingIdentityPin(_ pin: HostKeyFingerprint?, for id: ConnectionID) -> HostConfiguration {
+        guard let index = connections.firstIndex(where: { $0.id == id }) else { return self }
+        var host = self
+        host.connections[index].identityPin = pin
+        return host
     }
     /// 連線測試偵測到的作業系統。
     public var operatingSystem: HostOperatingSystem?
@@ -153,20 +169,16 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public var alternateConnections: [Connection]
     /// 使用者選擇「不合併」:不再被問，也不當合併候選。
     public var keepSeparate: Bool
-    /// HTTPS 主機的身分釘選(purrdr.ios#903):第一次配對時記下的主機身分公鑰指紋,之後每次連線都要對得上。
-    /// `nil` 是還沒記下(舊版主機服務不出示身分,或 0.58 之前存的主機:下次連上時記下)。只存在這支裝置,不同步。
-    public var hostIdentityPin: HostKeyFingerprint?
 
     public init(
         id: UUID = UUID(), name: String, connection: Connection, operatingSystem: HostOperatingSystem? = nil,
         enabledAgents: Set<AgentID>? = nil, needsReconfirmation: Bool = false,
         hostServiceID: String? = nil, alternateConnections: [Connection] = [], keepSeparate: Bool = false,
-        hostIdentityPin: HostKeyFingerprint? = nil
+        identityPin: HostKeyFingerprint? = nil
     ) {
-        self.hostIdentityPin = hostIdentityPin
         self.id = id
         self.name = name
-        let entry = HostConnectionEntry(id: .legacy(for: id), connection: connection)
+        let entry = HostConnectionEntry(id: .legacy(for: id), connection: connection, identityPin: identityPin)
         self.connections = [entry]
         self.currentConnectionID = entry.id
         self.automaticFailover = false
@@ -220,7 +232,7 @@ extension HostConfiguration: Codable {
     }
 
     fileprivate enum ConnectionKeys: String, CodingKey {
-        case method, endpoint, herdr, hostKeyPin, authentication, hostService, relay, id
+        case method, endpoint, herdr, hostKeyPin, authentication, hostService, relay, id, identityPin
     }
 
     public init(from decoder: any Decoder) throws {
@@ -232,7 +244,8 @@ extension HostConfiguration: Codable {
         needsReconfirmation = try container.decodeIfPresent(Bool.self, forKey: .needsReconfirmation) ?? false
         hostServiceID = try container.decodeIfPresent(String.self, forKey: .hostServiceID)
         keepSeparate = try container.decodeIfPresent(Bool.self, forKey: .keepSeparate) ?? false
-        hostIdentityPin = try container.decodeIfPresent(HostKeyFingerprint.self, forKey: .hostIdentityPin)
+        // 舊格式的主機層級身分(0.59 以前):搬到目前使用那一組(J5)。新格式每組自己有 `identityPin`,以它為準。
+        let legacyPin = try container.decodeIfPresent(HostKeyFingerprint.self, forKey: .hostIdentityPin)
         alternateConnections = try Self.decodeAlternates(from: container)
         automaticFailover = try container.decodeIfPresent(Bool.self, forKey: .automaticFailover) ?? false
         allowsRelayFailover = try container.decodeIfPresent(Bool.self, forKey: .allowsRelayFailover) ?? false
@@ -240,13 +253,16 @@ extension HostConfiguration: Codable {
             // 新格式:有序 connections 為準(舊欄位只是寫給舊版 app 讀的,內容是目前使用那一組)。
             var list = try container.nestedUnkeyedContainer(forKey: .connections)
             var entries: [HostConnectionEntry] = []
+            var hasOwnPins = false
             while !list.isAtEnd {
                 let nested = try list.nestedContainer(keyedBy: ConnectionKeys.self)
+                hasOwnPins = hasOwnPins || nested.contains(.identityPin)
                 entries.append(
                     HostConnectionEntry(
                         id: try nested.decode(ConnectionID.self, forKey: .id),
                         connection: try Self.connection(
-                            method: nested.decode(ConnectionMethod.self, forKey: .method), fields: nested, defaultAuthentication: nil)))
+                            method: nested.decode(ConnectionMethod.self, forKey: .method), fields: nested, defaultAuthentication: nil),
+                        identityPin: try nested.decodeIfPresent(HostKeyFingerprint.self, forKey: .identityPin)))
             }
             guard !entries.isEmpty else {
                 throw DecodingError.dataCorruptedError(forKey: .connections, in: container, debugDescription: "connections 是空的")
@@ -254,6 +270,9 @@ extension HostConfiguration: Codable {
             connections = entries
             let current = try container.decodeIfPresent(ConnectionID.self, forKey: .currentConnectionID)
             currentConnectionID = entries.contains { $0.id == current } ? current! : entries[0].id
+            if !hasOwnPins, let legacyPin, let index = connections.firstIndex(where: { $0.id == currentConnectionID }) {
+                connections[index].identityPin = legacyPin
+            }
         } else {
             let single: Connection
             if container.contains(.connection) {
@@ -267,7 +286,7 @@ extension HostConfiguration: Codable {
                     fields: decoder.container(keyedBy: ConnectionKeys.self), defaultAuthentication: .deviceKey)
             }
             // 舊資料遷移成一組:識別由主機 id 推出,每次讀都一樣(權杖的鍵因此不變)。
-            let entry = HostConnectionEntry(id: .legacy(for: id), connection: single)
+            let entry = HostConnectionEntry(id: .legacy(for: id), connection: single, identityPin: legacyPin)
             connections = [entry]
             currentConnectionID = entry.id
         }
@@ -300,7 +319,8 @@ extension HostConfiguration: Codable {
         if needsReconfirmation { try container.encode(true, forKey: .needsReconfirmation) }
         try container.encodeIfPresent(hostServiceID, forKey: .hostServiceID)
         if keepSeparate { try container.encode(true, forKey: .keepSeparate) }
-        try container.encodeIfPresent(hostIdentityPin, forKey: .hostIdentityPin)
+        // 舊版 app 讀的是主機層級欄位:寫它讀得到的那一組(舊式識別那組)的身分。每組自己的在 `connections`。
+        try container.encodeIfPresent(legacyCompatibleEntry.identityPin, forKey: .hostIdentityPin)
         try encodeAlternates(into: &container)
         var nested = container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
         try Self.encodeFields(of: legacyCompatibleConnection, into: &nested)
@@ -311,6 +331,7 @@ extension HostConfiguration: Codable {
             for entry in connections {
                 var item = list.nestedContainer(keyedBy: ConnectionKeys.self)
                 try item.encode(entry.id, forKey: .id)
+                try item.encodeIfPresent(entry.identityPin, forKey: .identityPin)
                 try Self.encodeFields(of: entry.connection, into: &item)
             }
             try container.encode(currentConnectionID, forKey: .currentConnectionID)
@@ -322,9 +343,11 @@ extension HostConfiguration: Codable {
     /// 舊欄位(`connection` 與攤平欄位)描述的那一組。舊版 app 讀裝置權杖用主機 id(= 舊式識別那組的鍵),
     /// 所以只要舊式那組還在就寫它:目前使用換到別組時,舊版 app 也不會把舊式組的權杖送到別組的位址(#1269、ADR-0034 實作紀錄)。
     /// 舊式那組已刪除(它的權杖鍵也清掉了)就寫目前使用那組:舊版 app 讀不到權杖,只會顯示未配對。
-    fileprivate var legacyCompatibleConnection: Connection {
-        connections.first { $0.id == .legacy(for: id) }?.connection ?? connection
+    fileprivate var legacyCompatibleEntry: HostConnectionEntry {
+        connections.first { $0.id == .legacy(for: id) } ?? connections.first { $0.id == currentConnectionID } ?? connections[0]
     }
+
+    fileprivate var legacyCompatibleConnection: Connection { legacyCompatibleEntry.connection }
 
     fileprivate static func encodeFields(of connection: Connection, into nested: inout KeyedEncodingContainer<ConnectionKeys>) throws {
         try nested.encode(connection.method, forKey: .method)
@@ -413,9 +436,11 @@ extension HostConfiguration {
 
 extension HostConfiguration {
     /// 加一組連線方式(附在最後,不改目前使用)。
-    public func addingConnection(_ connection: Connection, id: ConnectionID = ConnectionID(UUID())) -> HostConfiguration {
+    public func addingConnection(
+        _ connection: Connection, id: ConnectionID = ConnectionID(UUID()), identityPin: HostKeyFingerprint? = nil
+    ) -> HostConfiguration {
         var host = self
-        host.connections.append(HostConnectionEntry(id: id, connection: connection))
+        host.connections.append(HostConnectionEntry(id: id, connection: connection, identityPin: identityPin))
         return host
     }
 
@@ -423,6 +448,7 @@ extension HostConfiguration {
     public func replacingConnection(_ id: ConnectionID, with connection: Connection) -> HostConfiguration {
         guard let index = connections.firstIndex(where: { $0.id == id }) else { return self }
         var host = self
+        if host.connections[index].connection.method != connection.method { host.connections[index].identityPin = nil }
         host.connections[index].connection = connection
         return host
     }
@@ -465,33 +491,6 @@ public enum HostMerge {
         public var connectionIDMap: [ConnectionID: ConnectionID]
     }
 
-    /// 身分驗證的結果(主機 ID 只用來辨識、不是憑證,不能只憑它就信任新組)。
-    public enum Identity: Sendable, Equatable {
-        /// 可比對的釘選都一致。
-        case matched
-        /// 兩邊都有同種釘選卻不同:可能不是同一台主機,一律擋下。
-        case mismatch
-        /// 沒有可比對的釘選(新組是第一次看到、舊版主機服務不出示身分,或兩邊釘選是不同種金鑰):要使用者明確確認。
-        case unverifiable
-    }
-
-    /// 比對既有主機與新加主機的主機身分釘選:同種才比(主機服務身分指紋對指紋、中繼的 Noise 公鑰對公鑰);
-    /// SSH host key 是另一把金鑰(Tailscale SSH 與 OpenSSH 各有自己的),不拿來比。
-    public static func identity(existing: HostConfiguration, added: HostConfiguration) -> Identity {
-        var compared = false
-        if let kept = existing.hostIdentityPin, let new = added.hostIdentityPin {
-            if kept != new { return .mismatch }
-            compared = true
-        }
-        let keptKeys = Set(existing.connections.compactMap { $0.connection.relay?.hostPublicKey })
-        let newKeys = Set(added.connections.compactMap { $0.connection.relay?.hostPublicKey })
-        if !keptKeys.isEmpty, !newKeys.isEmpty {
-            if keptKeys.isDisjoint(with: newKeys) { return .mismatch }
-            compared = true
-        }
-        return compared ? .matched : .unverifiable
-    }
-
     /// 新加的主機該問使用者要不要加成另一種連線方式的既有主機;沒有就 `nil`。
     /// 主機 ID 相同、既有主機還沒有這種連線方式、雙方都沒選過「不合併」才算。
     public static func candidate(for added: HostConfiguration, among hosts: [HostConfiguration]) -> HostConfiguration? {
@@ -502,23 +501,22 @@ public enum HostMerge {
         }
     }
 
-    /// 把 `added` 的連線方式加進 `existing`:保留既有主機的 id、名稱、Agent 設定、目前使用與身分釘選;被加的連線附在最後。
-    /// `hostIdentityPin` 是主機層級欄位(主機服務身分是整台主機的):既有主機沒有釘選時沿用被加那筆的,有就以既有的為準
-    /// (兩邊都有且不同的情形已由 `identity` 擋下)。身分驗證由呼叫端先做(`identity`)。
+    /// 把 `added` 的連線方式加進 `existing`:保留既有主機的 id、名稱、Agent 設定與目前使用;被加的連線附在最後。
+    /// 不比對任何身分(#1379、J4):每組連線方式的身分各自跟著那一組走,被加那組帶著自己記下的身分過來。
     public static func adding(_ added: HostConfiguration, to existing: HostConfiguration) -> Result {
         var host = existing
-        host.hostIdentityPin = existing.hostIdentityPin ?? added.hostIdentityPin
         host.hostServiceID = existing.hostServiceID ?? added.hostServiceID
         let addedID = ConnectionID.legacy(for: added.id)
         var idMap: [ConnectionID: ConnectionID] = [:]
         for entry in added.connections {
             if let same = host.connections.first(where: { $0.connection == entry.connection }) {
                 idMap[entry.id] = same.id
+                if same.identityPin == nil, let pin = entry.identityPin { host = host.settingIdentityPin(pin, for: same.id) }
                 continue
             }
             // 第一組沿用被加那筆的舊式識別(它的權杖原本就在那把鍵下),其餘組換新識別。
             let id = entry.id == addedID ? addedID : ConnectionID(UUID())
-            host = host.addingConnection(entry.connection, id: id)
+            host = host.addingConnection(entry.connection, id: id, identityPin: entry.identityPin)
             idMap[entry.id] = id
         }
         return Result(host: host, retiredID: added.id, addedConnectionID: addedID, connectionIDMap: idMap)

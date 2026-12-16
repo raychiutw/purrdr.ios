@@ -13,15 +13,14 @@ struct HostFailoverRebuiltEngineTests {
         var host = HostConfiguration(name: "Studio", connection: HostFailoverModelTests.sshConnection)
             .addingConnection(.https(HostFailoverModelTests.address))
         host.automaticFailover = true
-        host.hostIdentityPin = HostFailoverModelTests.pin
-        let first = host.connections[0].id
+                let first = host.connections[0].id
         let second = host.connections[1].id
         let failover = HostFailover(host: host, startingAt: nil, unpaired: [second], now: Date())
 
         var engine = failover.rebuiltEngine(for: host, startingAt: first, unpaired: [second])
 
         #expect(engine.skipped[second] == .needsPairing)
-        #expect(engine.noteFailure(.stuck, identityPinned: true, now: Date()) == .stay)
+        #expect(engine.noteFailure(.stuck, now: Date()) == .stay)
         #expect(engine.active == first)
     }
 }

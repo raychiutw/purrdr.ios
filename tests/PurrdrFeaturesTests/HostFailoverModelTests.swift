@@ -27,7 +27,8 @@ struct HostFailoverModelTests {
         if withRelay { host = host.addingConnection(Self.relayConnection) }
         host.automaticFailover = failover
         host.allowsRelayFailover = relayConsent
-        if pinned { host.hostIdentityPin = Self.pin }
+        // 每一組各自記下自己的身分(#1379、J1);`pinned: false` 是每一組都還沒記下。
+        if pinned { for entry in host.connections { host = host.settingIdentityPin(Self.pin, for: entry.id) } }
         return host
     }
 
@@ -143,15 +144,14 @@ struct HostFailoverModelTests {
         #expect(model.failoverStatus(of: single.id) == nil)
     }
 
-    @Test("沒有已記下的主機身分:不換路,狀態卡說明要先連上一次")
-    func unpinnedDoesNotSwitch() {
+    @Test("沒有已記下的主機身分也照常換路,狀態卡沒有「先連上一次」的說明(J2)")
+    func unpinnedStillSwitches() {
         let host = host(pinned: false)
         let (model, _) = makeModel(host)
         send(.connectingStuck, to: host, in: model)
         let status = model.failoverStatus(of: host.id)
-        #expect(status?.activeID == host.connections[0].id)
-        #expect(status?.waitsForIdentity == true)
-        #expect(model.overview(for: .host(host.id))?.failoverNote?.notices.isEmpty == false)
+        #expect(status?.activeID == host.connections[1].id)
+        #expect(model.overview(for: .host(host.id))?.failoverNote?.notices.isEmpty ?? true)
     }
 
     @Test("身分不符的那組被擋下:不換過去,狀態卡警告")
@@ -305,7 +305,7 @@ struct HostFailoverModelTests {
         send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.skipped[host.connections[0].id] == .identityMismatch)
         var updated = try #require(model.hosts.first { $0.id == host.id })
-        updated.hostIdentityPin = Self.otherPin
+        updated = updated.settingIdentityPin(Self.otherPin, for: host.connections[0].id)
         store.hosts = [updated]
         model.load()
         _ = model.member(for: .host(host.id))
@@ -444,7 +444,6 @@ struct HostFailoverModelTests {
             name: "Studio", connection: .tailscaleSSH(.init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray"))))
             .addingConnection(.https(Self.address))
         host.automaticFailover = true
-        host.hostIdentityPin = Self.pin
         let (model, _) = makeModel(host)
         send(.connectingStuck, to: host, in: model)
         let note = model.overview(for: .host(host.id))?.failoverNote
@@ -457,7 +456,6 @@ struct HostFailoverModelTests {
         var host = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress("studio-a.tail1234.ts.net")!))
             .addingConnection(.https(Self.address))
         host.automaticFailover = true
-        host.hostIdentityPin = Self.pin
         let (model, _) = makeModel(host)
         send(.connectingStuck, to: host, in: model)
         let note = model.overview(for: .host(host.id))?.failoverNote

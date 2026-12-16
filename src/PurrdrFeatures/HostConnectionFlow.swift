@@ -316,14 +316,11 @@ package final class HostConnectionFlow {
         }
     }
 
-    /// 這個位址要比對的已記下身分:已存的主機、位址沒變、不用重新確認才有;換了位址或新主機是第一次配對。
+    /// 這個位址要比對的已記下身分:只看正在編輯的這一組自己記下的(#1379、J1);新增一組、換了位址、要重新確認的是第一次配對,不比對。
     private func identityPin(for address: HostServiceAddress) -> HostKeyFingerprint? {
-        guard let existing, !existing.needsReconfirmation else { return nil }
-        // 新增一組連線方式:同一台主機的另一個位址,身分要對得上已記下的指紋(不符一律擋下,ADR-0034)。
-        // 編輯非目前使用的那組也一樣:換位址不能換成別台機器(身分釘選是整台主機的)。
-        if isAdding || entryID != existing.currentConnectionID { return existing.hostIdentityPin }
+        guard let existing, !isAdding, !existing.needsReconfirmation else { return nil }
         guard existingEntry?.connection.hostService == address || existing.previousConnection(.https)?.hostService == address else { return nil }
-        return existing.hostIdentityPin
+        return existing.identityPin(of: entryID)
     }
 
     /// HTTPS 連線測試每一步(配對、讀 Agent 列表)的期限(#728)。與 `HostCommandDeadline.probe`(10 秒)同風格，
@@ -481,9 +478,7 @@ package final class HostConnectionFlow {
     /// 只換這次作用的那一組;新增一組附在最後、不改目前使用。新主機就是單一連線。
     private func composed(name: String, connection: HostConfiguration.Connection, operatingSystem: HostOperatingSystem?, identityPin: HostKeyFingerprint?) -> HostConfiguration {
         guard let existing else {
-            var host = HostConfiguration(id: hostID, name: name, connection: connection, operatingSystem: operatingSystem)
-            host.hostIdentityPin = identityPin
-            return host
+            return HostConfiguration(id: hostID, name: name, connection: connection, operatingSystem: operatingSystem, identityPin: identityPin)
         }
         var host = existing
         host.needsReconfirmation = false
@@ -491,17 +486,20 @@ package final class HostConnectionFlow {
         // 先前連線(#1208)只記錄:換成這種連線方式了,同種類的那一筆已經用上,清掉避免堆疊。
         host.alternateConnections = existing.alternateConnections.filter { $0.method != connection.method }
         if isAdding {
-            host = host.addingConnection(connection, id: entryID)
-            host.hostIdentityPin = existing.hostIdentityPin ?? identityPin
+            // 新增的一組帶著自己第一次看到的身分,不沿用別組的(J1)。
+            host = host.addingConnection(connection, id: entryID, identityPin: identityPin)
         } else {
             host.name = name
+            let previousPin = existing.identityPin(of: entryID)
             host = host.replacingConnection(entryID, with: connection)
-            if let identityPin { host.hostIdentityPin = identityPin }
-            // 作用的那組換了位址:不再是同一台主機的證據,主機 ID 與身分釘選都作廢(重新配對時重新記下)。
-            if let previous = existingEntry?.connection, previous.hostService != connection.hostService || previous.ssh?.endpoint.host != connection.ssh?.endpoint.host {
-                if entryID == existing.currentConnectionID { host.hostServiceID = nil }
-                if identityPin == nil, connection.hostService != nil, entryID == existing.currentConnectionID { host.hostIdentityPin = nil }
-            }
+            // 這一組的身分:這次連線測試有回報就更新,沒回報就保留它自己原本的;換了位址就作廢(重新配對時重新記下)。
+            let changedAddress: Bool = {
+                guard let previous = existingEntry?.connection else { return false }
+                return previous.hostService != connection.hostService || previous.ssh?.endpoint.host != connection.ssh?.endpoint.host
+            }()
+            host = host.settingIdentityPin(identityPin ?? (changedAddress ? nil : previousPin), for: entryID)
+            // 作用的那組換了位址:不再是同一台主機的證據,主機 ID 作廢。
+            if changedAddress, entryID == existing.currentConnectionID { host.hostServiceID = nil }
         }
         return host
     }
@@ -589,7 +587,7 @@ package final class HostConnectionFlow {
         _ token: String, address: HostServiceAddress, slot: ConnectionSlot, host: HostConfiguration, oldSecret: HostSecret?
     ) throws {
         try connectionCredentials.install(
-            IssuedCredential(deviceToken: token, identityPin: host.hostIdentityPin), at: ConnectionRef(slot: slot, method: .https), in: host,
+            IssuedCredential(deviceToken: token, identityPin: host.identityPin(of: slot.connection)), at: ConnectionRef(slot: slot, method: .https), in: host,
             retiringVia: existingEntry?.connection, secret: oldSecret, isUnconfirmed: existing?.needsReconfirmation ?? false,
             reason: .repaired
         ) {

@@ -57,3 +57,13 @@
 
 - **替換連線方式時撤銷舊權杖**:編輯單組連線時,那組的種類或位址換了(HTTPS 改 SSH、SSH 改 HTTPS、換了 SSH 主機〔位址或埠〕),舊權杖本機刪掉並請主機撤銷(經 `ConnectionCredentials.retire(.replaced…)`,由那一組自己的連線方式 adapter 撤銷,規則見 ADR-0036;原 `HostConnectionFlow.retireToken`／`HostsModel.retireReplacedToken` 與各 adapter 的 `revokeDeviceToken` 已刪)。失敗不擋存檔,記入 `possibleOrphanDevices`(只在本次執行)。換成中繼、同位址、同一台 SSH 主機時權杖照用不撤銷。
 - **刪除整台主機撤銷失敗**:`HostsModel.unrevokedRemovedHostCount` 加診斷一行(只有主機 id);設定根頁主機區顯示一次白話提示,按「OK」關閉即清除。只在本次執行期間記著(沒有跨重啟保存,取捨:避免常駐噪音與多一份儲存)。
+
+## 更新 2026-12-16(#1379):身分每組一份、加為連線方式不比對
+
+取代上面「加為連線方式的身分驗證」「`hostIdentityPin` 仍是主機層級」「身分驗證的限制」三段:
+
+- **身分存在每一組**:`HostConfiguration.hostIdentityPin` 刪除,改為 `HostConnectionEntry.identityPin`(讀寫用 `identityPin(of:)`／`settingIdentityPin(_:for:)`,連線建立時用 `currentIdentityPin`)。連線方式換種類、HTTPS 組換位址時那一組的身分作廢,重新記下。
+- **加為連線方式不比對身分**(`HostMerge.identity`／`Identity`、`blockedMerge`、`PendingHostMerge.identity`、「這可能不是同一台主機」警告都刪除):詢問後直接加成一組,被加那組帶著自己記下的身分;既有同連線已存在時,既有沒有身分才採用被加那筆的。
+- **Keychain 遷移**:舊格式的主機層級 `hostIdentityPin` 讀入時搬到「目前使用那組」;新格式每組寫 `identityPin`(在 `connections` 項目裡),並照舊寫出主機層級 `hostIdentityPin`(內容是舊式識別那組的身分,給舊版 app 讀)。讀 `connections` 時只要任一項有 `identityPin` 就以各組自己的為準,否則才用主機層級值遷移。
+- 權杖搬鍵(`copyDeviceToken`)是同一組自己換鍵,不算組間關聯,保留。
+

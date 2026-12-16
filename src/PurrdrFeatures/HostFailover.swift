@@ -13,8 +13,6 @@ public struct HostFailoverStatus: Equatable, Sendable {
     public var isManualChoice: Bool
     /// 被跳過的組與原因(中繼裝置已滿或沒綁定、主機身分不符)。
     public var skipped: [ConnectionID: ConnectionFailoverEngine.SkipReason]
-    /// 還沒有記下主機身分、無從比對,所以暫時不換路。
-    public var waitsForIdentity: Bool
     /// 所有連線方式都不可用。
     public var noneAvailable: Bool
     /// 剛換路後建立新連線前要先等多久(全部連不上時越來越久)。
@@ -30,24 +28,25 @@ final class HostFailover {
         struct Path: Equatable {
             var id: ConnectionID
             var method: HostConfiguration.ConnectionMethod
+            /// 這一組自己已記下的主機身分:第一次記下(nil → 有值)不算改變;換成別的(重新確認、重新配對)才要重建引擎,清掉被擋下的這一組。
+            var pin: HostKeyFingerprint?
         }
 
         var paths: [Path]
         var current: ConnectionID
         var allowsRelay: Bool
-        /// 已記下的主機身分:第一次記下(nil → 有值)不算改變;換成別的(重新確認、重新配對)才要重建引擎,清掉被擋下的組。
-        var pin: HostKeyFingerprint?
 
         init(_ host: HostConfiguration) {
-            paths = host.connections.map { Path(id: $0.id, method: $0.connection.method) }
+            paths = host.connections.map { Path(id: $0.id, method: $0.connection.method, pin: $0.identityPin) }
             current = host.currentConnectionID
             allowsRelay = host.allowsRelayFailover
-            pin = host.hostIdentityPin
         }
 
         /// 引擎要不要重建。
         func needsRebuild(for new: Signature) -> Bool {
-            paths != new.paths || current != new.current || allowsRelay != new.allowsRelay || (pin != nil && pin != new.pin)
+            paths.map { [$0.id.rawValue.uuidString, $0.method.rawValue] } != new.paths.map { [$0.id.rawValue.uuidString, $0.method.rawValue] }
+                || current != new.current || allowsRelay != new.allowsRelay
+                || zip(paths, new.paths).contains { $0.pin != nil && $0.pin != $1.pin }
         }
     }
 
@@ -57,7 +56,6 @@ final class HostFailover {
     var generation = 0
     /// 最近一次換路是因為連不上(不是使用者指定)。
     var switchedAutomatically = false
-    var waitsForIdentity = false
     var noneAvailable = false
 
     init(host: HostConfiguration, startingAt: ConnectionID?, unpaired: Set<ConnectionID>, now: Date) {
@@ -84,7 +82,7 @@ final class HostFailover {
         return HostFailoverStatus(
             activeID: engine.active, preferredID: preferred, isFailedOver: engine.isFailedOver && switchedAutomatically,
             isManualChoice: engine.active != preferred && !switchedAutomatically, skipped: engine.skipped,
-            waitsForIdentity: waitsForIdentity, noneAvailable: noneAvailable, switchDelay: engine.switchDelay,
+            noneAvailable: noneAvailable, switchDelay: engine.switchDelay,
             triedCount: engine.triedSinceConnected)
     }
 }

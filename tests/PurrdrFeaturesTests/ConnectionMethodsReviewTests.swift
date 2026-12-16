@@ -134,26 +134,22 @@ struct ConnectionMethodsReviewTests {
         #expect(try tokens.deviceToken(for: host.id, connection: httpsID) == nil)
     }
 
-    @Test("編輯非目前使用的 HTTPS 組並改位址:身分要對得上現有釘選,不符擋下;相符則釘選不動")
-    func editingNonCurrentEntryAddressChecksIdentityPin() async throws {
-        let pinned = HostIdentityFixture()
-        let impostor = HostIdentityFixture()
+    @Test("編輯非目前使用的 HTTPS 組並改位址:不拿別組的身分比對(J1),這一組重新記下自己的,別組的不動")
+    func editingNonCurrentEntryAddressDoesNotCompareOtherGroupIdentity() async throws {
+        let firstGroup = HostIdentityFixture()
+        let newIdentity = HostIdentityFixture()
         var host = HostConfiguration(name: "Studio", hostService: Base.address).addingConnection(.https(Base.otherAddress))
-        host.hostIdentityPin = pinned.fingerprint
+        host = host.settingIdentityPin(firstGroup.fingerprint, for: host.connections[0].id)
         let secondID = host.connections[1].id
         let third = HostServiceAddress("studio-3.tail1234.ts.net")!
         store.hosts = [host]
         let draft = HostConnectionDraft(name: "Studio", connection: .https(third, pairingCode: "K7QM-2XPA"))
 
-        let bad = await httpsFlow(existing: host, target: .edit(secondID), identity: impostor)
-        await bad.test(draft)
-        #expect(bad.phase == .hostKeyChanged(presented: impostor.fingerprint, pinned: pinned.fingerprint))
-        #expect(bad.save(draft) == nil)
-
-        let good = await httpsFlow(existing: host, target: .edit(secondID), identity: pinned)
-        await good.test(draft)
-        let saved = try #require(good.save(draft))
-        #expect(saved.hostIdentityPin == pinned.fingerprint)
+        let flow = await httpsFlow(existing: host, target: .edit(secondID), identity: newIdentity)
+        await flow.test(draft)
+        let saved = try #require(flow.save(draft))
+        #expect(saved.identityPin(of: secondID) == newIdentity.fingerprint)
+        #expect(saved.identityPin(of: host.connections[0].id) == firstGroup.fingerprint)
         #expect(saved.connections[1].connection.hostService == third)
         #expect(saved.currentConnectionID == host.currentConnectionID)
     }
