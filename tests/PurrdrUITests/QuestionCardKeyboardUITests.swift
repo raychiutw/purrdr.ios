@@ -69,6 +69,21 @@ final class QuestionCardKeyboardUITests: XCTestCase {
         assertEveryOptionReachable(app, label, scrollsToEach: contentSize != "UICTContentSizeCategoryAccessibilityL")
     }
 
+    /// 提問卡比鍵盤上方剩下的高度還高(大字級,或注音這類較高的鍵盤):打自行輸入時文字框仍要看得到。
+    @MainActor func testCustomAnswerVisibleWhenCardTallerThanSpace() {
+        let app = XCUIApplication.launchUITestingConversation(
+            paneID: "w1:p1", arguments: ["-appearance", "dark"], contentSize: "UICTContentSizeCategoryAccessibilityL")
+        raiseQuestionCard(in: app)
+        raiseKeyboard(in: app)
+        XCTAssertTrue(app.waitForKeyboard(), "沒有鍵盤")
+        let input = app.element("question.customInput")
+        input.typeEnglish("hello")
+        let dock = app.element("question.dock")
+        _ = app.waitForSettledLayout([dock], timeout: 3)
+        XCTAssertLessThanOrEqual(input.frame.maxY, dock.frame.minY + 1, "自行輸入的文字框被底部動作區蓋住 input=\(input.frame) dock=\(dock.frame)")
+        XCTAssertGreaterThan(input.frame.maxY, app.conversationList.frame.minY + 20, "自行輸入的文字框捲出列表可見範圍 input=\(input.frame) list=\(app.conversationList.frame)")
+    }
+
     @MainActor func testDefaultSize() { check(contentSize: nil, label: "預設字級") }
 
     @MainActor func testExtraExtraLarge() {
