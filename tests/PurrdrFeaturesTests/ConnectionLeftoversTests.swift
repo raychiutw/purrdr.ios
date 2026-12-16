@@ -34,8 +34,8 @@ struct ConnectionLeftoversTests {
             flow = await reviews.httpsFlow(existing: host, target: target, connectionCredentials: credentials)
         } else {
             let dependencies = HostConnectionDependencies(
-                credentials: credentials, hostService: HostServiceAccess.ungated(tokens: reviews.tokens),
-                hostCredentials: HostCredentials(secrets: reviews.secrets), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
+                credentialLifecycle: credentials, hostService: HostServiceAccess.ungated(tokens: reviews.tokens),
+                sshCredentials: HostCredentials(secrets: reviews.secrets), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
             flow = HostConnectionFlow(store: reviews.store, existing: host, dependencies: dependencies, target: target)
         }
         return flow

@@ -156,7 +156,7 @@ package final class HostConnectionFlow {
     /// 連線方式的憑證生命週期(#1383):配對換新、這組被換掉、取消未存的配對時,舊權杖的退役都經它
     /// (共用權杖、撥號互斥、期限、失敗標孤兒的規則只在那裡)。composition root 建立的唯一實例,由 `HostScreens` 以 initializer 傳進來、
     /// 之後不換、沒有預設值也不自建。
-    @ObservationIgnored let lifecycle: ConnectionCredentials
+    @ObservationIgnored let connectionCredentials: ConnectionCredentials
 
     private func metered(_ channel: any HostChannel) -> any HostChannel {
         (channel as? SSHHostChannel)?.attachTraffic(recorder)
@@ -167,7 +167,7 @@ package final class HostConnectionFlow {
         store: any HostStore, existing: HostConfiguration? = nil, dependencies: HostConnectionDependencies,
         target: HostConnectionTarget? = nil, sleep: @escaping Sleep = Sleeping.task
     ) {
-        let credentials = dependencies.hostCredentials
+        let credentials = dependencies.sshCredentials
         let hostService = dependencies.hostService
         let makeChannel = dependencies.makeChannel
         self.sleep = sleep
@@ -177,7 +177,7 @@ package final class HostConnectionFlow {
         self.credentials = credentials
         self.hostService = hostService
         self.makeChannel = makeChannel
-        lifecycle = dependencies.credentials
+        connectionCredentials = dependencies.credentialLifecycle
         hostID = existing?.id ?? UUID()
     }
 
@@ -420,7 +420,7 @@ package final class HostConnectionFlow {
         self.pairing = nil
         // 還在等核准、或已被拒絕／過期的權杖,主機一律拒絕撤銷(只能查核准狀態):模組依 `isPendingApproval` 當成主機自己作廢(不是孤兒),
         // 本機丟掉、請求留在主機上,10 分鐘後自行作廢。核准過的才真的請主機撤銷。
-        lifecycle.retire(
+        connectionCredentials.retire(
             .discarded(
                 token: pairing.device.deviceToken, slot: ConnectionSlot(host: hostID, connection: entryID), via: .https(pairing.address),
                 attachments: .none, isPendingApproval: pairing.device.approval != .approved, reason: .unsavedPairing))
@@ -588,7 +588,7 @@ package final class HostConnectionFlow {
     private func writeToken(
         _ token: String, address: HostServiceAddress, slot: ConnectionSlot, host: HostConfiguration, oldSecret: HostSecret?
     ) throws {
-        try lifecycle.install(
+        try connectionCredentials.install(
             IssuedCredential(deviceToken: token, identityPin: host.hostIdentityPin), at: ConnectionRef(slot: slot, method: .https), in: host,
             retiringVia: existingEntry?.connection, secret: oldSecret, isUnconfirmed: existing?.needsReconfirmation ?? false,
             reason: .repaired
@@ -605,7 +605,7 @@ package final class HostConnectionFlow {
         guard !isAdding, let existing, let entry = existingEntry,
             let new = host.connections.first(where: { $0.id == entryID })?.connection
         else { return }
-        lifecycle.retire(
+        connectionCredentials.retire(
             .replaced(
                 slot: ConnectionSlot(host: existing.id, connection: entryID), from: entry.connection, to: new, secret: oldSecret, in: existing))
     }

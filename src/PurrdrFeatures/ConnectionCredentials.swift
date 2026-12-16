@@ -141,12 +141,6 @@ package protocol RetirementExecuting: AnyObject {
         _ id: Int, work: @escaping RevocationWork, sink: RevocationSink, deadline: Duration,
         finish: @escaping @MainActor (RetirementFinish) -> Void)
     func cancel(_ id: Int)
-    /// 等著撥號的數量變了(模組通知;測試替身據此觀察,正式實作不用理)。
-    func noteWaitingDials(_ count: Int)
-}
-
-extension RetirementExecuting {
-    package func noteWaitingDials(_ count: Int) {}
 }
 
 @MainActor
@@ -274,6 +268,7 @@ public final class ConnectionCredentials {
     @ObservationIgnored private let policy: RetirementPolicy
     @ObservationIgnored private var engine = TokenRetirementEngine()
     @ObservationIgnored private var nextID = 0
+    @ObservationIgnored private var nextBatch = 0
     @ObservationIgnored private var jobs: [TokenRetirementEngine.ID: (work: RevocationWork, sink: RevocationSink)] = [:]
     @ObservationIgnored private var handles: [TokenRetirementEngine.ID: (Retirement, RetirementReason)] = [:]
     @ObservationIgnored private var sinks: [TokenRetirementEngine.ID: RevocationSink] = [:]
@@ -296,7 +291,6 @@ public final class ConnectionCredentials {
     /// 唯一的撥號閘門:傳輸層取憑證前先問它。
     package var gate: any DialGating { Gate(credentials: self) }
 
-    private func dialWaitersChanged() { executor.noteWaitingDials(dialWaiters.count) }
 
     private struct Gate: DialGating {
         let credentials: ConnectionCredentials
@@ -316,7 +310,6 @@ public final class ConnectionCredentials {
                     continuation.resume(throwing: CancellationError())
                 } else {
                     dialWaiters[waiter] = (key, continuation)
-                    dialWaitersChanged()
                 }
             }
         } onCancel: {
@@ -326,7 +319,6 @@ public final class ConnectionCredentials {
 
     private func cancelWaiter(_ waiter: UUID) {
         dialWaiters.removeValue(forKey: waiter)?.continuation.resume(throwing: CancellationError())
-        dialWaitersChanged()
     }
 
     private func wake(_ key: ExclusivityKey) {
@@ -334,7 +326,6 @@ public final class ConnectionCredentials {
             dialWaiters[id] = nil
             waiter.continuation.resume()
         }
-        dialWaitersChanged()
     }
 
     // MARK: - 配對取得與換新(Saga)
@@ -405,28 +396,22 @@ public final class ConnectionCredentials {
         case .hostRemoved(let host, let secret, let cleanup):
             let ordered = host.connections.filter { $0.id == host.currentConnectionID } + host.connections.filter { $0.id != host.currentConnectionID }
             var result: [Retirement] = []
-            // 同一把權杖存在好幾組:只撤銷一次,其餘組只清本機的鍵、共用同一個把手。
-            // 靠引擎的重複判斷不夠——前一筆可能已經結算(引擎裡不再有它)第二筆才建立,所以這裡自己記這一次呼叫處理過的權杖。
-            var submitted: [String: Retirement] = [:]
+            let batch = nextBatch
+            nextBatch += 1
             for entry in ordered {
                 let slot = ConnectionSlot(host: host.id, connection: entry.id)
                 let isCurrent = entry.id == host.currentConnectionID
                 let token = storedToken(slot)
                 let entryCleanup = isCurrent ? cleanup : nil
                 guard token != nil || entryCleanup != nil else { continue }
-                if let token, entryCleanup == nil, let first = submitted[token] {
-                    try? store.setDeviceToken(nil, for: slot.host, connection: slot.connection)
-                    result.append(first)
-                    continue
-                }
-                let retirement = submit(
-                    RetiringCredential(
-                        slot: slot, token: token, via: entry.connection, host: host, secret: secret,
-                        isUnconfirmed: host.needsReconfirmation, cleanup: entryCleanup),
-                    reason: .hostRemoved)
-                if let token { submitted[token] = retirement }
-                result.append(retirement)
+                result.append(
+                    submit(
+                        RetiringCredential(
+                            slot: slot, token: token, via: entry.connection, host: host, secret: secret,
+                            isUnconfirmed: host.needsReconfirmation, cleanup: entryCleanup),
+                        reason: .hostRemoved, batch: batch))
             }
+            send(.endBatch(batch))
             for adapter in adapters.all { adapter.hostRemoved(host.id) }
             return result
         case .discarded(let token, let slot, let via, let attachments, let pending, let reason):
@@ -442,15 +427,20 @@ public final class ConnectionCredentials {
         ((try? store.deviceToken(for: slot.host, connection: slot.connection)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    private func submit(_ credential: RetiringCredential, reason: RetirementReason) -> Retirement {
+    private func submit(_ credential: RetiringCredential, reason: RetirementReason, batch: Int? = nil) -> Retirement {
         let slot = credential.slot
         if let token = credential.token, storedToken(slot) == token {
             try? store.setDeviceToken(nil, for: slot.host, connection: slot.connection)
         }
         let adapter = adapters.adapter(for: credential.via.method)
-        // 同主機同權杖已在處理:直接共用那一筆(不向 adapter 再要一份撤銷工作)。
-        if let token = credential.token, let existing = engine.pending(host: slot.host, token: token), let handle = handles[existing]?.0 {
-            return handle
+        // 同主機同權杖已在處理(或同一批裡剛結算):共用那一筆(不向 adapter 再要一份撤銷工作)。重複與否只有引擎判斷。
+        if let token = credential.token, let existing = engine.duplicate(host: slot.host, token: token, batch: batch) {
+            if let handle = handles[existing.id]?.0 { return handle }
+            if let outcome = existing.settled {
+                let handle = Retirement(slot: slot)
+                handle.settle(outcome, deviceKeyLeftBehind: nil)
+                return handle
+            }
         }
         // 共用權杖:同主機其他組存著同一把,撤銷會把它們一起登出(由模組讀存檔判斷,呼叫端不傳旗標)。
         // 整台刪除時所有組都要清掉,共用只是「同一把撤銷一次」(引擎依主機與權杖去重)。
@@ -478,7 +468,7 @@ public final class ConnectionCredentials {
         jobs[id] = job
         let request = TokenRetirementEngine.Request(
             slot: slot, token: credential.token, exclusivityKey: adapter.exclusivityKey(for: slot, revoking: credential), isShared: isShared,
-            isUnconfirmed: credential.isUnconfirmed, plan: plan, deadline: policy.deadline(reason))
+            isUnconfirmed: credential.isUnconfirmed, plan: plan, deadline: policy.deadline(reason), batch: batch)
         var duplicate: Retirement?
         apply(engine.handle(.retire(id, request)), duplicate: &duplicate)
         if let duplicate {
@@ -546,8 +536,8 @@ extension ConnectionCredentials {
             store: environment.hostService.tokens, adapters: .standard(environment: environment), executor: TaskRetirementExecutor(sleep: sleep),
             policy: .standard)
         return HostConnectionDependencies(
-            credentials: credentials, hostService: environment.hostService.gated(by: credentials),
-            hostCredentials: environment.credentials, makeChannel: environment.makeChannel)
+            credentialLifecycle: credentials, hostService: environment.hostService.gated(by: credentials),
+            sshCredentials: environment.credentials, makeChannel: environment.makeChannel)
     }
 
     /// 測試用:指定 adapter 與執行器(測試在建構時給,不換實例)。

@@ -21,9 +21,11 @@ struct TokenRetirementEngineTests {
 
     func request(
         _ slot: ConnectionSlot, token: String? = "old", key: ExclusivityKey? = nil, shared: Bool = false, unconfirmed: Bool = false,
-        plan: TokenRetirementEngine.Plan = .attempt, deadline: Duration = .seconds(10)
+        plan: TokenRetirementEngine.Plan = .attempt, deadline: Duration = .seconds(10), batch: Int? = nil
     ) -> TokenRetirementEngine.Request {
-        .init(slot: slot, token: token, exclusivityKey: key, isShared: shared, isUnconfirmed: unconfirmed, plan: plan, deadline: deadline)
+        .init(
+            slot: slot, token: token, exclusivityKey: key, isShared: shared, isUnconfirmed: unconfirmed, plan: plan, deadline: deadline,
+            batch: batch)
     }
 
     func isSettled(_ decisions: [TokenRetirementEngine.Decision]) -> Bool {
@@ -178,6 +180,28 @@ struct TokenRetirementEngineTests {
         #expect(engine.handle(.retire(2, request(slotB, token: "same"))) == [.duplicate(of: 1)])
         _ = engine.handle(.attemptSucceeded(1))
         #expect(engine.handle(.retire(3, request(slotB, token: "same"))) == [.start(3, deadline: ten)])
+    }
+
+    @Test("同一批(整台刪除)裡同一把權杖:前一筆已結算,後面的仍共用它的結果、不再撤銷;批次結束後忘記;別批不受影響")
+    func sameBatchDuplicateSurvivesSettlement() {
+        var engine = TokenRetirementEngine()
+        _ = engine.handle(.retire(1, request(slotA, token: "same", batch: 7)))
+        _ = engine.handle(.attemptSucceeded(1))
+
+        #expect(engine.duplicate(host: host, token: "same", batch: 7) == .init(id: 1, settled: .revoked))
+        #expect(engine.handle(.retire(2, request(slotB, token: "same", batch: 7))) == [.duplicate(of: 1)])
+        #expect(engine.duplicate(host: host, token: "same", batch: 8) == nil)
+        #expect(engine.duplicate(host: host, token: "same", batch: nil) == nil)
+
+        _ = engine.handle(.endBatch(7))
+        #expect(engine.duplicate(host: host, token: "same", batch: 7) == nil)
+    }
+
+    @Test("同一批裡不需撤銷就結算的(位址未確認):後面同權杖的也共用那個結果")
+    func sameBatchDuplicateOfAnImmediatelySettledOne() {
+        var engine = TokenRetirementEngine()
+        #expect(engine.handle(.retire(1, request(slotA, token: "same", unconfirmed: true, batch: 7))) == [.settled(1, .orphaned(.hostUnconfirmed))])
+        #expect(engine.duplicate(host: host, token: "same", batch: 7) == .init(id: 1, settled: .orphaned(.hostUnconfirmed)))
     }
 
     @Test("沒有權杖(只做清理)的退役不算重複")

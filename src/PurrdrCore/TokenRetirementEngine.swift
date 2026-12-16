@@ -118,11 +118,14 @@ public struct TokenRetirementEngine: Sendable {
         public var isUnconfirmed: Bool
         public var plan: Plan
         public var deadline: Duration
+        /// 同一次呼叫送進來的一批退役(整台刪除的每一組):批內同一把權杖共用第一筆的結果,**即使第一筆已經結算**。
+        public var batch: Int?
 
         public init(
             slot: ConnectionSlot, token: String?, exclusivityKey: ExclusivityKey?, isShared: Bool, isUnconfirmed: Bool, plan: Plan,
-            deadline: Duration
+            deadline: Duration, batch: Int? = nil
         ) {
+            self.batch = batch
             self.slot = slot
             self.token = token
             self.exclusivityKey = exclusivityKey
@@ -138,6 +141,19 @@ public struct TokenRetirementEngine: Sendable {
         case attemptSucceeded(ID)
         case attemptFailed(ID, code: String)
         case deadlineReached(ID)
+        /// 這一批送完了:忘掉批內的權杖紀錄。
+        case endBatch(Int)
+    }
+
+    /// 重複退役的查詢結果:共用的那一筆,以及它已結算時的結果(還在進行中是 `nil`)。
+    public struct Duplicate: Equatable, Sendable {
+        public var id: ID
+        public var settled: RetirementOutcome?
+
+        public init(id: ID, settled: RetirementOutcome?) {
+            self.id = id
+            self.settled = settled
+        }
     }
 
     public enum Decision: Equatable, Sendable {
@@ -155,6 +171,8 @@ public struct TokenRetirementEngine: Sendable {
     private var entries: [ID: Request] = [:]
     private var started: Set<ID> = []
     private var leases: [ExclusivityKey: Int] = [:]
+    /// 批內已出現的權杖(批次 → 權杖 → 那一筆與它的結果),批次結束才忘。
+    private var batches: [Int: [String: Duplicate]] = [:]
 
     public init() {}
 
@@ -167,18 +185,37 @@ public struct TokenRetirementEngine: Sendable {
         case .attemptSucceeded(let id): return finish(id, outcome: .revoked, cancels: false)
         case .attemptFailed(let id, let code): return finish(id, outcome: .orphaned(.failed(code: code)), cancels: false)
         case .deadlineReached(let id): return finish(id, outcome: .orphaned(.deadlineExceeded), cancels: true)
+        case .endBatch(let batch):
+            batches[batch] = nil
+            return []
         }
     }
 
-    /// 同主機、同權杖還沒結算的那一筆(重複退役共用它)。
-    public func pending(host: UUID, token: String) -> ID? {
-        order.first { entries[$0]?.slot.host == host && entries[$0]?.token == token }
+    /// 同主機、同權杖已經在退役的那一筆(重複退役共用它,不重複撤銷)——**唯一**判斷重複的地方:
+    /// 還沒結算的一律算;同一批(`batch`)裡已經結算的也算(整台刪除的下一組不會因為前一組剛好結算就再撤銷一次)。
+    public func duplicate(host: UUID, token: String, batch: Int?) -> Duplicate? {
+        if let id = order.first(where: { entries[$0]?.slot.host == host && entries[$0]?.token == token }) {
+            return Duplicate(id: id, settled: nil)
+        }
+        if let batch, let seen = batches[batch]?[token] { return seen }
+        return nil
     }
 
     private mutating func retire(_ id: ID, _ request: Request) -> [Decision] {
-        if let token = request.token, let existing = pending(host: request.slot.host, token: token) {
-            return [.duplicate(of: existing)]
+        if let token = request.token, let existing = duplicate(host: request.slot.host, token: token, batch: request.batch) {
+            return [.duplicate(of: existing.id)]
         }
+        let decisions = admit(id, request)
+        if let batch = request.batch, let token = request.token {
+            let settled = decisions.compactMap { decision -> RetirementOutcome? in
+                if case .settled(id, let outcome) = decision { outcome } else { nil }
+            }.first
+            batches[batch, default: [:]][token] = Duplicate(id: id, settled: settled)
+        }
+        return decisions
+    }
+
+    private mutating func admit(_ id: ID, _ request: Request) -> [Decision] {
         if request.isShared { return [.settled(id, .keptShared)] }
         if request.isUnconfirmed { return [.settled(id, .orphaned(.hostUnconfirmed))] }
         switch request.plan {
@@ -198,6 +235,7 @@ public struct TokenRetirementEngine: Sendable {
         entries[id] = nil
         started.remove(id)
         order.removeAll { $0 == id }
+        if let batch = request.batch, let token = request.token { batches[batch]?[token]?.settled = outcome }
         var decisions: [Decision] = cancels ? [.cancel(id)] : []
         decisions.append(.settled(id, outcome))
         if let key = request.exclusivityKey {

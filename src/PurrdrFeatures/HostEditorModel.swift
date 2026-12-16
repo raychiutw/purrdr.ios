@@ -278,7 +278,7 @@ public final class HostEditorModel {
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
         connectionTarget: HostConnectionTarget? = nil
     ) {
-        let credentials = dependencies.hostCredentials
+        let credentials = dependencies.sshCredentials
         let hostService = dependencies.hostService
         self.store = store
         self.renameHost = renameHost
@@ -615,7 +615,4 @@ extension HostEditorModel.KeyCheck {
         if case .valid = self { return true }
         return false
     }
-}
-
-extension HostEditorModel {
 }

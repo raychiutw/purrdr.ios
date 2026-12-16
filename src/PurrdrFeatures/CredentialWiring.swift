@@ -33,18 +33,18 @@ public struct RevocationEnvironment {
 /// 主機服務存取、SSH 的憑證與通道工廠。**只有 `ConnectionCredentials.assemble` 建得出來**(`init` 是 package,App module 看不到),
 /// 所以 App 只能成對拿到「模組＋已接閘門的存取」;`HostScreens` 從 `HostsModel` 取它轉交畫面 model。
 public struct HostConnectionDependencies {
-    public let credentials: ConnectionCredentials
+    public let credentialLifecycle: ConnectionCredentials
     public let hostService: HostServiceAccess
-    public let hostCredentials: HostCredentials
+    public let sshCredentials: HostCredentials
     public let makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
 
     package init(
-        credentials: ConnectionCredentials, hostService: HostServiceAccess, hostCredentials: HostCredentials,
+        credentialLifecycle: ConnectionCredentials, hostService: HostServiceAccess, sshCredentials: HostCredentials,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
-        self.credentials = credentials
+        self.credentialLifecycle = credentialLifecycle
         self.hostService = hostService
-        self.hostCredentials = hostCredentials
+        self.sshCredentials = sshCredentials
         self.makeChannel = makeChannel
     }
 }

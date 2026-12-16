@@ -26,7 +26,7 @@ enum TestCredentialModule {
             store: hostService.tokens, adapters: adapters ?? .standard(environment: environment),
             executor: executor ?? TaskRetirementExecutor(sleep: sleep), policy: policy)
         return HostConnectionDependencies(
-            credentials: module, hostService: hostService.gated(by: module), hostCredentials: credentials, makeChannel: makeChannel)
+            credentialLifecycle: module, hostService: hostService.gated(by: module), sshCredentials: credentials, makeChannel: makeChannel)
     }
 }
 

@@ -252,7 +252,7 @@ public final class AddHostGuideModel {
         store: any HostStore, dependencies: HostConnectionDependencies,
         existing: HostConfiguration? = nil, isSignedIn: @escaping @MainActor () async -> Bool = { false }
     ) {
-        let credentials = dependencies.hostCredentials
+        let credentials = dependencies.sshCredentials
         self.credentials = credentials
         self.isSignedIn = isSignedIn
         flow = HostConnectionFlow(
@@ -278,7 +278,7 @@ public final class AddHostGuideModel {
             if HostServicePairingLink.isPairingLink(url) {
                 let link = try HostServicePairingLink(url: url, policy: addressPolicy)
                 self.init(
-                    store: store, dependencies: dependencies, isSignedIn: isSignedIn)
+                store: store, dependencies: dependencies, isSignedIn: isSignedIn)
                 self.addressPolicy = addressPolicy
                 kind = .https
                 load(link.address)
@@ -289,7 +289,7 @@ public final class AddHostGuideModel {
             }
             let shared = try HostShareLink.decode(url, policy: addressPolicy)
             self.init(
-                    store: store, dependencies: dependencies, isSignedIn: isSignedIn)
+                store: store, dependencies: dependencies, isSignedIn: isSignedIn)
             self.addressPolicy = addressPolicy
             presetName = shared.name
             switch shared.connectionMethod {

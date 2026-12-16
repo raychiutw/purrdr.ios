@@ -240,7 +240,7 @@ public final class HostsModel {
     /// composition root 建立的**唯一**實例,以 initializer 傳進來、之後不換;測試要換 adapter 或執行器,在建構時給。
     @ObservationIgnored let connectionCredentials: ConnectionCredentials
     /// 畫面 model 共用的連線依賴(`HostScreens` 取它轉交,不再逐項傳)。
-    @ObservationIgnored let connection: HostConnectionDependencies
+    @ObservationIgnored let connectionDependencies: HostConnectionDependencies
     /// 自動備援引擎(#1271):每台開了自動備援的主機一份,只在記憶體(不存檔、不同步)。
     @ObservationIgnored private var failovers: [UUID: HostFailover] = [:]
     /// 使用者手動指定「目前使用」後,下一次建立引擎從那組開始(不是優先序第一組)。
@@ -292,9 +292,9 @@ public final class HostsModel {
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
     ) {
         // 憑證模組由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門);這裡沒有預設值、不自建、不換實例(ADR-0036)。
-        self.connection = connection
-        self.connectionCredentials = connection.credentials
-        let credentials = connection.hostCredentials
+        self.connectionDependencies = connection
+        self.connectionCredentials = connection.credentialLifecycle
+        let credentials = connection.sshCredentials
         let hostService = connection.hostService
         let makeChannel = connection.makeChannel
         self.deviceApprovalModelOverride = deviceApprovalModels
@@ -926,6 +926,8 @@ public final class HostsModel {
     public static let switchProbeDeadline: Duration = .seconds(20)
 
     /// 測試接點(正式程式不讀):最近一次 `connection_switched` 的記錄工作,測試 `await` 它、不輪詢也不睡。
+    /// 保留的理由:這是 model 自己的 fire-and-forget 工作(等舊連線關閉後才記事件),沒有可注入的 executor 或 recorder 能代為觀察
+    /// 「何時記完」(`DiagnosticEvents` 只有 flush,不知道還有沒有待記的工作)。
     @ObservationIgnored package private(set) var switchRecord: Task<Void, Never>?
 
     /// 最近一次切換連線方式後的探測結果(主機 id → 結果);失敗附白話原因。不自動換回舊連線。
@@ -1144,7 +1146,18 @@ public final class HostsModel {
 
     /// 測試接點(正式程式不讀):最近一次整台刪除的撤銷全部結算(含清理的結果寫進 `deviceKeyLeftBehind`)之後才完成的工作;
     /// 測試 `await` 它來斷言「沒有發生」的事,不必用 `Task.yield` 迴圈猜。
+    /// 保留的理由:這些測試用真的(假主機服務)撤銷連線,結算由真 `TaskRetirementExecutor` 驅動,不經 `ManualRetirementExecutor`,
+    /// 所以測試端拿不到 `Retirement` 把手;「結算後才寫進 `deviceKeyLeftBehind`」這一步是 model 自己的。
     @ObservationIgnored package private(set) var removalSettlement: Task<Void, Never>?
+
+    /// 重新配對時配到不是同一台主機:剛拿到、不會存下的中繼權杖,經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
+    /// 撤銷的意圖屬於擁有主機清單的這個 model,不寫在畫面組裝層。
+    package func discardUnwantedRelayToken(host: UUID, connection: ConnectionID, address: RelayAddress, token: String, appKey: String) {
+        connectionCredentials.retire(
+            .discarded(
+                token: token, slot: ConnectionSlot(host: host, connection: connection), via: .relay(address),
+                attachments: .relay(appKey: appKey), isPendingApproval: false, reason: .wrongHost))
+    }
 
     /// 沒能撤銷的舊裝置權杖留在這台主機的「已配對裝置」裡的主機(#887、#1383):畫面標出來讓使用者自己撤銷。只在這次執行期間記著。
     /// 來源是 `ConnectionCredentials`(撤銷失敗、逾時、沒有撤銷管道、位址未確認一律算)。

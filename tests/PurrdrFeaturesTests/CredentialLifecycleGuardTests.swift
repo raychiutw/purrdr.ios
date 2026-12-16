@@ -65,7 +65,7 @@ struct CredentialLifecycleGuardTests {
             let env = try SourceScan.file(name, in: .app)
             #expect(env.contains("connection : connection"), "\(name)")
         }
-        // 編譯期:會帶閘門的建構式與換閘門的函式對 App module 不可見(package),不可被改回 public。
+        // 原始碼掃描(輔助,真正的限制是 package／private 存取層級):確認會帶閘門的建構式與換閘門的函式沒被改回 public。
         let access = try SourceScan.file("HostServiceAccess.swift")
         #expect(access.contains("package init ( tokens :"))
         #expect(!access.contains("public init ( tokens :"))
@@ -76,8 +76,8 @@ struct CredentialLifecycleGuardTests {
         #expect(appHits.isEmpty, "App module 不可自己組有閘門(或沒有閘門)的存取:\n\(SourceScan.report(appHits))")
         // 流程持有的是建構時給的那一個,不能換。
         let flow = try SourceScan.file("HostConnectionFlow.swift")
-        #expect(flow.contains("let lifecycle : ConnectionCredentials"))
-        #expect(!flow.contains("var lifecycle"))
+        #expect(flow.contains("let connectionCredentials : ConnectionCredentials"))
+        #expect(!flow.contains("var connectionCredentials"))
     }
 
     @Test("沒有任何形式的預設值或自建:憑證模組參數不可為 optional、不可 = nil,撥號閘門沒有預設的 OpenDialGate(),也沒有 standalone")

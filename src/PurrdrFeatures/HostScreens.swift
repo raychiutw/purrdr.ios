@@ -82,7 +82,7 @@ public struct HostScreens {
     ) -> HostEditorModel {
         let hosts = hosts
         let editor = HostEditorModel(
-            store: hosts.store, editing: editing, dependencies: hosts.connection,
+            store: hosts.store, editing: editing, dependencies: hosts.connectionDependencies,
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget)
         if editing == nil, let method { editor.connectionMethod = method }
@@ -96,7 +96,7 @@ public struct HostScreens {
     /// 所有新增入口(歡迎頁、主機清單「＋」、「⋯」選單)開的新增主機引導(#341)。
     public func makeAddHostGuide() -> AddHostGuideModel {
         let guide = AddHostGuideModel(
-            store: hosts.store, dependencies: hosts.connection, isSignedIn: hosts.guideSignedInCheck)
+            store: hosts.store, dependencies: hosts.connectionDependencies, isSignedIn: hosts.guideSignedInCheck)
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
@@ -174,10 +174,7 @@ public struct HostScreens {
             setup?.pairing.requireHostPublicKey(pinned)
             setup?.pairing.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
                 // 配對到不是同一台主機:剛拿到、不會存下的權杖經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
-                hosts?.connectionCredentials.retire(
-                    .discarded(
-                        token: token, slot: ConnectionSlot(host: hostID, connection: replacing), via: .relay(address),
-                        attachments: .relay(appKey: appKey), isPendingApproval: false, reason: .wrongHost))
+                hosts?.discardUnwantedRelayToken(host: hostID, connection: replacing, address: address, token: token, appKey: appKey)
             }
         }
         return setup
@@ -186,7 +183,7 @@ public struct HostScreens {
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
     public func makeImportGuide(_ url: URL) throws -> AddHostGuideModel {
         let guide = try AddHostGuideModel(
-            store: hosts.store, dependencies: hosts.connection, isSignedIn: hosts.guideSignedInCheck, shortcut: .importLink(url))
+            store: hosts.store, dependencies: hosts.connectionDependencies, isSignedIn: hosts.guideSignedInCheck, shortcut: .importLink(url))
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
@@ -202,7 +199,7 @@ public struct HostScreens {
     /// 同步來、這支裝置還沒配對的 HTTPS 主機:直接到配對步驟(#344)。
     public func makePairingGuide(for host: HostConfiguration) throws -> AddHostGuideModel {
         let guide = try AddHostGuideModel(
-            store: hosts.store, dependencies: hosts.connection, isSignedIn: hosts.guideSignedInCheck, shortcut: .needsPairing(host))
+            store: hosts.store, dependencies: hosts.connectionDependencies, isSignedIn: hosts.guideSignedInCheck, shortcut: .needsPairing(host))
         guide.attachTraffic(hosts.trafficProvider)
         return guide
     }
@@ -213,10 +210,10 @@ public struct HostScreens {
         let saveIcon: @MainActor (HostIcon, UUID) -> Void = { [weak hosts] in hosts?.setIcon($0, for: $1) }
         if HostServicePairingLink.isPairingLink(url) {
             return HostEditorModel(
-                store: hosts.store, pairing: try HostServicePairingLink(url: url), dependencies: hosts.connection, saveIcon: saveIcon)
+                store: hosts.store, pairing: try HostServicePairingLink(url: url), dependencies: hosts.connectionDependencies, saveIcon: saveIcon)
         }
         return HostEditorModel(
-            store: hosts.store, importing: try HostShareLink.decode(url), dependencies: hosts.connection,
+            store: hosts.store, importing: try HostShareLink.decode(url), dependencies: hosts.connectionDependencies,
             saveIcon: saveIcon)
     }
 }

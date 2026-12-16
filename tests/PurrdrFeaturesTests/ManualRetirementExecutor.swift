@@ -35,22 +35,21 @@ final class ManualRetirementExecutor: RetirementExecuting {
         jobs[id] = nil
     }
 
-    /// 現在等著撥號的數量(模組在每次變動時通知)。
+    /// 被擋住(還沒結束)的撥號數:`dial` 開的撥號從開始到結束(通過、丟錯或取消)都算。
+    /// 閘門只有被擋時才會讓 `permit` 懸著,所以這個數就是「正在等」的撥號;正式型別不為測試多開觀察點。
     private(set) var waitingDialCount = 0
     private var endedDials = 0
     private var observers: [CheckedContinuation<Void, Never>] = []
 
-    func noteWaitingDials(_ count: Int) {
-        waitingDialCount = count
-        wakeObservers()
-    }
-
-    /// 在這個執行器上開一個撥號(`permit`),結束時(通過、丟錯或取消)會通知等待者——
+    /// 在這個執行器上開一個撥號(`permit`):結束時通知等待者——
     /// 所以「被擋的撥號」被改成丟錯時,`waitUntilDialWaiting` 立刻回 false,測試立刻失敗、不會卡到逾時。
     @discardableResult
     func dial(_ permit: @escaping @MainActor () async throws -> Void) -> Task<Void, any Error> {
         Task {
+            waitingDialCount += 1
+            wakeObservers()
             defer {
+                waitingDialCount -= 1
                 endedDials += 1
                 wakeObservers()
             }
@@ -58,8 +57,8 @@ final class ManualRetirementExecutor: RetirementExecuting {
         }
     }
 
-    /// 等到「等著撥號的數量」變成 `count`(以續體等待,不輪詢、不睡),回 true;
-    /// 撥號在那之前就結束了(沒有被擋住)回 false。
+    /// 等到懸著的撥號數變成 `count`(以續體等待,不輪詢、不睡),回 true;撥號在那之前就結束了(沒有被擋住)回 false。
+    /// main actor 是序列化的:`permit` 沒被擋住時,整段在同一個執行片段內結束,等待者醒來時看到的已經是「撥號結束」。
     func waitUntilDialWaiting(_ count: Int) async -> Bool {
         while true {
             if waitingDialCount == count { return true }

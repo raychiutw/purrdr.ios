@@ -230,6 +230,8 @@ struct ConnectionCredentialsTests {
 
         let result = await dial.result
         #expect(throws: CancellationError.self) { try result.get() }
+        // 取消的等待者沒有留在佇列:租約釋放時不會再去喚醒它(重複 resume 續體會直接崩潰)。
+        executor.succeed(0)
     }
 
     @Test("閘門:同一把鍵兩筆退役,第一筆結算後撥號仍等,全部結算才前進(租約計數)")

@@ -59,7 +59,7 @@ struct ConnectionMethodsReviewTests {
                 target: target, makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
         }
         let dependencies = HostConnectionDependencies(
-            credentials: connectionCredentials, hostService: access, hostCredentials: HostCredentials(secrets: secrets),
+            credentialLifecycle: connectionCredentials, hostService: access, sshCredentials: HostCredentials(secrets: secrets),
             makeChannel: ChannelFactory().make)
         return HostConnectionFlow(store: store, existing: host, dependencies: dependencies, target: target, sleep: RecordingSleeper().sleep)
     }
