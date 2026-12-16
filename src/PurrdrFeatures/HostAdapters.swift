@@ -153,6 +153,22 @@ public struct SSHBridgeTarget: Sendable {
     }
 }
 
+/// HTTPS 或中繼那一組建構主機服務連線要用的值(L2、#1379):這一組的識別、設定與自己的身分比對對象,
+/// **沒有整台主機的設定**(與 `SSHBridgeTarget` 對稱),所以建構路徑在編譯期就拿不到備援開關、其他組的身分或待確認狀態。
+struct HostServiceTarget: Sendable {
+    let slot: ConnectionSlot
+    let connection: HostConfiguration.Connection
+    /// 這一組自己要驗的身分(位址未確認時不算數);只有 HTTPS 組有。
+    let pinToVerify: HostKeyFingerprint?
+
+    /// 目前使用那一組。
+    init(_ configuration: HostConfiguration) {
+        slot = ConnectionSlot(host: configuration.id, connection: configuration.currentConnectionID)
+        connection = configuration.connection
+        pinToVerify = configuration.currentPinToVerify
+    }
+}
+
 struct HostAdapterTraits: Equatable, Sendable {
     /// 經主機服務(裝置權杖、主機服務版本與更新、配對、唯讀裝置)。
     var usesHostService: Bool
@@ -478,27 +494,33 @@ final class HTTPSHostAdapter: HostAdapter {
     /// 這台主機重用的連線(版本檢查、主機狀態頁、方案用量與能力組共用同一條);不是 HTTPS 或中繼主機時是 `nil`。
     func connection(for configuration: HostConfiguration) -> (any HostConnection)? {
         if let connection = connections[configuration.id] { return connection }
+        guard let connection = makeConnection(HostServiceTarget(configuration)) else { return nil }
+        connections[configuration.id] = connection
+        openedAt[configuration.id] = .now
+        return connection
+    }
+
+    /// 只看這一組自己的值(`HostServiceTarget`),不碰整台主機的設定。
+    private func makeConnection(_ target: HostServiceTarget) -> (any HostConnection)? {
         let connection: any HostConnection
-        switch configuration.connection {
-        case .https(let address): connection = environment.hostService.connection(for: configuration, address: address)
-        case .relay(let relay): connection = environment.hostService.connection(for: configuration, relay: relay)
+        switch target.connection {
+        case .https(let address): connection = environment.hostService.connection(for: target.slot, address: address)
+        case .relay(let relay): connection = environment.hostService.connection(for: target.slot, relay: relay)
         case .tailscaleSSH, .openSSH: return nil
         }
         let record = environment.recordHostIdentity
-        let slot = ConnectionSlot(host: configuration.id, connection: configuration.currentConnectionID)
+        let slot = target.slot
         // 已記下的身分每次握手都驗;還沒記下的(舊版存的主機)在第一次看到時記下。
         // 診斷:relay 的連線已在建立時帶 context(中繼傳輸也要用同一個);HTTPS 在這裡接上。
-        if case .https = configuration.connection {
-            (connection as? HTTPSHostConnection)?.attachDiagnostics(environment.eventContext(configuration.id.uuidString, .https))
+        if case .https = target.connection {
+            (connection as? HTTPSHostConnection)?.attachDiagnostics(environment.eventContext(slot.host.uuidString, .https))
         }
         (connection as? HTTPSHostConnection)?.identityPinning.configure(
-            pin: configuration.currentPinToVerify,
+            pin: target.pinToVerify,
             onRemember: { fingerprint in Task { @MainActor in record(fingerprint, slot) } })
-        environment.traffic.wire(connection, hostID: configuration.id)
+        environment.traffic.wire(connection, hostID: slot.host)
         // 關鍵請求的耗時(#689):出口建立連線時讀,與 SSH 連線相同。
         (connection as? HTTPSHostConnection)?.attachTimings(environment.operationTimings())
-        connections[configuration.id] = connection
-        openedAt[configuration.id] = .now
         return connection
     }
 

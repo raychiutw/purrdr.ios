@@ -120,15 +120,15 @@ public struct HostServiceAccess {
 
     /// 已存的 HTTPS 主機的連線。
     @MainActor
-    func connection(for host: HostConfiguration, address: HostServiceAddress) -> any HostConnection {
-        makeConnection(address, tokenSource(for: ConnectionRef(slot: ConnectionSlot(host: host.id, connection: host.currentConnectionID), method: .https)))
+    func connection(for slot: ConnectionSlot, address: HostServiceAddress) -> any HostConnection {
+        makeConnection(address, tokenSource(for: ConnectionRef(slot: slot, method: .https)))
     }
 
     /// 已存的中繼主機的連線:同一份主機服務協定與裝置權杖,傳輸換成中繼(#979)。
     @MainActor
-    func connection(for host: HostConfiguration, relay: RelayAddress) -> any HostConnection {
+    func connection(for slot: ConnectionSlot, relay: RelayAddress) -> any HostConnection {
         guard let makeRelayConnection else { return FailingHostConnection(error: HostServiceError.unsupported("relay")) }
-        return makeRelayConnection(relay, tokenSource(for: ConnectionRef(slot: ConnectionSlot(host: host.id, connection: host.currentConnectionID), method: .relay)))
+        return makeRelayConnection(relay, tokenSource(for: ConnectionRef(slot: slot, method: .relay)))
     }
 }
 
