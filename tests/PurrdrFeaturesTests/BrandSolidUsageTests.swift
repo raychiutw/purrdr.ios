@@ -90,9 +90,26 @@ struct BrandSolidUsageTests {
         #expect(violations.isEmpty, "自己指定顏色的 Label 要加 .keepsIconColor():\n\(violations.joined(separator: "\n"))")
     }
 
-    @Test("檔案頁的空狀態錯誤畫面不被清單圖示色染成綠色")
-    func folderErrorPlaceholdersAreNotGreen() throws {
-        let folder = try SourceScan.file("FolderBrowserView.swift")
-        #expect(folder.matches(".labelStyle(.automatic)").count >= 2, "兩個錯誤空狀態(讀不了、不在允許範圍)各自還原預設 label style")
+    @Test("全部 ContentUnavailableView(空狀態、錯誤、搜尋無結果)維持系統灰:不吃清單的品牌綠 label style")
+    func emptyStatesStaySystemGray() throws {
+        #expect(try SourceScan.file("IconMonochrome.swift").contains("func emptyStateLabels()"), "找不到 emptyStateLabels()")
+        var violations: [String] = []
+        var scanned = 0
+        for file in SourceScan.files(.features) {
+            let tokens = file.all.tokens
+            let starts = file.matches("ContentUnavailableView").map(\.range.lowerBound)
+            for (index, start) in starts.enumerated() {
+                // 從這個呼叫到下一個 ContentUnavailableView(或最多 600 個 token)之間,要出現 .emptyStateLabels()
+                // (多個具名尾隨閉包的呼叫,修飾鏈掃描器接不到,所以用區間判斷)。
+                let end = min(tokens.count, index + 1 < starts.count ? starts[index + 1] : start + 600, start + 600)
+                let text = tokens[start ..< end].map(\.text).joined()
+                scanned += 1
+                if !(text.contains(".emptyStateLabels()") || text.contains(".labelStyle(.automatic)")) {
+                    violations.append("\(file.name):\(tokens[start].line)")
+                }
+            }
+        }
+        #expect(scanned >= 30, "掃描器找不到 ContentUnavailableView(掃描規則壞了?)")
+        #expect(violations.isEmpty, "空狀態要接 .emptyStateLabels():\n\(violations.joined(separator: "\n"))")
     }
 }

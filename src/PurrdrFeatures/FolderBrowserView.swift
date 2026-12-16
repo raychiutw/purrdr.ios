@@ -168,8 +168,8 @@ struct FolderBrowserView: View {
                         .primaryInlineButton()
                         .accessibilityIdentifier("files.retry")
                 }
+                .emptyStateLabels()
                 .accessibilityIdentifier("files.error")
-                .labelStyle(.automatic) // 錯誤空狀態是系統的灰色圖示,不套清單的品牌綠
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -189,8 +189,8 @@ struct FolderBrowserView: View {
                             .accessibilityIdentifier("files.outOfScope.showAllowed")
                     }
                 }
+                .emptyStateLabels()
                 .accessibilityIdentifier("files.outOfScope")
-                .labelStyle(.automatic) // 錯誤空狀態是系統的灰色圖示,不套清單的品牌綠
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -244,12 +244,14 @@ struct FolderBrowserView: View {
                 if model.hasMore { loadMoreSection }
                 if listing.entries.isEmpty {
                     ContentUnavailableView("This Folder Is Empty", systemImage: "folder")
+                        .emptyStateLabels()
                         .accessibilityIdentifier("files.empty")
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 } else if model.visibleEntries.isEmpty {
                     ContentUnavailableView.search(text: model.query)
+                        .emptyStateLabels()
                         .accessibilityIdentifier("files.noResults")
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)

@@ -58,6 +58,7 @@ public struct MemberContent: View {
             } actions: {
                 Button("Sign In", action: signIn) // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
             }
+            .emptyStateLabels()
         } else if model.phase == .unknown {
             if model.isWorking {
                 // 後台還沒回應、沒有上次的會員資料:帳號頁骨架(#496)。
@@ -73,6 +74,7 @@ public struct MemberContent: View {
                         } actions: {
                             Button("Try Again") { Task { await model.restore() } } // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
                         }
+                        .emptyStateLabels()
                         .listRowBackground(Color.clear)
                     }
                 }

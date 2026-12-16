@@ -55,6 +55,7 @@ public struct NewChatView: View {
                         ContentUnavailableView(
                             "No Agents Turned On", systemImage: "bubble.left.and.bubble.right",
                             description: Text("No Agents are turned on for this host. Open Settings, choose this host, then Agent, to turn one on."))
+                            .emptyStateLabels()
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("newChat.noAgents")
                     }
@@ -580,10 +581,12 @@ struct FolderPickerView: View {
                     .primaryInlineButton()
                     .accessibilityIdentifier("folderPicker.retry")
             }
+            .emptyStateLabels()
             .accessibilityIdentifier("folderPicker.error")
         case .loaded(let listing):
             if listing.folders.isEmpty {
                 ContentUnavailableView("No Folders", systemImage: "folder", description: Text("You can still use this folder."))
+                    .emptyStateLabels()
                     .accessibilityIdentifier("folderPicker.empty")
             } else {
                 List {

@@ -55,3 +55,9 @@ extension View {
 extension LabelStyle where Self == BrandIconLabelStyle {
     static var brandIcon: BrandIconLabelStyle { BrandIconLabelStyle() }
 }
+
+extension View {
+    /// 空狀態(`ContentUnavailableView`)維持系統灰:清單的 `.brandIcon` 不染到它的圖示。
+    /// 所有 `ContentUnavailableView` 都要接它(`BrandSolidUsageTests.emptyStatesStaySystemGray` 掃描)。
+    func emptyStateLabels() -> some View { labelStyle(.automatic) }
+}
