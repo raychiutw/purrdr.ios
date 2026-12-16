@@ -58,7 +58,7 @@ struct RelayRemovalTests {
         let store = MemoryHostStore()
         store.hosts = [host]
         let model = HostsModel(
-            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess(relayAppKeys: keys), makeChannel: ChannelFactory().make)
+            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess.ungated(relayAppKeys: keys), makeChannel: ChannelFactory().make)
         model.load()
         return (model, store, host, keys)
     }

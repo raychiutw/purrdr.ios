@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
@@ -29,33 +29,39 @@ struct ConnectionMethodsReviewTests {
     let tokens = InMemoryDeviceTokenStore()
     let secrets = EphemeralHostSecretStore()
     let revoked = Base.RevocationLog()
+    let executor = ManualRetirementExecutor()
 
     func makeModel(_ host: HostConfiguration) -> HostsModel {
         store.hosts = [host]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
-        model.connectionTokenRevoker = { [revoked] host, token in
-            revoked.calls.append((host.connection, token))
-            return revoked.result.map { value in Task { value } }
-        }
+            hostService: HostServiceAccess.ungated(tokens: tokens), credentialAdapters: revoked.adapters(), retirementExecutor: executor,
+            makeChannel: ChannelFactory().make)
         model.load()
         return model
     }
 
-    func httpsFlow(existing host: HostConfiguration, target: HostConnectionTarget, identity: HostIdentityFixture? = nil) async -> HostConnectionFlow {
+    func httpsFlow(existing host: HostConfiguration, target: HostConnectionTarget, identity: HostIdentityFixture? = nil,
+        connectionCredentials: ConnectionCredentials? = nil
+    ) async -> HostConnectionFlow {
         let provider: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = identity.map { fixture in
             { @Sendable (challenge: String?) -> HostServiceProtocol.HostIdentity? in fixture.identity(challenge: challenge) }
         }
         let service = await InMemoryHostService.serving(
             recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], hostIdentity: provider)
-        let access = HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: PairingHTTP()), deviceName: "iPhone") { _, _ in
+        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: PairingHTTP()), deviceName: "iPhone") { _, _ in
             service.connection()
         }
-        return HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: access, target: target,
-            makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
+        guard let connectionCredentials else {
+            return HostConnectionFlow(
+                store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: access,
+                target: target, makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
+        }
+        let dependencies = HostConnectionDependencies(
+            credentialLifecycle: connectionCredentials, hostService: access, sshCredentials: HostCredentials(secrets: secrets),
+            makeChannel: ChannelFactory().make)
+        return HostConnectionFlow(store: store, existing: host, dependencies: dependencies, target: target, sleep: RecordingSleeper().sleep)
     }
 
     func sshDraft() -> HostConnectionDraft {
@@ -73,7 +79,7 @@ struct ConnectionMethodsReviewTests {
         try secrets.setSecret(.password("pw"), for: host.id)
         store.hosts = [host]
         let flow = HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: HostServiceAccess(tokens: tokens),
+            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: HostServiceAccess.ungated(tokens: tokens),
             target: .add(ConnectionID(UUID())), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         let tested = sshDraft()
         await flow.test(tested)
@@ -117,7 +123,7 @@ struct ConnectionMethodsReviewTests {
         try tokens.setDeviceToken("token-https", for: host.id, connection: httpsID)
         store.hosts = [host]
         let flow = HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: HostServiceAccess(tokens: tokens),
+            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: HostServiceAccess.ungated(tokens: tokens),
             target: .edit(httpsID), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         let tested = sshDraft()
         await flow.test(tested)
@@ -156,7 +162,7 @@ struct ConnectionMethodsReviewTests {
     func editingNonCurrentRelayEntryShowsRelay() throws {
         let host = HostConfiguration(name: "Studio", connection: Base.sshConnection).addingConnection(Base.relayConnection)
         let editor = HostEditorModel(
-            store: store, editing: host, hostService: HostServiceAccess(tokens: tokens), connectionTarget: .edit(host.connections[1].id),
+            store: store, editing: host, hostService: HostServiceAccess.ungated(tokens: tokens), connectionTarget: .edit(host.connections[1].id),
             makeChannel: ChannelFactory().make)
 
         #expect(editor.connectionMethod == .relay)
@@ -196,6 +202,68 @@ struct ConnectionMethodsReviewTests {
         #expect(try tokens.deviceToken(for: host.id, connection: host.connections[2].id) == nil)
     }
 
+    /// I11:刪除整台主機 = 每一組都清;撤銷的成敗只影響孤兒提示,不影響本機清除。
+    @Test("I11:整台刪除(三組,一組失敗、一組逾時):本機每個存放都找不到這台主機的資料,每組各一筆退役結果")
+    func hostRemovalClearsEveryLocalCredentialRegardlessOfRevocation() async throws {
+        let host = Base().threeConnections()
+        let ids = host.connections.map(\.id)
+        let appKeys = InMemoryRelayAppKeyStore()
+        let hostKey = host.id.uuidString
+        for (index, id) in ids.enumerated() { try tokens.setDeviceToken("token-\(index)", for: host.id, connection: id) }
+        try appKeys.setAppKey("app-key", for: host.id)
+        try secrets.setSecret(.password("pw"), for: host.id)
+        store.hosts = [host]
+        revoked.result = true
+        let consent = InMemoryHostWriteConsentStore()
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(), hostConsent: consent,
+            credentials: HostCredentials(secrets: secrets),
+            hostService: HostServiceAccess.ungated(tokens: tokens, relayAppKeys: appKeys), credentialAdapters: revoked.adapters(appKeys: appKeys),
+            retirementExecutor: executor, makeChannel: ChannelFactory().make)
+        model.load()
+        consent.grant(HostWriteFeatureID.authorizedKey, host: hostKey)
+
+        _ = try await model.delete(host.id)
+        let running = executor.runningIDs
+        try #require(running.count == 3, "每一組各一筆退役")
+        executor.succeed(running[0])
+        executor.fail(running[1])
+        executor.fireDeadline(running[2])
+
+        #expect(store.hosts.isEmpty)
+        for id in ids { #expect(try tokens.deviceToken(for: host.id, connection: id) == nil) }
+        #expect(try tokens.deviceToken(for: host.id, connection: .legacy(for: host.id)) == nil)
+        #expect(try appKeys.appKey(for: host.id) == nil)
+        #expect(try secrets.secret(for: host.id) == nil)
+        #expect(!consent.isGranted(HostWriteFeatureID.authorizedKey, host: hostKey))
+        #expect(model.connectionCredentials.orphans.removedHostCount == 2, "失敗與逾時各記一次孤兒,不影響清除")
+    }
+
+    @Test("I11 反向:只刪其中一組連線方式:只清那一組的權杖,別組權杖、app 金鑰與祕密都還在")
+    func removingOneConnectionLeavesTheOthers() throws {
+        let host = Base().threeConnections()
+        let ids = host.connections.map(\.id)
+        let appKeys = InMemoryRelayAppKeyStore()
+        for (index, id) in ids.enumerated() { try tokens.setDeviceToken("token-\(index)", for: host.id, connection: id) }
+        try appKeys.setAppKey("app-key", for: host.id)
+        try secrets.setSecret(.password("pw"), for: host.id)
+        store.hosts = [host]
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
+            credentials: HostCredentials(secrets: secrets),
+            hostService: HostServiceAccess.ungated(tokens: tokens, relayAppKeys: appKeys), credentialAdapters: revoked.adapters(appKeys: appKeys),
+            retirementExecutor: executor, makeChannel: ChannelFactory().make)
+        model.load()
+
+        _ = try model.removeConnection(ids[1], of: host.id)
+
+        #expect(try tokens.deviceToken(for: host.id, connection: ids[1]) == nil)
+        #expect(try tokens.deviceToken(for: host.id, connection: ids[0]) == "token-0")
+        #expect(try tokens.deviceToken(for: host.id, connection: ids[2]) == "token-2")
+        #expect(try appKeys.appKey(for: host.id) == "app-key", "中繼那組還在,app 金鑰不能被清")
+        #expect(try secrets.secret(for: host.id) == .password("pw"))
+    }
+
     @Test("撤銷失敗:標記這台主機可能留有沒人用的裝置")
     func failedRevocationMarksPossibleOrphan() async throws {
         let host = HostConfiguration(name: "Studio", connection: .https(Base.address)).addingConnection(.https(Base.otherAddress))
@@ -204,7 +272,7 @@ struct ConnectionMethodsReviewTests {
         revoked.result = false
 
         _ = try model.removeConnection(host.connections[1].id, of: host.id)
-        for _ in 0 ..< 100 where !model.possibleOrphanDevices.contains(host.id) { await Task.yield() }
+        await executor.runAll()
 
         #expect(model.possibleOrphanDevices.contains(host.id))
     }

@@ -22,7 +22,7 @@ struct HostConnectionFlowTests {
     }
 
     static func flow(store: MemoryHostStore = MemoryHostStore(), factory: ChannelFactory) -> HostConnectionFlow {
-        HostConnectionFlow(store: store, credentials: HostCredentials(), hostService: HostServiceAccess(), makeChannel: factory.make)
+        HostConnectionFlow(store: store, credentials: HostCredentials(), hostService: HostServiceAccess.ungated(), makeChannel: factory.make)
     }
 
     @Test("OpenSSH 第一次連線停在主機身分確認;信任後以那把 key 為 pin 重測、通過後儲存帶 pin 與作業系統")
@@ -57,7 +57,7 @@ struct HostConnectionFlowTests {
         store.hosts = [existing]
         let factory = ChannelFactory(await HostEditorModelTests.unverifiedHost(), await HostEditorModelTests.healthyHost())
         let flow = HostConnectionFlow(
-            store: store, existing: existing, credentials: HostCredentials(), hostService: HostServiceAccess(), makeChannel: factory.make)
+            store: store, existing: existing, credentials: HostCredentials(), hostService: HostServiceAccess.ungated(), makeChannel: factory.make)
         await flow.test(Self.sshDraft())
         let saved = try #require(flow.save(Self.sshDraft(pin: Self.fingerprint)))
         #expect(saved.enabledAgents == [.agy])
@@ -75,7 +75,7 @@ struct HostConnectionFlowTests {
         store.hosts = [existing]
         let factory = ChannelFactory(await HostEditorModelTests.unverifiedHost(), await HostEditorModelTests.healthyHost())
         let flow = HostConnectionFlow(
-            store: store, existing: existing, credentials: HostCredentials(), hostService: HostServiceAccess(), makeChannel: factory.make)
+            store: store, existing: existing, credentials: HostCredentials(), hostService: HostServiceAccess.ungated(), makeChannel: factory.make)
 
         #expect(flow.pin(for: Self.endpoint) == nil, "同步來的 pin 在確認前不算數")
         await flow.test(Self.sshDraft())
@@ -100,7 +100,7 @@ struct HostConnectionFlowTests {
         let store = MemoryHostStore()
         store.hosts = [existing]
         let flow = HostConnectionFlow(
-            store: store, existing: existing, credentials: HostCredentials(), hostService: HostServiceAccess(tokens: tokens),
+            store: store, existing: existing, credentials: HostCredentials(), hostService: HostServiceAccess.ungated(tokens: tokens),
             makeChannel: ChannelFactory().make)
 
         await flow.test(HostConnectionDraft(name: "Studio", connection: .https(address, pairingCode: nil)))

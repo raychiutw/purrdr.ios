@@ -64,7 +64,8 @@ enum AppAssembly {
         if let sender = environment.push.testSender { push.testNotifications = sender }
 
         // 「中繼模式」(purrdr.host#329):不需要登入或 Cloudflare 權杖,中繼服務清單與會員無關。
-        let hosts = HostsModel(environment.makeHosts(push))
+        let trafficMeter = TrafficMeter(store: environment.trafficStore, launchGate: launchGate)
+        let hosts = HostsModel(environment.makeHosts(push, trafficMeter))
         hosts.relayServices = environment.relayBinding
         // 刪除 Worker 前列出這支手機上用它的主機(#1329):主機配對時記下自己用的中繼服務網址,只列真正用它的;其他手機的主機也可能在用。
         member.relayBinding?.hostNamesUsingRelay = { relayURL in
@@ -75,7 +76,6 @@ enum AppAssembly {
         if environment.startsInDemoMode { hosts.enterDemoMode() }
         hosts.haptics = SystemHaptics()
         hosts.diagnosticEvents = environment.diagnosticEvents
-        let trafficMeter = TrafficMeter(store: environment.trafficStore, launchGate: launchGate)
         environment.seedTraffic?(trafficMeter)
         let trafficNetwork = TrafficNetworkMonitor(meter: trafficMeter)
         hosts.trafficMeter = trafficMeter

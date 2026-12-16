@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
@@ -13,9 +13,7 @@ struct ConnectionLeftoversTests {
     typealias Base = ConnectionMethodsModelTests
     let reviews = ConnectionMethodsReviewTests()
 
-    final class RetireLog {
-        var calls: [(connection: HostConfiguration.Connection, token: String)] = []
-    }
+    typealias RetireLog = ConnectionMethodsModelTests.RevocationLog
 
     func sshDraft(host: String, name: String = "Studio") -> HostConnectionDraft {
         HostConnectionDraft(
@@ -27,16 +25,19 @@ struct ConnectionLeftoversTests {
     }
 
     func flow(_ host: HostConfiguration, target: HostConnectionTarget, https: Bool, log: RetireLog) async -> HostConnectionFlow {
+        // 真的 adapter 規則(互斥鍵、沿用判斷),撤銷工作換成記錄;權杖存放與這支流程用的相同,建構時就交給流程(不換實例)。
+        log.result = true
+        let credentials = ConnectionCredentials.assemble(
+            store: reviews.tokens, adapters: log.adapters(), executor: reviews.executor, policy: .standard)
         let flow: HostConnectionFlow
         if https {
-            flow = await reviews.httpsFlow(existing: host, target: target)
+            flow = await reviews.httpsFlow(existing: host, target: target, connectionCredentials: credentials)
         } else {
-            flow = HostConnectionFlow(
-                store: reviews.store, existing: host, credentials: HostCredentials(secrets: reviews.secrets),
-                hostService: HostServiceAccess(tokens: reviews.tokens), target: target,
-                makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
+            let dependencies = HostConnectionDependencies(
+                credentialLifecycle: credentials, hostService: HostServiceAccess.ungated(tokens: reviews.tokens),
+                sshCredentials: HostCredentials(secrets: reviews.secrets), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
+            flow = HostConnectionFlow(store: reviews.store, existing: host, dependencies: dependencies, target: target)
         }
-        flow.retireToken = { entry, _, token in log.calls.append((entry.connection, token)) }
         return flow
     }
 
@@ -89,7 +90,7 @@ struct ConnectionLeftoversTests {
         #expect(try reviews.tokens.deviceToken(for: host.id) == "token-bridge")
     }
 
-    @Test("A4:HTTPS 組改成 SSH:舊權杖經撤銷接點(不是只在流程內撤銷)")
+    @Test("A4:HTTPS 組改成 SSH:舊權杖經 ConnectionCredentials 退役(不是只在流程內撤銷)")
     func httpsToSSHRetiresThroughHook() async throws {
         let host = HostConfiguration(name: "Studio", connection: Base.sshConnection).addingConnection(.https(Base.address))
         let httpsID = host.connections[1].id
@@ -106,31 +107,24 @@ struct ConnectionLeftoversTests {
         #expect(log.calls.first?.connection == .https(Base.address))
     }
 
-    @Test("A5:HostsModel 收下被替換的權杖:撤銷失敗才標成可能有孤兒裝置;成功不標")
+    @Test("A5:HostsModel 的可能孤兒裝置來自 ConnectionCredentials:撤銷失敗才標;成功不標")
     func hostsModelMarksOrphanOnlyOnFailure() async throws {
         let host = HostConfiguration(name: "Studio", connection: Base.sshConnection)
         let model = reviews.makeModel(host)
+        let slot = ConnectionSlot(host: host.id, connection: host.currentConnectionID)
         reviews.revoked.result = true
-        model.retireReplacedToken(of: host, secret: nil, token: "t1")
-        for _ in 0 ..< 20 { await Task.yield() }
+        model.connectionCredentials.retire(
+            .discarded(token: "t1", slot: slot, via: host.connection, attachments: .none, isPendingApproval: false, reason: .replaced))
+        await reviews.executor.runAll()
         #expect(!model.possibleOrphanDevices.contains(host.id))
 
         reviews.revoked.result = false
-        model.retireReplacedToken(of: host, secret: nil, token: "t2")
-        for _ in 0 ..< 100 where !model.possibleOrphanDevices.contains(host.id) { await Task.yield() }
+        model.connectionCredentials.retire(
+            .discarded(token: "t2", slot: slot, via: host.connection, attachments: .none, isPendingApproval: false, reason: .replaced))
+        await reviews.executor.runAll()
 
         #expect(model.possibleOrphanDevices.contains(host.id))
         #expect(reviews.revoked.calls.map(\.token) == ["t1", "t2"])
-    }
-
-    @Test("A6:編輯器由 HostsModel 建立時接上權杖撤銷")
-    func editorIsWiredToHostsModel() async throws {
-        let host = HostConfiguration(name: "Studio", connection: Base.sshConnection)
-        let model = reviews.makeModel(host)
-
-        let editor = model.screens.makeEditor(editing: host, connectionTarget: .edit(host.currentConnectionID))
-
-        #expect(editor.hasTokenRetirement)
     }
 
     @Test("B1:刪除整台主機時其他組撤銷失敗:有一次性提示,關閉後消失")
@@ -142,7 +136,7 @@ struct ConnectionLeftoversTests {
         reviews.revoked.result = false
 
         _ = try await model.delete(host.id)
-        for _ in 0 ..< 100 where !model.hasUnrevokedRemovedHost { await Task.yield() }
+        await reviews.executor.runAll()
 
         #expect(model.hasUnrevokedRemovedHost)
         model.dismissUnrevokedRemovedHostNotice()
@@ -158,7 +152,7 @@ struct ConnectionLeftoversTests {
         reviews.revoked.result = true
 
         _ = try await model.delete(host.id)
-        for _ in 0 ..< 20 { await Task.yield() }
+        await reviews.executor.runAll()
 
         #expect(!model.hasUnrevokedRemovedHost)
     }

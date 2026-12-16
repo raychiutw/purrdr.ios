@@ -46,7 +46,7 @@ struct HostMergeModelTests {
             isSignedIn: { true })
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: icons, credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, fileManagementSettings: fileManagement, makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, fileManagementSettings: fileManagement, makeChannel: ChannelFactory().make)
         model.changeRecorder = recorder
         model.load()
         return model
@@ -124,7 +124,7 @@ struct HostMergeModelTests {
         store.hosts = [ssh, https]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
         model.load()
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
         try model.learnHostServiceID(Self.sharedHostID, for: https.id)
@@ -141,7 +141,7 @@ struct HostMergeModelTests {
         store.hosts = hosts
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: flaky, pairing: HostServicePairing(http: http)), makeChannel: ChannelFactory().make)
         model.load()
         try model.learnHostServiceID(Self.sharedHostID, for: hosts[0].id)
         try model.learnHostServiceID(Self.sharedHostID, for: hosts[1].id)
@@ -357,7 +357,7 @@ struct HostMergeModelTests {
         store.hosts = [known]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(),
-            hostService: HostServiceAccess(
+            hostService: HostServiceAccess.ungated(
                 tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token"]), makeConnection: { _, _ in IdentifiedConnection() }),
             makeChannel: ChannelFactory().make)
         model.migratesAgentSettingsOnLoad = false

@@ -249,29 +249,27 @@ public final class AddHostGuideModel {
     @ObservationIgnored private var archivedPages: [Step] = []
 
     public init(
-        store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess = HostServiceAccess(),
-        existing: HostConfiguration? = nil, isSignedIn: @escaping @MainActor () async -> Bool = { false },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        store: any HostStore, dependencies: HostConnectionDependencies,
+        existing: HostConfiguration? = nil, isSignedIn: @escaping @MainActor () async -> Bool = { false }
     ) {
+        let credentials = dependencies.sshCredentials
         self.credentials = credentials
         self.isSignedIn = isSignedIn
         flow = HostConnectionFlow(
-            store: store, existing: existing, credentials: credentials, hostService: hostService, makeChannel: makeChannel)
+            store: store, existing: existing, dependencies: dependencies)
     }
 
     /// 帶著資料進來:匯入(資料已齊直接到測試連線;HTTPS 分享連結沒有配對碼，到配對)或待配對(直接到配對)。
     public convenience init(
-        store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess = HostServiceAccess(),
+        store: any HostStore, dependencies: HostConnectionDependencies,
         isSignedIn: @escaping @MainActor () async -> Bool = { false },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
         shortcut: Shortcut, addressPolicy: HostServiceAddress.Policy = .current
     ) throws {
         switch shortcut {
         case .needsPairing(let host):
             guard let address = host.hostService else { throw ShortcutError.needsEditor }
             self.init(
-                store: store, credentials: credentials, hostService: hostService, existing: host, isSignedIn: isSignedIn,
-                makeChannel: makeChannel)
+                store: store, dependencies: dependencies, existing: host, isSignedIn: isSignedIn)
             kind = .https
             presetName = host.name
             load(address)
@@ -279,7 +277,8 @@ public final class AddHostGuideModel {
         case .importLink(let url):
             if HostServicePairingLink.isPairingLink(url) {
                 let link = try HostServicePairingLink(url: url, policy: addressPolicy)
-                self.init(store: store, credentials: credentials, hostService: hostService, isSignedIn: isSignedIn, makeChannel: makeChannel)
+                self.init(
+                    store: store, dependencies: dependencies, isSignedIn: isSignedIn)
                 self.addressPolicy = addressPolicy
                 kind = .https
                 load(link.address)
@@ -289,7 +288,8 @@ public final class AddHostGuideModel {
                 return
             }
             let shared = try HostShareLink.decode(url, policy: addressPolicy)
-            self.init(store: store, credentials: credentials, hostService: hostService, isSignedIn: isSignedIn, makeChannel: makeChannel)
+            self.init(
+                store: store, dependencies: dependencies, isSignedIn: isSignedIn)
             self.addressPolicy = addressPolicy
             presetName = shared.name
             switch shared.connectionMethod {
@@ -334,6 +334,7 @@ public final class AddHostGuideModel {
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
     }
+
 
     /// 接上主機服務安裝器:存好 SSH 主機後多一頁檢查與徵求安裝同意。沒接(Demo、測試)就照舊直接完成。
     package func attachHostServiceInstaller(_ make: @escaping @MainActor (HostConfiguration) -> HostServiceInstaller?) {

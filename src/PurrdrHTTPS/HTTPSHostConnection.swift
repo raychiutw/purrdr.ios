@@ -63,13 +63,13 @@ public actor HTTPSHostConnection: HostConnection {
     ///   - quickHeartbeat: 快速偵測斷線(聊天畫面可見)時的心跳。
     ///   - sleep: 期限與心跳計時用(測試注入)。
     public init(
-        address: HostServiceAddress, deviceToken: @escaping @Sendable () throws -> String?,
+        address: HostServiceAddress, deviceToken: @escaping @Sendable () async throws -> String?,
         transport: any WebSocketConnecting = URLSessionHostServiceTransport(), appVersion: String? = nil,
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
         traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
     ) {
         self.init(
-            transport: WebSocketHostServiceTransport(address: address, connecting: transport), deviceToken: { try deviceToken() },
+            transport: WebSocketHostServiceTransport(address: address, connecting: transport), deviceToken: deviceToken,
             appVersion: appVersion, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics)
     }
 

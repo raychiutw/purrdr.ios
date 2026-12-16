@@ -44,7 +44,7 @@ struct HostSyncModelTests {
         factory.hosts = (0..<channels).map { _ in FakeHost() }
         let hostsModel = HostsModel(
             store: hostStore, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(icons), credentials: HostCredentials(secrets: secrets, deviceKey: EphemeralDeviceKey()),
-            hostService: HostServiceAccess(tokens: deviceTokens), makeChannel: factory.make)
+            hostService: HostServiceAccess.ungated(tokens: deviceTokens), makeChannel: factory.make)
         hostsModel.load()
         let session = MemberSession(transport: URLSessionBackendTransport(baseURL: backend.baseURL, session: backend.urlSession), tokenStore: tokens)
         let plus = SubscriptionModel(session: session, store: FakePlusStore())

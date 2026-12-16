@@ -32,9 +32,11 @@ struct HostFailoverModelTests {
     }
 
     /// `paired`:HTTPS 與中繼組都有裝置權杖(沒有權杖的組不會被換過去)。
-    func makeModel(_ host: HostConfiguration, paired: Bool = true) -> (HostsModel, RecordingDiagnosticSink) {
+    func makeModel(
+        _ host: HostConfiguration, paired: Bool = true, tokens: InMemoryDeviceTokenStore = InMemoryDeviceTokenStore(),
+        executor: (any RetirementExecuting)? = nil
+    ) -> (HostsModel, RecordingDiagnosticSink) {
         store.hosts = [host]
-        let tokens = InMemoryDeviceTokenStore()
         if paired {
             for entry in host.connections where entry.connection.method.usesHostService {
                 try? tokens.setDeviceToken("token", for: host.id, connection: entry.id)
@@ -43,7 +45,7 @@ struct HostFailoverModelTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: EphemeralHostSecretStore()),
-            hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: tokens), retirementExecutor: executor, makeChannel: ChannelFactory().make)
         let sink = RecordingDiagnosticSink()
         model.diagnosticEvents = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in }, clock: { Date(timeIntervalSince1970: 1_800_000_000) })
         model.migratesAgentSettingsOnLoad = false
@@ -55,6 +57,36 @@ struct HostFailoverModelTests {
     func send(_ signal: HostUpdates.FailoverSignal, to host: HostConfiguration, in model: HostsModel) {
         _ = model.member(for: .host(host.id))
         model.agentList.list(for: .host(host.id))?.updates.failoverObserver?(signal)
+    }
+
+    /// I10:切換「目前使用」與自動備援換路、切回,絕不退役任何一組的權杖;只有編輯換掉、刪除、丟掉未存的配對才會。
+    @Test("I10:手動切換目前使用、備援換路與切回:沒有送出任何退役,各組權杖都在")
+    func switchingNeverRetiresAnyToken() throws {
+        let host = host(relayConsent: true, withRelay: true)
+        let tokens = InMemoryDeviceTokenStore()
+        let executor = ManualRetirementExecutor()
+        let (model, _) = makeModel(host, tokens: tokens, executor: executor)
+        _ = model.member(for: .host(host.id))
+        func assertIntact() throws {
+            #expect(executor.jobs.isEmpty && executor.cancelled.isEmpty, "沒有任何退役被送出")
+            #expect(model.possibleOrphanDevices.isEmpty)
+            for entry in host.connections where entry.connection.method.usesHostService {
+                #expect(try tokens.deviceToken(for: host.id, connection: entry.id) == "token", "各組成功配對的權杖都留著")
+            }
+        }
+
+        try model.selectConnection(host.connections[1].id, of: host.id)
+        try assertIntact()
+        try model.selectConnection(host.connections[2].id, of: host.id)
+        try assertIntact()
+
+        // 備援換路:從 SSH 起,卡住換到下一組,再切回。
+        try model.selectConnection(host.connections[0].id, of: host.id)
+        send(.connectingStuck, to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.isFailedOver == true)
+        try assertIntact()
+        model.switchBackToPreferred(of: host.id)
+        try assertIntact()
     }
 
     @Test("連線中超過 15 秒:換下一組,狀態是備援中並能切回")
@@ -233,7 +265,6 @@ struct HostFailoverModelTests {
     func removingTheActiveFailoverPathRebuildsTheConnection() throws {
         let host = host(withRelay: true)
         let (model, _) = makeModel(host)
-        model.connectionTokenRevoker = { _, _ in nil }
         let before = model.member(for: .host(host.id))
         send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
         let afterSwitch = model.member(for: .host(host.id))

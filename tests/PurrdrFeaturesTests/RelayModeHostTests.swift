@@ -22,7 +22,7 @@ struct RelayModeHostTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: EphemeralHostSecretStore()),
-            hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore()), makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess.ungated(tokens: InMemoryDeviceTokenStore()), makeChannel: ChannelFactory().make)
         model.migratesAgentSettingsOnLoad = false
         model.load()
         return model

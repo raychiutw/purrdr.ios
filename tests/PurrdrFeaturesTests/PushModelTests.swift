@@ -449,7 +449,7 @@ struct PushModelTests {
         // 已在這支裝置配對(沒有權杖的是「需要先配對」,見 HostServiceUpdateTests)。
         let hosts = HostsModel(
             store: hostStore, demoChannel: InertHostChannel(), demoCompanions: [companion],
-            hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token-saved"])), push: service(),
+            hostService: HostServiceAccess.ungated(tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token-saved"])), push: service(),
             makeChannel: ChannelsByAddress([:]).make)
         hosts.load()
 
@@ -474,7 +474,7 @@ struct PushModelTests {
         hostStore.hosts = [box]
         let tokens = InMemoryDeviceTokenStore(tokens: [box.id: "token-saved"])
         let hosts = HostsModel(
-            store: hostStore, demoChannel: InertHostChannel(), hostService: HostServiceAccess(tokens: tokens) { _, _ in FakeHostConnection() },
+            store: hostStore, demoChannel: InertHostChannel(), hostService: HostServiceAccess.ungated(tokens: tokens) { _, _ in FakeHostConnection() },
             push: service(), makeChannel: ChannelsByAddress([:]).make)
         hosts.load()
 

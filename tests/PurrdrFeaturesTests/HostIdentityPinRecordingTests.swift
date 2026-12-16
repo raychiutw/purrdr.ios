@@ -60,7 +60,7 @@ struct HostIdentityPinRecordingTests {
         try tokens.setDeviceToken("token-ok", for: existing.id)
         let connection = FakeHostConnection()  // 不是 HTTPSHostConnection:沒有身分釘選,測試不會回報身分
         await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        let access = HostServiceAccess(tokens: tokens, deviceName: "iPhone") { _, _ in connection }
+        let access = HostServiceAccess.ungated(tokens: tokens, deviceName: "iPhone") { _, _ in connection }
         let flow = HostConnectionFlow(
             store: MemoryHostStore(), existing: existing, credentials: HostCredentials(), hostService: access,
             makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
