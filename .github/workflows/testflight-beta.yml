@@ -1,6 +1,6 @@
 name: TestFlight（beta build）
 
-# beta build(連 stage 後台;#910、ADR-0026、ADR-0035):合併進 master 就自動 archive「Purrdr Beta」並上傳到 Beta App 的 TestFlight,不看版本號有沒有變。
+# beta build(連 stage 後台;#910、ADR-0026、ADR-0035):合併進 master 就自動 archive「Purrdr Beta」並上傳到 Beta App 的 TestFlight,不看版本號有沒有變(只改 **/*.md 與 docs/** 的合併除外,#1388)。
 # Beta App 是另一顆 App(bundle id com.raychiu.purrdr.beta、擴充 .beta.notification-service 與 .beta.widgets、App Group group.com.raychiu.purrdr.beta、URL scheme purrdr-beta),
 # 在 App Store Connect 有自己的記錄;不與正式 App 共用 TestFlight 群組,永不送審(ADR-0035)。
 # 環境與後台網址以 scripts/app-environment.sh beta-settings 覆寫 build 設定(PURRDR_APP_ENVIRONMENT=beta、PURRDR_BACKEND_URL=Actions 變數 PURRDR_STAGE_BACKEND_URL)。
@@ -23,6 +23,10 @@ name: TestFlight（beta build）
 on:
   push:
     branches: [master]
+    # 只改文件的合併不出 build(#1388):固定清單,由 scripts/check-beta-workflow.sh 守門(不多不少)。
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
 
 permissions:
   contents: read

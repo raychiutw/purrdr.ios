@@ -13,7 +13,11 @@ forbid() { # 說明 pattern
 }
 
 need "合併進 master 自動觸發" '^    branches: \[master\]'
-forbid "版號變動才上傳的 paths 篩選" '^    paths:'
+forbid "paths 白名單篩選(只允許 paths-ignore 固定清單)" '^    paths:'
+need "略過只改文件的合併(#1388)" '^    paths-ignore:'
+ignored="$(awk '/^    paths-ignore:/{f=1;next} f&&/^      - /{sub(/^      - /,"");print;next} f{f=0}' "$file")"
+expected="$(printf '%s\n' "'**/*.md'" "'docs/**'")"
+if [ "$ignored" != "$expected" ]; then echo "$file 的 paths-ignore 必須剛好是 '**/*.md'、'docs/**'(不多不少)" >&2; fail=1; fi
 forbid "手動觸發(beta 只由合併觸發;正式 build 才手動)" '^  workflow_dispatch:'
 need "以 beta-settings 覆寫環境與後台網址" 'scripts/app-environment\.sh beta-settings'
 need "stage 網址來自 Actions 變數(#958)" 'PURRDR_STAGE_BACKEND_URL: \$\{\{ vars\.PURRDR_STAGE_BACKEND_URL \}\}'

@@ -35,6 +35,7 @@ beta 每次合併都要讓 TestFlight 一眼看出有更新,所以 beta 的 `CFB
 - `check-formal` 由「大於」改為「大於或等於」:發新版時 beta = 正式版本號,嚴格大於會讓每次發新版都被自己的 beta 擋下。仍拒絕正式版低於 beta(例如熱修比 tag 算法結果低)。`greater` 子命令語意不變。
 - 取捨:發版前同一個版本號(0.59.0)會有多個 beta build,TestFlight 靠 build 號(`GITHUB_RUN_ID`,全 repo 單調)區分,App Store Connect 允許同版本多個 build;失去的是「版本號每次都變」的一眼辨識性,只在發版前那段時間發生。
 - 正式版 tag 建立後,專案版本等於 tag,beta 回到從該 tag 起算 `+N`。
+- 更新 2026-12-16(#1388):只改 `**/*.md` 與 `docs/**` 的合併不出 beta build(`testflight-beta.yml` 的固定 `paths-ignore`,守門腳本要求不多不少)。版本號以 tag 之後的 commit 數計(`scripts/beta-version.sh`),與有沒有出 build 無關,所以略過的合併不影響版本號的遞增與正確性,只是少一個 build。
 
 ## 考慮過但不採用
 
