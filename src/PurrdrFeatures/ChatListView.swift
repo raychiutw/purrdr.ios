@@ -412,7 +412,14 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hasMeasuredInsets = true
         collectionView.contentInset = target
         collectionView.verticalScrollIndicatorInsets = target
-        layout.invalidateLayout()
+        // inset 改變不影響任何列的高度,只影響可見高度與貼底位移,所以用保留列高的失效:
+        // 整份 `invalidateLayout()` 會讓 flow layout 丟掉量好的列高、回頭用 delegate 的估計高度重排,
+        // 那一刻內容總高只剩估計值,最後一列(提問卡)被算到很上面,鍵盤升起時「自行輸入」的文字框
+        // 落在不對的位置而整片空白(#1374)。字級、寬度改變與列高重量仍走整份失效(真的要重量)。
+        let context = UICollectionViewFlowLayoutInvalidationContext()
+        context.invalidateFlowLayoutDelegateMetrics = false
+        context.invalidateFlowLayoutAttributes = false
+        layout.invalidateLayout(with: context)
         // 有釘住的閱讀錨(往上補讀、重新整理中):位置由「維持錨點」決定,貼頂會在它還原之後把畫面拉回頂端。
         positioning.receive(.topInsetChanged(wasAtTopEdge: wasAtTopEdge && anchorPin.anchor == nil))
         if wasMeasured, target.bottom != current.bottom {
