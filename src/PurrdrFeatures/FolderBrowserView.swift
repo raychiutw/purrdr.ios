@@ -406,7 +406,7 @@ struct FolderEntryLabel: View {
             }
         } icon: {
             Image(systemName: symbol)
-                .foregroundStyle(entry.kind == .folder ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.secondary))
+                .foregroundStyle(entry.kind == .folder ? AnyShapeStyle(Color.brandSolid) : AnyShapeStyle(.secondary))
                 .accessibilityLabel(kindLabel)
         }
         .frame(minHeight: 44)

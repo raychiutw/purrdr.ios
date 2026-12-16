@@ -230,7 +230,7 @@ struct SlashPanelBar: View {
                     Label("Confirm", systemImage: "checkmark")
                         .labelStyle(.iconOnly)
                 }
-                .filledProminentButtonStyle()
+                .brandSolidButtonStyle()
                 .buttonBorderShape(.circle)
                 .disabled(model.isOperatingPanel)
                 .accessibilityIdentifier("panel.confirm")

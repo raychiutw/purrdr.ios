@@ -27,19 +27,21 @@ struct InlineButtonGuardTests {
         "InlineButtonStyle.swift": Exception(
             markers: [".controlSize(", "buttonStyle(.bordered)"], reason: "共用頁內按鈕修飾的定義檔(系統按鈕尺寸與底部動作列的次要 bordered 鈕;實心膠囊在 FilledProminentButtonStyle.swift 的 solidCapsuleButton)"),
         "ComposerView.swift": Exception(
-            markers: ["buttonStyle(.bordered)", ".buttonBorderShape(", "filledProminentButtonStyle()"],
+            markers: ["buttonStyle(.bordered)", ".buttonBorderShape("],
             reason: "輸入列是控制層:送出鍵、圓形附加鈕、次要鈕,不是頁內按鈕"),
         "ModelCapsule.swift": Exception(
             markers: [".buttonBorderShape("], reason: "輸入列上的模型膠囊,控制層"),
         "SlashPanelCard.swift": Exception(
-            markers: ["buttonStyle(.glass)", ".buttonBorderShape(", "filledProminentButtonStyle()"],
+            markers: ["buttonStyle(.glass)", ".buttonBorderShape("],
             reason: "取代輸入框的斜線面板,頂列的取消與確定是控制層"),
         "StopBar.swift": Exception(
             markers: ["buttonStyle(.bordered)", ".buttonBorderShape("], reason: "停止列在輸入列上方,控制層(#627)"),
         "JumpToLatestButton.swift": Exception(
             markers: ["buttonStyle(.glass)", ".buttonBorderShape(", ".controlSize("], reason: "跳到最新鈕(聊天與終端機共用,#922),浮在內容上的控制層(#627)"),
-        "SheetCloseToolbar.swift": Exception(
-            markers: ["filledProminentButtonStyle()"], reason: "sheet 的確認鈕在工具列,導覽層"),
+        "BrandSolid.swift": Exception(
+            markers: ["buttonStyle(.borderedProminent)"], reason: "控制層實心按鈕(右上 ✓／＋、送出、停止)共用樣式的定義檔(#1376)"),
+        "TopBarViews.swift": Exception(
+            markers: [".buttonBorderShape("], reason: "頂列右上「＋」是工具列圓形實心鈕,導覽層(#1376)"),
         "QuestionCardViews.swift": Exception(
             markers: ["buttonStyle(.bordered)", "filledProminentButtonStyle()"],
             reason: "提問 dock 取代輸入列,並排按鈕與標準最小寬 200pt 衝突,#850 已確認要另議"),

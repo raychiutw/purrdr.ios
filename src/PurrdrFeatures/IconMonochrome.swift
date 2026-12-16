@@ -17,16 +17,17 @@ extension View {
     func iconMonochrome() -> some View { tint(Color.iconInk) }
 }
 
-struct MonochromeIconLabelStyle: LabelStyle {
+/// 清單內 Label 的圖示一律 `brandSolid`(#1376),文字不變;破壞性動作另有紅色的 label style。
+struct BrandIconLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         Label {
             configuration.title
         } icon: {
-            configuration.icon.foregroundStyle(Color.iconInk)
+            configuration.icon.foregroundStyle(Color.brandSolid)
         }
     }
 }
 
-extension LabelStyle where Self == MonochromeIconLabelStyle {
-    static var monochromeIcon: MonochromeIconLabelStyle { MonochromeIconLabelStyle() }
+extension LabelStyle where Self == BrandIconLabelStyle {
+    static var brandIcon: BrandIconLabelStyle { BrandIconLabelStyle() }
 }
