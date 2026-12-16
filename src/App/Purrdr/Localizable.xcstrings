@@ -25388,6 +25388,28 @@
           }
         }
       }
+    },
+    "Update the host service to see and change the mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，才能查看與切換模式。"
+          }
+        }
+      }
+    },
+    "Update the host service to see and change the model." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，才能查看與切換模型。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
