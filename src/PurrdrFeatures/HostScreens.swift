@@ -173,6 +173,7 @@ public struct HostScreens {
         setup?.hostName = host.name
         // 完成畫面與回呼拿到的是這台既有主機(不是配對時暫時產生的那筆)。
         setup?.pairing.savedHostResolver = { [weak hosts] _ in hosts?.hosts.first { $0.id == hostID } ?? host }
+        setup?.pairing.updatesExistingConnection = replacing != nil
         // 重新配對與換服務:只能是同一台主機,公鑰要等於這組原本釘住的(只比這組自己的,不比其他連線方式)。
         if let replacing, let pinned = host.connections.first(where: { $0.id == replacing })?.connection.relay?.hostPublicKey {
             setup?.pairing.requireHostPublicKey(pinned)

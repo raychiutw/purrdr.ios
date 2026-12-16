@@ -179,6 +179,24 @@ struct RelayPairingModelTests {
         #expect(model.savedHost?.name == "書房主機")
     }
 
+    @Test("完成文字:新增一組說已加入;更新既有那組(重新配對、換服務)說已更新中繼連線")
+    func completionMessageDependsOnAddingOrUpdating() async throws {
+        let existing = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let model = Self.model(pairing)
+        model.savedHostResolver = { _ in existing }
+
+        await model.run(try Self.invitation())
+        #expect(model.completionMessage == "書房主機 was added.")
+
+        let updating = Self.model(pairing)
+        updating.updatesExistingConnection = true
+        updating.savedHostResolver = { _ in existing }
+        await updating.run(try Self.invitation())
+        #expect(updating.completionMessage == "Updated the relay connection for 書房主機.")
+    }
+
     @Test("待核准:帶出驗證碼、到期時間與剩餘秒數;時間格式讀不懂時只顯示等待")
     func pendingShowsCodeAndRemaining() async throws {
         let pairing = FakeRelayPairing()

@@ -67,7 +67,7 @@ struct RelayPairingView: View {
             }
         case .approved:
             header(symbol: "checkmark.circle.fill", title: Text("You’re connected"))
-            Text("\(model.savedHost?.name ?? "") was added.")
+            Text(verbatim: model.completionMessage)
                 .multilineTextAlignment(.center)
         case .problem(let problem):
             ErrorLabel(problem.headline, area: "RelayPairing", error: ErrorDescriptor(category: "relay_pairing", code: problem.recordCode))

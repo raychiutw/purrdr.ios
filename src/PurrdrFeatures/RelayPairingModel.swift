@@ -51,6 +51,14 @@ public final class RelayPairingModel {
     @ObservationIgnored private var expectedRoomID: String?
     /// 重新配對或換中繼服務(#1375):握手拿到的主機公鑰必須等於這組原本釘住的(小寫十六進位),否則是另一台主機。
     @ObservationIgnored private var requiredHostPublicKey: String?
+    /// 這次是更新既有那組中繼連線(重新配對、換中繼服務),不是新增:完成文字不同。
+    @ObservationIgnored public var updatesExistingConnection = false
+    /// 核准並存好之後的完成說明。
+    public var completionMessage: String {
+        let name = savedHost?.name ?? ""
+        return updatesExistingConnection
+            ? String(localized: "Updated the relay connection for \(name).") : String(localized: "\(name) was added.")
+    }
     /// 存好之後交給畫面的主機;併進既有主機時換成既有那台(id 與名稱),不然畫面拿到的是暫時的新 UUID。
     @ObservationIgnored public var savedHostResolver: (@MainActor (HostConfiguration) -> HostConfiguration)?
 

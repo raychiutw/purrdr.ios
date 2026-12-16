@@ -25388,6 +25388,17 @@
           }
         }
       }
+    },
+    "Updated the relay connection for %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已更新 %@ 的中繼連線。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
