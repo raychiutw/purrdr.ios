@@ -31,6 +31,40 @@ workflow_guard_mutations() {
           git switch other'
   mutate "步驟裡 git reset" '$a\
           git reset --hard origin/other'
+  # git 帶全域選項時,略過選項後取子指令(-C <dir>、-c k=v、--git-dir=…、--git-dir …、--work-tree …)
+  mutate "git -C . checkout" '$a\
+          git -C . checkout main'
+  mutate "git -c a=b switch" '$a\
+          git -c a=b switch x'
+  mutate "git --git-dir=.git reset" '$a\
+          git --git-dir=.git reset --hard'
+  mutate "git --git-dir .git --work-tree . checkout" '$a\
+          git --git-dir .git --work-tree . checkout x'
+  mutate "git restore --source" '$a\
+          git restore --source=HEAD~1 .'
+  mutate "git -C . restore --source 分開寫" '$a\
+          git -C . restore --source HEAD~1 .'
+  mutate "管線後面的 git -C checkout" '$a\
+          true && git -C . checkout main'
+
+  # shell:步驟層與任何層級的 defaults.run.shell 只能是字面 bash
+  mutate "步驟 shell: bash +e {0}" 's/^      - name: 工具鏈版本/&\
+        shell: bash +e {0}/'
+  mutate "步驟 shell: sh" 's/^      - name: 工具鏈版本/&\
+        shell: sh/'
+  mutate "workflow 層 defaults.run.shell: bash +e {0}" 's/^permissions:/defaults:\
+  run:\
+    shell: bash +e {0}\
+permissions:/'
+  mutate "job 層 defaults.run.shell: bash +e {0}" 's/^    environment: testflight/&\
+    defaults:\
+      run:\
+        shell: bash +e {0}/'
+  mutate "workflow 層 defaults.run.shell: sh" 's/^permissions:/defaults:\
+  run:\
+    shell: sh\
+permissions:/'
+
   mutate_reindented "checkout 指定 ref(flow)" '/uses: actions\/checkout/a\
         with: { ref: other }
 /fetch-depth: 0/a\

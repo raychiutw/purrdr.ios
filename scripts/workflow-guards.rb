@@ -3,7 +3,7 @@
 # 用法:ruby scripts/workflow-guards.rb <workflow> --group <concurrency group> [--tolerated <tsv>] [--tolerate-step <完整步驟名稱>]...
 #
 # 解析 YAML 語法樹(Psych,Ruby 內建,runner 與 macOS 都有),不依賴縮排風格、也不靠 pattern 黑名單:
-#   1. 鎖 commit:checkout 步驟的 with 不論 block 或 flow 寫法都不得有 ref／repository;run 內不得 git checkout／switch／reset。
+#   1. 鎖 commit:checkout 步驟的 with 不論 block 或 flow 寫法都不得有 ref／repository;run 內不得 git checkout／switch／reset／restore --source(略過 git 全域選項後取子指令)。
 #   2. 不容錯:任何層級的 continue-on-error(任何值)一律禁止,只有 --tolerate-step 逐一列出的步驟(完整名稱、值必須是 true)放行;
 #      run 內任何 `||` 一律禁止,只有 --tolerated 檔(每行「理由<TAB>完整那一行」)逐條放行,且該行只能有一個 `||`;
 #      run 內 set 指令的參數若有 + 開頭的選項或單獨的 `-` 也禁止(解析參數,不看前面有什麼選項),以 `; true`／`&& :` 收尾也禁止;
@@ -74,6 +74,31 @@ else
 end
 jobs.each { |name, job| err.("job #{name} 不可以另設 concurrency") if job.key?("concurrency") }
 
+# git 切換 commit 的判斷:取每個指令位置的 git,略過全域選項(-C <dir>、-c k=v、--git-dir/--work-tree/--namespace 等
+# 帶值的,以及 --opt=val、其他單獨旗標)後取子指令;checkout／switch／reset 一律是,restore 只在帶 --source 時是。
+git_value_opts = %w[-C -c --git-dir --work-tree --namespace --exec-path --super-prefix --config-env]
+switches_commit = lambda do |line|
+  line.scan(/(?:\A|[;&|(]|\bthen\b|\bdo\b|\belse\b)\s*git\b([^;&|)]*)/).any? do |(args)|
+    toks = args.split
+    i = 0
+    while i < toks.size && toks[i].start_with?("-")
+      i += git_value_opts.include?(toks[i]) ? 2 : 1
+    end
+    sub = toks[i]
+    rest = toks[(i + 1)..] || []
+    %w[checkout switch reset].include?(sub) || (sub == "restore" && rest.any? { |t| t.start_with?("--source") })
+  end
+end
+
+# defaults.run.shell:workflow 層與任何 job 層都只能是 bash
+defaults_shells = [[doc, "workflow"]] + jobs.map { |n, j| [j, "job #{n}"] }
+defaults_shells.each do |node, where|
+  next unless node.is_a?(Hash) && node["defaults"].is_a?(Hash)
+  run_defaults = node["defaults"]["run"]
+  next unless run_defaults.is_a?(Hash) && run_defaults.key?("shell")
+  err.("#{where} 的 defaults.run.shell 只能是 bash(目前:#{run_defaults["shell"].inspect})") unless run_defaults["shell"] == "bash"
+end
+
 # ---- 1/2/3 逐步驟
 jobs.each do |jname, job|
   steps = job["steps"] || []
@@ -87,7 +112,11 @@ jobs.each do |jname, job|
       %w[ref repository].each { |k| err.("#{label} 的 checkout 不可以指定 #{k}(一律建 github.sha)") if with.key?(k) }
     end
     run.each_line do |l|
-      err.("#{label} 的 run 不可以切換 commit:#{l.strip}") if l =~ /\bgit\s+(checkout|switch|reset)\b/
+      err.("#{label} 的 run 不可以切換 commit:#{l.strip}") if switches_commit.(l)
+    end
+    # shell 只能是字面 bash(GitHub 預設帶 -e -o pipefail;其他值或自帶參數都可能關掉 errexit)
+    if step.key?("shell") && step["shell"] != "bash"
+      err.("#{label} 的 shell 只能是 bash(目前:#{step["shell"].inspect})")
     end
 
     # 2. 不容錯
