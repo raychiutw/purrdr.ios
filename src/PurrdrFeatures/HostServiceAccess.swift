@@ -16,7 +16,7 @@ public struct HostServiceAccess {
     /// 依位址與權杖來源建立主機連線(權杖在撥號時才讀)。
     public let makeConnection: @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection
     /// 依主機 id、中繼設定與權杖來源建立中繼模式的主機連線(#979);`nil`(UI 測試、舊測試)時中繼主機一律以 `unsupported` 失敗,不連網路。
-    public let makeRelayConnection: (@MainActor (UUID, RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
+    public let makeRelayConnection: (@MainActor (ConnectionSlot, RelayAddress, (any DialGating)?, @escaping @Sendable () throws -> String?) -> any HostConnection)?
     /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
     public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
     /// 純中繼配對的連線端(#1045);沒有中繼執行設定(UI 測試)時 `nil`。
@@ -27,9 +27,6 @@ public struct HostServiceAccess {
     package let usesRelayFakes: Bool
     /// 這台裝置在各中繼主機上的 app 金鑰(配對時存、刪除主機時清);沒有中繼執行設定時放記憶體。
     public let relayAppKeys: any RelayAppKeyStore
-    /// 撥號租約表(#1383):`ConnectionCredentials` 退役舊權杖期間持有、取憑證處(中繼的 `StoredRelayCredentials`)檢查,
-    /// 同一把 app 金鑰的撥號被擋下(`DialDeferred`),不會與撤銷連線互踢。
-    public let dialLeases: DialLeaseTable
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
 
@@ -40,12 +37,10 @@ public struct HostServiceAccess {
             HTTPSHostConnection(address: $0, deviceToken: $1)
         },
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
-        makeRelayConnection: (@MainActor (UUID, RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
+        makeRelayConnection: (@MainActor (ConnectionSlot, RelayAddress, (any DialGating)?, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
         relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
-        appVersion: String? = nil, usesRelayFakes: Bool = false, relayAppKeys: (any RelayAppKeyStore)? = nil,
-        dialLeases: DialLeaseTable = DialLeaseTable()
+        appVersion: String? = nil, usesRelayFakes: Bool = false, relayAppKeys: (any RelayAppKeyStore)? = nil
     ) {
-        self.dialLeases = dialLeases
         self.relayAppKeys = relayAppKeys ?? relayRuntime?.appKeys ?? InMemoryRelayAppKeyStore()
         self.usesRelayFakes = usesRelayFakes
         self.relayRuntime = relayRuntime
@@ -80,12 +75,14 @@ public struct HostServiceAccess {
 
     /// 已存的中繼主機的連線:同一份主機服務協定與裝置權杖,傳輸換成中繼(#979)。
     @MainActor
-    func connection(for host: HostConfiguration, relay: RelayAddress) -> any HostConnection {
+    func connection(for host: HostConfiguration, relay: RelayAddress, gate: (any DialGating)? = nil) -> any HostConnection {
         guard let makeRelayConnection else { return FailingHostConnection(error: HostServiceError.unsupported("relay")) }
         let tokens = tokens
         let id = host.id
         let connectionID = host.currentConnectionID
-        return makeRelayConnection(id, relay) { try tokens.deviceToken(for: id, connection: connectionID) }
+        return makeRelayConnection(ConnectionSlot(host: id, connection: connectionID), relay, gate) {
+            try tokens.deviceToken(for: id, connection: connectionID)
+        }
     }
 }
 
@@ -111,15 +108,18 @@ public struct RelayRuntime: Sendable {
 
     /// 給 `HostServiceAccess(makeRelayConnection:)`:`HTTPSHostConnection` 加上中繼傳輸(同一份主機服務協定)。
     /// 第一個參數是主機 id:app 金鑰依主機存放,連線時才讀。
-    /// - Parameter leases: 撥號租約表(#1383):給了,取憑證時這把 app 金鑰被租約持有就丟 `DialDeferred`(撤銷連線自己不給,不被擋)。
+    /// 呼叫時給的 `gate`(#1383):取憑證前先問它,退役持有租約時等到釋放;撤銷連線自己不給,不被擋。
     public func connectionFactory(
-        appVersion: String?, leases: DialLeaseTable? = nil
-    ) -> @MainActor (UUID, RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection {
+        appVersion: String?
+    ) -> @MainActor (ConnectionSlot, RelayAddress, (any DialGating)?, @escaping @Sendable () throws -> String?) -> any HostConnection {
         let runtime = self
-        return { hostID, address, token in
+        return { slot, address, gate, token in
+            let hostID = slot.host
             // 診斷以房間 id 當主機識別(只換成匿名序號,不寫進記錄)。
             let context = runtime.diagnostics.map { RelayConnectionLog.context($0, host: address.keyHash) }
-            let credentials = StoredRelayCredentials(hostID: hostID, address: address, appKeys: runtime.appKeys, leases: leases)
+            let credentials = StoredRelayCredentials(
+                hostID: hostID, address: address, appKeys: runtime.appKeys, gate: gate,
+                ref: ConnectionRef(slot: slot, method: .relay))
             return HTTPSHostConnection(
                 transport: RelayHostServiceTransport(
                     hostPublicKey: address.hostPublicKeyData, credentials: credentials, connecting: runtime.connecting, diagnostics: context),
@@ -139,15 +139,16 @@ struct StoredRelayCredentials: RelayCredentialProviding {
     let hostID: UUID
     let address: RelayAddress
     let appKeys: any RelayAppKeyStore
-    let leases: DialLeaseTable?
+    let gate: (any DialGating)?
+    let ref: ConnectionRef
 
     func credential() async throws -> RelayCredential {
-        // 唯一的撥號閘門(#1383):退役舊權杖期間這把 app 金鑰被租約持有,所有撥號(聊天、設定頁、備援、預撥、重連)一律在這裡被擋下。
-        // 鍵是實際要用的 app 金鑰的值:撤銷用的是別把金鑰時,這條撥號不受影響。
+        // 唯一的撥號閘門(#1383):撥號(聊天、設定頁、備援、預撥、重連)取憑證前先問閘門;退役舊權杖期間會等到釋放。
+        // 要不要互斥、鍵是什麼由 adapter 宣告,這裡不知道。
+        try await gate?.permit(ref)
         guard let url = address.webSocketURL, let appKey = try appKeys.appKey(for: hostID), !appKey.isEmpty else {
             throw RelayEndpointError.notConfigured
         }
-        try leases?.checkPermit(.appKey(host: hostID, value: appKey))
         return RelayCredential(url: url, room: address.keyHash, appKey: appKey)
     }
 }
@@ -226,14 +227,12 @@ extension HostServiceAccess {
     public static func system(
         deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil, relay: RelayRuntime? = nil
     ) -> HostServiceAccess {
-        // 撥號租約表(#1383):正式的中繼連線在取憑證處檢查它;`ConnectionCredentials` 退役舊權杖期間持有。
-        let leases = DialLeaseTable()
         return HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName, makeConnection: { address, token in
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion, leases: leases),
-            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion, dialLeases: leases)
+        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
+            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion)
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;
@@ -253,9 +252,9 @@ extension HostServiceAccess {
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
         // 拆成獨立的具名變數:放在三元運算式裡,Xcode 27 的 iOS 編譯器會當掉(failed to produce diagnostic);
         // 編譯器修好後可還原成三元寫法。
-        var relayFake: (@MainActor (UUID, RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
+        var relayFake: (@MainActor (ConnectionSlot, RelayAddress, (any DialGating)?, @escaping @Sendable () throws -> String?) -> any HostConnection)?
         if relayFakes {
-            relayFake = { _, _, deviceToken in
+            relayFake = { _, _, _, deviceToken in
                 UITestingHostServiceConnection(
                     base: base, deviceToken: deviceToken, directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))

@@ -31,8 +31,6 @@ package enum HostErrorText {
             connection == .openSSH
                 ? String(localized: "The host refused the connection. Check that Remote Login is on.")
                 : String(localized: "The host refused the connection. Check that Tailscale is on, on the host.")
-        case is DialDeferred:
-            String(localized: "Updating this host’s sign-in. Reconnecting in a moment.")
         case RelayEndpointError.notConfigured:
             String(localized: "Relay Mode needs to be set up on this host again.")
         case HostCredentialError.missingSecret:

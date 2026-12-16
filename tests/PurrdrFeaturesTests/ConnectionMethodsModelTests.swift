@@ -21,6 +21,7 @@ struct ConnectionMethodsModelTests {
     let tokens = InMemoryDeviceTokenStore()
     let secrets = EphemeralHostSecretStore()
     let revoked = RevocationLog()
+    let executor = ManualRetirementExecutor()
 
     @MainActor
     final class RevocationLog {
@@ -34,8 +35,8 @@ struct ConnectionMethodsModelTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
-        model.useCredentialAdapters(revoked.registry())
+            hostService: HostServiceAccess(tokens: tokens), credentialAdapters: revoked.adapters(), retirementExecutor: executor,
+            makeChannel: ChannelFactory().make)
         model.load()
         return model
     }

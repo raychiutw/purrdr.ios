@@ -91,7 +91,7 @@ public struct HostScreens {
             editor.offersRelayWhenAdding = RelayConnectionOffer.canOfferWhenAdding(editing, hasRelayServices: hosts.relayServices != nil)
         }
         editor.attachTraffic(hosts.trafficProvider)
-        editor.attachTokenLifecycle(hosts.connectionCredentials)
+        editor.useCredentials(hosts.connectionCredentials)
         return editor
     }
 
@@ -101,7 +101,7 @@ public struct HostScreens {
             store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, isSignedIn: hosts.guideSignedInCheck,
             makeChannel: hosts.makeChannel)
         guide.attachTraffic(hosts.trafficProvider)
-        guide.attachTokenLifecycle(hosts.connectionCredentials)
+        guide.useCredentials(hosts.connectionCredentials)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
         guide.attachRelaySetup(makeRelaySetup())
@@ -178,9 +178,10 @@ public struct HostScreens {
             setup?.pairing.requireHostPublicKey(pinned)
             setup?.pairing.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
                 // 配對到不是同一台主機:剛拿到、不會存下的權杖經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
-                hosts?.connectionCredentials.discard(
-                    token: token, at: ConnectionSlot(host: hostID, connection: replacing), via: .relay(address),
-                    attachments: .relay(appKey: appKey), reason: .wrongHost)
+                hosts?.connectionCredentials.retire(
+                    .discarded(
+                        token: token, slot: ConnectionSlot(host: hostID, connection: replacing), via: .relay(address),
+                        attachments: .relay(appKey: appKey), isPendingApproval: false, reason: .wrongHost))
             }
         }
         return setup
@@ -192,7 +193,7 @@ public struct HostScreens {
             store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, isSignedIn: hosts.guideSignedInCheck,
             makeChannel: hosts.makeChannel, shortcut: .importLink(url))
         guide.attachTraffic(hosts.trafficProvider)
-        guide.attachTokenLifecycle(hosts.connectionCredentials)
+        guide.useCredentials(hosts.connectionCredentials)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
         return guide

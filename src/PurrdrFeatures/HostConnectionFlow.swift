@@ -153,27 +153,10 @@ package final class HostConnectionFlow {
     @ObservationIgnored package var traffic: ((UUID) -> TrafficRecording)?
     private var recorder: TrafficRecording? { traffic?(hostID) }
 
-    /// 連線方式的憑證生命週期(#1383,由 `HostsModel` 接上):配對換新、這組被換掉、取消未存的配對時,舊權杖的退役都經它
-    /// (共用權杖、撥號互斥、期限、失敗標孤兒的規則只在那裡)。沒接上時只寫權杖、不撤銷任何東西。
-    @ObservationIgnored var tokenLifecycle: ConnectionCredentials?
-    @ObservationIgnored private var fallbackLifecycle: ConnectionCredentials?
-
-    /// 接上的生命週期;沒接上(單獨使用的流程、測試)時用只認 HTTPS 的備用:舊權杖直接請那個 HTTPS 位址撤銷,其他連線方式沒有撤銷路徑。
-    private var lifecycle: ConnectionCredentials {
-        if let tokenLifecycle { return tokenLifecycle }
-        if let fallbackLifecycle { return fallbackLifecycle }
-        let pairing = hostService.pairing
-        let revoke: @MainActor (RetiringCredential) -> RevocationPlan = { credential in
-            guard let address = credential.via.hostService else { return .unavailable(.noRevocationPath) }
-            let token = credential.token
-            return .attempt { try await pairing.revoke(address: address, deviceToken: token, traffic: nil) }
-        }
-        let known = (existing?.connections.map(\.id) ?? []) + [entryID]
-        let created = ConnectionCredentials(
-            store: hostService.tokens, adapters: credentialRegistry(revoke: revoke), slotsOfHost: { _ in known })
-        fallbackLifecycle = created
-        return created
-    }
+    /// 連線方式的憑證生命週期(#1383):配對換新、這組被換掉、取消未存的配對時,舊權杖的退役都經它
+    /// (共用權杖、撥號互斥、期限、失敗標孤兒的規則只在那裡)。建構時就有一個只認 HTTPS 的獨立實例(單獨使用的流程、測試:
+    /// 舊權杖直接請那個 HTTPS 位址撤銷,其他連線方式沒有撤銷路徑);由 `HostsModel` 組出的畫面在使用前換成共用的那一個。
+    @ObservationIgnored var lifecycle: ConnectionCredentials
 
     private func metered(_ channel: any HostChannel) -> any HostChannel {
         (channel as? SSHHostChannel)?.attachTraffic(recorder)
@@ -194,6 +177,7 @@ package final class HostConnectionFlow {
         self.credentials = credentials
         self.hostService = hostService
         self.makeChannel = makeChannel
+        lifecycle = ConnectionCredentials(store: hostService.tokens, adapters: .httpsOnly(hostService: hostService))
         hostID = existing?.id ?? UUID()
     }
 
@@ -435,9 +419,10 @@ package final class HostConnectionFlow {
         self.pairing = nil
         // 還在等核准、或已被拒絕／過期的權杖,主機一律拒絕撤銷(只能查核准狀態):模組依 `isPendingApproval` 當成主機自己作廢(不是孤兒),
         // 本機丟掉、請求留在主機上,10 分鐘後自行作廢。核准過的才真的請主機撤銷。
-        lifecycle.discard(
-            token: pairing.device.deviceToken, at: ConnectionSlot(host: hostID, connection: entryID), via: .https(pairing.address),
-            isPendingApproval: pairing.device.approval != .approved, reason: .unsavedPairing)
+        lifecycle.retire(
+            .discarded(
+                token: pairing.device.deviceToken, slot: ConnectionSlot(host: hostID, connection: entryID), via: .https(pairing.address),
+                attachments: .none, isPendingApproval: pairing.device.approval != .approved, reason: .unsavedPairing))
     }
 
     /// 取消進行中的測試。
@@ -603,7 +588,7 @@ package final class HostConnectionFlow {
         _ token: String, address: HostServiceAddress, slot: ConnectionSlot, host: HostConfiguration, oldSecret: HostSecret?
     ) throws {
         try lifecycle.install(
-            IssuedCredential(deviceToken: token, identityPin: host.hostIdentityPin), at: slot, via: .https(address),
+            IssuedCredential(deviceToken: token, identityPin: host.hostIdentityPin), at: slot, via: .https(address), in: host,
             retiringVia: existingEntry?.connection, secret: oldSecret, isUnconfirmed: existing?.needsReconfirmation ?? false,
             reason: .repaired
         ) {
@@ -619,9 +604,9 @@ package final class HostConnectionFlow {
         guard !isAdding, let existing, let entry = existingEntry,
             let new = host.connections.first(where: { $0.id == entryID })?.connection
         else { return }
-        lifecycle.replace(
-            at: ConnectionSlot(host: existing.id, connection: entryID), from: entry.connection, to: new, secret: oldSecret,
-            isUnconfirmed: existing.needsReconfirmation)
+        lifecycle.retire(
+            .replaced(
+                slot: ConnectionSlot(host: existing.id, connection: entryID), from: entry.connection, to: new, secret: oldSecret, in: existing))
     }
 
     /// 存檔後的主機裡,作用那組以外還有沒有 OpenSSH 的連線(它的密碼或私鑰存在主機共用的那份祕密裡)。

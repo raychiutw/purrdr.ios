@@ -29,14 +29,15 @@ struct ConnectionMethodsReviewTests {
     let tokens = InMemoryDeviceTokenStore()
     let secrets = EphemeralHostSecretStore()
     let revoked = Base.RevocationLog()
+    let executor = ManualRetirementExecutor()
 
     func makeModel(_ host: HostConfiguration) -> HostsModel {
         store.hosts = [host]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
-        model.useCredentialAdapters(revoked.registry())
+            hostService: HostServiceAccess(tokens: tokens), credentialAdapters: revoked.adapters(), retirementExecutor: executor,
+            makeChannel: ChannelFactory().make)
         model.load()
         return model
     }
@@ -201,7 +202,7 @@ struct ConnectionMethodsReviewTests {
         revoked.result = false
 
         _ = try model.removeConnection(host.connections[1].id, of: host.id)
-        for _ in 0 ..< 100 where !model.possibleOrphanDevices.contains(host.id) { await Task.yield() }
+        await executor.runAll()
 
         #expect(model.possibleOrphanDevices.contains(host.id))
     }

@@ -1,7 +1,7 @@
 import Crypto
 import Foundation
 
-/// 一組連線方式的位置:主機 × 連線識別(ADR-0034)。權杖、租約、退役狀態都以它為鍵。
+/// 一組連線方式的位置:主機 × 連線識別(ADR-0034)。權杖、退役狀態都以它為鍵。
 public struct ConnectionSlot: Hashable, Sendable {
     public let host: UUID
     public let connection: ConnectionID
@@ -12,25 +12,39 @@ public struct ConnectionSlot: Hashable, Sendable {
     }
 }
 
+/// 撥號時帶的「我是誰」:哪一組、什麼連線方式(撥號閘門依連線方式找 adapter,由它宣告要不要互斥)。
+public struct ConnectionRef: Hashable, Sendable {
+    public let slot: ConnectionSlot
+    public let method: HostConfiguration.ConnectionMethod
+
+    public init(slot: ConnectionSlot, method: HostConfiguration.ConnectionMethod) {
+        self.slot = slot
+        self.method = method
+    }
+}
+
+/// 連線方式的憑證家族:同一家族內設定改了舊權杖才可能沿用(Tailscale SSH 與 OpenSSH 同屬 SSH)。
+public enum CredentialFamily: Sendable {
+    case https, ssh, relay
+}
+
 /// 撥號互斥鍵(#1383):同一把鍵同一時間只能有一條連線。
 /// 中繼是 app 金鑰(同一把金鑰的第二條連線,中繼會以 4000 取代前一條);HTTPS 與 SSH 沒有。
 /// 鍵只看「實際用的那把 app 金鑰的值」(雜湊):撤銷用的金鑰與主連線不同(例如丟掉別台主機的權杖),就不互踢、不必鎖。
-public struct ExclusivityKey: Hashable, Sendable {
-    public let host: UUID
-    public let kind: String
-
-    public init(host: UUID, kind: String) {
-        self.host = host
-        self.kind = kind
-    }
-
-    public static func appKey(host: UUID) -> ExclusivityKey { ExclusivityKey(host: host, kind: "app_key") }
+public enum ExclusivityKey: Hashable, Sendable {
+    case relayAppKey(host: UUID, fingerprint: String)
 
     /// 這台主機、這把 app 金鑰(以值的 SHA-256 前 8 bytes 區分,不存金鑰本身)。
-    public static func appKey(host: UUID, value: String) -> ExclusivityKey {
+    public static func relayAppKey(host: UUID, value: String) -> ExclusivityKey {
         let digest = SHA256.hash(data: Data(value.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
-        return ExclusivityKey(host: host, kind: "app_key:" + digest)
+        return .relayAppKey(host: host, fingerprint: digest)
     }
+}
+
+/// 撥號閘門:傳輸層取憑證前先問它。沒有互斥或沒有租約就立刻返回;被退役持有的租約擋下就**等到釋放**(可取消),
+/// 不丟錯、不靠別人重連。互斥鍵由 adapter 宣告,傳輸層看不到它。
+public protocol DialGating: Sendable {
+    func permit(_ ref: ConnectionRef) async throws
 }
 
 public enum OrphanReason: Equatable, Sendable {
@@ -57,11 +71,22 @@ public enum RetirementReason: String, Sendable {
     case replaced, repaired, connectionRemoved, hostRemoved, unsavedPairing, wrongHost
 }
 
+/// 各種退役原因的撤銷期限:一般 10 秒;刪除主機還要先清推播配對與還原公鑰,給 20 秒。
+public struct RetirementPolicy: Sendable {
+    public var deadline: @Sendable (RetirementReason) -> Duration
+
+    public init(deadline: @escaping @Sendable (RetirementReason) -> Duration) {
+        self.deadline = deadline
+    }
+
+    public static let standard = RetirementPolicy { reason in reason == .hostRemoved ? .seconds(20) : .seconds(10) }
+}
+
 /// 權杖退役的規則(#1383),寫成純值狀態機,形狀同 `ConnectionFailoverEngine`:
-/// 輸入事件、輸出決策,**不碰連線也不讀時鐘**(期限到了由呼叫端送 `deadlineReached`);執行器只執行決策。
+/// 輸入事件、輸出決策,**不碰連線也不讀時鐘**(期限到了由執行器送 `deadlineReached`);執行器只執行決策。
 ///
-/// 規則:共用權杖不撤銷、位址未確認不送、沒有撤銷管道一律孤兒、同一條線(互斥鍵,沒有就是同一個 slot)的多次退役依序排隊、
-/// 期限到就取消不等、晚到的結果丟掉、租約在那條線最後一個退役結算時釋放,並在釋放當下依「那組是否在用」決定重連。
+/// 規則:共用權杖不撤銷、位址未確認不送、沒有撤銷管道一律孤兒;**排程只有一條**——同 slot 或同互斥鍵的退役依到達順序排隊,
+/// 其餘並行;租約 = 互斥鍵的計數(入列到結算),最後一筆結算才釋放;期限到就取消不等、晚到的結果丟掉。
 public struct TokenRetirementEngine: Sendable {
     public typealias ID = Int
 
@@ -74,15 +99,18 @@ public struct TokenRetirementEngine: Sendable {
 
     public struct Request: Equatable, Sendable {
         public var slot: ConnectionSlot
-        public var token: String
+        /// `nil` = 沒有權杖、只做清理(例:刪除 SSH 主機時還原公鑰)。
+        public var token: String?
         public var exclusivityKey: ExclusivityKey?
         /// 同主機另一組存著同一把權杖(撤銷會把那一組一起登出)。
         public var isShared: Bool
         public var isUnconfirmed: Bool
         public var plan: Plan
+        public var deadline: Duration
 
         public init(
-            slot: ConnectionSlot, token: String, exclusivityKey: ExclusivityKey?, isShared: Bool, isUnconfirmed: Bool, plan: Plan
+            slot: ConnectionSlot, token: String?, exclusivityKey: ExclusivityKey?, isShared: Bool, isUnconfirmed: Bool, plan: Plan,
+            deadline: Duration
         ) {
             self.slot = slot
             self.token = token
@@ -90,60 +118,55 @@ public struct TokenRetirementEngine: Sendable {
             self.isShared = isShared
             self.isUnconfirmed = isUnconfirmed
             self.plan = plan
+            self.deadline = deadline
         }
     }
 
     public enum Event: Equatable, Sendable {
         case retire(ID, Request)
-        case attemptSucceeded(ID, inUse: Bool)
-        case attemptFailed(ID, code: String, inUse: Bool)
-        case deadlineReached(ID, inUse: Bool)
+        case attemptSucceeded(ID)
+        case attemptFailed(ID, code: String)
+        case deadlineReached(ID)
     }
 
     public enum Decision: Equatable, Sendable {
-        case acquireLease(ExclusivityKey)
         case start(ID, deadline: Duration)
         case cancel(ID)
         case settled(ID, RetirementOutcome)
+        /// 這把鍵的租約歸零:等著撥號的可以前進。
         case releaseLease(ExclusivityKey)
-        case reconnect(ConnectionSlot)
-        /// 同槽同權杖已經在退役中:不重複撤銷。
+        /// 同主機同權杖已經在退役中:共用那一筆,不重複撤銷。
         case duplicate(of: ID)
     }
 
-    private enum Lane: Hashable, Sendable {
-        case key(ExclusivityKey)
-        case slot(ConnectionSlot)
-    }
+    /// 還沒結算的退役,依到達順序。
+    private var order: [ID] = []
+    private var entries: [ID: Request] = [:]
+    private var started: Set<ID> = []
+    private var leases: [ExclusivityKey: Int] = [:]
 
-    private struct Entry: Sendable {
-        var request: Request
-        var lane: Lane
-    }
+    public init() {}
 
-    public let deadline: Duration
-    private var entries: [ID: Entry] = [:]
-    /// 每條線依序的退役;第一個是進行中的。
-    private var lanes: [Lane: [ID]] = [:]
-
-    public init(deadline: Duration = .seconds(10)) {
-        self.deadline = deadline
-    }
+    /// 這把鍵現在是否被退役持有(撥號閘門要等)。
+    public func isLeased(_ key: ExclusivityKey) -> Bool { (leases[key] ?? 0) > 0 }
 
     public mutating func handle(_ event: Event) -> [Decision] {
         switch event {
         case .retire(let id, let request): return retire(id, request)
-        case .attemptSucceeded(let id, let inUse): return finish(id, outcome: .revoked, inUse: inUse, cancels: false)
-        case .attemptFailed(let id, let code, let inUse):
-            return finish(id, outcome: .orphaned(.failed(code: code)), inUse: inUse, cancels: false)
-        case .deadlineReached(let id, let inUse):
-            return finish(id, outcome: .orphaned(.deadlineExceeded), inUse: inUse, cancels: true)
+        case .attemptSucceeded(let id): return finish(id, outcome: .revoked, cancels: false)
+        case .attemptFailed(let id, let code): return finish(id, outcome: .orphaned(.failed(code: code)), cancels: false)
+        case .deadlineReached(let id): return finish(id, outcome: .orphaned(.deadlineExceeded), cancels: true)
         }
     }
 
+    /// 同主機、同權杖還沒結算的那一筆(重複退役共用它)。
+    public func pending(host: UUID, token: String) -> ID? {
+        order.first { entries[$0]?.slot.host == host && entries[$0]?.token == token }
+    }
+
     private mutating func retire(_ id: ID, _ request: Request) -> [Decision] {
-        if let existing = entries.first(where: { $0.value.request.slot == request.slot && $0.value.request.token == request.token }) {
-            return [.duplicate(of: existing.key)]
+        if let token = request.token, let existing = pending(host: request.slot.host, token: token) {
+            return [.duplicate(of: existing)]
         }
         if request.isShared { return [.settled(id, .keptShared)] }
         if request.isUnconfirmed { return [.settled(id, .orphaned(.hostUnconfirmed))] }
@@ -152,34 +175,44 @@ public struct TokenRetirementEngine: Sendable {
         case .unavailable(let reason): return [.settled(id, .orphaned(reason))]
         case .attempt: break
         }
-        let lane = request.exclusivityKey.map(Lane.key) ?? .slot(request.slot)
-        entries[id] = Entry(request: request, lane: lane)
-        var queue = lanes[lane] ?? []
-        queue.append(id)
-        lanes[lane] = queue
-        guard queue.count == 1 else { return [] }
-        var decisions: [Decision] = []
-        if let key = request.exclusivityKey { decisions.append(.acquireLease(key)) }
-        decisions.append(.start(id, deadline: deadline))
-        return decisions
+        entries[id] = request
+        order.append(id)
+        if let key = request.exclusivityKey { leases[key, default: 0] += 1 }
+        return startEligible()
     }
 
-    /// 進行中(隊首)的退役才會被結果或期限結算;排隊中、已結算與不認得的 id 一律丟掉。
-    private mutating func finish(_ id: ID, outcome: RetirementOutcome, inUse: Bool, cancels: Bool) -> [Decision] {
-        guard let entry = entries[id], lanes[entry.lane]?.first == id else { return [] }
+    /// 進行中的退役才會被結果或期限結算;排隊中、已結算與不認得的 id 一律丟掉。
+    private mutating func finish(_ id: ID, outcome: RetirementOutcome, cancels: Bool) -> [Decision] {
+        guard let request = entries[id], started.contains(id) else { return [] }
         entries[id] = nil
-        var queue = lanes[entry.lane] ?? []
-        queue.removeFirst()
+        started.remove(id)
+        order.removeAll { $0 == id }
         var decisions: [Decision] = cancels ? [.cancel(id)] : []
         decisions.append(.settled(id, outcome))
-        if let next = queue.first {
-            lanes[entry.lane] = queue
-            decisions.append(.start(next, deadline: deadline))
-        } else {
-            lanes[entry.lane] = nil
-            if let key = entry.request.exclusivityKey {
+        if let key = request.exclusivityKey {
+            let remaining = (leases[key] ?? 1) - 1
+            if remaining > 0 {
+                leases[key] = remaining
+            } else {
+                leases[key] = nil
                 decisions.append(.releaseLease(key))
-                if inUse { decisions.append(.reconnect(entry.request.slot)) }
+            }
+        }
+        return decisions + startEligible()
+    }
+
+    /// 依到達順序:前面沒有衝突(同 slot 或同鍵)的未結算退役,才開始。
+    private mutating func startEligible() -> [Decision] {
+        var decisions: [Decision] = []
+        for (index, id) in order.enumerated() where !started.contains(id) {
+            guard let request = entries[id] else { continue }
+            let blocked = order[..<index].contains { earlier in
+                guard let other = entries[earlier] else { return false }
+                return other.slot == request.slot || (request.exclusivityKey != nil && other.exclusivityKey == request.exclusivityKey)
+            }
+            if !blocked {
+                started.insert(id)
+                decisions.append(.start(id, deadline: request.deadline))
             }
         }
         return decisions

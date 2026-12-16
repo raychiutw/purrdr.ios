@@ -35,10 +35,9 @@ struct ConnectionLeftoversTests {
                 makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         }
         // 真的 adapter 規則(互斥鍵、沿用判斷),撤銷工作換成記錄;換成這支流程用的權杖存放。
-        let slots = host.connections.map(\.id)
         log.result = true
-        flow.tokenLifecycle = ConnectionCredentials(
-            store: reviews.tokens, adapters: log.registry(), slotsOfHost: { _ in slots }, sleep: RecordingSleeper().sleep)
+        flow.lifecycle = ConnectionCredentials(
+            store: reviews.tokens, adapters: log.adapters(), executor: reviews.executor, policy: .standard)
         return flow
     }
 
@@ -114,26 +113,28 @@ struct ConnectionLeftoversTests {
         let model = reviews.makeModel(host)
         let slot = ConnectionSlot(host: host.id, connection: host.currentConnectionID)
         reviews.revoked.result = true
-        _ = await model.connectionCredentials.retire(
-            RetiringCredential(slot: slot, token: "t1", via: host.connection), reason: .replaced).outcome
+        model.connectionCredentials.retire(
+            .discarded(token: "t1", slot: slot, via: host.connection, attachments: .none, isPendingApproval: false, reason: .replaced))
+        await reviews.executor.runAll()
         #expect(!model.possibleOrphanDevices.contains(host.id))
 
         reviews.revoked.result = false
-        _ = await model.connectionCredentials.retire(
-            RetiringCredential(slot: slot, token: "t2", via: host.connection), reason: .replaced).outcome
+        model.connectionCredentials.retire(
+            .discarded(token: "t2", slot: slot, via: host.connection, attachments: .none, isPendingApproval: false, reason: .replaced))
+        await reviews.executor.runAll()
 
         #expect(model.possibleOrphanDevices.contains(host.id))
         #expect(reviews.revoked.calls.map(\.token) == ["t1", "t2"])
     }
 
-    @Test("A6:編輯器由 HostsModel 建立時接上憑證生命週期")
+    @Test("A6:編輯器由 HostsModel 建立時共用它的憑證生命週期")
     func editorIsWiredToHostsModel() async throws {
         let host = HostConfiguration(name: "Studio", connection: Base.sshConnection)
         let model = reviews.makeModel(host)
 
         let editor = model.screens.makeEditor(editing: host, connectionTarget: .edit(host.currentConnectionID))
 
-        #expect(editor.hasTokenLifecycle)
+        #expect(editor.usesCredentials(of: model))
     }
 
     @Test("B1:刪除整台主機時其他組撤銷失敗:有一次性提示,關閉後消失")
@@ -145,7 +146,7 @@ struct ConnectionLeftoversTests {
         reviews.revoked.result = false
 
         _ = try await model.delete(host.id)
-        for _ in 0 ..< 100 where !model.hasUnrevokedRemovedHost { await Task.yield() }
+        await reviews.executor.runAll()
 
         #expect(model.hasUnrevokedRemovedHost)
         model.dismissUnrevokedRemovedHostNotice()
@@ -161,7 +162,7 @@ struct ConnectionLeftoversTests {
         reviews.revoked.result = true
 
         _ = try await model.delete(host.id)
-        for _ in 0 ..< 20 { await Task.yield() }
+        await reviews.executor.runAll()
 
         #expect(!model.hasUnrevokedRemovedHost)
     }

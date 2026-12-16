@@ -4,32 +4,43 @@ import Synchronization
 
 @testable import PurrdrFeatures
 
-/// 測試用的記憶體 adapter(#1383):可設定互斥鍵、舊權杖是否沿用、撤銷的行為(成功、丟錯、卡住直到取消或放行、沒有管道);
-/// 所有呼叫依序記在 `log`。撤銷工作在背景跑,所以紀錄用鎖保護。
+/// 測試用的記憶體 adapter(#1383):可設定家族、互斥鍵、舊權杖是否沿用、撤銷的行為(成功、丟錯、沒有管道);
+/// 所有呼叫依序記在 `log`。撤銷工作由 `ManualRetirementExecutor` 驅動,所以紀錄用鎖保護(工作在非 main actor 上跑)。
 @MainActor
 final class InMemoryCredentialAdapter: CredentialAdapter {
     enum Behavior: Sendable {
         case succeed
         case fail
-        /// 卡住直到被取消(取消時記 `wasCancelled`)或 `release()`。
-        case hang
         case unavailable(OrphanReason)
+        /// 這種連線方式不需要撤銷(結算為指定的結果)。
+        case notNeeded(RetirementOutcome)
     }
 
     struct Failure: Error {}
 
+    let family: CredentialFamily
     let log = CallLog()
     var behavior: Behavior = .succeed
     var isExclusive: Bool
     var survives = true
     var stageFails = false
+    /// 刪除主機時 adapter 收到通知的主機。
+    private(set) var removedHosts: [UUID] = []
     /// 附屬憑證(中繼 app 金鑰)的記憶體存放;補償會還原它。
     var attachments: [ConnectionSlot: String] = [:]
     private(set) var revocations: [RetiringCredential] = []
+    /// 撤銷工作寫進 sink 的值(測試要模擬「還原公鑰沒做完」時設定)。
+    var leftBehind: DeviceKeyLeftBehind?
 
-    init(exclusive: Bool = false) { isExclusive = exclusive }
+    init(family: CredentialFamily, exclusive: Bool = false) {
+        self.family = family
+        isExclusive = exclusive
+    }
 
-    func exclusivityKey(for slot: ConnectionSlot) -> ExclusivityKey? { isExclusive ? .appKey(host: slot.host) : nil }
+    /// 主連線的鍵是 "main";撤銷時帶了別把 app 金鑰就是那把的標籤。
+    func exclusivityKey(for slot: ConnectionSlot, revoking: RetiringCredential?) -> ExclusivityKey? {
+        isExclusive ? .testKey(host: slot.host, label: revoking?.attachments.relayAppKey ?? "main") : nil
+    }
 
     func credentialSurvives(from old: HostConfiguration.Connection, to new: HostConfiguration.Connection) -> Bool { survives }
 
@@ -44,50 +55,36 @@ final class InMemoryCredentialAdapter: CredentialAdapter {
         }
     }
 
+    func hostRemoved(_ host: UUID) { removedHosts.append(host) }
+
     func revocation(for credential: RetiringCredential, reason: RetirementReason) -> RevocationPlan {
         revocations.append(credential)
         let log = log
-        let gate = log.gate
-        let token = credential.token
+        let token = credential.token ?? "-"
         switch behavior {
-        case .succeed: return .attempt { log.append("revoke:\(token)") }
+        case .succeed:
+            return .attempt({ _ in log.append("revoke:\(token)") }, sink: RevocationSink(deviceKeyLeftBehind: leftBehind))
         case .fail:
-            return .attempt {
+            return .attempt({ _ in
                 log.append("revoke:\(token)")
                 throw Failure()
-            }
-        case .hang:
-            return .attempt {
-                log.append("revoke:\(token)")
-                try await withTaskCancellationHandler {
-                    for await _ in gate.stream { return }
-                    try Task.checkCancellation()
-                } onCancel: {
-                    log.append("cancelled:\(token)")
-                    gate.release()
-                }
-            }
+            })
         case .unavailable(let reason): return .unavailable(reason)
+        case .notNeeded(let outcome): return .notNeeded(outcome)
         }
     }
-
-    /// 放行卡住的撤銷(讓它成功返回)。
-    func release() { log.gate.release() }
 }
 
 final class CallLog: Sendable {
     private let entries = Mutex<[String]>([])
-    let gate = Gate()
 
     func append(_ entry: String) { entries.withLock { $0.append(entry) } }
     var all: [String] { entries.withLock { $0 } }
 }
 
-final class Gate: Sendable {
-    let stream: AsyncStream<Void>
-    private let continuation: AsyncStream<Void>.Continuation
-
-    init() { (stream, continuation) = AsyncStream<Void>.makeStream() }
-
-    func release() { continuation.yield(()) }
+extension ExclusivityKey {
+    /// 測試用的鍵(不經 app 金鑰雜湊):`label` 不同就是不同的鍵。
+    static func testKey(host: UUID, label: String = "main") -> ExclusivityKey {
+        .relayAppKey(host: host, fingerprint: label)
+    }
 }

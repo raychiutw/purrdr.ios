@@ -335,9 +335,9 @@ public final class AddHostGuideModel {
         flow.traffic = provider
     }
 
-    /// 接上連線方式的憑證生命週期(#1383):取消未存的配對時剛拿到的權杖由它撤銷。
-    func attachTokenLifecycle(_ lifecycle: ConnectionCredentials) {
-        flow.tokenLifecycle = lifecycle
+    /// 換成 `HostsModel` 共用的憑證生命週期(#1383):取消未存的配對時剛拿到的權杖由它撤銷。
+    func useCredentials(_ credentials: ConnectionCredentials) {
+        flow.lifecycle = credentials
     }
 
     /// 接上主機服務安裝器:存好 SSH 主機後多一頁檢查與徵求安裝同意。沒接(Demo、測試)就照舊直接完成。

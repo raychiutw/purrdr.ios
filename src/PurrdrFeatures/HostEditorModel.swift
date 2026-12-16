@@ -259,13 +259,11 @@ public final class HostEditorModel {
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
     }
-    /// 接上連線方式的憑證生命週期(#1383):替換連線方式、重新配對、取消未存的配對時,舊權杖由它退役,失敗由 `HostsModel` 標出可能留有的裝置。
-    func attachTokenLifecycle(_ lifecycle: ConnectionCredentials) {
-        flow.tokenLifecycle = lifecycle
+    /// 換成 `HostsModel` 共用的憑證生命週期(#1383):替換連線方式、重新配對、取消未存的配對時,舊權杖由它退役,失敗由它標出可能留有的裝置。
+    /// (公開的 init 不能收內部型別,所以與 `attachTraffic` 一樣在建構之後、使用之前接上。)
+    func useCredentials(_ credentials: ConnectionCredentials) {
+        flow.lifecycle = credentials
     }
-
-    /// 測試用:是否已接上憑證生命週期。
-    var hasTokenLifecycle: Bool { flow.tokenLifecycle != nil }
     private let originalIcon: HostIcon
     /// 儲存後套用圖示(主機 id 存好才知道)。
     private let saveIcon: @MainActor (HostIcon, UUID) -> Void
@@ -629,4 +627,9 @@ extension HostEditorModel.KeyCheck {
         if case .valid = self { return true }
         return false
     }
+}
+
+extension HostEditorModel {
+    /// 測試用:這個編輯器用的憑證生命週期是不是這台 `HostsModel` 共用的那一個。
+    func usesCredentials(of hosts: HostsModel) -> Bool { flow.lifecycle === hosts.connectionCredentials }
 }

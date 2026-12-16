@@ -4,7 +4,7 @@ import PurrdrCore
 import Synchronization
 
 /// 這一組連線方式附帶的憑證(#1383):中繼的 app 金鑰;HTTPS 與 SSH 沒有。
-struct CredentialAttachments: Sendable, Equatable {
+package struct CredentialAttachments: Sendable, Equatable {
     var relayAppKey: String?
 
     static let none = CredentialAttachments()
@@ -19,12 +19,21 @@ struct IssuedCredential: Sendable {
     var identityPin: HostKeyFingerprint?
 }
 
+/// 刪除主機時,目前使用那組的退役順便要做的清理:推播配對(adapter 看這台主機有沒有配對)與還原用密碼加進去的公鑰。
+/// 清理要用這把權杖開連線才能做,所以與撤銷在同一個工作、同一條臨時連線、同一個期限裡。
+package struct HostCleanup: Sendable, Equatable {
+    var restoresDeviceKey: Bool
+}
+
 /// 要退役的舊權杖,連同「用哪一組連線方式去撤銷」(#1379:只經那一組自己的連線方式)。
-struct RetiringCredential: Sendable {
+package struct RetiringCredential: Sendable {
     var slot: ConnectionSlot
-    var token: String
+    /// `nil` = 沒有權杖,只做清理(例:刪除 SSH 主機時還原公鑰,權杖用臨時配對)。
+    var token: String?
     /// 撤銷時連過去的那一組設定:舊的,或換新之後的(換中繼服務時用**新**中繼連線帶**舊**權杖,仍是同一種方式)。
     var via: HostConfiguration.Connection
+    /// 這台主機(名稱、作業系統、其他組):adapter 開臨時連線與判斷共用權杖用;還沒存下的新主機沒有。
+    var host: HostConfiguration?
     var attachments: CredentialAttachments = .none
     /// OpenSSH 撤銷要開臨時通道用。
     var secret: HostSecret?
@@ -32,57 +41,155 @@ struct RetiringCredential: Sendable {
     var isUnconfirmed = false
     /// 還在等核准的 HTTPS 配對:主機一律拒絕撤銷,自己 10 分鐘後作廢。
     var isPendingApproval = false
+    var cleanup: HostCleanup?
+
+    /// 「這一組當成目前使用」的單組設定(撤銷經過的連線換成 `via`)。
+    var singleConfiguration: HostConfiguration {
+        guard let host else { return HostConfiguration(id: slot.host, name: "", connection: via) }
+        let replaced = host.connections.contains { $0.id == slot.connection }
+            ? host.replacingConnection(slot.connection, with: via)
+            : host.addingConnection(via, id: slot.connection)
+        return replaced.selectingConnection(slot.connection)
+    }
+}
+
+/// 撤銷工作在背景留下的結果:刪除主機時沒能還原的裝置公鑰(要告訴使用者手動清除)。
+/// 工作開始前就放進「最壞情況」的值,做成功才清掉——期限到、取消時它仍在,不會因為被取消就漏提示。
+package final class RevocationSink: Sendable {
+    private let value: Mutex<DeviceKeyLeftBehind?>
+
+    init(deviceKeyLeftBehind: DeviceKeyLeftBehind? = nil) { value = Mutex(deviceKeyLeftBehind) }
+
+    var deviceKeyLeftBehind: DeviceKeyLeftBehind? {
+        get { value.withLock { $0 } }
+        set { value.withLock { $0 = newValue } }
+    }
 }
 
 /// 撤銷工作。可取消:取消時要關掉臨時連線。
-typealias RevocationWork = @Sendable () async throws -> Void
+package typealias RevocationWork = @Sendable (RevocationSink) async throws -> Void
 
-enum RevocationPlan: Sendable {
-    case attempt(RevocationWork)
+package enum RevocationPlan: Sendable {
+    case attempt(RevocationWork, sink: RevocationSink = RevocationSink())
     case notNeeded(RetirementOutcome)
     case unavailable(OrphanReason)
 }
 
 /// 寫入附屬憑證之後的補償(還原舊值)。
-struct Compensation {
+package struct Compensation {
     var undo: @MainActor () -> Void
     static let none = Compensation(undo: {})
 }
 
-/// 一種連線方式在憑證生命週期上的差異(Strategy)。新增第五種連線方式 = 一個實作加 registry 一行;
-/// 引擎與呼叫端不改。一個 adapter 只看得到自己這一組(#1379)。
+/// 一種連線方式在憑證生命週期上的差異(Strategy),**每個與連線方式有關的事實只在 adapter 宣告一次**。
+/// 新增第五種連線方式 = 一個實作加 `CredentialAdapters` 一個欄位;引擎、閘門與呼叫端不改。一個 adapter 只看得到自己這一組(#1379)。
 @MainActor
-protocol CredentialAdapter {
-    /// 撥號互斥:這一組撥號時用的鍵(撥號許可看它)。`nil` = 不互斥(HTTPS 撤銷是獨立的請求、SSH 臨時橋接各自一條)。
-    func exclusivityKey(for slot: ConnectionSlot) -> ExclusivityKey?
-    /// 撤銷這把權杖的連線會用的鍵:與 `exclusivityKey(for: slot)` 相同才會與這組的主連線互踢(中繼:同一把 app 金鑰的值)。
-    func exclusivityKey(forRevoking credential: RetiringCredential) -> ExclusivityKey?
-    /// 同一種方式內,改設定之後舊權杖還能不能用(取代 `HostConnectionFlow.tokenSurvives`)。種類不同由模組判定一律不能。
+package protocol CredentialAdapter {
+    /// 憑證家族:同一家族內改設定,舊權杖才可能沿用。
+    var family: CredentialFamily { get }
+    /// 撥號互斥鍵:`revoking` 為 `nil` 是這一組主連線撥號時用的鍵(撥號閘門問的),給了是撤銷連線實際會用的鍵;
+    /// 兩者相同才會互踢(中繼:同一把 app 金鑰的值)。`nil` = 不互斥(HTTPS 撤銷是獨立的請求、SSH 臨時橋接各自一條)。
+    func exclusivityKey(for slot: ConnectionSlot, revoking: RetiringCredential?) -> ExclusivityKey?
+    /// 同一家族內,改設定之後舊權杖還能不能用。
     func credentialSurvives(from old: HostConfiguration.Connection, to new: HostConfiguration.Connection) -> Bool
     /// 寫入這組的附屬憑證,回傳補償。權杖本身由模組寫。
     func stageAttachments(_ attachments: CredentialAttachments, at slot: ConnectionSlot) throws -> Compensation
-    /// 用這一組自己的連線方式撤銷。沒有可用管道回 `.unavailable`(模組記成孤兒,不再無聲略過)。
+    /// 用這一組自己的連線方式撤銷(`credential.cleanup` 有值時先清理再撤銷,同一條臨時連線)。沒有可用管道回 `.unavailable`。
     func revocation(for credential: RetiringCredential, reason: RetirementReason) -> RevocationPlan
+    /// 整台主機刪除、所有退役都建好之後:adapter 清掉自己在這台主機上的附屬憑證(中繼:這支裝置的 app 金鑰)。
+    func hostRemoved(_ host: UUID)
 }
 
 extension CredentialAdapter {
-    func exclusivityKey(forRevoking credential: RetiringCredential) -> ExclusivityKey? { exclusivityKey(for: credential.slot) }
     func stageAttachments(_ attachments: CredentialAttachments, at slot: ConnectionSlot) throws -> Compensation { .none }
+    func hostRemoved(_ host: UUID) {}
 }
 
-/// 唯一一個對 `ConnectionMethod` 的 exhaustive switch 的所在:`adapter(for:)`。
-struct CredentialAdapterRegistry {
-    var adapter: @MainActor (HostConfiguration.ConnectionMethod) -> any CredentialAdapter
+/// 唯一一個對 `ConnectionMethod` 的 exhaustive switch 的所在。正式與測試各給三個 adapter。
+package struct CredentialAdapters {
+    var https: any CredentialAdapter
+    var ssh: any CredentialAdapter
+    var relay: any CredentialAdapter
 
     @MainActor
-    func adapter(for method: HostConfiguration.ConnectionMethod) -> any CredentialAdapter { adapter(method) }
+    func adapter(for method: HostConfiguration.ConnectionMethod) -> any CredentialAdapter {
+        switch method {
+        case .https: https
+        case .tailscaleSSH, .openSSH: ssh
+        case .relay: relay
+        }
+    }
+
+    @MainActor
+    var all: [any CredentialAdapter] { [https, ssh, relay] }
 }
+
+// MARK: - 執行器 seam
+
+package enum RetirementFinish: Equatable, Sendable {
+    case succeeded
+    case failed(code: String)
+    case deadline
+}
+
+/// 撤銷工作的執行器(seam):正式實作用 `Task` 加注入的時鐘,測試用 `ManualRetirementExecutor` 同步驅動,不靠 `Task.yield`。
+/// `finish` 每筆最多呼叫一次(之後的結果引擎也會丟掉)。取消時要關掉工作開的臨時連線。
+@MainActor
+package protocol RetirementExecuting: AnyObject {
+    func start(
+        _ id: Int, work: @escaping RevocationWork, sink: RevocationSink, deadline: Duration,
+        finish: @escaping @MainActor (RetirementFinish) -> Void)
+    func cancel(_ id: Int)
+}
+
+@MainActor
+final class TaskRetirementExecutor: RetirementExecuting {
+    private let sleep: Sleep
+    private var jobs: [Int: [Task<Void, Never>]] = [:]
+
+    init(sleep: @escaping Sleep = Sleeping.task) { self.sleep = sleep }
+
+    func start(
+        _ id: Int, work: @escaping RevocationWork, sink: RevocationSink, deadline: Duration,
+        finish: @escaping @MainActor (RetirementFinish) -> Void
+    ) {
+        let attempt = Task { [weak self] in
+            let result: RetirementFinish
+            do {
+                try await work(sink)
+                result = .succeeded
+            } catch {
+                result = .failed(code: error is CancellationError ? "cancelled" : String(describing: type(of: error)))
+            }
+            self?.complete(id, result, finish)
+        }
+        let sleep = sleep
+        let timer = Task { [weak self] in
+            do { try await sleep(deadline) } catch { return }
+            self?.complete(id, .deadline, finish)
+        }
+        jobs[id] = [attempt, timer]
+    }
+
+    func cancel(_ id: Int) {
+        for task in jobs.removeValue(forKey: id) ?? [] { task.cancel() }
+    }
+
+    private func complete(_ id: Int, _ result: RetirementFinish, _ finish: @MainActor (RetirementFinish) -> Void) {
+        guard let tasks = jobs.removeValue(forKey: id) else { return }
+        for task in tasks { task.cancel() }
+        finish(result)
+    }
+}
+
+// MARK: - 把手與帳本
 
 /// 一次退役的把手:`outcome` 在期限內一定會有。
 @MainActor
 final class Retirement {
     let slot: ConnectionSlot
     private var result: RetirementOutcome?
+    private(set) var deviceKeyLeftBehind: DeviceKeyLeftBehind?
     private var waiters: [CheckedContinuation<RetirementOutcome, Never>] = []
 
     init(slot: ConnectionSlot) { self.slot = slot }
@@ -96,8 +203,9 @@ final class Retirement {
         }
     }
 
-    fileprivate func settle(_ outcome: RetirementOutcome) {
+    fileprivate func settle(_ outcome: RetirementOutcome, deviceKeyLeftBehind: DeviceKeyLeftBehind?) {
         guard result == nil else { return }
+        self.deviceKeyLeftBehind = deviceKeyLeftBehind
         result = outcome
         let pending = waiters
         waiters = []
@@ -105,90 +213,137 @@ final class Retirement {
     }
 }
 
+/// 使用者看得到的孤兒:`hosts` 是可能還留著沒人用的已配對裝置的主機(主機服務頁的提示);
+/// `removedHostCount` 是整台主機刪除時沒能撤銷的次數(主機已不在列表上,設定的主機清單提示一次)。
+struct OrphanLedger: Equatable {
+    var hosts: Set<UUID> = []
+    var removedHostCount = 0
+}
+
 enum CredentialInstallError: Error, Equatable {
     /// 寫入後讀回的權杖與寫入的不同(Keychain 沒有真的寫進去)。
     case readBackMismatch
 }
 
-/// 連線方式的憑證生命週期(#1383、設計 B):配對取得與換新(Saga)、退役舊權杖、撥號許可,七條規則各只有一份實作。
-/// 每種連線方式的差異放在 `CredentialAdapter`;撤銷的規則在 PurrdrCore 的 `TokenRetirementEngine`(純值狀態機),這裡只執行它的決策。
+/// 退役的意圖(唯一入口 `retire(_:)`):呼叫端說「發生了什麼」,規則與順序都在模組裡。
+enum RetireIntent {
+    /// 編輯時換掉了一組連線方式:種類(家族)不同,或同家族但舊權杖不再能用,才退役。
+    case replaced(slot: ConnectionSlot, from: HostConfiguration.Connection, to: HostConfiguration.Connection, secret: HostSecret?, in: HostConfiguration)
+    case connectionRemoved(slot: ConnectionSlot, connection: HostConfiguration.Connection, secret: HostSecret?, in: HostConfiguration)
+    /// 整台主機刪除:每一組(含目前使用)都走同一條路;`cleanup` 只套在目前使用那組。
+    case hostRemoved(HostConfiguration, secret: HostSecret?, cleanup: HostCleanup?)
+    /// 剛拿到、不會存下的權杖(取消未存的配對、配對到別台主機):撤銷後丟棄,本機不留。
+    case discarded(
+        token: String, slot: ConnectionSlot, via: HostConfiguration.Connection, attachments: CredentialAttachments, isPendingApproval: Bool,
+        reason: RetirementReason)
+}
+
+/// 連線方式的憑證生命週期(#1383、設計 B):配對取得與換新(Saga)、退役舊權杖、撥號閘門,各條規則只有一份實作。
+/// 每種連線方式的差異放在 `CredentialAdapter`;排程與租約的規則在 PurrdrCore 的 `TokenRetirementEngine`(純值狀態機),
+/// 這裡只執行它的決策。**沒有任何對 `HostsModel` 的回呼**:拓撲(有哪幾組)隨呼叫傳入,撥號端以 `ConnectionRef` 傳入。
 @MainActor
 @Observable
 final class ConnectionCredentials {
-    /// 可能還留著沒人用的已配對裝置的主機(撤銷不成功):主機服務頁的「已配對裝置」提示。使用者撤銷任一筆後 `acknowledgeOrphan`。
-    private(set) var possibleOrphans: Set<UUID> = []
-    /// 整台主機被刪除時沒能撤銷的次數(主機已不在列表上,所以不能掛在主機上):設定的主機清單提示一次。
-    private(set) var unrevokedRemovedHostCount = 0
+    private(set) var orphans = OrphanLedger()
 
     @ObservationIgnored private let store: any DeviceTokenStore
-    @ObservationIgnored private let adapters: CredentialAdapterRegistry
-    @ObservationIgnored private let slotsOfHost: (UUID) -> [ConnectionID]
-    @ObservationIgnored private let sleep: Sleep
-    @ObservationIgnored private let leases: DialLeaseTable
-    /// 這個實例目前持有的租約鍵:實例被換掉(釋放)時 `deinit` 一併釋放,否則撥號永遠被擋。
-    @ObservationIgnored private let heldKeys = Mutex<Set<ExclusivityKey>>([])
-    /// 這筆退役會不會與該組的主連線互踢:只有會互踢時,結算才需要重建那組連線。
-    @ObservationIgnored private var collides: [TokenRetirementEngine.ID: Bool] = [:]
-    @ObservationIgnored private let isInUse: (ConnectionSlot) -> Bool
-    @ObservationIgnored private let reconnect: (ConnectionSlot) -> Void
-    @ObservationIgnored private var onSettled: ((ConnectionSlot, RetirementReason, RetirementOutcome) -> Void)?
-    @ObservationIgnored private var engine: TokenRetirementEngine
+    @ObservationIgnored private let adapters: CredentialAdapters
+    @ObservationIgnored private let executor: any RetirementExecuting
+    @ObservationIgnored private let policy: RetirementPolicy
+    @ObservationIgnored private var engine = TokenRetirementEngine()
     @ObservationIgnored private var nextID = 0
-    @ObservationIgnored private var works: [TokenRetirementEngine.ID: RevocationWork] = [:]
-    @ObservationIgnored private var attempts: [TokenRetirementEngine.ID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var timers: [TokenRetirementEngine.ID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var jobs: [TokenRetirementEngine.ID: (work: RevocationWork, sink: RevocationSink)] = [:]
     @ObservationIgnored private var handles: [TokenRetirementEngine.ID: (Retirement, RetirementReason)] = [:]
+    @ObservationIgnored private var sinks: [TokenRetirementEngine.ID: RevocationSink] = [:]
+    /// 等著撥號的:撥號時這把鍵被租約持有,等租約釋放(`releaseLease` 決策)才前進。
+    @ObservationIgnored private var dialWaiters: [UUID: (key: ExclusivityKey, continuation: CheckedContinuation<Void, any Error>)] = [:]
+    @ObservationIgnored private var waitCountObservers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
-    /// - Parameters:
-    ///   - slotsOfHost: 這台主機目前存著的連線識別(共用權杖檢查掃它們存的權杖)。
-    ///   - isInUse: 這一組現在是目前使用,或備援引擎正在用。
-    ///   - reconnect: 租約釋放時那組在用,就請呼叫端以新憑證重連。
     init(
-        store: any DeviceTokenStore, adapters: CredentialAdapterRegistry, slotsOfHost: @escaping (UUID) -> [ConnectionID],
-        sleep: @escaping Sleep = Sleeping.task, deadline: Duration = .seconds(10), leases: DialLeaseTable = DialLeaseTable(),
-        isInUse: @escaping (ConnectionSlot) -> Bool = { _ in false }, reconnect: @escaping (ConnectionSlot) -> Void = { _ in },
-        onSettled: ((ConnectionSlot, RetirementReason, RetirementOutcome) -> Void)? = nil
+        store: any DeviceTokenStore, adapters: CredentialAdapters, executor: any RetirementExecuting = TaskRetirementExecutor(),
+        policy: RetirementPolicy = .standard
     ) {
         self.store = store
         self.adapters = adapters
-        self.slotsOfHost = slotsOfHost
-        self.sleep = sleep
-        self.leases = leases
-        self.isInUse = isInUse
-        self.reconnect = reconnect
-        self.onSettled = onSettled
-        engine = TokenRetirementEngine(deadline: deadline)
+        self.executor = executor
+        self.policy = policy
     }
 
-    deinit {
-        for key in heldKeys.withLock({ $0 }) { leases.release(key) }
+    // MARK: - 撥號閘門
+
+    /// 唯一的撥號閘門:傳輸層取憑證前先問它。
+    var gate: any DialGating { Gate(credentials: self) }
+
+    /// 現在等著撥號的數量。
+    var waitingDialCount: Int { dialWaiters.count }
+
+    /// 測試接點:等到「等著撥號的數量」變成 `count`(以續體等待,不輪詢、不睡)。
+    func waitUntilDialWaiting(_ count: Int) async {
+        if dialWaiters.count == count { return }
+        await withCheckedContinuation { waitCountObservers.append((count, $0)) }
     }
 
-    // MARK: - 撥號許可
+    private func dialWaitersChanged() {
+        let ready = waitCountObservers.filter { $0.count == dialWaiters.count }
+        waitCountObservers.removeAll { $0.count == dialWaiters.count }
+        for observer in ready { observer.continuation.resume() }
+    }
 
-    /// 撥號許可(唯一的撥號閘門):這一組的互斥鍵被退役持有租約時丟 `DialDeferred`(可重試);其他組不受影響。
-    func dialPermit(for slot: ConnectionSlot, method: HostConfiguration.ConnectionMethod) throws {
-        try leases.checkPermit(adapters.adapter(for: method).exclusivityKey(for: slot))
+    private struct Gate: DialGating {
+        let credentials: ConnectionCredentials
+        func permit(_ ref: ConnectionRef) async throws { try await credentials.permit(ref) }
+    }
+
+    private func permit(_ ref: ConnectionRef) async throws {
+        guard let key = adapters.adapter(for: ref.method).exclusivityKey(for: ref.slot, revoking: nil) else { return }
+        while engine.isLeased(key) { try await waitForRelease(of: key) }
+    }
+
+    private func waitForRelease(of key: ExclusivityKey) async throws {
+        let waiter = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                } else {
+                    dialWaiters[waiter] = (key, continuation)
+                    dialWaitersChanged()
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancelWaiter(waiter) }
+        }
+    }
+
+    private func cancelWaiter(_ waiter: UUID) {
+        dialWaiters.removeValue(forKey: waiter)?.continuation.resume(throwing: CancellationError())
+        dialWaitersChanged()
+    }
+
+    private func wake(_ key: ExclusivityKey) {
+        for (id, waiter) in dialWaiters where waiter.key == key {
+            dialWaiters[id] = nil
+            waiter.continuation.resume()
+        }
+        dialWaitersChanged()
     }
 
     // MARK: - 孤兒提示
 
-    func acknowledgeOrphan(on host: UUID) { possibleOrphans.remove(host) }
+    /// 使用者在那台主機的已配對裝置撤銷了任何一筆:提示的使命完成。
+    func acknowledgeOrphans(host: UUID) { orphans.hosts.remove(host) }
 
-    func dismissUnrevokedRemovedHostNotice() { unrevokedRemovedHostCount = 0 }
-
-    /// 刪除主機時,目前使用那組由 `HostAdapter.cleanUpAfterRemoval` 收尾、沒撤銷成功:一樣算進刪除主機的提示。
-    func noteRemovedHostRevocationFailed() { unrevokedRemovedHostCount += 1 }
+    func dismissRemovedHostNotice() { orphans.removedHostCount = 0 }
 
     // MARK: - 配對取得與換新(Saga)
 
     /// 順序由簽章強制(呼叫端寫不反):寫入新權杖與附屬憑證並讀回確認 → `commit`(存主機設定並同步更新記憶體的 hosts)→ 才開始撤銷舊的。
     /// `commit` 或寫入丟錯就補償還原、丟出,**什麼都不撤銷**。舊權杖與新的相同就不退役。
     /// `via` 是新憑證所在的連線;舊權杖預設也經它撤銷(同一台主機換中繼服務:用新連線帶舊權杖),
-    /// 舊權杖屬於另一個位址(HTTPS 換了位址重新配對)時用 `retiringVia` 指定舊那組。
+    /// 舊權杖屬於另一個位址(HTTPS 換了位址重新配對)時用 `retiringVia` 指定舊那組。`host` 是存檔之後的這台主機(拓撲)。
     @discardableResult
     func install(
-        _ issued: IssuedCredential, at slot: ConnectionSlot, via connection: HostConfiguration.Connection,
+        _ issued: IssuedCredential, at slot: ConnectionSlot, via connection: HostConfiguration.Connection, in host: HostConfiguration?,
         retiringVia: HostConfiguration.Connection? = nil, secret: HostSecret? = nil,
         isUnconfirmed: Bool = false, reason: RetirementReason = .repaired, commit: () throws -> Void
     ) throws -> Retirement? {
@@ -207,37 +362,94 @@ final class ConnectionCredentials {
             throw error
         }
         guard let previous, !previous.isEmpty, previous != issued.deviceToken else { return nil }
-        return retire(
+        return submit(
             RetiringCredential(
-                slot: slot, token: previous, via: retiringVia ?? connection, attachments: issued.attachments, secret: secret,
+                slot: slot, token: previous, via: retiringVia ?? connection, host: host, attachments: issued.attachments, secret: secret,
                 isUnconfirmed: isUnconfirmed),
             reason: reason)
     }
 
-    // MARK: - 退役
+    // MARK: - 退役(唯一入口)
 
-    /// 退役一把舊權杖。同步完成:這一組的鍵清掉(它存的就是這把)、租約取得;撤銷在背景、有期限。永不丟錯。
+    /// 退役權杖。同步完成:本機的鍵清掉、排進引擎(同一個 slot 或同一把互斥鍵依序);撤銷在背景、有期限。永不丟錯。
+    /// 沒有東西要退役(沒有權杖、沒換掉)回空陣列。
     @discardableResult
-    func retire(_ credential: RetiringCredential, reason: RetirementReason) -> Retirement {
+    func retire(_ intent: RetireIntent) -> [Retirement] {
+        switch intent {
+        case .replaced(let slot, let old, let new, let secret, let host):
+            guard adapters.adapter(for: old.method).family != adapters.adapter(for: new.method).family
+                || !adapters.adapter(for: old.method).credentialSurvives(from: old, to: new),
+                let token = storedToken(slot)
+            else { return [] }
+            return [
+                submit(
+                    RetiringCredential(
+                        slot: slot, token: token, via: old, host: host, secret: secret, isUnconfirmed: host.needsReconfirmation),
+                    reason: .replaced)
+            ]
+        case .connectionRemoved(let slot, let connection, let secret, let host):
+            guard let token = storedToken(slot) else { return [] }
+            return [
+                submit(
+                    RetiringCredential(
+                        slot: slot, token: token, via: connection, host: host, secret: secret, isUnconfirmed: host.needsReconfirmation),
+                    reason: .connectionRemoved)
+            ]
+        case .hostRemoved(let host, let secret, let cleanup):
+            let ordered = host.connections.filter { $0.id == host.currentConnectionID } + host.connections.filter { $0.id != host.currentConnectionID }
+            var result: [Retirement] = []
+            for entry in ordered {
+                let slot = ConnectionSlot(host: host.id, connection: entry.id)
+                let isCurrent = entry.id == host.currentConnectionID
+                let token = storedToken(slot)
+                let entryCleanup = isCurrent ? cleanup : nil
+                guard token != nil || entryCleanup != nil else { continue }
+                result.append(
+                    submit(
+                        RetiringCredential(
+                            slot: slot, token: token, via: entry.connection, host: host, secret: secret,
+                            isUnconfirmed: host.needsReconfirmation, cleanup: entryCleanup),
+                        reason: .hostRemoved))
+            }
+            for adapter in adapters.all { adapter.hostRemoved(host.id) }
+            return result
+        case .discarded(let token, let slot, let via, let attachments, let pending, let reason):
+            return [
+                submit(
+                    RetiringCredential(slot: slot, token: token, via: via, attachments: attachments, isPendingApproval: pending),
+                    reason: reason)
+            ]
+        }
+    }
+
+    private func storedToken(_ slot: ConnectionSlot) -> String? {
+        ((try? store.deviceToken(for: slot.host, connection: slot.connection)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private func submit(_ credential: RetiringCredential, reason: RetirementReason) -> Retirement {
         let slot = credential.slot
-        if let stored = (try? store.deviceToken(for: slot.host, connection: slot.connection)) ?? nil, stored == credential.token {
+        if let token = credential.token, storedToken(slot) == token {
             try? store.setDeviceToken(nil, for: slot.host, connection: slot.connection)
         }
         let adapter = adapters.adapter(for: credential.via.method)
+        // 同主機同權杖已在處理:直接共用那一筆(不向 adapter 再要一份撤銷工作)。
+        if let token = credential.token, let existing = engine.pending(host: slot.host, token: token), let handle = handles[existing]?.0 {
+            return handle
+        }
         // 共用權杖:同主機其他組存著同一把,撤銷會把它們一起登出(由模組讀存檔判斷,呼叫端不傳旗標)。
-        // 整台刪除(`.hostRemoved`)時所有組都要清掉,共用只是「同一把撤銷一次」(由呼叫端去重),不能因共用就全都不撤銷。
-        let isShared = reason != .hostRemoved && slotsOfHost(slot.host).contains { other in
-            other != slot.connection && ((try? store.deviceToken(for: slot.host, connection: other)) ?? nil) == credential.token
+        // 整台刪除時所有組都要清掉,共用只是「同一把撤銷一次」(引擎依主機與權杖去重)。
+        let isShared = reason != .hostRemoved && credential.token != nil && (credential.host?.connections ?? []).contains { other in
+            other.id != slot.connection && storedToken(ConnectionSlot(host: slot.host, connection: other.id)) == credential.token
         }
         var plan = TokenRetirementEngine.Plan.attempt
-        var work: RevocationWork?
+        var job: (work: RevocationWork, sink: RevocationSink)?
         // 共用或位址未確認時引擎一定不撤銷:不向 adapter 要撤銷工作(也就不會建出連線)。
         if !isShared, !credential.isUnconfirmed {
             if credential.isPendingApproval {
                 plan = .notNeeded(.expiresOnHost)
             } else {
                 switch adapter.revocation(for: credential, reason: reason) {
-                case .attempt(let run): work = run
+                case .attempt(let work, let sink): job = (work, sink)
                 case .notNeeded(let outcome): plan = .notNeeded(outcome)
                 case .unavailable(let orphan): plan = .unavailable(orphan)
                 }
@@ -247,68 +459,18 @@ final class ConnectionCredentials {
         nextID += 1
         let handle = Retirement(slot: slot)
         handles[id] = (handle, reason)
-        collides[id] = adapter.exclusivityKey(forRevoking: credential) == adapter.exclusivityKey(for: slot)
-        works[id] = work
+        jobs[id] = job
         let request = TokenRetirementEngine.Request(
-            slot: slot, token: credential.token, exclusivityKey: adapter.exclusivityKey(forRevoking: credential), isShared: isShared,
-            isUnconfirmed: credential.isUnconfirmed, plan: plan)
+            slot: slot, token: credential.token, exclusivityKey: adapter.exclusivityKey(for: slot, revoking: credential), isShared: isShared,
+            isUnconfirmed: credential.isUnconfirmed, plan: plan, deadline: policy.deadline(reason))
         var duplicate: Retirement?
         apply(engine.handle(.retire(id, request)), duplicate: &duplicate)
         if let duplicate {
             handles[id] = nil
-            works[id] = nil
+            jobs[id] = nil
             return duplicate
         }
         return handle
-    }
-
-    // MARK: - 常用情境的簡便入口(薄包裝)
-
-    /// 編輯時換掉了一組連線方式:種類不同,或同種但舊權杖不再能用,就退役舊的(位址可信時請主機撤銷)。
-    @discardableResult
-    func replace(
-        at slot: ConnectionSlot, from old: HostConfiguration.Connection, to new: HostConfiguration.Connection, secret: HostSecret?,
-        isUnconfirmed: Bool
-    ) -> Retirement? {
-        guard Self.family(old) != Self.family(new) || !adapters.adapter(for: old.method).credentialSurvives(from: old, to: new),
-            let token = (try? store.deviceToken(for: slot.host, connection: slot.connection)) ?? nil
-        else { return nil }
-        return retire(
-            RetiringCredential(slot: slot, token: token, via: old, secret: secret, isUnconfirmed: isUnconfirmed), reason: .replaced)
-    }
-
-    /// 權杖不跨種類沿用(#1379);Tailscale SSH 與 OpenSSH 同屬 SSH(同一台主機的橋接權杖沿用)。
-    private static func family(_ connection: HostConfiguration.Connection) -> Int {
-        switch connection {
-        case .https: 0
-        case .tailscaleSSH, .openSSH: 1
-        case .relay: 2
-        }
-    }
-
-    /// 刪除一組連線方式或整台主機的一組:讀這組存的權杖並退役。沒有權杖什麼都不做。
-    @discardableResult
-    func remove(
-        at slot: ConnectionSlot, connection: HostConfiguration.Connection, secret: HostSecret?, attachments: CredentialAttachments = .none,
-        isUnconfirmed: Bool, reason: RetirementReason = .connectionRemoved
-    ) -> Retirement? {
-        guard let token = (try? store.deviceToken(for: slot.host, connection: slot.connection)) ?? nil else { return nil }
-        return retire(
-            RetiringCredential(
-                slot: slot, token: token, via: connection, attachments: attachments, secret: secret, isUnconfirmed: isUnconfirmed),
-            reason: reason)
-    }
-
-    /// 剛拿到、不會存下的權杖(取消未存的配對、配對到別台主機):撤銷後丟棄,本機不留。
-    @discardableResult
-    func discard(
-        token: String, at slot: ConnectionSlot, via connection: HostConfiguration.Connection, attachments: CredentialAttachments = .none,
-        isPendingApproval: Bool = false, reason: RetirementReason
-    ) -> Retirement {
-        retire(
-            RetiringCredential(
-                slot: slot, token: token, via: connection, attachments: attachments, isPendingApproval: isPendingApproval),
-            reason: reason)
     }
 
     // MARK: - 執行引擎的決策
@@ -321,56 +483,35 @@ final class ConnectionCredentials {
     private func apply(_ decisions: [TokenRetirementEngine.Decision], duplicate: inout Retirement?) {
         for decision in decisions {
             switch decision {
-            case .acquireLease(let key):
-                heldKeys.withLock { _ = $0.insert(key) }
-                leases.acquire(key)
-            case .releaseLease(let key):
-                heldKeys.withLock { _ = $0.remove(key) }
-                leases.release(key)
             case .start(let id, let deadline): start(id, deadline: deadline)
-            case .cancel(let id): attempts[id]?.cancel()
+            case .cancel(let id): executor.cancel(id)
             case .settled(let id, let outcome): settle(id, outcome)
-            case .reconnect(let slot): reconnect(slot)
+            case .releaseLease(let key): wake(key)
             case .duplicate(let existing): duplicate = handles[existing]?.0
             }
         }
     }
 
     private func start(_ id: TokenRetirementEngine.ID, deadline: Duration) {
-        guard let work = works[id], let slot = handles[id]?.0.slot else { return }
-        attempts[id] = Task { [weak self] in
-            do {
-                try await work()
-                self?.send(.attemptSucceeded(id, inUse: self?.affectsRunningConnection(id, slot) ?? false))
-            } catch {
-                let code = error is CancellationError ? "cancelled" : String(describing: type(of: error))
-                self?.send(.attemptFailed(id, code: code, inUse: self?.affectsRunningConnection(id, slot) ?? false))
+        guard let job = jobs[id] else { return }
+        sinks[id] = job.sink
+        executor.start(id, work: job.work, sink: job.sink, deadline: deadline) { [weak self] finish in
+            switch finish {
+            case .succeeded: self?.send(.attemptSucceeded(id))
+            case .failed(let code): self?.send(.attemptFailed(id, code: code))
+            case .deadline: self?.send(.deadlineReached(id))
             }
         }
-        let sleep = sleep
-        timers[id] = Task { [weak self] in
-            do { try await sleep(deadline) } catch { return }
-            self?.send(.deadlineReached(id, inUse: self?.affectsRunningConnection(id, slot) ?? false))
-        }
-    }
-
-    /// 結算時要不要重建這組連線:這組在用,而且撤銷用的鍵與它的主連線相同(不同就沒踢過它,不必重建)。
-    private func affectsRunningConnection(_ id: TokenRetirementEngine.ID, _ slot: ConnectionSlot) -> Bool {
-        (collides[id] ?? false) && isInUse(slot)
     }
 
     private func settle(_ id: TokenRetirementEngine.ID, _ outcome: RetirementOutcome) {
-        timers[id]?.cancel()
-        timers[id] = nil
-        attempts[id] = nil
-        works[id] = nil
-        collides[id] = nil
+        jobs[id] = nil
+        let report = sinks.removeValue(forKey: id)?.deviceKeyLeftBehind
         guard let (handle, reason) = handles[id] else { return }
         handles[id] = nil
         if case .orphaned = outcome {
-            if reason == .hostRemoved { unrevokedRemovedHostCount += 1 } else { possibleOrphans.insert(handle.slot.host) }
+            if reason == .hostRemoved { orphans.removedHostCount += 1 } else { orphans.hosts.insert(handle.slot.host) }
         }
-        handle.settle(outcome)
-        onSettled?(handle.slot, reason, outcome)
+        handle.settle(outcome, deviceKeyLeftBehind: report)
     }
 }

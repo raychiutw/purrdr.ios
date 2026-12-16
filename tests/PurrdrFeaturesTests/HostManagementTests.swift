@@ -179,15 +179,14 @@ struct HostManagementTests {
         #expect(rig.model.deviceKeyLeftBehind?.command == AuthorizedKeyCommand.command(removing: try rig.key.publicKey(), on: .macOSAndLinux))
     }
 
-    @Test("用既有權杖還原:不撤銷(那是這支裝置正在用的配對)")
-    func deleteKeepsExistingToken() async throws {
+    @Test("用既有權杖還原(#1383):整台刪除時目前使用那組的權杖也撤銷,與還原公鑰同一條連線、清理在先")
+    func deleteRevokesExistingTokenOnTheSameConnection() async throws {
         let rig = Self.deletionRig(system: .linux) { .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: true)) }
 
         try await rig.model.delete(rig.host.id)
-        try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
-        for _ in 0..<50 { await Task.yield() }
+        try await waitUntil { !rig.service.requests(of: "device.revoke_self").isEmpty }
 
-        #expect(rig.service.requests(of: "device.revoke_self").isEmpty)
+        #expect(rig.service.requests.map(\.operation) == ["authorized_key.restore", "device.revoke_self"])
     }
 
     @Test("主機服務沒有 device_revoke_self 旗標:不送撤銷")
