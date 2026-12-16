@@ -59,4 +59,11 @@ mutate "正式 workflow 改用 Purrdr Beta scheme" 's/-scheme Purrdr \\/-scheme 
 mutate "正式 workflow 改用 Beta 設定" 's/-configuration Release/-configuration Beta/'
 mutate "正式 workflow 的 TestFlight 等待改指向 Beta bundle id" 's/--bundle-id com\.raychiu\.purrdr /--bundle-id com.raychiu.purrdr.beta /'
 
+# 匯出與上傳的逾時重試、重跑時沿用 archive。
+mutate "上傳不經逾時重試" 's/export_with_retry upload \\/xcodebuild -exportArchive \\/'
+mutate "簽章檢查匯出不經逾時重試" 's/export_with_retry check \\/xcodebuild -exportArchive \\/'
+mutate "拿掉重跑時取回 archive" 's/actions\/download-artifact@/actions\/noop@/'
+mutate "沿用 archive 時仍重新編譯" "s/steps\.reuse\.outputs\.reused != 'true'/true/"
+mutate "不保存 archive" 's/Purrdr-archive-\${{ github.run_id }}/x/'
+
 exit "$fail"
