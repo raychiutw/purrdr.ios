@@ -4,7 +4,7 @@
 
 # 先以 sed 改成 m.yml,再整份改成 4 格縮排(Psych 重新輸出),驗證守門不依賴縮排風格。
 reindent() { ruby -ryaml -e 'puts YAML.dump(YAML.safe_load(File.read(ARGV[0])), indentation: 4)' "$1" > "$2"; }
-mutate_reindented() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/pre.yml"; reindent "$work/pre.yml" "$work/m4.yml"; expect_fail "mutation(4 格縮排):$name" guard_only "$work/m4.yml"; }
+mutate_reindented() { name="$1"; script="$2"; sed_mutation "mutation(4 格縮排):$name" "$script" "$wf" "$work/pre.yml" || return 0; reindent "$work/pre.yml" "$work/m4.yml"; expect_fail "mutation(4 格縮排):$name" guard_only "$work/m4.yml"; }
 
 workflow_guard_mutations() {
   reindent "$wf" "$work/base4.yml"
@@ -49,7 +49,7 @@ workflow_guard_mutations() {
 
   # with 必須是 mapping(#1393):運算式字串會讓 ref 檢查看不見,不論哪種步驟一律擋。
   # 只跑 workflow-guards.rb(不經 check 腳本),確保是 with 規則本身擋下,不是別的檢查順帶紅燈。
-  mutate_guard() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/mg.yml"; expect_fail "mutation(只跑守門):$name" guard_only "$work/mg.yml"; }
+  mutate_guard() { name="$1"; script="$2"; sed_mutation "mutation(只跑守門):$name" "$script" "$wf" "$work/mg.yml" || return 0; expect_fail "mutation(只跑守門):$name" guard_only "$work/mg.yml"; }
   # beta 原本的 with 區塊先刪掉(正式沒有),再加上運算式字串的 with,才不會變成重複 key。
   mutate_guard "checkout 的 with 是運算式字串(藏 ref)" '/uses: actions\/checkout/{a\
         with: ${{ fromJSON('"'"'{"ref":"main"}'"'"') }}
@@ -168,6 +168,34 @@ permissions:/'
   mutate_guard "機密步驟提到 GITHUB_STATE" '/: "\${ASC_KEY_ID:?/a\
           echo hi >> "$GITHUB_STATE"'
   mutate_guard "把機密衍生變數寫進 GITHUB_ENV(未宣告的步驟)" 's/run: xcodebuild -version/run: echo "K=$ASC_PRIVATE_KEY" >> "$GITHUB_ENV"/'
+
+  # 5. 步驟與 job 的 if 只有允許清單放行(#1396)。只跑守門,確保是 if 規則本身擋下。
+  mutate_guard "關鍵步驟加 if: false" 's/^      - name: 工具鏈版本/&\
+        if: false/'
+  mutate_guard '關鍵步驟加 if: 運算式 false' 's/^      - name: 工具鏈版本/&\
+        if: ${{ false }}/'
+  mutate_guard "關鍵步驟加 if: github.event_name != 'x'(任何條件)" "s/^      - name: 工具鏈版本/&\\
+        if: github.event_name != 'x'/"
+  mutate_guard "deploy job 層加 if: false" 's/^    environment: testflight/&\
+    if: false/'
+  mutate_guard "允許清單步驟改條件(always() 後面接 && false)" 's/^        if: always()$/        if: always() \&\& false/'
+  mutate_guard "允許清單步驟的條件換成 false" 's/^        if: always()$/        if: false/'
+  mutate_guard "允許清單的 job 條件被改動" "s/github\\.ref == 'refs\\/heads\\/master'/github.ref != 'refs\\/heads\\/master'/"
+  mutate_reindented "關鍵步驟加 if: false" 's/^      - name: 工具鏈版本/&\
+        if: false/'
+
+  # 6. 必要指令只認「實際會執行的指令」:行尾註解不算,引號內與 $#、${#x} 的 # 不是註解。
+  mutate "必要指令只出現在行尾註解" 's/ruby scripts\/wait-for-testflight\.rb/true # ruby scripts\/wait-for-testflight.rb/'
+  mutate "必要指令只出現在整行註解" 's/ruby scripts\/wait-for-testflight\.rb/true\
+          # ruby scripts\/wait-for-testflight.rb/'
+  mutate "必要指令只出現在雙引號之後的註解" 's/ruby scripts\/wait-for-testflight\.rb/echo "x" # ruby scripts\/wait-for-testflight.rb/'
+  sed_mutation "引號內含 # 的合法指令" 's/ruby scripts\/wait-for-testflight\.rb/echo "a # b" $# ${#PATH} '"'x # y'"'; ruby scripts\/wait-for-testflight.rb/' "$wf" "$work/q.yml"
+  expect_ok "引號內含 # 與 \$#、\${#x} 的合法指令仍算數" check "$work/q.yml"
+  ruby scripts/workflow-guards.rb "$work/q.yml" --print-commands > "$work/q.out"
+  expect_ok "--print-commands 保留引號內的 # 與 \$#、\${#x}" grep -qF "echo \"a # b\" \$# \${#PATH} 'x # y'; ruby scripts/wait-for-testflight.rb" "$work/q.out"
+  sed_mutation "行尾註解" 's/ruby scripts\/wait-for-testflight\.rb/ruby scripts\/wait-for-testflight.rb # 說明/' "$wf" "$work/c.yml"
+  ruby scripts/workflow-guards.rb "$work/c.yml" --print-commands > "$work/c.out"
+  expect_fail "--print-commands 去掉行尾註解" grep -q "# 說明" "$work/c.out"
 
   # 4. concurrency
   mutate "job 層另設 concurrency" 's/^    environment: testflight/&\

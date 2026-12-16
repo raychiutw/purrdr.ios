@@ -8,6 +8,7 @@ cd "$(dirname "$0")/../.."
 fail=0
 pass() { printf 'ok   %s\n' "$1"; }
 bad() { printf 'FAIL %s\n' "$1"; fail=1; }
+. scripts/tests/mutation-helper.sh
 expect_ok() { name="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$name"; else bad "$name(預期通過卻失敗)"; fi; }
 expect_fail() { name="$1"; shift; if "$@" >/dev/null 2>&1; then bad "$name(預期失敗卻通過)"; else pass "$name"; fi; }
 
@@ -41,7 +42,7 @@ awk -v stage="$stage_url" '
 expect_fail "mutation:Release 的網址是 stage" env PURRDR_PROJECT_FILE="$work/all-stage.pbxproj" sh scripts/app-environment.sh check-release
 
 # 4. mutation:Release 改成 beta → 擋
-sed 's/PURRDR_APP_ENVIRONMENT = production;/PURRDR_APP_ENVIRONMENT = beta;/' "$project" > "$work/beta.pbxproj"
+sed_mutation "fixture mutation 1" 's/PURRDR_APP_ENVIRONMENT = production;/PURRDR_APP_ENVIRONMENT = beta;/' "$project" "$work/beta.pbxproj"
 expect_fail "mutation:Release 的環境是 beta" env PURRDR_PROJECT_FILE="$work/beta.pbxproj" sh scripts/app-environment.sh check-release
 
 # 5. mutation:漏設 → 擋(不是剛好一筆就失敗)
@@ -73,12 +74,12 @@ expect_fail "掃描:執行檔含 stage 網址" sh scripts/scan-archive-for-stage
 
 dirty="$work/DirtyPlist.app"
 cp -R "$app" "$dirty"
-sed "s|https://purrdr-backend.lean-lean.workers.dev|$stage_url|" "$app/Info.plist" > "$dirty/Info.plist"
+sed_mutation "fixture mutation 2" "s|https://purrdr-backend.lean-lean.workers.dev|$stage_url|" "$app/Info.plist" "$dirty/Info.plist"
 expect_fail "掃描:Info.plist 含 stage 網址" sh scripts/scan-archive-for-stage.sh "$dirty"
 
 dirty="$work/BetaEnv.app"
 cp -R "$app" "$dirty"
-sed 's|<string>production</string>|<string>beta</string>|' "$app/Info.plist" > "$dirty/Info.plist"
+sed_mutation "fixture mutation 3" 's|<string>production</string>|<string>beta</string>|' "$app/Info.plist" "$dirty/Info.plist"
 expect_fail "掃描:Info.plist 的環境是 beta" sh scripts/scan-archive-for-stage.sh "$dirty"
 
 expect_fail "掃描:沒設變數時,執行檔含 stage 名稱樣式" env -u PURRDR_STAGE_BACKEND_URL sh scripts/scan-archive-for-stage.sh "$work/DirtyBinary.app"
@@ -101,16 +102,16 @@ for beta_text in com.raychiu.purrdr.beta com.raychiu.purrdr.beta.notification-se
   expect_fail "掃描:設定檔含 Beta 識別 $beta_text" sh scripts/scan-archive-for-stage.sh "$dirty"
 done
 dirty="$work/BetaBundle.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
-sed 's|<string>com.raychiu.purrdr</string>|<string>com.raychiu.purrdr.beta</string>|' "$app/Info.plist" > "$dirty/Info.plist"
+sed_mutation "fixture mutation 4" 's|<string>com.raychiu.purrdr</string>|<string>com.raychiu.purrdr.beta</string>|' "$app/Info.plist" "$dirty/Info.plist"
 expect_fail "掃描:Info.plist 的 CFBundleIdentifier 是 Beta id" sh scripts/scan-archive-for-stage.sh "$dirty"
 dirty="$work/BetaScheme.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
-sed 's|</dict></plist>|<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>purrdr-beta</string></array></dict></array></dict></plist>|' "$app/Info.plist" > "$dirty/Info.plist"
+sed_mutation "fixture mutation 5" 's|</dict></plist>|<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>purrdr-beta</string></array></dict></array></dict></plist>|' "$app/Info.plist" "$dirty/Info.plist"
 expect_fail "掃描:Info.plist 註冊了 purrdr-beta scheme" sh scripts/scan-archive-for-stage.sh "$dirty"
 dirty="$work/OtherBundle.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"
-sed 's|<string>com.raychiu.purrdr</string>|<string>com.raychiu.purrdr.other</string>|' "$app/Info.plist" > "$dirty/Info.plist"
+sed_mutation "fixture mutation 6" 's|<string>com.raychiu.purrdr</string>|<string>com.raychiu.purrdr.other</string>|' "$app/Info.plist" "$dirty/Info.plist"
 expect_fail "掃描:CFBundleIdentifier 不是恰好的正式 id" sh scripts/scan-archive-for-stage.sh "$dirty"
 # mutation:把掃描的 Beta 規則拿掉,上面的 Beta 案例必須因此「通過」(證明斷言不是恆真)。
-sed -e '/Beta App 的識別不得出現/,/^fi$/d' scripts/scan-archive-for-stage.sh > "$work/scan-no-beta.sh"
+sed_mutation "fixture mutation 7" '/Beta App 的識別不得出現/,/^fi$/d' scripts/scan-archive-for-stage.sh "$work/scan-no-beta.sh"
 dirty="$work/BetaId2.app"; rm -rf "$dirty"; cp -R "$app" "$dirty"; printf '<plist>com.raychiu.purrdr.beta</plist>' > "$dirty/PlugIns.entitlements"
 expect_ok "mutation:拿掉 Beta 識別規則後,含 Beta id 的 app 竟然通過(=規則確實是它在擋)" sh "$work/scan-no-beta.sh" "$dirty"
 expect_fail "掃描:路徑不存在" sh scripts/scan-archive-for-stage.sh "$work/nope.app"

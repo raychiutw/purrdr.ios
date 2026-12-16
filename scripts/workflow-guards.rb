@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # 發版 workflow 的四條結構式不變式(#1391);由 check-beta-workflow.sh、check-production-workflow.sh 呼叫。
-# 用法:ruby scripts/workflow-guards.rb <workflow> --group <concurrency group> [--tolerated <tsv>] [--tolerate-step <完整步驟名稱>]...
+# 用法:ruby scripts/workflow-guards.rb <workflow> --group <concurrency group> [--tolerated <tsv>] [--tolerate-step <完整步驟名稱>]... [--allowed-if <tsv>]
+#       ruby scripts/workflow-guards.rb <workflow> --print-commands
 #
 # 解析 YAML 語法樹(Psych,Ruby 內建,runner 與 macOS 都有),不依賴縮排風格、也不靠 pattern 黑名單:
 #   1. 鎖 commit:checkout 步驟的 with 不論 block 或 flow 寫法都不得有 ref／repository;run 內不得 git checkout／switch／reset／restore --source(略過 git 全域選項後取子指令)。
@@ -10,6 +11,10 @@
 #      檔內含多份 YAML 文件直接失敗;任何步驟的 with 存在時必須是 mapping(運算式字串會讓 ref 看不見,#1393);步驟層 shell 與任何層級的 defaults.run.shell 只能是字面 `bash`(#1393,其他值可能關掉 errexit)。
 #   3. 機密:`secrets` 這個字(點號、bracket、key、run 內文都算)只能出現在步驟層 env 的值,而且值必須剛好是 ${{ secrets.NAME }},
 #      該步驟的 run 還要真的用到 $NAME;機密衍生變數(env 宣告的 NAME)只能在宣告它的那一步 run 用,env 帶機密的步驟 run 內不得出現 GITHUB_ENV／GITHUB_OUTPUT／GITHUB_STEP_SUMMARY／GITHUB_STATE 這幾個字(結構式,不看那一行,#1393)。
+#   5. 條件式(#1396):任何步驟與 job 的 `if` 只有 --allowed-if 檔逐條列出(位置＋完整條件字串＋理由)才放行,
+#      其餘(`if: false`、`${{ false }}`、job 層 if、允許清單步驟改了條件)一律擋;列入的條件字串要完全相同。
+#   6. 必要指令:`--print-commands` 印出每個 run 步驟「實際會執行的指令」(去掉 shell 註解,含行尾;
+#      單雙引號內的 `#`、`$#`、`${#x}`、`\#` 不算註解),各 check 腳本的必要項檢查只讀它,行尾註解不算數。
 #   4. concurrency:最上層 group 等於指定值、cancel-in-progress 是布林 false;job 層不得另設。
 require "yaml"
 
@@ -17,15 +22,57 @@ path = ARGV.shift or abort "用法:workflow-guards.rb <workflow> --group G [--to
 group = nil
 tolerated_file = nil
 tolerated_steps = []
+allowed_if_file = nil
+print_commands = false
 until ARGV.empty?
   case (opt = ARGV.shift)
   when "--group" then group = ARGV.shift
   when "--tolerated" then tolerated_file = ARGV.shift
   when "--tolerate-step" then tolerated_steps << ARGV.shift
+  when "--allowed-if" then allowed_if_file = ARGV.shift
+  when "--print-commands" then print_commands = true
   else abort "不認得的參數 #{opt}"
   end
 end
-abort "必須指定 --group" unless group
+abort "必須指定 --group" unless group || print_commands
+
+# 去掉 shell 註解後的指令文字。逐字元掃整段 run(引號狀態跨行保留):
+# 只有不在引號內、未跳脫、且位在字首(行首、空白或 ; | & ( 之後)的 # 才是註解;`$#`、`${#x}`、`"a # b"`、`\#` 都不是。
+# 註解掃到行尾(換行保留),各行去掉尾端空白。heredoc 內文不特別處理(當一般文字)。
+effective_commands = lambda do |run|
+  out = +""
+  quote = nil
+  i = 0
+  while i < run.size
+    c = run[i]
+    prev = i.zero? ? "\n" : run[i - 1]
+    if quote == "'"
+      quote = nil if c == "'"
+      out << c
+    elsif quote == '"'
+      if c == "\\" && i + 1 < run.size
+        out << c << run[i + 1]
+        i += 1
+      else
+        quote = nil if c == '"'
+        out << c
+      end
+    elsif c == "\\" && i + 1 < run.size
+      out << c << run[i + 1]
+      i += 1
+    elsif c == "'" || c == '"'
+      quote = c
+      out << c
+    elsif c == "#" && (prev =~ /\s/ || ";|&(".include?(prev))
+      i += 1 while i < run.size && run[i] != "\n"
+      next
+    else
+      out << c
+    end
+    i += 1
+  end
+  out.lines.map(&:rstrip).join("\n")
+end
 
 tolerated = {}
 if tolerated_file
@@ -52,6 +99,11 @@ rescue Psych::Exception => e
   abort "#{path} 不是合法的 YAML(或用了 alias):#{e.message}"
 end
 
+if print_commands
+  (doc["jobs"] || {}).each_value { |j| (j["steps"] || []).each { |st| puts effective_commands.(st["run"].to_s) if st["run"] } }
+  exit 0
+end
+
 errors = []
 err = ->(msg) { errors << "#{path}: #{msg}" }
 jobs = doc["jobs"] or abort "#{path} 沒有 jobs"
@@ -62,6 +114,24 @@ walk = lambda do |node, where, &blk|
   case node
   when Hash then node.each { |k, v| walk.call(v, "#{where}/#{k}", &blk) }
   when Array then node.each_with_index { |v, i| walk.call(v, "#{where}[#{i}]", &blk) }
+  end
+end
+
+# ---- 5. 條件式:允許清單每行「理由<TAB>位置<TAB>完整條件」,位置是 job 名稱或「job 名稱/步驟名稱」
+allowed_if = {}
+if allowed_if_file
+  File.readlines(allowed_if_file, chomp: true).each do |l|
+    next if l.strip.empty? || l.start_with?("#")
+    reason, where, cond = l.split("\t", 3)
+    abort "#{allowed_if_file}:每行要是「理由<TAB>位置<TAB>完整條件」:#{l}" if [reason, where, cond].any? { |x| x.to_s.strip.empty? }
+    allowed_if[[where.strip, cond.strip]] = reason
+  end
+end
+check_if = lambda do |node, where|
+  next unless node.key?("if")
+  cond = node["if"]
+  unless cond.is_a?(String) && allowed_if.key?([where, cond.strip])
+    err.("#{where} 的 if 不在允許清單(位置、完整條件都要一致;#{allowed_if_file || "沒有給 --allowed-if"}):#{cond.inspect}")
   end
 end
 
@@ -111,8 +181,10 @@ secret_names.uniq!
 
 # ---- 1/2/3 逐步驟
 jobs.each do |jname, job|
+  check_if.(job, jname)
   steps = job["steps"] || []
   steps.each_with_index do |step, i|
+    check_if.(step, "#{jname}/#{step["name"]}")
     label = "jobs.#{jname}.steps[#{i}](#{step["name"] || step["id"] || step["uses"]})"
     run = step["run"].to_s
 
