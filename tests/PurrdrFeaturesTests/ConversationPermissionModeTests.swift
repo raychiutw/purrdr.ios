@@ -155,8 +155,10 @@ struct ConversationPermissionModeTests {
     func cancellationStopsSwitching() async throws {
         let sleeper = RecordingSleeper()
         let setup = try ConversationAnswerTests.setup(sleeper: sleeper)
+        await setup.host.setAgentControls(.claude())
         await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
         await setup.model.poll()
+        await setup.model.refreshControls()
         await setup.host.bridge.expect(Self.bridge, reply: Self.screen(.normal))
         await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
         let task = Task { await setup.model.setPermissionMode(.plan) }
