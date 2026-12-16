@@ -60,7 +60,7 @@ mutate "拿掉 bundle id 核對" 's/archive 的 CFBundleIdentifier 是/archive �
 mutate "拿掉 URL scheme 核對" 's/CFBundleURLTypes:0:CFBundleURLSchemes:0/CFBundleURLTypes:0:Foo/'
 mutate "拿掉擴充 bundle id 核對" 's/Beta App 的擴充必須是/擴充是/'
 mutate "不展開 entitlements 的 App Group 變數" 's/sed "s\/\\$(PURRDR_APP_GROUP)/sed "s\/XX(PURRDR_APP_GROUP)/'
-mutate "App Group 檢查改用正式值" 's/"\$app_group" != "\$beta_app_group"/"$app_group" != "group.com.raychiu.purrdr"/'
+mutate "App Group 檢查改用正式值" 's/!= "\$beta_app_group \$beta_app_group \$beta_app_group"/!= "group.com.raychiu.purrdr x x"/'
 mutate "TestFlight 等待指向正式 bundle id" 's/--bundle-id "\$beta_bundle_id"/--bundle-id com.raychiu.purrdr/'
 
 # 匯出與上傳的逾時重試、重跑時沿用 archive。
@@ -75,5 +75,14 @@ expect_fail "舊的 testflight.yml 已移除" test -e .github/workflows/testflig
 
 # 反向:正式 workflow 不能被 beta 守門誤判通過。
 expect_fail "正式 workflow 不是 beta workflow" check .github/workflows/testflight-production.yml
+
+
+# 發版守門四條不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-beta --tolerated scripts/workflow-tolerated/beta.tsv \
+  --tolerate-step "取回先前的 archive(重跑時)" --tolerate-step "保存 archive(重跑時可略過編譯)" --tolerate-step "上傳 archive"; }
+. scripts/tests/workflow-guard-mutations.sh
+workflow_guard_mutations
+mutate "beta 的 group 改成正式的" 's/^  group: testflight-beta/  group: testflight-production/'
+mutate "beta 沒有自己的 group" 's/^  group: testflight-beta/  group: testflight/'
 
 exit "$fail"

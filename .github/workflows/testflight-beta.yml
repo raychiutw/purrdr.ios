@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: testflight
+  group: testflight-beta
   cancel-in-progress: false
 
 jobs:
@@ -90,9 +90,6 @@ jobs:
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       PURRDR_STAGE_BACKEND_URL: ${{ vars.PURRDR_STAGE_BACKEND_URL }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
     steps:
       # beta 版本號要數「最近正式版 tag 之後的 commit 數」(scripts/beta-version.sh):要完整歷史與 tag。
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -257,7 +254,12 @@ jobs:
           retention-days: 2
           if-no-files-found: error
 
+      # 機密只給這一步(匯出與上傳):archive 與其他步驟的環境拿不到 App Store Connect key(#1391)。
       - name: 匯出並上傳到 TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           : "${APPLE_TEAM_ID:?testflight environment 缺少變數 APPLE_TEAM_ID}"
@@ -282,16 +284,17 @@ jobs:
             local log="$RUNNER_TEMP/export-attempt.log"
             local attempt=1 status delay
             while :; do
-              set +e
-              xcodebuild -exportArchive "$@" 2>&1 | tee "$log"
-              status=${PIPESTATUS[0]}
-              set -e
+              # if 條件內的失敗不會觸發 errexit,不必關掉 set -e;失敗時取 xcodebuild 自己的結束碼。
+              if xcodebuild -exportArchive "$@" 2>&1 | tee "$log"; then status=0; else status=${PIPESTATUS[0]}; fi
               if [ "$status" -eq 0 ]; then return 0; fi
               if [ "$mode" = upload ] && grep -qiE 'ITMS-90189|redundant binary upload|already uploaded a build' "$log"; then
                 echo "::warning::Apple 已經收到這個 build(重複上傳),直接等 TestFlight 可測試"
                 return 0
               fi
-              if [ "$attempt" -ge 3 ] || ! grep -qiE 'timed out|network connection was lost|could not connect|internet connection appears to be offline|service unavailable|temporarily unavailable|connection reset|connection refused' "$log"; then
+              if [ "$attempt" -ge 3 ]; then
+                return "$status"
+              fi
+              if ! grep -qiE 'timed out|network connection was lost|could not connect|internet connection appears to be offline|service unavailable|temporarily unavailable|connection reset|connection refused' "$log"; then
                 return "$status"
               fi
               delay=$((attempt * 60))
@@ -339,11 +342,11 @@ jobs:
             esac
           done
           echo "aps-environment=$aps time-sensitive=$time_sensitive applesignin=$apple_sign_in app-group=$app_group extension-app-group=$extension_group widgets-app-group=$widgets_group"
-          if [ "$aps" != "production" ] || [ "$time_sensitive" != "true" ] || [ "$apple_sign_in" != "Default" ]; then
+          if [ "$aps $time_sensitive $apple_sign_in" != "production true Default" ]; then
             echo "::error::匯出的 App entitlements 不對(要 aps-environment=production、time-sensitive、Sign in with Apple);檢查 App ID 的 Push Notifications、Time Sensitive Notifications、Sign in with Apple capability"
             exit 1
           fi
-          if [ "$app_group" != "$beta_app_group" ] || [ "$extension_group" != "$beta_app_group" ] || [ "$widgets_group" != "$beta_app_group" ]; then
+          if [ "$app_group $extension_group $widgets_group" != "$beta_app_group $beta_app_group $beta_app_group" ]; then
             echo "::error::App、Notification Service Extension 或小工具 Extension 的 App Group 不對(要 $beta_app_group);檢查 Apple Developer 的 Beta App Group 識別碼,以及 App ID $beta_bundle_id、$beta_bundle_id.notification-service 與 $beta_bundle_id.widgets 的 App Groups capability(票 #1325)"
             exit 1
           fi
