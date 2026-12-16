@@ -136,6 +136,49 @@ struct RelayPairingModelTests {
         #expect(model.savedHost?.id == entry.host.id)
     }
 
+    @Test("重新配對要求主機公鑰相同(#1375):握手拿到的公鑰不是這組原本釘住的,在核准前就中止、不存任何東西")
+    func pinnedHostKeyMismatchStopsBeforeApproval() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.pending(verificationCode: "123456", expiresAt: ""), .approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "cd", count: 32))
+
+        await model.run(try Self.invitation())
+
+        #expect(model.phase == .problem(.differentHost))
+        #expect(saved.hosts.isEmpty)
+        #expect(model.savedHost == nil)
+    }
+
+    @Test("重新配對要求主機公鑰相同(#1375):公鑰相同照常核准並存下")
+    func pinnedHostKeyMatchApproves() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let saved = Saved()
+        let model = Self.model(pairing, saved: saved)
+        model.requireHostPublicKey(String(repeating: "AB", count: 32))
+
+        await model.run(try Self.invitation())
+
+        #expect(model.phase == .approved)
+        #expect(saved.hosts.count == 1)
+    }
+
+    @Test("存好的主機可以換成實際的那台(併進既有主機時用既有的 id 與名稱)")
+    func savedHostResolverReplacesTheTemporaryHost() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]
+        let existing = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)
+        let model = Self.model(pairing)
+        model.savedHostResolver = { _ in existing }
+
+        await model.run(try Self.invitation())
+
+        #expect(model.savedHost?.id == existing.id)
+        #expect(model.savedHost?.name == "書房主機")
+    }
+
     @Test("待核准:帶出驗證碼、到期時間與剩餘秒數;時間格式讀不懂時只顯示等待")
     func pendingShowsCodeAndRemaining() async throws {
         let pairing = FakeRelayPairing()

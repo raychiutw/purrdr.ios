@@ -1319,6 +1319,11 @@ public final class HostsModel {
             let added = current.addingConnection(.relay(address), id: connectionID)
             updated = selecting ? added.selectingConnection(connectionID) : added
         }
+        // 這組原本釘住的主機公鑰:掃到的不是同一台主機就拒絕(#1375;只比這組自己的,不比其他連線方式)。
+        let oldRelay = current.connections.first { $0.id == connectionID }?.connection.relay
+        if let oldRelay, oldRelay.hostPublicKey.lowercased() != address.hostPublicKey.lowercased() {
+            throw RelayHostSupportError.differentHost
+        }
         let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
         let previousToken = try? access.tokens.deviceToken(for: updated.id, connection: connectionID)
         try access.relayAppKeys.setAppKey(appKey, for: updated.id)
@@ -1330,7 +1335,45 @@ public final class HostsModel {
             try? access.relayAppKeys.setAppKey(previousAppKey, for: updated.id)
             throw error
         }
+        // 覆寫掉的舊裝置權杖:用舊的中繼連線(舊權杖與舊 app 金鑰)不等待地撤銷自己,不然主機上孤兒裝置會累積。
+        // 失敗或連不上就記進可能孤兒裝置(已配對裝置頁的提示)。不經 HTTPS／SSH。
+        if let oldRelay, let previousToken, !previousToken.isEmpty, let previousAppKey, !previousAppKey.isEmpty {
+            let hostID = updated.id
+            let task = relayTokenRetirer?(hostID, oldRelay, previousToken, previousAppKey)
+                ?? retireRelayToken(host: hostID, relay: oldRelay, token: previousToken, appKey: previousAppKey)
+            if let task { Task { if await task.value == false { possibleOrphanDevices.insert(hostID) } } }
+        }
         didSave(updated, selectingHost: false)
+    }
+
+    /// 測試用:攔下「重新配對時要撤銷的舊中繼權杖」(主機 id、舊的中繼位址、舊權杖、舊 app 金鑰);沒設定就用真的中繼連線。
+    package var relayTokenRetirer: (@MainActor (UUID, RelayAddress, String, String) -> Task<Bool, Never>?)?
+
+    /// 舊權杖的撤銷期限:卡住也不能一直佔著連線。
+    static let relayRetirementDeadline: Duration = .seconds(30)
+
+    /// 以舊的中繼連線(固定帶舊 app 金鑰,新的金鑰已寫進 Keychain)送 `device.revoke_self`。沒有中繼執行設定(UI 測試)時不做。
+    private func retireRelayToken(host: UUID, relay: RelayAddress, token: String, appKey: String) -> Task<Bool, Never>? {
+        guard var runtime = hostService.relayRuntime else { return nil }
+        let oldKeys = InMemoryRelayAppKeyStore()
+        guard (try? oldKeys.setAppKey(appKey, for: host)) != nil else { return nil }
+        runtime.appKeys = oldKeys
+        guard let connection = runtime.connectionFactory(appVersion: hostService.appVersion)(host, relay, { token }) as? HTTPSHostConnection
+        else { return nil }
+        let deadline = Self.relayRetirementDeadline
+        return Task {
+            let revoked = await withTaskGroup(of: Bool.self) { group in
+                group.addTask { (try? await HostServiceDeviceRevokeSelf(connection: connection).revoke()) != nil }
+                group.addTask {
+                    try? await Task.sleep(for: deadline)
+                    return false
+                }
+                defer { group.cancelAll() }
+                return await group.next() ?? false
+            }
+            await connection.disconnect()
+            return revoked
+        }
     }
 
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {

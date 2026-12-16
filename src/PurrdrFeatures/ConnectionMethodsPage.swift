@@ -18,8 +18,10 @@ struct ConnectionMethodsPage: View {
     let onEdit: (ConnectionID) -> Void
 
     @State private var addSheet: AddSheet?
-    /// 新增連線方式選了中繼(#1331、#1375)的引導(同第一台主機的中繼流程);非 `nil` 就顯示 sheet。
+    /// 新增連線方式選了中繼(#1331、#1375)的引導(同第一台主機的中繼流程);非 `nil` 就在新增 sheet 自己的堆疊內推入。
     @State private var relaySetup: RelaySetupModel?
+    /// 選了中繼卻開不了引導(沒有中繼服務清單或配對入口)時的說明。
+    @State private var relayUnavailable = false
     @State private var removing: HostConnectionRow?
     /// 剛加到第 2 組連線方式:最後問一次要不要連不上時自動改用。
     @State private var asksFailover = false
@@ -61,15 +63,6 @@ struct ConnectionMethodsPage: View {
         .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))
         #endif
         .sheet(item: $addSheet) { item in addEditorSheet(item) }
-        .sheet(item: $relaySetup) { model in
-            NavigationStack {
-                RelaySetupView(model: model) { saved in
-                    relaySetup = nil
-                    onSaved(saved)
-                }
-                .toolbar { SheetCloseToolbar(identifier: "relaySetup.close") { relaySetup = nil } }
-            }
-        }
         // confirmationDialog:anchor 從左滑與長按選單觸發,沒有單一按鈕可掛,掛在整頁
         .confirmationDialog(
             "Remove this connection method?", isPresented: removalPresented, titleVisibility: .visible, presenting: removing
@@ -188,6 +181,10 @@ struct ConnectionMethodsPage: View {
         do { try hosts.removeConnection(row.id, of: hostID) } catch { onFailure(error) }
     }
 
+    private var relayPushed: Binding<Bool> {
+        Binding(get: { relaySetup != nil }, set: { if !$0 { relaySetup?.pairing.cancel(); relaySetup = nil } })
+    }
+
     private var removalPresented: Binding<Bool> {
         Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
     }
@@ -201,9 +198,10 @@ struct ConnectionMethodsPage: View {
                 HostEditorView(
                     model: hosts.screens.makeEditor(editing: host, connectionTarget: .add(item.id)), showsIdentity: false, isSheet: true,
                     onUseRelay: {
-                        // 選了中繼:關掉新增畫面,轉進中繼自己的流程(選中繼服務、設定碼、主機指令、掃 QR、核准)。
-                        addSheet = nil
+                        // 選了中繼:在同一個 sheet 的堆疊內推入中繼自己的流程(選中繼服務、設定碼、主機指令、掃 QR、核准),
+                        // 不關了再開第二個 sheet(同一次更新連關帶開,第二個可能不出現)。
                         relaySetup = hosts.screens.makeRelayConnectionSetup(for: host)
+                        relayUnavailable = relaySetup == nil
                     }
                 ) { saved in
                     hosts.didSave(saved, selectingHost: false)
@@ -212,6 +210,28 @@ struct ConnectionMethodsPage: View {
                     if saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
                 } onIconSaved: {
                     addSheet = nil
+                }
+                .navigationDestination(isPresented: relayPushed) {
+                    if let model = relaySetup {
+                        RelaySetupView(model: model) { saved in
+                            relaySetup = nil
+                            addSheet = nil
+                            onSaved(saved)
+                            if saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
+                        }
+                    }
+                }
+                .safeAreaInset(edge: .bottom) {
+                    // 純告知:頁內說明,不用 alert。
+                    if relayUnavailable {
+                        Text("Set up a relay service in Settings first, then add Relay Mode again.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryText)
+                            .padding()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.bar)
+                            .accessibilityIdentifier("connections.relayUnavailable")
+                    }
                 }
             }
         }

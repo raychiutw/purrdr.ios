@@ -8,6 +8,8 @@ import PurrdrCore
 public enum RelayHostSupportError: Error, Equatable, Sendable {
     /// 這台主機的主機服務不支援中繼模式(太舊或沒啟用)。
     case hostLacksRelay
+    /// 重新配對或換中繼服務時,掃到的主機不是這組連線原本釘住的那台(主機公鑰不同,#1375)。
+    case differentHost
 }
 
 /// 經現有的主機連線送 `relay.status`,並讀主機的 Noise 公鑰。

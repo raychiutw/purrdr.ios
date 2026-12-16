@@ -25355,6 +25355,39 @@
           }
         }
       }
+    },
+    "This isn’t the same host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這不是同一台主機"
+          }
+        }
+      }
+    },
+    "Create a new QR code on the host this connection belongs to, then scan it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在這組連線所屬的主機上重新產生 QR code，再掃一次。"
+          }
+        }
+      }
+    },
+    "Set up a relay service in Settings first, then add Relay Mode again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先到設定建立中繼服務，再新增中繼模式。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -70,7 +70,7 @@ struct RelayPairingIntoExistingHostTests {
         let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
         let other = try #require(
             RelayAddress(
-                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "cd", count: 32),
+                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
                 relayURL: "https://purrdr-relay.other.workers.dev"))
 
         try model.applyRelayPairing(to: afterFirst, address: other, deviceToken: "new-token", appKey: "new-key")
@@ -115,5 +115,65 @@ struct RelayPairingIntoExistingHostTests {
         let relay = try #require(updated.connections.first { $0.connection.method == .relay })
         #expect(try tokens.deviceToken(for: https.id, connection: relay.id) == "relay-token")
         #expect(try tokens.deviceToken(for: https) == "https-token")
+    }
+
+    @Test("重新配對(#1375):掃到的主機公鑰不是這組原本釘住的,拒絕、不存檔、權杖與金鑰不動")
+    func repairRejectsADifferentHost() throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        let afterFirst = try #require(model.hosts.first)
+        let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
+        let otherHost = try #require(
+            RelayAddress(
+                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "cd", count: 32),
+                relayURL: "https://purrdr-relay.other.workers.dev"))
+
+        #expect(throws: RelayHostSupportError.differentHost) {
+            try model.applyRelayPairing(to: afterFirst, address: otherHost, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        }
+
+        #expect(model.hosts.first == afterFirst)
+        #expect(try tokens.deviceToken(for: https.id, connection: relayID) == "old-token")
+        #expect(try appKeys.appKey(for: https.id) == "old-key")
+    }
+
+    @Test("重新配對(#1375):覆寫前先請舊的中繼連線撤銷舊權杖(帶舊權杖與舊 app 金鑰);失敗記進可能孤兒裝置")
+    func repairRetiresTheOldTokenAndMarksOrphansOnFailure() async throws {
+        let model = makeModel(hosts: [https])
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        let afterFirst = try #require(model.hosts.first)
+        var calls: [(token: String, appKey: String, address: RelayAddress)] = []
+        model.relayTokenRetirer = { _, address, token, appKey in
+            calls.append((token, appKey, address))
+            return Task { false }
+        }
+
+        try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+
+        #expect(calls.count == 1)
+        #expect(calls.first?.token == "old-token")
+        #expect(calls.first?.appKey == "old-key")
+        #expect(calls.first?.address == Self.address)
+        for _ in 0..<200 where !model.possibleOrphanDevices.contains(https.id) { await Task.yield() }
+        #expect(model.possibleOrphanDevices.contains(https.id))
+    }
+
+    @Test("重新配對(#1375):撤銷成功就不標孤兒;第一次新增(沒有舊的)不撤銷任何東西")
+    func successfulRetirementLeavesNoOrphanAndAddingRetiresNothing() async throws {
+        let model = makeModel(hosts: [https])
+        var calls = 0
+        model.relayTokenRetirer = { _, _, _, _ in
+            calls += 1
+            return Task { true }
+        }
+        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
+        #expect(calls == 0)
+        let afterFirst = try #require(model.hosts.first)
+
+        try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+
+        #expect(calls == 1)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(model.possibleOrphanDevices.isEmpty)
     }
 }

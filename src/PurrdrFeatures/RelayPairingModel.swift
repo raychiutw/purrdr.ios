@@ -49,6 +49,10 @@ public final class RelayPairingModel {
     @ObservationIgnored private var hostNameOverride: String?
     /// 這次預期的房間 id(設定碼引導產生的):QR 不是它(別台主機)就中止、不送配對請求。
     @ObservationIgnored private var expectedRoomID: String?
+    /// 重新配對或換中繼服務(#1375):握手拿到的主機公鑰必須等於這組原本釘住的(小寫十六進位),否則是另一台主機。
+    @ObservationIgnored private var requiredHostPublicKey: String?
+    /// 存好之後交給畫面的主機;併進既有主機時換成既有那台(id 與名稱),不然畫面拿到的是暫時的新 UUID。
+    @ObservationIgnored public var savedHostResolver: (@MainActor (HostConfiguration) -> HostConfiguration)?
 
     public init(
         deviceName: String, pair: @escaping Pair, saveHost: @escaping SaveHost,
@@ -71,6 +75,11 @@ public final class RelayPairingModel {
     public func expect(roomID: String?, hostName: String?) {
         expectedRoomID = roomID
         hostNameOverride = hostName
+    }
+
+    /// 要求主機公鑰(十六進位,不分大小寫)相同:掃到別台主機的 QR 在核准前就中止。與 `expect` 分開,不被它覆蓋。
+    public func requireHostPublicKey(_ hex: String?) {
+        requiredHostPublicKey = hex?.lowercased()
     }
 
     // MARK: - 入口
@@ -146,6 +155,14 @@ public final class RelayPairingModel {
     private func handle(
         _ status: RelayPairingStatus, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?
     ) -> Bool {
+        if case .pending = status, isDifferentHost(hostKey) {
+            phase = .problem(.differentHost)
+            return true
+        }
+        if case .approved = status, isDifferentHost(hostKey) {
+            phase = .problem(.differentHost)
+            return true
+        }
         switch status {
         case .pending(let code, let expiresAt):
             let expires = Self.date(fromRFC3339: expiresAt)
@@ -167,6 +184,11 @@ public final class RelayPairingModel {
         }
     }
 
+    private func isDifferentHost(_ hostKey: Data?) -> Bool {
+        guard let requiredHostPublicKey, let hostKey else { return false }
+        return hostKey.lowercaseHex != requiredHostPublicKey
+    }
+
     private func finishApproved(
         token: String?, appKey: String?, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?
     ) {
@@ -184,7 +206,7 @@ public final class RelayPairingModel {
         let host = HostConfiguration(name: hostNameOverride ?? Self.hostName(for: invitation), connection: .relay(address))
         do {
             try saveHost(host, token, appKey)
-            savedHost = host
+            savedHost = savedHostResolver?(host) ?? host
             phase = .approved
         } catch {
             phase = .problem(.saveFailed)
