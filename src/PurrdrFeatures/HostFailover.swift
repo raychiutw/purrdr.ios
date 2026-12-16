@@ -93,6 +93,8 @@ final class HostFailover {
 enum FailoverClassifier {
     static func failure(of error: any Error, now: Date) -> ConnectionFailoverEngine.Failure? {
         if error is CancellationError { return nil }
+        // 撥號被退役舊權杖的租約擋下(#1383):暫時不可用、可重試,不是這組連不上——不計次、不換路。
+        if error is DialDeferred { return nil }
         switch error {
         case let error as HostServiceError:
             switch error {

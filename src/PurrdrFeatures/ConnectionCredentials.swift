@@ -165,13 +165,19 @@ final class ConnectionCredentials {
 
     func dismissUnrevokedRemovedHostNotice() { unrevokedRemovedHostCount = 0 }
 
+    /// 刪除主機時,目前使用那組由 `HostAdapter.cleanUpAfterRemoval` 收尾、沒撤銷成功:一樣算進刪除主機的提示。
+    func noteRemovedHostRevocationFailed() { unrevokedRemovedHostCount += 1 }
+
     // MARK: - 配對取得與換新(Saga)
 
     /// 順序由簽章強制(呼叫端寫不反):寫入新權杖與附屬憑證並讀回確認 → `commit`(存主機設定並同步更新記憶體的 hosts)→ 才開始撤銷舊的。
     /// `commit` 或寫入丟錯就補償還原、丟出,**什麼都不撤銷**。舊權杖與新的相同就不退役。
+    /// `via` 是新憑證所在的連線;舊權杖預設也經它撤銷(同一台主機換中繼服務:用新連線帶舊權杖),
+    /// 舊權杖屬於另一個位址(HTTPS 換了位址重新配對)時用 `retiringVia` 指定舊那組。
     @discardableResult
     func install(
-        _ issued: IssuedCredential, at slot: ConnectionSlot, via connection: HostConfiguration.Connection, secret: HostSecret? = nil,
+        _ issued: IssuedCredential, at slot: ConnectionSlot, via connection: HostConfiguration.Connection,
+        retiringVia: HostConfiguration.Connection? = nil, secret: HostSecret? = nil,
         isUnconfirmed: Bool = false, reason: RetirementReason = .repaired, commit: () throws -> Void
     ) throws -> Retirement? {
         let adapter = adapters.adapter(for: connection.method)
@@ -191,7 +197,8 @@ final class ConnectionCredentials {
         guard let previous, !previous.isEmpty, previous != issued.deviceToken else { return nil }
         return retire(
             RetiringCredential(
-                slot: slot, token: previous, via: connection, attachments: issued.attachments, secret: secret, isUnconfirmed: isUnconfirmed),
+                slot: slot, token: previous, via: retiringVia ?? connection, attachments: issued.attachments, secret: secret,
+                isUnconfirmed: isUnconfirmed),
             reason: reason)
     }
 
@@ -249,11 +256,20 @@ final class ConnectionCredentials {
         at slot: ConnectionSlot, from old: HostConfiguration.Connection, to new: HostConfiguration.Connection, secret: HostSecret?,
         isUnconfirmed: Bool
     ) -> Retirement? {
-        guard old.method != new.method || !adapters.adapter(for: old.method).credentialSurvives(from: old, to: new),
+        guard Self.family(old) != Self.family(new) || !adapters.adapter(for: old.method).credentialSurvives(from: old, to: new),
             let token = (try? store.deviceToken(for: slot.host, connection: slot.connection)) ?? nil
         else { return nil }
         return retire(
             RetiringCredential(slot: slot, token: token, via: old, secret: secret, isUnconfirmed: isUnconfirmed), reason: .replaced)
+    }
+
+    /// 權杖不跨種類沿用(#1379);Tailscale SSH 與 OpenSSH 同屬 SSH(同一台主機的橋接權杖沿用)。
+    private static func family(_ connection: HostConfiguration.Connection) -> Int {
+        switch connection {
+        case .https: 0
+        case .tailscaleSSH, .openSSH: 1
+        case .relay: 2
+        }
     }
 
     /// 刪除一組連線方式或整台主機的一組:讀這組存的權杖並退役。沒有權杖什麼都不做。

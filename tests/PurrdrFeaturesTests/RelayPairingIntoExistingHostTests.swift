@@ -137,8 +137,10 @@ struct RelayPairingIntoExistingHostTests {
         #expect(try appKeys.appKey(for: https.id) == "old-key")
     }
 
-    @Test("重新配對(#1375):配對完成後經新的中繼連線(新位址、新 app 金鑰)以舊權杖撤銷;失敗記進可能孤兒裝置")
-    func repairRetiresTheOldTokenThroughTheNewConnection() async throws {
+    /// 撤銷記錄:token、經哪個連線(位址)、當時帶的 app 金鑰。
+    struct Revocation { var token: String; var via: HostConfiguration.Connection; var appKey: String? }
+
+    func repairedModel() throws -> (model: HostsModel, afterFirst: HostConfiguration, newService: RelayAddress) {
         let model = makeModel(hosts: [https])
         try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
         let afterFirst = try #require(model.hosts.first)
@@ -146,19 +148,29 @@ struct RelayPairingIntoExistingHostTests {
             RelayAddress(
                 keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
                 relayURL: "https://purrdr-relay.other.workers.dev"))
-        var calls: [(token: String, appKey: String, address: RelayAddress)] = []
-        model.relayTokenRetirer = { _, address, token, appKey in
-            calls.append((token, appKey, address))
-            return Task { false }
-        }
+        return (model, afterFirst, newService)
+    }
+
+    func relaySlot(_ host: HostConfiguration) -> ConnectionSlot {
+        ConnectionSlot(host: host.id, connection: host.connections.first { $0.connection.method == .relay }!.id)
+    }
+
+    @Test("重新配對(#1375):配對完成後經新的中繼連線(新位址、新 app 金鑰)以舊權杖撤銷;失敗記進可能孤兒裝置")
+    func repairRetiresTheOldTokenThroughTheNewConnection() async throws {
+        let (model, afterFirst, newService) = try repairedModel()
+        var calls: [Revocation] = []
+        model.useCredentialAdapters(credentialRegistry { credential in
+            calls.append(Revocation(token: credential.token, via: credential.via, appKey: credential.attachments.relayAppKey))
+            return .attempt { throw HostServiceError.unreachable }
+        })
 
         try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        for _ in 0..<200 where !model.possibleOrphanDevices.contains(https.id) { await Task.yield() }
 
         #expect(calls.count == 1)
         #expect(calls.first?.token == "old-token")
         #expect(calls.first?.appKey == "new-key")
-        #expect(calls.first?.address == newService)
-        for _ in 0..<200 where !model.possibleOrphanDevices.contains(https.id) { await Task.yield() }
+        #expect(calls.first?.via.relay == newService)
         #expect(model.possibleOrphanDevices.contains(https.id))
     }
 
@@ -166,18 +178,18 @@ struct RelayPairingIntoExistingHostTests {
     func successfulRetirementLeavesNoOrphanAndAddingRetiresNothing() async throws {
         let model = makeModel(hosts: [https])
         var calls = 0
-        model.relayTokenRetirer = { _, _, _, _ in
+        model.useCredentialAdapters(credentialRegistry { _ in
             calls += 1
-            return Task { true }
-        }
+            return .attempt {}
+        })
         try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
         #expect(calls == 0)
         let afterFirst = try #require(model.hosts.first)
 
         try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        for _ in 0..<50 { await Task.yield() }
 
         #expect(calls == 1)
-        for _ in 0..<50 { await Task.yield() }
         #expect(model.possibleOrphanDevices.isEmpty)
     }
 
@@ -189,67 +201,52 @@ struct RelayPairingIntoExistingHostTests {
         let afterFirst = try #require(model.hosts.first)
         let relayID = try #require(afterFirst.connections.first { $0.connection.method == .relay }).id
         var calls = 0
-        model.relayTokenRetirer = { _, _, _, _ in
+        model.useCredentialAdapters(credentialRegistry { _ in
             calls += 1
-            return Task { false }
-        }
+            return .attempt { throw HostServiceError.unreachable }
+        })
 
         try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        for _ in 0..<50 { await Task.yield() }
 
         #expect(calls == 0)
-        for _ in 0..<50 { await Task.yield() }
         #expect(model.possibleOrphanDevices.isEmpty)
         #expect(try tokens.deviceToken(for: https.id, connection: relayID) == "new-token")
         #expect(try tokens.deviceToken(for: https) == "shared-token")
     }
 
-    @Test("先撤銷、後重連(#1375):配對完成立刻更新 hosts;撤銷期間這台主機沒有連線也不會建新的(同一把 app 金鑰同時連會被中繼以 4000 互踢),結束後才恢復")
-    func reconnectWaitsForTheRevocation() async throws {
-        let model = makeModel(hosts: [https])
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
-        let afterFirst = try #require(model.hosts.first)
-        let newService = try #require(
-            RelayAddress(
-                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
-                relayURL: "https://purrdr-relay.other.workers.dev"))
+    @Test("先撤銷、後重連(#1383):撤銷期間這把 app 金鑰的撥號被擋下(同一把金鑰同時連會被中繼以 4000 互踢);hosts 立刻是新設定;結束後放行並重建")
+    func dialIsDeferredUntilTheRevocationEnds() async throws {
+        let (model, afterFirst, newService) = try repairedModel()
         let (gate, release) = AsyncStream<Void>.makeStream()
-        model.relayTokenRetirer = { _, _, _, _ in
-            Task {
-                for await _ in gate { break }
-                return true
-            }
-        }
+        model.useCredentialAdapters(credentialRegistry { _ in
+            .attempt { for await _ in gate { break } }
+        })
+        let slot = relaySlot(afterFirst)
 
         try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
         for _ in 0..<50 { await Task.yield() }
 
-        // 立刻是新設定(與存檔一致);撤銷期間沒有連線、也建不出新的。
+        // 立刻是新設定(與存檔一致);撤銷期間撥號被擋。
         #expect(model.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
-        #expect(model.hasLiveConnection(for: https.id) == false)
-        #expect(model.hostStatusConnection(for: https.id) == nil)
+        #expect(throws: DialDeferred.self) { try model.connectionCredentials.dialPermit(for: slot, method: .relay) }
 
         release.yield(())
-        for _ in 0..<500 where model.isConnectionPaused(for: https.id) { await Task.yield() }
-        #expect(model.isConnectionPaused(for: https.id) == false)
+        for _ in 0..<500 {
+            if (try? model.connectionCredentials.dialPermit(for: slot, method: .relay)) != nil { break }
+            await Task.yield()
+        }
+        #expect(throws: Never.self) { try model.connectionCredentials.dialPermit(for: slot, method: .relay) }
         #expect(model.hasLiveConnection(for: https.id))
     }
 
     @Test("撤銷期間改名(#1375):存回去的是新位址,不會把舊位址寫回")
     func renamingDuringRevocationKeepsTheNewAddress() async throws {
-        let model = makeModel(hosts: [https])
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
-        let afterFirst = try #require(model.hosts.first)
-        let newService = try #require(
-            RelayAddress(
-                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
-                relayURL: "https://purrdr-relay.other.workers.dev"))
+        let (model, afterFirst, newService) = try repairedModel()
         let (gate, release) = AsyncStream<Void>.makeStream()
-        model.relayTokenRetirer = { _, _, _, _ in
-            Task {
-                for await _ in gate { break }
-                return true
-            }
-        }
+        model.useCredentialAdapters(credentialRegistry { _ in
+            .attempt { for await _ in gate { break } }
+        })
         try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
 
         try model.rename(https.id, to: "新名字")
@@ -259,8 +256,8 @@ struct RelayPairingIntoExistingHostTests {
         release.yield(())
     }
 
-    @Test("被換掉的中繼那組不是目前使用的(#1375):撤銷期間 HTTPS 主連線照常跑,不暫停、不關掉;hosts 立刻是新設定")
-    func revokingAnUnusedRelayConnectionDoesNotPauseTheHost() async throws {
+    @Test("被換掉的中繼那組不是目前使用的(#1383):撤銷期間 HTTPS 的撥號不受影響(互斥只在 app 金鑰上),hosts 立刻是新設定")
+    func revokingAnUnusedRelayConnectionDoesNotBlockHTTPS() async throws {
         let model = makeModel(hosts: [https])
         try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key", selecting: false)
         let afterFirst = try #require(model.hosts.first)
@@ -270,45 +267,36 @@ struct RelayPairingIntoExistingHostTests {
                 keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
                 relayURL: "https://purrdr-relay.other.workers.dev"))
         let (gate, release) = AsyncStream<Void>.makeStream()
-        model.relayTokenRetirer = { _, _, _, _ in
-            Task {
-                for await _ in gate { break }
-                return true
-            }
-        }
+        model.useCredentialAdapters(credentialRegistry { _ in
+            .attempt { for await _ in gate { break } }
+        })
+        let httpsSlot = ConnectionSlot(host: https.id, connection: https.currentConnectionID)
 
         try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
         for _ in 0..<50 { await Task.yield() }
 
-        #expect(model.isConnectionPaused(for: https.id) == false)
+        #expect(throws: Never.self) { try model.connectionCredentials.dialPermit(for: httpsSlot, method: .https) }
         #expect(model.hasLiveConnection(for: https.id))
         #expect(model.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
         release.yield(())
     }
 
-    @Test("撤銷期限(#1375):期限一到(注入的時鐘)就放棄撤銷、記孤兒、恢復連線,不等卡住的撤銷連線")
-    func deadlineResumesTheConnectionWithoutWaiting() async throws {
-        let model = makeModel(hosts: [https])
-        try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
-        let afterFirst = try #require(model.hosts.first)
-        let newService = try #require(
-            RelayAddress(
-                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
-                relayURL: "https://purrdr-relay.other.workers.dev"))
+    @Test("撤銷期限(#1375):期限一到(注入的時鐘)就放棄撤銷、記孤兒、放行撥號,不等卡住的撤銷連線")
+    func deadlineReleasesTheDialGateWithoutWaiting() async throws {
+        let (model, afterFirst, newService) = try repairedModel()
         // 撤銷連線永遠卡住(不理會取消)。
-        model.relayTokenRetirer = { _, _, _, _ in
-            Task {
-                await withCheckedContinuation { (_: CheckedContinuation<Void, Never>) in }
-                return true
-            }
-        }
-        model.relayRetirementSleep = { _ in }
+        model.useCredentialAdapters(
+            credentialRegistry { _ in
+                .attempt { await withCheckedContinuation { (_: CheckedContinuation<Void, Never>) in } }
+            },
+            sleep: { _ in })
+        let slot = relaySlot(afterFirst)
 
         try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
-        for _ in 0..<500 where model.isConnectionPaused(for: https.id) { await Task.yield() }
+        for _ in 0..<500 where !model.possibleOrphanDevices.contains(https.id) { await Task.yield() }
 
-        #expect(model.isConnectionPaused(for: https.id) == false)
-        #expect(model.hasLiveConnection(for: https.id))
         #expect(model.possibleOrphanDevices.contains(https.id))
+        #expect(throws: Never.self) { try model.connectionCredentials.dialPermit(for: slot, method: .relay) }
+        #expect(model.hasLiveConnection(for: https.id))
     }
 }

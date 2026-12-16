@@ -170,12 +170,10 @@ protocol HostAdapter: AnyObject {
     /// 回傳的 task 在收尾結束時給出沒能從主機還原掉的裝置公鑰(要告訴使用者手動清除);沒有收尾工作時回 `nil`。
     @discardableResult
     func cleanUpAfterRemoval(_ removal: HostRemoval) -> Task<DeviceKeyLeftBehind?, Never>?
-    /// 另開一條只用來列出與撤銷已配對裝置的臨時連線(合併主機時撤銷被併入 SSH 主機的權杖,#887);沒有就是 `nil`。
-    func temporaryPairedDevices(for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> TemporaryPairedDevices?
-    /// 只撤銷某一組連線方式的裝置權杖(不動推播配對、公鑰與其他組,#1269 刪除連線方式用):不等待,失敗也不影響刪除。
-    /// `configuration` 是「那一組當成目前使用」的單組設定。
-    /// 回傳的 Task 結果是有沒有撤銷成功;沒有結果可看(中繼、沒有可撤銷的)回 `nil`。
-    func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>?
+    /// 只撤銷某一組連線方式的裝置權杖(不動推播配對、公鑰與其他組;#1383 的 `ConnectionCredentials` 呼叫):
+    /// 回傳可取消的撤銷工作(取消時要關掉臨時連線),沒有可用管道回 `.unavailable`(模組記成孤兒,不再無聲略過)。
+    /// `configuration` 是「那一組當成目前使用」的單組設定;`appKey` 只有中繼用(明確給的 app 金鑰,沒給就讀 Keychain)。
+    func revocation(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String, appKey: String?) -> RevocationPlan
     /// 所有連線的關閉動作(網路路徑改變時丟棄用)。
     func disconnectors() -> [@Sendable () async -> Void]
     /// 預先撥號(#550):回前景丟掉連線後立刻建立新連線,後面的畫面請求沿用它。失敗不處理(請求自己會重試)。
@@ -184,8 +182,9 @@ protocol HostAdapter: AnyObject {
 
 extension HostAdapter {
     func prewarmers() -> [@Sendable () async -> Void] { [] }
-    func temporaryPairedDevices(for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> TemporaryPairedDevices? { nil }
-    func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>? { nil }
+    func revocation(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String, appKey: String?) -> RevocationPlan {
+        .unavailable(.noRevocationPath)
+    }
 }
 
 // MARK: - 以通道為基礎的能力組(SSH 與 Demo 共用)
@@ -460,30 +459,25 @@ final class SSHHostAdapter: HostAdapter {
             removal.configuration, settings: settings, secret: removal.secret, deviceToken: removal.deviceToken, after: pushForgotten)
     }
 
-    func temporaryPairedDevices(
-        for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String
-    ) -> TemporaryPairedDevices? {
-        guard let (connection, base) = temporaryBridge(configuration, secret: secret, deviceToken: deviceToken) else { return nil }
-        return TemporaryPairedDevices(devices: connection) {
-            await connection.disconnect()
-            await base.disconnect()
-        }
-    }
-
     /// SSH 主機沒有位址可直接呼叫撤銷:用那組的權杖經臨時橋接連線,請主機撤銷「這支裝置自己」(`device.revoke_self`)。
-    /// 連不上、主機服務太舊都只留診斷紀錄,不影響刪除連線方式(主機端「已配對裝置」可能留一筆,使用者可自行撤銷)。
-    func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>? {
-        guard let (connection, base) = temporaryBridge(configuration, secret: secret, deviceToken: deviceToken) else { return nil }
+    /// 取消(期限到)時立刻關掉臨時連線;連不上、主機服務太舊都丟錯(模組標成孤兒:主機端「已配對裝置」可能留一筆,使用者可自行撤銷)。
+    func revocation(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String, appKey: String?) -> RevocationPlan {
+        guard let (connection, base) = temporaryBridge(configuration, secret: secret, deviceToken: deviceToken) else {
+            return .unavailable(.noRevocationPath)
+        }
         let diagnostics = environment.diagnostics
-        return Task {
-            var succeeded = true
-            do { _ = try await HostServiceDeviceRevokeSelf(connection: connection).revoke() } catch {
-                succeeded = false
-                diagnostics.error("Couldn’t revoke the device token of a removed SSH connection: \(error)")
+        return .attempt {
+            defer { Task { await connection.disconnect(); await base.disconnect() } }
+            do {
+                try await withTaskCancellationHandler {
+                    _ = try await HostServiceDeviceRevokeSelf(connection: connection).revoke()
+                } onCancel: {
+                    Task { await connection.disconnect(); await base.disconnect() }
+                }
+            } catch {
+                await diagnostics.error("Couldn’t revoke the device token of a removed SSH connection: \(error)")
+                throw error
             }
-            await connection.disconnect()
-            await base.disconnect()
-            return succeeded
         }
     }
 
@@ -774,25 +768,46 @@ final class HTTPSHostAdapter: HostAdapter {
 }
 
 extension HTTPSHostAdapter {
-    /// 刪除某一組連線方式(#1269):HTTPS 請主機撤銷權杖;中繼撤銷這支裝置的權杖並清掉 app 金鑰(不碰主機上的推播配對:它屬於整台主機)。
-    func revokeDeviceToken(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> Task<Bool, Never>? {
+    /// 撤銷某一組連線方式的裝置權杖(#1269、#1383):HTTPS 請主機撤銷;中繼經那組的中繼連線(新位址、指定的 app 金鑰)送 `device.revoke_self`
+    /// (不碰主機上的推播配對:它屬於整台主機)。
+    func revocation(of configuration: HostConfiguration, secret: HostSecret?, deviceToken: String, appKey: String?) -> RevocationPlan {
         switch configuration.connection {
         case .https(let address):
-            return environment.hostService.revokeWithoutWaiting(
-                deviceToken, at: address, traffic: environment.traffic.recorder(for: configuration.id))
+            let pairing = environment.hostService.pairing
+            let recorder = environment.traffic.recorder(for: configuration.id)
+            return .attempt { try await pairing.revoke(address: address, deviceToken: deviceToken, traffic: recorder) }
         case .relay(let relay):
-            cleanUpRelay(
-                HostRemoval(configuration: configuration, secret: nil, deviceToken: deviceToken, restoresDeviceKey: false),
-                relay: relay, removesPush: false)
-            return nil
-        case .tailscaleSSH, .openSSH: return nil
+            return relayRevocation(host: configuration.id, relay: relay, deviceToken: deviceToken, appKey: appKey)
+        case .tailscaleSSH, .openSSH: return .unavailable(.noRevocationPath)
+        }
+    }
+
+    /// 以給定的中繼位址與 app 金鑰(明確給的放記憶體、不讀 Keychain;沒給才讀這台主機存的)、用要撤銷的那把權杖送 `device.revoke_self`。
+    /// 沒有中繼執行設定或沒有金鑰時沒有管道。取消時關掉撤銷用的連線。
+    private func relayRevocation(host: UUID, relay: RelayAddress, deviceToken: String, appKey: String?) -> RevocationPlan {
+        let access = environment.hostService
+        guard var runtime = access.relayRuntime else { return .unavailable(.noRevocationPath) }
+        let key = appKey ?? ((try? access.relayAppKeys.appKey(for: host)) ?? nil)
+        guard let key, !key.isEmpty else { return .unavailable(.noRevocationPath) }
+        let keys = InMemoryRelayAppKeyStore()
+        guard (try? keys.setAppKey(key, for: host)) != nil else { return .unavailable(.noRevocationPath) }
+        runtime.appKeys = keys
+        guard let connection = runtime.connectionFactory(appVersion: access.appVersion)(host, relay, { deviceToken }) as? HTTPSHostConnection
+        else { return .unavailable(.noRevocationPath) }
+        return .attempt {
+            defer { Task { await connection.disconnect() } }
+            try await withTaskCancellationHandler {
+                _ = try await HostServiceDeviceRevokeSelf(connection: connection).revoke()
+            } onCancel: {
+                Task { await connection.disconnect() }
+            }
         }
     }
 
     /// 刪除中繼主機(#1216、purrdr.host#ADR-0032):不等待地依序做——主機上的推播配對(`push.remove`)、這支裝置的權杖(`device.revoke_self`),
     /// 這兩步要經中繼連線,所以 app 金鑰留到最後才清;任何一步失敗都不擋刪除。不經後台。
     @discardableResult
-    private func cleanUpRelay(_ removal: HostRemoval, relay: RelayAddress, removesPush: Bool = true) -> Task<DeviceKeyLeftBehind?, Never>? {
+    private func cleanUpRelay(_ removal: HostRemoval, relay: RelayAddress) -> Task<DeviceKeyLeftBehind?, Never>? {
         let host = removal.configuration
         let access = environment.hostService
         let hostID = host.id
@@ -805,7 +820,7 @@ extension HTTPSHostAdapter {
         {
             connection.attachTraffic(recorder)
             let pushService = environment.pushService
-            let pushRemoval = (removesPush ? pushService : nil).flatMap { service in
+            let pushRemoval = pushService.flatMap { service in
                 service.store.keyHash(forHost: hostID.uuidString) != nil
                     ? service.forget(hostID: hostID.uuidString, installer: service.hostServiceInstaller(connection: connection)) : nil
             }

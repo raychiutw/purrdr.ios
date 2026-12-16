@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
@@ -36,10 +36,7 @@ struct ConnectionMethodsReviewTests {
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: secrets),
             hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
-        model.connectionTokenRevoker = { [revoked] host, token in
-            revoked.calls.append((host.connection, token))
-            return revoked.result.map { value in Task { value } }
-        }
+        model.useCredentialAdapters(revoked.registry())
         model.load()
         return model
     }

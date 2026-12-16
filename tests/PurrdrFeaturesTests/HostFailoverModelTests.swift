@@ -233,7 +233,6 @@ struct HostFailoverModelTests {
     func removingTheActiveFailoverPathRebuildsTheConnection() throws {
         let host = host(withRelay: true)
         let (model, _) = makeModel(host)
-        model.connectionTokenRevoker = { _, _ in nil }
         let before = model.member(for: .host(host.id))
         send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
         let afterSwitch = model.member(for: .host(host.id))
