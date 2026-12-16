@@ -213,11 +213,11 @@ jobs:
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrWidgets.appex > "$widgets_entitlements" 2>/dev/null || true
           widgets_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$widgets_entitlements" 2>/dev/null || true)"
           echo "aps-environment=$aps time-sensitive=$time_sensitive applesignin=$apple_sign_in app-group=$app_group extension-app-group=$extension_group widgets-app-group=$widgets_group"
-          if [ "$aps" != "production" ] || [ "$time_sensitive" != "true" ] || [ "$apple_sign_in" != "Default" ]; then
+          if [ "$aps $time_sensitive $apple_sign_in" != "production true Default" ]; then
             echo "::error::匯出的 App entitlements 不對(要 aps-environment=production、time-sensitive、Sign in with Apple);檢查 App ID 的 Push Notifications、Time Sensitive Notifications、Sign in with Apple capability"
             exit 1
           fi
-          if [ "$app_group" != "group.com.raychiu.purrdr" ] || [ "$extension_group" != "group.com.raychiu.purrdr" ] || [ "$widgets_group" != "group.com.raychiu.purrdr" ]; then
+          if [ "$app_group $extension_group $widgets_group" != "group.com.raychiu.purrdr group.com.raychiu.purrdr group.com.raychiu.purrdr" ]; then
             echo "::error::App、Notification Service Extension 或小工具 Extension 的 App Group 不對(要 group.com.raychiu.purrdr);檢查 Apple Developer 的 App Group 識別碼,以及 App ID com.raychiu.purrdr、com.raychiu.purrdr.notification-service 與 com.raychiu.purrdr.widgets 的 App Groups capability(docs/launch/checklist.md 1.16–1.18)"
             exit 1
           fi

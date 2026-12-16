@@ -1,0 +1,130 @@
+#!/usr/bin/env ruby
+# 發版 workflow 的四條結構式不變式(#1391);由 check-beta-workflow.sh、check-production-workflow.sh 呼叫。
+# 用法:ruby scripts/workflow-guards.rb <workflow> --group <concurrency group> [--tolerated <tsv>] [--tolerate-step <完整步驟名稱>]...
+#
+# 解析 YAML 語法樹(Psych,Ruby 內建,runner 與 macOS 都有),不依賴縮排風格、也不靠 pattern 黑名單:
+#   1. 鎖 commit:checkout 步驟的 with 不論 block 或 flow 寫法都不得有 ref／repository;run 內不得 git checkout／switch／reset。
+#   2. 不容錯:任何層級的 continue-on-error(任何值)一律禁止,只有 --tolerate-step 逐一列出的步驟(完整名稱、值必須是 true)放行;
+#      run 內任何 `||` 一律禁止,只有 --tolerated 檔(每行「理由<TAB>完整那一行」)逐條放行,且該行只能有一個 `||`;
+#      run 內 `set +…`、以 `; true`／`&& :` 收尾也禁止。
+#   3. 機密:`secrets` 這個字(點號、bracket、key、run 內文都算)只能出現在步驟層 env 的值,而且值必須剛好是 ${{ secrets.NAME }},
+#      該步驟的 run 還要真的用到 $NAME。
+#   4. concurrency:最上層 group 等於指定值、cancel-in-progress 是布林 false;job 層不得另設。
+require "yaml"
+
+path = ARGV.shift or abort "用法:workflow-guards.rb <workflow> --group G [--tolerated tsv] [--tolerate-step 名稱]..."
+group = nil
+tolerated_file = nil
+tolerated_steps = []
+until ARGV.empty?
+  case (opt = ARGV.shift)
+  when "--group" then group = ARGV.shift
+  when "--tolerated" then tolerated_file = ARGV.shift
+  when "--tolerate-step" then tolerated_steps << ARGV.shift
+  else abort "不認得的參數 #{opt}"
+  end
+end
+abort "必須指定 --group" unless group
+
+tolerated = {}
+if tolerated_file
+  File.readlines(tolerated_file, chomp: true).each do |l|
+    next if l.strip.empty? || l.start_with?("#")
+    reason, line = l.split("\t", 2)
+    abort "#{tolerated_file}:每行要是「理由<TAB>完整那一行」:#{l}" if reason.to_s.strip.empty? || line.to_s.strip.empty?
+    abort "#{tolerated_file}:允許的行只能有一個 ||:#{line}" unless line.scan("||").size == 1
+    tolerated[line.strip] = reason
+  end
+end
+
+begin
+  doc = YAML.safe_load(File.read(path), aliases: false)
+rescue Psych::Exception => e
+  abort "#{path} 不是合法的 YAML(或用了 alias):#{e.message}"
+end
+
+errors = []
+err = ->(msg) { errors << "#{path}: #{msg}" }
+jobs = doc["jobs"] or abort "#{path} 沒有 jobs"
+
+# 把整棵樹走一遍;區塊給 (路徑, 值)。路徑的 key 以 / 相接,陣列元素是 [i]。
+walk = lambda do |node, where, &blk|
+  blk.call(where, node)
+  case node
+  when Hash then node.each { |k, v| walk.call(v, "#{where}/#{k}", &blk) }
+  when Array then node.each_with_index { |v, i| walk.call(v, "#{where}[#{i}]", &blk) }
+  end
+end
+
+# ---- 4. concurrency
+c = doc["concurrency"]
+if !c.is_a?(Hash) then err.("最上層沒有 concurrency")
+else
+  err.("concurrency group 必須是 #{group}(目前:#{c["group"].inspect})") unless c["group"] == group
+  err.("concurrency cancel-in-progress 必須是布林 false(目前:#{c["cancel-in-progress"].inspect})") unless c["cancel-in-progress"] == false
+end
+jobs.each { |name, job| err.("job #{name} 不可以另設 concurrency") if job.key?("concurrency") }
+
+# ---- 1/2/3 逐步驟
+jobs.each do |jname, job|
+  steps = job["steps"] || []
+  steps.each_with_index do |step, i|
+    label = "jobs.#{jname}.steps[#{i}](#{step["name"] || step["id"] || step["uses"]})"
+    run = step["run"].to_s
+
+    # 1. 鎖 commit
+    if step["uses"].to_s.start_with?("actions/checkout")
+      with = step["with"].is_a?(Hash) ? step["with"] : {}
+      %w[ref repository].each { |k| err.("#{label} 的 checkout 不可以指定 #{k}(一律建 github.sha)") if with.key?(k) }
+    end
+    run.each_line do |l|
+      err.("#{label} 的 run 不可以切換 commit:#{l.strip}") if l =~ /\bgit\s+(checkout|switch|reset)\b/
+    end
+
+    # 2. 不容錯
+    if step.key?("continue-on-error")
+      ok = step["continue-on-error"] == true && tolerated_steps.include?(step["name"])
+      err.("#{label} 不可以 continue-on-error(只有允許清單的步驟、值為 true 才放行)") unless ok
+    end
+    run.each_line do |l|
+      s = l.strip
+      n = s.scan("||").size
+      if n > 0 && !(n == 1 && tolerated.key?(s))
+        err.("#{label} 的 run 不可以用 ||(不在允許清單,或同一行不只一個 ||):#{s}")
+      end
+      err.("#{label} 的 run 不可以 set +…(關掉 errexit):#{s}") if s =~ /\bset\s+\+/
+      err.("#{label} 的 run 不可以用 ; true／&& : 收尾吞掉失敗:#{s}") if s =~ /(;|&&)\s*(true|:)\s*$/
+    end
+
+    # 3. 步驟層 env 的機密必須是單純的 ${{ secrets.NAME }},且 run 要用到
+    env = step["env"].is_a?(Hash) ? step["env"] : {}
+    env.each do |k, v|
+      next unless v.to_s =~ /\bsecrets\b/
+      if v.to_s !~ /\A\$\{\{\s*secrets\.[A-Za-z_][A-Za-z0-9_]*\s*\}\}\z/
+        err.("#{label} 的 env #{k} 必須剛好是 ${{ secrets.NAME }}:#{v}")
+      elsif run !~ /\$\{?#{Regexp.escape(k.to_s)}\b/
+        err.("#{label} 的 env #{k} 放了機密,但這個步驟的 run 沒有用到它")
+      end
+    end
+  end
+  # job 層的容錯
+  err.("job #{jname} 不可以 continue-on-error") if job.key?("continue-on-error")
+end
+
+# 3. `secrets` 出現在步驟層 env 的值以外的任何地方(key、with、run、if、job／workflow env…)都擋
+allowed = ->(where) { where =~ %r{\A/jobs/[^/]+/steps\[\d+\]/env/[^/]+\z} }
+walk.call(doc, "") do |where, node|
+  next if node.is_a?(Hash) || node.is_a?(Array)
+  err.("#{where} 出現 secrets(只能放在步驟層 env 的值):#{node}") if node.to_s =~ /\bsecrets\b/ && !allowed.(where)
+end
+walk.call(doc, "") do |where, node|
+  next unless node.is_a?(Hash)
+  node.each_key { |k| err.("#{where}/#{k} 是 secrets(不可 secrets: inherit 或 workflow_call secrets)") if k.to_s == "secrets" }
+end
+
+if errors.empty?
+  exit 0
+else
+  warn errors.uniq
+  exit 1
+end

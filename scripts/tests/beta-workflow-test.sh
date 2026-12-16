@@ -60,7 +60,7 @@ mutate "拿掉 bundle id 核對" 's/archive 的 CFBundleIdentifier 是/archive �
 mutate "拿掉 URL scheme 核對" 's/CFBundleURLTypes:0:CFBundleURLSchemes:0/CFBundleURLTypes:0:Foo/'
 mutate "拿掉擴充 bundle id 核對" 's/Beta App 的擴充必須是/擴充是/'
 mutate "不展開 entitlements 的 App Group 變數" 's/sed "s\/\\$(PURRDR_APP_GROUP)/sed "s\/XX(PURRDR_APP_GROUP)/'
-mutate "App Group 檢查改用正式值" 's/"\$app_group" != "\$beta_app_group"/"$app_group" != "group.com.raychiu.purrdr"/'
+mutate "App Group 檢查改用正式值" 's/!= "\$beta_app_group \$beta_app_group \$beta_app_group"/!= "group.com.raychiu.purrdr x x"/'
 mutate "TestFlight 等待指向正式 bundle id" 's/--bundle-id "\$beta_bundle_id"/--bundle-id com.raychiu.purrdr/'
 
 # 匯出與上傳的逾時重試、重跑時沿用 archive。
@@ -77,37 +77,11 @@ expect_fail "舊的 testflight.yml 已移除" test -e .github/workflows/testflig
 expect_fail "正式 workflow 不是 beta workflow" check .github/workflows/testflight-production.yml
 
 
-# 發版守門四條不變式(#1391,scripts/workflow-guards.sh):每條各有 mutation,先紅後綠。
-# 1. 每個 job 都建 github.sha
-mutate "checkout 指定 ref" '/uses: actions\/checkout/a\
-        with:\
-          ref: refs/heads/other'
-mutate "步驟裡切換 commit" '$a\
-          git checkout origin/other'
-# 2. 關鍵步驟不得容錯(允許清單以外)
-mutate "關鍵步驟加 continue-on-error" 's/^      - name: 工具鏈版本/&\
-        continue-on-error: true/'
-mutate "job 層加 continue-on-error" 's/^    environment: testflight/&\
-    continue-on-error: true/'
-mutate "上傳後等待加 || true" '/ruby scripts\/wait-for-testflight\.rb/s/$/ || true/'
-mutate "指令加 || :" 's/run: xcodebuild -version/run: xcodebuild -version || :/'
-mutate "指令加 || exit 0" 's/run: xcodebuild -version/run: xcodebuild -version || exit 0/'
-# 3. 機密只出現在用到它的那一步的 env
-mutate "機密放在 job 層 env" '/^    environment: testflight/a\
-    env:\
-      LEAK: ${{ secrets.ASC_PRIVATE_KEY }}'
-mutate "機密放在 workflow 層 env" 's/^permissions:/env:\
-  LEAK: ${{ secrets.ASC_PRIVATE_KEY }}\
-permissions:/'
-mutate "機密放進沒用到它的步驟 env" 's/^      - name: 工具鏈版本/&\
-        env:\
-          UNUSED_SECRET: ${{ secrets.ASC_PRIVATE_KEY }}/'
-mutate "secrets: inherit" 's/^    uses: \.\/\.github\/workflows\/ci\.yml/&\
-    secrets: inherit/'
-# 4. concurrency
-mutate "job 層另設 concurrency" 's/^    environment: testflight/&\
-    concurrency: other/'
-mutate "cancel-in-progress 改 true" 's/cancel-in-progress: false/cancel-in-progress: true/'
+# 發版守門四條不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-beta --tolerated scripts/workflow-tolerated/beta.tsv \
+  --tolerate-step "取回先前的 archive(重跑時)" --tolerate-step "保存 archive(重跑時可略過編譯)" --tolerate-step "上傳 archive"; }
+. scripts/tests/workflow-guard-mutations.sh
+workflow_guard_mutations
 mutate "beta 的 group 改成正式的" 's/^  group: testflight-beta/  group: testflight-production/'
 mutate "beta 沒有自己的 group" 's/^  group: testflight-beta/  group: testflight/'
 

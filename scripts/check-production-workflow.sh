@@ -6,7 +6,6 @@ set -eu
 cd "$(dirname "$0")/.."
 file="${1:-.github/workflows/testflight-production.yml}"
 fail=0
-. scripts/workflow-guards.sh
 need() { # 說明 pattern
   if ! grep -qE -- "$2" "$file"; then echo "$file 缺少:$1" >&2; fail=1; fi
 }
@@ -42,16 +41,12 @@ if [ -z "$scan_line" ] || [ -z "$export_line" ] || [ "$scan_line" -ge "$export_l
   fail=1
 fi
 
-# 發版守門四條不變式(#1391,函式在 scripts/workflow-guards.sh)。
-# 容錯允許清單:沒有任何步驟可以 continue-on-error。
-#   `|| true` 只在 PlistBuddy 讀 entitlements 與 codesign 匯出 entitlements 的那幾行:讀不到得到空字串,
-#   後面緊接著逐項比對期望值,空值一律失敗,所以不是吞錯。
-TOLERATED_STEPS=''
-TOLERATED_LINES="PlistBuddy -c 'Print :|codesign -d --entitlements"
-guard_pins_commit "$file" || fail=1
-guard_no_error_tolerance "$file" || fail=1
-guard_secrets_step_scoped "$file" || fail=1
-guard_concurrency "$file" testflight-production || fail=1
-# beta 與正式 build 的 concurrency 不可共用(否則等待中的正式 build 會被 beta 取代):
-# 正式 build 的 group 固定是 testflight-production,beta 的是 testflight-beta(check-beta-workflow.sh)。
+# 發版守門四條不變式(#1391):鎖 commit、不容錯、機密只在步驟 env、concurrency 分開。
+# 以 YAML 語法樹判斷(scripts/workflow-guards.rb,不靠縮排或 pattern 黑名單)。
+# 容錯允許清單(每行附理由):scripts/workflow-tolerated/production.tsv(`|| true` 只在讀 entitlements 的行)。
+# 正式 build 沒有任何步驟可以 continue-on-error。
+if ! ruby scripts/workflow-guards.rb "$file" --group testflight-production --tolerated scripts/workflow-tolerated/production.tsv; then
+  fail=1
+fi
+# beta(testflight-beta)與正式不共用 group,等待中的正式 build 才不會被 beta 取代。
 exit "$fail"

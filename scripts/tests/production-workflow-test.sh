@@ -60,41 +60,14 @@ mutate "正式 workflow 改用 Beta 設定" 's/-configuration Release/-configura
 mutate "正式 workflow 的 TestFlight 等待改指向 Beta bundle id" 's/--bundle-id com\.raychiu\.purrdr /--bundle-id com.raychiu.purrdr.beta /'
 
 
-# 發版守門四條不變式(#1391,scripts/workflow-guards.sh):每條各有 mutation,先紅後綠。
-# 1. 每個 job 都建 github.sha
-mutate "checkout 指定 ref" '/uses: actions\/checkout/a\
-        with:\
-          ref: refs/heads/other'
-mutate "步驟裡切換 commit" '$a\
-          git checkout origin/other'
-# 2. 關鍵步驟不得容錯(允許清單以外)
-mutate "關鍵步驟加 continue-on-error" 's/^      - name: 工具鏈版本/&\
-        continue-on-error: true/'
-mutate "job 層加 continue-on-error" 's/^    environment: testflight/&\
-    continue-on-error: true/'
-mutate "上傳後等待加 || true" '/ruby scripts\/wait-for-testflight\.rb/s/$/ || true/'
-mutate "指令加 || :" 's/run: xcodebuild -version/run: xcodebuild -version || :/'
-mutate "指令加 || exit 0" 's/run: xcodebuild -version/run: xcodebuild -version || exit 0/'
-# 3. 機密只出現在用到它的那一步的 env
-mutate "機密放在 job 層 env" '/^    environment: testflight/a\
-    env:\
-      LEAK: ${{ secrets.ASC_PRIVATE_KEY }}'
-mutate "機密放在 workflow 層 env" 's/^permissions:/env:\
-  LEAK: ${{ secrets.ASC_PRIVATE_KEY }}\
-permissions:/'
-mutate "機密放進沒用到它的步驟 env" 's/^      - name: 工具鏈版本/&\
-        env:\
-          UNUSED_SECRET: ${{ secrets.ASC_PRIVATE_KEY }}/'
-mutate "secrets: inherit" 's/^    uses: \.\/\.github\/workflows\/ci\.yml/&\
-    secrets: inherit/'
-# 4. concurrency
-mutate "job 層另設 concurrency" 's/^    environment: testflight/&\
-    concurrency: other/'
-mutate "cancel-in-progress 改 true" 's/cancel-in-progress: false/cancel-in-progress: true/'
+# 發版守門四條不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-production --tolerated scripts/workflow-tolerated/production.tsv; }
+. scripts/tests/workflow-guard-mutations.sh
+workflow_guard_mutations
 mutate "正式 build 與 beta 共用 group" 's/^  group: testflight-production/  group: testflight/'
 mutate "正式 build 的 group 被改名" 's/^  group: testflight-production/  group: release/'
 # 正式 build 的 archive 步驟不得拿到機密(第三方 build plugin 讀得到 env):機密只在匯出上傳步驟。
-mutate "archive 步驟拿到機密" 's/^      - name: Archive(.*)$/&\
+mutate "archive 步驟拿到機密" 's/^      - name: Archive.*$/&\
         env:\
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}/'
 

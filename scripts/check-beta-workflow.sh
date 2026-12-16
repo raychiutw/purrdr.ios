@@ -5,7 +5,6 @@ set -eu
 cd "$(dirname "$0")/.."
 file="${1:-.github/workflows/testflight-beta.yml}"
 fail=0
-. scripts/workflow-guards.sh
 need() { # 說明 pattern
   if ! grep -qE -- "$2" "$file"; then echo "$file 缺少:$1" >&2; fail=1; fi
 }
@@ -32,7 +31,7 @@ need "archive 後核對 CFBundleIdentifier 是 Beta id" 'archive 的 CFBundleIde
 need "archive 後核對 URL scheme 是 purrdr-beta" 'CFBundleURLTypes:0:CFBundleURLSchemes:0'
 need "擴充 bundle id 核對" 'Beta App 的擴充必須是'
 need "entitlements 的 App Group 變數先展開再簽" 'sed "s/\\\$\(PURRDR_APP_GROUP\)/\$beta_app_group/g"'
-need "App Group 檢查用 Beta 值" '\$app_group" != "\$beta_app_group"'
+need "App Group 檢查用 Beta 值" '!= "\$beta_app_group \$beta_app_group \$beta_app_group"'
 forbid "正式 App Group 值" 'group\.com\.raychiu\.purrdr[^.]'
 forbid "把正式 bundle id 當 TestFlight 目標" '--bundle-id com\.raychiu\.purrdr( |$)'
 need "TestFlight 等待指向 Beta bundle id" '--bundle-id "\$beta_bundle_id"'
@@ -63,16 +62,12 @@ need "重跑時取回先前的 archive" 'actions/download-artifact@'
 need "有沿用 archive 時略過編譯" "steps\\.reuse\\.outputs\\.reused != 'true'"
 need "保存 archive 供重跑" 'PurrdrBeta-archive-\$\{\{ github\.run_id \}\}'
 
-# 發版守門四條不變式(#1391,函式在 scripts/workflow-guards.sh)。
-# 容錯允許清單(每項附理由):
-#   步驟「取回先前的 archive」「保存 archive」「上傳 archive」:重跑沿用 archive 只是省編譯時間,
-#   失敗就當作沒有、照常重新 archive,不影響 build 與上傳結果。
-#   `|| true` 在 PlistBuddy 讀 entitlements 與 codesign 匯出 entitlements 的那幾行:讀不到得到空字串,
-#   後面緊接著逐項比對期望值,空值一律失敗,所以不是吞錯。
-TOLERATED_STEPS='取回先前的 archive|保存 archive|上傳 archive'
-TOLERATED_LINES="PlistBuddy -c 'Print :|codesign -d --entitlements"
-guard_pins_commit "$file" || fail=1
-guard_no_error_tolerance "$file" || fail=1
-guard_secrets_step_scoped "$file" || fail=1
-guard_concurrency "$file" testflight-beta || fail=1
+# 發版守門四條不變式(#1391):鎖 commit、不容錯、機密只在步驟 env、concurrency 分開。
+# 以 YAML 語法樹判斷(scripts/workflow-guards.rb,不靠縮排或 pattern 黑名單)。
+# 容錯允許清單(每行附理由):scripts/workflow-tolerated/beta.tsv(`|| true` 只在讀 entitlements 的行)。
+# continue-on-error 只放行這三個步驟(完整名稱):重跑沿用 archive 只是省編譯時間,失敗就當作沒有、照常重新 archive。
+if ! ruby scripts/workflow-guards.rb "$file" --group testflight-beta --tolerated scripts/workflow-tolerated/beta.tsv \
+  --tolerate-step "取回先前的 archive(重跑時)" --tolerate-step "保存 archive(重跑時可略過編譯)" --tolerate-step "上傳 archive"; then
+  fail=1
+fi
 exit "$fail"
