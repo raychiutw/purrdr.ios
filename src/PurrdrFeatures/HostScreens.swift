@@ -82,10 +82,9 @@ public struct HostScreens {
     ) -> HostEditorModel {
         let hosts = hosts
         let editor = HostEditorModel(
-            store: hosts.store, editing: editing, credentials: hosts.credentials, hostService: hosts.hostService, connectionCredentials: hosts.connectionCredentials,
+            store: hosts.store, editing: editing, dependencies: hosts.connection,
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
-            renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget,
-            makeChannel: hosts.makeChannel)
+            renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget)
         if editing == nil, let method { editor.connectionMethod = method }
         if case .add? = connectionTarget, let editing {
             editor.offersRelayWhenAdding = RelayConnectionOffer.canOfferWhenAdding(editing, hasRelayServices: hosts.relayServices != nil)
@@ -97,8 +96,7 @@ public struct HostScreens {
     /// 所有新增入口(歡迎頁、主機清單「＋」、「⋯」選單)開的新增主機引導(#341)。
     public func makeAddHostGuide() -> AddHostGuideModel {
         let guide = AddHostGuideModel(
-            store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, connectionCredentials: hosts.connectionCredentials, isSignedIn: hosts.guideSignedInCheck,
-            makeChannel: hosts.makeChannel)
+            store: hosts.store, dependencies: hosts.connection, isSignedIn: hosts.guideSignedInCheck)
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
@@ -188,8 +186,7 @@ public struct HostScreens {
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
     public func makeImportGuide(_ url: URL) throws -> AddHostGuideModel {
         let guide = try AddHostGuideModel(
-            store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, connectionCredentials: hosts.connectionCredentials, isSignedIn: hosts.guideSignedInCheck,
-            makeChannel: hosts.makeChannel, shortcut: .importLink(url))
+            store: hosts.store, dependencies: hosts.connection, isSignedIn: hosts.guideSignedInCheck, shortcut: .importLink(url))
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
@@ -205,8 +202,7 @@ public struct HostScreens {
     /// 同步來、這支裝置還沒配對的 HTTPS 主機:直接到配對步驟(#344)。
     public func makePairingGuide(for host: HostConfiguration) throws -> AddHostGuideModel {
         let guide = try AddHostGuideModel(
-            store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, connectionCredentials: hosts.connectionCredentials, isSignedIn: hosts.guideSignedInCheck,
-            makeChannel: hosts.makeChannel, shortcut: .needsPairing(host))
+            store: hosts.store, dependencies: hosts.connection, isSignedIn: hosts.guideSignedInCheck, shortcut: .needsPairing(host))
         guide.attachTraffic(hosts.trafficProvider)
         return guide
     }
@@ -217,12 +213,10 @@ public struct HostScreens {
         let saveIcon: @MainActor (HostIcon, UUID) -> Void = { [weak hosts] in hosts?.setIcon($0, for: $1) }
         if HostServicePairingLink.isPairingLink(url) {
             return HostEditorModel(
-                store: hosts.store, pairing: try HostServicePairingLink(url: url), credentials: hosts.credentials,
-                hostService: hosts.hostService, connectionCredentials: hosts.connectionCredentials, saveIcon: saveIcon,
-                makeChannel: hosts.makeChannel)
+                store: hosts.store, pairing: try HostServicePairingLink(url: url), dependencies: hosts.connection, saveIcon: saveIcon)
         }
         return HostEditorModel(
-            store: hosts.store, importing: try HostShareLink.decode(url), credentials: hosts.credentials, hostService: hosts.hostService, connectionCredentials: hosts.connectionCredentials,
-            saveIcon: saveIcon, makeChannel: hosts.makeChannel)
+            store: hosts.store, importing: try HostShareLink.decode(url), dependencies: hosts.connection,
+            saveIcon: saveIcon)
     }
 }

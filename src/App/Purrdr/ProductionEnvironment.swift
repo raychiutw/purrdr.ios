@@ -104,7 +104,7 @@ enum ProductionEnvironment {
                 let diagnostics = DiagnosticLog.system(category: "hosts")
                 // 連線方式的憑證模組:全 app 唯一一個(#1383、ADR-0036),建立後交給 HostsModel 與各畫面 model;
                 // 撤銷連線不過撥號閘門,所以先用沒有閘門的存取建,再換上它的閘門。
-                let wiring = ConnectionCredentials.assemble(
+                let connection = ConnectionCredentials.assemble(
                     environment: RevocationEnvironment(
                         makeChannel: makeChannel, credentials: credentials, hostService: baseHostService, pushService: push,
                         trafficMeter: { trafficMeter }, diagnostics: diagnostics))
@@ -131,21 +131,18 @@ enum ProductionEnvironment {
                         channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
                         hostService: DemoHostServiceTransport(host: demo)),
                     connectivity: HostsConnectivity(
-                        credentials: credentials,
-                        // 裝置名稱只帶裝置種類(同公鑰註解),顯示在主機的裝置列表。
-                        hostService: wiring.hostService,
+                        connection: connection,
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
                         hostServiceUpdates: HostServiceUpdates(
                             releases: GitHubHostServiceReleases(), appEnvironment: BackendConfiguration.backend.environment,
                             store: UserDefaultsHostServiceUpdateStore(),
                             upgradePrompts: HostServiceUpgradePrompts(store: UserDefaultsHostServiceUpgradePromptStore())),
-                        tailscaleCheck: tailscaleCheck,
-                        makeChannel: makeChannel),
+                        tailscaleCheck: tailscaleCheck),
                     services: HostsServices(
                         push: push, attachmentStore: FileAttachmentStore.app(),
                         // 模型目錄的公開來源(#385)。
                         publicModelCatalog: URLSessionPublicModelCatalog(),
-                        diagnostics: diagnostics, sleep: Sleeping.task, credentials: wiring.credentials))
+                        diagnostics: diagnostics, sleep: Sleeping.task))
             },
             // 正式啟動一律在非 Demo 模式(#741):避免把範例當真資料。
             startsInDemoMode: false,

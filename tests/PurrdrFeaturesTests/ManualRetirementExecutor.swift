@@ -37,19 +37,41 @@ final class ManualRetirementExecutor: RetirementExecuting {
 
     /// 現在等著撥號的數量(模組在每次變動時通知)。
     private(set) var waitingDialCount = 0
-    private var waitCountObservers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private var endedDials = 0
+    private var observers: [CheckedContinuation<Void, Never>] = []
 
     func noteWaitingDials(_ count: Int) {
         waitingDialCount = count
-        let ready = waitCountObservers.filter { $0.count == count }
-        waitCountObservers.removeAll { $0.count == count }
-        for observer in ready { observer.continuation.resume() }
+        wakeObservers()
     }
 
-    /// 等到「等著撥號的數量」變成 `count`(以續體等待,不輪詢、不睡)。
-    func waitUntilDialWaiting(_ count: Int) async {
-        if waitingDialCount == count { return }
-        await withCheckedContinuation { waitCountObservers.append((count, $0)) }
+    /// 在這個執行器上開一個撥號(`permit`),結束時(通過、丟錯或取消)會通知等待者——
+    /// 所以「被擋的撥號」被改成丟錯時,`waitUntilDialWaiting` 立刻回 false,測試立刻失敗、不會卡到逾時。
+    @discardableResult
+    func dial(_ permit: @escaping @MainActor () async throws -> Void) -> Task<Void, any Error> {
+        Task {
+            defer {
+                endedDials += 1
+                wakeObservers()
+            }
+            try await permit()
+        }
+    }
+
+    /// 等到「等著撥號的數量」變成 `count`(以續體等待,不輪詢、不睡),回 true;
+    /// 撥號在那之前就結束了(沒有被擋住)回 false。
+    func waitUntilDialWaiting(_ count: Int) async -> Bool {
+        while true {
+            if waitingDialCount == count { return true }
+            if endedDials > 0 { return false }
+            await withCheckedContinuation { observers.append($0) }
+        }
+    }
+
+    private func wakeObservers() {
+        let ready = observers
+        observers = []
+        for observer in ready { observer.resume() }
     }
 
     func succeed(_ id: Int) { complete(id, .succeeded) }

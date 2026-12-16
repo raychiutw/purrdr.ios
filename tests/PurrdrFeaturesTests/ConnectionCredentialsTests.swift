@@ -190,9 +190,9 @@ struct ConnectionCredentialsTests {
     func gateWaitsUntilTheLeaseIsReleased() async throws {
         let credentials = makeCredentials()
         credentials.retire(.discarded(token: "old", slot: relaySlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
-        let dial = Task { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
+        let dial = executor.dial { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
 
-        await executor.waitUntilDialWaiting(1)
+        #expect(await executor.waitUntilDialWaiting(1))
         executor.succeed(0)
 
         try await dial.value
@@ -203,8 +203,8 @@ struct ConnectionCredentialsTests {
     func gateProceedsAfterDeadline() async throws {
         let credentials = makeCredentials()
         credentials.retire(.discarded(token: "old", slot: relaySlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
-        let dial = Task { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
-        await executor.waitUntilDialWaiting(1)
+        let dial = executor.dial { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
+        #expect(await executor.waitUntilDialWaiting(1))
         executor.fireDeadline(0)
         try await dial.value
     }
@@ -222,11 +222,11 @@ struct ConnectionCredentialsTests {
     func cancelledDialLeavesTheQueue() async {
         let credentials = makeCredentials()
         credentials.retire(.discarded(token: "old", slot: relaySlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
-        let dial = Task { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
-        await executor.waitUntilDialWaiting(1)
+        let dial = executor.dial { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
+        #expect(await executor.waitUntilDialWaiting(1))
 
         dial.cancel()
-        await executor.waitUntilDialWaiting(0)
+        #expect(await executor.waitUntilDialWaiting(0))
 
         let result = await dial.result
         #expect(throws: CancellationError.self) { try result.get() }
@@ -237,8 +237,8 @@ struct ConnectionCredentialsTests {
         let credentials = makeCredentials()
         credentials.retire(.discarded(token: "a", slot: relaySlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
         credentials.retire(.discarded(token: "b", slot: sshSlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
-        let dial = Task { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
-        await executor.waitUntilDialWaiting(1)
+        let dial = executor.dial { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
+        #expect(await executor.waitUntilDialWaiting(1))
 
         executor.succeed(0)
         #expect(executor.waitingDialCount == 1)

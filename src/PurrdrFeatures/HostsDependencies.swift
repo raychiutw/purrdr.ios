@@ -90,22 +90,15 @@ public struct HostsDemo {
 
 /// 連線:通道工廠、憑證、HTTPS 主機服務與更新提示、Tailscale check 提示。
 public struct HostsConnectivity {
-    public var credentials: HostCredentials
-    public var hostService: HostServiceAccess
+    /// 憑證模組、已接閘門的主機服務存取、SSH 憑證與通道工廠(只有 `ConnectionCredentials.assemble` 交得出來)。
+    public var connection: HostConnectionDependencies
     public var hostServiceUpdates: HostServiceUpdates
     public var tailscaleCheck: TailscaleCheckModel
-    public var makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
 
-    public init(
-        credentials: HostCredentials, hostService: HostServiceAccess, hostServiceUpdates: HostServiceUpdates,
-        tailscaleCheck: TailscaleCheckModel,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
-    ) {
-        self.credentials = credentials
-        self.hostService = hostService
+    public init(connection: HostConnectionDependencies, hostServiceUpdates: HostServiceUpdates, tailscaleCheck: TailscaleCheckModel) {
+        self.connection = connection
         self.hostServiceUpdates = hostServiceUpdates
         self.tailscaleCheck = tailscaleCheck
-        self.makeChannel = makeChannel
     }
 }
 
@@ -117,15 +110,11 @@ public struct HostsServices {
     public var publicModelCatalog: (any PublicModelCatalogFetching)?
     public var diagnostics: DiagnosticLog
     public var sleep: Sleep
-    /// 連線方式的憑證模組(#1383、ADR-0036):composition root 建立的**唯一**實例,`HostsModel` 與畫面 model 都用它。
-    /// `HostsConnectivity.hostService` 要是已換上它的撥號閘門的那份(`ConnectionCredentials.assemble`)。
-    public var credentials: ConnectionCredentials
 
     public init(
         push: PushService?, attachmentStore: any AttachmentStore, publicModelCatalog: (any PublicModelCatalogFetching)?,
-        diagnostics: DiagnosticLog, sleep: @escaping Sleep, credentials: ConnectionCredentials
+        diagnostics: DiagnosticLog, sleep: @escaping Sleep
     ) {
-        self.credentials = credentials
         self.push = push
         self.attachmentStore = attachmentStore
         self.publicModelCatalog = publicModelCatalog
@@ -162,14 +151,13 @@ extension HostsModel {
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
             currentHost: stores.currentHost, chatSort: stores.chatSort, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,
-            credentials: connectivity.credentials, hostService: connectivity.hostService,
+            connection: connectivity.connection,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
             offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent,
             fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep,
-            connectionCredentials: services.credentials,
-            makeChannel: connectivity.makeChannel)
+            )
     }
 }

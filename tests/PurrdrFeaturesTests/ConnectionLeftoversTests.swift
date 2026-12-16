@@ -33,10 +33,10 @@ struct ConnectionLeftoversTests {
         if https {
             flow = await reviews.httpsFlow(existing: host, target: target, connectionCredentials: credentials)
         } else {
-            flow = HostConnectionFlow(
-                store: reviews.store, existing: host, credentials: HostCredentials(secrets: reviews.secrets),
-                hostService: HostServiceAccess.ungated(tokens: reviews.tokens), connectionCredentials: credentials, target: target,
-                makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
+            let dependencies = HostConnectionDependencies(
+                credentials: credentials, hostService: HostServiceAccess.ungated(tokens: reviews.tokens),
+                hostCredentials: HostCredentials(secrets: reviews.secrets), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
+            flow = HostConnectionFlow(store: reviews.store, existing: host, dependencies: dependencies, target: target)
         }
         return flow
     }

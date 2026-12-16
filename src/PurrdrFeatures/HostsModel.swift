@@ -239,6 +239,8 @@ public final class HostsModel {
     /// 連線方式的憑證生命週期(#1383):換新、退役舊權杖、撥號許可。撤銷的規則只在這裡與 `TokenRetirementEngine`。
     /// composition root 建立的**唯一**實例,以 initializer 傳進來、之後不換;測試要換 adapter 或執行器,在建構時給。
     @ObservationIgnored let connectionCredentials: ConnectionCredentials
+    /// 畫面 model 共用的連線依賴(`HostScreens` 取它轉交,不再逐項傳)。
+    @ObservationIgnored let connection: HostConnectionDependencies
     /// 自動備援引擎(#1271):每台開了自動備援的主機一份,只在記憶體(不存檔、不同步)。
     @ObservationIgnored private var failovers: [UUID: HostFailover] = [:]
     /// 使用者手動指定「目前使用」後,下一次建立引擎從那組開始(不是優先序第一組)。
@@ -274,8 +276,8 @@ public final class HostsModel {
         usageDisplay: UsageDisplaySetting = UsageDisplaySetting(),
         hostPicker hostPickerStore: any HostPickerStore = InMemoryHostPickerStore(),
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(),
-        hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess,
+        hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(),
+        connection: HostConnectionDependencies,
         hostServiceUpdates: HostServiceUpdates = HostServiceUpdates(store: InMemoryHostServiceUpdateStore()),
         push pushService: PushService? = nil, tailscaleCheck: TailscaleCheckModel? = nil,
         attachmentStore: any AttachmentStore = FileAttachmentStore.app(),
@@ -288,11 +290,13 @@ public final class HostsModel {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
-        connectionCredentials: ConnectionCredentials,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         // 憑證模組由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門);這裡沒有預設值、不自建、不換實例(ADR-0036)。
-        self.connectionCredentials = connectionCredentials
+        self.connection = connection
+        self.connectionCredentials = connection.credentials
+        let credentials = connection.hostCredentials
+        let hostService = connection.hostService
+        let makeChannel = connection.makeChannel
         self.deviceApprovalModelOverride = deviceApprovalModels
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep

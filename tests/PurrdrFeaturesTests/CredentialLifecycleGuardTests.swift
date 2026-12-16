@@ -59,12 +59,21 @@ struct CredentialLifecycleGuardTests {
         // 兩個環境各建立一次、不多不少。
         #expect(try SourceScan.file("ProductionEnvironment.swift", in: .app).matches("ConnectionCredentials . assemble (").count == 1)
         #expect(try SourceScan.file("UITestingEnvironment.swift", in: .app).matches("ConnectionCredentials . assemble (").count == 1)
-        // 交給 HostsModel 的主機服務存取必須是換上模組閘門的那份(`wiring.hostService`),不是沒有閘門的基底。
+        // 交給 HostsModel 的依賴只能是 `assemble` 交出的 `HostConnectionDependencies`(init 是 package,App 建不出來);
+        // 環境檔沒有自己建存取或依賴,只把它放進 HostsConnectivity。
         for name in ["ProductionEnvironment.swift", "UITestingEnvironment.swift"] {
             let env = try SourceScan.file(name, in: .app)
-            #expect(env.contains("hostService : wiring . hostService"), "\(name)")
-            #expect(env.contains("credentials : wiring . credentials"), "\(name)")
+            #expect(env.contains("connection : connection"), "\(name)")
         }
+        // 編譯期:會帶閘門的建構式與換閘門的函式對 App module 不可見(package),不可被改回 public。
+        let access = try SourceScan.file("HostServiceAccess.swift")
+        #expect(access.contains("package init ( tokens :"))
+        #expect(!access.contains("public init ( tokens :"))
+        #expect(!access.contains("public func gated"))
+        #expect(!access.contains("public struct OpenDialGate"))
+        let appHits = SourceScan.find(
+            ["HostServiceAccess (", "HostConnectionDependencies (", "OpenDialGate", ". gated (", "DeviceTokenSource"], in: SourceScan.files(.app))
+        #expect(appHits.isEmpty, "App module 不可自己組有閘門(或沒有閘門)的存取:\n\(SourceScan.report(appHits))")
         // 流程持有的是建構時給的那一個,不能換。
         let flow = try SourceScan.file("HostConnectionFlow.swift")
         #expect(flow.contains("let lifecycle : ConnectionCredentials"))
@@ -78,9 +87,19 @@ struct CredentialLifecycleGuardTests {
             [
                 "connectionCredentials : ConnectionCredentials ?", "ConnectionCredentials ? =", "credentials : ConnectionCredentials ?",
                 "gate : any DialGating =", "= OpenDialGate (", "ConnectionCredentials . standalone", "standalone (",
-                "credentialAdapters :", "retirementExecutor :", "retirementPolicy :",
+                "credentialAdapters :", "retirementExecutor :", "retirementPolicy :", "connectionCredentials : ConnectionCredentials ,",
             ], in: files)
         #expect(files.count > 50)
         #expect(hits.isEmpty, "\n\(SourceScan.report(hits))")
+    }
+
+    @Test("三個畫面 model 只收 HostConnectionDependencies 一個值,不逐項收 credentials／hostService／makeChannel")
+    func screenModelsTakeOneDependencyValue() throws {
+        for name in ["HostConnectionFlow.swift", "HostEditorModel.swift", "AddHostGuideModel.swift"] {
+            let file = try SourceScan.file(name)
+            #expect(file.contains("dependencies : HostConnectionDependencies"), "\(name)")
+            #expect(!file.contains("hostService : HostServiceAccess ,"), "\(name)")
+            #expect(!file.contains("makeChannel : @escaping"), "\(name)")
+        }
     }
 }

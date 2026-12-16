@@ -156,7 +156,7 @@ enum UITestingEnvironment {
             // `-uiTestingRelayMode`:中繼配對與啟用走假的,不連網路(#1098)。
             relayFakes: configuration.enablesRelayMode)
         let diagnostics = DiagnosticLog.system(category: "hosts")
-        let wiring = ConnectionCredentials.assemble(
+        let connection = ConnectionCredentials.assemble(
             environment: RevocationEnvironment(
                 makeChannel: makeChannel, credentials: credentials, hostService: baseHostService, pushService: push,
                 trafficMeter: { trafficMeter }, diagnostics: diagnostics))
@@ -181,21 +181,17 @@ enum UITestingEnvironment {
                 companions: configuration.showsDemoCompanions ? DemoCompanions.make(demo) : [], reset: { await demo.resetSession() },
                 hostService: DemoHostServiceTransport(host: demo)),
             connectivity: HostsConnectivity(
-                credentials: credentials,
-                // HTTPS 主機:配對不連網路,連線是 Demo 主機。`-demoOutdatedHostService`:主機服務是舊版(更新提示,#198)。
-                hostService: wiring.hostService,
+                connection: connection,
                 // 最新的主機服務版本固定,不連 GitHub(#362)。
                 hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases.uiTesting, store: InMemoryHostServiceUpdateStore()),
-                tailscaleCheck: tailscaleCheck,
-                // `-seedUnreachableHost` 的主機一律連不上(多主機情境:一台連不上不影響其他台)。
-                makeChannel: makeChannel),
+                tailscaleCheck: tailscaleCheck),
             services: HostsServices(
                 push: push,
                 // UI 測試的圖片副本放暫存資料夾,不留在 app 的資料裡。
                 attachmentStore: FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "Attachments")),
                 // 模型目錄:UI 測試不給,不連網路。
                 publicModelCatalog: nil,
-                diagnostics: diagnostics, sleep: Sleeping.task, credentials: wiring.credentials))
+                diagnostics: diagnostics, sleep: Sleeping.task))
     }
 
     // MARK: 會員

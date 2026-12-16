@@ -541,11 +541,13 @@ extension ConnectionCredentials {
     @MainActor
     public static func assemble(
         environment: RevocationEnvironment, sleep: @escaping Sleep = Sleeping.task
-    ) -> CredentialWiring {
+    ) -> HostConnectionDependencies {
         let credentials = ConnectionCredentials(
             store: environment.hostService.tokens, adapters: .standard(environment: environment), executor: TaskRetirementExecutor(sleep: sleep),
             policy: .standard)
-        return CredentialWiring(credentials: credentials, hostService: environment.hostService.gated(by: credentials))
+        return HostConnectionDependencies(
+            credentials: credentials, hostService: environment.hostService.gated(by: credentials),
+            hostCredentials: environment.credentials, makeChannel: environment.makeChannel)
     }
 
     /// 測試用:指定 adapter 與執行器(測試在建構時給,不換實例)。

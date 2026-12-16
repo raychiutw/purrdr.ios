@@ -10,12 +10,6 @@ import PurrdrSSH
 /// 測試經這裡的 helper 依 `ConnectionCredentials.assemble(store:adapters:executor:policy:)` 建好模組再傳入,不在 src/ 留任何退路。
 @MainActor
 enum TestCredentialModule {
-    struct Wired {
-        let credentials: ConnectionCredentials
-        /// 已換上這個模組撥號閘門的主機服務存取。
-        let hostService: HostServiceAccess
-    }
-
     /// 撤銷用的依賴與 `HostsModel` 內的一致(同一份 `RevocationEnvironment`,不回呼畫面 model;流量計沒有)。
     static func wire(
         hostService: HostServiceAccess,
@@ -24,14 +18,15 @@ enum TestCredentialModule {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         adapters: CredentialAdapters? = nil, executor: (any RetirementExecuting)? = nil, policy: RetirementPolicy = .standard,
         sleep: @escaping Sleep = Sleeping.task
-    ) -> Wired {
+    ) -> HostConnectionDependencies {
         let environment = RevocationEnvironment(
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
             trafficMeter: { nil }, diagnostics: diagnostics)
         let module = ConnectionCredentials.assemble(
             store: hostService.tokens, adapters: adapters ?? .standard(environment: environment),
             executor: executor ?? TaskRetirementExecutor(sleep: sleep), policy: policy)
-        return Wired(credentials: module, hostService: hostService.gated(by: module))
+        return HostConnectionDependencies(
+            credentials: module, hostService: hostService.gated(by: module), hostCredentials: credentials, makeChannel: makeChannel)
     }
 }
 
@@ -112,8 +107,7 @@ extension HostsModel {
             hostPicker: hostPickerStore,
             demoConsent: demoConsent,
             hostConsent: hostConsent,
-            credentials: credentials,
-            hostService: wired.hostService,
+            connection: wired,
             hostServiceUpdates: hostServiceUpdates,
             push: pushService,
             tailscaleCheck: tailscaleCheck,
@@ -127,9 +121,7 @@ extension HostsModel {
             diagnostics: diagnostics,
             publicModelCatalog: publicModelCatalog,
             sleep: sleep,
-            deviceApprovalModels: deviceApprovalModels,
-            connectionCredentials: wired.credentials,
-            makeChannel: makeChannel)
+            deviceApprovalModels: deviceApprovalModels)
     }
 }
 
@@ -141,9 +133,7 @@ extension HostConnectionFlow {
         sleep: @escaping Sleep = Sleeping.task
     ) {
         let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials, sleep: sleep)
-        self.init(
-            store: store, existing: existing, credentials: credentials, hostService: hostService,
-            connectionCredentials: wired.credentials, target: target, makeChannel: makeChannel, sleep: sleep)
+        self.init(store: store, existing: existing, dependencies: wired, target: target, sleep: sleep)
     }
 }
 
@@ -158,9 +148,8 @@ extension HostEditorModel {
     ) {
         let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
         self.init(
-            store: store, editing: editing, credentials: credentials, hostService: hostService,
-            connectionCredentials: wired.credentials, icon: icon, saveIcon: saveIcon, renameHost: renameHost,
-            connectionTarget: connectionTarget, makeChannel: makeChannel)
+            store: store, editing: editing, dependencies: wired, icon: icon, saveIcon: saveIcon, renameHost: renameHost,
+            connectionTarget: connectionTarget)
     }
 
     convenience init(
@@ -170,9 +159,7 @@ extension HostEditorModel {
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
-        self.init(
-            store: store, importing: shared, credentials: credentials, hostService: hostService,
-            connectionCredentials: wired.credentials, saveIcon: saveIcon, makeChannel: makeChannel)
+        self.init(store: store, importing: shared, dependencies: wired, saveIcon: saveIcon)
     }
 
     convenience init(
@@ -182,9 +169,7 @@ extension HostEditorModel {
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
-        self.init(
-            store: store, pairing: link, credentials: credentials, hostService: hostService,
-            connectionCredentials: wired.credentials, saveIcon: saveIcon, makeChannel: makeChannel)
+        self.init(store: store, pairing: link, dependencies: wired, saveIcon: saveIcon)
     }
 }
 
@@ -195,9 +180,7 @@ extension AddHostGuideModel {
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
-        self.init(
-            store: store, credentials: credentials, hostService: hostService, connectionCredentials: wired.credentials,
-            existing: existing, isSignedIn: isSignedIn, makeChannel: makeChannel)
+        self.init(store: store, dependencies: wired, existing: existing, isSignedIn: isSignedIn)
     }
 
     convenience init(
@@ -207,8 +190,6 @@ extension AddHostGuideModel {
         shortcut: Shortcut, addressPolicy: HostServiceAddress.Policy = .current
     ) throws {
         let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
-        try self.init(
-            store: store, credentials: credentials, hostService: hostService, connectionCredentials: wired.credentials,
-            isSignedIn: isSignedIn, makeChannel: makeChannel, shortcut: shortcut, addressPolicy: addressPolicy)
+        try self.init(store: store, dependencies: wired, isSignedIn: isSignedIn, shortcut: shortcut, addressPolicy: addressPolicy)
     }
 }

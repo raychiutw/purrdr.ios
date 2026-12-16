@@ -29,8 +29,22 @@ public struct RevocationEnvironment {
     }
 }
 
-/// composition root 的組裝結果:唯一一個憑證模組,與換上它的撥號閘門的主機服務存取。
-public struct CredentialWiring {
+/// 三個畫面 model(連線流程、編輯器、新增引導)與 `HostsModel` 共用的連線依賴(#1383、ADR-0036):憑證模組、已換上它撥號閘門的
+/// 主機服務存取、SSH 的憑證與通道工廠。**只有 `ConnectionCredentials.assemble` 建得出來**(`init` 是 package,App module 看不到),
+/// 所以 App 只能成對拿到「模組＋已接閘門的存取」;`HostScreens` 從 `HostsModel` 取它轉交畫面 model。
+public struct HostConnectionDependencies {
     public let credentials: ConnectionCredentials
     public let hostService: HostServiceAccess
+    public let hostCredentials: HostCredentials
+    public let makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+
+    package init(
+        credentials: ConnectionCredentials, hostService: HostServiceAccess, hostCredentials: HostCredentials,
+        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+    ) {
+        self.credentials = credentials
+        self.hostService = hostService
+        self.hostCredentials = hostCredentials
+        self.makeChannel = makeChannel
+    }
 }

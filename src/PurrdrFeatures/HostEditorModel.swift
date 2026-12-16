@@ -273,13 +273,13 @@ public final class HostEditorModel {
     private var checked: (input: HostSecret, result: KeyCheck)?
 
     public init(
-        store: any HostStore, editing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess, connectionCredentials: ConnectionCredentials,
+        store: any HostStore, editing: HostConfiguration? = nil, dependencies: HostConnectionDependencies,
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
-        connectionTarget: HostConnectionTarget? = nil,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        connectionTarget: HostConnectionTarget? = nil
     ) {
+        let credentials = dependencies.hostCredentials
+        let hostService = dependencies.hostService
         self.store = store
         self.renameHost = renameHost
         self.connectionTarget = connectionTarget
@@ -292,9 +292,7 @@ public final class HostEditorModel {
         }
         existing = readable
         flow = HostConnectionFlow(
-            store: store, existing: editing, credentials: credentials, hostService: hostService,
-            connectionCredentials: connectionCredentials, target: connectionTarget,
-            makeChannel: makeChannel)
+            store: store, existing: editing, dependencies: dependencies, target: connectionTarget)
         self.icon = icon
         originalIcon = icon
         self.saveIcon = saveIcon
@@ -322,14 +320,11 @@ public final class HostEditorModel {
     /// 從主機分享連結匯入：新主機，欄位帶入分享內容。分享內容附的 host key 指紋視為已確認，
     /// 所以連線測試只接受那一把 key(主機出示別的 key 時一樣阻擋);仍要測試通過才能儲存。
     public convenience init(
-        store: any HostStore, importing shared: SharedHost, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess, connectionCredentials: ConnectionCredentials,
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        store: any HostStore, importing shared: SharedHost, dependencies: HostConnectionDependencies,
+        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in }
     ) {
         self.init(
-            store: store, editing: nil, credentials: credentials, hostService: hostService,
-            connectionCredentials: connectionCredentials, saveIcon: saveIcon, makeChannel: makeChannel)
+            store: store, editing: nil, dependencies: dependencies, saveIcon: saveIcon)
         name = shared.name
         chosenMethod = shared.connectionMethod
         if let hostService = shared.hostService {
@@ -346,14 +341,11 @@ public final class HostEditorModel {
 
     /// 從主機配對指令的 QR code(`purrdr://pair?…`)新增 HTTPS 主機：帶入位址與配對碼，名稱預設是主機名稱的第一段。
     public convenience init(
-        store: any HostStore, pairing link: HostServicePairingLink, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess, connectionCredentials: ConnectionCredentials,
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        store: any HostStore, pairing link: HostServicePairingLink, dependencies: HostConnectionDependencies,
+        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in }
     ) {
         self.init(
-            store: store, editing: nil, credentials: credentials, hostService: hostService,
-            connectionCredentials: connectionCredentials, saveIcon: saveIcon, makeChannel: makeChannel)
+            store: store, editing: nil, dependencies: dependencies, saveIcon: saveIcon)
         apply(link)
     }
 

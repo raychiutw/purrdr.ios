@@ -229,8 +229,8 @@ struct RelayPairingIntoExistingHostTests {
 
         // 立刻是新設定(與存檔一致);撤銷期間撥號等待。
         #expect(model.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
-        let dial = Task { try await model.connectionCredentials.gate.permit(ref) }
-        await executor.waitUntilDialWaiting(1)
+        let dial = executor.dial { try await model.connectionCredentials.gate.permit(ref) }
+        #expect(await executor.waitUntilDialWaiting(1))
 
         await executor.runAll()
         try await dial.value
@@ -274,8 +274,8 @@ struct RelayPairingIntoExistingHostTests {
         let ref = ConnectionRef(slot: relaySlot(afterFirst), method: .relay)
 
         try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
-        let dial = Task { try await model.connectionCredentials.gate.permit(ref) }
-        await executor.waitUntilDialWaiting(1)
+        let dial = executor.dial { try await model.connectionCredentials.gate.permit(ref) }
+        #expect(await executor.waitUntilDialWaiting(1))
         executor.fireDeadline(try #require(executor.runningIDs.first))
 
         try await dial.value

@@ -8,8 +8,8 @@ import Synchronization
 import PurrdrNotificationContent
 
 /// 沒有互斥的閘門:單元測試與沒有憑證模組的組合用(撥號一律放行)。
-public struct OpenDialGate: DialGating {
-    public init() {}
+package struct OpenDialGate: DialGating {
+    package init() {}
     public func permit(_ ref: ConnectionRef) async throws {}
 }
 
@@ -69,7 +69,8 @@ public struct HostServiceAccess {
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
 
-    public init(
+    /// `package`:App module 看不到會帶閘門的建構式,只能經 `.system`／`.uiTesting` 取沒有閘門的基底、再由 `ConnectionCredentials.assemble` 成對換上(#1383)。
+    package init(
         tokens: any DeviceTokenStore = InMemoryDeviceTokenStore(), pairing: HostServicePairing = HostServicePairing(),
         deviceName: String = "iPhone",
         makeConnection: @escaping @MainActor (HostServiceAddress, DeviceTokenSource) -> any HostConnection = { address, source in
@@ -97,7 +98,7 @@ public struct HostServiceAccess {
 
     /// 換上憑證模組的撥號閘門(composition root 先用沒有閘門的存取建好憑證模組——撤銷連線本來就不過閘門——再換上它)。
     @MainActor
-    public func gated(by credentials: ConnectionCredentials) -> HostServiceAccess {
+    package func gated(by credentials: ConnectionCredentials) -> HostServiceAccess {
         HostServiceAccess(
             tokens: tokens, pairing: pairing, deviceName: deviceName, makeConnection: makeConnection, makeBridgeConnection: makeBridgeConnection,
             makeRelayConnection: makeRelayConnection, relayPairingClient: relayPairingClient, relayRuntime: relayRuntime,

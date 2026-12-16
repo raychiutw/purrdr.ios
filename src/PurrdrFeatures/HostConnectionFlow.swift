@@ -164,12 +164,12 @@ package final class HostConnectionFlow {
     }
 
     package init(
-        store: any HostStore, existing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess, connectionCredentials: ConnectionCredentials,
-        target: HostConnectionTarget? = nil,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
-        sleep: @escaping Sleep = Sleeping.task
+        store: any HostStore, existing: HostConfiguration? = nil, dependencies: HostConnectionDependencies,
+        target: HostConnectionTarget? = nil, sleep: @escaping Sleep = Sleeping.task
     ) {
+        let credentials = dependencies.hostCredentials
+        let hostService = dependencies.hostService
+        let makeChannel = dependencies.makeChannel
         self.sleep = sleep
         self.store = store
         self.existing = existing
@@ -177,7 +177,7 @@ package final class HostConnectionFlow {
         self.credentials = credentials
         self.hostService = hostService
         self.makeChannel = makeChannel
-        lifecycle = connectionCredentials
+        lifecycle = dependencies.credentials
         hostID = existing?.id ?? UUID()
     }
 
