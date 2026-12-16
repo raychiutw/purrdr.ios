@@ -119,6 +119,7 @@ struct TextEditorView: View {
                     .primaryInlineButton()
                     .accessibilityIdentifier("files.editor.download")
             }
+            .emptyStateLabels()
             .accessibilityIdentifier("files.editor.downloadOnly")
         case .ready:
             VStack(spacing: 0) {

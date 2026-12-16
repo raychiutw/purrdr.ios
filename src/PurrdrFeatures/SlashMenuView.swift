@@ -60,6 +60,7 @@ struct SlashMenuView: View {
                         Label("This list may be incomplete. The host took too long to list every command.", systemImage: "exclamationmark.circle")
                             .font(.footnote)
                             .foregroundStyle(.secondaryText)
+                            .keepsIconColor()
                             .padding(12)
                             .accessibilityIdentifier("slash.incomplete")
                     }

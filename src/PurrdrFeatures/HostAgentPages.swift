@@ -141,16 +141,19 @@ struct HostAgentsContent: View {
             Label("Needs Setup", systemImage: "exclamationmark.circle")
                 .font(.footnote) // help:exempt 列的狀態,非說明
                 .foregroundStyle(.orange)
+                .keepsIconColor()
                 .accessibilityIdentifier("\(id).needsSetup")
         case .notDetected:
             Label("Not found", systemImage: "questionmark.circle")
                 .font(.footnote) // help:exempt 列的狀態,非說明
                 .foregroundStyle(.secondaryText)
+                .keepsIconColor()
                 .accessibilityIdentifier("\(id).notDetected")
         case .turnedOff:
             Label("Off", systemImage: "circle.slash")
                 .font(.footnote) // help:exempt 列的狀態,非說明
                 .foregroundStyle(.secondaryText)
+                .keepsIconColor()
                 .accessibilityIdentifier("\(id).off")
         case nil:
             if row.detection == .detected {

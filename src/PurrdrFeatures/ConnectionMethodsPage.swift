@@ -270,7 +270,7 @@ struct ConnectionRowLabel: View {
         HStack(spacing: 12) {
             Image(systemName: row.method.symbolName)
                 .frame(minWidth: 28)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(Color.brandSolid)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: row.method.title)
@@ -284,6 +284,7 @@ struct ConnectionRowLabel: View {
                 Label("In Use", systemImage: "checkmark")
                     .labelStyle(.titleAndIcon)
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
