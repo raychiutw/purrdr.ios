@@ -66,7 +66,7 @@ TestFlight beta build(`.github/workflows/testflight-beta.yml`,#36、#910、ADR-0
 
 **發版 workflow 的四條不變式**(#1391;beta 與正式 build 都適用):由 `scripts/workflow-guards.rb` 解析 YAML 語法樹判斷(不靠縮排或 pattern 黑名單),`check-beta-workflow.sh`、`check-production-workflow.sh` 呼叫;mutation 在 `scripts/tests/workflow-guard-mutations.sh`(含整份改 4 格縮排仍判斷正確、各種繞過寫法)。
 - 鎖 commit:checkout 的 `with` 不得有 `ref`／`repository`(block 或 flow 寫法都擋);run 內不得 `git checkout`／`switch`／`reset`。
-- 不容錯:任何 `continue-on-error`(任何值)與 run 內任何 `||`、`set +…`、`; true` 收尾一律禁止。例外只有:`--tolerate-step` 逐一列的完整步驟名稱(beta 重跑沿用 archive 的 3 步,值必須是 `true`),以及 `scripts/workflow-tolerated/*.tsv` 的整行允許清單(每行附理由、且只能有一個 `||`;目前只有讀 entitlements 的 `PlistBuddy`／`codesign` 行,後面逐項比對)。需要判斷失敗時寫 `if cmd; then …; else …; fi`,不用 `||` 或 `set +e`。
+- 不容錯:任何 `continue-on-error`(任何值)與 run 內任何 `||`、`set` 帶 `+` 開頭的選項或單獨的 `-`(解析參數)、`; true` 收尾一律禁止;檔內含多份 YAML 文件也失敗。例外只有:`--tolerate-step` 逐一列的完整步驟名稱(beta 重跑沿用 archive 的 3 步,值必須是 `true`),以及 `scripts/workflow-tolerated/*.tsv` 的整行允許清單(每行附理由、且只能有一個 `||`;目前只有讀 entitlements 的 `PlistBuddy`／`codesign` 行,後面逐項比對)。需要判斷失敗時寫 `if cmd; then …; else …; fi`,不用 `||` 或 `set +e`。
 - 機密:`secrets` 這個字(點號、bracket、run 內文、`with`、`if`、job／workflow 層都算)只能出現在步驟層 `env` 的值,值必須剛好是 `${{ secrets.NAME }}`,該步驟的 run 還要用到 `$NAME`。所以正式 build 的 archive 與「匯出並上傳」是兩個步驟,機密只給後者。
 - concurrency:beta 是 `testflight-beta`、正式是 `testflight-production`,`cancel-in-progress` 是布林 false,job 層不另設。兩者不共用 group,等待中的正式 build 才不會被 beta 取代。
 

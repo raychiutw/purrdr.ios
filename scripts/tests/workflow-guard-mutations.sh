@@ -56,6 +56,26 @@ workflow_guard_mutations() {
           set +e'
   mutate "set +eu" '$a\
           set +eu'
+  # set 的判斷是解析參數:任何 + 開頭的選項、或單獨的 `-` 都擋,不論前面還有什麼選項或接在什麼指令後面。
+  mutate "set -e +e" '$a\
+          set -e +e'
+  mutate "set -u +x" '$a\
+          set -u +x'
+  mutate "set - e(非常規寫法)" '$a\
+          set - e'
+  mutate "set +o errexit" '$a\
+          set +o errexit'
+  mutate "set +e 接在 then 後面" '$a\
+          if true; then set +e; fi'
+  mutate "set +e 接在 && 後面" '$a\
+          true && set +e'
+  # 多份 YAML 文件(--- 分隔):守門只會讀第一份,所以整檔判定失敗。
+  mutate "檔尾多一份 YAML 文件" '$a\
+---\
+name: extra'
+  mutate "檔頭前多一份 YAML 文件" '1i\
+name: extra\
+---'
   mutate "; true 收尾" 's/run: xcodebuild -version/run: xcodebuild -version; true/'
   mutate "允許清單的行再多一個 ||" '/PlistBuddy -c .Print :aps-environment./s/ || true)"/ || true) || true"/'
   mutate "允許清單的行換成別的容錯" '/PlistBuddy -c .Print :aps-environment./s/|| true/|| echo none/'

@@ -6,7 +6,8 @@
 #   1. 鎖 commit:checkout 步驟的 with 不論 block 或 flow 寫法都不得有 ref／repository;run 內不得 git checkout／switch／reset。
 #   2. 不容錯:任何層級的 continue-on-error(任何值)一律禁止,只有 --tolerate-step 逐一列出的步驟(完整名稱、值必須是 true)放行;
 #      run 內任何 `||` 一律禁止,只有 --tolerated 檔(每行「理由<TAB>完整那一行」)逐條放行,且該行只能有一個 `||`;
-#      run 內 `set +…`、以 `; true`／`&& :` 收尾也禁止。
+#      run 內 set 指令的參數若有 + 開頭的選項或單獨的 `-` 也禁止(解析參數,不看前面有什麼選項),以 `; true`／`&& :` 收尾也禁止;
+#      檔內含多份 YAML 文件直接失敗。
 #   3. 機密:`secrets` 這個字(點號、bracket、key、run 內文都算)只能出現在步驟層 env 的值,而且值必須剛好是 ${{ secrets.NAME }},
 #      該步驟的 run 還要真的用到 $NAME。
 #   4. concurrency:最上層 group 等於指定值、cancel-in-progress 是布林 false;job 層不得另設。
@@ -36,6 +37,14 @@ if tolerated_file
     tolerated[line.strip] = reason
   end
 end
+
+# 多份 YAML 文件(--- 分隔)時守門只會讀其中一份,其餘不受檢查,所以整檔判定失敗。
+begin
+  documents = Psych.parse_stream(File.read(path)).children.size
+rescue Psych::Exception => e
+  abort "#{path} 不是合法的 YAML:#{e.message}"
+end
+abort "#{path} 含 #{documents} 份 YAML 文件(只允許一份)" unless documents == 1
 
 begin
   doc = YAML.safe_load(File.read(path), aliases: false)
@@ -92,7 +101,13 @@ jobs.each do |jname, job|
       if n > 0 && !(n == 1 && tolerated.key?(s))
         err.("#{label} 的 run 不可以用 ||(不在允許清單,或同一行不只一個 ||):#{s}")
       end
-      err.("#{label} 的 run 不可以 set +…(關掉 errexit):#{s}") if s =~ /\bset\s+\+/
+      # set 指令:解析參數,任何 + 開頭的選項(set -e +e、set -u +x、set +o …)或單獨的 `-`(set - e)都擋
+      s.scan(/(?:\A|[;&|(]|\bthen\b|\bdo\b|\belse\b)\s*set\b([^;&|)]*)/) do |(args)|
+        toks = args.split
+        if toks.any? { |t| t.start_with?("+") || t == "-" }
+          err.("#{label} 的 run 不可以用 set 關掉選項(+ 開頭的參數或單獨的 -):#{s}")
+        end
+      end
       err.("#{label} 的 run 不可以用 ; true／&& : 收尾吞掉失敗:#{s}") if s =~ /(;|&&)\s*(true|:)\s*$/
     end
 
