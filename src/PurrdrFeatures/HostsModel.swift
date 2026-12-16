@@ -1297,34 +1297,13 @@ public final class HostsModel {
         return (model, { [weak self] in self?.enabledAgents(on: host) ?? [] })
     }
 
-    /// 改用中繼(#1331)讀 `relay.access` 的讀取器;沒有主機服務連線時 `nil`。
-    func relayAccessReader(for id: UUID) -> HostServiceRelayStatusReader? {
-        member(for: .host(id)).relayAccessReader()
-    }
-
-    /// 改用中繼(#1331):存下新的 app 金鑰、把目前連線的裝置權杖複製給中繼那一組(目的地已有權杖不蓋掉,所以不必重新核准),
-    /// 存主機後切過去。金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
-    func applyRelaySwitch(_ updated: HostConfiguration, connection: ConnectionID, appKey: String, previous: HostConfiguration) throws {
-        let access = hostService
-        let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
-        try access.relayAppKeys.setAppKey(appKey, for: updated.id)
-        var copiedToken = false
-        do {
-            copiedToken = try access.tokens.copyDeviceToken(
-                from: (previous.id, previous.currentConnectionID), to: (updated.id, connection))
-            try store.save(updated)
-        } catch {
-            if copiedToken { try? access.tokens.setDeviceToken(nil, for: updated.id, connection: connection) }
-            try? access.relayAppKeys.setAppKey(previousAppKey, for: updated.id)
-            throw error
-        }
-        didSave(updated, selectingHost: false)
-    }
-
-    /// 改用中繼、退回掃 QR 重新配對(#1331 熱修):配對得到的中繼連線併進**原本那台主機**當一組連線方式並切過去,不另存新主機。
+    /// 在既有主機新增、換服務或重新配對一組中繼連線(#1331、#1375):配對得到的中繼連線併進**原本那台主機**當一組連線方式,不另存新主機;
+    /// `selecting` 為真時切過去。不經 HTTPS／SSH 連線、不呼叫 `relay.access`、不複製其他連線的裝置權杖。
     /// 裝置權杖是這次配對新發的(新裝置),存在中繼那一組的鍵下;原本的連線與權杖不動。已有中繼那組就換掉它的位址(識別不變)。
     /// 金鑰、權杖、主機任何一步失敗都還原,不留半套;成功後走一般的存檔流程(關舊連線、主動探測)。
-    func applyRelayPairing(to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String) throws {
+    func applyRelayPairing(
+        to previous: HostConfiguration, address: RelayAddress, deviceToken: String, appKey: String, selecting: Bool = true
+    ) throws {
         let access = hostService
         // 引導進行中使用者可能改過這台主機:以目前存著的為準,不在才用開引導時那份。
         let current = hosts.first { $0.id == previous.id } ?? previous
@@ -1332,10 +1311,18 @@ public final class HostsModel {
         let updated: HostConfiguration
         if let existing = current.connections.first(where: { $0.connection.method == .relay }) {
             connectionID = existing.id
-            updated = current.replacingConnection(existing.id, with: .relay(address)).selectingConnection(existing.id)
+            // 重新配對(#1375)不改目前使用的連線。
+            let replaced = current.replacingConnection(existing.id, with: .relay(address))
+            updated = selecting ? replaced.selectingConnection(existing.id) : replaced
         } else {
             connectionID = ConnectionID(UUID())
-            updated = current.addingConnection(.relay(address), id: connectionID).selectingConnection(connectionID)
+            let added = current.addingConnection(.relay(address), id: connectionID)
+            updated = selecting ? added.selectingConnection(connectionID) : added
+        }
+        // 這組原本釘住的主機公鑰:掃到的不是同一台主機就拒絕(#1375;只比這組自己的,不比其他連線方式)。
+        let oldRelay = current.connections.first { $0.id == connectionID }?.connection.relay
+        if let oldRelay, oldRelay.hostPublicKey.lowercased() != address.hostPublicKey.lowercased() {
+            throw RelayHostSupportError.differentHost
         }
         let previousAppKey = try? access.relayAppKeys.appKey(for: updated.id)
         let previousToken = try? access.tokens.deviceToken(for: updated.id, connection: connectionID)
@@ -1348,7 +1335,95 @@ public final class HostsModel {
             try? access.relayAppKeys.setAppKey(previousAppKey, for: updated.id)
             throw error
         }
-        didSave(updated, selectingHost: false)
+        // 覆寫掉的舊裝置權杖:配對完成後經**新的**中繼連線(新位址、新 app 金鑰)以舊權杖送 `device.revoke_self`,不等待,
+        // 不然主機上孤兒裝置會累積(換服務後舊房間已不在,不能走舊連線)。裝置權杖由主機服務驗證,與房間、app 金鑰無關。
+        // 失敗或連不上就記進可能孤兒裝置(已配對裝置頁的提示)。不經 HTTPS／SSH。
+        // 舊版「改用中繼」(#1331)曾把其他連線的權杖複製過來:相同就不撤銷(會把那些連線一起登出),只換掉這組自己的。
+        let tokenIsShared = previousToken.map { old in
+            current.connections.contains { $0.id != connectionID && ((try? access.tokens.deviceToken(for: updated.id, connection: $0.id)) ?? nil) == old }
+        } ?? false
+        var revocation: Task<Bool, Never>?
+        if oldRelay != nil, let previousToken, !previousToken.isEmpty, !tokenIsShared {
+            revocation = startRelayTokenRevocation(host: updated.id, relay: address, token: previousToken, appKey: appKey)
+        }
+        // 先撤銷、後重連:撤銷連線與主連線用同一把 app 金鑰,同時連中繼會互相以 4000 取代。
+        // 所以立刻存檔並更新 `hosts`(其他存檔不會把舊位址寫回)、關掉這台主機現有的連線,並暫停重建;撤銷(有期限)結束後才建新的主連線。
+        // 只有被換掉的中繼那組正是在用的(目前使用,或備援下實際在用)才需要暫停;否則別的連線照常跑,不關、不重建。
+        let replacedIsInUse = current.currentConnectionID == connectionID || failovers[updated.id]?.engine.active == connectionID
+        if let revocation {
+            let id = updated.id
+            let bounded = boundedByDeadline(revocation)
+            if replacedIsInUse {
+                pausedConnectionHosts.insert(id)
+                didSave(updated, selectingHost: false)
+            } else {
+                replaceHost(updated)
+            }
+            Task {
+                if await bounded.value == false { possibleOrphanDevices.insert(id) }
+                if pausedConnectionHosts.remove(id) != nil { rebuildMembers() }
+            }
+        } else if oldRelay != nil, !replacedIsInUse {
+            replaceHost(updated)
+        } else {
+            didSave(updated, selectingHost: false)
+        }
+    }
+
+    /// 撤銷的期限(測試可注入時鐘):期限一到就放棄(算失敗)、取消撤銷連線並立刻返回,不等卡住的連線。
+    package var relayRetirementSleep: Sleep = Sleeping.task
+
+    private func boundedByDeadline(_ task: Task<Bool, Never>) -> Task<Bool, Never> {
+        let sleep = relayRetirementSleep
+        let deadline = Self.relayRetirementDeadline
+        return Task {
+            await DeadlineRace.run(deadline: deadline, sleep: sleep, work: { await task.value }, onTimeout: { task.cancel() })
+        }
+    }
+
+    /// 重新配對撤銷舊權杖期間(#1375):這台主機不連線也不建新連線(撤銷連線用的是同一把 app 金鑰)。
+    private var pausedConnectionHosts: Set<UUID> = []
+
+    package func isConnectionPaused(for id: UUID) -> Bool { pausedConnectionHosts.contains(id) }
+
+    /// 這台主機目前有沒有成員(連線與 model);測試用。
+    package func hasLiveConnection(for id: UUID) -> Bool { members[.host(id)] != nil }
+
+    private func startRelayTokenRevocation(host hostID: UUID, relay: RelayAddress, token: String, appKey: String) -> Task<Bool, Never>? {
+        relayTokenRetirer?(hostID, relay, token, appKey) ?? retireRelayToken(host: hostID, relay: relay, token: token, appKey: appKey)
+    }
+
+    /// 經指定的中繼連線不等待地撤銷一把不要的裝置權杖;失敗記進可能孤兒裝置。
+    func discardUnwantedRelayToken(host hostID: UUID, relay: RelayAddress, token: String, appKey: String) {
+        let task = relayTokenRetirer?(hostID, relay, token, appKey)
+            ?? retireRelayToken(host: hostID, relay: relay, token: token, appKey: appKey)
+        if let task { Task { if await task.value == false { possibleOrphanDevices.insert(hostID) } } }
+    }
+
+    /// 測試用:攔下「要撤銷的中繼權杖」(主機 id、經它連線的新中繼位址、要撤銷的權杖、新 app 金鑰);沒設定就用真的中繼連線。
+    package var relayTokenRetirer: (@MainActor (UUID, RelayAddress, String, String) -> Task<Bool, Never>?)?
+
+    /// 舊權杖的撤銷期限:卡住也不能一直佔著連線。
+    static let relayRetirementDeadline: Duration = .seconds(10)
+
+    /// 以給定的中繼位址與 app 金鑰(固定帶入,不讀 Keychain)、用要撤銷的那把權杖送 `device.revoke_self`。沒有中繼執行設定(UI 測試)時不做。
+    private func retireRelayToken(host: UUID, relay: RelayAddress, token: String, appKey: String) -> Task<Bool, Never>? {
+        guard var runtime = hostService.relayRuntime else { return nil }
+        let oldKeys = InMemoryRelayAppKeyStore()
+        guard (try? oldKeys.setAppKey(appKey, for: host)) != nil else { return nil }
+        runtime.appKeys = oldKeys
+        guard let connection = runtime.connectionFactory(appVersion: hostService.appVersion)(host, relay, { token }) as? HTTPSHostConnection
+        else { return nil }
+        // 期限由呼叫端的 `boundedByDeadline` 管:到了會取消這個 task,取消就關掉撤銷用的連線。
+        return Task {
+            let revoked = await withTaskCancellationHandler {
+                (try? await HostServiceDeviceRevokeSelf(connection: connection).revoke()) != nil
+            } onCancel: {
+                Task { await connection.disconnect() }
+            }
+            await connection.disconnect()
+            return revoked
+        }
     }
 
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
@@ -1604,7 +1679,7 @@ public final class HostsModel {
 
     /// 「已配對、不需重新確認」:能用這台主機的連線讀取狀態與用量的唯一判斷(#669)。
     private func canConnect(_ host: HostConfiguration) -> Bool {
-        state(for: host.id).isPaired && !host.needsReconfirmation
+        state(for: host.id).isPaired && !host.needsReconfirmation && !pausedConnectionHosts.contains(host.id)
     }
 
     private func sortedHosts() throws -> [HostConfiguration] {
@@ -1676,7 +1751,10 @@ public final class HostsModel {
         let wanted = listedHosts
         for host in hosts { _ = ensureState(for: host.id) }
         members = members.filter { wanted.contains($0.key) }
-        for host in wanted where members[host] == nil { members[host] = makeMember(host) }
+        for host in wanted where members[host] == nil {
+            if case .host(let id) = host, pausedConnectionHosts.contains(id) { continue }
+            members[host] = makeMember(host)
+        }
         let sources = wanted.compactMap { host in
             members[host].map { member in
                 MergedAgentListModel.Source(

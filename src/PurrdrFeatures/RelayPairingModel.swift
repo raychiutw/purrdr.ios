@@ -49,6 +49,20 @@ public final class RelayPairingModel {
     @ObservationIgnored private var hostNameOverride: String?
     /// 這次預期的房間 id(設定碼引導產生的):QR 不是它(別台主機)就中止、不送配對請求。
     @ObservationIgnored private var expectedRoomID: String?
+    /// 重新配對或換中繼服務(#1375):握手拿到的主機公鑰必須等於這組原本釘住的(小寫十六進位),否則是另一台主機。
+    @ObservationIgnored private var requiredHostPublicKey: String?
+    /// 核准後才發現不是同一台主機(備援):剛拿到、不會存下的裝置權杖要撤銷再丟棄。參數:這次的中繼位址、權杖、這次的 app 金鑰。
+    @ObservationIgnored public var unwantedTokenDiscarder: (@MainActor (RelayAddress, String, String) -> Void)?
+    /// 這次是更新既有那組中繼連線(重新配對、換中繼服務),不是新增:完成文字不同。
+    @ObservationIgnored public var updatesExistingConnection = false
+    /// 核准並存好之後的完成說明。
+    public var completionMessage: String {
+        let name = savedHost?.name ?? ""
+        return updatesExistingConnection
+            ? String(localized: "Updated the relay connection for \(name).") : String(localized: "\(name) was added.")
+    }
+    /// 存好之後交給畫面的主機;併進既有主機時換成既有那台(id 與名稱),不然畫面拿到的是暫時的新 UUID。
+    @ObservationIgnored public var savedHostResolver: (@MainActor (HostConfiguration) -> HostConfiguration)?
 
     public init(
         deviceName: String, pair: @escaping Pair, saveHost: @escaping SaveHost,
@@ -71,6 +85,11 @@ public final class RelayPairingModel {
     public func expect(roomID: String?, hostName: String?) {
         expectedRoomID = roomID
         hostNameOverride = hostName
+    }
+
+    /// 要求主機公鑰(十六進位,不分大小寫)相同:掃到別台主機的 QR 在核准前就中止。與 `expect` 分開,不被它覆蓋。
+    public func requireHostPublicKey(_ hex: String?) {
+        requiredHostPublicKey = hex?.lowercased()
     }
 
     // MARK: - 入口
@@ -123,6 +142,13 @@ public final class RelayPairingModel {
             phase = .problem(.wrongHost)
             return
         }
+        // 掃描當下就比對:QR 的主機指紋不是釘住公鑰的指紋,就是另一台主機,不連線、不送核准請求。
+        if let required = requiredHostPublicKey, let pinned = HostIdentityVerifier.bytes(hex: required),
+           RelayPairingInvitation.fingerprint(ofHostPublicKey: pinned) != relay.hostFingerprint.lowercased()
+        {
+            phase = .problem(.differentHost)
+            return
+        }
         savedHost = nil
         remainingSeconds = nil
         phase = .connecting
@@ -146,6 +172,20 @@ public final class RelayPairingModel {
     private func handle(
         _ status: RelayPairingStatus, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?
     ) -> Bool {
+        if case .pending = status, isDifferentHost(hostKey) {
+            phase = .problem(.differentHost)
+            return true
+        }
+        if case .approved(let token, let appKey) = status, isDifferentHost(hostKey) {
+            // 備援:核准時才發現。剛拿到的權杖不會存,不等待地請那台主機撤銷。
+            if let token, !token.isEmpty, let appKey, !appKey.isEmpty, let hostKey,
+               let address = RelayAddress(keyHash: relay.keyHash, hostPublicKey: hostKey.lowercaseHex, relayURL: relay.serviceURL)
+            {
+                unwantedTokenDiscarder?(address, token, appKey)
+            }
+            phase = .problem(.differentHost)
+            return true
+        }
         switch status {
         case .pending(let code, let expiresAt):
             let expires = Self.date(fromRFC3339: expiresAt)
@@ -167,6 +207,11 @@ public final class RelayPairingModel {
         }
     }
 
+    private func isDifferentHost(_ hostKey: Data?) -> Bool {
+        guard let requiredHostPublicKey, let hostKey else { return false }
+        return hostKey.lowercaseHex != requiredHostPublicKey
+    }
+
     private func finishApproved(
         token: String?, appKey: String?, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?
     ) {
@@ -184,8 +229,12 @@ public final class RelayPairingModel {
         let host = HostConfiguration(name: hostNameOverride ?? Self.hostName(for: invitation), connection: .relay(address))
         do {
             try saveHost(host, token, appKey)
-            savedHost = host
+            savedHost = savedHostResolver?(host) ?? host
             phase = .approved
+        } catch RelayHostSupportError.differentHost {
+            // 存檔時才發現不是同一台主機:不是存檔失敗;剛拿到的權杖撤銷後丟棄。
+            unwantedTokenDiscarder?(address, token, appKey)
+            phase = .problem(.differentHost)
         } catch {
             phase = .problem(.saveFailed)
         }

@@ -87,6 +87,9 @@ public struct HostScreens {
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget,
             makeChannel: hosts.makeChannel)
         if editing == nil, let method { editor.connectionMethod = method }
+        if case .add? = connectionTarget, let editing {
+            editor.offersRelayWhenAdding = RelayConnectionOffer.canOfferWhenAdding(editing, hasRelayServices: hosts.relayServices != nil)
+        }
         editor.attachTraffic(hosts.trafficProvider)
         editor.attachTokenRetirement { [weak hosts] single, secret, token in
             hosts?.retireReplacedToken(of: single, secret: secret, token: token)
@@ -108,7 +111,7 @@ public struct HostScreens {
 
     /// 純中繼配對(#1045)的畫面 model;沒有中繼執行設定(UI 測試以外的舊組合)時 `nil`,不顯示入口。
     /// 核准後把裝置權杖、app 金鑰與中繼主機存下,再交給 `hosts.didSave` 以一般流程連線(由畫面的 `onSaved` 呼叫)。
-    /// `saveHost` 預設存成一台新的中繼主機;既有主機改用中繼退回掃 QR 時改成併進原主機(`makeRelaySwitch`)。
+    /// `saveHost` 預設存成一台新的中繼主機;既有主機改用中繼退回掃 QR 時改成併進原主機(`makeRelayConnectionSetup`)。
     public func makeRelayPairing() -> RelayPairingModel? {
         makeRelayPairing(saveHost: nil)
     }
@@ -154,26 +157,31 @@ public struct HostScreens {
         return RelaySetupModel(binding: binding, pairing: pairing)
     }
 
-    /// 既有主機改用中繼(#1331):設定碼引導同第一台主機,確認後讀 `relay.access` 切換,連不上或不支援就掃 QR 重新配對。
-    /// 這台主機目前已用中繼、或沒有配對入口與中繼服務清單(Demo、測試)時 `nil`,不顯示入口。
-    public func makeRelaySwitch(for host: HostConfiguration) -> RelaySwitchModel? {
+    /// 既有主機新增、換服務或重新配對一組中繼連線(#1331、#1375):和第一台主機的引導同一套(選中繼服務、設定碼、主機執行 `purrdr relay set`、
+    /// 掃配對 QR、核准),結果併進這台主機。**不經 HTTPS／SSH、不呼叫 `relay.access`、不複製其他連線的裝置權杖**。
+    /// `replacing`:更新那一組既有的中繼連線(沿用 `ConnectionID`);`nil` 是新增。兩者都不改目前使用的連線。沒有配對入口或中繼服務清單時 `nil`。
+    public func makeRelayConnectionSetup(for host: HostConfiguration, replacing: ConnectionID? = nil) -> RelaySetupModel? {
         let hosts = hosts
-        // 退回掃 QR 重新配對時,配對得到的中繼連線併進這台主機(不另存新主機,#1331 熱修)。
+        let hostID = host.id
+        guard RelayConnectionOffer.canReplace(host) == (replacing != nil) else { return nil }
         let saveIntoThisHost: RelayPairingModel.SaveHost = { paired, token, appKey in
             guard case .relay(let address) = paired.connection else { throw RelayHostSupportError.hostLacksRelay }
-            try hosts.applyRelayPairing(to: host, address: address, deviceToken: token, appKey: appKey)
+            let current = hosts.hosts.first { $0.id == hostID } ?? host
+            try hosts.applyRelayPairing(to: current, address: address, deviceToken: token, appKey: appKey, selecting: false)
         }
-        guard RelaySwitchModel.canSwitch(host), let setup = makeRelaySetup(saveHost: saveIntoThisHost) else { return nil }
-        let hostID = host.id
-        return RelaySwitchModel(
-            host: host, setup: setup,
-            readAccess: {
-                guard let reader = hosts.relayAccessReader(for: hostID) else { throw RelayHostSupportError.hostLacksRelay }
-                return try await reader.access()
-            },
-            apply: { updated, connection, appKey in
-                try hosts.applyRelaySwitch(updated, connection: connection, appKey: appKey, previous: host)
-            })
+        let setup = makeRelaySetup(saveHost: saveIntoThisHost)
+        setup?.hostName = host.name
+        // 完成畫面與回呼拿到的是這台既有主機(不是配對時暫時產生的那筆)。
+        setup?.pairing.savedHostResolver = { [weak hosts] _ in hosts?.hosts.first { $0.id == hostID } ?? host }
+        setup?.pairing.updatesExistingConnection = replacing != nil
+        // 重新配對與換服務:只能是同一台主機,公鑰要等於這組原本釘住的(只比這組自己的,不比其他連線方式)。
+        if let replacing, let pinned = host.connections.first(where: { $0.id == replacing })?.connection.relay?.hostPublicKey {
+            setup?.pairing.requireHostPublicKey(pinned)
+            setup?.pairing.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
+                hosts?.discardUnwantedRelayToken(host: hostID, relay: address, token: token, appKey: appKey)
+            }
+        }
+        return setup
     }
 
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。

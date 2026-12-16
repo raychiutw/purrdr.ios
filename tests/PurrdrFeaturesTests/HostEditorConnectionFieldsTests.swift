@@ -159,4 +159,38 @@ struct HostEditorConnectionFieldsTests {
         #expect(model.address == "studio-mac")
         #expect(model.port == "22")
     }
+
+    // MARK: - 編輯單組連線(#1375)
+
+    @Test("編輯既有的一組連線:沒有連線方式選擇;新增一組與新增主機才有")
+    func methodChoiceOnlyWhenAdding() throws {
+        let host = HostConfiguration(name: "書房", connection: .https(try #require(HostServiceAddress("study.tail1234.ts.net"))))
+        func editor(_ target: HostConnectionTarget?, editing: HostConfiguration?) -> HostEditorModel {
+            HostEditorModel(
+                store: MemoryHostStore(), editing: editing, hostService: HostServiceConnections().access(),
+                connectionTarget: target, makeChannel: ChannelFactory().make)
+        }
+
+        #expect(!editor(.edit(host.currentConnectionID), editing: host).showsConnectionMethodChoice)
+        #expect(!editor(nil, editing: host).showsConnectionMethodChoice)
+        #expect(editor(.add(ConnectionID(UUID())), editing: host).showsConnectionMethodChoice)
+        #expect(editor(nil, editing: nil).showsConnectionMethodChoice)
+    }
+
+    @Test("新增一組連線:中繼只在 offersRelayWhenAdding 時列在最後;編輯與新增主機不列")
+    func relayChoiceWhenAdding() throws {
+        let host = HostConfiguration(name: "書房", connection: .https(try #require(HostServiceAddress("study.tail1234.ts.net"))))
+        let model = HostEditorModel(
+            store: MemoryHostStore(), editing: host, hostService: HostServiceConnections().access(),
+            connectionTarget: .add(ConnectionID(UUID())), makeChannel: ChannelFactory().make)
+
+        #expect(model.selectableMethods == [.tailscaleSSH, .openSSH, .https])
+        model.offersRelayWhenAdding = true
+        #expect(model.selectableMethods == [.tailscaleSSH, .openSSH, .https, .relay])
+        // 選了中繼:不是一般欄位,也不能直接儲存(要走改用中繼的引導)。
+        model.connectionMethod = .relay
+        #expect(model.connectionFields.isEmpty)
+        #expect(!model.canSave)
+        #expect(!Self.newEditor().selectableMethods.contains(.relay))
+    }
 }

@@ -410,7 +410,7 @@ extension XCUIApplication {
         }
     }
 
-    /// 主機詳細頁 → 連線方式頁(設定第 3 層,#1269)→ 點目前使用那一組:開出「Connection Settings」sheet(單組連線的編輯器)。
+    /// 主機詳細頁 → 連線方式頁(設定第 3 層,#1269)→ 點目前使用那一組:推入「Connection Settings」頁(單組連線的編輯器,設定第 4 層,#1375)。
     @MainActor
     func openConnectionSettings(file: StaticString = #filePath, line: UInt = #line) {
         overviewRow("hosts.connection").tap()
@@ -418,7 +418,7 @@ extension XCUIApplication {
         let rows = descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
         XCTAssertTrue(rows.firstMatch.waitUntilExists(timeout: 5), "連線方式頁沒有任何一列", file: file, line: line)
         rows.firstMatch.tap()
-        XCTAssertTrue(navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定 sheet", file: file, line: line)
+        XCTAssertTrue(navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有推入連線設定頁", file: file, line: line)
     }
 
     /// 檔案 tab 右上電腦圖示選單選了某一台:改選取中主機(選單的項目名稱是主機名稱)。

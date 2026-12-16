@@ -24,14 +24,17 @@ struct HostEditorView: View {
     let showsIdentity: Bool
     /// 連線方式頁的新增／編輯 sheet(#1269):左上是關閉鈕(有未存修改先確認),不是系統返回鈕。
     let isSheet: Bool
+    /// 新增一組連線方式時選了「中繼模式」(#1375):轉進改用中繼的引導。
+    let onUseRelay: (() -> Void)?
 
     init(
-        model: HostEditorModel, showsIdentity: Bool = true, isSheet: Bool = false,
+        model: HostEditorModel, showsIdentity: Bool = true, isSheet: Bool = false, onUseRelay: (() -> Void)? = nil,
         onSaved: @escaping (HostConfiguration) -> Void, onIconSaved: @escaping () -> Void
     ) {
         _model = State(initialValue: model)
         self.showsIdentity = showsIdentity
         self.isSheet = isSheet
+        self.onUseRelay = onUseRelay
         // 有自訂 herdr 設定的主機一打開就看得到。
         _showsAdvanced = State(initialValue: model.detailsExpandedInitially)
         self.onSaved = onSaved
@@ -67,9 +70,11 @@ struct HostEditorView: View {
                 }
             }
 
-            connectionMethodSection
-
-            if !model.previousConnectionMethods.isEmpty { previousConnectionSection }
+            // 編輯既有的一組時不列連線方式三選一、也沒有「先前使用」(#1375)。
+            if model.showsConnectionMethodChoice {
+                connectionMethodSection
+                if !model.previousConnectionMethods.isEmpty { previousConnectionSection }
+            }
 
             if model.connectionMethod == .relay {
                 relaySection
@@ -165,15 +170,27 @@ struct HostEditorView: View {
         }
     }
 
-    /// 中繼模式:已是中繼的主機只說明目前狀態。
+    /// 中繼模式:新增連線方式時選了它,按「繼續」轉進引導(#1375);已是中繼的主機只說明目前狀態。
+    @ViewBuilder
     private var relaySection: some View {
-        Section {
+        if model.isAddingConnection {
+            Section {
+                Text("Relay Mode connects through a relay in your own Cloudflare account.")
+                    .accessibilityIdentifier("hostEditor.relay.intro")
+                Button("Continue") { onUseRelay?() }
+                    .listAction()
+                    .disabled(onUseRelay == nil)
+                    .accessibilityIdentifier("hostEditor.relay.continue")
+            }
+        } else {
+          Section {
             HStack {
                 Text("This host connects through Relay Mode.")
                     .accessibilityIdentifier("hostEditor.relay.current")
                 Spacer()
                 HelpInfoButton(topic: .relayMonitoring)
             }
+          }
         }
     }
 

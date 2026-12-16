@@ -250,13 +250,13 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 12, timeout: 5), "首頁沒有連線方式")
             app.openConnectionSettings()
             for raw in ["tailscaleSSH", "openSSH", "https"] {
-                XCTAssertTrue(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "沒有連線方式 \(raw)")
+                XCTAssertFalse(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "編輯單組連線不該列連線方式 \(raw)")
             }
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄")
             XCTAssertFalse(app.buttons["hostEditor.icon.board"].exists, "連線設定不該有圖示")
             XCTAssertTrue(app.buttons["hostEditor.save"].exists, "連線設定右上是儲存")
-            app.buttons["hostEditor.close"].tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "沒有關掉連線設定 sheet")
+            app.goBackOnePage()
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "沒有退出連線設定頁")
             app.goBackOnePage()
             // 回到主機頁:捲動位置停在連線方式那一列(最上面的連線狀態不在畫面上,lazy 清單查不到)。
             XCTAssertTrue(connection.waitUntilExists(timeout: 5), "沒有回到主機頁")

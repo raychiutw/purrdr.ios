@@ -28,16 +28,9 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.waitForKeyboard(), "沒有叫出鍵盤")
         if edits { address.typeEnglish("2") }
 
-        // 連線設定是 sheet(#1269):左上是關閉鈕,沒有另外的 Cancel。
+        // 連線設定是推入頁(#1375):左上是系統返回鈕,沒有另外的 Cancel 或關閉鈕。
         XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定不該有 Cancel")
-        if edits {
-            // 有未存修改時下滑也不能直接關掉(要先確認)。
-            let sheet = app.navigationBars["Connection Settings"]
-            sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-            XCTAssertTrue(app.textFields["hostEditor.address"].waitUntilExists(timeout: 3), "有未存修改時下滑直接關掉了連線設定")
-        }
-        app.buttons["hostEditor.close"].tap()
+        app.goBackOnePage()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 3), "返回後 app 不在前景(閃退) \(label) edits=\(edits)")
         if edits {
@@ -135,15 +128,16 @@ final class HostsUITests: XCTestCase {
 
         step("開連線設定") {
             app.openConnectionSettings()
-            // 連線方式是系統的勾選清單(`.inline` Picker),三種方式都在,目前這台是選中的(#622)。
+            // 編輯既有的一組:沒有連線方式三選一(#1375);左上只有系統返回鈕,沒有「⋯」選單。
             for raw in ["tailscaleSSH", "openSSH", "https"] {
-                XCTAssertTrue(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "沒有連線方式 \(raw)")
+                XCTAssertFalse(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "編輯單組連線不該列連線方式 \(raw)")
             }
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄(名稱在首頁)")
-            XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定左上是關閉鈕,沒有 Cancel")
+            XCTAssertFalse(app.buttons["connections.detail.menu"].exists, "連線設定左上不該有「⋯」選單")
+            XCTAssertFalse(app.buttons["hostEditor.close"].exists, "連線設定是推入頁,沒有關閉鈕")
             XCTAssertTrue(app.buttons["hostEditor.save"].exists, "連線設定右上是儲存")
-            app.buttons["hostEditor.close"].tap()
-            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "關掉 sheet 後沒有回到連線方式頁")
+            app.goBackOnePage()
+            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "返回後沒有回到連線方式頁")
             app.goBackOnePage()
         }
 
