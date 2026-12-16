@@ -16,7 +16,8 @@ check() { sh scripts/check-production-workflow.sh "$1"; }
 
 expect_ok "目前的正式 workflow 通過" check "$wf"
 
-mutate() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/m.yml"; expect_fail "mutation:$name" check "$work/m.yml"; }
+. scripts/tests/mutation-helper.sh
+mutate() { name="$1"; script="$2"; sed_mutation "mutation:$name" "$script" "$wf" "$work/m.yml" && expect_fail "mutation:$name" check "$work/m.yml"; }
 mutate "拿掉 stage 掃描" '/scan-archive-for-stage\.sh/d'
 mutate "拿掉手動觸發" 's/^  workflow_dispatch:/  workflow_call:/'
 mutate "加上 push 觸發" 's/^  workflow_dispatch:/  push:\
@@ -61,7 +62,7 @@ mutate "正式 workflow 的 TestFlight 等待改指向 Beta bundle id" 's/--bund
 
 
 # 發版守門四條不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
-guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-production --tolerated scripts/workflow-tolerated/production.tsv; }
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-production --tolerated scripts/workflow-tolerated/production.tsv --allowed-if scripts/workflow-tolerated/production-if.tsv; }
 . scripts/tests/workflow-guard-mutations.sh
 workflow_guard_mutations
 mutate "正式 build 與 beta 共用 group" 's/^  group: testflight-production/  group: testflight/'
