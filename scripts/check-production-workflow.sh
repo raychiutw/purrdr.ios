@@ -32,6 +32,12 @@ need "取合併 commit 的第二個 parent(PR head)" 'parents\[1\]\.sha'
 need "查 pull_request 事件的 ci.yml 成功 run" 'head_sha=\$head&event=pull_request&status=success'
 forbid "用合併 commit 的 SHA 查 CI" 'head_sha=\$SHA'
 need "CI 未通過時仍跑 CI 的退路" "needs\\.check\\.outputs\\.tested != 'true'"
+need "上傳經逾時重試" 'export_with_retry upload \\'
+need "簽章檢查匯出經逾時重試" 'export_with_retry check \\'
+forbid "不經重試的 exportArchive(向 Apple 連線逾時會讓整個 build 白做)" 'xcodebuild -exportArchive \\$'
+need "重跑時取回先前的 archive" 'actions/download-artifact@'
+need "有沿用 archive 時略過編譯" "steps\\.reuse\\.outputs\\.reused != 'true'"
+need "保存 archive 供重跑" 'Purrdr-archive-\$\{\{ github\.run_id \}\}'
 
 # 掃描必須在匯出與上傳之前。
 scan_line="$(grep -nE '^ +scripts/scan-archive-for-stage\.sh ' "$file" | head -1 | cut -d: -f1 || true)"
