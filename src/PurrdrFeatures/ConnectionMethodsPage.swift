@@ -62,7 +62,12 @@ struct ConnectionMethodsPage: View {
         // 2 組以上:排序圖示常駐(編輯模式恆開,沒有刪除鈕——移除走明細選單或長按選單)。
         .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))
         #endif
-        .sheet(item: $addSheet) { item in addEditorSheet(item) }
+        .sheet(item: $addSheet, onDismiss: {
+            // 下滑關掉新增 sheet:取消進行中的中繼配對,不留殘餘狀態。
+            relaySetup?.pairing.cancel()
+            relaySetup = nil
+            relayUnavailable = false
+        }) { item in addEditorSheet(item) }
         // confirmationDialog:anchor 從左滑與長按選單觸發,沒有單一按鈕可掛,掛在整頁
         .confirmationDialog(
             "Remove this connection method?", isPresented: removalPresented, titleVisibility: .visible, presenting: removing

@@ -51,6 +51,8 @@ public final class RelayPairingModel {
     @ObservationIgnored private var expectedRoomID: String?
     /// 重新配對或換中繼服務(#1375):握手拿到的主機公鑰必須等於這組原本釘住的(小寫十六進位),否則是另一台主機。
     @ObservationIgnored private var requiredHostPublicKey: String?
+    /// 核准後才發現不是同一台主機(備援):剛拿到、不會存下的裝置權杖要撤銷再丟棄。參數:這次的中繼位址、權杖、這次的 app 金鑰。
+    @ObservationIgnored public var unwantedTokenDiscarder: (@MainActor (RelayAddress, String, String) -> Void)?
     /// 這次是更新既有那組中繼連線(重新配對、換中繼服務),不是新增:完成文字不同。
     @ObservationIgnored public var updatesExistingConnection = false
     /// 核准並存好之後的完成說明。
@@ -140,6 +142,13 @@ public final class RelayPairingModel {
             phase = .problem(.wrongHost)
             return
         }
+        // 掃描當下就比對:QR 的主機指紋不是釘住公鑰的指紋,就是另一台主機,不連線、不送核准請求。
+        if let required = requiredHostPublicKey, let pinned = HostIdentityVerifier.bytes(hex: required),
+           RelayPairingInvitation.fingerprint(ofHostPublicKey: pinned) != relay.hostFingerprint.lowercased()
+        {
+            phase = .problem(.differentHost)
+            return
+        }
         savedHost = nil
         remainingSeconds = nil
         phase = .connecting
@@ -167,7 +176,13 @@ public final class RelayPairingModel {
             phase = .problem(.differentHost)
             return true
         }
-        if case .approved = status, isDifferentHost(hostKey) {
+        if case .approved(let token, let appKey) = status, isDifferentHost(hostKey) {
+            // 備援:核准時才發現。剛拿到的權杖不會存,不等待地請那台主機撤銷。
+            if let token, !token.isEmpty, let appKey, !appKey.isEmpty, let hostKey,
+               let address = RelayAddress(keyHash: relay.keyHash, hostPublicKey: hostKey.lowercaseHex, relayURL: relay.serviceURL)
+            {
+                unwantedTokenDiscarder?(address, token, appKey)
+            }
             phase = .problem(.differentHost)
             return true
         }

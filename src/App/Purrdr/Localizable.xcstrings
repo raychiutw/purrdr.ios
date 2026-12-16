@@ -25290,17 +25290,6 @@
         }
       }
     },
-    "Change Relay Service moves this host to another relay. Pair Again reconnects it if the host was reinstalled." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「換一個中繼服務」會把這台主機改接到另一個中繼。主機重裝後，用「重新配對」接回來。"
-          }
-        }
-      }
-    },
     "Change Relay Service…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25396,6 +25385,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已更新 %@ 的中繼連線。"
+          }
+        }
+      }
+    },
+    "Change Relay Service moves this host to another relay. Pair Again pairs this phone with the same host again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「換一個中繼服務」會把這台主機改接到另一個中繼。「重新配對」會讓這支手機再次與同一台主機配對。"
+          }
+        }
+      }
+    },
+    "If the host was reinstalled, remove this relay connection and add a new one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果主機重新安裝過，請先刪除這組中繼連線，再新增一組。"
           }
         }
       }

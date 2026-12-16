@@ -137,23 +137,27 @@ struct RelayPairingIntoExistingHostTests {
         #expect(try appKeys.appKey(for: https.id) == "old-key")
     }
 
-    @Test("重新配對(#1375):覆寫前先請舊的中繼連線撤銷舊權杖(帶舊權杖與舊 app 金鑰);失敗記進可能孤兒裝置")
-    func repairRetiresTheOldTokenAndMarksOrphansOnFailure() async throws {
+    @Test("重新配對(#1375):配對完成後經新的中繼連線(新位址、新 app 金鑰)以舊權杖撤銷;失敗記進可能孤兒裝置")
+    func repairRetiresTheOldTokenThroughTheNewConnection() async throws {
         let model = makeModel(hosts: [https])
         try model.applyRelayPairing(to: https, address: Self.address, deviceToken: "old-token", appKey: "old-key")
         let afterFirst = try #require(model.hosts.first)
+        let newService = try #require(
+            RelayAddress(
+                keyHash: String(repeating: "2b", count: 32), hostPublicKey: String(repeating: "ab", count: 32),
+                relayURL: "https://purrdr-relay.other.workers.dev"))
         var calls: [(token: String, appKey: String, address: RelayAddress)] = []
         model.relayTokenRetirer = { _, address, token, appKey in
             calls.append((token, appKey, address))
             return Task { false }
         }
 
-        try model.applyRelayPairing(to: afterFirst, address: Self.address, deviceToken: "new-token", appKey: "new-key", selecting: false)
+        try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
 
         #expect(calls.count == 1)
         #expect(calls.first?.token == "old-token")
-        #expect(calls.first?.appKey == "old-key")
-        #expect(calls.first?.address == Self.address)
+        #expect(calls.first?.appKey == "new-key")
+        #expect(calls.first?.address == newService)
         for _ in 0..<200 where !model.possibleOrphanDevices.contains(https.id) { await Task.yield() }
         #expect(model.possibleOrphanDevices.contains(https.id))
     }

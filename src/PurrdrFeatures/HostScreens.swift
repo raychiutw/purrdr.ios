@@ -177,6 +177,9 @@ public struct HostScreens {
         // 重新配對與換服務:只能是同一台主機,公鑰要等於這組原本釘住的(只比這組自己的,不比其他連線方式)。
         if let replacing, let pinned = host.connections.first(where: { $0.id == replacing })?.connection.relay?.hostPublicKey {
             setup?.pairing.requireHostPublicKey(pinned)
+            setup?.pairing.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
+                hosts?.discardUnwantedRelayToken(host: hostID, relay: address, token: token, appKey: appKey)
+            }
         }
         return setup
     }

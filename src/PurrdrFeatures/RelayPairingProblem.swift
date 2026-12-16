@@ -191,7 +191,10 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .wrongHost:
             return [String(localized: "Create a new QR code on the host you want to add, then scan it again.")]
         case .differentHost:
-            return [String(localized: "Create a new QR code on the host this connection belongs to, then scan it again.")]
+            return [
+                String(localized: "Create a new QR code on the host this connection belongs to, then scan it again."),
+                String(localized: "If the host was reinstalled, remove this relay connection and add a new one."),
+            ]
         case .approvalIncomplete:
             return [String(localized: "Scan the QR code again to start over.")]
         case .saveFailed:

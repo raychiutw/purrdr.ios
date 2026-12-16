@@ -78,7 +78,7 @@ struct RelayConnectionEditPage: View {
                     Text("This device can only view this host, so it can’t change this connection.")
                         .accessibilityIdentifier("connections.relay.readOnly")
                 } else {
-                    Text("Change Relay Service moves this host to another relay. Pair Again reconnects it if the host was reinstalled.")
+                    Text("Change Relay Service moves this host to another relay. Pair Again pairs this phone with the same host again.")
                 }
             }
             .listRowBackground(AppSurface.groupedRow)
