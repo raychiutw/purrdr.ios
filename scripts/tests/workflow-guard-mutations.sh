@@ -47,6 +47,17 @@ workflow_guard_mutations() {
   mutate "管線後面的 git -C checkout" '$a\
           true && git -C . checkout main'
 
+  # with 必須是 mapping(#1393):運算式字串會讓 ref 檢查看不見,不論哪種步驟一律擋。
+  # 只跑 workflow-guards.rb(不經 check 腳本),確保是 with 規則本身擋下,不是別的檢查順帶紅燈。
+  mutate_guard() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/mg.yml"; expect_fail "mutation(只跑守門):$name" guard_only "$work/mg.yml"; }
+  # beta 原本的 with 區塊先刪掉(正式沒有),再加上運算式字串的 with,才不會變成重複 key。
+  mutate_guard "checkout 的 with 是運算式字串(藏 ref)" '/uses: actions\/checkout/{a\
+        with: ${{ fromJSON('"'"'{"ref":"main"}'"'"') }}
+n;/^        with:/{N;N;d;}
+}'
+  mutate_guard "其他步驟的 with 是字串" 's/^      - name: 工具鏈版本/&\
+        with: "x"/'
+
   # shell:步驟層與任何層級的 defaults.run.shell 只能是字面 bash
   mutate "步驟 shell: bash +e {0}" 's/^      - name: 工具鏈版本/&\
         shell: bash +e {0}/'
@@ -136,6 +147,14 @@ permissions:/'
     secrets: inherit/'
   mutate_reindented "機密放在 job 層 env" '/^      APPLE_TEAM_ID:/a\
       LEAK: ${{ secrets.ASC_PRIVATE_KEY }}'
+
+  # 機密只能在宣告它的那一步用:衍生變數(env 名稱)在沒宣告的步驟、或寫進 GITHUB_ENV／GITHUB_OUTPUT 都擋(只跑守門)。
+  mutate_guard "未宣告機密的步驟用機密衍生變數" 's/run: xcodebuild -version/run: echo "$ASC_KEY_ID"/'
+  mutate_guard "宣告機密的那一步把它寫進 GITHUB_ENV" '/: "\${ASC_KEY_ID:?/a\
+          echo "KEY=$ASC_KEY_ID" >> "$GITHUB_ENV"'
+  mutate_guard "宣告機密的那一步把它寫進 GITHUB_OUTPUT" '/: "\${ASC_KEY_ID:?/a\
+          echo "key=${ASC_KEY_ID}" >> "$GITHUB_OUTPUT"'
+  mutate_guard "把機密衍生變數寫進 GITHUB_ENV(未宣告的步驟)" 's/run: xcodebuild -version/run: echo "K=$ASC_PRIVATE_KEY" >> "$GITHUB_ENV"/'
 
   # 4. concurrency
   mutate "job 層另設 concurrency" 's/^    environment: testflight/&\
