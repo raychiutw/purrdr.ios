@@ -39,7 +39,7 @@ extension HostServiceAccess {
         makeConnection: @escaping @MainActor (HostServiceAddress, DeviceTokenSource) -> any HostConnection = { address, source in
             HTTPSHostConnection(address: address, deviceToken: { try await source.token() })
         },
-        makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
+        makeBridgeConnection: (@MainActor (SSHBridgeTarget, any HostChannel) -> any HostConnection)? = nil,
         makeRelayConnection: (@MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection)? = nil,
         relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
         appVersion: String? = nil, usesRelayFakes: Bool = false, relayAppKeys: (any RelayAppKeyStore)? = nil
@@ -191,5 +191,12 @@ extension AddHostGuideModel {
     ) throws {
         let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
         try self.init(store: store, dependencies: wired, isSignedIn: isSignedIn, shortcut: shortcut, addressPolicy: addressPolicy)
+    }
+}
+
+extension HostConfiguration {
+    /// 每一組都標成(或取消)位址未確認:整台主機的位址都不可信時的測試情境(待確認狀態屬於每一組,#1379)。
+    func settingAllNeedReconfirmation(_ flag: Bool) -> HostConfiguration {
+        connections.reduce(self) { $0.settingNeedsReconfirmation(flag, for: $1.id) }
     }
 }

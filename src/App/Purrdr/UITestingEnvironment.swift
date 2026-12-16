@@ -322,9 +322,10 @@ enum UITestingEnvironment {
         var host = HostConfiguration(
             id: UUID(uuidString: "5EED0000-0000-4000-8000-0000000000F1")!, name: "Failover Box",
             endpoint: SSHEndpoint(host: "failover-box.invalid", username: "demo"), operatingSystem: .macOS
-        ).addingConnection(.https(HostServiceAddress("failover.tail1234.ts.net")!), id: failoverBackupID)
+        ).addingConnection(
+            .https(HostServiceAddress("failover.tail1234.ts.net")!), id: failoverBackupID,
+            identityPin: HostKeyFingerprint(stored: "COBpO4JIzmE5SXJiDiFEv8QW0IgLEE4H3vB2W6wHLww"))
         host.automaticFailover = true
-        host.hostIdentityPin = HostKeyFingerprint(stored: "COBpO4JIzmE5SXJiDiFEv8QW0IgLEE4H3vB2W6wHLww")
         return host
     }()
 

@@ -71,7 +71,7 @@ struct HostConnectionFlowTests {
         let store = MemoryHostStore()
         var existing = HostConfiguration(
             name: "Studio", endpoint: Self.endpoint, hostKeyPin: Self.otherFingerprint)
-        existing.needsReconfirmation = true
+        existing = existing.settingNeedsReconfirmation(true, for: existing.currentConnectionID)
         store.hosts = [existing]
         let factory = ChannelFactory(await HostEditorModelTests.unverifiedHost(), await HostEditorModelTests.healthyHost())
         let flow = HostConnectionFlow(
@@ -95,7 +95,7 @@ struct HostConnectionFlowTests {
         let tokens = InMemoryDeviceTokenStore()
         let address = try #require(HostServiceAddress("evil.example"))
         var existing = HostConfiguration(name: "Studio", hostService: address)
-        existing.needsReconfirmation = true
+        existing = existing.settingNeedsReconfirmation(true, for: existing.currentConnectionID)
         try tokens.setDeviceToken("old-token", for: existing.id)
         let store = MemoryHostStore()
         store.hosts = [existing]

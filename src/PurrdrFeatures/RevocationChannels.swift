@@ -162,7 +162,7 @@ struct RevocationChannels {
         _ host: HostConfiguration, channel: any HostChannel, deviceToken: String?
     ) -> HTTPSHostConnection? {
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
-            return makeBridgeConnection(host, channel) as? HTTPSHostConnection
+            return SSHBridgeTarget(host).map { makeBridgeConnection($0, channel) } as? HTTPSHostConnection
         }
         let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
         let token: @Sendable () async throws -> String?

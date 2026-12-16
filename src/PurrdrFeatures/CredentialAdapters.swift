@@ -38,7 +38,7 @@ struct RelayAdapter: CredentialAdapter {
     /// 同一個房間(金鑰雜湊)、同一把釘住的主機公鑰才沿用。
     func credentialSurvives(from old: HostConfiguration.Connection, to new: HostConfiguration.Connection) -> Bool {
         guard let old = old.relay, let new = new.relay else { return false }
-        return old.keyHash == new.keyHash && old.hostPublicKey.lowercased() == new.hostPublicKey.lowercased()
+        return old.keyHash == new.keyHash && old.hostIdentity == new.hostIdentity
     }
 
     func stageAttachments(_ attachments: CredentialAttachments, at slot: ConnectionSlot) throws -> Compensation {

@@ -57,3 +57,14 @@
 
 - **替換連線方式時撤銷舊權杖**:編輯單組連線時,那組的種類或位址換了(HTTPS 改 SSH、SSH 改 HTTPS、換了 SSH 主機〔位址或埠〕),舊權杖本機刪掉並請主機撤銷(經 `ConnectionCredentials.retire(.replaced…)`,由那一組自己的連線方式 adapter 撤銷,規則見 ADR-0036;原 `HostConnectionFlow.retireToken`／`HostsModel.retireReplacedToken` 與各 adapter 的 `revokeDeviceToken` 已刪)。失敗不擋存檔,記入 `possibleOrphanDevices`(只在本次執行)。換成中繼、同位址、同一台 SSH 主機時權杖照用不撤銷。
 - **刪除整台主機撤銷失敗**:`HostsModel.unrevokedRemovedHostCount` 加診斷一行(只有主機 id);設定根頁主機區顯示一次白話提示,按「OK」關閉即清除。只在本次執行期間記著(沒有跨重啟保存,取捨:避免常駐噪音與多一份儲存)。
+
+## 更新 2026-12-16(#1379):身分每組一份、加為連線方式不比對
+
+取代上面「加為連線方式的身分驗證」「`hostIdentityPin` 仍是主機層級」「身分驗證的限制」三段:
+
+- **身分存在每一組**:`HostConfiguration.hostIdentityPin` 刪除,改為 `HostConnectionEntry.identityPin`(讀寫用 `identityPin(of:)`／`settingIdentityPin(_:for:)`,連線建立時用 `currentIdentityPin`)。連線方式換種類、HTTPS 組換位址時那一組的身分作廢,重新記下。
+- **加為連線方式不比對身分**(`HostMerge.Identity`、`blockedMerge`、`PendingHostMerge.identity`、「這可能不是同一台主機」警告都刪除):詢問後直接加成一組,被加那組帶著自己記下的身分;既有同連線已存在時,既有沒有身分才採用被加那筆的。
+- **Keychain 遷移**(K3):舊格式的主機層級 `hostIdentityPin`(主機服務指紋)讀入時搬給「能產生這個身分的那一組」(`identityCarrier`:舊式識別那組若是 HTTPS 就是它,否則第一個 HTTPS 組,沒有 HTTPS 組就丟掉);新格式每組在 `connections` 項目裡寫自己的 `identityPin` 與 `needsReconfirmation`,並照舊寫出主機層級 `hostIdentityPin`(內容是同一個 `identityCarrier` 那組的身分,給舊版 app 讀,讀寫對稱)。`connections` 項目只要有任一項帶這兩個鍵(`hasOwnState`),就以各組自己的為準,否則才用主機層級值遷移。SSH host key 與中繼公鑰本來就各在自己那組的設定裡,不需遷移。
+- 權杖搬鍵(`copyDeviceToken`)是同一組自己換鍵,不算組間關聯,保留。
+- **審查補充(#1379 K1–K4)**:(K1)「這次寫入是否取代那一組(種類、位址、SSH 端點或中繼房間不同)並重置它的身分」只有 `HostConnectionEntry.replace(with:)` 一個擁有者(`Connection.replaces` 判斷),entry 的 `connection`、`identityPin`、`needsReconfirmation` 都是 `private(set)`;編輯、同步套用(`SyncedHost.applied`)、加為連線方式都經它,繞過在編譯期不可能。裝置權杖的退役仍由 `ConnectionCredentials`(換位址的編輯走 `.replaced`;同步換位址靠待確認擋住送出)。(K2)`needsReconfirmation` 也屬於每一組(`HostConnectionEntry.needsReconfirmation`;`HostConfiguration.needsReconfirmation` 是「目前使用那組」的唯讀代理,依組判斷用 `needsReconfirmation(of:)`),刪除主機時「位址未確認一律標孤兒」各組看自己的旗標。`hostServiceID` 維持主機層級:它只是主機服務的辨識值、只拿來挑「加為連線方式」候選,不擋任何連線。備援引擎在某一組身分改變時只重置那一組(`ConnectionFailoverEngine.resetIdentityBlock(of:)`),不重建整個引擎、不解除別組的封鎖。(K3)舊的主機層級 `hostIdentityPin` 是主機服務(HTTPS)指紋,遷移給「能產生這種身分的那組」:舊式識別那組若是 HTTPS 就給它,否則給第一組 HTTPS,沒有 HTTPS 組就丟掉;寫出相容欄位用同一條規則(讀寫對稱)。舊版 app 改存後(丟掉每組欄位)再讀回,身分仍落在原組;若兩個 HTTPS 組都有身分,經舊版 app 改存後只剩承載組那一個(已知限制)。(K4)SSH 橋接連線的建構只收 `SSHBridgeTarget`(這一組的識別、種類與 SSH 設定),拿不到整台主機設定,所以讀不到備援開關;`IndependentConnectionsGuardTests` 再掃所有 adapter 檔。
+

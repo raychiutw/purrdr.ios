@@ -255,7 +255,7 @@ struct HostSyncModelTests {
     @Test("使用者在編輯頁重新確認後存檔:不再需要重新確認")
     func savingFromEditorClearsReconfirmation() async throws {
         var pending = Self.studio
-        pending.needsReconfirmation = true
+        pending = pending.settingNeedsReconfirmation(true, for: pending.currentConnectionID)
         let (_, hosts) = makeModels(hosts: [pending])
 
         #expect(hosts.rows.first?.needsReconfirmation == true)

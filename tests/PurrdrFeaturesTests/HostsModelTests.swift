@@ -337,7 +337,7 @@ struct HostsModelTests {
     @Test("同步後需要重新確認的主機：所有主機選單的選項都標出來，沒被標記的不標(#572)")
     func hostOptionsFlagHostsNeedingReconfirmation() {
         var flagged = Self.httpsStudio
-        flagged.needsReconfirmation = true
+        flagged = flagged.settingNeedsReconfirmation(true, for: flagged.currentConnectionID)
         let store = MemoryHostStore()
         store.hosts = [Self.studio, flagged]
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)

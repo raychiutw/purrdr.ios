@@ -52,7 +52,7 @@ struct HostRemovalForgetsEverythingTests {
     func threeGroupHost(unconfirmed: Bool) throws -> HostConfiguration {
         var host = ConnectionMethodsModelTests().threeConnections()
         host.automaticFailover = true
-        host.needsReconfirmation = unconfirmed
+        host = host.settingAllNeedReconfirmation(unconfirmed)
         for (index, entry) in host.connections.enumerated() { try tokens.setDeviceToken("token-\(index)", for: host.id, connection: entry.id) }
         try appKeys.setAppKey("app-key", for: host.id)
         try secrets.setSecret(.password("pw"), for: host.id)

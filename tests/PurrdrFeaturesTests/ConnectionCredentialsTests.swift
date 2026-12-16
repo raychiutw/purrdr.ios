@@ -100,8 +100,7 @@ struct ConnectionCredentialsTests {
     @Test("位址未確認:永不呼叫 adapter(不送出權杖),標孤兒")
     func unconfirmedHostNeverSendsToken() throws {
         try store.setDeviceToken("old", for: host, connection: httpsSlot.connection)
-        var unconfirmed = topology
-        unconfirmed.needsReconfirmation = true
+        let unconfirmed = topology.settingNeedsReconfirmation(true, for: httpsSlot.connection)
         let credentials = makeCredentials()
         let retirement = credentials.retire(.connectionRemoved(slot: httpsSlot, connection: httpsVia, secret: nil, in: unconfirmed)).first
         #expect(retirement?.settledOutcome == .orphaned(.hostUnconfirmed))
@@ -367,13 +366,27 @@ struct ConnectionCredentialsTests {
         #expect(try store.deviceToken(for: host, connection: httpsSlot.connection) == nil)
     }
 
+    @Test("整台刪除:位址未確認是每一組各看自己的旗標,只有被標的那組不送出權杖(#1379)")
+    func unconfirmedIsDecidedPerSlot() throws {
+        let current = topology.currentConnectionID
+        try store.setDeviceToken("a", for: host, connection: current)
+        try store.setDeviceToken("b", for: host, connection: relaySlot.connection)
+        let flagged = topology.settingNeedsReconfirmation(true, for: relaySlot.connection)
+        let credentials = makeCredentials()
+
+        let retirements = credentials.retire(.hostRemoved(flagged, secret: nil, cleanup: nil))
+
+        #expect(retirements.count == 2)
+        #expect(retirements.filter { $0.settledOutcome == .orphaned(.hostUnconfirmed) }.count == 1)
+        #expect(relay.revocations.isEmpty)
+    }
+
     @Test("整台刪除、位址未確認:每一組一律標孤兒(含目前使用那組),不送出任何權杖")
     func unconfirmedHostRemovalOrphansEverySlot() throws {
         let current = topology.currentConnectionID
         try store.setDeviceToken("a", for: host, connection: current)
         try store.setDeviceToken("b", for: host, connection: relaySlot.connection)
-        var unconfirmed = topology
-        unconfirmed.needsReconfirmation = true
+        let unconfirmed = topology.settingAllNeedReconfirmation(true)
         let credentials = makeCredentials()
 
         let retirements = credentials.retire(.hostRemoved(unconfirmed, secret: nil, cleanup: nil))

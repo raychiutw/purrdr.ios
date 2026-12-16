@@ -81,25 +81,11 @@ public struct PendingHostMerge: Equatable, Sendable {
     /// 新加、合併後會消失的主機。
     public var addedID: UUID
     public var addedName: String
-    /// 身分驗證的結果(ADR-0034):`.unverifiable` 時畫面要白話說明「沒辦法確認是不是同一台主機」並由使用者明確確認。
-    public var identity: HostMerge.Identity
 
-    public init(keptID: UUID, keptName: String, addedID: UUID, addedName: String, identity: HostMerge.Identity = .matched) {
+    public init(keptID: UUID, keptName: String, addedID: UUID, addedName: String) {
         self.keptID = keptID
         self.keptName = keptName
         self.addedID = addedID
-        self.addedName = addedName
-        self.identity = identity
-    }
-}
-
-/// 加為連線方式被身分驗證擋下(兩邊的身分釘選不同,可能不是同一台主機):畫面警告,兩筆主機都保留(ADR-0034)。
-public struct BlockedHostMerge: Equatable, Sendable {
-    public var keptName: String
-    public var addedName: String
-
-    public init(keptName: String, addedName: String) {
-        self.keptName = keptName
         self.addedName = addedName
     }
 }
@@ -343,7 +329,7 @@ public final class HostsModel {
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
-            recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) },
+            recordHostIdentity: { [weak self] fingerprint, slot in self?.recordHostIdentity(fingerprint, at: slot) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
             })
@@ -540,9 +526,6 @@ public final class HostsModel {
             case .needsPairing:
                 notices.append(String(localized: "\(name(id)) isn’t set up on this device yet, so Purrdr skipped it."))
             }
-        }
-        if status.waitsForIdentity {
-            notices.append(String(localized: "Reconnect through your first connection method once so Purrdr can check this host before it switches."))
         }
         if status.noneAvailable { notices.append(String(localized: "None of your connection methods can be used right now.")) }
         let kind: HostOverview.FailoverNote.Kind? = status.isFailedOver ? .failedOver : (status.isManualChoice ? .manual : nil)
@@ -1196,11 +1179,6 @@ public final class HostsModel {
 
     public func dismissUnrevokedRemovedHostNotice() { connectionCredentials.orphans.dismissRemovedNotice() }
 
-    /// 加為連線方式被身分驗證擋下時的警告;使用者看過後清掉。
-    public private(set) var blockedMerge: BlockedHostMerge?
-
-    public func dismissBlockedMerge() { blockedMerge = nil }
-
     /// 確認加為連線方式失敗(權杖複製不過去、存檔失敗…)時的白話說明;提問會再出現讓使用者重試,下次確認或「保持分開」時清掉。
     public private(set) var mergeError: DisplayedError?
 
@@ -1214,19 +1192,8 @@ public final class HostsModel {
         try store.save(host)
         hosts = (try? sortedHosts()) ?? hosts
         guard pendingMerge == nil, let kept = HostMerge.candidate(for: host, among: hosts) else { return }
-        let identity = HostMerge.identity(existing: kept, added: host)
-        guard identity != .mismatch else {
-            blockAddition(of: host, to: kept)
-            return
-        }
-        pendingMerge = PendingHostMerge(keptID: kept.id, keptName: kept.name, addedID: host.id, addedName: host.name, identity: identity)
-    }
-
-    /// 兩邊的主機身分釘選不同:不加為連線方式,警告使用者,被加的那筆留成獨立主機、之後不再問(ADR-0034)。
-    private func blockAddition(of added: HostConfiguration, to kept: HostConfiguration) {
-        blockedMerge = BlockedHostMerge(keptName: kept.name, addedName: added.name)
-        try? store.save(HostMerge.declined(added))
-        hosts = (try? sortedHosts()) ?? hosts
+        // 不比對兩邊的主機身分(#1379、J4):每組連線方式各自驗自己的,使用者確認後直接加成一組。
+        pendingMerge = PendingHostMerge(keptID: kept.id, keptName: kept.name, addedID: host.id, addedName: host.name)
     }
 
     /// 向還不知道主機 ID 的主機讀它(經主機服務;連不上或舊版主機沒有就略過)。
@@ -1257,11 +1224,6 @@ public final class HostsModel {
 
     private func performMerge(_ pending: PendingHostMerge) async throws {
         guard let kept = hosts.first(where: { $0.id == pending.keptID }), let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
-        // 確認時再驗一次:釘選可能在詢問之後才記下。
-        guard HostMerge.identity(existing: kept, added: added) != .mismatch else {
-            blockAddition(of: added, to: kept)
-            return
-        }
         let result = HostMerge.adding(added, to: kept)
         // 兩台都有推播配對時留下的保留自己的,被併入那組只在後台撤銷(失敗進待撤銷清單重送;#887)。
         let bothPaired =
@@ -1358,7 +1320,7 @@ public final class HostsModel {
         }
         // 這組原本釘住的主機公鑰:掃到的不是同一台主機就拒絕(#1375;只比這組自己的,不比其他連線方式)。
         let oldRelay = current.connections.first { $0.id == connectionID }?.connection.relay
-        if let oldRelay, oldRelay.hostPublicKey.lowercased() != address.hostPublicKey.lowercased() {
+        if let oldRelay, oldRelay.hostIdentity != address.hostIdentity {
             throw RelayHostSupportError.differentHost
         }
         // 先存新的、再撤銷舊的(#1383):新權杖與 app 金鑰寫入並讀回 → 存主機設定並同步更新記憶體的 hosts(其他存檔不會把舊位址寫回)→
@@ -1369,7 +1331,7 @@ public final class HostsModel {
         let replacedIsInUse = current.currentConnectionID == connectionID || failovers[updated.id]?.engine.active == connectionID
         try connectionCredentials.install(
             IssuedCredential(deviceToken: deviceToken, attachments: .relay(appKey: appKey)), at: ConnectionRef(slot: slot, method: .relay), in: updated,
-            isUnconfirmed: current.needsReconfirmation
+            isUnconfirmed: current.needsReconfirmation(of: connectionID)
         ) {
             try store.save(updated)
             replaceHost(updated)
@@ -1788,11 +1750,12 @@ public final class HostsModel {
 
     /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);
     /// 不是使用者的修改,不通知主機同步。存不進去只留診斷紀錄,下次連上再記一次。
-    package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, for id: UUID) {
-        // 還沒記下身分才記;需要重新確認時(換了位址)舊 pin 已作廢,重新確認看到的身分要能覆寫它。
+    package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, at slot: ConnectionSlot) {
+        let (id, entryID) = (slot.host, slot.connection)
+        // 身分記在連線的那一組(#1379、J1)。還沒記下才記;需要重新確認時(換了位址)舊 pin 已作廢,重新確認看到的身分要能覆寫它。
         guard let index = hosts.firstIndex(where: { $0.id == id }),
-              hosts[index].hostIdentityPin == nil || hosts[index].needsReconfirmation else { return }
-        hosts[index].hostIdentityPin = fingerprint
+              hosts[index].identityPin(of: entryID) == nil || hosts[index].needsReconfirmation(of: entryID) else { return }
+        hosts[index] = hosts[index].settingIdentityPin(fingerprint, for: entryID)
         do {
             try store.save(hosts[index])
         } catch {
@@ -1899,7 +1862,6 @@ public final class HostsModel {
         guard let stored = hosts.first(where: { $0.id == id }), let failover = failover(for: stored) else { return }
         let decision = failover.engine.switchBack(now: Date())
         failover.switchedAutomatically = false
-        failover.waitsForIdentity = false
         failover.noneAvailable = false
         applyFailover(decision, hostID: id, failover: failover, reason: "switch_back")
         failoverRevision += 1
@@ -1916,6 +1878,7 @@ public final class HostsModel {
         var startingAt = failoverStartOverrides.removeValue(forKey: stored.id)
         if let existing = failovers[stored.id] {
             if !existing.signature.needsRebuild(for: signature) {
+                for id in existing.signature.replacedIdentities(in: signature) { existing.engine.resetIdentityBlock(of: id) }
                 existing.signature = signature
                 if let startingAt {
                     existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored))
@@ -1961,29 +1924,26 @@ public final class HostsModel {
     }
 
     private func handleFailover(_ signal: HostUpdates.FailoverSignal, hostID: UUID, failover: HostFailover) {
-        guard let stored = hosts.first(where: { $0.id == hostID }) else { return }
+        guard hosts.contains(where: { $0.id == hostID }) else { return }
         let now = Date()
-        let pinned = stored.hostIdentityPin != nil
         var reason = "connect_failed"
         let decision: ConnectionFailoverEngine.Decision
         switch signal {
         case .connected:
             failover.engine.noteConnected()
-            if failover.waitsForIdentity || failover.noneAvailable {
-                failover.waitsForIdentity = false
+            if failover.noneAvailable {
                 failover.noneAvailable = false
                 failoverRevision += 1
             }
             return
         case .lost(let error):
             // 連上之後掉線 = 重新建立連線:依優先序從第一組重新開始試(只有真的連不上的錯誤才算;身分不符、要配對等由 failed 處理)。
-            // 沒有已記下的主機身分時不主動換路(同 `noteFailure`)。
-            guard pinned, case .connectFailed? = FailoverClassifier.failure(of: error, now: now) else { return }
+            guard case .connectFailed? = FailoverClassifier.failure(of: error, now: now) else { return }
             reason = "connection_lost"
             decision = failover.engine.noteConnectionLost(now: now)
         case .connectingStuck:
             reason = "stuck"
-            decision = failover.engine.noteFailure(.stuck, identityPinned: pinned, now: now)
+            decision = failover.engine.noteFailure(.stuck, now: now)
         case .failed(let error):
             guard let failure = FailoverClassifier.failure(of: error, now: now) else { return }
             switch failure {
@@ -1993,7 +1953,7 @@ public final class HostsModel {
             default: break
             }
             // 連上過的連線:單次失敗不算掉線(引擎要連續 2 次才當作重新建立、回到第一組)。
-            decision = failover.engine.noteFailure(failure, identityPinned: pinned, now: now)
+            decision = failover.engine.noteFailure(failure, now: now)
         }
         applyFailover(decision, hostID: hostID, failover: failover, reason: reason)
         failoverRevision += 1
@@ -2004,12 +1964,9 @@ public final class HostsModel {
         case .stay: return
         case .noneAvailable:
             failover.noneAvailable = true
-        case .unverifiedIdentity:
-            failover.waitsForIdentity = true
         case .switched(let to, let from):
             failover.generation += 1
             failover.switchedAutomatically = reason != "switch_back"
-            failover.waitsForIdentity = false
             failover.noneAvailable = false
             guard let stored = hosts.first(where: { $0.id == hostID }) else { return }
             let target = stored.selectingConnection(to)

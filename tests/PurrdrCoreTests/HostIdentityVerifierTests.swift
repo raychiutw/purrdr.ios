@@ -77,13 +77,13 @@ struct HostIdentityVerifierTests {
     func configurationRoundTripsPin() throws {
         var host = HostConfiguration(name: "Studio", hostService: HostServiceAddress("studio.tail1234.ts.net")!)
         let pin = HostKeyFingerprint(rawPublicKey: Data(repeating: 9, count: 32))
-        host.hostIdentityPin = pin
+        host = host.settingIdentityPin(pin, for: host.currentConnectionID)
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(host))
-        #expect(decoded.hostIdentityPin == pin)
+        #expect(decoded.currentIdentityPin == pin)
 
-        host.hostIdentityPin = nil
+        host = host.settingIdentityPin(nil, for: host.currentConnectionID)
         let legacy = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(host))
-        #expect(legacy.hostIdentityPin == nil)
+        #expect(legacy.currentIdentityPin == nil)
     }
 
     @Test("釘選規則:第一次記下、相同通過、不同擋下、主機不再出示就擋下、沒釘也沒身分維持現狀")

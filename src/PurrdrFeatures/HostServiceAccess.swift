@@ -55,7 +55,7 @@ public struct HostServiceAccess {
     /// 依主機 id、中繼設定與權杖來源建立中繼模式的主機連線(#979);`nil`(UI 測試、舊測試)時中繼主機一律以 `unsupported` 失敗,不連網路。
     public let makeRelayConnection: (@MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection)?
     /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
-    public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
+    public let makeBridgeConnection: (@MainActor (SSHBridgeTarget, any HostChannel) -> any HostConnection)?
     /// 唯一的撥號閘門(#1383):三種傳輸取憑證前都先問它。由 composition root 的憑證模組給;預設放行(沒有模組的組合與測試)。
     package let gate: any DialGating
     /// 純中繼配對的連線端(#1045);沒有中繼執行設定(UI 測試)時 `nil`。
@@ -76,7 +76,7 @@ public struct HostServiceAccess {
         makeConnection: @escaping @MainActor (HostServiceAddress, DeviceTokenSource) -> any HostConnection = { address, source in
             HTTPSHostConnection(address: address, deviceToken: { try await source.token() })
         },
-        makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
+        makeBridgeConnection: (@MainActor (SSHBridgeTarget, any HostChannel) -> any HostConnection)? = nil,
         makeRelayConnection: (@MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection)? = nil,
         relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
         appVersion: String? = nil, usesRelayFakes: Bool = false, relayAppKeys: (any RelayAppKeyStore)? = nil,
@@ -120,15 +120,15 @@ public struct HostServiceAccess {
 
     /// 已存的 HTTPS 主機的連線。
     @MainActor
-    func connection(for host: HostConfiguration, address: HostServiceAddress) -> any HostConnection {
-        makeConnection(address, tokenSource(for: ConnectionRef(slot: ConnectionSlot(host: host.id, connection: host.currentConnectionID), method: .https)))
+    func connection(for slot: ConnectionSlot, address: HostServiceAddress) -> any HostConnection {
+        makeConnection(address, tokenSource(for: ConnectionRef(slot: slot, method: .https)))
     }
 
     /// 已存的中繼主機的連線:同一份主機服務協定與裝置權杖,傳輸換成中繼(#979)。
     @MainActor
-    func connection(for host: HostConfiguration, relay: RelayAddress) -> any HostConnection {
+    func connection(for slot: ConnectionSlot, relay: RelayAddress) -> any HostConnection {
         guard let makeRelayConnection else { return FailingHostConnection(error: HostServiceError.unsupported("relay")) }
-        return makeRelayConnection(relay, tokenSource(for: ConnectionRef(slot: ConnectionSlot(host: host.id, connection: host.currentConnectionID), method: .relay)))
+        return makeRelayConnection(relay, tokenSource(for: ConnectionRef(slot: slot, method: .relay)))
     }
 }
 
@@ -314,9 +314,9 @@ extension HostServiceAccess {
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             },
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
-            makeBridgeConnection: { host, _ in
+            makeBridgeConnection: { target, _ in
                 // `-demoFailover`:第一組(SSH 橋接)一律連不上,演出自動備援。
-                if unreachableBridgeHosts.contains(host.id) { return FailingHostConnection(error: HostServiceError.unreachable) }
+                if unreachableBridgeHosts.contains(target.slot.host) { return FailingHostConnection(error: HostServiceError.unreachable) }
                 var connection = UITestingHostServiceConnection(
                     base: base, deviceToken: { UITestingHostServiceConnection.token },
                     directory: directory,

@@ -244,7 +244,7 @@ package final class HostConnectionFlow {
         case .failure(SSHConnectionError.hostKeyUnverified(let presented)):
             // Tailscale SSH 的身分已由 tailnet 確認:第一次連線自動記住出示的 key(仍 pin),不問使用者。
             // 只在還沒有 pin 時才會走到這裡;key 之後變了仍是 `hostKeyChanged`,照舊擋下。
-            if ssh.method == .tailscaleSSH, ssh.settings.hostKeyPin == nil, existing?.needsReconfirmation != true {
+            if ssh.method == .tailscaleSSH, ssh.settings.hostKeyPin == nil, existing?.needsReconfirmation(of: entryID) != true {
                 accepted = (presented, ssh.settings.endpoint)
                 var remembered = ssh
                 remembered.settings.hostKeyPin = presented
@@ -316,14 +316,11 @@ package final class HostConnectionFlow {
         }
     }
 
-    /// 這個位址要比對的已記下身分:已存的主機、位址沒變、不用重新確認才有;換了位址或新主機是第一次配對。
+    /// 這個位址要比對的已記下身分:只看正在編輯的這一組自己記下的(#1379、J1);新增一組、換了位址、要重新確認的是第一次配對,不比對。
     private func identityPin(for address: HostServiceAddress) -> HostKeyFingerprint? {
-        guard let existing, !existing.needsReconfirmation else { return nil }
-        // 新增一組連線方式:同一台主機的另一個位址,身分要對得上已記下的指紋(不符一律擋下,ADR-0034)。
-        // 編輯非目前使用的那組也一樣:換位址不能換成別台機器(身分釘選是整台主機的)。
-        if isAdding || entryID != existing.currentConnectionID { return existing.hostIdentityPin }
+        guard let existing, !isAdding, !existing.needsReconfirmation(of: entryID) else { return nil }
         guard existingEntry?.connection.hostService == address || existing.previousConnection(.https)?.hostService == address else { return nil }
-        return existing.hostIdentityPin
+        return existing.identityPin(of: entryID)
     }
 
     /// HTTPS 連線測試每一步(配對、讀 Agent 列表)的期限(#728)。與 `HostCommandDeadline.probe`(10 秒)同風格，
@@ -362,7 +359,7 @@ package final class HostConnectionFlow {
     private func deviceToken(address: HostServiceAddress, pairingCode: String?) async throws -> TestToken {
         guard let code = pairingCode else {
             // 只有位址沒變的那一組才沿用它存著的權杖:改了位址就必須重新配對,舊權杖不能送到新位址。
-            guard let existing, !existing.needsReconfirmation, let entry = existingEntry, reusesToken(of: entry.connection, at: address),
+            guard let existing, !existing.needsReconfirmation(of: entryID), let entry = existingEntry, reusesToken(of: entry.connection, at: address),
                 let token = try hostService.tokens.deviceToken(for: existing.id, connection: entry.id)
             else { throw HostServiceError.notPaired }
             return TestToken(deviceToken: token, readOnly: nil)
@@ -481,27 +478,24 @@ package final class HostConnectionFlow {
     /// 只換這次作用的那一組;新增一組附在最後、不改目前使用。新主機就是單一連線。
     private func composed(name: String, connection: HostConfiguration.Connection, operatingSystem: HostOperatingSystem?, identityPin: HostKeyFingerprint?) -> HostConfiguration {
         guard let existing else {
-            var host = HostConfiguration(id: hostID, name: name, connection: connection, operatingSystem: operatingSystem)
-            host.hostIdentityPin = identityPin
-            return host
+            return HostConfiguration(id: hostID, name: name, connection: connection, operatingSystem: operatingSystem, identityPin: identityPin)
         }
         var host = existing
-        host.needsReconfirmation = false
         if let operatingSystem { host.operatingSystem = operatingSystem }
         // 先前連線(#1208)只記錄:換成這種連線方式了,同種類的那一筆已經用上,清掉避免堆疊。
         host.alternateConnections = existing.alternateConnections.filter { $0.method != connection.method }
         if isAdding {
-            host = host.addingConnection(connection, id: entryID)
-            host.hostIdentityPin = existing.hostIdentityPin ?? identityPin
+            // 新增的一組帶著自己第一次看到的身分,不沿用別組的(J1)。
+            host = host.addingConnection(connection, id: entryID, identityPin: identityPin)
         } else {
             host.name = name
+            // 取代這一組(種類或端點不同)時,`replacingConnection` 自己清掉它的身分;這次連線測試有回報身分就記下。
+            // 作用的那組換了位址:不再是同一台主機的證據,主機 ID 也作廢。
+            let replaced = existing.replacing(entryID, with: connection)
             host = host.replacingConnection(entryID, with: connection)
-            if let identityPin { host.hostIdentityPin = identityPin }
-            // 作用的那組換了位址:不再是同一台主機的證據,主機 ID 與身分釘選都作廢(重新配對時重新記下)。
-            if let previous = existingEntry?.connection, previous.hostService != connection.hostService || previous.ssh?.endpoint.host != connection.ssh?.endpoint.host {
-                if entryID == existing.currentConnectionID { host.hostServiceID = nil }
-                if identityPin == nil, connection.hostService != nil, entryID == existing.currentConnectionID { host.hostIdentityPin = nil }
-            }
+            if let identityPin { host = host.settingIdentityPin(identityPin, for: entryID) }
+            host = host.settingNeedsReconfirmation(false, for: entryID)
+            if replaced, entryID == existing.currentConnectionID { host.hostServiceID = nil }
         }
         return host
     }
@@ -589,8 +583,8 @@ package final class HostConnectionFlow {
         _ token: String, address: HostServiceAddress, slot: ConnectionSlot, host: HostConfiguration, oldSecret: HostSecret?
     ) throws {
         try connectionCredentials.install(
-            IssuedCredential(deviceToken: token, identityPin: host.hostIdentityPin), at: ConnectionRef(slot: slot, method: .https), in: host,
-            retiringVia: existingEntry?.connection, secret: oldSecret, isUnconfirmed: existing?.needsReconfirmation ?? false,
+            IssuedCredential(deviceToken: token, identityPin: host.identityPin(of: slot.connection)), at: ConnectionRef(slot: slot, method: .https), in: host,
+            retiringVia: existingEntry?.connection, secret: oldSecret, isUnconfirmed: existing?.needsReconfirmation(of: entryID) ?? false,
             reason: .repaired
         ) {
             try store.save(host)
@@ -630,9 +624,10 @@ package final class HostConnectionFlow {
     /// 只有主機或埠改變(或新主機)才重設 pin;改名稱、使用者、herdr 設定不重設(行為規格 §8.2)。
     package func pin(for endpoint: SSHEndpoint) -> HostKeyFingerprint? {
         if let accepted, Self.sameMachine(accepted.endpoint, endpoint) { return accepted.fingerprint }
-        if let existing, !existing.needsReconfirmation {
-            // 已存的連線,或改用中繼前記下的先前連線(#1208)。
-            let saved = existing.connections.map(\.connection.ssh) + existing.alternateConnections.map(\.ssh)
+        if let existing {
+            // 已存的(位址已確認的)連線,或改用中繼前記下的先前連線(#1208)。
+            let saved = existing.connections.filter { !$0.needsReconfirmation }.map(\.connection.ssh)
+                + (existing.needsReconfirmation ? [] : existing.alternateConnections.map(\.ssh))
             if let match = saved.compactMap({ $0 }).first(where: { Self.sameMachine($0.endpoint, endpoint) }) { return match.hostKeyPin }
         }
         return nil

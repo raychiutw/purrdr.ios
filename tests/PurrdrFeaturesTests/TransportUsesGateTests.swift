@@ -36,7 +36,7 @@ struct TransportUsesGateTests {
     func httpsAsksTheGate() async throws {
         let gate = RecordingGate()
         let access = HostServiceAccess(tokens: InMemoryDeviceTokenStore(), gate: gate)
-        let connection = access.connection(for: httpsHost, address: httpsHost.hostService!)
+        let connection = access.connection(for: ConnectionSlot(host: httpsHost.id, connection: httpsHost.currentConnectionID), address: httpsHost.hostService!)
 
         _ = try? await connection.readSnapshot()
 
@@ -69,7 +69,7 @@ struct TransportUsesGateTests {
         try tokens.setDeviceToken("device-token", for: host.id, connection: host.currentConnectionID)
         let access = HostServiceAccess(
             tokens: tokens, makeRelayConnection: runtime.connectionFactory(appVersion: nil), relayRuntime: runtime, gate: gate)
-        let connection = access.connection(for: host, relay: address)
+        let connection = access.connection(for: ConnectionSlot(host: host.id, connection: host.currentConnectionID), relay: address)
 
         _ = try? await connection.readSnapshot()
 
