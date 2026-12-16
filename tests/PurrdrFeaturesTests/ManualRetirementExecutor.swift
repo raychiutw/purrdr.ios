@@ -35,6 +35,23 @@ final class ManualRetirementExecutor: RetirementExecuting {
         jobs[id] = nil
     }
 
+    /// 現在等著撥號的數量(模組在每次變動時通知)。
+    private(set) var waitingDialCount = 0
+    private var waitCountObservers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+
+    func noteWaitingDials(_ count: Int) {
+        waitingDialCount = count
+        let ready = waitCountObservers.filter { $0.count == count }
+        waitCountObservers.removeAll { $0.count == count }
+        for observer in ready { observer.continuation.resume() }
+    }
+
+    /// 等到「等著撥號的數量」變成 `count`(以續體等待,不輪詢、不睡)。
+    func waitUntilDialWaiting(_ count: Int) async {
+        if waitingDialCount == count { return }
+        await withCheckedContinuation { waitCountObservers.append((count, $0)) }
+    }
+
     func succeed(_ id: Int) { complete(id, .succeeded) }
 
     func fail(_ id: Int, code: String = "Failure") { complete(id, .failed(code: code)) }
@@ -61,4 +78,18 @@ final class ManualRetirementExecutor: RetirementExecuting {
         guard let job = jobs.removeValue(forKey: id) else { return }
         job.finish(result)
     }
+}
+
+/// 一開始就同步結算的執行器:`start` 在同一個呼叫裡回報成功(不跑 adapter 的工作)。
+/// 用來演出「第一筆已結算,第二筆才建立」的順序——這時引擎裡已經沒有第一筆,重複判斷靠不到它。
+@MainActor
+final class ImmediateRetirementExecutor: RetirementExecuting {
+    func start(
+        _ id: Int, work: @escaping RevocationWork, sink: RevocationSink, deadline: Duration,
+        finish: @escaping @MainActor (RetirementFinish) -> Void
+    ) {
+        finish(.succeeded)
+    }
+
+    func cancel(_ id: Int) {}
 }

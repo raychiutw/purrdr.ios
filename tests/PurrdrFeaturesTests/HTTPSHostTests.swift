@@ -52,7 +52,7 @@ final class HostServiceConnections {
         -> HostServiceAccess {
         HostServiceAccess(tokens: store, pairing: HostServicePairing(http: http), deviceName: "Ray 的 iPhone") { address, token in
             self.addresses.append(address)
-            self.tokens.append(try? token())
+            self.tokens.append(try? token.peek())
             return self.connections.isEmpty ? FakeHostConnection() : self.connections.removeFirst()
         }
     }

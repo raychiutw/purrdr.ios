@@ -154,9 +154,9 @@ package final class HostConnectionFlow {
     private var recorder: TrafficRecording? { traffic?(hostID) }
 
     /// 連線方式的憑證生命週期(#1383):配對換新、這組被換掉、取消未存的配對時,舊權杖的退役都經它
-    /// (共用權杖、撥號互斥、期限、失敗標孤兒的規則只在那裡)。建構時就有一個只認 HTTPS 的獨立實例(單獨使用的流程、測試:
-    /// 舊權杖直接請那個 HTTPS 位址撤銷,其他連線方式沒有撤銷路徑);由 `HostsModel` 組出的畫面在使用前換成共用的那一個。
-    @ObservationIgnored var lifecycle: ConnectionCredentials
+    /// (共用權杖、撥號互斥、期限、失敗標孤兒的規則只在那裡)。composition root 建立的唯一實例,由 `HostScreens` 以 initializer 傳進來、
+    /// 之後不換;沒有傳的(沒有 composition root 的測試)才由 `ConnectionCredentials.standalone` 依這個流程自己的依賴建一個。
+    @ObservationIgnored let lifecycle: ConnectionCredentials
 
     private func metered(_ channel: any HostChannel) -> any HostChannel {
         (channel as? SSHHostChannel)?.attachTraffic(recorder)
@@ -165,7 +165,7 @@ package final class HostConnectionFlow {
 
     package init(
         store: any HostStore, existing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
+        hostService: HostServiceAccess = HostServiceAccess(), connectionCredentials: ConnectionCredentials? = nil,
         target: HostConnectionTarget? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
         sleep: @escaping Sleep = Sleeping.task
@@ -177,7 +177,10 @@ package final class HostConnectionFlow {
         self.credentials = credentials
         self.hostService = hostService
         self.makeChannel = makeChannel
-        lifecycle = ConnectionCredentials(store: hostService.tokens, adapters: .httpsOnly(hostService: hostService))
+        lifecycle = connectionCredentials ?? .standalone(
+            RevocationEnvironment(
+                makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: nil, trafficMeter: { nil },
+                diagnostics: .system(category: "hosts")))
         hostID = existing?.id ?? UUID()
     }
 
@@ -276,7 +279,8 @@ package final class HostConnectionFlow {
                 phase = .testing
             }
             let testToken = pairedToken
-            let connection = hostService.makeConnection(address) { testToken.deviceToken }
+            let connection = hostService.makeConnection(
+                address, .fixed(testToken.deviceToken, ref: ConnectionRef(slot: ConnectionSlot(host: hostID, connection: entryID), method: .https)))
             (connection as? HTTPSHostConnection)?.attachTraffic(recorder)
             // 主機身分釘選(purrdr.ios#903):已存、位址沒變、不用重新確認的主機要對得上記下的指紋;其餘是第一次配對,記下這次看到的。
             let pinning = (connection as? HTTPSHostConnection)?.identityPinning
@@ -588,7 +592,7 @@ package final class HostConnectionFlow {
         _ token: String, address: HostServiceAddress, slot: ConnectionSlot, host: HostConfiguration, oldSecret: HostSecret?
     ) throws {
         try lifecycle.install(
-            IssuedCredential(deviceToken: token, identityPin: host.hostIdentityPin), at: slot, via: .https(address), in: host,
+            IssuedCredential(deviceToken: token, identityPin: host.hostIdentityPin), at: ConnectionRef(slot: slot, method: .https), in: host,
             retiringVia: existingEntry?.connection, secret: oldSecret, isUnconfirmed: existing?.needsReconfirmation ?? false,
             reason: .repaired
         ) {

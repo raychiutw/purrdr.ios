@@ -105,7 +105,8 @@ extension CredentialAdapter {
     func hostRemoved(_ host: UUID) {}
 }
 
-/// 唯一一個對 `ConnectionMethod` 的 exhaustive switch 的所在。正式與測試各給三個 adapter。
+/// 憑證模組內(本檔、`CredentialAdapters`、`RevocationChannels`)唯一一個對 `ConnectionMethod` 的 exhaustive switch 的所在;
+/// 憑證模組以外的畫面與連線程式(例如 `HostsModel.transportCode`、`HostConnectionFlow`)依連線方式分支與憑證無關,不受這條限制。正式與測試各給三個 adapter。
 package struct CredentialAdapters {
     var https: any CredentialAdapter
     var ssh: any CredentialAdapter
@@ -140,6 +141,12 @@ package protocol RetirementExecuting: AnyObject {
         _ id: Int, work: @escaping RevocationWork, sink: RevocationSink, deadline: Duration,
         finish: @escaping @MainActor (RetirementFinish) -> Void)
     func cancel(_ id: Int)
+    /// 等著撥號的數量變了(模組通知;測試替身據此觀察,正式實作不用理)。
+    func noteWaitingDials(_ count: Int)
+}
+
+extension RetirementExecuting {
+    package func noteWaitingDials(_ count: Int) {}
 }
 
 @MainActor
@@ -215,14 +222,28 @@ final class Retirement {
 
 /// 使用者看得到的孤兒:`hosts` 是可能還留著沒人用的已配對裝置的主機(主機服務頁的提示);
 /// `removedHostCount` 是整台主機刪除時沒能撤銷的次數(主機已不在列表上,設定的主機清單提示一次)。
-struct OrphanLedger: Equatable {
-    var hosts: Set<UUID> = []
-    var removedHostCount = 0
+/// 記錄只有模組做;使用者的確認(`acknowledge`、`dismissRemovedNotice`)是帳本自己的操作。
+@MainActor
+@Observable
+final class OrphanLedger {
+    private(set) var hosts: Set<UUID> = []
+    private(set) var removedHostCount = 0
+
+    /// 使用者在那台主機的已配對裝置撤銷了任何一筆:提示的使命完成。
+    func acknowledge(host: UUID) { hosts.remove(host) }
+
+    func dismissRemovedNotice() { removedHostCount = 0 }
+
+    fileprivate func record(host: UUID) { hosts.insert(host) }
+
+    fileprivate func recordRemovedHost() { removedHostCount += 1 }
 }
 
 enum CredentialInstallError: Error, Equatable {
     /// 寫入後讀回的權杖與寫入的不同(Keychain 沒有真的寫進去)。
     case readBackMismatch
+    /// 傳入的主機在這一組沒有對應 `ConnectionRef` 的連線設定(呼叫端要先把新設定放進主機再交進來)。
+    case slotMismatch
 }
 
 /// 退役的意圖(唯一入口 `retire(_:)`):呼叫端說「發生了什麼」,規則與順序都在模組裡。
@@ -243,8 +264,9 @@ enum RetireIntent {
 /// 這裡只執行它的決策。**沒有任何對 `HostsModel` 的回呼**:拓撲(有哪幾組)隨呼叫傳入,撥號端以 `ConnectionRef` 傳入。
 @MainActor
 @Observable
-final class ConnectionCredentials {
-    private(set) var orphans = OrphanLedger()
+public final class ConnectionCredentials {
+    /// 使用者看得到的孤兒;確認與關掉提示都是帳本自己的操作。
+    @ObservationIgnored let orphans = OrphanLedger()
 
     @ObservationIgnored private let store: any DeviceTokenStore
     @ObservationIgnored private let adapters: CredentialAdapters
@@ -257,7 +279,6 @@ final class ConnectionCredentials {
     @ObservationIgnored private var sinks: [TokenRetirementEngine.ID: RevocationSink] = [:]
     /// 等著撥號的:撥號時這把鍵被租約持有,等租約釋放(`releaseLease` 決策)才前進。
     @ObservationIgnored private var dialWaiters: [UUID: (key: ExclusivityKey, continuation: CheckedContinuation<Void, any Error>)] = [:]
-    @ObservationIgnored private var waitCountObservers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     init(
         store: any DeviceTokenStore, adapters: CredentialAdapters, executor: any RetirementExecuting = TaskRetirementExecutor(),
@@ -272,22 +293,9 @@ final class ConnectionCredentials {
     // MARK: - 撥號閘門
 
     /// 唯一的撥號閘門:傳輸層取憑證前先問它。
-    var gate: any DialGating { Gate(credentials: self) }
+    package var gate: any DialGating { Gate(credentials: self) }
 
-    /// 現在等著撥號的數量。
-    var waitingDialCount: Int { dialWaiters.count }
-
-    /// 測試接點:等到「等著撥號的數量」變成 `count`(以續體等待,不輪詢、不睡)。
-    func waitUntilDialWaiting(_ count: Int) async {
-        if dialWaiters.count == count { return }
-        await withCheckedContinuation { waitCountObservers.append((count, $0)) }
-    }
-
-    private func dialWaitersChanged() {
-        let ready = waitCountObservers.filter { $0.count == dialWaiters.count }
-        waitCountObservers.removeAll { $0.count == dialWaiters.count }
-        for observer in ready { observer.continuation.resume() }
-    }
+    private func dialWaitersChanged() { executor.noteWaitingDials(dialWaiters.count) }
 
     private struct Gate: DialGating {
         let credentials: ConnectionCredentials
@@ -328,13 +336,6 @@ final class ConnectionCredentials {
         dialWaitersChanged()
     }
 
-    // MARK: - 孤兒提示
-
-    /// 使用者在那台主機的已配對裝置撤銷了任何一筆:提示的使命完成。
-    func acknowledgeOrphans(host: UUID) { orphans.hosts.remove(host) }
-
-    func dismissRemovedHostNotice() { orphans.removedHostCount = 0 }
-
     // MARK: - 配對取得與換新(Saga)
 
     /// 順序由簽章強制(呼叫端寫不反):寫入新權杖與附屬憑證並讀回確認 → `commit`(存主機設定並同步更新記憶體的 hosts)→ 才開始撤銷舊的。
@@ -343,11 +344,16 @@ final class ConnectionCredentials {
     /// 舊權杖屬於另一個位址(HTTPS 換了位址重新配對)時用 `retiringVia` 指定舊那組。`host` 是存檔之後的這台主機(拓撲)。
     @discardableResult
     func install(
-        _ issued: IssuedCredential, at slot: ConnectionSlot, via connection: HostConfiguration.Connection, in host: HostConfiguration?,
+        _ issued: IssuedCredential, at ref: ConnectionRef, in host: HostConfiguration,
         retiringVia: HostConfiguration.Connection? = nil, secret: HostSecret? = nil,
         isUnconfirmed: Bool = false, reason: RetirementReason = .repaired, commit: () throws -> Void
     ) throws -> Retirement? {
-        let adapter = adapters.adapter(for: connection.method)
+        let slot = ref.slot
+        // 新憑證所在的連線:存檔之後的主機在這一組的設定;`ref` 的連線方式要與它一致。
+        guard let connection = host.connections.first(where: { $0.id == slot.connection })?.connection, connection.method == ref.method else {
+            throw CredentialInstallError.slotMismatch
+        }
+        let adapter = adapters.adapter(for: ref.method)
         let previous = (try? store.deviceToken(for: slot.host, connection: slot.connection)) ?? nil
         let compensation = try adapter.stageAttachments(issued.attachments, at: slot)
         do {
@@ -398,18 +404,27 @@ final class ConnectionCredentials {
         case .hostRemoved(let host, let secret, let cleanup):
             let ordered = host.connections.filter { $0.id == host.currentConnectionID } + host.connections.filter { $0.id != host.currentConnectionID }
             var result: [Retirement] = []
+            // 同一把權杖存在好幾組:只撤銷一次,其餘組只清本機的鍵、共用同一個把手。
+            // 靠引擎的重複判斷不夠——前一筆可能已經結算(引擎裡不再有它)第二筆才建立,所以這裡自己記這一次呼叫處理過的權杖。
+            var submitted: [String: Retirement] = [:]
             for entry in ordered {
                 let slot = ConnectionSlot(host: host.id, connection: entry.id)
                 let isCurrent = entry.id == host.currentConnectionID
                 let token = storedToken(slot)
                 let entryCleanup = isCurrent ? cleanup : nil
                 guard token != nil || entryCleanup != nil else { continue }
-                result.append(
-                    submit(
-                        RetiringCredential(
-                            slot: slot, token: token, via: entry.connection, host: host, secret: secret,
-                            isUnconfirmed: host.needsReconfirmation, cleanup: entryCleanup),
-                        reason: .hostRemoved))
+                if let token, entryCleanup == nil, let first = submitted[token] {
+                    try? store.setDeviceToken(nil, for: slot.host, connection: slot.connection)
+                    result.append(first)
+                    continue
+                }
+                let retirement = submit(
+                    RetiringCredential(
+                        slot: slot, token: token, via: entry.connection, host: host, secret: secret,
+                        isUnconfirmed: host.needsReconfirmation, cleanup: entryCleanup),
+                    reason: .hostRemoved)
+                if let token { submitted[token] = retirement }
+                result.append(retirement)
             }
             for adapter in adapters.all { adapter.hostRemoved(host.id) }
             return result
@@ -495,11 +510,13 @@ final class ConnectionCredentials {
     private func start(_ id: TokenRetirementEngine.ID, deadline: Duration) {
         guard let job = jobs[id] else { return }
         sinks[id] = job.sink
-        executor.start(id, work: job.work, sink: job.sink, deadline: deadline) { [weak self] finish in
+        // 強參考:執行器在期限內一定會回報一次,這一筆的結果才一定會結算(`Retirement.outcome` 不會懸著);
+        // 回報完閉包就被丟掉,不會讓模組永遠不釋放。
+        executor.start(id, work: job.work, sink: job.sink, deadline: deadline) { finish in
             switch finish {
-            case .succeeded: self?.send(.attemptSucceeded(id))
-            case .failed(let code): self?.send(.attemptFailed(id, code: code))
-            case .deadline: self?.send(.deadlineReached(id))
+            case .succeeded: self.send(.attemptSucceeded(id))
+            case .failed(let code): self.send(.attemptFailed(id, code: code))
+            case .deadline: self.send(.deadlineReached(id))
             }
         }
     }
@@ -510,7 +527,7 @@ final class ConnectionCredentials {
         guard let (handle, reason) = handles[id] else { return }
         handles[id] = nil
         if case .orphaned = outcome {
-            if reason == .hostRemoved { orphans.removedHostCount += 1 } else { orphans.hosts.insert(handle.slot.host) }
+            if reason == .hostRemoved { orphans.recordRemovedHost() } else { orphans.record(host: handle.slot.host) }
         }
         handle.settle(outcome, deviceKeyLeftBehind: report)
     }

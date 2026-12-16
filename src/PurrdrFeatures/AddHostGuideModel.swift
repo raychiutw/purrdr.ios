@@ -250,18 +250,21 @@ public final class AddHostGuideModel {
 
     public init(
         store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess = HostServiceAccess(),
+        connectionCredentials: ConnectionCredentials? = nil,
         existing: HostConfiguration? = nil, isSignedIn: @escaping @MainActor () async -> Bool = { false },
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         self.credentials = credentials
         self.isSignedIn = isSignedIn
         flow = HostConnectionFlow(
-            store: store, existing: existing, credentials: credentials, hostService: hostService, makeChannel: makeChannel)
+            store: store, existing: existing, credentials: credentials, hostService: hostService,
+            connectionCredentials: connectionCredentials, makeChannel: makeChannel)
     }
 
     /// 帶著資料進來:匯入(資料已齊直接到測試連線;HTTPS 分享連結沒有配對碼，到配對)或待配對(直接到配對)。
     public convenience init(
         store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess = HostServiceAccess(),
+        connectionCredentials: ConnectionCredentials? = nil,
         isSignedIn: @escaping @MainActor () async -> Bool = { false },
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
         shortcut: Shortcut, addressPolicy: HostServiceAddress.Policy = .current
@@ -270,7 +273,7 @@ public final class AddHostGuideModel {
         case .needsPairing(let host):
             guard let address = host.hostService else { throw ShortcutError.needsEditor }
             self.init(
-                store: store, credentials: credentials, hostService: hostService, existing: host, isSignedIn: isSignedIn,
+                store: store, credentials: credentials, hostService: hostService, connectionCredentials: connectionCredentials, existing: host, isSignedIn: isSignedIn,
                 makeChannel: makeChannel)
             kind = .https
             presetName = host.name
@@ -279,7 +282,9 @@ public final class AddHostGuideModel {
         case .importLink(let url):
             if HostServicePairingLink.isPairingLink(url) {
                 let link = try HostServicePairingLink(url: url, policy: addressPolicy)
-                self.init(store: store, credentials: credentials, hostService: hostService, isSignedIn: isSignedIn, makeChannel: makeChannel)
+                self.init(
+                    store: store, credentials: credentials, hostService: hostService, connectionCredentials: connectionCredentials,
+                    isSignedIn: isSignedIn, makeChannel: makeChannel)
                 self.addressPolicy = addressPolicy
                 kind = .https
                 load(link.address)
@@ -289,7 +294,9 @@ public final class AddHostGuideModel {
                 return
             }
             let shared = try HostShareLink.decode(url, policy: addressPolicy)
-            self.init(store: store, credentials: credentials, hostService: hostService, isSignedIn: isSignedIn, makeChannel: makeChannel)
+            self.init(
+                    store: store, credentials: credentials, hostService: hostService, connectionCredentials: connectionCredentials,
+                    isSignedIn: isSignedIn, makeChannel: makeChannel)
             self.addressPolicy = addressPolicy
             presetName = shared.name
             switch shared.connectionMethod {
@@ -335,10 +342,6 @@ public final class AddHostGuideModel {
         flow.traffic = provider
     }
 
-    /// 換成 `HostsModel` 共用的憑證生命週期(#1383):取消未存的配對時剛拿到的權杖由它撤銷。
-    func useCredentials(_ credentials: ConnectionCredentials) {
-        flow.lifecycle = credentials
-    }
 
     /// 接上主機服務安裝器:存好 SSH 主機後多一頁檢查與徵求安裝同意。沒接(Demo、測試)就照舊直接完成。
     package func attachHostServiceInstaller(_ make: @escaping @MainActor (HostConfiguration) -> HostServiceInstaller?) {

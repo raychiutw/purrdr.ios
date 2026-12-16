@@ -42,7 +42,9 @@ struct ConnectionMethodsReviewTests {
         return model
     }
 
-    func httpsFlow(existing host: HostConfiguration, target: HostConnectionTarget, identity: HostIdentityFixture? = nil) async -> HostConnectionFlow {
+    func httpsFlow(existing host: HostConfiguration, target: HostConnectionTarget, identity: HostIdentityFixture? = nil,
+        connectionCredentials: ConnectionCredentials? = nil
+    ) async -> HostConnectionFlow {
         let provider: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = identity.map { fixture in
             { @Sendable (challenge: String?) -> HostServiceProtocol.HostIdentity? in fixture.identity(challenge: challenge) }
         }
@@ -52,8 +54,8 @@ struct ConnectionMethodsReviewTests {
             service.connection()
         }
         return HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: access, target: target,
-            makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
+            store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: access, connectionCredentials: connectionCredentials,
+            target: target, makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
     }
 
     func sshDraft() -> HostConnectionDraft {

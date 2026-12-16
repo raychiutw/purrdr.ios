@@ -25,19 +25,19 @@ struct ConnectionLeftoversTests {
     }
 
     func flow(_ host: HostConfiguration, target: HostConnectionTarget, https: Bool, log: RetireLog) async -> HostConnectionFlow {
+        // 真的 adapter 規則(互斥鍵、沿用判斷),撤銷工作換成記錄;權杖存放與這支流程用的相同,建構時就交給流程(不換實例)。
+        log.result = true
+        let credentials = ConnectionCredentials(
+            store: reviews.tokens, adapters: log.adapters(), executor: reviews.executor, policy: .standard)
         let flow: HostConnectionFlow
         if https {
-            flow = await reviews.httpsFlow(existing: host, target: target)
+            flow = await reviews.httpsFlow(existing: host, target: target, connectionCredentials: credentials)
         } else {
             flow = HostConnectionFlow(
                 store: reviews.store, existing: host, credentials: HostCredentials(secrets: reviews.secrets),
-                hostService: HostServiceAccess(tokens: reviews.tokens), target: target,
+                hostService: HostServiceAccess(tokens: reviews.tokens), connectionCredentials: credentials, target: target,
                 makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         }
-        // 真的 adapter 規則(互斥鍵、沿用判斷),撤銷工作換成記錄;換成這支流程用的權杖存放。
-        log.result = true
-        flow.lifecycle = ConnectionCredentials(
-            store: reviews.tokens, adapters: log.adapters(), executor: reviews.executor, policy: .standard)
         return flow
     }
 

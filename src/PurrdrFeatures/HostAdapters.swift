@@ -126,8 +126,6 @@ struct HostAdapterEnvironment {
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
     /// 第一次連上 HTTPS 主機時看到它的身分指紋:存回主機設定(purrdr.ios#903)。
     var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID) -> Void = { _, _ in }
-    /// 撥號閘門(#1383):中繼的連線取憑證前先問它;`nil`(憑證模組還沒建好、測試)不擋。
-    var dialGate: @MainActor () -> (any DialGating)? = { nil }
     /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
     var eventContext: @MainActor (_ host: String, _ transport: RelayTransportKind) -> RelayDiagnosticsContext? = { _, _ in nil }
 }
@@ -362,8 +360,14 @@ final class SSHHostAdapter: HostAdapter {
         let token = SSHHostServiceDeviceToken(
             host: host.id, connection: host.currentConnectionID, store: environment.hostService.tokens,
             pairing: SSHHostServicePairing(execute: execute), deviceName: environment.hostService.deviceName)
+        // 撥號閘門(#1383):取權杖(含 ssh-pair 換權杖)之前先問,退役舊權杖持有租約時等到釋放。
+        let source = environment.hostService.tokenSource(
+            for: ConnectionRef(slot: ConnectionSlot(host: host.id, connection: host.currentConnectionID), method: host.connection.method))
         let connection = HTTPSHostConnection(
-            transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() },
+            transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: {
+                try await source.permit()
+                return try await token.token()
+            },
             appVersion: environment.hostService.appVersion)
         connection.attachDiagnostics(environment.eventContext(host.id.uuidString, .ssh))
         // 自動備援開著時 SSH 橋接也驗主機身分(#1271):主機服務的身分是整台主機的,記下來之後備援到別組(例如 HTTPS)才有東西比對。
@@ -460,7 +464,7 @@ final class HTTPSHostAdapter: HostAdapter {
         let connection: any HostConnection
         switch configuration.connection {
         case .https(let address): connection = environment.hostService.connection(for: configuration, address: address)
-        case .relay(let relay): connection = environment.hostService.connection(for: configuration, relay: relay, gate: environment.dialGate())
+        case .relay(let relay): connection = environment.hostService.connection(for: configuration, relay: relay)
         case .tailscaleSSH, .openSSH: return nil
         }
         let record = environment.recordHostIdentity

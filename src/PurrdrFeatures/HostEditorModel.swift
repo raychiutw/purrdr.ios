@@ -259,11 +259,6 @@ public final class HostEditorModel {
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
     }
-    /// 換成 `HostsModel` 共用的憑證生命週期(#1383):替換連線方式、重新配對、取消未存的配對時,舊權杖由它退役,失敗由它標出可能留有的裝置。
-    /// (公開的 init 不能收內部型別,所以與 `attachTraffic` 一樣在建構之後、使用之前接上。)
-    func useCredentials(_ credentials: ConnectionCredentials) {
-        flow.lifecycle = credentials
-    }
     private let originalIcon: HostIcon
     /// 儲存後套用圖示(主機 id 存好才知道)。
     private let saveIcon: @MainActor (HostIcon, UUID) -> Void
@@ -279,7 +274,7 @@ public final class HostEditorModel {
 
     public init(
         store: any HostStore, editing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
+        hostService: HostServiceAccess = HostServiceAccess(), connectionCredentials: ConnectionCredentials? = nil,
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
         connectionTarget: HostConnectionTarget? = nil,
@@ -297,7 +292,8 @@ public final class HostEditorModel {
         }
         existing = readable
         flow = HostConnectionFlow(
-            store: store, existing: editing, credentials: credentials, hostService: hostService, target: connectionTarget,
+            store: store, existing: editing, credentials: credentials, hostService: hostService,
+            connectionCredentials: connectionCredentials, target: connectionTarget,
             makeChannel: makeChannel)
         self.icon = icon
         originalIcon = icon
@@ -327,13 +323,13 @@ public final class HostEditorModel {
     /// 所以連線測試只接受那一把 key(主機出示別的 key 時一樣阻擋);仍要測試通過才能儲存。
     public convenience init(
         store: any HostStore, importing shared: SharedHost, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
+        hostService: HostServiceAccess = HostServiceAccess(), connectionCredentials: ConnectionCredentials? = nil,
         saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         self.init(
-            store: store, editing: nil, credentials: credentials, hostService: hostService, saveIcon: saveIcon,
-            makeChannel: makeChannel)
+            store: store, editing: nil, credentials: credentials, hostService: hostService,
+            connectionCredentials: connectionCredentials, saveIcon: saveIcon, makeChannel: makeChannel)
         name = shared.name
         chosenMethod = shared.connectionMethod
         if let hostService = shared.hostService {
@@ -351,13 +347,13 @@ public final class HostEditorModel {
     /// 從主機配對指令的 QR code(`purrdr://pair?…`)新增 HTTPS 主機：帶入位址與配對碼，名稱預設是主機名稱的第一段。
     public convenience init(
         store: any HostStore, pairing link: HostServicePairingLink, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
+        hostService: HostServiceAccess = HostServiceAccess(), connectionCredentials: ConnectionCredentials? = nil,
         saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         self.init(
-            store: store, editing: nil, credentials: credentials, hostService: hostService, saveIcon: saveIcon,
-            makeChannel: makeChannel)
+            store: store, editing: nil, credentials: credentials, hostService: hostService,
+            connectionCredentials: connectionCredentials, saveIcon: saveIcon, makeChannel: makeChannel)
         apply(link)
     }
 

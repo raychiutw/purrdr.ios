@@ -201,7 +201,7 @@ struct ConnectionSwitchMatrixTests {
                 tokens: tokens, deviceName: "iPhone",
                 makeConnection: { _, _ in self.next(.https) },
                 makeBridgeConnection: { _, _ in self.next(.ssh) },
-                makeRelayConnection: { _, _, _, _ in self.next(.relay) })
+                makeRelayConnection: { _, _ in self.next(.relay) })
         }
     }
 

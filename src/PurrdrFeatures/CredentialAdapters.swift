@@ -63,7 +63,7 @@ struct RelayAdapter: CredentialAdapter {
 extension CredentialAdapters {
     /// 正式組合:撤銷管道由 `RevocationChannels` 包著(token 庫、中繼 runtime、SSH 通道工廠、推播服務都來自 composition root 的環境)。
     @MainActor
-    static func standard(environment: HostAdapterEnvironment) -> CredentialAdapters {
+    static func standard(environment: RevocationEnvironment) -> CredentialAdapters {
         let channels = RevocationChannels(environment: environment)
         return CredentialAdapters(
             https: TokenAdapter(
@@ -81,33 +81,5 @@ extension CredentialAdapters {
                 },
                 revoke: { channels.ssh($0) }),
             relay: RelayAdapter(appKeys: environment.hostService.relayAppKeys, revoke: { channels.relay($0) }))
-    }
-
-    /// 只認 HTTPS 的撤銷、其他連線方式沒有管道的組合:單獨使用的流程(沒有 `HostsModel` 的連線編輯器與引導、測試)。
-    @MainActor
-    static func httpsOnly(hostService: HostServiceAccess) -> CredentialAdapters {
-        let channels = HTTPSOnlyRevocation(pairing: hostService.pairing)
-        let https = TokenAdapter(
-            family: .https,
-            survives: { old, new in
-                guard let old = old.hostService, let new = new.hostService else { return false }
-                return old == new
-            },
-            revoke: { channels.revoke($0) })
-        let unavailable = TokenAdapter(family: .ssh, survives: { _, _ in false }, revoke: { _ in .unavailable(.noRevocationPath) })
-        return CredentialAdapters(
-            https: https, ssh: unavailable,
-            relay: RelayAdapter(appKeys: hostService.relayAppKeys, revoke: { _ in .unavailable(.noRevocationPath) }))
-    }
-}
-
-private struct HTTPSOnlyRevocation {
-    let pairing: HostServicePairing
-
-    @MainActor
-    func revoke(_ credential: RetiringCredential) -> RevocationPlan {
-        guard let address = credential.via.hostService, let token = credential.token else { return .unavailable(.noRevocationPath) }
-        let pairing = pairing
-        return .attempt({ _ in try await pairing.revoke(address: address, deviceToken: token, traffic: nil) })
     }
 }

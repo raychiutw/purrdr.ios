@@ -100,7 +100,7 @@ enum UITestingEnvironment {
             plusAvailability: configuration.disablesPlus ? .disabled : .enabled,
             // 推播(#29):不請求權限、不註冊 APNs、配對只在記憶體;假後台的會員把通知權限當作已允許。
             push: pushParts,
-            makeHosts: { push in hosts(configuration, demo: demo, tailscaleCheck: tailscaleCheck, push: push) },
+            makeHosts: { push, meter in hosts(configuration, demo: demo, tailscaleCheck: tailscaleCheck, push: push, trafficMeter: meter) },
             // UI 測試預設就在 Demo 模式;有種主機、`-uiTestingNoHosts` 時不在,`-selectDemo` 強制在(#741;規則在 `LaunchConfiguration`)。
             startsInDemoMode: configuration.startsInDemoMode,
             trafficStore: InMemoryTrafficStore(days: configuration.seedsDataUsage ? seededTrafficDays() : []),
@@ -130,11 +130,36 @@ enum UITestingEnvironment {
     // MARK: 主機清單
 
     private static func hosts(
-        _ configuration: LaunchConfiguration, demo: DemoHost, tailscaleCheck: TailscaleCheckModel, push: PushService
+        _ configuration: LaunchConfiguration, demo: DemoHost, tailscaleCheck: TailscaleCheckModel, push: PushService, trafficMeter: TrafficMeter
     ) -> HostsDependencies {
         // 祕密只放記憶體;裝置金鑰是軟體金鑰(模擬器沒有 Secure Enclave)。
         let credentials = HostCredentials(secrets: EphemeralHostSecretStore(), deviceKey: EphemeralDeviceKey())
         let seeded = configuration.seededHosts
+        // 連線方式的憑證模組:建立一次(#1383),HostsModel 與畫面 model 共用;撤銷連線不過撥號閘門,所以先用沒有閘門的存取建,再換上它的閘門。
+        let makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel = { endpoint, pin, _ in
+            if configuration.promptsHostKey, pin == nil { return DemoHostKeyPromptChannel() as any HostChannel }
+            if endpoint.host == unreachableHost.ssh?.endpoint.host || endpoint.host == failoverHost.ssh?.endpoint.host {
+                return DemoUnreachableChannel() as any HostChannel
+            }
+            return demo
+        }
+        let baseHostService = HostServiceAccess.uiTesting(
+            base: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
+            hostServiceVersion: configuration.hostServiceIsOutdated ? "0.0.1" : FixedHostServiceReleases.uiTestingLatestVersion,
+            pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
+            // `-demoFailover`:第二組(HTTPS)已配對;第一組(SSH 橋接)一律連不上。
+            pairedConnections: seeded.contains(.failoverBox) ? [(failoverHost.id, failoverBackupID)] : [],
+            // `-seedUnreachableHost`:Build Box 的橋接也連不上,清單列才會顯示警告與「Couldn’t connect through …」。
+            unreachableBridgeHosts: Set((seeded.contains(.failoverBox) ? [failoverHost.id] : []) + (seeded.contains(.buildBox) ? [unreachableHost.id] : [])),
+            // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
+            directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
+            // `-uiTestingRelayMode`:中繼配對與啟用走假的,不連網路(#1098)。
+            relayFakes: configuration.enablesRelayMode)
+        let diagnostics = DiagnosticLog.system(category: "hosts")
+        let wiring = ConnectionCredentials.assemble(
+            environment: RevocationEnvironment(
+                makeChannel: makeChannel, credentials: credentials, hostService: baseHostService, pushService: push,
+                trafficMeter: { trafficMeter }, diagnostics: diagnostics))
         return HostsDependencies(
             stores: HostsStores(
                 hosts: EphemeralHostStore(hosts: seededHosts(seeded)), selection: InMemoryHostSelectionStore(configuration.selectsDemo ? .demo : nil),
@@ -158,36 +183,19 @@ enum UITestingEnvironment {
             connectivity: HostsConnectivity(
                 credentials: credentials,
                 // HTTPS 主機:配對不連網路,連線是 Demo 主機。`-demoOutdatedHostService`:主機服務是舊版(更新提示,#198)。
-                hostService: .uiTesting(
-                    base: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
-                    hostServiceVersion: configuration.hostServiceIsOutdated ? "0.0.1" : FixedHostServiceReleases.uiTestingLatestVersion,
-                    pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
-                    // `-demoFailover`:第二組(HTTPS)已配對;第一組(SSH 橋接)一律連不上。
-                    pairedConnections: seeded.contains(.failoverBox) ? [(failoverHost.id, failoverBackupID)] : [],
-                    // `-seedUnreachableHost`:Build Box 的橋接也連不上,清單列才會顯示警告與「Couldn’t connect through …」。
-                    unreachableBridgeHosts: Set((seeded.contains(.failoverBox) ? [failoverHost.id] : []) + (seeded.contains(.buildBox) ? [unreachableHost.id] : [])),
-                    // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
-                    directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
-                    // `-uiTestingRelayMode`:中繼配對與啟用走假的,不連網路(#1098)。
-                    relayFakes: configuration.enablesRelayMode),
+                hostService: wiring.hostService,
                 // 最新的主機服務版本固定,不連 GitHub(#362)。
                 hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases.uiTesting, store: InMemoryHostServiceUpdateStore()),
                 tailscaleCheck: tailscaleCheck,
                 // `-seedUnreachableHost` 的主機一律連不上(多主機情境:一台連不上不影響其他台)。
-                makeChannel: { endpoint, pin, _ in
-                    if configuration.promptsHostKey, pin == nil { return DemoHostKeyPromptChannel() as any HostChannel }
-                    if endpoint.host == unreachableHost.ssh?.endpoint.host || endpoint.host == failoverHost.ssh?.endpoint.host {
-                        return DemoUnreachableChannel() as any HostChannel
-                    }
-                    return demo
-                }),
+                makeChannel: makeChannel),
             services: HostsServices(
                 push: push,
                 // UI 測試的圖片副本放暫存資料夾,不留在 app 的資料裡。
                 attachmentStore: FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "Attachments")),
                 // 模型目錄:UI 測試不給,不連網路。
                 publicModelCatalog: nil,
-                diagnostics: .system(category: "hosts"), sleep: Sleeping.task))
+                diagnostics: diagnostics, sleep: Sleeping.task, credentials: wiring.credentials))
     }
 
     // MARK: 會員

@@ -59,7 +59,7 @@ struct ConnectionCredentialsTests {
         #expect(executor.runningIDs.isEmpty)
         #expect(try store.deviceToken(for: host, connection: relaySlot.connection) == nil)
         #expect(try store.deviceToken(for: host, connection: httpsSlot.connection) == "T")
-        #expect(credentials.orphans == OrphanLedger())
+        #expect(credentials.orphans.hosts.isEmpty && credentials.orphans.removedHostCount == 0)
     }
 
     @Test("成功撤銷:工作跑完結果 revoked,不標孤兒")
@@ -71,7 +71,7 @@ struct ConnectionCredentialsTests {
         await executor.runAll()
         #expect(retirement.settledOutcome == .revoked)
         #expect(https.log.all == ["revoke:old"])
-        #expect(credentials.orphans == OrphanLedger())
+        #expect(credentials.orphans.hosts.isEmpty && credentials.orphans.removedHostCount == 0)
     }
 
     @Test("撤銷失敗:標孤兒;之後在已配對裝置撤銷任一筆就 acknowledge")
@@ -83,7 +83,7 @@ struct ConnectionCredentialsTests {
         await executor.runAll()
         #expect(retirement.settledOutcome == .orphaned(.failed(code: "Failure")))
         #expect(credentials.orphans.hosts == [host])
-        credentials.acknowledgeOrphans(host: host)
+        credentials.orphans.acknowledge(host: host)
         #expect(credentials.orphans.hosts.isEmpty)
     }
 
@@ -116,7 +116,7 @@ struct ConnectionCredentialsTests {
         ).first
         #expect(retirement?.settledOutcome == .expiresOnHost)
         #expect(https.revocations.isEmpty)
-        #expect(credentials.orphans == OrphanLedger())
+        #expect(credentials.orphans.hosts.isEmpty && credentials.orphans.removedHostCount == 0)
     }
 
     @Test("同主機同權杖重複退役:只撤銷一次,回同一個把手")
@@ -192,11 +192,11 @@ struct ConnectionCredentialsTests {
         credentials.retire(.discarded(token: "old", slot: relaySlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
         let dial = Task { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
 
-        await credentials.waitUntilDialWaiting(1)
+        await executor.waitUntilDialWaiting(1)
         executor.succeed(0)
 
         try await dial.value
-        #expect(credentials.waitingDialCount == 0)
+        #expect(executor.waitingDialCount == 0)
     }
 
     @Test("閘門:期限到(撤銷卡住)也放行等待的撥號")
@@ -204,7 +204,7 @@ struct ConnectionCredentialsTests {
         let credentials = makeCredentials()
         credentials.retire(.discarded(token: "old", slot: relaySlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
         let dial = Task { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
-        await credentials.waitUntilDialWaiting(1)
+        await executor.waitUntilDialWaiting(1)
         executor.fireDeadline(0)
         try await dial.value
     }
@@ -215,7 +215,7 @@ struct ConnectionCredentialsTests {
         credentials.retire(.discarded(token: "old", slot: relaySlot, via: relayVia, attachments: .relay(appKey: "foreign"), isPendingApproval: false, reason: .wrongHost))
         try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay))
         try await credentials.gate.permit(ConnectionRef(slot: httpsSlot, method: .https))
-        #expect(credentials.waitingDialCount == 0)
+        #expect(executor.waitingDialCount == 0)
     }
 
     @Test("閘門:等待的撥號被取消就離開,不佔著等待者")
@@ -223,10 +223,10 @@ struct ConnectionCredentialsTests {
         let credentials = makeCredentials()
         credentials.retire(.discarded(token: "old", slot: relaySlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
         let dial = Task { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
-        await credentials.waitUntilDialWaiting(1)
+        await executor.waitUntilDialWaiting(1)
 
         dial.cancel()
-        await credentials.waitUntilDialWaiting(0)
+        await executor.waitUntilDialWaiting(0)
 
         let result = await dial.result
         #expect(throws: CancellationError.self) { try result.get() }
@@ -238,10 +238,10 @@ struct ConnectionCredentialsTests {
         credentials.retire(.discarded(token: "a", slot: relaySlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
         credentials.retire(.discarded(token: "b", slot: sshSlot, via: relayVia, attachments: .none, isPendingApproval: false, reason: .repaired))
         let dial = Task { try await credentials.gate.permit(ConnectionRef(slot: relaySlot, method: .relay)) }
-        await credentials.waitUntilDialWaiting(1)
+        await executor.waitUntilDialWaiting(1)
 
         executor.succeed(0)
-        #expect(credentials.waitingDialCount == 1)
+        #expect(executor.waitingDialCount == 1)
         executor.succeed(1)
         try await dial.value
     }
@@ -255,7 +255,7 @@ struct ConnectionCredentialsTests {
         let log = relay.log
 
         let retirement = try credentials.install(
-            IssuedCredential(deviceToken: "new", attachments: .relay(appKey: "key2")), at: relaySlot, via: relayVia, in: topology
+            IssuedCredential(deviceToken: "new", attachments: .relay(appKey: "key2")), at: ConnectionRef(slot: relaySlot, method: .relay), in: topology
         ) {
             log.append("commit")
         }
@@ -274,7 +274,7 @@ struct ConnectionCredentialsTests {
         let credentials = makeCredentials()
 
         #expect(throws: InMemoryCredentialAdapter.Failure.self) {
-            try credentials.install(IssuedCredential(deviceToken: "new", attachments: .relay(appKey: "key2")), at: relaySlot, via: relayVia, in: topology) {
+            try credentials.install(IssuedCredential(deviceToken: "new", attachments: .relay(appKey: "key2")), at: ConnectionRef(slot: relaySlot, method: .relay), in: topology) {
                 throw InMemoryCredentialAdapter.Failure()
             }
         }
@@ -292,7 +292,7 @@ struct ConnectionCredentialsTests {
         let credentials = makeCredentials()
         var committed = false
         #expect(throws: InMemoryCredentialAdapter.Failure.self) {
-            try credentials.install(IssuedCredential(deviceToken: "new", attachments: .relay(appKey: "key2")), at: relaySlot, via: relayVia, in: topology) {
+            try credentials.install(IssuedCredential(deviceToken: "new", attachments: .relay(appKey: "key2")), at: ConnectionRef(slot: relaySlot, method: .relay), in: topology) {
                 committed = true
             }
         }
@@ -304,12 +304,12 @@ struct ConnectionCredentialsTests {
     @Test("第一次配對(沒有舊權杖)或新舊相同:不退役;新舊不同才退役")
     func installWithoutPreviousTokenRetiresNothing() async throws {
         let credentials = makeCredentials()
-        let first = try credentials.install(IssuedCredential(deviceToken: "t1"), at: httpsSlot, via: httpsVia, in: topology) {}
-        let same = try credentials.install(IssuedCredential(deviceToken: "t1"), at: httpsSlot, via: httpsVia, in: topology) {}
+        let first = try credentials.install(IssuedCredential(deviceToken: "t1"), at: ConnectionRef(slot: httpsSlot, method: .https), in: topology) {}
+        let same = try credentials.install(IssuedCredential(deviceToken: "t1"), at: ConnectionRef(slot: httpsSlot, method: .https), in: topology) {}
         #expect(first == nil)
         #expect(same == nil)
         #expect(https.revocations.isEmpty)
-        let changed = try credentials.install(IssuedCredential(deviceToken: "t2"), at: httpsSlot, via: httpsVia, in: topology) {}
+        let changed = try credentials.install(IssuedCredential(deviceToken: "t2"), at: ConnectionRef(slot: httpsSlot, method: .https), in: topology) {}
         await executor.runAll()
         #expect(changed?.settledOutcome == .revoked)
         #expect(https.log.all.filter { $0.hasPrefix("revoke:") } == ["revoke:t1"])
@@ -380,7 +380,7 @@ struct ConnectionCredentialsTests {
         #expect(https.revocations.isEmpty && relay.revocations.isEmpty)
         #expect(credentials.orphans.removedHostCount == 2)
         #expect(credentials.orphans.hosts.isEmpty)
-        credentials.dismissRemovedHostNotice()
+        credentials.orphans.dismissRemovedNotice()
         #expect(credentials.orphans.removedHostCount == 0)
     }
 
@@ -402,5 +402,36 @@ struct ConnectionCredentialsTests {
         executor.fireDeadline(0)
         #expect(retirement?.settledOutcome == .orphaned(.deadlineExceeded))
         #expect(retirement?.deviceKeyLeftBehind == DeviceKeyLeftBehind(hostName: "Studio", command: "remove-key"))
+    }
+
+    @Test("整台刪除、同一把權杖存在兩組:第一筆已結算、第二筆才建立,同一把權杖也只撤銷一次(第二組只清本機的鍵)")
+    func hostRemovalRevokesASharedTokenOnceEvenAfterTheFirstSettled() throws {
+        let current = topology.currentConnectionID
+        try store.setDeviceToken("same", for: host, connection: current)
+        try store.setDeviceToken("same", for: host, connection: httpsSlot.connection)
+        let credentials = ConnectionCredentials(
+            store: store, adapters: CredentialAdapters(https: https, ssh: ssh, relay: relay), executor: ImmediateRetirementExecutor(),
+            policy: .standard)
+
+        let retirements = credentials.retire(.hostRemoved(topology, secret: nil, cleanup: nil))
+
+        #expect(https.revocations.map(\.token) == ["same"])
+        #expect(retirements.allSatisfy { $0.settledOutcome == .revoked })
+        #expect(try store.deviceToken(for: host, connection: current) == nil)
+        #expect(try store.deviceToken(for: host, connection: httpsSlot.connection) == nil)
+    }
+
+    @Test("模組被釋放後撤銷仍會結算:把手的 outcome 不會懸著(期限到也一樣)")
+    func outcomeSettlesEvenAfterTheModuleIsReleased() throws {
+        try store.setDeviceToken("old", for: host, connection: httpsSlot.connection)
+        let retirement: Retirement
+        do {
+            let credentials = makeCredentials()
+            retirement = try #require(credentials.retire(.connectionRemoved(slot: httpsSlot, connection: httpsVia, secret: nil, in: topology)).first)
+        }
+
+        executor.fireDeadline(0)
+
+        #expect(retirement.settledOutcome == .orphaned(.deadlineExceeded))
     }
 }

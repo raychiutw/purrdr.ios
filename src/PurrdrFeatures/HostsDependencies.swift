@@ -117,11 +117,15 @@ public struct HostsServices {
     public var publicModelCatalog: (any PublicModelCatalogFetching)?
     public var diagnostics: DiagnosticLog
     public var sleep: Sleep
+    /// 連線方式的憑證模組(#1383、ADR-0036):composition root 建立的**唯一**實例,`HostsModel` 與畫面 model 都用它。
+    /// `HostsConnectivity.hostService` 要是已換上它的撥號閘門的那份(`ConnectionCredentials.assemble`)。
+    public var credentials: ConnectionCredentials
 
     public init(
         push: PushService?, attachmentStore: any AttachmentStore, publicModelCatalog: (any PublicModelCatalogFetching)?,
-        diagnostics: DiagnosticLog, sleep: @escaping Sleep
+        diagnostics: DiagnosticLog, sleep: @escaping Sleep, credentials: ConnectionCredentials
     ) {
+        self.credentials = credentials
         self.push = push
         self.attachmentStore = attachmentStore
         self.publicModelCatalog = publicModelCatalog
@@ -165,6 +169,7 @@ extension HostsModel {
             fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep,
+            connectionCredentials: services.credentials,
             makeChannel: connectivity.makeChannel)
     }
 }

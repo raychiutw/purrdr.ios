@@ -197,7 +197,7 @@ struct HostManagementTests {
 
         try await rig.model.delete(rig.host.id)
         try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
-        for _ in 0..<50 { await Task.yield() }
+        await rig.model.removalSettlement?.value
 
         #expect(rig.service.requests(of: "device.revoke_self").isEmpty)
     }
@@ -211,7 +211,7 @@ struct HostManagementTests {
 
         try await rig.model.delete(rig.host.id)
         try await waitUntil { !rig.service.requests(of: "device.revoke_self").isEmpty }
-        for _ in 0..<50 { await Task.yield() }
+        await rig.model.removalSettlement?.value
 
         #expect(rig.model.deviceKeyLeftBehind == nil)
     }
@@ -254,7 +254,7 @@ struct HostManagementTests {
 
         try await rig.model.delete(rig.host.id)
         try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
-        for _ in 0..<20 { await Task.yield() }
+        await rig.model.removalSettlement?.value
 
         #expect(rig.model.deviceKeyLeftBehind == nil)
     }

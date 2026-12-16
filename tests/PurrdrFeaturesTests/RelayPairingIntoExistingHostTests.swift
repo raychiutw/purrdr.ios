@@ -230,7 +230,7 @@ struct RelayPairingIntoExistingHostTests {
         // 立刻是新設定(與存檔一致);撤銷期間撥號等待。
         #expect(model.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
         let dial = Task { try await model.connectionCredentials.gate.permit(ref) }
-        await model.connectionCredentials.waitUntilDialWaiting(1)
+        await executor.waitUntilDialWaiting(1)
 
         await executor.runAll()
         try await dial.value
@@ -263,7 +263,7 @@ struct RelayPairingIntoExistingHostTests {
         try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
 
         try await model.connectionCredentials.gate.permit(httpsRef)
-        #expect(model.connectionCredentials.waitingDialCount == 0)
+        #expect(executor.waitingDialCount == 0)
         #expect(model.hasLiveConnection(for: https.id))
         #expect(model.hosts.first?.connections.first { $0.connection.method == .relay }?.connection.relay == newService)
     }
@@ -275,7 +275,7 @@ struct RelayPairingIntoExistingHostTests {
 
         try model.applyRelayPairing(to: afterFirst, address: newService, deviceToken: "new-token", appKey: "new-key", selecting: false)
         let dial = Task { try await model.connectionCredentials.gate.permit(ref) }
-        await model.connectionCredentials.waitUntilDialWaiting(1)
+        await executor.waitUntilDialWaiting(1)
         executor.fireDeadline(try #require(executor.runningIDs.first))
 
         try await dial.value
@@ -310,7 +310,7 @@ struct RelayPairingIntoExistingHostTests {
                 isPendingApproval: false, reason: .wrongHost))
 
         try await model.connectionCredentials.gate.permit(ref)
-        #expect(model.connectionCredentials.waitingDialCount == 0)
+        #expect(executor.waitingDialCount == 0)
         await executor.runAll()
         #expect(model.member(for: .host(https.id)) === member)
     }

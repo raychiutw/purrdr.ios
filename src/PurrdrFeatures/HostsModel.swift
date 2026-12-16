@@ -237,9 +237,8 @@ public final class HostsModel {
         didSet { connections?.diagnosticEvents = diagnosticEvents }
     }
     /// 連線方式的憑證生命週期(#1383):換新、退役舊權杖、撥號許可。撤銷的規則只在這裡與 `TokenRetirementEngine`。
-    /// 連線方式的憑證生命週期(#1383):init 結尾建立一次、之後不換(與 `connections` 一樣是 IUO,因為環境的閉包要先捕捉 self);
-    /// 測試要換 adapter 或執行器,在建構時以 `credentialAdapters`／`retirementExecutor` 給。
-    @ObservationIgnored private(set) var connectionCredentials: ConnectionCredentials!
+    /// composition root 建立的**唯一**實例,以 initializer 傳進來、之後不換;測試要換 adapter 或執行器,在建構時給。
+    @ObservationIgnored let connectionCredentials: ConnectionCredentials
     /// 自動備援引擎(#1271):每台開了自動備援的主機一份,只在記憶體(不存檔、不同步)。
     @ObservationIgnored private var failovers: [UUID: HostFailover] = [:]
     /// 使用者手動指定「目前使用」後,下一次建立引擎從那組開始(不是優先序第一組)。
@@ -276,7 +275,7 @@ public final class HostsModel {
         hostPicker hostPickerStore: any HostPickerStore = InMemoryHostPickerStore(),
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(),
         hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
+        hostService givenHostService: HostServiceAccess = HostServiceAccess(),
         hostServiceUpdates: HostServiceUpdates = HostServiceUpdates(store: InMemoryHostServiceUpdateStore()),
         push pushService: PushService? = nil, tailscaleCheck: TailscaleCheckModel? = nil,
         attachmentStore: any AttachmentStore = FileAttachmentStore.app(),
@@ -289,10 +288,27 @@ public final class HostsModel {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
+        connectionCredentials: ConnectionCredentials? = nil,
         credentialAdapters: CredentialAdapters? = nil, retirementExecutor: (any RetirementExecuting)? = nil,
         retirementPolicy: RetirementPolicy = .standard,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
+        // 憑證模組:正式 app 由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門)。
+        // 沒給的(只有測試的 package 建構式)在這裡用同樣的組裝函式建一次,同一份撤銷依賴、不回呼 `self`。
+        let hostService: HostServiceAccess
+        if let connectionCredentials {
+            self.connectionCredentials = connectionCredentials
+            hostService = givenHostService
+        } else {
+            let revocation = RevocationEnvironment(
+                makeChannel: makeChannel, credentials: credentials, hostService: givenHostService, pushService: pushService,
+                trafficMeter: { nil }, diagnostics: diagnostics)
+            let module = ConnectionCredentials.assemble(
+                store: givenHostService.tokens, adapters: credentialAdapters ?? .standard(environment: revocation),
+                executor: retirementExecutor ?? TaskRetirementExecutor(sleep: sleep), policy: retirementPolicy)
+            self.connectionCredentials = module
+            hostService = givenHostService.gated(by: module)
+        }
         self.deviceApprovalModelOverride = deviceApprovalModels
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
@@ -340,7 +356,6 @@ public final class HostsModel {
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
             recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) },
-            dialGate: { [weak self] in self?.connectionCredentials.gate },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
             })
@@ -348,9 +363,6 @@ public final class HostsModel {
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
-        connectionCredentials = ConnectionCredentials(
-            store: hostService.tokens, adapters: credentialAdapters ?? .standard(environment: environment),
-            executor: retirementExecutor ?? TaskRetirementExecutor(sleep: sleep), policy: retirementPolicy)
         memberEnvironment = HostMemberEnvironment(
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,
             conversationCache: conversationCache,
@@ -925,7 +937,7 @@ public final class HostsModel {
     /// 切換連線方式後主動探測新連線的期限(#1211):不等下一次輪詢。
     public static let switchProbeDeadline: Duration = .seconds(20)
 
-    /// 最近一次 `connection_switched` 的記錄工作(測試等它,不輪詢)。
+    /// 測試接點(正式程式不讀):最近一次 `connection_switched` 的記錄工作,測試 `await` 它、不輪詢也不睡。
     @ObservationIgnored package private(set) var switchRecord: Task<Void, Never>?
 
     /// 最近一次切換連線方式後的探測結果(主機 id → 結果);失敗附白話原因。不自動換回舊連線。
@@ -1105,7 +1117,7 @@ public final class HostsModel {
                 let cleanup = removed.needsReconfirmation
                     ? nil : HostCleanup(restoresDeviceKey: hostConsent.isGranted(HostWriteFeatureID.authorizedKey, host: id.uuidString))
                 let retirements = connectionCredentials.retire(.hostRemoved(removed, secret: secret, cleanup: cleanup))
-                Task {
+                removalSettlement = Task {
                     for retirement in retirements {
                         _ = await retirement.outcome
                         if let left = retirement.deviceKeyLeftBehind { deviceKeyLeftBehind = left }
@@ -1142,12 +1154,16 @@ public final class HostsModel {
 
     // MARK: - 同一台主機合併(#780、ADR-0018 主機 ID)
 
+    /// 測試接點(正式程式不讀):最近一次整台刪除的撤銷全部結算(含清理的結果寫進 `deviceKeyLeftBehind`)之後才完成的工作;
+    /// 測試 `await` 它來斷言「沒有發生」的事,不必用 `Task.yield` 迴圈猜。
+    @ObservationIgnored package private(set) var removalSettlement: Task<Void, Never>?
+
     /// 沒能撤銷的舊裝置權杖留在這台主機的「已配對裝置」裡的主機(#887、#1383):畫面標出來讓使用者自己撤銷。只在這次執行期間記著。
     /// 來源是 `ConnectionCredentials`(撤銷失敗、逾時、沒有撤銷管道、位址未確認一律算)。
     public var possibleOrphanDevices: Set<UUID> { connectionCredentials.orphans.hosts }
 
     /// 使用者在那台主機的已配對裝置撤銷了任何一筆:提示的使命完成。
-    public func acknowledgePossibleOrphan(on id: UUID) { connectionCredentials.acknowledgeOrphans(host: id) }
+    public func acknowledgePossibleOrphan(on id: UUID) { connectionCredentials.orphans.acknowledge(host: id) }
 
     /// 整台主機被刪掉時沒能請主機撤銷這支裝置的權杖(離線、連不上)的次數:主機上可能還留著這支裝置的配對。
     /// 設定的主機清單顯示一次白話提示,使用者關閉就清掉;只在這次執行期間記著(診斷紀錄另留一行,不含名稱與位址)。
@@ -1155,7 +1171,7 @@ public final class HostsModel {
 
     public var hasUnrevokedRemovedHost: Bool { unrevokedRemovedHostCount > 0 }
 
-    public func dismissUnrevokedRemovedHostNotice() { connectionCredentials.dismissRemovedHostNotice() }
+    public func dismissUnrevokedRemovedHostNotice() { connectionCredentials.orphans.dismissRemovedNotice() }
 
     /// 加為連線方式被身分驗證擋下時的警告;使用者看過後清掉。
     public private(set) var blockedMerge: BlockedHostMerge?
@@ -1329,7 +1345,7 @@ public final class HostsModel {
         // 只有被換掉的中繼那組正是在用的(目前使用,或備援下實際在用)才需要重建連線;否則別的連線照常跑,不關、不重建。
         let replacedIsInUse = current.currentConnectionID == connectionID || failovers[updated.id]?.engine.active == connectionID
         try connectionCredentials.install(
-            IssuedCredential(deviceToken: deviceToken, attachments: .relay(appKey: appKey)), at: slot, via: .relay(address), in: updated,
+            IssuedCredential(deviceToken: deviceToken, attachments: .relay(appKey: appKey)), at: ConnectionRef(slot: slot, method: .relay), in: updated,
             isUnconfirmed: current.needsReconfirmation
         ) {
             try store.save(updated)

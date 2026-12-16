@@ -191,6 +191,6 @@ struct TokenRetirementEngineTests {
 extension ExclusivityKey {
     /// 測試用的鍵(不經 app 金鑰雜湊):`label` 不同就是不同的鍵。
     static func testKey(host: UUID, label: String = "test") -> ExclusivityKey {
-        .relayAppKey(host: host, fingerprint: label)
+        .relayAppKey(host: host, fingerprint: KeyFingerprint(rawValue: label))
     }
 }

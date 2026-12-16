@@ -83,12 +83,31 @@ enum ProductionEnvironment {
                 pendingRevocations: KeychainPendingPushRevocations(),
                 // 測試通知:後台與主機外掛目前沒有這條路徑,正式 app 不提供。
                 testSender: nil),
-            makeHosts: { push in
+            makeHosts: { push, trafficMeter in
                 // 公鑰註解只帶裝置種類(「iPhone」「iPad」),不帶使用者取的裝置名稱。
                 let credentials = HostCredentials(
                     secrets: KeychainHostSecretStore(), deviceKey: SecureEnclaveDeviceKey(comment: "purrdr@\(UIDevice.current.model)"))
                 // 釘選、靜音依主機分開(#39);舊版沒有主機身分的資料在第一次啟動時丟棄。
                 let skeletonRowCounts = UserDefaultsSkeletonRowCountStore()
+                let makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel = { endpoint, pin, credential in
+                    SSHHostChannel(
+                        endpoint: endpoint, hostKeyPin: pin, credential: credential, tailscaleCheck: tailscaleCheck.observer,
+                        // 連線診斷(#133):Console 篩 subsystem com.raychiu.purrdr、category ssh。
+                        diagnostics: SSHConnectionLog.events(diagnosticEvents, host: endpoint.host))
+                }
+                let baseHostService = HostServiceAccess.system(
+                    deviceName: UIDevice.current.model,
+                    appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+                    diagnostics: diagnosticEvents,
+                    // 中繼模式(purrdr.host#ADR-0032):房間金鑰協定,不經後台、不需要會員;app 金鑰依主機存 Keychain。
+                    relay: RelayRuntime(appKeys: KeychainRelayAppKeyStore(), diagnostics: diagnosticEvents))
+                let diagnostics = DiagnosticLog.system(category: "hosts")
+                // 連線方式的憑證模組:全 app 唯一一個(#1383、ADR-0036),建立後交給 HostsModel 與各畫面 model;
+                // 撤銷連線不過撥號閘門,所以先用沒有閘門的存取建,再換上它的閘門。
+                let wiring = ConnectionCredentials.assemble(
+                    environment: RevocationEnvironment(
+                        makeChannel: makeChannel, credentials: credentials, hostService: baseHostService, pushService: push,
+                        trafficMeter: { trafficMeter }, diagnostics: diagnostics))
                 return HostsDependencies(
                     stores: HostsStores(
                         hosts: KeychainHostStore(), selection: UserDefaultsHostSelectionStore(), currentHost: UserDefaultsCurrentHostStore(),
@@ -114,29 +133,19 @@ enum ProductionEnvironment {
                     connectivity: HostsConnectivity(
                         credentials: credentials,
                         // 裝置名稱只帶裝置種類(同公鑰註解),顯示在主機的裝置列表。
-                        hostService: .system(
-                            deviceName: UIDevice.current.model,
-                            appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-                            diagnostics: diagnosticEvents,
-                            // 中繼模式(purrdr.host#ADR-0032):房間金鑰協定,不經後台、不需要會員;app 金鑰依主機存 Keychain。
-                            relay: RelayRuntime(appKeys: KeychainRelayAppKeyStore(), diagnostics: diagnosticEvents)),
+                        hostService: wiring.hostService,
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
                         hostServiceUpdates: HostServiceUpdates(
                             releases: GitHubHostServiceReleases(), appEnvironment: BackendConfiguration.backend.environment,
                             store: UserDefaultsHostServiceUpdateStore(),
                             upgradePrompts: HostServiceUpgradePrompts(store: UserDefaultsHostServiceUpgradePromptStore())),
                         tailscaleCheck: tailscaleCheck,
-                        makeChannel: { endpoint, pin, credential in
-                            SSHHostChannel(
-                                endpoint: endpoint, hostKeyPin: pin, credential: credential, tailscaleCheck: tailscaleCheck.observer,
-                                // 連線診斷(#133):Console 篩 subsystem com.raychiu.purrdr、category ssh。
-                                diagnostics: SSHConnectionLog.events(diagnosticEvents, host: endpoint.host))
-                        }),
+                        makeChannel: makeChannel),
                     services: HostsServices(
                         push: push, attachmentStore: FileAttachmentStore.app(),
                         // 模型目錄的公開來源(#385)。
                         publicModelCatalog: URLSessionPublicModelCatalog(),
-                        diagnostics: .system(category: "hosts"), sleep: Sleeping.task))
+                        diagnostics: diagnostics, sleep: Sleeping.task, credentials: wiring.credentials))
             },
             // 正式啟動一律在非 Demo 模式(#741):避免把範例當真資料。
             startsInDemoMode: false,

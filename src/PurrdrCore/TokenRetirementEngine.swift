@@ -32,12 +32,23 @@ public enum CredentialFamily: Sendable {
 /// 中繼是 app 金鑰(同一把金鑰的第二條連線,中繼會以 4000 取代前一條);HTTPS 與 SSH 沒有。
 /// 鍵只看「實際用的那把 app 金鑰的值」(雜湊):撤銷用的金鑰與主連線不同(例如丟掉別台主機的權杖),就不互踢、不必鎖。
 public enum ExclusivityKey: Hashable, Sendable {
-    case relayAppKey(host: UUID, fingerprint: String)
+    case relayAppKey(host: UUID, fingerprint: KeyFingerprint)
 
     /// 這台主機、這把 app 金鑰(以值的 SHA-256 前 8 bytes 區分,不存金鑰本身)。
     public static func relayAppKey(host: UUID, value: String) -> ExclusivityKey {
-        let digest = SHA256.hash(data: Data(value.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
-        return .relayAppKey(host: host, fingerprint: digest)
+        .relayAppKey(host: host, fingerprint: KeyFingerprint(of: value))
+    }
+}
+
+/// 金鑰值的指紋(SHA-256 前 8 bytes 的十六進位):只用來比對「是不是同一把」,不能還原金鑰。
+public struct KeyFingerprint: Hashable, Sendable {
+    public let rawValue: String
+
+    /// 直接給指紋字串(測試以標籤區分不同的金鑰)。
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public init(of value: String) {
+        rawValue = SHA256.hash(data: Data(value.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 }
 

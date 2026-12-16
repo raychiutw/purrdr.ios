@@ -8,7 +8,7 @@ import PurrdrSSH
 /// 推播配對移除(`push.remove` 與後台撤銷)、還原用密碼加進主機的公鑰。
 @MainActor
 struct RevocationChannels {
-    let environment: HostAdapterEnvironment
+    let environment: RevocationEnvironment
 
     // MARK: HTTPS
 
@@ -20,7 +20,8 @@ struct RevocationChannels {
         let recorder = environment.traffic.recorder(for: host)
         let pushService = environment.pushService
         guard credential.cleanup != nil, let pushService, pushService.store.keyHash(forHost: host.uuidString) != nil,
-            let connection = environment.hostService.makeConnection(address, { token }) as? HTTPSHostConnection
+            let connection = environment.hostService.makeConnection(
+                address, .fixed(token, ref: ConnectionRef(slot: credential.slot, method: .https))) as? HTTPSHostConnection
         else {
             return .attempt({ _ in try await pairing.revoke(address: address, deviceToken: token, traffic: recorder) })
         }
@@ -49,7 +50,8 @@ struct RevocationChannels {
         let keys = InMemoryRelayAppKeyStore()
         guard (try? keys.setAppKey(key, for: host)) != nil else { return .unavailable(.noRevocationPath) }
         runtime.appKeys = keys
-        guard let connection = runtime.connectionFactory(appVersion: access.appVersion)(credential.slot, relay, nil, { token }) as? HTTPSHostConnection
+        guard let connection = runtime.connectionFactory(appVersion: access.appVersion)(
+            relay, .fixed(token, ref: ConnectionRef(slot: credential.slot, method: .relay))) as? HTTPSHostConnection
         else { return .unavailable(.noRevocationPath) }
         let pushService = environment.pushService
         let forgetsPush = credential.cleanup != nil && pushService?.store.keyHash(forHost: host.uuidString) != nil

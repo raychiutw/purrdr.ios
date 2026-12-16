@@ -14,7 +14,7 @@
 - **Strategy `CredentialAdapter`**(每種連線方式一個:HTTPS 與 SSH 共用 `TokenAdapter`、中繼是 `RelayAdapter`):家族 `family`(`CredentialFamily` 列舉)、撥號互斥鍵(`exclusivityKey(for:revoking:)`;只有中繼有,鍵是 app 金鑰的值,型別是 `ExclusivityKey` 列舉)、改設定後舊權杖還能不能用(`credentialSurvives`)、附屬憑證(中繼 app 金鑰)的寫入與補償(`stageAttachments`)、怎麼請主機撤銷(`revocation` 回 `RevocationPlan`:嘗試、不需要、沒有路徑)、整台主機刪除時的收尾(`hostRemoved`)。對 `ConnectionMethod` 的 exhaustive switch 只有 `CredentialAdapters.adapter(for:)` 一處。撤銷管道(開臨時連線)在 `RevocationChannels`,由 composition root 注入;`HostAdapter` 不再有撤銷或清理。
 - **Saga `install`**:先寫新權杖與附屬憑證並讀回確認 → `commit`(存主機設定)→ 才退役舊的。`commit` 失敗就補償還原,**什麼都不撤銷**。
 - **退役 `retire(intent)`**:`replaced`、`connectionRemoved`、`hostRemoved`、`discarded` 四種意圖。**刪除整台主機也走同一條路**:每一組(含目前使用)各自退役;目前使用那組的撤銷工作順便做主機端清理(推播配對移除、還原公鑰),**清理與撤銷在同一個工作、同一條臨時連線、同一個期限**(刪除主機 20 秒,其餘 10 秒,`RetirementPolicy`);位址未確認的主機每一組一律標孤兒、不送出任何權杖。
-- **撥號閘門 `DialGating.permit(ref)`**:退役期間持有互斥鍵的租約(從入列到結算,按鍵計數);撥號在取憑證前(`StoredRelayCredentials.credential()`)問閘門,鍵被持有就**等待**(可取消),全部結算才放行。**不丟錯、沒有重連回呼**:等待的撥號放行後以新憑證撥號。撤銷連線自己不經閘門。目前只有中繼有互斥鍵,所以閘門只接在中繼傳輸;HTTPS 與 SSH 的鍵是 nil,閘門本來就是 no-op。
+- **撥號閘門 `DialGating.permit(ref)`**:退役期間持有互斥鍵的租約(從入列到結算,按鍵計數);三種傳輸取憑證前都問閘門(HTTPS 與 SSH 橋接經 `DeviceTokenSource`,中繼在 `StoredRelayCredentials.credential()`),鍵被持有就**等待**(可取消),全部結算才放行。**不丟錯、沒有重連回呼**:等待的撥號放行後以新憑證撥號。撤銷連線自己不經閘門。目前只有中繼有互斥鍵;HTTPS 與 SSH 的鍵是 nil,閘門對它們是立即放行,但傳輸層仍一律先問(第五種有互斥的連線方式只需改 adapter),`TransportUsesGateTests` 守住三種都有問。
 - **純值狀態機 `TokenRetirementEngine`**(形狀同 `ConnectionFailoverEngine`:事件進、決策出、不讀時鐘):**唯一的排程規則**:兩筆退役同 slot 或同互斥鍵就依到達順序排隊,否則並行。共用權杖(同一台主機另一組存著同一把;整台刪除除外,同一把只撤銷一次)是 `keptShared`,由模組自己讀存檔判斷;重複退役(同主機同權杖)共用同一筆;未重新確認的主機不送權杖(`orphaned(.hostUnconfirmed)`);沒有撤銷路徑是 `orphaned(.noRevocationPath)`;等核准的 HTTPS 配對是 `expiresOnHost`(不是孤兒)。期限由執行器(`RetirementExecuting`,正式 `TaskRetirementExecutor` 加注入的 `Sleep`,測試 `ManualRetirementExecutor` 同步驅動)計時,到了取消、記孤兒、釋放租約。
 - **結算**:孤兒記進 `orphans`(已配對裝置頁的白話提示);整台刪除失敗的另計 `removedHostCount`(主機清單提示)。還沒還原的公鑰放在 `RevocationSink`,期限取消也留得住,由 `Retirement.deviceKeyLeftBehind` 帶給畫面。
 
@@ -35,4 +35,4 @@
 
 - 新增連線方式只要寫一個 adapter;撤銷、期限、互斥、孤兒標示不必再抄。
 - `IssuedCredential.identityPin` 先帶著、尚未由此模組存檔(主機身分仍是主機層級欄位)。
-- `HostsModel.connectionCredentials` 是 IUO、init 結尾指派一次:環境(`HostAdapterEnvironment`)的閉包要在 init 完成前捕捉 `self`,與 `connections`、`memberEnvironment` 同一個模式;測試要換 adapter 或執行器,在建構時給。
+- 憑證模組由 composition root 建立**唯一一個**(`ConnectionCredentials.assemble`),以 initializer 傳給 `HostsModel`、`HostServiceAccess`(只換上閘門)與畫面 model。它依賴的撤銷環境(`RevocationEnvironment`:通道工廠、權杖庫、推播、流量、診斷)不含任何 `HostsModel` 回呼,所以能先於 `HostsModel` 建好,沒有 IUO、先建後設或換實例;測試要換 adapter 或執行器,在建構時給。
