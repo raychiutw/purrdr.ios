@@ -15,7 +15,8 @@ check() { sh scripts/check-beta-workflow.sh "$1"; }
 
 expect_ok "目前的 beta workflow 通過" check "$wf"
 
-mutate() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/m.yml"; expect_fail "mutation:$name" check "$work/m.yml"; }
+. scripts/tests/mutation-helper.sh
+mutate() { name="$1"; script="$2"; sed_mutation "mutation:$name" "$script" "$wf" "$work/m.yml" && expect_fail "mutation:$name" check "$work/m.yml"; }
 mutate "拿掉 beta 建置設定" 's/app-environment\.sh beta-settings/app-environment.sh Release/'
 mutate "stage 網址不是來自 Actions 變數" 's/vars\.PURRDR_STAGE_BACKEND_URL/vars.OTHER/'
 mutate "沒把 beta 設定帶進 xcodebuild" 's/"\${beta_settings\[@\]}"/PURRDR_X=1/'
@@ -78,7 +79,7 @@ expect_fail "正式 workflow 不是 beta workflow" check .github/workflows/testf
 
 
 # 發版守門四條不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
-guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-beta --tolerated scripts/workflow-tolerated/beta.tsv \
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-beta --tolerated scripts/workflow-tolerated/beta.tsv --allowed-if scripts/workflow-tolerated/beta-if.tsv \
   --tolerate-step "取回先前的 archive(重跑時)" --tolerate-step "保存 archive(重跑時可略過編譯)" --tolerate-step "上傳 archive"; }
 . scripts/tests/workflow-guard-mutations.sh
 workflow_guard_mutations

@@ -1,0 +1,6 @@
+# 每行:理由<TAB>位置(job 或 job/步驟名稱)<TAB>完整 if 條件字串。不在這裡的 if 一律被 workflow-guards.rb 擋下(#1396)。
+deploy 只在 master 且前置 job 成功(或測試被略過)時執行	deploy	${{ !cancelled() && github.ref == 'refs/heads/master' && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+CI 已通過就略過 ci.yml 的測試 job	test	needs.check.outputs.tested != 'true'
+不論前面成敗都要整理 dSYM(閃退符號化用)	deploy/壓縮 dSYM	always()
+有找到 dSYM 才上傳,不論前面成敗	deploy/上傳 dSYM	always() && steps.dsym.outputs.found == 'true'
+發版 build 上傳成功才建立 GitHub Release	github-release	${{ !cancelled() && needs.deploy.result == 'success' }}
