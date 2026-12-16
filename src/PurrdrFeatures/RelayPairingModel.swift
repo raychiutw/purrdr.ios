@@ -33,7 +33,8 @@ public final class RelayPairingModel {
     ) -> AsyncThrowingStream<RelayPairingStatus, any Error>
 
     /// 存下核准後的中繼主機、它的裝置權杖與這台裝置的 app 金鑰(金鑰與權杖先寫,存不進去就整個失敗)。
-    public typealias SaveHost = @MainActor (_ host: HostConfiguration, _ deviceToken: String, _ appKey: String) throws -> Void
+    /// `expected` 是這次配對預期的主機身分(沒有釘住任何身分的新增流程是 `nil`):存檔端比對它,不符丟 `RelayHostSupportError.differentHost`。
+    public typealias SaveHost = @MainActor (_ host: HostConfiguration, _ deviceToken: String, _ appKey: String, _ expected: ExpectedHostIdentity?) throws -> Void
 
     public private(set) var phase: Phase = .idle
     /// 剩餘秒數(只在 `pending` 且有到期時間時有值),由 `runCountdown()` 更新。
@@ -51,14 +52,14 @@ public final class RelayPairingModel {
     @ObservationIgnored private var hostNameOverride: String?
     /// 這次預期的房間 id(設定碼引導產生的):QR 不是它(別台主機)就中止、不送配對請求。
     @ObservationIgnored private var expectedRoomID: String?
-    /// 重新配對或換中繼服務(#1375):握手拿到的主機公鑰必須等於這組原本釘住的(小寫十六進位),否則是另一台主機。
-    @ObservationIgnored private var requiredHostPublicKey: String?
-    /// 公鑰不符時是請使用者確認(重新配對),還是直接當成別台主機擋下(換中繼服務以外的情況)。
+    /// 重新配對或換中繼服務(#1375):這一組原本釘住的主機身分;每次嘗試從它出發(`IdentityApproval.mustMatch`)。
+    @ObservationIgnored private var pinnedIdentity: ConnectionIdentity?
+    /// 身分不符時是請使用者確認(重新配對),還是直接當成別台主機擋下。
     @ObservationIgnored private var allowsIdentityChange = false
-    /// 使用者已確認「是同一台」:這次配對不再比對釘住的公鑰,存檔時要帶著它(`applyRelayPairing(acceptingIdentityChange:)`)。每次重新掃描都歸零。
-    public private(set) var identityChangeAccepted = false
-    /// 等使用者確認時暫存的邀請;確認後才用它連線。
-    @ObservationIgnored private var invitationAwaitingIdentityConfirmation: RelayPairingInvitation?
+    /// 目前這一次嘗試的邀請與使用者對身分的決定。決定綁在邀請上:換邀請、重設、任何重新開始的入口都不沿用。
+    @ObservationIgnored private var attempt: (invitation: RelayPairingInvitation, approval: IdentityApproval?)?
+    /// 目前這次嘗試對主機身分的決定(沒有釘住身分、或還沒開始時 `nil`)。
+    public var identityApproval: IdentityApproval? { attempt?.approval }
     /// 核准後才發現不是同一台主機(備援):剛拿到、不會存下的裝置權杖要撤銷再丟棄。參數:這次的中繼位址、權杖、這次的 app 金鑰。
     @ObservationIgnored public var unwantedTokenDiscarder: (@MainActor (RelayAddress, String, String) -> Void)?
     /// 這次是更新既有那組中繼連線(重新配對、換中繼服務),不是新增:完成文字不同。
@@ -98,16 +99,14 @@ public final class RelayPairingModel {
     /// 要求主機公鑰(十六進位,不分大小寫)相同:掃到別台主機的 QR 在核准前就中止。與 `expect` 分開,不被它覆蓋。
     /// `allowingIdentityChange`:不符時改為請使用者確認(`confirmingIdentityChange`),不直接擋下。
     public func requireHostPublicKey(_ hex: String?, allowingIdentityChange: Bool = false) {
-        requiredHostPublicKey = hex
+        pinnedIdentity = hex.map(ConnectionIdentity.relayPublicKey)
         allowsIdentityChange = allowingIdentityChange
     }
 
-    /// 使用者確認「是同一台」:這一次配對改以新的主機身分完成。同步呼叫(不經 Task,#1002)。
+    /// 使用者確認「是同一台」:接受剛掃到的那一把公鑰(只有它),以它完成這一次配對。同步呼叫(不經 Task,#1002)。
     public func acceptIdentityChange() {
-        guard phase == .confirmingIdentityChange, let invitation = invitationAwaitingIdentityConfirmation else { return }
-        invitationAwaitingIdentityConfirmation = nil
-        identityChangeAccepted = true
-        begin(invitation)
+        guard case .awaitingConfirmation(let old, let fingerprint)? = attempt?.approval, let invitation = attempt?.invitation else { return }
+        start(invitation, approval: .accepted(old: old, fingerprint: fingerprint))
     }
 
     /// 使用者取消:什麼都不寫,回到掃描前。
@@ -123,25 +122,29 @@ public final class RelayPairingModel {
         guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
               let invitation = RelayPairingInvitation(link: url)
         else { return false }
-        identityChangeAccepted = false
         begin(invitation)
         return true
     }
 
     /// 開始配對(同一時間只有一個)。
+    /// 任何入口都從「只接受釘住的身分」重來,不沿用上一次嘗試的確認。
     public func begin(_ invitation: RelayPairingInvitation) {
+        start(invitation, approval: nil)
+    }
+
+    /// `approval` 為 `nil` 表示用預設(釘住的身分);只有 `acceptIdentityChange()` 會帶 `.accepted`。
+    private func start(_ invitation: RelayPairingInvitation, approval: IdentityApproval?) {
         task?.cancel()
         // 先進連線中,畫面不會閃過「掃描」那一頁。
         if invitation.relay != nil { phase = .connecting }
-        task = Task { await run(invitation) }
+        task = Task { await run(invitation, approval: approval) }
     }
 
     /// 回到掃描前(「再掃一次」)。
     public func reset() {
         cancel()
         remainingSeconds = nil
-        identityChangeAccepted = false
-        invitationAwaitingIdentityConfirmation = nil
+        attempt = nil
         phase = .idle
     }
 
@@ -160,6 +163,13 @@ public final class RelayPairingModel {
 
     /// 跑完一次配對。
     public func run(_ invitation: RelayPairingInvitation) async {
+        await run(invitation, approval: nil)
+    }
+
+    private func run(_ invitation: RelayPairingInvitation, approval requested: IdentityApproval?) async {
+        // 決定綁在這份邀請上,每次嘗試重新開始。
+        let approval = requested ?? pinnedIdentity.map(IdentityApproval.mustMatch)
+        attempt = (invitation, approval)
         guard let relay = invitation.relay else {
             phase = .problem(.qrLacksRelay)
             return
@@ -168,12 +178,13 @@ public final class RelayPairingModel {
             phase = .problem(.wrongHost)
             return
         }
-        // 掃描當下就比對:QR 的主機指紋不是釘住公鑰的指紋,就是另一台主機,不連線、不送核准請求。
-        if !identityChangeAccepted, let required = requiredHostPublicKey, let pinned = HostIdentityVerifier.bytes(hex: required),
+        // 掃描當下就比對:QR 的主機指紋不是預期身分的指紋,就是另一台主機,不連線、不送核准請求。
+        if case .mustMatch(let old)? = approval, case .relayPublicKey(let pinnedHex) = old,
+           let pinned = HostIdentityVerifier.bytes(hex: pinnedHex),
            RelayPairingInvitation.fingerprint(ofHostPublicKey: pinned) != relay.hostFingerprint.lowercased()
         {
             if allowsIdentityChange {
-                invitationAwaitingIdentityConfirmation = invitation
+                attempt = (invitation, .awaitingConfirmation(old: old, newFingerprint: relay.hostFingerprint.lowercased()))
                 phase = .confirmingIdentityChange
             } else {
                 phase = .problem(.differentHost)
@@ -188,7 +199,7 @@ public final class RelayPairingModel {
         do {
             for try await status in stream {
                 if Task.isCancelled { return }
-                if handle(status, invitation: invitation, relay: relay, hostKey: hostKey.value) { return }
+                if handle(status, invitation: invitation, relay: relay, hostKey: hostKey.value, expected: approval?.expected) { return }
             }
             if Task.isCancelled { return }
             // 串流在結束狀態之前就結束了。
@@ -201,13 +212,14 @@ public final class RelayPairingModel {
 
     /// 處理一則狀態;回 `true` 表示這是結束狀態。
     private func handle(
-        _ status: RelayPairingStatus, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?
+        _ status: RelayPairingStatus, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?,
+        expected: ExpectedHostIdentity?
     ) -> Bool {
-        if case .pending = status, isDifferentHost(hostKey) {
+        if case .pending = status, isDifferentHost(hostKey, expected: expected) {
             phase = .problem(.differentHost)
             return true
         }
-        if case .approved(let token, let appKey) = status, isDifferentHost(hostKey) {
+        if case .approved(let token, let appKey) = status, isDifferentHost(hostKey, expected: expected) {
             // 備援:核准時才發現。剛拿到的權杖不會存,不等待地請那台主機撤銷。
             if let token, !token.isEmpty, let appKey, !appKey.isEmpty, let hostKey,
                let address = RelayAddress(keyHash: relay.keyHash, hostPublicKey: hostKey.lowercaseHex, relayURL: relay.serviceURL)
@@ -224,7 +236,7 @@ public final class RelayPairingModel {
             remainingSeconds = expires.map { Self.secondsLeft(until: $0, now: now()) }
             return false
         case .approved(let token, let appKey):
-            finishApproved(token: token, appKey: appKey, invitation: invitation, relay: relay, hostKey: hostKey)
+            finishApproved(token: token, appKey: appKey, invitation: invitation, relay: relay, hostKey: hostKey, expected: expected)
             return true
         case .denied:
             phase = .problem(.denied)
@@ -238,13 +250,15 @@ public final class RelayPairingModel {
         }
     }
 
-    private func isDifferentHost(_ hostKey: Data?) -> Bool {
-        guard !identityChangeAccepted, let requiredHostPublicKey, let hostKey else { return false }
-        return ConnectionIdentity.relayPublicKey(hostKey.lowercaseHex) != .relayPublicKey(requiredHostPublicKey)
+    /// 握手拿到的公鑰不是預期的那一把(釘住的,或使用者確認接受的)就是另一台主機。
+    private func isDifferentHost(_ hostKey: Data?, expected: ExpectedHostIdentity?) -> Bool {
+        guard let expected, let hostKey else { return false }
+        return !expected.admits(publicKeyHex: hostKey.lowercaseHex)
     }
 
     private func finishApproved(
-        token: String?, appKey: String?, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?
+        token: String?, appKey: String?, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?,
+        expected: ExpectedHostIdentity?
     ) {
         remainingSeconds = nil
         guard let token, !token.isEmpty, let appKey, !appKey.isEmpty else {
@@ -259,7 +273,7 @@ public final class RelayPairingModel {
         }
         let host = HostConfiguration(name: hostNameOverride ?? Self.hostName(for: invitation), connection: .relay(address))
         do {
-            try saveHost(host, token, appKey)
+            try saveHost(host, token, appKey, expected)
             savedHost = savedHostResolver?(host) ?? host
             phase = .approved
         } catch RelayHostSupportError.differentHost {

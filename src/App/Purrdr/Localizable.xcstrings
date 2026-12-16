@@ -25367,17 +25367,6 @@
         }
       }
     },
-    "This host’s identity has changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機的身分變了。"
-          }
-        }
-      }
-    },
     "If you just reinstalled the host, tap “Same Host” to continue." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25396,6 +25385,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不確定的話，請按「取消」。"
+          }
+        }
+      }
+    },
+    "Purrdr doesn’t recognize this as the host you set up before." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 認不出這是你先前設定的那台主機。"
           }
         }
       }

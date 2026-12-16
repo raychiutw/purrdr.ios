@@ -72,7 +72,7 @@ struct RelayPairingView: View {
         case .confirmingIdentityChange:
             header(symbol: "questionmark.circle", title: Text("This host looks different"))
             VStack(spacing: 6) {
-                Text("This host’s identity has changed.")
+                Text("Purrdr doesn’t recognize this as the host you set up before.")
                 Text("If you just reinstalled the host, tap “Same Host” to continue.")
                 Text("If you’re not sure, tap Cancel.")
             }

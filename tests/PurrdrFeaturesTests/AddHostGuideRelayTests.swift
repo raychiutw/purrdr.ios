@@ -15,7 +15,7 @@ struct AddHostGuideRelayTests {
             transport: RelaySetupModelTests.NoCloudflare(), artifact: nil)
         let pairing = RelayPairingModel(
             deviceName: "iPhone", pair: { _, _, _ in AsyncThrowingStream<RelayPairingStatus, any Error> { $0.finish() } },
-            saveHost: { _, _, _ in })
+            saveHost: { _, _, _, _ in })
         return RelaySetupModel(binding: binding, pairing: pairing)
     }
 

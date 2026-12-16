@@ -126,7 +126,7 @@ public struct HostScreens {
         } else {
             return nil
         }
-        let newHostSave: RelayPairingModel.SaveHost = { host, token, appKey in
+        let newHostSave: RelayPairingModel.SaveHost = { host, token, appKey, _ in
             let access = hosts.hostService
             try access.tokens.setDeviceToken(token, for: host)
             do {
@@ -159,17 +159,13 @@ public struct HostScreens {
         let hosts = hosts
         let hostID = host.id
         guard RelayConnectionOffer.canReplace(host) == (replacing != nil) else { return nil }
-        // 存檔時要知道使用者有沒有確認過「主機重裝」:問配對 model 本身(它是唯一知道的),不另存一份旗標。
-        let pairingBox = WeakPairing()
-        let saveIntoThisHost: RelayPairingModel.SaveHost = { paired, token, appKey in
+        let saveIntoThisHost: RelayPairingModel.SaveHost = { paired, token, appKey, expected in
             guard case .relay(let address) = paired.connection else { throw RelayHostSupportError.hostLacksRelay }
             let current = hosts.hosts.first { $0.id == hostID } ?? host
             try hosts.applyRelayPairing(
-                to: current, address: address, deviceToken: token, appKey: appKey, selecting: false,
-                acceptingIdentityChange: pairingBox.model?.identityChangeAccepted ?? false)
+                to: current, address: address, deviceToken: token, appKey: appKey, selecting: false, expectedIdentity: expected)
         }
         let setup = makeRelaySetup(saveHost: saveIntoThisHost)
-        pairingBox.model = setup?.pairing
         setup?.hostName = host.name
         // 完成畫面與回呼拿到的是這台既有主機(不是配對時暫時產生的那筆)。
         setup?.pairing.savedHostResolver = { [weak hosts] _ in hosts?.hosts.first { $0.id == hostID } ?? host }
@@ -183,10 +179,6 @@ public struct HostScreens {
             }
         }
         return setup
-    }
-
-    @MainActor private final class WeakPairing {
-        weak var model: RelayPairingModel?
     }
 
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
