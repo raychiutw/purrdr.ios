@@ -19,6 +19,8 @@ struct CredentialLifecycleGuardTests {
                 // 換實例與先建後設的入口、已搬走的測試接點與孤兒操作(#1383 複審)。
                 "useCredentials", "ConnectionCredentials!", "HTTPSOnlyRevocation", "httpsOnly(hostService", "dialGate",
                 "waitUntilDialWaiting", "waitingDialCount", "acknowledgeOrphans", "dismissRemovedHostNotice",
+                // 正式型別不帶測試接點、撤銷意圖不在畫面組裝層、重複判斷只在引擎(#1383 五審)。
+                "noteWaitingDials", "dialWaitersChanged", "var submitted", "engine.pending(",
             ], in: files)
         #expect(files.count > 50)
         #expect(hits.isEmpty, "\n\(SourceScan.report(hits))")
