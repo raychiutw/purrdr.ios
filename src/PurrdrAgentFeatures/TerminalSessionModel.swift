@@ -29,6 +29,8 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     var statusText: String { get }
     /// 橫幅說明。已連線時沒有。
     var bannerText: String? { get }
+    /// 橫幅主句之外的原始資訊(例如主機回的 stderr):畫面收進預設收起的「Details」;沒有就 `nil`。
+    var bannerDetails: String? { get }
     var canReconnect: Bool { get }
     var canTakeOver: Bool { get }
     /// 按鍵列與貼上是否可用(唯讀裝置的 Pane 終端機只能看)。
@@ -97,6 +99,7 @@ extension TerminalSessionModel {
     /// 本機 scrollback 的行數;`nil` 是模擬器預設。
     public var scrollbackLines: Int? { nil }
     public var openShells: [LoginShellSummary] { [] }
+    public var bannerDetails: String? { nil }
     public func closeOpenShell(id: String) {}
     public func released() async {}
     public var canCloseSession: Bool { false }

@@ -822,7 +822,9 @@ actor DemoHostServiceSession: WebSocketSession {
                     streamId: streamID, seq: object["seq"] as? Int ?? 0, width: object["width"] as? Int ?? 0,
                     height: object["height"] as? Int ?? 0, full: object["full"] as? Bool ?? false, bytes: object["bytes"] as? String ?? "")))
             case "terminal.closed":
-                reply(.paneTerminalClosed(.init(streamId: streamID, ending: .closed, reason: object["reason"] as? String)))
+                // Demo 主機的模擬 herdr 直接帶結構化的 code(不經任何文字比對)。
+                let code = (object["code"] as? String).flatMap(HostServiceProtocol.PaneTerminalCloseCode.init(rawValue:)) ?? .unknown
+                reply(.paneTerminalClosed(.init(streamId: streamID, ending: .closed, reason: object["reason"] as? String, code: code)))
                 terminals[streamID]?.forwarding.cancel()
                 terminals[streamID] = nil
             default:

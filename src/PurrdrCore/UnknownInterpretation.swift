@@ -12,6 +12,8 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case delegationResult = "delegation_result"
     /// Agent 控制(模型、effort、權限模式)主機讀不出來(`agent.controls` 的 state 是 `unknown`)。
     case agentControls = "agent_controls"
+    /// Pane 終端機結束原因主機認不得(`pane.terminal.closed` 的 `code` 是 `unknown`)。
+    case paneTerminalClose = "pane_terminal_close"
     /// 使用者訊息的上傳清單,`state` 是 `unknown`(看起來有上傳卻抽不出路徑)。
     case uploadList = "upload_list"
     /// 核准預覽,`state` 是 `unknown`(主機看不懂工具輸入,預覽是備援)。
@@ -63,5 +65,15 @@ public enum UnknownInterpretation {
         if state.livePreview == .unknown { found.insert(.livePreview) }
         if state.suggestion == .unknown { found.insert(.suggestion) }
         return found
+    }
+
+    /// Pane 終端機結束的原因是 unknown 時。
+    public static func kinds(closing reason: TerminalCloseReason) -> Set<InterpretationKind> {
+        reason == .unknown ? [.paneTerminalClose] : []
+    }
+
+    /// Pane 終端機沒跑起來的原因是 unknown 時。
+    public static func kinds(failure reason: TerminalFailureReason) -> Set<InterpretationKind> {
+        reason == .unknown ? [.paneTerminalClose] : []
     }
 }

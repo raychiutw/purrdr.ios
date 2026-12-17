@@ -20961,6 +20961,50 @@
         }
       }
     },
+    "Update the host service to see why this pane closed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後才看得到這個 Pane 結束的原因。"
+          }
+        }
+      }
+    },
+    "Update the host service to see why this pane couldn’t open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後才看得到這個 Pane 打不開的原因。"
+          }
+        }
+      }
+    },
+    "Connection Ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線結束"
+          }
+        }
+      }
+    },
+    "The connection ended and the reason isn’t known. Reconnect to pick up where this pane is now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線結束了，原因不明。重新連線就會接回這個 Pane 現在的樣子。"
+          }
+        }
+      }
+    },
     "Update the host service to see thumbnails." : {
       "extractionState" : "manual",
       "localizations" : {
