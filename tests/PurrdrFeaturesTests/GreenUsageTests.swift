@@ -78,7 +78,7 @@ extension SourceSlice {
     }
 }
 
-/// 綠色統一為主色(#649,ADR-0011):app 自己畫的綠只有主色(翡翠綠)。
+/// 綠色統一為主色(#649,ADR-0011):app 自己畫的綠只有主色(翡翠綠)。色碼本身由 `ColorHexGuardTests` 守門;這裡只擋系統綠(.green 等)並提供色碼 token 掃描。
 /// 終端機 ANSI 的綠是語意色,不在掃描範圍(它在 PurrdrCore 的 XtermPalette 與 PaneTerminalView)。
 @Suite("綠色只用主色")
 struct GreenUsageTests {
@@ -127,27 +127,6 @@ struct GreenUsageTests {
         #expect(hits("let c = Color.green") == 1)
         #expect(hits("let d = UIColor.systemGreen") == 1)
         #expect(hits("let e = theme.green\nlet f = Color.appAccent\n// .green\nlet g = \".green\"") == 0)
-    }
-
-    /// 綠色為主的色碼只能是主色,或流量圖 Wi-Fi 的「主色同色相另一階」(#649)。
-    @Test("沒有非主色的綠色色碼")
-    func noOtherGreenHex() throws {
-        let accent: Set<[Int]> = [[0x0B, 0x7A, 0x5C], [0x3C, 0xCF, 0x9E], [0x07, 0x5C, 0x45], [0x5D, 0xE0, 0xB3],
-            [0x2E, 0x9C, 0x7A], [0x22, 0x9C, 0x77], [0x1F, 0x8A, 0x6B], [0x28, 0xA6, 0x7F],  // Wi-Fi 階(DataUsageColorsTests 驗對比)
-            [0x7F, 0xE3, 0xC1],  // 文字按鈕深色增加對比(#862 使用者定案,InlineButtonStyleTests 驗對比)
-            [0x05, 0x45, 0x34], [0x8A, 0xF0, 0xCC],  // 聊天列「工作中」狀態字的增加對比版(主色同色相深/亮一階,ChatRowRedesignTests 驗 ≥ 7:1)
-        ]
-        let found = try Self.scanned().flatMap { file in
-            (file.all.hexByteLiterals() + file.all.hexStringLiterals()).filter { !accent.contains($0.rgb) && Self.isGreenish($0.rgb) }.map(\.match)
-        }
-        #expect(found.isEmpty, "非主色的綠:\n\(SourceScan.report(found))")
-    }
-
-    /// 十進位寫法 `Color(red: 0.2, green: 0.8, blue: 0.3)`(0～1)換成 0～255 後套同一個「綠色為主」的條件。
-    @Test("沒有十進位的綠色色值(Color／UIColor 的 red:green:blue:)")
-    func noDecimalGreens() throws {
-        let found = try Self.scanned().flatMap { $0.all.decimalColorLiterals().filter { Self.isGreenish($0.rgb) }.map(\.match) }
-        #expect(found.isEmpty, "非主色的綠:\n\(SourceScan.report(found))")
     }
 
     @Test("掃描:三種色碼寫法都讀得出數值,多行與標籤不影響")
