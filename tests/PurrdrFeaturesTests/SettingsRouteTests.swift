@@ -105,12 +105,13 @@ struct SettingsRouteTests {
     }
 
     @MainActor
-    @Test("舊主機自動詢問分流:SSH 開 sheet、path 不動;HTTPS 到主機服務頁並只展開一次「怎麼更新」")
+    @Test("舊主機自動詢問分流:SSH 送出打斷(由最上層出口開安裝 sheet)、path 不動;HTTPS 到主機服務頁並只展開一次「怎麼更新」")
     func upgradePromptRouting() {
         let ssh = SettingsFlow()
         ssh.path = [.host(.host(Self.hostID))]
         ssh.openUpgradePrompt(.install, hostID: Self.hostID)
-        #expect(ssh.hostServiceInstallHost == Self.hostID)
+        #expect(ssh.upgradePromptHost == Self.hostID)
+        #expect(ssh.hostServiceInstallHost == nil, "自動詢問不自己掛 sheet")
         #expect(ssh.path == [.host(.host(Self.hostID))])
         #expect(!ssh.consumeUpdateInstructionsExpansion(for: Self.hostID))
 

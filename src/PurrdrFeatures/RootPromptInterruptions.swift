@@ -1,0 +1,157 @@
+import PurrdrAgentFeatures
+import PurrdrCore
+import SwiftUI
+
+package struct RootPromptState: Equatable {
+    package var welcome: Bool
+    package var merge: PendingHostMerge?
+    package var mergeError: String?
+    package var leftBehind: DeviceKeyLeftBehind?
+
+    package init(welcome: Bool, merge: PendingHostMerge?, mergeError: String?, leftBehind: DeviceKeyLeftBehind?) {
+        self.welcome = welcome
+        self.merge = merge
+        self.mergeError = mergeError
+        self.leftBehind = leftBehind
+    }
+}
+
+@MainActor
+package struct RootPromptActions {
+    let startDemo: @MainActor () -> Void
+    let addHost: @MainActor () -> Void
+    let rate: @MainActor () -> Void
+    let closeWelcome: @MainActor () -> Void
+    let confirmMerge: @MainActor () -> Void
+    let declineMerge: @MainActor () -> Void
+    let copyLeftBehindCommand: @MainActor (String) -> Void
+    let dismissLeftBehind: @MainActor () -> Void
+
+    package init(
+        startDemo: @escaping @MainActor () -> Void, addHost: @escaping @MainActor () -> Void, rate: @escaping @MainActor () -> Void,
+        closeWelcome: @escaping @MainActor () -> Void, confirmMerge: @escaping @MainActor () -> Void,
+        declineMerge: @escaping @MainActor () -> Void, copyLeftBehindCommand: @escaping @MainActor (String) -> Void,
+        dismissLeftBehind: @escaping @MainActor () -> Void
+    ) {
+        self.startDemo = startDemo
+        self.addHost = addHost
+        self.rate = rate
+        self.closeWelcome = closeWelcome
+        self.confirmMerge = confirmMerge
+        self.declineMerge = declineMerge
+        self.copyLeftBehindCommand = copyLeftBehindCommand
+        self.dismissLeftBehind = dismissLeftBehind
+    }
+}
+
+@MainActor
+package enum RootPrompts {
+    package static func interruptions(
+        _ state: RootPromptState, actions: RootPromptActions, center: InterruptionCenter
+    ) -> [(AppInterruptionID, InterruptionContent)] {
+        var result: [(AppInterruptionID, InterruptionContent)] = []
+        if state.welcome {
+            let id = AppInterruptionID.welcome
+            let leaving: (@escaping @MainActor () -> Void) -> @MainActor () -> Void = { action in
+                {
+                    center.resolve(id)
+                    action()
+                }
+            }
+            result.append((id, InterruptionContent(
+                kind: .notice, summary: String(localized: "Welcome"),
+                view: {
+                    AnyView(WelcomeView(
+                        startDemo: { leaving(actions.startDemo)() }, addHost: { leaving(actions.addHost)() }, rate: { actions.rate() },
+                        done: { leaving(actions.closeWelcome)() }))
+                },
+                dismissed: leaving(actions.closeWelcome))))
+        }
+        if let merge = state.merge {
+            let id = AppInterruptionID.connectionAddition
+            result.append((id, InterruptionContent(
+                kind: .decision, summary: String(localized: "Add as another connection?"),
+                alert: InterruptionAlert(
+                    title: String(localized: "Add as another connection?"),
+                    message: mergeMessage(for: merge, error: state.mergeError),
+                    actions: [
+                        .init(String(localized: "Add Connection"), identifier: "hosts.merge.confirm") {
+                            center.resolve(id)
+                            actions.confirmMerge()
+                        },
+                        .init(String(localized: "Keep Separate"), role: .cancel, identifier: "hosts.merge.decline") {
+                            center.resolve(id)
+                            actions.declineMerge()
+                        },
+                    ]),
+                dismissed: {})))
+        }
+        if let leftBehind = state.leftBehind {
+            let id = AppInterruptionID.deviceKeyLeftBehind
+            let finish: @MainActor () -> Void = {
+                center.resolve(id)
+                actions.dismissLeftBehind()
+            }
+            result.append((id, InterruptionContent(
+                kind: .notice, summary: String(localized: "Key left on the host"),
+                alert: InterruptionAlert(
+                    title: String(localized: "Key left on the host"),
+                    message: String(localized: "This device’s key may still be on “\(leftBehind.hostName)”. To remove it yourself, copy the command and run it in a terminal on that host (as administrator on Windows)."),
+                    actions: [
+                        .init(String(localized: "Copy Command"), identifier: "hosts.deviceKeyLeftBehind.copy") {
+                            actions.copyLeftBehindCommand(leftBehind.command)
+                            finish()
+                        },
+                        .init(String(localized: "OK"), role: .cancel, identifier: "hosts.deviceKeyLeftBehind.ok", perform: finish),
+                    ]),
+                dismissed: finish)))
+        }
+        return result
+    }
+
+    static func mergeMessage(for pending: PendingHostMerge, error: String?) -> String {
+        let base = String(localized: "“\(pending.addedName)” looks like the same host as “\(pending.keptName)”. Add it as another way to connect to “\(pending.keptName)”? Both ways of connecting are kept.")
+        guard let error else { return base }
+        return base + "\n\n" + error
+    }
+}
+
+struct RootPromptInterruptions: ViewModifier {
+    let navigation: TopNavigationModel
+    let hosts: HostsModel
+    let settings: SettingsModel
+
+    private var state: RootPromptState {
+        RootPromptState(
+            welcome: navigation.sheet == .welcome, merge: hosts.pendingMerge, mergeError: hosts.mergeError?.text,
+            leftBehind: hosts.deviceKeyLeftBehind)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: state, initial: true) { _, state in
+                let center = navigation.interruptions
+                center.reconcile(RootPrompts.interruptions(state, actions: actions, center: center), owned: \.isRootPrompt)
+            }
+            .reportsErrorDisplay(hosts.mergeError, area: "hosts.merge")
+    }
+
+    private var actions: RootPromptActions {
+        let navigation = navigation, hosts = hosts, settings = settings
+        return RootPromptActions(
+            startDemo: { navigation.startDemoMode(hosts: hosts) },
+            addHost: { navigation.welcomeAddHost() },
+            rate: { settings.rateApp() },
+            closeWelcome: { navigation.sheet = nil },
+            confirmMerge: { Task { try? await hosts.confirmPendingMerge() } },
+            declineMerge: { try? hosts.declinePendingMerge() },
+            copyLeftBehindCommand: { Clipboard.copy($0) },
+            dismissLeftBehind: { hosts.dismissDeviceKeyLeftBehind() })
+    }
+}
+
+extension View {
+    func rootPromptInterruptions(navigation: TopNavigationModel, hosts: HostsModel, settings: SettingsModel) -> some View {
+        modifier(RootPromptInterruptions(navigation: navigation, hosts: hosts, settings: settings))
+    }
+}
