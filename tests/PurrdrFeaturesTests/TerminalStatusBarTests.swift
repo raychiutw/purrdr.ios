@@ -144,3 +144,46 @@ struct TerminalStatusBarTimingTests {
         #expect(await connection.screenStateReads.allSatisfy { $0.want == [.statusBar] })
     }
 }
+
+/// 狀態列讀取在 model 層的交錯(決定性:`hold`／`releaseHeld`,不用真實等待)。
+@Suite("終端機:狀態列讀取的合併與世代")
+struct TerminalStatusBarCoalescingTests {
+    @MainActor
+    @Test("frame 突發:只送一次,在途期間的 frame 合併成一次尾端讀取")
+    func burstSendsOneReadPlusOneTrailing() async {
+        let connection = FakeHostConnection()
+        await connection.setScreenState(.claude(statusBar: .sample))
+        await connection.hold("pane.screen_state")
+        // 握手回放帶 3 個 frame:第一個啟動讀取(被擋住),其餘合併。
+        let model = await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
+        await PaneTerminalModelTests.eventually { await connection.heldCount == 1 }
+        #expect(model.statusBarReadCount == 1)
+        #expect(await connection.screenStateReads.isEmpty)
+
+        await connection.releaseHeld()
+        await PaneTerminalModelTests.eventually { await connection.screenStateReads.count == 2 }
+        await PaneTerminalModelTests.eventually { model.statusBar != nil }
+        await Task.yield()
+        #expect(model.statusBarReadCount == 2)
+        #expect(await connection.screenStateReads.count == 2)
+    }
+
+    @MainActor
+    @Test("hangUp 後才回來的在途結果不寫入,也不再有尾端讀取")
+    func inFlightResultAfterHangUpIsDropped() async {
+        let connection = FakeHostConnection()
+        await connection.setScreenState(.claude(statusBar: .sample))
+        await connection.hold("pane.screen_state")
+        let model = await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
+        await PaneTerminalModelTests.eventually { await connection.heldCount == 1 }
+
+        model.hangUp()
+        await connection.releaseHeld()
+        await PaneTerminalModelTests.eventually { await connection.screenStateReads.count == 1 }
+        for _ in 0..<5 { await Task.yield() }
+
+        #expect(model.statusBar == nil)
+        #expect(model.statusBarReadCount == 1)
+        #expect(await connection.screenStateReads.count == 1)
+    }
+}

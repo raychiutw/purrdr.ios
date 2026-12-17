@@ -317,6 +317,7 @@ public actor FakeHostConnection: HostConnection {
         }
         if await screenStateStub.isConfigured {
             typedCalls.append(call)
+            await holdIfRequested("pane.screen_state")
             return try await screenStateStub.respond(paneID: paneID, want: want)
         }
         typedCalls.append(call)

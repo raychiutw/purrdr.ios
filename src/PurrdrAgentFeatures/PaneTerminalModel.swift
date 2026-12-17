@@ -69,9 +69,19 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         let client = client
         if await client.hostAdvertises(.paneScreenState) == false { return }
         if await client.hostAdvertises(.paneScreenAgentsStatus) == false { return }
+        // 結果與發出讀取時的連線世代綁在一起:hangUp、換連線(世代前進)或取消之後回來的結果一律不套用。
+        let readGeneration = generation
+        guard generation == readGeneration, !Task.isCancelled else { return }
         statusBarReadCount += 1
-        guard let state = try? await client.screenState(paneID: paneID, want: [.statusBar]),
-              let reading = state.statusBar else { return }
+        let state: ReportedScreenState
+        do {
+            state = try await client.screenState(paneID: paneID, want: [.statusBar])
+        } catch is CancellationError {
+            return
+        } catch {
+            return  // 讀失敗:沿用上次的值
+        }
+        guard generation == readGeneration, !Task.isCancelled, let reading = state.statusBar else { return }
         unknownInterpretations.note(state, agent: state.agent, to: diagnosticEvents)
         let next = reading.value
         if next != statusBar { statusBar = next }
