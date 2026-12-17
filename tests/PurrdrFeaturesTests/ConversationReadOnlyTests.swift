@@ -54,22 +54,17 @@ struct ConversationReadOnlyTests {
         await setup.host.bridge.executions.map(\.stdinText).filter { $0.contains("send_") || $0.contains("agent.prompt") }
     }
 
-    @Test("主機服務回報唯讀：不能送 prompt,也不能回答「需要你」")
-    func readOnlyCannotSendOrAnswer() async throws {
+    @Test("主機服務回報唯讀：不能送 prompt(回答「需要你」的唯讀規則在 AgentRequestsModelTests)")
+    func readOnlyCannotSend() async throws {
         let setup = try Self.setup()
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "blocked"))
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-bash"))
 
         await setup.model.poll()
         setup.model.draft = "繼續"
 
         #expect(setup.model.isReadOnly)
-        #expect(setup.model.prompt?.question == "Do you want to proceed?")
-        let option = try #require(setup.model.prompt?.options.first)
         #expect(!setup.model.canSend)
-        #expect(!setup.model.canAnswer(.option(option)))
         await setup.model.send()
-        await setup.model.answer(.option(option))
         #expect(await Self.writes(setup).isEmpty)
         #expect(setup.model.draft == "繼續")
     }
@@ -114,20 +109,5 @@ struct ConversationReadOnlyTests {
         #expect(!setup.model.entries.contains { if case .echo = $0 { true } else { false } })
         #expect(setup.model.notice == .readOnlyDevice)
         #expect(!setup.model.canSend)
-    }
-
-    @Test("回答時才被主機服務以唯讀拒絕：解鎖並停用回答")
-    func answerRejectedAsReadOnly() async throws {
-        let setup = try Self.setup(reportsReadOnly: false)
-        await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "blocked"))
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-bash"))
-        await setup.model.poll()
-        let option = try #require(setup.model.prompt?.options.first)
-
-        await setup.model.answer(.option(option))
-
-        #expect(setup.model.isReadOnly)
-        #expect(setup.model.answerInFlight == nil)
-        #expect(!setup.model.canAnswer(.option(option)))
     }
 }

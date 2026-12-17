@@ -439,7 +439,7 @@ public final class ConversationModel {
 
     /// 輸入框提示文字的種類(#382)。
     public var placeholderKind: ComposerPlaceholderKind {
-        ComposerPlaceholderKind.choose(hasPendingPrompt: prompt != nil)
+        ComposerPlaceholderKind.choose(hasPendingPrompt: hasAwaitingRequest)
     }
 
     /// 移除附件。送出(上傳)中不能移除。
@@ -568,26 +568,9 @@ public final class ConversationModel {
 
     // MARK: 回答「需要你」(F8)
 
-    /// 回答「需要你」的狀態機(#560):卡片、鎖定、已回答卡片、提示、自訂回答與期限規則都在 `AnswerFlow`,
-    /// 這裡只執行它吐出的動作(送按鍵、播觸覺、改輸入框、再輪詢)。
-    private var answerFlow = AnswerFlow()
-    /// 畫面上正在等回答的提示。
-    public var prompt: BlockedPrompt? { answerFlow.prompt }
-    /// 已送出、還在等結果的回答(選項全部鎖住)。
-    public var answerInFlight: PromptAnswer? { answerFlow.inFlight }
-    /// 最近一次已送達的回答(畫面清楚顯示選了什麼)。讀畫面回答的:Agent 寫出新的文字後收起(#213);
-    /// 手機核准與提問卡答完後的本機回音(`AnswerEcho`):留在最底的「需要你」列,規則見 `AnswerEcho`。
-    public var lastAnswer: AnsweredPrompt? { answerFlow.lastAnswer ?? agentRequests?.answerEcho(forPane: paneID)?.prompt }
-    public var answerNotice: AnswerNotice? { answerFlow.notice }
-
-    /// 改動狀態機:只有真的變了才寫回(輪詢每 2 秒走一次,不能讓畫面每次都重繪)。
-    @discardableResult
-    private func mutateAnswerFlow<T>(_ body: (inout AnswerFlow) -> T) -> T {
-        var copy = answerFlow
-        let result = body(&copy)
-        if copy != answerFlow { answerFlow = copy }
-        return result
-    }
+    /// 最近一次已送達的回答(畫面清楚顯示選了什麼):手機核准與提問卡答完後的本機回音(`AnswerEcho`),
+    /// 留在最底的「需要你」列,規則見 `AnswerEcho`。沒有 hook 的 Pane 也走同一條路(畫面來源的請求,ADR-0037)。
+    public var lastAnswer: AnsweredPrompt? { agentRequests?.answerEcho(forPane: paneID)?.prompt }
 
     public let paneID: String
     /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
@@ -626,8 +609,6 @@ public final class ConversationModel {
         return first == "!" || first == "/"
     }
 
-    /// 核准卡還在等時,畫面讀出的核准提示隱藏(同一件事不出兩張卡)。
-    public var hidesScreenPrompt: Bool { agentRequests?.suppressesScreenPrompt(paneID: paneID) == true }
     /// 不是選取中主機時的主機名(標題列第一段);選取中主機為 `nil`。每次算標題列時才問，
     /// 換選取中主機或主機改名後，已開啟的聊天也跟著更新(#31)。
     private let hostName: @MainActor () -> String?
@@ -753,8 +734,6 @@ public final class ConversationModel {
     private var currentAgent: Agent? {
         didSet {
             preloadSlash()
-            let kind = currentAgent?.kind ?? ""
-            if answerFlow.agentKind != kind { answerFlow.agentKind = kind }
         }
     }
 
@@ -1221,9 +1200,9 @@ public final class ConversationModel {
         // 慢網路下對話內容先出來，不等這幾個依序的請求。沒有對話紀錄可讀的情況(不支援、還沒有 session)照舊先讀畫面。
         let agentDialect = AgentCatalog.profile(forHerdrName: agent.kind).transcript
         let readScreens = { [self] in
-            await refreshPrompt(agent)
-            // 提示出現(可能只能到終端機回答)時由 model 讀一次 hook 狀態,入口才有依據;不靠卡片 view 的 `.task`(#1288)。
-            if prompt != nil { prepareClaudeHookInBackground() }
+            // 有只能到終端機回答的請求時由 model 讀一次 hook 狀態,入口才有依據;不靠卡片 view 的 `.task`(#1288)。
+            if awaitsTerminalAnswer { prepareClaudeHookInBackground() }
+            noteScreenRequestInterpretations(agent)
             let suggestionRead = await readSuggestion(agent)
             await refreshPanel(agent)
             applySuggestion(suggestionRead, agent: agent)
@@ -1312,24 +1291,46 @@ public final class ConversationModel {
         return integration.status(for: AgentID(herdrName: kind))
     }
 
-    /// 提問卡只能「到終端機回答」時的整合入口狀態(#949):畫面上是提問形狀的提示、這個 Agent 能裝整合、而且還沒有現成的整合
+    /// 提問或核准只能「到終端機回答」時的整合入口狀態(#949):這個 Agent 能裝整合、而且還沒有現成的整合
     /// (需要安裝、安裝中、失敗、剛裝好要重開、讀不到狀態)時才有值;整合已是最新或不用處理時為 `nil`。
-    public var questionIntegrationStatus: AgentIntegrationStatus? {
-        guard prompt?.isQuestionShaped == true else { return nil }
-        return integrationOfferStatus
-    }
-
-    /// 核准卡退到「到終端機回答」時的整合入口狀態(#949):條件同 `questionIntegrationStatus`,只是不看畫面上的提示形狀。
     public var integrationOfferStatus: AgentIntegrationStatus? {
         guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return nil }
         let id = AgentID(herdrName: kind)
-        // Codex 的核准與提問走 agent_requests(沒有時畫面讀取也能答),不需要 herdr 整合:卡片上不提供入口。
+        // Codex 的核准與提問走 agent_requests(共用 daemon),不需要 herdr 整合:卡片上不提供入口。
         // 聊天讀不到對話時的整合提示卡與設定頁 Agent 列另有入口,不受影響。
         guard id != .codex, AgentIntegrationCatalog.isInstallable(id) else { return nil }
         switch integration.status(for: id) {
         case .fine: return nil
         case let status: return status
         }
+    }
+
+    /// 這個 Pane 有等著你回答的請求(核准卡或提問卡,含只能到終端機回答的)。
+    private var hasAwaitingRequest: Bool { agentRequests?.card(forPane: paneID)?.isAwaiting == true }
+
+    /// 這個聊天有等著回答、但**只能到終端機回答**的請求:主機讀不懂畫面(畫面來源的提問帶 `terminal_only`)、
+    /// 選項太多等。卡片顯示「到終端機回答」,Agent 整合與 Claude Code hook 的入口依這個出現。
+    public var awaitsTerminalAnswer: Bool {
+        guard let requests = agentRequests else { return false }
+        return requests.board.cards.contains {
+            $0.request.paneId == paneID && $0.isAwaiting && $0.request.question?.terminalOnly == true
+        }
+    }
+
+    /// 主機服務太舊,沒有 `screen_requests`:這個 Agent 在等你,但沒有 hook 的 Pane 不會有結構化請求,app 也不讀畫面。
+    /// 顯示白話提示更新主機服務(只有能力已讀到、Agent 確實卡住、沒有卡片可答時;離線時不提示)。
+    public var needsHostServiceUpdateToAnswer: Bool {
+        guard let requests = agentRequests, requests.needsScreenRequestsUpdate, !isOffline, agentStatus == .blocked else { return false }
+        return !requests.board.cards.contains { $0.request.paneId == paneID && $0.isAwaiting }
+    }
+
+    @ObservationIgnored private let screenRequestReports = UnknownInterpretationReporter()
+
+    /// 主機讀不懂畫面(畫面來源的提問帶 `terminal_only`)時記診斷:只記類別與 Agent 種類,同一次對話同類只記一次。
+    private func noteScreenRequestInterpretations(_ agent: Agent) {
+        guard let requests = agentRequests else { return }
+        let mine = requests.board.cards.filter { $0.request.paneId == paneID && $0.isAwaiting }.map(\.request)
+        screenRequestReports.note(requests: mine, agent: agent.kind.isEmpty ? nil : agent.kind, to: diagnosticEvents)
     }
 
     /// 提問或核准卡上 Claude Code hook 入口的種類(#989)。
@@ -1712,11 +1713,6 @@ public final class ConversationModel {
             await sendAsDenyReason(text)
             return
         }
-        // 畫面上有提問選單(沒有提問卡能力):提問期間不能送一般訊息,請到終端機回答(#807)。
-        if answerFlow.isQuestionCard {
-            notice = .needsAnswer
-            return
-        }
         draft = ""
         await submit(text)
     }
@@ -1743,6 +1739,8 @@ public final class ConversationModel {
             notice = .denyReasonHasSecret
         case .terminalOnly:
             notice = .denyReasonTerminalOnly
+        case .screenChanged:
+            notice = .denyReasonScreenChanged
         case .reasonTooLong:
             notice = .denyReasonTooLong
         case .blocked(let availability):
@@ -1756,7 +1754,7 @@ public final class ConversationModel {
             } else {
                 notice = .denyReasonNotSent
             }
-        case .ended:
+        case .ended, .timedOut:
             notice = .denyReasonEnded
         }
     }
@@ -1857,11 +1855,6 @@ public final class ConversationModel {
         apply(result, toEcho: echo.id, text: text, isRetry: false)
         // 附件收尾由附件 module 依安全送出的結果決定(沒送出就留著,已上傳的不重傳)。
         composerAttachments.settle(sent: sentImages, after: result)
-        if case .notSent(.needsAnswer(let agent)) = result {
-            // 什麼都沒送出，因為 agent 在等回答：立刻找出問題(資料夾信任這類提示 herdr 可能回報 idle)。
-            mutateAnswerFlow { $0.requestProbe() }
-            await refreshPrompt(agent)
-        }
     }
 
     /// 重試失敗的回音：送同樣的文字。同一則同時最多一個重試在途(連點曾送兩次,#100)。
@@ -1971,155 +1964,6 @@ public final class ConversationModel {
 
     public func dismissNotice() { notice = nil }
 
-    // MARK: - 回答「需要你」(規則在 `AnswerFlow`,#560)
-
-    /// 這個回答現在能不能送:沒有回答在途、提示還在,且有按鍵可送(編號 10 以上不行,R-Q04)。
-    public func canAnswer(_ answer: PromptAnswer) -> Bool {
-        answerFlow.canAnswer(answer, isReadOnly: isReadOnly)
-    }
-
-    /// 回答提示(F8):依 agent 規則送出按鍵(§5.5)。
-    ///
-    /// 送出前就鎖住所有選項(兩次快速點擊在重繪前就會到);之後每次輪詢判定:提示不見了或換成別的 → 已送達;
-    /// 同一個提示超過期限 → 逾時、解鎖並提示可能沒送到;按鍵送不出去 → 立刻解鎖並顯示錯誤(R-Q05)。
-    public func answer(_ answer: PromptAnswer) async {
-        guard let inputs = mutateAnswerFlow({ $0.begin(answer: answer, isReadOnly: isReadOnly) }) else { return }
-        // 正在回答:先前「請先回答」的提示已不適用(只清這一種)。
-        if notice == .needsAnswer { notice = nil }
-        haptics.play(.selection)
-        let expectation = SendExpectation(session: boundSessionID ?? knownSessionID)
-        let client = client
-        let paneID = paneID
-        let outcome = await Self.sendRacingDeadline(sleep: sleep) {
-            for input in inputs {
-                switch input {
-                case .keys(let keys): try await client.sendKeys(paneID: paneID, keys: keys, expecting: expectation)
-                case .text(let text): try await client.sendText(paneID: paneID, text: text, expecting: expectation)
-                }
-            }
-        }
-        let follow: AnswerFlow.Follow
-        switch outcome {
-        case .timedOut:
-            // 重新連線時送出卡住(#713):不等連線層放棄,先說明可能沒送到、解鎖讓使用者重試。
-            guard let timedOut = mutateAnswerFlow({ $0.sendTimedOut(answer) }) else { return }
-            recordAnswer("send_timed_out")
-            follow = timedOut
-        case .sent, .failed:
-            let result: AnswerFlow.SendResult
-            if case .failed(let error) = outcome {
-                switch error as? HostServiceError {
-                case .paneChanged?: result = .paneChanged
-                case .readOnlyDevice?: result = .readOnlyDevice
-                default: result = .failed
-                }
-            } else {
-                result = .sent(lastEntryID: entries.last?.id, at: clock.now())
-            }
-            follow = mutateAnswerFlow { $0.finish(answer, result: result) }
-            switch result {
-            case .failed: recordAnswer("send_failed")
-            case .paneChanged: recordAnswer("question_changed")
-            case .readOnlyDevice: recordAnswer("read_only")
-            case .sent: break
-            }
-        }
-        if let haptic = follow.haptic { haptics.play(haptic) }
-        // 卡片改顯示唯讀說明,不另外提示。
-        if follow.marksReadOnly { readOnlyState.observe(.answerRejected) }
-        if follow.rereadsScreen {
-            await poll()
-            return
-        }
-        guard !follow.followUpPolls.isEmpty else { return }
-        // 下一題常緊接著出現:0.4 秒與 1.2 秒各多看一次(R-Q09)。
-        kickTask?.cancel()
-        let delays = follow.followUpPolls
-        kickTask = Task { [weak self, sleep] in
-            for delay in delays {
-                do { try await sleep(delay) } catch { return }
-                guard let self, !Task.isCancelled else { return }
-                await self.poll()
-            }
-        }
-    }
-
-    /// 送出作答的按鍵,與 `AnswerFlow.sendDeadline` 競速(#713):先到的算數;逾時後送出的工作取消,
-    /// 但不等它結束(通道重撥中的請求不一定馬上放手)。競速本身用核心的 `HostCommandDeadline.run`。
-    private static func sendRacingDeadline(
-        sleep: @escaping Sleep, _ work: @escaping @Sendable () async throws -> Void
-    ) async -> AnswerSendOutcome {
-        do {
-            try await HostCommandDeadline.run(
-                AnswerFlow.sendDeadline, sleep: sleep,
-                open: {}, close: { _ in }, body: { _ in try await work() })
-            return .sent
-        } catch HostCommandError.deadlineExceeded {
-            return .timedOut
-        } catch {
-            return .failed(error)
-        }
-    }
-
-    /// 作答結果寫進操作記錄(#713):只有固定代碼。
-    private func recordAnswer(_ code: String, reason: String? = nil) {
-        diagnosticEvents?.record(.answer(code: code, reason: reason))
-    }
-
-    public func dismissAnswerNotice() { mutateAnswerFlow { $0.dismissNotice() } }
-
-    // MARK: 選項
-
-    /// 這個選項的回答是否正在送出。
-    public func isAnswering(_ option: PromptOption) -> Bool {
-        answerFlow.isAnswering(option)
-    }
-
-    /// 「需要你」卡片上一個選項現在的狀態(#424):畫面據此決定附屬位置放什麼、能不能點、VoiceOver 念什麼。
-    public func optionState(for option: PromptOption) -> PromptOptionState {
-        answerFlow.optionState(for: option, isReadOnly: isReadOnly)
-    }
-
-    /// 回答規則用的 agent 種類(還不知道 agent 時是空字串，走一般規則)。
-    private var answerAgentKind: String { agentKind ?? "" }
-
-    /// 讀 pane 畫面找出提示(§5.1);何時讀、讀到什麼怎麼判定都在 `AnswerFlow`。
-    private func refreshPrompt(_ agent: Agent) async {
-        let observation = AnswerFlow.Observation(
-            isBlocked: agent.status == .blocked || (agent.inputPending && agent.status != .working),
-            isWorking: agent.status == .working, hasSession: agent.session != nil, now: clock.now())
-        switch mutateAnswerFlow({ $0.begin(observation) }) {
-        case .settled(let outcome):
-            apply(outcome)
-        case .readScreen:
-            let screen = AnswerFlow.readable(await readScreen(for: .prompt))
-            var observed = observation
-            observed.now = clock.now()
-            let dialect = AgentCatalog.profile(forHerdrName: agent.kind).screen
-            // 提問卡解析在背景做(#585),回主執行緒只套用結果。
-            let parsed: BlockedPrompt?? = if let screen { .some(await Self.parsePrompt(screen: screen, dialect: dialect)) } else { nil }
-            observed.now = clock.now()
-            apply(mutateAnswerFlow { $0.observe(parsed: parsed, observed) })
-        }
-    }
-
-    @concurrent
-    private nonisolated static func parsePrompt(screen: String, dialect: ScreenDialect) async -> BlockedPrompt? {
-        AnswerFlow.parse(screen: screen, dialect: dialect)
-    }
-
-    private func apply(_ outcome: AnswerFlow.Outcome) {
-        switch outcome.result {
-        case .delivered(let evidence)?: recordAnswer("delivered", reason: evidence)
-        case .mayNotHaveArrived?: recordAnswer("may_not_have_arrived")
-        case nil: break
-        }
-        if outcome.agentBlocked { agentStatus = .blocked }
-        if let haptic = outcome.haptic { haptics.play(haptic) }
-        // Agent 不再等回答:「請先回答」的提示收掉(只清這一種)。
-        if outcome.promptGone, notice == .needsAnswer { notice = nil }
-    }
-
     // MARK: - 送出(內部)
 
     /// 送出目標:app 目前看到的 session 與輪詢得到的 Agent(讀不到新鮮快照時退回用)。
@@ -2222,25 +2066,9 @@ public final class ConversationModel {
         refreshAnsweredCard()
     }
 
-    /// 已回答卡片：Agent 寫出新的文字，或只有工具步驟但已過保留時間就收起(#213)。
+    /// 本機回音的去留(`AnswerEcho` 的錨點規則,在 `AgentRequestsModel`)。
     private func refreshAnsweredCard() {
-        // 沒有已回答卡片時不必整理對話列(每輪輪詢都會走到這裡)。
         agentRequests?.refreshAnswerEcho(forPane: paneID, entries: entries)
-        guard answerFlow.lastAnswer != nil else { return }
-        let rows = answeredCardRows
-        let now = clock.now()
-        mutateAnswerFlow { $0.refreshAnsweredCard(rows: rows, now: now) }
-    }
-
-    /// 已回答卡片去留規則看的對話列。
-    private var answeredCardRows: [AnsweredCardAnchor.Row] {
-        entries.map { entry in
-            let showsText = switch entry {
-            case .item(.agentText), .item(.user), .item(.shell), .echo: true
-            case .item: false
-            }
-            return AnsweredCardAnchor.Row(id: entry.id, showsText: showsText)
-        }
     }
 
     // MARK: - Slash 點選與面板(#45)
@@ -2302,6 +2130,12 @@ public final class ConversationModel {
         return true
     }
 
+    /// 面板被使用者關掉(下滑或「完成」)時:面板還開著就按 Esc 取消,不改設定(#366)。
+    public func dismissPanel() async {
+        guard let esc = panel?.actions.first(where: { $0.key == "esc" }) else { return }
+        await operatePanel(.action(esc))
+    }
+
     private static let panelWatch: TimeInterval = 8
 
     /// 面板對 herdr 不可見(狀態仍是 idle):送出 slash 指令後監看 8 秒，0.4 秒與 1.2 秒各多讀一次。
@@ -2328,10 +2162,9 @@ public final class ConversationModel {
     /// 監看中或面板開著時讀畫面(只限 Claude／Codex、沒有問題在等、agent 不在工作);這次輪詢已讀過畫面就順便看。
     /// 讀不到畫面沿用上次;畫面上沒有面板、或 agent 開始工作／需要你時關掉。
     private func refreshPanel(_ agent: Agent) async {
-        defer { controlSwitcher.updatePanelReadability() }
         let watching = panelWatchUntil.map { clock.now() < $0 } ?? false
         if !watching { panelWatchUntil = nil }
-        guard AgentCatalog.profile(forHerdrName: agent.kind).screen.readsPanels, prompt == nil, agentStatus != .working, agentStatus != .blocked else {
+        guard AgentCatalog.profile(forHerdrName: agent.kind).screen.readsPanels, !hasAwaitingRequest, agentStatus != .working, agentStatus != .blocked else {
             panel = nil
             return
         }
@@ -2341,7 +2174,6 @@ public final class ConversationModel {
         let next = await Task.detached(priority: .userInitiated) { SlashPanelParser.parse(screen: screen, dialect: dialect) }.value
         guard !Task.isCancelled else { return }
         if next != panel { panel = next }
-        controlSwitcher.notePanelRead(next)
     }
 
     // MARK: - 建議提示詞(#121、#123)
@@ -2353,7 +2185,7 @@ public final class ConversationModel {
     /// 輸入框上方這時要顯示的一樣(需要你 > 工作中(停止列) > 建議卡,#240)。
     public var topAccessory: ComposerTopAccessory? {
         ComposerTopAccessory.choose(
-            needsYou: prompt != nil, isWorking: showsWorkingIndicator, showsStopBar: showsStopBar, suggestion: suggestion)
+            needsYou: hasAwaitingRequest, isWorking: showsWorkingIndicator, showsStopBar: showsStopBar, suggestion: suggestion)
     }
 
     /// 接受建議：只把文字填入輸入框，**不送任何 herdr 請求**(同 slash 選定,#83)。
@@ -2386,9 +2218,10 @@ public final class ConversationModel {
     /// 值與可選項來自主機服務的 `agent.controls`(來源優先序只在主機);這裡只合成顯示與停用原因。
     public var controls: AgentControls {
         AgentControls(
-            dialect: screenDialect, reported: reportedControls, needsHostUpdate: controlsNeedHostUpdate, switched: switchedMode,
+            reported: reportedControls, needsHostUpdate: controlsNeedHostUpdate, switchNeedsHostUpdate: controlSwitchNeedsHostUpdate,
+            modelSwitchUnsupported: modelSwitchUnsupported,
             link: AgentControls.Link(
-                isReadOnly: isReadOnly, isOffline: isOffline, hasAgent: currentAgent != nil, hasPrompt: prompt != nil,
+                isReadOnly: isReadOnly, isOffline: isOffline, hasAgent: currentAgent != nil, hasPrompt: hasAwaitingRequest,
                 agentStatus: agentStatus ?? .unknown))
     }
 
@@ -2396,11 +2229,16 @@ public final class ConversationModel {
     public private(set) var reportedControls: ReportedAgentControls?
     /// 主機服務沒宣告 `agent_controls`:控制項顯示「需要更新主機服務」,不退回解析畫面或對話紀錄。
     public private(set) var controlsNeedHostUpdate = false
-    /// 剛切換權限模式後 app 自己記得的模式(主機回報的值一變、或讀了幾次仍沒變就作廢;過渡機制,由 #1407 移除)。
-    private var switchedMode: AgentControls.SwitchedMode?
+    /// 主機服務沒宣告 `agent_controls_switch`:看得到值,切換停用並提示更新主機服務(不退回送鍵,#1407)。
+    public private(set) var controlSwitchNeedsHostUpdate = false
+    /// 主機回過 `agent_unsupported`:這個 Agent 沒有在 app 內切換模型的功能。
+    public private(set) var modelSwitchUnsupported = false
     @ObservationIgnored private var controlsReadAt: Date?
     @ObservationIgnored private var controlsReadStatus: AgentStatus?
     @ObservationIgnored private var controlsStale = true
+    /// 套用過幾次切換結果。讀 `agent.controls` 開始時記下它;讀完時若已變大,代表這份讀取是在切換結果之前發出的(較舊),
+    /// 不能蓋回切換後的值(依請求順序判斷,不用計時器)。
+    @ObservationIgnored private var controlsSwitchEpoch = 0
 
     /// 控制狀態至少隔這麼久才重讀(狀態變了、切換後、對話紀錄的 metadata 變了會提早)。
     private static let controlsInterval: TimeInterval = 10
@@ -2421,20 +2259,21 @@ public final class ConversationModel {
         controlsStale = false
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
+        let epoch = controlsSwitchEpoch
         do {
             let result = try await client.agentControls(paneID: paneID)
             guard !Task.isCancelled else { return }
+            // 讀取途中套用了切換結果:這份是切換之前發出的較舊讀取,丟掉,下一輪再讀(主機的下一份才比切換結果新)。
+            guard epoch == controlsSwitchEpoch else {
+                controlsStale = true
+                return
+            }
             if controlsNeedHostUpdate { controlsNeedHostUpdate = false }
             if result != reportedControls { reportedControls = result }
             unknownInterpretations.note(result, agent: agentKind, to: diagnosticEvents)
-            if let switched = switchedMode {
-                switch switched.afterRead(hostValue: result.permissionMode.knownValue) {
-                case .keep(let next): switchedMode = next
-                case .caughtUp: switchedMode = nil
-                case .expired:
-                    switchedMode = nil
-                    unknownInterpretations.noteSwitchedModeExpired(agent: agentKind, to: diagnosticEvents)
-                }
+            // 只有主機明確沒宣告(false)才提示更新;還不知道(nil:連不上、還沒握手)不提示,維持原狀。
+            if let advertises = await client.hostAdvertises(.agentControlsSwitch), controlSwitchNeedsHostUpdate == advertises {
+                controlSwitchNeedsHostUpdate = !advertises
             }
         } catch HostServiceError.hostServiceUpdateRequired {
             guard !Task.isCancelled else { return }
@@ -2459,37 +2298,26 @@ public final class ConversationModel {
 
     public static func effortName(of level: String) -> String? { AgentControls.effortName(of: level) }
 
-    /// 模型選擇 sheet 開著(從送出 `/model` 到選定或取消)。畫面據此不在對話裡重複畫同一張面板卡片。
-    public var isChoosingModel: Bool { controlSwitcher.isChoosingModel }
-
     /// 模型膠囊要顯示:Claude(可切換),或 Codex 有讀到目前模型(只顯示、說明不能在 app 內切換,#384)。
     public var showsModelCapsule: Bool { controls.showsModelCapsule }
 
-    /// 能開模型選擇:只有 Claude(`/model` 面板一步選定)、閒置、沒有問題在等、沒有別的面板、
-    /// 非唯讀與離線。工作中時 `/model` 會排進佇列,所以不開放。
-    public var canChooseModel: Bool {
-        controls.canChooseModel(
-            AgentControls.ChooseModelInputs(
-                hasTarget: hasTarget, isSending: isSending, hasPanel: panel != nil,
-                isChoosingModel: isChoosingModel))
-    }
+    /// 能開模型選擇:沒有停用原因(唯讀、離線、等你回覆、工作中、主機服務太舊、這個 Agent 不能切)、沒有送出中。
+    /// 可選的模型來自模型目錄(`modelChoices`);切換由主機執行(#1407)。
+    public var canChooseModel: Bool { controls.canChooseModel(isSending: isSending, hasTarget: hasTarget) && !modelChoices.isEmpty }
 
     public typealias ModelChoiceLock = AgentControls.ModelChoiceLock
 
     /// 模型選擇為什麼停用(#384);可選時是 `nil`。規則只在 `AgentControls`。
     public var modelChoiceLock: ModelChoiceLock? { controls.modelChoiceLock }
 
-    /// 模型選擇 sheet 的頁面:模型列,或投入程度子頁(#384)。
-    public enum ModelSheetPage: Equatable, Sendable {
-        case models
-        case effort
-    }
-
-    public var modelSheetPage: ModelSheetPage { controlSwitcher.modelSheetPage }
-    /// 模型切換的按鍵送出中(膠囊顯示「切換中」)。
+    /// 模型切換進行中(膠囊顯示「切換中」)。
     public var isSwitchingModel: Bool { controlSwitcher.isSwitchingModel }
-    /// 面板監看期滿還是讀不到(解析失敗或畫面不是預期的面板):sheet 只顯示目前模型,不開自己的選單。
-    public var modelPanelUnreadable: Bool { controlSwitcher.modelPanelUnreadable }
+    /// effort 切換進行中。
+    public var isSwitchingEffort: Bool { controlSwitcher.isSwitchingEffort }
+    /// 進行中的模型切換要切到的目錄項目名稱(sheet 的勾選列先顯示目標)。
+    public var switchingModelName: String? { controlSwitcher.switchingTarget(of: .model) }
+    /// 進行中的 effort 切換要切到的層級。
+    public var switchingEffortLevel: String? { controlSwitcher.switchingTarget(of: .effort) }
 
     // MARK: - 模型目錄(#385)
 
@@ -2509,11 +2337,6 @@ public final class ConversationModel {
         }
     }
 
-    /// 面板上的一列對到目錄的哪個模型(名稱、簡稱或 id 相符);對不到是 `nil`,畫面維持面板自己的描述、不顯示徽章。
-    public func catalogEntry(for option: SlashPanelOption) -> ModelCatalogEntry? {
-        modelCatalog.catalog.entry(named: option.label)
-    }
-
     /// 目前模型在目錄裡的項目(依對話紀錄的模型 id);投入程度子頁的徽章取自它。
     public var currentModelEntry: ModelCatalogEntry? {
         controls.modelID.flatMap { modelCatalog.catalog.entry(id: $0) }
@@ -2524,57 +2347,23 @@ public final class ConversationModel {
         currentModelEntry?.effort(level)
     }
 
-    // MARK: - 模型與 effort 切換(程序在 `AgentControlSwitcher`,#561)
+    // MARK: - 模型與 effort 切換(由主機執行,#1407)
 
-    /// 點模型膠囊:送 `/model`(不產生回音泡泡),之後由既有的面板監看讀到畫面上的面板。
-    public func beginChoosingModel() async { await controlSwitcher.beginChoosingModel() }
+    /// sheet 可選的模型:模型目錄(主機快取、公開目錄、內建對照表依序退回)。目前模型不在目錄裡(Codex、Antigravity,
+    /// 或目錄沒有這個新模型)時沒有清單,sheet 只顯示目前模型——不拿 Claude 的清單給別的 Agent 選。
+    public var modelChoices: [ModelCatalogEntry] { currentModelEntry == nil ? [] : modelCatalog.catalog.models }
 
-    /// 在 sheet 點選一個模型:移動面板游標到那一列,再按面板自己的 `s`(只用在這個 session;永不送數字)。
-    public func chooseModel(_ option: SlashPanelOption) async { await controlSwitcher.chooseModel(option) }
+    /// 點選一個模型:請主機切換(只用在這個 session),依主機回報的結果顯示;成功或失敗都由 `controlSwitchFailure` 與 `controls` 反映。
+    public func chooseModel(_ entry: ModelCatalogEntry) async { await controlSwitcher.switchModel(named: entry.name) }
 
-    /// sheet 關閉(選定後或使用者下滑／按完成):面板還開著就取消,不改模型。
-    public func finishChoosingModel() async { await controlSwitcher.finishChoosingModel() }
-
-    /// 子頁上的層級滑桿(讀到 `/effort` 面板後才有)。
-    public var effortSlider: SlashPanelSlider? { controlSwitcher.effortSlider }
-
-    /// effort 子頁列出的層級:只有主機依模型給的選項(`agent.controls` 的 `effort_options`),**不退回面板滑桿**;主機沒給就沒有選項。
+    /// effort 子頁列出的層級:只有主機依模型給的選項(`agent.controls` 的 `effort_options`);主機沒給就沒有選項。
     public var effortChoices: [String] { controls.effortOptions }
 
-    /// 目前選到的層級:切換進行中以面板滑桿的位置為準(切換程序,#1407),否則是主機回報的目前 effort。
-    public var currentEffortChoice: String? {
-        if let slider = effortSlider, let index = slider.current, slider.levels.indices.contains(index) { return slider.levels[index].lowercased() }
-        return controls.effortLevel?.lowercased()
-    }
+    /// 目前選到的層級:切換進行中是目標,否則是主機回報的目前 effort。
+    public var currentEffortChoice: String? { (controlSwitcher.switchingTarget(of: .effort) ?? controls.effortLevel)?.lowercased() }
 
-    /// 點一個層級(以名稱):對到面板滑桿的同名層級再移動;滑桿上沒有這個層級(面板與主機的選項不一致)就不動。
-    public func chooseEffort(named level: String) async {
-        guard let index = effortSlider?.levels.firstIndex(where: { $0.lowercased() == level.lowercased() }) else { return }
-        await chooseEffortLevel(index)
-    }
-
-    /// Ultracode 開關只在目前模型支援 xhigh 時出現。
-    public var showsUltracode: Bool { controlSwitcher.showsUltracode }
-
-    public var ultracodeIsOn: Bool { controlSwitcher.ultracodeIsOn }
-
-    /// 子頁開著後層級或 Ultracode 與剛進來時不同。
-    public var effortChanged: Bool { controlSwitcher.effortChanged }
-
-    /// 點「投入程度」列:先 Esc 收掉 `/model` 面板(不改模型),再送 `/effort` 讀滑桿面板。
-    public func openEffortPage() async { await controlSwitcher.openEffortPage() }
-
-    /// 點一個層級:只移動滑桿(送方向鍵),離開子頁時才確認。
-    public func chooseEffortLevel(_ level: Int) async { await controlSwitcher.chooseEffortLevel(level) }
-
-    /// 切換 Ultracode(Tab)。
-    public func toggleUltracode() async { await controlSwitcher.toggleUltracode() }
-
-    /// 離開子頁:有改動就按 Enter 確認,沒有就 Esc;接著重開 `/model` 回到模型列。
-    public func closeEffortPage() async { await controlSwitcher.closeEffortPage() }
-
-    /// 面板 sheet 被使用者關掉(下滑或「完成」)時:面板還開著就按 Esc 取消,不改設定(#366)。
-    public func dismissPanel() async { await controlSwitcher.dismissPanel() }
+    /// 點一個層級(以名稱):請主機切換(只用在這個 session)。
+    public func chooseEffort(named level: String) async { await controlSwitcher.switchEffort(level) }
 
     // MARK: - 權限模式(#306、#383)
 
@@ -2592,33 +2381,28 @@ public final class ConversationModel {
     public var switchingPermissionMode: AgentPermissionMode? { controlSwitcher.switchingPermissionMode }
     public var isSwitchingPermissionMode: Bool { controlSwitcher.isSwitchingPermissionMode }
 
-    /// 只有畫面方言有權限模式(Claude Code)且驗證過才開放切換。
+    /// 主機回報這個 Agent 有權限模式(`unsupported` 就沒有)。
     public var supportsPermissionMode: Bool { controls.supportsPermissionMode }
 
-    /// 膠囊可以操作:讀到目前模式、沒在切換、沒離線;唯讀裝置不行(畫面說明)。
-    public var canSwitchPermissionMode: Bool { controls.canSwitchPermissionMode(isSwitching: isSwitchingPermissionMode) }
+    /// 膠囊可以操作:讀到目前模式、沒在切換、沒有停用原因;唯讀裝置不行(畫面說明)。
+    public var canSwitchPermissionMode: Bool { controls.canSwitchPermissionMode(isSwitching: controlSwitcher.isSwitching) }
 
     public typealias PermissionModeLock = AgentControls.PermissionModeLock
 
     /// 面板的權限選項為什麼停用(#380);可切換時是 `nil`。
     public var permissionModeLock: PermissionModeLock? { controls.permissionModeLock }
 
-    /// 最近一次切換失敗的原因(#306);切換成功、再試或換 Agent 時清掉。膠囊的 sheet 顯示說明與「再試一次」。
-    public var permissionModeFailure: PermissionModeFailure? { controlSwitcher.permissionModeFailure }
+    /// 最近一次切換(權限模式、模型或 effort)沒成功的原因(#306、#1407);成功、再試或換 Agent 時清掉。
+    /// 原因來自主機回報的 outcome 與 reason,膠囊與 sheet 各有白話說明與「再試一次」。
+    public var controlSwitchFailure: ControlSwitchFailure? { controlSwitcher.failure }
 
     /// 對上次失敗的目標再切一次。
-    public func retryPermissionMode() async { await controlSwitcher.retryPermissionMode() }
+    public func retryControlSwitch() async { await controlSwitcher.retry() }
 
-    /// 送 Shift+Tab(herdr `shift+tab`)到畫面顯示目標模式(程序與驗證在 `AgentControlSwitcher`)。
-    public func setPermissionMode(_ target: AgentPermissionMode) async { await controlSwitcher.setPermissionMode(target) }
+    public func clearControlSwitchFailure() { controlSwitcher.clearFailure() }
 
-    /// 切換程序確認用:讀畫面認出目前的權限模式(依畫面方言),每次都重讀。只用在切換的驗證;顯示用的目前值一律來自主機(ADR-0037),
-    /// 這段屬於切換程序,由 #1407 改成主機回報結果後移除。
-    fileprivate func readPermissionMode(verifying: Bool = false) async -> AgentPermissionMode? {
-        guard let screen = await readScreen(for: .permissionModeVerify) else { return nil }
-        if screenDialect.statusLine != nil { return screenDialect.readStatusLine(in: screen)?.mode }
-        return screenDialect.readPermissionMode(in: screen)
-    }
+    /// 請主機切到目標權限模式(主機送 Shift+Tab 並讀畫面確認;app 不送按鍵)。
+    public func setPermissionMode(_ target: AgentPermissionMode) async { await controlSwitcher.switchPermissionMode(target) }
 
     /// 從 Pane 畫面認出的建議(輸入框有字時保留，清空後再顯示)。
     private var detectedSuggestion: String?
@@ -2647,7 +2431,7 @@ public final class ConversationModel {
 
     /// Claude Code 在等下一步(完成或閒置——閒置是 herdr 把完成標成看過，#121 故事 5;沒有提示)。
     private func awaitsNextPrompt(_ agent: Agent) -> Bool {
-        AgentCatalog.profile(forHerdrName: agent.kind).screen.readsPromptSuggestions && (agentStatus == .done || agentStatus == .idle) && prompt == nil
+        AgentCatalog.profile(forHerdrName: agent.kind).screen.readsPromptSuggestions && (agentStatus == .done || agentStatus == .idle) && !hasAwaitingRequest
     }
 
     /// 向主機問這個 Pane 畫面上的項目(`pane.screen_state`;判讀與去重都在主機;由 `PaneScreenRound` 一輪合成一次呼叫)。
@@ -2710,7 +2494,7 @@ public final class ConversationModel {
 
     /// 對話底部的工作中指示：agent 在工作或送出中，且沒有問題在等、連得上。
     public var showsWorkingIndicator: Bool {
-        (agentStatus == .working || isSending) && prompt == nil && !isOffline
+        (agentStatus == .working || isSending) && !hasAwaitingRequest && !isOffline
     }
 
     /// 指示出現的時間(經過時間從這裡起算)。
@@ -2723,7 +2507,7 @@ public final class ConversationModel {
 
     /// working 時向主機問即時預覽;還沒到讀取時間沿用上次的(#204)。
     private func refreshLivePreview() async {
-        if agentStatus == .working, prompt == nil {
+        if agentStatus == .working, !hasAwaitingRequest {
             if workingScreenDue, let state = await screens.screenState(for: .livePreview) {
                 screenPreview = state.livePreview?.text
             }
@@ -2857,6 +2641,8 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。
     case denyReasonTerminalOnly
+    /// 畫面已變(`pane_changed`):這張核准過期、主機會送新的請求;理由放回輸入框。
+    case denyReasonScreenChanged
     /// 連線中斷後正在自動重送(#1064):以同一個送出識別碼重送,Agent 只會收到一次。
     case resending
     /// 拒絕已送出,但主機說理由沒送到 Agent(#1063):理由原文放回輸入框,可當一般訊息再送。
@@ -2908,51 +2694,30 @@ extension ConversationModel {
     }
 }
 
-// MARK: - 切換程序要的「手」(#561)
+// MARK: - 切換程序要的「手」(#1407)
 
 extension ConversationModel: AgentControlSwitchingHost {
-    package var permissionModeCycle: [AgentPermissionMode]? { screenDialect.permissionModeCycle }
-    package var isWatchingPanel: Bool { panelWatchUntil.map { clock.now() < $0 } ?? false }
+    package func switchControl(_ control: AgentControlKind, to value: String) async throws -> AgentControlSwitchResult {
+        try await client.switchAgentControl(
+            paneID: paneID, control: control, value: value, expecting: SendExpectation(session: boundSessionID ?? knownSessionID))
+    }
 
-    package func clearPanel() { panel = nil }
+    /// 主機回報切換後重讀的狀態:直接當作目前的控制狀態(`switched` 一律已由主機確認),不再另外記「剛切到哪個」。
+    package func applySwitched(controls result: ReportedAgentControls) {
+        controlsSwitchEpoch += 1
+        controlsReadAt = clock.now()
+        controlsReadStatus = agentStatus
+        if result != reportedControls { reportedControls = result }
+        unknownInterpretations.note(result, agent: agentKind, to: diagnosticEvents)
+    }
+
+    package func noteModelSwitchUnsupported() { modelSwitchUnsupported = true }
+
+    package func noteSwitchNeedsHostUpdate() { controlSwitchNeedsHostUpdate = true }
 
     package func setNotice(_ notice: SendNotice?) { self.notice = notice }
 
-    package func cancelPanelWatch() { panelWatchUntil = nil }
-
-    package func readScreenPermissionMode(verifying: Bool) async -> AgentPermissionMode? { await readPermissionMode(verifying: verifying) }
-
-    package func recordSwitchedScreenMode(_ mode: AgentPermissionMode) {
-        switchedMode = AgentControls.SwitchedMode(mode: mode, reportedValue: controls.reportedPermissionModeValue)
-        controlsStale = true
-    }
-
-    package func sendShiftTab() async throws {
-        try await client.sendKeys(
-            paneID: paneID, keys: ["shift+tab"], expecting: SendExpectation(session: boundSessionID ?? knownSessionID))
-    }
-
-    package func pause(_ duration: Duration) async throws { try await sleep(duration) }
-
     package func play(_ feedback: HapticFeedback) { haptics.play(feedback) }
-
-    /// 送 slash 指令開面板並監看;沒送出時把原因放進提示。
-    package func sendPanelCommand(_ text: String) async -> Bool {
-        panelWatchUntil = clock.now().addingTimeInterval(Self.panelWatch)
-        let result = await safeSend.send(text, to: destination(expectedSession: boundSessionID ?? knownSessionID))
-        switch result {
-        case .submittedCommand:
-            watchForPanel()
-            return true
-        case .noResponse:
-            notice = .noResponse
-        case .notSent(let reason):
-            if let target = Self.notice(for: reason) { notice = target }
-        default:
-            break
-        }
-        return false
-    }
 }
 
 private enum AnswerSendOutcome: Sendable {

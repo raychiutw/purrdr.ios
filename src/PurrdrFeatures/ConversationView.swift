@@ -274,7 +274,7 @@ public struct ConversationView: View {
                 .accessibilityIdentifier("conversation.sendWhenDone.notice")
         case .prompt:
             // 「需要你」的提示放在最後一則(提問)下方，內容層(F8、HIG 20.7)。
-            BlockedPromptView(model: model)
+            NeedsYouRow(model: model)
         case .working:
             // 即時預覽在列表最底下(工作中狀態在輸入卡片上方的膠囊);agent 停止工作就消失(F5.11)。
             ConversationWorkingRow(model: model)

@@ -324,13 +324,15 @@ struct HTTPSAgentRequestsTests {
         }
     }
 
-    @Test("hostFeatures 回報 welcome.features;舊版沒有就是空")
-    func hostFeaturesReportsWelcome() async throws {
+    @Test("hostAdvertises 讀 welcome.features;舊版沒有欄位就是都沒宣告")
+    func hostAdvertisesReadsWelcome() async throws {
         let (withFeatures, _) = Self.start(features: ["agent_requests", "agent_questions"])
         let (without, _) = Self.start(features: nil)
 
-        #expect(try await withFeatures.hostFeatures() == ["agent_requests", "agent_questions"])
-        #expect(try await without.hostFeatures() == [])
+        #expect(await withFeatures.hostAdvertises(.agentRequests) == true)
+        #expect(await withFeatures.hostAdvertises(.agentQuestions) == true)
+        #expect(await withFeatures.hostAdvertises(.denyReason) == false)
+        #expect(await without.hostAdvertises(.agentRequests) == false)
     }
 }
 

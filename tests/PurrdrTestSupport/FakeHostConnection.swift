@@ -72,7 +72,8 @@ public actor FakeHostConnection: HostConnection {
     }
 
     public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
-        advertisedFeatures.map { $0.contains(feature) }
+        if feature == .agentControlsSwitch, await agentControlsStub.advertisesSwitch == false { return false }
+        return advertisedFeatures.map { $0.contains(feature) }
     }
 
     /// 扮演認得送出識別碼的主機服務(#892):`agent.prompt` 帶識別碼時先通知已送達(`request.accepted`),再照 stub 回結果。
@@ -321,6 +322,17 @@ public actor FakeHostConnection: HostConnection {
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)
     }
+
+    public func setAgentControlsSwitch(_ reply: AgentControlsStub.SwitchReply) async { await agentControlsStub.setSwitch(reply) }
+
+    /// 送出的 `agent.controls.switch`(依序)。
+    public var agentControlSwitches: [AgentControlsStub.SwitchCall] { get async { await agentControlsStub.switches } }
+
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        typedCalls.append("switchAgentControl \(paneID) \(control.rawValue) \(value)")
+        return try await agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
+    }
+
 
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws {
         let call = "renameWorkspace \(workspaceID) \(label)"

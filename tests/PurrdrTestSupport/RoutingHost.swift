@@ -23,6 +23,11 @@ public actor RoutingHost: HostChannel, AgentControlsStubbing, ScreenStateStubbin
 
     public func setAgentControls(_ controls: ReportedAgentControls) async { await agentControlsStub.set(controls) }
 
+    public func setAgentControlsSwitch(_ reply: AgentControlsStub.SwitchReply) async { await agentControlsStub.setSwitch(reply) }
+
+    /// 送出的 `agent.controls.switch`(依序)。
+    public var agentControlSwitches: [AgentControlsStub.SwitchCall] { get async { await agentControlsStub.switches } }
+
     /// 主機被問過幾次 `agent.controls`(依序記 pane id)。
     public var agentControlsReads: [String] { get async { await agentControlsStub.reads } }
 

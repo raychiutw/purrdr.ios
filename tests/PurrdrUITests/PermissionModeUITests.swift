@@ -1,7 +1,7 @@
 import XCTest
 
 /// Claude 權限模式(#380、#515):「⋯」→ 權限模式開 sheet,勾選列直接切換、成功自動關閉;非一般模式時膠囊第二行出現模式名。
-/// Demo 主機的 Claude 畫面會隨 Shift+Tab 輪替模式標示。
+/// 切換由 Demo 主機直接回 `agent.controls.switch` 的結果(#1407)。
 final class PermissionModeUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -9,7 +9,7 @@ final class PermissionModeUITests: XCTestCase {
 
     // 模型膠囊(#350)的檢查在 SlashMenuUITests.testSlashMenuInlineSlashModelPanelAndModelCapsule。
 
-    /// Antigravity(#446、#447):標題顯示畫面狀態列讀到的權限模式;狀態面板可切換權限模式(Demo 主機以錄製的輪替順序回應 Shift+Tab);
+    /// Antigravity(#446、#447):標題顯示畫面狀態列讀到的權限模式;狀態面板可切換權限模式(Demo 主機直接回結構化的切換結果);
     /// 模型沒驗證過,面板只顯示、輸入列的模型膠囊顯示「模型 · effort」。
     @MainActor
     func testAntigravitySwitchesModeAndShowsModel() {

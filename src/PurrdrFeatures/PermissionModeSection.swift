@@ -18,7 +18,7 @@ struct PermissionModeSection: View {
                 guard mode.isSwitchable else { return }
                 Task {
                     await model.setPermissionMode(mode)
-                    if model.permissionMode == mode, model.permissionModeFailure == nil { onSwitched?() }
+                    if model.permissionMode == mode, model.controlSwitchFailure == nil { onSwitched?() }
                 }
             }
         )
@@ -49,14 +49,14 @@ struct PermissionModeSection: View {
                     .accessibilityIdentifier("permissionMode.lock")
             }
         }
-        if let failure = model.permissionModeFailure {
+        if let failure = model.controlSwitchFailure, failure.control == .permissionMode {
             Section {
-                ErrorLabel(failure.text, area: "PermissionMode", error: failure)
+                ErrorLabel(failure.text, area: "PermissionMode", error: failure.errorDescriptor)
                     .font(.footnote) // help:exempt 錯誤訊息,非說明
                     .accessibilityIdentifier("permissionMode.failure")
-                if failure.target != nil {
+                if failure.canRetry {
                     Button("Try Again") {
-                        Task { await model.retryPermissionMode() }
+                        Task { await model.retryControlSwitch() }
                     }
                     .listAction()
                     .disabled(model.isSwitchingPermissionMode)
@@ -74,29 +74,53 @@ extension ConversationModel.PermissionModeLock {
         case .readOnlyDevice: "This device is paired read-only, so it can’t change the mode."
         case .offline: "Can’t reach the host, so the mode can’t be changed."
         case .waitingForYou: "The agent is waiting for your reply. Answer first, then change the mode."
-        case .working: "The agent is working. Wait until it’s done to change the mode."
         case .hostServiceOutdated: "Update the host service to see and change the mode."
         }
     }
 }
 
-extension PermissionModeFailure {
+extension ControlSwitchFailure {
+    /// 白話說明這次切換為什麼沒成功:每個主機回報的原因各一句(#1407)。
     var text: String {
-        switch self {
-        case .notReached(let attempts, let target):
-            String(localized: "Tried \(attempts) times, but the screen doesn’t show \(target.displayName) mode. Try again, or check the terminal.")
-        case .modeUnavailable(let mode):
-            if mode == .auto {
+        switch (control, kind) {
+        case (_, .working):
+            String(localized: "The agent is working. Try again once it’s done.")
+        case (_, .waitingForAnswer):
+            String(localized: "The agent is waiting for your reply. Answer first, then try again.")
+        case (.model, .agentUnsupported):
+            String(localized: "This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
+        case (.effort, .agentUnsupported):
+            String(localized: "This agent doesn’t support changing the effort from Purrdr. Change it in its terminal.")
+        case (_, .agentUnsupported):
+            String(localized: "This agent doesn’t support changing the mode from Purrdr. Change it in its terminal.")
+        case (.model, .valueNotOffered):
+            String(localized: "This agent doesn’t offer that model right now, so nothing was changed.")
+        case (.effort, .valueNotOffered):
+            String(localized: "The current model doesn’t offer that effort level, so nothing was changed.")
+        case (_, .valueNotOffered):
+            String(localized: "That mode isn’t available for this chat, so nothing was changed.")
+        case (_, .screenUnreadable):
+            String(localized: "The host couldn’t confirm the change on the screen. Try again, or check the terminal.")
+        case (_, .panelNotFound):
+            String(localized: "The agent didn’t open its settings list, so nothing was changed. Try again, or check the terminal.")
+        case (_, .notReached):
+            String(localized: "The agent ended up with a different setting than the one you picked. Try again, or check the terminal.")
+        case (_, .modeNotInCycle):
+            if permissionModeTarget == .auto {
                 String(localized: "Auto isn’t turned on for this chat, so it can’t be switched to here.")
             } else {
                 String(localized: "Bypass Permissions isn’t turned on for this chat. Start a new chat with it turned on to use it.")
             }
-        case .unreadable:
-            String(localized: "Couldn’t read the current mode from the screen. Try again, or check the terminal.")
-        case .keysFailed:
-            String(localized: "Couldn’t send the keys to the host. Try again, or check the terminal.")
-        case .paneChanged:
-            String(localized: "This pane is running a different chat now, so the mode wasn’t changed.")
+        case (_, .notApplied):
+            String(localized: "The host couldn’t confirm the change. Try again, or check the terminal.")
+        case (_, .paneChanged):
+            String(localized: "This pane is running a different chat now, so nothing was changed.")
+        case (_, .readOnlyDevice):
+            String(localized: "This device is paired read-only, so it can’t change this.")
+        case (_, .hostServiceOutdated):
+            String(localized: "Update the host service to change this from Purrdr.")
+        case (_, .requestFailed):
+            String(localized: "Couldn’t reach the host. Try again, or check the terminal.")
         }
     }
 }

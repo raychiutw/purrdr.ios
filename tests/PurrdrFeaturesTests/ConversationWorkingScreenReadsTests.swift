@@ -85,23 +85,4 @@ struct ConversationWorkingScreenReadsTests {
         #expect(await Self.paneReads(connection) == 1)
         #expect(await connection.screenStateReads.count == 1)
     }
-
-    @Test("需要你：工作中剛讀過畫面，下一輪變成需要你仍立刻讀畫面顯示提示")
-    func blockedRightAfterWorkingReadShowsPromptImmediately() async throws {
-        let connection = FakeHostConnection()
-        let clock = Clock()
-        let model = Self.model(connection, clock: clock)
-        await connection.expect(.snapshot, wire: Self.snapshot("working"))
-        await connection.expect(.paneRead, wire: Self.paneRead(text: Self.writingScreen))
-        await connection.expect(.snapshot, wire: Self.snapshot("blocked"))
-        await connection.expect(.paneRead, wire: Self.paneRead(text: PaneScreens.text("claude-bash")))
-
-        await model.poll()
-        clock.now += 2
-        await model.poll()
-
-        #expect(model.agentStatus == .blocked)
-        #expect(model.prompt?.question == "Do you want to proceed?")
-        #expect(await connection.unmetExpectations.isEmpty)
-    }
 }
