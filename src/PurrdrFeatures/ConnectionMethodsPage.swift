@@ -239,6 +239,7 @@ struct ConnectionMethodsPage: View {
                     }
                 }
             }
+            .interruptionTask()
         }
     }
 }
