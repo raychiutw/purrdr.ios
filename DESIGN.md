@@ -73,7 +73,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 依「系統色優先」:70% 級距深色(含增加對比)用系統橙(對深色軌道 `#414145` 與卡片底 ≥ 4.3:1);淺色系統橙 `#FF9500` 對白底只有 2.2:1,不足,所以自訂。85% 級距系統紅對深色軌道只有 2.8～3.0:1、淺色對 grouped 軌道 2.6:1,不足,所以自訂。軌道是系統 `tertiarySystemFill`(`rgba(118,118,128)`,淺色 α.12、深色 α.24;不手刻顏色,#646),疊在實際底上:淺色白卡 `#EFEFF0`、grouped `#E3E3E9`,深色 `#323236`(疊在 `#1C1C1E`)、`#3E3E42`(疊在 `#2C2C2E`)。淺色 70% 自訂 `#9E6E40` 對白 4.4:1、白卡軌道 3.8:1、grouped 軌道 3.4:1(原 `#A9784A` 對 grouped 軌道只有 3.0:1 邊緣,調深);85% 的 `#B0645D` 對 grouped 軌道 3.4:1。三級淺色一般值對所有軌道都 ≥ 3:1,三角形符號與數字仍另外傳達;使用者開「增加對比」改用高對比值。context 圓環(#307)沿用同一組級距。`PlanUsageColorsTests`(`ampleIsAccent`、`lowLevelUsesSystemOrangeInDark`、`levelContrast`)守門。
 
-**流量圖配色**(使用者 2026-12-18 決定,取代 #649 的「主色同色相兩階綠」,是「全 app 只有 app icon 綠」的明確例外):行動網路(及「收到」)= **系統綠**(`Color.dataUsageCellular`,`DataUsageCellularColor.swift`,語意化 token、不寫色碼,`GreenUsageTests` 只放行該檔);Wi-Fi(及「送出」)= 具名圖表色 `BrandColor.dataUsageWifi`(原來的深綠,淺色模式;**全 app 唯一保留的非主色綠色碼**,`ColorHexGuardTests` 只放行 `BrandColor.swift` 裡有 `dataUsageWifi` 那一行,別處出現仍紅)。深色與增加對比的 Wi-Fi 取主色的深色與高對比值(深綠在深色卡片 `#2C2C2E` 上只有約 2.6:1,低於圖形 3:1)。圖例與數值另有文字;`DataUsageColorsTests` 守 Wi-Fi 對頁面與卡片 ≥ 3:1。
+**流量圖配色**(使用者 2026-12-18 決定,取代 #649 的「主色同色相兩階綠」,是「全 app 只有 app icon 綠」的明確例外):行動網路(及「收到」)= **系統綠**(`Color.dataUsageCellular`,`DataUsageCellularColor.swift`,語意化 token、不寫色碼,`GreenUsageTests` 只放行該檔);Wi-Fi(及「送出」)= 具名圖表色 `BrandColor.dataUsageWifi`(原來的深綠,淺色模式;**全 app 唯一保留的非主色綠色碼**,`ColorHexGuardTests` 只放行 `BrandColor.swift` 裡有 `dataUsageWifi` 那一行,別處出現仍紅)。深色與增加對比的 Wi-Fi 取主色的深色與高對比值:深色 Wi-Fi 是 `#6DB19A`(使用者 2026-12-18 接受;深綠在深色卡片 `#2C2C2E` 上只有約 2.6:1,低於圖形 3:1,所以不放寬對比測試、改用主色)。圖例與數值另有文字;`DataUsageColorsTests` 守 Wi-Fi 對頁面與卡片 ≥ 3:1。
 
 **綠色統一**(#649):app 自繪的綠只有主色(#1416 起是 app icon 綠),唯一例外是上面的流量圖配色;`.green`／`.mint`／`.teal`、`systemGreen` 與其他綠色色碼不用(`GreenUsageTests`、`ColorHexGuardTests` 掃原始碼)。終端機 ANSI 綠是語意色,不動。**Agent 頭像**(#242、#649):opencode 由橄欖綠改為低飽和玫瑰 `#8A4F66`(高對比 `#6D3A4F`),白字對底 6.2:1／8.9:1,不與主色混淆。**(#1353)** Codex 改暖灰褐 `#6B6258`(高對比 `#554E46`)、Antigravity 沿用 Gemini 藍 `#4A5F86`(`#3E5071`,字母 A)、只有終端機的 Tab(Shell)改深石墨 `#46484E`(`#383A3F`,仍是終端機符號),白字對比都過 4.5:1／7:1。
 
@@ -84,7 +84,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 | 項目 | light | dark | light 高對比 | dark 高對比 |
 |---|---|---|---|---|
 | 藍 | `#2F5F9A`(對 `#F2F2F7` 5.8:1) | `#8FB8E8`(對 `#141416` 8.9:1) | `#1F4A7E`(8.1:1) | `#B9D4F5`(12.1:1) |
-| 綠(函式) | 實際值見 `CodeSyntaxPalette`(程式碼上色的語意色,不屬於上面的 app 綠,不在綠色色碼守門範圍) | 同左 | 同左 | 同左 |
+| 綠(函式) | 實際值見 `CodeSyntaxPalette`(程式碼上色的語意色,不屬於上面的 app 綠;`ColorHexGuardTests` 把整個型別列為明確例外,與 `MermaidSVGConverter` 的 CSS 具名色對照表同類) | 同左 | 同左 | 同左 |
 | 黃 | `#7A5F1F`(5.4:1) | `#D9C38A`(10.6:1) | `#5E4814`(7.8:1) | `#EBDDB0`(13.6:1) |
 
 以上對比值依 WCAG 相對亮度公式算(半透明色先合成到實際底色),實作時照 `AccessibleColorsTests` 對它實際出現的背景驗證。

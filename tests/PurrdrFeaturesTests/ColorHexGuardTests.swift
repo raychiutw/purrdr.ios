@@ -19,6 +19,29 @@ struct ColorHexGuardTests {
     /// 唯一的具名例外:流量圖 Wi-Fi 淺色(使用者 2026-12-18 決定)。路徑加 token 名一起比對。
     static let wifiExceptionHex = "217A5C"  // colorHex:exempt 掃描器樣本
     static let wifiExceptionToken = "dataUsageWifi"
+    /// 以**整個型別**列出的例外(相對路徑加型別名,附理由),不是放行整數寫法:
+    /// - `CodeSyntaxPalette`:程式碼上色的語意色(函式名稱等),與 spec 排除的 highlight.js 主題同類,不是 app 的品牌色。
+    /// - `MermaidSVGConverter`:把使用者 Mermaid 圖裡的 CSS 具名色(`green`、`lime`…)轉成 RGB 的對照表,是解析資料、不是 app 畫的顏色。
+    static let typeExceptions: [(path: String, type: String)] = [
+        ("src/PurrdrFeatures/CodeSyntaxPalette.swift", "CodeSyntaxPalette"),
+        ("src/PurrdrCore/MermaidSVGParser.swift", "MermaidSVGConverter"),
+    ]
+
+    /// 型別宣告到對應右大括號的行範圍(1 起算);找不到宣告回 nil(找不到就守門紅,見 `typeExceptionsExist`)。
+    static func lineRange(ofType name: String, in lines: [String]) -> ClosedRange<Int>? {
+        guard let start = lines.firstIndex(where: { $0.contains(try! Regex(#"\b(enum|struct|class|actor)\s+"# + name + #"\b"#)) }) else { return nil }
+        var depth = 0
+        var opened = false
+        for index in start ..< lines.count {
+            for character in lines[index] {
+                if character == "{" { depth += 1; opened = true }
+                if character == "}" { depth -= 1 }
+            }
+            if opened && depth == 0 { return (start + 1) ... (index + 1) }
+        }
+        return nil
+    }
+
     static let wifiExceptionPaths: Set<String> = ["src/PurrdrCore/BrandColor.swift", "DESIGN.md"]
 
     static let root = URL(filePath: #filePath)
@@ -85,6 +108,11 @@ struct ColorHexGuardTests {
             let values = [match.output.1, match.output.2, match.output.3].compactMap { Int($0) }
             found.append((values.map { String(format: "%02X", $0) }.joined(), values))
         }
+        // 整數寫法 `0xRRGGBB`(例如 `pair(0xA3158F, …)`、`[String: UInt32]` 色表),與寫法無關一律掃。
+        for match in line.matches(of: /\b0x([0-9A-Fa-f]{6})\b/) {
+            let hex = String(match.output.1).uppercased()
+            found.append((hex, rgb(fromHex: hex)))
+        }
         for match in line.matches(of: /red:\s*([01](?:\.\d+)?)\s*,\s*green:\s*([01](?:\.\d+)?)\s*,\s*blue:\s*([01](?:\.\d+)?)/) {
             let values = [match.output.1, match.output.2, match.output.3].compactMap { Double($0) }.map { Int(($0 * 255).rounded()) }
             found.append((values.map { String(format: "%02X", $0) }.joined(), values))
@@ -117,6 +145,10 @@ struct ColorHexGuardTests {
         for file in files {
             let lines = file.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
             var candidates: [Hit] = []
+            let exceptionRanges: [String: ClosedRange<Int>] = Dictionary(
+                uniqueKeysWithValues: typeExceptions.filter { $0.path == file.path }.compactMap { entry in
+                    lineRange(ofType: entry.type, in: lines).map { (entry.path, $0) }
+                })
             for (index, text) in lines.enumerated() {
                 for color in colors(in: text, allowsShortHex: file.path.hasPrefix("docs/site/")) {
                     candidates.append(Hit(path: file.path, line: index + 1, hex: color.hex, rgb: color.rgb))
@@ -127,6 +159,7 @@ struct ColorHexGuardTests {
                 let text = lines[hit.line - 1]
                 if text.contains("colorHex:exempt") { continue }
                 if applyingException && isNamedException(hit, lineText: text) { continue }
+                if applyingException, let range = exceptionRanges[file.path], range.contains(hit.line) { continue }
                 result.append(hit)
             }
         }
@@ -168,6 +201,27 @@ struct ColorHexGuardTests {
         let files = Self.files(under: "src", extensions: ["swift"]).filter { !$0.path.hasSuffix("src/PurrdrCore/BrandColor.swift") }
         let bad = Self.hits(in: files).filter { Self.allowed.contains($0.hex) }
         #expect(bad.isEmpty, "改用 BrandColor:\n\(Self.report(bad))")
+    }
+
+    @Test("整型別例外:每個例外的檔案與型別都真的存在,且只涵蓋那個型別的範圍")
+    func typeExceptionsExist() throws {
+        for entry in Self.typeExceptions {
+            let text = try String(contentsOf: Self.root.appending(path: entry.path), encoding: .utf8)
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            let range = try #require(Self.lineRange(ofType: entry.type, in: lines), "\(entry.path) 找不到型別 \(entry.type)")
+            #expect(range.count > 3, "\(entry.type) 範圍")
+        }
+        // 同一個檔案、型別外的整數綠色仍紅
+        let outside = "struct Other {\n    let a = 0x2F5F00\n}"  // colorHex:exempt 掃描器樣本
+        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/CodeSyntaxPalette.swift", text: "enum CodeSyntaxPalette {\n    let a = 0x2F5F00\n}\n" + outside)]).map(\.line) == [5])  // colorHex:exempt 掃描器樣本
+        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/Other.swift", text: "enum CodeSyntaxPalette {\n    let a = 0x2F5F00\n}")]).count == 1, "別的檔案同名型別不放行")  // colorHex:exempt 掃描器樣本
+    }
+
+    @Test("整數寫法也抓得到:0xRRGGBB 的綠色不是允許的色碼就紅")
+    func integerLiteralsAreScanned() {
+        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/A.swift", text: "let c = 0x2F5F00")]).map(\.hex) == ["2F5F00"])  // colorHex:exempt 掃描器樣本
+        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/A.swift", text: "let c = 0xD70015")]).count == 1, "紅色也會被抓到,但不是綠,不會失敗")
+        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/A.swift", text: "let c = 0xD70015")]).allSatisfy { !Self.isGreenish($0.rgb) })
     }
 
     @Test("掃描器抓得到各種寫法(含 3 位數、rgb()、0xHH、十進位),也分得出綠與非綠")
