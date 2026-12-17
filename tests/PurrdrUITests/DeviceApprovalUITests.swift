@@ -51,8 +51,24 @@ final class DeviceApprovalUITests: XCTestCase {
         let sheetBar = app.navigationBars["Add Connection Method"]
         XCTAssertTrue(sheetBar.waitUntilExists(timeout: 10), "沒有開出新增連線方式 sheet")
 
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "app 沒有進背景")
+        app.activate()
+        XCTAssertTrue(sheetBar.waitUntilExists(timeout: 10), "回到前景後新增連線方式 sheet 不見了")
+
+        let card = app.buttons["interruptions.waitingCard"]
         let field = app.textFields["deviceApproval.code"]
-        XCTAssertTrue(UITestWait.until(timeout: 30) { field.exists || !sheetBar.exists }, "核准請求一直沒有到")
+        XCTAssertTrue(UITestWait.until(timeout: 30) { card.exists || field.exists || !sheetBar.exists }, "核准請求一直沒有到")
         XCTAssertTrue(sheetBar.exists, "核准請求到達後,新增連線方式 sheet 被收掉了")
+        XCTAssertFalse(field.exists, "新增連線方式期間核准提示直接擋住畫面")
+        XCTAssertTrue(card.exists, "新增連線方式期間沒有出現「有事等你」卡片")
+        XCTAssertTrue(card.label.contains("示範 iPad"), "卡片沒有說是哪支裝置:\(card.label)")
+
+        card.tap()
+        _ = Self.openSheet(app)
+        app.buttons["deviceApproval.later"].tap()
+        XCTAssertTrue(app.buttons["deviceApproval.later"].waitUntilGone(timeout: 10), "稍後沒有收起核准畫面")
+        XCTAssertTrue(sheetBar.exists, "處理完核准提示後,新增連線方式 sheet 不見了")
+        XCTAssertFalse(card.exists, "按稍後之後卡片還在")
     }
 }

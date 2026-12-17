@@ -94,8 +94,21 @@ public final class InterruptionCenter {
         package let summary: String
     }
 
+    package struct WaitingCard: Equatable {
+        package let id: AppInterruptionID
+        package let summary: String
+        package let count: Int
+
+        package init(id: AppInterruptionID, summary: String, count: Int) {
+            self.id = id
+            self.summary = summary
+            self.count = count
+        }
+    }
+
     private var arbiter = InterruptionArbiter<AppInterruptionID>()
     private var contents: [AppInterruptionID: InterruptionContent] = [:]
+    private var hosts: [InterruptionTask] = []
 
     public init() {}
 
@@ -106,6 +119,15 @@ public final class InterruptionCenter {
     }
 
     package var hasTask: Bool { arbiter.hasTask }
+
+    package var host: InterruptionTask? { hosts.last }
+
+    package var waitingCard: WaitingCard? {
+        guard hasTask, presented == nil else { return nil }
+        let waiting = waiting
+        guard let first = waiting.first else { return nil }
+        return WaitingCard(id: first.id, summary: first.summary, count: waiting.count)
+    }
 
     package func content(for id: AppInterruptionID) -> InterruptionContent? { contents[id] }
 
@@ -156,11 +178,13 @@ public final class InterruptionCenter {
         recall { if case .deviceApproval(let key) = $0 { key.host == host } else { false } }
     }
 
-    package func beginTask(_ task: InterruptionTask) {
+    package func beginTask(_ task: InterruptionTask, hosting: Bool = false) {
+        if hosting, !hosts.contains(task) { hosts.append(task) }
         arbiter.beginTask(task)
     }
 
     package func endTask(_ task: InterruptionTask) {
+        hosts.removeAll { $0 == task }
         arbiter.endTask(task)
     }
 
@@ -172,12 +196,25 @@ public final class InterruptionCenter {
 
 struct InterruptionOutlet: ViewModifier {
     let center: InterruptionCenter
+    var host: InterruptionTask?
     @State private var shown: AppInterruptionID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isHosting: Bool { center.host == host }
 
     func body(content: Content) -> some View {
         let presentedAlert = center.presented.flatMap { id in center.content(for: id)?.alert.map { (id, $0) } }
         content
-            .sheet(item: Binding(get: { center.presented.flatMap { center.content(for: $0)?.alert == nil ? $0 : nil } }, set: { if $0 == nil { dismissShown() } })) { id in
+            .safeAreaInset(edge: .bottom) {
+                if isHosting, let card = center.waitingCard {
+                    InterruptionWaitingCard(card: card) { center.open(card.id) }
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.default, value: isHosting ? center.waitingCard : nil)
+            .sheet(item: Binding(get: { isHosting ? center.presented.flatMap { center.content(for: $0)?.alert == nil ? $0 : nil } : nil }, set: { if $0 == nil { dismissShown() } })) { id in
                 if let interruption = center.content(for: id) {
                     interruption.view()
                         .id(id)
@@ -186,7 +223,7 @@ struct InterruptionOutlet: ViewModifier {
             }
             .alert(
                 presentedAlert?.1.title ?? "",
-                isPresented: Binding(get: { presentedAlert != nil }, set: { if !$0, let id = presentedAlert?.0 { center.dismissedByUser(id) } }),
+                isPresented: Binding(get: { isHosting && presentedAlert != nil }, set: { if !$0, let id = presentedAlert?.0 { center.dismissedByUser(id) } }),
                 presenting: presentedAlert?.1
             ) { alert in
                 ForEach(alert.actions) { action in
@@ -204,8 +241,73 @@ struct InterruptionOutlet: ViewModifier {
     }
 }
 
+struct InterruptionTaskModifier: ViewModifier {
+    @Environment(\.interruptionCenter) private var center
+    @State private var task = InterruptionTask(UUID().uuidString)
+
+    func body(content: Content) -> some View {
+        if let center {
+            content
+                .modifier(InterruptionOutlet(center: center, host: task))
+                .onAppear { center.beginTask(task, hosting: true) }
+                .onDisappear { center.endTask(task) }
+        } else {
+            content
+        }
+    }
+}
+
+struct InterruptionWaitingCard: View {
+    let card: InterruptionCenter.WaitingCard
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "bell.badge")
+                    .font(.title3)
+                    .foregroundStyle(Color.brandSolid)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Something Needs You")
+                        .font(.headline)
+                    Text(verbatim: card.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondaryText)
+                        .lineLimit(3)
+                    if card.count > 1 {
+                        Text("\(card.count) waiting")
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryText)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.up")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AppSurface.card, in: .rect(cornerRadius: 16))
+            .contentShape(.rect(cornerRadius: 16))
+        }
+        .buttonStyle(.pressableCard(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens it.")
+        .accessibilityIdentifier("interruptions.waitingCard")
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var interruptionCenter: InterruptionCenter?
+}
+
 extension View {
     func interruptionOutlet(_ center: InterruptionCenter) -> some View {
         modifier(InterruptionOutlet(center: center))
+    }
+
+    func interruptionTask() -> some View {
+        modifier(InterruptionTaskModifier())
     }
 }

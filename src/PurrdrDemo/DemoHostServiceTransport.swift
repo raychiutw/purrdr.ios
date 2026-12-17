@@ -350,7 +350,8 @@ actor DemoHostServiceSession: WebSocketSession {
         case .deviceApprovalsSubscribe(let request):
             let pending = await host.protocolState.deviceApprovalPending
             reply(.deviceApprovalsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId, pending: pending)))
-            if case .deviceApprovalLater(let delay) = host.scenario {
+            if case .deviceApprovalLater(let delay) = host.scenario,
+               await host.countDeviceApprovalSubscription() >= 2, pending.isEmpty {
                 laterApproval = Task { [weak self] in
                     try? await Task.sleep(for: delay)
                     guard !Task.isCancelled, let self else { return }
@@ -529,7 +530,10 @@ actor DemoHostServiceSession: WebSocketSession {
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
         if scenario == .codexRequests { features.append("codex_approval") }
         // 新裝置核准只在對應情境宣告(#904),其他情境的 Demo 主機沒有這項能力。
-        let offersApproval = scenario == .deviceApproval || scenario == .deviceApprovalMany
+        let offersApproval = switch scenario {
+        case .deviceApproval, .deviceApprovalMany, .deviceApprovalLater: true
+        default: false
+        }
         if offersApproval { features.append(DeviceApprovalFeature.name) }
         return HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
