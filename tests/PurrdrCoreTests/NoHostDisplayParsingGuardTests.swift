@@ -37,4 +37,22 @@ struct NoHostDisplayParsingGuardTests {
         }
         #expect(offenders.isEmpty, "仍有 Agent 文字比對:\(offenders)")
     }
+
+    /// 行為特徵:上傳資料夾名稱(`purrdr-uploads`)的比對只屬於檔案存取規則與 Demo 扮演主機;
+    /// 其他地方出現就是又在對話文字上認上傳路徑。
+    static let uploadFolderAllowedFiles: Set<String> = ["UploadedImages.swift", "HostFileFetching.swift", "DemoTranscripts.swift"]
+
+    @Test("上傳資料夾名稱的比對只出現在檔案存取規則,不在對話文字處理")
+    func uploadFolderMatchingStaysInAccessRules() throws {
+        let compiled = CompiledPatterns([#"purrdr-uploads"#, #"\bisUploadFolderName\b"#])
+        var offenders: [String] = []
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src"))
+        where source.url.lastPathComponent != "HostServiceProtocol.swift"
+            && !Self.uploadFolderAllowedFiles.contains(source.url.lastPathComponent) {
+            for pattern in compiled.matches(in: source.text) {
+                offenders.append("\(source.url.lastPathComponent): \(pattern)")
+            }
+        }
+        #expect(offenders.isEmpty, "對話文字處理不得比對上傳資料夾:\(offenders)")
+    }
 }

@@ -201,6 +201,10 @@ enum DemoTranscripts {
             assistantText("d3m0-w-02", "2026-11-16T08:40:06.000Z", "I'll add a small on-disk cache keyed by location and hour."),
             call("d3m0-w-03", "2026-11-16T08:40:08.000Z", id: "toolu_demo_11", name: "Grep", input: "fetchHourly"),
             toolResult("d3m0-w-04", "2026-11-16T08:40:08.400Z", id: "toolu_demo_11", text: "Sources/Forecast/ForecastClient.swift:31"),
+            // MCP 工具:顯示名稱由主機算好(Demo 扮演主機,直接寫死),app 不拆 `mcp__<server>__<tool>`。
+            call("d3m0-w-04m", "2026-11-16T08:40:08.600Z", id: "toolu_demo_mcp", name: "mcp__weather__get_forecast", input: "Seattle",
+                 displayName: "weather · get_forecast"),
+            toolResult("d3m0-w-04n", "2026-11-16T08:40:08.800Z", id: "toolu_demo_mcp", text: "Rain until 6 PM"),
             delegate("d3m0-w-04a", "2026-11-16T08:40:09.000Z", DelegationCall(
                 kind: .subagent, callID: subagentCall, title: "Check how the widget refreshes", agentType: "Explore", model: "sonnet", modelDisplay: "sonnet")),
             toolResult("d3m0-w-04b", "2026-11-16T08:41:15.000Z", id: subagentCall, text: """
@@ -423,12 +427,12 @@ enum DemoTranscripts {
         TranscriptMessage(id: id, role: .assistant, date: date, parts: [.text(text)])
     }
 
-    private static func call(_ id: String, _ stamp: String, id callID: String, name: String, input: String, path: String? = nil) -> TranscriptMessage {
-        call(id, at(stamp), id: callID, name: name, input: input, path: path)
+    private static func call(_ id: String, _ stamp: String, id callID: String, name: String, input: String, path: String? = nil, displayName: String? = nil) -> TranscriptMessage {
+        call(id, at(stamp), id: callID, name: name, input: input, path: path, displayName: displayName)
     }
 
-    private static func call(_ id: String, _ date: Date?, id callID: String, name: String, input: String, path: String? = nil) -> TranscriptMessage {
-        TranscriptMessage(id: id, role: .assistant, date: date, parts: [.toolCall(id: callID, name: name, input: input, path: path)])
+    private static func call(_ id: String, _ date: Date?, id callID: String, name: String, input: String, path: String? = nil, displayName: String? = nil) -> TranscriptMessage {
+        TranscriptMessage(id: id, role: .assistant, date: date, parts: [.toolCall(id: callID, name: name, input: input, path: path, displayName: displayName)])
     }
 
     private static func skill(_ id: String, _ stamp: String, _ name: String) -> TranscriptMessage {
