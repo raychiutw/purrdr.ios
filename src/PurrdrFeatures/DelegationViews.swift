@@ -13,6 +13,8 @@ public enum DelegationRoute: Hashable {
 struct DelegationContext {
     var workflowModel: @MainActor (WorkflowCard) -> WorkflowModel? = { _ in nil }
     var canOpen: @MainActor (SubagentCard) -> Bool = { _ in false }
+    /// 主機是舊版主機服務(沒宣告 `delegation_info`):沒有進度資訊的卡片多一行提示更新。
+    var hostLacksDelegationInfo: @MainActor () -> Bool = { false }
 }
 
 extension EnvironmentValues {
@@ -37,6 +39,9 @@ struct DelegationStatusIcon: View {
             case .failed:
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(status.tone.style)
+            case .unreported:
+                Image(systemName: "questionmark.circle")
+                    .foregroundStyle(status.tone.style)
             }
         }
         .accessibilityElement()
@@ -50,6 +55,7 @@ extension DelegationStatus {
         case .running: String(localized: "Running")
         case .completed: String(localized: "Done")
         case .failed: String(localized: "Failed")
+        case .unreported: String(localized: "No Progress Info")
         }
     }
 
@@ -58,6 +64,23 @@ extension DelegationStatus {
         case .running: Text("Running")
         case .completed: Text("Done")
         case .failed: Text("Failed")
+        case .unreported: Text("No Progress Info")
+        }
+    }
+}
+
+/// 舊版主機服務沒給委派資訊的卡片下方的一行提示(只有主機沒宣告能力時;看不懂的結果不提示)。
+struct DelegationUpdateHint: View {
+    let status: DelegationStatus
+    @Environment(\.delegationContext) private var context
+
+    var body: some View {
+        if status == .unreported, context.hostLacksDelegationInfo() {
+            Text("Update the host service to see Agent progress.")
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("conversation.delegation.updateHint")
         }
     }
 }
@@ -121,6 +144,7 @@ struct SubagentCardView: View {
                 .accessibilityLabel(Text("Open Subagent"))
                 .accessibilityIdentifier("conversation.subagent.open")
             }
+            DelegationUpdateHint(status: card.status)
             if expanded, let result = card.result, !result.isEmpty {
                 Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(24).joined(separator: "\n"))
                     .font(.footnote)
@@ -206,6 +230,7 @@ struct WorkflowCardView: View {
                 .accessibilityLabel(Text("Open Workflow"))
                 .accessibilityIdentifier("conversation.workflow.open")
             }
+            DelegationUpdateHint(status: card.status)
             if expanded {
                 if let summary = run?.summary ?? (status == .running ? nil : card.result) {
                     Text(summary)
@@ -255,7 +280,8 @@ struct DelegationDestination: View {
         destination
             .environment(\.delegationContext, DelegationContext(
                 workflowModel: { [conversation] in conversation.workflowModel(for: $0) },
-                canOpen: { [conversation] in conversation.canOpen($0) }
+                canOpen: { [conversation] in conversation.canOpen($0) },
+                hostLacksDelegationInfo: { [conversation] in conversation.hostLacksDelegationInfo }
             ))
     }
 

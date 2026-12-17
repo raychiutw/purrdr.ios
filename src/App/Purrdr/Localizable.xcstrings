@@ -7651,6 +7651,28 @@
         }
       }
     },
+    "No Progress Info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有進度資訊"
+          }
+        }
+      }
+    },
+    "Update the host service to see Agent progress." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後可看到 Agent 進度"
+          }
+        }
+      }
+    },
     "Failed" : {
       "extractionState" : "manual",
       "localizations" : {
