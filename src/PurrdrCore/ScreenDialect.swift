@@ -218,19 +218,6 @@ enum AntigravityStatusLine {
     }
 }
 
-extension AgentPermissionMode {
-    /// Antigravity statusline 的 `cycle_mode`(`auto`、`plan`、`accept-edits`;default 模式沒有這個欄位);認不得是 `nil`。
-    public init?(antigravityCycleMode value: String) {
-        guard let mode = AntigravityStatusLine.modes[value] else { return nil }
-        self = mode
-    }
-}
-
-extension ClaudeSessionStatus {
-    /// 去掉括號的模型名稱(Antigravity 的 statusline 把 effort 寫在名稱後面)。
-    public var antigravityModelName: String? { model.map(AntigravityStatusLine.displayModel) }
-}
-
 extension ScreenDialect {
     /// 按一次 Shift+Tab 到的下一個模式:有自己的輪替(Antigravity)就照它,否則同 Claude Code 的 `AgentPermissionMode.next`。
     /// 不在輪替裡的目前模式按下去回到輪替的第一個。

@@ -30,8 +30,8 @@ struct PaneScreenRoundTests {
 
     nonisolated static let rows: [Row] = [
         Row(
-            name: "面板、即時預覽、背景 agents 窗格、狀態列共用一次純文字",
-            needs: [.panel, .livePreview, .agentsPane, .statusLine, .permissionMode], reads: [.text]),
+            name: "面板、即時預覽、背景 agents 窗格共用一次純文字",
+            needs: [.panel, .livePreview, .agentsPane], reads: [.text]),
         Row(name: "建議提示詞先讀 ANSI,其餘用它去掉跳脫序列的畫面", needs: [.suggestion, .panel, .agentsPane], reads: [.ansi]),
         Row(name: "已讀過純文字就不再為建議多讀(分不出灰色),留到下一輪", needs: [.panel, .suggestion], reads: [.text]),
         Row(

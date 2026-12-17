@@ -132,7 +132,7 @@ struct ModelContentView: View {
                     NavigationLink(value: ModelEffortRoute()) {
                         LabeledContent("Effort") {
                             HStack {
-                                if let badge = model.metadata.effort.flatMap({ model.effortOption($0)?.badge }) {
+                                if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
                                     CatalogBadgeView(badge: badge)
                                 }
                                 Text(verbatim: model.effortDisplayName ?? "")
@@ -204,22 +204,22 @@ private struct EffortPage: View {
 
     var body: some View {
         List {
-            if let slider = model.effortSlider {
+            if !model.effortChoices.isEmpty {
                 Section {
-                    Picker(String(localized: "Effort"), selection: selection(slider)) {
-                        ForEach(Array(slider.levels.enumerated()), id: \.offset) { index, level in
+                    Picker(String(localized: "Effort"), selection: selection) {
+                        ForEach(model.effortChoices, id: \.self) { level in
                             HStack(spacing: 8) {
                                 Text(verbatim: ConversationModel.effortName(of: level) ?? level)
                                 if let badge = model.effortOption(level)?.badge {
                                     CatalogBadgeView(badge: badge)
                                 }
                             }
-                            .tag(index)
+                            .tag(level.lowercased())
                         }
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
-                    .disabled(model.isOperatingPanel)
+                    .disabled(model.isOperatingPanel || model.effortSlider == nil)
                     .accessibilityIdentifier("effort.picker")
                 }
                 if model.showsUltracode {
@@ -238,6 +238,12 @@ private struct EffortPage: View {
                     } footer: {
                         explanation
                     }
+                }
+            } else if !model.controlsNeedHostUpdate, model.reportedControls != nil {
+                Section {
+                    Text("The host didn’t report effort levels for this model.")
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("effort.noOptions")
                 }
             } else if model.modelPanelUnreadable {
                 Section {
@@ -265,13 +271,19 @@ private struct EffortPage: View {
     }
 
     private var explanation: some View {
-        Text("Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions.")
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions.")
+            if model.controls.effortOptionsAreDefault {
+                Text("These are the usual levels. The host couldn’t confirm which ones this model supports.")
+                    .accessibilityIdentifier("effort.defaultOptions")
+            }
+        }
     }
 
-    private func selection(_ slider: SlashPanelSlider) -> Binding<Int> {
+    private var selection: Binding<String> {
         Binding(
-            get: { slider.current ?? -1 },
-            set: { level in Task { await model.chooseEffortLevel(level) } }
+            get: { model.currentEffortChoice ?? "" },
+            set: { level in Task { await model.chooseEffort(named: level) } }
         )
     }
 }
@@ -363,6 +375,7 @@ extension ConversationModel.ModelChoiceLock {
         case .agentLacksFeature: "This agent doesn’t support changing the model from Purrdr. Change it in its terminal."
         case .notVerified: "Changing this agent’s model from Purrdr isn’t verified yet. Change it in its terminal."
         case .hostCannot: "This host can’t change the model."
+        case .hostServiceOutdated: "Update the host service to see and change the model."
         }
     }
 }

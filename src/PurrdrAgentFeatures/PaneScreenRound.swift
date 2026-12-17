@@ -25,10 +25,6 @@ package final class PaneScreenRound {
         case livePreview
         /// 背景 agents 窗格。
         case agentsPane
-        /// 畫面最底下的狀態列(Antigravity)。
-        case statusLine
-        /// 認出目前的權限模式(不為了它重讀)。
-        case permissionMode
         /// 按 Shift+Tab 之後確認權限模式:一律重讀。
         case permissionModeVerify
 

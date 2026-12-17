@@ -7,7 +7,7 @@ import PurrdrSSH
 
 /// 把 `herdr remote-api-bridge` 交給假主機(回放錄製的 herdr 回應)、其他指令交給 `LocalShellHost`
 /// (在本機對真實檔案跑對話紀錄腳本)的主機通道。畫面 model 的測試用它，一次走完 herdr 與對話紀錄兩條路。
-public actor RoutingHost: HostChannel {
+public actor RoutingHost: HostChannel, AgentControlsStubbing {
     public let bridge: FakeHost
     public let shell: LocalShellHost
     /// 交給 shell 的指令，依執行順序。
@@ -15,6 +15,15 @@ public actor RoutingHost: HostChannel {
 
     /// 聊天通道(`ShellConversationConnection`)讀過的預覽,每次一個 key 清單,依讀取順序。
     public private(set) var previewReads: [[String]] = []
+
+    public nonisolated let agentControlsStub = AgentControlsStub()
+
+    public func setAgentControls(_ reply: AgentControlsStub.Reply) async { await agentControlsStub.set(reply) }
+
+    public func setAgentControls(_ controls: ReportedAgentControls) async { await agentControlsStub.set(controls) }
+
+    /// 主機被問過幾次 `agent.controls`(依序記 pane id)。
+    public var agentControlsReads: [String] { get async { await agentControlsStub.reads } }
 
     /// 對話紀錄定位(測試替身在家目錄找檔案,算一次「主機指令」以便斷言定位次數)。
     public func noteLocate() {

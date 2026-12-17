@@ -14,9 +14,7 @@ struct ConversationTitlePanelTests {
     @Test("Agent 在等使用者:權限模式切換停用,原因是等你回覆(避免 Shift+Tab 變成核准)")
     func blockedDisablesModeSwitch() async throws {
         // 先在閒置時讀到模式(可切換),之後 Agent 轉成等使用者回覆。
-        let setup = try await ConversationPermissionModeTests.opened()
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationPermissionModeTests.screen(.normal))
-        await setup.model.refreshPermissionMode()
+        let (setup, _) = try await ConversationPermissionModeTests.opened()
         #expect(setup.model.canSwitchPermissionMode)
 
         await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "blocked"))
@@ -29,9 +27,7 @@ struct ConversationTitlePanelTests {
 
     @Test("閒置的 Claude:切換可用、沒有停用原因")
     func idleAllowsModeSwitch() async throws {
-        let setup = try await ConversationPermissionModeTests.opened()
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationPermissionModeTests.screen(.normal))
-        await setup.model.refreshPermissionMode()
+        let (setup, _) = try await ConversationPermissionModeTests.opened()
 
         #expect(setup.model.canSwitchPermissionMode)
         #expect(setup.model.permissionModeLock == nil)

@@ -28,12 +28,10 @@ package protocol AgentControlSwitchingHost: AnyObject {
     func cancelPanelWatch()
     func setNotice(_ notice: SendNotice?)
     func refreshModelCatalog()
-    /// 讀畫面認出目前的權限模式;`verifying` 為真(切換後確認)一律重讀。讀不到是 `nil`。
+    /// 切換的驗證:讀畫面認出目前的權限模式(切換程序的一部分,#1407 改成主機回報結果後移除)。讀不到是 `nil`。
     func readScreenPermissionMode(verifying: Bool) async -> AgentPermissionMode?
-    /// 切換過程中讀到的模式(記成看過的模式與畫面補的空檔)。
+    /// 切換過程中讀到的模式(記下來讓膠囊在主機回報趕上之前先顯示切到的模式,並請主機重讀控制狀態)。
     func recordSwitchedScreenMode(_ mode: AgentPermissionMode)
-    /// 探測讀到的模式(對話紀錄已有模式時只記「看過」)。
-    func recordProbedScreenMode(_ mode: AgentPermissionMode)
     /// 送 Shift+Tab;帶 `expected_session`,對話已換掉主機會擋。
     func sendShiftTab() async throws
     func pause(_ duration: Duration) async throws
@@ -79,19 +77,6 @@ package final class AgentControlSwitcher {
 
     // MARK: 權限模式(#306、#383)
 
-    /// 讀一次畫面:對話紀錄還沒有模式時用它當目前模式,紀錄有值就以紀錄為準;認不出沿用上次。
-    package func readPermissionModeFromScreen() async {
-        guard let host, host.controls.supportsPermissionMode, let mode = await host.readScreenPermissionMode(verifying: false) else { return }
-        host.recordProbedScreenMode(mode)
-    }
-
-    /// 每次 `run` 第一輪輪詢後讀一次(平常的輪詢不讀畫面,指令預算)。
-    package func probePermissionModeIfNeeded() async {
-        guard let host, !permissionModeProbed, host.controls.supportsPermissionMode, !host.isReadOnly, !host.isOffline else { return }
-        permissionModeProbed = true
-        await readPermissionModeFromScreen()
-    }
-
     /// 對上次失敗的目標再切一次。
     package func retryPermissionMode() async {
         guard let target = permissionModeFailure?.target else { return }
@@ -102,7 +87,7 @@ package final class AgentControlSwitcher {
     /// 目標是略過權限或自動時,輪替一圈回到看過的模式就停(這個 session 沒開,再按也不會出現)。
     /// 失敗記在 `permissionModeFailure`,可再試;離開聊天(取消)時直接結束、不算失敗。
     package func setPermissionMode(_ target: AgentPermissionMode) async {
-        guard let host, host.controls.supportsPermissionMode, !isSwitchingPermissionMode, target.isSwitchable else { return }
+        guard let host, host.controls.switchesPermissionModeByKeys, !isSwitchingPermissionMode, target.isSwitchable else { return }
         // 有自己輪替的 Agent:目標不在輪替裡(例如略過權限)按不出來,一個鍵都不送。
         if let cycle = host.permissionModeCycle, !cycle.contains(target) { return }
         guard !host.isReadOnly else {

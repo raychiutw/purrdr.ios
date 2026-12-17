@@ -27,7 +27,7 @@ struct ConversationSessionStatusTests {
     static let session = ConversationModelTests.sessionID
 
     static func opened(reader: Reader?) async throws -> ConversationSetup.Setup {
-        let setup = try await ConversationPermissionModeTests.opened(links: .init(sessionStatusReader: reader))
+        let (setup, _) = try await ConversationPermissionModeTests.opened(links: .init(sessionStatusReader: reader))
         return setup
     }
 
@@ -149,7 +149,7 @@ struct ConversationSessionStatusTests {
     func loadingWhileReadInFlight() async throws {
         let reader = GatedReader()
         reader.statuses = [Self.session: ClaudeSessionStatus(sessionID: Self.session, contextPercent: 12)]
-        let setup = try await ConversationPermissionModeTests.opened(links: .init(sessionStatusReader: reader))
+        let (setup, _) = try await ConversationPermissionModeTests.opened(links: .init(sessionStatusReader: reader))
         let model = setup.model
 
         let reading = Task { await model.refreshSessionStatusIfDue() }

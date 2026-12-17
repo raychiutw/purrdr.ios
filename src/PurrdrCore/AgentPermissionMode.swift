@@ -58,55 +58,6 @@ public enum AgentPermissionMode: String, CaseIterable, Sendable {
     public static let maximumSwitchAttempts = 6
 }
 
-/// 這個 session 的 Shift+Tab 輪替裡有哪些模式(#383)。預設一般、接受編輯、Plan;畫面或紀錄上看過略過權限或自動、
-/// 或從主機的 claude 啟動參數與設定判斷得出可用才加入。
-public struct PermissionModeAvailability: Equatable, Sendable {
-    public private(set) var modes: Set<AgentPermissionMode> = AgentPermissionMode.defaultAvailable
-
-    public init() {}
-
-    /// 看過這個模式(畫面標示或對話紀錄):略過權限與自動因此確定可用。
-    public mutating func observe(_ mode: AgentPermissionMode) {
-        if mode == .bypassPermissions || mode == .auto { modes.insert(mode) }
-    }
-
-    /// 從啟動指令與設定檔內容判斷:`--dangerously-skip-permissions`、`--allow-dangerously-skip-permissions`、
-    /// `--permission-mode bypassPermissions|auto`(或 `=`)、`--enable-auto-mode`;設定的 `permissions.defaultMode`。
-    public mutating func apply(launchCommand: String?, settingsJSON: [String]) {
-        if let command = launchCommand {
-            let words = command.split(whereSeparator: \.isWhitespace).map(String.init)
-            if words.contains("--dangerously-skip-permissions") || words.contains("--allow-dangerously-skip-permissions") {
-                modes.insert(.bypassPermissions)
-            }
-            if words.contains("--enable-auto-mode") { modes.insert(.auto) }
-            for (index, word) in words.enumerated() {
-                let value: String? = if word == "--permission-mode", index + 1 < words.count {
-                    words[index + 1]
-                } else if word.hasPrefix("--permission-mode=") {
-                    String(word.dropFirst("--permission-mode=".count))
-                } else {
-                    nil
-                }
-                if let value, let mode = AgentPermissionMode(transcriptValue: value) { observe(mode) }
-            }
-        }
-        for text in settingsJSON {
-            guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
-                  let permissions = object["permissions"] as? [String: Any],
-                  let value = permissions["defaultMode"] as? String,
-                  let mode = AgentPermissionMode(transcriptValue: value) else { continue }
-            observe(mode)
-        }
-    }
-
-    /// 面板上列出的選項(依輪替順序);`current` 是 `dontAsk` 這類不能切換的模式時附在最後。
-    public func options(current: AgentPermissionMode?) -> [AgentPermissionMode] {
-        var list = AgentPermissionMode.switchableOrder.filter { modes.contains($0) }
-        if let current, !list.contains(current) { list.append(current) }
-        return list
-    }
-}
-
 /// 從 Pane 畫面認出目前的權限模式。
 public enum PermissionModeScreen {
     /// 認不出(不是 Claude 的輸入畫面、被面板蓋住)回 `nil`,呼叫端沿用上次。

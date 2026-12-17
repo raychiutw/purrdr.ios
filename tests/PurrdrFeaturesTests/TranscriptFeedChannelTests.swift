@@ -167,8 +167,6 @@ struct TranscriptFeedChannelTests {
         #expect(delta.metadata.model == "claude-opus-4-7")
         #expect(delta.metadata.permissionMode == "plan")
         #expect(delta.progress.contextPercent == 25)
-        guard case .host(let modes) = delta.permissionModes else { Issue.record("權限模式要取自主機"); return }
-        #expect(modes == ["normal", "plan", "plan"])
         #expect(await setup.channel.openedCursors == [nil])
         setup.feed.stopFollowing()
     }

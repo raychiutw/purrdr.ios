@@ -245,6 +245,10 @@ actor DemoHostServiceSession: WebSocketSession {
                 return .antigravityUsageRemoveResult(.init(
                     requestId: request.requestId, wrapperActive: false, antigravityFound: true, supported: true))
             }
+        case .agentControls(let request):
+            await serve(request.requestId) {
+                .agentControlsResult(await host.agentControlsResult(requestID: request.requestId, paneID: request.paneId))
+            }
         case .usageSessionContext(let request):
             await serve(request.requestId) {
                 await host.waitForUsageReadIfDelayed()
@@ -504,7 +508,7 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "screen_requests", "push_preview", "push_shell_done"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls"]
         // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
         if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。

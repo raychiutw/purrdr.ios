@@ -92,7 +92,9 @@ struct ConversationSendExpectationTests {
     func permissionModeKeysCarrySession() async throws {
         let (connection, model) = await Self.opened()
         await model.poll()
-        let ok = Data(#"{"id":"purrdr:pane.send_keys","result":{"type":"ok"}}"#.utf8)
+        // 主機回報這個 Agent 有權限模式(`agent.controls`),app 才開放切換。
+        await connection.stub(.agentControls, ReportedAgentControls.claude())
+        await model.refreshControls()
         await connection.expect(.paneRead, wire: Self.paneRead(text: "> \n  ? for shortcuts\n"))
         await connection.stub(.sendKeys, failure: HostServiceError.paneChanged)
 
@@ -101,6 +103,5 @@ struct ConversationSendExpectationTests {
         let sent = try await Self.params(of: "pane.send_keys", in: connection)
         #expect(sent["expected_session"] as? String == Self.session)
         #expect(model.permissionModeFailure == .paneChanged(target: .plan))
-        _ = ok
     }
 }

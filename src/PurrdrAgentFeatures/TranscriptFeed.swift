@@ -16,20 +16,10 @@ package struct TranscriptDelta {
         case replace([TranscriptMessage])
     }
 
-    /// 這次內容裡出現過的權限模式要怎麼記(給 Agent 控制的觀察)。
-    package enum PermissionModes: Sendable {
-        case none
-        /// 以 metadata 的權限模式為準(從快取還原)。
-        case metadata
-        /// 主機告知曾出現的權限模式(聊天通道的 progress),再加上 metadata 的目前模式。
-        case host([String])
-    }
-
     package var timeline: Timeline
     package var metadata: TranscriptMetadata
     package var progress: AgentProgress
     package var older: ConversationModel.Older
-    package var permissionModes: PermissionModes
 }
 
 /// 對話紀錄來源(Transcript feed,#684、GLOSSARY「對話紀錄來源」):一個聊天持續從它的對話紀錄取得增量。
@@ -442,7 +432,6 @@ package final class TranscriptFeed {
             guard isCurrent(generation) else { return }
             var snapshotPage = page
             if replacing { snapshotPage.reset = true }
-            let modes = TranscriptDelta.PermissionModes.host(ConversationPageDecoding.observedPermissionModes(in: page))
             if let cursor = page.cursor { channelCursor = cursor }
             metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: metadata)
             progress = ConversationPageDecoding.progress(applying: snapshotPage, to: progress)
@@ -456,7 +445,7 @@ package final class TranscriptFeed {
                 segments = [(windowMarker(hasOlder: hasOlder), recent.count)]
                 file?.windowStart = windowMarker(hasOlder: hasOlder)
                 older = hasOlder ? .available : .reachedStart
-                emitRebuild(permissionModes: modes)
+                emitRebuild()
                 return
             }
             let olderCount = olderMessages.count
@@ -466,9 +455,9 @@ package final class TranscriptFeed {
             if !merge.added.isEmpty { segments.append((windowMarker(hasOlder: true), merge.added.count)) }
             let dropped = trimScrollbackIfFollowing()
             if merge.replacedExisting {
-                emit(.replace(olderMessages + recent), permissionModes: modes)
+                emit(.replace(olderMessages + recent))
             } else {
-                emit(.append(merge.added, droppedOldest: dropped), permissionModes: modes)
+                emit(.append(merge.added, droppedOldest: dropped))
             }
         }
     }
@@ -594,7 +583,7 @@ package final class TranscriptFeed {
         metadata = cached.metadata
         // 聊天通道的往前游標不進快取:開啟拿到快照前不能往上翻。
         older = .reachedStart
-        emitRebuild(permissionModes: .metadata)
+        emitRebuild()
     }
 
     /// 連不上主機:唯讀顯示同一 session 的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
@@ -607,7 +596,7 @@ package final class TranscriptFeed {
         recent = cached.messages
         segments = [(cached.windowStart, cached.messages.count)]
         metadata = cached.metadata
-        emitRebuild(permissionModes: .metadata)
+        emitRebuild()
         return cached
     }
 
@@ -720,13 +709,13 @@ package final class TranscriptFeed {
 
     // MARK: - 交出增量
 
-    private func emitRebuild(permissionModes: TranscriptDelta.PermissionModes = .none) {
-        emit(.rebuild(olderMessages + recent), permissionModes: permissionModes)
+    private func emitRebuild() {
+        emit(.rebuild(olderMessages + recent))
     }
 
-    private func emit(_ timeline: TranscriptDelta.Timeline, permissionModes: TranscriptDelta.PermissionModes = .none) {
+    private func emit(_ timeline: TranscriptDelta.Timeline) {
         onEvent?(.delta(TranscriptDelta(
-            timeline: timeline, metadata: metadata, progress: progress, older: older, permissionModes: permissionModes)))
+            timeline: timeline, metadata: metadata, progress: progress, older: older)))
     }
 
     // MARK: - 觀察範圍的測試入口(#593)

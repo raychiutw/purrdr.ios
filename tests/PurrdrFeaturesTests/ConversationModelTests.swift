@@ -358,6 +358,9 @@ struct ConversationModelTests {
         let setup = try Self.setup()
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await setup.model.poll()
+        // 在場回報的模型與控制項同一個來源(主機的 agent.controls),不另讀對話紀錄。
+        await setup.host.setAgentControls(.claude(model: "claude-opus-5-5"))
+        await setup.model.refreshControls()
         await setup.host.bridge.expect(Self.bridge, reply: .recorded("pane.report-metadata.ndjson"))
         await setup.host.bridge.expect(Self.bridge, reply: .recorded("pane.report-metadata.ndjson"))
 

@@ -16,8 +16,10 @@ struct ConversationModelChoiceTests {
         kind: String = "claude", status: String = "idle", sleeper: RecordingSleeper = RecordingSleeper { $0 == .milliseconds(300) }
     ) async throws -> ConversationSetup.Setup {
         let setup = try ConversationSetup.setup(sleeper: sleeper)
+        await setup.host.setAgentControls(.claude(model: "claude-opus-5-5"))
         await setup.host.bridge.expect(bridge, reply: ConversationSetup.snapshot(status: status, kind: kind))
         await setup.model.poll()
+        await setup.model.refreshControls()
         return setup
     }
 
@@ -32,11 +34,10 @@ struct ConversationModelChoiceTests {
         return setup
     }
 
-    @Test("膠囊顯示對話紀錄裡目前的模型名稱")
+    @Test("膠囊顯示主機回報的目前模型名稱")
     func showsCurrentModelName() async throws {
         let setup = try await Self.opened()
-        #expect(setup.model.modelName != nil)
-        #expect(setup.model.modelName == setup.model.metadata.model.map(TranscriptMetadata.displayName(ofModel:)))
+        #expect(setup.model.modelName == TranscriptMetadata.displayName(ofModel: "claude-opus-5-5"))
     }
 
     @Test("只有 Claude 在閒置時能選模型;工作中、其他 Agent 都不行")
