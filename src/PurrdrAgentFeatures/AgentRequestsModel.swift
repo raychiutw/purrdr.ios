@@ -22,12 +22,18 @@ public final class AgentRequestsModel {
         case ended
         /// 主機說這題只能在終端機回答;請求仍在等。
         case terminalOnly
+        /// 畫面來源的請求:主機的期限到了,沒有確認結果;卡片留下「請到終端機確認」。
+        case timedOut
+        /// 送出前主機比對發現畫面已經變了(`pane_changed`):這張請求過期,什麼都沒送;卡片保持開著,等主機送來新的請求。
+        case screenChanged
         case failed
     }
 
     public private(set) var board = AgentRequestBoard()
     public private(set) var answerEchoes: [String: AnswerEcho] = [:]
-    public private(set) var features: [String]?
+    /// 主機宣告了哪些能力(`hostAdvertises`):`nil` 是還不知道,不提示更新也不擋。
+    public private(set) var capabilities = AdvertisedCapabilities()
+    public var requestsAdvertised: Bool? { capabilities[.agentRequests] }
     public private(set) var isReadOnly = false
     public private(set) var isOnline = true
     /// 訂閱成立、第一份清單已套用。
@@ -53,7 +59,7 @@ public final class AgentRequestsModel {
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
-    public var supportsQuestions: Bool { features?.contains(AgentRequestFeature.questions) == true }
+    public var supportsQuestions: Bool { capabilities[.agentQuestions] == true }
 
     /// 這個 Pane 有等待中的提問時,不能送一般訊息(輸入框被提問卡取代)。
     public func blocksMessageSending(paneID: String) -> Bool {
@@ -118,7 +124,7 @@ public final class AgentRequestsModel {
     }
 
     public var availability: AgentRequestAvailability {
-        AgentRequestAvailability.resolve(features: features, isReadOnly: isReadOnly, isOnline: isOnline)
+        AgentRequestAvailability.resolve(requestsAdvertised: requestsAdvertised, isReadOnly: isReadOnly, isOnline: isOnline)
     }
 
     /// 這個 Pane 的卡;主機服務不支援時沒有卡。
@@ -137,10 +143,11 @@ public final class AgentRequestsModel {
         Set(otherAwaitingCards(excludingPane: paneID).map(\.request.paneId)).count
     }
 
-    /// 這個 Pane 的畫面讀出的核准提示是否該隱藏(卡片還在等)。
-    public func suppressesScreenPrompt(paneID: String) -> Bool {
-        availability != .unsupported && board.suppressesScreenPrompt(paneID: paneID)
-    }
+    /// 主機沒宣告 `screen_requests`:沒有 hook 的 Pane 不會有結構化請求,只能到終端機回答。
+    /// 能力還沒讀到(離線、剛開)時不提示;讀到了而沒有 `screen_requests`(含連 `agent_requests` 都沒有的舊主機)才提示。
+    public var needsScreenRequestsUpdate: Bool { capabilities[.screenRequests] == false }
+
+
 
     /// 載入能力與唯讀,訂閱請求並套用推送,直到串流結束。連不上或串流中斷時標成離線後返回。
     public func observe() async {
@@ -155,7 +162,7 @@ public final class AgentRequestsModel {
         var delay = Duration.seconds(1)
         while !Task.isCancelled {
             let wasLive = await observeOnce()
-            if Task.isCancelled || (features != nil && availability == .unsupported) { return }
+            if Task.isCancelled || (requestsAdvertised != nil && availability == .unsupported) { return }
             delay = wasLive ? .seconds(1) : min(delay * 2, .seconds(30))
             do { try await sleep(delay) } catch { return }
         }
@@ -167,7 +174,7 @@ public final class AgentRequestsModel {
     public static let denyReasonCharacterLimit = 2_000
 
     /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
-    public var supportsDenyReason: Bool { features?.contains(AgentRequestFeature.denyReason) == true }
+    public var supportsDenyReason: Bool { capabilities[.denyReason] == true }
 
     /// 這台主機還不能收拒絕理由、而且現在能答:核准卡提示更新主機服務(唯讀與離線不顯示)。
     public var showsDenyReasonUpdateHint: Bool { availability == .canAnswer && !supportsDenyReason }
@@ -215,13 +222,16 @@ public final class AgentRequestsModel {
         // 機密偵測已在送出前擋下,走到這裡的理由是可以顯示的。
         case .denyWithReason(let reason): text = String(localized: "Denied: \(oneLine(reason))")
         case .option(let index):
-            if let option = permission.options.first(where: { $0.index == index }) {
-                text = ApprovalText.optionTitle(option)
-            } else {
-                text = String(localized: "Chose an option")
-            }
+            text = optionText(permission, index: index)
+        case .optionWithText(let index, let note):
+            text = "\(optionText(permission, index: index)): \(oneLine(note))"
         }
         return AnsweredPrompt(question: subject, choice: text)
+    }
+
+    private static func optionText(_ permission: HostServiceProtocol.PermissionContent, index: Int) -> String {
+        if let option = permission.options.first(where: { $0.index == index }) { return ApprovalText.optionTitle(option) }
+        return String(localized: "Chose an option")
     }
 
     package static func questionEcho(
@@ -259,9 +269,26 @@ public final class AgentRequestsModel {
                 choice = .denyWithReason(reason)
                 carriesReason = true
             }
+        } else if case .optionWithText(let index, let text) = choice {
+            // 能輸入文字的選項:文字的規則(去空白、長度、機密偵測)與拒絕理由相同;沒有文字或主機不收文字就只選這一項。
+            // 「主機收不收文字」暫借 `deny_reason` 判斷:主機目前只在 deny 時用 message,非拒絕選項的文字由主機端 purrdr.host#363 處理,app 照現在的做法送。
+            let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if note.isEmpty || !supportsDenyReason {
+                choice = .option(index)
+            } else {
+                guard note.unicodeScalars.count <= Self.denyReasonCharacterLimit else { return .reasonTooLong }
+                let findings = SecretDetection.scan(note)
+                guard findings.isEmpty else { return .secretDetected(findings) }
+                choice = .optionWithText(index, note)
+            }
         }
         do {
             let receipt = try await host.answerPermission(agentRequestID: card.id, choice: choice)
+            // 畫面來源:主機送鍵與確認的期限到了,沒有確認結果。回答不自動重送,卡片留下「請到終端機確認」。
+            if receipt.timedOut {
+                board.apply(.closed(id: card.id, outcome: .unconfirmed))
+                return .timedOut
+            }
             if carriesReason && receipt.reasonDelivered == false {
                 board.markResolved(card.id, as: .deniedReasonNotDelivered)
                 return .sentReasonNotDelivered
@@ -278,6 +305,8 @@ public final class AgentRequestsModel {
             return .terminalOnly
         } catch AgentRequestError.reasonRejected {
             return .reasonTooLong
+        } catch HostServiceError.paneChanged {
+            return .screenChanged
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
@@ -296,6 +325,8 @@ public final class AgentRequestsModel {
         case blocked(AgentRequestAvailability)
         case ended
         case terminalOnly
+        /// 送出前主機比對發現畫面已變(`pane_changed`):這張請求過期,草稿留著,等主機送新的請求。
+        case screenChanged
         case failed
     }
 
@@ -324,7 +355,7 @@ public final class AgentRequestsModel {
             case .gone:
                 board.apply(.closed(id: requestID, outcome: .gone))
                 return .gone
-            case .unconfirmed, .unrecognized:
+            case .unconfirmed, .unrecognized, .timedOut:
                 board.apply(.closed(id: requestID, outcome: .unconfirmed))
                 return .unconfirmed(leftoverInput: result.leftoverInput == true)
             }
@@ -334,6 +365,8 @@ public final class AgentRequestsModel {
             return .ended
         } catch AgentRequestError.terminalOnly {
             return .terminalOnly
+        } catch HostServiceError.paneChanged {
+            return .screenChanged
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
@@ -351,10 +384,11 @@ public final class AgentRequestsModel {
     private func observeOnce() async -> Bool {
         var wasLive = false
         do {
-            let hostFeatures = try await host.hostFeatures()
-            features = hostFeatures
+            // 一次讀完、合併(讀不到的保留舊值)、一次指派:畫面不會看到只讀到一半或被洗成未知的能力。
+            capabilities = await capabilities.reading(
+                [.agentRequests, .agentQuestions, .denyReason, .screenRequests], from: host.hostAdvertises)
             isReadOnly = try await host.isReadOnlyDevice()
-            guard hostFeatures.contains(AgentRequestFeature.requests) else { return false }
+            guard requestsAdvertised == true else { return false }
             let updates = try await host.subscribeToAgentRequests()
             isOnline = true
             for try await update in updates {

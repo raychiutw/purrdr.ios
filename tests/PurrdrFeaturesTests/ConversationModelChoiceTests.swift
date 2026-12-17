@@ -14,17 +14,17 @@ struct ConversationModelChoiceTests {
 
     static func opened(
         kind: String = "claude", status: String = "idle", sleeper: RecordingSleeper = RecordingSleeper { $0 == .milliseconds(300) }
-    ) async throws -> ConversationAnswerTests.Setup {
-        let setup = try ConversationAnswerTests.setup(sleeper: sleeper)
+    ) async throws -> ConversationSetup.Setup {
+        let setup = try ConversationSetup.setup(sleeper: sleeper)
         await setup.host.setAgentControls(.claude(model: "claude-opus-5-5"))
-        await setup.host.bridge.expect(bridge, reply: ConversationAnswerTests.snapshot(status: status, kind: kind))
+        await setup.host.bridge.expect(bridge, reply: ConversationSetup.snapshot(status: status, kind: kind))
         await setup.model.poll()
         await setup.model.refreshControls()
         return setup
     }
 
     /// 開始選模型：新鮮 snapshot、`agent.prompt`,之後輪詢讀到面板。
-    static func panelOpen(sleeper: RecordingSleeper = RecordingSleeper { $0 == .milliseconds(300) }) async throws -> ConversationAnswerTests.Setup {
+    static func panelOpen(sleeper: RecordingSleeper = RecordingSleeper { $0 == .milliseconds(300) }) async throws -> ConversationSetup.Setup {
         let setup = try await opened(sleeper: sleeper)
         await ConversationSlashPanelTests.expectSlashSend(setup)
         await setup.model.beginChoosingModel()
@@ -70,8 +70,8 @@ struct ConversationModelChoiceTests {
 
         await setup.model.chooseModel(panel.options[2])
 
-        let keys = await ConversationAnswerTests.keyRequests(setup)
-        #expect(keys == [ConversationAnswerTests.keys(["down"]), ConversationAnswerTests.keys(["s"])])
+        let keys = await ConversationSetup.keyRequests(setup)
+        #expect(keys == [ConversationSetup.keys(["down"]), ConversationSetup.keys(["s"])])
         #expect(!setup.model.isChoosingModel)
     }
 
@@ -82,14 +82,14 @@ struct ConversationModelChoiceTests {
 
         await setup.model.finishChoosingModel()
 
-        #expect(await ConversationAnswerTests.keyRequests(setup) == [ConversationAnswerTests.keys(["esc"])])
+        #expect(await ConversationSetup.keyRequests(setup) == [ConversationSetup.keys(["esc"])])
         #expect(!setup.model.isChoosingModel)
 
         let bare = try await Self.opened()
         await ConversationSlashPanelTests.expectSlashSend(bare)
         await bare.model.beginChoosingModel()
         await bare.model.finishChoosingModel()
-        #expect(await ConversationAnswerTests.keyRequests(bare).isEmpty)
+        #expect(await ConversationSetup.keyRequests(bare).isEmpty)
     }
 }
 
@@ -99,12 +99,12 @@ struct ConversationModelChoiceTests {
 struct ConversationEffortSheetTests {
     static let bridge = ConversationModelChoiceTests.bridge
 
-    static func panelOpen() async throws -> ConversationAnswerTests.Setup {
+    static func panelOpen() async throws -> ConversationSetup.Setup {
         try await ConversationModelChoiceTests.panelOpen(sleeper: RecordingSleeper())
     }
 
     /// 進入投入程度子頁:Esc 收掉 `/model` 面板、送 `/effort`,輪詢讀到滑桿面板。
-    static func effortOpen(screen: String = "claude-panel-effort") async throws -> ConversationAnswerTests.Setup {
+    static func effortOpen(screen: String = "claude-panel-effort") async throws -> ConversationSetup.Setup {
         let setup = try await panelOpen()
         await setup.host.bridge.expect(bridge, reply: PromptReplies.keysAccepted)
         await ConversationSlashPanelTests.expectSlashSend(setup)
@@ -119,7 +119,7 @@ struct ConversationEffortSheetTests {
     func openEffortPageSendsEscThenEffort() async throws {
         let setup = try await Self.effortOpen()
 
-        #expect(await ConversationAnswerTests.keyRequests(setup) == [ConversationAnswerTests.keys(["esc"])])
+        #expect(await ConversationSetup.keyRequests(setup) == [ConversationSetup.keys(["esc"])])
         let prompts = await ConversationSlashPanelTests.promptRequests(setup)
         #expect(prompts.count == 2 && prompts[1].contains(#""text":"/effort""#))
         #expect(setup.model.modelSheetPage == .effort)
@@ -133,8 +133,8 @@ struct ConversationEffortSheetTests {
 
         await setup.model.chooseEffortLevel(3)
 
-        let keys = await ConversationAnswerTests.keyRequests(setup)
-        #expect(keys.last == ConversationAnswerTests.keys(["right", "right"]))
+        let keys = await ConversationSetup.keyRequests(setup)
+        #expect(keys.last == ConversationSetup.keys(["right", "right"]))
         #expect(keys.count == 2, "只有 Esc 與移動,沒有 Enter")
     }
 
@@ -154,8 +154,8 @@ struct ConversationEffortSheetTests {
         await changed.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
         await ConversationSlashPanelTests.expectSlashSend(changed)
         await changed.model.closeEffortPage()
-        let keys = await ConversationAnswerTests.keyRequests(changed)
-        #expect(keys.last == ConversationAnswerTests.keys(["enter"]))
+        let keys = await ConversationSetup.keyRequests(changed)
+        #expect(keys.last == ConversationSetup.keys(["enter"]))
         #expect(changed.model.modelSheetPage == .models)
         let prompts = await ConversationSlashPanelTests.promptRequests(changed)
         #expect(prompts.last?.contains(#""text":"/model""#) == true)
@@ -164,7 +164,7 @@ struct ConversationEffortSheetTests {
         await untouched.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
         await ConversationSlashPanelTests.expectSlashSend(untouched)
         await untouched.model.closeEffortPage()
-        #expect(await ConversationAnswerTests.keyRequests(untouched).last == ConversationAnswerTests.keys(["esc"]))
+        #expect(await ConversationSetup.keyRequests(untouched).last == ConversationSetup.keys(["esc"]))
     }
 
     @Test("Ultracode:面板有開關且層級含 xhigh 才出現;切換送 Tab;沒有開關或不支援 xhigh 就不出現、不送")
@@ -174,7 +174,7 @@ struct ConversationEffortSheetTests {
         #expect(setup.model.ultracodeIsOn == false)
         await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
         await setup.model.toggleUltracode()
-        #expect(await ConversationAnswerTests.keyRequests(setup).last == ConversationAnswerTests.keys(["tab"]))
+        #expect(await ConversationSetup.keyRequests(setup).last == ConversationSetup.keys(["tab"]))
 
         let noXhigh = PaneScreens.text("claude-panel-effort").replacingOccurrences(of: "xhigh", with: "ultra")
         let unsupported = try await Self.effortOpen(screen: "claude-panel-effort")
@@ -247,6 +247,6 @@ struct ConversationEffortSheetTests {
         #expect(setup.model.notice == .modelSwitchFailed)
         #expect(!setup.model.isSwitchingModel)
         #expect(!setup.model.isChoosingModel)
-        #expect(await ConversationAnswerTests.keyRequests(setup).count == 1, "失敗後不再送確認鍵")
+        #expect(await ConversationSetup.keyRequests(setup).count == 1, "失敗後不再送確認鍵")
     }
 }

@@ -314,10 +314,9 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("conversation.subagent.result").waitUntilExists(timeout: 5), "點卡片沒有展開結果")
         }
         step("在手機核准 Bash 權限(#762)") {
-            // Claude Code 的權限請求經 hook 綁請求識別碼送到手機(#762、#807):核准卡取代讀畫面的提示卡。
+            // Claude Code 的權限請求經 hook 綁請求識別碼送到手機(#762、#807)。
             let card = app.element("approval.card")
             XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有核准卡")
-            XCTAssertFalse(app.element("prompt.card").exists, "有核准卡時不該再出現讀畫面的提示卡")
             // 核准卡在對話列表裡,展開結果後要捲到動作看得到才點。
             let allow = app.element("approval.allowOnce")
             XCTAssertTrue(app.revealInConversation(allow), "捲不到核准卡的「允許一次」")

@@ -45,6 +45,6 @@ struct DenyReasonWiringTests {
         #expect(ApprovalResolutionText.text(for: .answered) == nil)
         #expect(ApprovalResolutionText.text(for: .answeredOnTerminal) == nil)
         #expect(ApprovalResolutionText.text(for: .deniedReasonNotDelivered) == "Denied, but your note didn’t reach the agent.")
-        #expect(ApprovalResolutionText.text(for: .timedOut) != nil)
+        #expect(ApprovalResolutionText.text(for: .timedOut) == "Timed out. Check the terminal to see what happened.")
     }
 }

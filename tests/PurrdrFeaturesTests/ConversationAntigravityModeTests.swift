@@ -12,22 +12,22 @@ import Testing
 struct ConversationAntigravityModeTests {
     static let bridge = HerdrCommand.bridge()
 
-    static func opened(status: String = "idle") async throws -> ConversationAnswerTests.Setup {
-        let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) })
+    static func opened(status: String = "idle") async throws -> ConversationSetup.Setup {
+        let setup = try ConversationSetup.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) })
         await setup.host.setAgentControls(.antigravity(mode: "auto"))
-        await setup.host.bridge.expect(bridge, reply: ConversationAnswerTests.snapshot(status: status, kind: "agy", session: false))
+        await setup.host.bridge.expect(bridge, reply: ConversationSetup.snapshot(status: status, kind: "agy", session: false))
         await setup.model.poll()
         await setup.model.refreshControls()
         return setup
     }
 
-    static func expectKeyAndScreen(_ setup: ConversationAnswerTests.Setup, screen: String) async {
+    static func expectKeyAndScreen(_ setup: ConversationSetup.Setup, screen: String) async {
         await setup.host.bridge.expect(bridge, reply: PromptReplies.keysAccepted)
         await setup.host.bridge.expect(bridge, reply: PaneScreens.read(screen))
     }
 
-    static func shiftTabCount(_ setup: ConversationAnswerTests.Setup) async -> Int {
-        await ConversationAnswerTests.keyRequests(setup).filter { $0 == ConversationAnswerTests.keys(["shift+tab"]) }.count
+    static func shiftTabCount(_ setup: ConversationSetup.Setup) async -> Int {
+        await ConversationSetup.keyRequests(setup).filter { $0 == ConversationSetup.keys(["shift+tab"]) }.count
     }
 
     @Test("從 auto 切到 accept-edits:依錄製的輪替 auto → plan → default → accept-edits 按三次,每次讀狀態列對照")
@@ -81,8 +81,8 @@ struct ConversationAntigravityModeTests {
 
         await setup.model.setPermissionMode(.bypassPermissions)
 
-        #expect(await ConversationAnswerTests.keyRequests(setup).isEmpty)
-        #expect(await ConversationAnswerTests.paneReads(setup) == 0)
+        #expect(await ConversationSetup.keyRequests(setup).isEmpty)
+        #expect(await ConversationSetup.paneReads(setup) == 0)
     }
 
     @Test("工作中不切換(錄製只有閒置時的輪替):鎖定原因是工作中,一個鍵都不送")
@@ -93,13 +93,13 @@ struct ConversationAntigravityModeTests {
 
         await setup.model.setPermissionMode(.plan)
 
-        #expect(await ConversationAnswerTests.keyRequests(setup).isEmpty)
+        #expect(await ConversationSetup.keyRequests(setup).isEmpty)
     }
 
     @Test("Claude 工作中仍可切換(不受 agy 的工作中鎖影響)")
     func claudeNotLockedWhileWorking() async throws {
-        let setup = try ConversationAnswerTests.setup()
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "working"))
+        let setup = try ConversationSetup.setup()
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "working"))
         await setup.model.poll()
         #expect(setup.model.permissionModeLock == nil)
     }

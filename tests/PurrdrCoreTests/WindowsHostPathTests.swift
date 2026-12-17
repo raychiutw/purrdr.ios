@@ -23,14 +23,6 @@ struct WindowsHostPathTests {
         #expect(extracted.paths == [path])
     }
 
-    @Test("Claude 在 Windows 主機上的資料夾信任：以真實畫面為底，只把資料夾換成 C:\\Users\\demo\\weather-app")
-    func trustPromptOnWindows() throws {
-        let screen = PaneScreens.text("claude-trust").replacingOccurrences(of: "/Users/demo/weather-app", with: #"C:\Users\demo\weather-app"#)
-        let prompt = try #require(BlockedPromptParser.parse(screen: screen, agentKind: "claude"))
-
-        #expect(prompt.question == #"Trust C:\Users\demo\weather-app? Claude Code will be able to read, edit, and run files there."#)
-    }
-
     @Test("路徑最後一段(資料夾名稱、workspace 名稱):Windows 路徑以 \\ 分段")
     func lastComponent() {
         #expect(HostPathSyntax.lastComponent(#"C:\Users\demo\weather-app"#) == "weather-app")

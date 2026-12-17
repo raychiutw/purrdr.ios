@@ -10,11 +10,11 @@ import Testing
 @MainActor
 @Suite("建議提示詞(聊天)")
 struct ConversationSuggestionTests {
-    typealias Setup = ConversationAnswerTests.Setup
+    typealias Setup = ConversationSetup.Setup
     static let bridge = HerdrCommand.bridge()
 
     static func snapshot(status: String, kind: String = "claude") -> FakeReply {
-        ConversationAnswerTests.snapshot(status: status, kind: kind)
+        ConversationSetup.snapshot(status: status, kind: kind)
     }
 
     /// 錄製的含 ANSI 畫面(Claude Code 2.1.326)。
@@ -35,7 +35,7 @@ struct ConversationSuggestionTests {
 
     /// 完成的 Claude Code,畫面輸入列有建議。
     static func withSuggestion() async throws -> Setup {
-        let setup = try ConversationAnswerTests.setup()
+        let setup = try ConversationSetup.setup()
         await setup.host.bridge.expect(bridge, reply: snapshot(status: "done"))
         await setup.host.bridge.expect(bridge, reply: ansiScreen("suggestion"))
         await setup.model.poll()
@@ -70,7 +70,7 @@ struct ConversationSuggestionTests {
 
     @Test("Pane 輸入列上是使用者打的字(不是灰色建議):不顯示")
     func typedTextIsNotSuggestion() async throws {
-        let setup = try ConversationAnswerTests.setup()
+        let setup = try ConversationSetup.setup()
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "done"))
         await setup.host.bridge.expect(Self.bridge, reply: Self.ansiScreen("typed"))
 
@@ -85,10 +85,10 @@ struct ConversationSuggestionTests {
         arguments: [("working", "claude"), ("blocked", "claude"), ("done", "codex"), ("idle", "codex")]
     )
     func notCompletedClaudeHasNoSuggestion(status: String, kind: String) async throws {
-        let setup = try ConversationAnswerTests.setup()
+        let setup = try ConversationSetup.setup()
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: status, kind: kind))
-        // 工作中(即時預覽)與需要你(提示)照舊讀純文字畫面。
-        if status == "working" || status == "blocked" {
+        // 工作中(即時預覽)照舊讀純文字畫面;需要你由主機判讀成請求,不讀畫面(ADR-0037)。
+        if status == "working" {
             await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-idle"))
         }
         await Self.trap(setup)
@@ -156,7 +156,7 @@ struct ConversationSuggestionTests {
 
         #expect(setup.model.suggestion == "add subtract to calc.py")
         #expect(await Self.ansiReads(setup) == 2)
-        #expect(await ConversationAnswerTests.paneReads(setup) == 3)
+        #expect(await ConversationSetup.paneReads(setup) == 3)
         #expect(await setup.host.bridge.unmetExpectations.count == 1)
     }
 
@@ -180,7 +180,7 @@ struct ConversationSuggestionTests {
 
     @Test("閒置(herdr 已把完成標成看過)也是等下一步：讀含 ANSI 的畫面、顯示建議(#121 故事 5)")
     func idleClaudeShowsSuggestion() async throws {
-        let setup = try ConversationAnswerTests.setup()
+        let setup = try ConversationSetup.setup()
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "idle"))
         await setup.host.bridge.expect(Self.bridge, reply: Self.ansiScreen("suggestion"))
 
@@ -204,7 +204,7 @@ struct ConversationSuggestionTests {
 
     @Test("讀畫面時從手機送出：舊的讀取回來後不把舊建議寫回，下次輪詢重讀")
     func sendDuringReadDiscardsStaleSuggestion() async throws {
-        let setup = try ConversationAnswerTests.setup()
+        let setup = try ConversationSetup.setup()
         // 先有一次完整的輪詢(工作中),聊天才可以送出。
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "working"))
         await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-idle"))
@@ -231,7 +231,7 @@ struct ConversationSuggestionTests {
 
     @Test("Claude 還沒產生建議：同一段完成期間之後的輪詢再讀，讀到就停")
     func rereadsUntilSuggestionAppears() async throws {
-        let setup = try ConversationAnswerTests.setup()
+        let setup = try ConversationSetup.setup()
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "done"))
         await setup.host.bridge.expect(Self.bridge, reply: Self.ansiScreen("no-suggestion"))
         await setup.model.poll()
@@ -251,7 +251,7 @@ struct ConversationSuggestionTests {
 
     @Test("一直沒有建議：同一段完成期間最多讀 3 次畫面(指令預算 R-F01)")
     func rereadsAreBounded() async throws {
-        let setup = try ConversationAnswerTests.setup()
+        let setup = try ConversationSetup.setup()
         for _ in 0..<3 {
             await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "done"))
             await setup.host.bridge.expect(Self.bridge, reply: Self.ansiScreen("no-suggestion"))

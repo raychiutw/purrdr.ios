@@ -26,7 +26,7 @@ struct ConversationSessionStatusTests {
 
     static let session = ConversationModelTests.sessionID
 
-    static func opened(reader: Reader?) async throws -> ConversationAnswerTests.Setup {
+    static func opened(reader: Reader?) async throws -> ConversationSetup.Setup {
         let (setup, _) = try await ConversationPermissionModeTests.opened(links: .init(sessionStatusReader: reader))
         return setup
     }
