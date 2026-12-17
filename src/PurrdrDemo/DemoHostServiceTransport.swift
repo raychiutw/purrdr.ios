@@ -350,7 +350,8 @@ actor DemoHostServiceSession: WebSocketSession {
         case .deviceApprovalsSubscribe(let request):
             let pending = await host.protocolState.deviceApprovalPending
             reply(.deviceApprovalsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId, pending: pending)))
-            if case .deviceApprovalLater(let delay) = host.scenario {
+            if case .deviceApprovalLater(let delay) = host.scenario,
+               await host.countDeviceApprovalSubscription() >= 2, pending.isEmpty {
                 laterApproval = Task { [weak self] in
                     try? await Task.sleep(for: delay)
                     guard !Task.isCancelled, let self else { return }

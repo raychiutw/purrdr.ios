@@ -233,6 +233,7 @@ public actor DemoHost: HostChannel {
         var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []
         /// 驗證碼輸入錯的次數(滿 `DemoDeviceApproval.maximumMismatches` 次主機把請求作廢)。
         var deviceApprovalMismatches = 0
+        var deviceApprovalSubscriptions = 0
         var uploads = 0
         /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
         var pushPluginInstalled = false
@@ -248,6 +249,11 @@ public actor DemoHost: HostChannel {
 
     func updateProtocolState(_ change: (inout ProtocolState) -> Void) {
         change(&protocolState)
+    }
+
+    func countDeviceApprovalSubscription() -> Int {
+        protocolState.deviceApprovalSubscriptions += 1
+        return protocolState.deviceApprovalSubscriptions
     }
 
     /// 用量讀取延遲情境(#644):等 `usageReadDelay` 才回應;其他情境立刻回。
