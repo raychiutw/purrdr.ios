@@ -36,6 +36,9 @@ public protocol HostConnection: Sendable {
     /// 不認得的連線(測試用的 herdr wire 替身)照舊「連線層失敗不重送」。
     func supportsIdempotentSend() async -> Bool
 
+    /// 主機有沒有宣告這項能力(`welcome.features`);連不上或沒有主機服務的連線是 `nil`(不知道,畫面不據此提示)。
+    func hostAdvertises(_ feature: HostServiceFeature) async -> Bool?
+
     // MARK: - 型別化操作(ADR-0015)
 
     /// 讀主機目前的全量狀態。SSH 以 herdr 的 `session.snapshot` 實作，HTTPS 直接對應 `agents.list`。
@@ -177,6 +180,8 @@ extension HostConnection {
 
     /// 沒有主機服務的連線不認得送出識別碼。
     public func supportsIdempotentSend() async -> Bool { false }
+
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { nil }
 }
 
 /// 包住另一個主機連線、把每個操作轉給它的連線(測試與 UI 測試的替身用):只覆寫需要改的操作。
@@ -198,6 +203,7 @@ extension ForwardingHostConnection {
     public func hostServiceID() async throws -> String? { try await base.hostServiceID() }
     public func checksSendExpectations() async -> Bool { await base.checksSendExpectations() }
     public func supportsIdempotentSend() async -> Bool { await base.supportsIdempotentSend() }
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { await base.hostAdvertises(feature) }
     public func beginQuickDisconnectDetection() async { await base.beginQuickDisconnectDetection() }
     public func endQuickDisconnectDetection() async { await base.endQuickDisconnectDetection() }
     public func allowTailscaleCheckRetry() async { await base.allowTailscaleCheckRetry() }

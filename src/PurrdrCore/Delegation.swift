@@ -5,6 +5,8 @@ public enum DelegationStatus: String, Sendable, Equatable, Hashable, Codable {
     case running
     case completed
     case failed
+    /// 主機沒給委派資訊(舊版主機)或看不懂:不判斷完成與否,只顯示原文;之後的任務通知仍會把它變成完成或失敗。
+    case unreported
 
     /// 通知的狀態 failed／killed／error／cancelled 是失敗，其他是完成(§4.6)。
     static func reported(_ status: String) -> DelegationStatus {

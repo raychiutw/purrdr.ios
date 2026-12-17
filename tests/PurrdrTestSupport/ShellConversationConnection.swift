@@ -206,7 +206,8 @@ struct TranscriptFileLines {
 
     func messages(from start: Int, to end: Int) -> [TranscriptMessage] {
         var seen = Set<String>()
-        let parsed = zip(starts, lines).filter { $0.0 >= start && $0.0 < end }.flatMap { HostSideClaudeTranscript.messages(in: $0.1) }
+        let parsed = HostSideClaudeTranscript.withDelegationResults(
+            zip(starts, lines).filter { $0.0 >= start && $0.0 < end }.flatMap { HostSideClaudeTranscript.messages(in: $0.1) })
         return parsed.filter { seen.insert($0.id).inserted }
     }
 

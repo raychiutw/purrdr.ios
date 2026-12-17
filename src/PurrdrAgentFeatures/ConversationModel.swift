@@ -200,6 +200,14 @@ public final class ConversationModel {
         return toolOutputs.model(path: transcriptPath, source: source) { try await reader.toolOutputPage($0) }
     }
 
+    /// 主機明確沒宣告 `delegation_info`(舊版主機服務):委派卡沒有結構化資訊,只顯示原文並提示更新。
+    /// 不知道(還沒問到、連不上)時為 `false`,不提示。
+    public private(set) var hostLacksDelegationInfo = false
+
+    package func refreshDelegationInfoSupport() async {
+        hostLacksDelegationInfo = await client.hostAdvertises(.delegationInfo) == false
+    }
+
     /// 問主機有沒有宣告 `paged_tool_output`。
     func refreshToolOutputSupport() async {
         toolOutputs.supported = await transcripts.supportsPagedToolOutput()
@@ -1072,6 +1080,7 @@ public final class ConversationModel {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.reportPresence(sleep: sleep) }
             group.addTask { await self.refreshToolOutputSupport() }
+            group.addTask { await self.refreshDelegationInfoSupport() }
             group.addTask { await self.armLoadingIndicator(sleep: sleep) }
             group.addTask { await self.armLoadingSkeleton(sleep: sleep) }
             if let updates {
