@@ -28,9 +28,10 @@ public struct UploadList: Sendable, Equatable, Codable {
         self.items = items
     }
 
-    /// 解主機訊息 JSON 的 `uploads` 物件;看不懂的 state 當作沒有。
+    /// 解主機訊息 JSON 的 `uploads` 物件;較新主機才有的 state 當 `unknown`(退回原文並記診斷,不悄悄當作沒有)。
     static func decode(from object: [String: Any]) -> UploadList? {
-        guard let raw = object["uploads"] as? [String: Any], let state = (raw["state"] as? String).flatMap(State.init(rawValue:)) else { return nil }
+        guard let raw = object["uploads"] as? [String: Any], let name = raw["state"] as? String else { return nil }
+        let state = State(rawValue: name) ?? .unknown
         let items = (raw["items"] as? [[String: Any]] ?? []).compactMap { item -> Item? in
             guard let kind = (item["kind"] as? String).flatMap(Item.Kind.init(rawValue:)), let path = item["path"] as? String else { return nil }
             return Item(kind: kind, path: path)

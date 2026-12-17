@@ -154,7 +154,7 @@ _避免_:Agent 類型、Agent type、integration、執行檔名稱
 _避免_:Codex 標題、thread ID 設定、pane title
 
 **Agent 設定檔**(Agent profile):
-某一種 Agent 種類在 Purrdr 裡的規則與能力：怎麼顯示、對話紀錄怎麼讀、輸入規則、畫面怎麼解析、session 規則，以及每項規則驗證過的 Agent 版本。沒有的能力就是沒有(畫面不提供)。認不得的種類用通用設定檔。
+某一種 Agent 種類在 Purrdr 裡的規則與能力：怎麼顯示、對話紀錄怎麼讀、輸入規則、畫面怎麼解析、session 規則。沒有的能力就是沒有(畫面不提供)。認不得的種類用通用設定檔。
 _避免_:Driver、Adapter、Agent 外掛
 
 **Agent 狀態**:
