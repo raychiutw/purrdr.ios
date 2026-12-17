@@ -10,10 +10,10 @@ import Testing
 @MainActor
 @Suite("UI 測試替身:Agent 請求")
 struct UITestingAgentRequestHostTests {
-    private func host(token: String) throws -> (any AgentRequestHosting)? {
+    private func host(token: String, hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion) throws -> (any AgentRequestHosting)? {
         let id = UUID()
         let address = try #require(HostServiceAddress("studio.tail1234.ts.net"))
-        let access = HostServiceAccess.uiTesting(base: InMemoryHostService().connection())
+        let access = HostServiceAccess.uiTesting(base: InMemoryHostService().connection(), hostServiceVersion: hostServiceVersion)
         let slot = ConnectionSlot(host: id, connection: HostConfiguration(id: id, name: "Studio", hostService: address).currentConnectionID)
         try access.tokens.setDeviceToken(token, for: slot.host, connection: slot.connection)
         let connection = access.connection(for: slot, address: address)
@@ -38,6 +38,13 @@ struct UITestingAgentRequestHostTests {
         let connection = access.connection(for: ConnectionSlot(host: id, connection: connectionID), address: address)
         let requestHost = try #require((connection as? any AgentRequestHostProviding)?.agentRequestHost, "權杖還沒寫入時也要有請求來源")
         try access.tokens.setDeviceToken("ui-testing-read-only-token", for: id, connection: connectionID)
+        #expect(try await requestHost.isReadOnlyDevice())
+    }
+
+    @Test("主機回報舊版(-demoOutdatedHostService):請求來源照樣有,唯讀仍回報唯讀")
+    func outdatedReportedVersionStillHasRequestHost() async throws {
+        let requestHost = try #require(
+            try host(token: "ui-testing-read-only-token", hostServiceVersion: "0.0.1"), "舊版主機服務的唯讀裝置也要看得到核准卡")
         #expect(try await requestHost.isReadOnlyDevice())
     }
 

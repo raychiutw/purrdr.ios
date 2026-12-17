@@ -575,7 +575,8 @@ extension UITestingHostServiceConnection: HostServiceConnectionWrapping {
 /// 權杖在每次呼叫時才讀(配對先於存檔,但這條連線可能在權杖寫入之前就被組出來)。
 extension UITestingHostServiceConnection: AgentRequestHostProviding {
     var agentRequestHost: (any AgentRequestHosting)? {
-        guard HostServiceRequirement.isSatisfied(by: hostService.installedVersion), let https = base as? HTTPSHostConnection else { return nil }
+        // 請求能不能用看主機宣告的能力(`welcome.features`),不看回報的版本:`-demoOutdatedHostService` 的主機仍有核准卡。
+        guard let https = base as? HTTPSHostConnection else { return nil }
         return UITestingAgentRequestHost(base: https, deviceToken: deviceToken)
     }
 }
