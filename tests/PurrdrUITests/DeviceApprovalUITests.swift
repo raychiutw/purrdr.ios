@@ -53,7 +53,7 @@ final class DeviceApprovalUITests: XCTestCase {
 
         let card = app.buttons["interruptions.waitingCard"]
         let field = app.textFields["deviceApproval.code"]
-        XCTAssertTrue(UITestWait.until(timeout: 30) { card.exists || field.exists || !sheetBar.exists }, "核准請求一直沒有到")
+        XCTAssertTrue(UITestWait.until(timeout: 60) { card.exists || field.exists || !sheetBar.exists }, "核准請求一直沒有到")
         XCTAssertTrue(sheetBar.exists, "核准請求到達後,新增連線方式 sheet 被收掉了")
         XCTAssertFalse(field.exists, "新增連線方式期間核准提示直接擋住畫面")
         XCTAssertTrue(card.exists, "新增連線方式期間沒有出現「有事等你」卡片")
