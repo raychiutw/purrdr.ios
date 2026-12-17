@@ -22,6 +22,8 @@ public final class AgentRequestsModel {
         case ended
         /// 主機說這題只能在終端機回答;請求仍在等。
         case terminalOnly
+        /// 畫面來源的請求:主機的期限到了,沒有確認結果;卡片留下「請到終端機確認」。
+        case timedOut
         case failed
     }
 
@@ -137,9 +139,11 @@ public final class AgentRequestsModel {
         Set(otherAwaitingCards(excludingPane: paneID).map(\.request.paneId)).count
     }
 
-    /// 這個 Pane 的畫面讀出的核准提示是否該隱藏(卡片還在等)。
-    public func suppressesScreenPrompt(paneID: String) -> Bool {
-        availability != .unsupported && board.suppressesScreenPrompt(paneID: paneID)
+    /// 主機沒宣告 `screen_requests`:沒有 hook 的 Pane 不會有結構化請求,只能到終端機回答。
+    /// 能力還沒讀到(離線、剛開)時不提示;讀到了而沒有 `screen_requests`(含連 `agent_requests` 都沒有的舊主機)才提示。
+    public var needsScreenRequestsUpdate: Bool {
+        guard let features else { return false }
+        return !features.contains(AgentRequestFeature.screenRequests)
     }
 
     /// 載入能力與唯讀,訂閱請求並套用推送,直到串流結束。連不上或串流中斷時標成離線後返回。
@@ -262,6 +266,11 @@ public final class AgentRequestsModel {
         }
         do {
             let receipt = try await host.answerPermission(agentRequestID: card.id, choice: choice)
+            // 畫面來源:主機送鍵與確認的期限到了,沒有確認結果。回答不自動重送,卡片留下「請到終端機確認」。
+            if receipt.timedOut {
+                board.apply(.closed(id: card.id, outcome: .unconfirmed))
+                return .timedOut
+            }
             if carriesReason && receipt.reasonDelivered == false {
                 board.markResolved(card.id, as: .deniedReasonNotDelivered)
                 return .sentReasonNotDelivered
@@ -324,7 +333,7 @@ public final class AgentRequestsModel {
             case .gone:
                 board.apply(.closed(id: requestID, outcome: .gone))
                 return .gone
-            case .unconfirmed, .unrecognized:
+            case .unconfirmed, .unrecognized, .timedOut:
                 board.apply(.closed(id: requestID, outcome: .unconfirmed))
                 return .unconfirmed(leftoverInput: result.leftoverInput == true)
             }

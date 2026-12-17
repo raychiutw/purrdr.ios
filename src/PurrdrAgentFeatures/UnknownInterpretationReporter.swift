@@ -10,9 +10,17 @@ package final class UnknownInterpretationReporter {
     package init() {}
 
     package func note(_ messages: [TranscriptMessage], agent: String?, to events: DiagnosticEvents?) {
-        for kind in UnknownInterpretation.kinds(in: messages).subtracting(reported).sorted(by: { $0.rawValue < $1.rawValue }) {
+        record(UnknownInterpretation.kinds(in: messages), agent: agent, to: events)
+    }
+
+    private func record(_ kinds: Set<InterpretationKind>, agent: String?, to events: DiagnosticEvents?) {
+        for kind in kinds.subtracting(reported).sorted(by: { $0.rawValue < $1.rawValue }) {
             reported.insert(kind)
             events?.record(.interpretationUnknown(kind: kind.rawValue, agent: agent ?? "unknown"))
         }
+    }
+
+    package func note(requests: [HostServiceProtocol.AgentRequest], agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(in: requests), agent: agent, to: events)
     }
 }

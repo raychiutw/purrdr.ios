@@ -94,10 +94,9 @@ final class DelegationUITests: XCTestCase {
                       "subagent 畫面沒有顯示它的對話紀錄")
         // subagent 畫面 → 聊天。
         app.buttons["BackButton"].firstMatch.tap()
-        // Claude Code 的權限請求經 hook 送到手機(#762、#807):核准卡取代讀畫面的提示卡。
+        // Claude Code 的權限請求經 hook 送到手機(#762、#807)。
         let card = app.element("approval.card")
         XCTAssertTrue(card.waitUntilExists(timeout: 10), "返回後沒有回到聊天的核准卡")
-        XCTAssertFalse(app.element("prompt.card").exists, "有核准卡時不該再出現讀畫面的提示卡")
         XCTAssertTrue(card.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Allow “Bash”?")).firstMatch.exists, "沒有問要不要允許哪個工具")
         XCTAssertTrue(card.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "swift test --filter ForecastTests")).firstMatch.exists, "沒有要執行的指令")
 

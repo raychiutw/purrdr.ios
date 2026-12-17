@@ -3371,17 +3371,6 @@
         }
       }
     },
-    "Answer this option in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個選項請在終端機回答。"
-          }
-        }
-      }
-    },
     "Answered" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4801,17 +4790,6 @@
         }
       }
     },
-    "Close File Picker" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉檔案選擇器"
-          }
-        }
-      }
-    },
     "Close Tab" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5006,17 +4984,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codex 沒有及時回應。"
-          }
-        }
-      }
-    },
-    "Codex has its file picker open. Close it here, or choose a file in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codex 開著檔案選擇器。可以在這裡關閉，或在終端機選擇檔案。"
           }
         }
       }
@@ -6381,17 +6348,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "送不出停止"
-          }
-        }
-      }
-    },
-    "Couldn’t send the answer to the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法把回答送到主機。"
           }
         }
       }
@@ -10395,17 +10351,6 @@
         }
       }
     },
-    "Needs You: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要你：%@"
-          }
-        }
-      }
-    },
     "Needs host service %@ or later" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12217,17 +12162,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選項"
-          }
-        }
-      }
-    },
-    "Options above 9 can’t be entered from here. Answer them in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "9 以後的選項無法從這裡輸入，請在終端機回答。"
           }
         }
       }
@@ -15458,17 +15392,6 @@
         }
       }
     },
-    "Show All %lld Lines" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示全部 %lld 行"
-          }
-        }
-      }
-    },
     "Show Antigravity Plan Usage?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17363,17 +17286,6 @@
         }
       }
     },
-    "The agent is waiting for you." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent 正在等你。"
-          }
-        }
-      }
-    },
     "The agent is waiting for your answer, so this message wasn’t sent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17502,17 +17414,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 不會再詢問，就會直接修改檔案、執行指令。只在你信任的資料夾使用。"
-          }
-        }
-      }
-    },
-    "The answer may not have arrived. Check the agent, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回答可能沒有送達。請查看 Agent 後再試一次。"
           }
         }
       }
@@ -18100,17 +18001,6 @@
         }
       }
     },
-    "The question changed on the host, so the answer wasn’t sent. Check it, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機上的題目已變更，回答沒有送出。請確認題目後再試一次。"
-          }
-        }
-      }
-    },
     "The sample conversations go away, and you’re back to the start." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18140,17 +18030,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入沒有成功，請再試一次。"
-          }
-        }
-      }
-    },
-    "The start of this prompt is off screen. Check the terminal for the details." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個提示的開頭超出畫面，詳細內容請查看終端機。"
           }
         }
       }
@@ -20154,28 +20033,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "時間到了"
-          }
-        }
-      }
-    },
-    "Timed out. Answer in the terminal instead." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已逾時，請改到終端機回答。"
-          }
-        }
-      }
-    },
-    "Timed out. Answer on the screen below instead." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已逾時，請改用下方的畫面回答。"
           }
         }
       }
@@ -25385,6 +25242,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 認不出這是你先前設定的那台主機。"
+          }
+        }
+      }
+    },
+    "Answer it in the terminal, or update the host service to answer here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到終端機回答,或更新主機服務後就能在這裡回答。"
+          }
+        }
+      }
+    },
+    "This agent is waiting for you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 正在等你。"
+          }
+        }
+      }
+    },
+    "Timed out. Check the terminal to see what happened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時。請到終端機確認結果。"
           }
         }
       }

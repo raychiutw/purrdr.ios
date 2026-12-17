@@ -62,11 +62,13 @@ struct AgentRequestsModelTests {
         }
 
         let reasonDelivered = Mutex<Bool?>(nil)
+        /// 畫面來源的請求:主機的期限到了(`permission.answer.result` 的 `timed_out`)。
+        let timedOut = Mutex<Bool>(false)
 
         func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append((agentRequestID, choice)) }
             if let error = answerError.withLock({ $0 }) { throw error }
-            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 })
+            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 }, timedOut: timedOut.withLock { $0 })
         }
 
         func answerQuestion(
@@ -104,8 +106,8 @@ struct AgentRequestsModelTests {
         return observing
     }
 
-    @Test("推來權限請求:那個 Pane 有等待中的卡,畫面讀出的核准提示隱藏")
-    func openedShowsCardAndHidesScreenPrompt() async {
+    @Test("推來權限請求:那個 Pane 有等待中的卡")
+    func openedShowsCard() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host)
@@ -114,8 +116,6 @@ struct AgentRequestsModelTests {
         await Self.waitWhile { model.card(forPane: "w1:p6") == nil }
 
         #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
-        #expect(model.suppressesScreenPrompt(paneID: "w1:p6"))
-        #expect(!model.suppressesScreenPrompt(paneID: "w1:p7"))
         observing.cancel()
     }
 
@@ -132,7 +132,6 @@ struct AgentRequestsModelTests {
         #expect(host.answers.withLock { $0.first?.choice } == .allowOnce)
         #expect(model.card(forPane: "w1:p6") == nil)
         #expect(model.board.cards.first { $0.id == "a" }?.resolution == .answered)
-        #expect(!model.suppressesScreenPrompt(paneID: "w1:p6"))
         let echo = model.answerEcho(forPane: "w1:p6")
         #expect(echo?.prompt.choice == "Allowed once")
         #expect(echo?.prompt.question?.hasPrefix("Bash") == true)
@@ -192,7 +191,6 @@ struct AgentRequestsModelTests {
         #expect(model.availability == .unsupported)
         #expect(host.subscriptions.withLock { $0 } == 0)
         #expect(model.card(forPane: "w1:p6") == nil)
-        #expect(!model.suppressesScreenPrompt(paneID: "w1:p6"))
     }
 
     @Test("被 TUI 先答:同一張卡更新、不再能答、也不隱藏畫面提示")
@@ -213,8 +211,8 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("逾時:卡片結束並退回看畫面(畫面讀出的提示接手)")
-    func timeoutFallsBackToScreen() async {
+    @Test("逾時:卡片結束並留下說明(請使用者到終端機)")
+    func timeoutKeepsAnExplanation() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
@@ -222,8 +220,7 @@ struct AgentRequestsModelTests {
         host.push(.closed(id: "a", outcome: .timedOut))
         await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
 
-        #expect(model.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == true)
-        #expect(!model.suppressesScreenPrompt(paneID: "w1:p6"))
+        #expect(model.card(forPane: "w1:p6")?.resolution?.showsResult == true)
         observing.cancel()
     }
 
@@ -811,8 +808,8 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("Codex 的請求在 daemon 斷線或 Pane 消失時結束(gone):卡片撤下並退回看畫面")
-    func codexRequestGoneFallsBack() async {
+    @Test("Codex 的請求在 daemon 斷線或 Pane 消失時結束(gone):卡片留下說明")
+    func codexRequestGoneKeepsAnExplanation() async {
         let host = FakeAgentRequestHost(features: ["agent_requests", "codex_approval"])
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
@@ -821,7 +818,7 @@ struct AgentRequestsModelTests {
         await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
 
         #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
-        #expect(model.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == true)
+        #expect(model.card(forPane: "w1:p6")?.resolution?.showsResult == true)
         observing.cancel()
     }
 }

@@ -19,8 +19,7 @@ struct ConversationTitlePanelTests {
         await setup.model.refreshPermissionMode()
         #expect(setup.model.canSwitchPermissionMode)
 
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "blocked"))
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-bash"))
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "blocked"))
         await setup.model.poll()
 
         #expect(setup.model.permissionMode == .normal)

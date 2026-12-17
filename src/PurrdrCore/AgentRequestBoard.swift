@@ -16,6 +16,9 @@ public enum AgentRequestFeature {
     /// Codex 的核准與提問經共用 daemon 送到裝置(purrdr.host#211)。旗標只代表這個主機服務版本會處理,不保證請求會來
     /// (Windows 與 `--no-daemon` 不會產生);沒收到請求不是錯誤。
     public static let codexApproval = "codex_approval"
+    /// 沒有 hook 的 Pane,主機讀畫面判讀後以同樣的請求形狀送來(purrdr.host#346、ADR-0037)。沒宣告的主機不會有這類請求,
+    /// app 也不退回自己讀畫面:只能到終端機回答,並提示更新主機服務。
+    public static let screenRequests = "screen_requests"
 }
 
 /// 權限請求的回答選擇。
@@ -32,9 +35,16 @@ public enum PermissionChoice: Sendable, Equatable {
 public struct PermissionAnswerReceipt: Sendable, Equatable {
     /// 帶理由拒絕時,理由有沒有送到 Agent(`permission.answer.result.message_delivered`;Codex 才會有)。`nil` 是主機沒說。
     public var reasonDelivered: Bool?
+    /// 畫面來源的請求:主機送鍵與確認的期限到了,沒有確認結果(`permission.answer.result.outcome` 是 `timed_out`)。
+    public var timedOut: Bool
 
-    public init(reasonDelivered: Bool? = nil) {
+    public init(reasonDelivered: Bool? = nil, timedOut: Bool = false) {
         self.reasonDelivered = reasonDelivered
+        self.timedOut = timedOut
+    }
+
+    public init(result: HostServiceProtocol.PermissionAnswerResult) {
+        self.init(reasonDelivered: result.messageDelivered, timedOut: result.outcome == .timedOut)
     }
 }
 
@@ -72,14 +82,6 @@ public enum AgentRequestResolution: Sendable, Equatable {
     case timedOut
     case gone
     case unconfirmed
-
-    /// 結束後要退回看畫面、送按鍵處理(已回答的不用)。
-    public var fallsBackToScreen: Bool {
-        switch self {
-        case .answered, .answeredOnTerminal, .answeredElsewhere, .deniedReasonNotDelivered: false
-        case .timedOut, .gone, .unconfirmed: true
-        }
-    }
 
     /// 結束後要不要留一張帶結果的卡在對話裡。已回答(自己答的或在主機上答的)沒有什麼要告訴使用者,直接收掉;
     /// 沒生效或沒送到的(別處先答且答案不同、理由沒送到、逾時、不再等、無法確認)要留著說明。
@@ -188,11 +190,6 @@ public struct AgentRequestBoard: Sendable, Equatable {
     /// 這個 Pane 最新、要顯示的一張卡(已回答而收掉的不算,但仍留在 `cards` 記住識別碼,晚到的事件不會讓它重新出現)。
     public func card(forPane paneID: String) -> AgentRequestCard? {
         cards.last { $0.request.paneId == paneID && $0.isVisible }
-    }
-
-    /// 卡片還在等時,畫面讀出的核准提示不重複顯示;結束後(逾時)讓畫面接手。
-    public func suppressesScreenPrompt(paneID: String) -> Bool {
-        card(forPane: paneID)?.isAwaiting == true
     }
 
     private mutating func open(_ request: HostServiceProtocol.AgentRequest) {

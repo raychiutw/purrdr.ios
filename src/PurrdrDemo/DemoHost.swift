@@ -343,6 +343,13 @@ public actor DemoHost: HostChannel {
         }
     }
 
+    /// 這個 pane 的「需要你」請求答掉了:放行(狀態回到完成、`agent.prompt` 不再被拒絕)。
+    func finishRequest(paneID: String) async {
+        let before = currentStatuses()
+        answers.finishRequest(paneID: paneID)
+        await notifyStatusChanges(from: before)
+    }
+
     /// 停下來，並像 herdr 一樣對訂閱送狀態事件(畫面靠事件更新快照)。
     private func finishStop(paneID: String) async {
         let before = currentStatuses()

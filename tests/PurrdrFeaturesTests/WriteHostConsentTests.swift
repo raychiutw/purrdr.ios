@@ -166,7 +166,7 @@ struct WriteHostConsentTests {
 
     @Test("聊天的卡片不自己掛同意 sheet(卡片會隨輪詢重建);同意只掛在 ConversationView 整頁")
     func cardsDoNotMountConsent() throws {
-        for name in ["NeedsYouCard.swift", "AgentRequestCardViews.swift", "ClaudeHooksSection.swift"] {
+        for name in ["QuestionCardViews.swift", "AgentRequestCardViews.swift", "ClaudeHooksSection.swift"] {
             let file = try SourceScan.file(name)
             for mount in Self.mountNames {
                 #expect(!file.contains(mount), "\(name) 不可掛同意 sheet(\(mount)):掛在輪詢重建的卡片上,sheet 會被收掉")

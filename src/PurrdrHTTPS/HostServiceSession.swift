@@ -622,6 +622,8 @@ extension HostServiceProtocol.ServerMessage {
              .requestAccepted,
              // 0.58.0 協定新增、app 還沒送出對應請求的回應(各自的票再接上)。
              .conversationToolOutputResult, .paneTerminalReplayChunk, .paneTerminalReplayEnd,
+             // 0.60.0 協定新增(agent.controls,Agent 控制由別張票接上)。
+             .agentControlsResult,
              .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,
              .deviceApprovalsSubscribeResult, .deviceApprovalAnswerResult,
              // 主機檔案管理(files.*)的回應:沒有串流。
@@ -756,6 +758,7 @@ extension HostServiceProtocol.ServerMessage {
         case .codexLauncherRemoveResult(let message): message.requestId
         case .authorizedKeyRestoreResult(let message): message.requestId
         case .conversationToolOutputResult(let message): message.requestId
+        case .agentControlsResult(let message): message.requestId
         case .paneTerminalReplayChunk(let message): message.requestId
         case .paneTerminalReplayEnd(let message): message.requestId
         case .shellOpenResult(let message): message.requestId

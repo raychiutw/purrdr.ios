@@ -31,19 +31,19 @@ struct ConversationPermissionModeTests {
 
     /// 開好聊天。預設的對話紀錄沒有任何權限模式紀錄(把 fixture 裡使用者訊息的欄位拿掉),讓畫面判斷單獨運作;
     /// 帶 `transcriptMode` 時在尾端加一筆權限模式紀錄。
-    static func opened(transcriptMode: String? = nil, links: ConversationModel.HostLinks = .init()) async throws -> ConversationAnswerTests.Setup {
-        let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, links: links)
+    static func opened(transcriptMode: String? = nil, links: ConversationModel.HostLinks = .init()) async throws -> ConversationSetup.Setup {
+        let setup = try ConversationSetup.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, links: links)
         let stripped = String(decoding: ConversationModelTests.fixture, as: UTF8.self)
             .replacingOccurrences(of: #""permissionMode":"bypassPermissions""#, with: #""note":"x""#)
         try setup.shell.write(Data(stripped.utf8), to: ConversationModelTests.transcriptPath)
         if let transcriptMode { try setup.shell.append(modeLine(transcriptMode), to: ConversationModelTests.transcriptPath) }
-        await setup.host.bridge.expect(bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
+        await setup.host.bridge.expect(bridge, reply: ConversationSetup.snapshot(status: "idle"))
         await setup.model.poll()
         return setup
     }
 
-    static func shiftTabCount(_ setup: ConversationAnswerTests.Setup) async -> Int {
-        await ConversationAnswerTests.keyRequests(setup).filter { $0 == ConversationAnswerTests.keys(["shift+tab"]) }.count
+    static func shiftTabCount(_ setup: ConversationSetup.Setup) async -> Int {
+        await ConversationSetup.keyRequests(setup).filter { $0 == ConversationSetup.keys(["shift+tab"]) }.count
     }
 
     @Test("讀畫面得到目前模式")
@@ -116,8 +116,8 @@ struct ConversationPermissionModeTests {
 
     @Test("只有 Claude Code 有權限模式")
     func onlyClaude() async throws {
-        let setup = try ConversationAnswerTests.setup()
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle", kind: "codex"))
+        let setup = try ConversationSetup.setup()
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "idle", kind: "codex"))
         await setup.model.poll()
 
         #expect(!setup.model.supportsPermissionMode)
@@ -160,8 +160,8 @@ struct ConversationPermissionModeTests {
     @Test("切換中離開聊天(取消):不再讀畫面、不當成失敗")
     func cancellationStopsSwitching() async throws {
         let sleeper = RecordingSleeper()
-        let setup = try ConversationAnswerTests.setup(sleeper: sleeper)
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
+        let setup = try ConversationSetup.setup(sleeper: sleeper)
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "idle"))
         await setup.model.poll()
         await setup.host.bridge.expect(Self.bridge, reply: Self.screen(.normal))
         await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
@@ -192,14 +192,14 @@ struct ConversationPermissionModeTests {
     @Test("電腦端改了模式:對話紀錄多一筆就同步,不需要讀畫面")
     func desktopChangeSyncsFromTranscript() async throws {
         let setup = try await Self.opened(transcriptMode: "plan")
-        let readsBefore = await ConversationAnswerTests.paneReads(setup)
+        let readsBefore = await ConversationSetup.paneReads(setup)
         try setup.shell.append(Self.modeLine("acceptEdits"), to: ConversationModelTests.transcriptPath)
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "idle"))
 
         await setup.model.poll()
 
         #expect(setup.model.permissionMode == .acceptEdits)
-        #expect(await ConversationAnswerTests.paneReads(setup) == readsBefore)
+        #expect(await ConversationSetup.paneReads(setup) == readsBefore)
     }
 
     @Test(
@@ -224,12 +224,12 @@ struct ConversationPermissionModeTests {
         await setup.model.setPermissionMode(.acceptEdits)
         #expect(setup.model.permissionMode == .acceptEdits, "紀錄還是 default,以畫面補上")
 
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "idle"))
         await setup.model.poll()
         #expect(setup.model.permissionMode == .acceptEdits, "紀錄沒變,仍用畫面")
 
         try setup.shell.append(Self.modeLine("plan"), to: ConversationModelTests.transcriptPath)
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "idle"))
         await setup.model.poll()
         #expect(setup.model.permissionMode == .plan, "電腦端又改了,以紀錄為準")
     }
@@ -242,10 +242,10 @@ struct ConversationPermissionModeTests {
         #expect(setup.model.permissionModeOptions == [.normal, .acceptEdits, .plan])
 
         try setup.shell.append(Self.modeLine("auto"), to: ConversationModelTests.transcriptPath)
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "idle"))
         await setup.model.poll()
         try setup.shell.append(Self.modeLine("plan"), to: ConversationModelTests.transcriptPath)
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "idle"))
         await setup.model.poll()
 
         #expect(setup.model.permissionMode == .plan)
@@ -296,8 +296,7 @@ struct ConversationPermissionModeTests {
     @Test("Agent 在等使用者:不送 Shift+Tab(避免變成核准)")
     func blockedSendsNoKeys() async throws {
         let setup = try await Self.opened()
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "blocked"))
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-bash"))
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "blocked"))
         await setup.model.poll()
         #expect(setup.model.permissionModeLock == .waitingForYou)
 

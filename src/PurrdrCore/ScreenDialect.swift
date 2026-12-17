@@ -1,33 +1,5 @@
 import Foundation
 
-/// ACP(Agent Client Protocol)的權限選項種類:畫面方言把各家的「是／總是／否」選項統一成這四種。
-public enum PermissionOptionKind: Sendable, Equatable, Hashable {
-    case allowOnce, allowAlways, rejectOnce, rejectAlways
-
-    public var isAllow: Bool { self == .allowOnce || self == .allowAlways }
-
-    /// 依選項文字分類(Claude、Codex、Antigravity 的權限提示共通的說法);不像權限選項(例如 AskUserQuestion 的答案)回 `nil`。
-    public static func classify(label: String) -> PermissionOptionKind? {
-        let text = label.lowercased()
-        let persistent = ["don't ask again", "don’t ask again", "always allow", "always deny", "allow all", "during this session", "this conversation"]
-            .contains { text.contains($0) }
-        let startsWithNo = text.hasPrefix("no") && !(text.dropFirst(2).first?.isLetter ?? false)
-        if startsWithNo || text.hasPrefix("deny") || text.hasPrefix("reject") {
-            return persistent ? .rejectAlways : .rejectOnce
-        }
-        if text.hasPrefix("yes") || text.hasPrefix("allow") || text.hasPrefix("approve") || text.hasPrefix("proceed") {
-            return persistent ? .allowAlways : .allowOnce
-        }
-        return nil
-    }
-}
-
-/// 一個權限選項(ACP `PermissionOption`):畫面上的選項加上統一的種類。
-public struct PermissionOption: Sendable, Equatable {
-    public let option: PromptOption
-    public let kind: PermissionOptionKind
-}
-
 /// session 設定選項的類別(ACP `SessionConfigOption` 的 category):模式、模型、effort(ACP 稱 thought level)。
 public enum SessionConfigCategory: Sendable, Equatable, Hashable {
     case mode, model, effort
@@ -48,17 +20,6 @@ extension SlashPanel {
         }
         guard !options.isEmpty else { return nil }
         return SessionConfigOption(category: .model, values: options.map(\.label), currentIndex: options.firstIndex(where: \.isCurrent))
-    }
-}
-
-extension BlockedPrompt {
-    /// 權限提示的選項(ACP 權限選項):同時有同意與拒絕的選項才算權限提示,否則空陣列(例如問答)。
-    public var permissionOptions: [PermissionOption] {
-        let classified = options.compactMap { option in
-            PermissionOptionKind.classify(label: option.label).map { PermissionOption(option: option, kind: $0) }
-        }
-        guard classified.contains(where: { $0.kind.isAllow }), classified.contains(where: { !$0.kind.isAllow }) else { return [] }
-        return classified
     }
 }
 
@@ -103,8 +64,6 @@ public struct ScreenDialect: Sendable, Equatable {
     public let statusLine: StatusLineStyle?
     /// slash 指令開出的面板格式;`nil` 表示不解析面板。
     public let panel: PanelStyle?
-    /// 認得 `@` 檔案選擇器(Codex):只能關閉。
-    public let detectsFilePicker: Bool
     /// 畫面有權限模式標示、Shift+Tab 輪替(Claude Code、Antigravity)。
     public let hasPermissionModes: Bool
     /// 這個 Agent 的 Shift+Tab 輪替順序(Antigravity,#447);`nil` 表示用 Claude Code 的輪替(`AgentPermissionMode.next`)。
@@ -158,7 +117,7 @@ public struct ScreenDialect: Sendable, Equatable {
     /// 測試以 package 建出沒驗證過的方言,驗證開關才有守門的對象。
     package init(
         name: String, verification: Verification, panelVerification: Verification? = nil, statusLine: StatusLineStyle? = nil,
-        panel: PanelStyle? = nil, detectsFilePicker: Bool = false, hasPermissionModes: Bool = false,
+        panel: PanelStyle? = nil, hasPermissionModes: Bool = false,
         permissionModeCycle: [AgentPermissionMode]? = nil, switchesPermissionModeOnlyWhenIdle: Bool = false,
         choosesModel: Bool = false, showsModelName: Bool = false,
         showsApprovalPolicy: Bool = false, readsPromptSuggestions: Bool = false, transcriptStartsAfterFirstMessage: Bool = false
@@ -170,7 +129,6 @@ public struct ScreenDialect: Sendable, Equatable {
         self.switchesPermissionModeOnlyWhenIdle = switchesPermissionModeOnlyWhenIdle
         self.statusLine = statusLine
         self.panel = panel
-        self.detectsFilePicker = detectsFilePicker
         self.hasPermissionModes = hasPermissionModes
         self.choosesModel = choosesModel
         self.showsModelName = showsModelName
@@ -186,7 +144,7 @@ extension ScreenDialect {
         hasPermissionModes: true, choosesModel: true, showsModelName: true, readsPromptSuggestions: true
     )
     static let codex = ScreenDialect(
-        name: "codex", verification: .verified(agentVersion: "Codex 0.157–0.163"), panel: .codex, detectsFilePicker: true,
+        name: "codex", verification: .verified(agentVersion: "Codex 0.157–0.163"), panel: .codex,
         showsModelName: true, showsApprovalPolicy: true, transcriptStartsAfterFirstMessage: true
     )
     /// Antigravity 1.5.14(#446、#447):讀狀態列(模式、模型、effort),以 Shift+Tab 切換權限模式(輪替順序 auto → plan →
@@ -295,5 +253,14 @@ extension ScreenDialect {
         guard hasPermissionModes else { return nil }
         if statusLine != nil { return readStatusLine(in: screen)?.mode }
         return PermissionModeScreen.parse(screen)
+    }
+}
+
+extension String {
+    /// 去掉行尾空白(畫面解析共用)。
+    func trimmingTrailingWhitespace() -> String {
+        var result = self
+        while let last = result.last, last == " " { result.removeLast() }
+        return result
     }
 }

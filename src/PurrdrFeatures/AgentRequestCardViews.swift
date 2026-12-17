@@ -24,7 +24,7 @@ struct AgentRequestCardFrame<Content: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .floatingGlass(in: RoundedRectangle(cornerRadius: NeedsYouCard.cornerRadius))
+        .floatingGlass(in: RoundedRectangle(cornerRadius: RequestCardMetrics.cornerRadius))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
@@ -52,11 +52,11 @@ struct AgentRequestActionRow: View {
             .foregroundStyle(Color.primary)
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
-            .frame(maxWidth: .infinity, minHeight: NeedsYouCard.optionHeight, alignment: .leading)
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+            .frame(maxWidth: .infinity, minHeight: RequestCardMetrics.optionHeight, alignment: .leading)
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
             .contentShape(.rect)
         }
-        .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+        .buttonStyle(.pressableRow(cornerRadius: RequestCardMetrics.optionCornerRadius))
         .disabled(isDisabled)
         .accessibilityValue(isSending ? Text("Sending") : Text(verbatim: ""))
         .accessibilityIdentifier(identifier)
@@ -144,11 +144,11 @@ struct PermissionApprovalCard: View {
             // 唯讀的說明只在頂部橫幅(同一資訊只出現一處);沒有答的動作。
             EmptyView()
         case .canAnswer:
-            VStack(spacing: NeedsYouCard.optionSpacing) {
+            VStack(spacing: RequestCardMetrics.optionSpacing) {
                 if isTerminalOnly {
                     AgentRequestNote(text: String(localized: "Answer this in the terminal."), identifier: "approval.terminalOnly")
                     if let conversation {
-                        TerminalAnswerIntegrationOffer(model: conversation, requiresQuestionShape: false)
+                        TerminalAnswerIntegrationOffer(model: conversation)
                         ClaudeHookOffer(conversation: conversation)
                     }
                 }
@@ -170,7 +170,7 @@ struct PermissionApprovalCard: View {
                 if let failureNotice {
                     AgentRequestNote(text: failureNotice, identifier: "approval.failure")
                 }
-                ForEach(permission.options, id: \.index) { option in
+                ForEach(permission.extraOptions(source: card.request.source), id: \.index) { option in
                     row(ApprovalText.optionTitle(option), choice: .option(option.index), identifier: "approval.option.\(option.index)")
                 }
             }
@@ -186,7 +186,7 @@ struct PermissionApprovalCard: View {
                     .lineLimit(2...5)
                     .inputFieldTint()
                     .padding(10)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
                     .accessibilityIdentifier("approval.reason.field")
                 if let reasonNotice {
                     AgentRequestNote(text: reasonNotice, identifier: "approval.reason.notice")
@@ -235,7 +235,7 @@ struct PermissionApprovalCard: View {
                 reasonNotice = String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
             case .failed:
                 failureNotice = String(localized: "Couldn’t send your answer. Try again.")
-            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly:
+            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly, .timedOut:
                 break
             }
         }
@@ -251,7 +251,7 @@ package enum ApprovalResolutionText {
         case .answered, .answeredOnTerminal: nil
         case .deniedReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent.")
         case .answeredElsewhere: String(localized: "Already answered on the host.")
-        case .timedOut: String(localized: "Timed out. Answer on the screen below instead.")
+        case .timedOut: String(localized: "Timed out. Check the terminal to see what happened.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         case .unconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")
         }

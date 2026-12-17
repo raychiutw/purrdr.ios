@@ -18,9 +18,9 @@ struct ConversationModelCatalogTests {
     static let fromHost = ResolvedModelCatalog(
         catalog: ModelCatalogParser.parse(Fixtures.modelCatalog("host-cache-cc.json")) ?? .builtIn, source: .hostCache)
 
-    static func panelOpen(provider: (any ModelCatalogProviding)?) async throws -> ConversationAnswerTests.Setup {
-        let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, modelCatalog: provider)
-        await setup.host.bridge.expect(ConversationModelChoiceTests.bridge, reply: ConversationAnswerTests.snapshot(status: "idle", kind: "claude"))
+    static func panelOpen(provider: (any ModelCatalogProviding)?) async throws -> ConversationSetup.Setup {
+        let setup = try ConversationSetup.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, modelCatalog: provider)
+        await setup.host.bridge.expect(ConversationModelChoiceTests.bridge, reply: ConversationSetup.snapshot(status: "idle", kind: "claude"))
         await setup.model.poll()
         await ConversationSlashPanelTests.expectSlashSend(setup)
         await setup.model.beginChoosingModel()

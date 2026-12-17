@@ -46,7 +46,6 @@ struct AgentRequestBoardTests {
 
         #expect(board.card(forPane: "w1:p6") == nil)
         #expect(board.cards.count == 1)
-        #expect(!board.suppressesScreenPrompt(paneID: "w1:p6"))
     }
 
     @Test("沒生效或沒送到的結果:卡片留著說明", arguments: [
@@ -105,7 +104,7 @@ struct AgentRequestBoardTests {
         #expect(board.card(forPane: "w1:p6")?.resolution == expected)
     }
 
-    @Test("逾時、Agent 不再等、無法確認:退回看畫面;已回答的不退回", arguments: [
+    @Test("逾時、Agent 不再等、無法確認:留下說明的卡;已回答的收掉", arguments: [
         (HostServiceProtocol.AgentRequestOutcome.timedOut, true),
         (.gone, true),
         (.unconfirmed, true),
@@ -113,25 +112,13 @@ struct AgentRequestBoardTests {
         (.answered, false),
         (.answeredOnTerminal, false),
     ])
-    func fallbackToScreen(outcome: HostServiceProtocol.AgentRequestOutcome, expected: Bool) {
+    func keepsAnExplanationOnlyWhenTheAnswerMayNotHaveTakenEffect(outcome: HostServiceProtocol.AgentRequestOutcome, expected: Bool) {
         var board = AgentRequestBoard()
         board.apply(.opened(Self.permission("a")))
 
         board.apply(.closed(id: "a", outcome: outcome))
 
-        #expect(board.cards.first { $0.id == "a" }?.resolution?.fallsBackToScreen == expected)
-    }
-
-    @Test("卡片還在等時蓋掉畫面讀出的核准提示;結束後(逾時)讓畫面接手")
-    func screenPromptSuppressedOnlyWhileAwaiting() {
-        var board = AgentRequestBoard()
-        board.apply(.opened(Self.permission("a")))
-        #expect(board.suppressesScreenPrompt(paneID: "w1:p6"))
-        #expect(!board.suppressesScreenPrompt(paneID: "w1:p7"))
-
-        board.apply(.closed(id: "a", outcome: .timedOut))
-
-        #expect(!board.suppressesScreenPrompt(paneID: "w1:p6"))
+        #expect(board.cards.first { $0.id == "a" }?.resolution?.showsResult == expected)
     }
 
     @Test("不認得的請求結束通知忽略")

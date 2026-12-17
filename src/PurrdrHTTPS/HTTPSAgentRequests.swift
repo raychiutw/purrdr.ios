@@ -78,7 +78,7 @@ extension HTTPSHostConnection: AgentRequestHosting {
         }
         switch reply {
         case .permissionAnswerResult(let result):
-            return PermissionAnswerReceipt(reasonDelivered: result.messageDelivered)
+            return PermissionAnswerReceipt(result: result)
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
             if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }
