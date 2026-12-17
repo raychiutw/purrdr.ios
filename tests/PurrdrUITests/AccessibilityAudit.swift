@@ -98,14 +98,6 @@ final class AccessibilityAuditContext {
 
     lazy var window: CGRect = app.windows.firstMatch.frame
 
-    /// 卡片裡的內層捲動區(slash 面板的選項清單，最高 240pt):裡面的列與它們的文字。捲出這一區的列被裁掉，
-    /// 無障礙樹仍回報它們疊在下方動作鈕上的位置(#251:AX5 的「Fastest for short answers」量到的是「Cancel」那一塊)。
-    lazy var innerScrollRegions: [(frame: CGRect, contents: [CGRect])] = ["panel.card"].compactMap { identifier in
-        let region = app.descendants(matching: .any)[identifier].firstMatch
-        guard region.exists else { return nil }
-        return (region.frame, region.descendants(matching: .any).allElementsBoundByIndex.map(\.frame))
-    }
-
     /// 半透明填色的內容卡片(需要你、subagent、workflow)。
     lazy var cards: [CGRect] = ["approval.card", "conversation.subagent", "conversation.workflow"].flatMap { identifier in
         app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex.map(\.frame)
@@ -138,10 +130,6 @@ final class AccessibilityAuditContext {
         let tops = navigationBars.map { CGRect(x: $0.minX, y: window.minY, width: $0.width, height: $0.maxY + 24 - window.minY) }
         if (tops + bottomBars).contains(where: { $0.contains(middle) }) { return true }
         if let slashMenu, slashMenu.intersects(frame), !slashMenu.contains(frame) || !slashMenuContents.contains(frame) { return true }
-        // 內層捲動區裡、捲出那一區被裁掉的列(以 frame 對到該區的子元素)。
-        if innerScrollRegions.contains(where: { region in
-            region.contents.contains(frame) && !region.frame.insetBy(dx: -1, dy: -1).contains(frame)
-        }) { return true }
         return false
     }
 

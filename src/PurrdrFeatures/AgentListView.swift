@@ -482,6 +482,12 @@ struct ConversationScreen: View {
             .sheet(isPresented: $isChoosingModel) {
                 ModelSheet(model: model)
             }
+            // 輸入 `/model`、`/effort`:開同一份模型 sheet(#1413)。
+            .onChange(of: model.showsModelSheet) { _, shown in
+                guard shown else { return }
+                model.showsModelSheet = false
+                isChoosingModel = true
+            }
             // 工作中膠囊的子 Agent 數被點了:開背景子 Agent sheet。
             .onChange(of: model.showsBackgroundAgentsSheet) { _, shown in
                 guard shown else { return }

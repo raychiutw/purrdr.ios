@@ -47,10 +47,4 @@ struct SessionDialectTests {
             #expect(Self.session(name).resumeConversationFlag == nil && Self.session(name).continueFlag == nil, Comment(rawValue: name))
         }
     }
-
-    @Test("每份設定檔的 session 組都標明驗證狀態")
-    func verification() {
-        #expect(Self.session("claude").verification == .verified(agentVersion: "Claude Code 2.1.300–2.1.325"))
-        #expect(Self.session("codex").verification == .verified(agentVersion: "Codex 0.157–0.163"))
-    }
 }

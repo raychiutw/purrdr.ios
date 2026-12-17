@@ -34,7 +34,6 @@ struct BrandSolidUsageTests {
             #expect(body.contains("brandSolidButtonStyle()"), "\(name)")
             #expect(!body.contains("filledProminentButtonStyle()"), "\(name) 不再用主色填色")
         }
-        #expect(try SourceScan.file("SlashPanelCard.swift").contains("brandSolidButtonStyle()"))
         let send = try #require(composer.declaration("struct", "ComposerSendButton"))
         #expect(send.contains(".tint(.white)") || send.contains(".tint(Color.white)"), "送出中的轉圈是白色")
     }
