@@ -1315,11 +1315,18 @@ actor DemoHostServiceSession: WebSocketSession {
             return try? JSONDecoder().decode([T].self, from: data)
         }
         let agents = (snapshot["agents"] as? [[String: Any]] ?? []).map { entry in
-            HostServiceProtocol.Agent(
+            // Demo 扮演主機:示範聊天都有使用者取的名字(Codex 的終端機標題是「名稱 | 資料夾」,取名稱)。
+            var userTitle = (entry["terminal_title_stripped"] as? String)?.trimmingCharacters(in: .whitespaces)
+            if (entry["agent"] as? String).map(AgentID.init(herdrName:)) == .codex, let range = userTitle?.range(of: " | ", options: .backwards) {
+                userTitle = userTitle.map { String($0[..<range.lowerBound]) }
+            }
+            let hasTitle = userTitle?.isEmpty == false
+            return HostServiceProtocol.Agent(
                 paneId: entry["pane_id"] as? String ?? "", workspaceId: entry["workspace_id"] as? String ?? "",
                 tabId: entry["tab_id"] as? String ?? "", agent: entry["agent"] as? String,
                 status: HostServiceProtocol.AgentStatus(rawValue: entry["agent_status"] as? String ?? "") ?? .unknown,
-                title: entry["terminal_title_stripped"] as? String, cwd: entry["cwd"] as? String,
+                title: entry["terminal_title_stripped"] as? String, titleIsDefault: !hasTitle, sessionTitle: hasTitle ? userTitle : nil,
+                cwd: entry["cwd"] as? String,
                 session: (entry["agent_session"] as? [String: Any]).flatMap(session(from:)))
         }
         return HostServiceProtocol.AgentsListResult(

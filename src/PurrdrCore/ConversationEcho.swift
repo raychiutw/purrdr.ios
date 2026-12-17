@@ -68,7 +68,7 @@ public enum EchoMatching {
         var remaining = echoes
         var matched: [(echoID: String, bubbleID: String)] = []
         for bubble in bubbles where !consumed.contains(bubble.id) {
-            let bubbleKey = key(bubble.text)
+            let bubbleKey = key(UploadedImages.prompt(text: bubble.text, paths: bubble.filePaths))
             guard let index = remaining.firstIndex(where: {
                 !$0.knownUserIDs.contains(bubble.id) && $0.imageCount == bubble.imageCount && key(UploadedImages.prompt(text: $0.text, paths: $0.filePaths)) == bubbleKey
             }) else { continue }

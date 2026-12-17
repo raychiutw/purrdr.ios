@@ -105,7 +105,7 @@ extension ReportedAgentControls {
         options: [String] = ["normal", "acceptEdits", "plan"]
     ) -> ReportedAgentControls {
         ReportedAgentControls(
-            model: .value(model), effort: .value(effort),
+            model: .value(model, display: model.map(HostSideDisplayFields.displayName(ofModel:))), effort: .value(effort),
             permissionMode: .value(mode), permissionModeOptions: options,
             effortOptions: ["low", "medium", "high", "xhigh", "max"], effortOptionsSource: "default")
     }

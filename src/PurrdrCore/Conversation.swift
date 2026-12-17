@@ -43,13 +43,13 @@ public struct UserBubble: Sendable, Equatable {
     public var imageCount: Int
     /// 主機上的圖片路徑(Purrdr 上傳的圖片;畫面依檔名找手機上的副本)。
     public var imagePaths: [String]
+    /// 使用者在聊天附加的非圖片檔案(主機上傳清單的 `file` 項目，#429):畫面以縮小的檔案卡片顯示。
+    public var filePaths: [String]
+    /// 畫面顯示的文字(主機已拿掉標記與路徑行,就是使用者打的字)。
+    public var displayText: String { text }
 
-    /// 使用者在聊天附加的非圖片檔案(主機上傳資料夾的路徑，#429):畫面以縮小的檔案卡片顯示。
-    public var filePaths: [String] { UploadedImages.filePaths(in: text) }
-    /// 畫面顯示的文字:拿掉檔案路徑行(`text` 原樣保留，回音配對用)。
-    public var displayText: String { UploadedImages.removingFilePaths(from: text) }
-
-    public init(id: String, text: String, date: Date?, imageCount: Int, imagePaths: [String] = []) {
+    public init(id: String, text: String, date: Date?, imageCount: Int, imagePaths: [String] = [], filePaths: [String] = []) {
+        self.filePaths = filePaths
         self.id = id
         self.text = text
         self.date = date
@@ -252,7 +252,7 @@ public enum Conversation {
                 }
             }
             // 使用者訊息的圖片路徑不進預覽(F6.6)。
-            let candidate = message.role == .user ? UploadedImages.extract(from: texts.joined(separator: "\n")).text : texts.last
+            let candidate = message.role == .user ? message.userContent(texts: texts, images: 0).text : texts.last
             guard let text = candidate else { continue }
             let plain = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "__", with: "")
                 .replacingOccurrences(of: "`", with: "")
@@ -280,12 +280,6 @@ public enum Conversation {
         case "agent", "task": .agent
         default: .other
         }
-    }
-
-    /// MCP 工具 `mcp__X__Y` 顯示為「X Y」。
-    static func displayName(ofTool name: String) -> String {
-        guard name.hasPrefix("mcp__") else { return name }
-        return name.dropFirst(5).split(separator: "__").joined(separator: " ")
     }
 
     /// 建構器的項目:記錄自上次 `resetTouched()` 以來被改動(原地更新或附加)的最小位置,
@@ -380,8 +374,8 @@ public enum Conversation {
                     items.append(.agentText(AgentText(id: partID, markdown: text, date: message.date)))
                 case .thinking(let text):
                     append(ToolStep(id: partID, kind: .thinking(text)))
-                case .toolCall(let callID, let name, let input, let path):
-                    let call = ToolCallStep(name: Conversation.displayName(ofTool: name), category: Conversation.category(ofTool: name),
+                case .toolCall(let callID, let name, let input, let path, let displayName):
+                    let call = ToolCallStep(name: displayName ?? name, category: Conversation.category(ofTool: name),
                                             input: input, path: path, result: nil, isError: false)
                     let location = append(ToolStep(id: partID, kind: .call(call)))
                     if let callID { callsByID[callID] = location } else { callsWithoutID.append(location) }
@@ -446,12 +440,12 @@ public enum Conversation {
                     items.append(.agentFile(AgentFileCard(id: partID, file: file, date: message.date)))
                 }
             }
-            let (text, paths) = UploadedImages.extract(from: userTexts.joined(separator: "\n"))
-            // Claude 同一張圖有圖片區塊也有來源註記：取兩者較大者，不重複計算。
-            let imageCount = max(images, paths.count)
-            if !text.isEmpty || imageCount > 0 {
+            let content = message.userContent(texts: userTexts, images: images)
+            if !content.text.isEmpty || content.imageCount > 0 || !content.filePaths.isEmpty {
                 close()
-                items.append(.user(UserBubble(id: message.id, text: text, date: message.date, imageCount: imageCount, imagePaths: paths)))
+                items.append(.user(UserBubble(
+                    id: message.id, text: content.text, date: message.date, imageCount: content.imageCount,
+                    imagePaths: content.imagePaths, filePaths: content.filePaths)))
             }
         }
 
@@ -531,7 +525,7 @@ public enum Conversation {
             switch call.kind {
             case .subagent:
                 items.append(.subagent(SubagentCard(
-                    id: id, callID: call.callID, title: call.title ?? "Agent", agentType: call.agentType, model: call.model,
+                    id: id, callID: call.callID, title: call.title ?? "Agent", agentType: call.agentType, model: call.model, modelDisplay: call.modelDisplay,
                     isBackground: call.isBackground, startedAt: date
                 )))
             case .workflow:

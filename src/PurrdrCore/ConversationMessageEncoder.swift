@@ -8,6 +8,7 @@ public enum ConversationMessageEncoder {
             "id": message.id, "role": message.role.rawValue, "isSidechain": message.isSidechain,
             "parts": message.parts.map(part(_:)),
         ]
+        if let uploads = message.uploads { object["uploads"] = uploads.wireObject }
         if let date = message.date { object["date"] = ConversationTimestamp.string(from: date) }
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)
@@ -21,8 +22,9 @@ public enum ConversationMessageEncoder {
             return ["type": "thinking", "text": text]
         case .note(let text):
             return ["type": "note", "text": text]
-        case .toolCall(let id, let name, let input, let path):
+        case .toolCall(let id, let name, let input, let path, let displayName):
             var object: [String: Any] = ["type": "toolCall", "name": name, "input": input]
+            object["displayName"] = displayName
             object["id"] = id
             object["path"] = path
             return object
@@ -54,6 +56,7 @@ public enum ConversationMessageEncoder {
             object["detail"] = call.detail
             object["agentType"] = call.agentType
             object["model"] = call.model
+            object["modelDisplay"] = call.modelDisplay
             return object
         case .taskNotification(let notification):
             var object: [String: Any] = ["type": "taskNotification", "status": notification.status]

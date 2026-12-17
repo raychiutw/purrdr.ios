@@ -31,9 +31,9 @@ package enum DelegationText {
         count == 1 ? String(localized: "1 tool call") : String(localized: "\(count) tool calls")
     }
 
-    /// 「subagent_type · 模型」;完整的 Claude 模型 id 顯示成「Sonnet 5.5」這類名稱。
+    /// 「subagent_type · 模型」;模型顯示名稱由主機排好(`modelDisplay`),沒有就顯示原值。
     package static func subtitle(of card: SubagentCard) -> String? {
-        let model = card.model.map { $0.hasPrefix("claude-") ? TranscriptMetadata.displayName(ofModel: $0) : $0 }
+        let model = card.modelDisplay.flatMap { $0.isEmpty ? nil : $0 } ?? card.model
         let parts = [card.agentType, model].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

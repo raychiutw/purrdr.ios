@@ -15,14 +15,6 @@ struct WindowsHostPathTests {
             == #"C:\Users\demo\.claude\projects\C--work\abc"#)
     }
 
-    @Test("prompt 裡的 Windows 上傳路徑(使用者名稱可以有空白)認成圖片")
-    func uploadedImageInPrompt() {
-        let path = #"C:\Users\Demo User\.purrdr\uploads\m3x-abc.jpg"#
-        let extracted = UploadedImages.extract(from: "看這張\n\n" + path)
-        #expect(extracted.text == "看這張")
-        #expect(extracted.paths == [path])
-    }
-
     @Test("路徑最後一段(資料夾名稱、workspace 名稱):Windows 路徑以 \\ 分段")
     func lastComponent() {
         #expect(HostPathSyntax.lastComponent(#"C:\Users\demo\weather-app"#) == "weather-app")
