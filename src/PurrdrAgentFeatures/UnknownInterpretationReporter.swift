@@ -17,6 +17,10 @@ package final class UnknownInterpretationReporter {
         record(UnknownInterpretation.kinds(in: controls), agent: agent, to: events)
     }
 
+    package func note(_ permission: HostServiceProtocol.PermissionContent, agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(in: permission), agent: agent, to: events)
+    }
+
     package func note(_ state: ReportedScreenState, agent: String?, to events: DiagnosticEvents?) {
         record(UnknownInterpretation.kinds(in: state), agent: agent, to: events)
     }

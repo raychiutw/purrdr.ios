@@ -82,7 +82,7 @@ public struct AgentControls: Sendable, Equatable {
     /// 目前模型的顯示名稱;主機還沒回報或讀不出是 `nil`。
     public var modelName: String? {
         guard let model = reported?.model, let value = model.knownValue else { return nil }
-        return model.display.flatMap { $0.isEmpty ? nil : $0 } ?? TranscriptMetadata.displayName(ofModel: value)
+        return model.display.flatMap { $0.isEmpty ? nil : $0 } ?? value
     }
 
     /// 目前模型的原值(對模型目錄用)。

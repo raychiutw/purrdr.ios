@@ -115,13 +115,13 @@ extension HostSideClaudeTranscript {
             switch part {
             case .delegation(let call):
                 if let id = call.callID { tools[id] = call.kind == .workflow ? .workflow : .subagent }
-            case .toolCall(let id?, let name, _, _) where name == "SendMessage":
+            case .toolCall(let id?, let name, _, _, _) where name == "SendMessage":
                 tools[id] = .sendMessage
             default:
                 break
             }
         }
-        return messages.map { message in
+        return HostSideDisplayFields.apply(to: messages).map { message in
             var message = message
             message.parts = message.parts.map { part in
                 guard case .toolResult(let callID?, let text, let isError, let source, let question, _) = part,

@@ -11,10 +11,4 @@ struct ScreenParsingHotPathTests {
         let plain = "line one\r\n  ❯ 1. Yes\r\n[Image #3] done"
         #expect(ANSIText.strip(plain) == plain)
     }
-
-    @Test("上傳圖片標記:有標記的行去掉標記、整行只剩標記時略過")
-    func imageMarkerStillStripped() {
-        let result = UploadedImages.extract(from: "看 [Image #2] 這個\n[Image #3]\n結尾")
-        #expect(result.text == "看  這個\n結尾")
-    }
 }

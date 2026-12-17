@@ -542,7 +542,8 @@ public actor DemoHost: HostChannel {
         }
         let mode = answers.permissionModes[paneID] ?? .normal
         return Self.controls(
-            requestID, agent: "claude", model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", source: "transcript"),
+            requestID, agent: "claude",
+            model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", display: answers.switchedModels[paneID] == nil ? "Opus 5.5" : nil, source: "transcript"),
             effort: .known(answers.switchedEfforts[paneID] ?? "medium", source: "transcript"),
             mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"])
     }

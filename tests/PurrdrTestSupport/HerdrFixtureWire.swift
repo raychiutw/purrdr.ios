@@ -811,14 +811,17 @@ private struct WireAgent: Decodable {
     }
 
     func agent(workspaceLabel: String?) -> Agent {
-        Agent(
+        // 扮演主機:預設標題判斷在主機(`title_is_default`、`session_title`),app 只讀。
+        let reading = HostSideDisplayFields.sessionTitle(agent: agent, herdrTitle: title.nonEmpty, terminalTitle: terminalTitleStripped.nonEmpty)
+        return Agent(
             paneID: paneID,
             workspaceID: workspaceID,
             kind: agent ?? "",
             status: agentStatus.flatMap(AgentStatus.init(rawValue:)) ?? .unknown,
             name: name.nonEmpty,
             terminalTitle: terminalTitleStripped.nonEmpty,
-            sessionTitle: title.nonEmpty,
+            titleIsDefault: reading.isDefault,
+            userTitle: reading.title,
             inputPending: inputPending ?? false,
             workspaceLabel: workspaceLabel.nonEmpty,
             cwd: cwd.nonEmpty,

@@ -2069,6 +2069,9 @@ public final class ConversationModel {
     /// 本機回音的去留(`AnswerEcho` 的錨點規則,在 `AgentRequestsModel`)。
     private func refreshAnsweredCard() {
         agentRequests?.refreshAnswerEcho(forPane: paneID, entries: entries)
+        if let permission = approvalCard?.request.permission {
+            unknownInterpretations.note(permission, agent: agentKind, to: diagnosticEvents)
+        }
     }
 
     // MARK: - Slash 點選與面板(#45)
