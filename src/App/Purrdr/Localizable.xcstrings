@@ -3371,17 +3371,6 @@
         }
       }
     },
-    "Answer this option in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個選項請在終端機回答。"
-          }
-        }
-      }
-    },
     "Answered" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4383,17 +4372,6 @@
         }
       }
     },
-    "Changing this agent’s model from Purrdr isn’t verified yet. Change it in its terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Agent 的模型還沒驗證過能從 Purrdr 更換,請到它的終端機更換。"
-          }
-        }
-      }
-    },
     "Chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4801,17 +4779,6 @@
         }
       }
     },
-    "Close File Picker" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉檔案選擇器"
-          }
-        }
-      }
-    },
     "Close Tab" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5006,17 +4973,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codex 沒有及時回應。"
-          }
-        }
-      }
-    },
-    "Codex has its file picker open. Close it here, or choose a file in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codex 開著檔案選擇器。可以在這裡關閉，或在終端機選擇檔案。"
           }
         }
       }
@@ -6033,28 +5989,6 @@
         }
       }
     },
-    "Couldn’t open the effort settings. Go back and try again, or check the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法開啟投入程度。請返回再試一次,或到終端機查看。"
-          }
-        }
-      }
-    },
-    "Couldn’t open the model list. Try again, or check the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法開啟模型清單。請再試一次，或到終端機查看。"
-          }
-        }
-      }
-    },
     "Couldn’t open the terminal on this host. %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6231,17 +6165,6 @@
         }
       }
     },
-    "Couldn’t read the current mode from the screen. Try again, or check the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "讀不到畫面上目前的模式。請再試一次，或到終端機確認。"
-          }
-        }
-      }
-    },
     "Couldn’t read this device’s ID. Unlock this device and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6385,17 +6308,6 @@
         }
       }
     },
-    "Couldn’t send the answer to the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法把回答送到主機。"
-          }
-        }
-      }
-    },
     "Couldn’t send the keys to the host. Check the panel in the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6403,17 +6315,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法把按鍵送到主機。請到終端機查看面板。"
-          }
-        }
-      }
-    },
-    "Couldn’t send the keys to the host. Try again, or check the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按鍵沒有送到主機。請再試一次，或到終端機確認。"
           }
         }
       }
@@ -8395,17 +8296,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "高"
-          }
-        }
-      }
-    },
-    "Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "較高的投入程度回應更詳盡,但更久、也更快用掉使用量。改了會成為新 session 的預設。"
           }
         }
       }
@@ -10417,17 +10307,6 @@
         }
       }
     },
-    "Needs You: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要你：%@"
-          }
-        }
-      }
-    },
     "Needs host service %@ or later" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12243,17 +12122,6 @@
         }
       }
     },
-    "Options above 9 can’t be entered from here. Answer them in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "9 以後的選項無法從這裡輸入，請在終端機回答。"
-          }
-        }
-      }
-    },
     "Or open Settings > Hosts, pick this host, and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13929,28 +13797,6 @@
         }
       }
     },
-    "Reading the effort settings…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在讀取投入程度…"
-          }
-        }
-      }
-    },
-    "Reading the model list…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在讀取模型清單…"
-          }
-        }
-      }
-    },
     "Received" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15476,17 +15322,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示全部"
-          }
-        }
-      }
-    },
-    "Show All %lld Lines" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示全部 %lld 行"
           }
         }
       }
@@ -17385,17 +17220,6 @@
         }
       }
     },
-    "The agent is waiting for you." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent 正在等你。"
-          }
-        }
-      }
-    },
     "The agent is waiting for your answer, so this message wasn’t sent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17447,17 +17271,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 正在工作，回覆會顯示在這裡。"
-          }
-        }
-      }
-    },
-    "The agent is working. Wait until it’s done to change the mode." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent 正在工作。等它做完,再切換模式。"
           }
         }
       }
@@ -17524,17 +17337,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 不會再詢問，就會直接修改檔案、執行指令。只在你信任的資料夾使用。"
-          }
-        }
-      }
-    },
-    "The answer may not have arrived. Check the agent, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回答可能沒有送達。請查看 Agent 後再試一次。"
           }
         }
       }
@@ -18122,17 +17924,6 @@
         }
       }
     },
-    "The question changed on the host, so the answer wasn’t sent. Check it, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機上的題目已變更，回答沒有送出。請確認題目後再試一次。"
-          }
-        }
-      }
-    },
     "The sample conversations go away, and you’re back to the start." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18162,17 +17953,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入沒有成功，請再試一次。"
-          }
-        }
-      }
-    },
-    "The start of this prompt is off screen. Check the terminal for the details." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個提示的開頭超出畫面，詳細內容請查看終端機。"
           }
         }
       }
@@ -19222,17 +19002,6 @@
         }
       }
     },
-    "This host can’t change the model." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機無法更換模型。"
-          }
-        }
-      }
-    },
     "This host can’t find Claude Code. Install Claude Code there first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19905,17 +19674,6 @@
         }
       }
     },
-    "This pane is running a different chat now, so the mode wasn’t changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Pane 已換成別的對話，所以沒有切換模式。"
-          }
-        }
-      }
-    },
     "This pane is running a different chat now. Your message wasn’t sent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20180,28 +19938,6 @@
         }
       }
     },
-    "Timed out. Answer in the terminal instead." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已逾時，請改到終端機回答。"
-          }
-        }
-      }
-    },
-    "Timed out. Answer on the screen below instead." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已逾時，請改用下方的畫面回答。"
-          }
-        }
-      }
-    },
     "To" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20451,17 +20187,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "流量"
-          }
-        }
-      }
-    },
-    "Tried %lld times, but the screen doesn’t show %@ mode. Try again, or check the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "試了 %lld 次,畫面上沒有看到「%@」模式。請再試一次,或到終端機確認。"
           }
         }
       }
@@ -20891,17 +20616,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入密碼"
-          }
-        }
-      }
-    },
-    "Ultracode" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultracode"
           }
         }
       }
@@ -25495,6 +25209,226 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機沒有回報這個模型可選的投入程度。"
+          }
+        }
+      }
+    },
+    "This agent is waiting for you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 正在等你。"
+          }
+        }
+      }
+    },
+    "Timed out. Check the terminal to see what happened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時。請到終端機確認結果。"
+          }
+        }
+      }
+    },
+    "Answer it in the terminal, or update the host service to answer here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到終端機回答，或更新主機服務後就能在這裡回答。"
+          }
+        }
+      }
+    },
+    "The screen changed. Look at the latest options." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫面已經變了，請看最新的選項。"
+          }
+        }
+      }
+    },
+    "Couldn’t reach the host. Try again, or check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上主機。請再試一次，或到終端機確認。"
+          }
+        }
+      }
+    },
+    "Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes only apply to this chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "投入程度越高，回答越完整，但會花比較久，也會比較快用掉方案用量。只會改這個聊天。"
+          }
+        }
+      }
+    },
+    "That mode isn’t available for this chat, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天沒有那個模式，所以沒有做任何更動。"
+          }
+        }
+      }
+    },
+    "The agent didn’t open its settings list, so nothing was changed. Try again, or check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 沒有打開設定清單，所以沒有做任何更動。請再試一次，或到終端機確認。"
+          }
+        }
+      }
+    },
+    "The agent ended up with a different setting than the one you picked. Try again, or check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 最後停在和你選的不一樣的設定。請再試一次，或到終端機確認。"
+          }
+        }
+      }
+    },
+    "The agent is waiting for your reply. Answer first, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在等你回覆。請先回答，再試一次。"
+          }
+        }
+      }
+    },
+    "The agent is working. Try again once it’s done." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在工作。等它完成後再試一次。"
+          }
+        }
+      }
+    },
+    "The current model doesn’t offer that effort level, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前的模型沒有那個投入程度，所以沒有做任何更動。"
+          }
+        }
+      }
+    },
+    "The host couldn’t confirm the change on the screen. Try again, or check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機看不到畫面，無法確認更動。請再試一次，或到終端機確認。"
+          }
+        }
+      }
+    },
+    "The host couldn’t confirm the change. Try again, or check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機無法確認更動。請再試一次，或到終端機確認。"
+          }
+        }
+      }
+    },
+    "This agent doesn’t offer that model right now, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 目前沒有提供那個模型，所以沒有做任何更動。"
+          }
+        }
+      }
+    },
+    "This agent doesn’t support changing the effort from Purrdr. Change it in its terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 不能從 Purrdr 改投入程度。請到它的終端機更改。"
+          }
+        }
+      }
+    },
+    "This agent doesn’t support changing the mode from Purrdr. Change it in its terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 不能從 Purrdr 改模式。請到它的終端機更改。"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置是唯讀配對，不能更改這個。"
+          }
+        }
+      }
+    },
+    "This pane is running a different chat now, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Pane 現在跑的是另一個聊天，所以沒有做任何更動。"
+          }
+        }
+      }
+    },
+    "Update the host service to change this from Purrdr." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，才能從 Purrdr 更改這個。"
           }
         }
       }

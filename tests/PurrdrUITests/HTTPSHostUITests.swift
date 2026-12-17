@@ -64,7 +64,7 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "取消後沒有回到主機清單")
         }
 
-        // 唯讀配對(配對碼 `R3AD-0NLY`,#60):聊天沒有輸入框，「需要你」卡片沒有選項，兩處都說明是唯讀。
+        // 唯讀配對(配對碼 `R3AD-0NLY`,#60):聊天沒有輸入框，核准卡沒有選項，兩處都說明是唯讀。
         step("唯讀裝置沒有輸入列與回答選項") {
             pairManually(app, code: "R3AD-0NLY")
             let save = app.buttons["guide.save"]
@@ -73,17 +73,18 @@ final class HTTPSHostUITests: XCTestCase {
             app.buttons["guide.done"].tapWhenReady()
             app.openTab(.chats)
 
-            // Demo 的 w2:p1 卡在 Bash 權限(AnswerPromptUITests)。此時只有這一台 HTTPS 主機。
+            // Demo 的 w2:p1 卡在 Bash 權限(Demo 的權限請求)。此時只有這一台 HTTPS 主機。
             let row = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier ENDSWITH %@ AND NOT (identifier BEGINSWITH %@)", "/w2:t1", "spaces.tab.demo/"))
                 .firstMatch
             XCTAssertTrue(app.reveal(row), "列表沒有 HTTPS 主機的 Agent")
             row.tap()
 
-            let card = app.descendants(matching: .any)["prompt.card"].firstMatch
-            XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有提示卡")
-            XCTAssertFalse(app.descendants(matching: .any)["prompt.readOnly"].firstMatch.exists, "提示卡不該再重複說明唯讀(只在橫幅，#349)")
-            XCTAssertFalse(app.descendants(matching: .any)["prompt.option.1"].firstMatch.exists, "唯讀裝置不應該有回答選項")
+            let card = app.descendants(matching: .any)["approval.card"].firstMatch
+            XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有核准卡")
+            XCTAssertFalse(app.descendants(matching: .any)["approval.allowOnce"].firstMatch.exists, "唯讀裝置不應該有回答選項")
+            XCTAssertFalse(app.descendants(matching: .any)["approval.deny"].firstMatch.exists, "唯讀裝置不應該有回答選項")
+            XCTAssertFalse(app.descendants(matching: .any)["approval.denyWithReason"].firstMatch.exists, "唯讀裝置不應該有回答選項")
             // 唯讀只在頂部浮動橫幅說明一次(#348):輸入列不再重複，橫幅浮在內容上(不貼齊螢幕邊緣)。
             let banners = app.descendants(matching: .any).matching(identifier: "conversation.banner")
             XCTAssertTrue(banners.firstMatch.waitUntilExists(timeout: 5), "沒有唯讀橫幅")

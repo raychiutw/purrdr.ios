@@ -12,6 +12,8 @@ struct DeviceApprovalsModelTests {
     final class FakeApprovalHost: DeviceApprovalHosting {
         let features: [String]
         let readOnly: Bool
+        /// 讀不到宣告的能力(`hostAdvertises` 回 `nil`):重連途中、連不上。
+        let capabilitiesUnknown = Mutex<Bool>(false)
         let answerError = Mutex<(any Error)?>(nil)
         let answers = Mutex<[(id: String, approve: Bool, code: String?)]>([])
         let subscriptions = Mutex<Int>(0)
@@ -22,7 +24,7 @@ struct DeviceApprovalsModelTests {
             self.readOnly = readOnly
         }
 
-        func hostFeatures() async throws -> [String] { features }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { capabilitiesUnknown.withLock { $0 } ? nil : feature.isAdvertised(in: features) }
         func isReadOnlyDevice() async throws -> Bool { readOnly }
         func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error> {
             let (stream, continuation) = AsyncThrowingStream<DeviceApprovalUpdate, any Error>.makeStream()
@@ -241,7 +243,7 @@ struct DeviceApprovalsModelTests {
 
         init(failsReadOnly: Bool = false) { self.failsReadOnly = failsReadOnly }
 
-        func hostFeatures() async throws -> [String] { ["device_approval"] }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: ["device_approval"]) }
         func isReadOnlyDevice() async throws -> Bool {
             if failsReadOnly { throw HostServiceError.unreachable }
             started.withLock { $0 = true }
@@ -263,7 +265,7 @@ struct DeviceApprovalsModelTests {
         let model = DeviceApprovalsModel(host: host)
         let task = Task { await model.observe() }
         await Self.waitWhile { !host.started.withLock { $0 } }
-        #expect(model.features != nil)
+        #expect(model.advertised != nil)
         #expect(!model.canOpenFromNotification)
         host.release()
         await task.value
@@ -271,11 +273,32 @@ struct DeviceApprovalsModelTests {
         #expect(!model.canOpenFromNotification)
     }
 
+    @Test("已知支援後重連讀不到能力(nil):核准請求仍在、仍可答")
+    func knownCapabilitySurvivesAFailedReread() async {
+        let host = FakeApprovalHost()
+        let model = DeviceApprovalsModel(host: host)
+        let first = await Self.observe(model, host: host, pending: [Self.request("a1")])
+        #expect(model.pending.map(\.id) == ["a1"])
+        host.endSubscription()
+        await first.value
+
+        host.capabilitiesUnknown.withLock { $0 = true }
+        let second = Task { await model.observe() }
+        await Self.waitWhile { host.subscriptions.withLock({ $0 }) < 2 }
+        host.push(.snapshot([Self.request("a1")]))
+        await Self.waitWhile { !model.isLive }
+
+        #expect(model.advertised == true)
+        #expect(model.availability != .unsupported)
+        #expect(model.pending.map(\.id) == ["a1"])
+        second.cancel()
+    }
+
     @Test("isReadOnlyDevice 丟錯:視為未知,不能開核准畫面")
     func notificationTapIgnoresFailedReadOnlyRead() async {
         let model = DeviceApprovalsModel(host: SlowReadOnlyHost(failsReadOnly: true))
         await model.observe()
-        #expect(model.features != nil)
+        #expect(model.advertised != nil)
         #expect(!model.canOpenFromNotification)
     }
 

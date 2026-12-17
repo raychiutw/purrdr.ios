@@ -46,7 +46,6 @@ struct AgentRequestBoardTests {
 
         #expect(board.card(forPane: "w1:p6") == nil)
         #expect(board.cards.count == 1)
-        #expect(!board.suppressesScreenPrompt(paneID: "w1:p6"))
     }
 
     @Test("沒生效或沒送到的結果:卡片留著說明", arguments: [
@@ -105,7 +104,7 @@ struct AgentRequestBoardTests {
         #expect(board.card(forPane: "w1:p6")?.resolution == expected)
     }
 
-    @Test("逾時、Agent 不再等、無法確認:退回看畫面;已回答的不退回", arguments: [
+    @Test("逾時、Agent 不再等、無法確認:留下說明的卡;已回答的收掉", arguments: [
         (HostServiceProtocol.AgentRequestOutcome.timedOut, true),
         (.gone, true),
         (.unconfirmed, true),
@@ -113,25 +112,13 @@ struct AgentRequestBoardTests {
         (.answered, false),
         (.answeredOnTerminal, false),
     ])
-    func fallbackToScreen(outcome: HostServiceProtocol.AgentRequestOutcome, expected: Bool) {
+    func keepsAnExplanationOnlyWhenTheAnswerMayNotHaveTakenEffect(outcome: HostServiceProtocol.AgentRequestOutcome, expected: Bool) {
         var board = AgentRequestBoard()
         board.apply(.opened(Self.permission("a")))
 
         board.apply(.closed(id: "a", outcome: outcome))
 
-        #expect(board.cards.first { $0.id == "a" }?.resolution?.fallsBackToScreen == expected)
-    }
-
-    @Test("卡片還在等時蓋掉畫面讀出的核准提示;結束後(逾時)讓畫面接手")
-    func screenPromptSuppressedOnlyWhileAwaiting() {
-        var board = AgentRequestBoard()
-        board.apply(.opened(Self.permission("a")))
-        #expect(board.suppressesScreenPrompt(paneID: "w1:p6"))
-        #expect(!board.suppressesScreenPrompt(paneID: "w1:p7"))
-
-        board.apply(.closed(id: "a", outcome: .timedOut))
-
-        #expect(!board.suppressesScreenPrompt(paneID: "w1:p6"))
+        #expect(board.cards.first { $0.id == "a" }?.resolution?.showsResult == expected)
     }
 
     @Test("不認得的請求結束通知忽略")
@@ -182,27 +169,27 @@ struct AgentRequestBoardTests {
 struct AgentRequestAvailabilityTests {
     @Test("有能力、可寫入、連得上:能答")
     func canAnswer() {
-        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: false, isOnline: true) == .canAnswer)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: true, isReadOnly: false, isOnline: true) == .canAnswer)
     }
 
     @Test("唯讀裝置不能答")
     func readOnlyCannotAnswer() {
-        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: true, isOnline: true) == .readOnly)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: true, isReadOnly: true, isOnline: true) == .readOnly)
     }
 
     @Test("離線不能答(也不排隊)")
     func offlineCannotAnswer() {
-        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: false, isOnline: false) == .offline)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: true, isReadOnly: false, isOnline: false) == .offline)
     }
 
-    @Test("主機服務沒宣告 agent_requests:不支援", arguments: [nil, [], ["herdr_theme"]] as [[String]?])
-    func missingCapabilityIsUnsupported(features: [String]?) {
-        #expect(AgentRequestAvailability.resolve(features: features, isReadOnly: false, isOnline: true) == .unsupported)
+    @Test("主機服務沒宣告 agent_requests:不支援", arguments: [nil, false] as [Bool?])
+    func missingCapabilityIsUnsupported(advertised: Bool?) {
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: advertised, isReadOnly: false, isOnline: true) == .unsupported)
     }
 
     @Test("離線與唯讀同時成立時先說離線;沒有能力時一律不支援")
     func precedence() {
-        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: true, isOnline: false) == .offline)
-        #expect(AgentRequestAvailability.resolve(features: nil, isReadOnly: true, isOnline: false) == .unsupported)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: true, isReadOnly: true, isOnline: false) == .offline)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: nil, isReadOnly: true, isOnline: false) == .unsupported)
     }
 }

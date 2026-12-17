@@ -13,6 +13,9 @@ struct NoSwiftTranscriptParserGuardTests {
     private static let forbiddenFiles = [
         "src/PurrdrCore/ClaudeTranscriptParser.swift",
         "src/PurrdrCore/ClaudeDelegationParsing.swift",
+        // 畫面判讀歸主機(#1409、ADR-0037):即時預覽與建議提示詞讀 `pane.screen_state`。
+        "src/PurrdrCore/LivePreview.swift",
+        "src/PurrdrCore/PromptSuggestion.swift",
     ]
 
     private static let patterns = [
@@ -20,6 +23,8 @@ struct NoSwiftTranscriptParserGuardTests {
         #"\bclaudeToolResultFiles\b"#,
         #"\bTranscriptMetadata\.latest\(in:"#,
         #"mutating func update\(with line: String\)"#,
+        #"\bLivePreview\.(extract|isWritten)\b"#,
+        #"\bPromptSuggestion\.detect\b"#,
     ]
 
     @Test("src 沒有 Claude 對話紀錄解析器的檔案")

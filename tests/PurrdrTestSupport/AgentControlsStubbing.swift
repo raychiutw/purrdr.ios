@@ -6,7 +6,7 @@ import PurrdrCore
 ///
 /// - `FakeHostConnection`(型別化操作的假連線)持有一個,另可用 `stub(.agentControls, …)` 依序消耗單次回應。
 /// - `RoutingHost`(假主機通道)持有一個,經 `HerdrChannelConnection` 當作 `HostConnection.agentControls` 回出去。
-///   聊天 model 的既有測試(`ConversationAnswerTests` 等)用 `HerdrClient(channel: RoutingHost)`:它同時要回放錄製的 herdr 回應
+///   聊天 model 的既有測試(`ConversationSetup` 等)用 `HerdrClient(channel: RoutingHost)`:它同時要回放錄製的 herdr 回應
 ///   與在本機跑對話紀錄腳本,這些只有 `RoutingHost` 提供,所以控制狀態也掛在它上面、轉進同一個設定,不另做一套。
 public actor AgentControlsStub {
     /// 一個 pane 的控制狀態回應設定。
@@ -18,6 +18,47 @@ public actor AgentControlsStub {
     }
 
     public struct ReadFailure: Error {}
+
+    /// `agent.controls.switch` 的回應設定。
+    public enum SwitchReply: Sendable {
+        /// 主機回報的結果;`switched` 時之後的 `agent.controls` 讀取也回結果內嵌的狀態(同真主機:切完再讀看到新值)。
+        case result(AgentControlSwitchResult)
+        /// 主機沒宣告 `agent_controls_switch`。
+        case updateRequired
+        case failure(HostServiceError)
+    }
+
+    public struct SwitchCall: Sendable, Equatable {
+        public var paneID: String
+        public var control: AgentControlKind
+        public var value: String
+        public var session: String?
+    }
+
+    /// 送出的切換請求(依序)。
+    public private(set) var switches: [SwitchCall] = []
+    private var switchReply: SwitchReply?
+    /// 主機有沒有宣告 `agent_controls_switch`(預設有;`.updateRequired` 時自動為沒有)。
+    public private(set) var advertisesSwitch = true
+
+    public func setSwitch(_ reply: SwitchReply) {
+        switchReply = reply
+        if case .updateRequired = reply { advertisesSwitch = false }
+    }
+
+    public func setAdvertisesSwitch(_ value: Bool) { advertisesSwitch = value }
+
+    public func respondSwitch(paneID: String, control: AgentControlKind, value: String, session: String?) throws -> AgentControlSwitchResult {
+        switches.append(SwitchCall(paneID: paneID, control: control, value: value, session: session))
+        guard let switchReply else { throw HostServiceError.unsupported("agent.controls.switch") }
+        switch switchReply {
+        case .result(let result):
+            if result.outcome == .switched || result.outcome == .notApplied { reply = .controls(result.controls) }
+            return result
+        case .updateRequired: throw HostServiceError.hostServiceUpdateRequired(.agentControlsSwitch, installedVersion: "0.25.0")
+        case .failure(let error): throw error
+        }
+    }
 
     /// 被問過的 pane id(依序)。
     public private(set) var reads: [String] = []
@@ -46,6 +87,15 @@ public actor AgentControlsStub {
 /// 有 `AgentControlsStub` 的假主機(給 `HerdrChannelConnection` 取用)。
 public protocol AgentControlsStubbing: Sendable {
     var agentControlsStub: AgentControlsStub { get }
+}
+
+extension AgentControlSwitchResult {
+    /// 測試用的簡寫:一次切換的主機結果(`controls` 是切換後主機重讀的狀態)。
+    public static func result(
+        _ control: AgentControlKind, requested: String, _ outcome: Outcome, reason: Reason? = nil, controls: ReportedAgentControls
+    ) -> AgentControlSwitchResult {
+        AgentControlSwitchResult(control: control, requested: requested, outcome: outcome, reason: reason, controls: controls)
+    }
 }
 
 extension ReportedAgentControls {

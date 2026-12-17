@@ -48,8 +48,9 @@ public enum ApprovalText {
         return nil
     }
 
-    /// Claude 選項的標題,例如「永遠允許 Bash(cargo test:*)」;看不懂就用編號。
+    /// 選項的標題:畫面來源的選項主機附了 `label` 就用它(app 不分析它的內容);Claude 的建議例如「永遠允許 Bash(cargo test:*)」;看不懂就用編號。
     public static func optionTitle(_ option: HostServiceProtocol.PermissionOption) -> String {
+        if let label = option.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty { return label }
         if let suggestion = (try? JSONSerialization.jsonObject(with: Data(option.suggestionJson.utf8))) as? [String: Any] {
             switch suggestion["type"] as? String {
             case "addRules":

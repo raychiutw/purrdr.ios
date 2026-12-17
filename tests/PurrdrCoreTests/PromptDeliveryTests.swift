@@ -217,8 +217,6 @@ struct PromptDeliveryTests {
     func antigravitySlashByHerdrName() {
         for kind in ["agy", "antigravity", "antigravity-cli"] { #expect(PromptDelivery.isSlashCommand("/model", kind: kind)) }
         #expect(!PromptDelivery.isSlashCommand("/model", kind: "opencode"))
-        #expect(AgentCatalog.profile(forHerdrName: "agy").input.answers?.digitAnswer == .digitAlone)
-        #expect(AgentCatalog.profile(forHerdrName: "antigravity-cli").input.answers?.digitAnswer == .digitAlone)
     }
 
     @Test("Antigravity 的 ! 指令是 shell 指令:不等待、不補 Enter(#446);一般文字與其他種類照舊")

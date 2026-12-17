@@ -44,8 +44,8 @@ public enum DeviceApprovalError: Error, Equatable, Sendable {
 
 /// 能收新裝置核准請求並回答的主機服務連線。
 public protocol DeviceApprovalHosting: Sendable {
-    /// `welcome.features`;舊版主機沒有就是空。
-    func hostFeatures() async throws -> [String]
+    /// 主機有沒有宣告這項能力(`HostConnection.hostAdvertises` 同一個入口);不知道是 `nil`。
+    func hostAdvertises(_ feature: HostServiceFeature) async -> Bool?
     func isReadOnlyDevice() async throws -> Bool
     func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error>
     /// 核准必須帶新裝置畫面上的 6 位數驗證碼;拒絕不用。
