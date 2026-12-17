@@ -6,7 +6,7 @@ import PurrdrCore
 ///
 /// - `FakeHostConnection`(型別化操作的假連線)持有一個,另可用 `stub(.agentControls, …)` 依序消耗單次回應。
 /// - `RoutingHost`(假主機通道)持有一個,經 `HerdrChannelConnection` 當作 `HostConnection.agentControls` 回出去。
-///   聊天 model 的既有測試(`ConversationAnswerTests` 等)用 `HerdrClient(channel: RoutingHost)`:它同時要回放錄製的 herdr 回應
+///   聊天 model 的既有測試(`ConversationSetup` 等)用 `HerdrClient(channel: RoutingHost)`:它同時要回放錄製的 herdr 回應
 ///   與在本機跑對話紀錄腳本,這些只有 `RoutingHost` 提供,所以控制狀態也掛在它上面、轉進同一個設定,不另做一套。
 public actor AgentControlsStub {
     /// 一個 pane 的控制狀態回應設定。

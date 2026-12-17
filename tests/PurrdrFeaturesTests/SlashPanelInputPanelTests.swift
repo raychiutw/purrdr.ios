@@ -26,8 +26,8 @@ struct SlashPanelInputPanelTests {
         let sent = await controls.confirm()
 
         #expect(sent)
-        let keys = await ConversationAnswerTests.keyRequests(setup)
-        #expect(keys == [ConversationAnswerTests.keys(["enter"])])
+        let keys = await ConversationSetup.keyRequests(setup)
+        #expect(keys == [ConversationSetup.keys(["enter"])])
     }
 
     @Test("左 X 送 Esc 取消,不改設定")
@@ -38,8 +38,8 @@ struct SlashPanelInputPanelTests {
 
         await SlashPanelControls(model: setup.model, panel: panel).cancel()
 
-        let keys = await ConversationAnswerTests.keyRequests(setup)
-        #expect(keys == [ConversationAnswerTests.keys(["esc"])])
+        let keys = await ConversationSetup.keyRequests(setup)
+        #expect(keys == [ConversationSetup.keys(["esc"])])
     }
 
     @Test("面板沒有 Enter 動作(只有關閉)時沒有 ✓,confirm 什麼都不送")
@@ -51,6 +51,6 @@ struct SlashPanelInputPanelTests {
 
         #expect(!controls.hasConfirm)
         #expect(await controls.confirm() == false)
-        #expect(await ConversationAnswerTests.keyRequests(setup).isEmpty)
+        #expect(await ConversationSetup.keyRequests(setup).isEmpty)
     }
 }

@@ -12,21 +12,21 @@ import Testing
 struct ConversationSlashPanelTests {
     static let bridge = HerdrCommand.bridge()
 
-    static func idle() -> FakeReply { ConversationAnswerTests.snapshot(status: "idle") }
+    static func idle() -> FakeReply { ConversationSetup.snapshot(status: "idle") }
 
-    static func opened(sleeper: RecordingSleeper = RecordingSleeper()) async throws -> ConversationAnswerTests.Setup {
-        let setup = try ConversationAnswerTests.setup(sleeper: sleeper)
+    static func opened(sleeper: RecordingSleeper = RecordingSleeper()) async throws -> ConversationSetup.Setup {
+        let setup = try ConversationSetup.setup(sleeper: sleeper)
         await setup.host.bridge.expect(bridge, reply: idle())
         await setup.model.poll()
         return setup
     }
 
-    static func promptRequests(_ setup: ConversationAnswerTests.Setup) async -> [String] {
+    static func promptRequests(_ setup: ConversationSetup.Setup) async -> [String] {
         await setup.host.bridge.executions.map(\.stdinText).filter { $0.contains(#""method":"agent.prompt""#) }
     }
 
     /// 送出 slash 指令：新鮮 snapshot + `agent.prompt`。
-    static func expectSlashSend(_ setup: ConversationAnswerTests.Setup) async {
+    static func expectSlashSend(_ setup: ConversationSetup.Setup) async {
         await setup.host.bridge.expect(bridge, reply: idle())
         await setup.host.bridge.expect(bridge, reply: PromptReplies.prompted())
     }
@@ -129,7 +129,7 @@ struct ConversationSlashPanelTests {
     // MARK: - 面板
 
     /// 點選 `/model`、使用者按送出後讀畫面看到面板。
-    static func panelOpen(sleeper: RecordingSleeper = RecordingSleeper()) async throws -> ConversationAnswerTests.Setup {
+    static func panelOpen(sleeper: RecordingSleeper = RecordingSleeper()) async throws -> ConversationSetup.Setup {
         let setup = try await Self.opened(sleeper: sleeper)
         await Self.expectSlashSend(setup)
         setup.model.pick(slash: SlashCommand(name: "model", argumentHint: "[model]", summary: "Choose the model"))
@@ -147,7 +147,7 @@ struct ConversationSlashPanelTests {
         let panel = try #require(setup.model.panel)
         #expect(panel.title == "Select model")
         #expect(panel.options.first { $0.isCurrent }?.label == "Opus 5.5")
-        #expect(await ConversationAnswerTests.paneReads(setup) == 1)
+        #expect(await ConversationSetup.paneReads(setup) == 1)
     }
 
     @Test("閒置、沒有送過 slash 指令時不讀畫面(指令預算)")
@@ -156,7 +156,7 @@ struct ConversationSlashPanelTests {
         await setup.host.bridge.expect(Self.bridge, reply: Self.idle())
         await setup.model.poll()
         #expect(setup.model.panel == nil)
-        #expect(await ConversationAnswerTests.paneReads(setup) == 0)
+        #expect(await ConversationSetup.paneReads(setup) == 0)
     }
 
     @Test("點選項送方向鍵移動游標，永不送數字;動作鈕送面板自己的鍵")
@@ -169,8 +169,8 @@ struct ConversationSlashPanelTests {
         await setup.model.operatePanel(.select(panel.options[2]))
         await setup.model.operatePanel(.action(try #require(panel.actions.first { $0.key == "enter" })))
 
-        let keys = await ConversationAnswerTests.keyRequests(setup)
-        #expect(keys == [ConversationAnswerTests.keys(["down"]), ConversationAnswerTests.keys(["enter"])])
+        let keys = await ConversationSetup.keyRequests(setup)
+        #expect(keys == [ConversationSetup.keys(["down"]), ConversationSetup.keys(["enter"])])
         #expect(!keys.contains { $0.contains(/"keys":\[[^\]]*"\d"/) })
     }
 
@@ -183,19 +183,19 @@ struct ConversationSlashPanelTests {
         await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-idle"))
 
         await setup.model.operatePanel(.action(try #require(setup.model.panel?.actions.first { $0.key == "esc" })))
-        try await waitUntil { await ConversationAnswerTests.paneReads(setup) == 2 }
+        try await waitUntil { await ConversationSetup.paneReads(setup) == 2 }
         try await waitUntil { await MainActor.run { setup.model.panel == nil } }
 
         setup.clock.advance(by: 9)
         await setup.host.bridge.expect(Self.bridge, reply: Self.idle())
         await setup.model.poll()
-        #expect(await ConversationAnswerTests.paneReads(setup) == 2)
+        #expect(await ConversationSetup.paneReads(setup) == 2)
     }
 
     @Test("agent 開始工作就關掉面板卡片")
     func panelClosesWhenWorking() async throws {
         let setup = try await Self.panelOpen()
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "working"))
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "working"))
         await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-idle"))
         await setup.model.poll()
         #expect(setup.model.panel == nil)

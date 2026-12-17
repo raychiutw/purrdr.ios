@@ -100,7 +100,7 @@ struct PushRouteEventTests {
     struct StubApprovalHost: DeviceApprovalHosting {
         var features = ["device_approval"]
         var readOnly = false
-        func hostFeatures() async throws -> [String] { features }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: features) }
         func isReadOnlyDevice() async throws -> Bool { readOnly }
         func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error> {
             AsyncThrowingStream { $0.finish() }

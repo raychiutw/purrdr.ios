@@ -13,7 +13,7 @@ import Testing
 struct ConversationControlSwitchTests {
     typealias Result = AgentControlSwitchResult
 
-    private static func opened(reported: ReportedAgentControls = .claude()) async throws -> (setup: ConversationAnswerTests.Setup, host: RoutingHost) {
+    private static func opened(reported: ReportedAgentControls = .claude()) async throws -> (setup: ConversationSetup.Setup, host: RoutingHost) {
         let (setup, reader) = try await ConversationPermissionModeTests.opened(reported: reported)
         return (setup, reader)
     }
@@ -30,8 +30,8 @@ struct ConversationControlSwitchTests {
         #expect(calls.first?.session == ConversationModelTests.sessionID)
         #expect(setup.model.permissionMode == .plan)
         #expect(setup.model.controlSwitchFailure == nil)
-        #expect(await ConversationAnswerTests.paneReads(setup) == 0)
-        #expect(await ConversationAnswerTests.keyRequests(setup).isEmpty)
+        #expect(await ConversationSetup.paneReads(setup) == 0)
+        #expect(await ConversationSetup.keyRequests(setup).isEmpty)
         #expect(setup.haptics.played.contains(.selection))
     }
 
@@ -44,7 +44,7 @@ struct ConversationControlSwitchTests {
 
         #expect(await host.agentControlSwitches.map(\.control) == [.effort])
         #expect(setup.model.currentEffortChoice == "high")
-        #expect(await ConversationAnswerTests.keyRequests(setup).isEmpty)
+        #expect(await ConversationSetup.keyRequests(setup).isEmpty)
     }
 
     @Test("模型切換成功:送目錄名稱,以結果內嵌的 controls 更新目前模型")
@@ -95,7 +95,7 @@ struct ConversationControlSwitchTests {
         #expect(!failure.text.isEmpty)
         #expect(setup.model.permissionMode == .normal)
         #expect(setup.haptics.played.contains(.error))
-        #expect(await ConversationAnswerTests.keyRequests(setup).isEmpty)
+        #expect(await ConversationSetup.keyRequests(setup).isEmpty)
     }
 
     @Test("失敗時主機內嵌的 controls 仍生效(主機看到的才是實際狀態)")
@@ -155,14 +155,14 @@ struct ConversationControlSwitchTests {
         await setup.model.setPermissionMode(.plan)
 
         #expect(await host.agentControlSwitches.isEmpty)
-        #expect(await ConversationAnswerTests.keyRequests(setup).isEmpty)
-        #expect(await ConversationAnswerTests.paneReads(setup) == 0)
+        #expect(await ConversationSetup.keyRequests(setup).isEmpty)
+        #expect(await ConversationSetup.paneReads(setup) == 0)
     }
 
     @Test("Agent 在等使用者:切換停用、不送請求(原因是等你回覆)")
     func waitingForYouLocksBeforeSending() async throws {
         let (setup, host) = try await Self.opened()
-        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationAnswerTests.snapshot(status: "blocked"))
+        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "blocked"))
         await setup.host.bridge.expect(HerdrCommand.bridge(), reply: PaneScreens.read("claude-bash"))
         await setup.model.poll()
 

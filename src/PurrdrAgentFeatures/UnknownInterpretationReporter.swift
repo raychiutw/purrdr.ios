@@ -23,4 +23,8 @@ package final class UnknownInterpretationReporter {
             events?.record(.interpretationUnknown(kind: kind.rawValue, agent: agent ?? "unknown"))
         }
     }
+
+    package func note(requests: [HostServiceProtocol.AgentRequest], agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(in: requests), agent: agent, to: events)
+    }
 }

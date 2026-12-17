@@ -84,6 +84,13 @@ struct HostCapabilities {
     var modelCatalog: HostCapability<any HostModelCatalogReading>
     /// 這台主機寫入主機的同意紀錄(Demo 與真主機分開)。
     var consent: any HostWriteConsentStore
+    /// Agent 請求(核准卡、提問卡)用的連線;沒給時用 `hostServiceConnection`。UI 測試的唯讀替身在這裡換成會回報唯讀的版本。
+    var agentRequestHost: (any AgentRequestHosting)?
+}
+
+/// 替身連線自己決定怎麼交出 Agent 請求連線(UI 測試:唯讀權杖仍看得到請求、但不能答)。
+protocol AgentRequestHostProviding {
+    var agentRequestHost: (any AgentRequestHosting)? { get }
 }
 
 /// 取不到主機服務連線(UI 測試的替身連線)時沒有 session 狀態,context 用對話紀錄算法(#388)。
@@ -364,6 +371,7 @@ final class SSHHostAdapter: HostAdapter {
                 themeReference: (service as? any HostThemeReferenceClearing) ?? https.map { HostServiceThemeReference(connection: $0) as any HostThemeReferenceClearing }),
             hostServiceConnection: https, serviceDerived: ServiceDerivedCapabilities(connection: service, hostName: configuration.name))
         // 做完再送:SSH 主機經橋接用的就是主機服務連線,與 HTTPS 主機功能一致(ADR-0018、B3)。
+        capabilities.agentRequestHost = (service as? any AgentRequestHostProviding)?.agentRequestHost
         capabilities.sendWhenDone = (service as? any SendWhenDoneHosting).map { .available($0) } ?? .unavailable(.connectionLacksSupport)
         return capabilities
     }
@@ -529,7 +537,7 @@ final class HTTPSHostAdapter: HostAdapter {
         let channel = UnsupportedHostChannel()
         let https = underlyingHostServiceConnection(connection)
         let derived = ServiceDerivedCapabilities(connection: connection, hostName: configuration.name)
-        return HostCapabilities(
+        var capabilities = HostCapabilities(
             connection: connection, channel: channel,
             // 主機取檔、上傳、git 與 session 狀態走同一條主機服務連線(#227、#310、#388);UI 測試的替身連線沒有。
             files: (connection as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
@@ -553,6 +561,8 @@ final class HTTPSHostAdapter: HostAdapter {
             agentDetector: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
             modelCatalog: https.map { .available(HostServiceModelCatalogReader(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
             consent: environment.consent)
+        capabilities.agentRequestHost = (connection as? any AgentRequestHostProviding)?.agentRequestHost
+        return capabilities
     }
 
     @discardableResult

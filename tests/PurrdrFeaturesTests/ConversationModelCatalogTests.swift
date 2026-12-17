@@ -18,10 +18,10 @@ struct ConversationModelCatalogTests {
     static let fromHost = ResolvedModelCatalog(
         catalog: ModelCatalogParser.parse(Fixtures.modelCatalog("host-cache-cc.json")) ?? .builtIn, source: .hostCache)
 
-    static func opened(provider: (any ModelCatalogProviding)?) async throws -> ConversationAnswerTests.Setup {
-        let setup = try ConversationAnswerTests.setup(modelCatalog: provider)
+    static func opened(provider: (any ModelCatalogProviding)?) async throws -> ConversationSetup.Setup {
+        let setup = try ConversationSetup.setup(modelCatalog: provider)
         await setup.host.setAgentControls(.claude(model: "claude-opus-5-5"))
-        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationAnswerTests.snapshot(status: "idle", kind: "claude"))
+        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "idle", kind: "claude"))
         await setup.model.poll()
         await setup.model.refreshControls()
         setup.model.refreshModelCatalog()
@@ -57,9 +57,9 @@ struct ConversationModelCatalogTests {
 
     @Test("目前模型不在目錄(Codex 等):沒有模型清單,不拿 Claude 的清單給別的 Agent 選")
     func noChoicesWhenCurrentModelIsNotInCatalog() async throws {
-        let setup = try ConversationAnswerTests.setup(modelCatalog: StubCatalog(resolved: Self.fromHost))
+        let setup = try ConversationSetup.setup(modelCatalog: StubCatalog(resolved: Self.fromHost))
         await setup.host.setAgentControls(.codex())
-        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationAnswerTests.snapshot(status: "idle", kind: "codex"))
+        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "idle", kind: "codex"))
         await setup.model.poll()
         await setup.model.refreshControls()
         setup.model.refreshModelCatalog()

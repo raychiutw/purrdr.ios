@@ -261,15 +261,6 @@ struct DemoHostServiceTransportTests {
 
     // MARK: - Pane、終端機
 
-    @Test("pane.read 回 weather-app 等待回答的畫面")
-    func paneReadShowsPermissionPrompt() async throws {
-        let connection = makeConnection()
-
-        let screen = try await connection.readPaneScreen(paneID: "w2:p1", lines: 40, format: .text)
-
-        #expect(screen.contains("Bash command"))
-    }
-
     @Test("Pane 終端機開啟後先收到完整重繪的 frame")
     func paneTerminalStartsWithFullFrame() async throws {
         let connection = makeConnection()
@@ -516,14 +507,17 @@ struct DemoHostServiceTransportTests {
         let connection = makeConnection()
         let before = try await status(of: "w2:p1", on: connection)
 
-        try await connection.sendKeys(paneID: "w2:p1", keys: ["1"], expecting: .none)
+        var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
+        guard case .snapshot(let pending)? = try await updates.next() else { throw HostServiceError.unexpectedResponse }
+        let request = try #require(pending.first { $0.paneId == "w2:p1" })
+        _ = try await connection.answerPermission(agentRequestID: request.agentRequestId, choice: .allowOnce)
 
         #expect(before == .blocked)
         #expect(try await status(of: "w2:p1", on: connection) == .done)
     }
 
-    @Test("步驟 4:trust 觸發語開出資料夾信任畫面;ask me 不再開逐鍵作答的提問(#807)")
-    func trustShowsPromptScreenAndAskMeDoesNot() async throws {
+    @Test("步驟 4:ask me 不再開逐鍵作答的提問(#807;trust 與 ask terminal 見 DemoAnswerTests)")
+    func askMeDoesNotOpenKeyboardQuestion() async throws {
         let connection = makeConnection()
 
         _ = try await connection.sendPrompt(target: "w1:p1", text: "ask me", wait: nil, expecting: .none)

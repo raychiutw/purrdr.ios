@@ -197,13 +197,9 @@ private struct AgentIntegrationConsentModifier: ViewModifier {
 /// 重用聊天的 `AgentIntegrationCard`(同意與失敗說明共用 `AgentIntegrationModel`)。
 struct TerminalAnswerIntegrationOffer: View {
     let model: ConversationModel
-    /// 提問卡看畫面提示的形狀;核准卡的終端機分支已確定退到終端機,不看形狀。
-    var requiresQuestionShape = true
-
     var body: some View {
-        let status = requiresQuestionShape ? model.questionIntegrationStatus : model.integrationOfferStatus
         Group {
-            if let status {
+            if let status = model.integrationOfferStatus {
                 AgentIntegrationCard(
                     agentName: model.agentName, status: status,
                     canInstall: model.agentIntegration?.canInstall ?? false,

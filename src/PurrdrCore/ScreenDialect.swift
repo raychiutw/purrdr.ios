@@ -1,33 +1,5 @@
 import Foundation
 
-/// ACP(Agent Client Protocol)的權限選項種類:畫面方言把各家的「是／總是／否」選項統一成這四種。
-public enum PermissionOptionKind: Sendable, Equatable, Hashable {
-    case allowOnce, allowAlways, rejectOnce, rejectAlways
-
-    public var isAllow: Bool { self == .allowOnce || self == .allowAlways }
-
-    /// 依選項文字分類(Claude、Codex、Antigravity 的權限提示共通的說法);不像權限選項(例如 AskUserQuestion 的答案)回 `nil`。
-    public static func classify(label: String) -> PermissionOptionKind? {
-        let text = label.lowercased()
-        let persistent = ["don't ask again", "don’t ask again", "always allow", "always deny", "allow all", "during this session", "this conversation"]
-            .contains { text.contains($0) }
-        let startsWithNo = text.hasPrefix("no") && !(text.dropFirst(2).first?.isLetter ?? false)
-        if startsWithNo || text.hasPrefix("deny") || text.hasPrefix("reject") {
-            return persistent ? .rejectAlways : .rejectOnce
-        }
-        if text.hasPrefix("yes") || text.hasPrefix("allow") || text.hasPrefix("approve") || text.hasPrefix("proceed") {
-            return persistent ? .allowAlways : .allowOnce
-        }
-        return nil
-    }
-}
-
-/// 一個權限選項(ACP `PermissionOption`):畫面上的選項加上統一的種類。
-public struct PermissionOption: Sendable, Equatable {
-    public let option: PromptOption
-    public let kind: PermissionOptionKind
-}
-
 /// session 設定選項的類別(ACP `SessionConfigOption` 的 category):模式、模型、effort(ACP 稱 thought level)。
 public enum SessionConfigCategory: Sendable, Equatable, Hashable {
     case mode, model, effort
@@ -48,17 +20,6 @@ extension SlashPanel {
         }
         guard !options.isEmpty else { return nil }
         return SessionConfigOption(category: .model, values: options.map(\.label), currentIndex: options.firstIndex(where: \.isCurrent))
-    }
-}
-
-extension BlockedPrompt {
-    /// 權限提示的選項(ACP 權限選項):同時有同意與拒絕的選項才算權限提示,否則空陣列(例如問答)。
-    public var permissionOptions: [PermissionOption] {
-        let classified = options.compactMap { option in
-            PermissionOptionKind.classify(label: option.label).map { PermissionOption(option: option, kind: $0) }
-        }
-        guard classified.contains(where: { $0.kind.isAllow }), classified.contains(where: { !$0.kind.isAllow }) else { return [] }
-        return classified
     }
 }
 
@@ -123,4 +84,13 @@ extension ScreenDialect {
     static let antigravity = ScreenDialect(name: "antigravity", verification: .verified(agentVersion: "Antigravity CLI 1.5.14"))
     /// 其他種類:不讀面板、不顯示額外資訊(提示解析仍用通用規則)。
     public static let generic = ScreenDialect(name: "generic", verification: .unverified(documentedFor: "none"))
+}
+
+extension String {
+    /// 去掉行尾空白(畫面解析共用)。
+    func trimmingTrailingWhitespace() -> String {
+        var result = self
+        while let last = result.last, last == " " { result.removeLast() }
+        return result
+    }
 }

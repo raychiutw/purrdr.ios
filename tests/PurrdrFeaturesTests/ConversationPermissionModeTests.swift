@@ -17,10 +17,10 @@ struct ConversationPermissionModeTests {
     static func opened(
         reported: ReportedAgentControls = .claude(), reply: AgentControlsStub.Reply? = nil,
         links: ConversationModel.HostLinks = .init()
-    ) async throws -> (setup: ConversationAnswerTests.Setup, reader: RoutingHost) {
-        let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, links: links)
+    ) async throws -> (setup: ConversationSetup.Setup, reader: RoutingHost) {
+        let setup = try ConversationSetup.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, links: links)
         await setup.host.setAgentControls(reply ?? .controls(reported))
-        await setup.host.bridge.expect(bridge, reply: ConversationAnswerTests.snapshot(status: "idle"))
+        await setup.host.bridge.expect(bridge, reply: ConversationSetup.snapshot(status: "idle"))
         await setup.model.poll()
         await setup.model.refreshControls()
         return (setup, setup.host)
@@ -31,13 +31,13 @@ struct ConversationPermissionModeTests {
         let (setup, _) = try await Self.opened(reported: .claude(mode: "acceptEdits"))
 
         #expect(setup.model.permissionMode == .acceptEdits)
-        #expect(await ConversationAnswerTests.paneReads(setup) == 0)
+        #expect(await ConversationSetup.paneReads(setup) == 0)
     }
 
     @Test("只有 Claude Code 有權限模式")
     func onlyClaude() async throws {
-        let setup = try ConversationAnswerTests.setup()
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationAnswerTests.snapshot(status: "idle", kind: "codex"))
+        let setup = try ConversationSetup.setup()
+        await setup.host.bridge.expect(Self.bridge, reply: ConversationSetup.snapshot(status: "idle", kind: "codex"))
         await setup.model.poll()
 
         #expect(!setup.model.supportsPermissionMode)
@@ -52,7 +52,7 @@ struct ConversationPermissionModeTests {
         await setup.model.refreshControls()
 
         #expect(setup.model.permissionMode == .acceptEdits)
-        #expect(await ConversationAnswerTests.paneReads(setup) == 0)
+        #expect(await ConversationSetup.paneReads(setup) == 0)
     }
 
     @Test(
@@ -147,7 +147,7 @@ struct ConversationPermissionModeTests {
         #expect(setup.model.permissionModeLock == .hostServiceOutdated)
         #expect(setup.model.modelChoiceLock == .hostServiceOutdated)
         #expect(!setup.model.canSwitchPermissionMode)
-        #expect(await ConversationAnswerTests.paneReads(setup) == 0)
+        #expect(await ConversationSetup.paneReads(setup) == 0)
     }
 
     @Test("讀取失敗(連線、Pane 不見):沿用上次的值,不顯示需要更新")

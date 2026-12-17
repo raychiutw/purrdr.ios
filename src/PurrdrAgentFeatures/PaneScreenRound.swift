@@ -1,8 +1,8 @@
 import Foundation
 import PurrdrCore
 
-/// 每輪的 Pane 畫面(#559):聊天輪詢裡所有要看 Pane 畫面的用途(提示、slash 面板、建議提示詞、即時預覽、
-/// 背景 agents 窗格、狀態列)都向這裡要;**同一輪最多讀一次**,後來的需求共用已讀到的畫面。
+/// 每輪的 Pane 畫面(#559):聊天輪詢裡所有要看 Pane 畫面的用途(slash 面板、建議提示詞、即時預覽、
+/// 背景 agents 窗格、狀態列、權限模式)都向這裡要(「需要你」不讀畫面:由主機判讀成請求,ADR-0037);**同一輪最多讀一次**,後來的需求共用已讀到的畫面。
 /// 指令預算(R-F01、#204)寫在這個 interface:用途只說「我要看畫面」,讀不讀、讀哪種格式由這裡決定,
 /// 新增一種用途不會不小心多送一個主機指令。
 ///
@@ -15,8 +15,6 @@ import PurrdrCore
 package final class PaneScreenRound {
     /// 這次要用畫面做什麼。
     package enum Need: Equatable, Sendable, CaseIterable {
-        /// 找「需要你」的提示。
-        case prompt
         /// 找 slash 面板。
         case panel
         /// 找建議提示詞(要 ANSI)。
