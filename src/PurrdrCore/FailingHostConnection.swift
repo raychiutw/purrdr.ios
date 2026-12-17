@@ -30,6 +30,7 @@ public struct FailingHostConnection: HostConnection {
     public func herdrVersion() async throws -> String { throw error }
     public func listIntegrations() async throws -> [AgentIntegration] { throw error }
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws { throw error }
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls { throw error }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { throw error }
     public func renameTab(_ tabID: String, to label: String) async throws { throw error }
     public func closeTab(_ tabID: String) async throws { throw error }

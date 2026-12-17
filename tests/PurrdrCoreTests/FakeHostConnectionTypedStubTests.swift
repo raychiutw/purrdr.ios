@@ -22,6 +22,32 @@ struct FakeHostConnectionTypedStubTests {
         #expect(await connection.unmetExpectations.isEmpty)
     }
 
+    @Test("agent.controls 的 stub:回結構化的控制狀態,呼叫與請求行有記錄;主機服務太舊的失敗照丟")
+    func agentControlsStub() async throws {
+        let connection = FakeHostConnection()
+        await connection.stub(.agentControls, ReportedAgentControls.claude(mode: "plan"))
+        await connection.stub(.agentControls, failure: HostServiceError.hostServiceUpdateRequired(.agentControls, installedVersion: "0.24.0"))
+
+        let controls = try await HerdrClient(connection: connection).agentControls(paneID: "w1:p1")
+        #expect(controls.permissionMode.knownValue == "plan")
+        await #expect(throws: HostServiceError.self) { try await connection.agentControls(paneID: "w1:p1") }
+        #expect(await connection.typedCalls == ["agentControls w1:p1", "agentControls w1:p1"])
+        #expect(await connection.requests.first?.contains(#""method":"agent.controls""#) == true)
+    }
+
+    @Test("agent.controls 與聊天測試的假主機通道共用同一套設定與讀取紀錄")
+    func agentControlsSharedStub() async throws {
+        let connection = FakeHostConnection()
+        await connection.setAgentControls(.claude(mode: "auto"))
+
+        #expect(try await connection.agentControls(paneID: "w1:p1").permissionMode.knownValue == "auto")
+        #expect(try await connection.agentControls(paneID: "w1:p2").permissionMode.knownValue == "auto")
+        #expect(await connection.agentControlsReads == ["w1:p1", "w1:p2"])
+
+        await connection.setAgentControls(.updateRequired)
+        await #expect(throws: HostServiceError.self) { try await connection.agentControls(paneID: "w1:p1") }
+    }
+
     @Test("沒用到的 stub 列在 unmetExpectations")
     func unmetStubsAreListed() async {
         let connection = FakeHostConnection()

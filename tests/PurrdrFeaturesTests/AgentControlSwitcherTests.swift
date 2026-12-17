@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// 模型選擇的停用原因(#561 第二步):同一套規則,表格測試。
@@ -26,7 +27,7 @@ struct AgentControlsModelChoiceLockTests {
             ("codex", Link(isReadOnly: true, hasAgent: true), .agentLacksFeature),
         ]
         for (name, link, expected) in rows {
-            let controls = AgentControls(dialect: Self.dialect(name), metadata: TranscriptMetadata(), link: link)
+            let controls = AgentControls(dialect: Self.dialect(name), reported: nil, link: link)
             #expect(controls.modelChoiceLock == expected, "\(name) \(link)")
         }
     }
@@ -74,7 +75,6 @@ struct AgentControlSwitcherTests {
             screenModes.isEmpty ? nil : screenModes.removeFirst()
         }
         func recordSwitchedScreenMode(_ mode: AgentPermissionMode) { recorded.append(mode) }
-        func recordProbedScreenMode(_ mode: AgentPermissionMode) { recorded.append(mode) }
         func sendShiftTab() async throws { keysSent.append("shift+tab") }
         func pause(_ duration: Duration) async throws {}
         func play(_ feedback: HapticFeedback) { feedbacks.append(feedback) }
@@ -82,8 +82,7 @@ struct AgentControlSwitcherTests {
 
     private static func claudeControls(link: AgentControls.Link = .init()) -> AgentControls {
         AgentControls(
-            dialect: AgentCatalog.profile(forHerdrName: "claude").screen, metadata: TranscriptMetadata(permissionMode: "default"),
-            link: link)
+            dialect: AgentCatalog.profile(forHerdrName: "claude").screen, reported: .claude(mode: "normal"), link: link)
     }
 
     private static func make(_ host: FakeControlSwitchHost) -> AgentControlSwitcher {
