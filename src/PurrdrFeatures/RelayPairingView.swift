@@ -33,6 +33,7 @@ struct RelayPairingView: View {
         #endif
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource, fallback: .close) { model.scan($0) }
+                .interruptionTask()
         }
         // 倒數只在 app 在前景、正在等核准時推進(進背景不寫狀態)。
         .task(id: scenePhase == .active && model.isWaitingForApproval) {

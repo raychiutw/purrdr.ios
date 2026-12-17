@@ -478,9 +478,10 @@ struct ConversationScreen: View {
                 isPresented: panelBinding(compact: true), model: model, usageSection: usageSection,
                 display: usageContext?.display.display ?? .used)
             .onChange(of: window?.conversationPanelToggleCount) { showsUsage.toggle() }
-            .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model) }
+            .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model).interruptionTask() }
             .sheet(isPresented: $isChoosingModel) {
                 ModelSheet(model: model)
+                    .interruptionTask()
             }
             // 工作中膠囊的子 Agent 數被點了:開背景子 Agent sheet。
             .onChange(of: model.showsBackgroundAgentsSheet) { _, shown in
