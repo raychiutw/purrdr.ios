@@ -393,13 +393,28 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             }
             render(frame.bytes)
         case .closed(let reason):
+            noteUnknown(reason)
             finish(Self.status(for: reason), generation: generation)
         case .disconnected:
             finish(.disconnected, generation: generation)
-        case .failed(_, let message):
-            finish(.unavailable(message.contains("command not found")
-                ? String(localized: "herdr isn’t installed on this host.")
-                : (message.isEmpty ? String(localized: "Couldn’t open this Pane.") : message)), generation: generation)
+        case .failed(let reason, _, _):
+            noteUnknown(reason)
+            finish(Self.failureStatus(for: reason), generation: generation)
+        }
+    }
+
+    /// 主機認不得的結束原因:只記類別,不記原文。
+    private func noteUnknown(_ reason: TerminalCloseReason) {
+        for kind in UnknownInterpretation.kinds(closing: reason) {
+            diagnosticEvents?.record(.interpretationUnknown(kind: kind.rawValue, agent: "pane"))
+        }
+    }
+
+    private static func failureStatus(for reason: TerminalCloseReason) -> Status {
+        switch reason {
+        case .herdrNotInstalled: .unavailable(String(localized: "herdr isn’t installed on this host."))
+        case .hostUpdateRequired: .unavailable(String(localized: "Update the host service to see why this pane couldn’t open."))
+        default: .unavailable(String(localized: "Couldn’t open this Pane."))
         }
     }
 
@@ -417,7 +432,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         case .alreadyAttached: .inUse
         case .notFound: .unavailable(String(localized: "This pane no longer exists on the host."))
         case .exited: .ended
-        case .other: .disconnected
+        case .unknown, .herdrNotInstalled: .disconnected
+        case .hostUpdateRequired: .unavailable(String(localized: "Update the host service to see why this pane closed."))
         }
     }
 

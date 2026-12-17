@@ -66,11 +66,6 @@ struct PaneTerminalClientTests {
         #expect(await Self.collect(connection).last == .closed(reason))
     }
 
-    @Test("沒認得的原因保留 herdr 原文")
-    func unknownReasonKeepsText() {
-        #expect(TerminalCloseReason(herdr: "server is shutting down") == .other("server is shutting down"))
-    }
-
     @Test("stdout EOF 但沒有 terminal.closed(超大輸入、controller 被殺)→ 連線中斷，exit 0 也一樣", arguments: [
         "11-oversize-input-disconnect.stdout.ndjson", "12-sigkill-then-reattach.stdout.ndjson",
     ])
@@ -92,7 +87,7 @@ struct PaneTerminalClientTests {
         await host.expect(Self.control(), reply: FakeReply(stderr: Data("sh: herdr: command not found\n".utf8), exitCode: 127))
         let connection = try await PaneTerminalClient(channel: host).control(target: "w1:p1", columns: 40, rows: 12)
 
-        #expect(await Self.collect(connection) == [.failed(exitCode: 127, message: "sh: herdr: command not found")])
+        #expect(await Self.collect(connection) == [.failed(.herdrNotInstalled, exitCode: 127, message: "sh: herdr: command not found")])
     }
 
     @Test("輸入、resize、捲動、release 的格式與 spike 實際送給 herdr 的訊息相同")

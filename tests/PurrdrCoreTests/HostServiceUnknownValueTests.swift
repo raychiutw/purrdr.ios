@@ -122,7 +122,7 @@ struct HostServiceUnknownValueTests {
         let json = #"{"type":"pane.terminal.closed","stream_id":"r4","ending":"evicted","reason":"detached"}"#
         let message = try JSONDecoder().decode(HostServiceProtocol.ServerMessage.self, from: Data(json.utf8))
 
-        let event = try #require(PaneTerminalStreamEvent.make(message))
+        let event = try #require(PaneTerminalStreamEvent.make(message, hostAdvertisesCodes: true))
 
         guard case .closed = event else {
             Issue.record("應為 closed,實際是 \(event)")

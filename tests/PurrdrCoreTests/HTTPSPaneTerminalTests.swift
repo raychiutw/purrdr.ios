@@ -120,7 +120,47 @@ struct HTTPSPaneTerminalTests {
 
         let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
 
-        #expect(await Self.collect(connection) == [.failed(exitCode: 3, message: "herdr: cannot connect")])
+        #expect(await Self.collect(connection) == [.failed(.unknown, exitCode: 3, message: "herdr: cannot connect")])
+    }
+
+    @Test("herdr 沒裝:主機給的 code 是 herdr_not_installed,app 不看 stderr 文字")
+    func herdrMissingUsesHostCode() async throws {
+        let service = try await FakeHostService.start(.init(paneTerminalReply: .failed(exitCode: 127, message: "完全不同的文字")))
+        defer { Task { await service.stop() } }
+        // 文字不含 command not found,所以替身主機分類成 unknown;下面改由主機直接給 code。
+        let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
+        #expect(await Self.collect(connection) == [.failed(.unknown, exitCode: 127, message: "完全不同的文字")])
+
+        let missing = try await FakeHostService.start(.init(paneTerminalReply: .failed(exitCode: 127, message: "sh: herdr: command not found")))
+        defer { Task { await missing.stop() } }
+        let second = try await Self.client(missing).control(target: "w1:p1", columns: 40, rows: 12)
+        #expect(await Self.collect(second) == [.failed(.herdrNotInstalled, exitCode: 127, message: "sh: herdr: command not found")])
+    }
+
+    @Test("舊版主機沒宣告 pane_terminal_close_codes:不退回比對文字,是 hostUpdateRequired")
+    func oldHostRequiresUpdate() async throws {
+        var settings = FakeHostService.Settings(paneTerminalReply: .failed(exitCode: 127, message: "sh: herdr: command not found"))
+        settings.features = ["terminal_replay"]
+        settings.sendsCloseCodes = false
+        let service = try await FakeHostService.start(settings)
+        defer { Task { await service.stop() } }
+
+        let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
+
+        #expect(await Self.collect(connection) == [.failed(.hostUpdateRequired, exitCode: 127, message: "sh: herdr: command not found")])
+    }
+
+    @Test("宣告了能力卻沒給 code:當 unknown(不是請使用者更新)")
+    func advertisedButMissingCodeIsUnknown() async throws {
+        var settings = FakeHostService.Settings(paneTerminalReply: .failed(exitCode: 127, message: "sh: herdr: command not found"))
+        settings.features = ["pane_terminal_close_codes"]
+        settings.sendsCloseCodes = false
+        let service = try await FakeHostService.start(settings)
+        defer { Task { await service.stop() } }
+
+        let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
+
+        #expect(await Self.collect(connection) == [.failed(.unknown, exitCode: 127, message: "sh: herdr: command not found")])
     }
 
     @Test("唯讀裝置：連線標示只能看，仍收得到畫面")

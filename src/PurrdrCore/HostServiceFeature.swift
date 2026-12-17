@@ -110,6 +110,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case delegationInfo
     /// 讀 Pane 的模型、effort、權限模式與可選項 `agent.controls`(raychiutw/purrdr.host#344、purrdr.ios#1401;`welcome.features` 的 `agent_controls`)。
     case agentControls
+    /// Pane 終端機結束原因碼 `pane.terminal.closed.code`(raychiutw/purrdr.host#350;`welcome.features` 的 `pane_terminal_close_codes`)。沒有時不比對原文,請使用者更新主機服務。
+    case paneTerminalCloseCodes
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -135,6 +137,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .pushShellDone: "push_shell_done"
         case .delegationInfo: "delegation_info"
         case .agentControls: "agent_controls"
+        case .paneTerminalCloseCodes: "pane_terminal_close_codes"
         default: nil
         }
     }

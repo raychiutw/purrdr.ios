@@ -12,6 +12,8 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case agentControls = "agent_controls"
     /// 切換權限模式後,主機連續幾次回報的仍是舊值(切換沒反映出來,過渡機制 `SwitchedMode` 作廢)。
     case permissionModeSwitch = "permission_mode_switch"
+    /// Pane 終端機結束原因主機認不得(`pane.terminal.closed` 的 `code` 是 `unknown`)。
+    case paneTerminalClose = "pane_terminal_close"
 }
 
 public enum UnknownInterpretation {
@@ -36,5 +38,10 @@ public enum UnknownInterpretation {
     /// 切換權限模式後主機連續回報舊值、`SwitchedMode` 作廢時。
     public static func kinds(switchedModeExpired: Bool) -> Set<InterpretationKind> {
         switchedModeExpired ? [.permissionModeSwitch] : []
+    }
+
+    /// Pane 終端機結束的原因是 unknown 時。
+    public static func kinds(closing reason: TerminalCloseReason) -> Set<InterpretationKind> {
+        reason == .unknown ? [.paneTerminalClose] : []
     }
 }

@@ -4,6 +4,7 @@ import PurrdrCore
 import PurrdrFeatures
 import PurrdrTestSupport
 import SwiftTerm
+import Synchronization
 import Testing
 
 /// Pane 終端機畫面的 model:經假主機回放 #4 spike 錄下的 `terminal session control` 串流。
@@ -223,6 +224,64 @@ struct PaneTerminalModelTests {
         #expect(await host.waitForExecutions(2, timeout: Self.timeout) == 2)
         #expect(await host.executions.map(\.command) == [Self.control(), Self.control(takeover: true)])
         #expect(model.status == .connecting)
+    }
+
+    /// 主機以結構化結束原因收尾(不出現 herdr 原文),model 只依 code 對應。
+    private static func modelEnding(with ending: PaneTerminalEvent, events: DiagnosticEvents? = nil) async -> PaneTerminalModel {
+        let connection = FakeHostConnection()
+        await connection.expectPaneTerminal(replaying: "01-handshake-echo-release.stdout.ndjson", ending: ending)
+        let model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "w1:p1", title: "Tidy up the CSV export",
+                                      resizeDebounce: .zero, sleep: { _ in }, diagnosticEvents: events)
+        model.viewDidResize(columns: 40, rows: 12)
+        return model
+    }
+
+    @Test("主機的結構化原因碼 → 狀態(不看原文)", arguments: [
+        (TerminalCloseReason.alreadyAttached, TerminalStatus.inUse),
+        (.takenOver, .takenOver),
+        (.exited, .ended),
+        (.detached, .disconnected),
+        (.unknown, .disconnected),
+    ])
+    func closeCodeDrivesStatus(reason: TerminalCloseReason, status: TerminalStatus) async {
+        let model = await Self.modelEnding(with: .closed(reason))
+        await Self.eventually { model.status == status }
+        #expect(model.status == status)
+    }
+
+    @Test("failed 的 code:herdr 沒裝 → 白話說明;主機沒宣告 → 請更新主機服務;其餘 → 一般說明,都不秀 stderr")
+    func failedCodeDrivesMessage() async {
+        let missing = await Self.modelEnding(with: .failed(.herdrNotInstalled, exitCode: 127, message: "raw stderr"))
+        await Self.eventually { if case .unavailable = missing.status { true } else { false } }
+        #expect(missing.status == .unavailable(String(localized: "herdr isn’t installed on this host.")))
+
+        let old = await Self.modelEnding(with: .failed(.hostUpdateRequired, exitCode: 127, message: "raw stderr"))
+        await Self.eventually { if case .unavailable = old.status { true } else { false } }
+        #expect(old.status == .unavailable(String(localized: "Update the host service to see why this pane couldn’t open.")))
+
+        let other = await Self.modelEnding(with: .failed(.unknown, exitCode: 3, message: "raw stderr"))
+        await Self.eventually { if case .unavailable = other.status { true } else { false } }
+        #expect(other.status == .unavailable(String(localized: "Couldn’t open this Pane.")))
+    }
+
+    @Test("主機沒宣告原因碼的 closed:請更新主機服務,不當成一般斷線")
+    func closedWithoutCodesAsksForUpdate() async {
+        let model = await Self.modelEnding(with: .closed(.hostUpdateRequired))
+        await Self.eventually { if case .unavailable = model.status { true } else { false } }
+        #expect(model.status == .unavailable(String(localized: "Update the host service to see why this pane closed.")))
+    }
+
+    @Test("unknown 記一筆診斷類別(只有類別)")
+    func unknownReasonIsRecorded() async {
+        let recorded = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
+        let model = await Self.modelEnding(with: .closed(.unknown), events: events)
+        await Self.eventually { model.status == .disconnected }
+        await events.flush()
+        let kinds = recorded.withLock { $0 }.compactMap { event -> String? in
+            if case .interpretationUnknown(let kind, _) = event { kind } else { nil }
+        }
+        #expect(kinds == ["pane_terminal_close"])
     }
 
     @Test("被別人接管 → 可以再接管回來")
