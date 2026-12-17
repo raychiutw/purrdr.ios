@@ -38,11 +38,10 @@ struct ConversationHeaderTests {
         ConversationModelTests.snapshot { $0["agent_status"] = status }
     }
 
-    /// 一次 working 的輪詢:snapshot,接著讀一次畫面(背景 agents 窗格用);即時預覽由主機回報(`preview`,`nil` = 沒有)。
+    /// 一次 working 的輪詢:只有 snapshot(背景 agents 窗格與即時預覽都由主機回報,不讀畫面文字);即時預覽由主機回報(`preview`,`nil` = 沒有)。
     static func expectWorkingPoll(_ setup: Setup, screen: String, preview: String? = nil) async {
         await setup.host.screenStateStub.set(.claude(livePreview: preview))
         await setup.host.bridge.expect(bridge, reply: snapshot(status: "working"))
-        await setup.host.bridge.expect(bridge, reply: PaneScreens.read(text: screen))
     }
 
     /// 主機回報的即時預覽(結構化欄位,不是畫面文字)。

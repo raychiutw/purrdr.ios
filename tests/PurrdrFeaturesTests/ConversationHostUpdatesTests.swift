@@ -25,6 +25,11 @@ struct ConversationHostUpdatesTests {
         }
     }
 
+    /// 這個聊天向主機問過幾次背景 agents 窗格(`pane.screen_state` 帶 agents_pane)。
+    static func agentsPaneReads(_ connection: FakeHostConnection) async -> Int {
+        await connection.screenStateReads.filter { $0.want.contains(.agentsPane) }.count
+    }
+
     static func count(_ method: String, in connection: FakeHostConnection) async -> Int {
         await HostUpdatesTests.methods(connection).filter { $0 == method }.count
     }
@@ -132,7 +137,7 @@ struct ConversationHostUpdatesTests {
         let connection = FakeHostConnection()
         let (updates, updatesTask) = try await Self.liveUpdates(connection, initial: "working", later: ["idle"])
         defer { updatesTask.cancel() }
-        for _ in 0..<60 { await connection.expect(.paneRead, wire: Fixtures.data("pane.read.agents-pane.ndjson")) }
+        await connection.setScreenState(.claude(agentsPane: .sample()))
         let model = Self.conversation(connection, updates: updates)
         let ticks = TickSleeper()
         let chat = Task { await model.run(sleep: ticks.sleep) }
@@ -140,14 +145,14 @@ struct ConversationHostUpdatesTests {
 
         await connection.send(event: HostUpdatesTests.statusChanged(Self.paneID, status: "idle"), toSubscription: 0)
         try await waitUntil { await MainActor.run { model.agentStatus == .idle } }
-        let readsWhenIdle = await Self.count("pane.read", in: connection)
+        let readsWhenIdle = await Self.agentsPaneReads(connection)
         let ticksWhenIdle = await ticks.intervals.count
         try await waitUntil { await ticks.intervals.count >= ticksWhenIdle + 4 }
         chat.cancel()
         await chat.value
 
         #expect(await ticks.intervals.dropFirst(ticksWhenIdle + 1).allSatisfy { $0 == .seconds(2) })
-        #expect(await Self.count("pane.read", in: connection) >= readsWhenIdle + 3)
+        #expect(await Self.agentsPaneReads(connection) >= readsWhenIdle + 3)
         #expect(await Self.count("session.snapshot", in: connection) == 3)
     }
 
@@ -160,7 +165,7 @@ struct ConversationHostUpdatesTests {
         let connection = FakeHostConnection()
         let (updates, updatesTask) = try await Self.liveUpdates(connection, initial: "working", later: ["idle", "working", "done"])
         defer { updatesTask.cancel() }
-        for _ in 0..<60 { await connection.expect(.paneRead, wire: Fixtures.data("pane.read.agents-pane.ndjson")) }
+        await connection.setScreenState(.claude(agentsPane: .sample()))
         let model = Self.conversation(connection, updates: updates)
         let ticks = TickSleeper()
         let chat = Task { await model.run(sleep: ticks.sleep) }

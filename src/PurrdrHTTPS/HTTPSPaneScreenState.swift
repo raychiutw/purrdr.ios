@@ -9,6 +9,8 @@ extension HTTPSHostConnection {
             switch $0 {
             case .livePreview: .livePreview
             case .suggestion: .suggestion
+            case .agentsPane: .agentsPane
+            case .statusBar: .statusBar
             }
         }
         let reply = try await exchange(feature: "pane.screen_state") { .paneScreenState(.init(requestId: $0, paneId: paneID, want: items)) }

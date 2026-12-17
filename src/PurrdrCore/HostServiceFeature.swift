@@ -112,6 +112,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentControls
     /// 讀 Pane 畫面上由主機判讀的即時預覽與建議提示詞 `pane.screen_state`(raychiutw/purrdr.host#347、purrdr.ios#1401;`welcome.features` 的 `pane_screen_state`)。
     case paneScreenState
+    /// 同一個請求的背景 agents 窗格與狀態列判讀(raychiutw/purrdr.host#348;`welcome.features` 的 `pane_screen_agents_status`)。
+    case paneScreenAgentsStatus
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -138,6 +140,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .delegationInfo: "delegation_info"
         case .agentControls: "agent_controls"
         case .paneScreenState: "pane_screen_state"
+        case .paneScreenAgentsStatus: "pane_screen_agents_status"
         default: nil
         }
     }

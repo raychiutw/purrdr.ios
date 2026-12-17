@@ -53,7 +53,7 @@ struct ConversationWorkingScreenReadsTests {
         let clock = Clock()
         let model = Self.model(connection, clock: clock)
         for _ in 0..<6 { await connection.expect(.snapshot, wire: Self.snapshot("working")) }
-        for _ in 0..<2 { await connection.expect(.paneRead, wire: Fixtures.data("pane.read.agents-pane.ndjson")) }
+        await connection.setScreenState(.claude(agentsPane: .sample()))
 
         for _ in 0..<6 {
             await model.poll()
@@ -61,7 +61,7 @@ struct ConversationWorkingScreenReadsTests {
             clock.now += 2
         }
 
-        #expect(await Self.paneReads(connection) == 2)
+        #expect(await connection.screenStateReads.filter { $0.want.contains(.agentsPane) }.count == 2)
         #expect(await connection.unmetExpectations.isEmpty)
     }
 
@@ -71,7 +71,6 @@ struct ConversationWorkingScreenReadsTests {
         let clock = Clock()
         let model = Self.model(connection, clock: clock)
         for _ in 0..<3 { await connection.expect(.snapshot, wire: Self.snapshot("working")) }
-        await connection.expect(.paneRead, wire: Self.paneRead(text: Self.writingScreen))
         await connection.setScreenState(.claude(livePreview: "The photo tags are now grouped by season."))
 
         await model.poll()
@@ -82,7 +81,7 @@ struct ConversationWorkingScreenReadsTests {
             #expect(model.livePreview == preview)
         }
 
-        #expect(await Self.paneReads(connection) == 1)
+        #expect(await Self.paneReads(connection) == 0)  // 不讀畫面文字
         #expect(await connection.screenStateReads.count == 1)
     }
 
@@ -92,7 +91,6 @@ struct ConversationWorkingScreenReadsTests {
         let clock = Clock()
         let model = Self.model(connection, clock: clock)
         await connection.expect(.snapshot, wire: Self.snapshot("working"))
-        await connection.expect(.paneRead, wire: Self.paneRead(text: Self.writingScreen))
         await connection.expect(.snapshot, wire: Self.snapshot("blocked"))
         await connection.expect(.paneRead, wire: Self.paneRead(text: PaneScreens.text("claude-bash")))
 

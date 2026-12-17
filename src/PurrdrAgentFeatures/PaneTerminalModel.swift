@@ -48,8 +48,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 離開最新(往上捲過):「回到最新」按鈕依它顯示(#922)。
     public var isAwayFromLatest: Bool { chrome.isAwayFromLatest }
 
-    /// 畫面上認出的 Claude Code 狀態列(#931);認不出是 `nil`。
-    public private(set) var statusBar: ClaudeStatusBar?
+    /// 主機判讀的 Claude Code 狀態列(#931、ADR-0037);沒有、看不懂、舊主機都是 `nil`(不退回讀畫面文字)。
+    public private(set) var statusBar: ReportedStatusBar?
     /// 狀態列是否展開:每次進入畫面都從收起開始,不記住。
     public private(set) var isStatusBarExpanded = false
     public func toggleStatusBar() {
@@ -57,18 +57,38 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         isStatusBarExpanded.toggle()
     }
 
-    private var lastScreenText: String?
-    /// 實際解析過畫面文字的次數(測試接縫:驗證同一段文字不重複解析)。
-    package private(set) var screenParseCount = 0
+    /// 已連線期間每隔多久向主機問一次狀態列(沒有畫面文字可當變動訊號,改定時問;一次一個 `pane.screen_state`)。
+    package static let statusBarInterval: Duration = .seconds(3)
+    @ObservationIgnored private let unknownInterpretations = UnknownInterpretationReporter()
+    private var statusBarTask: Task<Void, Never>?
+    /// 實際送出 `pane.screen_state` 的次數(測試接縫)。
+    package private(set) var statusBarReadCount = 0
 
-    /// 畫面回報目前的畫面文字:每份輸出後呼叫,沒變就不解析也不寫。
-    public func setScreenText(_ text: String) {
-        guard text != lastScreenText else { return }
-        lastScreenText = text
-        screenParseCount += 1
-        let next = ClaudeStatusBar.parse(screen: text)
+    /// 向主機問一次狀態列並套用:主機明確沒宣告能力不問;失敗沿用上次;畫面上沒有、看不懂、這個 Agent 沒有都不顯示(看不懂記診斷類別)。
+    package func refreshStatusBar() async {
+        let client = client
+        if await client.hostAdvertises(.paneScreenState) == false { return }
+        if await client.hostAdvertises(.paneScreenAgentsStatus) == false { return }
+        statusBarReadCount += 1
+        guard let state = try? await client.screenState(paneID: paneID, want: [.statusBar]),
+              let reading = state.statusBar else { return }
+        unknownInterpretations.note(state, agent: state.agent, to: diagnosticEvents)
+        let next = reading.value
         if next != statusBar { statusBar = next }
         if next == nil, isStatusBarExpanded { isStatusBarExpanded = false }
+    }
+
+    /// 連上之後開始定時問狀態列;換連線(世代改變)或離開畫面就停。
+    private func startStatusBarPolling(generation: Int) {
+        statusBarTask?.cancel()
+        let sleep = sleep
+        statusBarTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.generation == generation else { return }
+                await self.refreshStatusBar()
+                try? await sleep(Self.statusBarInterval)
+            }
+        }
     }
 
     /// 這條連線的重播已畫進本機 scrollback(#902):之後滑動由模擬器捲。重播失敗或主機不認得時是 `false`,維持逐列送 `terminal.scroll`。
@@ -299,6 +319,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 回到畫面時由 `resume()` 重新套用。
     public func hangUp() {
         isStatusBarExpanded = false
+        statusBarTask?.cancel()
         resizeTask?.cancel()
         replayTask?.cancel()
         replayDeadlineTask?.cancel()
@@ -388,6 +409,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             }
             if status == .connecting {
                 status = .connected
+                startStatusBarPolling(generation: generation)
                 // 開啟期間尺寸變了：handshake 用的是舊格數，補送一次。
                 sendResizeIfNeeded()
             }

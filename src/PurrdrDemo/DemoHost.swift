@@ -505,7 +505,8 @@ public actor DemoHost: HostChannel {
                 .exit(code: 0),
             ])
         }
-        return DemoPaneSession(columns: control.columns, rows: control.rows)
+        let target = control.target
+        return DemoPaneSession(columns: control.columns, rows: control.rows) { [weak self] in await self?.showStatusBar(paneID: target) }
     }
 
     private func respond(to requestLine: Data) -> (line: Data, keepsOpen: Bool) {
@@ -546,6 +547,7 @@ public actor DemoHost: HostChannel {
         let isAntigravity = paneID == DemoAntigravity.paneID && scenario == .antigravity
         let isCodex = paneID == "w3:p1" || paneID == "term_demo03"
         let agent = isAntigravity ? "agy" : isCodex ? "codex" : "claude"
+        let isClaude = !isAntigravity && !isCodex
         var result = HostServiceProtocol.PaneScreenStateResult(requestId: requestID, agent: agent)
         if want.contains(.livePreview) {
             result.livePreview = answers.livePreview(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
@@ -557,8 +559,26 @@ public actor DemoHost: HostChannel {
                 result.suggestion = answers.promptSuggestion(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
             }
         }
+        // 背景 agents 窗格與狀態列只有 Claude Code 有;狀態列在 Demo 終端機輸入 `statusbar` 之後才有。
+        if want.contains(.agentsPane) {
+            result.agentsPane = isClaude ? .init(state: .none) : .init(state: .unsupported)
+        }
+        if want.contains(.statusBar) {
+            result.statusBar = !isClaude ? .init(state: .unsupported)
+                : statusBarShownPanes.contains(paneID) ? Self.demoStatusBar : .init(state: .none)
+        }
         return result
     }
+
+    /// Demo 終端機畫出狀態列(`statusbar` 指令)的 Pane。
+    private var statusBarShownPanes: Set<String> = []
+
+    func showStatusBar(paneID: String) { statusBarShownPanes.insert(paneID) }
+
+    private static let demoStatusBar = HostServiceProtocol.StatusBarReading(
+        state: .found,
+        lines: ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"],
+        summary: "5h 28% · 7d 12% · ctx 41%")
 
     /// Demo 的一項控制值(`agent.controls.result` 的 wire 形狀)。
     private enum DemoControl {
@@ -666,7 +686,11 @@ private actor DemoPaneSession: ExecSession {
         + (1...60).map { "Exported row \($0) of 60" }
         + ["Wrote export/ledger-2026-11.csv"]
 
-    init(columns: Int, rows: Int) {
+    /// 輸入 `statusbar` 時通知主機:畫出 Claude Code 狀態列,之後 `pane.screen_state` 才回得出來。
+    private let onStatusBar: @Sendable () async -> Void
+
+    init(columns: Int, rows: Int, onStatusBar: @escaping @Sendable () async -> Void) {
+        self.onStatusBar = onStatusBar
         (output, continuation) = AsyncThrowingStream<ExecOutput, any Error>.makeStream()
         self.columns = columns
         self.rows = rows
@@ -734,6 +758,10 @@ private actor DemoPaneSession: ExecSession {
         for scalar in String(decoding: bytes, as: UTF8.self).unicodeScalars {
             switch scalar.value {
             case 0x0D:
+                if line.trimmingCharacters(in: .whitespaces) == "statusbar" {
+                    let notify = onStatusBar
+                    Task { await notify() }
+                }
                 echo += "\r\n" + Self.run(line) + Self.prompt
                 line = ""
             case 0x03:

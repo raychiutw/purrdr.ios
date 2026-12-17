@@ -29,8 +29,8 @@ struct PaneScreenRoundTests {
 
     nonisolated static let rows: [Row] = [
         Row(
-            name: "提示、面板、背景 agents 窗格共用一次純文字",
-            needs: [.prompt, .panel, .agentsPane], reads: [.text]),
+            name: "提示、面板共用一次純文字",
+            needs: [.prompt, .panel], reads: [.text]),
         Row(
             name: "權限模式切換後的確認每次都重讀(明列的例外)",
             needs: [.permissionModeVerify, .permissionModeVerify, .permissionModeVerify], reads: [.text, .text, .text]),
@@ -76,7 +76,7 @@ struct PaneScreenRoundTests {
         let round = PaneScreenRound(read: { try await reader.read($0) })
         let first = await round.screen(for: .prompt)
         let second = await round.screen(for: .panel)
-        let third = await round.screen(for: .agentsPane)
+        let third = await round.screen(for: .permissionModeVerify)
         #expect(first == nil)
         #expect(second == nil)
         #expect(third == nil)
