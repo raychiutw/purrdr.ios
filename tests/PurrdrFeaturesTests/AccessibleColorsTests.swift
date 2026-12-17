@@ -288,7 +288,7 @@ struct PlanUsageColorsTests {
     }
 }
 
-/// 流量圖兩階綠(#649):行動網路 = 主色,Wi-Fi = 同色相的另一階;對頁面 ≥ 3:1、兩者看得出差別。
+/// 流量圖配色:行動網路 = 系統綠、Wi-Fi = 具名圖表色(2026-12-18 使用者決定);Wi-Fi 對頁面 ≥ 3:1。
 @Suite("流量圖的配色")
 struct DataUsageColorsTests {
     /// 長條實際出現的背景:grouped 頁(淺色 `#F2F2F7`、深色 base 純黑)與卡片(白、`#1C1C1E`、`#2C2C2E`),增加對比用系統的增強值。
@@ -297,28 +297,25 @@ struct DataUsageColorsTests {
     static let dark = Array(AccessibleColorsTests.darkSecondaryBackgrounds.dropLast())
     static let darkHighContrast = AccessibleColorsTests.darkHighContrastBackgrounds
 
-    @Test("行動網路就是主色(四值等於 AccentColor Asset)")
-    func cellularIsAccent() throws {
-        let accent = try AccentColorTests.accentColorAsset()
-        let cellular = AccessibleColors.dataUsageCellular
-        #expect(cellular.light == accent.light && cellular.dark == accent.dark)
-        #expect(cellular.lightHighContrast == accent.lightHighContrast && cellular.darkHighContrast == accent.darkHighContrast)
+    @Test("Wi-Fi 淺色是原來的深綠(BrandColor.dataUsageWifi,使用者 2026-12-18 決定),深色與增加對比取主色的深色與高對比值")
+    func wifiIsTheNamedChartColor() {
+        let wifi = AccessibleColors.dataUsageWifi
+        #expect(wifi.light == BrandColor.dataUsageWifi)
+        #expect(wifi.dark == BrandColor.dark)
+        #expect(wifi.lightHighContrast == BrandColor.lightHighContrast && wifi.darkHighContrast == BrandColor.darkHighContrast)
     }
 
-    @Test("Wi-Fi:深淺色與增加對比對頁面與卡片底 ≥ 3:1,與行動網路至少差 1.5:1,且是同色相的綠")
+    @Test("Wi-Fi:深淺色與增加對比對頁面與卡片底 ≥ 3:1,且是綠色(行動網路是系統綠,不在此檢查)")
     func wifiContrast() {
         let wifi = AccessibleColors.dataUsageWifi
-        let cellular = AccessibleColors.dataUsageCellular
-        let cases: [(String, ThemeColor, ThemeColor, [ThemeColor])] = [
-            ("淺色", wifi.light, cellular.light, Self.light), ("淺色高對比", wifi.lightHighContrast, cellular.lightHighContrast, Self.lightHighContrast),
-            ("深色", wifi.dark, cellular.dark, Self.dark), ("深色高對比", wifi.darkHighContrast, cellular.darkHighContrast, Self.darkHighContrast),
+        let cases: [(String, ThemeColor, [ThemeColor])] = [
+            ("淺色", wifi.light, Self.light), ("淺色高對比", wifi.lightHighContrast, Self.lightHighContrast),
+            ("深色", wifi.dark, Self.dark), ("深色高對比", wifi.darkHighContrast, Self.darkHighContrast),
         ]
-        for (name, color, cell, backgrounds) in cases {
+        for (name, color, backgrounds) in cases {
             for background in backgrounds {
                 #expect(color.contrastRatio(with: background) >= 3, "\(name) Wi-Fi \(color) 對 \(background)")
             }
-            let gap = color.contrastRatio(with: cell)
-            #expect(gap >= 1.5, "\(name) Wi-Fi \(color) 與行動網路 \(cell) 只差 \(gap)")
             #expect(color.green > color.red && color.green >= color.blue, "\(name) 不是綠色")
         }
     }

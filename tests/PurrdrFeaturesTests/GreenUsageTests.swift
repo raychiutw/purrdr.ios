@@ -82,8 +82,8 @@ extension SourceSlice {
 /// 終端機 ANSI 的綠是語意色,不在掃描範圍(它在 PurrdrCore 的 XtermPalette 與 PaneTerminalView)。
 @Suite("綠色只用主色")
 struct GreenUsageTests {
-    /// 不屬於 app 自繪色的檔案:終端機。
-    private static let exempt: Set<String> = ["PaneTerminalView.swift"]
+    /// 不屬於 app 自繪色的檔案:終端機;流量圖行動網路的系統綠 token。
+    private static let exempt: Set<String> = ["PaneTerminalView.swift", "DataUsageCellularColor.swift"]  // 終端機;流量圖行動網路用系統綠(使用者 2026-12-18 決定)
 
     private static func scanned() throws -> [SourceFile] {
         let features = SourceScan.files(.features)
@@ -132,15 +132,15 @@ struct GreenUsageTests {
     @Test("掃描:三種色碼寫法都讀得出數值,多行與標籤不影響")
     func colorLiteralScanning() {
         let file = SourceFile(name: "S.swift", text: """
-        let a = Color(red: 0x10 / 255, green: 0.8, blue: 0.3)
-        let b = Color(.sRGB, red: 0.1, green: 0.8, blue: 0.2)
+        let a = Color(red: 0x10 / 255, green: 0.8, blue: 0.3)  // colorHex:exempt 掃描器樣本
+        let b = Color(.sRGB, red: 0.1, green: 0.8, blue: 0.2)  // colorHex:exempt 掃描器樣本
         let c = ThemeColor(0x10, 0xC0, 0x20)
-        let d = X(red: 0x10, green: 0xC0, blue: 0x20)
+        let d = X(red: 0x10, green: 0xC0, blue: 0x20)  // colorHex:exempt 掃描器樣本
         let e = Color(
             red: 0.1,
             green: 0.8,
-            blue: 0.2)
-        let f = "#10C020"
+            blue: 0.2)  // colorHex:exempt 掃描器樣本
+        let f = "#10C020"  // colorHex:exempt 掃描器樣本
         """)
         let decimals = file.all.decimalColorLiterals()
         #expect(decimals.map(\.match.line) == [2, 5])
