@@ -43,6 +43,7 @@ struct SettingsTab: View {
     var isSelected = true
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.interruptionCenter) private var interruptions
     @State private var flow = SettingsFlow()
     /// 只給帳號頁的通知對話框用(登入／加入流程在 sheet 自己的狀態裡,#1263)。
     @State private var alertsEntry = AccountEntryFlow()
@@ -64,7 +65,11 @@ struct SettingsTab: View {
                 .topBarPage(topBarContent)
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
-        .onChange(of: isSelected) { _, selected in if !selected { flow.closeModals() } }
+        .onAppear {
+            flow.attach(interruptions)
+            flow.tabSelectionChanged(isSelected)
+        }
+        .onChange(of: isSelected) { _, selected in flow.tabSelectionChanged(selected) }
         // 主機狀態跟聊天列表同一份更新來源(每台主機的 `HostUpdates`):聊天 tab 的即時更新在 tab 切走時會停,
         // 設定顯示期間(前景且選中)自己掛上去,列與詳細頁的狀態才會隨斷線、恢復、備援變動。
         .task(id: StatusRunKey(active: scenePhase == .active, selected: isSelected, lists: hosts.agentList.runKey)) {
