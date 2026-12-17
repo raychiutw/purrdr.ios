@@ -12,6 +12,10 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case delegationResult = "delegation_result"
     /// Agent 控制(模型、effort、權限模式)主機讀不出來(`agent.controls` 的 state 是 `unknown`)。
     case agentControls = "agent_controls"
+    /// 使用者訊息的上傳清單,`state` 是 `unknown`(看起來有上傳卻抽不出路徑)。
+    case uploadList = "upload_list"
+    /// 核准預覽,`state` 是 `unknown`(主機看不懂工具輸入,預覽是備援)。
+    case approvalPreview = "approval_preview"
     /// 即時預覽:畫面有內容但主機看不懂(`pane.screen_state` 的 live_preview 是 `unknown`)。
     case livePreview = "live_preview"
     /// 建議提示詞:畫面有內容但主機看不懂(`pane.screen_state` 的 suggestion 是 `unknown`)。
@@ -23,6 +27,7 @@ public enum UnknownInterpretation {
     public static func kinds(in messages: [TranscriptMessage]) -> Set<InterpretationKind> {
         var found: Set<InterpretationKind> = []
         for message in messages {
+            if message.uploads?.state == .unknown { found.insert(.uploadList) }
             for part in message.parts {
                 guard case .toolResult(_, _, _, _, let question, let delegation) = part else { continue }
                 if question?.outcome == .unknown { found.insert(.questionResult) }
@@ -30,6 +35,11 @@ public enum UnknownInterpretation {
             }
         }
         return found
+    }
+
+    /// 核准請求的預覽主機看不懂(`preview.state` 是 `unknown`,顯示的是備援)。
+    public static func kinds(in permission: HostServiceProtocol.PermissionContent) -> Set<InterpretationKind> {
+        permission.preview?.state == .unknown ? [.approvalPreview] : []
     }
 
     /// 這批 Agent 請求裡含有哪些「判讀為 unknown」的類別。

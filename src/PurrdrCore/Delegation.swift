@@ -29,15 +29,19 @@ public struct DelegationCall: Sendable, Equatable, Hashable, Codable {
     public var detail: String?
     public var agentType: String?
     public var model: String?
+    /// 給人看的模型名稱(主機排好,`welcome.features` 有 `model_display` 才有;app 不自己排)。
+    public var modelDisplay: String?
     public var isBackground: Bool
 
-    public init(kind: Kind, callID: String?, title: String?, detail: String? = nil, agentType: String? = nil, model: String? = nil, isBackground: Bool = false) {
+    public init(kind: Kind, callID: String?, title: String?, detail: String? = nil, agentType: String? = nil, model: String? = nil,
+                modelDisplay: String? = nil, isBackground: Bool = false) {
         self.kind = kind
         self.callID = callID
         self.title = title
         self.detail = detail
         self.agentType = agentType
         self.model = model
+        self.modelDisplay = modelDisplay
         self.isBackground = isBackground
     }
 }
@@ -73,6 +77,8 @@ public struct SubagentCard: Sendable, Equatable, Hashable {
     public var title: String
     public var agentType: String?
     public var model: String?
+    /// 給人看的模型名稱(來自主機,沒有就顯示 `model` 原值)。
+    public var modelDisplay: String?
     public var isBackground: Bool
     public var status: DelegationStatus
     public var startedAt: Date?
@@ -84,7 +90,7 @@ public struct SubagentCard: Sendable, Equatable, Hashable {
     public var result: String?
     public var agentID: String?
 
-    public init(id: String, callID: String?, title: String, agentType: String? = nil, model: String? = nil, isBackground: Bool = false,
+    public init(id: String, callID: String?, title: String, agentType: String? = nil, model: String? = nil, modelDisplay: String? = nil, isBackground: Bool = false,
                 status: DelegationStatus = .running, startedAt: Date? = nil, duration: Double? = nil, tokens: Int? = nil,
                 toolCalls: Int? = nil, result: String? = nil, agentID: String? = nil) {
         self.id = id
@@ -92,6 +98,7 @@ public struct SubagentCard: Sendable, Equatable, Hashable {
         self.title = title
         self.agentType = agentType
         self.model = model
+        self.modelDisplay = modelDisplay
         self.isBackground = isBackground
         self.status = status
         self.startedAt = startedAt
