@@ -101,18 +101,24 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
     public func readSnapshot() async throws -> HostSnapshot { try await client.snapshot() }
     public func herdrVersion() async throws -> String { try await client.ping() }
     public func listIntegrations() async throws -> [AgentIntegration] { try await client.integrations() }
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        guard let host = channel as? any AgentControlsStubbing else { throw HostServiceError.unsupported("agent.controls.switch") }
+        return try await host.agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
+    }
+
+    /// 切換與畫面判讀能力以 stub 設定為準;其他能力不知道(`nil`)。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        if let host = channel as? any ScreenStateStubbing {
+            if feature == .paneScreenState { return await host.screenStateStub.advertised }
+            if feature == .paneScreenAgentsStatus { return await host.screenStateStub.agentsStatusAdvertised }
+        }
+        guard feature == .agentControlsSwitch, let host = channel as? any AgentControlsStubbing else { return nil }
+        return await host.agentControlsStub.advertisesSwitch
+    }
+
     public func agentControls(paneID: String) async throws -> ReportedAgentControls {
         guard let host = channel as? any AgentControlsStubbing else { throw HostServiceError.unsupported("agent.controls") }
         return try await host.agentControlsStub.respond(paneID: paneID)
-    }
-
-    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
-        guard let host = channel as? any ScreenStateStubbing else { return nil }
-        switch feature {
-        case .paneScreenState: return await host.screenStateStub.advertised
-        case .paneScreenAgentsStatus: return await host.screenStateStub.agentsStatusAdvertised
-        default: return nil
-        }
     }
 
     public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {

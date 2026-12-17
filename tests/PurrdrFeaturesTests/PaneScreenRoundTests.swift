@@ -29,12 +29,7 @@ struct PaneScreenRoundTests {
 
     nonisolated static let rows: [Row] = [
         Row(
-            name: "提示、面板共用一次純文字",
-            needs: [.prompt, .panel], reads: [.text]),
-        Row(
-            name: "權限模式切換後的確認每次都重讀(明列的例外)",
-            needs: [.permissionModeVerify, .permissionModeVerify, .permissionModeVerify], reads: [.text, .text, .text]),
-        Row(name: "確認讀過的畫面也算這輪已讀", needs: [.permissionModeVerify, .panel], reads: [.text]),
+                    Row(name: "同一輪同一種需求只讀一次(沒有例外)", needs: [.panel, .panel, .panel], reads: [.text]),
         Row(name: "沒有任何需求就不讀", needs: [], reads: []),
     ]
 
@@ -51,9 +46,9 @@ struct PaneScreenRoundTests {
     func beginStartsNewRound() async {
         let reader = Reader()
         let round = PaneScreenRound(read: { try await reader.read($0) })
-        _ = await round.screen(for: .prompt)
+        _ = await round.screen(for: .panel)
         round.begin()
-        _ = await round.screen(for: .prompt)
+        _ = await round.screen(for: .panel)
         #expect(reader.formats == [.text, .text])
     }
 
@@ -62,7 +57,7 @@ struct PaneScreenRoundTests {
         let reader = Reader()
         reader.failures = [HerdrError.deadlineExceeded]
         let round = PaneScreenRound(read: { try await reader.read($0) })
-        let first = await round.screen(for: .prompt)
+        let first = await round.screen(for: .panel)
         let second = await round.screen(for: .panel)
         #expect(first == nil)
         #expect(second == reader.text)
@@ -74,7 +69,7 @@ struct PaneScreenRoundTests {
         let reader = Reader()
         reader.failures = [HerdrError.herdr(code: "pane_not_found", message: "pane_not_found")]
         let round = PaneScreenRound(read: { try await reader.read($0) })
-        let first = await round.screen(for: .prompt)
+        let first = await round.screen(for: .panel)
         let second = await round.screen(for: .panel)
         let third = await round.screen(for: .permissionModeVerify)
         #expect(first == nil)
@@ -82,7 +77,7 @@ struct PaneScreenRoundTests {
         #expect(third == nil)
         #expect(reader.formats == [.text])
         round.begin()
-        #expect(await round.screen(for: .prompt) == reader.text)
+        #expect(await round.screen(for: .panel) == reader.text)
         #expect(reader.formats == [.text, .text])
     }
 
@@ -91,9 +86,9 @@ struct PaneScreenRoundTests {
         let reader = Reader()
         reader.failures = [HostServiceError.hostServiceUpdateRequired(.paneRead, installedVersion: "0.6.0")]
         let round = PaneScreenRound(read: { try await reader.read($0) })
-        _ = await round.screen(for: .prompt)
+        _ = await round.screen(for: .panel)
         #expect(round.updateRequiredMessage != nil)
-        _ = await round.screen(for: .prompt)
+        _ = await round.screen(for: .panel)
         #expect(round.updateRequiredMessage == nil)
     }
 

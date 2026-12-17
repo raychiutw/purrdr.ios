@@ -161,6 +161,18 @@ struct QuestionCardModelTests {
         observing.cancel()
     }
 
+    @Test("畫面已變(pane_changed):提示看最新的選項,不是送出失敗,草稿保留")
+    func screenChangedShowsItsOwnNotice() async {
+        let host = AgentRequestsModelTests.FakeAgentRequestHost(questionError: HostServiceError.paneChanged)
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1")])
+
+        await card.tapOption(0)
+
+        #expect(card.failure == .screenChanged)
+        #expect(card.session.isSelected(option: 0, in: 0))
+        observing.cancel()
+    }
+
     @Test("送出失敗:留著草稿與錯誤,不自動重送;使用者再按才送")
     func failedSendKeepsDraftAndDoesNotResend() async {
         let host = AgentRequestsModelTests.FakeAgentRequestHost(questionError: HostServiceError.unexpectedResponse)

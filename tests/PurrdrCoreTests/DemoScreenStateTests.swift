@@ -13,7 +13,7 @@ struct DemoScreenStateTests {
         return try await connection.paneScreenState(paneID: paneID, want: [.livePreview, .suggestion])
     }
 
-    @Test("ledger 有建議、沒有預覽;送出 prompt 後換下一句,再送就沒有;開面板的 slash 指令不算")
+    @Test("ledger 有建議、沒有預覽;送出 prompt 後換下一句,再送就沒有")
     func suggestionAdvancesWithPrompts() async throws {
         let host = DemoHost()
         let client = HerdrClient(channel: host)
@@ -21,10 +21,6 @@ struct DemoScreenStateTests {
 
         #expect(try await Self.state(on: host).suggestion == .text(first))
         #expect(try await Self.state(on: host).livePreview == ReportedScreenReading.absent)
-
-        _ = try await client.prompt(target: "w1:p1", text: "/model", wait: nil)
-        try await client.sendKeys(paneID: "w1:p1", keys: ["esc"])
-        #expect(try await Self.state(on: host).suggestion == .text(first))
 
         _ = try await client.prompt(target: "w1:p1", text: first, wait: nil)
         #expect(try await Self.state(on: host).suggestion == .text("Run the tests"))

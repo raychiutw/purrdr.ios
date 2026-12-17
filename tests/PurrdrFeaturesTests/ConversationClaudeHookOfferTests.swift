@@ -38,28 +38,26 @@ struct ConversationClaudeHookOfferTests {
 
     private static func setup(
         hooks: ClaudeHooksState, readOnly: Bool = false, failing: Bool = false, integration: AgentIntegrationModel? = nil
-    ) throws -> (setup: ConversationAnswerTests.Setup, hooks: ClaudeHooksSettingsModel, box: Box) {
+    ) throws -> (setup: ConversationSetup.Setup, hooks: ClaudeHooksSettingsModel, box: Box) {
         let box = Box(hooks)
         box.fails.withLock { $0 = failing }
         let model = ClaudeHooksSettingsModel(connection: HooksConnection(state: box, readOnly: readOnly))
-        let setup = try ConversationAnswerTests.setup(links: .init(agentIntegration: integration, claudeHooks: model))
+        let setup = try ConversationSetup.setup(links: .init(agentIntegration: integration, claudeHooks: model))
         return (setup, model, box)
     }
 
     private static let notInstalled = ClaudeHooksState(isActive: false, claudeFound: true)
 
-    private static func prepared(_ setup: ConversationAnswerTests.Setup) async {
-        await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
-        await setup.model.poll()
+    private static func prepared(_ setup: ConversationSetup.Setup) async {
+        await ConversationSetup.openTerminalOnlyQuestion(setup)
         await setup.model.prepareClaudeHook()
     }
 
-    @Test("hook 沒裝:提問畫面出現開啟入口,同意後才送出,開啟後入口消失")
+    @Test("hook 沒裝:只能到終端機回答的提問出現開啟入口,同意後才送出,開啟後入口消失")
     func offersInstallThenHides() async throws {
         let (setup, hooks, _) = try Self.setup(hooks: Self.notInstalled)
-        await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
-        await setup.model.poll()
-        // 提示一出現,model 自己在背景讀 hook 狀態,不靠卡片 view 的 `.task`(#1288:聊天列表的卡片沒有執行它,入口永遠不出現)。
+        await ConversationSetup.openTerminalOnlyQuestion(setup)
+        // 請求一出現,model 自己在背景讀 hook 狀態,不靠卡片 view 的 `.task`(#1288:聊天列表的卡片沒有執行它,入口永遠不出現)。
         await setup.model.claudeHookPreparation?.value
         #expect(setup.model.claudeHookOffer == .install)
 
@@ -74,7 +72,7 @@ struct ConversationClaudeHookOfferTests {
     @Test("Codex 的聊天:Claude Code hook 入口不出現(只對 Claude Code),即使 hook 沒裝、也不會去讀狀態(#1048)")
     func codexChatNeverOffersClaudeHook() async throws {
         let (setup, hooks, _) = try Self.setup(hooks: Self.notInstalled)
-        await ConversationAnswerTests.expectPoll(setup, kind: "codex", screen: nil)
+        await ConversationSetup.expectPoll(setup, kind: "codex", screen: nil)
         await setup.model.poll()
         await setup.model.prepareClaudeHook()
 
@@ -139,13 +137,13 @@ struct ConversationClaudeHookOfferTests {
         await Self.prepared(setup)
         await setup.model.prepareQuestionIntegration()
 
-        #expect(setup.model.questionIntegrationStatus == .needsInstall)
+        #expect(setup.model.integrationOfferStatus == .needsInstall)
         #expect(setup.model.claudeHookOffer == nil)
 
         await setup.model.installIntegration()
         await integration.confirmConsent()
 
-        #expect(setup.model.questionIntegrationStatus == .installed(restartRequired: true))
+        #expect(setup.model.integrationOfferStatus == .installed(restartRequired: true))
         #expect(setup.model.claudeHookOffer == nil)
     }
 
@@ -158,7 +156,7 @@ struct ConversationClaudeHookOfferTests {
         await Self.prepared(setup)
         await setup.model.prepareQuestionIntegration()
 
-        #expect(setup.model.questionIntegrationStatus == nil)
+        #expect(setup.model.integrationOfferStatus == nil)
         #expect(setup.model.claudeHookOffer == .install)
     }
 }
@@ -172,7 +170,7 @@ struct ClaudeHookOfferWiringTests {
 
     @Test("提問卡與核准卡都掛上入口;入口只在 install 或 unreadable 時畫東西")
     func offerIsWiredIntoBothCards() throws {
-        #expect(try Self.file("NeedsYouCard.swift").contains("ClaudeHookOffer(conversation:"))
+        #expect(try Self.file("QuestionCardViews.swift").contains("ClaudeHookOffer(conversation:"))
         #expect(try Self.file("AgentRequestCardViews.swift").contains("ClaudeHookOffer(conversation:"))
         let section = try Self.file("ClaudeHooksSection.swift")
         #expect(section.contains("conversation.claudeHookOffer"))

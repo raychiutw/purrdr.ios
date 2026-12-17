@@ -1,29 +1,21 @@
 import Foundation
 import PurrdrCore
 
-/// 每輪的 Pane 畫面(#559):聊天輪詢裡所有要看 Pane 畫面的用途(提示、slash 面板、
-/// 權限模式切換確認)都向這裡要;**同一輪最多讀一次**,後來的需求共用已讀到的畫面。
+/// 每輪的 Pane 畫面(#559):聊天輪詢裡所有要看 Pane 畫面的用途(slash 面板)
+/// 都向這裡要(「需要你」、控制切換都由主機判讀,ADR-0037);**同一輪最多讀一次**,後來的需求共用已讀到的畫面。
 /// 指令預算(R-F01、#204)寫在這個 interface:用途只說「我要看畫面」,讀不讀、讀哪種格式由這裡決定,
 /// 新增一種用途不會不小心多送一個主機指令。
 ///
 /// - 一輪從 `begin()` 起算(聊天的 `poll()` 開頭);輪詢迴圈裡 `poll()` 之後的狀態列、權限模式探測屬於同一輪。
 /// - 格式一律是純文字。即時預覽、建議提示詞、背景 agents 窗格與狀態列不在這裡:它們由主機判讀(`pane.screen_state`,ADR-0037,#1409)。
 /// - 讀不到(主機離線、服務太舊…)**不快取**:同一輪下一個需求會再試一次,與原本各用途自己讀時的行為相同。
-/// - 唯一的例外是 `.permissionModeVerify`:按了 Shift+Tab 之後要確認畫面真的變了,每次都重讀(讀到的畫面
-///   也算這輪已讀)。
 /// - 主機服務太舊讀不了畫面時,說明放在 `updateRequiredMessage`(讀得到就拿掉)。
 @MainActor
 package final class PaneScreenRound {
     /// 這次要用畫面做什麼。
     package enum Need: Equatable, Sendable, CaseIterable {
-        /// 找「需要你」的提示。
-        case prompt
         /// 找 slash 面板。
         case panel
-        /// 按 Shift+Tab 之後確認權限模式:一律重讀。
-        case permissionModeVerify
-
-        fileprivate var alwaysReads: Bool { self == .permissionModeVerify }
     }
 
     private let readPane: @MainActor (PaneReadFormat) async throws -> String
@@ -89,7 +81,7 @@ package final class PaneScreenRound {
 
     /// 這個需求要的畫面(純文字);讀不到是 `nil`。暫時讀不到不快取(下一個需求再試),pane 不存在則這一輪不再讀。
     package func screen(for need: Need) async -> String? {
-        if !need.alwaysReads, plain != nil { return plain }
+        if plain != nil { return plain }
         if paneIsGone { return nil }
         do {
             let screen = try await readPane(.text)

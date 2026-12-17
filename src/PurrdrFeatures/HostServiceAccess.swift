@@ -571,6 +571,44 @@ extension UITestingHostServiceConnection: HostServiceConnectionWrapping {
     }
 }
 
+/// UI 測試的 Agent 請求(核准卡、提問卡):Demo 的結構化請求在 HTTPS 情境也出現;唯讀權杖照主機服務的規則回報唯讀、答不了。
+/// 權杖在每次呼叫時才讀(配對先於存檔,但這條連線可能在權杖寫入之前就被組出來)。
+extension UITestingHostServiceConnection: AgentRequestHostProviding {
+    var agentRequestHost: (any AgentRequestHosting)? {
+        // 請求能不能用看主機宣告的能力(`welcome.features`),不看回報的版本:`-demoOutdatedHostService` 的主機仍有核准卡。
+        guard let https = base as? HTTPSHostConnection else { return nil }
+        return UITestingAgentRequestHost(base: https, deviceToken: deviceToken)
+    }
+}
+
+private struct UITestingAgentRequestHost: AgentRequestHosting {
+    let base: HTTPSHostConnection
+    let deviceToken: @Sendable () throws -> String?
+
+    private func requireToken() throws -> String {
+        guard let token = try deviceToken() else { throw HostServiceError.unreachable }
+        return token
+    }
+
+    func isReadOnlyDevice() async throws -> Bool { try requireToken() == UITestingHostServiceConnection.readOnlyToken }
+    func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { await base.hostAdvertises(feature) }
+    func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
+        _ = try requireToken()
+        return try await base.subscribeToAgentRequests()
+    }
+    func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
+        if try await isReadOnlyDevice() { throw HostServiceError.readOnlyDevice }
+        return try await base.answerPermission(agentRequestID: agentRequestID, choice: choice)
+    }
+    func answerQuestion(
+        agentRequestID: String, action: HostServiceProtocol.QuestionAction,
+        answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
+    ) async throws -> HostServiceProtocol.QuestionAnswerResult {
+        if try await isReadOnlyDevice() { throw HostServiceError.readOnlyDevice }
+        return try await base.answerQuestion(agentRequestID: agentRequestID, action: action, answers: answers, note: note)
+    }
+}
+
 /// UI 測試的推播外掛安裝:與真主機同一條 `push.*`(#783),由 Demo 主機的主機服務在記憶體回應。
 extension UITestingHostServiceConnection: PushPluginInstallerProviding {
     func pushPluginInstallers() -> (@Sendable (PushDeviceID) -> any PushPluginInstalling)? {

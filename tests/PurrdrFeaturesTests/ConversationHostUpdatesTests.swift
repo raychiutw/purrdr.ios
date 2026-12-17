@@ -96,7 +96,6 @@ struct ConversationHostUpdatesTests {
         let connection = FakeHostConnection()
         let (updates, updatesTask) = try await Self.liveUpdates(connection, initial: "idle", later: ["blocked"])
         defer { updatesTask.cancel() }
-        for _ in 0..<5 { await connection.expect(.paneRead, wire: Self.paneRead(screen: "claude-ask-question")) }
         let model = Self.conversation(connection, updates: updates)
         let neverFires = RecordingSleeper()
         let chat = Task { await model.run(sleep: neverFires.sleep) }
@@ -105,30 +104,8 @@ struct ConversationHostUpdatesTests {
 
         await connection.send(event: HostUpdatesTests.statusChanged(Self.paneID, status: "blocked"), toSubscription: 0)
 
-        // 提問卡的畫面讀取排在讀對話紀錄之後(#356),狀態變了之後才出現。
-        try await waitUntil { await MainActor.run { model.agentStatus == .blocked && model.prompt != nil } }
+        try await waitUntil { await MainActor.run { model.agentStatus == .blocked } }
         #expect(await Self.count("session.snapshot", in: connection) == 3)
-    }
-
-    /// 例外快速路徑：多題問答期間 herdr 一直回報 blocked、沒有事件;每 2 秒讀畫面確認題目換了沒有，不讀快照。
-    @Test("例外：一直 blocked 沒有事件時每 2 秒讀畫面，不讀快照")
-    func blockedWithoutEventsKeepsReadingScreen() async throws {
-        let connection = FakeHostConnection()
-        let (updates, updatesTask) = try await Self.liveUpdates(connection, initial: "blocked")
-        defer { updatesTask.cancel() }
-        for _ in 0..<40 { await connection.expect(.paneRead, wire: Self.paneRead(screen: "claude-ask-question")) }
-        let model = Self.conversation(connection, updates: updates)
-        let ticks = TickSleeper()
-
-        let chat = Task { await model.run(sleep: ticks.sleep) }
-        try await waitUntil { await ticks.intervals.count >= 5 }
-        chat.cancel()
-        await chat.value
-
-        #expect(await ticks.intervals.allSatisfy { $0 == .seconds(2) })
-        #expect(await Self.count("pane.read", in: connection) >= 5)
-        #expect(await Self.count("session.snapshot", in: connection) == 2)
-        #expect(model.prompt != nil)
     }
 
     /// 例外快速路徑：herdr 在背景 agent 執行時回報 idle(commit 0a3b0d7);窗格還有執行中的列就每 2 秒讀畫面。

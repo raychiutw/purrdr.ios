@@ -431,7 +431,7 @@ struct ConversationScreen: View {
     @State private var usageSection: UsageSectionModel?
     @State private var showsUsage = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與思考深度另用 `isChoosingModel`(同輸入框的模型膠囊)。
+    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與思考深度另用 `isChoosingModel`(畫面自己的 sheet 旗標,同輸入框的模型膠囊)。
     @State private var menuSheet: ConversationMenuSheetKind?
     @State private var isChoosingModel = false
 
@@ -479,7 +479,7 @@ struct ConversationScreen: View {
                 display: usageContext?.display.display ?? .used)
             .onChange(of: window?.conversationPanelToggleCount) { showsUsage.toggle() }
             .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model) }
-            .sheet(isPresented: $isChoosingModel, onDismiss: { Task { await model.finishChoosingModel() } }) {
+            .sheet(isPresented: $isChoosingModel) {
                 ModelSheet(model: model)
             }
             // 工作中膠囊的子 Agent 數被點了:開背景子 Agent sheet。
@@ -595,8 +595,8 @@ struct ConversationScreen: View {
         case .usage: showsUsage = true    // 開面板(從用量環展開)
         case .permissionMode: menuSheet = .permissionMode
         case .model:
+            model.clearControlSwitchFailure()
             isChoosingModel = true
-            Task { await model.beginChoosingModel() }
         case .todos: menuSheet = .todos
         case .backgroundAgents: menuSheet = .backgroundAgents
         case .gitChanges: changes = model.makeChanges()

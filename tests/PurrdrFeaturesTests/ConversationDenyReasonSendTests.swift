@@ -30,7 +30,7 @@ struct ConversationDenyReasonSendTests {
             self.delivered = delivered
         }
 
-        func hostFeatures() async throws -> [String] { features }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: features) }
         func isReadOnlyDevice() async throws -> Bool { readOnly }
         func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
             let (stream, continuation) = AsyncThrowingStream<AgentRequestUpdate, any Error>.makeStream()

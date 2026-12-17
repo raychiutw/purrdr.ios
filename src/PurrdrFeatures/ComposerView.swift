@@ -120,8 +120,7 @@ struct ComposerBar: View {
 
     /// slash 指令開出的面板(窄視窗與寬視窗都取代輸入框);模型膠囊自己的 sheet 不在這裡。
     private var inlinePanel: SlashPanel? {
-        let presentation = SlashPanelPresentation.resolve(
-            hasPanel: model.panel != nil, isChoosingModel: model.isChoosingModel)
+        let presentation = SlashPanelPresentation.resolve(hasPanel: model.panel != nil)
         return presentation == .inline ? model.panel : nil
     }
 
@@ -626,6 +625,7 @@ extension SendNotice {
         case .denyReasonNotSent: String(localized: "Couldn’t send your note. Check your connection, then try again.")
         case .denyReasonEnded: String(localized: "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like.")
         case .denyReasonTerminalOnly: String(localized: "Answer this in the terminal.")
+        case .denyReasonScreenChanged: String(localized: "The screen changed. Look at the latest options.")
         case .resending: String(localized: "The connection dropped. Sending again…")
         case .denyReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent. It’s back in the box; send it as a normal message if you like.")
         case .denyReasonTooLong: String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
@@ -654,7 +654,7 @@ extension SendNotice {
         case .needsAnswer: "exclamationmark.circle"
         case .agentGone, .superseded: "xmark.bubble"
         case .readOnlyDevice: "lock"
-        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
+        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
         case .offline, .resending: "wifi.slash"
         case .rejected, .noResponse, .uploadFailed, .panelKeysFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"

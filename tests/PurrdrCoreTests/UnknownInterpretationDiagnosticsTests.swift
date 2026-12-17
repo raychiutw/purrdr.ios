@@ -80,19 +80,6 @@ struct UnknownInterpretationDiagnosticsTests {
         #expect(try #require(sink.records.first).reason == "agent_controls:claude")
     }
 
-    @Test("切換沒反映出來(SwitchedMode 過期):記 permission_mode_switch 類別,同一次對話只記一次")
-    func switchedModeExpiryIsRecordedOnce() async throws {
-        let sink = PushTestFailureDiagnosticsTests.MemorySink()
-        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
-        let reporter = UnknownInterpretationReporter()
-        reporter.noteSwitchedModeExpired(agent: "claude", to: events)
-        reporter.noteSwitchedModeExpired(agent: "claude", to: events)
-        await events.flush()
-
-        #expect(sink.records.count == 1)
-        #expect(try #require(sink.records.first).reason == "permission_mode_switch:claude")
-    }
-
     @Test("畫面判讀有 unknown:各記 live_preview、suggestion 類別與 Agent 種類,不含內容;同一次對話只記一次")
     func unknownScreenStateIsRecordedOnce() async throws {
         let sink = PushTestFailureDiagnosticsTests.MemorySink()

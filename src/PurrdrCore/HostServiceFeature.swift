@@ -114,6 +114,14 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case paneScreenState
     /// 同一個請求的背景 agents 窗格與狀態列判讀(raychiutw/purrdr.host#348;`welcome.features` 的 `pane_screen_agents_status`)。
     case paneScreenAgentsStatus
+    /// 由主機切換模型、effort、權限模式 `agent.controls.switch`(raychiutw/purrdr.host#345、purrdr.ios#1401;`welcome.features` 的 `agent_controls_switch`)。
+    case agentControlsSwitch
+    /// 沒有 hook 的 Pane,主機讀畫面判讀「需要你」後以 `agent_requests`(`source: screen`)送來(raychiutw/purrdr.host#346、purrdr.ios#1408;`welcome.features` 的 `screen_requests`)。
+    case screenRequests
+    /// Agent 請求裡的提問 `kind: question`、`question.answer`(raychiutw/purrdr.host#151;`welcome.features` 的 `agent_questions`)。
+    case agentQuestions
+    /// `permission.answer` 的 `message` 當拒絕理由(raychiutw/purrdr.host#199;`welcome.features` 的 `deny_reason`)。
+    case denyReason
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -140,6 +148,13 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .delegationInfo: "delegation_info"
         case .agentControls: "agent_controls"
         case .paneScreenState: "pane_screen_state"
+        case .agentControlsSwitch: "agent_controls_switch"
+        case .screenRequests: "screen_requests"
+        case .agentRequests: "agent_requests"
+        case .agentQuestions: "agent_questions"
+        case .denyReason: "deny_reason"
+        case .slashListContext: "slash_list_context"
+        case .deviceApproval: DeviceApprovalFeature.name
         case .paneScreenAgentsStatus: "pane_screen_agents_status"
         default: nil
         }

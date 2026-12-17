@@ -1,0 +1,16 @@
+import Foundation
+
+extension HostServiceProtocol.PermissionContent {
+    /// 核准卡在固定的「允許一次」「拒絕」之外另外列的選項(spec #1401、purrdr.host#346)。
+    ///
+    /// - hook 來源(Claude 的建議、Antigravity 與 Codex 沒有選項):選項全部列出,「允許一次」「拒絕」本來就不在選項裡。
+    /// - 畫面來源:主機把畫面上的每個選項都送來,並標好語意。`allow_once` 由主機選**第一個不會被記住的 allow**、
+    ///   `deny` 選**第一個不會被記住的 deny**(見 `PermissionOptionSemantic`),這兩個已經是固定的按鈕,不重複列;
+    ///   其餘(被記住的允許、其他)才列。app 只看語意與旗標,不比對選項文字。
+    public func extraOptions(source: HostServiceProtocol.AgentRequestSource?) -> [HostServiceProtocol.PermissionOption] {
+        guard source == .screen else { return options }
+        let allowOnce = options.first { $0.semantic == .allow && $0.persistent != true }?.index
+        let denyOnce = options.first { $0.semantic == .deny && $0.persistent != true }?.index
+        return options.filter { $0.index != allowOnce && $0.index != denyOnce }
+    }
+}

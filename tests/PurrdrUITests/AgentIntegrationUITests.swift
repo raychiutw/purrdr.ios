@@ -83,7 +83,7 @@ final class AgentIntegrationUITests: XCTestCase {
         app.element("composer.send").tap()
         app.dismissKeyboard()
 
-        XCTAssertTrue(app.element("prompt.terminalOnly").waitUntilExists(timeout: 30), "提問沒有顯示「到終端機回答」")
+        XCTAssertTrue(app.element("question.terminalOnly").waitUntilExists(timeout: 30), "提問沒有顯示「到終端機回答」")
         let install = app.buttons["prompt.integration.install"]
         app.scrollIntoView(install, search: .down)
         XCTAssertTrue(install.waitUntilExists(timeout: 10), "提問卡下方沒有開啟整合的入口")

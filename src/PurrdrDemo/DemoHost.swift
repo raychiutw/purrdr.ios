@@ -343,6 +343,13 @@ public actor DemoHost: HostChannel {
         }
     }
 
+    /// 這個 pane 的「需要你」請求答掉了:放行(狀態回到完成、`agent.prompt` 不再被拒絕)。
+    func finishRequest(paneID: String) async {
+        let before = currentStatuses()
+        answers.finishRequest(paneID: paneID)
+        await notifyStatusChanges(from: before)
+    }
+
     /// 停下來，並像 herdr 一樣對訂閱送狀態事件(畫面靠事件更新快照)。
     private func finishStop(paneID: String) async {
         let before = currentStatuses()
@@ -457,9 +464,8 @@ public actor DemoHost: HostChannel {
         }
         switch target {
         case "w1:p1", "w2:p1", "w3:p1":
-            // 開面板的 slash 指令(`/model`)不寫進對話紀錄(Claude 的本地指令)。
-            if !answers.receivedPrompt(text, paneID: target),
-               let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
+            answers.receivedPrompt(text, paneID: target)
+            if let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
                 prompts += 1
                 let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date())
                 appended[session.sessionID, default: []] += reply
@@ -522,7 +528,7 @@ public actor DemoHost: HostChannel {
     }
 
     /// `agent.controls`:Demo 直接給結構化的控制狀態(模型、effort、權限模式與可選項),不經任何畫面文字(ADR-0037)。
-    /// 權限模式跟著 Demo 自己記的目前值(Shift+Tab 輪替後會變);Codex 沒有權限模式,沒有對話紀錄時模型與 effort 是 unknown。
+    /// 模型、effort、權限模式跟著 Demo 自己記的目前值(`agent.controls.switch` 後會變);Codex 沒有權限模式,沒有對話紀錄時模型與 effort 是 unknown。
     func agentControlsResult(requestID: String, paneID: String) -> HostServiceProtocol.AgentControlsResult {
         if paneID == DemoAntigravity.paneID, scenario == .antigravity {
             let mode = answers.permissionModes[paneID] ?? DemoAntigravity.initialMode
@@ -536,7 +542,8 @@ public actor DemoHost: HostChannel {
         }
         let mode = answers.permissionModes[paneID] ?? .normal
         return Self.controls(
-            requestID, agent: "claude", model: .known("claude-opus-5-5", source: "transcript"), effort: .known("medium", source: "transcript"),
+            requestID, agent: "claude", model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", source: "transcript"),
+            effort: .known(answers.switchedEfforts[paneID] ?? "medium", source: "transcript"),
             mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"])
     }
 
@@ -573,6 +580,36 @@ public actor DemoHost: HostChannel {
         state: .found,
         lines: ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"],
         summary: "5h 28% · 7d 12% · ctx 41%")
+
+    /// `agent.controls.switch`:Demo 直接改自己記的目前值並回報結果(結構化,不經按鍵與畫面)。
+    /// 只有 Claude 的 pane 能切模型與 effort;Antigravity 只能切權限模式;Codex 都不能(`unsupported`)。
+    func agentControlsSwitchResult(_ request: HostServiceProtocol.AgentControlsSwitch) -> HostServiceProtocol.AgentControlsSwitchResult {
+        func result(_ outcome: HostServiceProtocol.AgentSwitchOutcome, _ reason: HostServiceProtocol.AgentSwitchReason? = nil)
+            -> HostServiceProtocol.AgentControlsSwitchResult {
+            let state = agentControlsResult(requestID: request.requestId, paneID: request.paneId)
+            return .init(
+                requestId: request.requestId, control: request.control, requested: request.value, outcome: outcome, reason: reason,
+                controls: .init(
+                    agent: state.agent, agentVersion: state.agentVersion, model: state.model, effort: state.effort,
+                    permissionMode: state.permissionMode, approvalPolicy: state.approvalPolicy,
+                    permissionModeOptions: state.permissionModeOptions, effortOptions: state.effortOptions,
+                    effortOptionsSource: state.effortOptionsSource))
+        }
+        let before = agentControlsResult(requestID: request.requestId, paneID: request.paneId)
+        let offered: [String]
+        switch request.control {
+        case .permissionMode: offered = before.permissionModeOptions
+        case .effort: offered = before.effortOptions
+        case .model, .unrecognized: offered = before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value]
+        }
+        let isCodex = before.permissionMode.state == "unsupported"
+        let hasControl = request.control == .permissionMode ? !isCodex : (before.agent.map(AgentID.init(herdrName:)) == .claude)
+        guard hasControl, request.control != .unrecognized else { return result(.unsupported, .agentUnsupported) }
+        guard offered.contains(request.value) else { return result(.unsupported, .valueNotOffered) }
+        if answers.statuses[request.paneId] == "blocked" { return result(.busy, .waitingForAnswer) }
+        answers.switchControl(request.control.rawValue, to: request.value, paneID: request.paneId)
+        return result(.switched)
+    }
 
     /// Demo 的一項控制值(`agent.controls.result` 的 wire 形狀)。
     private enum DemoControl {

@@ -205,7 +205,6 @@ struct ConversationHeaderTests {
         #expect(setup.model.canForceQuit)
 
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "blocked"))
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-bash"))
         await setup.model.poll()
         #expect(!setup.model.canForceQuit)
 
@@ -267,12 +266,9 @@ struct ConversationHeaderTests {
         await setup.model.stop()
 
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "blocked"))
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-bash"))
         await setup.model.poll()
         #expect(setup.model.stopPhase == .needsAnswer)
         #expect(setup.model.showsStopBar)
-        // 停止列只剩「需要你」的結果：輸入框上方這一樣是需要你，不是工作中。
-        #expect(setup.model.topAccessory == .needsYou)
 
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "done"))
         await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read(text: "❯ "))
