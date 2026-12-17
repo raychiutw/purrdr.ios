@@ -254,7 +254,11 @@ public actor HTTPSHostConnection: HostConnection {
         let relay = Task {
             do {
                 for try await message in opened.messages {
-                    guard let event = PaneTerminalStreamEvent.make(message) else { continue }
+                    var advertisesCodes: Bool?
+                    if case .paneTerminalClosed(let closed) = message, closed.code == nil {
+                        advertisesCodes = await self.hostAdvertises(.paneTerminalCloseCodes)
+                    }
+                    guard let event = PaneTerminalStreamEvent.make(message, hostAdvertisesCodes: advertisesCodes) else { continue }
                     continuation.yield(event)
                     if case .frame = event { continue }
                     continuation.finish()
@@ -724,18 +728,21 @@ struct HostServiceTerminalTransport: PaneTerminalTransport {
 
 /// 主機服務的串流訊息換成 Pane 終端機事件(與 SSH 路線解出的相同)。
 enum PaneTerminalStreamEvent {
-    static func make(_ message: HostServiceProtocol.ServerMessage) -> PaneTerminalEvent? {
+    static func make(_ message: HostServiceProtocol.ServerMessage, hostAdvertisesCodes: Bool?) -> PaneTerminalEvent? {
         switch message {
         case .paneTerminalFrame(let frame):
             guard let bytes = Data(base64Encoded: frame.bytes), frame.seq > 0 else { return nil }
             return .frame(TerminalFrame(seq: UInt64(frame.seq), columns: frame.width, rows: frame.height, full: frame.full, bytes: bytes))
         case .paneTerminalClosed(let closed):
+            let reason = TerminalCloseReason(code: closed.code, hostAdvertisesCodes: hostAdvertisesCodes)
             switch closed.ending {
-            case .closed: return .closed(TerminalCloseReason(herdr: closed.reason))
+            case .closed: return .closed(reason)
             case .disconnected: return .disconnected
-            case .failed: return .failed(exitCode: Int32(clamping: closed.exitCode ?? 1), message: closed.message ?? "")
+            case .failed:
+                let failure = TerminalFailureReason(code: closed.code, hostAdvertisesCodes: hostAdvertisesCodes)
+                return .failed(failure, exitCode: Int32(clamping: closed.exitCode ?? 1), message: closed.message ?? "")
             // 不認得的結束原因:終端機已經結束，當成關閉。
-            case .unrecognized: return .closed(TerminalCloseReason(herdr: closed.reason))
+            case .unrecognized: return .closed(reason)
             }
         default:
             return nil

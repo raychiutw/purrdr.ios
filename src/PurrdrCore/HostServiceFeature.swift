@@ -110,6 +110,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case delegationInfo
     /// 讀 Pane 的模型、effort、權限模式與可選項 `agent.controls`(raychiutw/purrdr.host#344、purrdr.ios#1401;`welcome.features` 的 `agent_controls`)。
     case agentControls
+    /// Pane 終端機結束原因碼 `pane.terminal.closed.code`(raychiutw/purrdr.host#350;`welcome.features` 的 `pane_terminal_close_codes`)。沒有時不比對原文,請使用者更新主機服務。
+    case paneTerminalCloseCodes
     /// 讀 Pane 畫面上由主機判讀的即時預覽與建議提示詞 `pane.screen_state`(raychiutw/purrdr.host#347、purrdr.ios#1401;`welcome.features` 的 `pane_screen_state`)。
     case paneScreenState
     /// 同一個請求的背景 agents 窗格與狀態列判讀(raychiutw/purrdr.host#348;`welcome.features` 的 `pane_screen_agents_status`)。
@@ -147,6 +149,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .pushShellDone: "push_shell_done"
         case .delegationInfo: "delegation_info"
         case .agentControls: "agent_controls"
+        case .paneTerminalCloseCodes: "pane_terminal_close_codes"
         case .paneScreenState: "pane_screen_state"
         case .agentControlsSwitch: "agent_controls_switch"
         case .screenRequests: "screen_requests"

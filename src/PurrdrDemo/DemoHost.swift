@@ -507,7 +507,7 @@ public actor DemoHost: HostChannel {
     private func openPane(_ control: DemoPaneControl) -> any ExecSession {
         guard DemoPaneControl.knownTargets.contains(control.target) else {
             return DemoFinishedSession(events: [
-                .stdout(DemoPaneSession.closedLine("terminal session control failed: terminal target \(control.target) not found")),
+                .stdout(DemoPaneSession.closedLine("terminal session control failed: terminal target \(control.target) not found", code: "not_found")),
                 .exit(code: 0),
             ])
         }
@@ -854,8 +854,9 @@ private actor DemoPaneSession: ExecSession {
         return Data(#"{"bytes":"\#(bytes)","encoding":"ansi","full":\#(full),"height":\#(rows),"seq":\#(seq),"type":"terminal.frame","width":\#(columns)}"#.utf8) + [0x0A]
     }
 
-    static func closedLine(_ reason: String) -> Data {
-        Data(#"{"reason":"\#(reason)","type":"terminal.closed"}"#.utf8) + [0x0A]
+    /// Demo 主機自己知道為什麼結束,直接帶結構化的 `code`(真主機由主機服務分類;Demo 傳輸原樣放進 `pane.terminal.closed`)。
+    static func closedLine(_ reason: String, code: String = "detached") -> Data {
+        Data(#"{"code":"\#(code)","reason":"\#(reason)","type":"terminal.closed"}"#.utf8) + [0x0A]
     }
 }
 

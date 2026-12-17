@@ -656,15 +656,15 @@ public actor FakeHostConnection: HostConnection {
     public private(set) var paneTerminalOpenings: [PaneTerminalOpening] = []
     /// app 對 Pane 終端機送出的輸入(不含 release),依送出順序。
     public private(set) var paneTerminalInputs: [TerminalInput] = []
-    private var paneTerminalExpectations: [(fixture: String, readOnly: Bool, replay: PaneTerminalReplayStub?)] = []
+    private var paneTerminalExpectations: [(fixture: String, readOnly: Bool, replay: PaneTerminalReplayStub?, ending: PaneTerminalEvent?)] = []
     /// app 向主機要過的重播次數(#902)。
     public private(set) var paneTerminalReplayRequests = 0
 
     /// 下一次開 Pane 終端機時，回放 `session-control/<fixture>` 的 frame(不送 `terminal.closed`,保持開著);
     /// `readOnly` 是唯讀裝置(主機服務以 observe 接上)。release 時以 detached 結束。
     /// `replay` 有值時主機認得重播(#902):`replay()` 回它(`.failure` 是主機沒有這個 Pane 的 model)。
-    public func expectPaneTerminal(replaying fixture: String, readOnly: Bool = false, replay: PaneTerminalReplayStub? = nil) {
-        paneTerminalExpectations.append((fixture, readOnly, replay))
+    public func expectPaneTerminal(replaying fixture: String, readOnly: Bool = false, replay: PaneTerminalReplayStub? = nil, ending: PaneTerminalEvent? = nil) {
+        paneTerminalExpectations.append((fixture, readOnly, replay, ending))
     }
 
     /// 重播的假回應(#902)。
@@ -677,6 +677,10 @@ public actor FakeHostConnection: HostConnection {
 
     func recordReplayRequest() { paneTerminalReplayRequests += 1 }
 
+    /// Pane 終端機收到的 release 次數(結束、放開控制都算)。
+    public private(set) var paneTerminalReleaseCount = 0
+    func recordRelease() { paneTerminalReleaseCount += 1 }
+
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
         paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover))
         guard !paneTerminalExpectations.isEmpty else { throw FakeHostConnectionError.unsupported }
@@ -686,7 +690,13 @@ public actor FakeHostConnection: HostConnection {
             guard let frame = Self.frame(line) else { continue }
             continuation.yield(.frame(frame))
         }
+        // 主機給的結構化結束(取代以文字扮演 herdr 的 terminal.closed):送完 frame 就結束。
+        if let ending = expectation.ending {
+            continuation.yield(ending)
+            continuation.finish()
+        }
         let transport = FakePaneTerminalTransport(replayStub: expectation.replay, onReplayRequest: { await self.recordReplayRequest() }, onSend: { input in await self.record(input) }, onRelease: {
+            await self.recordRelease()
             await self.waitWhileReleasesHeld()
             continuation.yield(.closed(.detached))
             continuation.finish()
