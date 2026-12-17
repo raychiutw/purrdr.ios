@@ -68,7 +68,6 @@ struct ConversationOfflineReadingTests {
     func reconnectClearsUpdatedAt() async throws {
         let (_, second) = try await Self.offlineSecondOpen()
         await second.host.bridge.expect(Self.bridge, reply: ConversationModelTests.snapshot())
-        await second.host.bridge.expect(Self.bridge, reply: ConversationModelTests.noSuggestionScreen)
 
         await second.model.poll()
 

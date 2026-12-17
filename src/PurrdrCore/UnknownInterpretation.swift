@@ -10,6 +10,10 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case agentControls = "agent_controls"
     /// 切換權限模式後,主機連續幾次回報的仍是舊值(切換沒反映出來,過渡機制 `SwitchedMode` 作廢)。
     case permissionModeSwitch = "permission_mode_switch"
+    /// 即時預覽:畫面有內容但主機看不懂(`pane.screen_state` 的 live_preview 是 `unknown`)。
+    case livePreview = "live_preview"
+    /// 建議提示詞:畫面有內容但主機看不懂(`pane.screen_state` 的 suggestion 是 `unknown`)。
+    case suggestion = "suggestion"
 }
 
 public enum UnknownInterpretation {
@@ -29,6 +33,14 @@ public enum UnknownInterpretation {
     /// 主機回報的 Agent 控制裡有沒有 `unknown`(任何一項讀不出來就算這一類;只記類別,不記是哪個值)。
     public static func kinds(in controls: ReportedAgentControls) -> Set<InterpretationKind> {
         controls.unknownControls.isEmpty ? [] : [.agentControls]
+    }
+
+    /// 主機回報的畫面判讀裡有沒有 `unknown`(只記是哪一類,不記內容)。
+    public static func kinds(in state: ReportedScreenState) -> Set<InterpretationKind> {
+        var found: Set<InterpretationKind> = []
+        if state.livePreview == .unknown { found.insert(.livePreview) }
+        if state.suggestion == .unknown { found.insert(.suggestion) }
+        return found
     }
 
     /// 切換權限模式後主機連續回報舊值、`SwitchedMode` 作廢時。

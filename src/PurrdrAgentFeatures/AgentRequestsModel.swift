@@ -324,7 +324,8 @@ public final class AgentRequestsModel {
             case .gone:
                 board.apply(.closed(id: requestID, outcome: .gone))
                 return .gone
-            case .unconfirmed, .unrecognized:
+            // `.timedOut`(主機重讀畫面確認逾時,#346)與無法確認同樣不確定答案生效沒有;細部處理屬 #1408。
+            case .unconfirmed, .timedOut, .unrecognized:
                 board.apply(.closed(id: requestID, outcome: .unconfirmed))
                 return .unconfirmed(leftoverInput: result.leftoverInput == true)
             }

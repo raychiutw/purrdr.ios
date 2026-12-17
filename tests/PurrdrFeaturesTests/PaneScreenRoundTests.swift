@@ -12,12 +12,11 @@ struct PaneScreenRoundTests {
         var formats: [PaneReadFormat] = []
         var failures: [any Error] = []
         let text = "menu line\n"
-        let ansi = "\u{1B}[2mdim\u{1B}[0m\r\nmenu line\r\n"
 
         func read(_ format: PaneReadFormat) async throws -> String {
             formats.append(format)
             if !failures.isEmpty { throw failures.removeFirst() }
-            return format == .ansi ? ansi : text
+            return text
         }
     }
 
@@ -30,10 +29,8 @@ struct PaneScreenRoundTests {
 
     nonisolated static let rows: [Row] = [
         Row(
-            name: "提示、面板、即時預覽、背景 agents 窗格、狀態列共用一次純文字",
-            needs: [.prompt, .panel, .livePreview, .agentsPane], reads: [.text]),
-        Row(name: "建議提示詞先讀 ANSI,其餘用它去掉跳脫序列的畫面", needs: [.suggestion, .panel, .agentsPane], reads: [.ansi]),
-        Row(name: "已讀過純文字就不再為建議多讀(分不出灰色),留到下一輪", needs: [.prompt, .suggestion], reads: [.text]),
+            name: "提示、面板、背景 agents 窗格共用一次純文字",
+            needs: [.prompt, .panel, .agentsPane], reads: [.text]),
         Row(
             name: "權限模式切換後的確認每次都重讀(明列的例外)",
             needs: [.permissionModeVerify, .permissionModeVerify, .permissionModeVerify], reads: [.text, .text, .text]),
@@ -60,16 +57,6 @@ struct PaneScreenRoundTests {
         #expect(reader.formats == [.text, .text])
     }
 
-    @Test("建議的 ANSI 畫面給其他需求時是去掉跳脫序列的純文字")
-    func ansiServedAsPlainText() async {
-        let reader = Reader()
-        let round = PaneScreenRound(read: { try await reader.read($0) })
-        let ansi = await round.screen(for: .suggestion)
-        let plain = await round.screen(for: .panel)
-        #expect(ansi == reader.ansi)
-        #expect(plain == "dim\nmenu line\n")
-    }
-
     @Test("讀不到不快取:同一輪下一個需求再試一次")
     func failureIsNotCached() async {
         let reader = Reader()
@@ -89,7 +76,7 @@ struct PaneScreenRoundTests {
         let round = PaneScreenRound(read: { try await reader.read($0) })
         let first = await round.screen(for: .prompt)
         let second = await round.screen(for: .panel)
-        let third = await round.screen(for: .livePreview)
+        let third = await round.screen(for: .agentsPane)
         #expect(first == nil)
         #expect(second == nil)
         #expect(third == nil)
@@ -108,16 +95,5 @@ struct PaneScreenRoundTests {
         #expect(round.updateRequiredMessage != nil)
         _ = await round.screen(for: .prompt)
         #expect(round.updateRequiredMessage == nil)
-    }
-
-    @Test("作廢:已讀的畫面不再共用")
-    func invalidateDropsScreen() async {
-        let reader = Reader()
-        let round = PaneScreenRound(read: { try await reader.read($0) })
-        _ = await round.screen(for: .suggestion)
-        round.invalidate()
-        #expect(!round.hasScreen)
-        _ = await round.screen(for: .panel)
-        #expect(reader.formats == [.ansi, .text])
     }
 }

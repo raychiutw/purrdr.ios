@@ -46,6 +46,21 @@ struct DemoAnswers {
         return index < list.count ? list[index] : nil
     }
 
+    /// Codex 工作中正在寫的散文(`pane.screen_state` 的即時預覽;Demo 直接給結構化的文字,不經畫面)。
+    static let codexLivePreview = "The notes sync now writes one Markdown file per notebook, so the export folder mirrors the sidebar on your Mac."
+
+    /// 這個 pane 的即時預覽:工作中、沒有提示或面板、還沒被停止的 pane 才有。
+    func livePreview(for paneID: String) -> String? {
+        guard stages[paneID] == nil, panels[paneID] == nil, Self.workingPanes.contains(paneID), !stopped.contains(paneID) else { return nil }
+        return Self.codexLivePreview
+    }
+
+    /// 這個 pane 的建議提示詞:只有完成的 Claude Code(沒有提示、面板、不在工作中)有。
+    func promptSuggestion(for paneID: String) -> String? {
+        guard stages[paneID] == nil, panels[paneID] == nil, !Self.workingPanes.contains(paneID) else { return nil }
+        return suggestion(for: paneID)
+    }
+
     /// 工作中、可以被停止的 pane。
     static let workingPanes: Set<String> = ["w3:p1"]
     /// 各 pane 的 Claude 權限模式(#306);沒列的是一般。

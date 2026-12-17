@@ -64,6 +64,10 @@ public struct HerdrClient: Sendable {
         try await connection.agentControls(paneID: paneID)
     }
 
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        try await connection.paneScreenState(paneID: paneID, want: want)
+    }
+
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
         try await connection.reportPresence(paneID: paneID, model: model, seq: seq)
     }

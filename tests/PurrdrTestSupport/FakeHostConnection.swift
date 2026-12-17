@@ -96,6 +96,7 @@ public actor FakeHostConnection: HostConnection {
         case integrations = "integration.list"
         case reportPresence = "pane.report_metadata"
         case agentControls = "agent.controls"
+        case paneScreenState = "pane.screen_state"
         case workspaceRename = "workspace.rename"
         case tabRename = "tab.rename"
         case tabClose = "tab.close"
@@ -281,6 +282,30 @@ public actor FakeHostConnection: HostConnection {
         if await agentControlsStub.isConfigured {
             typedCalls.append(call)
             return try await agentControlsStub.respond(paneID: paneID)
+        }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
+
+    /// 共用的 `pane.screen_state` 設定(與 `RoutingHost` 同一套):沒有單次 stub 時用它回。
+    public nonisolated let screenStateStub = ScreenStateStub()
+
+    public func setScreenState(_ reply: ScreenStateStub.Reply) async { await screenStateStub.set(reply) }
+
+    public func setScreenState(_ state: ReportedScreenState) async { await screenStateStub.set(state) }
+
+    /// 被問過 `pane.screen_state` 的請求(依序)。
+    public var screenStateReads: [ScreenStateStub.Read] { get async { await screenStateStub.reads } }
+
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        let call = "paneScreenState \(paneID)"
+        if let state = try await takeStub(.paneScreenState, as: ReportedScreenState.self, call: call, params: ["pane_id": paneID]) {
+            _ = try? await screenStateStub.respond(paneID: paneID, want: want)
+            return state
+        }
+        if await screenStateStub.isConfigured {
+            typedCalls.append(call)
+            return try await screenStateStub.respond(paneID: paneID, want: want)
         }
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)

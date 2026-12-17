@@ -75,6 +75,10 @@ public protocol HostConnection: Sendable {
     /// 主機服務沒宣告 `agent_controls` 丟 `HostServiceError.hostServiceUpdateRequired`,不退回解析畫面。
     func agentControls(paneID: String) async throws -> ReportedAgentControls
 
+    /// 這個 Pane 畫面上由主機判讀的項目(`pane.screen_state`,ADR-0037):即時預覽與建議提示詞。去重與判讀都在主機;
+    /// 主機服務沒宣告 `pane_screen_state` 丟 `HostServiceError.hostServiceUpdateRequired`,不退回讀畫面文字。
+    func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState
+
     /// 重新命名 workspace。herdr 可能正規化 label,成功後應重讀 snapshot。
     func renameWorkspace(_ workspaceID: String, to label: String) async throws
 
@@ -221,6 +225,9 @@ extension ForwardingHostConnection {
         try await base.reportPresence(paneID: paneID, model: model, seq: seq)
     }
     public func agentControls(paneID: String) async throws -> ReportedAgentControls { try await base.agentControls(paneID: paneID) }
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        try await base.paneScreenState(paneID: paneID, want: want)
+    }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { try await base.renameWorkspace(workspaceID, to: label) }
     public func renameTab(_ tabID: String, to label: String) async throws { try await base.renameTab(tabID, to: label) }
     public func closeTab(_ tabID: String) async throws { try await base.closeTab(tabID) }

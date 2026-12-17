@@ -7,7 +7,7 @@ import PurrdrSSH
 
 /// 把 `herdr remote-api-bridge` 交給假主機(回放錄製的 herdr 回應)、其他指令交給 `LocalShellHost`
 /// (在本機對真實檔案跑對話紀錄腳本)的主機通道。畫面 model 的測試用它，一次走完 herdr 與對話紀錄兩條路。
-public actor RoutingHost: HostChannel, AgentControlsStubbing {
+public actor RoutingHost: HostChannel, AgentControlsStubbing, ScreenStateStubbing {
     public let bridge: FakeHost
     public let shell: LocalShellHost
     /// 交給 shell 的指令，依執行順序。
@@ -17,6 +17,7 @@ public actor RoutingHost: HostChannel, AgentControlsStubbing {
     public private(set) var previewReads: [[String]] = []
 
     public nonisolated let agentControlsStub = AgentControlsStub()
+    public nonisolated let screenStateStub = ScreenStateStub()
 
     public func setAgentControls(_ reply: AgentControlsStub.Reply) async { await agentControlsStub.set(reply) }
 
