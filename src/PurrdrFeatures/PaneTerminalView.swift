@@ -306,6 +306,20 @@ struct TerminalBanner: View {
                 }
             }
             openShellRows
+            if let details = model.bannerDetails {
+                // 進階資訊預設收起(HIG Disclosure):主機回的原始訊息,點開才看。
+                DisclosureGroup {
+                    Text(verbatim: details)
+                        .font(.purrdr(.command))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("terminal.banner.details")
+                } label: {
+                    Text("Details")
+                        .accessibilityIdentifier("terminal.banner.detailsToggle")
+                }
+                .font(.footnote) // help:exempt 進階資訊的標籤,非說明
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)

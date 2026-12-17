@@ -264,6 +264,46 @@ struct PaneTerminalModelTests {
         #expect(other.status == .unavailable(String(localized: "Couldn’t open this Pane.")))
     }
 
+    @Test("failed 的 stderr 不當主句,放進預設收起的詳細資訊;重新連線後清掉")
+    func failedKeepsHostMessageAsDetails() async {
+        let model = await Self.modelEnding(with: .failed(.unknown, exitCode: 3, message: "  herdr: cannot connect\n"))
+        await Self.eventually { if case .unavailable = model.status { true } else { false } }
+        #expect(model.bannerText == String(localized: "Couldn’t open this Pane."))
+        #expect(model.bannerDetails == "herdr: cannot connect")
+
+        let empty = await Self.modelEnding(with: .failed(.unknown, exitCode: 3, message: " "))
+        await Self.eventually { if case .unavailable = empty.status { true } else { false } }
+        #expect(empty.bannerDetails == nil)
+    }
+
+    @Test("原因不明的結束:仍可重新連線,但文字與一般斷線不同")
+    func unknownCloseHasDistinctText() async {
+        let unknown = await Self.modelEnding(with: .closed(.unknown))
+        await Self.eventually { unknown.status == .disconnected }
+        let detached = await Self.modelEnding(with: .closed(.detached))
+        await Self.eventually { detached.status == .disconnected }
+
+        #expect(unknown.canReconnect)
+        #expect(unknown.statusText == String(localized: "Connection Ended"))
+        #expect(unknown.bannerText == String(localized: "The connection ended and the reason isn’t known. Reconnect to pick up where this pane is now."))
+        #expect(detached.statusText == String(localized: "Connection Lost"))
+        #expect(detached.bannerText != unknown.bannerText)
+    }
+
+    @Test("程式結束(exited):狀態是已結束,並放開控制(送出 release)")
+    func exitedReleasesControl() async {
+        let connection = FakeHostConnection()
+        await connection.expectPaneTerminal(replaying: "01-handshake-echo-release.stdout.ndjson", ending: .closed(.exited))
+        let model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "w1:p1", title: "Tidy up the CSV export",
+                                      resizeDebounce: .zero, sleep: { _ in })
+        model.viewDidResize(columns: 40, rows: 12)
+        await Self.eventually { model.status == .ended }
+        await Self.eventually { await connection.paneTerminalReleaseCount >= 1 }
+
+        #expect(model.status == .ended)
+        #expect(await connection.paneTerminalReleaseCount >= 1)
+    }
+
     @Test("主機沒宣告原因碼的 closed:請更新主機服務,不當成一般斷線")
     func closedWithoutCodesAsksForUpdate() async {
         let model = await Self.modelEnding(with: .closed(.hostUpdateRequired))

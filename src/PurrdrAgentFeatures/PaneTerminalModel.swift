@@ -170,6 +170,10 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private var scrollPump: Task<Void, Never>?
     private let now: () -> ContinuousClock.Instant
     private let diagnosticEvents: DiagnosticEvents?
+    /// 主機說連線結束但原因認不得(`closed` 的 code 是 unknown):狀態仍是可重新連線的 `.disconnected`,只是說明不同。
+    private var endedWithUnknownReason = false
+    /// 失敗時主機回的 stderr:畫面收進預設收起的「詳細資訊」,不當主句。
+    public private(set) var bannerDetails: String?
 
     private struct PendingScroll {
         let direction: TerminalInput.ScrollDirection
@@ -201,7 +205,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         switch status {
         case .waitingForSize, .connecting: String(localized: "Connecting…")
         case .connected: String(localized: "Connected")
-        case .disconnected: String(localized: "Connection Lost")
+        case .disconnected: endedWithUnknownReason ? String(localized: "Connection Ended") : String(localized: "Connection Lost")
         case .inUse: String(localized: "In Use Elsewhere")
         case .takenOver: String(localized: "Taken Over")
         case .ended: String(localized: "Ended")
@@ -214,6 +218,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         switch status {
         case .connected where isViewOnly: String(localized: "This device is paired read-only. You can watch this pane but not type.")
         case .waitingForSize, .connecting, .connected: nil
+        case .disconnected where endedWithUnknownReason:
+            String(localized: "The connection ended and the reason isn’t known. Reconnect to pick up where this pane is now.")
         case .disconnected: String(localized: "The connection dropped. Reconnect to pick up where this pane is now.")
         case .inUse: String(localized: "Someone is using this on the host. Tap Take Over to use it here.")
         case .takenOver: String(localized: "Another device took over this pane.")
@@ -323,6 +329,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         generation += 1
         let generation = generation
         isSuspended = false
+        endedWithUnknownReason = false
+        bannerDetails = nil
         frameSequence.reset()
         status = .connecting
         sentSize = size
@@ -394,27 +402,33 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             render(frame.bytes)
         case .closed(let reason):
             noteUnknown(reason)
+            endedWithUnknownReason = reason == .unknown
             finish(Self.status(for: reason), generation: generation)
         case .disconnected:
             finish(.disconnected, generation: generation)
-        case .failed(let reason, _, _):
-            noteUnknown(reason)
+        case .failed(let reason, _, let message):
+            for kind in UnknownInterpretation.kinds(failure: reason) { recordUnknown(kind) }
+            // 失敗原因不丟:主機回的 stderr 放進預設收起的「詳細資訊」(畫面不直接秀)。
+            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            bannerDetails = trimmed.isEmpty ? nil : trimmed
             finish(Self.failureStatus(for: reason), generation: generation)
         }
     }
 
     /// 主機認不得的結束原因:只記類別,不記原文。
     private func noteUnknown(_ reason: TerminalCloseReason) {
-        for kind in UnknownInterpretation.kinds(closing: reason) {
-            diagnosticEvents?.record(.interpretationUnknown(kind: kind.rawValue, agent: "pane"))
-        }
+        for kind in UnknownInterpretation.kinds(closing: reason) { recordUnknown(kind) }
     }
 
-    private static func failureStatus(for reason: TerminalCloseReason) -> Status {
+    private func recordUnknown(_ kind: InterpretationKind) {
+        diagnosticEvents?.record(.interpretationUnknown(kind: kind.rawValue, agent: "pane"))
+    }
+
+    private static func failureStatus(for reason: TerminalFailureReason) -> Status {
         switch reason {
         case .herdrNotInstalled: .unavailable(String(localized: "herdr isn’t installed on this host."))
         case .hostUpdateRequired: .unavailable(String(localized: "Update the host service to see why this pane couldn’t open."))
-        default: .unavailable(String(localized: "Couldn’t open this Pane."))
+        case .unknown: .unavailable(String(localized: "Couldn’t open this Pane."))
         }
     }
 
@@ -432,7 +446,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         case .alreadyAttached: .inUse
         case .notFound: .unavailable(String(localized: "This pane no longer exists on the host."))
         case .exited: .ended
-        case .unknown, .herdrNotInstalled: .disconnected
+        // 原因不明(主機認不得):與自己放開的 detached 同樣可以重新連線,但畫面文字不同(`endedWithUnknownReason`)。
+        case .unknown: .disconnected
         case .hostUpdateRequired: .unavailable(String(localized: "Update the host service to see why this pane closed."))
         }
     }

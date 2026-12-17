@@ -738,7 +738,9 @@ enum PaneTerminalStreamEvent {
             switch closed.ending {
             case .closed: return .closed(reason)
             case .disconnected: return .disconnected
-            case .failed: return .failed(reason, exitCode: Int32(clamping: closed.exitCode ?? 1), message: closed.message ?? "")
+            case .failed:
+                let failure = TerminalFailureReason(code: closed.code, hostAdvertisesCodes: hostAdvertisesCodes)
+                return .failed(failure, exitCode: Int32(clamping: closed.exitCode ?? 1), message: closed.message ?? "")
             // 不認得的結束原因:終端機已經結束，當成關閉。
             case .unrecognized: return .closed(reason)
             }

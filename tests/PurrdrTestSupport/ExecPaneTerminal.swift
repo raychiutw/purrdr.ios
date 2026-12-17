@@ -113,7 +113,7 @@ enum ExecTerminalStream {
         } else {
             let message = String(decoding: stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             continuation.yield(.failed(
-                TerminalCloseReason(code: HostSideTerminalClose.code(failedStderr: message), hostAdvertisesCodes: true),
+                TerminalFailureReason(code: HostSideTerminalClose.code(failedStderr: message), hostAdvertisesCodes: true),
                 exitCode: exitCode, message: message))
         }
         continuation.finish()

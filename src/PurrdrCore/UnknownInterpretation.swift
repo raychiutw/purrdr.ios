@@ -44,4 +44,9 @@ public enum UnknownInterpretation {
     public static func kinds(closing reason: TerminalCloseReason) -> Set<InterpretationKind> {
         reason == .unknown ? [.paneTerminalClose] : []
     }
+
+    /// Pane 終端機沒跑起來的原因是 unknown 時。
+    public static func kinds(failure reason: TerminalFailureReason) -> Set<InterpretationKind> {
+        reason == .unknown ? [.paneTerminalClose] : []
+    }
 }

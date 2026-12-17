@@ -103,7 +103,7 @@ public enum PaneTerminalEvent: Sendable, Equatable {
     /// 沒有收到 `terminal.closed` 就斷了:可以重新連線。不要看 exit code(一律是 0)。
     case disconnected
     /// herdr 沒有跑起來(例如主機上找不到 herdr);`reason` 是主機的分類,`message` 是 stderr(只給開發者,畫面不顯示)。
-    case failed(TerminalCloseReason, exitCode: Int32, message: String)
+    case failed(TerminalFailureReason, exitCode: Int32, message: String)
 }
 
 /// 一個 `terminal.frame`:可以直接餵給終端機模擬器的 ANSI bytes。
@@ -125,8 +125,8 @@ public struct TerminalFrame: Sendable, Equatable {
     }
 }
 
-/// Pane 終端機結束的原因。由主機服務的 `pane.terminal.closed.code` 對應而來(purrdr.host#350、spec #1401);
-/// app 不比對 herdr 的原文。
+/// Pane 終端機「結束」(`ending` 是 closed)的原因。由主機服務的 `pane.terminal.closed.code` 對應而來
+/// (purrdr.host#350、spec #1401);app 不比對 herdr 的原文。
 public enum TerminalCloseReason: Sendable, Equatable {
     /// 我方 release 或關閉 stdin。
     case detached
@@ -138,14 +138,13 @@ public enum TerminalCloseReason: Sendable, Equatable {
     case notFound
     /// pane 裡的程式結束了。herdr 不提供 exit code。
     case exited
-    /// 主機上找不到 herdr(`ending` 是 failed 時)。
-    case herdrNotInstalled
     /// 主機認不得原因(或這個版本的 app 不認得新的碼)。
     case unknown
     /// 主機服務沒宣告 `pane_terminal_close_codes`(舊版):不退回比對文字,請使用者更新主機服務。
     case hostUpdateRequired
 
     /// 主機的結構化原因碼對應;`code` 缺席時依主機有沒有宣告能力區分(`false` = 舊版主機,其餘當 unknown)。
+    /// `herdr_not_installed` 只會出現在 failed,closed 收到就是主機不該送的值,當 unknown。
     public init(code: HostServiceProtocol.PaneTerminalCloseCode?, hostAdvertisesCodes: Bool?) {
         switch code {
         case .detached: self = .detached
@@ -153,8 +152,25 @@ public enum TerminalCloseReason: Sendable, Equatable {
         case .alreadyAttached: self = .alreadyAttached
         case .notFound: self = .notFound
         case .exited: self = .exited
+        case .herdrNotInstalled, .unknown, .unrecognized: self = .unknown
+        case nil: self = hostAdvertisesCodes == false ? .hostUpdateRequired : .unknown
+        }
+    }
+}
+
+/// Pane 終端機「沒跑起來」(`ending` 是 failed)的原因,與 `TerminalCloseReason` 分開,各自只有可能出現的情況。
+public enum TerminalFailureReason: Sendable, Equatable {
+    /// 主機上找不到 herdr。
+    case herdrNotInstalled
+    /// 主機認不得(其他沒跑起來的原因)。
+    case unknown
+    /// 主機服務沒宣告 `pane_terminal_close_codes`(舊版):請使用者更新主機服務。
+    case hostUpdateRequired
+
+    public init(code: HostServiceProtocol.PaneTerminalCloseCode?, hostAdvertisesCodes: Bool?) {
+        switch code {
         case .herdrNotInstalled: self = .herdrNotInstalled
-        case .unknown, .unrecognized: self = .unknown
+        case .detached, .takenOver, .alreadyAttached, .notFound, .exited, .unknown, .unrecognized: self = .unknown
         case nil: self = hostAdvertisesCodes == false ? .hostUpdateRequired : .unknown
         }
     }

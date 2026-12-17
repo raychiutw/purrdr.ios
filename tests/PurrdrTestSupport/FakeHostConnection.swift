@@ -639,6 +639,10 @@ public actor FakeHostConnection: HostConnection {
 
     func recordReplayRequest() { paneTerminalReplayRequests += 1 }
 
+    /// Pane 終端機收到的 release 次數(結束、放開控制都算)。
+    public private(set) var paneTerminalReleaseCount = 0
+    func recordRelease() { paneTerminalReleaseCount += 1 }
+
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
         paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover))
         guard !paneTerminalExpectations.isEmpty else { throw FakeHostConnectionError.unsupported }
@@ -654,6 +658,7 @@ public actor FakeHostConnection: HostConnection {
             continuation.finish()
         }
         let transport = FakePaneTerminalTransport(replayStub: expectation.replay, onReplayRequest: { await self.recordReplayRequest() }, onSend: { input in await self.record(input) }, onRelease: {
+            await self.recordRelease()
             await self.waitWhileReleasesHeld()
             continuation.yield(.closed(.detached))
             continuation.finish()
