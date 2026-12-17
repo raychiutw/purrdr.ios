@@ -79,6 +79,32 @@ struct ScreenRequestsTests {
         #expect(!PermissionAnswerReceipt(result: .init(requestId: "r", agentRequestId: "a")).timedOut)
     }
 
+    @Test("已知支援後重連讀不到能力(nil):卡片仍在、能力不被洗成未知")
+    func knownCapabilitiesSurviveAFailedReread() async throws {
+        let host = AgentRequestsModelTests.FakeAgentRequestHost(features: ["agent_requests", "agent_questions", "deny_reason", "screen_requests"])
+        let model = AgentRequestsModel(host: host)
+        let first = Task { await model.observe() }
+        await Self.waitUntil { host.subscriptions.withLock { $0 } > 0 }
+        host.push(.snapshot([try Self.exampleRequest("server.agent-request-opened-screen-permission.json")]))
+        await Self.waitUntil { model.isLive }
+        host.end()
+        await first.value
+
+        host.capabilitiesUnknown.withLock { $0 = true }
+        let second = Task { await model.observe() }
+        await Self.waitUntil { host.subscriptions.withLock { $0 } > 1 }
+        host.push(.snapshot([try Self.exampleRequest("server.agent-request-opened-screen-permission.json")]))
+        await Self.waitUntil { model.isLive }
+
+        #expect(model.requestsAdvertised == true)
+        #expect(model.supportsQuestions)
+        #expect(model.supportsDenyReason)
+        #expect(!model.needsScreenRequestsUpdate)
+        #expect(model.availability != .unsupported)
+        #expect(model.board.cards.contains { $0.resolution == nil })
+        second.cancel()
+    }
+
     @Test("核准逾時(主機的期限到了):卡片留下「請到終端機確認」,不自動重送")
     func permissionTimeoutKeepsAnUnconfirmedCard() async throws {
         let host = AgentRequestsModelTests.FakeAgentRequestHost(features: ["agent_requests", "screen_requests"])
@@ -92,7 +118,10 @@ struct ScreenRequestsTests {
         let outcome = await model.answer(.allowOnce, forPane: "w1:p6")
 
         #expect(outcome == .timedOut)
-        #expect(model.board.cards.first?.resolution == .unconfirmed)
+        // 留下的是「無法確認」這個結果(不是已回答、也不是消失),畫面文字是請看終端機。
+        let resolution = try #require(model.board.cards.first?.resolution)
+        #expect(resolution == .unconfirmed)
+        #expect(resolution.showsResult)
         #expect(model.answerEcho(forPane: "w1:p6") == nil)
         #expect(host.answers.withLock { $0.count } == 1)
         observing.cancel()

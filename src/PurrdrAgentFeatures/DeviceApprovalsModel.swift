@@ -43,8 +43,9 @@ public final class DeviceApprovalsModel {
 
     public private(set) var pending: [DeviceApprovalRequest] = []
     public private(set) var endedNotice: EndedNotice?
-    /// 主機有沒有宣告 `device_approval`(`hostAdvertises`);`nil` 是還不知道。
-    public private(set) var advertised: Bool?
+    /// 主機宣告的能力(`hostAdvertises`,讀不到的保留舊值)。
+    public private(set) var capabilities = AdvertisedCapabilities()
+    public var advertised: Bool? { capabilities[.deviceApproval] }
     public private(set) var isReadOnly = false
     /// 唯讀與否已經讀到(讀失敗或還在讀都不算):點通知開核准畫面前必須為真(#1016)。
     public private(set) var readOnlyKnown = false
@@ -158,7 +159,7 @@ public final class DeviceApprovalsModel {
     private func observeOnce() async -> Bool {
         var wasLive = false
         do {
-            advertised = await host.hostAdvertises(.deviceApproval)
+            capabilities = await capabilities.reading([.deviceApproval], from: host.hostAdvertises)
             isReadOnly = try await host.isReadOnlyDevice()
             readOnlyKnown = true
             guard advertised == true, !isReadOnly else { return false }

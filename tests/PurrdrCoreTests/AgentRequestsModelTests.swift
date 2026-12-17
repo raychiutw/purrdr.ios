@@ -12,7 +12,7 @@ struct AgentRequestsModelTests {
     final class FakeAgentRequestHost: AgentRequestHosting {
         let features: [String]
         /// 連不上、不知道主機宣告了什麼(`hostAdvertises` 回 `nil`)。
-        let capabilitiesUnknown: Bool
+        let capabilitiesUnknown: Mutex<Bool>
         let readOnly: Bool
         let subscribeError: (any Error)?
         let answerError: Mutex<(any Error)?>
@@ -39,7 +39,7 @@ struct AgentRequestsModelTests {
             leftoverInput: Bool? = nil, questionError: (any Error)? = nil, questionDelay: Duration? = nil,
             capabilitiesUnknown: Bool = false
         ) {
-            self.capabilitiesUnknown = capabilitiesUnknown
+            self.capabilitiesUnknown = Mutex(capabilitiesUnknown)
             self.questionDelay = questionDelay
             self.questionOutcome = questionOutcome
             self.actualAnswers = actualAnswers
@@ -52,7 +52,7 @@ struct AgentRequestsModelTests {
         }
 
         func isReadOnlyDevice() async throws -> Bool { readOnly }
-        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { capabilitiesUnknown ? nil : feature.isAdvertised(in: features) }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { capabilitiesUnknown.withLock { $0 } ? nil : feature.isAdvertised(in: features) }
 
         func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
             if let subscribeError {

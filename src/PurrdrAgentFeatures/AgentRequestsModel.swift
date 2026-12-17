@@ -32,9 +32,8 @@ public final class AgentRequestsModel {
     public private(set) var board = AgentRequestBoard()
     public private(set) var answerEchoes: [String: AnswerEcho] = [:]
     /// 主機宣告了哪些能力(`hostAdvertises`):`nil` 是還不知道,不提示更新也不擋。
-    public private(set) var requestsAdvertised: Bool?
-    public private(set) var questionsAdvertised: Bool?
-    public private(set) var denyReasonAdvertised: Bool?
+    public private(set) var capabilities = AdvertisedCapabilities()
+    public var requestsAdvertised: Bool? { capabilities[.agentRequests] }
     public private(set) var isReadOnly = false
     public private(set) var isOnline = true
     /// 訂閱成立、第一份清單已套用。
@@ -60,7 +59,7 @@ public final class AgentRequestsModel {
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
-    public var supportsQuestions: Bool { questionsAdvertised == true }
+    public var supportsQuestions: Bool { capabilities[.agentQuestions] == true }
 
     /// 這個 Pane 有等待中的提問時,不能送一般訊息(輸入框被提問卡取代)。
     public func blocksMessageSending(paneID: String) -> Bool {
@@ -146,10 +145,9 @@ public final class AgentRequestsModel {
 
     /// 主機沒宣告 `screen_requests`:沒有 hook 的 Pane 不會有結構化請求,只能到終端機回答。
     /// 能力還沒讀到(離線、剛開)時不提示;讀到了而沒有 `screen_requests`(含連 `agent_requests` 都沒有的舊主機)才提示。
-    public var needsScreenRequestsUpdate: Bool { screenRequestsAdvertised == false }
+    public var needsScreenRequestsUpdate: Bool { capabilities[.screenRequests] == false }
 
-    /// 主機有沒有宣告 `screen_requests`(`hostAdvertises(.screenRequests)`);`nil` 是還不知道,不提示更新。
-    public private(set) var screenRequestsAdvertised: Bool?
+
 
     /// 載入能力與唯讀,訂閱請求並套用推送,直到串流結束。連不上或串流中斷時標成離線後返回。
     public func observe() async {
@@ -176,7 +174,7 @@ public final class AgentRequestsModel {
     public static let denyReasonCharacterLimit = 2_000
 
     /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
-    public var supportsDenyReason: Bool { denyReasonAdvertised == true }
+    public var supportsDenyReason: Bool { capabilities[.denyReason] == true }
 
     /// 這台主機還不能收拒絕理由、而且現在能答:核准卡提示更新主機服務(唯讀與離線不顯示)。
     public var showsDenyReasonUpdateHint: Bool { availability == .canAnswer && !supportsDenyReason }
@@ -273,6 +271,7 @@ public final class AgentRequestsModel {
             }
         } else if case .optionWithText(let index, let text) = choice {
             // 能輸入文字的選項:文字的規則(去空白、長度、機密偵測)與拒絕理由相同;沒有文字或主機不收文字就只選這一項。
+            // 「主機收不收文字」暫借 `deny_reason` 判斷:主機目前只在 deny 時用 message,非拒絕選項的文字由主機端 purrdr.host#363 處理,app 照現在的做法送。
             let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if note.isEmpty || !supportsDenyReason {
                 choice = .option(index)
@@ -385,13 +384,9 @@ public final class AgentRequestsModel {
     private func observeOnce() async -> Bool {
         var wasLive = false
         do {
-            // 四項一起讀完才一起公布,畫面不會看到只讀到一半的能力。
-            let requests = await host.hostAdvertises(.agentRequests)
-            let questions = await host.hostAdvertises(.agentQuestions)
-            let denyReason = await host.hostAdvertises(.denyReason)
-            let screen = await host.hostAdvertises(.screenRequests)
-            (questionsAdvertised, denyReasonAdvertised, screenRequestsAdvertised) = (questions, denyReason, screen)
-            requestsAdvertised = requests
+            // 一次讀完、合併(讀不到的保留舊值)、一次指派:畫面不會看到只讀到一半或被洗成未知的能力。
+            capabilities = await capabilities.reading(
+                [.agentRequests, .agentQuestions, .denyReason, .screenRequests], from: host.hostAdvertises)
             isReadOnly = try await host.isReadOnlyDevice()
             guard requestsAdvertised == true else { return false }
             let updates = try await host.subscribeToAgentRequests()
