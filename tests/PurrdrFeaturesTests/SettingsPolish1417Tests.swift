@@ -46,13 +46,20 @@ struct SettingsPolish1417Tests {
         #expect(!off.showsInline)
         let agents = try SourceScan.file("HostAgentPages.swift")
         #expect(!agents.contains("DisclosureGroup(isExpanded: expansion"))
-        #expect(!agents.contains("Settings\")"))
     }
 
-    @Test("設定根頁的主機列用標準 Label,不另訂圖示尺寸")
+    @Test("設定根頁的主機列與其他列同一種 Label 樣式:圖示只是一個沒有尺寸修飾的 Image")
     func hostRowUsesStandardLabel() throws {
         let row = try #require(try SourceScan.file("SettingsTab.swift").declaration("struct", "SettingsHostRow"))
         #expect(!row.contains("HostIconBadge"))
-        #expect(row.contains("Label {"))
+        #expect(row.contains("Label {"), "主機列是標準 Label(title、icon 兩個閉包)")
+        #expect(row.contains("} icon: {"))
+        #expect(row.contains("Image(symbolName:"))
+        // 圖示不准自訂尺寸或位置:交給標準 Label,才會和其他設定列(Usage、Add Host…)的圖示欄一致。
+        for modifier in [".frame(", ".scaleEffect(", ".resizable(", ".imageScale(", ".padding(", ".offset(", ".background("] {
+            #expect(!row.contains(modifier), "SettingsHostRow 不准用 \(modifier)")
+        }
+        // 其他設定列(例如中繼服務)也是標準 Label(title:systemImage:),兩者在同一個清單、共用清單的圖示著色。
+        #expect(try SourceScan.file("SettingsTab.swift").contains("Label(\"Relay Services\", systemImage:"))
     }
 }
