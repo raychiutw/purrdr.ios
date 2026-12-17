@@ -36,6 +36,9 @@ public protocol HostConnection: Sendable {
     /// 不認得的連線(測試用的 herdr wire 替身)照舊「連線層失敗不重送」。
     func supportsIdempotentSend() async -> Bool
 
+    /// 主機有沒有宣告這項能力(`welcome.features`);連不上或沒有主機服務的連線是 `nil`(不知道,畫面不據此提示)。
+    func hostAdvertises(_ feature: HostServiceFeature) async -> Bool?
+
     // MARK: - 型別化操作(ADR-0015)
 
     /// 讀主機目前的全量狀態。SSH 以 herdr 的 `session.snapshot` 實作，HTTPS 直接對應 `agents.list`。
@@ -78,9 +81,6 @@ public protocol HostConnection: Sendable {
     /// 由主機切換一項控制(`agent.controls.switch`,purrdr.ios#1407):主機送按鍵、讀畫面確認,回報結果;app 不送 `/model`、`/effort`、Shift+Tab。
     /// 主機服務沒宣告 `agent_controls_switch` 丟 `HostServiceError.hostServiceUpdateRequired`;唯讀裝置丟 `readOnlyDevice`。
     func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult
-
-    /// 主機有沒有宣告 `agent_controls_switch`(沒有就不開放切換、提示更新主機服務)。連不上時回 `false`。
-    func supportsAgentControlsSwitch() async -> Bool
 
     /// 重新命名 workspace。herdr 可能正規化 label,成功後應重讀 snapshot。
     func renameWorkspace(_ workspaceID: String, to label: String) async throws
@@ -181,7 +181,7 @@ extension HostConnection {
     /// 沒有主機服務的連線不認得送出識別碼。
     public func supportsIdempotentSend() async -> Bool { false }
 
-    public func supportsAgentControlsSwitch() async -> Bool { false }
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { nil }
 }
 
 /// 包住另一個主機連線、把每個操作轉給它的連線(測試與 UI 測試的替身用):只覆寫需要改的操作。
@@ -203,6 +203,7 @@ extension ForwardingHostConnection {
     public func hostServiceID() async throws -> String? { try await base.hostServiceID() }
     public func checksSendExpectations() async -> Bool { await base.checksSendExpectations() }
     public func supportsIdempotentSend() async -> Bool { await base.supportsIdempotentSend() }
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { await base.hostAdvertises(feature) }
     public func beginQuickDisconnectDetection() async { await base.beginQuickDisconnectDetection() }
     public func endQuickDisconnectDetection() async { await base.endQuickDisconnectDetection() }
     public func allowTailscaleCheckRetry() async { await base.allowTailscaleCheckRetry() }
@@ -233,7 +234,6 @@ extension ForwardingHostConnection {
     public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
         try await base.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting)
     }
-    public func supportsAgentControlsSwitch() async -> Bool { await base.supportsAgentControlsSwitch() }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { try await base.renameWorkspace(workspaceID, to: label) }
     public func renameTab(_ tabID: String, to label: String) async throws { try await base.renameTab(tabID, to: label) }
     public func closeTab(_ tabID: String) async throws { try await base.closeTab(tabID) }

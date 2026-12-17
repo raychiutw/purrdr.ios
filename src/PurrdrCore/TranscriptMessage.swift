@@ -34,8 +34,9 @@ public enum TranscriptPart: Sendable, Equatable, Codable {
     case toolCall(id: String?, name: String, input: String, path: String?)
     /// 工具結果(最多 4,000 字)。`source` 只有摘錄被截斷時才有(主機的不透明來源位置,#901):
     /// 帶回 `conversation.tool_output` 分頁讀全文,app 不解析。`question` 只有提問(AskUserQuestion)的結果才有,
-    /// 由主機解析好(舊版主機沒有):app 不從結果文字判讀。
-    case toolResult(callID: String?, text: String, isError: Bool, source: String? = nil, question: QuestionResult? = nil)
+    /// 由主機解析好(舊版主機沒有):app 不從結果文字判讀。`delegation` 同理,只有委派工具(Agent／Task／Workflow、SendMessage)的結果才有。
+    case toolResult(callID: String?, text: String, isError: Bool, source: String? = nil, question: QuestionResult? = nil,
+                    delegation: DelegationResult? = nil)
     /// 載入了 skill(`Skill` 工具，或 slash 指令載入的 skill)。
     case skill(name: String)
     /// 系統註記(例如本地 slash 指令的輸出)。

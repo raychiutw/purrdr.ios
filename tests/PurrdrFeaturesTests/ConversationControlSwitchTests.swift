@@ -213,4 +213,79 @@ struct ConversationControlSwitchTests {
         #expect(texts.allSatisfy { !$0.isEmpty })
         #expect(Set(texts).count == kinds.count)
     }
+
+    // MARK: - 切換之後較舊的重讀不蓋回(依請求順序,不用計時器)
+
+    private static func openedOnFake() async -> (FakeHostConnection, ConversationModel) {
+        let (connection, model) = await ConversationSendExpectationTests.opened()
+        await model.poll()
+        await connection.stub(.agentControls, ReportedAgentControls.claude(mode: "normal"))
+        await model.refreshControls()
+        return (connection, model)
+    }
+
+    @Test("切換成功後,切換之前發出、之後才回來的較舊重讀不會蓋回舊值;下一份讀取才算數")
+    func olderReadDoesNotOverwriteSwitchedControls() async throws {
+        let (connection, model) = await Self.openedOnFake()
+        // 一份重讀在途(還沒回)。
+        await connection.stub(.agentControls, ReportedAgentControls.claude(mode: "normal"))
+        await connection.hold(FakeHostConnection.Operation.agentControls.rawValue)
+        let staleRead = Task { await model.refreshControls() }
+        while await connection.heldCount < 1 { await Task.yield() }
+        // 途中切換成功。
+        await connection.setAgentControlsSwitch(.result(.result(.permissionMode, requested: "plan", .switched, controls: .claude(mode: "plan"))))
+        await model.setPermissionMode(.plan)
+        #expect(model.permissionMode == .plan)
+
+        await connection.releaseHeld()
+        await staleRead.value
+
+        #expect(model.permissionMode == .plan, "較舊的讀取不能把切換後的值蓋回去")
+
+        // 主機下一份(切換之後發出的)讀取照常套用。
+        await connection.stub(.agentControls, ReportedAgentControls.claude(mode: "acceptEdits"))
+        await model.refreshControls()
+        #expect(model.permissionMode == .acceptEdits)
+    }
+
+    @Test("沒有切換:在途的讀取照常套用(順序判斷只擋切換之前發出的讀取)")
+    func readWithoutSwitchStillApplies() async throws {
+        let (connection, model) = await Self.openedOnFake()
+        await connection.stub(.agentControls, ReportedAgentControls.claude(mode: "plan"))
+        await connection.hold(FakeHostConnection.Operation.agentControls.rawValue)
+        let read = Task { await model.refreshControls() }
+        while await connection.heldCount < 1 { await Task.yield() }
+        await connection.releaseHeld()
+        await read.value
+
+        #expect(model.permissionMode == .plan)
+    }
+
+    // MARK: - 能力判斷:三態
+
+    @Test("還不知道主機有沒有宣告(nil):不顯示需要更新主機服務,也不擋切換")
+    func unknownAdvertisementDoesNotPromptUpdate() async throws {
+        let (connection, model) = await Self.openedOnFake()
+        await connection.setAdvertisedFeatures(nil)
+        await connection.stub(.agentControls, ReportedAgentControls.claude())
+        await model.refreshControls()
+
+        #expect(!model.controlSwitchNeedsHostUpdate)
+        #expect(model.permissionModeLock == nil)
+    }
+
+    @Test("主機明確沒宣告(false)才提示更新;之後宣告了就恢復")
+    func explicitlyNotAdvertisedPromptsUpdate() async throws {
+        let (connection, model) = await Self.openedOnFake()
+        await connection.setAdvertisedFeatures([.agentControls])
+        await connection.stub(.agentControls, ReportedAgentControls.claude())
+        await model.refreshControls()
+        #expect(model.controlSwitchNeedsHostUpdate)
+        #expect(model.permissionModeLock == .hostServiceOutdated)
+
+        await connection.setAdvertisedFeatures([.agentControls, .agentControlsSwitch])
+        await connection.stub(.agentControls, ReportedAgentControls.claude())
+        await model.refreshControls()
+        #expect(!model.controlSwitchNeedsHostUpdate)
+    }
 }

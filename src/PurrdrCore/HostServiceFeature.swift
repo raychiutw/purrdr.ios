@@ -106,6 +106,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     /// 主機檔案管理(spec #1131、#1134):瀏覽、下載、刪除、重新命名、移動、複製、編輯。與「主機取檔」(`fileFetch`)是兩種權限。
     /// 能力名稱**暫定,待 purrdr.host 協定確認**;只寫在 `capabilityName` 一處。
     case fileManagement
+    /// 委派工具結果的結構化資訊 `toolResult.delegation`(raychiutw/purrdr.host#343;`welcome.features` 的 `delegation_info`)。沒有時委派卡不判斷完成與否。
+    case delegationInfo
     /// 讀 Pane 的模型、effort、權限模式與可選項 `agent.controls`(raychiutw/purrdr.host#344、purrdr.ios#1401;`welcome.features` 的 `agent_controls`)。
     case agentControls
     /// 由主機切換模型、effort、權限模式 `agent.controls.switch`(raychiutw/purrdr.host#345、purrdr.ios#1401;`welcome.features` 的 `agent_controls_switch`)。
@@ -133,6 +135,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .codexPaneTitle: "codex_pane_title"
         case .pushPreview: "push_preview"
         case .pushShellDone: "push_shell_done"
+        case .delegationInfo: "delegation_info"
         case .agentControls: "agent_controls"
         case .agentControlsSwitch: "agent_controls_switch"
         default: nil

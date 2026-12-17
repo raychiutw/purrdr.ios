@@ -34,9 +34,4 @@ extension HTTPSHostConnection {
         guard case .agentControlsSwitchResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return AgentControlSwitchResult(result)
     }
-
-    public func supportsAgentControlsSwitch() async -> Bool {
-        guard let welcome = try? await withDeadline(HostCommandDeadline.standard, { try await self.hostServiceInfo() }) else { return false }
-        return HostServiceFeature.agentControlsSwitch.isAdvertised(in: welcome.features)
-    }
 }

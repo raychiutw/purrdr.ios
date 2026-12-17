@@ -200,6 +200,14 @@ public final class ConversationModel {
         return toolOutputs.model(path: transcriptPath, source: source) { try await reader.toolOutputPage($0) }
     }
 
+    /// 主機明確沒宣告 `delegation_info`(舊版主機服務):委派卡沒有結構化資訊,只顯示原文並提示更新。
+    /// 不知道(還沒問到、連不上)時為 `false`,不提示。
+    public private(set) var hostLacksDelegationInfo = false
+
+    package func refreshDelegationInfoSupport() async {
+        hostLacksDelegationInfo = await client.hostAdvertises(.delegationInfo) == false
+    }
+
     /// 問主機有沒有宣告 `paged_tool_output`。
     func refreshToolOutputSupport() async {
         toolOutputs.supported = await transcripts.supportsPagedToolOutput()
@@ -1072,6 +1080,7 @@ public final class ConversationModel {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.reportPresence(sleep: sleep) }
             group.addTask { await self.refreshToolOutputSupport() }
+            group.addTask { await self.refreshDelegationInfoSupport() }
             group.addTask { await self.armLoadingIndicator(sleep: sleep) }
             group.addTask { await self.armLoadingSkeleton(sleep: sleep) }
             if let updates {
@@ -2396,6 +2405,9 @@ public final class ConversationModel {
     @ObservationIgnored private var controlsReadAt: Date?
     @ObservationIgnored private var controlsReadStatus: AgentStatus?
     @ObservationIgnored private var controlsStale = true
+    /// 套用過幾次切換結果。讀 `agent.controls` 開始時記下它;讀完時若已變大,代表這份讀取是在切換結果之前發出的(較舊),
+    /// 不能蓋回切換後的值(依請求順序判斷,不用計時器)。
+    @ObservationIgnored private var controlsSwitchEpoch = 0
 
     /// 控制狀態至少隔這麼久才重讀(狀態變了、切換後、對話紀錄的 metadata 變了會提早)。
     private static let controlsInterval: TimeInterval = 10
@@ -2416,14 +2428,22 @@ public final class ConversationModel {
         controlsStale = false
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
+        let epoch = controlsSwitchEpoch
         do {
             let result = try await client.agentControls(paneID: paneID)
             guard !Task.isCancelled else { return }
+            // 讀取途中套用了切換結果:這份是切換之前發出的較舊讀取,丟掉,下一輪再讀(主機的下一份才比切換結果新)。
+            guard epoch == controlsSwitchEpoch else {
+                controlsStale = true
+                return
+            }
             if controlsNeedHostUpdate { controlsNeedHostUpdate = false }
             if result != reportedControls { reportedControls = result }
             unknownInterpretations.note(result, agent: agentKind, to: diagnosticEvents)
-            let advertises = await client.supportsAgentControlsSwitch()
-            if controlSwitchNeedsHostUpdate == advertises { controlSwitchNeedsHostUpdate = !advertises }
+            // 只有主機明確沒宣告(false)才提示更新;還不知道(nil:連不上、還沒握手)不提示,維持原狀。
+            if let advertises = await client.hostAdvertises(.agentControlsSwitch), controlSwitchNeedsHostUpdate == advertises {
+                controlSwitchNeedsHostUpdate = !advertises
+            }
         } catch HostServiceError.hostServiceUpdateRequired {
             guard !Task.isCancelled else { return }
             if !controlsNeedHostUpdate { controlsNeedHostUpdate = true }
@@ -2842,6 +2862,7 @@ extension ConversationModel: AgentControlSwitchingHost {
 
     /// 主機回報切換後重讀的狀態:直接當作目前的控制狀態(`switched` 一律已由主機確認),不再另外記「剛切到哪個」。
     package func applySwitched(controls result: ReportedAgentControls) {
+        controlsSwitchEpoch += 1
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
         if result != reportedControls { reportedControls = result }

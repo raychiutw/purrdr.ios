@@ -106,8 +106,9 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
         return try await host.agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
     }
 
-    public func supportsAgentControlsSwitch() async -> Bool {
-        guard let host = channel as? any AgentControlsStubbing else { return false }
+    /// 切換能力以 stub 設定為準;其他能力不知道(`nil`)。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        guard feature == .agentControlsSwitch, let host = channel as? any AgentControlsStubbing else { return nil }
         return await host.agentControlsStub.advertisesSwitch
     }
 

@@ -68,7 +68,6 @@ public struct HerdrClient: Sendable {
         try await connection.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting)
     }
 
-    public func supportsAgentControlsSwitch() async -> Bool { await connection.supportsAgentControlsSwitch() }
 
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
         try await connection.reportPresence(paneID: paneID, model: model, seq: seq)
@@ -196,6 +195,11 @@ public struct HerdrClient: Sendable {
     /// 主機認不認得送出識別碼(見 `HostConnection.supportsIdempotentSend()`)。
     public func supportsIdempotentSend() async -> Bool {
         await connection.supportsIdempotentSend()
+    }
+
+    /// 主機有沒有宣告某項能力(見 `HostConnection.hostAdvertises(_:)`)。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        await connection.hostAdvertises(feature)
     }
 
     /// 我方期限 = herdr 的等待 + 20 秒(沒有等待是 20 秒)。

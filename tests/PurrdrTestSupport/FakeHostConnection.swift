@@ -64,6 +64,18 @@ public actor FakeHostConnection: HostConnection {
 
     public func checksSendExpectations() async -> Bool { checksExpectations }
 
+    /// `hostAdvertises(_:)` 的回答:沒設定是 `nil`(不知道);設定後只有清單裡的能力為真,像 `welcome.features`。
+    private var advertisedFeatures: Set<HostServiceFeature>?
+
+    public func setAdvertisedFeatures(_ features: Set<HostServiceFeature>?) {
+        advertisedFeatures = features
+    }
+
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        if feature == .agentControlsSwitch, await agentControlsStub.advertisesSwitch == false { return false }
+        return advertisedFeatures.map { $0.contains(feature) }
+    }
+
     /// 扮演認得送出識別碼的主機服務(#892):`agent.prompt` 帶識別碼時先通知已送達(`request.accepted`),再照 stub 回結果。
     private var acceptsSubmissions = false
 
@@ -296,7 +308,6 @@ public actor FakeHostConnection: HostConnection {
         return try await agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
     }
 
-    public func supportsAgentControlsSwitch() async -> Bool { await agentControlsStub.advertisesSwitch }
 
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws {
         let call = "renameWorkspace \(workspaceID) \(label)"
