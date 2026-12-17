@@ -114,6 +114,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case paneTerminalCloseCodes
     /// 讀 Pane 畫面上由主機判讀的即時預覽與建議提示詞 `pane.screen_state`(raychiutw/purrdr.host#347、purrdr.ios#1401;`welcome.features` 的 `pane_screen_state`)。
     case paneScreenState
+    /// 同一個請求的背景 agents 窗格與狀態列判讀(raychiutw/purrdr.host#348;`welcome.features` 的 `pane_screen_agents_status`)。
+    case paneScreenAgentsStatus
     /// 由主機切換模型、effort、權限模式 `agent.controls.switch`(raychiutw/purrdr.host#345、purrdr.ios#1401;`welcome.features` 的 `agent_controls_switch`)。
     case agentControlsSwitch
     /// 沒有 hook 的 Pane,主機讀畫面判讀「需要你」後以 `agent_requests`(`source: screen`)送來(raychiutw/purrdr.host#346、purrdr.ios#1408;`welcome.features` 的 `screen_requests`)。
@@ -156,6 +158,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .denyReason: "deny_reason"
         case .slashListContext: "slash_list_context"
         case .deviceApproval: DeviceApprovalFeature.name
+        case .paneScreenAgentsStatus: "pane_screen_agents_status"
         default: nil
         }
     }

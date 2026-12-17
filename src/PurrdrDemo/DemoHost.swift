@@ -554,6 +554,7 @@ public actor DemoHost: HostChannel {
         let isAntigravity = paneID == DemoAntigravity.paneID && scenario == .antigravity
         let isCodex = paneID == "w3:p1" || paneID == "term_demo03"
         let agent = isAntigravity ? "agy" : isCodex ? "codex" : "claude"
+        let isClaude = !isAntigravity && !isCodex
         var result = HostServiceProtocol.PaneScreenStateResult(requestId: requestID, agent: agent)
         if want.contains(.livePreview) {
             result.livePreview = answers.livePreview(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
@@ -565,8 +566,21 @@ public actor DemoHost: HostChannel {
                 result.suggestion = answers.promptSuggestion(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
             }
         }
+        // 背景 agents 窗格與狀態列只有 Claude Code 有;Demo 的 Claude Code 預設就有狀態列(App Review 看得到)。
+        if want.contains(.agentsPane) {
+            result.agentsPane = isClaude ? .init(state: .none) : .init(state: .unsupported)
+        }
+        if want.contains(.statusBar) {
+            result.statusBar = !isClaude ? .init(state: .unsupported)
+                : Self.demoStatusBar
+        }
         return result
     }
+
+    private static let demoStatusBar = HostServiceProtocol.StatusBarReading(
+        state: .found,
+        lines: ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"],
+        summary: "5h 28% · 7d 12% · ctx 41%")
 
     /// `agent.controls.switch`:Demo 直接改自己記的目前值並回報結果(結構化,不經按鍵與畫面)。
     /// 只有 Claude 的 pane 能切模型與 effort;Antigravity 只能切權限模式;Codex 都不能(`unsupported`)。
@@ -814,18 +828,10 @@ private actor DemoPaneSession: ExecSession {
         return "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
     }
 
-    private static let statusBarScreen: String = {
-        let rule = String(repeating: "─", count: 60)
-        return ["", rule, "❯", rule, "  Opus 4.7 · ledger · main", "  5h 28% · 7d 12% · ctx 41% · $1.84",
-                "  ⏵⏵ accept edits on (shift+tab to cycle)", ""].joined(separator: "\r\n")
-    }()
-
     private static func run(_ command: String) -> String {
         switch command.trimmingCharacters(in: .whitespaces) {
         case "": ""
         case "ls": "README.md  export.py  ledger.csv\r\n"
-        // 演出 Claude Code 輸入框與狀態列(#931):終端機底部的狀態列收起成摘要。
-        case "statusbar": statusBarScreen
         case let other: "zsh: command not found: \(other.split(separator: " ").first ?? "")\r\n"
         }
     }

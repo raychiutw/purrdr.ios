@@ -168,8 +168,8 @@ public final class ConversationModel {
         return (used, limit)
     }
 
-    /// Claude 的背景 agents 窗格(F10「背景 agents 列」),從 pane 畫面解析;沒有窗格是 `nil`。
-    public private(set) var agentsPane: AgentsPane?
+    /// Claude 的背景 agents 窗格(F10「背景 agents 列」),由主機判讀(`pane.screen_state` 的 agents_pane,ADR-0037);沒有窗格是 `nil`。
+    public private(set) var agentsPane: ReportedAgentsPane?
     /// 上次讀到窗格的時間：執行中列的經過時間 = 畫面值 + 之後經過的秒數。
     public private(set) var agentsPaneReadAt: Date?
 
@@ -750,6 +750,8 @@ public final class ConversationModel {
     /// Agent 所在的 workspace(更多選單的「顯示版面」用,#381)。
     public var workspaceID: String? { currentAgent?.workspaceID }
     @ObservationIgnored private var lastPolledStatus: AgentStatus?
+    /// 這一輪有沒有宣告要背景 agents 窗格(`screenStateWants` 算出,`applyAgentsPane` 讀)。
+    @ObservationIgnored private var agentsPaneRequested = false
     /// 卡片在 body 中取用時才建立，所以不參與觀察(避免在畫面更新中改變被觀察的狀態)。
     @ObservationIgnored private var workflowModels: [String: WorkflowModel] = [:]
     @ObservationIgnored private var presenceSequence = PresenceSequence()
@@ -1208,7 +1210,7 @@ public final class ConversationModel {
             applySuggestion(suggestionRead, agent: agent)
             await refreshLivePreview()
             // 背景 agents 窗格只有支援 subagent 的方言(Claude)有。
-            if agentDialect?.supportsSubagents == true { await readAgentsPaneIfNeeded() }
+            if agentDialect?.supportsSubagents == true { await applyAgentsPane() }
         }
         guard !agent.kind.isEmpty else {
             clearSuggestion()
@@ -1240,21 +1242,21 @@ public final class ConversationModel {
 
     /// 背景 agents 窗格的讀取時機(F10、R-W05):工作中約每 6 秒讀(#204);問題開著時沿用上次;閒置時只在上次有窗格、
     /// 或工作中之後的第一次閒置時讀(一輪可能在兩次輪詢之間開始背景 agent 並結束,commit e0d34ce)。
-    /// 讀取失敗沿用上次。
-    private func readAgentsPaneIfNeeded() async {
-        let status = agentStatus
-        defer { lastPolledStatus = status }
-        let shouldRead = switch status {
+    /// 只決定「這一輪要不要問」,問的動作併進這一輪的 `pane.screen_state`(`screenStateWants`)。
+    private func agentsPaneReadDue(for agent: Agent) -> Bool {
+        guard AgentCatalog.profile(forHerdrName: agent.kind).transcript?.supportsSubagents == true else { return false }
+        return switch agentStatus {
         case .working: workingScreenDue
         case .blocked: false
         default: agentsPane != nil || lastPolledStatus == .working
         }
-        guard shouldRead else { return }
-        guard let screen = await readScreen(for: .agentsPane) else { return }
-        // 畫面解析放背景,不佔主執行緒(#585);回來後 Task 若已被取消就不套用。
-        let parsed = await Task.detached(priority: .userInitiated) { AgentsPane.parse(screen: screen) }.value
-        guard !Task.isCancelled else { return }
-        agentsPane = parsed
+    }
+
+    /// 套用主機這一輪判讀的背景 agents 窗格(沒問或讀失敗沿用上次;畫面上沒有、看不懂、這個 Agent 沒有都不顯示)。
+    private func applyAgentsPane() async {
+        defer { lastPolledStatus = agentStatus }
+        guard agentsPaneRequested, let state = await screens.screenState(for: .agentsPane), let reading = state.agentsPane else { return }
+        agentsPane = reading.value
         agentsPaneReadAt = clock.now()
     }
 
@@ -2429,6 +2431,8 @@ public final class ConversationModel {
         var wants: [ScreenStateItem] = []
         if agentStatus == .working, workingScreenDue { wants.append(.livePreview) }
         if awaitsNextPrompt(agent), suggestionReadsLeft > 0 { wants.append(.suggestion) }
+        agentsPaneRequested = agentsPaneReadDue(for: agent)
+        if agentsPaneRequested { wants.append(.agentsPane) }
         return wants
     }
 
@@ -2442,6 +2446,10 @@ public final class ConversationModel {
     /// 看不懂(`unknown`)的項目記診斷類別事件。
     private func readScreenState(_ want: [ScreenStateItem]) async -> ReportedScreenState? {
         if await client.hostAdvertises(.paneScreenState) == false { return nil }
+        // 背景 agents 窗格與狀態列要另一個能力;主機明確沒宣告就不送這兩項(不退回讀畫面文字)。
+        var want = want
+        if await client.hostAdvertises(.paneScreenAgentsStatus) == false { want.removeAll { $0.needsAgentsStatusCapability } }
+        guard !want.isEmpty else { return nil }
         guard let state = try? await client.paneScreenState(paneID: paneID, want: want) else { return nil }
         unknownInterpretations.note(state, agent: agentKind, to: diagnosticEvents)
         return state

@@ -43,9 +43,9 @@ struct DelegationTextTests {
         #expect(DelegationText.progress(of: WorkflowRun(isRunning: true)) == nil)
     }
 
-    static func pane(_ states: [DelegationStatus], elapsed: [Int]? = nil, hidden: Int = 0) -> AgentsPane {
-        AgentsPane(rows: states.enumerated().map { index, state in
-            AgentsPane.Row(id: index, state: state, kind: "general-purpose", task: "t\(index)", elapsedSeconds: elapsed?[index] ?? 10, tokens: 100)
+    static func pane(_ states: [DelegationStatus], elapsed: [Int]? = nil, hidden: Int = 0) -> ReportedAgentsPane {
+        ReportedAgentsPane(rows: states.enumerated().map { index, state in
+            ReportedAgentsPane.Row(id: index, state: state, kind: "general-purpose", task: "t\(index)", elapsedSeconds: elapsed?[index] ?? 10, tokens: 100)
         }, hiddenCount: hidden)
     }
 

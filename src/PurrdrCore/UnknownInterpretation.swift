@@ -22,6 +22,10 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case livePreview = "live_preview"
     /// 建議提示詞:畫面有內容但主機看不懂(`pane.screen_state` 的 suggestion 是 `unknown`)。
     case suggestion = "suggestion"
+    /// 背景 agents 窗格:畫面有內容但主機看不懂(`pane.screen_state` 的 agents_pane 是 `unknown`)。
+    case agentsPane = "agents_pane"
+    /// 狀態列:畫面有內容但主機看不懂(`pane.screen_state` 的 status_bar 是 `unknown`)。
+    case statusBar = "status_bar"
 }
 
 public enum UnknownInterpretation {
@@ -64,6 +68,8 @@ public enum UnknownInterpretation {
         var found: Set<InterpretationKind> = []
         if state.livePreview == .unknown { found.insert(.livePreview) }
         if state.suggestion == .unknown { found.insert(.suggestion) }
+        if state.agentsPane == .unknown { found.insert(.agentsPane) }
+        if state.statusBar == .unknown { found.insert(.statusBar) }
         return found
     }
 

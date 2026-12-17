@@ -48,8 +48,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 離開最新(往上捲過):「回到最新」按鈕依它顯示(#922)。
     public var isAwayFromLatest: Bool { chrome.isAwayFromLatest }
 
-    /// 畫面上認出的 Claude Code 狀態列(#931);認不出是 `nil`。
-    public private(set) var statusBar: ClaudeStatusBar?
+    /// 主機判讀的 Claude Code 狀態列(#931、ADR-0037);沒有、看不懂、舊主機都是 `nil`(不退回讀畫面文字)。
+    public private(set) var statusBar: ReportedStatusBar?
     /// 狀態列是否展開:每次進入畫面都從收起開始,不記住。
     public private(set) var isStatusBarExpanded = false
     public func toggleStatusBar() {
@@ -57,18 +57,47 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         isStatusBarExpanded.toggle()
     }
 
-    private var lastScreenText: String?
-    /// 實際解析過畫面文字的次數(測試接縫:驗證同一段文字不重複解析)。
-    package private(set) var screenParseCount = 0
+    @ObservationIgnored private let unknownInterpretations = UnknownInterpretationReporter()
+    /// 狀態列讀取的觸發與合併(收到終端機 frame 才讀;同時只有一個在途,期間的 frame 合併成一次尾端讀取)。
+    private var statusBarReads = ReadCoalescer()
+    private var statusBarTask: Task<Void, Never>?
+    /// 實際送出 `pane.screen_state` 的次數(測試接縫)。
+    package private(set) var statusBarReadCount = 0
 
-    /// 畫面回報目前的畫面文字:每份輸出後呼叫,沒變就不解析也不寫。
-    public func setScreenText(_ text: String) {
-        guard text != lastScreenText else { return }
-        lastScreenText = text
-        screenParseCount += 1
-        let next = ClaudeStatusBar.parse(screen: text)
+    /// 向主機問一次狀態列並套用:主機明確沒宣告能力不問;失敗沿用上次;畫面上沒有、看不懂、這個 Agent 沒有都不顯示(看不懂記診斷類別)。
+    package func refreshStatusBar() async {
+        let client = client
+        if await client.hostAdvertises(.paneScreenState) == false { return }
+        if await client.hostAdvertises(.paneScreenAgentsStatus) == false { return }
+        // 結果與發出讀取時的連線世代綁在一起:hangUp、換連線(世代前進)或取消之後回來的結果一律不套用。
+        let readGeneration = generation
+        guard generation == readGeneration, !Task.isCancelled else { return }
+        statusBarReadCount += 1
+        let state: ReportedScreenState
+        do {
+            state = try await client.screenState(paneID: paneID, want: [.statusBar])
+        } catch is CancellationError {
+            return
+        } catch {
+            return  // 讀失敗:沿用上次的值
+        }
+        guard generation == readGeneration, !Task.isCancelled, let reading = state.statusBar else { return }
+        unknownInterpretations.note(state, agent: state.agent, to: diagnosticEvents)
+        let next = reading.value
         if next != statusBar { statusBar = next }
         if next == nil, isStatusBarExpanded { isStatusBarExpanded = false }
+    }
+
+    /// 收到終端機 frame(畫面可能變了):沒有讀取在途就開始讀,有就合併成一次尾端讀取;靜止的畫面不送任何請求。
+    /// 換連線(世代改變)或離開畫面後不再讀。
+    private func screenMayHaveChanged(generation: Int) {
+        guard statusBarReads.eventArrived() else { return }
+        statusBarTask = Task { [weak self] in
+            while let self, self.generation == generation {
+                await self.refreshStatusBar()
+                guard self.generation == generation, self.statusBarReads.finished() else { return }
+            }
+        }
     }
 
     /// 這條連線的重播已畫進本機 scrollback(#902):之後滑動由模擬器捲。重播失敗或主機不認得時是 `false`,維持逐列送 `terminal.scroll`。
@@ -305,6 +334,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 回到畫面時由 `resume()` 重新套用。
     public func hangUp() {
         isStatusBarExpanded = false
+        statusBarTask?.cancel()
+        statusBarReads.reset()
         resizeTask?.cancel()
         replayTask?.cancel()
         replayDeadlineTask?.cancel()
@@ -328,6 +359,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         outbox?.finish()
         generation += 1
         let generation = generation
+        statusBarTask?.cancel()
+        statusBarReads.reset()
         isSuspended = false
         endedWithUnknownReason = false
         bannerDetails = nil
@@ -394,6 +427,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             if case .gap(let expected, let received) = frameSequence.observe(frame.seq) {
                 Self.reportFrameGap(expected: expected, received: received)
             }
+            screenMayHaveChanged(generation: generation)
             if status == .connecting {
                 status = .connected
                 // 開啟期間尺寸變了：handshake 用的是舊格數，補送一次。

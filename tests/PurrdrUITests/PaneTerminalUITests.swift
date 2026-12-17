@@ -77,18 +77,14 @@ final class PaneTerminalUITests: XCTestCase {
 
     private let fullScreenChromeIDs = ["composer.attach", "conversation.working", "conversation.suggestion", "stopBar"]
 
-    /// Claude Code 狀態列預設收起(#931):Demo shell 輸入 `statusbar` 畫出輸入框與狀態列。
-    /// 進入時沒有摘要(認不出)→ 畫出後是收起的摘要 → 點開展開、點「收起」縮回 → 離開再回來又是收起。
+    /// Claude Code 狀態列預設收起(#931、ADR-0037):狀態列由主機判讀,Demo 的 Claude Code 預設就有。
+    /// 進入後是收起的摘要 → 點開展開、點「收起」縮回 → 離開再回來又是收起。
     @MainActor
     private func statusBarStartsCollapsedAndExpandsInPlace(_ app: XCUIApplication) {
         let screen = openTerminal(app)
         let summary = app.buttons["terminal.statusBar.summary"].firstMatch
-        XCTAssertFalse(summary.exists, "認不出狀態列時不該有摘要")
         screen.expectValue(containing: "demo@purrdr ledger %")
-        screen.tap()
-        XCTAssertTrue(app.waitForKeyboard(timeout: 5), "點終端機後沒有升起鍵盤")
-        app.typeEnglish("statusbar\n")
-        XCTAssertTrue(summary.waitUntilExists(timeout: 10), "狀態列出現後沒有摘要")
+        XCTAssertTrue(summary.waitUntilExists(timeout: 10), "主機判讀的狀態列沒有出現摘要")
         XCTAssertEqual(summary.value as? String, "Collapsed, No warnings")
         XCTAssertGreaterThanOrEqual(summary.frame.height.rounded(), 44)
         XCTAssertFalse(app.element("terminal.statusBar.card").exists, "預設要收起")
@@ -98,8 +94,8 @@ final class PaneTerminalUITests: XCTestCase {
         let collapse = app.buttons["terminal.statusBar.collapse"].firstMatch
         XCTAssertTrue(collapse.exists)
         XCTAssertGreaterThanOrEqual(collapse.frame.height.rounded(), 44)
-        // 展開時終端機內容往上推、不被卡片蓋住:輸入框那行(❯)仍在畫面文字裡,且卡片在鍵盤列上方。
-        screen.expectValue(containing: "❯")
+        // 展開時終端機內容往上推、不被卡片蓋住:終端機畫面文字仍在。
+        screen.expectValue(containing: "demo@purrdr ledger %")
         collapse.tap()
         XCTAssertTrue(UITestWait.until(timeout: 5) { !app.element("terminal.statusBar.card").exists }, "點「收起」後沒有縮回")
 

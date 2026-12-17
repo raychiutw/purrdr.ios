@@ -9,7 +9,6 @@ import Testing
 struct FakeHostUsageGuardTests {
     /// 相對於 `tests/` 的路徑。
     static let allowlist: Set<String> = [
-        "PurrdrCoreTests/AgentsPaneTests.swift",
         "PurrdrCoreTests/FakeHostTests.swift",
         "PurrdrCoreTests/HostCommandDeadlineTests.swift",
         "PurrdrCoreTests/HostProbeTests.swift",

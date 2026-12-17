@@ -806,9 +806,6 @@ struct TerminalScreen: UIViewRepresentable {
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
         let reporter = model as? any ProgramScrollReporting
-        if let statusBarHost = model as? any StatusBarHosting {
-            screen.onScreenText = { [weak statusBarHost] text in statusBarHost?.setScreenText(text) }
-        }
         (model as? any TerminalReplayRendering)?.attachReplayRenderer { [weak view] replay in
             view?.getTerminal().feedReplay(replay)
         }
@@ -1159,21 +1156,6 @@ final class TerminalScreenContainer: UIView {
     func terminalDisplayDidUpdate() {
         layoutTerminalAgainstKeyboard()
         placeTextInput()
-        scheduleScreenTextReport()
-    }
-
-    /// 畫面文字有變時回報(#931 狀態列辨識):同一輪更新合併成一次,在排版之後讀。
-    var onScreenText: ((String) -> Void)?
-    private var isScreenReportQueued = false
-
-    private func scheduleScreenTextReport() {
-        guard onScreenText != nil, !isScreenReportQueued else { return }
-        isScreenReportQueued = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            isScreenReportQueued = false
-            onScreenText?(terminalView.accessibilityValue ?? "")
-        }
     }
 
     /// 字級改變後，等 SwiftTerm 重新排版再把輸入元件移到游標格子。

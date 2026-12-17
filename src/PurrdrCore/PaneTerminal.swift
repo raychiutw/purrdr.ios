@@ -20,6 +20,16 @@ public struct PaneTerminalClient: Sendable {
     public func readScreenText(paneID: String, lines: Int) async throws -> String {
         try await connection.readPaneScreen(paneID: paneID, lines: lines, format: .text)
     }
+
+    /// 主機有沒有宣告某項能力(三態:`nil` 是不知道,畫面不據此提示)。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        await connection.hostAdvertises(feature)
+    }
+
+    /// 向主機問這個 Pane 畫面上的判讀項目(`pane.screen_state`);判讀在主機,app 不讀畫面文字(ADR-0037)。
+    public func screenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        try await connection.paneScreenState(paneID: paneID, want: want)
+    }
 }
 
 /// Pane 終端機連線底下的傳輸:主機服務的串流(SSH 主機經橋接)。
