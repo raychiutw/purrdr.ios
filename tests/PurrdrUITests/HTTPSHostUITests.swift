@@ -80,11 +80,11 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.reveal(row), "列表沒有 HTTPS 主機的 Agent")
             row.tap()
 
-            // UI 測試的 HTTPS 主機是替身連線、沒有結構化請求(#1408 起核准卡只來自主機的請求,不再讀畫面):
-            // 這裡只守「唯讀裝置沒有回答動作」;唯讀不能答核准卡的規則在 `AgentRequestsModelTests.readOnlyCannotAnswer`。
-            XCTAssertFalse(app.descendants(matching: .any)["prompt.readOnly"].firstMatch.exists, "提示卡不該再重複說明唯讀(只在橫幅，#349)")
+            let card = app.descendants(matching: .any)["approval.card"].firstMatch
+            XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有核准卡")
             XCTAssertFalse(app.descendants(matching: .any)["approval.allowOnce"].firstMatch.exists, "唯讀裝置不應該有回答選項")
             XCTAssertFalse(app.descendants(matching: .any)["approval.deny"].firstMatch.exists, "唯讀裝置不應該有回答選項")
+            XCTAssertFalse(app.descendants(matching: .any)["approval.denyWithReason"].firstMatch.exists, "唯讀裝置不應該有回答選項")
             // 唯讀只在頂部浮動橫幅說明一次(#348):輸入列不再重複，橫幅浮在內容上(不貼齊螢幕邊緣)。
             let banners = app.descendants(matching: .any).matching(identifier: "conversation.banner")
             XCTAssertTrue(banners.firstMatch.waitUntilExists(timeout: 5), "沒有唯讀橫幅")

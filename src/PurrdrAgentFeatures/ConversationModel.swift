@@ -1727,6 +1727,8 @@ public final class ConversationModel {
             notice = .denyReasonHasSecret
         case .terminalOnly:
             notice = .denyReasonTerminalOnly
+        case .screenChanged:
+            notice = .denyReasonScreenChanged
         case .reasonTooLong:
             notice = .denyReasonTooLong
         case .blocked(let availability):
@@ -2662,6 +2664,8 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。
     case denyReasonTerminalOnly
+    /// 畫面已變(`pane_changed`):這張核准過期、主機會送新的請求;理由放回輸入框。
+    case denyReasonScreenChanged
     /// 連線中斷後正在自動重送(#1064):以同一個送出識別碼重送,Agent 只會收到一次。
     case resending
     /// 拒絕已送出,但主機說理由沒送到 Agent(#1063):理由原文放回輸入框,可當一般訊息再送。

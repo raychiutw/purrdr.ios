@@ -70,6 +70,8 @@ extension HTTPSHostConnection: AgentRequestHosting {
             (decision, optionIndex, reason) = (.deny, nil, text)
         case .option(let index):
             (decision, optionIndex, reason) = (.claudeOption, index, nil)
+        case .optionWithText(let index, let text):
+            (decision, optionIndex, reason) = (.claudeOption, index, text)
         }
         let reply = try await withDeadline(HostCommandDeadline.standard) {
             try await self.sendKeepingErrors {

@@ -29,6 +29,8 @@ public enum PermissionChoice: Sendable, Equatable {
     case denyWithReason(String)
     /// Claude 提供的選項(`PermissionOption.index`)。
     case option(Int)
+    /// 能再輸入文字的選項(畫面來源的 `accepts_text`,例如「不,並告訴 Claude 該怎麼做」):選這一項並附上文字(`permission.answer` 的 `message`)。
+    case optionWithText(Int, String)
 }
 
 /// 權限回答送達主機後的回執。

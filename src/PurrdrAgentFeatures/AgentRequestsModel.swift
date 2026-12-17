@@ -24,6 +24,8 @@ public final class AgentRequestsModel {
         case terminalOnly
         /// 畫面來源的請求:主機的期限到了,沒有確認結果;卡片留下「請到終端機確認」。
         case timedOut
+        /// 送出前主機比對發現畫面已經變了(`pane_changed`):這張請求過期,什麼都沒送;卡片保持開著,等主機送來新的請求。
+        case screenChanged
         case failed
     }
 
@@ -219,13 +221,16 @@ public final class AgentRequestsModel {
         // 機密偵測已在送出前擋下,走到這裡的理由是可以顯示的。
         case .denyWithReason(let reason): text = String(localized: "Denied: \(oneLine(reason))")
         case .option(let index):
-            if let option = permission.options.first(where: { $0.index == index }) {
-                text = ApprovalText.optionTitle(option)
-            } else {
-                text = String(localized: "Chose an option")
-            }
+            text = optionText(permission, index: index)
+        case .optionWithText(let index, let note):
+            text = "\(optionText(permission, index: index)): \(oneLine(note))"
         }
         return AnsweredPrompt(question: subject, choice: text)
+    }
+
+    private static func optionText(_ permission: HostServiceProtocol.PermissionContent, index: Int) -> String {
+        if let option = permission.options.first(where: { $0.index == index }) { return ApprovalText.optionTitle(option) }
+        return String(localized: "Chose an option")
     }
 
     package static func questionEcho(
@@ -263,6 +268,17 @@ public final class AgentRequestsModel {
                 choice = .denyWithReason(reason)
                 carriesReason = true
             }
+        } else if case .optionWithText(let index, let text) = choice {
+            // 能輸入文字的選項:文字的規則(去空白、長度、機密偵測)與拒絕理由相同;沒有文字或主機不收文字就只選這一項。
+            let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if note.isEmpty || !supportsDenyReason {
+                choice = .option(index)
+            } else {
+                guard note.unicodeScalars.count <= Self.denyReasonCharacterLimit else { return .reasonTooLong }
+                let findings = SecretDetection.scan(note)
+                guard findings.isEmpty else { return .secretDetected(findings) }
+                choice = .optionWithText(index, note)
+            }
         }
         do {
             let receipt = try await host.answerPermission(agentRequestID: card.id, choice: choice)
@@ -287,6 +303,8 @@ public final class AgentRequestsModel {
             return .terminalOnly
         } catch AgentRequestError.reasonRejected {
             return .reasonTooLong
+        } catch HostServiceError.paneChanged {
+            return .screenChanged
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
@@ -305,6 +323,8 @@ public final class AgentRequestsModel {
         case blocked(AgentRequestAvailability)
         case ended
         case terminalOnly
+        /// 送出前主機比對發現畫面已變(`pane_changed`):這張請求過期,草稿留著,等主機送新的請求。
+        case screenChanged
         case failed
     }
 
@@ -343,6 +363,8 @@ public final class AgentRequestsModel {
             return .ended
         } catch AgentRequestError.terminalOnly {
             return .terminalOnly
+        } catch HostServiceError.paneChanged {
+            return .screenChanged
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed

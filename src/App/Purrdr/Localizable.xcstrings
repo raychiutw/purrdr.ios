@@ -25322,6 +25322,17 @@
           }
         }
       }
+    },
+    "The screen changed. Look at the latest options." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫面已經變了，請看最新的選項。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
