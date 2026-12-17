@@ -184,11 +184,13 @@ final class SettingsFlow {
     /// 要在主機服務頁展開「怎麼更新」的那台主機:只有舊主機自動詢問帶過來的那一次(使用者收合後離開再回來不重展開)。
     private(set) var updateInstructionsHost: UUID?
 
+    var upgradePromptHost: UUID?
+
     /// 舊主機自動詢問的分流:有安裝器(SSH)開安裝 sheet、path 不動;HTTPS 主機到主機服務頁並展開「怎麼更新」。
     func openUpgradePrompt(_ destination: HostHomeLayout.UpgradePromptDestination, hostID: UUID) {
         switch destination {
         case .install:
-            presentHostServiceInstall(of: hostID, canInstall: true)
+            upgradePromptHost = hostID
         case .updateInstructions:
             updateInstructionsHost = hostID
             path.append(.hostService(hostID))

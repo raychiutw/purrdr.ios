@@ -31,6 +31,8 @@ struct DemoEntryScanTests {
     @Test("Demo 的入口只在首次導覽頁與帳號與設定:開啟 Demo 模式只有這兩處呼叫")
     func startDemoModeCallers() {
         let callers = SourceScan.files(.features).filter { $0.contains("startDemoMode") && $0.name != "TopNavigationModel.swift" }
-        #expect(Set(callers.map(\.name)) == ["TopNavigationView.swift"], "開啟 Demo 模式只能由導覽頁與帳號設定經 TopNavigationView 接上")
+        #expect(
+            Set(callers.map(\.name)) == ["TopNavigationView.swift", "RootPromptInterruptions.swift"],
+            "開啟 Demo 模式只能由設定經 TopNavigationView、導覽頁經打斷(RootPromptInterruptions)接上")
     }
 }
