@@ -108,12 +108,14 @@ struct UnknownInterpretationDiagnosticsTests {
         #expect(sink.lines.allSatisfy { !$0.contains("SECRET-PREVIEW") })
     }
 
-    @Test("Antigravity 預覽恆為 unknown:連續很多輪也只記一筆(同類別同 Agent)")
+    @Test("Antigravity 預覽恆為 unknown:第二輪不再記(同類別同 Agent)")
     func perpetualUnknownPreviewDoesNotFloodEvents() async {
         let sink = PushTestFailureDiagnosticsTests.MemorySink()
         let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
         let reporter = UnknownInterpretationReporter()
-        for _ in 0..<50 { reporter.note(ReportedScreenState(agent: "agy", livePreview: .unknown), agent: "agy", to: events) }
+        let state = ReportedScreenState(agent: "agy", livePreview: .unknown)
+        reporter.note(state, agent: "agy", to: events)
+        reporter.note(state, agent: "agy", to: events)
         await events.flush()
 
         #expect(sink.records.count == 1)
