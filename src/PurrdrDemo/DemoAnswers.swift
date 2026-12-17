@@ -12,7 +12,7 @@ import PurrdrCore
 /// - 模型、effort、權限模式的切換由 `agent.controls.switch` 直接改這裡記的目前值(`switchedModels`、`switchedEfforts`、`permissionModes`),
 ///   不經任何畫面文字(ADR-0037、#1407)。
 /// - 工作中的 Codex(`w3:p1`)畫面上有正在寫的散文(即時預覽);收到 Esc 或 ctrl+c(停止、強制結束)就變完成(#44)。
-/// - ledger 完成時輸入列帶 Claude Code 的灰色建議提示詞(#123,含 ANSI 的畫面才看得出 dim);每送出一個 prompt 換下一句，
+/// - ledger 完成時輸入列帶 Claude Code 的灰色建議提示詞(#123;現在由主機判讀,Demo 直接給文字);每送出一個 prompt 換下一句，
 ///   用完就沒有建議。
 /// 提問(AskUserQuestion)不再有逐鍵作答的畫面,改走主機服務的 `agent_requests`(見 `DemoAgentRequests`,#807)。
 /// 範例文字是自己寫的。
@@ -42,6 +42,21 @@ struct DemoAnswers {
         let list = Self.suggestions[paneID] ?? []
         let index = promptCounts[paneID] ?? 0
         return index < list.count ? list[index] : nil
+    }
+
+    /// Codex 工作中正在寫的散文(`pane.screen_state` 的即時預覽;Demo 直接給結構化的文字,不經畫面)。
+    static let codexLivePreview = "The notes sync now writes one Markdown file per notebook, so the export folder mirrors the sidebar on your Mac."
+
+    /// 這個 pane 的即時預覽:工作中、沒有提示、還沒被停止的 pane 才有。
+    func livePreview(for paneID: String) -> String? {
+        guard stages[paneID] == nil, Self.workingPanes.contains(paneID), !stopped.contains(paneID) else { return nil }
+        return Self.codexLivePreview
+    }
+
+    /// 這個 pane 的建議提示詞:只有完成的 Claude Code(沒有提示、不在工作中)有。
+    func promptSuggestion(for paneID: String) -> String? {
+        guard stages[paneID] == nil, !Self.workingPanes.contains(paneID) else { return nil }
+        return suggestion(for: paneID)
     }
 
     /// 工作中、可以被停止的 pane。

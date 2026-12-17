@@ -80,6 +80,34 @@ struct UnknownInterpretationDiagnosticsTests {
         #expect(try #require(sink.records.first).reason == "agent_controls:claude")
     }
 
+    @Test("畫面判讀有 unknown:各記 live_preview、suggestion 類別與 Agent 種類,不含內容;同一次對話只記一次")
+    func unknownScreenStateIsRecordedOnce() async throws {
+        let sink = PushTestFailureDiagnosticsTests.MemorySink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
+        let reporter = UnknownInterpretationReporter()
+        let state = ReportedScreenState(agent: "claude", livePreview: .unknown, suggestion: .unknown)
+        reporter.note(state, agent: "claude", to: events)
+        reporter.note(state, agent: "claude", to: events)
+        reporter.note(ReportedScreenState(livePreview: .text("SECRET-PREVIEW"), suggestion: .unsupported), agent: "codex", to: events)
+        await events.flush()
+
+        #expect(sink.records.compactMap(\.reason).sorted() == ["live_preview:claude", "suggestion:claude"])
+        #expect(sink.lines.allSatisfy { !$0.contains("SECRET-PREVIEW") })
+    }
+
+    @Test("Antigravity 預覽恆為 unknown:第二輪不再記(同類別同 Agent)")
+    func perpetualUnknownPreviewDoesNotFloodEvents() async {
+        let sink = PushTestFailureDiagnosticsTests.MemorySink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
+        let reporter = UnknownInterpretationReporter()
+        let state = ReportedScreenState(agent: "agy", livePreview: .unknown)
+        reporter.note(state, agent: "agy", to: events)
+        reporter.note(state, agent: "agy", to: events)
+        await events.flush()
+
+        #expect(sink.records.count == 1)
+    }
+
     @Test("Agent 控制都讀得到(或 unsupported)不記")
     func knownControlsAreNotRecorded() async {
         let sink = PushTestFailureDiagnosticsTests.MemorySink()

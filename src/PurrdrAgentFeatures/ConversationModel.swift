@@ -900,6 +900,7 @@ public final class ConversationModel {
         draft = drafts.text(chatKey: paneID, session: knownSessionID)
         slash.loader = { [weak self] in await self?.slashCatalog() }
         slash.onPick = { [weak self] command in self?.pick(slash: command) }
+        screens.readState = { [weak self] want in await self?.readScreenState(want) }
         slash.update(draft: draft, caret: draftCaret)
         controlSwitcher.host = self
         feed.onEvent = { [weak self] event in self?.handle(event) }
@@ -1191,6 +1192,8 @@ public final class ConversationModel {
         settleStopResult()
         screens.begin()
         workingScreenDue = workingScreenReads.allowsRead(isWorking: agentStatus == .working, at: clock.now())
+        // 這一輪要主機判讀的項目一次宣告,合成一個 `pane.screen_state` 請求(結構上一輪最多一次)。
+        screens.declare(screenStateWants(for: agent))
         title = AgentRowText.title(for: agent, siblings: snapshot.agents.filter { $0.workspaceID == agent.workspaceID })
         tabName = AgentListProjection.tabPosition(of: agent.tabID, in: snapshot).map { AgentListProjection.tabName(label: $0.tab.label, position: $0.position) } ?? ""
         // 讀 Pane 畫面(提問卡、建議提示詞、面板、即時預覽、背景 agents 窗格)排在讀對話紀錄之後(#356):
@@ -2412,10 +2415,18 @@ public final class ConversationModel {
     /// 同一段完成期間最多讀幾次畫面找建議。
     static let suggestionReadLimit = 3
 
-    /// 一次讀畫面認出的建議(可能沒有)與讀取開始時的 epoch。
+    /// 一次向主機問到的建議(可能沒有)與讀取開始時的 epoch。
     private struct SuggestionRead {
         var suggestion: String?
         var epoch: Int
+    }
+
+    /// 這一輪可能要主機判讀的項目:工作中到了讀取時間要即時預覽;等下一步且還有次數要建議。
+    private func screenStateWants(for agent: Agent) -> [ScreenStateItem] {
+        var wants: [ScreenStateItem] = []
+        if agentStatus == .working, workingScreenDue { wants.append(.livePreview) }
+        if awaitsNextPrompt(agent), suggestionReadsLeft > 0 { wants.append(.suggestion) }
+        return wants
     }
 
     /// Claude Code 在等下一步(完成或閒置——閒置是 herdr 把完成標成看過，#121 故事 5;沒有提示)。
@@ -2423,19 +2434,25 @@ public final class ConversationModel {
         AgentCatalog.profile(forHerdrName: agent.kind).screen.readsPromptSuggestions && (agentStatus == .done || agentStatus == .idle) && !hasAwaitingRequest
     }
 
-    /// 在等下一步、這段期間還能讀時，讀含 ANSI 的畫面找建議(#121)。在面板判定之前讀，讀到的畫面去掉 ANSI 後
-    /// 給這次輪詢的面板、背景 agents 窗格共用(R-F02);這次輪詢已讀過純文字畫面(分不出灰色建議)就留到下次。
-    /// 讀取期間建議被清掉(送出)時結果作廢，畫面也不共用。
+    /// 向主機問這個 Pane 畫面上的項目(`pane.screen_state`;判讀與去重都在主機;由 `PaneScreenRound` 一輪合成一次呼叫)。
+    /// 主機明確沒宣告 `pane_screen_state`(三態的 false)不問、不退回讀畫面文字(ADR-0037);連上與否未知(nil)照常問,失敗回 `nil`。
+    /// 看不懂(`unknown`)的項目記診斷類別事件。
+    private func readScreenState(_ want: [ScreenStateItem]) async -> ReportedScreenState? {
+        if await client.hostAdvertises(.paneScreenState) == false { return nil }
+        guard let state = try? await client.paneScreenState(paneID: paneID, want: want) else { return nil }
+        unknownInterpretations.note(state, agent: agentKind, to: diagnosticEvents)
+        return state
+    }
+
+    /// 在等下一步、這段期間還能讀時,向主機問建議提示詞(#121)。Claude 回完之後才另外產生建議,第一次問常常還沒有,
+    /// 所以沒有時之後的輪詢再問,有了就停;次數有上限(指令預算 R-F01)。讀取期間建議被清掉(送出)時結果作廢。
     private func readSuggestion(_ agent: Agent) async -> SuggestionRead? {
-        guard awaitsNextPrompt(agent), suggestionReadsLeft > 0, !screens.hasScreen else { return nil }
+        guard awaitsNextPrompt(agent), suggestionReadsLeft > 0 else { return nil }
         let epoch = suggestionEpoch
         suggestionReadsLeft -= 1
-        guard let screen = await readScreen(for: .suggestion) else { return nil }
-        guard epoch == suggestionEpoch else {
-            screens.invalidate()
-            return nil
-        }
-        return SuggestionRead(suggestion: PromptSuggestion.detect(screen: screen), epoch: epoch)
+        guard let state = await screens.screenState(for: .suggestion) else { return nil }
+        guard epoch == suggestionEpoch else { return nil }
+        return SuggestionRead(suggestion: state.suggestion?.text, epoch: epoch)
     }
 
     /// 面板判定之後才決定：不在等下一步、或面板開著就拿掉;這次有讀到就換上(讀到建議後這段期間不再讀)。
@@ -2482,22 +2499,17 @@ public final class ConversationModel {
 
     /// 指示出現的時間(經過時間從這裡起算)。
     public private(set) var workingSince: Date?
-    /// 從 pane 可見畫面擷取到的散文(只在 working 時);沒有真正的散文，或已寫進對話紀錄的最後一則回覆時為 `nil`(#208)。
-    public var livePreview: String? {
-        guard let screenPreview else { return nil }
-        _ = feedRevision
-        guard let reply = Conversation.latestReplyText(in: feed.recent) else { return screenPreview }
-        return LivePreview.isWritten(screenPreview, in: reply) ? nil : screenPreview
-    }
+    /// 主機判讀的即時預覽(只在 working 時);沒有、看不懂,或已寫進對話紀錄的最後一則回覆(去重在主機)時為 `nil`(#208)。
+    public var livePreview: String? { screenPreview }
 
-    /// 這次輪詢從畫面擷取到的散文，尚未與對話紀錄去重。
+    /// 最近一次主機回報的即時預覽文字。
     private var screenPreview: String?
 
-    /// working 時讀 pane 可見畫面擷取即時預覽(與背景 agents 窗格共用同一次讀取);還沒到讀取時間沿用上次的(#204)。
+    /// working 時向主機問即時預覽;還沒到讀取時間沿用上次的(#204)。
     private func refreshLivePreview() async {
         if agentStatus == .working, !hasAwaitingRequest {
-            if workingScreenDue {
-                screenPreview = await readScreen(for: .livePreview).flatMap(LivePreview.extract(screen:))
+            if workingScreenDue, let state = await screens.screenState(for: .livePreview) {
+                screenPreview = state.livePreview?.text
             }
         } else {
             screenPreview = nil

@@ -110,6 +110,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case delegationInfo
     /// 讀 Pane 的模型、effort、權限模式與可選項 `agent.controls`(raychiutw/purrdr.host#344、purrdr.ios#1401;`welcome.features` 的 `agent_controls`)。
     case agentControls
+    /// 讀 Pane 畫面上由主機判讀的即時預覽與建議提示詞 `pane.screen_state`(raychiutw/purrdr.host#347、purrdr.ios#1401;`welcome.features` 的 `pane_screen_state`)。
+    case paneScreenState
     /// 由主機切換模型、effort、權限模式 `agent.controls.switch`(raychiutw/purrdr.host#345、purrdr.ios#1401;`welcome.features` 的 `agent_controls_switch`)。
     case agentControlsSwitch
     /// 沒有 hook 的 Pane,主機讀畫面判讀「需要你」後以 `agent_requests`(`source: screen`)送來(raychiutw/purrdr.host#346、purrdr.ios#1408;`welcome.features` 的 `screen_requests`)。
@@ -143,6 +145,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .pushShellDone: "push_shell_done"
         case .delegationInfo: "delegation_info"
         case .agentControls: "agent_controls"
+        case .paneScreenState: "pane_screen_state"
         case .agentControlsSwitch: "agent_controls_switch"
         case .screenRequests: "screen_requests"
         case .agentRequests: "agent_requests"

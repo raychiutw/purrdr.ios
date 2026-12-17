@@ -1,14 +1,13 @@
 import Foundation
 import PurrdrCore
 
-/// 每輪的 Pane 畫面(#559):聊天輪詢裡所有要看 Pane 畫面的用途(slash 面板、建議提示詞、即時預覽、
-/// 背景 agents 窗格、狀態列、權限模式)都向這裡要(「需要你」不讀畫面:由主機判讀成請求,ADR-0037);**同一輪最多讀一次**,後來的需求共用已讀到的畫面。
+/// 每輪的 Pane 畫面(#559):聊天輪詢裡所有要看 Pane 畫面的用途(slash 面板、背景 agents 窗格)
+/// 都向這裡要(「需要你」、控制切換都由主機判讀,ADR-0037);**同一輪最多讀一次**,後來的需求共用已讀到的畫面。
 /// 指令預算(R-F01、#204)寫在這個 interface:用途只說「我要看畫面」,讀不讀、讀哪種格式由這裡決定,
 /// 新增一種用途不會不小心多送一個主機指令。
 ///
-/// - 一輪從 `begin()` 起算(聊天的 `poll()` 開頭);輪詢迴圈裡 `poll()` 之後的狀態列探測屬於同一輪。
-/// - 格式:`.suggestion` 要 ANSI(灰色建議只能從 dim 屬性認出來,#122),其他都是純文字。
-///   已有 ANSI 畫面時,其他用途拿到的是去掉跳脫序列的版本;已讀過純文字就不為建議多讀,留到下一輪。
+/// - 一輪從 `begin()` 起算(聊天的 `poll()` 開頭);輪詢迴圈裡 `poll()` 之後的狀態列、權限模式探測屬於同一輪。
+/// - 格式一律是純文字。即時預覽與建議提示詞不在這裡:它們由主機判讀(`pane.screen_state`,ADR-0037,#1409)。
 /// - 讀不到(主機離線、服務太舊…)**不快取**:同一輪下一個需求會再試一次,與原本各用途自己讀時的行為相同。
 /// - 主機服務太舊讀不了畫面時,說明放在 `updateRequiredMessage`(讀得到就拿掉)。
 @MainActor
@@ -17,20 +16,13 @@ package final class PaneScreenRound {
     package enum Need: Equatable, Sendable, CaseIterable {
         /// 找 slash 面板。
         case panel
-        /// 找建議提示詞(要 ANSI)。
-        case suggestion
-        /// 工作中的即時預覽。
-        case livePreview
         /// 背景 agents 窗格。
         case agentsPane
-
-        fileprivate var format: PaneReadFormat { self == .suggestion ? .ansi : .text }
     }
 
     private let readPane: @MainActor (PaneReadFormat) async throws -> String
 
     private var plain: String?
-    private var ansi: String?
     /// 這一輪已知 pane 不存在(`pane_not_found`):不再為其他需求重讀。
     private var paneIsGone = false
     /// 這一輪已經送出的 `pane.read` 數(給測試與診斷)。
@@ -38,8 +30,41 @@ package final class PaneScreenRound {
     /// 主機服務太舊讀不了畫面時的說明;讀得到、或是其他原因失敗時為 `nil`。
     package private(set) var updateRequiredMessage: String?
 
-    package init(read: @escaping @MainActor (PaneReadFormat) async throws -> String) {
+    /// 向主機問畫面判讀(`pane.screen_state`);不問(主機沒宣告能力)或失敗回 `nil`。
+    package var readState: @MainActor ([ScreenStateItem]) async -> ReportedScreenState?
+    /// 這一輪宣告要的項目(依序、不重複)。
+    private var declared: [ScreenStateItem] = []
+    /// 這一輪送出去的項目;`nil` = 這一輪還沒送過 `pane.screen_state`。
+    private var requestedItems: [ScreenStateItem]?
+    private var state: ReportedScreenState?
+    /// 這一輪已送出的 `pane.screen_state` 數(給測試與診斷;結構上最多 1)。
+    package private(set) var stateReadCount = 0
+
+    package init(
+        read: @escaping @MainActor (PaneReadFormat) async throws -> String,
+        readState: @escaping @MainActor ([ScreenStateItem]) async -> ReportedScreenState? = { _ in nil }
+    ) {
         readPane = read
+        self.readState = readState
+    }
+
+    /// 宣告這一輪會要哪些畫面判讀項目(`begin()` 之後、第一次 `screenState(for:)` 之前)。
+    /// 一輪最多一次 `pane.screen_state`,把宣告的項目合成一次請求:結構上保證,呼叫點不必條件互斥。
+    package func declare(_ items: [ScreenStateItem]) {
+        for item in items where !declared.contains(item) { declared.append(item) }
+    }
+
+    /// 這一輪主機判讀的某一項:第一次要時送出合併後的請求(宣告的項目加這一項),之後共用結果;
+    /// 這一輪已送過、卻沒包含這一項(沒宣告)時是 `nil`,留到下一輪。
+    package func screenState(for item: ScreenStateItem) async -> ReportedScreenState? {
+        if requestedItems == nil {
+            let items = declared.contains(item) ? declared : declared + [item]
+            requestedItems = items
+            stateReadCount += 1
+            state = await readState(items)
+        }
+        guard requestedItems?.contains(item) == true else { return nil }
+        return state
     }
 
     /// 這一輪已經有畫面可共用。
@@ -48,37 +73,24 @@ package final class PaneScreenRound {
     /// 開始新的一輪:丟掉上一輪讀到的畫面。
     package func begin() {
         plain = nil
-        ansi = nil
         paneIsGone = false
         readCount = 0
+        declared = []
+        requestedItems = nil
+        state = nil
+        stateReadCount = 0
     }
 
-    /// 已讀到的畫面作廢(例如讀取期間建議被清掉,舊畫面不適用)。
-    package func invalidate() {
-        plain = nil
-        ansi = nil
-    }
-
-    /// 這個需求要的畫面:`.suggestion` 回含 ANSI 的原文,其他回純文字;讀不到、或建議在已讀過純文字的一輪
-    /// 都是 `nil`。暫時讀不到不快取(下一個需求再試),pane 不存在則這一輪不再讀。
+    /// 這個需求要的畫面(純文字);讀不到是 `nil`。暫時讀不到不快取(下一個需求再試),pane 不存在則這一輪不再讀。
     package func screen(for need: Need) async -> String? {
-        if plain != nil {
-            if need == .suggestion { return ansi }
-            return plain
-        }
+        if plain != nil { return plain }
         if paneIsGone { return nil }
         do {
-            let screen = try await readPane(need.format)
+            let screen = try await readPane(.text)
             readCount += 1
             updateRequiredMessage = nil
-            if need.format == .ansi {
-                ansi = screen
-                plain = Self.plainText(ansi: screen)
-            } else {
-                ansi = nil
-                plain = screen
-            }
-            return need == .suggestion ? screen : plain
+            plain = screen
+            return screen
         } catch let error as HostServiceError {
             if case .hostServiceUpdateRequired = error { updateRequiredMessage = HostErrorText.hostServiceMessage(error) }
             return nil
@@ -88,10 +100,5 @@ package final class PaneScreenRound {
         } catch {
             return nil
         }
-    }
-
-    /// 去掉跳脫序列與 `\r`:`.ansi` 畫面只差在跳脫序列與行尾,其他解析器吃的是純文字。
-    package static func plainText(ansi screen: String) -> String {
-        ANSIText.strip(screen).replacingOccurrences(of: "\r", with: "")
     }
 }

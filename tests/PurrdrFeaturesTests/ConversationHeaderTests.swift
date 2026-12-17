@@ -38,11 +38,15 @@ struct ConversationHeaderTests {
         ConversationModelTests.snapshot { $0["agent_status"] = status }
     }
 
-    /// 一次 working 的輪詢:snapshot,接著讀一次畫面(即時預覽與背景 agents 窗格共用)。
-    static func expectWorkingPoll(_ setup: Setup, screen: String) async {
+    /// 一次 working 的輪詢:snapshot,接著讀一次畫面(背景 agents 窗格用);即時預覽由主機回報(`preview`,`nil` = 沒有)。
+    static func expectWorkingPoll(_ setup: Setup, screen: String, preview: String? = nil) async {
+        await setup.host.screenStateStub.set(.claude(livePreview: preview))
         await setup.host.bridge.expect(bridge, reply: snapshot(status: "working"))
         await setup.host.bridge.expect(bridge, reply: PaneScreens.read(text: screen))
     }
+
+    /// 主機回報的即時預覽(結構化欄位,不是畫面文字)。
+    static let writingPreview = "The photo tags are now grouped by season, and the untagged ones are listed at the end so they are easy to find."
 
     static let writingScreen = """
         ⏺ The photo tags are now grouped by season, and the untagged ones
@@ -155,7 +159,6 @@ struct ConversationHeaderTests {
     func offlineWhileBlockedKeepsItemsAndShowsBanner() async throws {
         let setup = try Self.setup()
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "blocked"))
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationModelTests.noSuggestionScreen)
         await setup.model.poll()
         let before = setup.model.items.count
         for _ in 0..<2 {
@@ -287,8 +290,8 @@ struct ConversationHeaderTests {
         await setup.model.stop()
         #expect(setup.model.stopPhase == .stopped)
 
+        await setup.host.screenStateStub.set(.claude(suggestion: "add subtract to calc.py"))
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "done"))
-        await setup.host.bridge.expect(Self.bridge, reply: ConversationSuggestionTests.ansiScreen("suggestion"))
         await setup.model.poll()
         #expect(setup.model.suggestion == "add subtract to calc.py")
         #expect(setup.model.showsStopBar)
@@ -493,12 +496,12 @@ struct ConversationHeaderTests {
         await setup.model.poll()
         #expect(!setup.model.showsWorkingIndicator)
 
-        await Self.expectWorkingPoll(setup, screen: Self.writingScreen)
+        await Self.expectWorkingPoll(setup, screen: Self.writingScreen, preview: Self.writingPreview)
         await setup.model.poll()
         let start = setup.clock.now
         #expect(setup.model.showsWorkingIndicator)
         #expect(setup.model.workingSince == start)
-        #expect(setup.model.livePreview == "The photo tags are now grouped by season, and the untagged ones are listed at the end so they are easy to find.")
+        #expect(setup.model.livePreview == Self.writingPreview)
 
         setup.clock.advance(by: 30)
         await Self.expectWorkingPoll(setup, screen: "✻ Pondering… (esc to interrupt)\n❯ ")
@@ -514,33 +517,37 @@ struct ConversationHeaderTests {
         #expect(setup.model.livePreview == nil)
     }
 
-    /// #208:畫面上最後一段散文寫進對話紀錄後，撰寫中預覽不再重複顯示它(換行與全形標點不同也算同一段)。
-    @Test("即時預覽：同一段已寫入對話紀錄就不再顯示")
-    func livePreviewHidesTextAlreadyInTranscript() async throws {
+    /// #208、ADR-0037:預覽與對話紀錄最後一則回覆的去重在主機,主機回報 none 時 app 不再顯示(不比對文字)。
+    @Test("即時預覽:主機回報同一段已寫入對話紀錄(none)就不再顯示")
+    func livePreviewFollowsHostDeduplication() async throws {
         let setup = try Self.setup()
-        let screen = """
-            ⏺ #173 改了主機服務，但主機服務的 Release 要等 Developer ID 憑證放
-              進 GitHub(上架檢查表 3A),所以這次只發 app 的 TestFlight,主機服務先
-              不發行。
-
-            ✻ Pondering… (2m 32s · esc to interrupt)
-            ❯
-            """
-        await Self.expectWorkingPoll(setup, screen: screen)
+        await Self.expectWorkingPoll(setup, screen: Self.writingScreen, preview: Self.writingPreview)
         await setup.model.poll()
-        #expect(setup.model.livePreview?.hasPrefix("#173 改了主機服務") == true)
+        #expect(setup.model.livePreview == Self.writingPreview)
 
-        let reply = "#173 改了主機服務，但主機服務的 Release 要等 Developer ID 憑證放進 GitHub（上架檢查表 3A），所以這次只發 app 的 TestFlight，主機服務先不發行。"
-        let replyLine = ConversationModelTests.fixtureLines[19]
-            .replacingOccurrences(of: "收到，備註的換行也一起處理。", with: reply)
-            .replacingOccurrences(of: "00000000-0000-4000-8000-00000000001f", with: "00000000-0000-4000-8000-0000000000f9")
-        try setup.shell.append(Data((replyLine + "\n").utf8), to: ConversationModelTests.transcriptPath)
         setup.clock.advance(by: 6)
-        await Self.expectWorkingPoll(setup, screen: screen)
+        await Self.expectWorkingPoll(setup, screen: Self.writingScreen, preview: nil)
         await setup.model.poll()
 
         #expect(setup.model.showsWorkingIndicator)
         #expect(setup.model.livePreview == nil)
+    }
+
+    @Test("即時預覽:主機看不懂(unknown)或沒宣告能力時不顯示、不讀畫面找預覽")
+    func livePreviewUnknownOrOldHostShowsNothing() async throws {
+        let setup = try Self.setup()
+        await Self.expectWorkingPoll(setup, screen: Self.writingScreen)
+        await setup.host.screenStateStub.set(ReportedScreenState(agent: "claude", livePreview: .unknown))
+        await setup.model.poll()
+        #expect(setup.model.livePreview == nil)
+
+        setup.clock.advance(by: 6)
+        await Self.expectWorkingPoll(setup, screen: Self.writingScreen)
+        await setup.host.screenStateStub.set(advertised: false)
+        let readsBefore = await setup.host.screenStateStub.reads.count
+        await setup.model.poll()
+        #expect(setup.model.livePreview == nil)
+        #expect(await setup.host.screenStateStub.reads.count == readsBefore)
     }
 
     @Test("經過時間：12s、11m 43s、1h 5m")

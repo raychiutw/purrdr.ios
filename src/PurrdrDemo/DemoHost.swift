@@ -547,6 +547,26 @@ public actor DemoHost: HostChannel {
             mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"])
     }
 
+    /// `pane.screen_state`:Demo 直接給結構化的即時預覽與建議提示詞(ADR-0037),不經任何畫面文字。
+    /// Claude Code 有建議、沒有預覽;Codex 有預覽、建議是 unsupported;Antigravity 兩項都沒有(建議 unsupported)。
+    func paneScreenStateResult(requestID: String, paneID: String, want: [HostServiceProtocol.ScreenStateItem]) -> HostServiceProtocol.PaneScreenStateResult {
+        let isAntigravity = paneID == DemoAntigravity.paneID && scenario == .antigravity
+        let isCodex = paneID == "w3:p1" || paneID == "term_demo03"
+        let agent = isAntigravity ? "agy" : isCodex ? "codex" : "claude"
+        var result = HostServiceProtocol.PaneScreenStateResult(requestId: requestID, agent: agent)
+        if want.contains(.livePreview) {
+            result.livePreview = answers.livePreview(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
+        }
+        if want.contains(.suggestion) {
+            if isAntigravity || isCodex {
+                result.suggestion = .init(state: .unsupported)
+            } else {
+                result.suggestion = answers.promptSuggestion(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
+            }
+        }
+        return result
+    }
+
     /// `agent.controls.switch`:Demo 直接改自己記的目前值並回報結果(結構化,不經按鍵與畫面)。
     /// 只有 Claude 的 pane 能切模型與 effort;Antigravity 只能切權限模式;Codex 都不能(`unsupported`)。
     func agentControlsSwitchResult(_ request: HostServiceProtocol.AgentControlsSwitch) -> HostServiceProtocol.AgentControlsSwitchResult {

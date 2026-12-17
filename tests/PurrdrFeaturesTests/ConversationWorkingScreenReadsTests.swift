@@ -72,6 +72,7 @@ struct ConversationWorkingScreenReadsTests {
         let model = Self.model(connection, clock: clock)
         for _ in 0..<3 { await connection.expect(.snapshot, wire: Self.snapshot("working")) }
         await connection.expect(.paneRead, wire: Self.paneRead(text: Self.writingScreen))
+        await connection.setScreenState(.claude(livePreview: "The photo tags are now grouped by season."))
 
         await model.poll()
         let preview = try #require(model.livePreview)
@@ -82,5 +83,6 @@ struct ConversationWorkingScreenReadsTests {
         }
 
         #expect(await Self.paneReads(connection) == 1)
+        #expect(await connection.screenStateReads.count == 1)
     }
 }

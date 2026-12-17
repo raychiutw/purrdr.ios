@@ -47,6 +47,8 @@ extension FakeHostConnection {
             case .agentWait: stub(operation, try await client.waitForAgent(target: "w1:p1", until: [], timeout: .seconds(1)))
             case .agentControls:
                 preconditionFailure("agent.controls 不是 herdr 的方法,stub 直接給 ReportedAgentControls")
+            case .paneScreenState:
+                preconditionFailure("pane.screen_state 不是 herdr 的方法,stub 直接給 ReportedScreenState")
             case .transcriptLocate, .transcriptWindow, .transcriptTail, .transcriptPreviews, .subagentLocate, .workflow, .delegation:
                 preconditionFailure("對話紀錄的 stub 直接給型別化的值")
             }
