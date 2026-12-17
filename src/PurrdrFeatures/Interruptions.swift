@@ -6,13 +6,58 @@ import SwiftUI
 package enum AppInterruptionID: Hashable, Sendable, Identifiable {
     case deviceApproval(DeviceApprovalPromptKey)
     case deviceApprovalEnded(HostSelection)
+    case welcome
+    case connectionAddition
+    case deviceKeyLeftBehind
+    case hostServiceUpgrade(UUID)
 
     package var id: Self { self }
 
     package var isDeviceApproval: Bool {
         switch self {
         case .deviceApproval, .deviceApprovalEnded: true
+        default: false
         }
+    }
+
+    package var isRootPrompt: Bool {
+        switch self {
+        case .welcome, .connectionAddition, .deviceKeyLeftBehind: true
+        default: false
+        }
+    }
+
+    package var isHostServiceUpgrade: Bool {
+        if case .hostServiceUpgrade = self { true } else { false }
+    }
+}
+
+@MainActor
+package struct InterruptionAlert {
+    package struct Action: Identifiable {
+        package let title: String
+        package let role: ButtonRole?
+        package let identifier: String
+        package let perform: @MainActor () -> Void
+
+        package var id: String { identifier }
+
+        package init(_ title: String, role: ButtonRole? = nil, identifier: String, perform: @escaping @MainActor () -> Void) {
+            self.title = title
+            self.role = role
+            self.identifier = identifier
+            self.perform = perform
+        }
+    }
+
+    package let title: String
+    package let message: String
+    package let actions: [Action]
+
+    package init(title: String, message: String, actions: [Action]) {
+        self.title = title
+        self.message = message
+        self.actions = actions
     }
 }
 
@@ -21,12 +66,22 @@ package struct InterruptionContent {
     package let kind: InterruptionPriority
     package let summary: String
     package let view: @MainActor () -> AnyView
+    package let alert: InterruptionAlert?
     package let dismissed: @MainActor () -> Void
 
     package init(kind: InterruptionPriority, summary: String, view: @escaping @MainActor () -> AnyView, dismissed: @escaping @MainActor () -> Void) {
         self.kind = kind
         self.summary = summary
         self.view = view
+        self.alert = nil
+        self.dismissed = dismissed
+    }
+
+    package init(kind: InterruptionPriority, summary: String, alert: InterruptionAlert, dismissed: @escaping @MainActor () -> Void) {
+        self.kind = kind
+        self.summary = summary
+        self.view = { AnyView(EmptyView()) }
+        self.alert = alert
         self.dismissed = dismissed
     }
 }
@@ -86,6 +141,12 @@ public final class InterruptionCenter {
         arbiter.withdraw(id)
     }
 
+    package func withdraw(where matches: (AppInterruptionID) -> Bool) {
+        for id in contents.keys where matches(id) {
+            withdraw(id)
+        }
+    }
+
     package func reconcile(_ desired: [(AppInterruptionID, InterruptionContent)], owned: (AppInterruptionID) -> Bool) {
         let keep = Set(desired.map(\.0))
         for id in contents.keys where owned(id) && !keep.contains(id) {
@@ -142,6 +203,7 @@ struct InterruptionOutlet: ViewModifier {
     private var isHosting: Bool { center.host == host }
 
     func body(content: Content) -> some View {
+        let presentedAlert = center.presented.flatMap { id in center.content(for: id)?.alert.map { (id, $0) } }
         content
             .safeAreaInset(edge: .bottom) {
                 if isHosting, let card = center.waitingCard {
@@ -152,12 +214,24 @@ struct InterruptionOutlet: ViewModifier {
                 }
             }
             .animation(.default, value: isHosting ? center.waitingCard : nil)
-            .sheet(item: Binding(get: { isHosting ? center.presented : nil }, set: { if $0 == nil { dismissShown() } })) { id in
+            .sheet(item: Binding(get: { isHosting ? center.presented.flatMap { center.content(for: $0)?.alert == nil ? $0 : nil } : nil }, set: { if $0 == nil { dismissShown() } })) { id in
                 if let interruption = center.content(for: id) {
                     interruption.view()
                         .id(id)
                         .onAppear { shown = id }
                 }
+            }
+            .alert(
+                presentedAlert?.1.title ?? "",
+                isPresented: Binding(get: { isHosting && presentedAlert != nil }, set: { if !$0, let id = presentedAlert?.0 { center.dismissedByUser(id) } }),
+                presenting: presentedAlert?.1
+            ) { alert in
+                ForEach(alert.actions) { action in
+                    Button(action.title, role: action.role, action: action.perform)
+                        .accessibilityIdentifier(action.identifier)
+                }
+            } message: { alert in
+                Text(verbatim: alert.message)
             }
     }
 

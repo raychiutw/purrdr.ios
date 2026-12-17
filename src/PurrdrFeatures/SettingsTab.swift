@@ -41,6 +41,7 @@ struct SettingsTab: View {
     let settings: GeneralSettings
     /// 設定 tab 是不是目前選中的 tab;離開 tab(例如推播導向聊天)時收起全螢幕與 sheet,避免它們蓋在別的 tab 上。
     var isSelected = true
+    let interruptions: InterruptionCenter
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var flow = SettingsFlow()
@@ -64,7 +65,12 @@ struct SettingsTab: View {
                 .topBarPage(topBarContent)
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
-        .onChange(of: isSelected) { _, selected in if !selected { flow.closeModals() } }
+        .onChange(of: isSelected) { _, selected in if !selected { closeModals() } }
+        .onChange(of: flow.upgradePromptHost) { _, id in
+            guard let id else { return }
+            flow.upgradePromptHost = nil
+            submitUpgradePrompt(id)
+        }
         // 主機狀態跟聊天列表同一份更新來源(每台主機的 `HostUpdates`):聊天 tab 的即時更新在 tab 切走時會停,
         // 設定顯示期間(前景且選中)自己掛上去,列與詳細頁的狀態才會隨斷線、恢復、備援變動。
         .task(id: StatusRunKey(active: scenePhase == .active, selected: isSelected, lists: hosts.agentList.runKey)) {
@@ -79,7 +85,7 @@ struct SettingsTab: View {
         .sheet(isPresented: $flow.isSignInPresented) { SignInSheet(model: member, plus: plus) }
         // 安裝、更新主機服務也是 sheet(P12、#1264):做完或關閉都回主機服務頁。
         .sheet(isPresented: Binding(get: { flow.hostServiceInstallHost != nil }, set: { if !$0 { flow.hostServiceInstallHost = nil } })) {
-            if let id = flow.hostServiceInstallHost { hostServiceInstallSheet(id) }
+            if let id = flow.hostServiceInstallHost { hostServiceInstallSheet(id) { flow.hostServiceInstallHost = nil } }
         }
         .onChange(of: member.phase) { _, phase in if phase == .signedOut { flow.accountSignedOut() } }
         .onChange(of: plus?.isWorking == true) { _, working in
@@ -162,18 +168,32 @@ struct SettingsTab: View {
 
     // MARK: - 安裝／更新主機服務 sheet
 
+    private func submitUpgradePrompt(_ hostID: UUID) {
+        let id = AppInterruptionID.hostServiceUpgrade(hostID)
+        let center = interruptions
+        center.submit(id, content: InterruptionContent(
+            kind: .decision, summary: String(localized: "Update the Host Service"),
+            view: { AnyView(hostServiceInstallSheet(hostID) { center.resolve(id) }) },
+            dismissed: { center.resolve(id) }))
+    }
+
+    private func closeModals() {
+        flow.closeModals()
+        interruptions.withdraw(where: \.isHostServiceUpgrade)
+    }
+
     @ViewBuilder
-    private func hostServiceInstallSheet(_ id: UUID) -> some View {
+    private func hostServiceInstallSheet(_ id: UUID, close: @escaping @MainActor () -> Void) -> some View {
         if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
             NavigationStack {
                 HostServiceInstallScreen(
                     installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
                 ) {
-                    flow.hostServiceInstallHost = nil
+                    close()
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { flow.hostServiceInstallHost = nil }
+                        Button("Close") { close() }
                             .accessibilityIdentifier("hostServiceInstall.close")
                     }
                 }
@@ -184,7 +204,7 @@ struct SettingsTab: View {
                 SettingsPageUnavailable()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Close") { flow.hostServiceInstallHost = nil }
+                            Button("Close") { close() }
                         }
                     }
             }
@@ -360,7 +380,7 @@ struct SettingsTab: View {
     private func openPendingImport() {
         guard let url = importURL else { return }
         importURL = nil
-        flow.closeModals()
+        closeModals()
         // 帶中繼欄位的配對 QR code:只走中繼配對這一條路,不經 HTTPS 測試頁、不消耗配對碼(#1045)。
         if RelayImportDecision.isRelayLink(url) {
             flow.openExternalImport([.relayImport(url)])
@@ -372,14 +392,14 @@ struct SettingsTab: View {
     private func openPendingAdd() {
         guard addHost else { return }
         addHost = false
-        flow.closeModals()
+        closeModals()
         flow.path = [.addHost]
     }
 
     private func openPendingAllUsage() {
         guard openAllUsage else { return }
         openAllUsage = false
-        flow.closeModals()
+        closeModals()
         flow.path = [.allUsage]
     }
 
@@ -387,21 +407,21 @@ struct SettingsTab: View {
         guard let id = openAgentsHostID else { return }
         openAgentsHostID = nil
         guard hosts.canOpenInSettings(id) else { return }
-        flow.closeModals()
+        closeModals()
         flow.openAgents(of: id)
     }
 
     private func openPendingAccount() {
         guard openAccountPage else { return }
         openAccountPage = false
-        flow.closeModals()
+        closeModals()
         flow.openAccount(signedOut: member.phase == .signedOut)
     }
 
     private func openPendingPlus() {
         guard openPlusPage else { return }
         openPlusPage = false
-        flow.closeModals()
+        closeModals()
         flow.openPlus(signedOut: member.phase == .signedOut)
     }
 
@@ -409,7 +429,7 @@ struct SettingsTab: View {
         guard let id = hostServiceID else { return }
         hostServiceID = nil
         guard hosts.canOpenInSettings(id) else { return }
-        flow.closeModals()
+        closeModals()
         flow.openHostService(of: id)
     }
 
@@ -417,7 +437,7 @@ struct SettingsTab: View {
         guard let id = openHostID else { return }
         openHostID = nil
         guard hosts.canOpenInSettings(id) else { return }
-        flow.closeModals()
+        closeModals()
         flow.path = [.host(.host(id))]
     }
 }
