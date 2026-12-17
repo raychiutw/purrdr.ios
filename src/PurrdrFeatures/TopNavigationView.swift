@@ -105,25 +105,8 @@ public struct TopNavigationView: View {
             .tailscaleCheckPrompt(hosts.tailscaleCheck)
             // 新裝置要加入這台電腦時,請這支已核准的裝置確認(#904)。
             .deviceApprovalInterruptions(hosts.deviceApprovalSources, reopen: navigation.deviceApprovalReopen, center: navigation.interruptions)
+            .rootPromptInterruptions(navigation: navigation, hosts: hosts, settings: settings)
             .interruptionOutlet(navigation.interruptions)
-            // 歡迎頁是 sheet(付費牆在設定 tab,ADR-0030);同一時間只開一個(`navigation.sheet`)。
-            .sheet(item: $navigation.sheet) { sheet in
-                Group {
-                switch sheet {
-                case .welcome:
-                    WelcomeView {
-                        // 開啟 Demo 模式(#741):只剩範例主機,回到列表。
-                        navigation.startDemoMode(hosts: hosts)
-                    } addHost: {
-                        navigation.welcomeAddHost()
-                    } rate: {
-                        settings.rateApp()
-                    } done: {
-                        navigation.sheet = nil
-                    }
-                }
-                }
-            }
             // 第一次開啟 app:開出歡迎頁(#34)。
             .task { navigation.observeDemoExit(of: hosts) }
             .task { if let welcome { navigation.launched(welcome: welcome) } }
@@ -327,12 +310,13 @@ private struct RootTabs<Chats: View>: View {
                     openAgentsHostID: $navigation.pendingAgentSettings,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
-                    settings: generalSettings, isSelected: navigation.tab == .settings)
+                    settings: generalSettings, isSelected: navigation.tab == .settings, interruptions: navigation.interruptions)
                     .tint(ProminentFillStyle())
             }
         }
         // Demo 模式(#741):浮動 tab 膠囊正上方獨立一顆「Demo 模式 · 結束 Demo」(系統 tab bar accessory),每個 tab 都在。
         .demoExitAccessory(isEnabled: hosts.isDemoMode) { confirmingEndDemo = true }
+        // rootPresentation:exempt 使用者按退出膠囊叫出的確認,不是 app 主動跳出 test:testExitWithRealHostReturnsToChatsAndBringsHostsBack
         .alert("End Demo Mode?", isPresented: $confirmingEndDemo) {
             Button("End Demo Mode", role: .destructive, action: endDemo)
                 .accessibilityIdentifier("demo.exit.confirm")
@@ -340,23 +324,7 @@ private struct RootTabs<Chats: View>: View {
         } message: {
             Text(DemoModeText.message(true, hasSavedHosts: !hosts.hosts.isEmpty))
         }
-        .hostConnectionAdditionAlerts(hosts)
-        .alert("Key left on the host", isPresented: leftBehindPrompt, presenting: hosts.deviceKeyLeftBehind) { leftBehind in
-            Button("Copy Command") {
-                Clipboard.copy(leftBehind.command)
-                hosts.dismissDeviceKeyLeftBehind()
-            }
-            .accessibilityIdentifier("hosts.deviceKeyLeftBehind.copy")
-            Button("OK", role: .cancel) { hosts.dismissDeviceKeyLeftBehind() }
-        } message: { leftBehind in
-            Text("This device’s key may still be on “\(leftBehind.hostName)”. To remove it yourself, copy the command and run it in a terminal on that host (as administrator on Windows).")
-        }
         .task { badge.start() }
-    }
-
-    /// 刪除主機後公鑰還留在主機上時顯示;任何關閉方式都算看過。
-    private var leftBehindPrompt: Binding<Bool> {
-        Binding(get: { hosts.deviceKeyLeftBehind != nil }, set: { if !$0 { hosts.dismissDeviceKeyLeftBehind() } })
     }
 }
 

@@ -12,16 +12,11 @@ import Testing
 /// 出口:`struct InterruptionOutlet` 裡的 sheet 就是打斷的唯一出口,不算違規。
 ///
 /// 豁免:在呼叫那行或上一行寫 `// sheetTask:exempt <原因> test:<測試函式名>`,`test:` 指的測試必須存在。
-/// 暫時例外(`pendingMigration`):交給其他票遷移的最上層 sheet,每筆寫明票號;那個 sheet 不在了就紅,提醒把例外拿掉。
 @Suite("每個 sheet 是出口或宣告任務")
 struct SheetTaskGuardTests {
     struct Finding { var match: SourceMatch; var declared: Bool; var isOutlet: Bool; var exemptTest: String?; var span: SourceSlice }
 
     static let presenters: Set<String> = ["sheet", "fullScreenCover"]
-
-    static let pendingMigration: [(file: String, pattern: String, reason: String)] = [
-        ("TopNavigationView.swift", "$navigation.sheet", "#1444:歡迎頁改由打斷仲裁的最上層出口呈現"),
-    ]
 
     static func findings(in file: SourceFile) -> [Finding] {
         let t = file.tokens
@@ -60,12 +55,8 @@ struct SheetTaskGuardTests {
         }
     }
 
-    static func isPendingMigration(_ finding: Finding) -> Bool {
-        pendingMigration.contains { $0.file == finding.match.file && finding.span.contains($0.pattern) }
-    }
-
     static func violations(in file: SourceFile) -> [SourceMatch] {
-        findings(in: file).filter { !$0.declared && !$0.isOutlet && $0.exemptTest == nil && !isPendingMigration($0) }.map(\.match)
+        findings(in: file).filter { !$0.declared && !$0.isOutlet && $0.exemptTest == nil }.map(\.match)
     }
 
     @Test("功能模組的每個 sheet 是出口或套了 .interruptionTask()")
@@ -82,15 +73,6 @@ struct SheetTaskGuardTests {
         #expect(hollow.isEmpty, "豁免要寫 test:<測試函式名>,且那個測試要存在:\n\(SourceScan.report(hollow))")
         let found = files.flatMap(Self.violations(in:))
         #expect(found.isEmpty, "sheet 的內容要套 .interruptionTask()(見檔頭說明):\n\(SourceScan.report(found))")
-    }
-
-    @Test("暫時例外的 sheet 還在;不在了就把例外拿掉")
-    func pendingMigrationsStillExist() {
-        let files = SourceScan.files(.features)
-        for entry in Self.pendingMigration {
-            let present = files.filter { $0.name == entry.file }.flatMap(Self.findings(in:)).contains { $0.span.contains(entry.pattern) }
-            #expect(present, "\(entry.file) 的 \(entry.pattern) 已遷移(\(entry.reason)),把它從 pendingMigration 拿掉")
-        }
     }
 
     @Test("掃描:沒宣告任務的 sheet 會被抓到,套了 modifier、同檔 helper 宣告、出口與豁免會過")
@@ -117,8 +99,7 @@ struct SheetTaskGuardTests {
         """) == 1)
         #expect(count("struct InterruptionOutlet: ViewModifier {\n func body(content: Content) -> some View { content.sheet(item: $id) { Text(\"x\") } }\n}") == 0)
         #expect(count("// sheetTask:exempt 系統分享 test:someTest\n.sheet(isPresented: $p) { Share() }") == 0)
-        #expect(count(".sheet(isPresented: $navigation.sheet) { Welcome() }", name: "TopNavigationView.swift") == 0)
-        #expect(count(".sheet(isPresented: $navigation.sheet) { Welcome() }", name: "Other.swift") == 1)
+        #expect(count(".sheet(isPresented: $navigation.sheet) { Welcome() }", name: "TopNavigationView.swift") == 1)
         #expect(count("case sheet(Item)\nvar sheet: Item?\nfunc sheet(for x: Int) -> Int { x }") == 0)
         #expect(count("presenter.showSheet(AnyView(sheet()))") == 0)
     }
