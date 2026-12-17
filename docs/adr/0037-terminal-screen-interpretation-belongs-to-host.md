@@ -14,7 +14,7 @@ app 有不少功能靠「讀 Agent 或終端機吐出的固定文字」判斷狀
 3. **協定只增不改**:每組新欄位一個 `welcome.features` 能力旗標;app 依旗標決定讀新欄位。
 4. **舊主機退路不回文字解析**:主機沒宣告對應能力時,app 不退回解析文字(刪掉的就是刪掉),改為功能不顯示或白話提示更新主機服務。**唯一例外是回音保險網**(#1400):`AnswerEcho` 的收起規則「錨點之後出現較新的 Agent 紀錄就收起」不需要主機、不比對 Agent 文字,舊主機仍適用。結構化答案只用來決定收起時顯示紀錄的那一份。
 5. **診斷只記類別與 Agent 版本**:主機看不懂時記一筆(Agent、版本、哪一種判讀,不含內容);app 收到 `unknown` 時記 `DiagnosticRecorder` 類別事件。與既有診斷隱私規則一致。
-6. **守門**:app 端原始碼守門測試擋住 `src/` 新增比對 Agent 輸出文字的程式(`NoAgentTextParsingGuardTests`,#1413:一張禁用名單;已知例外只有 slash 面板解析 `SlashPanelParser`,守門限制它不擴散)。Demo 主機直接產生結構化欄位,不經任何文字。
+6. **守門**:app 端原始碼守門測試擋住 `src/` 新增比對 Agent 輸出文字的程式(`NoAgentTextParsingGuardTests`,#1413:一張禁用名單;已知例外清單是空的:`/model`、`/effort` 改開控制項 sheet、不再有 slash 面板解析)。Demo 主機直接產生結構化欄位,不經任何文字。
 7. **範圍外**:格式標準與第三方內容(ANSI、Markdown、Mermaid、程式碼上色、機密偵測、Windows 錯誤文字、Tailscale banner)、自家協定常數與安裝腳本輸出、使用者自己輸入的慣例(`!`、`/`)。
 
 ## 取捨

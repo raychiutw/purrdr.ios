@@ -5208,17 +5208,6 @@
         }
       }
     },
-    "Confirm" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認"
-          }
-        }
-      }
-    },
     "Confirm it’s you to change your member account." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6308,17 +6297,6 @@
         }
       }
     },
-    "Couldn’t send the keys to the host. Check the panel in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法把按鍵送到主機。請到終端機查看面板。"
-          }
-        }
-      }
-    },
     "Couldn’t send the test notification because you’re signed out. Sign in again and try once more." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6634,17 +6612,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立中…"
-          }
-        }
-      }
-    },
-    "Current" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前使用中"
           }
         }
       }
@@ -9592,17 +9559,6 @@
         }
       }
     },
-    "Level" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "層級"
-          }
-        }
-      }
-    },
     "License" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12107,17 +12063,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選填"
-          }
-        }
-      }
-    },
-    "Options" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選項"
           }
         }
       }

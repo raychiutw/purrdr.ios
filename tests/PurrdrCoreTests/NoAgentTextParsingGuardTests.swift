@@ -32,6 +32,9 @@ struct NoAgentTextParsingGuardTests {
         ("src/PurrdrAgentFeatures/AnswerFlow.swift", "回答走結構化答案,不逐鍵作答(#1404、#1408)"),
         ("src/PurrdrCore/DelegationResultText.swift", "委派結果讀 delegation 欄位(#1405)"),
         ("src/PurrdrCore/QuestionTranscriptLines.swift", "提問結果讀 question 欄位(#1404)"),
+        ("src/PurrdrCore/SlashPanel.swift", "slash 面板的畫面解析已刪(#1413)"),
+        ("src/PurrdrFeatures/SlashPanelCard.swift", "slash 面板畫面已刪(#1413)"),
+        ("src/PurrdrCore/ANSIText.swift", "去 ANSI 只為解析畫面文字(#1413)"),
         ("src/PurrdrCore/AnsweredCardAnchor.swift", "回答後的卡片狀態由請求與回音決定(#1408)"),
     ]
 
@@ -84,24 +87,46 @@ struct NoAgentTextParsingGuardTests {
         Rule(pattern: #"\bTitleRule\b"#, reason: "標題規則歸主機"),
         Rule(pattern: #"\bApprovalText\.(inputPreview|patchPaths)\b"#, reason: "核准預覽讀 permission.preview"),
         Rule(pattern: #"\bAgent\.sessionTitle\b"#, reason: "session 標題讀 session_title"),
+        // slash 面板(#1413):`/model`、`/effort` 改開控制項 sheet,不送到終端機、不讀畫面
+        Rule(pattern: #"\bSlashPanelParser\b"#, reason: "slash 面板的畫面解析已刪,`/model`、`/effort` 開控制項由主機切換"),
+        Rule(pattern: #"\bSlashPanel(Option|Slider|Action|Bar|Content|Controls|Presentation|Layout)?\b"#, reason: "同上,不再有面板型別"),
+        Rule(pattern: #"\bwatchForPanel\b"#, reason: "不再監看畫面等面板出現"),
+        Rule(pattern: #"\brefreshPanel\b"#, reason: "不再讀畫面找面板"),
+        Rule(pattern: #"\b(operatePanel|dismissPanel|panelWatch\w*)\b"#, reason: "不再逐鍵操作面板"),
+        Rule(pattern: #"\bPaneScreenRound\.Need\b|\bscreen\(for need\b"#, reason: "app 不讀 Pane 畫面文字,只讀 pane.screen_state"),
+        Rule(pattern: #"\breadsPanels\b|\bPanelStyle\b"#, reason: "畫面方言不再有面板格式"),
+        Rule(pattern: #"\bANSIText\b"#, reason: "去 ANSI 只為解析畫面文字而用,app 不解析;測試替身另有一份在 tests/PurrdrTestSupport"),
+        Rule(pattern: #"\bpanelKeysFailed\b"#, reason: "面板逐鍵送出的失敗提示隨面板刪除"),
         // Pane 終端機結束原因(#1412)
         Rule(pattern: #"hasPrefix\("terminal "\)"#, reason: "終端機結束原因讀 code,不比對 reason 文字"),
         Rule(pattern: #"hasSuffix\(" exited"\)"#, reason: "終端機結束原因讀 code,不比對 reason 文字"),
     ]
 
-    /// 已知例外:app 仍讀 Pane 畫面的地方。只有這一處,新增前先把判讀移到主機。
-    /// - Slash 面板(`/model`、`/effort` 開出的面板)的解析 `SlashPanelParser`:ADR-0037 與 spec #1401 沒涵蓋面板操作
-    ///   (模型、effort、權限模式的讀取與切換已改走主機),面板由使用者送出 slash 指令後才開、只在聊天畫面短暫監看。
-    ///   後續要不要也移到主機另案處理,在那之前**只允許下面兩個檔案使用**,不能擴散。
-    static let slashPanelParserAllowedFiles: Set<String> = ["SlashPanel.swift", "ConversationModel.swift"]
+    /// 已知例外(相對於 repo 根目錄的路徑加 pattern):**已清空**(#1413 刪掉 slash 面板後,app 不再有任何讀 Agent 畫面文字的地方)。
+    /// 若日後真有不得不留的例外,在這裡逐條登記路徑、pattern、原因與追蹤票;`exceptionsAreEmpty` 會擋住悄悄加入。
+    static let knownExceptions: [(path: String, pattern: String, reason: String, ticket: String)] = []
 
     /// 行為特徵:上傳資料夾名稱(`purrdr-uploads`)的比對只屬於檔案存取規則與 Demo 扮演主機;
     /// 其他地方出現就是又在對話文字上認上傳路徑。
-    static let uploadFolderAllowedFiles: Set<String> = ["UploadedImages.swift", "HostFileFetching.swift", "DemoTranscripts.swift"]
+    static let uploadFolderAllowedFiles: Set<String> = [
+        "src/PurrdrCore/UploadedImages.swift", "src/PurrdrCore/HostFileFetching.swift", "src/PurrdrDemo/DemoTranscripts.swift",
+    ]
 
     /// `src/` 底下的 Swift 檔;`HostServiceProtocol.swift` 是 codegen 產生的協定型別,文件註解會提到標記字串。
     private static func sources() throws -> [SourceTree.Source] {
-        try SourceTree.swiftSources(under: root.appending(path: "src")).filter { $0.url.lastPathComponent != "HostServiceProtocol.swift" }
+        try SourceTree.swiftSources(under: root.appending(path: "src")).filter { relativePath(of: $0) != "src/PurrdrCore/HostServiceProtocol.swift" }
+    }
+
+    /// 檔案相對於 repo 根目錄的路徑(白名單與例外一律比相對路徑,不比檔名:同名檔放別處不會被放行)。
+    private static func relativePath(of source: SourceTree.Source) -> String {
+        let prefix = root.standardizedFileURL.path + "/"
+        let path = source.url.standardizedFileURL.path
+        return path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : path
+    }
+
+    @Test("已知例外清單是空的")
+    func exceptionsAreEmpty() {
+        #expect(Self.knownExceptions.isEmpty, "不得悄悄新增例外:\(Self.knownExceptions.map(\.path))")
     }
 
     @Test("已刪除的解析檔不在 src", arguments: forbiddenFiles.map(\.path))
@@ -112,7 +137,13 @@ struct NoAgentTextParsingGuardTests {
     @Test("src 沒有任何禁用的 Agent 文字比對入口", arguments: rules)
     func noForbiddenEntryPoint(rule: Rule) throws {
         let compiled = CompiledPatterns([rule.pattern])
-        let offenders = try Self.sources().filter { !compiled.matches(in: $0.text).isEmpty }.map(\.url.lastPathComponent)
+        let offenders = try Self.sources()
+            .filter { source in
+                let path = Self.relativePath(of: source)
+                return !compiled.matches(in: source.text).isEmpty
+                    && !Self.knownExceptions.contains { $0.path == path && $0.pattern == rule.pattern }
+            }
+            .map { Self.relativePath(of: $0) }
         #expect(offenders.isEmpty, "\(rule.pattern) 又出現在 \(offenders):\(rule.reason)")
     }
 
@@ -120,26 +151,8 @@ struct NoAgentTextParsingGuardTests {
     func uploadFolderMatchingStaysInAccessRules() throws {
         let compiled = CompiledPatterns([#"purrdr-uploads"#, #"\bisUploadFolderName\b"#])
         let offenders = try Self.sources()
-            .filter { !Self.uploadFolderAllowedFiles.contains($0.url.lastPathComponent) && !compiled.matches(in: $0.text).isEmpty }
-            .map(\.url.lastPathComponent)
+            .filter { !Self.uploadFolderAllowedFiles.contains(Self.relativePath(of: $0)) && !compiled.matches(in: $0.text).isEmpty }
+            .map { Self.relativePath(of: $0) }
         #expect(offenders.isEmpty, "對話文字處理不得比對上傳資料夾:\(offenders)")
-    }
-
-    @Test("已知例外 SlashPanelParser 不擴散到其他檔案")
-    func slashPanelParserStaysContained() throws {
-        let compiled = CompiledPatterns([#"\bSlashPanelParser\b"#])
-        let offenders = try Self.sources()
-            .filter { !Self.slashPanelParserAllowedFiles.contains($0.url.lastPathComponent) && !compiled.matches(in: $0.text).isEmpty }
-            .map(\.url.lastPathComponent)
-        #expect(offenders.isEmpty, "畫面面板解析只允許在 \(Self.slashPanelParserAllowedFiles.sorted()):\(offenders)")
-    }
-
-    @Test("ANSI 跳脫序列的處理只服務已知例外的面板解析")
-    func ansiStrippingStaysWithSlashPanel() throws {
-        let compiled = CompiledPatterns([#"\bANSIText\.strip\b"#])
-        let offenders = try Self.sources()
-            .filter { !["SlashPanel.swift", "ANSIText.swift"].contains($0.url.lastPathComponent) && !compiled.matches(in: $0.text).isEmpty }
-            .map(\.url.lastPathComponent)
-        #expect(offenders.isEmpty, "去 ANSI 只為畫面解析而用,新增使用代表又在讀畫面文字:\(offenders)")
     }
 }

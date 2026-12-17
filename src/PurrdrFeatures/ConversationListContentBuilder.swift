@@ -11,7 +11,6 @@ enum ConversationListContentBuilder {
     static func isEmptyState(_ model: ConversationModel) -> Bool {
         model.isHoldingForOpen || model.phase == .missingSession || model.phase == .needsIntegration
             || model.entries.isEmpty && model.pendingItems.isEmpty && model.lastAnswer == nil && model.approvalCard == nil && !model.needsHostServiceUpdateToAnswer
-            && model.panel == nil
             && !model.showsWorkingIndicator
     }
 
