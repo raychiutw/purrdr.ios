@@ -286,6 +286,18 @@ public actor FakeHostConnection: HostConnection {
         throw FakeHostConnectionError.unexpectedRequest(call)
     }
 
+    public func setAgentControlsSwitch(_ reply: AgentControlsStub.SwitchReply) async { await agentControlsStub.setSwitch(reply) }
+
+    /// 送出的 `agent.controls.switch`(依序)。
+    public var agentControlSwitches: [AgentControlsStub.SwitchCall] { get async { await agentControlsStub.switches } }
+
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        typedCalls.append("switchAgentControl \(paneID) \(control.rawValue) \(value)")
+        return try await agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
+    }
+
+    public func supportsAgentControlsSwitch() async -> Bool { await agentControlsStub.advertisesSwitch }
+
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws {
         let call = "renameWorkspace \(workspaceID) \(label)"
         if try await takeStub(.workspaceRename, as: Void.self, call: call, params: ["workspace_id": workspaceID, "label": label]) != nil { return }

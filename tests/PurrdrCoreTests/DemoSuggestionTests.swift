@@ -20,13 +20,11 @@ struct DemoSuggestionTests {
         #expect(text.contains("❯\u{00A0}Add a test for CSV export with commas in the memo"))
     }
 
-    @Test("送出 prompt 後換下一句，再送就沒有建議;開面板的 slash 指令不算")
+    @Test("送出 prompt 後換下一句，再送就沒有建議")
     func promptAdvancesSuggestion() async throws {
         let host = DemoHost()
         let client = HerdrClient(channel: host)
 
-        _ = try await client.prompt(target: "w1:p1", text: "/model", wait: nil)
-        try await client.sendKeys(paneID: "w1:p1", keys: ["esc"])
         #expect(try await Self.suggestion(on: host) == "Add a test for CSV export with commas in the memo")
 
         _ = try await client.prompt(target: "w1:p1", text: "Add a test for CSV export with commas in the memo", wait: nil)

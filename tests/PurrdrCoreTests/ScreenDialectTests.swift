@@ -10,13 +10,8 @@ struct ScreenDialectTests {
         AgentCatalog.profile(forHerdrName: herdrName).screen
     }
 
-    private static func unverified(
-        panel: ScreenDialect.PanelStyle? = nil, hasPermissionModes: Bool = false, choosesModel: Bool = false
-    ) -> ScreenDialect {
-        ScreenDialect(
-            name: "test", verification: .unverified(documentedFor: "test"), panel: panel,
-            hasPermissionModes: hasPermissionModes, choosesModel: choosesModel
-        )
+    private static func unverified(panel: ScreenDialect.PanelStyle? = nil) -> ScreenDialect {
+        ScreenDialect(name: "test", verification: .unverified(documentedFor: "test"), panel: panel)
     }
 
     // MARK: - 設定檔目錄
@@ -28,56 +23,21 @@ struct ScreenDialectTests {
         for name in ["grok", "pi", "gemini", "unknown-agent"] {
             #expect(Self.dialect(name) == .generic, "\(name)")
         }
-        #expect(ScreenDialect.generic.configurableCategories.isEmpty)
         #expect(!ScreenDialect.generic.readsPanels)
     }
 
-    @Test("能力:權限模式、選模型、建議只有 Claude;核准政策與檔案選擇器只有 Codex")
+    @Test("能力:建議只有 Claude;檔案選擇器只有 Codex;模型、effort、權限模式不在畫面組裡(主機回報,ADR-0037)")
     func capabilities() {
         let claude = Self.dialect("claude"), codex = Self.dialect("codex")
-        #expect(claude.switchesPermissionMode && claude.canChooseModel && claude.readsPromptSuggestions)
-        #expect(!codex.switchesPermissionMode && !codex.canChooseModel && !codex.readsPromptSuggestions)
-        #expect(codex.showsApprovalPolicy && codex.detectsFilePicker && codex.showsModelName && codex.transcriptStartsAfterFirstMessage)
-        #expect(!claude.showsApprovalPolicy && !claude.detectsFilePicker && !claude.transcriptStartsAfterFirstMessage)
-        #expect(claude.configurableCategories == [.mode, .model, .effort])
-        #expect(codex.configurableCategories.isEmpty)
+        #expect(claude.readsPromptSuggestions && !codex.readsPromptSuggestions)
+        #expect(codex.detectsFilePicker && codex.transcriptStartsAfterFirstMessage)
+        #expect(!claude.detectsFilePicker && !claude.transcriptStartsAfterFirstMessage)
     }
 
-    @Test("Antigravity:狀態列、切換權限模式已用 1.5.14 的錄製驗證;面板與選模型沒錄過選定後的畫面,維持未驗證(#447)")
-    func antigravityKeyFeatures() {
+    @Test("Antigravity 沒有面板格式:不讀面板")
+    func antigravityHasNoPanel() {
         let agy = Self.dialect("agy")
-        #expect(agy.statusLine == .antigravity && agy.showsModelName && agy.isVerified)
-        #expect(agy.switchesPermissionMode && agy.permissionModeUnavailability == nil)
-        #expect(!agy.readsPanels && !agy.canChooseModel)
-        #expect(agy.modelChoiceUnavailability == .notVerified(documentedFor: "Antigravity CLI 1.5.14"))
-        #expect(agy.configurableCategories == [.mode])
-        #expect(Self.dialect("claude").statusLine == nil && Self.dialect("codex").statusLine == nil)
-    }
-
-    @Test("Antigravity 的 Shift+Tab 輪替是 auto → plan → default → accept-edits → auto(錄製實測),選項依這個順序")
-    func antigravityCycle() {
-        let agy = Self.dialect("agy")
-        #expect(agy.nextPermissionMode(after: .auto) == .plan)
-        #expect(agy.nextPermissionMode(after: .plan) == .normal)
-        #expect(agy.nextPermissionMode(after: .normal) == .acceptEdits)
-        #expect(agy.nextPermissionMode(after: .acceptEdits) == .auto)
-        #expect(agy.switchablePermissionModes == [.normal, .acceptEdits, .plan, .auto])
-        #expect(Self.dialect("claude").switchablePermissionModes == nil)
-        #expect(Self.dialect("claude").nextPermissionMode(after: .normal) == .acceptEdits)
-    }
-
-    @Test("Antigravity 的權限模式讀狀態列(四種模式的真實閒置畫面);面板開著與 Claude 的畫面標示不算", arguments: [
-        ("agy-idle-auto", AgentPermissionMode.auto), ("agy-idle-plan", .plan), ("agy-idle-accept-edits", .acceptEdits), ("agy-idle-default", .normal),
-    ])
-    func antigravityReadsModeFromStatusLine(name: String, mode: AgentPermissionMode) {
-        #expect(Self.dialect("agy").readPermissionMode(in: PaneScreens.text(name)) == mode)
-    }
-
-    @Test("Antigravity 工作中的畫面讀得到模式,讀不出來的畫面回 nil")
-    func antigravityModeUnreadable() {
-        #expect(Self.dialect("agy").readPermissionMode(in: PaneScreens.text("agy-working")) == .normal)
-        #expect(Self.dialect("agy").readPermissionMode(in: "nothing useful\n") == nil)
-        #expect(Self.dialect("unknown-agent").readPermissionMode(in: PaneScreens.text("agy-idle-plan")) == nil)
+        #expect(agy.isVerified && !agy.readsPanels)
     }
 
     @Test("herdr 的別名(claude-code)也取到同一份畫面組")
@@ -87,33 +47,17 @@ struct ScreenDialectTests {
 
     // MARK: - 驗證開關
 
-    @Test("沒驗證過的方言:面板、權限模式切換、選模型都不開放,session 設定類別是空的")
+    @Test("沒驗證過的方言:面板不開放")
     func unverifiedDialectOpensNothing() {
-        let dialect = Self.unverified(panel: .claude, hasPermissionModes: true, choosesModel: true)
+        let dialect = Self.unverified(panel: .claude)
         #expect(!dialect.isVerified)
         #expect(!dialect.readsPanels)
-        #expect(!dialect.switchesPermissionMode)
-        #expect(!dialect.canChooseModel)
-        #expect(dialect.configurableCategories.isEmpty)
     }
 
-    @Test("不能用的三種原因(#451):沒有這項功能、還沒驗證;能用時沒有原因")
-    func unavailabilityReasons() {
-        let claude = Self.dialect("claude"), codex = Self.dialect("codex")
-        #expect(claude.modelChoiceUnavailability == nil)
-        #expect(claude.permissionModeUnavailability == nil)
-        #expect(codex.modelChoiceUnavailability == .agentLacksFeature)
-        #expect(codex.permissionModeUnavailability == .agentLacksFeature)
-        #expect(ScreenDialect.generic.modelChoiceUnavailability == .agentLacksFeature)
-        let unverified = Self.unverified(panel: .claude, hasPermissionModes: true, choosesModel: true)
-        #expect(unverified.modelChoiceUnavailability == .notVerified(documentedFor: "test"))
-        #expect(unverified.permissionModeUnavailability == .notVerified(documentedFor: "test"))
-    }
-
-    @Test("驗證過但沒有那項能力也不開放")
-    func verifiedWithoutCapability() {
+    @Test("驗證過但沒有面板格式也不開放")
+    func verifiedWithoutPanel() {
         let dialect = ScreenDialect(name: "test", verification: .verified(agentVersion: "1"))
-        #expect(!dialect.readsPanels && !dialect.switchesPermissionMode && !dialect.canChooseModel)
+        #expect(!dialect.readsPanels)
     }
 
     // MARK: - 面板(錄製畫面)

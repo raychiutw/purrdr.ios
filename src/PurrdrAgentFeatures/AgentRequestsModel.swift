@@ -324,7 +324,8 @@ public final class AgentRequestsModel {
             case .gone:
                 board.apply(.closed(id: requestID, outcome: .gone))
                 return .gone
-            case .unconfirmed, .unrecognized:
+            // timedOut 是畫面來源請求的期限逾時(purrdr.host#346,另一張票接畫面來源):同樣是無法確認、請到終端機確認。
+            case .unconfirmed, .timedOut, .unrecognized:
                 board.apply(.closed(id: requestID, outcome: .unconfirmed))
                 return .unconfirmed(leftoverInput: result.leftoverInput == true)
             }

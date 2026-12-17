@@ -6,12 +6,11 @@ import PurrdrCore
 /// - weather-app(`w2:p1`)一開始就卡在 Bash 權限提示;依 Claude 的規則只送數字(1–3)就回答掉，變成完成。
 /// - 在 ledger 輸入「ask terminal」→ 畫面上的提問選單(沒有提問卡;`-demoAgentIntegration` 情境下整合沒裝,聊天卡片出現開啟入口,#949)。
 /// - 在 ledger(`w1:p1`)輸入觸發語:「trust」→ 資料夾信任(狀態仍是完成，prompt 被 `agent_input_pending` 拒絕;游標起在「No, exit」)。
-/// - ledger 送出 `/model`:畫面開出模型面板(herdr 狀態仍是完成);方向鍵移動游標、←/→ 調整 effort、
-///   Enter／`s` 選定游標列、Esc 關閉(#45)。數字不算(真的 Claude 會直接存成預設)。
-/// - 送出 `/effort`:effort 滑桿面板(low…max);←/→ 移動層級、Enter 確認(下次開面板從確認的層級開始)、Esc 取消(#34)。
+/// - 模型、effort、權限模式的切換由 `agent.controls.switch` 直接改這裡記的目前值(`switchedModels`、`switchedEfforts`、`permissionModes`),
+///   不經任何畫面文字(ADR-0037、#1407)。
 /// - 工作中的 Codex(`w3:p1`)畫面上有正在寫的散文(即時預覽);收到 Esc 或 ctrl+c(停止、強制結束)就變完成(#44)。
 /// - ledger 完成時輸入列帶 Claude Code 的灰色建議提示詞(#123,含 ANSI 的畫面才看得出 dim);每送出一個 prompt 換下一句，
-///   用完就沒有建議。開面板的 slash 指令不算。
+///   用完就沒有建議。
 /// 提問(AskUserQuestion)不再有逐鍵作答的畫面,改走主機服務的 `agent_requests`(見 `DemoAgentRequests`,#807)。
 /// 錯的按鍵(例如 Claude 的數字加 Enter)不算回答，方便看出規則錯了。範例文字是自己寫的。
 struct DemoAnswers {
@@ -23,14 +22,10 @@ struct DemoAnswers {
     }
 
     private(set) var stages: [String: Stage] = ["w2:p1": .bashPermission]
-    /// 開著的 slash 面板(pane → 面板)。
-    private(set) var panels: [String: DemoPanel] = [:]
-    /// 每個 pane 目前的模型(面板關掉後保留)。
-    private var models: [String: Int] = [:]
-    /// 每個 pane 目前的 effort 層級(`/effort` 面板確認後保留)。
-    private var efforts: [String: Int] = [:]
-    /// 每個 pane 的 Ultracode 開關(`/effort` 面板確認後保留,#384)。
-    private var ultracodes: [String: Bool] = [:]
+    /// 切換後每個 pane 目前的模型 id(`agent.controls.switch`;沒列的是預設模型)。
+    private(set) var switchedModels: [String: String] = [:]
+    /// 切換後每個 pane 目前的 effort 層級(沒列的是預設)。
+    private(set) var switchedEfforts: [String: String] = [:]
 
     /// 建議提示詞(#123):依序出現的句子(pane → 句子)。
     static let suggestions: [String: [String]] = [
@@ -74,23 +69,24 @@ struct DemoAnswers {
         }
     }
 
-    /// 送出的 prompt 是觸發語時進入情境。回傳 `true` = 這是開面板的 slash 指令(不寫進對話紀錄)。
-    @discardableResult
-    mutating func receivedPrompt(_ text: String, paneID: String) -> Bool {
+    /// 送出的 prompt 是觸發語時進入情境。
+    mutating func receivedPrompt(_ text: String, paneID: String) {
         switch text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "trust": stages[paneID] = .trust
         case "ask terminal": stages[paneID] = .question
-        case "/model":
-            let current = models[paneID] ?? 1
-            panels[paneID] = .model(DemoModelPanel(current: current, cursor: current))
-            return true
-        case "/effort":
-            panels[paneID] = .effort(DemoEffortPanel(level: efforts[paneID] ?? DemoEffortPanel.defaultLevel, ultracode: ultracodes[paneID] ?? false))
-            return true
         default: break
         }
         promptCounts[paneID, default: 0] += 1
-        return false
+    }
+
+    /// `agent.controls.switch`:直接記下新的目前值(權限模式沿用 `permissionModes`)。
+    mutating func switchControl(_ control: String, to value: String, paneID: String) {
+        switch control {
+        case "model": switchedModels[paneID] = value
+        case "effort": switchedEfforts[paneID] = value
+        default:
+            if let mode = AgentPermissionMode(transcriptValue: value) { permissionModes[paneID] = mode }
+        }
     }
 
     /// 停止中的 pane 停下來(變完成)。
@@ -101,63 +97,9 @@ struct DemoAnswers {
 
     /// 收到按鍵：照 Claude 的規則(只送數字;信任提示用方向鍵)推進。
     mutating func receivedKeys(_ keys: [String], paneID: String) {
-        // Shift+Tab 輪替權限模式(#306):一般 → 接受編輯 → Plan → 一般。
-        if keys == ["shift+tab"] {
-            if paneID == DemoAntigravity.paneID {
-                // Antigravity 的輪替順序是真實錄製的 auto → plan → default → accept-edits(#447)。
-                permissionModes[paneID] = DemoAntigravity.nextMode(after: permissionModes[paneID] ?? DemoAntigravity.initialMode)
-            } else {
-                permissionModes[paneID] = (permissionModes[paneID] ?? .normal).next()
-            }
-            return
-        }
         if Self.workingPanes.contains(paneID), keys == ["esc"] || keys == ["ctrl+c"] {
             if !stopped.contains(paneID) { stopping.insert(paneID) }
             return
-        }
-        switch panels[paneID] {
-        case .model(var panel)?:
-            for key in keys {
-                switch key {
-                case "up": panel.cursor = max(0, panel.cursor - 1)
-                case "down": panel.cursor = min(DemoModelPanel.models.count - 1, panel.cursor + 1)
-                case "left": panel.effort = max(0, panel.effort - 1)
-                case "right": panel.effort = min(DemoModelPanel.efforts.count - 1, panel.effort + 1)
-                case "enter", "s":
-                    models[paneID] = panel.cursor
-                    panels[paneID] = nil
-                    return
-                case "esc":
-                    panels[paneID] = nil
-                    return
-                default:
-                    break
-                }
-            }
-            panels[paneID] = .model(panel)
-            return
-        case .effort(var panel)?:
-            for key in keys {
-                switch key {
-                case "left": panel.level = max(0, panel.level - 1)
-                case "right": panel.level = min(DemoEffortPanel.levels.count - 1, panel.level + 1)
-                case "tab": panel.ultracode.toggle()
-                case "enter":
-                    efforts[paneID] = panel.level
-                    ultracodes[paneID] = panel.ultracode
-                    panels[paneID] = nil
-                    return
-                case "esc":
-                    panels[paneID] = nil
-                    return
-                default:
-                    break
-                }
-            }
-            panels[paneID] = .effort(panel)
-            return
-        case nil:
-            break
         }
         guard let stage = stages[paneID] else { return }
         switch (stage, keys) {
@@ -178,8 +120,7 @@ struct DemoAnswers {
         case .trust: Self.trust
         case .question: Self.question
         case nil:
-            if let panel = panels[paneID] { panel.screen }
-            else if Self.workingPanes.contains(paneID) && !stopped.contains(paneID) { Self.codexWorking }
+            if Self.workingPanes.contains(paneID) && !stopped.contains(paneID) { Self.codexWorking }
             else { Self.idle(suggestion: suggestion(for: paneID), ansi: ansi, mode: permissionModes[paneID] ?? .normal) }
         }
     }
@@ -267,88 +208,6 @@ struct DemoAnswers {
             ❯\u{00A0}\(input)
             \(separator)
               \(footer)
-
-            """
-    }
-}
-
-/// 開著的 slash 面板。
-enum DemoPanel: Equatable {
-    case model(DemoModelPanel)
-    case effort(DemoEffortPanel)
-
-    var screen: String {
-        switch self {
-        case .model(let panel): panel.screen
-        case .effort(let panel): panel.screen
-        }
-    }
-}
-
-/// Demo 的 `/effort` 面板(#45 依行為規格 §5.6 寫的簡化形狀;真實錄製見 `screens/claude-panel-effort.txt`,
-/// 多了 `Faster … Smarter` 標示、軌道右邊的 Ultracode 開關與 `s` 動作):`▲` 所對的層級是目前值。
-struct DemoEffortPanel: Equatable {
-    static let levels = ["low", "medium", "high", "xhigh", "max"]
-    static let defaultLevel = 1
-
-    var level: Int
-    var ultracode = false
-
-    var screen: String {
-        let indent = "   "
-        let names = Self.levels.joined(separator: "     ")
-        // `▲` 對在層級名的中間。
-        let start = Self.levels[..<level].reduce(0) { $0 + $1.count + 5 }
-        let marker = start + Self.levels[level].count / 2
-        let rule = String(repeating: "─", count: marker) + "▲" + String(repeating: "─", count: max(0, names.count - marker - 1))
-        return """
-            ⏺ All set.
-
-            \(String(repeating: "▔", count: 80))
-             Effort
-             Higher effort spends more time thinking before answering.
-
-            \(indent)\(rule)      Ultracode  \(ultracode ? "on " : "off")
-            \(indent)\(names)      Tab to toggle
-
-             ←/→ to adjust · Enter to confirm · Esc to cancel
-
-            """
-    }
-}
-
-/// Demo 的 `/model` 面板(形狀依行為規格 §5.6 的 Claude 面板)。
-struct DemoModelPanel: Equatable {
-    static let models: [(name: String, detail: String)] = [
-        ("Default (recommended)", "Most capable for complex work"),
-        ("Balanced", "Good for everyday tasks"),
-        ("Quick", "Fastest for short answers"),
-    ]
-    static let efforts = ["Low", "Medium", "High"]
-
-    var current: Int
-    var cursor: Int
-    var effort = 1
-
-    var screen: String {
-        let width = Self.models.map(\.name.count).max() ?? 0
-        let rows = Self.models.enumerated().map { index, model in
-            let mark = index == current ? " ✔" : "  "
-            let name = model.name + mark + String(repeating: " ", count: width - model.name.count)
-            return (index == cursor ? " ❯ " : "   ") + "\(index + 1). \(name)   \(model.detail)"
-        }
-        return """
-            ⏺ All set.
-
-            \(String(repeating: "▔", count: 80))
-             Select model
-             Switch between models. Applies to this session and future sessions.
-
-            \(rows.joined(separator: "\n"))
-
-             ◐ \(Self.efforts[effort]) effort ←/→ to adjust
-
-             Enter to set as default · s to use this session only · Esc to cancel
 
             """
     }

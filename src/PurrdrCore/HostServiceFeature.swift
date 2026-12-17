@@ -108,6 +108,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case fileManagement
     /// 讀 Pane 的模型、effort、權限模式與可選項 `agent.controls`(raychiutw/purrdr.host#344、purrdr.ios#1401;`welcome.features` 的 `agent_controls`)。
     case agentControls
+    /// 由主機切換模型、effort、權限模式 `agent.controls.switch`(raychiutw/purrdr.host#345、purrdr.ios#1401;`welcome.features` 的 `agent_controls_switch`)。
+    case agentControlsSwitch
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -132,6 +134,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .pushPreview: "push_preview"
         case .pushShellDone: "push_shell_done"
         case .agentControls: "agent_controls"
+        case .agentControlsSwitch: "agent_controls_switch"
         default: nil
         }
     }

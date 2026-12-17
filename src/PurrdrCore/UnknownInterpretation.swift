@@ -8,8 +8,6 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case questionResult = "question_result"
     /// Agent 控制(模型、effort、權限模式)主機讀不出來(`agent.controls` 的 state 是 `unknown`)。
     case agentControls = "agent_controls"
-    /// 切換權限模式後,主機連續幾次回報的仍是舊值(切換沒反映出來,過渡機制 `SwitchedMode` 作廢)。
-    case permissionModeSwitch = "permission_mode_switch"
 }
 
 public enum UnknownInterpretation {
@@ -29,10 +27,5 @@ public enum UnknownInterpretation {
     /// 主機回報的 Agent 控制裡有沒有 `unknown`(任何一項讀不出來就算這一類;只記類別,不記是哪個值)。
     public static func kinds(in controls: ReportedAgentControls) -> Set<InterpretationKind> {
         controls.unknownControls.isEmpty ? [] : [.agentControls]
-    }
-
-    /// 切換權限模式後主機連續回報舊值、`SwitchedMode` 作廢時。
-    public static func kinds(switchedModeExpired: Bool) -> Set<InterpretationKind> {
-        switchedModeExpired ? [.permissionModeSwitch] : []
     }
 }
