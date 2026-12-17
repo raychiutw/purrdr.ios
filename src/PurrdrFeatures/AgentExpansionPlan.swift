@@ -1,10 +1,10 @@
 import PurrdrCore
 
-/// Agent 頁每種 Agent 就地展開的編排規則(#1265、ADR-0020 補遺):純值,不碰主機,`swift test` 可驗證。
-/// 展開依序是「常用」「用量讀取」「進階」;進階是空的就不顯示。
+/// Agent 設定的編排規則(#1265、ADR-0020 補遺):純值,不碰主機,`swift test` 可驗證。
+/// 設定依序是「常用」「用量讀取」「進階」;進階是空的就不顯示。
 struct AgentExpansionPlan: Equatable {
     enum Group: Hashable { case common, usageReading, advanced }
-    enum Item: Hashable { case detection, integration, claudeHook, antigravityHook, codexTitle, codexLauncher }
+    enum Item: Hashable { case integration, claudeHook, antigravityHook, codexTitle, codexLauncher }
     enum UsageReading: Equatable {
         /// 這種 Agent 沒有方案用量。
         case none
@@ -24,8 +24,8 @@ struct AgentExpansionPlan: Equatable {
     /// 用量讀取的開關是否停用(唯讀)。
     var usageIsDisabled = false
 
-    /// 啟用開關動作後的展開狀態(#1353):打開就展開、關閉就收合;開關動作優先於上一次手動的展開狀態。
-    static func expandedAfterToggle(isEnabled: Bool) -> Bool { isEnabled }
+    /// Agent 開著且有內容才直接顯示設定(#1417:沒有展開標題;關著不顯示)。
+    var showsInline: Bool { !needsEnable && !isEmpty }
 
     /// 展開內由上到下的組別。
     var groups: [Group] {
@@ -39,12 +39,9 @@ struct AgentExpansionPlan: Equatable {
     /// 展開裡沒有任何內容(列上的狀態已說完):整個展開列不顯示。
     var isEmpty: Bool { groups.isEmpty && !readOnlyNote }
 
-    /// `detectionMissing`:偵測結果是「沒找到」才在常用列出(列上的狀態已說「在主機上找到」,不重複)。
-    static func make(
-        agent: AgentID, isEnabled: Bool, detectionMissing: Bool = false, showsIntegration: Bool, isReadOnly: Bool
-    ) -> AgentExpansionPlan {
+    /// 偵測結果只在 Agent 名稱那一列的副標題說(#1417),不在設定裡重複。
+    static func make(agent: AgentID, isEnabled: Bool, showsIntegration: Bool, isReadOnly: Bool) -> AgentExpansionPlan {
         var plan = AgentExpansionPlan()
-        if detectionMissing { plan.common = [.detection] }
         // 沒啟用:不顯示會寫主機的設定項目,先請使用者開啟。
         guard isEnabled else {
             plan.needsEnable = true

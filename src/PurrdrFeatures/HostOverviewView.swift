@@ -111,6 +111,8 @@ struct HostOverviewView: View {
             HostStatusRow(
                 overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } },
                 switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
+        case .ade:
+            if let value = overview.adeValue { HostADERow(value: value) }
         case .connection:
             if let hostID {
                 HostConnectionSection(hostID: hostID, overview: overview, hosts: hosts)
@@ -271,42 +273,32 @@ struct HostRowLabel: View {
     }
 }
 
-/// 連線方式區塊(#1354):目前用哪一種連線方式,點了進連線方式頁(切換、備援);中繼模式的額度提醒在標示文字裡。
+/// 「ADE」列(#1417):主機上的 ADE 與版本,比照「主機通知」列(左標題、右值),不可點、沒有圖示。
+struct HostADERow: View {
+    let value: String
+
+    var body: some View {
+        Section {
+            HostRowLabel(title: "ADE", detail: Text(verbatim: value))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("hosts.ade")
+        }
+    }
+}
+
+/// 連線方式區塊(#1354、#1417):左標題、右側目前使用的方式名稱(沒有圖示),點了進連線方式頁;與「主機通知」列同一個列元件。
 struct HostConnectionSection: View {
     let hostID: UUID
     let overview: HostOverview
     let hosts: HostsModel
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Section {
             NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Connection Methods")
-                    detail
-                        .font(.footnote) // help:exempt 連線方式,非說明
-                        .foregroundStyle(.secondaryText)
-                }
+                HostRowLabel(title: "Connection Methods", detail: overview.connectionBadge.map { Text(verbatim: $0.text) })
             }
+            .accessibilityValue(overview.connectionBadge.map { Text($0.voiceOver) } ?? Text(verbatim: ""))
             .accessibilityIdentifier("hosts.connection")
-            if hosts.usesRelayMode(hostID) {
-                HostRelayUsageRow(hostID: hostID, hosts: hosts)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var detail: some View {
-        if let badge = overview.connectionBadge {
-            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
-            layout {
-                Image(systemName: badge.symbol)
-                    .accessibilityHidden(true)
-                Text(verbatim: badge.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(badge.voiceOver)
-            }
-            .accessibilityIdentifier("hosts.connection.current")
         }
     }
 }
@@ -417,7 +409,7 @@ struct HostStatusRow: View {
     private var subtitle: Text? {
         switch overview.status {
         case .demo: Text("Try Purrdr with sample conversations. Nothing connects to a host.")
-        case .connecting, .online: overview.herdrLine.map { Text(verbatim: $0) }
+        case .connecting, .online: nil
         case .readOnly: Text("This device can only look. It can’t send or answer.")
         case .offline(let message, let last):
             if let last {
@@ -500,8 +492,16 @@ extension HostOverview.Status {
 }
 
 extension HostOverview {
-    /// 狀態卡的次要一行:herdr 版本(連線方式只在連線方式區塊出現一次,#1354);版本未知就沒有這一行。
+    /// 「ADE」列的值(#1417):herdr 與版本;版本未知就沒有這一列。
     package var herdrLine: String? {
         herdrVersion.map { "herdr \($0)" }
+    }
+
+    /// 只在連線中、線上才顯示(連不上時版本可能是舊的,不當成現況)。
+    package var adeValue: String? {
+        switch status {
+        case .connecting, .online, .readOnly: herdrLine
+        case .demo, .offline, .needsPairing, .needsReconfirmation, .herdrTooOld: nil
+        }
     }
 }

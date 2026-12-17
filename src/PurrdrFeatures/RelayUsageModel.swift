@@ -182,6 +182,11 @@ public struct RelayUsageSummary: Equatable, Sendable {
         history = RelayUsageLog.recentDates(now: now).map { RelayUsageModel.DayUsage(date: $0, usage: byDate[$0]) }
     }
 
+    /// 已經排好的近 30 天(今天在前),給主機列用。
+    public init(history: [RelayUsageModel.DayUsage]) {
+        self.history = history
+    }
+
     public var isEmpty: Bool { history.allSatisfy { $0.usage == nil } }
 
     public var todayEstimate: Int? { history.first?.usage?.estimatedInboundMessages }
@@ -207,11 +212,5 @@ public struct RelayUsageSummary: Equatable, Sendable {
     public var recentEstimate: Int? {
         let days = recentDaysWithData
         return days.isEmpty ? nil : days.reduce(0) { $0 + ($1.usage?.estimatedInboundMessages ?? 0) }
-    }
-}
-
-public enum RelayUsageRowVisibility {
-    public static func isShown(summary: RelayUsageSummary, statusReportedNoUsage: Bool) -> Bool {
-        !(statusReportedNoUsage && summary.isEmpty)
     }
 }
