@@ -572,34 +572,39 @@ extension UITestingHostServiceConnection: HostServiceConnectionWrapping {
 }
 
 /// UI 測試的 Agent 請求(核准卡、提問卡):Demo 的結構化請求在 HTTPS 情境也出現;唯讀權杖照主機服務的規則回報唯讀、答不了。
+/// 權杖在每次呼叫時才讀(配對先於存檔,但這條連線可能在權杖寫入之前就被組出來)。
 extension UITestingHostServiceConnection: AgentRequestHostProviding {
     var agentRequestHost: (any AgentRequestHosting)? {
-        guard let token = try? deviceToken(), HostServiceRequirement.isSatisfied(by: hostService.installedVersion),
-            let https = base as? HTTPSHostConnection
-        else { return nil }
-        return UITestingAgentRequestHost(base: https, isReadOnly: token == Self.readOnlyToken)
+        guard HostServiceRequirement.isSatisfied(by: hostService.installedVersion), let https = base as? HTTPSHostConnection else { return nil }
+        return UITestingAgentRequestHost(base: https, deviceToken: deviceToken)
     }
 }
 
 private struct UITestingAgentRequestHost: AgentRequestHosting {
     let base: HTTPSHostConnection
-    let isReadOnly: Bool
+    let deviceToken: @Sendable () throws -> String?
+
+    private func requireToken() throws -> String {
+        guard let token = try deviceToken() else { throw HostServiceError.unreachable }
+        return token
+    }
 
     func hostFeatures() async throws -> [String] { try await base.hostFeatures() }
-    func isReadOnlyDevice() async throws -> Bool { isReadOnly }
+    func isReadOnlyDevice() async throws -> Bool { try requireToken() == UITestingHostServiceConnection.readOnlyToken }
     func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { await base.hostAdvertises(feature) }
     func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
-        try await base.subscribeToAgentRequests()
+        _ = try requireToken()
+        return try await base.subscribeToAgentRequests()
     }
     func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
-        if isReadOnly { throw HostServiceError.readOnlyDevice }
+        if try await isReadOnlyDevice() { throw HostServiceError.readOnlyDevice }
         return try await base.answerPermission(agentRequestID: agentRequestID, choice: choice)
     }
     func answerQuestion(
         agentRequestID: String, action: HostServiceProtocol.QuestionAction,
         answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
     ) async throws -> HostServiceProtocol.QuestionAnswerResult {
-        if isReadOnly { throw HostServiceError.readOnlyDevice }
+        if try await isReadOnlyDevice() { throw HostServiceError.readOnlyDevice }
         return try await base.answerQuestion(agentRequestID: agentRequestID, action: action, answers: answers, note: note)
     }
 }
