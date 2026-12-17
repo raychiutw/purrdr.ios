@@ -118,3 +118,29 @@ struct TerminalStatusBarTests {
         #expect(model.statusBar != nil)
     }
 }
+
+/// 狀態列跟著 frame 讀(不定時輪詢):沒有 frame 不問;收到 frame 才問。
+@Suite("終端機:狀態列的讀取時機")
+struct TerminalStatusBarTimingTests {
+    @MainActor
+    @Test("還沒收到任何 frame(沒連上):不送任何請求")
+    func noFrameNoRead() async {
+        let connection = FakeHostConnection()
+        await connection.setScreenState(.claude(statusBar: .sample))
+        let model = TerminalStatusBarTests.model(connection)
+        await Task.yield()
+        #expect(model.statusBarReadCount == 0)
+        #expect(await connection.screenStateReads.isEmpty)
+    }
+
+    @MainActor
+    @Test("收到 frame:向主機問狀態列並顯示")
+    func frameTriggersRead() async {
+        let connection = FakeHostConnection()
+        await connection.setScreenState(.claude(statusBar: .sample))
+        let model = await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
+        await PaneTerminalModelTests.eventually { model.statusBar != nil }
+        #expect(model.statusBarReadCount >= 1)
+        #expect(await connection.screenStateReads.allSatisfy { $0.want == [.statusBar] })
+    }
+}

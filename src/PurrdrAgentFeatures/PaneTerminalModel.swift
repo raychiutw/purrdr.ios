@@ -57,9 +57,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         isStatusBarExpanded.toggle()
     }
 
-    /// 已連線期間每隔多久向主機問一次狀態列(沒有畫面文字可當變動訊號,改定時問;一次一個 `pane.screen_state`)。
-    package static let statusBarInterval: Duration = .seconds(3)
     @ObservationIgnored private let unknownInterpretations = UnknownInterpretationReporter()
+    /// 狀態列讀取的觸發與合併(收到終端機 frame 才讀;同時只有一個在途,期間的 frame 合併成一次尾端讀取)。
+    private var statusBarReads = ReadCoalescer()
     private var statusBarTask: Task<Void, Never>?
     /// 實際送出 `pane.screen_state` 的次數(測試接縫)。
     package private(set) var statusBarReadCount = 0
@@ -78,16 +78,16 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         if next == nil, isStatusBarExpanded { isStatusBarExpanded = false }
     }
 
-    /// 連上之後開始定時問狀態列;換連線(世代改變)或離開畫面就停。
-    private func startStatusBarPolling(generation: Int) {
-        statusBarTask?.cancel()
-        let sleep = sleep
+    /// 收到終端機 frame(畫面可能變了):沒有讀取在途就開始讀,有就合併成一次尾端讀取;靜止的畫面不送任何請求。
+    /// 換連線(世代改變)或離開畫面後不再讀。
+    private func screenMayHaveChanged(generation: Int) {
+        guard statusBarReads.eventArrived() else { return }
         statusBarTask = Task { [weak self] in
-            while !Task.isCancelled {
+            repeat {
                 guard let self, self.generation == generation else { return }
                 await self.refreshStatusBar()
-                try? await sleep(Self.statusBarInterval)
-            }
+                guard self.generation == generation else { return }
+            } while self.statusBarReads.finished()
         }
     }
 
@@ -320,6 +320,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     public func hangUp() {
         isStatusBarExpanded = false
         statusBarTask?.cancel()
+        statusBarReads.reset()
         resizeTask?.cancel()
         replayTask?.cancel()
         replayDeadlineTask?.cancel()
@@ -343,6 +344,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         outbox?.finish()
         generation += 1
         let generation = generation
+        statusBarTask?.cancel()
+        statusBarReads.reset()
         isSuspended = false
         frameSequence.reset()
         status = .connecting
@@ -407,9 +410,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             if case .gap(let expected, let received) = frameSequence.observe(frame.seq) {
                 Self.reportFrameGap(expected: expected, received: received)
             }
+            screenMayHaveChanged(generation: generation)
             if status == .connecting {
                 status = .connected
-                startStatusBarPolling(generation: generation)
                 // 開啟期間尺寸變了：handshake 用的是舊格數，補送一次。
                 sendResizeIfNeeded()
             }
