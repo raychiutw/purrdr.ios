@@ -28,8 +28,7 @@ struct PaneScreenRoundTests {
     }
 
     nonisolated static let rows: [Row] = [
-        Row(
-                    Row(name: "同一輪同一種需求只讀一次(沒有例外)", needs: [.panel, .panel, .panel], reads: [.text]),
+        Row(name: "同一輪同一種需求只讀一次(沒有例外)", needs: [.panel, .panel, .panel], reads: [.text]),
         Row(name: "沒有任何需求就不讀", needs: [], reads: []),
     ]
 
@@ -71,7 +70,7 @@ struct PaneScreenRoundTests {
         let round = PaneScreenRound(read: { try await reader.read($0) })
         let first = await round.screen(for: .panel)
         let second = await round.screen(for: .panel)
-        let third = await round.screen(for: .permissionModeVerify)
+        let third = await round.screen(for: .panel)
         #expect(first == nil)
         #expect(second == nil)
         #expect(third == nil)
