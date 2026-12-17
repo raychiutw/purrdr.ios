@@ -242,7 +242,6 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(effortRow.waitUntilExists(timeout: 10), "sheet 裡沒有投入程度列")
             effortRow.tap()
             XCTAssertTrue(app.element("effort.picker").waitUntilExists(timeout: 15), "子頁沒有層級勾選列")
-            XCTAssertTrue(app.element("effort.ultracode").waitUntilExists(timeout: 5), "子頁沒有 Ultracode 開關")
             let high = app.buttons.matching(NSPredicate(format: "label CONTAINS 'High' AND NOT label CONTAINS 'Extra'")).firstMatch
             XCTAssertTrue(high.waitUntilExists(timeout: 5), "子頁沒有 High 層級")
             high.tap()

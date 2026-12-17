@@ -619,9 +619,9 @@ extension HostServiceProtocol.ServerMessage {
              .agentIntegrationStatusResult, .agentIntegrationInstallResult, .agentIntegrationRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult, .authorizedKeyRestoreResult,
-             .requestAccepted, .agentControlsResult,
-             // 協定新增、app 還沒送出對應請求的回應(各自的票再接上)。
-             .agentControlsSwitchResult, .paneScreenStateResult,
+             .requestAccepted, .agentControlsResult, .agentControlsSwitchResult,
+             // pane.screen_state 的回應:app 還沒送出對應請求(各自的票再接上)。
+             .paneScreenStateResult,
              // 0.58.0 協定新增、app 還沒送出對應請求的回應(各自的票再接上)。
              .conversationToolOutputResult, .paneTerminalReplayChunk, .paneTerminalReplayEnd,
              .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,

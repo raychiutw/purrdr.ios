@@ -120,8 +120,7 @@ struct ComposerBar: View {
 
     /// slash 指令開出的面板(窄視窗與寬視窗都取代輸入框);模型膠囊自己的 sheet 不在這裡。
     private var inlinePanel: SlashPanel? {
-        let presentation = SlashPanelPresentation.resolve(
-            hasPanel: model.panel != nil, isChoosingModel: model.isChoosingModel)
+        let presentation = SlashPanelPresentation.resolve(hasPanel: model.panel != nil)
         return presentation == .inline ? model.panel : nil
     }
 

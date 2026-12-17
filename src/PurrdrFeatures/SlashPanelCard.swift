@@ -138,12 +138,12 @@ struct SlashPanelContent: View {
 }
 
 /// slash 面板在哪裡呈現(#624):窄視窗(iPhone)與寬視窗(iPad)都取代輸入框(HIG iPad 減少 modal、對話保持可見);
-/// 模型膠囊自己的 sheet 開著時由它處理,這裡不呈現。
+/// 模型與權限模式的切換由主機執行(#1407),不再開面板,所以這裡只看有沒有面板。
 package enum SlashPanelPresentation: Equatable {
     case none, inline
 
-    package static func resolve(hasPanel: Bool, isChoosingModel: Bool) -> SlashPanelPresentation {
-        hasPanel && !isChoosingModel ? .inline : .none
+    package static func resolve(hasPanel: Bool) -> SlashPanelPresentation {
+        hasPanel ? .inline : .none
     }
 }
 

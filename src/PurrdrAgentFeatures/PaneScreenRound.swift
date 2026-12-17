@@ -6,12 +6,10 @@ import PurrdrCore
 /// 指令預算(R-F01、#204)寫在這個 interface:用途只說「我要看畫面」,讀不讀、讀哪種格式由這裡決定,
 /// 新增一種用途不會不小心多送一個主機指令。
 ///
-/// - 一輪從 `begin()` 起算(聊天的 `poll()` 開頭);輪詢迴圈裡 `poll()` 之後的狀態列、權限模式探測屬於同一輪。
+/// - 一輪從 `begin()` 起算(聊天的 `poll()` 開頭);輪詢迴圈裡 `poll()` 之後的狀態列探測屬於同一輪。
 /// - 格式:`.suggestion` 要 ANSI(灰色建議只能從 dim 屬性認出來,#122),其他都是純文字。
 ///   已有 ANSI 畫面時,其他用途拿到的是去掉跳脫序列的版本;已讀過純文字就不為建議多讀,留到下一輪。
 /// - 讀不到(主機離線、服務太舊…)**不快取**:同一輪下一個需求會再試一次,與原本各用途自己讀時的行為相同。
-/// - 唯一的例外是 `.permissionModeVerify`:按了 Shift+Tab 之後要確認畫面真的變了,每次都重讀(讀到的畫面
-///   也算這輪已讀)。
 /// - 主機服務太舊讀不了畫面時,說明放在 `updateRequiredMessage`(讀得到就拿掉)。
 @MainActor
 package final class PaneScreenRound {
@@ -25,11 +23,8 @@ package final class PaneScreenRound {
         case livePreview
         /// 背景 agents 窗格。
         case agentsPane
-        /// 按 Shift+Tab 之後確認權限模式:一律重讀。
-        case permissionModeVerify
 
         fileprivate var format: PaneReadFormat { self == .suggestion ? .ansi : .text }
-        fileprivate var alwaysReads: Bool { self == .permissionModeVerify }
     }
 
     private let readPane: @MainActor (PaneReadFormat) async throws -> String
@@ -67,7 +62,7 @@ package final class PaneScreenRound {
     /// 這個需求要的畫面:`.suggestion` 回含 ANSI 的原文,其他回純文字;讀不到、或建議在已讀過純文字的一輪
     /// 都是 `nil`。暫時讀不到不快取(下一個需求再試),pane 不存在則這一輪不再讀。
     package func screen(for need: Need) async -> String? {
-        if !need.alwaysReads, plain != nil {
+        if plain != nil {
             if need == .suggestion { return ansi }
             return plain
         }

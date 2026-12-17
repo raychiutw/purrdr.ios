@@ -78,6 +78,10 @@ public protocol HostConnection: Sendable {
     /// 主機服務沒宣告 `agent_controls` 丟 `HostServiceError.hostServiceUpdateRequired`,不退回解析畫面。
     func agentControls(paneID: String) async throws -> ReportedAgentControls
 
+    /// 由主機切換一項控制(`agent.controls.switch`,purrdr.ios#1407):主機送按鍵、讀畫面確認,回報結果;app 不送 `/model`、`/effort`、Shift+Tab。
+    /// 主機服務沒宣告 `agent_controls_switch` 丟 `HostServiceError.hostServiceUpdateRequired`;唯讀裝置丟 `readOnlyDevice`。
+    func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult
+
     /// 重新命名 workspace。herdr 可能正規化 label,成功後應重讀 snapshot。
     func renameWorkspace(_ workspaceID: String, to label: String) async throws
 
@@ -227,6 +231,9 @@ extension ForwardingHostConnection {
         try await base.reportPresence(paneID: paneID, model: model, seq: seq)
     }
     public func agentControls(paneID: String) async throws -> ReportedAgentControls { try await base.agentControls(paneID: paneID) }
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        try await base.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting)
+    }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { try await base.renameWorkspace(workspaceID, to: label) }
     public func renameTab(_ tabID: String, to label: String) async throws { try await base.renameTab(tabID, to: label) }
     public func closeTab(_ tabID: String) async throws { try await base.closeTab(tabID) }

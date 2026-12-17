@@ -40,7 +40,7 @@ struct ConversationAntigravityStatusTests {
         #expect(setup.model.supportsPermissionMode)
         #expect(setup.model.canSwitchPermissionMode)
         #expect(!setup.model.canChooseModel)
-        #expect(setup.model.modelChoiceLock == .notVerified(documentedFor: "Antigravity CLI 1.5.14"))
+        #expect(setup.model.modelChoices.isEmpty, "目前模型不在 Claude 的模型目錄裡:不給清單")
         #expect(await setup.host.bridge.executions.filter { $0.stdinText.contains(#""method":"pane.read""#) }.isEmpty)
     }
 

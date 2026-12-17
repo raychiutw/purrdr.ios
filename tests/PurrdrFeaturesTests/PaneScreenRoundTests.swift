@@ -34,10 +34,7 @@ struct PaneScreenRoundTests {
             needs: [.panel, .livePreview, .agentsPane], reads: [.text]),
         Row(name: "建議提示詞先讀 ANSI,其餘用它去掉跳脫序列的畫面", needs: [.suggestion, .panel, .agentsPane], reads: [.ansi]),
         Row(name: "已讀過純文字就不再為建議多讀(分不出灰色),留到下一輪", needs: [.panel, .suggestion], reads: [.text]),
-        Row(
-            name: "權限模式切換後的確認每次都重讀(明列的例外)",
-            needs: [.permissionModeVerify, .permissionModeVerify, .permissionModeVerify], reads: [.text, .text, .text]),
-        Row(name: "確認讀過的畫面也算這輪已讀", needs: [.permissionModeVerify, .panel], reads: [.text]),
+        Row(name: "同一輪同一種需求只讀一次(沒有例外)", needs: [.panel, .panel, .panel], reads: [.text]),
         Row(name: "沒有任何需求就不讀", needs: [], reads: []),
     ]
 
