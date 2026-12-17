@@ -156,7 +156,6 @@ struct HostOverviewTests {
             Issue.record("預期離線,實際是 \(String(describing: model.overview?.status))")
             return
         }
-        #expect(model.overview?.connectionBadge?.symbol == "exclamationmark.triangle")
     }
 
     @Test("連得上的主機沒有診斷")

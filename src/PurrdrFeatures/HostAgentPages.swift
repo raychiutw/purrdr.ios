@@ -57,9 +57,9 @@ struct HostNotificationsPage: View {
     }
 }
 
-/// 主機詳細頁上的 Agent 區(#854、#1148、#1265、#1353、#1354):每種 Agent 一列(啟用開關加一句狀態),就地展開依序是「常用」「用量讀取」「進階」,
-/// 沒有獨立的 Agent 頁(設定最多 3 層)。展開用系統 `DisclosureGroup`;編排規則在 `AgentExpansionPlan`。
-/// 開著的才顯示用量、才能在這台主機新增聊天;需要設定的 Agent 預設展開;開關打開就展開、關閉就收合。
+/// 主機詳細頁上的 Agent 區(#854、#1148、#1265、#1353、#1354、#1417):每種 Agent 一列(啟用開關,名稱下一句狀態),開著就直接列出
+/// 「常用」「用量讀取」「進階」,關著不顯示;沒有展開標題,沒有獨立的 Agent 頁。編排規則在 `AgentExpansionPlan`。
+/// 開著的才顯示用量、才能在這台主機新增聊天。
 /// 寫入主機設定的同意 sheet 掛在整頁(`AgentHookConsents`,由主機詳細頁掛上),不掛在列上(#1262)。
 struct HostAgentsContent: View {
     let host: HostSelection
@@ -73,8 +73,6 @@ struct HostAgentsContent: View {
     static let scrollAnchor = "hosts.agents.section"
 
     @Environment(\.usageSections) private var usageSections
-    /// 使用者點過的展開狀態,以及開關動作造成的展開或收合;沒有時依「需要設定」決定預設。
-    @State private var userExpanded: [AgentID: Bool] = [:]
     @State private var advancedOpen: Set<AgentID> = []
 
     var body: some View {
@@ -82,19 +80,8 @@ struct HostAgentsContent: View {
             ForEach(model.rows) { row in
                 Section {
                     header(row)
-                    status(for: row)
-                        .padding(.leading, 48)
-                        .listRowSeparator(.hidden, edges: .top)
-                    if !plan(for: row).isEmpty {
-                        DisclosureGroup(isExpanded: expansion(for: row)) {
-                            expandedContent(row)
-                        } label: {
-                            // 帶 Agent 名,VoiceOver 才分得出是哪一種 Agent 的展開。
-                            Text("\(row.name) Settings")
-                                .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
-                                // 展開狀態寫成 value:UI 測試靠它決定要不要點(系統沒有公開)。
-                                .accessibilityValue(Text(verbatim: expansion(for: row).wrappedValue ? "expanded" : "collapsed"))
-                        }
+                    if plan(for: row).showsInline {
+                        expandedContent(row)
                     }
                 }
                 .id(row.agent == model.rows.first?.agent ? Self.scrollAnchor : row.agent.canonicalName)
@@ -112,23 +99,24 @@ struct HostAgentsContent: View {
 
     // MARK: 列(啟用開關與一句狀態)
 
-    /// 啟用開關加一句狀態(整列是 Toggle,辨識碼 `hosts.agents.<名稱>`);展開在下一列的系統 DisclosureGroup。
+    /// 啟用開關,名稱下方是一句狀態(需要設定、未偵測到、已停用、已偵測到),不另起一列(#1417);整列是 Toggle,辨識碼 `hosts.agents.<名稱>`。
     private func header(_ row: HostAgentSettingsModel.Row) -> some View {
         let key = row.agent.canonicalName
         return Toggle(isOn: Binding(get: { row.isEnabled }, set: { setEnabled(row, $0) })) {
             HStack(spacing: 12) {
                 AgentKindAvatar(kind: AgentID(herdrName: key))
                     .accessibilityHidden(true)
-                Text(verbatim: row.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: row.name)
+                    status(for: row)
+                }
             }
         }
         .accessibilityIdentifier("hosts.agents.\(key)")
     }
 
-    /// 開關事件優先於上一次手動的展開狀態:打開就展開、關閉就收合並結束進階區(#1353)。
     private func setEnabled(_ row: HostAgentSettingsModel.Row, _ isOn: Bool) {
         model.setEnabled(row.agent, isOn)
-        userExpanded[row.agent] = AgentExpansionPlan.expandedAfterToggle(isEnabled: isOn)
         if !isOn { advancedOpen.remove(row.agent) }
     }
 
@@ -167,18 +155,6 @@ struct HostAgentsContent: View {
 
     // MARK: 展開內容
 
-    private func expansion(for row: HostAgentSettingsModel.Row) -> Binding<Bool> {
-        Binding(
-            get: { userExpanded[row.agent] ?? defaultExpanded(row) },
-            set: { userExpanded[row.agent] = $0 })
-    }
-
-    /// 沒點過時,需要設定(或安裝中、剛裝好要重開)就預設展開。
-    private func defaultExpanded(_ row: HostAgentSettingsModel.Row) -> Bool {
-        guard let integration else { return false }
-        return AgentSetupPresentation.needsSetup(row, status: integration.status(for: row.agent)) || showsIntegration(row, integration)
-    }
-
     /// 整合列的出現條件(同改版前):已啟用、偵測到、狀態不是最新或讀不到。
     private func showsIntegration(_ row: HostAgentSettingsModel.Row, _ integration: AgentIntegrationModel) -> Bool {
         row.isEnabled && row.detection == .detected && integration.status(for: row.agent) != .fine
@@ -187,7 +163,7 @@ struct HostAgentsContent: View {
 
     private func plan(for row: HostAgentSettingsModel.Row) -> AgentExpansionPlan {
         .make(
-            agent: row.agent, isEnabled: row.isEnabled, detectionMissing: row.detection == .notDetected,
+            agent: row.agent, isEnabled: row.isEnabled,
             showsIntegration: integration.map { showsIntegration(row, $0) } ?? false, isReadOnly: isReadOnly)
     }
 
@@ -248,13 +224,6 @@ struct HostAgentsContent: View {
     @ViewBuilder
     private func itemView(_ item: AgentExpansionPlan.Item, row: HostAgentSettingsModel.Row) -> some View {
         switch item {
-        case .detection:
-            if let detection = detectionText(row.detection) {
-                detection
-                    .font(.footnote) // help:exempt 偵測狀態,非說明
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("hosts.agents.\(row.agent.canonicalName).detection")
-            }
         case .integration:
             if let integration {
                 AgentIntegrationRow(
@@ -270,14 +239,6 @@ struct HostAgentsContent: View {
             if let title = statusModels?.codexTitle { CodexPaneTitleSection(model: title) }
         case .codexLauncher:
             if let launcher = settings?.codexLauncher { CodexLauncherRows(model: launcher, isReadOnly: isReadOnly) }
-        }
-    }
-
-    private func detectionText(_ detection: HostAgentSettingsModel.Detection) -> Text? {
-        switch detection {
-        case .detected: Text("Found on this host")
-        case .notDetected: Text("Not found")
-        case .checking, .unknown: nil
         }
     }
 }
