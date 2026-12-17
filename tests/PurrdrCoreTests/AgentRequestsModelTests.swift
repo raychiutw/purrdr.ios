@@ -49,6 +49,7 @@ struct AgentRequestsModelTests {
 
         func hostFeatures() async throws -> [String] { features }
         func isReadOnlyDevice() async throws -> Bool { readOnly }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: features) }
 
         func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
             if let subscribeError {

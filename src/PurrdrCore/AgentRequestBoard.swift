@@ -16,9 +16,6 @@ public enum AgentRequestFeature {
     /// Codex 的核准與提問經共用 daemon 送到裝置(purrdr.host#211)。旗標只代表這個主機服務版本會處理,不保證請求會來
     /// (Windows 與 `--no-daemon` 不會產生);沒收到請求不是錯誤。
     public static let codexApproval = "codex_approval"
-    /// 沒有 hook 的 Pane,主機讀畫面判讀後以同樣的請求形狀送來(purrdr.host#346、ADR-0037)。沒宣告的主機不會有這類請求,
-    /// app 也不退回自己讀畫面:只能到終端機回答,並提示更新主機服務。
-    public static let screenRequests = "screen_requests"
 }
 
 /// 權限請求的回答選擇。
@@ -64,6 +61,8 @@ public protocol AgentRequestHosting: Sendable {
     /// `welcome.features`;舊版主機沒有就是空。
     func hostFeatures() async throws -> [String]
     func isReadOnlyDevice() async throws -> Bool
+    /// 主機有沒有宣告這項能力(`HostConnection.hostAdvertises` 同一個入口);連上前或不知道是 `nil`。
+    func hostAdvertises(_ feature: HostServiceFeature) async -> Bool?
     func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error>
     func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt
     /// 回答提問(`question.answer`)。請求已結束丟 `AgentRequestError.gone`;結果以對話紀錄為準。

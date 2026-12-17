@@ -143,10 +143,10 @@ public final class AgentRequestsModel {
 
     /// 主機沒宣告 `screen_requests`:沒有 hook 的 Pane 不會有結構化請求,只能到終端機回答。
     /// 能力還沒讀到(離線、剛開)時不提示;讀到了而沒有 `screen_requests`(含連 `agent_requests` 都沒有的舊主機)才提示。
-    public var needsScreenRequestsUpdate: Bool {
-        guard let features else { return false }
-        return !features.contains(AgentRequestFeature.screenRequests)
-    }
+    public var needsScreenRequestsUpdate: Bool { screenRequestsAdvertised == false }
+
+    /// 主機有沒有宣告 `screen_requests`(`hostAdvertises(.screenRequests)`);`nil` 是還不知道,不提示更新。
+    public private(set) var screenRequestsAdvertised: Bool?
 
     /// 載入能力與唯讀,訂閱請求並套用推送,直到串流結束。連不上或串流中斷時標成離線後返回。
     public func observe() async {
@@ -384,6 +384,7 @@ public final class AgentRequestsModel {
         do {
             let hostFeatures = try await host.hostFeatures()
             features = hostFeatures
+            screenRequestsAdvertised = await host.hostAdvertises(.screenRequests)
             isReadOnly = try await host.isReadOnlyDevice()
             guard hostFeatures.contains(AgentRequestFeature.requests) else { return false }
             let updates = try await host.subscribeToAgentRequests()
