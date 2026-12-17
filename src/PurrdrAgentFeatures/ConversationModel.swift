@@ -560,6 +560,8 @@ public final class ConversationModel {
     public var confirmsForceQuit = false
     /// 工作中膠囊的子 Agent 數被點了(#349、#515):聊天畫面據此開背景子 Agent sheet 後歸零。
     public var showsBackgroundAgentsSheet = false
+    /// 輸入 `/model`、`/effort` 時要開的控制項 sheet(同「⋯ → 模型」;#1413)。畫面開了就把它設回 `false`。
+    public var showsModelSheet = false
     /// 停止中最多等多久，之後當成仍在工作。
     public nonisolated static let stopTimeout: Duration = .seconds(10)
     /// 「已停止」結果停多久後自動收起。UI 測試啟動時由 composition root 拉長(#740):
@@ -746,7 +748,7 @@ public final class ConversationModel {
     /// 最近一次輪詢看到的 Agent 種類(畫面依種類調整說明，例如 Codex 等 session 的提示)。
     public var agentKind: String? { currentAgent?.kind }
     /// 第一則訊息送出後才有對話紀錄的 Agent(Codex):等待畫面換成對應說明。
-    public var transcriptStartsAfterFirstMessage: Bool { screenDialect.transcriptStartsAfterFirstMessage }
+    public var transcriptStartsAfterFirstMessage: Bool { AgentCatalog.profile(forHerdrName: currentAgent?.kind ?? "").screen.transcriptStartsAfterFirstMessage }
     /// Agent 所在的 workspace(更多選單的「顯示版面」用,#381)。
     public var workspaceID: String? { currentAgent?.workspaceID }
     @ObservationIgnored private var lastPolledStatus: AgentStatus?
@@ -883,7 +885,7 @@ public final class ConversationModel {
         delivery = PromptDelivery(client: client, sleep: sleep)
         safeSend = SafeSend(client: client, sleep: sleep)
         sendLane = links.sendLane ?? SendLane()
-        screens = PaneScreenRound(read: { format in try await client.readPane(paneID: paneID, format: format) })
+        screens = PaneScreenRound()
         secretCheck = sendStages.secretCheck
         sendWhenDoneStep = sendStages.sendWhenDone
         offlineQueueStep = sendStages.offlineQueue
@@ -1198,7 +1200,7 @@ public final class ConversationModel {
         screens.declare(screenStateWants(for: agent))
         title = AgentRowText.title(for: agent, siblings: snapshot.agents.filter { $0.workspaceID == agent.workspaceID })
         tabName = AgentListProjection.tabPosition(of: agent.tabID, in: snapshot).map { AgentListProjection.tabName(label: $0.tab.label, position: $0.position) } ?? ""
-        // 讀 Pane 畫面(提問卡、建議提示詞、面板、即時預覽、背景 agents 窗格)排在讀對話紀錄之後(#356):
+        // 讀 Pane 畫面(建議提示詞、即時預覽、背景 agents 窗格)排在讀對話紀錄之後(#356):
         // 慢網路下對話內容先出來，不等這幾個依序的請求。沒有對話紀錄可讀的情況(不支援、還沒有 session)照舊先讀畫面。
         let agentDialect = AgentCatalog.profile(forHerdrName: agent.kind).transcript
         let readScreens = { [self] in
@@ -1206,7 +1208,6 @@ public final class ConversationModel {
             if awaitsTerminalAnswer { prepareClaudeHookInBackground() }
             noteScreenRequestInterpretations(agent)
             let suggestionRead = await readSuggestion(agent)
-            await refreshPanel(agent)
             applySuggestion(suggestionRead, agent: agent)
             await refreshLivePreview()
             // 背景 agents 窗格只有支援 subagent 的方言(Claude)有。
@@ -1715,8 +1716,21 @@ public final class ConversationModel {
             await sendAsDenyReason(text)
             return
         }
+        // `/model`、`/effort`(沒帶參數):Claude Code 且主機有 `agent.controls` 時不送到終端機、不讀畫面,
+        // 改開與「⋯ → 模型」相同的控制項 sheet,切換由主機執行(#1413、ADR-0037)。其他 Agent 或主機沒有能力時照一般指令送出。
+        if opensControlsSheet(for: text) {
+            draft = ""
+            showsModelSheet = true
+            return
+        }
         draft = ""
         await submit(text)
+    }
+
+    /// 這段文字是不是要開控制項 sheet 的指令:恰好是 `/model` 或 `/effort`、Claude Code 聊天、主機沒有被判定缺 `agent.controls`。
+    private func opensControlsSheet(for text: String) -> Bool {
+        guard text == "/model" || text == "/effort", isClaudeChat, !controlsNeedHostUpdate else { return false }
+        return true
     }
 
     /// 把輸入列的文字當核准的拒絕理由送出(#976、#1063)。與一般送出一樣先清掉送出的那段文字,
@@ -1993,7 +2007,6 @@ public final class ConversationModel {
             onPromptDelivered?()
         case .submittedCommand:
             setEcho(id, state: .sent)
-            watchForPanel()
         case .noResponse:
             setEcho(id, state: .failed(.noResponse))
             notice = .noResponse
@@ -2106,81 +2119,6 @@ public final class ConversationModel {
 
     @ObservationIgnored private var pickedHint: (draft: String, hint: String)?
 
-    /// slash 指令開出的面板(F9.4);沒有面板為 `nil`。
-    public private(set) var panel: SlashPanel?
-    /// 面板按鍵送出中(卡片上的操作暫時停用)。
-    public private(set) var isOperatingPanel = false
-    /// 面板監看到這個時間為止(送出 slash 指令或操作面板後 8 秒)。
-    @ObservationIgnored private var panelWatchUntil: Date?
-    @ObservationIgnored private var panelKickTask: Task<Void, Never>?
-
-    /// 面板卡片的操作：送方向鍵或面板自己的動作鍵，**永不送數字**(R-C04)。送完 0.3 秒後重讀，並把監看延長 8 秒
-    /// (面板可能接著出確認畫面)。
-    /// 回傳按鍵是否送出(沒有可送的按鍵或送失敗為 `false`)。
-    @discardableResult
-    public func operatePanel(_ input: SlashPanel.Input) async -> Bool {
-        guard !isOperatingPanel, let panel, let keys = panel.keys(for: input), !keys.isEmpty else { return false }
-        isOperatingPanel = true
-        defer { isOperatingPanel = false }
-        haptics.play(.selection)
-        do {
-            try await client.sendKeys(paneID: paneID, keys: keys)
-        } catch {
-            notice = .panelKeysFailed
-            haptics.play(.error)
-            return false
-        }
-        panelWatchUntil = clock.now().addingTimeInterval(Self.panelWatch)
-        kickPolls(after: [.milliseconds(300)])
-        return true
-    }
-
-    /// 面板被使用者關掉(下滑或「完成」)時:面板還開著就按 Esc 取消,不改設定(#366)。
-    public func dismissPanel() async {
-        guard let esc = panel?.actions.first(where: { $0.key == "esc" }) else { return }
-        await operatePanel(.action(esc))
-    }
-
-    private static let panelWatch: TimeInterval = 8
-
-    /// 面板對 herdr 不可見(狀態仍是 idle):送出 slash 指令後監看 8 秒，0.4 秒與 1.2 秒各多讀一次。
-    private func watchForPanel() {
-        guard screenDialect.readsPanels else { return }
-        panelWatchUntil = clock.now().addingTimeInterval(Self.panelWatch)
-        kickPolls(after: [.milliseconds(400), .milliseconds(800)])
-    }
-
-    /// 目前 Agent 的畫面方言(ADR-0013);還沒讀到 Agent 時是通用方言(什麼都不讀、不操作)。
-    private var screenDialect: ScreenDialect { AgentCatalog.profile(forHerdrName: currentAgent?.kind ?? "").screen }
-
-    private func kickPolls(after delays: [Duration]) {
-        panelKickTask?.cancel()
-        panelKickTask = Task { [weak self, sleep] in
-            for delay in delays {
-                do { try await sleep(delay) } catch { return }
-                guard let self, !Task.isCancelled else { return }
-                await self.poll()
-            }
-        }
-    }
-
-    /// 監看中或面板開著時讀畫面(只限 Claude／Codex、沒有問題在等、agent 不在工作);這次輪詢已讀過畫面就順便看。
-    /// 讀不到畫面沿用上次;畫面上沒有面板、或 agent 開始工作／需要你時關掉。
-    private func refreshPanel(_ agent: Agent) async {
-        let watching = panelWatchUntil.map { clock.now() < $0 } ?? false
-        if !watching { panelWatchUntil = nil }
-        guard AgentCatalog.profile(forHerdrName: agent.kind).screen.readsPanels, !hasAwaitingRequest, agentStatus != .working, agentStatus != .blocked else {
-            panel = nil
-            return
-        }
-        guard watching || panel != nil || screens.hasScreen else { return }
-        guard let screen = await readScreen(for: .panel) else { return }
-        let dialect = AgentCatalog.profile(forHerdrName: agent.kind).screen
-        let next = await Task.detached(priority: .userInitiated) { SlashPanelParser.parse(screen: screen, dialect: dialect) }.value
-        guard !Task.isCancelled else { return }
-        if next != panel { panel = next }
-    }
-
     // MARK: - 建議提示詞(#121、#123)
 
     /// 輸入列上方要顯示的 Claude Code 建議提示詞;沒有建議、或輸入框已有文字時為 `nil`
@@ -2202,20 +2140,8 @@ public final class ConversationModel {
         return true
     }
 
-    /// HTTPS 主機的主機服務太舊、讀不了 Pane 畫面時的說明(#303):看不到選項、計畫與建議(沒有可答的請求時不顯示卡片)。
-    /// 讀得到畫面或是其他原因失敗時為 `nil`。
-    public private(set) var screenUpdateRequiredMessage: String?
-
     /// 主機服務沒有聊天通道能力、讀不了對話紀錄時的說明(決策 B,#752):畫面顯示需要更新主機服務,不退回舊讀法。讀得到就拿掉。
     public private(set) var transcriptUpdateRequiredMessage: String?
-
-    /// 向這輪的 Pane 畫面要一份(同一輪最多讀一次,#559);讀不到回 `nil`(呼叫端各自沿用上次或當成未知)。
-    /// 主機服務太舊時記下說明，讀得到就拿掉。
-    private func readScreen(for need: PaneScreenRound.Need) async -> String? {
-        let screen = await screens.screen(for: need)
-        if screenUpdateRequiredMessage != screens.updateRequiredMessage { screenUpdateRequiredMessage = screens.updateRequiredMessage }
-        return screen
-    }
 
     // MARK: - 模型膠囊(#350)
 
@@ -2466,9 +2392,9 @@ public final class ConversationModel {
         return SuggestionRead(suggestion: state.suggestion?.text, epoch: epoch)
     }
 
-    /// 面板判定之後才決定：不在等下一步、或面板開著就拿掉;這次有讀到就換上(讀到建議後這段期間不再讀)。
+    /// 不在等下一步就拿掉;這次有讀到就換上(讀到建議後這段期間不再讀)。
     private func applySuggestion(_ read: SuggestionRead?, agent: Agent) {
-        guard awaitsNextPrompt(agent), panel == nil else {
+        guard awaitsNextPrompt(agent) else {
             clearSuggestion()
             return
         }
@@ -2639,7 +2565,6 @@ public enum SendNotice: Sendable, Equatable {
     /// HTTPS 主機的主機服務太舊、還不能上傳圖片或檔案(#288):提示更新主機服務。
     case hostServiceUpdateRequired(installedVersion: String?)
     /// 送不出 slash 面板的按鍵(#45)。
-    case panelKeysFailed
     /// 切換模型沒有完成(#384):按鍵沒送到主機,對話維持原本的模型。
     case modelSwitchFailed
     /// 這支裝置配對成唯讀，什麼都沒送出。
@@ -2669,7 +2594,7 @@ extension ConversationModel {
     /// 只讀它、只寫它,證明該欄位的寫入不會通知觀察者;哪個欄位被誤拿掉標記,失敗訊息就點名它。新增沒有畫面讀的欄位時加一個 case。
     package enum ObservationIgnoredField: String, CaseIterable, Sendable {
         case olderMessages, segments, waitingSince, lastPolledStatus, lastPresenceSeq, awayLatch, backgroundedAt
-        case generation, dialect, panelWatchUntil, entriesRevision, onTranscriptWork
+        case generation, dialect, entriesRevision, onTranscriptWork
     }
 
     package func readForTesting(_ field: ObservationIgnoredField) {
@@ -2683,7 +2608,6 @@ extension ConversationModel {
         case .backgroundedAt: _ = backgroundedAt
         case .generation: _ = feed.generation
         case .dialect: _ = feed.dialect
-        case .panelWatchUntil: _ = panelWatchUntil
         case .entriesRevision: _ = entriesRevision
         case .onTranscriptWork: _ = onTranscriptWork
         }
@@ -2698,7 +2622,6 @@ extension ConversationModel {
         case .lastPresenceSeq: _ = presenceSequence.next(nowMilliseconds: 0)
         case .awayLatch: awayLatch = (now, now)
         case .backgroundedAt: backgroundedAt = now
-        case .panelWatchUntil: panelWatchUntil = now
         case .entriesRevision: entriesRevision &+= 1
         case .onTranscriptWork: onTranscriptWork = {}
         }

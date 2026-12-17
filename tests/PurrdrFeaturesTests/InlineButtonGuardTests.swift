@@ -31,9 +31,6 @@ struct InlineButtonGuardTests {
             reason: "輸入列是控制層:送出鍵、圓形附加鈕、次要鈕,不是頁內按鈕"),
         "ModelCapsule.swift": Exception(
             markers: [".buttonBorderShape("], reason: "輸入列上的模型膠囊,控制層"),
-        "SlashPanelCard.swift": Exception(
-            markers: ["buttonStyle(.glass)", ".buttonBorderShape("],
-            reason: "取代輸入框的斜線面板,頂列的取消與確定是控制層"),
         "StopBar.swift": Exception(
             markers: ["buttonStyle(.bordered)", ".buttonBorderShape("], reason: "停止列在輸入列上方,控制層(#627)"),
         "JumpToLatestButton.swift": Exception(

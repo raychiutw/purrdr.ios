@@ -42,13 +42,4 @@ struct TranscriptDialectContractTests {
         #expect(TranscriptDialect.all.filter(\.readsSessionStatus) == [.claude, .antigravity])
         #expect(TranscriptDialect.claude.slashMenu == .discovered)
     }
-
-    @Test("每份方言記錄驗證過(或文件描述)的 Agent 版本")
-    func everyDialectRecordsAnAgentVersion() {
-        for dialect in TranscriptDialect.all {
-            switch dialect.verification {
-            case .verified(let version), .unverified(let version): #expect(!version.isEmpty, "\(dialect.name)")
-            }
-        }
-    }
 }
