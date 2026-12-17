@@ -104,4 +104,30 @@ struct UnknownInterpretationDiagnosticsTests {
 
         #expect(sink.records.isEmpty)
     }
+
+    @Test("上傳清單 unknown:記 upload_list 類別與 Agent 種類,不含路徑或文字")
+    func unknownUploadListIsRecorded() async throws {
+        let sink = await run([[TranscriptMessage(
+            id: "u", role: .user, date: nil, parts: [.text("SECRET-PATH-TEXT")], uploads: UploadList(state: .unknown))]])
+        #expect(sink.records.count == 1)
+        #expect(try #require(sink.records.first).reason == "upload_list:claude")
+        #expect(try !#require(sink.lines.first).contains("SECRET-PATH-TEXT"))
+    }
+
+    @Test("核准預覽 unknown:記 approval_preview 類別;found 與沒帶(舊版主機)不記")
+    func unknownApprovalPreviewIsRecorded() async throws {
+        let sink = PushTestFailureDiagnosticsTests.MemorySink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
+        let reporter = UnknownInterpretationReporter()
+        func permission(_ preview: HostServiceProtocol.ApprovalPreview?) -> HostServiceProtocol.PermissionContent {
+            .init(toolName: "apply_patch", toolInputJson: "SECRET-INPUT", options: [], preview: preview)
+        }
+        reporter.note(permission(nil), agent: "codex", to: events)
+        reporter.note(permission(.init(state: .found, kind: .raw, text: "x")), agent: "codex", to: events)
+        reporter.note(permission(.init(state: .unknown, kind: .raw, text: "SECRET-INPUT")), agent: "codex", to: events)
+        await events.flush()
+        #expect(sink.records.count == 1)
+        #expect(try #require(sink.records.first).reason == "approval_preview:codex")
+        #expect(try !#require(sink.lines.first).contains("SECRET-INPUT"))
+    }
 }

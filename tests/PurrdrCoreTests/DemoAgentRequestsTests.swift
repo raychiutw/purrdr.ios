@@ -146,7 +146,7 @@ struct DemoAgentRequestsTests {
         let permission = try #require(codex.permission)
         #expect(permission.toolName == "Bash")
         #expect(permission.options.isEmpty)
-        #expect(ApprovalText.workingFolder(permission.toolInputJson) != nil)
+        #expect(ApprovalText.workingFolder(of: permission) != nil)
 
         var plain = try await makeConnection().subscribeToAgentRequests().makeAsyncIterator()
         #expect(try await Self.snapshot(&plain).contains { $0.paneId == "w3:p1" } == false)

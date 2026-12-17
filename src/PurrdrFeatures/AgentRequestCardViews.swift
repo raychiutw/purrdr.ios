@@ -112,7 +112,7 @@ struct PermissionApprovalCard: View {
 
     @ViewBuilder
     private func details(_ permission: HostServiceProtocol.PermissionContent) -> some View {
-        let preview = ApprovalText.preview(toolName: permission.toolName, toolInputJSON: permission.toolInputJson)
+        let preview = ApprovalText.preview(of: permission)
         if !preview.isEmpty {
             ScrollView(.horizontal) {
                 Text(verbatim: preview)
@@ -125,7 +125,7 @@ struct PermissionApprovalCard: View {
             .accessibilityIdentifier("approval.input")
         }
         // Codex 的 shell 指令帶工作資料夾:讓人知道指令會在哪裡跑。
-        if let folder = ApprovalText.workingFolder(permission.toolInputJson) {
+        if let folder = ApprovalText.workingFolder(of: permission) {
             Text("In \(folder)")
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)

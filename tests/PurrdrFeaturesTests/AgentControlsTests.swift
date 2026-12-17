@@ -24,7 +24,7 @@ struct AgentControlsTests {
     @Test("模型與 effort 取自主機回報:有顯示名稱用顯示名稱,否則把模型 id 轉成名稱")
     func modelAndEffortFromHost() {
         let claude = Self.controls(Self.claude, .claude(model: "claude-opus-4-7", effort: "high"))
-        #expect(claude.modelName == TranscriptMetadata.displayName(ofModel: "claude-opus-4-7"))
+        #expect(claude.modelName == HostSideDisplayFields.displayName(ofModel: "claude-opus-4-7"))
         #expect(claude.effortLevel == "high")
         #expect(claude.modelID == "claude-opus-4-7")
 

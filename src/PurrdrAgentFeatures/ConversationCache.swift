@@ -45,7 +45,8 @@ public struct CachedConversation: Sendable, Equatable, Codable {
     /// 2:加入 subagent／workflow 卡、任務通知與 hand-back(#17;否則快取中的背景 agent 卡永遠「執行中」)。
     /// 3:`!` 指令與輸出解析成 shell 區塊(#43)。
     /// 4:委派卡改讀主機的 `delegation`(#1405;舊快取的委派結果沒有它,會顯示成「未回報」)。
-    public static let parserVersion = 4
+    /// 5:使用者訊息的上傳清單、工具顯示名稱、模型顯示名稱改讀主機欄位(#1411;舊快取沒有這些欄位,圖片與檔案會顯示成原文)。
+    public static let parserVersion = 5
     /// 每個聊天最多保留的訊息數。
     public static let maxMessages = 500
     /// 尾端一長串工具步驟、可讀訊息在更前面時，快取往前多留到可讀訊息為止的上限(#508)。

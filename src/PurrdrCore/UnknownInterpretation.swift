@@ -12,6 +12,10 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case agentControls = "agent_controls"
     /// 切換權限模式後,主機連續幾次回報的仍是舊值(切換沒反映出來,過渡機制 `SwitchedMode` 作廢)。
     case permissionModeSwitch = "permission_mode_switch"
+    /// 使用者訊息的上傳清單,`state` 是 `unknown`(看起來有上傳卻抽不出路徑)。
+    case uploadList = "upload_list"
+    /// 核准預覽,`state` 是 `unknown`(主機看不懂工具輸入,預覽是備援)。
+    case approvalPreview = "approval_preview"
 }
 
 public enum UnknownInterpretation {
@@ -19,6 +23,7 @@ public enum UnknownInterpretation {
     public static func kinds(in messages: [TranscriptMessage]) -> Set<InterpretationKind> {
         var found: Set<InterpretationKind> = []
         for message in messages {
+            if message.uploads?.state == .unknown { found.insert(.uploadList) }
             for part in message.parts {
                 guard case .toolResult(_, _, _, _, let question, let delegation) = part else { continue }
                 if question?.outcome == .unknown { found.insert(.questionResult) }
@@ -26,6 +31,11 @@ public enum UnknownInterpretation {
             }
         }
         return found
+    }
+
+    /// 核准請求的預覽主機看不懂(`preview.state` 是 `unknown`,顯示的是備援)。
+    public static func kinds(in permission: HostServiceProtocol.PermissionContent) -> Set<InterpretationKind> {
+        permission.preview?.state == .unknown ? [.approvalPreview] : []
     }
 
     /// 主機回報的 Agent 控制裡有沒有 `unknown`(任何一項讀不出來就算這一類;只記類別,不記是哪個值)。

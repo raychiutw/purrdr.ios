@@ -37,7 +37,7 @@ struct ConversationModelChoiceTests {
     @Test("膠囊顯示主機回報的目前模型名稱")
     func showsCurrentModelName() async throws {
         let setup = try await Self.opened()
-        #expect(setup.model.modelName == TranscriptMetadata.displayName(ofModel: "claude-opus-5-5"))
+        #expect(setup.model.modelName == HostSideDisplayFields.displayName(ofModel: "claude-opus-5-5"))
     }
 
     @Test("只有 Claude 在閒置時能選模型;工作中、其他 Agent 都不行")

@@ -22,13 +22,13 @@ struct DemoHostTests {
         ])
         #expect(snapshot.agents == [
             Agent(paneID: "w1:p1", workspaceID: "w1", kind: "claude", status: .done,
-                  terminalTitle: "Tidy up the CSV export", workspaceLabel: "ledger", cwd: "/Users/demo/ledger",
+                  terminalTitle: "Tidy up the CSV export", titleIsDefault: false, userTitle: "Tidy up the CSV export", workspaceLabel: "ledger", cwd: "/Users/demo/ledger",
                   session: AgentSessionReference(kind: "id", value: "d3m0d3m0-0000-4000-8000-000000000001"), tabID: "w1:t1"),
             Agent(paneID: "w2:p1", workspaceID: "w2", kind: "claude", status: .blocked,
-                  terminalTitle: "Cache the hourly forecast", workspaceLabel: "weather-app", cwd: "/Users/demo/weather-app",
+                  terminalTitle: "Cache the hourly forecast", titleIsDefault: false, userTitle: "Cache the hourly forecast", workspaceLabel: "weather-app", cwd: "/Users/demo/weather-app",
                   session: AgentSessionReference(kind: "id", value: "d3m0d3m0-0000-4000-8000-000000000002"), tabID: "w2:t1"),
             Agent(paneID: "w3:p1", workspaceID: "w3", kind: "codex", status: .working,
-                  terminalTitle: "Sync notes to Markdown | notes", workspaceLabel: "notes", cwd: "/Users/demo/notes", tabID: "w3:t1"),
+                  terminalTitle: "Sync notes to Markdown | notes", titleIsDefault: false, userTitle: "Sync notes to Markdown", workspaceLabel: "notes", cwd: "/Users/demo/notes", tabID: "w3:t1"),
         ])
     }
 
@@ -522,18 +522,15 @@ final class HeldSleeper: Sendable {
         }
     }
 
-    @Test("已送出圖片情境:使用者 prompt 是主機配對後的真實形狀(`[Image #N]` 文字、每張一個 `[Image: source: …]`、最後圖片計數),路徑由來源註記取得(#1077)")
-    func sentImagesPromptHasHostPairedShape() throws {
+    @Test("已送出圖片情境:Demo 扮演主機,使用者訊息帶主機排好的上傳清單(使用者打的字、圖片張數與依序的路徑),app 只讀清單")
+    func sentImagesPromptCarriesUploadList() throws {
         let first = try #require(DemoTranscripts.sentImages.messages.first)
-        let texts: [String] = first.parts.compactMap { part in
-            if case .text(let value) = part { return value }
-            return nil
-        }
         let paths = [DemoHostFileFetcher.sentImagePath, DemoHostFileFetcher.clearedImagePath, DemoHostFileFetcher.secondSentImagePath]
-        #expect(texts.first == "Compare these exports.\n\n[Image #1] [Image #2] [Image #3]")
-        #expect(Array(texts.dropFirst()) == paths.map { "[Image: source: \($0)]" })
-        #expect(first.parts.last == .images(3))
-        #expect(!texts.contains { $0.hasPrefix("/") }, "文字裡不該留原始路徑行")
+        let uploads = try #require(first.uploads)
+        #expect(uploads.state == .found)
+        #expect(uploads.text == "Compare these exports.")
+        #expect(uploads.imageCount == 3)
+        #expect(uploads.items == paths.map { UploadList.Item(kind: .image, path: $0) })
         let items = Conversation.items(from: [first])
         guard case .user(let bubble)? = items.first else { Issue.record("沒有使用者泡泡"); return }
         #expect(bubble.text == "Compare these exports.")

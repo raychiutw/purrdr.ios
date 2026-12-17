@@ -536,7 +536,7 @@ public actor DemoHost: HostChannel {
         }
         let mode = answers.permissionModes[paneID] ?? .normal
         return Self.controls(
-            requestID, agent: "claude", model: .known("claude-opus-5-5", source: "transcript"), effort: .known("medium", source: "transcript"),
+            requestID, agent: "claude", model: .known("claude-opus-5-5", display: "Opus 5.5", source: "transcript"), effort: .known("medium", source: "transcript"),
             mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"])
     }
 

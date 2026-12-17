@@ -199,7 +199,6 @@ struct HTTPSAgentRequestsTests {
         let permission = try #require(card.request.permission)
         #expect(permission.toolName == "run_command")
         #expect(permission.options.isEmpty)
-        #expect(ApprovalText.inputPreview(permission.toolInputJson) == "echo hello-probe")
         #expect(model.supportsDenyReason)
 
         #expect(await model.answer(.denyWithReason("改用 ls"), forPane: "w2:p1") == .sent)
@@ -246,8 +245,6 @@ struct HTTPSAgentRequestsTests {
         let permission = try #require(card.request.permission)
         #expect(permission.toolName == "Bash")
         #expect(permission.options.isEmpty)
-        #expect(ApprovalText.preview(toolName: permission.toolName, toolInputJSON: permission.toolInputJson) == "/bin/zsh -lc 'echo hello'")
-        #expect(ApprovalText.workingFolder(permission.toolInputJson) == "/tmp/codex-fixture-work")
     }
 
     @MainActor

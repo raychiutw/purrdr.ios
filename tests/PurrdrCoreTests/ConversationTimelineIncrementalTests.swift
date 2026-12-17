@@ -74,7 +74,7 @@ struct ConversationTimelineIncrementalTests {
         let calls = all.flatMap { message -> [String] in
             message.parts.compactMap { part in
                 switch part {
-                case .toolCall(let id?, _, _, _): id
+                case .toolCall(let id?, _, _, _, _): id
                 case .delegation(let call): call.callID
                 default: nil
                 }

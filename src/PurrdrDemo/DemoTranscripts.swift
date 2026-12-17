@@ -202,7 +202,7 @@ enum DemoTranscripts {
             call("d3m0-w-03", "2026-11-16T08:40:08.000Z", id: "toolu_demo_11", name: "Grep", input: "fetchHourly"),
             toolResult("d3m0-w-04", "2026-11-16T08:40:08.400Z", id: "toolu_demo_11", text: "Sources/Forecast/ForecastClient.swift:31"),
             delegate("d3m0-w-04a", "2026-11-16T08:40:09.000Z", DelegationCall(
-                kind: .subagent, callID: subagentCall, title: "Check how the widget refreshes", agentType: "Explore", model: "sonnet")),
+                kind: .subagent, callID: subagentCall, title: "Check how the widget refreshes", agentType: "Explore", model: "sonnet", modelDisplay: "sonnet")),
             toolResult("d3m0-w-04b", "2026-11-16T08:41:15.000Z", id: subagentCall, text: """
             [Subagent hand-back] The text below is the final report of a subagent this session delegated to. The report follows:
               The widget's timeline asks for a new entry every 15 minutes.
@@ -380,20 +380,39 @@ enum DemoTranscripts {
         TranscriptMessage(id: id, role: .user, date: date, parts: [.text(text)])
     }
 
-    /// 送出的 prompt。帶上傳圖片時照 Claude Code 的記法：路徑行換成 `[Image #N]`,
-    /// 每張另有 `[Image: source: <路徑>]` 與圖片計數(行為規格 F6.6)。
+    /// 送出的 prompt。Demo 主機扮演主機:收到的 prompt 裡上傳資料夾底下的路徑行,在這裡(主機端)整理成訊息的上傳清單
+    /// (`uploads`:使用者打的字、圖片張數、依序不重複的圖片與檔案),app 只讀清單、不比對文字(spec #1401)。
     private static func userPrompt(_ id: String, _ stamp: String, _ prompt: String) -> TranscriptMessage {
         userPrompt(id, at(stamp), prompt)
     }
 
     private static func userPrompt(_ id: String, _ date: Date?, _ prompt: String) -> TranscriptMessage {
-        let (text, paths) = UploadedImages.extract(from: prompt)
-        guard !paths.isEmpty else { return user(id, date, prompt) }
-        let markers = paths.indices.map { "[Image #\($0 + 1)]" }.joined(separator: " ")
-        var parts: [TranscriptPart] = [.text(text.isEmpty ? markers : text + "\n\n" + markers)]
-        parts += paths.map { .text("[Image: source: \($0)]") }
-        parts.append(.images(paths.count))
-        return TranscriptMessage(id: id, role: .user, date: date, parts: parts)
+        var kept: [Substring] = []
+        var items: [UploadList.Item] = []
+        for line in prompt.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if isUploadPath(trimmed) {
+                let item = UploadList.Item(kind: UploadedImages.hasImageExtension(trimmed) ? .image : .file, path: trimmed)
+                if !items.contains(item) { items.append(item) }
+            } else {
+                kept.append(line)
+            }
+        }
+        guard !items.isEmpty else { return user(id, date, prompt) }
+        let text = kept.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        let imageCount = items.filter { $0.kind == .image }.count
+        var parts: [TranscriptPart] = [.text(prompt)]
+        if imageCount > 0 { parts.append(.images(imageCount)) }
+        return TranscriptMessage(
+            id: id, role: .user, date: date, parts: parts,
+            uploads: UploadList(state: .found, text: text, imageCount: imageCount, items: items))
+    }
+
+    private static func isUploadPath(_ line: String) -> Bool {
+        guard HostPathSyntax.isAbsolute(line), HostPathSyntax.isWindowsDrivePath(line) || !line.contains(" ") else { return false }
+        let components = HostPathSyntax.components(line)
+        guard components.count >= 3 else { return false }
+        return UploadedImages.isUploadFolderName(components[components.count - 2])
     }
 
     private static func assistantText(_ id: String, _ stamp: String, _ text: String) -> TranscriptMessage {

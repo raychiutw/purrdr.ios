@@ -126,7 +126,8 @@ actor DemoAgentRequests {
     private static func bashPermission() -> HostServiceProtocol.AgentRequest {
         HostServiceProtocol.AgentRequest(
             agentRequestId: permissionRequestID, kind: .permission, paneId: "w2:p1", sessionId: sessionID, openedAt: 1_796_169_600,
-            permission: .init(toolName: "Bash", toolInputJson: #"{"command":"swift test --filter ForecastTests"}"#, options: []))
+            permission: .init(toolName: "Bash", toolInputJson: #"{"command":"swift test --filter ForecastTests"}"#, options: [],
+                preview: .init(state: .found, kind: .command, text: "swift test --filter ForecastTests")))
     }
 
     /// Codex 的 shell 指令核准:工具名稱是 Bash、內容有完整指令與工作資料夾、沒有 Claude 的選項(欄位形狀取自 purrdr.host 的範例)。
@@ -134,7 +135,9 @@ actor DemoAgentRequests {
         HostServiceProtocol.AgentRequest(
             agentRequestId: codexPermissionRequestID, kind: .permission, paneId: codexPaneID, sessionId: sessionID, openedAt: 1_796_169_600,
             permission: .init(
-                toolName: "Bash", toolInputJson: #"{"command":"/bin/zsh -lc 'swift test --filter NotesTests'","cwd":"/Users/demo/notes"}"#, options: []))
+                toolName: "Bash", toolInputJson: #"{"command":"/bin/zsh -lc 'swift test --filter NotesTests'","cwd":"/Users/demo/notes"}"#, options: [],
+                preview: .init(
+                    state: .found, kind: .command, text: "/bin/zsh -lc 'swift test --filter NotesTests'", workingDirectory: "/Users/demo/notes")))
     }
 
     private static let codexQuestion = HostServiceProtocol.QuestionContent(

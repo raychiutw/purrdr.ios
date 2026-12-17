@@ -2223,6 +2223,9 @@ public final class ConversationModel {
     private func refreshAnsweredCard() {
         // 沒有已回答卡片時不必整理對話列(每輪輪詢都會走到這裡)。
         agentRequests?.refreshAnswerEcho(forPane: paneID, entries: entries)
+        if let permission = approvalCard?.request.permission {
+            unknownInterpretations.note(permission, agent: agentKind, to: diagnosticEvents)
+        }
         guard answerFlow.lastAnswer != nil else { return }
         let rows = answeredCardRows
         let now = clock.now()
