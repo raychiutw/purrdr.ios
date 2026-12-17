@@ -83,11 +83,10 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private func screenMayHaveChanged(generation: Int) {
         guard statusBarReads.eventArrived() else { return }
         statusBarTask = Task { [weak self] in
-            repeat {
-                guard let self, self.generation == generation else { return }
+            while let self, self.generation == generation {
                 await self.refreshStatusBar()
-                guard self.generation == generation else { return }
-            } while self.statusBarReads.finished()
+                guard self.generation == generation, self.statusBarReads.finished() else { return }
+            }
         }
     }
 
