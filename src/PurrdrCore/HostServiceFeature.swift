@@ -106,6 +106,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     /// 主機檔案管理(spec #1131、#1134):瀏覽、下載、刪除、重新命名、移動、複製、編輯。與「主機取檔」(`fileFetch`)是兩種權限。
     /// 能力名稱**暫定,待 purrdr.host 協定確認**;只寫在 `capabilityName` 一處。
     case fileManagement
+    /// 委派工具結果的結構化資訊 `toolResult.delegation`(raychiutw/purrdr.host#343;`welcome.features` 的 `delegation_info`)。沒有時委派卡不判斷完成與否。
+    case delegationInfo
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -129,6 +131,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .codexPaneTitle: "codex_pane_title"
         case .pushPreview: "push_preview"
         case .pushShellDone: "push_shell_done"
+        case .delegationInfo: "delegation_info"
         default: nil
         }
     }

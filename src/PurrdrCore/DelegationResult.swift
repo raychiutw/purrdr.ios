@@ -34,30 +34,39 @@ public struct DelegationResult: Sendable, Equatable, Codable {
         self.report = report
     }
 
-    /// 主機的片段物件的 `delegation` 欄位換成結果;沒有欄位(舊版主機、不是委派工具)為 `nil`。
-    /// 認不得的 outcome 值當作 `unknown`。
+    /// 主機訊息裡的欄位名(wire 格式);編碼與解碼共用這一份。
+    enum CodingKeys: String, CodingKey {
+        case outcome
+        case agentID = "agentId"
+        case runID = "runId"
+        case resumedAgentID = "resumedAgentId"
+        case tokens, toolUses, durationMs, report
+    }
+
+    /// 認不得的 outcome 值(較新版主機)當作 `unknown`。
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        outcome = Outcome(rawValue: try container.decode(String.self, forKey: .outcome)) ?? .unknown
+        agentID = try container.decodeIfPresent(String.self, forKey: .agentID)
+        runID = try container.decodeIfPresent(String.self, forKey: .runID)
+        resumedAgentID = try container.decodeIfPresent(String.self, forKey: .resumedAgentID)
+        tokens = try container.decodeIfPresent(Int.self, forKey: .tokens)
+        toolUses = try container.decodeIfPresent(Int.self, forKey: .toolUses)
+        durationMs = try container.decodeIfPresent(Int.self, forKey: .durationMs)
+        report = try container.decodeIfPresent(String.self, forKey: .report)
+    }
+
+    /// 片段物件的 `delegation` 欄位換成結果;沒有欄位(舊版主機、不是委派工具)為 `nil`。
     public static func decode(from object: [String: Any]) -> DelegationResult? {
-        guard let fields = object["delegation"] as? [String: Any], let name = fields["outcome"] as? String else { return nil }
-        func number(_ key: String) -> Int? { (fields[key] as? NSNumber)?.intValue }
-        return DelegationResult(
-            outcome: Outcome(rawValue: name) ?? .unknown,
-            agentID: fields["agentId"] as? String, runID: fields["runId"] as? String,
-            resumedAgentID: fields["resumedAgentId"] as? String,
-            tokens: number("tokens"), toolUses: number("toolUses"), durationMs: number("durationMs"),
-            report: fields["report"] as? String
-        )
+        guard let fields = object["delegation"] as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: fields) else { return nil }
+        return try? JSONDecoder().decode(DelegationResult.self, from: data)
     }
 
     /// 主機格式的 `delegation` 物件(Demo 主機把結構化結果編成 `conversation.*` 的訊息用)。
     var wireObject: [String: Any] {
-        var object: [String: Any] = ["outcome": outcome.rawValue]
-        object["agentId"] = agentID
-        object["runId"] = runID
-        object["resumedAgentId"] = resumedAgentID
-        object["tokens"] = tokens
-        object["toolUses"] = toolUses
-        object["durationMs"] = durationMs
-        object["report"] = report
+        guard let data = try? JSONEncoder().encode(self),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return ["outcome": outcome.rawValue] }
         return object
     }
 }

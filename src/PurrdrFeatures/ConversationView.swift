@@ -1052,7 +1052,8 @@ extension View {
     fileprivate func conversationCardContexts(_ model: ConversationModel) -> some View {
         environment(\.delegationContext, DelegationContext(
             workflowModel: { [model] in model.workflowModel(for: $0) },
-            canOpen: { [model] in model.canOpen($0) }
+            canOpen: { [model] in model.canOpen($0) },
+            hostLacksDelegationInfo: { [model] in model.hostLacksDelegationInfo }
         ))
         .environment(\.toolOutputContext, ToolOutputContext(
             canRead: { [model] in model.canReadFullOutput() },

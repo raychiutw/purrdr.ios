@@ -188,6 +188,11 @@ public struct HerdrClient: Sendable {
         await connection.supportsIdempotentSend()
     }
 
+    /// 主機有沒有宣告某項能力(見 `HostConnection.hostAdvertises(_:)`)。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        await connection.hostAdvertises(feature)
+    }
+
     /// 我方期限 = herdr 的等待 + 20 秒(沒有等待是 20 秒)。
     package static func promptDeadline(wait: Duration?) -> Duration { (wait ?? .zero) + HostCommandDeadline.standard }
 

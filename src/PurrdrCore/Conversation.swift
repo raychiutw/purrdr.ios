@@ -542,9 +542,11 @@ public enum Conversation {
 
         /// 呼叫的工具結果：背景 agent 與 workflow 的啟動結果不算結束(R-W01);前景 agent 的結果就是結束。
         /// 只讀主機給的 `delegation`(purrdr.host#343),不比對結果文字;沒有(舊版主機)或 `unknown` 時
-        /// 不猜:依 `isError` 結束並原樣顯示結果文字。
+        /// 不猜:錯誤才算失敗,否則是 `unreported`(不判斷完成與否),原樣顯示結果文字。
         mutating func delegationResult(text: String, isError: Bool, date: Date?, delegation: DelegationResult?, at index: Int) {
             let fallbackReport = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let done = delegation?.outcome == .completed ? delegation : nil
+            let finished: DelegationStatus = isError ? .failed : (done == nil ? .unreported : .completed)
             switch items[index] {
             case .subagent(var card):
                 if !isError, delegation?.outcome == .asyncLaunched, let agentID = delegation?.agentID {
@@ -552,12 +554,13 @@ public enum Conversation {
                     card.isBackground = true
                     delegationsByTask[agentID] = index
                 } else {
-                    let done = delegation?.outcome == .completed ? delegation : nil
-                    card.status = isError ? .failed : .completed
-                    if let start = card.startedAt, let date {
-                        card.duration = max(0, date.timeIntervalSince(start))
-                    } else if let ms = done?.durationMs {
-                        card.duration = Double(ms) / 1000
+                    card.status = finished
+                    if finished != .unreported {
+                        if let start = card.startedAt, let date {
+                            card.duration = max(0, date.timeIntervalSince(start))
+                        } else if let ms = done?.durationMs {
+                            card.duration = Double(ms) / 1000
+                        }
                     }
                     card.tokens = done?.tokens
                     card.toolCalls = done?.toolUses
@@ -573,9 +576,8 @@ public enum Conversation {
                     card.runID = runID
                     delegationsByTask[runID] = index
                 } else {
-                    let done = delegation?.outcome == .completed ? delegation : nil
-                    card.status = isError ? .failed : .completed
-                    if let start = card.startedAt, let date { card.duration = max(0, date.timeIntervalSince(start)) }
+                    card.status = finished
+                    if finished != .unreported, let start = card.startedAt, let date { card.duration = max(0, date.timeIntervalSince(start)) }
                     card.result = done?.report ?? fallbackReport
                 }
                 items[index] = .workflow(card)

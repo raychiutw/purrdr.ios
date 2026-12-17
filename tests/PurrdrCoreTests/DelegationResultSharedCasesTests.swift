@@ -44,53 +44,89 @@ struct DelegationResultSharedCasesTests {
         return object
     }
 
-    @Test("主機的 delegation 原樣進到委派卡與續跑,不看結果文字", arguments: cases)
+    /// 案例的呼叫種類:委派卡(subagent／workflow)或一般工具呼叫(SendMessage、Bash、Read…)。
+    enum CallKind: Equatable {
+        case subagentCard, workflowCard, tool(String)
+    }
+
+    private static func callKind(of message: [String: Any]) throws -> CallKind {
+        let call = try #require((message["parts"] as? [[String: Any]])?.first { $0["type"] as? String != "toolResult" }, "案例沒有呼叫片段")
+        switch call["type"] as? String {
+        case "delegation": return call["kind"] as? String == "workflow" ? .workflowCard : .subagentCard
+        case "toolCall": return .tool(try #require(call["name"] as? String))
+        default: throw ExpectationFailed("案例的呼叫片段種類不認得:\(call["type"] ?? "nil")")
+        }
+    }
+
+    struct ExpectationFailed: Error, CustomStringConvertible {
+        var description: String
+        init(_ description: String) { self.description = description }
+    }
+
+    @Test("每個案例都有明確預期:主機的 delegation 原樣進到卡片或工具步驟,不看結果文字", arguments: cases)
     func structuredFieldsDriveTheCard(_ item: SharedCase) throws {
         let objects = try item.messages.map(Self.scrubbed)
         let decoded = try objects.map { object in
             try #require(JournalMessageDecoder.decode(String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)))
         }
-        let result = try #require(decoded.last?.parts.compactMap { part -> (String?, DelegationResult?)? in
-            if case .toolResult(let id, _, _, _, _, let delegation) = part { return (id, delegation) }
-            return nil
-        }.first)
-        let fields = (objects.last?["parts"] as? [[String: Any]])?.first { $0["type"] as? String == "toolResult" }?["delegation"] as? [String: Any]
-        // 沒帶 delegation 的案例(非委派工具):app 端也沒有。
-        #expect((result.1 == nil) == (fields == nil))
-        guard let fields, let delegation = result.1 else { return }
-        #expect(delegation.outcome.rawValue == fields["outcome"] as? String)
-        #expect(delegation.agentID == fields["agentId"] as? String)
-        #expect(delegation.runID == fields["runId"] as? String)
-        #expect(delegation.resumedAgentID == fields["resumedAgentId"] as? String)
-        #expect(delegation.report == fields["report"] as? String)
-        #expect(delegation.tokens == (fields["tokens"] as? NSNumber)?.intValue)
-        #expect(delegation.toolUses == (fields["toolUses"] as? NSNumber)?.intValue)
-        #expect(delegation.durationMs == (fields["durationMs"] as? NSNumber)?.intValue)
-
-        // 進到對話項目:完成的卡片顯示主機給的報告與用量(結果文字是無關字串,所以不可能是從文字來的)。
+        let kind = try Self.callKind(of: try #require(objects.first))
+        let resultPart = try #require((objects.last?["parts"] as? [[String: Any]])?.first { $0["type"] as? String == "toolResult" })
+        let fields = resultPart["delegation"] as? [String: Any]
         let items = Conversation.items(from: decoded)
-        let subagent = items.compactMap { item -> SubagentCard? in
-            if case .subagent(let card) = item { return card }
-            return nil
-        }.first
-        if let subagent, delegation.outcome == .completed {
-            #expect(subagent.status == .completed || subagent.status == .failed)
-            #expect(subagent.result == delegation.report)
-            #expect(subagent.tokens == delegation.tokens)
-            #expect(subagent.toolCalls == delegation.toolUses)
-            #expect(subagent.agentID == delegation.agentID)
+
+        guard let fields else {
+            // 非委派工具:沒有 delegation,結果留在一般工具步驟,不長出委派卡。
+            guard case .tool = kind, case .toolRun(let run) = try #require(items.first), case .call(let call) = try #require(run.steps.first).kind else {
+                Issue.record("沒有 delegation 的案例應是一般工具步驟:\(item.name)"); return
+            }
+            #expect(items.count == 1)
+            #expect(call.result == "(結果文字不該被解析)")
+            return
         }
-        if let subagent, delegation.outcome == .asyncLaunched {
-            #expect(subagent.status == .running && subagent.isBackground)
-            #expect(subagent.agentID == delegation.agentID)
-        }
-        let workflow = items.compactMap { item -> WorkflowCard? in
-            if case .workflow(let card) = item { return card }
-            return nil
-        }.first
-        if let workflow, delegation.outcome == .workflowLaunched {
-            #expect(workflow.status == .running)
-            #expect(workflow.runID == delegation.runID)
+
+        let outcome = try #require(fields["outcome"] as? String)
+        let report = fields["report"] as? String
+        let tokens = (fields["tokens"] as? NSNumber)?.intValue
+        let toolUses = (fields["toolUses"] as? NSNumber)?.intValue
+        let first = try #require(items.first)
+        switch (kind, outcome) {
+        case (.subagentCard, "async_launched"):
+            guard case .subagent(let card) = first else { throw ExpectationFailed("應是 subagent 卡:\(item.name)") }
+            #expect(card.status == .running && card.isBackground)
+            #expect(card.agentID == fields["agentId"] as? String)
+        case (.workflowCard, "workflow_launched"):
+            guard case .workflow(let card) = first else { throw ExpectationFailed("應是 workflow 卡:\(item.name)") }
+            #expect(card.status == .running)
+            #expect(card.runID == fields["runId"] as? String)
+        case (.subagentCard, "completed"):
+            guard case .subagent(let card) = first else { throw ExpectationFailed("應是 subagent 卡:\(item.name)") }
+            #expect(card.status == (resultPart["isError"] as? Bool == true ? .failed : .completed))
+            #expect(card.result == report)
+            #expect(card.tokens == tokens)
+            #expect(card.toolCalls == toolUses)
+            #expect(card.agentID == fields["agentId"] as? String)
+        case (.workflowCard, "completed"):
+            guard case .workflow(let card) = first else { throw ExpectationFailed("應是 workflow 卡:\(item.name)") }
+            #expect(card.status == .completed)
+            #expect(card.result == report)
+        case (.subagentCard, "unknown"):
+            guard case .subagent(let card) = first else { throw ExpectationFailed("應是 subagent 卡:\(item.name)") }
+            #expect(card.status == .unreported)
+            #expect(card.agentID == nil)
+            #expect(card.result == "(結果文字不該被解析)".trimmingCharacters(in: .whitespacesAndNewlines))
+        case (.workflowCard, "unknown"):
+            guard case .workflow(let card) = first else { throw ExpectationFailed("應是 workflow 卡:\(item.name)") }
+            #expect(card.status == .unreported)
+            #expect(card.runID == nil)
+        case (.tool("SendMessage"), "resumed"), (.tool("SendMessage"), "unknown"):
+            // 續跑只在有對應卡片時才影響卡片(DelegationCardTests);這裡守解碼:結構化欄位原樣在片段上。
+            guard case .toolResult(_, _, _, _, _, let delegation?) = try #require(decoded.last?.parts.first(where: { if case .toolResult = $0 { true } else { false } })) else {
+                throw ExpectationFailed("SendMessage 的結果沒有 delegation:\(item.name)")
+            }
+            #expect(delegation.outcome.rawValue == outcome)
+            #expect(delegation.resumedAgentID == fields["resumedAgentId"] as? String)
+        default:
+            throw ExpectationFailed("案例沒有對應的預期(新增案例時要補):\(item.name) 呼叫 \(kind) outcome \(outcome)")
         }
     }
 
@@ -104,7 +140,7 @@ struct DelegationResultSharedCasesTests {
         #expect(UnknownInterpretation.kinds(in: [decoded]) == [.delegationResult])
     }
 
-    @Test("舊版主機沒有 delegation:不解析結果文字,卡片依 isError 結束並原文顯示,不誤判成背景啟動")
+    @Test("舊版主機沒有 delegation:不解析結果文字,背景啟動的結果不顯示成已完成,原文照留,也不誤判成背景啟動")
     func noDelegationMeansNoParsing() throws {
         let call: [String: Any] = ["type": "delegation", "kind": "subagent", "callId": "c1", "title": "d", "isBackground": false]
         let result: [String: Any] = ["type": "toolResult", "callId": "c1", "isError": false,
@@ -112,8 +148,19 @@ struct DelegationResultSharedCasesTests {
         let object: [String: Any] = ["id": "m1", "role": "assistant", "isSidechain": false, "parts": [call, result]]
         let decoded = try #require(JournalMessageDecoder.decode(String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)))
         guard case .subagent(let card)? = Conversation.items(from: [decoded]).first else { Issue.record("沒有委派卡"); return }
-        #expect(card.status == .completed)
+        #expect(card.status == .unreported)
+        #expect(card.status != .completed)
         #expect(card.agentID == nil)
         #expect(card.result?.contains("Async agent launched") == true)
+    }
+
+    @Test("舊版主機的錯誤結果仍是失敗(isError 是事實,不是從文字猜的)")
+    func errorWithoutDelegationFails() throws {
+        let call: [String: Any] = ["type": "delegation", "kind": "workflow", "callId": "c1", "title": "w", "isBackground": true]
+        let result: [String: Any] = ["type": "toolResult", "callId": "c1", "isError": true, "text": "boom"]
+        let object: [String: Any] = ["id": "m1", "role": "assistant", "isSidechain": false, "parts": [call, result]]
+        let decoded = try #require(JournalMessageDecoder.decode(String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)))
+        guard case .workflow(let card)? = Conversation.items(from: [decoded]).first else { Issue.record("沒有 workflow 卡"); return }
+        #expect(card.status == .failed)
     }
 }
