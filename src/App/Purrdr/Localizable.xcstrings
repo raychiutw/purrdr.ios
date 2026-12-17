@@ -34,6 +34,39 @@
         }
       }
     },
+    "%lld waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件等待中"
+          }
+        }
+      }
+    },
+    "Opens it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開它。"
+          }
+        }
+      }
+    },
+    "Something Needs You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有事等你"
+          }
+        }
+      }
+    },
     "Relay Usage" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -729,6 +729,23 @@ struct DemoHostServiceTransportTests {
         #expect(prompted["type"] as? String == "agent.prompt.result")
         #expect(pushed == nil)
     }
+
+    @Test("核准請求晚到的情境:宣告新裝置核准;第一次訂閱沒有請求,重新訂閱後才推一筆")
+    func lateApprovalArrivesAfterResubscribing() async throws {
+        let connection = makeConnection(host: DemoHost(scenario: .deviceApprovalLater(after: .zero), sleep: { _ in }))
+        #expect(await connection.hostAdvertises(.deviceApproval) == true)
+
+        var first = try await connection.subscribeToDeviceApprovals().makeAsyncIterator()
+        #expect(try await first.next() == .snapshot([]))
+
+        var second = try await connection.subscribeToDeviceApprovals().makeAsyncIterator()
+        #expect(try await second.next() == .snapshot([]))
+        guard case .opened(let request) = try await second.next() else {
+            Issue.record("重新訂閱後沒有推送請求")
+            return
+        }
+        #expect(request.deviceName == "示範 iPad")
+    }
 }
 
 /// Demo 的 Claude slash 清單經主機服務的 `slash.list`(#783,不再在 Demo 通道上跑 SSH 的探索腳本)。

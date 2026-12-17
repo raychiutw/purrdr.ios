@@ -93,6 +93,7 @@ public struct TopNavigationView: View {
             .environment(\.openAllUsage, openAllUsageAction)
             .environment(\.openAgentSettings, openAgentSettingsAction)
             .environment(\.revealInFiles, revealInFilesContext)
+            .environment(\.interruptionCenter, navigation.interruptions)
             // 對話頂部的跨聊天「需要你」橫幅(#530):點了把目前的聊天換成那個聊天。
             .registersAsMainWindow()
             // `openWindow` 是環境值、只能在 View 裡取得:進畫面時交給 `RootActions`,之後閉包不必隨 body 重建。
@@ -103,7 +104,8 @@ public struct TopNavigationView: View {
             .modifier(WindowCommandsModifier(navigation: navigation, hosts: hosts))
             .tailscaleCheckPrompt(hosts.tailscaleCheck)
             // 新裝置要加入這台電腦時,請這支已核准的裝置確認(#904)。
-            .deviceApprovalPrompts(hosts.deviceApprovalSources, reopen: navigation.deviceApprovalReopen)
+            .deviceApprovalInterruptions(hosts.deviceApprovalSources, reopen: navigation.deviceApprovalReopen, center: navigation.interruptions)
+            .interruptionOutlet(navigation.interruptions)
             // 歡迎頁是 sheet(付費牆在設定 tab,ADR-0030);同一時間只開一個(`navigation.sheet`)。
             .sheet(item: $navigation.sheet) { sheet in
                 Group {

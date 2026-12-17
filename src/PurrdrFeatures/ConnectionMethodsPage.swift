@@ -250,6 +250,7 @@ struct ConnectionMethodsPage: View {
                     }
                 }
             }
+            .interruptionTask()
         }
     }
 }
@@ -267,6 +268,7 @@ extension ConnectionMethodsPage {
                     }, addition: addition, onCancel: { resumedAddition = nil })
             }
         }
+        .interruptionTask()
     }
 
     fileprivate func additionSaved(_ saved: HostConfiguration) {
