@@ -255,16 +255,17 @@ struct ConversationSuggestionTests {
 
     // MARK: - 舊主機與看不懂(ADR-0037)
 
-    @Test("主機服務沒宣告 pane_screen_state:不顯示建議、不退回讀畫面,標記需要更新主機服務")
+    @Test("主機明確沒宣告 pane_screen_state:不問、不顯示建議、不退回讀畫面")
     func oldHostShowsNothingAndDoesNotReadScreen() async throws {
         let setup = try ConversationAnswerTests.setup()
-        await setup.host.screenStateStub.set(.updateRequired)
+        await setup.host.screenStateStub.set(.claude(suggestion: Self.text))
+        await setup.host.screenStateStub.set(advertised: false)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "done"))
 
         await setup.model.poll()
 
         #expect(setup.model.suggestion == nil)
-        #expect(setup.model.screenStateNeedsHostUpdate)
+        #expect(await Self.suggestionReads(setup) == 0)
         #expect(await ConversationAnswerTests.paneReads(setup) == 0)
     }
 

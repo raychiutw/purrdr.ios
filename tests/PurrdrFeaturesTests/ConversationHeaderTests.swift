@@ -544,14 +544,14 @@ struct ConversationHeaderTests {
         await setup.host.screenStateStub.set(ReportedScreenState(agent: "claude", livePreview: .unknown))
         await setup.model.poll()
         #expect(setup.model.livePreview == nil)
-        #expect(!setup.model.screenStateNeedsHostUpdate)
 
         setup.clock.advance(by: 6)
         await Self.expectWorkingPoll(setup, screen: Self.writingScreen)
-        await setup.host.screenStateStub.set(.updateRequired)
+        await setup.host.screenStateStub.set(advertised: false)
+        let readsBefore = await setup.host.screenStateStub.reads.count
         await setup.model.poll()
         #expect(setup.model.livePreview == nil)
-        #expect(setup.model.screenStateNeedsHostUpdate)
+        #expect(await setup.host.screenStateStub.reads.count == readsBefore)
     }
 
     @Test("經過時間：12s、11m 43s、1h 5m")

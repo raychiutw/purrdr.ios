@@ -38,8 +38,41 @@ package final class PaneScreenRound {
     /// 主機服務太舊讀不了畫面時的說明;讀得到、或是其他原因失敗時為 `nil`。
     package private(set) var updateRequiredMessage: String?
 
-    package init(read: @escaping @MainActor (PaneReadFormat) async throws -> String) {
+    /// 向主機問畫面判讀(`pane.screen_state`);不問(主機沒宣告能力)或失敗回 `nil`。
+    package var readState: @MainActor ([ScreenStateItem]) async -> ReportedScreenState?
+    /// 這一輪宣告要的項目(依序、不重複)。
+    private var declared: [ScreenStateItem] = []
+    /// 這一輪送出去的項目;`nil` = 這一輪還沒送過 `pane.screen_state`。
+    private var requestedItems: [ScreenStateItem]?
+    private var state: ReportedScreenState?
+    /// 這一輪已送出的 `pane.screen_state` 數(給測試與診斷;結構上最多 1)。
+    package private(set) var stateReadCount = 0
+
+    package init(
+        read: @escaping @MainActor (PaneReadFormat) async throws -> String,
+        readState: @escaping @MainActor ([ScreenStateItem]) async -> ReportedScreenState? = { _ in nil }
+    ) {
         readPane = read
+        self.readState = readState
+    }
+
+    /// 宣告這一輪會要哪些畫面判讀項目(`begin()` 之後、第一次 `screenState(for:)` 之前)。
+    /// 一輪最多一次 `pane.screen_state`,把宣告的項目合成一次請求:結構上保證,呼叫點不必條件互斥。
+    package func declare(_ items: [ScreenStateItem]) {
+        for item in items where !declared.contains(item) { declared.append(item) }
+    }
+
+    /// 這一輪主機判讀的某一項:第一次要時送出合併後的請求(宣告的項目加這一項),之後共用結果;
+    /// 這一輪已送過、卻沒包含這一項(沒宣告)時是 `nil`,留到下一輪。
+    package func screenState(for item: ScreenStateItem) async -> ReportedScreenState? {
+        if requestedItems == nil {
+            let items = declared.contains(item) ? declared : declared + [item]
+            requestedItems = items
+            stateReadCount += 1
+            state = await readState(items)
+        }
+        guard requestedItems?.contains(item) == true else { return nil }
+        return state
     }
 
     /// 這一輪已經有畫面可共用。
@@ -50,6 +83,10 @@ package final class PaneScreenRound {
         plain = nil
         paneIsGone = false
         readCount = 0
+        declared = []
+        requestedItems = nil
+        state = nil
+        stateReadCount = 0
     }
 
     /// 這個需求要的畫面(純文字);讀不到是 `nil`。暫時讀不到不快取(下一個需求再試),pane 不存在則這一輪不再讀。

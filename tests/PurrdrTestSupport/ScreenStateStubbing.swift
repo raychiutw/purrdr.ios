@@ -9,8 +9,6 @@ import PurrdrCore
 public actor ScreenStateStub {
     public enum Reply: Sendable {
         case state(ReportedScreenState)
-        /// 主機沒宣告 `pane_screen_state`。
-        case updateRequired
         case failure
     }
 
@@ -24,10 +22,14 @@ public actor ScreenStateStub {
     /// 被問過的請求(依序)。
     public private(set) var reads: [Read] = []
     private var reply: Reply?
+    /// 主機有沒有宣告 `pane_screen_state`(`hostAdvertises` 的三態;`nil` = 不知道)。
+    public private(set) var advertised: Bool?
 
     public init() {}
 
     public func set(_ reply: Reply) { self.reply = reply }
+
+    public func set(advertised: Bool?) { self.advertised = advertised }
 
     public func set(_ state: ReportedScreenState) { reply = .state(state) }
 
@@ -41,7 +43,6 @@ public actor ScreenStateStub {
                 agent: state.agent,
                 livePreview: want.contains(.livePreview) ? state.livePreview ?? ReportedScreenReading.absent : nil,
                 suggestion: want.contains(.suggestion) ? state.suggestion ?? ReportedScreenReading.absent : nil)
-        case .updateRequired: throw HostServiceError.hostServiceUpdateRequired(.paneScreenState, installedVersion: "0.24.0")
         case .failure: throw ReadFailure()
         }
     }

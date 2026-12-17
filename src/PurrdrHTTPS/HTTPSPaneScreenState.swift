@@ -5,10 +5,6 @@ import PurrdrCore
 /// SSH 主機經橋接與 HTTPS、中繼共用。判讀與去重都在主機,app 只讀結構化欄位。
 extension HTTPSHostConnection {
     public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
-        let welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }
-        guard HostServiceFeature.paneScreenState.isAdvertised(in: welcome.features) else {
-            throw HostServiceError.hostServiceUpdateRequired(.paneScreenState, installedVersion: welcome.hostServiceVersion)
-        }
         let items: [HostServiceProtocol.ScreenStateItem] = want.map {
             switch $0 {
             case .livePreview: .livePreview

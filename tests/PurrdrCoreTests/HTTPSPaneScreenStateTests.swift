@@ -34,19 +34,6 @@ struct HTTPSPaneScreenStateTests {
         #expect(sent.first?["want"] as? [String] == ["live_preview", "suggestion"])
     }
 
-    @Test("沒宣告 pane_screen_state:丟需要更新主機服務,不送任何訊息、不退回讀畫面")
-    func withoutCapabilityDoesNotFallBack() async throws {
-        let service = try await Self.start(features: ["agent_controls"], reply: "{}")
-        defer { Task { await service.stop() } }
-
-        await #expect(throws: HostServiceError.self) {
-            _ = try await Self.connection(service).paneScreenState(paneID: "w1:p1", want: [.livePreview])
-        }
-
-        #expect(service.messages(ofType: "pane.screen_state").isEmpty)
-        #expect(service.messages(ofType: "pane.read").isEmpty)
-    }
-
     @Test("unknown、不認得的 state、text 卻沒有文字:都當 unknown;unsupported 照實")
     func unknownStates() async throws {
         let reply = #"{"type":"pane.screen_state.result","live_preview":{"state":"future-state"},"suggestion":{"state":"text"}}"#

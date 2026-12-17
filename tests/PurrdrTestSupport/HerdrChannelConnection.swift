@@ -106,6 +106,11 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
         return try await host.agentControlsStub.respond(paneID: paneID)
     }
 
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        guard feature == .paneScreenState, let host = channel as? any ScreenStateStubbing else { return nil }
+        return await host.screenStateStub.advertised
+    }
+
     public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
         guard let host = channel as? any ScreenStateStubbing else { throw HostServiceError.unsupported("pane.screen_state") }
         return try await host.screenStateStub.respond(paneID: paneID, want: want)
