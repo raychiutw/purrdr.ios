@@ -2526,16 +2526,13 @@ public final class ConversationModel {
     /// 子頁上的層級滑桿(讀到 `/effort` 面板後才有)。
     public var effortSlider: SlashPanelSlider? { controlSwitcher.effortSlider }
 
-    /// effort 子頁列出的層級:主機依模型給的選項(`agent.controls` 的 `effort_options`);主機沒給時才用面板滑桿上有的。
-    public var effortChoices: [String] {
-        let hostOptions = controls.effortOptions
-        return hostOptions.isEmpty ? (effortSlider?.levels ?? []) : hostOptions
-    }
+    /// effort 子頁列出的層級:只有主機依模型給的選項(`agent.controls` 的 `effort_options`),**不退回面板滑桿**;主機沒給就沒有選項。
+    public var effortChoices: [String] { controls.effortOptions }
 
-    /// 目前在滑桿上選到的層級(面板的滑桿位置,切換進行中以它為準)。
+    /// 目前選到的層級:切換進行中以面板滑桿的位置為準(切換程序,#1407),否則是主機回報的目前 effort。
     public var currentEffortChoice: String? {
-        guard let slider = effortSlider, let index = slider.current, slider.levels.indices.contains(index) else { return nil }
-        return slider.levels[index].lowercased()
+        if let slider = effortSlider, let index = slider.current, slider.levels.indices.contains(index) { return slider.levels[index].lowercased() }
+        return controls.effortLevel?.lowercased()
     }
 
     /// 點一個層級(以名稱):對到面板滑桿的同名層級再移動;滑桿上沒有這個層級(面板與主機的選項不一致)就不動。

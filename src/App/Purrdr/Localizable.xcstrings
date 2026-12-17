@@ -25421,6 +25421,17 @@
           }
         }
       }
+    },
+    "The host didn’t report effort levels for this model." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有回報這個模型可選的投入程度。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

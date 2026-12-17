@@ -1,31 +1,51 @@
 import Foundation
 import PurrdrCore
 
-/// 假主機的 `agent.controls` 回應(#1406):model 測試只用它送結構化欄位,不出現任何 Agent 原文。
-/// 掛在假主機通道(`RoutingHost`)上,經測試的 herdr 連線(`HerdrChannelConnection`)當作 `HostConnection.agentControls` 回出去;
-/// 直接用 `FakeHostConnection` 的測試改用它的 `stub(.agentControls, …)`。
-public protocol AgentControlsProviding: Sendable {
-    func agentControls(paneID: String) async throws -> ReportedAgentControls
-}
+/// 假主機的 `agent.controls` 回應(#1406):**測試替身只有這一套規則**——回覆型別(`AgentControlsReply`)與讀取紀錄(`reads`)
+/// 兩個假主機共用,model 測試只用它送結構化欄位,不出現任何 Agent 原文。
+///
+/// - `FakeHostConnection`(型別化操作的假連線)持有一個,另可用 `stub(.agentControls, …)` 依序消耗單次回應。
+/// - `RoutingHost`(假主機通道)持有一個,經 `HerdrChannelConnection` 當作 `HostConnection.agentControls` 回出去。
+///   聊天 model 的既有測試(`ConversationAnswerTests` 等)用 `HerdrClient(channel: RoutingHost)`:它同時要回放錄製的 herdr 回應
+///   與在本機跑對話紀錄腳本,這些只有 `RoutingHost` 提供,所以控制狀態也掛在它上面、轉進同一個設定,不另做一套。
+public actor AgentControlsStub {
+    /// 一個 pane 的控制狀態回應設定。
+    public enum Reply: Sendable {
+        case controls(ReportedAgentControls)
+        /// 主機沒宣告 `agent_controls`。
+        case updateRequired
+        case failure
+    }
 
-/// 一個 pane 的控制狀態回應設定。
-public enum AgentControlsReply: Sendable {
-    case controls(ReportedAgentControls)
-    /// 主機沒宣告 `agent_controls`。
-    case updateRequired
-    case failure
-}
+    public struct ReadFailure: Error {}
 
-public struct AgentControlsReadFailure: Error {}
+    /// 被問過的 pane id(依序)。
+    public private(set) var reads: [String] = []
+    private var reply: Reply?
 
-extension AgentControlsReply {
-    func resolve() throws -> ReportedAgentControls {
-        switch self {
+    public init() {}
+
+    public func set(_ reply: Reply) { self.reply = reply }
+
+    public func set(_ controls: ReportedAgentControls) { reply = .controls(controls) }
+
+    /// 還沒設定回應時丟 `unsupported`(同沒有 stub 的其他操作)。
+    public func respond(paneID: String) throws -> ReportedAgentControls {
+        reads.append(paneID)
+        guard let reply else { throw HostServiceError.unsupported("agent.controls") }
+        switch reply {
         case .controls(let controls): return controls
         case .updateRequired: throw HostServiceError.hostServiceUpdateRequired(.agentControls, installedVersion: "0.24.0")
-        case .failure: throw AgentControlsReadFailure()
+        case .failure: throw ReadFailure()
         }
     }
+
+    var isConfigured: Bool { reply != nil }
+}
+
+/// 有 `AgentControlsStub` 的假主機(給 `HerdrChannelConnection` 取用)。
+public protocol AgentControlsStubbing: Sendable {
+    var agentControlsStub: AgentControlsStub { get }
 }
 
 extension ReportedAgentControls {

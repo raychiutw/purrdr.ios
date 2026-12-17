@@ -262,9 +262,26 @@ public actor FakeHostConnection: HostConnection {
         throw FakeHostConnectionError.unexpectedRequest(call)
     }
 
+    /// 共用的 `agent.controls` 設定(與 `RoutingHost` 同一套):沒有單次 stub 時用它回。
+    public nonisolated let agentControlsStub = AgentControlsStub()
+
+    public func setAgentControls(_ reply: AgentControlsStub.Reply) async { await agentControlsStub.set(reply) }
+
+    public func setAgentControls(_ controls: ReportedAgentControls) async { await agentControlsStub.set(controls) }
+
+    /// 被問過 `agent.controls` 的 pane id(依序;單次 stub 與共用設定都記)。
+    public var agentControlsReads: [String] { get async { await agentControlsStub.reads } }
+
     public func agentControls(paneID: String) async throws -> ReportedAgentControls {
         let call = "agentControls \(paneID)"
-        if let controls = try await takeStub(.agentControls, as: ReportedAgentControls.self, call: call, params: ["pane_id": paneID]) { return controls }
+        if let controls = try await takeStub(.agentControls, as: ReportedAgentControls.self, call: call, params: ["pane_id": paneID]) {
+            _ = try? await agentControlsStub.respond(paneID: paneID)
+            return controls
+        }
+        if await agentControlsStub.isConfigured {
+            typedCalls.append(call)
+            return try await agentControlsStub.respond(paneID: paneID)
+        }
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)
     }

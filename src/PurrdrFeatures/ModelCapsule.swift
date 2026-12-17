@@ -204,7 +204,7 @@ private struct EffortPage: View {
 
     var body: some View {
         List {
-            if model.effortSlider != nil {
+            if !model.effortChoices.isEmpty {
                 Section {
                     Picker(String(localized: "Effort"), selection: selection) {
                         ForEach(model.effortChoices, id: \.self) { level in
@@ -219,7 +219,7 @@ private struct EffortPage: View {
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
-                    .disabled(model.isOperatingPanel)
+                    .disabled(model.isOperatingPanel || model.effortSlider == nil)
                     .accessibilityIdentifier("effort.picker")
                 }
                 if model.showsUltracode {
@@ -238,6 +238,12 @@ private struct EffortPage: View {
                     } footer: {
                         explanation
                     }
+                }
+            } else if !model.controlsNeedHostUpdate, model.reportedControls != nil {
+                Section {
+                    Text("The host didn’t report effort levels for this model.")
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("effort.noOptions")
                 }
             } else if model.modelPanelUnreadable {
                 Section {

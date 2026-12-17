@@ -27,7 +27,7 @@ struct ConversationPermissionModeTests {
 
     /// 開好聊天,並讀一次主機回報的控制狀態(`reported` 預設是一般模式、三種可切換)。
     static func opened(
-        reported: ReportedAgentControls = .claude(), reply: AgentControlsReply? = nil,
+        reported: ReportedAgentControls = .claude(), reply: AgentControlsStub.Reply? = nil,
         links: ConversationModel.HostLinks = .init()
     ) async throws -> (setup: ConversationAnswerTests.Setup, reader: RoutingHost) {
         let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, links: links)
@@ -291,6 +291,17 @@ struct ConversationPermissionModeTests {
         await setup.model.refreshControls()
         #expect(setup.model.controls.effortOptions == ["low", "medium", "high", "xhigh", "max"])
         #expect(setup.model.controls.effortOptionsAreDefault)
+    }
+
+    @Test("主機沒給 effort 選項:沒有選項,不退回面板滑桿的層級")
+    func noHostEffortOptionsMeansNoChoices() async throws {
+        let none = ReportedAgentControls(
+            model: .value("claude-opus-5-5"), effort: .value("medium"), permissionMode: .value("normal"),
+            permissionModeOptions: ["normal"], effortOptions: [])
+        let (setup, _) = try await Self.opened(reported: none)
+
+        #expect(setup.model.effortChoices.isEmpty)
+        #expect(setup.model.currentEffortChoice == "medium", "目前值取自主機回報")
     }
 
     // MARK: - 可選項與切不到

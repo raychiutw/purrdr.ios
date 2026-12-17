@@ -35,6 +35,19 @@ struct FakeHostConnectionTypedStubTests {
         #expect(await connection.requests.first?.contains(#""method":"agent.controls""#) == true)
     }
 
+    @Test("agent.controls 與聊天測試的假主機通道共用同一套設定與讀取紀錄")
+    func agentControlsSharedStub() async throws {
+        let connection = FakeHostConnection()
+        await connection.setAgentControls(.claude(mode: "auto"))
+
+        #expect(try await connection.agentControls(paneID: "w1:p1").permissionMode.knownValue == "auto")
+        #expect(try await connection.agentControls(paneID: "w1:p2").permissionMode.knownValue == "auto")
+        #expect(await connection.agentControlsReads == ["w1:p1", "w1:p2"])
+
+        await connection.setAgentControls(.updateRequired)
+        await #expect(throws: HostServiceError.self) { try await connection.agentControls(paneID: "w1:p1") }
+    }
+
     @Test("沒用到的 stub 列在 unmetExpectations")
     func unmetStubsAreListed() async {
         let connection = FakeHostConnection()
