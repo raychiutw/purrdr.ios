@@ -521,6 +521,49 @@ public actor DemoHost: HostChannel {
         return DemoSnapshot.response(to: requestLine, state: &state)
     }
 
+    /// `agent.controls`:Demo 直接給結構化的控制狀態(模型、effort、權限模式與可選項),不經任何畫面文字(ADR-0037)。
+    /// 權限模式跟著 Demo 自己記的目前值(Shift+Tab 輪替後會變);Codex 沒有權限模式,沒有對話紀錄時模型與 effort 是 unknown。
+    func agentControlsResult(requestID: String, paneID: String) -> HostServiceProtocol.AgentControlsResult {
+        if paneID == DemoAntigravity.paneID, scenario == .antigravity {
+            let mode = answers.permissionModes[paneID] ?? DemoAntigravity.initialMode
+            return Self.controls(
+                requestID, agent: "agy", model: .known("Gemini 4 Neon", display: "Gemini 4 Neon", source: "status_line"),
+                effort: .known("medium", source: "status_line"), mode: .known(mode.rawValue, source: "status_line"),
+                modeOptions: ["normal", "acceptEdits", "plan", "auto"])
+        }
+        if paneID == "w3:p1" || paneID == "term_demo03" {
+            return Self.controls(requestID, agent: "codex", model: .unknown, effort: .unknown, mode: .unsupported, modeOptions: [], effortOptions: [])
+        }
+        let mode = answers.permissionModes[paneID] ?? .normal
+        return Self.controls(
+            requestID, agent: "claude", model: .known("claude-opus-5-5", source: "transcript"), effort: .known("medium", source: "transcript"),
+            mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"])
+    }
+
+    /// Demo 的一項控制值(`agent.controls.result` 的 wire 形狀)。
+    private enum DemoControl {
+        case known(String, display: String? = nil, source: String)
+        case unknown
+        case unsupported
+
+        var wire: HostServiceProtocol.AgentControlValue {
+            switch self {
+            case .known(let value, let display, let source): .init(state: "known", value: value, display: display, source: source)
+            case .unknown: .init(state: "unknown")
+            case .unsupported: .init(state: "unsupported")
+            }
+        }
+    }
+
+    private static func controls(
+        _ requestID: String, agent: String, model: DemoControl, effort: DemoControl, mode: DemoControl, modeOptions: [String],
+        effortOptions: [String] = ["low", "medium", "high", "xhigh", "max"]
+    ) -> HostServiceProtocol.AgentControlsResult {
+        .init(
+            requestId: requestID, agent: agent, model: model.wire, effort: effort.wire, permissionMode: mode.wire,
+            permissionModeOptions: modeOptions, effortOptions: effortOptions, effortOptionsSource: effortOptions.isEmpty ? nil : "default")
+    }
+
     /// `pane.read`(各 pane 畫面上的提示)、`pane.send_keys` 與 `pane.send_text`(回答提示)。其他請求回 `nil`。
     private func paneResponse(to requestLine: Data) -> (line: Data, keepsOpen: Bool)? {
         let request = (try? JSONSerialization.jsonObject(with: requestLine)) as? [String: Any]

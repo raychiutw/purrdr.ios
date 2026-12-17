@@ -20,8 +20,10 @@ struct ConversationModelCatalogTests {
 
     static func panelOpen(provider: (any ModelCatalogProviding)?) async throws -> ConversationAnswerTests.Setup {
         let setup = try ConversationAnswerTests.setup(sleeper: RecordingSleeper { $0 == .milliseconds(300) }, modelCatalog: provider)
+        await setup.host.setAgentControls(.claude(model: "claude-opus-5-5"))
         await setup.host.bridge.expect(ConversationModelChoiceTests.bridge, reply: ConversationAnswerTests.snapshot(status: "idle", kind: "claude"))
         await setup.model.poll()
+        await setup.model.refreshControls()
         await ConversationSlashPanelTests.expectSlashSend(setup)
         await setup.model.beginChoosingModel()
         await setup.host.bridge.expect(ConversationModelChoiceTests.bridge, reply: ConversationSlashPanelTests.idle())

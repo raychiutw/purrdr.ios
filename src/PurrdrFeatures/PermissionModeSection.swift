@@ -75,6 +75,7 @@ extension ConversationModel.PermissionModeLock {
         case .offline: "Can’t reach the host, so the mode can’t be changed."
         case .waitingForYou: "The agent is waiting for your reply. Answer first, then change the mode."
         case .working: "The agent is working. Wait until it’s done to change the mode."
+        case .hostServiceOutdated: "Update the host service to see and change the mode."
         }
     }
 }

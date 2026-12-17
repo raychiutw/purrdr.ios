@@ -74,6 +74,10 @@ public protocol HostConnection: Sendable {
     /// 在場回報(`pane.report_metadata`):讓桌機 herdr 側欄顯示「手機正在看這個 Agent」。HTTPS 沒有,丟 `unsupported`。
     func reportPresence(paneID: String, model: String?, seq: UInt64) async throws
 
+    /// 這個 Pane 的 Agent 控制狀態(`agent.controls`,ADR-0037):模型、effort、權限模式的目前值與可選項,判讀都在主機。
+    /// 主機服務沒宣告 `agent_controls` 丟 `HostServiceError.hostServiceUpdateRequired`,不退回解析畫面。
+    func agentControls(paneID: String) async throws -> ReportedAgentControls
+
     /// 重新命名 workspace。herdr 可能正規化 label,成功後應重讀 snapshot。
     func renameWorkspace(_ workspaceID: String, to label: String) async throws
 
@@ -222,6 +226,7 @@ extension ForwardingHostConnection {
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
         try await base.reportPresence(paneID: paneID, model: model, seq: seq)
     }
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls { try await base.agentControls(paneID: paneID) }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { try await base.renameWorkspace(workspaceID, to: label) }
     public func renameTab(_ tabID: String, to label: String) async throws { try await base.renameTab(tabID, to: label) }
     public func closeTab(_ tabID: String) async throws { try await base.closeTab(tabID) }

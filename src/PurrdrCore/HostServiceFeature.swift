@@ -108,6 +108,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case fileManagement
     /// 委派工具結果的結構化資訊 `toolResult.delegation`(raychiutw/purrdr.host#343;`welcome.features` 的 `delegation_info`)。沒有時委派卡不判斷完成與否。
     case delegationInfo
+    /// 讀 Pane 的模型、effort、權限模式與可選項 `agent.controls`(raychiutw/purrdr.host#344、purrdr.ios#1401;`welcome.features` 的 `agent_controls`)。
+    case agentControls
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -132,6 +134,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .pushPreview: "push_preview"
         case .pushShellDone: "push_shell_done"
         case .delegationInfo: "delegation_info"
+        case .agentControls: "agent_controls"
         default: nil
         }
     }

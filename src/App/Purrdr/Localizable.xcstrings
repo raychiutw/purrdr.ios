@@ -25410,6 +25410,50 @@
           }
         }
       }
+    },
+    "Update the host service to see and change the mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，才能查看與切換模式。"
+          }
+        }
+      }
+    },
+    "Update the host service to see and change the model." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，才能查看與切換模型。"
+          }
+        }
+      }
+    },
+    "These are the usual levels. The host couldn’t confirm which ones this model supports." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些是常見的層級，主機無法確認這個模型實際支援哪些。"
+          }
+        }
+      }
+    },
+    "The host didn’t report effort levels for this model." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有回報這個模型可選的投入程度。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

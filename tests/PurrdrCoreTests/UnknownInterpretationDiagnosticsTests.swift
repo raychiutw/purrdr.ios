@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// 主機的判讀 app 看不懂(unknown)時記診斷(spec #1401):只記類別與 Agent 種類,同一次對話同類只記一次。
@@ -58,5 +59,49 @@ struct UnknownInterpretationDiagnosticsTests {
         #expect(sink.records.count == 1)
         #expect(record.reason == "delegation_result:claude")
         #expect(try !#require(sink.lines.first).contains("SECRET-REPORT"))
+    }
+
+    private func controls(model: ReportedControl) -> ReportedAgentControls {
+        ReportedAgentControls(
+            model: model, effort: .value("medium"), permissionMode: .value("plan"),
+            permissionModeOptions: ["normal", "acceptEdits", "plan"])
+    }
+
+    @Test("Agent 控制有 unknown:記 agent_controls 類別與 Agent 種類,不含值;同一次對話只記一次")
+    func unknownControlsAreRecordedOnce() async throws {
+        let sink = PushTestFailureDiagnosticsTests.MemorySink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
+        let reporter = UnknownInterpretationReporter()
+        reporter.note(controls(model: ReportedControl(state: .unknown)), agent: "claude", to: events)
+        reporter.note(controls(model: ReportedControl(state: .unknown)), agent: "claude", to: events)
+        await events.flush()
+
+        #expect(sink.records.count == 1)
+        #expect(try #require(sink.records.first).reason == "agent_controls:claude")
+    }
+
+    @Test("切換沒反映出來(SwitchedMode 過期):記 permission_mode_switch 類別,同一次對話只記一次")
+    func switchedModeExpiryIsRecordedOnce() async throws {
+        let sink = PushTestFailureDiagnosticsTests.MemorySink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
+        let reporter = UnknownInterpretationReporter()
+        reporter.noteSwitchedModeExpired(agent: "claude", to: events)
+        reporter.noteSwitchedModeExpired(agent: "claude", to: events)
+        await events.flush()
+
+        #expect(sink.records.count == 1)
+        #expect(try #require(sink.records.first).reason == "permission_mode_switch:claude")
+    }
+
+    @Test("Agent 控制都讀得到(或 unsupported)不記")
+    func knownControlsAreNotRecorded() async {
+        let sink = PushTestFailureDiagnosticsTests.MemorySink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
+        let reporter = UnknownInterpretationReporter()
+        reporter.note(controls(model: .value("claude-opus-5-5")), agent: "claude", to: events)
+        reporter.note(.codex(), agent: "codex", to: events)
+        await events.flush()
+
+        #expect(sink.records.isEmpty)
     }
 }

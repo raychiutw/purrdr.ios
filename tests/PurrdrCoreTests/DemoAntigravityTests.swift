@@ -73,3 +73,44 @@ struct DemoAntigravityTests {
         #expect(reply.markdown.contains("demo host"))
     }
 }
+
+/// Demo 主機直接產生結構化的 Agent 控制狀態(`agent.controls`,#1406、ADR-0037),不經任何畫面文字。
+@Suite("Demo 主機的 Agent 控制狀態")
+struct DemoAgentControlsTests {
+    private static func connection(_ host: DemoHost) -> HTTPSHostConnection {
+        HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
+    }
+
+    @Test("Claude:模型、effort、權限模式與三種可切換的模式;Shift+Tab 輪替後權限模式跟著變")
+    func claudeControlsFollowShiftTab() async throws {
+        let host = DemoHost()
+        let connection = Self.connection(host)
+
+        let first = try await connection.agentControls(paneID: "w1:p1")
+        #expect(first.model.knownValue == "claude-opus-5-5")
+        #expect(first.effort.knownValue == "medium")
+        #expect(first.permissionMode.knownValue == "normal")
+        #expect(first.permissionModeOptions == ["normal", "acceptEdits", "plan"])
+
+        try await HerdrClient(channel: host).sendKeys(paneID: "w1:p1", keys: ["shift+tab"])
+        #expect(try await connection.agentControls(paneID: "w1:p1").permissionMode.knownValue == "acceptEdits")
+    }
+
+    @Test("Codex:沒有權限模式(unsupported),沒有對話紀錄時模型與 effort 是 unknown")
+    func codexHasNoPermissionMode() async throws {
+        let controls = try await Self.connection(DemoHost()).agentControls(paneID: "w3:p1")
+
+        #expect(controls.permissionMode.state == .unsupported)
+        #expect(controls.model.state == .unknown)
+        #expect(controls.unknownControls == ["model", "effort"])
+    }
+
+    @Test("Antigravity 情境:狀態列給的模式、模型與 effort,輪替四種")
+    func antigravityScenario() async throws {
+        let controls = try await Self.connection(DemoHost(scenario: .antigravity)).agentControls(paneID: "w4:p1")
+
+        #expect(controls.model.display == "Gemini 4 Neon")
+        #expect(controls.permissionMode.knownValue == "acceptEdits")
+        #expect(controls.permissionModeOptions == ["normal", "acceptEdits", "plan", "auto"])
+    }
+}
