@@ -41,4 +41,18 @@ final class DeviceApprovalUITests: XCTestCase {
         XCTAssertFalse(app.textFields["deviceApproval.code"].waitUntilExists(timeout: 3), "收起後又自己跳出來")
         XCTAssertTrue(app.buttons["toolbar.newChat"].firstMatch.waitUntilExists(timeout: 10))
     }
+
+    @MainActor
+    func testApprovalArrivingWhileAddConnectionSheetIsOpenKeepsTheSheet() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoDeviceApprovalLater])
+        app.openHostDetail()
+        app.overviewRow("hosts.connection").tap()
+        app.buttons["connections.add"].tapWhenReady()
+        let sheetBar = app.navigationBars["Add Connection Method"]
+        XCTAssertTrue(sheetBar.waitUntilExists(timeout: 10), "沒有開出新增連線方式 sheet")
+
+        let field = app.textFields["deviceApproval.code"]
+        XCTAssertTrue(UITestWait.until(timeout: 30) { field.exists || !sheetBar.exists }, "核准請求一直沒有到")
+        XCTAssertTrue(sheetBar.exists, "核准請求到達後,新增連線方式 sheet 被收掉了")
+    }
 }

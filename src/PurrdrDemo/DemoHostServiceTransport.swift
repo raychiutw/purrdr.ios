@@ -40,6 +40,7 @@ actor DemoHostServiceSession: WebSocketSession {
     private var folderUploads: [String: FolderUploadState] = [:]
     /// 開著的 Agent 請求訂閱(串流識別碼 → 轉送它的工作與在 `DemoAgentRequests` 的訂閱)。
     private var requestStreams: [String: (forwarding: Task<Void, Never>, subscription: UUID)] = [:]
+    private var laterApproval: Task<Void, Never>?
     private var isClosed = false
 
     /// 進行中的上傳(內容不保存，收滿才回路徑)。
@@ -93,6 +94,7 @@ actor DemoHostServiceSession: WebSocketSession {
     func close() async {
         guard !isClosed else { return }
         isClosed = true
+        laterApproval?.cancel()
         for stream in eventStreams.values {
             stream.forwarding.cancel()
             await stream.bridge.close()
@@ -348,6 +350,13 @@ actor DemoHostServiceSession: WebSocketSession {
         case .deviceApprovalsSubscribe(let request):
             let pending = await host.protocolState.deviceApprovalPending
             reply(.deviceApprovalsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId, pending: pending)))
+            if case .deviceApprovalLater(let delay) = host.scenario {
+                laterApproval = Task { [weak self] in
+                    try? await Task.sleep(for: delay)
+                    guard !Task.isCancelled, let self else { return }
+                    await self.openLaterApproval(streamID: request.streamId)
+                }
+            }
         case .deviceApprovalAnswer(let request):
             await answerDeviceApproval(request)
         case .agentRequestsSubscribe(let request):
@@ -1012,6 +1021,12 @@ actor DemoHostServiceSession: WebSocketSession {
         requestStreams[request.streamId] = (forwarding, subscription)
         reply(.agentRequestsSubscribeResult(.init(
             requestId: request.requestId, streamId: request.streamId, pending: await host.agentRequests.pending())))
+    }
+
+    private func openLaterApproval(streamID: String) async {
+        let approval = DemoDeviceApproval.request
+        await host.updateProtocolState { $0.deviceApprovalPending = [approval] }
+        reply(.deviceApprovalOpened(.init(streamId: streamID, approval: approval)))
     }
 
     /// 核准要輸入新裝置畫面上的驗證碼:不對就說不符,錯滿次數主機把請求作廢;拒絕直接結束這筆。

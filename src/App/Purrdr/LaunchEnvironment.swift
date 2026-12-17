@@ -118,6 +118,7 @@ extension LaunchConfiguration.DemoScenario {
         case .agentIntegration: .agentIntegration
         case .deviceApproval: .deviceApproval
         case .deviceApprovalMany: .deviceApprovalMany
+        case .deviceApprovalLater: .deviceApprovalLater(after: .seconds(5))
         case .codexTitleHostTooOld: .codexTitleHostTooOld
         case .codexRequests: .codexRequests
         case .largeOutputOnPrompt: .largeOutputOnPrompt
