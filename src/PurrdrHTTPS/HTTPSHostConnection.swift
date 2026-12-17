@@ -147,6 +147,12 @@ public actor HTTPSHostConnection: HostConnection {
     /// 不必先連上才知道:斷線時正是要靠它重送。
     public func supportsIdempotentSend() async -> Bool { true }
 
+    /// 讀 `welcome.features`;連不上是 `nil`(不知道);沒有 `features` 欄位的舊主機等於都沒宣告。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        guard let welcome = try? await hostServiceInfo() else { return nil }
+        return feature.isAdvertised(in: welcome.features ?? [])
+    }
+
     /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceRequirement`。
     /// 一律在送出前、`withDeadline` 外呼叫(撥號與握手各有自己的期限)。
     public func requireHostService(_ feature: HostServiceFeature) async throws {

@@ -44,7 +44,8 @@ public struct CachedConversation: Sendable, Equatable, Codable {
     /// 解析器版本：解析規則改了就遞增，讓舊快取失效(否則舊的解析結果永遠不更新)。
     /// 2:加入 subagent／workflow 卡、任務通知與 hand-back(#17;否則快取中的背景 agent 卡永遠「執行中」)。
     /// 3:`!` 指令與輸出解析成 shell 區塊(#43)。
-    public static let parserVersion = 3
+    /// 4:委派卡改讀主機的 `delegation`(#1405;舊快取的委派結果沒有它,會顯示成「未回報」)。
+    public static let parserVersion = 4
     /// 每個聊天最多保留的訊息數。
     public static let maxMessages = 500
     /// 尾端一長串工具步驟、可讀訊息在更前面時，快取往前多留到可讀訊息為止的上限(#508)。

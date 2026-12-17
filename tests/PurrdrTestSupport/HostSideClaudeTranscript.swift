@@ -49,7 +49,7 @@ public enum HostSideClaudeTranscript {
             }
             parsed += produced
         }
-        return parsed
+        return withDelegationResults(parsed)
     }
 
     /// 還在等來源註記的 prompt。
