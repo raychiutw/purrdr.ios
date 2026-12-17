@@ -51,8 +51,8 @@ struct ConversationFastLoadTests {
     @Test("Pane 畫面還沒讀回來，對話已經顯示")
     func paneReadDoesNotBlockFirstScreen() async throws {
         let connection = await Self.connection()
-        await connection.expect(.paneRead, wire: Fixtures.data("pane.read.ansi.suggestion.ndjson"))
-        await connection.hold("pane.read")
+        await connection.stub(.paneScreenState, ReportedScreenState.claude(suggestion: "run the tests"))
+        await connection.hold("pane.screen_state")
         let model = Self.model(connection, cache: InMemoryConversationCache())
         let run = Task { await model.run(sleep: RecordingSleeper().sleep) }
         defer { run.cancel() }

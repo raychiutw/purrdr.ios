@@ -12,7 +12,7 @@ public enum HostSideDisplayFields {
             message.parts = message.parts.map { part in
                 switch part {
                 case .toolCall(let id, let name, let input, let path, _):
-                    return .toolCall(id: id, name: name, input: input, path: path, displayName: displayName(ofTool: name))
+                    return .toolCall(id: id, name: name, input: input, path: path, displayName: name.isEmpty ? nil : displayName(ofTool: name))
                 case .delegation(var call):
                     call.modelDisplay = call.model.map(displayName(ofModel:))
                     return .delegation(call)

@@ -101,9 +101,28 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
     public func readSnapshot() async throws -> HostSnapshot { try await client.snapshot() }
     public func herdrVersion() async throws -> String { try await client.ping() }
     public func listIntegrations() async throws -> [AgentIntegration] { try await client.integrations() }
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        guard let host = channel as? any AgentControlsStubbing else { throw HostServiceError.unsupported("agent.controls.switch") }
+        return try await host.agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
+    }
+
+    /// 切換與畫面判讀能力以 stub 設定為準;其他能力不知道(`nil`)。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        if feature == .paneScreenState, let host = channel as? any ScreenStateStubbing {
+            return await host.screenStateStub.advertised
+        }
+        guard feature == .agentControlsSwitch, let host = channel as? any AgentControlsStubbing else { return nil }
+        return await host.agentControlsStub.advertisesSwitch
+    }
+
     public func agentControls(paneID: String) async throws -> ReportedAgentControls {
         guard let host = channel as? any AgentControlsStubbing else { throw HostServiceError.unsupported("agent.controls") }
         return try await host.agentControlsStub.respond(paneID: paneID)
+    }
+
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        guard let host = channel as? any ScreenStateStubbing else { throw HostServiceError.unsupported("pane.screen_state") }
+        return try await host.screenStateStub.respond(paneID: paneID, want: want)
     }
 
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {

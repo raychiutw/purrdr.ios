@@ -43,7 +43,9 @@ public final class DeviceApprovalsModel {
 
     public private(set) var pending: [DeviceApprovalRequest] = []
     public private(set) var endedNotice: EndedNotice?
-    public private(set) var features: [String]?
+    /// 主機宣告的能力(`hostAdvertises`,讀不到的保留舊值)。
+    public private(set) var capabilities = AdvertisedCapabilities()
+    public var advertised: Bool? { capabilities[.deviceApproval] }
     public private(set) var isReadOnly = false
     /// 唯讀與否已經讀到(讀失敗或還在讀都不算):點通知開核准畫面前必須為真(#1016)。
     public private(set) var readOnlyKnown = false
@@ -63,14 +65,14 @@ public final class DeviceApprovalsModel {
     }
 
     public var availability: Availability {
-        guard features?.contains(DeviceApprovalFeature.name) == true else { return .unsupported }
+        guard advertised == true else { return .unsupported }
         if !isOnline { return .offline }
         return isReadOnly ? .readOnly : .canAnswer
     }
 
     /// 點新裝置核准通知時能不能開核准畫面(#1016):能力與唯讀都讀完、而且這支裝置能核准;還沒讀完(未知)、唯讀、不支援一律不能。
     public var canOpenFromNotification: Bool {
-        readOnlyKnown && !isReadOnly && features != nil && (availability == .canAnswer || availability == .offline)
+        readOnlyKnown && !isReadOnly && advertised != nil && (availability == .canAnswer || availability == .offline)
     }
 
     /// 現在這支裝置能處理的請求(唯讀、不支援時沒有)。
@@ -80,7 +82,7 @@ public final class DeviceApprovalsModel {
 
     /// 知道不會訂閱(唯讀或不支援):等待者不必再等清單。
     public var isSettledWithoutSubscription: Bool {
-        features != nil && (availability == .unsupported || availability == .readOnly)
+        advertised != nil && (availability == .unsupported || availability == .readOnly)
     }
 
     /// 載入能力與唯讀,訂閱並套用推送,直到串流結束。
@@ -157,11 +159,10 @@ public final class DeviceApprovalsModel {
     private func observeOnce() async -> Bool {
         var wasLive = false
         do {
-            let hostFeatures = try await host.hostFeatures()
-            features = hostFeatures
+            capabilities = await capabilities.reading([.deviceApproval], from: host.hostAdvertises)
             isReadOnly = try await host.isReadOnlyDevice()
             readOnlyKnown = true
-            guard hostFeatures.contains(DeviceApprovalFeature.name), !isReadOnly else { return false }
+            guard advertised == true, !isReadOnly else { return false }
             let updates = try await host.subscribeToDeviceApprovals()
             isOnline = true
             for try await update in updates {

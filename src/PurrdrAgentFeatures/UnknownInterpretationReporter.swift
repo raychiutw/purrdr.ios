@@ -21,8 +21,8 @@ package final class UnknownInterpretationReporter {
         record(UnknownInterpretation.kinds(in: permission), agent: agent, to: events)
     }
 
-    package func noteSwitchedModeExpired(agent: String?, to events: DiagnosticEvents?) {
-        record(UnknownInterpretation.kinds(switchedModeExpired: true), agent: agent, to: events)
+    package func note(_ state: ReportedScreenState, agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(in: state), agent: agent, to: events)
     }
 
     private func record(_ kinds: Set<InterpretationKind>, agent: String?, to events: DiagnosticEvents?) {
@@ -30,5 +30,9 @@ package final class UnknownInterpretationReporter {
             reported.insert(kind)
             events?.record(.interpretationUnknown(kind: kind.rawValue, agent: agent ?? "unknown"))
         }
+    }
+
+    package func note(requests: [HostServiceProtocol.AgentRequest], agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(in: requests), agent: agent, to: events)
     }
 }

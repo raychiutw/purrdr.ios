@@ -90,9 +90,9 @@ struct JournalMessageDecoderTests {
         for sharedCase in cases {
             let expectedMessages = sharedCase.messages
             if expectedMessages.contains(where: { $0.contains("\"unrecognized\"") }) { continue }
-            let decoded = expectedMessages.compactMap(Self.decode).map(Self.withoutDisplayFields)
+            let decoded = expectedMessages.compactMap(Self.decode)
             // 案例的語意是「依序整批解析」(跨行併入圖片來源註記、只留目前分支,purrdr.host#213、#201)。
-            let parsed = HostSideClaudeTranscript.messages(inBatch: sharedCase.lines).map(Self.withoutDisplayFields)
+            let parsed = HostSideClaudeTranscript.messages(inBatch: sharedCase.lines)
             #expect(decoded == parsed, "案例:\(sharedCase.name)")
             #expect(decoded.count == expectedMessages.count, "有訊息沒解出來:\(sharedCase.name)")
             compared += expectedMessages.count
@@ -107,20 +107,6 @@ struct JournalMessageDecoderTests {
                 #expect(sharedCase.messages.compactMap(Self.decode).count == sharedCase.messages.count, "\(file):\(sharedCase.name)")
             }
         }
-    }
-
-    /// 上傳清單、工具顯示名稱、模型顯示名稱各有自己的共用案例(`HostDisplayFieldsSharedCasesTests`),這裡的訊息案例不含它們,比對前兩邊都拿掉。
-    static func withoutDisplayFields(_ message: TranscriptMessage) -> TranscriptMessage {
-        var message = message
-        message.uploads = nil
-        message.parts = message.parts.map { part in
-            switch part {
-            case .toolCall(let id, let name, let input, let path, _): .toolCall(id: id, name: name, input: input, path: path)
-            case .delegation(var call): { call.modelDisplay = nil; return .delegation(call) }()
-            default: part
-            }
-        }
-        return message
     }
 
     struct SharedCase {

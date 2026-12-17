@@ -72,6 +72,15 @@ public struct ReportedAgentControls: Equatable, Sendable {
             effortOptions: result.effortOptions, effortOptionsSource: result.effortOptionsSource)
     }
 
+    /// 切換結果內嵌的控制狀態(欄位與 `agent.controls.result` 相同)。
+    public init(_ state: HostServiceProtocol.AgentControlsState) {
+        self.init(
+            model: ReportedControl(state.model),
+            effort: ReportedControl(state.effort), permissionMode: ReportedControl(state.permissionMode),
+            approvalPolicy: state.approvalPolicy, permissionModeOptions: state.permissionModeOptions,
+            effortOptions: state.effortOptions, effortOptionsSource: state.effortOptionsSource)
+    }
+
     /// 三項控制裡有沒有主機讀不出來的(`unknown`):app 收到時記診斷類別事件。
     public var unknownControls: [String] {
         [("model", model), ("effort", effort), ("permission_mode", permissionMode)].compactMap { $0.1.state == .unknown ? $0.0 : nil }

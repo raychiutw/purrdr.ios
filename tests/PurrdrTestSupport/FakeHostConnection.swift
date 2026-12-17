@@ -72,7 +72,8 @@ public actor FakeHostConnection: HostConnection {
     }
 
     public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
-        advertisedFeatures.map { $0.contains(feature) }
+        if feature == .agentControlsSwitch, await agentControlsStub.advertisesSwitch == false { return false }
+        return advertisedFeatures.map { $0.contains(feature) }
     }
 
     /// 扮演認得送出識別碼的主機服務(#892):`agent.prompt` 帶識別碼時先通知已送達(`request.accepted`),再照 stub 回結果。
@@ -107,6 +108,7 @@ public actor FakeHostConnection: HostConnection {
         case integrations = "integration.list"
         case reportPresence = "pane.report_metadata"
         case agentControls = "agent.controls"
+        case paneScreenState = "pane.screen_state"
         case workspaceRename = "workspace.rename"
         case tabRename = "tab.rename"
         case tabClose = "tab.close"
@@ -296,6 +298,41 @@ public actor FakeHostConnection: HostConnection {
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)
     }
+
+    /// 共用的 `pane.screen_state` 設定(與 `RoutingHost` 同一套):沒有單次 stub 時用它回。
+    public nonisolated let screenStateStub = ScreenStateStub()
+
+    public func setScreenState(_ reply: ScreenStateStub.Reply) async { await screenStateStub.set(reply) }
+
+    public func setScreenState(_ state: ReportedScreenState) async { await screenStateStub.set(state) }
+
+    /// 被問過 `pane.screen_state` 的請求(依序)。
+    public var screenStateReads: [ScreenStateStub.Read] { get async { await screenStateStub.reads } }
+
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        let call = "paneScreenState \(paneID)"
+        if let state = try await takeStub(.paneScreenState, as: ReportedScreenState.self, call: call, params: ["pane_id": paneID]) {
+            _ = try? await screenStateStub.respond(paneID: paneID, want: want)
+            return state
+        }
+        if await screenStateStub.isConfigured {
+            typedCalls.append(call)
+            return try await screenStateStub.respond(paneID: paneID, want: want)
+        }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
+
+    public func setAgentControlsSwitch(_ reply: AgentControlsStub.SwitchReply) async { await agentControlsStub.setSwitch(reply) }
+
+    /// 送出的 `agent.controls.switch`(依序)。
+    public var agentControlSwitches: [AgentControlsStub.SwitchCall] { get async { await agentControlsStub.switches } }
+
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        typedCalls.append("switchAgentControl \(paneID) \(control.rawValue) \(value)")
+        return try await agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
+    }
+
 
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws {
         let call = "renameWorkspace \(workspaceID) \(label)"

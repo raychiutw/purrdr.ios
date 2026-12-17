@@ -35,10 +35,10 @@ struct DemoAgentRequestsTests {
 
     @Test("握手宣告 agent_requests 與 agent_questions")
     func welcomeAdvertisesRequestFeatures() async throws {
-        let features = try await makeConnection().hostFeatures()
+        let connection = makeConnection()
 
-        #expect(features.contains("agent_requests"))
-        #expect(features.contains("agent_questions"))
+        #expect(await connection.hostAdvertises(.agentRequests) == true)
+        #expect(await connection.hostAdvertises(.agentQuestions) == true)
     }
 
     @Test("訂閱:weather-app 一開始就有一個 Bash 權限請求;答了之後那個 pane 不再卡住,請求結束")
@@ -133,8 +133,8 @@ struct DemoAgentRequestsTests {
 
     @Test("Codex 情境:握手宣告 codex_approval;其他情境不宣告")
     func codexScenarioAdvertisesCodexApproval() async throws {
-        #expect(try await makeCodexConnection().hostFeatures().contains("codex_approval"))
-        #expect(try await makeConnection().hostFeatures().contains("codex_approval") == false)
+        #expect(try await makeCodexConnection().hostServiceInfo().features?.contains("codex_approval") == true)
+        #expect(try await makeConnection().hostServiceInfo().features?.contains("codex_approval") == false)
     }
 
     @Test("Codex 情境:notes(w3:p1)一開始有 Bash 核准,選項空、指令與工作資料夾可解;其他情境沒有")

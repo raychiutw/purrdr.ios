@@ -70,6 +70,46 @@ struct HTTPSAgentControlsTests {
             _ = try await Self.connection(service).agentControls(paneID: "w9:p9")
         }
     }
+
+    // MARK: - agent.controls.switch(#1407)
+
+    private static let busyReply = #"{"type":"agent.controls.switch.result","control":"model","requested":"Sonnet 5.5","outcome":"busy","reason":"working","controls":{"agent":"claude","model":{"state":"known","value":"claude-opus-5-5","source":"transcript"},"effort":{"state":"known","value":"medium","source":"transcript"},"permission_mode":{"state":"known","value":"normal","source":"screen"},"permission_mode_options":["normal","acceptEdits","plan"],"effort_options":["low","medium"],"effort_options_source":"default"}}"#
+
+    @Test("宣告 agent_controls_switch:送出 pane、控制種類、目標與 expected_session,結果(含內嵌 controls)轉成型別化的值")
+    func switchesControl() async throws {
+        let service = try await FakeHostService.start({
+            var settings = FakeHostService.Settings(hostServiceVersion: "0.25.0")
+            settings.features = ["agent_controls_switch"]
+            settings.usageReplies = ["agent.controls.switch": [Self.busyReply]]
+            return settings
+        }())
+        defer { Task { await service.stop() } }
+
+        let result = try await Self.connection(service).switchAgentControl(
+            paneID: "w1:p1", control: .model, value: "Sonnet 5.5", expecting: SendExpectation(session: "s1"))
+
+        #expect(result.outcome == .busy && result.reason == .working && result.control == .model && result.requested == "Sonnet 5.5")
+        #expect(result.controls.model.knownValue == "claude-opus-5-5")
+        let sent = try #require(service.messages(ofType: "agent.controls.switch").first)
+        #expect(sent["pane_id"] as? String == "w1:p1")
+        #expect(sent["control"] as? String == "model")
+        #expect(sent["value"] as? String == "Sonnet 5.5")
+        #expect(sent["expected_session"] as? String == "s1")
+    }
+
+    @Test("沒宣告 agent_controls_switch:丟需要更新主機服務、不送任何訊息;hostAdvertises 回 false")
+    func switchWithoutCapability() async throws {
+        let service = try await Self.start(features: ["agent_controls"])
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: HostServiceError.self) {
+            _ = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "high", expecting: SendExpectation())
+        }
+
+        #expect(service.messages(ofType: "agent.controls.switch").isEmpty)
+        #expect(await connection.hostAdvertises(.agentControlsSwitch) == false)
+    }
 }
 
 /// 共用案例(`agent-controls-cases.json`,purrdr.host#344):app 讀主機回報的結構化欄位,與案例期望的目前值、可選項一致。

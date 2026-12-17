@@ -4,19 +4,23 @@ import PurrdrCore
 import PurrdrTestSupport
 import Testing
 
-/// Agent 控制(#561、#1406):目前值與可選項取自主機回報、停用規則,直接用值測,不搭主機替身。
+/// Agent 控制(#561、#1406、#1407):目前值與可選項取自主機回報、停用規則,直接用值測,不搭主機替身。
 @Suite("Agent 控制")
 struct AgentControlsTests {
-    private static func dialect(_ herdrName: String) -> ScreenDialect { AgentCatalog.profile(forHerdrName: herdrName).screen }
+    /// 控制只看主機回報與連線狀態(ADR-0037),不再依 Agent 方言;三種 Agent 只差在回報的內容。
+    private static let claude = Agent.claude
+    private static let codex = Agent.codex
+    private static let antigravity = Agent.antigravity
 
-    private static let claude = dialect("claude")
-    private static let codex = dialect("codex")
-    private static let antigravity = dialect("agy")
+    enum Agent { case claude, codex, antigravity }
 
     private static func controls(
-        _ dialect: ScreenDialect, _ reported: ReportedAgentControls?, needsHostUpdate: Bool = false, link: AgentControls.Link = .init()
+        _ agent: Agent, _ reported: ReportedAgentControls?, needsHostUpdate: Bool = false, switchNeedsHostUpdate: Bool = false,
+        modelSwitchUnsupported: Bool = false, link: AgentControls.Link = .init()
     ) -> AgentControls {
-        AgentControls(dialect: dialect, reported: reported, needsHostUpdate: needsHostUpdate, link: link)
+        AgentControls(
+            reported: reported, needsHostUpdate: needsHostUpdate, switchNeedsHostUpdate: switchNeedsHostUpdate,
+            modelSwitchUnsupported: modelSwitchUnsupported, link: link)
     }
 
     // MARK: 值:一律取自主機回報
@@ -73,15 +77,6 @@ struct AgentControlsTests {
         #expect(Self.controls(Self.antigravity, .antigravity(mode: "auto")).permissionMode == .auto)
     }
 
-    @Test("剛切換:主機回報的值還是切換當下那個就先顯示切到的,值一變以主機為準")
-    func switchedModeHoldsOnlyWhileHostValueUnchanged() {
-        let switched = AgentControls.SwitchedMode(mode: .acceptEdits, reportedValue: "normal")
-        let same = AgentControls(dialect: Self.claude, reported: .claude(mode: "normal"), switched: switched)
-        #expect(same.permissionMode == .acceptEdits)
-        let changed = AgentControls(dialect: Self.claude, reported: .claude(mode: "plan"), switched: switched)
-        #expect(changed.permissionMode == .plan)
-    }
-
     // MARK: 可選項
 
     @Test("輪替選項取自主機回報,app 不過濾也不補;目前是 dontAsk 時多一列只顯示的它")
@@ -118,23 +113,38 @@ struct AgentControlsTests {
 
     // MARK: 停用原因(一套)
 
-    @Test("停用原因表:唯讀 > 離線 > 等你回覆 > 工作中(只有閒置才能切換的 Agent)")
+    @Test("權限模式停用原因表:主機太舊 > 唯讀 > 離線 > 等你回覆;工作中不預先停用(由主機回 busy)")
     func lockTable() {
         typealias Link = AgentControls.Link
-        let rows: [(ScreenDialect, Link, AgentControls.PermissionModeLock?)] = [
-            (Self.claude, Link(), nil),
-            (Self.claude, Link(agentStatus: .working), nil),
-            (Self.claude, Link(agentStatus: .blocked), .waitingForYou),
-            (Self.claude, Link(isReadOnly: true, isOffline: true, agentStatus: .blocked), .readOnlyDevice),
-            (Self.claude, Link(isOffline: true, agentStatus: .blocked), .offline),
-            (Self.antigravity, Link(agentStatus: .working), .working),
-            (Self.antigravity, Link(agentStatus: .blocked), .waitingForYou),
-            (Self.antigravity, Link(agentStatus: .done), nil),
+        let rows: [(Link, Bool, AgentControls.PermissionModeLock?)] = [
+            (Link(), false, nil),
+            (Link(agentStatus: .working), false, nil),
+            (Link(agentStatus: .blocked), false, .waitingForYou),
+            (Link(isReadOnly: true, isOffline: true, agentStatus: .blocked), false, .readOnlyDevice),
+            (Link(isOffline: true, agentStatus: .blocked), false, .offline),
+            (Link(isReadOnly: true), true, .hostServiceOutdated),
         ]
-        for (dialect, link, expected) in rows {
-            let controls = AgentControls(dialect: dialect, reported: nil, link: link)
-            #expect(controls.permissionModeLock == expected, "\(dialect.name) \(link)")
+        for (link, switchOutdated, expected) in rows {
+            let controls = AgentControls(reported: nil, switchNeedsHostUpdate: switchOutdated, link: link)
+            #expect(controls.permissionModeLock == expected, "\(link)")
         }
+    }
+
+    @Test("模型選擇停用原因表:主機太舊 > 這個 Agent 不能切 > 唯讀 > 離線 > 等你回覆 > 工作中")
+    func modelLockTable() {
+        typealias Link = AgentControls.Link
+        typealias Lock = AgentControls.ModelChoiceLock
+        func lock(_ link: Link, outdated: Bool = false, unsupported: Bool = false) -> Lock? {
+            AgentControls(reported: nil, switchNeedsHostUpdate: outdated, modelSwitchUnsupported: unsupported, link: link).modelChoiceLock
+        }
+        #expect(lock(Link()) == nil)
+        #expect(lock(Link(isReadOnly: true), outdated: true) == .hostServiceOutdated)
+        #expect(lock(Link(isReadOnly: true), unsupported: true) == .agentLacksFeature)
+        #expect(lock(Link(isReadOnly: true, isOffline: true)) == .readOnlyDevice)
+        #expect(lock(Link(isOffline: true, agentStatus: .blocked)) == .offline)
+        #expect(lock(Link(agentStatus: .blocked)) == .waitingForYou)
+        #expect(lock(Link(hasPrompt: true)) == .waitingForYou)
+        #expect(lock(Link(agentStatus: .working)) == .working)
     }
 
     @Test("能不能切換:支援、讀到目前模式、沒在切換、沒有停用原因")
@@ -145,8 +155,9 @@ struct AgentControlsTests {
         #expect(!ok.canSwitchPermissionMode(isSwitching: true))
         #expect(!Self.controls(Self.claude, .claude(mode: nil)).canSwitchPermissionMode(isSwitching: false))
         #expect(!Self.controls(Self.claude, reported, link: .init(isReadOnly: true)).canSwitchPermissionMode(isSwitching: false))
-        // Codex 沒有權限模式切換
-        #expect(!Self.controls(Self.codex, reported).canSwitchPermissionMode(isSwitching: false))
+        #expect(!Self.controls(Self.claude, reported, switchNeedsHostUpdate: true).canSwitchPermissionMode(isSwitching: false))
+        // Codex:主機回報沒有權限模式(unsupported)
+        #expect(!Self.controls(Self.codex, .codex()).canSwitchPermissionMode(isSwitching: false))
     }
 
     // MARK: 顯示
@@ -164,24 +175,21 @@ struct AgentControlsTests {
         #expect(claudeBare.approvalPolicy == nil)
     }
 
-    @Test("能開模型選擇:Claude 閒置才行,唯讀、離線、工作中、有提問、面板、送出中、選擇中都不行,Codex 不行")
+    @Test("能開模型選擇:沒有停用原因、有送出對象且沒在送出;唯讀、離線、工作中、等回覆、主機太舊、Agent 不能切都不行")
     func canChooseModel() {
-        func claude(_ link: AgentControls.Link = .init(agentStatus: .idle)) -> AgentControls {
-            AgentControls(dialect: Self.claude, reported: nil, link: link)
+        func controls(_ link: AgentControls.Link = .init(agentStatus: .idle), outdated: Bool = false, unsupported: Bool = false) -> AgentControls {
+            AgentControls(reported: nil, switchNeedsHostUpdate: outdated, modelSwitchUnsupported: unsupported, link: link)
         }
-        let open = AgentControls.ChooseModelInputs()
-        #expect(claude().canChooseModel(open))
-        #expect(!claude(.init(isReadOnly: true, agentStatus: .idle)).canChooseModel(open))
-        #expect(!claude(.init(isOffline: true, agentStatus: .idle)).canChooseModel(open))
-        #expect(!claude(.init(hasPrompt: true, agentStatus: .idle)).canChooseModel(open))
-        #expect(!claude(.init(agentStatus: .working)).canChooseModel(open))
-        #expect(!claude(.init(agentStatus: .blocked)).canChooseModel(open))
-        #expect(!claude().canChooseModel(.init(hasTarget: false)))
-        #expect(!claude().canChooseModel(.init(isSending: true)))
-        #expect(!claude().canChooseModel(.init(hasPanel: true)))
-        #expect(!claude().canChooseModel(.init(isChoosingModel: true)))
-        let codex = AgentControls(dialect: Self.codex, reported: nil, link: .init(agentStatus: .idle))
-        #expect(!codex.canChooseModel(open))
+        #expect(controls().canChooseModel(isSending: false))
+        #expect(!controls(.init(isReadOnly: true, agentStatus: .idle)).canChooseModel(isSending: false))
+        #expect(!controls(.init(isOffline: true, agentStatus: .idle)).canChooseModel(isSending: false))
+        #expect(!controls(.init(hasPrompt: true, agentStatus: .idle)).canChooseModel(isSending: false))
+        #expect(!controls(.init(agentStatus: .working)).canChooseModel(isSending: false))
+        #expect(!controls(.init(agentStatus: .blocked)).canChooseModel(isSending: false))
+        #expect(!controls().canChooseModel(isSending: false, hasTarget: false))
+        #expect(!controls().canChooseModel(isSending: true))
+        #expect(!controls(outdated: true).canChooseModel(isSending: false))
+        #expect(!controls(unsupported: true).canChooseModel(isSending: false))
     }
 
     // MARK: 這個 Agent 支不支援:以主機回報為準
@@ -216,22 +224,5 @@ struct AgentControlsTests {
         #expect(!Self.controls(Self.claude, catalog).effortOptionsAreDefault)
         #expect(Self.controls(Self.claude, .claude()).effortOptionsAreDefault)
         #expect(Self.controls(Self.claude, nil).effortOptions.isEmpty)
-    }
-
-    // MARK: SwitchedMode 的結束條件
-
-    @Test("SwitchedMode:主機值變了就跟上;連續讀到舊值 maximumReads 次就過期")
-    func switchedModeLifecycle() {
-        var switched = AgentControls.SwitchedMode(mode: .plan, reportedValue: "normal")
-        #expect(switched.afterRead(hostValue: "acceptEdits") == .caughtUp)
-        #expect(switched.afterRead(hostValue: nil) == .caughtUp, "讀不出來也不是舊值")
-        for _ in 1..<AgentControls.SwitchedMode.maximumReads {
-            guard case .keep(let next) = switched.afterRead(hostValue: "normal") else {
-                Issue.record("未達上限應該繼續保留")
-                return
-            }
-            switched = next
-        }
-        #expect(switched.afterRead(hostValue: "normal") == .expired)
     }
 }

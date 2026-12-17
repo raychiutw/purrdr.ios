@@ -249,6 +249,12 @@ actor DemoHostServiceSession: WebSocketSession {
             await serve(request.requestId) {
                 .agentControlsResult(await host.agentControlsResult(requestID: request.requestId, paneID: request.paneId))
             }
+        case .paneScreenState(let request):
+            await serve(request.requestId) {
+                .paneScreenStateResult(await host.paneScreenStateResult(requestID: request.requestId, paneID: request.paneId, want: request.want))
+            }
+        case .agentControlsSwitch(let request):
+            await serve(request.requestId) { .agentControlsSwitchResult(await host.agentControlsSwitchResult(request)) }
         case .usageSessionContext(let request):
             await serve(request.requestId) {
                 await host.waitForUsageReadIfDelayed()
@@ -508,7 +514,7 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "agent_controls"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "pane_screen_state"]
         // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
         if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -1051,18 +1057,12 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
-    /// 答了權限請求就照 Demo 畫面的規則回答那個 Pane 的提示(允許一次 → 1;Claude 的選項 → 2;拒絕 → 3)。
+    /// 答了權限請求就放行那個 Pane(結構化的回答,不經按鍵;ADR-0037)。
     private func answerPermission(_ request: HostServiceProtocol.PermissionAnswer) async {
         guard let paneID = await host.agentRequests.answerPermission(id: request.agentRequestId) else {
             return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
         }
-        let key: String
-        switch request.decision {
-        case .allowOnce: key = "1"
-        case .claudeOption: key = "2"
-        default: key = "3"
-        }
-        _ = try? await herdrRequest(method: "pane.send_keys", params: ["pane_id": paneID, "keys": [key]])
+        await host.finishRequest(paneID: paneID)
         // Codex 的拒絕理由是另以一則訊息送進同一輪:Demo 演出沒送到(`message_delivered: false`),畫面說明已拒絕但理由沒傳到。
         let isCodex = await host.agentRequests.isCodexRequest(request.agentRequestId)
         let reasonNotDelivered = isCodex && request.decision == .deny && request.message != nil
