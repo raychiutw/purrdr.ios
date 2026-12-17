@@ -58,6 +58,7 @@ public final class TopNavigationModel {
     public var pendingAllUsage = false
     /// 點了新裝置核准通知(#1016):核准提示看到它變動,就讓那台主機按過「稍後」的請求重新出現。`count` 讓連點同一台也算變動。
     public private(set) var deviceApprovalReopen = DeviceApprovalReopen(host: nil, count: 0)
+    public let interruptions = InterruptionCenter()
     /// 等著開新增主機引導(Agent 列表沒有主機時的「新增主機」,#332)。設定 tab 出現時推入，之後清掉。
     public var pendingAddHost = false
     /// 等著開詳細頁的主機(`purrdr://settings/host/<id>`,#851)。設定 tab 出現時推入，之後清掉。

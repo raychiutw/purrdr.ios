@@ -57,62 +57,29 @@ struct DeviceApprovalWaitingContent: View {
     }
 }
 
-/// 在最上層等新裝置核准請求:有就開出核准畫面(#904)。主機沒有、唯讀裝置、舊主機服務都不出現。
-struct DeviceApprovalPrompts: ViewModifier {
+/// 在最上層等新裝置核准請求:有就送出打斷,由打斷出口開出核准畫面(#904、#1442)。主機沒有、唯讀裝置、舊主機服務都不出現。
+struct DeviceApprovalInterruptions: ViewModifier {
     let sources: [DeviceApprovalSource]
     /// 點了核准通知的信號;變動時讓被點那台主機「稍後」過的請求重新出現(#1016)。
     let reopen: DeviceApprovalReopen
+    let center: InterruptionCenter
     @Environment(\.scenePhase) private var scenePhase
-    @State private var queue = DeviceApprovalPromptQueue()
-    /// 畫面上正在顯示的那一個(由它自己的內容出現時回報):收起時處理的是它,而不是此刻排第一的那筆。
-    @State private var shown: Shown?
 
-    private enum Shown {
-        case request(DeviceApprovalPromptKey)
-        case ended(DeviceApprovalSource)
+    private enum Item: Equatable {
+        case request(DeviceApprovalPromptKey, DeviceApprovalRequest, hostName: String)
+        case ended(HostSelection, DeviceApprovalsModel.EndedNotice)
     }
 
-    private struct Pending: Identifiable {
-        let key: DeviceApprovalPromptKey
-        let source: DeviceApprovalSource
-        let request: DeviceApprovalRequest
-        var id: DeviceApprovalPromptKey { key }
-    }
-
-    /// 畫面最上層要顯示的:請求結束的說明優先,其次是排隊中的下一筆核准請求。
-    private enum Presented: Identifiable {
-        case ended(DeviceApprovalSource, DeviceApprovalsModel.EndedNotice)
-        case request(Pending)
-
-        var id: String {
-            switch self {
-            case .ended(let source, _): "ended/\(source.host.storedValue)"
-            case .request(let pending): "request/\(pending.key.host.storedValue)/\(pending.key.requestID)"
-            }
-        }
-    }
-
-    /// 目前所有能處理的請求,依主機順序排好。
-    private var entries: [Pending] {
+    private var items: [Item] {
         sources.flatMap { source in
-            source.model.actionable.map {
-                Pending(key: DeviceApprovalPromptKey(host: source.host, requestID: $0.id), source: source, request: $0)
-            }
-        }
-    }
-
-    private var presented: Presented? {
-        if let ended = sources.lazy.compactMap({ source in source.model.endedNotice.map { (source, $0) } }).first {
-            return .ended(ended.0, ended.1)
-        }
-        let all = entries
-        guard let key = queue.next(in: all.map(\.key)) else { return nil }
-        return all.first { $0.key == key }.map(Presented.request)
+            source.model.actionable.map { Item.request(DeviceApprovalPromptKey(host: source.host, requestID: $0.id), $0, hostName: source.name) }
+        } + sources.compactMap { source in source.model.endedNotice.map { Item.ended(source.host, $0) } }
     }
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: reopen) { if let host = reopen.host { queue.reopen(host: host) } }
+            .onChange(of: reopen) { if let host = reopen.host { center.recallDeviceApprovals(host: host) } }
+            .onChange(of: items, initial: true) { center.reconcile(items.compactMap(interruption), owned: \.isDeviceApproval) }
             .background {
                 ForEach(sources) { source in
                     Color.clear
@@ -122,29 +89,35 @@ struct DeviceApprovalPrompts: ViewModifier {
                         }
                 }
             }
-            .sheet(item: Binding(get: { presented }, set: { if $0 == nil { dismissShown() } })) { item in
-                switch item {
-                case .request(let pending):
-                    DeviceApprovalSheet(hostName: pending.source.name, request: pending.request, model: pending.source.model,
-                                        onLater: { queue.postpone(pending.key) })
-                        // 同一個 sheet 換成下一筆請求時內容不會重建、onAppear 不會再來:以請求身分重建,`shown` 才跟著換(#1117)。
-                        .id(pending.key)
-                        .onAppear { shown = .request(pending.key) }
-                case .ended(let source, let notice):
-                    DeviceApprovalEndedSheet(message: Self.message(for: notice)) { source.model.dismissEndedNotice() }
-                        .onAppear { shown = .ended(source) }
-                }
-            }
     }
 
-    /// 稍後或下滑收起:只記「被關掉的那一筆」自己,核准完成後接著出現的下一筆不受影響。
-    private func dismissShown() {
-        switch shown {
-        case .request(let key): queue.postpone(key)
-        case .ended(let source): source.model.dismissEndedNotice()
-        case nil: break
+    private func interruption(_ item: Item) -> (AppInterruptionID, InterruptionContent)? {
+        let center = center
+        switch item {
+        case .request(let key, let request, _):
+            guard let source = sources.first(where: { $0.host == key.host }) else { return nil }
+            let id = AppInterruptionID.deviceApproval(key)
+            return (id, InterruptionContent(
+                kind: .expiringAnswer,
+                summary: String(localized: "“\(request.deviceName)” wants to use \(source.name)."),
+                view: {
+                    AnyView(DeviceApprovalSheet(hostName: source.name, request: request, model: source.model,
+                                                onLater: { center.postpone(id) }))
+                },
+                dismissed: { center.postpone(id) }))
+        case .ended(let host, let notice):
+            guard let source = sources.first(where: { $0.host == host }) else { return nil }
+            let id = AppInterruptionID.deviceApprovalEnded(host)
+            let finish: @MainActor () -> Void = {
+                source.model.dismissEndedNotice()
+                center.resolve(id)
+            }
+            return (id, InterruptionContent(
+                kind: .notice,
+                summary: Self.message(for: notice),
+                view: { AnyView(DeviceApprovalEndedSheet(message: Self.message(for: notice), onDismiss: finish)) },
+                dismissed: finish))
         }
-        shown = nil
     }
 
     static func message(for notice: DeviceApprovalsModel.EndedNotice) -> String {
@@ -158,8 +131,8 @@ struct DeviceApprovalPrompts: ViewModifier {
 }
 
 extension View {
-    func deviceApprovalPrompts(_ sources: [DeviceApprovalSource], reopen: DeviceApprovalReopen = DeviceApprovalReopen(host: nil, count: 0)) -> some View {
-        modifier(DeviceApprovalPrompts(sources: sources, reopen: reopen))
+    func deviceApprovalInterruptions(_ sources: [DeviceApprovalSource], reopen: DeviceApprovalReopen, center: InterruptionCenter) -> some View {
+        modifier(DeviceApprovalInterruptions(sources: sources, reopen: reopen, center: center))
     }
 }
 
