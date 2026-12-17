@@ -11,6 +11,8 @@ struct AgentRequestsModelTests {
     /// 腳本化的主機服務:能力、唯讀與推送都由測試控制。
     final class FakeAgentRequestHost: AgentRequestHosting {
         let features: [String]
+        /// 連不上、不知道主機宣告了什麼(`hostAdvertises` 回 `nil`)。
+        let capabilitiesUnknown: Bool
         let readOnly: Bool
         let subscribeError: (any Error)?
         let answerError: Mutex<(any Error)?>
@@ -34,8 +36,10 @@ struct AgentRequestsModelTests {
         init(
             features: [String] = ["agent_requests", "agent_questions"], readOnly: Bool = false, subscribeError: (any Error)? = nil, answerError: (any Error)? = nil,
             questionOutcome: HostServiceProtocol.QuestionOutcome = .adopted, actualAnswers: [HostServiceProtocol.QuestionActualAnswer]? = nil,
-            leftoverInput: Bool? = nil, questionError: (any Error)? = nil, questionDelay: Duration? = nil
+            leftoverInput: Bool? = nil, questionError: (any Error)? = nil, questionDelay: Duration? = nil,
+            capabilitiesUnknown: Bool = false
         ) {
+            self.capabilitiesUnknown = capabilitiesUnknown
             self.questionDelay = questionDelay
             self.questionOutcome = questionOutcome
             self.actualAnswers = actualAnswers
@@ -47,9 +51,8 @@ struct AgentRequestsModelTests {
             self.answerError = Mutex(answerError)
         }
 
-        func hostFeatures() async throws -> [String] { features }
         func isReadOnlyDevice() async throws -> Bool { readOnly }
-        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: features) }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { capabilitiesUnknown ? nil : feature.isAdvertised(in: features) }
 
         func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
             if let subscribeError {

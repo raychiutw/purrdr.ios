@@ -17,7 +17,6 @@ struct AnswerEchoIntegrationTests {
     final class Host: AgentRequestHosting {
         private let continuation = Mutex<AsyncThrowingStream<AgentRequestUpdate, any Error>.Continuation?>(nil)
         let subscribed = Mutex(false)
-        func hostFeatures() async throws -> [String] { ["agent_requests", "agent_questions", "deny_reason"] }
         func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: ["agent_requests", "agent_questions", "deny_reason"]) }
         func isReadOnlyDevice() async throws -> Bool { false }
         func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {

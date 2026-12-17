@@ -22,7 +22,7 @@ struct DeviceApprovalsModelTests {
             self.readOnly = readOnly
         }
 
-        func hostFeatures() async throws -> [String] { features }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: features) }
         func isReadOnlyDevice() async throws -> Bool { readOnly }
         func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error> {
             let (stream, continuation) = AsyncThrowingStream<DeviceApprovalUpdate, any Error>.makeStream()
@@ -241,7 +241,7 @@ struct DeviceApprovalsModelTests {
 
         init(failsReadOnly: Bool = false) { self.failsReadOnly = failsReadOnly }
 
-        func hostFeatures() async throws -> [String] { ["device_approval"] }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: ["device_approval"]) }
         func isReadOnlyDevice() async throws -> Bool {
             if failsReadOnly { throw HostServiceError.unreachable }
             started.withLock { $0 = true }
@@ -263,7 +263,7 @@ struct DeviceApprovalsModelTests {
         let model = DeviceApprovalsModel(host: host)
         let task = Task { await model.observe() }
         await Self.waitWhile { !host.started.withLock { $0 } }
-        #expect(model.features != nil)
+        #expect(model.advertised != nil)
         #expect(!model.canOpenFromNotification)
         host.release()
         await task.value
@@ -275,7 +275,7 @@ struct DeviceApprovalsModelTests {
     func notificationTapIgnoresFailedReadOnlyRead() async {
         let model = DeviceApprovalsModel(host: SlowReadOnlyHost(failsReadOnly: true))
         await model.observe()
-        #expect(model.features != nil)
+        #expect(model.advertised != nil)
         #expect(!model.canOpenFromNotification)
     }
 

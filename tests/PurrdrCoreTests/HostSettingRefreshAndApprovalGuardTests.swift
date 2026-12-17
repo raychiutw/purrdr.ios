@@ -119,7 +119,7 @@ struct DeviceApprovalInFlightTests {
             release = continuation
         }
 
-        func hostFeatures() async throws -> [String] { ["device_approval"] }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: ["device_approval"]) }
         func isReadOnlyDevice() async throws -> Bool { false }
         func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error> {
             let (stream, continuation) = AsyncThrowingStream<DeviceApprovalUpdate, any Error>.makeStream()

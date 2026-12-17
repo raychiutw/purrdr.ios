@@ -590,7 +590,6 @@ private struct UITestingAgentRequestHost: AgentRequestHosting {
         return token
     }
 
-    func hostFeatures() async throws -> [String] { try await base.hostFeatures() }
     func isReadOnlyDevice() async throws -> Bool { try requireToken() == UITestingHostServiceConnection.readOnlyToken }
     func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { await base.hostAdvertises(feature) }
     func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {

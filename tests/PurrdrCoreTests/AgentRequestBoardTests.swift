@@ -169,27 +169,27 @@ struct AgentRequestBoardTests {
 struct AgentRequestAvailabilityTests {
     @Test("有能力、可寫入、連得上:能答")
     func canAnswer() {
-        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: false, isOnline: true) == .canAnswer)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: true, isReadOnly: false, isOnline: true) == .canAnswer)
     }
 
     @Test("唯讀裝置不能答")
     func readOnlyCannotAnswer() {
-        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: true, isOnline: true) == .readOnly)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: true, isReadOnly: true, isOnline: true) == .readOnly)
     }
 
     @Test("離線不能答(也不排隊)")
     func offlineCannotAnswer() {
-        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: false, isOnline: false) == .offline)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: true, isReadOnly: false, isOnline: false) == .offline)
     }
 
-    @Test("主機服務沒宣告 agent_requests:不支援", arguments: [nil, [], ["herdr_theme"]] as [[String]?])
-    func missingCapabilityIsUnsupported(features: [String]?) {
-        #expect(AgentRequestAvailability.resolve(features: features, isReadOnly: false, isOnline: true) == .unsupported)
+    @Test("主機服務沒宣告 agent_requests:不支援", arguments: [nil, false] as [Bool?])
+    func missingCapabilityIsUnsupported(advertised: Bool?) {
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: advertised, isReadOnly: false, isOnline: true) == .unsupported)
     }
 
     @Test("離線與唯讀同時成立時先說離線;沒有能力時一律不支援")
     func precedence() {
-        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: true, isOnline: false) == .offline)
-        #expect(AgentRequestAvailability.resolve(features: nil, isReadOnly: true, isOnline: false) == .unsupported)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: true, isReadOnly: true, isOnline: false) == .offline)
+        #expect(AgentRequestAvailability.resolve(requestsAdvertised: nil, isReadOnly: true, isOnline: false) == .unsupported)
     }
 }

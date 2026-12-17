@@ -24,7 +24,7 @@ struct DemoAnswerTests {
 
     @Test("握手宣告 screen_requests(Demo 的請求是主機判讀的形狀)")
     func advertisesScreenRequests() async throws {
-        #expect(try await makeConnection().hostFeatures().contains("screen_requests"))
+        #expect(await makeConnection().hostAdvertises(.screenRequests) == true)
     }
 
     @Test("weather-app 卡在 Bash 權限:答了請求就不再 blocked(不經任何按鍵)")

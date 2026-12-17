@@ -8,16 +8,6 @@ public enum AgentRequestUpdate: Sendable, Equatable {
     case closed(id: String, outcome: HostServiceProtocol.AgentRequestOutcome)
 }
 
-/// 主機服務 `welcome.features` 裡 Agent 請求相關的能力名稱。
-public enum AgentRequestFeature {
-    public static let requests = "agent_requests"
-    public static let questions = "agent_questions"
-    public static let denyReason = "deny_reason"
-    /// Codex 的核准與提問經共用 daemon 送到裝置(purrdr.host#211)。旗標只代表這個主機服務版本會處理,不保證請求會來
-    /// (Windows 與 `--no-daemon` 不會產生);沒收到請求不是錯誤。
-    public static let codexApproval = "codex_approval"
-}
-
 /// 權限請求的回答選擇。
 public enum PermissionChoice: Sendable, Equatable {
     case allowOnce
@@ -58,8 +48,6 @@ public enum AgentRequestError: Error, Equatable, Sendable {
 
 /// 能收 Agent 請求、回答權限的主機服務連線。
 public protocol AgentRequestHosting: Sendable {
-    /// `welcome.features`;舊版主機沒有就是空。
-    func hostFeatures() async throws -> [String]
     func isReadOnlyDevice() async throws -> Bool
     /// 主機有沒有宣告這項能力(`HostConnection.hostAdvertises` 同一個入口);連上前或不知道是 `nil`。
     func hostAdvertises(_ feature: HostServiceFeature) async -> Bool?
@@ -128,8 +116,9 @@ public enum AgentRequestAvailability: Sendable, Equatable {
     case unsupported
 
     /// 只看主機服務的能力、唯讀與連線,不看 Agent 種類。
-    public static func resolve(features: [String]?, isReadOnly: Bool, isOnline: Bool) -> AgentRequestAvailability {
-        guard features?.contains(AgentRequestFeature.requests) == true else { return .unsupported }
+    /// `requestsAdvertised` 是 `hostAdvertises(.agentRequests)`:`nil` 是還不知道(視同沒有卡片,但呼叫端不提示更新)。
+    public static func resolve(requestsAdvertised: Bool?, isReadOnly: Bool, isOnline: Bool) -> AgentRequestAvailability {
+        guard requestsAdvertised == true else { return .unsupported }
         if !isOnline { return .offline }
         return isReadOnly ? .readOnly : .canAnswer
     }

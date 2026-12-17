@@ -6,7 +6,7 @@ extension HTTPSHostConnection: DeviceApprovalHosting {
     /// 第一項是目前在等的請求,之後是推送的開啟與結束;串流中斷(連線結束)時以錯誤結束。呼叫端不再讀時關閉訂閱。
     public func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error> {
         let welcome = try await hostServiceInfo()
-        guard welcome.features?.contains(DeviceApprovalFeature.name) == true else {
+        guard HostServiceFeature.deviceApproval.isAdvertised(in: welcome.features) else {
             throw HostServiceError.hostServiceUpdateRequired(.deviceApproval, installedVersion: welcome.hostServiceVersion)
         }
         let session = try await liveSession()

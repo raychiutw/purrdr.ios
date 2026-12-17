@@ -160,7 +160,7 @@ struct ScreenRequestsTests {
             let host = AgentRequestsModelTests.FakeAgentRequestHost(features: features)
             let model = AgentRequestsModel(host: host)
             let observing = Task { await model.observe() }
-            await Self.waitUntil { model.features != nil }
+            await Self.waitUntil { model.requestsAdvertised != nil }
             defer { observing.cancel() }
             return model.needsScreenRequestsUpdate
         }
@@ -169,6 +169,12 @@ struct ScreenRequestsTests {
         #expect(await hint(features: []))
         #expect(await !hint(features: ["agent_requests", "agent_questions", "screen_requests"]))
         #expect(!AgentRequestsModel(host: AgentRequestsModelTests.FakeAgentRequestHost()).needsScreenRequestsUpdate, "能力還沒讀到時不提示")
+        // 連得上但不知道主機宣告了什麼(`hostAdvertises` 回 nil):不提示更新、也不當成不支援而停止重試。
+        let unknown = AgentRequestsModelTests.FakeAgentRequestHost(features: [], capabilitiesUnknown: true)
+        let model = AgentRequestsModel(host: unknown)
+        await model.observe()
+        #expect(!model.needsScreenRequestsUpdate)
+        #expect(model.requestsAdvertised == nil)
     }
 
     // MARK: 畫面已變(pane_changed)

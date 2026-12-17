@@ -31,7 +31,10 @@ public final class AgentRequestsModel {
 
     public private(set) var board = AgentRequestBoard()
     public private(set) var answerEchoes: [String: AnswerEcho] = [:]
-    public private(set) var features: [String]?
+    /// 主機宣告了哪些能力(`hostAdvertises`):`nil` 是還不知道,不提示更新也不擋。
+    public private(set) var requestsAdvertised: Bool?
+    public private(set) var questionsAdvertised: Bool?
+    public private(set) var denyReasonAdvertised: Bool?
     public private(set) var isReadOnly = false
     public private(set) var isOnline = true
     /// 訂閱成立、第一份清單已套用。
@@ -57,7 +60,7 @@ public final class AgentRequestsModel {
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
-    public var supportsQuestions: Bool { features?.contains(AgentRequestFeature.questions) == true }
+    public var supportsQuestions: Bool { questionsAdvertised == true }
 
     /// 這個 Pane 有等待中的提問時,不能送一般訊息(輸入框被提問卡取代)。
     public func blocksMessageSending(paneID: String) -> Bool {
@@ -122,7 +125,7 @@ public final class AgentRequestsModel {
     }
 
     public var availability: AgentRequestAvailability {
-        AgentRequestAvailability.resolve(features: features, isReadOnly: isReadOnly, isOnline: isOnline)
+        AgentRequestAvailability.resolve(requestsAdvertised: requestsAdvertised, isReadOnly: isReadOnly, isOnline: isOnline)
     }
 
     /// 這個 Pane 的卡;主機服務不支援時沒有卡。
@@ -161,7 +164,7 @@ public final class AgentRequestsModel {
         var delay = Duration.seconds(1)
         while !Task.isCancelled {
             let wasLive = await observeOnce()
-            if Task.isCancelled || (features != nil && availability == .unsupported) { return }
+            if Task.isCancelled || (requestsAdvertised != nil && availability == .unsupported) { return }
             delay = wasLive ? .seconds(1) : min(delay * 2, .seconds(30))
             do { try await sleep(delay) } catch { return }
         }
@@ -173,7 +176,7 @@ public final class AgentRequestsModel {
     public static let denyReasonCharacterLimit = 2_000
 
     /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
-    public var supportsDenyReason: Bool { features?.contains(AgentRequestFeature.denyReason) == true }
+    public var supportsDenyReason: Bool { denyReasonAdvertised == true }
 
     /// 這台主機還不能收拒絕理由、而且現在能答:核准卡提示更新主機服務(唯讀與離線不顯示)。
     public var showsDenyReasonUpdateHint: Bool { availability == .canAnswer && !supportsDenyReason }
@@ -382,11 +385,15 @@ public final class AgentRequestsModel {
     private func observeOnce() async -> Bool {
         var wasLive = false
         do {
-            let hostFeatures = try await host.hostFeatures()
-            features = hostFeatures
-            screenRequestsAdvertised = await host.hostAdvertises(.screenRequests)
+            // 四項一起讀完才一起公布,畫面不會看到只讀到一半的能力。
+            let requests = await host.hostAdvertises(.agentRequests)
+            let questions = await host.hostAdvertises(.agentQuestions)
+            let denyReason = await host.hostAdvertises(.denyReason)
+            let screen = await host.hostAdvertises(.screenRequests)
+            (questionsAdvertised, denyReasonAdvertised, screenRequestsAdvertised) = (questions, denyReason, screen)
+            requestsAdvertised = requests
             isReadOnly = try await host.isReadOnlyDevice()
-            guard hostFeatures.contains(AgentRequestFeature.requests) else { return false }
+            guard requestsAdvertised == true else { return false }
             let updates = try await host.subscribeToAgentRequests()
             isOnline = true
             for try await update in updates {
