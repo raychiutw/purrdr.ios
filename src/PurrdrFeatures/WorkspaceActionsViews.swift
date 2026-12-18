@@ -358,7 +358,7 @@ private struct WorkspaceActionsPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $presentation.sheet, onDismiss: openChosenTarget) { sheet in
-                if let actions { sheetContent(sheet, actions: actions) }
+                if let actions { sheetContent(sheet, actions: actions).interruptionTask() }
             }
             // 整個聊天 tab 的堆疊只在這裡註冊一次目的地(#641):聊天與版面圖都以 `ChatsDestination` 進路徑。
             // Tab 列是 `NavigationLink(value:)`;選單的「Show Layout」設 `layoutRoute`,在這裡轉成路徑上的一筆。

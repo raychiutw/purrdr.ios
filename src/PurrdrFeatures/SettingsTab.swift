@@ -82,10 +82,10 @@ struct SettingsTab: View {
         // 帳號的對話框(帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現;登入 sheet 開著時由 sheet 自己處理。
         .accountEntryAlerts(model: member, entry: $alertsEntry, isActive: flow.isOnAccount && !flow.isSignInPresented)
         // 登入、加入是 sheet(任務型流程,#1263):做完或關閉都回原頁,不在設定堆疊上多推層。
-        .sheet(isPresented: $flow.isSignInPresented) { SignInSheet(model: member, plus: plus) }
+        .sheet(isPresented: $flow.isSignInPresented) { SignInSheet(model: member, plus: plus).interruptionTask() }
         // 安裝、更新主機服務也是 sheet(P12、#1264):做完或關閉都回主機服務頁。
         .sheet(isPresented: Binding(get: { flow.hostServiceInstallHost != nil }, set: { if !$0 { flow.hostServiceInstallHost = nil } })) {
-            if let id = flow.hostServiceInstallHost { hostServiceInstallSheet(id) { flow.hostServiceInstallHost = nil } }
+            if let id = flow.hostServiceInstallHost { hostServiceInstallSheet(id) { flow.hostServiceInstallHost = nil }.interruptionTask() }
         }
         .onChange(of: member.phase) { _, phase in if phase == .signedOut { flow.accountSignedOut() } }
         .onChange(of: plus?.isWorking == true) { _, working in
@@ -742,6 +742,7 @@ extension View {
                             }
                         }
                 }
+                .interruptionTask()
             }
         }
         #else
@@ -763,6 +764,7 @@ extension View {
                         .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
                 }
             }
+            .interruptionTask()
         }
         .sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
             if let id = flow.pairingHost {
@@ -779,6 +781,7 @@ extension View {
                     .registered(in: flow)
                     .toolbar { SheetCloseToolbar(identifier: "guide.close") { flow.pairingHost = nil } }
                 }
+                .interruptionTask()
             }
         }
     }
