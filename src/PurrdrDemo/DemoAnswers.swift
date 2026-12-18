@@ -29,6 +29,8 @@ struct DemoAnswers {
     private(set) var switchedModels: [String: String] = [:]
     /// 切換後每個 pane 目前的 effort 層級(沒列的是預設)。
     private(set) var switchedEfforts: [String: String] = [:]
+    /// Ultracode 的目前開關(`on`／`off`),只有 Claude 的 pane 有。
+    private(set) var switchedUltracode: [String: String] = [:]
 
     /// 建議提示詞(#123):依序出現的句子(pane → 句子)。
     static let suggestions: [String: [String]] = [
@@ -102,6 +104,7 @@ struct DemoAnswers {
         switch control {
         case "model": switchedModels[paneID] = value
         case "effort": switchedEfforts[paneID] = value
+        case "ultracode": switchedUltracode[paneID] = value
         default:
             if let mode = AgentPermissionMode(transcriptValue: value) { permissionModes[paneID] = mode }
         }

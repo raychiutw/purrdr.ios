@@ -249,6 +249,13 @@ final class DailySmokeUITests: XCTestCase {
             // 返回確認投入程度並回到模型列。
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "返回後沒有回到模型列")
+            // Ultracode(#1448):Demo 的 Claude 聊天由主機回報、切換走主機;開關從關變開。
+            let ultracode = app.switches["model.ultracode"]
+            XCTAssertTrue(app.scrollIntoView(ultracode, timeout: 10), "sheet 裡沒有 Ultracode 開關")
+            XCTAssertEqual(ultracode.value as? String, "0", "Ultracode 一開始應該是關的")
+            // 列的中央是文字,開關在最右邊:點右側才會翻開關。
+            ultracode.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            XCTAssertTrue(ultracode.wait(for: NSPredicate(format: "value == '1'"), timeout: 15), "點開關後 Ultracode 沒有變成開(value=\(String(describing: ultracode.value)) enabled=\(ultracode.isEnabled) failure=\(app.element("model.failure").exists) lock=\(app.element("model.ultracode.lock").exists))")
             app.element("model.close").tap()
             XCTAssertTrue(app.element("model.picker").waitUntilGone(timeout: 5), "xmark 沒有關閉 sheet")
             app.dismissKeyboard()

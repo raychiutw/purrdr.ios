@@ -112,6 +112,9 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
             if feature == .paneScreenState { return await host.screenStateStub.advertised }
             if feature == .paneScreenAgentsStatus { return await host.screenStateStub.agentsStatusAdvertised }
         }
+        if feature == .agentControlsUltracode, let host = channel as? any AgentControlsStubbing {
+            return await host.agentControlsStub.advertisesUltracode
+        }
         guard feature == .agentControlsSwitch, let host = channel as? any AgentControlsStubbing else { return nil }
         return await host.agentControlsStub.advertisesSwitch
     }

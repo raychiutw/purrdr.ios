@@ -23,10 +23,15 @@ extension HTTPSHostConnection {
         guard HostServiceFeature.agentControlsSwitch.isAdvertised(in: welcome.features) else {
             throw HostServiceError.hostServiceUpdateRequired(.agentControlsSwitch, installedVersion: welcome.hostServiceVersion)
         }
+        // Ultracode 另要主機宣告 `agent_controls_ultracode`:沒有就不送(舊主機不認得這個 control)。
+        if control == .ultracode, !HostServiceFeature.agentControlsUltracode.isAdvertised(in: welcome.features) {
+            throw HostServiceError.hostServiceUpdateRequired(.agentControlsUltracode, installedVersion: welcome.hostServiceVersion)
+        }
         let wireControl: HostServiceProtocol.AgentSwitchControl = switch control {
         case .model: .model
         case .effort: .effort
         case .permissionMode: .permissionMode
+        case .ultracode: .ultracode
         }
         let reply = try await exchange(feature: "agent.controls.switch") {
             .agentControlsSwitch(.init(requestId: $0, paneId: paneID, control: wireControl, value: value, expectedSession: expecting.session))

@@ -23,6 +23,8 @@ public actor RoutingHost: HostChannel, AgentControlsStubbing, ScreenStateStubbin
 
     public func setAgentControls(_ controls: ReportedAgentControls) async { await agentControlsStub.set(controls) }
 
+    public func setAdvertisesUltracode(_ value: Bool?) async { await agentControlsStub.setAdvertisesUltracode(value) }
+
     public func setAgentControlsSwitch(_ reply: AgentControlsStub.SwitchReply) async { await agentControlsStub.setSwitch(reply) }
 
     /// 送出的 `agent.controls.switch`(依序)。

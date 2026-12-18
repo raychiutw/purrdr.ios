@@ -25377,6 +25377,116 @@
           }
         }
       }
+    },
+    "Ultracode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultracode"
+          }
+        }
+      }
+    },
+    "Puts in extra effort on this chat only. Your usual settings stay the same." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只在這個聊天投入更多心力，不會改變你平常的設定。"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change Ultracode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置是唯讀配對，無法變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "Can’t reach the host, so Ultracode can’t be changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上主機，無法變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "The agent is waiting for your reply. Answer first, then change Ultracode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在等你回覆。請先回答，再變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "The agent is working. Change Ultracode once it’s done." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在工作。等它完成後再變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "Couldn’t tell whether Ultracode is on. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認 Ultracode 是否開啟，請稍後再試。"
+          }
+        }
+      }
+    },
+    "Update the host service to change Ultracode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新主機服務，才能變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "This chat can’t use Ultracode, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天無法使用 Ultracode，所以沒有任何變更。"
+          }
+        }
+      }
+    },
+    "The agent is working. Change the mode once it’s done." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在工作。等它完成後再變更模式。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
