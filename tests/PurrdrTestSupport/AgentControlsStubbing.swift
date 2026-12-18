@@ -48,6 +48,11 @@ public actor AgentControlsStub {
 
     public func setAdvertisesSwitch(_ value: Bool) { advertisesSwitch = value }
 
+    /// 主機有沒有宣告 `agent_controls_ultracode`(預設不知道 `nil`:不擋也不提示)。
+    public private(set) var advertisesUltracode: Bool?
+
+    public func setAdvertisesUltracode(_ value: Bool?) { advertisesUltracode = value }
+
     public func respondSwitch(paneID: String, control: AgentControlKind, value: String, session: String?) throws -> AgentControlSwitchResult {
         switches.append(SwitchCall(paneID: paneID, control: control, value: value, session: session))
         guard let switchReply else { throw HostServiceError.unsupported("agent.controls.switch") }
@@ -102,12 +107,12 @@ extension ReportedAgentControls {
     /// 測試用的簡寫:Claude 的控制狀態(預設選項是輪替的三種)。
     public static func claude(
         model: String? = "claude-opus-4-7", effort: String? = "medium", mode: String? = "normal",
-        options: [String] = ["normal", "acceptEdits", "plan"]
+        options: [String] = ["normal", "acceptEdits", "plan"], ultracode: ReportedControl? = nil
     ) -> ReportedAgentControls {
         ReportedAgentControls(
             model: .value(model, display: model.map(HostSideDisplayFields.displayName(ofModel:))), effort: .value(effort),
             permissionMode: .value(mode), permissionModeOptions: options,
-            effortOptions: ["low", "medium", "high", "xhigh", "max"], effortOptionsSource: "default")
+            effortOptions: ["low", "medium", "high", "xhigh", "max"], effortOptionsSource: "default", ultracode: ultracode)
     }
 
     /// Antigravity:狀態列給的模式、模型與 effort;模式輪替四種。

@@ -545,7 +545,8 @@ public actor DemoHost: HostChannel {
             requestID, agent: "claude",
             model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", display: answers.switchedModels[paneID] == nil ? "Opus 5.5" : nil, source: "transcript"),
             effort: .known(answers.switchedEfforts[paneID] ?? "medium", source: "transcript"),
-            mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"])
+            mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"],
+            ultracode: .known(answers.switchedUltracode[paneID] ?? "off", source: "screen"))
     }
 
     /// `pane.screen_state`:Demo 直接給結構化的即時預覽與建議提示詞(ADR-0037),不經任何畫面文字。
@@ -594,13 +595,14 @@ public actor DemoHost: HostChannel {
                     agent: state.agent, agentVersion: state.agentVersion, model: state.model, effort: state.effort,
                     permissionMode: state.permissionMode, approvalPolicy: state.approvalPolicy,
                     permissionModeOptions: state.permissionModeOptions, effortOptions: state.effortOptions,
-                    effortOptionsSource: state.effortOptionsSource))
+                    effortOptionsSource: state.effortOptionsSource, ultracode: state.ultracode))
         }
         let before = agentControlsResult(requestID: request.requestId, paneID: request.paneId)
         let offered: [String]
         switch request.control {
         case .permissionMode: offered = before.permissionModeOptions
         case .effort: offered = before.effortOptions
+        case .ultracode: offered = before.ultracode?.state == "known" ? ["on", "off"] : []
         case .model, .unrecognized: offered = before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value]
         }
         let isCodex = before.permissionMode.state == "unsupported"
@@ -629,11 +631,13 @@ public actor DemoHost: HostChannel {
 
     private static func controls(
         _ requestID: String, agent: String, model: DemoControl, effort: DemoControl, mode: DemoControl, modeOptions: [String],
-        effortOptions: [String] = ["low", "medium", "high", "xhigh", "max"]
+        effortOptions: [String] = ["low", "medium", "high", "xhigh", "max"], ultracode: DemoControl? = nil
     ) -> HostServiceProtocol.AgentControlsResult {
+        // Ultracode 只有 Claude Code 有(Antigravity、Codex 回 unsupported)。
         .init(
             requestId: requestID, agent: agent, model: model.wire, effort: effort.wire, permissionMode: mode.wire,
-            permissionModeOptions: modeOptions, effortOptions: effortOptions, effortOptionsSource: effortOptions.isEmpty ? nil : "default")
+            permissionModeOptions: modeOptions, effortOptions: effortOptions, effortOptionsSource: effortOptions.isEmpty ? nil : "default",
+            ultracode: (ultracode ?? .unsupported).wire)
     }
 
     /// `pane.read`(各 pane 畫面上的提示)、`pane.send_keys` 與 `pane.send_text`(回答提示)。其他請求回 `nil`。

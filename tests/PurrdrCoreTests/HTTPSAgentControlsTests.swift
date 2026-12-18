@@ -110,6 +110,48 @@ struct HTTPSAgentControlsTests {
         #expect(service.messages(ofType: "agent.controls.switch").isEmpty)
         #expect(await connection.hostAdvertises(.agentControlsSwitch) == false)
     }
+
+    // MARK: - Ultracode(purrdr.ios#1448)
+
+    private static let ultracodeReply = #"{"type":"agent.controls.switch.result","control":"ultracode","requested":"on","outcome":"switched","controls":{"agent":"claude","model":{"state":"known","value":"claude-opus-5-5","source":"transcript"},"effort":{"state":"known","value":"medium","source":"transcript"},"permission_mode":{"state":"known","value":"normal","source":"screen"},"permission_mode_options":["normal"],"effort_options":["low"],"ultracode":{"state":"known","value":"on","source":"screen"}}}"#
+
+    @Test("宣告 agent_controls_ultracode:送 control ultracode 與 on,結果內嵌的 ultracode 轉成型別化的值")
+    func switchesUltracode() async throws {
+        let service = try await FakeHostService.start({
+            var settings = FakeHostService.Settings(hostServiceVersion: "0.26.0")
+            settings.features = ["agent_controls_switch", "agent_controls_ultracode"]
+            settings.usageReplies = ["agent.controls.switch": [Self.ultracodeReply]]
+            return settings
+        }())
+        defer { Task { await service.stop() } }
+
+        let result = try await Self.connection(service).switchAgentControl(
+            paneID: "w1:p1", control: .ultracode, value: "on", expecting: SendExpectation(session: "s1"))
+
+        #expect(result.outcome == .switched && result.control == .ultracode)
+        #expect(result.controls.ultracode == ReportedControl(state: .known, value: "on"))
+        let sent = try #require(service.messages(ofType: "agent.controls.switch").first)
+        #expect(sent["control"] as? String == "ultracode" && sent["value"] as? String == "on")
+    }
+
+    @Test("沒宣告 agent_controls_ultracode(即使有 agent_controls_switch):不送訊息,丟需要更新主機服務")
+    func ultracodeWithoutCapability() async throws {
+        let service = try await Self.start(features: ["agent_controls", "agent_controls_switch"])
+        defer { Task { await service.stop() } }
+
+        await #expect(throws: HostServiceError.self) {
+            _ = try await Self.connection(service).switchAgentControl(paneID: "w1:p1", control: .ultracode, value: "on", expecting: SendExpectation())
+        }
+
+        #expect(service.messages(ofType: "agent.controls.switch").isEmpty)
+    }
+
+    @Test("舊主機的 agent.controls 沒有 ultracode 欄位:是 nil(不支援,不顯示)")
+    func oldHostHasNoUltracode() async throws {
+        let service = try await Self.start(features: ["agent_controls"])
+        defer { Task { await service.stop() } }
+        #expect(try await Self.connection(service).agentControls(paneID: "w1:p1").ultracode == nil)
+    }
 }
 
 /// 共用案例(`agent-controls-cases.json`,purrdr.host#344):app 讀主機回報的結構化欄位,與案例期望的目前值、可選項一致。

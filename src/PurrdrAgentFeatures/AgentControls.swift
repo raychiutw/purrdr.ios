@@ -57,6 +57,25 @@ public struct AgentControls: Sendable, Equatable {
         case hostServiceOutdated
     }
 
+    /// Ultracode 開關的狀態(`nil` 是不顯示):主機讀到是 `on`／`off`,讀不出來是 `unknown`(顯示但停用並說明)。
+    public enum UltracodeState: Equatable, Sendable {
+        case on
+        case off
+        case unknown
+    }
+
+    /// Ultracode 開關為什麼停用(purrdr.ios#1448);可切換時是 `nil`。
+    public enum UltracodeLock: Equatable, Sendable {
+        /// 主機讀不出目前是開或關(`unknown`),所以不讓切換。
+        case unreadable
+        case readOnlyDevice
+        case offline
+        case waitingForYou
+        case working
+        /// 主機服務沒宣告 `agent_controls_switch`:請更新主機服務。
+        case hostServiceOutdated
+    }
+
     private let reported: ReportedAgentControls?
     private let link: Link
     /// 主機服務沒宣告 `agent_controls`:不顯示任何值,說明需要更新主機服務。
@@ -65,11 +84,14 @@ public struct AgentControls: Sendable, Equatable {
     public let switchNeedsHostUpdate: Bool
     /// 主機回過 `unsupported`/`agent_unsupported`:這個 Agent 沒有在 app 內切換模型的功能。
     public let modelSwitchUnsupported: Bool
+    /// 主機明確沒宣告 `agent_controls_ultracode`:不顯示 Ultracode(`nil`〔還不知道〕不算)。
+    public let ultracodeUnadvertised: Bool
 
     public init(
         reported: ReportedAgentControls? = nil, needsHostUpdate: Bool = false, switchNeedsHostUpdate: Bool = false,
-        modelSwitchUnsupported: Bool = false, link: Link = Link()
+        modelSwitchUnsupported: Bool = false, ultracodeUnadvertised: Bool = false, link: Link = Link()
     ) {
+        self.ultracodeUnadvertised = ultracodeUnadvertised
         self.reported = needsHostUpdate ? nil : reported
         self.needsHostUpdate = needsHostUpdate
         self.switchNeedsHostUpdate = switchNeedsHostUpdate
@@ -144,6 +166,35 @@ public struct AgentControls: Sendable, Equatable {
     /// 模型膠囊要顯示:這個 Agent 有權限模式(Claude 這類可控制的),或主機讀到目前模型(Codex 只顯示、說明不能在 app 內切換,#384),
     /// 或主機服務太舊要提示更新。全以主機回報為準。
     public var showsModelCapsule: Bool { supportsPermissionMode || modelName != nil }
+
+    // MARK: - Ultracode(purrdr.ios#1448)
+
+    /// Ultracode 開關:主機回報 `unsupported`、沒回這欄(舊版主機服務)或沒宣告能力都是 `nil`(不顯示、不提示);
+    /// `unknown` 是顯示但停用;`known` 依值。看不懂的值當 `unknown`(不猜)。
+    public var ultracode: UltracodeState? {
+        guard !ultracodeUnadvertised, let control = reported?.ultracode else { return nil }
+        switch control.state {
+        case .unsupported: return nil
+        case .unknown: return .unknown
+        case .known:
+            switch control.value {
+            case "on": return .on
+            case "off": return .off
+            default: return .unknown
+            }
+        }
+    }
+
+    public var ultracodeLock: UltracodeLock? {
+        guard let state = ultracode else { return nil }
+        if switchNeedsHostUpdate { return .hostServiceOutdated }
+        if link.isReadOnly { return .readOnlyDevice }
+        if link.isOffline { return .offline }
+        if link.agentStatus == .blocked || link.hasPrompt { return .waitingForYou }
+        if link.agentStatus == .working { return .working }
+        if state == .unknown { return .unreadable }
+        return nil
+    }
 
     // MARK: - 停用原因
 

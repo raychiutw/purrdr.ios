@@ -2150,7 +2150,7 @@ public final class ConversationModel {
     public var controls: AgentControls {
         AgentControls(
             reported: reportedControls, needsHostUpdate: controlsNeedHostUpdate, switchNeedsHostUpdate: controlSwitchNeedsHostUpdate,
-            modelSwitchUnsupported: modelSwitchUnsupported,
+            modelSwitchUnsupported: modelSwitchUnsupported, ultracodeUnadvertised: controlsLackUltracode,
             link: AgentControls.Link(
                 isReadOnly: isReadOnly, isOffline: isOffline, hasAgent: currentAgent != nil, hasPrompt: hasAwaitingRequest,
                 agentStatus: agentStatus ?? .unknown))
@@ -2162,6 +2162,8 @@ public final class ConversationModel {
     public private(set) var controlsNeedHostUpdate = false
     /// 主機服務沒宣告 `agent_controls_switch`:看得到值,切換停用並提示更新主機服務(不退回送鍵,#1407)。
     public private(set) var controlSwitchNeedsHostUpdate = false
+    /// 主機明確沒宣告 `agent_controls_ultracode`:不顯示 Ultracode(不知道時不擋、不提示)。
+    public private(set) var controlsLackUltracode = false
     /// 主機回過 `agent_unsupported`:這個 Agent 沒有在 app 內切換模型的功能。
     public private(set) var modelSwitchUnsupported = false
     @ObservationIgnored private var controlsReadAt: Date?
@@ -2206,6 +2208,9 @@ public final class ConversationModel {
             if let advertises = await client.hostAdvertises(.agentControlsSwitch), controlSwitchNeedsHostUpdate == advertises {
                 controlSwitchNeedsHostUpdate = !advertises
             }
+            if let advertises = await client.hostAdvertises(.agentControlsUltracode), controlsLackUltracode == advertises {
+                controlsLackUltracode = !advertises
+            }
         } catch HostServiceError.hostServiceUpdateRequired {
             guard !Task.isCancelled else { return }
             if !controlsNeedHostUpdate { controlsNeedHostUpdate = true }
@@ -2245,6 +2250,8 @@ public final class ConversationModel {
     public var isSwitchingModel: Bool { controlSwitcher.isSwitchingModel }
     /// effort 切換進行中。
     public var isSwitchingEffort: Bool { controlSwitcher.isSwitchingEffort }
+    /// Ultracode 切換進行中。
+    public var isSwitchingUltracode: Bool { controlSwitcher.isSwitchingUltracode }
     /// 進行中的模型切換要切到的目錄項目名稱(sheet 的勾選列先顯示目標)。
     public var switchingModelName: String? { controlSwitcher.switchingTarget(of: .model) }
     /// 進行中的 effort 切換要切到的層級。
@@ -2295,6 +2302,19 @@ public final class ConversationModel {
 
     /// 點一個層級(以名稱):請主機切換(只用在這個 session)。
     public func chooseEffort(named level: String) async { await controlSwitcher.switchEffort(level) }
+
+    /// 開或關 Ultracode:請主機切換(只用在這個 session),依主機回報的結果顯示(purrdr.ios#1448)。
+    public func setUltracode(_ isOn: Bool) async { await controlSwitcher.switchUltracode(on: isOn) }
+
+    /// Ultracode 目前的開關:切換進行中是目標值,否則是主機回報;不顯示或讀不出是 `nil`。
+    public var ultracodeIsOn: Bool? {
+        if let target = controlSwitcher.switchingTarget(of: .ultracode) { return target == "on" }
+        switch controls.ultracode {
+        case .on: return true
+        case .off: return false
+        case .unknown, nil: return nil
+        }
+    }
 
     // MARK: - 權限模式(#306、#383)
 
