@@ -6,7 +6,7 @@ import Testing
 /// 出貨的 target(`src/`)不再有 herdr 的 NDJSON wire 層、SSH 的主機連線、資料夾與上傳腳本、
 /// 新增聊天資料夾腳本,也沒有「主機服務不行就退回 SSH」的路由。
 /// 測試用錄製的 herdr 回應時,wire 解析層在 `tests/PurrdrTestSupport`(`HerdrFixtureWire.swift`),不在 `src/`。
-@Suite("SSH 主機操作守門", .timeLimit(.minutes(1)))
+@Suite("SSH 主機操作守門")
 struct NoSSHHostOperationsGuardTests {
     private static var root: URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

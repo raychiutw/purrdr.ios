@@ -29,8 +29,7 @@ struct ConversationModelCatalogTests {
     }
 
     static func waitForCatalog(_ model: ConversationModel, source: ModelCatalogSource) async {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while model.modelCatalog.source != source, ContinuousClock.now < deadline { await Task.yield() }
+        _ = await pollUntil { model.modelCatalog.source == source }
     }
 
     @Test("沒有目錄提供者(或還沒讀到):用內建對照表,模型清單仍可選、不顯示倍率徽章")

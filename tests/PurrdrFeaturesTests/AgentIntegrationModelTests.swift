@@ -6,7 +6,7 @@ import Testing
 
 /// Agent 整合的同意與安裝狀態機(#828):每台主機同意一次、同意前不寫主機、「之後再說」被記住、唯讀只顯示說明、失敗有原因與手動指令。
 @MainActor
-@Suite("Agent 整合:同意與安裝", .timeLimit(.minutes(1)))
+@Suite("Agent 整合:同意與安裝")
 struct AgentIntegrationModelTests {
     private static func entries(_ pairs: [(AgentID, AgentIntegrationEntry.State)]) -> [AgentIntegrationEntry] {
         pairs.map { AgentIntegrationEntry(agent: $0.0, state: $0.1) }

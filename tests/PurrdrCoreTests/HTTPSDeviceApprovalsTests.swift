@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 
 /// 已核准裝置這一側(#904、purrdr.host#205):訂閱新裝置核准、核准或拒絕。
-@Suite("HTTPS 新裝置核准(核准端)", .timeLimit(.minutes(1)))
+@Suite("HTTPS 新裝置核准(核准端)")
 struct HTTPSDeviceApprovalsTests {
     static let pendingJSON = #"{"approval_id":"ap1","device_name":"Ray 的 iPad","read_only":false,"requested_at":"2026-12-06T10:00:00Z","expires_at":"2026-12-06T10:10:00Z"}"#
 

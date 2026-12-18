@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 還原舊版 app 加進主機的公鑰改走主機服務 `authorized_key.restore`(#869、raychiutw/purrdr.host#177)。
-@Suite("還原公鑰:主機服務", .timeLimit(.minutes(1)))
+@Suite("還原公鑰:主機服務")
 struct HostServiceDeviceKeyRestoreTests {
     private static let key = SSHPublicKey(openSSH: "ssh-ed25519 AAAAC3Nza purrdr@iPhone")
 

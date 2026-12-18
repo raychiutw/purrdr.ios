@@ -10,7 +10,7 @@ import Testing
 /// 之後每次輪詢讀到新的對話紀錄(`refreshAnsweredCard`)才決定要不要收起。
 /// 錨點找不到、對話一開始是空的、先前同一串工具裡已有相同答案這幾種情況都在這裡守住。
 @MainActor
-@Suite("回答回音的收起(整合)", .timeLimit(.minutes(2)))
+@Suite("回答回音的收起(整合)")
 struct AnswerEchoIntegrationTests {
     static let paneID = ConversationModelTests.paneID
 

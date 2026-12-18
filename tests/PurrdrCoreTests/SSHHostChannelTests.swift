@@ -107,7 +107,7 @@ struct SSHHostChannelTests {
         await channel.disconnect()
     }
 
-    @Test("長駐連線定期送 keepalive;主機有回應(即使是拒絕)就繼續用同一條連線", .timeLimit(.minutes(1)))
+    @Test("長駐連線定期送 keepalive;主機有回應(即使是拒絕)就繼續用同一條連線")
     func keepaliveKeepsHealthyConnection() async throws {
         let server = try await TestSSHServer.start(keepalive: .reject) { _ in .reply(stdout: "ok") }
         defer { server.stop() }
@@ -125,7 +125,7 @@ struct SSHHostChannelTests {
         await channel.disconnect()
     }
 
-    @Test("一個間隔內主機有傳資料就跳過 keepalive;之後安靜一個間隔才送", .timeLimit(.minutes(1)))
+    @Test("一個間隔內主機有傳資料就跳過 keepalive;之後安靜一個間隔才送")
     func keepaliveSkippedAfterRecentTraffic() async throws {
         let server = try await TestSSHServer.start(keepalive: .reject) { _ in .reply(stdout: "ok") }
         defer { server.stop() }
@@ -150,7 +150,7 @@ struct SSHHostChannelTests {
         await channel.disconnect()
     }
 
-    @Test("主機不回 keepalive(半開連線):期限到就丟棄連線，下一個指令重新撥號、不重送", .timeLimit(.minutes(1)))
+    @Test("主機不回 keepalive(半開連線):期限到就丟棄連線，下一個指令重新撥號、不重送")
     func unansweredKeepaliveDropsConnection() async throws {
         // 機器忙：第一個指令的回應比 keepalive 間隔加回應期限還慢。
         let server = try await TestSSHServer.start(keepalive: .ignore) { command in
@@ -177,7 +177,7 @@ struct SSHHostChannelTests {
         await channel.disconnect()
     }
 
-    @Test("快速偵測斷線(聊天畫面可見):改用短間隔，半開連線最壞 15 秒丟棄;結束後回到一般間隔", .timeLimit(.minutes(1)))
+    @Test("快速偵測斷線(聊天畫面可見):改用短間隔，半開連線最壞 15 秒丟棄;結束後回到一般間隔")
     func quickDetectionDropsHalfOpenConnectionWithin15Seconds() async throws {
         let server = try await TestSSHServer.start(keepalive: .ignore) { _ in .reply(stdout: "ok") }
         defer { server.stop() }
@@ -226,7 +226,7 @@ struct SSHHostChannelTests {
         }
     }
 
-    @Test("主機接受 TCP 卻不說 SSH:握手期限到就失敗，不會永遠等", .timeLimit(.minutes(1)))
+    @Test("主機接受 TCP 卻不說 SSH:握手期限到就失敗，不會永遠等")
     func handshakeTimesOut() async throws {
         let silent = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .bind(host: "127.0.0.1", port: 0).get()

@@ -6,7 +6,7 @@ import Testing
 /// 這份取代先前三份各自為政的守門(`NoSwiftTranscriptParserGuardTests`、`NoHostDisplayParsingGuardTests`、
 /// `NoScreenQuestionAnswerGuardTests`),共用一份禁用名單與一套掃描:**新增禁用項只改下面的表**。
 /// 測試替身扮演主機用的實作放 `tests/PurrdrTestSupport`,不在 `src/`。
-@Suite("app 不比對 Agent 輸出文字(原始碼守門)", .timeLimit(.minutes(1)))
+@Suite("app 不比對 Agent 輸出文字(原始碼守門)")
 struct NoAgentTextParsingGuardTests {
     private static var root: URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

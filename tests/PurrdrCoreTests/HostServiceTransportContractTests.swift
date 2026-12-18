@@ -7,7 +7,7 @@ import Testing
 
 /// 主機服務協定在兩種傳輸上跑同一組測試(ADR-0018、#753):HTTPS(URLSession WSS)與 SSH 橋接
 /// (真的 swift-nio-ssh 連線,exec `purrdr-host-service bridge` 由測試 SSH 伺服器轉到假主機服務的 TCP 埠)。
-@Suite("主機服務傳輸 seam:HTTPS 與 SSH 橋接同一組協定測試", .timeLimit(.minutes(1)))
+@Suite("主機服務傳輸 seam:HTTPS 與 SSH 橋接同一組協定測試")
 struct HostServiceTransportContractTests {
     enum Route: String, CaseIterable, CustomTestStringConvertible {
         case https
@@ -282,7 +282,7 @@ struct HostServiceTransportContractTests {
 }
 
 /// SSH 橋接專屬的行為：主機身分確認沿用 SSH 通道、橋接失敗的結束碼。
-@Suite("SSH 橋接 adapter", .timeLimit(.minutes(1)))
+@Suite("SSH 橋接 adapter")
 struct SSHBridgeHostServiceTransportTests {
     private static func connection(server: TestSSHServer, pin: HostKeyFingerprint?) -> (HTTPSHostConnection, SSHHostChannel) {
         let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: pin)

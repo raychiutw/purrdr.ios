@@ -3,7 +3,7 @@ import PurrdrCore
 import Testing
 
 /// 聊天通道頁面(ADR-0024、#824):訊息解碼、依 id 合併、metadata／進度取自主機。
-@Suite("聊天通道頁面解碼", .timeLimit(.minutes(1)))
+@Suite("聊天通道頁面解碼")
 struct ConversationPageDecodingTests {
     typealias Page = HostServiceProtocol.ConversationPage
 

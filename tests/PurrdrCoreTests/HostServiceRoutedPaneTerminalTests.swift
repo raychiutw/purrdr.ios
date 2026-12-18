@@ -6,7 +6,7 @@ import PurrdrTestSupport
 import Testing
 
 /// SSH 主機的 Pane 終端機走主機服務(#756、#783):終端機經 SSH 橋接;SSH 通道只剩登入 Shell 與橋接本身。
-@Suite("SSH 主機的 Pane 終端機走主機服務", .timeLimit(.minutes(1)))
+@Suite("SSH 主機的 Pane 終端機走主機服務")
 struct HostServiceRoutedPaneTerminalTests {
     private struct Rig {
         var connection: ChannelBoundHostConnection

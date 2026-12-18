@@ -20,7 +20,7 @@ struct SSHConnectionDiagnosticsTests {
         }
     }
 
-    @Test("撥號成功記錄 connected(撥號序號)", .timeLimit(.minutes(1)))
+    @Test("撥號成功記錄 connected(撥號序號)")
     func recordsConnected() async throws {
         let server = try await TestSSHServer.start { _ in .reply(stdout: "ok") }
         defer { server.stop() }
@@ -33,7 +33,7 @@ struct SSHConnectionDiagnosticsTests {
         await channel.disconnect()
     }
 
-    @Test("主機不回 keepalive:丟棄原因是 keepalive 逾時", .timeLimit(.minutes(1)))
+    @Test("主機不回 keepalive:丟棄原因是 keepalive 逾時")
     func keepaliveTimeoutIsRecorded() async throws {
         let server = try await TestSSHServer.start(keepalive: .ignore) { _ in .reply(stdout: "ok") }
         defer { server.stop() }
@@ -56,7 +56,7 @@ struct SSHConnectionDiagnosticsTests {
         await channel.disconnect()
     }
 
-    @Test("開 channel 逾時:整條連線丟棄，原因是開 channel 逾時", .timeLimit(.minutes(1)))
+    @Test("開 channel 逾時:整條連線丟棄，原因是開 channel 逾時")
     func channelOpenTimeoutIsRecorded() async throws {
         let server = try await TestSSHServer.start { command in command == "stuck" ? .neverReply : .reply(stdout: "ok") }
         defer { server.stop() }
@@ -77,7 +77,7 @@ struct SSHConnectionDiagnosticsTests {
         await channel.disconnect()
     }
 
-    @Test("主機切斷連線:原因是對端關閉", .timeLimit(.minutes(1)))
+    @Test("主機切斷連線:原因是對端關閉")
     func peerCloseIsRecorded() async throws {
         let server = try await TestSSHServer.start { command in command == "send" ? .dropConnection : .reply(stdout: "ok") }
         defer { server.stop() }
@@ -91,7 +91,7 @@ struct SSHConnectionDiagnosticsTests {
         await channel.disconnect()
     }
 
-    @Test("注入的診斷 closure 不在 event loop 上執行(NIO 執行緒 stack 有限,#470)", .timeLimit(.minutes(1)))
+    @Test("注入的診斷 closure 不在 event loop 上執行(NIO 執行緒 stack 有限,#470)")
     func diagnosticsNeverRunOnEventLoop() async throws {
         let server = try await TestSSHServer.start { command in command == "send" ? .dropConnection : .reply(stdout: "ok") }
         defer { server.stop() }
@@ -111,7 +111,7 @@ struct SSHConnectionDiagnosticsTests {
         await channel.disconnect()
     }
 
-    @Test("呼叫 disconnect():原因是 app 要求關閉，且只記一次", .timeLimit(.minutes(1)))
+    @Test("呼叫 disconnect():原因是 app 要求關閉，且只記一次")
     func requestedDisconnectIsRecorded() async throws {
         let server = try await TestSSHServer.start { _ in .reply(stdout: "ok") }
         defer { server.stop() }

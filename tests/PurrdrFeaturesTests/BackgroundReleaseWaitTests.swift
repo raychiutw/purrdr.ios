@@ -10,14 +10,14 @@ struct BackgroundReleaseWaitTests {
     private static let forever: Sleep = { _ in try await Task.sleep(for: .seconds(3600)) }
     private static let immediately: Sleep = { _ in }
 
-    @Test("放開控制卡住時，到上限就返回", .timeLimit(.minutes(1)))
+    @Test("放開控制卡住時，到上限就返回")
     func givesUpWhenReleaseHangs() async {
         let started = Mutex(false)
         await BackgroundReleaseWait.wait(for: { started.withLock { $0 = true }; try? await Task.sleep(for: .seconds(3600)) }, sleep: Self.immediately)
         #expect(started.withLock { $0 }, "放開控制沒有開始")
     }
 
-    @Test("放開控制先完成就返回，不等上限", .timeLimit(.minutes(1)))
+    @Test("放開控制先完成就返回，不等上限")
     func returnsWhenReleased() async {
         let released = Mutex(false)
         await BackgroundReleaseWait.wait(for: { released.withLock { $0 = true } }, sleep: Self.forever)

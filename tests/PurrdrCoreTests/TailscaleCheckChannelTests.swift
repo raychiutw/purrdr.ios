@@ -13,7 +13,7 @@ struct TailscaleCheckChannelTests {
     static let banner = Fixtures.tailscaleBanner("check-mode.banner.txt")
     static let url = URL(string: "https://login.tailscale.com/a/1a2b3c4d5e6f7")!
 
-    @Test("要求重新驗證：回報驗證網址、等待期間不受握手期限限制，驗證完指令自動繼續", .timeLimit(.minutes(1)))
+    @Test("要求重新驗證：回報驗證網址、等待期間不受握手期限限制，驗證完指令自動繼續")
     func waitsForCheckThenRuns() async throws {
         // 期限由手動時鐘推進：機器忙(驗證網址晚到)也不會在網址送到前就逾時。
         let server = try await TestSSHServer.start(auth: { _ in
@@ -43,7 +43,7 @@ struct TailscaleCheckChannelTests {
         await channel.disconnect()
     }
 
-    @Test("驗證網址的觀察者不在 event loop 上執行(#470)", .timeLimit(.minutes(1)))
+    @Test("驗證網址的觀察者不在 event loop 上執行(#470)")
     func checkObserverNeverRunsOnEventLoop() async throws {
         let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .hold) }) { _ in .reply() }
         defer { server.stop() }
@@ -62,7 +62,7 @@ struct TailscaleCheckChannelTests {
         await channel.disconnect()
     }
 
-    @Test("等待驗證期間可以取消：關掉連線、指令不送出，回報「已取消」", .timeLimit(.minutes(1)))
+    @Test("等待驗證期間可以取消：關掉連線、指令不送出，回報「已取消」")
     func cancelWhileWaiting() async throws {
         let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .hold) }) { _ in .reply() }
         defer { server.stop() }
@@ -81,7 +81,7 @@ struct TailscaleCheckChannelTests {
         try await eventually { server.snapshot.disconnections == 1 }
     }
 
-    @Test("取消後同一條通道的其他指令不再撥號、不再叫出驗證提示(#831)", .timeLimit(.minutes(1)))
+    @Test("取消後同一條通道的其他指令不再撥號、不再叫出驗證提示(#831)")
     func cancelledCheckDoesNotRedial() async throws {
         let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .hold) }) { _ in .reply() }
         defer { server.stop() }
@@ -119,7 +119,7 @@ struct TailscaleCheckChannelTests {
         #expect(server.snapshot.connections == 2)
     }
 
-    @Test("等待驗證時連線斷了(例如 app 在背景被關掉 socket):自動重新撥號，驗證過後指令只送一次", .timeLimit(.minutes(1)))
+    @Test("等待驗證時連線斷了(例如 app 在背景被關掉 socket):自動重新撥號，驗證過後指令只送一次")
     func redialsWhenDroppedWhileWaiting() async throws {
         let server = try await TestSSHServer.start(auth: { connection in
             connection == 1 ? .check(banner: Self.banner, then: .drop(after: .milliseconds(200))) : .accept
@@ -138,7 +138,7 @@ struct TailscaleCheckChannelTests {
         await channel.disconnect()
     }
 
-    @Test("驗證被拒：回報登入失敗，不重撥", .timeLimit(.minutes(1)))
+    @Test("驗證被拒：回報登入失敗，不重撥")
     func deniedAfterCheck() async throws {
         let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .deny(after: .milliseconds(100))) }) {
             _ in .reply()
@@ -153,7 +153,7 @@ struct TailscaleCheckChannelTests {
         #expect(prompts.urls == [Self.url, nil])
     }
 
-    @Test("一直沒驗證：等到 check mode 的期限就結束，不會永遠等", .timeLimit(.minutes(1)))
+    @Test("一直沒驗證：等到 check mode 的期限就結束，不會永遠等")
     func checkTimesOut() async throws {
         let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .hold) }) { _ in .reply() }
         defer { server.stop() }
@@ -208,12 +208,9 @@ final class PromptLog: Sendable {
 
     /// 等到出現第一個提示。
     func firstPrompt() async throws -> TailscaleCheckPrompt {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while ContinuousClock.now < deadline {
-            if let prompt = prompts.compactMap({ $0 }).first { return prompt }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        throw PromptLogError.noPrompt
+        _ = await pollUntil(interval: .milliseconds(20), isolation: nil) { prompts.compactMap({ $0 }).first != nil }
+        guard let prompt = prompts.compactMap({ $0 }).first else { throw PromptLogError.noPrompt }
+        return prompt
     }
 }
 

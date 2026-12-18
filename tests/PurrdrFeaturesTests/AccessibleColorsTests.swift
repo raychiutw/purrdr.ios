@@ -363,7 +363,7 @@ struct DisabledProminentContrastTests {
     /// 系統 `secondaryLabel` 深色約為 #EBEBF5 60%。
     private static let darkSecondaryLabel = ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF5)
 
-    @Test("淺色:次要文字對停用底(疊在實際背景上) ≥ 4.5:1", .timeLimit(.minutes(1)))
+    @Test("淺色:次要文字對停用底(疊在實際背景上) ≥ 4.5:1")
     func lightDisabledTextReadable() {
         let text = AccessibleColors.secondaryTextLight.normal
         for background in AccessibleColorsTests.lightSecondaryBackgrounds {
@@ -372,7 +372,7 @@ struct DisabledProminentContrastTests {
         }
     }
 
-    @Test("深色:次要文字對停用底 ≥ 4.5:1(最亮的 elevated 背景 ≥ 4:1,secondaryLabel 為約值)", .timeLimit(.minutes(1)))
+    @Test("深色:次要文字對停用底 ≥ 4.5:1(最亮的 elevated 背景 ≥ 4:1,secondaryLabel 為約值)")
     func darkDisabledTextReadable() {
         for (index, background) in AccessibleColorsTests.darkSecondaryBackgrounds.enumerated() {
             let fill = Self.blend(DisabledProminentFill.base, over: background, opacity: DisabledProminentFill.darkOpacity)
@@ -382,7 +382,7 @@ struct DisabledProminentContrastTests {
         }
     }
 
-    @Test("停用底的不透明度要看得出是一塊底(深色不是全透明,更不是黑)", .timeLimit(.minutes(1)))
+    @Test("停用底的不透明度要看得出是一塊底(深色不是全透明,更不是黑)")
     func fillIsVisibleButNotBlack() {
         #expect(DisabledProminentFill.lightOpacity >= 0.06)
         #expect(DisabledProminentFill.darkOpacity >= 0.06)

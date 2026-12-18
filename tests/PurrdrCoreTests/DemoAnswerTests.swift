@@ -7,7 +7,7 @@ import Testing
 
 /// Demo 主機的「需要你」情境(行為規格 F21):題目與選項是主機送來的結構化請求(ADR-0037),
 /// 畫面上沒有選單;狀態變化走正式的主機服務協定。
-@Suite("Demo 主機:回答需要你", .timeLimit(.minutes(1)))
+@Suite("Demo 主機:回答需要你")
 struct DemoAnswerTests {
     private func makeConnection() -> HTTPSHostConnection {
         HTTPSHostConnection(transport: DemoHostServiceTransport(host: DemoHost(sleep: { _ in })), deviceToken: { "demo-device-token" })

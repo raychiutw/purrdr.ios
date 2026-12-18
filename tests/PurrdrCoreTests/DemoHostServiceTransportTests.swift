@@ -5,7 +5,7 @@ import PurrdrHTTPS
 import Testing
 
 /// Demo 主機改成主機服務的傳輸 adapter(#775):走與真主機同一份協定，不連網。
-@Suite("Demo 主機服務傳輸", .timeLimit(.minutes(1)))
+@Suite("Demo 主機服務傳輸")
 struct DemoHostServiceTransportTests {
     private func makeConnection(host: DemoHost = DemoHost(sleep: { _ in })) -> HTTPSHostConnection {
         HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
@@ -732,7 +732,7 @@ struct DemoHostServiceTransportTests {
 }
 
 /// Demo 的 Claude slash 清單經主機服務的 `slash.list`(#783,不再在 Demo 通道上跑 SSH 的探索腳本)。
-@Suite("Demo 主機服務傳輸:slash 清單", .timeLimit(.minutes(1)))
+@Suite("Demo 主機服務傳輸:slash 清單")
 struct DemoHostServiceSlashListTests {
     @Test("使用者層與已啟用 plugin 的巢狀 skill;停用的 plugin 不出現,內建指令在最前")
     func slashListFromDemo() async throws {

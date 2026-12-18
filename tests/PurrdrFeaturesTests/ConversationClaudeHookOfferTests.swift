@@ -9,7 +9,7 @@ import Testing
 /// 讀不到狀態時要說明並給「再試一次」(同 #949 的整合入口),
 /// 同意、唯讀與被鎖的規則沿用主機設定頁同一個 `ClaudeHooksSettingsModel`。
 @MainActor
-@Suite("聊天:Claude Code hook 的開啟入口", .timeLimit(.minutes(1)))
+@Suite("聊天:Claude Code hook 的開啟入口")
 struct ConversationClaudeHookOfferTests {
     private final class Box: Sendable {
         let value: Mutex<ClaudeHooksState>

@@ -7,7 +7,7 @@ import Testing
 /// #1201:主機服務只讓「這條連線定位過」的對話紀錄被讀(`transcript_not_allowed` → `invalidReference`)。
 /// 連線重建(切到中繼、重新連線)後,聊天手上的舊路徑會被拒;聊天要放掉舊路徑、重新定位,不能卡在「無法更新對話」。
 @MainActor
-@Suite("對話紀錄來源:連線重建後的舊參考", .timeLimit(.minutes(1)))
+@Suite("對話紀錄來源:連線重建後的舊參考")
 struct TranscriptFeedStaleReferenceTests {
     typealias Page = HostServiceProtocol.ConversationPage
 

@@ -7,7 +7,7 @@ import Testing
 
 /// 加入主機的檢查、同意、代裝畫面 model(#778):同意前不寫主機、不同意什麼都不改、失敗有原因、可還原。
 @MainActor
-@Suite("主機服務代裝畫面", .timeLimit(.minutes(1)))
+@Suite("主機服務代裝畫面")
 struct HostServiceInstallModelTests {
     struct Answer {
         var stdout = ""

@@ -1,11 +1,12 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 
 /// 端到端測試用的真主機服務(#777):啟動 CI 取得的 `purrdr-host-service` 執行檔，背後接 `scripts/e2e/fake-herdr.py`。
 ///
 /// 環境變數 `PURRDR_HOST_SERVICE_BINARY` 沒設就是「沒有真主機服務」:端到端測試略過，CI 另有守門測試不允許略過。
-/// 所有等待都有時限且不佔住 cooperative thread:swift-testing 的 `timeLimit` 中斷不了同步阻塞。
+/// 所有等待都有時限且不佔住 cooperative thread:swift-testing 的 time limit 中斷不了同步阻塞。
 final class RealHostService: @unchecked Sendable {
     static let binaryPath: String? = ProcessInfo.processInfo.environment["PURRDR_HOST_SERVICE_BINARY"].flatMap { $0.isEmpty ? nil : $0 }
     static var isAvailable: Bool { binaryPath != nil }
@@ -227,11 +228,7 @@ final class RealHostService: @unchecked Sendable {
     // MARK: - 有時限的等待
 
     private static func waitFor(_ what: String, timeout: Duration = .seconds(20), _ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while ContinuousClock.now < deadline {
-            if condition() { return }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        if await pollUntil(limit: timeout, interval: .milliseconds(50), { condition() }) { return }
         trace("逾時:\(what)")
         throw E2EError.timeout(what)
     }
@@ -240,12 +237,7 @@ final class RealHostService: @unchecked Sendable {
     private static func waitForExit(_ process: Process, timeout: Duration) async -> Bool {
         let box = ProcessBox(process)
         return await Task.detached {
-            let deadline = ContinuousClock.now + timeout
-            while box.process.isRunning {
-                if ContinuousClock.now >= deadline { return false }
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-            return true
+            await pollUntil(limit: timeout, interval: .milliseconds(50), isolation: nil) { !box.process.isRunning }
         }.value
     }
 

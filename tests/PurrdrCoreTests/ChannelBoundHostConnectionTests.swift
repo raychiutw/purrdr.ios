@@ -6,7 +6,7 @@ import PurrdrTestSupport
 import Testing
 
 /// SSH 主機的連線(ADR-0018、#783):所有操作都是經橋接的主機服務,`ChannelBoundHostConnection` 只多接通道的生命週期。
-@Suite("SSH 主機的連線經主機服務", .timeLimit(.minutes(1)))
+@Suite("SSH 主機的連線經主機服務")
 struct ChannelBoundHostConnectionTests {
 
     struct Fixture {

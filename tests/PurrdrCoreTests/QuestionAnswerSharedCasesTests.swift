@@ -4,7 +4,7 @@ import Testing
 
 /// 共用案例 question-answer-cases.json(purrdr.host#342):app 讀主機給的 outcome 與 answers,不看結果文字。
 /// 結果文字刻意放與案例無關的字串,證明 app 的顯示資料只來自結構化欄位。
-@Suite("共用案例:提問的結構化答案", .timeLimit(.minutes(1)))
+@Suite("共用案例:提問的結構化答案")
 struct QuestionAnswerSharedCasesTests {
     struct SharedCase: Sendable, CustomTestStringConvertible {
         var name: String

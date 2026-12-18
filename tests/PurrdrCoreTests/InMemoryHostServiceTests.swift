@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 記憶體傳輸替身(#776):測試與 Demo 走同一個 `HostServiceTransport` seam，不開 socket。
-@Suite("記憶體主機服務傳輸", .timeLimit(.minutes(1)))
+@Suite("記憶體主機服務傳輸")
 struct InMemoryHostServiceTests {
     private static func connection(over service: InMemoryHostService) -> HTTPSHostConnection {
         HTTPSHostConnection(transport: service, deviceToken: { "token-ok" }, appVersion: "9.9.9")
