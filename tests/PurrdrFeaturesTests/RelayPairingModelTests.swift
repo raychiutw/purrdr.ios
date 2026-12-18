@@ -365,6 +365,31 @@ struct RelayPairingModelTests {
         other.cancel()
     }
 
+    @Test("待核准帶 approval_id:記下這次配對自己的核准請求識別;舊主機沒帶是 nil;重新掃描就清掉")
+    func pendingRemembersApprovalID() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.keepsOpen = true
+        pairing.statuses = [.pending(verificationCode: "123456", expiresAt: "2099-01-01T00:00:00Z", approvalID: "9f2c41d07ab3e655")]
+        let model = Self.model(pairing)
+        model.begin(try Self.invitation())
+        await Self.waitUntil { model.isWaitingForApproval }
+        #expect(model.approvalID == "9f2c41d07ab3e655")
+
+        model.cancel()
+        #expect(model.approvalID == "9f2c41d07ab3e655")
+        model.reset()
+        #expect(model.approvalID == nil)
+
+        let legacy = FakeRelayPairing()
+        legacy.keepsOpen = true
+        legacy.statuses = [.pending(verificationCode: "654321", expiresAt: "2099-01-01T00:00:00Z")]
+        let old = Self.model(legacy)
+        old.begin(try Self.invitation())
+        await Self.waitUntil { old.isWaitingForApproval }
+        #expect(old.approvalID == nil)
+        old.cancel()
+    }
+
     @Test("狀態事件自動前進:待核准時再收到核准,不需手動重新整理")
     func advancesOnStatusEvents() async throws {
         let pairing = FakeRelayPairing()
