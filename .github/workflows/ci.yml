@@ -247,6 +247,9 @@ jobs:
           scripts/check-beta-workflow.sh
           sh scripts/tests/beta-workflow-test.sh
 
+      - name: 等待 TestFlight 只認完全相同的 bundle id
+        run: ruby scripts/tests/wait-for-testflight-test.rb
+
       - name: 守門的逐步驟指令輸出測試(#1396)
         run: sh scripts/tests/workflow-guard-commands-json-test.sh
 

@@ -35,4 +35,12 @@ package final class UnknownInterpretationReporter {
     package func note(requests: [HostServiceProtocol.AgentRequest], agent: String?, to events: DiagnosticEvents?) {
         record(UnknownInterpretation.kinds(in: requests), agent: agent, to: events)
     }
+
+    package func note(closing reason: TerminalCloseReason, agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(closing: reason), agent: agent, to: events)
+    }
+
+    package func note(failure reason: TerminalFailureReason, agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(failure: reason), agent: agent, to: events)
+    }
 }

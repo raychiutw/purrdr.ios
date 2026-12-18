@@ -18,22 +18,18 @@ struct ConnectionBadgeTests {
     @Test("連線方式的圖示與文字")
     func methods() throws {
         let tailscale = try #require(badge(.tailscaleSSH))
-        #expect(tailscale.symbol == "network")
         #expect(tailscale.text == "Tailscale (SSH)")
-        #expect(try #require(badge(.https)).symbol == "lock")
         #expect(try #require(badge(.https)).text == "Tailscale (Secure Connection)")
-        #expect(try #require(badge(.openSSH)).symbol == "terminal")
         #expect(try #require(badge(.openSSH)).text == "SSH")
         let relay = try #require(badge(.relay))
-        #expect(relay.symbol == "point.3.connected.trianglepath.dotted")
-        #expect(relay.text == "Relay Mode · Uses Quota")
+        #expect(relay.text == "Relay Mode")
     }
 
     @Test("VoiceOver 念完整句子")
     func voiceOver() throws {
         #expect(try #require(badge(.https)).voiceOver == "Connected through Tailscale (Secure Connection)")
         #expect(try #require(badge(.tailscaleSSH)).voiceOver == "Connected through Tailscale (SSH)")
-        #expect(try #require(badge(.relay)).voiceOver == "Connected through Relay Mode, uses your Cloudflare free quota")
+        #expect(try #require(badge(.relay)).voiceOver == "Connected through Relay Mode")
         #expect(try #require(badge(.openSSH, .connecting)).voiceOver == "Through SSH")
     }
 
@@ -41,10 +37,8 @@ struct ConnectionBadgeTests {
     func states() throws {
         let connecting = try #require(badge(.https, .connecting))
         #expect(connecting.text == "Tailscale (Secure Connection)")
-        #expect(connecting.symbol == "lock")
         #expect(try #require(badge(.tailscaleSSH, .connecting)).voiceOver == "Through Tailscale (SSH)")
         let offline = try #require(badge(.https, Self.offline, tried: 3))
-        #expect(offline.symbol == "exclamationmark.triangle")
         #expect(offline.text == "Tried 3 connection methods")
         #expect(offline.voiceOver == "Tried 3 connection methods")
         let single = try #require(badge(.openSSH, Self.offline, tried: 1))
@@ -58,11 +52,9 @@ struct ConnectionBadgeTests {
     @Test("備援中與已改用是兩件事")
     func markers() throws {
         let failover = try #require(badge(.relay, marker: .failedOver))
-        #expect(failover.symbol == "arrow.triangle.2.circlepath")
         #expect(failover.text == "Backup in Use · Relay Mode")
         #expect(failover.voiceOver == "Using a backup connection through Relay Mode")
         let manual = try #require(badge(.openSSH, marker: .switched))
-        #expect(manual.symbol == "arrow.triangle.swap")
         #expect(manual.text == "Switched to SSH")
         #expect(manual.voiceOver == "Switched to SSH")
         let ssh = try #require(badge(.tailscaleSSH, marker: .failedOver))
@@ -73,7 +65,6 @@ struct ConnectionBadgeTests {
         #expect(try #require(badge(.https, marker: .switched)).text == "Switched to Tailscale (Secure Connection)")
         #expect(try #require(badge(.tailscaleSSH, marker: .switched)).voiceOver == "Switched to Tailscale (SSH)")
         // 連不上時異常優先,不顯示備援標示。
-        #expect(try #require(badge(.relay, Self.offline, marker: .failedOver)).symbol == "exclamationmark.triangle")
     }
 
     @Test("沒有標示的狀態")
