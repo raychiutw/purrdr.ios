@@ -53,7 +53,7 @@ struct ConnectionAdditionClaimsTests {
     }
 
     func makeAdditions(built: Built) -> ConnectionAdditions {
-        ConnectionAdditions { method, host in
+        ConnectionAdditions { method, _, host in
             guard method == .relay else { return nil }
             let parts = RelaySetupModelTests.makeParts()
             parts.pairing.keepsOpen = true
