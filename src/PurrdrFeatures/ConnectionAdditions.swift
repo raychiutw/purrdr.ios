@@ -258,6 +258,8 @@ package final class HTTPSConnectionAddition: FormConnectionAddition {
         return host
     }
 
+    package var approvalID: String? { nil }
+
     package func end() {
         form.cancelTest()
         form.discardUnsavedPairing()
