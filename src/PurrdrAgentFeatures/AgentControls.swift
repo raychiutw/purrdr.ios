@@ -51,6 +51,7 @@ public struct AgentControls: Sendable, Equatable {
         case unreadable
     }
 
+    // 以下三個是語意別名(讓各控制項的呼叫端讀起來清楚),不是過渡用的相容層。
     public typealias PermissionModeLock = ControlLock
     public typealias ModelChoiceLock = ControlLock
     public typealias UltracodeLock = ControlLock

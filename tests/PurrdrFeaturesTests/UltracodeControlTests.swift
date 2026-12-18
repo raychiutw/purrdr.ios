@@ -201,6 +201,8 @@ struct SharedControlLockTests {
         Row(name: "唯讀", link: .init(isReadOnly: true), permission: .readOnlyDevice, model: .readOnlyDevice, ultracode: .readOnlyDevice),
         Row(name: "離線", link: .init(isOffline: true), permission: .offline, model: .offline, ultracode: .offline),
         Row(name: "等你回覆", link: .init(agentStatus: .blocked), permission: .waitingForYou, model: .waitingForYou, ultracode: .waitingForYou),
+        // 畫面有提問時切換會把按鍵送進提問,所以三個控制項(含權限模式)都停用。
+        Row(name: "有提問在等", link: .init(hasPrompt: true, agentStatus: .idle), permission: .waitingForYou, model: .waitingForYou, ultracode: .waitingForYou),
         // 工作中:權限模式不預先停用(由主機回 busy),其他兩者停用。
         Row(name: "工作中", link: .init(agentStatus: .working), permission: nil, model: .working, ultracode: .working),
         Row(name: "閒置", link: .init(agentStatus: .idle), permission: nil, model: nil, ultracode: nil),
