@@ -155,7 +155,7 @@ public struct HostScreens {
     /// 既有主機新增、換服務或重新配對一組中繼連線(#1331、#1375):和第一台主機的引導同一套(選中繼服務、設定碼、主機執行 `purrdr relay set`、
     /// 掃配對 QR、核准),結果併進這台主機。**不經 HTTPS／SSH、不呼叫 `relay.access`、不複製其他連線的裝置權杖**。
     /// `replacing`:更新那一組既有的中繼連線(沿用 `ConnectionID`);`nil` 是新增。兩者都不改目前使用的連線。沒有配對入口或中繼服務清單時 `nil`。
-    public func makeRelayConnectionSetup(for host: HostConfiguration, replacing: ConnectionID? = nil) -> RelaySetupModel? {
+    func makeRelayConnectionSetup(for host: HostConfiguration, replacing: ConnectionID? = nil) -> RelaySetupModel? {
         let hosts = hosts
         let hostID = host.id
         guard RelayConnectionOffer.canReplace(host) == (replacing != nil) else { return nil }
@@ -181,8 +181,15 @@ public struct HostScreens {
         return setup
     }
 
-    func relayConnectionAddition(for host: HostConfiguration) -> RelayConnectionAddition? {
-        makeRelayConnectionSetup(for: host).map(RelayConnectionAddition.init(setup:))
+    func relayConnectionAddition(for host: HostConfiguration, mode: ConnectionAdditionMode) -> RelayConnectionAddition? {
+        if let replaced = mode.replacedConnection,
+            host.connections.first(where: { $0.id == replaced })?.connection.method != .relay
+        {
+            return nil
+        }
+        guard let setup = makeRelayConnectionSetup(for: host, replacing: mode.replacedConnection) else { return nil }
+        if case .pairingAgain = mode { setup.scanExistingHost() }
+        return RelayConnectionAddition(setup: setup)
     }
 
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。

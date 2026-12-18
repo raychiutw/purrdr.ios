@@ -280,6 +280,14 @@ extension ConnectionMethodsPage {
 struct AddingConnectionRowLabel: View {
     let addition: ConnectionAddition
 
+    private var title: Text {
+        switch addition.mode {
+        case .adding: Text("Adding Relay Mode…")
+        case .settingUpAgain: Text("Changing Relay Service…")
+        case .pairingAgain: Text("Pairing Again…")
+        }
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             if case .failed = addition.phase {
@@ -292,7 +300,7 @@ struct AddingConnectionRowLabel: View {
                     .frame(minWidth: 28)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text("Adding Relay Mode…")
+                title
                 if case .failed = addition.phase {
                     Text("It didn’t finish. Tap to see why.")
                         .foregroundStyle(.secondaryText)

@@ -15,11 +15,13 @@ struct ConnectionAdditionsTests {
 
     final class Built {
         var parts: [UUID: RelaySetupModelTests.Parts] = [:]
+        var modes: [UUID: ConnectionAdditionMode] = [:]
     }
 
     func makeAdditions(built: Built = Built(), keepsOpen: Bool = true, statuses: [RelayPairingStatus] = []) -> ConnectionAdditions {
-        ConnectionAdditions { method, host in
+        ConnectionAdditions { method, mode, host in
             guard method == .relay else { return nil }
+            built.modes[host.id] = mode
             let parts = RelaySetupModelTests.makeParts()
             parts.pairing.keepsOpen = keepsOpen
             parts.pairing.statuses = statuses
@@ -50,6 +52,23 @@ struct ConnectionAdditionsTests {
         #expect(addition.hostID == host.id)
         #expect(additions.inProgress(for: host.id) === addition)
         #expect(additions.inProgress(for: other.id) == nil)
+    }
+
+    @Test("取代這一組(重新配對):流程記下取代哪一組,adapter 拿到同一個模式;一般新增是新增模式")
+    func replacingModeIsCarriedToTheAdapter() throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let relayID = ConnectionID(UUID())
+
+        let repair = try #require(additions.begin(.relay, on: host, mode: .pairingAgain(relayID)))
+        let adding = try #require(additions.begin(.relay, on: other))
+
+        #expect(repair.mode == .pairingAgain(relayID))
+        #expect(repair.mode.replacedConnection == relayID)
+        #expect(built.modes[host.id] == .pairingAgain(relayID))
+        #expect(adding.mode == .adding)
+        #expect(adding.mode.replacedConnection == nil)
+        #expect(ConnectionAdditionMode.settingUpAgain(relayID).replacedConnection == relayID)
     }
 
     @Test("沒有 adapter 的種類開不了新增")
@@ -212,5 +231,61 @@ struct ConnectionAdditionsHostsTests {
         #expect(addition.phase == .cancelled)
         #expect(setup.setupCode == nil)
         #expect(model.connectionAdditions.inProgress(for: host.id) == nil)
+    }
+
+    func makeHosts(_ hosts: [HostConfiguration]) -> HostsModel {
+        let store = MemoryHostStore()
+        store.hosts = hosts
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess.ungated(usesRelayFakes: true),
+            makeChannel: ChannelFactory().make)
+        model.relayServices = RelaySetupModelTests.makeParts().binding
+        model.load()
+        return model
+    }
+
+    static let relayHost = HostConfiguration(name: "公司桌機", hostService: HostServiceAddress("office.tail1234.ts.net")!)
+        .addingConnection(.relay(RelayPairingIntoExistingHostTests.address))
+
+    @Test("重新配對經新增流程:從掃 QR 開始、更新既有那一組;畫面收起後仍在進行,刪除主機才結束")
+    func pairingAgainRunsThroughTheModule() async throws {
+        let host = Self.relayHost
+        let relayID = try #require(host.connections.first { $0.connection.method == .relay }).id
+        let model = makeHosts([host])
+
+        let addition = try #require(model.connectionAdditions.begin(.relay, on: host, mode: .pairingAgain(relayID)))
+        let setup = try #require(addition.relaySetup)
+
+        #expect(setup.step == .scanning)
+        #expect(setup.pairing.updatesExistingConnection)
+        #expect(addition.mode == .pairingAgain(relayID))
+        #expect(model.connectionAdditions.inProgress(for: host.id) === addition)
+
+        try await model.delete(host.id)
+
+        #expect(addition.phase == .cancelled)
+    }
+
+    @Test("換中繼服務經新增流程:從選中繼服務開始、更新既有那一組")
+    func changingServiceRunsThroughTheModule() throws {
+        let host = Self.relayHost
+        let relayID = try #require(host.connections.first { $0.connection.method == .relay }).id
+        let model = makeHosts([host])
+
+        let addition = try #require(model.connectionAdditions.begin(.relay, on: host, mode: .settingUpAgain(relayID)))
+        let setup = try #require(addition.relaySetup)
+
+        #expect(setup.step == .chooseService)
+        #expect(setup.pairing.updatesExistingConnection)
+        #expect(addition.mode == .settingUpAgain(relayID))
+    }
+
+    @Test("取代模式只接受這台主機既有的中繼那一組;沒有中繼的主機開不了")
+    func replacingNeedsAnExistingRelayConnection() throws {
+        let https = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)
+        let model = makeHosts([https, Self.relayHost])
+
+        #expect(model.connectionAdditions.begin(.relay, on: https, mode: .pairingAgain(https.currentConnectionID)) == nil)
+        #expect(model.connectionAdditions.begin(.relay, on: Self.relayHost, mode: .pairingAgain(Self.relayHost.currentConnectionID)) == nil)
     }
 }
