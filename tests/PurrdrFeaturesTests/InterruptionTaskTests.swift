@@ -88,4 +88,64 @@ struct InterruptionTaskTests {
         center.endTask(InterruptionTask("outer"))
         #expect(center.host == nil)
     }
+
+    struct Item: Identifiable {
+        let id: Int
+    }
+
+    final class Dismissals {
+        var count = 0
+    }
+
+    static func counting(_ dismissals: Dismissals) -> InterruptionContent {
+        InterruptionContent(kind: .expiringAnswer, summary: "A", view: { AnyView(EmptyView()) }, dismissed: { dismissals.count += 1 })
+    }
+
+    @Test("決定呈現任務 sheet 的當下就登記任務,不等畫面出現")
+    func presentingATaskSheetBeginsItsTaskAtOnce() {
+        let center = InterruptionCenter()
+        var sheet = InterruptionTaskSheet<Item>()
+
+        sheet.present(Item(id: 1), in: center)
+        center.submit(Self.request("a"), content: Self.content(.expiringAnswer, "A"))
+
+        #expect(sheet.item?.id == 1)
+        #expect(sheet.task != nil)
+        #expect(center.host == sheet.task)
+        #expect(center.presented == nil)
+        #expect(center.waitingCard?.id == Self.request("a"))
+    }
+
+    @Test("程式收起任務 sheet:疊在上面的打斷不算使用者按稍後,改到最上層呈現")
+    func closingTheTaskSheetIsNotAUserDismissal() {
+        let center = InterruptionCenter()
+        let dismissals = Dismissals()
+        var sheet = InterruptionTaskSheet<Item>()
+        sheet.present(Item(id: 1), in: center)
+        let host = sheet.task
+        center.submit(Self.request("a"), content: Self.counting(dismissals))
+        center.open(Self.request("a"))
+
+        sheet.close(in: center)
+        center.dismissedByUser(Self.request("a"), from: host)
+
+        #expect(sheet.item == nil)
+        #expect(dismissals.count == 0)
+        #expect(center.presented == Self.request("a"))
+        #expect(center.host == nil)
+    }
+
+    @Test("使用者下滑收起疊在任務 sheet 上的打斷:算使用者的動作")
+    func swipingAnInterruptionOnTheTaskSheetIsAUserDismissal() {
+        let center = InterruptionCenter()
+        let dismissals = Dismissals()
+        var sheet = InterruptionTaskSheet<Item>()
+        sheet.present(Item(id: 1), in: center)
+        center.submit(Self.request("a"), content: Self.counting(dismissals))
+        center.open(Self.request("a"))
+
+        center.dismissedByUser(Self.request("a"), from: sheet.task)
+
+        #expect(dismissals.count == 1)
+    }
 }

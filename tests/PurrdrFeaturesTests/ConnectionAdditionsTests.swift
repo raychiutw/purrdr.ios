@@ -194,6 +194,40 @@ struct ConnectionAdditionsTests {
         #expect(additions.inProgress(for: host.id) == nil)
         #expect(additions.inProgress(for: other.id) === otherAddition)
     }
+
+    @MainActor
+    final class StubAddition: ConnectionAdditionAdapter {
+        var phase: ConnectionAdditionPhase = .settingUp
+        var approvalID: String? { nil }
+        private(set) var ended = false
+        func end() { ended = true }
+    }
+
+    @MainActor
+    final class Stubs {
+        var made: [StubAddition] = []
+    }
+
+    @Test("失敗的新增換別種開始:結束失敗的那個、開使用者選的那種;同一種仍接回失敗的那個")
+    func failedAdditionGivesWayToAnotherMethod() throws {
+        let stubs = Stubs()
+        let additions = ConnectionAdditions { _, _, _ in
+            let stub = StubAddition()
+            stubs.made.append(stub)
+            return stub
+        }
+        let failed = try #require(additions.begin(.relay, on: host))
+        stubs.made[0].phase = .failed(.relay(.denied))
+
+        #expect(additions.begin(.relay, on: host) === failed)
+        let https = try #require(additions.begin(.https, on: host))
+
+        #expect(https !== failed)
+        #expect(https.method == .https)
+        #expect(failed.phase == .cancelled)
+        #expect(stubs.made[0].ended)
+        #expect(additions.inProgress(for: host.id) === https)
+    }
 }
 
 @MainActor

@@ -111,8 +111,8 @@ struct ConnectionAdditionClaimsTests {
         #expect(theirs.model.actionable.map(\.id) == ["elsewhere"])
     }
 
-    @Test("新增結束後,期間到達的請求不再出現;成員重建後重新訂閱也不出現")
-    func heldRequestsStayClaimedAfterTheAdditionEnds() async throws {
+    @Test("新增結束後,沒拿到 approval_id 時暫緩的請求放行;成員重建後重新訂閱也照常")
+    func heldRequestsWithoutIDAreReleasedAfterTheAdditionEnds() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
         let mine = await watch(additions, host: host)
@@ -120,14 +120,60 @@ struct ConnectionAdditionClaimsTests {
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built)
         await mine.push(.opened(Self.request("own")))
+        #expect(mine.model.actionable.isEmpty)
 
         addition.cancel()
 
-        #expect(mine.model.actionable.isEmpty)
+        #expect(mine.model.actionable.map(\.id) == ["own"])
         let rebuilt = await watch(additions, host: host, pending: [Self.request("own")])
         defer { rebuilt.task.cancel() }
-        #expect(rebuilt.model.pending.map(\.id) == ["own"])
-        #expect(rebuilt.model.actionable.isEmpty)
+        #expect(rebuilt.model.actionable.map(\.id) == ["own"])
+    }
+
+    @Test("配對失敗結束這一次嘗試:沒拿到 approval_id 時暫緩的請求放行")
+    func heldRequestsAreReleasedWhenThePairingFails() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try await waitForApproval(addition, built: built)
+        await mine.push(.opened(Self.request("own")))
+        #expect(mine.model.actionable.isEmpty)
+
+        try #require(built.parts[host.id]).pairing.send(.denied)
+        await RelayPairingModelTests.waitUntil { addition.phase == .failed(.relay(.denied)) }
+
+        #expect(mine.model.actionable.map(\.id) == ["own"])
+    }
+
+    @Test("同一次新增重試(再掃一次):每一次拿到的 approval_id 那一筆都不出現,別人的照常")
+    func retryKeepsEveryOwnRequestHidden() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        let setup = try #require(addition.relaySetup)
+        setup.select(accountID: RelaySetupModelTests.accountID)
+        let roomID = try #require(setup.setupCode?.roomID)
+        setup.beginScanning()
+        #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
+        let parts = try #require(built.parts[host.id])
+        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
+        try sendPending(addition, built: built, approvalID: "first")
+        await RelayPairingModelTests.waitUntil { addition.approvalID == "first" }
+        await mine.push(.opened(Self.request("first")))
+
+        setup.pairing.reset()
+        #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
+        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 2 }
+        try sendPending(addition, built: built, approvalID: "second")
+        await RelayPairingModelTests.waitUntil { addition.approvalID == "second" }
+        await mine.push(.opened(Self.request("second")))
+        await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
+
+        #expect(mine.model.actionable.map(\.id) == ["ipad"])
     }
 
     @Test("新增結束後才到的請求照常出現")
@@ -213,7 +259,7 @@ struct ConnectionAdditionClaimsTests {
         #expect(mine.model.actionable.map(\.id) == ["ipad"])
     }
 
-    @Test("舊主機(pending 沒帶 approval_id):期間到的請求全部暫緩,新增結束後仍不出現")
+    @Test("舊主機(pending 沒帶 approval_id):期間到的請求全部暫緩,新增結束後放行")
     func legacyHostHoldsEverythingThatArrivesWhileWaiting() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
@@ -228,7 +274,7 @@ struct ConnectionAdditionClaimsTests {
         #expect(mine.model.actionable.isEmpty)
 
         addition.cancel()
-        #expect(mine.model.actionable.isEmpty)
+        #expect(mine.model.actionable.map(\.id) == ["own", "ipad"])
     }
 
     @Test("帶 approval_id 的新增結束後:自己那一筆仍不出現(含成員重建、之前沒見過),別人的照常")

@@ -1,7 +1,9 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 @testable import PurrdrFeatures
@@ -93,6 +95,44 @@ struct SSHConnectionAdditionTests {
 
         guard case .failed(.connection) = addition.phase else { Issue.record("沒有失敗:\(addition.phase)"); return }
         #expect(model.connectionAdditions.inProgress(for: host.id) === addition)
+    }
+
+    @Test(
+        "測試連線期間不產生核准請求:這台主機到的請求照常可處理",
+        arguments: [HostConfiguration.ConnectionMethod.tailscaleSSH, .openSSH])
+    func connectingDoesNotHoldApprovalRequests(method: HostConfiguration.ConnectionMethod) async throws {
+        let stuck = FakeHost()
+        await stuck.expect(HerdrCommand.operatingSystem, reply: FakeReply(keepsOpen: true))
+        let store = MemoryHostStore()
+        store.hosts = [host]
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess.ungated(usesRelayFakes: true),
+            sleep: { _ in try await suspendUntilCancelled() }, makeChannel: ChannelFactory(stuck).make)
+        model.load()
+        let approvalHost = ConnectionAdditionClaimsTests.ApprovalHost()
+        let approvals = DeviceApprovalsModel(host: approvalHost, claims: model.connectionAdditions.approvalClaims(forHost: host.id))
+        let watching = Task { await approvals.observe() }
+        defer { watching.cancel() }
+        await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
+        approvalHost.push(.snapshot([]))
+        await RelayPairingModelTests.waitUntil { approvals.isLive }
+        let addition = try #require(model.connectionAdditions.begin(method, on: host))
+        let form = try #require(addition.sshForm)
+        Self.fill(form)
+        if method == .openSSH {
+            form.authentication = .password
+            form.password = "hunter2"
+        }
+        let testing = Task { await form.test() }
+        await pollWhile { addition.phase != .connecting }
+        #expect(addition.phase == .connecting)
+
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
+        await pollWhile { approvals.pending.count != 1 }
+
+        #expect(approvals.actionable.map(\.id) == ["ipad"])
+        addition.cancel()
+        await testing.value
     }
 
     @Test("明確取消:流程結束、不存任何東西;之後再開始是新的流程")

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
@@ -23,7 +24,10 @@ struct HTTPSConnectionAdditionTests {
         let http: ApprovalHTTP
         let gate: PollGate
 
-        init(host: HostConfiguration, pairApproval: String = HostConnectionFlowApprovalTests.pending, statuses: [String]) async throws {
+        init(
+            host: HostConfiguration, pairApproval: String = HostConnectionFlowApprovalTests.pending, statuses: [String],
+            sleep: Sleep? = nil
+        ) async throws {
             store = MemoryHostStore()
             store.hosts = [host]
             tokens = InMemoryDeviceTokenStore()
@@ -35,11 +39,12 @@ struct HTTPSConnectionAdditionTests {
             ) { _, _ in connection }
             let gate = PollGate()
             self.gate = gate
+            let gated: Sleep = { duration in
+                if duration == HostConnectionFlow.approvalPollInterval { await gate.pass() } else { try await suspendUntilCancelled() }
+            }
             model = HostsModel(
                 store: store, demoChannel: InertHostChannel(), hostService: access,
-                sleep: { duration in
-                    if duration == HostConnectionFlow.approvalPollInterval { await gate.pass() } else { try await suspendUntilCancelled() }
-                },
+                sleep: sleep ?? gated,
                 makeChannel: ChannelFactory().make)
             model.load()
         }
@@ -142,7 +147,7 @@ struct HTTPSConnectionAdditionTests {
         #expect(approvals.actionable.map(\.id) == ["ipad"])
     }
 
-    @Test("舊主機(沒有 approval_id):等核准期間到的請求全部暫緩,新增結束後仍不出現")
+    @Test("舊主機(沒有 approval_id):等核准期間到的請求全部暫緩,新增結束後放行")
     func legacyHostHoldsEverythingThatArrivesWhileWaiting() async throws {
         let rig = try await Rig(host: host, statuses: [HostConnectionFlowApprovalTests.pending])
         let (approvalHost, approvals, watching) = await watchApprovals(rig)
@@ -159,7 +164,57 @@ struct HTTPSConnectionAdditionTests {
         addition.cancel()
         await rig.gate.open()
         await testing.value
+        #expect(approvals.actionable.map(\.id) == ["own", "ipad"])
+    }
+
+    actor StepGate {
+        private var permits = 0
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        func pass() async {
+            if permits > 0 {
+                permits -= 1
+                return
+            }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        func allowOne() {
+            if waiting.isEmpty { permits += 1 } else { waiting.removeFirst().resume() }
+        }
+    }
+
+    final class Flag: Sendable {
+        private let value = Mutex(false)
+        var isSet: Bool { value.withLock { $0 } }
+        func set() { value.withLock { $0 = true } }
+    }
+
+    @Test("狀態查詢才拿到 approval_id:可處理清單立刻重算,別台裝置的請求可處理")
+    func approvalIDFromStatusPollUpdatesTheList() async throws {
+        let steps = StepGate()
+        let rig = try await Rig(host: host, statuses: [Self.pendingOwn]) { duration in
+            if duration == HostConnectionFlow.approvalPollInterval { await steps.pass() } else { try await suspendUntilCancelled() }
+        }
+        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        defer { watching.cancel() }
+        let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
+        let testing = try await waitForApproval(addition)
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
+        await pollWhile { approvals.pending.count != 2 }
         #expect(approvals.actionable.isEmpty)
+        let changed = Flag()
+        withObservationTracking { _ = approvals.actionable } onChange: { changed.set() }
+
+        await steps.allowOne()
+        await pollWhile { addition.approvalID != "own" }
+
+        #expect(changed.isSet)
+        #expect(approvals.actionable.map(\.id) == ["ipad"])
+        addition.cancel()
+        await steps.allowOne()
+        await testing.value
     }
 
     @Test("畫面收起後核准:配對沒被丟掉,存好只加上 HTTPS 那一組,目前使用與其他組的權杖不變")

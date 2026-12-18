@@ -203,6 +203,26 @@ public final class InterruptionCenter {
         guard presented == id else { return }
         contents[id]?.dismissed()
     }
+
+    package func dismissedByUser(_ id: AppInterruptionID, from host: InterruptionTask?) {
+        dismissedByUser(id)
+    }
+}
+
+@MainActor
+package struct InterruptionTaskSheet<Item: Identifiable> {
+    package private(set) var item: Item?
+    package private(set) var task: InterruptionTask?
+
+    package init() {}
+
+    package mutating func present(_ item: Item, in center: InterruptionCenter?) {
+        self.item = item
+    }
+
+    package mutating func close(in center: InterruptionCenter?) {
+        item = nil
+    }
 }
 
 struct InterruptionOutlet: ViewModifier {
