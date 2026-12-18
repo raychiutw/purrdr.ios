@@ -37,11 +37,15 @@ public struct HostConnectionDependencies {
     public let hostService: HostServiceAccess
     public let sshCredentials: HostCredentials
     public let makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+    /// 連線流程的等待(HTTPS 連線測試的期限、核准輪詢間隔)。正式一律是真實計時;測試換成不靠牆鐘的版本,機器被卡住時期限才不會誤觸發。
+    package let flowSleep: Sleep
 
     package init(
         credentialLifecycle: ConnectionCredentials, hostService: HostServiceAccess, sshCredentials: HostCredentials,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
+        flowSleep: @escaping Sleep = Sleeping.task
     ) {
+        self.flowSleep = flowSleep
         self.credentialLifecycle = credentialLifecycle
         self.hostService = hostService
         self.sshCredentials = sshCredentials

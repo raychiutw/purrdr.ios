@@ -304,13 +304,6 @@ struct PaneTerminalModelTests {
         #expect(await connection.paneTerminalReleaseCount >= 1)
     }
 
-    @Test("主機沒宣告原因碼的 closed:請更新主機服務,不當成一般斷線")
-    func closedWithoutCodesAsksForUpdate() async {
-        let model = await Self.modelEnding(with: .closed(.hostUpdateRequired))
-        await Self.eventually { if case .unavailable = model.status { true } else { false } }
-        #expect(model.status == .unavailable(String(localized: "Update the host service to see why this pane closed.")))
-    }
-
     @Test("unknown 記一筆診斷類別(只有類別)")
     func unknownReasonIsRecorded() async {
         let recorded = Mutex<[DiagnosticEvent]>([])

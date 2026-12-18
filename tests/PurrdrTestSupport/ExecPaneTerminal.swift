@@ -132,7 +132,7 @@ enum ExecTerminalStream {
                       let base64 = wire.bytes, let bytes = Data(base64Encoded: base64) else { return nil }
                 self = .frame(TerminalFrame(seq: seq, columns: width, rows: height, full: wire.full ?? false, bytes: bytes))
             case "terminal.closed":
-                self = .closed(TerminalCloseReason(code: HostSideTerminalClose.code(closedReason: wire.reason), hostAdvertisesCodes: true))
+                self = .closed(TerminalCloseReason(code: HostSideTerminalClose.code(closedReason: wire.reason)))
             default:
                 return nil
             }
