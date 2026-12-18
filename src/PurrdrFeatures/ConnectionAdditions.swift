@@ -251,6 +251,8 @@ package final class HTTPSConnectionAddition: FormConnectionAddition {
         }
     }
 
+    package var approvalID: String? { nil }
+
     func save() -> HostConfiguration? {
         guard let host = form.save() else { return nil }
         saved = true

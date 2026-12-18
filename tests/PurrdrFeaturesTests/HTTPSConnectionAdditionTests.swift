@@ -23,12 +23,12 @@ struct HTTPSConnectionAdditionTests {
         let http: ApprovalHTTP
         let gate: PollGate
 
-        init(host: HostConfiguration, statuses: [String]) async throws {
+        init(host: HostConfiguration, pairApproval: String = HostConnectionFlowApprovalTests.pending, statuses: [String]) async throws {
             store = MemoryHostStore()
             store.hosts = [host]
             tokens = InMemoryDeviceTokenStore()
             try tokens.setDeviceToken("token-office", for: host)
-            http = ApprovalHTTP(pairApproval: HostConnectionFlowApprovalTests.pending, statuses: statuses)
+            http = ApprovalHTTP(pairApproval: pairApproval, statuses: statuses)
             let connection = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
             let access = HostServiceAccess.ungated(
                 tokens: tokens, pairing: HostServicePairing(http: http), deviceName: "iPhone"
@@ -98,6 +98,68 @@ struct HTTPSConnectionAdditionTests {
         addition.cancel()
         await rig.gate.open()
         await testing.value
+    }
+
+    static let pendingOwn = #"{"status":"pending","verification_code":"482913","expires_at":"2026-12-06T10:10:00Z","approval_id":"own"}"#
+
+    @Test("配對回應帶 approval_id:只排除自己那一筆,別台裝置的請求立刻可處理")
+    func approvalIDExcludesOnlyTheOwnRequest() async throws {
+        let rig = try await Rig(host: host, pairApproval: Self.pendingOwn, statuses: [Self.pendingOwn])
+        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        defer { watching.cancel() }
+        let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
+        let testing = try await waitForApproval(addition)
+
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
+        await pollWhile { approvals.pending.count != 2 }
+
+        #expect(addition.approvalID == "own")
+        #expect(approvals.actionable.map(\.id) == ["ipad"])
+        addition.cancel()
+        await rig.gate.open()
+        await testing.value
+    }
+
+    @Test("配對回應沒帶、狀態查詢才帶 approval_id:先暫緩,拿到後只留自己那一筆")
+    func approvalIDFromStatusPollReleasesOthers() async throws {
+        let rig = try await Rig(host: host, statuses: [Self.pendingOwn, Self.approved])
+        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        defer { watching.cancel() }
+        let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
+        let testing = try await waitForApproval(addition)
+
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
+        await pollWhile { approvals.pending.count != 2 }
+        #expect(addition.approvalID == nil)
+        #expect(approvals.actionable.isEmpty)
+
+        await rig.gate.open()
+        await testing.value
+
+        #expect(addition.approvalID == "own")
+        #expect(approvals.actionable.map(\.id) == ["ipad"])
+    }
+
+    @Test("舊主機(沒有 approval_id):等核准期間到的請求全部暫緩,新增結束後仍不出現")
+    func legacyHostHoldsEverythingThatArrivesWhileWaiting() async throws {
+        let rig = try await Rig(host: host, statuses: [HostConnectionFlowApprovalTests.pending])
+        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        defer { watching.cancel() }
+        let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
+        let testing = try await waitForApproval(addition)
+
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
+        approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
+        await pollWhile { approvals.pending.count != 2 }
+        #expect(addition.approvalID == nil)
+        #expect(approvals.actionable.isEmpty)
+
+        addition.cancel()
+        await rig.gate.open()
+        await testing.value
+        #expect(approvals.actionable.isEmpty)
     }
 
     @Test("畫面收起後核准:配對沒被丟掉,存好只加上 HTTPS 那一組,目前使用與其他組的權杖不變")
