@@ -3,6 +3,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
 import PurrdrSSH
+import PurrdrTestSupport
 
 @testable import PurrdrFeatures
 
@@ -17,7 +18,8 @@ enum TestCredentialModule {
         credentials: HostCredentials = HostCredentials(), pushService: PushService? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         adapters: CredentialAdapters? = nil, executor: (any RetirementExecuting)? = nil, policy: RetirementPolicy = .standard,
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = Sleeping.task,
+        flowSleep: @escaping Sleep = { _ in try await suspendUntilCancelled() }
     ) -> HostConnectionDependencies {
         let environment = RevocationEnvironment(
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
@@ -26,7 +28,8 @@ enum TestCredentialModule {
             store: hostService.tokens, adapters: adapters ?? .standard(environment: environment),
             executor: executor ?? TaskRetirementExecutor(sleep: sleep), policy: policy)
         return HostConnectionDependencies(
-            credentialLifecycle: module, hostService: hostService.gated(by: module), sshCredentials: credentials, makeChannel: makeChannel)
+            credentialLifecycle: module, hostService: hostService.gated(by: module), sshCredentials: credentials, makeChannel: makeChannel,
+            flowSleep: flowSleep)
     }
 }
 

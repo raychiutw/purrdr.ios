@@ -150,6 +150,21 @@ struct HTTPSPaneTerminalTests {
         #expect(await Self.collect(connection) == [.failed(.hostUpdateRequired, exitCode: 127, message: "sh: herdr: command not found")])
     }
 
+    @Test("舊版主機沒宣告 pane_terminal_close_codes:自己 release 後主機關閉,仍是 detached(不是請使用者更新)")
+    func oldHostReleaseEndsAsDetached() async throws {
+        var settings = FakeHostService.Settings()
+        settings.features = ["terminal_replay"]
+        settings.sendsCloseCodes = false
+        let service = try await FakeHostService.start(settings)
+        defer { Task { await service.stop() } }
+
+        let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
+        await connection.release()
+        let events = await Self.collect(connection)
+
+        #expect(events.last == .closed(.detached))
+    }
+
     @Test("宣告了能力卻沒給 code:當 unknown(不是請使用者更新)")
     func advertisedButMissingCodeIsUnknown() async throws {
         var settings = FakeHostService.Settings(paneTerminalReply: .failed(exitCode: 127, message: "sh: herdr: command not found"))
@@ -267,5 +282,46 @@ struct HTTPSPaneTerminalTests {
         let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
         await #expect(throws: (any Error).self) { _ = try await connection.replay() }
         await connection.release()
+    }
+}
+
+@Suite("Pane 終端機 release 標記與 pollWhile 期限")
+struct TerminalReleaseMarkTests {
+    private struct PostFailed: Error {}
+
+    @Test("release 送出成功:標記留著;送不出去:清掉,沒送出的 release 不算數")
+    func markOnlyWhenPosted() async {
+        let ok = TerminalReleaseMark()
+        await ok.release { }
+        #expect(ok.isRequested)
+
+        let failed = TerminalReleaseMark()
+        await failed.release { throw PostFailed() }
+        #expect(!failed.isRequested)
+    }
+
+    @Test("先標記再送:送出途中(主機的關閉可能已到)標記已是真的")
+    func markedBeforePostReturns() async {
+        let mark = TerminalReleaseMark()
+        await mark.release { #expect(mark.isRequested) }
+    }
+
+    private let start = ContinuousClock.now
+
+    @Test("一般排程延遲不補期限;卡住的時間補回;補回總量有上限")
+    func pollDeadlineCredit() {
+        var deadline = PollDeadline(start: start, limit: .seconds(120))
+        deadline.noteSleep(from: start, to: start + .milliseconds(300), expecting: .milliseconds(10))
+        #expect(deadline.credited == .zero)
+
+        deadline.noteSleep(from: start, to: start + .seconds(61), expecting: .milliseconds(10))
+        #expect(deadline.credited > .seconds(60))
+        #expect(!deadline.hasExpired(at: start + .seconds(150)))
+        #expect(deadline.hasExpired(at: start + .seconds(190)))
+
+        deadline.noteSleep(from: start, to: start + .seconds(500), expecting: .milliseconds(10))
+        #expect(deadline.credited == PollDeadline.maximumCredit)
+        #expect(!deadline.hasExpired(at: start + .seconds(209)))
+        #expect(deadline.hasExpired(at: start + .seconds(210)))
     }
 }

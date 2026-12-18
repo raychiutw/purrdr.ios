@@ -478,7 +478,6 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         case .exited: .ended
         // 原因不明(主機認不得):與自己放開的 detached 同樣可以重新連線,但畫面文字不同(`endedWithUnknownReason`)。
         case .unknown: .disconnected
-        case .hostUpdateRequired: .unavailable(String(localized: "Update the host service to see why this pane closed."))
         }
     }
 

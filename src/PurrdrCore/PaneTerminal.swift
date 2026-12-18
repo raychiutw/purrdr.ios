@@ -150,12 +150,10 @@ public enum TerminalCloseReason: Sendable, Equatable {
     case exited
     /// 主機認不得原因(或這個版本的 app 不認得新的碼)。
     case unknown
-    /// 主機服務沒宣告 `pane_terminal_close_codes`(舊版):不退回比對文字,請使用者更新主機服務。
-    case hostUpdateRequired
 
-    /// 主機的結構化原因碼對應;`code` 缺席時依主機有沒有宣告能力區分(`false` = 舊版主機,其餘當 unknown)。
-    /// `herdr_not_installed` 只會出現在 failed,closed 收到就是主機不該送的值,當 unknown。
-    public init(code: HostServiceProtocol.PaneTerminalCloseCode?, hostAdvertisesCodes: Bool?) {
+    /// 主機的結構化原因碼對應。`herdr_not_installed` 只會出現在 failed,closed 收到就是主機不該送的值,當 unknown。
+    /// 沒帶碼的情況(舊版主機)不在這裡:一律經 `PaneTerminalEvent.closing(code:hostAdvertisesCodes:releaseRequested:)`。
+    public init(code: HostServiceProtocol.PaneTerminalCloseCode) {
         switch code {
         case .detached: self = .detached
         case .takenOver: self = .takenOver
@@ -163,8 +161,23 @@ public enum TerminalCloseReason: Sendable, Equatable {
         case .notFound: self = .notFound
         case .exited: self = .exited
         case .herdrNotInstalled, .unknown, .unrecognized: self = .unknown
-        case nil: self = hostAdvertisesCodes == false ? .hostUpdateRequired : .unknown
         }
+    }
+}
+
+extension PaneTerminalEvent {
+    /// 主機說 Pane 終端機「關閉」(`ending` 是 closed)時的事件,全 app 只有這一處判斷。
+    /// - 有碼:以碼為準(不比對 reason 的文字)。
+    /// - 沒碼、我方已送過 release:`.detached`(關閉是我方造成的)。
+    /// - 沒碼、沒送過 release:主機沒宣告 `pane_terminal_close_codes`(舊版)是一般連線中斷(`.disconnected`,可以重新連線);
+    ///   有宣告或不知道是主機該給卻沒給,原因不明(`.unknown`)。
+    /// 「請更新主機服務」只留給主機缺能力的**失敗**(`TerminalFailureReason.hostUpdateRequired`)。
+    public static func closing(
+        code: HostServiceProtocol.PaneTerminalCloseCode?, hostAdvertisesCodes: Bool?, releaseRequested: Bool
+    ) -> PaneTerminalEvent {
+        if let code { return .closed(TerminalCloseReason(code: code)) }
+        if releaseRequested { return .closed(.detached) }
+        return hostAdvertisesCodes == false ? .disconnected : .closed(.unknown)
     }
 }
 
