@@ -123,9 +123,11 @@ struct ModelContentView: View {
                     .disabled(model.isSwitchingModel)
                     .accessibilityIdentifier("model.effort")
                 }
+                ultracodeSection
                 failureSection
             } else {
                 currentOnly
+                ultracodeSection
                 failureSection
             }
         }
@@ -153,6 +155,37 @@ struct ModelContentView: View {
                     .accessibilityIdentifier("model.lock")
             }
         }
+    }
+
+    /// Ultracode 開關(purrdr.ios#1448):主機說這個聊天沒有(`unsupported`、舊主機、沒宣告)就整段不出現;
+    /// 讀不出目前狀態時顯示但停用並說明;其他停用原因同模型(唯讀、離線、等你回覆、工作中、主機太舊)。
+    @ViewBuilder
+    private var ultracodeSection: some View {
+        if model.controls.ultracode != nil {
+            let lock = model.controls.ultracodeLock
+            Section {
+                Toggle("Ultracode", isOn: ultracodeBinding)
+                    .disabled(lock != nil || model.isSwitchingUltracode)
+                    .accessibilityIdentifier("model.ultracode")
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Puts in extra effort on this chat only. Your usual settings stay the same.")
+                    if let lock {
+                        Text(lock.explanation)
+                            .accessibilityIdentifier("model.ultracode.lock")
+                    }
+                }
+            }
+        }
+    }
+
+    private var ultracodeBinding: Binding<Bool> {
+        Binding(
+            get: { model.ultracodeIsOn ?? false },
+            set: { isOn in
+                Task { await model.setUltracode(isOn) }
+            }
+        )
     }
 
     /// 主機回報的切換失敗:白話原因與「再試一次」。
@@ -334,6 +367,20 @@ enum ModelCatalogText {
         case "3.5× or more usage": String(localized: "3.5× or more usage")
         case "Requires usage credits": String(localized: "Requires usage credits")
         default: message
+        }
+    }
+}
+
+extension AgentControls.UltracodeLock {
+    /// Ultracode 開關停用時說明為什麼。
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .unreadable: "Couldn’t tell whether Ultracode is on. Try again in a moment."
+        case .readOnlyDevice: "This device is paired read-only, so it can’t change Ultracode."
+        case .offline: "Can’t reach the host, so Ultracode can’t be changed."
+        case .waitingForYou: "The agent is waiting for your reply. Answer first, then change Ultracode."
+        case .working: "The agent is working. Change Ultracode once it’s done."
+        case .hostServiceOutdated: "Update the host service to change Ultracode."
         }
     }
 }
