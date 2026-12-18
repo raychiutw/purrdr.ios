@@ -145,12 +145,12 @@ struct InlineButtonTextColorTests {
         #expect(InlineButtonAppearance.textColor(kind: .destructive, isDark: true, highContrast: false) == nil)
     }
 
-    @Test("深色與淺色頁面、卡片上的文字按鈕字色都 ≥ 4.5:1(含增加對比)")
+    @Test("文字按鈕字色 ≥ 4.5:1(含增加對比;主色淺色一般外觀是知情取捨,不檢查)")
     func textColorsAreReadableOnAllBackgrounds() {
         let accent = AccessibleColors.inlineButtonText
         let red = AccessibleColors.destructiveButtonText
         let cases: [(String, ThemeColor, [ThemeColor])] = [
-            ("主色淺色", accent.light, Self.lightPageAndCards),
+            // 主色淺色是 app icon 綠,對白底約 2.5:1:知情取捨(#1416),只檢查它的深色與增加對比。
             ("主色深色", accent.dark, Self.darkPageAndCards),
             ("主色淺色高對比", accent.lightHighContrast, AccessibleColorsTests.lightHighContrastBackgrounds),
             ("主色深色高對比", accent.darkHighContrast, AccessibleColorsTests.darkHighContrastBackgrounds),
