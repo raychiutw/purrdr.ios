@@ -416,16 +416,21 @@ final class AddHostGuideUITests: XCTestCase {
     @MainActor
     private func keepSeparateAndContinue(_ app: XCUIApplication) {
         let keepSeparate = app.buttons["hosts.merge.decline"].firstMatch
+        let card = app.buttons["interruptions.waitingCard"]
         let ready = app.element("hostServiceInstall.done")
         var declined = false
-        XCTAssertTrue(UITestWait.until(timeout: 15) { keepSeparate.exists || ready.exists }, "存檔後沒有合併提問也沒有主機服務頁")
-        if keepSeparate.exists {
+        XCTAssertTrue(UITestWait.until(timeout: 15) { keepSeparate.exists || card.exists || ready.exists }, "存檔後沒有合併提問也沒有主機服務頁")
+        if !ready.exists {
+            if card.exists { card.tap() }
+            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 10), "點「有事等你」卡片沒有出現合併提問")
             keepSeparate.tap()
             declined = true
         }
         app.continuePastHostServiceCheck()
         if !declined {
-            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 15), "同一台電腦以不同方式再加一次,沒有問要不要合併(#780)")
+            XCTAssertTrue(UITestWait.until(timeout: 15) { keepSeparate.exists || card.exists }, "同一台電腦以不同方式再加一次,沒有問要不要合併(#780)")
+            if card.exists { card.tap() }
+            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 10), "點「有事等你」卡片沒有出現合併提問")
             keepSeparate.tap()
         }
     }

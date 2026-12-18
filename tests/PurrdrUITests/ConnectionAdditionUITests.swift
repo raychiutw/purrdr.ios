@@ -42,6 +42,10 @@ final class ConnectionAdditionUITests: XCTestCase {
         app.openHostDetail()
         app.overviewRow("hosts.connection").tap()
         app.buttons["connections.add"].tapWhenReady()
+        XCTAssertTrue(app.navigationBars["Add Connection Method"].waitUntilExists(timeout: 10), "沒有開出新增連線方式 sheet")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "app 沒有進背景")
+        app.activate()
         let card = app.buttons["interruptions.waitingCard"]
         let field = app.textFields["deviceApproval.code"]
         XCTAssertTrue(UITestWait.until(timeout: 30) { card.exists || field.exists }, "核准請求一直沒有到")

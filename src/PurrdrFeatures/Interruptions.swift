@@ -238,11 +238,11 @@ struct InterruptionOutlet: ViewModifier {
     func body(content: Content) -> some View {
         let presentedAlert = center.presented.flatMap { id in center.content(for: id)?.alert.map { (id, $0) } }
         content
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if isHosting, let card = center.waitingCard {
                     InterruptionWaitingCard(card: card) { center.open(card.id) }
                         .padding(.horizontal)
-                        .padding(.bottom, 8)
+                        .padding(.vertical, 8)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
