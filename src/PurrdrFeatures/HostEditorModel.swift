@@ -271,7 +271,7 @@ public final class HostEditorModel {
         store: any HostStore, editing: HostConfiguration? = nil, dependencies: HostConnectionDependencies,
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
-        connectionTarget: HostConnectionTarget? = nil
+        connectionTarget: HostConnectionTarget? = nil, sleep: @escaping Sleep = Sleeping.task
     ) {
         let credentials = dependencies.sshCredentials
         let hostService = dependencies.hostService
@@ -287,7 +287,7 @@ public final class HostEditorModel {
         }
         existing = readable
         flow = HostConnectionFlow(
-            store: store, existing: editing, dependencies: dependencies, target: connectionTarget)
+            store: store, existing: editing, dependencies: dependencies, target: connectionTarget, sleep: sleep)
         self.icon = icon
         originalIcon = icon
         self.saveIcon = saveIcon
@@ -456,6 +456,13 @@ public final class HostEditorModel {
 
     /// 配對拿到的權杖沒存下來(取消、離開編輯器):請主機撤銷，主機不留沒用的權杖。
     public func discardUnsavedPairing() { flow.discardUnsavedPairing() }
+
+    @ObservationIgnored package var keepsPairingWhenClosed = false
+
+    public func screenClosed() {
+        guard !keepsPairingWhenClosed else { return }
+        discardUnsavedPairing()
+    }
 
     /// 檢查貼上的私鑰(格式、種類、有沒有 passphrase)。在背景做，不卡住打字。
     public func checkKey() async {

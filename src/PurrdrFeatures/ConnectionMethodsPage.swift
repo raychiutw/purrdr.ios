@@ -18,10 +18,9 @@ struct ConnectionMethodsPage: View {
     let onEdit: (ConnectionID) -> Void
 
     @State private var addSheet: AddSheet?
-    /// 新增流程(#1432):中繼、SSH、Tailscale SSH 由 `ConnectionAdditions` 持有;非 `nil` 就在新增 sheet 自己的堆疊內推入。
+    /// 新增流程(#1432):各種連線方式都由 `ConnectionAdditions` 持有;非 `nil` 就在新增 sheet 自己的堆疊內推入。
     @State private var presentedAddition: ConnectionAddition?
     @State private var resumedAddition: ConnectionAddition?
-    @State private var httpsEditor: HostEditorModel?
     /// 選了中繼卻開不了引導(沒有中繼服務清單或配對入口)時的說明。
     @State private var relayUnavailable = false
     @State private var removing: HostConnectionRow?
@@ -72,7 +71,6 @@ struct ConnectionMethodsPage: View {
         #endif
         .sheet(item: $addSheet, onDismiss: {
             presentedAddition = nil
-            httpsEditor = nil
             relayUnavailable = false
         }) { item in addEditorSheet(item) }
         .sheet(item: $resumedAddition) { addition in resumedAdditionSheet(addition) }
@@ -208,15 +206,9 @@ struct ConnectionMethodsPage: View {
                     methods: hosts.screens.connectionAdditionMethods(for: host),
                     relayUnavailable: relayUnavailable
                 ) { method in
-                    switch method {
-                    case .https:
-                        httpsEditor = hosts.screens.makeEditor(editing: host, method: .https, connectionTarget: .add(item.id))
-                    default:
-                        // 選了中繼:在同一個 sheet 的堆疊內推入中繼自己的流程(選中繼服務、設定碼、主機指令、掃 QR、核准),
-                        // 不關了再開第二個 sheet(同一次更新連關帶開,第二個可能不出現)。
-                        presentedAddition = hosts.connectionAdditions.begin(method, on: host)
-                        relayUnavailable = method == .relay && presentedAddition == nil
-                    }
+                    // 在同一個 sheet 的堆疊內推入那一種自己的流程,不關了再開第二個 sheet(同一次更新連關帶開,第二個可能不出現)。
+                    presentedAddition = hosts.connectionAdditions.begin(method, on: host)
+                    relayUnavailable = method == .relay && presentedAddition == nil
                 }
                 .navigationDestination(isPresented: additionPushed) {
                     if let addition = presentedAddition {
@@ -226,18 +218,6 @@ struct ConnectionMethodsPage: View {
                         })
                     }
                 }
-                .navigationDestination(isPresented: httpsPushed) {
-                    if let editor = httpsEditor {
-                        HostEditorView(model: editor, showsIdentity: false) { saved in
-                            hosts.didSave(saved, selectingHost: false)
-                            httpsEditor = nil
-                            addSheet = nil
-                            additionSaved(saved)
-                        } onIconSaved: {
-                            addSheet = nil
-                        }
-                    }
-                }
             }
             .interruptionTask()
         }
@@ -245,10 +225,6 @@ struct ConnectionMethodsPage: View {
 
     private var additionPushed: Binding<Bool> {
         Binding(get: { presentedAddition != nil }, set: { if !$0 { presentedAddition = nil } })
-    }
-
-    private var httpsPushed: Binding<Bool> {
-        Binding(get: { httpsEditor != nil }, set: { if !$0 { httpsEditor = nil } })
     }
 }
 
@@ -270,7 +246,7 @@ extension ConnectionMethodsPage {
                     onDone()
                     additionSaved(saved)
                 }, addition: addition, onCancel: onDone)
-        } else if let form = addition.sshForm {
+        } else if let form = addition.sshForm ?? addition.httpsForm {
             HostEditorView(
                 model: form, showsIdentity: false, addition: addition, onCancelAddition: onDone
             ) { saved in
