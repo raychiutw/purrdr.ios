@@ -181,6 +181,10 @@ public struct HostScreens {
         return setup
     }
 
+    func relayConnectionAddition(for host: HostConfiguration) -> RelayConnectionAddition? {
+        makeRelayConnectionSetup(for: host).map(RelayConnectionAddition.init(setup:))
+    }
+
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
     public func makeImportGuide(_ url: URL) throws -> AddHostGuideModel {
         let guide = try AddHostGuideModel(

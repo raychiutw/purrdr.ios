@@ -1070,6 +1070,7 @@ public final class HostsModel {
 
     /// - Parameter cleansUpHost: `false` 時不動主機上的東西(不撤銷推播配對、不還原裝置金鑰):合併時被併入的主機，主機上的設定還在用。
     private func remove(_ id: UUID, cleansUpHost: Bool = true) async throws {
+        connectionAdditions.hostRemoved(id)
         let removed = hosts.first { $0.id == id }
         // 診斷(#1211):刪中繼主機。app 金鑰留給 adapter 在主機這一端收尾後清掉(連線要用);不收尾時立刻清。
         if let removed, removed.connectionMethod == .relay {
@@ -1434,6 +1435,11 @@ public final class HostsModel {
 
     /// 這支手機上的中繼服務(部署、清單;與會員登入無關,purrdr.host#329);組合根接上,沒接就沒有中繼引導。
     public var relayServices: RelayBindingModel?
+
+    @ObservationIgnored public private(set) lazy var connectionAdditions = ConnectionAdditions { [weak self] method, host in
+        guard let self, method == .relay else { return nil }
+        return screens.relayConnectionAddition(for: host)
+    }
 
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
     var guideSignedInCheck: @MainActor () async -> Bool {

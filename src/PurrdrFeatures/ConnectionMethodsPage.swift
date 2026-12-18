@@ -19,7 +19,8 @@ struct ConnectionMethodsPage: View {
 
     @State private var addSheet: AddSheet?
     /// 新增連線方式選了中繼(#1331、#1375)的引導(同第一台主機的中繼流程);非 `nil` 就在新增 sheet 自己的堆疊內推入。
-    @State private var relaySetup: RelaySetupModel?
+    @State private var presentedAddition: ConnectionAddition?
+    @State private var resumedAddition: ConnectionAddition?
     /// 選了中繼卻開不了引導(沒有中繼服務清單或配對入口)時的說明。
     @State private var relayUnavailable = false
     @State private var removing: HostConnectionRow?
@@ -32,6 +33,7 @@ struct ConnectionMethodsPage: View {
 
     private var host: HostConfiguration? { hosts.hosts.first { $0.id == hostID } }
     private var rows: [HostConnectionRow] { hosts.connectionRows(of: hostID) }
+    private var additionInProgress: ConnectionAddition? { hosts.connectionAdditions.inProgress(for: hostID) }
 
     var body: some View {
         List {
@@ -41,6 +43,11 @@ struct ConnectionMethodsPage: View {
                     rowView(row)
                 }
                 .onMove(perform: move)
+                if let addition = additionInProgress {
+                    Button { resumedAddition = addition } label: { AddingConnectionRowLabel(addition: addition) }
+                        .listAction()
+                        .accessibilityIdentifier("connections.adding")
+                }
                 Button {
                     addSheet = AddSheet(id: ConnectionID(UUID()))
                 } label: {
@@ -63,11 +70,10 @@ struct ConnectionMethodsPage: View {
         .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))
         #endif
         .sheet(item: $addSheet, onDismiss: {
-            // 下滑關掉新增 sheet:取消進行中的中繼配對,不留殘餘狀態。
-            relaySetup?.pairing.cancel()
-            relaySetup = nil
+            presentedAddition = nil
             relayUnavailable = false
         }) { item in addEditorSheet(item) }
+        .sheet(item: $resumedAddition) { addition in resumedAdditionSheet(addition) }
         // confirmationDialog:anchor 從左滑與長按選單觸發,沒有單一按鈕可掛,掛在整頁
         .confirmationDialog(
             "Remove this connection method?", isPresented: removalPresented, titleVisibility: .visible, presenting: removing
@@ -187,7 +193,7 @@ struct ConnectionMethodsPage: View {
     }
 
     private var relayPushed: Binding<Bool> {
-        Binding(get: { relaySetup != nil }, set: { if !$0 { relaySetup?.pairing.cancel(); relaySetup = nil } })
+        Binding(get: { presentedAddition != nil }, set: { if !$0 { presentedAddition = nil } })
     }
 
     private var removalPresented: Binding<Bool> {
@@ -205,8 +211,8 @@ struct ConnectionMethodsPage: View {
                     onUseRelay: {
                         // 選了中繼:在同一個 sheet 的堆疊內推入中繼自己的流程(選中繼服務、設定碼、主機指令、掃 QR、核准),
                         // 不關了再開第二個 sheet(同一次更新連關帶開,第二個可能不出現)。
-                        relaySetup = hosts.screens.makeRelayConnectionSetup(for: host)
-                        relayUnavailable = relaySetup == nil
+                        presentedAddition = hosts.connectionAdditions.begin(.relay, on: host)
+                        relayUnavailable = presentedAddition == nil
                     }
                 ) { saved in
                     hosts.didSave(saved, selectingHost: false)
@@ -217,13 +223,18 @@ struct ConnectionMethodsPage: View {
                     addSheet = nil
                 }
                 .navigationDestination(isPresented: relayPushed) {
-                    if let model = relaySetup {
-                        RelaySetupView(model: model) { saved in
-                            relaySetup = nil
-                            addSheet = nil
-                            onSaved(saved)
-                            if saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
-                        }
+                    if let addition = presentedAddition, let model = addition.relaySetup {
+                        RelaySetupView(
+                            model: model,
+                            onSaved: { saved in
+                                presentedAddition = nil
+                                addSheet = nil
+                                additionSaved(saved)
+                            }, addition: addition,
+                            onCancel: {
+                                presentedAddition = nil
+                                addSheet = nil
+                            })
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
@@ -241,6 +252,58 @@ struct ConnectionMethodsPage: View {
             }
             .interruptionTask()
         }
+    }
+}
+
+extension ConnectionMethodsPage {
+    @ViewBuilder
+    fileprivate func resumedAdditionSheet(_ addition: ConnectionAddition) -> some View {
+        NavigationStack {
+            if let model = addition.relaySetup {
+                RelaySetupView(
+                    model: model,
+                    onSaved: { saved in
+                        resumedAddition = nil
+                        additionSaved(saved)
+                    }, addition: addition, onCancel: { resumedAddition = nil })
+            }
+        }
+        .interruptionTask()
+    }
+
+    fileprivate func additionSaved(_ saved: HostConfiguration) {
+        onSaved(saved)
+        if saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
+    }
+}
+
+struct AddingConnectionRowLabel: View {
+    let addition: ConnectionAddition
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if case .failed = addition.phase {
+                Image(systemName: "exclamationmark.triangle")
+                    .frame(minWidth: 28)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+            } else {
+                ProgressView()
+                    .frame(minWidth: 28)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Adding Relay Mode…")
+                if case .failed = addition.phase {
+                    Text("It didn’t finish. Tap to see why.")
+                        .foregroundStyle(.secondaryText)
+                } else {
+                    Text("Tap to continue.")
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

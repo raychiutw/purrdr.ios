@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Adding Relay Mode…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在新增中繼模式…"
+          }
+        }
+      }
+    },
+    "It didn’t finish. Tap to see why." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有完成。點一下看原因。"
+          }
+        }
+      }
+    },
+    "Tap to continue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一下繼續。"
+          }
+        }
+      }
+    },
     "%lld waiting" : {
       "extractionState" : "manual",
       "localizations" : {
