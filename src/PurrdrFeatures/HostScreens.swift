@@ -79,7 +79,7 @@ public struct HostScreens {
     /// 新增主機(`editing` 為 `nil`)或編輯既有主機的畫面 model。`method`:新增時預選的連線方式。
     public func makeEditor(
         editing: HostConfiguration? = nil, method: HostConfiguration.ConnectionMethod? = nil, connectionTarget: HostConnectionTarget? = nil,
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: Sleep? = nil
     ) -> HostEditorModel {
         let hosts = hosts
         let editor = HostEditorModel(

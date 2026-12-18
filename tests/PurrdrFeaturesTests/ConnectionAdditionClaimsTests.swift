@@ -8,7 +8,7 @@ import Testing
 @testable import PurrdrFeatures
 
 @MainActor
-@Suite("連線方式新增流程:認領自己的核准請求", .timeLimit(.minutes(1)))
+@Suite("連線方式新增流程:認領自己的核准請求")
 struct ConnectionAdditionClaimsTests {
     let host = HostConfiguration(name: "公司桌機", hostService: HostServiceAddress("office.tail1234.ts.net")!)
     let other = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)

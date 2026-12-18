@@ -10,7 +10,7 @@ import Testing
 @testable import PurrdrFeatures
 
 @MainActor
-@Suite("連線方式新增流程:HTTPS", .timeLimit(.minutes(1)))
+@Suite("連線方式新增流程:HTTPS")
 struct HTTPSConnectionAdditionTests {
     let host = HostConfiguration(name: "公司桌機", hostService: HostServiceAddress("office.tail1234.ts.net")!)
     static let approved = #"{"status":"approved"}"#

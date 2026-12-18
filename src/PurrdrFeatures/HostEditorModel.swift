@@ -270,7 +270,7 @@ public final class HostEditorModel {
         store: any HostStore, editing: HostConfiguration? = nil, dependencies: HostConnectionDependencies,
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
-        connectionTarget: HostConnectionTarget? = nil, sleep: @escaping Sleep = Sleeping.task
+        connectionTarget: HostConnectionTarget? = nil, sleep: Sleep? = nil
     ) {
         let credentials = dependencies.sshCredentials
         let hostService = dependencies.hostService

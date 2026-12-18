@@ -343,15 +343,6 @@ struct AddingConnectionRowLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if case .failed = addition.phase {
-                Image(systemName: "exclamationmark.triangle")
-                    .frame(minWidth: 28)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityHidden(true)
-            } else {
-                ProgressView()
-                    .frame(minWidth: 28)
-            }
             VStack(alignment: .leading, spacing: 2) {
                 title
                 if case .failed = addition.phase {
@@ -363,6 +354,13 @@ struct AddingConnectionRowLabel: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if case .failed = addition.phase {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+            } else {
+                ProgressView()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
