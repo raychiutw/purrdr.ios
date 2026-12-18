@@ -99,23 +99,55 @@ struct ColorHexGuardTests {
         return stride(from: 0, to: 6, by: 2).compactMap { Int(String(digits[$0 ..< $0 + 2]), radix: 16) }
     }
 
+    /// 快篩(單趟位元組掃描,不走 Foundation 的字串搜尋):行內有 `#` 後接十六進位字元、`rgb`、`0x` 或 `red` 才可能有色碼
+    /// (`#1416` 這種 issue 編號也會過,交給正規式判斷)。
+    static func mayContainColor(_ line: String) -> Bool {
+        var found = false
+        var one: UInt8 = 0, two: UInt8 = 0
+        func isHex(_ b: UInt8) -> Bool { (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x46) || (b >= 0x61 && b <= 0x66) }
+        for byte in line.utf8 {
+            if one == UInt8(ascii: "#"), isHex(byte) { found = true; break }
+            if one == UInt8(ascii: "0"), byte == UInt8(ascii: "x") { found = true; break }
+            if two == UInt8(ascii: "r"), one == UInt8(ascii: "g"), byte == UInt8(ascii: "b") { found = true; break }
+            if two == UInt8(ascii: "r"), one == UInt8(ascii: "e"), byte == UInt8(ascii: "d") { found = true; break }
+            two = one; one = byte
+        }
+        return found
+    }
+
+    // 正規式只建一次:Debug 版每次呼叫都重新解析正規式(掃全 repo 時佔滿 CPU,見 `colors(in:)` 的快篩說明)。
+    nonisolated(unsafe) static let hashHexPattern = /#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b/
+    nonisolated(unsafe) static let rgbPattern = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/
+    nonisolated(unsafe) static let lineCommentPattern = /(^|\s)\/\//
+    nonisolated(unsafe) static let integerPattern = /\b0x([0-9A-Fa-f](?:_?[0-9A-Fa-f]){7}|[0-9A-Fa-f](?:_?[0-9A-Fa-f]){5})\b/
+    nonisolated(unsafe) static let labelledPattern: Regex<AnyRegexOutput> = {
+        let number = #"([0-9]+(?:\.[0-9]+)?)(?:\s*/\s*([0-9]+(?:\.[0-9]+)?))?"#
+        return try! Regex(#"red:\s*"# + number + #"\s*,\s*green:\s*"# + number + #"\s*,\s*blue:\s*"# + number)
+    }()
+    nonisolated(unsafe) static let multilineHexPattern = /"?red"?\s*:\s*"?0x([0-9A-Fa-f]{2})"?\s*,\s*"?green"?\s*:\s*"?0x([0-9A-Fa-f]{2})"?\s*,\s*"?blue"?\s*:\s*"?0x([0-9A-Fa-f]{2})/
+    nonisolated(unsafe) static let srgbPattern = /srgb:([0-9.]+),([0-9.]+),([0-9.]+),[0-9.]+/
+
     /// 一行裡所有顏色字面值。
     /// `allowsShortHex`:`#RGB` 簡寫只在網站檔案才當色碼(程式與測試裡的 `#384` 是 issue 編號)。
     static func colors(in line: String, allowsShortHex: Bool = false) -> [(hex: String, rgb: [Int])] {
+        // 快篩:四種寫法各有固定字樣(`#`、`rgb`、`0x`、`red`),都沒有就不必跑正規式。
+        // 這個守門掃全 repo 數十萬行,Debug 版的 Swift Regex 每行都跑要 80 秒,會把 cooperative pool 的執行緒佔住、
+        // 讓同時段所有測試的輪詢與期限一起延遲(#1476 的整批逾時);快篩把它降到秒級。
+        guard mayContainColor(line) else { return [] }
         var found: [(String, [Int])] = []
-        for match in line.matches(of: /#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b/) {
+        for match in line.matches(of: Self.hashHexPattern) {
             let hex = String(match.output.1).uppercased()
             if hex.count == 3 && !allowsShortHex { continue }
             found.append((hex.count == 3 ? hex.flatMap { [$0, $0] }.map(String.init).joined() : hex, rgb(fromHex: hex)))
         }
-        for match in line.matches(of: /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/) {
+        for match in line.matches(of: Self.rgbPattern) {
             let values = [match.output.1, match.output.2, match.output.3].compactMap { Int($0) }
             found.append((values.map { String(format: "%02X", $0) }.joined(), values))
         }
         // 整數與標籤寫法只看程式碼、不看行尾註解(註解裡的 `0x8BADF00D`、CRC 標準值是說明文字,不是顏色);`#RRGGBB` 與 `rgb()` 連註解都掃。
-        let code = line.firstMatch(of: /(^|\s)\/\//).map { String(line[..<$0.range.lowerBound]) } ?? line
+        let code = line.firstMatch(of: Self.lineCommentPattern).map { String(line[..<$0.range.lowerBound]) } ?? line
         // 整數寫法:`0xRRGGBB`、底線 `0x21_7A_5C`、8 位 `0xAARRGGBB`／`0xRRGGBBAA`(兩種讀法都檢)。
-        for match in code.matches(of: /\b0x([0-9A-Fa-f](?:_?[0-9A-Fa-f]){7}|[0-9A-Fa-f](?:_?[0-9A-Fa-f]){5})\b/) {
+        for match in code.matches(of: Self.integerPattern) {
             let hex = String(match.output.1).replacingOccurrences(of: "_", with: "").uppercased()
             if hex.count == 6 {
                 found.append((hex, rgb(fromHex: hex)))
@@ -127,9 +159,7 @@ struct ColorHexGuardTests {
             }
         }
         // 標籤三元組:十進位整數 `red: 33, green: 122, blue: 92`、分數 `red: 0.13`、除法 `red: 33 / 255`。
-        let number = #"([0-9]+(?:\.[0-9]+)?)(?:\s*/\s*([0-9]+(?:\.[0-9]+)?))?"#
-        let labelled = try! Regex(#"red:\s*"# + number + #"\s*,\s*green:\s*"# + number + #"\s*,\s*blue:\s*"# + number)
-        for match in code.matches(of: labelled) {
+        for match in code.matches(of: Self.labelledPattern) {
             let parts = (1 ... 6).map { match.output[$0].substring.map(String.init) }
             let pairs = [(parts[0], parts[1]), (parts[2], parts[3]), (parts[4], parts[5])]
             let raws = pairs.compactMap { $0.0.flatMap(Double.init) }
@@ -148,12 +178,13 @@ struct ColorHexGuardTests {
     /// 跨行的寫法(Swift 的 `red: 0x.., green: 0x.., blue: 0x..`、Asset 的 `"red": "0x.."` 分行,icon.json 的 `srgb:r,g,b,a`)。
     static func multilineColors(in text: String) -> [(offset: Int, hex: String, rgb: [Int])] {
         var found: [(Int, String, [Int])] = []
+        guard text.contains("red") || text.contains("srgb") else { return [] }  // 快篩,理由見 `colors(in:)`
         func line(of index: String.Index) -> Int { text[..<index].filter { $0 == "\n" }.count + 1 }
-        for match in text.matches(of: /"?red"?\s*:\s*"?0x([0-9A-Fa-f]{2})"?\s*,\s*"?green"?\s*:\s*"?0x([0-9A-Fa-f]{2})"?\s*,\s*"?blue"?\s*:\s*"?0x([0-9A-Fa-f]{2})/) {
+        for match in text.matches(of: Self.multilineHexPattern) {
             let values = [match.output.1, match.output.2, match.output.3].compactMap { Int($0, radix: 16) }
             found.append((line(of: match.range.lowerBound), values.map { String(format: "%02X", $0) }.joined(), values))
         }
-        for match in text.matches(of: /srgb:([0-9.]+),([0-9.]+),([0-9.]+),[0-9.]+/) {
+        for match in text.matches(of: Self.srgbPattern) {
             let values = [match.output.1, match.output.2, match.output.3].compactMap { Double($0) }.map { Int(($0 * 255).rounded()) }
             found.append((line(of: match.range.lowerBound), values.map { String(format: "%02X", $0) }.joined(), values))
         }
