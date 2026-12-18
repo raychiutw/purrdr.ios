@@ -65,7 +65,14 @@ struct SettingsTab: View {
                 .topBarPage(topBarContent)
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
-        .onChange(of: isSelected) { _, selected in if !selected { closeModals() } }
+        .onAppear {
+            flow.attach(interruptions)
+            flow.settingsTabShown(isSelected)
+        }
+        .onChange(of: isSelected) { _, selected in
+            flow.settingsTabShown(selected)
+            if !selected { closeModals() }
+        }
         .onChange(of: flow.upgradePromptHost) { _, id in
             guard let id else { return }
             flow.upgradePromptHost = nil
