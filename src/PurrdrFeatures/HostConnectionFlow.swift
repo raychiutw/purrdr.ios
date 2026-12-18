@@ -509,7 +509,7 @@ package final class HostConnectionFlow {
     package func save(_ draft: HostConnectionDraft?) -> HostConfiguration? {
         guard canSave(draft), let tested else { return nil }
         // 替換連線方式時舊組要用的祕密:先讀出來,後面可能刪掉共用的祕密。
-        let oldSecret = (try? credentials.secrets.secret(for: hostID)) ?? nil
+        let oldSecret = isAdding ? nil : ((try? credentials.secrets.secret(for: hostID)) ?? nil)
         if case .https(let address, let pairingCode) = tested.draft.connection {
             // 新增一組:位址跟這台主機現有的 HTTPS 連線重複就擋下(兩組一樣的連線沒有意義)。
             if isAdding, existing?.connections.contains(where: { $0.connection.hostService == address }) == true {
@@ -531,7 +531,7 @@ package final class HostConnectionFlow {
                 wroteSecret = true
             } else {
                 // 祕密是整台主機一份:另一組 OpenSSH 還在時不能刪(#1269)。
-                if existing != nil, ssh.authentication == nil || ssh.authentication == .deviceKey, !otherEntryUsesSecret(in: host) {
+                if existing != nil, !isAdding, ssh.authentication == nil || ssh.authentication == .deviceKey, !otherEntryUsesSecret(in: host) {
                     try credentials.secrets.setSecret(nil, for: host.id)
                 }
                 wroteSecret = false
@@ -560,7 +560,7 @@ package final class HostConnectionFlow {
         do {
             // 先前的 OpenSSH 連線還記著(#1208)時,它的密碼或私鑰留著,改回去才不必重新輸入。
             // 祕密是整台主機一份:另一組 OpenSSH 還在時不能刪(#1269)。
-            if existing != nil, existing?.previousConnection(.openSSH) == nil, !otherEntryUsesSecret(in: host) {
+            if existing != nil, !isAdding, existing?.previousConnection(.openSSH) == nil, !otherEntryUsesSecret(in: host) {
                 try credentials.secrets.setSecret(nil, for: host.id)
             }
         } catch {
@@ -568,7 +568,7 @@ package final class HostConnectionFlow {
             return nil
         }
         do {
-            if let newToken, let address = host.hostService {
+            if let newToken, let address = host.connections.first(where: { $0.id == entryID })?.connection.hostService {
                 try writeToken(newToken, address: address, slot: slot, host: host, oldSecret: oldSecret)
                 pairing?.isSaved = true
             } else {
