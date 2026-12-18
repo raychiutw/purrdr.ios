@@ -82,13 +82,25 @@ public func pollWhile(
     limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
     isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool
 ) async {
+    _ = await pollUntil(limit: limit, interval: interval, isolation: isolation) { !(await condition()) }
+}
+
+/// `condition` 變成真就回 `true`;超過 `limit`(同 `pollWhile`,補回行程卡住的時間)或所在的 task 被取消回 `false`。
+///
+/// 測試裡「等某件事發生」的等待**只有這一個牆鐘期限的實作**:不要自己寫 `ContinuousClock.now + timeout`
+/// 的迴圈(runner 卡住時會誤觸發),也不要用 swift-testing 的 `.timeLimit`(它不能補回卡住時間;`NoWallClockTimeLimitGuardTests` 守門)。
+public func pollUntil(
+    limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
+    isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool
+) async -> Bool {
     var deadline = PollDeadline(start: .now, limit: limit)
-    while await condition() {
+    while !(await condition()) {
         let before = ContinuousClock.now
-        guard !deadline.hasExpired(at: before), !Task.isCancelled else { return }
+        guard !deadline.hasExpired(at: before), !Task.isCancelled else { return false }
         try? await Task.sleep(for: interval)
         deadline.noteSleep(from: before, to: .now, expecting: interval)
     }
+    return true
 }
 
 /// `pollWhile` 的期限:純值,時間由呼叫端帶入(測試用任意的 `ContinuousClock.Instant` 驗證,不靠真實等待)。

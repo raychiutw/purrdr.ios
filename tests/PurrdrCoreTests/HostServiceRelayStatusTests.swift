@@ -6,7 +6,7 @@ import Synchronization
 import Testing
 
 /// 主機服務在 `relay.status.result` 標註「中繼需要更新」(raychiutw/purrdr.host#325、purrdr.ios#1312;新版主機不再送)。
-@Suite("中繼模式:主機標註需要更新", .timeLimit(.minutes(1)))
+@Suite("中繼模式:主機標註需要更新")
 struct HostServiceRelayUpdateRequiredTests {
     private static let updateRequiredStatus =
         #"{"type":"relay.status.result","paired":true,"state":"connected","apps":0,"key_hash":"ab","update_required":true,"min_relay_version":"1.2.0"}"#

@@ -8,7 +8,7 @@ import Testing
 /// 離線佇列走主機服務(#781):連線恢復只送一次、session 或 pane 不合就保留不送、等待回答的 Agent 不被塞訊息。
 /// 經 `HTTPSHostConnection` 與 Demo 主機服務(與真主機同一份協定),補送是正式的 `SafeSend`。
 @MainActor
-@Suite("離線佇列:主機服務連線", .timeLimit(.minutes(1)))
+@Suite("離線佇列:主機服務連線")
 struct OfflineQueueHostServiceTests {
     private static let ledgerPane = "w1:p1"
     private static let ledgerSession = "d3m0d3m0-0000-4000-8000-000000000001"

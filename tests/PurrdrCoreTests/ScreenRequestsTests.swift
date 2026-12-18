@@ -5,7 +5,7 @@ import Testing
 
 /// 沒有 hook 時主機判讀畫面的請求(purrdr.host#346、spec #1401、ADR-0037):app 只讀結構化欄位,
 /// 選項的語意由主機標好,app 不比對 Agent 文字、也不讀畫面。測試只餵協定形狀的欄位。
-@Suite("畫面來源的請求", .timeLimit(.minutes(1)))
+@Suite("畫面來源的請求")
 @MainActor
 struct ScreenRequestsTests {
     private static func protocolFile(_ path: String) -> Data {

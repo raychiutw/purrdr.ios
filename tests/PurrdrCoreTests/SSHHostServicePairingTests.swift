@@ -6,7 +6,7 @@ import Synchronization
 import Testing
 
 /// SSH 登入後換裝置權杖(ADR-0018):exec `purrdr-host-service ssh-pair`,stdin 送請求，stdout 讀結果;權杖存進裝置權杖庫(iOS 是 Keychain)。
-@Suite("SSH 換裝置權杖", .timeLimit(.minutes(1)))
+@Suite("SSH 換裝置權杖")
 struct SSHHostServicePairingTests {
     /// 依序交出的 exec(每次執行一個),並記下指令。
     final class Executions: Sendable {

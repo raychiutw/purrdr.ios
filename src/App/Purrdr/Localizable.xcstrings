@@ -20857,17 +20857,6 @@
         }
       }
     },
-    "Update the host service to see why this pane closed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新主機服務後才看得到這個 Pane 結束的原因。"
-          }
-        }
-      }
-    },
     "Update the host service to see why this pane couldn’t open." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 裝置撤銷自己的權杖 `device.revoke_self`(#871、raychiutw/purrdr.host#182)。
-@Suite("撤銷自己的權杖:主機服務", .timeLimit(.minutes(1)))
+@Suite("撤銷自己的權杖:主機服務")
 struct HostServiceDeviceRevokeSelfTests {
     private static func revoker(
         features: [String] = ["device_revoke_self"]

@@ -7,7 +7,7 @@ import Testing
 
 /// 主機設定頁 Agent → Codex 的「Codex 標題設定」(#1014):同意前不寫主機、還原不用再問、唯讀不能改、失敗說明原因。
 @MainActor
-@Suite("Codex 標題設定", .timeLimit(.minutes(1)))
+@Suite("Codex 標題設定")
 struct CodexPaneTitleSettingsModelTests {
     private final class Recorder: Sendable {
         private let state = Mutex<(setting: CodexPaneTitleSetting, calls: [String], restoreSkipped: CodexPaneTitleRestoreOutcome.Skipped?)>(

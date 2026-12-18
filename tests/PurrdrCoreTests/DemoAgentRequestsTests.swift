@@ -6,7 +6,7 @@ import PurrdrHTTPS
 import Testing
 
 /// Demo 的提問與權限請求(#807、#762):走主機服務協定的 agent_requests,三個提問情境與一個權限請求。
-@Suite("Demo 的 Agent 請求", .timeLimit(.minutes(1)))
+@Suite("Demo 的 Agent 請求")
 struct DemoAgentRequestsTests {
     private func makeConnection() -> HTTPSHostConnection {
         HTTPSHostConnection(transport: DemoHostServiceTransport(host: DemoHost(sleep: { _ in })), deviceToken: { "demo-device-token" })

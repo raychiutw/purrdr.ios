@@ -6,7 +6,7 @@ import Testing
 
 /// 新增主機引導 Tailscale SSH 路徑(#836,spec #833):macOS 與 Linux 的「讓主機接受連線」說明分開。
 @MainActor
-@Suite("新增主機引導:Tailscale SSH 說明", .timeLimit(.minutes(1)))
+@Suite("新增主機引導:Tailscale SSH 說明")
 struct AddHostGuideTailscaleSSHTests {
     static func instructions(for system: HostOperatingSystem) -> [AddHostGuideInstruction] {
         let model = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)

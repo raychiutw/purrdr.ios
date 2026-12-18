@@ -91,8 +91,8 @@ struct HTTPSHostConnectionRaceTests {
     // 計時由測試決定先後(#933):操作期限(20 秒)與心跳間隔(3600 秒)永遠不到;心跳逾時(200 毫秒)的計時
     // 等到 agents.list 開始送出(卡住)才結束,所以握手的送出不受影響,連線只會因為「送出卡住超過心跳逾時」結束。
     // 用真時間時，整套測試同時跑、runner 忙到整個行程停頓 20 秒以上，期限會搶在心跳之前。
-    // 守門壞掉(送出卡住卻不結束連線)時，期限永遠不到、測試停在等待，由 timeLimit 判紅。
-    @Test("送出卡住超過心跳逾時：連線以 connectionLost 結束，不等到操作期限", .timeLimit(.minutes(1)))
+    // 守門壞掉(送出卡住卻不結束連線)時，期限永遠不到、測試停在等待，由 CI 的 job 期限判紅。
+    @Test("送出卡住超過心跳逾時：連線以 connectionLost 結束，不等到操作期限")
     func stalledSendEndsConnection() async throws {
         let socket = ScriptedSocket(stalled: ["agents.list"])
         let client = HerdrClient(connection: HTTPSHostConnection(

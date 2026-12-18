@@ -53,10 +53,7 @@ struct PaneTerminalModelTests {
 
     /// 等非同步工作把狀態推到位。逾時就讓後面的 `#expect` 失敗。
     static func eventually(_ condition: () async -> Bool) async {
-        let deadline = ContinuousClock.now + timeout
-        while await !condition(), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        _ = await pollUntil(limit: timeout) { await condition() }
     }
 
     /// 以 SwiftTerm 的 headless 模擬器當畫面，驗證 frame 真的畫得出來。

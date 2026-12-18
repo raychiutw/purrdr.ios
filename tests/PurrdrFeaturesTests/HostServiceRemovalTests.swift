@@ -8,7 +8,7 @@ import Testing
 
 /// 移除主機服務(#885、spec #752 故事 26):主機頁的入口、確認文字、刪除主機時的選項,以及移除後可重新安裝。
 @MainActor
-@Suite("移除主機服務", .timeLimit(.minutes(1)))
+@Suite("移除主機服務")
 struct HostServiceRemovalTests {
     static let loaded = HostServiceStatusModel.Content.loaded(
         HostServiceUpdateStatus(installedVersion: "0.19.0", updateAvailable: false, autoUpdate: true))

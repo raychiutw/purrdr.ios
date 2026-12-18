@@ -93,7 +93,7 @@ struct HostFileDownloaderTests {
         #expect(await fetcher.readCount == 0)
     }
 
-    @Test("下載中取消：回報取消，不留下半個檔案;之後再開會從頭下載", .timeLimit(.minutes(1)))
+    @Test("下載中取消：回報取消，不留下半個檔案;之後再開會從頭下載")
     func cancellationLeavesNoPartialFile() async throws {
         let pdf = Self.bytes(HostFileFetchLimits.chunkSize * 3)
         let gate = GatedHostFileFetcher(FakeHostFileFetcher(files: [Self.report: pdf]))

@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 
 /// Agent 整合經主機服務(#828、raychiutw/purrdr.host#169):查狀態、安裝、還原。SSH 橋接與 HTTPS 共用。
-@Suite("Agent 整合:主機服務", .timeLimit(.minutes(1)))
+@Suite("Agent 整合:主機服務")
 struct HostServiceAgentIntegrationTests {
     private static func integration(
         _ replies: [String: String] = [:], features: [String]? = ["agent_integration"], readOnly: Bool = false

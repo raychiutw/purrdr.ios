@@ -6,7 +6,7 @@ private func text(_ id: String, _ body: String, role: TranscriptMessage.Role = .
     TranscriptMessage(id: id, role: role, date: nil, parts: [.text(body)])
 }
 
-@Suite("對話內搜尋", .timeLimit(.minutes(1)))
+@Suite("對話內搜尋")
 struct ConversationOfflineTests {
     @Test("搜尋:不分大小寫、依對話順序,附前後文片段")
     func searchFindsCaseInsensitively() throws {

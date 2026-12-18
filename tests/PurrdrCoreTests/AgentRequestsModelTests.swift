@@ -6,7 +6,7 @@ import Testing
 
 /// 手機核准的畫面 model(#762):唯讀與離線不能答、被 TUI 先答時卡片更新、逾時退回畫面、只看能力不看 Agent 種類。
 @MainActor
-@Suite("Agent 請求 model", .timeLimit(.minutes(1)))
+@Suite("Agent 請求 model")
 struct AgentRequestsModelTests {
     /// 腳本化的主機服務:能力、唯讀與推送都由測試控制。
     final class FakeAgentRequestHost: AgentRequestHosting {

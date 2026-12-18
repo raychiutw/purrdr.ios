@@ -5,7 +5,7 @@ import Testing
 
 /// 共用案例 `terminal-close-cases.json`(purrdr.host#350、purrdr.ios#1412):
 /// (1) 測試替身主機的分類與案例一致;(2) app 把主機給的 code 對應成 `TerminalCloseReason`／`TerminalFailureReason`,不看原文。
-@Suite("Pane 終端機結束原因碼:共用案例", .timeLimit(.minutes(1)))
+@Suite("Pane 終端機結束原因碼:共用案例")
 struct TerminalCloseCodeTests {
     struct ClosedCase: Sendable, CustomTestStringConvertible {
         let name: String

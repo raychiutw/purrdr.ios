@@ -74,7 +74,7 @@ struct DemoHostTests {
     }
 
     // 回歸時(session 不因關閉而結束)不能永遠卡住。
-    @Test("對話一直讀不完的情境:定位對話不回應,取消後才結束", .timeLimit(.minutes(1)))
+    @Test("對話一直讀不完的情境:定位對話不回應,取消後才結束")
     func pendingTranscriptScenarioNeverAnswers() async throws {
         let demo = DemoConversationReader(host: DemoHost(scenario: .transcriptPending))
         let locating = Task { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
@@ -501,14 +501,8 @@ final class HeldSleeper: Sendable {
 
     /// 等到有人要求等待，回傳要求的時間;逾時回 `nil`。
     func waitForRequest(timeout: Duration = .seconds(30)) async -> Duration? {
-        let deadline = ContinuousClock.now + timeout
-        while ContinuousClock.now < deadline {
-            if let requested = state.withLock({ $0.requested }) {
-                return requested
-            }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return nil
+        _ = await pollUntil(limit: timeout, isolation: nil) { state.withLock { $0.requested } != nil }
+        return state.withLock { $0.requested }
     }
 
     private func hold(_ duration: Duration) async {

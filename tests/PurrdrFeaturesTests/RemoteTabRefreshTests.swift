@@ -8,7 +8,7 @@ import Testing
 /// 0.55.3 訂閱成功後只靠事件重讀,漏掉就一直停在舊列;現在訂閱期間每 30 秒重讀。
 /// SSH 與 HTTPS 主機在這一層是同一條路徑(都是主機服務,#783)。
 @MainActor
-@Suite("聊天列表:漏掉事件時遠端開關的 Tab", .timeLimit(.minutes(1)))
+@Suite("聊天列表:漏掉事件時遠端開關的 Tab")
 struct RemoteTabRefreshTests {
     /// 錄製的快照;`extraTab` 時多一個只有終端機的 Tab(主機上新開的)。
     static func snapshot(extraTab: Bool) -> Data {

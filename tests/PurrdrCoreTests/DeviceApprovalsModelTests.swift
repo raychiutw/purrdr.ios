@@ -7,7 +7,7 @@ import Testing
 
 /// 核准端的畫面 model(#904):只有已核准且非唯讀的裝置能核准;核准要輸入新裝置畫面上的驗證碼;別處先處理時請求消失。
 @MainActor
-@Suite("新裝置核准 model", .timeLimit(.minutes(1)))
+@Suite("新裝置核准 model")
 struct DeviceApprovalsModelTests {
     final class FakeApprovalHost: DeviceApprovalHosting {
         let features: [String]

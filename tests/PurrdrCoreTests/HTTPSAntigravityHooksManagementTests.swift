@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// Antigravity 手機核准 hook 的管理(#970、purrdr.host#207):經假主機服務 WebSocket 驗證，回應來自協定範例。
-@Suite("HTTPS 主機：Antigravity hook", .timeLimit(.minutes(1)))
+@Suite("HTTPS 主機：Antigravity hook")
 struct HTTPSAntigravityHooksManagementTests {
     private static func start(
         _ replies: [String: [String]] = [:], features: [String]? = ["antigravity_approval"], readOnly: Bool = false

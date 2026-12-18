@@ -6,7 +6,7 @@ import Testing
 
 /// 提問卡的互動 model(#807):點選項、自行輸入、送出鎖、唯讀與離線、草稿隨改隨存。
 @MainActor
-@Suite("提問卡 model", .timeLimit(.minutes(1)))
+@Suite("提問卡 model")
 struct QuestionCardModelTests {
     private final class MemoryDraftStore: QuestionDraftStoring {
         let drafts = Mutex<[String: QuestionAnswerSession]>([:])

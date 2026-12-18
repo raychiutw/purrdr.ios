@@ -21,7 +21,7 @@ struct HostSettingRefreshSequenceTests {
 
 /// Claude Code hook 設定的並發重讀與唯讀判斷(#1065;Codex 標題、Antigravity 的唯讀判斷各在自己的測試)。
 @MainActor
-@Suite("設定項:並發重讀與唯讀判斷", .timeLimit(.minutes(1)))
+@Suite("設定項:並發重讀與唯讀判斷")
 struct HostSettingConcurrentRefreshTests {
     private final class Script: Sendable {
         private let count = Mutex<Int>(0)
@@ -105,7 +105,7 @@ struct HostSettingConcurrentRefreshTests {
 
 /// 核准送出的在途保護(#1065):連點不送兩次,第二次不誤報「已結束」。
 @MainActor
-@Suite("新裝置核准:連點保護", .timeLimit(.minutes(1)))
+@Suite("新裝置核准:連點保護")
 struct DeviceApprovalInFlightTests {
     private final class SlowHost: DeviceApprovalHosting {
         let answers = Mutex<Int>(0)

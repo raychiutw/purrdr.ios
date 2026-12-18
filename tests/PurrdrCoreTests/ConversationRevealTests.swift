@@ -3,7 +3,7 @@ import PurrdrCore
 import Testing
 
 /// 搜尋命中後捲到該則訊息(#781):訊息對應的列、捲動決策者的「捲到某列」。
-@Suite("搜尋命中捲到訊息", .timeLimit(.minutes(1)))
+@Suite("搜尋命中捲到訊息")
 struct ConversationRevealTests {
     private static func message(_ id: String, _ text: String, role: TranscriptMessage.Role = .assistant) -> TranscriptMessage {
         TranscriptMessage(id: id, role: role, date: nil, parts: [.text(text)])
