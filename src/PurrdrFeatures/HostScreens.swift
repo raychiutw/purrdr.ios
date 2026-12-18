@@ -183,6 +183,7 @@ public struct HostScreens {
     }
 
     func sshConnectionAddition(_ method: HostConfiguration.ConnectionMethod, for host: HostConfiguration) -> SSHConnectionAddition {
+        let hosts = hosts
         let form = makeEditor(editing: host, method: method, connectionTarget: .add(ConnectionID(UUID())))
         return SSHConnectionAddition(form: form) { [weak hosts] saved in hosts?.didSave(saved, selectingHost: false) }
     }
