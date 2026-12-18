@@ -306,28 +306,31 @@ struct AgentHookConsents: ViewModifier {
 
     func body(content: Content) -> some View {
         content.sheet(item: Binding(get: { pending }, set: { if $0 == nil { cancelPending() } })) { item in
-            switch item {
-            case .claude:
-                WriteHostConsentSheet(
-                    consent: .claudeHook, idPrefix: "hostStatus.claudeHook.consent",
-                    agree: { statusModels?.claudeHooks?.acceptInstall() }, cancel: { statusModels?.claudeHooks?.cancelConfirmation() })
-            case .antigravity:
-                WriteHostConsentSheet(
-                    consent: .antigravityApproval, idPrefix: "hostStatus.antigravityHook.consent",
-                    agree: { statusModels?.antigravityHooks?.acceptInstall() }, cancel: { statusModels?.antigravityHooks?.cancelConfirmation() })
-            case .codexTitle:
-                WriteHostConsentSheet(
-                    consent: .codexPaneTitle, idPrefix: "hostStatus.codexTitle.consent",
-                    agree: { statusModels?.codexTitle?.acceptInstall() }, cancel: { statusModels?.codexTitle?.cancelConfirmation() })
-            case .codexLauncher:
-                WriteHostConsentSheet(
-                    consent: .codexLauncher, idPrefix: "settings.codexLauncher.consent",
-                    agree: { launcher?.acceptInstall() }, cancel: { launcher?.cancelConsent() })
-            case .antigravityUsage:
-                WriteHostConsentSheet(
-                    consent: .antigravityUsage, idPrefix: "hosts.agents.agy.usage.consent",
-                    agree: { usage?.acceptConsent() }, cancel: { usage?.cancelConsent() })
+            Group {
+                switch item {
+                case .claude:
+                    WriteHostConsentSheet(
+                        consent: .claudeHook, idPrefix: "hostStatus.claudeHook.consent",
+                        agree: { statusModels?.claudeHooks?.acceptInstall() }, cancel: { statusModels?.claudeHooks?.cancelConfirmation() })
+                case .antigravity:
+                    WriteHostConsentSheet(
+                        consent: .antigravityApproval, idPrefix: "hostStatus.antigravityHook.consent",
+                        agree: { statusModels?.antigravityHooks?.acceptInstall() }, cancel: { statusModels?.antigravityHooks?.cancelConfirmation() })
+                case .codexTitle:
+                    WriteHostConsentSheet(
+                        consent: .codexPaneTitle, idPrefix: "hostStatus.codexTitle.consent",
+                        agree: { statusModels?.codexTitle?.acceptInstall() }, cancel: { statusModels?.codexTitle?.cancelConfirmation() })
+                case .codexLauncher:
+                    WriteHostConsentSheet(
+                        consent: .codexLauncher, idPrefix: "settings.codexLauncher.consent",
+                        agree: { launcher?.acceptInstall() }, cancel: { launcher?.cancelConsent() })
+                case .antigravityUsage:
+                    WriteHostConsentSheet(
+                        consent: .antigravityUsage, idPrefix: "hosts.agents.agy.usage.consent",
+                        agree: { usage?.acceptConsent() }, cancel: { usage?.cancelConsent() })
+                }
             }
+            .interruptionTask()
         }
     }
 

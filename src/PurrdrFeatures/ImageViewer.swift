@@ -355,9 +355,9 @@ extension View {
     /// 全螢幕打開圖片檢視器(macOS 只為了 `swift test` 編譯,用 sheet)。
     func imageViewer(item: Binding<ImageViewerItem?>) -> some View {
         #if os(iOS)
-        fullScreenCover(item: item) { ImageViewer(item: $0) }
+        fullScreenCover(item: item) { ImageViewer(item: $0).interruptionTask() }
         #else
-        sheet(item: item) { ImageViewer(item: $0) }
+        sheet(item: item) { ImageViewer(item: $0).interruptionTask() }
         #endif
     }
 }

@@ -107,6 +107,7 @@ struct RelayConnectionEditPage: View {
                 }
                 .toolbar { SheetCloseToolbar(identifier: "relaySetup.close") { relaySetup = nil } }
             }
+            .interruptionTask()
         }
         .accessibilityIdentifier("connections.relay.page")
     }
