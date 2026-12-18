@@ -100,13 +100,12 @@ struct SSHConnectionAdditionTests {
         "測試連線期間不產生核准請求:這台主機到的請求照常可處理",
         arguments: [HostConfiguration.ConnectionMethod.tailscaleSSH, .openSSH])
     func connectingDoesNotHoldApprovalRequests(method: HostConfiguration.ConnectionMethod) async throws {
-        let stuck = FakeHost()
-        await stuck.expect(HerdrCommand.operatingSystem, reply: FakeReply(keepsOpen: true))
+        let stuck = GatedChannel(base: InertHostChannel())
         let store = MemoryHostStore()
         store.hosts = [host]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess.ungated(usesRelayFakes: true),
-            sleep: { _ in try await suspendUntilCancelled() }, makeChannel: ChannelFactory(stuck).make)
+            sleep: { _ in try await suspendUntilCancelled() }, makeChannel: { _, _, _ in stuck })
         model.load()
         let approvalHost = ConnectionAdditionClaimsTests.ApprovalHost()
         let approvals = DeviceApprovalsModel(host: approvalHost, claims: model.connectionAdditions.approvalClaims(forHost: host.id))
@@ -131,6 +130,7 @@ struct SSHConnectionAdditionTests {
 
         #expect(approvals.actionable.map(\.id) == ["ipad"])
         addition.cancel()
+        await stuck.open()
         await testing.value
     }
 
