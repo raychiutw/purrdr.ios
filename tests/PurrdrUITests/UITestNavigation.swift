@@ -422,7 +422,9 @@ extension XCUIApplication {
             // 不再逐項跨行程查 exists／frame(#720)。可點擊只在位置已經在範圍內時才問。
             let layout = ConversationLayout(app: self, fallbackList: list)
             let visible = layout.visibleRange
-            let targetFrame = (try? target.snapshot())?.frame
+            // 目標還沒排出來(LazyVStack)時不取快照:對不存在的元素取快照會內建重試約 3 秒,
+            // 16 輪下來光這項就吃掉 testAgentFiles 的一半時間(3 分鐘上限,#1474)。`exists` 不重試。
+            let targetFrame = target.exists ? (try? target.snapshot())?.frame : nil
             if let frame = targetFrame, frame.minY >= visible.lowerBound, frame.maxY <= visible.upperBound, target.isHittable {
                 return true
             }
