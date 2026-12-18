@@ -48,6 +48,7 @@ public enum ConnectionAdditionFailure: Equatable, Sendable {
 @MainActor
 package protocol ConnectionAdditionAdapter: AnyObject {
     var phase: ConnectionAdditionPhase { get }
+    var approvalID: String? { get }
     func end()
 }
 
@@ -72,6 +73,8 @@ public final class ConnectionAddition: Identifiable {
     public nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
 
     public var phase: ConnectionAdditionPhase { isCancelled ? .cancelled : adapter.phase }
+
+    public var approvalID: String? { adapter.approvalID }
 
     public var relaySetup: RelaySetupModel? { (adapter as? RelayConnectionAddition)?.setup }
 
@@ -110,7 +113,7 @@ public final class ConnectionAdditions {
 
     @ObservationIgnored private let makeAdapter: MakeAdapter
     private var additions: [UUID: ConnectionAddition] = [:]
-    private var claimed: [UUID: Set<String>] = [:]
+    private var held: [UUID: [String: ConnectionAddition]] = [:]
 
     package init(makeAdapter: @escaping MakeAdapter) {
         self.makeAdapter = makeAdapter
@@ -136,12 +139,15 @@ public final class ConnectionAdditions {
     }
 
     public func arrived(_ request: DeviceApprovalRequest, onHost hostID: UUID) {
-        guard let phase = inProgress(for: hostID)?.phase, phase.holdsApprovalRequests else { return }
-        claimed[hostID, default: []].insert(request.id)
+        guard let addition = inProgress(for: hostID), addition.phase.holdsApprovalRequests else { return }
+        held[hostID, default: [:]][request.id] = addition
     }
 
     public func claims(_ request: DeviceApprovalRequest, onHost hostID: UUID) -> Bool {
-        claimed[hostID]?.contains(request.id) == true
+        if let own = additions[hostID]?.approvalID, own == request.id { return true }
+        guard let holder = held[hostID]?[request.id] else { return false }
+        guard let own = holder.approvalID else { return true }
+        return own == request.id
     }
 
     public func approvalClaims(forHost hostID: UUID) -> DeviceApprovalClaims {
@@ -152,7 +158,7 @@ public final class ConnectionAdditions {
 
     public func hostRemoved(_ id: UUID) {
         additions.removeValue(forKey: id)?.cancel()
-        claimed.removeValue(forKey: id)
+        held.removeValue(forKey: id)
     }
 }
 
@@ -174,6 +180,8 @@ package final class RelayConnectionAddition: ConnectionAdditionAdapter {
         case .problem(let problem): return .failed(.relay(problem))
         }
     }
+
+    package var approvalID: String? { setup.pairing.approvalID }
 
     package func end() {
         setup.finish()
@@ -212,6 +220,8 @@ package final class SSHConnectionAddition: FormConnectionAddition {
         onSaved(host)
         return host
     }
+
+    package var approvalID: String? { nil }
 
     package func end() {
         form.cancelTest()

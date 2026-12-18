@@ -8,7 +8,7 @@ import Testing
 @testable import PurrdrFeatures
 
 @MainActor
-@Suite("連線方式新增流程:認領自己的核准請求(舊主機退路)", .timeLimit(.minutes(1)))
+@Suite("連線方式新增流程:認領自己的核准請求", .timeLimit(.minutes(1)))
 struct ConnectionAdditionClaimsTests {
     let host = HostConfiguration(name: "公司桌機", hostService: HostServiceAddress("office.tail1234.ts.net")!)
     let other = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)
@@ -80,12 +80,17 @@ struct ConnectionAdditionClaimsTests {
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
     }
 
-    func waitForApproval(_ addition: ConnectionAddition, built: Built) async throws {
+    func waitForApproval(_ addition: ConnectionAddition, built: Built, approvalID: String? = nil) async throws {
         try scanQR(addition)
         let parts = try #require(built.parts[addition.hostID])
         await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
-        parts.pairing.send(.pending(verificationCode: "482913", expiresAt: "2099-01-01T00:00:00Z"))
+        try sendPending(addition, built: built, approvalID: approvalID)
         await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+    }
+
+    func sendPending(_ addition: ConnectionAddition, built: Built, approvalID: String?) throws {
+        let parts = try #require(built.parts[addition.hostID])
+        parts.pairing.send(.pending(verificationCode: "482913", expiresAt: "2099-01-01T00:00:00Z", approvalID: approvalID))
     }
 
     @Test("等核准期間這台主機新到的請求不在可處理清單;別台主機的照常")
@@ -169,6 +174,77 @@ struct ConnectionAdditionClaimsTests {
         try await waitForApproval(addition, built: built)
 
         #expect(mine.model.actionable.map(\.id) == ["before", "settingUp"])
+    }
+
+    @Test("主機帶 approval_id:只排除自己那一筆,別台裝置的請求立刻可處理")
+    func approvalIDExcludesOnlyTheOwnRequest() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try await waitForApproval(addition, built: built, approvalID: "own")
+
+        await mine.push(.opened(Self.request("own")))
+        await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
+
+        #expect(addition.approvalID == "own")
+        #expect(mine.model.actionable.map(\.id) == ["ipad"])
+    }
+
+    @Test("請求比 pending 先到:先暫緩,拿到 approval_id 後只留自己那一筆,放行別人的")
+    func requestsBeforePendingAreReleasedOnceTheIDArrives() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try scanQR(addition)
+        let parts = try #require(built.parts[host.id])
+        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
+
+        await mine.push(.opened(Self.request("own")))
+        await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
+        #expect(mine.model.actionable.isEmpty)
+
+        try sendPending(addition, built: built, approvalID: "own")
+        await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+
+        #expect(mine.model.actionable.map(\.id) == ["ipad"])
+    }
+
+    @Test("舊主機(pending 沒帶 approval_id):期間到的請求全部暫緩,新增結束後仍不出現")
+    func legacyHostHoldsEverythingThatArrivesWhileWaiting() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try await waitForApproval(addition, built: built)
+
+        await mine.push(.opened(Self.request("own")))
+        await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
+        #expect(addition.approvalID == nil)
+        #expect(mine.model.actionable.isEmpty)
+
+        addition.cancel()
+        #expect(mine.model.actionable.isEmpty)
+    }
+
+    @Test("帶 approval_id 的新增結束後:自己那一筆仍不出現(含成員重建、之前沒見過),別人的照常")
+    func ownRequestStaysHiddenAfterTheAdditionEnds() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try await waitForApproval(addition, built: built, approvalID: "own")
+
+        addition.cancel()
+
+        let rebuilt = await watch(additions, host: host, pending: [Self.request("own"), Self.request("ipad", name: "Ray 的 iPad")])
+        defer { rebuilt.task.cancel() }
+        #expect(rebuilt.model.actionable.map(\.id) == ["ipad"])
     }
 
     @Test("刪除主機:這台主機的認領一併清掉")
