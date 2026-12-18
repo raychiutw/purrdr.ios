@@ -441,7 +441,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         case .disconnected:
             finish(.disconnected, generation: generation)
         case .failed(let reason, _, let message):
-            for kind in UnknownInterpretation.kinds(failure: reason) { recordUnknown(kind) }
+            unknownInterpretations.note(failure: reason, agent: "pane", to: diagnosticEvents)
             // 失敗原因不丟:主機回的 stderr 放進預設收起的「詳細資訊」(畫面不直接秀)。
             let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
             bannerDetails = trimmed.isEmpty ? nil : trimmed
@@ -451,11 +451,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
 
     /// 主機認不得的結束原因:只記類別,不記原文。
     private func noteUnknown(_ reason: TerminalCloseReason) {
-        for kind in UnknownInterpretation.kinds(closing: reason) { recordUnknown(kind) }
-    }
-
-    private func recordUnknown(_ kind: InterpretationKind) {
-        diagnosticEvents?.record(.interpretationUnknown(kind: kind.rawValue, agent: "pane"))
+        unknownInterpretations.note(closing: reason, agent: "pane", to: diagnosticEvents)
     }
 
     private static func failureStatus(for reason: TerminalFailureReason) -> Status {
