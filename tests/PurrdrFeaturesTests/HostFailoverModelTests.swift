@@ -391,10 +391,8 @@ struct HostFailoverModelTests {
         // 同一組連線:狀態是連得上時,標示是備援中;換成連不上,失敗優先於備援標示。
         var online = failedOver
         online.status = .online
-        #expect(online.connectionBadge?.symbol == "arrow.triangle.2.circlepath")
         var offline = failedOver
         offline.status = .offline(message: "x", lastConnected: nil)
-        #expect(offline.connectionBadge?.symbol == "exclamationmark.triangle")
 
         // 使用者自己指定:已改用 X,不是備援中。
         let (manualModel, _) = makeModel(host)
@@ -414,7 +412,6 @@ struct HostFailoverModelTests {
         #expect(overview.triedConnectionCount == 2)
         overview.status = .offline(message: "x", lastConnected: nil)
         #expect(overview.connectionBadge?.text == "Tried 2 connection methods")
-        #expect(overview.connectionBadge?.symbol == "exclamationmark.triangle")
     }
 
     @Test("清單列標示:多組都單純連不上(沒有被擋下的組)也帶已試幾種")

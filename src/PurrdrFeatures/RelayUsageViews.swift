@@ -65,6 +65,9 @@ struct RelayUsageSection: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: row.usage.hostName)
                 .font(.headline)
+            if !row.history.isEmpty {
+                RelayUsageTrend(summary: RelayUsageSummary(history: row.history))
+            }
             LabeledContent("Messages received") { Text(row.usage.messagesReceived, format: .number) }
             LabeledContent("Messages sent") { Text(row.usage.messagesSent, format: .number) }
             LabeledContent("Apps connected") { Text(row.usage.connectedApps, format: .number) }
@@ -115,5 +118,55 @@ private struct RelayUsageHistoryRows: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("account.relayUsage.day.\(day.date)")
         }
+    }
+}
+
+/// 一台主機的今天與近 7 天估算加迷你長條(#1355,#1417 搬到中繼服務頁);沒有讀過就不畫。
+private struct RelayUsageTrend: View {
+    let summary: RelayUsageSummary
+
+    var body: some View {
+        if !summary.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                if let today = summary.todayEstimate {
+                    Text("Today: about \(today.formatted()) messages")
+                } else {
+                    Text("Today: No data")
+                }
+                if let recent = summary.recentEstimate {
+                    Text("Last 7 days: about \(recent.formatted()) messages on \(summary.recentDaysWithData.count) days with data")
+                }
+                RelayUsageBars(bars: summary.recentBars)
+            }
+            .font(.footnote) // help:exempt 用量概況,非說明
+            .foregroundStyle(.secondaryText)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("account.relayUsage.trend")
+        }
+    }
+}
+
+private struct RelayUsageBars: View {
+    let bars: [RelayUsageSummary.Bar]
+    @ScaledMetric(relativeTo: .footnote) private var height = 28.0
+
+    var body: some View {
+        let peak = max(bars.compactMap(\.estimate).max() ?? 0, 1)
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(bars) { bar in
+                ZStack(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: 2).fill(AccessibleColors.usageTrack)
+                    if let estimate = bar.estimate {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(AccessibleColors.planUsageAmple.color)
+                            .frame(height: max(3, height * CGFloat(estimate) / CGFloat(peak)))
+                    }
+                }
+                .frame(width: 8, height: height)
+            }
+        }
+        .padding(.top, 2)
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("account.relayUsage.bars")
     }
 }

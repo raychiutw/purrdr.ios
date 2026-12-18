@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrCore
 
-/// 主機清單列的「目前連線方式」標示(#1270、ADR-0033、GLOSSARY「備援中」):SF Symbol 圖示加簡短白話文字加 VoiceOver 完整句子,
+/// 主機清單列的「目前連線方式」標示(#1270、ADR-0033、GLOSSARY「備援中」):簡短白話文字(不用圖示,#1417)加 VoiceOver 完整句子,
 /// 不只靠顏色。純值:規則集中在這裡,畫面只負責畫。
 ///
 /// 「備援中」與「已改用 X」是兩件事:前者是前面的連線方式連不上才改用後面那組,後者是使用者自己指定非第一組。
@@ -15,8 +15,6 @@ package struct ConnectionBadge: Equatable, Sendable {
         case switched
     }
 
-    /// SF Symbols 名稱。
-    package let symbol: String
     /// 畫面上的簡短文字。
     package let text: String
     /// VoiceOver 念的完整句子。
@@ -28,19 +26,11 @@ package struct ConnectionBadge: Equatable, Sendable {
     package init?(method: HostConfiguration.ConnectionMethod?, status: HostOverview.Status, marker: Marker? = nil, triedCount: Int? = nil) {
         guard let method else { return nil }
         let name = method.plainName
-        let icon: String
-        switch method {
-        case .tailscaleSSH: icon = "network"
-        case .https: icon = "lock"
-        case .openSSH: icon = "terminal"
-        case .relay: icon = "point.3.connected.trianglepath.dotted"
-        }
         switch status {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld:
             return nil
         case .offline:
             // 狀態列已經寫「連不上這台主機」:這一行只補狀態列沒有的資訊(已試幾種、是哪個方式)。
-            symbol = "exclamationmark.triangle"
             if let triedCount, triedCount > 1 {
                 text = String(localized: "Tried \(triedCount) connection methods")
                 voiceOver = text
@@ -50,28 +40,19 @@ package struct ConnectionBadge: Equatable, Sendable {
             }
         case .connecting:
             // 狀態列已經寫「連線中」:這一行只補是哪個方式。
-            symbol = icon
             text = name
             voiceOver = String(localized: "Through \(name)")
         case .online, .readOnly:
             switch marker {
             case .failedOver:
-                symbol = "arrow.triangle.2.circlepath"
                 text = String(localized: "Backup in Use · \(name)")
                 voiceOver = String(localized: "Using a backup connection through \(name)")
             case .switched:
-                symbol = "arrow.triangle.swap"
                 text = String(localized: "Switched to \(name)")
                 voiceOver = String(localized: "Switched to \(name)")
             case nil:
-                symbol = icon
-                if method == .relay {
-                    text = String(localized: "Relay Mode · Uses Quota")
-                    voiceOver = String(localized: "Connected through Relay Mode, uses your Cloudflare free quota")
-                } else {
-                    text = name
-                    voiceOver = String(localized: "Connected through \(name)")
-                }
+                text = name
+                voiceOver = String(localized: "Connected through \(name)")
             }
         }
     }
