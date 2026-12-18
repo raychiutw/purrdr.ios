@@ -35,6 +35,7 @@ struct ConnectionAdditionClaimsTests {
         var parts: [UUID: RelaySetupModelTests.Parts] = [:]
     }
 
+    @MainActor
     struct Watched {
         let host: ApprovalHost
         let model: DeviceApprovalsModel
