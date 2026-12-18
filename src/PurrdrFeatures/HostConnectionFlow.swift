@@ -145,7 +145,8 @@ package final class HostConnectionFlow {
     @ObservationIgnored private var tested: (draft: HostConnectionDraft, operatingSystem: HostOperatingSystem?)?
     /// 這次流程中配對拿到的權杖(配對碼只能用一次，再測沿用)。
     @ObservationIgnored private var pairing: Pairing?
-    @ObservationIgnored package private(set) var approvalID: String?
+    package private(set) var approvalID: String?
+    package private(set) var approvalIDs: Set<String> = []
     /// 最近一次成功的 HTTPS 連線測試之後要記下的主機身分指紋(purrdr.ios#903):已存且位址沒變的沿用,第一次配對是這次看到的。
     @ObservationIgnored private var testedIdentity: HostKeyFingerprint?
     @ObservationIgnored package private(set) var attempt = 0
@@ -373,6 +374,7 @@ package final class HostConnectionFlow {
         discardUnsavedPairing()
         pairing = Pairing(address: address, code: code, device: device)
         approvalID = device.approval.approvalID
+        if let id = approvalID { approvalIDs.insert(id) }
         return TestToken(deviceToken: device.deviceToken, readOnly: device.readOnly, approval: device.approval)
     }
 
@@ -404,7 +406,10 @@ package final class HostConnectionFlow {
             case .denied: throw DeviceApprovalFlowError.denied
             case .expired: throw DeviceApprovalFlowError.expired
             case .pending(let newCode, _, let newID):
-                if let newID { approvalID = newID }
+                if let newID {
+                    approvalID = newID
+                    approvalIDs.insert(newID)
+                }
                 if let newCode, newCode != shownCode {
                     shownCode = newCode
                     phase = .awaitingApproval(code: newCode)

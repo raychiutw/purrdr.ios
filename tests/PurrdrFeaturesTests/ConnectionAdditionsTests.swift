@@ -6,7 +6,6 @@ import Testing
 
 @testable import PurrdrFeatures
 
-/// 連線方式新增流程(#1432、#1434):流程屬於主機、不屬於畫面;中繼是第一個 adapter。
 @MainActor
 @Suite("連線方式新增流程:中繼")
 struct ConnectionAdditionsTests {
@@ -32,7 +31,6 @@ struct ConnectionAdditionsTests {
 
     static let accountID = RelaySetupModelTests.accountID
 
-    /// 走到掃 QR:選中繼服務、主機貼上設定碼、掃到這台主機的配對 QR。
     func scanQR(_ addition: ConnectionAddition) throws {
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: Self.accountID)
@@ -199,6 +197,8 @@ struct ConnectionAdditionsTests {
     final class StubAddition: ConnectionAdditionAdapter {
         var phase: ConnectionAdditionPhase = .settingUp
         var approvalID: String? { nil }
+        var approvalIDs: Set<String> { [] }
+        var issuesApprovalRequests: Bool { true }
         private(set) var ended = false
         func end() { ended = true }
     }

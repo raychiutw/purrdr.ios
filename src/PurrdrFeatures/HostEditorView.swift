@@ -189,7 +189,6 @@ struct HostEditorView: View {
         }
     }
 
-    /// 已是中繼的主機只說明目前狀態。
     @ViewBuilder
     private var relaySection: some View {
         Section {

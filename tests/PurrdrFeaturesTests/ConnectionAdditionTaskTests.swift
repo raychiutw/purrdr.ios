@@ -6,7 +6,6 @@ import Testing
 
 @testable import PurrdrFeatures
 
-/// 新增流程向打斷仲裁登記任務(#1447、#1433):開始時登記,完成、失敗、取消時結束;sheet 關掉不影響。
 @MainActor
 @Suite("連線方式新增流程:打斷任務")
 struct ConnectionAdditionTaskTests {

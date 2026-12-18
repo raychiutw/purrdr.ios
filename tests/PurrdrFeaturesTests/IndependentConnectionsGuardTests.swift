@@ -28,12 +28,9 @@ struct IndependentConnectionsGuardTests {
         ("ConnectionAdditions.swift", "class", "ConnectionAddition", []),
         ("ConnectionAdditions.swift", "class", "ConnectionAdditions", []),
         ("ConnectionAdditions.swift", "class", "RelayConnectionAddition", []),
-        ("ConnectionAdditions.swift", "protocol", "FormConnectionAddition", []),
-        ("ConnectionAdditions.swift", "class", "SSHConnectionAddition", []),
-        ("ConnectionAdditions.swift", "class", "HTTPSConnectionAddition", []),
+        ("ConnectionAdditions.swift", "class", "FormConnectionAddition", []),
         ("HostScreens.swift", "func", "relayConnectionAddition", ["connections"]),
-        ("HostScreens.swift", "func", "sshConnectionAddition", []),
-        ("HostScreens.swift", "func", "httpsConnectionAddition", []),
+        ("HostScreens.swift", "func", "formConnectionAddition", []),
     ]
 
     static let otherConnectionAccess: Set<String> = [

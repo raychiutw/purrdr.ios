@@ -1,17 +1,6 @@
 import Foundation
 import Testing
 
-/// 功能模組的每個 sheet／fullScreenCover,要嘛是打斷的出口,要嘛宣告自己是任務(#1445、spec #1433)。
-///
-/// 系統同一時間只能呈現一個 sheet:頁面 sheet 開著時,最上層的出口開不出打斷,打斷會被吞掉或把頁面 sheet 擠掉。
-/// 所以使用者叫出的 sheet 一律在內容套 `.interruptionTask()`(`InterruptionTaskModifier`):呈現期間算任務,
-/// 打斷只進等待、由這個 sheet 裡的出口畫底部卡片,使用者點了才疊在它上面呈現。
-///
-/// 規則:`.sheet(` 與 `.fullScreenCover(` 的呼叫(含引數與尾隨閉包)裡要有 `.interruptionTask()`,
-/// 或呼叫同檔宣告、本體含 `.interruptionTask()` 的 func／var(例:`ConnectionMethodsPage.addEditorSheet`)。
-/// 出口:`struct InterruptionOutlet` 裡的 sheet 就是打斷的唯一出口,不算違規。
-///
-/// 豁免:在呼叫那行或上一行寫 `// sheetTask:exempt <原因> test:<測試函式名>`,`test:` 指的測試必須存在。
 @Suite("每個 sheet 是出口或宣告任務")
 struct SheetTaskGuardTests {
     struct Finding { var match: SourceMatch; var declared: Bool; var isOutlet: Bool; var exemptTest: String?; var span: SourceSlice }
@@ -28,7 +17,7 @@ struct SheetTaskGuardTests {
             if i > 0, t[i - 1].kind == .identifier, ["func", "var", "let", "case"].contains(t[i - 1].text) { continue }
             let end = SourceScanner.skipClosures(from: close + 1, in: t)
             let span = SourceSlice(file: file.name, tokens: Array(t[i ..< end]))
-            let declared = span.contains(".interruptionTask()") || helperDeclares(in: span, file: file)
+            let declared = span.contains(".interruptionTask(") || helperDeclares(in: span, file: file)
             let exempt = file.comments.first { $0.text.contains("sheetTask:exempt") && ((t[i].line - 1) ... t[i].line).contains($0.line) }
             let test = exempt.flatMap { comment in
                 comment.text.components(separatedBy: "test:").dropFirst().first?
@@ -51,7 +40,7 @@ struct SheetTaskGuardTests {
             let called = index + 1 < t.count && t[index + 1].text == "("
             let helper = called ? file.declaration("func", t[index].text) : file.declaration("var", t[index].text)
             guard let helper, helper.tokens.count > 2, helper.tokens[2].text == (called ? "(" : ":") else { return false }
-            return helper.contains(".interruptionTask()")
+            return helper.contains(".interruptionTask(")
         }
     }
 
@@ -84,6 +73,7 @@ struct SheetTaskGuardTests {
         #expect(count("fullScreenCover(item: item) { ImageViewer(item: $0) }") == 1)
         #expect(count(".sheet(isPresented: $p, onDismiss: next) { Panel() }") == 1)
         #expect(count(".sheet(isPresented: $p) { HelpSheet(topic: topic).interruptionTask() }") == 0)
+        #expect(count(".sheet(item: sheetItem) { item in Editor(item: item).interruptionTask(sheet.task) }") == 0)
         #expect(count(".sheet(item: $item) { item in\n NavigationStack { Editor(item: item) }\n .interruptionTask()\n}") == 0)
         #expect(count("""
         struct P: View {

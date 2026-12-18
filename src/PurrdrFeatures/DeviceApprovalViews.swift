@@ -57,7 +57,7 @@ struct DeviceApprovalWaitingContent: View {
     }
 }
 
-/// 在最上層等新裝置核准請求:有就送出打斷,由打斷出口開出核准畫面(#904、#1442)。主機沒有、唯讀裝置、舊主機服務都不出現。
+/// 在最上層等新裝置核准請求:有就送出打斷,由打斷出口開出核准畫面。主機沒有、唯讀裝置、舊主機服務都不出現。
 struct DeviceApprovalInterruptions: ViewModifier {
     let sources: [DeviceApprovalSource]
     /// 點了核准通知的信號;變動時讓被點那台主機「稍後」過的請求重新出現(#1016)。

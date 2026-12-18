@@ -9,8 +9,6 @@ import Testing
 
 @testable import PurrdrFeatures
 
-/// 連線方式新增流程(#1432、#1441):新增的種類 × 目前使用的連線,每一格守住同一組不變式。
-/// 自己的核准請求不在可處理清單(SSH 兩種不產生請求)、目前使用不變、其他組的憑證與身分沒被讀取或改動、畫面收起後流程仍在。
 @MainActor
 @Suite("連線方式新增流程:種類 × 目前使用的連線")
 struct ConnectionAdditionTableTests {

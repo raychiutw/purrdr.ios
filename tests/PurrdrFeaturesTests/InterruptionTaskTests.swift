@@ -5,7 +5,6 @@ import PurrdrFeatures
 import SwiftUI
 import Testing
 
-/// 任務期間的打斷(#1433、#1443):只進等待、底部「有事等你」卡片、點了才打開;頁面 sheet 的任務負責在自己上面呈現。
 @Suite("任務期間的打斷")
 @MainActor
 struct InterruptionTaskTests {

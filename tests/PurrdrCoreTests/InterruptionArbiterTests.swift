@@ -1,7 +1,6 @@
 import PurrdrCore
 import Testing
 
-/// 打斷仲裁(#1433、#1442):同一時間最多一個呈現、任務期間只進等待、排序、撤回、稍後與叫回。
 @Suite("打斷仲裁")
 struct InterruptionArbiterTests {
     enum Step {

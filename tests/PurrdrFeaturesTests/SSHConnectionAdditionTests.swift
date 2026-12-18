@@ -8,7 +8,6 @@ import Testing
 
 @testable import PurrdrFeatures
 
-/// 連線方式新增流程(#1432、#1439):SSH 與 Tailscale SSH 的新增由 module 持有。
 @MainActor
 @Suite("連線方式新增流程:SSH 與 Tailscale SSH")
 struct SSHConnectionAdditionTests {

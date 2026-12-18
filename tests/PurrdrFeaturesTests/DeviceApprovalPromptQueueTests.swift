@@ -5,7 +5,7 @@ import PurrdrFeatures
 import SwiftUI
 import Testing
 
-/// 新裝置核准提示經打斷仲裁(#904、#1442):「稍後」只記被關掉的那一筆,不影響下一筆;點通知叫回那台主機的。
+/// 新裝置核准提示經打斷仲裁:「稍後」只記被關掉的那一筆,不影響下一筆;點通知叫回那台主機的。
 @Suite("新裝置核准提示的排隊")
 @MainActor
 struct DeviceApprovalPromptQueueTests {
@@ -48,7 +48,7 @@ struct DeviceApprovalPromptQueueTests {
         let a = Self.request(Self.studio, "a"), b = Self.request(Self.studio, "b")
         Self.show(center, requests: [a, b])
         Self.show(center, requests: [b])
-        center.dismissedByUser(a)
+        center.dismissedByUser(a, from: nil)
         #expect(center.presented == b)
     }
 
@@ -58,7 +58,7 @@ struct DeviceApprovalPromptQueueTests {
         var dismissed: [String] = []
         let a = Self.request(Self.studio, "a")
         center.reconcile([(a, Self.content(.expiringAnswer) { dismissed.append("a"); center.postpone(a) })], owned: \.isDeviceApproval)
-        center.dismissedByUser(a)
+        center.dismissedByUser(a, from: nil)
         #expect(dismissed == ["a"])
         #expect(center.presented == nil)
     }
@@ -70,7 +70,7 @@ struct DeviceApprovalPromptQueueTests {
         let a = Self.request(Self.studio, "a"), b = Self.request(Self.studio, "b")
         center.reconcile([(a, Self.content(.expiringAnswer) { dismissed += 1 }), (b, Self.content(.expiringAnswer))], owned: \.isDeviceApproval)
         center.open(b)
-        center.dismissedByUser(a)
+        center.dismissedByUser(a, from: nil)
         #expect(dismissed == 0)
         #expect(center.presented == b)
     }

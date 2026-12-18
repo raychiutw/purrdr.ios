@@ -49,6 +49,8 @@ public enum ConnectionAdditionFailure: Equatable, Sendable {
 package protocol ConnectionAdditionAdapter: AnyObject {
     var phase: ConnectionAdditionPhase { get }
     var approvalID: String? { get }
+    var approvalIDs: Set<String> { get }
+    var issuesApprovalRequests: Bool { get }
     func end()
 }
 
@@ -76,16 +78,22 @@ public final class ConnectionAddition: Identifiable {
 
     public var approvalID: String? { adapter.approvalID }
 
+    var approvalIDs: Set<String> { adapter.approvalIDs }
+
+    var holdsApprovalRequests: Bool { adapter.issuesApprovalRequests && phase.holdsApprovalRequests }
+
     public var relaySetup: RelaySetupModel? { (adapter as? RelayConnectionAddition)?.setup }
 
-    public var sshForm: HostEditorModel? { (adapter as? SSHConnectionAddition)?.form }
+    public var sshForm: HostEditorModel? { formAddition.flatMap { $0.issuesApprovalRequests ? nil : $0.form } }
 
-    public var httpsForm: HostEditorModel? { (adapter as? HTTPSConnectionAddition)?.form }
+    public var httpsForm: HostEditorModel? { formAddition.flatMap { $0.issuesApprovalRequests ? $0.form : nil } }
+
+    private var formAddition: FormConnectionAddition? { adapter as? FormConnectionAddition }
 
     @discardableResult
     public func save() -> HostConfiguration? {
-        guard !phase.isEnded, let form = adapter as? any FormConnectionAddition else { return nil }
-        return form.save()
+        guard !phase.isEnded, let formAddition else { return nil }
+        return formAddition.save()
     }
 
     var interruptionTask: InterruptionTask { InterruptionTask("connectionAddition.\(hostID.uuidString)") }
@@ -112,7 +120,7 @@ public final class ConnectionAdditions {
     ) -> (any ConnectionAdditionAdapter)?
 
     @ObservationIgnored private let makeAdapter: MakeAdapter
-    private var additions: [UUID: ConnectionAddition] = [:]
+    private var additions: [UUID: [ConnectionAddition]] = [:]
     private var held: [UUID: [String: ConnectionAddition]] = [:]
 
     package init(makeAdapter: @escaping MakeAdapter) {
@@ -122,32 +130,38 @@ public final class ConnectionAdditions {
     public func begin(
         _ method: HostConfiguration.ConnectionMethod, on host: HostConfiguration, mode: ConnectionAdditionMode = .adding
     ) -> ConnectionAddition? {
-        if let current = inProgress(for: host.id) { return current }
+        let current = inProgress(for: host.id)
+        if let current, !Self.givesWay(current, to: method) { return current }
         guard let adapter = makeAdapter(method, mode, host) else { return nil }
+        current?.cancel()
         let addition = ConnectionAddition(hostID: host.id, method: method, mode: mode, adapter: adapter)
-        additions[host.id] = addition
+        additions[host.id, default: []].append(addition)
         return addition
     }
 
+    private static func givesWay(_ current: ConnectionAddition, to method: HostConfiguration.ConnectionMethod) -> Bool {
+        guard case .failed = current.phase else { return false }
+        return current.method != method
+    }
+
     public func inProgress(for hostID: UUID) -> ConnectionAddition? {
-        guard let addition = additions[hostID], !addition.phase.isEnded else { return nil }
+        guard let addition = additions[hostID]?.last, !addition.phase.isEnded else { return nil }
         return addition
     }
 
     package var interruptionTasks: Set<InterruptionTask> {
-        Set(additions.values.filter(\.holdsInterruptions).map(\.interruptionTask))
+        Set(additions.values.compactMap(\.last).filter(\.holdsInterruptions).map(\.interruptionTask))
     }
 
     public func arrived(_ request: DeviceApprovalRequest, onHost hostID: UUID) {
-        guard let addition = inProgress(for: hostID), addition.phase.holdsApprovalRequests else { return }
+        guard let addition = inProgress(for: hostID), addition.holdsApprovalRequests else { return }
         held[hostID, default: [:]][request.id] = addition
     }
 
     public func claims(_ request: DeviceApprovalRequest, onHost hostID: UUID) -> Bool {
-        if let own = additions[hostID]?.approvalID, own == request.id { return true }
-        guard let holder = held[hostID]?[request.id] else { return false }
-        guard let own = holder.approvalID else { return true }
-        return own == request.id
+        if additions[hostID, default: []].contains(where: { $0.approvalIDs.contains(request.id) }) { return true }
+        guard let holder = held[hostID]?[request.id], holder.holdsApprovalRequests else { return false }
+        return holder.approvalID == nil
     }
 
     public func approvalClaims(forHost hostID: UUID) -> DeviceApprovalClaims {
@@ -157,7 +171,7 @@ public final class ConnectionAdditions {
     }
 
     public func hostRemoved(_ id: UUID) {
-        additions.removeValue(forKey: id)?.cancel()
+        additions.removeValue(forKey: id)?.forEach { $0.cancel() }
         held.removeValue(forKey: id)
     }
 }
@@ -183,56 +197,20 @@ package final class RelayConnectionAddition: ConnectionAdditionAdapter {
 
     package var approvalID: String? { setup.pairing.approvalID }
 
+    package var approvalIDs: Set<String> { setup.pairing.approvalIDs }
+
+    package var issuesApprovalRequests: Bool { true }
+
     package func end() {
         setup.finish()
     }
 }
 
 @MainActor
-protocol FormConnectionAddition: ConnectionAdditionAdapter {
-    func save() -> HostConfiguration?
-}
-
-@MainActor
-package final class SSHConnectionAddition: FormConnectionAddition {
+@Observable
+package final class FormConnectionAddition: ConnectionAdditionAdapter {
     let form: HostEditorModel
-    private let onSaved: @MainActor (HostConfiguration) -> Void
-    private var saved = false
-
-    package init(form: HostEditorModel, onSaved: @escaping @MainActor (HostConfiguration) -> Void) {
-        self.form = form
-        self.onSaved = onSaved
-        form.keepsPairingWhenClosed = true
-    }
-
-    package var phase: ConnectionAdditionPhase {
-        if saved { return .completed }
-        switch form.phase {
-        case .testing, .updating: return .connecting
-        case .failed(let error): return .failed(.connection(error))
-        default: return .settingUp
-        }
-    }
-
-    func save() -> HostConfiguration? {
-        guard let host = form.save() else { return nil }
-        saved = true
-        onSaved(host)
-        return host
-    }
-
-    package var approvalID: String? { nil }
-
-    package func end() {
-        form.cancelTest()
-        form.discardUnsavedPairing()
-    }
-}
-
-@MainActor
-package final class HTTPSConnectionAddition: FormConnectionAddition {
-    let form: HostEditorModel
-    private let onSaved: @MainActor (HostConfiguration) -> Void
+    @ObservationIgnored private let onSaved: @MainActor (HostConfiguration) -> Void
     private var saved = false
 
     package init(form: HostEditorModel, onSaved: @escaping @MainActor (HostConfiguration) -> Void) {
@@ -259,6 +237,10 @@ package final class HTTPSConnectionAddition: FormConnectionAddition {
     }
 
     package var approvalID: String? { form.approvalID }
+
+    package var approvalIDs: Set<String> { form.approvalIDs }
+
+    package var issuesApprovalRequests: Bool { form.connectionMethod.usesHostService }
 
     package func end() {
         form.cancelTest()

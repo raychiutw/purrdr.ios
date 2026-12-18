@@ -36,7 +36,6 @@ final class ConnectionAdditionUITests: XCTestCase {
         XCTAssertFalse(adding.waitUntilExists(timeout: 2), "取消後「新增中」還在")
     }
 
-    /// 新增流程本身就是任務(#1447):sheet 關掉、流程還在時,別台裝置的請求只以底部卡片出現;取消新增後才呈現。
     @MainActor
     func testApprovalWaitsAsCardWhileAdditionContinuesAfterClosingTheSheet() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .uiTestingRelayMode, .demoDeviceApprovalLater])

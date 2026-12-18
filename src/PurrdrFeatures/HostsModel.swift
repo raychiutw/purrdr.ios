@@ -1444,12 +1444,9 @@ public final class HostsModel {
         guard let self else { return nil }
         switch method {
         case .relay: return screens.relayConnectionAddition(for: host, mode: mode)
-        case .tailscaleSSH, .openSSH:
+        case .tailscaleSSH, .openSSH, .https:
             guard mode == .adding else { return nil }
-            return screens.sshConnectionAddition(method, for: host)
-        case .https:
-            guard mode == .adding else { return nil }
-            return screens.httpsConnectionAddition(for: host)
+            return screens.formConnectionAddition(method, for: host)
         }
     }
 

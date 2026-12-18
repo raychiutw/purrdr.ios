@@ -165,13 +165,12 @@ public final class HostEditorModel {
     /// 在已存主機上新增一組連線方式。
     public var isAddingConnection: Bool { if case .add? = connectionTarget { true } else { false } }
 
-    /// 可選的連線方式(依畫面順序)。「中繼模式」只給已存的中繼主機(顯示目前方式);新增主機走引導的「中繼模式」,
-    /// 既有主機新增一組由連線方式新增流程選種類(`HostScreens.connectionAdditionMethods`)。
+    /// 可選的連線方式(依畫面順序)。「中繼模式」只給已存的中繼主機(顯示目前方式)。
     public var selectableMethods: [HostConfiguration.ConnectionMethod] {
         RelayModeAvailability.selectableMethods(relayAvailable: existing?.connectionMethod == .relay)
     }
 
-    /// 要不要顯示「連線方式」三選一:只有新增主機才顯示;編輯既有的一組、新增一組(種類已在新增流程選好)都不顯示。
+    /// 要不要顯示「連線方式」三選一:只有新增主機才顯示。
     public var showsConnectionMethodChoice: Bool { !isEditing && !isAddingConnection }
 
     /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
@@ -458,6 +457,8 @@ public final class HostEditorModel {
     public func discardUnsavedPairing() { flow.discardUnsavedPairing() }
 
     package var approvalID: String? { flow.approvalID }
+
+    package var approvalIDs: Set<String> { flow.approvalIDs }
 
     @ObservationIgnored package var keepsPairingWhenClosed = false
 

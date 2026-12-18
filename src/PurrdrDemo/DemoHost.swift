@@ -111,7 +111,7 @@ public actor DemoHost: HostChannel {
     private let now: @Sendable () -> ContinuousClock.Instant
 
     /// 停止中到停下來的等待(測試注入，不靠真時間)。
-    private let sleep: Sleep
+    let sleep: Sleep
 
     public init(
         scenario: Scenario = .standard, tailscaleCheck: TailscaleCheckObserver? = nil,

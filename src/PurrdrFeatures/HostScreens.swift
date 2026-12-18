@@ -192,16 +192,10 @@ public struct HostScreens {
         return RelayConnectionAddition(setup: setup)
     }
 
-    func sshConnectionAddition(_ method: HostConfiguration.ConnectionMethod, for host: HostConfiguration) -> SSHConnectionAddition {
+    func formConnectionAddition(_ method: HostConfiguration.ConnectionMethod, for host: HostConfiguration) -> FormConnectionAddition {
         let hosts = hosts
-        let form = makeEditor(editing: host, method: method, connectionTarget: .add(ConnectionID(UUID())))
-        return SSHConnectionAddition(form: form) { [weak hosts] saved in hosts?.didSave(saved, selectingHost: false) }
-    }
-
-    func httpsConnectionAddition(for host: HostConfiguration) -> HTTPSConnectionAddition {
-        let hosts = hosts
-        let form = makeEditor(editing: host, method: .https, connectionTarget: .add(ConnectionID(UUID())), sleep: hosts.sleep)
-        return HTTPSConnectionAddition(form: form) { [weak hosts] saved in hosts?.didSave(saved, selectingHost: false) }
+        let form = makeEditor(editing: host, method: method, connectionTarget: .add(ConnectionID(UUID())), sleep: hosts.sleep)
+        return FormConnectionAddition(form: form) { [weak hosts] saved in hosts?.didSave(saved, selectingHost: false) }
     }
 
     public func connectionAdditionMethods(for host: HostConfiguration) -> [HostConfiguration.ConnectionMethod] {

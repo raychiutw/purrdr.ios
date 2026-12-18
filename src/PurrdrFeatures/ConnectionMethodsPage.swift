@@ -17,10 +17,10 @@ struct ConnectionMethodsPage: View {
     /// 點列或長按選單的「編輯」:推入那一組的編輯頁。
     let onEdit: (ConnectionID) -> Void
 
-    @State private var addSheet: AddSheet?
-    /// 新增流程(#1432):各種連線方式都由 `ConnectionAdditions` 持有;非 `nil` 就在新增 sheet 自己的堆疊內推入。
+    @State private var addSheet = InterruptionTaskSheet<AddSheet>()
     @State private var presentedAddition: ConnectionAddition?
-    @State private var resumedAddition: ConnectionAddition?
+    @State private var resumedAddition = InterruptionTaskSheet<ConnectionAddition>()
+    @Environment(\.interruptionCenter) private var interruptionCenter
     /// 選了中繼卻開不了引導(沒有中繼服務清單或配對入口)時的說明。
     @State private var relayUnavailable = false
     @State private var removing: HostConnectionRow?
@@ -44,12 +44,12 @@ struct ConnectionMethodsPage: View {
                 }
                 .onMove(perform: move)
                 if let addition = additionInProgress {
-                    Button { resumedAddition = addition } label: { AddingConnectionRowLabel(addition: addition) }
+                    Button { resumedAddition.present(addition, in: interruptionCenter) } label: { AddingConnectionRowLabel(addition: addition) }
                         .listAction()
                         .accessibilityIdentifier("connections.adding")
                 }
                 Button {
-                    addSheet = AddSheet(id: ConnectionID(UUID()))
+                    addSheet.present(AddSheet(id: ConnectionID(UUID())), in: interruptionCenter)
                 } label: {
                     Label("Add Connection Method…", systemImage: "plus")
                 }
@@ -69,11 +69,11 @@ struct ConnectionMethodsPage: View {
         // 2 組以上:排序圖示常駐(編輯模式恆開,沒有刪除鈕——移除走明細選單或長按選單)。
         .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))
         #endif
-        .sheet(item: $addSheet, onDismiss: {
+        .sheet(item: addSheetItem, onDismiss: {
             presentedAddition = nil
             relayUnavailable = false
         }) { item in addEditorSheet(item) }
-        .sheet(item: $resumedAddition) { addition in resumedAdditionSheet(addition) }
+        .sheet(item: resumedAdditionItem) { addition in resumedAdditionSheet(addition) }
         // confirmationDialog:anchor 從左滑與長按選單觸發,沒有單一按鈕可掛,掛在整頁
         .confirmationDialog(
             "Remove this connection method?", isPresented: removalPresented, titleVisibility: .visible, presenting: removing
@@ -206,7 +206,6 @@ struct ConnectionMethodsPage: View {
                     methods: hosts.screens.connectionAdditionMethods(for: host),
                     relayUnavailable: relayUnavailable
                 ) { method in
-                    // 在同一個 sheet 的堆疊內推入那一種自己的流程,不關了再開第二個 sheet(同一次更新連關帶開,第二個可能不出現)。
                     presentedAddition = hosts.connectionAdditions.begin(method, on: host)
                     relayUnavailable = method == .relay && presentedAddition == nil
                 }
@@ -214,17 +213,25 @@ struct ConnectionMethodsPage: View {
                     if let addition = presentedAddition {
                         additionScreen(addition, onDone: {
                             presentedAddition = nil
-                            addSheet = nil
+                            addSheet.close(in: interruptionCenter)
                         })
                     }
                 }
             }
-            .interruptionTask()
+            .interruptionTask(addSheet.task)
         }
     }
 
     private var additionPushed: Binding<Bool> {
         Binding(get: { presentedAddition != nil }, set: { if !$0 { presentedAddition = nil } })
+    }
+
+    private var addSheetItem: Binding<AddSheet?> {
+        Binding(get: { addSheet.item }, set: { if $0 == nil { addSheet.close(in: interruptionCenter) } })
+    }
+
+    private var resumedAdditionItem: Binding<ConnectionAddition?> {
+        Binding(get: { resumedAddition.item }, set: { if $0 == nil { resumedAddition.close(in: interruptionCenter) } })
     }
 }
 
@@ -232,9 +239,9 @@ extension ConnectionMethodsPage {
     @ViewBuilder
     fileprivate func resumedAdditionSheet(_ addition: ConnectionAddition) -> some View {
         NavigationStack {
-            additionScreen(addition, onDone: { resumedAddition = nil })
+            additionScreen(addition, onDone: { resumedAddition.close(in: interruptionCenter) })
         }
-        .interruptionTask()
+        .interruptionTask(resumedAddition.task)
     }
 
     @ViewBuilder
@@ -278,7 +285,7 @@ struct ConnectionAdditionChooser: View {
                         if method == .relay { showsRelayIntro = true } else { onChoose(method) }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: method.title)
+                            if method == .relay { Text("Relay Mode") } else { Text(verbatim: method.title) }
                             Text(method.summary)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondaryText)
@@ -309,7 +316,6 @@ struct ConnectionAdditionChooser: View {
         #endif
         .toolbar { SheetCloseToolbar(identifier: "hostEditor.close") }
         .safeAreaInset(edge: .bottom) {
-            // 純告知:頁內說明,不用 alert。
             if relayUnavailable {
                 Text("Set up a relay service in Settings first, then add Relay Mode again.")
                     .font(.footnote)

@@ -42,6 +42,7 @@ public final class RelayPairingModel {
     /// 核准並存好的主機。
     public private(set) var savedHost: HostConfiguration?
     public private(set) var approvalID: String?
+    public private(set) var approvalIDs: Set<String> = []
 
     @ObservationIgnored private let pair: Pair
     @ObservationIgnored private let saveHost: SaveHost
@@ -235,6 +236,7 @@ public final class RelayPairingModel {
         switch status {
         case .pending(let code, let expiresAt, let approvalID):
             self.approvalID = approvalID
+            if let approvalID { approvalIDs.insert(approvalID) }
             let expires = Self.date(fromRFC3339: expiresAt)
             phase = .pending(verificationCode: code, expiresAt: expires)
             remainingSeconds = expires.map { Self.secondsLeft(until: $0, now: now()) }

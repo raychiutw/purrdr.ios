@@ -1,14 +1,10 @@
 import Foundation
 import Testing
 
-/// 畫面最上層只有一個呈現出口(#1444、spec #1433):app 主動跳出的提示一律送出打斷,由 `.interruptionOutlet` 呈現;
-/// 最上層(`TopNavigationView.swift`,含 `RootTabs`)與掛在最上層的 modifier 不得自己掛 sheet、alert、全螢幕或確認對話框。
-/// 使用者自己叫出的確認(例如結束 Demo 模式)在那行上方寫 `// rootPresentation:exempt <原因> test:<測試函式名>`,該測試要存在。
 @Suite("最上層唯一呈現出口")
 struct RootPresentationOutletTests {
     static let presentations = [".sheet(", ".alert(", ".fullScreenCover(", ".confirmationDialog(", ".popover("]
 
-    /// 掛在最上層、由 `TopNavigationView` 套用的 modifier 所在檔案:它們也不能自己呈現。
     static let rootModifierFiles = ["TailscaleCheckView.swift", "CrashNoticeBanner.swift", "RootPromptInterruptions.swift"]
 
     struct Finding { var match: SourceMatch; var exemptTest: String? }

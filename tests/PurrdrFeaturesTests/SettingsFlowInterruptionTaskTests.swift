@@ -5,7 +5,6 @@ import PurrdrCore
 import SwiftUI
 import Testing
 
-/// 設定 tab 的任務登記(#1433、#1446):登入／加入、安裝或更新主機服務、新增主機引導進行中時,打斷只進等待;流程結束才呈現。
 @Suite("設定流程的任務登記")
 @MainActor
 struct SettingsFlowInterruptionTaskTests {

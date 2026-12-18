@@ -7,7 +7,7 @@ package enum AppInterruptionID: Hashable, Sendable, Identifiable {
     case deviceApproval(DeviceApprovalPromptKey)
     case deviceApprovalEnded(HostSelection)
     case welcome
-    case connectionAddition
+    case addAsConnectionMethod
     case deviceKeyLeftBehind
     case hostServiceUpgrade(UUID)
 
@@ -22,7 +22,7 @@ package enum AppInterruptionID: Hashable, Sendable, Identifiable {
 
     package var isRootPrompt: Bool {
         switch self {
-        case .welcome, .connectionAddition, .deviceKeyLeftBehind: true
+        case .welcome, .addAsConnectionMethod, .deviceKeyLeftBehind: true
         default: false
         }
     }
@@ -199,13 +199,9 @@ public final class InterruptionCenter {
         additionTasks = desired
     }
 
-    package func dismissedByUser(_ id: AppInterruptionID) {
-        guard presented == id else { return }
-        contents[id]?.dismissed()
-    }
-
     package func dismissedByUser(_ id: AppInterruptionID, from host: InterruptionTask?) {
-        dismissedByUser(id)
+        guard presented == id, self.host == host else { return }
+        contents[id]?.dismissed()
     }
 }
 
@@ -217,10 +213,16 @@ package struct InterruptionTaskSheet<Item: Identifiable> {
     package init() {}
 
     package mutating func present(_ item: Item, in center: InterruptionCenter?) {
+        if let task { center?.endTask(task) }
+        let task = InterruptionTask("sheet.\(UUID().uuidString)")
+        center?.beginTask(task, hosting: true)
+        self.task = task
         self.item = item
     }
 
     package mutating func close(in center: InterruptionCenter?) {
+        if let task { center?.endTask(task) }
+        task = nil
         item = nil
     }
 }
@@ -254,7 +256,7 @@ struct InterruptionOutlet: ViewModifier {
             }
             .alert(
                 presentedAlert?.1.title ?? "",
-                isPresented: Binding(get: { isHosting && presentedAlert != nil }, set: { if !$0, let id = presentedAlert?.0 { center.dismissedByUser(id) } }),
+                isPresented: Binding(get: { isHosting && presentedAlert != nil }, set: { if !$0, let id = presentedAlert?.0 { center.dismissedByUser(id, from: host) } }),
                 presenting: presentedAlert?.1
             ) { alert in
                 ForEach(alert.actions) { action in
@@ -267,14 +269,21 @@ struct InterruptionOutlet: ViewModifier {
     }
 
     private func dismissShown() {
-        if let shown { center.dismissedByUser(shown) }
+        if let shown { center.dismissedByUser(shown, from: host) }
         shown = nil
     }
 }
 
 struct InterruptionTaskModifier: ViewModifier {
     @Environment(\.interruptionCenter) private var center
-    @State private var task = InterruptionTask(UUID().uuidString)
+    @State private var ownTask = InterruptionTask(UUID().uuidString)
+    let presetTask: InterruptionTask?
+
+    init(presetTask: InterruptionTask? = nil) {
+        self.presetTask = presetTask
+    }
+
+    private var task: InterruptionTask { presetTask ?? ownTask }
 
     func body(content: Content) -> some View {
         if let center {
@@ -338,7 +347,7 @@ extension View {
         modifier(InterruptionOutlet(center: center))
     }
 
-    func interruptionTask() -> some View {
-        modifier(InterruptionTaskModifier())
+    func interruptionTask(_ task: InterruptionTask? = nil) -> some View {
+        modifier(InterruptionTaskModifier(presetTask: task))
     }
 }

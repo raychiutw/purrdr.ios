@@ -5,11 +5,10 @@ import PurrdrFeatures
 import SwiftUI
 import Testing
 
-/// 歡迎頁、加為連線方式、公鑰留在主機上改由打斷出口呈現(#1444):同時發生時依序出現,不再互相吞掉。
 @Suite("根層提示經打斷仲裁")
 @MainActor
 struct RootPromptInterruptionsTests {
-    static let merge = PendingHostMerge(keptID: UUID(), keptName: "Studio", addedID: UUID(), addedName: "Studio HTTPS")
+    static let pendingAddition = PendingHostMerge(keptID: UUID(), keptName: "Studio", addedID: UUID(), addedName: "Studio HTTPS")
     static let leftBehind = DeviceKeyLeftBehind(hostName: "Build Box", command: "remove-key")
 
     final class Recorder {
@@ -22,17 +21,17 @@ struct RootPromptInterruptionsTests {
             addHost: { recorder.calls.append("addHost") },
             rate: { recorder.calls.append("rate") },
             closeWelcome: { recorder.calls.append("closeWelcome") },
-            confirmMerge: { recorder.calls.append("confirmMerge") },
-            declineMerge: { recorder.calls.append("declineMerge") },
+            confirmAddAsConnectionMethod: { recorder.calls.append("confirmAddAsConnectionMethod") },
+            declineAddAsConnectionMethod: { recorder.calls.append("declineAddAsConnectionMethod") },
             copyLeftBehindCommand: { recorder.calls.append("copy:\($0)") },
             dismissLeftBehind: { recorder.calls.append("dismissLeftBehind") })
     }
 
     static func show(
-        _ center: InterruptionCenter, welcome: Bool = false, merge: PendingHostMerge? = nil, leftBehind: DeviceKeyLeftBehind? = nil,
+        _ center: InterruptionCenter, welcome: Bool = false, addAsConnectionMethod: PendingHostMerge? = nil, leftBehind: DeviceKeyLeftBehind? = nil,
         recorder: Recorder = Recorder()
     ) {
-        let state = RootPromptState(welcome: welcome, merge: merge, mergeError: nil, leftBehind: leftBehind)
+        let state = RootPromptState(welcome: welcome, addAsConnectionMethod: addAsConnectionMethod, addAsConnectionMethodError: nil, leftBehind: leftBehind)
         center.reconcile(RootPrompts.interruptions(state, actions: actions(recorder), center: center), owned: \.isRootPrompt)
     }
 
@@ -41,19 +40,19 @@ struct RootPromptInterruptionsTests {
     }
 
     @Test("加為連線方式與公鑰留在主機上同時發生:先問要做決定的,按下就換下一個(不吞掉)")
-    func mergeThenLeftBehindInOrder() throws {
+    func addAsConnectionMethodThenLeftBehindInOrder() throws {
         let center = InterruptionCenter()
         let recorder = Recorder()
-        Self.show(center, merge: Self.merge, leftBehind: Self.leftBehind, recorder: recorder)
-        #expect(center.presented == .connectionAddition)
+        Self.show(center, addAsConnectionMethod: Self.pendingAddition, leftBehind: Self.leftBehind, recorder: recorder)
+        #expect(center.presented == .addAsConnectionMethod)
         #expect(center.waiting.map(\.id) == [.deviceKeyLeftBehind])
 
-        try #require(Self.button("hosts.merge.decline", of: .connectionAddition, in: center)).perform()
-        #expect(recorder.calls == ["declineMerge"])
+        try #require(Self.button("hosts.merge.decline", of: .addAsConnectionMethod, in: center)).perform()
+        #expect(recorder.calls == ["declineAddAsConnectionMethod"])
         #expect(center.presented == .deviceKeyLeftBehind, "按下的當下就換下一個,不等主人的狀態回來")
 
         try #require(Self.button("hosts.deviceKeyLeftBehind.copy", of: .deviceKeyLeftBehind, in: center)).perform()
-        #expect(recorder.calls == ["declineMerge", "copy:remove-key", "dismissLeftBehind"])
+        #expect(recorder.calls == ["declineAddAsConnectionMethod", "copy:remove-key", "dismissLeftBehind"])
         #expect(center.presented == nil)
     }
 
@@ -61,24 +60,24 @@ struct RootPromptInterruptionsTests {
     func confirmResolvesAndFailureComesBack() throws {
         let center = InterruptionCenter()
         let recorder = Recorder()
-        Self.show(center, merge: Self.merge, recorder: recorder)
-        try #require(Self.button("hosts.merge.confirm", of: .connectionAddition, in: center)).perform()
-        #expect(recorder.calls == ["confirmMerge"])
+        Self.show(center, addAsConnectionMethod: Self.pendingAddition, recorder: recorder)
+        try #require(Self.button("hosts.merge.confirm", of: .addAsConnectionMethod, in: center)).perform()
+        #expect(recorder.calls == ["confirmAddAsConnectionMethod"])
         #expect(center.presented == nil)
 
         Self.show(center, recorder: recorder)
-        Self.show(center, merge: Self.merge, recorder: recorder)
-        #expect(center.presented == .connectionAddition)
+        Self.show(center, addAsConnectionMethod: Self.pendingAddition, recorder: recorder)
+        #expect(center.presented == .addAsConnectionMethod)
     }
 
     @Test("加為連線方式不能被系統收起當成決定:收起回報不清掉提問")
     func systemDismissIsNotADecision() {
         let center = InterruptionCenter()
         let recorder = Recorder()
-        Self.show(center, merge: Self.merge, recorder: recorder)
-        center.dismissedByUser(.connectionAddition)
+        Self.show(center, addAsConnectionMethod: Self.pendingAddition, recorder: recorder)
+        center.dismissedByUser(.addAsConnectionMethod, from: nil)
         #expect(recorder.calls.isEmpty)
-        #expect(center.presented == .connectionAddition)
+        #expect(center.presented == .addAsConnectionMethod)
     }
 
     @Test("核准請求在等時打開歡迎頁:歡迎頁排在核准請求之後,核准處理完才出現")
@@ -98,7 +97,7 @@ struct RootPromptInterruptionsTests {
         let center = InterruptionCenter()
         let recorder = Recorder()
         Self.show(center, welcome: true, recorder: recorder)
-        center.dismissedByUser(.welcome)
+        center.dismissedByUser(.welcome, from: nil)
         #expect(recorder.calls == ["closeWelcome"])
         #expect(center.presented == nil)
     }

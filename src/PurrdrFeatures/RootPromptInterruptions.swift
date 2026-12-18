@@ -4,14 +4,14 @@ import SwiftUI
 
 package struct RootPromptState: Equatable {
     package var welcome: Bool
-    package var merge: PendingHostMerge?
-    package var mergeError: String?
+    package var addAsConnectionMethod: PendingHostMerge?
+    package var addAsConnectionMethodError: String?
     package var leftBehind: DeviceKeyLeftBehind?
 
-    package init(welcome: Bool, merge: PendingHostMerge?, mergeError: String?, leftBehind: DeviceKeyLeftBehind?) {
+    package init(welcome: Bool, addAsConnectionMethod: PendingHostMerge?, addAsConnectionMethodError: String?, leftBehind: DeviceKeyLeftBehind?) {
         self.welcome = welcome
-        self.merge = merge
-        self.mergeError = mergeError
+        self.addAsConnectionMethod = addAsConnectionMethod
+        self.addAsConnectionMethodError = addAsConnectionMethodError
         self.leftBehind = leftBehind
     }
 }
@@ -22,23 +22,23 @@ package struct RootPromptActions {
     let addHost: @MainActor () -> Void
     let rate: @MainActor () -> Void
     let closeWelcome: @MainActor () -> Void
-    let confirmMerge: @MainActor () -> Void
-    let declineMerge: @MainActor () -> Void
+    let confirmAddAsConnectionMethod: @MainActor () -> Void
+    let declineAddAsConnectionMethod: @MainActor () -> Void
     let copyLeftBehindCommand: @MainActor (String) -> Void
     let dismissLeftBehind: @MainActor () -> Void
 
     package init(
         startDemo: @escaping @MainActor () -> Void, addHost: @escaping @MainActor () -> Void, rate: @escaping @MainActor () -> Void,
-        closeWelcome: @escaping @MainActor () -> Void, confirmMerge: @escaping @MainActor () -> Void,
-        declineMerge: @escaping @MainActor () -> Void, copyLeftBehindCommand: @escaping @MainActor (String) -> Void,
+        closeWelcome: @escaping @MainActor () -> Void, confirmAddAsConnectionMethod: @escaping @MainActor () -> Void,
+        declineAddAsConnectionMethod: @escaping @MainActor () -> Void, copyLeftBehindCommand: @escaping @MainActor (String) -> Void,
         dismissLeftBehind: @escaping @MainActor () -> Void
     ) {
         self.startDemo = startDemo
         self.addHost = addHost
         self.rate = rate
         self.closeWelcome = closeWelcome
-        self.confirmMerge = confirmMerge
-        self.declineMerge = declineMerge
+        self.confirmAddAsConnectionMethod = confirmAddAsConnectionMethod
+        self.declineAddAsConnectionMethod = declineAddAsConnectionMethod
         self.copyLeftBehindCommand = copyLeftBehindCommand
         self.dismissLeftBehind = dismissLeftBehind
     }
@@ -67,21 +67,21 @@ package enum RootPrompts {
                 },
                 dismissed: leaving(actions.closeWelcome))))
         }
-        if let merge = state.merge {
-            let id = AppInterruptionID.connectionAddition
+        if let pending = state.addAsConnectionMethod {
+            let id = AppInterruptionID.addAsConnectionMethod
             result.append((id, InterruptionContent(
                 kind: .decision, summary: String(localized: "Add as another connection?"),
                 alert: InterruptionAlert(
                     title: String(localized: "Add as another connection?"),
-                    message: mergeMessage(for: merge, error: state.mergeError),
+                    message: addAsConnectionMethodMessage(for: pending, error: state.addAsConnectionMethodError),
                     actions: [
                         .init(String(localized: "Add Connection"), identifier: "hosts.merge.confirm") {
                             center.resolve(id)
-                            actions.confirmMerge()
+                            actions.confirmAddAsConnectionMethod()
                         },
                         .init(String(localized: "Keep Separate"), role: .cancel, identifier: "hosts.merge.decline") {
                             center.resolve(id)
-                            actions.declineMerge()
+                            actions.declineAddAsConnectionMethod()
                         },
                     ]),
                 dismissed: {})))
@@ -109,7 +109,7 @@ package enum RootPrompts {
         return result
     }
 
-    static func mergeMessage(for pending: PendingHostMerge, error: String?) -> String {
+    static func addAsConnectionMethodMessage(for pending: PendingHostMerge, error: String?) -> String {
         let base = String(localized: "“\(pending.addedName)” looks like the same host as “\(pending.keptName)”. Add it as another way to connect to “\(pending.keptName)”? Both ways of connecting are kept.")
         guard let error else { return base }
         return base + "\n\n" + error
@@ -123,7 +123,7 @@ struct RootPromptInterruptions: ViewModifier {
 
     private var state: RootPromptState {
         RootPromptState(
-            welcome: navigation.sheet == .welcome, merge: hosts.pendingMerge, mergeError: hosts.mergeError?.text,
+            welcome: navigation.sheet == .welcome, addAsConnectionMethod: hosts.pendingMerge, addAsConnectionMethodError: hosts.mergeError?.text,
             leftBehind: hosts.deviceKeyLeftBehind)
     }
 
@@ -146,8 +146,8 @@ struct RootPromptInterruptions: ViewModifier {
             addHost: { navigation.welcomeAddHost() },
             rate: { settings.rateApp() },
             closeWelcome: { navigation.sheet = nil },
-            confirmMerge: { Task { try? await hosts.confirmPendingMerge() } },
-            declineMerge: { try? hosts.declinePendingMerge() },
+            confirmAddAsConnectionMethod: { Task { try? await hosts.confirmPendingMerge() } },
+            declineAddAsConnectionMethod: { try? hosts.declinePendingMerge() },
             copyLeftBehindCommand: { Clipboard.copy($0) },
             dismissLeftBehind: { hosts.dismissDeviceKeyLeftBehind() })
     }

@@ -9,7 +9,6 @@ import Testing
 
 @testable import PurrdrFeatures
 
-/// 連線方式新增流程(#1432、#1437):HTTPS 的新增由 module 持有,帶核准配對碼時等核准期間認領自己的請求。
 @MainActor
 @Suite("連線方式新增流程:HTTPS", .timeLimit(.minutes(1)))
 struct HTTPSConnectionAdditionTests {
