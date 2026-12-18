@@ -106,7 +106,8 @@ package final class HostMember {
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(
         host: HostSelection, hostID: String, capabilities: HostCapabilities, preferences: any ChatPreferencesStore, push pushService: PushService?,
-        environment: HostMemberEnvironment = .inert, state: HostState = HostState(), traits: HostAdapterTraits = .ssh
+        environment: HostMemberEnvironment = .inert, state: HostState = HostState(), traits: HostAdapterTraits = .ssh,
+        approvalClaims: DeviceApprovalClaims = .none
     ) {
         self.host = host
         self.state = state
@@ -126,7 +127,7 @@ package final class HostMember {
         agentRequests = requestHost.map { AgentRequestsModel(
                 host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host))
         }
-        deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0) }
+        deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0, claims: approvalClaims) }
         let connection = capabilities.connection
         client = HerdrClient(connection: connection)
         transcripts = TranscriptReader(connection: connection)

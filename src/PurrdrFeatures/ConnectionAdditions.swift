@@ -18,6 +18,13 @@ public enum ConnectionAdditionPhase: Equatable, Sendable {
         default: false
         }
     }
+
+    var holdsApprovalRequests: Bool {
+        switch self {
+        case .connecting, .waitingForApproval, .saving: true
+        default: false
+        }
+    }
 }
 
 public enum ConnectionAdditionFailure: Equatable, Sendable {
@@ -64,6 +71,7 @@ public final class ConnectionAdditions {
 
     @ObservationIgnored private let makeAdapter: MakeAdapter
     private var additions: [UUID: ConnectionAddition] = [:]
+    private var claimed: [UUID: Set<String>] = [:]
 
     package init(makeAdapter: @escaping MakeAdapter) {
         self.makeAdapter = makeAdapter
@@ -82,12 +90,24 @@ public final class ConnectionAdditions {
         return addition
     }
 
-    public func claims(_ request: DeviceApprovalRequest, onHost hostID: UUID) -> Bool { false }
+    public func arrived(_ request: DeviceApprovalRequest, onHost hostID: UUID) {
+        guard let phase = inProgress(for: hostID)?.phase, phase.holdsApprovalRequests else { return }
+        claimed[hostID, default: []].insert(request.id)
+    }
 
-    public func approvalClaims(forHost hostID: UUID) -> DeviceApprovalClaims { .none }
+    public func claims(_ request: DeviceApprovalRequest, onHost hostID: UUID) -> Bool {
+        claimed[hostID]?.contains(request.id) == true
+    }
+
+    public func approvalClaims(forHost hostID: UUID) -> DeviceApprovalClaims {
+        DeviceApprovalClaims(
+            arrived: { [weak self] in self?.arrived($0, onHost: hostID) },
+            claims: { [weak self] in self?.claims($0, onHost: hostID) ?? false })
+    }
 
     public func hostRemoved(_ id: UUID) {
         additions.removeValue(forKey: id)?.cancel()
+        claimed.removeValue(forKey: id)
     }
 }
 

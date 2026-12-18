@@ -69,6 +69,7 @@ public final class DeviceApprovalsModel {
 
     @ObservationIgnored private let host: any DeviceApprovalHosting
     @ObservationIgnored private let claims: DeviceApprovalClaims
+    @ObservationIgnored private var arrivedIDs: Set<String> = []
     @ObservationIgnored private var isRunning = false
     /// 正在送出答覆的請求(#1065):連點時第二次不再送,否則第二次會走到 `.closed` 而誤報「已結束」。
     @ObservationIgnored private var inFlight: Set<String> = []
@@ -93,7 +94,7 @@ public final class DeviceApprovalsModel {
 
     /// 現在這支裝置能處理的請求(唯讀、不支援時沒有)。
     public var actionable: [DeviceApprovalRequest] {
-        availability == .canAnswer ? pending : []
+        availability == .canAnswer ? pending.filter { !claims.claims($0) } : []
     }
 
     /// 知道不會訂閱(唯讀或不支援):等待者不必再等清單。
@@ -198,11 +199,17 @@ public final class DeviceApprovalsModel {
         return wasLive
     }
 
+    private func noteArrival(_ request: DeviceApprovalRequest) {
+        if arrivedIDs.insert(request.id).inserted { claims.arrived(request) }
+    }
+
     private func apply(_ update: DeviceApprovalUpdate) {
         switch update {
         case .snapshot(let requests):
+            requests.forEach(noteArrival)
             pending = requests
         case .opened(let request):
+            noteArrival(request)
             // 重送時以識別碼去重。
             if !pending.contains(where: { $0.id == request.id }) { pending.append(request) }
         case .closed(let id, let outcome):
