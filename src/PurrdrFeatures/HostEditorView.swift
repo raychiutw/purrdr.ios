@@ -135,7 +135,7 @@ struct HostEditorView: View {
         // 左上是系統返回鈕;有沒存的修改時,離開前先問要不要放棄(#622)。
         .modifier(EditorDismissal(isSheet: isSheet && addition == nil, hasChanges: addition == nil && model.hasChanges))
         // 離開畫面(返回、存好):配對拿到但沒存下的權杖請主機撤銷;存好的不受影響。
-        .onDisappear { model.discardUnsavedPairing() }
+        .onDisappear { model.screenClosed() }
         .toolbar {
             #if os(iOS)
             ToolbarItemGroup(placement: .keyboard) {

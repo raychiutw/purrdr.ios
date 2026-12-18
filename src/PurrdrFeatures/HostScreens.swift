@@ -78,13 +78,14 @@ public struct HostScreens {
 
     /// 新增主機(`editing` 為 `nil`)或編輯既有主機的畫面 model。`method`:新增時預選的連線方式。
     public func makeEditor(
-        editing: HostConfiguration? = nil, method: HostConfiguration.ConnectionMethod? = nil, connectionTarget: HostConnectionTarget? = nil
+        editing: HostConfiguration? = nil, method: HostConfiguration.ConnectionMethod? = nil, connectionTarget: HostConnectionTarget? = nil,
+        sleep: @escaping Sleep = Sleeping.task
     ) -> HostEditorModel {
         let hosts = hosts
         let editor = HostEditorModel(
             store: hosts.store, editing: editing, dependencies: hosts.connectionDependencies,
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
-            renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget)
+            renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget, sleep: sleep)
         if let method, editing == nil || editor.isAddingConnection { editor.connectionMethod = method }
         editor.attachTraffic(hosts.trafficProvider)
         return editor
@@ -193,6 +194,12 @@ public struct HostScreens {
         let hosts = hosts
         let form = makeEditor(editing: host, method: method, connectionTarget: .add(ConnectionID(UUID())))
         return SSHConnectionAddition(form: form) { [weak hosts] saved in hosts?.didSave(saved, selectingHost: false) }
+    }
+
+    func httpsConnectionAddition(for host: HostConfiguration) -> HTTPSConnectionAddition {
+        let hosts = hosts
+        let form = makeEditor(editing: host, method: .https, connectionTarget: .add(ConnectionID(UUID())), sleep: hosts.sleep)
+        return HTTPSConnectionAddition(form: form) { [weak hosts] saved in hosts?.didSave(saved, selectingHost: false) }
     }
 
     public func connectionAdditionMethods(for host: HostConfiguration) -> [HostConfiguration.ConnectionMethod] {

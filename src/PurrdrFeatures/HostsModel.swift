@@ -234,7 +234,7 @@ public final class HostsModel {
     /// 備援狀態有變就加一:畫面讀 `failoverStatus(of:)` 時依賴它(引擎本身不是觀察對象)。
     private var failoverRevision = 0
     /// 等待(HTTPS 偵測 Agent 的重試間隔);測試注入。
-    private let sleep: Sleep
+    let sleep: Sleep
     /// 各清單骨架的列數(上次的數量,#496)。
     private let skeletonRowCounts: any SkeletonRowCountStore
 
@@ -1443,7 +1443,9 @@ public final class HostsModel {
         case .tailscaleSSH, .openSSH:
             guard mode == .adding else { return nil }
             return screens.sshConnectionAddition(method, for: host)
-        case .https: return nil
+        case .https:
+            guard mode == .adding else { return nil }
+            return screens.httpsConnectionAddition(for: host)
         }
     }
 

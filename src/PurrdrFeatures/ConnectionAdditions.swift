@@ -77,10 +77,12 @@ public final class ConnectionAddition: Identifiable {
 
     public var sshForm: HostEditorModel? { (adapter as? SSHConnectionAddition)?.form }
 
+    public var httpsForm: HostEditorModel? { (adapter as? HTTPSConnectionAddition)?.form }
+
     @discardableResult
     public func save() -> HostConfiguration? {
-        guard !phase.isEnded, let ssh = adapter as? SSHConnectionAddition else { return nil }
-        return ssh.save()
+        guard !phase.isEnded, let form = adapter as? any FormConnectionAddition else { return nil }
+        return form.save()
     }
 
     var interruptionTask: InterruptionTask { InterruptionTask("connectionAddition.\(hostID.uuidString)") }
@@ -179,7 +181,12 @@ package final class RelayConnectionAddition: ConnectionAdditionAdapter {
 }
 
 @MainActor
-package final class SSHConnectionAddition: ConnectionAdditionAdapter {
+protocol FormConnectionAddition: ConnectionAdditionAdapter {
+    func save() -> HostConfiguration?
+}
+
+@MainActor
+package final class SSHConnectionAddition: FormConnectionAddition {
     let form: HostEditorModel
     private let onSaved: @MainActor (HostConfiguration) -> Void
     private var saved = false
@@ -187,12 +194,48 @@ package final class SSHConnectionAddition: ConnectionAdditionAdapter {
     package init(form: HostEditorModel, onSaved: @escaping @MainActor (HostConfiguration) -> Void) {
         self.form = form
         self.onSaved = onSaved
+        form.keepsPairingWhenClosed = true
     }
 
     package var phase: ConnectionAdditionPhase {
         if saved { return .completed }
         switch form.phase {
         case .testing, .updating: return .connecting
+        case .failed(let error): return .failed(.connection(error))
+        default: return .settingUp
+        }
+    }
+
+    func save() -> HostConfiguration? {
+        guard let host = form.save() else { return nil }
+        saved = true
+        onSaved(host)
+        return host
+    }
+
+    package func end() {
+        form.cancelTest()
+        form.discardUnsavedPairing()
+    }
+}
+
+@MainActor
+package final class HTTPSConnectionAddition: FormConnectionAddition {
+    let form: HostEditorModel
+    private let onSaved: @MainActor (HostConfiguration) -> Void
+    private var saved = false
+
+    package init(form: HostEditorModel, onSaved: @escaping @MainActor (HostConfiguration) -> Void) {
+        self.form = form
+        self.onSaved = onSaved
+        form.keepsPairingWhenClosed = true
+    }
+
+    package var phase: ConnectionAdditionPhase {
+        if saved { return .completed }
+        switch form.phase {
+        case .testing, .updating: return .connecting
+        case .awaitingApproval(let code): return .waitingForApproval(verificationCode: code ?? "", expiresAt: nil)
         case .failed(let error): return .failed(.connection(error))
         default: return .settingUp
         }
