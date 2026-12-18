@@ -51,7 +51,7 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
         control = switch wire.control {
         case .model: .model
         case .effort: .effort
-        case .permissionMode, .unrecognized: .permissionMode
+        case .permissionMode, .ultracode, .unrecognized: .permissionMode
         }
         requested = wire.requested
         outcome = switch wire.outcome {
