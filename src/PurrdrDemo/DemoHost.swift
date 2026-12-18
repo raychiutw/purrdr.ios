@@ -54,6 +54,7 @@ public actor DemoHost: HostChannel {
         case deviceApproval
         /// 新裝置核准(#1117):同時有兩支新裝置在等(「示範 iPad」「示範 iPhone」),給「拒絕一支、第二支按稍後」併在同一次啟動的 UI 測試。
         case deviceApprovalMany
+        case deviceApprovalLater(after: Duration)
         /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
         case codexTitleHostTooOld
         /// Codex 手機核准與提問(#1048):`w3:p1`(notes,Codex)有一張 Bash 核准卡,答了之後接著一張提問卡。
@@ -110,7 +111,7 @@ public actor DemoHost: HostChannel {
     private let now: @Sendable () -> ContinuousClock.Instant
 
     /// 停止中到停下來的等待(測試注入，不靠真時間)。
-    private let sleep: Sleep
+    let sleep: Sleep
 
     public init(
         scenario: Scenario = .standard, tailscaleCheck: TailscaleCheckObserver? = nil,
@@ -232,6 +233,7 @@ public actor DemoHost: HostChannel {
         var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []
         /// 驗證碼輸入錯的次數(滿 `DemoDeviceApproval.maximumMismatches` 次主機把請求作廢)。
         var deviceApprovalMismatches = 0
+        var deviceApprovalSubscriptions = 0
         var uploads = 0
         /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
         var pushPluginInstalled = false
@@ -247,6 +249,11 @@ public actor DemoHost: HostChannel {
 
     func updateProtocolState(_ change: (inout ProtocolState) -> Void) {
         change(&protocolState)
+    }
+
+    func countDeviceApprovalSubscription() -> Int {
+        protocolState.deviceApprovalSubscriptions += 1
+        return protocolState.deviceApprovalSubscriptions
     }
 
     /// 用量讀取延遲情境(#644):等 `usageReadDelay` 才回應;其他情境立刻回。

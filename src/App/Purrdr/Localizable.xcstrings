@@ -1,6 +1,94 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Adding Relay Mode…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在新增中繼模式…"
+          }
+        }
+      }
+    },
+    "Changing Relay Service…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在換中繼服務…"
+          }
+        }
+      }
+    },
+    "Pairing Again…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新配對…"
+          }
+        }
+      }
+    },
+    "It didn’t finish. Tap to see why." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有完成。點一下看原因。"
+          }
+        }
+      }
+    },
+    "Tap to continue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一下繼續。"
+          }
+        }
+      }
+    },
+    "%lld waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件等待中"
+          }
+        }
+      }
+    },
+    "Opens it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開它。"
+          }
+        }
+      }
+    },
+    "Something Needs You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有事等你"
+          }
+        }
+      }
+    },
     "Today: No data" : {
       "extractionState" : "manual",
       "localizations" : {

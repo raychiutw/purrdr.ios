@@ -7,7 +7,7 @@ import Synchronization
 import Testing
 
 /// 腳本化的配對與核准狀態查詢。
-private final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
+final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
     private let lock = NSLock()
     private var statuses: [String]
     private(set) var statusPolls = 0
@@ -217,7 +217,7 @@ extension HostConnectionFlowApprovalTests {
 }
 
 /// 擋住輪詢的等待,直到測試放行(之後不再擋)。
-private actor PollGate {
+actor PollGate {
     private var isOpen = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
     func pass() async {

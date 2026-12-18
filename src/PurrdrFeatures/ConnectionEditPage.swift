@@ -45,17 +45,28 @@ struct RelayConnectionEditPage: View {
     let connection: HostConnectionEntry
     let onUpdated: (HostConfiguration) -> Void
 
-    @State private var relaySetup: RelaySetupModel?
+    @State private var presented: ConnectionAddition?
 
     private var isReadOnly: Bool { hosts.overview(for: .host(host.id))?.status == .readOnly }
+    private var additionInProgress: ConnectionAddition? { hosts.connectionAdditions.inProgress(for: host.id) }
+    private var ownAddition: ConnectionAddition? {
+        additionInProgress.flatMap { $0.mode.replacedConnection == connection.id ? $0 : nil }
+    }
     /// 沒有中繼服務清單或配對入口(Demo、測試)時做不了。
-    private var canUseActions: Bool { hosts.relayServices != nil && !isReadOnly }
+    private var canUseActions: Bool {
+        hosts.relayServices != nil && !isReadOnly && (additionInProgress == nil || ownAddition != nil)
+    }
 
     var body: some View {
         List {
             Section {
+                if let addition = ownAddition {
+                    Button { presented = addition } label: { AddingConnectionRowLabel(addition: addition) }
+                        .listAction()
+                        .accessibilityIdentifier("connections.relay.inProgress")
+                }
                 Button {
-                    relaySetup = hosts.screens.makeRelayConnectionSetup(for: host, replacing: connection.id)
+                    begin(.settingUpAgain(connection.id))
                 } label: {
                     Label("Change Relay Service…", systemImage: "arrow.triangle.2.circlepath")
                 }
@@ -64,9 +75,7 @@ struct RelayConnectionEditPage: View {
                 .accessibilityIdentifier("connections.relay.changeService")
                 Button {
                     // 重新配對:主機已經設好,直接掃它的配對 QR(`purrdr pair --wait`)並核准。
-                    let model = hosts.screens.makeRelayConnectionSetup(for: host, replacing: connection.id)
-                    model?.scanExistingHost()
-                    relaySetup = model
+                    begin(.pairingAgain(connection.id))
                 } label: {
                     Label("Pair Again…", systemImage: "qrcode.viewfinder")
                 }
@@ -99,15 +108,23 @@ struct RelayConnectionEditPage: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .sheet(item: $relaySetup) { model in
+        .sheet(item: $presented) { addition in
             NavigationStack {
-                RelaySetupView(model: model) { saved in
-                    relaySetup = nil
-                    onUpdated(saved)
+                if let model = addition.relaySetup {
+                    RelaySetupView(
+                        model: model,
+                        onSaved: { saved in
+                            presented = nil
+                            onUpdated(saved)
+                        }, addition: addition, onCancel: { presented = nil })
                 }
-                .toolbar { SheetCloseToolbar(identifier: "relaySetup.close") { relaySetup = nil } }
             }
+            .interruptionTask()
         }
         .accessibilityIdentifier("connections.relay.page")
+    }
+
+    private func begin(_ mode: ConnectionAdditionMode) {
+        presented = hosts.connectionAdditions.begin(.relay, on: host, mode: mode)
     }
 }

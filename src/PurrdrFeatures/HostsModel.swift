@@ -234,7 +234,7 @@ public final class HostsModel {
     /// 備援狀態有變就加一:畫面讀 `failoverStatus(of:)` 時依賴它(引擎本身不是觀察對象)。
     private var failoverRevision = 0
     /// 等待(HTTPS 偵測 Agent 的重試間隔);測試注入。
-    private let sleep: Sleep
+    let sleep: Sleep
     /// 各清單骨架的列數(上次的數量,#496)。
     private let skeletonRowCounts: any SkeletonRowCountStore
 
@@ -276,6 +276,7 @@ public final class HostsModel {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
+        relayPairing: RelayPairingModel.Pair? = nil,
     ) {
         // 憑證模組由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門);這裡沒有預設值、不自建、不換實例(ADR-0036)。
         self.connectionDependencies = connection
@@ -284,6 +285,7 @@ public final class HostsModel {
         let hostService = connection.hostService
         let makeChannel = connection.makeChannel
         self.deviceApprovalModelOverride = deviceApprovalModels
+        self.relayPairingOverride = relayPairing
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
         self.skeletonRowCounts = skeletonRowCounts
@@ -1070,6 +1072,7 @@ public final class HostsModel {
 
     /// - Parameter cleansUpHost: `false` 時不動主機上的東西(不撤銷推播配對、不還原裝置金鑰):合併時被併入的主機，主機上的設定還在用。
     private func remove(_ id: UUID, cleansUpHost: Bool = true) async throws {
+        connectionAdditions.hostRemoved(id)
         let removed = hosts.first { $0.id == id }
         // 診斷(#1211):刪中繼主機。app 金鑰留給 adapter 在主機這一端收尾後清掉(連線要用);不收尾時立刻清。
         if let removed, removed.connectionMethod == .relay {
@@ -1411,6 +1414,8 @@ public final class HostsModel {
     /// 換掉一台主機的核准 model 的來源(只有建構時給,測試用:成員要真連線才有核准 model);`nil` 用成員自己的。
     @ObservationIgnored let deviceApprovalModelOverride: (@MainActor (UUID) -> DeviceApprovalsModel?)?
 
+    @ObservationIgnored let relayPairingOverride: RelayPairingModel.Pair?
+
     /// 點新裝置核准通知(#1016)要開什麼:只有「確定這支裝置能核准」才開核准畫面。
     /// 還沒讀完能力與唯讀(冷啟動、`run()` 還在連線)、唯讀、主機服務不支援都只開 app——核准提示等連上後自己會出現,不必搶在讀完前切畫面。
     static func deviceApprovalDestination(host id: UUID, model: DeviceApprovalsModel?) -> PushDestination? {
@@ -1434,6 +1439,16 @@ public final class HostsModel {
 
     /// 這支手機上的中繼服務(部署、清單;與會員登入無關,purrdr.host#329);組合根接上,沒接就沒有中繼引導。
     public var relayServices: RelayBindingModel?
+
+    @ObservationIgnored public private(set) lazy var connectionAdditions = ConnectionAdditions { [weak self] method, mode, host in
+        guard let self else { return nil }
+        switch method {
+        case .relay: return screens.relayConnectionAddition(for: host, mode: mode)
+        case .tailscaleSSH, .openSSH, .https:
+            guard mode == .adding else { return nil }
+            return screens.formConnectionAddition(method, for: host)
+        }
+    }
 
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
     var guideSignedInCheck: @MainActor () async -> Bool {
@@ -1732,7 +1747,7 @@ public final class HostsModel {
         return HostMember(
             host: host, hostID: configuration.id.uuidString, capabilities: capabilities,
             preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment, state: state(for: configuration.id),
-            traits: adapter(for: configuration).traits)
+            traits: adapter(for: configuration).traits, approvalClaims: connectionAdditions.approvalClaims(forHost: configuration.id))
     }
 
     /// 連線方式 → adapter:全 app 唯一依連線方式分派的地方。

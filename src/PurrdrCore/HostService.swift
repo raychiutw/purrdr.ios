@@ -188,7 +188,7 @@ public struct PairedDevice: Sendable, Equatable {
 /// 這支裝置的權杖在主機上的核准狀態(purrdr.host#205;GLOSSARY「待核准裝置」)。
 public enum DeviceApproval: Sendable, Equatable {
     /// 等已核准的裝置確認:`code` 是要顯示在這支裝置上的 6 位數驗證碼(核准的人在另一支裝置輸入它),`expiresAt` 是作廢時間(RFC 3339)。
-    case pending(code: String?, expiresAt: String?)
+    case pending(code: String?, expiresAt: String?, approvalID: String? = nil)
     case approved
     /// 被已核准的裝置拒絕(猜錯驗證碼太多次也算):權杖已失效。
     case denied
@@ -196,6 +196,7 @@ public enum DeviceApproval: Sendable, Equatable {
     case expired
 
     public var isPending: Bool { if case .pending = self { true } else { false } }
+    public var approvalID: String? { if case .pending(_, _, let id) = self { id } else { nil } }
     /// 權杖已失效,要重新配對。
     public var isClosedWithoutApproval: Bool { self == .denied || self == .expired }
 
@@ -203,7 +204,7 @@ public enum DeviceApproval: Sendable, Equatable {
         guard let approval else { self = .approved; return }
         switch approval.status {
         // 不認得的新狀態當作還在等:不誤放行,主機的 10 分鐘作廢仍會讓它結束。
-        case .pending, .unrecognized: self = .pending(code: approval.verificationCode, expiresAt: approval.expiresAt)
+        case .pending, .unrecognized: self = .pending(code: approval.verificationCode, expiresAt: approval.expiresAt, approvalID: approval.approvalId)
         case .approved: self = .approved
         case .denied: self = .denied
         case .expired: self = .expired

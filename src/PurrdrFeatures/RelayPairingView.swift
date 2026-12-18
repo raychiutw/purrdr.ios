@@ -10,6 +10,7 @@ struct RelayPairingView: View {
     let onSaved: (HostConfiguration) -> Void
     /// 掃描那一步的返回(回到上一步的引導畫面);沒給就沒有這顆鈕(單獨使用的配對畫面由系統返回處理)。
     var onBack: (() -> Void)?
+    var cancelsOnDisappear = true
     @Environment(\.pairingCodeScanSource) private var scanSource
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
@@ -33,12 +34,13 @@ struct RelayPairingView: View {
         #endif
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource, fallback: .close) { model.scan($0) }
+                .interruptionTask()
         }
         // 倒數只在 app 在前景、正在等核准時推進(進背景不寫狀態)。
         .task(id: scenePhase == .active && model.isWaitingForApproval) {
             if scenePhase == .active { await model.runCountdown() }
         }
-        .onDisappear { model.cancel() }
+        .onDisappear { if cancelsOnDisappear { model.cancel() } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("relayPairing")
     }

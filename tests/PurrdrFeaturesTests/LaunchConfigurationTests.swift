@@ -55,6 +55,7 @@ struct LaunchConfigurationTests {
             (.demoGoesOffline, .goesOffline), (.demoUsageReadDelayed, .usageReadDelayed), (.demoAgentIntegration, .agentIntegration),
             (.demoDeviceApproval, .deviceApproval),
             (.demoDeviceApprovalMany, .deviceApprovalMany),
+            (.demoDeviceApprovalLater, .deviceApprovalLater),
             (.demoCodexTitleHostTooOld, .codexTitleHostTooOld),
             (.demoCodexRequests, .codexRequests),
         ]

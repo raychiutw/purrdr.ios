@@ -13,6 +13,7 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoCodexTitleHostTooOld = "-demoCodexTitleHostTooOld"
     case demoCompanions = "-demoCompanions"
     case demoDeviceApproval = "-demoDeviceApproval"
+    case demoDeviceApprovalLater = "-demoDeviceApprovalLater"
     case demoDeviceApprovalMany = "-demoDeviceApprovalMany"
     case demoGoesOffline = "-demoGoesOffline"
     case demoLargeOutputOnPrompt = "-demoLargeOutputOnPrompt"

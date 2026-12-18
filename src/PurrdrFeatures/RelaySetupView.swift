@@ -13,6 +13,8 @@ struct RelaySetupView: View {
     let onSaved: (HostConfiguration) -> Void
     /// 既有主機改用中繼(#1331):按「我已設定好主機」改由呼叫端處理(讀主機的中繼資訊),沒給就是進到掃 QR。
     var confirmHostSet: (() -> Void)?
+    var addition: ConnectionAddition?
+    var onCancel: (() -> Void)?
     @State private var copied = false
 
     var body: some View {
@@ -20,11 +22,24 @@ struct RelaySetupView: View {
             switch model.step {
             case .chooseService: chooseService
             case .showCode: showCode
-            case .scanning: RelayPairingView(model: model.pairing, onSaved: onSaved, onBack: { model.backFromScanning() })
+            case .scanning:
+                RelayPairingView(
+                    model: model.pairing, onSaved: onSaved, onBack: { model.backFromScanning() }, cancelsOnDisappear: addition == nil)
+            }
+        }
+        .toolbar {
+            if let addition {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        addition.cancel()
+                        onCancel?()
+                    }
+                        .accessibilityIdentifier("connectionAddition.cancel")
+                }
             }
         }
         // 離開引導:設定碼(含主機中繼金鑰)立刻丟掉,配對中斷。
-        .onDisappear { model.finish() }
+        .onDisappear { if addition == nil { model.finish() } }
     }
 
     // MARK: - 選中繼服務
