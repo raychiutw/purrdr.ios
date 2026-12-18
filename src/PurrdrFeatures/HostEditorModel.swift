@@ -166,18 +166,13 @@ public final class HostEditorModel {
     public var isAddingConnection: Bool { if case .add? = connectionTarget { true } else { false } }
 
     /// 可選的連線方式(依畫面順序)。「中繼模式」只給已存的中繼主機(顯示目前方式);新增主機走引導的「中繼模式」,
-    /// 既有主機改用中繼另有引導(purrdr.host#329)。
+    /// 既有主機新增一組由連線方式新增流程選種類(`HostScreens.connectionAdditionMethods`)。
     public var selectableMethods: [HostConfiguration.ConnectionMethod] {
-        // 新增一組連線方式(#1375):中繼併進選項,選了轉進改用中繼的引導;條件由呼叫端判斷(`offersRelayWhenAdding`)。
-        if isAddingConnection { return RelayModeAvailability.selectableMethods(relayAvailable: offersRelayWhenAdding) }
-        return RelayModeAvailability.selectableMethods(relayAvailable: existing?.connectionMethod == .relay)
+        RelayModeAvailability.selectableMethods(relayAvailable: existing?.connectionMethod == .relay)
     }
 
-    /// 新增一組連線方式時要不要列出「中繼模式」(這台主機還沒有中繼那一組、手機有中繼服務;`RelayConnectionOffer.canOfferWhenAdding`)。
-    public var offersRelayWhenAdding = false
-
-    /// 要不要顯示「連線方式」三選一:編輯既有的一組時不顯示(使用者不需要換種類);新增主機與新增一組才顯示(#1375)。
-    public var showsConnectionMethodChoice: Bool { !isEditing || isAddingConnection }
+    /// 要不要顯示「連線方式」三選一:只有新增主機才顯示;編輯既有的一組、新增一組(種類已在新增流程選好)都不顯示。
+    public var showsConnectionMethodChoice: Bool { !isEditing && !isAddingConnection }
 
     /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
     private var isEditingRelayHost: Bool { existing?.connectionMethod == .relay && connectionMethod == .relay }
@@ -387,8 +382,6 @@ public final class HostEditorModel {
     public var canSave: Bool {
         // 已存的中繼主機沒有連線測試,只能改名稱與圖示。
         if isEditingRelayHost { return changesOnlyAppearance }
-        // 新增時選了中繼:要走改用中繼的引導,不能在這裡儲存。
-        if isAddingConnection, connectionMethod == .relay { return false }
         return changesOnlyAppearance || flow.canSave(draft)
     }
 

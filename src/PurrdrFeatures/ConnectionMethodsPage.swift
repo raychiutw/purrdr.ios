@@ -18,9 +18,10 @@ struct ConnectionMethodsPage: View {
     let onEdit: (ConnectionID) -> Void
 
     @State private var addSheet: AddSheet?
-    /// 新增連線方式選了中繼(#1331、#1375)的引導(同第一台主機的中繼流程);非 `nil` 就在新增 sheet 自己的堆疊內推入。
+    /// 新增流程(#1432):中繼、SSH、Tailscale SSH 由 `ConnectionAdditions` 持有;非 `nil` 就在新增 sheet 自己的堆疊內推入。
     @State private var presentedAddition: ConnectionAddition?
     @State private var resumedAddition: ConnectionAddition?
+    @State private var httpsEditor: HostEditorModel?
     /// 選了中繼卻開不了引導(沒有中繼服務清單或配對入口)時的說明。
     @State private var relayUnavailable = false
     @State private var removing: HostConnectionRow?
@@ -71,6 +72,7 @@ struct ConnectionMethodsPage: View {
         #endif
         .sheet(item: $addSheet, onDismiss: {
             presentedAddition = nil
+            httpsEditor = nil
             relayUnavailable = false
         }) { item in addEditorSheet(item) }
         .sheet(item: $resumedAddition) { addition in resumedAdditionSheet(addition) }
@@ -192,10 +194,6 @@ struct ConnectionMethodsPage: View {
         do { try hosts.removeConnection(row.id, of: hostID) } catch { onFailure(error) }
     }
 
-    private var relayPushed: Binding<Bool> {
-        Binding(get: { presentedAddition != nil }, set: { if !$0 { presentedAddition = nil } })
-    }
-
     private var removalPresented: Binding<Bool> {
         Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
     }
@@ -206,52 +204,51 @@ struct ConnectionMethodsPage: View {
     private func addEditorSheet(_ item: AddSheet) -> some View {
         if let host {
             NavigationStack {
-                HostEditorView(
-                    model: hosts.screens.makeEditor(editing: host, connectionTarget: .add(item.id)), showsIdentity: false, isSheet: true,
-                    onUseRelay: {
+                ConnectionAdditionChooser(
+                    methods: hosts.screens.connectionAdditionMethods(for: host),
+                    relayUnavailable: relayUnavailable
+                ) { method in
+                    switch method {
+                    case .https:
+                        httpsEditor = hosts.screens.makeEditor(editing: host, method: .https, connectionTarget: .add(item.id))
+                    default:
                         // 選了中繼:在同一個 sheet 的堆疊內推入中繼自己的流程(選中繼服務、設定碼、主機指令、掃 QR、核准),
                         // 不關了再開第二個 sheet(同一次更新連關帶開,第二個可能不出現)。
-                        presentedAddition = hosts.connectionAdditions.begin(.relay, on: host)
-                        relayUnavailable = presentedAddition == nil
-                    }
-                ) { saved in
-                    hosts.didSave(saved, selectingHost: false)
-                    onSaved(saved)
-                    addSheet = nil
-                    if saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
-                } onIconSaved: {
-                    addSheet = nil
-                }
-                .navigationDestination(isPresented: relayPushed) {
-                    if let addition = presentedAddition, let model = addition.relaySetup {
-                        RelaySetupView(
-                            model: model,
-                            onSaved: { saved in
-                                presentedAddition = nil
-                                addSheet = nil
-                                additionSaved(saved)
-                            }, addition: addition,
-                            onCancel: {
-                                presentedAddition = nil
-                                addSheet = nil
-                            })
+                        presentedAddition = hosts.connectionAdditions.begin(method, on: host)
+                        relayUnavailable = method == .relay && presentedAddition == nil
                     }
                 }
-                .safeAreaInset(edge: .bottom) {
-                    // 純告知:頁內說明,不用 alert。
-                    if relayUnavailable {
-                        Text("Set up a relay service in Settings first, then add Relay Mode again.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondaryText)
-                            .padding()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.bar)
-                            .accessibilityIdentifier("connections.relayUnavailable")
+                .navigationDestination(isPresented: additionPushed) {
+                    if let addition = presentedAddition {
+                        additionScreen(addition, onDone: {
+                            presentedAddition = nil
+                            addSheet = nil
+                        })
+                    }
+                }
+                .navigationDestination(isPresented: httpsPushed) {
+                    if let editor = httpsEditor {
+                        HostEditorView(model: editor, showsIdentity: false) { saved in
+                            hosts.didSave(saved, selectingHost: false)
+                            httpsEditor = nil
+                            addSheet = nil
+                            additionSaved(saved)
+                        } onIconSaved: {
+                            addSheet = nil
+                        }
                     }
                 }
             }
             .interruptionTask()
         }
+    }
+
+    private var additionPushed: Binding<Bool> {
+        Binding(get: { presentedAddition != nil }, set: { if !$0 { presentedAddition = nil } })
+    }
+
+    private var httpsPushed: Binding<Bool> {
+        Binding(get: { httpsEditor != nil }, set: { if !$0 { httpsEditor = nil } })
     }
 }
 
@@ -259,21 +256,94 @@ extension ConnectionMethodsPage {
     @ViewBuilder
     fileprivate func resumedAdditionSheet(_ addition: ConnectionAddition) -> some View {
         NavigationStack {
-            if let model = addition.relaySetup {
-                RelaySetupView(
-                    model: model,
-                    onSaved: { saved in
-                        resumedAddition = nil
-                        additionSaved(saved)
-                    }, addition: addition, onCancel: { resumedAddition = nil })
-            }
+            additionScreen(addition, onDone: { resumedAddition = nil })
         }
         .interruptionTask()
+    }
+
+    @ViewBuilder
+    fileprivate func additionScreen(_ addition: ConnectionAddition, onDone: @escaping () -> Void) -> some View {
+        if let model = addition.relaySetup {
+            RelaySetupView(
+                model: model,
+                onSaved: { saved in
+                    onDone()
+                    additionSaved(saved)
+                }, addition: addition, onCancel: onDone)
+        } else if let form = addition.sshForm {
+            HostEditorView(
+                model: form, showsIdentity: false, addition: addition, onCancelAddition: onDone
+            ) { saved in
+                onDone()
+                additionSaved(saved)
+            } onIconSaved: {
+                onDone()
+            }
+        }
     }
 
     fileprivate func additionSaved(_ saved: HostConfiguration) {
         onSaved(saved)
         if saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
+    }
+}
+
+struct ConnectionAdditionChooser: View {
+    let methods: [HostConfiguration.ConnectionMethod]
+    let relayUnavailable: Bool
+    let onChoose: (HostConfiguration.ConnectionMethod) -> Void
+    @State private var showsRelayIntro = false
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(methods, id: \.self) { method in
+                    Button {
+                        if method == .relay { showsRelayIntro = true } else { onChoose(method) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: method.title)
+                            Text(method.summary)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .listAction()
+                    .accessibilityIdentifier("hostEditor.method.\(method.rawValue)")
+                }
+            } header: {
+                Text("Connection")
+                    .foregroundStyle(.secondaryText)
+            }
+            if showsRelayIntro {
+                Section {
+                    Text("Relay Mode connects through a relay in your own Cloudflare account.")
+                        .accessibilityIdentifier("hostEditor.relay.intro")
+                    Button("Continue") { onChoose(.relay) }
+                        .listAction()
+                        .accessibilityIdentifier("hostEditor.relay.continue")
+                }
+            }
+        }
+        .appGroupedList()
+        .navigationTitle("Add Connection Method")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar { SheetCloseToolbar(identifier: "hostEditor.close") }
+        .safeAreaInset(edge: .bottom) {
+            // 純告知:頁內說明,不用 alert。
+            if relayUnavailable {
+                Text("Set up a relay service in Settings first, then add Relay Mode again.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.bar)
+                    .accessibilityIdentifier("connections.relayUnavailable")
+            }
+        }
     }
 }
 
@@ -292,7 +362,7 @@ struct AddingConnectionRowLabel: View {
                     .frame(minWidth: 28)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text("Adding Relay Mode…")
+                if addition.method == .relay { Text("Adding Relay Mode…") } else { Text("Adding \(addition.method.title)…") }
                 if case .failed = addition.phase {
                     Text("It didn’t finish. Tap to see why.")
                         .foregroundStyle(.secondaryText)
