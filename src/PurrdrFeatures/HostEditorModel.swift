@@ -457,6 +457,8 @@ public final class HostEditorModel {
     /// 配對拿到的權杖沒存下來(取消、離開編輯器):請主機撤銷，主機不留沒用的權杖。
     public func discardUnsavedPairing() { flow.discardUnsavedPairing() }
 
+    package var approvalID: String? { flow.approvalID }
+
     @ObservationIgnored package var keepsPairingWhenClosed = false
 
     public func screenClosed() {

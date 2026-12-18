@@ -145,6 +145,7 @@ package final class HostConnectionFlow {
     @ObservationIgnored private var tested: (draft: HostConnectionDraft, operatingSystem: HostOperatingSystem?)?
     /// 這次流程中配對拿到的權杖(配對碼只能用一次，再測沿用)。
     @ObservationIgnored private var pairing: Pairing?
+    @ObservationIgnored package private(set) var approvalID: String?
     /// 最近一次成功的 HTTPS 連線測試之後要記下的主機身分指紋(purrdr.ios#903):已存且位址沒變的沿用,第一次配對是這次看到的。
     @ObservationIgnored private var testedIdentity: HostKeyFingerprint?
     @ObservationIgnored package private(set) var attempt = 0
@@ -270,7 +271,7 @@ package final class HostConnectionFlow {
         do {
             var pairedToken = try await withTestDeadline { try await self.deviceToken(address: address, pairingCode: pairingCode) }
             // 新裝置核准(#904):權杖還在等已核准的裝置確認時,停在「等待核准」直到有結果;不受連線測試的期限限制。
-            if case .pending(let code, _) = pairedToken.approval {
+            if case .pending(let code, _, _) = pairedToken.approval {
                 guard try await awaitApproval(address: address, deviceToken: pairedToken.deviceToken, code: code, attempt: current) else { return }
                 pairedToken.approval = .approved
                 phase = .testing
@@ -371,6 +372,7 @@ package final class HostConnectionFlow {
             address: address, pairingCode: code, deviceName: hostService.deviceName, traffic: recorder)
         discardUnsavedPairing()
         pairing = Pairing(address: address, code: code, device: device)
+        approvalID = device.approval.approvalID
         return TestToken(deviceToken: device.deviceToken, readOnly: device.readOnly, approval: device.approval)
     }
 
@@ -401,7 +403,8 @@ package final class HostConnectionFlow {
                 return true
             case .denied: throw DeviceApprovalFlowError.denied
             case .expired: throw DeviceApprovalFlowError.expired
-            case .pending(let newCode, _):
+            case .pending(let newCode, _, let newID):
+                if let newID { approvalID = newID }
                 if let newCode, newCode != shownCode {
                     shownCode = newCode
                     phase = .awaitingApproval(code: newCode)
