@@ -82,9 +82,7 @@ struct SSHConnectionAdditionTests {
 
     @Test("連線測試失敗:流程帶原因留著,讓使用者看原因、重試或取消")
     func failureKeepsTheAddition() async throws {
-        let unreachable = FakeHost()
-        await unreachable.failConnection(with: SSHConnectionError.connectionRefused)
-        let model = makeModel(ChannelFactory(unreachable))
+        let model = makeModel(ChannelFactory())
         let addition = try #require(model.connectionAdditions.begin(.openSSH, on: host))
         let form = try #require(addition.sshForm)
         Self.fill(form)

@@ -99,6 +99,17 @@ struct HostEditorView: View {
                     testStatus
                 }
             }
+
+            if let addition {
+                Section {
+                    Button("Cancel", role: .destructive) {
+                        addition.cancel()
+                        onCancelAddition?()
+                    }
+                    .destructiveListAction()
+                    .accessibilityIdentifier("connectionAddition.cancel")
+                }
+            }
         }
         .appGroupedList()
         // 捲動表單就收起鍵盤(#312):`.interactively` 只在手指拖進鍵盤時才收，往下捲看下面的按鈕時鍵盤仍擋著。
@@ -133,15 +144,6 @@ struct HostEditorView: View {
                     .accessibilityIdentifier("hostEditor.keyboardDone")
             }
             #endif
-            if let addition {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        addition.cancel()
-                        onCancelAddition?()
-                    }
-                    .accessibilityIdentifier("connectionAddition.cancel")
-                }
-            }
             ModalConfirmToolbar(title: "Save", identifier: "hostEditor.save", isEnabled: model.canSave) {
                 if let addition {
                     if let host = addition.save() { onSaved(host) }
