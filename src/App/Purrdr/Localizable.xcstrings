@@ -25476,6 +25476,17 @@
           }
         }
       }
+    },
+    "The agent is working. Change the mode once it’s done." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在工作。等它完成後再變更模式。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

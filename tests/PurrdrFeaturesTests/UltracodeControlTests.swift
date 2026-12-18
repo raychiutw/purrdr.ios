@@ -181,3 +181,45 @@ struct ConversationUltracodeTests {
         #expect(!unknown.model.controlsLackUltracode && unknown.model.controls.ultracode == .on)
     }
 }
+
+/// 三個控制項(權限模式、模型、Ultracode)共用同一份停用原因(`AgentControls.ControlLock`):
+/// 共同條件對三者一致;各自只多自己特有的原因。
+@Suite("控制項停用原因共用")
+struct SharedControlLockTests {
+    struct Row: Sendable, CustomTestStringConvertible {
+        var name: String
+        var link: AgentControls.Link
+        var outdated = false
+        var permission: AgentControls.ControlLock?
+        var model: AgentControls.ControlLock?
+        var ultracode: AgentControls.ControlLock?
+        var testDescription: String { name }
+    }
+
+    nonisolated static let rows: [Row] = [
+        Row(name: "主機太舊", link: .init(), outdated: true, permission: .hostServiceOutdated, model: .hostServiceOutdated, ultracode: .hostServiceOutdated),
+        Row(name: "唯讀", link: .init(isReadOnly: true), permission: .readOnlyDevice, model: .readOnlyDevice, ultracode: .readOnlyDevice),
+        Row(name: "離線", link: .init(isOffline: true), permission: .offline, model: .offline, ultracode: .offline),
+        Row(name: "等你回覆", link: .init(agentStatus: .blocked), permission: .waitingForYou, model: .waitingForYou, ultracode: .waitingForYou),
+        // 工作中:權限模式不預先停用(由主機回 busy),其他兩者停用。
+        Row(name: "工作中", link: .init(agentStatus: .working), permission: nil, model: .working, ultracode: .working),
+        Row(name: "閒置", link: .init(agentStatus: .idle), permission: nil, model: nil, ultracode: nil),
+    ]
+
+    @Test("共同條件對三個控制項一致", arguments: rows)
+    func commonConditions(_ row: Row) {
+        let controls = AgentControls(
+            reported: .claude(ultracode: .value("off")), switchNeedsHostUpdate: row.outdated, link: row.link)
+        #expect(controls.permissionModeLock == row.permission)
+        #expect(controls.modelChoiceLock == row.model)
+        #expect(controls.ultracodeLock == row.ultracode)
+    }
+
+    @Test("各自特有的原因:模型 agentLacksFeature、Ultracode unreadable,別的控制項不會出現")
+    func specificReasons() {
+        let lacks = AgentControls(reported: .claude(ultracode: .value("off")), modelSwitchUnsupported: true)
+        #expect(lacks.modelChoiceLock == .agentLacksFeature && lacks.permissionModeLock == nil && lacks.ultracodeLock == nil)
+        let unreadable = AgentControls(reported: .claude(ultracode: .value(nil)))
+        #expect(unreadable.ultracodeLock == .unreadable && unreadable.modelChoiceLock == nil && unreadable.permissionModeLock == nil)
+    }
+}

@@ -33,47 +33,33 @@ public struct AgentControls: Sendable, Equatable {
         }
     }
 
-    /// 面板的權限選項為什麼停用(#380);可切換時是 `nil`。
-    public enum PermissionModeLock: Equatable, Sendable {
+    /// 控制項(權限模式、模型、Ultracode)為什麼停用;可切換時是 `nil`。**三個控制項共用這一份**:
+    /// 共同的條件(主機太舊、唯讀、離線、等你回覆、工作中)只在 `commonLock(...)` 判斷一次,各控制項只加自己特有的原因
+    /// (`agentLacksFeature` 只有模型、`unreadable` 只有 Ultracode)。說明文字也只在 `ControlLockText`(Features)寫一份。
+    public enum ControlLock: Equatable, Sendable {
         case readOnlyDevice
         case offline
-        /// Agent 在等使用者回覆:這時 Shift+Tab 會變成「核准」。
+        /// Agent 在等使用者回覆:Shift+Tab 會變「核准」、`/model` 面板不會出現、`/effort` 也不能切。
         case waitingForYou
+        /// Agent 在工作:`/model`、`/effort` 會排進佇列(權限模式不預先停用,由主機回 busy)。
+        case working
         /// 主機服務太舊、不提供控制狀態或不會切換(沒宣告 `agent_controls`、`agent_controls_switch`):請使用者更新主機服務。
         case hostServiceOutdated
+        /// (只有模型)這個 Agent 沒有在 app 內切換模型的功能(Codex 等)。
+        case agentLacksFeature
+        /// (只有 Ultracode)主機讀不出目前是開或關,所以不讓切換。
+        case unreadable
     }
 
-    /// 模型選擇為什麼停用(#384);可選時是 `nil`。停用時膠囊仍可點開 sheet,sheet 只顯示目前模型與這個原因。
-    public enum ModelChoiceLock: Equatable, Sendable {
-        case readOnlyDevice
-        case offline
-        /// Agent 在等使用者回覆:這時 `/model` 面板不會出現。
-        case waitingForYou
-        /// Agent 在工作:`/model` 會排進佇列。
-        case working
-        /// 這個 Agent 沒有在 app 內切換模型的功能(Codex 等):主機回過 `agent_unsupported`,或目前模型不在模型目錄裡(沒有可選的清單)。
-        case agentLacksFeature
-        /// 主機服務太舊、不提供控制狀態或不會切換(沒宣告 `agent_controls`、`agent_controls_switch`):請使用者更新主機服務。
-        case hostServiceOutdated
-    }
+    public typealias PermissionModeLock = ControlLock
+    public typealias ModelChoiceLock = ControlLock
+    public typealias UltracodeLock = ControlLock
 
     /// Ultracode 開關的狀態(`nil` 是不顯示):主機讀到是 `on`／`off`,讀不出來是 `unknown`(顯示但停用並說明)。
     public enum UltracodeState: Equatable, Sendable {
         case on
         case off
         case unknown
-    }
-
-    /// Ultracode 開關為什麼停用(purrdr.ios#1448);可切換時是 `nil`。
-    public enum UltracodeLock: Equatable, Sendable {
-        /// 主機讀不出目前是開或關(`unknown`),所以不讓切換。
-        case unreadable
-        case readOnlyDevice
-        case offline
-        case waitingForYou
-        case working
-        /// 主機服務沒宣告 `agent_controls_switch`:請更新主機服務。
-        case hostServiceOutdated
     }
 
     private let reported: ReportedAgentControls?
@@ -185,36 +171,31 @@ public struct AgentControls: Sendable, Equatable {
         }
     }
 
-    public var ultracodeLock: UltracodeLock? {
-        guard let state = ultracode else { return nil }
-        if switchNeedsHostUpdate { return .hostServiceOutdated }
-        if link.isReadOnly { return .readOnlyDevice }
-        if link.isOffline { return .offline }
-        if link.agentStatus == .blocked || link.hasPrompt { return .waitingForYou }
-        if link.agentStatus == .working { return .working }
-        if state == .unknown { return .unreadable }
-        return nil
-    }
-
     // MARK: - 停用原因
 
-    public var permissionModeLock: PermissionModeLock? {
+    /// 共同的停用條件,依序:主機太舊 > (`beforeLink`:控制項自己的原因) > 唯讀 > 離線 > 等你回覆 > 工作中(`blocksWhileWorking`)。
+    private func commonLock(blocksWhileWorking: Bool, beforeLink: ControlLock? = nil) -> ControlLock? {
         if needsHostUpdate || switchNeedsHostUpdate { return .hostServiceOutdated }
-        if link.isReadOnly { return .readOnlyDevice }
-        if link.isOffline { return .offline }
-        // 等你回覆時 Shift+Tab 會變成「核准」:主機也會回 busy,這裡先停用省得白按。工作中是否能切由主機回報的結果為準。
-        if link.agentStatus == .blocked { return .waitingForYou }
-        return nil
-    }
-
-    public var modelChoiceLock: ModelChoiceLock? {
-        if needsHostUpdate || switchNeedsHostUpdate { return .hostServiceOutdated }
-        if modelSwitchUnsupported { return .agentLacksFeature }
+        if let beforeLink { return beforeLink }
         if link.isReadOnly { return .readOnlyDevice }
         if link.isOffline { return .offline }
         if link.agentStatus == .blocked || link.hasPrompt { return .waitingForYou }
-        if link.agentStatus == .working { return .working }
+        if blocksWhileWorking, link.agentStatus == .working { return .working }
         return nil
+    }
+
+    /// 權限模式:工作中不預先停用(能不能切由主機回報的結果為準)。
+    public var permissionModeLock: PermissionModeLock? { commonLock(blocksWhileWorking: false) }
+
+    /// 模型選擇:另有「這個 Agent 不能切」(排在唯讀之前)。
+    public var modelChoiceLock: ModelChoiceLock? {
+        commonLock(blocksWhileWorking: true, beforeLink: modelSwitchUnsupported ? .agentLacksFeature : nil)
+    }
+
+    /// Ultracode:沒有這個控制項(不顯示)就沒有停用原因;主機讀不出目前狀態另有 `unreadable`。
+    public var ultracodeLock: UltracodeLock? {
+        guard let state = ultracode else { return nil }
+        return commonLock(blocksWhileWorking: true) ?? (state == .unknown ? .unreadable : nil)
     }
 
     /// 能開模型選擇:沒有停用原因(主機回報為準,見 `modelChoiceLock`)且聊天沒有別的狀態擋著(送出中)。

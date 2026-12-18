@@ -148,7 +148,7 @@ struct ModelContentView: View {
             .accessibilityIdentifier("model.current")
         } footer: {
             if let lock = model.modelChoiceLock {
-                Text(lock.explanation)
+                Text(lock.explanation(for: .model))
                     .accessibilityIdentifier("model.lock")
             } else if model.modelChoices.isEmpty {
                 Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
@@ -171,7 +171,7 @@ struct ModelContentView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Puts in extra effort on this chat only. Your usual settings stay the same.")
                     if let lock {
-                        Text(lock.explanation)
+                        Text(lock.explanation(for: .ultracode))
                             .accessibilityIdentifier("model.ultracode.lock")
                     }
                 }
@@ -371,30 +371,3 @@ enum ModelCatalogText {
     }
 }
 
-extension AgentControls.UltracodeLock {
-    /// Ultracode 開關停用時說明為什麼。
-    var explanation: LocalizedStringKey {
-        switch self {
-        case .unreadable: "Couldn’t tell whether Ultracode is on. Try again in a moment."
-        case .readOnlyDevice: "This device is paired read-only, so it can’t change Ultracode."
-        case .offline: "Can’t reach the host, so Ultracode can’t be changed."
-        case .waitingForYou: "The agent is waiting for your reply. Answer first, then change Ultracode."
-        case .working: "The agent is working. Change Ultracode once it’s done."
-        case .hostServiceOutdated: "Update the host service to change Ultracode."
-        }
-    }
-}
-
-extension ConversationModel.ModelChoiceLock {
-    /// 模型選項停用時說明為什麼(說明同權限模式)。
-    var explanation: LocalizedStringKey {
-        switch self {
-        case .readOnlyDevice: "This device is paired read-only, so it can’t change the model."
-        case .offline: "Can’t reach the host, so the model can’t be changed."
-        case .waitingForYou: "The agent is waiting for your reply. Answer first, then change the model."
-        case .working: "The agent is working. Change the model once it’s done."
-        case .agentLacksFeature: "This agent doesn’t support changing the model from Purrdr. Change it in its terminal."
-        case .hostServiceOutdated: "Update the host service to see and change the model."
-        }
-    }
-}

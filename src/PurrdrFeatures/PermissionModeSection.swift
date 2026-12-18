@@ -45,7 +45,7 @@ struct PermissionModeSection: View {
             }
         } footer: { // help:exempt 停用原因
             if let lock = model.permissionModeLock {
-                Text(lock.explanation)
+                Text(lock.explanation(for: .permissionMode))
                     .accessibilityIdentifier("permissionMode.lock")
             }
         }
@@ -63,18 +63,6 @@ struct PermissionModeSection: View {
                     .accessibilityIdentifier("permissionMode.retry")
                 }
             }
-        }
-    }
-}
-
-extension ConversationModel.PermissionModeLock {
-    /// 選項停用時說明為什麼。
-    var explanation: LocalizedStringKey {
-        switch self {
-        case .readOnlyDevice: "This device is paired read-only, so it can’t change the mode."
-        case .offline: "Can’t reach the host, so the mode can’t be changed."
-        case .waitingForYou: "The agent is waiting for your reply. Answer first, then change the mode."
-        case .hostServiceOutdated: "Update the host service to see and change the mode."
         }
     }
 }
