@@ -112,7 +112,9 @@ public struct HostScreens {
     func makeRelayPairing(saveHost customSave: RelayPairingModel.SaveHost?) -> RelayPairingModel? {
         let hosts = hosts
         let pair: RelayPairingModel.Pair
-        if hosts.hostService.usesRelayFakes {
+        if let override = hosts.relayPairingOverride {
+            pair = override
+        } else if hosts.hostService.usesRelayFakes {
             // UI 測試(#1098):配對碼決定結果,不連網路。
             pair = { invitation, deviceName, onHostPublicKey in
                 RelayUITestingFakes.pair(invitation, deviceName: deviceName, onHostPublicKey: onHostPublicKey)

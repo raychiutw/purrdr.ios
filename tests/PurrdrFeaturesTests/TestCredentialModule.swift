@@ -82,6 +82,7 @@ extension HostsModel {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
+        relayPairing: RelayPairingModel.Pair? = nil,
         credentialAdapters: CredentialAdapters? = nil, retirementExecutor: (any RetirementExecuting)? = nil,
         retirementPolicy: RetirementPolicy = .standard,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
@@ -121,7 +122,8 @@ extension HostsModel {
             diagnostics: diagnostics,
             publicModelCatalog: publicModelCatalog,
             sleep: sleep,
-            deviceApprovalModels: deviceApprovalModels)
+            deviceApprovalModels: deviceApprovalModels,
+            relayPairing: relayPairing)
     }
 }
 

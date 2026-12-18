@@ -276,6 +276,7 @@ public final class HostsModel {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
+        relayPairing: RelayPairingModel.Pair? = nil,
     ) {
         // 憑證模組由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門);這裡沒有預設值、不自建、不換實例(ADR-0036)。
         self.connectionDependencies = connection
@@ -284,6 +285,7 @@ public final class HostsModel {
         let hostService = connection.hostService
         let makeChannel = connection.makeChannel
         self.deviceApprovalModelOverride = deviceApprovalModels
+        self.relayPairingOverride = relayPairing
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
         self.skeletonRowCounts = skeletonRowCounts
@@ -1411,6 +1413,8 @@ public final class HostsModel {
 
     /// 換掉一台主機的核准 model 的來源(只有建構時給,測試用:成員要真連線才有核准 model);`nil` 用成員自己的。
     @ObservationIgnored let deviceApprovalModelOverride: (@MainActor (UUID) -> DeviceApprovalsModel?)?
+
+    @ObservationIgnored let relayPairingOverride: RelayPairingModel.Pair?
 
     /// 點新裝置核准通知(#1016)要開什麼:只有「確定這支裝置能核准」才開核准畫面。
     /// 還沒讀完能力與唯讀(冷啟動、`run()` 還在連線)、唯讀、主機服務不支援都只開 app——核准提示等連上後自己會出現,不必搶在讀完前切畫面。
