@@ -593,11 +593,11 @@ public actor DemoHost: HostChannel {
         switch request.control {
         case .permissionMode: offered = before.permissionModeOptions
         case .effort: offered = before.effortOptions
-        case .model, .unrecognized: offered = before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value]
+        case .model, .ultracode, .unrecognized: offered = before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value]
         }
         let isCodex = before.permissionMode.state == "unsupported"
         let hasControl = request.control == .permissionMode ? !isCodex : (before.agent.map(AgentID.init(herdrName:)) == .claude)
-        guard hasControl, request.control != .unrecognized else { return result(.unsupported, .agentUnsupported) }
+        guard hasControl, request.control != .unrecognized, request.control != .ultracode else { return result(.unsupported, .agentUnsupported) }
         guard offered.contains(request.value) else { return result(.unsupported, .valueNotOffered) }
         if answers.statuses[request.paneId] == "blocked" { return result(.busy, .waitingForAnswer) }
         answers.switchControl(request.control.rawValue, to: request.value, paneID: request.paneId)
