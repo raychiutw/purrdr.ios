@@ -35,7 +35,9 @@ struct ChatColorUsageTests {
     /// skill／slash 指令名稱、連結與輸入框的綠色都是主色(tint;#329),不另設綠色票、不用 UIKit 系統綠。
     @Test("指令與輸入框不用系統綠：沒有 skillName 色票、沒有 systemGreen")
     func noSystemGreenForCommands() {
-        let found = SourceScan.find(["*skillName*", "*systemGreen*", "*systemMint*", "*systemTeal*"], in: Self.features())
+        // 流量圖行動網路的系統綠 token 是唯一例外(使用者 2026-12-18 決定,`DataUsageCellularColor.swift`)。
+        let files = Self.features().filter { $0.name != "DataUsageCellularColor.swift" }
+        let found = SourceScan.find(["*skillName*", "*systemGreen*", "*systemMint*", "*systemTeal*"], in: files)
         #expect(found.isEmpty, "指令名稱與輸入框元素改用主色 tint:\n\(SourceScan.report(found))")
     }
 

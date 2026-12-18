@@ -140,9 +140,10 @@ struct ChatRowRedesignTests {
         AccessibleColorsTests.expectReadable(AccessibleColors.statusNeedsYou)
     }
 
-    @Test("工作中的狀態文字用比主色深(淺色)／亮(深色)一階的色票:一般對比 ≥ 4.5:1、增加對比 ≥ 7:1(iPad 稽核:主色在被選取的列上對比不足)")
+    @Test("工作中的狀態文字就是主色:深色 ≥ 4.5:1、增加對比 ≥ 7:1(淺色一般外觀的綠是知情取捨,#1416)")
     func workingColorReadable() {
-        AccessibleColorsTests.expectReadable(AccessibleColors.statusWorking)
+        #expect(AccessibleColors.statusWorking.light == AccessibleColors.accent.light && AccessibleColors.statusWorking.dark == AccessibleColors.accent.dark)
+        AccessibleColorsTests.expectReadable(AccessibleColors.statusWorking, isBrandGreen: true)
     }
 
     @Test("需要你的色值與設計稿 A2 一致(淺 #9A4A00、深 #FFB35C);主色本身不變")
