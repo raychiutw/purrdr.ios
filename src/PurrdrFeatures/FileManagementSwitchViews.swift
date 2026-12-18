@@ -15,6 +15,7 @@ struct FileManagementSwitchRow: View {
             isPresented: Binding(get: { model.isAskingConsent }, set: { if !$0 { model.cancelConsent() } })
         ) {
             FileManagementConsentSheet(model: model)
+                .interruptionTask()
         }
     }
 }

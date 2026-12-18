@@ -72,6 +72,7 @@ public struct DataUsageView: View {
         .topBarPage(topBarContent)
         .sheet(item: $optionsSheet) { sheet in
             DataUsageOptionsSheet(model: model, sheet: sheet)
+                .interruptionTask()
         }
         // 主機明細是下一頁(#619):列尾 > 往右 push,左上「<」返回,tab bar 保留。
         .navigationDestination(for: DataUsageHostRoute.self) { route in
