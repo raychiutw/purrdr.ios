@@ -128,6 +128,8 @@ final class FakeHostService: Sendable {
         var hostID: String?
         /// `welcome` 回報的 `features`;`nil` 是範例的值(沒有)。
         var features: [String]?
+        /// `pane.terminal.closed` 帶不帶 `code`(`false` 扮演沒有 `pane_terminal_close_codes` 的舊版主機)。
+        var sendsCloseCodes = true
         /// 有值時 `welcome` 帶 `host_identity`(purrdr.ios#903),簽 `hello.challenge`;`nil` 是不帶(像舊版主機)。
         var identityKey: Curve25519.Signing.PrivateKey?
         /// 為 true 時簽章被竄改(模擬冒充)。
@@ -671,7 +673,7 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         case "pane.terminal.close":
             let streamID = message["stream_id"] as? String ?? ""
             guard let reason = pendingTerminalClosings.withLock({ $0.removeValue(forKey: streamID) }) else { return [] }
-            return [.text(Self.terminalClosed(streamID, ending: "closed", reason: reason))]
+            return [.text(terminalClosed(streamID, ending: "closed", reason: reason))]
         default:
             return [.text(Self.error(requestID, "invalid_message"))]
         }
@@ -819,9 +821,11 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         ]))]
         switch reply {
         case .failed(let exitCode, let message):
-            outgoing.append(.text(Self.json([
+            var closed: [String: Any] = [
                 "type": "pane.terminal.closed", "stream_id": streamID, "ending": "failed", "exit_code": exitCode, "message": message,
-            ])))
+            ]
+            if sendsCloseCodes { closed["code"] = HostSideTerminalClose.code(failedStderr: message).rawValue }
+            outgoing.append(.text(Self.json(closed)))
         case .replay(let fixture):
             var closedReason: String?
             for line in Fixtures.sessionControlLines(fixture) {
@@ -843,18 +847,21 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
             case "detached":
                 pendingTerminalClosings.withLock { $0[streamID] = "detached" }
             case let reason?:
-                outgoing.append(.text(Self.terminalClosed(streamID, ending: "closed", reason: reason)))
+                outgoing.append(.text(terminalClosed(streamID, ending: "closed", reason: reason)))
             case nil:
-                outgoing.append(.text(Self.terminalClosed(streamID, ending: "disconnected")))
+                outgoing.append(.text(terminalClosed(streamID, ending: "disconnected")))
             }
         }
         return outgoing
     }
 
-    private static func terminalClosed(_ streamID: String, ending: String, reason: String? = nil) -> String {
+    private var sendsCloseCodes: Bool { state.withLock { $0.settings.sendsCloseCodes } }
+
+    private func terminalClosed(_ streamID: String, ending: String, reason: String? = nil) -> String {
         var object: [String: Any] = ["type": "pane.terminal.closed", "stream_id": streamID, "ending": ending]
         object["reason"] = reason
-        return json(object)
+        if ending == "closed", sendsCloseCodes { object["code"] = HostSideTerminalClose.code(closedReason: reason).rawValue }
+        return Self.json(object)
     }
 
     fileprivate func pair(_ body: Data) -> (HTTPResponseStatus, String) {

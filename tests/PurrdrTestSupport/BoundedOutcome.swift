@@ -14,11 +14,7 @@ public func boundedOutcome<Value: Sendable>(
             await box.set(.failure(error))
         }
     }
-    let deadline = ContinuousClock.now + limit
-    while ContinuousClock.now < deadline {
-        if let result = await box.result { return result }
-        try? await Task.sleep(for: .milliseconds(5))
-    }
+    if await pollUntil(limit: limit, isolation: nil, { await box.result != nil }) { return await box.result }
     task.cancel()
     return nil
 }

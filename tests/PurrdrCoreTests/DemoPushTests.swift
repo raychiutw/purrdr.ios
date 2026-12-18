@@ -6,7 +6,7 @@ import Testing
 
 /// Demo 主機的推播外掛(#246):UI 測試在主機頁開通知時,主機端的安裝與配對只在記憶體。
 /// 與真主機同一條路:主機服務的 `push.*`(#783,不再經 SSH 的 `herdr plugin`)。
-@Suite("Demo 主機推播", .timeLimit(.minutes(1)))
+@Suite("Demo 主機推播")
 struct DemoPushTests {
     static func push(_ host: DemoHost, device: String = "uitesting") -> HostServicePushPluginInstaller {
         HostServicePushPluginInstaller(

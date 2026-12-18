@@ -213,7 +213,7 @@ public final class AgentRequestsModel {
     }
 
     package static func permissionEcho(_ permission: HostServiceProtocol.PermissionContent, choice: PermissionChoice) -> AnsweredPrompt {
-        let summary = oneLine(ApprovalText.preview(toolName: permission.toolName, toolInputJSON: permission.toolInputJson))
+        let summary = oneLine(ApprovalText.preview(of: permission))
         let subject = summary.isEmpty ? permission.toolName : "\(permission.toolName)：\(summary)"
         let text: String
         switch choice {

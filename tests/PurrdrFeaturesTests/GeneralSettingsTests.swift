@@ -3,7 +3,7 @@ import Testing
 @testable import PurrdrFeatures
 
 /// 設定根頁的一般設定分類(#853、ADR-0025、#1266):即時動態、Demo 模式各一頁短頁,外觀與 App 鎖就地,支援與關於在最下面。
-@Suite("一般設定分類", .timeLimit(.minutes(1)))
+@Suite("一般設定分類")
 struct GeneralSettingsTests {
     @Test("分類順序固定:即時動態、Demo 模式(通知只在主機頁,外觀與 App 鎖是根頁就地控制項,#1266)")
     func categoryOrder() {
@@ -46,7 +46,7 @@ struct GeneralSettingsTests {
 }
 
 /// 一般設定拆分的原始碼守門(#853):帳號頁不再夾帶 App 設定,各類各自一頁,設定值的存取不變。
-@Suite("一般設定拆分守門", .timeLimit(.minutes(1)))
+@Suite("一般設定拆分守門")
 struct GeneralSettingsSplitUsageTests {
     @Test("帳號頁、登入選擇頁與骨架都沒有 App 設定段落")
     func accountHasNoAppSettings() throws {

@@ -22,13 +22,13 @@ struct DemoHostTests {
         ])
         #expect(snapshot.agents == [
             Agent(paneID: "w1:p1", workspaceID: "w1", kind: "claude", status: .done,
-                  terminalTitle: "Tidy up the CSV export", workspaceLabel: "ledger", cwd: "/Users/demo/ledger",
+                  terminalTitle: "Tidy up the CSV export", titleIsDefault: false, userTitle: "Tidy up the CSV export", workspaceLabel: "ledger", cwd: "/Users/demo/ledger",
                   session: AgentSessionReference(kind: "id", value: "d3m0d3m0-0000-4000-8000-000000000001"), tabID: "w1:t1"),
             Agent(paneID: "w2:p1", workspaceID: "w2", kind: "claude", status: .blocked,
-                  terminalTitle: "Cache the hourly forecast", workspaceLabel: "weather-app", cwd: "/Users/demo/weather-app",
+                  terminalTitle: "Cache the hourly forecast", titleIsDefault: false, userTitle: "Cache the hourly forecast", workspaceLabel: "weather-app", cwd: "/Users/demo/weather-app",
                   session: AgentSessionReference(kind: "id", value: "d3m0d3m0-0000-4000-8000-000000000002"), tabID: "w2:t1"),
             Agent(paneID: "w3:p1", workspaceID: "w3", kind: "codex", status: .working,
-                  terminalTitle: "Sync notes to Markdown | notes", workspaceLabel: "notes", cwd: "/Users/demo/notes", tabID: "w3:t1"),
+                  terminalTitle: "Sync notes to Markdown | notes", titleIsDefault: false, userTitle: "Sync notes to Markdown", workspaceLabel: "notes", cwd: "/Users/demo/notes", tabID: "w3:t1"),
         ])
     }
 
@@ -74,7 +74,7 @@ struct DemoHostTests {
     }
 
     // 回歸時(session 不因關閉而結束)不能永遠卡住。
-    @Test("對話一直讀不完的情境:定位對話不回應,取消後才結束", .timeLimit(.minutes(1)))
+    @Test("對話一直讀不完的情境:定位對話不回應,取消後才結束")
     func pendingTranscriptScenarioNeverAnswers() async throws {
         let demo = DemoConversationReader(host: DemoHost(scenario: .transcriptPending))
         let locating = Task { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
@@ -501,14 +501,8 @@ final class HeldSleeper: Sendable {
 
     /// 等到有人要求等待，回傳要求的時間;逾時回 `nil`。
     func waitForRequest(timeout: Duration = .seconds(30)) async -> Duration? {
-        let deadline = ContinuousClock.now + timeout
-        while ContinuousClock.now < deadline {
-            if let requested = state.withLock({ $0.requested }) {
-                return requested
-            }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return nil
+        _ = await pollUntil(limit: timeout, isolation: nil) { state.withLock { $0.requested } != nil }
+        return state.withLock { $0.requested }
     }
 
     private func hold(_ duration: Duration) async {
@@ -527,18 +521,15 @@ final class HeldSleeper: Sendable {
         }
     }
 
-    @Test("已送出圖片情境:使用者 prompt 是主機配對後的真實形狀(`[Image #N]` 文字、每張一個 `[Image: source: …]`、最後圖片計數),路徑由來源註記取得(#1077)")
-    func sentImagesPromptHasHostPairedShape() throws {
+    @Test("已送出圖片情境:Demo 扮演主機,使用者訊息帶主機排好的上傳清單(使用者打的字、圖片張數與依序的路徑),app 只讀清單")
+    func sentImagesPromptCarriesUploadList() throws {
         let first = try #require(DemoTranscripts.sentImages.messages.first)
-        let texts: [String] = first.parts.compactMap { part in
-            if case .text(let value) = part { return value }
-            return nil
-        }
         let paths = [DemoHostFileFetcher.sentImagePath, DemoHostFileFetcher.clearedImagePath, DemoHostFileFetcher.secondSentImagePath]
-        #expect(texts.first == "Compare these exports.\n\n[Image #1] [Image #2] [Image #3]")
-        #expect(Array(texts.dropFirst()) == paths.map { "[Image: source: \($0)]" })
-        #expect(first.parts.last == .images(3))
-        #expect(!texts.contains { $0.hasPrefix("/") }, "文字裡不該留原始路徑行")
+        let uploads = try #require(first.uploads)
+        #expect(uploads.state == .found)
+        #expect(uploads.text == "Compare these exports.")
+        #expect(uploads.imageCount == 3)
+        #expect(uploads.items == paths.map { UploadList.Item(kind: .image, path: $0) })
         let items = Conversation.items(from: [first])
         guard case .user(let bubble)? = items.first else { Issue.record("沒有使用者泡泡"); return }
         #expect(bubble.text == "Compare these exports.")

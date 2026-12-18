@@ -75,7 +75,7 @@ extension HostServiceProtocol.AgentsListResult {
                 .init(
                     paneId: agent.paneID, workspaceId: agent.workspaceID, tabId: agent.tabID ?? "", agent: agent.kind,
                     status: HostServiceProtocol.AgentStatus(rawValue: agent.status.rawValue) ?? .unknown,
-                    title: agent.terminalTitle, cwd: agent.cwd,
+                    title: agent.terminalTitle, titleIsDefault: agent.titleIsDefault, sessionTitle: agent.userTitle, cwd: agent.cwd,
                     session: agent.session.map { .init(source: "herdr", agent: agent.kind, kind: $0.kind, value: $0.value) })
             })
     }

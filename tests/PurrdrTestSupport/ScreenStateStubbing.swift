@@ -24,12 +24,16 @@ public actor ScreenStateStub {
     private var reply: Reply?
     /// 主機有沒有宣告 `pane_screen_state`(`hostAdvertises` 的三態;`nil` = 不知道)。
     public private(set) var advertised: Bool?
+    /// 主機有沒有宣告 `pane_screen_agents_status`(同三態)。
+    public private(set) var agentsStatusAdvertised: Bool?
 
     public init() {}
 
     public func set(_ reply: Reply) { self.reply = reply }
 
     public func set(advertised: Bool?) { self.advertised = advertised }
+
+    public func set(agentsStatusAdvertised: Bool?) { self.agentsStatusAdvertised = agentsStatusAdvertised }
 
     public func set(_ state: ReportedScreenState) { reply = .state(state) }
 
@@ -42,7 +46,9 @@ public actor ScreenStateStub {
             return ReportedScreenState(
                 agent: state.agent,
                 livePreview: want.contains(.livePreview) ? state.livePreview ?? ReportedScreenReading.absent : nil,
-                suggestion: want.contains(.suggestion) ? state.suggestion ?? ReportedScreenReading.absent : nil)
+                suggestion: want.contains(.suggestion) ? state.suggestion ?? ReportedScreenReading.absent : nil,
+                agentsPane: want.contains(.agentsPane) ? state.agentsPane ?? .absent : nil,
+                statusBar: want.contains(.statusBar) ? state.statusBar ?? .absent : nil)
         case .failure: throw ReadFailure()
         }
     }
@@ -56,9 +62,35 @@ public protocol ScreenStateStubbing: Sendable {
 }
 
 extension ReportedScreenState {
-    /// 測試用的簡寫:Claude 的畫面判讀。
-    public static func claude(livePreview: String? = nil, suggestion: String? = nil) -> ReportedScreenState {
+    /// 測試用的簡寫:Claude 的畫面判讀。`agentsPane`／`statusBar` 沒給 = 畫面上沒有(`absent`)。
+    public static func claude(
+        livePreview: String? = nil, suggestion: String? = nil, agentsPane: ReportedAgentsPane? = nil, statusBar: ReportedStatusBar? = nil
+    ) -> ReportedScreenState {
         ReportedScreenState(
-            agent: "claude", livePreview: livePreview.map { .text($0) } ?? .absent, suggestion: suggestion.map { .text($0) } ?? .absent)
+            agent: "claude", livePreview: livePreview.map { .text($0) } ?? .absent, suggestion: suggestion.map { .text($0) } ?? .absent,
+            agentsPane: agentsPane.map { .found($0) } ?? .absent, statusBar: statusBar.map { .found($0) } ?? .absent)
     }
+}
+
+extension ReportedAgentsPane {
+    /// 5 列背景 agents(預設全在執行中)、折疊 4 列:同真實錄製畫面的形狀,但是結構化欄位。
+    public static func sample(state: DelegationStatus = .running, rows count: Int = 5, hidden: Int = 4) -> ReportedAgentsPane {
+        let tasks = [
+            "Rerunning the import UI tests", "Running the full test suite", "Updating the export button test",
+            "Running ImportScreenUITests", "Removing a duplicate identifier in SettingsFooter.swift",
+        ]
+        return ReportedAgentsPane(
+            rows: (0..<count).map { ReportedAgentsPane.Row(id: $0, state: state, kind: "general-purpose", task: tasks[$0 % tasks.count], elapsedSeconds: 1179 + $0 * 60, tokens: 236_500) },
+            hiddenCount: hidden)
+    }
+}
+
+extension ReportedStatusBar {
+    /// 一般的狀態列(沒有警告)與有警告的版本。
+    public static let sample = ReportedStatusBar(
+        lines: ["Opus 4.7 · weather-app · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"],
+        summary: "5h 28% · 7d 12% · ctx 41%")
+    public static let sampleWithWarning = ReportedStatusBar(
+        lines: ["Opus 4.7 · weather-app · main", "5h 92% · 7d 61% · ctx 88% · $6.20", "⚠ Context almost full · run /compact"],
+        summary: "5h 92% · 7d 61% · ctx 88%", warning: .init(isLimit: false, text: "⚠ Context almost full · run /compact"))
 }

@@ -108,8 +108,12 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
 
     /// 切換與畫面判讀能力以 stub 設定為準;其他能力不知道(`nil`)。
     public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
-        if feature == .paneScreenState, let host = channel as? any ScreenStateStubbing {
-            return await host.screenStateStub.advertised
+        if let host = channel as? any ScreenStateStubbing {
+            if feature == .paneScreenState { return await host.screenStateStub.advertised }
+            if feature == .paneScreenAgentsStatus { return await host.screenStateStub.agentsStatusAdvertised }
+        }
+        if feature == .agentControlsUltracode, let host = channel as? any AgentControlsStubbing {
+            return await host.agentControlsStub.advertisesUltracode
         }
         guard feature == .agentControlsSwitch, let host = channel as? any AgentControlsStubbing else { return nil }
         return await host.agentControlsStub.advertisesSwitch

@@ -73,12 +73,11 @@ struct RelayUsageBarsTests {
         #expect(summary.recentDailyAverage == 18)
     }
 
-    @Test("可見性:讀成功但沒有用量欄位且沒有歷史才隱藏;其餘顯示")
-    func visibility() {
-        let empty = RelayUsageSummary(days: [], now: Self.now)
-        let withData = RelayUsageSummary(days: [RelayUsageSummaryTests.day(offset: 0, received: 1, sent: 1)], now: Self.now)
-        #expect(!RelayUsageRowVisibility.isShown(summary: empty, statusReportedNoUsage: true))
-        #expect(RelayUsageRowVisibility.isShown(summary: empty, statusReportedNoUsage: false))
-        #expect(RelayUsageRowVisibility.isShown(summary: withData, statusReportedNoUsage: true))
+    @Test("用已排好的歷史建立(中繼服務頁的主機列):與用原始記錄建立的結果相同")
+    func initFromHistory() {
+        let days = [RelayUsageSummaryTests.day(offset: 0, received: 10, sent: 20), RelayUsageSummaryTests.day(offset: 2, received: 1, sent: 2)]
+        let original = RelayUsageSummary(days: days, now: Self.now)
+        #expect(RelayUsageSummary(history: original.history) == original)
+        #expect(RelayUsageSummary(history: original.history).todayEstimate == 30)
     }
 }

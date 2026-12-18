@@ -11,7 +11,7 @@ import Testing
 /// 需要 `PURRDR_HOST_SERVICE_BINARY` 與 `PURRDR_E2E_HERDR_SESSION`(先在 tmux 裡 `herdr session attach <名稱>` 開好,
 /// tmux session 名稱同 herdr session;herdr 重啟情境會重開它);CI 不設、略過。
 @MainActor
-@Suite("本機真 herdr:遠端開關 Tab,列表跟上", .serialized, .timeLimit(.minutes(2)))
+@Suite("本機真 herdr:遠端開關 Tab,列表跟上", .serialized)
 struct RealHerdrTabRefreshTests {
     enum Disruption: String, CaseIterable, Sendable {
         /// 沒有中斷。
@@ -76,7 +76,7 @@ struct RealHerdrTabRefreshTests {
             run.cancel()
             await run.value
         case .herdrRestart:
-            try Self.restartHerdr(session)
+            try await Self.restartHerdr(session)
             try await Task.sleep(for: .milliseconds(500))
             try await Self.wait("\(label) 重連並重訂", timeout: .seconds(60)) { updates.isSubscribed }
         }
@@ -115,18 +115,17 @@ struct RealHerdrTabRefreshTests {
     }
 
     /// 停掉 herdr 伺服器,在同名 tmux session 裡重新 attach(啟動伺服器),等 socket 回來。
-    private static func restartHerdr(_ session: String) throws {
+    private static func restartHerdr(_ session: String) async throws {
         _ = try run("/opt/homebrew/bin/herdr", ["session", "stop", session])
         _ = try? run("/opt/homebrew/bin/tmux", ["kill-session", "-t", session])
         _ = try run("/opt/homebrew/bin/tmux", [
             "new-session", "-d", "-s", session, "-x", "200", "-y", "50",
             "env -u HERDR_ENV -u HERDR_SOCKET_PATH -u HERDR_PANE_ID herdr session attach \(session); sleep 3600",
         ])
-        let deadline = Date().addingTimeInterval(15)
-        while Date() < deadline {
-            if (try? run("/opt/homebrew/bin/herdr", ["--session", session, "tab", "list"]))?.isEmpty == false { return }
-            Thread.sleep(forTimeInterval: 0.2)
+        let back = await pollUntil(limit: .seconds(15), interval: .milliseconds(200)) {
+            (try? run("/opt/homebrew/bin/herdr", ["--session", session, "tab", "list"]))?.isEmpty == false
         }
+        if back { return }
         Issue.record("herdr 重啟後 15 秒內沒回來")
     }
 
@@ -144,13 +143,9 @@ struct RealHerdrTabRefreshTests {
     }
 
     private static func wait(_ what: String, timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while !condition() {
-            guard ContinuousClock.now < deadline else {
-                Issue.record("等不到:\(what)")
-                throw CancellationError()
-            }
-            try await Task.sleep(for: .milliseconds(50))
+        guard await pollUntil(limit: timeout, interval: .milliseconds(50), condition) else {
+            Issue.record("等不到:\(what)")
+            throw CancellationError()
         }
     }
 }

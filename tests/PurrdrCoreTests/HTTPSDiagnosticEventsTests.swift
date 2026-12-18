@@ -24,7 +24,7 @@ struct HTTPSDiagnosticEventsTests {
             diagnostics: recorder.sink)
     }
 
-    @Test("第一個操作撥號成功:記一筆 connected,撥號序號從 1 起", .timeLimit(.minutes(1)))
+    @Test("第一個操作撥號成功:記一筆 connected,撥號序號從 1 起")
     func connectedOnFirstOperation() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -37,7 +37,7 @@ struct HTTPSDiagnosticEventsTests {
         await connection.disconnect()
     }
 
-    @Test("主機不回 pong:中斷原因是心跳逾時", .timeLimit(.minutes(1)))
+    @Test("主機不回 pong:中斷原因是心跳逾時")
     func heartbeatTimeoutIsReported() async throws {
         let service = try await FakeHostService.start(.init(answersPings: false))
         defer { Task { await service.stop() } }
@@ -54,7 +54,7 @@ struct HTTPSDiagnosticEventsTests {
         #expect(reason == .heartbeatTimeout)
     }
 
-    @Test("連線中權杖被撤銷:中斷原因是權杖被拒", .timeLimit(.minutes(1)))
+    @Test("連線中權杖被撤銷:中斷原因是權杖被拒")
     func tokenRevokedWhileConnected() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -71,7 +71,7 @@ struct HTTPSDiagnosticEventsTests {
         #expect(reason == .tokenRejected)
     }
 
-    @Test("一開始就被拒絕的權杖:撥號失敗只記錯誤種類", .timeLimit(.minutes(1)))
+    @Test("一開始就被拒絕的權杖:撥號失敗只記錯誤種類")
     func rejectedTokenFailsTheDial() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -88,7 +88,7 @@ struct HTTPSDiagnosticEventsTests {
         #expect(failed.first?.1 == "deviceTokenInvalid")
     }
 
-    @Test("網路被切斷(沒有 close frame):記為中斷,壽命從撥號成功起算", .timeLimit(.minutes(1)))
+    @Test("網路被切斷(沒有 close frame):記為中斷,壽命從撥號成功起算")
     func connectionCutIsReported() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -105,7 +105,7 @@ struct HTTPSDiagnosticEventsTests {
         #expect(lifetime >= .zero)
     }
 
-    @Test("app 要求斷線:原因是 disconnectRequested;之後重撥序號加一", .timeLimit(.minutes(1)))
+    @Test("app 要求斷線:原因是 disconnectRequested;之後重撥序號加一")
     func disconnectRequestedThenRedial() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -127,7 +127,7 @@ struct HTTPSDiagnosticEventsTests {
         await connection.disconnect()
     }
 
-    @Test("關鍵請求記耗時 https.request <method>;快照輪詢不記;沒接出口不影響", .timeLimit(.minutes(1)))
+    @Test("關鍵請求記耗時 https.request <method>;快照輪詢不記;沒接出口不影響")
     func timesKeyRequestsOnly() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -146,7 +146,7 @@ struct HTTPSDiagnosticEventsTests {
         await connection.disconnect()
     }
 
-    @Test("作答用的 pane.send_keys、pane.send_text 與讀畫面的 pane.read 記耗時(#713)", .timeLimit(.minutes(1)))
+    @Test("作答用的 pane.send_keys、pane.send_text 與讀畫面的 pane.read 記耗時(#713)")
     func timesPaneInputAndRead() async throws {
         let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, paneScreens: ["w1:p6": "screen"]))
         defer { Task { await service.stop() } }

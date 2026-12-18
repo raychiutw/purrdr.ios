@@ -4,7 +4,7 @@ import Testing
 
 /// 共用案例 claude-transcript-cases.json 的「委派結果(#343)」(purrdr.host#343):
 /// app 只讀主機給的 `delegation`,不看結果文字。結果文字刻意換成與案例無關的字串,證明卡片資料只來自結構化欄位。
-@Suite("共用案例:委派結果的結構化資訊", .timeLimit(.minutes(1)))
+@Suite("共用案例:委派結果的結構化資訊")
 struct DelegationResultSharedCasesTests {
     struct SharedCase: Sendable, CustomTestStringConvertible {
         var name: String

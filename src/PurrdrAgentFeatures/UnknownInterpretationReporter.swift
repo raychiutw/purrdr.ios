@@ -17,6 +17,10 @@ package final class UnknownInterpretationReporter {
         record(UnknownInterpretation.kinds(in: controls), agent: agent, to: events)
     }
 
+    package func note(_ permission: HostServiceProtocol.PermissionContent, agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(in: permission), agent: agent, to: events)
+    }
+
     package func note(_ state: ReportedScreenState, agent: String?, to events: DiagnosticEvents?) {
         record(UnknownInterpretation.kinds(in: state), agent: agent, to: events)
     }
@@ -30,5 +34,13 @@ package final class UnknownInterpretationReporter {
 
     package func note(requests: [HostServiceProtocol.AgentRequest], agent: String?, to events: DiagnosticEvents?) {
         record(UnknownInterpretation.kinds(in: requests), agent: agent, to: events)
+    }
+
+    package func note(closing reason: TerminalCloseReason, agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(closing: reason), agent: agent, to: events)
+    }
+
+    package func note(failure reason: TerminalFailureReason, agent: String?, to events: DiagnosticEvents?) {
+        record(UnknownInterpretation.kinds(failure: reason), agent: agent, to: events)
     }
 }

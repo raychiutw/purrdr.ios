@@ -21,18 +21,18 @@ struct HostHomeLayoutTests {
     func sshHostOrder() {
         #expect(
             HostHomeLayout.sections(for: Self.overview())
-                == [.status, .connection, .notifications, .agents, .tools, .host, .remove])
+                == [.status, .ade, .connection, .notifications, .agents, .tools, .host, .remove])
     }
 
     @Test("已配對的 HTTPS 主機多一個主機服務區,在工具與主機之間;沒有登入 Shell")
     func httpsHostOrder() {
         let https = Self.overview(connection: .https, showsHostService: true, showsLoginShell: false)
-        #expect(HostHomeLayout.sections(for: https) == [.status, .connection, .notifications, .agents, .tools, .hostService, .host, .remove])
+        #expect(HostHomeLayout.sections(for: https) == [.status, .ade, .connection, .notifications, .agents, .tools, .hostService, .host, .remove])
     }
 
     @Test("連線方式區塊緊接在狀態之後;範例主機沒有(#1354)")
     func connectionSectionFollowsStatus() {
-        #expect(HostHomeLayout.sections(for: Self.overview()).prefix(2) == [.status, .connection])
+        #expect(HostHomeLayout.sections(for: Self.overview()).prefix(3) == [.status, .ade, .connection])
         let demo = Self.overview(status: .demo, connection: nil, canShare: false, isSaved: false)
         #expect(!HostHomeLayout.sections(for: demo).contains(.connection))
     }

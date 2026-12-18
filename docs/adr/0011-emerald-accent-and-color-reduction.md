@@ -17,3 +17,9 @@
 - 淺色高對比 `#075C45` 對 `#EFEFF0` 是 7.0:1 弱一點點(6.96),低於 ADR-0008 時代自訂的 7:1 門檻;依「只要符合 HIG」的決定，高對比值只要求 ≥ 4.5:1 且比一般值更強。
 - 主色填色上的字用 `onAccent`;填色與字色經 `prominentFill`／`onProminentFill` 一起取用，不要單獨拿 `Color.accentColor` 當底。(主機主題已於 #1347 拔除,原本主機主題填色上維持白字的分支一併刪除。)
 - App 圖示(紅色貓掌)不在這次範圍，另議。
+
+## 2026-12-17 補記(#1416):全 app 只剩一個綠
+
+淺色模式的主色由 `#217A5C` 改成 app icon 的 `#6DB19A`,淺色與深色都用它,連結、開關、勾選、tab 選取、用量條、工作中狀態字、輸入元件 tint 等都跟著。「增加對比」的 `#175842`、`#C6E1D8` 保留。淺色一般外觀的主色對白底約 2.5:1、白字對主色填色約 2.5:1,低於 4.5:1,是使用者知情下的決定(延續 2026-12-16 對 `brandSolid` 的決定),取代上面「單一值不可能同時對白底與深色底 ≥ 4.5:1 所以是一對」的取捨;對比測試只涵蓋增加對比與非綠的保留色。以 `ColorHexGuardTests` 的色碼掃描守門:綠色系只允許這三個色碼,`#217A5C` 進禁用清單;`BrandColorUsageTests` 綁住 `BrandColor`、`AccentColor` 與 app icon 貓掌。
+
+**唯一的例外(使用者 2026-12-18 決定)**:流量頁兩色不跟主色。行動網路用系統綠(`Color.dataUsageCellular`,語意化 token、沒有色碼),Wi-Fi 淺色用原來的深綠(`BrandColor.dataUsageWifi`,全 app 唯一保留的非主色綠色碼;深色與增加對比取主色的深色與高對比值,因為深綠在深色卡片上低於圖形 3:1)。理由:長條圖需要兩個一眼分得出來的色,只剩一個綠時兩者無法區分。守門:`ColorHexGuardTests` 對該色碼只放行 `BrandColor.swift` 裡有 `dataUsageWifi` 的那一行(以路徑加 token 名比對),別處出現仍紅;`GreenUsageTests` 只放行 `DataUsageCellularColor.swift` 使用系統綠。

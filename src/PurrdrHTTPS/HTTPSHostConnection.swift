@@ -251,10 +251,16 @@ public actor HTTPSHostConnection: HostConnection {
             try await self.openTerminalStream(target: target, columns: columns, rows: rows, takeover: takeover)
         }
         let (events, continuation) = AsyncStream<PaneTerminalEvent>.makeStream()
+        let releaseMark = TerminalReleaseMark()
         let relay = Task {
             do {
                 for try await message in opened.messages {
-                    guard let event = PaneTerminalStreamEvent.make(message) else { continue }
+                    var advertisesCodes: Bool?
+                    if case .paneTerminalClosed(let closed) = message, closed.code == nil {
+                        advertisesCodes = await self.hostAdvertises(.paneTerminalCloseCodes)
+                    }
+                    guard let event = PaneTerminalStreamEvent.make(
+                        message, hostAdvertisesCodes: advertisesCodes, releaseRequested: releaseMark.isRequested) else { continue }
                     continuation.yield(event)
                     if case .frame = event { continue }
                     continuation.finish()
@@ -267,7 +273,8 @@ public actor HTTPSHostConnection: HostConnection {
         }
         let supportsReplay = HostServiceFeature.terminalReplay.isAdvertised(in: try? await hostServiceInfo().features)
         let transport = HostServiceTerminalTransport(
-            session: opened.session, streamID: opened.result.streamId, target: target, supportsReplay: supportsReplay)
+            session: opened.session, streamID: opened.result.streamId, target: target, supportsReplay: supportsReplay,
+            releaseMark: releaseMark)
         continuation.onTermination = { termination in
             relay.cancel()
             // 呼叫端不再讀：請主機結束 terminal 子行程，不留到 WSS 斷線。
@@ -672,6 +679,8 @@ struct HostServiceTerminalTransport: PaneTerminalTransport {
     let target: String
     /// `welcome.features` 有 `terminal_replay`(#902)。
     let supportsReplay: Bool
+    /// 我方是否已要求 release(舊版主機不帶結束原因碼時,用它判斷這次關閉是我方造成的)。
+    let releaseMark: TerminalReleaseMark
 
     /// 重播:分塊 index 要從 0 連續、數量與結束標記一致,否則視為不完整丟錯誤(不拿一半的內容去畫)。
     func replay() async throws -> TerminalReplay? {
@@ -718,24 +727,44 @@ struct HostServiceTerminalTransport: PaneTerminalTransport {
 
     /// control 等同 release;主機服務結束子行程後送 `pane.terminal.closed`。
     func release() async {
-        try? await session.post(.paneTerminalClose(.init(streamId: streamID)))
+        await releaseMark.release { try await session.post(.paneTerminalClose(.init(streamId: streamID))) }
+    }
+}
+
+/// 這條 Pane 終端機串流是否已由我方要求 release。
+/// 舊版主機(沒宣告 `pane_terminal_close_codes`)關閉時不帶原因碼,但「我方 release 之後的關閉」是 app 自己知道的事實,不必比對主機的文字。
+package final class TerminalReleaseMark: Sendable {
+    private let requested = Mutex<Bool>(false)
+    package init() {}
+    package var isRequested: Bool { requested.withLock { $0 } }
+
+    /// 先標記再送(送出後主機的關閉可能比這個函式返回更早到);送不出去就清掉,沒送出去的 release 不算數。
+    package func release(post: () async throws -> Void) async {
+        requested.withLock { $0 = true }
+        do { try await post() } catch { requested.withLock { $0 = false } }
     }
 }
 
 /// 主機服務的串流訊息換成 Pane 終端機事件(與 SSH 路線解出的相同)。
 enum PaneTerminalStreamEvent {
-    static func make(_ message: HostServiceProtocol.ServerMessage) -> PaneTerminalEvent? {
+    static func make(
+        _ message: HostServiceProtocol.ServerMessage, hostAdvertisesCodes: Bool?, releaseRequested: Bool
+    ) -> PaneTerminalEvent? {
         switch message {
         case .paneTerminalFrame(let frame):
             guard let bytes = Data(base64Encoded: frame.bytes), frame.seq > 0 else { return nil }
             return .frame(TerminalFrame(seq: UInt64(frame.seq), columns: frame.width, rows: frame.height, full: frame.full, bytes: bytes))
         case .paneTerminalClosed(let closed):
+            let closing = PaneTerminalEvent.closing(
+                code: closed.code, hostAdvertisesCodes: hostAdvertisesCodes, releaseRequested: releaseRequested)
             switch closed.ending {
-            case .closed: return .closed(TerminalCloseReason(herdr: closed.reason))
+            case .closed: return closing
             case .disconnected: return .disconnected
-            case .failed: return .failed(exitCode: Int32(clamping: closed.exitCode ?? 1), message: closed.message ?? "")
+            case .failed:
+                let failure = TerminalFailureReason(code: closed.code, hostAdvertisesCodes: hostAdvertisesCodes)
+                return .failed(failure, exitCode: Int32(clamping: closed.exitCode ?? 1), message: closed.message ?? "")
             // 不認得的結束原因:終端機已經結束，當成關閉。
-            case .unrecognized: return .closed(TerminalCloseReason(herdr: closed.reason))
+            case .unrecognized: return closing
             }
         default:
             return nil

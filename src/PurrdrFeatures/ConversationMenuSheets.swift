@@ -61,7 +61,7 @@ struct TodoRows: View {
 /// 背景子 Agent 內容;點列推入 Subagent 畫面(容器要有 NavigationStack 與 `DelegationRoute` 的目的地)。
 struct BackgroundAgentsContentView: View {
     let model: ConversationModel
-    let pane: AgentsPane
+    let pane: ReportedAgentsPane
 
     var body: some View {
         List { BackgroundAgentRows(model: model, pane: pane) }
@@ -73,7 +73,7 @@ struct BackgroundAgentsContentView: View {
 /// 背景子 Agent 列(不含 List 本身):sheet 與聊天面板(#617)共用。
 struct BackgroundAgentRows: View {
     let model: ConversationModel
-    let pane: AgentsPane
+    let pane: ReportedAgentsPane
 
     var body: some View {
         // 每秒只重畫經過時間那一行(`AgentsBarRow` 自己的 TimelineView),不再整頁重建(#498)。

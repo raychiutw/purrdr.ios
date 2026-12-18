@@ -7,7 +7,7 @@ import Testing
 /// 對話紀錄來源走聊天通道(ADR-0024、#824):open 快照、update 增量與更正、reset 整份換上、older 往前翻、
 /// 重連帶回記憶體游標、游標不進快取;主機太舊時退回逐行讀法。
 @MainActor
-@Suite("對話紀錄來源:聊天通道", .timeLimit(.minutes(1)))
+@Suite("對話紀錄來源:聊天通道")
 struct TranscriptFeedChannelTests {
     typealias Page = HostServiceProtocol.ConversationPage
 

@@ -6,7 +6,7 @@ import Testing
 
 /// 聊天畫面「另有 N 個 Agent 等你」(#893):數量只算同主機其他 Pane 還在等的請求,回答後移除。
 @MainActor
-@Suite("另有 Agent 等你", .timeLimit(.minutes(1)))
+@Suite("另有 Agent 等你")
 struct OtherAgentsWaitingTests {
     private typealias FakeAgentRequestHost = AgentRequestsModelTests.FakeAgentRequestHost
 

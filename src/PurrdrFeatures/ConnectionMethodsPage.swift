@@ -368,7 +368,7 @@ struct AddingConnectionRowLabel: View {
     }
 }
 
-/// 一列連線方式(#1375):左邊圖示表示種類(不只靠顏色),種類名稱一行、位址一行(過長從中間省略);
+/// 一列連線方式(#1375):種類名稱一行(沒有圖示,#1417)、位址一行(過長從中間省略);
 /// 目前使用的只放勾選圖示(VoiceOver 念「In Use」)。AX 字級允許換行,文字區佔滿剩餘寬度。
 struct ConnectionRowLabel: View {
     let row: HostConnectionRow
@@ -378,10 +378,6 @@ struct ConnectionRowLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: row.method.symbolName)
-                .frame(minWidth: 28)
-                .foregroundStyle(Color.brandSolid)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 title
                     .lineLimit(lineLimit)
@@ -406,17 +402,5 @@ struct ConnectionRowLabel: View {
     private var title: some View {
         // 「Relay Mode」要翻譯;其他是產品名稱,不翻。
         if row.method == .relay { Text("Relay Mode") } else { Text(verbatim: row.method.title) }
-    }
-}
-
-extension HostConfiguration.ConnectionMethod {
-    /// 連線方式列的圖示(SF Symbols)。
-    var symbolName: String {
-        switch self {
-        case .tailscaleSSH: "network"
-        case .openSSH: "terminal"
-        case .https: "lock"
-        case .relay: "point.3.connected.trianglepath.dotted"
-        }
     }
 }

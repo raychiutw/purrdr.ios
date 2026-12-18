@@ -20,6 +20,16 @@ public struct PaneTerminalClient: Sendable {
     public func readScreenText(paneID: String, lines: Int) async throws -> String {
         try await connection.readPaneScreen(paneID: paneID, lines: lines, format: .text)
     }
+
+    /// 主機有沒有宣告某項能力(三態:`nil` 是不知道,畫面不據此提示)。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        await connection.hostAdvertises(feature)
+    }
+
+    /// 向主機問這個 Pane 畫面上的判讀項目(`pane.screen_state`);判讀在主機,app 不讀畫面文字(ADR-0037)。
+    public func screenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        try await connection.paneScreenState(paneID: paneID, want: want)
+    }
 }
 
 /// Pane 終端機連線底下的傳輸:主機服務的串流(SSH 主機經橋接)。
@@ -102,8 +112,8 @@ public enum PaneTerminalEvent: Sendable, Equatable {
     case closed(TerminalCloseReason)
     /// 沒有收到 `terminal.closed` 就斷了:可以重新連線。不要看 exit code(一律是 0)。
     case disconnected
-    /// herdr 沒有跑起來(例如主機上找不到 herdr),`message` 是 stderr。
-    case failed(exitCode: Int32, message: String)
+    /// herdr 沒有跑起來(例如主機上找不到 herdr);`reason` 是主機的分類,`message` 是 stderr(只給開發者,畫面不顯示)。
+    case failed(TerminalFailureReason, exitCode: Int32, message: String)
 }
 
 /// 一個 `terminal.frame`:可以直接餵給終端機模擬器的 ANSI bytes。
@@ -125,7 +135,8 @@ public struct TerminalFrame: Sendable, Equatable {
     }
 }
 
-/// `terminal.closed` 的原因。herdr 只給人讀的字串，這裡依實測過的原文分類。
+/// Pane 終端機「結束」(`ending` 是 closed)的原因。由主機服務的 `pane.terminal.closed.code` 對應而來
+/// (purrdr.host#350、spec #1401);app 不比對 herdr 的原文。
 public enum TerminalCloseReason: Sendable, Equatable {
     /// 我方 release 或關閉 stdin。
     case detached
@@ -137,23 +148,53 @@ public enum TerminalCloseReason: Sendable, Equatable {
     case notFound
     /// pane 裡的程式結束了。herdr 不提供 exit code。
     case exited
-    /// 其他原因，保留 herdr 原文(例如 `server is shutting down`)。
-    case other(String)
+    /// 主機認不得原因(或這個版本的 app 不認得新的碼)。
+    case unknown
 
-    public init(herdr reason: String?) {
-        let reason = reason ?? ""
-        if reason == "detached" {
-            self = .detached
-        } else if reason == "terminal attach taken over" {
-            self = .takenOver
-        } else if reason.contains("already has an attached client") {
-            self = .alreadyAttached
-        } else if reason.hasSuffix(" not found") {
-            self = .notFound
-        } else if reason.hasPrefix("terminal "), reason.hasSuffix(" exited") {
-            self = .exited
-        } else {
-            self = .other(reason)
+    /// 主機的結構化原因碼對應。`herdr_not_installed` 只會出現在 failed,closed 收到就是主機不該送的值,當 unknown。
+    /// 沒帶碼的情況(舊版主機)不在這裡:一律經 `PaneTerminalEvent.closing(code:hostAdvertisesCodes:releaseRequested:)`。
+    public init(code: HostServiceProtocol.PaneTerminalCloseCode) {
+        switch code {
+        case .detached: self = .detached
+        case .takenOver: self = .takenOver
+        case .alreadyAttached: self = .alreadyAttached
+        case .notFound: self = .notFound
+        case .exited: self = .exited
+        case .herdrNotInstalled, .unknown, .unrecognized: self = .unknown
+        }
+    }
+}
+
+extension PaneTerminalEvent {
+    /// 主機說 Pane 終端機「關閉」(`ending` 是 closed)時的事件,全 app 只有這一處判斷。
+    /// - 有碼:以碼為準(不比對 reason 的文字)。
+    /// - 沒碼、我方已送過 release:`.detached`(關閉是我方造成的)。
+    /// - 沒碼、沒送過 release:主機沒宣告 `pane_terminal_close_codes`(舊版)是一般連線中斷(`.disconnected`,可以重新連線);
+    ///   有宣告或不知道是主機該給卻沒給,原因不明(`.unknown`)。
+    /// 「請更新主機服務」只留給主機缺能力的**失敗**(`TerminalFailureReason.hostUpdateRequired`)。
+    public static func closing(
+        code: HostServiceProtocol.PaneTerminalCloseCode?, hostAdvertisesCodes: Bool?, releaseRequested: Bool
+    ) -> PaneTerminalEvent {
+        if let code { return .closed(TerminalCloseReason(code: code)) }
+        if releaseRequested { return .closed(.detached) }
+        return hostAdvertisesCodes == false ? .disconnected : .closed(.unknown)
+    }
+}
+
+/// Pane 終端機「沒跑起來」(`ending` 是 failed)的原因,與 `TerminalCloseReason` 分開,各自只有可能出現的情況。
+public enum TerminalFailureReason: Sendable, Equatable {
+    /// 主機上找不到 herdr。
+    case herdrNotInstalled
+    /// 主機認不得(其他沒跑起來的原因)。
+    case unknown
+    /// 主機服務沒宣告 `pane_terminal_close_codes`(舊版):請使用者更新主機服務。
+    case hostUpdateRequired
+
+    public init(code: HostServiceProtocol.PaneTerminalCloseCode?, hostAdvertisesCodes: Bool?) {
+        switch code {
+        case .herdrNotInstalled: self = .herdrNotInstalled
+        case .detached, .takenOver, .alreadyAttached, .notFound, .exited, .unknown, .unrecognized: self = .unknown
+        case nil: self = hostAdvertisesCodes == false ? .hostUpdateRequired : .unknown
         }
     }
 }

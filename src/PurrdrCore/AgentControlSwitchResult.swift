@@ -5,6 +5,8 @@ public enum AgentControlKind: String, Sendable, Equatable, CaseIterable {
     case model
     case effort
     case permissionMode = "permission_mode"
+    /// Ultracode 開關(`on`／`off`,只用在這個 session,purrdr.ios#1448)。
+    case ultracode
 }
 
 /// 主機回報的切換結果(`agent.controls.switch.result`,ADR-0037):app 不送按鍵、不讀畫面驗證,只依這個結果顯示。
@@ -51,7 +53,8 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
         control = switch wire.control {
         case .model: .model
         case .effort: .effort
-        case .permissionMode, .ultracode, .unrecognized: .permissionMode
+        case .ultracode: .ultracode
+        case .permissionMode, .unrecognized: .permissionMode
         }
         requested = wire.requested
         outcome = switch wire.outcome {

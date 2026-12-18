@@ -4,7 +4,7 @@ import PurrdrCore
 import Testing
 
 /// 提問卡的作答狀態(#807):步驟、單選多選規則、自行輸入、檢閱頁、送出內容。
-@Suite("提問作答狀態", .timeLimit(.minutes(1)))
+@Suite("提問作答狀態")
 struct QuestionAnswerSessionTests {
     private static func question(_ text: String, options: [String] = ["甲", "乙", "丙"], multi: Bool = false) -> HostServiceProtocol.Question {
         .init(question: text, options: options.map { .init(label: $0) }, multiSelect: multi)

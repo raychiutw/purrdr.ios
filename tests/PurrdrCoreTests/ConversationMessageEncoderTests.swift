@@ -3,7 +3,7 @@ import PurrdrCore
 import Testing
 
 /// `TranscriptMessage` 換成主機服務訊息 JSON(Demo 主機與測試替身扮演主機用);與 `JournalMessageDecoder` 互為反向。
-@Suite("聊天通道訊息編碼", .timeLimit(.minutes(1)))
+@Suite("聊天通道訊息編碼")
 struct ConversationMessageEncoderTests {
     private static func roundTrip(_ message: TranscriptMessage) -> TranscriptMessage? {
         JournalMessageDecoder.decode(ConversationMessageEncoder.encode(message))

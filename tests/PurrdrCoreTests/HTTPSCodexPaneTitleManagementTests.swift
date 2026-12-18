@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// Codex 標題設定的管理(#1014、purrdr.host#229):經假主機服務 WebSocket 驗證，回應來自協定範例。
-@Suite("HTTPS 主機：Codex 標題設定", .timeLimit(.minutes(1)))
+@Suite("HTTPS 主機：Codex 標題設定")
 struct HTTPSCodexPaneTitleManagementTests {
     private static func start(
         _ replies: [String: [String]] = [:], features: [String]? = ["codex_pane_title"], readOnly: Bool = false

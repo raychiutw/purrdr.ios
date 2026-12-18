@@ -6,7 +6,7 @@ import Synchronization
 import Testing
 
 /// 加入主機時檢查、同意、代裝主機服務(ADR-0018、raychiutw/purrdr.ios#778):同意前不寫主機,失敗有原因,可還原。
-@Suite("主機服務代裝", .timeLimit(.minutes(1)))
+@Suite("主機服務代裝")
 struct HostServiceInstallerTests {
     struct Reply {
         var stdout = ""

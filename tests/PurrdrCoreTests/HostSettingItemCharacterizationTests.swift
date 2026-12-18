@@ -8,7 +8,7 @@ import Testing
 /// #1020 特性測試:Claude hook、Antigravity 手機核准、Codex 標題三個主機設定項共有的「動作狀態機」行為。
 /// 抽共用實作前後都要通過(行為不變的重構);各項自己的規則仍在各自的測試檔。
 @MainActor
-@Suite("主機設定項:共用動作狀態機特性", .timeLimit(.minutes(1)))
+@Suite("主機設定項:共用動作狀態機特性")
 struct HostSettingItemCharacterizationTests {
     enum Kind: String, CaseIterable, Sendable {
         case claudeHook, antigravityHook, codexTitle

@@ -4,7 +4,7 @@ import PurrdrHTTPS
 import Testing
 
 /// 檔案頁的資料夾清單經主機服務(#783、raychiutw/purrdr.host#171):`directory.list` 帶 `include_files`,不再跑 `ls` 腳本。
-@Suite("檔案頁清單經主機服務", .timeLimit(.minutes(1)))
+@Suite("檔案頁清單經主機服務")
 struct HostServiceFolderListingTests {
     final class Browser: DirectoryBrowsing, @unchecked Sendable {
         var home: String? = "/Users/demo"

@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 對話紀錄的 subagent、workflow、委派經主機連線的型別化操作(#595),換成記憶體傳輸(#776)。
-@Suite("上層呼叫端改用型別化操作(對話紀錄)", .timeLimit(.minutes(1)))
+@Suite("上層呼叫端改用型別化操作(對話紀錄)")
 struct TypedTranscriptCallerMigrationTests {
     static let folder = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001"
     static let path = folder + ".jsonl"

@@ -524,7 +524,7 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "pane_screen_state"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_ultracode", "pane_screen_state", "pane_screen_agents_status"]
         // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
         if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -835,7 +835,9 @@ actor DemoHostServiceSession: WebSocketSession {
                     streamId: streamID, seq: object["seq"] as? Int ?? 0, width: object["width"] as? Int ?? 0,
                     height: object["height"] as? Int ?? 0, full: object["full"] as? Bool ?? false, bytes: object["bytes"] as? String ?? "")))
             case "terminal.closed":
-                reply(.paneTerminalClosed(.init(streamId: streamID, ending: .closed, reason: object["reason"] as? String)))
+                // Demo 主機的模擬 herdr 直接帶結構化的 code(不經任何文字比對)。
+                let code = (object["code"] as? String).flatMap(HostServiceProtocol.PaneTerminalCloseCode.init(rawValue:)) ?? .unknown
+                reply(.paneTerminalClosed(.init(streamId: streamID, ending: .closed, reason: object["reason"] as? String, code: code)))
                 terminals[streamID]?.forwarding.cancel()
                 terminals[streamID] = nil
             default:
@@ -1334,11 +1336,18 @@ actor DemoHostServiceSession: WebSocketSession {
             return try? JSONDecoder().decode([T].self, from: data)
         }
         let agents = (snapshot["agents"] as? [[String: Any]] ?? []).map { entry in
-            HostServiceProtocol.Agent(
+            // Demo 扮演主機:示範聊天都有使用者取的名字(Codex 的終端機標題是「名稱 | 資料夾」,取名稱)。
+            var userTitle = (entry["terminal_title_stripped"] as? String)?.trimmingCharacters(in: .whitespaces)
+            if (entry["agent"] as? String).map(AgentID.init(herdrName:)) == .codex, let range = userTitle?.range(of: " | ", options: .backwards) {
+                userTitle = userTitle.map { String($0[..<range.lowerBound]) }
+            }
+            let hasTitle = userTitle?.isEmpty == false
+            return HostServiceProtocol.Agent(
                 paneId: entry["pane_id"] as? String ?? "", workspaceId: entry["workspace_id"] as? String ?? "",
                 tabId: entry["tab_id"] as? String ?? "", agent: entry["agent"] as? String,
                 status: HostServiceProtocol.AgentStatus(rawValue: entry["agent_status"] as? String ?? "") ?? .unknown,
-                title: entry["terminal_title_stripped"] as? String, cwd: entry["cwd"] as? String,
+                title: entry["terminal_title_stripped"] as? String, titleIsDefault: !hasTitle, sessionTitle: hasTitle ? userTitle : nil,
+                cwd: entry["cwd"] as? String,
                 session: (entry["agent_session"] as? [String: Any]).flatMap(session(from:)))
         }
         return HostServiceProtocol.AgentsListResult(

@@ -65,11 +65,7 @@ struct TailscaleCheckModelTests {
 
     /// 輪詢到條件成立(提示經 main actor 非同步送達;上限 `asyncWaitLimit`)。
     private func until(_ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while ContinuousClock.now < deadline {
-            if condition() { return }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        if await pollUntil(interval: .milliseconds(10), { condition() }) { return }
         Issue.record("等不到條件成立")
     }
 }

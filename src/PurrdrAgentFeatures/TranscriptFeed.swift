@@ -697,8 +697,8 @@ package final class TranscriptFeed {
                 }
             }
             guard !userTexts.isEmpty || images > 0 else { return false }
-            let (text, paths) = UploadedImages.extract(from: userTexts.joined(separator: "\n"))
-            return !text.isEmpty || max(images, paths.count) > 0
+            let content = message.userContent(texts: userTexts, images: images)
+            return !content.text.isEmpty || content.imageCount > 0 || !content.filePaths.isEmpty
         }
     }
 

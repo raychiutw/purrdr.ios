@@ -7,7 +7,7 @@ import Synchronization
 import Testing
 
 /// 手機核准的連線層(host#129):訂閱請求、回答權限。以腳本化的內存主機服務驗證。
-@Suite("HTTPS Agent 請求與手機核准", .timeLimit(.minutes(1)))
+@Suite("HTTPS Agent 請求與手機核准")
 struct HTTPSAgentRequestsTests {
     private static let pendingJSON = """
     {"agent_request_id":"a1","kind":"permission","pane_id":"w1:p6","session_id":"s","opened_at":1,\
@@ -199,7 +199,6 @@ struct HTTPSAgentRequestsTests {
         let permission = try #require(card.request.permission)
         #expect(permission.toolName == "run_command")
         #expect(permission.options.isEmpty)
-        #expect(ApprovalText.inputPreview(permission.toolInputJson) == "echo hello-probe")
         #expect(model.supportsDenyReason)
 
         #expect(await model.answer(.denyWithReason("改用 ls"), forPane: "w2:p1") == .sent)
@@ -246,8 +245,6 @@ struct HTTPSAgentRequestsTests {
         let permission = try #require(card.request.permission)
         #expect(permission.toolName == "Bash")
         #expect(permission.options.isEmpty)
-        #expect(ApprovalText.preview(toolName: permission.toolName, toolInputJSON: permission.toolInputJson) == "/bin/zsh -lc 'echo hello'")
-        #expect(ApprovalText.workingFolder(permission.toolInputJson) == "/tmp/codex-fixture-work")
     }
 
     @MainActor

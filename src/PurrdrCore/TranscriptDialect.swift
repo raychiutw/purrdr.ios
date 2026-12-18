@@ -6,16 +6,7 @@ import Foundation
 ///
 /// 方言是常數表,以 `name` 為身分。
 public struct TranscriptDialect: Sendable, Equatable, Hashable {
-    /// 方言的驗證狀態(每組記錄驗證過的 Agent 版本)。
-    public enum Verification: Sendable, Equatable {
-        /// 已用真實主機的資料驗證過。
-        case verified(agentVersion: String)
-        /// 依文件撰寫、**未實測**;`documentedFor` 是文件描述的 Agent 版本。
-        case unverified(documentedFor: String)
-    }
-
     public let name: String
-    public let verification: Verification
     /// 以 session id 定位的位置規則。
     public let locator: TranscriptLocator
     /// 接受路徑參照(integration 以路徑回報,agy)時的位置規則;`nil` 表示只接受 id。
@@ -26,16 +17,11 @@ public struct TranscriptDialect: Sendable, Equatable, Hashable {
     /// 有 status line 的 session 狀態檔可讀(Claude Code,#388)。
     public let readsSessionStatus: Bool
 
-    public var isVerified: Bool {
-        if case .verified = verification { true } else { false }
-    }
-
     init(
-        name: String, verification: Verification, locator: TranscriptLocator, reportedPathLocator: TranscriptLocator? = nil,
+        name: String, locator: TranscriptLocator, reportedPathLocator: TranscriptLocator? = nil,
         slashMenu: SlashMenuSource = .none, supportsSubagents: Bool = false, readsSessionStatus: Bool = false
     ) {
         self.name = name
-        self.verification = verification
         self.locator = locator
         self.reportedPathLocator = reportedPathLocator
         self.slashMenu = slashMenu
@@ -59,20 +45,20 @@ public struct TranscriptDialect: Sendable, Equatable, Hashable {
 extension TranscriptDialect {
     /// Claude Code JSONL(§4.1)。
     public static let claude = TranscriptDialect(
-        name: "claude", verification: .verified(agentVersion: "Claude Code 2.1.300–2.1.323"), locator: .claude,
+        name: "claude", locator: .claude,
         slashMenu: .discovered, supportsSubagents: true, readsSessionStatus: true
     )
 
     /// Antigravity(`agy`)的 step JSONL(§4.4)。
     public static let antigravity = TranscriptDialect(
-        name: "antigravity", verification: .verified(agentVersion: "Antigravity CLI 1.5.14"), locator: .antigravity,
+        name: "antigravity", locator: .antigravity,
         reportedPathLocator: .reportedPath(),
         slashMenu: .fixed(SlashMenuSource.antigravityCommands), readsSessionStatus: true
     )
 
     /// Codex 的 rollout JSONL(§4.2)。【未實測】
     public static let codex = TranscriptDialect(
-        name: "codex", verification: .unverified(documentedFor: "Codex 0.157–0.163"), locator: .codex,
+        name: "codex", locator: .codex,
         slashMenu: .fixed(SlashMenuSource.codexCommands)
     )
 

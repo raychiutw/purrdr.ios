@@ -653,8 +653,8 @@ private struct SettingsHostRow: View {
     let overview: HostOverview
 
     var body: some View {
-        HStack(spacing: 12) {
-            HostIconBadge(overview.icon)
+        // 標準 Label:圖示尺寸、文字起點與其他設定列一致(#1417);圖示色由清單的 `.brandIcon` 統一。
+        Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: overview.name)
                 HStack(spacing: 6) {
@@ -664,6 +664,8 @@ private struct SettingsHostRow: View {
                         .foregroundStyle(.secondaryText)
                 }
             }
+        } icon: {
+            Image(symbolName: overview.icon.symbol ?? "desktopcomputer")
         }
         .accessibilityElement(children: .combine)
     }

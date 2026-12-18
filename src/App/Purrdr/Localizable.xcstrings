@@ -133,46 +133,41 @@
         }
       }
     },
-    "Last 7 days: about %@ messages a day" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "近 7 天：每日約 %@ 則訊息"
-          }
-        }
-      }
-    },
     "Last 7 days: about %@ messages on %lld days with data" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 7 days: about %1$@ messages on %#@days@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg day with data"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg days with data"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "近 7 天：約 %@ 則訊息（%lld 天有資料）"
-          }
-        }
-      }
-    },
-    "Numbers are estimates from what this device read from the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "數字是這支手機從主機讀到的估算值。"
-          }
-        }
-      }
-    },
-    "Couldn’t read the relay usage yet. It shows up after this host connects and reports it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還讀不到中繼用量。主機連上並回報後就會出現。"
           }
         }
       }
@@ -463,17 +458,6 @@
         }
       }
     },
-    "Connected through Relay Mode, uses your Cloudflare free quota" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "透過中繼模式連線，會用到你 Cloudflare 帳號的免費額度"
-          }
-        }
-      }
-    },
     "Copy Setup Code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -756,17 +740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中繼模式會用到你 Cloudflare 帳號的免費額度。只有你在這裡允許，Purrdr 才會改用它；你隨時都可以自己選它。"
-          }
-        }
-      }
-    },
-    "Relay Mode · Uses Quota" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼模式 · 會用額度"
           }
         }
       }
@@ -5296,17 +5269,6 @@
         }
       }
     },
-    "Confirm" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認"
-          }
-        }
-      }
-    },
     "Confirm it’s you to change your member account." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6396,17 +6358,6 @@
         }
       }
     },
-    "Couldn’t send the keys to the host. Check the panel in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法把按鍵送到主機。請到終端機查看面板。"
-          }
-        }
-      }
-    },
     "Couldn’t send the test notification because you’re signed out. Sign in again and try once more." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6722,17 +6673,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立中…"
-          }
-        }
-      }
-    },
-    "Current" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前使用中"
           }
         }
       }
@@ -9680,17 +9620,6 @@
         }
       }
     },
-    "Level" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "層級"
-          }
-        }
-      }
-    },
     "License" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12195,17 +12124,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選填"
-          }
-        }
-      }
-    },
-    "Options" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選項"
           }
         }
       }
@@ -21049,6 +20967,39 @@
         }
       }
     },
+    "Update the host service to see why this pane couldn’t open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後才看得到這個 Pane 打不開的原因。"
+          }
+        }
+      }
+    },
+    "Connection Ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線結束"
+          }
+        }
+      }
+    },
+    "The connection ended and the reason isn’t known. Reconnect to pick up where this pane is now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線結束了，原因不明。重新連線就會接回這個 Pane 現在的樣子。"
+          }
+        }
+      }
+    },
     "Update the host service to see thumbnails." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24663,17 +24614,6 @@
         }
       }
     },
-    "%@ Settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 設定"
-          }
-        }
-      }
-    },
     "Antigravity’s status line setting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25011,6 +24951,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增中繼服務或換新權杖"
+          }
+        }
+      }
+    },
+    "ADE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ADE"
           }
         }
       }
@@ -25473,6 +25424,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新主機服務後，才能從 Purrdr 更改這個。"
+          }
+        }
+      }
+    },
+    "Ultracode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultracode"
+          }
+        }
+      }
+    },
+    "Puts in extra effort on this chat only. Your usual settings stay the same." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只在這個聊天投入更多心力，不會改變你平常的設定。"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change Ultracode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置是唯讀配對，無法變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "Can’t reach the host, so Ultracode can’t be changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上主機，無法變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "The agent is waiting for your reply. Answer first, then change Ultracode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在等你回覆。請先回答，再變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "The agent is working. Change Ultracode once it’s done." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在工作。等它完成後再變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "Couldn’t tell whether Ultracode is on. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認 Ultracode 是否開啟，請稍後再試。"
+          }
+        }
+      }
+    },
+    "Update the host service to change Ultracode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新主機服務，才能變更 Ultracode。"
+          }
+        }
+      }
+    },
+    "This chat can’t use Ultracode, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天無法使用 Ultracode，所以沒有任何變更。"
+          }
+        }
+      }
+    },
+    "The agent is working. Change the mode once it’s done." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 正在工作。等它完成後再變更模式。"
           }
         }
       }

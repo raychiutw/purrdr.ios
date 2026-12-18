@@ -46,9 +46,10 @@ package enum AgentRowText {
         return folders.contains(label.lowercased()) ? nil : label
     }
 
-    /// Session 標題:哪個欄位才是標題依 Agent 設定檔的 session 組而定。
+    /// Session 標題:只有主機說「不是預設標題」(`title_is_default` 為 false)時才有;舊版主機沒帶就沒有(app 不比對標題字串)。
     package static func sessionTitle(of agent: Agent) -> String? {
-        AgentCatalog.profile(forHerdrName: agent.kind).session.title(sessionTitle: agent.sessionTitle, terminalTitle: agent.terminalTitle)
+        guard agent.titleIsDefault == false, let title = agent.userTitle, !title.isEmpty else { return nil }
+        return title
     }
 
     /// 依主機的路徑語法(#26:Windows 是 `C:\…`)。

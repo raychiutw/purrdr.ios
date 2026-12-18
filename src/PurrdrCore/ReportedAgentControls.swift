@@ -22,7 +22,7 @@ public struct ReportedControl: Equatable, Sendable {
         self.display = display
     }
 
-    init(_ wire: HostServiceProtocol.AgentControlValue) {
+    package init(_ wire: HostServiceProtocol.AgentControlValue) {
         // 未知的 state 一律當 unknown(協定只增不改)。
         switch wire.state {
         case "known": state = .known
@@ -47,13 +47,15 @@ public struct ReportedAgentControls: Equatable, Sendable {
     /// **可切換**的權限模式(依輪替順序),app 不再過濾。
     public var permissionModeOptions: [String]
     public var effortOptions: [String]
+    /// Ultracode(Claude Code 的 `/effort ultracode`,值是 `on`／`off`);`nil` 是主機沒回這欄(舊版主機服務),app 當不支援、不顯示。
+    public var ultracode: ReportedControl?
     /// `catalog`:模型目錄確定;`default`:預設五級,不是確定的。
     public var effortOptionsSource: String?
 
     public init(
         model: ReportedControl, effort: ReportedControl,
         permissionMode: ReportedControl, approvalPolicy: String? = nil, permissionModeOptions: [String] = [],
-        effortOptions: [String] = [], effortOptionsSource: String? = nil
+        effortOptions: [String] = [], effortOptionsSource: String? = nil, ultracode: ReportedControl? = nil
     ) {
         self.model = model
         self.effort = effort
@@ -62,6 +64,7 @@ public struct ReportedAgentControls: Equatable, Sendable {
         self.permissionModeOptions = permissionModeOptions
         self.effortOptions = effortOptions
         self.effortOptionsSource = effortOptionsSource
+        self.ultracode = ultracode
     }
 
     public init(_ result: HostServiceProtocol.AgentControlsResult) {
@@ -69,7 +72,8 @@ public struct ReportedAgentControls: Equatable, Sendable {
             model: ReportedControl(result.model),
             effort: ReportedControl(result.effort), permissionMode: ReportedControl(result.permissionMode),
             approvalPolicy: result.approvalPolicy, permissionModeOptions: result.permissionModeOptions,
-            effortOptions: result.effortOptions, effortOptionsSource: result.effortOptionsSource)
+            effortOptions: result.effortOptions, effortOptionsSource: result.effortOptionsSource,
+            ultracode: result.ultracode.map(ReportedControl.init))
     }
 
     /// 切換結果內嵌的控制狀態(欄位與 `agent.controls.result` 相同)。
@@ -78,11 +82,14 @@ public struct ReportedAgentControls: Equatable, Sendable {
             model: ReportedControl(state.model),
             effort: ReportedControl(state.effort), permissionMode: ReportedControl(state.permissionMode),
             approvalPolicy: state.approvalPolicy, permissionModeOptions: state.permissionModeOptions,
-            effortOptions: state.effortOptions, effortOptionsSource: state.effortOptionsSource)
+            effortOptions: state.effortOptions, effortOptionsSource: state.effortOptionsSource,
+            ultracode: state.ultracode.map(ReportedControl.init))
     }
 
     /// 三項控制裡有沒有主機讀不出來的(`unknown`):app 收到時記診斷類別事件。
     public var unknownControls: [String] {
-        [("model", model), ("effort", effort), ("permission_mode", permissionMode)].compactMap { $0.1.state == .unknown ? $0.0 : nil }
+        var controls = [("model", model), ("effort", effort), ("permission_mode", permissionMode)]
+        if let ultracode { controls.append(("ultracode", ultracode)) }
+        return controls.compactMap { $0.1.state == .unknown ? $0.0 : nil }
     }
 }

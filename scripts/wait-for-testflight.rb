@@ -1,7 +1,8 @@
 #!/usr/bin/env ruby
 
 # 上傳後輪詢 App Store Connect API,直到 build 可供內部測試(或處理失敗、逾時)。
-# 來源：raychiutw/vocaby 的 tools/wait_for_testflight.rb(經 raychiutw/my-money.ios 的 scripts/wait-for-testflight.rb),只改了預設 bundle id。
+# 來源：raychiutw/vocaby 的 tools/wait_for_testflight.rb(經 raychiutw/my-money.ios 的 scripts/wait-for-testflight.rb),改了預設 bundle id,
+# 並改成只認 bundle id 完全相同的 App(matching_app_id)。
 # 用法：ASC_KEY_PATH=... ASC_KEY_ID=... ASC_ISSUER_ID=... scripts/wait-for-testflight.rb --version 1.0 --build-number 123
 
 require "base64"
@@ -101,11 +102,17 @@ module TestFlightStatus
         "/v1/apps",
         "filter[bundleId]" => bundle_id,
         "fields[apps]" => "bundleId,name",
-        "limit" => "1"
+        "limit" => "200"
       ),
       token
     )
-    app = response.fetch("data").first
+    matching_app_id(response.fetch("data"), bundle_id)
+  end
+
+  # filter[bundleId] 不是完全比對:查 com.raychiu.purrdr 也會回 com.raychiu.purrdr.beta(Beta App,ADR-0035),
+  # 順序不保證。只認 bundle id 完全相同的那一筆，否則會等錯 App、永遠看不到這次的 build。
+  def matching_app_id(apps, bundle_id)
+    app = apps.find { |candidate| candidate.dig("attributes", "bundleId") == bundle_id }
     raise "No App Store Connect app found for #{bundle_id}" unless app
 
     app.fetch("id")

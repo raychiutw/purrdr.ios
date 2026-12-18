@@ -45,7 +45,7 @@ struct PermissionModeSection: View {
             }
         } footer: { // help:exempt 停用原因
             if let lock = model.permissionModeLock {
-                Text(lock.explanation)
+                Text(lock.explanation(for: .permissionMode))
                     .accessibilityIdentifier("permissionMode.lock")
             }
         }
@@ -67,22 +67,12 @@ struct PermissionModeSection: View {
     }
 }
 
-extension ConversationModel.PermissionModeLock {
-    /// 選項停用時說明為什麼。
-    var explanation: LocalizedStringKey {
-        switch self {
-        case .readOnlyDevice: "This device is paired read-only, so it can’t change the mode."
-        case .offline: "Can’t reach the host, so the mode can’t be changed."
-        case .waitingForYou: "The agent is waiting for your reply. Answer first, then change the mode."
-        case .hostServiceOutdated: "Update the host service to see and change the mode."
-        }
-    }
-}
-
 extension ControlSwitchFailure {
     /// 白話說明這次切換為什麼沒成功:每個主機回報的原因各一句(#1407)。
     var text: String {
         switch (control, kind) {
+        case (.ultracode, .agentUnsupported), (.ultracode, .valueNotOffered):
+            String(localized: "This chat can’t use Ultracode, so nothing was changed.")
         case (_, .working):
             String(localized: "The agent is working. Try again once it’s done.")
         case (_, .waitingForAnswer):

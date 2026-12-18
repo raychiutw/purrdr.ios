@@ -538,7 +538,7 @@ struct AgentsBarRow: View {
             .monospacedDigit()
     }
 
-    let row: AgentsPane.Row
+    let row: ReportedAgentsPane.Row
     /// 讀到這一列的時間;經過時間從它起算，每秒更新(只在前景，只重畫這一行,#498)。
     let readAt: Date?
     @Environment(\.scenePhase) private var scenePhase

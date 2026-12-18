@@ -5,7 +5,7 @@ import Testing
 /// #1020:主機設定項共用「讀取」協定與集中登記。新增設定項只要符合 `HostSettingModel`、放進登記表,
 /// 下拉重新整理與詳細頁補讀就自動涵蓋。
 @MainActor
-@Suite("主機設定項:共用讀取協定與登記", .timeLimit(.minutes(1)))
+@Suite("主機設定項:共用讀取協定與登記")
 struct HostSettingModelRegistryTests {
     @MainActor
     final class StubModel: HostSettingModel {

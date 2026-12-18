@@ -48,6 +48,7 @@ package final class AgentControlSwitcher {
     package var isSwitchingPermissionMode: Bool { active?.control == .permissionMode }
     package var isSwitchingModel: Bool { active?.control == .model }
     package var isSwitchingEffort: Bool { active?.control == .effort }
+    package var isSwitchingUltracode: Bool { active?.control == .ultracode }
     /// 進行中切換的目標值(只有該控制在切換時有值)。
     package func switchingTarget(of control: AgentControlKind) -> String? { active?.control == control ? active?.target : nil }
 
@@ -69,6 +70,9 @@ package final class AgentControlSwitcher {
 
     package func switchEffort(_ level: String) async { await switchControl(.effort, to: level.lowercased()) }
 
+    /// 開或關 Ultracode(只用在這個 session)。
+    package func switchUltracode(on: Bool) async { await switchControl(.ultracode, to: on ? "on" : "off") }
+
     private func switchControl(_ control: AgentControlKind, to value: String) async {
         guard let host, active == nil else { return }
         guard !host.isReadOnly else {
@@ -79,6 +83,7 @@ package final class AgentControlSwitcher {
         switch control {
         case .permissionMode: guard host.controls.permissionModeLock == nil else { return }
         case .model, .effort: guard host.controls.modelChoiceLock == nil else { return }
+        case .ultracode: guard host.controls.ultracodeLock == nil else { return }
         }
         failure = nil
         active = Active(control: control, target: value)

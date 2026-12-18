@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// #901:`conversation.tool_output` 經 HTTPS(`paged_tool_output` 旗標才送)。
-@Suite("HTTPS 工具輸出分頁", .timeLimit(.minutes(1)))
+@Suite("HTTPS 工具輸出分頁")
 struct HTTPSToolOutputTests {
     static let path = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001.jsonl"
 

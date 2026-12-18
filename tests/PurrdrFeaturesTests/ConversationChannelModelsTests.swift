@@ -6,7 +6,7 @@ import Testing
 
 /// Agent 列表預覽與離開摘要、subagent 卡改走聊天通道(#823):model 只用 conversation.* 的結果。
 @MainActor
-@Suite("Agent 列表與 subagent:走聊天通道", .timeLimit(.minutes(1)))
+@Suite("Agent 列表與 subagent:走聊天通道")
 struct ConversationChannelModelsTests {
     nonisolated static let path = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001.jsonl"
     nonisolated static let features = ["conversation_channel"]

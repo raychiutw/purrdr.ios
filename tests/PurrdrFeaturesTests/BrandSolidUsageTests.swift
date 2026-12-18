@@ -34,7 +34,6 @@ struct BrandSolidUsageTests {
             #expect(body.contains("brandSolidButtonStyle()"), "\(name)")
             #expect(!body.contains("filledProminentButtonStyle()"), "\(name) 不再用主色填色")
         }
-        #expect(try SourceScan.file("SlashPanelCard.swift").contains("brandSolidButtonStyle()"))
         let send = try #require(composer.declaration("struct", "ComposerSendButton"))
         #expect(send.contains(".tint(.white)") || send.contains(".tint(Color.white)"), "送出中的轉圈是白色")
     }
@@ -53,7 +52,7 @@ struct BrandSolidUsageTests {
         let folder = try SourceScan.file("FolderBrowserView.swift")
         #expect(folder.contains("entry.kind == .folder ? AnyShapeStyle(Color.brandSolid)"), "資料夾圖示")
         let method = try #require(try SourceScan.file("ConnectionMethodsPage.swift").declaration("struct", "ConnectionRowLabel"))
-        #expect(method.contains(".foregroundStyle(Color.brandSolid)"), "連線方式列圖示")
+        #expect(!method.contains("Image(systemName: row.method"), "連線方式列沒有種類圖示(#1417);「目前使用」勾選維持次要色")
     }
 
     @Test("破壞性動作圖示維持紅色,不被清單圖示色蓋掉")

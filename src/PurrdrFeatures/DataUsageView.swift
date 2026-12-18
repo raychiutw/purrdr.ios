@@ -574,7 +574,7 @@ extension DataUsageSegment.Kind {
 
     var color: Color {
         switch self {
-        case .total, .cellular, .received: AccessibleColors.dataUsageCellular.color
+        case .total, .cellular, .received: Color.dataUsageCellular
         case .wifi, .sent: AccessibleColors.dataUsageWifi.color
         case .other: DataUsageColors.neutral
         }

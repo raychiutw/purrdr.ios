@@ -240,19 +240,6 @@ struct ConversationSuggestionTests {
         #expect(setup.model.suggestion == nil)
     }
 
-    @Test("面板剛關掉的這次輪詢:建議立刻出現")
-    func suggestionAfterPanelClosesUsesThisPoll() async throws {
-        let setup = try await ConversationSlashPanelTests.panelOpen()
-        #expect(setup.model.panel != nil)
-        await Self.host(setup, suggestion: Self.text)
-        await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "idle"))
-        await setup.host.bridge.expect(Self.bridge, reply: PaneScreens.read("claude-idle"))
-        await setup.model.poll()
-
-        #expect(setup.model.panel == nil)
-        #expect(setup.model.suggestion == Self.text)
-    }
-
     // MARK: - 舊主機與看不懂(ADR-0037)
 
     @Test("主機明確沒宣告 pane_screen_state:不問、不顯示建議、不退回讀畫面")

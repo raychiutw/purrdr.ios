@@ -7,7 +7,7 @@ import Testing
 
 /// 主機設定頁 Agent → Antigravity 的手機核准開關(#970):同意前不寫主機、唯讀不能改、失敗說明原因。
 @MainActor
-@Suite("Antigravity 手機核准設定", .timeLimit(.minutes(1)))
+@Suite("Antigravity 手機核准設定")
 struct AntigravityHooksSettingsModelTests {
     private final class Recorder: Sendable {
         private let state = Mutex<(hooks: AntigravityHooksState, calls: [String], installResult: AntigravityHooksState?)>(

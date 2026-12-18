@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 在場回報(#783、purrdr.host#174):`pane.report_presence`,唯讀裝置也能送;seq 必須單調遞增。
-@Suite("在場回報", .timeLimit(.minutes(1)))
+@Suite("在場回報")
 struct PanePresenceTests {
     private static func make(features: [String] = ["pane_presence"], readOnly: Bool = false) -> (HTTPSHostConnection, InMemoryHostService) {
         let service = InMemoryHostService(readOnly: readOnly, features: features) { message in

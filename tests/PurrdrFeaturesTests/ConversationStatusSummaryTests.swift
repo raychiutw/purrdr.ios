@@ -15,7 +15,7 @@ struct ConversationStatusSummaryTests {
     static func summary(
         agentStatus: AgentStatus? = .idle, isOffline: Bool = false, banner: ConversationModel.Banner? = nil, isReadOnly: Bool = false,
         hostServiceUpdateMessage: String? = nil, workingSince: Date? = nil,
-        stopPhase: StopPhase? = nil, isWritingLive: Bool = false, progress: AgentProgress = AgentProgress(), agentsPane: AgentsPane? = nil,
+        stopPhase: StopPhase? = nil, isWritingLive: Bool = false, progress: AgentProgress = AgentProgress(), agentsPane: ReportedAgentsPane? = nil,
         hasSendWhenDone: Bool = false
     ) -> ConversationStatusSummary {
         ConversationStatusSummary(
@@ -26,8 +26,8 @@ struct ConversationStatusSummaryTests {
             agentsPane: agentsPane, hasSendWhenDone: hasSendWhenDone)
     }
 
-    static func row(_ id: Int, _ state: DelegationStatus) -> AgentsPane.Row {
-        AgentsPane.Row(id: id, state: state, kind: "general-purpose", task: "任務 \(id)", elapsedSeconds: 10, tokens: nil)
+    static func row(_ id: Int, _ state: DelegationStatus) -> ReportedAgentsPane.Row {
+        ReportedAgentsPane.Row(id: id, state: state, kind: "general-purpose", task: "任務 \(id)", elapsedSeconds: 10, tokens: nil)
     }
 
     @Test("閒置：沒有膠囊、沒有橫幅，頂列說在線")
@@ -41,7 +41,7 @@ struct ConversationStatusSummaryTests {
 
     @Test("工作中：膠囊帶開始時間與背景子 Agent 數;頂列狀態是工作中")
     func workingShowsCapsuleWithBackgroundCount() {
-        let pane = AgentsPane(rows: [Self.row(1, .running), Self.row(2, .running), Self.row(3, .completed)])
+        let pane = ReportedAgentsPane(rows: [Self.row(1, .running), Self.row(2, .running), Self.row(3, .completed)])
         let summary = Self.summary(agentStatus: .working, workingSince: Self.since, agentsPane: pane)
 
         #expect(summary.header.status == .working)
@@ -109,7 +109,7 @@ struct ConversationStatusSummaryTests {
 
     @Test("背景子 Agent 清單只在狀態 sheet，膠囊只帶數量;沒在工作時清單仍在 sheet")
     func backgroundAgentsListedOnlyInSheet() {
-        let pane = AgentsPane(rows: [Self.row(1, .running), Self.row(2, .completed)])
+        let pane = ReportedAgentsPane(rows: [Self.row(1, .running), Self.row(2, .completed)])
         let idle = Self.summary(agentStatus: .idle, agentsPane: pane)
 
         #expect(idle.working == nil)

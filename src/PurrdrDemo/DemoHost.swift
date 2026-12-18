@@ -514,7 +514,7 @@ public actor DemoHost: HostChannel {
     private func openPane(_ control: DemoPaneControl) -> any ExecSession {
         guard DemoPaneControl.knownTargets.contains(control.target) else {
             return DemoFinishedSession(events: [
-                .stdout(DemoPaneSession.closedLine("terminal session control failed: terminal target \(control.target) not found")),
+                .stdout(DemoPaneSession.closedLine("terminal session control failed: terminal target \(control.target) not found", code: "not_found")),
                 .exit(code: 0),
             ])
         }
@@ -549,9 +549,11 @@ public actor DemoHost: HostChannel {
         }
         let mode = answers.permissionModes[paneID] ?? .normal
         return Self.controls(
-            requestID, agent: "claude", model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", source: "transcript"),
+            requestID, agent: "claude",
+            model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", display: answers.switchedModels[paneID] == nil ? "Opus 5.5" : nil, source: "transcript"),
             effort: .known(answers.switchedEfforts[paneID] ?? "medium", source: "transcript"),
-            mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"])
+            mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"],
+            ultracode: .known(answers.switchedUltracode[paneID] ?? "off", source: "screen"))
     }
 
     /// `pane.screen_state`:Demo 直接給結構化的即時預覽與建議提示詞(ADR-0037),不經任何畫面文字。
@@ -560,6 +562,7 @@ public actor DemoHost: HostChannel {
         let isAntigravity = paneID == DemoAntigravity.paneID && scenario == .antigravity
         let isCodex = paneID == "w3:p1" || paneID == "term_demo03"
         let agent = isAntigravity ? "agy" : isCodex ? "codex" : "claude"
+        let isClaude = !isAntigravity && !isCodex
         var result = HostServiceProtocol.PaneScreenStateResult(requestId: requestID, agent: agent)
         if want.contains(.livePreview) {
             result.livePreview = answers.livePreview(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
@@ -571,8 +574,21 @@ public actor DemoHost: HostChannel {
                 result.suggestion = answers.promptSuggestion(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
             }
         }
+        // 背景 agents 窗格與狀態列只有 Claude Code 有;Demo 的 Claude Code 預設就有狀態列(App Review 看得到)。
+        if want.contains(.agentsPane) {
+            result.agentsPane = isClaude ? .init(state: .none) : .init(state: .unsupported)
+        }
+        if want.contains(.statusBar) {
+            result.statusBar = !isClaude ? .init(state: .unsupported)
+                : Self.demoStatusBar
+        }
         return result
     }
+
+    private static let demoStatusBar = HostServiceProtocol.StatusBarReading(
+        state: .found,
+        lines: ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"],
+        summary: "5h 28% · 7d 12% · ctx 41%")
 
     /// `agent.controls.switch`:Demo 直接改自己記的目前值並回報結果(結構化,不經按鍵與畫面)。
     /// 只有 Claude 的 pane 能切模型與 effort;Antigravity 只能切權限模式;Codex 都不能(`unsupported`)。
@@ -586,18 +602,19 @@ public actor DemoHost: HostChannel {
                     agent: state.agent, agentVersion: state.agentVersion, model: state.model, effort: state.effort,
                     permissionMode: state.permissionMode, approvalPolicy: state.approvalPolicy,
                     permissionModeOptions: state.permissionModeOptions, effortOptions: state.effortOptions,
-                    effortOptionsSource: state.effortOptionsSource))
+                    effortOptionsSource: state.effortOptionsSource, ultracode: state.ultracode))
         }
         let before = agentControlsResult(requestID: request.requestId, paneID: request.paneId)
         let offered: [String]
         switch request.control {
         case .permissionMode: offered = before.permissionModeOptions
         case .effort: offered = before.effortOptions
-        case .model, .ultracode, .unrecognized: offered = before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value]
+        case .ultracode: offered = before.ultracode?.state == "known" ? ["on", "off"] : []
+        case .model, .unrecognized: offered = before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value]
         }
         let isCodex = before.permissionMode.state == "unsupported"
         let hasControl = request.control == .permissionMode ? !isCodex : (before.agent.map(AgentID.init(herdrName:)) == .claude)
-        guard hasControl, request.control != .unrecognized, request.control != .ultracode else { return result(.unsupported, .agentUnsupported) }
+        guard hasControl, request.control != .unrecognized else { return result(.unsupported, .agentUnsupported) }
         guard offered.contains(request.value) else { return result(.unsupported, .valueNotOffered) }
         if answers.statuses[request.paneId] == "blocked" { return result(.busy, .waitingForAnswer) }
         answers.switchControl(request.control.rawValue, to: request.value, paneID: request.paneId)
@@ -621,11 +638,13 @@ public actor DemoHost: HostChannel {
 
     private static func controls(
         _ requestID: String, agent: String, model: DemoControl, effort: DemoControl, mode: DemoControl, modeOptions: [String],
-        effortOptions: [String] = ["low", "medium", "high", "xhigh", "max"]
+        effortOptions: [String] = ["low", "medium", "high", "xhigh", "max"], ultracode: DemoControl? = nil
     ) -> HostServiceProtocol.AgentControlsResult {
+        // Ultracode 只有 Claude Code 有(Antigravity、Codex 回 unsupported)。
         .init(
             requestId: requestID, agent: agent, model: model.wire, effort: effort.wire, permissionMode: mode.wire,
-            permissionModeOptions: modeOptions, effortOptions: effortOptions, effortOptionsSource: effortOptions.isEmpty ? nil : "default")
+            permissionModeOptions: modeOptions, effortOptions: effortOptions, effortOptionsSource: effortOptions.isEmpty ? nil : "default",
+            ultracode: (ultracode ?? .unsupported).wire)
     }
 
     /// `pane.read`(各 pane 畫面上的提示)、`pane.send_keys` 與 `pane.send_text`(回答提示)。其他請求回 `nil`。
@@ -820,18 +839,10 @@ private actor DemoPaneSession: ExecSession {
         return "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
     }
 
-    private static let statusBarScreen: String = {
-        let rule = String(repeating: "─", count: 60)
-        return ["", rule, "❯", rule, "  Opus 4.7 · ledger · main", "  5h 28% · 7d 12% · ctx 41% · $1.84",
-                "  ⏵⏵ accept edits on (shift+tab to cycle)", ""].joined(separator: "\r\n")
-    }()
-
     private static func run(_ command: String) -> String {
         switch command.trimmingCharacters(in: .whitespaces) {
         case "": ""
         case "ls": "README.md  export.py  ledger.csv\r\n"
-        // 演出 Claude Code 輸入框與狀態列(#931):終端機底部的狀態列收起成摘要。
-        case "statusbar": statusBarScreen
         case let other: "zsh: command not found: \(other.split(separator: " ").first ?? "")\r\n"
         }
     }
@@ -854,8 +865,9 @@ private actor DemoPaneSession: ExecSession {
         return Data(#"{"bytes":"\#(bytes)","encoding":"ansi","full":\#(full),"height":\#(rows),"seq":\#(seq),"type":"terminal.frame","width":\#(columns)}"#.utf8) + [0x0A]
     }
 
-    static func closedLine(_ reason: String) -> Data {
-        Data(#"{"reason":"\#(reason)","type":"terminal.closed"}"#.utf8) + [0x0A]
+    /// Demo 主機自己知道為什麼結束,直接帶結構化的 `code`(真主機由主機服務分類;Demo 傳輸原樣放進 `pane.terminal.closed`)。
+    static func closedLine(_ reason: String, code: String = "detached") -> Data {
+        Data(#"{"code":"\#(code)","reason":"\#(reason)","type":"terminal.closed"}"#.utf8) + [0x0A]
     }
 }
 
