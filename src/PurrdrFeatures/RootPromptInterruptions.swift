@@ -133,6 +133,9 @@ struct RootPromptInterruptions: ViewModifier {
                 let center = navigation.interruptions
                 center.reconcile(RootPrompts.interruptions(state, actions: actions, center: center), owned: \.isRootPrompt)
             }
+            .onChange(of: hosts.connectionAdditions.interruptionTasks, initial: true) { _, tasks in
+                navigation.interruptions.reconcileAdditionTasks(tasks)
+            }
             .reportsErrorDisplay(hosts.mergeError, area: "hosts.merge")
     }
 
