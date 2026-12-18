@@ -2,6 +2,20 @@ import Foundation
 import Observation
 import PurrdrCore
 
+public struct DeviceApprovalClaims {
+    public let arrived: @MainActor (DeviceApprovalRequest) -> Void
+    public let claims: @MainActor (DeviceApprovalRequest) -> Bool
+
+    public init(
+        arrived: @escaping @MainActor (DeviceApprovalRequest) -> Void, claims: @escaping @MainActor (DeviceApprovalRequest) -> Bool
+    ) {
+        self.arrived = arrived
+        self.claims = claims
+    }
+
+    public static var none: DeviceApprovalClaims { DeviceApprovalClaims(arrived: { _ in }, claims: { _ in false }) }
+}
+
 /// 一台主機的新裝置核准(核准端)畫面 model(#904):訂閱主機服務推來的待核准裝置、決定這支裝置能不能核准、送出核准或拒絕。
 ///
 /// 驗證碼只顯示在新裝置上,不會送到這裡:核准的人要把新裝置畫面上的 6 位數輸入進來,由主機核對。
@@ -54,14 +68,16 @@ public final class DeviceApprovalsModel {
     public private(set) var isLive = false
 
     @ObservationIgnored private let host: any DeviceApprovalHosting
+    @ObservationIgnored private let claims: DeviceApprovalClaims
     @ObservationIgnored private var isRunning = false
     /// 正在送出答覆的請求(#1065):連點時第二次不再送,否則第二次會走到 `.closed` 而誤報「已結束」。
     @ObservationIgnored private var inFlight: Set<String> = []
     /// 輸入過錯誤驗證碼的請求:之後被主機作廢,就是「錯太多次」。
     @ObservationIgnored private var mismatched: Set<String> = []
 
-    public init(host: any DeviceApprovalHosting) {
+    public init(host: any DeviceApprovalHosting, claims: DeviceApprovalClaims = .none) {
         self.host = host
+        self.claims = claims
     }
 
     public var availability: Availability {

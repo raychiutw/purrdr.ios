@@ -1,0 +1,187 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+import PurrdrTestSupport
+import Synchronization
+import Testing
+
+@testable import PurrdrFeatures
+
+@MainActor
+@Suite("連線方式新增流程:認領自己的核准請求(舊主機退路)", .timeLimit(.minutes(1)))
+struct ConnectionAdditionClaimsTests {
+    let host = HostConfiguration(name: "公司桌機", hostService: HostServiceAddress("office.tail1234.ts.net")!)
+    let other = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)
+
+    final class ApprovalHost: DeviceApprovalHosting {
+        let subscriptions = Mutex<Int>(0)
+        private let continuation = Mutex<AsyncThrowingStream<DeviceApprovalUpdate, any Error>.Continuation?>(nil)
+
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: ["device_approval"]) }
+        func isReadOnlyDevice() async throws -> Bool { false }
+        func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error> {
+            let (stream, continuation) = AsyncThrowingStream<DeviceApprovalUpdate, any Error>.makeStream()
+            self.continuation.withLock { $0 = continuation }
+            subscriptions.withLock { $0 += 1 }
+            return stream
+        }
+        func answerDeviceApproval(id: String, approve: Bool, verificationCode: String?) async throws -> HostServiceProtocol.DeviceApprovalStatus {
+            approve ? .approved : .denied
+        }
+        func push(_ update: DeviceApprovalUpdate) { continuation.withLock { $0 }?.yield(update) }
+    }
+
+    final class Built {
+        var parts: [UUID: RelaySetupModelTests.Parts] = [:]
+    }
+
+    struct Watched {
+        let host: ApprovalHost
+        let model: DeviceApprovalsModel
+        let task: Task<Void, Never>
+
+        func push(_ update: DeviceApprovalUpdate) async {
+            let before = model.pending.count
+            host.push(update)
+            await RelayPairingModelTests.waitUntil { model.pending.count != before }
+        }
+    }
+
+    static func request(_ id: String, name: String = "iPhone") -> DeviceApprovalRequest {
+        DeviceApprovalRequest(id: id, deviceName: name, isReadOnly: false, requestedAt: "2099-01-01T00:00:00Z", expiresAt: "2099-01-01T00:05:00Z")
+    }
+
+    func makeAdditions(built: Built) -> ConnectionAdditions {
+        ConnectionAdditions { method, host in
+            guard method == .relay else { return nil }
+            let parts = RelaySetupModelTests.makeParts()
+            parts.pairing.keepsOpen = true
+            built.parts[host.id] = parts
+            return RelayConnectionAddition(setup: parts.setup)
+        }
+    }
+
+    func watch(_ additions: ConnectionAdditions, host: HostConfiguration, pending: [DeviceApprovalRequest] = []) async -> Watched {
+        let approvalHost = ApprovalHost()
+        let model = DeviceApprovalsModel(host: approvalHost, claims: additions.approvalClaims(forHost: host.id))
+        let task = Task { await model.observe() }
+        await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
+        approvalHost.push(.snapshot(pending))
+        await RelayPairingModelTests.waitUntil { model.isLive }
+        return Watched(host: approvalHost, model: model, task: task)
+    }
+
+    func scanQR(_ addition: ConnectionAddition) throws {
+        let setup = try #require(addition.relaySetup)
+        setup.select(accountID: RelaySetupModelTests.accountID)
+        let roomID = try #require(setup.setupCode?.roomID)
+        setup.beginScanning()
+        #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
+    }
+
+    func waitForApproval(_ addition: ConnectionAddition, built: Built) async throws {
+        try scanQR(addition)
+        let parts = try #require(built.parts[addition.hostID])
+        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
+        parts.pairing.send(.pending(verificationCode: "482913", expiresAt: "2099-01-01T00:00:00Z"))
+        await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+    }
+
+    @Test("等核准期間這台主機新到的請求不在可處理清單;別台主機的照常")
+    func heldWhileWaitingForApproval() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        let theirs = await watch(additions, host: other)
+        defer { mine.task.cancel(); theirs.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try await waitForApproval(addition, built: built)
+
+        await mine.push(.opened(Self.request("own")))
+        await theirs.push(.opened(Self.request("elsewhere")))
+
+        #expect(mine.model.pending.map(\.id) == ["own"])
+        #expect(mine.model.actionable.isEmpty)
+        #expect(theirs.model.actionable.map(\.id) == ["elsewhere"])
+    }
+
+    @Test("新增結束後,期間到達的請求不再出現;成員重建後重新訂閱也不出現")
+    func heldRequestsStayClaimedAfterTheAdditionEnds() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try await waitForApproval(addition, built: built)
+        await mine.push(.opened(Self.request("own")))
+
+        addition.cancel()
+
+        #expect(mine.model.actionable.isEmpty)
+        let rebuilt = await watch(additions, host: host, pending: [Self.request("own")])
+        defer { rebuilt.task.cancel() }
+        #expect(rebuilt.model.pending.map(\.id) == ["own"])
+        #expect(rebuilt.model.actionable.isEmpty)
+    }
+
+    @Test("新增結束後才到的請求照常出現")
+    func requestsAfterTheAdditionEndsShow() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try await waitForApproval(addition, built: built)
+        await mine.push(.opened(Self.request("own")))
+        addition.cancel()
+
+        await mine.push(.opened(Self.request("later", name: "Ray 的 iPad")))
+
+        #expect(mine.model.actionable.map(\.id) == ["later"])
+    }
+
+    @Test("連線中(配對已送出、還沒有驗證碼)到的請求也暫緩")
+    func heldWhileConnecting() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try scanQR(addition)
+        #expect(addition.phase == .connecting)
+
+        await mine.push(.opened(Self.request("own")))
+
+        #expect(mine.model.actionable.isEmpty)
+    }
+
+    @Test("還在設定中(沒送出配對)到的請求照常;開始新增前就在等的請求,新增期間仍照常")
+    func notHeldBeforeThePairingIsSent() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host, pending: [Self.request("before", name: "Ray 的 iPad")])
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        #expect(addition.phase == .settingUp)
+
+        await mine.push(.opened(Self.request("settingUp", name: "書房 Mac")))
+        try await waitForApproval(addition, built: built)
+
+        #expect(mine.model.actionable.map(\.id) == ["before", "settingUp"])
+    }
+
+    @Test("刪除主機:這台主機的認領一併清掉")
+    func removingTheHostForgetsItsClaims() async throws {
+        let built = Built()
+        let additions = makeAdditions(built: built)
+        let mine = await watch(additions, host: host)
+        defer { mine.task.cancel() }
+        let addition = try #require(additions.begin(.relay, on: host))
+        try await waitForApproval(addition, built: built)
+        await mine.push(.opened(Self.request("own")))
+
+        additions.hostRemoved(host.id)
+
+        #expect(additions.claims(Self.request("own"), onHost: host.id) == false)
+    }
+}

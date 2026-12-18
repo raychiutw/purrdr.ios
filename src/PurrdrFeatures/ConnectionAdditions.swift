@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PurrdrAgentFeatures
 import PurrdrCore
 
 public enum ConnectionAdditionPhase: Equatable, Sendable {
@@ -82,6 +83,8 @@ public final class ConnectionAdditions {
     }
 
     public func claims(_ request: DeviceApprovalRequest, onHost hostID: UUID) -> Bool { false }
+
+    public func approvalClaims(forHost hostID: UUID) -> DeviceApprovalClaims { .none }
 
     public func hostRemoved(_ id: UUID) {
         additions.removeValue(forKey: id)?.cancel()
