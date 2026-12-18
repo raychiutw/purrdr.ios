@@ -1436,9 +1436,9 @@ public final class HostsModel {
     /// 這支手機上的中繼服務(部署、清單;與會員登入無關,purrdr.host#329);組合根接上,沒接就沒有中繼引導。
     public var relayServices: RelayBindingModel?
 
-    @ObservationIgnored public private(set) lazy var connectionAdditions = ConnectionAdditions { [weak self] method, host in
+    @ObservationIgnored public private(set) lazy var connectionAdditions = ConnectionAdditions { [weak self] method, mode, host in
         guard let self, method == .relay else { return nil }
-        return screens.relayConnectionAddition(for: host)
+        return screens.relayConnectionAddition(for: host, mode: mode)
     }
 
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。

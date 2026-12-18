@@ -12,6 +12,28 @@
         }
       }
     },
+    "Changing Relay Service…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在換中繼服務…"
+          }
+        }
+      }
+    },
+    "Pairing Again…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新配對…"
+          }
+        }
+      }
+    },
     "It didn’t finish. Tap to see why." : {
       "extractionState" : "manual",
       "localizations" : {

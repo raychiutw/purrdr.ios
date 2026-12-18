@@ -19,6 +19,19 @@ public enum ConnectionAdditionPhase: Equatable, Sendable {
     }
 }
 
+public enum ConnectionAdditionMode: Equatable, Sendable {
+    case adding
+    case settingUpAgain(ConnectionID)
+    case pairingAgain(ConnectionID)
+
+    public var replacedConnection: ConnectionID? {
+        switch self {
+        case .adding: nil
+        case .settingUpAgain(let id), .pairingAgain(let id): id
+        }
+    }
+}
+
 public enum ConnectionAdditionFailure: Equatable, Sendable {
     case relay(RelayPairingProblem)
 }
@@ -34,12 +47,16 @@ package protocol ConnectionAdditionAdapter: AnyObject {
 public final class ConnectionAddition: Identifiable {
     public let hostID: UUID
     public let method: HostConfiguration.ConnectionMethod
+    public let mode: ConnectionAdditionMode
     @ObservationIgnored private let adapter: any ConnectionAdditionAdapter
     private var isCancelled = false
 
-    init(hostID: UUID, method: HostConfiguration.ConnectionMethod, adapter: any ConnectionAdditionAdapter) {
+    init(
+        hostID: UUID, method: HostConfiguration.ConnectionMethod, mode: ConnectionAdditionMode, adapter: any ConnectionAdditionAdapter
+    ) {
         self.hostID = hostID
         self.method = method
+        self.mode = mode
         self.adapter = adapter
     }
 
@@ -59,7 +76,9 @@ public final class ConnectionAddition: Identifiable {
 @MainActor
 @Observable
 public final class ConnectionAdditions {
-    package typealias MakeAdapter = @MainActor (HostConfiguration.ConnectionMethod, HostConfiguration) -> (any ConnectionAdditionAdapter)?
+    package typealias MakeAdapter = @MainActor (
+        HostConfiguration.ConnectionMethod, ConnectionAdditionMode, HostConfiguration
+    ) -> (any ConnectionAdditionAdapter)?
 
     @ObservationIgnored private let makeAdapter: MakeAdapter
     private var additions: [UUID: ConnectionAddition] = [:]
@@ -68,10 +87,12 @@ public final class ConnectionAdditions {
         self.makeAdapter = makeAdapter
     }
 
-    public func begin(_ method: HostConfiguration.ConnectionMethod, on host: HostConfiguration) -> ConnectionAddition? {
+    public func begin(
+        _ method: HostConfiguration.ConnectionMethod, on host: HostConfiguration, mode: ConnectionAdditionMode = .adding
+    ) -> ConnectionAddition? {
         if let current = inProgress(for: host.id) { return current }
-        guard let adapter = makeAdapter(method, host) else { return nil }
-        let addition = ConnectionAddition(hostID: host.id, method: method, adapter: adapter)
+        guard let adapter = makeAdapter(method, mode, host) else { return nil }
+        let addition = ConnectionAddition(hostID: host.id, method: method, mode: mode, adapter: adapter)
         additions[host.id] = addition
         return addition
     }

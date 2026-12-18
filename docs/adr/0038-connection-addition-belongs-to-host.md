@@ -19,7 +19,7 @@
 - **每種連線方式一個 adapter(`ConnectionAdditionAdapter`)**,從設定、連線、配對、等核准、存憑證到寫進這台主機管到底。#1434 接上中繼(`RelayConnectionAddition`,內部是既有的 `RelaySetupModel`／`RelayPairingModel`);HTTPS、SSH、Tailscale SSH 由後續票接上。adapter 只交出 `phase` 與 `end()`(結束並丟掉暫存的憑證,中繼是設定碼裡的主機中繼金鑰)。
 - **生命週期**:流程只有明確取消、完成或刪除主機會結束;畫面收起、被擠掉、離開頁面都不結束它(`RelaySetupView`／`RelayPairingView` 由新增流程顯示時不在 `onDisappear` 取消,sheet 的 `onDismiss` 也不取消)。**失敗結束的是這一次配對**(連線放掉),流程留在主機上讓使用者回來看原因、重試或取消;刪除主機時 `HostsModel` 在刪除前呼叫 `hostRemoved`,流程結束並丟掉暫存憑證。
 - **不變式**:新增 X 只寫 X 那一組(憑證只經 `ConnectionCredentials.install`,主機設定只加入或取代 X 那一組);不讀、不用其他組的憑證、連線或身分;不改目前使用的那一組,也不觸發切換連線方式的拆線與探測。
-- **重新配對與換中繼服務**本質是「建立這一組的憑證」,之後經同一個 module 以「取代這一組」模式執行(沿用連線識別與順序、身分改變的確認規則不變)。
+- **重新配對與換中繼服務**本質是「建立這一組的憑證」,經同一個 module 以「取代這一組」模式執行(#1440:`begin(_:on:mode:)` 的 `ConnectionAdditionMode.settingUpAgain`／`.pairingAgain` 帶被取代那一組的識別;沿用連線識別與順序、不改目前使用、身分改變的確認規則不變;取代的識別不是這台主機的同種連線就開不了)。
 
 ## 考慮過但不採用
 
