@@ -194,17 +194,6 @@ struct ConnectionAdditionsTests {
         #expect(additions.inProgress(for: host.id) == nil)
         #expect(additions.inProgress(for: other.id) === otherAddition)
     }
-
-    @Test("核准請求的認領:本票還沒有認領規則,一律不是自己的")
-    func claimsNothingYet() throws {
-        let additions = makeAdditions()
-        _ = try #require(additions.begin(.relay, on: host))
-        let request = DeviceApprovalRequest(
-            id: "approval-1", deviceName: "iPhone", isReadOnly: false, requestedAt: "2099-01-01T00:00:00Z",
-            expiresAt: "2099-01-01T00:05:00Z")
-
-        #expect(additions.claims(request, onHost: host.id) == false)
-    }
 }
 
 @MainActor
