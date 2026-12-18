@@ -327,7 +327,7 @@ struct CodeBlockView: View {
         .clipShape(ContentFrame.shape)
         .overlay(ContentFrame.shape.strokeBorder(.separator))
         #if canImport(UIKit)
-        .fullScreenCover(isPresented: $isPreviewing) { HTMLPreviewSheet(html: code) }
+        .fullScreenCover(isPresented: $isPreviewing) { HTMLPreviewSheet(html: code).interruptionTask() }
         #endif
     }
 

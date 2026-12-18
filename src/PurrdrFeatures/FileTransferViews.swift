@@ -54,7 +54,7 @@ private struct FileTransferModifier: ViewModifier {
                     get: { transfer.shareFile != nil },
                     set: { if !$0 { transfer.shareFile = nil } })
             ) {
-                if let file = transfer.shareFile { FileShareSheet(file: file) }
+                if let file = transfer.shareFile { FileShareSheet(file: file).interruptionTask() }
             }
     }
 

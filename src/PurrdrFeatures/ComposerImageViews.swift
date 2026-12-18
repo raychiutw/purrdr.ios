@@ -326,6 +326,7 @@ struct AttachButton: View {
             }
             .appSheet(detents: [.medium, .large])
             .presentationDragIndicator(.visible)
+            .interruptionTask()
         }
         .photosPicker(
             isPresented: $showsLibrary, selection: $selection, maxSelectionCount: max(1, model.remainingImageSlots),
@@ -367,6 +368,7 @@ struct AttachButton: View {
                 Task { await model.addImages([data]) }
             }
             .ignoresSafeArea()
+            .interruptionTask()
         }
         #endif
     }

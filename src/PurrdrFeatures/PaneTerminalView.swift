@@ -76,6 +76,7 @@ public struct TerminalSessionView: View {
             .sheet(item: $screen.selectTextRequest) { request in
                 if let source = model as? any TerminalTextSelecting {
                     SelectTextView(model: SelectableTextModel(source: source, localText: { request.localText }))
+                        .interruptionTask()
                 }
             }
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))

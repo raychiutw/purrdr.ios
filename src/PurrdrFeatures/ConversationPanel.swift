@@ -75,6 +75,7 @@ extension View {
         sheet(isPresented: isPresented) {
             ConversationPanelView(model: model, usageSection: usageSection, display: display)
                 .appSheet(detents: [.medium, .large])
+                .interruptionTask()
         }
     }
 }

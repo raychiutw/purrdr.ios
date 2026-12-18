@@ -12,6 +12,7 @@ extension View {
         )) { review in
             if let check {
                 SecretCheckSheet(review: review, check: check)
+                    .interruptionTask()
             }
         }
     }
