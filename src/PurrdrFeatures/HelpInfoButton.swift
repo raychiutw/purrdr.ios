@@ -22,6 +22,7 @@ struct HelpInfoButton: View {
         .accessibilityIdentifier("help.\(topic.rawValue)")
         .sheet(isPresented: $isPresented) {
             HelpSheet(topic: topic)
+                .interruptionTask()
         }
     }
 }

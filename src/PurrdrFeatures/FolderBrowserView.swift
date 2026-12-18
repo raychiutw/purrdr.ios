@@ -39,7 +39,7 @@ struct FolderBrowserView: View {
             .quickLookPreview($model.previewFile)
             .fileTransfer(model.transfer)
             .textEditingSheet(model)
-            .sheet(isPresented: $showsAllowedFolders) { AllowedFoldersView(model: model) }
+            .sheet(isPresented: $showsAllowedFolders) { AllowedFoldersView(model: model).interruptionTask() }
             .fileOperationsPresentations(model.fileOperations)
             .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
                 guard case .success(let url) = result else { return }

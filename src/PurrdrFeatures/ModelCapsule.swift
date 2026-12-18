@@ -52,6 +52,7 @@ struct ModelCapsule: View {
         .accessibilityIdentifier("composer.model")
         .sheet(isPresented: $isPresented) {
             ModelSheet(model: model)
+                .interruptionTask()
         }
     }
 }

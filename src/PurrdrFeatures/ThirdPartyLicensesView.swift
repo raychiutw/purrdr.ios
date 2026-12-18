@@ -55,6 +55,7 @@ struct ThirdPartyLicensesView: View {
                 ThirdPartyLicenseDetailView(entry: entry)
                     .toolbar { SheetCloseToolbar(identifier: "licenses.detail.done") }
             }
+            .interruptionTask()
         }
     }
 }

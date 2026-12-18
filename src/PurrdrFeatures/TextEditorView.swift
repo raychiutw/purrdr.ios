@@ -27,6 +27,7 @@ private struct TextEditingSheet: ViewModifier {
         var body: some View {
             content.sheet(item: $coordinator.editing) { editor in
                 TextEditorView(model: editor, onDownload: download, onClose: { coordinator.editing = nil })
+                    .interruptionTask()
             }
         }
 
