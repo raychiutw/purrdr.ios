@@ -189,7 +189,7 @@ struct ConnectionAdditionClaimsTests {
 
         await mine.push(.opened(Self.request("later", name: "Ray 的 iPad")))
 
-        #expect(mine.model.actionable.map(\.id) == ["later"])
+        #expect(mine.model.actionable.map(\.id) == ["own", "later"])
     }
 
     @Test("連線中(配對已送出、還沒有驗證碼)到的請求也暫緩")
