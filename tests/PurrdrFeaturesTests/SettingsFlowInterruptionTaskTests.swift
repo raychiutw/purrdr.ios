@@ -110,13 +110,13 @@ struct SettingsFlowInterruptionTaskTests {
         flow.path = [.addHost]
         flow.requestSignIn()
 
-        flow.tabSelectionChanged(false)
+        flow.settingsTabShown(false)
 
         #expect(!center.hasTask)
         #expect(flow.path == [.addHost])
         #expect(!flow.isSignInPresented)
 
-        flow.tabSelectionChanged(true)
+        flow.settingsTabShown(true)
 
         #expect(center.hasTask)
     }

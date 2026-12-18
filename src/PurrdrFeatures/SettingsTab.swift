@@ -67,10 +67,10 @@ struct SettingsTab: View {
         }
         .onAppear {
             flow.attach(interruptions)
-            flow.tabSelectionChanged(isSelected)
+            flow.settingsTabShown(isSelected)
         }
         .onChange(of: isSelected) { _, selected in
-            flow.tabSelectionChanged(selected)
+            flow.settingsTabShown(selected)
             if !selected { closeModals() }
         }
         .onChange(of: flow.upgradePromptHost) { _, id in

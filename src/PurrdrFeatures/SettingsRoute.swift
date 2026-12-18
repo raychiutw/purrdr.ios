@@ -153,7 +153,7 @@ final class SettingsFlow {
         syncInterruptionTasks()
     }
 
-    func tabSelectionChanged(_ selected: Bool) {
+    func settingsTabShown(_ selected: Bool) {
         isTabSelected = selected
         if !selected { closeModals() }
     }
