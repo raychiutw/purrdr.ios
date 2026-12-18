@@ -89,28 +89,6 @@
         }
       }
     },
-    "Relay Usage" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼用量"
-          }
-        }
-      }
-    },
-    "No usage read yet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有讀到用量"
-          }
-        }
-      }
-    },
     "Today: No data" : {
       "extractionState" : "manual",
       "localizations" : {
