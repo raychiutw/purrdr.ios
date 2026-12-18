@@ -201,8 +201,12 @@ enum DemoTranscripts {
             assistantText("d3m0-w-02", "2026-11-16T08:40:06.000Z", "I'll add a small on-disk cache keyed by location and hour."),
             call("d3m0-w-03", "2026-11-16T08:40:08.000Z", id: "toolu_demo_11", name: "Grep", input: "fetchHourly"),
             toolResult("d3m0-w-04", "2026-11-16T08:40:08.400Z", id: "toolu_demo_11", text: "Sources/Forecast/ForecastClient.swift:31"),
+            // MCP 工具:顯示名稱由主機算好(Demo 扮演主機,直接寫死),app 不拆 `mcp__<server>__<tool>`。
+            call("d3m0-w-04m", "2026-11-16T08:40:08.600Z", id: "toolu_demo_mcp", name: "mcp__weather__get_forecast", input: "Seattle",
+                 displayName: "weather get_forecast"),
+            toolResult("d3m0-w-04n", "2026-11-16T08:40:08.800Z", id: "toolu_demo_mcp", text: "Rain until 6 PM"),
             delegate("d3m0-w-04a", "2026-11-16T08:40:09.000Z", DelegationCall(
-                kind: .subagent, callID: subagentCall, title: "Check how the widget refreshes", agentType: "Explore", model: "sonnet")),
+                kind: .subagent, callID: subagentCall, title: "Check how the widget refreshes", agentType: "Explore", model: "sonnet", modelDisplay: "sonnet")),
             toolResult("d3m0-w-04b", "2026-11-16T08:41:15.000Z", id: subagentCall, text: """
             [Subagent hand-back] The text below is the final report of a subagent this session delegated to. The report follows:
               The widget's timeline asks for a new entry every 15 minutes.
@@ -211,11 +215,14 @@ enum DemoTranscripts {
             <usage>subagent_tokens: 21500
             tool_uses: 6
             duration_ms: 66000</usage>
-            """),
+            """, delegation: DelegationResult(
+                outcome: .completed, agentID: subagentID, tokens: 21500, toolUses: 6, durationMs: 66000,
+                report: "The widget's timeline asks for a new entry every 15 minutes.\nEach entry calls `ForecastClient.fetchHourly()`, so a cache keyed by hour saves three of every four calls.")),
             delegate("d3m0-w-04c", "2026-11-16T08:41:20.000Z", DelegationCall(
                 kind: .workflow, callID: "toolu_demo_14", title: "forecast-audit",
                 detail: "Check the cache, then review the widget copy", isBackground: true)),
-            toolResult("d3m0-w-04d", "2026-11-16T08:41:20.200Z", id: "toolu_demo_14", text: "Workflow launched in the background.\nRun ID: \(workflowRun)\nYou will be notified when it finishes."),
+            toolResult("d3m0-w-04d", "2026-11-16T08:41:20.200Z", id: "toolu_demo_14", text: "Workflow launched in the background.\nRun ID: \(workflowRun)\nYou will be notified when it finishes.",
+                       delegation: DelegationResult(outcome: .workflowLaunched, runID: workflowRun)),
             call("d3m0-w-05", "2026-11-16T08:40:15.000Z", id: "toolu_demo_12", name: "Write",
                  input: "/Users/demo/weather-app/Sources/Forecast/ForecastCache.swift",
                  path: "/Users/demo/weather-app/Sources/Forecast/ForecastCache.swift"),
@@ -377,20 +384,39 @@ enum DemoTranscripts {
         TranscriptMessage(id: id, role: .user, date: date, parts: [.text(text)])
     }
 
-    /// 送出的 prompt。帶上傳圖片時照 Claude Code 的記法：路徑行換成 `[Image #N]`,
-    /// 每張另有 `[Image: source: <路徑>]` 與圖片計數(行為規格 F6.6)。
+    /// 送出的 prompt。Demo 主機扮演主機:收到的 prompt 裡上傳資料夾底下的路徑行,在這裡(主機端)整理成訊息的上傳清單
+    /// (`uploads`:使用者打的字、圖片張數、依序不重複的圖片與檔案),app 只讀清單、不比對文字(spec #1401)。
     private static func userPrompt(_ id: String, _ stamp: String, _ prompt: String) -> TranscriptMessage {
         userPrompt(id, at(stamp), prompt)
     }
 
     private static func userPrompt(_ id: String, _ date: Date?, _ prompt: String) -> TranscriptMessage {
-        let (text, paths) = UploadedImages.extract(from: prompt)
-        guard !paths.isEmpty else { return user(id, date, prompt) }
-        let markers = paths.indices.map { "[Image #\($0 + 1)]" }.joined(separator: " ")
-        var parts: [TranscriptPart] = [.text(text.isEmpty ? markers : text + "\n\n" + markers)]
-        parts += paths.map { .text("[Image: source: \($0)]") }
-        parts.append(.images(paths.count))
-        return TranscriptMessage(id: id, role: .user, date: date, parts: parts)
+        var kept: [Substring] = []
+        var items: [UploadList.Item] = []
+        for line in prompt.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if isUploadPath(trimmed) {
+                let item = UploadList.Item(kind: UploadedImages.hasImageExtension(trimmed) ? .image : .file, path: trimmed)
+                if !items.contains(item) { items.append(item) }
+            } else {
+                kept.append(line)
+            }
+        }
+        guard !items.isEmpty else { return user(id, date, prompt) }
+        let text = kept.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        let imageCount = items.filter { $0.kind == .image }.count
+        var parts: [TranscriptPart] = [.text(prompt)]
+        if imageCount > 0 { parts.append(.images(imageCount)) }
+        return TranscriptMessage(
+            id: id, role: .user, date: date, parts: parts,
+            uploads: UploadList(state: .found, text: text, imageCount: imageCount, items: items))
+    }
+
+    private static func isUploadPath(_ line: String) -> Bool {
+        guard HostPathSyntax.isAbsolute(line), HostPathSyntax.isWindowsDrivePath(line) || !line.contains(" ") else { return false }
+        let components = HostPathSyntax.components(line)
+        guard components.count >= 3 else { return false }
+        return UploadedImages.isUploadFolderName(components[components.count - 2])
     }
 
     private static func assistantText(_ id: String, _ stamp: String, _ text: String) -> TranscriptMessage {
@@ -401,12 +427,12 @@ enum DemoTranscripts {
         TranscriptMessage(id: id, role: .assistant, date: date, parts: [.text(text)])
     }
 
-    private static func call(_ id: String, _ stamp: String, id callID: String, name: String, input: String, path: String? = nil) -> TranscriptMessage {
-        call(id, at(stamp), id: callID, name: name, input: input, path: path)
+    private static func call(_ id: String, _ stamp: String, id callID: String, name: String, input: String, path: String? = nil, displayName: String? = nil) -> TranscriptMessage {
+        call(id, at(stamp), id: callID, name: name, input: input, path: path, displayName: displayName)
     }
 
-    private static func call(_ id: String, _ date: Date?, id callID: String, name: String, input: String, path: String? = nil) -> TranscriptMessage {
-        TranscriptMessage(id: id, role: .assistant, date: date, parts: [.toolCall(id: callID, name: name, input: input, path: path)])
+    private static func call(_ id: String, _ date: Date?, id callID: String, name: String, input: String, path: String? = nil, displayName: String? = nil) -> TranscriptMessage {
+        TranscriptMessage(id: id, role: .assistant, date: date, parts: [.toolCall(id: callID, name: name, input: input, path: path, displayName: displayName)])
     }
 
     private static func skill(_ id: String, _ stamp: String, _ name: String) -> TranscriptMessage {
@@ -417,14 +443,16 @@ enum DemoTranscripts {
         TranscriptMessage(id: id, role: .assistant, date: at(stamp), parts: [.delegation(call)])
     }
 
-    private static func toolResult(_ id: String, _ stamp: String, id callID: String, text: String, files: [AgentFileReference] = []) -> TranscriptMessage {
-        toolResult(id, at(stamp), id: callID, text: text, files: files)
+    private static func toolResult(_ id: String, _ stamp: String, id callID: String, text: String, files: [AgentFileReference] = [],
+                                   delegation: DelegationResult? = nil) -> TranscriptMessage {
+        toolResult(id, at(stamp), id: callID, text: text, files: files, delegation: delegation)
     }
 
-    private static func toolResult(_ id: String, _ date: Date?, id callID: String, text: String, files: [AgentFileReference] = []) -> TranscriptMessage {
+    private static func toolResult(_ id: String, _ date: Date?, id callID: String, text: String, files: [AgentFileReference] = [],
+                                   delegation: DelegationResult? = nil) -> TranscriptMessage {
         TranscriptMessage(
             id: id, role: .user, date: date,
-            parts: [.toolResult(callID: callID, text: text, isError: false)] + files.map(TranscriptPart.agentFile))
+            parts: [.toolResult(callID: callID, text: text, isError: false, delegation: delegation)] + files.map(TranscriptPart.agentFile))
     }
 
     /// Write 新建檔案的結果:檔案卡片帶寫入的內容與大小。

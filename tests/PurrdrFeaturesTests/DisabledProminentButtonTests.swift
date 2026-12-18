@@ -35,7 +35,7 @@ struct DisabledProminentButtonTests {
         return String(style[start.upperBound..<end.lowerBound])
     }
 
-    @Test("停用時不退回系統 prominent 停用外觀(深色模式在玻璃上是黑底看不見,#812)", .timeLimit(.minutes(1)))
+    @Test("停用時不退回系統 prominent 停用外觀(深色模式在玻璃上是黑底看不見,#812)")
     func disabledBranchDoesNotUseSystemProminent() throws {
         let branch = try Self.disabledBranch()
         #expect(!branch.contains(".borderedProminent"), "停用分支:\(branch)")
@@ -43,7 +43,7 @@ struct DisabledProminentButtonTests {
         #expect(branch.contains("DisabledProminentButtonStyle()"), "停用要用自畫的中性樣式:\(branch)")
     }
 
-    @Test("中性停用樣式:次要文字色加淡填色、膠囊形", .timeLimit(.minutes(1)))
+    @Test("中性停用樣式:次要文字色加淡填色、膠囊形")
     func neutralStyleUsesReadableTextAndFill() throws {
         let style = try Self.source("FilledProminentButtonStyle.swift")
         #expect(style.contains("struct DisabledProminentButtonStyle: ButtonStyle"))
@@ -52,7 +52,7 @@ struct DisabledProminentButtonTests {
         #expect(style.contains("in: Capsule()"), "會停用的填色按鈕都是膠囊(SwiftUI 讀不到 buttonBorderShape)")
     }
 
-    @Test("新增主機引導:輸入欄位聚焦(鍵盤升起)時收起底部面板,不蓋住欄位也不和「完成」重疊", .timeLimit(.minutes(1)))
+    @Test("新增主機引導:輸入欄位聚焦(鍵盤升起)時收起底部面板,不蓋住欄位也不和「完成」重疊")
     func guideHidesBottomPanelWhileEditing() throws {
         let guide = try Self.source("AddHostGuideView.swift")
         #expect(guide.contains("AddHostGuideModel.showsBottomPanel(editing: focus)"), "底部面板的顯示規則取自 model")

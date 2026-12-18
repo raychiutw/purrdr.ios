@@ -32,7 +32,7 @@ extension HTTPSHostConnection: SlashDiscovering {
     /// `paneID` 只在主機服務有 `slash_list_context` 時才帶。
     public func slashList(paneID: String? = nil) async throws -> HostServiceProtocol.SlashListResult {
         try await requireHostService(.slashList)
-        let contextPaneID = try await hostFeatures().contains("slash_list_context") ? paneID : nil
+        let contextPaneID = await hostAdvertises(.slashListContext) == true ? paneID : nil
         let reply = try await withDeadline(HostCommandDeadline.standard) {
             try await self.sendKeepingErrors { .slashList(.init(requestId: $0, paneId: contextPaneID)) }
         }

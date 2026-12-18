@@ -12,8 +12,10 @@ public struct Agent: Sendable, Equatable, Identifiable {
     public var name: String?
     /// 終端機標題(已去掉狀態符號,`terminal_title_stripped`)。
     public var terminalTitle: String?
-    /// session 自己的標題(snapshot 的 `title`)。哪個欄位才是真正的標題依 agent 種類而定(行為規格 F2.4)。
-    public var sessionTitle: String?
+    /// `title` 是不是沒有使用者取的名字(主機判斷,`title_is_default`;舊版主機沒帶是 `nil`,app 不比對標題字串)。
+    public var titleIsDefault: Bool?
+    /// 使用者取的 session 標題(主機的 `session_title`,`titleIsDefault` 為 false 才有)。
+    public var userTitle: String?
     /// pane 上有選單在等按鍵，但 herdr 回報的狀態仍是 `idle`(行為規格 §3.5)。herdr 0.9.5 不會送這個欄位。
     public var inputPending: Bool
     /// 所在 Workspace 的名稱。
@@ -32,7 +34,7 @@ public struct Agent: Sendable, Equatable, Identifiable {
 
     public init(
         paneID: String, workspaceID: String, kind: String, status: AgentStatus,
-        name: String? = nil, terminalTitle: String? = nil, sessionTitle: String? = nil, inputPending: Bool = false,
+        name: String? = nil, terminalTitle: String? = nil, titleIsDefault: Bool? = nil, userTitle: String? = nil, inputPending: Bool = false,
         workspaceLabel: String? = nil, cwd: String? = nil, session: AgentSessionReference? = nil, tabID: String? = nil
     ) {
         self.paneID = paneID
@@ -41,7 +43,8 @@ public struct Agent: Sendable, Equatable, Identifiable {
         self.status = status
         self.name = name
         self.terminalTitle = terminalTitle
-        self.sessionTitle = sessionTitle
+        self.titleIsDefault = titleIsDefault
+        self.userTitle = userTitle
         self.inputPending = inputPending
         self.workspaceLabel = workspaceLabel
         self.cwd = cwd

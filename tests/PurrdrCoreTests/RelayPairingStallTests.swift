@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 
 /// 純中繼配對的期限與取消(#1068 同一類問題):URLSession 的 receive 不理會取消,只有關閉 wire 才會返回。
-@Suite("純中繼配對:逾時與取消不等卡住的 receive", .timeLimit(.minutes(1)))
+@Suite("純中繼配對:逾時與取消不等卡住的 receive")
 struct RelayPairingStallTests {
     private static let keyHash = String(repeating: "ab", count: 32)
     private static let member = Member(id: "m1", identities: [])

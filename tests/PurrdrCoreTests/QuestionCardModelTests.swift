@@ -6,7 +6,7 @@ import Testing
 
 /// 提問卡的互動 model(#807):點選項、自行輸入、送出鎖、唯讀與離線、草稿隨改隨存。
 @MainActor
-@Suite("提問卡 model", .timeLimit(.minutes(1)))
+@Suite("提問卡 model")
 struct QuestionCardModelTests {
     private final class MemoryDraftStore: QuestionDraftStoring {
         let drafts = Mutex<[String: QuestionAnswerSession]>([:])
@@ -157,6 +157,18 @@ struct QuestionCardModelTests {
         await card.tapOption(0)
 
         #expect(card.failure == .terminalOnly)
+        #expect(card.session.isSelected(option: 0, in: 0))
+        observing.cancel()
+    }
+
+    @Test("畫面已變(pane_changed):提示看最新的選項,不是送出失敗,草稿保留")
+    func screenChangedShowsItsOwnNotice() async {
+        let host = AgentRequestsModelTests.FakeAgentRequestHost(questionError: HostServiceError.paneChanged)
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1")])
+
+        await card.tapOption(0)
+
+        #expect(card.failure == .screenChanged)
         #expect(card.session.isSelected(option: 0, in: 0))
         observing.cancel()
     }

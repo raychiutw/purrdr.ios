@@ -30,10 +30,6 @@ public actor GatedChannel: HostChannel {
 
     /// 等到有開通道卡在閘門上。
     public func waitUntilWaiting(timeout: Duration = asyncWaitLimit) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while waiting.isEmpty, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return !waiting.isEmpty
+        await pollUntil(limit: timeout) { !waiting.isEmpty }
     }
 }

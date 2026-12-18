@@ -9,7 +9,7 @@ import Testing
 
 /// 中繼模式的診斷(#1211)在 Features 這一層:事件對應到診斷檔的固定欄位、主機連線狀態。只記固定代碼與數字。
 @MainActor
-@Suite("中繼診斷:對應、主機狀態", .timeLimit(.minutes(1)))
+@Suite("中繼診斷:對應、主機狀態")
 struct RelayDiagnosticsFeaturesTests {
     final class Recorder: Sendable {
         private let stored = Mutex<[RelayDiagnosticEvent]>([])

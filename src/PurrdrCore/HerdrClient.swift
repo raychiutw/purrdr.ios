@@ -60,6 +60,19 @@ public struct HerdrClient: Sendable {
     ///
     /// `seq` 必須單調遞增且以時鐘起算:herdr 忽略不大於上次的 seq(即使過了 TTL),從 0 起算會在每次重開後隱形(R-H22)。
     /// 模型未知時省略該 token(空 token 在側欄是空欄)。純裝飾，呼叫端可忽略失敗。
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls {
+        try await connection.agentControls(paneID: paneID)
+    }
+
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        try await connection.paneScreenState(paneID: paneID, want: want)
+    }
+
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        try await connection.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting)
+    }
+
+
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
         try await connection.reportPresence(paneID: paneID, model: model, seq: seq)
     }
@@ -186,6 +199,11 @@ public struct HerdrClient: Sendable {
     /// 主機認不認得送出識別碼(見 `HostConnection.supportsIdempotentSend()`)。
     public func supportsIdempotentSend() async -> Bool {
         await connection.supportsIdempotentSend()
+    }
+
+    /// 主機有沒有宣告某項能力(見 `HostConnection.hostAdvertises(_:)`)。
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        await connection.hostAdvertises(feature)
     }
 
     /// 我方期限 = herdr 的等待 + 20 秒(沒有等待是 20 秒)。

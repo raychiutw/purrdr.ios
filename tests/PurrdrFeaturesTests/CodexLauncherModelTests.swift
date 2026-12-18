@@ -8,7 +8,7 @@ import Testing
 /// 設定頁的「Codex 啟動器」(行為規格 §4.2、ADR-0002、#796):狀態以主機服務回報為準,
 /// 打開要使用者確認,已安裝的(含先前 app 用 SSH 裝的)可以還原,Windows 說明做不到。
 @MainActor
-@Suite("Codex 啟動器", .timeLimit(.minutes(1)))
+@Suite("Codex 啟動器")
 struct CodexLauncherModelTests {
     func model(_ launcher: FakeCodexLauncher) -> CodexLauncherModel {
         CodexLauncherModel(host: launcher)

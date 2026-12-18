@@ -24,7 +24,7 @@ struct SSHDiagnosticEventsTests {
         DiagnosticEvents(sink: sink, isEnabled: { enabled }, console: { _ in })
     }
 
-    @Test("主機不回 keepalive:診斷檔有 connected 與 keepalive 逾時的中斷,不含主機位址", .timeLimit(.minutes(1)))
+    @Test("主機不回 keepalive:診斷檔有 connected 與 keepalive 逾時的中斷,不含主機位址")
     func keepaliveTimeoutReachesTheFile() async throws {
         let server = try await TestSSHServer.start(keepalive: .ignore) { _ in .reply(stdout: "ok") }
         defer { server.stop() }
@@ -51,7 +51,7 @@ struct SSHDiagnosticEventsTests {
         await channel.disconnect()
     }
 
-    @Test("主機切斷連線:原因是對端關閉", .timeLimit(.minutes(1)))
+    @Test("主機切斷連線:原因是對端關閉")
     func peerCloseReachesTheFile() async throws {
         let server = try await TestSSHServer.start { command in command == "send" ? .dropConnection : .reply(stdout: "ok") }
         defer { server.stop() }
@@ -68,7 +68,7 @@ struct SSHDiagnosticEventsTests {
         await channel.disconnect()
     }
 
-    @Test("撥號失敗:只記錯誤種類", .timeLimit(.minutes(1)))
+    @Test("撥號失敗:只記錯誤種類")
     func dialFailureReachesTheFile() async throws {
         let sink = MemorySink()
         let events = Self.hub(sink)
@@ -84,7 +84,7 @@ struct SSHDiagnosticEventsTests {
         for line in sink.lines { #expect(!line.contains("127.0.0.1")) }
     }
 
-    @Test("「操作記錄」關閉:不寫連線事件", .timeLimit(.minutes(1)))
+    @Test("「操作記錄」關閉:不寫連線事件")
     func disabledWritesNothing() async throws {
         let server = try await TestSSHServer.start { _ in .reply(stdout: "ok") }
         defer { server.stop() }

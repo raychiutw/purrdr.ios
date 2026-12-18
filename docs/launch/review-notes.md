@@ -52,7 +52,7 @@ Contact: lean.lean@gmail.com
 | weather-app 的 subagent 卡與核准卡(Allow Once／Deny) | `DemoAgentRequests`;`DailySmokeUITests.testListAndChat`、`DemoAgentRequestsTests` |
 | `show preview` 的表格、上色、數學式、Mermaid、HTML | `DemoTranscripts.previewReply`;`DemoRichContentTests`。畫面呈現 2026-12-05 走查過(沒有常駐 UI 測試) |
 | `ask one`／`ask many`／`ask race` | `DemoAgentRequests.openScenario`;`DemoAgentRequestsTests` |
-| `!git status`、`/`、`/model`、`/effort`;`trust` 後再送一則才出現提示 | `DemoAnswers`、`DemoTranscripts.reply`;`DemoAnswerTests`、`DemoSlashPanelTests` |
+| `!git status`、`/`;`trust` 後再送一則才出現提示;`/model`、`/effort` 開模型控制項 sheet | `DemoAnswers`、`DemoTranscripts.reply`;`DemoAnswerTests`、`ConversationModelCommandTests` |
 | notes 即時預覽,按停止後變閒置 | `DemoAnswers`(`w3:p1`) |
 | 聊天右上終端機按鈕;主機頁 Login Shell;Files tab | `PaneTerminalButton`、`HostOverviewView`;`DailySmokeUITests` |
 | 所有主機用量(範例) | `SettingsTab`(`hosts.allUsage`)、`CrossHostUsageModel.demoSamples` |

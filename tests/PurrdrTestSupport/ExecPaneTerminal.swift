@@ -112,7 +112,9 @@ enum ExecTerminalStream {
             continuation.yield(.disconnected)
         } else {
             let message = String(decoding: stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            continuation.yield(.failed(exitCode: exitCode, message: message))
+            continuation.yield(.failed(
+                TerminalFailureReason(code: HostSideTerminalClose.code(failedStderr: message), hostAdvertisesCodes: true),
+                exitCode: exitCode, message: message))
         }
         continuation.finish()
     }
@@ -130,7 +132,7 @@ enum ExecTerminalStream {
                       let base64 = wire.bytes, let bytes = Data(base64Encoded: base64) else { return nil }
                 self = .frame(TerminalFrame(seq: seq, columns: width, rows: height, full: wire.full ?? false, bytes: bytes))
             case "terminal.closed":
-                self = .closed(TerminalCloseReason(herdr: wire.reason))
+                self = .closed(TerminalCloseReason(code: HostSideTerminalClose.code(closedReason: wire.reason)))
             default:
                 return nil
             }

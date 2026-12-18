@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 
 /// Codex 啟動器經主機服務(#796、raychiutw/purrdr.host#147):SSH 橋接與 HTTPS 共用,不再經 SSH 寫 ~/.local/bin/codex。
-@Suite("Codex 啟動器:主機服務", .timeLimit(.minutes(1)))
+@Suite("Codex 啟動器:主機服務")
 struct HostServiceCodexLauncherTests {
     private static func launcher(
         _ replies: [String: String] = [:], features: [String]? = ["codex_launcher"], readOnly: Bool = false

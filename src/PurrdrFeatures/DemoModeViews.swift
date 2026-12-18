@@ -85,6 +85,13 @@ struct DemoExitAccessory: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        // 系統底部附屬列的高度固定:字級再放大,文字會超出玻璃(實測 XXXL 單行被截成「Demo Mode ·…」並溢出上下緣),
+        // 所以內容字級封頂在 xxLarge(仍比內文大一階),並補 Large Content Viewer;VoiceOver 與點擊範圍不受影響。
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        // 字級封頂的補償:AX 字級長按可用 Large Content Viewer 放大看(膠囊本身沒有圖示,用結束的符號)。
+        .accessibilityShowsLargeContentViewer {
+            Label("End Demo Mode", systemImage: "xmark.circle")
+        }
         .accessibilityLabel("End Demo Mode")
         .accessibilityHint("You’re looking at sample data. Asks before ending.")
         .accessibilityIdentifier("demo.exit")

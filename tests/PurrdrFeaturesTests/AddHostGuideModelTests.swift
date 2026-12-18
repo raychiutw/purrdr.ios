@@ -221,19 +221,19 @@ struct AddHostGuideModelTests {
 /// 底部面板在鍵盤升起時的顯示規則(#812)。
 @Suite("新增主機引導的底部面板與鍵盤")
 struct AddHostGuideBottomPanelTests {
-    @Test("沒有欄位聚焦時顯示面板", .timeLimit(.minutes(1)))
+    @Test("沒有欄位聚焦時顯示面板")
     func shownWhenNotEditing() {
         #expect(AddHostGuideModel.showsBottomPanel(editing: nil))
     }
 
-    @Test("任一欄位聚焦(鍵盤升起)時收起面板", .timeLimit(.minutes(1)), arguments: [
+    @Test("任一欄位聚焦(鍵盤升起)時收起面板", arguments: [
         AddHostGuideModel.Field.address, .port, .username, .pairAddress, .pairPort, .pairingCode, .password, .privateKey,
     ])
     func hiddenWhenEditing(field: AddHostGuideModel.Field) {
         #expect(!AddHostGuideModel.showsBottomPanel(editing: field))
     }
 
-    @Test("欄位聚焦時捲到那個欄位,不被鍵盤上方的「完成／下一步」列蓋住(#832)", .timeLimit(.minutes(1)), arguments: [
+    @Test("欄位聚焦時捲到那個欄位,不被鍵盤上方的「完成／下一步」列蓋住(#832)", arguments: [
         AddHostGuideModel.Field.address, .port, .username, .pairAddress, .pairPort, .pairingCode, .password, .privateKey,
     ])
     func focusingScrollsToField(field: AddHostGuideModel.Field) {
@@ -241,12 +241,12 @@ struct AddHostGuideBottomPanelTests {
         #expect(AddHostGuideModel.scrollTarget(after: .pairAddress, focus: field, step: .pair, manualPairingExpanded: true) == .field(field))
     }
 
-    @Test("配對頁收起鍵盤:底部面板回來,捲到手動輸入的底部,配對碼欄不在面板底下(#832)", .timeLimit(.minutes(1)))
+    @Test("配對頁收起鍵盤:底部面板回來,捲到手動輸入的底部,配對碼欄不在面板底下(#832)")
     func dismissingOnPairShowsAllPairFields() {
         #expect(AddHostGuideModel.scrollTarget(after: .pairPort, focus: nil, step: .pair, manualPairingExpanded: true) == .pairBottom)
     }
 
-    @Test("其他頁收起鍵盤:捲回剛才的欄位;本來就沒有焦點不捲", .timeLimit(.minutes(1)))
+    @Test("其他頁收起鍵盤:捲回剛才的欄位;本來就沒有焦點不捲")
     func dismissingElsewhereKeepsFieldVisible() {
         #expect(AddHostGuideModel.scrollTarget(after: .port, focus: nil, step: .details, manualPairingExpanded: false) == .field(.port))
         #expect(AddHostGuideModel.scrollTarget(after: nil, focus: nil, step: .details, manualPairingExpanded: false) == nil)

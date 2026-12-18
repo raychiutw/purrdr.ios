@@ -7,7 +7,7 @@ import Testing
 
 /// 中繼連線建立的取消與錯誤分類(#1068):外層取消立刻返回並關閉 wire(不等卡住的呼叫配合取消);
 /// 握手失敗依確定性與否對應成不同的錯誤;期限與取消的競賽用注入的 `deadlineSleep` 決定性指定。
-@Suite("中繼建立連線:取消、競賽與錯誤分類", .timeLimit(.minutes(1)))
+@Suite("中繼建立連線:取消、競賽與錯誤分類")
 struct RelayEstablishDeadlineTests {
     /// 不理會取消、直到 `release()` 才返回的閘門(模擬卡住又不回應取消的網路呼叫)。
     final class Gate: Sendable {

@@ -24,7 +24,7 @@ struct AgentRequestCardFrame<Content: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .floatingGlass(in: RoundedRectangle(cornerRadius: NeedsYouCard.cornerRadius))
+        .floatingGlass(in: RoundedRectangle(cornerRadius: RequestCardMetrics.cornerRadius))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
@@ -52,11 +52,11 @@ struct AgentRequestActionRow: View {
             .foregroundStyle(Color.primary)
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
-            .frame(maxWidth: .infinity, minHeight: NeedsYouCard.optionHeight, alignment: .leading)
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+            .frame(maxWidth: .infinity, minHeight: RequestCardMetrics.optionHeight, alignment: .leading)
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
             .contentShape(.rect)
         }
-        .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+        .buttonStyle(.pressableRow(cornerRadius: RequestCardMetrics.optionCornerRadius))
         .disabled(isDisabled)
         .accessibilityValue(isSending ? Text("Sending") : Text(verbatim: ""))
         .accessibilityIdentifier(identifier)
@@ -89,6 +89,9 @@ struct PermissionApprovalCard: View {
     @State private var isWritingReason = false
     @State private var reason = ""
     @State private var reasonNotice: String?
+    /// 能輸入文字的選項:展開中的那一項與輸入的文字。
+    @State private var writingOption: Int?
+    @State private var optionNote = ""
     /// 送出失敗(連線問題等)的提示;下一次送出前清掉。
     @State private var failureNotice: String?
 
@@ -112,7 +115,7 @@ struct PermissionApprovalCard: View {
 
     @ViewBuilder
     private func details(_ permission: HostServiceProtocol.PermissionContent) -> some View {
-        let preview = ApprovalText.preview(toolName: permission.toolName, toolInputJSON: permission.toolInputJson)
+        let preview = ApprovalText.preview(of: permission)
         if !preview.isEmpty {
             ScrollView(.horizontal) {
                 Text(verbatim: preview)
@@ -125,7 +128,7 @@ struct PermissionApprovalCard: View {
             .accessibilityIdentifier("approval.input")
         }
         // Codex 的 shell 指令帶工作資料夾:讓人知道指令會在哪裡跑。
-        if let folder = ApprovalText.workingFolder(permission.toolInputJson) {
+        if let folder = ApprovalText.workingFolder(of: permission) {
             Text("In \(folder)")
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
@@ -144,11 +147,11 @@ struct PermissionApprovalCard: View {
             // 唯讀的說明只在頂部橫幅(同一資訊只出現一處);沒有答的動作。
             EmptyView()
         case .canAnswer:
-            VStack(spacing: NeedsYouCard.optionSpacing) {
+            VStack(spacing: RequestCardMetrics.optionSpacing) {
                 if isTerminalOnly {
                     AgentRequestNote(text: String(localized: "Answer this in the terminal."), identifier: "approval.terminalOnly")
                     if let conversation {
-                        TerminalAnswerIntegrationOffer(model: conversation, requiresQuestionShape: false)
+                        TerminalAnswerIntegrationOffer(model: conversation)
                         ClaudeHookOffer(conversation: conversation)
                     }
                 }
@@ -170,8 +173,8 @@ struct PermissionApprovalCard: View {
                 if let failureNotice {
                     AgentRequestNote(text: failureNotice, identifier: "approval.failure")
                 }
-                ForEach(permission.options, id: \.index) { option in
-                    row(ApprovalText.optionTitle(option), choice: .option(option.index), identifier: "approval.option.\(option.index)")
+                ForEach(permission.extraOptions(source: card.request.source), id: \.index) { item in
+                    option(item)
                 }
             }
         }
@@ -180,37 +183,34 @@ struct PermissionApprovalCard: View {
     /// 拒絕並說明:點開出現說明欄,寫完送出;Agent 看到說明後會照著調整。
     @ViewBuilder
     private var denyWithReason: some View {
-        if isWritingReason {
-            VStack(alignment: .leading, spacing: 8) {
-                TextField("Tell the agent what to do instead", text: $reason, axis: .vertical)
-                    .lineLimit(2...5)
-                    .inputFieldTint()
-                    .padding(10)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
-                    .accessibilityIdentifier("approval.reason.field")
-                if let reasonNotice {
-                    AgentRequestNote(text: reasonNotice, identifier: "approval.reason.notice")
-                }
-                AgentRequestActionRow(
-                    title: String(localized: "Deny with Note"), isSending: sendingChoice != nil,
-                    isDisabled: sendingChoice != nil || reason.isEmpty,
-                    identifier: "approval.reason.send"
-                ) {
-                    sendReason()
-                }
-            }
-        } else {
-            AgentRequestActionRow(
-                title: String(localized: "Deny with Note…"), isSending: false, isDisabled: sendingChoice != nil,
-                identifier: "approval.denyWithReason"
-            ) {
-                isWritingReason = true
-            }
+        NoteEntry(
+            isWriting: $isWritingReason, text: $reason, notice: reasonNotice, isBusy: sendingChoice != nil, isSending: sendingChoice != nil,
+            startTitle: String(localized: "Deny with Note…"), sendTitle: String(localized: "Deny with Note"),
+            identifiers: .init(start: "approval.denyWithReason", field: "approval.reason.field", send: "approval.reason.send")
+        ) {
+            submit(.denyWithReason(reason))
         }
     }
 
-    private func sendReason() {
-        submit(.denyWithReason(reason))
+    /// 畫面來源、選了之後還能輸入文字的選項(`accepts_text`):點了展開文字欄,送出時帶文字。
+    /// 主機不收文字(沒有 `deny_reason`)時只當一般選項,點了直接選。
+    @ViewBuilder
+    private func option(_ option: HostServiceProtocol.PermissionOption) -> some View {
+        let title = ApprovalText.optionTitle(option)
+        let identifier = "approval.option.\(option.index)"
+        if option.acceptsText == true, model.supportsDenyReason {
+            NoteEntry(
+                isWriting: Binding(get: { writingOption == option.index }, set: { writingOption = $0 ? option.index : nil }),
+                text: $optionNote, notice: writingOption == option.index ? reasonNotice : nil, isBusy: sendingChoice != nil,
+                isSending: sendingChoice == .optionWithText(option.index, optionNote),
+                startTitle: title + "…", sendTitle: title,
+                identifiers: .init(start: identifier, field: identifier + ".field", send: identifier + ".send")
+            ) {
+                submit(.optionWithText(option.index, optionNote))
+            }
+        } else {
+            row(title, choice: .option(option.index), identifier: identifier)
+        }
     }
 
     private func row(_ title: String, choice: PermissionChoice, identifier: String) -> some View {
@@ -233,9 +233,11 @@ struct PermissionApprovalCard: View {
                 reasonNotice = String(localized: "This note looks like it has a password or key. Remove it, or tap Deny.")
             case .reasonTooLong:
                 reasonNotice = String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
+            case .screenChanged:
+                failureNotice = String(localized: "The screen changed. Look at the latest options.")
             case .failed:
                 failureNotice = String(localized: "Couldn’t send your answer. Try again.")
-            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly:
+            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly, .timedOut:
                 break
             }
         }
@@ -251,7 +253,7 @@ package enum ApprovalResolutionText {
         case .answered, .answeredOnTerminal: nil
         case .deniedReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent.")
         case .answeredElsewhere: String(localized: "Already answered on the host.")
-        case .timedOut: String(localized: "Timed out. Answer on the screen below instead.")
+        case .timedOut: String(localized: "Timed out. Check the terminal to see what happened.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         case .unconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")
         }
@@ -353,5 +355,47 @@ struct OtherAgentsWaitingSheet: View {
         }
         .appSheet(detents: [.medium, .large])
         .accessibilityIdentifier("conversation.otherAgentsWaiting.sheet")
+    }
+}
+
+
+/// 「點開寫一段文字再送出」的共用元件:拒絕並說明與能輸入文字的選項(`accepts_text`)都用它。
+private struct NoteEntry: View {
+    struct Identifiers {
+        var start: String
+        var field: String
+        var send: String
+    }
+
+    @Binding var isWriting: Bool
+    @Binding var text: String
+    let notice: String?
+    let isBusy: Bool
+    let isSending: Bool
+    let startTitle: String
+    let sendTitle: String
+    let identifiers: Identifiers
+    let send: () -> Void
+
+    var body: some View {
+        if isWriting {
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Tell the agent what to do instead", text: $text, axis: .vertical)
+                    .lineLimit(2...5)
+                    .inputFieldTint()
+                    .padding(10)
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+                    .accessibilityIdentifier(identifiers.field)
+                if let notice {
+                    AgentRequestNote(text: notice, identifier: "approval.reason.notice")
+                }
+                AgentRequestActionRow(
+                    title: sendTitle, isSending: isSending, isDisabled: isBusy || text.isEmpty, identifier: identifiers.send, action: send)
+            }
+        } else {
+            AgentRequestActionRow(title: startTitle, isSending: false, isDisabled: isBusy, identifier: identifiers.start) {
+                isWriting = true
+            }
+        }
     }
 }

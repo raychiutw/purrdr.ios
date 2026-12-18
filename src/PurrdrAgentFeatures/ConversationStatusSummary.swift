@@ -21,7 +21,7 @@ public struct ConversationStatusSummary: Equatable {
         /// context 百分比與待辦。
         public var progress: AgentProgress
         /// 背景子 Agent 窗格;沒有時是 `nil`。
-        public var backgroundAgents: AgentsPane?
+        public var backgroundAgents: ReportedAgentsPane?
         /// 這個對話有「做完再送」開關(開關在 sheet 裡，不在輸入列)。
         public var hasSendWhenDone: Bool
         /// 點標題一律打得開(context、待辦、背景子 Agent、開關都在裡面;沒有內容時 sheet 顯示空狀態)。
@@ -50,7 +50,7 @@ public struct ConversationStatusSummary: Equatable {
     public init(
         header: ConversationHeader, banner: ConversationModel.Banner?, isOffline: Bool, isReadOnly: Bool,
         hostServiceUpdateMessage: String?, workingSince: Date?, stopPhase: StopPhase?,
-        isWritingLive: Bool, progress: AgentProgress, agentsPane: AgentsPane?, hasSendWhenDone: Bool = false
+        isWritingLive: Bool, progress: AgentProgress, agentsPane: ReportedAgentsPane?, hasSendWhenDone: Bool = false
     ) {
         self.header = header
         sheet = Sheet(progress: progress, backgroundAgents: agentsPane, hasSendWhenDone: hasSendWhenDone)
@@ -104,7 +104,7 @@ extension ConversationModel {
     public var statusSummary: ConversationStatusSummary {
         ConversationStatusSummary(
             header: header, banner: banner, isOffline: isOffline, isReadOnly: isReadOnly,
-            hostServiceUpdateMessage: transcriptUpdateRequiredMessage ?? screenUpdateRequiredMessage, workingSince: workingSince,
+            hostServiceUpdateMessage: transcriptUpdateRequiredMessage, workingSince: workingSince,
             stopPhase: stopPhase, isWritingLive: livePreview != nil, progress: progress, agentsPane: agentsPane,
             hasSendWhenDone: sendWhenDone != nil)
     }

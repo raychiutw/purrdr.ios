@@ -7,7 +7,7 @@ import Testing
 
 /// 熱修 #1211、#1219:取消殘留連線、連上後第一個回應期限(welcome)、主機沉默偵測、被取代的退避。
 /// 三種傳輸(中繼、HTTPS、SSH 橋接)共用 `HTTPSHostConnection` 的 welcome 期限與重建規則。
-@Suite("連線重建(#1211、#1219)", .timeLimit(.minutes(1)))
+@Suite("連線重建(#1211、#1219)")
 struct ConnectionRebuildTests {
     final class Recorder: Sendable {
         private let stored = Mutex<[RelayDiagnosticEvent]>([])

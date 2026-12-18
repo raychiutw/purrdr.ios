@@ -127,11 +127,11 @@ final class AccessibilityAuditUITests: XCTestCase {
             text.typeEnglish("model")
             app.element("slash.row.model").tap()
             app.element("composer.send").tap()
-            let panel = app.element("panel.bar")
-            XCTAssertTrue(panel.waitUntilExists(timeout: 10))
-            // 收起鍵盤後對話還在捲回最新一列：等版面停下再稽核(#251:AX5 量到捲動中的舊位置，截圖是另一塊)。
-            XCTAssertTrue(app.waitForSettledLayout([panel, app.buttons["panel.cancel"]], timeout: 5), "版面沒有停下")
-            try audit(app, "/model 面板", contentSize: size)
+            // `/model` 開出控制項 sheet(#1413),不再有面板。
+            let current = app.element("model.picker")
+            XCTAssertTrue(current.waitUntilExists(timeout: 10))
+            XCTAssertTrue(app.waitForSettledLayout([current], timeout: 5), "版面沒有停下")
+            try audit(app, "/model 控制項", contentSize: size)
             app.terminate()
         }
     }

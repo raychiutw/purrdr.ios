@@ -31,9 +31,9 @@ package enum DelegationText {
         count == 1 ? String(localized: "1 tool call") : String(localized: "\(count) tool calls")
     }
 
-    /// 「subagent_type · 模型」;完整的 Claude 模型 id 顯示成「Sonnet 5.5」這類名稱。
+    /// 「subagent_type · 模型」;模型顯示名稱由主機排好(`modelDisplay`),沒有就顯示原值。
     package static func subtitle(of card: SubagentCard) -> String? {
-        let model = card.model.map { $0.hasPrefix("claude-") ? TranscriptMetadata.displayName(ofModel: $0) : $0 }
+        let model = card.modelDisplay.flatMap { $0.isEmpty ? nil : $0 } ?? card.model
         let parts = [card.agentType, model].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -68,7 +68,7 @@ package enum DelegationText {
 
     /// 收合摘要(F10):工作中「N agents working · 最長經過時間」;全部完成且沒有藏在折疊下的列才說「N agents done」;
     /// 其他「N done · M failed」;有隱藏列加「K more in the terminal」。
-    package static func summary(of pane: AgentsPane, secondsSinceRead: Double) -> String {
+    package static func summary(of pane: ReportedAgentsPane, secondsSinceRead: Double) -> String {
         let running = pane.rows.filter { $0.state == .running }
         let failed = pane.rows.count { $0.state == .failed }
         let done = pane.rows.count { $0.state == .completed }
@@ -96,7 +96,7 @@ package enum DelegationText {
     }
 
     /// 列的經過時間：執行中的列 = 畫面值 + 讀取後經過的秒數;完成列停止。
-    package static func elapsed(of row: AgentsPane.Row, secondsSinceRead: Double) -> String {
+    package static func elapsed(of row: ReportedAgentsPane.Row, secondsSinceRead: Double) -> String {
         duration(Double(row.elapsedSeconds) + (row.state == .running ? secondsSinceRead : 0))
     }
 }

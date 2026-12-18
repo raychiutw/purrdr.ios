@@ -38,9 +38,7 @@ struct ConversationProgressTests {
     func appendedTodoWriteUpdatesProgress() async throws {
         let setup = try ConversationModelTests.setup()
         await setup.host.bridge.expect(ConversationModelTests.bridge, reply: ConversationModelTests.snapshot())
-        await setup.host.bridge.expect(ConversationModelTests.bridge, reply: ConversationModelTests.noSuggestionScreen)
         await setup.host.bridge.expect(ConversationModelTests.bridge, reply: ConversationModelTests.snapshot())
-        await setup.host.bridge.expect(ConversationModelTests.bridge, reply: ConversationModelTests.noSuggestionScreen)
         await setup.model.poll()
 
         try setup.shell.append(Data(Self.todoLine.utf8), to: ConversationModelTests.transcriptPath)

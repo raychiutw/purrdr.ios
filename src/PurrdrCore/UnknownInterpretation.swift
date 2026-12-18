@@ -1,0 +1,85 @@
+import Foundation
+
+/// 主機解讀 Agent 輸出後,app 看不懂(`unknown`)的判讀類別。
+/// **app 端唯一的入口**(spec #1401):之後各判讀(提問、核准、狀態…)的 unknown 都在 `kinds(in:)` 加一條,
+/// 診斷只記類別與 Agent 種類,不記內容。
+public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
+    /// 提問(AskUserQuestion)的結果,`outcome` 是 `unknown`。
+    case questionResult = "question_result"
+    /// 沒有 hook 時主機判讀不出「需要你」的畫面(畫面來源的提問帶 `terminal_only`)。
+    case screenRequest = "screen_request"
+    /// 委派工具(Agent／Task／Workflow、SendMessage)的結果,`outcome` 是 `unknown`。
+    case delegationResult = "delegation_result"
+    /// Agent 控制(模型、effort、權限模式)主機讀不出來(`agent.controls` 的 state 是 `unknown`)。
+    case agentControls = "agent_controls"
+    /// Pane 終端機結束原因主機認不得(`pane.terminal.closed` 的 `code` 是 `unknown`)。
+    case paneTerminalClose = "pane_terminal_close"
+    /// 使用者訊息的上傳清單,`state` 是 `unknown`(看起來有上傳卻抽不出路徑)。
+    case uploadList = "upload_list"
+    /// 核准預覽,`state` 是 `unknown`(主機看不懂工具輸入,預覽是備援)。
+    case approvalPreview = "approval_preview"
+    /// 即時預覽:畫面有內容但主機看不懂(`pane.screen_state` 的 live_preview 是 `unknown`)。
+    case livePreview = "live_preview"
+    /// 建議提示詞:畫面有內容但主機看不懂(`pane.screen_state` 的 suggestion 是 `unknown`)。
+    case suggestion = "suggestion"
+    /// 背景 agents 窗格:畫面有內容但主機看不懂(`pane.screen_state` 的 agents_pane 是 `unknown`)。
+    case agentsPane = "agents_pane"
+    /// 狀態列:畫面有內容但主機看不懂(`pane.screen_state` 的 status_bar 是 `unknown`)。
+    case statusBar = "status_bar"
+}
+
+public enum UnknownInterpretation {
+    /// 這批訊息裡含有哪些「判讀為 unknown」的類別。
+    public static func kinds(in messages: [TranscriptMessage]) -> Set<InterpretationKind> {
+        var found: Set<InterpretationKind> = []
+        for message in messages {
+            if message.uploads?.state == .unknown { found.insert(.uploadList) }
+            for part in message.parts {
+                guard case .toolResult(_, _, _, _, let question, let delegation) = part else { continue }
+                if question?.outcome == .unknown { found.insert(.questionResult) }
+                if delegation?.outcome == .unknown { found.insert(.delegationResult) }
+            }
+        }
+        return found
+    }
+
+    /// 核准請求的預覽主機看不懂(`preview.state` 是 `unknown`,顯示的是備援)。
+    public static func kinds(in permission: HostServiceProtocol.PermissionContent) -> Set<InterpretationKind> {
+        permission.preview.map { $0.state == .unknown || $0.state == .unrecognized } == true ? [.approvalPreview] : []
+    }
+
+    /// 這批 Agent 請求裡含有哪些「判讀為 unknown」的類別。
+    /// 主機讀不懂畫面時,以 `terminal_only` 的提問送來(畫面來源);hook 來源的 `terminal_only`(選項太多等)不是判讀失敗。
+    public static func kinds(in requests: [HostServiceProtocol.AgentRequest]) -> Set<InterpretationKind> {
+        var found: Set<InterpretationKind> = []
+        for request in requests where request.source == .screen && request.question?.terminalOnly == true {
+            found.insert(.screenRequest)
+        }
+        return found
+    }
+
+    /// 主機回報的 Agent 控制裡有沒有 `unknown`(任何一項讀不出來就算這一類;只記類別,不記是哪個值)。
+    public static func kinds(in controls: ReportedAgentControls) -> Set<InterpretationKind> {
+        controls.unknownControls.isEmpty ? [] : [.agentControls]
+    }
+
+    /// 主機回報的畫面判讀裡有沒有 `unknown`(只記是哪一類,不記內容)。
+    public static func kinds(in state: ReportedScreenState) -> Set<InterpretationKind> {
+        var found: Set<InterpretationKind> = []
+        if state.livePreview == .unknown { found.insert(.livePreview) }
+        if state.suggestion == .unknown { found.insert(.suggestion) }
+        if state.agentsPane == .unknown { found.insert(.agentsPane) }
+        if state.statusBar == .unknown { found.insert(.statusBar) }
+        return found
+    }
+
+    /// Pane 終端機結束的原因是 unknown 時。
+    public static func kinds(closing reason: TerminalCloseReason) -> Set<InterpretationKind> {
+        reason == .unknown ? [.paneTerminalClose] : []
+    }
+
+    /// Pane 終端機沒跑起來的原因是 unknown 時。
+    public static func kinds(failure reason: TerminalFailureReason) -> Set<InterpretationKind> {
+        reason == .unknown ? [.paneTerminalClose] : []
+    }
+}

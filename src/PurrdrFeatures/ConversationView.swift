@@ -274,7 +274,7 @@ public struct ConversationView: View {
                 .accessibilityIdentifier("conversation.sendWhenDone.notice")
         case .prompt:
             // 「需要你」的提示放在最後一則(提問)下方，內容層(F8、HIG 20.7)。
-            BlockedPromptView(model: model)
+            NeedsYouRow(model: model)
         case .working:
             // 即時預覽在列表最底下(工作中狀態在輸入卡片上方的膠囊);agent 停止工作就消失(F5.11)。
             ConversationWorkingRow(model: model)
@@ -978,8 +978,8 @@ struct ToolStepView: View {
                     .keepsIconColor()
             }
         case .call(let call):
-            if let lines = QuestionTranscriptLines.lines(for: call) {
-                QuestionResultLinesView(lines: lines)
+            if let question = call.questionResult, question.outcome != .unknown {
+                QuestionResultLinesView(result: question)
             } else if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -1052,7 +1052,8 @@ extension View {
     fileprivate func conversationCardContexts(_ model: ConversationModel) -> some View {
         environment(\.delegationContext, DelegationContext(
             workflowModel: { [model] in model.workflowModel(for: $0) },
-            canOpen: { [model] in model.canOpen($0) }
+            canOpen: { [model] in model.canOpen($0) },
+            hostLacksDelegationInfo: { [model] in model.hostLacksDelegationInfo }
         ))
         .environment(\.toolOutputContext, ToolOutputContext(
             canRead: { [model] in model.canReadFullOutput() },

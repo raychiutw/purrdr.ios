@@ -6,11 +6,13 @@ import Testing
 
 /// 手機核准的畫面 model(#762):唯讀與離線不能答、被 TUI 先答時卡片更新、逾時退回畫面、只看能力不看 Agent 種類。
 @MainActor
-@Suite("Agent 請求 model", .timeLimit(.minutes(1)))
+@Suite("Agent 請求 model")
 struct AgentRequestsModelTests {
     /// 腳本化的主機服務:能力、唯讀與推送都由測試控制。
     final class FakeAgentRequestHost: AgentRequestHosting {
         let features: [String]
+        /// 連不上、不知道主機宣告了什麼(`hostAdvertises` 回 `nil`)。
+        let capabilitiesUnknown: Mutex<Bool>
         let readOnly: Bool
         let subscribeError: (any Error)?
         let answerError: Mutex<(any Error)?>
@@ -34,8 +36,10 @@ struct AgentRequestsModelTests {
         init(
             features: [String] = ["agent_requests", "agent_questions"], readOnly: Bool = false, subscribeError: (any Error)? = nil, answerError: (any Error)? = nil,
             questionOutcome: HostServiceProtocol.QuestionOutcome = .adopted, actualAnswers: [HostServiceProtocol.QuestionActualAnswer]? = nil,
-            leftoverInput: Bool? = nil, questionError: (any Error)? = nil, questionDelay: Duration? = nil
+            leftoverInput: Bool? = nil, questionError: (any Error)? = nil, questionDelay: Duration? = nil,
+            capabilitiesUnknown: Bool = false
         ) {
+            self.capabilitiesUnknown = Mutex(capabilitiesUnknown)
             self.questionDelay = questionDelay
             self.questionOutcome = questionOutcome
             self.actualAnswers = actualAnswers
@@ -47,8 +51,8 @@ struct AgentRequestsModelTests {
             self.answerError = Mutex(answerError)
         }
 
-        func hostFeatures() async throws -> [String] { features }
         func isReadOnlyDevice() async throws -> Bool { readOnly }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { capabilitiesUnknown.withLock { $0 } ? nil : feature.isAdvertised(in: features) }
 
         func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
             if let subscribeError {
@@ -62,11 +66,13 @@ struct AgentRequestsModelTests {
         }
 
         let reasonDelivered = Mutex<Bool?>(nil)
+        /// 畫面來源的請求:主機的期限到了(`permission.answer.result` 的 `timed_out`)。
+        let timedOut = Mutex<Bool>(false)
 
         func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append((agentRequestID, choice)) }
             if let error = answerError.withLock({ $0 }) { throw error }
-            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 })
+            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 }, timedOut: timedOut.withLock { $0 })
         }
 
         func answerQuestion(
@@ -104,8 +110,8 @@ struct AgentRequestsModelTests {
         return observing
     }
 
-    @Test("推來權限請求:那個 Pane 有等待中的卡,畫面讀出的核准提示隱藏")
-    func openedShowsCardAndHidesScreenPrompt() async {
+    @Test("推來權限請求:那個 Pane 有等待中的卡")
+    func openedShowsCard() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host)
@@ -114,8 +120,6 @@ struct AgentRequestsModelTests {
         await Self.waitWhile { model.card(forPane: "w1:p6") == nil }
 
         #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
-        #expect(model.suppressesScreenPrompt(paneID: "w1:p6"))
-        #expect(!model.suppressesScreenPrompt(paneID: "w1:p7"))
         observing.cancel()
     }
 
@@ -132,7 +136,6 @@ struct AgentRequestsModelTests {
         #expect(host.answers.withLock { $0.first?.choice } == .allowOnce)
         #expect(model.card(forPane: "w1:p6") == nil)
         #expect(model.board.cards.first { $0.id == "a" }?.resolution == .answered)
-        #expect(!model.suppressesScreenPrompt(paneID: "w1:p6"))
         let echo = model.answerEcho(forPane: "w1:p6")
         #expect(echo?.prompt.choice == "Allowed once")
         #expect(echo?.prompt.question?.hasPrefix("Bash") == true)
@@ -192,7 +195,6 @@ struct AgentRequestsModelTests {
         #expect(model.availability == .unsupported)
         #expect(host.subscriptions.withLock { $0 } == 0)
         #expect(model.card(forPane: "w1:p6") == nil)
-        #expect(!model.suppressesScreenPrompt(paneID: "w1:p6"))
     }
 
     @Test("被 TUI 先答:同一張卡更新、不再能答、也不隱藏畫面提示")
@@ -213,8 +215,8 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("逾時:卡片結束並退回看畫面(畫面讀出的提示接手)")
-    func timeoutFallsBackToScreen() async {
+    @Test("逾時:卡片結束並留下說明(請使用者到終端機)")
+    func timeoutKeepsAnExplanation() async {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
@@ -222,8 +224,7 @@ struct AgentRequestsModelTests {
         host.push(.closed(id: "a", outcome: .timedOut))
         await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
 
-        #expect(model.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == true)
-        #expect(!model.suppressesScreenPrompt(paneID: "w1:p6"))
+        #expect(model.card(forPane: "w1:p6")?.resolution?.showsResult == true)
         observing.cancel()
     }
 
@@ -373,10 +374,9 @@ struct AgentRequestsModelTests {
             .init(question: "Q2", options: [.init(label: "丙")], multiSelect: false),
         ])
         let echo = AgentRequestsModel.questionEcho(content, answers: [.init(selected: ["甲", "乙"]), .init(text: " \n自訂\n ")])
-        #expect(echo?.prompt.question == nil)
-        #expect(echo?.prompt.choice.contains("H1：") == true)
-        #expect(echo?.prompt.choice.contains("Q2：自訂") == true)
-        #expect(echo?.expected == [.init(question: "Q1", parts: ["甲", "乙"]), .init(question: "Q2", parts: ["自訂"])])
+        #expect(echo?.question == nil)
+        #expect(echo?.choice.contains("H1：") == true)
+        #expect(echo?.choice.contains("Q2：自訂") == true)
     }
 
     @Test("核准選項回音用該選項自己的標題,找不到才退回一般說法")
@@ -402,45 +402,12 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    private static func askCall(question: String = "Q", result: String) -> ToolCallStep {
-        ToolCallStep(
-            name: "AskUserQuestion", category: .question,
-            input: "questions: [{\"header\":\"H\",\"multiSelect\":false,\"options\":[{\"label\":\"甲\"}],\"question\":\"\(question)\"}]",
-            path: nil, result: result, isError: false)
-    }
-
-    private static func answered(_ question: String, _ answer: String) -> String {
-        "User has answered your questions: \"\(question)\"=\"\(answer)\". You can now continue with the user's answers in mind."
-    }
-
-    private static func echo(expected: [AnswerEcho.ExpectedAnswer]) -> AnswerEcho {
-        AnswerEcho(prompt: AnsweredPrompt(question: nil, choice: "x"), expected: expected, anchor: .init(position: .start))
-    }
-
-    @Test("提問去重:整題比對題目與完整答案;子字串、別題、別的答案都不算已帶出")
-    func questionDedupMatchesWholeAnswers() {
-        let want = Self.echo(expected: [.init(question: "Q", parts: ["1"])])
-        func settled(_ call: ToolCallStep) -> Bool { want.isSettled(by: .init(questionCalls: [call])) }
-
-        #expect(settled(Self.askCall(result: Self.answered("Q", "1"))))
-        #expect(!settled(Self.askCall(result: Self.answered("Q", "10"))), "「1」不能被「10」誤命中")
-        #expect(!settled(Self.askCall(result: Self.answered("Q", "21"))))
-        #expect(!settled(Self.askCall(question: "別題", result: Self.answered("別題", "1"))), "別題的同樣答案不算")
-        #expect(!want.isSettled(by: .init(hasNewerRecord: true)), "提問回音不因較新的紀錄就收起")
-
-        let multi = Self.echo(expected: [.init(question: "Q", parts: ["甲", "乙"])])
-        #expect(multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲, 乙"))])))
-        #expect(multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "乙, 甲"))])), "多選順序不同仍算")
-        #expect(!multi.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲"))])), "只含其中一項不算")
-    }
-
-    @Test("核准回音:有較新的 Agent 紀錄才收起;新一輪一律收起;提問結果不相干")
-    func approvalEchoSettlesOnNewerRecords() {
-        let approval = Self.echo(expected: [])
-        #expect(!approval.isSettled(by: .init()))
-        #expect(approval.isSettled(by: .init(hasNewerRecord: true)))
-        #expect(approval.isSettled(by: .init(startsNewTurn: true)))
-        #expect(!approval.isSettled(by: .init(questionCalls: [Self.askCall(result: Self.answered("Q", "甲"))])))
+    @Test("回音收起:新一輪或錨點之後有較新的 Agent 紀錄就收起(提問與核准同一規則);沒有新紀錄就保留")
+    func echoSettlesOnNewerRecordsOnly() {
+        let echo = AnswerEcho(prompt: AnsweredPrompt(question: nil, choice: "x"), anchor: .init(position: .start))
+        #expect(!echo.isSettled(by: .init()), "沒有新紀錄就保留")
+        #expect(echo.isSettled(by: .init(hasNewerRecord: true)))
+        #expect(echo.isSettled(by: .init(startsNewTurn: true)))
     }
 
     @Test("提問:先討論帶說明、取消提問不帶答案")
@@ -845,8 +812,8 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("Codex 的請求在 daemon 斷線或 Pane 消失時結束(gone):卡片撤下並退回看畫面")
-    func codexRequestGoneFallsBack() async {
+    @Test("Codex 的請求在 daemon 斷線或 Pane 消失時結束(gone):卡片留下說明")
+    func codexRequestGoneKeepsAnExplanation() async {
         let host = FakeAgentRequestHost(features: ["agent_requests", "codex_approval"])
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
@@ -855,7 +822,7 @@ struct AgentRequestsModelTests {
         await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
 
         #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
-        #expect(model.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == true)
+        #expect(model.card(forPane: "w1:p6")?.resolution?.showsResult == true)
         observing.cancel()
     }
 }

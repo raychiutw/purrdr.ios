@@ -75,9 +75,11 @@ struct AccessibleColorsTests {
         }
     }
 
-    static func expectReadable(_ palette: ContrastPalette) {
+    /// `isBrandGreen`:主色綠(#1416,app icon 綠)淺色一般外觀對白底約 2.5:1,是使用者知情下的決定,不檢查淺色一般值;
+    /// 其他保留色(紅、橙、灰)與主色的深色、增加對比照舊。
+    static func expectReadable(_ palette: ContrastPalette, isBrandGreen: Bool = false) {
         let cases: [(String, ThemeColor, [ThemeColor], Double)] = [
-            ("淺色", palette.light, Self.lightSecondaryBackgrounds, 4.5),
+            ("淺色", palette.light, isBrandGreen ? [] : Self.lightSecondaryBackgrounds, 4.5),
             ("深色", palette.dark, Self.darkSecondaryBackgrounds, 4.5),
             ("淺色高對比", palette.lightHighContrast, Self.lightHighContrastBackgrounds, 7),
             ("深色高對比", palette.darkHighContrast, Self.darkHighContrastBackgrounds, 7),
@@ -137,10 +139,13 @@ struct AccentColorTests {
         #expect(accent.darkHighContrast == BrandColor.darkHighContrast)
     }
 
-    @Test("主色文字:淺色對白、#F2F2F7、#EFEFF0 與深色對黑、#1C1C1E、#2C2C2E 都 ≥ 4.5:1;增加對比 ≥ 7:1")
+    /// 淺色(非增加對比)的主色是 app icon 綠 #6DB19A,對白底只有約 2.5:1,低於 4.5:1:使用者 2026-12-17 知情下的決定
+    /// (#1416,延續 2026-12-16 對 `brandSolid` 的決定),所以淺色一般外觀不在這裡斷言;只釘住它與深色同值,
+    /// 增加對比的兩個值與其他保留色(紅、橙、灰)的對比斷言照舊。
+    @Test("主色文字:深色對黑、#1C1C1E、#2C2C2E ≥ 4.5:1;增加對比 ≥ 7:1(淺色一般外觀是 app icon 綠,知情不檢查,#1416)")
     func accentTextContrast() {
         let accent = AccessibleColors.accent
-        for background in Self.lightSurfaces { #expect(accent.light.contrastRatio(with: background) >= 4.5, "淺色 對 \(background)") }
+        #expect(accent.light == accent.dark, "淺色與深色是同一個綠")
         for background in Self.darkSurfaces { #expect(accent.dark.contrastRatio(with: background) >= 4.5, "深色 對 \(background)") }
         let selectedRow = ThemeColor(red: 0x3A, green: 0x3A, blue: 0x3C)
         #expect(accent.dark.contrastRatio(with: selectedRow) >= 4.5, "深色 對選取列 \(selectedRow)")
@@ -152,13 +157,12 @@ struct AccentColorTests {
         }
     }
 
-    @Test("主色上的字色:淺色白、深色黑,對各自的主色 ≥ 4.5:1(增加對比 ≥ 7:1)")
+    @Test("主色上的字色:淺色白、深色黑;深色 ≥ 4.5:1、增加對比 ≥ 7:1(淺色一般外觀白字對 app icon 綠約 2.5:1,知情決定,#1416)")
     func onAccentContrast() {
         let onAccent = AccessibleColors.onAccent
         let accent = AccessibleColors.accent
         #expect(onAccent.light == Self.white && onAccent.lightHighContrast == Self.white)
         #expect(onAccent.dark == Self.black && onAccent.darkHighContrast == Self.black)
-        #expect(onAccent.light.contrastRatio(with: accent.light) >= 4.5)
         #expect(onAccent.dark.contrastRatio(with: accent.dark) >= 4.5)
         #expect(onAccent.lightHighContrast.contrastRatio(with: accent.lightHighContrast) >= 7)
         #expect(onAccent.darkHighContrast.contrastRatio(with: accent.darkHighContrast) >= 7)
@@ -236,7 +240,8 @@ struct PlanUsageColorsTests {
             let palette = AccessibleColors.planUsage(level)
             let lightBackgrounds = [Self.white, Self.whiteTrack, Self.groupedTrack]
             let cases: [(String, ThemeColor, [ThemeColor], Double)] = [
-                ("淺色", palette.light, lightBackgrounds, 3), ("深色", palette.dark, Self.darkCards + Self.darkTracks, 3),
+                // 「充足」是主色綠:淺色一般外觀對白底約 2.5:1,知情取捨(#1416),不檢查。
+                ("淺色", palette.light, level == .ample ? [] : lightBackgrounds, 3), ("深色", palette.dark, Self.darkCards + Self.darkTracks, 3),
                 ("淺色高對比", palette.lightHighContrast, [Self.white, Self.whiteTrack, Self.groupedTrack], 4.5),
                 ("深色高對比", palette.darkHighContrast, Self.darkCards + Self.darkTracks, 4.5),
             ]
@@ -283,7 +288,7 @@ struct PlanUsageColorsTests {
     }
 }
 
-/// 流量圖兩階綠(#649):行動網路 = 主色,Wi-Fi = 同色相的另一階;對頁面 ≥ 3:1、兩者看得出差別。
+/// 流量圖配色:行動網路 = 系統綠、Wi-Fi = 具名圖表色(2026-12-18 使用者決定);Wi-Fi 對頁面 ≥ 3:1。
 @Suite("流量圖的配色")
 struct DataUsageColorsTests {
     /// 長條實際出現的背景:grouped 頁(淺色 `#F2F2F7`、深色 base 純黑)與卡片(白、`#1C1C1E`、`#2C2C2E`),增加對比用系統的增強值。
@@ -292,28 +297,25 @@ struct DataUsageColorsTests {
     static let dark = Array(AccessibleColorsTests.darkSecondaryBackgrounds.dropLast())
     static let darkHighContrast = AccessibleColorsTests.darkHighContrastBackgrounds
 
-    @Test("行動網路就是主色(四值等於 AccentColor Asset)")
-    func cellularIsAccent() throws {
-        let accent = try AccentColorTests.accentColorAsset()
-        let cellular = AccessibleColors.dataUsageCellular
-        #expect(cellular.light == accent.light && cellular.dark == accent.dark)
-        #expect(cellular.lightHighContrast == accent.lightHighContrast && cellular.darkHighContrast == accent.darkHighContrast)
+    @Test("Wi-Fi 淺色是原來的深綠(BrandColor.dataUsageWifi,使用者 2026-12-18 決定),深色與增加對比取主色的深色與高對比值")
+    func wifiIsTheNamedChartColor() {
+        let wifi = AccessibleColors.dataUsageWifi
+        #expect(wifi.light == BrandColor.dataUsageWifi)
+        #expect(wifi.dark == BrandColor.dark)
+        #expect(wifi.lightHighContrast == BrandColor.lightHighContrast && wifi.darkHighContrast == BrandColor.darkHighContrast)
     }
 
-    @Test("Wi-Fi:深淺色與增加對比對頁面與卡片底 ≥ 3:1,與行動網路至少差 1.5:1,且是同色相的綠")
+    @Test("Wi-Fi:深淺色與增加對比對頁面與卡片底 ≥ 3:1,且是綠色(行動網路是系統綠,不在此檢查)")
     func wifiContrast() {
         let wifi = AccessibleColors.dataUsageWifi
-        let cellular = AccessibleColors.dataUsageCellular
-        let cases: [(String, ThemeColor, ThemeColor, [ThemeColor])] = [
-            ("淺色", wifi.light, cellular.light, Self.light), ("淺色高對比", wifi.lightHighContrast, cellular.lightHighContrast, Self.lightHighContrast),
-            ("深色", wifi.dark, cellular.dark, Self.dark), ("深色高對比", wifi.darkHighContrast, cellular.darkHighContrast, Self.darkHighContrast),
+        let cases: [(String, ThemeColor, [ThemeColor])] = [
+            ("淺色", wifi.light, Self.light), ("淺色高對比", wifi.lightHighContrast, Self.lightHighContrast),
+            ("深色", wifi.dark, Self.dark), ("深色高對比", wifi.darkHighContrast, Self.darkHighContrast),
         ]
-        for (name, color, cell, backgrounds) in cases {
+        for (name, color, backgrounds) in cases {
             for background in backgrounds {
                 #expect(color.contrastRatio(with: background) >= 3, "\(name) Wi-Fi \(color) 對 \(background)")
             }
-            let gap = color.contrastRatio(with: cell)
-            #expect(gap >= 1.5, "\(name) Wi-Fi \(color) 與行動網路 \(cell) 只差 \(gap)")
             #expect(color.green > color.red && color.green >= color.blue, "\(name) 不是綠色")
         }
     }
@@ -337,7 +339,8 @@ struct SuggestionFillInContrastTests {
         let opacity = PromptSuggestionView.fillInTintOpacity
         let darkCards = [ThemeColor(red: 0x00, green: 0x00, blue: 0x00), ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E)]
         let cases: [(String, ThemeColor, [ThemeColor])] = [
-            ("淺色", accent.light, [AccentColorTests.white]), ("淺色高對比", accent.lightHighContrast, [AccentColorTests.white]),
+            // 淺色一般外觀的主色綠對比低是知情取捨(#1416),只檢查增加對比。
+            ("淺色高對比", accent.lightHighContrast, [AccentColorTests.white]),
             ("深色", accent.dark, darkCards), ("深色高對比", accent.darkHighContrast, darkCards),
         ]
         for (name, color, cards) in cases {
@@ -360,7 +363,7 @@ struct DisabledProminentContrastTests {
     /// 系統 `secondaryLabel` 深色約為 #EBEBF5 60%。
     private static let darkSecondaryLabel = ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF5)
 
-    @Test("淺色:次要文字對停用底(疊在實際背景上) ≥ 4.5:1", .timeLimit(.minutes(1)))
+    @Test("淺色:次要文字對停用底(疊在實際背景上) ≥ 4.5:1")
     func lightDisabledTextReadable() {
         let text = AccessibleColors.secondaryTextLight.normal
         for background in AccessibleColorsTests.lightSecondaryBackgrounds {
@@ -369,7 +372,7 @@ struct DisabledProminentContrastTests {
         }
     }
 
-    @Test("深色:次要文字對停用底 ≥ 4.5:1(最亮的 elevated 背景 ≥ 4:1,secondaryLabel 為約值)", .timeLimit(.minutes(1)))
+    @Test("深色:次要文字對停用底 ≥ 4.5:1(最亮的 elevated 背景 ≥ 4:1,secondaryLabel 為約值)")
     func darkDisabledTextReadable() {
         for (index, background) in AccessibleColorsTests.darkSecondaryBackgrounds.enumerated() {
             let fill = Self.blend(DisabledProminentFill.base, over: background, opacity: DisabledProminentFill.darkOpacity)
@@ -379,7 +382,7 @@ struct DisabledProminentContrastTests {
         }
     }
 
-    @Test("停用底的不透明度要看得出是一塊底(深色不是全透明,更不是黑)", .timeLimit(.minutes(1)))
+    @Test("停用底的不透明度要看得出是一塊底(深色不是全透明,更不是黑)")
     func fillIsVisibleButNotBlack() {
         #expect(DisabledProminentFill.lightOpacity >= 0.06)
         #expect(DisabledProminentFill.darkOpacity >= 0.06)

@@ -73,6 +73,8 @@ public enum DiagnosticEvent: Sendable, Equatable {
     /// `host` 只用來換成匿名序號(位址雜湊;Console 標 private),不寫進診斷檔。
     /// 三種傳輸共用層的事件也走這裡,`fields["transport"]` 是傳輸代碼:1 = HTTPS、2 = SSH(經主機服務橋接)、3 = 中繼(`RelayTransportKind`)。
     case relay(host: String?, code: String, stage: String?, reason: String?, wire: Int?, value: Int?, fields: [String: Int])
+    /// 主機的判讀 app 看不懂(`unknown`):`kind` 是判讀類別代碼,`agent` 是 Agent 種類;不含內容。
+    case interpretationUnknown(kind: String, agent: String)
 
     /// Console 的 category(Console.app 以 subsystem `com.raychiu.purrdr` 篩選)。
     public var consoleCategory: String {
@@ -86,6 +88,7 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .liveActivity: "liveactivity"
         case .terminalReplay: "terminal"
         case .relay: "relay"
+        case .interpretationUnknown: "interpretation"
         }
     }
 
@@ -93,7 +96,7 @@ public enum DiagnosticEvent: Sendable, Equatable {
         switch self {
         case .connected(let host, _, _), .dialFailed(let host, _, _, _, _), .dropped(let host, _, _, _, _, _): host
         case .relay(let host, _, _, _, _, _, _): host
-        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest, .liveActivity, .terminalReplay: nil
+        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest, .liveActivity, .terminalReplay, .interpretationUnknown: nil
         }
     }
 
@@ -111,6 +114,7 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .pushTest(let reason, let value, _): value.map { "test notification failed: \(reason) (\($0))" } ?? "test notification failed: \(reason)"
         case .liveActivity(let code, let reason): "live activity \(code.rawValue)" + (reason.map { ": \($0)" } ?? "")
         case .terminalReplay(let code): "terminal \(code)"
+        case .interpretationUnknown(let kind, let agent): "unknown interpretation \(kind) agent=\(agent)"
         case .relay(_, let code, let stage, let reason, let wire, let value, let fields):
             ["relay \(code)"]
                 .appending(stage.map { "stage=\($0)" }).appending(reason.map { "reason=\($0)" })
@@ -123,7 +127,7 @@ public enum DiagnosticEvent: Sendable, Equatable {
     /// 動態內容(Console 以 private 記錄)。
     public var consoleDetail: String? {
         switch self {
-        case .connected, .foregroundDecision, .answer, .conversationRead, .liveActivity, .terminalReplay, .relay: nil
+        case .connected, .foregroundDecision, .answer, .conversationRead, .liveActivity, .terminalReplay, .relay, .interpretationUnknown: nil
         case .dialFailed(_, _, _, let detail, _): detail
         case .dropped(_, _, _, _, let detail, _): detail
         case .networkChanged(_, let detail): detail
@@ -274,6 +278,8 @@ public final class DiagnosticEvents: Sendable {
             return DiagnosticEventRecord(at: at, category: category, code: code.rawValue, reason: reason)
         case .terminalReplay(let code):
             return DiagnosticEventRecord(at: at, category: category, code: code)
+        case .interpretationUnknown(let kind, let agent):
+            return DiagnosticEventRecord(at: at, category: category, code: "interpretation_unknown", reason: "\(kind):\(agent)")
         case .relay(_, let code, let stage, let reason, let wire, let value, let fields):
             return DiagnosticEventRecord(
                 at: at, category: category, code: code, reason: reason, host: host, dial: wire, value: value, stage: stage, fields: fields)

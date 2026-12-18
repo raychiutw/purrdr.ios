@@ -11,7 +11,7 @@ Purrdr 對不同 Agent(Claude Code、Codex、Antigravity、Grok…)的差異，�
 ## 決策
 
 - **Agent 種類**以 herdr 的正式名稱為準，別名表照 herdr 的清單;herdr 字串只在一個地方轉成 `AgentID`,認不得的是「其他種類」。核心以外不得直接比對 Agent 字串(守門測試擋)。
-- 每種 Agent 一份 **Agent 設定檔**(可攜核心的純值):顯示、對話紀錄、輸入、畫面、session 五組，每組可以沒有;沒有就是那項能力不提供。每組記錄驗證過的 Agent 版本。
+- 每種 Agent 一份 **Agent 設定檔**(可攜核心的純值):顯示、對話紀錄、輸入、畫面、session 五組，每組可以沒有;沒有就是那項能力不提供。(驗證過的 Agent 版本範圍原本記在每組,ADR-0037／#1413 起改由主機持有,app 不再記。)
 - 要連主機的能力(方案用量、slash 探索、啟動器)不放進設定檔，由 Features 的對照表依 Agent 種類接上。
 - 設定檔輸出的型別語意對齊 Agent Client Protocol(ACP):權限選項(允許一次／永遠允許／拒絕一次／永遠拒絕)、session 設定選項(mode／model／effort)、可用指令、計畫項目。不引入 ACP 依賴。
 - 會送按鍵給 Agent 的方言(回答選項、面板、切換權限模式)沒有用真實 Agent 驗證過就不開放;只讀取的照常開放。

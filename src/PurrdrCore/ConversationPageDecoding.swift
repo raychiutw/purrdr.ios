@@ -56,10 +56,4 @@ public enum ConversationPageDecoding {
         if let host = page.progress { return AgentProgress(host: host) }
         return page.reset ? AgentProgress() : previous
     }
-
-    /// 頁面告知的權限模式:曾出現的依序,再加上目前的(給 Shift+Tab 輪替的觀察)。
-    public static func observedPermissionModes(in page: HostServiceProtocol.ConversationPage) -> [String] {
-        guard let progress = page.progress else { return [] }
-        return (progress.observedPermissionModes ?? []) + [progress.permissionMode].compactMap { $0 }
-    }
 }

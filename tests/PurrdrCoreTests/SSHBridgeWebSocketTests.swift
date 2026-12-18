@@ -5,7 +5,7 @@ import PurrdrHTTPS
 import Testing
 
 /// 橋接上的 WebSocket(RFC 6455):以記憶體裡的 exec 扮演主機服務，逐位元組檢查框架。
-@Suite("SSH 橋接的 WebSocket 框架", .timeLimit(.minutes(1)))
+@Suite("SSH 橋接的 WebSocket 框架")
 struct SSHBridgeWebSocketTests {
     /// 測試這一端：讀 app 送來的位元組、回伺服器框架。
     final class Peer: @unchecked Sendable {

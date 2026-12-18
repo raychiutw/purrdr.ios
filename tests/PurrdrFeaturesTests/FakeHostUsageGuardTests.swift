@@ -9,7 +9,6 @@ import Testing
 struct FakeHostUsageGuardTests {
     /// 相對於 `tests/` 的路徑。
     static let allowlist: Set<String> = [
-        "PurrdrCoreTests/AgentsPaneTests.swift",
         "PurrdrCoreTests/FakeHostTests.swift",
         "PurrdrCoreTests/HostCommandDeadlineTests.swift",
         "PurrdrCoreTests/HostProbeTests.swift",
@@ -20,7 +19,6 @@ struct FakeHostUsageGuardTests {
         "PurrdrCoreTests/PaneReadTests.swift",
         "PurrdrCoreTests/PaneTerminalClientTests.swift",
         "PurrdrCoreTests/PromptDeliveryTests.swift",
-        "PurrdrCoreTests/PromptSuggestionTests.swift",
         "PurrdrCoreTests/WakeProbeTests.swift",
         "PurrdrCoreTests/WindowsErrorTextTests.swift",
         "PurrdrCoreTests/WindowsHostChannelTests.swift",
@@ -59,7 +57,7 @@ struct FakeHostUsageGuardTests {
     ]
 
     /// 白名單上限:遷移只會讓它變小。
-    static let ceiling: Int = 47
+    static let ceiling: Int = 46
 
     private static let testsFolder: URL = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 

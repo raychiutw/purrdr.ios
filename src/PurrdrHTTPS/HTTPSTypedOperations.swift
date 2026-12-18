@@ -279,7 +279,7 @@ extension HTTPSHostConnection {
                 Agent(
                     paneID: agent.paneId, workspaceID: agent.workspaceId, kind: agent.agent ?? "",
                     status: AgentStatus(rawValue: agent.status.rawValue) ?? .unknown,
-                    terminalTitle: nonEmpty(agent.title), workspaceLabel: nonEmpty(labels[agent.workspaceId]), cwd: nonEmpty(agent.cwd),
+                    terminalTitle: nonEmpty(agent.title), titleIsDefault: agent.titleIsDefault, userTitle: nonEmpty(agent.sessionTitle), workspaceLabel: nonEmpty(labels[agent.workspaceId]), cwd: nonEmpty(agent.cwd),
                     session: agent.session.map { AgentSessionReference(kind: $0.kind, value: $0.value) }, tabID: nonEmpty(agent.tabId))
             },
             // 0.17.0 起一律帶 tabs、panes、layouts;更舊的主機服務沒有,tabs、panes 留空、layouts 為 nil(與 SSH 的「沒回報」相同)。

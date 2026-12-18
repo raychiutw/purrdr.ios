@@ -15,8 +15,11 @@ public struct TranscriptMessage: Sendable, Equatable, Codable, Identifiable {
     public var isSidechain: Bool
     /// 依序的片段。
     public var parts: [TranscriptPart]
+    /// 使用者訊息的上傳清單(主機排好;沒有上傳內容或舊版主機沒帶是 `nil`)。
+    public var uploads: UploadList?
 
-    public init(id: String, role: Role, date: Date?, isSidechain: Bool = false, parts: [TranscriptPart]) {
+    public init(id: String, role: Role, date: Date?, isSidechain: Bool = false, parts: [TranscriptPart], uploads: UploadList? = nil) {
+        self.uploads = uploads
         self.id = id
         self.role = role
         self.date = date
@@ -30,11 +33,13 @@ public enum TranscriptPart: Sendable, Equatable, Codable {
     /// 文字(使用者打的字或 agent 的 markdown)。
     case text(String)
     case thinking(String)
-    /// 工具呼叫。`input` 是扁平化的輸入預覽(最多 2,000 字);`path` 是編輯／讀取類工具的檔案路徑。
-    case toolCall(id: String?, name: String, input: String, path: String?)
+    /// 工具呼叫。`displayName` 是主機排好的顯示名稱(MCP 工具「X Y」;舊版主機沒帶,顯示原名)。`input` 是扁平化的輸入預覽(最多 2,000 字);`path` 是編輯／讀取類工具的檔案路徑。
+    case toolCall(id: String?, name: String, input: String, path: String?, displayName: String? = nil)
     /// 工具結果(最多 4,000 字)。`source` 只有摘錄被截斷時才有(主機的不透明來源位置,#901):
-    /// 帶回 `conversation.tool_output` 分頁讀全文,app 不解析。
-    case toolResult(callID: String?, text: String, isError: Bool, source: String? = nil)
+    /// 帶回 `conversation.tool_output` 分頁讀全文,app 不解析。`question` 只有提問(AskUserQuestion)的結果才有,
+    /// 由主機解析好(舊版主機沒有):app 不從結果文字判讀。`delegation` 同理,只有委派工具(Agent／Task／Workflow、SendMessage)的結果才有。
+    case toolResult(callID: String?, text: String, isError: Bool, source: String? = nil, question: QuestionResult? = nil,
+                    delegation: DelegationResult? = nil)
     /// 載入了 skill(`Skill` 工具，或 slash 指令載入的 skill)。
     case skill(name: String)
     /// 系統註記(例如本地 slash 指令的輸出)。

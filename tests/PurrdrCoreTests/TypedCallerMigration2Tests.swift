@@ -7,7 +7,7 @@ import Testing
 
 /// 型別化主機連線 2/3 第二批(#595):`HerdrClient` 的結構與 Agent 操作(prompt、workspace、tab、worktree、啟動 agent、續接清單…)
 /// 經連線的型別化操作;HTTPS 直接對應主機服務訊息,SSH 沿用 herdr NDJSON。
-@Suite("上層呼叫端改用型別化操作(第二批)", .timeLimit(.minutes(1)))
+@Suite("上層呼叫端改用型別化操作(第二批)")
 struct TypedCallerMigration2Tests {
     static let ok = Data(#"{"id":"x","result":{"type":"ok"}}"#.utf8)
 

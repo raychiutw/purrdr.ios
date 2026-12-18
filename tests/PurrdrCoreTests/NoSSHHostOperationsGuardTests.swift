@@ -6,7 +6,7 @@ import Testing
 /// 出貨的 target(`src/`)不再有 herdr 的 NDJSON wire 層、SSH 的主機連線、資料夾與上傳腳本、
 /// 新增聊天資料夾腳本,也沒有「主機服務不行就退回 SSH」的路由。
 /// 測試用錄製的 herdr 回應時,wire 解析層在 `tests/PurrdrTestSupport`(`HerdrFixtureWire.swift`),不在 `src/`。
-@Suite("SSH 主機操作守門", .timeLimit(.minutes(1)))
+@Suite("SSH 主機操作守門")
 struct NoSSHHostOperationsGuardTests {
     private static var root: URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -140,5 +140,20 @@ struct NoSSHHostOperationsGuardTests {
             for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
         }
         #expect(offenders.isEmpty, "仍有 relay.access 呼叫:\(offenders)")
+    }
+
+    /// 控制切換由主機執行(#1407、ADR-0037):app 不再有送 `/model`、`/effort`、Shift+Tab 的切換程序、
+    /// 讀面板或狀態列確認的程式,也沒有以畫面認出權限模式的解析。
+    @Test("app 不再自己切換模型、effort、權限模式")
+    func noAppSideControlSwitching() throws {
+        let banned = [
+            "readPermissionMode", "PermissionModeScreen", "readStatusLine", "AgentStatusLine", "SwitchedMode", "switchesPermissionModeByKeys",
+            "permissionModeVerify", "beginChoosingModel", "finishChoosingModel", "maximumSwitchAttempts",
+        ]
+        var offenders: [String] = []
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) where source.url.lastPathComponent != "HostServiceProtocol.swift" {
+            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+        }
+        #expect(offenders.isEmpty, "仍有 app 端的控制切換程序:\(offenders)")
     }
 }

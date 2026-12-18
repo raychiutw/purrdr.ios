@@ -92,9 +92,9 @@ final class IPadSidebarUITests: XCTestCase {
         XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 10), "回到聊天 tab 後對話不見了")
     }
 
-    /// slash 面板在寬視窗的輸入列:選 `/model` 送出後輸入框換成面板,X 取消後輸入框回來(#624)。
+    /// 在寬視窗輸入 `/model` 送出:不送到終端機,開出與模型膠囊相同的控制項 sheet(#1413)。
     @MainActor
-    func testSlashPanelReplacesComposerOnWideWindow() {
+    func testSlashModelOpensControlsSheetOnWideWindow() {
         let app = launch()
         openChat(app)
         let text = app.element("composer.text")
@@ -105,12 +105,8 @@ final class IPadSidebarUITests: XCTestCase {
         row.tap()
         app.element("composer.send").tap()
 
-        let bar = app.element("panel.bar")
-        XCTAssertTrue(bar.waitUntilExists(timeout: 10), "送出 /model 後輸入框沒有變成面板")
-        XCTAssertTrue(UITestWait.until(timeout: 10) { app.buttons["panel.cancel"].isHittable }, "面板的 X 點不到")
-        XCTAssertTrue(app.buttons["panel.confirm"].isHittable, "面板的 ✓ 點不到")
-        app.buttons["panel.cancel"].tap()
-        XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 5), "取消後輸入框沒有回來")
+        XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 10), "送出 /model 沒有開出控制項 sheet")
+        XCTAssertFalse(app.element("panel.bar").exists, "不該再有面板")
     }
 
     /// 系統的 sidebar 開關(HIG Toolbars:前緣放顯示／隱藏 sidebar;`NavigationSplitView` 預設給,不自己畫也不拿掉):

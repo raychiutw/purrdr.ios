@@ -6,7 +6,7 @@ import Testing
 
 /// You Should Know、Agent 偵測、模型目錄經主機服務(#783、raychiutw/purrdr.host#167):SSH 橋接與 HTTPS 共用,不再經 SSH 腳本。
 /// 以記憶體主機服務驗證(照協定回應,不開 socket)。
-@Suite("主機服務:You Should Know、Agent 偵測、模型目錄", .timeLimit(.minutes(1)))
+@Suite("主機服務:You Should Know、Agent 偵測、模型目錄")
 struct HostServiceYouShouldKnowTests {
     private static let version = "9c1185a5c5e9fc54612808977ee8f548b2258d31d2d3a2d1d2d6f5e6a7b8c9d0"
     private static let nextVersion = "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"

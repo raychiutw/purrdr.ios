@@ -7,6 +7,8 @@ import SwiftUI
 struct QuestionCard: View {
     let requests: AgentRequestsModel
     let card: AgentRequestCard
+    /// 只能到終端機回答時,卡片下方的 Agent 整合與 Claude Code hook 入口要用的聊天(沒有就不顯示入口)。
+    var conversation: ConversationModel?
 
     var body: some View {
         if let content = card.request.question {
@@ -40,7 +42,7 @@ struct QuestionCard: View {
     @ViewBuilder
     private func awaiting(_ content: HostServiceProtocol.QuestionContent) -> some View {
         if content.terminalOnly == true || !requests.supportsQuestions {
-            QuestionTerminalOnlyView(content: content)
+            QuestionTerminalOnlyView(content: content, conversation: conversation)
         } else if let model = requests.questionCardModel(forRequest: card.id) {
             QuestionStepView(model: model)
         }
@@ -50,6 +52,7 @@ struct QuestionCard: View {
 /// 只能到終端機回答:照常顯示在問什麼,不給作答動作。
 private struct QuestionTerminalOnlyView: View {
     let content: HostServiceProtocol.QuestionContent
+    var conversation: ConversationModel?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -62,6 +65,10 @@ private struct QuestionTerminalOnlyView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("question.terminalOnly")
+            if let conversation {
+                TerminalAnswerIntegrationOffer(model: conversation)
+                ClaudeHookOffer(conversation: conversation)
+            }
         }
     }
 }
@@ -94,7 +101,7 @@ private struct QuestionResolutionView: View {
         switch resolution {
         case .answered, .answeredOnTerminal: nil
         case .answeredElsewhere: String(localized: "Already answered on the host.")
-        case .timedOut: String(localized: "Timed out. Answer in the terminal instead.")
+        case .timedOut: String(localized: "Timed out. Check the terminal to see what happened.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         // `.deniedReasonNotDelivered` 是權限專屬結果、提問卡不會出現;萬一出現也不說「答案已採用」。
         case .unconfirmed, .deniedReasonNotDelivered: String(localized: "Couldn’t confirm the answer. Check the terminal.")
@@ -164,7 +171,7 @@ private struct QuestionPageView: View {
             } label: {
                 QuestionOptionLabel(title: item.label, detail: item.description, isSelected: isSelected)
             }
-            .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+            .buttonStyle(.pressableRow(cornerRadius: RequestCardMetrics.optionCornerRadius))
             .accessibilityValue(isSelected ? Text("Selected") : Text(verbatim: ""))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier("question.option.\(option)")
@@ -210,14 +217,14 @@ private struct QuestionPageView: View {
                 detail: question.multiSelect ? String(localized: "Can be combined with your selections") : nil,
                 isSelected: isCustomOpen && hasText)
         }
-        .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+        .buttonStyle(.pressableRow(cornerRadius: RequestCardMetrics.optionCornerRadius))
         .accessibilityIdentifier("question.custom")
         if isCustomOpen {
             TextField("Type your answer", text: customBinding, axis: .vertical)
                 .lineLimit(2...8)
                 .inputFieldTint()
                 .padding(10)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
                 .accessibilityIdentifier("question.customInput")
         }
     }
@@ -252,14 +259,14 @@ private struct QuestionOptionLabel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "checkmark")
                 .opacity(isSelected ? 1 : 0)
-                .frame(width: NeedsYouCard.accessorySize, height: NeedsYouCard.accessorySize)
+                .frame(width: RequestCardMetrics.accessorySize, height: RequestCardMetrics.accessorySize)
                 .accessibilityHidden(true)
         }
         .foregroundStyle(Color.primary)
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .frame(maxWidth: .infinity, minHeight: NeedsYouCard.optionHeight, alignment: .leading)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+        .frame(maxWidth: .infinity, minHeight: RequestCardMetrics.optionHeight, alignment: .leading)
+        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
         .contentShape(.rect)
     }
 }
@@ -289,7 +296,7 @@ private struct QuestionReviewView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: question))
                 .accessibilityValue(Text(verbatim: answer))
@@ -354,6 +361,8 @@ private struct QuestionDockContent: View {
             dockNote(String(localized: "You’re offline. Your answers are kept; reconnect to send."))
         } else if model.failure == .terminalOnly {
             dockNote(String(localized: "Answer this in the terminal."))
+        } else if model.failure == .screenChanged {
+            dockNote(String(localized: "The screen changed. Look at the latest options."))
         } else if model.failure == .sendFailed {
             dockNote(String(localized: "Couldn’t send. Your answers are kept. Try again."))
         } else if session.isReview, !session.canSendAnswer {
@@ -488,9 +497,16 @@ struct ConversationBottomBar: View {
     }
 }
 
-/// 對話紀錄裡一次提問的結果:每題一行(已回答、取消、先討論、略過)。
+/// 對話紀錄裡一次提問的結果:已回答時每題一行,取消與先討論各一行(主機解析好的結構化結果,#1404)。
 struct QuestionResultLinesView: View {
-    let lines: [QuestionTranscriptLines.Line]
+    struct Line: Equatable {
+        var question: String
+        var text: String
+    }
+
+    let result: QuestionResult
+
+    var lines: [Line] { Self.lines(for: result) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -501,9 +517,8 @@ struct QuestionResultLinesView: View {
         .accessibilityIdentifier("conversation.questionResult")
     }
 
-    private func row(_ line: QuestionTranscriptLines.Line) -> some View {
-        let outcome = Self.text(for: line.outcome)
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+    private func row(_ line: Line) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "questionmark.bubble")
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
@@ -514,7 +529,7 @@ struct QuestionResultLinesView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
                 }
-                Text(verbatim: outcome)
+                Text(verbatim: line.text)
                     .font(.subheadline)
                     .foregroundStyle(Color.primary)
             }
@@ -523,12 +538,13 @@ struct QuestionResultLinesView: View {
         .accessibilityElement(children: .combine)
     }
 
-    static func text(for outcome: QuestionTranscriptLines.Outcome) -> String {
-        switch outcome {
-        case .answered(let answer): answer
-        case .cancelled: String(localized: "Cancelled")
-        case .discussed: String(localized: "Discussed first")
-        case .skipped: String(localized: "Skipped")
+    static func lines(for result: QuestionResult) -> [Line] {
+        switch result.outcome {
+        case .answered:
+            result.answers.map { Line(question: $0.question, text: $0.display) }
+        case .declined: [Line(question: "", text: String(localized: "Cancelled"))]
+        case .discuss: [Line(question: "", text: String(localized: "Discussed first"))]
+        case .unknown: []
         }
     }
 }

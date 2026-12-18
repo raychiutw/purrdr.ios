@@ -1,0 +1,42 @@
+import Foundation
+import PurrdrCore
+
+/// 讀 Pane 的 Agent 控制狀態(`agent.controls`,raychiutw/purrdr.host#344、purrdr.ios#1401):
+/// SSH 主機經橋接與 HTTPS、中繼共用。優先序與畫面判讀都在主機,app 只讀結構化欄位。
+extension HTTPSHostConnection {
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls {
+        let welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }
+        guard HostServiceFeature.agentControls.isAdvertised(in: welcome.features) else {
+            throw HostServiceError.hostServiceUpdateRequired(.agentControls, installedVersion: welcome.hostServiceVersion)
+        }
+        let reply = try await exchange(feature: "agent.controls") { .agentControls(.init(requestId: $0, paneId: paneID)) }
+        guard case .agentControlsResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return ReportedAgentControls(result)
+    }
+}
+
+/// 由主機切換模型、effort、權限模式(`agent.controls.switch`,raychiutw/purrdr.host#345、purrdr.ios#1407):
+/// 主機送按鍵、讀畫面確認並回報結果,app 只讀結構化的結果。沒宣告 `agent_controls_switch` 就丟更新主機服務,不退回送鍵。
+extension HTTPSHostConnection {
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        let welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }
+        guard HostServiceFeature.agentControlsSwitch.isAdvertised(in: welcome.features) else {
+            throw HostServiceError.hostServiceUpdateRequired(.agentControlsSwitch, installedVersion: welcome.hostServiceVersion)
+        }
+        // Ultracode 另要主機宣告 `agent_controls_ultracode`:沒有就不送(舊主機不認得這個 control)。
+        if control == .ultracode, !HostServiceFeature.agentControlsUltracode.isAdvertised(in: welcome.features) {
+            throw HostServiceError.hostServiceUpdateRequired(.agentControlsUltracode, installedVersion: welcome.hostServiceVersion)
+        }
+        let wireControl: HostServiceProtocol.AgentSwitchControl = switch control {
+        case .model: .model
+        case .effort: .effort
+        case .permissionMode: .permissionMode
+        case .ultracode: .ultracode
+        }
+        let reply = try await exchange(feature: "agent.controls.switch") {
+            .agentControlsSwitch(.init(requestId: $0, paneId: paneID, control: wireControl, value: value, expectedSession: expecting.session))
+        }
+        guard case .agentControlsSwitchResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return AgentControlSwitchResult(result)
+    }
+}

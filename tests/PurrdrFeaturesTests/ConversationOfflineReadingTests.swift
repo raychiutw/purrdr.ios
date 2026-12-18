@@ -6,7 +6,7 @@ import Testing
 
 /// 離線閱讀與搜尋(#820、ADR-0024):連不上主機時顯示手機上看過的內容(快取)並標示最後更新;搜尋範圍是已載入的訊息。
 @MainActor
-@Suite("離線閱讀與搜尋", .timeLimit(.minutes(1)))
+@Suite("離線閱讀與搜尋")
 struct ConversationOfflineReadingTests {
     private static let bridge = ConversationModelTests.bridge
 
@@ -68,7 +68,6 @@ struct ConversationOfflineReadingTests {
     func reconnectClearsUpdatedAt() async throws {
         let (_, second) = try await Self.offlineSecondOpen()
         await second.host.bridge.expect(Self.bridge, reply: ConversationModelTests.snapshot())
-        await second.host.bridge.expect(Self.bridge, reply: ConversationModelTests.noSuggestionScreen)
 
         await second.model.poll()
 

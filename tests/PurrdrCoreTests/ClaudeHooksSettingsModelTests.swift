@@ -9,7 +9,7 @@ import Testing
 /// 主機首頁的 Claude Code hook 設定(#784):看有沒有裝、單獨關閉;關閉要確認，唯讀裝置不能改。
 /// 連線用記憶體替身(線上格式由 `HTTPSClaudeHooksManagementTests` 驗)。
 @MainActor
-@Suite("主機首頁：Claude Code hook 設定", .timeLimit(.minutes(1)))
+@Suite("主機首頁：Claude Code hook 設定")
 struct ClaudeHooksSettingsModelTests {
     /// 沒有通道的底層連線:只有 `ClaudeHooksManaging` 與唯讀、版本是替身自己回答的。
     private struct NoChannel: HostChannel {

@@ -101,7 +101,6 @@ struct DisplayedErrorTests {
         (HerdrError.deadlineExceeded as any Error, "HerdrError", "deadlineExceeded"),
         (SSHConnectionError.timedOut as any Error, "SSHConnectionError", "timedOut"),
         (SSHKeyImportError.rsaNotSupported as any Error, "SSHKeyImportError", "rsaNotSupported"),
-        (PermissionModeFailure.keysFailed(target: .auto) as any Error, "PermissionModeFailure", "keysFailed"),
         (QueuedPrompt.Problem.expired as any Error, "QueuedPrompt.Problem", "expired"),
         (EchoFailure.noResponse as any Error, "EchoFailure", "noResponse"),
         (NSError(domain: "X", code: 7, userInfo: [NSLocalizedDescriptionKey: secret]) as any Error, "NSError", "X:7"),
@@ -112,6 +111,13 @@ struct DisplayedErrorTests {
         #expect(shown.descriptor == ErrorDescriptor(error))
         #expect(!shown.descriptor.category.contains("studio"))
         #expect(!shown.descriptor.code.contains("/Users"))
+    }
+
+    @Test("控制切換失敗的描述:類別是 ControlSwitch,錯誤碼只有控制種類與原因,不含目標值")
+    func controlSwitchDescriptor() {
+        let failure = ControlSwitchFailure(control: .permissionMode, target: "plan", kind: .waitingForAnswer)
+        #expect(failure.errorDescriptor == ErrorDescriptor(category: "ControlSwitch", code: "permission_mode.waitingForAnswer"))
+        #expect(!failure.errorDescriptor.code.contains("plan"))
     }
 
     @Test("說明文字與描述是同一個值產生的;說明含主機名稱時描述仍不含")

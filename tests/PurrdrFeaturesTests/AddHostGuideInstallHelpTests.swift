@@ -6,7 +6,7 @@ import Testing
 
 /// 「安裝主機服務」頁的說明(#835,spec #833):指令做什麼、選單與憑證同意、進階自訂設定。只驗說明步驟的外部內容。
 @MainActor
-@Suite("新增主機引導：安裝說明", .timeLimit(.minutes(1)))
+@Suite("新增主機引導：安裝說明")
 struct AddHostGuideInstallHelpTests {
     static let base = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
 

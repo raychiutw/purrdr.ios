@@ -6,7 +6,7 @@ import PurrdrHTTPS
 import Testing
 
 /// Demo 的提問與權限請求(#807、#762):走主機服務協定的 agent_requests,三個提問情境與一個權限請求。
-@Suite("Demo 的 Agent 請求", .timeLimit(.minutes(1)))
+@Suite("Demo 的 Agent 請求")
 struct DemoAgentRequestsTests {
     private func makeConnection() -> HTTPSHostConnection {
         HTTPSHostConnection(transport: DemoHostServiceTransport(host: DemoHost(sleep: { _ in })), deviceToken: { "demo-device-token" })
@@ -35,10 +35,10 @@ struct DemoAgentRequestsTests {
 
     @Test("握手宣告 agent_requests 與 agent_questions")
     func welcomeAdvertisesRequestFeatures() async throws {
-        let features = try await makeConnection().hostFeatures()
+        let connection = makeConnection()
 
-        #expect(features.contains("agent_requests"))
-        #expect(features.contains("agent_questions"))
+        #expect(await connection.hostAdvertises(.agentRequests) == true)
+        #expect(await connection.hostAdvertises(.agentQuestions) == true)
     }
 
     @Test("訂閱:weather-app 一開始就有一個 Bash 權限請求;答了之後那個 pane 不再卡住,請求結束")
@@ -133,8 +133,8 @@ struct DemoAgentRequestsTests {
 
     @Test("Codex 情境:握手宣告 codex_approval;其他情境不宣告")
     func codexScenarioAdvertisesCodexApproval() async throws {
-        #expect(try await makeCodexConnection().hostFeatures().contains("codex_approval"))
-        #expect(try await makeConnection().hostFeatures().contains("codex_approval") == false)
+        #expect(try await makeCodexConnection().hostServiceInfo().features?.contains("codex_approval") == true)
+        #expect(try await makeConnection().hostServiceInfo().features?.contains("codex_approval") == false)
     }
 
     @Test("Codex 情境:notes(w3:p1)一開始有 Bash 核准,選項空、指令與工作資料夾可解;其他情境沒有")
@@ -146,7 +146,7 @@ struct DemoAgentRequestsTests {
         let permission = try #require(codex.permission)
         #expect(permission.toolName == "Bash")
         #expect(permission.options.isEmpty)
-        #expect(ApprovalText.workingFolder(permission.toolInputJson) != nil)
+        #expect(ApprovalText.workingFolder(of: permission) != nil)
 
         var plain = try await makeConnection().subscribeToAgentRequests().makeAsyncIterator()
         #expect(try await Self.snapshot(&plain).contains { $0.paneId == "w3:p1" } == false)

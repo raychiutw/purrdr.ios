@@ -23,7 +23,7 @@ struct ConversationMainThreadCostTests {
 
     static func contains(_ snapshot: CachedConversation?, toolCallID id: String) -> Bool {
         snapshot?.messages.contains { message in
-            message.parts.contains { if case .toolCall(let callID, _, _, _) = $0 { callID == id } else { false } }
+            message.parts.contains { if case .toolCall(let callID, _, _, _, _) = $0 { callID == id } else { false } }
         } ?? false
     }
 

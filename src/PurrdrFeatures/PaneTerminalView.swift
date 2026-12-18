@@ -306,6 +306,20 @@ struct TerminalBanner: View {
                 }
             }
             openShellRows
+            if let details = model.bannerDetails {
+                // 進階資訊預設收起(HIG Disclosure):主機回的原始訊息,點開才看。
+                DisclosureGroup {
+                    Text(verbatim: details)
+                        .font(.purrdr(.command))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("terminal.banner.details")
+                } label: {
+                    Text("Details")
+                        .accessibilityIdentifier("terminal.banner.detailsToggle")
+                }
+                .font(.footnote) // help:exempt 進階資訊的標籤,非說明
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -792,9 +806,6 @@ struct TerminalScreen: UIViewRepresentable {
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
         let reporter = model as? any ProgramScrollReporting
-        if let statusBarHost = model as? any StatusBarHosting {
-            screen.onScreenText = { [weak statusBarHost] text in statusBarHost?.setScreenText(text) }
-        }
         (model as? any TerminalReplayRendering)?.attachReplayRenderer { [weak view] replay in
             view?.getTerminal().feedReplay(replay)
         }
@@ -1145,21 +1156,6 @@ final class TerminalScreenContainer: UIView {
     func terminalDisplayDidUpdate() {
         layoutTerminalAgainstKeyboard()
         placeTextInput()
-        scheduleScreenTextReport()
-    }
-
-    /// 畫面文字有變時回報(#931 狀態列辨識):同一輪更新合併成一次,在排版之後讀。
-    var onScreenText: ((String) -> Void)?
-    private var isScreenReportQueued = false
-
-    private func scheduleScreenTextReport() {
-        guard onScreenText != nil, !isScreenReportQueued else { return }
-        isScreenReportQueued = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            isScreenReportQueued = false
-            onScreenText?(terminalView.accessibilityValue ?? "")
-        }
     }
 
     /// 字級改變後，等 SwiftTerm 重新排版再把輸入元件移到游標格子。

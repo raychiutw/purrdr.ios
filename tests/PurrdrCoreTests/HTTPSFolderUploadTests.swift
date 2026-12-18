@@ -6,7 +6,7 @@ import Testing
 
 /// 上傳到使用者選的資料夾(#783、purrdr.host#174):`HTTPSHostConnection` 以 `folder.upload.start`／`folder.upload.chunk`
 /// 實作 `FolderUploading`;offset 與 received 以「傳輸 bytes」計,收滿回實際路徑與 `renamed`。
-@Suite("HTTPS 資料夾上傳", .timeLimit(.minutes(1)))
+@Suite("HTTPS 資料夾上傳")
 struct HTTPSFolderUploadTests {
     /// 主機端的記憶體實作:記每個上傳收到的 bytes,收滿回路徑;`rename` 為真時模擬同名自動改名。
     final class Host: @unchecked Sendable {

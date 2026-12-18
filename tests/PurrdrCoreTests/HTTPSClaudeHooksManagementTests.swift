@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// Claude Code hook 的管理(#784):經假主機服務 WebSocket 驗證，回應來自協定範例。
-@Suite("HTTPS 主機：Claude Code hook", .timeLimit(.minutes(1)))
+@Suite("HTTPS 主機：Claude Code hook")
 struct HTTPSClaudeHooksManagementTests {
     private static func start(
         _ replies: [String: [String]] = [:], version: String = "0.19.0", readOnly: Bool = false

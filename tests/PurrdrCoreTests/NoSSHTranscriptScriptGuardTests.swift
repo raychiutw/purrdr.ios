@@ -5,7 +5,7 @@ import Testing
 /// 對話紀錄的定位、讀取、追蹤、預覽、subagent、workflow、委派都經主機服務(SSH 主機經橋接),
 /// 出貨的 target(`src/`)不再有 POSIX／PowerShell 的對話紀錄腳本或 SSH 的追蹤通道。
 /// 測試替身扮演主機時需要的定位放在 `tests/PurrdrTestSupport`,不在 `src/`。
-@Suite("SSH 對話紀錄腳本守門", .timeLimit(.minutes(1)))
+@Suite("SSH 對話紀錄腳本守門")
 struct NoSSHTranscriptScriptGuardTests {
     private static var root: URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

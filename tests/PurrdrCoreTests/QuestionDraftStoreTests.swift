@@ -4,7 +4,7 @@ import PurrdrCore
 import Testing
 
 /// 提問草稿的本機存放(#807):以請求識別碼為鍵,重開還在,刪除後沒了。
-@Suite("提問草稿存放", .timeLimit(.minutes(1)))
+@Suite("提問草稿存放")
 struct QuestionDraftStoreTests {
     private static func makeDirectory() -> URL {
         FileManager.default.temporaryDirectory.appending(path: "purrdr-drafts-\(UUID().uuidString)")

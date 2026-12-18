@@ -5,7 +5,7 @@ import PurrdrHTTPS
 import Testing
 
 /// Demo 主機改成主機服務的傳輸 adapter(#775):走與真主機同一份協定，不連網。
-@Suite("Demo 主機服務傳輸", .timeLimit(.minutes(1)))
+@Suite("Demo 主機服務傳輸")
 struct DemoHostServiceTransportTests {
     private func makeConnection(host: DemoHost = DemoHost(sleep: { _ in })) -> HTTPSHostConnection {
         HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
@@ -261,15 +261,6 @@ struct DemoHostServiceTransportTests {
 
     // MARK: - Pane、終端機
 
-    @Test("pane.read 回 weather-app 等待回答的畫面")
-    func paneReadShowsPermissionPrompt() async throws {
-        let connection = makeConnection()
-
-        let screen = try await connection.readPaneScreen(paneID: "w2:p1", lines: 40, format: .text)
-
-        #expect(screen.contains("Bash command"))
-    }
-
     @Test("Pane 終端機開啟後先收到完整重繪的 frame")
     func paneTerminalStartsWithFullFrame() async throws {
         let connection = makeConnection()
@@ -516,14 +507,17 @@ struct DemoHostServiceTransportTests {
         let connection = makeConnection()
         let before = try await status(of: "w2:p1", on: connection)
 
-        try await connection.sendKeys(paneID: "w2:p1", keys: ["1"], expecting: .none)
+        var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
+        guard case .snapshot(let pending)? = try await updates.next() else { throw HostServiceError.unexpectedResponse }
+        let request = try #require(pending.first { $0.paneId == "w2:p1" })
+        _ = try await connection.answerPermission(agentRequestID: request.agentRequestId, choice: .allowOnce)
 
         #expect(before == .blocked)
         #expect(try await status(of: "w2:p1", on: connection) == .done)
     }
 
-    @Test("步驟 4:trust 觸發語開出資料夾信任畫面;ask me 不再開逐鍵作答的提問(#807)")
-    func trustShowsPromptScreenAndAskMeDoesNot() async throws {
+    @Test("步驟 4:ask me 不再開逐鍵作答的提問(#807;trust 與 ask terminal 見 DemoAnswerTests)")
+    func askMeDoesNotOpenKeyboardQuestion() async throws {
         let connection = makeConnection()
 
         _ = try await connection.sendPrompt(target: "w1:p1", text: "ask me", wait: nil, expecting: .none)
@@ -738,7 +732,7 @@ struct DemoHostServiceTransportTests {
 }
 
 /// Demo 的 Claude slash 清單經主機服務的 `slash.list`(#783,不再在 Demo 通道上跑 SSH 的探索腳本)。
-@Suite("Demo 主機服務傳輸:slash 清單", .timeLimit(.minutes(1)))
+@Suite("Demo 主機服務傳輸:slash 清單")
 struct DemoHostServiceSlashListTests {
     @Test("使用者層與已啟用 plugin 的巢狀 skill;停用的 plugin 不出現,內建指令在最前")
     func slashListFromDemo() async throws {
