@@ -4246,7 +4246,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連不上主機，無法更換模型。"
+            "value" : "連不上主機,無法更換模型。"
           }
         }
       }
