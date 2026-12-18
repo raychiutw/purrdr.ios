@@ -76,6 +76,15 @@ public final class ConnectionAddition: Identifiable {
         return ssh.save()
     }
 
+    var interruptionTask: InterruptionTask { InterruptionTask("connectionAddition.\(hostID.uuidString)") }
+
+    var holdsInterruptions: Bool {
+        switch phase {
+        case .settingUp, .connecting, .waitingForApproval, .saving: true
+        case .completed, .failed, .cancelled: false
+        }
+    }
+
     public func cancel() {
         guard !phase.isEnded else { return }
         adapter.end()
@@ -110,6 +119,10 @@ public final class ConnectionAdditions {
     public func inProgress(for hostID: UUID) -> ConnectionAddition? {
         guard let addition = additions[hostID], !addition.phase.isEnded else { return nil }
         return addition
+    }
+
+    package var interruptionTasks: Set<InterruptionTask> {
+        Set(additions.values.filter(\.holdsInterruptions).map(\.interruptionTask))
     }
 
     public func claims(_ request: DeviceApprovalRequest, onHost hostID: UUID) -> Bool { false }

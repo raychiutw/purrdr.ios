@@ -109,6 +109,7 @@ public final class InterruptionCenter {
     private var arbiter = InterruptionArbiter<AppInterruptionID>()
     private var contents: [AppInterruptionID: InterruptionContent] = [:]
     private var hosts: [InterruptionTask] = []
+    private var additionTasks: Set<InterruptionTask> = []
 
     public init() {}
 
@@ -186,6 +187,16 @@ public final class InterruptionCenter {
     package func endTask(_ task: InterruptionTask) {
         hosts.removeAll { $0 == task }
         arbiter.endTask(task)
+    }
+
+    package func reconcileAdditionTasks(_ desired: Set<InterruptionTask>) {
+        for task in additionTasks.subtracting(desired) {
+            endTask(task)
+        }
+        for task in desired.subtracting(additionTasks) {
+            beginTask(task)
+        }
+        additionTasks = desired
     }
 
     package func dismissedByUser(_ id: AppInterruptionID) {
