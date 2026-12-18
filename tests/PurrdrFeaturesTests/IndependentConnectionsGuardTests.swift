@@ -22,4 +22,56 @@ struct IndependentConnectionsGuardTests {
         #expect(SourceScan.find(["connection(for slot: ConnectionSlot, address:", "connection(for slot: ConnectionSlot, relay:"], in: [access]).count == 2)
         #expect(SourceScan.find(["connection(for host: HostConfiguration"], in: [access]).isEmpty, "HostServiceAccess 不得收整台主機設定")
     }
+
+    static let additionScopes: [(file: String, keyword: String, name: String, allowed: Set<String>)] = [
+        ("ConnectionAdditions.swift", "protocol", "ConnectionAdditionAdapter", []),
+        ("ConnectionAdditions.swift", "class", "ConnectionAddition", []),
+        ("ConnectionAdditions.swift", "class", "ConnectionAdditions", []),
+        ("ConnectionAdditions.swift", "class", "RelayConnectionAddition", []),
+        ("ConnectionAdditions.swift", "protocol", "FormConnectionAddition", []),
+        ("ConnectionAdditions.swift", "class", "SSHConnectionAddition", []),
+        ("ConnectionAdditions.swift", "class", "HTTPSConnectionAddition", []),
+        ("HostScreens.swift", "func", "relayConnectionAddition", ["connections"]),
+        ("HostScreens.swift", "func", "sshConnectionAddition", []),
+        ("HostScreens.swift", "func", "httpsConnectionAddition", []),
+    ]
+
+    static let otherConnectionAccess: Set<String> = [
+        "tokens", "deviceToken", "setDeviceToken", "copyDeviceToken", "tokenSource", "relayAppKeys", "appKey", "setAppKey",
+        "secrets", "secret", "setSecret", "credentialLifecycle", "connectionCredentials", "sshCredentials", "makeConnection",
+        "makeBridgeConnection", "makeRelayConnection", "relayAccess", "member", "members", "connections", "currentConnectionID",
+        "currentIdentityPin", "identityPin", "hostKeyPin", "selectingConnection", "switchingConnection", "alternateConnections",
+        "connectionProbes", "failovers",
+    ]
+
+    static func otherConnectionHits(in slice: SourceSlice) -> [SourceMatch] {
+        slice.matches(where: { tokens, index in
+            tokens[index].kind == .identifier && otherConnectionAccess.contains(tokens[index].text)
+        }) + slice.matches("host . connection")
+    }
+
+    @Test("新增流程的 adapter 不讀其他組的憑證、連線或身分(#1441)")
+    func additionAdaptersStayInTheirOwnConnection() throws {
+        var hits: [SourceMatch] = []
+        for scope in Self.additionScopes {
+            let file = try SourceScan.file(scope.file)
+            let slice = try #require(file.declaration(scope.keyword, scope.name), "找不到 \(scope.keyword) \(scope.name)")
+            #expect(slice.tokens.count > 10)
+            hits += Self.otherConnectionHits(in: slice).filter { !scope.allowed.contains(slice.tokens[$0.range.lowerBound].text) }
+        }
+        #expect(hits.isEmpty, "新增流程只碰自己那一組:\n\(SourceScan.report(hits))")
+    }
+
+    @Test("掃描:adapter 讀權杖、目前使用那組或其他組的連線會被抓到")
+    func additionScannerCatchesOtherConnectionAccess() {
+        func hits(_ body: String) -> Int {
+            let file = SourceFile(name: "T.swift", text: "final class SSHConnectionAddition { func end() { \(body) } }")
+            return Self.otherConnectionHits(in: file.declaration("class", "SSHConnectionAddition")!).count
+        }
+        #expect(hits("_ = try? access.tokens.deviceToken(for: host)") == 2)
+        #expect(hits("_ = host.currentConnectionID") == 1)
+        #expect(hits("_ = host.connection.ssh") == 1)
+        #expect(hits("_ = access.makeRelayConnection") == 1)
+        #expect(hits("form.cancelTest(); form.discardUnsavedPairing()") == 0)
+    }
 }
