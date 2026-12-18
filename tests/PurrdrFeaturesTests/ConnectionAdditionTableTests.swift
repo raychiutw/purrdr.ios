@@ -19,17 +19,21 @@ struct ConnectionAdditionTableTests {
 
     final class RecordingTokens: DeviceTokenStore {
         let base = InMemoryDeviceTokenStore()
-        private let log = Mutex<[ConnectionID]>([])
-        var touched: [ConnectionID] { log.withLock { $0 } }
-        func reset() { log.withLock { $0 = [] } }
+        private let log = Mutex<(touched: [ConnectionID], written: [ConnectionID])>(([], []))
+        var touched: [ConnectionID] { log.withLock { $0.touched } }
+        var written: [ConnectionID] { log.withLock { $0.written } }
+        func reset() { log.withLock { $0 = ([], []) } }
 
         func deviceToken(for host: UUID, connection: ConnectionID) throws -> String? {
-            log.withLock { $0.append(connection) }
+            log.withLock { $0.touched.append(connection) }
             return try base.deviceToken(for: host, connection: connection)
         }
 
         func setDeviceToken(_ token: String?, for host: UUID, connection: ConnectionID) throws {
-            log.withLock { $0.append(connection) }
+            log.withLock {
+                $0.touched.append(connection)
+                $0.written.append(connection)
+            }
             try base.setDeviceToken(token, for: host, connection: connection)
         }
     }
@@ -81,12 +85,12 @@ struct ConnectionAdditionTableTests {
     @MainActor
     final class RoutedChannels {
         let newHostAddress = "backup-mac"
-        var healthy: FakeHost?
+        var healthy: (any HostChannel)?
         var endpoints: [SSHEndpoint] = []
 
         func make(_ endpoint: SSHEndpoint, _ pin: HostKeyFingerprint?, _ credential: @escaping SSHCredentialProvider) -> any HostChannel {
             endpoints.append(endpoint)
-            guard endpoint.host == newHostAddress, let healthy else { return FakeHost() }
+            guard endpoint.host == newHostAddress, let healthy else { return InertHostChannel() }
             self.healthy = nil
             return healthy
         }
@@ -110,6 +114,7 @@ struct ConnectionAdditionTableTests {
         let gate: PollGate
         let relay: FakeRelayPairing
         let dials: DialLog
+        private(set) var touchedBeforeSaving: [ConnectionID] = []
 
         init(current: Method) async throws {
             let host = ConnectionAdditionTableTests.host(current: current)
@@ -164,6 +169,10 @@ struct ConnectionAdditionTableTests {
             secrets.reset()
             channels.endpoints = []
             dials.addresses = []
+        }
+
+        func markSaving() {
+            touchedBeforeSaving = tokens.touched
         }
     }
 
@@ -243,7 +252,8 @@ struct ConnectionAdditionTableTests {
         #expect(saved.connections.last?.connection.method == adding)
         #expect(rig.model.connectionProbes[rig.host.id] == nil)
 
-        #expect(!rig.tokens.touched.contains(rig.host.currentConnectionID), "讀或寫了目前使用那組的權杖")
+        #expect(!rig.touchedBeforeSaving.contains(rig.host.currentConnectionID), "新增途中讀或寫了目前使用那組的權杖")
+        #expect(!rig.tokens.written.contains(rig.host.currentConnectionID), "改了目前使用那組的權杖")
         #expect(try rig.tokens.base.deviceToken(for: rig.host.id, connection: rig.host.currentConnectionID) == "token-current")
         if adding != .relay { #expect(rig.appKeys.touches == 0, "讀或寫了中繼那組的 app 金鑰") }
         if current == .relay { #expect(rig.appKeys.stored(rig.host.id) == "current-app-key") }
@@ -270,6 +280,7 @@ struct ConnectionAdditionTableTests {
 
         #expect(rig.model.connectionAdditions.inProgress(for: rig.host.id) === addition)
 
+        rig.markSaving()
         rig.relay.send(.approved(deviceToken: "relay-token", appKey: RelaySetupModelTests.appKey))
         await pollWhile { Self.isWaiting(addition.phase) }
         #expect(approvals.actionable.map(\.id) == ["ipad"])
@@ -296,6 +307,7 @@ struct ConnectionAdditionTableTests {
         await rig.gate.open()
         await testing.value
         #expect(rig.dials.addresses.allSatisfy { $0 == HostServiceAddress("studio.tail1234.ts.net") })
+        rig.markSaving()
         let saved = try #require(addition.save())
         #expect(approvals.actionable.map(\.id) == ["ipad"])
         #expect(try rig.tokens.base.deviceToken(for: rig.host.id, connection: saved.connections[1].id) == "token-new")
@@ -321,6 +333,7 @@ struct ConnectionAdditionTableTests {
         await form.test()
         phases.append(addition.phase)
         #expect(rig.channels.endpoints.allSatisfy { $0.host == rig.channels.newHostAddress })
+        rig.markSaving()
         #expect(addition.save() != nil)
 
         #expect(!phases.contains(where: Self.isWaiting))
