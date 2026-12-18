@@ -240,7 +240,7 @@ package final class FormConnectionAddition: ConnectionAdditionAdapter {
 
     package var approvalIDs: Set<String> { form.approvalIDs }
 
-    package var issuesApprovalRequests: Bool { form.connectionMethod.usesHostService }
+    package var issuesApprovalRequests: Bool { form.connectionMethod?.usesHostService ?? false }
 
     package func end() {
         form.cancelTest()
