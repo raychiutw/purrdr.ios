@@ -663,15 +663,6 @@ struct MermaidSVGConverter {
         return .mix(first, firstWeight: weight, second)
     }
 
-    private static let namedColors: [String: UInt32] = [
-        "black": 0x000000, "white": 0xFFFFFF, "red": 0xFF0000, "green": 0x008000, "blue": 0x0000FF,
-        "yellow": 0xFFFF00, "orange": 0xFFA500, "purple": 0x800080, "gray": 0x808080, "grey": 0x808080,
-        "pink": 0xFFC0CB, "cyan": 0x00FFFF, "aqua": 0x00FFFF, "magenta": 0xFF00FF, "fuchsia": 0xFF00FF,
-        "lime": 0x00FF00, "navy": 0x000080, "teal": 0x008080, "maroon": 0x800000, "olive": 0x808000,
-        "silver": 0xC0C0C0, "brown": 0xA52A2A, "gold": 0xFFD700, "lightgray": 0xD3D3D3, "lightgrey": 0xD3D3D3,
-        "darkgray": 0xA9A9A9, "darkgrey": 0xA9A9A9, "lightblue": 0xADD8E6, "lightgreen": 0x90EE90,
-    ]
-
     static func literalColor(_ value: String) -> MermaidRGBA? {
         if value.hasPrefix("#") {
             let digits = Array(value.dropFirst())
@@ -703,7 +694,7 @@ struct MermaidSVGConverter {
             guard let alpha else { return nil }
             return MermaidRGBA(red: red, green: green, blue: blue, alpha: alpha)
         }
-        return namedColors[value].map { MermaidRGBA(hex: $0) }
+        return MermaidNamedColors.table[value].map { MermaidRGBA(hex: $0) }
     }
 
     // MARK: 字串工具
