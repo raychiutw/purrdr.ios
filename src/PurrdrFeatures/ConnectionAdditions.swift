@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PurrdrAgentFeatures
 import PurrdrCore
 
 public enum ConnectionAdditionPhase: Equatable, Sendable {
@@ -34,6 +35,7 @@ public enum ConnectionAdditionMode: Equatable, Sendable {
 
 public enum ConnectionAdditionFailure: Equatable, Sendable {
     case relay(RelayPairingProblem)
+    case connection(DisplayedError)
 }
 
 @MainActor
@@ -65,6 +67,14 @@ public final class ConnectionAddition: Identifiable {
     public var phase: ConnectionAdditionPhase { isCancelled ? .cancelled : adapter.phase }
 
     public var relaySetup: RelaySetupModel? { (adapter as? RelayConnectionAddition)?.setup }
+
+    public var sshForm: HostEditorModel? { (adapter as? SSHConnectionAddition)?.form }
+
+    @discardableResult
+    public func save() -> HostConfiguration? {
+        guard !phase.isEnded, let ssh = adapter as? SSHConnectionAddition else { return nil }
+        return ssh.save()
+    }
 
     public func cancel() {
         guard !phase.isEnded else { return }
@@ -130,5 +140,38 @@ package final class RelayConnectionAddition: ConnectionAdditionAdapter {
 
     package func end() {
         setup.finish()
+    }
+}
+
+@MainActor
+package final class SSHConnectionAddition: ConnectionAdditionAdapter {
+    let form: HostEditorModel
+    private let onSaved: @MainActor (HostConfiguration) -> Void
+    private var saved = false
+
+    package init(form: HostEditorModel, onSaved: @escaping @MainActor (HostConfiguration) -> Void) {
+        self.form = form
+        self.onSaved = onSaved
+    }
+
+    package var phase: ConnectionAdditionPhase {
+        if saved { return .completed }
+        switch form.phase {
+        case .testing, .updating: return .connecting
+        case .failed(let error): return .failed(.connection(error))
+        default: return .settingUp
+        }
+    }
+
+    func save() -> HostConfiguration? {
+        guard let host = form.save() else { return nil }
+        saved = true
+        onSaved(host)
+        return host
+    }
+
+    package func end() {
+        form.cancelTest()
+        form.discardUnsavedPairing()
     }
 }

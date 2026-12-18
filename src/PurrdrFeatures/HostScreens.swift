@@ -85,10 +85,7 @@ public struct HostScreens {
             store: hosts.store, editing: editing, dependencies: hosts.connectionDependencies,
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget)
-        if editing == nil, let method { editor.connectionMethod = method }
-        if case .add? = connectionTarget, let editing {
-            editor.offersRelayWhenAdding = RelayConnectionOffer.canOfferWhenAdding(editing, hasRelayServices: hosts.relayServices != nil)
-        }
+        if let method, editing == nil || editor.isAddingConnection { editor.connectionMethod = method }
         editor.attachTraffic(hosts.trafficProvider)
         return editor
     }
@@ -190,6 +187,17 @@ public struct HostScreens {
         guard let setup = makeRelayConnectionSetup(for: host, replacing: mode.replacedConnection) else { return nil }
         if case .pairingAgain = mode { setup.scanExistingHost() }
         return RelayConnectionAddition(setup: setup)
+    }
+
+    func sshConnectionAddition(_ method: HostConfiguration.ConnectionMethod, for host: HostConfiguration) -> SSHConnectionAddition {
+        let hosts = hosts
+        let form = makeEditor(editing: host, method: method, connectionTarget: .add(ConnectionID(UUID())))
+        return SSHConnectionAddition(form: form) { [weak hosts] saved in hosts?.didSave(saved, selectingHost: false) }
+    }
+
+    public func connectionAdditionMethods(for host: HostConfiguration) -> [HostConfiguration.ConnectionMethod] {
+        RelayModeAvailability.selectableMethods(
+            relayAvailable: RelayConnectionOffer.canOfferWhenAdding(host, hasRelayServices: hosts.relayServices != nil))
     }
 
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。

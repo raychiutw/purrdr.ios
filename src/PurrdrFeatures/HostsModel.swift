@@ -1437,8 +1437,14 @@ public final class HostsModel {
     public var relayServices: RelayBindingModel?
 
     @ObservationIgnored public private(set) lazy var connectionAdditions = ConnectionAdditions { [weak self] method, mode, host in
-        guard let self, method == .relay else { return nil }
-        return screens.relayConnectionAddition(for: host, mode: mode)
+        guard let self else { return nil }
+        switch method {
+        case .relay: return screens.relayConnectionAddition(for: host, mode: mode)
+        case .tailscaleSSH, .openSSH:
+            guard mode == .adding else { return nil }
+            return screens.sshConnectionAddition(method, for: host)
+        case .https: return nil
+        }
     }
 
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
