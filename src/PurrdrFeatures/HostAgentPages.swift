@@ -27,12 +27,10 @@ struct HostNotificationsRow: View {
     let status: HostNotificationsStatus
 
     var body: some View {
-        Section {
-            NavigationLink(value: SettingsRoute.notifications(host)) {
-                HostRowLabel(title: "Host Notifications", detail: status.text)
-            }
-            .accessibilityIdentifier("hosts.notifications")
+        NavigationLink(value: SettingsRoute.notifications(host)) {
+            HostRowLabel(title: "Host Notifications", detail: status.text)
         }
+        .accessibilityIdentifier("hosts.notifications")
     }
 }
 

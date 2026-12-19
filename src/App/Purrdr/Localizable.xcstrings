@@ -22237,17 +22237,6 @@
         }
       }
     },
-    "Tools" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "工具"
-          }
-        }
-      }
-    },
     "Total" : {
       "extractionState" : "manual",
       "localizations" : {

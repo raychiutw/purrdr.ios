@@ -1,3 +1,5 @@
+import PurrdrNotificationContent
+
 /// Agent 種類(GLOSSARY「Agent 種類」、ADR-0013):herdr 認得的全部種類，正式名稱與別名照 herdr 的偵測程式
 /// (`src/detect/mod.rs` 的 `agent_label`／`lookup_agent`)。herdr 回報的字串**只在這裡**轉成種類;
 /// 核心以外不要直接比對 Agent 字串,一律問 `AgentCatalog` 的設定檔。認不得的是 `.other(原文)`。
@@ -45,30 +47,13 @@ public enum AgentID: Hashable, Sendable {
         }
     }
 
-    /// 別名 → 種類(照 herdr `lookup_agent`;含舊版 Purrdr 的誤用拼法)。正式名稱由 `allCases` 補進。
-    private static let aliases: [String: AgentID] = [
-        "claude-code": .claude,
-        "cursor-agent": .cursor,
-        "devin-cli": .devin, "devin cli": .devin,
-        "antigravity": .agy, "antigravity-cli": .agy,
-        ".cline": .cline,
-        "mastra-code": .mastracode, "mastra code": .mastracode,
-        "opencode2": .opencode, "open-code": .opencode, "open_code": .opencode,
-        "github-copilot": .copilot, "ghcs": .copilot, "github_copilot": .copilot,
-        "kimi-code": .kimi, "kimi code": .kimi,
-        "kiro-cli": .kiro,
-        "amp-local": .amp,
-        "hermes-agent": .hermes,
-        "kilo-code": .kilo, "kilo code": .kilo,
-        "qoderclicn": .qodercli, "qoder": .qodercli, "qodercn": .qodercli,
-        "qwen-code": .qwen, "qwen code": .qwen,
-        "letta-code": .letta, "letta code": .letta,
-        "muse-code": .muse, "muse-cli": .muse,
-    ]
-
     private static let byName: [String: AgentID] = {
-        var table = aliases
-        for id in allCases { table[id.canonicalName] = id }
+        // 別名表只有 `AgentNames.aliases` 一份(小工具也用);這裡把它接到種類上。
+        var table: [String: AgentID] = [:]
+        for id in allCases {
+            table[id.canonicalName] = id
+            for alias in AgentNames.aliases[id.canonicalName] ?? [] { table[alias] = id }
+        }
         return table
     }()
 }
@@ -88,10 +73,15 @@ public struct AgentAvatar: Equatable, Sendable {
         self.highContrast = highContrast
     }
 
+    /// 由共用的色票(`AgentAvatarStyle`,小工具也用同一份)建立。
+    public init(_ style: AgentAvatarStyle) {
+        self.init(
+            letter: style.letter, normal: Color(red: style.normal.red, green: style.normal.green, blue: style.normal.blue),
+            highContrast: Color(red: style.highContrast.red, green: style.highContrast.green, blue: style.highContrast.blue))
+    }
+
     /// 沒有專屬配色的種類:中性色。
-    public static let neutral = AgentAvatar(
-        letter: nil, normal: Color(red: 0x5A, green: 0x5A, blue: 0x5F), highContrast: Color(red: 0x50, green: 0x50, blue: 0x55)
-    )
+    public static let neutral = AgentAvatar(.neutral)
 }
 
 /// 設定檔的顯示組:名稱、SF Symbol、頭像。
@@ -223,17 +213,17 @@ public enum AgentCatalog {
     private static func presentation(for id: AgentID) -> AgentPresentation {
         switch id {
         case .claude:
-            AgentPresentation(displayName: "Claude Code", symbolName: "sparkle", avatar: AgentAvatar(letter: "C", normal: color(0x8A, 0x5A, 0x48), highContrast: color(0x6D, 0x47, 0x39)))
+            AgentPresentation(displayName: "Claude Code", symbolName: "sparkle", avatar: AgentAvatar(.claude))
         case .codex:
-            AgentPresentation(displayName: "Codex", symbolName: "chevron.left.forwardslash.chevron.right", avatar: AgentAvatar(letter: "X", normal: color(0x6B, 0x62, 0x58), highContrast: color(0x55, 0x4E, 0x46)))
+            AgentPresentation(displayName: "Codex", symbolName: "chevron.left.forwardslash.chevron.right", avatar: AgentAvatar(.codex))
         case .gemini:
-            AgentPresentation(displayName: "Gemini", symbolName: "star", avatar: AgentAvatar(letter: "G", normal: color(0x4A, 0x5F, 0x86), highContrast: color(0x3E, 0x50, 0x71)))
+            AgentPresentation(displayName: "Gemini", symbolName: "star", avatar: AgentAvatar(.gemini))
         case .opencode:
-            AgentPresentation(displayName: "opencode", symbolName: "curlybraces", avatar: AgentAvatar(letter: "O", normal: color(0x8A, 0x4F, 0x66), highContrast: color(0x6D, 0x3A, 0x4F)))
+            AgentPresentation(displayName: "opencode", symbolName: "curlybraces", avatar: AgentAvatar(.opencode))
         case .copilot:
-            AgentPresentation(displayName: "GitHub Copilot", symbolName: "airplane", avatar: AgentAvatar(letter: "P", normal: color(0x6A, 0x58, 0x84), highContrast: color(0x58, 0x49, 0x6E)))
+            AgentPresentation(displayName: "GitHub Copilot", symbolName: "airplane", avatar: AgentAvatar(.copilot))
         case .agy:
-            AgentPresentation(displayName: "Antigravity", symbolName: "arrow.up.forward.circle", avatar: AgentAvatar(letter: "A", normal: color(0x4A, 0x5F, 0x86), highContrast: color(0x3E, 0x50, 0x71)))
+            AgentPresentation(displayName: "Antigravity", symbolName: "arrow.up.forward.circle", avatar: AgentAvatar(.antigravity))
         case .cline: AgentPresentation(displayName: "Cline", symbolName: "line.diagonal")
         case .amp: AgentPresentation(displayName: "Amp", symbolName: "waveform")
         case .droid: AgentPresentation(displayName: "Droid", symbolName: "cpu")

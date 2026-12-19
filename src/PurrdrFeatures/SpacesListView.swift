@@ -156,9 +156,13 @@ struct AgentKindAvatar: View {
         self.init(kind: kind, size: compact ? .compact : .regular)
     }
 
-    init(kind: AgentID, size: AvatarBox.Size) {
+    /// 頭像裡的字;`nil` 用 Agent 種類的字母(對話標題的小頭像)。
+    private let initials: String?
+
+    init(kind: AgentID, size: AvatarBox.Size, initials: String? = nil) {
         self.kind = kind
         self.size = size
+        self.initials = initials
     }
 
     var body: some View {
@@ -166,7 +170,7 @@ struct AgentKindAvatar: View {
         AvatarBox(fill: style.palette.color, size: size)
             .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
             .overlay {
-                Text(verbatim: style.letter)
+                Text(verbatim: initials ?? style.letter)
                     .font(letterFont)
                     .foregroundStyle(.white)
             }

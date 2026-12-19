@@ -8,12 +8,10 @@ struct HostServiceRow: View {
     let model: HostServiceStatusModel
 
     var body: some View {
-        Section {
-            NavigationLink(value: SettingsRoute.hostService(hostID)) {
-                HostRowLabel(title: "Host Service", detail: versionText)
-            }
-            .accessibilityIdentifier("hosts.hostService")
+        NavigationLink(value: SettingsRoute.hostService(hostID)) {
+            HostRowLabel(title: "Host Service", detail: versionText)
         }
+        .accessibilityIdentifier("hosts.hostService")
     }
 
     private var versionText: Text? {

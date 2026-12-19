@@ -100,6 +100,10 @@ struct NoAgentTextParsingGuardTests {
         // Pane 終端機結束原因(#1412)
         Rule(pattern: #"hasPrefix\("terminal "\)"#, reason: "終端機結束原因讀 code,不比對 reason 文字"),
         Rule(pattern: #"hasSuffix\(" exited"\)"#, reason: "終端機結束原因讀 code,不比對 reason 文字"),
+        // 備援訊號改吃連線層的撥號事件(#1495、spec #1494):不從讀取結果與錯誤型別反推
+        Rule(pattern: #"\bfailoverObserver\b"#, reason: "備援看連線層的 DialEvent(attachDialEvents),不從 HostUpdates 的讀取結果反推"),
+        Rule(pattern: #"\bFailoverClassifier\b"#, reason: "錯誤分類在連線層發生處做(DialFailure.classify)"),
+        Rule(pattern: #"\bFailoverSignal\b"#, reason: "備援訊號改為 DialEvent"),
     ]
 
     /// 已知例外(相對於 repo 根目錄的路徑加 pattern):**已清空**(#1413 刪掉 slash 面板後,app 不再有任何讀 Agent 畫面文字的地方)。
