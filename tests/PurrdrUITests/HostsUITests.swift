@@ -96,7 +96,16 @@ final class HostsUITests: XCTestCase {
             // Antigravity 的用量讀取開關與同意畫面已刪(#1486):啟用 Agent 就是同意,沒有子開關。
             app.openHostAgentsList()
             XCTAssertFalse(app.switches["hosts.agents.agy.usage.toggle"].exists, "Agent 下不該再有用量讀取子開關")
-            XCTAssertTrue(app.switches["hosts.agents.agy"].waitUntilExists(timeout: 5), "沒有 Antigravity 啟用開關")
+            let agyToggle = app.switches["hosts.agents.agy"]
+            XCTAssertTrue(agyToggle.waitUntilExists(timeout: 5), "沒有 Antigravity 啟用開關")
+            // 種子主機的 Antigravity 開關一開始只是本機偵測到而預設打開,主機那邊沒有啟用,所以用量讀取沒裝(#1486:啟用 Agent 就是同意,
+            // 用量讀取跟著啟用裝好)。先關再開,讓這支測試真的走一次「啟用」,用量頁才有 Antigravity 的圓環卡。
+            if agyToggle.value as? String == "1" {
+                agyToggle.tapSwitchControl()
+                agyToggle.expectValue("0")
+            }
+            agyToggle.tapSwitchControl()
+            agyToggle.expectValue("1")
 
             // 結果在用量頁(已存主機的通道是 Demo 主機,用範例資料)。
             app.goBackOnePage()
@@ -108,7 +117,7 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
             XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
             let agy = app.element("usage.card.antigravity.gemini.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "同意後用量頁沒有 Antigravity 圓環卡")
+            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "啟用 Antigravity 後用量頁沒有圓環卡")
         }
     }
 
