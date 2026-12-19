@@ -327,10 +327,10 @@ extension XCUIApplication {
     /// 以那一種 Agent 的第一個設定項目當標記。
     @MainActor
     func expandHostAgent(_ canonicalName: String, file: StaticString = #filePath, line: UInt = #line) {
-        let markers = [
-            "codex": "hostStatus.codexTitle.state", "claude": "hostStatus.claudeHook.toggle", "agy": "hostStatus.antigravityHook.toggle",
-        ]
-        let content = element(markers[canonicalName] ?? "hosts.agents.\(canonicalName).usage.toggle")
+        // 太舊的主機只有更新提示、沒有開關:標記取「那一項設定的任何元素」。
+        let prefixes = ["codex": "hostStatus.codexTitle", "claude": "hostStatus.claudeHook", "agy": "hostStatus.antigravityHook"]
+        let prefix = prefixes[canonicalName] ?? "hosts.agents.\(canonicalName).usage"
+        let content = descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
         XCTAssertTrue(scrollIntoView(content, search: .both, limit: 10, timeout: 10), "沒有顯示 \(canonicalName) 的設定(開關沒開?)", file: file, line: line)
     }
 
