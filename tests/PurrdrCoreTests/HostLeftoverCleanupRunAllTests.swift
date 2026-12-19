@@ -52,8 +52,8 @@ private final class Leftover: HostLeftoverClearing {
     private let installed: Bool
     private let hangsOnStatus: Bool
     private let counts = Mutex<(status: Int, remove: Int)>((0, 0))
-    private let gate = Mutex<CheckedContinuation<Void, Never>?>(nil)
-    private let released = Mutex(false)
+    /// 放行旗標與等待中的 continuation 放在同一把鎖:檢查與寫入一次完成,`release()` 不會落在兩者之間而漏喚醒。
+    private let gate = Mutex<(released: Bool, waiter: CheckedContinuation<Void, Never>?)>((false, nil))
 
     init(installed: Bool, hangsOnStatus: Bool = false) {
         self.installed = installed
@@ -64,15 +64,24 @@ private final class Leftover: HostLeftoverClearing {
     var removeCount: Int { counts.withLock { $0.remove } }
 
     func release() {
-        released.withLock { $0 = true }
-        gate.withLock { $0 }?.resume()
+        let waiter = gate.withLock { state -> CheckedContinuation<Void, Never>? in
+            state.released = true
+            defer { state.waiter = nil }
+            return state.waiter
+        }
+        waiter?.resume()
     }
 
     func isInstalled() async throws -> Bool {
         counts.withLock { $0.status += 1 }
         if hangsOnStatus {
             await withCheckedContinuation { continuation in
-                if released.withLock({ $0 }) { continuation.resume() } else { gate.withLock { $0 = continuation } }
+                let alreadyReleased = gate.withLock { state -> Bool in
+                    if state.released { return true }
+                    state.waiter = continuation
+                    return false
+                }
+                if alreadyReleased { continuation.resume() }
             }
         }
         return installed

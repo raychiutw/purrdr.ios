@@ -17,18 +17,16 @@ public enum HostLeftoverCleanup {
     }
 
     /// 一次連線的所有清理:唯讀狀態**只讀一次**、交給每個清理;各清理並行,一個卡住不影響另一個。
+    /// 用 task group:呼叫端被取消時,讀唯讀與各清理一併取消。
     @MainActor
     public static func runAll(_ hosts: [any HostLeftoverClearing], isReadOnly: @escaping @MainActor () async throws -> Bool) async {
-        guard !hosts.isEmpty else { return }
-        let readOnly = Task { @MainActor in try? await isReadOnly() }
-        let runs = hosts.map { host in
-            Task { @MainActor in
-                await run(host: host, isReadOnly: {
-                    guard let value = await readOnly.value else { throw CancellationError() }
-                    return value
-                })
+        guard !hosts.isEmpty, (try? await isReadOnly()) == false else { return }
+        await withDiscardingTaskGroup { group in
+            for host in hosts {
+                group.addTask {
+                    await run(host: host, isReadOnly: { false })
+                }
             }
         }
-        for run in runs { await run.value }
     }
 }
