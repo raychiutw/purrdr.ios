@@ -130,7 +130,7 @@ struct HostManagementTests {
             switch message {
             case .authorizedKeyRestore(let request): return [reply(request)]
             case .deviceRevokeSelf(let request): return [revokeReply(request)]
-            default: return []
+            default: return InMemoryHostService.rejectsUnhandled(message)
             }
         }
         let access = HostServiceAccess.ungated(

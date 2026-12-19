@@ -7,10 +7,10 @@ import UniformTypeIdentifiers
 
 /// 圖片前處理測試的合成樣本，測試執行時產生(repo 不放大型二進位檔)。全由程式產生、沒有版權問題;亂數種子固定，輸出可重現。
 enum SyntheticImages {
-    /// 相機尺寸(4032×3024)的照片：近似 1/f 頻譜的彩色雜訊加感光雜訊(統計上接近自然照片),JPEG 品質 0.85。
-    static let photo: Data = {
+    /// 縮尺版(512×384)的照片:規則測試用,產生只要幾十毫秒(`photo` 要十幾秒)。同一個統計模型與品質,換尺寸。
+    static let smallPhoto: Data = {
         var random = SeededRandom(seed: 76)
-        return encode(naturalImage(width: 4032, height: 3024, sensorNoise: 6.9, random: &random), as: .jpeg, quality: 0.85)
+        return encode(naturalImage(width: 512, height: 384, sensorNoise: 6.9, random: &random), as: .jpeg, quality: 0.85)
     }()
 
     /// iPhone 尺寸(1290×2796)的聊天截圖：上方一大塊照片，下方密集文字(PNG)。

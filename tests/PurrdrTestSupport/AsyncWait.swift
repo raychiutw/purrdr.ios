@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Testing
 
 /// 測試等非同步副作用(背景 task、串流、actor 之間的往返)時的安全上限。
 ///
@@ -70,7 +71,7 @@ public func suspendUntilCancelled() async throws {
     try await DebounceGate().sleep(.zero)
 }
 
-/// `condition` 為真的期間輪詢等待(一變成假就返回;超過 `limit` 也返回,由呼叫端接著的斷言報錯)。
+/// `condition` 為真的期間輪詢等待(一變成假就返回;超過 `limit` 也返回並記一筆失敗,呼叫端接著的斷言可能也會報錯)。
 ///
 /// 取代各測試自己寫的 `for … where … { try await Task.sleep }` 迴圈:輪詢只在這一處(#703)。
 /// 條件在呼叫端的隔離區(例如 `@MainActor` 測試)執行;所在的 task 被取消時立刻返回。
@@ -82,7 +83,12 @@ public func pollWhile(
     limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
     isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool
 ) async {
-    _ = await pollUntil(limit: limit, interval: interval, isolation: isolation) { !(await condition()) }
+    let finished = await pollUntil(limit: limit, interval: interval, isolation: isolation) { !(await condition()) }
+    // 等到期限才返回就是等待條件過時或永遠不成立:白等整個期限(曾有測試等不會再出現的狀態,
+    // 每次白等 120 秒、之後斷言碰巧過,整套多出近兩分鐘的閒置)。所在的 task 被取消不算。
+    if !finished, !Task.isCancelled {
+        Issue.record("pollWhile 等到 \(limit) 期限仍未達成,等待條件過時或永遠不成立")
+    }
 }
 
 /// `condition` 變成真就回 `true`;超過 `limit`(同 `pollWhile`,補回行程卡住的時間)或所在的 task 被取消回 `false`。

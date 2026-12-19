@@ -404,7 +404,7 @@ struct OfflineQueueTests {
     /// 記憶體主機服務:依序回 snapshot(用完回最後一個),`agent.prompt` 回送達。
     static func promptingService(snapshots: [Data]) async -> InMemoryHostService {
         await InMemoryHostService.serving(recordedSnapshots: snapshots) { message in
-            guard case .agentPrompt(let request) = message else { return [] }
+            guard case .agentPrompt(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
             return [.agentPromptResult(.init(requestId: request.requestId, delivery: "submitted"))]
         }
     }
