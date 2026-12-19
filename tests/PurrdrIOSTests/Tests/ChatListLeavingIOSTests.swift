@@ -55,5 +55,32 @@ struct ChatListLeavingIOSTests {
         }
         #expect(collection.numberOfItems(inSection: 0) > before)
     }
+    /// 聊天 ⇄ 終端機切換(#1193)是同一頁換內容:聊天的列表 controller 被拆掉,切回來是新的 controller、同一個 model。
+    /// 舊 controller 的 `viewWillDisappear` 把 model 設成離開中,新 controller 自己的旗標是 false,`viewWillAppear` 不會解除。
+    @Test("聊天切到終端機再切回(換新的列表 controller):新訊息照常顯示")
+    func newControllerAfterTerminalRoundTripAppliesContent() async throws {
+        var mounted = try await Self.layoutTests.open(window: Array(ConversationLayoutTests.lines[0...12]))
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        try await Self.layoutTests.waitForFollow(mounted)
+        let collection = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let old = try #require(DiagnosticRecorderIOSTests.controller(of: collection))
+        let model = mounted.model
+        let before = try #require(model.cacheSnapshot()).messages.count
+
+        // 切到終端機:舊的列表 controller 離開後被拆掉(SwiftUI 的 dismantleUIViewController)。
+        old.beginAppearanceTransition(false, animated: false)
+        old.endAppearanceTransition()
+        old.detach()
+        // 切回聊天:SwiftUI 建新的 controller(同 makeUIViewController 的做法),它出現。
+        let fresh = ChatListViewController()
+        fresh.model = model
+        fresh.attachment = model.attachList()
+        fresh.beginAppearanceTransition(true, animated: false)
+        fresh.endAppearanceTransition()
+
+        await Self.layoutTests.push(ConversationLayoutTests.textLine(952, "切回聊天後進來的訊息"), to: &mounted)
+        let applied = await pollUntil { (model.cacheSnapshot()?.messages.count ?? 0) > before }
+        #expect(applied, "切回聊天後新訊息應該套用,不該卡在離開中")
+    }
 }
 #endif
