@@ -30,7 +30,7 @@ extension ChatListMenuItem {
         case .share: Presentation(title: String(localized: "Share"), symbolName: "square.and.arrow.up")
         case .copyOutput: Presentation(title: String(localized: "Copy Output"), symbolName: Self.copySymbolName)
         case .copyCommand: Presentation(title: String(localized: "Copy Command"), symbolName: Self.copySymbolName)
-        case .copyMessage: Presentation(title: String(localized: "Copy"), symbolName: Self.copySymbolName)
+        case .copyMessage: Presentation(title: String(localized: "Copy Message"), symbolName: Self.copySymbolName)
         case .shareMessage: Presentation(title: String(localized: "Share"), symbolName: "square.and.arrow.up")
         case .cancelSending: Presentation(title: String(localized: "Cancel Sending"), symbolName: "xmark", isDestructive: true)
         }

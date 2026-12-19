@@ -4845,7 +4845,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "複製"
+            "value" : "拷貝"
           }
         }
       }
@@ -4912,6 +4912,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "複製到這裡"
+          }
+        }
+      }
+    },
+    "Copy Message" : {
+      "extractionState" : "manual",
+      "comment" : "訊息選單的「複製」(與一般按鈕的「Copy」〔拷貝〕分開)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製"
           }
         }
       }

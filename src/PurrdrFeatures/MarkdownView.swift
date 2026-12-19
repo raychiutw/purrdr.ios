@@ -95,7 +95,7 @@ struct MessageMenu: ViewModifier {
                 ForEach(items, id: \.self) { item in
                     switch item {
                     case .shareMessage: ShareLink(item: plainText)
-                    default: Button("Copy", systemImage: "document.on.document") { Clipboard.copy(plainText) }
+                    default: Button("Copy Message", systemImage: "document.on.document") { Clipboard.copy(plainText) }
                     }
                 }
             }
