@@ -1,9 +1,14 @@
 import Foundation
 import PurrdrCore
 
-/// 主機詳細頁的區塊(#742、#851):由上到下依常用度排列。
+/// 主機詳細頁的區塊(#742、#851、#1490):狀態 → 合併的設定區塊(沒有標題) → Agent → 移除主機。
 enum HostHomeSection: Equatable {
-    case status, ade, connection, notifications, agents, tools, hostService, host, remove
+    case status, settings, agents, remove
+}
+
+/// 合併的設定區塊裡的列(#1490),依宣告順序由上到下。
+enum HostHomeRow: Equatable {
+    case ade, connection, notifications, fileManagement, loginShell, share, hostService, nameAndAppearance
 }
 
 /// 帳號層級的功能:沒登入帳號時,主機首頁在對應的列顯示「需要登入帳號」。
@@ -47,25 +52,31 @@ enum HostHomeLayout {
         }
     }
 
-    /// 依這台主機的狀態決定首頁有哪些區塊(順序固定,由常用到低頻,移除主機在最底)。
-    /// 連線方式、唯讀、主機服務版本不足的項目可見性沿用既有規則(`HostOverview`、`HostState.supports`),不在這裡新增判斷。
+    /// 依這台主機的狀態決定首頁有哪些區塊(順序固定:狀態、合併區塊、Agent、移除主機)。
+    /// 各列的可見性沿用既有規則(`HostOverview`、`HostState.supports`),不在這裡新增判斷。
     static func sections(for overview: HostOverview) -> [HostHomeSection] {
         var result: [HostHomeSection] = [.status]
-        if overview.status == .demo {
-            if overview.showsLoginShell { result.append(.tools) }
-            return result
-        }
-        if overview.adeValue != nil { result.append(.ade) }
-        if overview.isSaved { result.append(.connection) }
-        if reachableForNotifications(overview.status) { result.append(.notifications) }
+        if !settingsRows(for: overview).isEmpty { result.append(.settings) }
+        if overview.status == .demo { return result }
         if showsAgents(overview) { result.append(.agents) }
-        if overview.showsLoginShell || showsShare(overview) || showsFileManagement(overview) { result.append(.tools) }
-        if overview.showsHostService { result.append(.hostService) }
-        if overview.isSaved {
-            result.append(.host)
-            result.append(.remove)
-        }
+        if overview.isSaved { result.append(.remove) }
         return result
+    }
+
+    /// 合併區塊內的列(#1490):ADE、連線方式、主機通知、檔案管理、登入 Shell、(分享,#1491 移除)、主機服務、名稱與外觀。
+    /// 主機通知這列另看帳號與推播狀態,由畫面決定要不要畫。範例主機只有登入 Shell。
+    static func settingsRows(for overview: HostOverview) -> [HostHomeRow] {
+        if overview.status == .demo { return overview.showsLoginShell ? [.loginShell] : [] }
+        var rows: [HostHomeRow] = []
+        if overview.adeValue != nil { rows.append(.ade) }
+        if overview.isSaved { rows.append(.connection) }
+        if reachableForNotifications(overview.status) { rows.append(.notifications) }
+        if showsFileManagement(overview) { rows.append(.fileManagement) }
+        if overview.showsLoginShell { rows.append(.loginShell) }
+        if showsShare(overview) { rows.append(.share) }
+        if overview.showsHostService { rows.append(.hostService) }
+        if overview.isSaved { rows.append(.nameAndAppearance) }
+        return rows
     }
 
     /// 通知:還沒配對、需要重新確認與 herdr 太舊時沒有。

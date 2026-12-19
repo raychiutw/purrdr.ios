@@ -231,15 +231,10 @@ struct HostIdentitySection: View {
     let hostID: UUID
 
     var body: some View {
-        Section {
-            NavigationLink(value: SettingsRoute.nameAndAppearance(hostID)) {
-                HostRowLabel(title: "Name & Appearance", detail: Text(verbatim: overview.name))
-            }
-            .accessibilityIdentifier("hosts.nameAndAppearance")
-        } header: {
-            Text("Host")
-                .foregroundStyle(.secondaryText)
+        NavigationLink(value: SettingsRoute.nameAndAppearance(hostID)) {
+            HostRowLabel(title: "Name & Appearance", detail: Text(verbatim: overview.name))
         }
+        .accessibilityIdentifier("hosts.nameAndAppearance")
     }
 }
 

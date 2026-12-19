@@ -33,9 +33,9 @@ struct SettingsPolish1417Tests {
         let view = try! SourceScan.file("HostOverviewView.swift")
         #expect(view.contains(#"HostRowLabel(title: "ADE""#), "ADE 列沿用「主機通知」列的 HostRowLabel")
         #expect(view.contains(#"HostRowLabel(title: "Connection Methods""#), "連線方式列沿用 HostRowLabel")
-        #expect(HostHomeLayout.sections(for: online).prefix(2) == [.status, .ade])
+        #expect(HostHomeLayout.settingsRows(for: online).first == .ade)
         let unpaired = HostHomeLayoutTests.overview(status: .needsPairing, connection: .https)
-        #expect(!HostHomeLayout.sections(for: unpaired).contains(.ade))
+        #expect(!HostHomeLayout.settingsRows(for: unpaired).contains(.ade))
     }
 
     @Test("Agent 開著才直接顯示設定;關著不顯示;沒有展開標題")
