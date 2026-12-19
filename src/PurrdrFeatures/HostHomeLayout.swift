@@ -1,9 +1,27 @@
 import Foundation
 import PurrdrCore
 
-/// 主機詳細頁的區塊(#742、#851):由上到下依常用度排列。
-enum HostHomeSection: Equatable {
-    case status, ade, connection, notifications, agents, tools, hostService, host, remove
+/// 主機詳細頁的區塊(#742、#851、#1490):狀態 → 合併的設定區塊(沒有標題) → Agent → 移除主機。
+enum HostHomeSection: Equatable, CaseIterable {
+    case status, settings, agents, remove
+}
+
+/// 只有畫面層才知道的有無(推播狀態、主機服務與 Agent 的 model),收成純值交給 `HostHomeLayout`,列的可見性只在那裡判斷。
+struct HostHomeContent: Equatable {
+    var notificationsEntry: Bool
+    var hostServiceModel: Bool
+    var agentSettingsModel: Bool
+
+    /// 測試與「全都有」的情形。
+    static let all = HostHomeContent(notificationsEntry: true, hostServiceModel: true, agentSettingsModel: true)
+
+    /// 通知列:沒登入要顯示「需要登入帳號」,已登入要有這台主機的推播狀態才畫。
+    static func notificationsEntry(needsSignIn: Bool, hasPushState: Bool) -> Bool { needsSignIn || hasPushState }
+}
+
+/// 合併的設定區塊裡的列(#1490),依宣告順序由上到下。
+enum HostHomeRow: Equatable {
+    case ade, connection, notifications, fileManagement, loginShell, share, hostService, nameAndAppearance
 }
 
 /// 帳號層級的功能:沒登入帳號時,主機首頁在對應的列顯示「需要登入帳號」。
@@ -47,25 +65,31 @@ enum HostHomeLayout {
         }
     }
 
-    /// 依這台主機的狀態決定首頁有哪些區塊(順序固定,由常用到低頻,移除主機在最底)。
-    /// 連線方式、唯讀、主機服務版本不足的項目可見性沿用既有規則(`HostOverview`、`HostState.supports`),不在這裡新增判斷。
-    static func sections(for overview: HostOverview) -> [HostHomeSection] {
+    /// 依這台主機的狀態決定首頁有哪些區塊(順序固定:狀態、合併區塊、Agent、移除主機)。
+    /// 各列的可見性沿用既有規則(`HostOverview`、`HostState.supports`),不在這裡新增判斷。
+    static func sections(for overview: HostOverview, content: HostHomeContent) -> [HostHomeSection] {
         var result: [HostHomeSection] = [.status]
-        if overview.status == .demo {
-            if overview.showsLoginShell { result.append(.tools) }
-            return result
-        }
-        if overview.adeValue != nil { result.append(.ade) }
-        if overview.isSaved { result.append(.connection) }
-        if reachableForNotifications(overview.status) { result.append(.notifications) }
-        if showsAgents(overview) { result.append(.agents) }
-        if overview.showsLoginShell || showsShare(overview) || showsFileManagement(overview) { result.append(.tools) }
-        if overview.showsHostService { result.append(.hostService) }
-        if overview.isSaved {
-            result.append(.host)
-            result.append(.remove)
-        }
+        if !settingsRows(for: overview, content: content).isEmpty { result.append(.settings) }
+        if overview.status == .demo { return result }
+        if showsAgents(overview), content.agentSettingsModel { result.append(.agents) }
+        if overview.isSaved { result.append(.remove) }
         return result
+    }
+
+    /// 合併區塊內的列(#1490):ADE、連線方式、主機通知、檔案管理、登入 Shell、(分享,#1491 移除)、主機服務、名稱與外觀。
+    /// 只回真的會畫的列(畫面層的有無由 `content` 帶進來),畫面照畫、不再判斷。範例主機只有登入 Shell。
+    static func settingsRows(for overview: HostOverview, content: HostHomeContent) -> [HostHomeRow] {
+        if overview.status == .demo { return overview.showsLoginShell ? [.loginShell] : [] }
+        var rows: [HostHomeRow] = []
+        if overview.adeValue != nil { rows.append(.ade) }
+        if overview.isSaved { rows.append(.connection) }
+        if reachableForNotifications(overview.status), content.notificationsEntry { rows.append(.notifications) }
+        if showsFileManagement(overview) { rows.append(.fileManagement) }
+        if overview.showsLoginShell { rows.append(.loginShell) }
+        if showsShare(overview) { rows.append(.share) }
+        if overview.showsHostService, content.hostServiceModel { rows.append(.hostService) }
+        if overview.isSaved { rows.append(.nameAndAppearance) }
+        return rows
     }
 
     /// 通知:還沒配對、需要重新確認與 herdr 太舊時沒有。

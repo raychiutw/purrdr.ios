@@ -48,7 +48,7 @@ struct HostOverviewView: View {
                             .accessibilityIdentifier("hosts.error")
                     }
                 }
-                ForEach(HostHomeLayout.sections(for: overview), id: \.self) { section in
+                ForEach(HostHomeLayout.sections(for: overview, content: homeContent), id: \.self) { section in
                     sectionView(section)
                 }
             }
@@ -110,19 +110,8 @@ struct HostOverviewView: View {
             HostStatusRow(
                 overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } },
                 switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
-        case .ade:
-            if let value = overview.adeValue { HostADERow(value: value) }
-        case .connection:
-            if let hostID {
-                HostConnectionSection(hostID: hostID, overview: overview, hosts: hosts)
-            }
-        case .notifications:
-            let needsSignIn = HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)
-            if needsSignIn || pushState != nil {
-                HostNotificationsRow(
-                    host: overview.host,
-                    status: .resolve(isOn: pushState.map { $0.model.state == .on }, needsSignIn: needsSignIn))
-            }
+        case .settings:
+            settingsSection
         case .agents:
             if let model = statusCache.agentSettings(for: overview.host, hosts: hosts) {
                 HostAgentsContent(
@@ -131,63 +120,88 @@ struct HostOverviewView: View {
                     isReadOnly: isReadOnly,
                     antigravityUsage: $antigravityUsage)
             }
-        case .tools:
-            toolsSection
-        case .hostService:
-            if let hostID, let service = statusCache.models(for: hostID, hosts: hosts)?.hostService {
-                HostServiceRow(hostID: hostID, model: service)
-            }
-        case .host:
-            if let hostID {
-                HostIdentitySection(overview: overview, hostID: hostID)
-            }
         case .remove:
             if let hostID { removeSection(hostID) }
         }
     }
 
+    /// 畫面層才知道的有無,交給 layout 判斷哪些列、區塊要畫。
+    private var homeContent: HostHomeContent {
+        HostHomeContent(
+            notificationsEntry: HostHomeContent.notificationsEntry(
+                needsSignIn: HostAccountRequirement.needsSignIn(.notifications, phase: member.phase), hasPushState: pushState != nil),
+            hostServiceModel: hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.hostService } != nil,
+            agentSettingsModel: statusCache.agentSettings(for: overview.host, hosts: hosts) != nil)
+    }
+
     private var pushState: HostPush? { hosts.hostPushes.first { $0.host == overview.host } }
 
-    // MARK: - 工具(登入 Shell、分享)
+    // MARK: - 合併的設定區塊(#1490)
 
-    private var toolsSection: some View {
+    private var settingsSection: some View {
         Section {
-            if overview.showsLoginShell {
-                if case .offline = overview.status {
-                    HostRowLabel(title: "Login Shell", subtitle: "Available once connected")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isStaticText)
-                        .accessibilityIdentifier("hosts.tool.loginShell.unavailable")
-                } else if isReadOnly {
-                    // 唯讀裝置進不了登入 Shell(#1110):入口留著,用白話說明為什麼不能點。
-                    HostRowLabel(title: "Login Shell", subtitle: "This device can only look, so it can’t open a terminal on this host.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isStaticText)
-                        .accessibilityIdentifier("hosts.tool.loginShell.readOnly")
-                } else {
-                    // 全螢幕開啟,不是 push(#1266)。
-                    Button { flow.openLoginShell(overview.host) } label: {
-                        HostRowLabel(title: "Login Shell")
-                    }
-                    .listAction()
-                    .accessibilityIdentifier("hosts.tool.loginShell")
-                }
+            ForEach(HostHomeLayout.settingsRows(for: overview, content: homeContent), id: \.self) { row in
+                settingsRow(row)
             }
-            if HostHomeLayout.showsFileManagement(overview) {
-                FileManagementSwitchRow(model: hosts.member(for: overview.host).fileManagementSwitch)
-            }
-            if let hostID, HostHomeLayout.showsShare(overview) {
+        }
+    }
+
+    @ViewBuilder
+    private func settingsRow(_ row: HostHomeRow) -> some View {
+        switch row {
+        case .ade:
+            if let value = overview.adeValue { HostADERow(value: value) }
+        case .connection:
+            if let hostID { HostConnectionSection(hostID: hostID, overview: overview, hosts: hosts) }
+        case .notifications:
+            HostNotificationsRow(
+                host: overview.host,
+                status: .resolve(
+                    isOn: pushState.map { $0.model.state == .on },
+                    needsSignIn: HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)))
+        case .fileManagement:
+            FileManagementSwitchRow(model: hosts.member(for: overview.host).fileManagementSwitch)
+        case .loginShell:
+            loginShellRow
+        case .share:
+            if let hostID {
                 Button { flow.openShare(of: hostID) } label: {
                     HostRowLabel(title: "Share…")
                 }
                 .listAction()
                 .accessibilityIdentifier("hosts.share")
             }
-        } header: {
-            Text("Tools")
+        case .hostService:
+            if let hostID, let service = statusCache.models(for: hostID, hosts: hosts)?.hostService {
+                HostServiceRow(hostID: hostID, model: service)
+            }
+        case .nameAndAppearance:
+            if let hostID { HostIdentitySection(overview: overview, hostID: hostID) }
+        }
+    }
+
+    @ViewBuilder
+    private var loginShellRow: some View {
+        if case .offline = overview.status {
+            HostRowLabel(title: "Login Shell", subtitle: "Available once connected")
                 .foregroundStyle(.secondaryText)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityIdentifier("hosts.tool.loginShell.unavailable")
+        } else if isReadOnly {
+            // 唯讀裝置進不了登入 Shell(#1110):入口留著,用白話說明為什麼不能點。
+            HostRowLabel(title: "Login Shell", subtitle: "This device can only look, so it can’t open a terminal on this host.")
+                .foregroundStyle(.secondaryText)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityIdentifier("hosts.tool.loginShell.readOnly")
+        } else {
+            // 全螢幕開啟,不是 push(#1266)。
+            Button { flow.openLoginShell(overview.host) } label: {
+                HostRowLabel(title: "Login Shell")
+            }
+            .listAction()
+            .accessibilityIdentifier("hosts.tool.loginShell")
         }
     }
 
@@ -277,11 +291,9 @@ struct HostADERow: View {
     let value: String
 
     var body: some View {
-        Section {
-            HostRowLabel(title: "ADE", detail: Text(verbatim: value))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("hosts.ade")
-        }
+        HostRowLabel(title: "ADE", detail: Text(verbatim: value))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("hosts.ade")
     }
 }
 
@@ -292,13 +304,11 @@ struct HostConnectionSection: View {
     let hosts: HostsModel
 
     var body: some View {
-        Section {
-            NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
-                HostRowLabel(title: "Connection Methods", detail: overview.connectionBadge.map { Text(verbatim: $0.text) })
-            }
-            .accessibilityValue(overview.connectionBadge.map { Text($0.voiceOver) } ?? Text(verbatim: ""))
-            .accessibilityIdentifier("hosts.connection")
+        NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
+            HostRowLabel(title: "Connection Methods", detail: overview.connectionBadge.map { Text(verbatim: $0.text) })
         }
+        .accessibilityValue(overview.connectionBadge.map { Text($0.voiceOver) } ?? Text(verbatim: ""))
+        .accessibilityIdentifier("hosts.connection")
     }
 }
 
