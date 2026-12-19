@@ -126,6 +126,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentQuestions
     /// `permission.answer` 的 `message` 當拒絕理由(raychiutw/purrdr.host#199;`welcome.features` 的 `deny_reason`)。
     case denyReason
+    /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
+    case agentActivation
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -159,6 +161,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentRequests: "agent_requests"
         case .agentQuestions: "agent_questions"
         case .denyReason: "deny_reason"
+        case .agentActivation: "agent_activation"
         case .slashListContext: "slash_list_context"
         case .deviceApproval: DeviceApprovalFeature.name
         case .paneScreenAgentsStatus: "pane_screen_agents_status"
