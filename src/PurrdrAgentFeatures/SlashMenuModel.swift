@@ -170,7 +170,12 @@ public final class SlashMenuModel {
         trigger = next
         refilter()
         // `$` 只在已知有 `$` 項目的聊天才觸發載入(Claude 等沒有的聊天不送多餘請求)。
-        if let next, next.prefix == "/" || hasItems(withPrefix: next.prefix) { refreshIfNeeded(retryAfterGivingUp: true) }
+        if let next, shouldRefresh(for: next) { refreshIfNeeded(retryAfterGivingUp: true) }
+    }
+
+    /// 這個觸發要不要順便載入或重讀清單:`/` 一律要;`$` 只有已載入且有 `$` 項目的聊天才要(沒有的不送多餘請求)。
+    package func shouldRefresh(for trigger: Trigger) -> Bool {
+        trigger.prefix == "/" || hasItems(withPrefix: trigger.prefix)
     }
 
     private func hasItems(withPrefix prefix: String) -> Bool {

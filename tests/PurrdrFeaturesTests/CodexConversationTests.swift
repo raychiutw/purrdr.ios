@@ -139,13 +139,19 @@ struct CodexConversationTests {
         #expect(recorded.withLock { $0 }.isEmpty)
     }
 
-    @Test("沒有 $ 項目的清單:打 $ 不出選單、不進載入中(載入的觸發條件在 SlashMenuModel.update,只認已載入且有 $ 項目的清單)")
-    func dollarWithoutDollarItemsShowsNothing() async throws {
-        let menu = SlashMenuModel(loader: { SlashMenuModelTests.catalog })
-        menu.update(draft: "/")
-        await menu.load()
-        menu.update(draft: "$")
-        #expect(!menu.isVisible)
-        #expect(!menu.isLoading)
+    @Test("$ 觸發載入的條件(同步斷言,不等背景 Task):Claude 這類沒有 $ 項目的清單不觸發,/ 一律觸發,有 $ 項目的才觸發")
+    func dollarTriggersLoadOnlyWithDollarItems() async throws {
+        let dollar = SlashMenuModel.Trigger(range: 0..<1, query: "", placement: .leading, prefix: "$")
+        let slash = SlashMenuModel.Trigger(range: 0..<1, query: "", placement: .leading, prefix: "/")
+
+        let claude = SlashMenuModel(loader: { SlashMenuModelTests.catalog })
+        #expect(!claude.shouldRefresh(for: dollar), "還沒載入:不知道有沒有 $ 項目,不觸發")
+        await claude.load()
+        #expect(claude.shouldRefresh(for: slash))
+        #expect(!claude.shouldRefresh(for: dollar))
+
+        let codex = SlashMenuModel(loader: { SlashMenuDollarTests.catalog })
+        await codex.load()
+        #expect(codex.shouldRefresh(for: dollar))
     }
 }
