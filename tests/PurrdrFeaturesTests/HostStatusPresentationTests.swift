@@ -28,6 +28,24 @@ struct HostStatusPresentationTests {
         #expect(presentation.title == title)
     }
 
+    @Test("備援中:線上的名稱是「Online · Failed Over」,主機頁與清單列同一份;手動指定與其他狀態不變")
+    func failedOverTitle() {
+        var overview = Self.overview(.online)
+        overview.failoverNote = .init(kind: .failedOver, currentName: "Relay Mode", preferredName: "SSH", notices: [])
+        #expect(HostStatusPresentation(overview).title == "Online · Failed Over")
+        #expect(HostStatusPresentation(overview).indicator == .accent)
+        overview.failoverNote = .init(kind: .manual, currentName: "Relay Mode", preferredName: "SSH", notices: [])
+        #expect(HostStatusPresentation(overview).title == "Online")
+        overview.failoverNote = nil
+        #expect(HostStatusPresentation(overview).title == "Online")
+        // 備援中但還沒連上、離線:不寫「線上」
+        for status in [HostOverview.Status.connecting, .offline(message: "x", lastConnected: nil), .needsPairing] {
+            var o = Self.overview(status)
+            o.failoverNote = .init(kind: .failedOver, currentName: "a", preferredName: "b", notices: [])
+            #expect(HostStatusPresentation(o).title == HostStatusPresentation(status).title)
+        }
+    }
+
     @Test("連線方式頁:需要配對與需要重新確認有各自的處理入口,其他狀態沒有")
     func attentionActions() {
         #expect(ConnectionAttention(Self.overview(.needsPairing)).action == .enterPairingCode)

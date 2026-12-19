@@ -11963,6 +11963,17 @@
         }
       }
     },
+    "Online · Failed Over" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線上 · 備援中"
+          }
+        }
+      }
+    },
     "Online · View Only" : {
       "extractionState" : "manual",
       "localizations" : {
