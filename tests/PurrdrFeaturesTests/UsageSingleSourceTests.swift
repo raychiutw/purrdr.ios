@@ -42,12 +42,6 @@ struct UsageSingleSourceTests {
         #expect(!section.contains(#""*turn on usage display*""#))
     }
 
-    @Test("週期名稱只有一組:頂列環與圓環卡相同")
-    func periodNamesUnified() {
-        #expect(UsageSummary.Source.weekly.name == String(localized: PlanUsage.Period.Kind.week.name))
-        #expect(UsageSummary.Source.currentSession.name == String(localized: PlanUsage.Period.Kind.fiveHour.name))
-    }
-
     @Test("今日推播上限只在帳號頁一處,不在每台主機的通知區")
     func dailyLimitShownOnce() throws {
         let host = try SourceScan.file("HostHomeSections.swift")

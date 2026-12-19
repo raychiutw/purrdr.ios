@@ -6,6 +6,24 @@ import SwiftUI
 /// 不自加寬度(交給系統排版);永遠顯示:一進聊天是系統載入動畫(#644),讀到資料換成百分比環,沒有資料是空環。
 /// 點了開面板(iPad popover、iPhone sheet),從按鈕展開,載入中也可以點。
 struct UsageRingButton: View {
+    let data: UsageRingData
+
+    private var state: UsageRingState { data.state }
+
+    var body: some View {
+        Button(action: data.tap) {
+            UsageRingView(state: state)
+        }
+        .accessibilityLabel(Text(verbatim: state.summary?.accessibilityText ?? String(localized: "Usage")))
+        .accessibilityValue(Text(state == .loading ? "Loading" : ""))
+        .accessibilityHint(Text("Shows usage and details."))
+        .accessibilityIdentifier("conversation.usage")
+        .conversationPanelPopover(isPresented: data.showsPopover, model: data.model, usageSection: data.usageSection, display: data.display)
+    }
+}
+
+/// 用量環按鈕需要的資料(#1500):聊天頂列與 Pane 終端機頂列共用同一份,只傳資料與點擊動作,不傳畫面。
+struct UsageRingData {
     let state: UsageRingState
     /// regular 寬度才用的 popover 開關(compact 的 sheet 掛在聊天畫面上)。
     let showsPopover: Binding<Bool>
@@ -13,17 +31,6 @@ struct UsageRingButton: View {
     let model: ConversationModel
     let usageSection: UsageSectionModel?
     let display: PlanUsageModel.Display
-
-    var body: some View {
-        Button(action: tap) {
-            UsageRingView(state: state)
-        }
-        .accessibilityLabel(Text(verbatim: state.summary?.accessibilityText ?? String(localized: "Usage")))
-        .accessibilityValue(Text(state == .loading ? "Loading" : ""))
-        .accessibilityHint(Text("Shows usage and details."))
-        .accessibilityIdentifier("conversation.usage")
-        .conversationPanelPopover(isPresented: showsPopover, model: model, usageSection: usageSection, display: display)
-    }
 }
 
 /// 用量環:一個小圓環,填滿比例是顯示的數字,顏色依等級(一般、70% 起橙、85% 起紅);數字另在 VoiceOver 與面板。
