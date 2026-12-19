@@ -24,6 +24,13 @@ extension HTTPSHostConnection: AgentActivationManaging {
         return Self.activations(result.agents)
     }
 
+    public func registerAgents(_ agents: [AgentID]) async throws -> [AgentActivation] {
+        let names = agents.map(\.canonicalName)
+        let reply = try await sendActivation { .agentActivationRegister(.init(requestId: $0, agents: names)) }
+        guard case .agentActivationRegisterResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return Self.activations(result.agents)
+    }
+
     /// 整段(含撥號、握手與能力檢查)都在期限內;能力沒宣告就不送。
     private func sendActivation(
         _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
