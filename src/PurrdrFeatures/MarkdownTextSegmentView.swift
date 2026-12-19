@@ -31,6 +31,8 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
         context.coordinator.messageMarkdown = messageMarkdown
         view.openURL = openURL
         view.authorPrefix = authorPrefix
+        // 訊息文字(有訊息原文):長按交給訊息選單(#1523),點兩下照舊選取。
+        view.leavesLongPressToMessageMenu = messageMarkdown != nil
         view.paragraphIdentifier = accessibilityIdentifier
         let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
         view.show(document, category: category)
@@ -92,6 +94,8 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
 /// VoiceOver 依段落朗讀:每段一個元素,段內的連結與主機路徑各自一個可點的元素。
 final class MarkdownSegmentTextView: UITextView {
     var openURL: OpenURLAction?
+    /// 長按不進入文字選取(#1523):由外層(列表或 SwiftUI)的訊息選單接手;點兩下與拖曳把手的選取不受影響。
+    var leavesLongPressToMessageMenu = false
     var authorPrefix: String? {
         didSet { if oldValue != authorPrefix { cachedElements = nil } }
     }
@@ -157,6 +161,11 @@ final class MarkdownSegmentTextView: UITextView {
         let attributes = text.attributes(at: text.length - 1, effectiveRange: nil)
         guard attributes[.attachment] == nil, let font = attributes[.font] as? UIFont else { return 0 }
         return max(font.leading, 0)
+    }
+
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if leavesLongPressToMessageMenu, gestureRecognizer is UILongPressGestureRecognizer { return false }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 
     /// 唯讀的 UITextView 在有選取時不給「全選」;跨好幾段選取要它(#768、#830),還沒全選就提供。

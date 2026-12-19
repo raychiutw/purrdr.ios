@@ -173,6 +173,7 @@ public struct ConversationView: View {
                 ))
                 .environment(\.markdownBlocks, MarkdownBlockSource(blocks: { [model] in model.markdownBlocks(for: $0) }))
                 .environment(\.quoteReply, QuoteReplySource(quote: { [model] in model.quote($0) }))
+                .environment(\.messageMenuInList, true)
         )
     }
 
@@ -195,6 +196,14 @@ public struct ConversationView: View {
                 hasCopyableContent: display.copyableContent != nil, hasShareableFile: shareableFile != nil, canRevealInFiles: revealRoutes != nil)
             return ChatListMenuPlan.items(for: kind).map {
                 menuEntry($0, card: card, display: display, shareableFile: shareableFile, revealRoutes: revealRoutes)
+            }
+        case .agentText(let text):
+            let plain = MessagePlainText.make(blocks: model.markdownBlocks(for: text))
+            return ChatListMenuPlan.messageItems(plainText: plain).map { menuItem in
+                switch menuItem {
+                case .shareMessage: ChatListMenuEntry(item: menuItem, shareText: plain)
+                default: ChatListMenuEntry(item: menuItem) { Clipboard.copy(plain) }
+                }
             }
         case .shell(let run):
             let output = ShellRunDisplay(run: run).copyableOutput
@@ -637,6 +646,7 @@ struct AgentMessageView: View {
             }
             messageBody(blocks)
                 .environment(\.agentMessageMarkdown, text.markdown)
+                .messageMenu(plainText: MessagePlainText.make(blocks: blocks))
             if let openedPath {
                 HostPathOpenStatus(path: openedPath, loads: context.loads) {
                     context.loads?.cancelOpen(openedPath)

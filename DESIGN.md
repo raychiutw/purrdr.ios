@@ -106,6 +106,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 4. **等寬文字的角色固定**(`TextRole`,值都是 text style):程式碼區塊 `codeBlock`(callout);行內程式碼 `inlineCode(of:)`(周圍文字的 text style 加等寬,UIKit 用 `purrdrMonospaced`);指令與可拷貝的片段 `command`(footnote);路徑、指紋等次要識別字 `identifier`(caption)。(#880 已全面套用:原始碼沒有直接寫 `.monospaced()` 的文字,`TypographyUsageTests` 守門;主機金鑰指紋、檔案與資料夾路徑用 `identifier`,指令、log、diff、shell 輸出用 `command`,輸入框、slash 指令名與連線目標隨周圍字級用 `inlineCode(of:)`。)
 5. **終端機是唯一例外**(`TerminalTypography`):格子行高 = 字型 ascent + descent(leading 0、SwiftTerm `lineSpacing` 1.0),字級由使用者調,框線字元上下才接得起來;捲動距離與組字浮層都用同一個格子高(`cellHeight(for:)`)。
 6. 數學式附件比行高時,那一行由 TextKit 依附件高度撐高,不算違規。
+6a. **訊息選單**(#1523、spec #1522):長按 Agent 回覆(文字、程式碼區塊、表格任何位置)出同一組訊息選單,目前有「複製」「分享」(`ChatListMenuItem.copyMessage`／`shareMessage`,項目規則只在核心 `ChatListMenuPlan.messageItems`)。兩者用同一份純文字(`MessagePlainText`:畫面上看得到的字,程式碼只留內容、表格每列一行以 Tab 分隔、數學式與 Mermaid 放原始碼、連結留顯示文字、圖片不輸出),分享走系統分享面板、不附對話標題或主機名稱;只有圖片的訊息沒有選單。長按不再進入文字選取(`MarkdownSegmentTextView.leavesLongPressToMessageMenu`),點兩下照舊選取。對話列表由 UIKit 的長按選單呈現,其他畫面(Subagent 等)由訊息自己掛 `contextMenu`(`MessageMenu`),兩處讀同一份規則。工具步驟、委派卡、核准卡、提問卡不加。
 7. **Agent 訊息的區塊節奏**(#877):`UITextView` 的最後一行含 text style 的 leading(Large 約 1.7pt),SwiftUI 的 `Text` 不含。文字段(`MarkdownSegmentTextView.readingSize`)在畫面上**扣掉最後一行的 leading**,text container 照舊排得下最後一行;文字段上緣與下緣的留白相同,段落與程式碼區塊、表格之間的間距(VStack 10pt)上下相等。Markdown 標題用 `TextRole.heading(level:)`(1 級 title2 粗體、2 級 title3 粗體、其餘 headline)。
 
 ### 狀態色(#237)

@@ -67,7 +67,7 @@ struct MarkdownView: View {
                         authorPrefix: index == 0 ? authorPrefix : nil,
                         accessibilityIdentifier: paragraphIdentifier)
                 case .block(let block):
-                    BlockView(block: block).quoteMessageMenu()
+                    BlockView(block: block)
                 }
             }
             #else
@@ -80,25 +80,31 @@ struct MarkdownView: View {
     }
 }
 
-/// 程式碼、表格、引用、水平線這些非文字區塊:長按出「引用整則」(#894)。文字區由 `MarkdownTextSegmentView` 的選取選單處理,
-/// 所以這個 contextMenu 只掛在非文字區塊上,不會跟文字選取的長按搶手勢。
-private struct QuoteMessageMenu: ViewModifier {
-    @Environment(\.quoteReply) private var quoteReply
-    @Environment(\.agentMessageMarkdown) private var messageMarkdown
+/// 訊息選單(#1523):對話列表由 UIKit 呈現(`messageMenuInList`),其他畫面(Subagent 等)在訊息上掛同一組項目。
+/// 項目規則只在核心的 `ChatListMenuPlan.messageItems`。
+struct MessageMenu: ViewModifier {
+    let plainText: String
+    @Environment(\.messageMenuInList) private var inList
 
     func body(content: Content) -> some View {
-        if let quoteReply, let messageMarkdown {
-            content.contextMenu {
-                Button("Quote Message", systemImage: "text.quote") { quoteReply.quote(messageMarkdown) }
-            }
-        } else {
+        let items = ChatListMenuPlan.messageItems(plainText: plainText)
+        if inList || items.isEmpty {
             content
+        } else {
+            content.contextMenu {
+                ForEach(items, id: \.self) { item in
+                    switch item {
+                    case .shareMessage: ShareLink(item: plainText)
+                    default: Button("Copy", systemImage: "document.on.document") { Clipboard.copy(plainText) }
+                    }
+                }
+            }
         }
     }
 }
 
-private extension View {
-    func quoteMessageMenu() -> some View { modifier(QuoteMessageMenu()) }
+extension View {
+    func messageMenu(plainText: String) -> some View { modifier(MessageMenu(plainText: plainText)) }
 }
 
 private struct BlockView: View {

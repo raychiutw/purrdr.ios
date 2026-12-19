@@ -7,6 +7,8 @@ import UIKit
 struct ChatListMenuEntry {
     let item: ChatListMenuItem
     var shareURL: URL?
+    /// 分享一段純文字(訊息選單,#1523)。
+    var shareText: String?
     var perform: @MainActor () -> Void = {}
 }
 
@@ -28,6 +30,8 @@ extension ChatListMenuItem {
         case .share: Presentation(title: String(localized: "Share"), symbolName: "square.and.arrow.up")
         case .copyOutput: Presentation(title: String(localized: "Copy Output"), symbolName: Self.copySymbolName)
         case .copyCommand: Presentation(title: String(localized: "Copy Command"), symbolName: Self.copySymbolName)
+        case .copyMessage: Presentation(title: String(localized: "Copy"), symbolName: Self.copySymbolName)
+        case .shareMessage: Presentation(title: String(localized: "Share"), symbolName: "square.and.arrow.up")
         case .cancelSending: Presentation(title: String(localized: "Cancel Sending"), symbolName: "xmark", isDestructive: true)
         }
     }

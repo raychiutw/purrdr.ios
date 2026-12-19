@@ -104,6 +104,17 @@ struct AgentTextSelectionTests {
         #expect(mounted.model.draft.contains("> The export now writes **date, amount, note**"))
     }
 
+    @Test("訊息文字的長按不進入文字選取,交給訊息選單(#1523);點兩下的選取不受影響")
+    func longPressIsLeftToMessageMenu() async throws {
+        let (mounted, text, _) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        #expect(text.leavesLongPressToMessageMenu)
+        let longPresses = (text.gestureRecognizers ?? []).compactMap { $0 as? UILongPressGestureRecognizer }
+        for press in longPresses { #expect(!text.gestureRecognizerShouldBegin(press)) }
+        let taps = (text.gestureRecognizers ?? []).compactMap { $0 as? UITapGestureRecognizer }.filter { $0.numberOfTapsRequired == 2 }
+        for tap in taps { #expect(text.gestureRecognizerShouldBegin(tap)) }
+    }
+
     @Test("沒有 standardEdit 那組時(系統選單項目不一樣):「拷貝為 Markdown」與「引用」接在最後,不越界")
     func editMenuWithoutStandardEditGroupDoesNotCrash() async throws {
         let (mounted, text, _) = try await mountedText()
