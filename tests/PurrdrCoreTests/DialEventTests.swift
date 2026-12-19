@@ -214,7 +214,8 @@ struct DialEventTests {
     /// 開傳輸永遠不回(模擬卡住的撥號)。
     struct NeverOpensTransport: HostServiceTransport {
         func open(bearerToken: String) async throws -> any WebSocketSession {
-            try await Task.sleep(for: .seconds(3600))
+            // 永不產生元素的串流:只有取消才會結束(不靠時間)。
+            for await _ in AsyncStream<Int>.makeStream().stream {}
             throw CancellationError()
         }
     }
