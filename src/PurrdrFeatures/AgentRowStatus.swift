@@ -42,7 +42,8 @@ enum AgentRowStatus: Equatable {
         if input.support == .outdated { return .updateHostService }
         // 以下只看啟用中的:沒啟用的 Agent 不顯示設定內容(spec 使用者故事 25)。
         let activation = input.isEnabled ? input.activation : nil
-        if input.isEnabled, input.requestFailed { return .requestFailed }
+        // 請求沒送到:啟用或停用都算(停用失敗時本機已關、主機仍啟用,也要能再試)。
+        if input.requestFailed { return .requestFailed }
         if let activation, activation.isEnabled {
             if activation.items.contains(where: { $0.state == .failed }) { return .setupFailed }
             if activation.items.contains(where: { $0.state == .locked }) { return .locked }

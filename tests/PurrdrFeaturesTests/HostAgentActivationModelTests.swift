@@ -139,6 +139,51 @@ struct HostAgentActivationModelTests {
         #expect(model.statusLine(for: .claude) == .detected)
     }
 
+    @Test("停用失敗:本機已關、主機仍啟用,顯示連不上,再試一次重送停用")
+    func disableFailureOffersRetry() async {
+        let fake = FakeActivation()
+        fake.replies = [[Self.claude()]]
+        let model = model(fake, enabled: [.claude])
+        await model.load()
+        fake.failure = HostServiceError.unreachable
+        model.setEnabled(.claude, false)
+        await model.settle()
+        #expect(model.row(for: .claude)?.isEnabled == false)
+        #expect(model.statusLine(for: .claude) == .requestFailed)
+        fake.failure = nil
+        fake.replies = [[Self.claude(enabled: false, count: 0)]]
+        model.retry(.claude)
+        await model.settle()
+        #expect(fake.calls == [.status, .disable(.claude), .disable(.claude)])
+        #expect(model.statusLine(for: .claude) == .detected)
+    }
+
+    @Test("主機回了認不得的項目或原因碼:model 照樣顯示,並記一筆診斷(只記類別)")
+    func unknownItemsAreReported() async {
+        let fake = FakeActivation()
+        let odd = Self.claude(items: [.init(kind: .unknown, state: .installed), .init(kind: .claudeHook, state: .locked, reason: "brand_new_code")])
+        fake.replies = [[odd]]
+        let reports = ReportBox()
+        let model = HostAgentSettingsModel(
+            enabled: [.claude], detect: { [.claude] }, save: { _ in }, activation: fake, advertises: { true }, isReadOnly: { false },
+            reportUnknown: { reports.kinds.formUnion($0) })
+        await model.load()
+        #expect(model.statusLine(for: .claude) == .locked)
+        #expect(model.lockedReason(for: .claude) == .unrecognized)
+        #expect(reports.kinds == [.agentActivation])
+    }
+
+    final class ReportBox { var kinds: Set<InterpretationKind> = [] }
+
+    @Test("被鎖住時,說明依原因碼挑;失敗共用一句")
+    func lockedReasonPicksExplanation() async {
+        let fake = FakeActivation()
+        fake.replies = [[Self.claude(items: [.init(kind: .claudeHook, state: .locked, reason: "claude_settings_locked")])]]
+        let model = model(fake, enabled: [.claude])
+        await model.load()
+        #expect(model.lockedReason(for: .claude) == .claudeSettingsLocked)
+    }
+
     @Test("讀狀態沿用已記下的「需重開」,停用後清掉")
     func restartFlagSurvivesStatusRead() async {
         let fake = FakeActivation()
@@ -199,6 +244,18 @@ struct AgentRowStatusTests {
               expected: .otherDevices(2)),
         .init(name: "只有這支啟用:已偵測到", input: .init(isEnabled: true, detection: .detected, activation: activation(), support: .supported),
               expected: .detected),
+        .init(name: "Codex 標題設定失敗:顯示設定失敗",
+              input: .init(isEnabled: true, detection: .detected, activation: activation(items: [.init(kind: .codexPaneTitle, state: .failed)]), support: .supported),
+              expected: .setupFailed),
+        .init(name: "Antigravity 手機核准被鎖住:顯示被鎖住",
+              input: .init(isEnabled: true, detection: .detected, activation: activation(items: [.init(kind: .antigravityApproval, state: .locked)]), support: .supported),
+              expected: .locked),
+        .init(name: "Antigravity 用量讀取失敗:顯示設定失敗",
+              input: .init(isEnabled: true, detection: .detected, activation: activation(items: [.init(kind: .antigravityUsage, state: .failed)]), support: .supported),
+              expected: .setupFailed),
+        .init(name: "停用請求沒送到(本機已關、主機仍啟用):顯示連不上並可再試",
+              input: .init(isEnabled: false, detection: .detected, activation: activation(), support: .supported, requestFailed: true),
+              expected: .requestFailed),
         .init(name: "沒啟用:不顯示失敗,只說偵測結果",
               input: .init(isEnabled: false, detection: .detected, activation: activation(enabled: false, count: 0, items: [.init(kind: .agentIntegration, state: .failed)]), support: .supported),
               expected: .detected),

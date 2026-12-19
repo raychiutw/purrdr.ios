@@ -41,6 +41,8 @@ public final class HostAgentSettingsModel {
     private var activations: [AgentID: AgentActivation] = [:]
     /// 啟用或停用的請求沒送到主機的 Agent。
     private var requestFailed: Set<AgentID> = []
+    /// 沒送到的請求是啟用(true)還是停用(false);「再試一次」重送同一個。
+    private var failedIntent: [AgentID: Bool] = [:]
     private(set) var support: AgentRowStatus.HostSupport = .unknown
 
     private let detect: @MainActor () async throws -> Set<AgentID>
@@ -52,13 +54,16 @@ public final class HostAgentSettingsModel {
     /// 主機服務有沒有宣告 `agent_activation`;`nil` 是不知道(連不上)。
     private let advertises: @MainActor () async -> Bool?
     private let isReadOnly: @MainActor () -> Bool
+    /// 主機回了認不得的項目、狀態或原因碼時記診斷(只記類別)。
+    private let reportUnknown: @MainActor (Set<InterpretationKind>) -> Void
     /// 最近一次送往主機的請求(測試等它做完)。
     private(set) var pending: Task<Void, Never>?
 
     public init(
         enabled: Set<AgentID>, detect: @escaping @MainActor () async throws -> Set<AgentID>, save: @escaping @MainActor (Set<AgentID>) -> Void,
         current: (@MainActor () -> Set<AgentID>)? = nil, activation: (any AgentActivationManaging)? = nil,
-        advertises: @escaping @MainActor () async -> Bool? = { nil }, isReadOnly: @escaping @MainActor () -> Bool = { false }
+        advertises: @escaping @MainActor () async -> Bool? = { nil }, isReadOnly: @escaping @MainActor () -> Bool = { false },
+        reportUnknown: @escaping @MainActor (Set<InterpretationKind>) -> Void = { _ in }
     ) {
         self.enabled = enabled
         self.detect = detect
@@ -67,6 +72,7 @@ public final class HostAgentSettingsModel {
         self.activation = activation
         self.advertises = advertises
         self.isReadOnly = isReadOnly
+        self.reportUnknown = reportUnknown
     }
 
     public var rows: [Row] {
@@ -90,6 +96,17 @@ public final class HostAgentSettingsModel {
                 requestFailed: requestFailed.contains(agent)))
     }
 
+    /// 被鎖住時的原因種類(只用來挑白話說明);沒有被鎖住的項目是 `nil`。
+    func lockedReason(for agent: AgentID) -> AgentActivationReason? {
+        guard enabled.contains(agent), let item = activations[agent]?.firstItem(.locked) else { return nil }
+        return AgentActivationReason(code: item.reason, state: .locked)
+    }
+
+    /// 設定失敗的項目裡有 herdr 整合(只有這種才給可拷貝到主機的指令)。
+    func failedIntegration(for agent: AgentID) -> Bool {
+        activations[agent]?.items.contains { $0.state == .failed && $0.kind == .agentIntegration } ?? false
+    }
+
     /// 啟用中的 Agent 名稱(主機頁列的副標);全關是空陣列。
     public var enabledNames: [String] { Self.enabledNames(of: enabled) }
 
@@ -107,15 +124,19 @@ public final class HostAgentSettingsModel {
         if isEnabled { enabled.insert(agent) } else { enabled.remove(agent) }
         save(enabled)
         requestFailed.remove(agent)
+        failedIntent[agent] = nil
         guard canSendToHost else { return }
         send(agent, enable: isEnabled)
     }
 
-    /// 「再試一次」:再送一次啟用(主機只補沒裝好的項目)。唯讀、太舊或沒啟用時不做事。
+    /// 「再試一次」:重送沒送到的那個請求(預設是啟用;主機只補沒裝好的項目)。唯讀、太舊時不做事;
+    /// 停用失敗時本機已關,重送的是停用。
     public func retry(_ agent: AgentID) {
-        guard canSendToHost, enabled.contains(agent) else { return }
+        let intent = failedIntent[agent] ?? true
+        guard canSendToHost, !intent || enabled.contains(agent) else { return }
         requestFailed.remove(agent)
-        send(agent, enable: true)
+        failedIntent[agent] = nil
+        send(agent, enable: intent)
     }
 
     /// 畫面出現:偵測一次、讀主機的啟用狀態,逐列標示。
@@ -161,12 +182,15 @@ public final class HostAgentSettingsModel {
                 self?.support = .outdated
             } catch {
                 self?.requestFailed.insert(agent)
+                self?.failedIntent[agent] = enable
             }
         }
     }
 
     /// 套用主機回的狀態。`restart_required` 只在啟用的回覆為真,之後讀狀態不保留:沿用我們已記下、仍啟用中的旗標,停用就清掉。
     private func merge(_ latest: [AgentActivation]) {
+        let unknown = UnknownInterpretation.kinds(in: latest)
+        if !unknown.isEmpty { reportUnknown(unknown) }
         for var entry in latest {
             if entry.isEnabled, activations[entry.agent]?.restartRequired == true { entry.restartRequired = true }
             if !entry.isEnabled { entry.restartRequired = false }

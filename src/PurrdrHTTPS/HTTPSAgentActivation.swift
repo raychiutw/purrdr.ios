@@ -43,13 +43,13 @@ extension HTTPSHostConnection: AgentActivationManaging {
         wire.map { entry in
             AgentActivation(
                 agent: AgentID(herdrName: entry.agent), isEnabled: entry.enabled, deviceCount: entry.deviceCount,
-                items: entry.items.compactMap(item(from:)), restartRequired: entry.restartRequired)
+                items: entry.items.map(item(from:)), restartRequired: entry.restartRequired)
         }
     }
 
-    /// 不認得的項目(協定之後會增加)忽略。
-    private static func item(from wire: HostServiceProtocol.AgentActivationItem) -> AgentActivation.Item? {
-        guard let kind = AgentActivation.Item.Kind(rawValue: wire.item) else { return nil }
+    /// 不認得的項目(協定之後會增加)留成 `.unknown`,由上層記診斷。
+    private static func item(from wire: HostServiceProtocol.AgentActivationItem) -> AgentActivation.Item {
+        let kind = AgentActivation.Item.Kind(name: wire.item)
         let state: AgentActivation.Item.State = switch wire.state {
         case .installed: .installed
         case .notInstalled: .notInstalled

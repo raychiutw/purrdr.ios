@@ -18,14 +18,17 @@ struct HostServiceAgentActivationTests {
     {"type":"agent_activation.status.result","agents":[
       {"agent":"claude","enabled":true,"device_count":2,"items":[
         {"item":"agent_integration","state":"installed"},
-        {"item":"claude_hook","state":"locked","reason":"settings_locked","message":"settings.json sets disableAllHooks"},
+        {"item":"claude_hook","state":"locked","reason":"claude_settings_locked","message":"settings.json sets disableAllHooks"},
         {"item":"future_thing","state":"installed"}],"restart_required":true},
+      {"agent":"agy","enabled":true,"device_count":1,"items":[
+        {"item":"antigravity_approval","state":"locked","reason":"antigravity_approval_settings_not_json"},
+        {"item":"antigravity_usage","state":"failed","reason":"antigravity_usage_write_failed"}],"restart_required":false},
       {"agent":"codex","enabled":false,"device_count":0,"items":[
         {"item":"agent_integration","state":"failed","reason":"agent_integration_agent_not_found","message":"codex directory not found"}],"restart_required":false}
     ]}
     """#
 
-    @Test("查狀態:送 agent_activation.status,轉成型別化的狀態,不認得的項目忽略")
+    @Test("查狀態:送 agent_activation.status,轉成型別化的狀態,不認得的項目留成 unknown,不丟掉")
     func statusMapsStates() async throws {
         let (connection, socket) = Self.connect(["agent_activation.status": Self.reply])
 
@@ -34,9 +37,13 @@ struct HostServiceAgentActivationTests {
         #expect(socket.messages(ofType: "agent_activation.status").count == 1)
         let claude = try #require(agents.first { $0.agent == .claude })
         #expect(claude.isEnabled && claude.deviceCount == 2 && claude.otherDeviceCount == 1 && claude.restartRequired)
-        #expect(claude.items.map(\.kind) == [.agentIntegration, .claudeHook])
-        #expect(claude.items.last?.state == .locked)
-        #expect(claude.items.last?.reason == "settings_locked")
+        #expect(claude.items.map(\.kind) == [.agentIntegration, .claudeHook, .unknown])
+        #expect(claude.items[1].state == .locked)
+        #expect(claude.items[1].reason == "claude_settings_locked")
+        #expect(UnknownInterpretation.kinds(in: agents) == [.agentActivation], "不認得的項目要記診斷")
+        let agy = try #require(agents.first { $0.agent == .agy })
+        #expect(agy.items.map(\.kind) == [.antigravityApproval, .antigravityUsage])
+        #expect(agy.items.map(\.state) == [.locked, .failed])
         let codex = try #require(agents.first { $0.agent == .codex })
         #expect(!codex.isEnabled && codex.otherDeviceCount == 0)
         #expect(codex.items.first?.state == .failed)
@@ -55,7 +62,7 @@ struct HostServiceAgentActivationTests {
 
         #expect(socket.messages(ofType: "agent_activation.enable").first?["agent"] as? String == "claude")
         #expect(socket.messages(ofType: "agent_activation.disable").first?["agent"] as? String == "codex")
-        #expect(enabled.count == 2 && disabled.count == 2)
+        #expect(enabled.count == 3 && disabled.count == 3)
     }
 
     @Test("主機服務沒宣告 agent_activation(太舊):照實回報,不送訊息")
@@ -137,5 +144,42 @@ private actor AgentActivationMailbox {
     func take() async -> String {
         if !queued.isEmpty { return queued.removeFirst() }
         return await withCheckedContinuation { waiting.append($0) }
+    }
+}
+
+/// 原因碼只用來挑白話說明(purrdr.host#393):分類看 state,原因碼認不得就用通用說明並記診斷。
+@Suite("啟用 Agent:原因碼")
+struct AgentActivationReasonTests {
+    @Test("每個 locked 原因碼對應一種說明", arguments: [
+        ("claude_settings_locked", AgentActivationReason.claudeSettingsLocked),
+        ("claude_settings_not_json", .claudeSettingsUnreadable),
+        ("codex_pane_title_config_unsafe", .codexConfigUnreadable),
+        ("codex_pane_title_settings_locked", .codexConfigReadOnly),
+        ("antigravity_approval_settings_not_json", .antigravityApprovalUnreadable),
+        ("antigravity_approval_settings_locked", .antigravityApprovalReadOnly),
+        ("antigravity_usage_settings_not_json", .antigravityUsageUnreadable),
+        ("antigravity_usage_settings_locked", .antigravityUsageReadOnly),
+    ])
+    func lockedCodes(_ pair: (String, AgentActivationReason)) {
+        #expect(AgentActivationReason(code: pair.0, state: .locked) == pair.1)
+    }
+
+    @Test("failed 的原因碼共用一句;認不得的碼(含舊的 settings_locked)是 unrecognized 並記診斷", arguments: [
+        "agent_integration_herdr_not_found", "claude_write_failed", "codex_pane_title_journal_failed", "antigravity_usage_internal_error",
+    ])
+    func failedCodes(_ code: String) {
+        #expect(AgentActivationReason(code: code, state: .failed) == .failed)
+    }
+
+    @Test("認不得的原因碼")
+    func unrecognized() {
+        #expect(AgentActivationReason(code: "settings_locked", state: .locked) == .unrecognized)
+        #expect(AgentActivationReason(code: "brand_new_code", state: .failed) == .unrecognized)
+        #expect(AgentActivationReason(code: nil, state: .locked) == .unrecognized)
+        let item = AgentActivation.Item(kind: .claudeHook, state: .locked, reason: "brand_new_code")
+        let activation = AgentActivation(agent: .claude, isEnabled: true, deviceCount: 1, items: [item])
+        #expect(UnknownInterpretation.kinds(in: [activation]) == [.agentActivation])
+        let known = AgentActivation.Item(kind: .claudeHook, state: .locked, reason: "claude_settings_locked")
+        #expect(UnknownInterpretation.kinds(in: [AgentActivation(agent: .claude, isEnabled: true, deviceCount: 1, items: [known])]).isEmpty)
     }
 }

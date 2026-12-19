@@ -2392,6 +2392,28 @@
         }
       }
     },
+    "Antigravity’s approval settings on the host can’t be changed. Make that file editable, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上 Antigravity 的核准設定檔不能修改。請讓它可以編輯，再重新打開"
+          }
+        }
+      }
+    },
+    "Antigravity’s approval settings on the host can’t be read. Fix or delete that file, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到主機上 Antigravity 的核准設定。請修好或刪掉那個檔案，再重新打開"
+          }
+        }
+      }
+    },
     "Antigravity’s settings changed while Purrdr was updating them. Nothing was changed; try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2421,6 +2443,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Antigravity 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Antigravity’s usage settings on the host can’t be changed. Make that file editable, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上 Antigravity 的用量設定檔不能修改。請讓它可以編輯，再重新打開"
+          }
+        }
+      }
+    },
+    "Antigravity’s usage settings on the host can’t be read. Fix or delete that file, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到主機上 Antigravity 的用量設定。請修好或刪掉那個檔案，再重新打開"
           }
         }
       }
@@ -3811,6 +3855,17 @@
         }
       }
     },
+    "Claude Code on the host is set to block this. Change that setting, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Claude Code 設定擋住了這個功能。請先改掉那項設定，再重新打開"
+          }
+        }
+      }
+    },
     "Claude Code reports these numbers while it runs on this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3862,6 +3917,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法修改 Claude Code 的設定檔。請到主機上檢查後再試一次。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings on the host can’t be read. Fix or delete that file, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到主機上 Claude Code 的設定。請修好或刪掉那個檔案，再重新打開"
           }
         }
       }
@@ -4192,6 +4258,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codex 已縮短這個聊天，這裡無法顯示。請在主機上開啟這個聊天查看。"
+          }
+        }
+      }
+    },
+    "Codex’s settings on the host can’t be changed. Make that file editable, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上 Codex 的設定檔不能修改。請讓它可以編輯，再重新打開"
+          }
+        }
+      }
+    },
+    "Codex’s settings on the host can’t be read. Fix or delete that file, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到主機上 Codex 的設定。請修好或刪掉那個檔案，再重新打開"
           }
         }
       }

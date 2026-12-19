@@ -112,7 +112,7 @@ struct HostAgentsContent: View {
         case .setupFailed:
             warning("Setup didn’t finish", id: "\(id).setupFailed")
         case .locked:
-            warning("Blocked by a setting on the host", id: "\(id).locked")
+            warning(Self.lockedText(model.lockedReason(for: row.agent)), id: "\(id).locked")
         case .restartAgent:
             plain("Close \(row.name) on the host and open it again", id: "\(id).restart")
         case .otherDevices(let count):
@@ -123,6 +123,21 @@ struct HostAgentsContent: View {
             plain("Not found", id: "\(id).notFound")
         case .none:
             EmptyView()
+        }
+    }
+
+    /// 被鎖住時每個原因碼一句白話下一步(purrdr.host#393);認不得的原因碼用通用說明。
+    static func lockedText(_ reason: AgentActivationReason?) -> LocalizedStringKey {
+        switch reason {
+        case .claudeSettingsLocked: "Claude Code on the host is set to block this. Change that setting, then switch this on again"
+        case .claudeSettingsUnreadable: "Claude Code’s settings on the host can’t be read. Fix or delete that file, then switch this on again"
+        case .codexConfigUnreadable: "Codex’s settings on the host can’t be read. Fix or delete that file, then switch this on again"
+        case .codexConfigReadOnly: "Codex’s settings on the host can’t be changed. Make that file editable, then switch this on again"
+        case .antigravityApprovalUnreadable: "Antigravity’s approval settings on the host can’t be read. Fix or delete that file, then switch this on again"
+        case .antigravityApprovalReadOnly: "Antigravity’s approval settings on the host can’t be changed. Make that file editable, then switch this on again"
+        case .antigravityUsageUnreadable: "Antigravity’s usage settings on the host can’t be read. Fix or delete that file, then switch this on again"
+        case .antigravityUsageReadOnly: "Antigravity’s usage settings on the host can’t be changed. Make that file editable, then switch this on again"
+        case .failed, .unrecognized, nil: "Blocked by a setting on the host"
         }
     }
 
@@ -150,7 +165,7 @@ struct HostAgentsContent: View {
                 .listAction()
                 .accessibilityIdentifier("hosts.agents.\(key).retry")
         }
-        if model.statusLine(for: row.agent).showsManualCommand {
+        if model.statusLine(for: row.agent).showsManualCommand, model.failedIntegration(for: row.agent) {
             AgentIntegrationManualCommand(command: AgentIntegrationCatalog.manualCommand(for: row.agent), idPrefix: "hosts.agents.\(key).integration")
         }
     }
