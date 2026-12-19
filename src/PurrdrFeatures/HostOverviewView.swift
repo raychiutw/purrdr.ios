@@ -48,7 +48,7 @@ struct HostOverviewView: View {
                             .accessibilityIdentifier("hosts.error")
                     }
                 }
-                ForEach(HostHomeLayout.sections(for: overview), id: \.self) { section in
+                ForEach(HostHomeLayout.sections(for: overview, content: homeContent), id: \.self) { section in
                     sectionView(section)
                 }
             }
@@ -126,13 +126,22 @@ struct HostOverviewView: View {
         }
     }
 
+    /// 畫面層才知道的有無,交給 layout 判斷哪些列、區塊要畫。
+    private var homeContent: HostHomeContent {
+        HostHomeContent(
+            notificationsEntry: HostHomeContent.notificationsEntry(
+                needsSignIn: HostAccountRequirement.needsSignIn(.notifications, phase: member.phase), hasPushState: pushState != nil),
+            hostServiceModel: hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.hostService } != nil,
+            agentSettingsModel: statusCache.agentSettings(for: overview.host, hosts: hosts) != nil)
+    }
+
     private var pushState: HostPush? { hosts.hostPushes.first { $0.host == overview.host } }
 
     // MARK: - 合併的設定區塊(#1490)
 
     private var settingsSection: some View {
         Section {
-            ForEach(HostHomeLayout.settingsRows(for: overview), id: \.self) { row in
+            ForEach(HostHomeLayout.settingsRows(for: overview, content: homeContent), id: \.self) { row in
                 settingsRow(row)
             }
         }
@@ -146,12 +155,11 @@ struct HostOverviewView: View {
         case .connection:
             if let hostID { HostConnectionSection(hostID: hostID, overview: overview, hosts: hosts) }
         case .notifications:
-            let needsSignIn = HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)
-            if needsSignIn || pushState != nil {
-                HostNotificationsRow(
-                    host: overview.host,
-                    status: .resolve(isOn: pushState.map { $0.model.state == .on }, needsSignIn: needsSignIn))
-            }
+            HostNotificationsRow(
+                host: overview.host,
+                status: .resolve(
+                    isOn: pushState.map { $0.model.state == .on },
+                    needsSignIn: HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)))
         case .fileManagement:
             FileManagementSwitchRow(model: hosts.member(for: overview.host).fileManagementSwitch)
         case .loginShell:
