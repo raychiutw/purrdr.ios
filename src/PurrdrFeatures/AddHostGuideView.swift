@@ -590,7 +590,9 @@ struct AddHostGuideView: View {
                     InstructionView(instruction: help)
                         .padding(.top, 6)
                 } label: {
-                    Text("How do I find this?").foregroundStyle(.primary)
+                    // DisclosureGroup 的標籤繼承系統主色(tint),`.primary` 階層樣式會跟著變成主色而對比不足;
+                    // 明確指定 `Color.primary` 才是主要文字色。
+                    Text("How do I find this?").foregroundStyle(Color.primary)
                 }
                 .font(.footnote)
                 .accessibilityIdentifier("guide.help.\(identifier(field))")
