@@ -33,6 +33,26 @@ struct QuoteReplyConversationTests {
         #expect(!readOnlyModel.canReply)
     }
 
+    @Test("回覆(#1525):離線但知道對象(能排離線佇列)仍可回覆")
+    func canReplyWhileOfflineWithQueue() async throws {
+        let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { Date(timeIntervalSince1970: 1_794_614_400) }, deliver: OfflineQueueTests.Deliveries().deliver)
+        let connection = FakeHostConnection()
+        let model = ConversationModel(
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: "w1:p6",
+            knownSessionID: ConversationSendExpectationTests.session, cache: InMemoryConversationCache(),
+            clock: ConversationClock(now: { Date(timeIntervalSince1970: 1_794_614_400) }),
+            sendStages: SendStages(offlineQueue: OfflineQueueStep(queue: queue)))
+        await connection.expect(.snapshot, wire: ConversationSendExpectationTests.snapshot("idle"))
+        await model.poll()
+        #expect(model.canReply)
+
+        await connection.stub(.snapshot, failure: HostServiceError.unreachable)
+        await model.poll()
+        #expect(model.isOffline)
+        #expect(model.canQueueOffline)
+        #expect(model.canReply, "離線排佇列:輸入框還能送,回覆也要在")
+    }
+
     @Test("輸入列是空的:引用放進去,後面留一個空行給使用者打字")
     func quoteIntoEmptyDraft() {
         let (_, model) = Self.opened()

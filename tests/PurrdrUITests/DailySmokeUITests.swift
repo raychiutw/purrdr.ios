@@ -221,8 +221,7 @@ final class DailySmokeUITests: XCTestCase {
             let composer = app.element("composer.text")
             XCTAssertTrue(app.waitForKeyboard(), "回覆後輸入列沒有取得焦點")
             composer.expectValue(containing: "> This is the demo host", timeout: 5)
-            let draftLength = (composer.value as? String)?.count ?? 0
-            composer.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: draftLength + 5))
+            composer.clearDraft()
             app.dismissKeyboard()
             reply.press(forDuration: 1.0)
             let copy = app.buttons["Copy"].firstMatch

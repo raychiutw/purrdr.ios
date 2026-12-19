@@ -521,7 +521,7 @@ final class ConversationUITests: XCTestCase {
         text.expectValue(containing: "the new `testQuotesCommas`.", timeout: 5)
         let pasted = text.value as? String ?? ""
         XCTAssertTrue(pasted.contains("quoted.\n\nAll 7 tests pass"), "兩段之間不是空一行:\(pasted)")
-        clearDraft(text)
+        text.clearDraft()
         app.dismissKeyboard()
     }
 
@@ -548,7 +548,7 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(app.waitForKeyboard(), "回覆後輸入列沒有自動取得焦點")
         text.expectValue(containing: "> Here is a sample of what a chat can show.", timeout: 5)
         text.expectValue(containing: "> func total(_ amounts: [Int]) -> Int {", timeout: 5)
-        clearDraft(text)
+        text.clearDraft()
         app.dismissKeyboard()
 
         // 程式碼區塊:長按標題列(語言名稱那一行)也是同一組訊息選單。
@@ -568,15 +568,6 @@ final class ConversationUITests: XCTestCase {
             nextPage.tap()
         }
         return item
-    }
-
-    /// 清空輸入框的草稿(聚焦後連按刪除)。
-    @MainActor
-    private func clearDraft(_ text: XCUIElement) {
-        // 游標不一定在最後：點右下角把游標放到尾端，再依目前字數刪光。
-        text.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)).tap()
-        let count = (text.value as? String)?.count ?? 0
-        text.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count + 5))
     }
 
     /// 輸入列與鍵盤(單一啟動,原本 9 個測試合併,#374;不送出):建議提示詞只填入不送出(#123、#240)、
@@ -657,7 +648,7 @@ final class ConversationUITests: XCTestCase {
         screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(
             forDuration: 0.05, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         XCTAssertTrue(app.keyboards.firstMatch.waitUntilGone(timeout: 5), "拖曳後鍵盤沒有收起")
-        clearDraft(text)
+        text.clearDraft()
 
         // 長高到 5 行為止,超過在框內捲動(#382)。
         text.typeEnglish("1\n2")
