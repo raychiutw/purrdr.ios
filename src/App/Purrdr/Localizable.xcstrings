@@ -3938,7 +3938,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在主機上關掉 %@,再重新開啟"
+            "value" : "請在主機上關掉 %@，再重新開啟"
           }
         }
       }
@@ -22876,7 +22876,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先更新主機服務,才能設定"
+            "value" : "請先更新主機服務，才能設定"
           }
         }
       }
