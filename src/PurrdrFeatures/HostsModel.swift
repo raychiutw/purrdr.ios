@@ -189,7 +189,6 @@ public final class HostsModel {
     private let demoConsent: any HostWriteConsentStore
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
     private let hostConsent: any HostWriteConsentStore
-    private let agentIntegrationConsent: any AgentIntegrationConsentStoring
     private let fileManagementSettings: any FileManagementSettingsStoring
     /// 每個聊天上次用的模式(聊天或終端機,#1193)。
     private let chatModes: any ChatModeStoring
@@ -276,7 +275,6 @@ public final class HostsModel {
         attachmentStore: any AttachmentStore = FileAttachmentStore.app(),
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
-        agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
         fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
         chatModes: any ChatModeStoring = InMemoryChatModes(),
         questionDraftsDirectory: URL? = nil,
@@ -322,7 +320,6 @@ public final class HostsModel {
         self.hostIcons = hostIcons
         self.demoConsent = demoConsent
         self.hostConsent = hostConsent
-        self.agentIntegrationConsent = agentIntegrationConsent
         self.fileManagementSettings = fileManagementSettings
         self.chatModes = chatModes
         self.pushService = pushService
@@ -360,7 +357,6 @@ public final class HostsModel {
             skeletonRowCounts: skeletonRowCounts,
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
-            agentIntegrationConsent: agentIntegrationConsent,
             fileManagementSettings: fileManagementSettings,
             questionDrafts: { host in
                 guard case .host(let id) = host else { return nil }
@@ -1130,7 +1126,6 @@ public final class HostsModel {
         // 它在排程時就記下了配對雜湊。
         pushService?.forgetLocalRecord(hostID: id.uuidString)
         hostConsent.revokeAll(host: id.uuidString)
-        agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
         fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
         chatModes.forget(hostKey: HostSelection.host(id).storedValue)
         agentList.chatSeen.forget(host: .host(id))

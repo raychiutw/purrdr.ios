@@ -59,13 +59,6 @@ public struct ConversationView: View {
             }
             .safeAreaBar(edge: .bottom) { ConversationBottomBar(model: model, conversationHeight: conversationHeight) }
             .secretCheckSheet(model.secretCheck)
-            // 提問卡與核准卡的「開啟 Claude hook」同意:掛在聊天整頁,不掛在輪詢會重建的卡片上(#1262)
-            .background {
-                Color.clear.writeHostConsent(
-                    .claudeHook, isPresented: model.claudeHooks?.isConfirmingInstall ?? false, idPrefix: "hostStatus.claudeHook.consent",
-                    agree: { model.claudeHooks?.acceptInstall() }, cancel: { model.claudeHooks?.cancelConfirmation() }
-                )
-            }
             .environment(\.bubbleImages, BubbleImageContext(
                 localImage: { [model] in model.localImage(forHostPath: $0) },
                 show: { viewerItem = $0 }
@@ -465,7 +458,7 @@ public struct ConversationView: View {
             }
             .emptyStateLabels()
         case .needsIntegration:
-            // Agent 整合還沒裝好(#828):inline 卡片說明、提供安裝,取代空等。同意畫面接在卡片上。
+            // Agent 設定還沒好(#828、#1487):inline 卡片顯示「正在設定…」或失敗原因加「再試一次」,取代空等。
             AgentIntegrationCard(
                 agentName: model.agentName, status: model.integrationStatus ?? .needsInstall,
                 canInstall: model.agentIntegration?.canInstall ?? false,
@@ -475,7 +468,6 @@ public struct ConversationView: View {
                 manualCommand: model.integrationManualCommand
             )
             .padding(.horizontal, 16)
-            .agentIntegrationConsent(model.agentIntegration)
         case .unsupported:
             ContentUnavailableView {
                 Label("Chat History Isn’t Available", systemImage: "terminal")

@@ -67,7 +67,6 @@ private struct QuestionTerminalOnlyView: View {
                 .accessibilityIdentifier("question.terminalOnly")
             if let conversation {
                 TerminalAnswerIntegrationOffer(model: conversation)
-                ClaudeHookOffer(conversation: conversation)
             }
         }
     }

@@ -15,22 +15,8 @@ enum AgentIntegrationCopy {
         case settings
     }
 
-    static func setUpTitle(agentName: String) -> String {
-        String(localized: "Set Up \(agentName)")
-    }
-
-    /// 還沒裝時的說明;`canInstall` 為 false(唯讀裝置)時改說明只能看。
-    static func explanation(_ context: Context, agentName: String, canInstall: Bool) -> String {
-        if canInstall {
-            switch context {
-            case .chatUnreadable:
-                return String(localized: "Purrdr can’t show this chat yet. Allow Purrdr to set up \(agentName) on the host.")
-            case .terminalAnswer:
-                return String(localized: "To answer questions here, allow Purrdr to set up \(agentName) on the host.")
-            case .settings:
-                return String(localized: "Allow Purrdr to set up \(agentName) on the host so its chats show up here.")
-            }
-        }
+    /// 唯讀裝置只能看。
+    static func readOnly(_ context: Context) -> String {
         switch context {
         case .chatUnreadable:
             return String(localized: "Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes.")

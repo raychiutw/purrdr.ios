@@ -139,8 +139,6 @@ public final class ConversationModel {
     public let sessionStatusReader: (any ClaudeSessionStatusReading)?
     /// 這台主機的 Agent 整合(#828):沒有 session 時說明原因並提供安裝。
     public let agentIntegration: AgentIntegrationModel?
-    /// 這台主機的 Claude Code hook 設定(#989):提問或核准只能到終端機回答時,卡片給「開啟」入口;`nil` 時沒有入口。
-    public let claudeHooks: ClaudeHooksSettingsModel?
     /// 各 Agent 種類自己的 session 狀態來源(Antigravity 的 statusline 包裝,#448);沒有的種類用 `sessionStatusReader`。
     public let agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
 
@@ -807,8 +805,6 @@ public final class ConversationModel {
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
         /// 這台主機的 Agent 整合(#828):聊天讀不到 session 時說明並提供安裝;`nil` 時行為不變。
         public var agentIntegration: AgentIntegrationModel?
-        /// 這台主機的 Claude Code hook 設定(#989)。
-        public var claudeHooks: ClaudeHooksSettingsModel?
         public var onPromptDelivered: (@MainActor () -> Void)?
         public var awayStart: (@MainActor () -> Date?)?
         /// 點進聊天的步驟計時(#659);`nil` 時不量。
@@ -826,10 +822,8 @@ public final class ConversationModel {
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil,
-            claudeHooks: ClaudeHooksSettingsModel? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil
         ) {
-            self.claudeHooks = claudeHooks
             self.sendLane = sendLane
             self.agentIntegration = agentIntegration
             self.diagnosticEvents = diagnosticEvents
@@ -897,7 +891,6 @@ public final class ConversationModel {
         sessionStatusReader = links.sessionStatusReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
         agentIntegration = links.agentIntegration
-        claudeHooks = links.claudeHooks
         onPromptDelivered = links.onPromptDelivered
         awayStart = links.awayStart
         sendPipeline = SendPipeline(steps: sendStages.steps, clock: SendPipelineClock(now: clock.now, sleep: sleep))
@@ -1206,8 +1199,8 @@ public final class ConversationModel {
         // 慢網路下對話內容先出來，不等這幾個依序的請求。沒有對話紀錄可讀的情況(不支援、還沒有 session)照舊先讀畫面。
         let agentDialect = AgentCatalog.profile(forHerdrName: agent.kind).transcript
         let readScreens = { [self] in
-            // 有只能到終端機回答的請求時由 model 讀一次 hook 狀態,入口才有依據;不靠卡片 view 的 `.task`(#1288)。
-            if awaitsTerminalAnswer { prepareClaudeHookInBackground() }
+            // 有只能到終端機回答的請求時由 model 讀一次設定狀態,入口才有依據;不靠卡片 view 的 `.task`(#1288)。
+            if awaitsTerminalAnswer { prepareQuestionIntegrationInBackground() }
             noteScreenRequestInterpretations(agent)
             let suggestionRead = await readSuggestion(agent)
             applySuggestion(suggestionRead, agent: agent)
@@ -1283,6 +1276,8 @@ public final class ConversationModel {
         let id = AgentID(herdrName: agent.kind)
         guard AgentIntegrationCatalog.isInstallable(id) else { return false }
         await integration.refreshIfNeeded()
+        // 沒設定好就自動送一次啟用(沒有同意畫面);失敗時卡片給原因與「再試一次」。
+        await integration.enableIfNeeded(id)
         switch integration.status(for: id) {
         case .needsInstall, .installing, .installed, .failed: return true
         case .unknown: return integration.readFailure != nil
@@ -1338,60 +1333,10 @@ public final class ConversationModel {
         screenRequestReports.note(requests: mine, agent: agent.kind.isEmpty ? nil : agent.kind, to: diagnosticEvents)
     }
 
-    /// 提問或核准卡上 Claude Code hook 入口的種類(#989)。
-    public enum ClaudeHookOffer: Equatable, Sendable {
-        /// 還沒開啟、能開啟:給「開啟」。
-        case install
-        /// 讀不到狀態(逾時、連不上):說明並給「再試一次」。
-        case unreadable
-    }
-
     /// 這個聊天的 Agent 是 Claude Code。
     private var isClaudeChat: Bool {
         guard let kind = currentAgent?.kind else { return false }
         return AgentID(herdrName: kind) == .claude
-    }
-
-    /// 提問或核准卡上的 hook 入口(#989)。規則:
-    /// - 只有 Claude Code 的聊天、而且有接 hook 設定;
-    /// - **Agent 整合入口優先**:整合還要處理(沒裝、安裝中、失敗、要重開、讀不到)時不出現,免得同時兩個「開啟」讓人困惑
-    ///   (沒有整合就沒有 session,先解決它;整合好了 hook 入口才接著出現);
-    /// - 能開啟 → `.install`;讀不到狀態 → `.unreadable`(說明並可再試一次);已開啟、唯讀、被鎖、沒有 Claude Code、主機服務太舊 → `nil`。
-    public var claudeHookOffer: ClaudeHookOffer? {
-        guard isClaudeChat, let hooks = claudeHooks, integrationOfferStatus == nil else { return nil }
-        if hooks.canInstall { return .install }
-        if hooks.loadFailed { return .unreadable }
-        return nil
-    }
-
-    /// 進行中的 hook 狀態讀取:背景與卡片 view 共用同一次,不各打一次請求(後開始的 `refresh()` 會讓先開始的作廢)。
-    @ObservationIgnored package var claudeHookPreparation: Task<Void, Never>?
-
-    /// 提示出現時在背景讀一次 hook 狀態(讀過、讀失敗、進行中都不再啟動;失敗用 `retryClaudeHook`)。
-    func prepareClaudeHookInBackground() {
-        _ = startClaudeHookPreparation()
-    }
-
-    /// 還沒讀過才啟動(已在進行就沿用);Codex 等非 Claude Code 的聊天不讀。
-    private func startClaudeHookPreparation() -> Task<Void, Never>? {
-        guard isClaudeChat, let hooks = claudeHooks, hooks.needsLoad else { return claudeHookPreparation }
-        if let running = claudeHookPreparation { return running }
-        let task = Task { [weak self] in
-            await hooks.refresh()
-            self?.claudeHookPreparation = nil
-        }
-        claudeHookPreparation = task
-        return task
-    }
-
-    /// 入口出現時讀一次 hook 狀態(讀過就不再讀;失敗用 `retryClaudeHook`);與背景讀取共用同一次。
-    public func prepareClaudeHook() async {
-        await startClaudeHookPreparation()?.value
-    }
-
-    /// 讀不到狀態時卡片上的「再試一次」。
-    public func retryClaudeHook() async {
-        await claudeHooks?.refresh()
     }
 
     /// 這個聊天的 Agent 在主機上自己安裝整合的指令(讀不到狀態時卡片給使用者拷貝,#989);沒有 Agent 或不能裝時為 `nil`。
@@ -1405,9 +1350,24 @@ public final class ConversationModel {
     /// 讀不到整合狀態的原因(卡片顯示用)。
     public var integrationReadFailure: AgentIntegrationModel.ReadFailure? { agentIntegration?.readFailure }
 
-    /// 提問卡出現時讀一次整合狀態(讀過就不再讀)。
+    @ObservationIgnored package var integrationPreparation: Task<Void, Never>?
+
+    /// 背景讀一次(進行中不再啟動第二次),不擋輪詢。
+    func prepareQuestionIntegrationInBackground() {
+        guard integrationPreparation == nil, agentIntegration != nil else { return }
+        integrationPreparation = Task { [weak self] in
+            await self?.prepareQuestionIntegration()
+            self?.integrationPreparation = nil
+        }
+    }
+
+    /// 提問卡出現時讀一次整合狀態(讀過就不再讀);沒設定好就自動送一次啟用,卡片顯示「正在設定…」。
     public func prepareQuestionIntegration() async {
         await agentIntegration?.refreshIfNeeded()
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        let id = AgentID(herdrName: kind)
+        guard id != .codex else { return }
+        await integration.enableIfNeeded(id)
     }
 
     /// 讀不到狀態時卡片上的「再試一次」。
@@ -1415,10 +1375,10 @@ public final class ConversationModel {
         await agentIntegration?.refresh()
     }
 
-    /// 卡片上的「安裝」「再試一次」:還沒同意先開同意畫面(`agentIntegration.pendingConsent`),同意過直接安裝。
+    /// 卡片上的「再試一次」:再送一次啟用(主機只補沒裝好的項目),沒有同意畫面。
     public func installIntegration() async {
         guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
-        await integration.requestInstall(AgentID(herdrName: kind))
+        await integration.enable(AgentID(herdrName: kind))
     }
 
     /// 停在 `.missingSession` 時,這種 Agent 的解法指令(Codex 的 `codex --no-daemon`,#400);其他情況與沒有解法的種類為 `nil`。

@@ -120,7 +120,6 @@ enum ProductionEnvironment {
                         // 主機寫入的同意(Claude 方案用量等):真主機存在 UserDefaults;Demo 主機的只在記憶體。
                         hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
                         // Agent 整合的同意與「之後再說」:每台主機一次,存在這支裝置(#828)。
-                        agentIntegrationConsent: UserDefaultsAgentIntegrationConsent(),
                         // 檔案管理的開關與同意:每台主機一份,存在這支裝置(#1136)。
                         fileManagementSettings: UserDefaultsFileManagementSettings(),
                         // 每個聊天上次用的模式(聊天或終端機):存在這支裝置(#1193)。

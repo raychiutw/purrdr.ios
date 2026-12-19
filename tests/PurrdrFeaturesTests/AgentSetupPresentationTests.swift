@@ -23,15 +23,13 @@ struct AgentSetupPresentationTests {
         #expect(HostServiceUpdateHint.notificationsCommand.hasSuffix("Run this on the host:"))
     }
 
-    @Test("整合安裝文案集中在 AgentIntegrationCopy:三種情境各有說明,標題共用")
+    @Test("唯讀的說明集中在 AgentIntegrationCopy:聊天情境與其他情境不同,重開說明依情境")
     func copyIsCentralized() {
-        let chat = AgentIntegrationCopy.explanation(.chatUnreadable, agentName: "Claude Code", canInstall: true)
-        let answer = AgentIntegrationCopy.explanation(.terminalAnswer, agentName: "Claude Code", canInstall: true)
-        let settings = AgentIntegrationCopy.explanation(.settings, agentName: "Claude Code", canInstall: true)
-        #expect(Set([chat, answer, settings]).count == 3)
-        #expect(chat.contains("Claude Code") && answer.contains("Claude Code") && settings.contains("Claude Code"))
-        #expect(AgentIntegrationCopy.explanation(.settings, agentName: "Claude Code", canInstall: false).contains("only look"))
-        #expect(AgentIntegrationCopy.setUpTitle(agentName: "Codex") == "Set Up Codex")
+        let chat = AgentIntegrationCopy.readOnly(.chatUnreadable)
+        let other = AgentIntegrationCopy.readOnly(.terminalAnswer)
+        #expect(chat != other)
+        #expect(chat.contains("only look") && other.contains("only look"))
+        #expect(AgentIntegrationCopy.restart(.terminalAnswer, agentName: "Codex").contains("Codex"))
     }
 
     @Test("畫面檔不再自己寫整合安裝文案:三個元件都改讀 AgentIntegrationCopy")

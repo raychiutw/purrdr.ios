@@ -278,14 +278,13 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 | 情境 | 元件 | 例 |
 |---|---|---|
-| 要在使用者主機上**寫入設定**,需要使用者同意 | 統一的「寫入主機設定」同意 sheet(`WriteHostConsentSheet`):摘要、**會改的檔案**、(必知後果)、同意與取消 | Agent 整合、Claude Code hook、Antigravity 手機核准、Codex 標題設定 |
+| 要在使用者主機上**寫入設定** | **沒有同意畫面**:Agent 設定的同意就是打開 Agent 的開關(「啟用 Agent」,#1487),聊天裡顯示「正在設定…」或失敗原因加「再試一次」 | Agent 整合、Claude Code hook、Antigravity 手機核准與用量讀取、Codex 標題設定 |
 | 其他需要使用者**決定**、擋住流程或要輸入文字 | `.alert`(數量由 `AlertUsageTests` 登記) | 刪除會員(後果最嚴重、不可逆,例外保留 alert)、重新命名 |
 | **點按鈕觸發的破壞性**確認 | `confirmationDialog`(錨定在觸發的按鈕;選項帶圖示) | 登出、移除主機、關閉 hook |
 
-- 寫入主機設定的同意**每次都問、不記住**;唯一例外是 Agent 整合(每台主機同意一次、有「之後再說」,ADR-0020 補遺),同一個 sheet 多一顆「之後再說」。
-- 同意與確認按鈕**同步**呼叫 model 的 `accept…()`(#1002),不包進 `Task`;`ConfirmationDialogTaskTests` 與 `WriteHostConsentTests` 守門。
+- 寫入主機設定不再逐項詢問(#1487,ADR-0020 補遺):啟用 Agent 的開關就是同意,開與關都沒有確認。
+- 同意與確認按鈕**同步**呼叫 model 的 `accept…()`(#1002),不包進 `Task`;`ConfirmationDialogTaskTests` 守門。
 - 關閉用量讀取(還原)沒有確認:可逆(再開一次即可)、立即生效,且上表沒有要求可還原的關閉動作一律確認。
-- 內容(`WriteHostConsent`)是純值:新增要寫主機的功能時加一個工廠並列出會改的檔案,不另做確認畫面。
 
 ## 通用規則
 

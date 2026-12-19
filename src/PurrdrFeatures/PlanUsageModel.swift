@@ -345,7 +345,7 @@ public final class PlanUsageModel {
         }
     }
 
-    /// 同意 sheet 的同意鈕:**同步**離開確認狀態、再開 Task 安裝(#1002;與 `ClaudeHooksSettingsModel.acceptInstall()` 同一慣例)。
+    /// 同意 sheet 的同意鈕:**同步**離開確認狀態、再開 Task 安裝(#1002;與 `YouShouldKnowModel.acceptConsent()` 同一慣例)。
     /// sheet 收起時的 `cancelConsent()` 看到的已是 `.installing`,不會把狀態改回去。
     @discardableResult
     public func acceptConsent() -> Task<Void, Never>? {

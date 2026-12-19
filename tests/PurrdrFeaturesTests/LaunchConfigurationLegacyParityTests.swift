@@ -19,7 +19,6 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoAgentFiles", .agentFiles), ("-demoSentImages", .sentImages),
         ("-demoAntigravity", .antigravity), ("-demoLongToolOutput", .longToolOutput), ("-demoNeedsYouWithStatusBanner", .needsYouWithStatusBanner),
         ("-demoNeedsYouLater", .needsYouLater), ("-demoGoesOffline", .goesOffline), ("-demoUsageReadDelayed", .usageReadDelayed),
-        ("-demoAgentIntegration", .agentIntegration),
         ("-demoDeviceApproval", .deviceApproval),
         ("-demoDeviceApprovalMany", .deviceApprovalMany),
         ("-demoDeviceApprovalLater", .deviceApprovalLater),
