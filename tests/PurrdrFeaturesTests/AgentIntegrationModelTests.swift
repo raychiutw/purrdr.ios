@@ -269,6 +269,7 @@ final class ScriptedIntegration: AgentActivationManaging, @unchecked Sendable {
     }
 
     func disableAgent(_ agent: AgentID) async throws -> [AgentActivation] { state.withLock { $0.activations } }
+    func registerAgents(_ agents: [AgentID]) async throws -> [AgentActivation] { state.withLock { $0.activations } }
 }
 
 extension AgentActivation {

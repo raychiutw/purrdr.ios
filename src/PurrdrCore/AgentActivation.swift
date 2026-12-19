@@ -9,6 +9,9 @@ public protocol AgentActivationManaging: Sendable {
     func enableAgent(_ agent: AgentID) async throws -> [AgentActivation]
     /// `agent_activation.disable`(寫入類):這支裝置停用。
     func disableAgent(_ agent: AgentID) async throws -> [AgentActivation]
+    /// `agent_activation.register`(寫入類,purrdr.host#381):升級後第一次連上新版主機服務,一次交出這支裝置本機啟用的 Agent 清單,
+    /// 語意等同逐一啟用,冪等。
+    func registerAgents(_ agents: [AgentID]) async throws -> [AgentActivation]
 }
 
 /// 一種 Agent 在這台主機上的啟用狀態。
@@ -126,6 +129,7 @@ public enum AgentActivationReason: Sendable, Equatable {
     private static let failedCodes: Set<String> = [
         "agent_integration_herdr_not_found", "agent_integration_herdr_too_old", "agent_integration_agent_not_found",
         "agent_integration_unsupported", "agent_integration_permission_denied", "agent_integration_failed",
+        "agent_integration_internal_error", "agent_integration_journal_failed",
         "claude_not_found", "claude_write_failed", "claude_internal_error",
         "codex_pane_title_config_not_found", "codex_pane_title_permission_denied", "codex_pane_title_failed",
         "codex_pane_title_journal_failed", "codex_pane_title_internal_error",

@@ -23,6 +23,7 @@ struct HostAgentActivationModelTests {
         func agentActivations() async throws -> [AgentActivation] { calls.append(.status); return try next() }
         func enableAgent(_ agent: AgentID) async throws -> [AgentActivation] { calls.append(.enable(agent)); return try next() }
         func disableAgent(_ agent: AgentID) async throws -> [AgentActivation] { calls.append(.disable(agent)); return try next() }
+        func registerAgents(_ agents: [AgentID]) async throws -> [AgentActivation] { try next() }
     }
 
     final class Saved { var values: [Set<AgentID>] = [] }

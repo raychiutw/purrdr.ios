@@ -157,6 +157,34 @@ package final class HostMember {
     /// 最近一次連線建立後的一次性清理(主題參考檔 #1347、Codex 啟動器 #1484);測試等它做完。
     private(set) var connectionCleanups: Task<Void, Never>?
 
+    /// 最近一次升級登記(#1488);測試等它做完。
+    private(set) var activationRegistration: Task<Void, Never>?
+    /// 已有進行中的登記就不再開新的。
+    private var isRegisteringActivations = false
+
+    /// 每次連線建立後呼叫:升級後第一次連上新版主機服務時登記本機啟用清單(每台主機只做一次,見 `AgentActivationRegistration`)。
+    func registerActivations(
+        hostKey: String, enabled: @escaping @MainActor () -> Set<AgentID>, store: any AgentRegistrationStoring,
+        onFailure: @escaping @MainActor () -> Void = {}
+    ) {
+        guard !isRegisteringActivations, !store.isRegistered(hostKey: hostKey), let connection = capabilities.hostServiceConnection.value else { return }
+        let herdrClient = self.client
+        let hostState = self.state
+        let registration = AgentActivationRegistration(
+            hostKey: hostKey, activation: connection, advertises: { await connection.hostAdvertises(.agentActivation) },
+            isReadOnly: {
+                let isReadOnly = try await herdrClient.isReadOnlyDevice()
+                hostState.readOnly.replace(isReadOnly: isReadOnly)
+                return isReadOnly
+            },
+            enabled: enabled, store: store, onFailure: onFailure)
+        isRegisteringActivations = true
+        activationRegistration = Task { [weak self] in
+            await registration.run()
+            self?.isRegisteringActivations = false
+        }
+    }
+
     /// 每次連線建立後呼叫:背景清除舊版 app 留下的東西;唯讀以這次連線讀到的為準並記下(只讀一次,各清理共用)。
     func connectionEstablished() {
         let candidates: [(any HostLeftoverClearing)?] = [capabilities.themeReferenceCleaner.value, capabilities.codexLauncherCleaner.value]

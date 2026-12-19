@@ -192,6 +192,7 @@ public final class HostsModel {
     private let fileManagementSettings: any FileManagementSettingsStoring
     /// 每個聊天上次用的模式(聊天或終端機,#1193)。
     private let chatModes: any ChatModeStoring
+    private let agentRegistrations: any AgentRegistrationStoring
     private var questionDraftsDirectory: URL?
 
     /// 這個聊天上次用的模式(#1193);沒有記錄是聊天。
@@ -277,6 +278,7 @@ public final class HostsModel {
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
         fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
         chatModes: any ChatModeStoring = InMemoryChatModes(),
+        agentRegistrations: any AgentRegistrationStoring = InMemoryAgentRegistrations(),
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
@@ -322,6 +324,7 @@ public final class HostsModel {
         self.hostConsent = hostConsent
         self.fileManagementSettings = fileManagementSettings
         self.chatModes = chatModes
+        self.agentRegistrations = agentRegistrations
         self.pushService = pushService
         pushDevices = pushService.map(PushDevicesModel.init(service:))
         pushUsage = pushService.map(PushUsageModel.init(service:))
@@ -1128,6 +1131,7 @@ public final class HostsModel {
         hostConsent.revokeAll(host: id.uuidString)
         fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
         chatModes.forget(hostKey: HostSelection.host(id).storedValue)
+        agentRegistrations.forget(hostKey: HostSelection.host(id).storedValue)
         agentList.chatSeen.forget(host: .host(id))
         relayUsageLog.removeHost(id.uuidString)
         if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
@@ -1714,6 +1718,11 @@ public final class HostsModel {
         member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
         member.list.updates.onConnected = { [weak member, weak self] in
             member?.connectionEstablished()
+            if case .host(let id) = host, let self {
+                member?.registerActivations(
+                    hostKey: host.storedValue, enabled: { [weak self] in self?.enabledAgents(on: .host(id)) ?? [] }, store: self.agentRegistrations,
+                    onFailure: { [weak self] in self?.diagnostics.error("Couldn’t register the activated agents on a host") })
+            }
             if case .host(let id) = host { Task { await self?.recordRelayUsage(only: id) } }
         }
         attachRelayDiagnostics(to: member, host: host)
