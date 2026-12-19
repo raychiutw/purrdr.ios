@@ -448,62 +448,31 @@ public actor HTTPSHostConnection: HostConnection {
         let dial = dialCount
         let clock = ContinuousClock()
         let start = clock.now
-        // 中繼的撥號各階段由中繼傳輸自己記;HTTPS 與 SSH 橋接在這裡記(固定代碼與毫秒)。
-        let shared = relayDiagnostics.flatMap { $0.transport == .relay ? nil : $0 }
-        shared?.emit(RelayDiagnosticEvent("dial_started", fields: ["dial": dial]))
+        // 撥號的事實只在 `DialReporter` 通報一次,備援事件、連線診斷與操作記錄都由它衍生(#1499)。
+        let reporter = DialReporter(dial: dial, events: dialEvents, diagnostics: diagnostics, relay: relayDiagnostics, lastEndCode: lastEndCode)
+        reporter.started()
         let attempt = dialEvents.begin(threshold: dialStallThreshold, sleep: sleep)
         defer { attempt?.stopTimer() }
         do {
             let opened = try await dialAndHandshake(deviceToken: token)
             let connectedAt = clock.now
-            attempt?.finish(.connected)
-            diagnostics?(.connected(dial: dial))
-            let relay = relayDiagnostics
-            if let shared {
-                shared.emit(RelayDiagnosticEvent(
-                    "connected", value: (clock.now - start).milliseconds, fields: ["dial": dial, "live": shared.wireConnected()]))
+            reporter.connected(attempt: attempt, elapsed: connectedAt - start)
+            let backoff = redialBackoff
+            let clockNow = self.clockNow
+            await opened.observeEnd { reason in
+                // 被別的連線取代(4000):這支 app 是被取代方,退避後才重撥(壽命夠長就從頭算)。
+                let lifetime = clock.now - connectedAt
+                let delay = opened.wasReplaced ? backoff.noteReplaced(at: clockNow(), lifetime: lifetime) : nil
+                reporter.ended(reason: reason, lifetime: lifetime, replacedBackoff: delay)
             }
-            let diagnostics = self.diagnostics
-            do {
-                let lastEndCode = lastEndCode
-                let backoff = redialBackoff
-                let clockNow = self.clockNow
-                let dialEvents = self.dialEvents
-                await opened.observeEnd { reason in
-                    // app 自己關閉(disconnect、retire)不算掉線。
-                    if reason != .disconnectRequested { dialEvents.send(.dropped) }
-                    if opened.wasReplaced {
-                        // 被別的連線取代(4000):這支 app 是被取代方,退避後才重撥(壽命夠長就從頭算)。
-                        let delay = backoff.noteReplaced(at: clockNow(), lifetime: clock.now - connectedAt)
-                        relay?.emit(RelayDiagnosticEvent("replaced_backoff", value: delay.milliseconds))
-                    }
-                    diagnostics?(.dropped(dial: dial, reason: reason, lifetime: clock.now - connectedAt))
-                    if let shared {
-                        shared.emit(RelayDiagnosticEvent(
-                            "closed", reason: reason.relayDiagnosticCode, value: (clock.now - connectedAt).milliseconds,
-                            fields: ["dial": dial, "live": shared.wireClosed()]))
-                    }
-                    if let relay {
-                        lastEndCode.set(reason.relayDiagnosticCode)
-                        let parts = (clock.now - connectedAt).components
-                        relay.emit(RelayDiagnosticEvent(
-                            "session_ended", reason: reason.relayDiagnosticCode, value: Int(parts.seconds * 1000 + parts.attoseconds / 1_000_000_000_000_000),
-                            fields: ["dial": dial]))
-                    }
-                }
-            }
-            if let relay, hasOpenedBefore {
+            if let relay = relayDiagnostics, hasOpenedBefore {
                 // 上一條 session 結束後換了一條全新的(不是接回):聊天用游標、列表重新同步。
                 relay.emit(RelayDiagnosticEvent("session_rebuilt", reason: lastEndCode.value ?? "unknown", fields: ["dial": dial]))
             }
             hasOpenedBefore = true
             return opened
         } catch {
-            // 被取消的撥號(disconnect、retire)不是這組連不上。
-            attempt?.finish(error is CancellationError || Task.isCancelled ? nil : .dialFailed(DialFailure.classify(error)))
-            diagnostics?(.dialFailed(dial: dial, error: HTTPSConnectionEvent.kind(of: error), elapsed: clock.now - start))
-            shared?.emit(RelayDiagnosticEvent(
-                "dial_failed", reason: RelayDiagnosticsContext.reason(of: error), value: (clock.now - start).milliseconds, fields: ["dial": dial]))
+            reporter.failed(error, attempt: attempt, elapsed: clock.now - start)
             throw error
         }
     }

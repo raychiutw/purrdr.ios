@@ -72,17 +72,15 @@ struct HostAgentsContent: View {
     @Environment(\.usageSections) private var usageSections
 
     var body: some View {
-        Group {
+        Section {
             ForEach(model.rows) { row in
-                Section {
-                    header(row)
-                    if plan(for: row).showsInline {
-                        expandedContent(row)
-                    }
+                header(row)
+                if plan(for: row).showsInline {
+                    expandedContent(row)
                 }
-                .id(row.agent == model.rows.first?.agent ? Self.scrollAnchor : row.agent.canonicalName)
             }
         }
+        .id(Self.scrollAnchor)
         .task {
             await model.load()
             await integration?.refreshIfNeeded()

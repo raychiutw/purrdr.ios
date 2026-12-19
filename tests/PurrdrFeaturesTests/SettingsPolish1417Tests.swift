@@ -62,4 +62,17 @@ struct SettingsPolish1417Tests {
         // 其他設定列(例如中繼服務)也是標準 Label(title:systemImage:),兩者在同一個清單、共用清單的圖示著色。
         #expect(try SourceScan.file("SettingsTab.swift").contains("Label(\"Relay Services\", systemImage:"))
     }
+
+    @Test("Agent 區只有一個 Section,每種 Agent 的列與內容都在裡面(#1485)")
+    func agentsAreOneSection() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("src/PurrdrFeatures/HostAgentPages.swift")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let start = try #require(text.range(of: "struct HostAgentsContent"))
+        let end = try #require(text.range(of: "struct AgentHookConsents"))
+        let body = String(text[start.lowerBound..<end.lowerBound])
+        let section = try #require(body.range(of: "Section {"))
+        let loop = try #require(body.range(of: "ForEach(model.rows)"))
+        #expect(section.lowerBound < loop.lowerBound, "Section 要包住所有 Agent 的 ForEach,不是每種 Agent 一個")
+    }
 }
