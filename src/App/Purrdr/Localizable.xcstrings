@@ -14096,28 +14096,6 @@
         }
       }
     },
-    "Quote" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "引用"
-          }
-        }
-      }
-    },
-    "Quote Message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "引用整則"
-          }
-        }
-      }
-    },
     "Rack" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14884,6 +14862,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取代"
+          }
+        }
+      }
+    },
+    "Reply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回覆"
           }
         }
       }

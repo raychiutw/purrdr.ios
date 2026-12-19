@@ -199,8 +199,9 @@ public struct ConversationView: View {
             }
         case .agentText(let text):
             let plain = MessagePlainText.make(blocks: model.markdownBlocks(for: text))
-            return ChatListMenuPlan.messageItems(plainText: plain).map { menuItem in
+            return ChatListMenuPlan.messageItems(plainText: plain, canReply: model.canReply).map { menuItem in
                 switch menuItem {
+                case .reply: ChatListMenuEntry(item: menuItem) { model.quote(text.markdown) }
                 case .shareMessage: ChatListMenuEntry(item: menuItem, shareText: plain)
                 default: ChatListMenuEntry(item: menuItem) { Clipboard.copy(plain) }
                 }
@@ -645,8 +646,8 @@ struct AgentMessageView: View {
                 AgentTurnHeaderView(header: turnHeader, date: text.date)
             }
             messageBody(blocks)
-                .environment(\.agentMessageMarkdown, text.markdown)
                 .messageMenu(plainText: MessagePlainText.make(blocks: blocks))
+                .environment(\.agentMessageMarkdown, text.markdown)
             if let openedPath {
                 HostPathOpenStatus(path: openedPath, loads: context.loads) {
                     context.loads?.cancelOpen(openedPath)
