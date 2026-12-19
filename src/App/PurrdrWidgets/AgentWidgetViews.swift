@@ -28,7 +28,37 @@ extension LiveActivityRowState {
     }
 }
 
-/// 一列:狀態圖示、Tab 名稱、「主機 · Workspace · Agent 短名」、狀態文字。每一列各自能點:
+/// 頭像(#1501,與聊天列同款):圓形、Agent 種類的底色、Workspace 縮寫,右下角狀態圓點。
+/// 狀態另有文字(列尾與 VoiceOver 句子),圓點只是旁證,整個頭像對輔助技術隱藏。
+struct AgentAvatarView: View {
+    let row: LiveActivityRow
+    private static let side: CGFloat = 30
+
+    var body: some View {
+        let style = AgentAvatarStyle.style(forAgent: row.agent)
+        Circle()
+            .fill(Color(red: Double(style.red) / 255, green: Double(style.green) / 255, blue: Double(style.blue) / 255))
+            .frame(width: Self.side, height: Self.side)
+            .overlay {
+                Text(verbatim: row.avatarInitials)
+                    .font(.footnote.bold())
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Circle()
+                    .fill(row.state.color)
+                    .frame(width: 10, height: 10)
+                    .overlay(Circle().strokeBorder(Color(white: 0.5, opacity: 0.35), lineWidth: 1))
+                    .offset(x: 2, y: 2)
+            }
+            .padding(.trailing, 2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// 一列:頭像、Tab 名稱、「主機 · Workspace · Agent 短名」、狀態文字。每一列各自能點:
 /// 開到那個聊天(「需要你」且有核准卡開到核准卡)。後台沒帶名稱時退回 Agent 全名與主機。
 struct AgentRowView: View {
     let row: LiveActivityRow
@@ -38,9 +68,7 @@ struct AgentRowView: View {
         let text = LiveActivityRules.text(for: row, showsHost: showsHost)
         Link(destination: LiveActivityLink(row: row).url) {
             HStack(spacing: 8) {
-                Image(systemName: row.state.symbolName)
-                    .foregroundStyle(row.state.color)
-                    .accessibilityHidden(true)
+                AgentAvatarView(row: row)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: text.title)
                         .font(.subheadline.weight(.semibold))
