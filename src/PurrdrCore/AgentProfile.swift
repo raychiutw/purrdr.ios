@@ -1,6 +1,5 @@
 import PurrdrNotificationContent
 
-
 /// Agent 種類(GLOSSARY「Agent 種類」、ADR-0013):herdr 認得的全部種類，正式名稱與別名照 herdr 的偵測程式
 /// (`src/detect/mod.rs` 的 `agent_label`／`lookup_agent`)。herdr 回報的字串**只在這裡**轉成種類;
 /// 核心以外不要直接比對 Agent 字串,一律問 `AgentCatalog` 的設定檔。認不得的是 `.other(原文)`。
