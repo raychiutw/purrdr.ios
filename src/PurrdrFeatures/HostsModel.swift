@@ -229,6 +229,13 @@ public final class HostsModel {
     @ObservationIgnored let connectionDependencies: HostConnectionDependencies
     /// 自動備援引擎(#1271):每台開了自動備援的主機一份,只在記憶體(不存檔、不同步)。
     @ObservationIgnored private var failovers: [UUID: HostFailover] = [:]
+    /// 撥號事件的單一通道:所有連線的送出端只 `yield`,唯一的 `@MainActor` 消費者依序處理。
+    @ObservationIgnored private let dialChannel = DialChannel()
+    @ObservationIgnored private var dialConsumer: Task<Void, Never>?
+    @ObservationIgnored private var dialEpochs: [ConnectionSlot: Int] = [:]
+    @ObservationIgnored private var nextDialEpoch = 0
+    /// 消費者處理過幾個事件(含被丟掉的);測試等它追上送出的數量。
+    @ObservationIgnored package private(set) var processedDialEvents = 0
     /// 使用者手動指定「目前使用」後,下一次建立引擎從那組開始(不是優先序第一組)。
     @ObservationIgnored private var failoverStartOverrides: [UUID: ConnectionID] = [:]
     /// 備援狀態有變就加一:畫面讀 `failoverStatus(of:)` 時依賴它(引擎本身不是觀察對象)。
@@ -335,9 +342,7 @@ public final class HostsModel {
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
             },
-            dialEvents: { [weak self] slot in
-                { event in Task { @MainActor in self?.handleDialEvent(event, hostID: slot.host, connection: slot.connection) } }
-            })
+            dialEvents: { [weak self] slot in self?.makeDialEventSink(for: slot) })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
@@ -1930,6 +1935,41 @@ public final class HostsModel {
         return stored.selectingConnection(failover.engine.active)
     }
 
+    /// 一個撥號事件加上它所屬的連線實例(`epoch`:每次建立連線遞增,舊連線晚到的事件靠它辨識)。
+    struct DialEnvelope: Sendable {
+        var slot: ConnectionSlot
+        var epoch: Int
+        var event: DialEvent
+    }
+
+    /// 為剛建立的連線交出撥號事件的送出端:登記這一組的新 `epoch`(同一組換路再回來時,舊連線晚到的事件不會被當成新連線的)。
+    /// 送出端只做同步的 `yield`(依呼叫順序進同一條 stream),由唯一的消費者依序處理,所以事件不會亂序。
+    package func makeDialEventSink(for slot: ConnectionSlot) -> @Sendable (DialEvent) -> Void {
+        startDialEventConsumer()
+        nextDialEpoch += 1
+        let epoch = nextDialEpoch
+        dialEpochs[slot] = epoch
+        let continuation = dialChannel.continuation
+        return { event in continuation.yield(DialEnvelope(slot: slot, epoch: epoch, event: event)) }
+    }
+
+    private func startDialEventConsumer() {
+        guard dialConsumer == nil else { return }
+        let stream = dialChannel.stream
+        dialConsumer = Task { @MainActor [weak self] in
+            for await envelope in stream {
+                guard let self else { return }
+                self.receive(envelope)
+            }
+        }
+    }
+
+    private func receive(_ envelope: DialEnvelope) {
+        defer { processedDialEvents += 1 }
+        guard dialEpochs[envelope.slot] == envelope.epoch else { return }
+        handleDialEvent(envelope.event, hostID: envelope.slot.host, connection: envelope.slot.connection)
+    }
+
     /// 撥號事件(spec #1494):連線層直接說「這組連上、連不上、卡住、掉線」,各組一份 `PathHealth` 判斷,引擎只決定換誰。
     /// 不是現在用的那組(換路前舊連線晚到的事件)、備援沒開的主機一律忽略。`package` 讓測試直接推事件。
     package func handleDialEvent(_ event: DialEvent, hostID: UUID, connection: ConnectionID) {
@@ -1963,7 +2003,6 @@ public final class HostsModel {
                 case .identityMismatch: reason = "identity_mismatch"
                 case .relayLimit: reason = "relay_limit"
                 case .needsPairing: reason = "needs_pairing"
-                case .unreachable, .actionRequired: break
                 }
             }
             decision = failover.engine.note(verdict, now: now)
@@ -2249,4 +2288,16 @@ extension HostConfiguration.ConnectionMethod {
         case .relay: String(localized: "Relay Mode")
         }
     }
+}
+
+/// 撥號事件的 stream 與 continuation(HostsModel 一份);`deinit` 時結束它,消費者隨之結束。
+private final class DialChannel: Sendable {
+    let stream: AsyncStream<HostsModel.DialEnvelope>
+    let continuation: AsyncStream<HostsModel.DialEnvelope>.Continuation
+
+    init() {
+        (stream, continuation) = AsyncStream.makeStream(of: HostsModel.DialEnvelope.self)
+    }
+
+    deinit { continuation.finish() }
 }

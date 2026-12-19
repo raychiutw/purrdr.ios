@@ -16,7 +16,14 @@ public struct PathHealth: Sendable, Equatable {
     public enum Verdict: Sendable, Equatable {
         case up
         case down
-        case unusable(DialFailure)
+        case unusable(Unusable)
+    }
+
+    /// 這組要換掉、不等次數的原因(`DialFailure` 裡「連不上」與「要使用者處理」不在其中,所以引擎的 switch 不會有到不了的分支)。
+    public enum Unusable: Sendable, Equatable {
+        case identityMismatch
+        case needsPairing
+        case relayLimit(retryAfter: Duration)
     }
 
     private enum Phase: Sendable, Equatable {
@@ -55,8 +62,9 @@ public struct PathHealth: Sendable, Equatable {
                 guard failures >= Self.failureThreshold else { return nil }
                 failures = 0
                 return .down
-            case .identityMismatch, .needsPairing, .relayLimit:
-                return .unusable(failure)
+            case .identityMismatch: return .unusable(.identityMismatch)
+            case .needsPairing: return .unusable(.needsPairing)
+            case .relayLimit(let retryAfter): return .unusable(.relayLimit(retryAfter: retryAfter))
             }
         }
     }

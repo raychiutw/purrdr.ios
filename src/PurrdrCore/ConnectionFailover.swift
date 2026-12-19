@@ -111,7 +111,6 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
             case .relayLimit(let retryAfter):
                 let parts = retryAfter.components
                 unavailableUntil[active] = now.addingTimeInterval(TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18)
-            case .unreachable, .actionRequired: break
             }
         }
         guard let target = nextEligible(after: active, now: now) else {

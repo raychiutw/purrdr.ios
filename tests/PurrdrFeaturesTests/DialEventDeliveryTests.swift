@@ -1,0 +1,155 @@
+#if os(macOS)
+import Foundation
+import PurrdrCore
+@testable import PurrdrFeatures
+import PurrdrHTTPS
+import PurrdrTestSupport
+import Testing
+
+/// 撥號事件從連線層到備援的「送達」(#1495 審查):經真實的送出端(`makeDialEventSink`,與 `HostAdapterEnvironment.dialEvents` 同一條),
+/// 事件依送出順序由唯一的消費者處理;舊連線晚到的事件被丟掉;三種連線的接線真的把事件送出來。
+@MainActor
+@Suite("撥號事件的送達")
+struct DialEventDeliveryTests {
+    let base = HostFailoverModelTests()
+
+    func slot(_ host: HostConfiguration, _ index: Int) -> ConnectionSlot {
+        ConnectionSlot(host: host.id, connection: host.connections[index].id)
+    }
+
+    func drain(_ model: HostsModel, sent: Int) async {
+        let settled = await pollUntil { model.processedDialEvents >= sent }
+        #expect(settled, "消費者沒有處理完 \(sent) 個事件")
+    }
+
+    @Test("事件依送出順序處理:失敗、連上、失敗 → 連上把次數歸零,不換組")
+    func eventsAreProcessedInSendOrder() async {
+        let host = base.host()
+        let (model, _) = base.makeModel(host)
+        _ = model.failoverStatus(of: host.id)
+        let sink = model.makeDialEventSink(for: slot(host, 0))
+
+        sink(.dialFailed(.unreachable))
+        sink(.connected)
+        sink(.dialFailed(.unreachable))
+        await drain(model, sent: 3)
+
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id, "亂序會讓連上晚到、兩次失敗連在一起而誤換組")
+    }
+
+    @Test("連上、掉線、卡住:接回中忽略卡住,留在原組")
+    func dropKeepsStatusWhenOrdered() async {
+        let host = base.host()
+        let (model, _) = base.makeModel(host)
+        _ = model.failoverStatus(of: host.id)
+        let sink = model.makeDialEventSink(for: slot(host, 0))
+
+        sink(.connected)
+        sink(.dropped)
+        sink(.dialStalled)
+        await drain(model, sent: 3)
+
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
+    }
+
+    @Test("舊連線晚到的事件:A→B→A 之後,第一個 A 連線的事件不會被當成新的 A")
+    func staleConnectionEventsAreDropped() async {
+        let host = base.host()
+        let (model, _) = base.makeModel(host)
+        _ = model.failoverStatus(of: host.id)
+        let oldA = model.makeDialEventSink(for: slot(host, 0))
+        oldA(.dialStalled)   // A → B
+        await drain(model, sent: 1)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id)
+        let sinkB = model.makeDialEventSink(for: slot(host, 1))
+        sinkB(.dialStalled)   // B → A
+        await drain(model, sent: 2)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
+        _ = model.makeDialEventSink(for: slot(host, 0))   // 新的 A 連線
+
+        oldA(.dialStalled)   // 舊 A 晚到
+        await drain(model, sent: 3)
+
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id, "舊連線的事件被當成新連線的,誤換組")
+    }
+
+    @Test("架構守門:處理撥號事件只有一個消費者(沒有每事件一個 Task)")
+    func singleConsumer() throws {
+        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appending(path: "src/PurrdrFeatures/HostsModel.swift"), encoding: .utf8)
+        let calls = source.components(separatedBy: "handleDialEvent(").count - 1
+        #expect(calls == 2, "handleDialEvent 只該有定義與消費者一處呼叫,現在是 \(calls)")
+        #expect(!source.contains("Task { @MainActor in self?.handleDialEvent"), "每事件開一個 Task 不保序")
+        #expect(source.components(separatedBy: "for await envelope in stream").count - 1 == 1)
+    }
+
+    // MARK: 接線:HostAdapters 兩處 attachDialEvents
+
+    final class Recorded: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [(ConnectionSlot, DialEvent)] = []
+        var all: [(ConnectionSlot, DialEvent)] { lock.withLock { stored } }
+        func add(_ slot: ConnectionSlot, _ event: DialEvent) { lock.withLock { stored.append((slot, event)) } }
+    }
+
+    func environment(
+        _ recorded: Recorded, access: HostServiceAccess, channel: any HostChannel = InertHostChannel()
+    ) -> HostAdapterEnvironment {
+        var environment = HostAdapterEnvironment(
+            makeChannel: { _, _, _ in channel }, credentials: HostCredentials(), hostService: access, pushService: nil,
+            traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
+        environment.dialEvents = { slot in { recorded.add(slot, $0) } }
+        return environment
+    }
+
+    @Test("HTTPS:adapter 建立的連線接上撥號事件,連一次收到 connected,slot 是這一組")
+    func httpsAdapterWiresDialEvents() async throws {
+        let host = HostConfiguration(name: "Box", hostService: HostServiceAddress(host: "box.tail1234.ts.net", port: 443)!)
+        let recorded = Recorded()
+        let access = HostServiceAccess.ungated(tokens: InMemoryDeviceTokenStore()) { _, _ in
+            HTTPSHostConnection(transport: InMemoryHostService(), deviceToken: { "token" })
+        }
+        let adapter = HTTPSHostAdapter(environment: environment(recorded, access: access))
+        let connection = try #require(adapter.connection(for: host) as? HTTPSHostConnection)
+
+        _ = try await connection.hostServiceInfo()
+
+        #expect(recorded.all.map(\.1) == [.connected])
+        #expect(recorded.all.first?.0 == ConnectionSlot(host: host.id, connection: host.currentConnectionID))
+    }
+
+    @Test("中繼:adapter 建立的中繼連線也接上撥號事件")
+    func relayAdapterWiresDialEvents() async throws {
+        let address = RelayAddress(
+            keyHash: String(repeating: "1a", count: 32), hostPublicKey: String(repeating: "ab", count: 32), relayURL: "https://r.workers.dev")!
+        let host = HostConfiguration(name: "Relay", connection: .relay(address))
+        let recorded = Recorded()
+        let access = HostServiceAccess.ungated(
+            tokens: InMemoryDeviceTokenStore(),
+            makeRelayConnection: { _, _ in HTTPSHostConnection(transport: InMemoryHostService(), deviceToken: { "token" }) })
+        let adapter = HTTPSHostAdapter(environment: environment(recorded, access: access))
+        let connection = try #require(adapter.connection(for: host) as? HTTPSHostConnection)
+
+        _ = try await connection.hostServiceInfo()
+
+        #expect(recorded.all.map(\.1) == [.connected])
+        #expect(recorded.all.first?.0 == ConnectionSlot(host: host.id, connection: host.currentConnectionID))
+    }
+
+    @Test("SSH 橋接:adapter 建立的橋接連線接上撥號事件;通道失敗時收到 dialFailed,slot 正確")
+    func sshBridgeAdapterWiresDialEvents() async throws {
+        let host = HostConfiguration(name: "Studio", endpoint: SSHEndpoint(host: "studio-mac", username: "demo"), operatingSystem: .macOS)
+        let tokens = InMemoryDeviceTokenStore()
+        try tokens.setDeviceToken("token", for: host.id, connection: host.currentConnectionID)
+        let recorded = Recorded()
+        let adapter = SSHHostAdapter(environment: environment(recorded, access: HostServiceAccess.ungated(tokens: tokens)))
+        let connection = try #require(adapter.capabilities(for: host).hostServiceConnection.value)
+
+        _ = try? await connection.hostServiceInfo()
+
+        #expect(recorded.all.map(\.1) == [.dialFailed(.actionRequired)], "通道丟 unsupported,連線層照 DialFailure.classify 分類")
+        #expect(recorded.all.first?.0 == ConnectionSlot(host: host.id, connection: host.currentConnectionID))
+    }
+}
+#endif
