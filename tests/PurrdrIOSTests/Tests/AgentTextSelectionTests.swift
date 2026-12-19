@@ -132,6 +132,118 @@ struct AgentTextSelectionTests {
         #expect(text.blocksLongPress(at: try center(plainRange)), "長按一般文字沒有交給訊息選單")
     }
 
+    @Test("訊息選單的「選擇」:選取長按位置的那個字,文字元件成為 first responder(#1524)")
+    func selectChoosesTheWordUnderThePress() async throws {
+        let (mounted, text, controller) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let word = (text.text as NSString).range(of: "export")
+        let start = try #require(text.position(from: text.beginningOfDocument, offset: word.location))
+        let end = try #require(text.position(from: text.beginningOfDocument, offset: word.location + word.length))
+        let wordRange = try #require(text.textRange(from: start, to: end))
+        let rect = try #require(text.selectionRects(for: wordRange).first).rect
+        let point = text.convert(CGPoint(x: rect.midX, y: rect.midY), to: scroll)
+        controller.selectMessageText(at: point)
+        #expect(text.isFirstResponder)
+        #expect((text.text as NSString).substring(with: text.selectedRange) == "export")
+    }
+
+    @Test("「選擇」按在程式碼區塊上:選取整個區塊的文字(#1524)")
+    func selectOnCodeBlockSelectsWholeBlock() async throws {
+        let (mounted, _, controller) = try await mountedText(markdown: "The export now writes this:\n\n```sh\nswift test\nswift build\n```")
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        mounted.window.layoutIfNeeded()
+        let block = try #require(Self.findAnchors(mounted.window).first, "列表裡找不到程式碼區塊的登記點")
+        #expect(block.blockText == "swift test\nswift build")
+        let frame = block.convert(block.bounds, to: scroll)
+        controller.selectMessageText(at: CGPoint(x: frame.midX, y: frame.midY))
+        let overlay = try #require(Self.findOverlays(mounted.window).first, "沒有出現區塊選取")
+        #expect(overlay.isFirstResponder)
+        #expect((overlay.text as NSString).substring(with: overlay.selectedRange) == "swift test\nswift build")
+        // 綁在區塊所在的 cell 上(跟著 cell 走、重用時一起收),不蓋在整個列表上;VoiceOver 不讀第二次。
+        #expect(overlay.enclosingCell != nil, "區塊選取沒有綁在 cell 內")
+        #expect(overlay.superview !== scroll)
+        #expect(!overlay.isAccessibilityElement && overlay.accessibilityElementsHidden)
+        // 捲動一開始就移除,不留殘影。
+        controller.scrollViewWillBeginDragging(scroll)
+        #expect(Self.findOverlays(mounted.window).isEmpty, "開始捲動後區塊選取還在")
+    }
+
+    @Test("「選擇」等選單收起才做:排進待辦不立刻選,選單結束後才選並叫出選單(#1524)")
+    func selectWaitsForTheMenuToEnd() async throws {
+        let (mounted, text, controller) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let word = (text.text as NSString).range(of: "export")
+        let start = try #require(text.position(from: text.beginningOfDocument, offset: word.location))
+        let wordEnd = try #require(text.position(from: start, offset: word.length))
+        let wordRange = try #require(text.textRange(from: start, to: wordEnd))
+        let rect = try #require(text.selectionRects(for: wordRange).first).rect
+        let point = text.convert(CGPoint(x: rect.midX, y: rect.midY), to: scroll)
+        controller.requestSelectMessageText(at: point)
+        #expect(!text.isFirstResponder, "選單還沒收起就選取了")
+        controller.runPendingSelection()
+        #expect((text.text as NSString).substring(with: text.selectedRange) == "export")
+        controller.runPendingSelection()  // 只做一次
+    }
+
+    @Test("「選擇」按在訊息的空白處:選最近的文字,不是什麼都不做(#1524)")
+    func selectOnBlankSpaceSelectsNearestText() async throws {
+        let (mounted, text, controller) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let frame = text.convert(text.bounds, to: scroll)
+        // 文字元件右側外面(同一列、沒有字的地方)。
+        controller.selectMessageText(at: CGPoint(x: scroll.bounds.maxX - 2, y: frame.minY + 4))
+        #expect(text.isFirstResponder)
+        #expect(text.selectedRange.length > 0)
+    }
+
+    @Test("區塊選取:成為不了 first responder 就不留殘影,回傳 nil(#1524)")
+    func overlayThatCannotTakeFocusLeavesNothing() {
+        let detached = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))  // 不在 window 內,becomeFirstResponder 一定失敗
+        let overlay = BlockSelectionOverlay.show(text: "a", monospaced: true, over: detached.bounds, in: detached)
+        #expect(overlay == nil)
+        #expect(detached.subviews.isEmpty, "失敗後還留著 overlay")
+    }
+
+    @Test("區塊選取:cell 排版後區塊的位置或大小和記下的不同(旋轉、字級、列高變化…)就移除,條件收在 cell 一處(#1524)")
+    func overlayIsRemovedWhenGeometryChanges() async throws {
+        let (mounted, _, controller) = try await mountedText(markdown: "The export now writes this:\n\n```sh\nswift test\nswift build\n```")
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        mounted.window.layoutIfNeeded()
+        let block = try #require(Self.findAnchors(mounted.window).first)
+        let frame = block.convert(block.bounds, to: scroll)
+        controller.selectMessageText(at: CGPoint(x: frame.midX, y: frame.midY))
+        let overlay = try #require(Self.findOverlays(mounted.window).first)
+        let cell = try #require(overlay.enclosingCell as? ChatListCell)
+        // 幾何沒變:排版不移除。
+        cell.setNeedsLayout()
+        cell.layoutIfNeeded()
+        #expect(!Self.findOverlays(mounted.window).isEmpty, "幾何沒變卻被移除")
+        // 區塊的位置變了(記下的 frame 與 anchor 現在的不同)。
+        overlay.recordedFrame = overlay.recordedFrame.offsetBy(dx: 0, dy: 9)
+        cell.setNeedsLayout()
+        cell.layoutIfNeeded()
+        #expect(Self.findOverlays(mounted.window).isEmpty, "位置不同了 overlay 還在")
+    }
+
+    static func findOverlays(_ view: UIView) -> [BlockSelectionOverlay] {
+        var found: [BlockSelectionOverlay] = []
+        if let overlay = view as? BlockSelectionOverlay { found.append(overlay) }
+        for subview in view.subviews { found += findOverlays(subview) }
+        return found
+    }
+
+    static func findAnchors(_ view: UIView) -> [BlockTextAnchorView] {
+        var found: [BlockTextAnchorView] = []
+        if let anchor = view as? BlockTextAnchorView { found.append(anchor) }
+        for subview in view.subviews { found += findAnchors(subview) }
+        return found
+    }
+
     @Test("沒有 standardEdit 那組時(系統選單項目不一樣):「拷貝為 Markdown」接在最後,不越界")
     func editMenuWithoutStandardEditGroupDoesNotCrash() async throws {
         let (mounted, text, _) = try await mountedText()

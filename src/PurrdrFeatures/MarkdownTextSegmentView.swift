@@ -73,6 +73,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
 /// 不可編輯、可選取、不自己捲動;內距歸零(#766 原型的 tuned 設定),TextKit 2。
 /// VoiceOver 依段落朗讀:每段一個元素,段內的連結與主機路徑各自一個可點的元素。
 final class MarkdownSegmentTextView: UITextView {
+    private let selectionMenu = SelectionMenuPresenter()
     var openURL: OpenURLAction?
     /// 長按不進入文字選取(#1523):由外層(列表或 SwiftUI)的訊息選單接手;點兩下與拖曳把手的選取不受影響。
     var leavesLongPressToMessageMenu = false
@@ -152,6 +153,24 @@ final class MarkdownSegmentTextView: UITextView {
     func blocksLongPress(at point: CGPoint) -> Bool {
         guard leavesLongPressToMessageMenu else { return false }
         return !isLink(at: point)
+    }
+
+    /// 選取這個點上的字(訊息選單的「選擇」,#1524;效果等同點兩下):選到詞,沒有詞(標點、空白)就選最近的一個字。
+    func selectWord(at point: CGPoint) {
+        guard attributedText.length > 0, let position = closestPosition(to: point) else { return }
+        var range = tokenizer.rangeEnclosingPosition(position, with: .word, inDirection: UITextDirection.storage(.forward))
+            ?? tokenizer.rangeEnclosingPosition(position, with: .word, inDirection: UITextDirection.storage(.backward))
+        if range == nil {
+            if let end = self.position(from: position, offset: 1) {
+                range = textRange(from: position, to: end)
+            } else if let start = self.position(from: position, offset: -1) {
+                range = textRange(from: start, to: position)
+            }
+        }
+        guard let range else { return }
+        _ = becomeFirstResponder()
+        selectedTextRange = range
+        selectionMenu.present(for: self)
     }
 
     private func isLink(at point: CGPoint) -> Bool {
