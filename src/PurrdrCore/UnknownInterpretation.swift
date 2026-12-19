@@ -26,6 +26,8 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case agentsPane = "agents_pane"
     /// 狀態列:畫面有內容但主機看不懂(`pane.screen_state` 的 status_bar 是 `unknown`)。
     case statusBar = "status_bar"
+    /// 啟用 Agent 的狀態裡有認不得的項目、狀態或原因碼(`agent_activation.*`)。
+    case agentActivation = "agent_activation"
 }
 
 public enum UnknownInterpretation {
