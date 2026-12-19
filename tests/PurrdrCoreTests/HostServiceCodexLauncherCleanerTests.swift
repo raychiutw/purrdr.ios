@@ -4,92 +4,54 @@ import PurrdrHTTPS
 import Synchronization
 import Testing
 
-/// Codex 啟動器經主機服務(#796、raychiutw/purrdr.host#147):SSH 橋接與 HTTPS 共用,不再經 SSH 寫 ~/.local/bin/codex。
-@Suite("Codex 啟動器:主機服務")
-struct HostServiceCodexLauncherTests {
-    private static func launcher(
+/// Codex 啟動器的背景清除經主機服務(#1484):只剩查狀態與移除,SSH 橋接與 HTTPS 共用。
+@Suite("Codex 啟動器:主機服務清除")
+struct HostServiceCodexLauncherCleanerTests {
+    private static func cleaner(
         _ replies: [String: String] = [:], features: [String]? = ["codex_launcher"], readOnly: Bool = false
-    ) -> (launcher: HostServiceCodexLauncher, socket: CodexLauncherSocket) {
+    ) -> (cleaner: HostServiceCodexLauncherCleaner, socket: CodexLauncherSocket) {
         let socket = CodexLauncherSocket(replies: replies, features: features, readOnly: readOnly)
         let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
-        return (HostServiceCodexLauncher(connection: connection), socket)
+        return (HostServiceCodexLauncherCleaner(connection: connection), socket)
     }
 
     private static func reply(_ operation: String, installed: Bool, supported: Bool) -> String {
         #"{"type":"codex_launcher.\#(operation).result","installed":\#(installed),"supported":\#(supported)}"#
     }
 
-    @Test("檢查：送 codex_launcher.status,回報已安裝與平台是否支援")
-    func inspectReportsStatus() async throws {
-        let (launcher, socket) = Self.launcher(["codex_launcher.status": Self.reply("status", installed: true, supported: true)])
+    @Test("查狀態:送 codex_launcher.status,回報是否已安裝")
+    func isInstalledReportsStatus() async throws {
+        let (cleaner, socket) = Self.cleaner(["codex_launcher.status": Self.reply("status", installed: true, supported: true)])
 
-        let inspection = try await launcher.inspect()
-
-        #expect(inspection == CodexLauncherInspection(isInstalled: true, isSupported: true))
+        #expect(try await cleaner.isInstalled())
         #expect(socket.messages(ofType: "codex_launcher.status").count == 1)
     }
 
-    @Test("Windows:status 回 supported=false,照實交給畫面")
-    func windowsIsNotSupported() async throws {
-        let (launcher, _) = Self.launcher(["codex_launcher.status": Self.reply("status", installed: false, supported: false)])
+    @Test("移除:送 codex_launcher.remove")
+    func removeSendsMessage() async throws {
+        let (cleaner, socket) = Self.cleaner(["codex_launcher.remove": Self.reply("remove", installed: false, supported: true)])
 
-        let inspection = try await launcher.inspect()
+        try await cleaner.remove()
 
-        #expect(inspection == CodexLauncherInspection(isInstalled: false, isSupported: false))
-    }
-
-    @Test("安裝與移除各送對應訊息")
-    func installAndRemoveSendMessages() async throws {
-        let (launcher, socket) = Self.launcher([
-            "codex_launcher.install": Self.reply("install", installed: true, supported: true),
-            "codex_launcher.remove": Self.reply("remove", installed: false, supported: true),
-        ])
-
-        try await launcher.install()
-        try await launcher.restore()
-
-        #expect(socket.messages(ofType: "codex_launcher.install").count == 1)
         #expect(socket.messages(ofType: "codex_launcher.remove").count == 1)
     }
 
-    @Test("主機服務沒宣告 codex_launcher(太舊):照實回報,不送訊息也不退回 SSH")
+    @Test("主機服務沒宣告 codex_launcher(太舊):照實回報,不送訊息")
     func outdatedHostService() async throws {
-        let (launcher, socket) = Self.launcher(features: nil)
+        let (cleaner, socket) = Self.cleaner(features: nil)
         let expected = HostServiceError.hostServiceUpdateRequired(.codexLauncher, installedVersion: "0.19.0")
 
-        await #expect(throws: expected) { try await launcher.inspect() }
-        await #expect(throws: expected) { try await launcher.install() }
-        await #expect(throws: expected) { try await launcher.restore() }
+        await #expect(throws: expected) { try await cleaner.isInstalled() }
+        await #expect(throws: expected) { try await cleaner.remove() }
         #expect(socket.messages(ofType: "codex_launcher.status").isEmpty)
-        #expect(socket.messages(ofType: "codex_launcher.install").isEmpty)
         #expect(socket.messages(ofType: "codex_launcher.remove").isEmpty)
     }
 
-    @Test("codex_launcher_exists:~/.local/bin/codex 是使用者自己的檔案,安裝回專屬錯誤")
-    func existingCodexIsNotOverwritten() async throws {
-        let (launcher, _) = Self.launcher([
-            "codex_launcher.install": #"{"type":"error","code":"codex_launcher_exists","message":"exists"}"#
-        ])
+    @Test("唯讀裝置:移除照實回報唯讀")
+    func readOnlyDeviceCannotRemove() async throws {
+        let (cleaner, _) = Self.cleaner(readOnly: true)
 
-        await #expect(throws: CodexLauncherError.codexAlreadyThere) { try await launcher.install() }
-    }
-
-    @Test("codex_launcher_unsupported:Windows 安裝回專屬錯誤")
-    func unsupportedPlatform() async throws {
-        let (launcher, _) = Self.launcher([
-            "codex_launcher.install": #"{"type":"error","code":"codex_launcher_unsupported","message":"windows"}"#
-        ])
-
-        await #expect(throws: CodexLauncherError.unsupported) { try await launcher.install() }
-    }
-
-    @Test("唯讀裝置只能查狀態:安裝與移除照實回報唯讀")
-    func readOnlyDeviceCanOnlyInspect() async throws {
-        let (launcher, _) = Self.launcher(["codex_launcher.status": Self.reply("status", installed: true, supported: true)], readOnly: true)
-
-        _ = try await launcher.inspect()
-        await #expect(throws: HostServiceError.readOnlyDevice) { try await launcher.install() }
-        await #expect(throws: HostServiceError.readOnlyDevice) { try await launcher.restore() }
+        await #expect(throws: HostServiceError.readOnlyDevice) { try await cleaner.remove() }
     }
 }
 

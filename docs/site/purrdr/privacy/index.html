@@ -82,7 +82,7 @@
       <li>安裝時會在畫面上列出要改的項目，經你一次同意才進行:安裝主機服務、設定自動啟動、設定 Claude Code hook(下一項)。都可以在 App 或電腦上完整還原;解除安裝(<code>purrdr uninstall</code>)會停止自動啟動並移除主機服務的檔案與設定。</li>
       <li>主機服務只在電腦本機接受連線，不提供任意指令執行。已配對的裝置各有權杖,可個別撤銷或設為唯讀。</li>
       <li>啟動後會檢查並自動更新主機服務本身(可關閉)。App 要求更新時，主機服務太舊的主機會先請你同意再更新，更新前會告知有 Agent 正在工作。</li>
-      <li>跨主機用量、Codex 啟動器與主機的 Agent 設定，都是 App 向各台主機的主機服務讀取，資料只在你的裝置與那些電腦之間。</li>
+      <li>跨主機用量與主機的 Agent 設定，都是 App 向各台主機的主機服務讀取，資料只在你的裝置與那些電腦之間。連線時 App 也會移除舊版 App 留在主機上的 Codex 啟動器，不再讀取或安裝。</li>
     </ul>
 
     <h3>Claude Code hook</h3>
@@ -245,7 +245,7 @@
       <li>Installation lists what it will change and goes ahead only after you agree once: installing the host service, setting it to start automatically, and setting up the Claude Code hook (next item). Everything can be fully undone from the app or on the computer; uninstalling (<code>purrdr uninstall</code>) stops auto-start and removes the host service’s files and settings.</li>
       <li>The host service accepts connections only on the computer itself and does not run arbitrary commands. Each paired device has its own token that can be revoked individually or made read-only.</li>
       <li>It checks for and applies updates to itself (can be turned off). When the app requires a newer version, an out-of-date host asks for your approval first, and you are told beforehand if an agent is working.</li>
-      <li>Cross-host usage, the Codex launcher, and each host’s agent settings are read by the app from each host’s host service; the data travels only between your device and those computers.</li>
+      <li>Cross-host usage and each host’s agent settings are read by the app from each host’s host service; the data travels only between your device and those computers. When the app connects, it also removes any Codex launcher that an older version of the app left on the host; it no longer reads or installs one.</li>
     </ul>
 
     <h3>Claude Code hook</h3>

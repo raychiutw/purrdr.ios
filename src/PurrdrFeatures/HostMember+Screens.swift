@@ -145,14 +145,12 @@ extension HostMember {
         }
     }
 
-    /// 這台主機的主機設定(#274):主機頁(主機清單的 ⓘ)下方的 You should know、Codex 啟動器。
+    /// 這台主機的主機設定(#274):主機頁(主機清單的 ⓘ)下方的 You should know。
     /// 不是已存主機時是 `nil`;這台主機沒有的項目(HTTPS 沒有通道,#730)在 `HostSettings` 裡是 `nil`,畫面不顯示。
     package func settings() -> HostSettings? {
         guard case .host(let id) = host, environment.roster.isSaved(id) else { return nil }
-        // You should know 與 Codex 啟動器都走主機服務(#796、#783);連線沒有的項目是 `nil`,畫面不顯示。
-        let launcher = codexLauncherModel()
-        return HostSettings(
-            youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow, codexLauncher: launcher)
+        // You should know 走主機服務(#783);連線沒有的項目是 `nil`,畫面不顯示。
+        return HostSettings(youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow)
     }
 
     /// 這台主機的 Agent 整合 model(#828):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。
@@ -173,16 +171,6 @@ extension HostMember {
         let model = ClaudeHooksSettingsModel(connection: connection)
         claudeHooks = model
         return model
-    }
-
-    /// Codex 啟動器的 model:每台主機只建一次(畫面每次重繪都會呼叫,已有就不再寫回,否則改了被觀察的狀態會無限重繪)。
-    /// 沒有主機服務連線(UI 測試的替身)時沒有。
-    private func codexLauncherModel() -> CodexLauncherModel? {
-        if let codexLauncher { return codexLauncher }
-        guard let connection = capabilities.hostServiceConnection.value else { return nil }
-        let launcher = CodexLauncherModel(host: HostServiceCodexLauncher(connection: connection))
-        codexLauncher = launcher
-        return launcher
     }
 
     /// 主機頁「Agent」子頁的 model;不是已存主機(範例主機)時是 `nil`。

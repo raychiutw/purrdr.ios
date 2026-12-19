@@ -147,6 +147,13 @@ final class HostMenuUITests: XCTestCase {
         app.openHostDetail()
         app.openHostAgent("agy")
 
+        // #1484:Agent 頁沒有組別小標題、沒有「自動讀取」那句、Codex 沒有「進階」。
+        for id in ["hosts.agents.agy.group.common", "hosts.agents.agy.group.usage", "hosts.agents.claude.usage.automatic",
+                   "hosts.agents.codex.usage.automatic", "hosts.agents.codex.advanced"] {
+            XCTAssertFalse(app.element(id).exists, "\(id) 應該已移除")
+        }
+        XCTAssertFalse(app.element("settings.codexLauncher").exists, "Codex 啟動器已從 app 移除")
+
         let toggle = app.switches["hostStatus.antigravityHook.toggle"]
         XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Antigravity 詳細頁沒有手機核准開關")
         toggle.expectValue("0")

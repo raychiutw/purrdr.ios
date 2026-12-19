@@ -14,7 +14,7 @@ struct WriteHostConsentTests {
     @Test("六個入口都列出至少一個會改的檔案,且有同意按鈕文字")
     func everyEntryListsFiles() {
         let all: [WriteHostConsent] = [
-            .agentIntegration(.claude), .claudeHook, .antigravityApproval, .codexPaneTitle, .codexLauncher, .antigravityUsage,
+            .agentIntegration(.claude), .claudeHook, .antigravityApproval, .codexPaneTitle, .antigravityUsage,
         ]
         for consent in all {
             #expect(!consent.files.isEmpty, "\(consent.title) 沒列出會改的檔案")
@@ -37,23 +37,6 @@ struct WriteHostConsentTests {
         #expect(WriteHostConsent.claudeHook.caution == nil)
     }
 
-    @Test("Codex 啟動器的同意由統一內容提供,model 有同步的 accept 入口(#1002)")
-    @MainActor
-    func launcherAcceptIsSynchronous() async {
-        let host = FakeCodexLauncher(isInstalled: false, isSupported: true)
-        let model = CodexLauncherModel(host: host)
-        await model.load()
-        await model.request()
-        #expect(model.isConfirmingInstall)
-        model.cancelConsent()
-        #expect(!model.isConfirmingInstall)
-        await model.request()
-        let task = model.acceptInstall()
-        #expect(model.state == .installing)
-        await task?.value
-        #expect(model.state == .on)
-    }
-
     // MARK: 原始碼守門
 
     /// 實際掛載同意 sheet 的地方(每個同意內容都要在這些檔案裡被掛上;只在無人呼叫的擴充裡出現不算)。
@@ -63,7 +46,6 @@ struct WriteHostConsentTests {
         ("HostAgentPages.swift", "antigravityApproval"),
         ("HostAgentPages.swift", "codexPaneTitle"),
         ("ConversationView.swift", "claudeHook"),  // 聊天的提問卡與核准卡
-        ("HostAgentPages.swift", "codexLauncher"),  // Codex 啟動器收在 Agent 頁 Codex 的進階(#1265)
         ("HostAgentPages.swift", "antigravityUsage"),  // 用量讀取的開關只在 Agent 展開內(#1265)
     ]
 

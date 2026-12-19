@@ -70,12 +70,14 @@ struct HostCapabilities {
     var slashDiscovery: HostCapability<any SlashDiscovering>
     var pushInstaller: HostCapability<HostPushInstallerMaker>
     var pushTestSender: HostCapability<HostPushTestSenderMaker>
-    /// 主機設定的入口(You should know、Codex 啟動器,#730):SSH 與 Demo 主機有;HTTPS 主機不顯示。
+    /// 主機設定的入口(You should know,#730):SSH 與 Demo 主機有;HTTPS 主機不顯示。
     var machineSettings: HostCapability<Void>
     /// 經主機服務讀方案用量(0.12.0 起)用的連線(HTTPS 主機與 SSH 主機的橋接)。
     var hostServiceConnection: HostCapability<HTTPSHostConnection>
     /// 主題參考檔的清除(#1347):SSH、HTTPS 與 Demo 都經主機服務(`theme_reference.*`)。
     var themeReferenceCleaner: HostCapability<any HostThemeReferenceClearing>
+    /// 舊版 app 裝的 Codex 啟動器的清除(#1484):經主機服務(`codex_launcher.*`)。
+    var codexLauncherCleaner: HostCapability<any HostCodexLauncherClearing>
     /// You Should Know 註記(#783):SSH 與 HTTPS 都經主機服務(`you_should_know.*`)。
     var youShouldKnow: HostCapability<any YouShouldKnowHosting>
     /// 主機上有哪些 Agent(#783):經主機服務(`agents.installed`)。
@@ -218,6 +220,7 @@ struct HostServiceBackedCapabilities {
     var uploads: any HostUploading
     var git: any GitChangesReading
     var themeReference: (any HostThemeReferenceClearing)?
+    var codexLauncher: (any HostCodexLauncherClearing)?
 }
 
 /// 取不到主機服務連線(UI 測試的替身連線、還沒設定的主機)時沒有註記:讀寫都回報不支援。
@@ -315,6 +318,7 @@ enum ChannelCapabilities {
             machineSettings: .available(()),
             hostServiceConnection: hostServiceConnection.map { .available($0) } ?? .unavailable(.notOfferedByConnectionMethod),
             themeReferenceCleaner: hostService?.themeReference.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
+            codexLauncherCleaner: hostService?.codexLauncher.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
             youShouldKnow: hostServiceConnection.map { .available(HostServiceYouShouldKnow(connection: $0)) }
                 ?? .unavailable(.connectionLacksSupport),
             agentDetector: hostServiceConnection.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
@@ -368,7 +372,8 @@ final class SSHHostAdapter: HostAdapter {
                 files: (service as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
                 uploads: (service as? any HostUploading) ?? UnavailableHostUploader(),
                 git: (service as? any GitChangesReading) ?? UnsupportedGitChanges(),
-                themeReference: (service as? any HostThemeReferenceClearing) ?? https.map { HostServiceThemeReference(connection: $0) as any HostThemeReferenceClearing }),
+                themeReference: (service as? any HostThemeReferenceClearing) ?? https.map { HostServiceThemeReference(connection: $0) as any HostThemeReferenceClearing },
+                codexLauncher: (service as? any HostCodexLauncherClearing) ?? https.map { HostServiceCodexLauncherCleaner(connection: $0) as any HostCodexLauncherClearing }),
             hostServiceConnection: https, serviceDerived: ServiceDerivedCapabilities(connection: service, hostName: configuration.name))
         // 做完再送:SSH 主機經橋接用的就是主機服務連線,與 HTTPS 主機功能一致(ADR-0018、B3)。
         capabilities.agentRequestHost = (service as? any AgentRequestHostProviding)?.agentRequestHost
@@ -556,6 +561,7 @@ final class HTTPSHostAdapter: HostAdapter {
             hostServiceConnection: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
             // 主題參考檔的清除經主機服務(#1347)。
             themeReferenceCleaner: https.map { .available(HostServiceThemeReference(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
+            codexLauncherCleaner: https.map { .available(HostServiceCodexLauncherCleaner(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
             // 註記、Agent 偵測與模型目錄經主機服務(#783)。
             youShouldKnow: https.map { .available(HostServiceYouShouldKnow(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
             agentDetector: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
@@ -636,7 +642,8 @@ final class DemoHostAdapter {
     /// (#775、#783);通道只留登入 Shell。新增聊天的資料夾也經主機服務的 `directory.list` 瀏覽。
     private func viaHostService(channel: any HostChannel, connection: HTTPSHostConnection) -> HostCapabilities {
         let backed = HostServiceBackedCapabilities(
-            files: connection, uploads: connection, git: connection, themeReference: HostServiceThemeReference(connection: connection))
+            files: connection, uploads: connection, git: connection, themeReference: HostServiceThemeReference(connection: connection),
+            codexLauncher: HostServiceCodexLauncherCleaner(connection: connection))
         let derived = ServiceDerivedCapabilities(connection: connection, hostName: "Demo")
         var capabilities = ChannelCapabilities.make(
             channel: channel, connection: connection, hostName: nil, consent: consent,
