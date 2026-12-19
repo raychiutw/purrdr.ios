@@ -170,6 +170,12 @@ public final class ConnectionAdditions {
             claims: { [weak self] in self?.claims($0, onHost: hostID) ?? false })
     }
 
+    /// 刪掉一組連線方式:綁在那一組的進行中流程(換服務、重新配對)一起結束,畫面上的續接列隨之消失。
+    /// 新增(`.adding`)不綁任何既有那一組,不受影響。
+    public func connectionRemoved(_ connection: ConnectionID, onHost hostID: UUID) {
+        additions[hostID]?.filter { $0.mode.replacedConnection == connection }.forEach { $0.cancel() }
+    }
+
     public func hostRemoved(_ id: UUID) {
         additions.removeValue(forKey: id)?.forEach { $0.cancel() }
         held.removeValue(forKey: id)
