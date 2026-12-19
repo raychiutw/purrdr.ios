@@ -62,7 +62,6 @@ struct ChatListLeavingIOSTests {
         var mounted = try await Self.layoutTests.open(window: Array(ConversationLayoutTests.lines[0...12]))
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await Self.layoutTests.waitForFollow(mounted)
-        try await Task.sleep(for: .milliseconds(600))
         let collection = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let old = try #require(DiagnosticRecorderIOSTests.controller(of: collection))
         let model = mounted.model
