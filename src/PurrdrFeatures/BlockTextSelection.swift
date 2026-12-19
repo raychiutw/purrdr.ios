@@ -43,7 +43,10 @@ extension View {
 /// 為什麼不讓區塊本身是系統文字元件:程式碼是 SwiftUI `Text`(上色、橫向捲動、不換行),表格是一格一個 `Text` 的格線,
 /// SwiftUI 的 `Text` 無法程式選取,改成 UITextView 會動到上色、橫捲、表格版面與列高量測(風險遠大於這個功能)。
 /// 所以只在要選的當下,於區塊所在的 cell 內放一個全選的系統文字元件(綁 cell:重用、套用內容、捲動、失去焦點都移除)。
-final class BlockSelectionOverlay: ProgrammaticSelectionTextView {
+final class BlockSelectionOverlay: UITextView {
+    private let menu = SelectionMenuPresenter()
+    func presentSelectionMenu() { menu.present(for: self) }
+
     static func show(text: String, monospaced: Bool, over frame: CGRect, in container: UIView) -> BlockSelectionOverlay {
         let overlay = BlockSelectionOverlay(frame: frame, textContainer: nil)
         overlay.isEditable = false
@@ -72,26 +75,31 @@ final class BlockSelectionOverlay: ProgrammaticSelectionTextView {
 }
 
 /// 程式選取(「選擇」)後要自己叫出文字選單:系統只有手勢選取才會自動出現(實測:只設 `selectedTextRange` 不會跳選單)。
-/// 選單內容走 `textView(_:editMenuForTextIn:suggestedActions:)`,與點兩下的選單同一份。互動與代理是這個視圖自己的屬性,不用全域狀態。
-class ProgrammaticSelectionTextView: UITextView, @preconcurrency UIEditMenuInteractionDelegate {
-    private lazy var selectionMenu = UIEditMenuInteraction(delegate: self)
-    private var installedMenu = false
+/// 選單內容走 `textView(_:editMenuForTextIn:suggestedActions:)`,與點兩下的選單同一份。互動與代理由文字元件各自持有,不用全域狀態。
+@MainActor
+final class SelectionMenuPresenter: NSObject, @preconcurrency UIEditMenuInteractionDelegate {
+    private weak var textView: UITextView?
+    private lazy var interaction = UIEditMenuInteraction(delegate: self)
+    private var isInstalled = false
 
-    func presentSelectionMenu() {
-        if !installedMenu {
-            addInteraction(selectionMenu)
-            installedMenu = true
+    func present(for textView: UITextView) {
+        self.textView = textView
+        if !isInstalled {
+            textView.addInteraction(interaction)
+            isInstalled = true
         }
-        guard let range = selectedTextRange else { return }
-        let rects = selectionRects(for: range).map(\.rect).filter { !$0.isEmpty }
-        let union = rects.dropFirst().reduce(rects.first ?? bounds) { $0.union($1) }
-        selectionMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: union.midX, y: union.minY)))
+        guard let range = textView.selectedTextRange else { return }
+        let rects = textView.selectionRects(for: range).map(\.rect).filter { !$0.isEmpty }
+        let union = rects.dropFirst().reduce(rects.first ?? textView.bounds) { $0.union($1) }
+        interaction.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: union.midX, y: union.minY)))
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard let selected = selectedTextRange else { return UIMenu(children: suggestedActions) }
-        let range = NSRange(location: offset(from: beginningOfDocument, to: selected.start), length: offset(from: selected.start, to: selected.end))
-        return delegate?.textView?(self, editMenuForTextIn: range, suggestedActions: suggestedActions) ?? UIMenu(children: suggestedActions)
+        guard let textView, let selected = textView.selectedTextRange else { return UIMenu(children: suggestedActions) }
+        let range = NSRange(
+            location: textView.offset(from: textView.beginningOfDocument, to: selected.start),
+            length: textView.offset(from: selected.start, to: selected.end))
+        return textView.delegate?.textView?(textView, editMenuForTextIn: range, suggestedActions: suggestedActions) ?? UIMenu(children: suggestedActions)
     }
 }
 
