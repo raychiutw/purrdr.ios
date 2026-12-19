@@ -1836,6 +1836,12 @@ public final class HostsModel {
         try commitLocalConnectionChange(host)
     }
 
+    /// 這一組能不能刪:主機還有其他組時才行(最後一組不能刪)。
+    public func canRemoveConnection(_ connection: ConnectionID, of id: UUID) -> Bool {
+        guard let host = hosts.first(where: { $0.id == id }) else { return false }
+        return host.connections.count > 1 && host.connections.contains { $0.id == connection }
+    }
+
     /// 刪一組連線方式:最後一組不能刪。刪掉的那組的裝置權杖清掉並請主機撤銷(HTTPS 直接撤銷;SSH 組經臨時橋接、中繼組連同後台配對,
     /// 不等待、失敗不擋刪除);刪的是目前使用那組時改用第一組並重連。回傳是否真的刪了。
     @discardableResult
@@ -1847,6 +1853,7 @@ public final class HostsModel {
         let removed = host.selectingConnection(connection)
         let secret = try? credentials.secrets.secret(for: id)
         try store.save(updated)
+        connectionAdditions.connectionRemoved(connection, onHost: id)
         // 最後一組 OpenSSH 被刪:共用的密碼或私鑰不再有人用,一併清掉(先前連線備份還記著 OpenSSH 時留著,改回去才不必重新輸入)。
         if !updated.connections.contains(where: { $0.connection.method == .openSSH }), updated.previousConnection(.openSSH) == nil {
             try? credentials.secrets.setSecret(nil, for: id)
