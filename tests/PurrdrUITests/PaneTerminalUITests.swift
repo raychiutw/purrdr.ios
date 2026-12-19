@@ -130,6 +130,14 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertFalse(header.contains(text), "終端機頂列不該有標題或副標題 \(text):\(header)")
         }
         XCTAssertTrue(app.buttons["chat.open"].firstMatch.exists, "頂列沒有聊天鈕")
+        // 右上也有同一個 Context 用量環(#1500),點了開同一個用量 sheet;只讀 Context,不含方案用量。
+        let ring = app.buttons["conversation.usage"].firstMatch
+        XCTAssertTrue(ring.exists, "終端機頂列沒有用量環")
+        XCTAssertFalse(ring.label.contains("Weekly") || ring.label.contains("5 Hours"), "用量環只該是 Context:\(ring.label)")
+        ring.tap()
+        XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "終端機的用量環沒有開出用量 sheet")
+        app.buttons["panel.close"].tap()
+        XCTAssertTrue(app.element("conversation.panel").waitUntilGone(timeout: 5))
         XCTAssertTrue(app.buttons["terminal.fontSize"].firstMatch.exists, "頂列沒有字級鈕")
         XCTAssertFalse(app.buttons["terminal.close"].firstMatch.exists, "從聊天進來的終端機不該有關閉鈕")
     }

@@ -45,6 +45,8 @@ public struct TerminalSessionView: View {
     /// 從聊天進來(同一頁的終端機模式,#1193)時切回聊天模式的動作;沒有對話的終端機(登入 Shell、單純的終端機 Pane)是 `nil`,
     /// 維持原本的頂列(標題、主機鈕、字級、關閉)。有值時頂列沒有標題與副標題,右上只有「聊天」與字級。
     let openChat: (() -> Void)?
+    /// 從聊天進來時右上的 Context 用量環(#1500,與聊天頂列同一個元件與資料來源,點了開同一個用量 sheet);其他終端機沒有。
+    let usageRing: AnyView?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var screen = TerminalScreenHandle()
     @State private var isOnScreen = false
@@ -57,8 +59,10 @@ public struct TerminalSessionView: View {
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
     public init(
-        model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil, openChat: (() -> Void)? = nil
+        model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil, openChat: (() -> Void)? = nil,
+        usageRing: AnyView? = nil
     ) {
+        self.usageRing = usageRing
         self.model = model
         self.hostPicker = hostPicker
         self.openChat = openChat
@@ -152,7 +156,8 @@ public struct TerminalSessionView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let openChat {
-                    // 從聊天進來:右上只留「聊天」與字級(#1193)。
+                    // 從聊天進來:右上是 Context 用量環、「聊天」與字級(#1193、#1500)。
+                    if let usageRing { usageRing }
                     PaneSwitchButton(.chat, action: openChat)
                     FontSizeMenu(model: model)
                 } else {

@@ -42,7 +42,7 @@ struct ConversationMoreMenuPlan: Equatable {
             Entry(item: item, subtitle: disabledReason ?? subtitle, disabledReason: disabledReason)
         }
 
-        var first = [entry(.usage, input.usageSummary.map { "\($0.source.name) \($0.percent)%" })]
+        var first = [entry(.usage, input.usageSummary.map { "\(String(localized: "Context")) \($0.percent)%" })]
         if input.hasPermissionMode {
             first.append(entry(.permissionMode, input.permissionModeSubtitle, disabledReason: readOnly))
         }

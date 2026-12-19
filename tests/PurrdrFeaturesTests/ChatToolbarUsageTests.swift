@@ -45,6 +45,16 @@ struct ChatToolbarUsageTests {
         #expect(list.contains("UsageRingButton("))
     }
 
+    @Test("Pane 終端機右上有同一個用量環(#1500),只有從聊天進來的才有、登入 Shell 沒有")
+    func paneTerminalShowsSameUsageRing() throws {
+        let list = try SourceScan.file("AgentListView.swift")
+        #expect(list.contains("openChat: { closeTerminal() }, usageRing: AnyView(usageRing)"), "終端機模式放聊天同一個用量環")
+        let terminal = try SourceScan.file("PaneTerminalView.swift")
+        #expect(terminal.contains("if let usageRing { usageRing }"))
+        let shell = try SourceScan.file("HostPickerViews.swift")
+        #expect(!shell.contains("usageRing"), "登入 Shell 沒有 Agent,不放用量環")
+    }
+
     @Test("頂列第一層有終端機按鈕(#844):順序是用量環、終端機、「⋯」,且只在能開終端機時顯示")
     func terminalButtonOnTopBar() throws {
         let list = try SourceScan.file("AgentListView.swift")

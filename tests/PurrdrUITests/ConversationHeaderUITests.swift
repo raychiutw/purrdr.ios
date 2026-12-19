@@ -60,6 +60,21 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertTrue(working.waitUntilGone(timeout: 5), "停下後指示沒有消失")
     }
 
+    /// 聊天右上的用量環固定只顯示 Context(#1500):VoiceOver 句子是「Usage: Context N%」,或讀不到時只有「Usage」,
+    /// 不會出現 5 小時、每週;環沒有數字時仍可點開用量 sheet。規則在 `UsageSummaryTests`。
+    @MainActor
+    func testUsageRingShowsOnlyContext() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w3:p1", viaLink: true)
+        let ring = app.buttons["conversation.usage"].firstMatch
+        XCTAssertTrue(ring.waitUntilExists(timeout: 15), "沒有用量環")
+        XCTAssertTrue(
+            UITestWait.until(timeout: 15) { ring.label.hasPrefix("Usage: Context ") || ring.label == "Usage" },
+            "用量環句子不是 Context:\(ring.label)")
+        XCTAssertFalse(ring.label.contains("Weekly") || ring.label.contains("5 Hours"), "用量環不該取方案用量:\(ring.label)")
+        ring.tap()
+        XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
+    }
+
     /// 聊天用量面板的「開啟用量讀取」(#1267):Antigravity 還沒開用量讀取時,按它收掉面板、切到設定 tab,推入該主機的 Agent 頁(返回回到主機頁)。
     /// 規則的單元測試是 `TopNavigationModel.openAgentSettings`;這裡守畫面真的接上。
     @MainActor
