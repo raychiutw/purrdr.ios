@@ -63,9 +63,9 @@ struct ConversationSlashPanelTests {
         setup.model.draft = "先 /gri"
         setup.model.pick(slash: SlashCommand(name: "grill", summary: "Grill me"))
         #expect(setup.model.draft == "先 /grill ")
-        #expect(setup.model.inlineSlashNames == ["grill"])
+        #expect(setup.model.inlineSlashNames == ["/grill"])
         setup.model.draft = ""
-        #expect(setup.model.inlineSlashNames == ["grill"])
+        #expect(setup.model.inlineSlashNames == ["/grill"])
     }
 
     @Test("在 slash 選單按 Return 選定 `/model`:只填入 `/model `,不送出(#83)")

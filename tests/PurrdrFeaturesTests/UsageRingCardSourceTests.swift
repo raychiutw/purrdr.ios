@@ -54,17 +54,14 @@ struct UsageRingCardSourceTests {
         }
     }
 
-    @Test("用量讀取的開關只在 Agent 展開內:主機頁用量區只導向 Agent 頁,不放開關也不開同意(#1265)")
-    func usageReadingToggleLivesOnlyInAgentExpansion() throws {
+    @Test("用量頁只導向 Agent 頁,不放開關也不開同意;用量讀取的開關與同意已隨 Agent 子開關刪除(#1265、#1486)")
+    func usageReadingHasNoToggleOrConsentUI() throws {
         let usagePage = try SourceScan.file("CrossHostUsageView.swift")
         #expect(usagePage.contains("UsageSetupGuide"))
         #expect(!usagePage.contains("requestConsent"))
         #expect(!usagePage.contains("turnOff"))
-        let rows = try SourceScan.file("AgentUsageReadingRows.swift")
-        #expect(rows.contains("requestConsent"))
-        #expect(rows.contains("Toggle("))
-        // 其他畫面不能再有讀用量的開關或同意入口。
-        for file in SourceScan.files(.features) where file.name != "AgentUsageReadingRows.swift" && file.name != "PlanUsageModel.swift" {
+        // 畫面不能再有讀用量的開關或同意入口。
+        for file in SourceScan.files(.features) where file.name != "PlanUsageModel.swift" {
             #expect(!file.contains("requestConsent"), "\(file.name) 不可自己開用量讀取的同意")
         }
     }

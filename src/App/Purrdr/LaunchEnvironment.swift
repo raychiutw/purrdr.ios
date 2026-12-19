@@ -119,7 +119,6 @@ extension LaunchConfiguration.DemoScenario {
         case .deviceApproval: .deviceApproval
         case .deviceApprovalMany: .deviceApprovalMany
         case .deviceApprovalLater: .deviceApprovalLater(after: .seconds(1))
-        case .codexTitleHostTooOld: .codexTitleHostTooOld
         case .codexRequests: .codexRequests
         case .largeOutputOnPrompt: .largeOutputOnPrompt
         case .toolBurst: .toolBurst(after: .seconds(20))

@@ -5,16 +5,16 @@ import PurrdrCore
 import Testing
 
 /// 統一的「寫入主機設定」同意 sheet(#1262、ADR-0020 2026-12-10 補遺)。
-/// 五個入口(Agent 整合、Claude Code hook、Antigravity 手機核准、Codex 標題設定、Codex 啟動器)同意畫面形式一致:
+/// 入口(Agent 整合、聊天裡的 Claude Code hook;其餘子開關已於 #1486 刪除)同意畫面形式一致:
 /// 都用 `WriteHostConsentSheet`(列出會改的檔案),不再各自用 confirmationDialog 或 alert。
 @Suite("寫入主機設定同意")
 struct WriteHostConsentTests {
     // MARK: 內容(model 層純值)
 
-    @Test("六個入口都列出至少一個會改的檔案,且有同意按鈕文字")
+    @Test("每個入口都列出至少一個會改的檔案,且有同意按鈕文字")
     func everyEntryListsFiles() {
         let all: [WriteHostConsent] = [
-            .agentIntegration(.claude), .claudeHook, .antigravityApproval, .codexPaneTitle, .antigravityUsage,
+            .agentIntegration(.claude), .claudeHook,
         ]
         for consent in all {
             #expect(!consent.files.isEmpty, "\(consent.title) 沒列出會改的檔案")
@@ -31,22 +31,12 @@ struct WriteHostConsentTests {
         }
     }
 
-    @Test("Antigravity 手機核准的同意講清楚後果:等你回答時主機上看不到提問")
-    func antigravityStatesConsequence() {
-        #expect(WriteHostConsent.antigravityApproval.caution != nil)
-        #expect(WriteHostConsent.claudeHook.caution == nil)
-    }
-
     // MARK: 原始碼守門
 
     /// 實際掛載同意 sheet 的地方(每個同意內容都要在這些檔案裡被掛上;只在無人呼叫的擴充裡出現不算)。
     static let entries: [(file: String, factory: String)] = [
         ("AgentIntegrationViews.swift", "agentIntegration"),
-        ("HostAgentPages.swift", "claudeHook"),
-        ("HostAgentPages.swift", "antigravityApproval"),
-        ("HostAgentPages.swift", "codexPaneTitle"),
         ("ConversationView.swift", "claudeHook"),  // 聊天的提問卡與核准卡
-        ("HostAgentPages.swift", "antigravityUsage"),  // 用量讀取的開關只在 Agent 展開內(#1265)
     ]
 
     /// 掛載同意 sheet 的呼叫:`WriteHostConsentSheet(…)` 或 `writeHostConsent(…)`。
@@ -110,7 +100,7 @@ struct WriteHostConsentTests {
             let violations = Self.taskWrappedAccepts(in: file)
             #expect(violations.isEmpty, "\(name):agree 要同步呼叫 accept…():\n\(SourceScan.report(violations))")
         }
-        #expect(checked >= 6, "掃不到同意 sheet 的呼叫(掃描規則壞了?)")
+        #expect(checked >= 2, "掃不到同意 sheet 的呼叫(掃描規則壞了?)")
     }
 
     @Test("掃描:WriteHostConsentSheet 直接建構時,包進 Task 的 accept 也抓得到;掛載偵測要在括號內")
@@ -148,22 +138,13 @@ struct WriteHostConsentTests {
 
     @Test("聊天的卡片不自己掛同意 sheet(卡片會隨輪詢重建);同意只掛在 ConversationView 整頁")
     func cardsDoNotMountConsent() throws {
-        for name in ["QuestionCardViews.swift", "AgentRequestCardViews.swift", "ClaudeHooksSection.swift"] {
+        for name in ["QuestionCardViews.swift", "AgentRequestCardViews.swift", "ClaudeHookOffer.swift"] {
             let file = try SourceScan.file(name)
             for mount in Self.mountNames {
                 #expect(!file.contains(mount), "\(name) 不可掛同意 sheet(\(mount)):掛在輪詢重建的卡片上,sheet 會被收掉")
             }
         }
         #expect(Self.mounts("claudeHook", in: try SourceScan.file("ConversationView.swift")))
-    }
-
-    @Test("關閉(破壞性)仍是 confirmationDialog,不改成 sheet")
-    func turnOffStaysDialog() throws {
-        for name in ["ClaudeHooksSection.swift", "AntigravityHooksSection.swift"] {
-            let file = try SourceScan.file(name)
-            #expect(file.contains("confirmationDialog"), "\(name) 的關閉確認要是 confirmationDialog")
-            #expect(file.contains("acceptTurnOff"))
-        }
     }
 }
 #endif
