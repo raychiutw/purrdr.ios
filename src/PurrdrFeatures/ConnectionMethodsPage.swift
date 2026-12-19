@@ -132,7 +132,6 @@ struct ConnectionMethodsPage: View {
             if let note = attention.failover { failoverNote(note) }
         }
         .listRowBackground(AppSurface.groupedRow)
-        .accessibilityIdentifier("connections.attention")
     }
 
     /// 自動備援的說明(#1271):備援中或已改用某組、被跳過的連線方式;備援中有「切回」。
