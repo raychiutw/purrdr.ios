@@ -43,8 +43,8 @@ public struct HostsStores {
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
         hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
         fileManagementSettings: any FileManagementSettingsStoring,
-        chatModes: any ChatModeStoring = InMemoryChatModes(), questionDraftsDirectory: URL? = nil,
-        agentRegistrations: any AgentRegistrationStoring = InMemoryAgentRegistrations()
+        agentRegistrations: any AgentRegistrationStoring,
+        chatModes: any ChatModeStoring = InMemoryChatModes(), questionDraftsDirectory: URL? = nil
     ) {
         self.hosts = hosts
         self.selection = selection

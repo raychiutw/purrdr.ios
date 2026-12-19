@@ -46,6 +46,8 @@ struct AgentActivationRegistration {
     let isReadOnly: @MainActor () async throws -> Bool
     let enabled: @MainActor () -> Set<AgentID>
     let store: any AgentRegistrationStoring
+    /// 送出失敗時呼叫(只記類別,下次連線再試)。
+    var onFailure: @MainActor () -> Void = {}
 
     func run() async {
         guard !store.isRegistered(hostKey: hostKey) else { return }
@@ -61,7 +63,10 @@ struct AgentActivationRegistration {
             store.markRegistered(hostKey: hostKey)
             return
         }
-        guard (try? await activation.registerAgents(agents)) != nil else { return }
+        guard (try? await activation.registerAgents(agents)) != nil else {
+            onFailure()
+            return
+        }
         store.markRegistered(hostKey: hostKey)
     }
 }

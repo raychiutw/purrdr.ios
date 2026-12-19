@@ -1720,7 +1720,8 @@ public final class HostsModel {
             member?.connectionEstablished()
             if case .host(let id) = host, let self {
                 member?.registerActivations(
-                    hostKey: host.storedValue, enabled: { [weak self] in self?.enabledAgents(on: .host(id)) ?? [] }, store: self.agentRegistrations)
+                    hostKey: host.storedValue, enabled: { [weak self] in self?.enabledAgents(on: .host(id)) ?? [] }, store: self.agentRegistrations,
+                    onFailure: { [weak self] in self?.diagnostics.error("Couldn’t register the activated agents on a host") })
             }
             if case .host(let id) = host { Task { await self?.recordRelayUsage(only: id) } }
         }
