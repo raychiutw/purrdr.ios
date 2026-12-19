@@ -8,12 +8,12 @@ import Testing
 struct HostHomeLayoutTests {
     static func overview(
         status: HostOverview.Status = .online, connection: HostConfiguration.ConnectionMethod? = .tailscaleSSH,
-        showsHostService: Bool = false, showsLoginShell: Bool = true, canShare: Bool = true, isSaved: Bool = true,
+        showsHostService: Bool = false, showsLoginShell: Bool = true, isSaved: Bool = true,
         hasHostSettings: Bool = true
     ) -> HostOverview {
         HostOverview(
             host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, connection: connection, herdrVersion: "0.9.6",
-            address: nil, showsHostService: showsHostService, showsLoginShell: showsLoginShell, canShare: canShare,
+            address: nil, showsHostService: showsHostService, showsLoginShell: showsLoginShell,
             hasHostSettings: hasHostSettings, isSaved: isSaved)
     }
 
@@ -27,7 +27,7 @@ struct HostHomeLayoutTests {
         let https = Self.overview(connection: .https, showsHostService: true, showsLoginShell: true)
         #expect(
             HostHomeLayout.settingsRows(for: https, content: .all)
-                == [.ade, .connection, .notifications, .fileManagement, .loginShell, .share, .hostService, .nameAndAppearance])
+                == [.ade, .connection, .notifications, .fileManagement, .loginShell, .hostService, .nameAndAppearance])
     }
 
     @Test("區塊只有四種:狀態、合併區塊、Agent、移除主機(沒有「工具」「主機」小標題的區塊)")
@@ -49,7 +49,7 @@ struct HostHomeLayoutTests {
     @Test("合併區塊只剩畫面不畫的列時整個區塊不出現")
     func mergedSectionHiddenWhenNothingDraws() {
         let unreachable = Self.overview(
-            status: .offline(message: "x", lastConnected: nil), connection: .https, showsLoginShell: false, canShare: false, isSaved: false)
+            status: .offline(message: "x", lastConnected: nil), connection: .https, showsLoginShell: false, isSaved: false)
         let none = HostHomeContent(notificationsEntry: false, hostServiceModel: false, agentSettingsModel: false)
         #expect(HostHomeLayout.settingsRows(for: unreachable, content: none).isEmpty)
         #expect(!HostHomeLayout.sections(for: unreachable, content: none).contains(.settings))
@@ -65,22 +65,22 @@ struct HostHomeLayoutTests {
     @Test("連線方式列在狀態之後的合併區塊內,範例主機沒有(#1354)")
     func connectionRowInMergedSection() {
         #expect(HostHomeLayout.settingsRows(for: Self.overview(), content: .all).prefix(2) == [.ade, .connection])
-        let demo = Self.overview(status: .demo, connection: nil, canShare: false, isSaved: false)
+        let demo = Self.overview(status: .demo, connection: nil, isSaved: false)
         #expect(!HostHomeLayout.settingsRows(for: demo, content: .all).contains(.connection))
     }
 
     @Test("沒有任何列時整個合併區塊不出現")
     func mergedSectionHiddenWhenEmpty() {
-        let none = Self.overview(status: .needsPairing, connection: nil, showsLoginShell: false, canShare: false, isSaved: false)
+        let none = Self.overview(status: .needsPairing, connection: nil, showsLoginShell: false, isSaved: false)
         #expect(HostHomeLayout.settingsRows(for: none, content: .all).isEmpty)
         #expect(!HostHomeLayout.sections(for: none, content: .all).contains(.settings))
     }
 
     @Test("已存且連得上的主機:沒有登入 Shell 也不能分享時,檔案管理仍在(#1136)")
     func fileManagementKept() {
-        let saved = Self.overview(showsLoginShell: false, canShare: false)
+        let saved = Self.overview(showsLoginShell: false)
         #expect(HostHomeLayout.settingsRows(for: saved, content: .all).contains(.fileManagement))
-        let unpaired = Self.overview(status: .needsPairing, connection: .https, showsLoginShell: false, canShare: false)
+        let unpaired = Self.overview(status: .needsPairing, connection: .https, showsLoginShell: false)
         #expect(!HostHomeLayout.settingsRows(for: unpaired, content: .all).contains(.fileManagement))
     }
 
@@ -95,7 +95,7 @@ struct HostHomeLayoutTests {
 
     @Test("還沒配對:沒有通知、Agent 與檔案管理,仍能移除")
     func needsPairingHost() {
-        let host = Self.overview(status: .needsPairing, connection: .https, canShare: false)
+        let host = Self.overview(status: .needsPairing, connection: .https)
         let sections = HostHomeLayout.sections(for: host, content: .all)
         let rows = HostHomeLayout.settingsRows(for: host, content: .all)
         #expect(!rows.contains(.notifications))
@@ -106,7 +106,7 @@ struct HostHomeLayoutTests {
 
     @Test("範例主機(Demo 模式的退出在別處,#741):只有狀態與登入 Shell")
     func demoHost() {
-        let demo = Self.overview(status: .demo, connection: nil, canShare: false, isSaved: false)
+        let demo = Self.overview(status: .demo, connection: nil, isSaved: false)
         #expect(HostHomeLayout.sections(for: demo, content: .all) == [.status, .settings])
         #expect(HostHomeLayout.settingsRows(for: demo, content: .all) == [.loginShell])
     }

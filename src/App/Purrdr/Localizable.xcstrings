@@ -12793,17 +12793,6 @@
         }
       }
     },
-    "Passwords and keys are never shared." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "絕不分享密碼與金鑰。"
-          }
-        }
-      }
-    },
     "Passwords and keys never leave this device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14143,17 +14132,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把建議放進輸入框，不會送出。"
-          }
-        }
-      }
-    },
-    "QR code for %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的 QR code"
           }
         }
       }
@@ -15590,17 +15568,6 @@
         }
       }
     },
-    "Scan this with the Camera on another iPhone or iPad to add %@ to Purrdr there." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在另一部 iPhone 或 iPad 上用「相機」掃描，就能把 %@ 加進那裡的 Purrdr。"
-          }
-        }
-      }
-    },
     "Scroll down to the latest message to read earlier ones again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16162,28 +16129,6 @@
         }
       }
     },
-    "Share Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享主機"
-          }
-        }
-      }
-    },
-    "Share Link" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享連結"
-          }
-        }
-      }
-    },
     "Share Log" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16213,28 +16158,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分享到主機"
-          }
-        }
-      }
-    },
-    "Share…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享…"
-          }
-        }
-      }
-    },
-    "Sharing a Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享主機"
           }
         }
       }
@@ -18580,17 +18503,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 不會再詢問，就會直接修改檔案、執行指令。只在你信任的資料夾使用。"
-          }
-        }
-      }
-    },
-    "The code includes the host’s address and account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR code 包含主機的位址與帳號。"
           }
         }
       }

@@ -194,22 +194,6 @@ struct HTTPSHostEditorTests {
         #expect(editor.name == "studio")
     }
 
-    @Test("主機分享連結匯入 HTTPS 主機：帶入名稱與位址，要輸入這支裝置的配對碼才能測試")
-    func importsHTTPSShareLink() throws {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
-        let link = HostShareLink.url(for: HostConfiguration(name: "Studio", hostService: Self.address))
-
-        let editor = try model.screens.makeImportEditor(link)
-
-        #expect(editor.connectionMethod == .https)
-        #expect(editor.name == "Studio")
-        #expect(editor.address == "studio.tail1234.ts.net")
-        #expect(editor.pairingCode.isEmpty)
-        #expect(editor.needsPairingCode)
-        #expect(!editor.canTest)
-        editor.pairingCode = "K7QM-2XPA"
-        #expect(editor.canTest)
-    }
 
     @Test("編輯沒有權杖的 HTTPS 主機(同步來的):要輸入配對碼才能測試，配對後存下權杖")
     func pairsSyncedHost() async throws {
@@ -408,29 +392,6 @@ struct HTTPSHostsModelTests {
         model.didSave(saved)
 
         #expect(model.rows.first?.needsPairing == false)
-    }
-
-    @Test("HTTPS 主機的分享連結只帶名稱與位址，不含這支裝置的裝置權杖")
-    func shareLinkHasNoDeviceToken() throws {
-        let host = HostConfiguration(name: "Studio", hostService: Self.address)
-        let store = MemoryHostStore()
-        store.hosts = [host]
-        let model = HostsModel(
-            store: store, demoChannel: InertHostChannel(),
-            hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore(tokens: [host.id: "purrdr-device-token-secret"])),
-            makeChannel: ChannelFactory().make)
-        model.load()
-
-        let link = try #require(model.shareLink(for: host.id))
-        let payload = try #require(URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first?.value)
-        var base64 = payload.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
-        let json = String(decoding: try #require(Data(base64Encoded: base64)), as: UTF8.self)
-
-        #expect(!json.contains("purrdr-device-token-secret"))
-        #expect(!link.absoluteString.contains("purrdr-device-token-secret"))
-        let shared = try HostShareLink.decode(link)
-        #expect(shared.hostService == Self.address)
     }
 
     @Test("刪除 HTTPS 主機：請主機服務撤銷這支裝置的權杖，並刪掉這支裝置存的權杖")

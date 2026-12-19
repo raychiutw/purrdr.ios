@@ -284,60 +284,43 @@ struct SettingsFlowTests {
         #expect(flow.path == [.account, .plus])
     }
 
-    @Test("分享是 sheet:開啟只記下主機、路徑不動;關閉後仍在原頁(#1266)")
-    func shareIsSheetNotPushed() {
-        let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID))]
-
-        flow.openShare(of: Self.studioID)
-
-        #expect(flow.sharingHost == Self.studioID)
-        #expect(flow.path == [.host(.host(Self.studioID))])
-        flow.sharingHost = nil
-        #expect(flow.path == [.host(.host(Self.studioID))])
-    }
-
-    @Test("外部導覽(深層連結、推播、離開設定 tab)先收起登入 Shell 與分享、配對的 sheet(#1266)")
+    @Test("外部導覽(深層連結、推播、離開設定 tab)先收起登入 Shell 與配對的 sheet(#1266)")
     func closeModalsClosesEverythingPresented() {
         let flow = SettingsFlow()
         flow.openLoginShell(.host(Self.studioID))
-        flow.openShare(of: Self.studioID)
         flow.openPairing(of: Self.studioID)
 
         flow.closeModals()
 
         #expect(flow.loginShell == nil)
-        #expect(flow.sharingHost == nil)
         #expect(flow.pairingHost == nil)
     }
 
     @Test("外部連結換路徑時一併收起 sheet;引導進行中先問,同意後才收")
     func externalImportClosesPresentedSheets() {
         let flow = SettingsFlow()
-        flow.openShare(of: Self.studioID)
+        flow.openPairing(of: Self.studioID)
         flow.openLoginShell(.host(Self.studioID))
 
         flow.openExternalImport([.importFailed])
 
         #expect(flow.path == [.importFailed])
-        #expect(flow.sharingHost == nil)
+        #expect(flow.pairingHost == nil)
         #expect(flow.loginShell == nil)
     }
 
-    @Test("主機被移除:那台主機的分享與配對 sheet 一併關閉,別台不受影響")
+    @Test("主機被移除:那台主機的配對 sheet 一併關閉,別台不受影響")
     func pruningClosesSheetsOfMissingHosts() {
         let flow = SettingsFlow()
-        flow.openShare(of: Self.studioID)
         flow.openPairing(of: Self.studioID)
 
         flow.pruneMissingHosts(existing: [UUID()])
 
-        #expect(flow.sharingHost == nil)
         #expect(flow.pairingHost == nil)
 
-        flow.openShare(of: Self.studioID)
+        flow.openPairing(of: Self.studioID)
         flow.pruneMissingHosts(existing: [Self.studioID])
-        #expect(flow.sharingHost == Self.studioID)
+        #expect(flow.pairingHost == Self.studioID)
     }
 
     @Test("帳號頁在路徑上才算:用來決定離開帳號頁時重設沒登入流程")

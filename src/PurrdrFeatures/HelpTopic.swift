@@ -14,7 +14,6 @@ enum HelpTopic: String, CaseIterable, Identifiable {
     case usageReading
     case notificationPrivacy
     case hostSync
-    case hostSharing
     case relayMonitoring
     case pushDevices
 
@@ -26,7 +25,6 @@ enum HelpTopic: String, CaseIterable, Identifiable {
         case .usageReading: "Plan Usage"
         case .notificationPrivacy: "Notification Privacy"
         case .hostSync: "Host Sync"
-        case .hostSharing: "Sharing a Host"
         case .relayMonitoring: "Relay Mode and Company Devices"
         case .pushDevices: "Notification Devices"
         }
@@ -49,10 +47,6 @@ enum HelpTopic: String, CaseIterable, Identifiable {
             "Your hosts’ names, addresses, accounts, and icons sync to your other devices through your Purrdr member account.",
             "Passwords and keys never leave this device.",
             "Host Sync requires Purrdr Plus.",
-        ]
-        case .hostSharing: [
-            "The code includes the host’s address and account.",
-            "Passwords and keys are never shared.",
         ]
         case .relayMonitoring: [
             "Company devices may flag a long encrypted connection to another country.",

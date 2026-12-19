@@ -158,16 +158,6 @@ extension HostEditorModel {
     }
 
     convenience init(
-        store: any HostStore, importing shared: SharedHost, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = .ungated(),
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
-    ) {
-        let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
-        self.init(store: store, importing: shared, dependencies: wired, saveIcon: saveIcon)
-    }
-
-    convenience init(
         store: any HostStore, pairing link: HostServicePairingLink, credentials: HostCredentials = HostCredentials(),
         hostService: HostServiceAccess = .ungated(),
         saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
