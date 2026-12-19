@@ -139,13 +139,13 @@ struct CodexConversationTests {
         #expect(recorded.withLock { $0 }.isEmpty)
     }
 
-    @Test("$ 觸發載入的條件(同步斷言,不等背景 Task):Claude 這類沒有 $ 項目的清單不觸發,/ 一律觸發,有 $ 項目的才觸發")
+    @Test("$ 觸發載入的條件(同步斷言,不等背景 Task):已完整載入且沒有 $ 項目(Claude)才不觸發")
     func dollarTriggersLoadOnlyWithDollarItems() async throws {
         let dollar = SlashMenuModel.Trigger(range: 0..<1, query: "", placement: .leading, prefix: "$")
         let slash = SlashMenuModel.Trigger(range: 0..<1, query: "", placement: .leading, prefix: "/")
 
         let claude = SlashMenuModel(loader: { SlashMenuModelTests.catalog })
-        #expect(!claude.shouldRefresh(for: dollar), "還沒載入:不知道有沒有 $ 項目,不觸發")
+        #expect(claude.shouldRefresh(for: dollar), "還沒載入:不確定有沒有 $ 項目,要載入")
         await claude.load()
         #expect(claude.shouldRefresh(for: slash))
         #expect(!claude.shouldRefresh(for: dollar))
@@ -153,5 +153,9 @@ struct CodexConversationTests {
         let codex = SlashMenuModel(loader: { SlashMenuDollarTests.catalog })
         await codex.load()
         #expect(codex.shouldRefresh(for: dollar))
+
+        let incomplete = SlashMenuModel(loader: { SlashCatalog(sections: SlashMenuModelTests.catalog.sections, isComplete: false) })
+        await incomplete.load()
+        #expect(incomplete.shouldRefresh(for: dollar), "清單不完整:可能漏了 $ 項目,要重讀")
     }
 }

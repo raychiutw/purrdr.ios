@@ -173,14 +173,12 @@ public final class SlashMenuModel {
         if let next, shouldRefresh(for: next) { refreshIfNeeded(retryAfterGivingUp: true) }
     }
 
-    /// 這個觸發要不要順便載入或重讀清單:`/` 一律要;`$` 只有已載入且有 `$` 項目的聊天才要(沒有的不送多餘請求)。
+    /// 這個觸發要不要順便載入或重讀清單:`/` 一律要;`$` 只有「還不確定這個聊天有沒有 `$` 項目」才要——
+    /// 還沒載入、清單不完整,或已有 `$` 項目;已完整載入且沒有 `$` 項目(例如 Claude)就不送多餘請求。
     package func shouldRefresh(for trigger: Trigger) -> Bool {
-        trigger.prefix == "/" || hasItems(withPrefix: trigger.prefix)
-    }
-
-    private func hasItems(withPrefix prefix: String) -> Bool {
-        guard case .loaded(let catalog?) = state else { return false }
-        return catalog.sections.contains { $0.commands.contains { $0.prefix == prefix } }
+        guard trigger.prefix != "/" else { return true }
+        guard case .loaded(let catalog?) = state, catalog.isComplete else { return true }
+        return catalog.sections.contains { $0.commands.contains { $0.prefix == trigger.prefix } }
     }
 
     /// 草稿改變、游標在結尾時呼叫。
