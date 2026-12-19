@@ -516,7 +516,7 @@ actor DemoHostServiceSession: WebSocketSession {
             var items: [HostServiceProtocol.AgentActivationItem] = [
                 .init(item: "agent_integration", state: state.agentIntegrationMissing.contains(agent) ? .notInstalled : .installed)
             ]
-            if agent == "claude" { items.append(.init(item: "claude_hook", state: enabled ? .installed : .notInstalled)) }
+            if AgentID(herdrName: agent) == .claude { items.append(.init(item: "claude_hook", state: enabled ? .installed : .notInstalled)) }
             return HostServiceProtocol.AgentActivation(
                 agent: agent, enabled: enabled, deviceCount: enabled ? 1 : 0, items: items, restartRequired: enabled && restartFor == agent)
         }
