@@ -13,10 +13,9 @@ struct SettingsHelpCopyGuardTests {
         "SettingsView.swift", "SettingsTab.swift", "GeneralSettingsPages.swift", "HostOverviewView.swift", "HostHomeSections.swift",
         "HostEditorView.swift", "HostSubpages.swift", "HostAgentPages.swift", "HostServiceSection.swift", "HostServiceInstallView.swift",
         "HostSyncSection.swift", "HostShareView.swift", "MemberView.swift", "AccountEntryViews.swift",
-        "PlusView.swift", "PushDevicesSection.swift", "ClaudeHooksSection.swift", "AntigravityHooksSection.swift",
-        "CodexPaneTitleSection.swift", "PermissionModeSection.swift", "RelayBindingSection.swift", "LiveActivitySettingsPage.swift",
+        "PlusView.swift", "PushDevicesSection.swift", "PermissionModeSection.swift", "RelayBindingSection.swift", "LiveActivitySettingsPage.swift",
         "DevicePublicKeyView.swift", "AgentIntegrationViews.swift", "CrossHostUsageView.swift", "HostServiceUpdateView.swift",
-        "HostStatusSections.swift", "HostPushSection.swift", "AgentSetupPresentation.swift",
+        "HostStatusSections.swift", "HostPushSection.swift", "AgentSetupPresentation.swift", "AgentRowStatus.swift",
     ]
 
     /// 檔名 → 目前允許的(未豁免)說明數量。不在表內的頁面基準是 0。

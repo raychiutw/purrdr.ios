@@ -182,7 +182,10 @@ extension HostMember {
             enabled: roster.enabledAgents(on: selection),
             detect: { [self] in try await detectAgents() },
             save: { roster.setEnabledAgents($0, for: id) },
-            current: { roster.enabledAgents(on: selection) })
+            current: { roster.enabledAgents(on: selection) },
+            activation: capabilities.hostServiceConnection.value,
+            advertises: { [capabilities] in await capabilities.hostServiceConnection.value?.hostAdvertises(.agentActivation) },
+            isReadOnly: { [state] in state.readOnly.isReadOnly })
     }
 
     /// 這台主機能不能在既有 Workspace 新增聊天(列長按選單的「在此新增聊天」,也是新增聊天能不能選既有 Workspace 的條件)。

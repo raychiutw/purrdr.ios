@@ -11,7 +11,6 @@ struct HostCapabilityNameTests {
         #expect(HostServiceFeature.pagedToolOutput.capabilityName == "paged_tool_output")
         #expect(HostServiceFeature.shellActivity.capabilityName == "shell_activity")
         #expect(HostServiceFeature.relayMode.capabilityName == "relay_mode")
-        #expect(HostServiceFeature.codexPaneTitle.capabilityName == "codex_pane_title")
         #expect(HostServiceFeature.pushPreview.capabilityName == "push_preview")
         #expect(HostServiceFeature.pushShellDone.capabilityName == "push_shell_done")
     }

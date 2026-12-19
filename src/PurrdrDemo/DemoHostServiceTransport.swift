@@ -319,33 +319,29 @@ actor DemoHostServiceSession: WebSocketSession {
                     requestId: request.requestId, restored: wasByPurrdr, reason: wasByPurrdr ? nil : .notInstalledByPurrdr,
                     integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr)))
             }
-        case .codexPaneTitleStatus(let request):
+        case .agentActivationStatus(let request):
             await serve(request.requestId) {
-                .codexPaneTitleStatusResult(.init(requestId: request.requestId, setting: Self.codexSetting(await host.protocolState.codexTitle)))
+                .agentActivationStatusResult(.init(requestId: request.requestId, agents: await Self.activations(host, restartFor: nil)))
             }
-        case .codexPaneTitleInstall(let request):
+        case .agentActivationEnable(let request):
             await serve(request.requestId) {
-                let current = await host.protocolState.codexTitle
-                switch current.state {
-                case .codexNotFound:
-                    return .errorMessage(.init(requestId: request.requestId, code: .codexPaneTitleConfigNotFound, message: "not found"))
-                case .configUnreadable:
-                    return .errorMessage(.init(requestId: request.requestId, code: .codexPaneTitleConfigUnsafe, message: "unsafe"))
-                case .notEnabled:
-                    await host.updateProtocolState { $0.codexTitle = .init(state: .enabled, installedByPurrdr: true) }
-                default: break
+                await host.updateProtocolState {
+                    $0.activatedAgents.insert(request.agent)
+                    // 啟用就是同意:該 Agent 要的設定全部裝好(包含 herdr 整合)。
+                    $0.agentIntegrationMissing.remove(request.agent)
+                    $0.agentIntegrationInstalledByPurrdr.insert(request.agent)
                 }
-                return .codexPaneTitleInstallResult(.init(
-                    requestId: request.requestId, setting: Self.codexSetting(await host.protocolState.codexTitle), restartRequired: true))
+                return .agentActivationEnableResult(.init(
+                    requestId: request.requestId, agents: await Self.activations(host, restartFor: request.agent)))
             }
-        case .codexPaneTitleRestore(let request):
+        case .agentActivationDisable(let request):
             await serve(request.requestId) {
-                let before = await host.protocolState.codexTitle
-                let restored = before.state == .enabled && before.installedByPurrdr
-                if restored { await host.updateProtocolState { $0.codexTitle = .init(state: .notEnabled) } }
-                return .codexPaneTitleRestoreResult(.init(
-                    requestId: request.requestId, restored: restored, reason: restored ? nil : .notInstalledByPurrdr,
-                    setting: Self.codexSetting(await host.protocolState.codexTitle)))
+                await host.updateProtocolState {
+                    $0.activatedAgents.remove(request.agent)
+                    if $0.agentIntegrationInstalledByPurrdr.remove(request.agent) != nil { $0.agentIntegrationMissing.insert(request.agent) }
+                }
+                return .agentActivationDisableResult(.init(
+                    requestId: request.requestId, agents: await Self.activations(host, restartFor: nil)))
             }
         case .deviceApprovalsSubscribe(let request):
             let pending = await host.protocolState.deviceApprovalPending
@@ -512,8 +508,18 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
-    private static func codexSetting(_ title: DemoHost.ProtocolState.CodexTitle) -> HostServiceProtocol.CodexPaneTitleSetting {
-        .init(state: title.state, installedByPurrdr: title.installedByPurrdr, path: ".codex/config.toml")
+    /// 各 Agent 的啟用狀態(`agent_activation.*`,purrdr.host#378):Demo 主機只有這支裝置啟用;`restartFor` 是剛啟用、要重開的 Agent。
+    private static func activations(_ host: DemoHost, restartFor: String?) async -> [HostServiceProtocol.AgentActivation] {
+        let state = await host.protocolState
+        return ["claude", "codex", "agy"].map { agent in
+            let enabled = state.activatedAgents.contains(agent)
+            var items: [HostServiceProtocol.AgentActivationItem] = [
+                .init(item: "agent_integration", state: state.agentIntegrationMissing.contains(agent) ? .notInstalled : .installed)
+            ]
+            if agent == "claude" { items.append(.init(item: "claude_hook", state: enabled ? .installed : .notInstalled)) }
+            return HostServiceProtocol.AgentActivation(
+                agent: agent, enabled: enabled, deviceCount: enabled ? 1 : 0, items: items, restartRequired: enabled && restartFor == agent)
+        }
     }
 
     private static func integration(_ agent: String, missing: Set<String>, byPurrdr: Set<String>) -> HostServiceProtocol.AgentIntegration {
@@ -525,8 +531,8 @@ actor DemoHostServiceSession: WebSocketSession {
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_ultracode", "pane_screen_state", "pane_screen_agents_status"]
-        // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
-        if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
+        // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
+        features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
         if scenario == .codexRequests { features.append("codex_approval") }
         // 新裝置核准只在對應情境宣告(#904),其他情境的 Demo 主機沒有這項能力。

@@ -89,10 +89,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case pushPreview
     /// 推播「shell 指令完成」可單獨關閉 `push.install`／`push.update_muted` 的 `notify_shell_done`(raychiutw/purrdr.host#246;以 `welcome.features` 的 `push_shell_done` 判斷)。
     case pushShellDone
-    /// Antigravity 手機核准 hook `antigravity_hooks.status`／`install`／`remove`(raychiutw/purrdr.host#207;以 `welcome.features` 的 `antigravity_approval` 判斷)。
-    case antigravityApproval
-    /// Codex 標題設定 `codex_pane_title.status`／`install`／`restore`(raychiutw/purrdr.host#229、purrdr.host#ADR-0028;以 `welcome.features` 的 `codex_pane_title` 判斷)。
-    case codexPaneTitle
     /// 新裝置核准 `device_approvals.subscribe`／`device_approval.answer`(raychiutw/purrdr.host#205)。只用來說明「哪個功能需要更新」;能力名稱(`welcome.features` 的字串)只寫在 `DeviceApprovalFeature.name` 一處。
     case deviceApproval
     /// Pane 終端機重播 `pane.terminal.replay`(raychiutw/purrdr.host#202;`welcome.features` 的 `terminal_replay`)。
@@ -148,7 +144,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .relayMode: "relay_mode"
         // 暫定,待 purrdr.host 協定確認(#1134):確認後只改這一行。
         case .fileManagement: "file_management"
-        case .codexPaneTitle: "codex_pane_title"
         case .pushPreview: "push_preview"
         case .pushShellDone: "push_shell_done"
         case .delegationInfo: "delegation_info"

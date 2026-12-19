@@ -28,7 +28,7 @@ struct WriteHostConsent: Equatable {
     /// 同意前一定要讓使用者看到的後果(沒有就是 nil)。
     var caution: String?
 
-    // MARK: 六個入口
+    // MARK: 入口(#1486:設定頁的子開關已刪,「啟用 Agent」就是同意;剩下聊天裡的入口,A4 改成狀態加「再試一次」後整個 sheet 會刪)
 
     /// Agent 整合:列出 `AgentIntegrationCatalog.touchedFiles`(照主機端實測)。
     static func agentIntegration(_ agent: AgentID) -> WriteHostConsent {
@@ -48,37 +48,6 @@ struct WriteHostConsent: Equatable {
             title: String(localized: "Turn On Phone Replies for Claude Code"),
             summary: String(localized: "This lets Claude Code on this host send its questions and approvals to your phone."),
             files: [File(name: "~/.claude/settings.json", isPath: true, change: .addsOwnItems)],
-            confirmTitle: String(localized: "Turn On"),
-            caution: nil)
-    }
-
-    static var antigravityApproval: WriteHostConsent {
-        WriteHostConsent(
-            title: String(localized: "Turn On Phone Approval"),
-            summary: String(localized: "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own."),
-            files: [File(name: "~/.gemini/config/hooks.json", isPath: true, change: .addsOwnItems)],
-            confirmTitle: String(localized: "Turn On"),
-            caution: String(localized: "While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it."))
-    }
-
-    static var codexPaneTitle: WriteHostConsent {
-        WriteHostConsent(
-            title: String(localized: "Turn On Codex Title Setting"),
-            summary: String(localized: "Codex chats will show up correctly in Purrdr, with phone approval."),
-            files: [
-                File(name: String(localized: "Codex’s settings file"), isPath: false, change: .addsOwnItems),
-                File(name: String(localized: "A small Purrdr note, so this can be undone later"), isPath: false, change: .new),
-            ],
-            confirmTitle: String(localized: "Turn On"),
-            caution: nil)
-    }
-
-    /// Antigravity 方案用量讀取(#1265):用量讀取的開關只在 Agent 展開內,同意一樣用統一 sheet。
-    static var antigravityUsage: WriteHostConsent {
-        WriteHostConsent(
-            title: String(localized: "Turn On Antigravity Usage Reading"),
-            summary: String(localized: "Purrdr will let Antigravity on this host save its plan usage, so you can see it here. Turning this off puts it back."),
-            files: [File(name: String(localized: "Antigravity’s status line setting"), isPath: false, change: .addsOwnItems)],
             confirmTitle: String(localized: "Turn On"),
             caution: nil)
     }

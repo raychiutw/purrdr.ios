@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrCore
 
-/// 主機設定項(Claude hook、Antigravity 手機核准、Codex 標題;#1020)共用的動作狀態:
+/// 主機設定項(Claude hook;#1020)共用的動作狀態:
 /// 等使用者確認的動作、處理中、改設定失敗的說明。各 model 持有一份、把欄位轉發成自己的公開屬性。
 ///
 /// 規則集中在這裡:
@@ -81,41 +81,8 @@ package struct HostSettingRefreshSequence: Sendable {
     package func isCurrent(_ ticket: Int) -> Bool { ticket == latest }
 }
 
-/// 三個設定項共用的唯讀判斷(#1065):讀不到唯讀與否時先當可寫,真的送出時由主機回 `readOnlyDevice` 再切成唯讀。
+/// 設定項共用的唯讀判斷(#1065):讀不到唯讀與否時先當可寫,真的送出時由主機回 `readOnlyDevice` 再切成唯讀。
 /// 連線真的有問題時,同一次讀取的狀態請求也會失敗,畫面照樣顯示說明與「再試一次」。
 package func readOnlyOrWritable(_ connection: some HostConnection) async -> Bool {
     (try? await connection.isReadOnlyDevice()) ?? false
-}
-
-/// 主機設定項的讀取介面(#1020):下拉重新整理要重讀、詳細頁(從通知或深層連結直接進來)要補讀。
-/// 新增設定項只要符合它並放進登記表(`HostSettingModels`),這兩處就自動涵蓋。
-@MainActor
-package protocol HostSettingModel: AnyObject {
-    /// 還沒讀過(仍在載入中)。
-    var needsLoad: Bool { get }
-    func refresh() async
-}
-
-/// 一台主機的設定項登記表(#1020):集中處理重讀與補讀。
-@MainActor
-package struct HostSettingModels {
-    package let models: [any HostSettingModel]
-
-    package init(_ models: [any HostSettingModel]) {
-        self.models = models
-    }
-
-    /// 全部重讀(下拉重新整理)。
-    package func refreshAll() async {
-        for model in models {
-            await model.refresh()
-        }
-    }
-
-    /// 只補讀還沒讀過的。
-    package func loadIfNeeded() async {
-        for model in models where model.needsLoad {
-            await model.refresh()
-        }
-    }
 }
