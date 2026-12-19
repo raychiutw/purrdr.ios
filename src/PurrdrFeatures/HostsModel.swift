@@ -1824,6 +1824,14 @@ public final class HostsModel {
         return host.currentConnectionID != connection && host.connections.contains { $0.id == connection }
     }
 
+    /// 「改用這組連線」:改用成功回 `true`(畫面接著退回連線方式頁);不是可改用的那組(已是目前使用、不存在)回 `false`。
+    @discardableResult
+    public func useConnection(_ connection: ConnectionID, of id: UUID) throws -> Bool {
+        guard canUseConnection(connection, of: id) else { return false }
+        try selectConnection(connection, of: id)
+        return true
+    }
+
     /// 自動備援開關:只有存 2 組以上才能開(否則維持關)。只存這支裝置、不同步;備援引擎在 P15。
     public func setAutomaticFailover(_ enabled: Bool, of id: UUID) throws {
         guard var host = hosts.first(where: { $0.id == id }) else { return }

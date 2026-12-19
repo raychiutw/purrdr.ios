@@ -400,6 +400,10 @@ struct HostFailoverModelTests {
         #expect(status?.activeID == other)
         #expect(status?.isFailedOver == false)
         #expect(status?.isManualChoice == true)
+        // 改用後該組的健康與已試次數重置(引擎與 PathHealth 重建)。
+        #expect(status?.triedCount == 0)
+        #expect(status?.skipped.isEmpty == true)
+        #expect(status?.noneAvailable == false)
     }
 
     @Test("清單列標示:備援中與已改用 X 分開,連不上時失敗優先(#1270)")

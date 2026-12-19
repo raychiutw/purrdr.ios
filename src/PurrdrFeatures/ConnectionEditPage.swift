@@ -22,7 +22,7 @@ struct ConnectionEditPage: View {
 
     private var bottomSections: some View {
         Group {
-            UseConnectionSection(hosts: hosts, hostID: hostID, connectionID: connectionID)
+            UseConnectionSection(hosts: hosts, hostID: hostID, connectionID: connectionID, onUsed: onFinished)
             deleteSection
         }
     }
@@ -117,7 +117,7 @@ struct RelayConnectionEditPage: View {
                 }
                 .listRowBackground(AppSurface.groupedRow)
             }
-            UseConnectionSection(hosts: hosts, hostID: host.id, connectionID: connection.id)
+            UseConnectionSection(hosts: hosts, hostID: host.id, connectionID: connection.id, onUsed: onRemoved)
             ConnectionDeleteSection(hosts: hosts, hostID: host.id, connectionID: connection.id, onRemoved: onRemoved)
         }
         .appGroupedList()
@@ -200,6 +200,8 @@ struct UseConnectionSection: View {
     let hosts: HostsModel
     let hostID: UUID
     let connectionID: ConnectionID
+    /// 改用成功後退回連線方式頁(與刪除一致),那頁會標出新的目前使用。
+    let onUsed: () -> Void
 
     @State private var failure: DisplayedError?
 
@@ -219,6 +221,6 @@ struct UseConnectionSection: View {
 
     private func use() {
         failure = nil
-        do { try hosts.selectConnection(connectionID, of: hostID) } catch { failure = DisplayedError(error: error) }
+        do { if try hosts.useConnection(connectionID, of: hostID) { onUsed() } } catch { failure = DisplayedError(error: error) }
     }
 }
