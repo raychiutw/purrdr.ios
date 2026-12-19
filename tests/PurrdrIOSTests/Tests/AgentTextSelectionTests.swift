@@ -200,6 +200,36 @@ struct AgentTextSelectionTests {
         #expect(text.selectedRange.length > 0)
     }
 
+    @Test("區塊選取:成為不了 first responder 就不留殘影,回傳 nil(#1524)")
+    func overlayThatCannotTakeFocusLeavesNothing() {
+        let detached = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))  // 不在 window 內,becomeFirstResponder 一定失敗
+        let overlay = BlockSelectionOverlay.show(text: "a", monospaced: true, over: detached.bounds, in: detached)
+        #expect(overlay == nil)
+        #expect(detached.subviews.isEmpty, "失敗後還留著 overlay")
+    }
+
+    @Test("區塊選取:cell 排版後區塊的位置或大小和記下的不同(旋轉、字級、列高變化…)就移除,條件收在 cell 一處(#1524)")
+    func overlayIsRemovedWhenGeometryChanges() async throws {
+        let (mounted, _, controller) = try await mountedText(markdown: "The export now writes this:\n\n```sh\nswift test\nswift build\n```")
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        mounted.window.layoutIfNeeded()
+        let block = try #require(Self.findAnchors(mounted.window).first)
+        let frame = block.convert(block.bounds, to: scroll)
+        controller.selectMessageText(at: CGPoint(x: frame.midX, y: frame.midY))
+        let overlay = try #require(Self.findOverlays(mounted.window).first)
+        let cell = try #require(overlay.enclosingCell as? ChatListCell)
+        // 幾何沒變:排版不移除。
+        cell.setNeedsLayout()
+        cell.layoutIfNeeded()
+        #expect(!Self.findOverlays(mounted.window).isEmpty, "幾何沒變卻被移除")
+        // 區塊的位置變了(記下的 frame 與 anchor 現在的不同)。
+        overlay.recordedFrame = overlay.recordedFrame.offsetBy(dx: 0, dy: 9)
+        cell.setNeedsLayout()
+        cell.layoutIfNeeded()
+        #expect(Self.findOverlays(mounted.window).isEmpty, "位置不同了 overlay 還在")
+    }
+
     static func findOverlays(_ view: UIView) -> [BlockSelectionOverlay] {
         var found: [BlockSelectionOverlay] = []
         if let overlay = view as? BlockSelectionOverlay { found.append(overlay) }

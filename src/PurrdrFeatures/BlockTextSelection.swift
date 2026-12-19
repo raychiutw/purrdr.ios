@@ -47,8 +47,21 @@ final class BlockSelectionOverlay: UITextView {
     private let menu = SelectionMenuPresenter()
     func presentSelectionMenu() { menu.present(for: self) }
 
-    static func show(text: String, monospaced: Bool, over frame: CGRect, in container: UIView) -> BlockSelectionOverlay {
+    /// 選取當下區塊在 cell 內容座標的位置與它的登記點;cell 排版後兩者與現況不同(旋轉、字級、列高變化、inset 位移…)就失效。
+    var recordedFrame: CGRect = .zero
+    weak var anchor: BlockTextAnchorView?
+
+    /// 這個 overlay 還對得上區塊嗎:登記點還在、位置大小沒變。判斷只在這裡,由 cell 排版時呼叫。
+    func isAligned(in contentView: UIView) -> Bool {
+        guard let anchor, anchor.window != nil else { return false }
+        return anchor.convert(anchor.bounds, to: contentView) == recordedFrame
+    }
+
+    /// 成為不了 first responder(不在 window 等)就不留 overlay,回傳 nil。
+    static func show(text: String, monospaced: Bool, over frame: CGRect, in container: UIView, anchor: BlockTextAnchorView? = nil) -> BlockSelectionOverlay? {
         let overlay = BlockSelectionOverlay(frame: frame, textContainer: nil)
+        overlay.recordedFrame = frame
+        overlay.anchor = anchor
         overlay.isEditable = false
         overlay.isSelectable = true
         overlay.backgroundColor = .secondarySystemBackground
@@ -61,7 +74,10 @@ final class BlockSelectionOverlay: UITextView {
         overlay.isAccessibilityElement = false
         overlay.accessibilityElementsHidden = true
         container.addSubview(overlay)
-        _ = overlay.becomeFirstResponder()
+        guard overlay.becomeFirstResponder() else {
+            overlay.removeFromSuperview()
+            return nil
+        }
         overlay.selectAll(nil)
         overlay.presentSelectionMenu()
         return overlay

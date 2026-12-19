@@ -1050,7 +1050,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             // 綁在區塊所在的 cell 內:跟著 cell 走,重用、套用內容、捲動時都移除。
             let frame = anchor.convert(anchor.bounds, to: cell.contentView)
             dismissBlockSelection()
-            blockSelection = BlockSelectionOverlay.show(text: anchor.blockText, monospaced: anchor.usesMonospace, over: frame, in: cell.contentView)
+            blockSelection = BlockSelectionOverlay.show(text: anchor.blockText, monospaced: anchor.usesMonospace, over: frame, in: cell.contentView, anchor: anchor)
         } else if let text = Self.descendants(of: cell, ofType: MarkdownSegmentTextView.self).first {
             // 按在訊息的空白處:選最近的文字。
             text.selectWord(at: text.convert(point, from: collectionView))
@@ -1168,6 +1168,14 @@ final class ChatListCell: UICollectionViewCell {
     func hostedHeightReported(_ height: CGFloat) {
         guard let rowID, let fitted = lastFittedHeight, abs(Double(height) - fitted) > 1 else { return }
         onHostedHeightChange?(rowID)
+    }
+
+    /// 區塊選取(#1524)的失效條件只收在這裡:排版後區塊的位置或大小和選取當下記的不同,一律移除,不逐一列舉原因。
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        for overlay in contentView.subviews.compactMap({ $0 as? BlockSelectionOverlay }) where !overlay.isAligned(in: contentView) {
+            overlay.removeFromSuperview()
+        }
     }
 
     override func prepareForReuse() {
