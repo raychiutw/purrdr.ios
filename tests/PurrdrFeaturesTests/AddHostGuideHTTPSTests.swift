@@ -5,7 +5,7 @@ import PurrdrCore
 import PurrdrTestSupport
 import Testing
 
-/// 新增主機引導的 HTTPS 路徑與兩種捷徑(#344):匯入(分享連結、配對 QR code)直接到測試連線,
+/// 新增主機引導的 HTTPS 路徑與兩種捷徑(#344):匯入(配對 QR code)直接到測試連線,
 /// 同步來、這支裝置還沒配對的主機直接到配對。只驗外部行為——下一步、顯示的指令、完成時存了什麼。
 @MainActor
 @Suite("新增主機引導：HTTPS")
@@ -219,73 +219,6 @@ struct AddHostGuideHTTPSTests {
 
         let usage = try #require(meter.today()[saved.id.uuidString]?[.other])
         #expect(usage.sent > 0 && usage.received > 0, "配對請求送出的與收到的位元組")
-    }
-
-    @Test("匯入 HTTPS 主機分享連結:沒有配對碼，到配對那一步，位址已帶入")
-    func httpsShareLinkGoesToPair() async throws {
-        let shared = SharedHost(
-            name: "Studio Mac", endpoint: SSHEndpoint(host: "studio.tail1234.ts.net", username: ""), connectionMethod: .https,
-            hostService: HostServiceAddress("studio.tail1234.ts.net:8443"))
-        let rig = try await Self.rig(shortcut: .importLink(HostShareLink.url(for: shared)))
-        #expect(rig.model.step == .pair)
-        #expect(rig.model.pairAddress == "studio.tail1234.ts.net")
-        #expect(rig.model.pairPort == "8443")
-        #expect(!rig.model.canAdvance, "還沒有配對碼")
-        rig.model.pairingCode = "K7QM-2XPA"
-        rig.model.advance()
-        #expect(rig.model.step == .test)
-    }
-
-    @Test("匯入 Tailscale SSH 主機分享連結:資料已齊，直接到測試連線;分享附的 host key 當 pin，名稱沿用")
-    func tailscaleShareLinkGoesToTest() async throws {
-        let pin = HostEditorModelTests.fingerprint
-        let shared = SharedHost(
-            name: "Studio Mac", endpoint: SSHEndpoint(host: "studio-mac", port: 22, username: "ray"), connectionMethod: .tailscaleSSH,
-            hostKeyPin: pin)
-        let store = MemoryHostStore()
-        let model = try AddHostGuideModel(
-            store: store, makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make,
-            shortcut: .importLink(HostShareLink.url(for: shared)))
-        #expect(model.step == .test)
-        #expect(model.kind == .ssh)
-        await model.testConnection()
-        let saved = try #require(model.save())
-        #expect(saved.name == "Studio Mac")
-        #expect(saved.connectionMethod == .tailscaleSSH)
-        #expect(saved.ssh?.hostKeyPin == pin)
-        #expect(saved.ssh?.endpoint == SSHEndpoint(host: "studio-mac", port: 22, username: "ray"))
-    }
-
-    @Test("匯入原生 SSH 分享連結:位址、Port、帳號與名稱已帶入，問完電腦種類就到登入方式(不用重填，也不離開引導)")
-    func openSSHShareLinkContinuesInGuide() async throws {
-        let pin = HostEditorModelTests.fingerprint
-        let shared = SharedHost(
-            name: "Box", endpoint: SSHEndpoint(host: "box.example.com", port: 2222, username: "ray"), connectionMethod: .openSSH,
-            hostKeyPin: pin)
-        let store = MemoryHostStore()
-        let model = try AddHostGuideModel(
-            store: store, makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make,
-            shortcut: .importLink(HostShareLink.url(for: shared)))
-
-        #expect(model.step == .system)
-        #expect(model.kind == .ssh)
-        #expect(model.sshMethod == .native)
-        #expect(model.address == "box.example.com")
-        #expect(model.port == "2222")
-        #expect(model.username == "ray")
-
-        model.choose(.macOS)
-        #expect(model.step == .login, "已知是原生 SSH，不再問連線方式與位址")
-        model.choose(authentication: .password)
-        model.password = "secret"
-        model.advance()
-        #expect(model.step == .test)
-        await model.testConnection()
-        let saved = try #require(model.save())
-        #expect(saved.name == "Box")
-        #expect(saved.connectionMethod == .openSSH)
-        #expect(saved.ssh?.endpoint == SSHEndpoint(host: "box.example.com", port: 2222, username: "ray"))
-        #expect(saved.ssh?.hostKeyPin == pin)
     }
 
     @Test("壞連結:引導接不了，丟錯")

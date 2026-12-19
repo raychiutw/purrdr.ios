@@ -54,17 +54,4 @@ struct HostServiceAddressPolicyTests {
         #expect(throws: HostServicePairingLinkError.malformed) { try HostServicePairingLink(url: local, policy: .httpsOnly) }
         #expect(try HostServicePairingLink(url: local, policy: .allowsLocalTesting).address.port == 47820)
     }
-
-    @Test("分享連結:httpsOnly 擋 http 與 loopback 位址")
-    func shareLink() throws {
-        var components = URLComponents(string: "purrdr://host")!
-        let wire: [String: Any] = ["v": 1, "name": "x", "host": "h", "port": 443, "user": "", "method": "https", "url": "http://127.0.0.1:47820"]
-        let data = try JSONSerialization.data(withJSONObject: wire)
-        let encoded = data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-        components.queryItems = [URLQueryItem(name: "d", value: encoded)]
-        let url = components.url!
-        #expect(throws: HostShareLinkError.malformed) { try HostShareLink.decode(url, policy: .httpsOnly) }
-        #expect(try HostShareLink.decode(url, policy: .allowsLocalTesting).hostService != nil)
-    }
 }

@@ -21,7 +21,7 @@ struct HostHomeContent: Equatable {
 
 /// 合併的設定區塊裡的列(#1490),依宣告順序由上到下。
 enum HostHomeRow: Equatable {
-    case ade, connection, notifications, fileManagement, loginShell, share, hostService, nameAndAppearance
+    case ade, connection, notifications, fileManagement, loginShell, hostService, nameAndAppearance
 }
 
 /// 帳號層級的功能:沒登入帳號時,主機首頁在對應的列顯示「需要登入帳號」。
@@ -86,7 +86,6 @@ enum HostHomeLayout {
         if reachableForNotifications(overview.status), content.notificationsEntry { rows.append(.notifications) }
         if showsFileManagement(overview) { rows.append(.fileManagement) }
         if overview.showsLoginShell { rows.append(.loginShell) }
-        if showsShare(overview) { rows.append(.share) }
         if overview.showsHostService, content.hostServiceModel { rows.append(.hostService) }
         if overview.isSaved { rows.append(.nameAndAppearance) }
         return rows
@@ -98,10 +97,6 @@ enum HostHomeLayout {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
         case .connecting, .online, .readOnly, .offline: true
         }
-    }
-
-    static func showsShare(_ overview: HostOverview) -> Bool {
-        reachableForNotifications(overview.status) && overview.canShare
     }
 
     /// 檔案管理開關(#1136):已存的主機、連得上時才有(範例主機沒有);唯讀裝置也能開(只瀏覽與下載)。

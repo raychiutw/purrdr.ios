@@ -311,28 +311,6 @@ public final class HostEditorModel {
         }
     }
 
-    /// 從主機分享連結匯入：新主機，欄位帶入分享內容。分享內容附的 host key 指紋視為已確認，
-    /// 所以連線測試只接受那一把 key(主機出示別的 key 時一樣阻擋);仍要測試通過才能儲存。
-    public convenience init(
-        store: any HostStore, importing shared: SharedHost, dependencies: HostConnectionDependencies,
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in }
-    ) {
-        self.init(
-            store: store, editing: nil, dependencies: dependencies, saveIcon: saveIcon)
-        name = shared.name
-        chosenMethod = shared.connectionMethod
-        if let hostService = shared.hostService {
-            loadHostService(hostService)
-        } else {
-            address = shared.endpoint.host
-            loadPort(shared.endpoint.port)
-        }
-        username = shared.endpoint.username
-        herdrPath = shared.herdr.path == "herdr" ? "" : shared.herdr.path
-        herdrSession = shared.herdr.session ?? ""
-        flow.acceptSharedPin(of: shared)
-    }
-
     /// 從主機配對指令的 QR code(`purrdr://pair?…`)新增 HTTPS 主機：帶入位址與配對碼，名稱預設是主機名稱的第一段。
     public convenience init(
         store: any HostStore, pairing link: HostServicePairingLink, dependencies: HostConnectionDependencies,
