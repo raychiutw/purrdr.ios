@@ -38,6 +38,12 @@ public actor HTTPSHostConnection: HostConnection {
     private let welcomeTimeout: Duration
     private let clockNow: @Sendable () -> ContinuousClock.Instant
     private var hasOpenedBefore = false
+    /// 撥號事件(#1496):只從 `open()` 與它登記的結束觀察者送出。
+    private let dialEvents = DialEventSink()
+    /// 單次撥號超過這麼久送 `dialStalled`(同 `HostUpdates.stuckThreshold`)。
+    private let dialStallThreshold: Duration
+    /// 開傳輸(SSH 橋接、WebSocket 升級、中繼握手)的整體期限:每次撥號都有期限(#1496)。
+    private let dialDeadline: Duration
     /// 耗時記錄的出口(建立後才接上也算)。
     let timingSink = TimingSinkHolder()
     private var dialCount = 0
@@ -80,8 +86,11 @@ public actor HTTPSHostConnection: HostConnection {
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
         traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil,
         relayDiagnostics: RelayDiagnosticsContext? = nil, welcomeTimeout: Duration = HTTPSHostConnection.defaultWelcomeTimeout,
-        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
+        dialStallThreshold: Duration = .seconds(15), dialDeadline: Duration = HTTPSHostConnection.defaultDialDeadline
     ) {
+        self.dialDeadline = dialDeadline
+        self.dialStallThreshold = dialStallThreshold
         self.welcomeTimeout = welcomeTimeout
         clockNow = now
         self.diagnostics = diagnostics
@@ -98,10 +107,19 @@ public actor HTTPSHostConnection: HostConnection {
     /// 連上(加密通道建立)後等主機服務 welcome 的期限(#1211):逾時就拆掉連線、由上層重建。
     public static let defaultWelcomeTimeout: Duration = HostCommandDeadline.standard
 
+    /// 開傳輸的期限(#1496):與 welcome 期限一致。到期以連不上結束並拆掉晚到的連線。
+    public static let defaultDialDeadline: Duration = HostCommandDeadline.standard
+
     /// 接上共用層的診斷(#1211、#1219):三種傳輸(HTTPS、SSH 橋接、中繼)的連線都經這裡記撥號、welcome、請求逾時與結束。
     /// 要在第一次撥號之前接上。
     public nonisolated func attachDiagnostics(_ context: RelayDiagnosticsContext?) {
         diagnosticsHolder.withLock { $0 = context }
+    }
+
+    /// 接上撥號事件(#1496、spec #1494):三種傳輸共用。要在第一次撥號之前接上;`nil` 取消。
+    /// 沒接時不排「撥號卡住」的計時。
+    public nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?) {
+        dialEvents.attach(sink)
     }
 
     /// 接上關鍵請求的耗時記錄(#689);沒接時不記。
@@ -315,6 +333,7 @@ public actor HTTPSHostConnection: HostConnection {
     /// 永久關閉(連線方式改變、主機刪除,#1211):取消進行中的撥號並關閉連線,之後這個物件不再撥號
     /// (還握著它的舊輪詢不會以舊權杖重新連線)。
     public func retire() async {
+        dialEvents.close()
         retired = true
         await disconnect()
     }
@@ -432,9 +451,12 @@ public actor HTTPSHostConnection: HostConnection {
         // 中繼的撥號各階段由中繼傳輸自己記;HTTPS 與 SSH 橋接在這裡記(固定代碼與毫秒)。
         let shared = relayDiagnostics.flatMap { $0.transport == .relay ? nil : $0 }
         shared?.emit(RelayDiagnosticEvent("dial_started", fields: ["dial": dial]))
+        let attempt = dialEvents.begin(threshold: dialStallThreshold, sleep: sleep)
+        defer { attempt?.stopTimer() }
         do {
             let opened = try await dialAndHandshake(deviceToken: token)
             let connectedAt = clock.now
+            attempt?.finish(.connected)
             diagnostics?(.connected(dial: dial))
             let relay = relayDiagnostics
             if let shared {
@@ -446,7 +468,10 @@ public actor HTTPSHostConnection: HostConnection {
                 let lastEndCode = lastEndCode
                 let backoff = redialBackoff
                 let clockNow = self.clockNow
+                let dialEvents = self.dialEvents
                 await opened.observeEnd { reason in
+                    // app 自己關閉(disconnect、retire)不算掉線。
+                    if reason != .disconnectRequested { dialEvents.send(.dropped) }
                     if opened.wasReplaced {
                         // 被別的連線取代(4000):這支 app 是被取代方,退避後才重撥(壽命夠長就從頭算)。
                         let delay = backoff.noteReplaced(at: clockNow(), lifetime: clock.now - connectedAt)
@@ -474,6 +499,8 @@ public actor HTTPSHostConnection: HostConnection {
             hasOpenedBefore = true
             return opened
         } catch {
+            // 被取消的撥號(disconnect、retire)不是這組連不上。
+            attempt?.finish(error is CancellationError || Task.isCancelled ? nil : .dialFailed(DialFailure.classify(error)))
             diagnostics?(.dialFailed(dial: dial, error: HTTPSConnectionEvent.kind(of: error), elapsed: clock.now - start))
             shared?.emit(RelayDiagnosticEvent(
                 "dial_failed", reason: RelayDiagnosticsContext.reason(of: error), value: (clock.now - start).milliseconds, fields: ["dial": dial]))
@@ -481,8 +508,35 @@ public actor HTTPSHostConnection: HostConnection {
         }
     }
 
+    /// 開傳輸(SSH 橋接、WebSocket 升級、中繼握手)有整體期限(#1496):到期丟 `unreachable`、不等傳輸配合取消,晚到的連線一到就關。
+    private static func openTransport(
+        _ transport: any HostServiceTransport, token: String, deadline: Duration, sleep: @escaping Sleep
+    ) async throws -> any WebSocketSession {
+        let race = OpenRace()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<any WebSocketSession, any Error>) in
+                guard race.begin(continuation) else { return }
+                let opening = Task {
+                    do {
+                        let socket = try await transport.open(bearerToken: token)
+                        if !race.resolve(.success(socket)) { await socket.close() }
+                    } catch {
+                        _ = race.resolve(.failure(error))
+                    }
+                }
+                let timer = Task {
+                    guard (try? await sleep(deadline)) != nil, !Task.isCancelled else { return }
+                    _ = race.resolve(.failure(HostServiceError.unreachable))
+                }
+                race.track([opening, timer])
+            }
+        } onCancel: {
+            _ = race.resolve(.failure(CancellationError()))
+        }
+    }
+
     private func dialAndHandshake(deviceToken token: String) async throws -> HostServiceSession {
-        let socket = try await transport.open(bearerToken: token)
+        let socket = try await Self.openTransport(transport, token: token, deadline: dialDeadline, sleep: sleep)
         if Task.isCancelled {
             await socket.close()
             throw CancellationError()
@@ -844,5 +898,156 @@ final class RedialBackoff: Sendable {
             guard let until = state.blockedUntil, now < until else { return nil }
             return state.error
         }
+    }
+}
+
+/// 撥號事件的出口(#1496):每次撥號恰好一個結果、期間最多一個 `dialStalled`,`retire()` 之後什麼都不送。
+///
+/// 鎖內只決定與排隊,**出鎖才呼叫 sink**(sink 重入、或在 sink 裡再觸發事件都不會死鎖);
+/// 排隊順序就是事件順序,由先搶到送出權的那一方依序送完。
+final class DialEventSink: Sendable {
+    private struct State {
+        var sink: (@Sendable (DialEvent) -> Void)?
+        var closed = false
+        var queue: [DialEvent] = []
+        var draining = false
+    }
+
+    private let state = Mutex(State())
+
+    func attach(_ sink: (@Sendable (DialEvent) -> Void)?) { state.withLock { $0.sink = sink } }
+    func close() { state.withLock { $0.closed = true } }
+
+    func send(_ event: DialEvent) {
+        enqueue(event)
+        drain()
+    }
+
+    /// 只排隊(可在呼叫端自己的鎖內呼叫,不會呼叫 sink)。
+    fileprivate func enqueue(_ event: DialEvent) {
+        state.withLock { state in
+            if !state.closed, state.sink != nil { state.queue.append(event) }
+        }
+    }
+
+    /// 依序送出已排隊的事件;已有別人在送就交給他。
+    fileprivate func drain() {
+        let claimed = state.withLock { state -> Bool in
+            guard !state.draining, !state.queue.isEmpty else { return false }
+            state.draining = true
+            return true
+        }
+        guard claimed else { return }
+        while true {
+            let next = state.withLock { state -> (DialEvent, (@Sendable (DialEvent) -> Void)?)? in
+                guard !state.queue.isEmpty else {
+                    state.draining = false
+                    return nil
+                }
+                return (state.queue.removeFirst(), state.closed ? nil : state.sink)
+            }
+            guard let (event, sink) = next else { return }
+            sink?(event)
+        }
+    }
+
+    /// 開始一次撥號;沒接事件出口時回 `nil`(不排計時)。
+    func begin(threshold: Duration, sleep: @escaping Sleep) -> Attempt? {
+        guard state.withLock({ $0.sink != nil }) else { return nil }
+        let attempt = Attempt(owner: self)
+        attempt.startTimer(threshold: threshold, sleep: sleep)
+        return attempt
+    }
+
+    final class Attempt: Sendable {
+        private struct Progress {
+            var finished = false
+            var stalled = false
+            var timer: Task<Void, Never>?
+        }
+
+        private let owner: DialEventSink
+        private let progress = Mutex(Progress())
+
+        init(owner: DialEventSink) { self.owner = owner }
+
+        func startTimer(threshold: Duration, sleep: @escaping Sleep) {
+            let timer = Task { [self] in
+                guard (try? await sleep(threshold)) != nil else { return }
+                // 決定與排隊在鎖內(結果與 `dialStalled` 的先後固定:卡住一定在結果之前),送出在鎖外。
+                let fire = progress.withLock { progress -> Bool in
+                    guard !progress.finished, !progress.stalled else { return false }
+                    progress.stalled = true
+                    owner.enqueue(.dialStalled)
+                    return true
+                }
+                if fire { owner.drain() }
+            }
+            progress.withLock { $0.timer = timer }
+        }
+
+        /// 這次撥號的結果;`nil` 表示被取消、不送事件。結果之後不再送 `dialStalled`。
+        func finish(_ result: DialEvent?) {
+            let first = progress.withLock { progress -> Bool in
+                guard !progress.finished else { return false }
+                progress.finished = true
+                if let result { owner.enqueue(result) }
+                return true
+            }
+            if first { owner.drain() }
+        }
+
+        func stopTimer() {
+            progress.withLock {
+                $0.finished = true
+                $0.timer?.cancel()
+            }
+        }
+    }
+}
+
+
+/// `openTransport` 的賽跑:開好、期限到、取消三者誰先到就用誰的結果,只決定一次;決定後兩邊的 task 都取消。
+private final class OpenRace: Sendable {
+    private struct State {
+        var continuation: CheckedContinuation<any WebSocketSession, any Error>?
+        var decided: Result<any WebSocketSession, any Error>?
+        var tasks: [Task<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    /// 登記等待的 continuation;取消已經先到就立刻回結果(回 `false`)。
+    func begin(_ continuation: CheckedContinuation<any WebSocketSession, any Error>) -> Bool {
+        let early = state.withLock { state -> Result<any WebSocketSession, any Error>? in
+            if let decided = state.decided { return decided }
+            state.continuation = continuation
+            return nil
+        }
+        guard let early else { return true }
+        continuation.resume(with: early)
+        return false
+    }
+
+    func track(_ tasks: [Task<Void, Never>]) {
+        let cancelNow = state.withLock { state -> Bool in
+            state.tasks = tasks
+            return state.decided != nil
+        }
+        if cancelNow { tasks.forEach { $0.cancel() } }
+    }
+
+    /// 第一個決定的算數,回 `true`;之後的回 `false`(晚到的連線由呼叫端關掉)。
+    func resolve(_ result: Result<any WebSocketSession, any Error>) -> Bool {
+        let (won, continuation, tasks) = state.withLock { state -> (Bool, CheckedContinuation<any WebSocketSession, any Error>?, [Task<Void, Never>]) in
+            guard state.decided == nil else { return (false, nil, []) }
+            state.decided = result
+            defer { state.continuation = nil }
+            return (true, state.continuation, state.tasks)
+        }
+        guard won else { return false }
+        tasks.forEach { $0.cancel() }
+        continuation?.resume(with: result)
+        return true
     }
 }
