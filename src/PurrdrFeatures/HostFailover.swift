@@ -62,6 +62,8 @@ final class HostFailover {
     /// 最近一次換路是因為連不上(不是使用者指定)。
     var switchedAutomatically = false
     var noneAvailable = false
+    /// 每一組連線方式各一份撥號判斷(只在記憶體);換組時新那組從頭來(視同從沒連上過)。
+    var health: [ConnectionID: PathHealth] = [:]
 
     init(host: HostConfiguration, startingAt: ConnectionID?, unpaired: Set<ConnectionID>, now: Date) {
         signature = Signature(host)
@@ -89,39 +91,5 @@ final class HostFailover {
             isManualChoice: engine.active != preferred && !switchedAutomatically, skipped: engine.skipped,
             noneAvailable: noneAvailable, switchDelay: engine.switchDelay,
             triedCount: engine.triedSinceConnected)
-    }
-}
-
-/// 連線錯誤 → 備援引擎看得懂的失敗。回 `nil` 表示這個錯誤跟「這組連不上」無關(要使用者處理、或是連上之後的操作失敗),不計次。
-enum FailoverClassifier {
-    static func failure(of error: any Error, now: Date) -> ConnectionFailoverEngine.Failure? {
-        if error is CancellationError { return nil }
-        switch error {
-        case let error as HostServiceError:
-            switch error {
-            // 主機身分和已記下的不一樣:可能不是同一台主機,擋下這組(中繼的 Noise 公鑰不符則握手直接失敗、連不上)。
-            case .hostIdentityChanged, .hostIdentityMissing, .hostIdentityInvalid: return .identityMismatch
-            // 這組沒配對或權杖失效:換過去(或留在這)只會卡在要配對,所以當作這組不可用、跳下一組。
-            case .notPaired, .deviceTokenInvalid, .deviceTokenRevoked: return .needsPairing
-            case .devicePendingApproval, .pairingCodeInvalid, .pairingCodeExpired,
-                .protocolVersionUnsupported, .hostServiceUpdateRequired, .herdrUnavailable, .herdrCapabilityMissing, .readOnlyDevice,
-                .unsupported, .paneChanged, .queueFull, .queueItemUnknown, .agentArgumentNotAllowed, .bypassPermissionsDisabled:
-                return nil
-            default: return .connectFailed
-            }
-        case let error as RelayConnectionError:
-            if error.isLimit { return .relayLimit(retryAfter: now.addingTimeInterval(error.retryDelay)) }
-            return error.requiresAppUpdate ? nil : .connectFailed
-        case let error as SSHConnectionError:
-            switch error {
-            case .hostKeyChanged: return .identityMismatch
-            case .hostKeyUnverified, .tailscaleCheckCancelled: return nil
-            default: return .connectFailed
-            }
-        case is HerdrError:
-            return nil
-        default:
-            return .connectFailed
-        }
     }
 }

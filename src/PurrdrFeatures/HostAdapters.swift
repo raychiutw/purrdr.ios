@@ -137,6 +137,8 @@ struct HostAdapterEnvironment {
     var recordHostIdentity: @MainActor (HostKeyFingerprint, ConnectionSlot) -> Void = { _, _ in }
     /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
     var eventContext: @MainActor (_ host: String, _ transport: RelayTransportKind) -> RelayDiagnosticsContext? = { _, _ in nil }
+    /// 撥號事件的接收端(spec #1494、#1495):三種傳輸的連線都接上它,備援靠它判斷「這組能不能連上」。
+    var dialEvents: @MainActor (_ slot: ConnectionSlot) -> (@Sendable (DialEvent) -> Void)? = { _ in nil }
 }
 
 /// 一種連線方式固定的性質:主機清單與成員問 adapter,不自己依連線方式分支。
@@ -426,6 +428,7 @@ final class SSHHostAdapter: HostAdapter {
             },
             appVersion: environment.hostService.appVersion)
         connection.attachDiagnostics(environment.eventContext(hostID.uuidString, .ssh))
+        connection.attachDialEvents(environment.dialEvents(target.slot))
         // SSH 橋接這組不驗主機服務身分(#1379、J3):它自己有 SSH host key 釘選,而且驗不驗不隨備援開關改變。
         environment.traffic.wire(connection, hostID: hostID)
         connection.attachTimings(environment.operationTimings())
@@ -528,6 +531,7 @@ final class HTTPSHostAdapter: HostAdapter {
         if case .https = target.connection {
             (connection as? HTTPSHostConnection)?.attachDiagnostics(environment.eventContext(slot.host.uuidString, .https))
         }
+        (connection as? HTTPSHostConnection)?.attachDialEvents(environment.dialEvents(slot))
         (connection as? HTTPSHostConnection)?.identityPinning.configure(
             pin: target.pinToVerify,
             onRemember: { fingerprint in Task { @MainActor in record(fingerprint, slot) } })
