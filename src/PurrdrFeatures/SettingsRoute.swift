@@ -127,13 +127,52 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
 @MainActor
 @Observable
 final class SettingsFlow {
-    var path: [SettingsRoute] = []
+    var path: [SettingsRoute] = [] { didSet { syncInterruptionTasks() } }
 
     /// 登入／加入的 sheet 開著(#1263、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回到原頁,path 不動。
-    var isSignInPresented = false
+    var isSignInPresented = false { didSet { syncInterruptionTasks() } }
 
     /// 安裝／更新主機服務的 sheet 開著的那台主機(P12、#1264、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回原頁,path 不動。
-    var hostServiceInstallHost: UUID?
+    var hostServiceInstallHost: UUID? { didSet { syncInterruptionTasks() } }
+
+    static let signInTask = InterruptionTask("settings.signIn")
+    static let hostServiceInstallTask = InterruptionTask("settings.hostServiceInstall")
+    static let addHostGuideTask = InterruptionTask("settings.addHostGuide")
+
+    @ObservationIgnored private weak var interruptions: InterruptionCenter?
+    @ObservationIgnored private var registeredTasks: Set<InterruptionTask> = []
+
+    private(set) var isTabSelected = true { didSet { syncInterruptionTasks() } }
+
+    func attach(_ center: InterruptionCenter?) {
+        if center !== interruptions {
+            for task in registeredTasks { interruptions?.endTask(task) }
+            registeredTasks = []
+            interruptions = center
+        }
+        syncInterruptionTasks()
+    }
+
+    func settingsTabShown(_ selected: Bool) {
+        isTabSelected = selected
+        if !selected { closeModals() }
+    }
+
+    private var activeInterruptionTasks: Set<InterruptionTask> {
+        var tasks: Set<InterruptionTask> = []
+        if isSignInPresented { tasks.insert(Self.signInTask) }
+        if hostServiceInstallHost != nil { tasks.insert(Self.hostServiceInstallTask) }
+        if pairingHost != nil || (isTabSelected && path.contains(where: \.isHostGuide)) { tasks.insert(Self.addHostGuideTask) }
+        return tasks
+    }
+
+    private func syncInterruptionTasks() {
+        guard let center = interruptions else { return }
+        let desired = activeInterruptionTasks
+        for task in registeredTasks.subtracting(desired) { center.endTask(task) }
+        for task in desired.subtracting(registeredTasks) { center.beginTask(task) }
+        registeredTasks = desired
+    }
 
     /// 開安裝／更新主機服務的 sheet(主機服務頁的按鈕、舊主機第一次自動詢問共用)。
     /// `canInstall` 為假(這台主機沒有安裝器)時不開,免得開出空白 sheet。
@@ -145,11 +184,13 @@ final class SettingsFlow {
     /// 要在主機服務頁展開「怎麼更新」的那台主機:只有舊主機自動詢問帶過來的那一次(使用者收合後離開再回來不重展開)。
     private(set) var updateInstructionsHost: UUID?
 
+    var upgradePromptHost: UUID?
+
     /// 舊主機自動詢問的分流:有安裝器(SSH)開安裝 sheet、path 不動;HTTPS 主機到主機服務頁並展開「怎麼更新」。
     func openUpgradePrompt(_ destination: HostHomeLayout.UpgradePromptDestination, hostID: UUID) {
         switch destination {
         case .install:
-            presentHostServiceInstall(of: hostID, canInstall: true)
+            upgradePromptHost = hostID
         case .updateInstructions:
             updateInstructionsHost = hostID
             path.append(.hostService(hostID))
@@ -173,7 +214,7 @@ final class SettingsFlow {
     /// 分享的 sheet 開著(#1266、ADR-0025 補遺):任務型流程不佔設定堆疊,關閉就回到原頁,path 不動;值是主機 id。
     var sharingHost: UUID?
     /// 配對引導的 sheet 開著(同上;sheet 內的步驟在它自己的堆疊裡);值是主機 id。
-    var pairingHost: UUID?
+    var pairingHost: UUID? { didSet { syncInterruptionTasks() } }
 
     func openShare(of id: UUID) { sharingHost = id }
 

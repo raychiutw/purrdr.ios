@@ -153,8 +153,16 @@ struct ErrorLabelCallSiteTests {
         var calls = 0
         for case let url as URL in enumerator where url.pathExtension == "swift" && url.lastPathComponent != "ErrorLabel.swift" {
             let text = try String(contentsOf: url, encoding: .utf8)
+            // 沒有呼叫的檔案(絕大多數)直接略過;搜尋用 NSString(UTF-16)——對整個 String 用 Character 搜尋,
+            // Debug 建置下掃完整個 features 要十幾秒,佔住 cooperative 執行緒(同 #1478)。
+            let nsText = text as NSString
+            guard nsText.range(of: "ErrorLabel(").location != NSNotFound else { continue }
             var search = text.startIndex..<text.endIndex
-            while let range = text.range(of: "ErrorLabel(", range: search) {
+            func nextCall() -> Range<String.Index>? {
+                let found = nsText.range(of: "ErrorLabel(", range: NSRange(search, in: text))
+                return found.location == NSNotFound ? nil : Range(found, in: text)
+            }
+            while let range = nextCall() {
                 search = range.upperBound..<text.endIndex
                 if range.lowerBound > text.startIndex, text[text.index(before: range.lowerBound)].isLetter { continue }
                 var depth = 1

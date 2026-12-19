@@ -70,18 +70,33 @@ struct ImagePreparationTests {
         return pixels
     }
 
-    @Test("大張照片：壓到目標大小以內，長邊不低於下限")
-    func largePhotoFitsTarget() throws {
-        let prepared = try #require(ImagePreparation.prepare(SyntheticImages.photo))
+    /// 正式規則的 1/8 縮尺版:同樣的「先降品質、再縮長邊」階梯(品質 0.8→0.4、長邊 4 級),
+    /// 目標大小 12,000 bytes。樣本 512×384、固定種子,JPEG 結果是確定的(實測:256px 品質 0.4 要 13,660 bytes 超過目標,
+    /// 縮到 224px 品質 0.4 是 9,996 bytes)。用小圖驗證同一套規則:相機尺寸(4032×3024)的合成樣本光產生就要十幾秒,
+    /// 會佔住 cooperative 執行緒、讓同時段的 await 一起逾時(#1478 的同類問題)。
+    static let scaledPolicy = ImagePreparation.Policy(
+        targetSize: 12_000, pixelSizeSteps: [256, 224, 192, 160], qualitySteps: [0.8, 0.7, 0.6, 0.5, 0.4])
 
-        #expect(prepared.jpeg.count <= Self.targetBytes)
-        #expect(Self.longSide(prepared) >= Self.minimumLongSide)
-        #expect(Self.longSide(prepared) <= 2048)
+    @Test("正式規則的常數:目標 500 KB、長邊 2048→1280、品質 0.8→0.4(獨立字面值)")
+    func standardPolicyConstants() {
+        let standard = ImagePreparation.Policy.standard
+        #expect(standard.targetSize == 500 * 1024)
+        #expect(standard.pixelSizeSteps == [2048, 1792, 1536, 1280])
+        #expect(standard.qualitySteps == [0.8, 0.7, 0.6, 0.5, 0.4])
+    }
+
+    @Test("大張照片：壓到目標大小以內，長邊不低於下限(1/8 縮尺樣本)")
+    func largePhotoFitsTarget() throws {
+        let prepared = try #require(ImagePreparation.prepare(SyntheticImages.smallPhoto, policy: Self.scaledPolicy))
+
+        #expect(prepared.jpeg.count <= Self.scaledPolicy.targetSize)
+        #expect(Self.longSide(prepared) >= 160)
+        #expect(Self.longSide(prepared) <= 256)
         #expect(Self.isJPEG(prepared.jpeg))
         // 長寬比不變(4:3)。
         #expect(abs(Double(prepared.width) / Double(prepared.height) - 4.0 / 3.0) < 0.01)
-        // 先降品質再縮長邊:2048px 降到 0.4 仍超過，才縮到 1792px(品質從 0.8 重試，到 0.4 才夠;CI 實測值)。
-        #expect(Self.longSide(prepared) == 1792)
+        // 先降品質再縮長邊:256px 降到 0.4 仍超過目標，才縮到 224px(品質從 0.8 重試，到 0.4 才夠)。
+        #expect(Self.longSide(prepared) == 224)
         #expect(prepared.quality == 0.4)
     }
 

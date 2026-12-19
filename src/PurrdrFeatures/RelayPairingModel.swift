@@ -41,6 +41,8 @@ public final class RelayPairingModel {
     public private(set) var remainingSeconds: Int?
     /// 核准並存好的主機。
     public private(set) var savedHost: HostConfiguration?
+    public private(set) var approvalID: String?
+    public private(set) var approvalIDs: Set<String> = []
 
     @ObservationIgnored private let pair: Pair
     @ObservationIgnored private let saveHost: SaveHost
@@ -144,6 +146,7 @@ public final class RelayPairingModel {
     public func reset() {
         cancel()
         remainingSeconds = nil
+        approvalID = nil
         attempt = nil
         phase = .idle
     }
@@ -193,6 +196,7 @@ public final class RelayPairingModel {
         }
         savedHost = nil
         remainingSeconds = nil
+        approvalID = nil
         phase = .connecting
         let hostKey = HostKeyBox()
         let stream = pair(invitation, deviceName) { key in hostKey.set(key) }
@@ -230,7 +234,9 @@ public final class RelayPairingModel {
             return true
         }
         switch status {
-        case .pending(let code, let expiresAt):
+        case .pending(let code, let expiresAt, let approvalID):
+            self.approvalID = approvalID
+            if let approvalID { approvalIDs.insert(approvalID) }
             let expires = Self.date(fromRFC3339: expiresAt)
             phase = .pending(verificationCode: code, expiresAt: expires)
             remainingSeconds = expires.map { Self.secondsLeft(until: $0, now: now()) }

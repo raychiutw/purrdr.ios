@@ -45,6 +45,23 @@ struct DeviceApprovalPairingTests {
         #expect(device.approval == .pending(code: "482913", expiresAt: "2026-12-06T10:10:00Z"))
     }
 
+    @Test("待核准帶 approval_id(purrdr.host#369):配對回應與狀態查詢都帶回,用來認出自己的核准請求")
+    func pendingCarriesApprovalID() async throws {
+        let pairBody = #"{"device_id":"9f2c41d07ab3e655","device_token":"tok","read_only":false,"approval":{"status":"pending","verification_code":"482913","expires_at":"2026-12-05T09:40:00Z","approval_id":"9f2c41d07ab3e655"}}"#
+        let statusBody = #"{"status":"pending","verification_code":"482913","expires_at":"2026-12-05T09:40:00Z","approval_id":"9f2c41d07ab3e655"}"#
+        let http = RecordingHTTP([Self.json(pairBody), Self.json(statusBody)])
+        let pairing = HostServicePairing(http: http)
+
+        let device = try await pairing.pair(address: address, pairingCode: "K7QM-2XPA", deviceName: "iPhone")
+        let status = try await pairing.approvalStatus(address: address, deviceToken: "tok")
+
+        let expected = DeviceApproval.pending(code: "482913", expiresAt: "2026-12-05T09:40:00Z", approvalID: "9f2c41d07ab3e655")
+        #expect(device.approval == expected)
+        #expect(status == expected)
+        #expect(expected.approvalID == "9f2c41d07ab3e655")
+        #expect(DeviceApproval.pending(code: "482913", expiresAt: nil).approvalID == nil)
+    }
+
     @Test("回應沒有 approval(第一台裝置或舊版主機服務)就是已核准")
     func missingApprovalMeansApproved() async throws {
         let http = RecordingHTTP([Self.json(#"{"device_id":"d1","device_token":"tok","read_only":false}"#)])

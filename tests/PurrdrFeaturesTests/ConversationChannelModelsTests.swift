@@ -96,7 +96,7 @@ struct ConversationChannelModelsTests {
     @Test("subagent 卡:狀態由 conversation.subagent 的父紀錄訊息判斷,checksum 帶回,不送 transcript.subagent／delegation")
     func subagentStatusComesFromChannel() async throws {
         let service = InMemoryHostService(features: Self.features) { message in
-            guard case .conversationSubagent(let request) = message else { return [] }
+            guard case .conversationSubagent(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
             if request.knownChecksum == nil {
                 return [.conversationSubagentResult(.init(requestId: request.requestId, checksum: "s1", messages: [Self.delegation]))]
             }

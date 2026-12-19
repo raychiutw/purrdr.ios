@@ -40,6 +40,7 @@ actor DemoHostServiceSession: WebSocketSession {
     private var folderUploads: [String: FolderUploadState] = [:]
     /// 開著的 Agent 請求訂閱(串流識別碼 → 轉送它的工作與在 `DemoAgentRequests` 的訂閱)。
     private var requestStreams: [String: (forwarding: Task<Void, Never>, subscription: UUID)] = [:]
+    private var laterApproval: Task<Void, Never>?
     private var isClosed = false
 
     /// 進行中的上傳(內容不保存，收滿才回路徑)。
@@ -93,6 +94,7 @@ actor DemoHostServiceSession: WebSocketSession {
     func close() async {
         guard !isClosed else { return }
         isClosed = true
+        laterApproval?.cancel()
         for stream in eventStreams.values {
             stream.forwarding.cancel()
             await stream.bridge.close()
@@ -348,6 +350,14 @@ actor DemoHostServiceSession: WebSocketSession {
         case .deviceApprovalsSubscribe(let request):
             let pending = await host.protocolState.deviceApprovalPending
             reply(.deviceApprovalsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId, pending: pending)))
+            if case .deviceApprovalLater(let delay) = host.scenario,
+               await host.countDeviceApprovalSubscription() >= 2, pending.isEmpty {
+                let sleep = host.sleep
+                laterApproval = Task { [weak self] in
+                    guard (try? await sleep(delay)) != nil, !Task.isCancelled, let self else { return }
+                    await self.openLaterApproval(streamID: request.streamId)
+                }
+            }
         case .deviceApprovalAnswer(let request):
             await answerDeviceApproval(request)
         case .agentRequestsSubscribe(let request):
@@ -520,7 +530,10 @@ actor DemoHostServiceSession: WebSocketSession {
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
         if scenario == .codexRequests { features.append("codex_approval") }
         // 新裝置核准只在對應情境宣告(#904),其他情境的 Demo 主機沒有這項能力。
-        let offersApproval = scenario == .deviceApproval || scenario == .deviceApprovalMany
+        let offersApproval = switch scenario {
+        case .deviceApproval, .deviceApprovalMany, .deviceApprovalLater: true
+        default: false
+        }
         if offersApproval { features.append(DeviceApprovalFeature.name) }
         return HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
@@ -1014,6 +1027,12 @@ actor DemoHostServiceSession: WebSocketSession {
         requestStreams[request.streamId] = (forwarding, subscription)
         reply(.agentRequestsSubscribeResult(.init(
             requestId: request.requestId, streamId: request.streamId, pending: await host.agentRequests.pending())))
+    }
+
+    private func openLaterApproval(streamID: String) async {
+        let approval = DemoDeviceApproval.request
+        await host.updateProtocolState { $0.deviceApprovalPending = [approval] }
+        reply(.deviceApprovalOpened(.init(streamId: streamID, approval: approval)))
     }
 
     /// 核准要輸入新裝置畫面上的驗證碼:不對就說不符,錯滿次數主機把請求作廢;拒絕直接結束這筆。

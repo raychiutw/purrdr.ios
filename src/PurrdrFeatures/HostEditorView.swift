@@ -24,17 +24,19 @@ struct HostEditorView: View {
     let showsIdentity: Bool
     /// 連線方式頁的新增／編輯 sheet(#1269):左上是關閉鈕(有未存修改先確認),不是系統返回鈕。
     let isSheet: Bool
-    /// 新增一組連線方式時選了「中繼模式」(#1375):轉進改用中繼的引導。
-    let onUseRelay: (() -> Void)?
+    let addition: ConnectionAddition?
+    let onCancelAddition: (() -> Void)?
 
     init(
-        model: HostEditorModel, showsIdentity: Bool = true, isSheet: Bool = false, onUseRelay: (() -> Void)? = nil,
+        model: HostEditorModel, showsIdentity: Bool = true, isSheet: Bool = false,
+        addition: ConnectionAddition? = nil, onCancelAddition: (() -> Void)? = nil,
         onSaved: @escaping (HostConfiguration) -> Void, onIconSaved: @escaping () -> Void
     ) {
         _model = State(initialValue: model)
         self.showsIdentity = showsIdentity
         self.isSheet = isSheet
-        self.onUseRelay = onUseRelay
+        self.addition = addition
+        self.onCancelAddition = onCancelAddition
         // 有自訂 herdr 設定的主機一打開就看得到。
         _showsAdvanced = State(initialValue: model.detailsExpandedInitially)
         self.onSaved = onSaved
@@ -97,6 +99,17 @@ struct HostEditorView: View {
                     testStatus
                 }
             }
+
+            if let addition {
+                Section {
+                    Button("Cancel", role: .destructive) {
+                        addition.cancel()
+                        onCancelAddition?()
+                    }
+                    .destructiveListAction()
+                    .accessibilityIdentifier("connectionAddition.cancel")
+                }
+            }
         }
         .appGroupedList()
         // 捲動表單就收起鍵盤(#312):`.interactively` 只在手指拖進鍵盤時才收，往下捲看下面的按鈕時鍵盤仍擋著。
@@ -113,15 +126,16 @@ struct HostEditorView: View {
             })
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
+                .interruptionTask()
         }
         .navigationTitle(model.isAddingConnection ? "Add Connection Method" : (model.isEditing ? "Connection Settings" : "Add Host"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         // 左上是系統返回鈕;有沒存的修改時,離開前先問要不要放棄(#622)。
-        .modifier(EditorDismissal(isSheet: isSheet, hasChanges: model.hasChanges))
+        .modifier(EditorDismissal(isSheet: isSheet && addition == nil, hasChanges: addition == nil && model.hasChanges))
         // 離開畫面(返回、存好):配對拿到但沒存下的權杖請主機撤銷;存好的不受影響。
-        .onDisappear { model.discardUnsavedPairing() }
+        .onDisappear { model.screenClosed() }
         .toolbar {
             #if os(iOS)
             ToolbarItemGroup(placement: .keyboard) {
@@ -131,6 +145,10 @@ struct HostEditorView: View {
             }
             #endif
             ModalConfirmToolbar(title: "Save", identifier: "hostEditor.save", isEnabled: model.canSave) {
+                if let addition {
+                    if let host = addition.save() { onSaved(host) }
+                    return
+                }
                 // 只改名稱或圖示:主機設定沒變,不必重新連線。
                 let changesOnlyAppearance = model.changesOnlyAppearance
                 guard let host = model.save() else { return }
@@ -142,6 +160,7 @@ struct HostEditorView: View {
                 HostTrustView(
                     address: model.address, fingerprint: fingerprint, operatingSystem: model.hostOperatingSystem,
                     trust: { Task { await model.trustPresentedHostKey() } }, cancel: { model.dismissPrompt() })
+                .interruptionTask()
             }
         }
         // 指紋變了:只能停下來,沒有「信任新的」。要重新連,得刪掉這台主機再新增。
@@ -170,27 +189,15 @@ struct HostEditorView: View {
         }
     }
 
-    /// 中繼模式:新增連線方式時選了它,按「繼續」轉進引導(#1375);已是中繼的主機只說明目前狀態。
     @ViewBuilder
     private var relaySection: some View {
-        if model.isAddingConnection {
-            Section {
-                Text("Relay Mode connects through a relay in your own Cloudflare account.")
-                    .accessibilityIdentifier("hostEditor.relay.intro")
-                Button("Continue") { onUseRelay?() }
-                    .listAction()
-                    .disabled(onUseRelay == nil)
-                    .accessibilityIdentifier("hostEditor.relay.continue")
-            }
-        } else {
-          Section {
+        Section {
             HStack {
                 Text("This host connects through Relay Mode.")
                     .accessibilityIdentifier("hostEditor.relay.current")
                 Spacer()
                 HelpInfoButton(topic: .relayMonitoring)
             }
-          }
         }
     }
 

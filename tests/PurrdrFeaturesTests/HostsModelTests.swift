@@ -141,7 +141,7 @@ struct HostsModelTests {
     /// 檔案頁的清單經 SSH 橋接的主機服務(`directory.list`,#783):家目錄 `/Users/demo` 底下什麼都沒有。
     static func listingAccess() -> HostServiceAccess {
         let service = InMemoryHostService { message in
-            guard case .directoryList(let request) = message else { return [] }
+            guard case .directoryList(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
             return [.directoryListResult(.init(
                 requestId: request.requestId, path: request.path, directories: [], truncated: false,
                 entries: request.includeFiles == true ? [] : nil))]
@@ -188,7 +188,7 @@ struct HostsModelTests {
             case .folderUploadChunk(let chunk):
                 return [.folderUploadChunkResult(.init(
                     requestId: chunk.requestId, uploadId: "u1", received: transfer.payload.count, path: "/Users/demo/build.log", renamed: false))]
-            default: return []
+            default: return InMemoryHostService.rejectsUnhandled(message)
             }
         }
         let model = HostsModel(
@@ -223,7 +223,7 @@ struct HostsModelTests {
                 [.workspaceCreateResult(.init(requestId: request.requestId, workspaceId: "w4", rootPaneId: "w4:p1"))]
             case .agentStart(let request): [.agentStartResult(.init(requestId: request.requestId, launchPending: false))]
             case .agentPrompt(let request): [.agentPromptResult(.init(requestId: request.requestId, delivery: "submitted"))]
-            default: []
+            default: InMemoryHostService.rejectsUnhandled(message)
             }
         }
         let model = HostsModel(

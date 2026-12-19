@@ -50,6 +50,25 @@ public enum ImagePreparation {
     /// 每個長邊依序嘗試的 JPEG 品質;最後一個是下限(截圖文字仍可讀)。
     public static let qualitySteps = [0.8, 0.7, 0.6, 0.5, 0.4]
 
+    /// 縮放與壓縮的規則參數。正式一律用 `standard`;測試可傳按比例縮小的版本,
+    /// 以小圖驗證同一套「先降品質、再縮長邊」規則(不必產生數千萬像素的樣本)。
+    public struct Policy: Sendable {
+        public let targetSize: Int
+        public let pixelSizeSteps: [Int]
+        public let qualitySteps: [Double]
+
+        package init(targetSize: Int, pixelSizeSteps: [Int], qualitySteps: [Double]) {
+            self.targetSize = targetSize
+            self.pixelSizeSteps = pixelSizeSteps
+            self.qualitySteps = qualitySteps
+        }
+
+        public static let standard = Policy(
+            targetSize: ImagePreparation.targetSize, pixelSizeSteps: ImagePreparation.pixelSizeSteps,
+            qualitySteps: ImagePreparation.qualitySteps
+        )
+    }
+
     public struct Prepared: Sendable {
         public let jpeg: Data
         public let width: Int
@@ -61,14 +80,18 @@ public enum ImagePreparation {
     /// 讀不出圖片時回傳 `nil`。方向(EXIF orientation)會套用到像素上。
     /// 長邊與品質都到下限仍超過目標時，回傳下限的結果。
     public static func prepare(_ data: Data) -> Prepared? {
+        prepare(data, policy: .standard)
+    }
+
+    package static func prepare(_ data: Data, policy: Policy) -> Prepared? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0 else { return nil }
         var lowestAttempt: Prepared?
-        for pixelSize in pixelSizeSteps {
+        for pixelSize in policy.pixelSizeSteps {
             guard let image = thumbnail(of: source, maximumPixelSize: pixelSize) else { return nil }
-            for quality in qualitySteps {
+            for quality in policy.qualitySteps {
                 guard let jpeg = encode(image, quality: quality) else { return nil }
                 let prepared = Prepared(jpeg: jpeg, width: image.width, height: image.height, quality: quality)
-                if jpeg.count <= targetSize { return prepared }
+                if jpeg.count <= policy.targetSize { return prepared }
                 lowestAttempt = prepared
             }
         }

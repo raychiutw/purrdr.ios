@@ -304,6 +304,7 @@ struct OtherAgentsWaitingRow: View {
             .accessibilityIdentifier("conversation.otherAgentsWaiting")
             .sheet(isPresented: $isPresented) {
                 OtherAgentsWaitingSheet(requests: requests, paneID: paneID, label: label)
+                    .interruptionTask()
             }
         }
     }

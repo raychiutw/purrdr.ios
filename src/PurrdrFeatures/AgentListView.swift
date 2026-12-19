@@ -478,9 +478,10 @@ struct ConversationScreen: View {
                 isPresented: panelBinding(compact: true), model: model, usageSection: usageSection,
                 display: usageContext?.display.display ?? .used)
             .onChange(of: window?.conversationPanelToggleCount) { showsUsage.toggle() }
-            .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model) }
+            .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model).interruptionTask() }
             .sheet(isPresented: $isChoosingModel) {
                 ModelSheet(model: model)
+                    .interruptionTask()
             }
             // 輸入 `/model`、`/effort`:開同一份模型 sheet(#1413)。
             .onChange(of: model.showsModelSheet) { _, shown in

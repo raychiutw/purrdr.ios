@@ -181,6 +181,7 @@ extension View {
     ) -> some View {
         sheet(isPresented: Binding(get: { isPresented }, set: { if !$0 { cancel() } })) {
             WriteHostConsentSheet(consent: consent, idPrefix: idPrefix, agree: agree, cancel: cancel, later: later)
+                .interruptionTask()
         }
     }
 }

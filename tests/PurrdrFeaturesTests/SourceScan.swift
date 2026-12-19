@@ -40,9 +40,18 @@ struct SourceSlice {
     func matches(_ pattern: String) -> [SourceMatch] {
         let wanted = SourceScanner.scan(pattern, wildcards: true).tokens
         guard !wanted.isEmpty, tokens.count >= wanted.count else { return [] }
+        // 萬用字元的判斷(`String.contains`)每個 pattern 只做一次:放在逐 token 比對裡,
+        // Debug 建置下整個 src 掃一輪要幾十秒,會佔住 cooperative 執行緒(同 #1478 的 ColorHexGuardTests)。
+        let wildcard = wanted.map { ($0.kind == .identifier || $0.kind == .string) && $0.text.contains("*") }
         var result: [SourceMatch] = []
         for start in 0 ... (tokens.count - wanted.count) {
-            let hit = wanted.indices.allSatisfy { SourceScanner.matches(wanted[$0], tokens[start + $0]) }
+            var hit = true
+            for offset in wanted.indices {
+                let expected = wanted[offset], actual = tokens[start + offset]
+                let same = expected.kind == actual.kind
+                    && (wildcard[offset] ? SourceScanner.glob(Array(expected.text), Array(actual.text)) : expected.text == actual.text)
+                if !same { hit = false; break }
+            }
             if hit { result.append(SourceMatch(file: file, line: tokens[start].line, range: start ..< start + wanted.count)) }
         }
         return result
@@ -379,7 +388,7 @@ enum SourceScanner {
         return wanted.text == actual.text
     }
 
-    private static func glob(_ pattern: [Character], _ text: [Character]) -> Bool {
+    static func glob(_ pattern: [Character], _ text: [Character]) -> Bool {
         var p = 0, t = 0, star = -1, mark = 0
         while t < text.count {
             if p < pattern.count, pattern[p] == "*" { star = p; mark = t; p += 1 }

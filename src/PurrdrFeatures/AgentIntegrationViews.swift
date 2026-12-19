@@ -188,6 +188,7 @@ private struct AgentIntegrationConsentModifier: ViewModifier {
         ) {
             if let model, let agent = model.pendingConsent {
                 AgentIntegrationConsentSheet(model: model, agent: agent)
+                    .interruptionTask()
             }
         }
     }

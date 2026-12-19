@@ -112,6 +112,7 @@ struct RelayPairingVectorTests {
     private static func expected(_ name: String) -> RelayPairingStatus? {
         switch name {
         case "pending": .pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z")
+        case "pending_with_approval_id": .pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z", approvalID: "9f2c41d07ab3e655")
         case "approved": .approved(deviceToken: nil)
         case "approved_with_device_token": .approved(deviceToken: "purrdr_dt_0123456789abcdef")
         case "approved_with_device_token_and_app_key":

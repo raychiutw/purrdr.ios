@@ -30,6 +30,20 @@ struct PaneTerminalLeaveAndResumeTests {
         #expect(model.status == .connecting)
     }
 
+    @Test("自己放開、還沒接回的空檔:不顯示「連線中斷」橫幅與重新連線(回前景到 resume 之間不閃出來)")
+    func suspendedShowsNoReconnectUntilResumed() async {
+        let host = FakeHost()
+        await host.expect(Base.control(columns: 40, rows: 12), reply: FakeReply(keepsOpen: true))
+        let model = Base.makeModel(host)
+        model.viewDidResize(columns: 40, rows: 12)
+        _ = await host.waitForExecutions(1, timeout: Base.timeout)
+
+        model.hangUp()
+
+        #expect(model.canReconnect == false)
+        #expect(model.bannerText == nil)
+    }
+
     @Test("不是自己放開的就不自動接回:連線中斷要使用者按「重新連線」")
     func resumeDoesNotRevive() async {
         let host = FakeHost()
