@@ -538,6 +538,15 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
+    /// 清空輸入框的草稿(聚焦後連按刪除)。
+    @MainActor
+    func clearDraft() {
+        // 游標不一定在最後：點右下角把游標放到尾端，再依目前字數刪光。
+        coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)).tap()
+        let count = (value as? String)?.count ?? 0
+        typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count + 5))
+    }
+
     /// 以英文軟體鍵盤打字：注音等輸入法會把英文變成組字。
     @MainActor
     func typeEnglish(_ text: String) {

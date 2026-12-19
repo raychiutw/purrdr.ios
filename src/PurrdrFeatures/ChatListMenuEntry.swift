@@ -32,6 +32,7 @@ extension ChatListMenuItem {
         case .share: Presentation(title: String(localized: "Share"), symbolName: "square.and.arrow.up")
         case .copyOutput: Presentation(title: String(localized: "Copy Output"), symbolName: Self.copySymbolName)
         case .copyCommand: Presentation(title: String(localized: "Copy Command"), symbolName: Self.copySymbolName)
+        case .reply: Presentation(title: String(localized: "Reply"), symbolName: "arrowshape.turn.up.left")
         case .copyMessage: Presentation(title: String(localized: "Copy Message"), symbolName: Self.copySymbolName)
         case .shareMessage: Presentation(title: String(localized: "Share"), symbolName: "square.and.arrow.up")
         case .selectMessage: Presentation(title: String(localized: "Select Message"), symbolName: "character.cursor.ibeam")

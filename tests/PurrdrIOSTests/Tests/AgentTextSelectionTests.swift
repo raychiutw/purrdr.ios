@@ -92,18 +92,8 @@ struct AgentTextSelectionTests {
         ]
         let menu = try #require(coordinator.textView(text, editMenuForTextIn: NSRange(location: 0, length: 5), suggestedActions: suggested))
         #expect(menu.children.map { ($0 as? UIMenu)?.identifier.rawValue ?? $0.title }
-            == [UIMenu.Identifier.standardEdit.rawValue, "Copy as Markdown", "Quote", "Quote Message", UIMenu.Identifier.lookup.rawValue])
-
-        // 選到的文字按「引用」:以 `>` 引用格式放進輸入列(#894)。
-        let quote = try #require(menu.children.compactMap { $0 as? UIAction }.first { $0.title == "Quote" })
-        quote.performWithSender(nil, target: nil)
-        #expect(mounted.model.draft == "> The e\n\n")
-
-        // 「引用整則」:整則 Agent 訊息的 Markdown 原文(不是選取範圍)。
-        let quoteMessage = try #require(menu.children.compactMap { $0 as? UIAction }.first { $0.title == "Quote Message" })
-        quoteMessage.performWithSender(nil, target: nil)
-        #expect(mounted.model.draft.contains("> All 7 tests pass, including the new `testQuotesCommas`."))
-        #expect(mounted.model.draft.contains("> The export now writes **date, amount, note**"))
+            == [UIMenu.Identifier.standardEdit.rawValue, "Copy as Markdown", UIMenu.Identifier.lookup.rawValue])
+        #expect(!menu.children.contains { $0.title == "Quote" || $0.title == "Quote Message" }, "引用已由訊息選單的回覆取代(#1525)")
     }
 
     @Test("訊息文字的長按不進入文字選取,交給訊息選單(#1523);點兩下的選取不受影響")
@@ -224,7 +214,7 @@ struct AgentTextSelectionTests {
         return found
     }
 
-    @Test("沒有 standardEdit 那組時(系統選單項目不一樣):「拷貝為 Markdown」與「引用」接在最後,不越界")
+    @Test("沒有 standardEdit 那組時(系統選單項目不一樣):「拷貝為 Markdown」接在最後,不越界")
     func editMenuWithoutStandardEditGroupDoesNotCrash() async throws {
         let (mounted, text, _) = try await mountedText()
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
@@ -233,9 +223,9 @@ struct AgentTextSelectionTests {
         let menu = try #require(coordinator.textView(
             text, editMenuForTextIn: NSRange(location: 0, length: 5), suggestedActions: [UIMenu(identifier: .lookup, options: .displayInline, children: [lookUp])]))
         #expect(menu.children.map { ($0 as? UIMenu)?.identifier.rawValue ?? $0.title }
-            == [UIMenu.Identifier.lookup.rawValue, "Copy as Markdown", "Quote", "Quote Message"])
+            == [UIMenu.Identifier.lookup.rawValue, "Copy as Markdown"])
         let empty = try #require(coordinator.textView(text, editMenuForTextIn: NSRange(location: 0, length: 5), suggestedActions: []))
-        #expect(empty.children.map(\.title) == ["Copy as Markdown", "Quote", "Quote Message"])
+        #expect(empty.children.map(\.title) == ["Copy as Markdown"])
     }
 
     @Test("點在 Agent 訊息文字上:觸控落在文字元件,文字元件可選取")
