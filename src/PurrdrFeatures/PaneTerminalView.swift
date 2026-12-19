@@ -59,8 +59,15 @@ public struct TerminalSessionView: View {
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
     public init(
+        model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil, openChat: (() -> Void)? = nil
+    ) {
+        self.init(model: model, hostPicker: hostPicker, openChat: openChat, usageRing: nil)
+    }
+
+    /// 從聊天進來時多帶 Context 用量環的資料(#1500);只在模組內用。
+    init(
         model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil, openChat: (() -> Void)? = nil,
-        usageRing: UsageRingData? = nil
+        usageRing: UsageRingData?
     ) {
         self.usageRing = usageRing
         self.model = model

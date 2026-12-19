@@ -64,11 +64,12 @@ final class ConversationHeaderUITests: XCTestCase {
     /// 不會出現 5 小時、每週;環沒有數字時仍可點開用量 sheet。規則在 `UsageSummaryTests`。
     @MainActor
     func testUsageRingShowsOnlyContext() {
-        let app = XCUIApplication.launchUITestingConversation(paneID: "w3:p1", viaLink: true)
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", viaLink: true)
         let ring = app.buttons["conversation.usage"].firstMatch
         XCTAssertTrue(ring.waitUntilExists(timeout: 15), "沒有用量環")
+        // 必須讀到 Context 數字(不接受空環的「Usage」),斷言才不會恆真。
         XCTAssertTrue(
-            UITestWait.until(timeout: 15) { ring.label.hasPrefix("Usage: Context ") || ring.label == "Usage" },
+            UITestWait.until(timeout: 15) { ring.label.hasPrefix("Usage: Context ") },
             "用量環句子不是 Context:\(ring.label)")
         XCTAssertFalse(ring.label.contains("Weekly") || ring.label.contains("5 Hours"), "用量環不該取方案用量:\(ring.label)")
         ring.tap()
