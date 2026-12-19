@@ -163,9 +163,19 @@ extension HostMember {
             isReadOnly: { [state] in state.readOnly.isReadOnly },
             reportUnknown: { [reporter = UnknownInterpretationReporter(), environment] kinds in
                 reporter.note(kinds: kinds, to: environment.diagnosticEvents())
-            })
+            },
+            onActivated: { [weak self] agent in self?.recordActivated(agent) })
         agentIntegration = model
         return model
+    }
+
+    /// 這支裝置替某個 Agent 送出啟用成功:本機的「啟用哪些 Agent」一起加上它,設定頁的開關才與主機的啟用一致
+    /// (使用者決定:自己關掉的 Agent,打開它的聊天會自動重新啟用)。不是已存主機時不做事。
+    package func recordActivated(_ agent: AgentID) {
+        guard case .host(let id) = host, environment.roster.isSaved(id) else { return }
+        let enabled = environment.roster.enabledAgents(on: host)
+        guard !enabled.contains(agent) else { return }
+        environment.roster.setEnabledAgents(enabled.union([agent]), for: id)
     }
 
     /// 主機頁「Agent」子頁的 model;不是已存主機(範例主機)時是 `nil`。

@@ -36,7 +36,12 @@ public final class HostAgentSettingsModel {
         }
     }
 
-    public private(set) var enabled: Set<AgentID>
+    private var storedEnabled: Set<AgentID>
+    /// 啟用中的 Agent:有名冊時永遠讀名冊的當下值(聊天自動重新啟用、別處改了,這頁立刻一致),沒有才用自己存的。
+    public private(set) var enabled: Set<AgentID> {
+        get { current?() ?? storedEnabled }
+        set { storedEnabled = newValue }
+    }
     private var detection: [AgentID: Detection] = [:]
     private var activations: [AgentID: AgentActivation] = [:]
     /// 啟用或停用的請求沒送到主機的 Agent。
@@ -65,7 +70,7 @@ public final class HostAgentSettingsModel {
         advertises: @escaping @MainActor () async -> Bool? = { nil }, isReadOnly: @escaping @MainActor () -> Bool = { false },
         reportUnknown: @escaping @MainActor (Set<InterpretationKind>) -> Void = { _ in }
     ) {
-        self.enabled = enabled
+        storedEnabled = enabled
         self.detect = detect
         self.save = save
         self.current = current
@@ -119,10 +124,11 @@ public final class HostAgentSettingsModel {
     private var canSendToHost: Bool { activation != nil && support == .supported && !isReadOnly() }
 
     public func setEnabled(_ agent: AgentID, _ isEnabled: Bool) {
-        if let current { enabled = current() }
-        guard HostAgentSettings.configurable.contains(agent), enabled.contains(agent) != isEnabled else { return }
-        if isEnabled { enabled.insert(agent) } else { enabled.remove(agent) }
-        save(enabled)
+        var updated = enabled
+        guard HostAgentSettings.configurable.contains(agent), updated.contains(agent) != isEnabled else { return }
+        if isEnabled { updated.insert(agent) } else { updated.remove(agent) }
+        enabled = updated
+        save(updated)
         requestFailed.remove(agent)
         failedIntent[agent] = nil
         guard canSendToHost else { return }
@@ -142,7 +148,6 @@ public final class HostAgentSettingsModel {
     /// 畫面出現:偵測一次、讀主機的啟用狀態,逐列標示。
     public func load() async {
         let found = try? await detect()
-        if let current { enabled = current() }
         for agent in HostAgentSettings.configurable {
             guard let found else {
                 detection[agent] = .unknown

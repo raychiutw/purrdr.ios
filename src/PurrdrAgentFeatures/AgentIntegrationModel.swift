@@ -81,6 +81,8 @@ public final class AgentIntegrationModel {
     @ObservationIgnored private let advertises: @MainActor () async -> Bool?
     @ObservationIgnored private let readOnly: @MainActor () -> Bool
     @ObservationIgnored private let reportUnknown: @MainActor (Set<InterpretationKind>) -> Void
+    /// 這支裝置的啟用送出成功後通知(使用者決定:設定頁自己關掉的 Agent,聊天會自動重新啟用,設定頁的開關要跟著變成開啟)。
+    @ObservationIgnored private let onActivated: @MainActor (AgentID) -> Void
     /// 已經自動送過啟用的 Agent(每個 Agent 每次只自動送一次;之後靠「再試一次」)。
     @ObservationIgnored private var autoEnabled: Set<AgentID> = []
     /// 這支裝置送出啟用時失敗的 Agent:狀態留著失敗,直到下一次 `enable`。
@@ -89,8 +91,10 @@ public final class AgentIntegrationModel {
     public init(
         activation: any AgentActivationManaging, advertises: @escaping @MainActor () async -> Bool? = { true },
         isReadOnly: @escaping @MainActor () -> Bool = { false },
-        reportUnknown: @escaping @MainActor (Set<InterpretationKind>) -> Void = { _ in }
+        reportUnknown: @escaping @MainActor (Set<InterpretationKind>) -> Void = { _ in },
+        onActivated: @escaping @MainActor (AgentID) -> Void = { _ in }
     ) {
+        self.onActivated = onActivated
         self.activation = activation
         self.advertises = advertises
         readOnly = isReadOnly
@@ -166,6 +170,7 @@ public final class AgentIntegrationModel {
             merge(try await activation.enableAgent(agent), keepingRestart: false)
             hasLoaded = true
             readFailure = nil
+            onActivated(agent)
         } catch {
             failedLocally.insert(agent)
             statuses[agent] = .failed(Self.failure(from: error, agent: agent))
