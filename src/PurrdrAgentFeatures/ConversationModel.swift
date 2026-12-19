@@ -517,8 +517,8 @@ public final class ConversationModel {
     @ObservationIgnored public private(set) var entriesRevision = 0
     /// 時間軸目前的列(身分穩定,回音確認後仍沿用回音的 id);聊天列表用它的 id 當 diffable 的 identifier(#487)。
     public private(set) var rows: [ConversationRow] = []
-    /// 目前掛在這個聊天上的列表(收時間軸變更的那一個;最後掛上的為準,見 `attachList()`)。
-    @ObservationIgnored private weak var timelineAttachment: ChatListAttachment?
+    /// 掛在這個聊天上的列表(iPad 兩欄、多視窗可能同時有好幾個);每個都收時間軸變更。只弱持有,列表釋放就不再送。
+    @ObservationIgnored private var listAttachments: [ObjectIdentifier: WeakListAttachment] = [:]
     /// 正在離開中的列表。只要還有一個沒歸還,增量就先不套用。
     @ObservationIgnored private var leavingAttachments: Set<ObjectIdentifier> = []
     /// Agent 文字的 Markdown 解析結果:沿用時間軸的快取,同一則、文字沒變時不再解析。
@@ -1444,13 +1444,20 @@ public final class ConversationModel {
 
     // MARK: - 離開中(返回列表的轉場)
 
-    /// 聊天列表掛上這個聊天(#1502)。時間軸變更送給最後掛上的列表;「離開中」由每個列表自己的掛載各自持有、各自歸還。
+    /// 聊天列表掛上這個聊天(#1502)。時間軸變更送給每個掛著的列表;「離開中」由每個列表自己的掛載各自持有、各自歸還。
     /// 掛載被拆掉(`detach()`)或釋放時一定歸還,所以列表換新(聊天 ⇄ 終端機切換)不會留下沒人解除的離開中,
-    /// 舊列表晚到的拆除也不會清掉新列表的接收者。
+    /// 舊列表晚到的拆除也只影響它自己。
     package func attachList() -> ChatListAttachment {
         let attachment = ChatListAttachment(model: self)
-        timelineAttachment = attachment
+        listAttachments[ObjectIdentifier(attachment)] = WeakListAttachment(attachment)
         return attachment
+    }
+
+    /// 還有列表在離開中(增量先不套用)。
+    package var isListLeaving: Bool { !leavingAttachments.isEmpty }
+
+    private func notifyLists(_ update: ConversationTimeline.Update) {
+        for entry in listAttachments.values { entry.attachment?.onTimelineUpdate?(update) }
     }
 
     fileprivate func setLeaving(_ leaving: Bool, by id: ObjectIdentifier) {
@@ -1460,7 +1467,7 @@ public final class ConversationModel {
 
     fileprivate func release(_ id: ObjectIdentifier) {
         setLeaving(false, by: id)
-        if let current = timelineAttachment, ObjectIdentifier(current) == id { timelineAttachment = nil }
+        listAttachments[id] = nil
     }
 
     // MARK: - 對話紀錄來源的增量
@@ -2080,7 +2087,7 @@ public final class ConversationModel {
     private func rebuildEntries() {
         let update = timeline.setEchoes(echoes)
         refreshEntries()
-        if !update.changes.isEmpty { timelineAttachment?.onTimelineUpdate?(update) }
+        if !update.changes.isEmpty { notifyLists(update) }
     }
 
     /// 取回時間軸確認後的回音與列;確認了任何一則就清掉送出警告(R-P11:輪詢成功本身不清)。
@@ -2520,7 +2527,7 @@ public final class ConversationModel {
         items = timeline.items
         refreshEntries()
         noteFirstReadableIfNeeded()
-        timelineAttachment?.onTimelineUpdate?(update)
+        notifyLists(update)
         for change in update.changes {
             switch change {
             case .inserted(let row, _), .updated(let row, _), .prepended(let row, _):
@@ -2701,7 +2708,7 @@ private enum AnswerSendOutcome: Sendable {
 @MainActor
 package final class ChatListAttachment {
     private weak var model: ConversationModel?
-    /// 時間軸每次產生變更時呼叫(聊天列表據此餵捲動決策者,#487);沒有變更不呼叫。只有最後掛上的掛載會收到。
+    /// 時間軸每次產生變更時呼叫(聊天列表據此餵捲動決策者,#487);沒有變更不呼叫。
     package var onTimelineUpdate: (@MainActor (ConversationTimeline.Update) -> Void)?
 
     fileprivate init(model: ConversationModel) { self.model = model }
@@ -2721,4 +2728,10 @@ package final class ChatListAttachment {
     isolated deinit {
         model?.release(ObjectIdentifier(self))
     }
+}
+
+@MainActor
+private struct WeakListAttachment {
+    weak var attachment: ChatListAttachment?
+    init(_ attachment: ChatListAttachment) { self.attachment = attachment }
 }
