@@ -259,8 +259,12 @@ final class HostsUITests: XCTestCase {
     func testOfflineStatusCardDetailsExpandInsideFindOutWhy() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
         app.openHostDetail("Build Box")
+        // 「找出原因」在連線方式頁(#1492)。
+        let connection = app.overviewRow("hosts.connection")
+        XCTAssertTrue(connection.waitUntilExists(timeout: 15), "連不上的主機沒有連線方式列")
+        connection.tap()
 
-        let why = app.descendants(matching: .any)["hosts.status.diagnosisToggle"].firstMatch
+        let why = app.descendants(matching: .any)["connections.attention.diagnosisToggle"].firstMatch
         XCTAssertTrue(why.waitUntilExists(timeout: 15), "連不上的主機沒有「查看原因」")
         why.tap()
         let details = app.descendants(matching: .any)["hostOverview.detailsToggle"].firstMatch

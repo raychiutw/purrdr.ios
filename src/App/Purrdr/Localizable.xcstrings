@@ -313,17 +313,6 @@
         }
       }
     },
-    "%@ · Last Connected %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · 最後連線 %2$@"
-          }
-        }
-      }
-    },
     "%@ · Not loaded automatically" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10313,6 +10302,17 @@
         }
       }
     },
+    "Needs Attention" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要處理"
+          }
+        }
+      }
+    },
     "Needs Purrdr Plus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13581,6 +13581,17 @@
         }
       }
     },
+    "Purrdr couldn’t confirm this host. Open the connection to check it first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法確認這台主機。請先到連線方式頁檢查。"
+          }
+        }
+      }
+    },
     "Purrdr couldn’t read Codex’s answer. Updating Codex on the host may help." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13746,17 +13757,6 @@
         }
       }
     },
-    "Purrdr needs herdr 0.9.5 or later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 需要 herdr 0.9.5 以上。"
-          }
-        }
-      }
-    },
     "Purrdr on the host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13885,6 +13885,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會在這台主機上設定："
+          }
+        }
+      }
+    },
+    "Purrdr will update herdr on this host for you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會幫你更新這台主機上的 herdr。"
           }
         }
       }
@@ -15130,6 +15141,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請以 %@ 登入主機，在「終端機」執行這段指令。如果是 Mac,還要到「系統設定」›「一般」›「共享」開啟「遠端登入」。"
+          }
+        }
+      }
+    },
+    "Run this on the host, then pull down on the host page to check again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這個指令，再回主機頁往下拉重新檢查。"
           }
         }
       }
@@ -19822,17 +19844,6 @@
         }
       }
     },
-    "This device can only look. It can’t send or answer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置只能看,不能送出或回答。"
-          }
-        }
-      }
-    },
     "This device can only look. Set it up from a device that can make changes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22001,17 +22012,6 @@
         }
       }
     },
-    "Try Purrdr with sample conversations. Nothing connects to a host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用範例對話試用 Purrdr，不會連到任何主機。"
-          }
-        }
-      }
-    },
     "Try again %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22690,17 +22690,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新 herdr"
-          }
-        }
-      }
-    },
-    "Update herdr on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在主機上更新 herdr。"
           }
         }
       }
@@ -24654,6 +24643,28 @@
         }
       }
     },
+    "herdr is still too old. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr 還是太舊。請再試一次。"
+          }
+        }
+      }
+    },
+    "herdr is up to date." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr 已是最新版。"
+          }
+        }
+      }
+    },
     "herdr is updated. Restart herdr on that host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24771,6 +24782,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "herdr session 名稱。"
+          }
+        }
+      }
+    },
+    "herdr was updated. Restart herdr on the host, then pull down on the host page to check again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr 已更新。請在主機上重新啟動 herdr，再回主機頁往下拉重新檢查。"
           }
         }
       }

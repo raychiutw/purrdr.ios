@@ -58,6 +58,8 @@ struct HostOverviewView: View {
         .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("sheet.hosts")
         .refreshable {
+            // 下拉重新整理即重試(#1492):離線時重新連線。
+            if case .offline = overview.status { retry() }
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.refreshOverviewFacts(for: overview.host)
         }
@@ -101,9 +103,7 @@ struct HostOverviewView: View {
     private func sectionView(_ section: HostHomeSection) -> some View {
         switch section {
         case .status:
-            HostStatusRow(
-                overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } },
-                switchBack: { if let hostID { hosts.switchBackToPreferred(of: hostID) } })
+            HostStatusRow(overview: overview)
         case .settings:
             settingsSection
         case .agents:
@@ -140,7 +140,14 @@ struct HostOverviewView: View {
     private func settingsRow(_ row: HostHomeRow) -> some View {
         switch row {
         case .ade:
-            if let value = overview.adeValue { HostADERow(value: value) }
+            if let value = overview.adeValue {
+                if overview.herdrNeedsUpdate, let hostID {
+                    NavigationLink(value: SettingsRoute.herdrUpdate(hostID)) { HostADERow(value: value, needsUpdate: true) }
+                        .accessibilityIdentifier("hosts.ade.update")
+                } else {
+                    HostADERow(value: value)
+                }
+            }
         case .connection:
             if let hostID { HostConnectionSection(hostID: hostID, overview: overview, hosts: hosts) }
         case .notifications:
@@ -224,10 +231,6 @@ struct HostOverviewView: View {
     private func retry() {
         hosts.agentList.list(for: overview.host)?.retry()
     }
-
-    private func pair() {
-        if let hostID { flow.openPairing(of: hostID) }
-    }
 }
 
 extension MemberModel.Phase {
@@ -242,14 +245,23 @@ struct HostRowLabel: View {
     let title: LocalizedStringKey
     var detail: Text?
     var subtitle: LocalizedStringKey?
+    /// 需要處理(#1492):右側說明旁加系統的提示圖示。
+    var attention = false
 
     var body: some View {
         // 右側說明用系統的 `LabeledContent`(大字級自動換行);標題下的副標是上下兩行。
         if let detail {
             LabeledContent {
-                detail
-                    .foregroundStyle(.secondaryText)
-                    .multilineTextAlignment(.trailing)
+                HStack(spacing: 6) {
+                    detail
+                        .foregroundStyle(.secondaryText)
+                        .multilineTextAlignment(.trailing)
+                    if attention {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel("Needs Attention")
+                    }
+                }
             } label: {
                 Text(title)
             }
@@ -271,9 +283,11 @@ struct HostRowLabel: View {
 /// 「ADE」列(#1417):主機上的 ADE 與版本,比照「主機通知」列(左標題、右值),不可點、沒有圖示。
 struct HostADERow: View {
     let value: String
+    /// herdr 太舊(#1492):列尾加提示標記,點進去更新。
+    var needsUpdate = false
 
     var body: some View {
-        HostRowLabel(title: "ADE", detail: Text(verbatim: value))
+        HostRowLabel(title: "ADE", detail: Text(verbatim: value), attention: needsUpdate)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("hosts.ade")
     }
@@ -287,162 +301,37 @@ struct HostConnectionSection: View {
 
     var body: some View {
         NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
-            HostRowLabel(title: "Connection Methods", detail: overview.connectionBadge.map { Text(verbatim: $0.text) })
+            HostRowLabel(title: "Connection Methods", detail: overview.connectionBadge.map { Text(verbatim: $0.text) }, attention: overview.connectionNeedsAttention)
         }
         .accessibilityValue(overview.connectionBadge.map { Text($0.voiceOver) } ?? Text(verbatim: ""))
         .accessibilityIdentifier("hosts.connection")
     }
 }
 
-/// 連線狀態列(設計稿 Host):圓點加標題與一行說明,需要處理時下面有動作鈕。
+/// 連線狀態列(#1492):只有燈號與狀態名稱;補救動作在連線方式頁與「ADE」列。
 struct HostStatusRow: View {
     let overview: HostOverview
-    let retry: () -> Void
-    let pair: () -> Void
-    let update: () -> Void
-    /// 備援中的「切回」(#1271);沒給就不顯示。
-    var switchBack: (() -> Void)?
+
+    private var presentation: HostStatusPresentation { HostStatusPresentation(overview.status) }
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 10) {
+            Group {
                 if overview.showsSkeleton {
-                    // 第一次連線、還沒有任何內容:同形狀的狀態卡骨架(#496);重連時保留最後已知的內容。
-                    VStack(alignment: .leading, spacing: 10) {
-                        SkeletonBlock(height: 18).containerRelativeFrame(.horizontal) { width, _ in width * 0.3 }
-                        SkeletonBlock(height: 13).containerRelativeFrame(.horizontal) { width, _ in width * 0.62 }
-                    }
-                    .skeleton(identifier: "hosts.status.skeleton")
+                    // 第一次連線、還沒有任何內容:同形狀的狀態骨架(#496);重連時保留最後已知的內容。
+                    SkeletonBlock(height: 18).containerRelativeFrame(.horizontal) { width, _ in width * 0.3 }
+                        .skeleton(identifier: "hosts.status.skeleton")
                 } else {
-                    HStack(alignment: .top, spacing: 10) {
-                        indicator
-                            .padding(.top, 5)
-                        VStack(alignment: .leading, spacing: 2) {
-                            title
-                                .font(.headline)
-                            if let subtitle {
-                                subtitle
-                                    .font(.footnote) // help:exempt 主機狀態,非說明
-                                    .foregroundStyle(.secondaryText)
-                            }
-                        }
+                    HStack(spacing: 10) {
+                        HostStatusIndicator(status: overview.status)
+                        Text(verbatim: presentation.title)
+                            .font(.headline)
                     }
-                    failoverNote
-                    action
-                    offlineDiagnosis
                 }
             }
             .padding(.vertical, 4)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("hosts.status")
-        }
-    }
-
-    /// 自動備援的說明(#1271):備援中或已改用某組、被跳過的連線方式;備援中有「切回」。
-    @ViewBuilder
-    private var failoverNote: some View {
-        if let note = overview.failoverNote {
-            VStack(alignment: .leading, spacing: 6) {
-                switch note.kind {
-                case .failedOver:
-                    Label("Using backup: \(note.currentName)", systemImage: "arrow.triangle.swap")
-                        .font(.footnote.weight(.semibold)) // help:exempt 狀態,非說明
-                        .accessibilityIdentifier("hosts.status.failover")
-                    Text("\(note.preferredName) couldn’t connect, so Purrdr switched. It stays on this one until you switch back or the connection drops.")
-                        .font(.footnote) // help:exempt 狀態,非說明
-                        .foregroundStyle(.secondaryText)
-                case .manual:
-                    Label("Switched to \(note.currentName)", systemImage: "arrow.triangle.swap")
-                        .font(.footnote.weight(.semibold)) // help:exempt 狀態,非說明
-                        .accessibilityIdentifier("hosts.status.manualSwitch")
-                case nil:
-                    EmptyView()
-                }
-                ForEach(note.notices, id: \.self) { notice in
-                    Text(notice)
-                        .font(.footnote) // help:exempt 狀態,非說明
-                        .foregroundStyle(.secondaryText)
-                }
-                if note.canSwitchBack {
-                    Button("Switch Back to \(note.preferredName)") { switchBack?() }
-                        .secondaryInlineButton()
-                        .accessibilityIdentifier("hosts.status.switchBack")
-                }
-            }
-        }
-    }
-
-    /// 連不上時的分段診斷(#890):與新增主機、編輯主機的連線失敗畫面同一個元件;進階資訊預設收起,點開才顯示。
-    @ViewBuilder
-    private var offlineDiagnosis: some View {
-        if let diagnosis = overview.offlineDiagnosis {
-            DisclosureGroup {
-                ConnectionFailureView(
-                    message: DisplayedError(diagnosis.headline, category: "ConnectionDiagnosis", code: diagnosis.failedSegment.map { String(describing: $0.kind) } ?? "unknown"),
-                    diagnosis: diagnosis, details: diagnosis.rawReason, area: "HostOverviewView", idPrefix: "hostOverview")
-                    .padding(.top, 6)
-            } label: {
-                Text("Find Out Why")
-                    .accessibilityIdentifier("hosts.status.diagnosisToggle")
-            }
-            .font(.footnote) // help:exempt 診斷動作的標籤,非說明
-        }
-    }
-
-    // MARK: 標題
-
-    private var indicator: some View {
-        HostStatusIndicator(status: overview.status)
-    }
-
-    private var title: Text { overview.status.titleText }
-
-    private var subtitle: Text? {
-        switch overview.status {
-        case .demo: Text("Try Purrdr with sample conversations. Nothing connects to a host.")
-        case .connecting, .online: nil
-        case .readOnly: Text("This device can only look. It can’t send or answer.")
-        case .offline(let message, let last):
-            if let last {
-                Text("\(message) · Last Connected \(last, format: .dateTime.hour().minute())")
-            } else {
-                Text(verbatim: message)
-            }
-        case .needsPairing: Text("This host came from another device. Enter its pairing code to use it here.")
-        case .needsReconfirmation: Text("Another device changed this host. Check it before connecting. Nothing is sent until you do.")
-        case .herdrTooOld: Text("Purrdr needs herdr 0.9.5 or later.")
-        }
-    }
-
-    // MARK: 動作
-
-    @ViewBuilder
-    private var action: some View {
-        switch overview.status {
-        case .offline:
-            Button("Try Again", action: retry)
-                .secondaryInlineButton()
-                .accessibilityIdentifier("hosts.status.retry")
-        case .needsPairing:
-            Button("Enter Pairing Code", action: pair)
-                .primaryInlineButton()
-                .accessibilityIdentifier("hosts.status.pair")
-        case .needsReconfirmation:
-            Button("Check Host", action: update)
-                .primaryInlineButton()
-                .accessibilityIdentifier("hosts.status.reconfirm")
-        case .herdrTooOld:
-            if overview.connection?.usesHostService == true {
-                Text("Update herdr on the host.")
-                    .font(.footnote) // help:exempt (c) 使用者要到主機上做的步驟
-                    .foregroundStyle(.secondaryText)
-            } else {
-                Button("Update herdr", action: update)
-                    .primaryInlineButton()
-                    .accessibilityIdentifier("hosts.status.updateHerdr")
-            }
-        case .demo, .connecting, .online, .readOnly:
-            EmptyView()
         }
     }
 }
@@ -452,12 +341,12 @@ struct HostStatusIndicator: View {
     let status: HostOverview.Status
 
     var body: some View {
-        switch status {
-        case .online, .readOnly, .demo:
+        switch HostStatusPresentation(status).indicator {
+        case .accent:
             Circle().fill(StatusTone.accent.style).frame(width: 8, height: 8).accessibilityHidden(true)
-        case .connecting:
+        case .progress:
             ProgressView().controlSize(.small)
-        case .offline, .needsPairing, .needsReconfirmation, .herdrTooOld:
+        case .problem:
             Image(systemName: ErrorLabel.symbolName)
                 .font(.caption) // help:exempt 錯誤圖示,非說明
                 .foregroundStyle(.red)
@@ -467,19 +356,8 @@ struct HostStatusIndicator: View {
 }
 
 extension HostOverview.Status {
-    /// 連線狀態的標題(狀態卡與設定根頁的主機清單共用)。
-    var titleText: Text {
-        switch self {
-        case .demo: Text("Demo Host")
-        case .connecting: Text("Connecting…")
-        case .online: Text("Online")
-        case .readOnly: Text("Online · View Only")
-        case .offline: Text("Can’t Reach This Host")
-        case .needsPairing: Text("Not Paired on This Device")
-        case .needsReconfirmation: Text("Check This Host Again")
-        case .herdrTooOld(let version): Text("herdr \(version) Is Too Old")
-        }
-    }
+    /// 連線狀態的標題(狀態區塊與設定根頁的主機清單共用)。
+    var titleText: Text { Text(verbatim: HostStatusPresentation(self).title) }
 }
 
 extension HostOverview {
@@ -492,7 +370,8 @@ extension HostOverview {
     package var adeValue: String? {
         switch status {
         case .connecting, .online, .readOnly: herdrLine
-        case .demo, .offline, .needsPairing, .needsReconfirmation, .herdrTooOld: nil
+        case .herdrTooOld(let version): herdrLine ?? "herdr \(version)"
+        case .demo, .offline, .needsPairing, .needsReconfirmation: nil
         }
     }
 }

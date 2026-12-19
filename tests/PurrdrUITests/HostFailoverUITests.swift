@@ -12,9 +12,14 @@ final class HostFailoverUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.demoFailover])
         app.openHostDetail("Failover Box")
 
-        let note = app.staticTexts["hosts.status.failover"]
-        XCTAssertTrue(note.waitUntilExists(timeout: 60), "第一組連不上,但狀態卡沒有說明已改用備援")
-        XCTAssertTrue(note.label.contains("Using backup"), "狀態卡文字不對:\(note.label)")
-        XCTAssertTrue(app.buttons["hosts.status.switchBack"].exists, "備援中沒有「切回」按鈕")
+        // 備援說明與「切回」在連線方式頁(#1492),主機頁狀態只有名稱。
+        let connection = app.overviewRow("hosts.connection")
+        XCTAssertTrue(connection.waitUntilExists(timeout: 10))
+        XCTAssertFalse(app.staticTexts["hosts.status.failover"].exists, "主機頁狀態不該有備援說明")
+        connection.tap()
+        let note = app.descendants(matching: .any)["connections.attention.failover"].firstMatch
+        XCTAssertTrue(note.waitUntilExists(timeout: 60), "第一組連不上,但連線方式頁沒有說明已改用備援")
+        XCTAssertTrue(note.label.contains("Using backup"), "說明文字不對:\(note.label)")
+        XCTAssertTrue(app.buttons["connections.attention.switchBack"].exists, "備援中沒有「切回」按鈕")
     }
 }

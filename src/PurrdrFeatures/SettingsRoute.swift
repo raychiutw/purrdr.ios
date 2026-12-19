@@ -41,6 +41,8 @@ enum SettingsRoute: Hashable {
     case notifications(HostSelection)
     /// 主機服務子頁(#855、P12):版本、自動更新、怎麼更新(就地展開)、已配對裝置(就地列出);安裝／更新是 sheet,沒有更深一層。
     case hostService(UUID)
+    /// 更新 herdr 頁(#1492):herdr 太舊時從主機頁「ADE」列進入;SSH 主機可由 Purrdr 更新,HTTPS 主機顯示主機上的指令。
+    case herdrUpdate(UUID)
     /// 名稱與外觀頁(#855、#1272):主機名稱、圖示、主題色。
     case nameAndAppearance(UUID)
     /// 一般設定:即時動態的狀態與「重新顯示」(#987)。
@@ -61,7 +63,7 @@ enum SettingsRoute: Hashable {
         switch self {
         case .host(.host(let id)), .notifications(.host(let id)),
             .connectionMethods(let id), .connectionEdit(let id, _),
-            .hostService(let id),
+            .hostService(let id), .herdrUpdate(let id),
             .nameAndAppearance(let id):
             id
         case .host(.demo), .notifications(.demo), .addHost, .importGuide, .relayImport, .importFailed,

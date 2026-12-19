@@ -251,7 +251,6 @@ struct StringCatalogTests {
         "This account uses the same verified email as an existing member, so it now signs in to that member.",
         "This agent doesn’t support changing the model from Purrdr. Change it in its terminal.",
         "This chat isn’t ready yet, so the message can’t be queued. Try again in a moment.",
-        "This device can only look. It can’t send or answer.",
         "This device is paired read-only, so it can’t change the mode.",
         "This device is paired read-only, so it can’t change the model.",
         "This device is paired read-only, so it can’t change the update channel.",

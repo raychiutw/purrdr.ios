@@ -1,3 +1,4 @@
+import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
@@ -16,6 +17,8 @@ struct ConnectionMethodsPage: View {
     let onFailure: (Error) -> Void
     /// 點列或長按選單的「編輯」:推入那一組的編輯頁。
     let onEdit: (ConnectionID) -> Void
+    /// 需要配對時的「輸入配對碼」(#1492):開配對引導。
+    let onPair: () -> Void
 
     @State private var addSheet = InterruptionTaskSheet<AddSheet>()
     @State private var presentedAddition: ConnectionAddition?
@@ -38,6 +41,9 @@ struct ConnectionMethodsPage: View {
     var body: some View {
         List {
             if asksFailover { failoverPrompt }
+            if let overview, case let attention = ConnectionAttention(overview), !attention.isEmpty {
+                attentionSection(attention, overview: overview)
+            }
             Section {
                 ForEach(rows) { row in
                     rowView(row)
@@ -84,6 +90,70 @@ struct ConnectionMethodsPage: View {
             Text("You can add it again later.")
         }
         .accessibilityIdentifier("connections.page")
+    }
+
+    // MARK: - 需要處理(#1492)
+
+    private var overview: HostOverview? { hosts.overview(for: .host(hostID)) }
+
+    /// 從主機頁狀態區塊搬來的補救動作:配對、重新確認、離線的「找出原因」、備援說明與「切回」。
+    @ViewBuilder
+    private func attentionSection(_ attention: ConnectionAttention, overview: HostOverview) -> some View {
+        Section {
+            switch attention.action {
+            case .enterPairingCode:
+                Text("This host came from another device. Enter its pairing code to use it here.")
+                Button("Enter Pairing Code", action: onPair)
+                    .listAction()
+                    .accessibilityIdentifier("connections.attention.pair")
+            case .checkHost:
+                Text("Another device changed this host. Check it before connecting. Nothing is sent until you do.")
+                if let current = rows.first(where: \.isCurrent) {
+                    Button("Check Host") { onEdit(current.id) }
+                        .listAction()
+                        .accessibilityIdentifier("connections.attention.reconfirm")
+                }
+            case nil:
+                EmptyView()
+            }
+            if attention.showsDiagnosis, let diagnosis = overview.offlineDiagnosis {
+                DisclosureGroup {
+                    ConnectionFailureView(
+                        message: DisplayedError(
+                            diagnosis.headline, category: "ConnectionDiagnosis",
+                            code: diagnosis.failedSegment.map { String(describing: $0.kind) } ?? "unknown"),
+                        diagnosis: diagnosis, details: diagnosis.rawReason, area: "ConnectionMethodsPage", idPrefix: "hostOverview")
+                        .padding(.top, 6)
+                } label: {
+                    Text("Find Out Why")
+                        .accessibilityIdentifier("connections.attention.diagnosisToggle")
+                }
+            }
+            if let note = attention.failover { failoverNote(note) }
+        }
+        .listRowBackground(AppSurface.groupedRow)
+    }
+
+    /// 自動備援的說明(#1271):備援中或已改用某組、被跳過的連線方式;備援中有「切回」。
+    @ViewBuilder
+    private func failoverNote(_ note: HostOverview.FailoverNote) -> some View {
+        switch note.kind {
+        case .failedOver:
+            Label("Using backup: \(note.currentName)", systemImage: "arrow.triangle.swap")
+                .accessibilityIdentifier("connections.attention.failover")
+            Text("\(note.preferredName) couldn’t connect, so Purrdr switched. It stays on this one until you switch back or the connection drops.")
+        case .manual:
+            Label("Switched to \(note.currentName)", systemImage: "arrow.triangle.swap")
+                .accessibilityIdentifier("connections.attention.manualSwitch")
+        case nil:
+            EmptyView()
+        }
+        ForEach(note.notices, id: \.self) { notice in Text(notice) }
+        if note.canSwitchBack {
+            Button("Switch Back to \(note.preferredName)") { hosts.switchBackToPreferred(of: hostID) }
+                .listAction()
+                .accessibilityIdentifier("connections.attention.switchBack")
+        }
     }
 
     // MARK: - 列
