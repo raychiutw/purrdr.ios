@@ -40,6 +40,7 @@ struct SettingsRouteDepthTests {
             ("notifications", [.host(h), .notifications(h)]),
             ("hostService", [.host(h), .hostService(id)]),
             ("nameAndAppearance", [.host(h), .nameAndAppearance(id)]),
+            ("herdrUpdate", [.host(h), .herdrUpdate(id)]),
             ("liveActivity", [.liveActivity]),
             ("relayServices", [.relayServices]),
             ("demoMode", [.demoMode]),

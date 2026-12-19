@@ -410,6 +410,7 @@ final class SSHHostAdapter: HostAdapter {
         }
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
             let replaced = makeBridgeConnection(target, channel)
+            replaced.attachDialEvents(environment.dialEvents(target.slot))
             hostServiceConnections[hostID] = replaced
             openedAt[hostID] = .now
             return replaced
@@ -531,7 +532,7 @@ final class HTTPSHostAdapter: HostAdapter {
         if case .https = target.connection {
             (connection as? HTTPSHostConnection)?.attachDiagnostics(environment.eventContext(slot.host.uuidString, .https))
         }
-        (connection as? HTTPSHostConnection)?.attachDialEvents(environment.dialEvents(slot))
+        connection.attachDialEvents(environment.dialEvents(slot))
         (connection as? HTTPSHostConnection)?.identityPinning.configure(
             pin: target.pinToVerify,
             onRemember: { fingerprint in Task { @MainActor in record(fingerprint, slot) } })
@@ -604,11 +605,20 @@ final class DemoHostAdapter {
     /// Demo 主機的主機服務傳輸(#775);`nil`(測試、舊組合)時 Demo 只走通道。
     private let hostServiceTransport: (any HostServiceTransport)?
     private var hostServiceConnection: HTTPSHostConnection?
+    /// 撥號事件的送出端(與真主機同一條):Demo 與示範主機不是已存的主機、沒有備援,事件送進去會被 `HostsModel` 忽略,
+    /// 但所有連線一律接上,不留例外。
+    private let dialEvents: @MainActor (ConnectionSlot) -> (@Sendable (DialEvent) -> Void)?
+    /// Demo 主機自己的槽位(固定);示範主機每條連線各給一個新的。
+    private static let demoSlot = ConnectionSlot(
+        host: UUID(uuidString: "DE0DE0DE-0000-4000-8000-000000000001")!,
+        connection: ConnectionID(UUID(uuidString: "DE0DE0DE-0000-4000-8000-000000000002")!))
 
     init(
         channel: any HostChannel, files: any HostFileFetching, consent: any HostWriteConsentStore,
-        hostServiceTransport: (any HostServiceTransport)? = nil
+        hostServiceTransport: (any HostServiceTransport)? = nil,
+        dialEvents: @escaping @MainActor (ConnectionSlot) -> (@Sendable (DialEvent) -> Void)? = { _ in nil }
     ) {
+        self.dialEvents = dialEvents
         demoChannel = channel
         demoFiles = files
         self.consent = consent
@@ -628,6 +638,7 @@ final class DemoHostAdapter {
             ).markingDemo()
         }
         let connection = hostServiceConnection ?? HTTPSHostConnection(transport: hostServiceTransport, deviceToken: { "demo-device-token" })
+        if hostServiceConnection == nil { connection.attachDialEvents(dialEvents(Self.demoSlot)) }
         hostServiceConnection = connection
         return viaHostService(channel: demoChannel, connection: connection)
     }
@@ -639,7 +650,10 @@ final class DemoHostAdapter {
                 channel: channel, connection: Self.noTransport, hostName: nil, consent: consent
             ).markingDemo()
         }
-        return viaHostService(channel: channel, connection: HTTPSHostConnection(transport: hostService, deviceToken: { "demo-device-token" }))
+        let connection = HTTPSHostConnection(transport: hostService, deviceToken: { "demo-device-token" })
+        let id = UUID()
+        connection.attachDialEvents(dialEvents(ConnectionSlot(host: id, connection: ConnectionID(id))))
+        return viaHostService(channel: channel, connection: connection)
     }
 
     /// 列表、事件、聊天、Pane 終端機、取檔、上傳、git、session 狀態、slash 清單與推播外掛都經主機服務協定

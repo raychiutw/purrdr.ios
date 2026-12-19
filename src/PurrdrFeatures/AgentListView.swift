@@ -517,7 +517,7 @@ struct ConversationScreen: View {
     private var modes: some View {
         #if canImport(UIKit)
         if let terminal {
-            PaneTerminalView(model: terminal, openChat: { closeTerminal() })
+            PaneTerminalView(model: terminal, openChat: { closeTerminal() }, usageRing: usageRingData)
         } else {
             ConversationView(model: model)
         }
@@ -540,7 +540,11 @@ struct ConversationScreen: View {
     }
 
     private var usageRing: some View {
-        UsageRingButton(
+        UsageRingButton(data: usageRingData)
+    }
+
+    private var usageRingData: UsageRingData {
+        UsageRingData(
             state: usageRingState, showsPopover: panelBinding(compact: false), tap: { showsUsage = true },
             model: model, usageSection: usageSection, display: usageContext?.display.display ?? .used)
     }
@@ -565,19 +569,17 @@ struct ConversationScreen: View {
             set: { showsUsage = $0 })
     }
 
-    /// 頂列用量環的內容:context 與這台主機的方案用量取最高的一項。
+    /// 頂列用量環的內容:固定只取 Context(#1500),方案用量在用量 sheet 裡看。
     private var usageSummary: UsageSummary? {
         UsageSummary.make(
             contextUsed: model.displayProgress.contextPercent,
-            planRows: usageSection?.entries.filter { $0.state == .rows }.flatMap(\.rows) ?? [],
             display: usageContext?.display.display ?? .used)
     }
 
-    /// 頂列用量環的狀態(#644):context 或方案用量還沒讀到第一次結果前是載入中。
+    /// 頂列用量環的狀態(#644):Context 還沒讀到第一次結果前是載入中。
     private var usageRingState: UsageRingState {
         UsageRingState.make(
             summary: usageSummary, isContextLoading: model.isSessionStatusLoading,
-            isPlanLoading: usageSection?.entries.contains { $0.state == .loading } ?? false,
             showsOpenProgress: model.showsOpenProgress)
     }
 

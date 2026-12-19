@@ -33,8 +33,10 @@ struct AgentTextSelectionTests {
     }
 
     /// 開好聊天,回傳列表裡 Agent 訊息的文字元件與列表的 controller。
-    func mountedText() async throws -> (ConversationLayoutTests.Mounted, MarkdownSegmentTextView, ChatListViewController) {
-        let line = ConversationLayoutTests.textLine(1, "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`.")
+    func mountedText(
+        markdown: String = "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`."
+    ) async throws -> (ConversationLayoutTests.Mounted, MarkdownSegmentTextView, ChatListViewController) {
+        let line = ConversationLayoutTests.textLine(1, markdown)
         let mounted = try await Self.layoutTests.open(window: [line], sceneActive: true)
         try await Self.layoutTests.waitForFollow(mounted)
         var textView: MarkdownSegmentTextView?
@@ -102,6 +104,42 @@ struct AgentTextSelectionTests {
         quoteMessage.performWithSender(nil, target: nil)
         #expect(mounted.model.draft.contains("> All 7 tests pass, including the new `testQuotesCommas`."))
         #expect(mounted.model.draft.contains("> The export now writes **date, amount, note**"))
+    }
+
+    @Test("訊息文字的長按不進入文字選取,交給訊息選單(#1523);點兩下的選取不受影響")
+    func longPressIsLeftToMessageMenu() async throws {
+        let (mounted, text, _) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        #expect(text.leavesLongPressToMessageMenu)
+        let longPresses = (text.gestureRecognizers ?? []).compactMap { $0 as? UILongPressGestureRecognizer }
+        #expect(!longPresses.isEmpty, "文字元件上找不到長按手勢,測試會空轉")
+        // 一般文字上的長按:擋(交給訊息選單)。
+        let plainStart = try #require(text.position(from: text.beginningOfDocument, offset: 0))
+        let plainEnd = try #require(text.position(from: text.beginningOfDocument, offset: 3))
+        let plainRange = try #require(text.textRange(from: plainStart, to: plainEnd))
+        let plain = try #require(text.selectionRects(for: plainRange).first)
+        #expect(text.blocksLongPress(at: CGPoint(x: plain.rect.midX, y: plain.rect.midY)))
+        let taps = (text.gestureRecognizers ?? []).compactMap { $0 as? UITapGestureRecognizer }.filter { $0.numberOfTapsRequired == 2 }
+        #expect(!taps.isEmpty, "文字元件上找不到點兩下手勢,測試會空轉")
+        for tap in taps { #expect(text.gestureRecognizerShouldBegin(tap)) }
+    }
+
+    @Test("長按連結不被擋(連結預覽與選單照舊),長按一般文字才交給訊息選單(#1523)")
+    func longPressOnLinkIsNotBlocked() async throws {
+        let (mounted, text, _) = try await mountedText(markdown: "The export now writes docs at [the guide](https://example.com/guide) today.")
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let ns = text.text as NSString
+        let linkRange = ns.range(of: "the guide")
+        let plainRange = ns.range(of: "export")
+        func center(_ range: NSRange) throws -> CGPoint {
+            let start = try #require(text.position(from: text.beginningOfDocument, offset: range.location))
+            let end = try #require(text.position(from: text.beginningOfDocument, offset: range.location + range.length))
+            let textRange = try #require(text.textRange(from: start, to: end))
+            let rect = try #require(text.selectionRects(for: textRange).first).rect
+            return CGPoint(x: rect.midX, y: rect.midY)
+        }
+        #expect(!text.blocksLongPress(at: try center(linkRange)), "長按連結也被擋了")
+        #expect(text.blocksLongPress(at: try center(plainRange)), "長按一般文字沒有交給訊息選單")
     }
 
     @Test("沒有 standardEdit 那組時(系統選單項目不一樣):「拷貝為 Markdown」與「引用」接在最後,不越界")

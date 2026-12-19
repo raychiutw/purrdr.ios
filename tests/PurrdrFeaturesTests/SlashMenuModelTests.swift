@@ -30,7 +30,7 @@ struct SlashMenuModelTests {
         #expect(menu.inlineNames.isEmpty, "還沒載入時是空集合")
         menu.update(draft: "/")
         await menu.load()
-        #expect(menu.inlineNames == ["mattpocock-skills:implement", "mattpocock-skills:tdd"])
+        #expect(menu.inlineNames == ["/mattpocock-skills:implement", "/mattpocock-skills:tdd"])
     }
 
     @Test("游標前是 / 加名稱字元時才出現;接著打空白就收起")
@@ -268,7 +268,7 @@ struct SlashMenuModelTests {
         let menu = SlashMenuModel(loader: { Self.catalog })
         menu.refreshIfNeeded()
         await menu.load()
-        #expect(menu.inlineNames == ["mattpocock-skills:implement", "mattpocock-skills:tdd"])
+        #expect(menu.inlineNames == ["/mattpocock-skills:implement", "/mattpocock-skills:tdd"])
         #expect(!menu.isVisible)
     }
 
@@ -283,7 +283,7 @@ struct SlashMenuModelTests {
         await Self.waitUntil { !menu.inlineNames.isEmpty }
         #expect(await script.calls == 3)
         #expect(await sleeper.requested == [.seconds(2), .seconds(5)])
-        #expect(menu.inlineNames.contains("mattpocock-skills:tdd"))
+        #expect(menu.inlineNames.contains("/mattpocock-skills:tdd"))
         #expect(!menu.isIncomplete)
     }
 
@@ -299,7 +299,7 @@ struct SlashMenuModelTests {
         menu.refreshIfNeeded()
         await Self.waitUntil { await script.calls == 2 }
         #expect(await script.calls == 2)
-        #expect(menu.inlineNames == ["mattpocock-skills:implement", "mattpocock-skills:tdd"])
+        #expect(menu.inlineNames == ["/mattpocock-skills:implement", "/mattpocock-skills:tdd"])
     }
 
     @Test("超過 60 秒再觸發會背景重讀並換成新清單")
@@ -315,8 +315,8 @@ struct SlashMenuModelTests {
         ticks.advance(61)
         menu.refreshIfNeeded()
         #expect(!menu.isLoading, "重讀在背景,不顯示載入中")
-        await Self.waitUntil { menu.inlineNames.contains("new-kit:fresh") }
-        #expect(menu.inlineNames.contains("new-kit:fresh"))
+        await Self.waitUntil { menu.inlineNames.contains("/new-kit:fresh") }
+        #expect(menu.inlineNames.contains("/new-kit:fresh"))
     }
 
     @Test("載入中途標記過期(對話紀錄路徑才出現):這輪結束後立刻重讀,換成新結果(#472)")
@@ -338,9 +338,9 @@ struct SlashMenuModelTests {
         await gate.open()
         await menu.load()
         await Self.waitUntil { await script.calls == 2 }
-        await Self.waitUntil { menu.inlineNames.contains("session-skill") }
+        await Self.waitUntil { menu.inlineNames.contains("/session-skill") }
         #expect(await script.calls == 2)
-        #expect(menu.inlineNames.contains("session-skill"))
+        #expect(menu.inlineNames.contains("/session-skill"))
     }
 
     @Test("重試預算用完就停:輪詢一直呼叫 refreshIfNeeded 也不重開,打 / 或依據改變才再試(#472)")
@@ -392,9 +392,9 @@ struct SlashMenuModelTests {
         await Self.waitUntil { await script.calls == 2 }
         menu.markStale()
         await gate.open()
-        await Self.waitUntil { menu.inlineNames.contains("session-skill") }
+        await Self.waitUntil { menu.inlineNames.contains("/session-skill") }
         #expect(await script.calls == 3)
-        #expect(menu.inlineNames.contains("session-skill"))
+        #expect(menu.inlineNames.contains("/session-skill"))
     }
 
     @Test("聊天關掉就取消背景重讀,不再為看不到的畫面探索主機(#472)")
@@ -432,5 +432,72 @@ struct SlashMenuModelTests {
     actor Counter {
         var value = 0
         func increment() { value += 1 }
+    }
+}
+
+@Suite("slash 選單:非 / 前綴的項目")
+struct SlashMenuPrefixTests {
+    @Test("Codex 的 skill 選定時插入 $名稱,不是 /名稱")
+    func fillsWithCommandPrefix() {
+        let trigger = SlashMenuModel.Trigger(range: 0..<3, query: "ima", placement: .leading)
+        let filled = trigger.filling("imagegen", prefix: "$", in: "/im")
+        #expect(filled.draft == "$imagegen ")
+        #expect(filled.caret == 10)
+    }
+}
+
+@MainActor
+@Suite("slash 選單:$ 觸發")
+struct SlashMenuDollarTests {
+    nonisolated static let catalog = SlashCatalog(sections: [
+        SlashSection(source: .builtIn, commands: [SlashCommand(name: "review", summary: "Review")]),
+        SlashSection(source: .user, commands: [
+            SlashCommand(name: "imagegen", summary: "Generate images", prefix: "$"),
+            SlashCommand(name: "notes", summary: "Take notes", prefix: "$"),
+        ]),
+    ], isComplete: true)
+
+    @Test("$ 只列 $ 項目,/ 只列 / 項目;篩選規則相同")
+    func prefixSeparatesLists() async {
+        let menu = SlashMenuModel(loader: { Self.catalog })
+        menu.update(draft: "$")
+        await menu.load()
+        #expect(menu.isVisible)
+        #expect(menu.commands.map(\.name) == ["imagegen", "notes"])
+        menu.update(draft: "$ima")
+        #expect(menu.commands.map(\.name) == ["imagegen"])
+        menu.update(draft: "/")
+        #expect(menu.commands.map(\.name) == ["review"])
+        menu.update(draft: "先用 $")
+        #expect(menu.trigger?.placement == .inline)
+        #expect(menu.commands.map(\.name) == ["imagegen", "notes"])
+    }
+
+    @Test("沒有 $ 項目的清單:打 $ 不出選單(載入中也不出)")
+    func noDollarItemsNoMenu() async {
+        let menu = SlashMenuModel(loader: { SlashMenuModelTests.catalog })
+        menu.update(draft: "$")
+        #expect(!menu.isVisible, "載入中的 $ 不顯示骨架")
+        await menu.load()
+        #expect(!menu.isVisible)
+        menu.update(draft: "echo a$b")
+        #expect(menu.trigger == nil)
+    }
+
+    @Test("文中上色的已知名稱:$ 項目以「$名稱」記,/ 項目維持名稱")
+    func inlineNamesCarryPrefix() async {
+        let menu = SlashMenuModel(loader: { Self.catalog })
+        menu.update(draft: "$")
+        await menu.load()
+        #expect(menu.inlineNames == ["$imagegen", "$notes"])
+    }
+
+    @Test("SlashToken:只有選單裡存在的 $名稱 上色(開頭與文中),其他 $ 字詞不算")
+    func tokenColoring() {
+        let known: Set<String> = ["$imagegen"]
+        let text = "$imagegen 然後 $imagegen 與 $HOME 還有 a$imagegen"
+        let ranges = SlashToken.ranges(in: text, known: known).map { String(text[$0]) }
+        #expect(ranges == ["$imagegen", "$imagegen"])
+        #expect(SlashToken.ranges(in: "$imagegen", known: []).isEmpty)
     }
 }

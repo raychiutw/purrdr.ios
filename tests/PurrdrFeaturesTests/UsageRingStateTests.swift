@@ -6,35 +6,32 @@ import Testing
 /// 用量環的載入狀態(#644):loading → 有資料／空環;載入用系統 ProgressView,不自畫。
 @Suite("用量環載入狀態")
 struct UsageRingStateTests {
-    static let summary = UsageSummary(source: .context, percent: 40, display: .used, level: .normal)
+    static let summary = UsageSummary(percent: 40, display: .used, level: .normal)
 
-    @Test("任一來源還沒讀完:載入中(即使已有退回算法的數字);都讀完才顯示百分比")
+    @Test("Context 還沒讀完:載入中(即使已有退回算法的數字);讀完才顯示百分比;方案用量不影響環(#1500)")
     func loadingThenValue() {
-        #expect(UsageRingState.make(summary: nil, isContextLoading: true, isPlanLoading: true) == .loading)
-        #expect(UsageRingState.make(summary: nil, isContextLoading: true, isPlanLoading: false) == .loading)
-        #expect(UsageRingState.make(summary: nil, isContextLoading: false, isPlanLoading: true) == .loading)
-        #expect(UsageRingState.make(summary: Self.summary, isContextLoading: true, isPlanLoading: true) == .loading)
-        #expect(UsageRingState.make(summary: Self.summary, isContextLoading: false, isPlanLoading: false) == .value(Self.summary))
+        #expect(UsageRingState.make(summary: nil, isContextLoading: true) == .loading)
+        #expect(UsageRingState.make(summary: Self.summary, isContextLoading: true) == .loading)
+        #expect(UsageRingState.make(summary: Self.summary, isContextLoading: false) == .value(Self.summary))
     }
 
-    @Test("都讀完還是沒有資料(沒有用量、未安裝、錯誤):空環")
+    @Test("讀完還是沒有 Context(未安裝、錯誤):空環")
     func emptyWhenSettled() {
-        #expect(UsageRingState.make(summary: nil, isContextLoading: false, isPlanLoading: false) == .empty)
+        #expect(UsageRingState.make(summary: nil, isContextLoading: false) == .empty)
     }
 
-    @Test("進入聊天準備或用量讀取任一為真:同一格就是一個轉圈(.loading),沒有空軌道特例(#1252)")
+    @Test("進入聊天準備或 Context 讀取任一為真:同一格就是一個轉圈(.loading),沒有空軌道特例(#1252)")
     func anyLoadingIsSingleSpinner() {
-        for open in [true, false] { for context in [true, false] { for plan in [true, false] {
+        for open in [true, false] { for context in [true, false] {
             for summary in [nil, Self.summary] {
-                let state = UsageRingState.make(
-                    summary: summary, isContextLoading: context, isPlanLoading: plan, showsOpenProgress: open)
-                if open || context || plan {
-                    #expect(state == .loading, "open=\(open) context=\(context) plan=\(plan)")
+                let state = UsageRingState.make(summary: summary, isContextLoading: context, showsOpenProgress: open)
+                if open || context {
+                    #expect(state == .loading, "open=\(open) context=\(context)")
                 } else {
                     #expect(state == (summary.map(UsageRingState.value) ?? .empty))
                 }
             }
-        } } }
+        } }
     }
 
     @Test("頂列不再額外塞進度項目,也沒有 conversation.openProgress")

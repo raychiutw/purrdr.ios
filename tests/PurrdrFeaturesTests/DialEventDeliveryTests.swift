@@ -151,5 +151,116 @@ struct DialEventDeliveryTests {
         #expect(recorded.all.map(\.1) == [.dialFailed(.actionRequired)], "通道丟 unsupported,連線層照 DialFailure.classify 分類")
         #expect(recorded.all.first?.0 == ConnectionSlot(host: host.id, connection: host.currentConnectionID))
     }
+
+    @Test("UI 測試替身:`-demoFailover` 連不上的橋接組也要送出 dialFailed,備援才有訊號")
+    func uiTestingUnreachableBridgeReportsDialFailed() async throws {
+        let host = HostConfiguration(name: "Failover", endpoint: SSHEndpoint(host: "failover-box.invalid", username: "demo"), operatingSystem: .macOS)
+        let recorded = Recorded()
+        let access = HostServiceAccess.uiTesting(unreachableBridgeHosts: [host.id])
+        let adapter = SSHHostAdapter(environment: environment(recorded, access: access))
+        let connection = try #require(adapter.capabilities(for: host).hostServiceConnection.value)
+
+        _ = try? await connection.hostServiceInfo()
+
+        #expect(recorded.all.map(\.1) == [.dialFailed(.unreachable)])
+        #expect(recorded.all.first?.0 == ConnectionSlot(host: host.id, connection: host.currentConnectionID))
+    }
+
+    // MARK: 守門:所有連線工廠路徑都送出撥號事件
+
+    struct FactoryPath: Sendable, CustomTestStringConvertible {
+        let name: String
+        let run: @MainActor @Sendable (DialEventDeliveryTests, Recorded) async throws -> [DialEvent]
+        var testDescription: String { name }
+    }
+
+    /// 每條「建立連線」的路徑(正式與 UI 測試替身)至少要送出一個撥號事件;
+    /// 路徑新增時加一列。`attachDialEvents` 是 `HostConnection` 的必要成員,沒接線的型別編譯不過,這裡再驗各路徑真的送得出來。
+    nonisolated static let factoryPaths: [FactoryPath] = [
+        FactoryPath(name: "HTTPS(正式工廠換成記憶體傳輸)") { t, r in
+            let host = HostConfiguration(name: "Box", hostService: HostServiceAddress(host: "box.tail1234.ts.net", port: 443)!)
+            let access = HostServiceAccess.ungated(tokens: InMemoryDeviceTokenStore()) { _, _ in
+                HTTPSHostConnection(transport: InMemoryHostService(), deviceToken: { "token" })
+            }
+            return try await t.events(r, try #require(HTTPSHostAdapter(environment: t.environment(r, access: access)).connection(for: host)), host: host)
+        },
+        FactoryPath(name: "HTTPS(UI 測試替身)") { t, r in
+            let host = HostConfiguration(name: "Box", hostService: HostServiceAddress(host: "box.tail1234.ts.net", port: 443)!)
+            let access = HostServiceAccess.uiTesting(base: HTTPSHostConnection(transport: InMemoryHostService(), deviceToken: { "token" }))
+            return try await t.events(r, try #require(HTTPSHostAdapter(environment: t.environment(r, access: access)).connection(for: host)), host: host)
+        },
+        FactoryPath(name: "中繼(正式工廠換成記憶體傳輸)") { t, r in
+            let host = t.relayHost()
+            let access = HostServiceAccess.ungated(
+                tokens: InMemoryDeviceTokenStore(),
+                makeRelayConnection: { _, _ in HTTPSHostConnection(transport: InMemoryHostService(), deviceToken: { "token" }) })
+            return try await t.events(r, try #require(HTTPSHostAdapter(environment: t.environment(r, access: access)).connection(for: host)), host: host)
+        },
+        FactoryPath(name: "中繼(UI 測試假中繼)") { t, r in
+            let host = t.relayHost()
+            let access = HostServiceAccess.uiTesting(base: HTTPSHostConnection(transport: InMemoryHostService(), deviceToken: { "token" }), relayFakes: true)
+            return try await t.events(r, try #require(HTTPSHostAdapter(environment: t.environment(r, access: access)).connection(for: host)), host: host)
+        },
+        FactoryPath(name: "SSH 橋接(正式:通道失敗)") { t, r in
+            let host = t.sshHost()
+            let adapter = SSHHostAdapter(environment: t.environment(r, access: HostServiceAccess.ungated(tokens: try t.tokens(for: host))))
+            return try await t.events(r, try #require(adapter.capabilities(for: host).hostServiceConnection.value), host: host)
+        },
+        FactoryPath(name: "SSH 橋接(UI 測試替身:正常)") { t, r in
+            let host = t.sshHost()
+            let access = HostServiceAccess.uiTesting(base: HTTPSHostConnection(transport: InMemoryHostService(), deviceToken: { "token" }))
+            let adapter = SSHHostAdapter(environment: t.environment(r, access: access))
+            return try await t.events(r, try #require(adapter.capabilities(for: host).hostServiceConnection.value), host: host)
+        },
+        FactoryPath(name: "SSH 橋接(UI 測試替身:連不上)") { t, r in
+            let host = t.sshHost()
+            let access = HostServiceAccess.uiTesting(unreachableBridgeHosts: [host.id])
+            let adapter = SSHHostAdapter(environment: t.environment(r, access: access))
+            return try await t.events(r, try #require(adapter.capabilities(for: host).hostServiceConnection.value), host: host)
+        },
+        FactoryPath(name: "Demo 主機") { t, r in
+            let demo = DemoHostAdapter(
+                channel: InertHostChannel(), files: UnsupportedHostFileFetcher(), consent: InMemoryHostWriteConsentStore(),
+                hostServiceTransport: InMemoryHostService(), dialEvents: { slot in { r.add(slot, $0) } })
+            return try await t.events(r, try #require(demo.demoHostCapabilities().hostServiceConnection.value), host: t.sshHost())
+        },
+        FactoryPath(name: "示範主機(Studio Mac、Build Box)") { t, r in
+            let demo = DemoHostAdapter(
+                channel: InertHostChannel(), files: UnsupportedHostFileFetcher(), consent: InMemoryHostWriteConsentStore(),
+                dialEvents: { slot in { r.add(slot, $0) } })
+            let capabilities = demo.companionCapabilities(channel: InertHostChannel(), hostService: InMemoryHostService())
+            return try await t.events(r, try #require(capabilities.hostServiceConnection.value), host: t.sshHost())
+        },
+    ]
+
+    func relayHost() -> HostConfiguration {
+        let address = RelayAddress(
+            keyHash: String(repeating: "1a", count: 32), hostPublicKey: String(repeating: "ab", count: 32), relayURL: "https://r.workers.dev")!
+        return HostConfiguration(name: "Relay", connection: .relay(address))
+    }
+
+    func sshHost() -> HostConfiguration {
+        HostConfiguration(name: "Studio", endpoint: SSHEndpoint(host: "studio-mac", username: "demo"), operatingSystem: .macOS)
+    }
+
+    func tokens(for host: HostConfiguration) throws -> InMemoryDeviceTokenStore {
+        let tokens = InMemoryDeviceTokenStore()
+        try tokens.setDeviceToken("token", for: host.id, connection: host.currentConnectionID)
+        return tokens
+    }
+
+    /// 用連線做一次需要撥號的呼叫(結果不重要),回傳送出的事件。
+    func events(_ recorded: Recorded, _ connection: any HostConnection, host: HostConfiguration) async throws -> [DialEvent] {
+        _ = try? await connection.hostServiceVersion()
+        _ = try? await connection.readSnapshot()   // 替身有的自己回版本、不撥號;要讓請求落到底層連線才算撥號
+        return recorded.all.map(\.1)
+    }
+
+    @Test("每條連線工廠路徑都會送出撥號事件,備援才有訊號", arguments: factoryPaths)
+    func everyFactoryPathEmitsDialEvents(path: FactoryPath) async throws {
+        let recorded = Recorded()
+        let events = try await path.run(self, recorded)
+        #expect(!events.isEmpty, "\(path.name) 建立的連線沒有送出任何撥號事件")
+    }
 }
 #endif

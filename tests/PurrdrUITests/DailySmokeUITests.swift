@@ -211,6 +211,16 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("composer.attachment.0").waitUntilGone(timeout: 5), "移除後附件卡還在")
             app.dismissKeyboard()
         }
+        step("長按 Agent 回覆 → 複製(#1523;放在貼上大照片之後,複製會覆蓋剪貼簿)") {
+            let reply = app.descendants(matching: .any).matching(identifier: "conversation.agent")
+                .matching(NSPredicate(format: "label CONTAINS 'This is the demo host'")).firstMatch
+            reply.press(forDuration: 1.0)
+            let copy = app.buttons["Copy"].firstMatch
+            XCTAssertTrue(copy.waitUntilExists(timeout: 5), "長按 Agent 回覆沒有出現訊息選單的「Copy」")
+            XCTAssertTrue(app.buttons["Share"].firstMatch.exists, "訊息選單沒有「Share」")
+            copy.tap()
+            XCTAssertTrue(copy.waitForNonExistence(timeout: 3), "選單沒有收起")
+        }
         step("用量環與「⋯」→ 權限模式") {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "沒有聊天頂列")
             app.buttons["conversation.usage"].firstMatch.tap()

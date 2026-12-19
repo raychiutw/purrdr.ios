@@ -159,4 +159,80 @@ struct HostConnectionFlowTests {
         let reconfigured = HostConnectionDraft(name: draft.name, connection: .ssh(ssh))
         #expect(!flow.canSave(reconfigured))
     }
+
+    // MARK: - herdr 太舊時的更新(#1492):連線測試 → 需要時更新 → 重測,結果是明確的值
+
+    static func oldHerdrHost(_ herdr: HerdrInstallation) async -> FakeHost {
+        let old = FakeHost()
+        await old.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
+        await old.expect(HerdrCommand.version(herdr), reply: FakeReply(stdout: Data("herdr 0.9.3\n".utf8)))
+        return old
+    }
+
+    @Test("herdr 太舊:更新後重測通過,結果是 updated")
+    func ensureUpdatesOutdatedHerdr() async {
+        let herdr = HerdrInstallation()
+        let updater = FakeHost()
+        await updater.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
+        await updater.expect(HerdrCommand.update(herdr), reply: FakeReply(stdout: Data("installed 0.9.5\n".utf8)))
+        let factory = ChannelFactory(await Self.oldHerdrHost(herdr), updater, await HostEditorModelTests.healthyHost())
+        let flow = Self.flow(factory: factory)
+
+        let result = await flow.ensureHerdrUpToDate(Self.sshDraft(pin: Self.fingerprint))
+
+        #expect(result == .updated)
+        #expect(await updater.executions.map(\.command) == [HerdrCommand.operatingSystem, HerdrCommand.update(herdr)])
+    }
+
+    @Test("herdr 已夠新:不更新,結果是 notNeeded")
+    func ensureLeavesCurrentHerdrAlone() async {
+        let factory = ChannelFactory(await HostEditorModelTests.healthyHost())
+        let flow = Self.flow(factory: factory)
+
+        let result = await flow.ensureHerdrUpToDate(Self.sshDraft(pin: Self.fingerprint))
+
+        #expect(result == .notNeeded)
+        #expect(factory.endpoints.count == 1)
+    }
+
+    @Test("Windows 沒有 live handoff:更新後不重測,結果是 restartRequired")
+    func ensureAsksWindowsToRestart() async {
+        let old = FakeHost()
+        await old.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("MINGW64_NT-10.0-19045\n".utf8)))
+        await old.expect(PowerShell.encodedCommand(HostEditorModelTests.windowsHerdrScript("'--version'")), reply: FakeReply(stdout: Data("herdr 0.9.3\n".utf8)))
+        let updater = FakeHost()
+        await updater.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("MINGW64_NT-10.0-19045\n".utf8)))
+        await updater.expect(PowerShell.encodedCommand(HostEditorModelTests.windowsHerdrScript("'update'")), reply: FakeReply(stdout: Data("installed 0.9.5\n".utf8)))
+        let factory = ChannelFactory(old, updater)
+        let flow = Self.flow(factory: factory)
+
+        let result = await flow.ensureHerdrUpToDate(Self.sshDraft(pin: Self.fingerprint))
+
+        #expect(result == .restartRequired)
+        #expect(factory.endpoints.count == 2, "重啟伺服器之前就重新測試了")
+    }
+
+    @Test("更新指令失敗:結果是 failed,帶可顯示的錯誤")
+    func ensureReportsUpdateFailure() async {
+        let herdr = HerdrInstallation()
+        let updater = FakeHost()
+        await updater.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
+        await updater.expect(HerdrCommand.update(herdr), reply: FakeReply(stderr: Data("no space left\n".utf8), exitCode: 1))
+        let factory = ChannelFactory(await Self.oldHerdrHost(herdr), updater)
+        let flow = Self.flow(factory: factory)
+
+        let result = await flow.ensureHerdrUpToDate(Self.sshDraft(pin: Self.fingerprint))
+
+        guard case .failed(let error) = result else { Issue.record("預期 failed,實際 \(result)"); return }
+        #expect(!error.text.isEmpty)
+    }
+
+    @Test("連線測試本身失敗:結果是 failed,不更新")
+    func ensureReportsTestFailure() async {
+        let flow = Self.flow(factory: ChannelFactory(FakeHost()))
+
+        let result = await flow.ensureHerdrUpToDate(Self.sshDraft(pin: Self.fingerprint))
+
+        guard case .failed = result else { Issue.record("預期 failed,實際 \(result)"); return }
+    }
 }

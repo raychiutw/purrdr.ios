@@ -505,8 +505,17 @@ public final class HostEditorModel {
     /// 使用者確認後在主機上更新 herdr(macOS／Linux 是 `herdr update --handoff`),再重新測試。
     /// Windows 的伺服器不會交接到新版：先請使用者在主機上重啟伺服器，不馬上重測(重測只會再看到舊版)。
     public func updateHerdr() async {
-        guard let draft, await flow.updateHerdr(draft) else { return }
-        await test()
+        guard let draft else { return }
+        _ = await flow.updateOutdatedHerdr(draft)
+    }
+
+    /// 連線測試、herdr 太舊就更新、重測(主機頁的更新 herdr 頁用)。
+    package func ensureHerdrUpToDate() async -> HostConnectionFlow.HerdrUpdateResult {
+        guard let draft else {
+            return .failed(DisplayedError(
+                String(localized: "Couldn’t update herdr. Try again."), category: "HerdrUpdate", code: "noDraft"))
+        }
+        return await flow.ensureHerdrUpToDate(draft)
     }
 
     /// 儲存。測試沒通過或之後改過欄位就不存;寫入失敗時留在編輯器並說明原因。

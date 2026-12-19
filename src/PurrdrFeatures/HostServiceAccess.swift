@@ -316,7 +316,10 @@ extension HostServiceAccess {
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
             makeBridgeConnection: { target, _ in
                 // `-demoFailover`:第一組(SSH 橋接)一律連不上,演出自動備援。
-                if unreachableBridgeHosts.contains(target.slot.host) { return FailingHostConnection(error: HostServiceError.unreachable) }
+                // 要經真的撥號層失敗,連線層才會送出 `dialFailed`(備援的訊號來源);直接丟錯的替身不撥號,備援永遠收不到訊號。
+                if unreachableBridgeHosts.contains(target.slot.host) {
+                    return HTTPSHostConnection(transport: UITestingUnreachableTransport(), deviceToken: { UITestingHostServiceConnection.token })
+                }
                 var connection = UITestingHostServiceConnection(
                     base: base, deviceToken: { UITestingHostServiceConnection.token },
                     directory: directory,
@@ -727,4 +730,9 @@ extension UITestingHostServiceConnection: ClaudeHooksManaging {
         hostService.hookActive.withLock { $0 = false }
         return ClaudeHooksState(isActive: false, claudeFound: true)
     }
+}
+
+/// UI 測試:撥號一律連不上(`-demoFailover` 的第一組)。
+private struct UITestingUnreachableTransport: HostServiceTransport {
+    func open(bearerToken: String) async throws -> any WebSocketSession { throw HostServiceError.unreachable }
 }

@@ -77,6 +77,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case panePresence
     /// `slash.list` 帶 `pane_id` 多回專案層與 session 層的指令(raychiutw/purrdr.host#176;以 `welcome.features` 的 `slash_list_context` 判斷)。
     case slashListContext
+    /// `slash.list` 帶 `per_agent` 依 Agent 分開列(Codex、Antigravity 的 skill;raychiutw/purrdr.host#385;以 `welcome.features` 的 `slash_list_agents` 判斷)。
+    case slashListAgents
     /// 還原舊版 app 加進 authorized_keys 的公鑰 `authorized_key.restore`(raychiutw/purrdr.host#177;以 `welcome.features` 的 `authorized_key_restore` 判斷)。
     case authorizedKeyRestore
     /// 裝置撤銷自己的權杖 `device.revoke_self`(raychiutw/purrdr.host#182;以 `welcome.features` 的 `device_revoke_self` 判斷)。
@@ -156,6 +158,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .denyReason: "deny_reason"
         case .agentActivation: "agent_activation"
         case .slashListContext: "slash_list_context"
+        case .slashListAgents: "slash_list_agents"
         case .deviceApproval: DeviceApprovalFeature.name
         case .paneScreenAgentsStatus: "pane_screen_agents_status"
         default: nil
