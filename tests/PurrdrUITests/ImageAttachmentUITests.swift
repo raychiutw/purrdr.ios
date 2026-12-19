@@ -79,6 +79,47 @@ final class ImageAttachmentUITests: XCTestCase {
         XCTAssertTrue(viewer.waitUntilGone(timeout: 5), "按 Done 沒有關閉圖片檢視器")
     }
 
+    /// 系統的 `PasteButton` 被遮住、半透明或對比不足時系統不會顯示它(#1503):深色與淺色、預設與最大字級,
+    /// 剪貼簿有圖片時面板都要有「貼上」,而且都要存在。
+    @MainActor
+    func testPasteButtonStaysVisibleInEveryAppearance() {
+        Self.putImageOnPasteboard()
+        let cases: [(name: String, arguments: [String], size: String?)] = [
+            ("淺色", ["-AppleInterfaceStyle", "Light"], nil),
+            ("深色", ["-AppleInterfaceStyle", "Dark"], nil),
+            ("深色 XXXL", ["-AppleInterfaceStyle", "Dark"], "UICTContentSizeCategoryXXXL"),
+            ("淺色 AX5", ["-AppleInterfaceStyle", "Light"], "UICTContentSizeCategoryAccessibilityXXXL"),
+        ]
+        for item in cases {
+            let app = XCUIApplication.launchUITestingConversation(
+                paneID: "w1:p1", flags: [.uiTestingRecentPhotos], arguments: item.arguments, contentSize: item.size)
+            app.element("composer.attach").tap()
+            let paste = app.element("attach.paste")
+            XCTAssertTrue(paste.waitUntilExists(timeout: 5), "\(item.name):附加面板沒有「貼上」")
+            XCTAssertTrue(paste.isHittable, "\(item.name):「貼上」存在但點不到(系統把它藏起來了)")
+            let (low, high) = Self.luminanceRange(of: paste.screenshot().image)
+            XCTAssertGreaterThan(high - low, 0.25, "\(item.name):「貼上」畫面是一片空白(系統沒畫出按鈕),明暗差 \(high - low)")
+            app.terminate()
+        }
+    }
+
+    /// 圖片中最暗與最亮像素的亮度(0…1),用來判斷按鈕真的畫出圖示,而不是一片空白。
+    private static func luminanceRange(of image: UIImage) -> (Double, Double) {
+        guard let cg = image.cgImage else { return (0, 0) }
+        let width = cg.width, height = cg.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var low = 1.0, high = 0.0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let value = (0.2126 * Double(pixels[index]) + 0.7152 * Double(pixels[index + 1]) + 0.0722 * Double(pixels[index + 2])) / 255
+            low = min(low, value)
+            high = max(high, value)
+        }
+        return (low, high)
+    }
+
     /// 「＋」念「附加」、至少 44pt;點了升起面板:最近的照片(替身)、所有照片、檔案、貼上(#352)。
     @MainActor
     func testAttachPanelShowsRecentPhotosAndActions() {
