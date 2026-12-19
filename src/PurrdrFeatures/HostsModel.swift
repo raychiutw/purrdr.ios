@@ -2142,10 +2142,9 @@ extension PushService {
 @MainActor
 public struct HostSettings: Equatable {
     public let youShouldKnow: YouShouldKnowModel?
-    public let codexLauncher: CodexLauncherModel?
 
     public nonisolated static func == (lhs: HostSettings, rhs: HostSettings) -> Bool {
-        lhs.youShouldKnow === rhs.youShouldKnow && lhs.codexLauncher === rhs.codexLauncher
+        lhs.youShouldKnow === rhs.youShouldKnow
     }
 }
 

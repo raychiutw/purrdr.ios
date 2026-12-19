@@ -92,10 +92,8 @@ package final class HostMember {
     let traits: HostAdapterTraits
     /// 這台主機的狀態(配對、版本、唯讀;#669):由主機清單建立、存檔重建成員時沿用同一份。
     let state: HostState
-    /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供);Codex 啟動器走主機服務,不看這個。
+    /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供)。
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
-    /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
-    var codexLauncher: CodexLauncherModel?
     /// 這台主機的登入 Shell 記憶(purrdr.host#208):離開畫面後 shell 還在主機上,下次進來接回同一個;成員重建時一起丟掉。
     let loginShellSlot = LoginShellSlot()
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
@@ -160,20 +158,25 @@ package final class HostMember {
             host: capabilities.youShouldKnow.value ?? UnavailableYouShouldKnow(), hostID: hostID, consent: capabilities.consent)
     }
 
-    /// 最近一次連線建立後的主題參考檔清除(#1347)。
+    /// 最近一次連線建立後的清除(主題參考檔 #1347、Codex 啟動器 #1484)。
     private(set) var themeReferenceCleanup: Task<Void, Never>?
 
     /// 每次連線建立後呼叫:背景清除舊版 app 留下的主題參考檔;唯讀以這次連線讀到的為準並記下。
     func connectionEstablished() {
-        guard let cleaner = capabilities.themeReferenceCleaner.value else { return }
+        let themeCleaner = capabilities.themeReferenceCleaner.value
+        let launcherCleaner = capabilities.codexLauncherCleaner.value
+        guard themeCleaner != nil || launcherCleaner != nil else { return }
         let herdrClient = self.client
         let hostState = self.state
+        let isReadOnly: @MainActor () async throws -> Bool = {
+            let isReadOnly = try await herdrClient.isReadOnlyDevice()
+            hostState.readOnly.replace(isReadOnly: isReadOnly)
+            return isReadOnly
+        }
         themeReferenceCleanup = Task {
-            await HostThemeReferenceCleanup.run(host: cleaner, isReadOnly: {
-                let isReadOnly = try await herdrClient.isReadOnlyDevice()
-                hostState.readOnly.replace(isReadOnly: isReadOnly)
-                return isReadOnly
-            })
+            if let themeCleaner { await HostThemeReferenceCleanup.run(host: themeCleaner, isReadOnly: isReadOnly) }
+            // Codex 啟動器已從 app 移除(#1484):同一次連線再清掉舊版留在主機上的啟動器,與上面一樣靜默、下次連線再試。
+            if let launcherCleaner { await HostCodexLauncherCleanup.run(host: launcherCleaner, isReadOnly: isReadOnly) }
         }
     }
 }

@@ -121,12 +121,5 @@ struct HostMemberScreensTests {
         #expect(saved.settings() != nil)
     }
 
-    @Test("主機設定:Codex 啟動器每台主機只建一次(畫面每次重繪都會呼叫)")
-    func settingsReusesCodexLauncher() throws {
-        let member = Self.member()
-        let first = try #require(member.settings())
-        let second = try #require(member.settings())
-        #expect(first == second)
-    }
 }
 #endif

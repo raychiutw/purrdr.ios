@@ -323,24 +323,22 @@ extension XCUIApplication {
         XCTAssertTrue(scrollIntoView(codex, search: .both, limit: 12, timeout: 10), "主機頁沒有 Agent 區", file: file, line: line)
     }
 
-    /// 在主機頁找到某種 Agent 的設定(`canonicalName`,例如 `codex`;#1417:開著就直接顯示,沒有展開列)。
-    /// `expandAdvanced` 為真時把「進階」也展開(那一種 Agent 有進階才會點)。
+    /// 在主機頁找到某種 Agent 的設定(`canonicalName`,例如 `codex`;#1417、#1484:開著就直接列出,沒有展開列、組別小標題與「進階」)。
+    /// 以那一種 Agent 的第一個設定項目當標記。
     @MainActor
-    func expandHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
-        // 設定內一定有「用量讀取」組(Claude、Codex、Antigravity 都有)。
-        let content = element("hosts.agents.\(canonicalName).group.usage")
+    func expandHostAgent(_ canonicalName: String, file: StaticString = #filePath, line: UInt = #line) {
+        let markers = [
+            "codex": "hostStatus.codexTitle.state", "claude": "hostStatus.claudeHook.toggle", "agy": "hostStatus.antigravityHook.toggle",
+        ]
+        let content = element(markers[canonicalName] ?? "hosts.agents.\(canonicalName).usage.toggle")
         XCTAssertTrue(scrollIntoView(content, search: .both, limit: 10, timeout: 10), "沒有顯示 \(canonicalName) 的設定(開關沒開?)", file: file, line: line)
-        if expandAdvanced {
-            let advanced = element("hosts.agents.\(canonicalName).advanced")
-            if scrollIntoView(advanced, search: .down, limit: 8, timeout: 3) { advanced.tap() }
-        }
     }
 
-    /// 主機詳細頁 → 「Agent」列 → 就地展開某種 Agent。
+    /// 主機詳細頁 → 「Agent」列 → 某種 Agent 的設定。
     @MainActor
-    func openHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
+    func openHostAgent(_ canonicalName: String, file: StaticString = #filePath, line: UInt = #line) {
         openHostAgentsList(file: file, line: line)
-        expandHostAgent(canonicalName, expandAdvanced: expandAdvanced, file: file, line: line)
+        expandHostAgent(canonicalName, file: file, line: line)
     }
 
     /// 返回上一頁(導覽列左上的返回鈕)。
