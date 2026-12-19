@@ -14,6 +14,8 @@ public enum ChatListMenuItem: Sendable, Equatable, Hashable {
     /// 訊息選單(#1523):複製與分享都用訊息的純文字。
     case copyMessage
     case shareMessage
+    /// 選取長按位置的那個字(#1524);按在程式碼、表格等非文字區塊時選取整個區塊的文字。
+    case selectMessage
 }
 
 /// 哪一種列、帶哪些事實,決定選單有哪些項目。
@@ -25,14 +27,15 @@ public enum ChatListMenuKind: Sendable, Equatable {
     /// 離線佇列裡的訊息:還能取消(沒送出的問題訊息有自己的按鈕)才有選單。
     case queuedPrompt(canCancel: Bool)
     /// Agent 回覆(#1523)。`hasText`:純文字不是空的(只有圖片的訊息沒有複製與分享)。
-    case message(hasText: Bool)
+    case message(hasText: Bool, canSelectText: Bool = true)
 }
 
 /// 依列種類排出選單項目;空陣列表示這一列沒有選單(留給文字選取)。
 public enum ChatListMenuPlan {
     /// Agent 回覆的項目:由純文字判斷有沒有東西可複製(只有圖片的訊息沒有)。
-    public static func messageItems(plainText: String) -> [ChatListMenuItem] {
-        items(for: .message(hasText: !plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+    /// `canSelectText`:這個畫面能不能依長按位置程式選取(對話列表可以;SwiftUI contextMenu 不行,就沒有「選擇」)。
+    public static func messageItems(plainText: String, canSelectText: Bool = true) -> [ChatListMenuItem] {
+        items(for: .message(hasText: !plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, canSelectText: canSelectText))
     }
 
     public static func items(for kind: ChatListMenuKind) -> [ChatListMenuItem] {
@@ -52,8 +55,9 @@ public enum ChatListMenuPlan {
             return hasCopyableOutput ? [.copyOutput, .copyCommand] : [.copyCommand]
         case .queuedPrompt(let canCancel):
             return canCancel ? [.cancelSending] : []
-        case .message(let hasText):
-            return hasText ? [.copyMessage, .shareMessage] : []
+        case .message(let hasText, let canSelectText):
+            guard hasText else { return [] }
+            return canSelectText ? [.copyMessage, .selectMessage, .shareMessage] : [.copyMessage, .shareMessage]
         }
     }
 }

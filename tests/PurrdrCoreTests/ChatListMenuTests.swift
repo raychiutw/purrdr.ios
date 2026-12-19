@@ -38,7 +38,13 @@ struct ChatListMenuTests {
 
     @Test("Agent 回覆:有文字才有複製與分享,順序固定(#1523)")
     func messageItems() {
-        #expect(ChatListMenuPlan.messageItems(plainText: "hello") == [.copyMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello") == [.copyMessage, .selectMessage, .shareMessage])
+    }
+
+    @Test("不能程式選取文字的畫面(SwiftUI contextMenu):沒有「選擇」,其餘不變(#1524)")
+    func messageItemsWithoutSelect() {
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canSelectText: false) == [.copyMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "", canSelectText: false).isEmpty)
     }
 
     @Test("只有圖片的訊息:純文字是空的,沒有複製也沒有分享")

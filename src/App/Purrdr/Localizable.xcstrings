@@ -15515,6 +15515,24 @@
         }
       }
     },
+    "Select Message" : {
+      "extractionState" : "manual",
+      "comment" : "訊息選單的「選擇」(與一般的「Select」〔選取〕分開)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇"
+          }
+        }
+      }
+    },
     "Select Text" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -161,6 +161,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var pendingContent: ChatListContent?
     private var isKeyboardAnimating = false
     private var menuTracker = ChatListMenuTracker()
+    /// 「選擇」非文字區塊時蓋上去的選取文字(#1524);失去焦點自己移除。
+    private weak var blockSelection: BlockSelectionOverlay?
     private var isMenuOpen: Bool { menuTracker.isOpen }
 
     /// 定位(#1281):意圖與目標的唯一來源;layout 的位移補償讀同一份。
@@ -976,7 +978,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
                     title: entry.item.presentation.title, image: UIImage(systemName: entry.item.presentation.symbolName),
                     attributes: entry.item.presentation.isDestructive ? .destructive : []
                 ) { _ in
-                    if let shareURL = entry.shareURL {
+                    if entry.selectsText {
+                        self?.selectMessageText(at: point)
+                    } else if let shareURL = entry.shareURL {
                         self?.presentShare(shareURL, from: indexPath)
                     } else if let shareText = entry.shareText {
                         self?.presentShare(shareText, from: indexPath)
@@ -1002,6 +1006,39 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         animator.addCompletion { [weak self] in
             Task { @MainActor in self?.menuChanged(isOpen: false) }
         }
+    }
+
+    /// 訊息選單的「選擇」(#1524):長按位置在文字上就選那個字;在程式碼、表格等區塊上選整個區塊的文字。
+    func selectMessageText(at point: CGPoint) {
+        guard let indexPath = collectionView.indexPathForItem(at: point), let cell = collectionView.cellForItem(at: indexPath) else { return }
+        if let hit = collectionView.hitTest(point, with: nil) {
+            var view: UIView? = hit
+            while let current = view {
+                if let text = current as? MarkdownSegmentTextView {
+                    text.selectWord(at: text.convert(point, from: collectionView))
+                    return
+                }
+                view = current.superview
+            }
+        }
+        let anchors = Self.descendants(of: cell, ofType: BlockTextAnchorView.self)
+        if let anchor = anchors.first(where: { $0.convert($0.bounds, to: collectionView).contains(point) }) {
+            let frame = anchor.convert(anchor.bounds, to: collectionView)
+            blockSelection?.removeFromSuperview()
+            blockSelection = BlockSelectionOverlay.show(text: anchor.blockText, monospaced: anchor.usesMonospace, over: frame, in: collectionView)
+        } else if let text = Self.descendants(of: cell, ofType: MarkdownSegmentTextView.self).first {
+            // 按在訊息的空白處:選最近的文字。
+            text.selectWord(at: text.convert(point, from: collectionView))
+        }
+    }
+
+    private static func descendants<T: UIView>(of view: UIView, ofType: T.Type) -> [T] {
+        var found: [T] = []
+        for subview in view.subviews {
+            if let match = subview as? T { found.append(match) }
+            found += descendants(of: subview, ofType: T.self)
+        }
+        return found
     }
 
     private func menuChanged(isOpen: Bool) {

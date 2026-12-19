@@ -174,6 +174,24 @@ final class MarkdownSegmentTextView: UITextView {
         return !isLink(at: point)
     }
 
+    /// 選取這個點上的字(訊息選單的「選擇」,#1524;效果等同點兩下):選到詞,沒有詞(標點、空白)就選最近的一個字。
+    func selectWord(at point: CGPoint) {
+        guard attributedText.length > 0, let position = closestPosition(to: point) else { return }
+        var range = tokenizer.rangeEnclosingPosition(position, with: .word, inDirection: UITextDirection.storage(.forward))
+            ?? tokenizer.rangeEnclosingPosition(position, with: .word, inDirection: UITextDirection.storage(.backward))
+        if range == nil {
+            if let end = self.position(from: position, offset: 1) {
+                range = textRange(from: position, to: end)
+            } else if let start = self.position(from: position, offset: -1) {
+                range = textRange(from: start, to: position)
+            }
+        }
+        guard let range else { return }
+        _ = becomeFirstResponder()
+        selectedTextRange = range
+        presentSelectionMenu()
+    }
+
     private func isLink(at point: CGPoint) -> Bool {
         guard attributedText.length > 0 else { return false }
         let adjusted = CGPoint(x: point.x - textContainerInset.left, y: point.y - textContainerInset.top)

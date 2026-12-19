@@ -202,6 +202,7 @@ public struct ConversationView: View {
             return ChatListMenuPlan.messageItems(plainText: plain).map { menuItem in
                 switch menuItem {
                 case .shareMessage: ChatListMenuEntry(item: menuItem, shareText: plain)
+                case .selectMessage: ChatListMenuEntry(item: menuItem, selectsText: true)
                 default: ChatListMenuEntry(item: menuItem) { Clipboard.copy(plain) }
                 }
             }

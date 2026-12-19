@@ -142,6 +142,50 @@ struct AgentTextSelectionTests {
         #expect(text.blocksLongPress(at: try center(plainRange)), "長按一般文字沒有交給訊息選單")
     }
 
+    @Test("訊息選單的「選擇」:選取長按位置的那個字,文字元件成為 first responder(#1524)")
+    func selectChoosesTheWordUnderThePress() async throws {
+        let (mounted, text, controller) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let word = (text.text as NSString).range(of: "export")
+        let start = try #require(text.position(from: text.beginningOfDocument, offset: word.location))
+        let end = try #require(text.position(from: text.beginningOfDocument, offset: word.location + word.length))
+        let wordRange = try #require(text.textRange(from: start, to: end))
+        let rect = try #require(text.selectionRects(for: wordRange).first).rect
+        let point = text.convert(CGPoint(x: rect.midX, y: rect.midY), to: scroll)
+        controller.selectMessageText(at: point)
+        #expect(text.isFirstResponder)
+        #expect((text.text as NSString).substring(with: text.selectedRange) == "export")
+    }
+
+    @Test("「選擇」按在程式碼區塊上:選取整個區塊的文字(#1524)")
+    func selectOnCodeBlockSelectsWholeBlock() async throws {
+        let (mounted, _, controller) = try await mountedText(markdown: "The export now writes this:\n\n```sh\nswift test\nswift build\n```")
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        var anchor: BlockTextAnchorView?
+        for _ in 0..<300 {
+            mounted.window.layoutIfNeeded()
+            anchor = Self.findAnchors(mounted.window).first
+            if anchor != nil { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let block = try #require(anchor, "列表裡找不到程式碼區塊的登記點")
+        #expect(block.blockText == "swift test\nswift build")
+        let frame = block.convert(block.bounds, to: scroll)
+        controller.selectMessageText(at: CGPoint(x: frame.midX, y: frame.midY))
+        let overlay = try #require(scroll.subviews.compactMap { $0 as? BlockSelectionOverlay }.first, "沒有出現區塊選取")
+        #expect(overlay.isFirstResponder)
+        #expect((overlay.text as NSString).substring(with: overlay.selectedRange) == "swift test\nswift build")
+    }
+
+    static func findAnchors(_ view: UIView) -> [BlockTextAnchorView] {
+        var found: [BlockTextAnchorView] = []
+        if let anchor = view as? BlockTextAnchorView { found.append(anchor) }
+        for subview in view.subviews { found += findAnchors(subview) }
+        return found
+    }
+
     @Test("沒有 standardEdit 那組時(系統選單項目不一樣):「拷貝為 Markdown」與「引用」接在最後,不越界")
     func editMenuWithoutStandardEditGroupDoesNotCrash() async throws {
         let (mounted, text, _) = try await mountedText()
