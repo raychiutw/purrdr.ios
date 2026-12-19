@@ -26,10 +26,13 @@ struct HostEditorView: View {
     let isSheet: Bool
     let addition: ConnectionAddition?
     let onCancelAddition: (() -> Void)?
+    /// 表單最下方多放的一段(連線編輯頁的「刪除連線」,#1493)。
+    let bottomSection: AnyView?
 
     init(
         model: HostEditorModel, showsIdentity: Bool = true, isSheet: Bool = false,
         addition: ConnectionAddition? = nil, onCancelAddition: (() -> Void)? = nil,
+        bottomSection: AnyView? = nil,
         onSaved: @escaping (HostConfiguration) -> Void, onIconSaved: @escaping () -> Void
     ) {
         _model = State(initialValue: model)
@@ -37,6 +40,7 @@ struct HostEditorView: View {
         self.isSheet = isSheet
         self.addition = addition
         self.onCancelAddition = onCancelAddition
+        self.bottomSection = bottomSection
         // 有自訂 herdr 設定的主機一打開就看得到。
         _showsAdvanced = State(initialValue: model.detailsExpandedInitially)
         self.onSaved = onSaved
@@ -110,6 +114,8 @@ struct HostEditorView: View {
                     .accessibilityIdentifier("connectionAddition.cancel")
                 }
             }
+
+            if let bottomSection { bottomSection }
         }
         .appGroupedList()
         // 捲動表單就收起鍵盤(#312):`.interactively` 只在手指拖進鍵盤時才收，往下捲看下面的按鈕時鍵盤仍擋著。

@@ -212,6 +212,19 @@ struct ConnectionMethodsModelTests {
         #expect(store.hosts[0].connections.count == 1)
     }
 
+    @Test("編輯頁的刪除連線:有兩組以上才可刪,刪到只剩一組就不再顯示")
+    func canRemoveOnlyWhenMoreThanOneLeft() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+
+        #expect(model.canRemoveConnection(ids[1], of: host.id))
+        #expect(!model.canRemoveConnection(ConnectionID(UUID()), of: host.id))
+        try model.removeConnection(ids[1], of: host.id)
+        try model.removeConnection(ids[2], of: host.id)
+        #expect(!model.canRemoveConnection(ids[0], of: host.id))
+    }
+
     @Test("刪掉目前使用那組:改用第一組;剩 1 組時自動備援關閉")
     func removingCurrentFallsBackAndTurnsFailoverOff() throws {
         let host = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(.https(Self.address))
