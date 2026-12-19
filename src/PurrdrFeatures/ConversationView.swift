@@ -196,6 +196,7 @@ public struct ConversationView: View {
                 switch menuItem {
                 case .reply: ChatListMenuEntry(item: menuItem) { model.quote(text.markdown) }
                 case .shareMessage: ChatListMenuEntry(item: menuItem, shareText: plain)
+                case .selectMessage: ChatListMenuEntry(item: menuItem, selectsText: true)
                 default: ChatListMenuEntry(item: menuItem) { Clipboard.copy(plain) }
                 }
             }

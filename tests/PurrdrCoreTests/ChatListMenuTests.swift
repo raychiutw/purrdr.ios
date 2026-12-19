@@ -38,12 +38,15 @@ struct ChatListMenuTests {
 
     @Test("Agent 回覆:能送出時第一項是回覆,其後複製、分享,順序固定(#1523、#1525)")
     func messageItems() {
-        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: true) == [.reply, .copyMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: true) == [.reply, .copyMessage, .selectMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: true, canSelectText: false) == [.reply, .copyMessage, .shareMessage])
     }
 
-    @Test("唯讀或不能送出:沒有回覆,複製與分享照舊(#1525)")
+    @Test("唯讀或不能送出:沒有回覆,複製、選擇、分享照舊(#1525、#1524)")
     func noReplyWhenCannotSend() {
-        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: false) == [.copyMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: false) == [.copyMessage, .selectMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: false, canSelectText: false) == [.copyMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "", canReply: true, canSelectText: false).isEmpty)
     }
 
     @Test("只有圖片的訊息:純文字是空的,沒有複製也沒有分享")

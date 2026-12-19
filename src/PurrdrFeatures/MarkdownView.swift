@@ -90,7 +90,7 @@ struct MessageMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         // 其他畫面(Subagent 等)沒有輸入框:沒注入 `quoteReply` 就沒有回覆。
-        let items = ChatListMenuPlan.messageItems(plainText: plainText, canReply: quoteReply != nil && messageMarkdown != nil)
+        let items = ChatListMenuPlan.messageItems(plainText: plainText, canReply: quoteReply != nil && messageMarkdown != nil, canSelectText: false)
         if inList || items.isEmpty {
             content
         } else {
@@ -103,7 +103,7 @@ struct MessageMenu: ViewModifier {
                         }
                     case .shareMessage: ShareLink(item: plainText)
                     case .copyMessage: Button("Copy Message", systemImage: "document.on.document") { Clipboard.copy(plainText) }
-                    case .details, .revealInFiles, .copyPath, .copyContent, .share, .copyOutput, .copyCommand, .cancelSending:
+                    case .selectMessage, .details, .revealInFiles, .copyPath, .copyContent, .share, .copyOutput, .copyCommand, .cancelSending:
                         EmptyView()  // 這些不是訊息的項目(`ChatListMenuPlan.messageItems` 不會給)
                     }
                 }
@@ -156,14 +156,21 @@ private struct BlockView: View {
             #if canImport(UIKit)
             if MermaidRender.isMermaid(language: language) {
                 MermaidBlockView(source: text)
+                    .blockTextAnchor(text)
             } else {
                 CodeBlockView(language: language, code: text)
+                    .blockTextAnchor(text)
             }
             #else
             CodeBlockView(language: language, code: text)
             #endif
         case .table(let table):
+            #if canImport(UIKit)
             TableView(table: table)
+                .blockTextAnchor(MessagePlainText.make(blocks: [block]), monospaced: false)
+            #else
+            TableView(table: table)
+            #endif
         }
     }
 }
@@ -181,7 +188,12 @@ private struct ParagraphView: View {
                 ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                     switch group {
                     case .inlines(let items): ParagraphText(inlines: items)
-                    case .displayMath(let latex): MathBlockView(latex: latex)
+                    case .displayMath(let latex):
+                        #if canImport(UIKit)
+                        MathBlockView(latex: latex).blockTextAnchor("$$\(latex)$$")
+                        #else
+                        MathBlockView(latex: latex)
+                        #endif
                     }
                 }
             }

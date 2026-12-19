@@ -499,7 +499,11 @@ final class ConversationUITests: XCTestCase {
         XCTAssertFalse(first.label.contains("All 7 tests pass"), "兩段併成一個元素:\(first.label)")
         XCTAssertLessThan(first.frame.maxY, second.frame.minY + 1, "第二段沒有排在第一段下方")
 
+        // 長按出訊息選單(#1523),「選擇」選取按住的字並叫出文字選單(#1524),之後與點兩下相同。
         first.press(forDuration: 1.0)
+        let select = app.buttons["Select"].firstMatch
+        XCTAssertTrue(select.waitUntilExists(timeout: 5), "長按 Agent 回覆沒有出現訊息選單的「Select」")
+        select.tap()
         // 編輯選單第一頁是「拷貝、查詢、翻譯」,「全選」在後面:照使用者的做法按「下一頁」翻過去(#830)。
         XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "長按文字沒有出現選取選單")
         let selectAll = editMenuItem("Select All", in: app)
