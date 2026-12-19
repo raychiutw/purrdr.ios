@@ -61,8 +61,7 @@ struct HostOverviewView: View {
         .background {
             Color.clear.modifier(
                 AgentHookConsents(
-                    statusModels: hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
-                    launcher: hosts.member(for: overview.host).settings()?.codexLauncher, usage: antigravityUsage))
+                    statusModels: hostID.flatMap { statusCache.models(for: $0, hosts: hosts) }, usage: antigravityUsage))
         }
         .refreshable {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
@@ -129,7 +128,7 @@ struct HostOverviewView: View {
                 HostAgentsContent(
                     host: overview.host, model: model, integration: hosts.member(for: overview.host).agentIntegrationModel(),
                     statusModels: hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
-                    settings: hosts.member(for: overview.host).settings(), isReadOnly: isReadOnly,
+                    isReadOnly: isReadOnly,
                     antigravityUsage: $antigravityUsage)
             }
         case .tools:

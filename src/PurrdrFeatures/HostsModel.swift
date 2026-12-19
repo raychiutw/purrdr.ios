@@ -2177,10 +2177,9 @@ extension PushService {
 @MainActor
 public struct HostSettings: Equatable {
     public let youShouldKnow: YouShouldKnowModel?
-    public let codexLauncher: CodexLauncherModel?
 
     public nonisolated static func == (lhs: HostSettings, rhs: HostSettings) -> Bool {
-        lhs.youShouldKnow === rhs.youShouldKnow && lhs.codexLauncher === rhs.codexLauncher
+        lhs.youShouldKnow === rhs.youShouldKnow
     }
 }
 
@@ -2220,7 +2219,7 @@ public struct HostOverview: Equatable, Sendable {
     public var showsHostService: Bool
     public var showsLoginShell: Bool
     public var canShare: Bool
-    /// You should know、Codex 啟動器與用量擷取。
+    /// You should know 與用量擷取。
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。
     public var isSaved: Bool

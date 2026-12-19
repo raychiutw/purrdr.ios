@@ -1,25 +1,20 @@
 import Foundation
 import PurrdrCore
 
-/// 經主機服務開關 Codex 啟動器(`codex_launcher.status`／`install`／`remove`;SSH 橋接與 HTTPS 共用)。
+/// 經主機服務查詢與移除舊版 app 裝的 Codex 啟動器(`codex_launcher.status`／`remove`;SSH 橋接與 HTTPS 共用,#1484)。
 /// 主機服務沒宣告 `codex_launcher`(太舊)時照實回報,不退回 SSH。
-public struct HostServiceCodexLauncher: CodexLauncherProviding {
+public struct HostServiceCodexLauncherCleaner: HostCodexLauncherClearing {
     private let connection: HTTPSHostConnection
 
     public init(connection: HTTPSHostConnection) { self.connection = connection }
 
-    public func inspect() async throws -> CodexLauncherInspection {
+    public func isInstalled() async throws -> Bool {
         let reply = try await exchange { .codexLauncherStatus(.init(requestId: $0)) }
         guard case .codexLauncherStatusResult(let status) = reply else { throw HostServiceError.unexpectedResponse }
-        return CodexLauncherInspection(isInstalled: status.installed, isSupported: status.supported)
+        return status.installed
     }
 
-    public func install() async throws {
-        let reply = try await exchange { .codexLauncherInstall(.init(requestId: $0)) }
-        guard case .codexLauncherInstallResult = reply else { throw HostServiceError.unexpectedResponse }
-    }
-
-    public func restore() async throws {
+    public func remove() async throws {
         let reply = try await exchange { .codexLauncherRemove(.init(requestId: $0)) }
         guard case .codexLauncherRemoveResult = reply else { throw HostServiceError.unexpectedResponse }
     }

@@ -58,7 +58,7 @@ struct HostNotificationsPage: View {
 }
 
 /// 主機詳細頁上的 Agent 區(#854、#1148、#1265、#1353、#1354、#1417):每種 Agent 一列(啟用開關,名稱下一句狀態),開著就直接列出
-/// 「常用」「用量讀取」「進階」,關著不顯示;沒有展開標題,沒有獨立的 Agent 頁。編排規則在 `AgentExpansionPlan`。
+/// 各設定項目(沒有組別小標題與「進階」),關著不顯示;沒有展開標題,沒有獨立的 Agent 頁。編排規則在 `AgentExpansionPlan`。
 /// 開著的才顯示用量、才能在這台主機新增聊天。
 /// 寫入主機設定的同意 sheet 掛在整頁(`AgentHookConsents`,由主機詳細頁掛上),不掛在列上(#1262)。
 struct HostAgentsContent: View {
@@ -66,14 +66,12 @@ struct HostAgentsContent: View {
     let model: HostAgentSettingsModel
     let integration: AgentIntegrationModel?
     let statusModels: HostStatusModels?
-    let settings: HostSettings?
     let isReadOnly: Bool
     @Binding var antigravityUsage: PlanUsageModel?
 
     static let scrollAnchor = "hosts.agents.section"
 
     @Environment(\.usageSections) private var usageSections
-    @State private var advancedOpen: Set<AgentID> = []
 
     var body: some View {
         Group {
@@ -117,7 +115,6 @@ struct HostAgentsContent: View {
 
     private func setEnabled(_ row: HostAgentSettingsModel.Row, _ isOn: Bool) {
         model.setEnabled(row.agent, isOn)
-        if !isOn { advancedOpen.remove(row.agent) }
     }
 
     /// 列的一句狀態:需要設定(橙)、沒偵測到、已停用(次要色);都不是且偵測到就說在主機上找到了。
@@ -171,33 +168,8 @@ struct HostAgentsContent: View {
     private func expandedContent(_ row: HostAgentSettingsModel.Row) -> some View {
         let plan = plan(for: row)
         let key = row.agent.canonicalName
-        ForEach(plan.groups, id: \.self) { group in
-            switch group {
-            case .common:
-                groupHeader("Common", id: "hosts.agents.\(key).group.common")
-                ForEach(plan.common, id: \.self) { item in
-                    itemView(item, row: row)
-                }
-                if plan.needsEnable {
-                    Text("Turn this Agent on to change its settings.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("hosts.agents.\(key).needsEnable")
-                }
-            case .usageReading:
-                groupHeader("Usage Reading", id: "hosts.agents.\(key).group.usage")
-                AgentUsageReadingRows(
-                    agent: row.agent, kind: plan.usageReading, isDisabled: plan.usageIsDisabled,
-                    model: row.agent == .agy ? antigravityUsage : nil)
-            case .advanced:
-                DisclosureGroup(isExpanded: advancedBinding(row.agent)) {
-                    ForEach(plan.advanced, id: \.self) { item in
-                        itemView(item, row: row)
-                    }
-                } label: {
-                    Text("Advanced")
-                        .accessibilityIdentifier("hosts.agents.\(key).advanced")
-                }
-            }
+        ForEach(plan.items, id: \.self) { item in
+            itemView(item, row: row, plan: plan)
         }
         if plan.readOnlyNote {
             Text("Read-only devices can’t change this")
@@ -207,22 +179,8 @@ struct HostAgentsContent: View {
         }
     }
 
-    private func advancedBinding(_ agent: AgentID) -> Binding<Bool> {
-        Binding(
-            get: { advancedOpen.contains(agent) },
-            set: { if $0 { advancedOpen.insert(agent) } else { advancedOpen.remove(agent) } })
-    }
-
-    private func groupHeader(_ title: LocalizedStringKey, id: String) -> some View {
-        Text(title)
-            .font(.footnote.weight(.semibold)) // help:exempt 展開裡的組別標題
-            .foregroundStyle(.secondaryText)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier(id)
-    }
-
     @ViewBuilder
-    private func itemView(_ item: AgentExpansionPlan.Item, row: HostAgentSettingsModel.Row) -> some View {
+    private func itemView(_ item: AgentExpansionPlan.Item, row: HostAgentSettingsModel.Row, plan: AgentExpansionPlan) -> some View {
         switch item {
         case .integration:
             if let integration {
@@ -235,10 +193,10 @@ struct HostAgentsContent: View {
             if let hooks = statusModels?.claudeHooks { ClaudeHooksSection(model: hooks) }
         case .antigravityHook:
             if let hooks = statusModels?.antigravityHooks { AntigravityHooksSection(model: hooks) }
+        case .antigravityUsage:
+            AgentUsageReadingRows(agent: row.agent, isDisabled: plan.usageIsDisabled, model: antigravityUsage)
         case .codexTitle:
             if let title = statusModels?.codexTitle { CodexPaneTitleSection(model: title) }
-        case .codexLauncher:
-            if let launcher = settings?.codexLauncher { CodexLauncherRows(model: launcher, isReadOnly: isReadOnly) }
         }
     }
 }
@@ -248,11 +206,10 @@ struct HostAgentsContent: View {
 /// 用 `sheet(item:)`:收起的動畫期間 SwiftUI 保留最後的項目,內容不會閃成空白。
 struct AgentHookConsents: ViewModifier {
     let statusModels: HostStatusModels?
-    let launcher: CodexLauncherModel?
     let usage: PlanUsageModel?
 
     private enum Pending: String, Identifiable {
-        case claude, antigravity, codexTitle, codexLauncher, antigravityUsage
+        case claude, antigravity, codexTitle, antigravityUsage
         var id: String { rawValue }
     }
 
@@ -260,7 +217,6 @@ struct AgentHookConsents: ViewModifier {
         if statusModels?.claudeHooks?.isConfirmingInstall == true { return .claude }
         if statusModels?.antigravityHooks?.isConfirmingInstall == true { return .antigravity }
         if statusModels?.codexTitle?.isConfirmingInstall == true { return .codexTitle }
-        if launcher?.isConfirmingInstall == true { return .codexLauncher }
         if let usage, case .confirming = usage.state { return .antigravityUsage }
         return nil
     }
@@ -281,10 +237,6 @@ struct AgentHookConsents: ViewModifier {
                     WriteHostConsentSheet(
                         consent: .codexPaneTitle, idPrefix: "hostStatus.codexTitle.consent",
                         agree: { statusModels?.codexTitle?.acceptInstall() }, cancel: { statusModels?.codexTitle?.cancelConfirmation() })
-                case .codexLauncher:
-                    WriteHostConsentSheet(
-                        consent: .codexLauncher, idPrefix: "settings.codexLauncher.consent",
-                        agree: { launcher?.acceptInstall() }, cancel: { launcher?.cancelConsent() })
                 case .antigravityUsage:
                     WriteHostConsentSheet(
                         consent: .antigravityUsage, idPrefix: "hosts.agents.agy.usage.consent",
@@ -300,7 +252,6 @@ struct AgentHookConsents: ViewModifier {
         case .claude: statusModels?.claudeHooks?.cancelConfirmation()
         case .antigravity: statusModels?.antigravityHooks?.cancelConfirmation()
         case .codexTitle: statusModels?.codexTitle?.cancelConfirmation()
-        case .codexLauncher: launcher?.cancelConsent()
         case .antigravityUsage: usage?.cancelConsent()
         case nil: break
         }

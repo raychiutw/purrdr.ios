@@ -82,15 +82,6 @@ struct WriteHostConsent: Equatable {
             confirmTitle: String(localized: "Turn On"),
             caution: nil)
     }
-
-    static var codexLauncher: WriteHostConsent {
-        WriteHostConsent(
-            title: String(localized: "Install Codex Launcher"),
-            summary: String(localized: "Purrdr will add a small Codex launcher on this host so each Codex chat shows up correctly."),
-            files: [File(name: String(localized: "A small Codex launcher"), isPath: false, change: .addsOwnItems)],
-            confirmTitle: String(localized: "Install"),
-            caution: nil)
-    }
 }
 
 extension WriteHostConsent.File.Change {

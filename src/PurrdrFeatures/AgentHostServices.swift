@@ -19,8 +19,6 @@ package struct AgentHostCapabilities: Equatable, Sendable {
     package var sessionStatus: Bool
     /// 在主機上發現 slash 清單。
     package var slashDiscovery: Bool
-    /// 有啟動器(Session 回報的主機端設定;經主機服務,三種連線方式都有,#796)。
-    package var launcher: Bool
 
     /// 恢復過去 session 的方式(設定檔的 session 組決定有哪些旗標,連線方式決定送不送得出去)。
     package struct Resume: Equatable, Sendable {
@@ -44,18 +42,17 @@ package struct AgentHostCapabilities: Equatable, Sendable {
     package var resume: Resume
 
     package init(
-        planUsage: Bool, planUsageWritesHost: Bool, sessionStatus: Bool, slashDiscovery: Bool, launcher: Bool, resume: Resume = .none
+        planUsage: Bool, planUsageWritesHost: Bool, sessionStatus: Bool, slashDiscovery: Bool, resume: Resume = .none
     ) {
         self.resume = resume
         self.planUsage = planUsage
         self.planUsageWritesHost = planUsageWritesHost
         self.sessionStatus = sessionStatus
         self.slashDiscovery = slashDiscovery
-        self.launcher = launcher
     }
 
     package static let none = AgentHostCapabilities(
-        planUsage: false, planUsageWritesHost: false, sessionStatus: false, slashDiscovery: false, launcher: false)
+        planUsage: false, planUsageWritesHost: false, sessionStatus: false, slashDiscovery: false)
 
     /// 方案用量畫面列出的 Agent(依畫面順序)。
     package static let planUsageAgents: [AgentID] = [.claude, .codex, .agy]
@@ -81,14 +78,14 @@ package struct AgentHostCapabilities: Equatable, Sendable {
         case .claude:
             // Claude 的方案用量:HTTPS 走 API(不改設定,ADR-0023),SSH 仍裝包裝。
             return AgentHostCapabilities(
-                planUsage: true, planUsageWritesHost: overSSH, sessionStatus: true, slashDiscovery: true, launcher: false)
+                planUsage: true, planUsageWritesHost: overSSH, sessionStatus: true, slashDiscovery: true)
         case .codex:
             return AgentHostCapabilities(
-                planUsage: true, planUsageWritesHost: false, sessionStatus: false, slashDiscovery: false, launcher: true)
+                planUsage: true, planUsageWritesHost: false, sessionStatus: false, slashDiscovery: false)
         case .agy:
             // Antigravity 的額度讀 statusline 包裝:SSH 自己裝,HTTPS 由主機服務 0.19.0 起代裝(ADR-0023);session 狀態只有 SSH。
             return AgentHostCapabilities(
-                planUsage: true, planUsageWritesHost: true, sessionStatus: overSSH, slashDiscovery: false, launcher: false)
+                planUsage: true, planUsageWritesHost: true, sessionStatus: overSSH, slashDiscovery: false)
         default:
             return .none
         }
