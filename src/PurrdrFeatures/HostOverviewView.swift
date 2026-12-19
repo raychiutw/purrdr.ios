@@ -312,7 +312,7 @@ struct HostConnectionSection: View {
 struct HostStatusRow: View {
     let overview: HostOverview
 
-    private var presentation: HostStatusPresentation { HostStatusPresentation(overview.status) }
+    private var presentation: HostStatusPresentation { HostStatusPresentation(overview) }
 
     var body: some View {
         Section {
@@ -355,8 +355,8 @@ struct HostStatusIndicator: View {
     }
 }
 
-extension HostOverview.Status {
-    /// 連線狀態的標題(狀態區塊與設定根頁的主機清單共用)。
+extension HostOverview {
+    /// 連線狀態的標題(狀態區塊與設定根頁的主機清單共用,含「線上 · 備援中」)。
     var titleText: Text { Text(verbatim: HostStatusPresentation(self).title) }
 }
 

@@ -13,6 +13,11 @@ final class HostFailoverUITests: XCTestCase {
         app.openHostDetail("Failover Box")
 
         // 備援說明與「切回」在連線方式頁(#1492),主機頁狀態只有名稱。
+        let status = app.descendants(matching: .any)["hosts.status"].firstMatch
+        XCTAssertTrue(status.waitUntilExists(timeout: 60))
+        // 備援完成後主機頁狀態名稱是「Online · Failed Over」(#1497)。
+        let failedOverTitle = app.staticTexts["Online · Failed Over"]
+        XCTAssertTrue(failedOverTitle.waitUntilExists(timeout: 60), "備援中主機頁狀態沒有「Online · Failed Over」")
         let connection = app.overviewRow("hosts.connection")
         XCTAssertTrue(connection.waitUntilExists(timeout: 10))
         XCTAssertFalse(app.staticTexts["hosts.status.failover"].exists, "主機頁狀態不該有備援說明")
