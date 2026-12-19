@@ -71,10 +71,7 @@ final class SlashMenuUITests: XCTestCase {
     /// Codex 聊天(notes):打 `$` 只列 Codex 的 skill,選定只填入 `$名稱 `;打 `/` 只列內建指令,不混 skill(#1509)。
     @MainActor
     func testCodexDollarSkillMenu() {
-        let app = XCUIApplication.launchUITesting()
-        let row = app.element("spaces.tab.demo/w3:t1")
-        XCTAssertTrue(app.reveal(row))
-        row.tap()
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w3:p1")
 
         let text = app.element("composer.text")
         XCTAssertTrue(text.waitUntilExists(timeout: 10))
