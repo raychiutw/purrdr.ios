@@ -73,13 +73,14 @@ public struct AgentAvatarStyle: Equatable, Sendable {
     public var green: UInt8
     public var blue: UInt8
 
+    private static let table: [String: AgentAvatarStyle] = [
+        "claude": AgentAvatarStyle(letter: "C", red: 0x8A, green: 0x5A, blue: 0x48),
+        "codex": AgentAvatarStyle(letter: "X", red: 0x6B, green: 0x62, blue: 0x58),
+        "agy": AgentAvatarStyle(letter: "A", red: 0x4A, green: 0x5F, blue: 0x86),
+    ]
+
     public static func style(forAgent code: String) -> AgentAvatarStyle {
-        switch code {
-        case "claude": AgentAvatarStyle(letter: "C", red: 0x8A, green: 0x5A, blue: 0x48)
-        case "codex": AgentAvatarStyle(letter: "X", red: 0x6B, green: 0x62, blue: 0x58)
-        case "agy": AgentAvatarStyle(letter: "A", red: 0x4A, green: 0x5F, blue: 0x86)
-        default: AgentAvatarStyle(letter: code.first.map { String($0).uppercased() } ?? "?", red: 0x5A, green: 0x5A, blue: 0x5F)
-        }
+        table[code] ?? AgentAvatarStyle(letter: code.first.map { String($0).uppercased() } ?? "?", red: 0x5A, green: 0x5A, blue: 0x5F)
     }
 }
 
