@@ -33,7 +33,7 @@ public enum DialFailure: Sendable, Equatable {
     /// 中繼裝置已滿,`retryAfter` 之後才值得再試。
     case relayLimit(retryAfter: Duration)
 
-    /// 錯誤 → 撥號失敗種類。與備援現有的分類一致(`FailoverClassifier` 回 `nil` 的都是 `.actionRequired`)。
+    /// 錯誤 → 撥號失敗種類。要使用者處理才能繼續的都是 `.actionRequired`(不計次、不換組)。
     public static func classify(_ error: any Error) -> DialFailure {
         switch error {
         case let error as HostServiceError:

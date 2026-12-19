@@ -17,24 +17,11 @@ public final class HostUpdates {
             if phase == .loading, oldValue != .loading { connectingSince = now() }
             if phase != .loading { isQuietReconnect = false }
             if case .failed = phase {} else { failureDescriptor = nil }
-            if diagnosticsObserver != nil || failoverObserver != nil, oldValue != phase { notePhaseChange() }
+            if diagnosticsObserver != nil, oldValue != phase { notePhaseChange() }
         }
     }
 
-    /// 給備援引擎(#1271)的訊號:連上、連上之後掉線、讀取失敗(帶錯誤,由呼叫端分類)、連線中超過 `stuckThreshold`。
-    public enum FailoverSignal: Sendable {
-        case connected
-        /// 已經連上的連線壞了、要重新建立(在同一次失敗的 `failed` 之前送出):引擎據此從優先序第一組重新開始試。
-        case lost(any Error)
-        case failed(any Error)
-        case connectingStuck
-    }
-
-    @ObservationIgnored public var failoverObserver: (@MainActor (FailoverSignal) -> Void)? {
-        didSet { observerAttached() }
-    }
-
-    /// 接上診斷或備援觀察者時,從現在起算「連線中」的時間。
+    /// 接上診斷觀察者時,從現在起算「連線中」的時間。
     private func observerAttached() {
         phaseChangedAt = ContinuousClock.now
         if phase == .loading { armStuckTimer() }
@@ -86,7 +73,6 @@ public final class HostUpdates {
             try? await sleep(Self.stuckThreshold)
             guard !Task.isCancelled, let self, self.phase == .loading else { return }
             self.diagnosticsObserver?(.connectingStuck(elapsedMilliseconds: self.milliseconds(ContinuousClock.now - since)))
-            self.failoverObserver?(.connectingStuck)
         }
     }
 
@@ -383,7 +369,6 @@ public final class HostUpdates {
         lastFailure = nil
         let isNewConnection = phase != .loaded
         if isNewConnection { phase = .loaded }
-        failoverObserver?(.connected)
         lastLoadedAt = now()
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
         for reader in snapshotReaders.values { reader.yield(namedPanes) }
@@ -455,8 +440,6 @@ public final class HostUpdates {
         }
         failureDescriptor = ErrorDescriptor(error)
         lastFailure = error
-        // 已經連上的連線壞了(loaded → failed):先告訴備援引擎「要重新建立連線了」,再送這次失敗。
-        if phase == .loaded { failoverObserver?(.lost(error)) }
         switch error {
         case HerdrError.herdr(_, let message):
             // 未知碼保留 herdr 原文(行為規格 §3.8)。
@@ -466,8 +449,6 @@ public final class HostUpdates {
         default:
             phase = .failed(String(localized: "Couldn’t read this host’s status."))
         }
-        // 同一個訊息連續失敗時 phase 不變,所以直接送訊號(備援引擎要數連續幾次,#1271)。
-        failoverObserver?(.failed(error))
     }
 }
 

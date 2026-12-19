@@ -7,7 +7,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 自動備援接到 `HostsModel` 的行為(#1271):訊號(連線中超過 15 秒、讀取失敗、連上)→ 引擎 → 換路與狀態卡說明。
-/// 引擎本身的規則在 `ConnectionFailoverEngineTests`;這裡只驗接線:訊號直接送進該主機的 `failoverObserver`,不連網路、不碰真實時間。
+/// 引擎本身的規則在 `ConnectionFailoverEngineTests`;這裡只驗接線:撥號事件直接送進 `HostsModel.handleDialEvent`,不連網路、不碰真實時間。
 @MainActor
 @Suite("自動備援(HostsModel)")
 struct HostFailoverModelTests {
@@ -54,11 +54,15 @@ struct HostFailoverModelTests {
         return (model, sink)
     }
 
-    /// 對該主機現在的成員送一個備援訊號(模擬 `HostUpdates` 回報)。
-    func send(_ signal: HostUpdates.FailoverSignal, to host: HostConfiguration, in model: HostsModel) {
+    /// 對該主機現在用的那組送一個撥號事件(模擬連線層的 `DialEvent`)。
+    func send(_ event: DialEvent, to host: HostConfiguration, in model: HostsModel) {
         _ = model.member(for: .host(host.id))
-        model.agentList.list(for: .host(host.id))?.updates.failoverObserver?(signal)
+        let active = model.failoverStatus(of: host.id)?.activeID ?? host.currentConnectionID
+        model.handleDialEvent(event, hostID: host.id, connection: active)
     }
+
+    /// 撥號失敗(照真實錯誤分類,與連線層同一個 `DialFailure.classify`)。
+    func fail(_ error: any Error) -> DialEvent { .dialFailed(DialFailure.classify(error)) }
 
     /// I10:切換「目前使用」與自動備援換路、切回,絕不退役任何一組的權杖;只有編輯換掉、刪除、丟掉未存的配對才會。
     @Test("I10:手動切換目前使用、備援換路與切回:沒有送出任何退役,各組權杖都在")
@@ -83,7 +87,7 @@ struct HostFailoverModelTests {
 
         // 備援換路:從 SSH 起,卡住換到下一組,再切回。
         try model.selectConnection(host.connections[0].id, of: host.id)
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.isFailedOver == true)
         try assertIntact()
         model.switchBackToPreferred(of: host.id)
@@ -97,7 +101,7 @@ struct HostFailoverModelTests {
         _ = model.member(for: .host(host.id))
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
 
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
 
         let status = model.failoverStatus(of: host.id)
         #expect(status?.activeID == host.connections[1].id)
@@ -117,9 +121,9 @@ struct HostFailoverModelTests {
     func twoConsecutiveFailures() {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.failed(HostServiceError.unreachable), to: host, in: model)
+        send(fail(HostServiceError.unreachable), to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
-        send(.failed(HostServiceError.unreachable), to: host, in: model)
+        send(fail(HostServiceError.unreachable), to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id)
     }
 
@@ -127,8 +131,8 @@ struct HostFailoverModelTests {
     func disabledDoesNothing() {
         let host = host(failover: false)
         let (model, sink) = makeModel(host)
-        for _ in 0..<5 { send(.failed(HostServiceError.unreachable), to: host, in: model) }
-        send(.connectingStuck, to: host, in: model)
+        for _ in 0..<5 { send(fail(HostServiceError.unreachable), to: host, in: model) }
+        send(.dialStalled, to: host, in: model)
         #expect(model.failoverStatus(of: host.id) == nil)
         #expect(model.overview(for: .host(host.id))?.failoverNote == nil)
         #expect(model.hosts[0].currentConnectionID == host.currentConnectionID)
@@ -140,7 +144,7 @@ struct HostFailoverModelTests {
         var single = HostConfiguration(name: "Studio", connection: Self.sshConnection)
         single.automaticFailover = true
         let (model, _) = makeModel(single)
-        send(.connectingStuck, to: single, in: model)
+        send(.dialStalled, to: single, in: model)
         #expect(model.failoverStatus(of: single.id) == nil)
     }
 
@@ -148,7 +152,7 @@ struct HostFailoverModelTests {
     func unpinnedStillSwitches() {
         let host = host(pinned: false)
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         let status = model.failoverStatus(of: host.id)
         #expect(status?.activeID == host.connections[1].id)
         #expect(model.overview(for: .host(host.id))?.failoverNote?.notices.isEmpty ?? true)
@@ -159,10 +163,10 @@ struct HostFailoverModelTests {
         let host = host()
         let (model, _) = makeModel(host)
         // 第一組出示的身分和已記下的不同:擋下它、換到第二組。
-        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
+        send(fail(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.skipped[host.connections[0].id] == .identityMismatch)
         // 第二組也身分不符:兩組都擋下,不再換、說明沒有可用的。
-        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
+        send(fail(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
         let status = model.failoverStatus(of: host.id)
         #expect(status?.noneAvailable == true)
         let notices = model.overview(for: .host(host.id))?.failoverNote?.notices.joined(separator: "\n") ?? ""
@@ -175,15 +179,15 @@ struct HostFailoverModelTests {
     func relayNeedsConsent() throws {
         let host = host(withRelay: true)
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
-        send(.connectingStuck, to: host, in: model)   // HTTPS 失敗:中繼沒同意,繞回 SSH
+        send(.dialStalled, to: host, in: model)   // SSH → HTTPS
+        send(.dialStalled, to: host, in: model)   // HTTPS 失敗:中繼沒同意,繞回 SSH
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
 
         try model.setRelayFailoverConsent(true, of: host.id)
         let live = model.failoverStatus(of: host.id)?.activeID
         #expect(live == host.connections[0].id, "改同意不打斷正在用的連線")
-        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
-        send(.connectingStuck, to: host, in: model)   // HTTPS → 中繼
+        send(.dialStalled, to: host, in: model)   // SSH → HTTPS
+        send(.dialStalled, to: host, in: model)   // HTTPS → 中繼
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[2].id)
     }
 
@@ -191,11 +195,11 @@ struct HostFailoverModelTests {
     func relayQuotaSkipsAndExplains() throws {
         let host = host(relayConsent: true, withRelay: true)
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[2].id)
 
-        send(.failed(RelayConnectionError.deviceLimit), to: host, in: model)
+        send(fail(RelayConnectionError.deviceLimit), to: host, in: model)
 
         let status = model.failoverStatus(of: host.id)
         #expect(status?.activeID == host.connections[0].id)
@@ -204,15 +208,15 @@ struct HostFailoverModelTests {
         #expect(notice?.contains("Relay Mode") == true)
     }
 
-    @Test("連上之後單次失敗不回切;連續 2 次才當連線掉了,從頭試")
+    @Test("備援到第二組並連上後,單次撥號失敗不回切;掉線才依優先序從頭試")
     func noMidConnectionRevert() {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         send(.connected, to: host, in: model)
-        send(.failed(HostServiceError.unreachable), to: host, in: model)
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id, "單次讀取失敗不證明連線掉了")
-        send(.failed(HostServiceError.unreachable), to: host, in: model)
+        send(fail(HostServiceError.unreachable), to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id, "沒有掉線就沒有重新建立連線")
+        send(.dropped, to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
         #expect(model.failoverStatus(of: host.id)?.isFailedOver == false)
     }
@@ -221,43 +225,48 @@ struct HostFailoverModelTests {
     func lostConnectionRestartsFromFirstPath() {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
+        send(.dialStalled, to: host, in: model)   // SSH → HTTPS
         send(.connected, to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id)
 
-        send(.lost(HostServiceError.unreachable), to: host, in: model)
+        send(.dropped, to: host, in: model)
 
         let status = model.failoverStatus(of: host.id)
         #expect(status?.activeID == host.connections[0].id, "掉線後重新建立連線,從優先序第一組開始")
         #expect(status?.isFailedOver == false)
     }
 
-    @Test("在第一組連上後掉線:不換路;單次掉線不連環換路,再失敗才照門檻換")
-    func lostOnFirstPathDoesNotChainSwitches() {
+    @Test("在第一組連上後掉線:進入接回中,單次撥號失敗不換;連續 2 次才換;接回成功歸零")
+    func lostOnFirstPathReconnecting() {
         let host = host()
         let (model, _) = makeModel(host)
         send(.connected, to: host, in: model)
-        send(.lost(HostServiceError.unreachable), to: host, in: model)
-        send(.failed(HostServiceError.unreachable), to: host, in: model)
+        send(.dropped, to: host, in: model)
+        send(fail(HostServiceError.unreachable), to: host, in: model)
+        send(.dialStalled, to: host, in: model)   // 接回中忽略卡住
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
         send(.connected, to: host, in: model)
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
+        send(.dropped, to: host, in: model)
+        send(fail(HostServiceError.unreachable), to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id, "接回成功後次數歸零")
+        send(fail(HostServiceError.unreachable), to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id, "接回中連續 2 次撥號失敗才換")
     }
 
     @Test("掉線回到第一組時仍遵守規則:第一組身分被擋就不回去;沒有已記下的身分不主動換路")
     func lostRespectsBlockedAndUnpinned() {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)   // 第一組被擋、換到第二組
+        send(fail(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)   // 第一組被擋、換到第二組
         send(.connected, to: host, in: model)
-        send(.lost(HostServiceError.unreachable), to: host, in: model)
+        send(.dropped, to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id, "被擋下的第一組不會因為掉線又被選回")
 
         let unpinned = self.host(pinned: false)
         let (second, _) = makeModel(unpinned)
         _ = second.member(for: .host(unpinned.id))
         send(.connected, to: unpinned, in: second)
-        send(.lost(HostServiceError.unreachable), to: unpinned, in: second)
+        send(.dropped, to: unpinned, in: second)
         #expect(second.failoverStatus(of: unpinned.id)?.activeID == unpinned.connections[0].id)
     }
 
@@ -266,7 +275,7 @@ struct HostFailoverModelTests {
         let host = host(withRelay: true)
         let (model, _) = makeModel(host)
         let before = model.member(for: .host(host.id))
-        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
+        send(.dialStalled, to: host, in: model)   // SSH → HTTPS
         let afterSwitch = model.member(for: .host(host.id))
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id)
         #expect(afterSwitch !== before)
@@ -282,7 +291,7 @@ struct HostFailoverModelTests {
     func unpairedPathIsSkipped() {
         let host = host()
         let (model, _) = makeModel(host, paired: false)
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         let status = model.failoverStatus(of: host.id)
         #expect(status?.activeID == host.connections[0].id)
         #expect(status?.skipped[host.connections[1].id] == .needsPairing)
@@ -292,8 +301,8 @@ struct HostFailoverModelTests {
     func needsPairingErrorMarksPath() {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
-        send(.failed(HostServiceError.notPaired), to: host, in: model)
+        send(.dialStalled, to: host, in: model)   // SSH → HTTPS
+        send(fail(HostServiceError.notPaired), to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.skipped[host.connections[1].id] == .needsPairing)
         #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
     }
@@ -305,8 +314,8 @@ struct HostFailoverModelTests {
         configured = configured.replacingConnection(
             sshID, with: .openSSH(.init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray"), hostKeyPin: Self.pin), authentication: .password))
         let (model, _) = makeModel(configured)
-        send(.failed(SSHConnectionError.hostKeyChanged(presented: Self.otherPin, pinned: Self.pin)), to: configured, in: model)
-        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: configured, in: model)
+        send(fail(SSHConnectionError.hostKeyChanged(presented: Self.otherPin, pinned: Self.pin)), to: configured, in: model)
+        send(fail(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: configured, in: model)
         let httpsID = configured.connections[1].id
         let blocked = model.failoverStatus(of: configured.id)?.skipped ?? [:]
         #expect(blocked[sshID] == ConnectionFailoverEngine.SkipReason.identityMismatch)
@@ -326,8 +335,8 @@ struct HostFailoverModelTests {
     func reconfirmingClearsBlocked() throws {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)  // SSH → HTTPS
-        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
+        send(.dialStalled, to: host, in: model)  // SSH → HTTPS
+        send(fail(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.skipped[host.connections[1].id] == .identityMismatch)
         var updated = try #require(model.hosts.first { $0.id == host.id })
         updated = updated.settingIdentityPin(Self.otherPin, for: host.connections[1].id)
@@ -341,12 +350,14 @@ struct HostFailoverModelTests {
     func switchingIsThrottledWhenEverythingFails() {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS:第一輪,立刻
+        send(.dialStalled, to: host, in: model)   // SSH → HTTPS:第一輪,立刻
         #expect(model.failoverStatus(of: host.id)?.switchDelay == .zero)
-        send(.connectingStuck, to: host, in: model)   // HTTPS → SSH:繞回來,要等
+        let oldConnection = host.connections[1].id
+        send(.dialStalled, to: host, in: model)   // HTTPS → SSH:繞回來,要等
         #expect(model.failoverStatus(of: host.id)?.switchDelay == .seconds(5))
         let active = model.failoverStatus(of: host.id)?.activeID
-        send(.connectingStuck, to: host, in: model)   // 等待中(新連線還沒建立):舊成員的訊號不再算
+        // 等待中(新連線還沒建立):舊連線晚到的事件(它已經不是現在用的那組)不再算。
+        model.handleDialEvent(.dialStalled, hostID: host.id, connection: oldConnection)
         #expect(model.failoverStatus(of: host.id)?.activeID == active)
     }
 
@@ -355,7 +366,7 @@ struct HostFailoverModelTests {
         let host = host()
         let (model, sink) = makeModel(host)
         let events = try #require(model.diagnosticEvents as DiagnosticEvents?)
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         await events.flush()
         let records = sink.entries.compactMap { if case .event(let record) = $0 { record } else { nil } }
         let switched = try #require(records.first { $0.code == "failover_switched" })
@@ -384,7 +395,7 @@ struct HostFailoverModelTests {
         _ = model.member(for: .host(host.id))
         #expect(model.overview(for: .host(host.id))?.connectionMarker == nil)
 
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         let failedOver = try #require(model.overview(for: .host(host.id)))
         #expect(failedOver.connectionMarker == .failedOver)
 
@@ -405,8 +416,8 @@ struct HostFailoverModelTests {
     func listRowBadgeCountsTriedWhenBothBlocked() throws {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
-        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
+        send(fail(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
+        send(fail(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
         #expect(model.failoverStatus(of: host.id)?.noneAvailable == true)
         var overview = try #require(model.overview(for: .host(host.id)))
         #expect(overview.triedConnectionCount == 2)
@@ -418,8 +429,8 @@ struct HostFailoverModelTests {
     func listRowBadgeCountsTriedWhenSimplyUnreachable() throws {
         let host = host()
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
-        send(.connectingStuck, to: host, in: model)   // HTTPS → 繞回 SSH
+        send(.dialStalled, to: host, in: model)   // SSH → HTTPS
+        send(.dialStalled, to: host, in: model)   // HTTPS → 繞回 SSH
         let status = model.failoverStatus(of: host.id)
         #expect(status?.noneAvailable == false)
         #expect(status?.triedCount == 2)
@@ -432,16 +443,16 @@ struct HostFailoverModelTests {
     func listRowBadgeWithRelayLimitAndNeedsPairing() throws {
         let relayHost = host(relayConsent: true, withRelay: true)
         let (relayModel, _) = makeModel(relayHost)
-        send(.connectingStuck, to: relayHost, in: relayModel)
-        send(.connectingStuck, to: relayHost, in: relayModel)   // 到中繼
-        send(.failed(RelayConnectionError.deviceLimit), to: relayHost, in: relayModel)   // 中繼被跳過,回第一組
+        send(.dialStalled, to: relayHost, in: relayModel)
+        send(.dialStalled, to: relayHost, in: relayModel)   // 到中繼
+        send(fail(RelayConnectionError.deviceLimit), to: relayHost, in: relayModel)   // 中繼被跳過,回第一組
         let relayStatus = relayModel.failoverStatus(of: relayHost.id)
         #expect(relayStatus?.skipped[relayHost.connections[2].id] == .relayLimit)
         #expect(relayStatus?.triedCount == 3)
 
         let unpaired = host()
         let (pairModel, _) = makeModel(unpaired, paired: false)
-        send(.connectingStuck, to: unpaired, in: pairModel)
+        send(.dialStalled, to: unpaired, in: pairModel)
         let pairStatus = pairModel.failoverStatus(of: unpaired.id)
         #expect(pairStatus?.skipped[unpaired.connections[1].id] == .needsPairing)
         #expect(pairStatus?.triedCount == 1, "沒配對的組從沒試過,不算")
@@ -467,7 +478,7 @@ struct HostFailoverModelTests {
             .addingConnection(.https(Self.address))
         host.automaticFailover = true
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         let note = model.overview(for: .host(host.id))?.failoverNote
         #expect(note?.currentName == "Tailscale (Secure Connection)")
         #expect(note?.preferredName == "Tailscale (SSH)")
@@ -479,7 +490,7 @@ struct HostFailoverModelTests {
             .addingConnection(.https(Self.address))
         host.automaticFailover = true
         let (model, _) = makeModel(host)
-        send(.connectingStuck, to: host, in: model)
+        send(.dialStalled, to: host, in: model)
         let note = model.overview(for: .host(host.id))?.failoverNote
         #expect(note?.currentName == "Tailscale (Secure Connection) (studio.tail1234.ts.net)")
         #expect(note?.preferredName == "Tailscale (Secure Connection) (studio-a.tail1234.ts.net)")

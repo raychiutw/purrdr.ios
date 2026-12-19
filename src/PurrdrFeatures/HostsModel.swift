@@ -334,6 +334,9 @@ public final class HostsModel {
             recordHostIdentity: { [weak self] fingerprint, slot in self?.recordHostIdentity(fingerprint, at: slot) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
+            },
+            dialEvents: { [weak self] slot in
+                { event in Task { @MainActor in self?.handleDialEvent(event, hostID: slot.host, connection: slot.connection) } }
             })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
@@ -1720,7 +1723,6 @@ public final class HostsModel {
             if case .host(let id) = host { Task { await self?.recordRelayUsage(only: id) } }
         }
         attachRelayDiagnostics(to: member, host: host)
-        attachFailover(to: member, host: host)
         return member
     }
 
@@ -1897,10 +1899,11 @@ public final class HostsModel {
         var startingAt = failoverStartOverrides.removeValue(forKey: stored.id)
         if let existing = failovers[stored.id] {
             if !existing.signature.needsRebuild(for: signature) {
-                for id in existing.signature.replacedIdentities(in: signature) { existing.engine.resetIdentityBlock(of: id) }
+                for id in existing.signature.replacedIdentities(in: signature) { existing.engine.resetIdentityBlock(of: id); existing.health[id] = nil }
                 existing.signature = signature
                 if let startingAt {
                     existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored))
+                    existing.health = [:]
                 }
                 return existing
             }
@@ -1909,7 +1912,6 @@ public final class HostsModel {
         }
         let created = HostFailover(host: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored), now: Date())
         failovers[stored.id] = created
-        if let member = members[.host(stored.id)] { attachFailover(to: member, host: .host(stored.id), failover: created) }
         return created
     }
 
@@ -1928,51 +1930,44 @@ public final class HostsModel {
         return stored.selectingConnection(failover.engine.active)
     }
 
-    private func attachFailover(to member: HostMember, host: HostSelection) {
-        guard case .host(let id) = host, let stored = hosts.first(where: { $0.id == id }), let failover = failover(for: stored) else { return }
-        attachFailover(to: member, host: host, failover: failover)
-    }
-
-    private func attachFailover(to member: HostMember, host: HostSelection, failover: HostFailover) {
-        guard case .host(let id) = host else { return }
-        let generation = failover.generation
-        member.list.updates.failoverObserver = { [weak self, weak failover] signal in
-            guard let self, let failover, failover.generation == generation else { return }
-            self.handleFailover(signal, hostID: id, failover: failover)
-        }
-    }
-
-    private func handleFailover(_ signal: HostUpdates.FailoverSignal, hostID: UUID, failover: HostFailover) {
-        guard hosts.contains(where: { $0.id == hostID }) else { return }
+    /// 撥號事件(spec #1494):連線層直接說「這組連上、連不上、卡住、掉線」,各組一份 `PathHealth` 判斷,引擎只決定換誰。
+    /// 不是現在用的那組(換路前舊連線晚到的事件)、備援沒開的主機一律忽略。`package` 讓測試直接推事件。
+    package func handleDialEvent(_ event: DialEvent, hostID: UUID, connection: ConnectionID) {
+        guard let stored = hosts.first(where: { $0.id == hostID }), let failover = failover(for: stored),
+            failover.engine.active == connection
+        else { return }
         let now = Date()
         var reason = "connect_failed"
-        let decision: ConnectionFailoverEngine.Decision
-        switch signal {
-        case .connected:
-            failover.engine.noteConnected()
-            if failover.noneAvailable {
-                failover.noneAvailable = false
-                failoverRevision += 1
-            }
-            return
-        case .lost(let error):
-            // 連上之後掉線 = 重新建立連線:依優先序從第一組重新開始試(只有真的連不上的錯誤才算;身分不符、要配對等由 failed 處理)。
-            guard case .connectFailed? = FailoverClassifier.failure(of: error, now: now) else { return }
+        var decision: ConnectionFailoverEngine.Decision = .stay
+        if case .dropped = event {
+            // 連上過的連線掉了 = 重新建立連線:依 ADR-0033 回優先序第一組;掉的就是第一組時進入「接回中」(由 PathHealth 處理)。
             reason = "connection_lost"
             decision = failover.engine.noteConnectionLost(now: now)
-        case .connectingStuck:
-            reason = "stuck"
-            decision = failover.engine.noteFailure(.stuck, now: now)
-        case .failed(let error):
-            guard let failure = FailoverClassifier.failure(of: error, now: now) else { return }
-            switch failure {
-            case .identityMismatch: reason = "identity_mismatch"
-            case .relayLimit: reason = "relay_limit"
-            case .needsPairing: reason = "needs_pairing"
-            default: break
+            if case .switched = decision {
+                failover.health = [:]
+            } else {
+                _ = failover.health[connection, default: PathHealth()].note(event)
             }
-            // 連上過的連線:單次失敗不算掉線(引擎要連續 2 次才當作重新建立、回到第一組)。
-            decision = failover.engine.noteFailure(failure, now: now)
+        } else {
+            guard let verdict = failover.health[connection, default: PathHealth()].note(event) else { return }
+            switch verdict {
+            case .up:
+                if failover.noneAvailable {
+                    failover.noneAvailable = false
+                    failoverRevision += 1
+                }
+            case .down:
+                if case .dialStalled = event { reason = "stuck" }
+            case .unusable(let failure):
+                switch failure {
+                case .identityMismatch: reason = "identity_mismatch"
+                case .relayLimit: reason = "relay_limit"
+                case .needsPairing: reason = "needs_pairing"
+                case .unreachable, .actionRequired: break
+                }
+            }
+            decision = failover.engine.note(verdict, now: now)
+            if case .switched = decision { failover.health = [:] }
         }
         applyFailover(decision, hostID: hostID, failover: failover, reason: reason)
         failoverRevision += 1
@@ -1998,7 +1993,7 @@ public final class HostsModel {
                 ]))
             // 舊連線關閉、換成新那組重建(退避與計次都屬於各自的連線,所以換路後從頭開始)。
             // 全部連不上時,繞回來的換路要先等 `switchDelay`(5 秒起倍增、上限 60 秒):新連線的退避從頭算,不節流兩組會輪流狂撥(中繼還耗額度)。
-            // 等待期間舊成員的訊號因 generation 已變而被丟掉。
+            // 等待期間舊連線晚到的撥號事件因「不是現在用的那組」而被丟掉。
             let delay = failover.engine.switchDelay
             let generation = failover.generation
             if delay > .zero {
@@ -2033,9 +2028,10 @@ public final class HostsModel {
         if updated.automaticFailover, let live {
             failoverStartOverrides[updated.id] = live
             if let created = failover(for: updated) {
-                if wasConnected { created.engine.noteConnected() }
-                // 正在用的成員還連著舊引擎的訊號:換成新引擎的。
-                if let member = members[.host(updated.id)] { attachFailover(to: member, host: .host(updated.id)) }
+                if wasConnected {
+                    created.engine.note(.up, now: Date())
+                    created.health[created.engine.active] = { var h = PathHealth(); _ = h.note(.connected); return h }()
+                }
             }
         }
         failoverRevision += 1
