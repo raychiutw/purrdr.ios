@@ -1859,6 +1859,7 @@ public final class HostsModel {
         let removed = host.selectingConnection(connection)
         let secret = try? credentials.secrets.secret(for: id)
         try store.save(updated)
+        connectionAdditions.connectionRemoved(connection, onHost: id)
         // 最後一組 OpenSSH 被刪:共用的密碼或私鑰不再有人用,一併清掉(先前連線備份還記著 OpenSSH 時留著,改回去才不必重新輸入)。
         if !updated.connections.contains(where: { $0.connection.method == .openSSH }), updated.previousConnection(.openSSH) == nil {
             try? credentials.secrets.setSecret(nil, for: id)

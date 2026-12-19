@@ -238,6 +238,25 @@ struct ConnectionMethodsModelTests {
         #expect(!store.hosts[0].automaticFailover)
     }
 
+    @Test("刪掉中繼那組:這支裝置在這台主機的 app 金鑰經退役一併清掉;還有別組中繼時留著")
+    func removingRelayEntryClearsTheAppKey() throws {
+        let appKeys = InMemoryRelayAppKeyStore()
+        let host = threeConnections()
+        let relayID = host.connections[2].id
+        store.hosts = [host]
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
+            credentials: HostCredentials(secrets: secrets),
+            hostService: HostServiceAccess.ungated(tokens: tokens, relayAppKeys: appKeys), credentialAdapters: revoked.adapters(),
+            retirementExecutor: executor, makeChannel: ChannelFactory().make)
+        model.load()
+        try appKeys.setAppKey("app-key", for: host.id)
+
+        try model.removeConnection(relayID, of: host.id)
+
+        #expect(try appKeys.appKey(for: host.id) == nil)
+    }
+
     @Test("刪掉舊式那組:舊式權杖鍵清空(舊版 app 讀不到別組的權杖)")
     func removingLegacyEntryClearsLegacyTokenSlot() throws {
         let host = HostConfiguration(name: "Studio", connection: .https(Self.address)).addingConnection(.https(Self.otherAddress))

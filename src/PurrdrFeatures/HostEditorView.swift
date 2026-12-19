@@ -8,7 +8,7 @@ import SwiftUI
 /// OpenSSH 主機可用這支裝置的金鑰(三步在同一頁)、匯入的私鑰或密碼登入。
 /// 順序(#346):名稱與圖示(最上面)→ 連線方式(勾選列)→ 位址／Port／帳號 → 登入方式 → 詳細資訊 → 測試連線;輸入值一律靠左。
 /// HTTPS 主機填位址、Port 與配對碼;配對碼旁的掃描鈕開 app 內相機掃主機配對指令的 QR code。
-struct HostEditorView: View {
+struct HostEditorView<Bottom: View>: View {
     @State private var model: HostEditorModel
         @State private var scanning = false
     @State private var showsAdvanced = false
@@ -27,20 +27,20 @@ struct HostEditorView: View {
     let addition: ConnectionAddition?
     let onCancelAddition: (() -> Void)?
     /// 表單最下方多放的一段(連線編輯頁的「刪除連線」,#1493)。
-    let bottomSection: AnyView?
+    let bottomSection: Bottom
 
     init(
         model: HostEditorModel, showsIdentity: Bool = true, isSheet: Bool = false,
         addition: ConnectionAddition? = nil, onCancelAddition: (() -> Void)? = nil,
-        bottomSection: AnyView? = nil,
-        onSaved: @escaping (HostConfiguration) -> Void, onIconSaved: @escaping () -> Void
+        onSaved: @escaping (HostConfiguration) -> Void, onIconSaved: @escaping () -> Void,
+        @ViewBuilder bottomSection: () -> Bottom
     ) {
         _model = State(initialValue: model)
         self.showsIdentity = showsIdentity
         self.isSheet = isSheet
         self.addition = addition
         self.onCancelAddition = onCancelAddition
-        self.bottomSection = bottomSection
+        self.bottomSection = bottomSection()
         // 有自訂 herdr 設定的主機一打開就看得到。
         _showsAdvanced = State(initialValue: model.detailsExpandedInitially)
         self.onSaved = onSaved
@@ -115,7 +115,7 @@ struct HostEditorView: View {
                 }
             }
 
-            if let bottomSection { bottomSection }
+            bottomSection
         }
         .appGroupedList()
         // 捲動表單就收起鍵盤(#312):`.interactively` 只在手指拖進鍵盤時才收，往下捲看下面的按鈕時鍵盤仍擋著。
@@ -757,5 +757,17 @@ private struct EditorDismissal: ViewModifier {
         } else {
             content.discardChangesGuard(hasChanges: hasChanges, title: "Discard your changes to this host?")
         }
+    }
+}
+
+extension HostEditorView where Bottom == EmptyView {
+    init(
+        model: HostEditorModel, showsIdentity: Bool = true, isSheet: Bool = false,
+        addition: ConnectionAddition? = nil, onCancelAddition: (() -> Void)? = nil,
+        onSaved: @escaping (HostConfiguration) -> Void, onIconSaved: @escaping () -> Void
+    ) {
+        self.init(
+            model: model, showsIdentity: showsIdentity, isSheet: isSheet, addition: addition,
+            onCancelAddition: onCancelAddition, onSaved: onSaved, onIconSaved: onIconSaved, bottomSection: { EmptyView() })
     }
 }

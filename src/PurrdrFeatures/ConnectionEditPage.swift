@@ -27,14 +27,15 @@ struct ConnectionEditPage: View {
                     hosts: hosts, host: host, connection: entry, onUpdated: onSaved, onRemoved: onFinished)
             } else {
                 HostEditorView(
-                    model: hosts.screens.makeEditor(editing: host, connectionTarget: .edit(connectionID)), showsIdentity: false,
-                    bottomSection: AnyView(deleteSection)
+                    model: hosts.screens.makeEditor(editing: host, connectionTarget: .edit(connectionID)), showsIdentity: false
                 ) { saved in
                     hosts.didSave(saved, selectingHost: false)
                     onSaved(saved)
                     onFinished()
                 } onIconSaved: {
                     onFinished()
+                } bottomSection: {
+                    deleteSection
                 }
             }
         } else {
@@ -151,7 +152,10 @@ struct ConnectionDeleteSection: View {
     var body: some View {
         if hosts.canRemoveConnection(connectionID, of: hostID) {
             Section {
-                Button("Delete Connection", role: .destructive) { confirming = true }
+                Button("Delete Connection", role: .destructive) {
+                    failure = nil
+                    confirming = true
+                }
                     .destructiveListAction()
                     .accessibilityIdentifier("connections.edit.delete")
                     .confirmationDialog(
@@ -173,6 +177,7 @@ struct ConnectionDeleteSection: View {
 
     /// 確認對話框的按鈕同步呼叫(#1002),不包 Task。
     private func delete() {
+        failure = nil
         do {
             if try hosts.removeConnection(connectionID, of: hostID) { onRemoved() }
         } catch {

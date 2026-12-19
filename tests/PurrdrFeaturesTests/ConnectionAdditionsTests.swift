@@ -303,6 +303,37 @@ struct ConnectionAdditionsHostsTests {
         #expect(addition.mode == .settingUpAgain(relayID))
     }
 
+    @Test("刪掉被綁定的那一組:換服務與重新配對流程一起結束、續接列消失;新增與其他組的流程不受影響")
+    func removingTheBoundConnectionEndsItsAddition() async throws {
+        let host = Self.relayHost
+        let relayID = try #require(host.connections.first { $0.connection.method == .relay }).id
+        for mode in [ConnectionAdditionMode.settingUpAgain(relayID), .pairingAgain(relayID)] {
+            let model = makeHosts([host])
+            let addition = try #require(model.connectionAdditions.begin(.relay, on: host, mode: mode))
+            let setup = try #require(addition.relaySetup)
+            setup.select(accountID: RelaySetupModelTests.accountID)
+
+            try model.removeConnection(relayID, of: host.id)
+
+            #expect(addition.phase == .cancelled)
+            #expect(setup.setupCode == nil)
+            #expect(model.connectionAdditions.inProgress(for: host.id) == nil)
+        }
+    }
+
+    @Test("刪掉別組連線:綁在中繼那一組的流程不受影響")
+    func removingAnotherConnectionKeepsTheAddition() throws {
+        let host = Self.relayHost
+        let relayID = try #require(host.connections.first { $0.connection.method == .relay }).id
+        let httpsID = try #require(host.connections.first { $0.connection.method == .https }).id
+        let model = makeHosts([host])
+        let addition = try #require(model.connectionAdditions.begin(.relay, on: host, mode: .pairingAgain(relayID)))
+
+        try model.removeConnection(httpsID, of: host.id)
+
+        #expect(model.connectionAdditions.inProgress(for: host.id) === addition)
+    }
+
     @Test("取代模式只接受這台主機既有的中繼那一組;沒有中繼的主機開不了")
     func replacingNeedsAnExistingRelayConnection() throws {
         let https = HostConfiguration(name: "書房主機", hostService: HostServiceAddress("study.tail1234.ts.net")!)
