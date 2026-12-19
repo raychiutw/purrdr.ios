@@ -84,7 +84,7 @@ struct HostAgentSettingsModelTests {
         let saved = Saved()
         let roster = Roster()
         let model = HostAgentSettingsModel(
-            enabled: [], detect: { [] }, save: { saved.values.append($0) }, current: { roster.value })
+            enabled: [], detect: { [] }, save: { saved.values.append($0); roster.value = $0 }, current: { roster.value })
         roster.value = [.claude, .agy]
         model.setEnabled(.codex, true)
         #expect(saved.values == [[.claude, .agy, .codex]])

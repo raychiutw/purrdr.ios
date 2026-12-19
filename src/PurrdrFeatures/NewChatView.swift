@@ -172,11 +172,11 @@ public struct NewChatView: View {
                     }
                 }
 
-                // Agent 整合沒裝好時先擋住(#828):說明、安裝、失敗原因;裝好後自動接著開始。
+                // Agent 設定沒好時先擋住(#828、#1487):正在設定或失敗原因加「再試一次」;好了自動接著開始。
                 if model.showsIntegrationNotice {
                     Section {
                         AgentIntegrationCard(
-                            agentName: AgentIntegrationConsentSheet.name(of: model.agent), status: model.integrationStatus ?? .needsInstall,
+                            agentName: AgentIntegrationCopy.name(of: model.agent), status: model.integrationStatus ?? .needsInstall,
                             canInstall: model.integration?.canInstall ?? false,
                             install: { Task { await model.installIntegration() } }, idPrefix: "newChat.integration")
                             .listRowInsets(EdgeInsets())
@@ -217,7 +217,6 @@ public struct NewChatView: View {
             // identifier 放在 `appGroupedList()` 之前:它疊的頂端淡模糊(#683)若在 identifier 之後,會被套上同一個 identifier,
             // UI 測試的 `newChat.page` 變成兩個,`firstMatch` 抓到 54pt 高的那條而不是捲動容器(`NewChatPageIdentifierTests`)。
             .accessibilityIdentifier("newChat.page")
-            .agentIntegrationConsent(model.integration)
             .onChange(of: model.integrationStatus) { _, status in
                 // 在這裡同意並裝好整合後,接著開始(不需重開 Agent,#828)。
                 if case .installed = status, model.integrationBlocked { start(confirmedPermission: lastConfirmedPermission) }

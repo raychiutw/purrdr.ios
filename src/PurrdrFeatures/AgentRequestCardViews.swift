@@ -152,7 +152,6 @@ struct PermissionApprovalCard: View {
                     AgentRequestNote(text: String(localized: "Answer this in the terminal."), identifier: "approval.terminalOnly")
                     if let conversation {
                         TerminalAnswerIntegrationOffer(model: conversation)
-                        ClaudeHookOffer(conversation: conversation)
                     }
                 }
                 row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")

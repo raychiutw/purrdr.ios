@@ -121,5 +121,35 @@ struct HostMemberScreensTests {
         #expect(saved.settings() != nil)
     }
 
+    @Test("使用者決定:設定頁自己關掉的 Agent,聊天送出啟用成功後本機也變成啟用,設定頁開關跟著開(兩處一致)")
+    func chatReactivationTurnsSettingsOn() async {
+        let member = Self.member(enabled: [.codex])
+        let settings = member.agentSettings()
+        #expect(settings?.enabled == [.codex])
+        let provider = ScriptedIntegration(status: [.notEnabled(.claude)])
+        let integration = AgentIntegrationModel(
+            activation: provider, advertises: { true }, onActivated: { member.recordActivated($0) })
+
+        await integration.refresh()
+        await integration.enableIfNeeded(.claude)
+
+        #expect(provider.enableCalls == 1)
+        #expect(settings?.enabled == [.claude, .codex])
+        #expect(member.agentSettings()?.row(for: .claude)?.isEnabled == true)
+    }
+
+    @Test("啟用送出失敗:本機的啟用不變")
+    func failedActivationKeepsSettingsOff() async {
+        let member = Self.member(enabled: [.codex])
+        let provider = ScriptedIntegration(status: [.notEnabled(.claude)])
+        provider.failEnable(with: HostServiceError.unreachable)
+        let integration = AgentIntegrationModel(
+            activation: provider, advertises: { true }, onActivated: { member.recordActivated($0) })
+
+        await integration.refresh()
+        await integration.enableIfNeeded(.claude)
+
+        #expect(member.agentSettings()?.enabled == [.codex])
+    }
 }
 #endif

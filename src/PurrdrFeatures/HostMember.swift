@@ -27,8 +27,6 @@ struct HostMemberEnvironment {
     var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     var usageDisplay = UsageDisplaySetting()
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
-    /// 各主機的 Agent 整合同意與「之後再說」(#828)。
-    var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()
     /// 各主機的檔案管理開關、同意與「之後再說」(#1136)。
     var fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings()
     /// 各主機的提問草稿存放(ADR-0020、#807):每台主機各自一個資料夾(`pruneDrafts` 只清這台看板上沒有的草稿);`nil` 是不存(測試、Demo)。
@@ -98,8 +96,6 @@ package final class HostMember {
     let loginShellSlot = LoginShellSlot()
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
     var agentIntegration: AgentIntegrationModel?
-    /// 這台主機的 Claude Code hook 設定(#989):聊天卡片的開啟入口用,成員重建時一起丟掉。
-    var claudeHooks: ClaudeHooksSettingsModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(

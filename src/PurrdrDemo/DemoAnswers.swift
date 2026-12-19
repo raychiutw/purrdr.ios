@@ -7,7 +7,7 @@ import PurrdrCore
 /// 這裡只記哪個 pane 卡住(herdr 的狀態與 `agent.prompt` 的拒絕碼),請求答掉時由 `finishRequest` 放行。
 ///
 /// - weather-app(`w2:p1`)一開始就卡在 Bash 權限;手機答了就變成完成。
-/// - 在 ledger 輸入「ask terminal」→ 主機讀不懂畫面,以 `terminal_only` 的提問送來(`-demoAgentIntegration` 情境下整合沒裝,聊天卡片出現開啟入口,#949)。
+/// - 在 ledger 輸入「ask terminal」→ 主機讀不懂畫面,以 `terminal_only` 的提問送來。
 /// - 在 ledger(`w1:p1`)輸入觸發語:「trust」→ 資料夾信任(狀態仍是完成,prompt 被 `agent_input_pending` 拒絕),以畫面來源的核准請求送來。
 /// - 模型、effort、權限模式的切換由 `agent.controls.switch` 直接改這裡記的目前值(`switchedModels`、`switchedEfforts`、`permissionModes`),
 ///   不經任何畫面文字(ADR-0037、#1407)。

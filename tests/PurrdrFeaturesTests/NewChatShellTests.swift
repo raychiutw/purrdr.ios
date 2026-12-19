@@ -137,9 +137,8 @@ struct NewChatShellTests {
     func shellIgnoresAgentIntegration() async {
         let host = FakeHost()
         await Self.expectWorkspaceCreated(host)
-        let provider = ScriptedIntegration(status: [AgentIntegrationEntry(agent: .claude, state: .notInstalled)], installFailures: [])
-        let integration = AgentIntegrationModel(
-            provider: provider, consent: InMemoryAgentIntegrationConsent(consented: []), hostKey: "host", isReadOnly: { false })
+        let provider = ScriptedIntegration(status: [.notEnabled(.claude)], installFailures: [])
+        let integration = AgentIntegrationModel.scripted(provider)
         let model = Self.model(host, integration: integration)
         model.folder = "~/ledger"
         model.selection = .shell
@@ -148,7 +147,7 @@ struct NewChatShellTests {
 
         #expect(workspace != nil)
         #expect(!model.integrationBlocked)
-        #expect(provider.installed.isEmpty)
+        #expect(provider.enableCalls == 0)
     }
 
     @Test("開始 Shell 後離開:新建的 Workspace 不會被當成未啟動的半成品關掉")

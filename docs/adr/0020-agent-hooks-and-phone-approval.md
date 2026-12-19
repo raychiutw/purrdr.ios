@@ -20,7 +20,7 @@
   | Codex | ~~維持現狀，等 herdr#4649~~ 見文末 2026-12-07 更新(#1048):經共用 daemon 的手機核准與提問 |
 
 - **手機核准**:等到有人回答為止，上限 24 小時或 Agent 允許的最大值;逾時退回看畫面送按鍵(只適用權限核准;提問見下方 2026-12-02 更新),**不自動放行**。手機與 TUI 先答先贏。每次核准綁請求識別碼;唯讀裝置不能核准。只提供允許一次、拒絕與 Claude 自己的選項。hook 出錯時立刻放手，讓 TUI 照常運作。
-- hook 隨主機服務安裝、同一次同意，主機首頁可單獨關閉。只增刪自己的項目;設定被鎖就不裝;只對 herdr Pane 內的 session 生效;hook 程式就是主機服務的執行檔。
+- hook 是 Agent「啟用」的一項(#1486 補遺):啟用時主機裝好、停用時撤掉,沒有單獨的開關或同意畫面。只增刪自己的項目;設定被鎖就不裝;只對 herdr Pane 內的 session 生效;hook 程式就是主機服務的執行檔。
 
 ## 考慮過但不採用
 
@@ -66,21 +66,15 @@
 
 原本 hook 只隨主機服務安裝(同一次同意),app 只有「關閉」;hook 沒裝成的主機(例如 0.56 之前配對的 SSH 主機)無處補裝。
 
-- **補上開啟入口**:`claude_hooks.install`(`ClaudeHooksManaging.installClaudeHooks`)。入口有兩處,共用同一個 `ClaudeHooksSettingsModel` 與確認對話框:主機設定頁的 hook 開關,以及聊天裡提問卡／核准卡退到「到終端機回答」時的 `ClaudeHookOffer`(只有 Claude Code、hook 沒開、設定沒被鎖、不是唯讀裝置時出現)。
-- **同意方式:使用者按下「開啟」後再確認一次,每次都問,不記住**。沒有沿用 Agent 整合的同意流程(`AgentIntegrationModel` 的每台主機同意一次、可「之後再說」、同意畫面列出會動到的檔案),原因:(1) 這是使用者主動點的一次性動作,不是要在背景補裝,記住同意沒有意義;(2) hook 只在 `~/.claude/settings.json` 加 Purrdr 自己的項目,對話框一句話就能說清楚,不需要檔案清單;(3) 與同一區塊既有的「關閉」確認一致。協定也要求「app 先取得同意再送」,這個確認就是它。唯讀與被鎖的規則在 model 的 `canInstall`。
-- **已知缺口**:主機服務 0.20.0 以前裝的 hook 沒有 `PermissionRequest` 那一筆(手機核准與提問要它)。`claude_hooks.status.result` 只有 `hooks_active`、`claude_found`、`locked_reason`,app 無從判斷「缺這一筆、需重裝」,這類主機看起來已啟用、沒有重裝入口;而 `claude_hooks.install` 的說明是「已裝好時不重複加」,重裝是否補上 `PermissionRequest` 也待 purrdr.host 確認。需要 purrdr.host 補狀態欄位(例如各 hook 事件是否齊全)。
-- **聊天入口的補充規則**(#989 複審):(1) 讀不到狀態(逾時、連不上)時卡片說明並給「再試一次」(`ConversationModel.ClaudeHookOffer.unreadable`、`retryClaudeHook()`),不退回什麼都沒有;(2) **Agent 整合入口優先**:`integrationOfferStatus` 還有東西要處理(沒裝、安裝中、失敗、要重開、讀不到)時 hook 入口不出現,避免同時兩個「開啟」;整合好了才接著出現;(3) **裝好 hook 後不提示重開**:Claude Code 官方文件寫設定檔裡 hook 的直接修改「normally picked up automatically by the file watcher」(code.claude.com/docs/en/hooks,2026-12-06 查證),已在跑的 session 會載入,不像 Agent 整合(#828)要重開 Agent;文件用「normally」,實機是否每次都生效待真機驗證,若實測要重開再補提示。
+- **現況**:`claude_hook` 是 Claude Code「啟用」的一項(見下方 #1486、#1487 補遺);原本單獨的 hook 開關、確認對話框與聊天裡的 `ClaudeHookOffer` 都已刪除。這一節其餘的設計決定(逐題確認、每次都問等)不再適用。
 
 ## 更新(2026-12-06):Antigravity 改為手機核准(#970、purrdr.host#207,取代上方「只通知」與「不採用 PreToolUse 攔截」)
 
 purrdr.host 實測 Antigravity CLI 1.5.25:`PreToolUse` hook 可以擋下或放行 `run_command`,hook 等待期間 TUI 不顯示核准提示、逾時或沒有輸出就照 Antigravity 自己的規則。原本否決的理由(每個工具都觸發、全部都要等手機)用 matcher 只掛 `run_command` 解決,並且只在有裝置收請求時才等。
 
 - **範圍**:Antigravity 的 `run_command` 以 kind `permission` 送到手機(`tool_input_json` 是 agy 的工具參數,指令在 `CommandLine`;`options` 一律空),只有「允許一次」與「拒絕」(含理由,與 Claude 的「拒絕並說明」共用同一張核准卡 `PermissionApprovalCard`)。提問仍走 Pane 按鍵(hook 無法代答)。
-- **語意代價(必須在同意畫面講清楚)**:手機收請求的期間,Antigravity 原本會自動執行的指令也會先送到手機;等你回答時,主機上看不到提問。逾時或沒有裝置在收,hook 不做決定,Antigravity 回到自己 TUI 的提示,**不自動放行也不自動拒絕**。允許後若 Antigravity 的安全審查仍要求確認,TUI 會再問一次。
-- **開關與同意**:主機設定頁 Agent → Antigravity 的「手機核准」(`AntigravityHooksSettingsModel`、`antigravity_hooks.status／install／remove`,`welcome.features` 要有 `antigravity_approval`,沒有就顯示需要更新主機服務、不送出)。**同意方式比照 #989 的 Claude hook**:按下開啟後確認一次,每次都問、不記住;關閉也確認;唯讀、設定被鎖、找不到 Antigravity 不能開。與 Claude 不同的是**沒有隨主機服務一起裝**,預設關閉,使用者要自己開(這是 purrdr.host#207 的安裝行為,app 端據此設計;主機服務是否真的不自動裝只有文件宣稱,待實機確認)。
-- **為何不照票原文「比照 `AgentIntegrationConsent`」(每台主機同意一次、可 `forget`)**:(1) 開關本身就是同意——使用者在 Antigravity 頁主動打開,不是 app 在背景補裝;(2) 這個動作的後果(指令先問手機、主機上看不到提問)是每次開啟都該重讀一次的,記住「已同意」反而讓之後從別的入口開啟時略過這段警告;(3) 不用維護另一份每台主機的同意存放(刪除主機時的 `forget`、升級遷移)。代價:每次開啟多按一次確認。若之後加入聊天裡的開啟入口,再回頭檢討要不要記住。
-- **找不到 Antigravity／主機服務太舊**:區塊照常顯示——找不到時是停用的開關加「請先在主機上開啟一次 Antigravity」,太舊時直接說明要更新主機服務(主機服務區塊只依單一最低版本提示,擋不到這個 0.23 才有的功能,所以不能指望它)。
-- **重複與後續**:`AntigravityHooksSettingsModel`、`HTTPSAntigravityHooksManagement`、`AntigravityHooksSection` 與 Claude hook 的三份高度重複,本次刻意不抽共用(兩份差在功能旗標判斷、錯誤碼與文字)。**第三個 Agent 出現前要先抽成泛型**。同時,Claude hook 的確認按鈕若寫成 `Task { await … }` 會被對話框收起吃掉(見 #1002)。
+- **語意代價(啟用 Agent 前要讓使用者知道)**:手機收請求的期間,Antigravity 原本會自動執行的指令也會先送到手機;等你回答時,主機上看不到提問。逾時或沒有裝置在收,hook 不做決定,Antigravity 回到自己 TUI 的提示,**不自動放行也不自動拒絕**。允許後若 Antigravity 的安全審查仍要求確認,TUI 會再問一次。
+- **開關與同意**:現況是 Antigravity「啟用」的一項(`agent_activation` 的 `antigravity_approval`,見 #1486 補遺),沒有獨立開關與同意畫面;預設是否啟用跟著「啟用 Agent」。
 - **未驗證**:實機上 Antigravity 實際跑指令時手機卡片與主機端行為,待使用者驗證。
 
 ## 更新(2026-12-07):Codex 手機核准與提問(#1048、purrdr.host#211／#252／#253,取代上方「Codex 維持現狀」)
@@ -98,31 +92,26 @@ Codex 的共用 app-server daemon 讓主機服務能收到 Codex 的核准與提
 
 ## 補遺(2026-12-08):Agent 設定單一呈現(#1148、spec #1144)
 
-**只改呈現位置,不改同意規則**:Agent 整合(每台主機同意一次、「之後再說」被記住、`AgentIntegrationModel` 狀態機)與各種 hook 的確認(每次都問、不記住)都照舊,上面所有決定不變。
+**只改呈現位置**(同意規則後來整個取消,見下方 #1486、#1487 補遺)。
 
 - **啟用開關在 Agent 列表頁**(設定 > 主機 > Agent):每種 Agent 一組,列上就是 switch;下一列是就地展開的系統 DisclosureGroup(標籤「<Agent 名> Settings」),沒有第 4 層詳細頁,整合沒裝或剛裝失敗時(已啟用且偵測到)直接標「Needs Setup」,不必進到第 4 層才看得到(`AgentSetupPresentation.needsSetup`)。
-- **詳細頁的整合與 hook 同在預設收起的「Advanced」**:整合列(`AgentIntegrationRow`)、Claude Code hook、Antigravity 手機核准、Codex 標題設定同一區;兩套安裝的同意仍分開,不合併。需要設定、安裝中或裝好等重開時預設展開,使用者點過就照使用者的。
 - **整合安裝文案只有一份來源**:`AgentIntegrationCopy`(標題、各情境說明、唯讀說明、重開提示)。聊天卡片 `AgentIntegrationCard`、提問／核准卡入口 `TerminalAnswerIntegrationOffer`(重用同一張卡)與設定頁整合列共用它;失敗原因與手動指令仍由 `AgentIntegrationModel` 給。
 - 聊天(動線 C)、新增聊天(動線 B)、新增主機引導的位置與行為不變。
 
 ## 補遺(2026-12-10):Agent 頁併入詳細頁、用量讀取在展開內(spec #1260、票 #1261)
 
-延續 2026-12-08 補遺,同意規則仍不變(整合每台主機一次、hook 每次都問)。設定最多 3 層(ADR-0025 補遺)後:
+延續 2026-12-08 補遺。設定最多 3 層(ADR-0025 補遺)後(展開內容後來也已簡化為單一開關加一句狀態,見 #1486 補遺):
 
-- **Agent 詳細頁(第 4 層)併進 Agent 頁**:每種 Agent 一列(啟用開關加一句狀態,「Needs Setup」仍標在列上),**展開才看設定**,展開內依序「常用、用量讀取、進階」(#1265 實作,規則在 `AgentExpansionPlan`):**常用**是偵測結果、整合安裝狀態與提醒(需要設定時預設展開)、手機核准入口(Claude Code hook、Antigravity 手機核准);**用量讀取**是讀用量的開關(全 app 唯一,Antigravity 要先同意;Claude、Codex 走 API 沒有開關);**進階**是低頻的 Codex 標題設定與 Codex 啟動器(沒有低頻項目的 Agent 不顯示進階)。各自的同意仍分開、一律用統一的「寫入主機設定」sheet。沒啟用的 Agent 只留偵測結果並請先開啟;唯讀裝置停用會寫主機的項目並說明。(取代原「整合與手機核准都收在進階」:需要設定的提醒不該藏在進階裡。)
+- **Agent 詳細頁(第 4 層)併進 Agent 頁**:每種 Agent 一列(啟用開關加一句狀態,「Needs Setup」仍標在列上),**展開才看設定**,展開內依序「常用、用量讀取、進階」(#1265 實作,規則在 `AgentExpansionPlan`):**常用**是偵測結果、整合安裝狀態與提醒(需要設定時預設展開)、手機核准入口(Claude Code hook、Antigravity 手機核准);**用量讀取**是讀用量的開關(全 app 唯一,Antigravity 要先同意;Claude、Codex 走 API 沒有開關);**進階**是低頻的 Codex 標題設定與 Codex 啟動器(沒有低頻項目的 Agent 不顯示進階)。沒啟用的 Agent 只留偵測結果並請先開啟;唯讀裝置停用會寫主機的項目並說明。(取代原「整合與手機核准都收在進階」:需要設定的提醒不該藏在進階裡。)
 - 「讀取用量」開關只在這裡(ADR-0028 補遺),不在主機頁與用量頁。
-
-## 補遺(2026-12-10):統一的「寫入主機設定」同意 sheet(spec #1260、票 #1262)
-
-- **五處同意畫面形式一致**:Agent 整合、Claude Code hook(設定頁與聊天卡片)、Antigravity 手機核准、Codex 標題設定、Codex 啟動器,一律用同一個 sheet(`WriteHostConsentSheet`,內容 `WriteHostConsent`):摘要、**列出會改的檔案**、必知後果、同意與取消。取代 hook 與 Codex 標題設定的 confirmationDialog、Codex 啟動器的 alert。
-- **記憶規則不變**:hook、Antigravity、Codex 標題與啟動器**每次都問、不記住**;Agent 整合**每台主機同意一次**並有「之後再說」(sheet 多一顆)。票文「每次都問、不記住」與 Agent 整合現有規則衝突時,**採本 ADR 條文**(整合維持每台主機一次)。
-- **修訂 Claude hook「不需要檔案清單」的理由(上方 #989 第 (2) 點)**:統一元件要求列出會改的檔案,Claude hook 現在也列 `~/.claude/settings.json`;「每次都問、不記住」不變。
-- **關閉仍是 confirmationDialog**(點按鈕觸發的破壞性確認,DESIGN「確認元件」)。
-- 同意按鈕同步呼叫 `accept…()`(#1002)。Codex 啟動器新增 `acceptInstall()`(同步離開確認狀態再開 Task)。
-- 檔案路徑照主機端實測;**Antigravity 的 `~/.gemini/config/hooks.json` 與 Codex 啟動器、Codex 標題設定的備註檔未經主機端逐項核對**,待 purrdr.host 回報實際路徑後校正。
 
 ## 補遺(2026-12-19,#1486、spec #1483):啟用 Agent 取代逐項開關
 
-- 設定頁的 Claude Code hook 開關、Antigravity 手機核准開關、Codex 標題設定與它們的同意畫面、關閉確認已刪;「啟用 Agent」就是同意(見 ADR-0002 同日補遺),主機依 `agent_activation.*` 登記裝好或還原。上面每次都問、不記住的規則,在設定頁不再適用;聊天裡的 hook 入口待 #1487 改完前仍照舊。
+- 設定頁的 Claude Code hook 開關、Antigravity 手機核准開關、Codex 標題設定與它們的同意畫面、關閉確認已刪;「啟用 Agent」就是同意(見 ADR-0002 同日補遺),主機依 `agent_activation.*` 登記裝好或還原。上面每次都問、不記住的規則,在設定頁不再適用;聊天裡的入口已於 #1487 改成狀態加「再試一次」(見下方補遺)。
 - 手機核准與提問的行為(請求識別碼、逾時、拒絕並說明)不變。
 
+## 補遺(2026-12-19,#1487、spec #1483):聊天裡的入口不再有同意流程
+
+- 聊天讀不到對話的卡片、提問卡與核准卡「到終端機回答」的入口,改成呈現主機狀態加「再試一次」(= 再送一次 `agent_activation.enable`):「正在設定…」、失敗原因加可拷貝指令、被主機設定鎖住時白話說明且不給重試(只看每項的 `state`,原因碼只用來挑說明)。沒有同意畫面。
+- Agent 整合的同意存放(每台主機一次)與「之後再說」、統一的「寫入主機設定」同意 sheet、Claude Code hook 的獨立開關與聊天入口一併刪除;`claude_hook` 是 Claude Code「啟用」的一項。理由同上方 #1486 補遺:啟用 Agent 就是同意,多支手機的啟用由主機記錄。
+- 沒設定好的 Agent 在聊天出現時自動送一次啟用(不需要使用者再按);若是使用者在設定頁自己關掉的 Agent(使用者決定),啟用送出成功後這支手機的「啟用哪些 Agent」一併加上它,設定頁開關跟著開;啟用以各裝置為準、不跨裝置對帳。

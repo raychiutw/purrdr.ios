@@ -19,7 +19,6 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// 聊天用量讀取延遲幾秒才回應(#644):用量環先轉圈、之後換成結果。
         case usageReadDelayed
         /// Agent 整合沒裝(#828):weather-app 的 Claude Code 整合沒裝,聊天沒有 session,顯示「需要安裝整合」卡片。
-        case agentIntegration
         /// 新裝置核准(#904):有一支新裝置「示範 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
         case deviceApproval
         /// 新裝置核准(#1117):「示範 iPad」與「示範 iPhone」兩支同時在等(多筆待核准請求)。
@@ -32,7 +31,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
-            .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
+            .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed,
             .deviceApproval, .deviceApprovalMany, .deviceApprovalLater, .codexRequests,
         ]
 
@@ -52,7 +51,6 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .needsYouLater: .demoNeedsYouLater
             case .goesOffline: .demoGoesOffline
             case .usageReadDelayed: .demoUsageReadDelayed
-            case .agentIntegration: .demoAgentIntegration
             case .deviceApproval: .demoDeviceApproval
             case .deviceApprovalMany: .demoDeviceApprovalMany
             case .deviceApprovalLater: .demoDeviceApprovalLater

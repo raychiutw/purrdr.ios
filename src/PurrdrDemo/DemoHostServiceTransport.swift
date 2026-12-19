@@ -285,40 +285,6 @@ actor DemoHostServiceSession: WebSocketSession {
                 await host.updateProtocolState { $0.codexLauncherInstalled = false }
                 return .codexLauncherRemoveResult(.init(requestId: request.requestId, installed: false, supported: true))
             }
-        case .agentIntegrationStatus(let request):
-            await serve(request.requestId) {
-                let missing = await host.protocolState.agentIntegrationMissing
-                let byPurrdr = await host.protocolState.agentIntegrationInstalledByPurrdr
-                let entries = ["claude", "codex"].map { Self.integration($0, missing: missing, byPurrdr: byPurrdr) }
-                return .agentIntegrationStatusResult(.init(requestId: request.requestId, integrations: entries))
-            }
-        case .agentIntegrationInstall(let request):
-            await serve(request.requestId) {
-                await host.updateProtocolState {
-                    $0.agentIntegrationMissing.remove(request.agent)
-                    $0.agentIntegrationInstalledByPurrdr.insert(request.agent)
-                }
-                let state = await host.protocolState
-                return .agentIntegrationInstallResult(.init(
-                    requestId: request.requestId,
-                    integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr),
-                    restartRequired: true))
-            }
-        case .agentIntegrationRestore(let request):
-            await serve(request.requestId) {
-                let before = await host.protocolState
-                let wasByPurrdr = before.agentIntegrationInstalledByPurrdr.contains(request.agent)
-                if wasByPurrdr {
-                    await host.updateProtocolState {
-                        $0.agentIntegrationMissing.insert(request.agent)
-                        $0.agentIntegrationInstalledByPurrdr.remove(request.agent)
-                    }
-                }
-                let state = await host.protocolState
-                return .agentIntegrationRestoreResult(.init(
-                    requestId: request.requestId, restored: wasByPurrdr, reason: wasByPurrdr ? nil : .notInstalledByPurrdr,
-                    integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr)))
-            }
         case .agentActivationStatus(let request):
             await serve(request.requestId) {
                 .agentActivationStatusResult(.init(requestId: request.requestId, agents: await Self.activations(host, restartFor: nil)))
@@ -327,10 +293,7 @@ actor DemoHostServiceSession: WebSocketSession {
             await serve(request.requestId) {
                 await host.updateProtocolState {
                     $0.activatedAgents.insert(request.agent)
-                    // 啟用就是同意:該 Agent 要的設定全部裝好(包含 herdr 整合)。
-                    $0.agentIntegrationMissing.remove(request.agent)
-                    $0.agentIntegrationInstalledByPurrdr.insert(request.agent)
-                    // Antigravity 的用量讀取也跟著啟用裝好(#1486,與真主機一致);用量頁才有它的圓環卡。
+                    // 啟用就是同意:Antigravity 的用量讀取也跟著啟用裝好(#1486,與真主機一致)。
                     if AgentID(herdrName: request.agent) == .agy { $0.antigravityUsageInstalled = true }
                 }
                 return .agentActivationEnableResult(.init(
@@ -340,7 +303,6 @@ actor DemoHostServiceSession: WebSocketSession {
             await serve(request.requestId) {
                 await host.updateProtocolState {
                     $0.activatedAgents.remove(request.agent)
-                    if $0.agentIntegrationInstalledByPurrdr.remove(request.agent) != nil { $0.agentIntegrationMissing.insert(request.agent) }
                     if AgentID(herdrName: request.agent) == .agy { $0.antigravityUsageInstalled = false }
                 }
                 return .agentActivationDisableResult(.init(
@@ -517,7 +479,7 @@ actor DemoHostServiceSession: WebSocketSession {
         return ["claude", "codex", "agy"].map { agent in
             let enabled = state.activatedAgents.contains(agent)
             var items: [HostServiceProtocol.AgentActivationItem] = [
-                .init(item: "agent_integration", state: state.agentIntegrationMissing.contains(agent) ? .notInstalled : .installed)
+                .init(item: "agent_integration", state: enabled ? .installed : .notInstalled)
             ]
             if AgentID(herdrName: agent) == .claude { items.append(.init(item: "claude_hook", state: enabled ? .installed : .notInstalled)) }
             return HostServiceProtocol.AgentActivation(
@@ -525,15 +487,8 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
-    private static func integration(_ agent: String, missing: Set<String>, byPurrdr: Set<String>) -> HostServiceProtocol.AgentIntegration {
-        let isMissing = missing.contains(agent)
-        return HostServiceProtocol.AgentIntegration(
-            agent: agent, state: isMissing ? .notInstalled : .current, version: isMissing ? nil : 2, latestVersion: isMissing ? nil : 2,
-            installedByPurrdr: byPurrdr.contains(agent))
-    }
-
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_ultracode", "pane_screen_state", "pane_screen_agents_status"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_ultracode", "pane_screen_state", "pane_screen_agents_status"]
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
