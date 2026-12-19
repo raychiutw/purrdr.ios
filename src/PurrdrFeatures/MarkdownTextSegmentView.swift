@@ -92,7 +92,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
 
 /// 不可編輯、可選取、不自己捲動;內距歸零(#766 原型的 tuned 設定),TextKit 2。
 /// VoiceOver 依段落朗讀:每段一個元素,段內的連結與主機路徑各自一個可點的元素。
-final class MarkdownSegmentTextView: UITextView {
+final class MarkdownSegmentTextView: ProgrammaticSelectionTextView {
     var openURL: OpenURLAction?
     /// 長按不進入文字選取(#1523):由外層(列表或 SwiftUI)的訊息選單接手;點兩下與拖曳把手的選取不受影響。
     var leavesLongPressToMessageMenu = false

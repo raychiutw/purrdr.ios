@@ -168,9 +168,53 @@ struct AgentTextSelectionTests {
         #expect(block.blockText == "swift test\nswift build")
         let frame = block.convert(block.bounds, to: scroll)
         controller.selectMessageText(at: CGPoint(x: frame.midX, y: frame.midY))
-        let overlay = try #require(scroll.subviews.compactMap { $0 as? BlockSelectionOverlay }.first, "沒有出現區塊選取")
+        let overlay = try #require(Self.findOverlays(mounted.window).first, "沒有出現區塊選取")
         #expect(overlay.isFirstResponder)
         #expect((overlay.text as NSString).substring(with: overlay.selectedRange) == "swift test\nswift build")
+        // 綁在區塊所在的 cell 上(跟著 cell 走、重用時一起收),不蓋在整個列表上;VoiceOver 不讀第二次。
+        #expect(overlay.enclosingCell != nil, "區塊選取沒有綁在 cell 內")
+        #expect(overlay.superview !== scroll)
+        #expect(!overlay.isAccessibilityElement && overlay.accessibilityElementsHidden)
+        // 捲動一開始就移除,不留殘影。
+        controller.scrollViewWillBeginDragging(scroll)
+        #expect(Self.findOverlays(mounted.window).isEmpty, "開始捲動後區塊選取還在")
+    }
+
+    @Test("「選擇」等選單收起才做:排進待辦不立刻選,選單結束後才選並叫出選單(#1524)")
+    func selectWaitsForTheMenuToEnd() async throws {
+        let (mounted, text, controller) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let word = (text.text as NSString).range(of: "export")
+        let start = try #require(text.position(from: text.beginningOfDocument, offset: word.location))
+        let wordEnd = try #require(text.position(from: start, offset: word.length))
+        let wordRange = try #require(text.textRange(from: start, to: wordEnd))
+        let rect = try #require(text.selectionRects(for: wordRange).first).rect
+        let point = text.convert(CGPoint(x: rect.midX, y: rect.midY), to: scroll)
+        controller.requestSelectMessageText(at: point)
+        #expect(!text.isFirstResponder, "選單還沒收起就選取了")
+        controller.runPendingSelection()
+        #expect((text.text as NSString).substring(with: text.selectedRange) == "export")
+        controller.runPendingSelection()  // 只做一次
+    }
+
+    @Test("「選擇」按在訊息的空白處:選最近的文字,不是什麼都不做(#1524)")
+    func selectOnBlankSpaceSelectsNearestText() async throws {
+        let (mounted, text, controller) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let frame = text.convert(text.bounds, to: scroll)
+        // 文字元件右側外面(同一列、沒有字的地方)。
+        controller.selectMessageText(at: CGPoint(x: scroll.bounds.maxX - 2, y: frame.minY + 4))
+        #expect(text.isFirstResponder)
+        #expect(text.selectedRange.length > 0)
+    }
+
+    static func findOverlays(_ view: UIView) -> [BlockSelectionOverlay] {
+        var found: [BlockSelectionOverlay] = []
+        if let overlay = view as? BlockSelectionOverlay { found.append(overlay) }
+        for subview in view.subviews { found += findOverlays(subview) }
+        return found
     }
 
     static func findAnchors(_ view: UIView) -> [BlockTextAnchorView] {
