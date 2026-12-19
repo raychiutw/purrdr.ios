@@ -83,7 +83,7 @@ struct ConfirmationDialogTaskTests {
         // accept 是同步函式,放進 Task 一樣晚於對話框收起(規則之前自相矛盾、永遠不命中)
         #expect(count(#"Button("Yes") { Task { model.acceptInstall() } }"#) == 1)
         #expect(count(#"Button("Yes") { Task { await model.acceptTurnOff()?.value } }"#) == 1)
-        // 沒有前導 `.` 的呼叫(extension 裡直接寫 `confirmationDialog(`,ClaudeHooksSection 就是)
+        // 沒有前導 `.` 的呼叫(extension 裡直接寫 `confirmationDialog(`,曾經的 ClaudeHooksSection 就是)
         #expect(count(#"Button("Go") { Task { await model.confirm() } }"#, dialog: "confirmationDialog(title, isPresented: p)") == 1)
         // 通過:同步 accept、不是 confirm／accept 開頭的、在 dialog 外面的 Task
         #expect(count(#"Button("Yes") { model.acceptInstall() }"#) == 0)

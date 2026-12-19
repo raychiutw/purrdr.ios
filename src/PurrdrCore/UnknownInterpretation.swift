@@ -28,6 +28,8 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case statusBar = "status_bar"
     /// `slash.list` 依 Agent 分開列時,主機回的 Agent 不是這個聊天的(或沒說是哪個)。
     case slashListAgent = "slash_list_agent"
+    /// 啟用 Agent 的狀態裡有認不得的項目、狀態或原因碼(`agent_activation.*`)。
+    case agentActivation = "agent_activation"
 }
 
 public enum UnknownInterpretation {

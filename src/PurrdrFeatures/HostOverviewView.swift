@@ -25,7 +25,6 @@ struct HostOverviewView: View {
 
     private var isReadOnly: Bool { overview.status == .readOnly }
 
-    @State private var antigravityUsage: PlanUsageModel?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -58,11 +57,6 @@ struct HostOverviewView: View {
         .appGroupedList()
         .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("sheet.hosts")
-        .background {
-            Color.clear.modifier(
-                AgentHookConsents(
-                    statusModels: hostID.flatMap { statusCache.models(for: $0, hosts: hosts) }, usage: antigravityUsage))
-        }
         .refreshable {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.refreshOverviewFacts(for: overview.host)
@@ -114,11 +108,7 @@ struct HostOverviewView: View {
             settingsSection
         case .agents:
             if let model = statusCache.agentSettings(for: overview.host, hosts: hosts) {
-                HostAgentsContent(
-                    host: overview.host, model: model, integration: hosts.member(for: overview.host).agentIntegrationModel(),
-                    statusModels: hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
-                    isReadOnly: isReadOnly,
-                    antigravityUsage: $antigravityUsage)
+                HostAgentsContent(host: overview.host, model: model, isReadOnly: isReadOnly)
             }
         case .remove:
             if let hostID { removeSection(hostID) }

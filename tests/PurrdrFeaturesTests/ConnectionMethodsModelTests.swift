@@ -96,6 +96,42 @@ struct ConnectionMethodsModelTests {
         #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, true, false])
     }
 
+    @Test("改用這組連線:目前使用那組不提供;改用後換成它(#1498)")
+    func useConnectionOffer() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+        #expect(!model.canUseConnection(ids[0], of: host.id))
+        #expect(model.canUseConnection(ids[1], of: host.id))
+        try model.selectConnection(ids[1], of: host.id)
+        #expect(!model.canUseConnection(ids[1], of: host.id))
+        #expect(model.canUseConnection(ids[0], of: host.id))
+        #expect(!model.canUseConnection(ConnectionID(UUID()), of: host.id))
+    }
+
+    @Test("改用這組連線:成功回 true 並換成那組(畫面據此退回連線方式頁);目前使用或不存在回 false(#1498)")
+    func useConnectionReportsSwitch() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+        #expect(try model.useConnection(ids[0], of: host.id) == false)
+        #expect(try model.useConnection(ids[2], of: host.id) == true)
+        #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, false, true])
+        #expect(try model.useConnection(ids[2], of: host.id) == false)
+    }
+
+    @Test("儲存編輯非目前使用那組:目前使用不變(#1498)")
+    func savingEditOfOtherConnectionKeepsCurrent() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+        let edited = host.replacingConnection(ids[1], with: .https(Self.otherAddress))
+        try store.save(edited)  // 編輯器先存檔,再通知 model
+        model.didSave(edited, selectingHost: false)
+        #expect(store.hosts[0].currentConnectionID == ids[0])
+        #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [true, false, false])
+    }
+
     @Test("指定目前使用:合併列表立刻換成新連線的成員,不留著舊連線")
     func selectCurrentRebuildsMergedListSource() throws {
         let host = HostConfiguration(name: "Studio", connection: Self.relayConnection).addingConnection(Self.sshConnection)

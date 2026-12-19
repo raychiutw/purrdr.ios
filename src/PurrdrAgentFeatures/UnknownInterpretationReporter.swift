@@ -32,6 +32,11 @@ package final class UnknownInterpretationReporter {
         }
     }
 
+    /// 已經算好的類別(啟用 Agent 的狀態,沒有 Agent 種類可記)。
+    package func note(kinds: Set<InterpretationKind>, to events: DiagnosticEvents?) {
+        record(kinds, agent: nil, to: events)
+    }
+
     package func note(requests: [HostServiceProtocol.AgentRequest], agent: String?, to events: DiagnosticEvents?) {
         record(UnknownInterpretation.kinds(in: requests), agent: agent, to: events)
     }
