@@ -16,7 +16,7 @@ final class HostFailoverUITests: XCTestCase {
         let status = app.descendants(matching: .any)["hosts.status"].firstMatch
         XCTAssertTrue(status.waitUntilExists(timeout: 60))
         // 備援完成後主機頁狀態名稱是「Online · Failed Over」(#1497)。
-        let failedOverTitle = app.staticTexts["Online · Failed Over"]
+        let failedOverTitle = status.staticTexts["Online · Failed Over"]
         XCTAssertTrue(failedOverTitle.waitUntilExists(timeout: 60), "備援中主機頁狀態沒有「Online · Failed Over」")
         let connection = app.overviewRow("hosts.connection")
         XCTAssertTrue(connection.waitUntilExists(timeout: 10))

@@ -323,7 +323,7 @@ struct HostStatusRow: View {
                         .skeleton(identifier: "hosts.status.skeleton")
                 } else {
                     HStack(spacing: 10) {
-                        HostStatusIndicator(status: overview.status)
+                        HostStatusIndicator(overview: overview)
                         Text(verbatim: presentation.title)
                             .font(.headline)
                     }
@@ -338,10 +338,10 @@ struct HostStatusRow: View {
 
 /// 連線狀態的圓點(線上、讀取中、有問題各一種;狀態用圖示加文字,不只靠顏色)。
 struct HostStatusIndicator: View {
-    let status: HostOverview.Status
+    let overview: HostOverview
 
     var body: some View {
-        switch HostStatusPresentation(status).indicator {
+        switch HostStatusPresentation(overview).indicator {
         case .accent:
             Circle().fill(StatusTone.accent.style).frame(width: 8, height: 8).accessibilityHidden(true)
         case .progress:
