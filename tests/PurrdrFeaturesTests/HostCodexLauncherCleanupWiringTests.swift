@@ -28,7 +28,7 @@ struct HostCodexLauncherCleanupWiringTests {
     private func connect(_ member: HostMember, through connection: LauncherCleaningConnection) async {
         await connection.fake.stub(.snapshot, HostSnapshot(version: "0.9.5", agents: []))
         await member.list.updates.load()
-        await member.themeReferenceCleanup?.value
+        await member.connectionCleanups?.value
     }
 
     @Test("啟動器已安裝：連線建立後送 remove")
@@ -47,7 +47,7 @@ struct HostCodexLauncherCleanupWiringTests {
         let connection = LauncherCleaningConnection(installed: true)
         let member = makeMember(connection: connection)
 
-        #expect(member.themeReferenceCleanup == nil)
+        #expect(member.connectionCleanups == nil)
         #expect(connection.statusCount == 0)
         #expect(connection.removeCount == 0)
     }

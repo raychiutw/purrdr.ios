@@ -641,9 +641,8 @@ public actor HTTPSHostConnection: HostConnection {
         // 帶送出識別碼的請求在主機服務重啟前沒做完(#892):以 herdr 錯誤的形式交給送出規則(`PromptDelivery` 換成「主機重啟」),
         // 其他操作照 herdr 拒絕顯示原文。
         case .requestInterrupted: HerdrError.herdr(code: HerdrError.requestInterruptedCode, message: message.message)
-        // Codex 啟動器(#796):~/.local/bin/codex 是使用者自己的檔案、Windows 不支援。
-        case .codexLauncherExists: CodexLauncherError.codexAlreadyThere
-        case .codexLauncherUnsupported: CodexLauncherError.unsupported
+        // Codex 啟動器只剩背景清除(#1484),錯誤碼都被靜默吞掉:當成讀不懂的回應。
+        case .codexLauncherExists, .codexLauncherUnsupported: HostServiceError.unexpectedResponse
         // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
         case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
         case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled

@@ -158,25 +158,22 @@ package final class HostMember {
             host: capabilities.youShouldKnow.value ?? UnavailableYouShouldKnow(), hostID: hostID, consent: capabilities.consent)
     }
 
-    /// 最近一次連線建立後的清除(主題參考檔 #1347、Codex 啟動器 #1484)。
-    private(set) var themeReferenceCleanup: Task<Void, Never>?
+    /// 最近一次連線建立後的一次性清理(主題參考檔 #1347、Codex 啟動器 #1484);測試等它做完。
+    private(set) var connectionCleanups: Task<Void, Never>?
 
-    /// 每次連線建立後呼叫:背景清除舊版 app 留下的主題參考檔;唯讀以這次連線讀到的為準並記下。
+    /// 每次連線建立後呼叫:背景清除舊版 app 留下的東西;唯讀以這次連線讀到的為準並記下(只讀一次,各清理共用)。
     func connectionEstablished() {
-        let themeCleaner = capabilities.themeReferenceCleaner.value
-        let launcherCleaner = capabilities.codexLauncherCleaner.value
-        guard themeCleaner != nil || launcherCleaner != nil else { return }
+        let candidates: [(any HostLeftoverClearing)?] = [capabilities.themeReferenceCleaner.value, capabilities.codexLauncherCleaner.value]
+        let cleaners = candidates.compactMap { $0 }
+        guard !cleaners.isEmpty else { return }
         let herdrClient = self.client
         let hostState = self.state
-        let isReadOnly: @MainActor () async throws -> Bool = {
-            let isReadOnly = try await herdrClient.isReadOnlyDevice()
-            hostState.readOnly.replace(isReadOnly: isReadOnly)
-            return isReadOnly
-        }
-        themeReferenceCleanup = Task {
-            if let themeCleaner { await HostThemeReferenceCleanup.run(host: themeCleaner, isReadOnly: isReadOnly) }
-            // Codex 啟動器已從 app 移除(#1484):同一次連線再清掉舊版留在主機上的啟動器,與上面一樣靜默、下次連線再試。
-            if let launcherCleaner { await HostCodexLauncherCleanup.run(host: launcherCleaner, isReadOnly: isReadOnly) }
+        connectionCleanups = Task {
+            await HostLeftoverCleanup.runAll(cleaners, isReadOnly: {
+                let isReadOnly = try await herdrClient.isReadOnlyDevice()
+                hostState.readOnly.replace(isReadOnly: isReadOnly)
+                return isReadOnly
+            })
         }
     }
 }
