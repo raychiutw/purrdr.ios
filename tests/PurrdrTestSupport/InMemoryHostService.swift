@@ -5,7 +5,7 @@ import Synchronization
 
 /// 測試用的記憶體主機服務傳輸:與 `DemoHostServiceTransport` 同一個 seam(`HostServiceTransport`)，不開 socket。
 ///
-/// 握手自動回 `welcome`;其他訊息交給 `handler`,它回幾則就送幾則(空陣列代表主機不回應)。
+/// 握手自動回 `welcome`;其他訊息交給 `handler`,它回幾則就送幾則(空陣列代表主機不回應;預設 `rejectsUnhandled` 立刻回 `invalid_message`,不讓請求白等到期限)。
 public final class InMemoryHostService: HostServiceTransport {
     public typealias Handler = @Sendable (HostServiceProtocol.ClientMessage) -> [HostServiceProtocol.ServerMessage]
 
@@ -45,7 +45,7 @@ public final class InMemoryHostService: HostServiceTransport {
     private let state = Mutex(State())
 
     public init(hostServiceVersion: String = InMemoryHostService.currentHostServiceVersion, herdrVersion: String = "0.9.5", readOnly: Bool = false,
-        features: [String] = [], handler: @escaping Handler = { _ in [] },
+        features: [String] = [], handler: @escaping Handler = InMemoryHostService.rejectsUnhandled,
         hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
     ) {
         self.hostIdentity = hostIdentity

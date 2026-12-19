@@ -16,11 +16,18 @@ extension InMemoryHostService {
         }
     }
 
+    /// `serving` 的預設:沒人處理的請求立刻回 `invalid_message`(舊版主機服務不認得訊息的做法,app 轉成 unsupported)。
+    /// 不回應會讓請求一路等到期限(預覽、對話等 20 秒的 `HostCommandDeadline`),測試白白閒置;
+    /// 真的要模擬「主機不回應」的測試明確傳 `{ _ in [] }`。
+    public static let rejectsUnhandled: Handler = { message in
+        [.errorMessage(.init(requestId: message.requestID, code: .invalidMessage, message: "unhandled in test"))]
+    }
+
     /// 每次 `agents.list` 依序(握手回報的 herdr 版本取第一個 snapshot 的版本)回一個 snapshot,用完後一直回最後一個(不會讓請求等不到回應)。
-    /// 其他請求交給 `otherwise`(預設不回應)。
+    /// 其他請求交給 `otherwise`(預設立刻回 `invalid_message`)。
     public static func serving(
         snapshots: [HostSnapshot], readOnly: Bool = false,
-        otherwise: @escaping Handler = { _ in [] }, hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
+        otherwise: @escaping Handler = InMemoryHostService.rejectsUnhandled, hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
     ) -> InMemoryHostService {
         let remaining = SnapshotQueue(snapshots)
         return InMemoryHostService(herdrVersion: snapshots[0].version, readOnly: readOnly, handler: { message in
@@ -33,7 +40,7 @@ extension InMemoryHostService {
     /// 錄製的 herdr 回應行(`Fixtures.data(...)`)先由 SSH 解析層判讀成 snapshot,再由記憶體主機以 `agents.list` 回出(錯誤 envelope 不適用,判讀失敗直接中止)。
     public static func serving(
         recordedSnapshots wires: [Data], readOnly: Bool = false,
-        otherwise: @escaping Handler = { _ in [] }, hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
+        otherwise: @escaping Handler = InMemoryHostService.rejectsUnhandled, hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
     ) async -> InMemoryHostService {
         var snapshots: [HostSnapshot] = []
         for wire in wires {

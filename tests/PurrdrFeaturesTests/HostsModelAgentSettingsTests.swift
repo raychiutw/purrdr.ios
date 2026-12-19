@@ -26,7 +26,7 @@ struct HostsModelAgentSettingsTests {
     /// 主機服務(經 SSH 橋接)回報主機上裝了哪些 Agent(`agents.installed`,#783)。
     static func service(installed: Set<String> = [], all: [String] = ["claude", "codex", "agy", "grok", "pi", "omp"]) -> InMemoryHostService {
         InMemoryHostService { message in
-            guard case .agentsInstalled(let request) = message else { return [] }
+            guard case .agentsInstalled(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
             return [.agentsInstalledResult(.init(requestId: request.requestId, agents: all.map { .init(agent: $0, installed: installed.contains($0)) }))]
         }
     }

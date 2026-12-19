@@ -27,13 +27,17 @@ struct TestDataAnonymityTests {
     static func violations(in text: String) -> [String] {
         let range = NSRange(text.startIndex..., in: text)
         var found: [String] = []
-        for match in tailnetPattern.matches(in: text, range: range) {
+        // 快篩:兩種規則都需要固定的字面片段(`.ts.net`、`@`),沒有就不必跑正規式。
+        // 整個 src／tests 每個檔案都跑兩輪 NSRegularExpression 在 Debug 要十幾秒,佔住 cooperative 執行緒(同 #1478)。
+        let mayHaveTailnet = text.contains(".ts.net")
+        let mayHaveEmail = text.contains("@")
+        for match in mayHaveTailnet ? tailnetPattern.matches(in: text, range: range) : [] {
             let labels = text[Range(match.range(at: 1), in: text)!].lowercased().split(separator: ".")
             if labels.count >= 2, let tailnet = labels.last, !allowedTailnetLabels.contains(String(tailnet)) {
                 found.append("tailnet 名稱")
             }
         }
-        for match in emailPattern.matches(in: text, range: range) {
+        for match in mayHaveEmail ? emailPattern.matches(in: text, range: range) : [] {
             let domain = text[Range(match.range(at: 1), in: text)!].lowercased()
             // ssh 的 `user@主機`:IP 位址與 `*.ts.net`(由 tailnet 規則檢查)不是信箱。
             if domain.hasSuffix(".ts.net") || domain.allSatisfy({ $0.isNumber || $0 == "." }) { continue }
