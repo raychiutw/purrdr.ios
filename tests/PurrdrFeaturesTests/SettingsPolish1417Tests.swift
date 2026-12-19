@@ -38,14 +38,13 @@ struct SettingsPolish1417Tests {
         #expect(!HostHomeLayout.settingsRows(for: unpaired, content: .all).contains(.ade))
     }
 
-    @Test("Agent 開著才直接顯示設定;關著不顯示;沒有展開標題")
-    func agentSettingsInline() throws {
-        let on = AgentExpansionPlan.make(agent: .claude, isEnabled: true, showsIntegration: false, isReadOnly: false)
-        #expect(on.showsInline)
-        let off = AgentExpansionPlan.make(agent: .claude, isEnabled: false, showsIntegration: false, isReadOnly: false)
-        #expect(!off.showsInline)
+    @Test("Agent 頁只有每種 Agent 一列:沒有展開標題、子開關與同意畫面(#1486)")
+    func agentRowsHaveNoSubSettings() throws {
         let agents = try SourceScan.file("HostAgentPages.swift")
-        #expect(!agents.contains("DisclosureGroup(isExpanded: expansion"))
+        #expect(!agents.contains("DisclosureGroup"))
+        for removed in ["AgentHookConsents", "WriteHostConsentSheet", "ClaudeHooksSection", "AntigravityHooksSection", "CodexPaneTitleSection", "AgentUsageReadingRows", "confirmationDialog"] {
+            #expect(!agents.contains(removed), "Agent 頁不該再有 \(removed)")
+        }
     }
 
     @Test("設定根頁的主機列與其他列同一種 Label 樣式:圖示只是一個沒有尺寸修飾的 Image")
@@ -69,8 +68,7 @@ struct SettingsPolish1417Tests {
             .appendingPathComponent("src/PurrdrFeatures/HostAgentPages.swift")
         let text = try String(contentsOf: url, encoding: .utf8)
         let start = try #require(text.range(of: "struct HostAgentsContent"))
-        let end = try #require(text.range(of: "struct AgentHookConsents"))
-        let body = String(text[start.lowerBound..<end.lowerBound])
+        let body = String(text[start.lowerBound...])
         let section = try #require(body.range(of: "Section {"))
         let loop = try #require(body.range(of: "ForEach(model.rows)"))
         #expect(section.lowerBound < loop.lowerBound, "Section 要包住所有 Agent 的 ForEach,不是每種 Agent 一個")

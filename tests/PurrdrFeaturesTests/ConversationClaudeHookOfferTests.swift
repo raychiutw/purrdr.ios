@@ -172,7 +172,7 @@ struct ClaudeHookOfferWiringTests {
     func offerIsWiredIntoBothCards() throws {
         #expect(try Self.file("QuestionCardViews.swift").contains("ClaudeHookOffer(conversation:"))
         #expect(try Self.file("AgentRequestCardViews.swift").contains("ClaudeHookOffer(conversation:"))
-        let section = try Self.file("ClaudeHooksSection.swift")
+        let section = try Self.file("ClaudeHookOffer.swift")
         #expect(section.contains("conversation.claudeHookOffer"))
         for identifier in ["prompt.claudeHook.hint", "prompt.claudeHook.turnOn", "prompt.claudeHook.retry", "prompt.claudeHook.unreadable"] {
             #expect(section.contains("\"\(identifier)\""), "缺少識別碼 \(identifier)")

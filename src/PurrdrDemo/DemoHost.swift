@@ -55,8 +55,6 @@ public actor DemoHost: HostChannel {
         /// 新裝置核准(#1117):同時有兩支新裝置在等(「示範 iPad」「示範 iPhone」),給「拒絕一支、第二支按稍後」併在同一次啟動的 UI 測試。
         case deviceApprovalMany
         case deviceApprovalLater(after: Duration)
-        /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
-        case codexTitleHostTooOld
         /// Codex 手機核准與提問(#1048):`w3:p1`(notes,Codex)有一張 Bash 核准卡,答了之後接著一張提問卡。
         case codexRequests
     }
@@ -128,7 +126,6 @@ public actor DemoHost: HostChannel {
         appended = initial.appended
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
-        protocolState.codexTitle = ProtocolState.CodexTitle(state: .notEnabled)  // Codex 標題設定(#1014):預設沒開(可開啟)
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -163,7 +160,6 @@ public actor DemoHost: HostChannel {
         protocolState = ProtocolState()
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
-        protocolState.codexTitle = ProtocolState.CodexTitle(state: .notEnabled)  // Codex 標題設定(#1014):預設沒開(可開啟)
     }
 
     private static func initialDeviceApprovals(_ scenario: Scenario) -> [HostServiceProtocol.DeviceApprovalRequest] {
@@ -221,13 +217,8 @@ public actor DemoHost: HostChannel {
         var agentIntegrationMissing: Set<String> = []
         /// 由 Purrdr 裝的整合(`agent_integration.restore` 只還原這些)。
         var agentIntegrationInstalledByPurrdr: Set<String> = []
-        /// Codex 標題設定(`codex_pane_title.*`,#1014)。
-        struct CodexTitle: Equatable {
-            var state: HostServiceProtocol.CodexPaneTitleState
-            /// 這一項是 Purrdr 加的(`restore` 只還原這種)。
-            var installedByPurrdr = false
-        }
-        var codexTitle = CodexTitle(state: .notEnabled)
+        /// 這支裝置啟用的 Agent(`agent_activation.*`,purrdr.host#378;預設都沒啟用)。
+        var activatedAgents: Set<String> = []
         var youShouldKnow = DemoYouShouldKnowStore()
         /// 還在等核准的新裝置(`device_approvals.subscribe`;只有 `deviceApproval` 情境一開始有一筆)。
         var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []

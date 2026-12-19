@@ -56,7 +56,6 @@ struct LaunchConfigurationTests {
             (.demoDeviceApproval, .deviceApproval),
             (.demoDeviceApprovalMany, .deviceApprovalMany),
             (.demoDeviceApprovalLater, .deviceApprovalLater),
-            (.demoCodexTitleHostTooOld, .codexTitleHostTooOld),
             (.demoCodexRequests, .codexRequests),
         ]
         #expect(table.count == LaunchConfiguration.DemoScenario.priorityOrder.count)

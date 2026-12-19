@@ -93,20 +93,12 @@ final class HostsUITests: XCTestCase {
             XCTAssertFalse(app.element("usage.agent").exists, "主機首頁不該有用量區(#1267)")
             XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
 
-            // Antigravity 要先同意改主機設定:開關只在 Agent 展開內(#1265)。
-            app.openHostAgent("agy")
-            let toggle = app.switches["hosts.agents.agy.usage.toggle"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Agent 展開內沒有用量讀取開關")
-            toggle.tapSwitchControl()
-            let agree = app.buttons["hosts.agents.agy.usage.consent.agree"].firstMatch
-            XCTAssertTrue(agree.waitUntilExists(timeout: 10), "沒有詢問同意")
-            let message = app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            XCTAssertTrue(message.contains("Antigravity"), "沒說明會改什麼:\(message)")
-            agree.tap()
-            toggle.expectValue("1")
+            // Antigravity 的用量讀取開關與同意畫面已刪(#1486):啟用 Agent 就是同意,沒有子開關。
+            app.openHostAgentsList()
+            XCTAssertFalse(app.switches["hosts.agents.agy.usage.toggle"].exists, "Agent 下不該再有用量讀取子開關")
+            XCTAssertTrue(app.switches["hosts.agents.agy"].waitUntilExists(timeout: 5), "沒有 Antigravity 啟用開關")
 
             // 結果在用量頁(已存主機的通道是 Demo 主機,用範例資料)。
-            app.goBackOnePage()
             app.goBackOnePage()
             app.openUsagePage()
             let fiveHour = app.element("usage.card.claudeCode.fiveHour")

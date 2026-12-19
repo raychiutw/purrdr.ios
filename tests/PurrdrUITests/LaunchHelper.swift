@@ -323,24 +323,6 @@ extension XCUIApplication {
         XCTAssertTrue(scrollIntoView(codex, search: .both, limit: 12, timeout: 10), "主機頁沒有 Agent 區", file: file, line: line)
     }
 
-    /// 在主機頁找到某種 Agent 的設定(`canonicalName`,例如 `codex`;#1417、#1484:開著就直接列出,沒有展開列、組別小標題與「進階」)。
-    /// 以那一種 Agent 的第一個設定項目當標記。
-    @MainActor
-    func expandHostAgent(_ canonicalName: String, file: StaticString = #filePath, line: UInt = #line) {
-        // 太舊的主機只有更新提示、沒有開關:標記取「那一項設定的任何元素」。
-        let prefixes = ["codex": "hostStatus.codexTitle", "claude": "hostStatus.claudeHook", "agy": "hostStatus.antigravityHook"]
-        let prefix = prefixes[canonicalName] ?? "hosts.agents.\(canonicalName).usage"
-        let content = descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
-        XCTAssertTrue(scrollIntoView(content, search: .both, limit: 10, timeout: 10), "沒有顯示 \(canonicalName) 的設定(開關沒開?)", file: file, line: line)
-    }
-
-    /// 主機詳細頁 → 「Agent」列 → 某種 Agent 的設定。
-    @MainActor
-    func openHostAgent(_ canonicalName: String, file: StaticString = #filePath, line: UInt = #line) {
-        openHostAgentsList(file: file, line: line)
-        expandHostAgent(canonicalName, file: file, line: line)
-    }
-
     /// 返回上一頁(導覽列左上的返回鈕)。
     @MainActor
     func goBackOnePage() {
