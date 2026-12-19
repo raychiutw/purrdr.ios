@@ -32,13 +32,14 @@ extension LiveActivityRowState {
 /// 狀態另有文字(列尾與 VoiceOver 句子),圓點只是旁證,整個頭像對輔助技術隱藏。
 struct AgentAvatarView: View {
     let row: LiveActivityRow
-    private static let side: CGFloat = 30
+    // 與聊天列同樣夾住大字級(`AgentStatusAvatar.largestTypeSize` = accessibility1):頭像隨字級放大,但有上限。
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 30
 
     var body: some View {
         let style = AgentAvatarStyle.style(forAgent: row.agent)
         Circle()
-            .fill(Color(red: Double(style.red) / 255, green: Double(style.green) / 255, blue: Double(style.blue) / 255))
-            .frame(width: Self.side, height: Self.side)
+            .fill(Color(red: Double(style.normal.red) / 255, green: Double(style.normal.green) / 255, blue: Double(style.normal.blue) / 255))
+            .frame(width: side, height: side)
             .overlay {
                 Text(verbatim: row.avatarInitials)
                     .font(.footnote.bold())
@@ -54,6 +55,7 @@ struct AgentAvatarView: View {
                     .offset(x: 2, y: 2)
             }
             .padding(.trailing, 2)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityHidden(true)
     }
 }

@@ -52,7 +52,7 @@ public struct ChatRowContent: Equatable, Sendable {
         case .agent(let kind, let status):
             avatar = .agent(kind: kind)
             let presentation = AgentCatalog.profile(for: AgentID(herdrName: kind)).presentation
-            let agentLetter = presentation.avatar.letter ?? presentation.displayName?.first.map { String($0).uppercased() } ?? "?"
+            let agentLetter = AgentAvatarStyle.resolveLetter(presentation.avatar.letter, displayName: presentation.displayName)
             avatarInitials = WorkspaceInitials.make(workspace: tab.location?.workspace, tab: tab.tabName, agentLetter: agentLetter)
             statusDot = status.statusDot
             statusText = String(localized: status.title)

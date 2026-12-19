@@ -65,28 +65,62 @@ public enum WorkspaceInitials {
     }
 }
 
-/// 即時動態與小工具的 Agent 頭像:字母與底色(小工具不能帶核心,所以這裡是顯示用對照表;
-/// 與 `AgentCatalog` 的頭像一致由測試守住)。
+/// Agent 頭像的字母與底色:**唯一來源**(核心的 `AgentCatalog`、聊天列、即時動態與小工具都引用這裡)。
+/// 放在無依賴的 target,小工具 extension 才拿得到;只放 RGB 值,畫面層再轉成顏色。
 public struct AgentAvatarStyle: Equatable, Sendable {
-    public var letter: String
-    public var red: UInt8
-    public var green: UInt8
-    public var blue: UInt8
+    public struct RGB: Equatable, Hashable, Sendable {
+        public var red: UInt8
+        public var green: UInt8
+        public var blue: UInt8
+        public init(_ red: UInt8, _ green: UInt8, _ blue: UInt8) {
+            self.red = red
+            self.green = green
+            self.blue = blue
+        }
+    }
 
+    /// 專屬字母;`nil` 時取顯示名稱的首字母(見 `resolveLetter`)。
+    public var letter: String?
+    public var normal: RGB
+    /// 「增加對比」時的底色(更深)。
+    public var highContrast: RGB
+
+    public init(letter: String?, normal: RGB, highContrast: RGB) {
+        self.letter = letter
+        self.normal = normal
+        self.highContrast = highContrast
+    }
+
+    public static let claude = AgentAvatarStyle(letter: "C", normal: RGB(0x8A, 0x5A, 0x48), highContrast: RGB(0x6D, 0x47, 0x39))
+    public static let codex = AgentAvatarStyle(letter: "X", normal: RGB(0x6B, 0x62, 0x58), highContrast: RGB(0x55, 0x4E, 0x46))
+    public static let gemini = AgentAvatarStyle(letter: "G", normal: RGB(0x4A, 0x5F, 0x86), highContrast: RGB(0x3E, 0x50, 0x71))
+    public static let opencode = AgentAvatarStyle(letter: "O", normal: RGB(0x8A, 0x4F, 0x66), highContrast: RGB(0x6D, 0x3A, 0x4F))
+    public static let copilot = AgentAvatarStyle(letter: "P", normal: RGB(0x6A, 0x58, 0x84), highContrast: RGB(0x58, 0x49, 0x6E))
+    public static let antigravity = AgentAvatarStyle(letter: "A", normal: RGB(0x4A, 0x5F, 0x86), highContrast: RGB(0x3E, 0x50, 0x71))
+    /// 沒有專屬配色的種類:中性色。
+    public static let neutral = AgentAvatarStyle(letter: nil, normal: RGB(0x5A, 0x5A, 0x5F), highContrast: RGB(0x50, 0x50, 0x55))
+
+    /// 頭像字母的組法(唯一一份):專屬字母,沒有就取顯示名稱首字母大寫,再沒有是 `?`。
+    public static func resolveLetter(_ letter: String?, displayName: String?) -> String {
+        letter ?? displayName?.first.map { String($0).uppercased() } ?? "?"
+    }
+
+    /// 小工具用:依 Agent 種類代號(herdr 的名稱)查。不在表裡的是中性色;`AgentCatalog` 的每個頭像由測試對照這張表。
     private static let table: [String: AgentAvatarStyle] = [
-        "claude": AgentAvatarStyle(letter: "C", red: 0x8A, green: 0x5A, blue: 0x48),
-        "codex": AgentAvatarStyle(letter: "X", red: 0x6B, green: 0x62, blue: 0x58),
-        "agy": AgentAvatarStyle(letter: "A", red: 0x4A, green: 0x5F, blue: 0x86),
+        "claude": .claude, "codex": .codex, "gemini": .gemini, "opencode": .opencode, "copilot": .copilot, "agy": .antigravity,
     ]
 
-    public static func style(forAgent code: String) -> AgentAvatarStyle {
-        table[code] ?? AgentAvatarStyle(letter: code.first.map { String($0).uppercased() } ?? "?", red: 0x5A, green: 0x5A, blue: 0x5F)
+    public static func style(forAgent code: String) -> AgentAvatarStyle { table[code] ?? .neutral }
+
+    /// 頭像字母(沒有專屬字母時取代號首字母,與核心取顯示名稱首字母一致由測試守住)。
+    public static func letter(forAgent code: String) -> String {
+        resolveLetter(style(forAgent: code).letter, displayName: code)
     }
 }
 
 extension LiveActivityRow {
     /// 這一列頭像裡的字(Workspace 縮寫,依規則退回)。
     public var avatarInitials: String {
-        WorkspaceInitials.make(workspace: workspace, tab: tab, agentLetter: AgentAvatarStyle.style(forAgent: agent).letter)
+        WorkspaceInitials.make(workspace: workspace, tab: tab, agentLetter: AgentAvatarStyle.letter(forAgent: agent))
     }
 }
