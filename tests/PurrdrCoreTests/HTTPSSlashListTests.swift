@@ -147,3 +147,51 @@ struct HTTPSSlashListTests {
         #expect(catalog.sections[1].commands == [SlashCommand(name: "deploy", summary: "Deploy the app")])
     }
 }
+
+/// 依 Agent 分開列(#1509、purrdr.host#385):Codex 的 skill 帶 `$` 前綴。
+@Suite("HTTPS 主機的 slash 清單:依 Agent 分開列")
+struct HTTPSSlashListPerAgentTests {
+    private static let codexReply = #"{"type":"slash.list.result","commands":[{"name":"imagegen","summary":"Generate images.","source":"user","prefix":"$"},{"name":"release-notes","summary":"Draft notes.","source":"project","prefix":"$"}],"disabled_plugins":[],"truncated":false,"agent":"codex"}"#
+
+    private static func start(_ replies: [String], features: [String]) async throws -> FakeHostService {
+        var settings = FakeHostService.Settings(hostServiceVersion: "0.27.0")
+        settings.usageReplies = ["slash.list": replies]
+        settings.features = features
+        return try await FakeHostService.start(settings)
+    }
+
+    @Test("有 slash_list_agents:請求帶 per_agent,項目保留 $ 前綴")
+    func sendsPerAgentAndKeepsPrefix() async throws {
+        let service = try await Self.start([Self.codexReply], features: ["slash_list_context", "slash_list_agents"])
+        defer { Task { await service.stop() } }
+        let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
+
+        let skills = try #require(await connection.agentSkills(paneID: "w1:p1"))
+
+        #expect(service.messages(ofType: "slash.list").first?["per_agent"] as? Bool == true)
+        #expect(skills.isComplete)
+        #expect(skills.sections.map(\.source) == [.project, .user])
+        #expect(skills.sections[1].commands == [SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$")])
+    }
+
+    @Test("主機沒宣告 slash_list_agents:不送出、回 nil(維持內建清單)")
+    func notAdvertisedSendsNothing() async throws {
+        let service = try await Self.start([Self.codexReply], features: ["slash_list_context"])
+        defer { Task { await service.stop() } }
+        let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
+
+        #expect(await connection.agentSkills(paneID: "w1:p1") == nil)
+        #expect(service.messages(ofType: "slash.list").isEmpty)
+    }
+
+    @Test("請求失敗:回不完整的空清單,之後會重試")
+    func failureIsIncomplete() async throws {
+        let service = try await Self.start([#"{"type":"error","code":"internal","message":"x"}"#], features: ["slash_list_agents"])
+        defer { Task { await service.stop() } }
+        let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
+
+        let skills = try #require(await connection.agentSkills(paneID: "w1:p1"))
+        #expect(!skills.isComplete)
+        #expect(skills.sections.isEmpty)
+    }
+}

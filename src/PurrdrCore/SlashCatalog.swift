@@ -91,9 +91,15 @@ public protocol SlashDiscovering: Sendable {
     ///   - transcriptPath: session 的對話紀錄。
     ///   - paneID: 這個聊天的 pane id;主機服務支援時用來多取專案層與 session 層的指令。
     func catalog(cwd: String?, transcriptPath: String?, paneID: String?) async -> SlashCatalog
+
+    /// Codex、Antigravity 的 skill(主機宣告 `slash_list_agents` 才有;#1509)。
+    /// `nil`:主機不支援,維持內建清單;讀取失敗回不完整的空清單(會重試)。
+    func agentSkills(paneID: String) async -> SlashCatalog?
 }
 
 extension SlashDiscovering {
+    public func agentSkills(paneID: String) async -> SlashCatalog? { nil }
+
     /// 不帶 pane id 的讀取(只有使用者層與 plugin)。
     public func catalog(cwd: String?, transcriptPath: String?) async -> SlashCatalog {
         await catalog(cwd: cwd, transcriptPath: transcriptPath, paneID: nil)

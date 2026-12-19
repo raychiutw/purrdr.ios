@@ -434,3 +434,14 @@ struct SlashMenuModelTests {
         func increment() { value += 1 }
     }
 }
+
+@Suite("slash 選單:非 / 前綴的項目")
+struct SlashMenuPrefixTests {
+    @Test("Codex 的 skill 選定時插入 $名稱,不是 /名稱")
+    func fillsWithCommandPrefix() {
+        let trigger = SlashMenuModel.Trigger(range: 0..<3, query: "ima", placement: .leading)
+        let filled = trigger.filling("imagegen", prefix: "$", in: "/im")
+        #expect(filled.draft == "$imagegen ")
+        #expect(filled.caret == 10)
+    }
+}

@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
 import PurrdrTestSupport
@@ -57,5 +58,33 @@ struct CodexConversationTests {
         #expect(names.contains("review"))
         #expect(names.contains("model"))
         #expect(!names.contains("imagine"))
+    }
+
+    struct HostCodexSkills: SlashDiscovering {
+        func catalog(cwd: String?, transcriptPath: String?, paneID: String?) async -> SlashCatalog { .empty }
+        func agentSkills(paneID: String) async -> SlashCatalog? {
+            SlashCatalog.merged([(.user, SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$"))], isComplete: true)
+        }
+    }
+
+    @Test("Codex:主機回報的 skill 併進內建清單,項目帶 $ 前綴")
+    func codexSkillsFromHost() async throws {
+        let shell = try LocalShellHost.temporary()
+        let host = RoutingHost(shell: shell)
+        let model = ConversationModel(
+            client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: Self.paneID,
+            knownSessionID: nil, cache: InMemoryConversationCache(), slashDiscovery: HostCodexSkills()
+        )
+        await host.bridge.expect(Self.bridge, reply: Self.snapshot(session: nil))
+        await model.poll()
+
+        model.draft = "/"
+        await model.slash.load()
+
+        let commands = model.slash.sections.flatMap(\.commands)
+        #expect(commands.contains { $0.name == "review" && $0.prefix == "/" })
+        #expect(commands.contains { $0.name == "imagegen" && $0.prefix == "$" })
+        model.pick(slash: SlashCommand(name: "imagegen", summary: "", prefix: "$"))
+        #expect(model.draft == "$imagegen ")
     }
 }

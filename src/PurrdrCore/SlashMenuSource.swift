@@ -7,11 +7,14 @@ public struct SlashCommand: Sendable, Equatable, Hashable {
     /// 參數提示(例如 `<name>`、`[context]`);沒有參數時為 `nil`。以 `<` 開頭表示必填(行為規格 F9.3)。
     public var argumentHint: String?
     public var summary: String
+    /// 在 Agent 輸入框的觸發字元;預設 `/`。Codex 的 skill 是 `$`(主機回報的 `prefix`,purrdr.host#385)。
+    public var prefix: String
 
-    public init(name: String, argumentHint: String? = nil, summary: String) {
+    public init(name: String, argumentHint: String? = nil, summary: String, prefix: String = "/") {
         self.name = name
         self.argumentHint = argumentHint
         self.summary = summary
+        self.prefix = prefix
     }
 }
 
