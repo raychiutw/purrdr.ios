@@ -15,7 +15,20 @@ struct HostStatusPresentation: Equatable {
     var indicator: Indicator
     var title: String
 
-    init(_ status: HostOverview.Status) {
+    /// 主機頁與主機清單列共用的入口(#1497):線上而且正在備援中,名稱是「線上 · 備援中」(只有這個詞組,說明與「切回」在連線方式頁)。
+    /// 連線中、離線等其他狀態不加(手動指定非第一組不算備援)。
+    init(_ overview: HostOverview) {
+        self.init(overview.status)
+        guard overview.failoverNote?.kind == .failedOver else { return }
+        switch overview.status {
+        case .online: title = String(localized: "Online · Failed Over")
+        // 唯讀且備援中(使用者決定):兩個資訊都留著,大字級可折行。
+        case .readOnly: title = String(localized: "Online · Failed Over · View Only")
+        default: break
+        }
+    }
+
+    private init(_ status: HostOverview.Status) {
         switch status {
         case .demo:
             indicator = .accent

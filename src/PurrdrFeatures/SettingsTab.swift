@@ -667,8 +667,8 @@ private struct SettingsHostRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: overview.name)
                 HStack(spacing: 6) {
-                    HostStatusIndicator(status: overview.status)
-                    overview.status.titleText
+                    HostStatusIndicator(overview: overview)
+                    overview.titleText
                         .font(.footnote) // help:exempt 主機狀態文字,非說明
                         .foregroundStyle(.secondaryText)
                 }

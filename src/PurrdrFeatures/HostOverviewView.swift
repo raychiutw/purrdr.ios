@@ -312,7 +312,7 @@ struct HostConnectionSection: View {
 struct HostStatusRow: View {
     let overview: HostOverview
 
-    private var presentation: HostStatusPresentation { HostStatusPresentation(overview.status) }
+    private var presentation: HostStatusPresentation { HostStatusPresentation(overview) }
 
     var body: some View {
         Section {
@@ -323,7 +323,7 @@ struct HostStatusRow: View {
                         .skeleton(identifier: "hosts.status.skeleton")
                 } else {
                     HStack(spacing: 10) {
-                        HostStatusIndicator(status: overview.status)
+                        HostStatusIndicator(overview: overview)
                         Text(verbatim: presentation.title)
                             .font(.headline)
                     }
@@ -338,10 +338,10 @@ struct HostStatusRow: View {
 
 /// 連線狀態的圓點(線上、讀取中、有問題各一種;狀態用圖示加文字,不只靠顏色)。
 struct HostStatusIndicator: View {
-    let status: HostOverview.Status
+    let overview: HostOverview
 
     var body: some View {
-        switch HostStatusPresentation(status).indicator {
+        switch HostStatusPresentation(overview).indicator {
         case .accent:
             Circle().fill(StatusTone.accent.style).frame(width: 8, height: 8).accessibilityHidden(true)
         case .progress:
@@ -355,8 +355,8 @@ struct HostStatusIndicator: View {
     }
 }
 
-extension HostOverview.Status {
-    /// 連線狀態的標題(狀態區塊與設定根頁的主機清單共用)。
+extension HostOverview {
+    /// 連線狀態的標題(狀態區塊與設定根頁的主機清單共用,含「線上 · 備援中」)。
     var titleText: Text { Text(verbatim: HostStatusPresentation(self).title) }
 }
 

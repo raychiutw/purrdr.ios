@@ -11981,6 +11981,28 @@
         }
       }
     },
+    "Online · Failed Over" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線上 · 備援中"
+          }
+        }
+      }
+    },
+    "Online · Failed Over · View Only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線上 · 備援中 · 唯讀"
+          }
+        }
+      }
+    },
     "Online · View Only" : {
       "extractionState" : "manual",
       "localizations" : {

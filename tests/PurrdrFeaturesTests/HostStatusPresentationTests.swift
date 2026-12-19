@@ -23,9 +23,41 @@ struct HostStatusPresentationTests {
         (.herdrTooOld(version: "0.9.3"), .problem, "herdr 0.9.3 Is Too Old"),
     ])
     func table(status: HostOverview.Status, indicator: HostStatusPresentation.Indicator, title: String) {
-        let presentation = HostStatusPresentation(status)
+        let presentation = HostStatusPresentation(Self.overview(status))
         #expect(presentation.indicator == indicator)
         #expect(presentation.title == title)
+    }
+
+    @Test("備援中:線上的名稱是「Online · Failed Over」,主機頁與清單列同一份;手動指定與其他狀態不變")
+    func failedOverTitle() {
+        var overview = Self.overview(.online)
+        overview.failoverNote = .init(kind: .failedOver, currentName: "Relay Mode", preferredName: "SSH", notices: [])
+        #expect(HostStatusPresentation(overview).title == "Online · Failed Over")
+        #expect(HostStatusPresentation(overview).indicator == .accent)
+        overview.failoverNote = .init(kind: .manual, currentName: "Relay Mode", preferredName: "SSH", notices: [])
+        #expect(HostStatusPresentation(overview).title == "Online")
+        overview.failoverNote = nil
+        #expect(HostStatusPresentation(overview).title == "Online")
+        // 備援中但還沒連上、離線:不寫「線上」
+        for status in [HostOverview.Status.connecting, .offline(message: "x", lastConnected: nil), .needsPairing] {
+            var o = Self.overview(status)
+            o.failoverNote = .init(kind: .failedOver, currentName: "a", preferredName: "b", notices: [])
+            let expected = HostStatusPresentation(Self.overview(status))
+            #expect(HostStatusPresentation(o).title == expected.title)
+            #expect(HostStatusPresentation(o).indicator == expected.indicator)
+        }
+    }
+
+    @Test("唯讀且備援中:「Online · Failed Over · View Only」(使用者決定);唯讀加手動指定、沒備援都維持唯讀")
+    func failedOverReadOnlyTitle() {
+        var overview = Self.overview(.readOnly)
+        overview.failoverNote = .init(kind: .failedOver, currentName: "Relay Mode", preferredName: "SSH", notices: [])
+        #expect(HostStatusPresentation(overview).title == "Online · Failed Over · View Only")
+        #expect(HostStatusPresentation(overview).indicator == .accent)
+        overview.failoverNote = .init(kind: .manual, currentName: "Relay Mode", preferredName: "SSH", notices: [])
+        #expect(HostStatusPresentation(overview).title == "Online · View Only")
+        overview.failoverNote = nil
+        #expect(HostStatusPresentation(overview).title == "Online · View Only")
     }
 
     @Test("連線方式頁:需要配對與需要重新確認有各自的處理入口,其他狀態沒有")
