@@ -68,12 +68,12 @@ struct AgentIntegrationCard: View {
                 }
             case .needsInstall, .unknown, .fine:
                 if canInstall {
-                    // 沒設定好會自動送一次啟用(沒有同意畫面);這一幀先顯示「正在設定…」。
-                    HStack(spacing: 12) {
-                        ProgressView()
-                        Text("Setting up \(agentName)…")
-                    }
-                    .accessibilityIdentifier("\(idPrefix).installing")
+                    // 「正在設定…」只給真的在進行中的 `.installing`;還沒送出啟用(或送了仍沒好)時給「再試一次」,不空轉。
+                    Text("\(agentName) isn’t set up yet.")
+                        .accessibilityIdentifier("\(idPrefix).notSetUp")
+                    Button("Try Again", action: install)
+                        .primaryInlineButton()
+                        .accessibilityIdentifier("\(idPrefix).retry")
                 } else {
                     Text(AgentIntegrationCopy.readOnly(context))
                         .accessibilityIdentifier("\(idPrefix).readOnly")

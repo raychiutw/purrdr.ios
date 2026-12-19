@@ -83,6 +83,8 @@ public final class AgentIntegrationModel {
     @ObservationIgnored private let reportUnknown: @MainActor (Set<InterpretationKind>) -> Void
     /// 已經自動送過啟用的 Agent(每個 Agent 每次只自動送一次;之後靠「再試一次」)。
     @ObservationIgnored private var autoEnabled: Set<AgentID> = []
+    /// 這支裝置送出啟用時失敗的 Agent:狀態留著失敗,直到下一次 `enable`。
+    @ObservationIgnored private var failedLocally: Set<AgentID> = []
 
     public init(
         activation: any AgentActivationManaging, advertises: @escaping @MainActor () async -> Bool? = { true },
@@ -158,12 +160,14 @@ public final class AgentIntegrationModel {
     public func enable(_ agent: AgentID) async {
         guard canInstall, AgentIntegrationCatalog.isInstallable(agent) else { return }
         autoEnabled.insert(agent)
+        failedLocally.remove(agent)
         statuses[agent] = .installing
         do {
             merge(try await activation.enableAgent(agent), keepingRestart: false)
             hasLoaded = true
             readFailure = nil
         } catch {
+            failedLocally.insert(agent)
             statuses[agent] = .failed(Self.failure(from: error, agent: agent))
         }
     }
@@ -180,6 +184,8 @@ public final class AgentIntegrationModel {
         for entry in latest where AgentIntegrationCatalog.isInstallable(entry.agent) {
             if keepingRestart {
                 if case .installing = statuses[entry.agent] { continue }
+                // 本機剛送出啟用失敗的結果,重讀不蓋掉(主機看起來只是「還沒裝」),直到使用者再試。
+                if case .failed = statuses[entry.agent], failedLocally.contains(entry.agent) { continue }
                 if case .installed = statuses[entry.agent], Self.status(of: entry) == .fine { continue }
             }
             statuses[entry.agent] = Self.status(of: entry)

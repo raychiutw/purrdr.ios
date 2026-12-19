@@ -123,6 +123,28 @@ struct AgentIntegrationModelTests {
         #expect(model.status(for: .claude) == .installed(restartRequired: true))
     }
 
+    @Test("送出啟用失敗後重讀狀態:本機的失敗不被主機回報蓋成「需要安裝」,直到使用者再試")
+    func failedEnableSurvivesRefresh() async {
+        let provider = ScriptedIntegration(status: [.notEnabled(.claude)])
+        let model = Self.model(provider: provider)
+        await model.refresh()
+        provider.failEnable(with: HostServiceError.unreachable)
+
+        await model.enableIfNeeded(.claude)
+        guard case .failed = model.status(for: .claude) else {
+            Issue.record("應該是失敗")
+            return
+        }
+
+        await model.refresh()
+
+        guard case .failed = model.status(for: .claude) else {
+            Issue.record("重讀不該把失敗蓋掉:\(model.status(for: .claude))")
+            return
+        }
+        #expect(model.needsInstall(.claude))
+    }
+
     @Test("被主機設定鎖住:說明原因、重試沒用(只看每項的 state,不看原因碼分類)")
     func lockedHasNoRetry() async {
         let locked = AgentActivation(
@@ -200,6 +222,10 @@ final class ScriptedIntegration: AgentActivationManaging, @unchecked Sendable {
 
     private let statusFails = Mutex(false)
     private let statusError = Mutex<(any Error)?>(nil)
+    private let enableError = Mutex<(any Error)?>(nil)
+
+    /// 之後送啟用都丟這個錯(連線在送出途中斷了)。
+    func failEnable(with error: any Error) { enableError.withLock { $0 = error } }
 
     /// 之後讀狀態都失敗(主機服務太舊、連不上)。
     func failStatus() { statusFails.withLock { $0 = true } }
@@ -219,7 +245,8 @@ final class ScriptedIntegration: AgentActivationManaging, @unchecked Sendable {
     }
 
     func enableAgent(_ agent: AgentID) async throws -> [AgentActivation] {
-        state.withLock { state in
+        if let error = enableError.withLock({ $0 }) { throw error }
+        return state.withLock { state in
             state.calls.append("enable")
             state.enableCalls += 1
             if !state.failures.isEmpty {

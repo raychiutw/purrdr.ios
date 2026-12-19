@@ -141,6 +141,17 @@
         }
       }
     },
+    "%@ isn’t set up yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 還沒設定好。"
+          }
+        }
+      }
+    },
     "%@ keys aren’t supported. Use this device’s key instead." : {
       "extractionState" : "manual",
       "localizations" : {
