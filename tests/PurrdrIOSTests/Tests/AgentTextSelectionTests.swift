@@ -163,14 +163,8 @@ struct AgentTextSelectionTests {
         let (mounted, _, controller) = try await mountedText(markdown: "The export now writes this:\n\n```sh\nswift test\nswift build\n```")
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
-        var anchor: BlockTextAnchorView?
-        for _ in 0..<300 {
-            mounted.window.layoutIfNeeded()
-            anchor = Self.findAnchors(mounted.window).first
-            if anchor != nil { break }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        let block = try #require(anchor, "列表裡找不到程式碼區塊的登記點")
+        mounted.window.layoutIfNeeded()
+        let block = try #require(Self.findAnchors(mounted.window).first, "列表裡找不到程式碼區塊的登記點")
         #expect(block.blockText == "swift test\nswift build")
         let frame = block.convert(block.bounds, to: scroll)
         controller.selectMessageText(at: CGPoint(x: frame.midX, y: frame.midY))
