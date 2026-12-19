@@ -34,33 +34,33 @@ struct InlineSlashTokenTests {
 
     @Test("開頭一律算，文中已知名稱才算，多個都算")
     func leadingAndKnownInline() {
-        #expect(found("/tdd fix with /grill and /to-spec", known: ["grill", "to-spec"]) == ["/tdd", "/grill", "/to-spec"])
-        #expect(found("先用 /grill 再說", known: ["grill"]) == ["/grill"])
+        #expect(found("/tdd fix with /grill and /to-spec", known: ["/grill", "/to-spec"]) == ["/tdd", "/grill", "/to-spec"])
+        #expect(found("先用 /grill 再說", known: ["/grill"]) == ["/grill"])
         #expect(found("/tdd 開頭在清單還沒載入時照舊上色", known: []) == ["/tdd"])
     }
 
     @Test("文中未知名稱、路徑、網址、a/b、名稱含斜線都不算")
     func notInline() {
-        let known: Set<String> = ["tmp", "grill"]
+        let known: Set<String> = ["/tmp", "/grill"]
         #expect(found("see /unknown here", known: known) == [])
-        #expect(found("cat /tmp/x and /usr/bin/env", known: ["usr", "tmp"]) == [])
+        #expect(found("cat /tmp/x and /usr/bin/env", known: ["/usr", "/tmp"]) == [])
         #expect(found("open https://example.com/grill", known: known) == [])
         #expect(found("a/grill b/tmp", known: known) == [])
-        #expect(found("check /Users/demo/ledger", known: ["Users"]) == [])
+        #expect(found("check /Users/demo/ledger", known: ["/Users"]) == [])
         #expect(found("x /", known: known) == [])
     }
 
     @Test("文中名稱到空白或結尾為止")
     func endsAtWhitespace() {
-        #expect(found("run /grill", known: ["grill"]) == ["/grill"])
-        #expect(found("run /grill, ok", known: ["grill"]) == [])
-        #expect(found("run /grill\nnext /grill", known: ["grill"]) == ["/grill", "/grill"])
+        #expect(found("run /grill", known: ["/grill"]) == ["/grill"])
+        #expect(found("run /grill, ok", known: ["/grill"]) == [])
+        #expect(found("run /grill\nnext /grill", known: ["/grill"]) == ["/grill", "/grill"])
     }
 
     @Test("中英文混排與 emoji 的範圍正確(UTF-16 轉換)")
     func utf16Ranges() {
         let text = "😀你好 /grill 與 /to-spec 😀"
-        let ranges = SlashToken.ranges(in: text, known: ["grill", "to-spec"])
+        let ranges = SlashToken.ranges(in: text, known: ["/grill", "/to-spec"])
         let ns = ranges.map { NSRange($0, in: text) }
         #expect(ns.map { (text as NSString).substring(with: $0) } == ["/grill", "/to-spec"])
     }
@@ -77,7 +77,7 @@ struct UserBubbleSlashTests {
 
     @Test("開頭與文中已知指令上色，路徑不上色")
     func bubble() {
-        #expect(colored("/tdd 然後 /grill 看 /tmp/x", known: ["grill", "tmp"]) == ["/tdd", "/grill"])
+        #expect(colored("/tdd 然後 /grill 看 /tmp/x", known: ["/grill", "/tmp"]) == ["/tdd", "/grill"])
         #expect(colored("先 /grill", known: []) == [])
     }
 }

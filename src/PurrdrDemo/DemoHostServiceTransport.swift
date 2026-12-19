@@ -406,7 +406,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case .folderUploadChunk(let request):
             await receiveFolderUploadChunk(request)
         case .slashList(let request):
-            await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId, paneID: request.paneId)) }
+            await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId, paneID: request.paneId, perAgent: request.perAgent == true)) }
         case .pushStatus(let request):
             await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others, includePreview: push.paired ? push.preview : nil, notifyShellDone: push.paired ? push.shellDone : nil)) }() }
         case .pushInstall(let request):
@@ -530,7 +530,7 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_ultracode", "pane_screen_state", "pane_screen_agents_status"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_ultracode", "pane_screen_state", "pane_screen_agents_status"]
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。

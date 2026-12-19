@@ -26,6 +26,8 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case agentsPane = "agents_pane"
     /// 狀態列:畫面有內容但主機看不懂(`pane.screen_state` 的 status_bar 是 `unknown`)。
     case statusBar = "status_bar"
+    /// `slash.list` 依 Agent 分開列時,主機回的 Agent 不是這個聊天的(或沒說是哪個)。
+    case slashListAgent = "slash_list_agent"
     /// 啟用 Agent 的狀態裡有認不得的項目、狀態或原因碼(`agent_activation.*`)。
     case agentActivation = "agent_activation"
 }
@@ -73,6 +75,15 @@ public enum UnknownInterpretation {
         if state.agentsPane == .unknown { found.insert(.agentsPane) }
         if state.statusBar == .unknown { found.insert(.statusBar) }
         return found
+    }
+
+    /// `slash.list` 依 Agent 分開列:主機回的 Agent 不是這個聊天的(或沒說是哪個)時。
+    /// 比對經 `AgentID` 解析別名與底線寫法(`claude_code`、`antigravity`)。
+    public static func kinds(slashListAgent reported: String?, expected kind: String) -> Set<InterpretationKind> {
+        guard let reported,
+              AgentID(herdrName: reported.replacingOccurrences(of: "_", with: "-")) == AgentID(herdrName: kind)
+        else { return [.slashListAgent] }
+        return []
     }
 
     /// Pane 終端機結束的原因是 unknown 時。

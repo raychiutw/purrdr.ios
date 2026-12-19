@@ -100,7 +100,7 @@ struct SlashMenuView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(verbatim: "/\(command.name)")
+                    Text(verbatim: "\(command.prefix)\(command.name)")
                         .font(.purrdr(.inlineCode(of: .body)))
                         .foregroundStyle(.primary)
                     if let hint = command.argumentHint {
@@ -124,7 +124,7 @@ struct SlashMenuView: View {
             .background(menu.highlighted == command.name ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear))
         }
         .buttonStyle(.pressableRow())
-        .accessibilityLabel(Text(verbatim: "/\(command.name)"))
+        .accessibilityLabel(Text(verbatim: "\(command.prefix)\(command.name)"))
         .accessibilityValue(Text(verbatim: [command.argumentHint, command.summary].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")))
         .accessibilityAddTraits(menu.highlighted == command.name ? .isSelected : [])
         .accessibilityIdentifier("slash.row.\(command.name)")

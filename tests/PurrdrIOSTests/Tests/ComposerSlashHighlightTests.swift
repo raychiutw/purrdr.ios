@@ -30,7 +30,7 @@ struct ComposerSlashHighlightTests {
 
     @Test("開頭與文中已知指令都上色，/tmp 與未知名稱不上色")
     func inlineKnownOnly() {
-        let view = makeView("/tdd 看 /grill 與 /tmp 與 /nope", known: ["grill"])
+        let view = makeView("/tdd 看 /grill 與 /tmp 與 /nope", known: ["/grill"])
         #expect(coloredRanges(in: view) == ["/tdd", "/grill"])
     }
 
@@ -38,13 +38,13 @@ struct ComposerSlashHighlightTests {
     func knownNamesChange() {
         let view = makeView("先 /grill", known: [])
         #expect(coloredRanges(in: view) == [])
-        view.inlineSlashNames = ["grill"]
+        view.inlineSlashNames = ["/grill"]
         #expect(coloredRanges(in: view) == ["/grill"])
     }
 
     @Test("選用後接著打的字是一般色，指令顏色不延續")
     func typingAfterTokenIsPlain() {
-        let view = makeView("先 /grill", known: ["grill"])
+        let view = makeView("先 /grill", known: ["/grill"])
         view.selectedRange = NSRange(location: (view.text as NSString).length, length: 0)
         view.insertText(" ok")
         view.highlightSlashToken()
@@ -54,7 +54,7 @@ struct ComposerSlashHighlightTests {
 
     @Test("組字中不動屬性")
     func composingLeavesAttributes() {
-        let view = makeView("先 ", known: ["grill"])
+        let view = makeView("先 ", known: ["/grill"])
         view.selectedRange = NSRange(location: 2, length: 0)
         view.setMarkedText("/grill", selectedRange: NSRange(location: 6, length: 0))
         view.highlightSlashToken()
