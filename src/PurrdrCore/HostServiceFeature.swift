@@ -79,6 +79,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case panePresence
     /// `slash.list` 帶 `pane_id` 多回專案層與 session 層的指令(raychiutw/purrdr.host#176;以 `welcome.features` 的 `slash_list_context` 判斷)。
     case slashListContext
+    /// `slash.list` 帶 `per_agent` 依 Agent 分開列(Codex、Antigravity 的 skill;raychiutw/purrdr.host#385;以 `welcome.features` 的 `slash_list_agents` 判斷)。
+    case slashListAgents
     /// 還原舊版 app 加進 authorized_keys 的公鑰 `authorized_key.restore`(raychiutw/purrdr.host#177;以 `welcome.features` 的 `authorized_key_restore` 判斷)。
     case authorizedKeyRestore
     /// 裝置撤銷自己的權杖 `device.revoke_self`(raychiutw/purrdr.host#182;以 `welcome.features` 的 `device_revoke_self` 判斷)。
@@ -89,10 +91,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case pushPreview
     /// 推播「shell 指令完成」可單獨關閉 `push.install`／`push.update_muted` 的 `notify_shell_done`(raychiutw/purrdr.host#246;以 `welcome.features` 的 `push_shell_done` 判斷)。
     case pushShellDone
-    /// Antigravity 手機核准 hook `antigravity_hooks.status`／`install`／`remove`(raychiutw/purrdr.host#207;以 `welcome.features` 的 `antigravity_approval` 判斷)。
-    case antigravityApproval
-    /// Codex 標題設定 `codex_pane_title.status`／`install`／`restore`(raychiutw/purrdr.host#229、purrdr.host#ADR-0028;以 `welcome.features` 的 `codex_pane_title` 判斷)。
-    case codexPaneTitle
     /// 新裝置核准 `device_approvals.subscribe`／`device_approval.answer`(raychiutw/purrdr.host#205)。只用來說明「哪個功能需要更新」;能力名稱(`welcome.features` 的字串)只寫在 `DeviceApprovalFeature.name` 一處。
     case deviceApproval
     /// Pane 終端機重播 `pane.terminal.replay`(raychiutw/purrdr.host#202;`welcome.features` 的 `terminal_replay`)。
@@ -126,6 +124,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentQuestions
     /// `permission.answer` 的 `message` 當拒絕理由(raychiutw/purrdr.host#199;`welcome.features` 的 `deny_reason`)。
     case denyReason
+    /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
+    case agentActivation
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -146,7 +146,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .relayMode: "relay_mode"
         // 暫定,待 purrdr.host 協定確認(#1134):確認後只改這一行。
         case .fileManagement: "file_management"
-        case .codexPaneTitle: "codex_pane_title"
         case .pushPreview: "push_preview"
         case .pushShellDone: "push_shell_done"
         case .delegationInfo: "delegation_info"
@@ -159,7 +158,9 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentRequests: "agent_requests"
         case .agentQuestions: "agent_questions"
         case .denyReason: "deny_reason"
+        case .agentActivation: "agent_activation"
         case .slashListContext: "slash_list_context"
+        case .slashListAgents: "slash_list_agents"
         case .deviceApproval: DeviceApprovalFeature.name
         case .paneScreenAgentsStatus: "pane_screen_agents_status"
         default: nil

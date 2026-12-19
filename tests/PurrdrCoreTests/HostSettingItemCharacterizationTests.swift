@@ -5,13 +5,13 @@ import PurrdrTestSupport
 import Synchronization
 import Testing
 
-/// #1020 特性測試:Claude hook、Antigravity 手機核准、Codex 標題三個主機設定項共有的「動作狀態機」行為。
+/// #1020 特性測試:Claude hook 設定項的「動作狀態機」行為(Antigravity 手機核准、Codex 標題已於 #1486 刪除,改由主機的啟用登記處理)。
 /// 抽共用實作前後都要通過(行為不變的重構);各項自己的規則仍在各自的測試檔。
 @MainActor
 @Suite("主機設定項:共用動作狀態機特性")
 struct HostSettingItemCharacterizationTests {
     enum Kind: String, CaseIterable, Sendable {
-        case claudeHook, antigravityHook, codexTitle
+        case claudeHook
     }
 
     /// 連線替身的腳本:前幾次安裝要失敗、丟什麼、要不要卡住。
@@ -54,38 +54,7 @@ struct HostSettingItemCharacterizationTests {
         func removeClaudeHooks() async throws -> ClaudeHooksState { ClaudeHooksState(isActive: false, claudeFound: true) }
     }
 
-    private struct AntigravityConnection: ForwardingHostConnection, AntigravityHooksManaging {
-        let base: any HostConnection = FailingHostConnection(error: FakeHostConnectionError.unsupported)
-        let script: Script
-        func isReadOnlyDevice() async throws -> Bool { false }
-        func antigravityHooksState() async throws -> AntigravityHooksState { AntigravityHooksState(isActive: false, antigravityFound: true) }
-        func installAntigravityHooks() async throws -> AntigravityHooksState {
-            let next = script.nextInstall()
-            if next.hangs { await HostSettingItemCharacterizationTests.hang() }
-            if let error = next.error { throw error }
-            return AntigravityHooksState(isActive: true, antigravityFound: true)
-        }
-        func removeAntigravityHooks() async throws -> AntigravityHooksState { AntigravityHooksState(isActive: false, antigravityFound: true) }
-    }
-
-    private struct CodexConnection: ForwardingHostConnection, CodexPaneTitleManaging {
-        let base: any HostConnection = FailingHostConnection(error: FakeHostConnectionError.unsupported)
-        let script: Script
-        func isReadOnlyDevice() async throws -> Bool { false }
-        func codexPaneTitleSetting() async throws -> CodexPaneTitleSetting { CodexPaneTitleSetting(state: .notEnabled, installedByPurrdr: false) }
-        func installCodexPaneTitle() async throws -> CodexPaneTitleInstallOutcome {
-            let next = script.nextInstall()
-            if next.hangs { await HostSettingItemCharacterizationTests.hang() }
-            if let error = next.error { throw error }
-            let setting = CodexPaneTitleSetting(state: .enabled, installedByPurrdr: true, path: ".codex/config.toml")
-            return CodexPaneTitleInstallOutcome(setting: setting, restartRequired: false)
-        }
-        func restoreCodexPaneTitle() async throws -> CodexPaneTitleRestoreOutcome {
-            CodexPaneTitleRestoreOutcome(restored: true, skipped: nil, setting: CodexPaneTitleSetting(state: .notEnabled, installedByPurrdr: false))
-        }
-    }
-
-    /// 三個 model 的共同介面(只含共用的部分),讓同一組斷言跑三次。
+    /// model 的共同介面。
     private struct Probe {
         var refresh: @MainActor () async -> Void
         var requestInstall: @MainActor () -> Void
@@ -109,20 +78,6 @@ struct HostSettingItemCharacterizationTests {
         switch kind {
         case .claudeHook:
             let model = ClaudeHooksSettingsModel(connection: ClaudeConnection(script: script), sleep: sleep)
-            return Probe(
-                refresh: { await model.refresh() }, requestInstall: { model.requestInstall() }, accept: { model.acceptInstall() },
-                cancel: { model.cancelConfirmation() }, isConfirmingInstall: { model.isConfirmingInstall }, isWorking: { model.isWorking },
-                actionError: { model.actionError }, isReadOnly: { model.isReadOnly }, canInstall: { model.canInstall },
-                needsLoad: { model.needsLoad }, script: script)
-        case .antigravityHook:
-            let model = AntigravityHooksSettingsModel(connection: AntigravityConnection(script: script), sleep: sleep)
-            return Probe(
-                refresh: { await model.refresh() }, requestInstall: { model.requestInstall() }, accept: { model.acceptInstall() },
-                cancel: { model.cancelConfirmation() }, isConfirmingInstall: { model.isConfirmingInstall }, isWorking: { model.isWorking },
-                actionError: { model.actionError }, isReadOnly: { model.isReadOnly }, canInstall: { model.canInstall },
-                needsLoad: { model.needsLoad }, script: script)
-        case .codexTitle:
-            let model = CodexPaneTitleSettingsModel(connection: CodexConnection(script: script), sleep: sleep)
             return Probe(
                 refresh: { await model.refresh() }, requestInstall: { model.requestInstall() }, accept: { model.acceptInstall() },
                 cancel: { model.cancelConfirmation() }, isConfirmingInstall: { model.isConfirmingInstall }, isWorking: { model.isWorking },
@@ -216,7 +171,7 @@ struct HostSettingItemCharacterizationTests {
         #expect(!probe.isWorking())
     }
 
-    @Test("動作途中主機回唯讀裝置:hook 兩項當一般失敗顯示;Codex 標題切成唯讀、不顯示成失敗", arguments: Kind.allCases)
+    @Test("動作途中主機回唯讀裝置:當一般失敗顯示", arguments: Kind.allCases)
     func readOnlyRejectionDuringAction(kind: Kind) async {
         let probe = Self.probe(kind, failFirst: 1, error: HostServiceError.readOnlyDevice)
         await probe.refresh()
@@ -224,14 +179,7 @@ struct HostSettingItemCharacterizationTests {
         probe.requestInstall()
         await probe.accept()?.value
 
-        switch kind {
-        case .claudeHook, .antigravityHook:
-            #expect(probe.actionError() != nil)
-            #expect(!probe.isReadOnly())
-        case .codexTitle:
-            #expect(probe.actionError() == nil)
-            #expect(probe.isReadOnly())
-            #expect(!probe.canInstall())
-        }
+        #expect(probe.actionError() != nil)
+        #expect(!probe.isReadOnly())
     }
 }

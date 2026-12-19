@@ -698,29 +698,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.tool.loginShell"].firstMatch, search: .up, limit: 12, timeout: 5), "首頁沒有登入 Shell")
         }
         step("主機的 Agent 設定在首頁:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477、#742)") {
-            // 啟用開關在主機頁 Agent 區的列上(#1148、#1354),整合與 Hook 在展開內的 Advanced。
+            // 啟用開關在主機頁 Agent 區的列上(#1148、#1354)。
             app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
             XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 10), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
-            // 就地展開 Codex(#1265:沒有第 4 層詳細頁),標題設定在它的進階裡。
-            app.expandHostAgent("codex")
-            // Codex 標題設定(#1014):開啟前先確認、同意後開啟並提示重開,還原不再問。
-            let titleState = app.element("hostStatus.codexTitle.state")
-            XCTAssertTrue(app.scrollIntoView(titleState, search: .down, limit: 8, timeout: 10), "Codex 詳細頁沒有「Codex 標題設定」(#1014)")
-            app.buttons["hostStatus.codexTitle.turnOn"].tap()
-            let titleConfirm = app.buttons["hostStatus.codexTitle.consent.agree"].firstMatch
-            XCTAssertTrue(titleConfirm.waitUntilExists(timeout: 10), "開啟 Codex 標題設定前沒有確認")
-            titleConfirm.tap()
-            XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "開啟後沒有還原(#1014)")
-            XCTAssertTrue(app.scrollNear(app.element("hostStatus.codexTitle.notice")), "開啟後沒有提示要重開 Codex")
-            XCTAssertTrue(app.scrollNear(app.buttons["hostStatus.codexTitle.restore"]), "找不到還原")
-            app.buttons["hostStatus.codexTitle.restore"].tap()
-            // 還原是非同步的:先在原位等「還原」消失(狀態真的換了),再把「可開啟」捲進畫面(清單是 lazy,
-            // 頁面變長後它可能在畫面外;一點下就捲會在狀態換掉前離開原位,找不到,#1417)。
-            XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilGone(timeout: 10), "還原後「還原」按鈕沒有消失")
-            XCTAssertTrue(app.scrollNear(app.buttons["hostStatus.codexTitle.turnOn"]), "還原後沒有回到可開啟")
+            // 啟用 Agent 就是同意(#1486):開關下沒有子開關、同意畫面,只有一句狀態。
+            XCTAssertFalse(app.element("hostStatus.codexTitle.state").exists, "Codex 下不該再有標題設定(#1486)")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
             XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 12, timeout: 10), "回不到 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
