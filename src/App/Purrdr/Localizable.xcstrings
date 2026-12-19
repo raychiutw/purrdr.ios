@@ -23480,6 +23480,17 @@
         }
       }
     },
+    "Use This Connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用這組連線"
+          }
+        }
+      }
+    },
     "Use This Device’s Key Instead" : {
       "extractionState" : "manual",
       "localizations" : {
