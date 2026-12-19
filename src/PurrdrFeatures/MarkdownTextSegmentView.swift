@@ -70,6 +70,31 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
     }
 }
 
+/// 使用者訊息的文字(#1526):與 Agent 回覆同一個文字元件,可選取其中一段;文字原樣顯示(不當 Markdown),
+/// 指令(`/名稱`、`$名稱`)上主色。長按交給訊息選單,點兩下照舊選取。
+struct UserMessageTextView: UIViewRepresentable {
+    let text: String
+    /// 要上色的範圍(UTF-16,對應 `text`)。
+    var commandRanges: [NSRange] = []
+
+    func makeUIView(context: Context) -> MarkdownSegmentTextView {
+        let view = MarkdownSegmentTextView(frame: .zero, textContainer: nil)
+        view.configureForReading()
+        view.leavesLongPressToMessageMenu = true
+        return view
+    }
+
+    func updateUIView(_ view: MarkdownSegmentTextView, context: Context) {
+        view.showPlain(text, commandRanges: commandRanges, category: UIContentSizeCategory(context.environment.dynamicTypeSize))
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MarkdownSegmentTextView, context: Context) -> CGSize? {
+        let width = proposal.width ?? UIView.layoutFittingExpandedSize.width
+        let fitted = uiView.readingSize(forWidth: width)
+        return CGSize(width: proposal.width ?? fitted.width, height: fitted.height)
+    }
+}
+
 /// 不可編輯、可選取、不自己捲動;內距歸零(#766 原型的 tuned 設定),TextKit 2。
 /// VoiceOver 依段落朗讀:每段一個元素,段內的連結與主機路徑各自一個可點的元素。
 final class MarkdownSegmentTextView: UITextView {
@@ -124,6 +149,32 @@ final class MarkdownSegmentTextView: UITextView {
         trailingSpace = Self.trailingLeading(of: attributedText)
         fitContainerHeight()
         cachedElements = nil
+    }
+
+    private var shownPlain: (text: String, ranges: [NSRange], category: UIContentSizeCategory)?
+
+    /// 使用者訊息的純文字顯示(#1526):內容不經 Markdown,指令範圍上主色;VoiceOver 整則一個元素(外層泡泡再合併作者與時間)。
+    func showPlain(_ text: String, commandRanges: [NSRange], category: UIContentSizeCategory) {
+        if let shown = shownPlain, shown.text == text, shown.ranges == commandRanges, shown.category == category { return }
+        shownPlain = (text, commandRanges, category)
+        shownDocument = nil
+        let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
+        let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let style = NSMutableParagraphStyle()
+        style.lineBreakStrategy = .standard
+        let result = NSMutableAttributedString(
+            string: text, attributes: [.font: body, .foregroundColor: UIColor.label, .paragraphStyle: style])
+        let length = (text as NSString).length
+        for range in commandRanges where NSMaxRange(range) <= length {
+            result.addAttribute(.foregroundColor, value: UIColor(Color.commandText), range: range)
+        }
+        attributedText = result
+        trailingSpace = Self.trailingLeading(of: result)
+        fitContainerHeight()
+        isAccessibilityElement = true
+        accessibilityLabel = text
+        accessibilityTraits = .staticText
+        invalidateIntrinsicContentSize()
     }
 
     /// 畫面上佔的大小:扣掉最後一行的 leading(見 `show`)。`sizeThatFits` 已進位到像素,扣完不再進位(不用整點,免得多出最多 1pt 的底部留白)。

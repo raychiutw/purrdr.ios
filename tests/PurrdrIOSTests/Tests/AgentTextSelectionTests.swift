@@ -34,15 +34,17 @@ struct AgentTextSelectionTests {
 
     /// 開好聊天,回傳列表裡 Agent 訊息的文字元件與列表的 controller。
     func mountedText(
-        markdown: String = "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`."
+        markdown: String = "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`.",
+        userText: String? = nil
     ) async throws -> (ConversationLayoutTests.Mounted, MarkdownSegmentTextView, ChatListViewController) {
-        let line = ConversationLayoutTests.textLine(1, markdown)
+        let line = userText.map { ConversationLayoutTests.userLine(1, $0) } ?? ConversationLayoutTests.textLine(1, markdown)
+        let needle = userText == nil ? "The export now writes" : "keep"
         let mounted = try await Self.layoutTests.open(window: [line], sceneActive: true)
         try await Self.layoutTests.waitForFollow(mounted)
         var textView: MarkdownSegmentTextView?
         for _ in 0..<300 {
             mounted.window.layoutIfNeeded()
-            textView = Self.findTextViews(mounted.window).first { $0.text.contains("The export now writes") && $0.window != nil }
+            textView = Self.findTextViews(mounted.window).first { $0.text.contains(needle) && $0.window != nil }
             if textView != nil { break }
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -94,6 +96,29 @@ struct AgentTextSelectionTests {
         #expect(menu.children.map { ($0 as? UIMenu)?.identifier.rawValue ?? $0.title }
             == [UIMenu.Identifier.standardEdit.rawValue, "Copy as Markdown", UIMenu.Identifier.lookup.rawValue])
         #expect(!menu.children.contains { $0.title == "Quote" || $0.title == "Quote Message" }, "引用已由訊息選單的回覆取代(#1525)")
+    }
+
+    @Test("使用者訊息是可選取的文字:原樣顯示、指令上色、長按交給訊息選單、「選擇」選到那個字(#1526)")
+    func userMessageIsSelectableText() async throws {
+        let (mounted, text, controller) = try await mountedText(userText: "/deploy **keep** this")
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        #expect(text.text == "/deploy **keep** this", "使用者的字不當 Markdown 轉換")
+        #expect(text.isSelectable && !text.isEditable)
+        #expect(text.leavesLongPressToMessageMenu)
+        // 指令上主色,其餘是一般文字色。
+        let command = try #require(text.attributedText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor)
+        let rest = try #require(text.attributedText.attribute(.foregroundColor, at: 12, effectiveRange: nil) as? UIColor)
+        #expect(command != rest, "指令沒有上色")
+        // 「選擇」選取長按位置的那個字。
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let word = (text.text as NSString).range(of: "this")
+        let start = try #require(text.position(from: text.beginningOfDocument, offset: word.location))
+        let end = try #require(text.position(from: start, offset: word.length))
+        let wordRange = try #require(text.textRange(from: start, to: end))
+        let rect = try #require(text.selectionRects(for: wordRange).first).rect
+        controller.selectMessageText(at: text.convert(CGPoint(x: rect.midX, y: rect.midY), to: scroll))
+        #expect(text.isFirstResponder)
+        #expect((text.text as NSString).substring(with: text.selectedRange) == "this")
     }
 
     @Test("訊息文字的長按不進入文字選取,交給訊息選單(#1523);點兩下的選取不受影響")

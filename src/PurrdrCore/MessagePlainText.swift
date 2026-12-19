@@ -12,6 +12,11 @@ public enum MessagePlainText {
         make(blocks: Markdown.parse(markdown))
     }
 
+    /// 使用者訊息(#1526):只有使用者打的字(主機排好的 `uploads` 文字,不含上傳路徑與圖片),原樣不當 Markdown 轉換。
+    public static func make(user bubble: UserBubble) -> String {
+        bubble.displayText
+    }
+
     public static func make(blocks: [MarkdownBlock]) -> String {
         blocks.map(text(of:)).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
