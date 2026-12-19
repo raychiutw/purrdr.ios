@@ -410,6 +410,8 @@ final class SSHHostAdapter: HostAdapter {
         }
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
             let replaced = makeBridgeConnection(target, channel)
+            // 替身若是真的 HTTPS 連線(UI 測試的「連不上」),也要接上撥號事件,備援才收得到訊號。
+            (replaced as? HTTPSHostConnection)?.attachDialEvents(environment.dialEvents(target.slot))
             hostServiceConnections[hostID] = replaced
             openedAt[hostID] = .now
             return replaced

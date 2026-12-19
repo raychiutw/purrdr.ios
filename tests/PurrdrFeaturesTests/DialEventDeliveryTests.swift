@@ -151,5 +151,19 @@ struct DialEventDeliveryTests {
         #expect(recorded.all.map(\.1) == [.dialFailed(.actionRequired)], "通道丟 unsupported,連線層照 DialFailure.classify 分類")
         #expect(recorded.all.first?.0 == ConnectionSlot(host: host.id, connection: host.currentConnectionID))
     }
+
+    @Test("UI 測試替身:`-demoFailover` 連不上的橋接組也要送出 dialFailed,備援才有訊號")
+    func uiTestingUnreachableBridgeReportsDialFailed() async throws {
+        let host = HostConfiguration(name: "Failover", endpoint: SSHEndpoint(host: "failover-box.invalid", username: "demo"), operatingSystem: .macOS)
+        let recorded = Recorded()
+        let access = HostServiceAccess.uiTesting(unreachableBridgeHosts: [host.id])
+        let adapter = SSHHostAdapter(environment: environment(recorded, access: access))
+        let connection = try #require(adapter.capabilities(for: host).hostServiceConnection.value)
+
+        _ = try? await connection.hostServiceInfo()
+
+        #expect(recorded.all.map(\.1) == [.dialFailed(.unreachable)])
+        #expect(recorded.all.first?.0 == ConnectionSlot(host: host.id, connection: host.currentConnectionID))
+    }
 }
 #endif
