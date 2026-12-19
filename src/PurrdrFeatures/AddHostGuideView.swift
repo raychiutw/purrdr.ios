@@ -446,11 +446,13 @@ struct AddHostGuideView: View {
 
     private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
         HStack(alignment: .top, spacing: 12) {
+            // 淺色模式的主色很淺,白字對它只有約 2.5:1(#1416),無障礙稽核會擋;
+            // 步驟數字承載文字,所以用淡主色底加主要文字色,不用 prominentFill。
             Text(verbatim: "\(index + 1)")
                 .font(.footnote.bold())
-                .foregroundStyle(.onProminentFill)
+                .foregroundStyle(.primary)
                 .frame(width: 26, height: 26)
-                .background(.prominentFill, in: .circle)
+                .background(.softAccentFill(opacity: 0.2), in: .circle)
                 .accessibilityHidden(true)
             InstructionView(instruction: instruction)
         }
@@ -588,7 +590,9 @@ struct AddHostGuideView: View {
                     InstructionView(instruction: help)
                         .padding(.top, 6)
                 } label: {
-                    Text("How do I find this?").foregroundStyle(.primary)
+                    // DisclosureGroup 的標籤繼承系統主色(tint),`.primary` 階層樣式會跟著變成主色而對比不足;
+                    // 明確指定 `Color.primary` 才是主要文字色。
+                    Text("How do I find this?").foregroundStyle(Color.primary)
                 }
                 .font(.footnote)
                 .accessibilityIdentifier("guide.help.\(identifier(field))")
