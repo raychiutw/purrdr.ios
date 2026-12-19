@@ -517,8 +517,10 @@ public final class ConversationModel {
     @ObservationIgnored public private(set) var entriesRevision = 0
     /// 時間軸目前的列(身分穩定,回音確認後仍沿用回音的 id);聊天列表用它的 id 當 diffable 的 identifier(#487)。
     public private(set) var rows: [ConversationRow] = []
-    /// 時間軸每次產生變更時呼叫(聊天列表據此餵捲動決策者,#487);沒有變更不呼叫。
-    @ObservationIgnored public var onTimelineUpdate: (@MainActor (ConversationTimeline.Update) -> Void)?
+    /// 目前掛在這個聊天上的列表(收時間軸變更的那一個;最後掛上的為準,見 `attachList()`)。
+    @ObservationIgnored private weak var timelineAttachment: ChatListAttachment?
+    /// 正在離開中的列表。只要還有一個沒歸還,增量就先不套用。
+    @ObservationIgnored private var leavingAttachments: Set<ObjectIdentifier> = []
     /// Agent 文字的 Markdown 解析結果:沿用時間軸的快取,同一則、文字沒變時不再解析。
     public func markdownBlocks(for text: AgentText) -> [MarkdownBlock] {
         timeline.markdownBlocks(for: text)
@@ -1442,9 +1444,23 @@ public final class ConversationModel {
 
     // MARK: - 離開中(返回列表的轉場)
 
-    /// 畫面開始離開或回來時呼叫(聊天列表的 `viewWillDisappear`／`viewWillAppear`):離開中追蹤到的新內容先不套用。
-    package func setLeaving(_ leaving: Bool) {
-        feed.setLeaving(leaving)
+    /// 聊天列表掛上這個聊天(#1502)。時間軸變更送給最後掛上的列表;「離開中」由每個列表自己的掛載各自持有、各自歸還。
+    /// 掛載被拆掉(`detach()`)或釋放時一定歸還,所以列表換新(聊天 ⇄ 終端機切換)不會留下沒人解除的離開中,
+    /// 舊列表晚到的拆除也不會清掉新列表的接收者。
+    package func attachList() -> ChatListAttachment {
+        let attachment = ChatListAttachment(model: self)
+        timelineAttachment = attachment
+        return attachment
+    }
+
+    fileprivate func setLeaving(_ leaving: Bool, by id: ObjectIdentifier) {
+        if leaving { leavingAttachments.insert(id) } else { leavingAttachments.remove(id) }
+        feed.setLeaving(!leavingAttachments.isEmpty)
+    }
+
+    fileprivate func release(_ id: ObjectIdentifier) {
+        setLeaving(false, by: id)
+        if let current = timelineAttachment, ObjectIdentifier(current) == id { timelineAttachment = nil }
     }
 
     // MARK: - 對話紀錄來源的增量
@@ -2064,7 +2080,7 @@ public final class ConversationModel {
     private func rebuildEntries() {
         let update = timeline.setEchoes(echoes)
         refreshEntries()
-        if !update.changes.isEmpty { onTimelineUpdate?(update) }
+        if !update.changes.isEmpty { timelineAttachment?.onTimelineUpdate?(update) }
     }
 
     /// 取回時間軸確認後的回音與列;確認了任何一則就清掉送出警告(R-P11:輪詢成功本身不清)。
@@ -2504,7 +2520,7 @@ public final class ConversationModel {
         items = timeline.items
         refreshEntries()
         noteFirstReadableIfNeeded()
-        onTimelineUpdate?(update)
+        timelineAttachment?.onTimelineUpdate?(update)
         for change in update.changes {
             switch change {
             case .inserted(let row, _), .updated(let row, _), .prepended(let row, _):
@@ -2678,4 +2694,31 @@ private enum AnswerSendOutcome: Sendable {
     case sent
     case failed(any Error)
     case timedOut
+}
+
+/// 一個聊天列表對聊天的掛載(#1502):收時間軸變更、宣告「離開中」。
+/// 離開中是這個掛載自己的租約:`setLeaving(false)`、`detach()` 或掛載被釋放都會歸還,不靠別的列表記得解除。
+@MainActor
+package final class ChatListAttachment {
+    private weak var model: ConversationModel?
+    /// 時間軸每次產生變更時呼叫(聊天列表據此餵捲動決策者,#487);沒有變更不呼叫。只有最後掛上的掛載會收到。
+    package var onTimelineUpdate: (@MainActor (ConversationTimeline.Update) -> Void)?
+
+    fileprivate init(model: ConversationModel) { self.model = model }
+
+    /// 列表開始離開(`viewWillDisappear`)或回來(`viewWillAppear`):離開中這個列表追蹤到的新內容先不套用。
+    package func setLeaving(_ leaving: Bool) {
+        model?.setLeaving(leaving, by: ObjectIdentifier(self))
+    }
+
+    /// 列表被拆掉:歸還離開中、不再收時間軸變更。之後再呼叫無作用。
+    package func detach() {
+        onTimelineUpdate = nil
+        model?.release(ObjectIdentifier(self))
+        model = nil
+    }
+
+    isolated deinit {
+        model?.release(ObjectIdentifier(self))
+    }
 }

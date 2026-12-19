@@ -34,23 +34,26 @@ struct ConversationLeavingTests {
         defer { chat.cancel() }
         let before = try #require(model.cacheSnapshot()).messages.count
 
-        model.setLeaving(true)
+        let list = model.attachList()
+        list.setLeaving(true)
         _ = await append(connection, index: 600, from: W.size)
         try await Task.sleep(for: .milliseconds(300))
         #expect(model.cacheSnapshot()?.messages.count == before, "離開中不該套用新內容")
 
-        model.setLeaving(false)
+        list.setLeaving(false)
         try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
     }
 
     @Test("離開中被取消(返回完成、run 結束)不會卡住")
     func cancelWhileLeavingDoesNotHang() async throws {
         let (model, connection, chat) = try await openedModel()
-        model.setLeaving(true)
+        let list = model.attachList()
+        list.setLeaving(true)
         _ = await append(connection, index: 601, from: W.size)
         try await Task.sleep(for: .milliseconds(100))
         chat.cancel()
         await chat.value
+        withExtendedLifetime(list) {}
     }
 
     @Test("沒有離開時照常即時套用")
@@ -60,5 +63,69 @@ struct ConversationLeavingTests {
         let before = try #require(model.cacheSnapshot()).messages.count
         _ = await append(connection, index: 602, from: W.size)
         try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+    }
+
+    // MARK: - #1502 列表換新(聊天 ⇄ 終端機切換)
+
+    @Test("離開中的列表被拆掉:離開中跟著歸還,新內容照常套用")
+    func detachedListReleasesLeaving() async throws {
+        let (model, connection, chat) = try await openedModel()
+        defer { chat.cancel() }
+        let before = try #require(model.cacheSnapshot()).messages.count
+
+        let old = model.attachList()
+        old.setLeaving(true)
+        old.detach()
+        let fresh = model.attachList()
+        defer { withExtendedLifetime(fresh) {} }
+
+        _ = await append(connection, index: 603, from: W.size)
+        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+    }
+
+    @Test("離開中的列表沒拆就被釋放:離開中一樣歸還")
+    func releasedListReleasesLeaving() async throws {
+        let (model, connection, chat) = try await openedModel()
+        defer { chat.cancel() }
+        let before = try #require(model.cacheSnapshot()).messages.count
+
+        do {
+            let old = model.attachList()
+            old.setLeaving(true)
+        }
+        _ = await append(connection, index: 604, from: W.size)
+        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+    }
+
+    @Test("兩個列表都離開過:兩個都回來後照常套用")
+    func anotherLeavingListStillHolds() async throws {
+        let (model, connection, chat) = try await openedModel()
+        defer { chat.cancel() }
+        let before = try #require(model.cacheSnapshot()).messages.count
+
+        let first = model.attachList()
+        let second = model.attachList()
+        first.setLeaving(true)
+        second.setLeaving(true)
+        second.setLeaving(false)
+        _ = await append(connection, index: 605, from: W.size)
+        first.setLeaving(false)
+        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+    }
+
+    @Test("舊列表晚到的拆除不會清掉新列表的時間軸接收者")
+    func lateDetachKeepsNewListObserver() async throws {
+        let (model, connection, chat) = try await openedModel()
+        defer { chat.cancel() }
+
+        let old = model.attachList()
+        let fresh = model.attachList()
+        var received = 0
+        fresh.onTimelineUpdate = { _ in received += 1 }
+        old.detach()
+
+        _ = await append(connection, index: 606, from: W.size)
+        try await waitUntil { await MainActor.run { received > 0 } }
+        withExtendedLifetime(fresh) {}
     }
 }

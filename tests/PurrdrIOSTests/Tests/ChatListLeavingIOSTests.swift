@@ -68,20 +68,20 @@ struct ChatListLeavingIOSTests {
         let model = mounted.model
         let before = try #require(model.cacheSnapshot()).messages.count
 
-        // 切到終端機:舊的列表 controller 離開後被拆掉。
+        // 切到終端機:舊的列表 controller 離開後被拆掉(SwiftUI 的 dismantleUIViewController)。
         old.beginAppearanceTransition(false, animated: false)
         old.endAppearanceTransition()
+        old.detach()
         // 切回聊天:SwiftUI 建新的 controller(同 makeUIViewController 的做法),它出現。
         let fresh = ChatListViewController()
         fresh.model = model
+        fresh.attachment = model.attachList()
         fresh.beginAppearanceTransition(true, animated: false)
         fresh.endAppearanceTransition()
 
         await Self.layoutTests.push(ConversationLayoutTests.textLine(952, "切回聊天後進來的訊息"), to: &mounted)
-        for _ in 0..<100 where (model.cacheSnapshot()?.messages.count ?? 0) == before {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect((model.cacheSnapshot()?.messages.count ?? 0) > before, "切回聊天後新訊息應該套用,不該卡在離開中")
+        let applied = await pollUntil { (model.cacheSnapshot()?.messages.count ?? 0) > before }
+        #expect(applied, "切回聊天後新訊息應該套用,不該卡在離開中")
     }
 }
 #endif
