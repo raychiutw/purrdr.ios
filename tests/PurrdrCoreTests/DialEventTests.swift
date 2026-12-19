@@ -57,7 +57,9 @@ struct DialEventTests {
 
     static func makeRig(
         _ route: Route, service: FakeHostService, fires: @escaping @Sendable (Duration) -> Bool = { _ in false },
-        welcomeTimeout: Duration = DialEventTests.welcomeTimeout
+        welcomeTimeout: Duration = DialEventTests.welcomeTimeout, token: String? = "token-ok", sshPinned: Bool = true,
+        dialDeadline: Duration = HTTPSHostConnection.defaultDialDeadline,
+        wrapTransport: (@Sendable (any HostServiceTransport) -> any HostServiceTransport)? = nil
     ) async throws -> Rig {
         let clock = ConnectionRebuildTests.Clock()
         let sleeper = RecordingSleeper(fires: fires)
@@ -67,20 +69,22 @@ struct DialEventTests {
         var channel: SSHHostChannel?
         switch route {
         case .https:
+            let base = WebSocketHostServiceTransport(address: service.address, connecting: URLSessionHostServiceTransport())
             connection = HTTPSHostConnection(
-                transport: WebSocketHostServiceTransport(address: service.address, connecting: URLSessionHostServiceTransport()),
-                deviceToken: { "token-ok" }, sleep: sleeper.sleep, welcomeTimeout: welcomeTimeout, now: { clock.now() })
+                transport: wrapTransport?(base) ?? base, deviceToken: { token }, sleep: sleeper.sleep,
+                welcomeTimeout: welcomeTimeout, now: { clock.now() }, dialDeadline: dialDeadline)
         case .sshBridge:
             let port = try #require(service.address.url.port)
             let ssh = try await TestSSHServer.start { command in
                 command == HostServiceCommand.bridge ? .relay(port: port) : .reply(stderr: "unexpected", exitCode: 127)
             }
-            let sshChannel = SSHHostChannel(endpoint: ssh.endpoint, hostKeyPin: ssh.fingerprint)
+            let sshChannel = SSHHostChannel(endpoint: ssh.endpoint, hostKeyPin: sshPinned ? ssh.fingerprint : nil)
             server = ssh
             channel = sshChannel
+            let base = SSHBridgeHostServiceTransport(execute: { try await sshChannel.execute($0) })
             connection = HTTPSHostConnection(
-                transport: SSHBridgeHostServiceTransport(execute: { try await sshChannel.execute($0) }),
-                deviceToken: { "token-ok" }, sleep: sleeper.sleep, welcomeTimeout: welcomeTimeout, now: { clock.now() })
+                transport: wrapTransport?(base) ?? base, deviceToken: { token }, sleep: sleeper.sleep,
+                welcomeTimeout: welcomeTimeout, now: { clock.now() }, dialDeadline: dialDeadline)
         case .relay:
             let fake = FakeRelay(service: service)
             relay = fake
@@ -88,7 +92,8 @@ struct DialEventTests {
                 hostPublicKey: fake.hostPublicKey, credentials: fake, connecting: fake, handshakeTimeout: .seconds(5),
                 now: { clock.now() }, sleep: RecordingSleeper(fires: { _ in true }).sleep)
             connection = HTTPSHostConnection(
-                transport: transport, deviceToken: { "token-ok" }, sleep: sleeper.sleep, welcomeTimeout: welcomeTimeout, now: { clock.now() })
+                transport: wrapTransport?(transport) ?? transport, deviceToken: { token }, sleep: sleeper.sleep,
+                welcomeTimeout: welcomeTimeout, now: { clock.now() }, dialDeadline: dialDeadline)
         }
         let rig = Rig(
             connection: connection, service: service, relay: relay, sleeper: sleeper, clock: clock, sshServer: server, sshChannel: channel)
@@ -206,14 +211,139 @@ struct DialEventTests {
         await rig.finish()
     }
 
-    @Test("DialFailure 分類:身分、配對、中繼裝置已滿、其餘連不上")
-    func classification() {
-        let fingerprint = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
-        #expect(DialFailure.classify(HostServiceError.hostIdentityInvalid) == .identityMismatch)
-        #expect(DialFailure.classify(HostServiceError.hostIdentityMissing(pinned: fingerprint)) == .identityMismatch)
-        #expect(DialFailure.classify(HostServiceError.deviceTokenRevoked) == .needsPairing)
-        #expect(DialFailure.classify(RelayConnectionError.deviceLimit) == .relayLimit(retryAfter: .seconds(300)))
-        #expect(DialFailure.classify(RelayConnectionError.closed(code: 1006)) == .unreachable)
-        #expect(DialFailure.classify(HostServiceError.unreachable) == .unreachable)
+    /// 開傳輸永遠不回(模擬卡住的撥號)。
+    struct NeverOpensTransport: HostServiceTransport {
+        func open(bearerToken: String) async throws -> any WebSocketSession {
+            try await Task.sleep(for: .seconds(3600))
+            throw CancellationError()
+        }
+    }
+
+    /// 連上後收到 welcome 就立刻讓對端關閉(模擬 `connected` 之後馬上結束的 session)。
+    struct ClosesAfterWelcomeTransport: HostServiceTransport {
+        let base: any HostServiceTransport
+
+        func open(bearerToken: String) async throws -> any WebSocketSession {
+            Session(base: try await base.open(bearerToken: bearerToken))
+        }
+
+        final class Session: WebSocketSession {
+            let base: any WebSocketSession
+            private let sawWelcome = Mutex(false)
+            init(base: any WebSocketSession) { self.base = base }
+            func send(_ text: String) async throws { try await base.send(text) }
+            func sendPing() async throws { try await base.sendPing() }
+            func close() async { await base.close() }
+            func receive() async throws -> WebSocketMessage {
+                if sawWelcome.withLock({ $0 }) { return .closed(code: 1006) }
+                let message = try await base.receive()
+                if case .text(let text) = message, text.contains("\"welcome\"") { sawWelcome.withLock { $0 = true } }
+                return message
+            }
+        }
+    }
+
+    @Test("開傳輸整體有期限:永遠不回 → 到期送一個 dialFailed(.unreachable),之後不再有結果")
+    func dialDeadlineEndsAHungOpen() async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let deadline = Duration.seconds(9)
+        let rig = try await Self.makeRig(
+            .https, service: service, fires: { $0 == deadline }, dialDeadline: deadline, wrapTransport: { _ in NeverOpensTransport() })
+        await #expect(throws: HostServiceError.unreachable) { _ = try await rig.connection.hostServiceInfo() }
+        #expect(rig.events.all == [.dialFailed(.unreachable)])
+        #expect(await rig.sleeper.requested.contains(deadline))
+        await rig.finish()
+        #expect(rig.events.all == [.dialFailed(.unreachable)])
+    }
+
+    @Test("取消的撥號(dialStalled 之後 disconnect)沒有結果事件;之後的新撥號照常", arguments: Route.allCases)
+    func cancelledAttemptHasNoResult(route: Route) async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let rig = try await Self.makeRig(route, service: service, fires: { $0 == .seconds(15) }, welcomeTimeout: .seconds(3600))
+        rig.muteHello(true)
+        let call = Task { try? await rig.connection.hostServiceInfo() }
+        try await waitUntil { rig.events.all == [.dialStalled] }
+        await rig.connection.disconnect()
+        _ = await call.value
+        #expect(rig.events.all == [.dialStalled], "取消的嘗試沒有結果事件")
+
+        rig.muteHello(false)
+        await rig.sleeper.stopFiring()
+        _ = try await rig.connection.hostServiceInfo()
+        #expect(rig.events.all == [.dialStalled, .connected])
+        await rig.finish()
+    }
+
+    @Test("沒有權杖:沒有真的撥號,不送事件", arguments: Route.allCases)
+    func noTokenSendsNothing(route: Route) async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let rig = try await Self.makeRig(route, service: service, token: nil)
+        await #expect(throws: HostServiceError.notPaired) { _ = try await rig.connection.hostServiceInfo() }
+        #expect(rig.events.all.isEmpty)
+        await rig.finish()
+    }
+
+    @Test("權杖被拒:第一次是一次失敗的撥號(needsPairing),之後同一個權杖的呼叫不撥號、不送事件", arguments: Route.allCases)
+    func rejectedTokenDialsOnce(route: Route) async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let rig = try await Self.makeRig(route, service: service, token: "token-wrong")
+        await #expect(throws: (any Error).self) { _ = try await rig.connection.hostServiceInfo() }
+        #expect(rig.events.all == [.dialFailed(.needsPairing)])
+        await #expect(throws: (any Error).self) { _ = try await rig.connection.hostServiceInfo() }
+        #expect(rig.events.all == [.dialFailed(.needsPairing)])
+        await rig.finish()
+    }
+
+    @Test("中繼裝置已滿:dialFailed(.relayLimit)")
+    func relayLimit() async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let rig = try await Self.makeRig(.relay, service: service)
+        try #require(rig.relay).enqueue(.rejectHello(code: "relay_device_limit"))
+        await #expect(throws: RelayConnectionError.deviceLimit) { _ = try await rig.connection.hostServiceInfo() }
+        #expect(rig.events.all == [.dialFailed(.relayLimit(retryAfter: .seconds(300)))])
+        await rig.finish()
+    }
+
+    @Test("要使用者處理的失敗是 actionRequired(中繼 app 太舊、SSH 指紋還沒確認),不是 unreachable")
+    func actionRequired() async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let relayRig = try await Self.makeRig(.relay, service: service)
+        try #require(relayRig.relay).enqueue(.rejectHello(code: "relay_unsupported_suite"))
+        await #expect(throws: RelayConnectionError.unsupportedSuite) { _ = try await relayRig.connection.hostServiceInfo() }
+        #expect(relayRig.events.all == [.dialFailed(.actionRequired)])
+        await relayRig.finish()
+
+        let sshRig = try await Self.makeRig(.sshBridge, service: service, sshPinned: false)
+        await #expect(throws: (any Error).self) { _ = try await sshRig.connection.hostServiceInfo() }
+        #expect(sshRig.events.all == [.dialFailed(.actionRequired)])
+        await sshRig.finish()
+    }
+
+    @Test("connected 之後馬上結束(來不及登記結束觀察者)仍送 dropped")
+    func endingRightAfterConnectedStillDrops() async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let rig = try await Self.makeRig(.https, service: service, wrapTransport: { ClosesAfterWelcomeTransport(base: $0) })
+        _ = try? await rig.connection.hostServiceInfo()
+        try await waitUntil { rig.events.all == [.connected, .dropped] }
+        await rig.finish()
+    }
+
+    @Test("sink 在送出時再觸發事件(重入)不會死鎖,順序不變")
+    func reentrantSinkDoesNotDeadlock() {
+        let sink = DialEventSink()
+        let seen = Events()
+        sink.attach { event in
+            seen.record(event)
+            if event == .connected { sink.send(.dropped) }
+        }
+        sink.send(.connected)
+        #expect(seen.all == [.connected, .dropped])
     }
 }
