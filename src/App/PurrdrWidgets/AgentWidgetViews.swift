@@ -55,7 +55,6 @@ struct AgentAvatarView: View {
                     .offset(x: 2, y: 2)
             }
             .padding(.trailing, 2)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityHidden(true)
     }
 }
@@ -70,7 +69,9 @@ struct AgentRowView: View {
         let text = LiveActivityRules.text(for: row, showsHost: showsHost)
         Link(destination: LiveActivityLink(row: row).url) {
             HStack(spacing: 8) {
+                // 字級上限套在外層(同聊天列 `AvatarBox` 的做法):`@ScaledMetric` 要在被夾住的環境裡讀,內層的 modifier 夾不到它。
                 AgentAvatarView(row: row)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: text.title)
                         .font(.subheadline.weight(.semibold))

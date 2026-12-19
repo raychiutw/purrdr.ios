@@ -33,6 +33,22 @@ struct WorkspaceInitialsTests {
         #expect(AgentAvatarStyle.letter(forAgent: id.canonicalName) == AgentAvatarStyle.resolveLetter(avatar.letter, displayName: presentation.displayName))
     }
 
+    /// 正式名稱與每個別名,小工具都查得到和核心一樣的色票與顯示字母;別名表的每個鍵都是真的種類。
+    @Test(arguments: AgentID.allCases)
+    func aliasesResolveLikeTheCore(id: AgentID) {
+        let expected = AgentCatalog.profile(for: id).presentation.avatar
+        for name in [id.canonicalName] + (AgentNames.aliases[id.canonicalName] ?? []) {
+            #expect(AgentID(herdrName: name) == id, "\(name)")
+            #expect(AgentAvatar(AgentAvatarStyle.style(forAgent: name)) == expected, "\(name)")
+            #expect(AgentNames.canonical(name) == id.canonicalName, "\(name)")
+        }
+    }
+
+    @Test func aliasTableKeysAreCanonicalNames() {
+        let canonical = Set(AgentID.allCases.map(\.canonicalName))
+        #expect(Set(AgentNames.aliases.keys).isSubset(of: canonical))
+    }
+
     @Test func rowFallsBackWithoutWorkspace() {
         let row = LiveActivityRow(id: "p", agent: "codex", state: .running, host: nil, pairing: "k", approvalId: nil, updatedAt: 0)
         #expect(row.avatarInitials == "X")

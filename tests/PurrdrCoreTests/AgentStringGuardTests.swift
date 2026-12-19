@@ -12,7 +12,7 @@ import Testing
 @Suite("Agent 字串比對守門")
 struct AgentStringGuardTests {
     /// 設定檔本身:`AgentID` 的名稱表與目錄。
-    static let allowedFiles: Set<String> = ["AgentProfile.swift", "HostServiceProtocol.swift"]
+    static let allowedFiles: Set<String> = ["AgentProfile.swift", "HostServiceProtocol.swift", "AgentNames.swift"]
 
     /// 字面值剛好是 Agent 名稱、但不是 Agent 種類的少數地方(連同理由)。新增前先確認真的不是 Agent 種類。
     static let allowedLines: [(file: String, literal: String, reason: String)] = [
@@ -44,6 +44,8 @@ struct AgentStringGuardTests {
         let alternatives = names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
         let comparison = try? NSRegularExpression(pattern: "(?:(?:==|!=)\\s*\"(\(alternatives))\"|\"(\(alternatives))\"\\s*(?:==|!=))")
         let literal = try? NSRegularExpression(pattern: "\"(\(alternatives))\"")
+        // 字典鍵(`"claude": …`):名稱表只有 `AgentNames`。
+        let dictionaryKey = try? NSRegularExpression(pattern: "(?:^|[\\[,])\\s*\"(\(alternatives))\"\\s*:")
         var found: [(line: Int, literal: String)] = []
         for (index, text) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             let trimmed = text.drop(while: { $0 == " " })
@@ -53,6 +55,9 @@ struct AgentStringGuardTests {
                 for group in 1...2 {
                     if let range = Range(match.range(at: group), in: line) { found.append((index + 1, String(line[range]))) }
                 }
+            }
+            for match in trimmed.hasPrefix("case ") ? [] : dictionaryKey?.matches(in: line, range: NSRange(line.startIndex..., in: line)) ?? [] {
+                if let range = Range(match.range(at: 1), in: line) { found.append((index + 1, String(line[range]))) }
             }
             // `case "kimi", "agy":`:冒號之前的每個字面值都算。
             if trimmed.hasPrefix("case \""), let colon = line.firstIndex(of: ":") {
@@ -141,9 +146,14 @@ struct AgentStringGuardTests {
         let titles = ["claude code", "claude"]
         let id = AgentID(herdrName: "claude")
         guard agentKind != "antigravity" else { return }
+        let table = ["claude": 1, "x": 2]
+        let styles: [String: Int] = ["agy": 1,
+            "kimi": 2]
+        let url = "claude://open?x=1"
+        let pick = flag ? "agy" : "codex"
         """
         let hits = Self.violations(inSource: source).map { "\($0.line):\($0.literal)" }
-        #expect(hits.sorted() == ["1:claude", "10:antigravity", "2:codex", "4:agy", "4:kimi"].sorted(), "\(hits)")
+        #expect(hits.sorted() == ["1:claude", "10:antigravity", "2:codex", "4:agy", "4:kimi", "11:claude", "12:agy", "13:kimi"].sorted(), "\(hits)")
     }
 
     @Test("AgentKind 已退場:程式碼不再出現(註解與文件不算)")

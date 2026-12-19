@@ -48,30 +48,13 @@ public enum AgentID: Hashable, Sendable {
         }
     }
 
-    /// 別名 → 種類(照 herdr `lookup_agent`;含舊版 Purrdr 的誤用拼法)。正式名稱由 `allCases` 補進。
-    private static let aliases: [String: AgentID] = [
-        "claude-code": .claude,
-        "cursor-agent": .cursor,
-        "devin-cli": .devin, "devin cli": .devin,
-        "antigravity": .agy, "antigravity-cli": .agy,
-        ".cline": .cline,
-        "mastra-code": .mastracode, "mastra code": .mastracode,
-        "opencode2": .opencode, "open-code": .opencode, "open_code": .opencode,
-        "github-copilot": .copilot, "ghcs": .copilot, "github_copilot": .copilot,
-        "kimi-code": .kimi, "kimi code": .kimi,
-        "kiro-cli": .kiro,
-        "amp-local": .amp,
-        "hermes-agent": .hermes,
-        "kilo-code": .kilo, "kilo code": .kilo,
-        "qoderclicn": .qodercli, "qoder": .qodercli, "qodercn": .qodercli,
-        "qwen-code": .qwen, "qwen code": .qwen,
-        "letta-code": .letta, "letta code": .letta,
-        "muse-code": .muse, "muse-cli": .muse,
-    ]
-
     private static let byName: [String: AgentID] = {
-        var table = aliases
-        for id in allCases { table[id.canonicalName] = id }
+        // 別名表只有 `AgentNames.aliases` 一份(小工具也用);這裡把它接到種類上。
+        var table: [String: AgentID] = [:]
+        for id in allCases {
+            table[id.canonicalName] = id
+            for alias in AgentNames.aliases[id.canonicalName] ?? [] { table[alias] = id }
+        }
         return table
     }()
 }

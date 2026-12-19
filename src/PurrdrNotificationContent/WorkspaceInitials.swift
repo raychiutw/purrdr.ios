@@ -105,16 +105,14 @@ public struct AgentAvatarStyle: Equatable, Sendable {
         letter ?? displayName?.first.map { String($0).uppercased() } ?? "?"
     }
 
-    /// 小工具用:依 Agent 種類代號(herdr 的名稱)查。不在表裡的是中性色;`AgentCatalog` 的每個頭像由測試對照這張表。
-    private static let table: [String: AgentAvatarStyle] = [
-        "claude": .claude, "codex": .codex, "gemini": .gemini, "opencode": .opencode, "copilot": .copilot, "agy": .antigravity,
-    ]
-
-    public static func style(forAgent code: String) -> AgentAvatarStyle { table[code] ?? .neutral }
+    /// 小工具用:依 Agent 種類代號(正式名稱或別名)查。不認得的是中性色;每個 `AgentID` 的頭像由測試對照。
+    public static func style(forAgent code: String) -> AgentAvatarStyle {
+        AgentNames.avatarStyles[AgentNames.canonical(code)] ?? .neutral
+    }
 
     /// 頭像字母(沒有專屬字母時取代號首字母,與核心取顯示名稱首字母一致由測試守住)。
     public static func letter(forAgent code: String) -> String {
-        resolveLetter(style(forAgent: code).letter, displayName: code)
+        resolveLetter(style(forAgent: code).letter, displayName: AgentNames.canonical(code))
     }
 }
 
