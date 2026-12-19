@@ -388,6 +388,20 @@ struct HostFailoverModelTests {
         #expect(status?.isManualChoice == true)
     }
 
+    @Test("備援中時改用另一組:不算備援中,是手動指定(#1498)")
+    func usingConnectionWhileFailedOverIsManual() throws {
+        let host = host()
+        let (model, _) = makeModel(host)
+        send(.dialStalled, to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.isFailedOver == true)
+        let other = host.connections[1].id
+        try model.selectConnection(other, of: host.id)
+        let status = model.failoverStatus(of: host.id)
+        #expect(status?.activeID == other)
+        #expect(status?.isFailedOver == false)
+        #expect(status?.isManualChoice == true)
+    }
+
     @Test("清單列標示:備援中與已改用 X 分開,連不上時失敗優先(#1270)")
     func listRowBadgeSeparatesFailoverFromManualChoice() throws {
         let host = host()

@@ -20,6 +20,13 @@ struct ConnectionEditPage: View {
         ConnectionDeleteSection(hosts: hosts, hostID: hostID, connectionID: connectionID, onRemoved: onFinished)
     }
 
+    private var bottomSections: some View {
+        Group {
+            UseConnectionSection(hosts: hosts, hostID: hostID, connectionID: connectionID)
+            deleteSection
+        }
+    }
+
     var body: some View {
         if let host, let entry = host.connections.first(where: { $0.id == connectionID }) {
             if entry.connection.method == .relay {
@@ -35,7 +42,7 @@ struct ConnectionEditPage: View {
                 } onIconSaved: {
                     onFinished()
                 } bottomSection: {
-                    deleteSection
+                    bottomSections
                 }
             }
         } else {
@@ -110,6 +117,7 @@ struct RelayConnectionEditPage: View {
                 }
                 .listRowBackground(AppSurface.groupedRow)
             }
+            UseConnectionSection(hosts: hosts, hostID: host.id, connectionID: connection.id)
             ConnectionDeleteSection(hosts: hosts, hostID: host.id, connectionID: connection.id, onRemoved: onRemoved)
         }
         .appGroupedList()
@@ -183,5 +191,34 @@ struct ConnectionDeleteSection: View {
         } catch {
             failure = DisplayedError(error: error)
         }
+    }
+}
+
+/// 連線編輯頁的「改用這組連線」(#1498):不是目前使用的那組才有;按下立刻改用(手動指定、不算備援中),
+/// 之後照備援規則走。編輯儲存不會自動改用。
+struct UseConnectionSection: View {
+    let hosts: HostsModel
+    let hostID: UUID
+    let connectionID: ConnectionID
+
+    @State private var failure: DisplayedError?
+
+    var body: some View {
+        if hosts.canUseConnection(connectionID, of: hostID) {
+            Section {
+                Button("Use This Connection") { use() }
+                    .listAction()
+                    .accessibilityIdentifier("connections.edit.use")
+                if let failure {
+                    ErrorLabel(failure.text, area: "ConnectionEditPage", error: failure.descriptor)
+                }
+            }
+            .listRowBackground(AppSurface.groupedRow)
+        }
+    }
+
+    private func use() {
+        failure = nil
+        do { try hosts.selectConnection(connectionID, of: hostID) } catch { failure = DisplayedError(error: error) }
     }
 }

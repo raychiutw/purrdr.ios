@@ -96,6 +96,19 @@ struct ConnectionMethodsModelTests {
         #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, true, false])
     }
 
+    @Test("改用這組連線:目前使用那組不提供;改用後換成它(#1498)")
+    func useConnectionOffer() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+        #expect(!model.canUseConnection(ids[0], of: host.id))
+        #expect(model.canUseConnection(ids[1], of: host.id))
+        try model.selectConnection(ids[1], of: host.id)
+        #expect(!model.canUseConnection(ids[1], of: host.id))
+        #expect(model.canUseConnection(ids[0], of: host.id))
+        #expect(!model.canUseConnection(ConnectionID(UUID()), of: host.id))
+    }
+
     @Test("指定目前使用:合併列表立刻換成新連線的成員,不留著舊連線")
     func selectCurrentRebuildsMergedListSource() throws {
         let host = HostConfiguration(name: "Studio", connection: Self.relayConnection).addingConnection(Self.sshConnection)

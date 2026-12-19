@@ -1818,6 +1818,12 @@ public final class HostsModel {
         didSave(updated, selectingHost: false)
     }
 
+    /// 連線編輯頁的「改用這組連線」(#1498)只在這一組不是目前使用時提供。
+    public func canUseConnection(_ connection: ConnectionID, of id: UUID) -> Bool {
+        guard let host = hosts.first(where: { $0.id == id }) else { return false }
+        return host.currentConnectionID != connection && host.connections.contains { $0.id == connection }
+    }
+
     /// 自動備援開關:只有存 2 組以上才能開(否則維持關)。只存這支裝置、不同步;備援引擎在 P15。
     public func setAutomaticFailover(_ enabled: Bool, of id: UUID) throws {
         guard var host = hosts.first(where: { $0.id == id }) else { return }
