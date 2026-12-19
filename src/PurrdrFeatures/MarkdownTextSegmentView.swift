@@ -88,10 +88,11 @@ struct UserMessageTextView: UIViewRepresentable {
         view.showPlain(text, commandRanges: commandRanges, category: UIContentSizeCategory(context.environment.dynamicTypeSize))
     }
 
+    /// 泡泡依文字寬度:短訊息不撐成滿版,長訊息最多用到可用寬。
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: MarkdownSegmentTextView, context: Context) -> CGSize? {
-        let width = proposal.width ?? UIView.layoutFittingExpandedSize.width
-        let fitted = uiView.readingSize(forWidth: width)
-        return CGSize(width: proposal.width ?? fitted.width, height: fitted.height)
+        let available = proposal.width ?? UIView.layoutFittingExpandedSize.width
+        let size = uiView.readingSize(forWidth: available, shrinkWrap: true)
+        return CGSize(width: min(size.width, available), height: size.height)
     }
 }
 
@@ -143,12 +144,24 @@ final class MarkdownSegmentTextView: UITextView {
         shownCategory = category
         shownStyle = style
         let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
-        attributedText = MarkdownTextAttributes.attributedString(for: document, traits: traits)
-        // 最後一行含 text style 的 leading,SwiftUI 的 `Text` 不含(#877):畫面高度扣掉它(`readingSize`),
-        // 文字段上緣與下緣的留白才相同,程式碼區塊、表格上下的間距才相等。
-        trailingSpace = Self.trailingLeading(of: attributedText)
+        apply(MarkdownTextAttributes.attributedString(for: document, traits: traits))
+    }
+
+    /// 套用要顯示的文字,`show` 與 `showPlain` 共用。最後一行含 text style 的 leading,SwiftUI 的 `Text` 不含(#877):
+    /// 畫面高度扣掉它(`readingSize`),文字段上緣與下緣的留白才相同,程式碼區塊、表格上下的間距才相等。
+    private func apply(_ text: NSAttributedString) {
+        attributedText = text
+        trailingSpace = Self.trailingLeading(of: text)
         fitContainerHeight()
         cachedElements = nil
+    }
+
+    /// 輔助使用動作(回覆、複製、選擇、分享,#1526):由所在的列表 cell 提供(清單來自 `ChatListMenuPlan.messageItems`),不在這裡另寫一份。
+    var messageActions: [UIAccessibilityCustomAction] { (enclosingCell as? ChatListCell)?.messageActions ?? [] }
+
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get { shownPlain != nil ? messageActions : super.accessibilityCustomActions }
+        set { super.accessibilityCustomActions = newValue }
     }
 
     private var shownPlain: (text: String, ranges: [NSRange], category: UIContentSizeCategory)?
@@ -168,9 +181,7 @@ final class MarkdownSegmentTextView: UITextView {
         for range in commandRanges where NSMaxRange(range) <= length {
             result.addAttribute(.foregroundColor, value: UIColor(Color.commandText), range: range)
         }
-        attributedText = result
-        trailingSpace = Self.trailingLeading(of: result)
-        fitContainerHeight()
+        apply(result)
         isAccessibilityElement = true
         accessibilityLabel = text
         accessibilityTraits = .staticText
@@ -178,9 +189,16 @@ final class MarkdownSegmentTextView: UITextView {
     }
 
     /// 畫面上佔的大小:扣掉最後一行的 leading(見 `show`)。`sizeThatFits` 已進位到像素,扣完不再進位(不用整點,免得多出最多 1pt 的底部留白)。
-    func readingSize(forWidth width: CGFloat) -> CGSize {
-        let fitted = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: ceil(fitted.width), height: max(fitted.height - trailingSpace, 0))
+    /// `shrinkWrap`:寬度只取文字實際用到的(不超過 `width`),給依文字寬度的泡泡用;預設佔滿給的寬度。
+    func readingSize(forWidth width: CGFloat, shrinkWrap: Bool = false) -> CGSize {
+        var fittedWidth = width
+        if shrinkWrap, attributedText.length > 0 {
+            let used = attributedText.boundingRect(
+                with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).width
+            fittedWidth = min(width, ceil(used) + 1)
+        }
+        let fitted = sizeThatFits(CGSize(width: fittedWidth, height: .greatestFiniteMagnitude))
+        return CGSize(width: shrinkWrap ? fittedWidth : ceil(fitted.width), height: max(fitted.height - trailingSpace, 0))
     }
 
     /// 最後一行字底之下、行片段之內的留白(text style 的 leading)。
@@ -275,7 +293,7 @@ final class MarkdownSegmentTextView: UITextView {
         guard let document = shownDocument else { return [] }
         var elements: [Any] = []
         for (index, paragraph) in document.paragraphs.enumerated() {
-            let element = UIAccessibilityElement(accessibilityContainer: self)
+            let element = MessageParagraphElement(accessibilityContainer: self)
             if index == 0, let authorPrefix {
                 element.accessibilityLabel = "\(authorPrefix) \(paragraph.accessibilityText)"
             } else {
@@ -304,6 +322,14 @@ final class MarkdownSegmentTextView: UITextView {
               let spannedRange = textRange(from: start, to: end) else { return .zero }
         let rects = selectionRects(for: spannedRange).map(\.rect).filter { !$0.isEmpty }
         return rects.dropFirst().reduce(rects.first ?? .zero) { $0.union($1) }
+    }
+}
+
+/// 段落的 VoiceOver 元素:輔助使用動作每次向文字元件要(列表 cell 重用時跟著換)。
+final class MessageParagraphElement: UIAccessibilityElement {
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get { (accessibilityContainer as? MarkdownSegmentTextView)?.messageActions }
+        set {}
     }
 }
 

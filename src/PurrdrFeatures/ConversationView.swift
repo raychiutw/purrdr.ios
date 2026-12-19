@@ -812,12 +812,17 @@ struct UserBubbleView: View {
         return attributed
     }
 
+    /// 要上色的指令範圍(UTF-16)。
+    static func commandRanges(in text: String, known: Set<String>) -> [NSRange] {
+        SlashToken.ranges(in: text, known: known).map { NSRange($0, in: text) }
+    }
+
     /// iOS 與 Agent 回覆同一個可選取文字元件(#1526);其他平台照舊 SwiftUI `Text`。
     @ViewBuilder private var bubbleText: some View {
         #if canImport(UIKit)
         UserMessageTextView(
             text: bubble.displayText,
-            commandRanges: SlashToken.ranges(in: bubble.displayText, known: slashNames).map { NSRange($0, in: bubble.displayText) })
+            commandRanges: Self.commandRanges(in: bubble.displayText, known: slashNames))
         #else
         Text(Self.highlighted(bubble.displayText, known: slashNames)).textSelection(.enabled)
         #endif
