@@ -23,54 +23,63 @@ final class HerdrUpdateModel {
     /// HTTPS 主機:Purrdr 不能代為更新,只顯示主機上的指令。
     let showsHostCommand: Bool
     private(set) var state: State = .ready
-    private let editor: HostEditorModel?
+    /// 連線測試、太舊才更新、重測(`HostConnectionFlow.ensureHerdrUpToDate`);HTTPS 主機沒有。
+    private let run: (@MainActor () async -> HostConnectionFlow.HerdrUpdateResult)?
 
     /// 主機上要跑的指令。
     static let hostCommand = "herdr update"
 
-    package init(editor: HostEditorModel?, version: String, showsHostCommand: Bool) {
-        self.editor = editor
+    package init(
+        version: String, showsHostCommand: Bool, run: (@MainActor () async -> HostConnectionFlow.HerdrUpdateResult)?
+    ) {
         self.version = version
         self.showsHostCommand = showsHostCommand
+        self.run = run
     }
 
+    /// 從主機頁的狀態做出來;更新時才建立連線流程,不在畫面重算時建。
     convenience init(hosts: HostsModel, host: HostConfiguration, overview: HostOverview) {
         var version = ""
         if case .herdrTooOld(let found) = overview.status { version = found }
         let viaHostService = overview.connection?.usesHostService == true
-        self.init(
-            editor: viaHostService ? nil : hosts.screens.makeEditor(editing: host), version: version, showsHostCommand: viaHostService)
+        var run: (@MainActor () async -> HostConnectionFlow.HerdrUpdateResult)?
+        if !viaHostService {
+            run = { await hosts.screens.makeEditor(editing: host).ensureHerdrUpToDate() }
+        }
+        self.init(version: version, showsHostCommand: viaHostService, run: run)
     }
 
-    var canUpdate: Bool { editor != nil && state != .updating }
+    var canUpdate: Bool { run != nil && state != .updating }
 
-    /// 連線測試看到太舊才更新,更新後重新測試;結果收成 `state`。
     func update() async {
-        guard let editor, state != .updating else { return }
+        guard let run, state != .updating else { return }
         state = .updating
-        await editor.test()
-        if case .needsUpdate = editor.phase { await editor.updateHerdr() }
-        switch editor.phase {
-        case .tested, .connected: state = .updated
-        case .restartServerRequired: state = .restartRequired
+        switch await run() {
+        case .updated, .notNeeded: state = .updated
+        case .restartRequired: state = .restartRequired
         case .failed(let error): state = .failed(error)
-        default:
-            state = .failed(DisplayedError(
-                String(localized: "Couldn’t update herdr. Try again."), category: "HerdrUpdate", code: "unfinished"))
         }
     }
 }
 
 struct HerdrUpdatePage: View {
-    @State private var model: HerdrUpdateModel
-    private let hosts: HostsModel
-
-    init(hosts: HostsModel, host: HostConfiguration, overview: HostOverview) {
-        self.hosts = hosts
-        _model = State(initialValue: HerdrUpdateModel(hosts: hosts, host: host, overview: overview))
-    }
+    let hosts: HostsModel
+    let host: HostConfiguration
+    let overview: HostOverview
+    /// 第一次出現時才建立(父層重算不會重建)。
+    @State private var model: HerdrUpdateModel?
 
     var body: some View {
+        content
+            .task { if model == nil { model = HerdrUpdateModel(hosts: hosts, host: host, overview: overview) } }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let model { list(model) }
+    }
+
+    private func list(_ model: HerdrUpdateModel) -> some View {
         List {
             Section {
                 if model.showsHostCommand {
@@ -89,7 +98,7 @@ struct HerdrUpdatePage: View {
                         .listAction()
                         .disabled(!model.canUpdate)
                         .accessibilityIdentifier("herdrUpdate.update")
-                    status
+                    status(model)
                 }
             }
             .listRowBackground(AppSurface.groupedRow)
@@ -99,7 +108,7 @@ struct HerdrUpdatePage: View {
     }
 
     @ViewBuilder
-    private var status: some View {
+    private func status(_ model: HerdrUpdateModel) -> some View {
         switch model.state {
         case .ready:
             EmptyView()

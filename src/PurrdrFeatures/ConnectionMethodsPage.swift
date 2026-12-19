@@ -18,7 +18,7 @@ struct ConnectionMethodsPage: View {
     /// 點列或長按選單的「編輯」:推入那一組的編輯頁。
     let onEdit: (ConnectionID) -> Void
     /// 需要配對時的「輸入配對碼」(#1492):開配對引導。
-    var onPair: () -> Void = {}
+    let onPair: () -> Void
 
     @State private var addSheet = InterruptionTaskSheet<AddSheet>()
     @State private var presentedAddition: ConnectionAddition?
@@ -41,7 +41,9 @@ struct ConnectionMethodsPage: View {
     var body: some View {
         List {
             if asksFailover { failoverPrompt }
-            if let attention, !attention.isEmpty { attentionSection(attention) }
+            if let overview, case let attention = ConnectionAttention(overview), !attention.isEmpty {
+                attentionSection(attention, overview: overview)
+            }
             Section {
                 ForEach(rows) { row in
                     rowView(row)
@@ -92,13 +94,11 @@ struct ConnectionMethodsPage: View {
 
     // MARK: - 需要處理(#1492)
 
-    private var attention: ConnectionAttention? {
-        hosts.overview(for: .host(hostID)).map(ConnectionAttention.init)
-    }
+    private var overview: HostOverview? { hosts.overview(for: .host(hostID)) }
 
     /// 從主機頁狀態區塊搬來的補救動作:配對、重新確認、離線的「找出原因」、備援說明與「切回」。
     @ViewBuilder
-    private func attentionSection(_ attention: ConnectionAttention) -> some View {
+    private func attentionSection(_ attention: ConnectionAttention, overview: HostOverview) -> some View {
         Section {
             switch attention.action {
             case .enterPairingCode:
@@ -116,7 +116,7 @@ struct ConnectionMethodsPage: View {
             case nil:
                 EmptyView()
             }
-            if attention.showsDiagnosis, let diagnosis = hosts.overview(for: .host(hostID))?.offlineDiagnosis {
+            if attention.showsDiagnosis, let diagnosis = overview.offlineDiagnosis {
                 DisclosureGroup {
                     ConnectionFailureView(
                         message: DisplayedError(

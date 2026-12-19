@@ -79,10 +79,37 @@ struct HostStatusPresentationTests {
 @Suite("更新 herdr 頁(#1492)")
 @MainActor
 struct HerdrUpdateModelTests {
+    typealias Result = HostConnectionFlow.HerdrUpdateResult
+
+    static func model(returning result: Result) -> HerdrUpdateModel {
+        HerdrUpdateModel(version: "0.9.3", showsHostCommand: false, run: { result })
+    }
+
     @Test("HTTPS 主機:不能由 Purrdr 更新,只給主機上的指令")
     func httpsShowsCommandOnly() {
-        let model = HerdrUpdateModel(editor: nil, version: "0.9.3", showsHostCommand: true)
+        let model = HerdrUpdateModel(version: "0.9.3", showsHostCommand: true, run: nil)
         #expect(model.showsHostCommand)
         #expect(!model.canUpdate)
+    }
+
+    @Test("流程結果對應頁面狀態", arguments: [
+        (Result.updated, HerdrUpdateModel.State.updated),
+        (.notNeeded, .updated),
+        (.restartRequired, .restartRequired),
+    ])
+    func resultsMapToState(result: Result, expected: HerdrUpdateModel.State) async {
+        let model = Self.model(returning: result)
+        #expect(model.canUpdate)
+        await model.update()
+        #expect(model.state == expected)
+    }
+
+    @Test("更新失敗:狀態帶可顯示的錯誤,可以再試一次")
+    func failureKeepsError() async {
+        let error = DisplayedError("Couldn’t update herdr.", category: "HerdrUpdate", code: "test")
+        let model = Self.model(returning: .failed(error))
+        await model.update()
+        #expect(model.state == .failed(error))
+        #expect(model.canUpdate)
     }
 }

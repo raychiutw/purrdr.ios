@@ -13729,6 +13729,17 @@
         }
       }
     },
+    "Purrdr couldn’t confirm this host. Open the connection to check it first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法確認這台主機。請先到連線方式頁檢查。"
+          }
+        }
+      }
+    },
     "Purrdr couldn’t read Codex’s answer. Updating Codex on the host may help." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25018,6 +25029,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "herdr 路徑"
+          }
+        }
+      }
+    },
+    "herdr is still too old. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr 還是太舊。請再試一次。"
           }
         }
       }

@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-@testable import PurrdrFeatures
+import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -171,28 +171,6 @@ struct HostEditorModelTests {
 
         #expect(await updater.executions.map(\.command) == [HerdrCommand.operatingSystem, HerdrCommand.update(herdr)])
         #expect(model.canSave)
-    }
-
-    @Test("更新 herdr 頁(#1492):SSH 主機太舊就更新、重新測試通過後是 updated")
-    func herdrUpdatePageUpdatesViaSSH() async {
-        let herdr = HerdrInstallation()
-        let old = FakeHost()
-        await old.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
-        await old.expect(HerdrCommand.version(herdr), reply: FakeReply(stdout: Data("herdr 0.9.3\n".utf8)))
-        let updater = FakeHost()
-        await updater.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
-        await updater.expect(HerdrCommand.update(herdr), reply: FakeReply(stdout: Data("installed 0.9.5\n".utf8)))
-        let factory = ChannelFactory(old, updater, await Self.healthyHost())
-        let editor = HostEditorModel(store: MemoryHostStore(), editing: HostConfiguration(
-            name: "Studio", endpoint: SSHEndpoint(host: "studio-mac", username: "demo"), hostKeyPin: Self.fingerprint),
-            makeChannel: factory.make)
-        let model = HerdrUpdateModel(editor: editor, version: "0.9.3", showsHostCommand: false)
-        #expect(model.canUpdate)
-
-        await model.update()
-
-        #expect(model.state == .updated)
-        #expect(await updater.executions.map(\.command) == [HerdrCommand.operatingSystem, HerdrCommand.update(herdr)])
     }
 
     @Test("Windows 主機更新 herdr 後不馬上重新測試：伺服器沒有 live handoff,請使用者先在主機上重啟 herdr 伺服器")
