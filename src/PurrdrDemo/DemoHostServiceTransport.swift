@@ -330,6 +330,8 @@ actor DemoHostServiceSession: WebSocketSession {
                     // 啟用就是同意:該 Agent 要的設定全部裝好(包含 herdr 整合)。
                     $0.agentIntegrationMissing.remove(request.agent)
                     $0.agentIntegrationInstalledByPurrdr.insert(request.agent)
+                    // Antigravity 的用量讀取也跟著啟用裝好(#1486,與真主機一致);用量頁才有它的圓環卡。
+                    if AgentID(herdrName: request.agent) == .agy { $0.antigravityUsageInstalled = true }
                 }
                 return .agentActivationEnableResult(.init(
                     requestId: request.requestId, agents: await Self.activations(host, restartFor: request.agent)))
@@ -339,6 +341,7 @@ actor DemoHostServiceSession: WebSocketSession {
                 await host.updateProtocolState {
                     $0.activatedAgents.remove(request.agent)
                     if $0.agentIntegrationInstalledByPurrdr.remove(request.agent) != nil { $0.agentIntegrationMissing.insert(request.agent) }
+                    if AgentID(herdrName: request.agent) == .agy { $0.antigravityUsageInstalled = false }
                 }
                 return .agentActivationDisableResult(.init(
                     requestId: request.requestId, agents: await Self.activations(host, restartFor: nil)))
