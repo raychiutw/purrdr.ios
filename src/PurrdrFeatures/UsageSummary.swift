@@ -13,9 +13,15 @@ public struct UsageSummary: Equatable, Sendable {
     /// 環的填滿比例(0～1),與顯示的數字一致。
     public var fraction: Double { Double(min(max(percent, 0), 100)) / 100 }
 
+    /// 環的來源名稱(只有 Context),VoiceOver 與「⋯」選單副標共用(#1500)。
+    public static var sourceName: String { String(localized: "Context") }
+
+    /// 「⋯」選單用量項的副標:「Context 93%」。
+    public var menuSubtitle: String { "\(Self.sourceName) \(percent)%" }
+
     /// VoiceOver:「用量:Context 21%」;顯示剩餘時是「用量:Context 79% 剩餘」。
     public var accessibilityText: String {
-        let name = String(localized: "Context")
+        let name = Self.sourceName
         return display == .used
             ? String(localized: "Usage: \(name) \(percent)%")
             : String(localized: "Usage: \(name) \(percent)% left")

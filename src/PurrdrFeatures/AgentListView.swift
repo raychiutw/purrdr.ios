@@ -517,7 +517,7 @@ struct ConversationScreen: View {
     private var modes: some View {
         #if canImport(UIKit)
         if let terminal {
-            PaneTerminalView(model: terminal, openChat: { closeTerminal() }, usageRing: AnyView(usageRing))
+            PaneTerminalView(model: terminal, openChat: { closeTerminal() }, usageRing: usageRingData)
         } else {
             ConversationView(model: model)
         }
@@ -540,7 +540,11 @@ struct ConversationScreen: View {
     }
 
     private var usageRing: some View {
-        UsageRingButton(
+        UsageRingButton(data: usageRingData)
+    }
+
+    private var usageRingData: UsageRingData {
+        UsageRingData(
             state: usageRingState, showsPopover: panelBinding(compact: false), tap: { showsUsage = true },
             model: model, usageSection: usageSection, display: usageContext?.display.display ?? .used)
     }
