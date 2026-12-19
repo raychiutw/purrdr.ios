@@ -214,8 +214,10 @@ struct DialEventTests {
     /// 開傳輸永遠不回(模擬卡住的撥號)。
     struct NeverOpensTransport: HostServiceTransport {
         func open(bearerToken: String) async throws -> any WebSocketSession {
-            // 永不產生元素的串流:只有取消才會結束(不靠時間)。
-            for await _ in AsyncStream<Int>.makeStream().stream {}
+            // 永不產生元素的串流:留住 continuation,串流不會自己結束,只有取消才會結束(不靠時間)。
+            let (stream, continuation) = AsyncStream<Int>.makeStream()
+            for await _ in stream {}
+            withExtendedLifetime(continuation) {}
             throw CancellationError()
         }
     }
