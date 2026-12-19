@@ -733,6 +733,9 @@ public actor FakeHostConnection: HostConnection {
         return TerminalFrame(seq: UInt64(seq), columns: width, rows: height, full: object["full"] as? Bool ?? false, bytes: bytes)
     }
 
+    /// 假連線不撥號,沒有撥號事件。
+    public nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?) {}
+
     public func disconnect() async {
         disconnectCount += 1
     }
