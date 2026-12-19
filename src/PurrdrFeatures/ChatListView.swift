@@ -98,12 +98,13 @@ struct ChatListView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> ChatListViewController {
         let controller = ChatListViewController()
         controller.model = model
+        controller.attachment = model.attachList()
         controller.hitchRecorder = hitchRecorder
         controller.tracksReadingDrift = tracksReadingDrift
         handle.jumpToLatestAction = { [weak controller] in controller?.jumpToLatest() }
         handle.inputBarArrangedAction = { [weak controller] in controller?.inputBarArranged() }
         handle.revealAction = { [weak controller] in controller?.reveal(rowID: $0) }
-        model.onTimelineUpdate = { [weak controller] update in controller?.receive(update) }
+        controller.attachment?.onTimelineUpdate = { [weak controller] update in controller?.receive(update) }
         return controller
     }
 
@@ -130,6 +131,8 @@ struct ChatListView: UIViewControllerRepresentable {
 @MainActor
 final class ChatListViewController: UIViewController, UICollectionViewDelegateFlowLayout, UIGestureRecognizerDelegate {
     var model: ConversationModel?
+    /// 這個列表對聊天的掛載(#1502):收時間軸變更、持有自己的「離開中」。拆掉或釋放時一定歸還。
+    var attachment: ChatListAttachment?
     var rowView: (ChatListRowContent) -> AnyView = { _ in AnyView(EmptyView()) }
     /// 列的環境值;與上次套用時不同就讓所有列重畫(內容相等也一樣)。
     var rowEnvironment = ChatListRowEnvironment(inlineSlashNames: [])
@@ -286,7 +289,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private func resumeAfterLeaving() {
         guard isLeaving else { return }
         isLeaving = false
-        model?.setLeaving(false)
+        attachment?.setLeaving(false)
         applyPendingContentIfSafe()
         if !remeasureIDs.isEmpty { scheduleRemeasure(nil) }
     }
@@ -349,7 +352,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isLeaving = true
-        model?.setLeaving(true)
+        attachment?.setLeaving(true)
         hitchMonitor?.disappear()
     }
 
@@ -433,7 +436,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hitchMonitor?.teardown()
         hitchMonitor = nil
         contentSizeObservation = nil
-        model?.onTimelineUpdate = nil
+        attachment?.detach()
         positionTask?.cancel()
         applyTask?.cancel()
         keyboardSettleTask?.cancel()
