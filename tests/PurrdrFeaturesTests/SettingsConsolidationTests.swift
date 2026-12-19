@@ -82,7 +82,7 @@ struct SettingsConsolidationTests {
     func loginShellUsesFullScreenCover() throws {
         #expect(try SourceScan.file("SettingsTab.swift").contains("fullScreenCover"))
     }
-    @Test("分享與配對引導是 sheet,不是設定堆疊上的頁")
+    @Test("配對引導是 sheet,不是設定堆疊上的頁")
     func shareAndPairingAreSheets() throws {
         let route = try SourceScan.file("SettingsRoute.swift")
         #expect(!route.contains("case share"))
@@ -90,7 +90,7 @@ struct SettingsConsolidationTests {
         let tab = try SourceScan.file("SettingsTab.swift")
         #expect(tab.contains("hostTaskSheets"))
         #expect(!tab.contains(".pairGuide"))
-        #expect(try SourceScan.file("HostOverviewView.swift").contains("flow.openShare"))
+        #expect(!(try SourceScan.file("HostOverviewView.swift").contains("flow.openShare")))
     }
 
     @Test("外部導覽先收起 sheet 與全螢幕:設定的各個深層連結入口與離開設定 tab 都呼叫 closeModals")

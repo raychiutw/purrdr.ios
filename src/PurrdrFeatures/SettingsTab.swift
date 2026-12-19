@@ -21,7 +21,7 @@ struct SettingsTab: View {
     let plus: SubscriptionModel?
     /// 主機同步在帳號頁(#853);Plus 關閉的版本是 `nil`。
     let hostSync: HostSyncModel?
-    /// 等著匯入的主機分享連結(深層連結帶進來的);開啟後清掉。
+    /// 等著匯入的主機配對連結(深層連結帶進來的);開啟後清掉。
     @Binding var importURL: URL?
     /// 等著開編輯頁的主機(點了主機服務通知);開啟後清掉。
     @Binding var hostServiceID: UUID?
@@ -761,21 +761,9 @@ extension View {
 }
 
 extension View {
-    /// 分享與配對引導是任務型流程(ADR-0025 補遺、#1266):用 sheet,sheet 內自己的堆疊;結束或關閉都回到原頁(path 不動)。
+    /// 配對引導是任務型流程(ADR-0025 補遺、#1266):用 sheet,sheet 內自己的堆疊;結束或關閉都回到原頁(path 不動)。
     fileprivate func hostTaskSheets(flow: SettingsFlow, hosts: HostsModel) -> some View {
-        sheet(isPresented: Binding(get: { flow.sharingHost != nil }, set: { if !$0 { flow.sharingHost = nil } })) {
-            NavigationStack {
-                if let id = flow.sharingHost, let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
-                    HostShareView(name: host.name, link: link)
-                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
-                } else {
-                    SettingsPageUnavailable()
-                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
-                }
-            }
-            .interruptionTask()
-        }
-        .sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
+        sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
             if let id = flow.pairingHost {
                 NavigationStack {
                     AddHostGuideScreen(

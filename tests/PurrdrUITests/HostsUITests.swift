@@ -58,7 +58,7 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
             XCTAssertFalse(app.buttons["hosts.host"].firstMatch.exists, "設定 tab 沒有電腦圖示選單(#851)")
-            for id in ["hosts.share", "hosts.connection", "hosts.delete"] {
+            for id in ["hosts.connection", "hosts.delete"] {
                 XCTAssertTrue(app.overviewRow(id).exists, "首頁沒有 \(id)")
             }
             for old in ["hosts.settings", "hosts.edit"] {
@@ -120,7 +120,7 @@ final class HostsUITests: XCTestCase {
         }
     }
 
-    /// 連線設定、取消、名稱與圖示(首頁直接改)、分享、刪除與匯入:從首頁開始(#742)。
+    /// 連線設定、取消、名稱與圖示(首頁直接改)、刪除與匯入:從首頁開始(#742)。
     @MainActor
     func testSeededHostConnectionShareRemoveAndImport() throws {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
@@ -179,18 +179,6 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Office Mac"].waitUntilExists(timeout: 10), "詳細頁的標題沒有換成新名稱")
         }
 
-        // 分享:任務型流程開 sheet(#1266),顯示 QR code 與分享連結;關閉後回到主機詳細頁。
-        step("分享") {
-            app.overviewRow("hosts.share").tap()
-            // `.accessibilityElement()` 讓 QR code 以 Other(而非 Image)出現在 accessibility tree。
-            XCTAssertTrue(app.descendants(matching: .any)["hostShare.qr"].firstMatch.waitUntilExists(timeout: 5))
-            XCTAssertTrue(app.buttons["hostShare.link"].exists)
-            XCTAssertFalse(app.buttons["hosts.share"].isHittable, "分享應是 sheet,蓋住主機詳細頁")
-            app.buttons["hostShare.close"].tap()
-            XCTAssertTrue(app.descendants(matching: .any)["hostShare.qr"].waitUntilGone(timeout: 5), "關閉後 sheet 還在")
-            XCTAssertTrue(app.overviewRow("hosts.share").waitUntilExists(timeout: 5))
-        }
-
         // 移除主機:先確認(HIG Alerts),取消就不移除;確認後沒有主機可看(不會自動出現範例主機,#741)。
         step("移除主機先確認") {
             app.overviewRow("hosts.delete").tap()
@@ -208,31 +196,6 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.element("hosts.noHost").waitUntilExists(timeout: 5), "移除最後一台後主機 tab 沒有回到沒有主機的空狀態")
             XCTAssertFalse(app.buttons["hosts.connection"].exists)
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該自動出現範例主機")
-        }
-
-        // 掃 QR code／點分享連結(深層連結)→ 設定 tab 開出新增主機引導，資料已齊，停在測試連線的確認頁(顯示連線目標，#573);按下「Test Connection」才測試，通過後才能加入。
-        step("分享連結開引導停在確認頁，按下才測試") {
-            XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 10))
-            // HostShareLink:name Studio Mac、host studio-mac、port 22、user demo。
-            let payload = #"{"host":"studio-mac","method":"tailscaleSSH","name":"Studio Mac","port":22,"user":"demo","v":1}"#
-            let encoded = Data(payload.utf8).base64EncodedString()
-                .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
-            app.open(URL(string: "purrdr://host?d=\(encoded)")!)
-
-            // #573:只到確認頁,顯示連線目標、還沒測試;按下才測試連線。
-            let confirm = app.buttons["guide.confirmTest"]
-            XCTAssertTrue(confirm.waitUntilExists(timeout: 15), "沒有停在測試連線的確認頁\n\(app.debugDescription)")
-            XCTAssertTrue(app.staticTexts["guide.target"].exists, "確認頁沒有顯示連線目標")
-            XCTAssertFalse(app.buttons["guide.save"].exists, "確認前不該已通過測試")
-            confirm.tap()
-            let save = app.buttons["guide.save"]
-            XCTAssertTrue(save.waitUntilExists(timeout: 15), "按下測試後沒有通過連線測試\n\(app.debugDescription)")
-            save.tap()
-            app.continuePastHostServiceCheck()
-            app.buttons["guide.done"].tapWhenReady()
-            // 匯入的主機出現在設定根頁的主機清單。
-            app.openSettingsTab()
-            XCTAssertTrue(app.settingsHostRow("Studio Mac").waitUntilExists(timeout: 10), "設定根頁沒有匯入的主機")
         }
 
         // 帶中繼欄位的配對 QR code:不落到 HTTPS 頁、不消耗配對碼;這個組合沒有中繼執行設定時說明原因並給出路(#1045、#1098)。

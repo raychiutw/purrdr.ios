@@ -23,7 +23,7 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 首頁的區塊順序:狀態 → 合併區塊(連線方式 › → 通知 › → 檔案管理 → 登入 Shell → 分享 → 主機服務 → 名稱與外觀)→ Agent(就地展開)→ 移除主機(最底);主機同步在帳號頁(#853);名稱與外觀、連線方式各一列,點進第 3 層頁。
+    /// 首頁的區塊順序:狀態 → 合併區塊(連線方式 › → 通知 › → 檔案管理 → 登入 Shell → 主機服務 → 名稱與外觀)→ Agent(就地展開)→ 移除主機(最底);主機同步在帳號頁(#853);名稱與外觀、連線方式各一列,點進第 3 層頁。
     @MainActor
     func testHomeSectionOrderAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
@@ -35,7 +35,6 @@ final class HostMenuUITests: XCTestCase {
             ("通知列", app.element("hosts.notifications")),
             ("檔案管理", app.switches["hosts.tool.fileManagement"]),
             ("登入 Shell", app.buttons["hosts.tool.loginShell"]),
-            ("分享", app.buttons["hosts.share"]),
             ("主機服務", app.element("hosts.hostService")),
             ("名稱與外觀", app.element("hosts.nameAndAppearance")),
             ("Agent 區", app.switches["hosts.agents.codex"]),

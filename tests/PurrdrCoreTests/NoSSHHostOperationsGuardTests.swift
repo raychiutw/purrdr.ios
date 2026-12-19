@@ -156,4 +156,20 @@ struct NoSSHHostOperationsGuardTests {
         }
         #expect(offenders.isEmpty, "仍有 app 端的控制切換程序:\(offenders)")
     }
+
+    /// 主機分享整個移除(#1491、spec #1489):app 不再產生或匯入 `purrdr://host?d=…`,
+    /// 加主機一律走配對 QR(`purrdr://pair`)或新增主機引導。
+    @Test("app 沒有主機分享的產生與匯入")
+    func noHostSharing() throws {
+        let banned = [
+            "HostShareLink", "SharedHost", "HostShareView", "acceptSharedPin", "shareLink(for", "sharingHost", "openShare(",
+            "purrdr://host?", "case \"host\", \"pair\"", "hosts.share", "hostShare.",
+        ]
+        var offenders: [String] = []
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
+            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+        }
+        #expect(offenders.isEmpty, "仍有主機分享的程式:\(offenders)")
+        #expect(!FileManager.default.fileExists(atPath: Self.root.appending(path: "src/PurrdrCore/HostShareLink.swift").path))
+    }
 }

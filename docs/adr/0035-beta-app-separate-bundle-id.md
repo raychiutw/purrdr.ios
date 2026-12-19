@@ -29,7 +29,7 @@ ADR-0026 讓 beta(連 stage)與正式(連 production)共用同一個 App、同�
 - 同一份程式碼、同一個分支(master),**不開 git 的 beta 分支**;差異只在建置設定(bundle id、顯示名稱、URL scheme、App Group、圖示、環境變數)。
 - 程式碼裡寫死的 `com.raychiu.purrdr` 與 App Group(Keychain 服務名、log subsystem、診斷檔等)一律改為由 bundle id 衍生。
 - **資料完全隔離**:兩顆 App 的 Keychain、主機清單、裝置權杖、推播裝置 id 各自一份,Beta App 要把主機重新配對一次;每顆 App 在主機端各算一台裝置。這是刻意的。
-- **深層連結**:Beta App 只註冊 `purrdr-beta://`。App 自己產生的分享連結(`HostShareLink`)依自己的 scheme 產生。主機端產生的配對 QR code 要由 purrdr.host 的 beta 頻道改成 `purrdr-beta://pair…`(purrdr.ios 不改 purrdr.host,只留需求清單,見下);在主機端改完之前,Beta App 以 App 內掃描或手動輸入配對。
+- **深層連結**:Beta App 只註冊 `purrdr-beta://`。(2026-12-19 更新:主機分享連結 `HostShareLink` 已於 #1491 移除,app 不再產生分享連結。)主機端產生的配對 QR code 要由 purrdr.host 的 beta 頻道改成 `purrdr-beta://pair…`(purrdr.ios 不改 purrdr.host,只留需求清單,見下);在主機端改完之前,Beta App 以 App 內掃描或手動輸入配對。
 - **後台命名不動**:Beta App 連的後台仍叫 stage(purrdr.server 的 `env.stage`)。三個 repo 各用自己領域的詞,對應關係寫進 `GLOSSARY.md`:Beta App → stage 後台;正式 App → production 後台。
 - ADR-0026 的守門仍然有效且更單純:正式 App 的 Info.plist 與執行檔不得含 stage 網址(`scan-archive-for-stage.sh`);Beta App 的 bundle id 不得出現在正式 build。
 
