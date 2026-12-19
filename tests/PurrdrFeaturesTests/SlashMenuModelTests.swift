@@ -283,7 +283,7 @@ struct SlashMenuModelTests {
         await Self.waitUntil { !menu.inlineNames.isEmpty }
         #expect(await script.calls == 3)
         #expect(await sleeper.requested == [.seconds(2), .seconds(5)])
-        #expect(menu.inlineNames.contains("mattpocock-skills:tdd"))
+        #expect(menu.inlineNames.contains("/mattpocock-skills:tdd"))
         #expect(!menu.isIncomplete)
     }
 
@@ -315,8 +315,8 @@ struct SlashMenuModelTests {
         ticks.advance(61)
         menu.refreshIfNeeded()
         #expect(!menu.isLoading, "重讀在背景,不顯示載入中")
-        await Self.waitUntil { menu.inlineNames.contains("new-kit:fresh") }
-        #expect(menu.inlineNames.contains("new-kit:fresh"))
+        await Self.waitUntil { menu.inlineNames.contains("/new-kit:fresh") }
+        #expect(menu.inlineNames.contains("/new-kit:fresh"))
     }
 
     @Test("載入中途標記過期(對話紀錄路徑才出現):這輪結束後立刻重讀,換成新結果(#472)")
@@ -338,9 +338,9 @@ struct SlashMenuModelTests {
         await gate.open()
         await menu.load()
         await Self.waitUntil { await script.calls == 2 }
-        await Self.waitUntil { menu.inlineNames.contains("session-skill") }
+        await Self.waitUntil { menu.inlineNames.contains("/session-skill") }
         #expect(await script.calls == 2)
-        #expect(menu.inlineNames.contains("session-skill"))
+        #expect(menu.inlineNames.contains("/session-skill"))
     }
 
     @Test("重試預算用完就停:輪詢一直呼叫 refreshIfNeeded 也不重開,打 / 或依據改變才再試(#472)")
@@ -392,9 +392,9 @@ struct SlashMenuModelTests {
         await Self.waitUntil { await script.calls == 2 }
         menu.markStale()
         await gate.open()
-        await Self.waitUntil { menu.inlineNames.contains("session-skill") }
+        await Self.waitUntil { menu.inlineNames.contains("/session-skill") }
         #expect(await script.calls == 3)
-        #expect(menu.inlineNames.contains("session-skill"))
+        #expect(menu.inlineNames.contains("/session-skill"))
     }
 
     @Test("聊天關掉就取消背景重讀,不再為看不到的畫面探索主機(#472)")

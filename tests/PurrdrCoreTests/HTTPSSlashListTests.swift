@@ -182,7 +182,7 @@ struct HTTPSSlashListPerAgentTests {
         defer { Task { await service.stop() } }
         let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
 
-        #expect(await connection.agentSkills(paneID: "w1:p1") == nil)
+        #expect(try await connection.agentSkills(paneID: "w1:p1") == nil)
         #expect(service.messages(ofType: "slash.list").isEmpty)
     }
 
