@@ -940,10 +940,19 @@ public final class ConversationModel {
         case .fixed(let commands):
             let fixed = SlashCatalog(fixed: commands)
             // Codex、Antigravity 的 skill 由主機回報(#1509);主機沒宣告或沒有發現器就維持內建清單。
-            guard let slashDiscovery, let list = await slashDiscovery.agentSkills(paneID: paneID) else { return fixed }
-            // 主機回的必須是這個聊天的 Agent(經 AgentID 解析別名與底線寫法);不符就不併任何 skill。
-            guard Self.isSameAgent(list.agent, as: agent.kind) else {
-                unknownInterpretations.noteSlashListAgentMismatch(agent: agentKind, to: diagnosticEvents)
+            guard let slashDiscovery else { return fixed }
+            let list: AgentSkillList?
+            do {
+                list = try await slashDiscovery.agentSkills(paneID: paneID)
+            } catch {
+                // 請求失敗:先給內建清單、標示不完整,照既有機制重試;不是 Agent 不符,不記診斷。
+                return SlashCatalog(sections: fixed.sections, isComplete: false)
+            }
+            guard let list else { return fixed }
+            // 主機回的必須是這個聊天的 Agent;不符就不併任何 skill,並記診斷。
+            let mismatch = UnknownInterpretation.kinds(slashListAgent: list.agent, expected: agent.kind)
+            guard mismatch.isEmpty else {
+                unknownInterpretations.note(mismatch, agent: agentKind, to: diagnosticEvents)
                 return fixed
             }
             let skills = list.catalog
@@ -954,11 +963,6 @@ public final class ConversationModel {
             guard let slashDiscovery else { return SlashCatalog(sections: [SlashSection(source: .builtIn, commands: ClaudeBuiltinCommands.all)], isComplete: false) }
             return await slashDiscovery.catalog(cwd: agent.cwd, transcriptPath: feed.path, paneID: paneID)
         }
-    }
-
-    private static func isSameAgent(_ reported: String?, as kind: String) -> Bool {
-        guard let reported else { return false }
-        return AgentID(herdrName: reported.replacingOccurrences(of: "_", with: "-")) == AgentID(herdrName: kind)
     }
 
     /// 快取 key。目前一個聊天對應一個 pane;多 agent 的 workspace 聊天(合併多個 pane)是之後的票。
@@ -2138,7 +2142,7 @@ public final class ConversationModel {
         reportedCaret = (filled.draft, filled.caret)
         draft = filled.draft
         pickedHint = command.argumentHint.map { (draft, $0) }
-        pickedSlashNames.insert(command.prefix == "/" ? command.name : command.prefix + command.name)
+        pickedSlashNames.insert(command.prefix + command.name)
         lastSlashInsertion = SlashInsertion(name: command.name, sequence: (lastSlashInsertion?.sequence ?? 0) + 1)
     }
 

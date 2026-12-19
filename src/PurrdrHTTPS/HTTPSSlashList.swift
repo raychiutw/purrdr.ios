@@ -19,15 +19,11 @@ extension HTTPSHostConnection: SlashDiscovering {
     }
 
     /// Codex、Antigravity 的 skill(`slash.list` 帶 `per_agent`;主機宣告 `slash_list_agents` 才送,#1509)。
-    /// 主機沒宣告(或還不知道)回 `nil`;呼叫端只對非 Claude 的聊天問(Claude 走 `catalog`);請求失敗回不完整的空清單。
-    public func agentSkills(paneID: String) async -> AgentSkillList? {
+    /// 主機沒宣告(或還不知道)回 `nil`;呼叫端只對非 Claude 的聊天問(Claude 走 `catalog`);請求失敗丟錯。
+    public func agentSkills(paneID: String) async throws -> AgentSkillList? {
         guard await hostAdvertises(.slashListAgents) == true else { return nil }
-        do {
-            let result = try await slashList(paneID: paneID, perAgent: true)
-            return AgentSkillList(catalog: SlashCatalog.merged(Self.entries(result), isComplete: !result.truncated), agent: result.agent)
-        } catch {
-            return AgentSkillList(catalog: SlashCatalog(sections: [], isComplete: false), agent: nil)
-        }
+        let result = try await slashList(paneID: paneID, perAgent: true)
+        return AgentSkillList(catalog: SlashCatalog.merged(Self.entries(result), isComplete: !result.truncated), agent: result.agent)
     }
 
     private static func entries(_ result: HostServiceProtocol.SlashListResult) -> [(source: SlashSource, command: SlashCommand)] {

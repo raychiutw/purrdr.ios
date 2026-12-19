@@ -77,6 +77,15 @@ public enum UnknownInterpretation {
         return found
     }
 
+    /// `slash.list` 依 Agent 分開列:主機回的 Agent 不是這個聊天的(或沒說是哪個)時。
+    /// 比對經 `AgentID` 解析別名與底線寫法(`claude_code`、`antigravity`)。
+    public static func kinds(slashListAgent reported: String?, expected kind: String) -> Set<InterpretationKind> {
+        guard let reported,
+              AgentID(herdrName: reported.replacingOccurrences(of: "_", with: "-")) == AgentID(herdrName: kind)
+        else { return [.slashListAgent] }
+        return []
+    }
+
     /// Pane 終端機結束的原因是 unknown 時。
     public static func kinds(closing reason: TerminalCloseReason) -> Set<InterpretationKind> {
         reason == .unknown ? [.paneTerminalClose] : []

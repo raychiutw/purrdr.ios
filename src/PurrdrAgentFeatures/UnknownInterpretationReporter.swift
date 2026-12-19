@@ -41,8 +41,8 @@ package final class UnknownInterpretationReporter {
         record(UnknownInterpretation.kinds(in: requests), agent: agent, to: events)
     }
 
-    package func noteSlashListAgentMismatch(agent: String?, to events: DiagnosticEvents?) {
-        record([.slashListAgent], agent: agent, to: events)
+    package func note(_ kinds: Set<InterpretationKind>, agent: String?, to events: DiagnosticEvents?) {
+        record(kinds, agent: agent, to: events)
     }
 
     package func note(closing reason: TerminalCloseReason, agent: String?, to events: DiagnosticEvents?) {

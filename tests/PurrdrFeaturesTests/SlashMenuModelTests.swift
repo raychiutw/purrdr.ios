@@ -30,7 +30,7 @@ struct SlashMenuModelTests {
         #expect(menu.inlineNames.isEmpty, "還沒載入時是空集合")
         menu.update(draft: "/")
         await menu.load()
-        #expect(menu.inlineNames == ["mattpocock-skills:implement", "mattpocock-skills:tdd"])
+        #expect(menu.inlineNames == ["/mattpocock-skills:implement", "/mattpocock-skills:tdd"])
     }
 
     @Test("游標前是 / 加名稱字元時才出現;接著打空白就收起")
@@ -268,7 +268,7 @@ struct SlashMenuModelTests {
         let menu = SlashMenuModel(loader: { Self.catalog })
         menu.refreshIfNeeded()
         await menu.load()
-        #expect(menu.inlineNames == ["mattpocock-skills:implement", "mattpocock-skills:tdd"])
+        #expect(menu.inlineNames == ["/mattpocock-skills:implement", "/mattpocock-skills:tdd"])
         #expect(!menu.isVisible)
     }
 
@@ -299,7 +299,7 @@ struct SlashMenuModelTests {
         menu.refreshIfNeeded()
         await Self.waitUntil { await script.calls == 2 }
         #expect(await script.calls == 2)
-        #expect(menu.inlineNames == ["mattpocock-skills:implement", "mattpocock-skills:tdd"])
+        #expect(menu.inlineNames == ["/mattpocock-skills:implement", "/mattpocock-skills:tdd"])
     }
 
     @Test("超過 60 秒再觸發會背景重讀並換成新清單")

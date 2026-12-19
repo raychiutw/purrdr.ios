@@ -71,10 +71,10 @@ public final class SlashMenuModel {
     /// 文中指令上色用的已知名稱(#469):載入後清單裡的非內建指令(與文中選單列出的一致);還沒載入時是空集合。
     public var inlineNames: Set<String> {
         guard case .loaded(let catalog?) = state else { return [] }
-        // `/` 項目存名稱本身;其他前綴的項目存「前綴加名稱」(`$imagegen`),`SlashToken` 照這個認。
-        let slashes = Self.available(in: catalog, for: .inline, prefix: "/").flatMap(\.commands).map(\.name)
-        let skills = Self.available(in: catalog, for: .leading, prefix: "$").flatMap(\.commands).map { $0.prefix + $0.name }
-        return Set(slashes + skills)
+        // 一律存「前綴加名稱」(`/tdd`、`$imagegen`),`SlashToken` 照這個認。
+        let slashes = Self.available(in: catalog, for: .inline, prefix: "/").flatMap(\.commands)
+        let skills = Self.available(in: catalog, for: .leading, prefix: "$").flatMap(\.commands)
+        return Set((slashes + skills).map { $0.prefix + $0.name })
     }
 
     /// 選單是否顯示在輸入列上方。
@@ -169,7 +169,13 @@ public final class SlashMenuModel {
         guard next != trigger else { return }
         trigger = next
         refilter()
-        if next != nil { refreshIfNeeded(retryAfterGivingUp: true) }
+        // `$` 只在已知有 `$` 項目的聊天才觸發載入(Claude 等沒有的聊天不送多餘請求)。
+        if let next, next.prefix == "/" || hasItems(withPrefix: next.prefix) { refreshIfNeeded(retryAfterGivingUp: true) }
+    }
+
+    private func hasItems(withPrefix prefix: String) -> Bool {
+        guard case .loaded(let catalog?) = state else { return false }
+        return catalog.sections.contains { $0.commands.contains { $0.prefix == prefix } }
     }
 
     /// 草稿改變、游標在結尾時呼叫。

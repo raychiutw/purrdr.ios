@@ -63,9 +63,12 @@ struct CodexConversationTests {
 
     struct HostCodexSkills: SlashDiscovering {
         var agent: String? = "codex"
+        var fails = false
+        struct Failure: Error {}
         func catalog(cwd: String?, transcriptPath: String?, paneID: String?) async -> SlashCatalog { .empty }
-        func agentSkills(paneID: String) async -> AgentSkillList? {
-            AgentSkillList(
+        func agentSkills(paneID: String) async throws -> AgentSkillList? {
+            if fails { throw Failure() }
+            return AgentSkillList(
                 catalog: SlashCatalog.merged([(.user, SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$"))], isComplete: true),
                 agent: agent)
         }
@@ -117,5 +120,32 @@ struct CodexConversationTests {
         model.slash.update(draft: "$")
         #expect(!model.slash.isVisible)
         #expect(recorded.withLock { $0 } == [.interpretationUnknown(kind: "slash_list_agent", agent: "codex")])
+    }
+
+    @Test("請求失敗不是 Agent 不符:清單標示不完整(會重試),不記 slash_list_agent 診斷")
+    func requestFailureIsIncompleteNotMismatch() async throws {
+        let recorded = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
+        let (host, model) = try codexModel(HostCodexSkills(fails: true), events: events)
+        await host.bridge.expect(Self.bridge, reply: Self.snapshot(session: nil))
+        await model.poll()
+
+        model.draft = "/"
+        await model.slash.load()
+        await events.flush()
+
+        #expect(model.slash.isIncomplete)
+        #expect(model.slash.sections.map(\.source) == [.builtIn])
+        #expect(recorded.withLock { $0 }.isEmpty)
+    }
+
+    @Test("沒有 $ 項目的清單:打 $ 不出選單、不進載入中(載入的觸發條件在 SlashMenuModel.update,只認已載入且有 $ 項目的清單)")
+    func dollarWithoutDollarItemsShowsNothing() async throws {
+        let menu = SlashMenuModel(loader: { SlashMenuModelTests.catalog })
+        menu.update(draft: "/")
+        await menu.load()
+        menu.update(draft: "$")
+        #expect(!menu.isVisible)
+        #expect(!menu.isLoading)
     }
 }

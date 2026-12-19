@@ -435,7 +435,7 @@ public enum SlashToken {
     }
 
     /// 要上色的所有指令範圍(#469):開頭的 `/名稱` 照 `range(in:)` 一律算;接在空白之後的 `/名稱`(到空白或結尾為止、
-    /// 名稱不含 `/`)只有名稱在 `known` 裡才算,所以 `/tmp`、`/usr/bin` 這類路徑與未知字詞不會誤上色。
+    /// 名稱不含 `/`)與 `$名稱` 只有「前綴加名稱」(`/grill`、`$imagegen`)在 `known` 裡才算,所以 `/tmp`、`/usr/bin` 這類路徑與未知字詞不會誤上色。
     public static func ranges(in text: String, known: Set<String>) -> [Range<String.Index>] {
         var result: [Range<String.Index>] = []
         if let leading = range(in: text) { result.append(leading) }
@@ -444,18 +444,12 @@ public enum SlashToken {
         var previousIsWhitespace = false
         while index < text.endIndex {
             let character = text[index]
-            // `$名稱`(Codex 的 skill):`known` 裡有「$名稱」才算;開頭也算。
-            if character == "$", previousIsWhitespace || index == text.startIndex {
+            // 觸發字元 `/` 或 `$` 在字首或接在空白之後:整段(到空白或結尾)在 `known`(「前綴加名稱」)裡才算。
+            // `/` 開頭的路徑(名稱含 `/`)不算;`$` 在開頭也要在 `known` 裡(`/` 開頭的照 `range(in:)` 一律算)。
+            if character == "/" || character == "$", previousIsWhitespace || (character == "$" && index == text.startIndex) {
                 let end = text[index...].firstIndex(where: \.isWhitespace) ?? text.endIndex
-                if known.contains(String(text[index..<end])) { result.append(index..<end) }
-                index = end
-                previousIsWhitespace = false
-                continue
-            }
-            if character == "/", previousIsWhitespace {
-                let end = text[index...].firstIndex(where: \.isWhitespace) ?? text.endIndex
-                let name = text[text.index(after: index)..<end]
-                if !name.isEmpty, !name.contains("/"), known.contains(String(name)) { result.append(index..<end) }
+                let token = text[index..<end]
+                if !token.dropFirst().contains("/"), known.contains(String(token)) { result.append(index..<end) }
                 index = end
                 previousIsWhitespace = false
                 continue

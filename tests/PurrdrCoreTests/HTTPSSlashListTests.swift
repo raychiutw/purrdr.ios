@@ -186,15 +186,12 @@ struct HTTPSSlashListPerAgentTests {
         #expect(service.messages(ofType: "slash.list").isEmpty)
     }
 
-    @Test("請求失敗:回不完整的空清單,之後會重試")
+    @Test("請求失敗:丟錯(與「回來了」分開,呼叫端標示不完整並重試)")
     func failureIsIncomplete() async throws {
         let service = try await Self.start([#"{"type":"error","code":"internal","message":"x"}"#], features: ["slash_list_agents"])
         defer { Task { await service.stop() } }
         let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
 
-        let list = try #require(await connection.agentSkills(paneID: "w1:p1"))
-        let skills = list.catalog
-        #expect(!skills.isComplete)
-        #expect(skills.sections.isEmpty)
+        await #expect(throws: (any Error).self) { _ = try await connection.agentSkills(paneID: "w1:p1") }
     }
 }
