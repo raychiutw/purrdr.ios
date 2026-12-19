@@ -36,16 +36,21 @@ struct ChatListMenuTests {
         #expect(ChatListMenuPlan.items(for: .shell(hasCopyableOutput: false)) == [.copyCommand])
     }
 
-    @Test("Agent 回覆:有文字才有複製與分享,順序固定(#1523)")
+    @Test("Agent 回覆:能送出時第一項是回覆,其後複製、分享,順序固定(#1523、#1525)")
     func messageItems() {
-        #expect(ChatListMenuPlan.messageItems(plainText: "hello") == [.copyMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: true) == [.reply, .copyMessage, .shareMessage])
+    }
+
+    @Test("唯讀或不能送出:沒有回覆,複製與分享照舊(#1525)")
+    func noReplyWhenCannotSend() {
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: false) == [.copyMessage, .shareMessage])
     }
 
     @Test("只有圖片的訊息:純文字是空的,沒有複製也沒有分享")
     func imageOnlyMessageHasNoMenu() {
-        #expect(ChatListMenuPlan.messageItems(plainText: "").isEmpty)
-        #expect(ChatListMenuPlan.messageItems(plainText: " \n\t").isEmpty)
-        #expect(ChatListMenuPlan.messageItems(plainText: MessagePlainText.make(markdown: "![shot](https://example.com/a.png)")).isEmpty)
+        #expect(ChatListMenuPlan.messageItems(plainText: "", canReply: true).isEmpty)
+        #expect(ChatListMenuPlan.messageItems(plainText: " \n\t", canReply: true).isEmpty)
+        #expect(ChatListMenuPlan.messageItems(plainText: MessagePlainText.make(markdown: "![shot](https://example.com/a.png)"), canReply: true).isEmpty)
     }
 
     @Test("非訊息的卡片(檔案、圖片、shell、佇列)沒有訊息選單項目")
@@ -56,7 +61,7 @@ struct ChatListMenuTests {
         ]
         for kind in kinds {
             let items = ChatListMenuPlan.items(for: kind)
-            #expect(!items.contains(.copyMessage) && !items.contains(.shareMessage))
+            #expect(!items.contains(.reply) && !items.contains(.copyMessage) && !items.contains(.shareMessage))
         }
     }
 

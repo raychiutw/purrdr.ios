@@ -525,10 +525,10 @@ final class ConversationUITests: XCTestCase {
         app.dismissKeyboard()
     }
 
-    /// 引用回覆(#894):文字長按照舊出選取選單(整則引用的 contextMenu 沒有搶走手勢),「引用整則」把整則訊息以 `>` 格式放進輸入列並叫出鍵盤;
-    /// 程式碼區塊長按出「引用整則」。
+    /// 回覆(#1525,取代 #894 的「引用」「引用整則」):長按 Agent 回覆,訊息選單第一項「Reply」把整則訊息以 `>` 格式放進輸入列並叫出鍵盤;
+    /// 程式碼區塊長按出同一組選單;文字選單不再有「Quote」「Quote Message」。
     @MainActor
-    func testQuoteReplyFromAgentMessage() {
+    func testReplyFromAgentMessage() {
         let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
         let text = app.element("composer.text")
         XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有輸入框")
@@ -541,30 +541,22 @@ final class ConversationUITests: XCTestCase {
         let intro = agentParagraph(containing: "Here is a sample", in: app)
         XCTAssertTrue(app.revealInConversation(intro), "沒有 show preview 的回覆")
         intro.press(forDuration: 1.0)
-        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "長按文字沒有出現選取選單(被 contextMenu 搶走?)")
-        let selectAll = editMenuItem("Select All", in: app)
-        XCTAssertTrue(selectAll.exists, "選取選單沒有「Select All」")
-        selectAll.tap()
-        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "全選後沒有再出現選單")
-        // 翻頁後的項目在這台系統上是按鈕(不是 menuItems)。
-        let quoteMessage = app.buttons["Quote Message"].firstMatch
-        let nextPage = app.buttons["Next Page"].firstMatch
-        for _ in 0..<4 where !quoteMessage.waitUntilExists(timeout: 1) && nextPage.exists { nextPage.tap() }
-        XCTAssertTrue(quoteMessage.exists, "選單沒有「Quote Message」")
-        quoteMessage.tap()
+        let reply = app.buttons["Reply"].firstMatch
+        XCTAssertTrue(reply.waitUntilExists(timeout: 5), "長按回覆沒有訊息選單的「Reply」")
+        reply.tap()
 
-        XCTAssertTrue(app.waitForKeyboard(), "引用後輸入列沒有自動取得焦點")
+        XCTAssertTrue(app.waitForKeyboard(), "回覆後輸入列沒有自動取得焦點")
         text.expectValue(containing: "> Here is a sample of what a chat can show.", timeout: 5)
         text.expectValue(containing: "> func total(_ amounts: [Int]) -> Int {", timeout: 5)
         clearDraft(text)
         app.dismissKeyboard()
 
-        // 程式碼區塊:長按文字本身是系統的文字選取(照舊);長按區塊的標題列(語言名稱那一行)出「引用整則」。
+        // 程式碼區塊:長按標題列(語言名稱那一行)也是同一組訊息選單。
         let header = app.staticTexts["swift"].firstMatch
         XCTAssertTrue(app.revealInConversation(header), "沒有程式碼區塊的標題列")
         header.press(forDuration: 1.0)
-        let codeQuote = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Quote Message")).firstMatch
-        XCTAssertTrue(codeQuote.waitUntilExists(timeout: 5), "長按程式碼區塊沒有「Quote Message」")
+        XCTAssertTrue(app.buttons["Reply"].firstMatch.waitUntilExists(timeout: 5), "長按程式碼區塊沒有「Reply」")
+        XCTAssertFalse(app.buttons["Quote Message"].firstMatch.exists, "引用整則已由回覆取代")
     }
 
     /// 編輯選單的項目:不在目前這一頁就按「下一頁」翻過去(像使用者一樣),最多翻 4 頁。

@@ -282,7 +282,9 @@ public final class ConversationModel {
         guard text == draft, !isComposingDraft else { return }
         slash.update(draft: draft, caret: caret)
     }
-    /// 引用 Agent 的一段話(#894):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
+    /// 訊息選單的「回覆」能不能用(#1525):看輸入框能不能送(離線排佇列也算),與草稿有沒有字無關。
+    public var canReply: Bool { !isReadOnly && (hasTarget || canQueueOffline) }
+    /// 引用 Agent 的一整則訊息(#894、#1525 的「回覆」):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
     public func quote(_ text: String) {
         guard let appended = QuoteReply.appending(text, to: draft) else { return }
         draft = appended
