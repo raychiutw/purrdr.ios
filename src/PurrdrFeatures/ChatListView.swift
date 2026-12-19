@@ -978,6 +978,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
                 ) { _ in
                     if let shareURL = entry.shareURL {
                         self?.presentShare(shareURL, from: indexPath)
+                    } else if let shareText = entry.shareText {
+                        self?.presentShare(shareText, from: indexPath)
                     } else {
                         entry.perform()
                     }
@@ -1010,8 +1012,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         schedulePositioning()
     }
 
-    private func presentShare(_ url: URL, from indexPath: IndexPath) {
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    private func presentShare(_ item: Any, from indexPath: IndexPath) {
+        let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
         if let popover = sheet.popoverPresentationController, let cell = collectionView.cellForItem(at: indexPath) {
             popover.sourceView = cell
             popover.sourceRect = cell.bounds

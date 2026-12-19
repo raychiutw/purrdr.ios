@@ -63,6 +63,8 @@ extension EnvironmentValues {
     @Entry var quoteReply: QuoteReplySource?
     /// 這則 Agent 訊息的 Markdown 原文(#894):給「引用整則」用;其他畫面的 Markdown 沒有。
     @Entry var agentMessageMarkdown: String?
+    /// 訊息選單由對話列表(UIKit)呈現(#1523);其他畫面(Subagent 等)由訊息自己掛 contextMenu。
+    @Entry var messageMenuInList = false
 }
 
 /// 對話畫面用的 sheet 內容(`sheet(item:)` 需要 Identifiable)。

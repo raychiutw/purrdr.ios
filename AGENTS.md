@@ -226,6 +226,7 @@ App／Notification Service Extension → NotificationContent
 - String Catalog 只有一份：`src/App/Purrdr/Localizable.xcstrings`(放在 app,因為 SwiftUI 與 `String(localized:)` 預設查 `Bundle.main`,package 程式碼不必加 `bundle:`)。
 - 寫畫面時：吃 `LocalizedStringKey` 的 API(`Text("…")`、`Button("…")`、`.navigationTitle("…")`)直接寫英文;回傳 `String` 的地方用 `String(localized: "…")`;
   不翻譯的值用 `Text(verbatim:)`。不要用 `Text(英文 String 常數)`(verbatim,不會翻)。
+- **例外(#1523)**:訊息選單的「複製」用專用 key `Copy Message`(catalog 明確寫 en「Copy」、zh-Hant「複製」),共用的 `Copy` 維持「拷貝」;兩者故意不同,不要「修回」成同一個。
 - 加了字串就跑 `scripts/strings.sh sync`(以編譯器抽出 package 字串、標 `extractionState: manual`),再補 `zh-Hant`。
   `scripts/strings.sh check`(CI)擋缺 key／沒翻／已不用;`StringCatalogTests` 擋格式符不符與 GLOSSARY 避免的詞。
 - 可攜核心(PurrdrCore)不放顯示字串;要翻的英文在 Features 對應。
