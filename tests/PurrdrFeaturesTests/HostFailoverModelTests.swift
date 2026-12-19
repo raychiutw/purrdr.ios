@@ -401,7 +401,7 @@ struct HostFailoverModelTests {
         #expect(status?.isFailedOver == false)
         #expect(status?.isManualChoice == true)
         // 改用後該組的健康與已試次數重置(引擎與 PathHealth 重建)。
-        #expect(status?.triedCount == 0)
+        #expect(status?.triedCount == 1)  // 新引擎只算現在這組
         #expect(status?.skipped.isEmpty == true)
         #expect(status?.noneAvailable == false)
     }
