@@ -247,6 +247,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         switch status {
         case .connected where isViewOnly: String(localized: "This device is paired read-only. You can watch this pane but not type.")
         case .waitingForSize, .connecting, .connected: nil
+        // 自己放開、等 resume() 接回的空檔不是連線中斷:不顯示橫幅(回前景到接回之間不閃出「重新連線」)。
+        case .disconnected where isSuspended: nil
         case .disconnected where endedWithUnknownReason:
             String(localized: "The connection ended and the reason isn’t known. Reconnect to pick up where this pane is now.")
         case .disconnected: String(localized: "The connection dropped. Reconnect to pick up where this pane is now.")
@@ -257,7 +259,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         }
     }
 
-    public var canReconnect: Bool { status == .disconnected }
+    public var canReconnect: Bool { status == .disconnected && !isSuspended }
     /// 只有被拒或被接管時才提供接管——首次開啟與重新連線都不自動搶(行為規格 §6.3)。
     public var canTakeOver: Bool { status == .inUse || status == .takenOver }
     /// 按鍵列與貼上是否可用。唯讀裝置只能看。
