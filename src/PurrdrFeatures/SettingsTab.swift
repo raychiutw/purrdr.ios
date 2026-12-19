@@ -252,7 +252,8 @@ struct SettingsTab: View {
                     hosts: hosts, hostID: id,
                     onSaved: { statusCache.invalidate($0.id) },
                     onFailure: { actionError = DisplayedError(error: $0) },
-                    onEdit: { flow.path.append(.connectionEdit(id, $0)) }
+                    onEdit: { flow.path.append(.connectionEdit(id, $0)) },
+                    onPair: { flow.openPairing(of: id) }
                 )
                 .appPageContentWidth()
                 .navigationTitle("Connection Methods")
@@ -303,6 +304,14 @@ struct SettingsTab: View {
                         settings: hosts.member(for: .host(id)).settings(),
                         isReadOnly: hosts.overview(for: .host(id))?.status == .readOnly)
                         .navigationTitle("Host Service")
+                        .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
+                }
+            case .herdrUpdate(let id):
+                if let host = hosts.hosts.first(where: { $0.id == id }), let overview = hosts.overview(for: .host(id)) {
+                    HerdrUpdatePage(hosts: hosts, host: host, overview: overview)
+                        .navigationTitle("Update herdr")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()

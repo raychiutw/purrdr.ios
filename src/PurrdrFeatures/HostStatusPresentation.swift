@@ -1,0 +1,90 @@
+import Foundation
+
+/// 主機頁最上面的狀態區塊(#1492):只有燈號與狀態名稱,沒有副標題、備援說明、按鈕與診斷。
+/// 補救動作在連線方式頁(`ConnectionAttention`)與「ADE」列。
+struct HostStatusPresentation: Equatable {
+    enum Indicator: Equatable {
+        /// 線上、唯讀、範例:一顆主色圓點。
+        case accent
+        /// 連線中。
+        case progress
+        /// 有問題:離線、需要配對、需要重新確認、herdr 太舊。
+        case problem
+    }
+
+    var indicator: Indicator
+    var title: String
+
+    init(_ status: HostOverview.Status) {
+        switch status {
+        case .demo:
+            indicator = .accent
+            title = String(localized: "Demo Host")
+        case .connecting:
+            indicator = .progress
+            title = String(localized: "Connecting…")
+        case .online:
+            indicator = .accent
+            title = String(localized: "Online")
+        case .readOnly:
+            indicator = .accent
+            title = String(localized: "Online · View Only")
+        case .offline:
+            indicator = .problem
+            title = String(localized: "Can’t Reach This Host")
+        case .needsPairing:
+            indicator = .problem
+            title = String(localized: "Not Paired on This Device")
+        case .needsReconfirmation:
+            indicator = .problem
+            title = String(localized: "Check This Host Again")
+        case .herdrTooOld(let version):
+            indicator = .problem
+            title = String(localized: "herdr \(version) Is Too Old")
+        }
+    }
+}
+
+/// 連線方式頁最上面要處理的事(#1492):從主機頁的狀態區塊搬來的補救動作。
+/// 沒有要處理的事(線上、連線中、唯讀、範例、herdr 太舊〔在「ADE」列〕)時 `nil`。
+struct ConnectionAttention: Equatable {
+    enum Action: Equatable {
+        /// 這支裝置還沒有裝置權杖:輸入配對碼。
+        case enterPairingCode
+        /// 主機同步改了位址或 host key:重新確認前不連線。
+        case checkHost
+    }
+
+    var action: Action?
+    /// 離線:顯示預設收起的「找出原因」。
+    var showsDiagnosis: Bool
+    /// 備援說明與「切回 X」(沒開自動備援或沒有可說的是 `nil`)。
+    var failover: HostOverview.FailoverNote?
+
+    var isEmpty: Bool { action == nil && !showsDiagnosis && failover == nil }
+
+    init(_ overview: HostOverview) {
+        switch overview.status {
+        case .needsPairing: action = .enterPairingCode
+        case .needsReconfirmation: action = .checkHost
+        default: action = nil
+        }
+        showsDiagnosis = overview.offlineDiagnosis != nil
+        failover = overview.failoverNote
+    }
+}
+
+extension HostOverview {
+    /// 主機頁「連線方式」列要不要加提示標記(#1492):需要配對、需要重新確認、離線(補救在連線方式頁)。
+    package var connectionNeedsAttention: Bool {
+        switch status {
+        case .needsPairing, .needsReconfirmation, .offline: true
+        case .demo, .connecting, .online, .readOnly, .herdrTooOld: false
+        }
+    }
+
+    /// herdr 太舊:「ADE」列照樣顯示且可點,進去是更新 herdr。
+    package var herdrNeedsUpdate: Bool {
+        if case .herdrTooOld = status { true } else { false }
+    }
+}

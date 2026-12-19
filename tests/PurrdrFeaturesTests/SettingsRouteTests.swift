@@ -29,6 +29,7 @@ struct SettingsRouteTests {
             "notifications": .notifications(.host(id)),
             "hostService": .hostService(id),
             "nameAndAppearance": .nameAndAppearance(id),
+            "herdrUpdate": .herdrUpdate(id),
             "liveActivity": .liveActivity,
             "relayServices": .relayServices,
             "demoMode": .demoMode,

@@ -21,8 +21,6 @@ struct HostInlineButtonMigrationTests {
     }
 
     @Test("每個畫面用對應的共用修飾", arguments: [
-        ("HostOverviewView.swift", "primaryInlineButton()"),
-        ("HostOverviewView.swift", "secondaryInlineButton()"),
         ("AddHostGuideView.swift", "primaryInlineButton()"),
         ("AddHostGuideView.swift", "secondaryInlineButton()"),
         ("AddHostGuideView.swift", "secondaryInlineButton(size: .compact)"),

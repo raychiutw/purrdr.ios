@@ -16,7 +16,7 @@ struct SettingsPageTreeSnapshotTests {
 
     /// 第 3 層:最深一層(`.viaXxx`、`.fromXxx` 是同一頁的另一個入口,不另算一頁)。
     static let layer3: [String] = [
-        "connectionMethods", "host.fromUsage", "hostService", "licenses", "nameAndAppearance",
+        "connectionMethods", "herdrUpdate", "host.fromUsage", "hostService", "licenses", "nameAndAppearance",
         "notifications", "notifications.viaOpenPairing", "notifications.viaRequestSignIn", "plus",
         "plus.viaOpenPlus", "pushDevices", "signInAndDevices",
     ]
