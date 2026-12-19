@@ -367,7 +367,7 @@ extension XCUIApplication {
         for _ in 0..<10 where !(end.exists && end.isHittable) { swipeUp(velocity: .fast) }
     }
 
-    /// 主機詳細頁的一列(`hosts.connection`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
+    /// 主機詳細頁的一列(`hosts.connection`、`hosts.delete`…):清單是 lazy 的,先捲到看得到再回傳。
     @MainActor
     func overviewRow(_ identifier: String) -> XCUIElement {
         let row = buttons[identifier].firstMatch

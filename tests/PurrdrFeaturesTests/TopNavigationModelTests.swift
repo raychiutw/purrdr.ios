@@ -227,11 +227,14 @@ struct TopNavigationModelTests {
         #expect(model.selectedChat == ChatRoute(host: .demo, paneID: "w1:p1"))
     }
 
-    @Test("主機分享連結(掃 QR code 或點連結)選設定 tab,並帶著要匯入的連結")
-    func hostLinkOpensHostsForImport() throws {
+    @Test("已移除的主機分享連結(purrdr://host)不處理;配對連結選設定 tab,並帶著要匯入的連結")
+    func hostLinkIsNotHandledButPairLinkIs() throws {
         let model = TopNavigationModel()
         model.tab = .files
-        let link = HostShareLink.url(for: HostConfiguration(name: "Box", endpoint: SSHEndpoint(host: "box", username: "ops")))
+        #expect(!model.open(URL(string: "purrdr://host?d=abc")!))
+        #expect(model.tab == .files)
+        #expect(model.pendingHostImport == nil)
+        let link = URL(string: "purrdr://pair?address=https%3A%2F%2Fbox.tail1234.ts.net&code=K7QM-2XPA")!
 
         let handled = model.open(link)
 

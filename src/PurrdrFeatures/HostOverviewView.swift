@@ -153,14 +153,6 @@ struct HostOverviewView: View {
             FileManagementSwitchRow(model: hosts.member(for: overview.host).fileManagementSwitch)
         case .loginShell:
             loginShellRow
-        case .share:
-            if let hostID {
-                Button { flow.openShare(of: hostID) } label: {
-                    HostRowLabel(title: "Share…")
-                }
-                .listAction()
-                .accessibilityIdentifier("hosts.share")
-            }
         case .hostService:
             if let hostID, let service = statusCache.models(for: hostID, hosts: hosts)?.hostService {
                 HostServiceRow(hostID: hostID, model: service)

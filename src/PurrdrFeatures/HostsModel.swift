@@ -510,7 +510,7 @@ public final class HostsModel {
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
-            canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
+            hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil, failoverNote: isReady ? configuration.flatMap(failoverNote(for:)) : nil,
             triedConnectionCount: configuration.flatMap { failoverStatus(of: $0.id)?.triedCount })
     }
@@ -1359,12 +1359,6 @@ public final class HostsModel {
 
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
         connections.ssh.hostServiceInstaller(for: configuration)
-    }
-
-    /// 主機的分享連結(QR code 內容)。不含任何祕密。
-    public func shareLink(for id: UUID) -> URL? {
-        // 中繼主機不提供分享連結(#979):連結不含憑證或金鑰,而中繼設定換一支裝置也用不了(`url(sharing:)` 回 `nil`)。
-        hosts.first { $0.id == id }.flatMap { HostShareLink.url(sharing: $0) }
     }
 
     /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開主機服務子頁的主機。所有主機都在同一個列表，所以不改選取中主機。
@@ -2218,7 +2212,6 @@ public struct HostOverview: Equatable, Sendable {
     /// 已存且已確認的主機(HTTPS 與 SSH 橋接):主機服務版本、更新與已配對裝置。
     public var showsHostService: Bool
     public var showsLoginShell: Bool
-    public var canShare: Bool
     /// You should know 與用量擷取。
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。

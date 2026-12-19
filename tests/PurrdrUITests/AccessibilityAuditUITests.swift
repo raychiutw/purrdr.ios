@@ -176,21 +176,13 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     @MainActor
-    func testHostsEditorAndShare() throws {
+    func testHostsEditor() throws {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(flags: [.seedHost], contentSize: size)
             openMenu("menu.hosts", in: app)
-            let share = app.overviewRow("hosts.share")
-            XCTAssertTrue(share.exists)
+            XCTAssertTrue(app.overviewRow("hosts.connection").exists)
             _ = app.overviewRow("hosts.delete")
             try audit(app, "主機總頁", contentSize: size)
-
-            // 稽核可能捲動過頁面:重新找一次(lazy)再點。
-            app.overviewRow("hosts.share").tap()
-            XCTAssertTrue(app.element("hostShare.qr").waitUntilExists(timeout: 5))
-            try audit(app, "分享主機", contentSize: size)
-            // 分享是 sheet(#1266):以關閉鈕收起。
-            app.buttons["hostShare.close"].tap()
 
             // 返回主機詳細頁後再返回設定根頁,「＋」只在根頁。
             app.navigationBars.buttons.element(boundBy: 0).tap()
