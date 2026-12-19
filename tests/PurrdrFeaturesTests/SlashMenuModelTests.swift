@@ -445,3 +445,59 @@ struct SlashMenuPrefixTests {
         #expect(filled.caret == 10)
     }
 }
+
+@MainActor
+@Suite("slash 選單:$ 觸發")
+struct SlashMenuDollarTests {
+    nonisolated static let catalog = SlashCatalog(sections: [
+        SlashSection(source: .builtIn, commands: [SlashCommand(name: "review", summary: "Review")]),
+        SlashSection(source: .user, commands: [
+            SlashCommand(name: "imagegen", summary: "Generate images", prefix: "$"),
+            SlashCommand(name: "notes", summary: "Take notes", prefix: "$"),
+        ]),
+    ], isComplete: true)
+
+    @Test("$ 只列 $ 項目,/ 只列 / 項目;篩選規則相同")
+    func prefixSeparatesLists() async {
+        let menu = SlashMenuModel(loader: { Self.catalog })
+        menu.update(draft: "$")
+        await menu.load()
+        #expect(menu.isVisible)
+        #expect(menu.commands.map(\.name) == ["imagegen", "notes"])
+        menu.update(draft: "$ima")
+        #expect(menu.commands.map(\.name) == ["imagegen"])
+        menu.update(draft: "/")
+        #expect(menu.commands.map(\.name) == ["review"])
+        menu.update(draft: "先用 $")
+        #expect(menu.trigger?.placement == .inline)
+        #expect(menu.commands.map(\.name) == ["imagegen", "notes"])
+    }
+
+    @Test("沒有 $ 項目的清單:打 $ 不出選單(載入中也不出)")
+    func noDollarItemsNoMenu() async {
+        let menu = SlashMenuModel(loader: { SlashMenuModelTests.catalog })
+        menu.update(draft: "$")
+        #expect(!menu.isVisible, "載入中的 $ 不顯示骨架")
+        await menu.load()
+        #expect(!menu.isVisible)
+        menu.update(draft: "echo a$b")
+        #expect(menu.trigger == nil)
+    }
+
+    @Test("文中上色的已知名稱:$ 項目以「$名稱」記,/ 項目維持名稱")
+    func inlineNamesCarryPrefix() async {
+        let menu = SlashMenuModel(loader: { Self.catalog })
+        menu.update(draft: "$")
+        await menu.load()
+        #expect(menu.inlineNames == ["$imagegen", "$notes"])
+    }
+
+    @Test("SlashToken:只有選單裡存在的 $名稱 上色(開頭與文中),其他 $ 字詞不算")
+    func tokenColoring() {
+        let known: Set<String> = ["$imagegen"]
+        let text = "$imagegen 然後 $imagegen 與 $HOME 還有 a$imagegen"
+        let ranges = SlashToken.ranges(in: text, known: known).map { String(text[$0]) }
+        #expect(ranges == ["$imagegen", "$imagegen"])
+        #expect(SlashToken.ranges(in: "$imagegen", known: []).isEmpty)
+    }
+}

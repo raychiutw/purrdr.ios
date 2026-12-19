@@ -71,7 +71,10 @@ public final class SlashMenuModel {
     /// 文中指令上色用的已知名稱(#469):載入後清單裡的非內建指令(與文中選單列出的一致);還沒載入時是空集合。
     public var inlineNames: Set<String> {
         guard case .loaded(let catalog?) = state else { return [] }
-        return Set(Self.available(in: catalog, for: .inline).flatMap(\.commands).map(\.name))
+        // `/` 項目存名稱本身;其他前綴的項目存「前綴加名稱」(`$imagegen`),`SlashToken` 照這個認。
+        let slashes = Self.available(in: catalog, for: .inline, prefix: "/").flatMap(\.commands).map(\.name)
+        let skills = Self.available(in: catalog, for: .leading, prefix: "$").flatMap(\.commands).map { $0.prefix + $0.name }
+        return Set(slashes + skills)
     }
 
     /// 選單是否顯示在輸入列上方。
@@ -79,8 +82,9 @@ public final class SlashMenuModel {
         guard let trigger, trigger.range.lowerBound != dismissedStart else { return false }
         switch state {
         case .idle: return false
-        case .loading: return true
-        case .loaded(let catalog): return catalog.map { !Self.available(in: $0, for: trigger.placement).isEmpty } ?? false
+        // 載入中只有 `/` 先顯示骨架;`$` 要等清單出來、確定有 `$` 項目才出現。
+        case .loading: return trigger.prefix == "/"
+        case .loaded(let catalog): return catalog.map { !Self.available(in: $0, for: trigger.placement, prefix: trigger.prefix).isEmpty } ?? false
         }
     }
 
@@ -108,11 +112,14 @@ public final class SlashMenuModel {
         /// `/` 之後到游標的字。
         public var query: String
         public var placement: Placement
+        /// 觸發字元:`/`(內建指令與 `/` 項目)或 `$`(Codex 的 skill)。由項目的 `prefix` 決定有沒有東西可列,不看 Agent 種類。
+        public var prefix: String
 
-        public init(range: Range<Int>, query: String, placement: Placement) {
+        public init(range: Range<Int>, query: String, placement: Placement, prefix: String = "/") {
             self.range = range
             self.query = query
             self.placement = placement
+            self.prefix = prefix
         }
 
         /// 把這段 `/字詞` 換成 `/名稱 `,其餘文字不動;回傳新草稿與插入文字之後的游標(UTF-16 位置)。
@@ -140,7 +147,7 @@ public final class SlashMenuModel {
               let end = String.Index(utf16.index(utf16.startIndex, offsetBy: caret), within: draft)
         else { return nil }
         let beforeCaret = draft[..<end]
-        guard let slash = beforeCaret.lastIndex(of: "/") else { return nil }
+        guard let slash = beforeCaret.lastIndex(where: { $0 == "/" || $0 == "$" }) else { return nil }
         let name = beforeCaret[beforeCaret.index(after: slash)...]
         guard name.wholeMatch(of: /[\w:-]*/) != nil else { return nil }
         let placement: Placement
@@ -152,7 +159,7 @@ public final class SlashMenuModel {
             return nil
         }
         let start = utf16.distance(from: utf16.startIndex, to: slash)
-        return Trigger(range: start..<caret, query: String(name), placement: placement)
+        return Trigger(range: start..<caret, query: String(name), placement: placement, prefix: String(draft[slash]))
     }
 
     /// 草稿或游標改變時呼叫(`caret` 為 UTF-16 位置，有選取範圍時為 `nil`)。觸發且還沒載入時開始載入。
@@ -308,7 +315,7 @@ public final class SlashMenuModel {
             highlighted = nil
             return
         }
-        let available = Self.available(in: catalog, for: trigger.placement)
+        let available = Self.available(in: catalog, for: trigger.placement, prefix: trigger.prefix)
         if trigger.query.isEmpty {
             sections = available
             ranked = nil
@@ -320,8 +327,13 @@ public final class SlashMenuModel {
     }
 
     /// 文中選單只列 skill 與自訂指令(內建指令只在開頭有意義)。
-    private static func available(in catalog: SlashCatalog, for placement: Placement) -> [SlashSection] {
-        placement == .leading ? catalog.sections : catalog.sections.filter { $0.source != .builtIn }
+    /// 只列觸發字元相同的項目(`$` 只列 Codex 的 skill,`/` 只列 `/` 項目)。
+    private static func available(in catalog: SlashCatalog, for placement: Placement, prefix: String) -> [SlashSection] {
+        let sections = placement == .leading ? catalog.sections : catalog.sections.filter { $0.source != .builtIn }
+        return sections.compactMap { section in
+            let commands = section.commands.filter { $0.prefix == prefix }
+            return commands.isEmpty ? nil : SlashSection(source: section.source, commands: commands)
+        }
     }
 
     /// 單一排名(行為規格 F9.3):名稱開頭 > 名稱包含 > 說明包含;同級保留原順序(分組、組內)。

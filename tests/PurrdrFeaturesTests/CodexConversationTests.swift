@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
@@ -61,20 +62,27 @@ struct CodexConversationTests {
     }
 
     struct HostCodexSkills: SlashDiscovering {
+        var agent: String? = "codex"
         func catalog(cwd: String?, transcriptPath: String?, paneID: String?) async -> SlashCatalog { .empty }
-        func agentSkills(paneID: String) async -> SlashCatalog? {
-            SlashCatalog.merged([(.user, SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$"))], isComplete: true)
+        func agentSkills(paneID: String) async -> AgentSkillList? {
+            AgentSkillList(
+                catalog: SlashCatalog.merged([(.user, SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$"))], isComplete: true),
+                agent: agent)
         }
     }
 
-    @Test("Codex:主機回報的 skill 併進內建清單,項目帶 $ 前綴")
-    func codexSkillsFromHost() async throws {
+    private func codexModel(_ discovery: HostCodexSkills, events: DiagnosticEvents? = nil) throws -> (RoutingHost, ConversationModel) {
         let shell = try LocalShellHost.temporary()
         let host = RoutingHost(shell: shell)
         let model = ConversationModel(
             client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: Self.paneID,
-            knownSessionID: nil, cache: InMemoryConversationCache(), slashDiscovery: HostCodexSkills()
-        )
+            knownSessionID: nil, cache: InMemoryConversationCache(), slashDiscovery: discovery, links: .init(diagnosticEvents: events))
+        return (host, model)
+    }
+
+    @Test("Codex:主機回報的 skill 併進內建清單,項目帶 $ 前綴;選單只在打 $ 時列它")
+    func codexSkillsFromHost() async throws {
+        let (host, model) = try codexModel(HostCodexSkills())
         await host.bridge.expect(Self.bridge, reply: Self.snapshot(session: nil))
         await model.poll()
 
@@ -83,8 +91,31 @@ struct CodexConversationTests {
 
         let commands = model.slash.sections.flatMap(\.commands)
         #expect(commands.contains { $0.name == "review" && $0.prefix == "/" })
-        #expect(commands.contains { $0.name == "imagegen" && $0.prefix == "$" })
-        model.pick(slash: SlashCommand(name: "imagegen", summary: "", prefix: "$"))
+        #expect(!commands.contains { $0.name == "imagegen" }, "/ 選單不列 $ 的 skill")
+
+        model.slash.update(draft: "$")
+        #expect(model.slash.isVisible)
+        #expect(model.slash.commands.map(\.name) == ["imagegen"])
+        model.pick(slash: try #require(model.slash.commands.first))
         #expect(model.draft == "$imagegen ")
+        #expect(model.inlineSlashNames.contains("$imagegen"))
+    }
+
+    @Test("主機回的 Agent 不是這個聊天的(例如給 Codex 聊天回 claude_code):不併任何 skill,只記類別診斷")
+    func mismatchedAgentIsIgnored() async throws {
+        let recorded = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
+        let (host, model) = try codexModel(HostCodexSkills(agent: "claude_code"), events: events)
+        await host.bridge.expect(Self.bridge, reply: Self.snapshot(session: nil))
+        await model.poll()
+
+        model.draft = "/"
+        await model.slash.load()
+        await events.flush()
+
+        #expect(model.slash.sections.map(\.source) == [.builtIn])
+        model.slash.update(draft: "$")
+        #expect(!model.slash.isVisible)
+        #expect(recorded.withLock { $0 } == [.interpretationUnknown(kind: "slash_list_agent", agent: "codex")])
     }
 }

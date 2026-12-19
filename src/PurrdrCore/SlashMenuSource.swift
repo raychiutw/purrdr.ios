@@ -24,13 +24,14 @@ public struct SlashCommand: Sendable, Equatable, Hashable {
 public enum SlashMenuSource: Sendable, Equatable {
     /// 沒有選單(其他 agent)。
     case none
-    /// 固定清單(Antigravity、Codex)。Antigravity 取自 agy 1.5.14 真實 `/help`;Codex【未實測】取自官方文件。
+    /// 固定清單(Antigravity、Codex 的內建指令,取自真實錄製選單)。
     case fixed([SlashCommand])
     /// 由主機上發現(Claude:內建、專案、使用者、plugin 指令;#15)。
     case discovered
 
-    /// Antigravity CLI(`agy`)的指令:agy 1.5.14 真實 `/help` 的 commands 分頁(共 51 項,`screens/agy-help-commands-{1,2,3}.txt`,#445),
-    /// 依 `/help` 的順序。第 21 項在錄到的三頁之間被捲掉,依官方文件補 `mcp`。說明是照 `/help` 縮短的簡述;別名(`quit`、`new`…)不另列。
+    /// Antigravity CLI(`agy`)的內建指令與內建 skill:agy 1.6.1 在乾淨資料夾輸入 `/` 的完整選單
+    /// (`Fixtures/slash-menu/antigravity-1.6.1.txt`,來源 purrdr.host integration/0.28.0 f47d7145,使用者 skill 已換成 sample-skill-NN、不列),依選單順序。
+    /// 說明是照選單縮短的簡述;別名(`quit`、`new`…)不另列。`SlashMenuRecordingTests` 比對名稱。
     static let antigravityCommands: [SlashCommand] = [
         SlashCommand(name: "add-dir", summary: "Add a directory to the workspace"),
         SlashCommand(name: "agents", summary: "List available custom agents"),
@@ -38,11 +39,11 @@ public enum SlashMenuSource: Sendable, Equatable {
         SlashCommand(name: "btw", summary: "Ask a side question without interrupting the current task"),
         SlashCommand(name: "changelog", summary: "Show release notes and changes"),
         SlashCommand(name: "clear", summary: "Clear conversation and start a new one"),
-        SlashCommand(name: "codesearch", argumentHint: "<query>", summary: "Search code in the workspace"),
         SlashCommand(name: "config", summary: "Open settings panel"),
         SlashCommand(name: "context", summary: "Visualize current context usage"),
         SlashCommand(name: "copy", argumentHint: "[n|btw]", summary: "Copy the last planner response to the clipboard"),
         SlashCommand(name: "credits", summary: "Show remaining G1 credits and purchase link"),
+        SlashCommand(name: "detach", summary: "Detach from the shared CLI server, leaving active sessions running"),
         SlashCommand(name: "diff", summary: "View uncommitted changes and per-turn diffs"),
         SlashCommand(name: "effort", summary: "Set the reasoning effort"),
         SlashCommand(name: "exit", summary: "Exit the CLI"),
@@ -66,8 +67,10 @@ public enum SlashMenuSource: Sendable, Equatable {
         SlashCommand(name: "skills", summary: "List available skills"),
         SlashCommand(name: "statusline", summary: "Toggle the statusline"),
         SlashCommand(name: "tasks", summary: "View background tasks"),
+        SlashCommand(name: "theme", summary: "Choose a syntax highlighting theme"),
         SlashCommand(name: "thinking", summary: "Toggle streaming the model's full thinking in the transcript"),
         SlashCommand(name: "title", summary: "Toggle custom terminal window title"),
+        SlashCommand(name: "upgrade", summary: "Show your plan and open the page to upgrade it"),
         SlashCommand(name: "usage", summary: "View model quota usage"),
         SlashCommand(name: "voice", summary: "Dictate a prompt or talk with the agent by voice"),
         SlashCommand(name: "goal", summary: "Run until the specified goal is completely finished"),
@@ -75,7 +78,6 @@ public enum SlashMenuSource: Sendable, Equatable {
         SlashCommand(name: "schedule", summary: "Run an instruction on a recurring schedule or as a one-time timer"),
         SlashCommand(name: "browser", summary: "Invoke a browser agent for web tasks"),
         SlashCommand(name: "plan", summary: "Plan carefully before executing a task"),
-        SlashCommand(name: "grill-me", summary: "Interview me to align on a plan"),
         SlashCommand(name: "teamwork", summary: "Invoke a team of agents to tackle large projects"),
         SlashCommand(name: "learn", summary: "Reflect on recent successes or corrections to capture reusable skills or rules"),
         SlashCommand(name: "boost", summary: "Invoke the Boost multi-agent orchestrator for complex tasks"),
@@ -85,19 +87,18 @@ public enum SlashMenuSource: Sendable, Equatable {
         SlashCommand(name: "swarm", summary: "Run several agents in parallel on one task (preview, quota heavy)"),
     ]
 
-    /// Codex TUI 的內建指令(openai/codex `codex-rs/tui/src/slash_command.rs`,2026-11-16 取用;官方文件的
-    /// slash 指令頁已改版、目前沒有 CLI 清單)。依原始碼的宣告順序(也是 Codex 選單的順序);說明取自 `description()`,
-    /// 句首改大寫。只在 debug build 出現的(`rollout`、`test-approval`、`debug-m-*`)不列;依平台或功能開關才出現的照列，
-    /// 由 Codex 自己拒絕。別名(`cwd`、`pet`、`clean`)不另列。
+    /// Codex TUI 的內建指令:Codex 0.178.0 在乾淨資料夾輸入 `/` 的完整選單
+    /// (`Fixtures/slash-menu/codex-0.178.0.txt`,來源 purrdr.host integration/0.28.0 f47d7145),依選單順序。
+    /// Codex 的 `/` 選單沒有 skill(skill 用 `$`,由主機回報)。`SlashMenuRecordingTests` 比對名稱。
     static let codexCommands: [SlashCommand] = [
+        SlashCommand(name: "usage", summary: "View account usage or use a usage limit reset"),
         SlashCommand(name: "model", summary: "Choose what model and reasoning effort to use"),
         SlashCommand(name: "presets", summary: "Run or save reusable prompts and slash commands"),
-        SlashCommand(name: "daybreak", summary: "Turn Daybreak on or off"),
+        SlashCommand(name: "daybreak", summary: "Learn about broader access for cybersecurity work"),
         SlashCommand(name: "ide", summary: "Include current selection, open files, and other context from your IDE"),
         SlashCommand(name: "permissions", summary: "Choose what Codex is allowed to do"),
         SlashCommand(name: "keymap", summary: "Remap TUI shortcuts"),
         SlashCommand(name: "vim", summary: "Toggle Vim mode for the composer"),
-        SlashCommand(name: "setup-default-sandbox", summary: "Set up elevated agent sandbox"),
         SlashCommand(name: "experimental", summary: "Toggle experimental features"),
         SlashCommand(name: "approve", summary: "Approve one retry of a recent auto-review denial"),
         SlashCommand(name: "memories", summary: "Configure memory use and generation"),
@@ -122,34 +123,30 @@ public enum SlashMenuSource: Sendable, Equatable {
         SlashCommand(name: "goal", summary: "Set or view the goal for a long-running task"),
         SlashCommand(name: "agents", summary: "Open the agent command center"),
         SlashCommand(name: "side", summary: "Start a side conversation"),
-        SlashCommand(name: "btw", summary: "Start a side conversation"),
         SlashCommand(name: "copy", summary: "Copy the last response or part of it"),
-        SlashCommand(name: "export", summary: "Export the conversation as Markdown"),
+        SlashCommand(name: "export", summary: "Export the conversation as markdown"),
         SlashCommand(name: "raw", summary: "Toggle raw scrollback mode for copy-friendly terminal selection"),
         SlashCommand(name: "tui", summary: "Choose the TUI mode for the next launch"),
         SlashCommand(name: "diff", summary: "Show git diff (including untracked files)"),
         SlashCommand(name: "mention", summary: "Mention a file"),
         SlashCommand(name: "status", summary: "Show current session configuration and token usage"),
         SlashCommand(name: "daemon", summary: "Manage the local background server"),
+        SlashCommand(name: "rc", summary: "Manage remote control for the local background server"),
         SlashCommand(name: "warnings", summary: "View retained warnings and diagnostic details"),
         SlashCommand(name: "cd", summary: "Change the current working directory"),
         SlashCommand(name: "pwd", summary: "Show the current working directory"),
-        SlashCommand(name: "usage", summary: "View account usage or use a usage limit reset"),
-        SlashCommand(name: "debug-config", summary: "Show config layers and requirement sources for debugging"),
         SlashCommand(name: "title", summary: "Configure which items appear in the terminal title"),
         SlashCommand(name: "statusline", summary: "Configure which items appear in the status line"),
         SlashCommand(name: "theme", summary: "Choose a syntax highlighting theme"),
         SlashCommand(name: "pets", summary: "Choose or hide the terminal pet"),
         SlashCommand(name: "mcp", summary: "List MCP tools"),
-        SlashCommand(name: "apps", summary: "Manage apps"),
         SlashCommand(name: "plugins", summary: "Browse plugins"),
-        SlashCommand(name: "subagents", summary: "Switch between this session’s subagents"),
+        SlashCommand(name: "logout", summary: "Log out of Codex"),
+        SlashCommand(name: "exit", summary: "Exit Codex"),
+        SlashCommand(name: "feedback", summary: "Send logs to maintainers or save a ZIP"),
         SlashCommand(name: "ps", summary: "List background terminals"),
         SlashCommand(name: "stop", summary: "Stop all background terminals"),
         SlashCommand(name: "clear", summary: "Clear the terminal and start a new chat"),
-        SlashCommand(name: "feedback", summary: "Send logs to maintainers or save a ZIP"),
-        SlashCommand(name: "logout", summary: "Log out of Codex"),
-        SlashCommand(name: "quit", summary: "Exit Codex"),
-        SlashCommand(name: "exit", summary: "Exit Codex"),
+        SlashCommand(name: "subagents", summary: "Switch between this session's subagents"),
     ]
 }

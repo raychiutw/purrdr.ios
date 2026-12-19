@@ -166,9 +166,11 @@ struct HTTPSSlashListPerAgentTests {
         defer { Task { await service.stop() } }
         let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
 
-        let skills = try #require(await connection.agentSkills(paneID: "w1:p1"))
+        let list = try #require(await connection.agentSkills(paneID: "w1:p1"))
+        let skills = list.catalog
 
         #expect(service.messages(ofType: "slash.list").first?["per_agent"] as? Bool == true)
+        #expect(list.agent == "codex")
         #expect(skills.isComplete)
         #expect(skills.sections.map(\.source) == [.project, .user])
         #expect(skills.sections[1].commands == [SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$")])
@@ -190,7 +192,8 @@ struct HTTPSSlashListPerAgentTests {
         defer { Task { await service.stop() } }
         let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
 
-        let skills = try #require(await connection.agentSkills(paneID: "w1:p1"))
+        let list = try #require(await connection.agentSkills(paneID: "w1:p1"))
+        let skills = list.catalog
         #expect(!skills.isComplete)
         #expect(skills.sections.isEmpty)
     }

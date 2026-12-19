@@ -67,4 +67,31 @@ final class SlashMenuUITests: XCTestCase {
         quick.tap()
         XCTAssertTrue(picker.waitUntilGone(timeout: 10), "選定模型後 sheet 沒有收起")
     }
+
+    /// Codex 聊天(notes):打 `$` 只列 Codex 的 skill,選定只填入 `$名稱 `;打 `/` 只列內建指令,不混 skill(#1509)。
+    @MainActor
+    func testCodexDollarSkillMenu() {
+        let app = XCUIApplication.launchUITesting()
+        let row = app.element("spaces.tab.demo/w3:t1")
+        XCTAssertTrue(app.reveal(row))
+        row.tap()
+
+        let text = app.element("composer.text")
+        XCTAssertTrue(text.waitUntilExists(timeout: 10))
+        text.tap()
+        text.typeEnglish("$")
+
+        XCTAssertTrue(app.element("slash.menu").waitUntilExists(timeout: 10), "打 $ 沒有出現選單")
+        XCTAssertTrue(app.element("slash.row.imagegen").waitUntilExists(timeout: 10), "沒有 Codex 的 skill")
+        XCTAssertFalse(app.element("slash.row.review").exists, "$ 選單不該列內建指令")
+
+        text.typeEnglish("image")
+        app.element("slash.row.imagegen").tap()
+        XCTAssertEqual(text.value as? String, "$imagegen ")
+        XCTAssertTrue(app.element("slash.menu").waitUntilGone(timeout: 5), "選取後選單應收起")
+
+        text.clearAndType("/")
+        XCTAssertTrue(app.element("slash.row.review").waitUntilExists(timeout: 10), "/ 選單沒有內建指令")
+        XCTAssertFalse(app.element("slash.row.imagegen").exists, "/ 選單不該列 $ 的 skill")
+    }
 }

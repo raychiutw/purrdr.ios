@@ -444,6 +444,14 @@ public enum SlashToken {
         var previousIsWhitespace = false
         while index < text.endIndex {
             let character = text[index]
+            // `$名稱`(Codex 的 skill):`known` 裡有「$名稱」才算;開頭也算。
+            if character == "$", previousIsWhitespace || index == text.startIndex {
+                let end = text[index...].firstIndex(where: \.isWhitespace) ?? text.endIndex
+                if known.contains(String(text[index..<end])) { result.append(index..<end) }
+                index = end
+                previousIsWhitespace = false
+                continue
+            }
             if character == "/", previousIsWhitespace {
                 let end = text[index...].firstIndex(where: \.isWhitespace) ?? text.endIndex
                 let name = text[text.index(after: index)..<end]

@@ -59,18 +59,19 @@ public struct SlashCatalog: Sendable, Equatable {
     /// 依來源合併：同名指令只留優先序最高的來源(F9.1);分組順序為內建、專案、使用者、plugin(依名稱)、其他。
     /// 每組內依名稱排序。說明空白時，用同名的其他來源(例如 `skill_listing`)補上。
     package static func merged(_ entries: [(source: SlashSource, command: SlashCommand)], isComplete: Bool) -> SlashCatalog {
+        // 去重的鍵含前綴:`/foo` 與 `$foo` 是兩個不同的項目。
         var best: [String: (source: SlashSource, command: SlashCommand)] = [:]
         var summaries: [String: String] = [:]
         for entry in entries {
-            let name = entry.command.name
+            let name = entry.command.prefix + entry.command.name
             if !entry.command.summary.isEmpty, summaries[name] == nil { summaries[name] = entry.command.summary }
             if let current = best[name], current.source.rank <= entry.source.rank { continue }
             best[name] = entry
         }
         var grouped: [SlashSource: [SlashCommand]] = [:]
-        for (name, entry) in best {
+        for (key, entry) in best {
             var command = entry.command
-            if command.summary.isEmpty { command.summary = summaries[name] ?? "" }
+            if command.summary.isEmpty { command.summary = summaries[key] ?? "" }
             grouped[entry.source, default: []].append(command)
         }
         let sections = grouped
@@ -94,11 +95,23 @@ public protocol SlashDiscovering: Sendable {
 
     /// Codex、Antigravity 的 skill(主機宣告 `slash_list_agents` 才有;#1509)。
     /// `nil`:主機不支援,維持內建清單;讀取失敗回不完整的空清單(會重試)。
-    func agentSkills(paneID: String) async -> SlashCatalog?
+    func agentSkills(paneID: String) async -> AgentSkillList?
+}
+
+/// 主機依 Agent 回報的 skill 清單,與主機說這份是哪個 Agent 的(`agent`:`claude_code`／`codex`／`antigravity`)。
+/// 呼叫端要確認它是這個聊天的 Agent,不符就不用。
+public struct AgentSkillList: Sendable, Equatable {
+    public var catalog: SlashCatalog
+    public var agent: String?
+
+    public init(catalog: SlashCatalog, agent: String?) {
+        self.catalog = catalog
+        self.agent = agent
+    }
 }
 
 extension SlashDiscovering {
-    public func agentSkills(paneID: String) async -> SlashCatalog? { nil }
+    public func agentSkills(paneID: String) async -> AgentSkillList? { nil }
 
     /// 不帶 pane id 的讀取(只有使用者層與 plugin)。
     public func catalog(cwd: String?, transcriptPath: String?) async -> SlashCatalog {
