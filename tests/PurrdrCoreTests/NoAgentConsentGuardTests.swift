@@ -34,7 +34,7 @@ struct NoAgentConsentGuardTests {
         Rule(pattern: #"\b(ClaudeHookOffer|claudeHookOffer)\b"#, reason: "聊天的 hook 入口併入同一張狀態卡"),
         Rule(pattern: #"\b(AgentIntegrationProviding|HostServiceAgentIntegration|AgentIntegrationInstallOutcome)\b"#, reason: "舊的整合安裝介面已刪,聊天只送 agent_activation.enable"),
         Rule(pattern: #"demoAgentIntegration"#, reason: "「Agent 還沒啟用」的 Demo 情境已刪,規則由 model 測試守"),
-        Rule(pattern: #"shouldAskProactively"#, reason: "Agent 設定不再主動詢問"),
+        Rule(pattern: #"\bshouldAskProactively\b"#, reason: "Agent 設定不再主動詢問"),
         Rule(pattern: #"\b(AntigravityHooksSettingsModel|AntigravityHooksSection|CodexPaneTitleSettingsModel|CodexPaneTitleSection|CodexLauncherSection)\b"#, reason: "子開關已刪,隨 Agent 開關一起啟用"),
     ]
 

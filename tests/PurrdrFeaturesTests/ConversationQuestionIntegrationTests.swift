@@ -51,7 +51,7 @@ struct ConversationQuestionIntegrationTests {
         #expect(setup.model.integrationOfferStatus == .installed(restartRequired: true))
     }
 
-    @Test("提問畫面、讀不到整合狀態:狀態是 unknown 且有失敗原因,重試成功後變成需要安裝")
+    @Test("提問畫面、讀不到整合狀態:狀態是 unknown 且有失敗原因,重試讀到後自動啟用,不再問使用者")
     func unknownKeepsReasonAndRetries() async throws {
         let (setup, integration, provider) = try Self.setup(
             status: [.notEnabled(.claude)], failStatus: true)
@@ -64,7 +64,8 @@ struct ConversationQuestionIntegrationTests {
         provider.recoverStatus()
         await setup.model.retryIntegrationStatus()
         #expect(integration.readFailure == nil)
-        #expect(setup.model.integrationOfferStatus == .needsInstall)
+        #expect(setup.model.integrationOfferStatus != .needsInstall)
+        #expect(setup.model.integrationOfferStatus != .unknown)
     }
 
     @Test("整合已是最新:提問卡不顯示安裝入口")

@@ -109,7 +109,7 @@ struct InlineButtonGuardTests {
 
     /// 同一個檔案超過一顆主要按鈕時,它們必須是互斥的狀態(switch／if 的不同分支);檔名 → 上限與原因。
     static let primaryButtonAllowance: [String: (limit: Int, reason: String)] = [
-        "AgentIntegrationViews.swift": (3, "失敗重試、讀不到狀態的重試與設定是 switch 的不同分支"),
+        "AgentIntegrationViews.swift": (2, "失敗重試、讀不到狀態的重試與設定是 switch 的不同分支"),
         "AgentListView.swift": (3, "沒有主機、離線、載入失敗是 switch 的不同分支"),
         "ChangesView.swift": (2, "載入失敗的重試與送出審查意見是不同狀態"),
         "FolderBrowserView.swift": (2, "資料夾載入失敗的重試與不在允許範圍的「顯示允許的資料夾」是 switch 的不同分支"),

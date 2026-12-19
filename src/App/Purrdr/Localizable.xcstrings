@@ -1226,17 +1226,6 @@
       },
       "comment" : "「新裝置要加入」推播內文(後台 APNs payload 的 loc-key)"
     },
-    "A new file" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新檔案"
-          }
-        }
-      }
-    },
     "A newer relay is available. Paste this account’s Cloudflare token to update it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1881,17 +1870,6 @@
         }
       }
     },
-    "Agree and Set Up" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同意並設定"
-          }
-        }
-      }
-    },
     "Agree and Turn On" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1943,17 +1921,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允許一次"
-          }
-        }
-      }
-    },
-    "Allow Purrdr to set up %@ on the host so its chats show up here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請允許 Purrdr 在主機上設定 %@，這樣它的聊天才會顯示在這裡。"
           }
         }
       }
@@ -3811,17 +3778,6 @@
         }
       }
     },
-    "Claude Code isn’t set up on this host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機沒有設定 Claude Code。"
-          }
-        }
-      }
-    },
     "Claude Code isn’t set up on this host. Set it up there first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3884,28 +3840,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 更新時 Claude Code 的設定被改動了。沒有做任何修改，請再試一次。"
-          }
-        }
-      }
-    },
-    "Claude Code’s settings don’t allow this. Check them on the host, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code 的設定不允許這樣做。請到主機上檢查設定，再試一次。"
-          }
-        }
-      }
-    },
-    "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法修改 Claude Code 的設定檔。請到主機上檢查後再試一次。"
           }
         }
       }
@@ -5068,17 +5002,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法檢查這台主機的通知設定。請確認 herdr 正在那台主機上執行。%@"
-          }
-        }
-      }
-    },
-    "Couldn’t check whether phone replies are on for Claude." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法確認 Claude 的手機回答有沒有開啟。"
           }
         }
       }
@@ -11948,17 +11871,6 @@
         }
       }
     },
-    "One line is added. Everything else stays." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只會加一行，其他內容都不動。"
-          }
-        }
-      }
-    },
     "One more step" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13533,17 +13445,6 @@
         }
       }
     },
-    "Purrdr can’t show this chat yet. Allow Purrdr to set up %@ on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 還無法顯示這個聊天。請允許 Purrdr 在主機上設定 %@。"
-          }
-        }
-      }
-    },
     "Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13841,17 +13742,6 @@
         }
       }
     },
-    "Purrdr only adds its own items. Your other settings stay the same." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 只會加入自己的項目，你的其他設定不會變動。"
-          }
-        }
-      }
-    },
     "Purrdr stopped because this host no longer looks like the one you trusted before. This happens if it was reinstalled or reset, and also if someone is intercepting the connection. If you didn’t reinstall or reset it, don’t connect.\n\nIf you did, delete this host and add it again.\n\nKey now:\n%@\n\nKey you trusted:\n%@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13903,17 +13793,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會以 %@ 身分在這台主機安裝一個小型通知幫手。關閉通知只會移除這支裝置；最後一支裝置關閉時才會移除幫手。"
-          }
-        }
-      }
-    },
-    "Purrdr will set up %@ on this host so its chats show up here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會在這台主機上設定 %@，讓它的聊天顯示在這裡。"
           }
         }
       }
@@ -15779,28 +15658,6 @@
         }
       }
     },
-    "Set Up" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定"
-          }
-        }
-      }
-    },
-    "Set Up %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定 %@"
-          }
-        }
-      }
-    },
     "Set Up Relay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15834,17 +15691,6 @@
         }
       }
     },
-    "Set up %@ now?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要現在設定 %@ 嗎？"
-          }
-        }
-      }
-    },
     "Set up a relay service in Settings first, then add Relay Mode again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15852,17 +15698,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先到設定建立中繼服務，再新增中繼模式。"
-          }
-        }
-      }
-    },
-    "Set up your agents now?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要現在設定你的 Agent 嗎？"
           }
         }
       }
@@ -19334,17 +19169,6 @@
         }
       }
     },
-    "Then their chats show up in Purrdr. You can also do this later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "之後它們的聊天就會顯示在 Purrdr。你也可以晚點再設定。"
-          }
-        }
-      }
-    },
     "There are no folders inside this one." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21128,17 +20952,6 @@
         }
       }
     },
-    "This lets Claude Code on this host send its questions and approvals to your phone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這會讓這台主機上的 Claude Code 把提問和核准傳到你的手機。"
-          }
-        }
-      }
-    },
     "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21711,28 +21524,6 @@
         }
       }
     },
-    "To answer Claude’s questions and approvals from your phone, turn on phone replies." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想用手機回答 Claude 的提問與核准，請開啟手機回答。"
-          }
-        }
-      }
-    },
-    "To answer questions here, allow Purrdr to set up %@ on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想在這裡回答提問，請讓 Purrdr 在主機上開啟 %@ 的設定。"
-          }
-        }
-      }
-    },
     "To check it yourself, run this on that host and compare:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22213,28 +22004,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在「%@」開啟通知？"
-          }
-        }
-      }
-    },
-    "Turn On Phone Replies" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟手機回答"
-          }
-        }
-      }
-    },
-    "Turn On Phone Replies for Claude Code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 Claude Code 的手機回覆"
           }
         }
       }
@@ -23577,17 +23346,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要準備的東西"
-          }
-        }
-      }
-    },
-    "What changes on the host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機上會有的變更"
           }
         }
       }

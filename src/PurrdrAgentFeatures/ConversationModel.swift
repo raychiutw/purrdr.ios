@@ -1393,6 +1393,11 @@ public final class ConversationModel {
     /// 讀不到狀態時卡片上的「再試一次」。
     public func retryIntegrationStatus() async {
         await agentIntegration?.refresh()
+        // 讀到了就接著自動啟用(與卡片第一次出現時相同,沒有同意畫面)。
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        let id = AgentID(herdrName: kind)
+        guard id != .codex else { return }
+        await integration.enableIfNeeded(id)
     }
 
     /// 卡片上的「再試一次」:再送一次啟用(主機只補沒裝好的項目),沒有同意畫面。

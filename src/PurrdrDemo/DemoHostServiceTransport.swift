@@ -479,7 +479,7 @@ actor DemoHostServiceSession: WebSocketSession {
         return ["claude", "codex", "agy"].map { agent in
             let enabled = state.activatedAgents.contains(agent)
             var items: [HostServiceProtocol.AgentActivationItem] = [
-                .init(item: state: enabled ? .installed : .notInstalled)
+                .init(item: "agent_integration", state: enabled ? .installed : .notInstalled)
             ]
             if AgentID(herdrName: agent) == .claude { items.append(.init(item: "claude_hook", state: enabled ? .installed : .notInstalled)) }
             return HostServiceProtocol.AgentActivation(
