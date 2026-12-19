@@ -153,8 +153,12 @@ _避免_:Bot、Assistant、Session
 herdr 給每種 Agent 的正式名稱，例如 `claude`、`codex`、`agy`、`opencode`;herdr 接受的別名(例如 `antigravity`、`open-code`)一律視為同一個種類。herdr 回報了但 Purrdr 認不得的字串是「其他種類」,照原文顯示。
 _避免_:Agent 類型、Agent type、integration、執行檔名稱
 
+**啟用 Agent**(Enable an Agent):
+在某台主機上打開某種 Agent 的開關。這一個動作就把該 Agent 在主機上需要的設定全部裝好(讓聊天讀得到的設定、手機核准、用量讀取等),不另外詢問;關掉就全部撤掉。主機記得哪些裝置啟用了這種 Agent:第一支裝置啟用時才裝,最後一支停用時才撤,其他裝置還啟用著就保留。只算已配對、未撤銷的裝置,不看當下有沒有連線。唯讀裝置與舊版主機服務只改這支裝置自己的選擇,不動主機。
+_避免_:安裝整合、設定 Agent、integration、同意寫入
+
 **Codex 標題設定**:
-主機上 Codex 的一項設定。開啟後,從 Purrdr 新開的 Codex 聊天也能顯示即時狀態、用手機核准。開啟前要先同意(會改 Codex 的設定檔與 Purrdr 的一份小紀錄),隨時可以還原;已經開著的 Codex 要重開才會生效。畫面在主機設定 › Agent › Codex。
+主機上 Codex 的一項設定,讓主機分得清每個 Codex Pane 各是哪一段對話(共用 daemon 時才分得清),聊天、即時狀態與手機核准才不會跑到錯的 Pane。啟用 Codex 時一併開啟、不另外詢問,也不是獨立的開關;已經開著的 Codex 要重開才會生效。
 _避免_:Codex 標題、thread ID 設定、pane title
 
 **Agent 設定檔**(Agent profile):
