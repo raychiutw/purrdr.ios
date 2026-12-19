@@ -164,8 +164,30 @@ final class MarkdownSegmentTextView: UITextView {
     }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if leavesLongPressToMessageMenu, gestureRecognizer is UILongPressGestureRecognizer { return false }
+        if gestureRecognizer is UILongPressGestureRecognizer, blocksLongPress(at: gestureRecognizer.location(in: self)) { return false }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+
+    /// 長按落在一般文字上才擋(交給訊息選單);落在連結或主機路徑上照舊(連結預覽與選單)。
+    func blocksLongPress(at point: CGPoint) -> Bool {
+        guard leavesLongPressToMessageMenu else { return false }
+        return !isLink(at: point)
+    }
+
+    private func isLink(at point: CGPoint) -> Bool {
+        guard attributedText.length > 0 else { return false }
+        let adjusted = CGPoint(x: point.x - textContainerInset.left, y: point.y - textContainerInset.top)
+        guard let position = closestPosition(to: adjusted) else { return false }
+        let offset = self.offset(from: beginningOfDocument, to: position)
+        // 游標位置落在字與字之間:前後兩個字元任一個是連結,而且點在那個字的範圍內才算。
+        for index in [offset - 1, offset] where index >= 0 && index < attributedText.length {
+            guard attributedText.attribute(.link, at: index, effectiveRange: nil) != nil else { continue }
+            guard let start = self.position(from: beginningOfDocument, offset: index),
+                  let end = self.position(from: beginningOfDocument, offset: index + 1),
+                  let range = textRange(from: start, to: end) else { continue }
+            if selectionRects(for: range).contains(where: { $0.rect.insetBy(dx: -2, dy: -2).contains(point) }) { return true }
+        }
+        return false
     }
 
     /// 唯讀的 UITextView 在有選取時不給「全選」;跨好幾段選取要它(#768、#830),還沒全選就提供。

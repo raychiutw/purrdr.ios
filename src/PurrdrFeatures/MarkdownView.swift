@@ -95,7 +95,9 @@ struct MessageMenu: ViewModifier {
                 ForEach(items, id: \.self) { item in
                     switch item {
                     case .shareMessage: ShareLink(item: plainText)
-                    default: Button("Copy Message", systemImage: "document.on.document") { Clipboard.copy(plainText) }
+                    case .copyMessage: Button("Copy Message", systemImage: "document.on.document") { Clipboard.copy(plainText) }
+                    case .details, .revealInFiles, .copyPath, .copyContent, .share, .copyOutput, .copyCommand, .cancelSending:
+                        EmptyView()  // 這些不是訊息的項目(`ChatListMenuPlan.messageItems` 不會給)
                     }
                 }
             }
