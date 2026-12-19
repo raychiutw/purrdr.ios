@@ -25,8 +25,6 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// 新裝置核准(#1117):「示範 iPad」與「示範 iPhone」兩支同時在等(多筆待核准請求)。
         case deviceApprovalMany
         case deviceApprovalLater
-        /// Codex 標題設定(#1014):主機服務沒宣告這項功能(Agent 設定頁的 Codex 一列只有更新提示)。
-        case codexTitleHostTooOld
         /// Codex 手機核准與提問(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;
         /// 拒絕並附理由時主機回報理由沒送到 Codex。
         case codexRequests
@@ -35,7 +33,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
-            .deviceApproval, .deviceApprovalMany, .deviceApprovalLater, .codexTitleHostTooOld, .codexRequests,
+            .deviceApproval, .deviceApprovalMany, .deviceApprovalLater, .codexRequests,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -58,7 +56,6 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .deviceApproval: .demoDeviceApproval
             case .deviceApprovalMany: .demoDeviceApprovalMany
             case .deviceApprovalLater: .demoDeviceApprovalLater
-            case .codexTitleHostTooOld: .demoCodexTitleHostTooOld
             case .codexRequests: .demoCodexRequests
             }
         }

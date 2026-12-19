@@ -120,3 +120,9 @@ Codex 的共用 app-server daemon 讓主機服務能收到 Codex 的核准與提
 - **關閉仍是 confirmationDialog**(點按鈕觸發的破壞性確認,DESIGN「確認元件」)。
 - 同意按鈕同步呼叫 `accept…()`(#1002)。Codex 啟動器新增 `acceptInstall()`(同步離開確認狀態再開 Task)。
 - 檔案路徑照主機端實測;**Antigravity 的 `~/.gemini/config/hooks.json` 與 Codex 啟動器、Codex 標題設定的備註檔未經主機端逐項核對**,待 purrdr.host 回報實際路徑後校正。
+
+## 補遺(2026-12-19,#1486、spec #1483):啟用 Agent 取代逐項開關
+
+- 設定頁的 Claude Code hook 開關、Antigravity 手機核准開關、Codex 標題設定與它們的同意畫面、關閉確認已刪;「啟用 Agent」就是同意(見 ADR-0002 同日補遺),主機依 `agent_activation.*` 登記裝好或還原。上面每次都問、不記住的規則,在設定頁不再適用;聊天裡的 hook 入口待 #1487 改完前仍照舊。
+- 手機核准與提問的行為(請求識別碼、逾時、拒絕並說明)不變。
+

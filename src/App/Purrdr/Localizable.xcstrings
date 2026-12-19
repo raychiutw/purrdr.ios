@@ -706,6 +706,23 @@
         }
       }
     },
+    "%lld other devices also use this" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "另外 %lld 支裝置也在使用"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld panes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1271,17 +1288,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有一台已移除的主機沒能收到「忘記這支裝置」的通知。你可以自己到那台主機上移除這支裝置。"
-          }
-        }
-      }
-    },
-    "A small Purrdr note, so this can be undone later" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一則 Purrdr 的小備註，之後才能還原"
           }
         }
       }
@@ -2353,17 +2359,6 @@
         }
       }
     },
-    "Antigravity goes back to asking on the host. Your own Antigravity settings aren’t changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antigravity 會回到在主機上詢問。你自己的 Antigravity 設定不會變。"
-          }
-        }
-      }
-    },
     "Antigravity hasn’t reported plan usage yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2371,17 +2366,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antigravity 還沒回報方案用量"
-          }
-        }
-      }
-    },
-    "Antigravity isn’t set up on this host. Open it there once, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機還沒有設定 Antigravity。請先在主機上開啟一次，再試一次。"
           }
         }
       }
@@ -2408,6 +2392,28 @@
         }
       }
     },
+    "Antigravity’s approval settings on the host can’t be changed. Make that file editable, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上 Antigravity 的核准設定檔不能修改。請讓它可以編輯，再重新打開"
+          }
+        }
+      }
+    },
+    "Antigravity’s approval settings on the host can’t be read. Fix or delete that file, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到主機上 Antigravity 的核准設定。請修好或刪掉那個檔案，再重新打開"
+          }
+        }
+      }
+    },
     "Antigravity’s settings changed while Purrdr was updating them. Nothing was changed; try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2415,28 +2421,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 更新時 Antigravity 的設定被改動了。沒有做任何修改，請再試一次。"
-          }
-        }
-      }
-    },
-    "Antigravity’s settings don’t allow this. Check them on the host, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antigravity 的設定不允許這麼做。請在主機上檢查，再試一次。"
-          }
-        }
-      }
-    },
-    "Antigravity’s settings file couldn’t be changed. Check it on the host, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法修改 Antigravity 的設定檔。請在主機上檢查，再試一次。"
           }
         }
       }
@@ -2463,24 +2447,24 @@
         }
       }
     },
-    "Antigravity’s settings on this host don’t allow turning this on." : {
+    "Antigravity’s usage settings on the host can’t be changed. Make that file editable, then switch this on again" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機上 Antigravity 的設定不允許開啟。"
+            "value" : "主機上 Antigravity 的用量設定檔不能修改。請讓它可以編輯，再重新打開"
           }
         }
       }
     },
-    "Antigravity’s status line setting" : {
+    "Antigravity’s usage settings on the host can’t be read. Fix or delete that file, then switch this on again" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Antigravity 的狀態列設定"
+            "value" : "讀不到主機上 Antigravity 的用量設定。請修好或刪掉那個檔案，再重新打開"
           }
         }
       }
@@ -2947,6 +2931,17 @@
         }
       }
     },
+    "Blocked by a setting on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被主機上的設定擋住了"
+          }
+        }
+      }
+    },
     "Both members have an active subscription, and a member can only have one. Cancel one of them first, then try again. Nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3350,17 +3345,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連上主機，訊息沒有送出。"
-          }
-        }
-      }
-    },
-    "Can’t turn on. Check Codex’s settings file on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法開啟。請到主機上檢查 Codex 的設定檔。"
           }
         }
       }
@@ -3816,17 +3800,6 @@
         }
       }
     },
-    "Claude Code Hook" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code hook"
-          }
-        }
-      }
-    },
     "Claude Code couldn’t get plan usage: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3878,6 +3851,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上的 Claude Code 沒有用 Claude 方案登入，所以沒有方案用量可以顯示。"
+          }
+        }
+      }
+    },
+    "Claude Code on the host is set to block this. Change that setting, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Claude Code 設定擋住了這個功能。請先改掉那項設定，再重新打開"
           }
         }
       }
@@ -3937,6 +3921,17 @@
         }
       }
     },
+    "Claude Code’s settings on the host can’t be read. Fix or delete that file, then switch this on again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到主機上 Claude Code 的設定。請修好或刪掉那個檔案，再重新打開"
+          }
+        }
+      }
+    },
     "Claude Code’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3955,17 +3950,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Claude Code 的設定檔太大,Purrdr 不會修改。"
-          }
-        }
-      }
-    },
-    "Claude Code’s settings on this host don’t allow turning this on." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機上 Claude Code 的設定不允許開啟。"
           }
         }
       }
@@ -4010,6 +3994,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉"
+          }
+        }
+      }
+    },
+    "Close %@ on the host and open it again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上關掉 %@，再重新開啟"
           }
         }
       }
@@ -4212,28 +4207,6 @@
         }
       }
     },
-    "Codex Title Setting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codex 標題設定"
-          }
-        }
-      }
-    },
-    "Codex chats will show up correctly in Purrdr, with phone approval." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codex 的聊天會在 Purrdr 正確顯示，也能在手機上核准。"
-          }
-        }
-      }
-    },
     "Codex couldn’t get plan usage: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4256,28 +4229,6 @@
         }
       }
     },
-    "Codex isn’t set up on this host. Open Codex there once, then come back to this page." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex，再回到這一頁。"
-          }
-        }
-      }
-    },
-    "Codex isn’t set up on this host. Open Codex there once, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex，再試一次。"
-          }
-        }
-      }
-    },
     "Codex isn’t signed in on this host. Sign in there with the command below." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4285,17 +4236,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上的 Codex 還沒登入。請在那台主機執行下面的指令登入。"
-          }
-        }
-      }
-    },
-    "Codex not found" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找不到 Codex"
           }
         }
       }
@@ -4322,35 +4262,24 @@
         }
       }
     },
-    "Codex’s settings didn’t change. Check them on the host, then try again." : {
+    "Codex’s settings on the host can’t be changed. Make that file editable, then switch this on again" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex 的設定沒有改到。請到主機上檢查，再試一次。"
+            "value" : "主機上 Codex 的設定檔不能修改。請讓它可以編輯，再重新打開"
           }
         }
       }
     },
-    "Codex’s settings file" : {
+    "Codex’s settings on the host can’t be read. Fix or delete that file, then switch this on again" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex 的設定檔"
-          }
-        }
-      }
-    },
-    "Codex’s settings file on this host can’t be changed safely, so this can’t be turned on. Check the file there." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機上 Codex 的設定檔無法安全修改，所以不能開啟。請到主機上檢查設定檔。"
+            "value" : "讀不到主機上 Codex 的設定。請修好或刪掉那個檔案，再重新打開"
           }
         }
       }
@@ -5473,6 +5402,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連上 Purrdr 後台。請檢查網路連線後再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn’t reach the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上主機"
           }
         }
       }
@@ -9058,17 +8998,6 @@
         }
       }
     },
-    "It was already removed, so nothing was changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這一項已經被移除了，所以沒有改動任何東西。"
-          }
-        }
-      }
-    },
     "It will only be able to look, not change anything." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10395,17 +10324,6 @@
         }
       }
     },
-    "Needs Setup" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要設定"
-          }
-        }
-      }
-    },
     "Needs You" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11352,17 +11270,6 @@
         }
       }
     },
-    "Nothing was changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有改動任何東西。"
-          }
-        }
-      }
-    },
     "Nothing was interrupted. Answer its question instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12023,17 +11930,6 @@
         }
       }
     },
-    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟後，Antigravity 要執行的每個指令都會先問你的手機，連它原本會自己執行的也一樣。"
-          }
-        }
-      }
-    },
     "One line is added. Everything else stays." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12129,17 +12025,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
-          }
-        }
-      }
-    },
-    "Open Antigravity on this host once, then come back to this page." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先在主機上開啟一次 Antigravity，再回到這一頁。"
           }
         }
       }
@@ -13013,17 +12898,6 @@
         }
       }
     },
-    "Phone Approval" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "手機核准"
-          }
-        }
-      }
-    },
     "Photo %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13586,17 +13460,6 @@
         }
       }
     },
-    "Purrdr can’t safely change Codex’s settings file, so nothing was changed. Check the file on the host, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 無法安全修改 Codex 的設定檔，所以沒有改動任何東西。請到主機上檢查設定檔，再試一次。"
-          }
-        }
-      }
-    },
     "Purrdr can’t safely update the notes file on this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13648,17 +13511,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 還無法顯示這個聊天。這支裝置只能查看，請改用可以做變更的裝置來設定。"
-          }
-        }
-      }
-    },
-    "Purrdr can’t tell whether this is on. Update Purrdr, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 無法判斷這項是否已開啟。請更新 Purrdr，再試一次。"
           }
         }
       }
@@ -13736,28 +13588,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 看不懂 Codex 的回應。更新主機上的 Codex 或許有幫助。"
-          }
-        }
-      }
-    },
-    "Purrdr couldn’t write to Codex’s settings file on this host. Check that the file and its folder can be changed there, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 無法寫入這台主機上 Codex 的設定檔。請到主機上確認檔案與它所在的資料夾可以修改，再試一次。"
-          }
-        }
-      }
-    },
-    "Purrdr didn’t add this, so nothing was changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這一項不是 Purrdr 加的，所以沒有改動任何東西。"
           }
         }
       }
@@ -13857,17 +13687,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個版本的 Purrdr 太舊，無法和這台主機配對"
-          }
-        }
-      }
-    },
-    "Purrdr isn’t allowed to change Codex’s settings file on this host. Check the file’s permissions there, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 沒有權限修改這台主機上 Codex 的設定檔。請到主機上檢查檔案權限，再試一次。"
           }
         }
       }
@@ -14004,17 +13823,6 @@
         }
       }
     },
-    "Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 不再收到 Claude Code 的即時回覆與核准請求。你自己的 Claude Code 設定不會被更動。"
-          }
-        }
-      }
-    },
     "Purrdr supports macOS, Linux, and Windows hosts." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14055,17 +13863,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會以 %@ 身分在這台主機安裝一個小型通知幫手。關閉通知只會移除這支裝置；最後一支裝置關閉時才會移除幫手。"
-          }
-        }
-      }
-    },
-    "Purrdr will let Antigravity on this host save its plan usage, so you can see it here. Turning this off puts it back." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會讓這台主機上的 Antigravity 記下方案用量，你就能在這裡看到。關閉後會還原。"
           }
         }
       }
@@ -15172,17 +14969,6 @@
         }
       }
     },
-    "Restore" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還原"
-          }
-        }
-      }
-    },
     "Restore Purchases" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15190,17 +14976,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢復購買項目"
-          }
-        }
-      }
-    },
-    "Restored. Settings you added yourself were left alone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已還原。你自己加的設定沒有動。"
           }
         }
       }
@@ -16125,6 +15900,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定完成"
+          }
+        }
+      }
+    },
+    "Setup didn’t finish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定沒有完成"
           }
         }
       }
@@ -17060,17 +16846,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "發生問題了"
-          }
-        }
-      }
-    },
-    "Something went wrong while changing Codex’s settings. Try again in a moment." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修改 Codex 設定時出了問題。請稍後再試一次。"
           }
         }
       }
@@ -20124,6 +19899,17 @@
         }
       }
     },
+    "This device can’t change the host. These switches only affect this phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置不能改主機。這些開關只會改這支手機。"
+          }
+        }
+      }
+    },
     "This device can’t create a key. Import a key or use a password." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20190,28 +19976,6 @@
         }
       }
     },
-    "This device is paired read-only, so it can’t change phone approval." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置以唯讀配對，無法更改手機核准。"
-          }
-        }
-      }
-    },
-    "This device is paired read-only, so it can’t change the Claude Code hook." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置以唯讀方式配對，所以不能更改 Claude Code hook。"
-          }
-        }
-      }
-    },
     "This device is paired read-only, so it can’t change the mode." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20241,17 +20005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置是唯讀配對,不能更換更新頻道。"
-          }
-        }
-      }
-    },
-    "This device is paired read-only, so it can’t change this setting." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置是唯讀配對，所以不能修改這項設定。"
           }
         }
       }
@@ -22292,17 +22045,6 @@
         }
       }
     },
-    "Turn Off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉"
-          }
-        }
-      }
-    },
     "Turn Off Antigravity Plan Usage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22332,17 +22074,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉手電筒"
-          }
-        }
-      }
-    },
-    "Turn Off Hook" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉 hook"
           }
         }
       }
@@ -22380,28 +22111,6 @@
         }
       }
     },
-    "Turn Off Phone Approval?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要關閉手機核准嗎？"
-          }
-        }
-      }
-    },
-    "Turn Off the Claude Code Hook?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要關閉 Claude Code hook 嗎？"
-          }
-        }
-      }
-    },
     "Turn On" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22413,17 +22122,6 @@
         }
       }
     },
-    "Turn On Antigravity Usage Reading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 Antigravity 用量讀取"
-          }
-        }
-      }
-    },
     "Turn On Automatic Failover" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22431,17 +22129,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動備援"
-          }
-        }
-      }
-    },
-    "Turn On Codex Title Setting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 Codex 標題設定"
           }
         }
       }
@@ -22490,17 +22177,6 @@
         }
       }
     },
-    "Turn On Phone Approval" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟手機核准"
-          }
-        }
-      }
-    },
     "Turn On Phone Replies" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22530,17 +22206,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟用量讀取"
-          }
-        }
-      }
-    },
-    "Turn On…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟…"
           }
         }
       }
@@ -22629,17 +22294,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟後，就能在這支裝置上查看並管理這台主機的檔案。"
-          }
-        }
-      }
-    },
-    "Turned on. Codex chats that are already open need to be reopened." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已開啟。已經開著的 Codex 聊天要重新開才會生效。"
           }
         }
       }
@@ -23238,6 +22892,17 @@
         }
       }
     },
+    "Update the host service to set this up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先更新主機服務，才能設定"
+          }
+        }
+      }
+    },
     "Update the host service to turn on notifications. Run this on the host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23245,28 +22910,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新主機服務才能開啟通知。在主機上執行："
-          }
-        }
-      }
-    },
-    "Update the host service to use phone approval for Antigravity." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請更新主機服務，才能使用 Antigravity 的手機核准。"
-          }
-        }
-      }
-    },
-    "Update the host service to use the Codex title setting. Run this on the host:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新主機服務才能使用 Codex 標題設定。請在主機上執行："
           }
         }
       }
@@ -23410,17 +23053,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量顯示"
-          }
-        }
-      }
-    },
-    "Usage Reading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量讀取"
           }
         }
       }
@@ -24041,17 +23673,6 @@
         }
       }
     },
-    "While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等你回答時，主機上看不到提問。若 Antigravity 自己的安全檢查仍要確認某個指令，你允許後它會在主機上再問一次。"
-          }
-        }
-      }
-    },
     "While you were away · %@ · worked %lld min" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24356,17 +23977,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你現在有不只一種連線方式。如果 Purrdr 連不上這台主機，要幫你試下一種嗎？"
-          }
-        }
-      }
-    },
-    "You set this up yourself, so Purrdr left it as it is." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這一項是你自己設的，所以 Purrdr 沒有動它。"
           }
         }
       }

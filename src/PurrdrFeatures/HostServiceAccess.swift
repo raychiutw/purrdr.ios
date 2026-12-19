@@ -655,7 +655,6 @@ final class UITestingHostServiceState: Sendable {
     /// Claude Code hook 是否已裝(#784):預設已裝。
     let hookActive = Mutex<Bool>(true)
     /// Antigravity 手機核准是否已開(#970):預設未開。
-    let antigravityHookActive = Mutex<Bool>(false)
 
     init(installedVersion: String) {
         state = Mutex((installedVersion, true))
@@ -730,45 +729,6 @@ extension UITestingHostServiceConnection: ClaudeHooksManaging {
         try await requireWritable()
         hostService.hookActive.withLock { $0 = false }
         return ClaudeHooksState(isActive: false, claudeFound: true)
-    }
-}
-
-/// UI 測試的 Codex 標題設定(#1014):交給 Demo 主機的主機服務(記憶體,各情境演出不同狀態);唯讀權杖的寫入被拒。
-extension UITestingHostServiceConnection: CodexPaneTitleManaging {
-    func codexPaneTitleSetting() async throws -> CodexPaneTitleSetting {
-        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
-        return try await base.codexPaneTitleSetting()
-    }
-
-    func installCodexPaneTitle() async throws -> CodexPaneTitleInstallOutcome {
-        try await requireWritable()
-        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
-        return try await base.installCodexPaneTitle()
-    }
-
-    func restoreCodexPaneTitle() async throws -> CodexPaneTitleRestoreOutcome {
-        try await requireWritable()
-        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
-        return try await base.restoreCodexPaneTitle()
-    }
-}
-
-/// UI 測試的 Antigravity 手機核准管理(#970):記憶體裡的狀態;唯讀權杖的寫入被拒。
-extension UITestingHostServiceConnection: AntigravityHooksManaging {
-    func antigravityHooksState() async throws -> AntigravityHooksState {
-        AntigravityHooksState(isActive: hostService.antigravityHookActive.withLock { $0 }, antigravityFound: true)
-    }
-
-    func installAntigravityHooks() async throws -> AntigravityHooksState {
-        try await requireWritable()
-        hostService.antigravityHookActive.withLock { $0 = true }
-        return AntigravityHooksState(isActive: true, antigravityFound: true)
-    }
-
-    func removeAntigravityHooks() async throws -> AntigravityHooksState {
-        try await requireWritable()
-        hostService.antigravityHookActive.withLock { $0 = false }
-        return AntigravityHooksState(isActive: false, antigravityFound: true)
     }
 }
 
