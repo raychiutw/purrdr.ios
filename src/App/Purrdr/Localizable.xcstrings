@@ -6281,6 +6281,17 @@
         }
       }
     },
+    "Delete Connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除連線"
+          }
+        }
+      }
+    },
     "Delete Everything Inside?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6354,6 +6365,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從 Cloudflare 刪除中繼"
+          }
+        }
+      }
+    },
+    "Delete this connection?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要刪除這組連線嗎？"
           }
         }
       }

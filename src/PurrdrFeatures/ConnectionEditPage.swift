@@ -16,10 +16,15 @@ struct ConnectionEditPage: View {
 
     private var host: HostConfiguration? { hosts.hosts.first { $0.id == hostID } }
 
+    private var deleteSection: some View {
+        ConnectionDeleteSection(hosts: hosts, hostID: hostID, connectionID: connectionID, onRemoved: onFinished)
+    }
+
     var body: some View {
         if let host, let entry = host.connections.first(where: { $0.id == connectionID }) {
             if entry.connection.method == .relay {
-                RelayConnectionEditPage(hosts: hosts, host: host, connection: entry, onUpdated: onSaved)
+                RelayConnectionEditPage(
+                    hosts: hosts, host: host, connection: entry, onUpdated: onSaved, onRemoved: onFinished)
             } else {
                 HostEditorView(
                     model: hosts.screens.makeEditor(editing: host, connectionTarget: .edit(connectionID)), showsIdentity: false
@@ -29,6 +34,8 @@ struct ConnectionEditPage: View {
                     onFinished()
                 } onIconSaved: {
                     onFinished()
+                } bottomSection: {
+                    deleteSection
                 }
             }
         } else {
@@ -44,6 +51,7 @@ struct RelayConnectionEditPage: View {
     let host: HostConfiguration
     let connection: HostConnectionEntry
     let onUpdated: (HostConfiguration) -> Void
+    let onRemoved: () -> Void
 
     @State private var presented: ConnectionAddition?
 
@@ -102,6 +110,7 @@ struct RelayConnectionEditPage: View {
                 }
                 .listRowBackground(AppSurface.groupedRow)
             }
+            ConnectionDeleteSection(hosts: hosts, hostID: host.id, connectionID: connection.id, onRemoved: onRemoved)
         }
         .appGroupedList()
         .navigationTitle("Relay Mode")
@@ -126,5 +135,53 @@ struct RelayConnectionEditPage: View {
 
     private func begin(_ mode: ConnectionAdditionMode) {
         presented = hosts.connectionAdditions.begin(.relay, on: host, mode: mode)
+    }
+}
+
+/// 連線編輯頁最下方的「刪除連線」(#1493):只剩一組時不顯示;確認後經 `HostsModel.removeConnection`
+/// (權杖退役走 `ConnectionCredentials.retire(.connectionRemoved)`),完成退回連線方式頁。
+struct ConnectionDeleteSection: View {
+    let hosts: HostsModel
+    let hostID: UUID
+    let connectionID: ConnectionID
+    let onRemoved: () -> Void
+
+    @State private var confirming = false
+    @State private var failure: DisplayedError?
+
+    var body: some View {
+        if hosts.canRemoveConnection(connectionID, of: hostID) {
+            Section {
+                Button("Delete Connection", role: .destructive) {
+                    failure = nil
+                    confirming = true
+                }
+                    .destructiveListAction()
+                    .accessibilityIdentifier("connections.edit.delete")
+                    .confirmationDialog(
+                        "Delete this connection?", isPresented: $confirming, titleVisibility: .visible
+                    ) {
+                        Button("Delete Connection", systemImage: "trash", role: .destructive) { delete() }
+                            .accessibilityIdentifier("connections.edit.delete.confirm")
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("You can add it again later.")
+                    }
+                if let failure {
+                    ErrorLabel(failure.text, area: "ConnectionEditPage", error: failure.descriptor)
+                }
+            }
+            .listRowBackground(AppSurface.groupedRow)
+        }
+    }
+
+    /// 確認對話框的按鈕同步呼叫(#1002),不包 Task。
+    private func delete() {
+        failure = nil
+        do {
+            if try hosts.removeConnection(connectionID, of: hostID) { onRemoved() }
+        } catch {
+            failure = DisplayedError(error: error)
+        }
     }
 }

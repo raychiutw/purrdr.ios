@@ -36,6 +36,26 @@ final class ConnectionAdditionUITests: XCTestCase {
         XCTAssertFalse(adding.waitUntilExists(timeout: 2), "取消後「新增中」還在")
     }
 
+    /// 連線編輯頁最下方的「刪除連線」(#1493):確認後刪掉這一組並退回連線方式頁。
+    @MainActor
+    func testDeleteConnectionFromEditPage() {
+        let app = XCUIApplication.launchUITesting(flags: [.demoFailover])
+        app.openHostDetail("Failover Box")
+        app.overviewRow("hosts.connection").tap()
+        XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "沒有開出連線方式頁")
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
+        XCTAssertEqual(rows.count, 2, "種子主機應該有兩組連線方式")
+        rows.element(boundBy: 1).tap()
+        XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有推入連線設定頁")
+
+        let delete = app.buttons["connections.edit.delete"]
+        XCTAssertTrue(app.scrollIntoView(delete, search: .down, limit: 12, timeout: 5), "編輯頁最下方沒有「刪除連線」")
+        delete.tap()
+        app.buttons["connections.edit.delete.confirm"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 10), "刪除後沒有退回連線方式頁")
+        XCTAssertEqual(rows.count, 1, "刪除後連線方式頁應該只剩一組")
+    }
+
     @MainActor
     func testApprovalWaitsAsCardWhileAdditionContinuesAfterClosingTheSheet() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .uiTestingRelayMode, .demoDeviceApprovalLater])
