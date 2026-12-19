@@ -446,11 +446,13 @@ struct AddHostGuideView: View {
 
     private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
         HStack(alignment: .top, spacing: 12) {
+            // 淺色模式的主色很淺,白字對它只有約 2.5:1(#1416),無障礙稽核會擋;
+            // 步驟數字承載文字,所以用淡主色底加主要文字色,不用 prominentFill。
             Text(verbatim: "\(index + 1)")
                 .font(.footnote.bold())
-                .foregroundStyle(.onProminentFill)
+                .foregroundStyle(.primary)
                 .frame(width: 26, height: 26)
-                .background(.prominentFill, in: .circle)
+                .background(.softAccentFill(opacity: 0.2), in: .circle)
                 .accessibilityHidden(true)
             InstructionView(instruction: instruction)
         }
