@@ -32,10 +32,10 @@ struct AgentHostServicesTests {
 
     nonisolated static let rows: [Row] = {
         func caps(
-            _ usage: Bool, _ writes: Bool, _ status: Bool, _ slash: Bool, _ launcher: Bool, resume: AgentHostCapabilities.Resume = .none
+            _ usage: Bool, _ writes: Bool, _ status: Bool, _ slash: Bool, resume: AgentHostCapabilities.Resume = .none
         ) -> AgentHostCapabilities {
             AgentHostCapabilities(
-                planUsage: usage, planUsageWritesHost: writes, sessionStatus: status, slashDiscovery: slash, launcher: launcher, resume: resume)
+                planUsage: usage, planUsageWritesHost: writes, sessionStatus: status, slashDiscovery: slash, resume: resume)
         }
         // 恢復 session:Claude Code、Codex 由主機服務／續接參數列出並恢復;Antigravity 只有旗標,兩種連線都送得出去(HTTPS 走 agent.start 的 args,#795)。
         let listed = AgentHostCapabilities.Resume(listsSessions: true, resumesSession: true, continuesLast: false)
@@ -43,9 +43,9 @@ struct AgentHostServicesTests {
         var rows: [Row] = []
         for connection in AgentHostConnectionKind.allCases {
             let ssh = connection != .https
-            rows.append(Row(agent: .claude, connection: connection, expected: caps(true, ssh, true, true, false, resume: listed)))
-            rows.append(Row(agent: .codex, connection: connection, expected: caps(true, false, false, false, true, resume: listed)))
-            rows.append(Row(agent: .agy, connection: connection, expected: caps(true, true, ssh, false, false, resume: flagOnly)))
+            rows.append(Row(agent: .claude, connection: connection, expected: caps(true, ssh, true, true, resume: listed)))
+            rows.append(Row(agent: .codex, connection: connection, expected: caps(true, false, false, false, resume: listed)))
+            rows.append(Row(agent: .agy, connection: connection, expected: caps(true, true, ssh, false, resume: flagOnly)))
             for other in [AgentID.other("grok"), .gemini, .other("x")] {
                 rows.append(Row(agent: other, connection: connection, expected: .none))
             }

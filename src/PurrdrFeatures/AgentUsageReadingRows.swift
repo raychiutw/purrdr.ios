@@ -2,29 +2,18 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// Agent 展開裡「用量讀取」的列(#1265、ADR-0023 補遺):讀用量的開關全 app 只放這裡。
-/// 需要同意才能讀的 Agent(Antigravity)是開關;同意用統一的「寫入主機設定」sheet(掛在 Agent 頁整頁)。
-/// Claude、Codex 走 API,不用改主機設定,只說明一句。
+/// Agent 頁 Antigravity 的「用量讀取」開關(#1265、#1484、ADR-0023 補遺):讀用量的開關全 app 只放這裡。
+/// 同意用統一的「寫入主機設定」sheet(掛在 Agent 頁整頁)。Claude、Codex 走 API,沒有開關也沒有說明。
 struct AgentUsageReadingRows: View {
     let agent: AgentID
-    let kind: AgentExpansionPlan.UsageReading
     let isDisabled: Bool
-    /// 用量讀取的 model(只有 `.toggle` 用得到;同意與還原的狀態機在它上面)。
+    /// 用量讀取的 model(同意與還原的狀態機在它上面)。
     let model: PlanUsageModel?
 
     private var key: String { agent.canonicalName }
 
     var body: some View {
-        switch kind {
-        case .none:
-            EmptyView()
-        case .alwaysOn:
-            Text("Plan usage is read automatically. Nothing to set up.")
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("hosts.agents.\(key).usage.automatic")
-        case .toggle:
-            if let model { toggleRows(model) }
-        }
+        if let model { toggleRows(model) }
     }
 
     @ViewBuilder

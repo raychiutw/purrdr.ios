@@ -24,7 +24,6 @@ final class SettingsUITests: XCTestCase {
         app.open(URL(string: "purrdr://settings")!)
         XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 15), "深層連結沒有切到設定 tab")
         XCTAssertFalse(app.switches["settings.hostTheme"].exists, "設定不該有主機主題")
-        XCTAssertFalse(app.switches["settings.codexLauncher"].exists, "Codex 啟動器應在主機頁")
         XCTAssertFalse(app.element("settings.member").exists, "設定不該有會員")
         XCTAssertFalse(app.element("settings.hostSync").exists, "設定不該有主機同步")
         for page in ["liveActivity", "support", "about"] {
