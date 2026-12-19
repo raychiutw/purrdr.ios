@@ -27,6 +27,12 @@ struct PushChatFieldsTests {
         #expect(PushChatFields.agentShortName(raw: "some-new-agent") == "some-new-agent")
     }
 
+    @Test("後台帶別名時,短名與正式名稱相同(#1501 起別名先解析成正式名稱)")
+    func agentShortNameResolvesAliases() {
+        #expect(PushChatFields.agentShortName(raw: "claude-code") == "Claude")
+        #expect(PushChatFields.agentShortName(raw: "github_copilot") == PushChatFields.agentShortName(raw: "copilot"))
+    }
+
     @Test("主機名稱縮寫與聊天列一致")
     func hostNameMatchesChatRows() {
         for name in ["", "  ", "Studio", "Studio Mac", "12345678", "123456789", "Studio  Mac2", "我的工作用電腦主機", "  Mac  "] {
