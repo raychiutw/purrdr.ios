@@ -10,7 +10,7 @@ import PurrdrCore
 ///
 /// **範圍外(有意不掃)**:HSB／`Color(hue:saturation:brightness:)`、CSS `hsl()` 與色名(`.green`、`lime`)。原因:它們不是 RGB 數值,
 /// 無法用同一份綠色清單比對;app 的系統色名由 `GreenUsageTests`、`ChatColorUsageTests` 的 token 守門,而 app 與網站都沒有用 HSB／hsl 寫色。
-/// 終端機 ANSI 綠(`PaneTerminalView.swift`、`XtermPalette`)與第三方打包資源(`Resources/`)也不在範圍。
+/// 終端機 ANSI 綠(`PaneTerminalView.swift`、`XtermPalette`、`TerminalColorScheme.swift`)與第三方打包資源(`Resources/`)也不在範圍。
 ///
 /// **例外都是結構化的**:(1) 流量圖 Wi-Fi(使用者 2026-12-18 決定)只放行 `BrandColor.swift` 裡同時含 `static let dataUsageWifi = ThemeColor(`
 /// 的那一行;(2) 以「整檔」列出的語意色表(`fileExceptions`,附理由,測試確認檔內只有那一個型別、不會被塞進別的顏色);(3) 禁用清單常數與掃描器
@@ -57,7 +57,7 @@ struct ColorHexGuardTests {
     }
 
     /// 終端機與第三方資源。
-    static let thirdPartyOrTerminal = ["/Resources/", "PaneTerminalView.swift", "XtermPalette"]
+    static let thirdPartyOrTerminal = ["/Resources/", "PaneTerminalView.swift", "XtermPalette", "TerminalColorScheme.swift"]
 
     static func files(under folder: String, extensions: Set<String>) -> [Scanned] {
         guard let walker = FileManager.default.enumerator(at: root.appending(path: folder), includingPropertiesForKeys: nil) else { return [] }

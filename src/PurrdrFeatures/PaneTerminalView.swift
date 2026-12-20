@@ -56,6 +56,9 @@ public struct TerminalSessionView: View {
     @State private var clipboardRequests = ClipboardWriteRequests()
     /// 手動關閉登入 Shell 的確認(主機服務持有的 shell 才有關閉鈕)。
     @State private var confirmsClose = false
+    /// 使用者選的 16 色配色(#1506):與設定頁同一個 key,選了立即套用到開著的終端機;Pane 終端機與登入 Shell 共用。
+    @AppStorage(TerminalColorPreference.storageKey) private var colorSchemeID = TerminalColorScheme.defaultID
+    private var terminalColors: TerminalColorScheme { TerminalColorScheme.scheme(for: colorSchemeID) }
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
     public init(
@@ -123,7 +126,7 @@ public struct TerminalSessionView: View {
             if let banner = model.bannerText {
                 TerminalBanner(text: banner, model: model)
             }
-            TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests,
+            TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, colors: terminalColors,
                            obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight))
                 .padding(.horizontal, TerminalScreenLayout.horizontalInset)
             // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡(不蓋住最底列的游標)。
@@ -153,8 +156,8 @@ public struct TerminalSessionView: View {
                     .padding(.bottom, keyBarHeight)
             }
         }
-        .background(SwiftUI.Color.black)
-        .environment(\.colorScheme, .dark)
+        .background(SwiftUI.Color(terminalColors.background))
+        .environment(\.colorScheme, terminalColors.isLight ? .light : .dark)
         // 從聊天進來(終端機模式)頂列沒有標題與副標題(#1193);其他終端機用系統標題(#621),連線狀態當副標題。
         .modifier(TerminalNavigationTitle(isChatMode: openChat != nil, title: paneWindowTitle ?? model.title, connectionText: model.statusText))
         // 往上捲時用系統的方式隱藏導覽列,點一下或捲回最底恢復;減少動態效果時直接切換(#920)。
@@ -180,7 +183,9 @@ public struct TerminalSessionView: View {
             }
         }
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        // 導覽列(含系統返回鈕與工具列按鈕)跟配色走:`environment(\.colorScheme)` 只影響內容,不影響導覽列,
+        // 所以另用 `toolbarColorScheme` 讓淺色配色得到淺色導覽列、App 外觀是深色時也不會白字配淺底。
+        .toolbarColorScheme(terminalColors.isLight ? .light : .dark, for: .navigationBar)
     }
 }
 
@@ -760,6 +765,8 @@ struct TerminalScreen: UIViewRepresentable {
     let model: any TerminalSessionModel
     let handle: TerminalScreenHandle
     let clipboardRequests: ClipboardWriteRequests
+    /// 16 色、背景、前景(#1506)。
+    let colors: TerminalColorScheme
     /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
     var obscuredBottom: Double = 0
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
@@ -777,7 +784,7 @@ struct TerminalScreen: UIViewRepresentable {
         view.terminalDelegate = context.coordinator
         // 按鍵列由 SwiftUI 畫(不透明底);SwiftTerm 自帶的 accessory 關掉。
         view.inputAccessoryView = nil
-        Self.applyDefaultColors(to: view)
+        Self.apply(colors, to: view)
         // Pane 終端機:主機認得重播時歷史在本機 scrollback(模擬器自己捲);不認得時 scrollback 是空的
         // (herdr 每次都重畫整個 viewport),滑動改送 terminal.scroll。登入 Shell 的 scrollback 一直在本機。
         // alternate screen 的程式(vim、less)自己處理捲動,滾輪送給程式(`usesRemoteScroll` 為真)。
@@ -858,6 +865,7 @@ struct TerminalScreen: UIViewRepresentable {
         // 本機捲動與遠端捲動隨連線與 alternate screen 切換(model 的 `usesRemoteScroll` 讀取會讓這裡跟著更新)。
         let scrollsLocally = !model.usesRemoteScroll
         if view.isScrollEnabled != scrollsLocally { view.isScrollEnabled = scrollsLocally }
+        if view.appliedColorSchemeID != colors.id { Self.apply(colors, to: view) }
         _ = context.environment.dynamicTypeSize  // 系統字級變了要重畫(沒有偏好時字級跟隨系統)
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {
@@ -866,13 +874,15 @@ struct TerminalScreen: UIViewRepresentable {
         }
     }
 
-    /// 預設終端機配色(黑底、淺灰字、SwiftTerm 的 ANSI 色)。
-    static func applyDefaultColors(to view: PurrdrTerminalView) {
-        view.installColors(SwiftTerm.Color.defaultInstalledColors)
-        view.installedPalette = SwiftTerm.Color.defaultInstalledColors
-        view.nativeBackgroundColor = .black
-        view.nativeForegroundColor = UIColor(white: 0.92, alpha: 1)
+    /// 套用配色(#1506):16 色、背景、前景;Pane 終端機與登入 Shell 共用這一個套用點。預設配色就是原本的黑底淺灰字。
+    static func apply(_ scheme: TerminalColorScheme, to view: PurrdrTerminalView) {
+        let palette = scheme.ansi.map { SwiftTerm.Color(red8: UInt16($0.red), green8: UInt16($0.green), blue8: UInt16($0.blue)) }
+        view.installColors(palette)
+        view.installedPalette = palette
+        view.nativeBackgroundColor = UIColor(scheme.background)
+        view.nativeForegroundColor = UIColor(scheme.foreground)
         view.caretColor = .systemGray
+        view.appliedColorSchemeID = scheme.id
     }
 
     static func font(_ size: Double, bold: Bool = false) -> UIFont {
@@ -1231,6 +1241,8 @@ final class PurrdrTerminalView: TerminalView {
     weak var textInput: TerminalTextInputView?
     /// 目前套用的 16 色(組字浮層取游標格子的顏色用)。
     var installedPalette = SwiftTerm.Color.defaultInstalledColors
+    /// 目前套用的配色識別(#1506;換了才重套)。
+    var appliedColorSchemeID: String?
 
     /// 程式是否開了 bracketed paste 模式(登入 Shell 用;Pane 終端機看不到 Pane 的模式)。
     var bracketedPasteMode: Bool { getTerminal().bracketedPasteMode }

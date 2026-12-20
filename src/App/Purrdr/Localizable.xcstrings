@@ -17623,6 +17623,17 @@
         }
       }
     },
+    "Terminal Colors" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終端機配色"
+          }
+        }
+      }
+    },
     "Terminal Input" : {
       "extractionState" : "manual",
       "localizations" : {

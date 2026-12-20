@@ -45,6 +45,26 @@
       "pins": []
     },
     {
+      "id": "dracula-palette",
+      "name": "Dracula color palette (terminal colors)",
+      "version": "f7dd2bb",
+      "license": "MIT",
+      "sourceURL": "https://github.com/dracula/dracula-theme/tree/f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d",
+      "licenseFile": "ThirdParty/dracula.LICENSE",
+      "resources": [],
+      "pins": []
+    },
+    {
+      "id": "solarized-palette",
+      "name": "Solarized color palette (terminal colors)",
+      "version": "62f656a",
+      "license": "MIT",
+      "sourceURL": "https://github.com/altercation/solarized/tree/62f656a02f93c5190a8753159e34b385588d5ff3",
+      "licenseFile": "ThirdParty/solarized.LICENSE",
+      "resources": [],
+      "pins": []
+    },
+    {
       "id": "swift-nio",
       "name": "SwiftNIO",
       "version": "2.105.2",
