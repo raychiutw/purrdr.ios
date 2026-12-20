@@ -151,7 +151,7 @@ final class ImageAttachmentUITests: XCTestCase {
         return (low, high)
     }
 
-    /// 「＋」念「附加」、至少 44pt;點了升起面板:最近的照片(替身)、所有照片、檔案、貼上(#352)。
+    /// 「＋」念「附加」、至少 44pt;點了升起面板:最近的照片(替身)、照片、檔案、貼上(#352)。
     @MainActor
     func testAttachPanelShowsRecentPhotosAndActions() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingRecentPhotos])
