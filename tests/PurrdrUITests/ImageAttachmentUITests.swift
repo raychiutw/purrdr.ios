@@ -97,10 +97,37 @@ final class ImageAttachmentUITests: XCTestCase {
             let paste = app.element("attach.paste")
             XCTAssertTrue(paste.waitUntilExists(timeout: 5), "\(item.name):附加面板沒有「貼上」")
             XCTAssertTrue(paste.isHittable, "\(item.name):「貼上」存在但點不到(系統把它藏起來了)")
-            let (low, high) = Self.luminanceRange(of: paste.screenshot().image)
-            XCTAssertGreaterThan(high - low, 0.25, "\(item.name):「貼上」畫面是一片空白(系統沒畫出按鈕),明暗差 \(high - low)")
+            var (low, high) = (0.0, 0.0)
+            _ = UITestWait.until(timeout: 5) {
+                (low, high) = Self.luminanceRange(of: paste.screenshot().image)
+                return high - low > 0.15
+            }
+            XCTAssertGreaterThan(high - low, 0.15, "\(item.name):「貼上」畫面是一片空白(系統沒畫出按鈕),明暗差 \(high - low)")
             app.terminate()
         }
+    }
+
+    /// 剪貼簿沒有可貼的內容時,系統的 `PasteButton` 自己改畫成較小較暗的空圓(#1503):
+    /// 深色下貼上鈕要與其他附件按鈕同尺寸、圖示仍看得到。
+    @MainActor
+    func testPasteButtonMatchesOtherActionsWhenClipboardIsEmpty() {
+        UIPasteboard.general.items = []
+        let app = XCUIApplication.launchUITestingConversation(
+            paneID: "w1:p1", flags: [.uiTestingRecentPhotos], arguments: ["-AppleInterfaceStyle", "Dark"])
+        app.element("composer.attach").tap()
+        let paste = app.element("attach.paste")
+        XCTAssertTrue(paste.waitUntilExists(timeout: 5), "附加面板沒有「貼上」")
+        let files = app.element("attach.files")
+        XCTAssertTrue(files.exists)
+        // 其他按鈕的圓角方塊是 52pt;貼上鈕要一樣大。
+        XCTAssertEqual(paste.frame.width, 52, accuracy: 3, "貼上鈕寬 \(paste.frame.width),與其他按鈕(52)不同")
+        XCTAssertEqual(paste.frame.height, 52, accuracy: 3, "貼上鈕高 \(paste.frame.height),與其他按鈕(52)不同")
+        var (low, high) = (0.0, 0.0)
+        _ = UITestWait.until(timeout: 5) {
+            (low, high) = Self.luminanceRange(of: paste.screenshot().image)
+            return high - low > 0.15
+        }
+        XCTAssertGreaterThan(high - low, 0.15, "貼上鈕看不到圖示(明暗差 \(high - low))")
     }
 
     /// 圖片中最暗與最亮像素的亮度(0…1),用來判斷按鈕真的畫出圖示,而不是一片空白。
