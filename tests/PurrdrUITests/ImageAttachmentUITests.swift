@@ -43,7 +43,7 @@ final class ImageAttachmentUITests: XCTestCase {
     // 且這條本來就因 typeKey 後收不到 paste: 而常被略過。規則由 `ComposerRulesTests.commandVAttachesImageOnly` 守，
     // 貼上後的流程由下一個測試走「貼上圖片」。
 
-    /// 從「加入圖片」→「貼上圖片」加入;只有圖片也可送;送出後 Demo 的對話紀錄把路徑記成圖片，
+    /// 從輸入框的系統「貼上」加入圖片;只有圖片也可送;送出後 Demo 的對話紀錄把路徑記成圖片，
     /// 泡泡顯示手機上的副本，點開全螢幕、點一下關閉(#37 故事 34–35)。
     @MainActor
     func testSendImageAndViewFullScreen() {
@@ -52,14 +52,19 @@ final class ImageAttachmentUITests: XCTestCase {
         // 讀剪貼簿內容時系統可能問「允許貼上」。
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-        app.element("composer.attach").tap()
-        XCTAssertTrue(app.element("attach.paste").waitUntilExists(timeout: 5))
-        app.element("attach.paste").tap()
+        // 附加面板沒有「貼上」:剪貼簿圖片從輸入框的系統「貼上」選單加成附件。
+        let text = app.element("composer.text")
+        text.tap()
+        XCTAssertTrue(app.waitForKeyboard(), "鍵盤沒有叫出來")
+        text.press(forDuration: 1.0)
+        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Paste")).firstMatch
+        XCTAssertTrue(paste.waitUntilExists(timeout: 5), "輸入框沒有「Paste」")
+        paste.tap()
         for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].waitUntilExists(timeout: 2) {
             springboard.buttons[label].tap()
         }
 
-        XCTAssertTrue(app.element("composer.attachment.0").waitUntilExists(timeout: 5), "「貼上圖片」沒有加成附件")
+        XCTAssertTrue(app.element("composer.attachment.0").waitUntilExists(timeout: 5), "貼上圖片沒有加成附件")
         let send = app.element("composer.send")
         XCTAssertTrue(send.isEnabled, "只有圖片也要能送")
         send.tap()
@@ -79,79 +84,8 @@ final class ImageAttachmentUITests: XCTestCase {
         XCTAssertTrue(viewer.waitUntilGone(timeout: 5), "按 Done 沒有關閉圖片檢視器")
     }
 
-    /// 系統的 `PasteButton` 被遮住、半透明或對比不足時系統不會顯示它(#1503):深色與淺色、預設與最大字級,
-    /// 剪貼簿有圖片時面板都要有「貼上」,而且都要存在。
-    @MainActor
-    func testPasteButtonStaysVisibleInEveryAppearance() {
-        Self.putImageOnPasteboard()
-        let cases: [(name: String, arguments: [String], size: String?)] = [
-            ("淺色", ["-AppleInterfaceStyle", "Light"], nil),
-            ("深色", ["-AppleInterfaceStyle", "Dark"], nil),
-            ("深色 XXXL", ["-AppleInterfaceStyle", "Dark"], "UICTContentSizeCategoryXXXL"),
-            ("淺色 AX5", ["-AppleInterfaceStyle", "Light"], "UICTContentSizeCategoryAccessibilityXXXL"),
-        ]
-        for item in cases {
-            let app = XCUIApplication.launchUITestingConversation(
-                paneID: "w1:p1", flags: [.uiTestingRecentPhotos], arguments: item.arguments, contentSize: item.size)
-            app.element("composer.attach").tap()
-            let paste = app.element("attach.paste")
-            XCTAssertTrue(paste.waitUntilExists(timeout: 5), "\(item.name):附加面板沒有「貼上」")
-            XCTAssertTrue(paste.isHittable, "\(item.name):「貼上」存在但點不到(系統把它藏起來了)")
-            var (low, high) = (0.0, 0.0)
-            _ = UITestWait.until(timeout: 5) {
-                (low, high) = Self.luminanceRange(of: paste.screenshot().image)
-                return high - low > 0.15
-            }
-            XCTAssertGreaterThan(high - low, 0.15, "\(item.name):「貼上」畫面是一片空白(系統沒畫出按鈕),明暗差 \(high - low)")
-            app.terminate()
-        }
-    }
-
-    /// 剪貼簿沒有可貼的內容時,系統的 `PasteButton` 自己改畫成較小較暗的空圓(#1503):
-    /// 深色下貼上鈕要與其他附件按鈕同尺寸、圖示仍看得到。
-    @MainActor
-    func testPasteButtonMatchesOtherActionsWhenClipboardIsEmpty() {
-        UIPasteboard.general.items = []
-        let app = XCUIApplication.launchUITestingConversation(
-            paneID: "w1:p1", flags: [.uiTestingRecentPhotos], arguments: ["-AppleInterfaceStyle", "Dark"])
-        app.element("composer.attach").tap()
-        let paste = app.element("attach.paste")
-        XCTAssertTrue(paste.waitUntilExists(timeout: 5), "附加面板沒有「貼上」")
-        let files = app.element("attach.files")
-        XCTAssertTrue(files.exists)
-        // 其他按鈕的圓角方塊是正方形(欄寬不足時一起縮);貼上鈕要和「檔案」一樣寬、而且是正方形。
-        XCTAssertEqual(paste.frame.width, files.frame.width, accuracy: 1, "貼上鈕寬 \(paste.frame.width),與其他按鈕(\(files.frame.width))不同")
-        XCTAssertEqual(paste.frame.height, paste.frame.width, accuracy: 1, "貼上鈕不是正方形:\(paste.frame)")
-        var (low, high) = (0.0, 0.0)
-        _ = UITestWait.until(timeout: 5) {
-            (low, high) = Self.luminanceRange(of: paste.screenshot().image)
-            return high - low > 0.15
-        }
-        XCTAssertGreaterThan(high - low, 0.15, "貼上鈕看不到圖示(明暗差 \(high - low))")
-    }
-
-    /// 圖片中央區域最暗與最亮像素的亮度(0…1),用來判斷按鈕真的畫出圖示,而不是一片空白。
-    private static func luminanceRange(of image: UIImage) -> (Double, Double) {
-        guard let cg = image.cgImage else { return (0, 0) }
-        let width = cg.width, height = cg.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        context?.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
-        var low = 1.0, high = 0.0
-        // 只量中間 50%(圖示所在);四周是底色與圓角,量進去會讓「圖示不見」也過關。
-        for y in (height / 4)..<(height * 3 / 4) {
-            for x in (width / 4)..<(width * 3 / 4) {
-            let index = (y * width + x) * 4
-            let value = (0.2126 * Double(pixels[index]) + 0.7152 * Double(pixels[index + 1]) + 0.0722 * Double(pixels[index + 2])) / 255
-            low = min(low, value)
-            high = max(high, value)
-            }
-        }
-        return (low, high)
-    }
-
-    /// 「＋」念「附加」、至少 44pt;點了升起面板:最近的照片(替身)、照片、檔案、貼上(#352)。
+    /// 「＋」念「附加」、至少 44pt;點了升起面板:最近的照片(替身)、照片、影片、檔案(#352);
+    /// 沒有「貼上」,剩下的按鈕等寬排滿一列。
     @MainActor
     func testAttachPanelShowsRecentPhotosAndActions() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingRecentPhotos])
@@ -166,9 +100,18 @@ final class ImageAttachmentUITests: XCTestCase {
 
         XCTAssertTrue(app.element("attach.panel").waitUntilExists(timeout: 5))
         XCTAssertTrue(app.element("attach.recent.0").waitUntilExists(timeout: 5), "沒有最近的照片")
-        for id in ["attach.photos", "attach.files", "attach.paste"] {
-            XCTAssertTrue(app.element(id).exists, "面板沒有 \(id)")
+        XCTAssertFalse(app.element("attach.paste").exists, "附加面板不再有「貼上」")
+        let actions = ["attach.camera", "attach.photos", "attach.video", "attach.files"].map { app.element($0) }.filter(\.exists)
+        XCTAssertGreaterThanOrEqual(actions.count, 3, "面板的附件按鈕不齊")
+        // 等寬、至少 44pt,而且排滿一列(第一顆貼齊照片格子的左緣、最後一顆貼齊右緣)。
+        let widths = actions.map(\.frame.width)
+        for width in widths {
+            XCTAssertEqual(width, widths[0], accuracy: 1, "附件按鈕不等寬:\(widths)")
+            XCTAssertGreaterThanOrEqual(width, 44)
         }
+        let grid = (first: app.element("attach.recent.0").frame, last: app.element("attach.recent.3").frame)
+        XCTAssertEqual(actions.first!.frame.minX, grid.first.minX, accuracy: 1, "附件按鈕沒有貼齊左緣")
+        XCTAssertEqual(actions.last!.frame.maxX, grid.last.maxX, accuracy: 1, "附件按鈕沒有排滿到右緣")
         // 直幅(1)、橫幅(2)的替身照片也要是方格,不溢出(#386)。
         for index in [1, 2] {
             let frame = app.element("attach.recent.\(index)").frame
