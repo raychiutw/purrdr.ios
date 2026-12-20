@@ -79,6 +79,78 @@ final class ImageAttachmentUITests: XCTestCase {
         XCTAssertTrue(viewer.waitUntilGone(timeout: 5), "按 Done 沒有關閉圖片檢視器")
     }
 
+    /// 系統的 `PasteButton` 被遮住、半透明或對比不足時系統不會顯示它(#1503):深色與淺色、預設與最大字級,
+    /// 剪貼簿有圖片時面板都要有「貼上」,而且都要存在。
+    @MainActor
+    func testPasteButtonStaysVisibleInEveryAppearance() {
+        Self.putImageOnPasteboard()
+        let cases: [(name: String, arguments: [String], size: String?)] = [
+            ("淺色", ["-AppleInterfaceStyle", "Light"], nil),
+            ("深色", ["-AppleInterfaceStyle", "Dark"], nil),
+            ("深色 XXXL", ["-AppleInterfaceStyle", "Dark"], "UICTContentSizeCategoryXXXL"),
+            ("淺色 AX5", ["-AppleInterfaceStyle", "Light"], "UICTContentSizeCategoryAccessibilityXXXL"),
+        ]
+        for item in cases {
+            let app = XCUIApplication.launchUITestingConversation(
+                paneID: "w1:p1", flags: [.uiTestingRecentPhotos], arguments: item.arguments, contentSize: item.size)
+            app.element("composer.attach").tap()
+            let paste = app.element("attach.paste")
+            XCTAssertTrue(paste.waitUntilExists(timeout: 5), "\(item.name):附加面板沒有「貼上」")
+            XCTAssertTrue(paste.isHittable, "\(item.name):「貼上」存在但點不到(系統把它藏起來了)")
+            var (low, high) = (0.0, 0.0)
+            _ = UITestWait.until(timeout: 5) {
+                (low, high) = Self.luminanceRange(of: paste.screenshot().image)
+                return high - low > 0.15
+            }
+            XCTAssertGreaterThan(high - low, 0.15, "\(item.name):「貼上」畫面是一片空白(系統沒畫出按鈕),明暗差 \(high - low)")
+            app.terminate()
+        }
+    }
+
+    /// 剪貼簿沒有可貼的內容時,系統的 `PasteButton` 自己改畫成較小較暗的空圓(#1503):
+    /// 深色下貼上鈕要與其他附件按鈕同尺寸、圖示仍看得到。
+    @MainActor
+    func testPasteButtonMatchesOtherActionsWhenClipboardIsEmpty() {
+        UIPasteboard.general.items = []
+        let app = XCUIApplication.launchUITestingConversation(
+            paneID: "w1:p1", flags: [.uiTestingRecentPhotos], arguments: ["-AppleInterfaceStyle", "Dark"])
+        app.element("composer.attach").tap()
+        let paste = app.element("attach.paste")
+        XCTAssertTrue(paste.waitUntilExists(timeout: 5), "附加面板沒有「貼上」")
+        let files = app.element("attach.files")
+        XCTAssertTrue(files.exists)
+        // 其他按鈕的圓角方塊是正方形(欄寬不足時一起縮);貼上鈕要和「檔案」一樣寬、而且是正方形。
+        XCTAssertEqual(paste.frame.width, files.frame.width, accuracy: 1, "貼上鈕寬 \(paste.frame.width),與其他按鈕(\(files.frame.width))不同")
+        XCTAssertEqual(paste.frame.height, paste.frame.width, accuracy: 1, "貼上鈕不是正方形:\(paste.frame)")
+        var (low, high) = (0.0, 0.0)
+        _ = UITestWait.until(timeout: 5) {
+            (low, high) = Self.luminanceRange(of: paste.screenshot().image)
+            return high - low > 0.15
+        }
+        XCTAssertGreaterThan(high - low, 0.15, "貼上鈕看不到圖示(明暗差 \(high - low))")
+    }
+
+    /// 圖片中央區域最暗與最亮像素的亮度(0…1),用來判斷按鈕真的畫出圖示,而不是一片空白。
+    private static func luminanceRange(of image: UIImage) -> (Double, Double) {
+        guard let cg = image.cgImage else { return (0, 0) }
+        let width = cg.width, height = cg.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var low = 1.0, high = 0.0
+        // 只量中間 50%(圖示所在);四周是底色與圓角,量進去會讓「圖示不見」也過關。
+        for y in (height / 4)..<(height * 3 / 4) {
+            for x in (width / 4)..<(width * 3 / 4) {
+            let index = (y * width + x) * 4
+            let value = (0.2126 * Double(pixels[index]) + 0.7152 * Double(pixels[index + 1]) + 0.0722 * Double(pixels[index + 2])) / 255
+            low = min(low, value)
+            high = max(high, value)
+            }
+        }
+        return (low, high)
+    }
+
     /// 「＋」念「附加」、至少 44pt;點了升起面板:最近的照片(替身)、照片、檔案、貼上(#352)。
     @MainActor
     func testAttachPanelShowsRecentPhotosAndActions() {
