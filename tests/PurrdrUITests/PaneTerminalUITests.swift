@@ -22,6 +22,8 @@ final class PaneTerminalUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
         _ = openTerminal(app)
         app.expectKeyBarKeysDoNotOverlap()
+        // 不縮字:鍵面隨字級變寬(預設字級約 65pt),放得下最寬的「shift」。
+        XCTAssertGreaterThan(app.buttons["terminal.key.esc"].firstMatch.frame.width, 150, "最大字級下鍵面沒有跟著變寬")
     }
 
     /// 按鍵列左右滑(#1119):不論從哪一顆鍵開始、快滑或按著慢拖,按鍵列都要跟著手指捲動,不能卡在半途。

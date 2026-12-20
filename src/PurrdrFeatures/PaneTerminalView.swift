@@ -502,9 +502,7 @@ struct TerminalKeyBar: View {
     @State private var scrollerWidth: CGFloat = 0
 
     private var keyWidth: CGFloat? {
-        guard scrollerWidth > 0 else { return nil }
-        let count = max(1, (scrollerWidth / keyUnitWidth).rounded(.down))
-        return scrollerWidth / count
+        TerminalKeyBarLayout.cellWidth(scrollerWidth: scrollerWidth, unitWidth: keyUnitWidth)
     }
 
     private var keyScroller: some View {
@@ -586,11 +584,9 @@ struct BarKeyButton: View {
             }
             .font(.purrdr(.inlineCode(of: .subheadline)).weight(.semibold))
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
             .padding(.horizontal, 2)
             .frame(minWidth: 44, minHeight: 44)
-            // 按鈕樣式在外面另加 2pt 邊距(左右共 4pt),所以鍵面寬度是格寬減 4。
-            .frame(width: width.map { max($0 - 4, 44) })
+            .frame(width: width.map { max($0 - TerminalKeyBarLayout.keyOuterInset * 2, 44) })
             .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked, onPressChange: key.repeatsWhenHeld ? { pressing in
@@ -702,7 +698,7 @@ struct TerminalKeyButtonStyle: ButtonStyle {
                 .foregroundStyle(appearance.text == .primary ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
                 .background(fillStyle(appearance.fill), in: .capsule)
                 // 相鄰的鍵不黏在一起。
-                .padding(2)
+                .padding(TerminalKeyBarLayout.keyOuterInset)
                 .onChange(of: configuration.isPressed) { _, pressing in onPressChange?(pressing) }
         }
 
