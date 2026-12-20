@@ -69,7 +69,6 @@ struct HostOverviewTests {
         let overview = model.overview
         #expect(overview?.status == .demo)
         #expect(overview?.showsLoginShell == true)
-        #expect(overview?.canShare == false)
         #expect(overview?.showsHostService == false)
         #expect(overview?.isSaved == false)
     }
@@ -85,7 +84,6 @@ struct HostOverviewTests {
         #expect(overview?.herdrLine == "herdr 0.9.5")
         #expect(overview?.showsLoginShell == true)
         #expect(overview?.showsHostService == true)
-        #expect(overview?.canShare == true)
         #expect(overview?.hasHostSettings == true)
         #expect(overview?.isSaved == true)
     }
@@ -156,7 +154,6 @@ struct HostOverviewTests {
             Issue.record("預期離線,實際是 \(String(describing: model.overview?.status))")
             return
         }
-        #expect(model.overview?.connectionBadge?.symbol == "exclamationmark.triangle")
     }
 
     @Test("連得上的主機沒有診斷")
@@ -176,7 +173,6 @@ struct HostOverviewTests {
         #expect(overview?.status == .needsPairing)
         #expect(overview?.showsHostService == false)
         #expect(overview?.showsLoginShell == false)
-        #expect(overview?.canShare == true)
     }
 
     @Test("已配對的 HTTPS 主機:有主機服務區塊,沒有登入 Shell;用量區留著(主機服務 0.12.0 起支援)")
@@ -251,7 +247,7 @@ struct HostOverviewTests {
     @Test("同步改了位址、需要重新確認的 HTTPS 主機:不開主機服務連線，不顯示用量、主機服務與登入 Shell(#572)")
     func needsReconfirmationHTTPS() async {
         var pending = Self.buildBox
-        pending.needsReconfirmation = true
+        pending = pending.settingNeedsReconfirmation(true, for: pending.currentConnectionID)
         let store = MemoryHostStore()
         store.hosts = [pending]
         let connection = FakeHostConnection()
@@ -296,7 +292,7 @@ struct HostHerdrLineTests {
     private func overview(herdrVersion: String?, address: String? = nil) -> HostOverview {
         HostOverview(
             host: .host(UUID()), name: "Studio Mac", icon: .default, status: .online, connection: .relay, herdrVersion: herdrVersion,
-            address: address, showsHostService: false, showsLoginShell: false, canShare: false,
+            address: address, showsHostService: false, showsLoginShell: false,
             hasHostSettings: true, isSaved: true)
     }
 

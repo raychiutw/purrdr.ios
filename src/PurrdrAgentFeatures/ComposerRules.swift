@@ -53,13 +53,14 @@ public enum ComposerSendAppearance: Sendable, Equatable {
     public var isTappable: Bool { self == .prominent }
 }
 
-/// 輸入框內動作鈕的兩態:Agent 工作中且沒有可送的內容是停止,有內容(或送出中)是送出。
+/// 輸入框內動作鈕的兩態:Agent 工作中、鍵盤沒升起且沒有可送的內容是停止;有內容、送出中或正在編輯(鍵盤升起)是送出。
+/// 正在編輯時就換成送出,不等打字:使用者點開鍵盤表示要輸入,停止鈕這時容易誤觸(Esc 會打斷 Agent)。
 public enum ComposerActionMode: Sendable, Equatable {
     case send
     case stop
 
-    public init(canSend: Bool, canStop: Bool, isSending: Bool) {
-        self = canStop && !canSend && !isSending ? .stop : .send
+    public init(canSend: Bool, canStop: Bool, isSending: Bool, isEditing: Bool) {
+        self = canStop && !canSend && !isSending && !isEditing ? .stop : .send
     }
 }
 
@@ -435,7 +436,7 @@ public enum SlashToken {
     }
 
     /// 要上色的所有指令範圍(#469):開頭的 `/名稱` 照 `range(in:)` 一律算;接在空白之後的 `/名稱`(到空白或結尾為止、
-    /// 名稱不含 `/`)只有名稱在 `known` 裡才算,所以 `/tmp`、`/usr/bin` 這類路徑與未知字詞不會誤上色。
+    /// 名稱不含 `/`)與 `$名稱` 只有「前綴加名稱」(`/grill`、`$imagegen`)在 `known` 裡才算,所以 `/tmp`、`/usr/bin` 這類路徑與未知字詞不會誤上色。
     public static func ranges(in text: String, known: Set<String>) -> [Range<String.Index>] {
         var result: [Range<String.Index>] = []
         if let leading = range(in: text) { result.append(leading) }
@@ -444,10 +445,12 @@ public enum SlashToken {
         var previousIsWhitespace = false
         while index < text.endIndex {
             let character = text[index]
-            if character == "/", previousIsWhitespace {
+            // 觸發字元 `/` 或 `$` 在字首或接在空白之後:整段(到空白或結尾)在 `known`(「前綴加名稱」)裡才算。
+            // `/` 開頭的路徑(名稱含 `/`)不算;`$` 在開頭也要在 `known` 裡(`/` 開頭的照 `range(in:)` 一律算)。
+            if character == "/" || character == "$", previousIsWhitespace || (character == "$" && index == text.startIndex) {
                 let end = text[index...].firstIndex(where: \.isWhitespace) ?? text.endIndex
-                let name = text[text.index(after: index)..<end]
-                if !name.isEmpty, !name.contains("/"), known.contains(String(name)) { result.append(index..<end) }
+                let token = text[index..<end]
+                if !token.dropFirst().contains("/"), known.contains(String(token)) { result.append(index..<end) }
                 index = end
                 previousIsWhitespace = false
                 continue

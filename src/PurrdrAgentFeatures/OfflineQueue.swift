@@ -219,7 +219,7 @@ public final class OfflineQueue {
         let destination = SafeSend.Destination(
             paneID: entry.paneID, expectedSession: entry.sessionID, fallback: agent, idempotencyKey: key)
         let deliver = deliver
-        switch await lane.run(pane: entry.paneID, { await deliver(entry.text, destination) }) {
+        switch await lane.run(pane: entry.paneID, attempt: SendAttempt(source: .offline, idempotencyKey: key, text: entry.text), { await deliver(entry.text, destination) }) {
         case .delivered, .submittedCommand: return nil
         case .noResponse, .unconfirmed: return .mayHaveBeenSent
         case .notSent(.needsAnswer): return .needsAnswer

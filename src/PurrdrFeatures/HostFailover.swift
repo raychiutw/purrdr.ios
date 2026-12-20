@@ -13,8 +13,6 @@ public struct HostFailoverStatus: Equatable, Sendable {
     public var isManualChoice: Bool
     /// 被跳過的組與原因(中繼裝置已滿或沒綁定、主機身分不符)。
     public var skipped: [ConnectionID: ConnectionFailoverEngine.SkipReason]
-    /// 還沒有記下主機身分、無從比對,所以暫時不換路。
-    public var waitsForIdentity: Bool
     /// 所有連線方式都不可用。
     public var noneAvailable: Bool
     /// 剛換路後建立新連線前要先等多久(全部連不上時越來越久)。
@@ -26,28 +24,34 @@ public struct HostFailoverStatus: Equatable, Sendable {
 /// 一台主機的備援引擎加上畫面要的附註(只在記憶體,不存檔、不同步)。
 @MainActor
 final class HostFailover {
+    /// 設定的快照。結構(組的識別與種類、目前使用、中繼同意)改變才重建整個引擎;某一組的身分改變只重置那一組(K2)。
     struct Signature: Equatable {
         struct Path: Equatable {
             var id: ConnectionID
             var method: HostConfiguration.ConnectionMethod
+            /// 這一組自己的身分(`HostConnectionEntry.identity`,涵蓋 HTTPS、SSH、中繼)。
+            var identity: ConnectionIdentity?
         }
 
         var paths: [Path]
         var current: ConnectionID
         var allowsRelay: Bool
-        /// 已記下的主機身分:第一次記下(nil → 有值)不算改變;換成別的(重新確認、重新配對)才要重建引擎,清掉被擋下的組。
-        var pin: HostKeyFingerprint?
 
         init(_ host: HostConfiguration) {
-            paths = host.connections.map { Path(id: $0.id, method: $0.connection.method) }
+            paths = host.connections.map { Path(id: $0.id, method: $0.connection.method, identity: $0.identity) }
             current = host.currentConnectionID
             allowsRelay = host.allowsRelayFailover
-            pin = host.hostIdentityPin
         }
 
-        /// 引擎要不要重建。
+        /// 引擎要不要整個重建:只看結構,不看身分。
         func needsRebuild(for new: Signature) -> Bool {
-            paths != new.paths || current != new.current || allowsRelay != new.allowsRelay || (pin != nil && pin != new.pin)
+            guard paths.count == new.paths.count, current == new.current, allowsRelay == new.allowsRelay else { return true }
+            return zip(paths, new.paths).contains { $0.id != $1.id || $0.method != $1.method }
+        }
+
+        /// 身分被換成別的值的組(第一次記下 nil → 有值不算):只重置這些組被身分擋下的狀態,別組的封鎖不動。
+        func replacedIdentities(in new: Signature) -> [ConnectionID] {
+            zip(paths, new.paths).filter { old, new in old.identity != nil && old.identity != new.identity }.map { old, _ in old.id }
         }
     }
 
@@ -57,8 +61,9 @@ final class HostFailover {
     var generation = 0
     /// 最近一次換路是因為連不上(不是使用者指定)。
     var switchedAutomatically = false
-    var waitsForIdentity = false
     var noneAvailable = false
+    /// 每一組連線方式各一份撥號判斷(只在記憶體);換組時新那組從頭來(視同從沒連上過)。
+    var health: [ConnectionID: PathHealth] = [:]
 
     init(host: HostConfiguration, startingAt: ConnectionID?, unpaired: Set<ConnectionID>, now: Date) {
         signature = Signature(host)
@@ -84,41 +89,7 @@ final class HostFailover {
         return HostFailoverStatus(
             activeID: engine.active, preferredID: preferred, isFailedOver: engine.isFailedOver && switchedAutomatically,
             isManualChoice: engine.active != preferred && !switchedAutomatically, skipped: engine.skipped,
-            waitsForIdentity: waitsForIdentity, noneAvailable: noneAvailable, switchDelay: engine.switchDelay,
+            noneAvailable: noneAvailable, switchDelay: engine.switchDelay,
             triedCount: engine.triedSinceConnected)
-    }
-}
-
-/// 連線錯誤 → 備援引擎看得懂的失敗。回 `nil` 表示這個錯誤跟「這組連不上」無關(要使用者處理、或是連上之後的操作失敗),不計次。
-enum FailoverClassifier {
-    static func failure(of error: any Error, now: Date) -> ConnectionFailoverEngine.Failure? {
-        if error is CancellationError { return nil }
-        switch error {
-        case let error as HostServiceError:
-            switch error {
-            // 主機身分和已記下的不一樣:可能不是同一台主機,擋下這組(中繼的 Noise 公鑰不符則握手直接失敗、連不上)。
-            case .hostIdentityChanged, .hostIdentityMissing, .hostIdentityInvalid: return .identityMismatch
-            // 這組沒配對或權杖失效:換過去(或留在這)只會卡在要配對,所以當作這組不可用、跳下一組。
-            case .notPaired, .deviceTokenInvalid, .deviceTokenRevoked: return .needsPairing
-            case .devicePendingApproval, .pairingCodeInvalid, .pairingCodeExpired,
-                .protocolVersionUnsupported, .hostServiceUpdateRequired, .herdrUnavailable, .herdrCapabilityMissing, .readOnlyDevice,
-                .unsupported, .paneChanged, .queueFull, .queueItemUnknown, .agentArgumentNotAllowed, .bypassPermissionsDisabled:
-                return nil
-            default: return .connectFailed
-            }
-        case let error as RelayConnectionError:
-            if error.isLimit { return .relayLimit(retryAfter: now.addingTimeInterval(error.retryDelay)) }
-            return error.requiresAppUpdate ? nil : .connectFailed
-        case let error as SSHConnectionError:
-            switch error {
-            case .hostKeyChanged: return .identityMismatch
-            case .hostKeyUnverified, .tailscaleCheckCancelled: return nil
-            default: return .connectFailed
-            }
-        case is HerdrError:
-            return nil
-        default:
-            return .connectFailed
-        }
     }
 }

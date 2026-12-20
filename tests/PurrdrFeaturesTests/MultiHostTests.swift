@@ -35,8 +35,8 @@ final class BridgesByAddress {
     }
 
     func access() -> HostServiceAccess {
-        HostServiceAccess(makeBridgeConnection: { [self] host, _ in
-            services[host.ssh?.endpoint.host ?? ""] ?? InMemoryHostService.unreachable().connection()
+        HostServiceAccess.ungated(makeBridgeConnection: { [self] target, _ in
+            services[target.settings.endpoint.host] ?? InMemoryHostService.unreachable().connection()
         })
     }
 }

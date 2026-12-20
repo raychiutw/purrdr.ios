@@ -33,7 +33,7 @@ struct ChatRowView: View {
 
     private var avatarContent: AgentStatusAvatar.Content {
         switch content.avatar {
-        case .agent(let kind): .agent(AgentID(herdrName: kind))
+        case .agent(let kind): .agent(AgentID(herdrName: kind), initials: content.avatarInitials)
         case .terminal: .terminal
         }
     }

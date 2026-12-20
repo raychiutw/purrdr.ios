@@ -177,7 +177,7 @@ extension SyncedHost {
     func applied(to existing: HostConfiguration?) -> HostConfiguration? {
         var host = existing ?? HostConfiguration(id: id, name: name, connection: .tailscaleSSH(.init(endpoint: endpoint)))
         host.name = name
-        if let existing, changesAddress(of: existing) { host.needsReconfirmation = true }
+        let unconfirmed = existing.map(changesAddress(of:)) ?? false
         let herdr = host.ssh?.herdr ?? HerdrInstallation()
         let settings = HostConfiguration.SSHSettings(endpoint: endpoint, herdr: herdr, hostKeyPin: hostKeyPin)
         switch connectionMethod {
@@ -195,7 +195,8 @@ extension SyncedHost {
         // 換成這種連線方式了:同種類的先前連線(#1208)不再需要。
         let method = host.connection.method
         host.alternateConnections.removeAll { $0.method == method }
-        return host
+        // 換了位址的是目前使用那一組:只標那一組待確認(連線寫入已經由 `HostConnectionEntry.replace` 重置它的身分,別組不動)。
+        return unconfirmed ? host.settingNeedsReconfirmation(true, for: host.currentConnectionID) : host
     }
 
     /// 同步來的位址或 host key 與這支裝置存的不同。

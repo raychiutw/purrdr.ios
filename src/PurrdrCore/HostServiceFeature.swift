@@ -71,14 +71,14 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case directoryListFiles
     /// You Should Know 的「略過」「深入了解」`you_should_know.dismiss`／`learn_more`(raychiutw/purrdr.host#172;以 `welcome.features` 的 `you_should_know_actions` 判斷)。
     case youShouldKnowActions
-    /// Agent 整合 `agent_integration.status`／`install`／`restore`(raychiutw/purrdr.host#169、#828;以 `welcome.features` 的 `agent_integration` 判斷)。
-    case agentIntegration
     /// 上傳檔案到任意資料夾 `folder.upload.start`／`chunk`(raychiutw/purrdr.host#174;以 `welcome.features` 的 `folder_upload` 判斷)。
     case folderUpload
     /// 在場回報 `pane.report_presence`(raychiutw/purrdr.host#174;以 `welcome.features` 的 `pane_presence` 判斷)。
     case panePresence
     /// `slash.list` 帶 `pane_id` 多回專案層與 session 層的指令(raychiutw/purrdr.host#176;以 `welcome.features` 的 `slash_list_context` 判斷)。
     case slashListContext
+    /// `slash.list` 帶 `per_agent` 依 Agent 分開列(Codex、Antigravity 的 skill;raychiutw/purrdr.host#385;以 `welcome.features` 的 `slash_list_agents` 判斷)。
+    case slashListAgents
     /// 還原舊版 app 加進 authorized_keys 的公鑰 `authorized_key.restore`(raychiutw/purrdr.host#177;以 `welcome.features` 的 `authorized_key_restore` 判斷)。
     case authorizedKeyRestore
     /// 裝置撤銷自己的權杖 `device.revoke_self`(raychiutw/purrdr.host#182;以 `welcome.features` 的 `device_revoke_self` 判斷)。
@@ -89,10 +89,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case pushPreview
     /// 推播「shell 指令完成」可單獨關閉 `push.install`／`push.update_muted` 的 `notify_shell_done`(raychiutw/purrdr.host#246;以 `welcome.features` 的 `push_shell_done` 判斷)。
     case pushShellDone
-    /// Antigravity 手機核准 hook `antigravity_hooks.status`／`install`／`remove`(raychiutw/purrdr.host#207;以 `welcome.features` 的 `antigravity_approval` 判斷)。
-    case antigravityApproval
-    /// Codex 標題設定 `codex_pane_title.status`／`install`／`restore`(raychiutw/purrdr.host#229、purrdr.host#ADR-0028;以 `welcome.features` 的 `codex_pane_title` 判斷)。
-    case codexPaneTitle
     /// 新裝置核准 `device_approvals.subscribe`／`device_approval.answer`(raychiutw/purrdr.host#205)。只用來說明「哪個功能需要更新」;能力名稱(`welcome.features` 的字串)只寫在 `DeviceApprovalFeature.name` 一處。
     case deviceApproval
     /// Pane 終端機重播 `pane.terminal.replay`(raychiutw/purrdr.host#202;`welcome.features` 的 `terminal_replay`)。
@@ -103,11 +99,31 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case shellActivity
     /// 中繼模式 `relay.status`／`install`／`remove` 與經中繼服務連線(raychiutw/purrdr.host#219;`welcome.features` 的 `relay_mode`)。
     case relayMode
-    /// 改用中繼 `relay.access`(raychiutw/purrdr.host#334;`welcome.features` 的 `relay_access`):已核准的裝置讀自己的中繼資訊,每次讀取換新的 app 金鑰。
-    case relayAccess
     /// 主機檔案管理(spec #1131、#1134):瀏覽、下載、刪除、重新命名、移動、複製、編輯。與「主機取檔」(`fileFetch`)是兩種權限。
     /// 能力名稱**暫定,待 purrdr.host 協定確認**;只寫在 `capabilityName` 一處。
     case fileManagement
+    /// 委派工具結果的結構化資訊 `toolResult.delegation`(raychiutw/purrdr.host#343;`welcome.features` 的 `delegation_info`)。沒有時委派卡不判斷完成與否。
+    case delegationInfo
+    /// 讀 Pane 的模型、effort、權限模式與可選項 `agent.controls`(raychiutw/purrdr.host#344、purrdr.ios#1401;`welcome.features` 的 `agent_controls`)。
+    case agentControls
+    /// Pane 終端機結束原因碼 `pane.terminal.closed.code`(raychiutw/purrdr.host#350;`welcome.features` 的 `pane_terminal_close_codes`)。沒有時不比對原文,請使用者更新主機服務。
+    case paneTerminalCloseCodes
+    /// 讀 Pane 畫面上由主機判讀的即時預覽與建議提示詞 `pane.screen_state`(raychiutw/purrdr.host#347、purrdr.ios#1401;`welcome.features` 的 `pane_screen_state`)。
+    case paneScreenState
+    /// 同一個請求的背景 agents 窗格與狀態列判讀(raychiutw/purrdr.host#348;`welcome.features` 的 `pane_screen_agents_status`)。
+    case paneScreenAgentsStatus
+    /// 由主機切換模型、effort、權限模式 `agent.controls.switch`(raychiutw/purrdr.host#345、purrdr.ios#1401;`welcome.features` 的 `agent_controls_switch`)。
+    case agentControlsSwitch
+    /// Ultracode 開關:`agent.controls` 的 `ultracode` 與 `agent.controls.switch` 的 `control: ultracode`(raychiutw/purrdr.host#360、purrdr.ios#1448;`welcome.features` 的 `agent_controls_ultracode`)。
+    case agentControlsUltracode
+    /// 沒有 hook 的 Pane,主機讀畫面判讀「需要你」後以 `agent_requests`(`source: screen`)送來(raychiutw/purrdr.host#346、purrdr.ios#1408;`welcome.features` 的 `screen_requests`)。
+    case screenRequests
+    /// Agent 請求裡的提問 `kind: question`、`question.answer`(raychiutw/purrdr.host#151;`welcome.features` 的 `agent_questions`)。
+    case agentQuestions
+    /// `permission.answer` 的 `message` 當拒絕理由(raychiutw/purrdr.host#199;`welcome.features` 的 `deny_reason`)。
+    case denyReason
+    /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
+    case agentActivation
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -126,12 +142,25 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .pagedToolOutput: "paged_tool_output"
         case .shellActivity: "shell_activity"
         case .relayMode: "relay_mode"
-        case .relayAccess: "relay_access"
         // 暫定,待 purrdr.host 協定確認(#1134):確認後只改這一行。
         case .fileManagement: "file_management"
-        case .codexPaneTitle: "codex_pane_title"
         case .pushPreview: "push_preview"
         case .pushShellDone: "push_shell_done"
+        case .delegationInfo: "delegation_info"
+        case .agentControls: "agent_controls"
+        case .paneTerminalCloseCodes: "pane_terminal_close_codes"
+        case .paneScreenState: "pane_screen_state"
+        case .agentControlsSwitch: "agent_controls_switch"
+        case .agentControlsUltracode: "agent_controls_ultracode"
+        case .screenRequests: "screen_requests"
+        case .agentRequests: "agent_requests"
+        case .agentQuestions: "agent_questions"
+        case .denyReason: "deny_reason"
+        case .agentActivation: "agent_activation"
+        case .slashListContext: "slash_list_context"
+        case .slashListAgents: "slash_list_agents"
+        case .deviceApproval: DeviceApprovalFeature.name
+        case .paneScreenAgentsStatus: "pane_screen_agents_status"
         default: nil
         }
     }

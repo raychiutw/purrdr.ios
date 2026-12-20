@@ -27,12 +27,12 @@ public struct HostsStores {
     public var hostConsent: any HostWriteConsentStore
     /// Demo 主機的主機寫入同意(Demo 不持久化)。
     public var demoConsent: any HostWriteConsentStore
-    /// 各主機的 Agent 整合同意與「之後再說」(#828)。
-    public var agentIntegrationConsent: any AgentIntegrationConsentStoring
     /// 各主機的檔案管理開關與同意(#1136)。
     public var fileManagementSettings: any FileManagementSettingsStoring
     /// 各聊天上次用的模式(聊天或終端機,#1193)。
     public var chatModes: any ChatModeStoring
+    /// 各主機是否已做過「升級登記」(#1488)。
+    public var agentRegistrations: any AgentRegistrationStoring
     /// 提問草稿的根資料夾(每台主機一個子資料夾);`nil` 不存。
     public var questionDraftsDirectory: URL?
 
@@ -42,7 +42,8 @@ public struct HostsStores {
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
         hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
-        agentIntegrationConsent: any AgentIntegrationConsentStoring, fileManagementSettings: any FileManagementSettingsStoring,
+        fileManagementSettings: any FileManagementSettingsStoring,
+        agentRegistrations: any AgentRegistrationStoring,
         chatModes: any ChatModeStoring = InMemoryChatModes(), questionDraftsDirectory: URL? = nil
     ) {
         self.hosts = hosts
@@ -59,9 +60,9 @@ public struct HostsStores {
         self.offlineQueues = offlineQueues
         self.hostConsent = hostConsent
         self.demoConsent = demoConsent
-        self.agentIntegrationConsent = agentIntegrationConsent
         self.fileManagementSettings = fileManagementSettings
         self.chatModes = chatModes
+        self.agentRegistrations = agentRegistrations
         self.questionDraftsDirectory = questionDraftsDirectory
     }
 }
@@ -90,22 +91,15 @@ public struct HostsDemo {
 
 /// 連線:通道工廠、憑證、HTTPS 主機服務與更新提示、Tailscale check 提示。
 public struct HostsConnectivity {
-    public var credentials: HostCredentials
-    public var hostService: HostServiceAccess
+    /// 憑證模組、已接閘門的主機服務存取、SSH 憑證與通道工廠(只有 `ConnectionCredentials.assemble` 交得出來)。
+    public var connection: HostConnectionDependencies
     public var hostServiceUpdates: HostServiceUpdates
     public var tailscaleCheck: TailscaleCheckModel
-    public var makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
 
-    public init(
-        credentials: HostCredentials, hostService: HostServiceAccess, hostServiceUpdates: HostServiceUpdates,
-        tailscaleCheck: TailscaleCheckModel,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
-    ) {
-        self.credentials = credentials
-        self.hostService = hostService
+    public init(connection: HostConnectionDependencies, hostServiceUpdates: HostServiceUpdates, tailscaleCheck: TailscaleCheckModel) {
+        self.connection = connection
         self.hostServiceUpdates = hostServiceUpdates
         self.tailscaleCheck = tailscaleCheck
-        self.makeChannel = makeChannel
     }
 }
 
@@ -158,13 +152,13 @@ extension HostsModel {
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
             currentHost: stores.currentHost, chatSort: stores.chatSort, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,
-            credentials: connectivity.credentials, hostService: connectivity.hostService,
+            connection: connectivity.connection,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
-            offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent,
-            fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, questionDraftsDirectory: stores.questionDraftsDirectory,
+            offlineQueues: stores.offlineQueues,
+            fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, agentRegistrations: stores.agentRegistrations, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep,
-            makeChannel: connectivity.makeChannel)
+            )
     }
 }

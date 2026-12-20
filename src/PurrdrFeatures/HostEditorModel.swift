@@ -165,11 +165,13 @@ public final class HostEditorModel {
     /// 在已存主機上新增一組連線方式。
     public var isAddingConnection: Bool { if case .add? = connectionTarget { true } else { false } }
 
-    /// 可選的連線方式(依畫面順序)。「中繼模式」只給已存的中繼主機(顯示目前方式);新增主機走引導的「中繼模式」,
-    /// 既有主機改用中繼另有引導(purrdr.host#329)。
+    /// 可選的連線方式(依畫面順序)。「中繼模式」只給已存的中繼主機(顯示目前方式)。
     public var selectableMethods: [HostConfiguration.ConnectionMethod] {
         RelayModeAvailability.selectableMethods(relayAvailable: existing?.connectionMethod == .relay)
     }
+
+    /// 要不要顯示「連線方式」三選一:只有新增主機才顯示。
+    public var showsConnectionMethodChoice: Bool { !isEditing && !isAddingConnection }
 
     /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
     private var isEditingRelayHost: Bool { existing?.connectionMethod == .relay && connectionMethod == .relay }
@@ -251,13 +253,6 @@ public final class HostEditorModel {
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
     }
-    /// 接上舊組權杖的撤銷(spec #1260 收尾):替換連線方式時舊權杖請主機撤銷,失敗由 `HostsModel` 標出可能留有的裝置。
-    package func attachTokenRetirement(_ retire: @escaping @MainActor (HostConfiguration, HostSecret?, String) -> Void) {
-        flow.retireToken = retire
-    }
-
-    /// 測試用:是否已接上舊組權杖的撤銷。
-    package var hasTokenRetirement: Bool { flow.retireToken != nil }
     private let originalIcon: HostIcon
     /// 儲存後套用圖示(主機 id 存好才知道)。
     private let saveIcon: @MainActor (HostIcon, UUID) -> Void
@@ -272,13 +267,13 @@ public final class HostEditorModel {
     private var checked: (input: HostSecret, result: KeyCheck)?
 
     public init(
-        store: any HostStore, editing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
+        store: any HostStore, editing: HostConfiguration? = nil, dependencies: HostConnectionDependencies,
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
-        connectionTarget: HostConnectionTarget? = nil,
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        connectionTarget: HostConnectionTarget? = nil, sleep: Sleep? = nil
     ) {
+        let credentials = dependencies.sshCredentials
+        let hostService = dependencies.hostService
         self.store = store
         self.renameHost = renameHost
         self.connectionTarget = connectionTarget
@@ -291,8 +286,7 @@ public final class HostEditorModel {
         }
         existing = readable
         flow = HostConnectionFlow(
-            store: store, existing: editing, credentials: credentials, hostService: hostService, target: connectionTarget,
-            makeChannel: makeChannel)
+            store: store, existing: editing, dependencies: dependencies, target: connectionTarget, sleep: sleep)
         self.icon = icon
         originalIcon = icon
         self.saveIcon = saveIcon
@@ -317,41 +311,13 @@ public final class HostEditorModel {
         }
     }
 
-    /// 從主機分享連結匯入：新主機，欄位帶入分享內容。分享內容附的 host key 指紋視為已確認，
-    /// 所以連線測試只接受那一把 key(主機出示別的 key 時一樣阻擋);仍要測試通過才能儲存。
-    public convenience init(
-        store: any HostStore, importing shared: SharedHost, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
-    ) {
-        self.init(
-            store: store, editing: nil, credentials: credentials, hostService: hostService, saveIcon: saveIcon,
-            makeChannel: makeChannel)
-        name = shared.name
-        chosenMethod = shared.connectionMethod
-        if let hostService = shared.hostService {
-            loadHostService(hostService)
-        } else {
-            address = shared.endpoint.host
-            loadPort(shared.endpoint.port)
-        }
-        username = shared.endpoint.username
-        herdrPath = shared.herdr.path == "herdr" ? "" : shared.herdr.path
-        herdrSession = shared.herdr.session ?? ""
-        flow.acceptSharedPin(of: shared)
-    }
-
     /// 從主機配對指令的 QR code(`purrdr://pair?…`)新增 HTTPS 主機：帶入位址與配對碼，名稱預設是主機名稱的第一段。
     public convenience init(
-        store: any HostStore, pairing link: HostServicePairingLink, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = HostServiceAccess(),
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        store: any HostStore, pairing link: HostServicePairingLink, dependencies: HostConnectionDependencies,
+        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in }
     ) {
         self.init(
-            store: store, editing: nil, credentials: credentials, hostService: hostService, saveIcon: saveIcon,
-            makeChannel: makeChannel)
+            store: store, editing: nil, dependencies: dependencies, saveIcon: saveIcon)
         apply(link)
     }
 
@@ -468,6 +434,17 @@ public final class HostEditorModel {
     /// 配對拿到的權杖沒存下來(取消、離開編輯器):請主機撤銷，主機不留沒用的權杖。
     public func discardUnsavedPairing() { flow.discardUnsavedPairing() }
 
+    package var approvalID: String? { flow.approvalID }
+
+    package var approvalIDs: Set<String> { flow.approvalIDs }
+
+    @ObservationIgnored package var keepsPairingWhenClosed = false
+
+    public func screenClosed() {
+        guard !keepsPairingWhenClosed else { return }
+        discardUnsavedPairing()
+    }
+
     /// 檢查貼上的私鑰(格式、種類、有沒有 passphrase)。在背景做，不卡住打字。
     public func checkKey() async {
         guard authentication == .importedKey, let entered = enteredSecret, case .privateKey(let text, _) = entered,
@@ -528,8 +505,17 @@ public final class HostEditorModel {
     /// 使用者確認後在主機上更新 herdr(macOS／Linux 是 `herdr update --handoff`),再重新測試。
     /// Windows 的伺服器不會交接到新版：先請使用者在主機上重啟伺服器，不馬上重測(重測只會再看到舊版)。
     public func updateHerdr() async {
-        guard let draft, await flow.updateHerdr(draft) else { return }
-        await test()
+        guard let draft else { return }
+        _ = await flow.updateOutdatedHerdr(draft)
+    }
+
+    /// 連線測試、herdr 太舊就更新、重測(主機頁的更新 herdr 頁用)。
+    package func ensureHerdrUpToDate() async -> HostConnectionFlow.HerdrUpdateResult {
+        guard let draft else {
+            return .failed(DisplayedError(
+                String(localized: "Couldn’t update herdr. Try again."), category: "HerdrUpdate", code: "noDraft"))
+        }
+        return await flow.ensureHerdrUpToDate(draft)
     }
 
     /// 儲存。測試沒通過或之後改過欄位就不存;寫入失敗時留在編輯器並說明原因。

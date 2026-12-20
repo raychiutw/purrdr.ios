@@ -3,7 +3,7 @@ import Foundation
 /// 中繼模式(Relay Mode,GLOSSARY)主機的連線設定(#979、purrdr.host#ADR-0027、purrdr.host#ADR-0032)。
 ///
 /// 只放**不是祕密**的東西:房間 id(主機中繼金鑰的雜湊)、主機身分釘選、中繼服務網址。
-/// 主機中繼金鑰只在主機上;這台裝置的 app 金鑰與裝置權杖另存 Keychain。所以主機同步與分享連結都不需要、也不帶這個型別。
+/// 主機中繼金鑰只在主機上;這台裝置的 app 金鑰與裝置權杖另存 Keychain。所以主機同步不需要、也不帶這個型別。
 public struct RelayAddress: Sendable, Hashable, Codable {
     /// 房間 id:主機中繼金鑰的 SHA-256(32 bytes,64 位小寫 hex)。
     public let keyHash: String

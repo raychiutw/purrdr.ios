@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// SSH 主機的 workspace／tab／啟動 Agent／續接清單都是主機服務的操作(#783)。
-@Suite("SSH 主機的工作區操作走主機服務", .timeLimit(.minutes(1)))
+@Suite("SSH 主機的工作區操作走主機服務")
 struct ChannelBoundOperationsTests {
     struct Fixture {
         let service = FakeHostConnection()

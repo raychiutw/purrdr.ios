@@ -297,9 +297,9 @@ extension XCUIApplication {
     /// 以 UI 測試模式啟動並進入某個 Demo 主機 Agent 的聊天。
     @MainActor
     static func launchUITestingConversation(paneID: String, host: String = "demo", flags: [LaunchFlag] = [],
-                                            contentSize: String? = nil, viaLink: Bool = false,
+                                            arguments: [String] = [], contentSize: String? = nil, viaLink: Bool = false,
                                             file: StaticString = #filePath, line: UInt = #line) -> XCUIApplication {
-        let app = launchUITesting(flags: flags, contentSize: contentSize)
+        let app = launchUITesting(flags: flags, arguments: arguments, contentSize: contentSize)
         if viaLink {
             app.openConversationByLink(paneID: paneID, host: host, file: file, line: line)
         } else {
@@ -422,7 +422,9 @@ extension XCUIApplication {
             // 不再逐項跨行程查 exists／frame(#720)。可點擊只在位置已經在範圍內時才問。
             let layout = ConversationLayout(app: self, fallbackList: list)
             let visible = layout.visibleRange
-            let targetFrame = (try? target.snapshot())?.frame
+            // 目標還沒排出來(LazyVStack)時不取快照:對不存在的元素取快照會內建重試約 3 秒,
+            // 16 輪下來光這項就吃掉 testAgentFiles 的一半時間(3 分鐘上限,#1474)。`exists` 不重試。
+            let targetFrame = target.exists ? (try? target.snapshot())?.frame : nil
             if let frame = targetFrame, frame.minY >= visible.lowerBound, frame.maxY <= visible.upperBound, target.isHittable {
                 return true
             }

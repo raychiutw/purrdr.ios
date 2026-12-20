@@ -123,6 +123,7 @@ extension HostFileAccessScope {
         for case .user(let bubble) in items {
             mentioned.formUnion(HostPathMention.paths(in: bubble.text))
             mentioned.formUnion(bubble.imagePaths)
+            mentioned.formUnion(bubble.filePaths)
         }
         return mentioned
     }

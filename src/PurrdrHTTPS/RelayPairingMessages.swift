@@ -135,7 +135,7 @@ public enum RelayPairingFailure: String, Equatable, Sendable {
 /// 種類 12 的內容。
 public enum RelayPairingStatus: Equatable, Sendable {
     /// 待核准:驗證碼只顯示在這支新裝置,等已核准的裝置輸入;`expiresAt` 是 RFC 3339 UTC 原文。
-    case pending(verificationCode: String, expiresAt: String)
+    case pending(verificationCode: String, expiresAt: String, approvalID: String? = nil)
     /// 已核准:`deviceToken` 與這台裝置專屬的 `appKey`(64 位小寫 hex)只在這一則出現一次;沒帶(舊主機的相容形)就只知道核准。
     case approved(deviceToken: String?, appKey: String? = nil)
     case denied
@@ -171,8 +171,9 @@ public enum RelayPairingCodec {
     public static func encode(_ status: RelayPairingStatus) -> Data {
         var json = #"{"v":1,"status":"#
         switch status {
-        case .pending(let code, let expires):
+        case .pending(let code, let expires, let approvalID):
             json += #""pending","verification_code":\#(string(code)),"expires_at":\#(string(expires))"#
+            if let approvalID { json += #","approval_id":\#(string(approvalID))"# }
         case .approved(let token, let appKey):
             json += #""approved""#
             if let token { json += #","device_token":\#(string(token))"# }
@@ -202,7 +203,12 @@ public enum RelayPairingCodec {
         case "pending":
             guard let code = object["verification_code"] as? String, let expires = object["expires_at"] as? String
             else { throw RelayPairingDecodeError.malformed }
-            return .pending(verificationCode: code, expiresAt: expires)
+            var approvalID: String?
+            if let raw = object["approval_id"] {
+                guard let text = raw as? String else { throw RelayPairingDecodeError.malformed }
+                approvalID = text
+            }
+            return .pending(verificationCode: code, expiresAt: expires, approvalID: approvalID)
         case "approved":
             var token: String?
             if let raw = object["device_token"] {

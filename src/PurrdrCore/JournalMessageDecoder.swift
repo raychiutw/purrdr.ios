@@ -10,7 +10,8 @@ public enum JournalMessageDecoder {
         else { return nil }
         let date = (object["date"] as? String).flatMap(TranscriptJSON.date)
         let parts = (object["parts"] as? [[String: Any]] ?? []).map(part(from:))
-        return TranscriptMessage(id: id, role: role, date: date, isSidechain: object["isSidechain"] as? Bool ?? false, parts: parts)
+        return TranscriptMessage(id: id, role: role, date: date, isSidechain: object["isSidechain"] as? Bool ?? false, parts: parts,
+                                 uploads: UploadList.decode(from: object))
     }
 
     private static func part(from object: [String: Any]) -> TranscriptPart {
@@ -21,12 +22,14 @@ public enum JournalMessageDecoder {
         case "note": return .note(text ?? "")
         case "toolCall":
             if let name = object["name"] as? String {
-                return .toolCall(id: object["id"] as? String, name: name, input: object["input"] as? String ?? "", path: object["path"] as? String)
+                return .toolCall(id: object["id"] as? String, name: name, input: object["input"] as? String ?? "", path: object["path"] as? String,
+                                 displayName: (object["displayName"] as? String).flatMap { $0.isEmpty ? nil : $0 })
             }
         case "toolResult":
             // 截斷的結果才帶來源(truncated 與 source 同時有才算,#901)。
             let source = (object["truncated"] as? Bool == true ? object["source"] as? String : nil).flatMap { $0.isEmpty ? nil : $0 }
-            return .toolResult(callID: object["callId"] as? String, text: text ?? "", isError: object["isError"] as? Bool ?? false, source: source)
+            return .toolResult(callID: object["callId"] as? String, text: text ?? "", isError: object["isError"] as? Bool ?? false, source: source,
+                               question: QuestionResult.decode(from: object), delegation: DelegationResult.decode(from: object))
         case "skill":
             if let name = object["name"] as? String { return .skill(name: name) }
         case "interruption":
@@ -46,6 +49,7 @@ public enum JournalMessageDecoder {
                 return .delegation(DelegationCall(
                     kind: kind, callID: object["callId"] as? String, title: object["title"] as? String, detail: object["detail"] as? String,
                     agentType: object["agentType"] as? String, model: object["model"] as? String,
+                    modelDisplay: object["modelDisplay"] as? String,
                     isBackground: object["isBackground"] as? Bool ?? false))
             }
         case "taskNotification":

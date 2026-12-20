@@ -27,12 +27,10 @@ struct HostNotificationsRow: View {
     let status: HostNotificationsStatus
 
     var body: some View {
-        Section {
-            NavigationLink(value: SettingsRoute.notifications(host)) {
-                HostRowLabel(title: "Host Notifications", detail: status.text)
-            }
-            .accessibilityIdentifier("hosts.notifications")
+        NavigationLink(value: SettingsRoute.notifications(host)) {
+            HostRowLabel(title: "Host Notifications", detail: status.text)
         }
+        .accessibilityIdentifier("hosts.notifications")
     }
 }
 
@@ -57,285 +55,118 @@ struct HostNotificationsPage: View {
     }
 }
 
-/// 主機詳細頁上的 Agent 區(#854、#1148、#1265、#1353、#1354):每種 Agent 一列(啟用開關加一句狀態),就地展開依序是「常用」「用量讀取」「進階」,
-/// 沒有獨立的 Agent 頁(設定最多 3 層)。展開用系統 `DisclosureGroup`;編排規則在 `AgentExpansionPlan`。
-/// 開著的才顯示用量、才能在這台主機新增聊天;需要設定的 Agent 預設展開;開關打開就展開、關閉就收合。
-/// 寫入主機設定的同意 sheet 掛在整頁(`AgentHookConsents`,由主機詳細頁掛上),不掛在列上(#1262)。
+/// 主機詳細頁上的 Agent 區(#854、#1417、#1486):每種 Agent 一列——頭像、名稱、一句狀態、啟用開關,沒有子開關、小標題、同意畫面與確認對話框。
+/// 啟用 Agent 就是同意(ADR-0002、ADR-0020 補遺):開關送主機的啟用或停用,畫面用主機回的狀態。
+/// 開著的才顯示用量、才能在這台主機新增聊天。一句狀態的規則在 `AgentRowStatus`;只在狀況出現時才有的說明(失敗、鎖住、唯讀)保留。
 struct HostAgentsContent: View {
     let host: HostSelection
     let model: HostAgentSettingsModel
-    let integration: AgentIntegrationModel?
-    let statusModels: HostStatusModels?
-    let settings: HostSettings?
     let isReadOnly: Bool
-    @Binding var antigravityUsage: PlanUsageModel?
 
     static let scrollAnchor = "hosts.agents.section"
 
-    @Environment(\.usageSections) private var usageSections
-    /// 使用者點過的展開狀態,以及開關動作造成的展開或收合;沒有時依「需要設定」決定預設。
-    @State private var userExpanded: [AgentID: Bool] = [:]
-    @State private var advancedOpen: Set<AgentID> = []
-
     var body: some View {
-        Group {
+        Section {
             ForEach(model.rows) { row in
-                Section {
-                    header(row)
-                    status(for: row)
-                        .padding(.leading, 48)
-                        .listRowSeparator(.hidden, edges: .top)
-                    if !plan(for: row).isEmpty {
-                        DisclosureGroup(isExpanded: expansion(for: row)) {
-                            expandedContent(row)
-                        } label: {
-                            // 帶 Agent 名,VoiceOver 才分得出是哪一種 Agent 的展開。
-                            Text("\(row.name) Settings")
-                                .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
-                                // 展開狀態寫成 value:UI 測試靠它決定要不要點(系統沒有公開)。
-                                .accessibilityValue(Text(verbatim: expansion(for: row).wrappedValue ? "expanded" : "collapsed"))
-                        }
-                    }
+                header(row)
+                if model.statusLine(for: row.agent).offersRetry {
+                    recovery(row)
                 }
-                .id(row.agent == model.rows.first?.agent ? Self.scrollAnchor : row.agent.canonicalName)
+            }
+            if isReadOnly {
+                Text("This device can’t change the host. These switches only affect this phone.")
+                    .font(.footnote) // help:exempt 唯讀裝置的停用原因
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("hosts.agents.readOnly")
             }
         }
-        .task {
-            await model.load()
-            await integration?.refreshIfNeeded()
-            await statusModels?.settings.loadIfNeeded()
-            if antigravityUsage == nil, model.rows.contains(where: { $0.agent == .agy }) {
-                antigravityUsage = usageSections?.planUsage(host, .agy)
-            }
-        }
+        .id(Self.scrollAnchor)
+        .task { await model.load() }
     }
 
-    // MARK: 列(啟用開關與一句狀態)
-
-    /// 啟用開關加一句狀態(整列是 Toggle,辨識碼 `hosts.agents.<名稱>`);展開在下一列的系統 DisclosureGroup。
+    /// 啟用開關,名稱下方是一句狀態;整列是 Toggle,辨識碼 `hosts.agents.<名稱>`。
     private func header(_ row: HostAgentSettingsModel.Row) -> some View {
         let key = row.agent.canonicalName
-        return Toggle(isOn: Binding(get: { row.isEnabled }, set: { setEnabled(row, $0) })) {
+        return Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(row.agent, $0) })) {
             HStack(spacing: 12) {
                 AgentKindAvatar(kind: AgentID(herdrName: key))
                     .accessibilityHidden(true)
-                Text(verbatim: row.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: row.name)
+                    status(for: row)
+                }
             }
         }
         .accessibilityIdentifier("hosts.agents.\(key)")
     }
 
-    /// 開關事件優先於上一次手動的展開狀態:打開就展開、關閉就收合並結束進階區(#1353)。
-    private func setEnabled(_ row: HostAgentSettingsModel.Row, _ isOn: Bool) {
-        model.setEnabled(row.agent, isOn)
-        userExpanded[row.agent] = AgentExpansionPlan.expandedAfterToggle(isEnabled: isOn)
-        if !isOn { advancedOpen.remove(row.agent) }
-    }
-
-    /// 列的一句狀態:需要設定(橙)、沒偵測到、已停用(次要色);都不是且偵測到就說在主機上找到了。
     @ViewBuilder
     private func status(for row: HostAgentSettingsModel.Row) -> some View {
-        let id = "hosts.agents.status.\(row.agent.canonicalName)"
-        switch AgentSetupPresentation.badge(row, status: integration?.status(for: row.agent)) {
-        case .needsSetup:
-            Label("Needs Setup", systemImage: "exclamationmark.circle")
-                .font(.footnote) // help:exempt 列的狀態,非說明
-                .foregroundStyle(.orange)
-                .accessibilityIdentifier("\(id).needsSetup")
-        case .notDetected:
-            Label("Not found", systemImage: "questionmark.circle")
-                .font(.footnote) // help:exempt 列的狀態,非說明
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("\(id).notDetected")
-        case .turnedOff:
-            Label("Off", systemImage: "circle.slash")
-                .font(.footnote) // help:exempt 列的狀態,非說明
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("\(id).off")
-        case nil:
-            if row.detection == .detected {
-                Text("Found on this host")
-                    .font(.footnote) // help:exempt 列的狀態,非說明
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("\(id).found")
-            }
-        }
-    }
-
-    // MARK: 展開內容
-
-    private func expansion(for row: HostAgentSettingsModel.Row) -> Binding<Bool> {
-        Binding(
-            get: { userExpanded[row.agent] ?? defaultExpanded(row) },
-            set: { userExpanded[row.agent] = $0 })
-    }
-
-    /// 沒點過時,需要設定(或安裝中、剛裝好要重開)就預設展開。
-    private func defaultExpanded(_ row: HostAgentSettingsModel.Row) -> Bool {
-        guard let integration else { return false }
-        return AgentSetupPresentation.needsSetup(row, status: integration.status(for: row.agent)) || showsIntegration(row, integration)
-    }
-
-    /// 整合列的出現條件(同改版前):已啟用、偵測到、狀態不是最新或讀不到。
-    private func showsIntegration(_ row: HostAgentSettingsModel.Row, _ integration: AgentIntegrationModel) -> Bool {
-        row.isEnabled && row.detection == .detected && integration.status(for: row.agent) != .fine
-            && integration.status(for: row.agent) != .unknown
-    }
-
-    private func plan(for row: HostAgentSettingsModel.Row) -> AgentExpansionPlan {
-        .make(
-            agent: row.agent, isEnabled: row.isEnabled, detectionMissing: row.detection == .notDetected,
-            showsIntegration: integration.map { showsIntegration(row, $0) } ?? false, isReadOnly: isReadOnly)
-    }
-
-    @ViewBuilder
-    private func expandedContent(_ row: HostAgentSettingsModel.Row) -> some View {
-        let plan = plan(for: row)
         let key = row.agent.canonicalName
-        ForEach(plan.groups, id: \.self) { group in
-            switch group {
-            case .common:
-                groupHeader("Common", id: "hosts.agents.\(key).group.common")
-                ForEach(plan.common, id: \.self) { item in
-                    itemView(item, row: row)
-                }
-                if plan.needsEnable {
-                    Text("Turn this Agent on to change its settings.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("hosts.agents.\(key).needsEnable")
-                }
-            case .usageReading:
-                groupHeader("Usage Reading", id: "hosts.agents.\(key).group.usage")
-                AgentUsageReadingRows(
-                    agent: row.agent, kind: plan.usageReading, isDisabled: plan.usageIsDisabled,
-                    model: row.agent == .agy ? antigravityUsage : nil)
-            case .advanced:
-                DisclosureGroup(isExpanded: advancedBinding(row.agent)) {
-                    ForEach(plan.advanced, id: \.self) { item in
-                        itemView(item, row: row)
-                    }
-                } label: {
-                    Text("Advanced")
-                        .accessibilityIdentifier("hosts.agents.\(key).advanced")
-                }
-            }
-        }
-        if plan.readOnlyNote {
-            Text("Read-only devices can’t change this")
-                .font(.footnote) // help:exempt 唯讀裝置的停用原因
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("hosts.agents.\(key).readOnly")
+        let id = "hosts.agents.status.\(key)"
+        switch model.statusLine(for: row.agent) {
+        case .updateHostService:
+            warning("Update the host service to set this up", id: "\(id).updateHostService")
+        case .requestFailed:
+            warning("Couldn’t reach the host", id: "\(id).requestFailed")
+        case .setupFailed:
+            warning("Setup didn’t finish", id: "\(id).setupFailed")
+        case .locked:
+            warning(Self.lockedText(model.lockedReason(for: row.agent)), id: "\(id).locked")
+        case .restartAgent:
+            plain("Close \(row.name) on the host and open it again", id: "\(id).restart")
+        case .otherDevices(let count):
+            plain("\(count) other devices also use this", id: "\(id).otherDevices")
+        case .detected:
+            plain("Found on this host", id: "\(id).found")
+        case .notFound:
+            plain("Not found", id: "\(id).notFound")
+        case .none:
+            EmptyView()
         }
     }
 
-    private func advancedBinding(_ agent: AgentID) -> Binding<Bool> {
-        Binding(
-            get: { advancedOpen.contains(agent) },
-            set: { if $0 { advancedOpen.insert(agent) } else { advancedOpen.remove(agent) } })
+    /// 被鎖住時每個原因碼一句白話下一步(purrdr.host#393);認不得的原因碼用通用說明。
+    static func lockedText(_ reason: AgentActivationReason?) -> LocalizedStringKey {
+        switch reason {
+        case .claudeSettingsLocked: "Claude Code on the host is set to block this. Change that setting, then switch this on again"
+        case .claudeSettingsUnreadable: "Claude Code’s settings on the host can’t be read. Fix or delete that file, then switch this on again"
+        case .codexConfigUnreadable: "Codex’s settings on the host can’t be read. Fix or delete that file, then switch this on again"
+        case .codexConfigReadOnly: "Codex’s settings on the host can’t be changed. Make that file editable, then switch this on again"
+        case .antigravityApprovalUnreadable: "Antigravity’s approval settings on the host can’t be read. Fix or delete that file, then switch this on again"
+        case .antigravityApprovalReadOnly: "Antigravity’s approval settings on the host can’t be changed. Make that file editable, then switch this on again"
+        case .antigravityUsageUnreadable: "Antigravity’s usage settings on the host can’t be read. Fix or delete that file, then switch this on again"
+        case .antigravityUsageReadOnly: "Antigravity’s usage settings on the host can’t be changed. Make that file editable, then switch this on again"
+        case .failed, .unrecognized, nil: "Blocked by a setting on the host"
+        }
     }
 
-    private func groupHeader(_ title: LocalizedStringKey, id: String) -> some View {
-        Text(title)
-            .font(.footnote.weight(.semibold)) // help:exempt 展開裡的組別標題
+    private func plain(_ text: LocalizedStringKey, id: String) -> some View {
+        Text(text)
+            .font(.footnote) // help:exempt 列的狀態,非說明
             .foregroundStyle(.secondaryText)
-            .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(id)
     }
 
+    private func warning(_ text: LocalizedStringKey, id: String) -> some View {
+        Label(text, systemImage: "exclamationmark.circle")
+            .font(.footnote) // help:exempt 列的狀態,非說明
+            .foregroundStyle(.orange)
+            .keepsIconColor()
+            .accessibilityIdentifier(id)
+    }
+
+    /// 失敗時才有:「再試一次」(再送一次啟用)與可拷貝到主機的指令。
     @ViewBuilder
-    private func itemView(_ item: AgentExpansionPlan.Item, row: HostAgentSettingsModel.Row) -> some View {
-        switch item {
-        case .detection:
-            if let detection = detectionText(row.detection) {
-                detection
-                    .font(.footnote) // help:exempt 偵測狀態,非說明
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("hosts.agents.\(row.agent.canonicalName).detection")
-            }
-        case .integration:
-            if let integration {
-                AgentIntegrationRow(
-                    agentName: row.name, status: integration.status(for: row.agent),
-                    canInstall: integration.canInstall && !isReadOnly,
-                    install: { Task { await integration.requestInstall(row.agent) } }, agent: row.agent)
-            }
-        case .claudeHook:
-            if let hooks = statusModels?.claudeHooks { ClaudeHooksSection(model: hooks) }
-        case .antigravityHook:
-            if let hooks = statusModels?.antigravityHooks { AntigravityHooksSection(model: hooks) }
-        case .codexTitle:
-            if let title = statusModels?.codexTitle { CodexPaneTitleSection(model: title) }
-        case .codexLauncher:
-            if let launcher = settings?.codexLauncher { CodexLauncherRows(model: launcher, isReadOnly: isReadOnly) }
+    private func recovery(_ row: HostAgentSettingsModel.Row) -> some View {
+        let key = row.agent.canonicalName
+        if !isReadOnly {
+            Button("Try Again") { model.retry(row.agent) }
+                .listAction()
+                .accessibilityIdentifier("hosts.agents.\(key).retry")
         }
-    }
-
-    private func detectionText(_ detection: HostAgentSettingsModel.Detection) -> Text? {
-        switch detection {
-        case .detected: Text("Found on this host")
-        case .notDetected: Text("Not found")
-        case .checking, .unknown: nil
-        }
-    }
-}
-
-/// 各種 hook 與設定的同意 sheet(統一的「寫入主機設定」);一次只會有一個 model 在等同意,
-/// 所以只掛一個 sheet(多個 sheet 修飾詞疊在同一個畫面上時,SwiftUI 只呈現其中一個)。
-/// 用 `sheet(item:)`:收起的動畫期間 SwiftUI 保留最後的項目,內容不會閃成空白。
-struct AgentHookConsents: ViewModifier {
-    let statusModels: HostStatusModels?
-    let launcher: CodexLauncherModel?
-    let usage: PlanUsageModel?
-
-    private enum Pending: String, Identifiable {
-        case claude, antigravity, codexTitle, codexLauncher, antigravityUsage
-        var id: String { rawValue }
-    }
-
-    private var pending: Pending? {
-        if statusModels?.claudeHooks?.isConfirmingInstall == true { return .claude }
-        if statusModels?.antigravityHooks?.isConfirmingInstall == true { return .antigravity }
-        if statusModels?.codexTitle?.isConfirmingInstall == true { return .codexTitle }
-        if launcher?.isConfirmingInstall == true { return .codexLauncher }
-        if let usage, case .confirming = usage.state { return .antigravityUsage }
-        return nil
-    }
-
-    func body(content: Content) -> some View {
-        content.sheet(item: Binding(get: { pending }, set: { if $0 == nil { cancelPending() } })) { item in
-            switch item {
-            case .claude:
-                WriteHostConsentSheet(
-                    consent: .claudeHook, idPrefix: "hostStatus.claudeHook.consent",
-                    agree: { statusModels?.claudeHooks?.acceptInstall() }, cancel: { statusModels?.claudeHooks?.cancelConfirmation() })
-            case .antigravity:
-                WriteHostConsentSheet(
-                    consent: .antigravityApproval, idPrefix: "hostStatus.antigravityHook.consent",
-                    agree: { statusModels?.antigravityHooks?.acceptInstall() }, cancel: { statusModels?.antigravityHooks?.cancelConfirmation() })
-            case .codexTitle:
-                WriteHostConsentSheet(
-                    consent: .codexPaneTitle, idPrefix: "hostStatus.codexTitle.consent",
-                    agree: { statusModels?.codexTitle?.acceptInstall() }, cancel: { statusModels?.codexTitle?.cancelConfirmation() })
-            case .codexLauncher:
-                WriteHostConsentSheet(
-                    consent: .codexLauncher, idPrefix: "settings.codexLauncher.consent",
-                    agree: { launcher?.acceptInstall() }, cancel: { launcher?.cancelConsent() })
-            case .antigravityUsage:
-                WriteHostConsentSheet(
-                    consent: .antigravityUsage, idPrefix: "hosts.agents.agy.usage.consent",
-                    agree: { usage?.acceptConsent() }, cancel: { usage?.cancelConsent() })
-            }
-        }
-    }
-
-    private func cancelPending() {
-        switch pending {
-        case .claude: statusModels?.claudeHooks?.cancelConfirmation()
-        case .antigravity: statusModels?.antigravityHooks?.cancelConfirmation()
-        case .codexTitle: statusModels?.codexTitle?.cancelConfirmation()
-        case .codexLauncher: launcher?.cancelConsent()
-        case .antigravityUsage: usage?.cancelConsent()
-        case nil: break
+        if model.statusLine(for: row.agent).showsManualCommand, model.failedIntegration(for: row.agent) {
+            AgentIntegrationManualCommand(command: AgentIntegrationCatalog.manualCommand(for: row.agent), idPrefix: "hosts.agents.\(key).integration")
         }
     }
 }

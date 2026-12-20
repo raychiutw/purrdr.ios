@@ -217,11 +217,12 @@ private struct FileOperationsPresentations: ViewModifier {
             } message: {
                 deleteMessage
             }
-            .sheet(isPresented: renameIsPresented) { RenameSheet(operations: operations) }
-            .sheet(isPresented: folderIsPresented) { NewFolderSheet(operations: operations) }
+            .sheet(isPresented: renameIsPresented) { RenameSheet(operations: operations).interruptionTask() }
+            .sheet(isPresented: folderIsPresented) { NewFolderSheet(operations: operations).interruptionTask() }
             .sheet(isPresented: transferIsPresented) {
                 if let transfer = operations.transfer {
                     DestinationPickerSheet(operations: operations, kind: transfer.kind, picker: transfer.picker)
+                        .interruptionTask()
                 }
             }
     }

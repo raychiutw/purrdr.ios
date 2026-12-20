@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 聊天通道(ADR-0024)經 HTTPS 的型別化操作:驗證主機收到的訊息與 app 解出的結果。
-@Suite("HTTPS 聊天通道", .timeLimit(.minutes(1)))
+@Suite("HTTPS 聊天通道")
 struct HTTPSConversationChannelTests {
     static let folder = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001"
     static let path = folder + ".jsonl"

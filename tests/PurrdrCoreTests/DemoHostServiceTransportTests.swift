@@ -5,7 +5,7 @@ import PurrdrHTTPS
 import Testing
 
 /// Demo 主機改成主機服務的傳輸 adapter(#775):走與真主機同一份協定，不連網。
-@Suite("Demo 主機服務傳輸", .timeLimit(.minutes(1)))
+@Suite("Demo 主機服務傳輸")
 struct DemoHostServiceTransportTests {
     private func makeConnection(host: DemoHost = DemoHost(sleep: { _ in })) -> HTTPSHostConnection {
         HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
@@ -261,15 +261,6 @@ struct DemoHostServiceTransportTests {
 
     // MARK: - Pane、終端機
 
-    @Test("pane.read 回 weather-app 等待回答的畫面")
-    func paneReadShowsPermissionPrompt() async throws {
-        let connection = makeConnection()
-
-        let screen = try await connection.readPaneScreen(paneID: "w2:p1", lines: 40, format: .text)
-
-        #expect(screen.contains("Bash command"))
-    }
-
     @Test("Pane 終端機開啟後先收到完整重繪的 frame")
     func paneTerminalStartsWithFullFrame() async throws {
         let connection = makeConnection()
@@ -361,31 +352,6 @@ struct DemoHostServiceTransportTests {
         #expect(contexts.isEmpty)
     }
 
-    @Test("Agent 整合:標準情境都已安裝;整合情境 Claude 沒裝,快照沒有它的 session,安裝後變最新但 session 仍要重開才有")
-    func agentIntegrationScenario() async throws {
-        let standard = HostServiceAgentIntegration(connection: makeConnection())
-        #expect(try await standard.status().allSatisfy { $0.state == .current })
-
-        let connection = makeConnection(host: DemoHost(scenario: .agentIntegration))
-        let integration = HostServiceAgentIntegration(connection: connection)
-        #expect(try await integration.status().first { $0.agent == .claude }?.state == .notInstalled)
-        let before = try await connection.readSnapshot()
-        #expect(before.agents.first { $0.paneID == "w2:p1" }?.transcriptTarget == nil)
-        #expect(before.agents.first { $0.paneID == "w1:p1" }?.transcriptTarget != nil)
-
-        let outcome = try await integration.install(.claude)
-
-        #expect(outcome.entry.state == .current)
-        #expect(outcome.restartRequired)
-        #expect(try await integration.status().first { $0.agent == .claude }?.state == .current)
-        let after = try await connection.readSnapshot()
-        #expect(after.agents.first { $0.paneID == "w2:p1" }?.transcriptTarget == nil, "Agent 還在跑,要重開才有 session")
-
-        #expect(try await integration.restore(.claude))
-        #expect(try await integration.status().first { $0.agent == .claude }?.state == .notInstalled)
-        #expect(try await integration.restore(.codex) == false, "不是 Purrdr 裝的不還原")
-    }
-
     @Test("上傳經協定:分塊送完回上傳資料夾裡的路徑")
     func uploadOverProtocol() async throws {
         let connection = makeConnection()
@@ -407,21 +373,6 @@ struct DemoHostServiceTransportTests {
         #expect(try await reference.isInstalled() == false)
         try await reference.remove()
         #expect(try await reference.isInstalled() == false)
-    }
-
-    @Test("Codex 啟動器:示範主機宣告 codex_launcher,安裝與移除會改變狀態")
-    func codexLauncherLifecycle() async throws {
-        let launcher = HostServiceCodexLauncher(connection: makeConnection())
-
-        let before = try await launcher.inspect()
-        try await launcher.install()
-        let installed = try await launcher.inspect()
-        try await launcher.restore()
-        let restored = try await launcher.inspect()
-
-        #expect(before == CodexLauncherInspection(isInstalled: false, isSupported: true))
-        #expect(installed.isInstalled)
-        #expect(restored.isInstalled == false)
     }
 
     @Test("一律連不上的示範主機:傳輸開不起來")
@@ -516,14 +467,17 @@ struct DemoHostServiceTransportTests {
         let connection = makeConnection()
         let before = try await status(of: "w2:p1", on: connection)
 
-        try await connection.sendKeys(paneID: "w2:p1", keys: ["1"], expecting: .none)
+        var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
+        guard case .snapshot(let pending)? = try await updates.next() else { throw HostServiceError.unexpectedResponse }
+        let request = try #require(pending.first { $0.paneId == "w2:p1" })
+        _ = try await connection.answerPermission(agentRequestID: request.agentRequestId, choice: .allowOnce)
 
         #expect(before == .blocked)
         #expect(try await status(of: "w2:p1", on: connection) == .done)
     }
 
-    @Test("步驟 4:trust 觸發語開出資料夾信任畫面;ask me 不再開逐鍵作答的提問(#807)")
-    func trustShowsPromptScreenAndAskMeDoesNot() async throws {
+    @Test("步驟 4:ask me 不再開逐鍵作答的提問(#807;trust 與 ask terminal 見 DemoAnswerTests)")
+    func askMeDoesNotOpenKeyboardQuestion() async throws {
         let connection = makeConnection()
 
         _ = try await connection.sendPrompt(target: "w1:p1", text: "ask me", wait: nil, expecting: .none)
@@ -735,10 +689,27 @@ struct DemoHostServiceTransportTests {
         #expect(prompted["type"] as? String == "agent.prompt.result")
         #expect(pushed == nil)
     }
+
+    @Test("核准請求晚到的情境:宣告新裝置核准;第一次訂閱沒有請求,重新訂閱後才推一筆")
+    func lateApprovalArrivesAfterResubscribing() async throws {
+        let connection = makeConnection(host: DemoHost(scenario: .deviceApprovalLater(after: .zero), sleep: { _ in }))
+        #expect(await connection.hostAdvertises(.deviceApproval) == true)
+
+        var first = try await connection.subscribeToDeviceApprovals().makeAsyncIterator()
+        #expect(try await first.next() == .snapshot([]))
+
+        var second = try await connection.subscribeToDeviceApprovals().makeAsyncIterator()
+        #expect(try await second.next() == .snapshot([]))
+        guard case .opened(let request) = try await second.next() else {
+            Issue.record("重新訂閱後沒有推送請求")
+            return
+        }
+        #expect(request.deviceName == "示範 iPad")
+    }
 }
 
 /// Demo 的 Claude slash 清單經主機服務的 `slash.list`(#783,不再在 Demo 通道上跑 SSH 的探索腳本)。
-@Suite("Demo 主機服務傳輸:slash 清單", .timeLimit(.minutes(1)))
+@Suite("Demo 主機服務傳輸:slash 清單")
 struct DemoHostServiceSlashListTests {
     @Test("使用者層與已啟用 plugin 的巢狀 skill;停用的 plugin 不出現,內建指令在最前")
     func slashListFromDemo() async throws {

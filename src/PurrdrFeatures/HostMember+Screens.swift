@@ -112,7 +112,7 @@ extension HostMember {
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
                 diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel(),
                 // 依序送出(#892):與這台主機的離線佇列同一條。
-                sendLane: environment.offlineQueues.lane(for: host), claudeHooks: claudeHooksModel()),
+                sendLane: environment.offlineQueues.lane(for: host)),
             // 模型目錄(#385、#783):主機快取(主機服務)→ 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: capabilities.modelCatalog.value, publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
@@ -145,19 +145,12 @@ extension HostMember {
         }
     }
 
-    /// 這台主機的主機設定(#274):主機頁(主機清單的 ⓘ)下方的 You should know、Codex 啟動器。
+    /// 這台主機的主機設定(#274):主機頁(主機清單的 ⓘ)下方的 You should know。
     /// 不是已存主機時是 `nil`;這台主機沒有的項目(HTTPS 沒有通道,#730)在 `HostSettings` 裡是 `nil`,畫面不顯示。
     package func settings() -> HostSettings? {
         guard case .host(let id) = host, environment.roster.isSaved(id) else { return nil }
-        // You should know 與 Codex 啟動器都走主機服務(#796、#783);連線沒有的項目是 `nil`,畫面不顯示。
-        let launcher = codexLauncherModel()
-        return HostSettings(
-            youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow, codexLauncher: launcher)
-    }
-
-    /// 改用中繼時讀 `relay.access` 的讀取器(#1331):走現有的 HTTPS／SSH 橋接連線(**不走中繼連線**);沒有主機服務連線(UI 測試的替身)時沒有。
-    package func relayAccessReader() -> HostServiceRelayStatusReader? {
-        capabilities.hostServiceConnection.value.map { HostServiceRelayStatusReader(connection: $0) }
+        // You should know 走主機服務(#783);連線沒有的項目是 `nil`,畫面不顯示。
+        return HostSettings(youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow)
     }
 
     /// 這台主機的 Agent 整合 model(#828):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。
@@ -165,29 +158,24 @@ extension HostMember {
         if let agentIntegration { return agentIntegration }
         guard let connection = capabilities.hostServiceConnection.value else { return nil }
         let model = AgentIntegrationModel(
-            provider: HostServiceAgentIntegration(connection: connection), consent: environment.agentIntegrationConsent,
-            hostKey: host.storedValue, isReadOnly: { [state] in state.readOnly.isReadOnly })
+            activation: connection,
+            advertises: { [capabilities] in await capabilities.hostServiceConnection.value?.hostAdvertises(.agentActivation) },
+            isReadOnly: { [state] in state.readOnly.isReadOnly },
+            reportUnknown: { [reporter = UnknownInterpretationReporter(), environment] kinds in
+                reporter.note(kinds: kinds, to: environment.diagnosticEvents())
+            },
+            onActivated: { [weak self] agent in self?.recordActivated(agent) })
         agentIntegration = model
         return model
     }
 
-    /// 這台主機的 Claude Code hook 設定 model(#989):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。
-    private func claudeHooksModel() -> ClaudeHooksSettingsModel? {
-        if let claudeHooks { return claudeHooks }
-        guard let connection = capabilities.hostServiceConnection.value else { return nil }
-        let model = ClaudeHooksSettingsModel(connection: connection)
-        claudeHooks = model
-        return model
-    }
-
-    /// Codex 啟動器的 model:每台主機只建一次(畫面每次重繪都會呼叫,已有就不再寫回,否則改了被觀察的狀態會無限重繪)。
-    /// 沒有主機服務連線(UI 測試的替身)時沒有。
-    private func codexLauncherModel() -> CodexLauncherModel? {
-        if let codexLauncher { return codexLauncher }
-        guard let connection = capabilities.hostServiceConnection.value else { return nil }
-        let launcher = CodexLauncherModel(host: HostServiceCodexLauncher(connection: connection))
-        codexLauncher = launcher
-        return launcher
+    /// 這支裝置替某個 Agent 送出啟用成功:本機的「啟用哪些 Agent」一起加上它,設定頁的開關才與主機的啟用一致
+    /// (使用者決定:自己關掉的 Agent,打開它的聊天會自動重新啟用)。不是已存主機時不做事。
+    package func recordActivated(_ agent: AgentID) {
+        guard case .host(let id) = host, environment.roster.isSaved(id) else { return }
+        let enabled = environment.roster.enabledAgents(on: host)
+        guard !enabled.contains(agent) else { return }
+        environment.roster.setEnabledAgents(enabled.union([agent]), for: id)
     }
 
     /// 主機頁「Agent」子頁的 model;不是已存主機(範例主機)時是 `nil`。
@@ -199,7 +187,13 @@ extension HostMember {
             enabled: roster.enabledAgents(on: selection),
             detect: { [self] in try await detectAgents() },
             save: { roster.setEnabledAgents($0, for: id) },
-            current: { roster.enabledAgents(on: selection) })
+            current: { roster.enabledAgents(on: selection) },
+            activation: capabilities.hostServiceConnection.value,
+            advertises: { [capabilities] in await capabilities.hostServiceConnection.value?.hostAdvertises(.agentActivation) },
+            isReadOnly: { [state] in state.readOnly.isReadOnly },
+            reportUnknown: { [reporter = UnknownInterpretationReporter(), environment] kinds in
+                reporter.note(kinds: kinds, to: environment.diagnosticEvents())
+            })
     }
 
     /// 這台主機能不能在既有 Workspace 新增聊天(列長按選單的「在此新增聊天」,也是新增聊天能不能選既有 Workspace 的條件)。

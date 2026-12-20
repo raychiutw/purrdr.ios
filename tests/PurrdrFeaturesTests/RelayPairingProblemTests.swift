@@ -95,4 +95,11 @@ struct RelayPairingProblemTests {
         #expect(RelayPairingProblem.expired.canScanAgain)
         #expect(RelayPairingProblem.denied.canScanAgain)
     }
+
+    @Test("不是同一台主機(#1375):只請使用者在對的主機上重新產生 QR code,不說要刪掉重加(重裝有確認流程)")
+    func differentHostOnlyAsksForANewQRCode() {
+        let steps = RelayPairingProblem.differentHost.steps
+        #expect(steps.count == 1)
+        #expect(steps.first?.contains("remove") == false)
+    }
 }

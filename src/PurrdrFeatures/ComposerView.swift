@@ -27,7 +27,8 @@ final class ConversationVisibleHeight {
 ///   收鍵盤靠對話往下拖曳與點空白處(`ConversationView`)。
 /// - 送出鈕是唯一 tinted 主要動作(44pt),送出中顯示轉圈。「+」與送出都 ≥ 44pt;離線時「+」停用外觀、點了說明。
 /// - agent 工作中時，玻璃卡片最上面是工作中膠囊(#220,`StopBar`,不含停止鈕);輸入框內動作鈕依 `ComposerActionMode`:
-///   工作中且沒有可送的內容是停止(`ComposerStopButton`),有文字或附件變送出,清空回停止(#1366)。
+///   工作中、鍵盤沒升起且沒有可送的內容是停止(`ComposerStopButton`);點開鍵盤就換成送出(不等打字),
+///   有文字或附件也是送出;收起鍵盤且沒有內容回停止(#1366)。
 /// - 自訂回答(#120):點問題卡的「Type something.」後輸入框取得焦點、提示改成打回答，上方有可取消的說明;
 ///   這時不能附圖。打過字之後清空輸入框也會取消(#127,`ConversationModel`)。
 /// - 鍵盤出現時 You should know 註記與建議提示詞依 `ComposerKeyboardLayout` 收成一行或暫時拿掉，對話至少留最小可見高度(#196)。
@@ -44,9 +45,6 @@ struct ComposerBar: View {
     @State private var isDropTargeted = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    /// 最近一次的鍵盤高度:slash 面板取代輸入框時佔同樣高度(#624)。沒看過鍵盤時用預設值。
-    @State private var keyboardHeight = SlashPanelLayout.defaultHeight
     /// 內文一行的高度(最小對話可見高度用)。
     @ScaledMetric(relativeTo: .body) private var bodyLineHeight = 22.0
     /// 鍵盤出現時註記與建議提示詞的顯示方式(#196)。
@@ -75,31 +73,11 @@ struct ComposerBar: View {
         // 唯讀裝置(#60):沒有輸入框與送出鈕;說明只在頂部浮動橫幅出現一次(#348),輸入列不重複。
         // 這裡讀 `model.isReadOnly` 而不是橫幅:離線時橫幅是「離線」,但輸入列仍然不能送。
         if !model.isReadOnly {
-            Group {
-                if let panel = inlinePanel {
-                    // 輸入框變成面板(#624):面板取代輸入框、佔住鍵盤位置,草稿留在 model。
-                    SlashPanelBar(model: model, panel: panel, height: sizeClass == .regular ? SlashPanelLayout.regularHeight : keyboardHeight)
-                        .padding(.horizontal)
-                        .padding(.bottom, 8)
-                } else {
-                    composer
-                }
-            }
-                .onChange(of: inlinePanel != nil) { _, shown in
-                    // 輸入框被拿掉時系統不會回報失焦,自己清掉,讓讓位規則不以為鍵盤還在。
-                    if shown { isFocused = false }
-                }
+            composer
                 .onChange(of: model.composerFocusRequest) { _, _ in
-                    // 引用 Agent 的話後(#894):叫出鍵盤,使用者接著打字;面板開著時不搶焦點。
-                    if inlinePanel == nil { isFocused = true }
+                    // 引用 Agent 的話後(#894):叫出鍵盤,使用者接著打字。
+                    isFocused = true
                 }
-                #if os(iOS)
-                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-                    guard let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
-                          frame.height >= SlashPanelLayout.minimumHeight else { return }
-                    keyboardHeight = frame.height
-                }
-                #endif
                 // confirmationDialog:anchor 送出鈕在輸入列(safeAreaBar)裡,對話框掛在輸入列上(掛在畫面上層按了不會執行)
                 .confirmationDialog(
                     "Use mobile data?", isPresented: cellularWarningShown, titleVisibility: .visible
@@ -116,13 +94,6 @@ struct ComposerBar: View {
                     AccessibilityNotification.Announcement(String(localized: "Inserted /\(insertion.name)")).post()
                 }
         }
-    }
-
-    /// slash 指令開出的面板(窄視窗與寬視窗都取代輸入框);模型膠囊自己的 sheet 不在這裡。
-    private var inlinePanel: SlashPanel? {
-        let presentation = SlashPanelPresentation.resolve(
-            hasPanel: model.panel != nil, isChoosingModel: model.isChoosingModel)
-        return presentation == .inline ? model.panel : nil
     }
 
     private var composer: some View {
@@ -151,7 +122,6 @@ struct ComposerBar: View {
             }
             // 「You should know」:只顯示這個輸入框要送往的 session 的那則(#23)。
             // slash 選單開著時先收起：鍵盤、選單、註記同時在時，AX 字級下註記卡片被擠到截字(#35)。
-            // 面板卡片(`/model`、`/effort`)開著時也收起：浮在輸入框上的註記會蓋住卡片下半的按鈕(#366)。
             if let note = model.note, let notes = model.youShouldKnow, showsNote {
                 switch arrangement.note {
                 case .full:
@@ -240,7 +210,7 @@ struct ComposerBar: View {
                     .composerCardRole(.model)
             }
             Group {
-                switch model.composerActionMode {
+                switch model.composerActionMode(isEditing: isFocused) {
                 case .stop: ComposerStopButton(model: model)
                 case .send: ComposerSendButton(model: model, identifier: "composer.send", action: send)
                 }
@@ -294,8 +264,8 @@ struct ComposerBar: View {
         conversationHeight.arrangementChanged()
     }
 
-    /// slash 選單或面板卡片(`/model`、`/effort`)開著時註記收起:浮在輸入框上的註記會蓋住卡片下半的按鈕(#366)。
-    private var showsNote: Bool { model.note != nil && model.youShouldKnow != nil && !model.slash.isVisible && model.panel == nil }
+    /// slash 選單開著時註記收起。
+    private var showsNote: Bool { model.note != nil && model.youShouldKnow != nil && !model.slash.isVisible }
 
     /// 實際顯示的方式：完整的註記與建議卡不同時出現(註記優先)。
     private var shownArrangement: ComposerAccessoryArrangement { arrangement.sharingTopSlot(hasNote: showsNote) }
@@ -424,7 +394,7 @@ struct ComposerSendButton: View {
             Group {
                 if model.isSending {
                     ProgressView()
-                        .tint(OnProminentFillStyle())
+                        .tint(.white)
                 } else {
                     Image(systemName: "arrow.up")
                         .fontWeight(.semibold)
@@ -445,7 +415,7 @@ struct ComposerSendButton: View {
     private func styled(_ button: some View) -> some View {
         switch appearance {
         case .prominent, .sending:
-            button.filledProminentButtonStyle()
+            button.brandSolidButtonStyle()
         case .neutralDisabled:
             button.buttonStyle(NeutralDisabledSendButtonStyle())
         }
@@ -482,7 +452,7 @@ struct ComposerStopButton: View {
             Task { await model.stop() }
         }
         .menuStyle(.button)
-        .filledProminentButtonStyle()
+        .brandSolidButtonStyle()
         .buttonBorderShape(.circle)
         .frame(minWidth: 44, minHeight: 44)
         .accessibilityLabel(Text("Stop \(model.agentName)"))
@@ -546,6 +516,7 @@ private struct ComposerHintLabel: View {
         Label(text, systemImage: symbol)
             .font(.footnote)
             .foregroundStyle(.primary)
+            .keepsIconColor()
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -618,13 +589,13 @@ extension SendNotice {
         case .unconfirmed(.mayBeInTerminal): String(localized: "Couldn’t confirm delivery. The message may be stuck in the terminal.")
         case .unconfirmed(.codexNoReceipt): String(localized: "Sent to Codex, but Codex hasn’t confirmed it yet. Check the host before trying again.")
         case .unconfirmed(.hostRestarted): String(localized: "The host restarted before this message finished. Check the chat before sending again.")
-        case .panelKeysFailed: String(localized: "Couldn’t send the keys to the host. Check the panel in the terminal.")
         case .modelSwitchFailed: String(localized: "Couldn’t switch the model. This chat keeps using its current model.")
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
         case .denyReasonHasSecret: String(localized: "This note looks like it has a password or key. Remove it, then send again.")
         case .denyReasonNotSent: String(localized: "Couldn’t send your note. Check your connection, then try again.")
         case .denyReasonEnded: String(localized: "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like.")
         case .denyReasonTerminalOnly: String(localized: "Answer this in the terminal.")
+        case .denyReasonScreenChanged: String(localized: "The screen changed. Look at the latest options.")
         case .resending: String(localized: "The connection dropped. Sending again…")
         case .denyReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent. It’s back in the box; send it as a normal message if you like.")
         case .denyReasonTooLong: String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
@@ -653,9 +624,9 @@ extension SendNotice {
         case .needsAnswer: "exclamationmark.circle"
         case .agentGone, .superseded: "xmark.bubble"
         case .readOnlyDevice: "lock"
-        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
+        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
         case .offline, .resending: "wifi.slash"
-        case .rejected, .noResponse, .uploadFailed, .panelKeysFailed, .modelSwitchFailed: "exclamationmark.triangle"
+        case .rejected, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
         case .attachOffline: "wifi.slash"
         case .fileTooLarge, .fileUnreadable: "doc"
@@ -772,6 +743,7 @@ struct QueuedPromptBubbleView: View {
             HStack(spacing: 4) {
                 Label("Queued · Sends when reconnected", systemImage: "clock")
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .accessibilityIdentifier("conversation.queued.status")
                 Button(action: delete) { HitTarget("Cancel") }
                     .accessibilityIdentifier("conversation.queued.cancel")

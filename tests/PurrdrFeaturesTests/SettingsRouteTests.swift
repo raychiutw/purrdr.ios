@@ -20,6 +20,7 @@ struct SettingsRouteTests {
             "relayImport": .relayImport(importURL),
             "importFailed": .importFailed,
             "connectionMethods": .connectionMethods(id),
+            "connectionEdit": .connectionEdit(id, ConnectionID(UUID(uuidString: "00000000-0000-0000-0000-0000000000C1")!)),
             "allUsage": .allUsage,
             "account": .account,
             "plus": .plus,
@@ -28,6 +29,7 @@ struct SettingsRouteTests {
             "notifications": .notifications(.host(id)),
             "hostService": .hostService(id),
             "nameAndAppearance": .nameAndAppearance(id),
+            "herdrUpdate": .herdrUpdate(id),
             "liveActivity": .liveActivity,
             "relayServices": .relayServices,
             "demoMode": .demoMode,
@@ -104,12 +106,13 @@ struct SettingsRouteTests {
     }
 
     @MainActor
-    @Test("舊主機自動詢問分流:SSH 開 sheet、path 不動;HTTPS 到主機服務頁並只展開一次「怎麼更新」")
+    @Test("舊主機自動詢問分流:SSH 送出打斷(由最上層出口開安裝 sheet)、path 不動;HTTPS 到主機服務頁並只展開一次「怎麼更新」")
     func upgradePromptRouting() {
         let ssh = SettingsFlow()
         ssh.path = [.host(.host(Self.hostID))]
         ssh.openUpgradePrompt(.install, hostID: Self.hostID)
-        #expect(ssh.hostServiceInstallHost == Self.hostID)
+        #expect(ssh.upgradePromptHost == Self.hostID)
+        #expect(ssh.hostServiceInstallHost == nil, "自動詢問不自己掛 sheet")
         #expect(ssh.path == [.host(.host(Self.hostID))])
         #expect(!ssh.consumeUpdateInstructionsExpansion(for: Self.hostID))
 
@@ -128,11 +131,11 @@ struct SettingsRouteTests {
         let flow = SettingsFlow()
         flow.hostServiceInstallHost = Self.hostID
         flow.isSignInPresented = true
-        flow.sharingHost = Self.hostID
+        flow.pairingHost = Self.hostID
         flow.closeModals()
         #expect(flow.hostServiceInstallHost == nil)
         #expect(!flow.isSignInPresented)
-        #expect(flow.sharingHost == nil)
+        #expect(flow.pairingHost == nil)
     }
 
     @Test("帳號相關路由不帶主機(在設定瀏覽主機不受影響)")
@@ -159,5 +162,31 @@ struct SettingsRouteTests {
         #expect(SettingsRoute.notifications(.demo).hostID == nil)
         #expect(SettingsRoute.host(.demo).hostID == nil)
         #expect(SettingsRoute.addHost.hostID == nil)
+    }
+
+    @MainActor
+    @Test("編輯單組連線屬於那台主機;返回一層回連線方式頁,連線被移除時退回(#1375)")
+    func connectionEditRoute() {
+        let connection = ConnectionID(UUID(uuidString: "00000000-0000-0000-0000-0000000000C2")!)
+        let host = HostSelection.host(Self.hostID)
+        let route = SettingsRoute.connectionEdit(Self.hostID, connection)
+        #expect(route.hostID == Self.hostID)
+
+        let flow = SettingsFlow()
+        flow.path = [.host(host), .connectionMethods(Self.hostID), route]
+        flow.finishCurrentPage()
+        #expect(flow.path == [.host(host), .connectionMethods(Self.hostID)])
+
+        // 那一組還在:不動。
+        flow.path = [.host(host), .connectionMethods(Self.hostID), route]
+        flow.pruneMissingConnections(existing: [Self.hostID: [connection]])
+        #expect(flow.path.count == 3)
+        // 那一組不在了:退回連線方式頁。
+        flow.pruneMissingConnections(existing: [Self.hostID: []])
+        #expect(flow.path == [.host(host), .connectionMethods(Self.hostID)])
+        // 主機不在了:整條退回。
+        flow.path = [.host(host), .connectionMethods(Self.hostID), route]
+        flow.pruneMissingHosts(existing: [])
+        #expect(flow.path.isEmpty)
     }
 }

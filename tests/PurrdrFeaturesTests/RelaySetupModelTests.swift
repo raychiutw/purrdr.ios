@@ -40,7 +40,7 @@ struct RelaySetupModelTests {
         let saved = Saved()
         let pairing = RelayPairingModel(
             deviceName: "Ray 的 iPhone", pair: { invitation, name, onKey in fake.pair(invitation, name, onKey) },
-            saveHost: { host, token, appKey in saved.hosts.append((host, token, appKey)) }, sleep: { _ in })
+            saveHost: { host, token, appKey, _ in saved.hosts.append((host, token, appKey)) }, sleep: { _ in })
         return Parts(setup: RelaySetupModel(binding: binding, pairing: pairing), binding: binding, pairing: fake, saved: saved)
     }
 

@@ -64,6 +64,18 @@ public actor FakeHostConnection: HostConnection {
 
     public func checksSendExpectations() async -> Bool { checksExpectations }
 
+    /// `hostAdvertises(_:)` 的回答:沒設定是 `nil`(不知道);設定後只有清單裡的能力為真,像 `welcome.features`。
+    private var advertisedFeatures: Set<HostServiceFeature>?
+
+    public func setAdvertisedFeatures(_ features: Set<HostServiceFeature>?) {
+        advertisedFeatures = features
+    }
+
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
+        if feature == .agentControlsSwitch, await agentControlsStub.advertisesSwitch == false { return false }
+        return advertisedFeatures.map { $0.contains(feature) }
+    }
+
     /// 扮演認得送出識別碼的主機服務(#892):`agent.prompt` 帶識別碼時先通知已送達(`request.accepted`),再照 stub 回結果。
     private var acceptsSubmissions = false
 
@@ -95,6 +107,8 @@ public actor FakeHostConnection: HostConnection {
         case ping
         case integrations = "integration.list"
         case reportPresence = "pane.report_metadata"
+        case agentControls = "agent.controls"
+        case paneScreenState = "pane.screen_state"
         case workspaceRename = "workspace.rename"
         case tabRename = "tab.rename"
         case tabClose = "tab.close"
@@ -260,6 +274,66 @@ public actor FakeHostConnection: HostConnection {
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)
     }
+
+    /// 共用的 `agent.controls` 設定(與 `RoutingHost` 同一套):沒有單次 stub 時用它回。
+    public nonisolated let agentControlsStub = AgentControlsStub()
+
+    public func setAgentControls(_ reply: AgentControlsStub.Reply) async { await agentControlsStub.set(reply) }
+
+    public func setAgentControls(_ controls: ReportedAgentControls) async { await agentControlsStub.set(controls) }
+
+    /// 被問過 `agent.controls` 的 pane id(依序;單次 stub 與共用設定都記)。
+    public var agentControlsReads: [String] { get async { await agentControlsStub.reads } }
+
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls {
+        let call = "agentControls \(paneID)"
+        if let controls = try await takeStub(.agentControls, as: ReportedAgentControls.self, call: call, params: ["pane_id": paneID]) {
+            _ = try? await agentControlsStub.respond(paneID: paneID)
+            return controls
+        }
+        if await agentControlsStub.isConfigured {
+            typedCalls.append(call)
+            return try await agentControlsStub.respond(paneID: paneID)
+        }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
+
+    /// 共用的 `pane.screen_state` 設定(與 `RoutingHost` 同一套):沒有單次 stub 時用它回。
+    public nonisolated let screenStateStub = ScreenStateStub()
+
+    public func setScreenState(_ reply: ScreenStateStub.Reply) async { await screenStateStub.set(reply) }
+
+    public func setScreenState(_ state: ReportedScreenState) async { await screenStateStub.set(state) }
+
+    /// 被問過 `pane.screen_state` 的請求(依序)。
+    public var screenStateReads: [ScreenStateStub.Read] { get async { await screenStateStub.reads } }
+
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        let call = "paneScreenState \(paneID)"
+        if let state = try await takeStub(.paneScreenState, as: ReportedScreenState.self, call: call, params: ["pane_id": paneID]) {
+            _ = try? await screenStateStub.respond(paneID: paneID, want: want)
+            return state
+        }
+        if await screenStateStub.isConfigured {
+            typedCalls.append(call)
+            await holdIfRequested("pane.screen_state")
+            return try await screenStateStub.respond(paneID: paneID, want: want)
+        }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
+
+    public func setAgentControlsSwitch(_ reply: AgentControlsStub.SwitchReply) async { await agentControlsStub.setSwitch(reply) }
+
+    /// 送出的 `agent.controls.switch`(依序)。
+    public var agentControlSwitches: [AgentControlsStub.SwitchCall] { get async { await agentControlsStub.switches } }
+
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        typedCalls.append("switchAgentControl \(paneID) \(control.rawValue) \(value)")
+        return try await agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
+    }
+
 
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws {
         let call = "renameWorkspace \(workspaceID) \(label)"
@@ -582,15 +656,15 @@ public actor FakeHostConnection: HostConnection {
     public private(set) var paneTerminalOpenings: [PaneTerminalOpening] = []
     /// app 對 Pane 終端機送出的輸入(不含 release),依送出順序。
     public private(set) var paneTerminalInputs: [TerminalInput] = []
-    private var paneTerminalExpectations: [(fixture: String, readOnly: Bool, replay: PaneTerminalReplayStub?)] = []
+    private var paneTerminalExpectations: [(fixture: String, readOnly: Bool, replay: PaneTerminalReplayStub?, ending: PaneTerminalEvent?)] = []
     /// app 向主機要過的重播次數(#902)。
     public private(set) var paneTerminalReplayRequests = 0
 
     /// 下一次開 Pane 終端機時，回放 `session-control/<fixture>` 的 frame(不送 `terminal.closed`,保持開著);
     /// `readOnly` 是唯讀裝置(主機服務以 observe 接上)。release 時以 detached 結束。
     /// `replay` 有值時主機認得重播(#902):`replay()` 回它(`.failure` 是主機沒有這個 Pane 的 model)。
-    public func expectPaneTerminal(replaying fixture: String, readOnly: Bool = false, replay: PaneTerminalReplayStub? = nil) {
-        paneTerminalExpectations.append((fixture, readOnly, replay))
+    public func expectPaneTerminal(replaying fixture: String, readOnly: Bool = false, replay: PaneTerminalReplayStub? = nil, ending: PaneTerminalEvent? = nil) {
+        paneTerminalExpectations.append((fixture, readOnly, replay, ending))
     }
 
     /// 重播的假回應(#902)。
@@ -603,6 +677,10 @@ public actor FakeHostConnection: HostConnection {
 
     func recordReplayRequest() { paneTerminalReplayRequests += 1 }
 
+    /// Pane 終端機收到的 release 次數(結束、放開控制都算)。
+    public private(set) var paneTerminalReleaseCount = 0
+    func recordRelease() { paneTerminalReleaseCount += 1 }
+
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
         paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover))
         guard !paneTerminalExpectations.isEmpty else { throw FakeHostConnectionError.unsupported }
@@ -612,7 +690,13 @@ public actor FakeHostConnection: HostConnection {
             guard let frame = Self.frame(line) else { continue }
             continuation.yield(.frame(frame))
         }
+        // 主機給的結構化結束(取代以文字扮演 herdr 的 terminal.closed):送完 frame 就結束。
+        if let ending = expectation.ending {
+            continuation.yield(ending)
+            continuation.finish()
+        }
         let transport = FakePaneTerminalTransport(replayStub: expectation.replay, onReplayRequest: { await self.recordReplayRequest() }, onSend: { input in await self.record(input) }, onRelease: {
+            await self.recordRelease()
             await self.waitWhileReleasesHeld()
             continuation.yield(.closed(.detached))
             continuation.finish()
@@ -648,6 +732,9 @@ public actor FakeHostConnection: HostConnection {
               let base64 = object["bytes"] as? String, let bytes = Data(base64Encoded: base64) else { return nil }
         return TerminalFrame(seq: UInt64(seq), columns: width, rows: height, full: object["full"] as? Bool ?? false, bytes: bytes)
     }
+
+    /// 假連線不撥號,沒有撥號事件。
+    public nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?) {}
 
     public func disconnect() async {
         disconnectCount += 1

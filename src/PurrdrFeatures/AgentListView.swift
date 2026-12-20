@@ -207,6 +207,7 @@ public struct AgentListView: View {
                         .accessibilityIdentifier("agentList.addHost")
                 }
             }
+            .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.noHosts")
         case .offline:
@@ -220,6 +221,7 @@ public struct AgentListView: View {
                     .primaryInlineButton()
                     .accessibilityIdentifier("agentList.retry")
             }
+            .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.offline")
         case .failed(let message):
@@ -232,6 +234,7 @@ public struct AgentListView: View {
                     .primaryInlineButton()
                     .accessibilityIdentifier("agentList.retry")
             }
+            .emptyStateLabels()
             .reportsErrorDisplay(
                 fingerprint: message.hashValue, descriptor: model.allFailedDescriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
                 area: "AgentList")
@@ -241,6 +244,7 @@ public struct AgentListView: View {
                 systemImage: "bubble.left.and.text.bubble.right",
                 description: Text("Agents you start in herdr on your hosts appear here.")
             )
+            .emptyStateLabels()
         case .list:
             list
         }
@@ -275,6 +279,7 @@ public struct AgentListView: View {
                 Label("No internet connection. Showing agents from your last connection.", systemImage: "wifi.slash")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .accessibilityIdentifier("agentList.offlineBanner")
             }
         }
@@ -327,6 +332,7 @@ public struct AgentListView: View {
         .overlay {
             if searchHasNoMatch(sections) {
                 ContentUnavailableView.search(text: model.query)
+                    .emptyStateLabels()
                     .accessibilityIdentifier("agentList.noMatches")
             }
         }
@@ -366,6 +372,7 @@ public struct AgentListView: View {
                 ContentUnavailableView(
                     "No Agents", systemImage: "bubble.left.and.bubble.right",
                     description: Text("No agents on \(filtered.name)."))
+                    .emptyStateLabels()
                     .accessibilityIdentifier("agentList.filterEmpty")
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -379,6 +386,7 @@ public struct AgentListView: View {
                     Label(failure.text, systemImage: "wifi.exclamationmark")
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
+                        .keepsIconColor()
                         .accessibilityIdentifier("agentList.error.\(failure.host.storedValue)")
                         .reportsErrorDisplay(
                             fingerprint: failure.text.hashValue, descriptor: failure.descriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
@@ -423,7 +431,7 @@ struct ConversationScreen: View {
     @State private var usageSection: UsageSectionModel?
     @State private var showsUsage = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與思考深度另用 `isChoosingModel`(同輸入框的模型膠囊)。
+    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與思考深度另用 `isChoosingModel`(畫面自己的 sheet 旗標,同輸入框的模型膠囊)。
     @State private var menuSheet: ConversationMenuSheetKind?
     @State private var isChoosingModel = false
 
@@ -470,9 +478,16 @@ struct ConversationScreen: View {
                 isPresented: panelBinding(compact: true), model: model, usageSection: usageSection,
                 display: usageContext?.display.display ?? .used)
             .onChange(of: window?.conversationPanelToggleCount) { showsUsage.toggle() }
-            .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model) }
-            .sheet(isPresented: $isChoosingModel, onDismiss: { Task { await model.finishChoosingModel() } }) {
+            .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model).interruptionTask() }
+            .sheet(isPresented: $isChoosingModel) {
                 ModelSheet(model: model)
+                    .interruptionTask()
+            }
+            // 輸入 `/model`、`/effort`:開同一份模型 sheet(#1413)。
+            .onChange(of: model.showsModelSheet) { _, shown in
+                guard shown else { return }
+                model.showsModelSheet = false
+                isChoosingModel = true
             }
             // 工作中膠囊的子 Agent 數被點了:開背景子 Agent sheet。
             .onChange(of: model.showsBackgroundAgentsSheet) { _, shown in
@@ -502,7 +517,7 @@ struct ConversationScreen: View {
     private var modes: some View {
         #if canImport(UIKit)
         if let terminal {
-            PaneTerminalView(model: terminal, openChat: { closeTerminal() })
+            PaneTerminalView(model: terminal, openChat: { closeTerminal() }, usageRing: usageRingData)
         } else {
             ConversationView(model: model)
         }
@@ -525,7 +540,11 @@ struct ConversationScreen: View {
     }
 
     private var usageRing: some View {
-        UsageRingButton(
+        UsageRingButton(data: usageRingData)
+    }
+
+    private var usageRingData: UsageRingData {
+        UsageRingData(
             state: usageRingState, showsPopover: panelBinding(compact: false), tap: { showsUsage = true },
             model: model, usageSection: usageSection, display: usageContext?.display.display ?? .used)
     }
@@ -550,19 +569,17 @@ struct ConversationScreen: View {
             set: { showsUsage = $0 })
     }
 
-    /// 頂列用量環的內容:context 與這台主機的方案用量取最高的一項。
+    /// 頂列用量環的內容:固定只取 Context(#1500),方案用量在用量 sheet 裡看。
     private var usageSummary: UsageSummary? {
         UsageSummary.make(
             contextUsed: model.displayProgress.contextPercent,
-            planRows: usageSection?.entries.filter { $0.state == .rows }.flatMap(\.rows) ?? [],
             display: usageContext?.display.display ?? .used)
     }
 
-    /// 頂列用量環的狀態(#644):context 或方案用量還沒讀到第一次結果前是載入中。
+    /// 頂列用量環的狀態(#644):Context 還沒讀到第一次結果前是載入中。
     private var usageRingState: UsageRingState {
         UsageRingState.make(
             summary: usageSummary, isContextLoading: model.isSessionStatusLoading,
-            isPlanLoading: usageSection?.entries.contains { $0.state == .loading } ?? false,
             showsOpenProgress: model.showsOpenProgress)
     }
 
@@ -587,8 +604,8 @@ struct ConversationScreen: View {
         case .usage: showsUsage = true    // 開面板(從用量環展開)
         case .permissionMode: menuSheet = .permissionMode
         case .model:
+            model.clearControlSwitchFailure()
             isChoosingModel = true
-            Task { await model.beginChoosingModel() }
         case .todos: menuSheet = .todos
         case .backgroundAgents: menuSheet = .backgroundAgents
         case .gitChanges: changes = model.makeChanges()

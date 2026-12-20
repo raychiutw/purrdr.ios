@@ -141,12 +141,12 @@ struct HostsModelTests {
     /// 檔案頁的清單經 SSH 橋接的主機服務(`directory.list`,#783):家目錄 `/Users/demo` 底下什麼都沒有。
     static func listingAccess() -> HostServiceAccess {
         let service = InMemoryHostService { message in
-            guard case .directoryList(let request) = message else { return [] }
+            guard case .directoryList(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
             return [.directoryListResult(.init(
                 requestId: request.requestId, path: request.path, directories: [], truncated: false,
                 entries: request.includeFiles == true ? [] : nil))]
         }
-        return HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() })
+        return HostServiceAccess.ungated(makeBridgeConnection: { _, _ in service.connection() })
     }
 
     @Test("登入 Shell 與檔案瀏覽開在選取中主機上，標題／副標是主機名稱")
@@ -188,11 +188,11 @@ struct HostsModelTests {
             case .folderUploadChunk(let chunk):
                 return [.folderUploadChunkResult(.init(
                     requestId: chunk.requestId, uploadId: "u1", received: transfer.payload.count, path: "/Users/demo/build.log", renamed: false))]
-            default: return []
+            default: return InMemoryHostService.rejectsUnhandled(message)
             }
         }
         let model = HostsModel(
-            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() }),
+            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess.ungated(makeBridgeConnection: { _, _ in service.connection() }),
             makeChannel: ChannelFactory(real).make)
         model.load()
 
@@ -223,7 +223,7 @@ struct HostsModelTests {
                 [.workspaceCreateResult(.init(requestId: request.requestId, workspaceId: "w4", rootPaneId: "w4:p1"))]
             case .agentStart(let request): [.agentStartResult(.init(requestId: request.requestId, launchPending: false))]
             case .agentPrompt(let request): [.agentPromptResult(.init(requestId: request.requestId, delivery: "submitted"))]
-            default: []
+            default: InMemoryHostService.rejectsUnhandled(message)
             }
         }
         let model = HostsModel(
@@ -337,7 +337,7 @@ struct HostsModelTests {
     @Test("同步後需要重新確認的主機：所有主機選單的選項都標出來，沒被標記的不標(#572)")
     func hostOptionsFlagHostsNeedingReconfirmation() {
         var flagged = Self.httpsStudio
-        flagged.needsReconfirmation = true
+        flagged = flagged.settingNeedsReconfirmation(true, for: flagged.currentConnectionID)
         let store = MemoryHostStore()
         store.hosts = [Self.studio, flagged]
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)

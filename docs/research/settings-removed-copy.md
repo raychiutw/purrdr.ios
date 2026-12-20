@@ -38,7 +38,7 @@ spec #1152、票 #1153(格式與守門)、#1154(逐頁清理)。設定畫面預�
 | Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed. | 除非開啟通知內容，否則通知只會顯示 Workspace 名稱。Windows 主機的通知可能會延遲。 | HostHomeSections.swift:主機通知區 footer | 進說明頁:notificationPrivacy |
 | Finished and Needs You notifications show the start of the agent’s last reply. | 「完成」與「需要你」的通知會顯示 Agent 最後回覆的開頭。 | HostHomeSections.swift:通知顯示內容區 footer | 進說明頁:notificationPrivacy |
 | Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account. | 至少要留一種。要完全不收通知,請關閉這台主機的通知。收通知的裝置在帳號頁管理。 | HostHomeSections.swift:通知種類區 footer | 刪除 |
-| Includes the address and account. Passwords and keys are never shared. | 包含位址與帳號。絕不分享密碼與金鑰。 | HostShareView.swift:分享主機 QR code 區 footer | 進說明頁:hostSharing |
+| Includes the address and account. Passwords and keys are never shared. | 包含位址與帳號。絕不分享密碼與金鑰。 | HostShareView.swift:分享主機 QR code 區 footer | 刪除 |
 | You can remove it later from the host page. | 之後可以在主機頁移除。 | HostServiceInstallView.swift:主機服務安裝同意頁 footer | 刪除 |
 | Your hosts’ names, addresses, accounts, and icons sync to your other devices through your Purrdr member account. Passwords and keys never leave this device. Requires Purrdr Plus. | 主機的名稱、位址、帳號與圖示會透過你的 Purrdr 會員同步到你的其他裝置。密碼與金鑰永遠不會離開這台裝置。需要 Purrdr Plus。 | MemberView.swift:帳號頁主機同步區 footer(`HostSyncRows.footer`) | 進說明頁:hostSync |
 | Turn this on to see live status and approve requests from your phone for Codex chats you start in Purrdr. For now this only works on Mac hosts. | 開啟後，在 Purrdr 開的 Codex 聊天會顯示即時狀態，也能用手機核准。目前只有 Mac 主機有效。 | CodexPaneTitleSection.swift:Codex 標題設定區 footer(未開啟) | 刪除 |

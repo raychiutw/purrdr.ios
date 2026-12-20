@@ -69,6 +69,8 @@ public struct PlusView: View {
             legalSection
         }
         .appSheetList()
+        // 識別碼要在加底部 inset 之前套:放在 inset 之後會往下蓋掉釘住的訂閱鈕自己的 `plus.subscribe`。
+        .accessibilityIdentifier("plus.list")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsPinnedSubscribe {
                 subscribeButton
@@ -77,7 +79,6 @@ public struct PlusView: View {
                     .disabled(model.isWorking)
             }
         }
-        .accessibilityIdentifier("plus.list")
         .disabled(model.isWorking)
         .navigationTitle("Purrdr Plus")
         #if os(iOS)
@@ -92,6 +93,7 @@ public struct PlusView: View {
         }
         .sheet(isPresented: $signingIn) {
             SignInSheet(model: member, plus: model)
+                .interruptionTask()
         }
         #if os(iOS)
         .offerCodeRedemption(isPresented: $redeeming) { _ in

@@ -65,8 +65,6 @@ public final class AddHostGuideModel {
         case test
         /// 存好 SSH 主機後:檢查主機服務,沒裝或太舊就徵求同意代裝(ADR-0018、#778)。
         case hostService
-        /// 存好、主機服務就緒後:這台主機上已啟用的 Agent 整合沒裝時,問要不要現在安裝(可跳過;#828 動線 A)。
-        case agentIntegration
         case finished
     }
 
@@ -174,7 +172,7 @@ public final class AddHostGuideModel {
 
     /// 從別處帶著資料進來的捷徑(#344):跳過前面的步驟。
     public enum Shortcut: Sendable {
-        /// 主機分享連結或配對 QR code 的連結。
+        /// 配對 QR code 的連結。
         case importLink(URL)
         /// 同步來、這支裝置還沒配對的 HTTPS 主機。
         case needsPairing(HostConfiguration)
@@ -219,14 +217,9 @@ public final class AddHostGuideModel {
     public private(set) var hostServiceInstall: HostServiceInstallModel?
     /// 最後一頁的通知選項(`loadNotificationOffer()` 之後才有)。
     public private(set) var notificationOffer: NotificationOffer?
-    /// Agent 整合那一頁(#828):存好、有接上整合來源時才有。
-    public private(set) var agentIntegration: AgentIntegrationModel?
-    /// 那一頁要問的 Agent(已啟用而整合沒裝好的);`loadAgentIntegration()` 之後才有。
-    public private(set) var integrationAgents: [AgentID] = []
-    /// `loadAgentIntegration()` 讀完了(頁面從「檢查中」換成內容)。
-    public private(set) var integrationChecked = false
-    @ObservationIgnored private var integrationEnabled: () -> Set<AgentID> = { [] }
     @ObservationIgnored private var makeAgentIntegration: (@MainActor (HostConfiguration) -> (model: AgentIntegrationModel, enabled: () -> Set<AgentID>)?)?
+    /// 引導結束時背景送出的啟用(測試等它做完)。
+    @ObservationIgnored private(set) var activationTask: Task<Void, Never>?
     public var phase: HostConnectionPhase { flow.phase }
     /// 從外部連結直接到測試頁:先顯示位址，使用者按下才測試(`testConnection()` 之後為 `false`)。
     public private(set) var awaitsTestConfirmation = false
@@ -242,36 +235,33 @@ public final class AddHostGuideModel {
     /// 匯入或待配對時沿用的主機名稱。
     @ObservationIgnored private var presetName: String?
     /// 匯入的原生 SSH 連結:選完電腦種類直接到登入方式。
-    @ObservationIgnored private var continuesAtLogin = false
     @ObservationIgnored private var history: [Step] = []
     @ObservationIgnored private var makeHostServiceInstaller: (@MainActor (HostConfiguration) -> HostServiceInstaller?)?
     /// 儲存時 `history` 會清空,完成頁之前疊著的頁留在這裡給 `pages`。
     @ObservationIgnored private var archivedPages: [Step] = []
 
     public init(
-        store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess = HostServiceAccess(),
-        existing: HostConfiguration? = nil, isSignedIn: @escaping @MainActor () async -> Bool = { false },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
+        store: any HostStore, dependencies: HostConnectionDependencies,
+        existing: HostConfiguration? = nil, isSignedIn: @escaping @MainActor () async -> Bool = { false }
     ) {
+        let credentials = dependencies.sshCredentials
         self.credentials = credentials
         self.isSignedIn = isSignedIn
         flow = HostConnectionFlow(
-            store: store, existing: existing, credentials: credentials, hostService: hostService, makeChannel: makeChannel)
+            store: store, existing: existing, dependencies: dependencies)
     }
 
-    /// 帶著資料進來:匯入(資料已齊直接到測試連線;HTTPS 分享連結沒有配對碼，到配對)或待配對(直接到配對)。
+    /// 帶著資料進來:匯入配對 QR code(資料已齊直接到測試連線)或待配對(直接到配對)。
     public convenience init(
-        store: any HostStore, credentials: HostCredentials = HostCredentials(), hostService: HostServiceAccess = HostServiceAccess(),
+        store: any HostStore, dependencies: HostConnectionDependencies,
         isSignedIn: @escaping @MainActor () async -> Bool = { false },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
         shortcut: Shortcut, addressPolicy: HostServiceAddress.Policy = .current
     ) throws {
         switch shortcut {
         case .needsPairing(let host):
             guard let address = host.hostService else { throw ShortcutError.needsEditor }
             self.init(
-                store: store, credentials: credentials, hostService: hostService, existing: host, isSignedIn: isSignedIn,
-                makeChannel: makeChannel)
+                store: store, dependencies: dependencies, existing: host, isSignedIn: isSignedIn)
             kind = .https
             presetName = host.name
             load(address)
@@ -279,7 +269,8 @@ public final class AddHostGuideModel {
         case .importLink(let url):
             if HostServicePairingLink.isPairingLink(url) {
                 let link = try HostServicePairingLink(url: url, policy: addressPolicy)
-                self.init(store: store, credentials: credentials, hostService: hostService, isSignedIn: isSignedIn, makeChannel: makeChannel)
+                self.init(
+                    store: store, dependencies: dependencies, isSignedIn: isSignedIn)
                 self.addressPolicy = addressPolicy
                 kind = .https
                 load(link.address)
@@ -288,39 +279,8 @@ public final class AddHostGuideModel {
                 awaitsTestConfirmation = true
                 return
             }
-            let shared = try HostShareLink.decode(url, policy: addressPolicy)
-            self.init(store: store, credentials: credentials, hostService: hostService, isSignedIn: isSignedIn, makeChannel: makeChannel)
-            self.addressPolicy = addressPolicy
-            presetName = shared.name
-            switch shared.connectionMethod {
-            case .relay:
-                // 分享連結不帶中繼設定(沒有憑證或金鑰),匯入要回編輯器設定(#979)。
-                throw ShortcutError.needsEditor
-            case .https:
-                guard let address = shared.hostService else { throw ShortcutError.needsEditor }
-                kind = .https
-                load(address)
-                step = .pair
-            case .tailscaleSSH:
-                kind = .ssh
-                sshMethod = .tailscale
-                address = shared.endpoint.host
-                port = String(shared.endpoint.port)
-                username = shared.endpoint.username
-                flow.acceptSharedPin(of: shared)
-                step = .test
-                awaitsTestConfirmation = true
-            case .openSSH:
-                // 位址、Port、帳號與 host key 已帶入:只問電腦種類(金鑰指令要依它),再選登入方式,不問連線方式與位址。
-                kind = .ssh
-                sshMethod = .native
-                address = shared.endpoint.host
-                port = String(shared.endpoint.port)
-                username = shared.endpoint.username
-                flow.acceptSharedPin(of: shared)
-                continuesAtLogin = true
-                step = .system
-            }
+            // 只認配對連結(QR code);主機分享連結已移除。
+            throw ShortcutError.needsEditor
         }
     }
 
@@ -334,6 +294,7 @@ public final class AddHostGuideModel {
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
     }
+
 
     /// 接上主機服務安裝器:存好 SSH 主機後多一頁檢查與徵求安裝同意。沒接(Demo、測試)就照舊直接完成。
     package func attachHostServiceInstaller(_ make: @escaping @MainActor (HostConfiguration) -> HostServiceInstaller?) {
@@ -349,7 +310,7 @@ public final class AddHostGuideModel {
         relaySetup = model
     }
 
-    /// 接上 Agent 整合:存好主機(且主機服務就緒)後多一頁,問已啟用 Agent 的整合要不要現在安裝。沒接(Demo、測試)就照舊直接完成。
+    /// 接上 Agent 啟用(#1487):存好主機(且主機服務就緒)後,對已啟用(偵測到並預設啟用)的 Agent 在背景送啟用,不多一頁、沒有同意畫面。沒接(Demo、測試)就直接完成。
     package func attachAgentIntegration(
         _ make: @escaping @MainActor (HostConfiguration) -> (model: AgentIntegrationModel, enabled: () -> Set<AgentID>)?
     ) {
@@ -369,7 +330,7 @@ public final class AddHostGuideModel {
     /// 儲存後到完成頁時,前面的頁照舊留著(完成頁沒有上一步,返回鈕隱藏)。
     public var pages: [Step] {
         switch step {
-        case .finished, .hostService, .agentIntegration: archivedPages + [step]
+        case .finished, .hostService: archivedPages + [step]
         default: history + [step]
         }
     }
@@ -420,7 +381,7 @@ public final class AddHostGuideModel {
 
     public func choose(_ system: HostOperatingSystem) {
         self.system = system
-        push(continuesAtLogin ? .login : .kind)
+        push(.kind)
     }
 
     /// 連線方式頁的建議:Mac 是 HTTPS(Tailscale SSH 要另裝開源版本),其他系統是 SSH。
@@ -819,15 +780,15 @@ public final class AddHostGuideModel {
         return host
     }
 
-    /// 存好、主機服務就緒之後:有接 Agent 整合就到那一頁,否則直接完成。
+    /// 存好、主機服務就緒之後:有接 Agent 啟用就對已啟用的 Agent 背景送啟用(唯讀與失敗靜默,之後可在 Agent 頁或聊天「再試一次」),然後完成。
     private func finishOrOfferIntegration() {
         if let host = savedHost, let offer = makeAgentIntegration?(host) {
-            agentIntegration = offer.model
-            integrationEnabled = offer.enabled
-            step = .agentIntegration
-        } else {
-            step = .finished
+            let agents = AgentIntegrationCatalog.installable.filter { offer.enabled().contains($0) }
+            activationTask = Task {
+                for agent in agents { await offer.model.enable(agent) }
+            }
         }
+        step = .finished
     }
 
     /// 主機服務那一頁完成(本來就有夠新的,或剛裝好):到完成頁。還沒可用就不動。
@@ -835,31 +796,6 @@ public final class AddHostGuideModel {
         guard step == .hostService, hostServiceInstall?.isReady == true else { return }
         archivedPages.append(.hostService)
         finishOrOfferIntegration()
-    }
-
-    /// Agent 整合那一頁出現:讀這台主機的整合狀態,列出已啟用而沒裝好的 Agent。
-    /// 沒有要問的(都裝好、讀不到狀態、這支裝置不能寫主機)就直接到完成頁,不多一頁。
-    public func loadAgentIntegration() async {
-        guard step == .agentIntegration, let integration = agentIntegration, !integrationChecked else { return }
-        await integration.refreshIfNeeded()
-        let enabled = integrationEnabled()
-        integrationAgents = AgentIntegrationCatalog.installable.filter { enabled.contains($0) && integration.needsInstall($0) }
-        integrationChecked = true
-        if integrationAgents.isEmpty || !integration.canInstall { finishAgentIntegration() }
-    }
-
-    /// Agent 整合那一頁的最後一個按鈕:還有沒裝的就是「之後再說」(被記住),都裝好就是「繼續」。
-    public func finishAgentIntegration() {
-        guard step == .agentIntegration else { return }
-        if let integration = agentIntegration, integrationAgents.contains(where: integration.needsInstall) { integration.deferForLater() }
-        archivedPages.append(.agentIntegration)
-        step = .finished
-    }
-
-    /// 那一頁還有沒裝好的 Agent(按鈕寫「之後再說」而不是「繼續」)。
-    public var hasPendingIntegration: Bool {
-        guard let integration = agentIntegration else { return false }
-        return integrationAgents.contains(where: integration.needsInstall)
     }
 
     // MARK: - 失敗提醒與最後一頁

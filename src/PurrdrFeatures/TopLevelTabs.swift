@@ -49,6 +49,7 @@ struct TabUnavailableView: View {
 
     var body: some View {
         ContentUnavailableView(title, systemImage: systemImage, description: Text(message))
+            .emptyStateLabels()
             .accessibilityIdentifier(identifier)
     }
 }
@@ -150,6 +151,7 @@ private struct FileManagementGateView<Available: View>: View {
                         message: HostServiceUpdateHint.manageFilesCommand,
                         commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "files.update")
                 }
+                .emptyStateLabels()
                 .accessibilityIdentifier("files.unsupported")
                 .topBarPage(unavailableContent())
             case .switchedOff:
@@ -163,6 +165,7 @@ private struct FileManagementGateView<Available: View>: View {
                         .primaryInlineButton()
                         .accessibilityIdentifier("files.switchedOff.enable")
                 }
+                .emptyStateLabels()
                 .topBarPage(unavailableContent())
             case .offline:
                 TabUnavailableView(
@@ -177,6 +180,7 @@ private struct FileManagementGateView<Available: View>: View {
                 set: { if !$0 && isSelected { switchModel.cancelConsent() } })
         ) {
             FileManagementConsentSheet(model: switchModel)
+                .interruptionTask()
         }
         // 進入「開關沒開」時,第一次(沒同意、沒「之後再說」)自動問一次;規則在 model(#1251)。
         // 只在檔案 tab 選中時問;變成選中時補判斷一次,離開時收掉自己彈的同意並重置(不留給設定頁的開關)。

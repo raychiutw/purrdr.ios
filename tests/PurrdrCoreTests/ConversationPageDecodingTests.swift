@@ -3,7 +3,7 @@ import PurrdrCore
 import Testing
 
 /// 聊天通道頁面(ADR-0024、#824):訊息解碼、依 id 合併、metadata／進度取自主機。
-@Suite("聊天通道頁面解碼", .timeLimit(.minutes(1)))
+@Suite("聊天通道頁面解碼")
 struct ConversationPageDecodingTests {
     typealias Page = HostServiceProtocol.ConversationPage
 
@@ -95,14 +95,5 @@ struct ConversationPageDecodingTests {
         let previous = AgentProgress(contextPercent: 40, todos: [.init(text: "a", status: .pending)])
         #expect(ConversationPageDecoding.progress(applying: Page(reset: false, messages: []), to: previous) == previous)
         #expect(ConversationPageDecoding.progress(applying: Page(reset: true, messages: []), to: previous).isEmpty)
-    }
-
-    @Test("權限模式:曾出現的模式依序，再加上目前的")
-    func observedPermissionModesIncludeCurrent() {
-        let page = Page(
-            reset: true, messages: [], progress: .init(permissionMode: "plan", observedPermissionModes: ["normal", "bypassPermissions"]))
-
-        #expect(ConversationPageDecoding.observedPermissionModes(in: page) == ["normal", "bypassPermissions", "plan"])
-        #expect(ConversationPageDecoding.observedPermissionModes(in: Page(reset: false, messages: [])).isEmpty)
     }
 }

@@ -101,7 +101,6 @@ struct DisplayedErrorTests {
         (HerdrError.deadlineExceeded as any Error, "HerdrError", "deadlineExceeded"),
         (SSHConnectionError.timedOut as any Error, "SSHConnectionError", "timedOut"),
         (SSHKeyImportError.rsaNotSupported as any Error, "SSHKeyImportError", "rsaNotSupported"),
-        (PermissionModeFailure.keysFailed(target: .auto) as any Error, "PermissionModeFailure", "keysFailed"),
         (QueuedPrompt.Problem.expired as any Error, "QueuedPrompt.Problem", "expired"),
         (EchoFailure.noResponse as any Error, "EchoFailure", "noResponse"),
         (NSError(domain: "X", code: 7, userInfo: [NSLocalizedDescriptionKey: secret]) as any Error, "NSError", "X:7"),
@@ -112,6 +111,13 @@ struct DisplayedErrorTests {
         #expect(shown.descriptor == ErrorDescriptor(error))
         #expect(!shown.descriptor.category.contains("studio"))
         #expect(!shown.descriptor.code.contains("/Users"))
+    }
+
+    @Test("控制切換失敗的描述:類別是 ControlSwitch,錯誤碼只有控制種類與原因,不含目標值")
+    func controlSwitchDescriptor() {
+        let failure = ControlSwitchFailure(control: .permissionMode, target: "plan", kind: .waitingForAnswer)
+        #expect(failure.errorDescriptor == ErrorDescriptor(category: "ControlSwitch", code: "permission_mode.waitingForAnswer"))
+        #expect(!failure.errorDescriptor.code.contains("plan"))
     }
 
     @Test("說明文字與描述是同一個值產生的;說明含主機名稱時描述仍不含")
@@ -147,8 +153,16 @@ struct ErrorLabelCallSiteTests {
         var calls = 0
         for case let url as URL in enumerator where url.pathExtension == "swift" && url.lastPathComponent != "ErrorLabel.swift" {
             let text = try String(contentsOf: url, encoding: .utf8)
+            // 沒有呼叫的檔案(絕大多數)直接略過;搜尋用 NSString(UTF-16)——對整個 String 用 Character 搜尋,
+            // Debug 建置下掃完整個 features 要十幾秒,佔住 cooperative 執行緒(同 #1478)。
+            let nsText = text as NSString
+            guard nsText.range(of: "ErrorLabel(").location != NSNotFound else { continue }
             var search = text.startIndex..<text.endIndex
-            while let range = text.range(of: "ErrorLabel(", range: search) {
+            func nextCall() -> Range<String.Index>? {
+                let found = nsText.range(of: "ErrorLabel(", range: NSRange(search, in: text))
+                return found.location == NSNotFound ? nil : Range(found, in: text)
+            }
+            while let range = nextCall() {
                 search = range.upperBound..<text.endIndex
                 if range.lowerBound > text.startIndex, text[text.index(before: range.lowerBound)].isLetter { continue }
                 var depth = 1

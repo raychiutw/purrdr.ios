@@ -681,7 +681,26 @@ public final class PushService {
     ) -> Task<Void, Never>? {
         guard let keyHash = store.keyHash(forHost: hostID) else { return nil }
         store.setKeyHash(nil, forHost: hostID)
-        return Task {
+        return finishForgetting(keyHash: keyHash, installer: installer, afterRemoving: afterRemoving)
+    }
+
+    /// 只清這支裝置本機的配對紀錄(刪除主機時由 `HostsModel` 的本機清除處呼叫,不看撤銷工作有沒有執行);
+    /// 已清過就什麼都不做。主機端的移除與後台撤銷由 `finishForgetting` 做。
+    public func forgetLocalRecord(hostID: String) {
+        guard store.keyHash(forHost: hostID) != nil else { return }
+        store.setKeyHash(nil, forHost: hostID)
+    }
+
+    /// 排程撤銷工作時記下的配對雜湊(本機紀錄之後可能已被清掉,所以工作拿它、不再讀本機紀錄)。
+    public func pairingKeyHash(forHost hostID: String) -> String? { store.keyHash(forHost: hostID) }
+
+    /// 主機端移除配對(經 `installer`)並撤銷後台配對;不碰本機紀錄。
+    @discardableResult
+    public func finishForgetting(
+        keyHash: String, installer: (any PushPluginInstalling)?,
+        afterRemoving: @escaping @Sendable () async -> Void = PushService.nothingAfterRemoving
+    ) -> Task<Void, Never> {
+        Task {
             try? await installer?.remove()
             await afterRemoving()
             await revoke(keyHash: keyHash)

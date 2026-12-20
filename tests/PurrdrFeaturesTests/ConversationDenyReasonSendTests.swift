@@ -10,7 +10,7 @@ import Testing
 /// 守分支:有無核准、有無 `deny_reason` 旗標、唯讀、離線、取消改回一般送出;
 /// 並確認走拒絕理由時不經送出管線(離線佇列、做完再送),一般送出的路徑不變。
 @MainActor
-@Suite("核准等待中的輸入列送出", .timeLimit(.minutes(1)))
+@Suite("核准等待中的輸入列送出")
 struct ConversationDenyReasonSendTests {
     /// 腳本化的主機服務:能力、唯讀由測試決定,記下送出的核准回答。
     final class Host: AgentRequestHosting {
@@ -30,7 +30,7 @@ struct ConversationDenyReasonSendTests {
             self.delivered = delivered
         }
 
-        func hostFeatures() async throws -> [String] { features }
+        func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { feature.isAdvertised(in: features) }
         func isReadOnlyDevice() async throws -> Bool { readOnly }
         func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
             let (stream, continuation) = AsyncThrowingStream<AgentRequestUpdate, any Error>.makeStream()

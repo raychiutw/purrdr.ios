@@ -24,16 +24,22 @@ struct ComposerRulesTests {
 
     @Test("輸入框內動作鈕:工作中且沒有可送的內容是停止;有內容變送出;清空又回停止")
     func actionModeSwitchesBetweenStopAndSend() {
-        #expect(ComposerActionMode(canSend: false, canStop: true, isSending: false) == .stop)
-        #expect(ComposerActionMode(canSend: true, canStop: true, isSending: false) == .send)
-        #expect(ComposerActionMode(canSend: false, canStop: true, isSending: false) == .stop)
-        #expect(ComposerActionMode(canSend: false, canStop: false, isSending: false) == .send)
-        #expect(ComposerActionMode(canSend: false, canStop: true, isSending: true) == .send)
+        #expect(ComposerActionMode(canSend: false, canStop: true, isSending: false, isEditing: false) == .stop)
+        #expect(ComposerActionMode(canSend: true, canStop: true, isSending: false, isEditing: false) == .send)
+        #expect(ComposerActionMode(canSend: false, canStop: true, isSending: false, isEditing: false) == .stop)
+        #expect(ComposerActionMode(canSend: false, canStop: false, isSending: false, isEditing: false) == .send)
+        #expect(ComposerActionMode(canSend: false, canStop: true, isSending: true, isEditing: false) == .send)
+    }
+
+    @Test("鍵盤升起(正在編輯)時,工作中也是送出鈕,不必等打字才換掉停止鈕")
+    func editingShowsSendEvenWhileWorking() {
+        #expect(ComposerActionMode(canSend: false, canStop: true, isSending: false, isEditing: true) == .send)
+        #expect(ComposerActionMode(canSend: false, canStop: true, isSending: false, isEditing: false) == .stop)
     }
 
     @Test("停止只在 canStop(工作中、非唯讀、非離線)時出現;唯讀與離線一律是送出的停用樣式")
     func readOnlyAndOfflineNeverStop() {
-        #expect(ComposerActionMode(canSend: false, canStop: false, isSending: false) == .send)
+        #expect(ComposerActionMode(canSend: false, canStop: false, isSending: false, isEditing: false) == .send)
     }
 
     // MARK: - 硬體鍵盤(F6.3)

@@ -25,7 +25,7 @@ struct NewChatResumeTests {
             case .workspaceCreate(let request): [.workspaceCreateResult(.init(requestId: request.requestId, workspaceId: "w4", rootPaneId: "w4:p1"))]
             case .agentStart(let request): [.agentStartResult(.init(requestId: request.requestId, launchPending: false))]
             case .agentPrompt(let request): [.agentPromptResult(.init(requestId: request.requestId, delivery: "submitted"))]
-            default: []
+            default: InMemoryHostService.rejectsUnhandled(message)
             }
         }
     }

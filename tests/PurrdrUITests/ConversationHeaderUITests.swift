@@ -24,13 +24,16 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(stop.frame.width, 44)
         XCTAssertGreaterThanOrEqual(stop.frame.height, 44)
 
+        // 點開鍵盤就換成送出(不等打字);打字、清空都維持送出;收起鍵盤且沒有內容才回到停止。
         let field = app.element("composer.text")
         field.tap()
+        XCTAssertTrue(app.element("composer.send").waitUntilExists(timeout: 5), "點開鍵盤後動作鈕沒有變成送出")
+        XCTAssertFalse(stop.exists, "點開鍵盤後停止鈕還在")
         field.typeEnglish("x")
-        XCTAssertTrue(app.element("composer.send").waitUntilExists(timeout: 5), "有文字後動作鈕沒有變成送出")
-        XCTAssertFalse(stop.exists, "有文字後停止鈕還在")
         field.typeEnglish(XCUIKeyboardKey.delete.rawValue)
-        XCTAssertTrue(stop.waitUntilExists(timeout: 5), "清空文字後沒有回到停止")
+        XCTAssertTrue(app.element("composer.send").exists, "鍵盤還在時清空文字不該回到停止")
+        app.dismissKeyboard()
+        XCTAssertTrue(stop.waitUntilExists(timeout: 5), "收起鍵盤且沒有內容後沒有回到停止")
 
         // 工作中只有一顆膠囊(同一資訊只出現一處);背景 agents 列已移除，清單在「⋯」→ 背景子 Agent。
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "conversation.working").count, 1, "工作中應只出現一處")
@@ -58,6 +61,22 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertTrue(result.label.contains("Stopped"), "結果應該是已停止：\(result.label)")
         XCTAssertTrue(app.element("stopBar").waitUntilGone(timeout: 10), "已停止沒有自動收起")
         XCTAssertTrue(working.waitUntilGone(timeout: 5), "停下後指示沒有消失")
+    }
+
+    /// 聊天右上的用量環固定只顯示 Context(#1500):VoiceOver 句子是「Usage: Context N%」,或讀不到時只有「Usage」,
+    /// 不會出現 5 小時、每週;環沒有數字時仍可點開用量 sheet。規則在 `UsageSummaryTests`。
+    @MainActor
+    func testUsageRingShowsOnlyContext() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", viaLink: true)
+        let ring = app.buttons["conversation.usage"].firstMatch
+        XCTAssertTrue(ring.waitUntilExists(timeout: 15), "沒有用量環")
+        // 必須讀到 Context 數字(不接受空環的「Usage」),斷言才不會恆真。
+        XCTAssertTrue(
+            UITestWait.until(timeout: 15) { ring.label.hasPrefix("Usage: Context ") },
+            "用量環句子不是 Context:\(ring.label)")
+        XCTAssertFalse(ring.label.contains("Weekly") || ring.label.contains("5 Hours"), "用量環不該取方案用量:\(ring.label)")
+        ring.tap()
+        XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
     }
 
     /// 聊天用量面板的「開啟用量讀取」(#1267):Antigravity 還沒開用量讀取時,按它收掉面板、切到設定 tab,推入該主機的 Agent 頁(返回回到主機頁)。

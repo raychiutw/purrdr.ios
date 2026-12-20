@@ -616,10 +616,13 @@ extension HostServiceProtocol.ServerMessage {
              .questionAnswerResult, .herdrThemeReadResult,
              .youShouldKnowReadResult, .youShouldKnowAddKnownResult, .youShouldKnowRemoveKnownResult, .youShouldKnowKnewItResult,
              .youShouldKnowRestoreResult, .youShouldKnowDismissResult, .youShouldKnowLearnMoreResult,
+             .agentActivationStatusResult, .agentActivationEnableResult, .agentActivationDisableResult, .agentActivationRegisterResult,
              .agentIntegrationStatusResult, .agentIntegrationInstallResult, .agentIntegrationRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult, .authorizedKeyRestoreResult,
-             .requestAccepted,
+             .requestAccepted, .agentControlsResult, .agentControlsSwitchResult,
+             // pane.screen_state 的回應:由請求端依 request_id 收,不當串流事件。
+             .paneScreenStateResult,
              // 0.58.0 協定新增、app 還沒送出對應請求的回應(各自的票再接上)。
              .conversationToolOutputResult, .paneTerminalReplayChunk, .paneTerminalReplayEnd,
              .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,
@@ -725,6 +728,9 @@ extension HostServiceProtocol.ServerMessage {
         case .antigravityUsageInstallResult(let message): message.requestId
         case .antigravityUsageRemoveResult(let message): message.requestId
         case .requestAccepted(let message): message.requestId
+        case .agentControlsResult(let message): message.requestId
+        case .agentControlsSwitchResult(let message): message.requestId
+        case .paneScreenStateResult(let message): message.requestId
         case .claudeHooksStatusResult(let message): message.requestId
         case .claudeHooksInstallResult(let message): message.requestId
         case .claudeHooksRemoveResult(let message): message.requestId
@@ -743,6 +749,10 @@ extension HostServiceProtocol.ServerMessage {
         case .youShouldKnowRestoreResult(let message): message.requestId
         case .youShouldKnowDismissResult(let message): message.requestId
         case .youShouldKnowLearnMoreResult(let message): message.requestId
+        case .agentActivationStatusResult(let message): message.requestId
+        case .agentActivationEnableResult(let message): message.requestId
+        case .agentActivationDisableResult(let message): message.requestId
+        case .agentActivationRegisterResult(let message): message.requestId
         case .agentIntegrationStatusResult(let message): message.requestId
         case .agentIntegrationInstallResult(let message): message.requestId
         case .agentIntegrationRestoreResult(let message): message.requestId

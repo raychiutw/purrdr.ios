@@ -30,6 +30,18 @@ struct ChatRowContentTests {
             tabName: "Tab 3", contentTitle: "npm", shellActivity: activity)
     }
 
+    @Test("頭像的字是 Workspace 縮寫;沒有位置資訊退回 Tab 名稱,終端機沒有字")
+    func avatarInitials() {
+        var tab = Self.tab(tabName: "Tab 2")
+        tab.location = SpacesTab.Location(hostName: "Mac", workspaceID: "w1", workspace: "weather app")
+        #expect(ChatRowContent(tab: tab).avatarInitials == "WA")
+        tab.location = nil
+        #expect(ChatRowContent(tab: tab).avatarInitials == "T")
+        tab.tabName = nil
+        #expect(ChatRowContent(tab: tab).avatarInitials == "C")
+        #expect(ChatRowContent(tab: Self.terminalTab(nil)).avatarInitials == nil)
+    }
+
     @Test("終端機列的狀態圓點:工作中是主色實心、閒置是中性空心、沒有資訊就沒有圓點")
     func shellActivityDot() {
         #expect(ChatRowContent(tab: Self.terminalTab(.working)).statusDot == AvatarStatusDot(tone: .accent, isFilled: true))

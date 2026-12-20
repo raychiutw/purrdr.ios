@@ -26,7 +26,7 @@ struct HostsModelAgentSettingsTests {
     /// 主機服務(經 SSH 橋接)回報主機上裝了哪些 Agent(`agents.installed`,#783)。
     static func service(installed: Set<String> = [], all: [String] = ["claude", "codex", "agy", "grok", "pi", "omp"]) -> InMemoryHostService {
         InMemoryHostService { message in
-            guard case .agentsInstalled(let request) = message else { return [] }
+            guard case .agentsInstalled(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
             return [.agentsInstalledResult(.init(requestId: request.requestId, agents: all.map { .init(agent: $0, installed: installed.contains($0)) }))]
         }
     }
@@ -36,7 +36,7 @@ struct HostsModelAgentSettingsTests {
         store: MemoryHostStore = MemoryHostStore()
     ) -> (HostsModel, MemoryHostStore) {
         store.hosts = [host]
-        let access = HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() })
+        let access = HostServiceAccess.ungated(makeBridgeConnection: { _, _ in service.connection() })
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostService: access, makeChannel: ChannelFactory().make)
         model.migratesAgentSettingsOnLoad = false  // 測試自己呼叫 initializeAgentSettings,不讓載入時的背景補初始化搶先寫入
         model.load()

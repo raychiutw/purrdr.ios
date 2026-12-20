@@ -68,6 +68,11 @@ public final class SettingsModel {
         didSet { appearance.store(in: defaults) }
     }
 
+    /// 終端機配色(#1506;預設 = 原本的配色)。存本機、不同步,終端機畫面以 `@AppStorage` 讀同一個 key 立即套用。
+    public var terminalColorScheme: TerminalColorScheme {
+        didSet { TerminalColorPreference.store(terminalColorScheme, in: defaults) }
+    }
+
     /// 操作記錄(診斷:捲動卡頓與顯示給使用者的錯誤;預設開、只記數字與錯誤碼不含對話內容、只存在這支手機,由使用者自己分享)。沒有記錄器時(例如測試)為 false。
     public var recordsHitches: Bool {
         didSet { hitchRecorder?.isEnabled = recordsHitches }
@@ -100,6 +105,7 @@ public final class SettingsModel {
         self.platform = platform
         self.links = links
         appearance = AppearancePreference.stored(in: defaults)
+        terminalColorScheme = TerminalColorPreference.stored(in: defaults)
     }
 
     public var appVersionText: String { "\(app.version) (\(app.build))" }

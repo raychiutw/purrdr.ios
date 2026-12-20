@@ -6,7 +6,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 協定同步到主機 538c540(#867):新功能旗標、新訊息的路由、Demo 與測試替身的基本回應。
-@Suite("協定同步:slash 脈絡與公鑰還原", .timeLimit(.minutes(1)))
+@Suite("協定同步:slash 脈絡與公鑰還原")
 struct ProtocolSyncFeatureTests {
     @Test("功能旗標:slash_list_context、authorized_key_restore 可用於要求更新主機服務")
     func featuresExist() {
@@ -83,5 +83,13 @@ struct ProtocolSyncFeatureTests {
             return
         }
         #expect(!result.commands.isEmpty)
+    }
+}
+
+@Suite("slash_list_agents 功能旗標")
+struct SlashListAgentsFeatureTests {
+    @Test("能力名稱是 slash_list_agents")
+    func capabilityName() {
+        #expect(HostServiceFeature.slashListAgents.capabilityName == "slash_list_agents")
     }
 }

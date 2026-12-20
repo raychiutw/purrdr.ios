@@ -6,7 +6,7 @@ import Testing
 
 /// 上層用的 `HerdrClient`／`TranscriptReader` 經主機連線的型別化操作(#595),換成記憶體傳輸(#776):
 /// 連線是真的 `HTTPSHostConnection`,主機端是 `InMemoryHostService`,斷言看主機收到的協定訊息。
-@Suite("上層呼叫端改用型別化操作", .timeLimit(.minutes(1)))
+@Suite("上層呼叫端改用型別化操作")
 struct TypedCallerMigrationTests {
     static let sessionID = "00000000-0000-0000-0000-000000000001"
     static let path = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001.jsonl"

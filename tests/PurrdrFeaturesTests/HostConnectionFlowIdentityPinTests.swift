@@ -26,7 +26,7 @@ struct HostConnectionFlowIdentityPinTests {
         }
         let service = await InMemoryHostService.serving(
             recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], hostIdentity: provider)
-        let access = HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: PairOnlyHTTP()), deviceName: "iPhone") { _, _ in
+        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: PairOnlyHTTP()), deviceName: "iPhone") { _, _ in
             service.connection()
         }
         return HostConnectionFlow(
@@ -48,8 +48,8 @@ struct HostConnectionFlowIdentityPinTests {
         }
         let saved = try #require(flow.save(draft))
 
-        #expect(saved.hostIdentityPin == fixture.fingerprint)
-        #expect(store.hosts.first?.hostIdentityPin == fixture.fingerprint)
+        #expect(saved.currentIdentityPin == fixture.fingerprint)
+        #expect(store.hosts.first?.currentIdentityPin == fixture.fingerprint)
     }
 
     @Test("已記下的主機換了身分:擋下,出示「主機身分變了」並帶兩個指紋;不能儲存")
@@ -58,7 +58,7 @@ struct HostConnectionFlowIdentityPinTests {
         let impostor = HostIdentityFixture()
         let tokens = InMemoryDeviceTokenStore()
         var existing = HostConfiguration(name: "Studio", hostService: Self.address)
-        existing.hostIdentityPin = pinned.fingerprint
+        existing = existing.settingIdentityPin(pinned.fingerprint, for: existing.currentConnectionID)
         try tokens.setDeviceToken("token-ok", for: existing.id)
         let store = MemoryHostStore()
         let flow = await flow(store: store, existing: existing, identity: impostor, tokens: tokens)
@@ -99,7 +99,7 @@ struct HostConnectionFlowIdentityPinTests {
         }
         let saved = try #require(flow.save(draft))
 
-        #expect(saved.hostIdentityPin == nil)
+        #expect(saved.currentIdentityPin == nil)
     }
 
     @Test("同一台主機位址沒變、重新編輯:沿用記下的指紋")
@@ -107,7 +107,7 @@ struct HostConnectionFlowIdentityPinTests {
         let fixture = HostIdentityFixture()
         let tokens = InMemoryDeviceTokenStore()
         var existing = HostConfiguration(name: "Studio", hostService: Self.address)
-        existing.hostIdentityPin = fixture.fingerprint
+        existing = existing.settingIdentityPin(fixture.fingerprint, for: existing.currentConnectionID)
         try tokens.setDeviceToken("token-ok", for: existing.id)
         let flow = await flow(store: MemoryHostStore(), existing: existing, identity: fixture, tokens: tokens)
         let draft = HostConnectionDraft(name: "Renamed", connection: .https(Self.address, pairingCode: nil))
@@ -115,6 +115,6 @@ struct HostConnectionFlowIdentityPinTests {
         await flow.test(draft)
         let saved = try #require(flow.save(draft))
 
-        #expect(saved.hostIdentityPin == fixture.fingerprint)
+        #expect(saved.currentIdentityPin == fixture.fingerprint)
     }
 }

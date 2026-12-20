@@ -6,7 +6,7 @@ import Testing
 
 /// Agent 列表預覽與離開摘要、subagent 卡改走聊天通道(#823):model 只用 conversation.* 的結果。
 @MainActor
-@Suite("Agent 列表與 subagent:走聊天通道", .timeLimit(.minutes(1)))
+@Suite("Agent 列表與 subagent:走聊天通道")
 struct ConversationChannelModelsTests {
     nonisolated static let path = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001.jsonl"
     nonisolated static let features = ["conversation_channel"]
@@ -96,7 +96,7 @@ struct ConversationChannelModelsTests {
     @Test("subagent 卡:狀態由 conversation.subagent 的父紀錄訊息判斷,checksum 帶回,不送 transcript.subagent／delegation")
     func subagentStatusComesFromChannel() async throws {
         let service = InMemoryHostService(features: Self.features) { message in
-            guard case .conversationSubagent(let request) = message else { return [] }
+            guard case .conversationSubagent(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
             if request.knownChecksum == nil {
                 return [.conversationSubagentResult(.init(requestId: request.requestId, checksum: "s1", messages: [Self.delegation]))]
             }

@@ -11,6 +11,8 @@ package final class HostOfflineQueues {
     private var lanes: [HostSelection: SendLane] = [:]
     /// 補送時用的 herdr client(由連線那一側提供);沒有就不補送。
     var client: @MainActor (HostSelection) -> HerdrClient? = { _ in nil }
+    /// 送出診斷事件的入口(#1540):這台主機的依序送出線(聊天送出、重試、離線補送共用)在這裡記每次送進主機。
+    package var diagnosticEvents: @MainActor () -> DiagnosticEvents = { .discarding }
 
     package init(store: any OfflineQueueStore) {
         self.store = store
@@ -19,7 +21,7 @@ package final class HostOfflineQueues {
     /// 這台主機的依序送出(#892):聊天的送出與佇列的補送共用。
     package func lane(for host: HostSelection) -> SendLane {
         if let existing = lanes[host] { return existing }
-        let lane = SendLane()
+        let lane = SendLane(diagnostics: { [weak self] in self?.diagnosticEvents() ?? .discarding })
         lanes[host] = lane
         return lane
     }

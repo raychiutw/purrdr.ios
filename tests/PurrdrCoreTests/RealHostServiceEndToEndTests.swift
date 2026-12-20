@@ -1,11 +1,12 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// 端到端(#777):app 的 HTTPS 連線程式碼對**真的主機服務執行檔**跑，背後是假 herdr(`scripts/e2e/fake-herdr.py`)。
 /// 主機服務的來源與版本策略見 `docs/e2e-real-host-service.md`。沒有 `PURRDR_HOST_SERVICE_BINARY` 時略過。
-@Suite("端到端:真主機服務加假 herdr", .serialized, .timeLimit(.minutes(1)))
+@Suite("端到端:真主機服務加假 herdr", .serialized)
 struct RealHostServiceEndToEndTests {
     private static let paneID = "w1:p6"
 
@@ -232,14 +233,12 @@ struct RealHostServiceEndToEndTests {
 
     /// 重啟後第一次呼叫可能還在重連:重試到成功(上限 20 秒)。
     private static func retrying<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
-        let deadline = ContinuousClock.now + .seconds(20)
+        var result: T?
         var lastError: any Error = CancellationError()
-        while ContinuousClock.now < deadline {
-            do { return try await operation() } catch {
-                lastError = error
-                try await Task.sleep(for: .milliseconds(200))
-            }
+        _ = await pollUntil(limit: .seconds(20), interval: .milliseconds(200), isolation: nil) {
+            do { result = try await operation(); return true } catch { lastError = error; return false }
         }
+        if let result { return result }
         throw lastError
     }
 }

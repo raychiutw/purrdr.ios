@@ -174,15 +174,11 @@ struct HostConnectionsModelTests {
         #expect(applied.currentConnectionID == local.currentConnectionID)
     }
 
-    @Test("同步與分享只帶目前使用那一組:其他組的位址不出現")
+    @Test("同步只帶目前使用那一組:其他組的位址不出現")
     func wireCarriesCurrentOnly() throws {
         let host = Self.host().addingConnection(Self.https)  // 目前使用是 SSH,HTTPS 是備用
         let synced = try #require(SyncedHost(syncing: host, modifiedAt: Date(timeIntervalSince1970: 1)))
         #expect(synced.connectionMethod == .openSSH)
         #expect(synced.hostService == nil)
-        let url = try #require(HostShareLink.url(sharing: host))
-        let decoded = try HostShareLink.decode(url)
-        #expect(decoded.connectionMethod == .openSSH)
-        #expect(decoded.hostService == nil)
     }
 }

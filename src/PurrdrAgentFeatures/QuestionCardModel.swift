@@ -11,6 +11,8 @@ public final class QuestionCardModel {
         case sendFailed
         /// 主機說這題只能在終端機回答。
         case terminalOnly
+        /// 畫面已變、這張請求過期:草稿還在,等主機送來新的請求。
+        case screenChanged
     }
 
     public private(set) var session: QuestionAnswerSession
@@ -93,6 +95,7 @@ public final class QuestionCardModel {
         switch outcome {
         case .failed: failure = .sendFailed
         case .terminalOnly: failure = .terminalOnly
+        case .screenChanged: failure = .screenChanged
         default: break
         }
     }

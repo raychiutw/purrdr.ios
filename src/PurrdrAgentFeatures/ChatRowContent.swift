@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrNotificationContent
 
 /// 聊天列(#502,設計稿 A 寬鬆版)的內容:純值,不含版面。列 view(`ChatRowView`)只負責把它畫出來。
 ///
@@ -23,6 +24,8 @@ public struct ChatRowContent: Equatable, Sendable {
     }
 
     public var avatar: Avatar
+    /// 頭像裡的字(#1501):Workspace 縮寫,依規則退回 Tab 名稱與 Agent 字母;終端機沒有(畫符號)。
+    public var avatarInitials: String?
     /// 頭像右下角的狀態圓點;只有終端機的 Tab 在主機提供 shell 活動(#1011)時才有。
     public var statusDot: AvatarStatusDot?
     public var lines: [Line]
@@ -48,6 +51,9 @@ public struct ChatRowContent: Equatable, Sendable {
         switch tab.avatar {
         case .agent(let kind, let status):
             avatar = .agent(kind: kind)
+            let presentation = AgentCatalog.profile(for: AgentID(herdrName: kind)).presentation
+            let agentLetter = AgentAvatarStyle.resolveLetter(presentation.avatar.letter, displayName: presentation.displayName)
+            avatarInitials = WorkspaceInitials.make(workspace: tab.location?.workspace, tab: tab.tabName, agentLetter: agentLetter)
             statusDot = status.statusDot
             statusText = String(localized: status.title)
             statusTone = switch status {

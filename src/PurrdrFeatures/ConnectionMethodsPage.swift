@@ -1,11 +1,13 @@
+import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 連線方式頁(設定第 3 層,#1269、ADR-0033、ADR-0034):一台主機存的所有連線方式。
+/// 連線方式頁(設定第 3 層,#1269、ADR-0033、ADR-0034;編輯單組連線推入第 4 層,#1375):一台主機存的所有連線方式。
 ///
 /// 系統清單:`.onMove` 拖拉排序(順序就是優先序;2 組以上時系統的排序圖示常駐,不必先按「編輯」)、「目前使用」可指定
-/// (列的長按選單,或點進明細右上選單的「啟用」)、有 2 組以上才出現「自動備援」開關(預設關)。
-/// 新增與編輯單組連線用 sheet(任務型流程:連線測試、host key 確認與掃 QR 都在 sheet 自己的堆疊內)。
+/// (列的左滑與長按選單)、有 2 組以上才出現「自動備援」開關(預設關)。
+/// 新增連線方式用 sheet(任務型流程:連線測試、host key 確認與掃 QR 都在 sheet 自己的堆疊內);中繼模式也併在新增的選項裡。
+/// 編輯單組連線是推入頁(`SettingsRoute.connectionEdit`,`ConnectionEditPage`)。
 struct ConnectionMethodsPage: View {
     let hosts: HostsModel
     let hostID: UUID
@@ -13,64 +15,57 @@ struct ConnectionMethodsPage: View {
     let onSaved: (HostConfiguration) -> Void
     /// 存檔或刪除失敗的說明。
     let onFailure: (Error) -> Void
+    /// 點列或長按選單的「編輯」:推入那一組的編輯頁。
+    let onEdit: (ConnectionID) -> Void
+    /// 需要配對時的「輸入配對碼」(#1492):開配對引導。
+    let onPair: () -> Void
 
-    @State private var sheet: EditorSheet?
-    /// 改用中繼(#1331)的引導;非 `nil` 就顯示 sheet。
-    @State private var relaySwitch: RelaySwitchModel?
+    @State private var addSheet = InterruptionTaskSheet<AddSheet>()
+    @State private var presentedAddition: ConnectionAddition?
+    @State private var resumedAddition = InterruptionTaskSheet<ConnectionAddition>()
+    @Environment(\.interruptionCenter) private var interruptionCenter
+    /// 選了中繼卻開不了引導(沒有中繼服務清單或配對入口)時的說明。
+    @State private var relayUnavailable = false
     @State private var removing: HostConnectionRow?
     /// 剛加到第 2 組連線方式:最後問一次要不要連不上時自動改用。
     @State private var asksFailover = false
 
-    enum EditorSheet: Identifiable, Equatable {
-        case edit(ConnectionID)
-        case add(ConnectionID)
-
-        var id: UUID {
-            switch self {
-            case .edit(let id), .add(let id): id.rawValue
-            }
-        }
-
-        var target: HostConnectionTarget {
-            switch self {
-            case .edit(let id): .edit(id)
-            case .add(let id): .add(id)
-            }
-        }
+    struct AddSheet: Identifiable, Equatable {
+        let id: ConnectionID
     }
 
     private var host: HostConfiguration? { hosts.hosts.first { $0.id == hostID } }
     private var rows: [HostConnectionRow] { hosts.connectionRows(of: hostID) }
+    private var additionInProgress: ConnectionAddition? { hosts.connectionAdditions.inProgress(for: hostID) }
 
     var body: some View {
         List {
             if asksFailover { failoverPrompt }
+            if let overview, case let attention = ConnectionAttention(overview), !attention.isEmpty {
+                attentionSection(attention, overview: overview)
+            }
             Section {
                 ForEach(rows) { row in
                     rowView(row)
                 }
                 .onMove(perform: move)
+                if let addition = additionInProgress {
+                    Button { resumedAddition.present(addition, in: interruptionCenter) } label: { AddingConnectionRowLabel(addition: addition) }
+                        .listAction()
+                        .accessibilityIdentifier("connections.adding")
+                }
                 Button {
-                    sheet = .add(ConnectionID(UUID()))
+                    addSheet.present(AddSheet(id: ConnectionID(UUID())), in: interruptionCenter)
                 } label: {
                     Label("Add Connection Method…", systemImage: "plus")
                 }
                 .listAction()
                 .accessibilityIdentifier("connections.add")
-                if let host, hosts.relayServices != nil, RelaySwitchModel.canSwitch(host) {
-                    Button {
-                        relaySwitch = hosts.screens.makeRelaySwitch(for: host)
-                    } label: {
-                        Label("Use Relay Mode…", systemImage: "point.3.connected.trianglepath.dotted")
-                    }
-                    .listAction()
-                    .accessibilityIdentifier("connections.useRelay")
-                }
             } header: {
                 Text("Connection Methods")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to use or remove it.")
+                Text("Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to edit it.")
             }
             .listRowBackground(AppSurface.groupedRow)
             if rows.count >= 2 { failoverSection }
@@ -80,15 +75,11 @@ struct ConnectionMethodsPage: View {
         // 2 組以上:排序圖示常駐(編輯模式恆開,沒有刪除鈕——移除走明細選單或長按選單)。
         .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))
         #endif
-        .sheet(item: $sheet) { item in editorSheet(item) }
-        .sheet(item: $relaySwitch) { model in
-            NavigationStack {
-                RelaySwitchView(model: model) {
-                    relaySwitch = nil
-                    if let host { onSaved(host) }
-                }
-            }
-        }
+        .sheet(item: addSheetItem, onDismiss: {
+            presentedAddition = nil
+            relayUnavailable = false
+        }) { item in addEditorSheet(item) }
+        .sheet(item: resumedAdditionItem) { addition in resumedAdditionSheet(addition) }
         // confirmationDialog:anchor 從左滑與長按選單觸發,沒有單一按鈕可掛,掛在整頁
         .confirmationDialog(
             "Remove this connection method?", isPresented: removalPresented, titleVisibility: .visible, presenting: removing
@@ -101,10 +92,74 @@ struct ConnectionMethodsPage: View {
         .accessibilityIdentifier("connections.page")
     }
 
+    // MARK: - 需要處理(#1492)
+
+    private var overview: HostOverview? { hosts.overview(for: .host(hostID)) }
+
+    /// 從主機頁狀態區塊搬來的補救動作:配對、重新確認、離線的「找出原因」、備援說明與「切回」。
+    @ViewBuilder
+    private func attentionSection(_ attention: ConnectionAttention, overview: HostOverview) -> some View {
+        Section {
+            switch attention.action {
+            case .enterPairingCode:
+                Text("This host came from another device. Enter its pairing code to use it here.")
+                Button("Enter Pairing Code", action: onPair)
+                    .listAction()
+                    .accessibilityIdentifier("connections.attention.pair")
+            case .checkHost:
+                Text("Another device changed this host. Check it before connecting. Nothing is sent until you do.")
+                if let current = rows.first(where: \.isCurrent) {
+                    Button("Check Host") { onEdit(current.id) }
+                        .listAction()
+                        .accessibilityIdentifier("connections.attention.reconfirm")
+                }
+            case nil:
+                EmptyView()
+            }
+            if attention.showsDiagnosis, let diagnosis = overview.offlineDiagnosis {
+                DisclosureGroup {
+                    ConnectionFailureView(
+                        message: DisplayedError(
+                            diagnosis.headline, category: "ConnectionDiagnosis",
+                            code: diagnosis.failedSegment.map { String(describing: $0.kind) } ?? "unknown"),
+                        diagnosis: diagnosis, details: diagnosis.rawReason, area: "ConnectionMethodsPage", idPrefix: "hostOverview")
+                        .padding(.top, 6)
+                } label: {
+                    Text("Find Out Why")
+                        .accessibilityIdentifier("connections.attention.diagnosisToggle")
+                }
+            }
+            if let note = attention.failover { failoverNote(note) }
+        }
+        .listRowBackground(AppSurface.groupedRow)
+    }
+
+    /// 自動備援的說明(#1271):備援中或已改用某組、被跳過的連線方式;備援中有「切回」。
+    @ViewBuilder
+    private func failoverNote(_ note: HostOverview.FailoverNote) -> some View {
+        switch note.kind {
+        case .failedOver:
+            Label("Using backup: \(note.currentName)", systemImage: "arrow.triangle.swap")
+                .accessibilityIdentifier("connections.attention.failover")
+            Text("\(note.preferredName) couldn’t connect, so Purrdr switched. It stays on this one until you switch back or the connection drops.")
+        case .manual:
+            Label("Switched to \(note.currentName)", systemImage: "arrow.triangle.swap")
+                .accessibilityIdentifier("connections.attention.manualSwitch")
+        case nil:
+            EmptyView()
+        }
+        ForEach(note.notices, id: \.self) { notice in Text(notice) }
+        if note.canSwitchBack {
+            Button("Switch Back to \(note.preferredName)") { hosts.switchBackToPreferred(of: hostID) }
+                .listAction()
+                .accessibilityIdentifier("connections.attention.switchBack")
+        }
+    }
+
     // MARK: - 列
 
     private func rowView(_ row: HostConnectionRow) -> some View {
-        Button { sheet = .edit(row.id) } label: { ConnectionRowLabel(row: row) }
+        Button { onEdit(row.id) } label: { ConnectionRowLabel(row: row) }
             .listAction()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(row.isCurrent ? .isSelected : [])
@@ -122,6 +177,7 @@ struct ConnectionMethodsPage: View {
             }
         }
         .contextMenu {
+            Button("Edit", systemImage: "pencil") { onEdit(row.id) }
             if !row.isCurrent {
                 Button("Use This One", systemImage: "checkmark.circle") { use(row) }
             }
@@ -130,6 +186,7 @@ struct ConnectionMethodsPage: View {
             }
         }
         .accessibilityAction(named: Text("Use This One")) { if !row.isCurrent { use(row) } }
+        .accessibilityAction(named: Text("Edit")) { onEdit(row.id) }
     }
 
     // MARK: - 自動備援
@@ -209,95 +266,209 @@ struct ConnectionMethodsPage: View {
         Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
     }
 
-    // MARK: - 編輯 sheet
+    // MARK: - 新增 sheet
 
-    /// 明細左上的選單:啟用這一組(不是目前使用的才有)、移除(多於一組才有,先關 sheet 再問確認)。
-    private func detailMenu(for row: HostConnectionRow) -> some View {
-        Menu {
-            if !row.isCurrent {
-                Button("Use This One", systemImage: "checkmark.circle") {
-                    sheet = nil
-                    use(row)
+    @ViewBuilder
+    private func addEditorSheet(_ item: AddSheet) -> some View {
+        if let host {
+            NavigationStack {
+                ConnectionAdditionChooser(
+                    methods: hosts.screens.connectionAdditionMethods(for: host),
+                    relayUnavailable: relayUnavailable
+                ) { method in
+                    presentedAddition = hosts.connectionAdditions.begin(method, on: host)
+                    relayUnavailable = method == .relay && presentedAddition == nil
+                }
+                .navigationDestination(isPresented: additionPushed) {
+                    if let addition = presentedAddition {
+                        additionScreen(addition, onDone: {
+                            presentedAddition = nil
+                            addSheet.close(in: interruptionCenter)
+                        })
+                    }
                 }
             }
-            if rows.count > 1 {
-                Button("Remove", systemImage: "trash", role: .destructive) {
-                    sheet = nil
-                    removing = row
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
+            .interruptionTask(addSheet.task)
         }
-        .accessibilityLabel("More")
-        .accessibilityIdentifier("connections.detail.menu")
+    }
+
+    private var additionPushed: Binding<Bool> {
+        Binding(get: { presentedAddition != nil }, set: { if !$0 { presentedAddition = nil } })
+    }
+
+    private var addSheetItem: Binding<AddSheet?> {
+        Binding(get: { addSheet.item }, set: { if $0 == nil { addSheet.close(in: interruptionCenter) } })
+    }
+
+    private var resumedAdditionItem: Binding<ConnectionAddition?> {
+        Binding(get: { resumedAddition.item }, set: { if $0 == nil { resumedAddition.close(in: interruptionCenter) } })
+    }
+}
+
+extension ConnectionMethodsPage {
+    @ViewBuilder
+    fileprivate func resumedAdditionSheet(_ addition: ConnectionAddition) -> some View {
+        NavigationStack {
+            additionScreen(addition, onDone: { resumedAddition.close(in: interruptionCenter) })
+        }
+        .interruptionTask(resumedAddition.task)
     }
 
     @ViewBuilder
-    private func editorSheet(_ item: EditorSheet) -> some View {
-        if let host {
-            let target = item.target
-            NavigationStack {
-                HostEditorView(
-                    model: hosts.screens.makeEditor(editing: host, connectionTarget: target), showsIdentity: false, isSheet: true
-                ) { saved in
-                    hosts.didSave(saved, selectingHost: false)
-                    onSaved(saved)
-                    sheet = nil
-                    if case .add = item, saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
-                } onIconSaved: {
-                    sheet = nil
-                }
-                .toolbar {
-                    if case .edit(let id) = item, let row = rows.first(where: { $0.id == id }), !row.isCurrent || rows.count > 1 {
-                        #if os(iOS)
-                        ToolbarItem(placement: .topBarLeading) { detailMenu(for: row).iconMonochrome() }
-                        #else
-                        ToolbarItem(placement: .navigation) { detailMenu(for: row) }
-                        #endif
+    fileprivate func additionScreen(_ addition: ConnectionAddition, onDone: @escaping () -> Void) -> some View {
+        if let model = addition.relaySetup {
+            RelaySetupView(
+                model: model,
+                onSaved: { saved in
+                    onDone()
+                    additionSaved(saved)
+                }, addition: addition, onCancel: onDone)
+        } else if let form = addition.sshForm ?? addition.httpsForm {
+            HostEditorView(
+                model: form, showsIdentity: false, addition: addition, onCancelAddition: onDone
+            ) { saved in
+                onDone()
+                additionSaved(saved)
+            } onIconSaved: {
+                onDone()
+            }
+        }
+    }
+
+    fileprivate func additionSaved(_ saved: HostConfiguration) {
+        onSaved(saved)
+        if saved.connections.count == 2, !saved.automaticFailover { asksFailover = true }
+    }
+}
+
+struct ConnectionAdditionChooser: View {
+    let methods: [HostConfiguration.ConnectionMethod]
+    let relayUnavailable: Bool
+    let onChoose: (HostConfiguration.ConnectionMethod) -> Void
+    @State private var showsRelayIntro = false
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(methods, id: \.self) { method in
+                    Button {
+                        if method == .relay { showsRelayIntro = true } else { onChoose(method) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if method == .relay { Text("Relay Mode") } else { Text(verbatim: method.title) }
+                            Text(method.summary)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .listAction()
+                    .accessibilityIdentifier("hostEditor.method.\(method.rawValue)")
                 }
+            } header: {
+                Text("Connection")
+                    .foregroundStyle(.secondaryText)
+            }
+            if showsRelayIntro {
+                Section {
+                    Text("Relay Mode connects through a relay in your own Cloudflare account.")
+                        .accessibilityIdentifier("hostEditor.relay.intro")
+                    Button("Continue") { onChoose(.relay) }
+                        .listAction()
+                        .accessibilityIdentifier("hostEditor.relay.continue")
+                }
+            }
+        }
+        .appGroupedList()
+        .navigationTitle("Add Connection Method")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar { SheetCloseToolbar(identifier: "hostEditor.close") }
+        .safeAreaInset(edge: .bottom) {
+            if relayUnavailable {
+                Text("Set up a relay service in Settings first, then add Relay Mode again.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.bar)
+                    .accessibilityIdentifier("connections.relayUnavailable")
             }
         }
     }
 }
 
-/// 一列連線方式:圖示加文字(不只靠顏色),目前使用的標「In Use」。
-struct ConnectionRowLabel: View {
-    let row: HostConnectionRow
+struct AddingConnectionRowLabel: View {
+    let addition: ConnectionAddition
+
+    private var title: Text {
+        switch addition.mode {
+        case .adding:
+            if addition.method == .relay { Text("Adding Relay Mode…") } else { Text("Adding \(addition.method.title)…") }
+        case .settingUpAgain: Text("Changing Relay Service…")
+        case .pairingAgain: Text("Pairing Again…")
+        }
+    }
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: row.method.symbolName)
-                .frame(minWidth: 28)
-                .foregroundStyle(.secondaryText)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: row.method.title)
-                if !row.detail.isEmpty {
-                    Text(verbatim: row.detail)
+                title
+                if case .failed = addition.phase {
+                    Text("It didn’t finish. Tap to see why.")
+                        .foregroundStyle(.secondaryText)
+                } else {
+                    Text("Tap to continue.")
                         .foregroundStyle(.secondaryText)
                 }
             }
-            Spacer(minLength: 8)
-            if row.isCurrent {
-                Label("In Use", systemImage: "checkmark")
-                    .labelStyle(.titleAndIcon)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if case .failed = addition.phase {
+                Image(systemName: "exclamationmark.triangle")
                     .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+            } else {
+                ProgressView()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-extension HostConfiguration.ConnectionMethod {
-    /// 連線方式列的圖示(SF Symbols)。
-    var symbolName: String {
-        switch self {
-        case .tailscaleSSH: "network"
-        case .openSSH: "terminal"
-        case .https: "lock"
-        case .relay: "point.3.connected.trianglepath.dotted"
+/// 一列連線方式(#1375):種類名稱一行(沒有圖示,#1417)、位址一行(過長從中間省略);
+/// 目前使用的只放勾選圖示(VoiceOver 念「In Use」)。AX 字級允許換行,文字區佔滿剩餘寬度。
+struct ConnectionRowLabel: View {
+    let row: HostConnectionRow
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var lineLimit: Int? { dynamicTypeSize.isAccessibilitySize ? nil : 1 }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .lineLimit(lineLimit)
+                if !row.detail.isEmpty {
+                    Text(verbatim: row.detail)
+                        .foregroundStyle(.secondaryText)
+                        .lineLimit(lineLimit)
+                        .truncationMode(.middle)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if row.isCurrent {
+                Image(systemName: "checkmark")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityLabel("In Use")
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        // 「Relay Mode」要翻譯;其他是產品名稱,不翻。
+        if row.method == .relay { Text("Relay Mode") } else { Text(verbatim: row.method.title) }
     }
 }

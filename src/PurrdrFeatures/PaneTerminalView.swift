@@ -45,6 +45,8 @@ public struct TerminalSessionView: View {
     /// 從聊天進來(同一頁的終端機模式,#1193)時切回聊天模式的動作;沒有對話的終端機(登入 Shell、單純的終端機 Pane)是 `nil`,
     /// 維持原本的頂列(標題、主機鈕、字級、關閉)。有值時頂列沒有標題與副標題,右上只有「聊天」與字級。
     let openChat: (() -> Void)?
+    /// 從聊天進來時右上的 Context 用量環(#1500,與聊天頂列同一個元件與資料來源,點了開同一個用量 sheet);其他終端機沒有。
+    let usageRing: UsageRingData?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var screen = TerminalScreenHandle()
     @State private var isOnScreen = false
@@ -54,11 +56,23 @@ public struct TerminalSessionView: View {
     @State private var clipboardRequests = ClipboardWriteRequests()
     /// 手動關閉登入 Shell 的確認(主機服務持有的 shell 才有關閉鈕)。
     @State private var confirmsClose = false
+    /// 使用者選的 16 色配色(#1506):與設定頁同一個 key,選了立即套用到開著的終端機;Pane 終端機與登入 Shell 共用。
+    @AppStorage(TerminalColorPreference.storageKey) private var colorSchemeID = TerminalColorScheme.defaultID
+    private var terminalColors: TerminalColorScheme { TerminalColorScheme.scheme(for: colorSchemeID) }
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
     public init(
         model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil, openChat: (() -> Void)? = nil
     ) {
+        self.init(model: model, hostPicker: hostPicker, openChat: openChat, usageRing: nil)
+    }
+
+    /// 從聊天進來時多帶 Context 用量環的資料(#1500);只在模組內用。
+    init(
+        model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil, openChat: (() -> Void)? = nil,
+        usageRing: UsageRingData?
+    ) {
+        self.usageRing = usageRing
         self.model = model
         self.hostPicker = hostPicker
         self.openChat = openChat
@@ -76,6 +90,7 @@ public struct TerminalSessionView: View {
             .sheet(item: $screen.selectTextRequest) { request in
                 if let source = model as? any TerminalTextSelecting {
                     SelectTextView(model: SelectableTextModel(source: source, localText: { request.localText }))
+                        .interruptionTask()
                 }
             }
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
@@ -111,7 +126,7 @@ public struct TerminalSessionView: View {
             if let banner = model.bannerText {
                 TerminalBanner(text: banner, model: model)
             }
-            TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests,
+            TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, colors: terminalColors,
                            obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight))
                 .padding(.horizontal, TerminalScreenLayout.horizontalInset)
             // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡(不蓋住最底列的游標)。
@@ -141,8 +156,8 @@ public struct TerminalSessionView: View {
                     .padding(.bottom, keyBarHeight)
             }
         }
-        .background(SwiftUI.Color.black)
-        .environment(\.colorScheme, .dark)
+        .background(SwiftUI.Color(terminalColors.background))
+        .environment(\.colorScheme, terminalColors.isLight ? .light : .dark)
         // 從聊天進來(終端機模式)頂列沒有標題與副標題(#1193);其他終端機用系統標題(#621),連線狀態當副標題。
         .modifier(TerminalNavigationTitle(isChatMode: openChat != nil, title: paneWindowTitle ?? model.title, connectionText: model.statusText))
         // 往上捲時用系統的方式隱藏導覽列,點一下或捲回最底恢復;減少動態效果時直接切換(#920)。
@@ -151,7 +166,8 @@ public struct TerminalSessionView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let openChat {
-                    // 從聊天進來:右上只留「聊天」與字級(#1193)。
+                    // 從聊天進來:右上是 Context 用量環、「聊天」與字級(#1193、#1500)。
+                    if let usageRing { UsageRingButton(data: usageRing) }
                     PaneSwitchButton(.chat, action: openChat)
                     FontSizeMenu(model: model)
                 } else {
@@ -167,7 +183,9 @@ public struct TerminalSessionView: View {
             }
         }
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        // 導覽列(含系統返回鈕與工具列按鈕)跟配色走:`environment(\.colorScheme)` 只影響內容,不影響導覽列,
+        // 所以另用 `toolbarColorScheme` 讓淺色配色得到淺色導覽列、App 外觀是深色時也不會白字配淺底。
+        .toolbarColorScheme(terminalColors.isLight ? .light : .dark, for: .navigationBar)
     }
 }
 
@@ -306,6 +324,20 @@ struct TerminalBanner: View {
                 }
             }
             openShellRows
+            if let details = model.bannerDetails {
+                // 進階資訊預設收起(HIG Disclosure):主機回的原始訊息,點開才看。
+                DisclosureGroup {
+                    Text(verbatim: details)
+                        .font(.purrdr(.command))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("terminal.banner.details")
+                } label: {
+                    Text("Details")
+                        .accessibilityIdentifier("terminal.banner.detailsToggle")
+                }
+                .font(.footnote) // help:exempt 進階資訊的標籤,非說明
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -469,15 +501,27 @@ struct TerminalKeyBar: View {
         }
     }
 
+    /// 每顆鍵等寬、可視寬度剛好放得下整數顆(#1504):捲動區在貼上鍵旁不再露出被切半的鍵(原本 alt 只剩「al」)。
+    /// 單顆鍵的基準寬度(最寬的 shift)跟字級縮放,字級大時一次看到的鍵變少、靠捲動。
+    @ScaledMetric(relativeTo: .subheadline) private var keyUnitWidth: CGFloat = 62
+    @State private var scrollerWidth: CGFloat = 0
+
+    private var keyWidth: CGFloat? {
+        TerminalKeyBarLayout.cellWidth(scrollerWidth: scrollerWidth, unitWidth: keyUnitWidth)
+    }
+
     private var keyScroller: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(Self.keys) { key in
-                    BarKeyButton(key: key, model: model, screen: screen)
+                    BarKeyButton(key: key, model: model, screen: screen, width: keyWidth)
                 }
             }
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.width } action: { _, width in scrollerWidth = width }
     }
 
     @ViewBuilder
@@ -513,6 +557,8 @@ struct BarKeyButton: View {
     let key: BarKey
     let model: any TerminalSessionModel
     let screen: TerminalScreenHandle
+    /// 按鍵列給的等寬寬度;`nil`(還沒量到)時退回最小 44pt。
+    var width: CGFloat?
 
     @State private var repeatTask: Task<Void, Never>?
     /// 長按已經送過了:放開時那次點擊不再多送一次。
@@ -542,8 +588,10 @@ struct BarKeyButton: View {
                 }
             }
             .font(.purrdr(.inlineCode(of: .subheadline)).weight(.semibold))
-            .padding(.horizontal, 8)
+            .lineLimit(1)
+            .padding(.horizontal, 2)
             .frame(minWidth: 44, minHeight: 44)
+            .frame(width: width.map { max($0 - TerminalKeyBarLayout.keyOuterInset * 2, 44) })
             .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked, onPressChange: key.repeatsWhenHeld ? { pressing in
@@ -655,7 +703,7 @@ struct TerminalKeyButtonStyle: ButtonStyle {
                 .foregroundStyle(appearance.text == .primary ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
                 .background(fillStyle(appearance.fill), in: .capsule)
                 // 相鄰的鍵不黏在一起。
-                .padding(2)
+                .padding(TerminalKeyBarLayout.keyOuterInset)
                 .onChange(of: configuration.isPressed) { _, pressing in onPressChange?(pressing) }
         }
 
@@ -717,6 +765,8 @@ struct TerminalScreen: UIViewRepresentable {
     let model: any TerminalSessionModel
     let handle: TerminalScreenHandle
     let clipboardRequests: ClipboardWriteRequests
+    /// 16 色、背景、前景(#1506)。
+    let colors: TerminalColorScheme
     /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
     var obscuredBottom: Double = 0
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
@@ -734,7 +784,7 @@ struct TerminalScreen: UIViewRepresentable {
         view.terminalDelegate = context.coordinator
         // 按鍵列由 SwiftUI 畫(不透明底);SwiftTerm 自帶的 accessory 關掉。
         view.inputAccessoryView = nil
-        Self.applyDefaultColors(to: view)
+        Self.apply(colors, to: view)
         // Pane 終端機:主機認得重播時歷史在本機 scrollback(模擬器自己捲);不認得時 scrollback 是空的
         // (herdr 每次都重畫整個 viewport),滑動改送 terminal.scroll。登入 Shell 的 scrollback 一直在本機。
         // alternate screen 的程式(vim、less)自己處理捲動,滾輪送給程式(`usesRemoteScroll` 為真)。
@@ -792,9 +842,6 @@ struct TerminalScreen: UIViewRepresentable {
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
         let reporter = model as? any ProgramScrollReporting
-        if let statusBarHost = model as? any StatusBarHosting {
-            screen.onScreenText = { [weak statusBarHost] text in statusBarHost?.setScreenText(text) }
-        }
         (model as? any TerminalReplayRendering)?.attachReplayRenderer { [weak view] replay in
             view?.getTerminal().feedReplay(replay)
         }
@@ -818,6 +865,7 @@ struct TerminalScreen: UIViewRepresentable {
         // 本機捲動與遠端捲動隨連線與 alternate screen 切換(model 的 `usesRemoteScroll` 讀取會讓這裡跟著更新)。
         let scrollsLocally = !model.usesRemoteScroll
         if view.isScrollEnabled != scrollsLocally { view.isScrollEnabled = scrollsLocally }
+        if view.appliedColorSchemeID != colors.id { Self.apply(colors, to: view) }
         _ = context.environment.dynamicTypeSize  // 系統字級變了要重畫(沒有偏好時字級跟隨系統)
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {
@@ -826,13 +874,15 @@ struct TerminalScreen: UIViewRepresentable {
         }
     }
 
-    /// 預設終端機配色(黑底、淺灰字、SwiftTerm 的 ANSI 色)。
-    static func applyDefaultColors(to view: PurrdrTerminalView) {
-        view.installColors(SwiftTerm.Color.defaultInstalledColors)
-        view.installedPalette = SwiftTerm.Color.defaultInstalledColors
-        view.nativeBackgroundColor = .black
-        view.nativeForegroundColor = UIColor(white: 0.92, alpha: 1)
+    /// 套用配色(#1506):16 色、背景、前景;Pane 終端機與登入 Shell 共用這一個套用點。預設配色就是原本的黑底淺灰字。
+    static func apply(_ scheme: TerminalColorScheme, to view: PurrdrTerminalView) {
+        let palette = scheme.ansi.map { SwiftTerm.Color(red8: UInt16($0.red), green8: UInt16($0.green), blue8: UInt16($0.blue)) }
+        view.installColors(palette)
+        view.installedPalette = palette
+        view.nativeBackgroundColor = UIColor(scheme.background)
+        view.nativeForegroundColor = UIColor(scheme.foreground)
         view.caretColor = .systemGray
+        view.appliedColorSchemeID = scheme.id
     }
 
     static func font(_ size: Double, bold: Bool = false) -> UIFont {
@@ -1145,21 +1195,6 @@ final class TerminalScreenContainer: UIView {
     func terminalDisplayDidUpdate() {
         layoutTerminalAgainstKeyboard()
         placeTextInput()
-        scheduleScreenTextReport()
-    }
-
-    /// 畫面文字有變時回報(#931 狀態列辨識):同一輪更新合併成一次,在排版之後讀。
-    var onScreenText: ((String) -> Void)?
-    private var isScreenReportQueued = false
-
-    private func scheduleScreenTextReport() {
-        guard onScreenText != nil, !isScreenReportQueued else { return }
-        isScreenReportQueued = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            isScreenReportQueued = false
-            onScreenText?(terminalView.accessibilityValue ?? "")
-        }
     }
 
     /// 字級改變後，等 SwiftTerm 重新排版再把輸入元件移到游標格子。
@@ -1206,6 +1241,8 @@ final class PurrdrTerminalView: TerminalView {
     weak var textInput: TerminalTextInputView?
     /// 目前套用的 16 色(組字浮層取游標格子的顏色用)。
     var installedPalette = SwiftTerm.Color.defaultInstalledColors
+    /// 目前套用的配色識別(#1506;換了才重套)。
+    var appliedColorSchemeID: String?
 
     /// 程式是否開了 bracketed paste 模式(登入 Shell 用;Pane 終端機看不到 Pane 的模式)。
     var bracketedPasteMode: Bool { getTerminal().bracketedPasteMode }

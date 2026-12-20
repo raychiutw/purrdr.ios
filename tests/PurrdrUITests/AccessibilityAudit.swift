@@ -98,16 +98,8 @@ final class AccessibilityAuditContext {
 
     lazy var window: CGRect = app.windows.firstMatch.frame
 
-    /// 卡片裡的內層捲動區(slash 面板的選項清單，最高 240pt):裡面的列與它們的文字。捲出這一區的列被裁掉，
-    /// 無障礙樹仍回報它們疊在下方動作鈕上的位置(#251:AX5 的「Fastest for short answers」量到的是「Cancel」那一塊)。
-    lazy var innerScrollRegions: [(frame: CGRect, contents: [CGRect])] = ["panel.card"].compactMap { identifier in
-        let region = app.descendants(matching: .any)[identifier].firstMatch
-        guard region.exists else { return nil }
-        return (region.frame, region.descendants(matching: .any).allElementsBoundByIndex.map(\.frame))
-    }
-
     /// 半透明填色的內容卡片(需要你、subagent、workflow)。
-    lazy var cards: [CGRect] = ["prompt.card", "approval.card", "conversation.subagent", "conversation.workflow"].flatMap { identifier in
+    lazy var cards: [CGRect] = ["approval.card", "conversation.subagent", "conversation.workflow"].flatMap { identifier in
         app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex.map(\.frame)
     }.filter { !$0.isEmpty }
 
@@ -138,10 +130,6 @@ final class AccessibilityAuditContext {
         let tops = navigationBars.map { CGRect(x: $0.minX, y: window.minY, width: $0.width, height: $0.maxY + 24 - window.minY) }
         if (tops + bottomBars).contains(where: { $0.contains(middle) }) { return true }
         if let slashMenu, slashMenu.intersects(frame), !slashMenu.contains(frame) || !slashMenuContents.contains(frame) { return true }
-        // 內層捲動區裡、捲出那一區被裁掉的列(以 frame 對到該區的子元素)。
-        if innerScrollRegions.contains(where: { region in
-            region.contents.contains(frame) && !region.frame.insetBy(dx: -1, dy: -1).contains(frame)
-        }) { return true }
         return false
     }
 
@@ -298,6 +286,29 @@ enum AccessibilityAuditExclusions {
         ) { issue, _ in
             guard let label = issue.element?.label else { return false }
             return ["Choose Folder on Host", "1 note for you", "Go to Chat"].contains(label)
+        },
+        Rule(
+            types: .contrast,
+            reason: "聊天列「工作中」狀態字(`chatRow.status`)用主色 #6DB19A:#1416 使用者決定 app 綠一律是 icon 綠、增加對比模式才換深色值,"
+                + "淺色一般外觀對比低是知情取捨(`AccessibleColors.statusWorking` 註解)。只排除這一個元素;增加對比的 ≥ 7:1 由 `ChatRowRedesignTests` 守住,"
+                + "「需要你」狀態字(深橙)與其他文字不在此列,仍照常稽核"
+        ) { issue, _ in
+            guard let element = issue.element else { return false }
+            return element.identifier == "chatRow.status" && element.label == "Working"
+        },
+        Rule(
+            types: .contrast,
+            reason: "新增主機引導「開啟 SSH」頁的連結列(`guide.link`、`guide.shareLink`,`secondaryInlineButton`)字色是主色 #6DB19A:#1416 使用者決定 app 綠一律是 icon 綠、"
+                + "增加對比模式才換深色值,淺色一般外觀對比低是知情取捨(同 `chatRow.status`)。只排除這一頁連結列(`guide.link`、`guide.shareLink`)範圍內的文字;"
+                + "增加對比的 ≥ 4.5:1 由 `AccessibleColorsTests`、`InlineButtonStyleTests` 守住,其他畫面與文字仍照常稽核"
+        ) { issue, context in
+            guard context.screen == "新增主機引導(開啟 SSH)", let element = issue.element, element.elementType == .staticText else { return false }
+            // audit 回報的是文字按鈕裡的文字節點:要落在連結列(`guide.link`、`guide.shareLink`)的範圍內才算。
+            let middle = CGPoint(x: element.frame.midX, y: element.frame.midY)
+            return ["guide.link", "guide.shareLink"].contains { id in
+                let button = context.app.descendants(matching: .any)[id].firstMatch
+                return button.exists && button.frame.contains(middle)
+            }
         },
         Rule(
             types: .contrast,

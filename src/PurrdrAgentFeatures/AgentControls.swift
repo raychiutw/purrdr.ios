@@ -1,56 +1,15 @@
 import Foundation
 import PurrdrCore
 
-/// 這個聊天看過的 Agent 控制來源(#561):畫面狀態列、畫面認出的權限模式、看過哪些模式。
-/// 只收「觀察」,不做判斷;判斷(優先序、可選項、停用原因)全在 `AgentControls`。
-public struct AgentControlObservations: Sendable, Equatable {
-    /// 畫面最底下狀態列讀到的模式、模型與 effort(Antigravity,#446);還沒讀到或沒有狀態列是 `nil`。
-    public private(set) var screenStatusLine: AgentStatusLine?
-
-    /// 畫面讀到的模式與當時對話紀錄的原文。紀錄沒變就用畫面補「剛切換、紀錄尚未寫入」的空檔;紀錄一更新就以紀錄為準。
-    struct ScreenMode: Sendable, Equatable {
-        var mode: AgentPermissionMode
-        var transcriptValue: String?
-    }
-
-    private(set) var screenMode: ScreenMode?
-    /// 這個聊天看過的模式(畫面標示、對話紀錄),用來決定輪替裡有沒有略過權限與自動。
-    private(set) var observedModes: Set<AgentPermissionMode> = []
-
-    public init() {}
-
-    /// 對話紀錄最新的權限模式原文(載入、還原快取、追蹤更新後呼叫)。
-    public mutating func noteTranscript(permissionMode value: String?) {
-        if let mode = value.flatMap({ AgentPermissionMode(transcriptValue: $0) }) { observedModes.insert(mode) }
-    }
-
-    /// 畫面認出的模式:對話紀錄還沒有模式時當作目前模式(`transcriptValue` 是當時紀錄的原文,之後紀錄更新就作廢)。
-    public mutating func observeScreen(mode: AgentPermissionMode, transcriptValue: String?) {
-        observedModes.insert(mode)
-        screenMode = ScreenMode(mode: mode, transcriptValue: transcriptValue)
-    }
-
-    /// 畫面認出的模式只用來記錄「看過哪些」(對話紀錄已有模式,以紀錄為準)。
-    public mutating func noteSeen(mode: AgentPermissionMode) {
-        observedModes.insert(mode)
-    }
-
-    /// 畫面狀態列;認不出時呼叫端不要呼叫(沿用上次)。
-    public mutating func observeStatusLine(_ line: AgentStatusLine) {
-        screenStatusLine = line
-    }
-}
-
-/// Agent 控制(#561,延伸 ADR-0013):模型、effort、權限模式的**目前值、可選項與停用原因**,收在一個純值型別裡。
+/// Agent 控制(#561,延伸 ADR-0013、ADR-0037):模型、effort、權限模式的**目前值、可選項與停用原因**,收在一個純值型別裡。
 ///
-/// 三個來源只在這裡排優先序:
-/// 1. status line 檔(`ClaudeSessionStatus`,Antigravity 裝了 statusline 包裝時)
-/// 2. 畫面狀態列(`AgentControlObservations.screenStatusLine`,Antigravity)
-/// 3. 對話紀錄 metadata(Claude Code、Codex);權限模式另有畫面補「剛切換、紀錄尚未寫入」的空檔
-///
-/// 狀態列方言(Antigravity)的權限模式只認 1、2(它的對話紀錄沒有權限模式);其他 Agent 只認 3 加畫面補空檔。
+/// 目前值與可選項一律來自主機服務的 `agent.controls`(`ReportedAgentControls`):來源優先序(status line 檔、對話紀錄 metadata、
+/// 畫面判讀)只在主機,app 不讀畫面狀態列、不比對 Agent 文字。這裡只合成顯示與停用原因。
+/// 主機沒宣告 `agent_controls`(`needsHostUpdate`)時不顯示值,說明「需要更新主機服務」,不退回解析。
 /// 標題列、輸入列膠囊、面板都讀同一份,不各自重寫。停用原因(`permissionModeLock`)也只有一套。
-/// 不碰主機、不讀時鐘;切換程序(按鍵、驗證)仍在聊天 model,見 #561 第二步。
+/// 不碰主機、不讀時鐘。切換由主機執行(`agent.controls.switch`,#1407):app 不送按鍵、不讀畫面驗證,
+/// 這裡只決定「現在能不能切」(唯讀、離線、等你回覆、主機服務沒宣告切換能力);忙碌、不支援等原因以主機回報的結果為準
+/// (`ControlSwitchFailure`)。
 public struct AgentControls: Sendable, Equatable {
     /// 停用原因的連線與 Agent 狀態輸入。
     public struct Link: Sendable, Equatable {
@@ -74,85 +33,72 @@ public struct AgentControls: Sendable, Equatable {
         }
     }
 
-    /// 面板的權限選項為什麼停用(#380);可切換時是 `nil`。
-    public enum PermissionModeLock: Equatable, Sendable {
+    /// 控制項(權限模式、模型、Ultracode)為什麼停用;可切換時是 `nil`。**三個控制項共用這一份**:
+    /// 共同的條件(主機太舊、唯讀、離線、等你回覆、工作中)只在 `commonLock(...)` 判斷一次,各控制項只加自己特有的原因
+    /// (`agentLacksFeature` 只有模型、`unreadable` 只有 Ultracode)。說明文字也只在 `ControlLockText`(Features)寫一份。
+    public enum ControlLock: Equatable, Sendable {
         case readOnlyDevice
         case offline
-        /// Agent 在工作:這個 Agent 的切換只驗證過閒置時(Antigravity)。
-        case working
-        /// Agent 在等使用者回覆:這時 Shift+Tab 會變成「核准」。
+        /// Agent 在等使用者回覆:Shift+Tab 會變「核准」、`/model` 面板不會出現、`/effort` 也不能切。
         case waitingForYou
-    }
-
-    /// 模型選擇為什麼停用(#384);可選時是 `nil`。停用時膠囊仍可點開 sheet,sheet 只顯示目前模型與這個原因。
-    public enum ModelChoiceLock: Equatable, Sendable {
-        case readOnlyDevice
-        case offline
-        /// Agent 在等使用者回覆:這時 `/model` 面板不會出現。
-        case waitingForYou
-        /// Agent 在工作:`/model` 會排進佇列。
+        /// Agent 在工作:`/model`、`/effort` 會排進佇列(權限模式不預先停用,由主機回 busy)。
         case working
-        /// 這個 Agent 沒有在 app 內切換模型的功能(Codex 等)。
+        /// 主機服務太舊、不提供控制狀態或不會切換(沒宣告 `agent_controls`、`agent_controls_switch`):請使用者更新主機服務。
+        case hostServiceOutdated
+        /// (只有模型)這個 Agent 沒有在 app 內切換模型的功能(Codex 等)。
         case agentLacksFeature
-        /// 這個 Agent 的切換方式還沒驗證過,所以不開放。
-        case notVerified(documentedFor: String)
-        /// 這台主機做不到。
-        case hostCannot
-
-        public init(_ unavailability: FeatureUnavailability) {
-            switch unavailability {
-            case .agentLacksFeature: self = .agentLacksFeature
-            case .notVerified(let version): self = .notVerified(documentedFor: version)
-            case .hostCannot: self = .hostCannot
-            }
-        }
-
-        /// 對應三種「不能用」的原因;因為唯讀、離線、等你回覆、工作中而停用的不算。
-        public var unavailability: FeatureUnavailability? {
-            switch self {
-            case .agentLacksFeature: .agentLacksFeature
-            case .notVerified(let version): .notVerified(documentedFor: version)
-            case .hostCannot: .hostCannot
-            case .readOnlyDevice, .offline, .waitingForYou, .working: nil
-            }
-        }
+        /// (只有 Ultracode)主機讀不出目前是開或關,所以不讓切換。
+        case unreadable
     }
 
-    private let dialect: ScreenDialect
-    private let metadata: TranscriptMetadata
-    private let observations: AgentControlObservations
-    private let statusFile: AgentStatusLine?
+    // 以下三個是語意別名(讓各控制項的呼叫端讀起來清楚),不是過渡用的相容層。
+    public typealias PermissionModeLock = ControlLock
+    public typealias ModelChoiceLock = ControlLock
+    public typealias UltracodeLock = ControlLock
+
+    /// Ultracode 開關的狀態(`nil` 是不顯示):主機讀到是 `on`／`off`,讀不出來是 `unknown`(顯示但停用並說明)。
+    public enum UltracodeState: Equatable, Sendable {
+        case on
+        case off
+        case unknown
+    }
+
+    private let reported: ReportedAgentControls?
     private let link: Link
+    /// 主機服務沒宣告 `agent_controls`:不顯示任何值,說明需要更新主機服務。
+    public let needsHostUpdate: Bool
+    /// 主機服務沒宣告 `agent_controls_switch`:看得到值,但切換停用並說明需要更新主機服務。
+    public let switchNeedsHostUpdate: Bool
+    /// 主機回過 `unsupported`/`agent_unsupported`:這個 Agent 沒有在 app 內切換模型的功能。
+    public let modelSwitchUnsupported: Bool
+    /// 主機明確沒宣告 `agent_controls_ultracode`:不顯示 Ultracode(`nil`〔還不知道〕不算)。
+    public let ultracodeUnadvertised: Bool
 
     public init(
-        dialect: ScreenDialect, metadata: TranscriptMetadata, sessionStatus: ClaudeSessionStatus? = nil,
-        observations: AgentControlObservations = AgentControlObservations(), link: Link = Link()
+        reported: ReportedAgentControls? = nil, needsHostUpdate: Bool = false, switchNeedsHostUpdate: Bool = false,
+        modelSwitchUnsupported: Bool = false, ultracodeUnadvertised: Bool = false, link: Link = Link()
     ) {
-        self.dialect = dialect
-        self.metadata = metadata
-        self.observations = observations
+        self.ultracodeUnadvertised = ultracodeUnadvertised
+        self.reported = needsHostUpdate ? nil : reported
+        self.needsHostUpdate = needsHostUpdate
+        self.switchNeedsHostUpdate = switchNeedsHostUpdate
+        self.modelSwitchUnsupported = modelSwitchUnsupported
         self.link = link
-        if dialect.statusLine != nil, let status = sessionStatus {
-            statusFile = AgentStatusLine(
-                mode: status.cycleMode.flatMap { AgentPermissionMode(antigravityCycleMode: $0) }, model: status.antigravityModelName,
-                effort: status.effort)
-        } else {
-            statusFile = nil
-        }
     }
 
     // MARK: - 值
 
-    /// 這個 Agent 的畫面有可讀的狀態列(Antigravity):模式、模型、effort 只顯示、不能在 app 切換。
-    public var readsStatusLine: Bool { dialect.statusLine != nil }
-
-    /// 目前模型的顯示名稱;還沒讀到是 `nil`。
+    /// 目前模型的顯示名稱;主機還沒回報或讀不出是 `nil`。
     public var modelName: String? {
-        statusFile?.model ?? observations.screenStatusLine?.model ?? metadata.model.map(TranscriptMetadata.displayName(ofModel:))
+        guard let model = reported?.model, let value = model.knownValue else { return nil }
+        return model.display.flatMap { $0.isEmpty ? nil : $0 } ?? value
     }
 
+    /// 目前模型的原值(對模型目錄用)。
+    public var modelID: String? { reported?.model.knownValue }
+
     /// 目前的 effort 原值。
-    public var effortLevel: String? { statusFile?.effort ?? observations.screenStatusLine?.effort ?? metadata.effort }
+    public var effortLevel: String? { reported?.effort.knownValue }
 
     /// 目前的 effort 顯示名稱(「中」);還沒讀到是 `nil`。
     public var effortDisplayName: String? { effortLevel.flatMap(Self.effortName(of:)) }
@@ -175,109 +121,91 @@ public struct AgentControls: Sendable, Equatable {
         }
     }
 
-    /// 目前的權限模式。狀態列方言以 status line 檔、畫面狀態列為準;其他以對話紀錄尾端最後一筆為準
-    /// (電腦端改了也會同步),畫面只補空檔;都沒有是 `nil`。
+    /// 目前的權限模式(主機回報;Agent 沒有、讀不出、不認得的值是 `nil`)。
     public var permissionMode: AgentPermissionMode? {
-        if dialect.statusLine != nil, let mode = statusFile?.mode ?? observations.screenStatusLine?.mode { return mode }
-        let fromTranscript = metadata.permissionMode.flatMap { AgentPermissionMode(transcriptValue: $0) }
-        if let seen = observations.screenMode, seen.transcriptValue == metadata.permissionMode { return seen.mode }
-        return fromTranscript ?? observations.screenMode?.mode
+        reported?.permissionMode.knownValue.flatMap { AgentPermissionMode(transcriptValue: $0) }
     }
 
-    /// Codex 的核准政策原文(例:`on-request`);只顯示,不能在手機切換。其他 Agent 是 `nil`。
-    public var approvalPolicy: String? { dialect.showsApprovalPolicy ? metadata.approvalPolicy : nil }
+    /// Codex 的核准政策原文(例:`on-request`);只顯示,不能在手機切換。
+    public var approvalPolicy: String? { reported?.approvalPolicy }
 
     // MARK: - 可選項與能力
 
-    /// 只有畫面方言有權限模式(Claude Code)且驗證過才開放切換。
-    public var supportsPermissionMode: Bool { dialect.switchesPermissionMode }
-
-    /// Shift+Tab 輪替裡有哪些模式:預設一般、接受編輯、Plan;看過略過權限或自動才加入。
-    public var permissionModeAvailability: PermissionModeAvailability {
-        var availability = PermissionModeAvailability()
-        for mode in observations.observedModes { availability.observe(mode) }
-        if let permissionMode { availability.observe(permissionMode) }
-        return availability
+    /// 這個 Agent 有權限模式:以主機回報為準(`unsupported` 就沒有),不看 app 端的 Agent 方言。
+    /// 主機服務太舊時也顯示(控制項說明「需要更新主機服務」)。
+    public var supportsPermissionMode: Bool {
+        needsHostUpdate || (reported.map { $0.permissionMode.state != .unsupported } ?? false)
     }
 
-    /// 面板上的模式選項(依輪替順序);目前是 `dontAsk` 時多一列只顯示的它。有自己輪替的 Agent(Antigravity)固定是它輪替裡的幾種。
+    /// 目前模型可選的 effort 層級(主機依模型目錄給);還沒讀到是空的。
+    public var effortOptions: [String] { reported?.effortOptions ?? [] }
+
+    /// 主機給的 effort 層級只是預設的五級、不是依模型目錄確定的(`effort_options_source == default`)。
+    public var effortOptionsAreDefault: Bool { reported?.effortOptionsSource == "default" }
+
+    /// 面板上的模式選項(依輪替順序,主機只列可切換的,app 不再過濾);目前是 `dontAsk` 這類不在輪替裡的模式時多一列只顯示的它。
     public var permissionModeOptions: [AgentPermissionMode] {
-        dialect.switchablePermissionModes ?? permissionModeAvailability.options(current: permissionMode)
+        var options = (reported?.permissionModeOptions ?? []).compactMap { AgentPermissionMode(transcriptValue: $0) }
+        if let permissionMode, !options.isEmpty, !options.contains(permissionMode) { options.append(permissionMode) }
+        return options
     }
 
-    /// 模型膠囊要顯示:Claude(可切換),或 Codex 有讀到目前模型(只顯示、說明不能在 app 內切換,#384)。
-    public var showsModelCapsule: Bool { supportsPermissionMode || (dialect.showsModelName && modelName != nil) }
+    /// 模型膠囊要顯示:這個 Agent 有權限模式(Claude 這類可控制的),或主機讀到目前模型(Codex 只顯示、說明不能在 app 內切換,#384),
+    /// 或主機服務太舊要提示更新。全以主機回報為準。
+    public var showsModelCapsule: Bool { supportsPermissionMode || modelName != nil }
 
+    // MARK: - Ultracode(purrdr.ios#1448)
 
-    // MARK: - 停用原因
-
-    public var permissionModeLock: PermissionModeLock? {
-        if link.isReadOnly { return .readOnlyDevice }
-        if link.isOffline { return .offline }
-        if link.agentStatus == .blocked { return .waitingForYou }
-        if link.agentStatus == .working, dialect.switchesPermissionModeOnlyWhenIdle { return .working }
-        return nil
-    }
-
-    public var modelChoiceLock: ModelChoiceLock? {
-        if link.hasAgent, let reason = dialect.modelChoiceUnavailability { return ModelChoiceLock(reason) }
-        if link.isReadOnly { return .readOnlyDevice }
-        if link.isOffline { return .offline }
-        if link.agentStatus == .blocked || link.hasPrompt { return .waitingForYou }
-        if link.agentStatus == .working { return .working }
-        return nil
-    }
-
-    /// 能開模型選擇所需的聊天狀態(#561):`Link` 之外、只有聊天才知道的輸入。
-    public struct ChooseModelInputs: Sendable, Equatable {
-        public var hasTarget: Bool
-        public var isSending: Bool
-        public var hasPanel: Bool
-        public var isChoosingModel: Bool
-
-        public init(
-            hasTarget: Bool = true, isSending: Bool = false, hasPanel: Bool = false,
-            isChoosingModel: Bool = false
-        ) {
-            self.hasTarget = hasTarget
-            self.isSending = isSending
-            self.hasPanel = hasPanel
-            self.isChoosingModel = isChoosingModel
+    /// Ultracode 開關:主機回報 `unsupported`、沒回這欄(舊版主機服務)或沒宣告能力都是 `nil`(不顯示、不提示);
+    /// `unknown` 是顯示但停用;`known` 依值。看不懂的值當 `unknown`(不猜)。
+    public var ultracode: UltracodeState? {
+        guard !ultracodeUnadvertised, let control = reported?.ultracode else { return nil }
+        switch control.state {
+        case .unsupported: return nil
+        case .unknown: return .unknown
+        case .known:
+            switch control.value {
+            case "on": return .on
+            case "off": return .off
+            default: return .unknown
+            }
         }
     }
 
-    /// 能開模型選擇:只有 Claude(`/model` 面板一步選定)、閒置、沒有問題在等、沒有別的面板、
-    /// 非唯讀與離線。工作中時 `/model` 會排進佇列,所以不開放。
-    public func canChooseModel(_ chat: ChooseModelInputs) -> Bool {
-        dialect.canChooseModel && chat.hasTarget && !link.isReadOnly && !link.isOffline && !chat.isSending
-            && !link.hasPrompt && !chat.hasPanel && link.agentStatus != .working
-            && link.agentStatus != .blocked && !chat.isChoosingModel
+    // MARK: - 停用原因
+
+    /// 共同的停用條件,依序:主機太舊 > (`beforeLink`:控制項自己的原因) > 唯讀 > 離線 > 等你回覆 > 工作中(`blocksWhileWorking`)。
+    private func commonLock(blocksWhileWorking: Bool, beforeLink: ControlLock? = nil) -> ControlLock? {
+        if needsHostUpdate || switchNeedsHostUpdate { return .hostServiceOutdated }
+        if let beforeLink { return beforeLink }
+        if link.isReadOnly { return .readOnlyDevice }
+        if link.isOffline { return .offline }
+        if link.agentStatus == .blocked || link.hasPrompt { return .waitingForYou }
+        if blocksWhileWorking, link.agentStatus == .working { return .working }
+        return nil
+    }
+
+    /// 權限模式:工作中不預先停用(能不能切由主機回報的結果為準)。
+    public var permissionModeLock: PermissionModeLock? { commonLock(blocksWhileWorking: false) }
+
+    /// 模型選擇:另有「這個 Agent 不能切」(排在唯讀之前)。
+    public var modelChoiceLock: ModelChoiceLock? {
+        commonLock(blocksWhileWorking: true, beforeLink: modelSwitchUnsupported ? .agentLacksFeature : nil)
+    }
+
+    /// Ultracode:沒有這個控制項(不顯示)就沒有停用原因;主機讀不出目前狀態另有 `unreadable`。
+    public var ultracodeLock: UltracodeLock? {
+        guard let state = ultracode else { return nil }
+        return commonLock(blocksWhileWorking: true) ?? (state == .unknown ? .unreadable : nil)
+    }
+
+    /// 能開模型選擇:沒有停用原因(主機回報為準,見 `modelChoiceLock`)且聊天沒有別的狀態擋著(送出中)。
+    public func canChooseModel(isSending: Bool, hasTarget: Bool = true) -> Bool {
+        hasTarget && !isSending && modelChoiceLock == nil
     }
 
     /// 膠囊可以操作:讀到目前模式、沒在切換、沒有停用原因。
     public func canSwitchPermissionMode(isSwitching: Bool) -> Bool {
         supportsPermissionMode && permissionMode != nil && !isSwitching && permissionModeLock == nil
-    }
-}
-
-/// 切換權限模式失敗的原因(#306)。
-public enum PermissionModeFailure: Error, Equatable, Sendable {
-    /// 試了 `attempts` 次，畫面上沒有看到 `target`。
-    case notReached(attempts: Int, target: AgentPermissionMode)
-    /// 輪替一圈沒有出現目標模式(略過權限、自動):這個 session 沒有開。
-    case modeUnavailable(AgentPermissionMode)
-    /// 讀不到畫面，不知道目前是哪個模式。
-    case unreadable(target: AgentPermissionMode)
-    /// 按鍵沒送到主機。
-    case keysFailed(target: AgentPermissionMode)
-    /// 對話已被換成別的(送出前比對不符)，什麼都沒按。
-    case paneChanged(target: AgentPermissionMode)
-
-    /// 再試一次要切到的模式;略過權限沒開時再試沒有意義。
-    public var target: AgentPermissionMode? {
-        switch self {
-        case .notReached(_, let target), .unreadable(let target), .keysFailed(let target), .paneChanged(let target): target
-        case .modeUnavailable: nil
-        }
     }
 }

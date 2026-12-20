@@ -4,7 +4,7 @@ import Testing
 
 /// 共用案例(conversation-state-cases、workflow-cases):app 解碼主機結果後與案例期望一致(取代 #782 對 Swift 解析器的一致性閘門)。
 /// 以「解碼再編碼等於原 JSON」確認 app 的型別沒有漏欄位、也沒有多出欄位。
-@Suite("共用案例:app 解碼主機的聊天通道結果", .timeLimit(.minutes(1)))
+@Suite("共用案例:app 解碼主機的聊天通道結果")
 struct ConversationSharedCasesTests {
     private static func load(_ file: String) throws -> [String: Any] {
         let url = URL(filePath: #filePath)

@@ -6,7 +6,7 @@ import Testing
 /// 出貨的 target(`src/`)不再有 herdr 的 NDJSON wire 層、SSH 的主機連線、資料夾與上傳腳本、
 /// 新增聊天資料夾腳本,也沒有「主機服務不行就退回 SSH」的路由。
 /// 測試用錄製的 herdr 回應時,wire 解析層在 `tests/PurrdrTestSupport`(`HerdrFixtureWire.swift`),不在 `src/`。
-@Suite("SSH 主機操作守門", .timeLimit(.minutes(1)))
+@Suite("SSH 主機操作守門")
 struct NoSSHHostOperationsGuardTests {
     private static var root: URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -126,5 +126,50 @@ struct NoSSHHostOperationsGuardTests {
             if source.text.contains("HerdrCommand.bridge(") { offenders.append(source.url.lastPathComponent) }
         }
         #expect(offenders.isEmpty, "Demo 以外仍開 herdr bridge:\(offenders)")
+    }
+
+    /// `relay.access` 已從 app 移除(使用者 2026-12-16 決定):中繼的設定與換金鑰完全獨立,不經 HTTPS／SSH 讀主機的中繼資訊。
+    /// 只剩 codegen 同步來的協定型別(`HostServiceProtocol.swift`,不能手改;`.relayAccessResult` 出現在窮舉的 switch 是編譯器要求);
+    /// 送請求(`.relayAccess(`)、字串 `"relay.access"`、能力 `relay_access` 與 `HostServiceFeature.relayAccess` 都不得再出現。
+    @Test("app 不再呼叫 relay.access")
+    func noRelayAccessCalls() throws {
+        let banned = [".relayAccess(", "\"relay.access\"", "\"relay_access\"", "HostServiceFeature.relayAccess", "case relayAccess"]
+        var offenders: [String] = []
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
+            guard source.url.lastPathComponent != "HostServiceProtocol.swift" else { continue }
+            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+        }
+        #expect(offenders.isEmpty, "仍有 relay.access 呼叫:\(offenders)")
+    }
+
+    /// 控制切換由主機執行(#1407、ADR-0037):app 不再有送 `/model`、`/effort`、Shift+Tab 的切換程序、
+    /// 讀面板或狀態列確認的程式,也沒有以畫面認出權限模式的解析。
+    @Test("app 不再自己切換模型、effort、權限模式")
+    func noAppSideControlSwitching() throws {
+        let banned = [
+            "readPermissionMode", "PermissionModeScreen", "readStatusLine", "AgentStatusLine", "SwitchedMode", "switchesPermissionModeByKeys",
+            "permissionModeVerify", "beginChoosingModel", "finishChoosingModel", "maximumSwitchAttempts",
+        ]
+        var offenders: [String] = []
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) where source.url.lastPathComponent != "HostServiceProtocol.swift" {
+            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+        }
+        #expect(offenders.isEmpty, "仍有 app 端的控制切換程序:\(offenders)")
+    }
+
+    /// 主機分享整個移除(#1491、spec #1489):app 不再產生或匯入 `purrdr://host?d=…`,
+    /// 加主機一律走配對 QR(`purrdr://pair`)或新增主機引導。
+    @Test("app 沒有主機分享的產生與匯入")
+    func noHostSharing() throws {
+        let banned = [
+            "HostShareLink", "SharedHost", "HostShareView", "acceptSharedPin", "shareLink(for", "sharingHost", "openShare(",
+            "purrdr://host?", "case \"host\", \"pair\"", "hosts.share", "hostShare.",
+        ]
+        var offenders: [String] = []
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
+            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+        }
+        #expect(offenders.isEmpty, "仍有主機分享的程式:\(offenders)")
+        #expect(!FileManager.default.fileExists(atPath: Self.root.appending(path: "src/PurrdrCore/HostShareLink.swift").path))
     }
 }

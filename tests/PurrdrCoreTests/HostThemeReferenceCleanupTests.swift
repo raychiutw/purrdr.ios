@@ -11,7 +11,7 @@ struct HostThemeReferenceCleanupTests {
     func removesInstalledReference() async {
         let host = FakeThemeReferenceHost(installed: true)
 
-        await HostThemeReferenceCleanup.run(host: host, isReadOnly: { false })
+        await HostLeftoverCleanup.run(host: host, isReadOnly: { false })
 
         #expect(host.removeCount == 1)
     }
@@ -20,7 +20,7 @@ struct HostThemeReferenceCleanupTests {
     func leavesMissingReferenceAlone() async {
         let host = FakeThemeReferenceHost(installed: false)
 
-        await HostThemeReferenceCleanup.run(host: host, isReadOnly: { false })
+        await HostLeftoverCleanup.run(host: host, isReadOnly: { false })
 
         #expect(host.statusCount == 1)
         #expect(host.removeCount == 0)
@@ -30,7 +30,7 @@ struct HostThemeReferenceCleanupTests {
     func skipsReadOnlyDevice() async {
         let host = FakeThemeReferenceHost(installed: true)
 
-        await HostThemeReferenceCleanup.run(host: host, isReadOnly: { true })
+        await HostLeftoverCleanup.run(host: host, isReadOnly: { true })
 
         #expect(host.statusCount == 0)
         #expect(host.removeCount == 0)
@@ -40,7 +40,7 @@ struct HostThemeReferenceCleanupTests {
     func skipsWhenReadOnlyUnknown() async {
         let host = FakeThemeReferenceHost(installed: true)
 
-        await HostThemeReferenceCleanup.run(host: host, isReadOnly: { throw HostServiceError.unexpectedResponse })
+        await HostLeftoverCleanup.run(host: host, isReadOnly: { throw HostServiceError.unexpectedResponse })
 
         #expect(host.statusCount == 0)
         #expect(host.removeCount == 0)
@@ -50,7 +50,7 @@ struct HostThemeReferenceCleanupTests {
     func swallowsStatusFailure() async {
         let host = FakeThemeReferenceHost(installed: true, statusError: HostServiceError.unexpectedResponse)
 
-        await HostThemeReferenceCleanup.run(host: host, isReadOnly: { false })
+        await HostLeftoverCleanup.run(host: host, isReadOnly: { false })
 
         #expect(host.removeCount == 0)
     }
@@ -59,13 +59,13 @@ struct HostThemeReferenceCleanupTests {
     func swallowsRemoveFailure() async {
         let host = FakeThemeReferenceHost(installed: true, removeError: HostServiceError.unexpectedResponse)
 
-        await HostThemeReferenceCleanup.run(host: host, isReadOnly: { false })
+        await HostLeftoverCleanup.run(host: host, isReadOnly: { false })
 
         #expect(host.removeCount == 1)
     }
 }
 
-private final class FakeThemeReferenceHost: HostThemeReferenceClearing {
+private final class FakeThemeReferenceHost: HostLeftoverClearing {
     private let installed: Bool
     private let statusError: (any Error)?
     private let removeError: (any Error)?

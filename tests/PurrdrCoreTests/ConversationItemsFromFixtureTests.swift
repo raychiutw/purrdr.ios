@@ -104,16 +104,6 @@ struct ConversationItemsFromFixtureTests {
     /// R-I15、#80:API 錯誤、限流是 `<synthetic>` 模型的 assistant 行,保留原文但永不設定 header 模型或 context;#811 起顯示成系統註記。
     /// F5.7:最後一則 assistant 之後的 `/model` 本地指令輸出優先;之後的 assistant 行再蓋回來。
     /// 輸出格式只依行為規格(「Set model to X …」「Kept model as X」),本機沒有真實紀錄可對照。
-    @Test("模型顯示名：去掉日期與 [] 尾碼、provider 前綴;非 Claude id 原樣")
-    func modelDisplayNames() {
-        #expect(TranscriptMetadata.displayName(ofModel: "claude-opus-5-5") == "Opus 5.5")
-        #expect(TranscriptMetadata.displayName(ofModel: "claude-opus-4-1-20250805") == "Opus 4.1")
-        #expect(TranscriptMetadata.displayName(ofModel: "claude-sonnet-4-20250514") == "Sonnet 4")
-        #expect(TranscriptMetadata.displayName(ofModel: "claude-3-5-sonnet-20241022") == "Sonnet 3.5")
-        #expect(TranscriptMetadata.displayName(ofModel: "anthropic/claude-opus-5-5[1m]") == "Opus 5.5")
-        #expect(TranscriptMetadata.displayName(ofModel: "gpt-5-codex") == "gpt-5-codex")
-    }
-
     @Test("列表預覽：最後一則非工具、非系統的訊息;去掉 markdown 記號、壓縮空白")
     func previewIsLastReadableMessage() {
         let preview = Conversation.preview(of: Fixtures.transcriptLines().flatMap(HostSideClaudeTranscript.messages(in:)))

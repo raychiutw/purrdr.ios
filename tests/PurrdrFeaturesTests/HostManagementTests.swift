@@ -5,7 +5,7 @@ import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
-/// 管理多台主機(#10、行為規格 F1.1、F1.3):切換、重新命名、刪除、選取持久化、匯入分享連結。
+/// 管理多台主機(#10、行為規格 F1.1、F1.3):切換、重新命名、刪除、選取持久化。
 @MainActor
 @Suite("管理多台主機")
 struct HostManagementTests {
@@ -130,10 +130,10 @@ struct HostManagementTests {
             switch message {
             case .authorizedKeyRestore(let request): return [reply(request)]
             case .deviceRevokeSelf(let request): return [revokeReply(request)]
-            default: return []
+            default: return InMemoryHostService.rejectsUnhandled(message)
             }
         }
-        let access = HostServiceAccess(
+        let access = HostServiceAccess.ungated(
             tokens: InMemoryDeviceTokenStore(tokens: storedToken.map { [office.id: $0] } ?? [:]), makeBridgeConnection: { _, _ in service.connection() })
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostConsent: consent, credentials: HostCredentials(deviceKey: deviceKey),
@@ -179,15 +179,14 @@ struct HostManagementTests {
         #expect(rig.model.deviceKeyLeftBehind?.command == AuthorizedKeyCommand.command(removing: try rig.key.publicKey(), on: .macOSAndLinux))
     }
 
-    @Test("用既有權杖還原:不撤銷(那是這支裝置正在用的配對)")
-    func deleteKeepsExistingToken() async throws {
+    @Test("用既有權杖還原(#1383):整台刪除時目前使用那組的權杖也撤銷,與還原公鑰同一條連線、清理在先")
+    func deleteRevokesExistingTokenOnTheSameConnection() async throws {
         let rig = Self.deletionRig(system: .linux) { .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: true)) }
 
         try await rig.model.delete(rig.host.id)
-        try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
-        for _ in 0..<50 { await Task.yield() }
+        try await waitUntil { !rig.service.requests(of: "device.revoke_self").isEmpty }
 
-        #expect(rig.service.requests(of: "device.revoke_self").isEmpty)
+        #expect(rig.service.requests.map(\.operation) == ["authorized_key.restore", "device.revoke_self"])
     }
 
     @Test("主機服務沒有 device_revoke_self 旗標:不送撤銷")
@@ -198,7 +197,7 @@ struct HostManagementTests {
 
         try await rig.model.delete(rig.host.id)
         try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
-        for _ in 0..<50 { await Task.yield() }
+        await rig.model.removalSettlement?.value
 
         #expect(rig.service.requests(of: "device.revoke_self").isEmpty)
     }
@@ -212,7 +211,7 @@ struct HostManagementTests {
 
         try await rig.model.delete(rig.host.id)
         try await waitUntil { !rig.service.requests(of: "device.revoke_self").isEmpty }
-        for _ in 0..<50 { await Task.yield() }
+        await rig.model.removalSettlement?.value
 
         #expect(rig.model.deviceKeyLeftBehind == nil)
     }
@@ -255,7 +254,7 @@ struct HostManagementTests {
 
         try await rig.model.delete(rig.host.id)
         try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
-        for _ in 0..<20 { await Task.yield() }
+        await rig.model.removalSettlement?.value
 
         #expect(rig.model.deviceKeyLeftBehind == nil)
     }
@@ -322,41 +321,5 @@ struct HostManagementTests {
 
         #expect(factory.endpoints.last == edited.ssh?.endpoint)
         try await waitUntil { await old.disconnectCount == 1 }
-    }
-
-    @Test("匯入分享連結：開新增主機的編輯器並帶入欄位(仍要連線測試才能儲存)")
-    func importOpensPrefilledEditor() throws {
-        let (model, _) = Self.model(hosts: [], channels: ChannelFactory())
-        let url = HostShareLink.url(for: Self.studio)
-
-        let editor = try model.screens.makeImportEditor(url)
-
-        #expect(editor.name == "Studio")
-        #expect(editor.address == "studio-mac")
-        #expect(editor.port == "22")
-        #expect(editor.username == "demo")
-        #expect(editor.herdrSession == "work")
-        #expect(editor.isEditing == false)
-        #expect(editor.canSave == false)
-        #expect(editor.hostKeyFingerprint == Self.studio.ssh?.hostKeyPin)
-    }
-
-    @Test("匯入 OpenSSH 主機的分享連結：連線方式帶入 OpenSSH,不是預設的 Tailscale SSH")
-    func importKeepsConnectionMethod() throws {
-        let (model, _) = Self.model(hosts: [], channels: ChannelFactory())
-        let shared = SharedHost(
-            name: "Office", endpoint: SSHEndpoint(host: "office.example", port: 22, username: "ray"), connectionMethod: .openSSH)
-
-        let editor = try model.screens.makeImportEditor(HostShareLink.url(for: shared))
-
-        #expect(editor.connectionMethod == .openSSH)
-    }
-
-    @Test("分享連結：選取中主機的連結就是 HostShareLink 的內容")
-    func shareLinkForHost() {
-        let (model, _) = Self.model(hosts: [Self.studio], channels: ChannelFactory())
-        model.load()
-
-        #expect(model.shareLink(for: Self.studio.id) == HostShareLink.url(for: Self.studio))
     }
 }

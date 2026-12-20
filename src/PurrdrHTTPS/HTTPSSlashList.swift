@@ -11,30 +11,42 @@ extension HTTPSHostConnection: SlashDiscovering {
         let builtIn = ClaudeBuiltinCommands.all.map { (source: SlashSource.builtIn, command: $0) }
         do {
             let result = try await slashList(paneID: paneID)
-            let listed = result.commands.compactMap { entry -> (source: SlashSource, command: SlashCommand)? in
-                let source: SlashSource
-                switch entry.source {
-                case "project": source = .project
-                case "user": source = .user
-                case "plugin": source = .plugin(entry.plugin ?? "")
-                case "session": source = .session
-                default: return nil
-                }
-                return (source, SlashCommand(name: entry.name, argumentHint: entry.argumentHint, summary: entry.summary))
-            }
+            let listed = Self.entries(result)
             return SlashCatalog.merged(builtIn + listed, isComplete: !result.truncated)
         } catch {
             return SlashCatalog.merged(builtIn, isComplete: false)
         }
     }
 
+    /// Codex、Antigravity 的 skill(`slash.list` 帶 `per_agent`;主機宣告 `slash_list_agents` 才送,#1509)。
+    /// 主機沒宣告(或還不知道)回 `nil`;呼叫端只對非 Claude 的聊天問(Claude 走 `catalog`);請求失敗丟錯。
+    public func agentSkills(paneID: String) async throws -> AgentSkillList? {
+        guard await hostAdvertises(.slashListAgents) == true else { return nil }
+        let result = try await slashList(paneID: paneID, perAgent: true)
+        return AgentSkillList(catalog: SlashCatalog.merged(Self.entries(result), isComplete: !result.truncated), agent: result.agent)
+    }
+
+    private static func entries(_ result: HostServiceProtocol.SlashListResult) -> [(source: SlashSource, command: SlashCommand)] {
+        result.commands.compactMap { entry in
+            let source: SlashSource
+            switch entry.source {
+            case "project": source = .project
+            case "user": source = .user
+            case "plugin": source = .plugin(entry.plugin ?? "")
+            case "session": source = .session
+            default: return nil
+            }
+            return (source, SlashCommand(name: entry.name, argumentHint: entry.argumentHint, summary: entry.summary, prefix: entry.prefix ?? "/"))
+        }
+    }
+
     /// 主機上的 slash 清單(`slash.list`;唯讀)。
-    /// `paneID` 只在主機服務有 `slash_list_context` 時才帶。
-    public func slashList(paneID: String? = nil) async throws -> HostServiceProtocol.SlashListResult {
+    /// `paneID` 只在主機服務有 `slash_list_context` 時才帶;`perAgent` 呼叫端確認過 `slash_list_agents` 才傳 true。
+    public func slashList(paneID: String? = nil, perAgent: Bool = false) async throws -> HostServiceProtocol.SlashListResult {
         try await requireHostService(.slashList)
-        let contextPaneID = try await hostFeatures().contains("slash_list_context") ? paneID : nil
+        let contextPaneID = await hostAdvertises(.slashListContext) == true ? paneID : nil
         let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors { .slashList(.init(requestId: $0, paneId: contextPaneID)) }
+            try await self.sendKeepingErrors { .slashList(.init(requestId: $0, paneId: contextPaneID, perAgent: perAgent ? true : nil)) }
         }
         if case .errorMessage(let message) = reply { throw Self.error(for: message) }
         guard case .slashListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }

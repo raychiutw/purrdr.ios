@@ -29,7 +29,7 @@ struct PlusAvailabilityTests {
         let hosts = HostsModel(
             store: MemoryHostStore(), demoChannel: InertHostChannel(),
             credentials: HostCredentials(secrets: EphemeralHostSecretStore(), deviceKey: EphemeralDeviceKey()),
-            hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore()), makeChannel: { _, _, _ in InertHostChannel() })
+            hostService: HostServiceAccess.ungated(tokens: InMemoryDeviceTokenStore()), makeChannel: { _, _, _ in InertHostChannel() })
 
         let off = PlusAvailability.disabled.assemble(
             session: session, store: FakePlusStore(), confirmOwner: { true }, hosts: hosts, hostSyncStore: syncStore)

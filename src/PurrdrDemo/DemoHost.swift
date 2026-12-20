@@ -47,15 +47,11 @@ public actor DemoHost: HostChannel {
         case usageReadDelayed
         /// Antigravity 情境(#446):列表多一個 Antigravity Agent「garden」(w4:p1),畫面狀態列是 accept-edits · Gemini 4 Neon · medium。
         case antigravity
-        /// Agent 整合沒裝(#828):`w2:p1`(weather-app)的 Claude Code 整合沒裝,所以快照沒有它的 session(聊天讀不到對話);
-        /// 經主機服務安裝後整合變成最新,但 Agent 還在跑、session 要重開才有,所以快照照舊沒有。
-        case agentIntegration
         /// 新裝置核准(#904):一支叫「示範 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
         case deviceApproval
         /// 新裝置核准(#1117):同時有兩支新裝置在等(「示範 iPad」「示範 iPhone」),給「拒絕一支、第二支按稍後」併在同一次啟動的 UI 測試。
         case deviceApprovalMany
-        /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
-        case codexTitleHostTooOld
+        case deviceApprovalLater(after: Duration)
         /// Codex 手機核准與提問(#1048):`w3:p1`(notes,Codex)有一張 Bash 核准卡,答了之後接著一張提問卡。
         case codexRequests
     }
@@ -110,7 +106,7 @@ public actor DemoHost: HostChannel {
     private let now: @Sendable () -> ContinuousClock.Instant
 
     /// 停止中到停下來的等待(測試注入，不靠真時間)。
-    private let sleep: Sleep
+    let sleep: Sleep
 
     public init(
         scenario: Scenario = .standard, tailscaleCheck: TailscaleCheckObserver? = nil,
@@ -125,9 +121,8 @@ public actor DemoHost: HostChannel {
         let initial = Self.initialState(scenario)
         state = initial.state
         appended = initial.appended
-        protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
+        protocolState.activatedAgents = Self.initiallyActivated
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
-        protocolState.codexTitle = ProtocolState.CodexTitle(state: .notEnabled)  // Codex 標題設定(#1014):預設沒開(可開啟)
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -135,7 +130,6 @@ public actor DemoHost: HostChannel {
         var state = DemoSnapshot.State()
         var appended: [String: [TranscriptMessage]] = [:]
         state.includesAntigravity = scenario == .antigravity
-        state.withheldSessions = scenario == .agentIntegration ? ["w2:p1"] : []
         var startsWithLongChat = scenario == .largeOutputOnPrompt
         if case .toolBurst = scenario { startsWithLongChat = true }
         if startsWithLongChat {
@@ -160,10 +154,12 @@ public actor DemoHost: HostChannel {
         offlineScheduled = false
         checkCancelledByUser = false
         protocolState = ProtocolState()
-        protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
+        protocolState.activatedAgents = Self.initiallyActivated
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
-        protocolState.codexTitle = ProtocolState.CodexTitle(state: .notEnabled)  // Codex 標題設定(#1014):預設沒開(可開啟)
     }
+
+    /// 一開始這支裝置在主機上啟用的 Agent(#1487):與 app 預設啟用的 Claude Code、Codex 一致,所以聊天不會一開始就出現設定卡。
+    private static let initiallyActivated: Set<String> = ["claude", "codex"]
 
     private static func initialDeviceApprovals(_ scenario: Scenario) -> [HostServiceProtocol.DeviceApprovalRequest] {
         switch scenario {
@@ -216,22 +212,14 @@ public actor DemoHost: HostChannel {
     struct ProtocolState {
         var antigravityUsageInstalled = false
         var codexLauncherInstalled = false
-        /// herdr 整合還沒裝的 Agent 名稱(`agent_integration.status`;只有 `agentIntegration` 情境一開始有 claude)。
-        var agentIntegrationMissing: Set<String> = []
-        /// 由 Purrdr 裝的整合(`agent_integration.restore` 只還原這些)。
-        var agentIntegrationInstalledByPurrdr: Set<String> = []
-        /// Codex 標題設定(`codex_pane_title.*`,#1014)。
-        struct CodexTitle: Equatable {
-            var state: HostServiceProtocol.CodexPaneTitleState
-            /// 這一項是 Purrdr 加的(`restore` 只還原這種)。
-            var installedByPurrdr = false
-        }
-        var codexTitle = CodexTitle(state: .notEnabled)
+        /// 這支裝置啟用的 Agent(`agent_activation.*`,purrdr.host#378;預設 Claude Code 與 Codex 已啟用,見 `initiallyActivated`)。
+        var activatedAgents: Set<String> = []
         var youShouldKnow = DemoYouShouldKnowStore()
         /// 還在等核准的新裝置(`device_approvals.subscribe`;只有 `deviceApproval` 情境一開始有一筆)。
         var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []
         /// 驗證碼輸入錯的次數(滿 `DemoDeviceApproval.maximumMismatches` 次主機把請求作廢)。
         var deviceApprovalMismatches = 0
+        var deviceApprovalSubscriptions = 0
         var uploads = 0
         /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
         var pushPluginInstalled = false
@@ -247,6 +235,11 @@ public actor DemoHost: HostChannel {
 
     func updateProtocolState(_ change: (inout ProtocolState) -> Void) {
         change(&protocolState)
+    }
+
+    func countDeviceApprovalSubscription() -> Int {
+        protocolState.deviceApprovalSubscriptions += 1
+        return protocolState.deviceApprovalSubscriptions
     }
 
     /// 用量讀取延遲情境(#644):等 `usageReadDelay` 才回應;其他情境立刻回。
@@ -341,6 +334,13 @@ public actor DemoHost: HostChannel {
             guard (try? await stopSleep(Self.stopDelay)) != nil else { return }
             await self?.finishStop(paneID: paneID)
         }
+    }
+
+    /// 這個 pane 的「需要你」請求答掉了:放行(狀態回到完成、`agent.prompt` 不再被拒絕)。
+    func finishRequest(paneID: String) async {
+        let before = currentStatuses()
+        answers.finishRequest(paneID: paneID)
+        await notifyStatusChanges(from: before)
     }
 
     /// 停下來，並像 herdr 一樣對訂閱送狀態事件(畫面靠事件更新快照)。
@@ -457,9 +457,8 @@ public actor DemoHost: HostChannel {
         }
         switch target {
         case "w1:p1", "w2:p1", "w3:p1":
-            // 開面板的 slash 指令(`/model`)不寫進對話紀錄(Claude 的本地指令)。
-            if !answers.receivedPrompt(text, paneID: target),
-               let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
+            answers.receivedPrompt(text, paneID: target)
+            if let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
                 prompts += 1
                 let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date())
                 appended[session.sessionID, default: []] += reply
@@ -501,7 +500,7 @@ public actor DemoHost: HostChannel {
     private func openPane(_ control: DemoPaneControl) -> any ExecSession {
         guard DemoPaneControl.knownTargets.contains(control.target) else {
             return DemoFinishedSession(events: [
-                .stdout(DemoPaneSession.closedLine("terminal session control failed: terminal target \(control.target) not found")),
+                .stdout(DemoPaneSession.closedLine("terminal session control failed: terminal target \(control.target) not found", code: "not_found")),
                 .exit(code: 0),
             ])
         }
@@ -519,6 +518,119 @@ public actor DemoHost: HostChannel {
         if let response = promptResponse(to: requestLine) ?? paneResponse(to: requestLine) { return response }
         state.statuses = currentStatuses()
         return DemoSnapshot.response(to: requestLine, state: &state)
+    }
+
+    /// `agent.controls`:Demo 直接給結構化的控制狀態(模型、effort、權限模式與可選項),不經任何畫面文字(ADR-0037)。
+    /// 模型、effort、權限模式跟著 Demo 自己記的目前值(`agent.controls.switch` 後會變);Codex 沒有權限模式,沒有對話紀錄時模型與 effort 是 unknown。
+    func agentControlsResult(requestID: String, paneID: String) -> HostServiceProtocol.AgentControlsResult {
+        if paneID == DemoAntigravity.paneID, scenario == .antigravity {
+            let mode = answers.permissionModes[paneID] ?? DemoAntigravity.initialMode
+            return Self.controls(
+                requestID, agent: "agy", model: .known("Gemini 4 Neon", display: "Gemini 4 Neon", source: "status_line"),
+                effort: .known("medium", source: "status_line"), mode: .known(mode.rawValue, source: "status_line"),
+                modeOptions: ["normal", "acceptEdits", "plan", "auto"])
+        }
+        if paneID == "w3:p1" || paneID == "term_demo03" {
+            return Self.controls(requestID, agent: "codex", model: .unknown, effort: .unknown, mode: .unsupported, modeOptions: [], effortOptions: [])
+        }
+        let mode = answers.permissionModes[paneID] ?? .normal
+        return Self.controls(
+            requestID, agent: "claude",
+            model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", display: answers.switchedModels[paneID] == nil ? "Opus 5.5" : nil, source: "transcript"),
+            effort: .known(answers.switchedEfforts[paneID] ?? "medium", source: "transcript"),
+            mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"],
+            ultracode: .known(answers.switchedUltracode[paneID] ?? "off", source: "screen"))
+    }
+
+    /// `pane.screen_state`:Demo 直接給結構化的即時預覽與建議提示詞(ADR-0037),不經任何畫面文字。
+    /// Claude Code 有建議、沒有預覽;Codex 有預覽、建議是 unsupported;Antigravity 兩項都沒有(建議 unsupported)。
+    func paneScreenStateResult(requestID: String, paneID: String, want: [HostServiceProtocol.ScreenStateItem]) -> HostServiceProtocol.PaneScreenStateResult {
+        let isAntigravity = paneID == DemoAntigravity.paneID && scenario == .antigravity
+        let isCodex = paneID == "w3:p1" || paneID == "term_demo03"
+        let agent = isAntigravity ? "agy" : isCodex ? "codex" : "claude"
+        let isClaude = !isAntigravity && !isCodex
+        var result = HostServiceProtocol.PaneScreenStateResult(requestId: requestID, agent: agent)
+        if want.contains(.livePreview) {
+            result.livePreview = answers.livePreview(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
+        }
+        if want.contains(.suggestion) {
+            if isAntigravity || isCodex {
+                result.suggestion = .init(state: .unsupported)
+            } else {
+                result.suggestion = answers.promptSuggestion(for: paneID).map { .init(state: .text, text: $0) } ?? .init(state: .none)
+            }
+        }
+        // 背景 agents 窗格與狀態列只有 Claude Code 有;Demo 的 Claude Code 預設就有狀態列(App Review 看得到)。
+        if want.contains(.agentsPane) {
+            result.agentsPane = isClaude ? .init(state: .none) : .init(state: .unsupported)
+        }
+        if want.contains(.statusBar) {
+            result.statusBar = !isClaude ? .init(state: .unsupported)
+                : Self.demoStatusBar
+        }
+        return result
+    }
+
+    private static let demoStatusBar = HostServiceProtocol.StatusBarReading(
+        state: .found,
+        lines: ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"],
+        summary: "5h 28% · 7d 12% · ctx 41%")
+
+    /// `agent.controls.switch`:Demo 直接改自己記的目前值並回報結果(結構化,不經按鍵與畫面)。
+    /// 只有 Claude 的 pane 能切模型與 effort;Antigravity 只能切權限模式;Codex 都不能(`unsupported`)。
+    func agentControlsSwitchResult(_ request: HostServiceProtocol.AgentControlsSwitch) -> HostServiceProtocol.AgentControlsSwitchResult {
+        func result(_ outcome: HostServiceProtocol.AgentSwitchOutcome, _ reason: HostServiceProtocol.AgentSwitchReason? = nil)
+            -> HostServiceProtocol.AgentControlsSwitchResult {
+            let state = agentControlsResult(requestID: request.requestId, paneID: request.paneId)
+            return .init(
+                requestId: request.requestId, control: request.control, requested: request.value, outcome: outcome, reason: reason,
+                controls: .init(
+                    agent: state.agent, agentVersion: state.agentVersion, model: state.model, effort: state.effort,
+                    permissionMode: state.permissionMode, approvalPolicy: state.approvalPolicy,
+                    permissionModeOptions: state.permissionModeOptions, effortOptions: state.effortOptions,
+                    effortOptionsSource: state.effortOptionsSource, ultracode: state.ultracode))
+        }
+        let before = agentControlsResult(requestID: request.requestId, paneID: request.paneId)
+        let offered: [String]
+        switch request.control {
+        case .permissionMode: offered = before.permissionModeOptions
+        case .effort: offered = before.effortOptions
+        case .ultracode: offered = before.ultracode?.state == "known" ? ["on", "off"] : []
+        case .model, .unrecognized: offered = before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value]
+        }
+        let isCodex = before.permissionMode.state == "unsupported"
+        let hasControl = request.control == .permissionMode ? !isCodex : (before.agent.map(AgentID.init(herdrName:)) == .claude)
+        guard hasControl, request.control != .unrecognized else { return result(.unsupported, .agentUnsupported) }
+        guard offered.contains(request.value) else { return result(.unsupported, .valueNotOffered) }
+        if answers.statuses[request.paneId] == "blocked" { return result(.busy, .waitingForAnswer) }
+        answers.switchControl(request.control.rawValue, to: request.value, paneID: request.paneId)
+        return result(.switched)
+    }
+
+    /// Demo 的一項控制值(`agent.controls.result` 的 wire 形狀)。
+    private enum DemoControl {
+        case known(String, display: String? = nil, source: String)
+        case unknown
+        case unsupported
+
+        var wire: HostServiceProtocol.AgentControlValue {
+            switch self {
+            case .known(let value, let display, let source): .init(state: "known", value: value, display: display, source: source)
+            case .unknown: .init(state: "unknown")
+            case .unsupported: .init(state: "unsupported")
+            }
+        }
+    }
+
+    private static func controls(
+        _ requestID: String, agent: String, model: DemoControl, effort: DemoControl, mode: DemoControl, modeOptions: [String],
+        effortOptions: [String] = ["low", "medium", "high", "xhigh", "max"], ultracode: DemoControl? = nil
+    ) -> HostServiceProtocol.AgentControlsResult {
+        // Ultracode 只有 Claude Code 有(Antigravity、Codex 回 unsupported)。
+        .init(
+            requestId: requestID, agent: agent, model: model.wire, effort: effort.wire, permissionMode: mode.wire,
+            permissionModeOptions: modeOptions, effortOptions: effortOptions, effortOptionsSource: effortOptions.isEmpty ? nil : "default",
+            ultracode: (ultracode ?? .unsupported).wire)
     }
 
     /// `pane.read`(各 pane 畫面上的提示)、`pane.send_keys` 與 `pane.send_text`(回答提示)。其他請求回 `nil`。
@@ -713,18 +825,10 @@ private actor DemoPaneSession: ExecSession {
         return "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
     }
 
-    private static let statusBarScreen: String = {
-        let rule = String(repeating: "─", count: 60)
-        return ["", rule, "❯", rule, "  Opus 4.7 · ledger · main", "  5h 28% · 7d 12% · ctx 41% · $1.84",
-                "  ⏵⏵ accept edits on (shift+tab to cycle)", ""].joined(separator: "\r\n")
-    }()
-
     private static func run(_ command: String) -> String {
         switch command.trimmingCharacters(in: .whitespaces) {
         case "": ""
         case "ls": "README.md  export.py  ledger.csv\r\n"
-        // 演出 Claude Code 輸入框與狀態列(#931):終端機底部的狀態列收起成摘要。
-        case "statusbar": statusBarScreen
         case let other: "zsh: command not found: \(other.split(separator: " ").first ?? "")\r\n"
         }
     }
@@ -747,8 +851,9 @@ private actor DemoPaneSession: ExecSession {
         return Data(#"{"bytes":"\#(bytes)","encoding":"ansi","full":\#(full),"height":\#(rows),"seq":\#(seq),"type":"terminal.frame","width":\#(columns)}"#.utf8) + [0x0A]
     }
 
-    static func closedLine(_ reason: String) -> Data {
-        Data(#"{"reason":"\#(reason)","type":"terminal.closed"}"#.utf8) + [0x0A]
+    /// Demo 主機自己知道為什麼結束,直接帶結構化的 `code`(真主機由主機服務分類;Demo 傳輸原樣放進 `pane.terminal.closed`)。
+    static func closedLine(_ reason: String, code: String = "detached") -> Data {
+        Data(#"{"code":"\#(code)","reason":"\#(reason)","type":"terminal.closed"}"#.utf8) + [0x0A]
     }
 }
 
@@ -823,8 +928,6 @@ enum DemoSnapshot {
         var statuses: [String: String] = [:]
         /// Antigravity 情境:快照多一個 w4(garden)。
         var includesAntigravity = false
-        /// 快照不給 session 的 pane(整合沒裝的 Agent;`agentIntegration` 情境)。
-        var withheldSessions: Set<String> = []
         /// 在既有 Workspace 新增的 Tab(#537)。
         var createdTabs: [CreatedTab] = []
 
@@ -1016,7 +1119,6 @@ enum DemoSnapshot {
             snapshot[key] = (snapshot[key] as? [[String: Any]])?.map { item in
                 var item = item
                 if let pane = item["pane_id"] as? String, let status = state.statuses[pane] { item["agent_status"] = status }
-                if let pane = item["pane_id"] as? String, state.withheldSessions.contains(pane) { item.removeValue(forKey: "agent_session") }
                 return item
             }
         }

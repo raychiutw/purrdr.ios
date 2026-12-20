@@ -92,10 +92,10 @@ struct AppIconGeometryTests {
         #expect(assets.sorted() == ["1-paw.svg"], "資產 = \(assets)")
     }
 
-    @Test("貓掌是 app 內主色的那一對:淺色外觀 SVG 填淺色綠,深色外觀指定深色綠")
-    func pawUsesBrandPair() throws {
+    @Test("貓掌淺色與深色外觀都是 #6DB19A(BrandColor.dark,#1376):SVG 填深色綠,深色外觀指定同一個綠")
+    func pawUsesBrandDarkGreen() throws {
         let fill = try #require(try Self.svg("1-paw.svg").firstMatch(of: /<g fill="(#[0-9A-Fa-f]{6})"/)).1
-        #expect(ThemeColor(hex: String(fill)) == BrandColor.light, "SVG 填色 = \(fill)")
+        #expect(ThemeColor(hex: String(fill)) == BrandColor.dark, "SVG 填色 = \(fill)")
         let data = try Data(contentsOf: Self.iconFolder.appending(path: "icon.json"))
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let layers = (root["groups"] as? [[String: Any]] ?? []).flatMap { $0["layers"] as? [[String: Any]] ?? [] }

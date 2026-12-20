@@ -6,6 +6,8 @@ import PurrdrCore
 /// - weather-app(`w2:p1`)一開始就有一個 Bash 權限請求。
 /// - 在 ledger(`w1:p1`)送出觸發語:「ask one」→ 單題單選;「ask many」→ 多題、含多選與帶預覽的選項;
 ///   「ask race」→ 單題,送出時已被電腦先答(`answered_elsewhere` 與實際答案)。
+/// - 在 ledger 送出「trust」→ 資料夾信任,「ask terminal」→ 主機讀不懂畫面、只能到終端機回答;都是主機判讀畫面後送來的
+///   (`source: screen`,沒有 hook 的 Pane,ADR-0037)。
 /// - `-demoCodexRequests` 情境(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡(選項一律空,帶工作資料夾);
 ///   答了之後接著開一張提問卡(`discuss_available` 為 false、選項附描述)。拒絕並附理由時,主機回報理由沒送到 Codex。
 /// 範例文字是自己寫的;狀態只在記憶體。
@@ -63,6 +65,11 @@ actor DemoAgentRequests {
     @discardableResult
     func openScenario(text: String, paneID: String) -> Bool {
         let trigger = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let screenRequest = screenRequest(for: trigger, paneID: paneID) {
+            entries.append(Entry(request: screenRequest, isRace: false))
+            broadcast(.opened(screenRequest))
+            return true
+        }
         let content: HostServiceProtocol.QuestionContent
         switch trigger {
         case "ask one": content = Self.singleQuestion
@@ -77,6 +84,25 @@ actor DemoAgentRequests {
         entries.append(Entry(request: request, isRace: trigger == "ask race"))
         broadcast(.opened(request))
         return true
+    }
+
+    /// 沒有 hook 的 Pane 上,主機讀畫面判讀出的請求(觸發語「trust」「ask terminal」)。
+    private func screenRequest(for trigger: String, paneID: String) -> HostServiceProtocol.AgentRequest? {
+        openedCount += 1
+        let openedAt = Int(Date().timeIntervalSince1970)
+        switch trigger {
+        case "trust":
+            return HostServiceProtocol.AgentRequest(
+                agentRequestId: "demo-screen-trust-\(openedCount)", kind: .permission, paneId: paneID, sessionId: Self.sessionID,
+                openedAt: openedAt, permission: Self.trustPermission, source: .screen)
+        case "ask terminal":
+            return HostServiceProtocol.AgentRequest(
+                agentRequestId: "demo-screen-question-\(openedCount)", kind: .question, paneId: paneID, sessionId: Self.sessionID,
+                openedAt: openedAt, question: Self.terminalOnlyQuestion, source: .screen)
+        default:
+            openedCount -= 1
+            return nil
+        }
     }
 
     /// 回答權限請求;回傳它所在的 Pane,識別碼不認得(或不是權限請求)是 `nil`。
@@ -126,7 +152,8 @@ actor DemoAgentRequests {
     private static func bashPermission() -> HostServiceProtocol.AgentRequest {
         HostServiceProtocol.AgentRequest(
             agentRequestId: permissionRequestID, kind: .permission, paneId: "w2:p1", sessionId: sessionID, openedAt: 1_796_169_600,
-            permission: .init(toolName: "Bash", toolInputJson: #"{"command":"swift test --filter ForecastTests"}"#, options: []))
+            permission: .init(toolName: "Bash", toolInputJson: #"{"command":"swift test --filter ForecastTests"}"#, options: [],
+                preview: .init(state: .found, kind: .command, text: "swift test --filter ForecastTests")))
     }
 
     /// Codex 的 shell 指令核准:工具名稱是 Bash、內容有完整指令與工作資料夾、沒有 Claude 的選項(欄位形狀取自 purrdr.host 的範例)。
@@ -134,7 +161,9 @@ actor DemoAgentRequests {
         HostServiceProtocol.AgentRequest(
             agentRequestId: codexPermissionRequestID, kind: .permission, paneId: codexPaneID, sessionId: sessionID, openedAt: 1_796_169_600,
             permission: .init(
-                toolName: "Bash", toolInputJson: #"{"command":"/bin/zsh -lc 'swift test --filter NotesTests'","cwd":"/Users/demo/notes"}"#, options: []))
+                toolName: "Bash", toolInputJson: #"{"command":"/bin/zsh -lc 'swift test --filter NotesTests'","cwd":"/Users/demo/notes"}"#, options: [],
+                preview: .init(
+                    state: .found, kind: .command, text: "/bin/zsh -lc 'swift test --filter NotesTests'", workingDirectory: "/Users/demo/notes")))
     }
 
     private static let codexQuestion = HostServiceProtocol.QuestionContent(
@@ -148,6 +177,24 @@ actor DemoAgentRequests {
                 multiSelect: false, allowOther: false)
         ],
         discussAvailable: false)
+
+    /// 資料夾信任(取自共用案例 `claude-folder-trust`):沒有編號,游標起在 No。
+    private static let trustPermission = HostServiceProtocol.PermissionContent(
+        toolName: "Screen",
+        toolInputJson: #"{"question":"Trust /Users/demo/ledger? Claude Code will be able to read, edit, and run files there."}"#,
+        options: [
+            .init(index: 0, suggestionJson: "{}", label: "No, exit", semantic: .deny),
+            .init(index: 1, suggestionJson: "{}", label: "Yes, I trust this folder", semantic: .allow),
+        ])
+
+    /// 主機讀不懂畫面:提問以 `terminal_only` 送來,只顯示題目,到終端機回答(#949)。
+    private static let terminalOnlyQuestion = HostServiceProtocol.QuestionContent(
+        questions: [
+            .init(
+                question: "Which color should the chart use?", header: "Color",
+                options: [.init(label: "Blue"), .init(label: "Orange")], multiSelect: false)
+        ],
+        terminalOnly: true)
 
     private static let singleQuestion = HostServiceProtocol.QuestionContent(questions: [
         .init(

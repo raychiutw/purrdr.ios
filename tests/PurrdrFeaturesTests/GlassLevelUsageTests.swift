@@ -112,7 +112,10 @@ struct GlassLevelUsageTests {
         #expect(!view.contains("TerminalKeyBarPresentation"))
         #expect(!view.contains("showsFullKeyBar"))
         let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
-        #expect(!bar.contains("@State"))
+        // 按鍵列只有一個本地狀態:量測到的捲動區寬度(純版面)。要加新的 @State 就得改這條測試;
+        // foldSplit 與按鍵列高度的狀態在外層,按鍵列用 @Binding 讀寫。
+        #expect(bar.matches("@State").count == 1)
+        #expect(bar.contains("@State private var scrollerWidth"))
         #expect(bar.contains("@Binding"))
     }
 

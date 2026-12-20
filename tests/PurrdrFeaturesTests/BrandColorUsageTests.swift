@@ -4,31 +4,12 @@ import PurrdrCore
 @testable import PurrdrFeatures
 
 /// App 主色只有一個來源:`BrandColor`(核心)加 Asset Catalog 的 `AccentColor`(Asset 只能寫字面值,由這裡比對)。
-/// 要換品牌色:改 `BrandColor.swift` 與 `AccentColor.colorset/Contents.json` 兩處,再改下面 `pinnedHex`(DESIGN.md「主色」段有步驟)。
+/// 全 app 只有一個綠(#1416):淺色與深色都是 app icon 的 `#6DB19A`,增加對比的兩個值另計。
+/// 要換品牌色:改 `BrandColor.swift`、`AccentColor.colorset/Contents.json` 與 app icon(含 Beta)兩處,再改下面 `pinnedLight`／`pinnedDark`(DESIGN.md「主色」段有步驟)。
 @Suite("品牌色單一來源")
 struct BrandColorUsageTests {
-    static let pinnedLight = "#217A5C"
+    static let pinnedLight = "#6DB19A"
     static let pinnedDark = "#6DB19A"
-
-    /// 現行的一對(含增加對比):src 只能寫在 `BrandColor.swift` 與 Asset Catalog,其他地方取 `BrandColor`。
-    static let currentHexes = ["217A5C", "6DB19A", "175842", "C6E1D8"]
-
-    private static let root = URL(filePath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-
-    /// 舊主色(翡翠綠四值與輸入元件深色值):不得再出現在原始碼。
-    static let retiredHexes = ["0B7A5C", "3CCF9E", "075C45", "5DE0B3", "15805F", "258B69", "51A287"]
-
-    private static func textFiles(under folder: String, extensions: Set<String>) -> [(path: String, text: String)] {
-        let base = root.appending(path: folder)
-        guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { return [] }
-        var result: [(String, String)] = []
-        for case let url as URL in walker where extensions.contains(url.pathExtension) {
-            guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
-            result.append((url.path.replacingOccurrences(of: root.path + "/", with: ""), text))
-        }
-        return result
-    }
 
     @Test("共用常數是定案的淺、深一對")
     func sharedConstantIsPinned() {
@@ -45,21 +26,28 @@ struct BrandColorUsageTests {
         #expect(asset.darkHighContrast == BrandColor.darkHighContrast)
     }
 
-    @Test("原始碼沒有舊主色的色值;舊主色(含已不用的固定 258B69)一律不得出現(例外在該行寫 // brandColor:exempt 原因)")
-    func noHandWrittenBrandHex() {
-        var violations: [String] = []
-        let files = Self.textFiles(under: "src", extensions: ["swift", "json", "html", "js", "svg"]) + Self.textFiles(under: "tests", extensions: ["swift"])
-        for file in files {
-            if file.path == "src/PurrdrCore/BrandColor.swift" || file.path.hasSuffix("BrandColorUsageTests.swift") { continue }
-            if file.path.hasSuffix("AccentColor.colorset/Contents.json") { continue }
-            for (index, line) in file.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
-                if line.contains("brandColor:exempt") { continue }
-                let upper = line.uppercased()
-                let stale = file.path.hasPrefix("src/") && !file.path.hasSuffix(".svg") ? Self.retiredHexes + Self.currentHexes : Self.retiredHexes
-                if stale.contains(where: { upper.contains($0) }) { violations.append("\(file.path):\(index + 1)") }
-            }
+    @Test("淺色與深色的主色是同一個綠,等於 app icon 貓掌(SVG 填色,含 Beta)與 icon.json 的深色外觀指定")
+    func accentColorEqualsAppIconGreen() throws {
+        let asset = try AccentColorTests.accentColorAsset()
+        #expect(BrandColor.light == BrandColor.dark)
+        #expect(asset.light == asset.dark)
+        let root = ColorHexGuardTests.root.appending(path: "src/App/Purrdr")
+        for folder in ["AppIcon.icon", "AppIconBeta.icon"] {
+            let svg = try String(contentsOf: root.appending(path: "\(folder)/Assets/1-paw.svg"), encoding: .utf8)
+            let fill = try #require(svg.firstMatch(of: /<g fill="(#[0-9A-Fa-f]{6})"/)).1
+            #expect(ThemeColor(hex: String(fill)) == asset.light, "\(folder) SVG 填色 \(fill)")
+            #expect(ThemeColor(hex: String(fill)) == asset.dark)
         }
-        #expect(files.count > 100, "掃描器找不到原始碼")
-        #expect(violations.isEmpty, "主色一律取自 BrandColor:\n\(violations.joined(separator: "\n"))")
+        let data = try Data(contentsOf: root.appending(path: "AppIcon.icon/icon.json"))
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let layers = (json["groups"] as? [[String: Any]] ?? []).flatMap { $0["layers"] as? [[String: Any]] ?? [] }
+        let paw = try #require(layers.first { $0["image-name"] as? String == "1-paw.svg" })
+        let dark = try #require((paw["fill-specializations"] as? [[String: Any]] ?? []).first { $0["appearance"] as? String == "dark" })
+        let solid = try #require((dark["value"] as? [String: Any])?["solid"] as? String)
+        let parts = solid.replacingOccurrences(of: "srgb:", with: "").split(separator: ",").compactMap { Double($0) }
+        #expect(parts.count == 4)
+        for (actual, want) in zip(parts, [asset.light.red, asset.light.green, asset.light.blue].map { Double($0) / 255 }) {
+            #expect(abs(actual - want) < 0.001, "icon.json 深色外觀 \(solid)")
+        }
     }
 }

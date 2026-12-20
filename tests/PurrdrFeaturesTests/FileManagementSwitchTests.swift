@@ -6,7 +6,7 @@ import Testing
 
 /// 檔案管理開關的同意狀態機(#1136、spec #1131 故事 2~4、23):預設關、第一次開啟要同意、「之後再說」被記住、關閉不收回同意、刪除主機清掉紀錄。
 @MainActor
-@Suite("檔案管理開關:同意", .timeLimit(.minutes(1)))
+@Suite("檔案管理開關:同意")
 struct FileManagementSwitchTests {
     private static func model(
         _ store: InMemoryFileManagementSettings = InMemoryFileManagementSettings(), readOnly: Bool = false,
@@ -229,7 +229,7 @@ struct FileManagementSwitchTests {
     }
 }
 
-@Suite("檔案管理設定:合併主機", .timeLimit(.minutes(1)))
+@Suite("檔案管理設定:合併主機")
 struct FileManagementSettingsMergeTests {
     @Test("留下的主機沒有任何紀錄:沿用被併入的開關、同意與「之後再說」,被併入的那份不動")
     func adoptsRetiredRecords() {

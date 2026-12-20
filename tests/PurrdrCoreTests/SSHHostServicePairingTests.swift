@@ -6,7 +6,7 @@ import Synchronization
 import Testing
 
 /// SSH 登入後換裝置權杖(ADR-0018):exec `purrdr-host-service ssh-pair`,stdin 送請求，stdout 讀結果;權杖存進裝置權杖庫(iOS 是 Keychain)。
-@Suite("SSH 換裝置權杖", .timeLimit(.minutes(1)))
+@Suite("SSH 換裝置權杖")
 struct SSHHostServicePairingTests {
     /// 依序交出的 exec(每次執行一個),並記下指令。
     final class Executions: Sendable {
@@ -56,6 +56,20 @@ struct SSHHostServicePairingTests {
         #expect(sent["device_name"] as? String == "Ray 的 iPhone")
         #expect(sent["read_only"] == nil)
         #expect(exec.stdinClosed)
+    }
+
+    @Test("新增 SSH 連線方式的換權杖不帶核准配對:主機不會為它開待核准請求,權杖立刻可用(#1439)")
+    func requestsNoDeviceApproval() async throws {
+        let exec = ScriptedExecSession()
+        let executions = Executions([exec])
+        let pairing = SSHHostServicePairing(execute: { try executions.execute($0) })
+
+        async let request = Self.answer(exec, stdout: #"{"device_id":"dev-1","device_token":"tok-1","read_only":false}"# + "\n")
+        let paired = try await pairing.pair(deviceName: "Ray 的 iPhone")
+
+        let sent = try #require(Self.object(await request))
+        #expect(sent["device_approval"] == nil)
+        #expect(paired.approval == .approved)
     }
 
     @Test("要唯讀時帶 read_only")

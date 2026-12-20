@@ -68,7 +68,7 @@ struct HostConnectionFlowHTTPSFailureTests {
         http: any HostServiceHTTPSending, connections: HostServiceConnections = HostServiceConnections(),
         sleep: @escaping Sleep = RecordingSleeper().sleep
     ) -> HostConnectionFlow {
-        let access = HostServiceAccess(
+        let access = HostServiceAccess.ungated(
             tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing(http: http), deviceName: "iPhone"
         ) { address, token in
             return connections.connections.isEmpty ? FakeHostConnection() : connections.connections.removeFirst()
@@ -166,7 +166,7 @@ struct HostConnectionFlowHTTPSFailureTests {
         let address = try #require(HostServiceAddress("http://127.0.0.1:\(server.port)"))
         // 這個測試只看回應怎麼分類。兩個期限都不能是實際的 15 秒(#801):CI 上整組並行時主執行緒要等超過 60 秒，
         // 期限會先到，結果變成「沒有回應」。期限本身由上面注入 `sleep` 的測試守。
-        let access = HostServiceAccess(
+        let access = HostServiceAccess.ungated(
             tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing(http: URLSessionHostServiceTransport(timeout: 600)),
             deviceName: "iPhone")
         let flow = HostConnectionFlow(

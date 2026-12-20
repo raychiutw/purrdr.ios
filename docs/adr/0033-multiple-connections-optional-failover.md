@@ -49,3 +49,22 @@
 - **連上過之後**:單次失敗不算連線掉了,不回切;連續 2 次(或卡住)才當重新建立、從第一組重來。被身分不符擋下的組在已記下的指紋改變(重新確認)時清除。
 - **已知取捨(設定頁讀實際在用的那組)**:主機清單副標、更新指令、登入 Shell 入口與狀態卡都讀 `effectiveConfiguration`(備援中看到的是實際在用的那組);其餘寫入類設定(連線設定、同步、分享)仍讀存下的設定,因為備援不改存下的「目前使用」。
 - **待真機驗證**:SSH 橋接開始驗身分後,既有主機服務的 `host_identity` 簽章在橋接上是否與 HTTPS 一致(同一個 `HostIdentityVerifier`,理論上相同);中繼備援的額度行為要用真後台。
+
+## 更新 2026-12-16(#1379):每組連線方式各自獨立
+
+使用者決定:「連線的備援設定是手機端的決定,各種連線方式都是獨立設定,不要互相有關聯」。取代上面「身分驗證重新評估」的兩項補強:
+
+- 主機身分(HTTPS 的主機服務身分指紋)**每組連線方式各存一份**(`HostConnectionEntry.identityPin`),只和那一組上次記下的比對;SSH host key、中繼公鑰本來就各自獨立。
+- **備援引擎不讀任何身分**:拿掉「沒有已記下的主機身分就不換路」(`unverifiedIdentity`、`noteFailure` 的 `identityPinned`)與狀態卡的「請先用第一種連線方式連上一次」。備援只是手機端依使用者排的順序試下一組;某一組身分不符(`identityMismatch`)只把**那一組**永久擋下,其他組照常。
+- **SSH 橋接那組不驗主機服務身分**(它自己有 SSH host key 釘選),**不隨備援開關改變**:同一組連線的行為與備援開關無關。
+- 取捨:兩組若其實連到不同主機,app 不會發現;但每組仍驗證自己記下的身分,所以不會被換成另一台。
+
+
+## 更新 2026-12-19(#1494、#1495):備援訊號來自連線層的撥號事件
+
+原本的備援訊號從讀取迴圈(`HostUpdates`)的讀取結果反推,`FailoverClassifier` 只能看錯誤型別猜,造成中繼接回途中被誤換組、掉線後單次失敗就換等問題。改成連線層直接說「這組能不能連上」:
+
+- **事件來源**:真正撥號的 `HTTPSHostConnection`(HTTPS、SSH 橋接、中繼共用)經 `attachDialEvents` 送 `DialEvent`(`connected`、`dialFailed(DialFailure)`、`dialStalled`〔同一次撥號超過 15 秒〕、`dropped`);錯誤在發生處分類(`DialFailure.classify`)。`actionRequired`(要使用者處理)不計次、不換組。「連上」是收到 welcome(不再是第一份快照),herdr 不能用等連上之後的操作失敗不換組;每次撥號都有期限(20 秒)。
+- **判斷**:純值 `PathHealth`(每組一份)。從沒連上過:`dialStalled` 或連續 2 次 `dialFailed(.unreachable)` → `down`;連上過後 `dropped` → 進入**接回中**(次數歸零、忽略 `dialStalled`),只有連續 2 次撥號失敗才 `down`;身分不符、要配對、中繼額度 → `unusable`。中繼 session 內部接回成功不送事件、不被打斷。
+- **引擎減重**:`ConnectionFailoverEngine` 只收 `up／down／unusable` 決定換誰;次數、門檻、卡住不再在引擎。掉線(`dropped`)後照本 ADR 回優先序第一組:掉線的就是第一組 → 該組進接回中規則;原本在第二組、回到第一組 → 第一組用全新的 `PathHealth`(視同從沒連上過,含 15 秒卡住)。換組時新那組一律全新。
+- **刪除**:`HostUpdates.FailoverSignal`／`failoverObserver`、`FailoverClassifier`、`HostsModel` 的錯誤分類;`NoAgentTextParsingGuardTests` 擋它們復活。

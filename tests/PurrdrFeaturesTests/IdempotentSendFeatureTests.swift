@@ -413,7 +413,7 @@ struct IdempotentSendFeatureTests {
         let gate = AsyncStream<Void>.makeStream()
 
         let first = Task { @MainActor in
-            await lane.run(pane: "p1") {
+            await lane.run(pane: "p1", attempt: SendAttempt(source: .submit, idempotencyKey: nil, text: "")) {
                 log.append("first start")
                 for await _ in gate.stream { break }
                 log.append("first end")
@@ -421,10 +421,10 @@ struct IdempotentSendFeatureTests {
         }
         #expect(await Self.eventually { log == ["first start"] })
         let second = Task { @MainActor in
-            await lane.run(pane: "p1") { log.append("second") }
+            await lane.run(pane: "p1", attempt: SendAttempt(source: .submit, idempotencyKey: nil, text: "")) { log.append("second") }
         }
         let other = Task { @MainActor in
-            await lane.run(pane: "p2") { log.append("other pane") }
+            await lane.run(pane: "p2", attempt: SendAttempt(source: .submit, idempotencyKey: nil, text: "")) { log.append("other pane") }
         }
         await other.value
         #expect(log == ["first start", "other pane"])
@@ -446,7 +446,7 @@ struct IdempotentSendFeatureTests {
         }
         queue.enqueue(OutgoingPrompt(text: "補送", paneID: Self.paneID, expectedSession: "s-1", createdAt: Self.start, workspaceID: "w1"))
         let holding = Task { @MainActor in
-            await lane.run(pane: Self.paneID) {
+            await lane.run(pane: Self.paneID, attempt: SendAttempt(source: .submit, idempotencyKey: nil, text: "")) {
                 log.append("聊天送出中")
                 for await _ in gate.stream { break }
             }

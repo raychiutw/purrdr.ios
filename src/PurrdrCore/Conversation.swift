@@ -43,13 +43,13 @@ public struct UserBubble: Sendable, Equatable {
     public var imageCount: Int
     /// 主機上的圖片路徑(Purrdr 上傳的圖片;畫面依檔名找手機上的副本)。
     public var imagePaths: [String]
+    /// 使用者在聊天附加的非圖片檔案(主機上傳清單的 `file` 項目，#429):畫面以縮小的檔案卡片顯示。
+    public var filePaths: [String]
+    /// 畫面顯示的文字(主機已拿掉標記與路徑行,就是使用者打的字)。
+    public var displayText: String { text }
 
-    /// 使用者在聊天附加的非圖片檔案(主機上傳資料夾的路徑，#429):畫面以縮小的檔案卡片顯示。
-    public var filePaths: [String] { UploadedImages.filePaths(in: text) }
-    /// 畫面顯示的文字:拿掉檔案路徑行(`text` 原樣保留，回音配對用)。
-    public var displayText: String { UploadedImages.removingFilePaths(from: text) }
-
-    public init(id: String, text: String, date: Date?, imageCount: Int, imagePaths: [String] = []) {
+    public init(id: String, text: String, date: Date?, imageCount: Int, imagePaths: [String] = [], filePaths: [String] = []) {
+        self.filePaths = filePaths
         self.id = id
         self.text = text
         self.date = date
@@ -155,8 +155,10 @@ public struct ToolCallStep: Sendable, Equatable {
     public var isError: Bool
     /// 結果被摘錄截斷時主機給的來源(#901):展開後可經 `conversation.tool_output` 分頁讀全文;沒截斷或舊主機為 `nil`。
     public var fullOutputSource: String?
+    /// 提問(AskUserQuestion)的結構化結果,由主機解析好;沒有(舊版主機、還沒有結果、不是提問)為 `nil`。
+    public var questionResult: QuestionResult?
 
-    public init(name: String, category: ToolCategory, input: String, path: String?, result: String?, isError: Bool, fullOutputSource: String? = nil) {
+    public init(name: String, category: ToolCategory, input: String, path: String?, result: String?, isError: Bool, fullOutputSource: String? = nil, questionResult: QuestionResult? = nil) {
         self.name = name
         self.category = category
         self.input = input
@@ -164,6 +166,7 @@ public struct ToolCallStep: Sendable, Equatable {
         self.result = result
         self.isError = isError
         self.fullOutputSource = fullOutputSource
+        self.questionResult = questionResult
     }
 }
 
@@ -249,7 +252,7 @@ public enum Conversation {
                 }
             }
             // 使用者訊息的圖片路徑不進預覽(F6.6)。
-            let candidate = message.role == .user ? UploadedImages.extract(from: texts.joined(separator: "\n")).text : texts.last
+            let candidate = message.role == .user ? message.userContent(texts: texts, images: 0).text : texts.last
             guard let text = candidate else { continue }
             let plain = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "__", with: "")
                 .replacingOccurrences(of: "`", with: "")
@@ -277,12 +280,6 @@ public enum Conversation {
         case "agent", "task": .agent
         default: .other
         }
-    }
-
-    /// MCP 工具 `mcp__X__Y` 顯示為「X Y」。
-    static func displayName(ofTool name: String) -> String {
-        guard name.hasPrefix("mcp__") else { return name }
-        return name.dropFirst(5).split(separator: "__").joined(separator: " ")
     }
 
     /// 建構器的項目:記錄自上次 `resetTouched()` 以來被改動(原地更新或附加)的最小位置,
@@ -352,6 +349,8 @@ public enum Conversation {
             var isError: Bool
             var date: Date?
             var source: String?
+            var question: QuestionResult?
+            var delegation: DelegationResult?
         }
 
         mutating func add(_ message: TranscriptMessage) {
@@ -375,24 +374,24 @@ public enum Conversation {
                     items.append(.agentText(AgentText(id: partID, markdown: text, date: message.date)))
                 case .thinking(let text):
                     append(ToolStep(id: partID, kind: .thinking(text)))
-                case .toolCall(let callID, let name, let input, let path):
-                    let call = ToolCallStep(name: Conversation.displayName(ofTool: name), category: Conversation.category(ofTool: name),
+                case .toolCall(let callID, let name, let input, let path, let displayName):
+                    let call = ToolCallStep(name: displayName ?? name, category: Conversation.category(ofTool: name),
                                             input: input, path: path, result: nil, isError: false)
                     let location = append(ToolStep(id: partID, kind: .call(call)))
                     if let callID { callsByID[callID] = location } else { callsWithoutID.append(location) }
                     if let callID, let path { callPaths[callID] = path }
-                case .toolResult(let callID, let text, let isError, let source):
+                case .toolResult(let callID, let text, let isError, let source, let question, let delegation):
                     resultCallID = callID
                     if let callID, let index = delegationsByCall[callID] {
-                        delegationResult(text: text, isError: isError, date: message.date, at: index)
+                        delegationResult(text: text, isError: isError, date: message.date, delegation: delegation, at: index)
                     } else {
-                        let resumed = DelegationResultText.resumedAgentID(in: text)
+                        let resumed = delegation?.outcome == .resumed ? delegation?.resumedAgentID : nil
                         let resumeFailed = resumed.map { !resume(agentID: $0) } ?? false
-                        if !attach(result: text, isError: isError, source: source, to: callID) {
+                        if !attach(result: text, isError: isError, source: source, question: question, to: callID) {
                             if resumed != nil {
                                 needsFullRebuildToPrepend = true
                             } else {
-                                orphans.append(OrphanResult(callID: callID, text: text, isError: isError, date: message.date, source: source))
+                                orphans.append(OrphanResult(callID: callID, text: text, isError: isError, date: message.date, source: source, question: question, delegation: delegation))
                             }
                         } else if resumeFailed {
                             needsFullRebuildToPrepend = true
@@ -441,12 +440,12 @@ public enum Conversation {
                     items.append(.agentFile(AgentFileCard(id: partID, file: file, date: message.date)))
                 }
             }
-            let (text, paths) = UploadedImages.extract(from: userTexts.joined(separator: "\n"))
-            // Claude 同一張圖有圖片區塊也有來源註記：取兩者較大者，不重複計算。
-            let imageCount = max(images, paths.count)
-            if !text.isEmpty || imageCount > 0 {
+            let content = message.userContent(texts: userTexts, images: images)
+            if !content.text.isEmpty || content.imageCount > 0 || !content.filePaths.isEmpty {
                 close()
-                items.append(.user(UserBubble(id: message.id, text: text, date: message.date, imageCount: imageCount, imagePaths: paths)))
+                items.append(.user(UserBubble(
+                    id: message.id, text: content.text, date: message.date, imageCount: content.imageCount,
+                    imagePaths: content.imagePaths, filePaths: content.filePaths)))
             }
         }
 
@@ -464,7 +463,7 @@ public enum Conversation {
         }
 
         @discardableResult
-        mutating func attach(result: String, isError: Bool, source: String? = nil, to callID: String?) -> Bool {
+        mutating func attach(result: String, isError: Bool, source: String? = nil, question: QuestionResult? = nil, to callID: String?) -> Bool {
             let location: (item: Int, step: Int)?
             if let callID {
                 location = callsByID.removeValue(forKey: callID)
@@ -476,6 +475,7 @@ public enum Conversation {
                 call.result = result
                 call.isError = isError
                 call.fullOutputSource = source
+                call.questionResult = question
                 run.steps[location.step].kind = .call(call)
             }
             items[location.item] = .toolRun(run)
@@ -525,7 +525,7 @@ public enum Conversation {
             switch call.kind {
             case .subagent:
                 items.append(.subagent(SubagentCard(
-                    id: id, callID: call.callID, title: call.title ?? "Agent", agentType: call.agentType, model: call.model,
+                    id: id, callID: call.callID, title: call.title ?? "Agent", agentType: call.agentType, model: call.model, modelDisplay: call.modelDisplay,
                     isBackground: call.isBackground, startedAt: date
                 )))
             case .workflow:
@@ -535,34 +535,44 @@ public enum Conversation {
         }
 
         /// 呼叫的工具結果：背景 agent 與 workflow 的啟動結果不算結束(R-W01);前景 agent 的結果就是結束。
-        mutating func delegationResult(text: String, isError: Bool, date: Date?, at index: Int) {
+        /// 只讀主機給的 `delegation`(purrdr.host#343),不比對結果文字;沒有(舊版主機)或 `unknown` 時
+        /// 不猜:錯誤才算失敗,否則是 `unreported`(不判斷完成與否),原樣顯示結果文字。
+        mutating func delegationResult(text: String, isError: Bool, date: Date?, delegation: DelegationResult?, at index: Int) {
+            let fallbackReport = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let done = delegation?.outcome == .completed ? delegation : nil
+            let finished: DelegationStatus = isError ? .failed : (done == nil ? .unreported : .completed)
             switch items[index] {
             case .subagent(var card):
-                if !isError, let agentID = DelegationResultText.asyncAgentID(in: text) {
+                if !isError, delegation?.outcome == .asyncLaunched, let agentID = delegation?.agentID {
                     card.agentID = agentID
                     card.isBackground = true
                     delegationsByTask[agentID] = index
                 } else {
-                    card.status = isError ? .failed : .completed
-                    if let start = card.startedAt, let date { card.duration = max(0, date.timeIntervalSince(start)) }
-                    let usage = DelegationResultText.usage(in: text)
-                    card.tokens = usage.tokens
-                    card.toolCalls = usage.toolUses
-                    card.result = DelegationResultText.report(in: text)
-                    if let agentID = DelegationResultText.agentID(in: text) {
+                    card.status = finished
+                    if finished != .unreported {
+                        if let start = card.startedAt, let date {
+                            card.duration = max(0, date.timeIntervalSince(start))
+                        } else if let ms = done?.durationMs {
+                            card.duration = Double(ms) / 1000
+                        }
+                    }
+                    card.tokens = done?.tokens
+                    card.toolCalls = done?.toolUses
+                    card.result = done?.report ?? fallbackReport
+                    if let agentID = done?.agentID {
                         card.agentID = agentID
                         delegationsByTask[agentID] = index
                     }
                 }
                 items[index] = .subagent(card)
             case .workflow(var card):
-                if !isError, let runID = DelegationResultText.workflowRunID(in: text) {
+                if !isError, delegation?.outcome == .workflowLaunched, let runID = delegation?.runID {
                     card.runID = runID
                     delegationsByTask[runID] = index
                 } else {
-                    card.status = isError ? .failed : .completed
-                    if let start = card.startedAt, let date { card.duration = max(0, date.timeIntervalSince(start)) }
-                    card.result = DelegationResultText.report(in: text)
+                    card.status = finished
+                    if finished != .unreported, let start = card.startedAt, let date { card.duration = max(0, date.timeIntervalSince(start)) }
+                    card.result = done?.report ?? fallbackReport
                 }
                 items[index] = .workflow(card)
             default:
@@ -633,8 +643,8 @@ public enum Conversation {
             var remaining: [OrphanResult] = []
             for orphan in orphans {
                 if let callID = orphan.callID, let index = older.delegationsByCall[callID] {
-                    older.delegationResult(text: orphan.text, isError: orphan.isError, date: orphan.date, at: index)
-                } else if !older.attach(result: orphan.text, isError: orphan.isError, source: orphan.source, to: orphan.callID) {
+                    older.delegationResult(text: orphan.text, isError: orphan.isError, date: orphan.date, delegation: orphan.delegation, at: index)
+                } else if !older.attach(result: orphan.text, isError: orphan.isError, source: orphan.source, question: orphan.question, to: orphan.callID) {
                     remaining.append(orphan)
                 }
             }

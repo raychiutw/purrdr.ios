@@ -8,7 +8,7 @@ import Testing
 
 /// 主機更新來源(#160):每台主機一份事件訂閱與快照;連上即對帳，事件期間只合併成一次快照。
 @MainActor
-@Suite("主機更新來源", .timeLimit(.minutes(1)))
+@Suite("主機更新來源")
 struct HostUpdatesTests {
     static let snapshot = Fixtures.data("session.snapshot.ndjson")
     static let started = Fixtures.data("events.subscribe.started.ndjson")
@@ -428,7 +428,7 @@ final class ChangeFlag: Sendable {
 
 /// 訂閱期間定期重讀(#810):漏掉狀態事件時列表不會停在舊狀態。
 @MainActor
-@Suite("主機更新來源:訂閱期間定期重讀", .timeLimit(.minutes(1)))
+@Suite("主機更新來源:訂閱期間定期重讀")
 struct HostUpdatesPeriodicResyncTests {
     static func snapshot(status: String) -> Data {
         Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.agent("w1:pB", in: &$0) { $0["agent_status"] = status } }

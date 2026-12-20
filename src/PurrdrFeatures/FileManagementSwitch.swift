@@ -3,7 +3,7 @@ import Observation
 import Synchronization
 
 /// 每台主機的檔案管理開關、同意與「之後再說」(#1136、spec #1131 故事 2~4):預設關;同意一次,同一台主機之後直接開;
-/// 「之後再說」被記住。沿用 Agent 整合的同意模型(`AgentIntegrationConsentStoring`,ADR-0031)。存在這支裝置、不同步。
+/// 「之後再說」被記住。自己的同意模型(ADR-0031;Agent 整合的同意已於 #1487 刪除)。存在這支裝置、不同步。
 public protocol FileManagementSettingsStoring: Sendable {
     func isOn(hostKey: String) -> Bool
     func setOn(_ on: Bool, hostKey: String)
@@ -74,7 +74,7 @@ public final class InMemoryFileManagementSettings: FileManagementSettingsStoring
     }
 }
 
-/// 存在 `UserDefaults`(本機、不同步)。`@unchecked Sendable`:UserDefaults 執行緒安全但本機 Xcode 無法確認 SDK 是否標 Sendable,沿用 repo 其他 UserDefaults 存放(`UserDefaultsAgentIntegrationConsent` 等)的寫法,每個旗標各自一個 key、沒有讀改寫。
+/// 存在 `UserDefaults`(本機、不同步)。`@unchecked Sendable`:UserDefaults 執行緒安全但本機 Xcode 無法確認 SDK 是否標 Sendable,沿用 repo 其他 UserDefaults 存放(`UserDefaultsHostWriteConsentStore` 等)的寫法,每個旗標各自一個 key、沒有讀改寫。
 public struct UserDefaultsFileManagementSettings: FileManagementSettingsStoring, @unchecked Sendable {
     private let defaults: UserDefaults
 

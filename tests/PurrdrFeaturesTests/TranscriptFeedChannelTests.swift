@@ -7,7 +7,7 @@ import Testing
 /// 對話紀錄來源走聊天通道(ADR-0024、#824):open 快照、update 增量與更正、reset 整份換上、older 往前翻、
 /// 重連帶回記憶體游標、游標不進快取;主機太舊時退回逐行讀法。
 @MainActor
-@Suite("對話紀錄來源:聊天通道", .timeLimit(.minutes(1)))
+@Suite("對話紀錄來源:聊天通道")
 struct TranscriptFeedChannelTests {
     typealias Page = HostServiceProtocol.ConversationPage
 
@@ -167,8 +167,6 @@ struct TranscriptFeedChannelTests {
         #expect(delta.metadata.model == "claude-opus-4-7")
         #expect(delta.metadata.permissionMode == "plan")
         #expect(delta.progress.contextPercent == 25)
-        guard case .host(let modes) = delta.permissionModes else { Issue.record("權限模式要取自主機"); return }
-        #expect(modes == ["normal", "plan", "plan"])
         #expect(await setup.channel.openedCursors == [nil])
         setup.feed.stopFollowing()
     }

@@ -45,7 +45,7 @@ public final class TopNavigationModel {
     }
     /// 新增聊天要預先選好的位置(Spaces 的「在此新增聊天」,#537);新增聊天沒開著時為 `nil`。
     public var newChatPreselection: NewChatPreselection?
-    /// 等著匯入的主機分享連結(`purrdr://host?d=…`)或主機配對連結(`purrdr://pair?…`)。設定 tab 出現時帶入新增主機編輯器，之後清掉。
+    /// 等著匯入的主機配對連結(`purrdr://pair?…`)。設定 tab 出現時帶入新增主機編輯器，之後清掉。
     public var pendingHostImport: URL?
     /// 等著開「主機服務」子頁的主機(點了主機服務通知,#293、#1146)。設定 tab 出現時推入[主機詳細頁, 主機服務]，之後清掉。
     public var pendingHostService: UUID?
@@ -58,6 +58,7 @@ public final class TopNavigationModel {
     public var pendingAllUsage = false
     /// 點了新裝置核准通知(#1016):核准提示看到它變動,就讓那台主機按過「稍後」的請求重新出現。`count` 讓連點同一台也算變動。
     public private(set) var deviceApprovalReopen = DeviceApprovalReopen(host: nil, count: 0)
+    public let interruptions = InterruptionCenter()
     /// 等著開新增主機引導(Agent 列表沒有主機時的「新增主機」,#332)。設定 tab 出現時推入，之後清掉。
     public var pendingAddHost = false
     /// 等著開詳細頁的主機(`purrdr://settings/host/<id>`,#851)。設定 tab 出現時推入，之後清掉。
@@ -429,8 +430,8 @@ public final class TopNavigationModel {
             sheet = nil
             tab = .chats
             openChat(ChatRoute(host: host, paneID: paneID))
-        case "host", "pair":
-            // 系統相機掃 QR code(主機分享連結，或主機配對指令的 `purrdr://pair?…`)或點連結都會走到這裡;
+        case "pair":
+            // 系統相機掃 QR code(主機配對指令的 `purrdr://pair?…`)或點連結都會走到這裡;
             // 內容在設定 tab 裡解析與說明。
             pendingHostImport = url
             sheet = nil

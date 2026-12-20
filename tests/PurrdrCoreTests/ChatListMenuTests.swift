@@ -36,6 +36,38 @@ struct ChatListMenuTests {
         #expect(ChatListMenuPlan.items(for: .shell(hasCopyableOutput: false)) == [.copyCommand])
     }
 
+    @Test("Agent 回覆:能送出時第一項是回覆,其後複製、分享,順序固定(#1523、#1525)")
+    func messageItems() {
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: true) == [.reply, .copyMessage, .selectMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: true, canSelectText: false) == [.reply, .copyMessage, .shareMessage])
+    }
+
+    @Test("唯讀或不能送出:沒有回覆,複製、選擇、分享照舊(#1525、#1524)")
+    func noReplyWhenCannotSend() {
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: false) == [.copyMessage, .selectMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "hello", canReply: false, canSelectText: false) == [.copyMessage, .shareMessage])
+        #expect(ChatListMenuPlan.messageItems(plainText: "", canReply: true, canSelectText: false).isEmpty)
+    }
+
+    @Test("只有圖片的訊息:純文字是空的,沒有複製也沒有分享")
+    func imageOnlyMessageHasNoMenu() {
+        #expect(ChatListMenuPlan.messageItems(plainText: "", canReply: true).isEmpty)
+        #expect(ChatListMenuPlan.messageItems(plainText: " \n\t", canReply: true).isEmpty)
+        #expect(ChatListMenuPlan.messageItems(plainText: MessagePlainText.make(markdown: "![shot](https://example.com/a.png)"), canReply: true).isEmpty)
+    }
+
+    @Test("非訊息的卡片(檔案、圖片、shell、佇列)沒有訊息選單項目")
+    func cardsHaveNoMessageItems() {
+        let kinds: [ChatListMenuKind] = [
+            .none, .file(hasCopyableContent: true, hasShareableFile: true, canRevealInFiles: true), .image,
+            .shell(hasCopyableOutput: true), .queuedPrompt(canCancel: true),
+        ]
+        for kind in kinds {
+            let items = ChatListMenuPlan.items(for: kind)
+            #expect(!items.contains(.reply) && !items.contains(.copyMessage) && !items.contains(.shareMessage))
+        }
+    }
+
     @Test("離線佇列的訊息:能取消才有取消送出")
     func queuedPromptItems() {
         #expect(ChatListMenuPlan.items(for: .queuedPrompt(canCancel: true)) == [.cancelSending])

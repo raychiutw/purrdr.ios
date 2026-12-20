@@ -32,6 +32,7 @@ struct ChangesView: View {
         case .loaded:
             if model.files.isEmpty {
                 ContentUnavailableView("No Changes", systemImage: "checkmark.circle", description: Text("The working directory matches the last commit."))
+                    .emptyStateLabels()
                     .accessibilityIdentifier("changes.empty")
             } else {
                 list
@@ -186,6 +187,7 @@ private struct ChangesProblemView: View {
                     .primaryInlineButton()
             }
         }
+        .emptyStateLabels()
         .accessibilityIdentifier("changes.problem")
     }
 
@@ -235,6 +237,7 @@ struct ChangesFileView: View {
             .task(id: path) { await model.loadDiff(of: path) }
             .sheet(item: $editing) { comment in
                 ChangesCommentEditor(model: model, path: path, line: comment.line)
+                    .interruptionTask()
             }
     }
 
@@ -248,10 +251,12 @@ struct ChangesFileView: View {
             ChangesProblemView(problem: problem) { Task { await model.loadDiff(of: path) } }
         case .omitted(let reason):
             ContentUnavailableView(omissionTitle(reason), systemImage: "doc", description: Text(omissionMessage(reason)))
+                .emptyStateLabels()
                 .accessibilityIdentifier("changes.omitted")
         case .lines(let lines):
             if lines.isEmpty {
                 ContentUnavailableView("No Text Changes", systemImage: "doc", description: Text("Only the file mode or an empty file changed."))
+                .emptyStateLabels()
             } else {
                 diff(lines)
             }

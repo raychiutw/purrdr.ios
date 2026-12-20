@@ -222,7 +222,7 @@ public final class NewChatModel {
 
     /// 這台主機的 Agent 整合(#828 動線 B):按開始時整合沒裝就先問,同意並裝好才啟動 Agent。
     public let integration: AgentIntegrationModel?
-    /// 開始被整合擋住了(還在等同意、安裝失敗、使用者按了「之後再說」):畫面說明並提供「安裝」,裝好後自動接著開始。
+    /// 開始被整合擋住了(安裝失敗):畫面說明並提供「安裝」,裝好後自動接著開始。
     public private(set) var integrationBlocked = false
 
     public init(
@@ -468,7 +468,7 @@ public final class NewChatModel {
         }
     }
 
-    /// 啟動前的 Agent 整合(#828):沒裝就先問、裝好才往下;預設先擋住(不先啟動)。
+    /// 啟動前的 Agent 設定(#828、#1487):沒設定好就直接送啟用(沒有同意畫面)、好了才往下;預設先擋住(不先啟動)。
     /// 讀不到整合狀態(主機服務太舊、連不上)或這種 Agent 沒有整合、這支裝置不能寫主機時不擋。
     private func integrationIsReady() async -> Bool {
         guard let integration, AgentIntegrationCatalog.isInstallable(agent), integration.canInstall else {
@@ -477,10 +477,9 @@ public final class NewChatModel {
         }
         await integration.refreshIfNeeded()
         if integration.needsInstall(agent) {
-            // 同意過就直接安裝;還沒同意只先打開同意畫面,什麼都不寫。
-            await integration.requestInstall(agent)
+            await integration.enable(agent)
         }
-        if integration.needsInstall(agent) || integration.pendingConsent != nil || integration.status(for: agent) == .installing {
+        if integration.needsInstall(agent) || integration.status(for: agent) == .installing {
             integrationBlocked = true
             return false
         }
@@ -488,9 +487,9 @@ public final class NewChatModel {
         return true
     }
 
-    /// 開始被整合擋住時的「安裝」:再問一次(同意畫面或直接安裝)。裝好後畫面接著呼叫 `start`。
+    /// 開始被整合擋住時的「再試一次」:再送一次啟用。好了之後畫面接著呼叫 `start`。
     public func installIntegration() async {
-        await integration?.requestInstall(agent)
+        await integration?.enable(agent)
     }
 
     /// 要不要顯示整合說明卡:開始被擋住、而且目前選的 Agent 仍需要處理(換了 Agent 或已裝好就收起來)。

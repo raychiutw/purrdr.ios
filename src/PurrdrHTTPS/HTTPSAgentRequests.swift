@@ -3,19 +3,15 @@ import PurrdrCore
 
 /// Agent 請求與手機核准(host#129):訂閱等待中的請求、回答權限。
 extension HTTPSHostConnection: AgentRequestHosting {
-    public func hostFeatures() async throws -> [String] {
-        try await hostServiceInfo().features ?? []
-    }
-
     /// 第一項是目前待答的清單,之後是推送的開啟與結束;串流中斷(連線結束)時以錯誤結束。呼叫端不再讀時關閉訂閱。
     public func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
         let welcome = try await hostServiceInfo()
-        guard welcome.features?.contains(AgentRequestFeature.requests) == true else {
+        guard HostServiceFeature.agentRequests.isAdvertised(in: welcome.features) else {
             throw HostServiceError.hostServiceUpdateRequired(.agentRequests, installedVersion: welcome.hostServiceVersion)
         }
         let session = try await liveSession()
         let streamID = await session.makeStreamID()
-        let kinds: [HostServiceProtocol.AgentRequestKind]? = welcome.features?.contains(AgentRequestFeature.questions) == true ? [.permission, .question] : nil
+        let kinds: [HostServiceProtocol.AgentRequestKind]? = HostServiceFeature.agentQuestions.isAdvertised(in: welcome.features) ? [.permission, .question] : nil
         let messages = await session.openStream(streamID)
         let pending: [HostServiceProtocol.AgentRequest]
         do {
@@ -70,6 +66,8 @@ extension HTTPSHostConnection: AgentRequestHosting {
             (decision, optionIndex, reason) = (.deny, nil, text)
         case .option(let index):
             (decision, optionIndex, reason) = (.claudeOption, index, nil)
+        case .optionWithText(let index, let text):
+            (decision, optionIndex, reason) = (.claudeOption, index, text)
         }
         let reply = try await withDeadline(HostCommandDeadline.standard) {
             try await self.sendKeepingErrors {
@@ -78,7 +76,7 @@ extension HTTPSHostConnection: AgentRequestHosting {
         }
         switch reply {
         case .permissionAnswerResult(let result):
-            return PermissionAnswerReceipt(reasonDelivered: result.messageDelivered)
+            return PermissionAnswerReceipt(result: result)
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
             if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }

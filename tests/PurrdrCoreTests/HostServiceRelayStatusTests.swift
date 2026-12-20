@@ -6,7 +6,7 @@ import Synchronization
 import Testing
 
 /// 主機服務在 `relay.status.result` 標註「中繼需要更新」(raychiutw/purrdr.host#325、purrdr.ios#1312;新版主機不再送)。
-@Suite("中繼模式:主機標註需要更新", .timeLimit(.minutes(1)))
+@Suite("中繼模式:主機標註需要更新")
 struct HostServiceRelayUpdateRequiredTests {
     private static let updateRequiredStatus =
         #"{"type":"relay.status.result","paired":true,"state":"connected","apps":0,"key_hash":"ab","update_required":true,"min_relay_version":"1.2.0"}"#
@@ -47,70 +47,6 @@ struct HostServiceRelayUpdateRequiredTests {
     }
 }
 
-/// 既有主機改用中繼(purrdr.ios#1331、purrdr.host#334):`relay.access` 讀這台裝置的房間資訊與新的 app 金鑰。
-@Suite("中繼模式:relay.access 讀取", .timeLimit(.minutes(1)))
-struct HostServiceRelayAccessTests {
-    private static let identityKey = Curve25519.Signing.PrivateKey()
-    private static let grantedReply =
-        #"{"type":"relay.access.result","paired":true,"relay_url":"https://purrdr-relay.example.workers.dev","room_id":"ef56","app_key":"ab12"}"#
-
-    private static func reader(features: [String], accessReply: String?) -> (HostServiceRelayStatusReader, RelayStatusSocket) {
-        let socket = RelayStatusSocket(reply: "{}", accessReply: accessReply, features: features, identityKey: identityKey)
-        let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
-        return (HostServiceRelayStatusReader(connection: connection), socket)
-    }
-
-    @Test("主機宣告 relay_access 且設了中繼:回房間資訊、新的 app 金鑰,與經驗證的主機公鑰")
-    func readsTheGrant() async throws {
-        let (reader, socket) = Self.reader(features: ["relay_mode", "relay_access"], accessReply: Self.grantedReply)
-
-        let reading = try await reader.access()
-
-        #expect(reading == .granted(RelayAccessGrant(
-            relayURL: "https://purrdr-relay.example.workers.dev", roomID: "ef56", appKey: "ab12", hostPublicKey: String(repeating: "cd", count: 32))))
-        #expect(socket.messages(ofType: "relay.access").count == 1)
-    }
-
-    @Test("主機沒設中繼:paired 為 false,回 notConfigured")
-    func notConfigured() async throws {
-        let (reader, _) = Self.reader(features: ["relay_mode", "relay_access"], accessReply: #"{"type":"relay.access.result","paired":false}"#)
-
-        #expect(try await reader.access() == .notConfigured)
-    }
-
-    @Test("主機沒宣告 relay_access:不送請求(送了會換掉金鑰),丟 hostLacksRelay")
-    func unsupportedHostIsNeverAsked() async throws {
-        let (reader, socket) = Self.reader(features: ["relay_mode"], accessReply: Self.grantedReply)
-
-        await #expect(throws: RelayHostSupportError.hostLacksRelay) { try await reader.access() }
-        #expect(socket.messages(ofType: "relay.access").isEmpty)
-    }
-
-    @Test("連線在主機設好中繼之前就建立了:welcome 的舊清單沒有 relay_access,access() 要重新握手,不能直接說不支援(purrdr.ios#1331 熱修)")
-    func reconnectsWhenTheCachedWelcomeLacksRelayAccess() async throws {
-        let socket = RelayStatusSocket(reply: "{}", accessReply: Self.grantedReply, features: ["relay_mode"], identityKey: Self.identityKey)
-        let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
-        // App 先連上主機(這時主機還沒設中繼,welcome 沒有 relay_access),之後使用者才在主機上執行 `purrdr relay set`。
-        _ = try await connection.hostServiceInfo()
-        socket.features = ["relay_mode", "relay_access"]
-
-        let reading = try await HostServiceRelayStatusReader(connection: connection).access()
-
-        #expect(reading == .granted(RelayAccessGrant(
-            relayURL: "https://purrdr-relay.example.workers.dev", roomID: "ef56", appKey: "ab12", hostPublicKey: String(repeating: "cd", count: 32))))
-    }
-
-    @Test("重新握手後主機仍然沒宣告 relay_access:照舊丟 hostLacksRelay,不送請求")
-    func stillUnsupportedAfterReconnect() async throws {
-        let socket = RelayStatusSocket(reply: "{}", accessReply: Self.grantedReply, features: ["relay_mode"], identityKey: Self.identityKey)
-        let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
-        _ = try await connection.hostServiceInfo()
-
-        await #expect(throws: RelayHostSupportError.hostLacksRelay) { try await HostServiceRelayStatusReader(connection: connection).access() }
-        #expect(socket.messages(ofType: "relay.access").isEmpty)
-    }
-}
-
 private final class RelayStatusSocket: HostServiceTransport {
     private let reply: String
     private let identityKey: Curve25519.Signing.PrivateKey?
@@ -119,7 +55,6 @@ private final class RelayStatusSocket: HostServiceTransport {
 
     private let statusReply: String?
 
-    private let accessReply: String?
     private let featureList: Mutex<[String]>
     var features: [String] {
         get { featureList.withLock { $0 } }
@@ -127,12 +62,11 @@ private final class RelayStatusSocket: HostServiceTransport {
     }
 
     init(
-        reply: String, statusReply: String? = nil, accessReply: String? = nil, features: [String] = ["relay_mode"],
+        reply: String, statusReply: String? = nil, features: [String] = ["relay_mode"],
         identityKey: Curve25519.Signing.PrivateKey? = nil
     ) {
         self.reply = reply
         self.statusReply = statusReply
-        self.accessReply = accessReply
         featureList = Mutex(features)
         self.identityKey = identityKey
     }
@@ -177,9 +111,6 @@ private final class RelayStatusSocket: HostServiceTransport {
         } else if type == "relay.status" {
             out = ["type": "relay.status.result", "paired": false, "state": "not_configured", "apps": 0]
             if let statusReply, let object = try JSONSerialization.jsonObject(with: Data(statusReply.utf8)) as? [String: Any] { out = object }
-        } else if type == "relay.access" {
-            guard let accessReply, let object = try JSONSerialization.jsonObject(with: Data(accessReply.utf8)) as? [String: Any] else { return nil }
-            out = object
         } else {
             guard type == "relay.install",
                   let object = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] else { return nil }

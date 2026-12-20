@@ -211,6 +211,36 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("composer.attachment.0").waitUntilGone(timeout: 5), "移除後附件卡還在")
             app.dismissKeyboard()
         }
+        step("長按 Agent 回覆 → 回覆(#1525)→ 複製(#1523;放在貼上大照片之後,複製會覆蓋剪貼簿)") {
+            let reply = app.descendants(matching: .any).matching(identifier: "conversation.agent")
+                .matching(NSPredicate(format: "label CONTAINS 'This is the demo host'")).firstMatch
+            reply.press(forDuration: 1.0)
+            let replyItem = app.buttons["Reply"].firstMatch
+            XCTAssertTrue(replyItem.waitUntilExists(timeout: 5), "訊息選單沒有「Reply」")
+            replyItem.tap()
+            let composer = app.element("composer.text")
+            XCTAssertTrue(app.waitForKeyboard(), "回覆後輸入列沒有取得焦點")
+            composer.expectValue(containing: "> This is the demo host", timeout: 5)
+            composer.clearDraft()
+            app.dismissKeyboard()
+            reply.press(forDuration: 1.0)
+            let copy = app.buttons["Copy"].firstMatch
+            XCTAssertTrue(copy.waitUntilExists(timeout: 5), "長按 Agent 回覆沒有出現訊息選單的「Copy」")
+            XCTAssertTrue(app.buttons["Share"].firstMatch.exists, "訊息選單沒有「Share」")
+            copy.tap()
+            XCTAssertTrue(copy.waitForNonExistence(timeout: 3), "選單沒有收起")
+        }
+        step("長按使用者訊息 → 選擇(#1526)") {
+            let mine = app.descendants(matching: .any).matching(identifier: "conversation.user")
+                .matching(NSPredicate(format: "label CONTAINS 'Add a header row too?'")).firstMatch
+            XCTAssertTrue(app.revealInConversation(mine), "沒有剛送出的使用者訊息")
+            mine.press(forDuration: 1.0)
+            let select = app.buttons["Select"].firstMatch
+            XCTAssertTrue(select.waitUntilExists(timeout: 5), "長按使用者訊息沒有訊息選單的「Select」")
+            select.tap()
+            XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "選擇後沒有出現文字選單")
+            app.tap()
+        }
         step("用量環與「⋯」→ 權限模式") {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "沒有聊天頂列")
             app.buttons["conversation.usage"].firstMatch.tap()
@@ -242,7 +272,6 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(effortRow.waitUntilExists(timeout: 10), "sheet 裡沒有投入程度列")
             effortRow.tap()
             XCTAssertTrue(app.element("effort.picker").waitUntilExists(timeout: 15), "子頁沒有層級勾選列")
-            XCTAssertTrue(app.element("effort.ultracode").waitUntilExists(timeout: 5), "子頁沒有 Ultracode 開關")
             let high = app.buttons.matching(NSPredicate(format: "label CONTAINS 'High' AND NOT label CONTAINS 'Extra'")).firstMatch
             XCTAssertTrue(high.waitUntilExists(timeout: 5), "子頁沒有 High 層級")
             high.tap()
@@ -250,6 +279,13 @@ final class DailySmokeUITests: XCTestCase {
             // 返回確認投入程度並回到模型列。
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "返回後沒有回到模型列")
+            // Ultracode(#1448):Demo 的 Claude 聊天由主機回報、切換走主機;開關從關變開。
+            let ultracode = app.switches["model.ultracode"]
+            XCTAssertTrue(app.scrollIntoView(ultracode, timeout: 10), "sheet 裡沒有 Ultracode 開關")
+            XCTAssertEqual(ultracode.value as? String, "0", "Ultracode 一開始應該是關的")
+            // 列的中央是文字,開關在最右邊:點右側才會翻開關。
+            ultracode.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            XCTAssertTrue(ultracode.wait(for: NSPredicate(format: "value == '1'"), timeout: 15), "點開關後 Ultracode 沒有變成開(value=\(String(describing: ultracode.value)) enabled=\(ultracode.isEnabled) failure=\(app.element("model.failure").exists) lock=\(app.element("model.ultracode.lock").exists))")
             app.element("model.close").tap()
             XCTAssertTrue(app.element("model.picker").waitUntilGone(timeout: 5), "xmark 沒有關閉 sheet")
             app.dismissKeyboard()
@@ -314,10 +350,9 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("conversation.subagent.result").waitUntilExists(timeout: 5), "點卡片沒有展開結果")
         }
         step("在手機核准 Bash 權限(#762)") {
-            // Claude Code 的權限請求經 hook 綁請求識別碼送到手機(#762、#807):核准卡取代讀畫面的提示卡。
+            // Claude Code 的權限請求經 hook 綁請求識別碼送到手機(#762、#807)。
             let card = app.element("approval.card")
             XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有核准卡")
-            XCTAssertFalse(app.element("prompt.card").exists, "有核准卡時不該再出現讀畫面的提示卡")
             // 核准卡在對話列表裡,展開結果後要捲到動作看得到才點。
             let allow = app.element("approval.allowOnce")
             XCTAssertTrue(app.revealInConversation(allow), "捲不到核准卡的「允許一次」")
@@ -661,13 +696,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(buildBoxRow.waitUntilExists(timeout: 10))
             XCTAssertFalse(buildBoxRow.label.contains("through"), "主機清單列不該再有連線方式:\(buildBoxRow.label)")
             app.openHostDetail("Build Box")
-            let buildBoxConnection = app.element("hosts.connection.current")
-            XCTAssertTrue(buildBoxConnection.waitForLabel(containing: "Couldn’t connect through Tailscale (SSH)", timeout: 30), "Build Box 詳細頁沒有寫明連不上的連線方式:\(buildBoxConnection.label)")
-            XCTAssertFalse(buildBoxConnection.label.contains("Connected through"), "連不上的 Build Box 不該顯示已連線:\(buildBoxConnection.label)")
+            // 連線方式列(#1417):右側文字是方式名稱,VoiceOver 的完整句子在 value。
+            let buildBoxConnection = app.element("hosts.connection")
+            XCTAssertTrue(buildBoxConnection.wait(timeout: 30) { (($0.value as? String) ?? "").contains("Couldn’t connect through Tailscale (SSH)") }, "Build Box 詳細頁沒有寫明連不上的連線方式:\(String(describing: buildBoxConnection.value))")
+            XCTAssertFalse(((buildBoxConnection.value as? String) ?? "").contains("Connected through"), "連不上的 Build Box 不該顯示已連線")
             app.goBackOnePage()
             app.openHostDetail("Studio Mac")
-            let studioConnection = app.element("hosts.connection.current")
-            XCTAssertTrue(studioConnection.waitForLabel(containing: "Connected through Tailscale (SSH)", timeout: 10), "Studio Mac 詳細頁沒有連線方式:\(studioConnection.label)")
+            let studioConnection = app.element("hosts.connection")
+            XCTAssertTrue(studioConnection.wait(timeout: 10) { (($0.value as? String) ?? "").contains("Connected through Tailscale (SSH)") }, "Studio Mac 詳細頁沒有連線方式:\(String(describing: studioConnection.value))")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             // 用量(#743、#1267):主機首頁沒有用量區與圓環卡,用量只有設定根頁的「用量」頁。
             XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
@@ -678,29 +714,18 @@ final class DailySmokeUITests: XCTestCase {
             app.openHostNotifications()
             XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.notifications.signIn"], search: .down, limit: 10, timeout: 5), "沒登入時通知區沒有「需要登入帳號」")
             app.goBackOnePage()
-            XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "首頁沒有登入 Shell")
+            app.flingToBottom()
+            XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.tool.loginShell"].firstMatch, search: .up, limit: 12, timeout: 5), "首頁沒有登入 Shell")
         }
         step("主機的 Agent 設定在首頁:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477、#742)") {
-            // 啟用開關在主機頁 Agent 區的列上(#1148、#1354),整合與 Hook 在展開內的 Advanced。
+            // 啟用開關在主機頁 Agent 區的列上(#1148、#1354)。
             app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
             XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 10), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
-            // 就地展開 Codex(#1265:沒有第 4 層詳細頁),標題設定在它的進階裡。
-            app.expandHostAgent("codex")
-            // Codex 標題設定(#1014):開啟前先確認、同意後開啟並提示重開,還原不再問。
-            let titleState = app.element("hostStatus.codexTitle.state")
-            XCTAssertTrue(app.scrollIntoView(titleState, search: .down, limit: 8, timeout: 10), "Codex 詳細頁沒有「Codex 標題設定」(#1014)")
-            app.buttons["hostStatus.codexTitle.turnOn"].tap()
-            let titleConfirm = app.buttons["hostStatus.codexTitle.consent.agree"].firstMatch
-            XCTAssertTrue(titleConfirm.waitUntilExists(timeout: 10), "開啟 Codex 標題設定前沒有確認")
-            titleConfirm.tap()
-            XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "開啟後沒有還原(#1014)")
-            XCTAssertTrue(app.scrollIntoView(app.element("hostStatus.codexTitle.notice"), search: .both, limit: 8, timeout: 5), "開啟後沒有提示要重開 Codex")
-            XCTAssertTrue(app.scrollIntoView(app.buttons["hostStatus.codexTitle.restore"], search: .both, limit: 8, timeout: 5), "找不到還原")
-            app.buttons["hostStatus.codexTitle.restore"].tap()
-            XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
+            // 啟用 Agent 就是同意(#1486):開關下沒有子開關、同意畫面,只有一句狀態。
+            XCTAssertFalse(app.element("hostStatus.codexTitle.state").exists, "Codex 下不該再有標題設定(#1486)")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
             XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 12, timeout: 10), "回不到 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
@@ -715,12 +740,14 @@ final class DailySmokeUITests: XCTestCase {
         }
         step("主機頁(#855、#1272):名稱與外觀是子頁、連線方式是第 3 層、移除主機只有最底一個入口") {
             let nameAndAppearance = app.element("hosts.nameAndAppearance")
-            XCTAssertTrue(app.scrollIntoView(nameAndAppearance, search: .down, limit: 12, timeout: 5), "主機頁沒有名稱與外觀")
+            app.flingToBottom()
+            XCTAssertTrue(app.scrollIntoView(nameAndAppearance, search: .both, limit: 12, timeout: 5), "主機頁沒有名稱與外觀")
             nameAndAppearance.tap()
             XCTAssertTrue(app.scrollIntoView(app.buttons["hostEditor.icon.board"], search: .down, limit: 8, timeout: 5), "名稱與外觀頁沒有圖示")
             back(app)
             let connection = app.buttons["hosts.connection"]
-            XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 8, timeout: 5), "首頁沒有連線設定")
+            XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 24, timeout: 10), "首頁沒有連線設定")
+            app.bringIntoVisibleBand(connection)
             connection.tap()
             // 連線方式頁(設定第 3 層,#1269):清單、新增入口;只有一組時沒有自動備援開關。
             XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "沒有開出連線方式頁")
@@ -729,8 +756,11 @@ final class DailySmokeUITests: XCTestCase {
             let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
             XCTAssertEqual(rows.count, 1, "種子主機應該只有一組連線方式")
             rows.firstMatch.tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定 sheet")
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有推入連線設定頁")
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄")
+            // 編輯單組連線(#1375、設定第 4 層):沒有連線方式三選一、沒有「⋯」選單,左上只有系統返回鈕。
+            XCTAssertFalse(app.descendants(matching: .any)["hostEditor.method.https"].firstMatch.exists, "編輯單組連線不該列連線方式")
+            XCTAssertFalse(app.buttons["connections.detail.menu"].exists, "編輯單組連線左上不該有「⋯」選單")
             // 存檔前要先測試連線(沒改任何東西時儲存是停用的)。
             let test = app.buttons["hostEditor.test"]
             XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 8, timeout: 5), "連線設定沒有測試連線")
@@ -740,7 +770,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(UITestWait.until(timeout: 20) { save.isEnabled }, "測試連線後儲存仍是停用")
             save.tap()
             // 儲存後 sheet 收起、回到連線方式頁,再返回那台主機的詳細頁。
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "儲存後沒有關掉連線設定")
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "儲存後沒有退出連線設定頁")
             XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "儲存後沒有回到連線方式頁")
             // 新增第 2 組(Tailscale SSH):在 sheet 內測試連線、存檔;出現一次性的自動備援提問,開啟後有開關。
             app.buttons["connections.add"].tap()
@@ -773,18 +803,13 @@ final class DailySmokeUITests: XCTestCase {
             // 兩組以上:每列右側常駐系統的排序圖示(不必先按「編輯」),拖拉就能調優先順序。
             let handles = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Reorder'"))
             XCTAssertTrue(UITestWait.until(timeout: 5) { handles.count >= 2 }, "兩組以上的連線方式沒有排序圖示")
-            // 點一列看明細:右上選單有「啟用」(不是目前使用的那組才有),選了就改用它。
-            rows.element(boundBy: 1).tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "點第 2 列沒有開出明細")
-            let more = app.buttons["connections.detail.menu"]
-            XCTAssertTrue(more.waitUntilExists(timeout: 5), "明細右上沒有選單")
-            more.tap()
+            // 長按一列:選單有「編輯」與「改用這組」(不是目前使用的那組才有),選了就改用它。
+            rows.element(boundBy: 1).press(forDuration: 1.0)
+            XCTAssertTrue(app.buttons["Edit"].firstMatch.waitUntilExists(timeout: 5), "長按選單沒有「編輯」")
             app.buttons["Use This One"].firstMatch.tapWhenReady()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "啟用後沒有關掉明細")
             XCTAssertTrue(rows.element(boundBy: 1).label.contains("In Use"), "啟用後第 2 組沒有標示使用中")
-            // 刪除現在不是使用中的那一組:明細選單 → 移除 → 確認;只剩一組時開關消失。
-            rows.element(boundBy: 0).tap()
-            app.buttons["connections.detail.menu"].tapWhenReady()
+            // 刪除現在不是使用中的那一組:長按選單 → 移除 → 確認;只剩一組時開關消失。
+            rows.element(boundBy: 0).press(forDuration: 1.0)
             app.buttons["Remove"].firstMatch.tapWhenReady()
             app.buttons["Remove"].firstMatch.tapWhenReady()
             XCTAssertTrue(UITestWait.until(timeout: 5) { rows.count == 1 }, "刪除後沒有剩一組連線方式")

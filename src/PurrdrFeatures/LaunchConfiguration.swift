@@ -19,13 +19,11 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// 聊天用量讀取延遲幾秒才回應(#644):用量環先轉圈、之後換成結果。
         case usageReadDelayed
         /// Agent 整合沒裝(#828):weather-app 的 Claude Code 整合沒裝,聊天沒有 session,顯示「需要安裝整合」卡片。
-        case agentIntegration
         /// 新裝置核准(#904):有一支新裝置「示範 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
         case deviceApproval
         /// 新裝置核准(#1117):「示範 iPad」與「示範 iPhone」兩支同時在等(多筆待核准請求)。
         case deviceApprovalMany
-        /// Codex 標題設定(#1014):主機服務沒宣告這項功能(Agent 設定頁的 Codex 一列只有更新提示)。
-        case codexTitleHostTooOld
+        case deviceApprovalLater
         /// Codex 手機核准與提問(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;
         /// 拒絕並附理由時主機回報理由沒送到 Codex。
         case codexRequests
@@ -33,8 +31,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
-            .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
-            .deviceApproval, .deviceApprovalMany, .codexTitleHostTooOld, .codexRequests,
+            .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed,
+            .deviceApproval, .deviceApprovalMany, .deviceApprovalLater, .codexRequests,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -53,10 +51,9 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .needsYouLater: .demoNeedsYouLater
             case .goesOffline: .demoGoesOffline
             case .usageReadDelayed: .demoUsageReadDelayed
-            case .agentIntegration: .demoAgentIntegration
             case .deviceApproval: .demoDeviceApproval
             case .deviceApprovalMany: .demoDeviceApprovalMany
-            case .codexTitleHostTooOld: .demoCodexTitleHostTooOld
+            case .deviceApprovalLater: .demoDeviceApprovalLater
             case .codexRequests: .demoCodexRequests
             }
         }

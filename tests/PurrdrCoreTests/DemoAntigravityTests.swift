@@ -45,14 +45,6 @@ struct DemoAntigravityTests {
         #expect(page.progress?.context?.tokens == 3600 + 5100)
     }
 
-    @Test("pane 畫面有 Antigravity 的狀態列:accept-edits、Gemini 4 Neon、medium")
-    func screenHasStatusLine() async throws {
-        let screen = try await HerdrClient(channel: DemoHost(scenario: .antigravity)).readPane(paneID: "w4:p1")
-
-        let line = AgentCatalog.profile(for: .agy).screen.readStatusLine(in: screen)
-        #expect(line == AgentStatusLine(mode: .acceptEdits, model: "Gemini 4 Neon", effort: "medium"))
-    }
-
     @Test("送出 prompt:對話紀錄接上使用者那一行與示範回覆;! 指令也一樣只回示範說明")
     func promptIsAppended() async throws {
         let host = DemoHost(scenario: .antigravity)
@@ -71,5 +63,67 @@ struct DemoAntigravityTests {
             return
         }
         #expect(reply.markdown.contains("demo host"))
+    }
+}
+
+/// Demo 主機直接產生結構化的 Agent 控制狀態(`agent.controls`,#1406、ADR-0037),不經任何畫面文字。
+@Suite("Demo 主機的 Agent 控制狀態")
+struct DemoAgentControlsTests {
+    private static func connection(_ host: DemoHost) -> HTTPSHostConnection {
+        HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
+    }
+
+    @Test("Claude:模型、effort、權限模式與三種可切換的模式;主機切換(agent.controls.switch)後三項都跟著變,不經按鍵")
+    func claudeControlsFollowSwitch() async throws {
+        let host = DemoHost()
+        let connection = Self.connection(host)
+
+        let first = try await connection.agentControls(paneID: "w1:p1")
+        #expect(first.model.knownValue == "claude-opus-5-5")
+        #expect(first.effort.knownValue == "medium")
+        #expect(first.permissionMode.knownValue == "normal")
+        #expect(first.permissionModeOptions == ["normal", "acceptEdits", "plan"])
+
+        let expecting = SendExpectation()
+        let mode = try await connection.switchAgentControl(paneID: "w1:p1", control: .permissionMode, value: "plan", expecting: expecting)
+        #expect(mode.outcome == .switched && mode.controls.permissionMode.knownValue == "plan")
+        let effort = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "high", expecting: expecting)
+        #expect(effort.outcome == .switched && effort.controls.effort.knownValue == "high")
+        let model = try await connection.switchAgentControl(paneID: "w1:p1", control: .model, value: "claude-sonnet-5-5", expecting: expecting)
+        #expect(model.outcome == .switched)
+
+        let after = try await connection.agentControls(paneID: "w1:p1")
+        #expect(after.permissionMode.knownValue == "plan" && after.effort.knownValue == "high" && after.model.knownValue == "claude-sonnet-5-5")
+        // 沒有按鍵、沒有畫面:Demo 不收任何 pane.send_keys。
+    }
+
+    @Test("Demo 的切換回報主機的結果:不在可選項是 unsupported、Codex 沒有這項控制、等你回覆是 busy")
+    func demoSwitchOutcomes() async throws {
+        let connection = Self.connection(DemoHost())
+        let expecting = SendExpectation()
+        let notOffered = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "ultra", expecting: expecting)
+        #expect(notOffered.outcome == .unsupported && notOffered.reason == .valueNotOffered)
+        let codex = try await connection.switchAgentControl(paneID: "w3:p1", control: .permissionMode, value: "plan", expecting: expecting)
+        #expect(codex.outcome == .unsupported && codex.reason == .agentUnsupported)
+        let blocked = try await connection.switchAgentControl(paneID: "w2:p1", control: .permissionMode, value: "plan", expecting: expecting)
+        #expect(blocked.outcome == .busy && blocked.reason == .waitingForAnswer)
+    }
+
+    @Test("Codex:沒有權限模式(unsupported),沒有對話紀錄時模型與 effort 是 unknown")
+    func codexHasNoPermissionMode() async throws {
+        let controls = try await Self.connection(DemoHost()).agentControls(paneID: "w3:p1")
+
+        #expect(controls.permissionMode.state == .unsupported)
+        #expect(controls.model.state == .unknown)
+        #expect(controls.unknownControls == ["model", "effort"])
+    }
+
+    @Test("Antigravity 情境:狀態列給的模式、模型與 effort,輪替四種")
+    func antigravityScenario() async throws {
+        let controls = try await Self.connection(DemoHost(scenario: .antigravity)).agentControls(paneID: "w4:p1")
+
+        #expect(controls.model.display == "Gemini 4 Neon")
+        #expect(controls.permissionMode.knownValue == "acceptEdits")
+        #expect(controls.permissionModeOptions == ["normal", "acceptEdits", "plan", "auto"])
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Synchronization
 import Testing
@@ -427,16 +427,19 @@ struct LoginShellServiceModelTests {
         #expect(model.bannerText?.contains("3") == true)
     }
 
-    @Test("唯讀裝置被主機拒絕:連線中斷並附原因")
+    @Test("唯讀裝置被主機拒絕:不是連線錯誤,專屬說明、不提供重新連線(#1110)")
     func readOnlyDeviceRejected() async throws {
         let shells = FakeLoginShells()
         shells.update { $0.openError = HostServiceError.readOnlyDevice }
         let (model, _) = Self.model(shells)
 
         model.viewDidResize(columns: 80, rows: 24)
-        await LoginShellModelTests.eventually { model.status == .disconnected }
+        // 等的是正式的結果狀態:舊版等 `.disconnected`(#1110 之前的行為),永遠等不到、白等 120 秒期限後斷言才碰巧過。
+        await LoginShellModelTests.eventually { model.status == .unavailable(LoginShellReadOnlyText.message) }
 
-        #expect(model.bannerText != nil)
+        #expect(model.status == .unavailable(LoginShellReadOnlyText.message))
+        #expect(model.bannerText == LoginShellReadOnlyText.message)
+        #expect(!model.canReconnect)
     }
 
     // MARK: - #1071

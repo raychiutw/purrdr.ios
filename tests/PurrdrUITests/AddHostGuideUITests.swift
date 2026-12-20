@@ -18,7 +18,9 @@ final class AddHostGuideUITests: XCTestCase {
             app.openHostDetail("Studio HTTPS")
             let status = app.staticTexts["Not Paired on This Device"].firstMatch
             XCTAssertTrue(status.waitUntilExists(timeout: 5), "沒有標示要配對")
-            app.buttons["hosts.status.pair"].tap()
+            // 補救動作在連線方式頁(#1492):主機頁的狀態只有名稱。
+            app.overviewRow("hosts.connection").tap()
+            app.buttons["connections.attention.pair"].tapWhenReady()
             let address = app.textFields["guide.field.pairAddress"]
             XCTAssertTrue(address.waitUntilExists(timeout: 5), "沒有直接到配對")
             XCTAssertTrue(app.buttons["guide.close"].exists, "配對引導是 sheet,第一頁左上應有關閉鈕(#1266)")
@@ -251,30 +253,21 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.settingsHostRow("relay-mac.tail1234.ts.net").waitUntilExists(timeout: 10), "中繼配對的主機沒有出現在主機清單")
         }
 
-        step("中繼主機詳細頁:用量列顯示今天與近 7 天,展開看每日列,服務頁也列出每日用量") {
+        step("中繼主機詳細頁沒有用量列;服務頁列出每日用量") {
             app.openHostDetail("relay-mac.tail1234.ts.net")
-            let usage = app.element("hosts.relayUsage")
-            XCTAssertTrue(app.scrollIntoView(usage, timeout: 10) || usage.exists, "中繼主機詳細頁沒有用量列\n\(app.debugDescription)")
-            XCTAssertTrue(
-                app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Today: about 2,000 messages")).firstMatch.waitUntilExists(timeout: 10),
-                "用量列沒有顯示今天的估算\n\(app.debugDescription)")
-            XCTAssertTrue(
-                app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Last 7 days: about 2,000 messages")).firstMatch.exists,
-                "用量列沒有顯示近 7 天的估算")
-            XCTAssertFalse(app.element("hosts.relayUsage.unreadable").exists)
+            XCTAssertFalse(app.element("hosts.relayUsage").exists, "中繼用量是整支手機的,不該在主機頁")
+            XCTAssertTrue(app.element("hosts.ade").exists || app.scrollIntoView(app.element("hosts.ade"), timeout: 5), "主機頁沒有 ADE 列")
             let today = Self.utcToday()
             let todayLabel = NSPredicate(format: "label BEGINSWITH %@", "\(today), 1,200 received, 800 sent")
-            XCTAssertFalse(app.staticTexts.containing(todayLabel).firstMatch.exists, "展開前不該列出每日列")
-            usage.buttons.firstMatch.tap()
-            let todayRow = app.staticTexts.containing(todayLabel).firstMatch
-            XCTAssertTrue(todayRow.waitUntilExists(timeout: 5), "展開後沒有今天的每日列\n\(app.debugDescription)")
-            XCTAssertTrue(app.staticTexts["Numbers are estimates from what this device read from the host."].exists, "展開後沒有估算說明")
-
             app.openSettingsTab()
             let relayServices = app.buttons["settings.nav.relayServices"].firstMatch
             XCTAssertTrue(app.scrollIntoView(relayServices, timeout: 10) || relayServices.exists, "設定根頁沒有中繼服務")
             relayServices.tap()
             XCTAssertTrue(app.element("account.relayUsage").waitUntilExists(timeout: 10), "中繼服務頁沒有今日用量區\n\(app.debugDescription)")
+            // 每台主機的今天、近 7 天與長條(原樣從主機頁搬來,#1417)。
+            let trend = app.element("account.relayUsage.trend")
+            XCTAssertTrue(app.scrollIntoView(trend, timeout: 10) || trend.exists, "中繼服務頁沒有今天與近 7 天的用量")
+            XCTAssertTrue(trend.label.contains("Today: about"), "用量概況沒有今天的估算:\(trend.label)")
             let history = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "account.relayUsage.history.")).firstMatch
             XCTAssertTrue(app.scrollIntoView(history, timeout: 10) || history.exists, "中繼服務頁沒有每日用量")
             history.buttons.firstMatch.tap()
@@ -416,16 +409,21 @@ final class AddHostGuideUITests: XCTestCase {
     @MainActor
     private func keepSeparateAndContinue(_ app: XCUIApplication) {
         let keepSeparate = app.buttons["hosts.merge.decline"].firstMatch
+        let card = app.buttons["interruptions.waitingCard"]
         let ready = app.element("hostServiceInstall.done")
         var declined = false
-        XCTAssertTrue(UITestWait.until(timeout: 15) { keepSeparate.exists || ready.exists }, "存檔後沒有合併提問也沒有主機服務頁")
-        if keepSeparate.exists {
+        XCTAssertTrue(UITestWait.until(timeout: 15) { keepSeparate.exists || card.exists || ready.exists }, "存檔後沒有合併提問也沒有主機服務頁")
+        if !ready.exists {
+            if card.exists { card.tap() }
+            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 10), "點「有事等你」卡片沒有出現合併提問")
             keepSeparate.tap()
             declined = true
         }
         app.continuePastHostServiceCheck()
         if !declined {
-            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 15), "同一台電腦以不同方式再加一次,沒有問要不要合併(#780)")
+            XCTAssertTrue(UITestWait.until(timeout: 15) { keepSeparate.exists || card.exists }, "同一台電腦以不同方式再加一次,沒有問要不要合併(#780)")
+            if card.exists { card.tap() }
+            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 10), "點「有事等你」卡片沒有出現合併提問")
             keepSeparate.tap()
         }
     }

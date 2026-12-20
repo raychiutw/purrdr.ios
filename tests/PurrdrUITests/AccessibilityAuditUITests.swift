@@ -127,11 +127,11 @@ final class AccessibilityAuditUITests: XCTestCase {
             text.typeEnglish("model")
             app.element("slash.row.model").tap()
             app.element("composer.send").tap()
-            let panel = app.element("panel.bar")
-            XCTAssertTrue(panel.waitUntilExists(timeout: 10))
-            // 收起鍵盤後對話還在捲回最新一列：等版面停下再稽核(#251:AX5 量到捲動中的舊位置，截圖是另一塊)。
-            XCTAssertTrue(app.waitForSettledLayout([panel, app.buttons["panel.cancel"]], timeout: 5), "版面沒有停下")
-            try audit(app, "/model 面板", contentSize: size)
+            // `/model` 開出控制項 sheet(#1413),不再有面板。
+            let current = app.element("model.picker")
+            XCTAssertTrue(current.waitUntilExists(timeout: 10))
+            XCTAssertTrue(app.waitForSettledLayout([current], timeout: 5), "版面沒有停下")
+            try audit(app, "/model 控制項", contentSize: size)
             app.terminate()
         }
     }
@@ -176,21 +176,13 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     @MainActor
-    func testHostsEditorAndShare() throws {
+    func testHostsEditor() throws {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(flags: [.seedHost], contentSize: size)
             openMenu("menu.hosts", in: app)
-            let share = app.overviewRow("hosts.share")
-            XCTAssertTrue(share.exists)
+            XCTAssertTrue(app.overviewRow("hosts.connection").exists)
             _ = app.overviewRow("hosts.delete")
             try audit(app, "主機總頁", contentSize: size)
-
-            // 稽核可能捲動過頁面:重新找一次(lazy)再點。
-            app.overviewRow("hosts.share").tap()
-            XCTAssertTrue(app.element("hostShare.qr").waitUntilExists(timeout: 5))
-            try audit(app, "分享主機", contentSize: size)
-            // 分享是 sheet(#1266):以關閉鈕收起。
-            app.buttons["hostShare.close"].tap()
 
             // 返回主機詳細頁後再返回設定根頁,「＋」只在根頁。
             app.navigationBars.buttons.element(boundBy: 0).tap()

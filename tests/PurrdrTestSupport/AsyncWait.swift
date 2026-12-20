@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Testing
 
 /// 測試等非同步副作用(背景 task、串流、actor 之間的往返)時的安全上限。
 ///
@@ -70,17 +71,62 @@ public func suspendUntilCancelled() async throws {
     try await DebounceGate().sleep(.zero)
 }
 
-/// `condition` 為真的期間輪詢等待(一變成假就返回;超過 `limit` 也返回,由呼叫端接著的斷言報錯)。
+/// `condition` 為真的期間輪詢等待(一變成假就返回;超過 `limit` 也返回並記一筆失敗,呼叫端接著的斷言可能也會報錯)。
 ///
 /// 取代各測試自己寫的 `for … where … { try await Task.sleep }` 迴圈:輪詢只在這一處(#703)。
 /// 條件在呼叫端的隔離區(例如 `@MainActor` 測試)執行;所在的 task 被取消時立刻返回。
+///
+/// `limit` 只算「行程有在跑」的時間:CI 的 runner 整個被卡住時(曾一次停了近兩分鐘,所有輪詢同時錯過期限),
+/// 一次睡眠實際多出的時間超過容忍值就視為卡住,補回期限(與 UI 測試的 `UITestWait.until` 同一個做法);
+/// 補回的總量有上限(`PollDeadline.maximumCredit`),真的永遠等不到時仍會報錯。
 public func pollWhile(
     limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
     isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool
 ) async {
-    let deadline = ContinuousClock.now + limit
-    while await condition() {
-        guard ContinuousClock.now < deadline, !Task.isCancelled else { return }
+    let finished = await pollUntil(limit: limit, interval: interval, isolation: isolation) { !(await condition()) }
+    // 等到期限才返回就是等待條件過時或永遠不成立:白等整個期限(曾有測試等不會再出現的狀態,
+    // 每次白等 120 秒、之後斷言碰巧過,整套多出近兩分鐘的閒置)。所在的 task 被取消不算。
+    if !finished, !Task.isCancelled {
+        Issue.record("pollWhile 等到 \(limit) 期限仍未達成,等待條件過時或永遠不成立")
+    }
+}
+
+/// `condition` 變成真就回 `true`;超過 `limit`(同 `pollWhile`,補回行程卡住的時間)或所在的 task 被取消回 `false`。
+///
+/// 測試裡「等某件事發生」的等待**只有這一個牆鐘期限的實作**:不要自己寫 `ContinuousClock.now + timeout`
+/// 的迴圈(runner 卡住時會誤觸發),也不要用 swift-testing 的 `.timeLimit`(它不能補回卡住時間;`NoWallClockTimeLimitGuardTests` 守門)。
+public func pollUntil(
+    limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
+    isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool
+) async -> Bool {
+    var deadline = PollDeadline(start: .now, limit: limit)
+    while !(await condition()) {
+        let before = ContinuousClock.now
+        guard !deadline.hasExpired(at: before), !Task.isCancelled else { return false }
         try? await Task.sleep(for: interval)
+        deadline.noteSleep(from: before, to: .now, expecting: interval)
+    }
+    return true
+}
+
+/// `pollWhile` 的期限:純值,時間由呼叫端帶入(測試用任意的 `ContinuousClock.Instant` 驗證,不靠真實等待)。
+package struct PollDeadline {
+    /// 補回卡住時間的總上限。
+    package static let maximumCredit: Duration = .seconds(90)
+    /// 一次睡眠多出多少才算卡住(一般排程延遲不算)。
+    package static let stallTolerance: Duration = .seconds(1)
+
+    private let end: ContinuousClock.Instant
+    private(set) package var credited: Duration = .zero
+
+    package init(start: ContinuousClock.Instant, limit: Duration) { end = start + limit }
+
+    package func hasExpired(at now: ContinuousClock.Instant) -> Bool { now >= end + credited }
+
+    /// 一次睡眠(預期 `interval`)實際從 `start` 到 `finish`:多出的時間超過容忍值就補回期限,總補回不超過上限。
+    package mutating func noteSleep(from start: ContinuousClock.Instant, to finish: ContinuousClock.Instant, expecting interval: Duration) {
+        let overshoot = (finish - start) - interval
+        guard overshoot > Self.stallTolerance else { return }
+        credited = min(credited + overshoot, Self.maximumCredit)
     }
 }

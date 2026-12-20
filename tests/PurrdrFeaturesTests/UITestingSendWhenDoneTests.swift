@@ -14,7 +14,7 @@ struct UITestingSendWhenDoneTests {
         let id = UUID()
         let access = HostServiceAccess.uiTesting(pairedHosts: [id])
         let configuration = HostConfiguration(id: id, name: "Studio", hostService: try #require(HostServiceAddress("studio.tail1234.ts.net")))
-        let connection = access.connection(for: configuration, address: try #require(HostServiceAddress("studio.tail1234.ts.net")))
+        let connection = access.connection(for: ConnectionSlot(host: configuration.id, connection: configuration.currentConnectionID), address: try #require(HostServiceAddress("studio.tail1234.ts.net")))
         return try #require(connection as? any SendWhenDoneHosting, "UI 測試的主機服務連線不是 SendWhenDoneHosting")
     }
 

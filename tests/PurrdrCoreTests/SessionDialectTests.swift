@@ -47,49 +47,4 @@ struct SessionDialectTests {
             #expect(Self.session(name).resumeConversationFlag == nil && Self.session(name).continueFlag == nil, Comment(rawValue: name))
         }
     }
-
-    @Test("session 標題:Claude 與其他種類取 herdr 的 title,沒有才取終端機標題")
-    func defaultTitle() {
-        let claude = Self.session("claude")
-        #expect(claude.title(sessionTitle: "整理標籤", terminalTitle: "terminal") == "整理標籤")
-        #expect(claude.title(sessionTitle: nil, terminalTitle: "  修 bug  ") == "修 bug")
-        #expect(Self.session("unknown-agent").title(sessionTitle: nil, terminalTitle: "x") == "x")
-    }
-
-    @Test("session 標題:預設終端機標題、resume 指令與像 session id 的字串都不算")
-    func rejectedTitles() {
-        let claude = Self.session("claude")
-        for rejected in ["Claude Code", "claude", "claude --resume abc", "x --continue", "codex resume 019a", "agy",
-                         "deadbeef-1234 something", "   "] {
-            #expect(claude.title(sessionTitle: nil, terminalTitle: rejected) == nil, "\(rejected)")
-        }
-    }
-
-    @Test("session 標題:Codex 取終端機標題去掉結尾「 | 資料夾」,不用被截斷的 title")
-    func codexTitle() {
-        let codex = Self.session("codex")
-        #expect(codex.title(sessionTitle: "被截斷的第一個 prompt…", terminalTitle: "修正匯出 | ledger") == "修正匯出")
-        #expect(codex.title(sessionTitle: "被截斷", terminalTitle: "沒有分隔") == nil)
-        #expect(codex.title(sessionTitle: "被截斷", terminalTitle: nil) == nil)
-    }
-
-    @Test("每份設定檔的 session 組都標明驗證狀態")
-    func verification() {
-        #expect(Self.session("claude").verification == .verified(agentVersion: "Claude Code 2.1.300–2.1.325"))
-        #expect(Self.session("codex").verification == .verified(agentVersion: "Codex 0.157–0.163"))
-    }
-
-    @Test("預設標題與 session id 判斷:固定案例")
-    func defaultTitleTable() {
-        let session = Self.session("claude")
-        let cases: [(String, Bool)] = [
-            ("Claude Code", true), ("claude", true), ("  Codex ", true), ("claude --resume", true), ("codex resume abc", true),
-            ("12345678-1234", true), ("AbCdEf12-ABCD-x", true), ("x12345678-abcdy", true), ("1234567-1234", false),
-            ("12345678-123", false), ("12345678–1234", false), ("12345678 -1234", false), ("fix bug 12345678-12", false),
-            ("整理 deadbeef-cafe 的標籤", true), ("deadbeeg-cafe", false), ("a\u{301}2345678-1234", false), ("整理植物照片", false),
-        ]
-        for (text, isDefault) in cases {
-            #expect(session.title(sessionTitle: nil, terminalTitle: text) == (isDefault ? nil : text.trimmingCharacters(in: .whitespaces)), "\(text)")
-        }
-    }
 }

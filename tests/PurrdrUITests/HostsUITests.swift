@@ -28,16 +28,9 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.waitForKeyboard(), "沒有叫出鍵盤")
         if edits { address.typeEnglish("2") }
 
-        // 連線設定是 sheet(#1269):左上是關閉鈕,沒有另外的 Cancel。
+        // 連線設定是推入頁(#1375):左上是系統返回鈕,沒有另外的 Cancel 或關閉鈕。
         XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定不該有 Cancel")
-        if edits {
-            // 有未存修改時下滑也不能直接關掉(要先確認)。
-            let sheet = app.navigationBars["Connection Settings"]
-            sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-            XCTAssertTrue(app.textFields["hostEditor.address"].waitUntilExists(timeout: 3), "有未存修改時下滑直接關掉了連線設定")
-        }
-        app.buttons["hostEditor.close"].tap()
+        app.goBackOnePage()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 3), "返回後 app 不在前景(閃退) \(label) edits=\(edits)")
         if edits {
@@ -65,7 +58,7 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
             XCTAssertFalse(app.buttons["hosts.host"].firstMatch.exists, "設定 tab 沒有電腦圖示選單(#851)")
-            for id in ["hosts.share", "hosts.connection", "hosts.delete"] {
+            for id in ["hosts.connection", "hosts.delete"] {
                 XCTAssertTrue(app.overviewRow(id).exists, "首頁沒有 \(id)")
             }
             for old in ["hosts.settings", "hosts.edit"] {
@@ -100,20 +93,21 @@ final class HostsUITests: XCTestCase {
             XCTAssertFalse(app.element("usage.agent").exists, "主機首頁不該有用量區(#1267)")
             XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
 
-            // Antigravity 要先同意改主機設定:開關只在 Agent 展開內(#1265)。
-            app.openHostAgent("agy")
-            let toggle = app.switches["hosts.agents.agy.usage.toggle"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Agent 展開內沒有用量讀取開關")
-            toggle.tapSwitchControl()
-            let agree = app.buttons["hosts.agents.agy.usage.consent.agree"].firstMatch
-            XCTAssertTrue(agree.waitUntilExists(timeout: 10), "沒有詢問同意")
-            let message = app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            XCTAssertTrue(message.contains("Antigravity"), "沒說明會改什麼:\(message)")
-            agree.tap()
-            toggle.expectValue("1")
+            // Antigravity 的用量讀取開關與同意畫面已刪(#1486):啟用 Agent 就是同意,沒有子開關。
+            app.openHostAgentsList()
+            XCTAssertFalse(app.switches["hosts.agents.agy.usage.toggle"].exists, "Agent 下不該再有用量讀取子開關")
+            let agyToggle = app.switches["hosts.agents.agy"]
+            XCTAssertTrue(agyToggle.waitUntilExists(timeout: 5), "沒有 Antigravity 啟用開關")
+            // 種子主機的 Antigravity 開關一開始只是本機偵測到而預設打開,主機那邊沒有啟用,所以用量讀取沒裝(#1486:啟用 Agent 就是同意,
+            // 用量讀取跟著啟用裝好)。先關再開,讓這支測試真的走一次「啟用」,用量頁才有 Antigravity 的圓環卡。
+            if agyToggle.value as? String == "1" {
+                agyToggle.tapSwitchControl()
+                agyToggle.expectValue("0")
+            }
+            agyToggle.tapSwitchControl()
+            agyToggle.expectValue("1")
 
             // 結果在用量頁(已存主機的通道是 Demo 主機,用範例資料)。
-            app.goBackOnePage()
             app.goBackOnePage()
             app.openUsagePage()
             let fiveHour = app.element("usage.card.claudeCode.fiveHour")
@@ -123,11 +117,11 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
             XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
             let agy = app.element("usage.card.antigravity.gemini.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "同意後用量頁沒有 Antigravity 圓環卡")
+            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "啟用 Antigravity 後用量頁沒有圓環卡")
         }
     }
 
-    /// 連線設定、取消、名稱與圖示(首頁直接改)、分享、刪除與匯入:從首頁開始(#742)。
+    /// 連線設定、取消、名稱與圖示(首頁直接改)、刪除與匯入:從首頁開始(#742)。
     @MainActor
     func testSeededHostConnectionShareRemoveAndImport() throws {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
@@ -135,15 +129,16 @@ final class HostsUITests: XCTestCase {
 
         step("開連線設定") {
             app.openConnectionSettings()
-            // 連線方式是系統的勾選清單(`.inline` Picker),三種方式都在,目前這台是選中的(#622)。
+            // 編輯既有的一組:沒有連線方式三選一(#1375);左上只有系統返回鈕,沒有「⋯」選單。
             for raw in ["tailscaleSSH", "openSSH", "https"] {
-                XCTAssertTrue(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "沒有連線方式 \(raw)")
+                XCTAssertFalse(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "編輯單組連線不該列連線方式 \(raw)")
             }
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄(名稱在首頁)")
-            XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定左上是關閉鈕,沒有 Cancel")
+            XCTAssertFalse(app.buttons["connections.detail.menu"].exists, "連線設定左上不該有「⋯」選單")
+            XCTAssertFalse(app.buttons["hostEditor.close"].exists, "連線設定是推入頁,沒有關閉鈕")
             XCTAssertTrue(app.buttons["hostEditor.save"].exists, "連線設定右上是儲存")
-            app.buttons["hostEditor.close"].tap()
-            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "關掉 sheet 後沒有回到連線方式頁")
+            app.goBackOnePage()
+            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "返回後沒有回到連線方式頁")
             app.goBackOnePage()
         }
 
@@ -185,18 +180,6 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Office Mac"].waitUntilExists(timeout: 10), "詳細頁的標題沒有換成新名稱")
         }
 
-        // 分享:任務型流程開 sheet(#1266),顯示 QR code 與分享連結;關閉後回到主機詳細頁。
-        step("分享") {
-            app.overviewRow("hosts.share").tap()
-            // `.accessibilityElement()` 讓 QR code 以 Other(而非 Image)出現在 accessibility tree。
-            XCTAssertTrue(app.descendants(matching: .any)["hostShare.qr"].firstMatch.waitUntilExists(timeout: 5))
-            XCTAssertTrue(app.buttons["hostShare.link"].exists)
-            XCTAssertFalse(app.buttons["hosts.share"].isHittable, "分享應是 sheet,蓋住主機詳細頁")
-            app.buttons["hostShare.close"].tap()
-            XCTAssertTrue(app.descendants(matching: .any)["hostShare.qr"].waitUntilGone(timeout: 5), "關閉後 sheet 還在")
-            XCTAssertTrue(app.overviewRow("hosts.share").waitUntilExists(timeout: 5))
-        }
-
         // 移除主機:先確認(HIG Alerts),取消就不移除;確認後沒有主機可看(不會自動出現範例主機,#741)。
         step("移除主機先確認") {
             app.overviewRow("hosts.delete").tap()
@@ -214,31 +197,6 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.element("hosts.noHost").waitUntilExists(timeout: 5), "移除最後一台後主機 tab 沒有回到沒有主機的空狀態")
             XCTAssertFalse(app.buttons["hosts.connection"].exists)
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該自動出現範例主機")
-        }
-
-        // 掃 QR code／點分享連結(深層連結)→ 設定 tab 開出新增主機引導，資料已齊，停在測試連線的確認頁(顯示連線目標，#573);按下「Test Connection」才測試，通過後才能加入。
-        step("分享連結開引導停在確認頁，按下才測試") {
-            XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 10))
-            // HostShareLink:name Studio Mac、host studio-mac、port 22、user demo。
-            let payload = #"{"host":"studio-mac","method":"tailscaleSSH","name":"Studio Mac","port":22,"user":"demo","v":1}"#
-            let encoded = Data(payload.utf8).base64EncodedString()
-                .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
-            app.open(URL(string: "purrdr://host?d=\(encoded)")!)
-
-            // #573:只到確認頁,顯示連線目標、還沒測試;按下才測試連線。
-            let confirm = app.buttons["guide.confirmTest"]
-            XCTAssertTrue(confirm.waitUntilExists(timeout: 15), "沒有停在測試連線的確認頁\n\(app.debugDescription)")
-            XCTAssertTrue(app.staticTexts["guide.target"].exists, "確認頁沒有顯示連線目標")
-            XCTAssertFalse(app.buttons["guide.save"].exists, "確認前不該已通過測試")
-            confirm.tap()
-            let save = app.buttons["guide.save"]
-            XCTAssertTrue(save.waitUntilExists(timeout: 15), "按下測試後沒有通過連線測試\n\(app.debugDescription)")
-            save.tap()
-            app.continuePastHostServiceCheck()
-            app.buttons["guide.done"].tapWhenReady()
-            // 匯入的主機出現在設定根頁的主機清單。
-            app.openSettingsTab()
-            XCTAssertTrue(app.settingsHostRow("Studio Mac").waitUntilExists(timeout: 10), "設定根頁沒有匯入的主機")
         }
 
         // 帶中繼欄位的配對 QR code:不落到 HTTPS 頁、不消耗配對碼;這個組合沒有中繼執行設定時說明原因並給出路(#1045、#1098)。
@@ -310,8 +268,12 @@ final class HostsUITests: XCTestCase {
     func testOfflineStatusCardDetailsExpandInsideFindOutWhy() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
         app.openHostDetail("Build Box")
+        // 「找出原因」在連線方式頁(#1492)。
+        let connection = app.overviewRow("hosts.connection")
+        XCTAssertTrue(connection.waitUntilExists(timeout: 15), "連不上的主機沒有連線方式列")
+        connection.tap()
 
-        let why = app.descendants(matching: .any)["hosts.status.diagnosisToggle"].firstMatch
+        let why = app.descendants(matching: .any)["connections.attention.diagnosisToggle"].firstMatch
         XCTAssertTrue(why.waitUntilExists(timeout: 15), "連不上的主機沒有「查看原因」")
         why.tap()
         let details = app.descendants(matching: .any)["hostOverview.detailsToggle"].firstMatch

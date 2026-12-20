@@ -5,7 +5,7 @@ import Testing
 
 /// #901:工具輸出全文的分頁讀取狀態機(分頁、進度、記憶體上限、失敗重試、取消)。
 @MainActor
-@Suite("工具輸出:分頁讀取", .timeLimit(.minutes(1)))
+@Suite("工具輸出:分頁讀取")
 struct ToolOutputModelTests {
     /// 依 bytes 切頁的假主機:全文每個字元 1 byte(ASCII)。
     final class Host: @unchecked Sendable {

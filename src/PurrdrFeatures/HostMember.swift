@@ -27,8 +27,6 @@ struct HostMemberEnvironment {
     var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     var usageDisplay = UsageDisplaySetting()
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
-    /// 各主機的 Agent 整合同意與「之後再說」(#828)。
-    var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()
     /// 各主機的檔案管理開關、同意與「之後再說」(#1136)。
     var fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings()
     /// 各主機的提問草稿存放(ADR-0020、#807):每台主機各自一個資料夾(`pruneDrafts` 只清這台看板上沒有的草稿);`nil` 是不存(測試、Demo)。
@@ -92,21 +90,18 @@ package final class HostMember {
     let traits: HostAdapterTraits
     /// 這台主機的狀態(配對、版本、唯讀;#669):由主機清單建立、存檔重建成員時沿用同一份。
     let state: HostState
-    /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供);Codex 啟動器走主機服務,不看這個。
+    /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供)。
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
-    /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
-    var codexLauncher: CodexLauncherModel?
     /// 這台主機的登入 Shell 記憶(purrdr.host#208):離開畫面後 shell 還在主機上,下次進來接回同一個;成員重建時一起丟掉。
     let loginShellSlot = LoginShellSlot()
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
     var agentIntegration: AgentIntegrationModel?
-    /// 這台主機的 Claude Code hook 設定(#989):聊天卡片的開啟入口用,成員重建時一起丟掉。
-    var claudeHooks: ClaudeHooksSettingsModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(
         host: HostSelection, hostID: String, capabilities: HostCapabilities, preferences: any ChatPreferencesStore, push pushService: PushService?,
-        environment: HostMemberEnvironment = .inert, state: HostState = HostState(), traits: HostAdapterTraits = .ssh
+        environment: HostMemberEnvironment = .inert, state: HostState = HostState(), traits: HostAdapterTraits = .ssh,
+        approvalClaims: DeviceApprovalClaims = .none
     ) {
         self.host = host
         self.state = state
@@ -122,10 +117,11 @@ package final class HostMember {
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
-        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(
+        let requestHost: (any AgentRequestHosting)? = capabilities.agentRequestHost ?? capabilities.hostServiceConnection.value
+        agentRequests = requestHost.map { AgentRequestsModel(
                 host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host))
         }
-        deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0) }
+        deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0, claims: approvalClaims) }
         let connection = capabilities.connection
         client = HerdrClient(connection: connection)
         transcripts = TranscriptReader(connection: connection)
@@ -158,20 +154,48 @@ package final class HostMember {
             host: capabilities.youShouldKnow.value ?? UnavailableYouShouldKnow(), hostID: hostID, consent: capabilities.consent)
     }
 
-    /// 最近一次連線建立後的主題參考檔清除(#1347)。
-    private(set) var themeReferenceCleanup: Task<Void, Never>?
+    /// 最近一次連線建立後的一次性清理(主題參考檔 #1347、Codex 啟動器 #1484);測試等它做完。
+    private(set) var connectionCleanups: Task<Void, Never>?
 
-    /// 每次連線建立後呼叫:背景清除舊版 app 留下的主題參考檔;唯讀以這次連線讀到的為準並記下。
+    /// 最近一次升級登記(#1488);測試等它做完。
+    private(set) var activationRegistration: Task<Void, Never>?
+    /// 已有進行中的登記就不再開新的。
+    private var isRegisteringActivations = false
+
+    /// 每次連線建立後呼叫:升級後第一次連上新版主機服務時登記本機啟用清單(每台主機只做一次,見 `AgentActivationRegistration`)。
+    func registerActivations(
+        hostKey: String, enabled: @escaping @MainActor () -> Set<AgentID>, store: any AgentRegistrationStoring,
+        onFailure: @escaping @MainActor () -> Void = {}
+    ) {
+        guard !isRegisteringActivations, !store.isRegistered(hostKey: hostKey), let connection = capabilities.hostServiceConnection.value else { return }
+        let registration = AgentActivationRegistration(
+            hostKey: hostKey, activation: connection, advertises: { await connection.hostAdvertises(.agentActivation) },
+            isReadOnly: readOnlyProbe(),
+            enabled: enabled, store: store, onFailure: onFailure)
+        isRegisteringActivations = true
+        activationRegistration = Task { [weak self] in
+            await registration.run()
+            self?.isRegisteringActivations = false
+        }
+    }
+
+    /// 每次連線建立後呼叫:背景清除舊版 app 留下的東西;唯讀以這次連線讀到的為準並記下(只讀一次,各清理共用)。
     func connectionEstablished() {
-        guard let cleaner = capabilities.themeReferenceCleaner.value else { return }
+        let cleaners = capabilities.leftoverClearers
+        guard !cleaners.isEmpty else { return }
+        connectionCleanups = Task {
+            await HostLeftoverCleanup.runAll(cleaners, isReadOnly: readOnlyProbe())
+        }
+    }
+
+    /// 讀這次連線的唯讀狀態並記進 `HostState`(登記啟用與連線後清除共用)。
+    private func readOnlyProbe() -> @MainActor () async throws -> Bool {
         let herdrClient = self.client
         let hostState = self.state
-        themeReferenceCleanup = Task {
-            await HostThemeReferenceCleanup.run(host: cleaner, isReadOnly: {
-                let isReadOnly = try await herdrClient.isReadOnlyDevice()
-                hostState.readOnly.replace(isReadOnly: isReadOnly)
-                return isReadOnly
-            })
+        return {
+            let isReadOnly = try await herdrClient.isReadOnlyDevice()
+            hostState.readOnly.replace(isReadOnly: isReadOnly)
+            return isReadOnly
         }
     }
 }

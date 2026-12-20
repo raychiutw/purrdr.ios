@@ -323,32 +323,6 @@ extension XCUIApplication {
         XCTAssertTrue(scrollIntoView(codex, search: .both, limit: 12, timeout: 10), "主機頁沒有 Agent 區", file: file, line: line)
     }
 
-    /// 在 Agent 頁就地展開某種 Agent(`canonicalName`,例如 `codex`,#1265:沒有第 4 層詳細頁)。
-    /// 常用、用量讀取在展開裡;`expandAdvanced` 為真時把「進階」也展開(那一種 Agent 有進階才會點)。
-    @MainActor
-    func expandHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
-        let row = element("hosts.agents.row.\(canonicalName)")
-        XCTAssertTrue(scrollIntoView(row, search: .both, limit: 10, timeout: 10), "Agent 頁沒有 \(canonicalName)", file: file, line: line)
-        // 展開內一定有「用量讀取」組(Claude、Codex、Antigravity 都有)。
-        let content = element("hosts.agents.\(canonicalName).group.usage")
-        // 先看展開狀態(系統 DisclosureGroup 的 value:expanded／collapsed)再決定點不點,不靠等待逾時。
-        let state = (row.value as? String)?.lowercased() ?? ""
-        let isExpanded = state.contains("collapsed") ? false : state.contains("expanded") ? true : content.exists
-        if !isExpanded { row.tap() }
-        XCTAssertTrue(scrollIntoView(content, search: .both, limit: 8, timeout: 10), "沒有展開 \(canonicalName)", file: file, line: line)
-        if expandAdvanced {
-            let advanced = element("hosts.agents.\(canonicalName).advanced")
-            if scrollIntoView(advanced, search: .down, limit: 8, timeout: 3) { advanced.tap() }
-        }
-    }
-
-    /// 主機詳細頁 → 「Agent」列 → 就地展開某種 Agent。
-    @MainActor
-    func openHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
-        openHostAgentsList(file: file, line: line)
-        expandHostAgent(canonicalName, expandAdvanced: expandAdvanced, file: file, line: line)
-    }
-
     /// 返回上一頁(導覽列左上的返回鈕)。
     @MainActor
     func goBackOnePage() {
@@ -378,7 +352,22 @@ extension XCUIApplication {
         XCTAssertTrue(buttons["member.signIn.apple"].firstMatch.waitUntilExists(timeout: 10), "沒有登入頁", file: file, line: line)
     }
 
-    /// 主機詳細頁的一列(`hosts.connection`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
+    /// 目標就在目前位置附近(同一個區塊的相鄰列):先小幅往回找、再往下找,不從一個方向捲到底再回頭(#1417)。
+    @MainActor
+    @discardableResult
+    func scrollNear(_ target: XCUIElement) -> Bool {
+        scrollIntoView(target, search: .up, limit: 3, timeout: 0) || scrollIntoView(target, search: .down, limit: 8, timeout: 5)
+    }
+
+    /// 主機詳細頁很長(Agent 設定直接展開,#1417):以快速滑動衝到最底(`hosts.delete` 可點為止),
+    /// 底部的區塊(工具、主機服務、名稱與外觀)再從底部往上找,不必一格一格慢慢捲。
+    @MainActor
+    func flingToBottom() {
+        let end = buttons["hosts.delete"]
+        for _ in 0..<10 where !(end.exists && end.isHittable) { swipeUp(velocity: .fast) }
+    }
+
+    /// 主機詳細頁的一列(`hosts.connection`、`hosts.delete`…):清單是 lazy 的,先捲到看得到再回傳。
     @MainActor
     func overviewRow(_ identifier: String) -> XCUIElement {
         let row = buttons[identifier].firstMatch
@@ -389,7 +378,7 @@ extension XCUIApplication {
     }
 
     @MainActor
-    private func bringIntoVisibleBand(_ row: XCUIElement) {
+    func bringIntoVisibleBand(_ row: XCUIElement) {
         let navBar = navigationBars.firstMatch
         let tabBar = tabBars.firstMatch
         guard row.exists, navBar.exists, tabBar.exists else { return }
@@ -410,7 +399,7 @@ extension XCUIApplication {
         }
     }
 
-    /// 主機詳細頁 → 連線方式頁(設定第 3 層,#1269)→ 點目前使用那一組:開出「Connection Settings」sheet(單組連線的編輯器)。
+    /// 主機詳細頁 → 連線方式頁(設定第 3 層,#1269)→ 點目前使用那一組:推入「Connection Settings」頁(單組連線的編輯器,設定第 4 層,#1375)。
     @MainActor
     func openConnectionSettings(file: StaticString = #filePath, line: UInt = #line) {
         overviewRow("hosts.connection").tap()
@@ -418,7 +407,7 @@ extension XCUIApplication {
         let rows = descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
         XCTAssertTrue(rows.firstMatch.waitUntilExists(timeout: 5), "連線方式頁沒有任何一列", file: file, line: line)
         rows.firstMatch.tap()
-        XCTAssertTrue(navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定 sheet", file: file, line: line)
+        XCTAssertTrue(navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有推入連線設定頁", file: file, line: line)
     }
 
     /// 檔案 tab 右上電腦圖示選單選了某一台:改選取中主機(選單的項目名稱是主機名稱)。
@@ -549,6 +538,15 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
+    /// 清空輸入框的草稿(聚焦後連按刪除)。
+    @MainActor
+    func clearDraft() {
+        // 游標不一定在最後：點右下角把游標放到尾端，再依目前字數刪光。
+        coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)).tap()
+        let count = (value as? String)?.count ?? 0
+        typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count + 5))
+    }
+
     /// 以英文軟體鍵盤打字：注音等輸入法會把英文變成組字。
     @MainActor
     func typeEnglish(_ text: String) {

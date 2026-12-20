@@ -141,6 +141,7 @@ struct HostPushTestRow: View {
                 Label("Sent. It should arrive on this device in a moment.", systemImage: "checkmark.circle.fill")
                     .font(.footnote) // help:exempt 操作結果,非說明
                     .foregroundStyle(.secondaryText)
+                    .keepsIconColor()
                     .accessibilityIdentifier("hosts.push.\(push.host.storedValue).test.result")
             case .failed(let shown):
                 ErrorLabel(shown.text, area: "PushTest", error: shown.descriptor)

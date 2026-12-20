@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: testflight
+  group: testflight-production
   cancel-in-progress: false
 
 jobs:
@@ -94,9 +94,6 @@ jobs:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       # 只給 archive 後的 stage 掃描用(#958);沒設時掃描退回名稱樣式。
       PURRDR_STAGE_BACKEND_URL: ${{ vars.PURRDR_STAGE_BACKEND_URL }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
@@ -113,39 +110,13 @@ jobs:
           fi
           xcodebuild -showComponent MetalToolchain
 
-      # 重跑時沿用同一次 run 先前存下的 archive,不重編(編譯約 15 分鐘;失敗多半是匯出或上傳向 Apple 連線逾時)。
-      # archive 存下之前已過 stage 掃描與 ad-hoc 簽章;沿用失敗就當作沒有,照常重新 archive 與掃描。
-      - name: 取回先前的 archive(重跑時)
-        id: restore
-        if: github.run_attempt != '1'
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: Purrdr-archive-${{ github.run_id }}
-          path: ${{ runner.temp }}/archive-restore
-
-      - name: 解開先前的 archive
-        id: reuse
-        if: steps.restore.outcome == 'success'
-        run: |
-          rm -rf "$RUNNER_TEMP/Purrdr.xcarchive"
-          if tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/archive-restore/Purrdr-archive.tar" && [ -d "$RUNNER_TEMP/Purrdr.xcarchive" ]; then
-            echo "reused=true" >> "$GITHUB_OUTPUT"
-            echo "沿用先前的 archive,略過編譯"
-          else
-            rm -rf "$RUNNER_TEMP/Purrdr.xcarchive"
-            echo "::warning::先前的 archive 解不開,重新 archive"
-          fi
-
       # 簽章只在匯出時做:archive 不簽章(不需要 Apple Development 憑證),匯出時用 App Store Connect team API key
       # 註冊 App ID、建立描述檔，用 Apple 雲端管理的 Distribution 憑證簽章(固定的一張，不隨 runner 重建)。
       # archive 也自動簽章的話，每次都會在全新的 runner 上建一張 Apple Development 憑證，累積到帳號上限就失敗
       # (my-money.ios 2026-10-02 踩過;這把 key 若跟其他專案共用更快)。
       # 版本號沿用專案的 MARKETING_VERSION(每次發佈前要遞增),build 號用 GITHUB_RUN_ID。
       # -skipPackagePluginValidation:SwiftTerm 1.19 的 build-tool plugin 在命令列無法手動信任(同 ci.yml)。
-      - name: Archive
-        id: archive
-        if: steps.reuse.outputs.reused != 'true'
+      - name: Archive(不簽章,不帶機密)
         run: |
           set -euo pipefail
           : "${APPLE_TEAM_ID:?testflight environment 缺少變數 APPLE_TEAM_ID}"
@@ -191,21 +162,12 @@ jobs:
           codesign --force --sign - --entitlements "$entitlements_dir/PurrdrWidgets.entitlements" --timestamp=none --generate-entitlement-der "$app_path"/PlugIns/PurrdrWidgets.appex
           codesign --force --sign - --entitlements "$entitlements_dir/Purrdr.entitlements" --timestamp=none --generate-entitlement-der "$app_path"
 
-      - name: 保存 archive(重跑時可略過編譯)
-        if: steps.archive.outcome == 'success'
-        continue-on-error: true
-        run: tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/Purrdr-archive.tar" Purrdr.xcarchive
-      - name: 上傳 archive
-        if: steps.archive.outcome == 'success'
-        continue-on-error: true
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: Purrdr-archive-${{ github.run_id }}
-          path: ${{ runner.temp }}/Purrdr-archive.tar
-          retention-days: 2
-          if-no-files-found: error
-
+      # 機密只給這一步(匯出與上傳):archive 與其他步驟的環境拿不到 App Store Connect key(#1391)。
       - name: 匯出並上傳到 TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           : "${APPLE_TEAM_ID:?testflight environment 缺少變數 APPLE_TEAM_ID}"
@@ -218,34 +180,6 @@ jobs:
           trap 'rm -f "$key_path"' EXIT
           umask 077
           printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
-          if [ ! -d "$archive_path" ]; then
-            echo "::error::找不到 archive($archive_path)"
-            exit 1
-          fi
-
-          export_with_retry() {
-            local mode="$1"; shift
-            local log="$RUNNER_TEMP/export-attempt.log"
-            local attempt=1 status delay
-            while :; do
-              set +e
-              xcodebuild -exportArchive "$@" 2>&1 | tee "$log"
-              status=${PIPESTATUS[0]}
-              set -e
-              if [ "$status" -eq 0 ]; then return 0; fi
-              if [ "$mode" = upload ] && grep -qiE 'ITMS-90189|redundant binary upload|already uploaded a build' "$log"; then
-                echo "::warning::Apple 已經收到這個 build(重複上傳),直接等 TestFlight 可測試"
-                return 0
-              fi
-              if [ "$attempt" -ge 3 ] || ! grep -qiE 'timed out|network connection was lost|could not connect|internet connection appears to be offline|service unavailable|temporarily unavailable|connection reset|connection refused' "$log"; then
-                return "$status"
-              fi
-              delay=$((attempt * 60))
-              echo "::warning::exportArchive 連線逾時(第 $attempt 次),$delay 秒後重試"
-              sleep "$delay"
-              attempt=$((attempt + 1))
-            done
-          }
 
           # 不簽章的 archive 裡沒有團隊資訊：匯出設定要帶 teamID(Team ID 在 environment 變數裡)。
           export_options="$RUNNER_TEMP/ExportOptions.plist"
@@ -257,7 +191,7 @@ jobs:
           check_options="$RUNNER_TEMP/ExportOptions-check.plist"
           cp "$export_options" "$check_options"
           /usr/libexec/PlistBuddy -c "Set :destination export" "$check_options"
-          export_with_retry check \
+          xcodebuild -exportArchive \
             -archivePath "$archive_path" \
             -exportPath "$RUNNER_TEMP/EntitlementsCheck" \
             -exportOptionsPlist "$check_options" \
@@ -279,16 +213,16 @@ jobs:
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app/PlugIns/PurrdrWidgets.appex > "$widgets_entitlements" 2>/dev/null || true
           widgets_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$widgets_entitlements" 2>/dev/null || true)"
           echo "aps-environment=$aps time-sensitive=$time_sensitive applesignin=$apple_sign_in app-group=$app_group extension-app-group=$extension_group widgets-app-group=$widgets_group"
-          if [ "$aps" != "production" ] || [ "$time_sensitive" != "true" ] || [ "$apple_sign_in" != "Default" ]; then
+          if [ "$aps $time_sensitive $apple_sign_in" != "production true Default" ]; then
             echo "::error::匯出的 App entitlements 不對(要 aps-environment=production、time-sensitive、Sign in with Apple);檢查 App ID 的 Push Notifications、Time Sensitive Notifications、Sign in with Apple capability"
             exit 1
           fi
-          if [ "$app_group" != "group.com.raychiu.purrdr" ] || [ "$extension_group" != "group.com.raychiu.purrdr" ] || [ "$widgets_group" != "group.com.raychiu.purrdr" ]; then
+          if [ "$app_group $extension_group $widgets_group" != "group.com.raychiu.purrdr group.com.raychiu.purrdr group.com.raychiu.purrdr" ]; then
             echo "::error::App、Notification Service Extension 或小工具 Extension 的 App Group 不對(要 group.com.raychiu.purrdr);檢查 Apple Developer 的 App Group 識別碼,以及 App ID com.raychiu.purrdr、com.raychiu.purrdr.notification-service 與 com.raychiu.purrdr.widgets 的 App Groups capability(docs/launch/checklist.md 1.16–1.18)"
             exit 1
           fi
 
-          export_with_retry upload \
+          xcodebuild -exportArchive \
             -archivePath "$archive_path" \
             -exportPath "$RUNNER_TEMP/TestFlightExport" \
             -exportOptionsPlist "$export_options" \

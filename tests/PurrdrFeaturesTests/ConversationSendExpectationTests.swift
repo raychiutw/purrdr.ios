@@ -88,53 +88,19 @@ struct ConversationSendExpectationTests {
         #expect(store.url(of: id) != nil)
     }
 
-    @Test("回答選擇題只帶 session,不帶畫面指紋(主機讀畫面的行數與 app 不同，指紋必不符)")
-    func answerCarriesSessionOnly() async throws {
-        let (connection, model) = await Self.opened(status: "blocked")
-        let screen = PaneScreens.text("claude-bash")
-        await connection.expect(.paneRead, wire: Self.paneRead(text: screen))
-        await model.poll()
-        let option = try #require(model.prompt?.options.first)
-        await connection.expect(.sendKeys, wire: Data(#"{"id":"purrdr:pane.send_keys","result":{"type":"ok"}}"#.utf8))
-
-        await model.answer(.option(option))
-
-        let sent = try await Self.params(of: "pane.send_keys", in: connection)
-        #expect(sent["expected_session"] as? String == Self.session)
-        #expect(sent["expected_screen"] == nil)
-    }
-
-    @Test("回答時題目已變：解鎖選項、提示題目已變更，並立刻重讀畫面")
-    func answerToChangedQuestion() async throws {
-        let (connection, model) = await Self.opened(status: "blocked")
-        await connection.expect(.paneRead, wire: Self.paneRead(text: PaneScreens.text("claude-bash")))
-        await model.poll()
-        let option = try #require(model.prompt?.options.first)
-        await connection.stub(.sendKeys, failure: HostServiceError.paneChanged)
-        await connection.expect(.snapshot, wire: Self.snapshot("blocked"))
-        await connection.expect(.paneRead, wire: Self.paneRead(text: PaneScreens.text("claude-bash")))
-
-        await model.answer(.option(option))
-
-        #expect(model.answerNotice == .questionChanged)
-        #expect(!model.isAnswering(option))
-        #expect(model.canAnswer(.option(option)))
-        #expect(await connection.unmetExpectations.isEmpty)
-    }
-
-    @Test("切換權限模式的 Shift+Tab 帶 session;主機回對話已變更就不再按、說明切換失敗")
-    func permissionModeKeysCarrySession() async throws {
+    @Test("切換權限模式的請求帶 session;主機回對話已變更:說明切換失敗,什麼都沒改")
+    func permissionModeSwitchCarriesSession() async throws {
         let (connection, model) = await Self.opened()
         await model.poll()
-        let ok = Data(#"{"id":"purrdr:pane.send_keys","result":{"type":"ok"}}"#.utf8)
-        await connection.expect(.paneRead, wire: Self.paneRead(text: "> \n  ? for shortcuts\n"))
-        await connection.stub(.sendKeys, failure: HostServiceError.paneChanged)
+        // 主機回報這個 Agent 有權限模式(`agent.controls`),app 才開放切換。
+        await connection.stub(.agentControls, ReportedAgentControls.claude())
+        await model.refreshControls()
+        await connection.setAgentControlsSwitch(.failure(.paneChanged))
 
         await model.setPermissionMode(.plan)
 
-        let sent = try await Self.params(of: "pane.send_keys", in: connection)
-        #expect(sent["expected_session"] as? String == Self.session)
-        #expect(model.permissionModeFailure == .paneChanged(target: .plan))
-        _ = ok
+        let switches = await connection.agentControlSwitches
+        #expect(switches.map(\.session) == [Self.session])
+        #expect(model.controlSwitchFailure?.kind == .paneChanged)
     }
 }

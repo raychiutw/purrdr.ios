@@ -19,7 +19,8 @@ struct HostThemeReferenceCleanupWiringTests {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let model = HostsModel(
-            store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), makeChannel: bridges.make)
+            store: store, demoChannel: InertHostChannel(), hostService: bridges.access(),
+            leftoverClearers: { _ in [connection] }, makeChannel: bridges.make)
         model.load()
         return model.member(for: .host(Self.studio.id))
     }
@@ -28,7 +29,7 @@ struct HostThemeReferenceCleanupWiringTests {
     private func connect(_ member: HostMember, through connection: CleaningHostConnection) async {
         await connection.fake.stub(.snapshot, HostSnapshot(version: "0.9.5", agents: []))
         await member.list.updates.load()
-        await member.themeReferenceCleanup?.value
+        await member.connectionCleanups?.value
     }
 
     @Test("參考檔已安裝：連線建立後送 remove")
@@ -47,7 +48,7 @@ struct HostThemeReferenceCleanupWiringTests {
         let connection = CleaningHostConnection(installed: true)
         let member = makeMember(connection: connection)
 
-        #expect(member.themeReferenceCleanup == nil)
+        #expect(member.connectionCleanups == nil)
         #expect(connection.statusCount == 0)
         #expect(connection.removeCount == 0)
     }
@@ -107,7 +108,7 @@ struct HostThemeReferenceCleanupWiringTests {
 }
 
 /// 主機服務連線的替身:快照與唯讀由 `fake` 控制，主題參考檔的狀態與移除可以計數、注入失敗。
-private final class CleaningHostConnection: ForwardingHostConnection, HostThemeReferenceClearing {
+private final class CleaningHostConnection: ForwardingHostConnection, HostLeftoverClearing {
     let fake = FakeHostConnection()
     var base: any HostConnection { fake }
     private let installed: Bool

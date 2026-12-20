@@ -21,7 +21,7 @@ struct SettingsTab: View {
     let plus: SubscriptionModel?
     /// 主機同步在帳號頁(#853);Plus 關閉的版本是 `nil`。
     let hostSync: HostSyncModel?
-    /// 等著匯入的主機分享連結(深層連結帶進來的);開啟後清掉。
+    /// 等著匯入的主機配對連結(深層連結帶進來的);開啟後清掉。
     @Binding var importURL: URL?
     /// 等著開編輯頁的主機(點了主機服務通知);開啟後清掉。
     @Binding var hostServiceID: UUID?
@@ -41,6 +41,7 @@ struct SettingsTab: View {
     let settings: GeneralSettings
     /// 設定 tab 是不是目前選中的 tab;離開 tab(例如推播導向聊天)時收起全螢幕與 sheet,避免它們蓋在別的 tab 上。
     var isSelected = true
+    let interruptions: InterruptionCenter
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var flow = SettingsFlow()
@@ -64,7 +65,19 @@ struct SettingsTab: View {
                 .topBarPage(topBarContent)
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
-        .onChange(of: isSelected) { _, selected in if !selected { flow.closeModals() } }
+        .onAppear {
+            flow.attach(interruptions)
+            flow.settingsTabShown(isSelected)
+        }
+        .onChange(of: isSelected) { _, selected in
+            flow.settingsTabShown(selected)
+            if !selected { closeModals() }
+        }
+        .onChange(of: flow.upgradePromptHost) { _, id in
+            guard let id else { return }
+            flow.upgradePromptHost = nil
+            submitUpgradePrompt(id)
+        }
         // 主機狀態跟聊天列表同一份更新來源(每台主機的 `HostUpdates`):聊天 tab 的即時更新在 tab 切走時會停,
         // 設定顯示期間(前景且選中)自己掛上去,列與詳細頁的狀態才會隨斷線、恢復、備援變動。
         .task(id: StatusRunKey(active: scenePhase == .active, selected: isSelected, lists: hosts.agentList.runKey)) {
@@ -76,10 +89,10 @@ struct SettingsTab: View {
         // 帳號的對話框(帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現;登入 sheet 開著時由 sheet 自己處理。
         .accountEntryAlerts(model: member, entry: $alertsEntry, isActive: flow.isOnAccount && !flow.isSignInPresented)
         // 登入、加入是 sheet(任務型流程,#1263):做完或關閉都回原頁,不在設定堆疊上多推層。
-        .sheet(isPresented: $flow.isSignInPresented) { SignInSheet(model: member, plus: plus) }
+        .sheet(isPresented: $flow.isSignInPresented) { SignInSheet(model: member, plus: plus).interruptionTask() }
         // 安裝、更新主機服務也是 sheet(P12、#1264):做完或關閉都回主機服務頁。
         .sheet(isPresented: Binding(get: { flow.hostServiceInstallHost != nil }, set: { if !$0 { flow.hostServiceInstallHost = nil } })) {
-            if let id = flow.hostServiceInstallHost { hostServiceInstallSheet(id) }
+            if let id = flow.hostServiceInstallHost { hostServiceInstallSheet(id) { flow.hostServiceInstallHost = nil }.interruptionTask() }
         }
         .onChange(of: member.phase) { _, phase in if phase == .signedOut { flow.accountSignedOut() } }
         .onChange(of: plus?.isWorking == true) { _, working in
@@ -89,6 +102,9 @@ struct SettingsTab: View {
             if plusTracker.hasPlusChanged(from: previous, to: current) { flow.plusActivated() }
         }
         .onChange(of: hosts.hosts.map(\.id)) { _, ids in flow.pruneMissingHosts(existing: Set(ids)) }
+        .onChange(of: hosts.hosts.map { [$0.id: Set($0.connections.map(\.id))] }) { _, entries in
+            flow.pruneMissingConnections(existing: entries.reduce(into: [:]) { $0.merge($1) { first, _ in first } })
+        }
         .externalEntryAlert(flow: flow)
         .onAppear(perform: openPendingImport)
         .onChange(of: importURL) { openPendingImport() }
@@ -159,18 +175,32 @@ struct SettingsTab: View {
 
     // MARK: - 安裝／更新主機服務 sheet
 
+    private func submitUpgradePrompt(_ hostID: UUID) {
+        let id = AppInterruptionID.hostServiceUpgrade(hostID)
+        let center = interruptions
+        center.submit(id, content: InterruptionContent(
+            kind: .decision, summary: String(localized: "Update the Host Service"),
+            view: { AnyView(hostServiceInstallSheet(hostID) { center.resolve(id) }) },
+            dismissed: { center.resolve(id) }))
+    }
+
+    private func closeModals() {
+        flow.closeModals()
+        interruptions.withdraw(where: \.isHostServiceUpgrade)
+    }
+
     @ViewBuilder
-    private func hostServiceInstallSheet(_ id: UUID) -> some View {
+    private func hostServiceInstallSheet(_ id: UUID, close: @escaping @MainActor () -> Void) -> some View {
         if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
             NavigationStack {
                 HostServiceInstallScreen(
                     installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
                 ) {
-                    flow.hostServiceInstallHost = nil
+                    close()
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { flow.hostServiceInstallHost = nil }
+                        Button("Close") { close() }
                             .accessibilityIdentifier("hostServiceInstall.close")
                     }
                 }
@@ -181,7 +211,7 @@ struct SettingsTab: View {
                 SettingsPageUnavailable()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Close") { flow.hostServiceInstallHost = nil }
+                            Button("Close") { close() }
                         }
                     }
             }
@@ -221,11 +251,21 @@ struct SettingsTab: View {
                 ConnectionMethodsPage(
                     hosts: hosts, hostID: id,
                     onSaved: { statusCache.invalidate($0.id) },
-                    onFailure: { actionError = DisplayedError(error: $0) }
+                    onFailure: { actionError = DisplayedError(error: $0) },
+                    onEdit: { flow.path.append(.connectionEdit(id, $0)) },
+                    onPair: { flow.openPairing(of: id) }
                 )
                 .appPageContentWidth()
                 .navigationTitle("Connection Methods")
                 .hidesCollapsedTitle()
+            case .connectionEdit(let id, let connection):
+                // 編輯單組連線(#1375):推入頁,左上是系統返回鈕;存好退回連線方式頁。
+                ConnectionEditPage(
+                    hosts: hosts, hostID: id, connectionID: connection,
+                    onSaved: { statusCache.invalidate($0.id) },
+                    onFinished: { flow.finishCurrentPage() }
+                )
+                .appPageContentWidth()
             case .allUsage:
                 CrossHostUsageView(
                     model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay,
@@ -264,6 +304,14 @@ struct SettingsTab: View {
                         settings: hosts.member(for: .host(id)).settings(),
                         isReadOnly: hosts.overview(for: .host(id))?.status == .readOnly)
                         .navigationTitle("Host Service")
+                        .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
+                }
+            case .herdrUpdate(let id):
+                if let host = hosts.hosts.first(where: { $0.id == id }), let overview = hosts.overview(for: .host(id)) {
+                    HerdrUpdatePage(hosts: hosts, host: host, overview: overview)
+                        .navigationTitle("Update herdr")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
@@ -313,6 +361,7 @@ struct SettingsTab: View {
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
                     description: Text("This link isn’t a Purrdr host, or it was made by a newer version of Purrdr."))
+                    .emptyStateLabels()
                     .accessibilityIdentifier("hosts.importFailed")
             }
         }
@@ -347,7 +396,7 @@ struct SettingsTab: View {
     private func openPendingImport() {
         guard let url = importURL else { return }
         importURL = nil
-        flow.closeModals()
+        closeModals()
         // 帶中繼欄位的配對 QR code:只走中繼配對這一條路,不經 HTTPS 測試頁、不消耗配對碼(#1045)。
         if RelayImportDecision.isRelayLink(url) {
             flow.openExternalImport([.relayImport(url)])
@@ -359,14 +408,14 @@ struct SettingsTab: View {
     private func openPendingAdd() {
         guard addHost else { return }
         addHost = false
-        flow.closeModals()
+        closeModals()
         flow.path = [.addHost]
     }
 
     private func openPendingAllUsage() {
         guard openAllUsage else { return }
         openAllUsage = false
-        flow.closeModals()
+        closeModals()
         flow.path = [.allUsage]
     }
 
@@ -374,21 +423,21 @@ struct SettingsTab: View {
         guard let id = openAgentsHostID else { return }
         openAgentsHostID = nil
         guard hosts.canOpenInSettings(id) else { return }
-        flow.closeModals()
+        closeModals()
         flow.openAgents(of: id)
     }
 
     private func openPendingAccount() {
         guard openAccountPage else { return }
         openAccountPage = false
-        flow.closeModals()
+        closeModals()
         flow.openAccount(signedOut: member.phase == .signedOut)
     }
 
     private func openPendingPlus() {
         guard openPlusPage else { return }
         openPlusPage = false
-        flow.closeModals()
+        closeModals()
         flow.openPlus(signedOut: member.phase == .signedOut)
     }
 
@@ -396,7 +445,7 @@ struct SettingsTab: View {
         guard let id = hostServiceID else { return }
         hostServiceID = nil
         guard hosts.canOpenInSettings(id) else { return }
-        flow.closeModals()
+        closeModals()
         flow.openHostService(of: id)
     }
 
@@ -404,7 +453,7 @@ struct SettingsTab: View {
         guard let id = openHostID else { return }
         openHostID = nil
         guard hosts.canOpenInSettings(id) else { return }
-        flow.closeModals()
+        closeModals()
         flow.path = [.host(.host(id))]
     }
 }
@@ -467,6 +516,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("hosts.allUsage")
                 }
                 AppearanceInlineRow(model: settings.model)
+                TerminalColorsInlineRow(model: settings.model)
                 Section {
                     if let appLock = settings.appLock {
                         AppLockInlineRow(lock: appLock)
@@ -521,6 +571,7 @@ private struct SettingsRootView: View {
                 .primaryInlineButton()
                 .accessibilityIdentifier("settings.addHost")
         }
+        .emptyStateLabels()
         .accessibilityIdentifier("hosts.noHost")
         .listRowBackground(Color.clear)
     }
@@ -612,17 +663,19 @@ private struct SettingsHostRow: View {
     let overview: HostOverview
 
     var body: some View {
-        HStack(spacing: 12) {
-            HostIconBadge(overview.icon)
+        // 標準 Label:圖示尺寸、文字起點與其他設定列一致(#1417);圖示色由清單的 `.brandIcon` 統一。
+        Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: overview.name)
                 HStack(spacing: 6) {
-                    HostStatusIndicator(status: overview.status)
-                    overview.status.titleText
+                    HostStatusIndicator(overview: overview)
+                    overview.titleText
                         .font(.footnote) // help:exempt 主機狀態文字,非說明
                         .foregroundStyle(.secondaryText)
                 }
             }
+        } icon: {
+            Image(symbolName: overview.icon.symbol ?? "desktopcomputer")
         }
         .accessibilityElement(children: .combine)
     }
@@ -686,6 +739,7 @@ struct SettingsPageUnavailable: View {
         ContentUnavailableView(
             "This Page Isn’t Available", systemImage: "questionmark.folder",
             description: Text("The host may have been removed. Go back to continue."))
+            .emptyStateLabels()
             .accessibilityIdentifier("settings.pageUnavailable")
     }
 }
@@ -707,6 +761,7 @@ extension View {
                             }
                         }
                 }
+                .interruptionTask()
             }
         }
         #else
@@ -716,20 +771,9 @@ extension View {
 }
 
 extension View {
-    /// 分享與配對引導是任務型流程(ADR-0025 補遺、#1266):用 sheet,sheet 內自己的堆疊;結束或關閉都回到原頁(path 不動)。
+    /// 配對引導是任務型流程(ADR-0025 補遺、#1266):用 sheet,sheet 內自己的堆疊;結束或關閉都回到原頁(path 不動)。
     fileprivate func hostTaskSheets(flow: SettingsFlow, hosts: HostsModel) -> some View {
-        sheet(isPresented: Binding(get: { flow.sharingHost != nil }, set: { if !$0 { flow.sharingHost = nil } })) {
-            NavigationStack {
-                if let id = flow.sharingHost, let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
-                    HostShareView(name: host.name, link: link)
-                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
-                } else {
-                    SettingsPageUnavailable()
-                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
-                }
-            }
-        }
-        .sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
+        sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
             if let id = flow.pairingHost {
                 NavigationStack {
                     AddHostGuideScreen(
@@ -744,6 +788,7 @@ extension View {
                     .registered(in: flow)
                     .toolbar { SheetCloseToolbar(identifier: "guide.close") { flow.pairingHost = nil } }
                 }
+                .interruptionTask()
             }
         }
     }

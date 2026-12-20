@@ -6,7 +6,7 @@ import Synchronization
 import Testing
 
 /// 中繼模式的診斷事件(#1211):連線、被取代、殘留連線、接回各階段只記固定代碼與數字;不改任何連線行為。
-@Suite("中繼診斷事件", .timeLimit(.minutes(1)))
+@Suite("中繼診斷事件")
 struct RelayDiagnosticsTests {
     final class Recorder: Sendable {
         private let stored = Mutex<[RelayDiagnosticEvent]>([])

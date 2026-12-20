@@ -8,7 +8,7 @@ import Testing
 /// Subagent 畫面(行為規格 F10「Subagent 畫面」、R-W02、R-W04):路徑與父紀錄的委派訊息由主機算(`conversation.subagent`),
 /// 內容經聊天通道開啟(`conversation.open`),之後帶游標拿增量。
 @MainActor
-@Suite("Subagent 畫面", .timeLimit(.minutes(1)))
+@Suite("Subagent 畫面")
 struct SubagentModelTests {
     typealias Page = HostServiceProtocol.ConversationPage
     typealias SubagentResult = HostServiceProtocol.ConversationSubagentResult

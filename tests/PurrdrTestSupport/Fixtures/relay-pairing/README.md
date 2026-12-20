@@ -14,6 +14,19 @@ purrdr://pair?address=<HTTPS 位址,百分比編碼>&code=<配對碼>[&relay_key
 purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_key_hash=630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd&host_fingerprint=300c9c9603b92a4b39ed3958bf9240114804db4fd373012c0ca47432d63425ae
 ```
 
+### 精簡格式(QR 較小,主機 0.26.0-beta.83 起送這個)
+
+帶中繼欄位時連結約 400 位元組,QR 是 44 列 × 89 欄,比常見的終端機視窗還高。精簡格式約 260 位元組(33 列 × 65 欄,糾錯等級 L):
+
+```
+purrdr://pair?address=<HTTPS 位址,: 與 / 不編碼>&code=<配對碼>&rk=<base64url>&hf=<base64url>&ru=<中繼服務主機名稱[:埠]>&ak=<base64url>
+```
+
+- `rk`、`hf`、`ak` 分別是 `relay_key_hash`、`host_fingerprint`、`pairing_app_key` 的 32 bytes 原始位元組以 base64url(無填充,43 字元)編碼;43 字元的最後一個字元低 2 位必須是 0(不是唯一的編碼就不合規)。
+- `ru` 是 `relay_url` 省略 `https://`(中繼服務一律 https)。
+- 四個欄位一起出現或一起省略;`address` 與 `code` 的名稱與位置不變,舊 app 照樣只取這兩個。
+- app **兩種格式都收**(`links.relay_enabled` 是舊格式、`links.relay_enabled_compact` 是精簡格式);主機只送精簡格式。中繼網址不是 https 或欄位值不合規時主機退回舊格式。
+
 - `relay_key_hash`(選填):中繼配對金鑰(64 位小寫 hex,解碼成 32 bytes)的 SHA-256,小寫 hex,64 字元。與 `relay.status` 回的 `key_hash` 同一個值,也是後台 `relay_pairings.key_hash`;app 用它向後台領中繼憑證、找到主機的房間。
 - `host_fingerprint`(選填):主機 Noise 靜態公鑰(32 bytes 原始位元組,不是 hex 字串)的 SHA-256,小寫 hex,64 字元。app 在握手前釘住它。**QR 沒有公鑰,公鑰取自協商第 2 步**(主機的明文回覆 `{"v":1,"suite":…,"kem_ciphertext":…,"host_public_key":"<64 位小寫 hex>"}`,見 `fixtures/relay-handshake/`):app 先驗 SHA-256(`host_public_key` 解成 32 bytes) 等於這個指紋,**在送出 Noise 第一則之前**;不符就中止、不送任何 Noise 訊息,也不可改用別處拿到的公鑰(ADR-0030、ADR-0027)。
 - `relay_url`(選填,ADR-0032):中繼服務網址(`https://<網域>[:<埠>]`),百分比編碼;app 以它連 `/v1/app`。`relay_key_hash` 同時是房間 id。
@@ -42,7 +55,7 @@ purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_k
 
 | `status` | 其他欄位 | 意義 |
 | --- | --- | --- |
-| `pending` | `verification_code`(6 位數,只顯示在新裝置)、`expires_at`(RFC 3339 UTC,到秒) | 待核准,等已核准的裝置輸入驗證碼 |
+| `pending` | `verification_code`(6 位數,只顯示在新裝置)、`expires_at`(RFC 3339 UTC,到秒)、`approval_id`(raychiutw/purrdr.host#369 起,主機送出時一律帶;解碼時視為選填,舊主機沒有) | 待核准,等已核准的裝置輸入驗證碼。`approval_id` 與核准裝置收到的 `device_approval.opened` 的 `approval.approval_id`、HTTPS `PairApproval.approval_id` 相同,app 用它認出其他連線方式上收到的那筆核准請求是自己發起的(向量 `pending_with_approval_id`;`pending` 是舊主機不帶的形式) |
 | `approved` | `device_token`(主機送出時一律帶;解碼時視為選填,沒有就是只知道核准)、`app_key`(選填,ADR-0032:這台裝置的長期 app 金鑰,64 位小寫 hex,主機先把它加進房間清單再送出;app 之後以它連 `/v1/app`) | 已核准,**新裝置權杖隨這則事件交給 app**(權杖明文只在發出時出現一次,app 沒有別的管道拿到);app 以它用種類 5 重新連線。主機送完最後一則狀態後送 close 結束這條連線 |
 | `denied` | 無 | 被拒絕 |
 | `expired` | 無 | 待核准逾時作廢 |
@@ -87,4 +100,4 @@ PURRDR_REGENERATE_VECTORS=1 cargo test -p purrdr-host-service --test main relay_
 
 ---
 
-來源:purrdr.host `fixtures/relay-pairing/` 於 commit f811983(purrdr.host#332,房間金鑰協定 ADR-0032),如實拷貝,唯一差異是範例位址裡的 tailnet 代號 `example-tailnet` 改成 `example`(`TestDataAnonymityTests` 不允許 tailnet 樣式的名稱);`scripts/sync-purrdr-host.sh` 不管這個資料夾,更新時重新拷貝並套同一個取代、不要手改其他內容。
+來源:purrdr.host `fixtures/relay-pairing/` 於 commit d01ea03(integration/0.27.0,purrdr.host#369 的 `approval_id`),如實拷貝,唯一差異是範例位址裡的 tailnet 代號 `example-tailnet` 改成 `example`(`TestDataAnonymityTests` 不允許 tailnet 樣式的名稱);`scripts/sync-purrdr-host.sh` 不管這個資料夾,更新時重新拷貝並套同一個取代、不要手改其他內容。

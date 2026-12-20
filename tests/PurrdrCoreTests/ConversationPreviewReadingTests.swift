@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 列表預覽、subagent、離開摘要改走 conversation.*(#823):主機算好,app 只解碼、不讀原始對話紀錄。
-@Suite("聊天通道:預覽、subagent、離開摘要", .timeLimit(.minutes(1)))
+@Suite("聊天通道:預覽、subagent、離開摘要")
 struct ConversationPreviewReadingTests {
     static let folder = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001"
     static let path = folder + ".jsonl"

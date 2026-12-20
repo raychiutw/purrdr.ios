@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrNotificationContent
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -168,7 +169,7 @@ struct AgentKindAvatarStyle {
         let presentation = AgentCatalog.profile(for: kind).presentation
         let avatar = presentation.avatar
         // 沒有專屬字母的種類：顯示名首字母。
-        letter = avatar.letter ?? (presentation.displayName?.first.map { String($0).uppercased() } ?? "?")
+        letter = AgentAvatarStyle.resolveLetter(avatar.letter, displayName: presentation.displayName)
         palette = ContrastPalette(light: avatar.normal, dark: avatar.normal, lightHighContrast: avatar.highContrast, darkHighContrast: avatar.highContrast)
     }
 }
@@ -212,16 +213,12 @@ extension AccessibleColors {
 }
 
 extension AccessibleColors {
-    /// 數據用量長條圖的兩階綠(#354、#649):行動網路 = 主色(翡翠綠),Wi-Fi = 主色同色相的另一階
-    /// (淺色較淺、深色較暗,各自對頁面 ≥ 3:1,與行動網路亮度差 ≥ 1.5:1);圖例與數值另有文字。
-    static let dataUsageCellular = accent
-
+    /// 數據用量長條圖的 Wi-Fi 色(使用者 2026-12-18 決定,取代 #649 的「主色同色相另一階」衍生綠):
+    /// 淺色用原來的深綠 `BrandColor.dataUsageWifi`(全 app 唯一保留的非主色綠,具名圖表色);深色與增加對比取主色的深色與高對比值
+    /// (深綠在深色卡片 `#2C2C2E` 上只有約 2.6:1,不到圖形的 3:1)。行動網路是系統綠(`Color.dataUsageCellular`)。
     static let dataUsageWifi = ContrastPalette(
-        light: accent.light.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.25),
-        dark: accent.dark.mixed(with: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), amount: 0.55),
-        lightHighContrast: accent.lightHighContrast.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.34),
-        darkHighContrast: accent.darkHighContrast.mixed(with: ThemeColor(red: 0, green: 0, blue: 0), amount: 0.30)
-    )
+        light: BrandColor.dataUsageWifi, dark: BrandColor.dark,
+        lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
 }
 
 extension AccessibleColors {
@@ -236,14 +233,13 @@ extension AccessibleColors {
 }
 
 extension AccessibleColors {
-    /// 聊天列「工作中」狀態文字(iPad 稽核 `testAccessibilityAuditTwoColumns` 量到:主色在被選取的列〔底色是主色調〕上對比不足):
-    /// 比主色深一階(淺色)／亮一階(深色),選取底色上也 ≥ 4.5:1。
+    /// 聊天列「工作中」狀態文字:就是主色(#1416 起是 app icon 綠,色值只在 BrandColor,不另寫綠;淺色一般外觀對比低是知情取捨,增加對比 ≥ 7:1)。
     static let statusWorking = accent
 }
 
 extension ShapeStyle where Self == Color {
     /// 聊天列「需要你」狀態文字色。
     static var statusNeedsYouText: Color { AccessibleColors.statusNeedsYou.color }
-    /// 聊天列「工作中」狀態文字色(比主色深／亮一階,見 `AccessibleColors.statusWorking`)。
+    /// 聊天列「工作中」狀態文字色(主色,見 `AccessibleColors.statusWorking`)。
     static var statusWorkingText: Color { AccessibleColors.statusWorking.color }
 }

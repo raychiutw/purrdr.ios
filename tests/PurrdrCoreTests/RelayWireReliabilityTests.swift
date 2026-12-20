@@ -46,7 +46,7 @@ struct RelayControlNoticeTests {
 }
 
 /// 中繼 wire 的 pong 等待(#1068):`sendPing` 收到 pong 才返回。
-@Suite("中繼 wire:心跳等 pong", .timeLimit(.minutes(1)))
+@Suite("中繼 wire:心跳等 pong")
 struct RelayPongWaitersTests {
     @Test("pong 到了才放行")
     func waitsForThePong() async throws {

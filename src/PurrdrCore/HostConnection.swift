@@ -20,6 +20,11 @@ public protocol HostConnection: Sendable {
     /// 關掉底層連線。下一個操作會重新連線。
     func disconnect() async
 
+    /// 接上撥號事件(自動備援的訊號來源,#1496、spec #1494);要在第一次撥號之前接上,`nil` 取消。
+    /// **沒有預設實作**:每個連線型別都得明確決定怎麼報(真的撥號的接上、包裝的轉給底下那個、不撥號的明確不報),
+    /// 不會因為替身忘了接線讓備援無聲失效。
+    nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?)
+
     /// 這支裝置是否配對成唯讀(寫入類操作會被拒絕)。
     func isReadOnlyDevice() async throws -> Bool
 
@@ -35,6 +40,9 @@ public protocol HostConnection: Sendable {
     /// 主機認不認得送出識別碼(`idempotency_key`,#892):認得時斷線後可以用同一個識別碼自動重送,Agent 只收到一次。
     /// 不認得的連線(測試用的 herdr wire 替身)照舊「連線層失敗不重送」。
     func supportsIdempotentSend() async -> Bool
+
+    /// 主機有沒有宣告這項能力(`welcome.features`);連不上或沒有主機服務的連線是 `nil`(不知道,畫面不據此提示)。
+    func hostAdvertises(_ feature: HostServiceFeature) async -> Bool?
 
     // MARK: - 型別化操作(ADR-0015)
 
@@ -70,6 +78,17 @@ public protocol HostConnection: Sendable {
 
     /// 在場回報(`pane.report_metadata`):讓桌機 herdr 側欄顯示「手機正在看這個 Agent」。HTTPS 沒有,丟 `unsupported`。
     func reportPresence(paneID: String, model: String?, seq: UInt64) async throws
+
+    /// 這個 Pane 的 Agent 控制狀態(`agent.controls`,ADR-0037):模型、effort、權限模式的目前值與可選項,判讀都在主機。
+    /// 主機服務沒宣告 `agent_controls` 丟 `HostServiceError.hostServiceUpdateRequired`,不退回解析畫面。
+    func agentControls(paneID: String) async throws -> ReportedAgentControls
+
+    /// 這個 Pane 畫面上由主機判讀的項目(`pane.screen_state`,ADR-0037):即時預覽與建議提示詞。去重與判讀都在主機;
+    /// 主機服務沒宣告 `pane_screen_state` 丟 `HostServiceError.hostServiceUpdateRequired`,不退回讀畫面文字。
+    func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState
+    /// 由主機切換一項控制(`agent.controls.switch`,purrdr.ios#1407):主機送按鍵、讀畫面確認,回報結果;app 不送 `/model`、`/effort`、Shift+Tab。
+    /// 主機服務沒宣告 `agent_controls_switch` 丟 `HostServiceError.hostServiceUpdateRequired`;唯讀裝置丟 `readOnlyDevice`。
+    func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult
 
     /// 重新命名 workspace。herdr 可能正規化 label,成功後應重讀 snapshot。
     func renameWorkspace(_ workspaceID: String, to label: String) async throws
@@ -169,6 +188,8 @@ extension HostConnection {
 
     /// 沒有主機服務的連線不認得送出識別碼。
     public func supportsIdempotentSend() async -> Bool { false }
+
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { nil }
 }
 
 /// 包住另一個主機連線、把每個操作轉給它的連線(測試與 UI 測試的替身用):只覆寫需要改的操作。
@@ -185,11 +206,13 @@ extension ForwardingHostConnection {
         try await base.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover)
     }
     public func disconnect() async { await base.disconnect() }
+    public nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?) { base.attachDialEvents(sink) }
     public func isReadOnlyDevice() async throws -> Bool { try await base.isReadOnlyDevice() }
     public func hostServiceVersion() async throws -> String? { try await base.hostServiceVersion() }
     public func hostServiceID() async throws -> String? { try await base.hostServiceID() }
     public func checksSendExpectations() async -> Bool { await base.checksSendExpectations() }
     public func supportsIdempotentSend() async -> Bool { await base.supportsIdempotentSend() }
+    public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? { await base.hostAdvertises(feature) }
     public func beginQuickDisconnectDetection() async { await base.beginQuickDisconnectDetection() }
     public func endQuickDisconnectDetection() async { await base.endQuickDisconnectDetection() }
     public func allowTailscaleCheckRetry() async { await base.allowTailscaleCheckRetry() }
@@ -215,6 +238,13 @@ extension ForwardingHostConnection {
     public func listIntegrations() async throws -> [AgentIntegration] { try await base.listIntegrations() }
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
         try await base.reportPresence(paneID: paneID, model: model, seq: seq)
+    }
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls { try await base.agentControls(paneID: paneID) }
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
+        try await base.paneScreenState(paneID: paneID, want: want)
+    }
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+        try await base.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting)
     }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { try await base.renameWorkspace(workspaceID, to: label) }
     public func renameTab(_ tabID: String, to label: String) async throws { try await base.renameTab(tabID, to: label) }

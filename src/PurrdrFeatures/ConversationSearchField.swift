@@ -52,6 +52,7 @@ private struct ConversationSearchResults: View {
             .overlay {
                 if matches.isEmpty {
                     ContentUnavailableView.search(text: query)
+                    .emptyStateLabels()
                 }
             }
     }

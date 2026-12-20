@@ -20,6 +20,8 @@ public struct FailingHostConnection: HostConnection {
 
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection { throw error }
     public func disconnect() async {}
+    /// 不撥號:不會有撥號事件(只給「整條連線被拒」的情境;要演出連不上、讓備援有訊號的用經撥號層失敗的 `HTTPSHostConnection`)。
+    public nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?) {}
 
     public func readSnapshot() async throws -> HostSnapshot { throw error }
     public func sendKeys(paneID: String, keys: [String], expecting: SendExpectation) async throws { throw error }
@@ -30,6 +32,9 @@ public struct FailingHostConnection: HostConnection {
     public func herdrVersion() async throws -> String { throw error }
     public func listIntegrations() async throws -> [AgentIntegration] { throw error }
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws { throw error }
+    public func agentControls(paneID: String) async throws -> ReportedAgentControls { throw error }
+    public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState { throw error }
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult { throw error }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { throw error }
     public func renameTab(_ tabID: String, to label: String) async throws { throw error }
     public func closeTab(_ tabID: String) async throws { throw error }

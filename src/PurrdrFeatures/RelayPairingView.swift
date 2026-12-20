@@ -10,6 +10,7 @@ struct RelayPairingView: View {
     let onSaved: (HostConfiguration) -> Void
     /// 掃描那一步的返回(回到上一步的引導畫面);沒給就沒有這顆鈕(單獨使用的配對畫面由系統返回處理)。
     var onBack: (() -> Void)?
+    var cancelsOnDisappear = true
     @Environment(\.pairingCodeScanSource) private var scanSource
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
@@ -33,12 +34,13 @@ struct RelayPairingView: View {
         #endif
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource, fallback: .close) { model.scan($0) }
+                .interruptionTask()
         }
         // 倒數只在 app 在前景、正在等核准時推進(進背景不寫狀態)。
         .task(id: scenePhase == .active && model.isWaitingForApproval) {
             if scenePhase == .active { await model.runCountdown() }
         }
-        .onDisappear { model.cancel() }
+        .onDisappear { if cancelsOnDisappear { model.cancel() } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("relayPairing")
     }
@@ -67,8 +69,18 @@ struct RelayPairingView: View {
             }
         case .approved:
             header(symbol: "checkmark.circle.fill", title: Text("You’re connected"))
-            Text("\(model.savedHost?.name ?? "") was added.")
+            Text(verbatim: model.completionMessage)
                 .multilineTextAlignment(.center)
+        case .confirmingIdentityChange:
+            header(symbol: "questionmark.circle", title: Text("This host looks different"))
+            VStack(spacing: 6) {
+                Text("Purrdr doesn’t recognize this as the host you set up before.")
+                Text("If you just reinstalled the host, tap “Same Host” to continue.")
+                Text("If you’re not sure, tap Cancel.")
+            }
+            .multilineTextAlignment(.center)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("relayPairing.confirmIdentity")
         case .problem(let problem):
             ErrorLabel(problem.headline, area: "RelayPairing", error: ErrorDescriptor(category: "relay_pairing", code: problem.recordCode))
                 .font(.title2.weight(.semibold))
@@ -120,6 +132,22 @@ struct RelayPairingView: View {
                 }
                 .primaryInlineButton()
                 .accessibilityIdentifier("relayPairing.done")
+            case .confirmingIdentityChange:
+                // 同步呼叫(#1002):確認前什麼都不寫,取消回到掃描前。
+                Button {
+                    model.acceptIdentityChange()
+                } label: {
+                    Text("Same Host")
+                }
+                .primaryInlineButton()
+                .accessibilityIdentifier("relayPairing.sameHost")
+                Button {
+                    model.declineIdentityChange()
+                } label: {
+                    Text("Cancel")
+                }
+                .barSecondaryButton()
+                .accessibilityIdentifier("relayPairing.cancelIdentity")
             case .problem(let problem):
                 if problem.canScanAgain {
                     Button {
