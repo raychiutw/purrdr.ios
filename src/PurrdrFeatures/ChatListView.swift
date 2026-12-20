@@ -238,6 +238,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             cell.rowID = id
             cell.rowKind = rowContent.kind
             cell.lastFittedHeight = nil
+            cell.messageActions = self.messageActions(for: rowContent, in: cell)
             cell.onHostedHeightChange = { [weak self] id in self?.scheduleRemeasure(id) }
             // 列內容沒變、hosted view 自己變高(圖片載入、展開、非同步區塊)時,UIKit 不一定重新量測:
             // 回報 hosted view 的實際高度,與 cell 最後一次量到的高度不同就排一次重量(`scheduleRemeasure`)。
@@ -1074,6 +1075,25 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         schedulePositioning()
     }
 
+    /// 訊息列的輔助使用動作(#1526):項目與順序和長按選單同一份(`menuEntries`);其他列沒有。
+    private func messageActions(for rowContent: ChatListRowContent, in cell: ChatListCell) -> [UIAccessibilityCustomAction] {
+        let messageItems: Set<ChatListMenuItem> = [.reply, .copyMessage, .selectMessage, .shareMessage]
+        return menuEntries(rowContent).filter { messageItems.contains($0.item) }.map { entry in
+            UIAccessibilityCustomAction(name: entry.item.presentation.title, image: UIImage(systemName: entry.item.presentation.symbolName)) { [weak self, weak cell] _ in
+                guard let self, let cell else { return false }
+                if entry.selectsText {
+                    self.selectMessageText(at: self.collectionView.convert(CGPoint(x: cell.bounds.midX, y: cell.bounds.midY), from: cell))
+                } else if let shareText = entry.shareText {
+                    guard let indexPath = self.collectionView.indexPath(for: cell) else { return false }
+                    self.presentShare(shareText, from: indexPath)
+                } else {
+                    entry.perform()
+                }
+                return true
+            }
+        }
+    }
+
     private func presentShare(_ item: Any, from indexPath: IndexPath) {
         let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
         if let popover = sheet.popoverPresentationController, let cell = collectionView.cellForItem(at: indexPath) {
@@ -1163,6 +1183,8 @@ final class ChatListCell: UICollectionViewCell {
     /// 最近一次自適應給 layout 的高度(還沒量過是 nil);hosted view 回報的高度與它不同就是變高或變矮了。
     var lastFittedHeight: Double?
     var onHostedHeightChange: ((String) -> Void)?
+    /// 訊息列的輔助使用動作(#1526);文字元件向它要。
+    var messageActions: [UIAccessibilityCustomAction] = []
 
     /// SwiftUI 的 hosted view 回報目前高度。
     func hostedHeightReported(_ height: CGFloat) {

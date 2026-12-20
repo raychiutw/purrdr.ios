@@ -27,4 +27,20 @@ struct MessagePlainTextTests {
     func conversions(_ name: String, _ markdown: String, _ expected: String) {
         #expect(MessagePlainText.make(markdown: markdown) == expected, Comment(rawValue: name))
     }
+
+    @Test("使用者訊息:只有使用者打的字,原樣不動(Markdown 符號保留、不含上傳路徑與圖片)")
+    func userMessageIsTheTypedTextVerbatim() {
+        let bubble = UserBubble(
+            id: "u1", text: "**keep** `these` /deploy now", date: nil, imageCount: 1,
+            imagePaths: ["/tmp/purrdr-uploads/a.png"], filePaths: ["/tmp/purrdr-uploads/b.pdf"])
+        #expect(MessagePlainText.make(user: bubble) == "**keep** `these` /deploy now")
+    }
+
+    @Test("使用者訊息只有圖片:純文字是空的,選單沒有任何項目")
+    func imageOnlyUserMessageHasNoMenu() {
+        let bubble = UserBubble(id: "u2", text: "", date: nil, imageCount: 2, imagePaths: ["/tmp/x.png"])
+        let plain = MessagePlainText.make(user: bubble)
+        #expect(plain.isEmpty)
+        #expect(ChatListMenuPlan.messageItems(plainText: plain, canReply: true).isEmpty)
+    }
 }

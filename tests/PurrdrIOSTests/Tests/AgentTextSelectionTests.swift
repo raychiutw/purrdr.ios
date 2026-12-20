@@ -34,15 +34,17 @@ struct AgentTextSelectionTests {
 
     /// 開好聊天,回傳列表裡 Agent 訊息的文字元件與列表的 controller。
     func mountedText(
-        markdown: String = "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`."
+        markdown: String = "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`.",
+        userText: String? = nil
     ) async throws -> (ConversationLayoutTests.Mounted, MarkdownSegmentTextView, ChatListViewController) {
-        let line = ConversationLayoutTests.textLine(1, markdown)
+        let line = userText.map { ConversationLayoutTests.userLine(1, $0) } ?? ConversationLayoutTests.textLine(1, markdown)
+        let needle = userText == nil ? "The export now writes" : "keep"
         let mounted = try await Self.layoutTests.open(window: [line], sceneActive: true)
         try await Self.layoutTests.waitForFollow(mounted)
         var textView: MarkdownSegmentTextView?
         for _ in 0..<300 {
             mounted.window.layoutIfNeeded()
-            textView = Self.findTextViews(mounted.window).first { $0.text.contains("The export now writes") && $0.window != nil }
+            textView = Self.findTextViews(mounted.window).first { $0.text.contains(needle) && $0.window != nil }
             if textView != nil { break }
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -94,6 +96,83 @@ struct AgentTextSelectionTests {
         #expect(menu.children.map { ($0 as? UIMenu)?.identifier.rawValue ?? $0.title }
             == [UIMenu.Identifier.standardEdit.rawValue, "Copy as Markdown", UIMenu.Identifier.lookup.rawValue])
         #expect(!menu.children.contains { $0.title == "Quote" || $0.title == "Quote Message" }, "引用已由訊息選單的回覆取代(#1525)")
+    }
+
+    @Test("使用者訊息是可選取的文字:原樣顯示、指令上色、長按交給訊息選單、「選擇」選到那個字(#1526)")
+    func userMessageIsSelectableText() async throws {
+        let (mounted, text, controller) = try await mountedText(userText: "/deploy **keep** this")
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        #expect(text.text == "/deploy **keep** this", "使用者的字不當 Markdown 轉換")
+        #expect(text.isSelectable && !text.isEditable)
+        #expect(text.leavesLongPressToMessageMenu)
+        // 指令上主色,其餘是一般文字色。
+        let command = try #require(text.attributedText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor)
+        let rest = try #require(text.attributedText.attribute(.foregroundColor, at: 12, effectiveRange: nil) as? UIColor)
+        #expect(command != rest, "指令沒有上色")
+        // 「選擇」選取長按位置的那個字。
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let word = (text.text as NSString).range(of: "this")
+        let start = try #require(text.position(from: text.beginningOfDocument, offset: word.location))
+        let end = try #require(text.position(from: start, offset: word.length))
+        let wordRange = try #require(text.textRange(from: start, to: end))
+        let rect = try #require(text.selectionRects(for: wordRange).first).rect
+        controller.selectMessageText(at: text.convert(CGPoint(x: rect.midX, y: rect.midY), to: scroll))
+        #expect(text.isFirstResponder)
+        #expect((text.text as NSString).substring(with: text.selectedRange) == "this")
+    }
+
+    @Test("使用者訊息的泡泡依文字寬度:短訊息不撐成滿版,長訊息不超過可用寬(#1526)")
+    func userBubbleWidthFollowsTheText() async throws {
+        let (shortMounted, shortText, _) = try await mountedText(userText: "keep")
+        defer { shortMounted.chat.cancel(); shortMounted.window.isHidden = true }
+        let available = shortMounted.window.bounds.width
+        #expect(shortText.frame.width < available / 2, "短訊息的文字寬 \(shortText.frame.width) 撐成接近滿版(可用 \(available))")
+        let (longMounted, longText, _) = try await mountedText(userText: "keep " + String(repeating: "a long sentence that wraps ", count: 12))
+        defer { longMounted.chat.cancel(); longMounted.window.isHidden = true }
+        #expect(longText.frame.width <= longMounted.window.bounds.width)
+        #expect(longText.frame.width > longMounted.window.bounds.width / 2, "長訊息沒有用到可用寬")
+    }
+
+    @Test("VoiceOver:Agent 回覆與使用者訊息都有「回覆、複製、選擇、分享」輔助使用動作,清單來自 messageItems(#1526)")
+    func messageActionsForVoiceOver() async throws {
+        let (agentMounted, agentText, _) = try await mountedText()
+        let expected = ChatListMenuPlan.messageItems(plainText: "x", canReply: agentMounted.model.canReply).map(\.presentation.title)
+        #expect(expected.contains("Copy Message") && expected.contains("Share"))
+        defer { agentMounted.chat.cancel(); agentMounted.window.isHidden = true }
+        let agentElement = try #require((agentText.accessibilityElements ?? []).first as? UIAccessibilityElement)
+        #expect(agentElement.accessibilityCustomActions?.map(\.name) == expected)
+        let (userMounted, userText, _) = try await mountedText(userText: "keep this")
+        defer { userMounted.chat.cancel(); userMounted.window.isHidden = true }
+        #expect(userText.accessibilityCustomActions?.map(\.name) == expected)
+    }
+
+    @Test("使用者訊息的指令上色:`$skill` 與已知清單才上色,不是指令的不上色(#1526)")
+    func commandRangesCoverSkillsAndKnownNames() {
+        let text = "/go then $imagegen and /tmp/x and /grill"
+        let ranges = UserBubbleView.commandRanges(in: text, known: ["$imagegen", "/grill"])
+        let ns = text as NSString
+        #expect(ranges.map { ns.substring(with: $0) } == ["/go", "$imagegen", "/grill"])
+        #expect(UserBubbleView.commandRanges(in: "see /grill", known: []).isEmpty)
+    }
+
+    @Test("showPlain:超出文字長度的上色範圍被略過,不崩潰也不上色(#1526)")
+    func outOfBoundsCommandRangesAreIgnored() {
+        let view = MarkdownSegmentTextView(frame: .zero, textContainer: nil)
+        view.configureForReading()
+        view.showPlain("hello", commandRanges: [NSRange(location: 3, length: 10), NSRange(location: 0, length: 2)], category: .large)
+        let color = { (i: Int) in view.attributedText.attribute(.foregroundColor, at: i, effectiveRange: nil) as? UIColor }
+        #expect(color(0) != color(4), "合法範圍沒上色")
+        #expect(color(3) == color(4), "越界範圍不該上色")
+    }
+
+    @Test("使用者訊息點兩下直接選取:文字元件有點兩下手勢且會啟動(#1526)")
+    func userMessageDoubleTapSelects() async throws {
+        let (mounted, text, _) = try await mountedText(userText: "keep this")
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        let taps = (text.gestureRecognizers ?? []).compactMap { $0 as? UITapGestureRecognizer }.filter { $0.numberOfTapsRequired == 2 }
+        #expect(!taps.isEmpty, "找不到點兩下手勢")
+        for tap in taps { #expect(text.gestureRecognizerShouldBegin(tap)) }
+        #expect(text.isSelectable)
     }
 
     @Test("訊息文字的長按不進入文字選取,交給訊息選單(#1523);點兩下的選取不受影響")

@@ -200,6 +200,17 @@ public struct ConversationView: View {
                 default: ChatListMenuEntry(item: menuItem) { Clipboard.copy(plain) }
                 }
             }
+        case .user(let bubble):
+            // 使用者訊息(#1526):與 Agent 回覆同一組選單,內容是使用者打的字。
+            let plain = MessagePlainText.make(user: bubble)
+            return ChatListMenuPlan.messageItems(plainText: plain, canReply: model.canReply).map { menuItem in
+                switch menuItem {
+                case .reply: ChatListMenuEntry(item: menuItem) { model.quote(bubble.text) }
+                case .shareMessage: ChatListMenuEntry(item: menuItem, shareText: plain)
+                case .selectMessage: ChatListMenuEntry(item: menuItem, selectsText: true)
+                default: ChatListMenuEntry(item: menuItem) { Clipboard.copy(plain) }
+                }
+            }
         case .shell(let run):
             let output = ShellRunDisplay(run: run).copyableOutput
             return ChatListMenuPlan.items(for: .shell(hasCopyableOutput: output != nil)).map { menuItem in
@@ -801,6 +812,22 @@ struct UserBubbleView: View {
         return attributed
     }
 
+    /// 要上色的指令範圍(UTF-16)。
+    static func commandRanges(in text: String, known: Set<String>) -> [NSRange] {
+        SlashToken.ranges(in: text, known: known).map { NSRange($0, in: text) }
+    }
+
+    /// iOS 與 Agent 回覆同一個可選取文字元件(#1526);其他平台照舊 SwiftUI `Text`。
+    @ViewBuilder private var bubbleText: some View {
+        #if canImport(UIKit)
+        UserMessageTextView(
+            text: bubble.displayText,
+            commandRanges: Self.commandRanges(in: bubble.displayText, known: slashNames))
+        #else
+        Text(Self.highlighted(bubble.displayText, known: slashNames)).textSelection(.enabled)
+        #endif
+    }
+
     var body: some View {
         HStack {
             Spacer(minLength: 44)
@@ -814,11 +841,12 @@ struct UserBubbleView: View {
                 }
                 ForEach(bubble.filePaths, id: \.self) { UserFileCardView(path: $0) }
                 if !bubble.displayText.isEmpty {
-                    Text(Self.highlighted(bubble.displayText, known: slashNames))
-                        .textSelection(.enabled)
+                    bubbleText
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .userBubbleFill()
+                        .messageMenu(plainText: MessagePlainText.make(user: bubble))
+                        .environment(\.agentMessageMarkdown, bubble.text)
                 }
                 if let date = bubble.date {
                     Text(date, format: .dateTime.hour().minute())
