@@ -297,4 +297,4 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 - app 快捷鍵只用 Command;終端機聚焦時 Control 組合鍵與 Esc 送往遠端(組字中除外：實體鍵盤的所有按鍵交給輸入法)。
 - 完整的逐畫面檢核清單在 `docs/research/apple-hig-drover-chat.md` 第 20 節，實作每個畫面時逐項檢查。
 
-- **輸入框內動作鈕兩態**(#1366,`ComposerActionMode`):Agent 工作中、非唯讀、非離線且沒有可送的內容(沒文字也沒附件)時是停止(`stop.fill`,`composer.stop`,點一下送 Esc、長按有強制結束),有內容或送出中是送出(向上箭頭,`composer.send`),清空又回停止;兩顆同尺寸、觸控範圍 ≥ 44pt,VoiceOver 標籤各自獨立(「Stop <Agent>」、「Send」)。工作中膠囊(`StopBar`)只剩狀態、計時、背景子 Agent 與停止結果,不再放停止鈕。
+- **輸入框內動作鈕兩態**(#1366,`ComposerActionMode`):Agent 工作中、非唯讀、非離線、鍵盤沒升起且沒有可送的內容(沒文字也沒附件)時是停止(`stop.fill`,`composer.stop`,點一下送 Esc、長按有強制結束),有內容、送出中或點開鍵盤(輸入框有焦點,不等打字)是送出(向上箭頭,`composer.send`;沒內容時是停用樣式),收起鍵盤且沒有內容又回停止;兩顆同尺寸、觸控範圍 ≥ 44pt,VoiceOver 標籤各自獨立(「Stop <Agent>」、「Send」)。工作中膠囊(`StopBar`)只剩狀態、計時、背景子 Agent 與停止結果,不再放停止鈕。
