@@ -13,7 +13,7 @@ public struct AnswerEcho: Equatable, Sendable {
         public enum Position: Equatable, Sendable {
             /// 回答時對話還是空的:之後的任何列都算新的。
             case start
-            /// 回答時對話最後一列的 id。
+            /// 回答時對話紀錄最後一列的 id(不含本機的送出回音)。
             case entry(String)
         }
 
@@ -22,19 +22,32 @@ public struct AnswerEcho: Equatable, Sendable {
         /// (工具串的後續步驟與結果會原地更新同一列,所以要記基準才分得出哪些是回答之後才有的。)
         public var steps: Int
         public var filledResults: Int
+        /// 回答當下還在等紀錄確認的送出回音:回答之前就送出的,不算回答之後的新一輪。
+        public var pendingPromptIDs: Set<String>
 
-        public init(position: Position, steps: Int = 0, filledResults: Int = 0) {
+        public init(position: Position, steps: Int = 0, filledResults: Int = 0, pendingPromptIDs: Set<String> = []) {
             self.position = position
             self.steps = steps
             self.filledResults = filledResults
+            self.pendingPromptIDs = pendingPromptIDs
         }
 
         /// 對話目前的位置(回答成功的當下記下)。
+        /// 錨點只綁對話紀錄的列:本機送出回音被確認時 id 會換成紀錄的使用者訊息,而且沒有時間的新紀錄會排在它前面,
+        /// 綁在它上面不是找不到錨點(回音永遠保留),就是看不到之後的新紀錄。
         public static func current(in entries: [ConversationEntry]) -> Anchor {
-            guard let last = entries.last else { return Anchor(position: .start) }
-            guard case .item(.toolRun(let run)) = last else { return Anchor(position: .entry(last.id)) }
+            let pending = Set(entries.compactMap { entry -> String? in
+                if case .echo = entry { entry.id } else { nil }
+            })
+            guard let last = entries.last(where: { if case .item = $0 { true } else { false } }) else {
+                return Anchor(position: .start, pendingPromptIDs: pending)
+            }
+            guard case .item(.toolRun(let run)) = last else {
+                return Anchor(position: .entry(last.id), pendingPromptIDs: pending)
+            }
             return Anchor(
-                position: .entry(last.id), steps: run.steps.count, filledResults: AnswerEcho.filledResultCount(run))
+                position: .entry(last.id), steps: run.steps.count, filledResults: AnswerEcho.filledResultCount(run),
+                pendingPromptIDs: pending)
         }
     }
 
@@ -79,7 +92,7 @@ public struct AnswerEcho: Equatable, Sendable {
         for entry in fresh {
             switch entry {
             case .echo:
-                startsNewTurn = true
+                if !anchor.pendingPromptIDs.contains(entry.id) { startsNewTurn = true }
             case .item(.user):
                 startsNewTurn = true
             case .item(.toolRun):
