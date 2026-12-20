@@ -496,15 +496,27 @@ struct TerminalKeyBar: View {
         }
     }
 
+    /// 每顆鍵等寬、可視寬度剛好放得下整數顆(#1504):捲動區在貼上鍵旁不再露出被切半的鍵(原本 alt 只剩「al」)。
+    /// 單顆鍵的基準寬度(最寬的 shift)跟字級縮放,字級大時一次看到的鍵變少、靠捲動。
+    @ScaledMetric(relativeTo: .subheadline) private var keyUnitWidth: CGFloat = 62
+    @State private var scrollerWidth: CGFloat = 0
+
+    private var keyWidth: CGFloat? {
+        TerminalKeyBarLayout.cellWidth(scrollerWidth: scrollerWidth, unitWidth: keyUnitWidth)
+    }
+
     private var keyScroller: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(Self.keys) { key in
-                    BarKeyButton(key: key, model: model, screen: screen)
+                    BarKeyButton(key: key, model: model, screen: screen, width: keyWidth)
                 }
             }
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.width } action: { _, width in scrollerWidth = width }
     }
 
     @ViewBuilder
@@ -540,6 +552,8 @@ struct BarKeyButton: View {
     let key: BarKey
     let model: any TerminalSessionModel
     let screen: TerminalScreenHandle
+    /// 按鍵列給的等寬寬度;`nil`(還沒量到)時退回最小 44pt。
+    var width: CGFloat?
 
     @State private var repeatTask: Task<Void, Never>?
     /// 長按已經送過了:放開時那次點擊不再多送一次。
@@ -569,8 +583,10 @@ struct BarKeyButton: View {
                 }
             }
             .font(.purrdr(.inlineCode(of: .subheadline)).weight(.semibold))
-            .padding(.horizontal, 8)
+            .lineLimit(1)
+            .padding(.horizontal, 2)
             .frame(minWidth: 44, minHeight: 44)
+            .frame(width: width.map { max($0 - TerminalKeyBarLayout.keyOuterInset * 2, 44) })
             .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked, onPressChange: key.repeatsWhenHeld ? { pressing in
@@ -682,7 +698,7 @@ struct TerminalKeyButtonStyle: ButtonStyle {
                 .foregroundStyle(appearance.text == .primary ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
                 .background(fillStyle(appearance.fill), in: .capsule)
                 // 相鄰的鍵不黏在一起。
-                .padding(2)
+                .padding(TerminalKeyBarLayout.keyOuterInset)
                 .onChange(of: configuration.isPressed) { _, pressing in onPressChange?(pressing) }
         }
 
