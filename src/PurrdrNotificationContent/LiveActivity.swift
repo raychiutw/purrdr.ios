@@ -152,11 +152,9 @@ public enum LiveActivityRules {
 
     public static func localPairing(hostID: String) -> String { localPairingPrefix + hostID }
 
-    /// Agent 種類代號的顯示名稱;不認得的原樣。
-    /// 小工具 extension 不能帶核心(記憶體上限),所以這裡是顯示用的對照表,不是以 Agent 名稱分流的邏輯。
-    private static let agentNames: [String: String] = ["claude": "Claude Code", "codex": "Codex", "agy": "Antigravity"]
-
-    public static func agentName(_ code: String) -> String { agentNames[code] ?? code }
+    /// Agent 種類代號(正式名稱或別名)的顯示名稱;不認得的原樣。
+    /// 小工具 extension 不能帶核心(記憶體上限),所以名稱表在 `AgentNames`,是顯示用的對照表,不是以 Agent 名稱分流的邏輯。
+    public static func agentName(_ code: String) -> String { AgentNames.displayNames[AgentNames.canonical(code)] ?? code }
 
     /// 這幾列是不是來自多台主機(依推播配對分):只有一台就不必在每列寫主機名稱。
     public static func showsHost(in rows: [LiveActivityRow]) -> Bool {

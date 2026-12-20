@@ -241,3 +241,10 @@ public enum SnapshotEdit {
         response["result"] = result
     }
 }
+
+extension Fixtures {
+    /// 真實錄製的 Agent `/` 選單(`Fixtures/slash-menu/<名稱>.txt`;來源 purrdr.host integration/0.28.0 的 fixtures)。
+    public static func slashMenu(_ name: String) -> String {
+        String(decoding: file("slash-menu/\(name).txt"), as: UTF8.self)
+    }
+}

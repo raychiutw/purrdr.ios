@@ -85,3 +85,11 @@ struct ProtocolSyncFeatureTests {
         #expect(!result.commands.isEmpty)
     }
 }
+
+@Suite("slash_list_agents 功能旗標")
+struct SlashListAgentsFeatureTests {
+    @Test("能力名稱是 slash_list_agents")
+    func capabilityName() {
+        #expect(HostServiceFeature.slashListAgents.capabilityName == "slash_list_agents")
+    }
+}

@@ -131,8 +131,8 @@ struct ConnectionIndependenceTests {
         var engine = ConnectionFailoverEngine(
             paths: [.init(id: a, isRelay: false), .init(id: b, isRelay: false), .init(id: c, isRelay: false)], enabled: true,
             allowsRelay: false, configuredCurrent: a, now: now)
-        _ = engine.noteFailure(.identityMismatch, now: now)  // a 被擋,換到 b
-        _ = engine.noteFailure(.identityMismatch, now: now)  // b 被擋,換到 c
+        _ = engine.note(.unusable(.identityMismatch), now: now)  // a 被擋,換到 b
+        _ = engine.note(.unusable(.identityMismatch), now: now)  // b 被擋,換到 c
         #expect(engine.skipped[a] == .identityMismatch && engine.skipped[b] == .identityMismatch)
         engine.resetIdentityBlock(of: a)
         #expect(engine.skipped[a] == nil)

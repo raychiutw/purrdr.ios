@@ -15,7 +15,7 @@ import PurrdrCore
 ///   預覽讀不到時完成沒有動態、不粗體,「需要你」與預覽無關、照常運作;
 /// - 輪詢是取樣:若一輪的「工作中」完全落在兩次輪詢之間,前後同樣是完成,就不算新動態;
 /// - 快照整個是空的(主機剛重啟或重連)時不修剪已記的 Tab,無害:之後有 Tab 時才依實際存在的清理。
-/// 記錄只存這支裝置(不同步、不進分享連結、不上傳),以主機鍵與 Tab 為鍵,刪除主機時清掉。
+/// 記錄只存這支裝置(不同步、不上傳),以主機鍵與 Tab 為鍵,刪除主機時清掉。
 public enum ChatActivity: String, Codable, Equatable, Sendable {
     case needsYou
     case done

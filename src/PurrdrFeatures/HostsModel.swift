@@ -189,10 +189,10 @@ public final class HostsModel {
     private let demoConsent: any HostWriteConsentStore
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
     private let hostConsent: any HostWriteConsentStore
-    private let agentIntegrationConsent: any AgentIntegrationConsentStoring
     private let fileManagementSettings: any FileManagementSettingsStoring
     /// 每個聊天上次用的模式(聊天或終端機,#1193)。
     private let chatModes: any ChatModeStoring
+    private let agentRegistrations: any AgentRegistrationStoring
     private var questionDraftsDirectory: URL?
 
     /// 這個聊天上次用的模式(#1193);沒有記錄是聊天。
@@ -229,6 +229,13 @@ public final class HostsModel {
     @ObservationIgnored let connectionDependencies: HostConnectionDependencies
     /// 自動備援引擎(#1271):每台開了自動備援的主機一份,只在記憶體(不存檔、不同步)。
     @ObservationIgnored private var failovers: [UUID: HostFailover] = [:]
+    /// 撥號事件的單一通道:所有連線的送出端只 `yield`,唯一的 `@MainActor` 消費者依序處理。
+    @ObservationIgnored private let dialChannel = DialChannel()
+    @ObservationIgnored private var dialConsumer: Task<Void, Never>?
+    @ObservationIgnored private var dialEpochs: [ConnectionSlot: Int] = [:]
+    @ObservationIgnored private var nextDialEpoch = 0
+    /// 消費者處理過幾個事件(含被丟掉的);測試等它追上送出的數量。
+    @ObservationIgnored package private(set) var processedDialEvents = 0
     /// 使用者手動指定「目前使用」後,下一次建立引擎從那組開始(不是優先序第一組)。
     @ObservationIgnored private var failoverStartOverrides: [UUID: ConnectionID] = [:]
     /// 備援狀態有變就加一:畫面讀 `failoverStatus(of:)` 時依賴它(引擎本身不是觀察對象)。
@@ -269,9 +276,9 @@ public final class HostsModel {
         attachmentStore: any AttachmentStore = FileAttachmentStore.app(),
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
-        agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
         fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
         chatModes: any ChatModeStoring = InMemoryChatModes(),
+        agentRegistrations: any AgentRegistrationStoring = InMemoryAgentRegistrations(),
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
@@ -315,9 +322,9 @@ public final class HostsModel {
         self.hostIcons = hostIcons
         self.demoConsent = demoConsent
         self.hostConsent = hostConsent
-        self.agentIntegrationConsent = agentIntegrationConsent
         self.fileManagementSettings = fileManagementSettings
         self.chatModes = chatModes
+        self.agentRegistrations = agentRegistrations
         self.pushService = pushService
         pushDevices = pushService.map(PushDevicesModel.init(service:))
         pushUsage = pushService.map(PushUsageModel.init(service:))
@@ -330,14 +337,16 @@ public final class HostsModel {
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
-            consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
+            consent: hostConsent, leftoverClearers: connection.leftoverClearers, operationTimings: { [weak self] in self?.operationTimings },
             recordHostIdentity: { [weak self] fingerprint, slot in self?.recordHostIdentity(fingerprint, at: slot) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
-            })
+            },
+            dialEvents: { [weak self] slot in self?.makeDialEventSink(for: slot) })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
+        self.offlineQueues.diagnosticEvents = { [weak self] in self?.diagnosticEvents ?? .discarding }
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,
@@ -352,7 +361,6 @@ public final class HostsModel {
             skeletonRowCounts: skeletonRowCounts,
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
-            agentIntegrationConsent: agentIntegrationConsent,
             fileManagementSettings: fileManagementSettings,
             questionDrafts: { host in
                 guard case .host(let id) = host else { return nil }
@@ -502,7 +510,7 @@ public final class HostsModel {
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
-            canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
+            hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil, failoverNote: isReady ? configuration.flatMap(failoverNote(for:)) : nil,
             triedConnectionCount: configuration.flatMap { failoverStatus(of: $0.id)?.triedCount })
     }
@@ -1122,9 +1130,9 @@ public final class HostsModel {
         // 它在排程時就記下了配對雜湊。
         pushService?.forgetLocalRecord(hostID: id.uuidString)
         hostConsent.revokeAll(host: id.uuidString)
-        agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
         fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
         chatModes.forget(hostKey: HostSelection.host(id).storedValue)
+        agentRegistrations.forget(hostKey: HostSelection.host(id).storedValue)
         agentList.chatSeen.forget(host: .host(id))
         relayUsageLog.removeHost(id.uuidString)
         if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
@@ -1351,12 +1359,6 @@ public final class HostsModel {
 
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
         connections.ssh.hostServiceInstaller(for: configuration)
-    }
-
-    /// 主機的分享連結(QR code 內容)。不含任何祕密。
-    public func shareLink(for id: UUID) -> URL? {
-        // 中繼主機不提供分享連結(#979):連結不含憑證或金鑰,而中繼設定換一支裝置也用不了(`url(sharing:)` 回 `nil`)。
-        hosts.first { $0.id == id }.flatMap { HostShareLink.url(sharing: $0) }
     }
 
     /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開主機服務子頁的主機。所有主機都在同一個列表，所以不改選取中主機。
@@ -1717,10 +1719,14 @@ public final class HostsModel {
         member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
         member.list.updates.onConnected = { [weak member, weak self] in
             member?.connectionEstablished()
+            if case .host(let id) = host, let self {
+                member?.registerActivations(
+                    hostKey: host.storedValue, enabled: { [weak self] in self?.enabledAgents(on: .host(id)) ?? [] }, store: self.agentRegistrations,
+                    onFailure: { [weak self] in self?.diagnostics.error("Couldn’t register the activated agents on a host") })
+            }
             if case .host(let id) = host { Task { await self?.recordRelayUsage(only: id) } }
         }
         attachRelayDiagnostics(to: member, host: host)
-        attachFailover(to: member, host: host)
         return member
     }
 
@@ -1817,6 +1823,20 @@ public final class HostsModel {
         didSave(updated, selectingHost: false)
     }
 
+    /// 連線編輯頁的「改用這組連線」(#1498)只在這一組不是目前使用時提供。
+    public func canUseConnection(_ connection: ConnectionID, of id: UUID) -> Bool {
+        guard let host = hosts.first(where: { $0.id == id }) else { return false }
+        return host.currentConnectionID != connection && host.connections.contains { $0.id == connection }
+    }
+
+    /// 「改用這組連線」:改用成功回 `true`(畫面接著退回連線方式頁);不是可改用的那組(已是目前使用、不存在)回 `false`。
+    @discardableResult
+    public func useConnection(_ connection: ConnectionID, of id: UUID) throws -> Bool {
+        guard canUseConnection(connection, of: id) else { return false }
+        try selectConnection(connection, of: id)
+        return true
+    }
+
     /// 自動備援開關:只有存 2 組以上才能開(否則維持關)。只存這支裝置、不同步;備援引擎在 P15。
     public func setAutomaticFailover(_ enabled: Bool, of id: UUID) throws {
         guard var host = hosts.first(where: { $0.id == id }) else { return }
@@ -1835,6 +1855,12 @@ public final class HostsModel {
         try commitLocalConnectionChange(host)
     }
 
+    /// 這一組能不能刪:主機還有其他組時才行(最後一組不能刪)。
+    public func canRemoveConnection(_ connection: ConnectionID, of id: UUID) -> Bool {
+        guard let host = hosts.first(where: { $0.id == id }) else { return false }
+        return host.connections.count > 1 && host.connections.contains { $0.id == connection }
+    }
+
     /// 刪一組連線方式:最後一組不能刪。刪掉的那組的裝置權杖清掉並請主機撤銷(HTTPS 直接撤銷;SSH 組經臨時橋接、中繼組連同後台配對,
     /// 不等待、失敗不擋刪除);刪的是目前使用那組時改用第一組並重連。回傳是否真的刪了。
     @discardableResult
@@ -1846,6 +1872,7 @@ public final class HostsModel {
         let removed = host.selectingConnection(connection)
         let secret = try? credentials.secrets.secret(for: id)
         try store.save(updated)
+        connectionAdditions.connectionRemoved(connection, onHost: id)
         // 最後一組 OpenSSH 被刪:共用的密碼或私鑰不再有人用,一併清掉(先前連線備份還記著 OpenSSH 時留著,改回去才不必重新輸入)。
         if !updated.connections.contains(where: { $0.connection.method == .openSSH }), updated.previousConnection(.openSSH) == nil {
             try? credentials.secrets.setSecret(nil, for: id)
@@ -1897,10 +1924,11 @@ public final class HostsModel {
         var startingAt = failoverStartOverrides.removeValue(forKey: stored.id)
         if let existing = failovers[stored.id] {
             if !existing.signature.needsRebuild(for: signature) {
-                for id in existing.signature.replacedIdentities(in: signature) { existing.engine.resetIdentityBlock(of: id) }
+                for id in existing.signature.replacedIdentities(in: signature) { existing.engine.resetIdentityBlock(of: id); existing.health[id] = nil }
                 existing.signature = signature
                 if let startingAt {
                     existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored))
+                    existing.health = [:]
                 }
                 return existing
             }
@@ -1909,7 +1937,6 @@ public final class HostsModel {
         }
         let created = HostFailover(host: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored), now: Date())
         failovers[stored.id] = created
-        if let member = members[.host(stored.id)] { attachFailover(to: member, host: .host(stored.id), failover: created) }
         return created
     }
 
@@ -1928,51 +1955,78 @@ public final class HostsModel {
         return stored.selectingConnection(failover.engine.active)
     }
 
-    private func attachFailover(to member: HostMember, host: HostSelection) {
-        guard case .host(let id) = host, let stored = hosts.first(where: { $0.id == id }), let failover = failover(for: stored) else { return }
-        attachFailover(to: member, host: host, failover: failover)
+    /// 一個撥號事件加上它所屬的連線實例(`epoch`:每次建立連線遞增,舊連線晚到的事件靠它辨識)。
+    struct DialEnvelope: Sendable {
+        var slot: ConnectionSlot
+        var epoch: Int
+        var event: DialEvent
     }
 
-    private func attachFailover(to member: HostMember, host: HostSelection, failover: HostFailover) {
-        guard case .host(let id) = host else { return }
-        let generation = failover.generation
-        member.list.updates.failoverObserver = { [weak self, weak failover] signal in
-            guard let self, let failover, failover.generation == generation else { return }
-            self.handleFailover(signal, hostID: id, failover: failover)
+    /// 為剛建立的連線交出撥號事件的送出端:登記這一組的新 `epoch`(同一組換路再回來時,舊連線晚到的事件不會被當成新連線的)。
+    /// 送出端只做同步的 `yield`(依呼叫順序進同一條 stream),由唯一的消費者依序處理,所以事件不會亂序。
+    package func makeDialEventSink(for slot: ConnectionSlot) -> @Sendable (DialEvent) -> Void {
+        startDialEventConsumer()
+        nextDialEpoch += 1
+        let epoch = nextDialEpoch
+        dialEpochs[slot] = epoch
+        let continuation = dialChannel.continuation
+        return { event in continuation.yield(DialEnvelope(slot: slot, epoch: epoch, event: event)) }
+    }
+
+    private func startDialEventConsumer() {
+        guard dialConsumer == nil else { return }
+        let stream = dialChannel.stream
+        dialConsumer = Task { @MainActor [weak self] in
+            for await envelope in stream {
+                guard let self else { return }
+                self.receive(envelope)
+            }
         }
     }
 
-    private func handleFailover(_ signal: HostUpdates.FailoverSignal, hostID: UUID, failover: HostFailover) {
-        guard hosts.contains(where: { $0.id == hostID }) else { return }
+    private func receive(_ envelope: DialEnvelope) {
+        defer { processedDialEvents += 1 }
+        guard dialEpochs[envelope.slot] == envelope.epoch else { return }
+        handleDialEvent(envelope.event, hostID: envelope.slot.host, connection: envelope.slot.connection)
+    }
+
+    /// 撥號事件(spec #1494):連線層直接說「這組連上、連不上、卡住、掉線」,各組一份 `PathHealth` 判斷,引擎只決定換誰。
+    /// 不是現在用的那組(換路前舊連線晚到的事件)、備援沒開的主機一律忽略。`package` 讓測試直接推事件。
+    package func handleDialEvent(_ event: DialEvent, hostID: UUID, connection: ConnectionID) {
+        guard let stored = hosts.first(where: { $0.id == hostID }), let failover = failover(for: stored),
+            failover.engine.active == connection
+        else { return }
         let now = Date()
         var reason = "connect_failed"
-        let decision: ConnectionFailoverEngine.Decision
-        switch signal {
-        case .connected:
-            failover.engine.noteConnected()
-            if failover.noneAvailable {
-                failover.noneAvailable = false
-                failoverRevision += 1
-            }
-            return
-        case .lost(let error):
-            // 連上之後掉線 = 重新建立連線:依優先序從第一組重新開始試(只有真的連不上的錯誤才算;身分不符、要配對等由 failed 處理)。
-            guard case .connectFailed? = FailoverClassifier.failure(of: error, now: now) else { return }
+        var decision: ConnectionFailoverEngine.Decision = .stay
+        if case .dropped = event {
+            // 連上過的連線掉了 = 重新建立連線:依 ADR-0033 回優先序第一組;掉的就是第一組時進入「接回中」(由 PathHealth 處理)。
             reason = "connection_lost"
             decision = failover.engine.noteConnectionLost(now: now)
-        case .connectingStuck:
-            reason = "stuck"
-            decision = failover.engine.noteFailure(.stuck, now: now)
-        case .failed(let error):
-            guard let failure = FailoverClassifier.failure(of: error, now: now) else { return }
-            switch failure {
-            case .identityMismatch: reason = "identity_mismatch"
-            case .relayLimit: reason = "relay_limit"
-            case .needsPairing: reason = "needs_pairing"
-            default: break
+            if case .switched = decision {
+                failover.health = [:]
+            } else {
+                _ = failover.health[connection, default: PathHealth()].note(event)
             }
-            // 連上過的連線:單次失敗不算掉線(引擎要連續 2 次才當作重新建立、回到第一組)。
-            decision = failover.engine.noteFailure(failure, now: now)
+        } else {
+            guard let verdict = failover.health[connection, default: PathHealth()].note(event) else { return }
+            switch verdict {
+            case .up:
+                if failover.noneAvailable {
+                    failover.noneAvailable = false
+                    failoverRevision += 1
+                }
+            case .down:
+                if case .dialStalled = event { reason = "stuck" }
+            case .unusable(let failure):
+                switch failure {
+                case .identityMismatch: reason = "identity_mismatch"
+                case .relayLimit: reason = "relay_limit"
+                case .needsPairing: reason = "needs_pairing"
+                }
+            }
+            decision = failover.engine.note(verdict, now: now)
+            if case .switched = decision { failover.health = [:] }
         }
         applyFailover(decision, hostID: hostID, failover: failover, reason: reason)
         failoverRevision += 1
@@ -1998,7 +2052,7 @@ public final class HostsModel {
                 ]))
             // 舊連線關閉、換成新那組重建(退避與計次都屬於各自的連線,所以換路後從頭開始)。
             // 全部連不上時,繞回來的換路要先等 `switchDelay`(5 秒起倍增、上限 60 秒):新連線的退避從頭算,不節流兩組會輪流狂撥(中繼還耗額度)。
-            // 等待期間舊成員的訊號因 generation 已變而被丟掉。
+            // 等待期間舊連線晚到的撥號事件因「不是現在用的那組」而被丟掉。
             let delay = failover.engine.switchDelay
             let generation = failover.generation
             if delay > .zero {
@@ -2033,9 +2087,10 @@ public final class HostsModel {
         if updated.automaticFailover, let live {
             failoverStartOverrides[updated.id] = live
             if let created = failover(for: updated) {
-                if wasConnected { created.engine.noteConnected() }
-                // 正在用的成員還連著舊引擎的訊號:換成新引擎的。
-                if let member = members[.host(updated.id)] { attachFailover(to: member, host: .host(updated.id)) }
+                if wasConnected {
+                    created.engine.note(.up, now: Date())
+                    created.health[created.engine.active] = { var h = PathHealth(); _ = h.note(.connected); return h }()
+                }
             }
         }
         failoverRevision += 1
@@ -2142,10 +2197,9 @@ extension PushService {
 @MainActor
 public struct HostSettings: Equatable {
     public let youShouldKnow: YouShouldKnowModel?
-    public let codexLauncher: CodexLauncherModel?
 
     public nonisolated static func == (lhs: HostSettings, rhs: HostSettings) -> Bool {
-        lhs.youShouldKnow === rhs.youShouldKnow && lhs.codexLauncher === rhs.codexLauncher
+        lhs.youShouldKnow === rhs.youShouldKnow
     }
 }
 
@@ -2184,8 +2238,7 @@ public struct HostOverview: Equatable, Sendable {
     /// 已存且已確認的主機(HTTPS 與 SSH 橋接):主機服務版本、更新與已配對裝置。
     public var showsHostService: Bool
     public var showsLoginShell: Bool
-    public var canShare: Bool
-    /// You should know、Codex 啟動器與用量擷取。
+    /// You should know 與用量擷取。
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。
     public var isSaved: Bool
@@ -2253,4 +2306,16 @@ extension HostConfiguration.ConnectionMethod {
         case .relay: String(localized: "Relay Mode")
         }
     }
+}
+
+/// 撥號事件的 stream 與 continuation(HostsModel 一份);`deinit` 時結束它,消費者隨之結束。
+private final class DialChannel: Sendable {
+    let stream: AsyncStream<HostsModel.DialEnvelope>
+    let continuation: AsyncStream<HostsModel.DialEnvelope>.Continuation
+
+    init() {
+        (stream, continuation) = AsyncStream.makeStream(of: HostsModel.DialEnvelope.self)
+    }
+
+    deinit { continuation.finish() }
 }

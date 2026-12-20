@@ -5,6 +5,7 @@ import Testing
 /// 從對話紀錄或終端機畫面推導出的狀態一律由主機服務解析、經協定送結構化欄位;`src/` 不能再有比對 Agent 文字的入口。
 /// 這份取代先前三份各自為政的守門(`NoSwiftTranscriptParserGuardTests`、`NoHostDisplayParsingGuardTests`、
 /// `NoScreenQuestionAnswerGuardTests`),共用一份禁用名單與一套掃描:**新增禁用項只改下面的表**。
+/// 同一張表也守「Agent 設定沒有同意流程」(#1487):同意存放、同意 sheet、hook 子開關等型別不得加回 `src/`。
 /// 測試替身扮演主機用的實作放 `tests/PurrdrTestSupport`,不在 `src/`。
 @Suite("app 不比對 Agent 輸出文字(原始碼守門)")
 struct NoAgentTextParsingGuardTests {
@@ -36,6 +37,12 @@ struct NoAgentTextParsingGuardTests {
         ("src/PurrdrFeatures/SlashPanelCard.swift", "slash 面板畫面已刪(#1413)"),
         ("src/PurrdrCore/ANSIText.swift", "去 ANSI 只為解析畫面文字(#1413)"),
         ("src/PurrdrCore/AnsweredCardAnchor.swift", "回答後的卡片狀態由請求與回音決定(#1408)"),
+        // Agent 設定的同意流程(#1487、spec #1483):啟用 Agent 就是同意
+        ("src/PurrdrAgentFeatures/AgentIntegrationConsent.swift", "Agent 整合的同意存放與「之後再說」已刪(#1487)"),
+        ("src/PurrdrAgentFeatures/ClaudeHooksSettingsModel.swift", "Claude Code hook 是啟用的一項,不再有獨立開關與同意(#1487)"),
+        ("src/PurrdrFeatures/ClaudeHookOffer.swift", "聊天裡不再有 hook 的獨立入口(#1487)"),
+        ("src/PurrdrHTTPS/HostServiceAgentIntegration.swift", "舊的 agent_integration.* 訊息 app 不再送,改走 agent_activation(#1487)"),
+        ("src/PurrdrFeatures/WriteHostConsent.swift", "統一的「寫入主機設定」同意 sheet 已刪(#1487)"),
     ]
 
     /// 禁用名單。每條都是 #1404–#1412 已刪除、不能加回來的比對入口或 Agent 文字字面值。
@@ -100,6 +107,21 @@ struct NoAgentTextParsingGuardTests {
         // Pane 終端機結束原因(#1412)
         Rule(pattern: #"hasPrefix\("terminal "\)"#, reason: "終端機結束原因讀 code,不比對 reason 文字"),
         Rule(pattern: #"hasSuffix\(" exited"\)"#, reason: "終端機結束原因讀 code,不比對 reason 文字"),
+        // 備援訊號改吃連線層的撥號事件(#1495、spec #1494):不從讀取結果與錯誤型別反推
+        Rule(pattern: #"\bfailoverObserver\b"#, reason: "備援看連線層的 DialEvent(attachDialEvents),不從 HostUpdates 的讀取結果反推"),
+        Rule(pattern: #"\bFailoverClassifier\b"#, reason: "錯誤分類在連線層發生處做(DialFailure.classify)"),
+        Rule(pattern: #"\bFailoverSignal\b"#, reason: "備援訊號改為 DialEvent"),
+        // Agent 設定的同意流程(#1487、spec #1483)
+        Rule(pattern: #"\bAgentIntegrationConsent(Sheet|Storing)?\b"#, reason: "Agent 整合不再逐台主機同意"),
+        Rule(pattern: #"\b(InMemory|UserDefaults)AgentIntegrationConsent\b"#, reason: "同意存放已刪"),
+        Rule(pattern: #"\bagentIntegrationConsent\b"#, reason: "同意存放已刪(含 modifier 與依賴欄位)"),
+        Rule(pattern: #"\bWriteHostConsent(Sheet)?\b|\bwriteHostConsent\("#, reason: "統一的同意 sheet 已刪,啟用 Agent 就是同意"),
+        Rule(pattern: #"\bClaudeHooksSettingsModel\b"#, reason: "hook 是啟用的一項,狀態讀 agent_activation"),
+        Rule(pattern: #"\b(ClaudeHookOffer|claudeHookOffer)\b"#, reason: "聊天的 hook 入口併入同一張狀態卡"),
+        Rule(pattern: #"\b(AgentIntegrationProviding|HostServiceAgentIntegration|AgentIntegrationInstallOutcome)\b"#, reason: "舊的整合安裝介面已刪,聊天只送 agent_activation.enable"),
+        Rule(pattern: #"demoAgentIntegration"#, reason: "「Agent 還沒啟用」的 Demo 情境已刪,規則由 model 測試守"),
+        Rule(pattern: #"\bshouldAskProactively\b"#, reason: "Agent 設定不再主動詢問"),
+        Rule(pattern: #"\b(AntigravityHooksSettingsModel|AntigravityHooksSection|CodexPaneTitleSettingsModel|CodexPaneTitleSection|CodexLauncherSection)\b"#, reason: "子開關已刪,隨 Agent 開關一起啟用"),
     ]
 
     /// 已知例外(相對於 repo 根目錄的路徑加 pattern):**已清空**(#1413 刪掉 slash 面板後,app 不再有任何讀 Agent 畫面文字的地方)。

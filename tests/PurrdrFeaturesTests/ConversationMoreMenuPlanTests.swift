@@ -9,7 +9,7 @@ import Testing
 struct ConversationMoreMenuPlanTests {
     static func full() -> ConversationMoreMenuPlan.Input {
         var input = ConversationMoreMenuPlan.Input()
-        input.usageSummary = UsageSummary(source: .weekly, percent: 93, display: .used, level: .critical)
+        input.usageSummary = UsageSummary(percent: 93, display: .used, level: .critical)
         input.hasPermissionMode = true
         input.permissionModeSubtitle = "Bypass Permissions"
         input.hasModel = true
@@ -61,7 +61,7 @@ struct ConversationMoreMenuPlanTests {
     @Test("副標:用量是最需要注意的一項,權限與模型是目前值,待辦與子 Agent 是進度")
     func subtitles() {
         let input = Self.full()
-        #expect(Self.entry(.usage, input)?.subtitle == "Weekly 93%")
+        #expect(Self.entry(.usage, input)?.subtitle == "Context 93%")
         #expect(Self.entry(.permissionMode, input)?.subtitle == "Bypass Permissions")
         #expect(Self.entry(.model, input)?.subtitle == "Sonnet 5.5 · Medium")
         #expect(Self.entry(.todos, input)?.subtitle == "3 of 7 done")

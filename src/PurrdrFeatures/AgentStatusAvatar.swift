@@ -8,7 +8,7 @@ import SwiftUI
 /// 顏色之外沒有文字或符號旁證,所以形狀差異只靠實心／空心;狀態由列的 VoiceOver 句子念,這裡不另成元素。
 struct AgentStatusAvatar: View {
     enum Content {
-        case agent(AgentID)
+        case agent(AgentID, initials: String? = nil)
         case terminal
     }
 
@@ -53,8 +53,8 @@ struct AgentStatusAvatar: View {
     @ViewBuilder
     private var realAvatar: some View {
         switch content {
-        case .agent(let kind):
-            AgentKindAvatar(kind: kind, size: .row)
+        case .agent(let kind, let initials):
+            AgentKindAvatar(kind: kind, size: .row, initials: initials)
         case .terminal:
             TerminalAvatar()
         }

@@ -99,7 +99,9 @@ struct ConversationReadableMessageTests {
         await Self.answering(connection, lines: Self.shortToolTail)
         let model = Self.model(connection)
         var updates: [ConversationTimeline.Update] = []
-        model.onTimelineUpdate = { updates.append($0) }
+        let attachment = model.attachList()
+        attachment.onTimelineUpdate = { updates.append($0) }
+        defer { withExtendedLifetime(attachment) {} }
         let chat = try await Self.open(model, connection)
         defer { chat.cancel() }
 
@@ -225,7 +227,9 @@ struct ConversationReadableMessageTests {
         await Self.answering(connection, lines: Self.shortToolTail)
         let model = Self.model(connection)
         var causes: [ConversationTimeline.Cause] = []
-        model.onTimelineUpdate = { causes.append($0.cause) }
+        let attachment = model.attachList()
+        attachment.onTimelineUpdate = { causes.append($0.cause) }
+        defer { withExtendedLifetime(attachment) {} }
         let chat = try await Self.open(model, connection)
         defer { chat.cancel() }
 

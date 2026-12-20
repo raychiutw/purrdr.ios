@@ -24,7 +24,6 @@ final class SettingsUITests: XCTestCase {
         app.open(URL(string: "purrdr://settings")!)
         XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 15), "深層連結沒有切到設定 tab")
         XCTAssertFalse(app.switches["settings.hostTheme"].exists, "設定不該有主機主題")
-        XCTAssertFalse(app.switches["settings.codexLauncher"].exists, "Codex 啟動器應在主機頁")
         XCTAssertFalse(app.element("settings.member").exists, "設定不該有會員")
         XCTAssertFalse(app.element("settings.hostSync").exists, "設定不該有主機同步")
         for page in ["liveActivity", "support", "about"] {
@@ -114,7 +113,15 @@ final class SettingsUITests: XCTestCase {
             waitForLuminance(of: sheet) { abs($0 - system) < 0.1 },
             "切回自動後設定頁沒有回到系統的深淺色(亮度 \(luminance(of: sheet)),系統 \(system))")
 
-        // App 鎖(#284、#1266):設定根頁的就地開關;預設關閉;開啟時先驗證，在前景開啟不會馬上鎖住(放最後)。
+        // 終端機配色(#1506):設定根頁的就地勾選列,預設是「Default」,選了立刻勾上、不推頁。套用到畫面的值由單元測試守(`SettingsModelTests`)。
+        let dracula = app.buttons["Dracula"].firstMatch
+        app.scrollIntoView(dracula, search: .both)
+        XCTAssertTrue(dracula.waitUntilExists(timeout: 5), "設定根頁沒有終端機配色的勾選列")
+        XCTAssertFalse(dracula.isSelected, "終端機配色預設不該是 Dracula")
+        dracula.tap()
+        XCTAssertTrue(dracula.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "選了 Dracula 沒有勾上")
+
+        // App 鎖(#284、#1266):設定根頁的就地開關;預設關閉;開啟時先驗證，在前景開啟不會馬上鎖住。
         let lock = app.switches["settings.appLock"]
         app.scrollIntoView(lock, search: .both)
         XCTAssertTrue(lock.waitUntilExists(timeout: 5), "設定根頁沒有 App 鎖開關")
@@ -124,6 +131,31 @@ final class SettingsUITests: XCTestCase {
         lock.switches.firstMatch.tap()
         XCTAssertTrue(lock.wait(for: NSPredicate(format: "value == '1'"), timeout: 5), "App 鎖沒有開啟")
         XCTAssertFalse(app.staticTexts["appLock.title"].exists, "在前景開啟不該馬上鎖住")
+
+        // 淺色配色加深色 App 外觀(#1506):終端機的頂列(導覽列)要跟配色走成淺色,不是深色外觀下的白字配淺底。
+        // 這一列常停在頂端的導覽區底下(frame.minY 約 3):`isHittable` 為真、點下去卻落在頂列區沒選到(實測 App 鎖開啟後的捲動位置會這樣),
+        // 所以點之前先確認它離頂端夠遠,不夠就往下拉。與 App 鎖或視窗外觀無關(App 鎖的視窗沒有擋住,選取在列離開頂端後正常)。
+        let darkRow = app.buttons["Dark"].firstMatch
+        app.scrollIntoView(darkRow, search: .both)
+        for _ in 0..<3 where darkRow.frame.minY < 140 { app.swipeDown() }
+        darkRow.tap()
+        XCTAssertTrue(app.buttons["Dark"].firstMatch.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "App 外觀沒有選到深色")
+        let solarizedLight = app.buttons["Solarized Light"].firstMatch
+        app.scrollIntoView(solarizedLight, search: .both)
+        solarizedLight.tap()
+        XCTAssertTrue(solarizedLight.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "選了 Solarized Light 沒有勾上")
+        app.openTab(.chats)
+        app.openConversation(paneID: "w1:p1")
+        app.openConversationTerminal()
+        let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
+        XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有打開終端機")
+        XCTAssertTrue(waitForLuminance(of: screen) { $0 > 0.7 }, "Solarized Light 的終端機背景不是淺色(亮度 \(luminance(of: screen)))")
+        // 頂列:導覽列(含系統返回鈕)的背景是淺色,深色外觀下也一樣;深色導覽列加淺色終端機會讓按鈕與底色反差過低。
+        // 量法:返回鈕截圖裡最暗的點——淺色導覽列下圖示是深色(最暗點很暗);若導覽列還是深色外觀,圖示是白色、整顆鈕都亮。
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitUntilExists(timeout: 5), "終端機頂列沒有返回鈕")
+        let darkest = darkestLuminance(of: back)
+        XCTAssertLessThan(darkest, 0.45, "淺色配色時終端機頂列的返回鈕不是深色圖示(最暗亮度 \(darkest)),頂列仍是深色外觀")
     }
 
     /// 系統設定關掉即時動態(`-uiTestingLiveActivityOff`)時:狀態說明、兩步說明、「打開設定」與停用的「重新顯示」(#987)。
@@ -153,6 +185,31 @@ final class SettingsUITests: XCTestCase {
     }
 
     // MARK: - 輔助
+
+    /// 元素截圖裡最暗的點的亮度(0 黑～1 白):縮成 24×24 取最小,用來分辨「深色圖示在淺底」與「白色圖示在淺底」。
+    @MainActor
+    private func darkestLuminance(of element: XCUIElement) -> Double {
+        guard let image = element.screenshot().image.cgImage else { return -1 }
+        let side = 24
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.interpolationQuality = .low
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return -1 }
+        var darkest = 1.0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let value = (0.2126 * Double(pixels[index]) + 0.7152 * Double(pixels[index + 1]) + 0.0722 * Double(pixels[index + 2])) / 255
+            darkest = min(darkest, value)
+        }
+        return darkest
+    }
 
     /// 元素截圖的平均亮度(0 黑～1 白)。
     @MainActor

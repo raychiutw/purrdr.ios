@@ -98,12 +98,13 @@ struct ChatListView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> ChatListViewController {
         let controller = ChatListViewController()
         controller.model = model
+        controller.attachment = model.attachList()
         controller.hitchRecorder = hitchRecorder
         controller.tracksReadingDrift = tracksReadingDrift
         handle.jumpToLatestAction = { [weak controller] in controller?.jumpToLatest() }
         handle.inputBarArrangedAction = { [weak controller] in controller?.inputBarArranged() }
         handle.revealAction = { [weak controller] in controller?.reveal(rowID: $0) }
-        model.onTimelineUpdate = { [weak controller] update in controller?.receive(update) }
+        controller.attachment?.onTimelineUpdate = { [weak controller] update in controller?.receive(update) }
         return controller
     }
 
@@ -130,6 +131,8 @@ struct ChatListView: UIViewControllerRepresentable {
 @MainActor
 final class ChatListViewController: UIViewController, UICollectionViewDelegateFlowLayout, UIGestureRecognizerDelegate {
     var model: ConversationModel?
+    /// 這個列表對聊天的掛載(#1502):收時間軸變更、持有自己的「離開中」。拆掉或釋放時一定歸還。
+    var attachment: ChatListAttachment?
     var rowView: (ChatListRowContent) -> AnyView = { _ in AnyView(EmptyView()) }
     /// 列的環境值;與上次套用時不同就讓所有列重畫(內容相等也一樣)。
     var rowEnvironment = ChatListRowEnvironment(inlineSlashNames: [])
@@ -158,6 +161,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var pendingContent: ChatListContent?
     private var isKeyboardAnimating = false
     private var menuTracker = ChatListMenuTracker()
+    /// 「選擇」非文字區塊時蓋上去的選取文字(#1524);失去焦點自己移除。
+    private weak var blockSelection: BlockSelectionOverlay?
+    /// 「選擇」等選單收起(動畫結束)才執行(#1524):選單還在消失時叫編輯選單會失敗或閃。
+    private var pendingSelectionPoint: CGPoint?
     private var isMenuOpen: Bool { menuTracker.isOpen }
 
     /// 定位(#1281):意圖與目標的唯一來源;layout 的位移補償讀同一份。
@@ -231,6 +238,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             cell.rowID = id
             cell.rowKind = rowContent.kind
             cell.lastFittedHeight = nil
+            let actions = self.messageActions(for: rowContent, in: cell)
+            cell.messageActions = actions
             cell.onHostedHeightChange = { [weak self] id in self?.scheduleRemeasure(id) }
             // 列內容沒變、hosted view 自己變高(圖片載入、展開、非同步區塊)時,UIKit 不一定重新量測:
             // 回報 hosted view 的實際高度,與 cell 最後一次量到的高度不同就排一次重量(`scheduleRemeasure`)。
@@ -238,6 +247,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
                 hosted.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak cell] height in
                     cell?.hostedHeightReported(height)
                 }
+                .environment(\.messageAccessibilityActions, MessageAccessibilityActions(actions: actions))
             }
                 .margins(.all, 0)
                 .margins(.horizontal, 16)
@@ -286,7 +296,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private func resumeAfterLeaving() {
         guard isLeaving else { return }
         isLeaving = false
-        model?.setLeaving(false)
+        attachment?.setLeaving(false)
         applyPendingContentIfSafe()
         if !remeasureIDs.isEmpty { scheduleRemeasure(nil) }
     }
@@ -349,7 +359,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isLeaving = true
-        model?.setLeaving(true)
+        attachment?.setLeaving(true)
         hitchMonitor?.disappear()
     }
 
@@ -433,7 +443,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hitchMonitor?.teardown()
         hitchMonitor = nil
         contentSizeObservation = nil
-        model?.onTimelineUpdate = nil
+        attachment?.detach()
         positionTask?.cancel()
         applyTask?.cancel()
         keyboardSettleTask?.cancel()
@@ -495,6 +505,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     /// 套用新內容:順序與內容的差異交給 diffable;閱讀中時維持畫面上第一列的位置。
     private func apply(_ newContent: ChatListContent) {
+        dismissBlockSelection()
         let previous = content
         let anchor = resolveAnchor()
         content = newContent
@@ -910,6 +921,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     // MARK: - UIScrollViewDelegate
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        dismissBlockSelection()
         userHasDragged = true
         anchorPin.release()
         isScrollAnimating = false
@@ -973,8 +985,12 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
                     title: entry.item.presentation.title, image: UIImage(systemName: entry.item.presentation.symbolName),
                     attributes: entry.item.presentation.isDestructive ? .destructive : []
                 ) { _ in
-                    if let shareURL = entry.shareURL {
+                    if entry.selectsText {
+                        self?.requestSelectMessageText(at: point)
+                    } else if let shareURL = entry.shareURL {
                         self?.presentShare(shareURL, from: indexPath)
+                    } else if let shareText = entry.shareText {
+                        self?.presentShare(shareText, from: indexPath)
                     } else {
                         entry.perform()
                     }
@@ -992,11 +1008,65 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     func collectionView(_ collectionView: UICollectionView, willEndContextMenuInteraction configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {
         guard let animator else {
             menuChanged(isOpen: false)
+            runPendingSelection()
             return
         }
         animator.addCompletion { [weak self] in
-            Task { @MainActor in self?.menuChanged(isOpen: false) }
+            Task { @MainActor in
+                self?.menuChanged(isOpen: false)
+                self?.runPendingSelection()
+            }
         }
+    }
+
+    /// 訊息選單的「選擇」(#1524):長按位置在文字上就選那個字;在程式碼、表格等區塊上選整個區塊的文字。
+    func requestSelectMessageText(at point: CGPoint) {
+        pendingSelectionPoint = point
+    }
+
+    /// 選單結束後做一次待辦的選取。
+    func runPendingSelection() {
+        guard let point = pendingSelectionPoint else { return }
+        pendingSelectionPoint = nil
+        selectMessageText(at: point)
+    }
+
+    func dismissBlockSelection() {
+        blockSelection?.removeFromSuperview()
+        blockSelection = nil
+    }
+
+    func selectMessageText(at point: CGPoint) {
+        guard let indexPath = collectionView.indexPathForItem(at: point), let cell = collectionView.cellForItem(at: indexPath) else { return }
+        if let hit = collectionView.hitTest(point, with: nil) {
+            var view: UIView? = hit
+            while let current = view {
+                if let text = current as? MarkdownSegmentTextView {
+                    text.selectWord(at: text.convert(point, from: collectionView))
+                    return
+                }
+                view = current.superview
+            }
+        }
+        let anchors = Self.descendants(of: cell, ofType: BlockTextAnchorView.self)
+        if let anchor = anchors.first(where: { $0.convert($0.bounds, to: collectionView).contains(point) }) {
+            // 綁在區塊所在的 cell 內:跟著 cell 走,重用、套用內容、捲動時都移除。
+            let frame = anchor.convert(anchor.bounds, to: cell.contentView)
+            dismissBlockSelection()
+            blockSelection = BlockSelectionOverlay.show(text: anchor.blockText, monospaced: anchor.usesMonospace, over: frame, in: cell.contentView, anchor: anchor)
+        } else if let text = Self.descendants(of: cell, ofType: MarkdownSegmentTextView.self).first {
+            // 按在訊息的空白處:選最近的文字。
+            text.selectWord(at: text.convert(point, from: collectionView))
+        }
+    }
+
+    private static func descendants<T: UIView>(of view: UIView, ofType: T.Type) -> [T] {
+        var found: [T] = []
+        for subview in view.subviews {
+            if let match = subview as? T { found.append(match) }
+            found += descendants(of: subview, ofType: T.self)
+        }
+        return found
     }
 
     private func menuChanged(isOpen: Bool) {
@@ -1007,8 +1077,27 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         schedulePositioning()
     }
 
-    private func presentShare(_ url: URL, from indexPath: IndexPath) {
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    /// 訊息列的輔助使用動作(#1526):項目與順序和長按選單同一份(`menuEntries`);其他列沒有。
+    private func messageActions(for rowContent: ChatListRowContent, in cell: ChatListCell) -> [UIAccessibilityCustomAction] {
+        let messageItems: Set<ChatListMenuItem> = [.reply, .copyMessage, .selectMessage, .shareMessage]
+        return menuEntries(rowContent).filter { messageItems.contains($0.item) }.map { entry in
+            UIAccessibilityCustomAction(name: entry.item.presentation.title, image: UIImage(systemName: entry.item.presentation.symbolName)) { [weak self, weak cell] _ in
+                guard let self, let cell else { return false }
+                if entry.selectsText {
+                    self.selectMessageText(at: self.collectionView.convert(CGPoint(x: cell.bounds.midX, y: cell.bounds.midY), from: cell))
+                } else if let shareText = entry.shareText {
+                    guard let indexPath = self.collectionView.indexPath(for: cell) else { return false }
+                    self.presentShare(shareText, from: indexPath)
+                } else {
+                    entry.perform()
+                }
+                return true
+            }
+        }
+    }
+
+    private func presentShare(_ item: Any, from indexPath: IndexPath) {
+        let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
         if let popover = sheet.popoverPresentationController, let cell = collectionView.cellForItem(at: indexPath) {
             popover.sourceView = cell
             popover.sourceRect = cell.bounds
@@ -1096,11 +1185,26 @@ final class ChatListCell: UICollectionViewCell {
     /// 最近一次自適應給 layout 的高度(還沒量過是 nil);hosted view 回報的高度與它不同就是變高或變矮了。
     var lastFittedHeight: Double?
     var onHostedHeightChange: ((String) -> Void)?
+    /// 訊息列的輔助使用動作(#1526);文字元件向它要。
+    var messageActions: [UIAccessibilityCustomAction] = []
 
     /// SwiftUI 的 hosted view 回報目前高度。
     func hostedHeightReported(_ height: CGFloat) {
         guard let rowID, let fitted = lastFittedHeight, abs(Double(height) - fitted) > 1 else { return }
         onHostedHeightChange?(rowID)
+    }
+
+    /// 區塊選取(#1524)的失效條件只收在這裡:排版後區塊的位置或大小和選取當下記的不同,一律移除,不逐一列舉原因。
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        for overlay in contentView.subviews.compactMap({ $0 as? BlockSelectionOverlay }) where !overlay.isAligned(in: contentView) {
+            overlay.removeFromSuperview()
+        }
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        contentView.subviews.compactMap { $0 as? BlockSelectionOverlay }.forEach { $0.removeFromSuperview() }
     }
 
     override var safeAreaInsets: UIEdgeInsets {

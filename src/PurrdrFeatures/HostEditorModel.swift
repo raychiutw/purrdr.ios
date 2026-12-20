@@ -311,28 +311,6 @@ public final class HostEditorModel {
         }
     }
 
-    /// 從主機分享連結匯入：新主機，欄位帶入分享內容。分享內容附的 host key 指紋視為已確認，
-    /// 所以連線測試只接受那一把 key(主機出示別的 key 時一樣阻擋);仍要測試通過才能儲存。
-    public convenience init(
-        store: any HostStore, importing shared: SharedHost, dependencies: HostConnectionDependencies,
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in }
-    ) {
-        self.init(
-            store: store, editing: nil, dependencies: dependencies, saveIcon: saveIcon)
-        name = shared.name
-        chosenMethod = shared.connectionMethod
-        if let hostService = shared.hostService {
-            loadHostService(hostService)
-        } else {
-            address = shared.endpoint.host
-            loadPort(shared.endpoint.port)
-        }
-        username = shared.endpoint.username
-        herdrPath = shared.herdr.path == "herdr" ? "" : shared.herdr.path
-        herdrSession = shared.herdr.session ?? ""
-        flow.acceptSharedPin(of: shared)
-    }
-
     /// 從主機配對指令的 QR code(`purrdr://pair?…`)新增 HTTPS 主機：帶入位址與配對碼，名稱預設是主機名稱的第一段。
     public convenience init(
         store: any HostStore, pairing link: HostServicePairingLink, dependencies: HostConnectionDependencies,
@@ -527,8 +505,17 @@ public final class HostEditorModel {
     /// 使用者確認後在主機上更新 herdr(macOS／Linux 是 `herdr update --handoff`),再重新測試。
     /// Windows 的伺服器不會交接到新版：先請使用者在主機上重啟伺服器，不馬上重測(重測只會再看到舊版)。
     public func updateHerdr() async {
-        guard let draft, await flow.updateHerdr(draft) else { return }
-        await test()
+        guard let draft else { return }
+        _ = await flow.updateOutdatedHerdr(draft)
+    }
+
+    /// 連線測試、herdr 太舊就更新、重測(主機頁的更新 herdr 頁用)。
+    package func ensureHerdrUpToDate() async -> HostConnectionFlow.HerdrUpdateResult {
+        guard let draft else {
+            return .failed(DisplayedError(
+                String(localized: "Couldn’t update herdr. Try again."), category: "HerdrUpdate", code: "noDraft"))
+        }
+        return await flow.ensureHerdrUpToDate(draft)
     }
 
     /// 儲存。測試沒通過或之後改過欄位就不存;寫入失敗時留在編輯器並說明原因。

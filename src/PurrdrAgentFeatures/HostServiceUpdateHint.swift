@@ -31,11 +31,6 @@ package enum HostServiceUpdateHint {
         String(localized: "Update the host service to turn on notifications. Run this on the host:")
     }
 
-    /// Codex 標題設定。
-    package static var codexTitleCommand: String {
-        String(localized: "Update the host service to use the Codex title setting. Run this on the host:")
-    }
-
     /// 新增聊天:接續過去的聊天。
     package static var resumeChatsCommand: String {
         String(localized: "Update the Purrdr host service to resume past chats. Run this on the host:")
@@ -49,11 +44,6 @@ package enum HostServiceUpdateHint {
     /// Git 變更頁。
     package static var seeChangesCommand: String {
         String(localized: "Update the Purrdr host service to see changes. Run this on the host:")
-    }
-
-    /// Antigravity 的手機核准(沒有版本資訊,只說明要更新)。
-    package static var antigravityApproval: String {
-        String(localized: "Update the host service to use phone approval for Antigravity.")
     }
 
     /// 主機服務版本不足的錯誤說明(`HostErrorText` 用);知道已裝版本時一併告知。

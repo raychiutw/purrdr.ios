@@ -27,12 +27,12 @@ public struct HostsStores {
     public var hostConsent: any HostWriteConsentStore
     /// Demo 主機的主機寫入同意(Demo 不持久化)。
     public var demoConsent: any HostWriteConsentStore
-    /// 各主機的 Agent 整合同意與「之後再說」(#828)。
-    public var agentIntegrationConsent: any AgentIntegrationConsentStoring
     /// 各主機的檔案管理開關與同意(#1136)。
     public var fileManagementSettings: any FileManagementSettingsStoring
     /// 各聊天上次用的模式(聊天或終端機,#1193)。
     public var chatModes: any ChatModeStoring
+    /// 各主機是否已做過「升級登記」(#1488)。
+    public var agentRegistrations: any AgentRegistrationStoring
     /// 提問草稿的根資料夾(每台主機一個子資料夾);`nil` 不存。
     public var questionDraftsDirectory: URL?
 
@@ -42,7 +42,8 @@ public struct HostsStores {
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
         hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
-        agentIntegrationConsent: any AgentIntegrationConsentStoring, fileManagementSettings: any FileManagementSettingsStoring,
+        fileManagementSettings: any FileManagementSettingsStoring,
+        agentRegistrations: any AgentRegistrationStoring,
         chatModes: any ChatModeStoring = InMemoryChatModes(), questionDraftsDirectory: URL? = nil
     ) {
         self.hosts = hosts
@@ -59,9 +60,9 @@ public struct HostsStores {
         self.offlineQueues = offlineQueues
         self.hostConsent = hostConsent
         self.demoConsent = demoConsent
-        self.agentIntegrationConsent = agentIntegrationConsent
         self.fileManagementSettings = fileManagementSettings
         self.chatModes = chatModes
+        self.agentRegistrations = agentRegistrations
         self.questionDraftsDirectory = questionDraftsDirectory
     }
 }
@@ -154,8 +155,8 @@ extension HostsModel {
             connection: connectivity.connection,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
-            offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent,
-            fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, questionDraftsDirectory: stores.questionDraftsDirectory,
+            offlineQueues: stores.offlineQueues,
+            fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, agentRegistrations: stores.agentRegistrations, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep,
             )

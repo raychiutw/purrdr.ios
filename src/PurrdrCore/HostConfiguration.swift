@@ -106,7 +106,7 @@ extension RelayAddress {
 
 /// 一台已存的主機(GLOSSARY「主機」):怎麼連(有序的連線方式與它們自己的欄位)、主機的作業系統。
 public struct HostConfiguration: Sendable, Hashable, Identifiable {
-    /// GLOSSARY「連線方式」的種類(畫面選項、主機同步與分享連結的 wire 值)。
+    /// GLOSSARY「連線方式」的種類(畫面選項、主機同步的 wire 值)。
     public enum ConnectionMethod: String, Sendable, Hashable, Codable {
         /// Tailscale SSH:依 tailnet 身分放行(`none` 認證)。
         case tailscaleSSH
@@ -196,7 +196,7 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
 
     public var id: UUID
     public var name: String
-    /// 這台主機存的連線方式,**順序就是優先序**(ADR-0033、0034);至少一組。備援設定與順序只存這支裝置、不同步、不進分享連結。
+    /// 這台主機存的連線方式,**順序就是優先序**(ADR-0033、0034);至少一組。備援設定與順序只存這支裝置、不同步。
     public private(set) var connections: [HostConnectionEntry]
     /// 「目前使用」的那一組(一定在 `connections` 裡)。
     public private(set) var currentConnectionID: ConnectionID
@@ -253,7 +253,7 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     /// 先前使用的連線設定(#1208):改用中繼模式時把原本的連線記在這裡,選回其他連線方式時預填編輯器。
     /// **只記錄、不做備援連線**(2026-12-07 決定:連線方式由使用者主動設定,連不上就說明原因,不自動換路);
     /// 只存位址、Port、使用者、登入方式的選擇與 host key 指紋,不存密碼、私鑰或裝置權杖(祕密與權杖另存 Keychain)。
-    /// 每一種連線方式最多一筆、不含中繼;不經主機同步與分享連結(沒有 wire 欄位)。
+    /// 每一種連線方式最多一筆、不含中繼;不經主機同步(沒有 wire 欄位)。
     public var alternateConnections: [Connection]
     /// 使用者選擇「不合併」:不再被問，也不當合併候選。
     public var keepSeparate: Bool

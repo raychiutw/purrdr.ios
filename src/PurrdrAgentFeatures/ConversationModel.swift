@@ -139,8 +139,6 @@ public final class ConversationModel {
     public let sessionStatusReader: (any ClaudeSessionStatusReading)?
     /// 這台主機的 Agent 整合(#828):沒有 session 時說明原因並提供安裝。
     public let agentIntegration: AgentIntegrationModel?
-    /// 這台主機的 Claude Code hook 設定(#989):提問或核准只能到終端機回答時,卡片給「開啟」入口;`nil` 時沒有入口。
-    public let claudeHooks: ClaudeHooksSettingsModel?
     /// 各 Agent 種類自己的 session 狀態來源(Antigravity 的 statusline 包裝,#448);沒有的種類用 `sessionStatusReader`。
     public let agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
 
@@ -282,7 +280,9 @@ public final class ConversationModel {
         guard text == draft, !isComposingDraft else { return }
         slash.update(draft: draft, caret: caret)
     }
-    /// 引用 Agent 的一段話(#894):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
+    /// 訊息選單的「回覆」能不能用(#1525):看輸入框能不能送(離線排佇列也算),與草稿有沒有字無關。
+    public var canReply: Bool { !isReadOnly && (hasTarget || canQueueOffline) }
+    /// 引用 Agent 的一整則訊息(#894、#1525 的「回覆」):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
     public func quote(_ text: String) {
         guard let appended = QuoteReply.appending(text, to: draft) else { return }
         draft = appended
@@ -517,8 +517,10 @@ public final class ConversationModel {
     @ObservationIgnored public private(set) var entriesRevision = 0
     /// 時間軸目前的列(身分穩定,回音確認後仍沿用回音的 id);聊天列表用它的 id 當 diffable 的 identifier(#487)。
     public private(set) var rows: [ConversationRow] = []
-    /// 時間軸每次產生變更時呼叫(聊天列表據此餵捲動決策者,#487);沒有變更不呼叫。
-    @ObservationIgnored public var onTimelineUpdate: (@MainActor (ConversationTimeline.Update) -> Void)?
+    /// 掛在這個聊天上的列表(iPad 兩欄、多視窗可能同時有好幾個);每個都收時間軸變更。只弱持有,列表釋放就不再送。
+    @ObservationIgnored private var listAttachments: [ObjectIdentifier: WeakListAttachment] = [:]
+    /// 正在離開中的列表。只要還有一個沒歸還,增量就先不套用。
+    @ObservationIgnored private var leavingAttachments: Set<ObjectIdentifier> = []
     /// Agent 文字的 Markdown 解析結果:沿用時間軸的快取,同一則、文字沒變時不再解析。
     public func markdownBlocks(for text: AgentText) -> [MarkdownBlock] {
         timeline.markdownBlocks(for: text)
@@ -805,8 +807,6 @@ public final class ConversationModel {
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
         /// 這台主機的 Agent 整合(#828):聊天讀不到 session 時說明並提供安裝;`nil` 時行為不變。
         public var agentIntegration: AgentIntegrationModel?
-        /// 這台主機的 Claude Code hook 設定(#989)。
-        public var claudeHooks: ClaudeHooksSettingsModel?
         public var onPromptDelivered: (@MainActor () -> Void)?
         public var awayStart: (@MainActor () -> Date?)?
         /// 點進聊天的步驟計時(#659);`nil` 時不量。
@@ -824,10 +824,8 @@ public final class ConversationModel {
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil,
-            claudeHooks: ClaudeHooksSettingsModel? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil
         ) {
-            self.claudeHooks = claudeHooks
             self.sendLane = sendLane
             self.agentIntegration = agentIntegration
             self.diagnosticEvents = diagnosticEvents
@@ -884,7 +882,7 @@ public final class ConversationModel {
         self.sleep = sleep
         delivery = PromptDelivery(client: client, sleep: sleep)
         safeSend = SafeSend(client: client, sleep: sleep)
-        sendLane = links.sendLane ?? SendLane()
+        sendLane = links.sendLane ?? SendLane(diagnostics: { [events = links.diagnosticEvents] in events ?? .discarding })
         screens = PaneScreenRound()
         secretCheck = sendStages.secretCheck
         sendWhenDoneStep = sendStages.sendWhenDone
@@ -895,7 +893,6 @@ public final class ConversationModel {
         sessionStatusReader = links.sessionStatusReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
         agentIntegration = links.agentIntegration
-        claudeHooks = links.claudeHooks
         onPromptDelivered = links.onPromptDelivered
         awayStart = links.awayStart
         sendPipeline = SendPipeline(steps: sendStages.steps, clock: SendPipelineClock(now: clock.now, sleep: sleep))
@@ -936,7 +933,27 @@ public final class ConversationModel {
         case .none:
             return nil
         case .fixed(let commands):
-            return SlashCatalog(fixed: commands)
+            let fixed = SlashCatalog(fixed: commands)
+            // Codex、Antigravity 的 skill 由主機回報(#1509);主機沒宣告或沒有發現器就維持內建清單。
+            guard let slashDiscovery else { return fixed }
+            let list: AgentSkillList?
+            do {
+                list = try await slashDiscovery.agentSkills(paneID: paneID)
+            } catch {
+                // 請求失敗:先給內建清單、標示不完整,照既有機制重試;不是 Agent 不符,不記診斷。
+                return SlashCatalog(sections: fixed.sections, isComplete: false)
+            }
+            guard let list else { return fixed }
+            // 主機回的必須是這個聊天的 Agent;不符就不併任何 skill,並記診斷。
+            let mismatch = UnknownInterpretation.kinds(slashListAgent: list.agent, expected: agent.kind)
+            guard mismatch.isEmpty else {
+                unknownInterpretations.note(mismatch, agent: agentKind, to: diagnosticEvents)
+                return fixed
+            }
+            let skills = list.catalog
+            let builtIn = commands.map { (source: SlashSource.builtIn, command: $0) }
+            let listed = skills.sections.flatMap { section in section.commands.map { (source: section.source, command: $0) } }
+            return SlashCatalog.merged(builtIn + listed, isComplete: skills.isComplete)
         case .discovered:
             guard let slashDiscovery else { return SlashCatalog(sections: [SlashSection(source: .builtIn, commands: ClaudeBuiltinCommands.all)], isComplete: false) }
             return await slashDiscovery.catalog(cwd: agent.cwd, transcriptPath: feed.path, paneID: paneID)
@@ -1204,8 +1221,8 @@ public final class ConversationModel {
         // 慢網路下對話內容先出來，不等這幾個依序的請求。沒有對話紀錄可讀的情況(不支援、還沒有 session)照舊先讀畫面。
         let agentDialect = AgentCatalog.profile(forHerdrName: agent.kind).transcript
         let readScreens = { [self] in
-            // 有只能到終端機回答的請求時由 model 讀一次 hook 狀態,入口才有依據;不靠卡片 view 的 `.task`(#1288)。
-            if awaitsTerminalAnswer { prepareClaudeHookInBackground() }
+            // 有只能到終端機回答的請求時由 model 讀一次設定狀態,入口才有依據;不靠卡片 view 的 `.task`(#1288)。
+            if awaitsTerminalAnswer { prepareQuestionIntegrationInBackground() }
             noteScreenRequestInterpretations(agent)
             let suggestionRead = await readSuggestion(agent)
             applySuggestion(suggestionRead, agent: agent)
@@ -1281,6 +1298,8 @@ public final class ConversationModel {
         let id = AgentID(herdrName: agent.kind)
         guard AgentIntegrationCatalog.isInstallable(id) else { return false }
         await integration.refreshIfNeeded()
+        // 沒設定好就自動送一次啟用(沒有同意畫面);失敗時卡片給原因與「再試一次」。
+        await integration.enableIfNeeded(id)
         switch integration.status(for: id) {
         case .needsInstall, .installing, .installed, .failed: return true
         case .unknown: return integration.readFailure != nil
@@ -1336,60 +1355,10 @@ public final class ConversationModel {
         screenRequestReports.note(requests: mine, agent: agent.kind.isEmpty ? nil : agent.kind, to: diagnosticEvents)
     }
 
-    /// 提問或核准卡上 Claude Code hook 入口的種類(#989)。
-    public enum ClaudeHookOffer: Equatable, Sendable {
-        /// 還沒開啟、能開啟:給「開啟」。
-        case install
-        /// 讀不到狀態(逾時、連不上):說明並給「再試一次」。
-        case unreadable
-    }
-
     /// 這個聊天的 Agent 是 Claude Code。
     private var isClaudeChat: Bool {
         guard let kind = currentAgent?.kind else { return false }
         return AgentID(herdrName: kind) == .claude
-    }
-
-    /// 提問或核准卡上的 hook 入口(#989)。規則:
-    /// - 只有 Claude Code 的聊天、而且有接 hook 設定;
-    /// - **Agent 整合入口優先**:整合還要處理(沒裝、安裝中、失敗、要重開、讀不到)時不出現,免得同時兩個「開啟」讓人困惑
-    ///   (沒有整合就沒有 session,先解決它;整合好了 hook 入口才接著出現);
-    /// - 能開啟 → `.install`;讀不到狀態 → `.unreadable`(說明並可再試一次);已開啟、唯讀、被鎖、沒有 Claude Code、主機服務太舊 → `nil`。
-    public var claudeHookOffer: ClaudeHookOffer? {
-        guard isClaudeChat, let hooks = claudeHooks, integrationOfferStatus == nil else { return nil }
-        if hooks.canInstall { return .install }
-        if hooks.loadFailed { return .unreadable }
-        return nil
-    }
-
-    /// 進行中的 hook 狀態讀取:背景與卡片 view 共用同一次,不各打一次請求(後開始的 `refresh()` 會讓先開始的作廢)。
-    @ObservationIgnored package var claudeHookPreparation: Task<Void, Never>?
-
-    /// 提示出現時在背景讀一次 hook 狀態(讀過、讀失敗、進行中都不再啟動;失敗用 `retryClaudeHook`)。
-    func prepareClaudeHookInBackground() {
-        _ = startClaudeHookPreparation()
-    }
-
-    /// 還沒讀過才啟動(已在進行就沿用);Codex 等非 Claude Code 的聊天不讀。
-    private func startClaudeHookPreparation() -> Task<Void, Never>? {
-        guard isClaudeChat, let hooks = claudeHooks, hooks.needsLoad else { return claudeHookPreparation }
-        if let running = claudeHookPreparation { return running }
-        let task = Task { [weak self] in
-            await hooks.refresh()
-            self?.claudeHookPreparation = nil
-        }
-        claudeHookPreparation = task
-        return task
-    }
-
-    /// 入口出現時讀一次 hook 狀態(讀過就不再讀;失敗用 `retryClaudeHook`);與背景讀取共用同一次。
-    public func prepareClaudeHook() async {
-        await startClaudeHookPreparation()?.value
-    }
-
-    /// 讀不到狀態時卡片上的「再試一次」。
-    public func retryClaudeHook() async {
-        await claudeHooks?.refresh()
     }
 
     /// 這個聊天的 Agent 在主機上自己安裝整合的指令(讀不到狀態時卡片給使用者拷貝,#989);沒有 Agent 或不能裝時為 `nil`。
@@ -1403,20 +1372,40 @@ public final class ConversationModel {
     /// 讀不到整合狀態的原因(卡片顯示用)。
     public var integrationReadFailure: AgentIntegrationModel.ReadFailure? { agentIntegration?.readFailure }
 
-    /// 提問卡出現時讀一次整合狀態(讀過就不再讀)。
+    @ObservationIgnored package var integrationPreparation: Task<Void, Never>?
+
+    /// 背景讀一次(進行中不再啟動第二次),不擋輪詢。
+    func prepareQuestionIntegrationInBackground() {
+        guard integrationPreparation == nil, agentIntegration != nil else { return }
+        integrationPreparation = Task { [weak self] in
+            await self?.prepareQuestionIntegration()
+            self?.integrationPreparation = nil
+        }
+    }
+
+    /// 提問卡出現時讀一次整合狀態(讀過就不再讀);沒設定好就自動送一次啟用,卡片顯示「正在設定…」。
     public func prepareQuestionIntegration() async {
         await agentIntegration?.refreshIfNeeded()
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        let id = AgentID(herdrName: kind)
+        guard id != .codex else { return }
+        await integration.enableIfNeeded(id)
     }
 
     /// 讀不到狀態時卡片上的「再試一次」。
     public func retryIntegrationStatus() async {
         await agentIntegration?.refresh()
+        // 讀到了就接著自動啟用(與卡片第一次出現時相同,沒有同意畫面)。
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        let id = AgentID(herdrName: kind)
+        guard id != .codex else { return }
+        await integration.enableIfNeeded(id)
     }
 
-    /// 卡片上的「安裝」「再試一次」:還沒同意先開同意畫面(`agentIntegration.pendingConsent`),同意過直接安裝。
+    /// 卡片上的「再試一次」:再送一次啟用(主機只補沒裝好的項目),沒有同意畫面。
     public func installIntegration() async {
         guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
-        await integration.requestInstall(AgentID(herdrName: kind))
+        await integration.enable(AgentID(herdrName: kind))
     }
 
     /// 停在 `.missingSession` 時,這種 Agent 的解法指令(Codex 的 `codex --no-daemon`,#400);其他情況與沒有解法的種類為 `nil`。
@@ -1442,9 +1431,30 @@ public final class ConversationModel {
 
     // MARK: - 離開中(返回列表的轉場)
 
-    /// 畫面開始離開或回來時呼叫(聊天列表的 `viewWillDisappear`／`viewWillAppear`):離開中追蹤到的新內容先不套用。
-    package func setLeaving(_ leaving: Bool) {
-        feed.setLeaving(leaving)
+    /// 聊天列表掛上這個聊天(#1502)。時間軸變更送給每個掛著的列表;「離開中」由每個列表自己的掛載各自持有、各自歸還。
+    /// 掛載被拆掉(`detach()`)或釋放時一定歸還,所以列表換新(聊天 ⇄ 終端機切換)不會留下沒人解除的離開中,
+    /// 舊列表晚到的拆除也只影響它自己。
+    package func attachList() -> ChatListAttachment {
+        let attachment = ChatListAttachment(model: self)
+        listAttachments[ObjectIdentifier(attachment)] = WeakListAttachment(attachment)
+        return attachment
+    }
+
+    /// 還有列表在離開中(增量先不套用)。
+    package var isListLeaving: Bool { !leavingAttachments.isEmpty }
+
+    private func notifyLists(_ update: ConversationTimeline.Update) {
+        for entry in listAttachments.values { entry.attachment?.onTimelineUpdate?(update) }
+    }
+
+    fileprivate func setLeaving(_ leaving: Bool, by id: ObjectIdentifier) {
+        if leaving { leavingAttachments.insert(id) } else { leavingAttachments.remove(id) }
+        feed.setLeaving(!leavingAttachments.isEmpty)
+    }
+
+    fileprivate func release(_ id: ObjectIdentifier) {
+        setLeaving(false, by: id)
+        listAttachments[id] = nil
     }
 
     // MARK: - 對話紀錄來源的增量
@@ -1787,11 +1797,11 @@ public final class ConversationModel {
     /// 擋下而要放回時評論接在草稿前面。
     public func sendReview(_ text: String) async {
         guard canSendReview else { return }
-        await submit(text)
+        await submit(text, source: .review)
     }
 
     /// 送出一段文字：送出管線 → 主機。呼叫端已清空(或不動)輸入框。
-    private func submit(_ text: String) async {
+    private func submit(_ text: String, source: SendSource = .submit) async {
         isSending = true
         updateWorkingSince()
         defer {
@@ -1816,7 +1826,7 @@ public final class ConversationModel {
         switch await sendPipeline.prepare(outgoing, isHostReachable: { [weak self] in !(self?.isOffline ?? false) }) {
         case .proceed(let prepared):
             if let carried { carriedSends.removeAll { $0.key == carried.key } }
-            await deliver(prepared)
+            await deliver(prepared, source: source)
         case .halt(let halt):
             // 離線佇列接手時(不放回草稿),佇列保存的 OutgoingPrompt 已帶這個識別碼,在這裡用掉。
             if !halt.restoresDraft, let carried { carriedSends.removeAll { $0.key == carried.key } }
@@ -1826,7 +1836,7 @@ public final class ConversationModel {
     }
 
     /// 管線通過後交給主機：回音、上傳圖片、重新確認目標、送出。
-    private func deliver(_ outgoing: OutgoingPrompt) async {
+    private func deliver(_ outgoing: OutgoingPrompt, source: SendSource) async {
         let text = outgoing.text
         // 送出後舊建議已不適用;下次完成時重讀(herdr 可能來不及回報工作中,#123)。
         clearSuggestion()
@@ -1840,7 +1850,7 @@ public final class ConversationModel {
         echoes.append(echo)
         rebuildEntries()
         // 同一個對話依序送出:前一則(重試、離線佇列補送)還沒結束就先等,回音顯示「傳送中」。
-        await sendLane.run(pane: paneID) { await self.uploadAndSend(outgoing, echo: echo, attachments: sentImages) }
+        await sendLane.run(pane: paneID, attempt: SendAttempt(source: source, idempotencyKey: outgoing.idempotencyKey, text: text)) { await self.uploadAndSend(outgoing, echo: echo, attachments: sentImages) }
     }
 
     private func uploadAndSend(_ outgoing: OutgoingPrompt, echo: PromptEcho, attachments sentImages: [ComposerAttachment]) async {
@@ -1889,7 +1899,7 @@ public final class ConversationModel {
         echoes[index].state = .sending
         rebuildEntries()
         notice = nil
-        let result = await sendLane.run(pane: paneID) { await self.send(prompt, to: target, echoID: echoID) }
+        let result = await sendLane.run(pane: paneID, attempt: SendAttempt(source: .retry, idempotencyKey: echoes[index].idempotencyKey, text: text)) { await self.send(prompt, to: target, echoID: echoID) }
         apply(result, toEcho: echoID, text: text, isRetry: true, previousFailure: failure)
     }
 
@@ -1910,7 +1920,7 @@ public final class ConversationModel {
         echoes[index].state = .sending
         rebuildEntries()
         notice = nil
-        let result = await sendLane.run(pane: paneID) { await self.send(prompt, to: target, echoID: echoID) }
+        let result = await sendLane.run(pane: paneID, attempt: SendAttempt(source: .redirect, idempotencyKey: echoes[index].idempotencyKey, text: text)) { await self.send(prompt, to: target, echoID: echoID) }
         apply(result, toEcho: echoID, text: text, isRetry: true, previousFailure: failure)
     }
 
@@ -2064,7 +2074,7 @@ public final class ConversationModel {
     private func rebuildEntries() {
         let update = timeline.setEchoes(echoes)
         refreshEntries()
-        if !update.changes.isEmpty { onTimelineUpdate?(update) }
+        if !update.changes.isEmpty { notifyLists(update) }
     }
 
     /// 取回時間軸確認後的回音與列;確認了任何一則就清掉送出警告(R-P11:輪詢成功本身不清)。
@@ -2095,11 +2105,11 @@ public final class ConversationModel {
     /// 只換掉游標前的 `/字詞`,前後文字保留，游標停在插入文字之後(#230);沒有觸發時整段換掉。
     public func pick(slash command: SlashCommand) {
         let trigger = slash.trigger ?? SlashMenuModel.Trigger(range: 0..<draft.utf16.count, query: "", placement: .leading)
-        let filled = trigger.filling(command.name, in: draft)
+        let filled = trigger.filling(command.name, prefix: command.prefix, in: draft)
         reportedCaret = (filled.draft, filled.caret)
         draft = filled.draft
         pickedHint = command.argumentHint.map { (draft, $0) }
-        pickedSlashNames.insert(command.name)
+        pickedSlashNames.insert(command.prefix + command.name)
         lastSlashInsertion = SlashInsertion(name: command.name, sequence: (lastSlashInsertion?.sequence ?? 0) + 1)
     }
 
@@ -2504,7 +2514,7 @@ public final class ConversationModel {
         items = timeline.items
         refreshEntries()
         noteFirstReadableIfNeeded()
-        onTimelineUpdate?(update)
+        notifyLists(update)
         for change in update.changes {
             switch change {
             case .inserted(let row, _), .updated(let row, _), .prepended(let row, _):
@@ -2678,4 +2688,37 @@ private enum AnswerSendOutcome: Sendable {
     case sent
     case failed(any Error)
     case timedOut
+}
+
+/// 一個聊天列表對聊天的掛載(#1502):收時間軸變更、宣告「離開中」。
+/// 離開中是這個掛載自己的租約:`setLeaving(false)`、`detach()` 或掛載被釋放都會歸還,不靠別的列表記得解除。
+@MainActor
+package final class ChatListAttachment {
+    private weak var model: ConversationModel?
+    /// 時間軸每次產生變更時呼叫(聊天列表據此餵捲動決策者,#487);沒有變更不呼叫。
+    package var onTimelineUpdate: (@MainActor (ConversationTimeline.Update) -> Void)?
+
+    fileprivate init(model: ConversationModel) { self.model = model }
+
+    /// 列表開始離開(`viewWillDisappear`)或回來(`viewWillAppear`):離開中這個列表追蹤到的新內容先不套用。
+    package func setLeaving(_ leaving: Bool) {
+        model?.setLeaving(leaving, by: ObjectIdentifier(self))
+    }
+
+    /// 列表被拆掉:歸還離開中、不再收時間軸變更。之後再呼叫無作用。
+    package func detach() {
+        onTimelineUpdate = nil
+        model?.release(ObjectIdentifier(self))
+        model = nil
+    }
+
+    isolated deinit {
+        model?.release(ObjectIdentifier(self))
+    }
+}
+
+@MainActor
+private struct WeakListAttachment {
+    weak var attachment: ChatListAttachment?
+    init(_ attachment: ChatListAttachment) { self.attachment = attachment }
 }

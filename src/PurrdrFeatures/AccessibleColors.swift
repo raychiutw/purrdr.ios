@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrNotificationContent
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -168,7 +169,7 @@ struct AgentKindAvatarStyle {
         let presentation = AgentCatalog.profile(for: kind).presentation
         let avatar = presentation.avatar
         // 沒有專屬字母的種類：顯示名首字母。
-        letter = avatar.letter ?? (presentation.displayName?.first.map { String($0).uppercased() } ?? "?")
+        letter = AgentAvatarStyle.resolveLetter(avatar.letter, displayName: presentation.displayName)
         palette = ContrastPalette(light: avatar.normal, dark: avatar.normal, lightHighContrast: avatar.highContrast, darkHighContrast: avatar.highContrast)
     }
 }

@@ -203,7 +203,7 @@ public struct HostScreens {
             relayAvailable: RelayConnectionOffer.canOfferWhenAdding(host, hasRelayServices: hosts.relayServices != nil))
     }
 
-    /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
+    /// 匯入連結(配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
     public func makeImportGuide(_ url: URL) throws -> AddHostGuideModel {
         let guide = try AddHostGuideModel(
             store: hosts.store, dependencies: hosts.connectionDependencies, isSignedIn: hosts.guideSignedInCheck, shortcut: .importLink(url))
@@ -227,16 +227,14 @@ public struct HostScreens {
         return guide
     }
 
-    /// 從主機分享連結或主機配對指令的 QR code(`purrdr://pair?…`)新增主機：帶入欄位的編輯器。
-    /// 連結不合法時丟 `HostShareLinkError` 或 `HostServicePairingLinkError`。
+    /// 從主機配對指令的 QR code(`purrdr://pair?…`)新增主機：帶入欄位的編輯器。
+    /// 連結不合法時丟 `HostServicePairingLinkError`。
     public func makeImportEditor(_ url: URL) throws -> HostEditorModel {
         let saveIcon: @MainActor (HostIcon, UUID) -> Void = { [weak hosts] in hosts?.setIcon($0, for: $1) }
         if HostServicePairingLink.isPairingLink(url) {
             return HostEditorModel(
                 store: hosts.store, pairing: try HostServicePairingLink(url: url), dependencies: hosts.connectionDependencies, saveIcon: saveIcon)
         }
-        return HostEditorModel(
-            store: hosts.store, importing: try HostShareLink.decode(url), dependencies: hosts.connectionDependencies,
-            saveIcon: saveIcon)
+        throw HostServicePairingLinkError.notAPairingLink
     }
 }

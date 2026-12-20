@@ -68,13 +68,11 @@ struct HostScreensTests {
         #expect(editing.name == Self.ssh.name)
     }
 
-    @Test("匯入連結:壞連結丟錯而不是開出空的引導;主機分享連結帶入欄位")
+    @Test("匯入連結:壞連結與已移除的主機分享連結丟錯而不是開出空的引導")
     func importLinksValidate() throws {
         let model = Self.model()
         #expect(throws: (any Error).self) { try model.screens.makeImportEditor(URL(string: "purrdr://host?d=壞掉")!) }
         #expect(throws: (any Error).self) { try model.screens.makeImportGuide(URL(string: "purrdr://host?d=壞掉")!) }
-        let link = HostShareLink.url(for: Self.ssh)
-        #expect(try model.screens.makeImportEditor(link).name == Self.ssh.name)
     }
 
     @Test("新增主機引導與配對引導:不需要連線就能建立")

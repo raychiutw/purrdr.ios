@@ -42,8 +42,6 @@ struct InlineButtonGuardTests {
         "QuestionCardViews.swift": Exception(
             markers: ["buttonStyle(.bordered)", "filledProminentButtonStyle()"],
             reason: "提問 dock 取代輸入列,並排按鈕與標準最小寬 200pt 衝突,#850 已確認要另議"),
-        "ComposerImageViews.swift": Exception(
-            markers: [".buttonBorderShape("], reason: "系統 PasteButton 只能用 buttonBorderShape 調形狀"),
     ]
 
     /// 檔案裡違規的位置(`檔名:行號 標記`);例外清單內的標記不算。
@@ -114,7 +112,6 @@ struct InlineButtonGuardTests {
         "ChangesView.swift": (2, "載入失敗的重試與送出審查意見是不同狀態"),
         "FolderBrowserView.swift": (2, "資料夾載入失敗的重試與不在允許範圍的「顯示允許的資料夾」是 switch 的不同分支"),
         "TextEditorView.swift": (2, "載入失敗的重試與只能下載的「下載」是 switch 的不同分支"),
-        "HostOverviewView.swift": (3, "主機狀態 switch 的不同分支,一次只會出現一顆"),
         "NewChatView.swift": (2, "開始新聊天與資料夾載入失敗的重試是不同狀態"),
         "RelayPairingView.swift": (5, "掃描、確認是同一台、完成、再掃一次、改用 HTTPS 或 SSH 分屬不同階段(switch 的不同分支),同階段只有一顆"),
         "PaneTerminalView.swift": (2, "Take Over 與 Reconnect 是 if／else 的互斥分支"),

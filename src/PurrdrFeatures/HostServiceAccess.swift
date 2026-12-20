@@ -316,7 +316,10 @@ extension HostServiceAccess {
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
             makeBridgeConnection: { target, _ in
                 // `-demoFailover`:第一組(SSH 橋接)一律連不上,演出自動備援。
-                if unreachableBridgeHosts.contains(target.slot.host) { return FailingHostConnection(error: HostServiceError.unreachable) }
+                // 要經真的撥號層失敗,連線層才會送出 `dialFailed`(備援的訊號來源);直接丟錯的替身不撥號,備援永遠收不到訊號。
+                if unreachableBridgeHosts.contains(target.slot.host) {
+                    return HTTPSHostConnection(transport: UITestingUnreachableTransport(), deviceToken: { UITestingHostServiceConnection.token })
+                }
                 var connection = UITestingHostServiceConnection(
                     base: base, deviceToken: { UITestingHostServiceConnection.token },
                     directory: directory,
@@ -652,7 +655,6 @@ final class UITestingHostServiceState: Sendable {
     /// Claude Code hook 是否已裝(#784):預設已裝。
     let hookActive = Mutex<Bool>(true)
     /// Antigravity 手機核准是否已開(#970):預設未開。
-    let antigravityHookActive = Mutex<Bool>(false)
 
     init(installedVersion: String) {
         state = Mutex((installedVersion, true))
@@ -730,41 +732,7 @@ extension UITestingHostServiceConnection: ClaudeHooksManaging {
     }
 }
 
-/// UI 測試的 Codex 標題設定(#1014):交給 Demo 主機的主機服務(記憶體,各情境演出不同狀態);唯讀權杖的寫入被拒。
-extension UITestingHostServiceConnection: CodexPaneTitleManaging {
-    func codexPaneTitleSetting() async throws -> CodexPaneTitleSetting {
-        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
-        return try await base.codexPaneTitleSetting()
-    }
-
-    func installCodexPaneTitle() async throws -> CodexPaneTitleInstallOutcome {
-        try await requireWritable()
-        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
-        return try await base.installCodexPaneTitle()
-    }
-
-    func restoreCodexPaneTitle() async throws -> CodexPaneTitleRestoreOutcome {
-        try await requireWritable()
-        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
-        return try await base.restoreCodexPaneTitle()
-    }
-}
-
-/// UI 測試的 Antigravity 手機核准管理(#970):記憶體裡的狀態;唯讀權杖的寫入被拒。
-extension UITestingHostServiceConnection: AntigravityHooksManaging {
-    func antigravityHooksState() async throws -> AntigravityHooksState {
-        AntigravityHooksState(isActive: hostService.antigravityHookActive.withLock { $0 }, antigravityFound: true)
-    }
-
-    func installAntigravityHooks() async throws -> AntigravityHooksState {
-        try await requireWritable()
-        hostService.antigravityHookActive.withLock { $0 = true }
-        return AntigravityHooksState(isActive: true, antigravityFound: true)
-    }
-
-    func removeAntigravityHooks() async throws -> AntigravityHooksState {
-        try await requireWritable()
-        hostService.antigravityHookActive.withLock { $0 = false }
-        return AntigravityHooksState(isActive: false, antigravityFound: true)
-    }
+/// UI 測試:撥號一律連不上(`-demoFailover` 的第一組)。
+private struct UITestingUnreachableTransport: HostServiceTransport {
+    func open(bearerToken: String) async throws -> any WebSocketSession { throw HostServiceError.unreachable }
 }

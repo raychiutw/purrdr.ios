@@ -20,7 +20,7 @@ struct HostFailoverRebuiltEngineTests {
         var engine = failover.rebuiltEngine(for: host, startingAt: first, unpaired: [second])
 
         #expect(engine.skipped[second] == .needsPairing)
-        #expect(engine.noteFailure(.stuck, now: Date()) == .stay)
+        #expect(engine.note(.down, now: Date()) == .stay)
         #expect(engine.active == first)
     }
 

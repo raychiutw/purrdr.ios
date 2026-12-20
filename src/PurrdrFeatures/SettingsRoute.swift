@@ -41,6 +41,8 @@ enum SettingsRoute: Hashable {
     case notifications(HostSelection)
     /// 主機服務子頁(#855、P12):版本、自動更新、怎麼更新(就地展開)、已配對裝置(就地列出);安裝／更新是 sheet,沒有更深一層。
     case hostService(UUID)
+    /// 更新 herdr 頁(#1492):herdr 太舊時從主機頁「ADE」列進入;SSH 主機可由 Purrdr 更新,HTTPS 主機顯示主機上的指令。
+    case herdrUpdate(UUID)
     /// 名稱與外觀頁(#855、#1272):主機名稱、圖示、主題色。
     case nameAndAppearance(UUID)
     /// 一般設定:即時動態的狀態與「重新顯示」(#987)。
@@ -61,7 +63,7 @@ enum SettingsRoute: Hashable {
         switch self {
         case .host(.host(let id)), .notifications(.host(let id)),
             .connectionMethods(let id), .connectionEdit(let id, _),
-            .hostService(let id),
+            .hostService(let id), .herdrUpdate(let id),
             .nameAndAppearance(let id):
             id
         case .host(.demo), .notifications(.demo), .addHost, .importGuide, .relayImport, .importFailed,
@@ -211,17 +213,12 @@ final class SettingsFlow {
 
     func closeLoginShell() { loginShell = nil }
 
-    /// 分享的 sheet 開著(#1266、ADR-0025 補遺):任務型流程不佔設定堆疊,關閉就回到原頁,path 不動;值是主機 id。
-    var sharingHost: UUID?
-    /// 配對引導的 sheet 開著(同上;sheet 內的步驟在它自己的堆疊裡);值是主機 id。
+    /// 配對引導的 sheet 開著(任務型流程不佔設定堆疊,關閉就回到原頁,path 不動;sheet 內的步驟在它自己的堆疊裡);值是主機 id。
     var pairingHost: UUID? { didSet { syncInterruptionTasks() } }
 
-    func openShare(of id: UUID) { sharingHost = id }
-
-    /// 外部導覽(深層連結、推播)要去別處時,先收起全螢幕的登入 Shell 與分享、配對的 sheet(否則它們蓋在新畫面上,使用者看不到導覽結果)。
+    /// 外部導覽(深層連結、推播)要去別處時,先收起全螢幕的登入 Shell 與配對的 sheet(否則它們蓋在新畫面上,使用者看不到導覽結果)。
     func closeModals() {
         loginShell = nil
-        sharingHost = nil
         pairingHost = nil
         // 安裝主機服務與登入也是 sheet(P12、P10):不收的話會蓋在外部連結帶來的新畫面上。
         hostServiceInstallHost = nil
@@ -239,7 +236,7 @@ final class SettingsFlow {
         return activeGuide?.hasProgress == true
     }
 
-    /// 外部連結(`purrdr://pair`、`purrdr://host`)要開引導:引導進行中先問,沒進度就照原行為換路徑。
+    /// 外部連結(`purrdr://pair`)要開引導:引導進行中先問,沒進度就照原行為換路徑。
     func openExternalImport(_ route: [SettingsRoute]) {
         if isGuideInProgress {
             pendingExternalEntry = route
@@ -336,7 +333,6 @@ final class SettingsFlow {
     /// 範例主機與沒有主機的頁不受影響。
     func pruneMissingHosts(existing: Set<UUID>) {
         if case .host(let id) = loginShell, !existing.contains(id) { loginShell = nil }
-        if let id = sharingHost, !existing.contains(id) { sharingHost = nil }
         if let id = pairingHost, !existing.contains(id) { pairingHost = nil }
         guard let index = path.firstIndex(where: { route in route.hostID.map { !existing.contains($0) } ?? false }) else { return }
         path = Array(path.prefix(index))

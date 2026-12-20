@@ -102,88 +102,37 @@ struct HostServiceTransportContractTests {
         #expect(sent["keys"] as? [String] == ["down", "enter"])
     }
 
-    /// #949:提問卡的整合入口靠這兩個訊息。SSH 橋接與 HTTPS 一樣讀得到 `welcome.features` 的 `agent_integration`,
-    /// 查狀態與安裝都送到主機(只用假主機服務,不碰任何真實主機)。
-    @Test("Agent 整合:查狀態與安裝送出對應訊息", arguments: Route.allCases)
-    func agentIntegrationStatusAndInstall(route: Route) async throws {
-        let service = try await FakeHostService.start(.init(
-            deviceReplies: [
-                "agent_integration.status":
-                    [#"{"type":"agent_integration.status.result","integrations":[{"agent":"claude","state":"not_installed","installed_by_purrdr":false}]}"#],
-                "agent_integration.install":
-                    [#"{"type":"agent_integration.install.result","integration":{"agent":"claude","state":"current","version":2,"latest_version":2,"installed_by_purrdr":true},"restart_required":true}"#],
-            ],
-            features: ["agent_integration"]))
-        defer { Task { await service.stop() } }
-        let connected = try await Self.connect(route, to: service)
-        let integration = HostServiceAgentIntegration(connection: connected.connection)
-
-        let entries = try await integration.status()
-        let outcome = try await integration.install(.claude)
-        await connected.finish()
-
-        #expect(entries.first { $0.agent == .claude }?.needsInstall == true)
-        #expect(outcome.restartRequired)
-        #expect(service.messages(ofType: "agent_integration.status").count == 1)
-        #expect(service.messages(ofType: "agent_integration.install").first?["agent"] as? String == "claude")
-    }
-
-    @Test("Agent 整合:主機服務沒宣告 agent_integration(太舊)時不送訊息,丟需要更新", arguments: Route.allCases)
-    func agentIntegrationOutdatedHostService(route: Route) async throws {
-        let service = try await FakeHostService.start()
-        defer { Task { await service.stop() } }
-        let connected = try await Self.connect(route, to: service)
-        let integration = HostServiceAgentIntegration(connection: connected.connection)
-
-        var thrown: (any Error)?
-        do { _ = try await integration.status() } catch { thrown = error }
-        #expect(thrown is HostServiceError)
-        await connected.finish()
-
-        #expect(service.messages(ofType: "agent_integration.status").isEmpty)
-    }
-
-    /// Codex 標題設定(#1014):查狀態、開啟、還原三個訊息在 HTTPS 與 SSH 橋接都送到主機、回應照樣解開(只用假主機服務)。
-    @Test("Codex 標題設定:查狀態、開啟、還原送出對應訊息", arguments: Route.allCases)
-    func codexPaneTitleStatusInstallRestore(route: Route) async throws {
-        let setting = { (state: String, byPurrdr: Bool) in #"{"state":"\#(state)","installed_by_purrdr":\#(byPurrdr),"path":".codex/config.toml"}"# }
-        let service = try await FakeHostService.start(.init(
-            usageReplies: [
-                "codex_pane_title.status": [#"{"type":"codex_pane_title.status.result","setting":\#(setting("not_enabled", false))}"#],
-                "codex_pane_title.install":
-                    [#"{"type":"codex_pane_title.install.result","setting":\#(setting("enabled", true)),"restart_required":true}"#],
-                "codex_pane_title.restore":
-                    [#"{"type":"codex_pane_title.restore.result","restored":true,"setting":\#(setting("not_enabled", false))}"#],
-            ],
-            features: ["codex_pane_title"]))
+    /// 啟用 Agent(purrdr.host#378):查狀態、啟用、停用三個訊息在 HTTPS 與 SSH 橋接都送到主機、回應照樣解開(只用假主機服務)。
+    @Test("啟用 Agent:查狀態、啟用、停用送出對應訊息", arguments: Route.allCases)
+    func agentActivationStatusEnableDisable(route: Route) async throws {
+        let service = try await FakeHostService.start(.init(features: ["agent_activation"]))
         defer { Task { await service.stop() } }
         let connected = try await Self.connect(route, to: service)
 
-        let before = try await connected.connection.codexPaneTitleSetting()
-        let installed = try await connected.connection.installCodexPaneTitle()
-        let restored = try await connected.connection.restoreCodexPaneTitle()
+        let status = try await connected.connection.agentActivations()
+        let enabled = try await connected.connection.enableAgent(.claude)
+        let disabled = try await connected.connection.disableAgent(.claude)
         await connected.finish()
 
-        #expect(before.state == .notEnabled)
-        #expect(installed.setting.state == .enabled && installed.setting.installedByPurrdr && installed.restartRequired)
-        #expect(restored.restored && restored.setting.state == .notEnabled)
-        #expect(service.messages(ofType: "codex_pane_title.status").count == 1)
-        #expect(service.messages(ofType: "codex_pane_title.install").count == 1)
-        #expect(service.messages(ofType: "codex_pane_title.restore").count == 1)
+        #expect(status.first { $0.agent == .claude }?.isEnabled == true)
+        #expect(!enabled.isEmpty && !disabled.isEmpty)
+        #expect(service.messages(ofType: "agent_activation.status").count == 1)
+        #expect(service.messages(ofType: "agent_activation.enable").first?["agent"] as? String == "claude")
+        #expect(service.messages(ofType: "agent_activation.disable").first?["agent"] as? String == "claude")
     }
 
-    @Test("Codex 標題設定:主機服務沒宣告 codex_pane_title 時不送訊息,丟需要更新", arguments: Route.allCases)
-    func codexPaneTitleOutdatedHostService(route: Route) async throws {
+    @Test("啟用 Agent:主機服務沒宣告 agent_activation 時不送訊息,丟需要更新", arguments: Route.allCases)
+    func agentActivationOutdatedHostService(route: Route) async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
         let connected = try await Self.connect(route, to: service)
 
         var thrown: (any Error)?
-        do { _ = try await connected.connection.codexPaneTitleSetting() } catch { thrown = error }
+        do { _ = try await connected.connection.agentActivations() } catch { thrown = error }
         await connected.finish()
 
-        guard case HostServiceError.hostServiceUpdateRequired(.codexPaneTitle, _)? = thrown else { Issue.record("應丟需要更新:\(String(describing: thrown))"); return }
-        #expect(service.messages(ofType: "codex_pane_title.status").isEmpty)
+        guard case HostServiceError.hostServiceUpdateRequired(.agentActivation, _)? = thrown else { Issue.record("應丟需要更新:\(String(describing: thrown))"); return }
+        #expect(service.messages(ofType: "agent_activation.status").isEmpty)
     }
 
     @Test("唯讀裝置的寫入被拒絕", arguments: Route.allCases)

@@ -131,6 +131,20 @@ struct SettingsModelTests {
         #expect(Self.model(defaults: defaults).appearance == .dark)
     }
 
+    @Test("終端機配色預設是原本的配色,改了存在終端機畫面讀的同一個 key、重開保留,認不得的退回預設")
+    func terminalColorSchemeDefaultsAndPersists() {
+        let defaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!
+        let model = Self.model(defaults: defaults)
+        #expect(model.terminalColorScheme.id == TerminalColorScheme.defaultID)
+
+        model.terminalColorScheme = TerminalColorScheme.scheme(for: "dracula")
+
+        #expect(defaults.string(forKey: TerminalColorPreference.storageKey) == "dracula")
+        #expect(Self.model(defaults: defaults).terminalColorScheme.id == "dracula")
+        defaults.set("gone", forKey: TerminalColorPreference.storageKey)
+        #expect(Self.model(defaults: defaults).terminalColorScheme.id == TerminalColorScheme.defaultID)
+    }
+
     @Test("方案用量畫面開著期間在所有主機用量頁改了用量顯示,下次出現就跟著變")
     func planUsageReadsDisplayAgainWhenAppearing() {
         let defaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!

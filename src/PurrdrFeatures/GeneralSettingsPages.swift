@@ -36,6 +36,52 @@ struct AppearanceInlineRow: View {
     }
 }
 
+/// 終端機配色(#1506):設定根頁的一個區段,選項攤開成勾選列(每列右邊一排小色塊預覽),選了立即套用到終端機,不推頁。
+struct TerminalColorsInlineRow: View {
+    @Bindable var model: SettingsModel
+
+    var body: some View {
+        Section {
+            Picker("Terminal Colors", selection: $model.terminalColorScheme) {
+                ForEach(TerminalColorScheme.all) { scheme in
+                    HStack {
+                        Text(LocalizedStringKey(scheme.name))
+                        Spacer(minLength: 8)
+                        TerminalColorSwatch(scheme: scheme)
+                    }
+                    .tag(scheme)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            .accessibilityIdentifier("settings.terminalColors")
+        } header: {
+            Text("Terminal Colors")
+                .foregroundStyle(.secondaryText)
+        }
+    }
+}
+
+/// 配色預覽:該配色的背景上排 6 個彩色(一般色的紅、綠、黃、藍、洋紅、青)(只看顏色,VoiceOver 念名稱即可)。
+private struct TerminalColorSwatch: View {
+    let scheme: TerminalColorScheme
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(1..<7, id: \.self) { index in
+                Circle()
+                    .fill(Color(scheme.ansi[index]))
+                    .frame(width: 8, height: 8)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(Color(scheme.background), in: .capsule)
+        .overlay(Capsule().stroke(.separator))
+        .accessibilityHidden(true)
+    }
+}
+
 /// App 鎖(#284、#1266):設定根頁「一般」區的就地開關;不能用時列尾下方一行說明原因。
 struct AppLockInlineRow: View {
     let lock: AppLock

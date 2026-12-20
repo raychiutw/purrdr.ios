@@ -59,13 +59,6 @@ public struct ConversationView: View {
             }
             .safeAreaBar(edge: .bottom) { ConversationBottomBar(model: model, conversationHeight: conversationHeight) }
             .secretCheckSheet(model.secretCheck)
-            // 提問卡與核准卡的「開啟 Claude hook」同意:掛在聊天整頁,不掛在輪詢會重建的卡片上(#1262)
-            .background {
-                Color.clear.writeHostConsent(
-                    .claudeHook, isPresented: model.claudeHooks?.isConfirmingInstall ?? false, idPrefix: "hostStatus.claudeHook.consent",
-                    agree: { model.claudeHooks?.acceptInstall() }, cancel: { model.claudeHooks?.cancelConfirmation() }
-                )
-            }
             .environment(\.bubbleImages, BubbleImageContext(
                 localImage: { [model] in model.localImage(forHostPath: $0) },
                 show: { viewerItem = $0 }
@@ -173,6 +166,7 @@ public struct ConversationView: View {
                 ))
                 .environment(\.markdownBlocks, MarkdownBlockSource(blocks: { [model] in model.markdownBlocks(for: $0) }))
                 .environment(\.quoteReply, QuoteReplySource(quote: { [model] in model.quote($0) }))
+                .environment(\.messageMenuInList, true)
         )
     }
 
@@ -195,6 +189,27 @@ public struct ConversationView: View {
                 hasCopyableContent: display.copyableContent != nil, hasShareableFile: shareableFile != nil, canRevealInFiles: revealRoutes != nil)
             return ChatListMenuPlan.items(for: kind).map {
                 menuEntry($0, card: card, display: display, shareableFile: shareableFile, revealRoutes: revealRoutes)
+            }
+        case .agentText(let text):
+            let plain = MessagePlainText.make(blocks: model.markdownBlocks(for: text))
+            return ChatListMenuPlan.messageItems(plainText: plain, canReply: model.canReply).map { menuItem in
+                switch menuItem {
+                case .reply: ChatListMenuEntry(item: menuItem) { model.quote(text.markdown) }
+                case .shareMessage: ChatListMenuEntry(item: menuItem, shareText: plain)
+                case .selectMessage: ChatListMenuEntry(item: menuItem, selectsText: true)
+                default: ChatListMenuEntry(item: menuItem) { Clipboard.copy(plain) }
+                }
+            }
+        case .user(let bubble):
+            // 使用者訊息(#1526):與 Agent 回覆同一組選單,內容是使用者打的字。
+            let plain = MessagePlainText.make(user: bubble)
+            return ChatListMenuPlan.messageItems(plainText: plain, canReply: model.canReply).map { menuItem in
+                switch menuItem {
+                case .reply: ChatListMenuEntry(item: menuItem) { model.quote(bubble.text) }
+                case .shareMessage: ChatListMenuEntry(item: menuItem, shareText: plain)
+                case .selectMessage: ChatListMenuEntry(item: menuItem, selectsText: true)
+                default: ChatListMenuEntry(item: menuItem) { Clipboard.copy(plain) }
+                }
             }
         case .shell(let run):
             let output = ShellRunDisplay(run: run).copyableOutput
@@ -465,7 +480,7 @@ public struct ConversationView: View {
             }
             .emptyStateLabels()
         case .needsIntegration:
-            // Agent 整合還沒裝好(#828):inline 卡片說明、提供安裝,取代空等。同意畫面接在卡片上。
+            // Agent 設定還沒好(#828、#1487):inline 卡片顯示「正在設定…」或失敗原因加「再試一次」,取代空等。
             AgentIntegrationCard(
                 agentName: model.agentName, status: model.integrationStatus ?? .needsInstall,
                 canInstall: model.agentIntegration?.canInstall ?? false,
@@ -475,7 +490,6 @@ public struct ConversationView: View {
                 manualCommand: model.integrationManualCommand
             )
             .padding(.horizontal, 16)
-            .agentIntegrationConsent(model.agentIntegration)
         case .unsupported:
             ContentUnavailableView {
                 Label("Chat History Isn’t Available", systemImage: "terminal")
@@ -636,6 +650,7 @@ struct AgentMessageView: View {
                 AgentTurnHeaderView(header: turnHeader, date: text.date)
             }
             messageBody(blocks)
+                .messageMenu(plainText: MessagePlainText.make(blocks: blocks))
                 .environment(\.agentMessageMarkdown, text.markdown)
             if let openedPath {
                 HostPathOpenStatus(path: openedPath, loads: context.loads) {
@@ -797,6 +812,31 @@ struct UserBubbleView: View {
         return attributed
     }
 
+    /// 要上色的指令範圍(UTF-16)。
+    static func commandRanges(in text: String, known: Set<String>) -> [NSRange] {
+        SlashToken.ranges(in: text, known: known).map { NSRange($0, in: text) }
+    }
+
+    enum ActionOwner { case swiftUI, uikit }
+
+    /// VoiceOver 自訂動作(回覆、複製、選擇、分享)由誰提供:一則一個元素(`.combine`)時 SwiftUI 合成元素不會帶出子 UIView 的動作,
+    /// 由 SwiftUI 層掛(清單同一份,來自 cell 的 `messageActions`);有圖片或檔案(`.contain`)時文字元件是獨立元素,由 UIKit 層提供。只有一邊給。
+    static func actionOwner(hasAttachments: Bool) -> ActionOwner { hasAttachments ? .uikit : .swiftUI }
+
+    private var hasAttachments: Bool { bubble.imageCount > 0 || !bubble.filePaths.isEmpty }
+
+    /// iOS 與 Agent 回覆同一個可選取文字元件(#1526);其他平台照舊 SwiftUI `Text`。
+    @ViewBuilder private var bubbleText: some View {
+        #if canImport(UIKit)
+        UserMessageTextView(
+            text: bubble.displayText,
+            commandRanges: Self.commandRanges(in: bubble.displayText, known: slashNames),
+            providesActions: Self.actionOwner(hasAttachments: hasAttachments) == .uikit)
+        #else
+        Text(Self.highlighted(bubble.displayText, known: slashNames)).textSelection(.enabled)
+        #endif
+    }
+
     var body: some View {
         HStack {
             Spacer(minLength: 44)
@@ -810,11 +850,12 @@ struct UserBubbleView: View {
                 }
                 ForEach(bubble.filePaths, id: \.self) { UserFileCardView(path: $0) }
                 if !bubble.displayText.isEmpty {
-                    Text(Self.highlighted(bubble.displayText, known: slashNames))
-                        .textSelection(.enabled)
+                    bubbleText
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .userBubbleFill()
+                        .messageMenu(plainText: MessagePlainText.make(user: bubble))
+                        .environment(\.agentMessageMarkdown, bubble.text)
                 }
                 if let date = bubble.date {
                     Text(date, format: .dateTime.hour().minute())
@@ -825,11 +866,13 @@ struct UserBubbleView: View {
         }
         // VoiceOver:一則訊息一個元素(HIG 20.5,#35)。有圖片時圖片可點開，泡泡改成容器。
         // 合併後念「Your message.」+ 內容 + 時間(作者、內容、時間一次念完)。
-        .accessibilityElement(children: bubble.imageCount > 0 || !bubble.filePaths.isEmpty ? .contain : .combine)
+        .accessibilityElement(children: hasAttachments ? .contain : .combine)
         .accessibilityLabel { label in
             Text("Your message.")
             label
         }
+        .accessibilityAddTraits(hasAttachments ? [] : .isStaticText)
+        .messageActionsFromList(enabled: Self.actionOwner(hasAttachments: hasAttachments) == .swiftUI)
         .accessibilityIdentifier("conversation.user")
     }
 }
@@ -1061,3 +1104,43 @@ extension View {
         ))
     }
 }
+
+extension View {
+    /// `.combine` 的訊息元素在 SwiftUI 層掛 VoiceOver 動作(iOS);其他平台不動作。
+    @ViewBuilder fileprivate func messageActionsFromList(enabled: Bool) -> some View {
+        #if canImport(UIKit)
+        modifier(SwiftUIMessageActions(enabled: enabled))
+        #else
+        self
+        #endif
+    }
+}
+
+#if canImport(UIKit)
+/// 列表 cell 給 SwiftUI 列內容的訊息動作(單一來源:`ChatListViewController.messageActions`)。
+struct MessageAccessibilityActions: @unchecked Sendable {
+    var actions: [UIAccessibilityCustomAction] = []
+}
+
+extension EnvironmentValues {
+    @Entry var messageAccessibilityActions = MessageAccessibilityActions()
+}
+
+/// 在 SwiftUI 層掛 VoiceOver 動作(`.combine` 的合成元素用);只轉呼叫 cell 那份動作,不另寫清單。
+private struct SwiftUIMessageActions: ViewModifier {
+    let enabled: Bool
+    @Environment(\.messageAccessibilityActions) private var provided
+
+    func body(content: Content) -> some View {
+        if enabled, !provided.actions.isEmpty {
+            content.accessibilityActions {
+                ForEach(provided.actions, id: \.name) { action in
+                    Button(action.name) { _ = action.actionHandler?(action) }
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+#endif

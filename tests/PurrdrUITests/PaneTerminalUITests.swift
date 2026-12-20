@@ -16,6 +16,16 @@ final class PaneTerminalUITests: XCTestCase {
         return screen
     }
 
+    /// 按鍵列在最大字級下一樣不重疊、不切鍵(#1504)。
+    @MainActor
+    func testKeyBarKeysDoNotOverlapAtAccessibilitySize() {
+        let app = XCUIApplication.launchUITesting(contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        _ = openTerminal(app)
+        app.expectKeyBarKeysDoNotOverlap()
+        // 不縮字:鍵面隨字級變寬(預設字級約 65pt),放得下最寬的「shift」。
+        XCTAssertGreaterThan(app.buttons["terminal.key.esc"].firstMatch.frame.width, 150, "最大字級下鍵面沒有跟著變寬")
+    }
+
     /// 按鍵列左右滑(#1119):不論從哪一顆鍵開始、快滑或按著慢拖,按鍵列都要跟著手指捲動,不能卡在半途。
     /// 量法:「end」鍵的 minX 位移(按鍵列是 HStack,畫面外的鍵仍有真實座標)。起手點用視窗座標,不依賴會捲出畫面的鍵。
     @MainActor
@@ -130,6 +140,14 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertFalse(header.contains(text), "終端機頂列不該有標題或副標題 \(text):\(header)")
         }
         XCTAssertTrue(app.buttons["chat.open"].firstMatch.exists, "頂列沒有聊天鈕")
+        // 右上也有同一個 Context 用量環(#1500),點了開同一個用量 sheet;只讀 Context,不含方案用量。
+        let ring = app.buttons["conversation.usage"].firstMatch
+        XCTAssertTrue(ring.waitUntilExists(timeout: 5), "終端機頂列沒有用量環")
+        XCTAssertFalse(ring.label.contains("Weekly") || ring.label.contains("5 Hours"), "用量環只該是 Context:\(ring.label)")
+        ring.tap()
+        XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "終端機的用量環沒有開出用量 sheet")
+        app.buttons["panel.close"].tap()
+        XCTAssertTrue(app.element("conversation.panel").waitUntilGone(timeout: 5))
         XCTAssertTrue(app.buttons["terminal.fontSize"].firstMatch.exists, "頂列沒有字級鈕")
         XCTAssertFalse(app.buttons["terminal.close"].firstMatch.exists, "從聊天進來的終端機不該有關閉鈕")
     }
@@ -296,6 +314,10 @@ final class PaneTerminalUITests: XCTestCase {
             }
         }
 
+        step("按鍵列相鄰的鍵不重疊(#1504)") {
+            app.expectKeyBarKeysDoNotOverlap()
+        }
+
         // 鍵盤輸入由 Purrdr 的輸入元件接管(#136):它是焦點，打字、按鍵列、收起與叫出鍵盤照常。
         step("鍵盤輸入由終端機輸入元件接管") {
             let input = app.descendants(matching: .any)["terminal.input"].firstMatch
@@ -388,5 +410,35 @@ final class PaneTerminalUITests: XCTestCase {
             app.openConversationTerminal()
             XCTAssertTrue(screen.waitUntilExists(timeout: 10), "按終端機鈕沒有再進終端機")
         }
+    }
+}
+
+extension XCUIApplication {
+    /// 按鍵列(#1504):貼上與收起鍵盤不能蓋住左邊捲動區的鍵。依 x 排序後,相鄰兩顆的 frame 不相交,
+    /// 且每顆至少 44×44。捲出可視範圍的鍵(frame 在捲動區外)不比對,只比對目前看得到的。
+    @MainActor
+    func expectKeyBarKeysDoNotOverlap(file: StaticString = #filePath, line: UInt = #line) {
+        let ids = ["esc", "tab", "enter", "ctrl", "alt", "shift", "left", "down", "up", "right",
+                   "slash", "hyphen", "pipe", "tilde", "home", "end", "paste", "keyboard"]
+        let frames = ids.compactMap { id -> (String, CGRect)? in
+            let key = buttons["terminal.key.\(id)"].firstMatch
+            return key.exists ? (id, key.frame) : nil
+        }.sorted { $0.1.minX < $1.1.minX }
+        for (id, frame) in frames {
+            XCTAssertGreaterThanOrEqual(frame.width.rounded(), 44, "\(id) 鍵太窄 \(frame)", file: file, line: line)
+            XCTAssertGreaterThanOrEqual(frame.height.rounded(), 44, "\(id) 鍵太矮 \(frame)", file: file, line: line)
+        }
+        // 捲出捲動區的鍵(minX 已在貼上鍵右側或與之相接)被裁掉、看不到,不比對;看得到的鍵不能被貼上鍵切到一半。
+        let paste = frames.first { $0.0 == "paste" }!.1
+        let scrollKeys = frames.filter { $0.0 != "paste" && $0.0 != "keyboard" }
+        let shown = scrollKeys.filter { $0.1.minX < paste.minX - 1 }
+        for (id, frame) in shown {
+            XCTAssertLessThanOrEqual(frame.maxX, paste.minX + 0.5, "\(id) 被貼上鍵蓋住:\(frame) / \(paste)", file: file, line: line)
+        }
+        for (a, b) in zip(shown, shown.dropFirst()) {
+            XCTAssertLessThanOrEqual(a.1.maxX, b.1.minX + 0.5, "\(a.0) 與 \(b.0) 重疊:\(a.1) / \(b.1)", file: file, line: line)
+        }
+        let keyboard = frames.first { $0.0 == "keyboard" }!.1
+        XCTAssertLessThanOrEqual(paste.maxX, keyboard.minX + 0.5, "貼上鍵與收起鍵盤鍵重疊", file: file, line: line)
     }
 }

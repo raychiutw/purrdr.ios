@@ -20,6 +20,11 @@ public protocol HostConnection: Sendable {
     /// 關掉底層連線。下一個操作會重新連線。
     func disconnect() async
 
+    /// 接上撥號事件(自動備援的訊號來源,#1496、spec #1494);要在第一次撥號之前接上,`nil` 取消。
+    /// **沒有預設實作**:每個連線型別都得明確決定怎麼報(真的撥號的接上、包裝的轉給底下那個、不撥號的明確不報),
+    /// 不會因為替身忘了接線讓備援無聲失效。
+    nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?)
+
     /// 這支裝置是否配對成唯讀(寫入類操作會被拒絕)。
     func isReadOnlyDevice() async throws -> Bool
 
@@ -201,6 +206,7 @@ extension ForwardingHostConnection {
         try await base.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover)
     }
     public func disconnect() async { await base.disconnect() }
+    public nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?) { base.attachDialEvents(sink) }
     public func isReadOnlyDevice() async throws -> Bool { try await base.isReadOnlyDevice() }
     public func hostServiceVersion() async throws -> String? { try await base.hostServiceVersion() }
     public func hostServiceID() async throws -> String? { try await base.hostServiceID() }

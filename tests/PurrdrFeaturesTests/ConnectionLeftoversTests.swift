@@ -35,7 +35,8 @@ struct ConnectionLeftoversTests {
         } else {
             let dependencies = HostConnectionDependencies(
                 credentialLifecycle: credentials, hostService: HostServiceAccess.ungated(tokens: reviews.tokens),
-                sshCredentials: HostCredentials(secrets: reviews.secrets), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
+                sshCredentials: HostCredentials(secrets: reviews.secrets), makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make,
+                leftoverClearers: HostLeftoverClearers.production)
             flow = HostConnectionFlow(store: reviews.store, existing: host, dependencies: dependencies, target: target)
         }
         return flow

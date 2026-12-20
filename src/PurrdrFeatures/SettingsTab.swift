@@ -21,7 +21,7 @@ struct SettingsTab: View {
     let plus: SubscriptionModel?
     /// 主機同步在帳號頁(#853);Plus 關閉的版本是 `nil`。
     let hostSync: HostSyncModel?
-    /// 等著匯入的主機分享連結(深層連結帶進來的);開啟後清掉。
+    /// 等著匯入的主機配對連結(深層連結帶進來的);開啟後清掉。
     @Binding var importURL: URL?
     /// 等著開編輯頁的主機(點了主機服務通知);開啟後清掉。
     @Binding var hostServiceID: UUID?
@@ -252,7 +252,8 @@ struct SettingsTab: View {
                     hosts: hosts, hostID: id,
                     onSaved: { statusCache.invalidate($0.id) },
                     onFailure: { actionError = DisplayedError(error: $0) },
-                    onEdit: { flow.path.append(.connectionEdit(id, $0)) }
+                    onEdit: { flow.path.append(.connectionEdit(id, $0)) },
+                    onPair: { flow.openPairing(of: id) }
                 )
                 .appPageContentWidth()
                 .navigationTitle("Connection Methods")
@@ -303,6 +304,14 @@ struct SettingsTab: View {
                         settings: hosts.member(for: .host(id)).settings(),
                         isReadOnly: hosts.overview(for: .host(id))?.status == .readOnly)
                         .navigationTitle("Host Service")
+                        .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
+                }
+            case .herdrUpdate(let id):
+                if let host = hosts.hosts.first(where: { $0.id == id }), let overview = hosts.overview(for: .host(id)) {
+                    HerdrUpdatePage(hosts: hosts, host: host, overview: overview)
+                        .navigationTitle("Update herdr")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
@@ -507,6 +516,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("hosts.allUsage")
                 }
                 AppearanceInlineRow(model: settings.model)
+                TerminalColorsInlineRow(model: settings.model)
                 Section {
                     if let appLock = settings.appLock {
                         AppLockInlineRow(lock: appLock)
@@ -658,8 +668,8 @@ private struct SettingsHostRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: overview.name)
                 HStack(spacing: 6) {
-                    HostStatusIndicator(status: overview.status)
-                    overview.status.titleText
+                    HostStatusIndicator(overview: overview)
+                    overview.titleText
                         .font(.footnote) // help:exempt 主機狀態文字,非說明
                         .foregroundStyle(.secondaryText)
                 }
@@ -761,21 +771,9 @@ extension View {
 }
 
 extension View {
-    /// 分享與配對引導是任務型流程(ADR-0025 補遺、#1266):用 sheet,sheet 內自己的堆疊;結束或關閉都回到原頁(path 不動)。
+    /// 配對引導是任務型流程(ADR-0025 補遺、#1266):用 sheet,sheet 內自己的堆疊;結束或關閉都回到原頁(path 不動)。
     fileprivate func hostTaskSheets(flow: SettingsFlow, hosts: HostsModel) -> some View {
-        sheet(isPresented: Binding(get: { flow.sharingHost != nil }, set: { if !$0 { flow.sharingHost = nil } })) {
-            NavigationStack {
-                if let id = flow.sharingHost, let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
-                    HostShareView(name: host.name, link: link)
-                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
-                } else {
-                    SettingsPageUnavailable()
-                        .toolbar { SheetCloseToolbar(identifier: "hostShare.close") { flow.sharingHost = nil } }
-                }
-            }
-            .interruptionTask()
-        }
-        .sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
+        sheet(isPresented: Binding(get: { flow.pairingHost != nil }, set: { if !$0 { flow.pairingHost = nil } })) {
             if let id = flow.pairingHost {
                 NavigationStack {
                     AddHostGuideScreen(

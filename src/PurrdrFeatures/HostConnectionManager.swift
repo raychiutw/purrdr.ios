@@ -29,7 +29,8 @@ final class HostConnectionManager {
         self.environment = environment
         ssh = SSHHostAdapter(environment: environment)
         https = HTTPSHostAdapter(environment: environment)
-        demo = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent, hostServiceTransport: demoHostService)
+        demo = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent, hostServiceTransport: demoHostService,
+            dialEvents: environment.dialEvents)
         self.demoChannel = demoChannel
         self.agentList = agentList
         self.pushService = pushService

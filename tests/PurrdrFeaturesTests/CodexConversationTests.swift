@@ -1,4 +1,6 @@
 import Foundation
+import Synchronization
+import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
 import PurrdrTestSupport
@@ -57,5 +59,103 @@ struct CodexConversationTests {
         #expect(names.contains("review"))
         #expect(names.contains("model"))
         #expect(!names.contains("imagine"))
+    }
+
+    struct HostCodexSkills: SlashDiscovering {
+        var agent: String? = "codex"
+        var fails = false
+        struct Failure: Error {}
+        func catalog(cwd: String?, transcriptPath: String?, paneID: String?) async -> SlashCatalog { .empty }
+        func agentSkills(paneID: String) async throws -> AgentSkillList? {
+            if fails { throw Failure() }
+            return AgentSkillList(
+                catalog: SlashCatalog.merged([(.user, SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$"))], isComplete: true),
+                agent: agent)
+        }
+    }
+
+    private func codexModel(_ discovery: HostCodexSkills, events: DiagnosticEvents? = nil) throws -> (RoutingHost, ConversationModel) {
+        let shell = try LocalShellHost.temporary()
+        let host = RoutingHost(shell: shell)
+        let model = ConversationModel(
+            client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: Self.paneID,
+            knownSessionID: nil, cache: InMemoryConversationCache(), slashDiscovery: discovery, links: .init(diagnosticEvents: events))
+        return (host, model)
+    }
+
+    @Test("Codex:主機回報的 skill 併進內建清單,項目帶 $ 前綴;選單只在打 $ 時列它")
+    func codexSkillsFromHost() async throws {
+        let (host, model) = try codexModel(HostCodexSkills())
+        await host.bridge.expect(Self.bridge, reply: Self.snapshot(session: nil))
+        await model.poll()
+
+        model.draft = "/"
+        await model.slash.load()
+
+        let commands = model.slash.sections.flatMap(\.commands)
+        #expect(commands.contains { $0.name == "review" && $0.prefix == "/" })
+        #expect(!commands.contains { $0.name == "imagegen" }, "/ 選單不列 $ 的 skill")
+
+        model.slash.update(draft: "$")
+        #expect(model.slash.isVisible)
+        #expect(model.slash.commands.map(\.name) == ["imagegen"])
+        model.pick(slash: try #require(model.slash.commands.first))
+        #expect(model.draft == "$imagegen ")
+        #expect(model.inlineSlashNames.contains("$imagegen"))
+    }
+
+    @Test("主機回的 Agent 不是這個聊天的(例如給 Codex 聊天回 claude_code):不併任何 skill,只記類別診斷")
+    func mismatchedAgentIsIgnored() async throws {
+        let recorded = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
+        let (host, model) = try codexModel(HostCodexSkills(agent: "claude_code"), events: events)
+        await host.bridge.expect(Self.bridge, reply: Self.snapshot(session: nil))
+        await model.poll()
+
+        model.draft = "/"
+        await model.slash.load()
+        await events.flush()
+
+        #expect(model.slash.sections.map(\.source) == [.builtIn])
+        model.slash.update(draft: "$")
+        #expect(!model.slash.isVisible)
+        #expect(recorded.withLock { $0 } == [.interpretationUnknown(kind: "slash_list_agent", agent: "codex")])
+    }
+
+    @Test("請求失敗不是 Agent 不符:清單標示不完整(會重試),不記 slash_list_agent 診斷")
+    func requestFailureIsIncompleteNotMismatch() async throws {
+        let recorded = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
+        let (host, model) = try codexModel(HostCodexSkills(fails: true), events: events)
+        await host.bridge.expect(Self.bridge, reply: Self.snapshot(session: nil))
+        await model.poll()
+
+        model.draft = "/"
+        await model.slash.load()
+        await events.flush()
+
+        #expect(model.slash.isIncomplete)
+        #expect(model.slash.sections.map(\.source) == [.builtIn])
+        #expect(recorded.withLock { $0 }.isEmpty)
+    }
+
+    @Test("$ 觸發載入的條件(同步斷言,不等背景 Task):已完整載入且沒有 $ 項目(Claude)才不觸發")
+    func dollarTriggersLoadOnlyWithDollarItems() async throws {
+        let dollar = SlashMenuModel.Trigger(range: 0..<1, query: "", placement: .leading, prefix: "$")
+        let slash = SlashMenuModel.Trigger(range: 0..<1, query: "", placement: .leading, prefix: "/")
+
+        let claude = SlashMenuModel(loader: { SlashMenuModelTests.catalog })
+        #expect(claude.shouldRefresh(for: dollar), "還沒載入:不確定有沒有 $ 項目,要載入")
+        await claude.load()
+        #expect(claude.shouldRefresh(for: slash))
+        #expect(!claude.shouldRefresh(for: dollar))
+
+        let codex = SlashMenuModel(loader: { SlashMenuDollarTests.catalog })
+        await codex.load()
+        #expect(codex.shouldRefresh(for: dollar))
+
+        let incomplete = SlashMenuModel(loader: { SlashCatalog(sections: SlashMenuModelTests.catalog.sections, isComplete: false) })
+        await incomplete.load()
+        #expect(incomplete.shouldRefresh(for: dollar), "清單不完整:可能漏了 $ 項目,要重讀")
     }
 }

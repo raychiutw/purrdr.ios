@@ -50,7 +50,8 @@ struct TransportUsesGateTests {
         let adapter = SSHHostAdapter(environment: HostAdapterEnvironment(
             makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
-            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore()))
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore(),
+            leftoverClearers: HostLeftoverClearers.production))
         let connection = try #require(adapter.capabilities(for: sshHost).hostServiceConnection.value)
 
         _ = try? await connection.readSnapshot()

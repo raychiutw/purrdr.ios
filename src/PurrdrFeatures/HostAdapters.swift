@@ -70,12 +70,13 @@ struct HostCapabilities {
     var slashDiscovery: HostCapability<any SlashDiscovering>
     var pushInstaller: HostCapability<HostPushInstallerMaker>
     var pushTestSender: HostCapability<HostPushTestSenderMaker>
-    /// 主機設定的入口(You should know、Codex 啟動器,#730):SSH 與 Demo 主機有;HTTPS 主機不顯示。
+    /// 主機設定的入口(You should know,#730):SSH 與 Demo 主機有;HTTPS 主機不顯示。
     var machineSettings: HostCapability<Void>
     /// 經主機服務讀方案用量(0.12.0 起)用的連線(HTTPS 主機與 SSH 主機的橋接)。
     var hostServiceConnection: HostCapability<HTTPSHostConnection>
-    /// 主題參考檔的清除(#1347):SSH、HTTPS 與 Demo 都經主機服務(`theme_reference.*`)。
-    var themeReferenceCleaner: HostCapability<any HostThemeReferenceClearing>
+    /// 連線建立後要背景清除的舊版 app 遺留(主題參考檔 #1347、Codex 啟動器 #1484…):唯一來源,空陣列就是沒有;
+    /// 新增一種清除只改 `HostLeftoverClearers.standard`。
+    var leftoverClearers: [any HostLeftoverClearing]
     /// You Should Know 註記(#783):SSH 與 HTTPS 都經主機服務(`you_should_know.*`)。
     var youShouldKnow: HostCapability<any YouShouldKnowHosting>
     /// 主機上有哪些 Agent(#783):經主機服務(`agents.installed`)。
@@ -129,12 +130,16 @@ struct HostAdapterEnvironment {
     var recordOperatingSystem: @MainActor (HostOperatingSystem, UUID) async -> Void
     /// 這台主機要用的同意紀錄。
     var consent: any HostWriteConsentStore
+    /// 連線建立後要清除的舊版 app 遺留(由 composition root 明確注入,沒有預設;正式是 `HostLeftoverClearers.production`)。
+    var leftoverClearers: LeftoverClearersFactory
     /// 新增聊天／續接的步驟與 SSH 關鍵請求的耗時(#635);建立連線時讀。
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
     /// 第一次連上 HTTPS 主機時看到它的身分指紋:存回主機設定(purrdr.ios#903)。
     var recordHostIdentity: @MainActor (HostKeyFingerprint, ConnectionSlot) -> Void = { _, _ in }
     /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
     var eventContext: @MainActor (_ host: String, _ transport: RelayTransportKind) -> RelayDiagnosticsContext? = { _, _ in nil }
+    /// 撥號事件的接收端(spec #1494、#1495):三種傳輸的連線都接上它,備援靠它判斷「這組能不能連上」。
+    var dialEvents: @MainActor (_ slot: ConnectionSlot) -> (@Sendable (DialEvent) -> Void)? = { _ in nil }
 }
 
 /// 一種連線方式固定的性質:主機清單與成員問 adapter,不自己依連線方式分支。
@@ -217,7 +222,21 @@ struct HostServiceBackedCapabilities {
     var files: any HostFileFetching
     var uploads: any HostUploading
     var git: any GitChangesReading
-    var themeReference: (any HostThemeReferenceClearing)?
+    var leftoverClearers: [any HostLeftoverClearing]
+}
+
+/// 經主機服務清除舊版 app 遺留的標準清單(SSH 橋接、HTTPS 與 Demo 共用)。
+package typealias LeftoverClearersFactory = @MainActor (any HostConnection) -> [any HostLeftoverClearing]
+
+package enum HostLeftoverClearers {
+    /// 正式組合:這條連線底下有主機服務連線就清標準的那幾種,沒有就不清。
+    package static let production: LeftoverClearersFactory = { connection in
+        underlyingHostServiceConnection(connection).map(standard) ?? []
+    }
+
+    static func standard(connection: HTTPSHostConnection) -> [any HostLeftoverClearing] {
+        [HostServiceThemeReference(connection: connection), HostServiceCodexLauncherCleaner(connection: connection)]
+    }
 }
 
 /// 取不到主機服務連線(UI 測試的替身連線、還沒設定的主機)時沒有註記:讀寫都回報不支援。
@@ -314,7 +333,7 @@ enum ChannelCapabilities {
             pushTestSender: derived?.pushTestSender ?? .unavailable(hostName == nil ? .demoHost : .connectionLacksSupport),
             machineSettings: .available(()),
             hostServiceConnection: hostServiceConnection.map { .available($0) } ?? .unavailable(.notOfferedByConnectionMethod),
-            themeReferenceCleaner: hostService?.themeReference.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
+            leftoverClearers: hostService?.leftoverClearers ?? [],
             youShouldKnow: hostServiceConnection.map { .available(HostServiceYouShouldKnow(connection: $0)) }
                 ?? .unavailable(.connectionLacksSupport),
             agentDetector: hostServiceConnection.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
@@ -368,7 +387,7 @@ final class SSHHostAdapter: HostAdapter {
                 files: (service as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
                 uploads: (service as? any HostUploading) ?? UnavailableHostUploader(),
                 git: (service as? any GitChangesReading) ?? UnsupportedGitChanges(),
-                themeReference: (service as? any HostThemeReferenceClearing) ?? https.map { HostServiceThemeReference(connection: $0) as any HostThemeReferenceClearing }),
+                leftoverClearers: environment.leftoverClearers(service)),
             hostServiceConnection: https, serviceDerived: ServiceDerivedCapabilities(connection: service, hostName: configuration.name))
         // 做完再送:SSH 主機經橋接用的就是主機服務連線,與 HTTPS 主機功能一致(ADR-0018、B3)。
         capabilities.agentRequestHost = (service as? any AgentRequestHostProviding)?.agentRequestHost
@@ -403,6 +422,7 @@ final class SSHHostAdapter: HostAdapter {
         }
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
             let replaced = makeBridgeConnection(target, channel)
+            replaced.attachDialEvents(environment.dialEvents(target.slot))
             hostServiceConnections[hostID] = replaced
             openedAt[hostID] = .now
             return replaced
@@ -421,6 +441,7 @@ final class SSHHostAdapter: HostAdapter {
             },
             appVersion: environment.hostService.appVersion)
         connection.attachDiagnostics(environment.eventContext(hostID.uuidString, .ssh))
+        connection.attachDialEvents(environment.dialEvents(target.slot))
         // SSH 橋接這組不驗主機服務身分(#1379、J3):它自己有 SSH host key 釘選,而且驗不驗不隨備援開關改變。
         environment.traffic.wire(connection, hostID: hostID)
         connection.attachTimings(environment.operationTimings())
@@ -523,6 +544,7 @@ final class HTTPSHostAdapter: HostAdapter {
         if case .https = target.connection {
             (connection as? HTTPSHostConnection)?.attachDiagnostics(environment.eventContext(slot.host.uuidString, .https))
         }
+        connection.attachDialEvents(environment.dialEvents(slot))
         (connection as? HTTPSHostConnection)?.identityPinning.configure(
             pin: target.pinToVerify,
             onRemember: { fingerprint in Task { @MainActor in record(fingerprint, slot) } })
@@ -554,8 +576,8 @@ final class HTTPSHostAdapter: HostAdapter {
             pushTestSender: derived.pushTestSender,
             machineSettings: .unavailable(.notOfferedByConnectionMethod),
             hostServiceConnection: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
-            // 主題參考檔的清除經主機服務(#1347)。
-            themeReferenceCleaner: https.map { .available(HostServiceThemeReference(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
+            // 舊版 app 遺留的清除經主機服務(#1347、#1484)。
+            leftoverClearers: environment.leftoverClearers(connection),
             // 註記、Agent 偵測與模型目錄經主機服務(#783)。
             youShouldKnow: https.map { .available(HostServiceYouShouldKnow(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
             agentDetector: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
@@ -594,11 +616,20 @@ final class DemoHostAdapter {
     /// Demo 主機的主機服務傳輸(#775);`nil`(測試、舊組合)時 Demo 只走通道。
     private let hostServiceTransport: (any HostServiceTransport)?
     private var hostServiceConnection: HTTPSHostConnection?
+    /// 撥號事件的送出端(與真主機同一條):Demo 與示範主機不是已存的主機、沒有備援,事件送進去會被 `HostsModel` 忽略,
+    /// 但所有連線一律接上,不留例外。
+    private let dialEvents: @MainActor (ConnectionSlot) -> (@Sendable (DialEvent) -> Void)?
+    /// Demo 主機自己的槽位(固定);示範主機每條連線各給一個新的。
+    private static let demoSlot = ConnectionSlot(
+        host: UUID(uuidString: "DE0DE0DE-0000-4000-8000-000000000001")!,
+        connection: ConnectionID(UUID(uuidString: "DE0DE0DE-0000-4000-8000-000000000002")!))
 
     init(
         channel: any HostChannel, files: any HostFileFetching, consent: any HostWriteConsentStore,
-        hostServiceTransport: (any HostServiceTransport)? = nil
+        hostServiceTransport: (any HostServiceTransport)? = nil,
+        dialEvents: @escaping @MainActor (ConnectionSlot) -> (@Sendable (DialEvent) -> Void)? = { _ in nil }
     ) {
+        self.dialEvents = dialEvents
         demoChannel = channel
         demoFiles = files
         self.consent = consent
@@ -618,6 +649,7 @@ final class DemoHostAdapter {
             ).markingDemo()
         }
         let connection = hostServiceConnection ?? HTTPSHostConnection(transport: hostServiceTransport, deviceToken: { "demo-device-token" })
+        if hostServiceConnection == nil { connection.attachDialEvents(dialEvents(Self.demoSlot)) }
         hostServiceConnection = connection
         return viaHostService(channel: demoChannel, connection: connection)
     }
@@ -629,14 +661,18 @@ final class DemoHostAdapter {
                 channel: channel, connection: Self.noTransport, hostName: nil, consent: consent
             ).markingDemo()
         }
-        return viaHostService(channel: channel, connection: HTTPSHostConnection(transport: hostService, deviceToken: { "demo-device-token" }))
+        let connection = HTTPSHostConnection(transport: hostService, deviceToken: { "demo-device-token" })
+        let id = UUID()
+        connection.attachDialEvents(dialEvents(ConnectionSlot(host: id, connection: ConnectionID(id))))
+        return viaHostService(channel: channel, connection: connection)
     }
 
     /// 列表、事件、聊天、Pane 終端機、取檔、上傳、git、session 狀態、slash 清單與推播外掛都經主機服務協定
     /// (#775、#783);通道只留登入 Shell。新增聊天的資料夾也經主機服務的 `directory.list` 瀏覽。
     private func viaHostService(channel: any HostChannel, connection: HTTPSHostConnection) -> HostCapabilities {
         let backed = HostServiceBackedCapabilities(
-            files: connection, uploads: connection, git: connection, themeReference: HostServiceThemeReference(connection: connection))
+            files: connection, uploads: connection, git: connection,
+            leftoverClearers: HostLeftoverClearers.standard(connection: connection))
         let derived = ServiceDerivedCapabilities(connection: connection, hostName: "Demo")
         var capabilities = ChannelCapabilities.make(
             channel: channel, connection: connection, hostName: nil, consent: consent,

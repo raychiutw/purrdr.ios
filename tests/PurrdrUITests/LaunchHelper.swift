@@ -323,26 +323,6 @@ extension XCUIApplication {
         XCTAssertTrue(scrollIntoView(codex, search: .both, limit: 12, timeout: 10), "主機頁沒有 Agent 區", file: file, line: line)
     }
 
-    /// 在主機頁找到某種 Agent 的設定(`canonicalName`,例如 `codex`;#1417:開著就直接顯示,沒有展開列)。
-    /// `expandAdvanced` 為真時把「進階」也展開(那一種 Agent 有進階才會點)。
-    @MainActor
-    func expandHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
-        // 設定內一定有「用量讀取」組(Claude、Codex、Antigravity 都有)。
-        let content = element("hosts.agents.\(canonicalName).group.usage")
-        XCTAssertTrue(scrollIntoView(content, search: .both, limit: 10, timeout: 10), "沒有顯示 \(canonicalName) 的設定(開關沒開?)", file: file, line: line)
-        if expandAdvanced {
-            let advanced = element("hosts.agents.\(canonicalName).advanced")
-            if scrollIntoView(advanced, search: .down, limit: 8, timeout: 3) { advanced.tap() }
-        }
-    }
-
-    /// 主機詳細頁 → 「Agent」列 → 就地展開某種 Agent。
-    @MainActor
-    func openHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
-        openHostAgentsList(file: file, line: line)
-        expandHostAgent(canonicalName, expandAdvanced: expandAdvanced, file: file, line: line)
-    }
-
     /// 返回上一頁(導覽列左上的返回鈕)。
     @MainActor
     func goBackOnePage() {
@@ -387,7 +367,7 @@ extension XCUIApplication {
         for _ in 0..<10 where !(end.exists && end.isHittable) { swipeUp(velocity: .fast) }
     }
 
-    /// 主機詳細頁的一列(`hosts.connection`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
+    /// 主機詳細頁的一列(`hosts.connection`、`hosts.delete`…):清單是 lazy 的,先捲到看得到再回傳。
     @MainActor
     func overviewRow(_ identifier: String) -> XCUIElement {
         let row = buttons[identifier].firstMatch
@@ -558,6 +538,15 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
+    /// 清空輸入框的草稿(聚焦後連按刪除)。
+    @MainActor
+    func clearDraft() {
+        // 游標不一定在最後：點右下角把游標放到尾端，再依目前字數刪光。
+        coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)).tap()
+        let count = (value as? String)?.count ?? 0
+        typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count + 5))
+    }
+
     /// 以英文軟體鍵盤打字：注音等輸入法會把英文變成組字。
     @MainActor
     func typeEnglish(_ text: String) {

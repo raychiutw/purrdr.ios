@@ -18,7 +18,9 @@ final class AddHostGuideUITests: XCTestCase {
             app.openHostDetail("Studio HTTPS")
             let status = app.staticTexts["Not Paired on This Device"].firstMatch
             XCTAssertTrue(status.waitUntilExists(timeout: 5), "沒有標示要配對")
-            app.buttons["hosts.status.pair"].tap()
+            // 補救動作在連線方式頁(#1492):主機頁的狀態只有名稱。
+            app.overviewRow("hosts.connection").tap()
+            app.buttons["connections.attention.pair"].tapWhenReady()
             let address = app.textFields["guide.field.pairAddress"]
             XCTAssertTrue(address.waitUntilExists(timeout: 5), "沒有直接到配對")
             XCTAssertTrue(app.buttons["guide.close"].exists, "配對引導是 sheet,第一頁左上應有關閉鈕(#1266)")

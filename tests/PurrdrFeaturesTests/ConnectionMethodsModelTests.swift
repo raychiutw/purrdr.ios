@@ -96,6 +96,42 @@ struct ConnectionMethodsModelTests {
         #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, true, false])
     }
 
+    @Test("改用這組連線:目前使用那組不提供;改用後換成它(#1498)")
+    func useConnectionOffer() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+        #expect(!model.canUseConnection(ids[0], of: host.id))
+        #expect(model.canUseConnection(ids[1], of: host.id))
+        try model.selectConnection(ids[1], of: host.id)
+        #expect(!model.canUseConnection(ids[1], of: host.id))
+        #expect(model.canUseConnection(ids[0], of: host.id))
+        #expect(!model.canUseConnection(ConnectionID(UUID()), of: host.id))
+    }
+
+    @Test("改用這組連線:成功回 true 並換成那組(畫面據此退回連線方式頁);目前使用或不存在回 false(#1498)")
+    func useConnectionReportsSwitch() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+        #expect(try model.useConnection(ids[0], of: host.id) == false)
+        #expect(try model.useConnection(ids[2], of: host.id) == true)
+        #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, false, true])
+        #expect(try model.useConnection(ids[2], of: host.id) == false)
+    }
+
+    @Test("儲存編輯非目前使用那組:目前使用不變(#1498)")
+    func savingEditOfOtherConnectionKeepsCurrent() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+        let edited = host.replacingConnection(ids[1], with: .https(Self.otherAddress))
+        try store.save(edited)  // 編輯器先存檔,再通知 model
+        model.didSave(edited, selectingHost: false)
+        #expect(store.hosts[0].currentConnectionID == ids[0])
+        #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [true, false, false])
+    }
+
     @Test("指定目前使用:合併列表立刻換成新連線的成員,不留著舊連線")
     func selectCurrentRebuildsMergedListSource() throws {
         let host = HostConfiguration(name: "Studio", connection: Self.relayConnection).addingConnection(Self.sshConnection)
@@ -212,6 +248,19 @@ struct ConnectionMethodsModelTests {
         #expect(store.hosts[0].connections.count == 1)
     }
 
+    @Test("編輯頁的刪除連線:有兩組以上才可刪,刪到只剩一組就不再顯示")
+    func canRemoveOnlyWhenMoreThanOneLeft() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+
+        #expect(model.canRemoveConnection(ids[1], of: host.id))
+        #expect(!model.canRemoveConnection(ConnectionID(UUID()), of: host.id))
+        try model.removeConnection(ids[1], of: host.id)
+        try model.removeConnection(ids[2], of: host.id)
+        #expect(!model.canRemoveConnection(ids[0], of: host.id))
+    }
+
     @Test("刪掉目前使用那組:改用第一組;剩 1 組時自動備援關閉")
     func removingCurrentFallsBackAndTurnsFailoverOff() throws {
         let host = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(.https(Self.address))
@@ -223,6 +272,25 @@ struct ConnectionMethodsModelTests {
 
         #expect(store.hosts[0].currentConnectionID == host.connections[0].id)
         #expect(!store.hosts[0].automaticFailover)
+    }
+
+    @Test("刪掉中繼那組:這支裝置在這台主機的 app 金鑰經退役一併清掉;還有別組中繼時留著")
+    func removingRelayEntryClearsTheAppKey() throws {
+        let appKeys = InMemoryRelayAppKeyStore()
+        let host = threeConnections()
+        let relayID = host.connections[2].id
+        store.hosts = [host]
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
+            credentials: HostCredentials(secrets: secrets),
+            hostService: HostServiceAccess.ungated(tokens: tokens, relayAppKeys: appKeys), credentialAdapters: revoked.adapters(),
+            retirementExecutor: executor, makeChannel: ChannelFactory().make)
+        model.load()
+        try appKeys.setAppKey("app-key", for: host.id)
+
+        try model.removeConnection(relayID, of: host.id)
+
+        #expect(try appKeys.appKey(for: host.id) == nil)
     }
 
     @Test("刪掉舊式那組:舊式權杖鍵清空(舊版 app 讀不到別組的權杖)")

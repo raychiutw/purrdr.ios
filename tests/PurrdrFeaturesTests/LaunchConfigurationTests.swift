@@ -52,11 +52,10 @@ struct LaunchConfigurationTests {
             (.demoLargeOutputOnPrompt, .largeOutputOnPrompt), (.demoToolBurst, .toolBurst),
             (.demoAgentFiles, .agentFiles), (.demoSentImages, .sentImages), (.demoAntigravity, .antigravity), (.demoLongToolOutput, .longToolOutput),
             (.demoNeedsYouWithStatusBanner, .needsYouWithStatusBanner), (.demoNeedsYouLater, .needsYouLater),
-            (.demoGoesOffline, .goesOffline), (.demoUsageReadDelayed, .usageReadDelayed), (.demoAgentIntegration, .agentIntegration),
+            (.demoGoesOffline, .goesOffline), (.demoUsageReadDelayed, .usageReadDelayed),
             (.demoDeviceApproval, .deviceApproval),
             (.demoDeviceApprovalMany, .deviceApprovalMany),
             (.demoDeviceApprovalLater, .deviceApprovalLater),
-            (.demoCodexTitleHostTooOld, .codexTitleHostTooOld),
             (.demoCodexRequests, .codexRequests),
         ]
         #expect(table.count == LaunchConfiguration.DemoScenario.priorityOrder.count)

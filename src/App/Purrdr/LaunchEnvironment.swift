@@ -115,11 +115,9 @@ extension LaunchConfiguration.DemoScenario {
         case .tailscaleCheck: .tailscaleCheck(completesAfter: nil)
         case .transcriptPending: .transcriptPending
         case .usageReadDelayed: .usageReadDelayed
-        case .agentIntegration: .agentIntegration
         case .deviceApproval: .deviceApproval
         case .deviceApprovalMany: .deviceApprovalMany
         case .deviceApprovalLater: .deviceApprovalLater(after: .seconds(1))
-        case .codexTitleHostTooOld: .codexTitleHostTooOld
         case .codexRequests: .codexRequests
         case .largeOutputOnPrompt: .largeOutputOnPrompt
         case .toolBurst: .toolBurst(after: .seconds(20))

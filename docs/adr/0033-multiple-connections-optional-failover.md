@@ -59,3 +59,12 @@
 - **SSH 橋接那組不驗主機服務身分**(它自己有 SSH host key 釘選),**不隨備援開關改變**:同一組連線的行為與備援開關無關。
 - 取捨:兩組若其實連到不同主機,app 不會發現;但每組仍驗證自己記下的身分,所以不會被換成另一台。
 
+
+## 更新 2026-12-19(#1494、#1495):備援訊號來自連線層的撥號事件
+
+原本的備援訊號從讀取迴圈(`HostUpdates`)的讀取結果反推,`FailoverClassifier` 只能看錯誤型別猜,造成中繼接回途中被誤換組、掉線後單次失敗就換等問題。改成連線層直接說「這組能不能連上」:
+
+- **事件來源**:真正撥號的 `HTTPSHostConnection`(HTTPS、SSH 橋接、中繼共用)經 `attachDialEvents` 送 `DialEvent`(`connected`、`dialFailed(DialFailure)`、`dialStalled`〔同一次撥號超過 15 秒〕、`dropped`);錯誤在發生處分類(`DialFailure.classify`)。`actionRequired`(要使用者處理)不計次、不換組。「連上」是收到 welcome(不再是第一份快照),herdr 不能用等連上之後的操作失敗不換組;每次撥號都有期限(20 秒)。
+- **判斷**:純值 `PathHealth`(每組一份)。從沒連上過:`dialStalled` 或連續 2 次 `dialFailed(.unreachable)` → `down`;連上過後 `dropped` → 進入**接回中**(次數歸零、忽略 `dialStalled`),只有連續 2 次撥號失敗才 `down`;身分不符、要配對、中繼額度 → `unusable`。中繼 session 內部接回成功不送事件、不被打斷。
+- **引擎減重**:`ConnectionFailoverEngine` 只收 `up／down／unusable` 決定換誰;次數、門檻、卡住不再在引擎。掉線(`dropped`)後照本 ADR 回優先序第一組:掉線的就是第一組 → 該組進接回中規則;原本在第二組、回到第一組 → 第一組用全新的 `PathHealth`(視同從沒連上過,含 15 秒卡住)。換組時新那組一律全新。
+- **刪除**:`HostUpdates.FailoverSignal`／`failoverObserver`、`FailoverClassifier`、`HostsModel` 的錯誤分類;`NoAgentTextParsingGuardTests` 擋它們復活。

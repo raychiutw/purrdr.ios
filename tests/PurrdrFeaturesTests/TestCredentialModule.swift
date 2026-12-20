@@ -19,6 +19,7 @@ enum TestCredentialModule {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         adapters: CredentialAdapters? = nil, executor: (any RetirementExecuting)? = nil, policy: RetirementPolicy = .standard,
         sleep: @escaping Sleep = Sleeping.task,
+        leftoverClearers: @escaping LeftoverClearersFactory = HostLeftoverClearers.production,
         flowSleep: @escaping Sleep = { _ in try await suspendUntilCancelled() }
     ) -> HostConnectionDependencies {
         let environment = RevocationEnvironment(
@@ -29,7 +30,7 @@ enum TestCredentialModule {
             executor: executor ?? TaskRetirementExecutor(sleep: sleep), policy: policy)
         return HostConnectionDependencies(
             credentialLifecycle: module, hostService: hostService.gated(by: module), sshCredentials: credentials, makeChannel: makeChannel,
-            flowSleep: flowSleep)
+            leftoverClearers: leftoverClearers, flowSleep: flowSleep)
     }
 }
 
@@ -78,9 +79,9 @@ extension HostsModel {
         attachmentStore: any AttachmentStore = FileAttachmentStore.app(),
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
-        agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
         fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
         chatModes: any ChatModeStoring = InMemoryChatModes(),
+        agentRegistrations: any AgentRegistrationStoring = InMemoryAgentRegistrations(),
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
@@ -88,11 +89,13 @@ extension HostsModel {
         relayPairing: RelayPairingModel.Pair? = nil,
         credentialAdapters: CredentialAdapters? = nil, retirementExecutor: (any RetirementExecuting)? = nil,
         retirementPolicy: RetirementPolicy = .standard,
+        leftoverClearers: @escaping LeftoverClearersFactory = HostLeftoverClearers.production,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         let wired = TestCredentialModule.wire(
             hostService: hostService, makeChannel: makeChannel, credentials: credentials, pushService: pushService,
-            diagnostics: diagnostics, adapters: credentialAdapters, executor: retirementExecutor, policy: retirementPolicy, sleep: sleep)
+            diagnostics: diagnostics, adapters: credentialAdapters, executor: retirementExecutor, policy: retirementPolicy, sleep: sleep,
+            leftoverClearers: leftoverClearers)
         self.init(
             store: store,
             demoChannel: demoChannel,
@@ -118,9 +121,9 @@ extension HostsModel {
             attachmentStore: attachmentStore,
             skeletonRowCounts: skeletonRowCounts,
             offlineQueues: offlineQueues,
-            agentIntegrationConsent: agentIntegrationConsent,
             fileManagementSettings: fileManagementSettings,
             chatModes: chatModes,
+            agentRegistrations: agentRegistrations,
             questionDraftsDirectory: questionDraftsDirectory,
             diagnostics: diagnostics,
             publicModelCatalog: publicModelCatalog,
@@ -155,16 +158,6 @@ extension HostEditorModel {
         self.init(
             store: store, editing: editing, dependencies: wired, icon: icon, saveIcon: saveIcon, renameHost: renameHost,
             connectionTarget: connectionTarget)
-    }
-
-    convenience init(
-        store: any HostStore, importing shared: SharedHost, credentials: HostCredentials = HostCredentials(),
-        hostService: HostServiceAccess = .ungated(),
-        saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
-        makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
-    ) {
-        let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
-        self.init(store: store, importing: shared, dependencies: wired, saveIcon: saveIcon)
     }
 
     convenience init(

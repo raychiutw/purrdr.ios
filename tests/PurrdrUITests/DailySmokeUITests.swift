@@ -211,6 +211,36 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("composer.attachment.0").waitUntilGone(timeout: 5), "移除後附件卡還在")
             app.dismissKeyboard()
         }
+        step("長按 Agent 回覆 → 回覆(#1525)→ 複製(#1523;放在貼上大照片之後,複製會覆蓋剪貼簿)") {
+            let reply = app.descendants(matching: .any).matching(identifier: "conversation.agent")
+                .matching(NSPredicate(format: "label CONTAINS 'This is the demo host'")).firstMatch
+            reply.press(forDuration: 1.0)
+            let replyItem = app.buttons["Reply"].firstMatch
+            XCTAssertTrue(replyItem.waitUntilExists(timeout: 5), "訊息選單沒有「Reply」")
+            replyItem.tap()
+            let composer = app.element("composer.text")
+            XCTAssertTrue(app.waitForKeyboard(), "回覆後輸入列沒有取得焦點")
+            composer.expectValue(containing: "> This is the demo host", timeout: 5)
+            composer.clearDraft()
+            app.dismissKeyboard()
+            reply.press(forDuration: 1.0)
+            let copy = app.buttons["Copy"].firstMatch
+            XCTAssertTrue(copy.waitUntilExists(timeout: 5), "長按 Agent 回覆沒有出現訊息選單的「Copy」")
+            XCTAssertTrue(app.buttons["Share"].firstMatch.exists, "訊息選單沒有「Share」")
+            copy.tap()
+            XCTAssertTrue(copy.waitForNonExistence(timeout: 3), "選單沒有收起")
+        }
+        step("長按使用者訊息 → 選擇(#1526)") {
+            let mine = app.descendants(matching: .any).matching(identifier: "conversation.user")
+                .matching(NSPredicate(format: "label CONTAINS 'Add a header row too?'")).firstMatch
+            XCTAssertTrue(app.revealInConversation(mine), "沒有剛送出的使用者訊息")
+            mine.press(forDuration: 1.0)
+            let select = app.buttons["Select"].firstMatch
+            XCTAssertTrue(select.waitUntilExists(timeout: 5), "長按使用者訊息沒有訊息選單的「Select」")
+            select.tap()
+            XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "選擇後沒有出現文字選單")
+            app.tap()
+        }
         step("用量環與「⋯」→ 權限模式") {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "沒有聊天頂列")
             app.buttons["conversation.usage"].firstMatch.tap()
@@ -688,29 +718,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.tool.loginShell"].firstMatch, search: .up, limit: 12, timeout: 5), "首頁沒有登入 Shell")
         }
         step("主機的 Agent 設定在首頁:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477、#742)") {
-            // 啟用開關在主機頁 Agent 區的列上(#1148、#1354),整合與 Hook 在展開內的 Advanced。
+            // 啟用開關在主機頁 Agent 區的列上(#1148、#1354)。
             app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
             XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 10), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
-            // 就地展開 Codex(#1265:沒有第 4 層詳細頁),標題設定在它的進階裡。
-            app.expandHostAgent("codex")
-            // Codex 標題設定(#1014):開啟前先確認、同意後開啟並提示重開,還原不再問。
-            let titleState = app.element("hostStatus.codexTitle.state")
-            XCTAssertTrue(app.scrollIntoView(titleState, search: .down, limit: 8, timeout: 10), "Codex 詳細頁沒有「Codex 標題設定」(#1014)")
-            app.buttons["hostStatus.codexTitle.turnOn"].tap()
-            let titleConfirm = app.buttons["hostStatus.codexTitle.consent.agree"].firstMatch
-            XCTAssertTrue(titleConfirm.waitUntilExists(timeout: 10), "開啟 Codex 標題設定前沒有確認")
-            titleConfirm.tap()
-            XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "開啟後沒有還原(#1014)")
-            XCTAssertTrue(app.scrollNear(app.element("hostStatus.codexTitle.notice")), "開啟後沒有提示要重開 Codex")
-            XCTAssertTrue(app.scrollNear(app.buttons["hostStatus.codexTitle.restore"]), "找不到還原")
-            app.buttons["hostStatus.codexTitle.restore"].tap()
-            // 還原是非同步的:先在原位等「還原」消失(狀態真的換了),再把「可開啟」捲進畫面(清單是 lazy,
-            // 頁面變長後它可能在畫面外;一點下就捲會在狀態換掉前離開原位,找不到,#1417)。
-            XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilGone(timeout: 10), "還原後「還原」按鈕沒有消失")
-            XCTAssertTrue(app.scrollNear(app.buttons["hostStatus.codexTitle.turnOn"]), "還原後沒有回到可開啟")
+            // 啟用 Agent 就是同意(#1486):開關下沒有子開關、同意畫面,只有一句狀態。
+            XCTAssertFalse(app.element("hostStatus.codexTitle.state").exists, "Codex 下不該再有標題設定(#1486)")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
             XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 12, timeout: 10), "回不到 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")

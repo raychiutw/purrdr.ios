@@ -289,7 +289,7 @@ struct AttachmentStrip: View {
 
 // MARK: - 附加
 
-/// 輸入列的「＋」(#352):VoiceOver 念「附加」,點了從下方升起面板(最近的照片可多選，相機、所有照片、檔案、貼上四顆按鈕)。
+/// 輸入列的「＋」(#352):VoiceOver 念「附加」,點了從下方升起面板(最近的照片可多選，相機、照片、檔案、貼上四顆按鈕)。
 struct AttachButton: View {
     let model: ConversationModel
     var identifier = "composer.attach"
@@ -391,7 +391,7 @@ struct AttachButton: View {
     }
 }
 
-/// 「＋」升起的面板:上方最近的照片(可多選)，下方相機、所有照片、檔案、貼上。沒有相簿權限時只有按鈕。
+/// 「＋」升起的面板:上方最近的照片(可多選)，下方相機、照片、檔案、貼上。沒有相簿權限時只有按鈕。
 struct AttachPanel: View {
     enum Choice { case camera, library, video, files }
 
@@ -414,7 +414,7 @@ struct AttachPanel: View {
                 VStack(spacing: 16) {
                     HStack(alignment: .top) {
                         if ImageSources.cameraAvailable { action("Take Photo", symbol: "camera", id: "camera", .camera) }
-                        action("All Photos", symbol: "photo.on.rectangle", id: "photos", .library)
+                        action("Photos", symbol: "photo.on.rectangle", id: "photos", .library)
                         if model.canAttachVideos { action("Video", symbol: "video", id: "video", .video) }
                         if model.canAttachFiles { action("Files", symbol: "doc", id: "files", .files) }
                         pasteTile
@@ -518,21 +518,20 @@ struct AttachPanel: View {
         }
     }
 
-    /// 貼上用系統的 `PasteButton`(HIG):使用者按的就是系統按鈕，不會跳「允許貼上」的詢問;剪貼簿沒有圖片時系統自己停用。
+    private static let pasteSide: CGFloat = 52
+
+    /// 貼上用系統的貼上控制項(`UIPasteControl`,HIG):使用者按的就是系統按鈕，不會跳「允許貼上」的詢問;剪貼簿沒有圖片時系統自己停用。
     private var pasteTile: some View {
         VStack(spacing: 6) {
             #if canImport(UIKit)
-            PasteButton(supportedContentTypes: [.image]) { providers in
+            SystemPasteControl(side: Self.pasteSide) { providers in
                 Task { @MainActor in
                     let images = await ImageSources.rawImageData(from: providers)
                     dismiss()
                     await model.addImages(images)
                 }
             }
-            .labelStyle(.iconOnly)
-            .buttonBorderShape(.roundedRectangle(radius: 16))
-            .tint(.secondary)
-            .frame(width: 52, height: 52)
+            .frame(width: Self.pasteSide, height: Self.pasteSide)
             .accessibilityIdentifier("attach.paste")
             #endif
             Text("Paste")
@@ -801,6 +800,72 @@ struct CameraPicker: UIViewControllerRepresentable {
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
             parent.dismiss()
+        }
+    }
+}
+#endif
+
+#if canImport(UIKit)
+/// 系統的貼上控制項,外觀與其他附件按鈕一致(#1503):同尺寸、同圓角、不透明的底與圖示。
+///
+/// SwiftUI 的 `PasteButton` 不聽 `.frame`(固定約 39pt),剪貼簿沒有可貼內容時又自己改畫成較小的暗圓,
+/// 深色下圖示常消失。直接用 `UIPasteControl`:可指定尺寸、圓角與前後景色;沒有可貼內容時系統照樣停用它
+/// (淡化,圖示仍在)。仍是系統控制項,按下不會跳「允許貼上」的詢問。前後景色必須不透明,否則系統不顯示。
+struct SystemPasteControl: UIViewRepresentable {
+    let side: CGFloat
+    let onPaste: ([NSItemProvider]) -> Void
+
+    func makeCoordinator() -> Target { Target() }
+
+    func makeUIView(context: Context) -> UIPasteControl {
+        let configuration = UIPasteControl.Configuration()
+        configuration.displayMode = .iconOnly
+        configuration.cornerStyle = .fixed
+        configuration.cornerRadius = 16
+        configuration.baseBackgroundColor = Self.background
+        configuration.baseForegroundColor = .label
+        let control = UIPasteControl(configuration: configuration)
+        control.target = context.coordinator
+        // 圖示放在固定 52pt 的方塊裡,不跟字級放大(放大後圖示超出方塊、系統就不畫了)。
+        control.traitOverrides.preferredContentSizeCategory = .large
+        control.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            control.widthAnchor.constraint(equalToConstant: side),
+            control.heightAnchor.constraint(equalToConstant: side),
+        ])
+        return control
+    }
+
+    func updateUIView(_ control: UIPasteControl, context: Context) {
+        context.coordinator.onPaste = onPaste
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIPasteControl, context: Context) -> CGSize? {
+        CGSize(width: side, height: side)
+    }
+
+    /// 其他附件按鈕的底是 `.fill.tertiary`(半透明)。系統的貼上控制項要求不透明的底(半透明會被判成對比不足而不顯示),
+    /// 所以依當下外觀把 `tertiarySystemFill` 壓平到面板底色上,得到看起來一樣的不透明色。
+    private static let background = UIColor { traits in
+        let fill = UIColor.tertiarySystemFill.resolvedColor(with: traits)
+        let panel = UIColor.systemBackground.resolvedColor(with: traits)
+        var (fr, fg, fb, fa) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+        var (pr, pg, pb, pa) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+        fill.getRed(&fr, green: &fg, blue: &fb, alpha: &fa)
+        panel.getRed(&pr, green: &pg, blue: &pb, alpha: &pa)
+        return UIColor(red: fr * fa + pr * (1 - fa), green: fg * fa + pg * (1 - fa), blue: fb * fa + pb * (1 - fa), alpha: 1)
+    }
+
+    final class Target: UIResponder {
+        var onPaste: ([NSItemProvider]) -> Void = { _ in }
+
+        override init() {
+            super.init()
+            pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers: [UTType.image.identifier])
+        }
+
+        override func paste(itemProviders: [NSItemProvider]) {
+            onPaste(itemProviders)
         }
     }
 }

@@ -262,6 +262,52 @@ package final class HostConnectionFlow {
         }
     }
 
+    /// herdr 更新的結果(#1492):明確的值,呼叫端不從 `phase` 反推。
+    package enum HerdrUpdateResult: Equatable {
+        /// 更新完成,重新測試通過。
+        case updated
+        /// herdr 已夠新,什麼都沒做。
+        case notNeeded
+        /// Windows 的 herdr 伺服器沒有 live handoff:請使用者在主機上重啟再測試。
+        case restartRequired
+        case failed(DisplayedError)
+    }
+
+    /// 連線測試,herdr 太舊才更新,更新後重測;結果是明確的值(主機頁的更新 herdr 頁用)。
+    package func ensureHerdrUpToDate(_ draft: HostConnectionDraft) async -> HerdrUpdateResult {
+        await test(draft)
+        switch phase {
+        case .needsUpdate: return await updateOutdatedHerdr(draft)
+        case .tested, .connected: return .notNeeded
+        case .editing, .testing, .confirmHostKey, .hostKeyChanged, .updating, .restartServerRequired, .awaitingApproval, .failed:
+            return herdrUpdateResult(after: phase)
+        }
+    }
+
+    /// 已經測出 herdr 太舊(`phase == .needsUpdate`)之後的更新:執行更新,能重測就重測(編輯頁確認後也走這裡)。
+    package func updateOutdatedHerdr(_ draft: HostConnectionDraft) async -> HerdrUpdateResult {
+        guard case .needsUpdate = phase else { return .notNeeded }
+        guard await updateHerdr(draft) else { return herdrUpdateResult(after: phase) }
+        await test(draft)
+        return herdrUpdateResult(after: phase)
+    }
+
+    /// 更新(與重測)之後停在的階段對應的結果;每個階段明列,沒有預設分支。
+    private func herdrUpdateResult(after phase: HostConnectionPhase) -> HerdrUpdateResult {
+        switch phase {
+        case .tested, .connected: .updated
+        case .restartServerRequired: .restartRequired
+        case .failed(let error): .failed(error)
+        case .needsUpdate:
+            .failed(DisplayedError(String(localized: "herdr is still too old. Try again."), category: "HerdrUpdate", code: "stillOutdated"))
+        case .confirmHostKey, .hostKeyChanged:
+            .failed(DisplayedError(
+                String(localized: "Purrdr couldn’t confirm this host. Open the connection to check it first."), category: "HerdrUpdate", code: "identity"))
+        case .editing, .testing, .updating, .awaitingApproval:
+            .failed(DisplayedError(String(localized: "Couldn’t update herdr. Try again."), category: "HerdrUpdate", code: "incomplete"))
+        }
+    }
+
     /// HTTPS 主機：有配對碼就先配對換權杖(同一個配對碼只換一次),沒有就用存著的權杖;再連上主機服務讀一次 Agent 列表。
     private func testHostService(_ draft: HostConnectionDraft) async {
         guard case .https(let address, let pairingCode) = draft.connection else { return }
@@ -443,11 +489,6 @@ package final class HostConnectionFlow {
         case .confirmHostKey(let fingerprint), .hostKeyChanged(let fingerprint, _): fingerprint
         default: nil
         }
-    }
-
-    /// 匯入的分享連結附了 host key 指紋:視為已確認,連線測試只接受那一把(主機出示別的 key 時一樣阻擋)。
-    package func acceptSharedPin(of shared: SharedHost) {
-        if let pin = shared.hostKeyPin { accepted = (pin, shared.endpoint) }
     }
 
     /// 信任主機剛剛出示的那一把 key,記在這次流程裡(呼叫端接著重新測試)。

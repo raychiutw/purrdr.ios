@@ -76,7 +76,7 @@ struct ConversationSlashTests {
 
         await model.slash.load()
         #expect(!model.slash.isVisible)
-        #expect(model.inlineSlashNames.contains("mattpocock-skills:tdd"))
+        #expect(model.inlineSlashNames.contains("/mattpocock-skills:tdd"))
     }
 
     @Test("組字中不拿暫時文字(/ㄋ)篩選 slash 選單;組字結束後依確認的文字篩選(#138)")

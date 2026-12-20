@@ -29,6 +29,7 @@ struct SettingsRouteTests {
             "notifications": .notifications(.host(id)),
             "hostService": .hostService(id),
             "nameAndAppearance": .nameAndAppearance(id),
+            "herdrUpdate": .herdrUpdate(id),
             "liveActivity": .liveActivity,
             "relayServices": .relayServices,
             "demoMode": .demoMode,
@@ -130,11 +131,11 @@ struct SettingsRouteTests {
         let flow = SettingsFlow()
         flow.hostServiceInstallHost = Self.hostID
         flow.isSignInPresented = true
-        flow.sharingHost = Self.hostID
+        flow.pairingHost = Self.hostID
         flow.closeModals()
         #expect(flow.hostServiceInstallHost == nil)
         #expect(!flow.isSignInPresented)
-        #expect(flow.sharingHost == nil)
+        #expect(flow.pairingHost == nil)
     }
 
     @Test("帳號相關路由不帶主機(在設定瀏覽主機不受影響)")
