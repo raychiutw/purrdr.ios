@@ -516,6 +516,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("hosts.allUsage")
                 }
                 AppearanceInlineRow(model: settings.model)
+                TerminalColorsInlineRow(model: settings.model)
                 Section {
                     if let appLock = settings.appLock {
                         AppLockInlineRow(lock: appLock)

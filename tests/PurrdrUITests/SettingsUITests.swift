@@ -113,6 +113,14 @@ final class SettingsUITests: XCTestCase {
             waitForLuminance(of: sheet) { abs($0 - system) < 0.1 },
             "切回自動後設定頁沒有回到系統的深淺色(亮度 \(luminance(of: sheet)),系統 \(system))")
 
+        // 終端機配色(#1506):設定根頁的就地勾選列,預設是「Default」,選了立刻勾上、不推頁。套用到畫面的值由單元測試守(`SettingsModelTests`)。
+        let dracula = app.buttons["Dracula"].firstMatch
+        app.scrollIntoView(dracula, search: .both)
+        XCTAssertTrue(dracula.waitUntilExists(timeout: 5), "設定根頁沒有終端機配色的勾選列")
+        XCTAssertFalse(dracula.isSelected, "終端機配色預設不該是 Dracula")
+        dracula.tap()
+        XCTAssertTrue(dracula.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "選了 Dracula 沒有勾上")
+
         // App 鎖(#284、#1266):設定根頁的就地開關;預設關閉;開啟時先驗證，在前景開啟不會馬上鎖住(放最後)。
         let lock = app.switches["settings.appLock"]
         app.scrollIntoView(lock, search: .both)
