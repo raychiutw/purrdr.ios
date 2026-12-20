@@ -252,6 +252,8 @@ jobs:
           name: PurrdrBeta-archive-${{ github.run_id }}
           path: ${{ runner.temp }}/PurrdrBeta-archive.tar
           retention-days: 2
+          # 重跑(Re-run failed jobs)時同一個 run 已有同名 artifact,不覆寫會 409 失敗。
+          overwrite: true
           if-no-files-found: error
 
       # 機密只給這一步(匯出與上傳):archive 與其他步驟的環境拿不到 App Store Connect key(#1391)。
@@ -279,31 +281,6 @@ jobs:
             exit 1
           fi
 
-          export_with_retry() {
-            local mode="$1"; shift
-            local log="$RUNNER_TEMP/export-attempt.log"
-            local attempt=1 status delay
-            while :; do
-              # if 條件內的失敗不會觸發 errexit,不必關掉 set -e;失敗時取 xcodebuild 自己的結束碼。
-              if xcodebuild -exportArchive "$@" 2>&1 | tee "$log"; then status=0; else status=${PIPESTATUS[0]}; fi
-              if [ "$status" -eq 0 ]; then return 0; fi
-              if [ "$mode" = upload ] && grep -qiE 'ITMS-90189|redundant binary upload|already uploaded a build' "$log"; then
-                echo "::warning::Apple 已經收到這個 build(重複上傳),直接等 TestFlight 可測試"
-                return 0
-              fi
-              if [ "$attempt" -ge 3 ]; then
-                return "$status"
-              fi
-              if ! grep -qiE 'timed out|network connection was lost|could not connect|internet connection appears to be offline|service unavailable|temporarily unavailable|connection reset|connection refused' "$log"; then
-                return "$status"
-              fi
-              delay=$((attempt * 60))
-              echo "::warning::exportArchive 連線逾時(第 $attempt 次),$delay 秒後重試"
-              sleep "$delay"
-              attempt=$((attempt + 1))
-            done
-          }
-
           # 不簽章的 archive 裡沒有團隊資訊：匯出設定要帶 teamID(Team ID 在 environment 變數裡)。
           export_options="$RUNNER_TEMP/ExportOptions.plist"
           cp .github/ExportOptions.plist "$export_options"
@@ -314,7 +291,7 @@ jobs:
           check_options="$RUNNER_TEMP/ExportOptions-check.plist"
           cp "$export_options" "$check_options"
           /usr/libexec/PlistBuddy -c "Set :destination export" "$check_options"
-          export_with_retry check \
+          scripts/export-with-retry.sh check \
             -archivePath "$archive_path" \
             -exportPath "$RUNNER_TEMP/EntitlementsCheck" \
             -exportOptionsPlist "$check_options" \
@@ -351,7 +328,7 @@ jobs:
             exit 1
           fi
 
-          export_with_retry upload \
+          scripts/export-with-retry.sh upload \
             -archivePath "$archive_path" \
             -exportPath "$RUNNER_TEMP/TestFlightExport" \
             -exportOptionsPlist "$export_options" \
@@ -387,4 +364,6 @@ jobs:
           name: PurrdrBeta-dSYMs-${{ github.run_id }}
           path: ${{ runner.temp }}/PurrdrBeta-dSYMs.zip
           retention-days: 90
+          # 重跑(Re-run failed jobs)時同一個 run 已有同名 artifact,不覆寫會 409 失敗。
+          overwrite: true
           if-no-files-found: error

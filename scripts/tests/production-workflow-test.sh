@@ -27,6 +27,18 @@ mutate "build 號不是 run id" 's/CURRENT_PROJECT_VERSION="\$GITHUB_RUN_ID"/CUR
 mutate "拿掉發版前檢查" '/production-preflight\.sh/d'
 mutate "拿掉建立 Release" 's/gh release create/echo skip/'
 
+# 匯出與上傳的逾時重試、重跑時沿用 archive(#1372,與 beta 相同)。
+mutate "上傳不經逾時重試" 's/scripts\/export-with-retry.sh upload \\/xcodebuild -exportArchive \\/'
+mutate "簽章檢查匯出不經逾時重試" 's/scripts\/export-with-retry.sh check \\/xcodebuild -exportArchive \\/'
+mutate "拿掉重跑時取回 archive" 's/actions\/download-artifact@/actions\/noop@/'
+mutate "沿用 archive 時仍重新編譯" "s/steps\.reuse\.outputs\.reused != 'true'/true/"
+mutate "不保存 archive" 's/Purrdr-archive-\${{ github.run_id }}/x/'
+mutate "dSYM 上傳不覆寫" '/name: Purrdr-dSYMs-/,/overwrite: true/{/overwrite: true/d;}'
+mutate "archive 上傳不覆寫" '/name: Purrdr-archive-\${{ github.run_id }}/,/overwrite: true/{/overwrite: true/d;}'
+mutate "沿用 archive 時不重新掃描" '/scan-archive-for-stage\.sh "\$RUNNER_TEMP\/Purrdr\.xcarchive"/d'
+mutate "其他步驟也 continue-on-error" 's/^      - name: 壓縮 dSYM/      - name: 壓縮 dSYM\
+        continue-on-error: true/'
+
 # 「CI 已通過」要以 PR head 查(#1177):ci.yml 只在 pull_request 觸發、記的是 PR head,用合併 commit 的 SHA 永遠查不到。
 # 這裡的 mutation 是把 workflow 改回舊寫法(或拿掉其中一個要件),守門都要轉紅。
 mutate "CI 查詢改回用合併 commit 的 SHA" 's/head_sha=\$head/head_sha=$SHA/g'
@@ -62,7 +74,8 @@ mutate "正式 workflow 的 TestFlight 等待改指向 Beta bundle id" 's/--bund
 
 
 # 發版守門結構式不變式(#1391,scripts/workflow-guards.rb;mutation 清單在 scripts/tests/workflow-guard-mutations.sh)。
-guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-production --tolerated "${COMMON_TSV:-scripts/workflow-tolerated/common.tsv}" --tolerated scripts/workflow-tolerated/production.tsv --allowed-if "${COMMON_IF:-scripts/workflow-tolerated/common-if.tsv}" --allowed-if scripts/workflow-tolerated/production-if.tsv; }
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group testflight-production --tolerated "${COMMON_TSV:-scripts/workflow-tolerated/common.tsv}" --tolerated scripts/workflow-tolerated/production.tsv --allowed-if "${COMMON_IF:-scripts/workflow-tolerated/common-if.tsv}" --allowed-if scripts/workflow-tolerated/production-if.tsv \
+  --tolerate-step "取回先前的 archive(重跑時)" --tolerate-step "保存 archive(重跑時可略過編譯)" --tolerate-step "上傳 archive"; }
 . scripts/tests/workflow-guard-mutations.sh
 workflow_guard_mutations
 mutate "正式 build 與 beta 共用 group" 's/^  group: testflight-production/  group: testflight/'
