@@ -862,6 +862,7 @@ struct UserBubbleView: View {
             Text("Your message.")
             label
         }
+        .accessibilityAddTraits(bubble.imageCount > 0 || !bubble.filePaths.isEmpty ? [] : .isStaticText)
         .accessibilityIdentifier("conversation.user")
     }
 }
