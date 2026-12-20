@@ -289,7 +289,7 @@ struct AttachmentStrip: View {
 
 // MARK: - 附加
 
-/// 輸入列的「＋」(#352):VoiceOver 念「附加」,點了從下方升起面板(最近的照片可多選，相機、所有照片、檔案、貼上四顆按鈕)。
+/// 輸入列的「＋」(#352):VoiceOver 念「附加」,點了從下方升起面板(最近的照片可多選，相機、照片、檔案、貼上四顆按鈕)。
 struct AttachButton: View {
     let model: ConversationModel
     var identifier = "composer.attach"
@@ -391,7 +391,7 @@ struct AttachButton: View {
     }
 }
 
-/// 「＋」升起的面板:上方最近的照片(可多選)，下方相機、所有照片、檔案、貼上。沒有相簿權限時只有按鈕。
+/// 「＋」升起的面板:上方最近的照片(可多選)，下方相機、照片、檔案、貼上。沒有相簿權限時只有按鈕。
 struct AttachPanel: View {
     enum Choice { case camera, library, video, files }
 
@@ -414,7 +414,7 @@ struct AttachPanel: View {
                 VStack(spacing: 16) {
                     HStack(alignment: .top) {
                         if ImageSources.cameraAvailable { action("Take Photo", symbol: "camera", id: "camera", .camera) }
-                        action("All Photos", symbol: "photo.on.rectangle", id: "photos", .library)
+                        action("Photos", symbol: "photo.on.rectangle", id: "photos", .library)
                         if model.canAttachVideos { action("Video", symbol: "video", id: "video", .video) }
                         if model.canAttachFiles { action("Files", symbol: "doc", id: "files", .files) }
                         pasteTile
