@@ -19,7 +19,8 @@ struct HostCodexLauncherCleanupWiringTests {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let model = HostsModel(
-            store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), makeChannel: bridges.make)
+            store: store, demoChannel: InertHostChannel(), hostService: bridges.access(),
+            leftoverClearers: { _ in [connection] }, makeChannel: bridges.make)
         model.load()
         return model.member(for: .host(Self.studio.id))
     }
@@ -107,7 +108,7 @@ struct HostCodexLauncherCleanupWiringTests {
 }
 
 /// 主機服務連線的替身:快照與唯讀由 `fake` 控制，啟動器的狀態與移除可以計數、注入失敗。
-private final class LauncherCleaningConnection: ForwardingHostConnection, HostCodexLauncherClearing {
+private final class LauncherCleaningConnection: ForwardingHostConnection, HostLeftoverClearing {
     let fake = FakeHostConnection()
     var base: any HostConnection { fake }
     private let installed: Bool

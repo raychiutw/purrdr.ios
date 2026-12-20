@@ -98,7 +98,8 @@ struct DialEventDeliveryTests {
         var environment = HostAdapterEnvironment(
             makeChannel: { _, _, _ in channel }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
-            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore(),
+            leftoverClearers: HostLeftoverClearers.production)
         environment.dialEvents = { slot in { recorded.add(slot, $0) } }
         return environment
     }

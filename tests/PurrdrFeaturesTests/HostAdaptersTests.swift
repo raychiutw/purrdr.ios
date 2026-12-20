@@ -22,7 +22,8 @@ struct HostAdaptersTests {
         return HostAdapterEnvironment(
             makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
-            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore(),
+            leftoverClearers: HostLeftoverClearers.production)
     }
 
     @Test("SSH 主機:推播外掛、測試通知、資料夾、slash、session 狀態都經橋接的主機服務(#754、#783);做完再送看橋接連線有沒有")
@@ -40,7 +41,8 @@ struct HostAdaptersTests {
         let adapter = SSHHostAdapter(environment: HostAdapterEnvironment(
             makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
-            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore()))
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore(),
+            leftoverClearers: HostLeftoverClearers.production))
         let connection = adapter.capabilities(for: Self.sshHost).hostServiceConnection.value
         #expect(await connection?.handshakeAppVersion == "7.7.7")
     }
@@ -61,7 +63,8 @@ struct HostAdaptersTests {
                 tokens: InMemoryDeviceTokenStore(), makeConnection: { _, _ in FakeHostConnection() },
                 makeBridgeConnection: { _, _ in FakeHostConnection() }),
             pushService: nil, traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
-            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore(),
+            leftoverClearers: HostLeftoverClearers.production)
         let caps = SSHHostAdapter(environment: environment).capabilities(for: Self.sshHost)
         #expect(caps.folders is AbsolutePathNewChatFolders)
         #expect(caps.slashDiscovery.gap == .connectionLacksSupport)
@@ -99,12 +102,10 @@ struct HostAdaptersTests {
         #expect(demo.companionCapabilities(channel: FakeHost()).machineSettings.value != nil)
         #expect(https.machineSettings.gap == .notOfferedByConnectionMethod)
         #expect(httpsPlain.machineSettings.gap == .notOfferedByConnectionMethod)
-        #expect(https.themeReferenceCleaner.value != nil)
-        #expect(httpsPlain.themeReferenceCleaner.gap == .connectionLacksSupport)
-        #expect(ssh.themeReferenceCleaner.value is HostServiceThemeReference)
-        #expect(https.codexLauncherCleaner.value is HostServiceCodexLauncherCleaner)
-        #expect(httpsPlain.codexLauncherCleaner.gap == .connectionLacksSupport)
-        #expect(ssh.codexLauncherCleaner.value is HostServiceCodexLauncherCleaner)
+        #expect(https.leftoverClearers.count == 2)
+        #expect(httpsPlain.leftoverClearers.isEmpty)
+        #expect(ssh.leftoverClearers.contains { $0 is HostServiceThemeReference })
+        #expect(ssh.leftoverClearers.contains { $0 is HostServiceCodexLauncherCleaner })
     }
 
     @Test("註記、Agent 偵測、模型目錄經主機服務(#783):SSH 與 HTTPS 都有;替身連線說明原因;Demo 照常有")

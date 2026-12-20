@@ -168,15 +168,9 @@ package final class HostMember {
         onFailure: @escaping @MainActor () -> Void = {}
     ) {
         guard !isRegisteringActivations, !store.isRegistered(hostKey: hostKey), let connection = capabilities.hostServiceConnection.value else { return }
-        let herdrClient = self.client
-        let hostState = self.state
         let registration = AgentActivationRegistration(
             hostKey: hostKey, activation: connection, advertises: { await connection.hostAdvertises(.agentActivation) },
-            isReadOnly: {
-                let isReadOnly = try await herdrClient.isReadOnlyDevice()
-                hostState.readOnly.replace(isReadOnly: isReadOnly)
-                return isReadOnly
-            },
+            isReadOnly: readOnlyProbe(),
             enabled: enabled, store: store, onFailure: onFailure)
         isRegisteringActivations = true
         activationRegistration = Task { [weak self] in
@@ -187,17 +181,21 @@ package final class HostMember {
 
     /// 每次連線建立後呼叫:背景清除舊版 app 留下的東西;唯讀以這次連線讀到的為準並記下(只讀一次,各清理共用)。
     func connectionEstablished() {
-        let candidates: [(any HostLeftoverClearing)?] = [capabilities.themeReferenceCleaner.value, capabilities.codexLauncherCleaner.value]
-        let cleaners = candidates.compactMap { $0 }
+        let cleaners = capabilities.leftoverClearers
         guard !cleaners.isEmpty else { return }
+        connectionCleanups = Task {
+            await HostLeftoverCleanup.runAll(cleaners, isReadOnly: readOnlyProbe())
+        }
+    }
+
+    /// 讀這次連線的唯讀狀態並記進 `HostState`(登記啟用與連線後清除共用)。
+    private func readOnlyProbe() -> @MainActor () async throws -> Bool {
         let herdrClient = self.client
         let hostState = self.state
-        connectionCleanups = Task {
-            await HostLeftoverCleanup.runAll(cleaners, isReadOnly: {
-                let isReadOnly = try await herdrClient.isReadOnlyDevice()
-                hostState.readOnly.replace(isReadOnly: isReadOnly)
-                return isReadOnly
-            })
+        return {
+            let isReadOnly = try await herdrClient.isReadOnlyDevice()
+            hostState.readOnly.replace(isReadOnly: isReadOnly)
+            return isReadOnly
         }
     }
 }

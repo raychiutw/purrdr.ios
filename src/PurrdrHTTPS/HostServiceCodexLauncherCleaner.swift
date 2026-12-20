@@ -3,7 +3,7 @@ import PurrdrCore
 
 /// 經主機服務查詢與移除舊版 app 裝的 Codex 啟動器(`codex_launcher.status`／`remove`;SSH 橋接與 HTTPS 共用,#1484)。
 /// 主機服務沒宣告 `codex_launcher`(太舊)時照實回報,不退回 SSH。
-public struct HostServiceCodexLauncherCleaner: HostCodexLauncherClearing {
+public struct HostServiceCodexLauncherCleaner: HostLeftoverClearing {
     private let connection: HTTPSHostConnection
 
     public init(connection: HTTPSHostConnection) { self.connection = connection }

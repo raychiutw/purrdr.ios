@@ -3,7 +3,7 @@ import PurrdrCore
 
 /// 經主機服務查詢與移除主題參考檔(`theme_reference.status`、`remove`;SSH 橋接與 HTTPS 共用)。
 /// 主機服務沒宣告 `herdr_theme`(太舊)時照實回報，不送訊息。
-public struct HostServiceThemeReference: HostThemeReferenceClearing {
+public struct HostServiceThemeReference: HostLeftoverClearing {
     private let connection: HTTPSHostConnection
 
     public init(connection: HTTPSHostConnection) { self.connection = connection }
