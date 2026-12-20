@@ -496,15 +496,29 @@ struct TerminalKeyBar: View {
         }
     }
 
+    /// 每顆鍵等寬、可視寬度剛好放得下整數顆(#1504):捲動區在貼上鍵旁不再露出被切半的鍵(原本 alt 只剩「al」)。
+    /// 單顆鍵的基準寬度(最寬的 shift)跟字級縮放,字級大時一次看到的鍵變少、靠捲動。
+    @ScaledMetric(relativeTo: .subheadline) private var keyUnitWidth: CGFloat = 62
+    @State private var scrollerWidth: CGFloat = 0
+
+    private var keyWidth: CGFloat? {
+        guard scrollerWidth > 0 else { return nil }
+        let count = max(1, (scrollerWidth / keyUnitWidth).rounded(.down))
+        return scrollerWidth / count
+    }
+
     private var keyScroller: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(Self.keys) { key in
-                    BarKeyButton(key: key, model: model, screen: screen)
+                    BarKeyButton(key: key, model: model, screen: screen, width: keyWidth)
                 }
             }
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.width } action: { _, width in scrollerWidth = width }
     }
 
     @ViewBuilder
@@ -540,6 +554,8 @@ struct BarKeyButton: View {
     let key: BarKey
     let model: any TerminalSessionModel
     let screen: TerminalScreenHandle
+    /// 按鍵列給的等寬寬度;`nil`(還沒量到)時退回最小 44pt。
+    var width: CGFloat?
 
     @State private var repeatTask: Task<Void, Never>?
     /// 長按已經送過了:放開時那次點擊不再多送一次。
@@ -569,8 +585,12 @@ struct BarKeyButton: View {
                 }
             }
             .font(.purrdr(.inlineCode(of: .subheadline)).weight(.semibold))
-            .padding(.horizontal, 8)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 2)
             .frame(minWidth: 44, minHeight: 44)
+            // 按鈕樣式在外面另加 2pt 邊距(左右共 4pt),所以鍵面寬度是格寬減 4。
+            .frame(width: width.map { max($0 - 4, 44) })
             .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked, onPressChange: key.repeatsWhenHeld ? { pressing in
