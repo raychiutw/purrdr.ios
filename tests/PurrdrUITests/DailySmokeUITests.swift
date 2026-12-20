@@ -200,9 +200,14 @@ final class DailySmokeUITests: XCTestCase {
         step("貼上大照片(#687)") {
             // `-uiTestingLargeImageClipboard`:剪貼簿是 12MP 的 JPEG 原始資料;貼上後畫面不卡、加成附件卡。
             let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            app.element("composer.attach").tap()
-            XCTAssertTrue(app.element("attach.paste").waitUntilExists(timeout: 5), "附加面板沒有「貼上」")
-            app.element("attach.paste").tap()
+            // 附加面板沒有「貼上」:從輸入框的系統「貼上」選單貼。
+            let text = app.element("composer.text")
+            text.tap()
+            XCTAssertTrue(app.waitForKeyboard(), "鍵盤沒有叫出來")
+            text.press(forDuration: 1.0)
+            let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Paste")).firstMatch
+            XCTAssertTrue(paste.waitUntilExists(timeout: 5), "輸入框沒有「Paste」")
+            paste.tap()
             for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].waitUntilExists(timeout: 2) {
                 springboard.buttons[label].tap()
             }
