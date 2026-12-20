@@ -230,6 +230,17 @@ final class DailySmokeUITests: XCTestCase {
             copy.tap()
             XCTAssertTrue(copy.waitForNonExistence(timeout: 3), "選單沒有收起")
         }
+        step("長按使用者訊息 → 選擇(#1526)") {
+            let mine = app.descendants(matching: .any).matching(identifier: "conversation.user")
+                .matching(NSPredicate(format: "label CONTAINS 'Add a header row too?'")).firstMatch
+            XCTAssertTrue(app.revealInConversation(mine), "沒有剛送出的使用者訊息")
+            mine.press(forDuration: 1.0)
+            let select = app.buttons["Select"].firstMatch
+            XCTAssertTrue(select.waitUntilExists(timeout: 5), "長按使用者訊息沒有訊息選單的「Select」")
+            select.tap()
+            XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "選擇後沒有出現文字選單")
+            app.tap()
+        }
         step("用量環與「⋯」→ 權限模式") {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "沒有聊天頂列")
             app.buttons["conversation.usage"].firstMatch.tap()

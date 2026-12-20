@@ -563,6 +563,32 @@ final class ConversationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Quote Message"].firstMatch.exists, "引用整則已由回覆取代")
     }
 
+    /// 使用者訊息(#1526):長按出同一組訊息選單;「Select」選取按住的字並叫出文字選單,「Reply」把自己的訊息當引用放進輸入列。
+    @MainActor
+    func testUserMessageMenuSelectAndReply() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
+        let user = app.element("conversation.user")
+        XCTAssertTrue(app.revealInConversation(user), "沒有使用者泡泡")
+        user.press(forDuration: 1.0)
+        let select = app.buttons["Select"].firstMatch
+        XCTAssertTrue(select.waitUntilExists(timeout: 5), "長按使用者訊息沒有「Select」")
+        XCTAssertTrue(app.buttons["Reply"].firstMatch.exists, "長按使用者訊息沒有「Reply」")
+        XCTAssertTrue(app.buttons["Share"].firstMatch.exists, "長按使用者訊息沒有「Share」")
+        select.tap()
+        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "選擇後沒有出現文字選單")
+        app.tap()
+
+        user.press(forDuration: 1.0)
+        let reply = app.buttons["Reply"].firstMatch
+        XCTAssertTrue(reply.waitUntilExists(timeout: 5), "再次長按沒有「Reply」")
+        reply.tap()
+        let text = app.element("composer.text")
+        XCTAssertTrue(app.waitForKeyboard(), "回覆後輸入列沒有自動取得焦點")
+        text.expectValue(containing: "> Tidy up the CSV export", timeout: 5)
+        text.clearDraft()
+        app.dismissKeyboard()
+    }
+
     /// 編輯選單的項目:不在目前這一頁就按「下一頁」翻過去(像使用者一樣),最多翻 4 頁。
     @MainActor
     private func editMenuItem(_ label: String, in app: XCUIApplication) -> XCUIElement {
