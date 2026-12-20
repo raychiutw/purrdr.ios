@@ -76,6 +76,8 @@ struct UserMessageTextView: UIViewRepresentable {
     let text: String
     /// 要上色的範圍(UTF-16,對應 `text`)。
     var commandRanges: [NSRange] = []
+    /// 動作由文字元件提供(泡泡是 `.contain`);`.combine` 時為 false。
+    var providesActions = true
 
     func makeUIView(context: Context) -> MarkdownSegmentTextView {
         let view = MarkdownSegmentTextView(frame: .zero, textContainer: nil)
@@ -85,6 +87,7 @@ struct UserMessageTextView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: MarkdownSegmentTextView, context: Context) {
+        view.providesMessageActions = providesActions
         view.showPlain(text, commandRanges: commandRanges, category: UIContentSizeCategory(context.environment.dynamicTypeSize))
     }
 
@@ -157,10 +160,13 @@ final class MarkdownSegmentTextView: UITextView {
     }
 
     /// 輔助使用動作(回覆、複製、選擇、分享,#1526):由所在的列表 cell 提供(清單來自 `ChatListMenuPlan.messageItems`),不在這裡另寫一份。
+    /// 使用者訊息:泡泡合併成一個元素(`.combine`)時動作由 SwiftUI 層提供(`UserBubbleView.actionOwner`),這裡不再給,免得重複。
+    var providesMessageActions = true
+
     var messageActions: [UIAccessibilityCustomAction] { (enclosingCell as? ChatListCell)?.messageActions ?? [] }
 
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
-        get { shownPlain != nil ? messageActions : super.accessibilityCustomActions }
+        get { shownPlain != nil ? (providesMessageActions ? messageActions : nil) : super.accessibilityCustomActions }
         set { super.accessibilityCustomActions = newValue }
     }
 

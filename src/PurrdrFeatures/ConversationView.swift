@@ -817,12 +817,21 @@ struct UserBubbleView: View {
         SlashToken.ranges(in: text, known: known).map { NSRange($0, in: text) }
     }
 
+    enum ActionOwner { case swiftUI, uikit }
+
+    /// VoiceOver 自訂動作(回覆、複製、選擇、分享)由誰提供:一則一個元素(`.combine`)時 SwiftUI 合成元素不會帶出子 UIView 的動作,
+    /// 由 SwiftUI 層掛(清單同一份,來自 cell 的 `messageActions`);有圖片或檔案(`.contain`)時文字元件是獨立元素,由 UIKit 層提供。只有一邊給。
+    static func actionOwner(hasAttachments: Bool) -> ActionOwner { hasAttachments ? .uikit : .swiftUI }
+
+    private var hasAttachments: Bool { bubble.imageCount > 0 || !bubble.filePaths.isEmpty }
+
     /// iOS 與 Agent 回覆同一個可選取文字元件(#1526);其他平台照舊 SwiftUI `Text`。
     @ViewBuilder private var bubbleText: some View {
         #if canImport(UIKit)
         UserMessageTextView(
             text: bubble.displayText,
-            commandRanges: Self.commandRanges(in: bubble.displayText, known: slashNames))
+            commandRanges: Self.commandRanges(in: bubble.displayText, known: slashNames),
+            providesActions: Self.actionOwner(hasAttachments: hasAttachments) == .uikit)
         #else
         Text(Self.highlighted(bubble.displayText, known: slashNames)).textSelection(.enabled)
         #endif
@@ -857,11 +866,13 @@ struct UserBubbleView: View {
         }
         // VoiceOver:一則訊息一個元素(HIG 20.5,#35)。有圖片時圖片可點開，泡泡改成容器。
         // 合併後念「Your message.」+ 內容 + 時間(作者、內容、時間一次念完)。
-        .accessibilityElement(children: bubble.imageCount > 0 || !bubble.filePaths.isEmpty ? .contain : .combine)
+        .accessibilityElement(children: hasAttachments ? .contain : .combine)
         .accessibilityLabel { label in
             Text("Your message.")
             label
         }
+        .accessibilityAddTraits(hasAttachments ? [] : .isStaticText)
+        .messageActionsFromList(enabled: Self.actionOwner(hasAttachments: hasAttachments) == .swiftUI)
         .accessibilityIdentifier("conversation.user")
     }
 }
@@ -1093,3 +1104,43 @@ extension View {
         ))
     }
 }
+
+extension View {
+    /// `.combine` 的訊息元素在 SwiftUI 層掛 VoiceOver 動作(iOS);其他平台不動作。
+    @ViewBuilder fileprivate func messageActionsFromList(enabled: Bool) -> some View {
+        #if canImport(UIKit)
+        modifier(SwiftUIMessageActions(enabled: enabled))
+        #else
+        self
+        #endif
+    }
+}
+
+#if canImport(UIKit)
+/// 列表 cell 給 SwiftUI 列內容的訊息動作(單一來源:`ChatListViewController.messageActions`)。
+struct MessageAccessibilityActions: @unchecked Sendable {
+    var actions: [UIAccessibilityCustomAction] = []
+}
+
+extension EnvironmentValues {
+    @Entry var messageAccessibilityActions = MessageAccessibilityActions()
+}
+
+/// 在 SwiftUI 層掛 VoiceOver 動作(`.combine` 的合成元素用);只轉呼叫 cell 那份動作,不另寫清單。
+private struct SwiftUIMessageActions: ViewModifier {
+    let enabled: Bool
+    @Environment(\.messageAccessibilityActions) private var provided
+
+    func body(content: Content) -> some View {
+        if enabled, !provided.actions.isEmpty {
+            content.accessibilityActions {
+                ForEach(provided.actions, id: \.name) { action in
+                    Button(action.name) { _ = action.actionHandler?(action) }
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+#endif

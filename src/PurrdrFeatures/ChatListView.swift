@@ -238,7 +238,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             cell.rowID = id
             cell.rowKind = rowContent.kind
             cell.lastFittedHeight = nil
-            cell.messageActions = self.messageActions(for: rowContent, in: cell)
+            let actions = self.messageActions(for: rowContent, in: cell)
+            cell.messageActions = actions
             cell.onHostedHeightChange = { [weak self] id in self?.scheduleRemeasure(id) }
             // 列內容沒變、hosted view 自己變高(圖片載入、展開、非同步區塊)時,UIKit 不一定重新量測:
             // 回報 hosted view 的實際高度,與 cell 最後一次量到的高度不同就排一次重量(`scheduleRemeasure`)。
@@ -246,6 +247,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
                 hosted.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak cell] height in
                     cell?.hostedHeightReported(height)
                 }
+                .environment(\.messageAccessibilityActions, MessageAccessibilityActions(actions: actions))
             }
                 .margins(.all, 0)
                 .margins(.horizontal, 16)
