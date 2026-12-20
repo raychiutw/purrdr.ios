@@ -121,8 +121,24 @@ final class SettingsUITests: XCTestCase {
         dracula.tap()
         XCTAssertTrue(dracula.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "選了 Dracula 沒有勾上")
 
+        // App 鎖(#284、#1266):設定根頁的就地開關;預設關閉;開啟時先驗證，在前景開啟不會馬上鎖住。
+        let lock = app.switches["settings.appLock"]
+        app.scrollIntoView(lock, search: .both)
+        XCTAssertTrue(lock.waitUntilExists(timeout: 5), "設定根頁沒有 App 鎖開關")
+        XCTAssertEqual(lock.label, "Require Face ID")
+        XCTAssertEqual(lock.value as? String, "0", "App 鎖預設應關閉")
+        XCTAssertFalse(app.descendants(matching: .any)["settings.appLock.footer"].exists, "能用時不放功能說明(#276)")
+        lock.switches.firstMatch.tap()
+        XCTAssertTrue(lock.wait(for: NSPredicate(format: "value == '1'"), timeout: 5), "App 鎖沒有開啟")
+        XCTAssertFalse(app.staticTexts["appLock.title"].exists, "在前景開啟不該馬上鎖住")
+
         // 淺色配色加深色 App 外觀(#1506):終端機的頂列(導覽列)要跟配色走成淺色,不是深色外觀下的白字配淺底。
-        choose("Dark")
+        // 這一列常停在頂端的導覽區底下(frame.minY 約 3):`isHittable` 為真、點下去卻落在頂列區沒選到(實測 App 鎖開啟後的捲動位置會這樣),
+        // 所以點之前先確認它離頂端夠遠,不夠就往下拉。與 App 鎖或視窗外觀無關(App 鎖的視窗沒有擋住,選取在列離開頂端後正常)。
+        let darkRow = app.buttons["Dark"].firstMatch
+        app.scrollIntoView(darkRow, search: .both)
+        for _ in 0..<3 where darkRow.frame.minY < 140 { app.swipeDown() }
+        darkRow.tap()
         XCTAssertTrue(app.buttons["Dark"].firstMatch.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "App 外觀沒有選到深色")
         let solarizedLight = app.buttons["Solarized Light"].firstMatch
         app.scrollIntoView(solarizedLight, search: .both)
@@ -140,23 +156,6 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(back.waitUntilExists(timeout: 5), "終端機頂列沒有返回鈕")
         let darkest = darkestLuminance(of: back)
         XCTAssertLessThan(darkest, 0.45, "淺色配色時終端機頂列的返回鈕不是深色圖示(最暗亮度 \(darkest)),頂列仍是深色外觀")
-
-        // 回設定根頁(終端機與聊天頁隱藏 tab bar,先一路返回),接著驗 App 鎖(放最後)。
-        for _ in 0..<4 where !app.tabBars.firstMatch.buttons["Settings"].exists {
-            app.buttons["BackButton"].firstMatch.tap()
-        }
-        app.openSettingsTab()
-
-        // App 鎖(#284、#1266):設定根頁的就地開關;預設關閉;開啟時先驗證，在前景開啟不會馬上鎖住(放最後)。
-        let lock = app.switches["settings.appLock"]
-        app.scrollIntoView(lock, search: .both)
-        XCTAssertTrue(lock.waitUntilExists(timeout: 5), "設定根頁沒有 App 鎖開關")
-        XCTAssertEqual(lock.label, "Require Face ID")
-        XCTAssertEqual(lock.value as? String, "0", "App 鎖預設應關閉")
-        XCTAssertFalse(app.descendants(matching: .any)["settings.appLock.footer"].exists, "能用時不放功能說明(#276)")
-        lock.switches.firstMatch.tap()
-        XCTAssertTrue(lock.wait(for: NSPredicate(format: "value == '1'"), timeout: 5), "App 鎖沒有開啟")
-        XCTAssertFalse(app.staticTexts["appLock.title"].exists, "在前景開啟不該馬上鎖住")
     }
 
     /// 系統設定關掉即時動態(`-uiTestingLiveActivityOff`)時:狀態說明、兩步說明、「打開設定」與停用的「重新顯示」(#987)。
