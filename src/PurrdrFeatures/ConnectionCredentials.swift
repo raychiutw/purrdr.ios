@@ -540,7 +540,8 @@ extension ConnectionCredentials {
             policy: .standard)
         return HostConnectionDependencies(
             credentialLifecycle: credentials, hostService: environment.hostService.gated(by: credentials),
-            sshCredentials: environment.credentials, makeChannel: environment.makeChannel)
+            sshCredentials: environment.credentials, makeChannel: environment.makeChannel,
+            leftoverClearers: HostLeftoverClearers.production)
     }
 
     /// 測試用:指定 adapter 與執行器(測試在建構時給,不換實例)。

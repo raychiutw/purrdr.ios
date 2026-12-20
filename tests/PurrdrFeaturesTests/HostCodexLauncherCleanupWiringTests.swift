@@ -19,7 +19,8 @@ struct HostCodexLauncherCleanupWiringTests {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let model = HostsModel(
-            store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), makeChannel: bridges.make)
+            store: store, demoChannel: InertHostChannel(), hostService: bridges.access(),
+            leftoverClearers: { _ in [connection] }, makeChannel: bridges.make)
         model.load()
         return model.member(for: .host(Self.studio.id))
     }

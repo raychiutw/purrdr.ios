@@ -22,7 +22,8 @@ struct HostAdaptersTests {
         return HostAdapterEnvironment(
             makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
-            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore(),
+            leftoverClearers: HostLeftoverClearers.production)
     }
 
     @Test("SSH 主機:推播外掛、測試通知、資料夾、slash、session 狀態都經橋接的主機服務(#754、#783);做完再送看橋接連線有沒有")
@@ -40,7 +41,8 @@ struct HostAdaptersTests {
         let adapter = SSHHostAdapter(environment: HostAdapterEnvironment(
             makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
-            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore()))
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore(),
+            leftoverClearers: HostLeftoverClearers.production))
         let connection = adapter.capabilities(for: Self.sshHost).hostServiceConnection.value
         #expect(await connection?.handshakeAppVersion == "7.7.7")
     }
@@ -61,7 +63,8 @@ struct HostAdaptersTests {
                 tokens: InMemoryDeviceTokenStore(), makeConnection: { _, _ in FakeHostConnection() },
                 makeBridgeConnection: { _, _ in FakeHostConnection() }),
             pushService: nil, traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
-            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore(),
+            leftoverClearers: HostLeftoverClearers.production)
         let caps = SSHHostAdapter(environment: environment).capabilities(for: Self.sshHost)
         #expect(caps.folders is AbsolutePathNewChatFolders)
         #expect(caps.slashDiscovery.gap == .connectionLacksSupport)

@@ -19,6 +19,7 @@ enum TestCredentialModule {
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         adapters: CredentialAdapters? = nil, executor: (any RetirementExecuting)? = nil, policy: RetirementPolicy = .standard,
         sleep: @escaping Sleep = Sleeping.task,
+        leftoverClearers: @escaping LeftoverClearersFactory = HostLeftoverClearers.production,
         flowSleep: @escaping Sleep = { _ in try await suspendUntilCancelled() }
     ) -> HostConnectionDependencies {
         let environment = RevocationEnvironment(
@@ -29,7 +30,7 @@ enum TestCredentialModule {
             executor: executor ?? TaskRetirementExecutor(sleep: sleep), policy: policy)
         return HostConnectionDependencies(
             credentialLifecycle: module, hostService: hostService.gated(by: module), sshCredentials: credentials, makeChannel: makeChannel,
-            flowSleep: flowSleep)
+            leftoverClearers: leftoverClearers, flowSleep: flowSleep)
     }
 }
 
@@ -88,11 +89,13 @@ extension HostsModel {
         relayPairing: RelayPairingModel.Pair? = nil,
         credentialAdapters: CredentialAdapters? = nil, retirementExecutor: (any RetirementExecuting)? = nil,
         retirementPolicy: RetirementPolicy = .standard,
+        leftoverClearers: @escaping LeftoverClearersFactory = HostLeftoverClearers.production,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
         let wired = TestCredentialModule.wire(
             hostService: hostService, makeChannel: makeChannel, credentials: credentials, pushService: pushService,
-            diagnostics: diagnostics, adapters: credentialAdapters, executor: retirementExecutor, policy: retirementPolicy, sleep: sleep)
+            diagnostics: diagnostics, adapters: credentialAdapters, executor: retirementExecutor, policy: retirementPolicy, sleep: sleep,
+            leftoverClearers: leftoverClearers)
         self.init(
             store: store,
             demoChannel: demoChannel,

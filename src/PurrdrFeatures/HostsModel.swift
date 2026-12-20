@@ -337,7 +337,7 @@ public final class HostsModel {
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
-            consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
+            consent: hostConsent, leftoverClearers: connection.leftoverClearers, operationTimings: { [weak self] in self?.operationTimings },
             recordHostIdentity: { [weak self] fingerprint, slot in self?.recordHostIdentity(fingerprint, at: slot) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }

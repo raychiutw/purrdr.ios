@@ -35,6 +35,33 @@ struct HostLeftoverClearersTests {
         #expect(launcher.removeCount == 1)
     }
 
+    @Test("正式組合下 SSH 主機(橋接是主機服務連線):連線建立後主題參考檔與 Codex 啟動器兩種清除都跑")
+    func sshPathRunsBothClearersWithProductionFactory() async {
+        let service = InMemoryHostService(features: ["herdr_theme", "codex_launcher"]) { message in
+            switch message {
+            case .themeReferenceStatus(let r): [.themeReferenceStatusResult(.init(requestId: r.requestId, installed: true))]
+            case .themeReferenceRemove(let r): [.themeReferenceRemoveResult(.init(requestId: r.requestId, installed: false))]
+            case .codexLauncherStatus(let r): [.codexLauncherStatusResult(.init(requestId: r.requestId, installed: true, supported: true))]
+            case .codexLauncherRemove(let r): [.codexLauncherRemoveResult(.init(requestId: r.requestId, installed: false, supported: true))]
+            default: []
+            }
+        }
+        let bridges = BridgesByAddress(["studio": HTTPSHostConnection(transport: service, deviceToken: { "token" })])
+        let store = MemoryHostStore()
+        store.hosts = [Self.host]
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostService: bridges.access(),
+            leftoverClearers: HostLeftoverClearers.production, makeChannel: bridges.make)
+        model.load()
+        let member = model.member(for: .host(Self.host.id))
+
+        member.connectionEstablished()
+        await member.connectionCleanups?.value
+
+        #expect(service.requests(of: "theme_reference.remove").count == 1)
+        #expect(service.requests(of: "codex_launcher.remove").count == 1)
+    }
+
     @Test("標準的主機服務連線帶出主題參考檔與 Codex 啟動器兩種清除")
     func standardClearersCoverBothKinds() {
         let https = HTTPSHostConnection(transport: InMemoryHostService(), deviceToken: { "token" })

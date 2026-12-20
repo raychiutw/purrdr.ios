@@ -130,6 +130,8 @@ struct HostAdapterEnvironment {
     var recordOperatingSystem: @MainActor (HostOperatingSystem, UUID) async -> Void
     /// 這台主機要用的同意紀錄。
     var consent: any HostWriteConsentStore
+    /// 連線建立後要清除的舊版 app 遺留(由 composition root 明確注入,沒有預設;正式是 `HostLeftoverClearers.production`)。
+    var leftoverClearers: LeftoverClearersFactory
     /// 新增聊天／續接的步驟與 SSH 關鍵請求的耗時(#635);建立連線時讀。
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
     /// 第一次連上 HTTPS 主機時看到它的身分指紋:存回主機設定(purrdr.ios#903)。
@@ -224,7 +226,14 @@ struct HostServiceBackedCapabilities {
 }
 
 /// 經主機服務清除舊版 app 遺留的標準清單(SSH 橋接、HTTPS 與 Demo 共用)。
-enum HostLeftoverClearers {
+package typealias LeftoverClearersFactory = @MainActor (any HostConnection) -> [any HostLeftoverClearing]
+
+package enum HostLeftoverClearers {
+    /// 正式組合:這條連線底下有主機服務連線就清標準的那幾種,沒有就不清。
+    package static let production: LeftoverClearersFactory = { connection in
+        underlyingHostServiceConnection(connection).map(standard) ?? []
+    }
+
     static func standard(connection: HTTPSHostConnection) -> [any HostLeftoverClearing] {
         [HostServiceThemeReference(connection: connection), HostServiceCodexLauncherCleaner(connection: connection)]
     }
@@ -378,7 +387,7 @@ final class SSHHostAdapter: HostAdapter {
                 files: (service as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
                 uploads: (service as? any HostUploading) ?? UnavailableHostUploader(),
                 git: (service as? any GitChangesReading) ?? UnsupportedGitChanges(),
-                leftoverClearers: (service as? any HostLeftoverClearing).map { [$0] } ?? https.map(HostLeftoverClearers.standard) ?? []),
+                leftoverClearers: environment.leftoverClearers(service)),
             hostServiceConnection: https, serviceDerived: ServiceDerivedCapabilities(connection: service, hostName: configuration.name))
         // 做完再送:SSH 主機經橋接用的就是主機服務連線,與 HTTPS 主機功能一致(ADR-0018、B3)。
         capabilities.agentRequestHost = (service as? any AgentRequestHostProviding)?.agentRequestHost
@@ -568,7 +577,7 @@ final class HTTPSHostAdapter: HostAdapter {
             machineSettings: .unavailable(.notOfferedByConnectionMethod),
             hostServiceConnection: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
             // 舊版 app 遺留的清除經主機服務(#1347、#1484)。
-            leftoverClearers: https.map(HostLeftoverClearers.standard) ?? [],
+            leftoverClearers: environment.leftoverClearers(connection),
             // 註記、Agent 偵測與模型目錄經主機服務(#783)。
             youShouldKnow: https.map { .available(HostServiceYouShouldKnow(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
             agentDetector: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
