@@ -828,8 +828,11 @@ struct SystemPasteControl: UIViewRepresentable {
         control.target = context.coordinator
         // 圖示放在固定 52pt 的方塊裡,不跟字級放大(放大後圖示超出方塊、系統就不畫了)。
         control.traitOverrides.preferredContentSizeCategory = .large
-        control.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        control.setContentHuggingPriority(.defaultLow, for: .vertical)
+        control.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            control.widthAnchor.constraint(equalToConstant: side),
+            control.heightAnchor.constraint(equalToConstant: side),
+        ])
         return control
     }
 
@@ -841,9 +844,16 @@ struct SystemPasteControl: UIViewRepresentable {
         CGSize(width: side, height: side)
     }
 
-    /// 其他附件按鈕的底是 `.fill.tertiary`(半透明);貼上控制項的底要不透明,取同樣明暗的不透明灰。
+    /// 其他附件按鈕的底是 `.fill.tertiary`(半透明)。系統的貼上控制項要求不透明的底(半透明會被判成對比不足而不顯示),
+    /// 所以依當下外觀把 `tertiarySystemFill` 壓平到面板底色上,得到看起來一樣的不透明色。
     private static let background = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(white: 0.22, alpha: 1) : UIColor(white: 0.90, alpha: 1)
+        let fill = UIColor.tertiarySystemFill.resolvedColor(with: traits)
+        let panel = UIColor.systemBackground.resolvedColor(with: traits)
+        var (fr, fg, fb, fa) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+        var (pr, pg, pb, pa) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+        fill.getRed(&fr, green: &fg, blue: &fb, alpha: &fa)
+        panel.getRed(&pr, green: &pg, blue: &pb, alpha: &pa)
+        return UIColor(red: fr * fa + pr * (1 - fa), green: fg * fa + pg * (1 - fa), blue: fb * fa + pb * (1 - fa), alpha: 1)
     }
 
     final class Target: UIResponder {

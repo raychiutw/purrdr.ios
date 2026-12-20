@@ -119,9 +119,9 @@ final class ImageAttachmentUITests: XCTestCase {
         XCTAssertTrue(paste.waitUntilExists(timeout: 5), "附加面板沒有「貼上」")
         let files = app.element("attach.files")
         XCTAssertTrue(files.exists)
-        // 其他按鈕的圓角方塊是 52pt;貼上鈕要一樣大。
-        XCTAssertEqual(paste.frame.width, 52, accuracy: 3, "貼上鈕寬 \(paste.frame.width),與其他按鈕(52)不同")
-        XCTAssertEqual(paste.frame.height, 52, accuracy: 3, "貼上鈕高 \(paste.frame.height),與其他按鈕(52)不同")
+        // 其他按鈕的圓角方塊是正方形(欄寬不足時一起縮);貼上鈕要和「檔案」一樣寬、而且是正方形。
+        XCTAssertEqual(paste.frame.width, files.frame.width, accuracy: 1, "貼上鈕寬 \(paste.frame.width),與其他按鈕(\(files.frame.width))不同")
+        XCTAssertEqual(paste.frame.height, paste.frame.width, accuracy: 1, "貼上鈕不是正方形:\(paste.frame)")
         var (low, high) = (0.0, 0.0)
         _ = UITestWait.until(timeout: 5) {
             (low, high) = Self.luminanceRange(of: paste.screenshot().image)
@@ -130,7 +130,7 @@ final class ImageAttachmentUITests: XCTestCase {
         XCTAssertGreaterThan(high - low, 0.15, "貼上鈕看不到圖示(明暗差 \(high - low))")
     }
 
-    /// 圖片中最暗與最亮像素的亮度(0…1),用來判斷按鈕真的畫出圖示,而不是一片空白。
+    /// 圖片中央區域最暗與最亮像素的亮度(0…1),用來判斷按鈕真的畫出圖示,而不是一片空白。
     private static func luminanceRange(of image: UIImage) -> (Double, Double) {
         guard let cg = image.cgImage else { return (0, 0) }
         let width = cg.width, height = cg.height
@@ -139,10 +139,14 @@ final class ImageAttachmentUITests: XCTestCase {
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         context?.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
         var low = 1.0, high = 0.0
-        for index in stride(from: 0, to: pixels.count, by: 4) {
+        // 只量中間 50%(圖示所在);四周是底色與圓角,量進去會讓「圖示不見」也過關。
+        for y in (height / 4)..<(height * 3 / 4) {
+            for x in (width / 4)..<(width * 3 / 4) {
+            let index = (y * width + x) * 4
             let value = (0.2126 * Double(pixels[index]) + 0.7152 * Double(pixels[index + 1]) + 0.0722 * Double(pixels[index + 2])) / 255
             low = min(low, value)
             high = max(high, value)
+            }
         }
         return (low, high)
     }
