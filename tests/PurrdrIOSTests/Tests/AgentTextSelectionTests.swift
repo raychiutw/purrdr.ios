@@ -143,6 +143,12 @@ struct AgentTextSelectionTests {
         #expect(agentElement.accessibilityCustomActions?.map(\.name) == expected)
         let (userMounted, userText, _) = try await mountedText(userText: "keep this")
         defer { userMounted.chat.cancel(); userMounted.window.isHidden = true }
+        // 一則一個元素(.combine)時動作由 SwiftUI 層提供,UIKit 文字元件不再給一份,免得 VoiceOver 重複。
+        #expect(UserBubbleView.actionOwner(hasAttachments: false) == .swiftUI)
+        #expect(UserBubbleView.actionOwner(hasAttachments: true) == .uikit)
+        #expect((userText.accessibilityCustomActions ?? []).isEmpty, "combine 時 UIKit 層不該再給動作 provides=\(userText.providesMessageActions) names=\(userText.accessibilityCustomActions?.map { $0.name } ?? [])")
+        // .contain(有圖片或檔案)時文字元件是獨立元素,由 UIKit 層提供。
+        userText.providesMessageActions = true
         #expect(userText.accessibilityCustomActions?.map(\.name) == expected)
     }
 
