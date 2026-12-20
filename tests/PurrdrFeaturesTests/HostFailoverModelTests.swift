@@ -131,7 +131,10 @@ struct HostFailoverModelTests {
     func disabledDoesNothing() {
         let host = host(failover: false)
         let (model, sink) = makeModel(host)
-        for _ in 0..<5 { send(fail(HostServiceError.unreachable), to: host, in: model) }
+        // 連續失敗超過備援門檻(2 次)一次:明確寫出輸入序列。
+        send(fail(HostServiceError.unreachable), to: host, in: model)
+        send(fail(HostServiceError.unreachable), to: host, in: model)
+        send(fail(HostServiceError.unreachable), to: host, in: model)
         send(.dialStalled, to: host, in: model)
         #expect(model.failoverStatus(of: host.id) == nil)
         #expect(model.overview(for: .host(host.id))?.failoverNote == nil)

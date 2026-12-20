@@ -107,7 +107,7 @@ struct HostCodexLauncherCleanupWiringTests {
 }
 
 /// 主機服務連線的替身:快照與唯讀由 `fake` 控制，啟動器的狀態與移除可以計數、注入失敗。
-private final class LauncherCleaningConnection: ForwardingHostConnection, HostCodexLauncherClearing {
+private final class LauncherCleaningConnection: ForwardingHostConnection, HostLeftoverClearing {
     let fake = FakeHostConnection()
     var base: any HostConnection { fake }
     private let installed: Bool

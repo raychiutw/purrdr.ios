@@ -99,12 +99,10 @@ struct HostAdaptersTests {
         #expect(demo.companionCapabilities(channel: FakeHost()).machineSettings.value != nil)
         #expect(https.machineSettings.gap == .notOfferedByConnectionMethod)
         #expect(httpsPlain.machineSettings.gap == .notOfferedByConnectionMethod)
-        #expect(https.themeReferenceCleaner.value != nil)
-        #expect(httpsPlain.themeReferenceCleaner.gap == .connectionLacksSupport)
-        #expect(ssh.themeReferenceCleaner.value is HostServiceThemeReference)
-        #expect(https.codexLauncherCleaner.value is HostServiceCodexLauncherCleaner)
-        #expect(httpsPlain.codexLauncherCleaner.gap == .connectionLacksSupport)
-        #expect(ssh.codexLauncherCleaner.value is HostServiceCodexLauncherCleaner)
+        #expect(https.leftoverClearers.count == 2)
+        #expect(httpsPlain.leftoverClearers.isEmpty)
+        #expect(ssh.leftoverClearers.contains { $0 is HostServiceThemeReference })
+        #expect(ssh.leftoverClearers.contains { $0 is HostServiceCodexLauncherCleaner })
     }
 
     @Test("註記、Agent 偵測、模型目錄經主機服務(#783):SSH 與 HTTPS 都有;替身連線說明原因;Demo 照常有")

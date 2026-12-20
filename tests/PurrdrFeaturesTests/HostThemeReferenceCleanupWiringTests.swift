@@ -107,7 +107,7 @@ struct HostThemeReferenceCleanupWiringTests {
 }
 
 /// 主機服務連線的替身:快照與唯讀由 `fake` 控制，主題參考檔的狀態與移除可以計數、注入失敗。
-private final class CleaningHostConnection: ForwardingHostConnection, HostThemeReferenceClearing {
+private final class CleaningHostConnection: ForwardingHostConnection, HostLeftoverClearing {
     let fake = FakeHostConnection()
     var base: any HostConnection { fake }
     private let installed: Bool
