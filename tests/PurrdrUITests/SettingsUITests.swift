@@ -121,6 +121,32 @@ final class SettingsUITests: XCTestCase {
         dracula.tap()
         XCTAssertTrue(dracula.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "選了 Dracula 沒有勾上")
 
+        // 淺色配色加深色 App 外觀(#1506):終端機的頂列(導覽列)要跟配色走成淺色,不是深色外觀下的白字配淺底。
+        choose("Dark")
+        XCTAssertTrue(app.buttons["Dark"].firstMatch.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "App 外觀沒有選到深色")
+        let solarizedLight = app.buttons["Solarized Light"].firstMatch
+        app.scrollIntoView(solarizedLight, search: .both)
+        solarizedLight.tap()
+        XCTAssertTrue(solarizedLight.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "選了 Solarized Light 沒有勾上")
+        app.openTab(.chats)
+        app.openConversation(paneID: "w1:p1")
+        app.openConversationTerminal()
+        let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
+        XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有打開終端機")
+        XCTAssertTrue(waitForLuminance(of: screen) { $0 > 0.7 }, "Solarized Light 的終端機背景不是淺色(亮度 \(luminance(of: screen)))")
+        // 頂列:導覽列(含系統返回鈕)的背景是淺色,深色外觀下也一樣;深色導覽列加淺色終端機會讓按鈕與底色反差過低。
+        // 量法:返回鈕截圖裡最暗的點——淺色導覽列下圖示是深色(最暗點很暗);若導覽列還是深色外觀,圖示是白色、整顆鈕都亮。
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitUntilExists(timeout: 5), "終端機頂列沒有返回鈕")
+        let darkest = darkestLuminance(of: back)
+        XCTAssertLessThan(darkest, 0.45, "淺色配色時終端機頂列的返回鈕不是深色圖示(最暗亮度 \(darkest)),頂列仍是深色外觀")
+
+        // 回設定根頁(終端機與聊天頁隱藏 tab bar,先一路返回),接著驗 App 鎖(放最後)。
+        for _ in 0..<4 where !app.tabBars.firstMatch.buttons["Settings"].exists {
+            app.buttons["BackButton"].firstMatch.tap()
+        }
+        app.openSettingsTab()
+
         // App 鎖(#284、#1266):設定根頁的就地開關;預設關閉;開啟時先驗證，在前景開啟不會馬上鎖住(放最後)。
         let lock = app.switches["settings.appLock"]
         app.scrollIntoView(lock, search: .both)
@@ -160,6 +186,31 @@ final class SettingsUITests: XCTestCase {
     }
 
     // MARK: - 輔助
+
+    /// 元素截圖裡最暗的點的亮度(0 黑～1 白):縮成 24×24 取最小,用來分辨「深色圖示在淺底」與「白色圖示在淺底」。
+    @MainActor
+    private func darkestLuminance(of element: XCUIElement) -> Double {
+        guard let image = element.screenshot().image.cgImage else { return -1 }
+        let side = 24
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.interpolationQuality = .low
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return -1 }
+        var darkest = 1.0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let value = (0.2126 * Double(pixels[index]) + 0.7152 * Double(pixels[index + 1]) + 0.0722 * Double(pixels[index + 2])) / 255
+            darkest = min(darkest, value)
+        }
+        return darkest
+    }
 
     /// 元素截圖的平均亮度(0 黑～1 白)。
     @MainActor

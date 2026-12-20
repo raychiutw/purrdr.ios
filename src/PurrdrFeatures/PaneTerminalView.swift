@@ -183,7 +183,9 @@ public struct TerminalSessionView: View {
             }
         }
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        // 導覽列(含系統返回鈕與工具列按鈕)跟配色走:`environment(\.colorScheme)` 只影響內容,不影響導覽列,
+        // 所以另用 `toolbarColorScheme` 讓淺色配色得到淺色導覽列、App 外觀是深色時也不會白字配淺底。
+        .toolbarColorScheme(terminalColors.isLight ? .light : .dark, for: .navigationBar)
     }
 }
 

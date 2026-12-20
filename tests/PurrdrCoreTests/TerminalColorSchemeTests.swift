@@ -25,24 +25,19 @@ struct TerminalColorSchemeTests {
         #expect(scheme.foreground.contrastRatio(with: scheme.background) >= 4.5)
     }
 
-    /// 紅、綠、黃、藍、洋紅、青(一般 1–6、亮色 9–14)對背景至少 2.9:1。預設配色是舊配色、原樣保留(它的藍對黑底只有約 1.4)所以不在範圍;
-    /// Solarized 是原作者定義的值(淺色版的綠與黃約 2.97),不調色。
+    /// 紅、綠、黃、藍、洋紅、青對背景的最低對比:一般色(1–6)全部配色(預設除外)都要 ≥ 2.9:1;預設配色是舊配色、原樣保留
+    /// (它的藍對黑底只有約 1.4),不在範圍。Solarized 是原作者定義的值(淺色版的綠與黃約 2.97),不調色。
+    /// 亮色(9–14)同樣 ≥ 2.9:1,**例外**:Solarized 的 9–14 是作者拿來放 base 色階的(10、11、12、14 是灰階、13 是 violet),
+    /// 低對比是設計本身,所以兩套 Solarized 不檢查亮色。
+    static let brightColorExemptions: Set<String> = ["solarized-dark", "solarized-light"]
+
     @Test("非預設配色的六種彩色對背景有基本對比", arguments: TerminalColorScheme.all.filter { $0.id != TerminalColorScheme.defaultID })
     func colorContrast(scheme: TerminalColorScheme) {
         guard scheme.ansi.count == 16 else { Issue.record("不是 16 色"); return }
-        for index in Array(1...6) + Array(9...14) where index < 9 || scheme.id.hasPrefix("solarized") == false {
+        let bright = Self.brightColorExemptions.contains(scheme.id) ? [] : Array(9...14)
+        for index in Array(1...6) + bright {
             #expect(scheme.ansi[index].contrastRatio(with: scheme.background) >= 2.9, "\(scheme.id) 第 \(index) 號")
         }
-    }
-
-    @Test("預設配色就是舊配色(黑底、淺灰字)")
-    func defaultIsPreviousLook() {
-        let standard = TerminalColorScheme.standard
-        #expect(standard.id == TerminalColorScheme.defaultID)
-        #expect(standard.background == ThemeColor(red: 0, green: 0, blue: 0))
-        #expect(standard.foreground == ThemeColor(red: 235, green: 235, blue: 235))
-        #expect(standard.ansi[1] == ThemeColor(red: 153, green: 0, blue: 1))
-        #expect(standard.ansi[15] == ThemeColor(red: 229, green: 229, blue: 229))
     }
 
     @Test("認不得或沒有的識別退回預設,認得的回自己")

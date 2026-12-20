@@ -281,9 +281,9 @@ INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 % is part of all distributions of LaTeX version 2006/05/20 or later.
 
 ========================================================================
-Dracula color palette (terminal colors) master
+Dracula color palette (terminal colors) f7dd2bb
 License: MIT
-Source: https://github.com/dracula/dracula-theme
+Source: https://github.com/dracula/dracula-theme/tree/f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d
 ========================================================================
 
 The MIT License (MIT)
@@ -309,9 +309,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-Solarized color palette (terminal colors) master
+Solarized color palette (terminal colors) 62f656a
 License: MIT
-Source: https://github.com/altercation/solarized
+Source: https://github.com/altercation/solarized/tree/62f656a02f93c5190a8753159e34b385588d5ff3
 ========================================================================
 
 Copyright (c) 2011 Ethan Schoonover

@@ -62,7 +62,7 @@ struct TerminalColorsInlineRow: View {
     }
 }
 
-/// 配色預覽:該配色的背景上排 8 個一般色(只看顏色,VoiceOver 念名稱即可)。
+/// 配色預覽:該配色的背景上排 6 個彩色(一般色的紅、綠、黃、藍、洋紅、青)(只看顏色,VoiceOver 念名稱即可)。
 private struct TerminalColorSwatch: View {
     let scheme: TerminalColorScheme
 
