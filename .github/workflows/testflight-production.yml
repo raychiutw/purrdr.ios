@@ -127,6 +127,8 @@ jobs:
         run: |
           rm -rf "$RUNNER_TEMP/Purrdr.xcarchive"
           if tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/archive-restore/Purrdr-archive.tar" && [ -d "$RUNNER_TEMP/Purrdr.xcarchive" ]; then
+            # 沿用的 archive 也要重新掃描(掃描很便宜):不靠「同一次 run 存的就是掃過的」這個前提。
+            scripts/scan-archive-for-stage.sh "$RUNNER_TEMP/Purrdr.xcarchive"
             echo "reused=true" >> "$GITHUB_OUTPUT"
             echo "沿用先前的 archive,略過編譯"
           else
@@ -201,6 +203,8 @@ jobs:
           name: Purrdr-archive-${{ github.run_id }}
           path: ${{ runner.temp }}/Purrdr-archive.tar
           retention-days: 2
+          # 重跑(Re-run failed jobs)時同一個 run 已有同名 artifact,不覆寫會 409 失敗。
+          overwrite: true
           if-no-files-found: error
 
       # 機密只給這一步(匯出與上傳):archive 與其他步驟的環境拿不到 App Store Connect key(#1391)。
@@ -303,6 +307,8 @@ jobs:
           name: Purrdr-dSYMs-${{ github.run_id }}
           path: ${{ runner.temp }}/Purrdr-dSYMs.zip
           retention-days: 90
+          # 重跑(Re-run failed jobs)時同一個 run 已有同名 artifact,不覆寫會 409 失敗。
+          overwrite: true
           if-no-files-found: error
 
   # TestFlight 上傳成功後，為這個版本建立 GitHub Release(tag 是 v<版本號>,指向這次發版的 commit)。

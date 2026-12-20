@@ -16,6 +16,12 @@ need_cmd() { # 說明 pattern:只看 run 步驟「實際會執行的指令」(�
 forbid() { # 說明 pattern
   if grep -qE -- "$2" "$file"; then echo "$file 不可以有:$1" >&2; fail=1; fi
 }
+# 指定步驟的 with 有某個值(以 YAML 結構判斷,註解或別的步驟不算)。用法:need_with 說明 步驟名稱 key 值
+need_with() {
+  if ! ruby -ryaml -e 'w=YAML.safe_load(File.read(ARGV[0]), aliases: true); s=w.fetch("jobs").values.flat_map { |j| j["steps"] || [] }.find { |x| x["name"] == ARGV[1] }; exit(s && (s["with"]||{})[ARGV[2]].to_s == ARGV[3] ? 0 : 1)' "$file" "$2" "$3" "$4"; then
+    echo "$file 缺少:$1" >&2; fail=1
+  fi
+}
 
 need "workflow_dispatch 手動觸發" '^  workflow_dispatch:'
 forbid "push／pull_request／schedule 自動觸發" '^  (push|pull_request|schedule|workflow_run):'
@@ -42,6 +48,14 @@ forbid "不經重試的 exportArchive(向 Apple 連線逾時會讓整個 build �
 need "重跑時取回先前的 archive" 'actions/download-artifact@'
 need "有沿用 archive 時略過編譯" "steps\\.reuse\\.outputs\\.reused != 'true'"
 need "保存 archive 供重跑" 'Purrdr-archive-\$\{\{ github\.run_id \}\}'
+need_with "重跑時 dSYM 覆寫同名 artifact(否則 409,整個 deploy 變紅、不建 Release)" "上傳 dSYM" overwrite true
+need_with "重跑時 archive 覆寫同名 artifact" "上傳 archive" overwrite true
+# 沿用的 archive 也要掃描:「解開先前的 archive」與「Archive」兩步實際執行的指令都要有 stage 掃描。
+for step in "解開先前的 archive" "Archive"; do
+  if ! ruby scripts/workflow-guards.rb "$file" --print-commands-json | ruby -rjson -e 'j=JSON.parse(STDIN.read); s=j.fetch("jobs").values.flatten.find { |x| x["name"] == ARGV[0] }; exit(s && s["commands"].to_s.match?(/^ *scripts\/scan-archive-for-stage\.sh /) ? 0 : 1)' "$step"; then
+    echo "$file 缺少:「$step」要跑 stage 掃描" >&2; fail=1
+  fi
+done
 
 # 掃描必須在匯出與上傳之前。
 scan_line="$(printf '%s\n' "$cmds" | grep -nE '^ *scripts/scan-archive-for-stage\.sh '  | head -1 | cut -d: -f1 || true)"

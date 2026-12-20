@@ -69,6 +69,8 @@ mutate "上傳不經逾時重試" 's/scripts\/export-with-retry.sh upload \\/xco
 mutate "簽章檢查匯出不經逾時重試" 's/scripts\/export-with-retry.sh check \\/xcodebuild -exportArchive \\/'
 mutate "拿掉重跑時取回 archive" 's/actions\/download-artifact@/actions\/noop@/'
 mutate "沿用 archive 時仍重新編譯" "s/steps\.reuse\.outputs\.reused != 'true'/true/"
+mutate "dSYM 上傳不覆寫" '/name: PurrdrBeta-dSYMs-/,/overwrite: true/{/overwrite: true/d;}'
+mutate "archive 上傳不覆寫" '/name: PurrdrBeta-archive-\${{ github.run_id }}/,/overwrite: true/{/overwrite: true/d;}'
 mutate "不保存 archive" 's/PurrdrBeta-archive-\${{ github.run_id }}/x/'
 
 # 舊的 testflight.yml 不能留著(它會在版號變動時出 production 設定的 build)。

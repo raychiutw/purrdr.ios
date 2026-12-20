@@ -252,6 +252,8 @@ jobs:
           name: PurrdrBeta-archive-${{ github.run_id }}
           path: ${{ runner.temp }}/PurrdrBeta-archive.tar
           retention-days: 2
+          # 重跑(Re-run failed jobs)時同一個 run 已有同名 artifact,不覆寫會 409 失敗。
+          overwrite: true
           if-no-files-found: error
 
       # 機密只給這一步(匯出與上傳):archive 與其他步驟的環境拿不到 App Store Connect key(#1391)。
@@ -362,4 +364,6 @@ jobs:
           name: PurrdrBeta-dSYMs-${{ github.run_id }}
           path: ${{ runner.temp }}/PurrdrBeta-dSYMs.zip
           retention-days: 90
+          # 重跑(Re-run failed jobs)時同一個 run 已有同名 artifact,不覆寫會 409 失敗。
+          overwrite: true
           if-no-files-found: error

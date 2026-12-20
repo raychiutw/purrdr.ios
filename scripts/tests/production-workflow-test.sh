@@ -33,6 +33,9 @@ mutate "簽章檢查匯出不經逾時重試" 's/scripts\/export-with-retry.sh c
 mutate "拿掉重跑時取回 archive" 's/actions\/download-artifact@/actions\/noop@/'
 mutate "沿用 archive 時仍重新編譯" "s/steps\.reuse\.outputs\.reused != 'true'/true/"
 mutate "不保存 archive" 's/Purrdr-archive-\${{ github.run_id }}/x/'
+mutate "dSYM 上傳不覆寫" '/name: Purrdr-dSYMs-/,/overwrite: true/{/overwrite: true/d;}'
+mutate "archive 上傳不覆寫" '/name: Purrdr-archive-\${{ github.run_id }}/,/overwrite: true/{/overwrite: true/d;}'
+mutate "沿用 archive 時不重新掃描" '/scan-archive-for-stage\.sh "\$RUNNER_TEMP\/Purrdr\.xcarchive"/d'
 mutate "其他步驟也 continue-on-error" 's/^      - name: 壓縮 dSYM/      - name: 壓縮 dSYM\
         continue-on-error: true/'
 
