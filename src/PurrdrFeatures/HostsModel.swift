@@ -346,6 +346,7 @@ public final class HostsModel {
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
+        self.offlineQueues.diagnosticEvents = { [weak self] in self?.diagnosticEvents ?? .discarding }
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,

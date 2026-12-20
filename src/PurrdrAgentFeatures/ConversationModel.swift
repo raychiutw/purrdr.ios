@@ -882,7 +882,7 @@ public final class ConversationModel {
         self.sleep = sleep
         delivery = PromptDelivery(client: client, sleep: sleep)
         safeSend = SafeSend(client: client, sleep: sleep)
-        sendLane = links.sendLane ?? SendLane()
+        sendLane = links.sendLane ?? SendLane(diagnostics: { [events = links.diagnosticEvents] in events ?? .discarding })
         screens = PaneScreenRound()
         secretCheck = sendStages.secretCheck
         sendWhenDoneStep = sendStages.sendWhenDone
@@ -1797,11 +1797,11 @@ public final class ConversationModel {
     /// 擋下而要放回時評論接在草稿前面。
     public func sendReview(_ text: String) async {
         guard canSendReview else { return }
-        await submit(text)
+        await submit(text, source: .review)
     }
 
     /// 送出一段文字：送出管線 → 主機。呼叫端已清空(或不動)輸入框。
-    private func submit(_ text: String) async {
+    private func submit(_ text: String, source: SendSource = .submit) async {
         isSending = true
         updateWorkingSince()
         defer {
@@ -1826,7 +1826,7 @@ public final class ConversationModel {
         switch await sendPipeline.prepare(outgoing, isHostReachable: { [weak self] in !(self?.isOffline ?? false) }) {
         case .proceed(let prepared):
             if let carried { carriedSends.removeAll { $0.key == carried.key } }
-            await deliver(prepared)
+            await deliver(prepared, source: source)
         case .halt(let halt):
             // 離線佇列接手時(不放回草稿),佇列保存的 OutgoingPrompt 已帶這個識別碼,在這裡用掉。
             if !halt.restoresDraft, let carried { carriedSends.removeAll { $0.key == carried.key } }
@@ -1836,7 +1836,7 @@ public final class ConversationModel {
     }
 
     /// 管線通過後交給主機：回音、上傳圖片、重新確認目標、送出。
-    private func deliver(_ outgoing: OutgoingPrompt) async {
+    private func deliver(_ outgoing: OutgoingPrompt, source: SendSource) async {
         let text = outgoing.text
         // 送出後舊建議已不適用;下次完成時重讀(herdr 可能來不及回報工作中,#123)。
         clearSuggestion()
@@ -1850,7 +1850,7 @@ public final class ConversationModel {
         echoes.append(echo)
         rebuildEntries()
         // 同一個對話依序送出:前一則(重試、離線佇列補送)還沒結束就先等,回音顯示「傳送中」。
-        await sendLane.run(pane: paneID) { await self.uploadAndSend(outgoing, echo: echo, attachments: sentImages) }
+        await sendLane.run(pane: paneID, attempt: SendAttempt(source: source, idempotencyKey: outgoing.idempotencyKey, text: text)) { await self.uploadAndSend(outgoing, echo: echo, attachments: sentImages) }
     }
 
     private func uploadAndSend(_ outgoing: OutgoingPrompt, echo: PromptEcho, attachments sentImages: [ComposerAttachment]) async {
@@ -1899,7 +1899,7 @@ public final class ConversationModel {
         echoes[index].state = .sending
         rebuildEntries()
         notice = nil
-        let result = await sendLane.run(pane: paneID) { await self.send(prompt, to: target, echoID: echoID) }
+        let result = await sendLane.run(pane: paneID, attempt: SendAttempt(source: .retry, idempotencyKey: echoes[index].idempotencyKey, text: text)) { await self.send(prompt, to: target, echoID: echoID) }
         apply(result, toEcho: echoID, text: text, isRetry: true, previousFailure: failure)
     }
 
@@ -1920,7 +1920,7 @@ public final class ConversationModel {
         echoes[index].state = .sending
         rebuildEntries()
         notice = nil
-        let result = await sendLane.run(pane: paneID) { await self.send(prompt, to: target, echoID: echoID) }
+        let result = await sendLane.run(pane: paneID, attempt: SendAttempt(source: .redirect, idempotencyKey: echoes[index].idempotencyKey, text: text)) { await self.send(prompt, to: target, echoID: echoID) }
         apply(result, toEcho: echoID, text: text, isRetry: true, previousFailure: failure)
     }
 
