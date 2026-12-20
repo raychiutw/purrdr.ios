@@ -42,8 +42,6 @@ struct InlineButtonGuardTests {
         "QuestionCardViews.swift": Exception(
             markers: ["buttonStyle(.bordered)", "filledProminentButtonStyle()"],
             reason: "提問 dock 取代輸入列,並排按鈕與標準最小寬 200pt 衝突,#850 已確認要另議"),
-        "ComposerImageViews.swift": Exception(
-            markers: [".buttonBorderShape("], reason: "系統 PasteButton 只能用 buttonBorderShape 調形狀"),
     ]
 
     /// 檔案裡違規的位置(`檔名:行號 標記`);例外清單內的標記不算。
