@@ -254,6 +254,8 @@ package enum HostErrorText {
             String(localized: "This host couldn’t prove it’s the one you added, so Purrdr didn’t connect. Check the address, then try again.")
         case .hostIdentityChanged:
             String(localized: "This host doesn’t look like the one you added, so Purrdr didn’t connect. If you reinstalled it on purpose, remove this host and add it again.")
+        case .tlsKeyChanged:
+            String(localized: "The host’s TLS key has changed. Pair again.")
         case .hostIdentityMissing:
             String(localized: "This host didn’t show who it is, so Purrdr didn’t connect. It may have been reset or set back to an older version. If that was on purpose, remove this host on this device and add it again.")
         }

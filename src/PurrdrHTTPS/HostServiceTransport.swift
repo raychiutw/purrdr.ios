@@ -27,7 +27,7 @@ public struct WebSocketHostServiceTransport: HostServiceTransport {
     }
 
     public func open(bearerToken: String) async throws -> any WebSocketSession {
-        try await connecting.connect(to: address.webSocketURL, bearerToken: bearerToken)
+        try await connecting.connect(to: address.webSocketURL, bearerToken: bearerToken, tlsPin: address.tlsPin)
     }
 }
 
@@ -35,6 +35,16 @@ public struct WebSocketHostServiceTransport: HostServiceTransport {
 public protocol WebSocketConnecting: Sendable {
     /// 帶 `Authorization: Bearer <裝置權杖>` 連到 `url`。握手失敗可能要到第一次收送才知道。
     func connect(to url: URL, bearerToken: String) async throws -> any WebSocketSession
+    /// 同上,`tlsPin` 有值時 TLS 只認那把公鑰(purrdr.host ADR-0036)、不經系統 CA。
+    func connect(to url: URL, bearerToken: String, tlsPin: TLSKeyFingerprint?) async throws -> any WebSocketSession
+}
+
+extension WebSocketConnecting {
+    /// 不會釘選的連線器(測試替身):沒有指紋照舊連;有指紋就不連(不降級成系統 CA)。
+    public func connect(to url: URL, bearerToken: String, tlsPin: TLSKeyFingerprint?) async throws -> any WebSocketSession {
+        guard tlsPin == nil else { throw HostServiceError.unreachable }
+        return try await connect(to: url, bearerToken: bearerToken)
+    }
 }
 
 /// 一條 WebSocket。只用文字訊息(協定是 JSON)。
@@ -58,6 +68,22 @@ public protocol HostServiceHTTPSending: Sendable {
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse
     /// `GET`(新裝置查自己的核准狀態,`/v1/pair/status`)。
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse
+    /// 同上,`tlsPin` 有值時 TLS 只認那把公鑰(purrdr.host ADR-0036)、不經系統 CA。
+    func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse
+    func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse
+}
+
+extension HostServiceHTTPSending {
+    /// 不會釘選的傳送器(測試替身):沒有指紋照舊送;有指紋就不送(不降級成系統 CA)。
+    public func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        guard tlsPin == nil else { throw HostServiceError.unreachable }
+        return try await post(url, bearerToken: bearerToken, body: body)
+    }
+
+    public func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        guard tlsPin == nil else { throw HostServiceError.unreachable }
+        return try await get(url, bearerToken: bearerToken)
+    }
 }
 
 public struct HostServiceHTTPResponse: Sendable, Equatable {

@@ -8,6 +8,8 @@ import Synchronization
 public struct HostServiceAddress: Sendable, Hashable, Codable, CustomStringConvertible {
     /// 正規化後的位址，例如 `https://studio.tail1234.ts.net`。
     public let url: URL
+    /// 這組位址釘住的 TLS 公鑰指紋(purrdr.host ADR-0036):有值時 TLS 只認這把公鑰、不經系統 CA;`nil` 用系統 CA。
+    public var tlsPin: TLSKeyFingerprint?
 
     /// 接受 `studio.tail1234.ts.net`、`https://studio.tail1234.ts.net:8443/`、`http://127.0.0.1:47820`;其他形式回傳 `nil`。
     public init?(_ text: String, policy: Policy = .current) {
@@ -32,6 +34,14 @@ public struct HostServiceAddress: Sendable, Hashable, Codable, CustomStringConve
         if components.port == (scheme == "https" ? 443 : 80) { components.port = nil }
         guard let url = components.url else { return nil }
         self.url = url
+    }
+
+    /// 同一個位址(scheme、主機、埠)就沿用 `pinned` 的 TLS 指紋;位址不同不帶指紋(指紋只屬於它釘住的那個位址)。
+    public func carryingTLSPin(of pinned: HostServiceAddress?) -> HostServiceAddress {
+        guard let pinned, pinned.url == url else { return self }
+        var result = self
+        result.tlsPin = pinned.tlsPin
+        return result
     }
 
     /// 以主機名稱與 Port 組成(編輯器、同步 wire 共用,#250)。loopback 是本機測試，用 http;其他一律 https。
@@ -138,6 +148,7 @@ public struct HostServiceAddress: Sendable, Hashable, Codable, CustomStringConve
 
 /// 主機配對指令顯示的 QR code 內容:`purrdr://pair?address=<HTTPS 位址>&code=<配對碼>`。
 public struct HostServicePairingLink: Sendable, Equatable {
+    /// 連結帶 `tf`(TLS 指紋)時,指紋已放在 `address.tlsPin`。
     public var address: HostServiceAddress
     public var pairingCode: String
 
@@ -152,7 +163,13 @@ public struct HostServicePairingLink: Sendable, Equatable {
         let code = items.first { $0.name == "code" }?.value?.trimmingCharacters(in: .whitespaces) ?? ""
         guard let address = items.first(where: { $0.name == "address" })?.value.flatMap({ HostServiceAddress($0, policy: policy) }), !code.isEmpty
         else { throw .malformed }
-        self.init(address: address, pairingCode: code)
+        var pinned = address
+        // `tf` 有帶但不合規:整個連結視為格式錯誤,不退回系統 CA(不降級)。
+        if let text = items.first(where: { $0.name == "tf" })?.value {
+            guard let pin = TLSKeyFingerprint(base64URL: text) else { throw .malformed }
+            pinned.tlsPin = pin
+        }
+        self.init(address: pinned, pairingCode: code)
     }
 
     /// 是不是配對連結(不檢查內容)。
@@ -344,6 +361,8 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case hostIdentityChanged(presented: HostKeyFingerprint, pinned: HostKeyFingerprint)
     /// 已記下主機身分,但這次主機沒有出示(purrdr.ios#903)。
     case hostIdentityMissing(pinned: HostKeyFingerprint)
+    /// 主機出示的 TLS 公鑰和配對時釘住的不一樣(purrdr.host ADR-0036):不連線,要重新配對。
+    case tlsKeyChanged
 
     /// 要重新配對才能再連(權杖無效或已撤銷);不自動重連。
     public var requiresPairing: Bool {
