@@ -589,13 +589,13 @@ public final class AddHostGuideModel {
             : "curl -fsSL \(Self.hostServiceReleases)install.sh | sh"
         return [
             AddHostGuideInstruction(
-                text: String(localized: "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo.")),
+                text: String(localized: "This line downloads the host service, makes the purrdr command available in new terminal windows, and turns on automatic updates. It doesn’t need administrator rights or sudo.")),
             AddHostGuideInstruction(text: DeviceKeyOnboarding.pasteLineText(onWindows: isWindows), command: command),
             AddHostGuideInstruction(
-                text: String(localized: "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port.")),
+                text: String(localized: "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue.")),
             AddHostGuideInstruction(text: String(localized: "That host also needs herdr 0.9.5 or later.")),
             AddHostGuideInstruction(
-                text: String(localized: "To use Tailscale, run purrdr tailscale set on that host, then run purrdr pair to scan the QR code or type the address.")),
+                text: String(localized: "To use Tailscale, run purrdr tailscale set on that host. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. Then run purrdr pair to scan the QR code or type the address.")),
             AddHostGuideInstruction(
                 text: String(localized: "Want to change a setting first? Open this section."),
                 details: installAdvancedInstructions(isWindows: isWindows),

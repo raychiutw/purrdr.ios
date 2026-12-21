@@ -1192,13 +1192,13 @@
         }
       }
     },
-    "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port." : {
+    "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "執行後會出現選單：1 用這些設定安裝、2 自訂、3 取消，按 1 繼續。第一次安裝會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。如果 443 埠已被其他 tailscale serve 使用，安裝程式會自動改用其他 HTTPS 埠。"
+            "value" : "執行後會出現選單：1 以這些設定安裝、2 自訂、3 取消。按 1 繼續。"
           }
         }
       }
@@ -20904,13 +20904,13 @@
         }
       }
     },
-    "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
+    "This line downloads the host service, makes the purrdr command available in new terminal windows, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這行指令會下載主機服務、讓新開的終端機視窗可以直接執行 purrdr、經由 Tailscale Serve 開啟 HTTPS，並開啟自動更新。不需要管理員權限或 sudo。"
+            "value" : "這行指令會下載主機服務、讓新開的終端機視窗能用 purrdr 指令，並開啟自動更新。不需要管理員權限或 sudo。"
           }
         }
       }
@@ -21564,13 +21564,13 @@
         }
       }
     },
-    "To use Tailscale, run purrdr tailscale set on that host, then run purrdr pair to scan the QR code or type the address." : {
+    "To use Tailscale, run purrdr tailscale set on that host. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. Then run purrdr pair to scan the QR code or type the address." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要用 Tailscale 時，先在那台主機上執行 purrdr tailscale set，再執行 purrdr pair，掃 QR code 或輸入位址。"
+            "value" : "要用 Tailscale 時，先在那台主機上執行 purrdr tailscale set。第一次會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。接著執行 purrdr pair，掃 QR code 或輸入位址。"
           }
         }
       }
