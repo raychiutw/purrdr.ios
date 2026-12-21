@@ -34,6 +34,11 @@ public protocol StatusBarHosting: AnyObject {
     var statusBar: ReportedStatusBar? { get }
     var isStatusBarExpanded: Bool { get }
     func toggleStatusBar()
+    /// 手機上隱藏 CLI 自己畫的狀態列(#1378):開關、有沒有可隱藏的內容、最底要略過幾列。
+    var hidesCLIStatusBar: Bool { get }
+    var offersHidingCLIStatusBar: Bool { get }
+    var hiddenBottomRows: Int { get }
+    func setHidesCLIStatusBar(_ hides: Bool)
 }
 
 /// 畫面往 model 回報「程式自己處理捲動」(alternate screen)的接口(#922);與 `LatestJumping`(model 給畫面的狀態與動作)方向相反,分開。

@@ -108,3 +108,49 @@ struct TerminalKeyboardViewportTests {
         #expect(TerminalKeyboardViewport.offset(caretBottom: 560, visibleHeight: 600, terminalHeight: 600) == 0)
     }
 }
+
+/// 隱藏 CLI 狀態列時的位置(#1378):最底那幾列移到容器底下裁掉(整個視圖下移),
+/// 輸入框貼在按鍵列上方;游標一定在可見區域內——鍵盤升起、游標以下的空間不夠時,少藏幾列。
+@Suite("隱藏底部列的視圖位置")
+struct TerminalHiddenBottomOffsetTests {
+    struct Row: Sendable, CustomTestStringConvertible {
+        let name: String
+        let caretBottom: Double
+        let visible: Double
+        let terminalHeight: Double
+        var hidden = 0.0
+        var rowHeight: Double?
+        let expected: Double
+        var testDescription: String { name }
+    }
+
+    // 容器 600、按鍵列 50(可見 550)、終端機 600,輸入框游標底在隱藏區之上。
+    static let rows: [Row] = [
+        Row(name: "沒隱藏:與原行為相同(游標在可見內不位移)", caretBottom: 200, visible: 550, terminalHeight: 600, expected: 0),
+        Row(name: "隱藏 176、游標底 424:下移後上移到輸入框貼在按鍵列上方", caretBottom: 424, visible: 550, terminalHeight: 600, hidden: 176, expected: 126),
+        Row(name: "隱藏 176、游標很高(100):不必上移,整個視圖下移 176(guard:needed ≤ 0)", caretBottom: 100, visible: 550, terminalHeight: 600, hidden: 176, expected: 176),
+        Row(name: "沒有被擋住(終端機不高於可見區):只下移隱藏高度(guard:終端機 ≤ 可見)", caretBottom: 400, visible: 600, terminalHeight: 600, hidden: 100, expected: 100),
+        Row(name: "鍵盤升起(可見 250)、游標底 420:上移到游標可見", caretBottom: 420, visible: 250, terminalHeight: 600, hidden: 176, expected: -170),
+        Row(name: "鍵盤升起、游標以下只剩 10:少藏到 10,游標仍在可見區內", caretBottom: 590, visible: 250, terminalHeight: 600, hidden: 176, expected: -340),
+        Row(name: "游標超出終端機底(防禦):不藏,只上移到可移動範圍", caretBottom: 650, visible: 550, terminalHeight: 600, hidden: 176, expected: -50),
+        Row(name: "帶列高:上移量 36 取整到列高倍數 48,仍在可移動範圍內", caretBottom: 410, visible: 550, terminalHeight: 600, hidden: 176, rowHeight: 16, expected: 128),
+    ]
+
+    @Test("位移依隱藏高度、游標與可見區域決定", arguments: rows)
+    func offset(_ row: Row) {
+        #expect(
+            TerminalKeyboardViewport.offset(
+                caretBottom: row.caretBottom, visibleHeight: row.visible, terminalHeight: row.terminalHeight,
+                rowHeight: row.rowHeight, hiddenBottom: row.hidden) == row.expected)
+    }
+
+    @Test("不變式:游標只要放得進可見區域,位移後一定在可見區域內", arguments: rows)
+    func caretStaysVisible(_ row: Row) {
+        // 防禦案例(游標本來就在終端機之外)不在不變式內。
+        guard row.caretBottom <= row.terminalHeight else { return }
+        let y = TerminalKeyboardViewport.offset(
+            caretBottom: row.caretBottom, visibleHeight: row.visible, terminalHeight: row.terminalHeight,
+            rowHeight: row.rowHeight, hiddenBottom: row.hidden)
+        #expect(row.caretBottom + y <= row.visible)
+    }
+}

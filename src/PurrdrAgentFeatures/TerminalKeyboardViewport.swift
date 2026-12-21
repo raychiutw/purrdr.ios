@@ -55,20 +55,27 @@ public struct TerminalKeyboardViewport: Equatable, Sendable {
         max(0, containerHeight - obscuredBottom)
     }
 
-    /// 終端機視圖相對容器上緣的位移(≤ 0):游標底緣被鍵盤擋住時往上移到剛好看到,最多移到終端機底。
+    /// 終端機視圖相對容器上緣的位移:游標底緣被鍵盤擋住時往上移到剛好看到,最多移到終端機底。
     ///
     /// 帶 `rowHeight` 時上移量向上取整到列高的倍數(#471),頂列不會被切半;
     /// 取整只會多移不到一列,游標列仍完整可見,且仍不超過終端機底。
+    ///
+    /// `hiddenBottom`(#1378)是最底要藏起來的高度(隱藏 CLI 狀態列):視圖先整個下移這麼多,
+    /// 讓那幾列落在容器底下被裁掉、輸入框貼在按鍵列上方;游標仍要在可見區域內,上移不超過終端機底(不含藏起來的列)。
+    /// 沒藏(0)時就是原本的位移(≤ 0)。游標以下的空間不夠藏時,少藏(游標底緣 + 隱藏高度 ≤ 終端機高度),游標一定在可見區域內。
     public static func offset(
-        caretBottom: Double, visibleHeight: Double, terminalHeight: Double, rowHeight: Double? = nil
+        caretBottom: Double, visibleHeight: Double, terminalHeight: Double, rowHeight: Double? = nil, hiddenBottom: Double = 0
     ) -> Double {
-        guard terminalHeight > visibleHeight, caretBottom > visibleHeight else { return 0 }
+        // 只能藏游標以下的空間:再多游標就被推出可見區(鍵盤升起時尤其),所以少藏幾列。
+        let hiddenBottom = min(hiddenBottom, max(terminalHeight - caretBottom, 0))
+        let needed = caretBottom + hiddenBottom - visibleHeight
+        guard terminalHeight > visibleHeight, needed > 0 else { return hiddenBottom }
         let limit = terminalHeight - visibleHeight
-        var shift = caretBottom - visibleHeight
+        var shift = needed
         if let rowHeight, rowHeight > 0 {
             // 容許浮點誤差,避免剛好整除時多移一列
             shift = (shift / rowHeight - 1e-9).rounded(.up) * rowHeight
         }
-        return -min(shift, limit)
+        return hiddenBottom - min(shift, limit)
     }
 }
