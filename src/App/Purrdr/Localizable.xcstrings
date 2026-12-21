@@ -1192,13 +1192,13 @@
         }
       }
     },
-    "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port." : {
+    "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "執行後會出現選單：1 用這些設定安裝、2 自訂、3 取消，按 1 繼續。第一次安裝會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。如果 443 埠已被其他 tailscale serve 使用，安裝程式會自動改用其他 HTTPS 埠。"
+            "value" : "執行後會出現選單：1 以這些設定安裝、2 自訂、3 取消。按 1 繼續。"
           }
         }
       }
@@ -1662,17 +1662,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這一行寫評論。"
-          }
-        }
-      }
-    },
-    "Admin Console" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理主控台"
           }
         }
       }
@@ -6822,17 +6811,6 @@
         }
       }
     },
-    "Download Page" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下載頁"
-          }
-        }
-      }
-    },
     "Download and Share" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7636,17 +7614,6 @@
         }
       }
     },
-    "Get Tailscale on both devices" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兩邊都裝好 Tailscale"
-          }
-        }
-      }
-    },
     "Get a notification when a command in a terminal finishes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7841,17 +7808,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HTTPS(主機服務)"
-          }
-        }
-      }
-    },
-    "HTTPS port. Default 443." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTPS 埠，預設 443。"
           }
         }
       }
@@ -8072,17 +8028,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機同步需要 Purrdr Plus。"
-          }
-        }
-      }
-    },
-    "Host address" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機位址"
           }
         }
       }
@@ -8719,17 +8664,6 @@
         }
       }
     },
-    "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Tailscale 管理主控台開啟 DNS 頁，打開 MagicDNS 與 HTTPS Certificates。"
-          }
-        }
-      }
-    },
     "Inserted /%@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8862,6 +8796,17 @@
         }
       }
     },
+    "IP or URL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP 或網址"
+          }
+        }
+      }
+    },
     "It didn’t finish. Tap to see why." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8968,17 +8913,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前在 %@ 名下。轉移後,付款方式與續訂日不變,之後的續訂歸這個會員;原會員會失去 Plus,它的通知與主機同步會停止。"
-          }
-        }
-      }
-    },
-    "I’ve Got Tailscale on Both" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兩邊都裝好了"
           }
         }
       }
@@ -11552,13 +11486,13 @@
         }
       }
     },
-    "On Windows, irm | iex cannot take options. Use this form instead (example: HTTPS port 9443)." : {
+    "On Windows, irm | iex cannot take options. Use this form instead (example: herdr session work)." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Windows 的 irm | iex 不能帶選項，請改用這個寫法（範例：HTTPS 埠 9443）。"
+            "value" : "Windows 的 irm | iex 不能帶選項，請改用這個寫法（範例：herdr session work）。"
           }
         }
       }
@@ -11603,17 +11537,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
-          }
-        }
-      }
-    },
-    "On that host, install Tailscale and sign in with the same account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機裝 Tailscale，用同一個帳號登入。"
           }
         }
       }
@@ -11834,17 +11757,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和那台主機連同一個 Wi-Fi"
-          }
-        }
-      }
-    },
-    "On this iPhone, install Tailscale and sign in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在這支 iPhone 裝 Tailscale 並登入。"
           }
         }
       }
@@ -12619,13 +12531,13 @@
         }
       }
     },
-    "Pass options after sh -s -- (example: HTTPS port 9443)." : {
+    "Pass options after sh -s -- (example: herdr session work)." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選項放在 sh -s -- 後面（範例：HTTPS 埠 9443）。"
+            "value" : "選項放在 sh -s -- 後面（範例：herdr session work）。"
           }
         }
       }
@@ -20981,13 +20893,13 @@
         }
       }
     },
-    "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
+    "This line downloads the host service, makes the purrdr command available in new terminal windows, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這行指令會下載主機服務、讓新開的終端機視窗可以直接執行 purrdr、經由 Tailscale Serve 開啟 HTTPS，並開啟自動更新。不需要管理員權限或 sudo。"
+            "value" : "這行指令會下載主機服務、讓新開的終端機視窗能用 purrdr 指令，並開啟自動更新。不需要管理員權限或 sudo。"
           }
         }
       }
@@ -21637,6 +21549,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為了顯示方案用量，Purrdr 會更改這台主機上的一項 Claude Code 設定(以帳號「%@」)。關閉後會還原。"
+          }
+        }
+      }
+    },
+    "To change the HTTPS port, run this on that host after installing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要改 HTTPS 埠，安裝後在那台主機上執行這行。"
+          }
+        }
+      }
+    },
+    "To use Tailscale, run purrdr tailscale set on that host. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. Then run purrdr pair to scan the QR code or type the address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要用 Tailscale 時，先在那台主機上執行 purrdr tailscale set。第一次會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。接著執行 purrdr pair，掃 QR code 或輸入位址。"
           }
         }
       }

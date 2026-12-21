@@ -133,16 +133,11 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["guide.done"].tapWhenReady()
         }
 
-        // HTTPS:準備 Tailscale、裝主機服務、掃 QR code 配對、測試、存檔。
+        // HTTPS:裝主機服務、掃 QR code 配對、測試、存檔(不再有準備 Tailscale 那一步)。
         step("HTTPS 路徑掃 QR code 存成主機") {
             openGuide(app)
             app.buttons["guide.option.macOS"].tap()
             app.buttons["guide.option.https"].tapWhenReady()
-
-            // 準備 Tailscale:App Store 與下載頁連結都能分享到電腦。
-            XCTAssertTrue(app.descendants(matching: .any)["guide.link"].firstMatch.waitUntilExists(timeout: 5))
-            XCTAssertTrue(app.descendants(matching: .any)["guide.shareLink"].firstMatch.exists)
-            app.buttons["guide.next"].tapWhenReady()
 
             XCTAssertTrue(
                 app.staticTexts["curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"]

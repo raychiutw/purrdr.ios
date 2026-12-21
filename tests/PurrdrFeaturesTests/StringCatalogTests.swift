@@ -318,6 +318,13 @@ struct StringCatalogTests {
         return value >= 0x4E00 && value <= 0x9FFF
     }
 
+    @Test("配對頁的位址欄位稱「IP 或網址」")
+    func pairAddressFieldIsIPOrURL() throws {
+        let entry = try #require(try Self.entries().first { $0.key == "IP or URL" })
+        #expect(entry.shouldTranslate)
+        #expect(entry.chinese == ["IP 或網址"])
+    }
+
     @Test("繁體中文標點用全形:中文字後、或緊接中文字前不用半形 , : ? ! ;(舊字串以允許清單保留,只降不升)")
     func chinesePunctuationIsFullWidth() throws {
         for entry in try Self.entries() where !Self.halfWidthPunctuationLegacyKeys.contains(entry.key) {

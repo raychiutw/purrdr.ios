@@ -31,7 +31,7 @@ struct AddHostGuideInstallHelpTests {
     @Test("安裝頁說明指令做什麼、不需要管理員或 sudo")
     func explainsWhatTheCommandDoes() async throws {
         let text = Self.joined(try await Self.installModel(.macOS).installInstructions)
-        for keyword in ["purrdr command", "Tailscale Serve", "automatic updates", "administrator", "sudo"] {
+        for keyword in ["purrdr command", "automatic updates", "administrator", "sudo"] {
             #expect(text.contains(keyword), "缺少「\(keyword)」")
         }
     }
@@ -46,12 +46,17 @@ struct AddHostGuideInstallHelpTests {
         #expect(windows.contains { $0.text.contains("PowerShell") && $0.command == "irm \(Self.base)install.ps1 | iex" })
     }
 
-    @Test("說明執行後的選單與憑證同意:Tailscale 名稱會寫進公開的 Certificate Transparency 紀錄")
-    func explainsMenuAndCertificateConsent() async throws {
-        let text = Self.joined(try await Self.installModel(.macOS).installInstructions)
-        for keyword in ["Cancel", "Customize", "Certificate Transparency", "studio.tail1234.ts.net", "443"] {
+    @Test("說明執行後的選單;安裝不碰 Tailscale,所以不提 Tailscale Serve,憑證同意只放在 purrdr tailscale set 那一句")
+    func explainsMenuWithoutTailscaleInstall() async throws {
+        let instructions = try await Self.installModel(.macOS).installInstructions
+        let text = Self.joined(instructions)
+        for keyword in ["Cancel", "Customize"] {
             #expect(text.contains(keyword), "缺少「\(keyword)」")
         }
+        #expect(!text.contains("Tailscale Serve"))
+        let outsideTailscaleSet = Self.joined(instructions.filter { !$0.text.contains("purrdr tailscale set") })
+        #expect(!outsideTailscaleSet.contains("Certificate Transparency"))
+        #expect(!outsideTailscaleSet.contains("studio.tail1234.ts.net"))
     }
 
     @Test("進階區是可收合的:有標題,頂層只有它帶子項目,頂層指令仍只有一行安裝指令")
@@ -63,17 +68,21 @@ struct AddHostGuideInstallHelpTests {
         #expect(instructions.compactMap(\.command) == ["curl -fsSL \(Self.base)install.sh | sh"])
     }
 
-    @Test("進階區列出 HTTPS 埠、herdr session、自動更新、PATH 四個選項,不放本機埠、--json、--yes")
-    func advancedListsFourOptions() async throws {
+    @Test("進階區列出 herdr session、自動更新、PATH 選項;安裝不碰 Tailscale,不列 HTTPS 埠與 Tailscale 開關,改指到 purrdr tailscale set")
+    func advancedListsInstallOptionsWithoutTailscale() async throws {
         let advanced = try await Self.installModel(.macOS).installInstructions.flatMap(\.details)
         let commands = advanced.compactMap(\.command)
-        for option in ["--https-port <port>", "--session <name>", "--auto-update", "--no-auto-update", "--path", "--no-path"] {
+        for option in ["--session <name>", "--auto-update", "--no-auto-update", "--path", "--no-path"] {
             #expect(commands.contains(option), "缺少可拷貝的「\(option)」")
         }
+        for removed in ["--https-port <port>", "--tailscale", "--no-tailscale"] {
+            #expect(!commands.contains(removed), "不該再列「\(removed)」")
+        }
         let text = Self.joined(advanced) + commands.joined(separator: "\n")
-        for hidden in ["--json", "--yes", "--port "] {
+        for hidden in ["--json", "--yes", "--port ", "PURRDR_TAILSCALE", "PURRDR_HTTPS_PORT"] {
             #expect(!text.contains(hidden), "不該出現「\(hidden)」")
         }
+        #expect(commands.contains("purrdr tailscale set --https-port <port>"))
     }
 
     @Test("進階選項的說明只講用途,選項寫成獨立可拷貝的指令")
@@ -89,8 +98,8 @@ struct AddHostGuideInstallHelpTests {
     func unixOptionForms() async throws {
         for system in [HostOperatingSystem.macOS, .linux] {
             let commands = Self.allCommands(try await Self.installModel(system).installInstructions)
-            #expect(commands.contains("curl -fsSL \(Self.base)install.sh | sh -s -- --https-port 9443"))
-            #expect(commands.contains("curl -fsSL \(Self.base)install.sh | PURRDR_HTTPS_PORT=9443 sh -s --"))
+            #expect(commands.contains("curl -fsSL \(Self.base)install.sh | sh -s -- --session work"))
+            #expect(commands.contains("curl -fsSL \(Self.base)install.sh | PURRDR_SESSION=work sh -s --"))
         }
     }
 
@@ -98,8 +107,8 @@ struct AddHostGuideInstallHelpTests {
     func windowsOptionForms() async throws {
         let instructions = try await Self.installModel(.windows).installInstructions
         let commands = Self.allCommands(instructions)
-        #expect(commands.contains("& ([scriptblock]::Create((irm \(Self.base)install.ps1))) --https-port 9443"))
-        #expect(commands.contains("$env:PURRDR_HTTPS_PORT=9443; irm \(Self.base)install.ps1 | iex"))
+        #expect(commands.contains("& ([scriptblock]::Create((irm \(Self.base)install.ps1))) --session work"))
+        #expect(commands.contains("$env:PURRDR_SESSION='work'; irm \(Self.base)install.ps1 | iex"))
         #expect(Self.joined(instructions).contains("cannot take options"))
     }
 
