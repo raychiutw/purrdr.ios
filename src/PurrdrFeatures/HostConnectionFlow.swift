@@ -11,6 +11,8 @@ public enum HostConnectionPhase: Equatable {
     case testing
     /// 第一次連到這台主機:請使用者確認主機身分(TOFU)。
     case confirmHostKey(HostKeyFingerprint)
+    /// 手動輸入位址配對,主機出示的 TLS 憑證不被系統信任:請使用者確認它的公鑰指紋(比照 SSH 第一次連線,purrdr.ios#1569)。
+    case confirmTLSFingerprint(TLSKeyFingerprint)
     /// 主機出示的 key 與已存的不同。
     case hostKeyChanged(presented: HostKeyFingerprint, pinned: HostKeyFingerprint)
     /// 主機的 herdr 低於 0.9.5,可在確認後更新。
@@ -142,6 +144,8 @@ package final class HostConnectionFlow {
     @ObservationIgnored package let hostID: UUID
     /// 這次流程中使用者確認過的指紋，以及它屬於哪個端點。
     @ObservationIgnored package var accepted: (fingerprint: HostKeyFingerprint, endpoint: SSHEndpoint)?
+    /// 這次流程中使用者確認過的 TLS 指紋,以及它屬於哪個位址(只對那個位址有效)。
+    @ObservationIgnored private var acceptedTLSPin: (address: HostServiceAddress, pin: TLSKeyFingerprint)?
     @ObservationIgnored private var tested: (draft: HostConnectionDraft, operatingSystem: HostOperatingSystem?)?
     /// 這次流程中配對拿到的權杖(配對碼只能用一次，再測沿用)。
     @ObservationIgnored private var pairing: Pairing?
@@ -279,7 +283,7 @@ package final class HostConnectionFlow {
         switch phase {
         case .needsUpdate: return await updateOutdatedHerdr(draft)
         case .tested, .connected: return .notNeeded
-        case .editing, .testing, .confirmHostKey, .hostKeyChanged, .updating, .restartServerRequired, .awaitingApproval, .failed:
+        case .editing, .testing, .confirmHostKey, .confirmTLSFingerprint, .hostKeyChanged, .updating, .restartServerRequired, .awaitingApproval, .failed:
             return herdrUpdateResult(after: phase)
         }
     }
@@ -300,7 +304,7 @@ package final class HostConnectionFlow {
         case .failed(let error): .failed(error)
         case .needsUpdate:
             .failed(DisplayedError(String(localized: "herdr is still too old. Try again."), category: "HerdrUpdate", code: "stillOutdated"))
-        case .confirmHostKey, .hostKeyChanged:
+        case .confirmHostKey, .confirmTLSFingerprint, .hostKeyChanged:
             .failed(DisplayedError(
                 String(localized: "Purrdr couldn’t confirm this host. Open the connection to check it first."), category: "HerdrUpdate", code: "identity"))
         case .editing, .testing, .updating, .awaitingApproval:
@@ -310,9 +314,19 @@ package final class HostConnectionFlow {
 
     /// HTTPS 主機：有配對碼就先配對換權杖(同一個配對碼只換一次),沒有就用存著的權杖;再連上主機服務讀一次 Agent 列表。
     private func testHostService(_ draft: HostConnectionDraft) async {
-        guard case .https(let address, let pairingCode) = draft.connection else { return }
+        guard case .https(let typedAddress, let pairingCode) = draft.connection else { return }
+        let address = pinningAcceptedTLS(typedAddress)
         let current = beginAttempt()
         phase = .testing
+        // 手動配對(沒有 QR 的指紋)第一次連線:憑證不被系統信任就先問使用者,確認前不送配對碼。
+        if pairingCode != nil, pairing?.address != address {
+            if case .untrusted(let presented) = await hostService.pairing.presentedTLS(of: address) {
+                guard current == attempt else { return }
+                phase = .confirmTLSFingerprint(presented)
+                return
+            }
+            guard current == attempt else { return }
+        }
         let result: Result<HostServiceCheck, any Error>
         var identity: HostKeyFingerprint?
         do {
@@ -362,6 +376,14 @@ package final class HostConnectionFlow {
         case .failure(let error):
             fail(error, connection: .https)
         }
+    }
+
+    /// 位址沒有指紋、而使用者在這次流程中確認過同一個位址的指紋時,帶上那把指紋。
+    private func pinningAcceptedTLS(_ address: HostServiceAddress) -> HostServiceAddress {
+        guard address.tlsPin == nil, let acceptedTLSPin, acceptedTLSPin.address.url == address.url else { return address }
+        var pinned = address
+        pinned.tlsPin = acceptedTLSPin.pin
+        return pinned
     }
 
     /// 這個位址要比對的已記下身分:只看正在編輯的這一組自己記下的(#1379、J1);新增一組、換了位址、要重新確認的是第一次配對,不比對。
@@ -491,6 +513,26 @@ package final class HostConnectionFlow {
         }
     }
 
+    /// 目前停在 TLS 指紋確認時,主機出示的那把指紋。
+    package var presentedTLSFingerprint: TLSKeyFingerprint? {
+        if case .confirmTLSFingerprint(let fingerprint) = phase { fingerprint } else { nil }
+    }
+
+    /// 確認主機剛剛出示的 TLS 指紋,記在這次流程裡(呼叫端接著重新測試,之後配對與連線都釘它)。沒有待確認的指紋或不是 HTTPS 時回 `false`。
+    @discardableResult
+    package func trustPresentedTLSFingerprint(for draft: HostConnectionDraft) -> Bool {
+        guard case .https(let address, _) = draft.connection, case .confirmTLSFingerprint(let presented) = phase else { return false }
+        acceptedTLSPin = (address, presented)
+        return true
+    }
+
+    /// 不信任主機出示的 TLS 指紋:回到編輯,不配對、不儲存。
+    package func declinePresentedTLSFingerprint() {
+        guard case .confirmTLSFingerprint = phase else { return }
+        acceptedTLSPin = nil
+        cancelTest()
+    }
+
     /// 信任主機剛剛出示的那一把 key,記在這次流程裡(呼叫端接著重新測試)。
     /// 只有第一次連線(`confirmHostKey`)能信任;指紋變了(`hostKeyChanged`)一律不行、不能一鍵略過。
     /// 永遠不清空 pin 然後信任下一個回應者(行為規格 §8.2)。沒有待確認的 key 或不是 SSH 時回 `false`。
@@ -556,7 +598,8 @@ package final class HostConnectionFlow {
         guard canSave(draft), let tested else { return nil }
         // 替換連線方式時舊組要用的祕密:先讀出來,後面可能刪掉共用的祕密。
         let oldSecret = isAdding ? nil : ((try? credentials.secrets.secret(for: hostID)) ?? nil)
-        if case .https(let address, let pairingCode) = tested.draft.connection {
+        if case .https(let typedAddress, let pairingCode) = tested.draft.connection {
+            let address = pinningAcceptedTLS(typedAddress)
             // 新增一組:位址跟這台主機現有的 HTTPS 連線重複就擋下(兩組一樣的連線沒有意義)。
             if isAdding, existing?.connections.contains(where: { $0.connection.hostService == address }) == true {
                 fail(String(localized: "This host already has a connection method with this address."), error: DuplicateConnectionAddress())

@@ -272,7 +272,7 @@ extension HostServiceAccess {
         deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil, relay: RelayRuntime? = nil
     ) -> HostServiceAccess {
         // 有 TLS 指紋的位址(主機服務自己的 TLS 監聽,ADR-0036)以 SecTrust 比對指紋;沒有指紋照舊系統 CA。
-        let transport = URLSessionHostServiceTransport(pinnedSessions: SystemTLSPinnedSessions.shared)
+        let transport = URLSessionHostServiceTransport(pinnedSessions: SystemTLSPinnedSessions.shared, presentationProbe: SystemTLSPresentationProbe())
         return HostServiceAccess(tokens: KeychainDeviceTokenStore(), pairing: HostServicePairing(http: transport), deviceName: deviceName, makeConnection: { address, source in
             HTTPSHostConnection(
                 address: address, deviceToken: { try await source.token() }, transport: transport, appVersion: appVersion,

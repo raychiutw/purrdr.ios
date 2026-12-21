@@ -13,11 +13,17 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
     private let session: URLSession
     /// 釘選用的 session(由 app 層提供,可攜核心不碰 Security);沒有時不能連有指紋的位址。
     private let pinnedSessions: (any TLSPinnedSessionProviding)?
+    /// 手動配對的憑證探測(由 app 層提供,可攜核心不碰 Security);沒有時一律視為可信。
+    private let presentationProbe: (any TLSPresentationProbing)?
     /// 握手與一般 HTTPS 請求的逾時。
     private let timeout: TimeInterval
 
-    public init(timeout: TimeInterval = 15, pinnedSessions: (any TLSPinnedSessionProviding)? = nil) {
+    public init(
+        timeout: TimeInterval = 15, pinnedSessions: (any TLSPinnedSessionProviding)? = nil,
+        presentationProbe: (any TLSPresentationProbing)? = nil
+    ) {
         self.pinnedSessions = pinnedSessions
+        self.presentationProbe = presentationProbe
         session = URLSession(configuration: .ephemeral, delegate: RedirectRefusingDelegate(), delegateQueue: nil)
         self.timeout = timeout
     }
@@ -51,6 +57,10 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
 
     public func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
         try await send(method: "POST", url, bearerToken: bearerToken, body: body, tlsPin: tlsPin)
+    }
+
+    public func presentedTLS(of url: URL) async -> TLSPresentation {
+        await presentationProbe?.presentedTLS(of: url) ?? .trusted
     }
 
     /// 沒有指紋用系統信任的共用 session;有指紋用那個指紋專屬的 session(不能釘選的平台不連,不降級)。
@@ -111,6 +121,11 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
 public protocol TLSPinnedSessionProviding: Sendable {
     /// 這個指紋專屬的 session(它的 delegate 以指紋取代系統信任評估);這個平台做不到時回 `nil`,呼叫端不連線。
     func session(for pin: TLSKeyFingerprint) -> (URLSession, any TLSPinRejectionReporting)?
+}
+
+/// 探測主機出示的 TLS 憑證(purrdr.host ADR-0036):app 層以 `SecTrust` 實作,只握手、不送請求。
+public protocol TLSPresentationProbing: Sendable {
+    func presentedTLS(of url: URL) async -> TLSPresentation
 }
 
 /// 釘選 delegate 回報:最近一次握手是不是因為指紋不符被擋下(取消握手的錯誤本身看不出原因)。

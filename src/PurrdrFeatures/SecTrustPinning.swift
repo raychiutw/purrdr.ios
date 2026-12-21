@@ -85,3 +85,60 @@ public final class SystemTLSPinnedSessions: TLSPinnedSessionProviding {
         }
     }
 }
+
+/// 手動配對前探測主機出示的憑證(purrdr.ios#1569):只握手,系統信任就回 `trusted`,不信任就回它出示的公鑰指紋;不送任何請求。
+public struct SystemTLSPresentationProbe: TLSPresentationProbing {
+    public init() {}
+
+    public func presentedTLS(of url: URL) async -> TLSPresentation {
+        let delegate = TLSPresentationProbeDelegate()
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.httpMethod = "HEAD"
+        _ = try? await session.data(for: request)
+        return delegate.outcome ?? .unreachable
+    }
+}
+
+/// 握手中先看系統信不信任這張憑證,記下結果後一律取消(不讓請求送出去)。
+private final class TLSPresentationProbeDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private let recorded = Mutex<TLSPresentation?>(nil)
+
+    var outcome: TLSPresentation? { recorded.withLock { $0 } }
+
+    func urlSession(
+        _ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        evaluate(challenge, completionHandler)
+    }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        evaluate(challenge, completionHandler)
+    }
+
+    private func evaluate(
+        _ challenge: URLAuthenticationChallenge,
+        _ completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              let trust = challenge.protectionSpace.serverTrust
+        else {
+            completionHandler(.performDefaultHandling, nil)
+            return
+        }
+        // 主機名稱也要對得上才算系統信任:SecTrust 預設就帶 SSL 政策與連線的主機名稱。
+        if SecTrustEvaluateWithError(trust, nil) {
+            recorded.withLock { $0 = .trusted }
+        } else {
+            let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first
+            let fingerprint = leaf.flatMap { TLSPinPolicy.fingerprint(ofCertificate: SecCertificateCopyData($0) as Data) }
+            recorded.withLock { $0 = fingerprint.map(TLSPresentation.untrusted) ?? .unreachable }
+        }
+        completionHandler(.cancelAuthenticationChallenge, nil)
+    }
+}

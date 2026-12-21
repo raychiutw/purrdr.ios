@@ -759,6 +759,15 @@ public final class AddHostGuideModel {
         await flow.test(trusted)
     }
 
+    /// 確認主機出示的 TLS 指紋(手動配對,purrdr.ios#1569),接著重新測試;之後配對與連線都釘那把指紋。
+    public func trustTLSFingerprint() async {
+        guard let draft, flow.trustPresentedTLSFingerprint(for: draft) else { return }
+        await flow.test(draft)
+    }
+
+    /// 不信任主機出示的 TLS 指紋:不配對、不儲存。
+    public func declineTLSFingerprint() { flow.declinePresentedTLSFingerprint() }
+
     /// 儲存。測試沒通過或之後改過欄位就不存。
     @discardableResult
     public func save() -> HostConfiguration? {
