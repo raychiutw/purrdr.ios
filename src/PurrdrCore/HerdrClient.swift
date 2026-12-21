@@ -161,11 +161,11 @@ public struct HerdrClient: Sendable {
     @discardableResult
     public func startAgent(
         name: String, kind: String, paneID: String, arguments: [String], resumeSession: String? = nil, timeout: Duration,
-        idempotencyKey: String? = nil
+        idempotencyKey: String? = nil, model: String? = nil, effort: String? = nil
     ) async throws -> Bool {
         try await connection.startAgent(AgentStartRequest(
             name: name, kind: kind, paneID: paneID, arguments: arguments, resumeSession: resumeSession, timeout: timeout,
-            idempotencyKey: idempotencyKey))
+            idempotencyKey: idempotencyKey, model: model, effort: effort))
     }
 
     /// 我方期限 = herdr 的等待 + 60 秒。
@@ -181,6 +181,16 @@ public struct HerdrClient: Sendable {
     /// SSH 由連線層以腳本列出(#535);版本太舊的主機服務丟未知 method 錯誤，呼叫端先以主機服務版本判斷。
     public func listSessions(cwd: String, agent: String) async throws -> [ResumableSession] {
         try await connection.listSessions(cwd: cwd, agent: agent)
+    }
+
+    /// 整台主機最近、沒開著的 session(purrdr.host#412)。
+    public func listAllSessions() async throws -> HostSessionListing {
+        try await connection.listAllSessions()
+    }
+
+    /// 新增聊天可選的模型與推理強度(purrdr.host#413)。
+    public func launchOptions(kind: String) async throws -> AgentLaunchOptions {
+        try await connection.launchOptions(kind: kind)
     }
 
     // MARK: - 送出 prompt 與按鍵(行為規格 F6.5、§3.6)

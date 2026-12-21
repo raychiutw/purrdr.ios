@@ -24,28 +24,6 @@ struct HTTPSAgentStartArgumentsTests {
             resumeSession: nil, timeout: .seconds(60))
     }
 
-    @Test("Antigravity 恢復對話:--conversation 與對話識別碼各占一個 args 元素")
-    func resumesAntigravityConversation() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0"))
-        defer { Task { await service.stop() } }
-
-        try await Self.start(NewChatRequest(folder: "/x", agent: .agy, resumeSession: Self.conversationID), on: service)
-
-        let message = try Self.sent(service)
-        #expect(message["args"] as? [String] == ["--conversation", Self.conversationID])
-        #expect(message["resume_session"] == nil)
-    }
-
-    @Test("Antigravity 接續最近一次:args 是 -c")
-    func continuesLastAntigravityConversation() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0"))
-        defer { Task { await service.stop() } }
-
-        try await Self.start(NewChatRequest(folder: "/x", agent: .agy, continuesLastSession: true), on: service)
-
-        #expect(try Self.sent(service)["args"] as? [String] == ["-c"])
-    }
-
     @Test("Claude:權限模式仍走 permission_mode,其餘參數放 args")
     func claudeKeepsPermissionModeField() async throws {
         let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0"))
@@ -75,7 +53,8 @@ struct HTTPSAgentStartArgumentsTests {
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStartArguments, installedVersion: "0.18.2")) {
-            try await Self.start(NewChatRequest(folder: "/x", agent: .agy, continuesLastSession: true), on: service)
+            try await Self.client(to: service).startAgent(
+                name: "ledger", kind: "agy", paneID: "w1:p1", arguments: ["--model", "x"], timeout: .seconds(60))
         }
         #expect(!service.log.messages.contains { $0.contains("agent.start") })
     }
@@ -95,7 +74,8 @@ struct HTTPSAgentStartArgumentsTests {
         let refused = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "agent_argument_not_allowed"))
         defer { Task { await refused.stop() } }
         await #expect(throws: HostServiceError.agentArgumentNotAllowed) {
-            try await Self.start(NewChatRequest(folder: "/x", agent: .agy, continuesLastSession: true), on: refused)
+            try await Self.client(to: refused).startAgent(
+                name: "ledger", kind: "agy", paneID: "w1:p1", arguments: ["--model", "x"], timeout: .seconds(60))
         }
 
         let disabled = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "bypass_permissions_disabled"))

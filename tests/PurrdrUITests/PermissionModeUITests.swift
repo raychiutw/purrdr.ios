@@ -22,7 +22,7 @@ final class PermissionModeUITests: XCTestCase {
         let modelItem = app.conversationMoreItem("menu.model")
         let modeItem = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Permission Mode,")).firstMatch
         XCTAssertTrue(modeItem.exists && modeItem.label.contains("Accept Edits"), "「⋯」沒有顯示畫面狀態列的 Accept Edits:\(modeItem.label)")
-        XCTAssertTrue(modelItem.label.contains("Gemini 4 Neon"), "「⋯」的模型與思考深度項目沒有顯示目前模型")
+        XCTAssertTrue(modelItem.label.contains("Gemini 4 Neon"), "「⋯」的模型與推理強度項目沒有顯示目前模型")
         modelItem.tap()
         XCTAssertTrue(app.element("model.current").waitUntilExists(timeout: 15), "Antigravity 的模型 sheet 應只顯示目前模型")
         app.element("model.close").tap()

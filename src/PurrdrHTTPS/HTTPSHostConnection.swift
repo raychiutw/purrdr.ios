@@ -614,6 +614,8 @@ public actor HTTPSHostConnection: HostConnection {
         case .codexLauncherExists, .codexLauncherUnsupported: HostServiceError.unexpectedResponse
         // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
         case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
+        case .valueNotOffered: HostServiceError.launchValueNotOffered
+        case .launchOptionsUnsupported: HostServiceError.launchOptionsUnsupported
         case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled
         // You Should Know(#783):`HostServiceYouShouldKnow` 直接用;其他操作收到就是看不懂。
         case .youShouldKnowInvalidStore: YouShouldKnowError.invalidStore

@@ -2286,7 +2286,7 @@ public final class ConversationModel {
         }
     }
 
-    /// 目前模型在目錄裡的項目(依對話紀錄的模型 id);投入程度子頁的徽章取自它。
+    /// 目前模型在目錄裡的項目(依對話紀錄的模型 id);推理強度子頁的徽章取自它。
     public var currentModelEntry: ModelCatalogEntry? {
         controls.modelID.flatMap { modelCatalog.catalog.entry(id: $0) }
     }

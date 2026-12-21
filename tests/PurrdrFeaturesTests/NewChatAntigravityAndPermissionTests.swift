@@ -6,59 +6,31 @@ import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
-/// 新聊天:恢復 Antigravity 的對話(任何連線方式)與略過權限的確認(#795)。
+/// 新聊天的權限模式與略過權限的確認(#795)。
 @MainActor
-@Suite("新增聊天:Antigravity 與權限確認")
+@Suite("新增聊天:權限確認")
 struct NewChatAntigravityAndPermissionTests {
+    static func hostService(hostServiceVersion: String = "0.19.0") -> InMemoryHostService {
+        InMemoryHostService(hostServiceVersion: hostServiceVersion) { message in
+            switch message {
+            case .workspaceCreate(let request): [.workspaceCreateResult(.init(requestId: request.requestId, workspaceId: "w4", rootPaneId: "w4:p1"))]
+            case .agentStart(let request): [.agentStartResult(.init(requestId: request.requestId, launchPending: false))]
+            case .agentPrompt(let request): [.agentPromptResult(.init(requestId: request.requestId, delivery: "submitted"))]
+            default: InMemoryHostService.rejectsUnhandled(message)
+            }
+        }
+    }
+
     static func model(_ service: InMemoryHostService) -> NewChatModel {
-        NewChatResumeTests.model(service)
+        let folders = AbsolutePathNewChatFolders()
+        return NewChatModel(launcher: NewChatLauncher(client: HerdrClient(connection: service.connection()), folders: folders), folders: folders)
     }
 
-    @Test("Antigravity 列不出過去的對話:退回「接續最近一次」,不送 sessions.list")
-    func antigravityFallsBackToContinueLatest() async {
-        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.19.0")
-        let model = Self.model(service)
-        model.agent = .agy
+    @Test("只有 Claude 有權限模式")
+    func onlyClaudeHasPermissionMode() async {
+        let model = Self.model(Self.hostService(hostServiceVersion: "0.19.0"))
         model.folder = "/Users/demo/ledger"
 
-        await model.refreshSessions()
-
-        #expect(model.canContinueLast)
-        #expect(model.sessions == .loaded([]))
-        #expect(service.requests.isEmpty)
-    }
-
-    @Test("Antigravity 在不收啟動參數的主機服務(0.18.2):附更新指令,不提供接續")
-    func antigravityNeedsNewerHostService() async {
-        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.18.2")
-        let model = Self.model(service)
-        model.agent = .agy
-        model.folder = "/Users/demo/ledger"
-
-        await model.refreshSessions()
-
-        #expect(!model.canContinueLast)
-        guard case .updateRequired = model.sessions else { Issue.record("sessions: \(model.sessions)"); return }
-    }
-
-    @Test("沒有主機服務最貼近的是版本太舊(舊的 SSH 路徑):不退回舊路,同樣附更新指令")
-    func antigravityWithoutHostServiceShowsUpdate() async {
-        let model = Self.model(NewChatResumeTests.hostService(hostServiceVersion: InMemoryHostService.outdatedHostServiceVersion))
-        model.agent = .agy
-        model.folder = "/Users/demo/ledger"
-
-        await model.refreshSessions()
-
-        #expect(!model.canContinueLast)
-        guard case .updateRequired = model.sessions else { Issue.record("sessions: \(model.sessions)"); return }
-    }
-
-    @Test("Claude 沒有「接續最近一次」:清單照舊")
-    func claudeHasNoContinueLatest() async {
-        let model = Self.model(NewChatResumeTests.hostService(hostServiceVersion: "0.19.0"))
-        model.folder = "/Users/demo/ledger"
-
-        #expect(!model.canContinueLast)
         #expect(model.supportsPermissionMode)
         model.agent = .agy
         #expect(!model.supportsPermissionMode)
@@ -66,7 +38,7 @@ struct NewChatAntigravityAndPermissionTests {
 
     @Test("略過權限與自動模式:沒確認就不開始;確認文字分開;換 Agent 回到預設")
     func permissionNeedsConfirmation() async {
-        let model = Self.model(NewChatResumeTests.hostService())
+        let model = Self.model(Self.hostService())
         model.folder = "/Users/demo/ledger"
         model.message = "hello"
 
@@ -94,7 +66,7 @@ struct NewChatAntigravityAndPermissionTests {
 
     @Test("確認過略過權限才開始:agent.start 帶 bypassPermissions;沒確認什麼都不送")
     func confirmedBypassStartsWithMode() async {
-        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.19.0")
+        let service = Self.hostService(hostServiceVersion: "0.19.0")
         let model = Self.model(service)
         model.folder = "/Users/demo/ledger"
         model.message = "hello"
@@ -107,20 +79,5 @@ struct NewChatAntigravityAndPermissionTests {
         #expect(workspace != nil)
         guard case .agentStart(let start)? = service.requests(of: "agent.start").first else { Issue.record("沒有送出 agent.start"); return }
         #expect(start.permissionMode == .bypassPermissions)
-    }
-
-    @Test("Antigravity 選「接續最近一次」:訊息可留空,agent.start 的 args 帶 -c")
-    func continueLatestStartsWithFlag() async {
-        let service = NewChatResumeTests.hostService(hostServiceVersion: "0.19.0")
-        let model = Self.model(service)
-        model.agent = .agy
-        model.folder = "/Users/demo/ledger"
-        model.choice = .continueLast
-
-        let workspace = await model.start()
-
-        #expect(workspace != nil)
-        guard case .agentStart(let start)? = service.requests(of: "agent.start").first else { Issue.record("沒有送出 agent.start"); return }
-        #expect(start.args == ["-c"])
     }
 }

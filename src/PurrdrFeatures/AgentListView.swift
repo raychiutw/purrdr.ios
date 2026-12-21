@@ -431,7 +431,7 @@ struct ConversationScreen: View {
     @State private var usageSection: UsageSectionModel?
     @State private var showsUsage = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與思考深度另用 `isChoosingModel`(畫面自己的 sheet 旗標,同輸入框的模型膠囊)。
+    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與推理強度另用 `isChoosingModel`(畫面自己的 sheet 旗標,同輸入框的模型膠囊)。
     @State private var menuSheet: ConversationMenuSheetKind?
     @State private var isChoosingModel = false
 

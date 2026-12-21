@@ -8,22 +8,8 @@ import Testing
 /// `agent.start` 的欄位對應與錯誤碼對應(#795):不經網路的純邏輯。
 @Suite("agent.start 欄位與錯誤對應")
 struct AgentStartFieldsTests {
-    private static let conversationID = "00000000-0000-4000-8000-000000000000"
-
     private static func fields(_ request: NewChatRequest) throws -> (mode: HostServiceProtocol.ClaudePermissionMode?, args: [String]) {
         try HerdrMethod.startFields(kind: request.agent.canonicalName, arguments: request.agentArguments, method: "agent.start")
-    }
-
-    @Test("Antigravity 恢復:--conversation 與識別碼各占一個 args 元素,不帶 permission_mode")
-    func antigravityResume() throws {
-        let fields = try Self.fields(NewChatRequest(folder: "/x", agent: .agy, resumeSession: Self.conversationID))
-        #expect(fields.args == ["--conversation", Self.conversationID])
-        #expect(fields.mode == nil)
-    }
-
-    @Test("Antigravity 接續最近一次:-c")
-    func antigravityContinue() throws {
-        #expect(try Self.fields(NewChatRequest(folder: "/x", agent: .agy, continuesLastSession: true)).args == ["-c"])
     }
 
     @Test("Claude:權限模式走 permission_mode,其餘放 args")

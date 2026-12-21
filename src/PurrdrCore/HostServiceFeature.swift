@@ -122,6 +122,10 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentQuestions
     /// `permission.answer` 的 `message` 當拒絕理由(raychiutw/purrdr.host#199;`welcome.features` 的 `deny_reason`)。
     case denyReason
+    /// `sessions.list` 不帶 cwd:列整台主機最近、沒開著的 session(raychiutw/purrdr.host#412;`welcome.features` 的 `sessions_list_all`)。
+    case sessionsListAll
+    /// 新增聊天可選的模型與推理強度 `agent.launch_options`,以及 `agent.start` 的 `model`／`effort`(raychiutw/purrdr.host#413;`welcome.features` 的 `agent_launch_options`)。
+    case agentLaunchOptions
     /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
     case agentActivation
 
@@ -157,6 +161,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentQuestions: "agent_questions"
         case .denyReason: "deny_reason"
         case .agentActivation: "agent_activation"
+        case .sessionsListAll: "sessions_list_all"
+        case .agentLaunchOptions: "agent_launch_options"
         case .slashListContext: "slash_list_context"
         case .slashListAgents: "slash_list_agents"
         case .deviceApproval: DeviceApprovalFeature.name

@@ -248,6 +248,10 @@ package enum HostErrorText {
             String(localized: "That message already left the queue. Refreshing the list.")
         case .agentArgumentNotAllowed:
             String(localized: "The host doesn’t allow that start option, so nothing was started. Start the chat without it.")
+        case .launchValueNotOffered:
+            String(localized: "The host no longer offers that model or reasoning effort, so nothing was started. Choose again.")
+        case .launchOptionsUnsupported:
+            String(localized: "The host can’t start this with that model or reasoning effort. Start it without choosing one.")
         case .bypassPermissionsDisabled:
             String(localized: "This host turned off skipping permission checks, so nothing was started. Pick another permission mode. Only someone at the host can turn it back on.")
         case .hostIdentityInvalid:

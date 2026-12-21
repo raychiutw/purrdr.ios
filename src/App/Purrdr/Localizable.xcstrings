@@ -3635,6 +3635,17 @@
         }
       }
     },
+    "Choose Another Folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇其他資料夾…"
+          }
+        }
+      }
+    },
     "Choose Another Relay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3653,17 +3664,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇資料夾"
-          }
-        }
-      }
-    },
-    "Choose Folder on Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在主機上選擇資料夾"
           }
         }
       }
@@ -4632,17 +4632,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "繼續刪除會員"
-          }
-        }
-      }
-    },
-    "Continue Latest Chat" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接續最近一次對話"
           }
         }
       }
@@ -6107,6 +6096,17 @@
         }
       }
     },
+    "Default (%@)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設(%@)"
+          }
+        }
+      }
+    },
     "Default Size" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6982,7 +6982,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "投入程度"
+            "value" : "推理強度"
           }
         }
       }
@@ -7950,7 +7950,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "投入程度越高，回答越完整，但會花比較久，也會比較快用掉方案用量。只會改這個聊天。"
+            "value" : "推理強度越高，回答越完整，但會花比較久，也會比較快用掉方案用量。只會改這個聊天。"
           }
         }
       }
@@ -10073,7 +10073,18 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "模型與思考深度"
+            "value" : "模型與推理強度"
+          }
+        }
+      }
+    },
+    "Model and Reasoning Effort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型與推理強度"
           }
         }
       }
@@ -10426,17 +10437,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新視窗"
-          }
-        }
-      }
-    },
-    "New Workspace" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新的 Workspace"
           }
         }
       }
@@ -10811,6 +10811,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止追蹤 · 重新載入以再次檢查"
+          }
+        }
+      }
+    },
+    "No old sessions on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上沒有舊的 session。"
           }
         }
       }
@@ -11504,6 +11515,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "離線中，顯示上次載入的對話。"
+          }
+        }
+      }
+    },
+    "Old Session" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舊的 session"
+          }
+        }
+      }
+    },
+    "Old Sessions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舊的 session"
           }
         }
       }
@@ -14114,6 +14147,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "唯讀裝置無法更改"
+          }
+        }
+      }
+    },
+    "Reasoning Effort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推理強度"
           }
         }
       }
@@ -18385,7 +18429,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前的模型沒有那個投入程度，所以沒有做任何更動。"
+            "value" : "目前的模型沒有那個推理強度，所以沒有做任何更動。"
           }
         }
       }
@@ -18485,6 +18529,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機現在無法配對"
+          }
+        }
+      }
+    },
+    "The host can’t start this with that model or reasoning effort. Start it without choosing one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機無法用這個模型或推理強度開啟。請改成不選，直接開始。"
           }
         }
       }
@@ -18704,7 +18759,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機沒有回報這個模型可選的投入程度。"
+            "value" : "主機沒有回報這個模型可選的推理強度。"
           }
         }
       }
@@ -18837,6 +18892,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機需要有 curl 才能傳送測試通知。"
+          }
+        }
+      }
+    },
+    "The host no longer offers that model or reasoning effort, so nothing was started. Choose again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機已經沒有這個模型或推理強度，所以沒有開啟。請重新選擇。"
           }
         }
       }
@@ -19551,7 +19617,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個 Agent 不能從 Purrdr 改投入程度。請到它的終端機更改。"
+            "value" : "這個 Agent 不能從 Purrdr 改推理強度。請到它的終端機更改。"
           }
         }
       }
@@ -21049,6 +21115,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這份清單可能不完整：主機列出所有指令花了太久。"
+          }
+        }
+      }
+    },
+    "This list may include sessions that are still open on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這份清單可能包含主機上還開著的 session。"
           }
         }
       }
@@ -24085,6 +24162,17 @@
         }
       },
       "comment" : "「主機已恢復」推播內文(後台 APNs payload 的 loc-key)"
+    },
+    "Your host may override the reasoning effort." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的主機可能會改用它自己設定的推理強度。"
+          }
+        }
+      }
     },
     "Your host shows a QR code. Scan it next." : {
       "extractionState" : "manual",

@@ -326,6 +326,10 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case connectionLost
     /// 主機服務的回應讀不懂。
     case unexpectedResponse
+    /// 啟動時選的模型或推理強度不在主機自己的清單裡(`value_not_offered`),沒有啟動。
+    case launchValueNotOffered
+    /// 這個 Agent 取不到啟動選項,或續接時帶的欄位不生效(`launch_options_unsupported`),沒有啟動。
+    case launchOptionsUnsupported
     /// 連得到這個位址，但對方不是 Purrdr 主機服務(例如別的網頁:回 404、HTML、不是協定的內容)。
     case notHostService
     /// 送出前比對(`expected_session`)不符：對象的對話已變更，什麼都沒送出(#304)。
