@@ -120,6 +120,12 @@ public protocol HostConnection: Sendable {
     /// 資料夾過去的 agent session,新到舊(HTTPS 要主機服務 0.9.0 起的 `sessionResume`)。
     func listSessions(cwd: String, agent: String) async throws -> [ResumableSession]
 
+    /// 整台主機最近、沒開著的 session(`sessions.list` 不帶 cwd;要主機宣告 `sessions_list_all`,否則丟 `hostServiceUpdateRequired`)。
+    func listAllSessions() async throws -> HostSessionListing
+
+    /// 新增聊天可選的模型與推理強度(`agent.launch_options`;要主機宣告 `agent_launch_options`,否則丟 `hostServiceUpdateRequired`)。
+    func launchOptions(kind: String) async throws -> AgentLaunchOptions
+
     /// 送出 prompt(`agent.prompt`)。`wait` 有值時等 agent 進入 working 或 blocked。
     /// 錯誤與期限同 `HerdrClient.prompt`:除了 herdr 的錯誤 envelope,其他失敗都代表不知道有沒有送到,絕不可重送。
     func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply
@@ -258,6 +264,8 @@ extension ForwardingHostConnection {
     public func startAgent(_ request: AgentStartRequest) async throws -> Bool { try await base.startAgent(request) }
     public func agentLaunchState(target: String) async throws -> AgentLaunchState { try await base.agentLaunchState(target: target) }
     public func listSessions(cwd: String, agent: String) async throws -> [ResumableSession] { try await base.listSessions(cwd: cwd, agent: agent) }
+    public func listAllSessions() async throws -> HostSessionListing { try await base.listAllSessions() }
+    public func launchOptions(kind: String) async throws -> AgentLaunchOptions { try await base.launchOptions(kind: kind) }
     public func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply {
         try await base.sendPrompt(target: target, text: text, wait: wait, expecting: expecting)
     }
@@ -307,11 +315,16 @@ public struct AgentStartRequest: Sendable, Equatable {
     public var timeout: Duration
     /// 送出識別碼(#892):重送同一次啟動時沿用,主機服務不會再啟動一次。
     public var idempotencyKey: String?
+    /// 啟動時指定的模型與推理強度(purrdr.host#413);`nil` = 沿用 Agent 自己的預設,不送欄位。
+    public var model: String?
+    public var effort: String?
 
     public init(
         name: String, kind: String, paneID: String, arguments: [String], resumeSession: String? = nil, timeout: Duration,
-        idempotencyKey: String? = nil
+        idempotencyKey: String? = nil, model: String? = nil, effort: String? = nil
     ) {
+        self.model = model
+        self.effort = effort
         self.name = name
         self.kind = kind
         self.paneID = paneID

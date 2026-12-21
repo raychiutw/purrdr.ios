@@ -45,6 +45,8 @@ public struct FailingHostConnection: HostConnection {
     public func startAgent(_ request: AgentStartRequest) async throws -> Bool { throw error }
     public func agentLaunchState(target: String) async throws -> AgentLaunchState { throw error }
     public func listSessions(cwd: String, agent: String) async throws -> [ResumableSession] { throw error }
+    public func listAllSessions() async throws -> HostSessionListing { throw error }
+    public func launchOptions(kind: String) async throws -> AgentLaunchOptions { throw error }
     public func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply { throw error }
     public func waitForAgent(target: String, until: [AgentStatus], timeout: Duration) async throws -> Bool { throw error }
     public func subscribeToEvents(_ subscriptions: [EventSubscription]) async throws -> AsyncThrowingStream<HerdrEvent, any Error> { throw error }

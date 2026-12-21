@@ -119,6 +119,8 @@ public actor FakeHostConnection: HostConnection {
         case agentStart = "agent.start"
         case agentLaunchState = "agent.get"
         case sessionsList = "sessions.list"
+        case sessionsListAll = "sessions.list.all"
+        case launchOptions = "agent.launch_options"
         case agentPrompt = "agent.prompt"
         case agentWait = "agent.wait"
         case transcriptLocate = "transcript.locate"
@@ -396,6 +398,8 @@ public actor FakeHostConnection: HostConnection {
     private func agentStartParams(_ request: AgentStartRequest) -> [String: Any] {
         var params: [String: Any] = ["name": request.name, "kind": request.kind, "pane_id": request.paneID, "args": request.arguments]
         if let resume = request.resumeSession { params["resume_session"] = resume }
+        if let model = request.model { params["model"] = model }
+        if let effort = request.effort { params["effort"] = effort }
         return params
     }
 
@@ -409,6 +413,20 @@ public actor FakeHostConnection: HostConnection {
     public func listSessions(cwd: String, agent: String) async throws -> [ResumableSession] {
         let call = "listSessions \(cwd) \(agent)"
         if let list = try await takeStub(.sessionsList, as: [ResumableSession].self, call: call, params: ["cwd": cwd, "agent_kind": agent]) { return list }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
+
+    public func listAllSessions() async throws -> HostSessionListing {
+        let call = "listAllSessions"
+        if let listing = try await takeStub(.sessionsListAll, as: HostSessionListing.self, call: call, params: [:]) { return listing }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
+
+    public func launchOptions(kind: String) async throws -> AgentLaunchOptions {
+        let call = "launchOptions \(kind)"
+        if let options = try await takeStub(.launchOptions, as: AgentLaunchOptions.self, call: call, params: ["kind": kind]) { return options }
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)
     }

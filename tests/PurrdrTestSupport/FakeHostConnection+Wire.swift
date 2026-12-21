@@ -49,6 +49,8 @@ extension FakeHostConnection {
                 preconditionFailure("agent.controls 不是 herdr 的方法,stub 直接給 ReportedAgentControls")
             case .paneScreenState:
                 preconditionFailure("pane.screen_state 不是 herdr 的方法,stub 直接給 ReportedScreenState")
+            case .sessionsListAll, .launchOptions:
+                preconditionFailure("sessions.list(整台主機)與 agent.launch_options 不是 herdr 的方法,stub 直接給型別化的值")
             case .transcriptLocate, .transcriptWindow, .transcriptTail, .transcriptPreviews, .subagentLocate, .workflow, .delegation:
                 preconditionFailure("對話紀錄的 stub 直接給型別化的值")
             }

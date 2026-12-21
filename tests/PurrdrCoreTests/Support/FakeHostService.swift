@@ -509,7 +509,7 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
             "claude_usage.remove", "directory.list", "slash.list", "authorized_key.restore",
             "claude_hooks.status", "claude_hooks.install", "claude_hooks.remove",
-            "agent_activation.status", "agent_activation.enable", "agent_activation.disable", "agent.controls", "agent.controls.switch", "pane.screen_state":
+            "agent_activation.status", "agent_activation.enable", "agent_activation.disable", "agent.controls", "agent.controls.switch", "pane.screen_state", "agent.launch_options":
             if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove",
                 "claude_hooks.install", "claude_hooks.remove", "agent_activation.enable", "agent_activation.disable",
                 "authorized_key.restore", "agent.controls.switch"].contains(type),
@@ -601,6 +601,12 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         case "push.status", "push.install", "push.remove", "push.update_muted", "push.test":
             return respondToPush(type, message: message, requestID: requestID, authorization: authorization, settings: settings)
         case "sessions.list":
+            // 測試給了整份回覆(整台主機的清單等)就直接用它。
+            if let reply = state.withLock({ state -> String? in state.settings.usageReplies[type]?.first }),
+               var object = try? JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] {
+                object["request_id"] = requestID
+                return [.text(Self.json(object))]
+            }
             // 範例(兩個 session);`cwd` 為 `/empty` 表示資料夾沒有過去的 session(#309)。
             if message["cwd"] as? String == "/empty" { return [.text(Self.example("server.sessions-list-result.json", requestID: requestID, changing: ["sessions": [Any]()]))] }
             return [.text(Self.example("server.sessions-list-result.json", requestID: requestID))]
