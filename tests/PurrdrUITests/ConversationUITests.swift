@@ -65,6 +65,22 @@ final class ConversationUITests: XCTestCase {
         send.tap()
         XCTAssertTrue(
             row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "送出多題答案後列沒有消失")
+
+        // 只能在終端機回答的提問:sheet 裡「到終端機回答」只能有一處(卡片已說明,嵌入的 dock 不再重複)。
+        app.goBackOnePage()
+        app.openConversation(paneID: "w1:p1")
+        XCTAssertTrue(field.waitUntilExists(timeout: 10), "回到 ledger 後沒有輸入框")
+        field.tap()
+        field.typeEnglish("ask terminal")
+        app.element("composer.send").tap()
+        XCTAssertTrue(app.element("question.terminalOnly").waitUntilExists(timeout: 15), "ledger 沒有只能在終端機回答的提問卡")
+        app.goBackOnePage()
+        app.openConversation(paneID: "w3:p1")
+        XCTAssertTrue(row.waitUntilExists(timeout: 15), "notes 的聊天沒有「另有 Agent 等你」列(終端機提問)")
+        row.tap()
+        XCTAssertTrue(app.element("question.terminalOnly").waitUntilExists(timeout: 5), "sheet 裡沒有終端機回答的說明")
+        let hints = app.staticTexts.matching(NSPredicate(format: "label == %@", "Answer this in the terminal."))
+        XCTAssertEqual(hints.count, 1, "sheet 裡「到終端機回答」的提示應該只有一處")
     }
 
     /// Codex 手機核准與提問(#1048,`-demoCodexRequests`):notes(Codex,w3:p1)一開始有 Bash 核准卡——

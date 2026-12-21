@@ -321,7 +321,8 @@ struct QuestionDock: View {
         VStack(alignment: .leading, spacing: 8) {
             if let model = requests.questionCardModel(forRequest: card.id), card.request.question?.terminalOnly != true {
                 QuestionDockContent(requests: requests, model: model, isLarge: dynamicTypeSize.isAccessibilitySize)
-            } else {
+            } else if !isEmbedded {
+                // 嵌在卡片下方時,卡片本身(`QuestionTerminalOnlyView`)已經說明,不重複同一句。
                 Text("Answer this in the terminal.")
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
