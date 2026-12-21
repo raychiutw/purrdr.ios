@@ -294,35 +294,26 @@ struct ChatListInPlaceGrowthTests {
         #expect(harness.controller.sizingProbe.counts.programmaticOffsets == 0, "控制器事後改了 contentOffset \(harness.controller.sizingProbe.counts.programmaticOffsets) 次")
     }
 
-    /// 手指拖動、慣性中不能被打斷:這時 hosted view 變高,重量先留著(內容高度、位移都不動),
-    /// 手指放開、慣性結束後才重量並補位移,讀者看的列仍不動。
-    @Test("(d) 手指拖動中圖片列變高:不動 contentOffset,放開後才重量且讀者看的列不動(XXXL)")
-    func hostedViewGrowsWhileUserDrivenWaitsUntilIdle() async throws {
+    /// 手指拖動、慣性中不能被打斷:這時 hosted view 變高,layout 只重排、不設 contentOffset(會被下一個觸控事件蓋掉、
+    /// 與手勢互相打架)。這段時間讀者看的列可能差一小段(已知限制,見 ADR-0014),所以只守「不設位移」。
+    @Test("(d) 手指拖動中圖片列變高:layout 與控制器都不設 contentOffset,內容仍重排(XXXL)")
+    func hostedViewGrowsWhileUserDrivenDoesNotSetOffsetDirectly() async throws {
         let harness = try await open(Self.content(turns: 6, streamLines: nil, growAfterTurn: 3), category: Self.xxxl)
         defer { harness.window.isHidden = true }
         let growY = try #require(harness.controller.screenY(ofRow: "grow-3"))
         let top = Double(harness.scroll.adjustedContentInset.top)
         try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y + CGFloat(growY - top + 20))
-        let readerBefore = try #require(harness.controller.screenY(ofRow: "agent-4"))
-        let before = (harness.scroll.contentOffset.y, harness.scroll.contentSize.height)
+        let before = harness.scroll.contentSize.height
         harness.controller.sizingProbe.reset()
         harness.controller.userDrivenForTesting = true
         harness.gate.isGrown = true
-        let queued = await pollUntil { harness.controller.pendingRemeasureCountForTesting > 0 }
-        #expect(queued, "前提:hosted view 變高的列要排進重量")
-        // 排進佇列的那一輪(`Task.yield` 之後)已跑過:手指拖動中沒有重量,位移與內容高度都沒動。
-        await Task.yield()
-        await Task.yield()
-        #expect(harness.scroll.contentOffset.y == before.0, "拖動中 contentOffset 被改成 \(harness.scroll.contentOffset.y)(原 \(before.0))")
-        #expect(harness.scroll.contentSize.height == before.1, "拖動中內容高度變了")
-        #expect(harness.controller.sizingProbe.counts.layoutAdjustments == 0, "拖動中 layout 補了位移")
+        let grew = await pollUntil { harness.scroll.contentSize.height > before + 100 }
+        #expect(grew, "前提:變高後內容高度要增加")
         harness.controller.userDrivenForTesting = false
-        harness.controller.scrollViewDidEndDecelerating(harness.scroll)
-        let grew = await pollUntil { harness.scroll.contentSize.height > before.1 + 100 }
-        #expect(grew, "放開後應重量並補高")
         try await settle(harness)
-        let readerAfter = try #require(harness.controller.screenY(ofRow: "agent-4"))
-        #expect(abs(readerAfter - readerBefore) < 1, "讀者看的列從 \(readerBefore) 動到 \(readerAfter)")
+        let counts = harness.controller.sizingProbe.counts
+        #expect(counts.directOffsetSets == 0, "拖動中 layout 直接設了 contentOffset \(counts.directOffsetSets) 次")
+        #expect(counts.programmaticOffsets == 0, "拖動中控制器改了 contentOffset \(counts.programmaticOffsets) 次")
     }
 
     /// 跟隨最新的位移補償守門:畫面上的列變高後,最後一列的底緣不能動,

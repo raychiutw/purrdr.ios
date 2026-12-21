@@ -50,5 +50,5 @@ hosted view 之後自己變高(圖片載入、展開區塊)時,`ChatListViewCont
 
 - layout 自己持有參考點——跟隨最新是底部、閱讀中是讀者看的列(頂緣看得到的第一列,`ChatListLayoutMath.readingAnchor`)——重排前記下它在畫面上的位置,重排後量它實際移了多少、整段補回。不事先算:向 delegate 重要列高時,畫面外上方「layout 留著舊估計、高度記錄已量準」的列會一起變高(實測 7 列合計 +1088pt),逐列補補不全;而失效 context 的 `contentOffsetAdjustment` 會被夾在舊的可捲範圍內(實測少補 320pt),UIKit 重排時也會自己動位移。
 - 已否決:控制器在重量後 `captureAnchor()` → `layoutIfNeeded()` → `restore()`(兩套位移機制,而且沒有避開手指拖動與慣性,會干擾 `DragDriftTracker`)。
-- 手指拖動、慣性中 `remeasureRows` 先留著,停下來(`scrollViewDidEndDragging` 不減速、`scrollViewDidEndDecelerating`)才做:補償直接設 contentOffset,拖動中設會被下一個觸控事件蓋掉。
+- 手指拖動、慣性中只重排、不設 contentOffset(設了會被下一個觸控事件蓋掉,與手勢互相打架):UIKit 重排時自己會調整大部分位移,這段時間讀者看的列可能差一小段(實測 320pt),已知限制,拖動中剛好有 hosted view 變高很少見。**不要**改成拖動中延後重量:cell 會停在舊高度、比 hosted view 矮,被裁掉的區域點不到(`testAgentFiles` 點連結約 2/5 紅,不延後則 5/5 綠)。
 - 實測限制:第二個只帶 `contentOffsetAdjustment` 的失效 context 不會被 UIKit 採用;只在 iOS 27 模擬器驗證。

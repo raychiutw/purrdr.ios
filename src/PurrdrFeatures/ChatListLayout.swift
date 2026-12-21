@@ -26,6 +26,8 @@ final class ChatListSizingProbe {
         var programmaticOffsetPoints = 0.0
         /// 自適應直接用了已知高度(沒有量)的次數。
         var cacheHits = 0
+        /// layout 在重排後直接設 contentOffset 的次數(手指拖動、慣性中不得有)。
+        var directOffsetSets = 0
     }
 
     private(set) var counts = Counts()
@@ -40,6 +42,8 @@ final class ChatListSizingProbe {
     }
 
     func noteCacheHit() { counts.cacheHits += 1 }
+
+    func noteDirectOffsetSet() { counts.directOffsetSets += 1 }
 
     func noteLayoutAdjustment(points: Double) {
         counts.layoutAdjustments += 1
@@ -150,6 +154,9 @@ final class ChatListLayout: UICollectionViewFlowLayout {
     /// 閱讀錨能不能用這一列(列的 index;控制器依列 id 判斷:固定列、工作中指示不能當錨)。沒設就都可以。
     var isAnchorableItem: ((Int) -> Bool)?
 
+    /// 手指拖動或慣性中(控制器的判斷,測試可模擬):這時不設 contentOffset。
+    var isUserDriven: (() -> Bool)?
+
     /// 呼叫端已把真實高度寫進 delegate 用的高度記錄:重新向 delegate 要列高、重排,
     /// 並讓**參考點留在畫面上原來的位置**。位移只由 layout 負責(控制器不事後改 contentOffset,ADR-0014):
     /// - 跟隨最新:參考點是底部(離底距離不變)。
@@ -163,6 +170,12 @@ final class ChatListLayout: UICollectionViewFlowLayout {
             invalidateLayout(with: Self.measuredContext())
             return
         }
+        if isUserDriven?() ?? false {
+            // 手指拖動、慣性中:只重排,不設 contentOffset(設了會被下一個觸控事件蓋掉、與手勢互相打架,`DragDriftTracker`)。
+            // 實測 UIKit 重排時自己會調整大部分位移,讀者看的列可能差一小段(實測 320pt);拖動中剛好有 hosted view 變高很少見,接受這個限制。
+            invalidateLayout(with: Self.measuredContext())
+            return
+        }
         let reference = positioning.value.isPinnedToLatest ? ReferencePoint.bottom : readingReference(in: collectionView)
         let before = reference.position(in: self, collectionView)
         invalidateLayout(with: Self.measuredContext())
@@ -171,9 +184,9 @@ final class ChatListLayout: UICollectionViewFlowLayout {
         let shift = after - before
         guard abs(shift) > 0.5 else { return }
         probe?.noteLayoutAdjustment(points: shift)
+        probe?.noteDirectOffsetSet()
         // 重排完才知道實際移了多少:直接補在 contentOffset 上(同一個 runloop 內、沒有畫出中間狀態)。
         // 第二個只帶 `contentOffsetAdjustment` 的失效 context 實測不會被採用(位移只多了內容增加的量)。
-        // 手指拖動與慣性中不會來到這裡(控制器先留著、停下來才重量),所以不會與手勢互相打架。
         collectionView.contentOffset.y += CGFloat(shift)
     }
 

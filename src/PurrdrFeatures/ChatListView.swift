@@ -210,8 +210,6 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 測試用:模擬手指拖動或慣性中(window 測試沒有真的手指)。
     var userDrivenForTesting: Bool?
 
-    /// 測試用:已量到、等著重量的列數(手指拖動中先留著)。
-    var pendingRemeasureCountForTesting: Int { remeasureIDs.count }
 
     // MARK: - 生命週期
 
@@ -230,6 +228,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         view.addSubview(collectionView)
         layout.probe = sizingProbe
         layout.positioning = positioningBox
+        layout.isUserDriven = { [weak self] in self?.isUserDriven ?? false }
         layout.isAnchorableItem = { [weak self] item in
             guard let self, let id = dataSource.itemIdentifier(for: IndexPath(item: item, section: 0)) else { return false }
             return ChatListRowPlan.isAnchorable(id)
@@ -316,10 +315,6 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var remeasureIDs = Set<String>()
     private var remeasureTask: Task<Void, Never>?
 
-    private func resumeRemeasureIfIdle() {
-        if !remeasureIDs.isEmpty { scheduleRemeasure(nil) }
-    }
-
     /// 某一列的 hosted view 高度與 cell 最後量到的不同:下一輪(不在 SwiftUI 的更新裡)讓那一列重新自適應。
     /// 同一輪的多列合併成一次;離開畫面期間先留著,回來再做。
     private func scheduleRemeasure(_ id: String?) {
@@ -330,7 +325,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             guard !Task.isCancelled, let self else { return }
             remeasureTask = nil
             // 手指拖動、慣性中不重量:位移補償會與手勢互相打架(`DragDriftTracker`),停下來(`resumeRemeasureIfIdle`)再做。
-            guard !isLeaving, !isUserDriven else { return }
+            guard !isLeaving else { return }
             let ids = remeasureIDs
             remeasureIDs = []
             remeasureRows(ids)
@@ -970,7 +965,6 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         guard !decelerate else { return }
         note(positioning.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom)))
         applyPendingContentIfSafe()
-        resumeRemeasureIfIdle()
         reportFollowing()
         reportMeasurement()
         schedulePositioning()
@@ -979,7 +973,6 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         note(positioning.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom)))
         applyPendingContentIfSafe()
-        resumeRemeasureIfIdle()
         reportFollowing()
         reportMeasurement()
         schedulePositioning()
