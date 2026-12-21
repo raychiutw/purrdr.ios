@@ -192,7 +192,6 @@ public struct NewChatView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
             }
-            .accessibilityIdentifier("newChat.names")
         }
 
         if !model.startsShell {

@@ -79,12 +79,13 @@ final class NewChatUITests: XCTestCase {
         ledgerWorkspace.tap()
         XCTAssertTrue(app.descendants(matching: .any)["newChat.placement.footer"].firstMatch.waitUntilExists(timeout: 5), "選了既有 Workspace 沒有說明")
         // 名稱收在「Names」裡:展開後沒有 Workspace 名稱欄,只有 Tab 名稱欄。
-        let names = app.buttons["newChat.names"].firstMatch
+        let names = app.buttons["Names"].firstMatch
         XCTAssertTrue(app.scrollIntoView(names, search: .down, timeout: 5), "沒有「Names」")
-        names.tap()
-        XCTAssertFalse(app.textFields["newChat.workspaceName"].exists, "既有 Workspace 沒有 Workspace 名稱欄")
         let tabName = app.textFields["newChat.tabName"]
-        app.scrollIntoView(tabName, search: .down)
+        names.tap()
+        // 列表是 lazy:展開後欄位在畫面外時不在 accessibility tree,往下捲到看得到。
+        XCTAssertTrue(app.scrollIntoView(tabName, search: .both, limit: 8, timeout: 10), "展開「Names」沒有出現 Tab 名稱欄")
+        XCTAssertFalse(app.textFields["newChat.workspaceName"].exists, "既有 Workspace 沒有 Workspace 名稱欄")
         XCTAssertTrue(tabName.waitUntilExists(timeout: 5), "既有 Workspace 沒有 Tab 名稱欄")
         app.scrollIntoView(start, search: .down)
         XCTAssertTrue(start.isEnabled)
