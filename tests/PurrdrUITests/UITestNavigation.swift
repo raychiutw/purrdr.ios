@@ -291,7 +291,17 @@ extension XCUIApplication {
         let block = buttons["layout.block.\(paneID)"]
         if block.waitUntilExists(timeout: 2) { block.tap() }
         // 推進聊天畫面的轉場中，標題列的按鈕已經存在但點不到：等標題列停下。
-        XCTAssertTrue(conversationBar.waitUntilExistsAndSettled(timeout: 15), "沒有開出聊天畫面", file: file, line: line)
+        XCTAssertTrue(waitForConversationScreen(), "沒有開出聊天畫面", file: file, line: line)
+    }
+
+    /// 聊天畫面已出現:用量環在頂列、或(AX 字級時系統把它收進溢出選單)對話列表在畫面上。
+    /// 只看用量環會在最大字級下誤判沒開出聊天;列表的識別碼只有聊天畫面有,不會被聊天列表誤認。
+    @MainActor
+    func waitForConversationScreen(timeout: TimeInterval = 15) -> Bool {
+        let list = descendants(matching: .any)["conversation.list"].firstMatch
+        guard UITestWait.until(timeout: timeout, { conversationBar.exists || list.exists }) else { return false }
+        (conversationBar.exists ? conversationBar : list).waitUntilFrameStops()
+        return true
     }
 
     /// 以 UI 測試模式啟動並進入某個 Demo 主機 Agent 的聊天。
