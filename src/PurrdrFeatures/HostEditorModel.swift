@@ -506,6 +506,15 @@ public final class HostEditorModel {
         await test()
     }
 
+    /// 確認主機出示的 TLS 指紋(手動配對,purrdr.ios#1569),再重新測試;之後配對與連線都釘那把指紋。
+    public func trustPresentedTLSFingerprint() async {
+        guard let draft, flow.trustPresentedTLSFingerprint(for: draft) else { return }
+        await test()
+    }
+
+    /// 不信任主機出示的 TLS 指紋:回到編輯,不配對、不儲存。
+    public func declinePresentedTLSFingerprint() { flow.declinePresentedTLSFingerprint() }
+
     /// 不信任、不更新、不加入公鑰：回到編輯。
     public func dismissPrompt() {
         phase = .editing

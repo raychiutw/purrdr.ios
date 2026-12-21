@@ -291,6 +291,7 @@ struct AddHostGuideView: View {
     private var testTitle: LocalizedStringKey {
         switch model.phase {
         case .confirmHostKey: "First time connecting to this host"
+        case .confirmTLSFingerprint: "Trust this host’s TLS key?"
         case .failed, .needsUpdate, .restartServerRequired: "Couldn’t connect"
         case .hostKeyChanged: "This host looks different"
         case .awaitingApproval: "One more step"
@@ -619,6 +620,11 @@ struct AddHostGuideView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        case .confirmTLSFingerprint(let fingerprint):
+            TLSFingerprintTrustContent(fingerprint: fingerprint, idPrefix: "guide")
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppSurface.card, in: .rect(cornerRadius: 18))
         case .hostKeyChanged(let presented, let pinned):
             ErrorLabel(String(localized: "This host’s identity is different from the one you trusted before. Someone may be intercepting the connection. Don’t continue unless you changed this host yourself."), area: "AddHostGuideView", error: SSHConnectionError.hostKeyChanged(presented: presented, pinned: pinned))
                 .accessibilityIdentifier("guide.result")
@@ -897,6 +903,16 @@ struct AddHostGuideView: View {
             Button("Cancel") { back() }
                 .secondaryInlineButton()
                 .accessibilityIdentifier("guide.trustCancel")
+        case .confirmTLSFingerprint:
+            Text("Trust this host’s TLS key?")
+                .font(.headline)
+            primary("Trust", id: "guide.trustTLS", enabled: true) { Task { await model.trustTLSFingerprint() } }
+            Button("Cancel") {
+                model.declineTLSFingerprint()
+                back()
+            }
+                .secondaryInlineButton()
+                .accessibilityIdentifier("guide.trustTLSCancel")
         case .tested, .connected:
             primary("Add This Host", id: "guide.save", enabled: true) {
                 if let host = model.save() { onAdded(host) }

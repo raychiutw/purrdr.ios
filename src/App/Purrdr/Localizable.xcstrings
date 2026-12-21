@@ -19407,6 +19407,17 @@
         }
       }
     },
+    "This host uses its own certificate, which this device can’t check on its own. To make sure it’s your host, compare the TLS fingerprint below with the one on the host. Purrdr will then only accept this key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機使用自己的憑證，這支裝置無法自行驗證。為確認它真的是你的主機，請把下面的 TLS 指紋與主機上顯示的比對。信任後，Purrdr 之後只認這把金鑰。"
+          }
+        }
+      }
+    },
     "This Host’s Identity Changed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19414,6 +19425,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機的身分變了"
+          }
+        }
+      }
+    },
+    "This is the first time Purrdr connects to %@. Trust this host’s TLS key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是 Purrdr 第一次連到 %@。要信任這台主機的 TLS 金鑰嗎？"
           }
         }
       }
@@ -21608,6 +21630,17 @@
         }
       }
     },
+    "To compare, run this on that host and look at the TLS fingerprint:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要比對的話，在那台主機上執行這個指令，查看 TLS 指紋："
+          }
+        }
+      }
+    },
     "To compare, run this on that host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21890,6 +21923,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要信任這台主機嗎？"
+          }
+        }
+      }
+    },
+    "Trust this host’s TLS key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要信任這台主機的 TLS 金鑰嗎？"
+          }
+        }
+      }
+    },
+    "Trust This Host’s TLS Key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要信任這台主機的 TLS 金鑰嗎？"
           }
         }
       }

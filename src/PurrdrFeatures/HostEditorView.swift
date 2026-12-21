@@ -169,6 +169,15 @@ struct HostEditorView<Bottom: View>: View {
                 .interruptionTask()
             }
         }
+        .sheet(isPresented: presenting(\.isConfirmingTLSFingerprint)) {
+            if case .confirmTLSFingerprint(let fingerprint) = model.phase {
+                TLSFingerprintTrustView(
+                    address: model.address, fingerprint: fingerprint,
+                    trust: { Task { await model.trustPresentedTLSFingerprint() } },
+                    cancel: { model.declinePresentedTLSFingerprint() })
+                .interruptionTask()
+            }
+        }
         // 指紋變了:只能停下來,沒有「信任新的」。要重新連,得刪掉這台主機再新增。
         .alert("This Host’s Identity Changed", isPresented: presenting(\.isHostKeyChanged)) {
             Button("OK", role: .cancel) { model.dismissPrompt() }
@@ -601,6 +610,11 @@ struct HostEditorView<Bottom: View>: View {
 extension HostEditorModel.Phase {
     var isConfirmingHostKey: Bool {
         if case .confirmHostKey = self { return true }
+        return false
+    }
+
+    var isConfirmingTLSFingerprint: Bool {
+        if case .confirmTLSFingerprint = self { return true }
         return false
     }
 
