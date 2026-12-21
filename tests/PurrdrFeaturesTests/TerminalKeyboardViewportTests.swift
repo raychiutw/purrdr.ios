@@ -108,3 +108,35 @@ struct TerminalKeyboardViewportTests {
         #expect(TerminalKeyboardViewport.offset(caretBottom: 560, visibleHeight: 600, terminalHeight: 600) == 0)
     }
 }
+
+/// 隱藏 CLI 狀態列時的位置(#1378):最底那幾列移到容器底下裁掉(整個視圖下移),
+/// 輸入框貼在按鍵列上方;游標仍要在可見區域內,不超過可移動的範圍。
+@Suite("隱藏底部列的視圖位置")
+struct TerminalHiddenBottomOffsetTests {
+    struct Row: Sendable, CustomTestStringConvertible {
+        let name: String
+        let caretBottom: Double
+        let visible: Double
+        let terminalHeight: Double
+        var hidden = 0.0
+        let expected: Double
+        var testDescription: String { name }
+    }
+
+    // 容器 600、按鍵列 50(可見 550)、終端機 600,輸入框游標底在隱藏區之上。
+    static let rows: [Row] = [
+        Row(name: "沒隱藏:與原行為相同(游標在可見內不位移)", caretBottom: 200, visible: 550, terminalHeight: 600, expected: 0),
+        Row(name: "隱藏 176、游標底 420:下移到輸入框貼在按鍵列上方", caretBottom: 420, visible: 550, terminalHeight: 600, hidden: 176, expected: 130),
+        Row(name: "隱藏 176、游標很高(100):不必上移,整個視圖下移 176", caretBottom: 100, visible: 550, terminalHeight: 600, hidden: 176, expected: 176),
+        Row(name: "隱藏 176、鍵盤升起(可見 250)游標底 420:上移到游標可見", caretBottom: 420, visible: 250, terminalHeight: 600, hidden: 176, expected: -170),
+        Row(name: "隱藏時上移仍不超過終端機底(可移動範圍)", caretBottom: 590, visible: 250, terminalHeight: 600, hidden: 176, expected: -174),
+    ]
+
+    @Test("位移依隱藏高度、游標與可見區域決定", arguments: rows)
+    func offset(_ row: Row) {
+        #expect(
+            TerminalKeyboardViewport.offset(
+                caretBottom: row.caretBottom, visibleHeight: row.visible, terminalHeight: row.terminalHeight,
+                hiddenBottom: row.hidden) == row.expected)
+    }
+}

@@ -57,6 +57,21 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         isStatusBarExpanded.toggle()
     }
 
+    /// 隱藏 CLI 狀態列的開關(#1378):存這支裝置、預設隱藏。
+    public private(set) var hidesCLIStatusBar: Bool
+    @ObservationIgnored private let statusBarPreferences: any TerminalStatusBarPreferenceStore
+    public func setHidesCLIStatusBar(_ hides: Bool) {
+        hidesCLIStatusBar = hides
+        statusBarPreferences.hidesCLIStatusBar = hides
+    }
+    /// 主機有給可略過的列數(舊主機沒有)才提供開關。
+    public var offersHidingCLIStatusBar: Bool { statusBar?.bottomRows != nil && statusBar?.screenRows != nil }
+    /// 手機畫面最底要略過幾列(只在顯示上略過,送給主機的格數不變);規則在 `TerminalBottomHiding`。
+    public var hiddenBottomRows: Int {
+        TerminalBottomHiding.hiddenRows(
+            statusBar: statusBar, hides: hidesCLIStatusBar, isAwayFromLatest: isAwayFromLatest, gridRows: sentSize?.rows)
+    }
+
     @ObservationIgnored private let unknownInterpretations = UnknownInterpretationReporter()
     /// 狀態列讀取的觸發與合併(收到終端機 frame 才讀;同時只有一個在途,期間的 frame 合併成一次尾端讀取)。
     private var statusBarReads = ReadCoalescer()
@@ -216,9 +231,12 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         sleep: @escaping Sleep = Sleeping.task, now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
         systemFontSize: @escaping () -> Double = { TerminalFontSize.default },
-        diagnosticEvents: DiagnosticEvents? = nil
+        diagnosticEvents: DiagnosticEvents? = nil,
+        statusBarPreferences: any TerminalStatusBarPreferenceStore = InMemoryTerminalStatusBarPreferenceStore()
     ) {
         self.diagnosticEvents = diagnosticEvents
+        self.statusBarPreferences = statusBarPreferences
+        hidesCLIStatusBar = statusBarPreferences.hidesCLIStatusBar
         fontSizing = TerminalFontSizing(store: fontSizeStore, systemFontSize: systemFontSize)
         self.client = client
         self.paneID = paneID

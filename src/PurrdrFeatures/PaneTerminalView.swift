@@ -127,7 +127,8 @@ public struct TerminalSessionView: View {
                 TerminalBanner(text: banner, model: model)
             }
             TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, colors: terminalColors,
-                           obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight))
+                           obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight),
+                           hiddenBottomRows: (model as? any StatusBarHosting)?.hiddenBottomRows ?? 0)
                 .padding(.horizontal, TerminalScreenLayout.horizontalInset)
             // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡(不蓋住最底列的游標)。
             if keyBarPlacement == .inLayout {
@@ -396,6 +397,15 @@ struct FontSizeMenu: View {
                 Toggle("Default Size", systemImage: "arrow.counterclockwise", isOn: Binding(
                     get: { model.isDefaultFontSize },
                     set: { _ in model.resetFontSize() }))
+            }
+            // 有可隱藏的 CLI 狀態列才有(舊主機、非 Claude Code 沒有):預設隱藏,存這支裝置(#1378)。
+            if let host = model as? any StatusBarHosting, host.offersHidingCLIStatusBar {
+                Section("Display") {
+                    Toggle("Hide Claude Code Status Bar", systemImage: "rectangle.bottomthird.inset.filled", isOn: Binding(
+                        get: { host.hidesCLIStatusBar },
+                        set: { host.setHidesCLIStatusBar($0) }))
+                        .accessibilityIdentifier("terminal.hideCLIStatusBar")
+                }
             }
         } label: {
             // 文字「Aa」(#991):交給系統工具列決定字型與按鈕尺寸(不設 frame、不設 font),
@@ -769,6 +779,8 @@ struct TerminalScreen: UIViewRepresentable {
     let colors: TerminalColorScheme
     /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
     var obscuredBottom: Double = 0
+    /// 手機上略過的最底列數(#1378,隱藏 CLI 狀態列):只在顯示上藏,不改終端機的格數。
+    var hiddenBottomRows = 0
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -862,6 +874,7 @@ struct TerminalScreen: UIViewRepresentable {
     func updateUIView(_ screen: TerminalScreenContainer, context: Context) {
         let view = screen.terminalView
         if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }
+        if screen.hiddenBottomRows != hiddenBottomRows { screen.hiddenBottomRows = hiddenBottomRows }
         // 本機捲動與遠端捲動隨連線與 alternate screen 切換(model 的 `usesRemoteScroll` 讀取會讓這裡跟著更新)。
         let scrollsLocally = !model.usesRemoteScroll
         if view.isScrollEnabled != scrollsLocally { view.isScrollEnabled = scrollsLocally }
@@ -1129,6 +1142,10 @@ final class TerminalScreenContainer: UIView {
     var obscuredBottom: Double = 0 {
         didSet { if obscuredBottom != oldValue { setNeedsLayout() } }
     }
+    /// 手機上略過的最底列數(#1378):那幾列整個移到容器底下裁掉,不改終端機視圖的高度與格數。
+    var hiddenBottomRows = 0 {
+        didSet { if hiddenBottomRows != oldValue { setNeedsLayout() } }
+    }
     private var viewport = TerminalKeyboardViewport()
     private var keyboardVisible = false
     private var keyboardObservers: [any NSObjectProtocol] = []
@@ -1181,12 +1198,15 @@ final class TerminalScreenContainer: UIView {
         // 上移量取整到列高(#471):列高 = 終端機視圖高度 / 列數,頂列不被切半
         let rows = terminalView.getTerminal().rows
         let rowHeight = rows > 0 ? Double(height) / Double(rows) : nil
+        // 隱藏的列數不能蓋過整個畫面(至少留一列);高度 = 列高 × 列數,與送給主機的格數無關。
+        let hiddenBottom = rowHeight.map { $0 * Double(min(hiddenBottomRows, max(rows - 1, 0))) } ?? 0
         let offset = TerminalKeyboardViewport.offset(
             caretBottom: terminalView.caretFrame.maxY,
             visibleHeight: TerminalKeyboardViewport.visibleHeight(
                 containerHeight: bounds.height, obscuredBottom: obscuredBottom),
             terminalHeight: height,
-            rowHeight: rowHeight)
+            rowHeight: rowHeight,
+            hiddenBottom: hiddenBottom)
         let frame = CGRect(x: 0, y: offset, width: bounds.width, height: height)
         if terminalView.frame != frame { terminalView.frame = frame }
     }
