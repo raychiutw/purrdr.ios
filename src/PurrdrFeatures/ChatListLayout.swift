@@ -155,12 +155,12 @@ final class ChatListLayout: UICollectionViewFlowLayout {
     }
 
     /// 呼叫端已把真實高度寫進 delegate 用的高度記錄:重新向 delegate 要列高、重排,
-    /// 並在同一個 context 補上位移(算法與自適應時相同,多列依位置由上往下累計內容高度)。
-    func invalidateForMeasuredHeights(_ changes: [MeasuredChange]) {
+    /// 並在同一個 context 補上位移(算法與自適應時相同,多列依位置由上往下累計內容高度);`compensatesOffset` 為假時位移由呼叫端負責。
+    func invalidateForMeasuredHeights(_ changes: [MeasuredChange], compensatesOffset: Bool) {
         let context = UICollectionViewFlowLayoutInvalidationContext()
         context.invalidateFlowLayoutDelegateMetrics = true
         context.invalidateFlowLayoutAttributes = true
-        if let collectionView, let positioning {
+        if compensatesOffset, let collectionView, let positioning {
             var contentHeight = super.collectionViewContentSize.height
             let visibleTop = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
             var total = 0.0

@@ -344,7 +344,15 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             changes.append(.init(indexPath: indexPath, minY: cell.frame.minY, oldHeight: cell.bounds.height, newHeight: needed))
         }
         guard !changes.isEmpty else { return }
-        layout.invalidateForMeasuredHeights(changes.sorted { $0.minY < $1.minY })
+        // 閱讀中:重新向 delegate 要列高時,畫面外上方「layout 還留著舊估計、但高度記錄已量準」的列也會一起變成量準的高度,
+        // 那些變動不在這幾列的清單裡,逐列補位移補不全(實測:上方 7 列合計差 1088pt,只補到一部分)。
+        // 所以閱讀中以讀者看的那一列為準:重排前記下它的位置,重排後把它放回原處;跟隨最新時照原本的貼底補償。
+        let anchor = positioning.isPinnedToLatest ? nil : captureAnchor()
+        layout.invalidateForMeasuredHeights(changes.sorted { $0.minY < $1.minY }, compensatesOffset: anchor == nil)
+        if let anchor {
+            collectionView.layoutIfNeeded()
+            restore(anchor)
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {

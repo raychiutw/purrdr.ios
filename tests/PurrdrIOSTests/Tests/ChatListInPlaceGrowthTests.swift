@@ -267,6 +267,44 @@ struct ChatListInPlaceGrowthTests {
         try await expectNoOverlap(harness, "hostedGrowsReading")
     }
 
+    /// 位移補償的守門:變高的列頂緣在可見頂端上方(但畫面上還有它的 cell)、讀者看的是它下面的列,
+    /// 那一列變高後,讀者看的列在畫面上的位置不能動(補償在 `remeasureRows` 的同一個失效 context 內給出)。
+    @Test("(d) 畫面上的圖片列載入後變高:頂緣在可見頂端上方,讀者看的列不動(XXXL)")
+    func hostedViewGrowsAboveReaderKeepsReaderRow() async throws {
+        let harness = try await open(Self.content(turns: 6, streamLines: nil, growAfterTurn: 3), category: Self.xxxl)
+        defer { harness.window.isHidden = true }
+        let growY = try #require(harness.controller.screenY(ofRow: "grow-3"))
+        let top = Double(harness.scroll.adjustedContentInset.top)
+        // 讓變高的列頂緣在可見頂端上方 20pt;它的 cell 仍在畫面上(列本身比 20pt 高)。
+        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y + CGFloat(growY - top + 20))
+        let readerBefore = try #require(harness.controller.screenY(ofRow: "agent-4"))
+        let growBefore = try #require(harness.controller.screenY(ofRow: "grow-3"))
+        #expect(growBefore < top, "前提:變高的列頂緣要在可見頂端上方(\(growBefore) vs \(top))")
+        let before = (harness.scroll.contentOffset.y, harness.scroll.contentSize.height)
+        harness.gate.isGrown = true
+        try await settle(harness)
+        try await chatListPause(.seconds(1))
+        let readerAfter = try #require(harness.controller.screenY(ofRow: "agent-4"))
+        let after = (harness.scroll.contentOffset.y, harness.scroll.contentSize.height)
+        #expect(abs(readerAfter - readerBefore) < 1, "讀者看的列從 \(readerBefore) 動到 \(readerAfter);offset/content \(before) -> \(after);grow \(growBefore) -> \(String(describing: harness.controller.screenY(ofRow: "grow-3")))")
+    }
+
+    /// 跟隨最新的位移補償守門:畫面上的列變高後仍貼著底部(最後一列的底緣停在可見底緣)。
+    @Test("(d) 畫面上的圖片列載入後變高:跟隨最新時仍貼底(XXXL)")
+    func hostedViewGrowsWhileFollowingStaysAtBottom() async throws {
+        let harness = try await open(Self.content(turns: 6, streamLines: nil, growAfterTurn: 5), category: Self.xxxl)
+        defer { harness.window.isHidden = true }
+        func gapToBottom() -> CGFloat {
+            let inset = harness.scroll.adjustedContentInset
+            return harness.scroll.contentSize.height + inset.bottom - (harness.scroll.contentOffset.y + harness.scroll.bounds.height)
+        }
+        #expect(abs(gapToBottom()) < 1, "前提:一開始貼底(\(gapToBottom()))")
+        harness.gate.isGrown = true
+        try await settle(harness)
+        try await chatListPause(.seconds(1))
+        #expect(abs(gapToBottom()) < 1, "變高後離底 \(gapToBottom())pt")
+    }
+
     @Test("(d) 畫面上的圖片列載入後變高,同時 Agent 還在串流(跟隨最新,XXXL)")
     func hostedViewGrowsDuringStreaming() async throws {
         let harness = try await open(Self.content(turns: 6, streamLines: 1, growAfterTurn: 5), category: Self.xxxl)
