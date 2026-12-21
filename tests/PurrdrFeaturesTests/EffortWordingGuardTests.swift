@@ -17,8 +17,8 @@ struct EffortWordingGuardTests {
             let base = root.appendingPathComponent(folder)
             guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { continue }
             for case let url as URL in walker where ["swift", "md", "html", "xcstrings"].contains(url.pathExtension) {
-                // 本檔自己列出舊稱。
-                if url.lastPathComponent == "EffortWordingGuardTests.swift" { continue }
+                // 這兩個檔案自己列出舊稱(本檔與 catalog 用詞守門的避免清單)。
+                if ["EffortWordingGuardTests.swift", "StringCatalogTests.swift"].contains(url.lastPathComponent) { continue }
                 result.append(url)
             }
         }
