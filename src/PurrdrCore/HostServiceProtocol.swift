@@ -4471,7 +4471,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 狀態列的判讀結果:state 為 found 時有 lines 與 summary,有警告才有 warning。
+    /// 狀態列的判讀結果:state 為 found 時有 lines、summary 與 bottom_rows,有警告才有 warning。
     public struct StatusBarReading: Codable, Sendable, Equatable {
         public var state: StructuredReadingState
         /// 狀態列的每一行(去掉前後空白,不重新排版)。
@@ -4479,12 +4479,15 @@ extension HostServiceProtocol {
         /// 收起時顯示的一行:用量與 Context 片段;都沒有時是第一行。
         public var summary: String?
         public var warning: StatusBarWarning?
+        /// 從畫面最底往上數,輸入框下分隔線的下一列到畫面最後一列共幾列(分隔線本身不算;含狀態列、bypass 提示與背景 agents 窗格,空白列也算,結尾換行只是最後一列的結束)。與手機終端機 frame 同一個 Pane 尺寸,app 照數字略過最底那幾列。只有 state 為 found 才有;判斷不出輸入框結構時 state 是 none、沒有這欄(寧可不隱藏也不誤切內容)。沿用 pane_screen_agents_status 旗標,舊版主機沒有這欄。
+        public var bottomRows: Int?
 
-        public init(state: StructuredReadingState, lines: [String]? = nil, summary: String? = nil, warning: StatusBarWarning? = nil) {
+        public init(state: StructuredReadingState, lines: [String]? = nil, summary: String? = nil, warning: StatusBarWarning? = nil, bottomRows: Int? = nil) {
             self.state = state
             self.lines = lines
             self.summary = summary
             self.warning = warning
+            self.bottomRows = bottomRows
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -4492,6 +4495,7 @@ extension HostServiceProtocol {
             case lines
             case summary
             case warning
+            case bottomRows = "bottom_rows"
         }
     }
 }
@@ -8582,7 +8586,7 @@ extension HostServiceProtocol {
         /// 項目:agent_integration(herdr 的 Agent 整合)、claude_hook(Claude Code hook)、codex_pane_title(Codex 標題帶 thread ID,ADR-0028)、antigravity_approval(Antigravity 手機核准 hook)、antigravity_usage(Antigravity 用量讀取)。之後的版本可能增加,app 對不認得的項目忽略。
         public var item: String
         public var state: AgentActivationItemState
-        /// state 是 failed 或 locked 時的原因碼,以項目名稱開頭、看得出是哪一項。分類規則:使用者自己的設定檔讀不懂、無法安全修改或唯讀(Purrdr 不寫、重試沒用)一律是 locked;找不到、權限或寫入錯誤、內部錯誤是 failed(可再試一次)。locked:claude_settings_locked(Claude Code 的 hook 被停用或組織設定鎖住)、claude_settings_not_json、codex_pane_title_config_unsafe(config.toml 不是合法 TOML 或形狀無法安全修改)、codex_pane_title_settings_locked(config.toml 唯讀)、antigravity_approval_settings_not_json、antigravity_approval_settings_locked(hooks.json 唯讀)、antigravity_usage_settings_not_json、antigravity_usage_settings_locked(settings.json 唯讀)。failed:agent_integration_herdr_not_found、agent_integration_herdr_too_old、agent_integration_agent_not_found(該 Agent 的設定資料夾不存在)、agent_integration_unsupported、agent_integration_permission_denied、agent_integration_failed、claude_not_found、claude_write_failed、claude_internal_error、codex_pane_title_config_not_found、codex_pane_title_permission_denied、codex_pane_title_failed、codex_pane_title_journal_failed、codex_pane_title_internal_error、antigravity_approval_not_found、antigravity_approval_write_failed、antigravity_approval_internal_error、antigravity_usage_not_found、antigravity_usage_write_failed、antigravity_usage_internal_error。
+        /// state 是 failed 或 locked 時的原因碼,以項目名稱開頭、看得出是哪一項。分類規則:使用者自己的設定檔讀不懂、無法安全修改或唯讀(Purrdr 不寫、重試沒用)一律是 locked;找不到、權限或寫入錯誤、內部錯誤是 failed(可再試一次)。locked:claude_settings_locked(Claude Code 的 hook 被停用或組織設定鎖住)、claude_settings_not_json、codex_pane_title_config_unsafe(config.toml 不是合法 TOML 或形狀無法安全修改)、codex_pane_title_settings_locked(config.toml 唯讀)、antigravity_approval_settings_not_json、antigravity_approval_settings_locked(hooks.json 唯讀)、antigravity_usage_settings_not_json、antigravity_usage_settings_locked(settings.json 唯讀)。failed:agent_integration_herdr_not_found、agent_integration_herdr_too_old、agent_integration_agent_not_found(該 Agent 的設定資料夾不存在)、agent_integration_unsupported、agent_integration_permission_denied、agent_integration_failed、agent_integration_internal_error(整合的內部錯誤)、agent_integration_journal_failed(整合的安裝紀錄壞了或寫不進去)、claude_not_found、claude_write_failed、claude_internal_error、codex_pane_title_config_not_found、codex_pane_title_permission_denied、codex_pane_title_failed、codex_pane_title_journal_failed、codex_pane_title_internal_error、antigravity_approval_not_found、antigravity_approval_write_failed、antigravity_approval_internal_error、antigravity_usage_not_found、antigravity_usage_write_failed、antigravity_usage_internal_error。
         public var reason: String?
         /// 原因的安全摘要(英文,給人看;已去控制字元、家目錄換成 ~、最多 400 字元)。
         public var message: String?
