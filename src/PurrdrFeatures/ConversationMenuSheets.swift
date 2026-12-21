@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 「⋯」選單點開的 sheet(#515):權限模式、待辦、背景子 Agent。用量用 `ConversationUsageSheet`,模型與思考深度用 `ModelSheet`(同輸入框的模型膠囊)。
+/// 「⋯」選單點開的 sheet(#515):權限模式、待辦、背景子 Agent。用量用 `ConversationUsageSheet`,模型與推理強度用 `ModelSheet`(同輸入框的模型膠囊)。
 ///
 /// 每個 sheet 的**內容**是可單獨嵌入的 view(`…ContentView`,不含 NavigationStack、關閉鈕與 toolbar);
 /// sheet(`ConversationMenuSheet`)只是容器,聊天面板(#617)放同一批內容。

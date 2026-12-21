@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 對話畫面右上角的「更多」選單(#381、#515):三段——用量與 Context、權限模式、模型與思考深度;
+/// 對話畫面右上角的「更多」選單(#381、#515):三段——用量與 Context、權限模式、模型與推理強度;
 /// 待辦、背景子 Agent(沒有資料時不列);Git 變更(終端機在頂列,#844;做完再送與顯示版面的入口已移除,#1193)。
 ///
 /// 項目、副標與停用原因由 `ConversationMoreMenuPlan` 決定,這裡只畫;點項目交給 `select`(開各自的 sheet 或畫面,

@@ -57,7 +57,7 @@ struct ModelCapsule: View {
     }
 }
 
-/// 模型選擇 sheet(#384,原型 Model):模型列(名稱、一行描述、勾選)、「投入程度」列與子頁。
+/// 模型選擇 sheet(#384,原型 Model):模型列(名稱、一行描述、勾選)、「推理強度」列與子頁。
 /// medium detent(可拉到 large),關閉在左上 xmark。Agent 忙、不能切換或主機服務太舊時只顯示目前模型與原因。
 struct ModelSheet: View {
     let model: ConversationModel
@@ -78,11 +78,11 @@ struct ModelSheet: View {
     }
 }
 
-/// 「投入程度」子頁的路由(列是系統 `NavigationLink`,spec #612、#627)。
+/// 「推理強度」子頁的路由(列是系統 `NavigationLink`,spec #612、#627)。
 struct ModelEffortRoute: Hashable {}
 
 extension View {
-    /// 「投入程度」子頁的導覽目的地:模型 sheet 與聊天面板的模型頁共用。
+    /// 「推理強度」子頁的導覽目的地:模型 sheet 與聊天面板的模型頁共用。
     func modelEffortDestination(_ model: ConversationModel) -> some View {
         navigationDestination(for: ModelEffortRoute.self) { _ in
             EffortPage(model: model)

@@ -490,10 +490,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.firstMatch.exists, "新增聊天是 push,tab bar 要保留")
             XCTAssertTrue(app.buttons["newChat.host"].firstMatch.exists, "新增聊天右上沒有主機選單")
             // 有輸入時離開先確認(action sheet):留在頁面;確認放棄才離開。
-            let folder = app.textFields["newChat.folder"]
-            for _ in 0..<4 where !folder.exists { page.swipeUp() }
-            folder.tap()
-            folder.typeEnglish("~/ledger")
+            // 第一步是「新的聊天／舊的 session」;切到舊的 session 讀到整台主機的清單,再切回來打第一則訊息。
+            let mode = app.element("newChat.mode")
+            XCTAssertTrue(mode.waitUntilExists(timeout: 5), "新增聊天沒有「新的聊天／舊的 session」")
+            app.buttons["Old Session"].tap()
+            XCTAssertTrue(app.element("newChat.sessions").waitUntilExists(timeout: 10), "舊的 session 沒有列出整台主機的清單")
+            XCTAssertFalse(app.buttons["newChat.chooseFolder"].exists, "舊的 session 不問資料夾")
+            app.buttons["New Chat"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["newChat.chooseFolder"].waitUntilExists(timeout: 5) || app.scrollIntoView(app.buttons["newChat.chooseFolder"], search: .down), "切回新的聊天沒有 Workspace 清單")
+            let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
+            app.scrollIntoView(message, search: .down)
+            XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
+            message.typeEnglish("ledger")
             // 鍵盤還在時第一下點擊可能只是收鍵盤、確認沒出現;以確認出現為訊號,沒出現就再點(#972)。
             let discard = app.buttons["Discard"].firstMatch
             XCTAssertTrue(app.buttons["newChat.back"].tapUntil(discard), "有輸入時離開沒有先確認")
