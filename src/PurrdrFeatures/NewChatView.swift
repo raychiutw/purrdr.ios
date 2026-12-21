@@ -134,7 +134,8 @@ public struct NewChatView: View {
                 Text("New Chat").tag(NewChatModel.Mode.newChat)
                 Text("Old Session").tag(NewChatModel.Mode.oldSession)
             }
-            .pickerStyle(.segmented)
+            // 二選一也攤開成勾選列(DESIGN「選擇控制」,與下面的 Agent 選擇一致)。
+            .pickerStyle(.inline)
             .labelsHidden()
             .disabled(model.isStarting)
             .accessibilityIdentifier("newChat.mode")

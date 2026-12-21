@@ -269,19 +269,19 @@ final class DailySmokeUITests: XCTestCase {
             // 收起「⋯」選單,下一步才能重新打開。
             app.dismissConversationMenu()
         }
-        step("模型選擇 sheet 與投入程度子頁(#384)") {
-            // 輸入列收合時沒有模型膠囊:從「⋯」→ 模型與思考深度開同一張 sheet(#515)。
+        step("模型選擇 sheet 與推理強度子頁(#384)") {
+            // 輸入列收合時沒有模型膠囊:從「⋯」→ 模型與推理強度開同一張 sheet(#515)。
             app.conversationMoreItem("menu.model").tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "sheet 裡沒有模型勾選列")
             let effortRow = app.element("model.effort")
-            XCTAssertTrue(effortRow.waitUntilExists(timeout: 10), "sheet 裡沒有投入程度列")
+            XCTAssertTrue(effortRow.waitUntilExists(timeout: 10), "sheet 裡沒有推理強度列")
             effortRow.tap()
             XCTAssertTrue(app.element("effort.picker").waitUntilExists(timeout: 15), "子頁沒有層級勾選列")
             let high = app.buttons.matching(NSPredicate(format: "label CONTAINS 'High' AND NOT label CONTAINS 'Extra'")).firstMatch
             XCTAssertTrue(high.waitUntilExists(timeout: 5), "子頁沒有 High 層級")
             high.tap()
             XCTAssertTrue(high.wait(for: NSPredicate(format: "isSelected == true"), timeout: 10), "點層級沒有打勾")
-            // 返回確認投入程度並回到模型列。
+            // 返回確認推理強度並回到模型列。
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "返回後沒有回到模型列")
             // Ultracode(#1448):Demo 的 Claude 聊天由主機回報、切換走主機;開關從關變開。

@@ -46,13 +46,18 @@ struct NewChatTwoPathsTests {
 
     static func service(
         features: [String] = ["sessions_list_all", "agent_launch_options"], version: String = InMemoryHostService.currentHostServiceVersion,
-        options: [String: AgentLaunchOptions] = ["claude": claudeOptions]
+        options: [String: AgentLaunchOptions] = ["claude": claudeOptions], sessions: [HostServiceProtocol.HistorySession] = all,
+        workspaceFolder: String? = nil
     ) async throws -> InMemoryHostService {
-        let snapshot = try await snapshot()
+        var edited = try await snapshot()
+        if let workspaceFolder {
+            for index in edited.panes.indices where edited.panes[index].workspaceID == "w1" { edited.panes[index].cwd = workspaceFolder }
+        }
+        let snapshot = edited
         return InMemoryHostService(hostServiceVersion: version, features: features) { message in
             switch message {
             case .agentsList(let request): [.agentsListResult(.init(requestId: request.requestId, snapshot: snapshot))]
-            case .sessionsList(let request): [.sessionsListResult(.init(requestId: request.requestId, sessions: all, runningUnknown: true))]
+            case .sessionsList(let request): [.sessionsListResult(.init(requestId: request.requestId, sessions: sessions, runningUnknown: true))]
             case .agentLaunchOptions(let request):
                 {
                     var reply = Self.wire(options[request.kind] ?? .unsupported(kind: request.kind))
@@ -93,6 +98,40 @@ struct NewChatTwoPathsTests {
         #expect(request.cwd == nil)
         #expect(request.agentKind == nil)
         #expect(model.mayListRunningSessions, "herdr 讀不到時清單可能含開著的")
+    }
+
+    @Test("舊的 session 只列主機啟用的 Agent:沒啟用的 Agent 的 session 不列(同新的聊天的 Agent 選單規則)")
+    func oldSessionsOnlyListEnabledAgents() async throws {
+        let service = try await Self.service()
+        let model = Self.model(service, agents: [.claude])
+        model.mode = .oldSession
+
+        await model.loadOldSessions()
+
+        guard case .loaded(let sessions) = model.oldSessions else { Issue.record("oldSessions: \(model.oldSessions)"); return }
+        #expect(sessions.map(\.id) == ["s-garden"])
+    }
+
+    @Test("續接位置比對資料夾:結尾斜線、Windows 反斜線與大小寫都照主機路徑規則(表格)", arguments: [
+        ("/Users/demo/Projects/garden-journal/", "/Users/demo/Projects/garden-journal", true),
+        ("/Users/demo/Projects/garden-journal", "/Users/demo/projects/garden-journal", false),
+        ("C:\\Users\\demo\\app", "c:/users/demo/app/", true),
+        ("C:\\Users\\demo\\app\\", "C:\\Users\\demo\\other", false),
+    ])
+    func autoTargetUsesPathRules(workspaceFolder: String, sessionCwd: String, same: Bool) async throws {
+        let service = try await Self.service(sessions: [
+            .init(id: "s-x", modified: "2026-11-20T15:02:11Z", agentKind: .claude, cwd: sessionCwd)
+        ], workspaceFolder: workspaceFolder)
+        let model = Self.model(service)
+        model.mode = .oldSession
+        await model.loadOldSessions()
+        model.selectedSessionID = "s-x"
+        await model.loadWorkspaces()
+
+        _ = await model.start()
+
+        #expect(service.requests(of: "tab.create").isEmpty == !same)
+        #expect(service.requests(of: "workspace.create").isEmpty == same)
     }
 
     @Test("主機沒宣告 sessions_list_all:白話提示更新主機服務(附依版本的指令),不退回逐資料夾查、不送 sessions.list")

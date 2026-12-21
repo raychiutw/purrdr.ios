@@ -344,8 +344,11 @@ public final class NewChatModel {
                 oldSessions = .updateRequired(HostServiceUpdates.commands(installed: installed ?? "0.0.0"))
             case .loaded(let listing):
                 // 只留能續接的 Agent、而且知道工作資料夾的(主機也不列讀不到資料夾的)。
+                // 也只列這台主機啟用的 Agent(同新的聊天的 Agent 選單,`availableAgents`)。
                 let resumable = listing.sessions.filter { session in
-                    session.cwd?.isEmpty == false && session.agentKind.map { AgentID(herdrName: $0).supportsResume } == true
+                    guard session.cwd?.isEmpty == false, let kind = session.agentKind else { return false }
+                    let agent = AgentID(herdrName: kind)
+                    return agent.supportsResume && availableAgents.contains(agent)
                 }
                 mayListRunningSessions = listing.runningUnknown
                 oldSessions = .loaded(resumable)
@@ -377,10 +380,17 @@ public final class NewChatModel {
     }
 
     /// 讀啟動選項的條件變了(Agent、Shell、舊的 session)就重讀;畫面以它當 `.task(id:)`。
-    public var launchOptionsKey: String {
-        if startsShell { return "shell" }
-        if mode == .oldSession { return "old|\(selectedSession?.agentKind ?? "")" }
-        return "new|\(agent.canonicalName)"
+    public var launchOptionsKey: LaunchOptionsKey {
+        if startsShell { return .shell }
+        if mode == .oldSession { return .oldSession(agent: selectedSession?.agentKind.map { AgentID(herdrName: $0) }) }
+        return .newChat(agent: agent)
+    }
+
+    /// 要不要重讀啟動選項的依據(型別化,不拼字串)。
+    public enum LaunchOptionsKey: Hashable, Sendable {
+        case shell
+        case newChat(agent: AgentID)
+        case oldSession(agent: AgentID?)
     }
 
     /// 讀目前 Agent 的啟動選項(沒有 Agent 可問、Shell、還沒選 session 時不讀)。
@@ -544,11 +554,10 @@ public final class NewChatModel {
         await launcher.discardUnstarted()
     }
 
-    /// 兩個資料夾路徑是同一個(忽略結尾的斜線);任一邊不知道就不算。
+    /// 兩個資料夾路徑是同一個(主機路徑規則,見 `HostPathSyntax.isSameFolder`);任一邊不知道就不算。
     private static func sameFolder(_ lhs: String?, _ rhs: String) -> Bool {
         guard let lhs else { return false }
-        func normalized(_ path: String) -> String { path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path }
-        return normalized(lhs) == normalized(rhs)
+        return HostPathSyntax.isSameFolder(lhs, rhs)
     }
 
     private static func optional(_ text: String) -> String? {

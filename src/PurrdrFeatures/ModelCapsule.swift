@@ -225,7 +225,7 @@ struct ModelContentView: View {
     }
 }
 
-/// 投入程度子頁:層級勾選列(中為推薦、最高有用量提醒)。點層級請主機切換(只用在這個 session),依主機回報的結果顯示。
+/// 推理強度子頁:層級勾選列(中為推薦、最高有用量提醒)。點層級請主機切換(只用在這個 session),依主機回報的結果顯示。
 private struct EffortPage: View {
     let model: ConversationModel
 

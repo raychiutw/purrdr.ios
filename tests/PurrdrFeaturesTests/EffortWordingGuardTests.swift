@@ -1,0 +1,37 @@
+import Foundation
+import Testing
+
+/// effort 一律稱「推理強度」(GLOSSARY「推理強度」,#1554):程式、測試、catalog 與文件不留舊稱。
+/// GLOSSARY 自己列「避免」用詞,不在掃描範圍。
+@Suite("推理強度用詞守門")
+struct EffortWordingGuardTests {
+    static let avoided = ["投入程度", "思考深度", "思考強度"]
+
+    private static var root: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    private static func files() -> [URL] {
+        var result = ["DESIGN.md", "AGENTS.md", "src/App/Purrdr/Localizable.xcstrings"].map { root.appendingPathComponent($0) }
+        for folder in ["src", "tests", "docs"] {
+            let base = root.appendingPathComponent(folder)
+            guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { continue }
+            for case let url as URL in walker where ["swift", "md", "html", "xcstrings"].contains(url.pathExtension) {
+                // 本檔自己列出舊稱。
+                if url.lastPathComponent == "EffortWordingGuardTests.swift" { continue }
+                result.append(url)
+            }
+        }
+        return result
+    }
+
+    @Test("沒有任何檔案使用推理強度的舊稱")
+    func noOldWording() throws {
+        var hits: [String] = []
+        for file in Self.files() {
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            for word in Self.avoided where text.contains(word) { hits.append("\(file.path.replacingOccurrences(of: Self.root.path + "/", with: "")):\(word)") }
+        }
+        #expect(hits.isEmpty, "請改稱「推理強度」:\n\(hits.joined(separator: "\n"))")
+    }
+}

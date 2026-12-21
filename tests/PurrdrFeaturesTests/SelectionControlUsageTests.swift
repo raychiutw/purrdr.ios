@@ -9,8 +9,6 @@ struct SelectionControlUsageTests {
     static let nonInlinePickerAllowance = [
         // 左上角的主機篩選(主機數量沒有上限)。
         "TopNavigationView.swift": 1,
-        // 新增聊天第一步「新的聊天／舊的 session」:頁面層級的兩路切換(#1554),不是選項清單。
-        "NewChatView.swift": 1,
     ]
     /// 可以把 Picker 放在選單裡的檔案：主機篩選與主機挑選鈕,以及左上角 Agents／Spaces 切換鈕的長按選單(#391,SpacesListView)。
     static let hostMenuFiles: Set = ["HostPickerViews.swift", "TopNavigationView.swift", "DataUsageView.swift", "SpacesListView.swift"]

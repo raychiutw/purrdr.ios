@@ -44,8 +44,12 @@ final class NewChatUITests: XCTestCase {
         XCTAssertFalse(app.buttons["folderPicker.up"].exists)
         app.buttons["folderPicker.crumb.1"].tap()
         XCTAssertTrue(app.buttons["folderPicker.row.reports"].waitUntilExists(timeout: 5), "點麵包屑沒有回到 ledger")
-        app.buttons["folderPicker.row.reports"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5))
+        // 手動輸入路徑收在瀏覽頁(#1554):直接打位置就列出那個資料夾(同一頁,不另開畫面)。
+        let pathField = app.textFields["folderPicker.path"]
+        XCTAssertTrue(pathField.waitUntilExists(timeout: 5), "瀏覽頁沒有輸入資料夾位置的欄位")
+        pathField.tap()
+        pathField.typeEnglish("/Users/demo/ledger/reports\n")
+        XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5), "打位置沒有列出那個資料夾")
         app.buttons["folderPicker.use"].tap()
 
         // 一次回到新增聊天頁:資料夾瀏覽整個不在了(不是退到上一層資料夾)。
@@ -116,5 +120,28 @@ final class NewChatUITests: XCTestCase {
 
         XCTAssertTrue(sheet.waitUntilGone(timeout: 15), "開始後新增聊天沒有收掉")
         XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有進到新 pane 的終端機")
+    }
+
+    /// 最大輔助字級(spec #1555 User Story 25):字級真的變大(模式列變高),兩條路的主要操作仍看得到、點得到、不被截斷。
+    @MainActor
+    func testTwoPathsStayUsableAtAccessibilityTextSize() {
+        let app = XCUIApplication.launchUITesting(contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        app.openNewChat()
+        XCTAssertTrue(app.element("newChat.page").waitUntilExists(timeout: 10), "沒有開出新增對話")
+        let oldSession = app.buttons["Old Session"].firstMatch
+        XCTAssertTrue(oldSession.waitUntilExists(timeout: 10), "沒有「舊的 session」選項")
+        // 先確認字級真的生效:預設字級的勾選列約 44pt,最大輔助字級文字會放大、列明顯變高。
+        XCTAssertGreaterThan(oldSession.frame.height, 60, "字級沒有變大,後面的斷言會恆真")
+
+        oldSession.tap()
+        XCTAssertTrue(app.element("newChat.sessions").waitUntilExists(timeout: 10), "舊的 session 沒有列出整台主機的清單")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'newChat.session.'")).firstMatch.waitUntilExists(timeout: 5), "清單沒有 session 列")
+
+        app.buttons["New Chat"].firstMatch.tap()
+        let chooseFolder = app.buttons["newChat.chooseFolder"]
+        XCTAssertTrue(app.scrollIntoView(chooseFolder, search: .both, limit: 12, timeout: 10), "最大字級下沒有「選擇其他資料夾…」")
+        chooseFolder.tap()
+        XCTAssertTrue(app.buttons["folderPicker.row.ledger"].waitUntilExists(timeout: 10), "最大字級下資料夾瀏覽沒有列出資料夾")
+        XCTAssertTrue(app.buttons["folderPicker.use"].isHittable, "最大字級下 ✓ 點不到")
     }
 }
