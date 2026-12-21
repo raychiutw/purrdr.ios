@@ -149,5 +149,39 @@ final class ChatListLayout: UICollectionViewFlowLayout {
         }
         return context
     }
+
+    // MARK: - 量到真實高度後的重排
+
+    struct MeasuredChange {
+        var indexPath: IndexPath
+        var minY: CGFloat
+        var oldHeight: CGFloat
+        var newHeight: CGFloat
+    }
+
+    /// 呼叫端已把真實高度寫進 delegate 用的高度記錄:重新向 delegate 要列高、重排,
+    /// 並在同一個 context 補上位移(算法與自適應時相同,多列依位置由上往下累計內容高度)。
+    func invalidateForMeasuredHeights(_ changes: [MeasuredChange]) {
+        let context = UICollectionViewFlowLayoutInvalidationContext()
+        context.invalidateFlowLayoutDelegateMetrics = true
+        context.invalidateFlowLayoutAttributes = true
+        if let collectionView, let positioning {
+            var contentHeight = super.collectionViewContentSize.height
+            let visibleTop = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
+            var total = 0.0
+            for change in changes {
+                let adjustment = positioning.value.offsetAdjustment(
+                    rowMinY: change.minY, oldHeight: change.oldHeight, newHeight: change.newHeight,
+                    visibleTop: visibleTop, contentHeight: contentHeight, visibleHeight: visibleHeight)
+                total += adjustment
+                contentHeight += change.newHeight - change.oldHeight
+            }
+            if total != 0 {
+                probe?.noteLayoutAdjustment(points: total)
+                context.contentOffsetAdjustment.y += CGFloat(total)
+            }
+        }
+        invalidateLayout(with: context)
+    }
 }
 #endif
