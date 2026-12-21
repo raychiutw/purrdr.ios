@@ -607,7 +607,6 @@ public final class AddHostGuideModel {
     private func installAdvancedInstructions(isWindows: Bool) -> [AddHostGuideInstruction] {
         let script = Self.hostServiceReleases + (isWindows ? "install.ps1" : "install.sh")
         var steps = [
-            AddHostGuideInstruction(text: String(localized: "HTTPS port. Default 443."), command: "--https-port <port>"),
             AddHostGuideInstruction(text: String(localized: "herdr session name."), command: "--session <name>"),
             AddHostGuideInstruction(text: String(localized: "Turn automatic updates on."), command: "--auto-update"),
             AddHostGuideInstruction(text: String(localized: "Turn automatic updates off."), command: "--no-auto-update"),
@@ -619,22 +618,26 @@ public final class AddHostGuideModel {
         if isWindows {
             steps += [
                 AddHostGuideInstruction(
-                    text: String(localized: "On Windows, irm | iex cannot take options. Use this form instead (example: HTTPS port 9443)."),
-                    command: "& ([scriptblock]::Create((irm \(script)))) --https-port 9443"),
+                    text: String(localized: "On Windows, irm | iex cannot take options. Use this form instead (example: herdr session work)."),
+                    command: "& ([scriptblock]::Create((irm \(script)))) --session work"),
                 AddHostGuideInstruction(
                     text: String(localized: "Or set an environment variable first."),
-                    command: "$env:PURRDR_HTTPS_PORT=9443; irm \(script) | iex"),
+                    command: "$env:PURRDR_SESSION='work'; irm \(script) | iex"),
             ]
         } else {
             steps += [
                 AddHostGuideInstruction(
-                    text: String(localized: "Pass options after sh -s -- (example: HTTPS port 9443)."),
-                    command: "curl -fsSL \(script) | sh -s -- --https-port 9443"),
+                    text: String(localized: "Pass options after sh -s -- (example: herdr session work)."),
+                    command: "curl -fsSL \(script) | sh -s -- --session work"),
                 AddHostGuideInstruction(
                     text: String(localized: "Or put an environment variable before sh."),
-                    command: "curl -fsSL \(script) | PURRDR_HTTPS_PORT=9443 sh -s --"),
+                    command: "curl -fsSL \(script) | PURRDR_SESSION=work sh -s --"),
             ]
         }
+        steps.append(
+            AddHostGuideInstruction(
+                text: String(localized: "To change the HTTPS port, run this on that host after installing."),
+                command: "purrdr tailscale set --https-port <port>"))
         steps.append(
             AddHostGuideInstruction(
                 text: String(localized: "See all install options on the website."),

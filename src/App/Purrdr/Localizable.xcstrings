@@ -7812,17 +7812,6 @@
         }
       }
     },
-    "HTTPS port. Default 443." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTPS 埠，預設 443。"
-          }
-        }
-      }
-    },
     "Has Purrdr Plus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11497,13 +11486,13 @@
         }
       }
     },
-    "On Windows, irm | iex cannot take options. Use this form instead (example: HTTPS port 9443)." : {
+    "On Windows, irm | iex cannot take options. Use this form instead (example: herdr session work)." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Windows 的 irm | iex 不能帶選項，請改用這個寫法（範例：HTTPS 埠 9443）。"
+            "value" : "Windows 的 irm | iex 不能帶選項，請改用這個寫法（範例：herdr session work）。"
           }
         }
       }
@@ -12542,13 +12531,13 @@
         }
       }
     },
-    "Pass options after sh -s -- (example: HTTPS port 9443)." : {
+    "Pass options after sh -s -- (example: herdr session work)." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選項放在 sh -s -- 後面（範例：HTTPS 埠 9443）。"
+            "value" : "選項放在 sh -s -- 後面（範例：herdr session work）。"
           }
         }
       }
@@ -21560,6 +21549,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為了顯示方案用量，Purrdr 會更改這台主機上的一項 Claude Code 設定(以帳號「%@」)。關閉後會還原。"
+          }
+        }
+      }
+    },
+    "To change the HTTPS port, run this on that host after installing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要改 HTTPS 埠，安裝後在那台主機上執行這行。"
           }
         }
       }
