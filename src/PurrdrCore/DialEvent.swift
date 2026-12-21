@@ -38,7 +38,7 @@ public enum DialFailure: Sendable, Equatable {
         switch error {
         case let error as HostServiceError:
             switch error {
-            case .hostIdentityChanged, .hostIdentityMissing, .hostIdentityInvalid: return .identityMismatch
+            case .hostIdentityChanged, .hostIdentityMissing, .hostIdentityInvalid, .tlsKeyChanged: return .identityMismatch
             case .notPaired, .deviceTokenInvalid, .deviceTokenRevoked: return .needsPairing
             case .devicePendingApproval, .pairingCodeInvalid, .pairingCodeExpired, .protocolVersionUnsupported, .hostServiceUpdateRequired,
                 .herdrUnavailable, .herdrCapabilityMissing, .readOnlyDevice, .unsupported, .paneChanged, .queueFull, .queueItemUnknown,

@@ -16,7 +16,7 @@ public struct HostServicePairing: Sendable {
     ) async throws -> PairedDevice {
         let body = try JSONEncoder().encode(HostServiceProtocol.PairRequest(pairingCode: pairingCode, deviceName: deviceName, deviceApproval: true))
         traffic?(.sent, body.count)
-        let response = try await http.post(address.pairURL, bearerToken: nil, body: body)
+        let response = try await http.post(address.pairURL, bearerToken: nil, body: body, tlsPin: address.tlsPin)
         traffic?(.received, response.body.count)
         guard response.status == 200 else { throw Self.error(from: response) }
         // 200 卻不是配對回應:這個位址上的不是主機服務(例如一般網頁)。
@@ -32,7 +32,7 @@ public struct HostServicePairing: Sendable {
     public func approvalStatus(
         address: HostServiceAddress, deviceToken: String, traffic: TrafficRecording? = nil
     ) async throws -> DeviceApproval {
-        let response = try await http.get(address.pairStatusURL, bearerToken: deviceToken)
+        let response = try await http.get(address.pairStatusURL, bearerToken: deviceToken, tlsPin: address.tlsPin)
         traffic?(.received, response.body.count)
         guard response.status == 200 else { throw Self.error(from: response) }
         guard let approval = try? JSONDecoder().decode(HostServiceProtocol.PairApproval.self, from: response.body) else {
@@ -43,7 +43,7 @@ public struct HostServicePairing: Sendable {
 
     /// 請主機服務撤銷這支裝置的權杖(刪除主機時)。權杖已失效也算成功。
     public func revoke(address: HostServiceAddress, deviceToken: String, traffic: TrafficRecording? = nil) async throws {
-        let response = try await http.post(address.revokeURL, bearerToken: deviceToken, body: nil)
+        let response = try await http.post(address.revokeURL, bearerToken: deviceToken, body: nil, tlsPin: address.tlsPin)
         traffic?(.received, response.body.count)
         guard (200..<300).contains(response.status) else {
             let error = Self.error(from: response)

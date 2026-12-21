@@ -211,6 +211,10 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
                 steps: [Step(String(localized: "Check that you’re connecting to the right host, then try again."))])
         case .hostIdentityChanged:
             return Finding(kind: kind, headline: String(localized: "This host doesn’t look like the one you added"), steps: [checkFirst, removeAndAdd])
+        case .tlsKeyChanged:
+            return Finding(
+                kind: kind, headline: String(localized: "The host’s TLS key has changed"),
+                steps: [Step(String(localized: "Pair again: on the host, get a new pairing QR code, then scan it here."))])
         case .hostIdentityMissing:
             return Finding(kind: kind, headline: String(localized: "This host didn’t show who it is"), steps: [checkFirst, removeAndAdd])
         default:

@@ -187,7 +187,8 @@ extension SyncedHost {
             host.connection = .openSSH(settings, authentication: host.authentication ?? .deviceKey)
         case .https:
             guard let hostService else { return nil }
-            host.connection = .https(hostService)
+            // 後台沒有指紋欄位:位址沒變時保留這支裝置已釘的 TLS 指紋。
+            host.connection = .https(hostService.carryingTLSPin(of: existing?.connection.hostService))
         case .relay:
             // 中繼主機不經後台同步:收到就當不完整的資料略過(舊後台或別的裝置不會送這種)。
             return nil
@@ -203,7 +204,7 @@ extension SyncedHost {
     private func changesAddress(of existing: HostConfiguration) -> Bool {
         switch connectionMethod {
         case .https:
-            return hostService != existing.hostService
+            return hostService?.url != existing.hostService?.url
         case .relay:
             return false
         case .tailscaleSSH, .openSSH:

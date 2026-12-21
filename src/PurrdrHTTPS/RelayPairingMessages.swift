@@ -35,6 +35,8 @@ public struct RelayPairingInvitation: Equatable, Sendable {
     public let address: String
     public let pairingCode: String
     public let relay: Relay?
+    /// 主機 TLS 公鑰的指紋(`tf`,purrdr.host ADR-0036);沒有就用系統 CA。
+    public let tlsPin: TLSKeyFingerprint?
 
     /// 不是 `purrdr://pair`、缺配對碼,或沒有中繼欄位而缺位址時回 `nil`。
     public init?(link: URL) {
@@ -49,6 +51,13 @@ public struct RelayPairingInvitation: Equatable, Sendable {
         let parsedRelay = Self.relay(from: values)
         let address = values["address"] ?? ""
         guard parsedRelay != nil || !address.isEmpty else { return nil }
+        // `tf` 有帶但不合規:當成壞連結,不退回系統 CA(不降級)。
+        var pin: TLSKeyFingerprint?
+        if let text = values["tf"] {
+            guard let parsedPin = TLSKeyFingerprint(base64URL: text) else { return nil }
+            pin = parsedPin
+        }
+        tlsPin = pin
         self.address = address
         pairingCode = code
         relay = parsedRelay

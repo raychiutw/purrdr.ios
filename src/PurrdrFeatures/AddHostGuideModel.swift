@@ -318,6 +318,7 @@ public final class AddHostGuideModel {
     }
 
     private func load(_ address: HostServiceAddress) {
+        loadedAddress = address
         pairAddress = address.hostName
         pairPort = String(address.port)
     }
@@ -815,12 +816,19 @@ public final class AddHostGuideModel {
 
     private var draft: HostConnectionDraft? { kind == .https ? httpsDraft : sshDraft }
 
+    /// 帶入欄位的位址(掃到的 QR 或已存的連線);位址與 Port 沒改時,組出的位址沿用它的 TLS 指紋。
+    private var loadedAddress: HostServiceAddress?
+
+    /// 欄位目前組成的 HTTPS 位址,帶著釘住的 TLS 指紋(位址改了就不再適用)。
+    package var enteredHostServiceAddress: HostServiceAddress? {
+        HostServiceAddress(
+            addressField: pairAddress.trimmingCharacters(in: .whitespaces), portField: pairPort, policy: addressPolicy)?
+            .carryingTLSPin(of: loadedAddress)
+    }
+
     private var httpsDraft: HostConnectionDraft? {
         let code = pairingCode.trimmingCharacters(in: .whitespaces).uppercased()
-        guard !code.isEmpty,
-            let address = HostServiceAddress(
-                addressField: pairAddress.trimmingCharacters(in: .whitespaces), portField: pairPort, policy: addressPolicy)
-        else { return nil }
+        guard !code.isEmpty, let address = enteredHostServiceAddress else { return nil }
         return HostConnectionDraft(
             name: presetName ?? Self.defaultName(for: address.hostName), connection: .https(address, pairingCode: code))
     }

@@ -12487,6 +12487,17 @@
         }
       }
     },
+    "Pair again: on the host, get a new pairing QR code, then scan it here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新配對：在主機上取得新的配對 QR code，再到這裡掃描。"
+          }
+        }
+      }
+    },
     "Pair this device with the host first. Then you can turn on notifications." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18919,6 +18930,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機不會馬上退回舊版,等穩定版出了新版本才會換過去。"
+          }
+        }
+      }
+    },
+    "The host’s TLS key has changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的 TLS 金鑰已更換"
+          }
+        }
+      }
+    },
+    "The host’s TLS key has changed. Pair again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的 TLS 金鑰已更換，請重新配對"
           }
         }
       }

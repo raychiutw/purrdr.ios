@@ -152,11 +152,19 @@ public final class HostEditorModel {
 
     /// 編輯已存的 HTTPS 連線:位址與 Port 跟已存的不同。
     private var addressChanged: Bool {
-        guard let saved = existing?.hostService, let entered = HostServiceAddress(addressField: address, portField: port, policy: addressPolicy) else {
+        guard let saved = existing?.hostService, let entered = enteredHostServiceAddress else {
             // 還沒填完整的位址:只要跟已存的欄位字面不同就算改了。
             return existing?.hostService.map { $0.hostName != address.trimmingCharacters(in: .whitespaces) } ?? false
         }
         return entered != saved
+    }
+
+    /// 帶入欄位的位址(掃到的 QR 或已存的連線);位址與 Port 沒改時,欄位組出的位址沿用它的 TLS 指紋。
+    private var loadedHostService: HostServiceAddress?
+
+    /// 欄位目前組成的 HTTPS 位址;位址與 Port 沒動時帶著釘住的 TLS 指紋(指紋跟位址走,改了就不再適用)。
+    package var enteredHostServiceAddress: HostServiceAddress? {
+        HostServiceAddress(addressField: address, portField: port, policy: addressPolicy)?.carryingTLSPin(of: loadedHostService)
     }
 
     /// 這次編輯器作用的連線方式(#1269);沒有 = 新主機或編輯目前使用那一組。
@@ -341,6 +349,7 @@ public final class HostEditorModel {
 
     /// HTTPS 位址拆成位址欄位與 Port 欄位(舊資料 `https://x:8443` 也一樣)。
     private func loadHostService(_ hostService: HostServiceAddress) {
+        loadedHostService = hostService
         address = hostService.hostName
         loadPort(hostService.port)
     }
@@ -589,7 +598,7 @@ public final class HostEditorModel {
         let name = name.trimmingCharacters(in: .whitespaces)
         // 配對碼是大寫字母：硬體鍵盤與貼上打的小寫也算(#236)。
         let code = pairingCode.trimmingCharacters(in: .whitespaces).uppercased()
-        guard !name.isEmpty, let address = HostServiceAddress(addressField: address, portField: port, policy: addressPolicy) else { return nil }
+        guard !name.isEmpty, let address = enteredHostServiceAddress else { return nil }
         guard !code.isEmpty || !needsPairingCode else { return nil }
         return Draft(name: name, connection: .https(address, pairingCode: code.isEmpty ? nil : code))
     }
