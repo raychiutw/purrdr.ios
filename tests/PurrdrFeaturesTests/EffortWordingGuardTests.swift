@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 /// effort 一律稱「推理強度」(GLOSSARY「推理強度」,#1554):程式、測試、catalog 與文件不留舊稱。
-/// GLOSSARY 自己列「避免」用詞,不在掃描範圍。
+/// GLOSSARY.md 的「避免」用詞行必須列出舊稱,所以不掃它;CHANGELOG.md、DESIGN.md、AGENTS.md 與其他文件都掃。
 @Suite("推理強度用詞守門")
 struct EffortWordingGuardTests {
     static let avoided = ["投入程度", "思考深度", "思考強度"]
@@ -12,7 +12,7 @@ struct EffortWordingGuardTests {
     }
 
     private static func files() -> [URL] {
-        var result = ["DESIGN.md", "AGENTS.md", "src/App/Purrdr/Localizable.xcstrings"].map { root.appendingPathComponent($0) }
+        var result = ["DESIGN.md", "AGENTS.md", "CHANGELOG.md", "src/App/Purrdr/Localizable.xcstrings"].map { root.appendingPathComponent($0) }
         for folder in ["src", "tests", "docs"] {
             let base = root.appendingPathComponent(folder)
             guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { continue }

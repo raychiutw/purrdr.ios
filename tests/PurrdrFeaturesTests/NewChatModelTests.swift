@@ -68,25 +68,6 @@ struct NewChatModelTests {
         #expect(!picker.canGoUp)
     }
 
-    @Test("資料夾瀏覽可以直接輸入位置:列出那個資料夾、前後空白忽略、空白不動作;打不開的位置顯示錯誤")
-    func pickerGoesToTypedPath() async {
-        let folders = ScriptedNewChatFolders()
-        await folders.expect("", Self.listing("/Users/demo", ["ledger"]))
-        await folders.expect("/Users/demo/ledger/reports", Self.listing("/Users/demo/ledger/reports", []))
-        let picker = FolderPickerModel(folders: folders, start: nil)
-        await picker.load()
-
-        await picker.goTo("   ")
-        #expect(picker.chosenPath == "/Users/demo")
-
-        await picker.goTo("  /Users/demo/ledger/reports \n")
-        #expect(picker.state == .loaded(NewChatFolderListing(path: "/Users/demo/ledger/reports", folders: [])))
-        #expect(picker.chosenPath == "/Users/demo/ledger/reports")
-
-        await picker.goTo("/nowhere")
-        if case .failed = picker.state {} else { Issue.record("打不開的位置應該顯示錯誤: \(picker.state)") }
-    }
-
     @Test("資料夾瀏覽的路徑麵包屑(比照檔案頁，實機回報 2026-11-20):家目錄以「~」開頭，點一段回到那一層")
     func pickerBreadcrumbs() async throws {
         let folders = ScriptedNewChatFolders()

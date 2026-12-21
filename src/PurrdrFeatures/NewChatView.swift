@@ -265,7 +265,7 @@ public struct NewChatView: View {
                 .accessibilityIdentifier("newChat.chooseFolder")
             } else {
                 // 主機服務太舊、不能瀏覽時才在主畫面輸入資料夾位置。
-                TextField("Folder", text: $model.folder, prompt: Text(verbatim: "/Users/you/projects/app"))
+                TextField("Folder", text: $model.folder)
                     .inputFieldTint()
                     .font(.purrdr(.inlineCode(of: .body)))
                     .autocorrectionDisabled()
@@ -509,7 +509,7 @@ public struct NewChatView: View {
     }
 }
 
-/// 新增對話的資料夾瀏覽:一頁、原地換資料夾(點子資料夾、麵包屑、直接打位置都在同一頁),
+/// 新增對話的資料夾瀏覽:一頁、原地換資料夾(點子資料夾、麵包屑都在同一頁),
 /// 所以右上 ✓ 選定後只退一次、直接回到新增對話頁,不逐層彈回(#1554)。左上系統「<」離開瀏覽、不選。
 private struct FolderPickerRoot: View {
     let model: NewChatModel
@@ -534,7 +534,6 @@ private struct FolderPickerRoot: View {
 struct FolderPickerView: View {
     let model: FolderPickerModel
     let onChoose: (String) -> Void
-    @State private var typedPath = ""
 
     private var title: LocalizedStringKey {
         LocalizedStringKey(model.chosenPath.map { ($0 as NSString).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Choose Folder"))
@@ -556,24 +555,6 @@ struct FolderPickerView: View {
                             Task { await model.go(to: crumb) }
                         }
                     }
-                    // 進階:直接打資料夾位置。
-                    TextField("Type a Location", text: $typedPath, prompt: Text(verbatim: "~/projects/app"))
-                        .inputFieldTint()
-                        .font(.purrdr(.inlineCode(of: .body)))
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.asciiCapable)
-                        #endif
-                        .submitLabel(.go)
-                        .onSubmit {
-                            let path = typedPath
-                            typedPath = ""
-                            Task { await model.goTo(path) }
-                        }
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
-                        .accessibilityIdentifier("folderPicker.path")
                 }
             }
             // 完成動作在右上 ✓(同有確認動作的畫面;tab bar 保留著,所以不放在底部工具列,會與 tab bar 重疊)。

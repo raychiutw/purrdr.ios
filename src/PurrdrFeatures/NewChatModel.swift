@@ -53,13 +53,6 @@ public final class FolderPickerModel {
         await list(child)
     }
 
-    /// 直接打資料夾位置(進階):列出那個資料夾;空白不動作。
-    public func goTo(_ path: String) async {
-        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        await list(trimmed)
-    }
-
     public func goUp() async {
         guard let parent = navigation.parent else { return }
         await list(parent)

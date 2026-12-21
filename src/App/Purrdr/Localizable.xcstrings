@@ -22285,17 +22285,6 @@
         }
       }
     },
-    "Type a Location" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸入資料夾位置"
-          }
-        }
-      }
-    },
     "Type the 6 digits shown on the other device." : {
       "extractionState" : "manual",
       "localizations" : {

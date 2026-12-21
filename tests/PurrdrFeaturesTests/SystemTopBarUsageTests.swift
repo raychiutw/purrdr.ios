@@ -142,6 +142,15 @@ struct NewChatPushUsageTests {
         #expect(!view.contains(".appSheetList()"), "pushed 頁面用 appGroupedList")
     }
 
+    @Test("新增聊天選資料夾只靠瀏覽點選:瀏覽頁沒有手動輸入欄,後備輸入欄也不放 ~/ 之類會誤解的範例(使用者決定)")
+    func folderPickerHasNoTypedPath() throws {
+        let view = try SourceScan.file("NewChatView.swift")
+        #expect(!view.contains("folderPicker.path"), "瀏覽頁不放輸入路徑欄")
+        #expect(!view.contains("Type a Location"))
+        #expect(!view.contains("\"~/"), "不放 ~/ 開頭的範例")
+        #expect(!(try SourceScan.file("NewChatModel.swift")).contains("func goTo("), "沒有手輸路徑的入口")
+    }
+
     @Test("資料夾列是系統 NavigationLink,不自放 chevron、不用 plain 按鈕(#621)")
     func folderRowsUseNavigationLink() throws {
         let browser = try SourceScan.file("FolderBrowserView.swift")

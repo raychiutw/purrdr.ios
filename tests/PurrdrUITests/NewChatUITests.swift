@@ -44,12 +44,9 @@ final class NewChatUITests: XCTestCase {
         XCTAssertFalse(app.buttons["folderPicker.up"].exists)
         app.buttons["folderPicker.crumb.1"].tap()
         XCTAssertTrue(app.buttons["folderPicker.row.reports"].waitUntilExists(timeout: 5), "點麵包屑沒有回到 ledger")
-        // 手動輸入路徑收在瀏覽頁(#1554):直接打位置就列出那個資料夾(同一頁,不另開畫面)。
-        let pathField = app.textFields["folderPicker.path"]
-        XCTAssertTrue(pathField.waitUntilExists(timeout: 5), "瀏覽頁沒有輸入資料夾位置的欄位")
-        pathField.tap()
-        pathField.typeEnglish("/Users/demo/ledger/reports\n")
-        XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5), "打位置沒有列出那個資料夾")
+        XCTAssertFalse(app.textFields["folderPicker.path"].exists, "選資料夾只靠瀏覽點選,瀏覽頁不放輸入路徑欄")
+        app.buttons["folderPicker.row.reports"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5), "點 reports 沒有進到空資料夾")
         app.buttons["folderPicker.use"].tap()
 
         // 一次回到新增聊天頁:資料夾瀏覽整個不在了(不是退到上一層資料夾)。
