@@ -1,5 +1,6 @@
 import Crypto
 import Foundation
+import PurrdrCore
 import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
@@ -84,7 +85,8 @@ struct RelayPairingVectorTests {
         let qr = try #require(root["qr"] as? [String: Any])
         let inputs = try #require(qr["inputs"] as? [String: String])
         let links = try #require(qr["links"] as? [String: String])
-        let url = try #require(URL(string: try #require(links["tls"])))
+        let text = try #require(links["tls"])
+        let url = try #require(URL(string: text))
 
         let invitation = try #require(RelayPairingInvitation(link: url))
 
@@ -99,7 +101,8 @@ struct RelayPairingVectorTests {
         let qr = try #require(root["qr"] as? [String: Any])
         let inputs = try #require(qr["inputs"] as? [String: String])
         let links = try #require(qr["links"] as? [String: String])
-        let url = try #require(URL(string: try #require(links["tls_relay_compact"])))
+        let text = try #require(links["tls_relay_compact"])
+        let url = try #require(URL(string: text))
 
         let invitation = try #require(RelayPairingInvitation(link: url))
 
@@ -111,7 +114,8 @@ struct RelayPairingVectorTests {
     func linksWithoutTLSPin(name: String) throws {
         let qr = try #require(root["qr"] as? [String: Any])
         let links = try #require(qr["links"] as? [String: String])
-        let url = try #require(URL(string: try #require(links[name])))
+        let text = try #require(links[name])
+        let url = try #require(URL(string: text))
 
         #expect(try #require(RelayPairingInvitation(link: url)).tlsPin == nil)
         #expect(try HostServicePairingLink(url: url).address.tlsPin == nil)
@@ -122,7 +126,8 @@ struct RelayPairingVectorTests {
         let qr = try #require(root["qr"] as? [String: Any])
         let inputs = try #require(qr["inputs"] as? [String: String])
         let links = try #require(qr["links"] as? [String: String])
-        let url = try #require(URL(string: try #require(links["tls"])))
+        let text = try #require(links["tls"])
+        let url = try #require(URL(string: text))
 
         let link = try HostServicePairingLink(url: url)
 
