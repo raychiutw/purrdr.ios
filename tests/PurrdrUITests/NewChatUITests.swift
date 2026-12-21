@@ -135,7 +135,7 @@ final class NewChatUITests: XCTestCase {
 
         oldSession.tap()
         XCTAssertTrue(app.element("newChat.sessions").waitUntilExists(timeout: 10), "舊的 session 沒有列出整台主機的清單")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'newChat.session.'")).firstMatch.waitUntilExists(timeout: 5), "清單沒有 session 列")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'newChat.session.'")).firstMatch.waitUntilExists(timeout: 5), "清單沒有 session 列")
 
         app.buttons["New Chat"].firstMatch.tap()
         let chooseFolder = app.buttons["newChat.chooseFolder"]
