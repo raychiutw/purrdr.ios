@@ -1666,17 +1666,6 @@
         }
       }
     },
-    "Admin Console" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理主控台"
-          }
-        }
-      }
-    },
     "Advanced · needs the open-source tailscaled version on the Mac" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6822,17 +6811,6 @@
         }
       }
     },
-    "Download Page" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下載頁"
-          }
-        }
-      }
-    },
     "Download and Share" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7636,17 +7614,6 @@
         }
       }
     },
-    "Get Tailscale on both devices" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兩邊都裝好 Tailscale"
-          }
-        }
-      }
-    },
     "Get a notification when a command in a terminal finishes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8072,17 +8039,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機同步需要 Purrdr Plus。"
-          }
-        }
-      }
-    },
-    "Host address" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機位址"
           }
         }
       }
@@ -8719,17 +8675,6 @@
         }
       }
     },
-    "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Tailscale 管理主控台開啟 DNS 頁，打開 MagicDNS 與 HTTPS Certificates。"
-          }
-        }
-      }
-    },
     "Inserted /%@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8862,6 +8807,17 @@
         }
       }
     },
+    "IP or URL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP 或網址"
+          }
+        }
+      }
+    },
     "It didn’t finish. Tap to see why." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8968,17 +8924,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前在 %@ 名下。轉移後,付款方式與續訂日不變,之後的續訂歸這個會員;原會員會失去 Plus,它的通知與主機同步會停止。"
-          }
-        }
-      }
-    },
-    "I’ve Got Tailscale on Both" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兩邊都裝好了"
           }
         }
       }
@@ -11607,17 +11552,6 @@
         }
       }
     },
-    "On that host, install Tailscale and sign in with the same account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機裝 Tailscale，用同一個帳號登入。"
-          }
-        }
-      }
-    },
     "On that host, open PowerShell as an administrator (right-click it and choose Run as administrator)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11834,17 +11768,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和那台主機連同一個 Wi-Fi"
-          }
-        }
-      }
-    },
-    "On this iPhone, install Tailscale and sign in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在這支 iPhone 裝 Tailscale 並登入。"
           }
         }
       }
@@ -21637,6 +21560,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為了顯示方案用量，Purrdr 會更改這台主機上的一項 Claude Code 設定(以帳號「%@」)。關閉後會還原。"
+          }
+        }
+      }
+    },
+    "To use Tailscale, run purrdr tailscale set on that host, then run purrdr pair to scan the QR code or type the address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要用 Tailscale 時，先在那台主機上執行 purrdr tailscale set，再執行 purrdr pair，掃 QR code 或輸入位址。"
           }
         }
       }

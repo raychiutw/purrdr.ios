@@ -145,7 +145,6 @@ final class AddHostUITests: XCTestCase {
         app.buttons["guide.option.linux"].tap()
         app.buttons["guide.option.https"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
-        app.buttons["guide.next"].tapWhenReady()
         XCTAssertTrue(app.buttons["Enter It Manually"].firstMatch.waitUntilExists(timeout: 5), "沒有到配對那一頁")
     }
 

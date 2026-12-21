@@ -251,7 +251,6 @@ struct AddHostGuideView: View {
     private var heroSymbol: String {
         switch step {
         case .kind: "link"
-        case .tailscale: "network"
         case .install: "square.and.arrow.down"
         case .pair: "qrcode.viewfinder"
         case .system: "desktopcomputer"
@@ -271,7 +270,6 @@ struct AddHostGuideView: View {
     private var title: LocalizedStringKey {
         switch step {
         case .kind: "How do you want to connect to your host?"
-        case .tailscale: "Get Tailscale on both devices"
         case .system: "What kind of host is it?"
         case .install: "Install the Purrdr host service"
         case .pair: "Pair this iPhone with the host"
@@ -313,8 +311,6 @@ struct AddHostGuideView: View {
     @ViewBuilder
     private var content: some View {
         switch step {
-        case .tailscale:
-            instructions(model.tailscaleInstructions)
         case .install:
             instructions(model.installInstructions)
         case .pair:
@@ -348,7 +344,7 @@ struct AddHostGuideView: View {
     private var manualPairing: some View {
         DisclosureGroup(isExpanded: $manualExpanded) {
             VStack(spacing: 12) {
-                pairField(.pairAddress, label: "Host address", text: $model.pairAddress, prompt: "studio.tail1234.ts.net")
+                pairField(.pairAddress, label: "IP or URL", text: $model.pairAddress, prompt: "studio.tail1234.ts.net")
                 if model.pairAddressNeedsHTTPS {
                     Text("The address needs to be https.")
                         .font(.footnote)
@@ -780,22 +776,21 @@ struct AddHostGuideView: View {
     private var panelContent: some View {
         switch step {
         case .kind:
-            if model.recommendedKind == .https {
-                httpsOption
-                sshOption
-            } else {
-                sshOption
-                httpsOption
+            ForEach(model.availableKinds, id: \.self) { kind in
+                switch kind {
+                case .https: httpsOption
+                case .ssh: sshOption
+                case .relay:
+                    // 中繼模式(#1330):不需要登入或 Cloudflare 權杖(沒有中繼服務時引導部署)。
+                    option(
+                        "relay", "Relay Mode", detail: "Connect through your own relay. No Tailscale needed.",
+                        symbol: "antenna.radiowaves.left.and.right"
+                    ) {
+                        model.choose(.relay)
+                        showRelaySetup = true
+                    }
+                }
             }
-            // 中繼模式(#1330):不需要登入或 Cloudflare 權杖(沒有中繼服務時引導部署)。
-            if model.offersRelaySetup {
-                option(
-                    "relay", "Relay Mode", detail: "Connect through your own relay. No Tailscale needed.",
-                    symbol: "antenna.radiowaves.left.and.right"
-                ) { showRelaySetup = true }
-            }
-        case .tailscale:
-            primary("I’ve Got Tailscale on Both", id: "guide.next", enabled: true) { model.advance() }
         case .install:
             primary("I’ve Installed It", id: "guide.next", enabled: true) { model.advance() }
         case .pair:
