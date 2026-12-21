@@ -416,7 +416,7 @@ struct FontSizeMenu: View {
             }
             // 有可隱藏的 CLI 狀態列才有(舊主機、非 Claude Code 沒有):預設隱藏,存這支裝置(#1378)。
             if let host = model as? any StatusBarHosting, host.offersHidingCLIStatusBar {
-                Section("Display") {
+                Section("Terminal Display") {
                     Toggle("Hide Claude Code Status Bar", systemImage: "rectangle.bottomthird.inset.filled", isOn: Binding(
                         get: { host.hidesCLIStatusBar },
                         set: { host.setHidesCLIStatusBar($0) }))

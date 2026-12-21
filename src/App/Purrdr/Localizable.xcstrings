@@ -17656,6 +17656,23 @@
         }
       }
     },
+    "Terminal Display" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal Display"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示"
+          }
+        }
+      }
+    },
     "Terminal Input" : {
       "extractionState" : "manual",
       "localizations" : {
