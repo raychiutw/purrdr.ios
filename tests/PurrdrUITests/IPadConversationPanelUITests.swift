@@ -34,7 +34,7 @@ final class IPadConversationPanelUITests: XCTestCase {
 
         XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
         XCTAssertTrue(app.element("usage.sheet.context").waitUntilExists(timeout: 5), "面板沒有用量")
-        XCTAssertFalse(app.element("panel.model").exists, "面板不該再有模型與思考深度")
+        XCTAssertFalse(app.element("panel.model").exists, "面板不該再有模型與推理強度")
         XCTAssertFalse(app.buttons["Accept Edits"].firstMatch.exists, "面板不該再有權限模式")
         XCTAssertFalse(app.element("panel.todos").exists || app.element("panel.backgroundAgents").exists, "面板不該再有待辦與背景子 Agent")
     }

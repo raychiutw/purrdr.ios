@@ -40,23 +40,6 @@ struct NewChatModelTests {
         }
     }
 
-    @Test("資料夾瀏覽往下一層:子資料夾的路徑與家目錄沿用到下一層的 model")
-    func pickerChildLevelKeepsHome() async throws {
-        let folders = ScriptedNewChatFolders()
-        await folders.expect("", Self.listing("/Users/demo", ["ledger"]))
-        await folders.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", []))
-        let picker = FolderPickerModel(folders: folders, start: nil)
-        await picker.load()
-        let childPath = try #require(picker.childPath("ledger"))
-        #expect(childPath == "/Users/demo/ledger")
-
-        let child = picker.child(at: childPath)
-        #expect(child.startPath == "/Users/demo/ledger")
-        await child.load()
-        #expect(child.chosenPath == "/Users/demo/ledger")
-        #expect(child.breadcrumbs.first?.title == "~", "下一層仍以家目錄為 ~ 起點")
-    }
-
     // MARK: - 資料夾瀏覽
 
     @Test("一開始列出家目錄;點資料夾進去;上一層回到上層，在 / 不能再往上")

@@ -269,19 +269,19 @@ final class DailySmokeUITests: XCTestCase {
             // 收起「⋯」選單,下一步才能重新打開。
             app.dismissConversationMenu()
         }
-        step("模型選擇 sheet 與投入程度子頁(#384)") {
-            // 輸入列收合時沒有模型膠囊:從「⋯」→ 模型與思考深度開同一張 sheet(#515)。
+        step("模型選擇 sheet 與推理強度子頁(#384)") {
+            // 輸入列收合時沒有模型膠囊:從「⋯」→ 模型與推理強度開同一張 sheet(#515)。
             app.conversationMoreItem("menu.model").tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "sheet 裡沒有模型勾選列")
             let effortRow = app.element("model.effort")
-            XCTAssertTrue(effortRow.waitUntilExists(timeout: 10), "sheet 裡沒有投入程度列")
+            XCTAssertTrue(effortRow.waitUntilExists(timeout: 10), "sheet 裡沒有推理強度列")
             effortRow.tap()
             XCTAssertTrue(app.element("effort.picker").waitUntilExists(timeout: 15), "子頁沒有層級勾選列")
             let high = app.buttons.matching(NSPredicate(format: "label CONTAINS 'High' AND NOT label CONTAINS 'Extra'")).firstMatch
             XCTAssertTrue(high.waitUntilExists(timeout: 5), "子頁沒有 High 層級")
             high.tap()
             XCTAssertTrue(high.wait(for: NSPredicate(format: "isSelected == true"), timeout: 10), "點層級沒有打勾")
-            // 返回確認投入程度並回到模型列。
+            // 返回確認推理強度並回到模型列。
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "返回後沒有回到模型列")
             // Ultracode(#1448):Demo 的 Claude 聊天由主機回報、切換走主機;開關從關變開。
@@ -490,10 +490,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.firstMatch.exists, "新增聊天是 push,tab bar 要保留")
             XCTAssertTrue(app.buttons["newChat.host"].firstMatch.exists, "新增聊天右上沒有主機選單")
             // 有輸入時離開先確認(action sheet):留在頁面;確認放棄才離開。
-            let folder = app.textFields["newChat.folder"]
-            for _ in 0..<4 where !folder.exists { page.swipeUp() }
-            folder.tap()
-            folder.typeEnglish("~/ledger")
+            // 第一步是「新的聊天／舊的 session」;切到舊的 session 讀到整台主機的清單,再切回來打第一則訊息。
+            let mode = app.element("newChat.mode")
+            XCTAssertTrue(mode.waitUntilExists(timeout: 5), "新增聊天沒有「新的聊天／舊的 session」")
+            app.buttons["Old Session"].tap()
+            XCTAssertTrue(app.element("newChat.sessions").waitUntilExists(timeout: 10), "舊的 session 沒有列出整台主機的清單")
+            XCTAssertFalse(app.buttons["newChat.chooseFolder"].exists, "舊的 session 不問資料夾")
+            app.buttons["New Chat"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["newChat.chooseFolder"].waitUntilExists(timeout: 5) || app.scrollIntoView(app.buttons["newChat.chooseFolder"], search: .down), "切回新的聊天沒有 Workspace 清單")
+            let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
+            app.scrollIntoView(message, search: .down)
+            XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
+            message.typeEnglish("ledger")
             // 鍵盤還在時第一下點擊可能只是收鍵盤、確認沒出現;以確認出現為訊號,沒出現就再點(#972)。
             let discard = app.buttons["Discard"].firstMatch
             XCTAssertTrue(app.buttons["newChat.back"].tapUntil(discard), "有輸入時離開沒有先確認")

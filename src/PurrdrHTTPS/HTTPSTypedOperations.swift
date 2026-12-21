@@ -152,10 +152,11 @@ extension HTTPSHostConnection {
         // 0.19.0 以前的主機服務不認得 `args`:送出前說明要更新,不讓它回看不懂的錯誤。
         if !fields.args.isEmpty { try await requireHostService(.agentStartArguments) }
         let timeoutMs = Self.milliseconds(request.timeout)
+        if request.model != nil || request.effort != nil { try await requireAdvertised(.agentLaunchOptions) }
         let reply = try await perform(.agentStart, deadline: HerdrClient.startDeadline(timeout: request.timeout)) {
             .agentStart(.init(
                 requestId: $0, paneId: request.paneID, name: request.name, kind: request.kind, permissionMode: fields.mode,
-                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, timeoutMs: timeoutMs,
+                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, model: request.model, effort: request.effort, timeoutMs: timeoutMs,
                 idempotencyKey: request.idempotencyKey))
         }
         guard case .agentStartResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
@@ -172,6 +173,43 @@ extension HTTPSHostConnection {
             ResumableSession(
                 id: entry.id, modified: try? Date(entry.modified, strategy: .iso8601),
                 summary: entry.summary.flatMap { $0.isEmpty ? nil : $0 })
+        }
+    }
+
+    public func listAllSessions() async throws -> HostSessionListing {
+        try await requireAdvertised(.sessionsListAll)
+        let reply = try await exchange(feature: "sessions.list") { .sessionsList(.init(requestId: $0)) }
+        guard case .sessionsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        let sessions = result.sessions.map { entry in
+            ResumableSession(
+                id: entry.id, modified: try? Date(entry.modified, strategy: .iso8601), summary: entry.summary.flatMap { $0.isEmpty ? nil : $0 },
+                agentKind: entry.agentKind?.rawValue, cwd: entry.cwd)
+        }
+        return HostSessionListing(sessions: sessions, runningUnknown: result.runningUnknown == true)
+    }
+
+    public func launchOptions(kind: String) async throws -> AgentLaunchOptions {
+        try await requireAdvertised(.agentLaunchOptions)
+        let reply = try await exchange(feature: "agent.launch_options") { .agentLaunchOptions(.init(requestId: $0, kind: kind)) }
+        guard case .agentLaunchOptionsResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        // 不認得的 support 值一律當不支援,不猜。
+        guard result.support == "supported" else { return .unsupported(kind: kind) }
+        return AgentLaunchOptions(
+            kind: result.kind,
+            models: result.models.map { model in
+                .init(
+                    value: model.value, display: model.display, defaultEffort: model.defaultEffort,
+                    efforts: model.effortOptions.map { .init(value: $0.value, display: $0.display, badge: $0.badge) })
+            },
+            defaultModel: result.defaultModel, resumeAllowsModel: result.resume.model, resumeAllowsEffort: result.resume.effort,
+            effortMayBeIgnored: result.effortMayBeIgnored)
+    }
+
+    /// 主機沒宣告 `feature`(`welcome.features`)就丟需要更新主機服務,不送出。
+    private func requireAdvertised(_ feature: HostServiceFeature) async throws {
+        let welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }
+        guard feature.isAdvertised(in: welcome.features) else {
+            throw HostServiceError.hostServiceUpdateRequired(feature, installedVersion: welcome.hostServiceVersion)
         }
     }
 

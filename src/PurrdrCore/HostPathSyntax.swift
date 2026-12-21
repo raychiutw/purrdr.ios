@@ -46,6 +46,15 @@ public enum HostPathSyntax {
         path.count > 1 && (path.hasSuffix("/") || path.hasSuffix("\\")) ? String(path.dropLast()) : path
     }
 
+    /// 兩個路徑是不是同一個資料夾:忽略結尾與 `\`／`/` 的差別;Windows 磁碟機路徑不分大小寫,POSIX 分。
+    public static func isSameFolder(_ lhs: String, _ rhs: String) -> Bool {
+        let lhsWindows = isWindowsDrivePath(lhs)
+        guard lhsWindows == isWindowsDrivePath(rhs) else { return false }
+        let left = components(lhs).map(String.init)
+        let right = components(rhs).map(String.init)
+        return lhsWindows ? left.map { $0.lowercased() } == right.map { $0.lowercased() } : left == right
+    }
+
     /// 子項目的路徑(資料夾瀏覽打開子資料夾)。
     public static func appending(_ name: String, to path: String) -> String {
         let separator = separator(of: path)

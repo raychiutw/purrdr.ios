@@ -5,7 +5,7 @@ import SwiftUI
 /// 聊天頂列用量環開的面板(#617,spec #612;合併原本的用量 sheet 與 iPad 右側 Inspector):
 /// iPad／寬視窗是錨在用量環下方的 popover(系統寬度),iPhone(compact)是 sheet(medium／large、左上 X)。
 ///
-/// 內容只有方案用量與這個 session 的 Context(#712);模型與思考深度、權限模式、做完再送、待辦、背景子 Agent
+/// 內容只有方案用量與這個 session 的 Context(#712);模型與推理強度、權限模式、做完再送、待辦、背景子 Agent
 /// 只從「⋯」選單進入,不在面板重複。
 struct ConversationPanelView: View {
     let model: ConversationModel
