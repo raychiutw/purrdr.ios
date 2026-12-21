@@ -42,7 +42,9 @@ struct TLSPinCarryOverTests {
         let host = HostConfiguration(name: "Studio", hostService: address)
 
         let model = HostEditorModel(
-            store: MemoryHostStore(), editing: host, hostService: HostServiceConnections().access(), makeChannel: ChannelFactory().make)
+            store: MemoryHostStore(), editing: host,
+            hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore(tokens: [host.id: "token-saved"])),
+            makeChannel: ChannelFactory().make)
 
         #expect(model.enteredHostServiceAddress == address)
         #expect(!model.hasChanges)

@@ -11,12 +11,13 @@ import Synchronization
 /// 非 Apple 平台經 FoundationNetworking(libcurl)。
 public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHTTPSending {
     private let session: URLSession
-    /// 每個指紋各一個 session(信任判斷在 session 的 delegate)。
-    private let pinnedSessions = PinnedSessions()
+    /// 釘選用的 session(由 app 層提供,可攜核心不碰 Security);沒有時不能連有指紋的位址。
+    private let pinnedSessions: (any TLSPinnedSessionProviding)?
     /// 握手與一般 HTTPS 請求的逾時。
     private let timeout: TimeInterval
 
-    public init(timeout: TimeInterval = 15) {
+    public init(timeout: TimeInterval = 15, pinnedSessions: (any TLSPinnedSessionProviding)? = nil) {
+        self.pinnedSessions = pinnedSessions
         session = URLSession(configuration: .ephemeral, delegate: RedirectRefusingDelegate(), delegateQueue: nil)
         self.timeout = timeout
     }
@@ -53,9 +54,9 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
     }
 
     /// 沒有指紋用系統信任的共用 session;有指紋用那個指紋專屬的 session(不能釘選的平台不連,不降級)。
-    private func sessionAndDelegate(for tlsPin: TLSKeyFingerprint?) throws -> (URLSession, TLSPinningDelegate?) {
+    private func sessionAndDelegate(for tlsPin: TLSKeyFingerprint?) throws -> (URLSession, (any TLSPinRejectionReporting)?) {
         guard let tlsPin else { return (session, nil) }
-        guard let pinned = pinnedSessions.session(for: tlsPin) else { throw HostServiceError.unreachable }
+        guard let pinned = pinnedSessions?.session(for: tlsPin) else { throw HostServiceError.unreachable }
         return pinned
     }
 
@@ -106,6 +107,17 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
     }
 }
 
+/// 釘選用的 session 提供者(purrdr.host ADR-0036):app 層以 `SecTrust` 實作信任判斷,可攜核心不 import Security。
+public protocol TLSPinnedSessionProviding: Sendable {
+    /// 這個指紋專屬的 session(它的 delegate 以指紋取代系統信任評估);這個平台做不到時回 `nil`,呼叫端不連線。
+    func session(for pin: TLSKeyFingerprint) -> (URLSession, any TLSPinRejectionReporting)?
+}
+
+/// 釘選 delegate 回報:最近一次握手是不是因為指紋不符被擋下(取消握手的錯誤本身看不出原因)。
+public protocol TLSPinRejectionReporting: Sendable {
+    var didReject: Bool { get }
+}
+
 /// 拒絕所有重新導向(#574):請求帶著 Bearer 權杖，跟隨導向會把權杖送到別的主機。拒絕時呼叫端拿到 3xx 回應本身。
 /// 中繼的 WebSocket(`URLSessionRelayWire`)也用它(#1068)。
 package final class RedirectRefusingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
@@ -114,26 +126,6 @@ package final class RedirectRefusingDelegate: NSObject, URLSessionTaskDelegate, 
         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
         completionHandler(nil)
-    }
-}
-
-/// 依 TLS 指紋各配一個 session 與 delegate,重複連線共用。
-private final class PinnedSessions: Sendable {
-    private let sessions = Mutex<[TLSKeyFingerprint: (URLSession, TLSPinningDelegate)]>([:])
-
-    /// 這個平台無法取得伺服器的 `SecTrust` 時回 `nil`。
-    func session(for pin: TLSKeyFingerprint) -> (URLSession, TLSPinningDelegate)? {
-        #if canImport(Security)
-        return sessions.withLock { table -> (URLSession, TLSPinningDelegate) in
-            if let existing = table[pin] { return existing }
-            let delegate = TLSPinningDelegate(pin: pin)
-            let created = (URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil), delegate)
-            table[pin] = created
-            return created
-        }
-        #else
-        return nil
-        #endif
     }
 }
 
@@ -154,9 +146,9 @@ private final class FirstCompletion: Sendable {
 final class URLSessionWebSocket: WebSocketSession, Sendable {
     private let task: URLSessionWebSocketTask
     private let hostName: String?
-    private let pinning: TLSPinningDelegate?
+    private let pinning: (any TLSPinRejectionReporting)?
 
-    init(task: URLSessionWebSocketTask, hostName: String?, pinning: TLSPinningDelegate? = nil) {
+    init(task: URLSessionWebSocketTask, hostName: String?, pinning: (any TLSPinRejectionReporting)? = nil) {
         self.task = task
         self.hostName = hostName
         self.pinning = pinning

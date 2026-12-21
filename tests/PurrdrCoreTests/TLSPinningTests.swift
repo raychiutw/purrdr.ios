@@ -3,9 +3,6 @@ import PurrdrCore
 @testable import PurrdrHTTPS
 import Synchronization
 import Testing
-#if canImport(Security)
-import Security
-#endif
 
 /// 主機服務對外 TLS 監聽的指紋釘選(purrdr.ios#1568、purrdr.host#420、ADR-0036)。
 /// 測試憑證是 openssl 產生的兩張自簽 P-256 憑證;期望的指紋由 openssl 對憑證的 SPKI 另外算出,不是用被測程式算的。
@@ -121,21 +118,6 @@ struct TLSPinningTests {
         #expect(TLSPinPolicy.decision(pin: nil, leafCertificateDER: Self.certificateA) == .useSystemTrust)
         #expect(TLSPinPolicy.decision(pin: nil, leafCertificateDER: nil) == .useSystemTrust)
     }
-
-    #if canImport(Security)
-    @Test("真的 SecTrust:相符通過、不符擋下、無指紋交給系統(自簽憑證系統不信任)")
-    func decisionFromServerTrust() throws {
-        let certificate = try #require(SecCertificateCreateWithData(nil, Self.certificateA as CFData))
-        var trust: SecTrust?
-        #expect(SecTrustCreateWithCertificates(certificate, SecPolicyCreateBasicX509(), &trust) == errSecSuccess)
-        let serverTrust = try #require(trust)
-
-        #expect(TLSPinPolicy.decision(pin: Self.pinA, trust: serverTrust) == .accept)
-        #expect(TLSPinPolicy.decision(pin: Self.pinB, trust: serverTrust) == .reject)
-        #expect(TLSPinPolicy.decision(pin: nil, trust: serverTrust) == .useSystemTrust)
-        #expect(!SecTrustEvaluateWithError(serverTrust, nil))
-    }
-    #endif
 
     // MARK: - 傳輸
 

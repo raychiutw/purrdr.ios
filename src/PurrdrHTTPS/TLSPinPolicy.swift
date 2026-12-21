@@ -1,13 +1,10 @@
 import Crypto
 import Foundation
 import PurrdrCore
-#if canImport(Security)
-import Security
-#endif
 
 /// TLS 公鑰釘選的信任判斷(purrdr.host ADR-0036):有指紋時以憑證 SPKI 的 SHA-256 比對取代系統信任評估,沒有指紋照舊交給系統。
-enum TLSPinPolicy {
-    enum Decision: Equatable {
+package enum TLSPinPolicy {
+    package enum Decision: Equatable {
         /// 沒有指紋:交給系統(公共 CA)。
         case useSystemTrust
         /// 指紋相符:信任這張憑證,不經系統 CA。
@@ -17,26 +14,17 @@ enum TLSPinPolicy {
     }
 
     /// 伺服器出示的葉憑證(DER)對照指紋。有指紋卻讀不到憑證一律擋下(不降級)。
-    static func decision(pin: TLSKeyFingerprint?, leafCertificateDER: Data?) -> Decision {
+    package static func decision(pin: TLSKeyFingerprint?, leafCertificateDER: Data?) -> Decision {
         guard let pin else { return .useSystemTrust }
         guard let leafCertificateDER, fingerprint(ofCertificate: leafCertificateDER) == pin else { return .reject }
         return .accept
     }
 
     /// 憑證裡 SubjectPublicKeyInfo(DER 原樣位元組)的 SHA-256;不是合法的 X.509 憑證回 `nil`。
-    static func fingerprint(ofCertificate der: Data) -> TLSKeyFingerprint? {
+    package static func fingerprint(ofCertificate der: Data) -> TLSKeyFingerprint? {
         guard let spki = subjectPublicKeyInfo(ofCertificate: Array(der)) else { return nil }
         return TLSKeyFingerprint(digest: Data(SHA256.hash(data: spki)))
     }
-
-    #if canImport(Security)
-    /// 握手中的 `SecTrust`:取葉憑證再比對指紋。
-    static func decision(pin: TLSKeyFingerprint?, trust: SecTrust) -> Decision {
-        guard pin != nil else { return .useSystemTrust }
-        let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first
-        return decision(pin: pin, leafCertificateDER: leaf.map { SecCertificateCopyData($0) as Data })
-    }
-    #endif
 
     // MARK: - 最小的 DER 走訪
 
