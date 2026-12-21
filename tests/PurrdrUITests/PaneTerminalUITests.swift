@@ -291,7 +291,7 @@ final class PaneTerminalUITests: XCTestCase {
         step("手指往下滑回看先前的輸出，點終端機升起鍵盤、打字後回到最新") {
             screen.expectValue(containing: "Wrote export/ledger-2026-11.csv")
             XCTAssertFalse((screen.value as? String)?.contains("python export.py") == true, "一開始就看得到最上面，測不出捲動")
-            for _ in 0..<8 where (screen.value as? String)?.contains("python export.py") != true {
+            for _ in 0..<16 where (screen.value as? String)?.contains("python export.py") != true {
                 screen.swipeDown()
             }
             screen.expectValue(containing: "python export.py")
@@ -302,7 +302,7 @@ final class PaneTerminalUITests: XCTestCase {
             latest.tap()
             screen.expectValue(containing: "Wrote export/ledger-2026-11.csv")
             XCTAssertTrue(UITestWait.until(timeout: 5) { !latest.exists }, "回到最新後按鈕沒有消失")
-            for _ in 0..<8 where (screen.value as? String)?.contains("python export.py") != true {
+            for _ in 0..<16 where (screen.value as? String)?.contains("python export.py") != true {
                 screen.swipeDown()
             }
             screen.expectValue(containing: "python export.py")

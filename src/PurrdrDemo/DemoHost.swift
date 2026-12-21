@@ -519,9 +519,9 @@ public actor DemoHost: HostChannel {
     /// 各 Claude Code Pane 目前的終端機列數(最近一次開啟),`pane.screen_state` 的 `screen_rows`。
     private var claudePaneRows: [String: Int] = [:]
     static let demoStatusBarLines = ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"]
-    /// 輸入框下面 CLI 畫到畫面底的所有列:狀態列、空行與背景 agents 窗格(同真實 Claude Code 畫面的形狀,共 11 列)。
-    static let demoBottomRows = demoStatusBarLines + ["", "  ⏺ main", "  ◯ general-purpose  Rerunning the import UI tests", "  ◯ general-purpose  Running the full test suite",
-        "  ◯ general-purpose  Updating the export button test", "  ◯ general-purpose  Running ImportScreenUITests", "  ◯ general-purpose  Removing a duplicate identifier", "  ↓ 4 more"]
+    /// 輸入框下面 CLI 畫到畫面底的所有列:狀態列、空行與背景 agents 窗格(同真實 Claude Code 畫面的形狀,共 11 列;每列不超過 44 字,窄畫面也不折行,列數才準)。
+    static let demoBottomRows = demoStatusBarLines + ["", "  ⏺ main", "  ◯ general-purpose  Import UI tests", "  ◯ general-purpose  Full test suite",
+        "  ◯ general-purpose  Export button test", "  ◯ general-purpose  ImportScreenUITests", "  ◯ general-purpose  Duplicate identifier", "  ↓ 4 more"]
 
     private func respond(to requestLine: Data) -> (line: Data, keepsOpen: Bool) {
         let before = currentStatuses()
