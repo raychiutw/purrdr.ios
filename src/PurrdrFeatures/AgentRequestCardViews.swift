@@ -331,6 +331,8 @@ struct OtherAgentsWaitingSheet: View {
                                 .accessibilityIdentifier("conversation.otherAgentsWaiting.label")
                             if card.request.question != nil {
                                 QuestionCard(requests: requests, card: card)
+                                // 題號分頁與送出鈕在 dock;聊天畫面由底部列畫,sheet 要在卡片下方自己放同一個。
+                                QuestionDock(requests: requests, card: card, isEmbedded: true)
                             } else {
                                 PermissionApprovalCard(model: requests, card: card)
                             }

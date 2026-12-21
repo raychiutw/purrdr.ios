@@ -33,6 +33,54 @@ final class ConversationUITests: XCTestCase {
         allow.tap()
         XCTAssertTrue(
             row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "回答後列沒有消失")
+
+        // 多題提問也要能在 sheet 裡答完並送出(題號分頁與送出鈕在 QuestionDock,sheet 內曾沒畫它而卡在確認頁)。
+        // 同一次啟動接著做:在 ledger 開「ask many」,回列表改開 notes,從那裡的「另有 Agent 等你」sheet 回答。
+        let field = app.element("composer.text")
+        XCTAssertTrue(field.waitUntilExists(timeout: 10), "ledger 沒有輸入框")
+        field.tap()
+        field.typeEnglish("ask many")
+        app.element("composer.send").tap()
+        XCTAssertTrue(app.element("question.card").waitUntilExists(timeout: 15), "ledger 沒有提問卡")
+        app.goBackOnePage()
+        app.openConversation(paneID: "w3:p1")
+        XCTAssertTrue(row.waitUntilExists(timeout: 15), "notes 的聊天沒有「另有 Agent 等你」列")
+        row.tap()
+        XCTAssertTrue(app.element("conversation.otherAgentsWaiting.sheet").waitUntilExists(timeout: 5), "點列沒有開出 sheet")
+        let first = app.element("question.option.0")
+        XCTAssertTrue(first.waitUntilExists(timeout: 5), "sheet 裡沒有第 1 題")
+        first.tap()  // 單選:自動前進
+        let second = app.element("question.option.0")
+        XCTAssertTrue(second.waitUntilExists(timeout: 5), "sheet 裡沒有第 2 題")
+        second.tap()  // 多選:選完按 Continue
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitUntilExists(timeout: 5), "sheet 裡第 2 題沒有 Continue")
+        next.tap()
+        let third = app.element("question.option.0")
+        XCTAssertTrue(third.waitUntilExists(timeout: 5), "sheet 裡沒有第 3 題")
+        third.tap()  // 單選:前進到確認頁
+        XCTAssertTrue(app.element("question.review.0").waitUntilExists(timeout: 5), "sheet 裡沒有走到確認頁")
+        let send = app.buttons["Send"].firstMatch
+        XCTAssertTrue(send.waitUntilExists(timeout: 5), "sheet 的確認頁沒有送出鈕")
+        send.tap()
+        XCTAssertTrue(
+            row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "送出多題答案後列沒有消失")
+
+        // 只能在終端機回答的提問:sheet 裡「到終端機回答」只能有一處(卡片已說明,嵌入的 dock 不再重複)。
+        app.goBackOnePage()
+        app.openConversation(paneID: "w1:p1")
+        XCTAssertTrue(field.waitUntilExists(timeout: 10), "回到 ledger 後沒有輸入框")
+        field.tap()
+        field.typeEnglish("ask terminal")
+        app.element("composer.send").tap()
+        XCTAssertTrue(app.element("question.terminalOnly").waitUntilExists(timeout: 15), "ledger 沒有只能在終端機回答的提問卡")
+        app.goBackOnePage()
+        app.openConversation(paneID: "w3:p1")
+        XCTAssertTrue(row.waitUntilExists(timeout: 15), "notes 的聊天沒有「另有 Agent 等你」列(終端機提問)")
+        row.tap()
+        XCTAssertTrue(app.element("question.terminalOnly").waitUntilExists(timeout: 5), "sheet 裡沒有終端機回答的說明")
+        let hints = app.staticTexts.matching(NSPredicate(format: "label == %@", "Answer this in the terminal."))
+        XCTAssertEqual(hints.count, 1, "sheet 裡「到終端機回答」的提示應該只有一處")
     }
 
     /// Codex 手機核准與提問(#1048,`-demoCodexRequests`):notes(Codex,w3:p1)一開始有 Bash 核准卡——
