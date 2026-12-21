@@ -1,0 +1,20 @@
+Test Suite 'All tests' started at 2026-12-21 08:54:36.397.
+Test Suite 'XT.xctest' started at 2026-12-21 08:54:36.399.
+Test Suite 'SampleXCTests' started at 2026-12-21 08:54:36.399.
+Test Case '-[XT.SampleXCTests testOne]' started.
+Test Case '-[XT.SampleXCTests testOne]' passed (0.002 seconds).
+Test Case '-[XT.SampleXCTests testTwo]' started.
+Tests/XT/t.swift:4: error: -[XT.SampleXCTests testTwo] : failed - boom
+Test Case '-[XT.SampleXCTests testTwo]' failed (1.495 seconds).
+Test Suite 'SampleXCTests' failed at 2026-12-21 08:54:37.897.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 1.497 (1.498) seconds
+Test Suite 'XT.xctest' failed at 2026-12-21 08:54:37.897.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 1.497 (1.498) seconds
+Test Suite 'All tests' failed at 2026-12-21 08:54:37.897.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 1.497 (1.500) seconds
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+Note: Some test targets reported failures:
+  - XT (XCTest)
