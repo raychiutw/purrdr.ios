@@ -635,7 +635,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
     }
 
-    /// 測試用:目前釘住的閱讀錨(程式化捲動後應為 nil)。
+    /// 測試用:程式化捲動釋放「已釘住的錨」的累計次數(見 `ChatListAnchorPin.programmaticReleases`)。
+    var programmaticPinReleasesForTesting: Int { anchorPin.programmaticReleases }
+
+    /// 測試用:目前釘住的閱讀錨。
     var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
 
     /// 測試用:某一列目前在畫面上的 y。

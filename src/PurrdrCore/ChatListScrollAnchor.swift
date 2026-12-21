@@ -41,6 +41,9 @@ public struct ChatListAnchorPin: Sendable, Equatable {
 
     public private(set) var anchor: ChatListScrollAnchor?
     private var pinnedAt: TimeInterval = 0
+    /// 程式化捲動釋放了「已釘住的錨」的累計次數(測試用)。釋放後下一次內容套用會立刻重新釘住,
+    /// 只看 `anchor` 會漏掉那個 nil 的瞬間,所以另外數事件。
+    public private(set) var programmaticReleases = 0
 
     public init() {}
 
@@ -72,6 +75,7 @@ public struct ChatListAnchorPin: Sendable, Equatable {
 
     /// 程式化捲動(跳到最新、搜尋命中、捲到頂):捲動目標由決策者決定,釘住的舊錨不能再把畫面拉回原處。
     public mutating func releaseForProgrammaticScroll() {
+        if anchor != nil { programmaticReleases += 1 }
         anchor = nil
     }
 
