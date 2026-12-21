@@ -313,6 +313,8 @@ private struct QuestionReviewView: View {
 struct QuestionDock: View {
     let requests: AgentRequestsModel
     let card: AgentRequestCard
+    /// 嵌在卡片下方(快速回覆 sheet)時不鋪底部列的 `.bar` 背景與水平內距,跟著卡片排版。
+    var isEmbedded = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -325,10 +327,10 @@ struct QuestionDock: View {
                     .foregroundStyle(.secondaryText)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, isEmbedded ? 0 : 16)
+        .padding(.vertical, isEmbedded ? 0 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.bar)
+        .background { if !isEmbedded { Rectangle().fill(.bar) } }
         .accessibilityIdentifier("question.dock")
     }
 }
