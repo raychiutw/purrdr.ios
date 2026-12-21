@@ -1,0 +1,22 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "TerminalKey 的 Kitty 鍵盤協定編碼" started.
+◇ Test "Kitty 旗標 8(全部按鍵送跳脫碼):沒修飾的 Enter、Tab、Backspace、字元也用 CSI u" started.
+◇ Test "Kitty 消歧模式:字元加 Ctrl 或 Alt 送 CSI <字元碼>;<修飾> u(字母用小寫碼),只有 Shift 照舊送字" started.
+◇ Test "沒有 Kitty 旗標:Enter 送 CR、Backspace 送 DEL,Alt 前置 ESC,與舊編碼一致" started.
+◇ Test "Kitty 消歧模式:Shift+Enter 送 CSI 13;2 u,Ctrl+Enter 送 CSI 13;5 u,沒修飾的 Enter 仍是 CR" started.
+◇ Test "沒有 Kitty 旗標:既有按鍵編碼不變(含只開其他旗標位元)" started.
+◇ Test "TerminalModifiers.release 帶 Kitty 旗標並放開黏著修飾鍵" started.
+◇ Test "Kitty 模式下方向鍵、Page、功能鍵編碼不變,仍依 DECCKM" started.
+◇ Test "Kitty 消歧模式:Esc 送 CSI 27 u;Tab、Backspace 帶修飾才用 CSI u" started.
+✔ Test "Kitty 模式下方向鍵、Page、功能鍵編碼不變,仍依 DECCKM" passed after 0.001 seconds.
+✔ Test "Kitty 消歧模式:Esc 送 CSI 27 u;Tab、Backspace 帶修飾才用 CSI u" passed after 0.001 seconds.
+✔ Test "Kitty 消歧模式:Shift+Enter 送 CSI 13;2 u,Ctrl+Enter 送 CSI 13;5 u,沒修飾的 Enter 仍是 CR" passed after 0.001 seconds.
+✔ Test "沒有 Kitty 旗標:Enter 送 CR、Backspace 送 DEL,Alt 前置 ESC,與舊編碼一致" passed after 0.001 seconds.
+✔ Test "Kitty 旗標 8(全部按鍵送跳脫碼):沒修飾的 Enter、Tab、Backspace、字元也用 CSI u" passed after 0.001 seconds.
+✔ Test "TerminalModifiers.release 帶 Kitty 旗標並放開黏著修飾鍵" passed after 0.001 seconds.
+✔ Test "Kitty 消歧模式:字元加 Ctrl 或 Alt 送 CSI <字元碼>;<修飾> u(字母用小寫碼),只有 Shift 照舊送字" passed after 0.001 seconds.
+✔ Test "沒有 Kitty 旗標:既有按鍵編碼不變(含只開其他旗標位元)" passed after 0.002 seconds.
+✔ Suite "TerminalKey 的 Kitty 鍵盤協定編碼" passed after 0.003 seconds.
+✔ Test run with 8 tests in 1 suite passed after 0.003 seconds.
