@@ -147,36 +147,75 @@ final class ChatListLayout: UICollectionViewFlowLayout {
 
     // MARK: - 量到真實高度後的重排
 
-    struct MeasuredChange {
-        var indexPath: IndexPath
-        var minY: CGFloat
-        var oldHeight: CGFloat
-        var newHeight: CGFloat
-    }
+    /// 閱讀錨能不能用這一列(列的 index;控制器依列 id 判斷:固定列、工作中指示不能當錨)。沒設就都可以。
+    var isAnchorableItem: ((Int) -> Bool)?
 
     /// 呼叫端已把真實高度寫進 delegate 用的高度記錄:重新向 delegate 要列高、重排,
-    /// 並在同一個 context 補上位移(算法與自適應時相同,多列依位置由上往下累計內容高度);`compensatesOffset` 為假時位移由呼叫端負責。
-    func invalidateForMeasuredHeights(_ changes: [MeasuredChange], compensatesOffset: Bool) {
+    /// 並讓**參考點留在畫面上原來的位置**。位移只由 layout 負責(控制器不事後改 contentOffset,ADR-0014):
+    /// - 跟隨最新:參考點是底部(離底距離不變)。
+    /// - 閱讀中:參考點是讀者看的那一列(頂緣看得到的第一列,`ChatListLayoutMath.readingAnchor`)。
+    ///   向 delegate 重要列高時,畫面外上方「layout 留著舊估計、高度記錄已量準」的列也會一起變成量準的高度
+    ///   (實測 7 列合計 +1088pt),那些不在量到的列清單裡,逐列補位移補不全;所以量參考點實際移了多少、整段補回。
+    /// 位移不能事先算好放進失效 context 的 `contentOffsetAdjustment`:它會被夾在「舊的」可捲範圍內(內容變高時補不滿,
+    /// 實測少補 320pt),UIKit 重排時自己也會動位移。所以先重排、量參考點實際移了多少,再補回。
+    func invalidateForMeasuredHeights() {
+        guard let collectionView, let positioning else {
+            invalidateLayout(with: Self.measuredContext())
+            return
+        }
+        let reference = positioning.value.isPinnedToLatest ? ReferencePoint.bottom : readingReference(in: collectionView)
+        let before = reference.position(in: self, collectionView)
+        invalidateLayout(with: Self.measuredContext())
+        collectionView.layoutIfNeeded()
+        guard let before, let after = reference.position(in: self, collectionView) else { return }
+        let shift = after - before
+        guard abs(shift) > 0.5 else { return }
+        probe?.noteLayoutAdjustment(points: shift)
+        // 重排完才知道實際移了多少:直接補在 contentOffset 上(同一個 runloop 內、沒有畫出中間狀態)。
+        // 第二個只帶 `contentOffsetAdjustment` 的失效 context 實測不會被採用(位移只多了內容增加的量)。
+        // 手指拖動與慣性中不會來到這裡(控制器先留著、停下來才重量),所以不會與手勢互相打架。
+        collectionView.contentOffset.y += CGFloat(shift)
+    }
+
+    private static func measuredContext() -> UICollectionViewFlowLayoutInvalidationContext {
         let context = UICollectionViewFlowLayoutInvalidationContext()
         context.invalidateFlowLayoutDelegateMetrics = true
         context.invalidateFlowLayoutAttributes = true
-        if compensatesOffset, let collectionView, let positioning {
-            var contentHeight = super.collectionViewContentSize.height
-            let visibleTop = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
-            var total = 0.0
-            for change in changes {
-                let adjustment = positioning.value.offsetAdjustment(
-                    rowMinY: change.minY, oldHeight: change.oldHeight, newHeight: change.newHeight,
-                    visibleTop: visibleTop, contentHeight: contentHeight, visibleHeight: visibleHeight)
-                total += adjustment
-                contentHeight += change.newHeight - change.oldHeight
-            }
-            if total != 0 {
-                probe?.noteLayoutAdjustment(points: total)
-                context.contentOffsetAdjustment.y += CGFloat(total)
+        return context
+    }
+
+    /// 「參考點在畫面(列表框)上的 y」:底部是內容底端、列是它的頂緣。重排期間 UIKit 自己也可能動 contentOffset,
+    /// 所以量的是畫面上的位置;補償量 = 重排後 − 重排前(參考點被推下去多少,位移就補多少)。
+    private enum ReferencePoint {
+        case bottom
+        case row(IndexPath)
+        case none
+
+        @MainActor
+        func position(in layout: ChatListLayout, _ collectionView: UICollectionView) -> Double? {
+            switch self {
+            case .bottom:
+                return Double(layout.collectionViewContentSize.height - collectionView.contentOffset.y)
+            case .none:
+                return nil
+            case .row(let indexPath):
+                return layout.layoutAttributesForItem(at: indexPath).map { Double($0.frame.minY - collectionView.contentOffset.y) }
             }
         }
-        invalidateLayout(with: context)
+    }
+
+    /// 讀者看的那一列;沒有可用的列時不補償。
+    private func readingReference(in collectionView: UICollectionView) -> ReferencePoint {
+        let visibleTop = Double(collectionView.contentOffset.y + collectionView.adjustedContentInset.top)
+        let rect = CGRect(x: 0, y: visibleTop, width: collectionView.bounds.width, height: visibleHeight)
+        let rows = (layoutAttributesForElements(in: rect) ?? []).compactMap { attributes -> ChatListLayoutMath.RowFrame? in
+            guard attributes.representedElementCategory == .cell, isAnchorableItem?(attributes.indexPath.item) ?? true else { return nil }
+            return ChatListLayoutMath.RowFrame(
+                id: String(attributes.indexPath.item), minY: Double(attributes.frame.minY), maxY: Double(attributes.frame.maxY))
+        }
+        guard let anchor = ChatListLayoutMath.readingAnchor(in: rows, visibleTop: visibleTop, visibleBottom: visibleTop + visibleHeight),
+              let item = Int(anchor.id) else { return .none }
+        return .row(IndexPath(item: item, section: 0))
     }
 }
 #endif

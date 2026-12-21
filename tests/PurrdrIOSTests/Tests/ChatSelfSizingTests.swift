@@ -304,11 +304,12 @@ struct ChatSelfSizingTests {
 
         // 搜尋命中不是跟隨最新,套用內容時不會靠「候選為 nil」清掉釘住的錨,只有 perform 的接線能釋放它。
         // 釋放之後的內容套用會用新的畫面位置立刻重新釘住(同一段主執行緒內),輪詢 `pinnedAnchorForTesting`
-        // 抓不到那個 nil 的瞬間(間歇紅);所以改看控制器記下的「釋放了一個釘住的錨」次數,事件本身不會漏。
-        let releasesBefore = rig.controller.programmaticPinReleasesForTesting
+        // 抓不到那個 nil 的瞬間(間歇紅);所以改由測試端經觀察點自己數「釋放了一個釘住的錨」的次數,事件本身不會漏。
+        var releases = 0
+        rig.controller.onPinReleasedForTesting = { releases += 1 }
         let target = try #require(rig.mounted.model.items.dropLast(3).last?.id)
         rig.controller.reveal(rowID: target)
-        let wasReleased = await pollUntil { rig.controller.programmaticPinReleasesForTesting > releasesBefore }
+        let wasReleased = await pollUntil { releases > 0 }
         #expect(wasReleased, "程式化捲動後釘住的錨沒有釋放")
     }
 

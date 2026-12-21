@@ -6,6 +6,7 @@ import UIKit
 @testable import PurrdrAgentFeatures
 @testable import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrTestSupport
 
 /// 第二輪診斷(分支 diag/chat-list-overlap):不經假主機,直接驅動 `ChatListViewController.update(content:)`,
 /// 讓**同一 id 的列就地變高**——Agent 串流(同一則 Agent 訊息的 Markdown 持續變長,含多段落、程式碼、表格)、
@@ -268,8 +269,9 @@ struct ChatListInPlaceGrowthTests {
     }
 
     /// 位移補償的守門:變高的列頂緣在可見頂端上方(但畫面上還有它的 cell)、讀者看的是它下面的列,
-    /// 那一列變高後,讀者看的列在畫面上的位置不能動(補償在 `remeasureRows` 的同一個失效 context 內給出)。
-    @Test("(d) 畫面上的圖片列載入後變高:頂緣在可見頂端上方,讀者看的列不動(XXXL)")
+    /// 那一列變高後,讀者看的列在畫面上的位置不能動;而且位置是 layout 在同一次排版內補的,
+    /// 控制器沒有事後改過 contentOffset(`programmaticOffsets` 不增加;事後還原會與手指拖動、慣性互相打架,ADR-0014)。
+    @Test("(d) 畫面上的圖片列載入後變高:頂緣在可見頂端上方,讀者看的列不動、控制器不事後改位移(XXXL)")
     func hostedViewGrowsAboveReaderKeepsReaderRow() async throws {
         let harness = try await open(Self.content(turns: 6, streamLines: nil, growAfterTurn: 3), category: Self.xxxl)
         defer { harness.window.isHidden = true }
@@ -281,28 +283,67 @@ struct ChatListInPlaceGrowthTests {
         let growBefore = try #require(harness.controller.screenY(ofRow: "grow-3"))
         #expect(growBefore < top, "前提:變高的列頂緣要在可見頂端上方(\(growBefore) vs \(top))")
         let before = (harness.scroll.contentOffset.y, harness.scroll.contentSize.height)
+        harness.controller.sizingProbe.reset()
         harness.gate.isGrown = true
+        let grew = await pollUntil { harness.scroll.contentSize.height > before.1 + 100 }
+        #expect(grew, "前提:變高後內容高度要增加")
         try await settle(harness)
-        try await chatListPause(.seconds(1))
         let readerAfter = try #require(harness.controller.screenY(ofRow: "agent-4"))
         let after = (harness.scroll.contentOffset.y, harness.scroll.contentSize.height)
-        #expect(abs(readerAfter - readerBefore) < 1, "讀者看的列從 \(readerBefore) 動到 \(readerAfter);offset/content \(before) -> \(after);grow \(growBefore) -> \(String(describing: harness.controller.screenY(ofRow: "grow-3")))")
+        #expect(abs(readerAfter - readerBefore) < 1, "讀者看的列從 \(readerBefore) 動到 \(readerAfter);offset/content \(before) -> \(after)")
+        #expect(harness.controller.sizingProbe.counts.programmaticOffsets == 0, "控制器事後改了 contentOffset \(harness.controller.sizingProbe.counts.programmaticOffsets) 次")
     }
 
-    /// 跟隨最新的位移補償守門:畫面上的列變高後仍貼著底部(最後一列的底緣停在可見底緣)。
-    @Test("(d) 畫面上的圖片列載入後變高:跟隨最新時仍貼底(XXXL)")
-    func hostedViewGrowsWhileFollowingStaysAtBottom() async throws {
+    /// 手指拖動、慣性中不能被打斷:這時 hosted view 變高,重量先留著(內容高度、位移都不動),
+    /// 手指放開、慣性結束後才重量並補位移,讀者看的列仍不動。
+    @Test("(d) 手指拖動中圖片列變高:不動 contentOffset,放開後才重量且讀者看的列不動(XXXL)")
+    func hostedViewGrowsWhileUserDrivenWaitsUntilIdle() async throws {
+        let harness = try await open(Self.content(turns: 6, streamLines: nil, growAfterTurn: 3), category: Self.xxxl)
+        defer { harness.window.isHidden = true }
+        let growY = try #require(harness.controller.screenY(ofRow: "grow-3"))
+        let top = Double(harness.scroll.adjustedContentInset.top)
+        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y + CGFloat(growY - top + 20))
+        let readerBefore = try #require(harness.controller.screenY(ofRow: "agent-4"))
+        let before = (harness.scroll.contentOffset.y, harness.scroll.contentSize.height)
+        harness.controller.sizingProbe.reset()
+        harness.controller.userDrivenForTesting = true
+        harness.gate.isGrown = true
+        let queued = await pollUntil { harness.controller.pendingRemeasureCountForTesting > 0 }
+        #expect(queued, "前提:hosted view 變高的列要排進重量")
+        // 排進佇列的那一輪(`Task.yield` 之後)已跑過:手指拖動中沒有重量,位移與內容高度都沒動。
+        await Task.yield()
+        await Task.yield()
+        #expect(harness.scroll.contentOffset.y == before.0, "拖動中 contentOffset 被改成 \(harness.scroll.contentOffset.y)(原 \(before.0))")
+        #expect(harness.scroll.contentSize.height == before.1, "拖動中內容高度變了")
+        #expect(harness.controller.sizingProbe.counts.layoutAdjustments == 0, "拖動中 layout 補了位移")
+        harness.controller.userDrivenForTesting = false
+        harness.controller.scrollViewDidEndDecelerating(harness.scroll)
+        let grew = await pollUntil { harness.scroll.contentSize.height > before.1 + 100 }
+        #expect(grew, "放開後應重量並補高")
+        try await settle(harness)
+        let readerAfter = try #require(harness.controller.screenY(ofRow: "agent-4"))
+        #expect(abs(readerAfter - readerBefore) < 1, "讀者看的列從 \(readerBefore) 動到 \(readerAfter)")
+    }
+
+    /// 跟隨最新的位移補償守門:畫面上的列變高後,最後一列的底緣不能動,
+    /// 而且是 layout 在同一次排版內補的(控制器沒有為了重新貼底而改 contentOffset)。
+    /// 沒有補償時,內容變高會讓畫面往上漂,要靠定位事後再貼底(`programmaticOffsets` 增加)。
+    /// (畫面外的列沒有 hosted view,不會自己變高,所以變高的是畫面上、也是最後的那一列。)
+    @Test("(d) 畫面上的圖片列載入後變高:跟隨最新時最後一列底緣不動、控制器不事後貼底(XXXL)")
+    func hostedViewGrowsWhileFollowingKeepsLastRowBottom() async throws {
         let harness = try await open(Self.content(turns: 6, streamLines: nil, growAfterTurn: 5), category: Self.xxxl)
         defer { harness.window.isHidden = true }
-        func gapToBottom() -> CGFloat {
-            let inset = harness.scroll.adjustedContentInset
-            return harness.scroll.contentSize.height + inset.bottom - (harness.scroll.contentOffset.y + harness.scroll.bounds.height)
-        }
-        #expect(abs(gapToBottom()) < 1, "前提:一開始貼底(\(gapToBottom()))")
+        let heightBefore = harness.scroll.contentSize.height
+        harness.controller.sizingProbe.reset()
         harness.gate.isGrown = true
+        let grew = await pollUntil { harness.scroll.contentSize.height > heightBefore + 100 }
+        #expect(grew, "前提:變高後內容高度要增加")
         try await settle(harness)
-        try await chatListPause(.seconds(1))
-        #expect(abs(gapToBottom()) < 1, "變高後離底 \(gapToBottom())pt")
+        let inset = harness.scroll.adjustedContentInset
+        let gap = harness.scroll.contentSize.height + inset.bottom - (harness.scroll.contentOffset.y + harness.scroll.bounds.height)
+        #expect(abs(gap) < 1, "變高後離底 \(gap)pt")
+        let counts = harness.controller.sizingProbe.counts
+        #expect(counts.programmaticOffsets == 0, "控制器為了重新貼底改了 contentOffset \(counts.programmaticOffsets) 次(layout 補償沒做到?)")
     }
 
     @Test("(d) 畫面上的圖片列載入後變高,同時 Agent 還在串流(跟隨最新,XXXL)")

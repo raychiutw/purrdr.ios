@@ -205,7 +205,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 測試用:捲動決策者目前記得的離底距離(決定「跳到最新」鈕)。
     var measuredDistanceFromBottomForTesting: Double { positioning.distanceFromBottom }
 
-    private var isUserDriven: Bool { collectionView.isDragging || collectionView.isDecelerating }
+    private var isUserDriven: Bool { userDrivenForTesting ?? (collectionView.isDragging || collectionView.isDecelerating) }
+
+    /// 測試用:模擬手指拖動或慣性中(window 測試沒有真的手指)。
+    var userDrivenForTesting: Bool?
+
+    /// 測試用:已量到、等著重量的列數(手指拖動中先留著)。
+    var pendingRemeasureCountForTesting: Int { remeasureIDs.count }
 
     // MARK: - 生命週期
 
@@ -224,6 +230,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         view.addSubview(collectionView)
         layout.probe = sizingProbe
         layout.positioning = positioningBox
+        layout.isAnchorableItem = { [weak self] item in
+            guard let self, let id = dataSource.itemIdentifier(for: IndexPath(item: item, section: 0)) else { return false }
+            return ChatListRowPlan.isAnchorable(id)
+        }
         if let hitchRecorder {
             hitchMonitor = ChatHitchMonitor(
                 recorder: hitchRecorder, scrollView: collectionView, visibleCells: { [weak self] in self?.collectionView.visibleCells.count ?? 0 })
@@ -306,6 +316,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var remeasureIDs = Set<String>()
     private var remeasureTask: Task<Void, Never>?
 
+    private func resumeRemeasureIfIdle() {
+        if !remeasureIDs.isEmpty { scheduleRemeasure(nil) }
+    }
+
     /// 某一列的 hosted view 高度與 cell 最後量到的不同:下一輪(不在 SwiftUI 的更新裡)讓那一列重新自適應。
     /// 同一輪的多列合併成一次;離開畫面期間先留著,回來再做。
     private func scheduleRemeasure(_ id: String?) {
@@ -315,7 +329,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             await Task.yield()
             guard !Task.isCancelled, let self else { return }
             remeasureTask = nil
-            guard !isLeaving else { return }
+            // 手指拖動、慣性中不重量:位移補償會與手勢互相打架(`DragDriftTracker`),停下來(`resumeRemeasureIfIdle`)再做。
+            guard !isLeaving, !isUserDriven else { return }
             let ids = remeasureIDs
             remeasureIDs = []
             remeasureRows(ids)
@@ -323,14 +338,14 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     }
 
     /// hosted view 自己變高(或變矮)後:把剛量到的真實高度直接寫進高度記錄,layout 一次以真實高度重排,
-    /// 位移補償照原本的規則(閱讀中補頂緣上方的列、跟隨最新貼底)在同一個失效 context 內給出。
+    /// 位移補償(跟隨最新貼底、閱讀中讓讀者看的列留在原位)全由 layout 負責(`invalidateForMeasuredHeights`)。
     /// 不再作廢高度、讓畫面上的 cell 以估計高度先排一遍再自適應修正:那條路徑要兩輪排版才收斂,
     /// 兩輪之間 cell 與 layout 的位置不一致(實測:圖片／PDF 卡片載入後,可見 cell 停在舊位置、與 layout 差上百 pt)。
     /// hosted view 回報的高度常是首次排版的暫態(開啟時一列列穩定下來):這裡再量一次,
     /// 與 cell 目前的高度真的不同才處理;沒顯示的列不處理(顯示時本來就會量)。
     private func remeasureRows(_ ids: Set<String>) {
         guard collectionView != nil else { return }
-        var changes: [ChatListLayout.MeasuredChange] = []
+        var anyChanged = false
         for id in ids {
             guard let indexPath = dataSource.indexPath(for: id), let cell = collectionView.cellForItem(at: indexPath) as? ChatListCell else {
                 continue
@@ -341,18 +356,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             guard abs(needed - cell.bounds.height) > 1 else { continue }
             heightStore.record(id: id, kind: cell.rowKind, height: Double(needed))
             cell.lastFittedHeight = Double(needed)
-            changes.append(.init(indexPath: indexPath, minY: cell.frame.minY, oldHeight: cell.bounds.height, newHeight: needed))
+            anyChanged = true
         }
-        guard !changes.isEmpty else { return }
-        // 閱讀中:重新向 delegate 要列高時,畫面外上方「layout 還留著舊估計、但高度記錄已量準」的列也會一起變成量準的高度,
-        // 那些變動不在這幾列的清單裡,逐列補位移補不全(實測:上方 7 列合計差 1088pt,只補到一部分)。
-        // 所以閱讀中以讀者看的那一列為準:重排前記下它的位置,重排後把它放回原處;跟隨最新時照原本的貼底補償。
-        let anchor = positioning.isPinnedToLatest ? nil : captureAnchor()
-        layout.invalidateForMeasuredHeights(changes.sorted { $0.minY < $1.minY }, compensatesOffset: anchor == nil)
-        if let anchor {
-            collectionView.layoutIfNeeded()
-            restore(anchor)
-        }
+        guard anyChanged else { return }
+        layout.invalidateForMeasuredHeights()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -642,8 +649,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
     }
 
-    /// 測試用:程式化捲動釋放「已釘住的錨」的累計次數(見 `ChatListAnchorPin.programmaticReleases`)。
-    var programmaticPinReleasesForTesting: Int { anchorPin.programmaticReleases }
+    /// 測試用觀察點:程式化捲動釋放了「已釘住的錨」時呼叫。釋放後下一次內容套用會立刻重新釘住,
+    /// 輪詢 `pinnedAnchorForTesting` 抓不到那個 nil 的瞬間,所以由測試端自己數事件。
+    var onPinReleasedForTesting: (() -> Void)?
 
     /// 測試用:目前釘住的閱讀錨。
     var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
@@ -725,6 +733,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         switch target {
         case .bottom, .row:
             // 程式化捲動(貼底、跳到最新、搜尋命中):釘住的閱讀錨作廢(#923)。
+            if anchorPin.anchor != nil { onPinReleasedForTesting?() }
             anchorPin.releaseForProgrammaticScroll()
         case .keepVisible, .topEdge:
             // `.topEdge` 只是上方 inset 改變後維持貼頂的維護動作,不是新的捲動目標:
@@ -961,6 +970,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         guard !decelerate else { return }
         note(positioning.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom)))
         applyPendingContentIfSafe()
+        resumeRemeasureIfIdle()
         reportFollowing()
         reportMeasurement()
         schedulePositioning()
@@ -969,6 +979,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         note(positioning.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom)))
         applyPendingContentIfSafe()
+        resumeRemeasureIfIdle()
         reportFollowing()
         reportMeasurement()
         schedulePositioning()
