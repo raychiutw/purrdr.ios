@@ -41,39 +41,47 @@ struct AddHostGuideHTTPSTests {
     static func atInstall(_ model: AddHostGuideModel, system: HostOperatingSystem = .macOS) {
         model.choose(system)
         model.choose(.https)
-        model.advance()
     }
 
-    @Test("選 HTTPS:先選系統與連線方式、準備 Tailscale(App Store 與電腦下載頁，可分享)、裝主機服務、配對")
+    @Test("選 HTTPS:先選系統與連線方式、直接裝主機服務(沒有準備 Tailscale 那一步)、配對")
     func httpsStepsInOrder() async throws {
         let model = try await Self.rig().model
         model.choose(.macOS)
         model.choose(.https)
-        #expect(model.step == .tailscale)
-        let links = model.tailscaleInstructions.compactMap(\.link)
-        #expect(links.contains(AddHostGuideModel.tailscaleAppStore))
-        #expect(links.contains(AddHostGuideModel.tailscaleDownload))
+        #expect(model.step == .install)
         #expect(model.canAdvance)
         model.advance()
-        #expect(model.step == .install)
-        model.advance()
         #expect(model.step == .pair)
+        #expect(model.pages == [.system, .kind, .install, .pair])
         #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
-        #expect(model.progress.total == 6)
-        #expect(model.progress.position == 5)
+        #expect(model.progress.total == 5)
+        #expect(model.progress.position == 4)
     }
 
-    @Test("準備頁:說明要開 MagicDNS 與 HTTPS Certificates，附管理主控台 DNS 頁連結，並提醒 herdr 0.9.5 以上")
-    func tailscalePrerequisitesMentionMagicDNSAndHerdr() async throws {
+    @Test("安裝說明:要用 Tailscale 時在主機上執行 purrdr tailscale set,接著 purrdr pair")
+    func installMentionsTailscaleSetThenPair() async throws {
         let model = try await Self.rig().model
-        model.choose(.macOS)
-        model.choose(.https)
-        let instructions = model.tailscaleInstructions
-        let texts = instructions.map(\.text)
-        #expect(texts.contains { $0.contains("MagicDNS") && $0.contains("HTTPS Certificates") })
+        Self.atInstall(model)
+        let tailscaleLine = try #require(
+            model.installInstructions.first { $0.text.contains("purrdr tailscale set") })
+        #expect(tailscaleLine.text.contains("purrdr pair"))
+    }
+
+    @Test("安裝說明不再要求先準備 Tailscale,也不提 MagicDNS 設定")
+    func installDoesNotRequireTailscalePreparation() async throws {
+        let model = try await Self.rig().model
+        Self.atInstall(model)
+        let texts = AddHostGuideInstallHelpTests.allTexts(model.installInstructions)
+        #expect(!texts.contains { $0.contains("MagicDNS") })
+        #expect(!texts.contains { $0.contains("install Tailscale and sign in") })
+    }
+
+    @Test("安裝說明提醒主機要有 herdr 0.9.5 以上")
+    func installMentionsHerdrVersion() async throws {
+        let model = try await Self.rig().model
+        Self.atInstall(model)
+        let texts = model.installInstructions.map(\.text)
         #expect(texts.contains { $0.contains("herdr") && $0.contains("0.9.5") })
-        let dnsLink = instructions.compactMap(\.link).first { $0.absoluteString == "https://login.tailscale.com/admin/dns" }
-        #expect(dnsLink != nil)
     }
 
     @Test("配對頁:purrdr pair 找不到時，說明開新的終端機視窗或用安裝時印出的完整路徑")

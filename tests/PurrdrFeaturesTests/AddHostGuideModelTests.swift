@@ -48,7 +48,7 @@ struct AddHostGuideModelTests {
         }
     }
 
-    @Test("Windows 選 SSH 後只有 OpenSSH;Mac 與 Linux 選 HTTPS 後走準備 Tailscale")
+    @Test("Windows 選 SSH 後只有 SSH;Mac 與 Linux 選 HTTPS 後直接裝主機服務")
     func kindLeadsToNextStep() {
         let ssh = Self.model()
         ssh.choose(.windows)
@@ -57,7 +57,31 @@ struct AddHostGuideModelTests {
         let https = Self.model()
         https.choose(.macOS)
         https.choose(.https)
-        #expect(https.step == .tailscale)
+        #expect(https.step == .install)
+    }
+
+    @Test("第一層選項是 HTTPS、SSH、中繼;沒有中繼設定時不列中繼,建議的排前面")
+    func firstLevelKinds() {
+        let mac = Self.model()
+        mac.choose(.macOS)
+        #expect(mac.availableKinds == [.https, .ssh])
+        let linux = Self.model()
+        linux.choose(.linux)
+        #expect(linux.availableKinds == [.ssh, .https])
+        linux.attachRelaySetup(AddHostGuideRelayTests.setup())
+        #expect(linux.availableKinds == [.ssh, .https, .relay])
+        mac.attachRelaySetup(AddHostGuideRelayTests.setup())
+        #expect(mac.availableKinds == [.https, .ssh, .relay])
+    }
+
+    @Test("選中繼:不多疊引導步驟(走現有中繼設定流程),選過的是中繼")
+    func choosingRelayLeavesStepAlone() {
+        let model = Self.model()
+        model.attachRelaySetup(AddHostGuideRelayTests.setup())
+        model.choose(.macOS)
+        model.choose(.relay)
+        #expect(model.step == .kind)
+        #expect(model.kind == .relay)
     }
 
     @Test("Mac 與 Linux 可選 Tailscale SSH 或原生 SSH;Windows 只有 OpenSSH")
