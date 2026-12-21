@@ -43,3 +43,12 @@
 - 能事先算的高度先算;非同步內容(圖表、圖片)當場換上，靠補償維持位置。驗收是往上閱讀時錨與其上方內容位移 0，被換的那列可往下長高。
 - 不能只把 `shouldInvalidateLayout` 在高度改變時一律回 `true`:實測會讓最大字級的問題卡 UI 測試 0/3(master 3/3);限定在沒有跟隨最新時才通過。實測只在 iOS 27 模擬器，iOS 26 與實機未驗。
 - 第一版含上色、數學、Mermaid、HTML(ADR-0021)與影片。
+
+## 更新(2026-12-21):hosted view 自己變高後的位移補償只有一個機制
+
+hosted view 之後自己變高(圖片載入、展開區塊)時,`ChatListViewController.remeasureRows` 把量到的真實高度寫進高度記錄,交給 `ChatListLayout.invalidateForMeasuredHeights()`:**位移由 layout 補,控制器不碰 contentOffset**。
+
+- layout 自己持有參考點——跟隨最新是底部、閱讀中是讀者看的列(頂緣看得到的第一列,`ChatListLayoutMath.readingAnchor`)——重排前記下它在畫面上的位置,重排後量它實際移了多少、整段補回。不事先算:向 delegate 重要列高時,畫面外上方「layout 留著舊估計、高度記錄已量準」的列會一起變高(實測 7 列合計 +1088pt),逐列補補不全;而失效 context 的 `contentOffsetAdjustment` 會被夾在舊的可捲範圍內(實測少補 320pt),UIKit 重排時也會自己動位移。
+- 已否決:控制器在重量後 `captureAnchor()` → `layoutIfNeeded()` → `restore()`(兩套位移機制,而且沒有避開手指拖動與慣性,會干擾 `DragDriftTracker`)。
+- 手指拖動、慣性中 `remeasureRows` 先留著,停下來(`scrollViewDidEndDragging` 不減速、`scrollViewDidEndDecelerating`)才做:補償直接設 contentOffset,拖動中設會被下一個觸控事件蓋掉。
+- 實測限制:第二個只帶 `contentOffsetAdjustment` 的失效 context 不會被 UIKit 採用;只在 iOS 27 模擬器驗證。
