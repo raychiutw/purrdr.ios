@@ -230,6 +230,7 @@ public struct NewChatView: View {
                             }
                             Spacer(minLength: 8)
                             if model.placement == .existing(workspace.id) {
+                                // iconColor:exempt 勾選列尾的選中打勾
                                 Image(systemName: "checkmark").foregroundStyle(.tint)
                             }
                         }
@@ -256,6 +257,7 @@ public struct NewChatView: View {
                             }
                         }
                         Spacer(minLength: 8)
+                        // iconColor:exempt 勾選列尾的選中打勾
                         if model.hasChosenOtherFolder { Image(systemName: "checkmark").foregroundStyle(.tint) }
                     }
                 }
@@ -677,6 +679,7 @@ private struct LaunchChoicePage: View {
                     Text(verbatim: badge).font(.footnote).foregroundStyle(.secondaryText)
                 }
                 Spacer(minLength: 8)
+                // iconColor:exempt 勾選列尾的選中打勾
                 if selection == value { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }
         }

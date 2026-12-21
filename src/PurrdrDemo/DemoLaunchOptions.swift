@@ -16,8 +16,8 @@ enum DemoLaunchOptions {
         let efforts: [HostServiceProtocol.LaunchEffort] = [
             .init(value: "low", display: "Low"), .init(value: "medium", display: "Medium"), .init(value: "high", display: "High", badge: "Slower"),
         ]
-        switch kind {
-        case "claude":
+        let agent = AgentID(herdrName: kind)
+        if agent == .claude {
             return .init(
                 requestId: requestID, kind: kind, support: "supported",
                 models: [
@@ -25,18 +25,19 @@ enum DemoLaunchOptions {
                     .init(value: "haiku", display: "Haiku", defaultEffort: nil, effortOptions: []),
                 ],
                 defaultModel: "opus", resume: .init(model: true, effort: true), effortMayBeIgnored: true)
-        case "agy":
+        }
+        if agent == .agy {
             return .init(
                 requestId: requestID, kind: kind, support: "supported",
                 models: [.init(value: "gemini", display: "Gemini", defaultEffort: nil, effortOptions: [])],
                 defaultModel: "gemini", resume: .init(model: false, effort: false), effortMayBeIgnored: false)
-        case "codex":
+        }
+        if agent == .codex {
             return .init(
                 requestId: requestID, kind: kind, support: "supported",
                 models: [.init(value: "gpt-codex", display: "GPT Codex", defaultEffort: "medium", effortOptions: efforts)],
                 defaultModel: "gpt-codex", resume: .init(model: true, effort: true), effortMayBeIgnored: false)
-        default:
-            return .init(requestId: requestID, kind: kind, support: "unsupported", models: [], resume: .init(model: false, effort: false), effortMayBeIgnored: false)
         }
+        return .init(requestId: requestID, kind: kind, support: "unsupported", models: [], resume: .init(model: false, effort: false), effortMayBeIgnored: false)
     }
 }
