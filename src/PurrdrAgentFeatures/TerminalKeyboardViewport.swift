@@ -62,10 +62,12 @@ public struct TerminalKeyboardViewport: Equatable, Sendable {
     ///
     /// `hiddenBottom`(#1378)是最底要藏起來的高度(隱藏 CLI 狀態列):視圖先整個下移這麼多,
     /// 讓那幾列落在容器底下被裁掉、輸入框貼在按鍵列上方;游標仍要在可見區域內,上移不超過終端機底(不含藏起來的列)。
-    /// 沒藏(0)時就是原本的位移(≤ 0)。
+    /// 沒藏(0)時就是原本的位移(≤ 0)。游標以下的空間不夠藏時,少藏(游標底緣 + 隱藏高度 ≤ 終端機高度),游標一定在可見區域內。
     public static func offset(
         caretBottom: Double, visibleHeight: Double, terminalHeight: Double, rowHeight: Double? = nil, hiddenBottom: Double = 0
     ) -> Double {
+        // 只能藏游標以下的空間:再多游標就被推出可見區(鍵盤升起時尤其),所以少藏幾列。
+        let hiddenBottom = min(hiddenBottom, max(terminalHeight - caretBottom, 0))
         let needed = caretBottom + hiddenBottom - visibleHeight
         guard terminalHeight > visibleHeight, needed > 0 else { return hiddenBottom }
         let limit = terminalHeight - visibleHeight

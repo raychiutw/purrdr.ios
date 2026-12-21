@@ -69,7 +69,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 手機畫面最底要略過幾列(只在顯示上略過,送給主機的格數不變);規則在 `TerminalBottomHiding`。
     public var hiddenBottomRows: Int {
         TerminalBottomHiding.hiddenRows(
-            statusBar: statusBar, hides: hidesCLIStatusBar, isAwayFromLatest: isAwayFromLatest, gridRows: sentSize?.rows)
+            statusBar: statusBar, hides: hidesCLIStatusBar,
+            measured: measuredSize.map { .init(columns: $0.columns, rows: $0.rows) },
+            sent: sentSize.map { .init(columns: $0.columns, rows: $0.rows) })
     }
 
     @ObservationIgnored private let unknownInterpretations = UnknownInterpretationReporter()
@@ -203,6 +205,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private let sleep: Sleep
     private var size: (columns: Int, rows: Int)?
     private var sentSize: (columns: Int, rows: Int)?
+    /// 畫面量到的原始格數(沒被 `maxRows` 夾過):夾過就跟送給主機的不同,隱藏規則不成立。
+    private var measuredSize: (columns: Int, rows: Int)?
     private var outbox: AsyncStream<Outgoing>.Continuation?
     /// 每開一條新連線加一;舊連線晚到的事件依此丟棄。
     private var generation = 0
@@ -315,6 +319,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     public func viewDidResize(columns: Int, rows: Int) {
         guard columns > 0, rows > 0 else { return }
         let clamped = (columns: min(columns, Self.maxColumns), rows: min(rows, Self.maxRows))
+        measuredSize = (columns, rows)
         size = clamped
         if status == .waitingForSize {
             connect(takeover: false)

@@ -85,24 +85,34 @@ final class PaneTerminalUITests: XCTestCase {
         XCTAssertLessThan(end.frame.minX, before - 40, "長按方向鍵再拖之後,按鍵列沒有捲動(卡住)")
     }
 
-    /// 隱藏 CLI 自己畫的狀態列(#1378):Demo 的 Claude Code Pane 最底有 3 列狀態列,主機判讀回報列數,
-    /// 預設隱藏——整個畫面下移、那幾列落在容器底下;在「Aa」選單關掉後畫面回到原位,再打開又隱藏(開關存在這支裝置)。
+    /// 隱藏 CLI 自己畫的狀態列(#1378):Demo 的 Claude Code Pane 最底有 11 列(狀態列、agents 窗格),主機判讀回報列數。
+    /// 預設隱藏:那 11 列的上緣剛好貼在蓋在底部的狀態摘要與按鍵列上緣(整段在它們底下被蓋住、裁掉);
+    /// 在「Aa」選單關掉後那 11 列在摘要上方露出來,再打開又藏起來(開關存在這支裝置)。
     @MainActor
-    private func hidesCLIStatusBarByDefaultAndSwitchesOff(_ app: XCUIApplication, screen: XCUIElement) {
-        let hiddenY = screen.frame.minY
+    private func hidesCLIStatusBarByDefaultAndSwitchesOff(_ app: XCUIApplication, screen: XCUIElement, summary: XCUIElement) {
+        let hiddenRows = 11  // DemoHost.demoBottomRows.count
+        // 畫面最底 11 列的上緣;列高 = 畫面高度 / 列數(Demo 畫面填滿所有列,accessibilityValue 的行數就是列數)。
+        func hiddenAreaTop() -> Double {
+            let rows = ((screen.value as? String) ?? "").components(separatedBy: "\n").count
+            return screen.frame.maxY - Double(hiddenRows) * screen.frame.height / Double(rows)
+        }
+        // 蓋在底部的容器(狀態摘要加按鍵列)的上緣:摘要上方有 1pt 分隔線。
+        func overlayTop() -> Double { summary.frame.minY - 1 }
+        XCTAssertEqual(hiddenAreaTop(), overlayTop(), accuracy: 2.5, "預設隱藏:最底 11 列該剛好在狀態摘要與按鍵列底下")
+
         app.buttons["terminal.fontSize"].firstMatch.tap()
         // 系統選單的項目不帶 identifier,以標題找。
         let toggle = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Hide Claude Code Status Bar")).firstMatch
         XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "「Aa」選單沒有隱藏 CLI 狀態列的開關")
         toggle.tap()
         XCTAssertTrue(
-            UITestWait.until(timeout: 5) { screen.frame.minY < hiddenY - 20 },
-            "關掉隱藏後畫面沒有回到原位(預設隱藏時畫面該下移):\(hiddenY) → \(screen.frame.minY)")
+            UITestWait.until(timeout: 5) { hiddenAreaTop() < overlayTop() - 20 },
+            "關掉隱藏後最底 11 列沒有露出來:\(hiddenAreaTop()) vs \(overlayTop())")
         app.buttons["terminal.fontSize"].firstMatch.tap()
         XCTAssertTrue(toggle.waitUntilExists(timeout: 5))
         toggle.tap()
         XCTAssertTrue(
-            UITestWait.until(timeout: 5) { abs(screen.frame.minY - hiddenY) < 2 }, "再打開隱藏後畫面沒有下移回去")
+            UITestWait.until(timeout: 5) { abs(hiddenAreaTop() - overlayTop()) < 2.5 }, "再打開隱藏後最底 11 列沒有藏回去")
     }
 
     private let fullScreenChromeIDs = ["composer.attach", "conversation.working", "conversation.suggestion", "stopBar"]
@@ -118,7 +128,7 @@ final class PaneTerminalUITests: XCTestCase {
         XCTAssertEqual(summary.value as? String, "Collapsed, No warnings")
         XCTAssertGreaterThanOrEqual(summary.frame.height.rounded(), 44)
         XCTAssertFalse(app.element("terminal.statusBar.card").exists, "預設要收起")
-        hidesCLIStatusBarByDefaultAndSwitchesOff(app, screen: screen)
+        hidesCLIStatusBarByDefaultAndSwitchesOff(app, screen: screen, summary: summary)
 
         summary.tap()
         XCTAssertTrue(app.element("terminal.statusBar.card").waitUntilExists(timeout: 5), "點摘要後沒有展開")

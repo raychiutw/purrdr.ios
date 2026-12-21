@@ -1219,10 +1219,14 @@ final class TerminalScreenContainer: UIView {
         // 上移量取整到列高(#471):列高 = 終端機視圖高度 / 列數,頂列不被切半
         let rows = terminalView.getTerminal().rows
         let rowHeight = rows > 0 ? Double(height) / Double(rows) : nil
-        // 隱藏的列數不能蓋過整個畫面(至少留一列);高度 = 列高 × 列數,與送給主機的格數無關。
-        let hiddenBottom = rowHeight.map { $0 * Double(min(hiddenBottomRows, max(rows - 1, 0))) } ?? 0
+        // 隱藏高度 = model 給的列數 × 列高(列數的 clamp 與一致性判斷都在 `TerminalBottomHiding`,畫面不自己算)。
+        let hiddenBottom = rowHeight.map { $0 * Double(hiddenBottomRows) } ?? 0
+        // 游標底緣用畫面上的列(游標所在列 + 1)× 列高,不用 `caretFrame`:後者在 iOS 是含 scrollback 的內容座標,
+        // 往上捲或有歷史時會偏離畫面,位移就隨捲動位置變(畫面跳動)。
+        let caretRow = terminalView.getTerminal().getCursorLocation().y
+        let caretBottom = rowHeight.map { Double(caretRow + 1) * $0 } ?? Double(terminalView.caretFrame.maxY)
         let offset = TerminalKeyboardViewport.offset(
-            caretBottom: terminalView.caretFrame.maxY,
+            caretBottom: caretBottom,
             visibleHeight: TerminalKeyboardViewport.visibleHeight(
                 containerHeight: bounds.height, obscuredBottom: obscuredBottom),
             terminalHeight: height,

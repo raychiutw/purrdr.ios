@@ -506,12 +506,16 @@ public actor DemoHost: HostChannel {
         }
         // Claude Code 的 Pane 底部有 CLI 自己畫的狀態列(#1378):主機判讀時回報列數,畫面列數記在這裡。
         // 畫面夠高(手機的終端機)才畫:很矮的畫面(測試用的小尺寸)沒有地方放。
-        let hasBottomArea = (control.target == "w1:p1" || control.target == "term_demo01") && control.rows >= Self.minimumRowsForBottomArea
-        if hasBottomArea { claudePaneRows[control.target] = control.rows } else { claudePaneRows[control.target] = nil }
+        let claudePane = Self.claudePaneKey(control.target)
+        let hasBottomArea = claudePane != nil && control.rows >= Self.minimumRowsForBottomArea
+        if let claudePane { claudePaneRows[claudePane] = hasBottomArea ? control.rows : nil }
         return DemoPaneSession(columns: control.columns, rows: control.rows, statusRows: hasBottomArea ? Self.demoBottomRows : [])
     }
 
     static let minimumRowsForBottomArea = 30
+    /// Demo 的 Claude Code Pane 有兩個識別(herdr 的 Pane 與終端機目標),對應到同一個鍵(單一來源)。
+    private static let claudePaneIDs: Set<String> = ["w1:p1", "term_demo01"]
+    private static func claudePaneKey(_ id: String) -> String? { claudePaneIDs.contains(id) ? "w1:p1" : nil }
     /// 各 Claude Code Pane 目前的終端機列數(最近一次開啟),`pane.screen_state` 的 `screen_rows`。
     private var claudePaneRows: [String: Int] = [:]
     static let demoStatusBarLines = ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"]
@@ -579,7 +583,7 @@ public actor DemoHost: HostChannel {
         if want.contains(.statusBar) {
             var bar = Self.demoStatusBar
             // 只有 Pane 終端機開著(知道畫面列數)才給底部列數,與真主機一致:判斷不出就沒有這兩欄。
-            if let rows = claudePaneRows[paneID] ?? claudePaneRows[paneID == "w1:p1" ? "term_demo01" : paneID] {
+            if let key = Self.claudePaneKey(paneID), let rows = claudePaneRows[key] {
                 bar.bottomRows = Self.demoBottomRows.count
                 bar.screenRows = rows
             }
