@@ -1646,9 +1646,8 @@ public final class ConversationModel {
     /// 停止只在 working 時;**永不對 blocked 的 agent**(中斷可能把問題關掉,F6.7)。
     public var canStop: Bool { agentStatus == .working && !isStopping && !isReadOnly && !isOffline }
 
-    /// `isEditing`:輸入框是否有焦點(鍵盤升起),由畫面給。
-    public func composerActionMode(isEditing: Bool) -> ComposerActionMode {
-        ComposerActionMode(canSend: canSend, canStop: canStop, isSending: isSending, isEditing: isEditing)
+    public var composerActionMode: ComposerActionMode {
+        ComposerActionMode(canSend: canSend, canStop: canStop, isSending: isSending)
     }
 
     /// 停止列與強制結束確認裡的 agent 名稱(#220)。
