@@ -6,7 +6,7 @@ import Testing
 
 /// 純中繼配對對拍(#1044、purrdr.host ADR-0030):以 purrdr.host 的 `fixtures/relay-pairing/vectors.json`
 /// 逐案比對 QR 連結解析、種類 11／12 的明文位元組與格式錯誤的處理。向量是主機端手寫的規格,不是從實作算出來的。
-/// 向量檔拷貝自 purrdr.host 的 integration/95-relay-member-cloudflare(3d33563)(見 Fixtures/relay-pairing/README.md)。
+/// 向量檔拷貝自 purrdr.host 的 integration/420-tls-listener(a1fc7b6)(見 Fixtures/relay-pairing/README.md)。
 @Suite("純中繼配對:對拍 purrdr.host 的測試向量")
 struct RelayPairingVectorTests {
     private let root: [String: Any]
@@ -75,6 +75,60 @@ struct RelayPairingVectorTests {
         #expect(invitation.address == inputs["address"])
         #expect(invitation.pairingCode == inputs["code"])
         #expect(invitation.relay == nil)
+    }
+
+    // MARK: - TLS 指紋 tf(purrdr.host ADR-0036)
+
+    @Test("帶 tf 的連結:解出位址、配對碼與 TLS 指紋(SPKI 的 SHA-256),沒有中繼欄位")
+    func tlsLink() throws {
+        let qr = try #require(root["qr"] as? [String: Any])
+        let inputs = try #require(qr["inputs"] as? [String: String])
+        let links = try #require(qr["links"] as? [String: String])
+        let url = try #require(URL(string: try #require(links["tls"])))
+
+        let invitation = try #require(RelayPairingInvitation(link: url))
+
+        #expect(invitation.address == inputs["tls_address"])
+        #expect(invitation.pairingCode == inputs["code"])
+        #expect(invitation.relay == nil)
+        #expect(invitation.tlsPin?.hex == inputs["tls_spki_sha256"])
+    }
+
+    @Test("tf 接在精簡格式的中繼欄位後:兩者各自解出")
+    func tlsWithCompactRelayLink() throws {
+        let qr = try #require(root["qr"] as? [String: Any])
+        let inputs = try #require(qr["inputs"] as? [String: String])
+        let links = try #require(qr["links"] as? [String: String])
+        let url = try #require(URL(string: try #require(links["tls_relay_compact"])))
+
+        let invitation = try #require(RelayPairingInvitation(link: url))
+
+        #expect(invitation.relay?.keyHash == inputs["relay_key_hash"])
+        #expect(invitation.tlsPin?.hex == inputs["tls_spki_sha256"])
+    }
+
+    @Test("沒有 tf 的連結:沒有 TLS 指紋(照舊用系統 CA)", arguments: ["relay_disabled", "relay_enabled", "relay_enabled_compact"])
+    func linksWithoutTLSPin(name: String) throws {
+        let qr = try #require(root["qr"] as? [String: Any])
+        let links = try #require(qr["links"] as? [String: String])
+        let url = try #require(URL(string: try #require(links[name])))
+
+        #expect(try #require(RelayPairingInvitation(link: url)).tlsPin == nil)
+        #expect(try HostServicePairingLink(url: url).address.tlsPin == nil)
+    }
+
+    @Test("HTTPS 配對連結的 tf:存在這組位址上,與位址一起存取")
+    func tlsPinLandsOnThePairedAddress() throws {
+        let qr = try #require(root["qr"] as? [String: Any])
+        let inputs = try #require(qr["inputs"] as? [String: String])
+        let links = try #require(qr["links"] as? [String: String])
+        let url = try #require(URL(string: try #require(links["tls"])))
+
+        let link = try HostServicePairingLink(url: url)
+
+        #expect(link.address.url.absoluteString == inputs["tls_address"])
+        #expect(link.address.tlsPin?.hex == inputs["tls_spki_sha256"])
+        #expect(link.pairingCode == inputs["code"])
     }
 
     // MARK: - 種類 11、12
