@@ -314,7 +314,7 @@ _避免_:用量子頁、Limits、額度頁
 _避免_:用量圓圈、進度環、Context 圓環(列表已不再有 Context 圓環,#1255 移除;聊天面板的 Context 是另一個東西,只顯示 context)、額度環
 
 **聊天面板**(Conversation panel,#513、#617):
-點用量環開出的面板,合併原本的用量 sheet 與 iPad 右側 Inspector。iPad／寬視窗是錨在用量環下方的 popover(系統寬度),iPhone(compact)是 sheet(medium／large、左上 X)。內容:「這個聊天」的 Context 卡片、「方案用量 · 主機名」的用量圓環卡(5 小時、7 天各一張,#743)、更新時間(數字跟著「已用／剩餘」設定),只有這兩塊(#712);模型與投入程度、權限模式、做完再送、待辦、背景子 Agent 只從「⋯」選單進入;右上重新整理。標題「Usage & Context」。選單列快捷鍵(Option-Command-I)是「Show Usage & Context」。取代舊的聊天標題面板(#349,已移除)、用量 sheet 與 Inspector。
+點用量環開出的面板,合併原本的用量 sheet 與 iPad 右側 Inspector。iPad／寬視窗是錨在用量環下方的 popover(系統寬度),iPhone(compact)是 sheet(medium／large、左上 X)。內容:「這個聊天」的 Context 卡片、「方案用量 · 主機名」的用量圓環卡(5 小時、7 天各一張,#743)、更新時間(數字跟著「已用／剩餘」設定),只有這兩塊(#712);模型與推理強度、權限模式、做完再送、待辦、背景子 Agent 只從「⋯」選單進入;右上重新整理。標題「Usage & Context」。選單列快捷鍵(Option-Command-I)是「Show Usage & Context」。取代舊的聊天標題面板(#349,已移除)、用量 sheet 與 Inspector。
 _避免_:Inspector、側欄、用量 sheet、標題面板、狀態 sheet
 
 ## 聊天畫面
@@ -324,11 +324,15 @@ _避免_:Inspector、側欄、用量 sheet、標題面板、狀態 sheet
 _避免_:標題膠囊、標題膠囊面板、標題按鈕、狀態面板、副標題、小標題
 
 **「⋯」選單**(More menu,#515):
-聊天頂列右上的選單，三段、每項有副標顯示目前值，點了開各自的 sheet(「顯示版面」是往右推入的下一頁,#619):(1)用量與 Context、權限模式、模型與思考深度、做完再送;(2)待辦、背景子 Agent(沒有資料時不列);(3)Pane 終端機、Git 變更、顯示版面。取代舊的標題面板。
+聊天頂列右上的選單，三段、每項有副標顯示目前值，點了開各自的 sheet(「顯示版面」是往右推入的下一頁,#619):(1)用量與 Context、權限模式、模型與推理強度、做完再送;(2)待辦、背景子 Agent(沒有資料時不列);(3)Pane 終端機、Git 變更、顯示版面。取代舊的標題面板。
 _避免_:更多選單(畫面英文是 More,但詞彙用這個)、標題面板
 
+**推理強度**(Effort):
+Agent 回答前花多少力氣推理的層級(例如低、中、高),各 Agent 的英文都叫 effort。可在新增聊天時選(選填,不選就照 Agent 自己的預設),也可在聊天中從模型 sheet 切換;可選的層級由主機依模型回報。與「延伸思考」是不同的設定。
+_避免_:投入程度、思考深度、思考強度、思考量
+
 **Ultracode**(#1448):
-Claude Code 的 `/effort ultracode` 開關,只在目前這個聊天生效、不改使用者的預設。畫面名稱保留英文 Ultracode,放在模型 sheet「投入程度」下方的開關;開或關都由主機執行並回報,手機只顯示主機回報的狀態。
+Claude Code 的 `/effort ultracode` 開關,只在目前這個聊天生效、不改使用者的預設。畫面名稱保留英文 Ultracode,放在模型 sheet「推理強度」下方的開關;開或關都由主機執行並回報,手機只顯示主機回報的狀態。
 _避免_:超級編碼、ultracode 模式
 
 **輸入列**(Composer):
