@@ -63,12 +63,27 @@ public protocol LocalScrollReporting: TerminalReplayRendering {
     var scrollsPagesLocally: Bool { get }
 }
 
+/// 「已到最早的記錄」(#1377):本機 scrollback 捲到最頂,再往上沒有更早的內容。只有 Pane 終端機;
+/// 主機保存的歷史有上限(只存開過終端機串流的 Pane、有記憶體預算),使用者要知道這是盡頭而不是壞掉。
+@MainActor
+public protocol EarliestHistoryReporting: AnyObject {
+    /// 畫面回報本機 scrollback 是否已捲到最頂。
+    func setReachedEarliestHistory(_ reached: Bool)
+    var reachedEarliestHistory: Bool { get }
+}
+
 /// 本機 scrollback 離最底幾列(#902):捲動視圖的內容高度、可視高度、目前位移與每列高度換算。
 public enum LocalScrollOffset {
     public static func rowsAwayFromBottom(contentHeight: Double, viewportHeight: Double, offsetY: Double, cellHeight: Double) -> Int {
         guard cellHeight > 0 else { return 0 }
         let bottom = max(0, contentHeight - viewportHeight)
         return max(0, Int(((bottom - offsetY) / cellHeight).rounded()))
+    }
+
+    /// 捲到最頂了嗎(#1377):內容比可視高度高(有歷史可捲),而且位移已到頂(容許半格以內的誤差)。
+    public static func isAtEarliest(contentHeight: Double, viewportHeight: Double, offsetY: Double, cellHeight: Double) -> Bool {
+        guard cellHeight > 0, contentHeight - viewportHeight >= cellHeight / 2 else { return false }
+        return offsetY <= cellHeight / 2
     }
 }
 

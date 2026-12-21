@@ -8,7 +8,7 @@ import PurrdrCore
 /// herdr 不轉送終端機模式，模擬器自己編碼滑鼠或滾輪一定會錯)。
 @MainActor
 @Observable
-public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting, StatusBarHosting, TerminalTextSelecting {
+public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting, EarliestHistoryReporting, StatusBarHosting, TerminalTextSelecting {
     public typealias Status = TerminalStatus
 
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
@@ -139,6 +139,15 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         if next != chrome { chrome = next }
     }
 
+    /// 本機 scrollback 已捲到最頂(#1377):沒有更早的記錄了,畫面顯示提示。
+    /// 只有本機 scrollback 才有「最早」可言:重播被拒、逾時或舊主機退回逐列捲動時,不知道主機還有沒有更早的內容,不宣稱。
+    public var reachedEarliestHistory: Bool { earliestReported && !usesRemoteScroll }
+    private var earliestReported = false
+    public func setReachedEarliestHistory(_ reached: Bool) {
+        guard earliestReported != reached else { return }
+        earliestReported = reached
+    }
+
     /// 「選取文字」的來源(#896):重播已畫進本機 scrollback 就取本機 buffer(含歷史),否則退回主機 `pane.read`。
     public var textSource: TerminalTextSource { TerminalTextSource.resolve(replayRecognized: isLocalScrollback) }
 
@@ -168,6 +177,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 不會再往上送;清掉排隊中的捲動;一則 `page_key` 往下捲回最底(列數見 `jumpToLatestMinimumLines`),按鈕與導覽列恢復。
     public func jumpToLatest() {
         let rows = chrome.rowsAwayFromLatest
+        earliestReported = false
         clearPendingScrolls()
         let wasLocal = !usesRemoteScroll
         noteInput()
@@ -354,6 +364,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 回到畫面時由 `resume()` 重新套用。
     public func hangUp() {
         isStatusBarExpanded = false
+        earliestReported = false
         statusBarTask?.cancel()
         statusBarReads.reset()
         resizeTask?.cancel()
@@ -409,6 +420,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
                 self.isViewOnly = connection.isViewOnly
                 // 主機認得重播:先擋住 frame,等重播畫出再放行(連線與重連都一樣)。
                 self.isLocalScrollback = false
+                self.earliestReported = false
                 self.heldFrames = connection.supportsReplay ? [] : nil
             }
             if connection.supportsReplay, let self, self.generation == generation {

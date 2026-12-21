@@ -157,6 +157,22 @@ public struct TerminalSessionView: View {
                     .padding(.bottom, keyBarHeight)
             }
         }
+        // 已到最早的記錄(#1377):本機 scrollback 捲到最頂時,頂端浮一行說明(不可點,不擋捲動),讓使用者知道這是盡頭、不是壞掉。
+        .overlay(alignment: .top) {
+            if let earliest = model as? any EarliestHistoryReporting, earliest.reachedEarliestHistory {
+                Text("Reached the earliest saved history")
+                    .font(.footnote)
+                    .foregroundStyle(SwiftUI.Color(terminalColors.foreground))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    // 終端機貼著文字,玻璃會讓後面的字透出來(同按鍵列的考量,#921):用終端機自己的底色、略透明。
+                    .background(SwiftUI.Color(terminalColors.background).opacity(0.92), in: Capsule())
+                    .overlay(Capsule().strokeBorder(SwiftUI.Color(terminalColors.foreground).opacity(0.3), lineWidth: 1))
+                    .padding(.top, 8)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("terminal.earliestHistory")
+            }
+        }
         .background(SwiftUI.Color(terminalColors.background))
         .environment(\.colorScheme, terminalColors.isLight ? .light : .dark)
         // 從聊天進來(終端機模式)頂列沒有標題與副標題(#1193);其他終端機用系統標題(#621),連線狀態當副標題。
@@ -1113,6 +1129,11 @@ struct TerminalScreen: UIViewRepresentable {
                     contentHeight: source.contentSize.height, viewportHeight: source.bounds.height,
                     offsetY: source.contentOffset.y, cellHeight: source.bounds.height / CGFloat(max(source.getTerminal().rows, 1)))
                 reporter.setLocalScrollOffset(rows: rows)
+                // 已捲到本機 scrollback 最頂(#1377):沒有更早的記錄了。
+                (model as? any EarliestHistoryReporting)?.setReachedEarliestHistory(
+                    LocalScrollOffset.isAtEarliest(
+                        contentHeight: source.contentSize.height, viewportHeight: source.bounds.height,
+                        offsetY: source.contentOffset.y, cellHeight: source.bounds.height / CGFloat(max(source.getTerminal().rows, 1))))
             }
         }
         nonisolated func bell(source: TerminalView) {}
