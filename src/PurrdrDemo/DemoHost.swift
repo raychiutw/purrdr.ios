@@ -504,8 +504,24 @@ public actor DemoHost: HostChannel {
                 .exit(code: 0),
             ])
         }
-        return DemoPaneSession(columns: control.columns, rows: control.rows)
+        // Claude Code 的 Pane 底部有 CLI 自己畫的狀態列(#1378):主機判讀時回報列數,畫面列數記在這裡。
+        // 畫面夠高(手機的終端機)才畫:很矮的畫面(測試用的小尺寸)沒有地方放。
+        let claudePane = Self.claudePaneKey(control.target)
+        let hasBottomArea = claudePane != nil && control.rows >= Self.minimumRowsForBottomArea
+        if let claudePane { claudePaneRows[claudePane] = hasBottomArea ? control.rows : nil }
+        return DemoPaneSession(columns: control.columns, rows: control.rows, statusRows: hasBottomArea ? Self.demoBottomRows : [])
     }
+
+    static let minimumRowsForBottomArea = 30
+    /// Demo 的 Claude Code Pane 有兩個識別(herdr 的 Pane 與終端機目標),對應到同一個鍵(單一來源)。
+    private static let claudePaneIDs: Set<String> = ["w1:p1", "term_demo01"]
+    private static func claudePaneKey(_ id: String) -> String? { claudePaneIDs.contains(id) ? "w1:p1" : nil }
+    /// 各 Claude Code Pane 目前的終端機列數(最近一次開啟),`pane.screen_state` 的 `screen_rows`。
+    private var claudePaneRows: [String: Int] = [:]
+    static let demoStatusBarLines = ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"]
+    /// 輸入框下面 CLI 畫到畫面底的所有列:狀態列、空行與背景 agents 窗格(同真實 Claude Code 畫面的形狀,共 11 列;每列不超過 44 字,窄畫面也不折行,列數才準)。
+    static let demoBottomRows = demoStatusBarLines + ["", "  ⏺ main", "  ◯ general-purpose  Import UI tests", "  ◯ general-purpose  Full test suite",
+        "  ◯ general-purpose  Export button test", "  ◯ general-purpose  ImportScreenUITests", "  ◯ general-purpose  Duplicate identifier", "  ↓ 4 more"]
 
     private func respond(to requestLine: Data) -> (line: Data, keepsOpen: Bool) {
         let before = currentStatuses()
@@ -565,15 +581,20 @@ public actor DemoHost: HostChannel {
             result.agentsPane = isClaude ? .init(state: .none) : .init(state: .unsupported)
         }
         if want.contains(.statusBar) {
-            result.statusBar = !isClaude ? .init(state: .unsupported)
-                : Self.demoStatusBar
+            var bar = Self.demoStatusBar
+            // 只有 Pane 終端機開著(知道畫面列數)才給底部列數,與真主機一致:判斷不出就沒有這兩欄。
+            if let key = Self.claudePaneKey(paneID), let rows = claudePaneRows[key] {
+                bar.bottomRows = Self.demoBottomRows.count
+                bar.screenRows = rows
+            }
+            result.statusBar = !isClaude ? .init(state: .unsupported) : bar
         }
         return result
     }
 
     private static let demoStatusBar = HostServiceProtocol.StatusBarReading(
         state: .found,
-        lines: ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"],
+        lines: demoStatusBarLines,
         summary: "5h 28% · 7d 12% · ctx 41%")
 
     /// `agent.controls.switch`:Demo 直接改自己記的目前值並回報結果(結構化,不經按鍵與畫面)。
@@ -705,6 +726,10 @@ private actor DemoPaneSession: ExecSession {
     private var finished = false
     private var columns: Int
     private var rows: Int
+    /// 畫面最底 CLI 自己畫的狀態列(Claude Code);不進 scrollback、輸入不蓋到它。空的就是一般 shell。
+    private let statusRows: [String]
+    /// 給 shell 輸出用的列數(扣掉最底的狀態列)。
+    private var shellRows: Int { max(rows - statusRows.count, 1) }
     /// 主機端的畫面與 scrollback(最後一列是目前的 prompt 列)。
     private var lines: [String]
     /// 從底部往上捲了幾列(herdr 的 `offset_from_bottom`)。
@@ -715,15 +740,15 @@ private actor DemoPaneSession: ExecSession {
         + (1...60).map { "Exported row \($0) of 60" }
         + ["Wrote export/ledger-2026-11.csv"]
 
-    init(columns: Int, rows: Int) {
+    init(columns: Int, rows: Int, statusRows: [String] = []) {
         (output, continuation) = AsyncThrowingStream<ExecOutput, any Error>.makeStream()
         self.columns = columns
         self.rows = rows
+        self.statusRows = statusRows
         lines = Self.earlierOutput + [Self.prompt]
         seq = 1
-        let bottom = lines.suffix(rows).joined(separator: "\r\n")
         continuation.yield(.stdout(Self.frameLine(seq: 1, columns: columns, rows: rows, full: true,
-                                                  text: "\u{1B}[2J\u{1B}[H" + bottom)))
+                                                  text: Self.viewport(lines: lines, scrollOffset: 0, rows: rows, statusRows: statusRows))))
     }
 
     func write(_ data: Data) async throws {
@@ -749,8 +774,8 @@ private actor DemoPaneSession: ExecSession {
             let echo = render(bytes)
             guard !echo.isEmpty else { return }
             record(echo)
-            if scrollOffset > 0 {
-                // 跟 herdr 一樣：輸入把主機端 scrollback 捲回底部。
+            if scrollOffset > 0 || (!statusRows.isEmpty && echo.contains("\n")) {
+                // 跟 herdr 一樣：輸入把主機端 scrollback 捲回底部;有狀態列時換行會把它捲上去,整個畫面重畫。
                 scrollOffset = 0
                 emit(full: false, text: viewport())
             } else {
@@ -816,13 +841,22 @@ private actor DemoPaneSession: ExecSession {
         }
     }
 
-    private var maxScrollOffset: Int { max(0, lines.count - rows) }
+    private var maxScrollOffset: Int { max(0, lines.count - shellRows) }
 
     /// 依捲動位置重畫整個 viewport;在底部時游標停在 prompt 結尾。
     private func viewport() -> String {
+        Self.viewport(lines: lines, scrollOffset: scrollOffset, rows: rows, statusRows: statusRows)
+    }
+
+    private static func viewport(lines: [String], scrollOffset: Int, rows: Int, statusRows: [String]) -> String {
+        let shellRows = max(rows - statusRows.count, 1)
         let end = lines.count - scrollOffset
-        let start = max(0, end - rows)
-        return "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
+        let start = max(0, end - shellRows)
+        let shell = "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
+        guard !statusRows.isEmpty else { return shell }
+        // 狀態列畫在最底:先記游標(在 prompt 結尾),畫完還原,輸入照樣接在 prompt 後。
+        let padding = String(repeating: "\r\n", count: max(shellRows - (end - start), 0))
+        return shell + "\u{1B}7" + padding + "\r\n" + statusRows.joined(separator: "\r\n") + "\u{1B}8"
     }
 
     private static func run(_ command: String) -> String {

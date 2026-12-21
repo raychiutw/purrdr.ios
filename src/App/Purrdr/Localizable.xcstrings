@@ -7878,6 +7878,17 @@
         }
       }
     },
+    "Hide Claude Code Status Bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏 Claude Code 狀態列"
+          }
+        }
+      }
+    },
     "Hide Keyboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17641,6 +17652,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "終端機配色"
+          }
+        }
+      }
+    },
+    "Terminal Display" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal Display"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示"
           }
         }
       }

@@ -19,7 +19,7 @@ extension HostMember {
     package func terminal(paneID: String, title: String) -> PaneTerminalModel {
         PaneTerminalModel(
             client: terminals, paneID: paneID, title: title, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
-            systemFontSize: TerminalFontSize.footnotePoints)
+            systemFontSize: TerminalFontSize.footnotePoints, statusBarPreferences: UserDefaultsTerminalStatusBarPreferenceStore())
     }
 
     /// 這台主機的登入 Shell(標題是主機名稱;Demo 主機是回顯的 shell)。

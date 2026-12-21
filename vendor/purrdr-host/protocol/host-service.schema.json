@@ -1680,13 +1680,15 @@
       "required": ["kind", "text"]
     },
     "StatusBarReading": {
-      "description": "狀態列的判讀結果:state 為 found 時有 lines 與 summary,有警告才有 warning。",
+      "description": "狀態列的判讀結果:state 為 found 時有 lines、summary 與 bottom_rows,有警告才有 warning。",
       "type": "object",
       "properties": {
         "state": { "$ref": "#/$defs/StructuredReadingState" },
         "lines": { "type": "array", "items": { "type": "string" }, "description": "狀態列的每一行(去掉前後空白,不重新排版)。" },
         "summary": { "type": "string", "description": "收起時顯示的一行:用量與 Context 片段;都沒有時是第一行。" },
-        "warning": { "$ref": "#/$defs/StatusBarWarning" }
+        "warning": { "$ref": "#/$defs/StatusBarWarning" },
+        "bottom_rows": { "type": "integer", "minimum": 1, "description": "從畫面最底往上數,輸入框下分隔線的下一列到畫面最後一列共幾列(分隔線本身不算;含狀態列、bypass 提示與背景 agents 窗格,空白列也算,結尾換行只是最後一列的結束)。與手機終端機 frame 同一個 Pane 尺寸,app 照數字略過最底那幾列。只有 state 為 found 且框線以下全是狀態列、bypass 提示、背景 agents 窗格或空白列時才有;框線以下有互動內容(slash 選單、編號選項、操作提示)時沒有這欄,判斷不出輸入框結構時 state 是 none(寧可不隱藏也不誤切內容)。沿用 pane_screen_agents_status 旗標,舊版主機沒有這欄。" },
+        "screen_rows": { "type": "integer", "minimum": 1, "description": "判讀當下 pane.read 的畫面總列數(每列以換行結尾,結尾換行不算多一列),與 bottom_rows 同時出現。app 只在它等於手機目前終端機列數時才套用 bottom_rows,Pane 尺寸不同就不隱藏。" }
       },
       "required": ["state"]
     },
@@ -3812,7 +3814,7 @@
         },
         "reason": {
           "type": "string",
-          "description": "state 是 failed 或 locked 時的原因碼,以項目名稱開頭、看得出是哪一項。分類規則:使用者自己的設定檔讀不懂、無法安全修改或唯讀(Purrdr 不寫、重試沒用)一律是 locked;找不到、權限或寫入錯誤、內部錯誤是 failed(可再試一次)。locked:claude_settings_locked(Claude Code 的 hook 被停用或組織設定鎖住)、claude_settings_not_json、codex_pane_title_config_unsafe(config.toml 不是合法 TOML 或形狀無法安全修改)、codex_pane_title_settings_locked(config.toml 唯讀)、antigravity_approval_settings_not_json、antigravity_approval_settings_locked(hooks.json 唯讀)、antigravity_usage_settings_not_json、antigravity_usage_settings_locked(settings.json 唯讀)。failed:agent_integration_herdr_not_found、agent_integration_herdr_too_old、agent_integration_agent_not_found(該 Agent 的設定資料夾不存在)、agent_integration_unsupported、agent_integration_permission_denied、agent_integration_failed、claude_not_found、claude_write_failed、claude_internal_error、codex_pane_title_config_not_found、codex_pane_title_permission_denied、codex_pane_title_failed、codex_pane_title_journal_failed、codex_pane_title_internal_error、antigravity_approval_not_found、antigravity_approval_write_failed、antigravity_approval_internal_error、antigravity_usage_not_found、antigravity_usage_write_failed、antigravity_usage_internal_error。"
+          "description": "state 是 failed 或 locked 時的原因碼,以項目名稱開頭、看得出是哪一項。分類規則:使用者自己的設定檔讀不懂、無法安全修改或唯讀(Purrdr 不寫、重試沒用)一律是 locked;找不到、權限或寫入錯誤、內部錯誤是 failed(可再試一次)。locked:claude_settings_locked(Claude Code 的 hook 被停用或組織設定鎖住)、claude_settings_not_json、codex_pane_title_config_unsafe(config.toml 不是合法 TOML 或形狀無法安全修改)、codex_pane_title_settings_locked(config.toml 唯讀)、antigravity_approval_settings_not_json、antigravity_approval_settings_locked(hooks.json 唯讀)、antigravity_usage_settings_not_json、antigravity_usage_settings_locked(settings.json 唯讀)。failed:agent_integration_herdr_not_found、agent_integration_herdr_too_old、agent_integration_agent_not_found(該 Agent 的設定資料夾不存在)、agent_integration_unsupported、agent_integration_permission_denied、agent_integration_failed、agent_integration_internal_error(整合的內部錯誤)、agent_integration_journal_failed(整合的安裝紀錄壞了或寫不進去)、claude_not_found、claude_write_failed、claude_internal_error、codex_pane_title_config_not_found、codex_pane_title_permission_denied、codex_pane_title_failed、codex_pane_title_journal_failed、codex_pane_title_internal_error、antigravity_approval_not_found、antigravity_approval_write_failed、antigravity_approval_internal_error、antigravity_usage_not_found、antigravity_usage_write_failed、antigravity_usage_internal_error。"
         },
         "message": {
           "type": "string",
