@@ -31,7 +31,7 @@ struct AddHostGuideInstallHelpTests {
     @Test("安裝頁說明指令做什麼、不需要管理員或 sudo")
     func explainsWhatTheCommandDoes() async throws {
         let text = Self.joined(try await Self.installModel(.macOS).installInstructions)
-        for keyword in ["purrdr command", "Tailscale Serve", "automatic updates", "administrator", "sudo"] {
+        for keyword in ["purrdr command", "automatic updates", "administrator", "sudo"] {
             #expect(text.contains(keyword), "缺少「\(keyword)」")
         }
     }
@@ -46,12 +46,17 @@ struct AddHostGuideInstallHelpTests {
         #expect(windows.contains { $0.text.contains("PowerShell") && $0.command == "irm \(Self.base)install.ps1 | iex" })
     }
 
-    @Test("說明執行後的選單與憑證同意:Tailscale 名稱會寫進公開的 Certificate Transparency 紀錄")
-    func explainsMenuAndCertificateConsent() async throws {
-        let text = Self.joined(try await Self.installModel(.macOS).installInstructions)
-        for keyword in ["Cancel", "Customize", "Certificate Transparency", "studio.tail1234.ts.net", "443"] {
+    @Test("說明執行後的選單;安裝不碰 Tailscale,所以不提 Tailscale Serve,憑證同意只放在 purrdr tailscale set 那一句")
+    func explainsMenuWithoutTailscaleInstall() async throws {
+        let instructions = try await Self.installModel(.macOS).installInstructions
+        let text = Self.joined(instructions)
+        for keyword in ["Cancel", "Customize"] {
             #expect(text.contains(keyword), "缺少「\(keyword)」")
         }
+        #expect(!text.contains("Tailscale Serve"))
+        let outsideTailscaleSet = Self.joined(instructions.filter { !$0.text.contains("purrdr tailscale set") })
+        #expect(!outsideTailscaleSet.contains("Certificate Transparency"))
+        #expect(!outsideTailscaleSet.contains("studio.tail1234.ts.net"))
     }
 
     @Test("進階區是可收合的:有標題,頂層只有它帶子項目,頂層指令仍只有一行安裝指令")
