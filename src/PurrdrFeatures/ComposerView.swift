@@ -27,8 +27,7 @@ final class ConversationVisibleHeight {
 ///   收鍵盤靠對話往下拖曳與點空白處(`ConversationView`)。
 /// - 送出鈕是唯一 tinted 主要動作(44pt),送出中顯示轉圈。「+」與送出都 ≥ 44pt;離線時「+」停用外觀、點了說明。
 /// - agent 工作中時，玻璃卡片最上面是工作中膠囊(#220,`StopBar`,不含停止鈕);輸入框內動作鈕依 `ComposerActionMode`:
-///   工作中、鍵盤沒升起且沒有可送的內容是停止(`ComposerStopButton`);點開鍵盤就換成送出(不等打字),
-///   有文字或附件也是送出;收起鍵盤且沒有內容回停止(#1366)。
+///   工作中且沒有可送的內容是停止(`ComposerStopButton`),有文字或附件變送出,清空回停止(#1366)。
 /// - 自訂回答(#120):點問題卡的「Type something.」後輸入框取得焦點、提示改成打回答，上方有可取消的說明;
 ///   這時不能附圖。打過字之後清空輸入框也會取消(#127,`ConversationModel`)。
 /// - 鍵盤出現時 You should know 註記與建議提示詞依 `ComposerKeyboardLayout` 收成一行或暫時拿掉，對話至少留最小可見高度(#196)。
@@ -210,7 +209,7 @@ struct ComposerBar: View {
                     .composerCardRole(.model)
             }
             Group {
-                switch model.composerActionMode(isEditing: isFocused) {
+                switch model.composerActionMode {
                 case .stop: ComposerStopButton(model: model)
                 case .send: ComposerSendButton(model: model, identifier: "composer.send", action: send)
                 }
