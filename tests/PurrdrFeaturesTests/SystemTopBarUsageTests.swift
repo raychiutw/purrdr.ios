@@ -50,7 +50,7 @@ struct SystemTopBarUsageTests {
     func toolbarItemsAreMonochrome() throws {
         let topBar = try SourceScan.file("TopBarViews.swift")
         let toolbar = try #require(topBar.declaration("struct", "TopBarToolbar"))
-        // 每個 tab 的內容都套了 .tint(ProminentFillStyle()),工具列項目不自己指定就會變成主色(0.52 TestFlight 截圖)。
+        // 每個 tab 的內容都套了 .tint(AccentTintStyle()),工具列項目不自己指定就會變成主色(0.52 TestFlight 截圖)。
         #expect(toolbar.count(".tint(.primary)") >= 2, "電腦圖示與「＋」都要 .tint(.primary)")
     }
 

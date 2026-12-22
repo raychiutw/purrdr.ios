@@ -18,6 +18,14 @@ import PurrdrCore
 @Suite("綠色色碼守門")
 struct ColorHexGuardTests {
     static let allowed: Set<String> = ["6DB19A", "175842", "C6E1D8"]
+    /// 色票的深一階綠(#1557:`accent-text`／`status-working` 淺色,與 `avatar-3` 深色底):只准寫在色票單一來源。
+    static let paletteOnly: Set<String> = ["28705A", "2F7D64"]  // colorHex:exempt 掃描器樣本
+    static let palettePath = "src/PurrdrFeatures/Palette.swift"
+
+    /// 這個綠色出現在這個檔案是不是允許的。
+    static func isAllowed(_ hex: String, in path: String) -> Bool {
+        allowed.contains(hex) || path == palettePath && paletteOnly.contains(hex)
+    }
     /// 不得再出現的舊值(src 與 tests,任何寫法):現行主色的舊淺色值與歷代主色。
     static let retired = ["217A5C", "0B7A5C", "3CCF9E", "075C45", "5DE0B3", "15805F", "258B69", "51A287"]  // colorHex:exempt 禁用清單常數
 
@@ -229,7 +237,7 @@ struct ColorHexGuardTests {
         for required in ["AppIcon.icon/icon.json", "AccentColor.colorset/Contents.json", "DESIGN.md", "tests/PurrdrFeaturesTests/ColorHexGuardTests.swift"] {
             #expect(files.contains { $0.path.hasSuffix(required) }, "\(required) 要在掃描範圍")
         }
-        let bad = Self.hits(in: files).filter { Self.isGreenish($0.rgb) && !Self.allowed.contains($0.hex) }
+        let bad = Self.hits(in: files).filter { Self.isGreenish($0.rgb) && !Self.isAllowed($0.hex, in: $0.path) }
         #expect(bad.isEmpty, "綠色一律是 #6DB19A(app icon 綠):\n\(Self.report(bad))")
     }
 
@@ -254,6 +262,16 @@ struct ColorHexGuardTests {
         let files = Self.files(under: "src", extensions: ["swift"]).filter { !$0.path.hasSuffix("src/PurrdrCore/BrandColor.swift") }
         let bad = Self.hits(in: files).filter { Self.allowed.contains($0.hex) }
         #expect(bad.isEmpty, "改用 BrandColor:\n\(Self.report(bad))")
+    }
+
+    @Test("色票的兩個深綠只在色票單一來源放行,別的地方照擋")
+    func paletteGreensAreScopedToPalette() {
+        let line = "let c = ThemeColor(red: 0x28, green: 0x70, blue: 0x5A)"  // colorHex:exempt 掃描器樣本
+        for (path, allowed) in [(Self.palettePath, true), ("src/PurrdrFeatures/A.swift", false), ("DESIGN.md", false)] {
+            let hits = Self.hits(in: [Scanned(path: path, text: line)])
+            #expect(hits.count == 1, "\(path)")
+            #expect(hits.allSatisfy { Self.isAllowed($0.hex, in: $0.path) } == allowed, "\(path)")
+        }
     }
 
     @Test("整檔例外:檔案存在、檔內最上層只有那一個型別(不會被塞進別的顏色),整檔不被掃描,別的檔案同名型別不放行")

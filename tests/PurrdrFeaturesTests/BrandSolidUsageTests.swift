@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 /// 圖示與實心按鈕統一用 `brandSolid`(#1376):取自 `BrandColor.dark`(#6DB19A)、淺深色模式固定不變。
-/// 實心鈕 = brandSolid 底加白色符號;清單列前圖示 = brandSolid。原始碼守門,prior art:`IconColorUsageTests`。
+/// 實心鈕 = brandSolid 底加 `on-accent` 符號(#1557:淺色黑、深色白);清單列前圖示 = brandSolid。原始碼守門,prior art:`IconColorUsageTests`。
 @Suite("品牌固定綠 brandSolid")
 struct BrandSolidUsageTests {
     @Test("brandSolid 取自 BrandColor.dark,不隨外觀變、不是 AccentColor")
@@ -13,12 +13,12 @@ struct BrandSolidUsageTests {
         #expect(!file.contains("colorScheme"), "不隨外觀變")
     }
 
-    @Test("brandSolid 實心按鈕:底是 brandSolid、符號白色,停用用中性樣式")
+    @Test("brandSolid 實心按鈕:底是色票 accent、符號是 on-accent,停用用中性樣式")
     func solidStyle() throws {
         let file = try SourceScan.file("BrandSolid.swift")
         let style = try #require(file.declaration("struct", "BrandSolidButtonModifier"), "找不到 BrandSolidButtonModifier")
-        #expect(style.contains(".tint(.brandSolid)") || style.contains(".tint(Color.brandSolid)"))
-        #expect(style.contains(".foregroundStyle(.white)") || style.contains(".foregroundStyle(Color.white)"))
+        #expect(style.contains(".tint(.palette(.accent))"), "底與符號同一對 token,不再用固定綠")
+        #expect(style.contains(".foregroundStyle(.palette(.onAccent))"))
         #expect(style.contains("DisabledProminentButtonStyle()"), "停用維持中性外觀")
     }
 
@@ -35,7 +35,22 @@ struct BrandSolidUsageTests {
             #expect(!body.contains("filledProminentButtonStyle()"), "\(name) 不再用主色填色")
         }
         let send = try #require(composer.declaration("struct", "ComposerSendButton"))
-        #expect(send.contains(".tint(.white)") || send.contains(".tint(Color.white)"), "送出中的轉圈是白色")
+        #expect(send.contains(".tint(.palette(.onAccent))"), "送出中的轉圈跟符號同色")
+    }
+
+    @Test("實心鈕的 label 自己帶 on-accent:系統工具列與 prominent 樣式會蓋掉按鈕外層的 foregroundStyle(實測符號仍是白色)")
+    func labelsCarryOnAccent() throws {
+        let modifier = try #require(try SourceScan.file("BrandSolid.swift").declaration("struct", "BrandSolidLabelModifier"))
+        #expect(modifier.contains("content.foregroundStyle(.palette(.onAccent))"))
+        #expect(modifier.contains("isEnabled"), "停用時不蓋掉中性停用外觀")
+        let composer = try SourceScan.file("ComposerView.swift")
+        let send = try #require(composer.declaration("struct", "ComposerSendButton"))
+        #expect(send.count(".brandSolidLabel()") == 1)
+        #expect(try #require(composer.declaration("struct", "ComposerStopButton")).count(".brandSolidLabel()") == 1)
+        let confirm = try #require(try SourceScan.file("SheetCloseToolbar.swift").declaration("struct", "ModalConfirmToolbar"))
+        #expect(confirm.count(".brandSolidLabel()") == 1)
+        let plus = try #require(try SourceScan.file("TopBarViews.swift").declaration("struct", "TopBarPlusButton"))
+        #expect(plus.count(".brandSolidLabel()") == 1)
     }
 
     @Test("清單列前圖示是 brandSolid:ListActionLabelStyle、清單共用 label style、檔案頁資料夾")

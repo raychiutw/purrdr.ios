@@ -18,7 +18,7 @@ struct SheetCloseToolbar: ToolbarContent {
     }
 }
 
-/// 有確認動作的 modal 右上角唯一的 ✓(#613):實心樣式(#1376):`brandSolid` 底加白色符號,
+/// 有確認動作的 modal 右上角唯一的 ✓(#613):實心樣式(#1376):色票 `accent` 底加 `on-accent` 符號,
 /// 還不能按時停用、不填色。明確指定樣式,不依賴系統是否自動把確認角色變 prominent。
 /// `title` 是 VoiceOver 念的具體動作名(信任、儲存、建立、合併),不是「確定」。
 struct ModalConfirmToolbar: ToolbarContent {
@@ -30,9 +30,11 @@ struct ModalConfirmToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
             Button(action: action) {
-                Label(title, systemImage: "checkmark")
+                // 系統工具列不吃 `Label` 的顏色(✓ 仍是白的),所以用單一圖示加無障礙名稱。
+                Image(systemName: "checkmark")
+                    .brandSolidLabel()
             }
-            .labelStyle(.iconOnly)
+            .accessibilityLabel(Text(title))
             .brandSolidButtonStyle()
             .disabled(!isEnabled)
             .accessibilityIdentifier(identifier)

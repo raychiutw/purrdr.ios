@@ -5,19 +5,19 @@ import UIKit
 #endif
 
 extension View {
-    /// 頁內實心按鈕的系統膠囊:填色與字色由呼叫端給(主色走 `ProminentFillStyle`,破壞性走紅色)。
+    /// 頁內實心按鈕的系統膠囊:填色與字色由呼叫端給(主色走 `prominentFill`,破壞性走紅色)。
     func solidCapsuleButton(fill: AnyShapeStyle, onFill: AnyShapeStyle) -> some View {
         buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill)
     }
 
-    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色。
+    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是色票 `accent`、字是 `on-accent`。
     /// 內容區改用 `primaryInlineButton()`(`InlineButtonGuardTests`)。
     func filledProminentButtonStyle() -> some View {
         modifier(FilledProminentModifier())
     }
 }
 
-/// prominent 樣式的字預設是白色，深色模式白字對主色不到 4.5:1,所以字色改 `onProminentFill`。
+/// prominent 樣式的字預設是白色,改用 `onProminentFill`(色票 `on-accent`:淺色黑、深色白,#1557)。
 /// 停用時改用自畫的中性外觀(#726、#812):系統 prominent 的停用外觀在深色玻璃上會變黑底、字看不見,
 /// 所以停用是次要文字色加淡填色(`DisabledProminentButtonStyle`)。
 private struct FilledProminentModifier: ViewModifier {
@@ -27,7 +27,7 @@ private struct FilledProminentModifier: ViewModifier {
         if !isEnabled {
             content.buttonStyle(DisabledProminentButtonStyle())
         } else {
-            content.buttonStyle(.borderedProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
+            content.buttonStyle(.borderedProminent).tint(.prominentFill).foregroundStyle(.onProminentFill)
         }
     }
 }
@@ -58,28 +58,19 @@ private struct DisabledProminentButtonBody: View {
     }
 }
 
-/// 承載字的填色(ADR-0011):主色 `AccentColor`。
-struct ProminentFillStyle: ShapeStyle {
+/// 主色 tint(ADR-0011):系統 `AccentColor`,給控制項與文字著色(增加對比時是較深／較淺的高對比值),**不是填色**。
+struct AccentTintStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
         Color.accentColor
     }
 }
 
-/// `ProminentFillStyle` 上的字與符號:`onAccent`。
-struct OnProminentFillStyle: ShapeStyle {
-    func resolve(in environment: EnvironmentValues) -> Color {
-        .onAccent
-    }
-}
+extension ShapeStyle where Self == Color {
+    /// 承載字的綠底填色:色票 `accent`(#1557)。
+    static var prominentFill: Color { .palette(.accent) }
 
-extension ShapeStyle where Self == ProminentFillStyle {
-    /// 承載字的填色:主色。
-    static var prominentFill: ProminentFillStyle { ProminentFillStyle() }
-}
-
-extension ShapeStyle where Self == OnProminentFillStyle {
-    /// `prominentFill` 上的字與符號。
-    static var onProminentFill: OnProminentFillStyle { OnProminentFillStyle() }
+    /// `prominentFill` 上的字與符號:色票 `on-accent`。
+    static var onProminentFill: Color { .palette(.onAccent) }
 }
 
 /// 淡主色底:主色加不透明度，上面的字與符號用 `.tint`。

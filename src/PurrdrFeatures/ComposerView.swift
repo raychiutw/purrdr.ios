@@ -394,12 +394,13 @@ struct ComposerSendButton: View {
             Group {
                 if model.isSending {
                     ProgressView()
-                        .tint(.white)
+                        .tint(.palette(.onAccent))
                 } else {
                     Image(systemName: "arrow.up")
                         .fontWeight(.semibold)
                 }
             }
+            .brandSolidLabel()
             .frame(width: 30, height: 30)
         })
         .buttonBorderShape(.circle)
@@ -447,6 +448,7 @@ struct ComposerStopButton: View {
         } label: {
             Image(systemName: "stop.fill")
                 .fontWeight(.semibold)
+                .brandSolidLabel()
                 .frame(width: 30, height: 30)
         } primaryAction: {
             Task { await model.stop() }

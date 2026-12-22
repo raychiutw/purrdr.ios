@@ -90,7 +90,7 @@ private struct TopBarToolbar: ToolbarContent {
     var body: some ToolbarContent {
         if content.hostMenu != nil || content.plus != nil {
             ToolbarItemGroup(placement: placement) {
-                // tab 內容都套了主色 tint(`ProminentFillStyle`),這裡明確改回系統單色,否則圖示會變主色(0.52 截圖)。
+                // tab 內容都套了主色 tint(`AccentTintStyle`),這裡明確改回系統單色,否則圖示會變主色(0.52 截圖)。
                 if let menu = content.hostMenu { TopBarHostScopeMenu(content: content, menu: menu).tint(.primary) }
                 if let plus = content.plus { plus.tint(.primary) }
             }
@@ -162,6 +162,7 @@ struct TopBarPlusButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "plus")
+                .brandSolidLabel()
         }
         .brandSolidButtonStyle(isCircle: true)
         .buttonBorderShape(.circle)

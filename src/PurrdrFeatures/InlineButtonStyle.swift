@@ -110,9 +110,9 @@ private struct InlineButtonModifier: ViewModifier {
         if isEnabled {
             let isDestructive = kind == .destructive
             let fill: AnyShapeStyle = isDestructive
-                ? AnyShapeStyle(AccessibleColors.destructiveButtonFill.color) : AnyShapeStyle(ProminentFillStyle())
+                ? AnyShapeStyle(AccessibleColors.destructiveButtonFill.color) : AnyShapeStyle(.prominentFill)
             let onFill: AnyShapeStyle = isDestructive
-                ? AnyShapeStyle(AccessibleColors.onDestructiveButtonFill.color) : AnyShapeStyle(OnProminentFillStyle())
+                ? AnyShapeStyle(AccessibleColors.onDestructiveButtonFill.color) : AnyShapeStyle(.onProminentFill)
             sized(content.solidCapsuleButton(fill: fill, onFill: onFill))
         } else {
             sized(content.buttonStyle(DisabledProminentButtonStyle(minHeight: size.height)))
