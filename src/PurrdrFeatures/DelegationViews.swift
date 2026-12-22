@@ -459,7 +459,6 @@ struct WorkflowScreen: View {
                         Text(rawContent)
                             .font(.purrdr(.command))
                             .textSelection(.enabled)
-                            .foregroundStyle(.palette(.ink))
                     } label: {
                         Text("Raw Workflow Data")
                             .foregroundStyle(.palette(.ink))

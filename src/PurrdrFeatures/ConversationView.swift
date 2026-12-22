@@ -969,7 +969,6 @@ struct ToolRunView: View {
                 }
             }
             .padding(.top, 6)
-            .foregroundStyle(.palette(.ink))
         } label: {
             HStack(spacing: 6) {
                 // 「✓ Edited N files · N steps」(#271,原型):勾是裝飾，VoiceOver 只念文字。

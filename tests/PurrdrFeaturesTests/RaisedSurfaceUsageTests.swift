@@ -69,6 +69,15 @@ struct RaisedSurfaceUsageTests {
         #expect(try SourceScan.file(file).all.tokens.count { $0.text == "DisclosureGroup" } == count)
     }
 
+    /// 系統 `DisclosureGroup` 的箭頭不跟 tint 與前景色(截圖驗過),所以共用的寫法要自己畫箭頭。
+    @Test("共用的展開列樣式畫 accent-text 的箭頭,並念出展開狀態")
+    func disclosureStyleDrawsItsOwnChevron() throws {
+        let style = try #require(try SourceScan.file("RaisedSurface.swift").declaration("struct", "AccentDisclosureGroupStyle"))
+        #expect(style.contains("palette(.accentText)"))
+        #expect(style.contains("accessibilityValue"))
+        #expect(try occurrences(of: "disclosureGroupStyle(AccentDisclosureGroupStyle())", in: "RaisedSurface.swift") == 1)
+    }
+
     @Test("卡片尾箭頭與文字連結用 accent-text", arguments: [
         ("DelegationViews.swift", "Image(systemName:)", "SubagentCardView"),
         ("DelegationViews.swift", "Image(systemName:)", "WorkflowCardView"),

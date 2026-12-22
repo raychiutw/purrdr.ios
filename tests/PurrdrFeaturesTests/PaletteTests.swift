@@ -153,7 +153,7 @@ struct PaletteTests {
     /// (聊天底後面;捲到別的內容上時系統自己調整)。卡上的列、預覽與輸入框是不透明色票,由 `contrast` 算。
     static let glassCards: [(Appearance, [String])] = [
         (.light, ["FAFAFA", "FDFDFD"]), (.lightHighContrast, ["FBFBFB", "FEFEFE"]),
-        (.dark, ["1F1F1F", "232323"]), (.darkHighContrast, ["1F1F1F", "2E2E30"]),
+        (.dark, ["1F1F1F", "232323"]), (.darkHighContrast, ["1D1D1D", "1F1F1F"]),
     ]
 
     @Test("玻璃請求卡上直接寫的字與圖示對量到的卡片底達標", arguments: [
