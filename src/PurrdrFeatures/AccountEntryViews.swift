@@ -163,15 +163,15 @@ struct ChoosePage<Value: Hashable>: View {
                 VStack(spacing: 10) {
                     Image(systemName: "pawprint.fill")
                         .font(.system(size: 40))
-                        .foregroundStyle(.onProminentFill)
+                        .foregroundStyle(.palette(.onAccent))
                         .frame(width: 84, height: 84)
-                        .background(.prominentFill, in: RoundedRectangle(cornerRadius: 20))
+                        .background(.palette(.accent), in: RoundedRectangle(cornerRadius: 20))
                         .accessibilityHidden(true)
                     Text("Purrdr Member")
                         .font(.title2.bold())
                     Text("A member account unlocks Purrdr Plus, notifications from your agents, and a host list that syncs across iPhone, iPad, and Android.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
@@ -202,7 +202,7 @@ private struct ChoiceRow<Value: Hashable>: View {
                 Text(title).fontWeight(.semibold)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
         .accessibilityIdentifier(identifier)
@@ -226,7 +226,7 @@ private struct AccountAuthPage: View {
                     ? "Pick one way to create it. You can link the other one later in Account."
                     : "Sign in with the method you used when you joined.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)
@@ -284,7 +284,7 @@ struct JoinFlowPages: View {
                     Text("Activate Purrdr Plus").font(.title2.bold())
                     Text("Plus gives you notifications and host sync. Chat and terminal aren’t affected.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
@@ -311,7 +311,7 @@ struct JoinFlowPages: View {
                 } footer: { // help:exempt (b) 訂閱條款就地揭露(App Store 3.1.2)
                     if let plan = selectedPlan {
                         Text(plan.disclosure)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .accessibilityIdentifier("account.join.disclosure")
                     }
                 }
@@ -388,7 +388,7 @@ struct JoinFlowPages: View {
                     Text("Turn On Notifications").font(.title2.bold())
                     Text("Get notified when an agent needs you or finishes. It’s set up per host.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
@@ -438,7 +438,7 @@ struct JoinFlowPages: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .multilineTextAlignment(.center)
             }
             .padding(.horizontal)

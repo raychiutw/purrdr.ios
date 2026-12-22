@@ -507,7 +507,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("settings.addHostRow")
                 } header: {
                     Text("Hosts")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 Section {
                     NavigationLink(value: SettingsRoute.allUsage) {
@@ -529,7 +529,7 @@ private struct SettingsRootView: View {
                     }
                 } header: {
                     Text("General")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 Section {
                     NavigationLink(value: SettingsRoute.support) {
@@ -542,7 +542,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("settings.nav.about")
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
         }
         .appGroupedList()
         .accessibilityIdentifier("settings.root")
@@ -629,7 +629,7 @@ private struct AccountCardRow: View {
                     .fontWeight(.semibold)
                 subtitle
                     .font(.footnote) // help:exempt 帳號列副標(身分資料),非說明
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             Spacer(minLength: 0)
         }
@@ -671,7 +671,7 @@ private struct SettingsHostRow: View {
                     HostStatusIndicator(overview: overview)
                     overview.titleText
                         .font(.footnote) // help:exempt 主機狀態文字,非說明
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         } icon: {

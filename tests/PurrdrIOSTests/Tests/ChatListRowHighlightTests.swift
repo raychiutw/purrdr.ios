@@ -18,7 +18,7 @@ struct ChatListRowHighlightTests {
                 List {
                     switch background {
                     case .systemDefault: link
-                    case .chatList: link.chatListRowSurface()
+                    case .chatList: link.listRowSurface()
                     }
                 }
             }

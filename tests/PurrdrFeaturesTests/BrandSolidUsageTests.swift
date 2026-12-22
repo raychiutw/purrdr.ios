@@ -56,7 +56,7 @@ struct BrandSolidUsageTests {
     @Test("清單列前圖示是 brandSolid:ListActionLabelStyle、清單共用 label style、檔案頁資料夾")
     func listIconsAreBrandSolid() throws {
         let action = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "ListActionLabelStyle"))
-        #expect(action.contains("configuration.icon.foregroundStyle(Color.brandSolid)"))
+        #expect(action.contains("configuration.icon.foregroundStyle(colorScheme == .dark ? .palette(.accentText) : .palette(.accent))"), "色票的 App 綠(#1562),值與 brandSolid 相同")
         let icon = try #require(try SourceScan.file("IconMonochrome.swift").declaration("struct", "BrandIconLabelStyle"))
         #expect(icon.contains("configuration.icon.foregroundStyle(Color.brandSolid)"))
         let surface = try SourceScan.file("AppSurface.swift")
@@ -73,7 +73,7 @@ struct BrandSolidUsageTests {
     @Test("破壞性動作圖示維持紅色,不被清單圖示色蓋掉")
     func destructiveStaysRed() throws {
         let style = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "DestructiveListActionLabelStyle"))
-        #expect(style.contains("configuration.icon.foregroundStyle(Color.destructiveText)"))
+        #expect(style.contains("configuration.icon.foregroundStyle(.palette(.destructive))"))
     }
 
     @Test("停用的工具列 ＋ 保持圓形(中性灰圓底),不變成有內距的膠囊(#1376 審查)")

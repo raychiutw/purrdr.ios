@@ -52,7 +52,7 @@ struct AppLockScreen: View {
             Image(systemName: "lock.fill")
                 .font(.largeTitle)
                 .imageScale(.large)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityHidden(true)
             if lock.isLocked {
                 Text("Purrdr Is Locked")
@@ -70,7 +70,7 @@ struct AppLockScreen: View {
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppSurface.page)
+        .background(.palette(.surfaceChat))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("appLock.screen")
     }

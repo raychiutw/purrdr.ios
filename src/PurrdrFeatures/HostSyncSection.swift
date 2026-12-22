@@ -32,7 +32,7 @@ struct HostSyncRows: View {
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: message)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 Button("Try Again") { Task { await model.sync() } }
                     .listAction()
                     .accessibilityIdentifier(idPrefix + ".retry")

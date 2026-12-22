@@ -41,7 +41,7 @@ public struct WelcomeView: View {
                         detail: "After you sign in, a small helper on your host tells you when an agent needs you. Chat and the terminal work without it.")
                 } header: {
                     Text("What You Need")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
 
                 Section {
@@ -77,7 +77,7 @@ public struct WelcomeView: View {
                 Text(title)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         } icon: {
             Image(systemName: systemImage)

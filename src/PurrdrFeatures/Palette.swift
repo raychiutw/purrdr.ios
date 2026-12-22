@@ -52,7 +52,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
     case statusIdle = "status-idle"
     /// 破壞性動作與錯誤文字。
     case destructive
-    /// 未讀標記底(白字)。
+    /// 未讀標記與左滑紅色動作的底(白字)。
     case badge
     /// 停用按鈕底。
     case disabledFill = "disabled-fill"

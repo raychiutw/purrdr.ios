@@ -64,8 +64,8 @@ struct ChatListPaletteTests {
 
     @Test("寬視窗選取列有自己的 token,四種外觀(含 elevated)對列底與頁面底都分得出", arguments: PaletteTests.Appearance.allCases)
     func rowSurfaces(appearance: PaletteTests.Appearance) {
-        #expect(ChatListRowSurface.token(isSelected: false) == .surfaceList)
-        #expect(ChatListRowSurface.token(isSelected: true) == .surfaceSelected)
+        #expect(ListRowSurface.token(isSelected: false) == .surfaceList)
+        #expect(ListRowSurface.token(isSelected: true) == .surfaceSelected)
         let selected = appearance.value(of: PaletteToken.surfaceSelected.values)
         for other in [appearance.value(of: PaletteToken.surfaceList.values)] + Self.pageColors(appearance) {
             let ratio = selected.contrastRatio(with: other)
@@ -99,6 +99,6 @@ struct ChatListPaletteTests {
     @Test("聊天列表的內容整組套 surface-list,載入骨架也是")
     func chatListAppliesRowSurface() throws {
         let list = try SourceScan.file("AgentListView.swift")
-        #expect(list.matches(".chatListRowSurface()").count == 3, "寬視窗、窄視窗與載入骨架三處")
+        #expect(list.matches(".listRowSurface()").count == 3, "寬視窗、窄視窗與載入骨架三處")
     }
 }
