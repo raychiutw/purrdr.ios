@@ -153,6 +153,25 @@ extension HostMember {
         return HostSettings(youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow)
     }
 
+    /// 這台主機的 herdr 準備 model(#1580):每台主機只建一次;沒有主機服務連線時沒有。
+    package func herdrSetupModel() -> HerdrSetupModel? {
+        if let herdrSetup { return herdrSetup }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let savedSystem: HostOperatingSystem? = if case .host(let id) = host {
+            environment.roster.configuration(for: id)?.operatingSystem
+        } else { nil }
+        let detector = capabilities.agentDetector.value
+        let model = HerdrSetupModel(
+            host: connection, savedSystem: savedSystem,
+            installedAgents: { try? await detector?.installedAgents() },
+            reportUnknown: { [reporter = UnknownInterpretationReporter(), environment] kinds in
+                reporter.note(kinds: kinds, to: environment.diagnosticEvents())
+            })
+        model.onReady = { [weak self] in self?.list.updates.retryNow() }
+        herdrSetup = model
+        return model
+    }
+
     /// 這台主機的 Agent 整合 model(#828):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。
     package func agentIntegrationModel() -> AgentIntegrationModel? {
         if let agentIntegration { return agentIntegration }
