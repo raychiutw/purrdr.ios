@@ -576,7 +576,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case is TranscriptReadError:
             reply(.errorMessage(.init(requestId: requestID, code: .transcriptAbsent, message: "transcript not found")))
         default:
-            reply(.errorMessage(.init(requestId: requestID, code: .herdrUnavailable, message: "demo host unavailable")))
+            reply(.errorMessage(.init(requestId: requestID, code: .herdrError, message: "demo host unavailable")))
         }
     }
 
