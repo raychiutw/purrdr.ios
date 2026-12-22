@@ -134,7 +134,7 @@ struct AddHostGuideView: View {
                     }
                 }
                 content
-                if panelScrollsWithContent { bottomPanel }
+                if panelScrollsWithContent { panelUnlessEditing }
             }
             .frame(maxWidth: 560)
             .padding(.horizontal, 16)
@@ -142,9 +142,7 @@ struct AddHostGuideView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
-            if !panelScrollsWithContent { bottomPanel }
-        }
+        .safeAreaInset(edge: .bottom) { bottomPanel }
         .navigationTitle("Add Host")
         .navigationSubtitle(Text("Step \(model.progress.position) of \(model.progress.total)"))
         #if os(iOS)
@@ -685,8 +683,14 @@ struct AddHostGuideView: View {
         dynamicTypeSize.isAccessibilitySize && (step == .install || step == .pair)
     }
 
+    /// 固定在底部的面板;跟著內容捲的頁面這裡是空的。
     @ViewBuilder
     private var bottomPanel: some View {
+        if !panelScrollsWithContent { panelUnlessEditing }
+    }
+
+    @ViewBuilder
+    private var panelUnlessEditing: some View {
         // 欄位聚焦(鍵盤升起)時收起,面板才不蓋住欄位、也不和鍵盤上的「完成」重疊(#812)。
         if AddHostGuideModel.showsBottomPanel(editing: focus) {
             glassPanel
