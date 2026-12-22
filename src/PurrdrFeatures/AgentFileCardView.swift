@@ -269,6 +269,7 @@ struct AgentFileCardView: View {
     @Environment(\.usageHost) private var host
     @Environment(\.revealInFiles) private var revealInFiles
     @State private var previewFile: URL?
+    @Environment(\.conversationPresenter) private var presenter
     @State private var showsDetails = false
 
     /// 「在檔案中顯示」要推入的資料夾路徑鏈(#1142);不該顯示時是 `nil`。
@@ -390,7 +391,8 @@ struct AgentFileCardView: View {
     private func open() {
         guard let loads = context.loads else { return }
         let scope = context.scope()
-        Task { if let file = await loads.open(card.file.path, scope: scope) { previewFile = file } }
+        let presenter = presenter
+        Task { if let file = await loads.open(card.file.path, scope: scope) { PreviewDelivery.deliver(file, via: presenter) { previewFile = $0 } } }
     }
 }
 

@@ -705,7 +705,7 @@ struct AgentMessageView: View {
                 if let presenter { presenter.viewImage(item) } else { viewer = item }
             } else {
                 guard let file = await loads.open(path, scope: scope) else { return }
-                if let presenter { presenter.previewFile(file) } else { previewFile = file }
+                PreviewDelivery.deliver(file, via: presenter) { previewFile = $0 }
             }
             if openedPath == path { openedPath = nil }
         }

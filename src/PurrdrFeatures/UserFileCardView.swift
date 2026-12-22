@@ -74,6 +74,7 @@ struct UserFileCardView: View {
     /// 解碼完成時加一,讓畫面重讀共用快取(縮圖不放在列內,#482)。
     @State private var decodeRevision = 0
     @State private var previewFile: URL?
+    @Environment(\.conversationPresenter) private var presenter
     /// 使用者送出的影片:第一格畫面(#937)。
     @State private var videoFrame: CGImage?
 
@@ -197,6 +198,7 @@ struct UserFileCardView: View {
     private func open() {
         guard let loads = context.loads, display.canOpen else { return }
         let scope = context.scope()
-        Task { if let file = await loads.open(path, scope: scope) { previewFile = file } }
+        let presenter = presenter
+        Task { if let file = await loads.open(path, scope: scope) { PreviewDelivery.deliver(file, via: presenter) { previewFile = $0 } } }
     }
 }
