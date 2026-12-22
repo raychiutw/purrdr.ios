@@ -44,8 +44,6 @@ final class StopAndBranchUITests: XCTestCase {
         XCTAssertTrue(app.element("stopBar").waitUntilGone(timeout: 10), "關閉後停止列還在")
     }
 
-    @MainActor
-
     /// `/branch`:送出後 Pane 換成分支的 session,開著的聊天改讀新紀錄,原本的訊息還在。
     @MainActor
     func testOpenChatFollowsBranchedSession() {
