@@ -25,6 +25,26 @@ extension View {
     }
 }
 
+extension View {
+    /// `brandSolidButtonStyle` 按鈕的 **label** 要套這個:系統工具列與 prominent 樣式會蓋掉按鈕外層的
+    /// `foregroundStyle`,只寫在外層時符號仍是白色(#1557 模擬器實測)。
+    func brandSolidLabel() -> some View {
+        modifier(BrandSolidLabelModifier())
+    }
+}
+
+struct BrandSolidLabelModifier: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.foregroundStyle(.palette(.onAccent))
+        } else {
+            content
+        }
+    }
+}
+
 struct BrandSolidButtonModifier: ViewModifier {
     let isCircle: Bool
     @Environment(\.isEnabled) private var isEnabled

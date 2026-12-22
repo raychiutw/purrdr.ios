@@ -400,6 +400,7 @@ struct ComposerSendButton: View {
                         .fontWeight(.semibold)
                 }
             }
+            .brandSolidLabel()
             .frame(width: 30, height: 30)
         })
         .buttonBorderShape(.circle)
@@ -447,6 +448,7 @@ struct ComposerStopButton: View {
         } label: {
             Image(systemName: "stop.fill")
                 .fontWeight(.semibold)
+                .brandSolidLabel()
                 .frame(width: 30, height: 30)
         } primaryAction: {
             Task { await model.stop() }

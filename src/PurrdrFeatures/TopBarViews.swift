@@ -162,6 +162,7 @@ struct TopBarPlusButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "plus")
+                .brandSolidLabel()
         }
         .brandSolidButtonStyle(isCircle: true)
         .buttonBorderShape(.circle)

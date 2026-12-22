@@ -30,9 +30,11 @@ struct ModalConfirmToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
             Button(action: action) {
-                Label(title, systemImage: "checkmark")
+                // 系統工具列不吃 `Label` 的顏色(✓ 仍是白的),所以用單一圖示加無障礙名稱。
+                Image(systemName: "checkmark")
+                    .brandSolidLabel()
             }
-            .labelStyle(.iconOnly)
+            .accessibilityLabel(Text(title))
             .brandSolidButtonStyle()
             .disabled(!isEnabled)
             .accessibilityIdentifier(identifier)

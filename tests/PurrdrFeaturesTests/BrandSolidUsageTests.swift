@@ -38,6 +38,21 @@ struct BrandSolidUsageTests {
         #expect(send.contains(".tint(.palette(.onAccent))"), "送出中的轉圈跟符號同色")
     }
 
+    @Test("實心鈕的 label 自己帶 on-accent:系統工具列與 prominent 樣式會蓋掉按鈕外層的 foregroundStyle(實測符號仍是白色)")
+    func labelsCarryOnAccent() throws {
+        let modifier = try #require(try SourceScan.file("BrandSolid.swift").declaration("struct", "BrandSolidLabelModifier"))
+        #expect(modifier.contains("content.foregroundStyle(.palette(.onAccent))"))
+        #expect(modifier.contains("isEnabled"), "停用時不蓋掉中性停用外觀")
+        let composer = try SourceScan.file("ComposerView.swift")
+        let send = try #require(composer.declaration("struct", "ComposerSendButton"))
+        #expect(send.count(".brandSolidLabel()") == 1)
+        #expect(try #require(composer.declaration("struct", "ComposerStopButton")).count(".brandSolidLabel()") == 1)
+        let confirm = try #require(try SourceScan.file("SheetCloseToolbar.swift").declaration("struct", "ModalConfirmToolbar"))
+        #expect(confirm.count(".brandSolidLabel()") == 1)
+        let plus = try #require(try SourceScan.file("TopBarViews.swift").declaration("struct", "TopBarPlusButton"))
+        #expect(plus.count(".brandSolidLabel()") == 1)
+    }
+
     @Test("清單列前圖示是 brandSolid:ListActionLabelStyle、清單共用 label style、檔案頁資料夾")
     func listIconsAreBrandSolid() throws {
         let action = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "ListActionLabelStyle"))
