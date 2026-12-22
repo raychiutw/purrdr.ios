@@ -2831,13 +2831,13 @@
         }
       }
     },
-    "Background commands still running: %lld. Stop them on your computer." : {
+    "Background commands still running: %lld. Stop them on your host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還有 %lld 個背景指令在執行。請在電腦上停止。"
+            "value" : "還有 %lld 個背景指令在執行。請在主機上停止。"
           }
         }
       }
@@ -17171,13 +17171,13 @@
         }
       }
     },
-    "Still running: %lld. Try again, or check your computer." : {
+    "Still running: %lld. Try again, or check your host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還有 %lld 個在執行。請再試一次,或到電腦上查看。"
+            "value" : "還有 %lld 個在執行。請再試一次，或到主機上查看。"
           }
         }
       }
@@ -17199,7 +17199,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要停止 %lld 個背景子 Agent 嗎?"
+            "value" : "要停止 %lld 個背景子 Agent 嗎？"
           }
         }
       }
@@ -17210,7 +17210,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要停止 1 個背景子 Agent 嗎?"
+            "value" : "要停止 1 個背景子 Agent 嗎？"
           }
         }
       }
@@ -17276,7 +17276,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已停止,但背景指令還在執行"
+            "value" : "已停止，但背景指令還在執行"
           }
         }
       }
@@ -17287,7 +17287,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已停止,但背景子 Agent 還在執行"
+            "value" : "已停止，但背景子 Agent 還在執行"
           }
         }
       }
@@ -19291,13 +19291,13 @@
         }
       }
     },
-    "The screen on your computer couldn’t be read. Try again, or check your computer." : {
+    "The screen on your host couldn’t be read. Try again, or check your host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "讀不到電腦上的畫面。請再試一次,或到電腦上查看。"
+            "value" : "讀不到主機上的畫面。請再試一次，或到主機上查看。"
           }
         }
       }
@@ -19467,13 +19467,13 @@
         }
       }
     },
-    "There’s unsent text in the input box on your computer. Send or clear it there, then try again." : {
+    "There’s unsent text in the input box on your host. Send or clear it there, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電腦上的輸入框還有沒送出的文字。請在電腦上送出或清掉,再試一次。"
+            "value" : "主機上的輸入框還有沒送出的文字。請在主機上送出或清掉，再試一次。"
           }
         }
       }

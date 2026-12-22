@@ -258,7 +258,7 @@ extension StopPhase {
 
     /// 背景指令主機停不掉,只能說有幾個。
     static func shellsKeepRunning(_ count: Int) -> String {
-        String(localized: "Background commands still running: \(count). Stop them on your computer.")
+        String(localized: "Background commands still running: \(count). Stop them on your host.")
     }
 
     var detail: String? {
@@ -271,8 +271,8 @@ extension StopPhase {
         case .forceQuitFailed: String(localized: "Check the connection and try again.")
         case .stoppedWithRemaining(_, let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
         case .nothingRunning(let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
-        case .backgroundStillRunning(let agents): String(localized: "Still running: \(agents). Try again, or check your computer.")
-        case .unreadable: String(localized: "The screen on your computer couldn’t be read. Try again, or check your computer.")
+        case .backgroundStillRunning(let agents): String(localized: "Still running: \(agents). Try again, or check your host.")
+        case .unreadable: String(localized: "The screen on your host couldn’t be read. Try again, or check your host.")
         }
     }
 
