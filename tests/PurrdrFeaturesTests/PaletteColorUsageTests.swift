@@ -11,23 +11,9 @@ struct PaletteColorUsageTests {
 
     /// 待改名單:尚有直接用色的檔案。改乾淨(或刪掉)就要從這裡拿掉。
     static let pending: Set<String> = [
-        // MARK: #1560 泡泡裡外的區塊與卡片
-        "AgentFileCardView.swift",
-        "AgentFileThumbnailView.swift",
-        "AgentImageCardView.swift",
-        "AgentProgressViews.swift",
-        "AgentRequestCardViews.swift",
-        "CodeSyntaxPalette.swift",
-        "DelegationViews.swift",
-        "HTMLPreviewSheet.swift",
-        "HostSentImageView.swift",
-        "MathBlockView.swift",
-        "MermaidBlockView.swift",
-        "QuestionCardViews.swift",
-        "ShellRunView.swift",
-        "ToolOutputView.swift",
-        "UserFileCardView.swift",
-        "YouShouldKnowViews.swift",
+        // MARK: #1560 泡泡裡外的區塊與卡片(剩下的兩檔色票沒有對應 token)
+        "AgentProgressViews.swift", // context 圓環的分級色(`AccessibleColors.planUsage…`)
+        "CodeSyntaxPalette.swift", // 程式碼語法專用色值,對 `surface-raised` 的對比由 `CodeHighlighterTests` 守
         // MARK: #1561 輸入列與控制項
         "BrandSolid.swift",
         "ComposerImageViews.swift",

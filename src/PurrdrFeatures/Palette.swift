@@ -115,7 +115,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
         case .onBubbleAgent:
             [.bubbleAgent]
         case .statusWorking, .statusNeedsYou, .statusIdle, .destructive:
-            [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceSelected]
+            [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceSelected, .surfaceRaised]
         default:
             []
         }

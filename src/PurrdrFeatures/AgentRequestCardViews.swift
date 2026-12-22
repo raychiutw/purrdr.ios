@@ -49,11 +49,11 @@ struct AgentRequestActionRow: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(.palette(.ink))
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, minHeight: RequestCardMetrics.optionHeight, alignment: .leading)
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+            .raisedSurface(cornerRadius: RequestCardMetrics.optionCornerRadius, bordered: true)
             .contentShape(.rect)
         }
         .buttonStyle(.pressableRow(cornerRadius: RequestCardMetrics.optionCornerRadius))
@@ -71,7 +71,7 @@ private struct AgentRequestNote: View {
     var body: some View {
         Text(verbatim: text)
             .font(.subheadline)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(identifier)
     }
@@ -124,14 +124,14 @@ struct PermissionApprovalCard: View {
                     .textSelection(.enabled)
                     .padding(8)
             }
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
+            .raisedSurface(cornerRadius: 8, bordered: true)
             .accessibilityIdentifier("approval.input")
         }
         // Codex 的 shell 指令帶工作資料夾:讓人知道指令會在哪裡跑。
         if let folder = ApprovalText.workingFolder(of: permission) {
             Text("In \(folder)")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .textSelection(.enabled)
                 .accessibilityIdentifier("approval.workingFolder")
         }
@@ -326,7 +326,7 @@ struct OtherAgentsWaitingSheet: View {
                             // 多張卡時要看得出是哪個 Agent(workspace · Tab,與聊天列同一個名稱規則)。
                             Text(verbatim: label(card.request.paneId))
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityAddTraits(.isHeader)
                                 .accessibilityIdentifier("conversation.otherAgentsWaiting.label")
                             if card.request.question != nil {
@@ -386,7 +386,7 @@ private struct NoteEntry: View {
                     .lineLimit(2...5)
                     .inputFieldTint()
                     .padding(10)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+                    .background(.palette(.surfaceField), in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
                     .accessibilityIdentifier(identifiers.field)
                 if let notice {
                     AgentRequestNote(text: notice, identifier: "approval.reason.notice")

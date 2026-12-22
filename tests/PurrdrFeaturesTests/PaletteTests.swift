@@ -60,6 +60,24 @@ struct PaletteTests {
         #expect(PaletteToken.accentText.backgrounds.contains(.bubbleAgent))
     }
 
+    /// 泡泡裡的行內程式碼、泡泡外的區塊與卡片都只靠底色差分辨(#1560):四種外觀各算一次。
+    @Test("區塊底與它下面的底分得出來", arguments: [
+        (PaletteToken.surfaceInset, PaletteToken.bubbleAgent), (.surfaceRaised, .surfaceChat),
+    ])
+    func surfacesAreDistinguishable(surface: PaletteToken, base: PaletteToken) {
+        for appearance in Appearance.allCases {
+            let ratio = appearance.value(of: surface.values).contrastRatio(with: appearance.value(of: base.values))
+            #expect(ratio >= 1.1, "\(surface.rawValue) 對 \(base.rawValue) \(appearance) 只有 \(ratio)")
+        }
+    }
+
+    @Test("卡片上的狀態圖示與錯誤字要宣告會出現在 `surface-raised`,對比才算得到(#1560)", arguments: [
+        PaletteToken.statusWorking, .statusNeedsYou, .statusIdle, .destructive,
+    ])
+    func statusColorsDeclareRaisedBackground(token: PaletteToken) {
+        #expect(token.backgrounds.contains(.surfaceRaised))
+    }
+
     @Test("對比", arguments: PaletteToken.allCases)
     func contrast(token: PaletteToken) {
         switch token.role {

@@ -21,15 +21,15 @@ struct TodoRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             switch todo.status {
             case .completed:
-                Image(systemName: "checkmark.square.fill").foregroundStyle(.secondaryText)
+                Image(systemName: "checkmark.square.fill").foregroundStyle(.palette(.inkSecondary))
             case .inProgress:
-                Image(systemName: "square").foregroundStyle(Color.primary)
+                Image(systemName: "square").foregroundStyle(.palette(.ink))
             case .pending:
-                Image(systemName: "square").foregroundStyle(.secondaryText)
+                Image(systemName: "square").foregroundStyle(.palette(.inkSecondary))
             }
             Text(todo.text)
                 .strikethrough(todo.status == .completed)
-                .foregroundStyle(todo.status == .completed ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
+                .foregroundStyle(todo.status == .completed ? AnyShapeStyle(.palette(.inkSecondary)) : AnyShapeStyle(.palette(.ink)))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(todo.text), \(statusText)"))

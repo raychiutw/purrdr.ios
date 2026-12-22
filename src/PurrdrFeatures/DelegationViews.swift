@@ -78,7 +78,7 @@ struct DelegationUpdateHint: View {
         if status == .unreported, context.hostLacksDelegationInfo() {
             Text("Update the host service to see Agent progress.")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("conversation.delegation.updateHint")
         }
@@ -106,7 +106,7 @@ struct SubagentCardView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "cpu")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(card.title)
@@ -115,13 +115,13 @@ struct SubagentCardView: View {
                             if let subtitle = DelegationText.subtitle(of: card) {
                                 Text(subtitle)
                                     .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                             }
                             let stats = DelegationText.stats(of: card)
                             if !stats.isEmpty {
                                 Text(stats)
                                     .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                             }
                         }
                         Spacer(minLength: 4)
@@ -155,7 +155,7 @@ struct SubagentCardView: View {
         }
         .padding(.leading, 12)
         .padding(.vertical, 4)
-        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .raisedSurface(cornerRadius: 12)
     }
 }
 
@@ -184,7 +184,7 @@ struct WorkflowCardView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "point.3.connected.trianglepath.dotted")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(run?.name ?? card.name)
@@ -192,7 +192,7 @@ struct WorkflowCardView: View {
                             if let detail = card.detail {
                                 Text(detail)
                                     .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                                     .multilineTextAlignment(.leading)
                             }
                             let line = [run.flatMap(DelegationText.progress(of:)), DelegationText.stats(of: card, run: run)]
@@ -200,16 +200,16 @@ struct WorkflowCardView: View {
                             if !line.isEmpty {
                                 Text(line)
                                     .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                             }
                             if let reason = model?.unavailableReason {
                                 Text(reason)
                                     .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                             } else if model?.stoppedTracking == true {
                                 Text("No longer tracking · Reload to check again")
                                     .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                             }
                         }
                         Spacer(minLength: 4)
@@ -254,7 +254,7 @@ struct WorkflowCardView: View {
         }
         .padding(.leading, 12)
         .padding(.vertical, 4)
-        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .raisedSurface(cornerRadius: 12)
         .task(id: TrackKey(running: card.status == .running, expanded: expanded, active: scenePhase == .active)) {
             guard scenePhase == .active, card.status == .running || expanded else { return }
             await model?.track()
@@ -412,15 +412,15 @@ struct WorkflowScreen: View {
                         DelegationStatusIcon(status: model.run.map { $0.isRunning ? DelegationStatus.running : .completed } ?? model.card.status)
                     }
                     if let detail = model.card.detail {
-                        Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
+                        Text(detail).font(.subheadline).foregroundStyle(.palette(.inkSecondary))
                     }
                     let line = [model.run.flatMap(DelegationText.progress(of:)), DelegationText.stats(of: model.card, run: model.run)]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
                     if !line.isEmpty {
-                        Text(line).font(.footnote).foregroundStyle(.secondaryText)
+                        Text(line).font(.footnote).foregroundStyle(.palette(.inkSecondary))
                     }
                     if model.stoppedTracking {
-                        Text("No longer tracking · Reload to check again").font(.footnote).foregroundStyle(.secondaryText)
+                        Text("No longer tracking · Reload to check again").font(.footnote).foregroundStyle(.palette(.inkSecondary))
                     }
                     if let summary = model.run?.summary {
                         Text(summary).font(.body).textSelection(.enabled)
@@ -432,7 +432,7 @@ struct WorkflowScreen: View {
             ForEach(model.run?.phases ?? []) { phase in
                 Section {
                     if let detail = phase.detail {
-                        Text(detail).font(.footnote).foregroundStyle(.secondaryText)
+                        Text(detail).font(.footnote).foregroundStyle(.palette(.inkSecondary))
                     }
                     ForEach(phase.agents) { agent in
                         if agent.agentID != nil {
@@ -448,7 +448,7 @@ struct WorkflowScreen: View {
                     }
                 } header: {
                     Text(phase.title)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             if model.run == nil, let rawContent = model.rawContent {
@@ -468,7 +468,7 @@ struct WorkflowScreen: View {
                         .textSelection(.enabled)
                 } header: {
                     Text("Log")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         }
@@ -511,14 +511,14 @@ struct WorkflowAgentRow: View {
                 Text(agent.label).font(.body)
                 let stats = DelegationText.workflowAgentStats(agent)
                 if !stats.isEmpty {
-                    Text(stats).font(.footnote).foregroundStyle(.secondaryText)
+                    Text(stats).font(.footnote).foregroundStyle(.palette(.inkSecondary))
                 }
                 if let error = agent.error {
                     ErrorLabel(error, area: "DelegationViews", error: ErrorDescriptor(category: "WorkflowAgent", code: "agentReportedFailure")).font(.footnote)
                 } else if agent.state == .running, let activity = agent.activity {
-                    Text(activity).font(.purrdr(.command)).foregroundStyle(.secondaryText).lineLimit(2)
+                    Text(activity).font(.purrdr(.command)).foregroundStyle(.palette(.inkSecondary)).lineLimit(2)
                 } else if let preview = agent.resultPreview {
-                    Text(preview).font(.footnote).foregroundStyle(.secondaryText).lineLimit(3)
+                    Text(preview).font(.footnote).foregroundStyle(.palette(.inkSecondary)).lineLimit(3)
                 }
             }
         }
@@ -534,7 +534,7 @@ struct AgentsBarRow: View {
         let since = readAt.map { max(0, date.timeIntervalSince($0)) } ?? 0
         return Text([DelegationText.elapsed(of: row, secondsSinceRead: since), row.tokens.map(DelegationText.tokens)].compactMap { $0 }.joined(separator: " · "))
             .font(.caption)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .monospacedDigit()
     }
 

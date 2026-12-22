@@ -19,14 +19,14 @@ struct YouShouldKnowNoteView: View {
                 } icon: {
                     Image(systemName: "sparkle")
                 }
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 Spacer(minLength: 0)
                 // 主機服務沒有「只略過」的訊息(只有「早就知道」會改 store):不支援就不顯示。
                 if model.canPerform(.dismiss) {
                     Button { Task { await model.perform(.dismiss, on: note) } } label: {
                         Image(systemName: "xmark")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }
@@ -46,12 +46,12 @@ struct YouShouldKnowNoteView: View {
             if note.kind == .explained, let explanation = note.explanation {
                 Text(verbatim: explanation)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             if let message = model.message {
                 Text(message)
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             // 放不下一列時，第一個動作之外收進「更多」選單，不改成直排。
             ViewThatFits(in: .horizontal) {
@@ -70,8 +70,8 @@ struct YouShouldKnowNoteView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // 同 slash 選單：不透明的 `.background` + `.separator` 邊(#67 audit)。原本的 `.background.secondary`(#F2F2F7)上
         // tint 文字按鈕(#D91E36)只有 4.49:1;半透明填色則會透出後面捲動中的訊息。
-        .background(AppSurface.page, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator))
+        .background(.palette(.surfaceChat), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.palette(.separator)))
         .accessibilityElement(children: .contain)
         .youShouldKnowConsent(model)
     }
@@ -140,15 +140,15 @@ struct YouShouldKnowCompactNoteView: View {
                 Image(systemName: "sparkle")
             }
             .font(.subheadline)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .frame(maxWidth: .infinity, minHeight: ComposerKeyboardLayout.compactHeight, alignment: .leading)
             .padding(.horizontal, 12)
             .contentShape(.rect)
         }
         .buttonStyle(.pressableRow(cornerRadius: 16))
         // 同完整卡片：內容層、不透明底(#67 audit)。
-        .background(AppSurface.page, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator))
+        .background(.palette(.surfaceChat), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.palette(.separator)))
         .accessibilityLabel(Text("\(note.tag ?? String(localized: "You should know")): \(note.line)"))
         .accessibilityHint(Text("Shows the whole note."))
         .accessibilityIdentifier("youShouldKnow.compact")

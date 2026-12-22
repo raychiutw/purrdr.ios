@@ -105,12 +105,12 @@ struct UserFileCardView: View {
                         if let note = display.note {
                             Text(note)
                                 .font(.caption)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityIdentifier("conversation.userFile.note")
                         } else if let sizeText = display.sizeText {
                             Text(sizeText)
                                 .font(.caption)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityIdentifier("conversation.userFile.size")
                         }
                     }
@@ -124,7 +124,7 @@ struct UserFileCardView: View {
                 }
                 .padding(8)
                 .frame(minHeight: 44)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+                .raisedSurface(cornerRadius: 12)
                 .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
@@ -151,7 +151,13 @@ struct UserFileCardView: View {
             Image(decorative: videoFrame, scale: 1)
                 .resizable()
                 .scaledToFill()
-                .overlay { Image(systemName: "play.fill").foregroundStyle(.white).shadow(radius: 2) }
+                .overlay {
+                    // 畫面內容任意深淺,播放符號墊卡片底色的圓,兩種外觀都看得見。
+                    Image(systemName: "play.fill")
+                        .foregroundStyle(.palette(.ink))
+                        .padding(5)
+                        .background(.palette(.surfaceCard), in: Circle())
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         } else if let thumbnail {
             Image(decorative: thumbnail.image, scale: 1)
@@ -161,7 +167,7 @@ struct UserFileCardView: View {
         } else {
             Image(systemName: display.symbol)
                 .font(.title2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityHidden(true)
         }
     }
