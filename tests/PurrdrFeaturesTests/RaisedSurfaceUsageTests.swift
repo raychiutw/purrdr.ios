@@ -60,24 +60,16 @@ struct RaisedSurfaceUsageTests {
         try SourceScan.file(file).all.tokens.map(\.text).joined().components(separatedBy: text).count - 1
     }
 
-    /// 互動提示(展開箭頭、卡片尾箭頭、文字連結)是 `accent-text`(#1560)。
-    @Test("展開箭頭一律用共用的 accent-text 寫法", arguments: [
-        ("ConversationView.swift", 3), ("AgentFileCardView.swift", 1), ("DelegationViews.swift", 1),
+    /// 系統控制項優先:`DisclosureGroup` 的箭頭用系統色(tint 與前景色都染不到,截圖驗過),不自畫展開列。
+    @Test("展開列用系統的 DisclosureGroup,不自畫樣式", arguments: [
+        "ConversationView.swift", "AgentFileCardView.swift", "DelegationViews.swift", "RaisedSurface.swift",
     ])
-    func disclosureGroupsShareTheRole(file: String, count: Int) throws {
-        #expect(try occurrences(of: ".accentDisclosureIndicator()", in: file) == count)
-        #expect(try SourceScan.file(file).all.tokens.count { $0.text == "DisclosureGroup" } == count)
+    func disclosureGroupsStaySystem(file: String) throws {
+        let tokens = try SourceScan.file(file).all.tokens.map(\.text)
+        #expect(!tokens.contains { $0.contains("DisclosureGroupStyle") || $0 == "accentDisclosureIndicator" || $0 == "disclosureGroupStyle" })
     }
 
-    /// 系統 `DisclosureGroup` 的箭頭不跟 tint 與前景色(截圖驗過),所以共用的寫法要自己畫箭頭。
-    @Test("共用的展開列樣式畫 accent-text 的箭頭,並念出展開狀態")
-    func disclosureStyleDrawsItsOwnChevron() throws {
-        let style = try #require(try SourceScan.file("RaisedSurface.swift").declaration("struct", "AccentDisclosureGroupStyle"))
-        #expect(style.contains("palette(.accentText)"))
-        #expect(style.contains("accessibilityValue"))
-        #expect(try occurrences(of: "disclosureGroupStyle(AccentDisclosureGroupStyle())", in: "RaisedSurface.swift") == 1)
-    }
-
+    /// 互動提示(卡片尾箭頭、文字連結)是 `accent-text`(#1560)。
     @Test("卡片尾箭頭與文字連結用 accent-text", arguments: [
         ("DelegationViews.swift", "Image(systemName:)", "SubagentCardView"),
         ("DelegationViews.swift", "Image(systemName:)", "WorkflowCardView"),

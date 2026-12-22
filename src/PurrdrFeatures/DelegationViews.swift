@@ -463,7 +463,6 @@ struct WorkflowScreen: View {
                         Text("Raw Workflow Data")
                             .foregroundStyle(.palette(.ink))
                     }
-                    .accentDisclosureIndicator()
                     .accessibilityIdentifier("workflow.raw")
                 }
             }

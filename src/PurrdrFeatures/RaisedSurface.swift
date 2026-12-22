@@ -13,37 +13,3 @@ extension View {
         raisedSurface(in: RoundedRectangle(cornerRadius: cornerRadius), bordered: bordered)
     }
 }
-
-extension View {
-    /// 展開箭頭是互動提示,一律 `accent-text`(#1560)。
-    func accentDisclosureIndicator() -> some View {
-        disclosureGroupStyle(AccentDisclosureGroupStyle())
-    }
-}
-
-/// 展開列:系統 `DisclosureGroup` 的箭頭不跟 tint 與前景色,所以箭頭在這裡畫;整個標頭列是按鈕,展開狀態念給 VoiceOver。
-struct AccentDisclosureGroupStyle: DisclosureGroupStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation { configuration.isExpanded.toggle() }
-            } label: {
-                HStack(spacing: 8) {
-                    configuration.label
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.palette(.accentText))
-                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
-                        .accessibilityHidden(true)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(configuration.isExpanded ? Text("Expanded") : Text("Collapsed"))
-            if configuration.isExpanded {
-                configuration.content.frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-}

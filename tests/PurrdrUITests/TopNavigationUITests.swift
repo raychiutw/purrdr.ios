@@ -32,7 +32,7 @@ final class TopNavigationUITests: XCTestCase {
             let row = app.element(chatRowID("w1:p1"))
             XCTAssertTrue(app.reveal(row), "沒有看到 Demo 主機的 Agent")
             row.tap()
-            XCTAssertTrue(app.element("conversation.user").waitUntilExists(timeout: 15), "第一次開啟後沒有出現訊息")
+            XCTAssertTrue(app.waitForConversationContent(timeout: 15), "第一次開啟後沒有出現訊息")
             XCTAssertTrue(app.conversationBar.waitUntilExistsAndSettled(timeout: 15), "沒有開出聊天畫面")
 
             let composer = app.element("composer.text")
@@ -42,7 +42,7 @@ final class TopNavigationUITests: XCTestCase {
             XCTAssertTrue(app.reveal(row), "左緣滑動後沒有回到列表")
             XCTAssertTrue(row.waitUntilHittable(timeout: 5))
             row.tap()
-            XCTAssertTrue(app.element("conversation.user").waitUntilExists(timeout: 15), "第二次開啟後沒有出現訊息")
+            XCTAssertTrue(app.waitForConversationContent(timeout: 15), "第二次開啟後沒有出現訊息")
         }
 
         app.navigationBars.buttons.element(boundBy: 0).tap()

@@ -804,7 +804,7 @@ final class ConversationUITests: XCTestCase {
     func testComposerStaysAtBottomWhileConversationLoads() {
         // 基準：同一台模擬器上載入完成後的輸入框位置(不寫死機型幾何)。
         let loaded = openLedger()
-        XCTAssertTrue(loaded.element("conversation.user").waitUntilExists(timeout: 10), "對話沒有載入完成")
+        XCTAssertTrue(loaded.waitForConversationContent(), "對話沒有載入完成")
         let loadedText = loaded.element("composer.text")
         XCTAssertTrue(loadedText.waitUntilExists(timeout: 5), "載入完成後沒有輸入列")
         let expected = loadedText.frame

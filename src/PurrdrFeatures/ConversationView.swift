@@ -988,7 +988,6 @@ struct ToolRunView: View {
                 }
             }
         }
-        .accentDisclosureIndicator()
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1029,7 +1028,6 @@ struct ToolStepView: View {
                     .foregroundStyle(.palette(.ink))
                     .keepsIconColor()
             }
-            .accentDisclosureIndicator()
         case .call(let call):
             if let question = call.questionResult, question.outcome != .unknown {
                 QuestionResultLinesView(result: question)
@@ -1049,7 +1047,6 @@ struct ToolStepView: View {
                 } label: {
                     callLabel(call)
                 }
-                .accentDisclosureIndicator()
             } else {
                 callLabel(call)
             }
