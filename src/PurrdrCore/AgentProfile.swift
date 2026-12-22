@@ -142,6 +142,10 @@ public struct AgentProfile: Equatable, Sendable {
         self.screen = screen
         self.session = session
     }
+
+    /// 能在 app 內從模型目錄挑模型(模型目錄是 Claude Code 的,只有它)。看 Agent 種類,不看目前模型在不在目錄裡:
+    /// 目錄比主機舊時,仍列出目錄有的模型。實際切換能不能成由主機回報(`agent.controls.switch`)。
+    public var offersModelCatalog: Bool { id == .claude }
 }
 
 /// Agent 設定檔目錄:依種類回傳設定檔,認不得的種類回通用設定檔(照原文顯示、中性頭像)。

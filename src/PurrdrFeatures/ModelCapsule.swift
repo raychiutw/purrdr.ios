@@ -100,6 +100,10 @@ struct ModelContentView: View {
             if model.canChooseModel || model.isSwitchingModel {
                 Section {
                     Picker(String(localized: "Model"), selection: selection) {
+                        if let current = model.unlistedModel {
+                            ModelRow(entry: current)
+                                .tag(current.id)
+                        }
                         ForEach(model.modelChoices) { entry in
                             ModelRow(entry: entry)
                                 .tag(entry.id)
@@ -151,7 +155,7 @@ struct ModelContentView: View {
             if let lock = model.modelChoiceLock {
                 Text(lock.explanation(for: .model))
                     .accessibilityIdentifier("model.lock")
-            } else if model.modelChoices.isEmpty {
+            } else if model.agentLacksModelChoice {
                 Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
                     .accessibilityIdentifier("model.lock")
             }
@@ -212,7 +216,8 @@ struct ModelContentView: View {
     private var selection: Binding<String> {
         Binding(
             get: {
-                model.switchingModelName.flatMap { model.modelCatalog.catalog.entry(named: $0)?.id } ?? model.currentModelEntry?.id ?? ""
+                model.switchingModelName.flatMap { model.modelCatalog.catalog.entry(named: $0)?.id } ?? model.currentModelEntry?.id
+                    ?? model.unlistedModel?.id ?? ""
             },
             set: { id in
                 guard let entry = model.modelChoices.first(where: { $0.id == id }) else { return }
@@ -354,8 +359,8 @@ private struct CatalogBadgeView: View {
 enum ModelCatalogText {
     static func description(for entry: ModelCatalogEntry) -> String? {
         switch entry.id {
-        case "claude-opus-5-5": String(localized: "For complex work and everyday tasks")
-        case "claude-sonnet-5-5": String(localized: "Most efficient for simpler tasks")
+        case "claude-opus-5-6", "claude-opus-5-5": String(localized: "For complex work and everyday tasks")
+        case "claude-sonnet-5-6", "claude-sonnet-5-5": String(localized: "Most efficient for simpler tasks")
         case "claude-fable-5-2": String(localized: "For your toughest challenges")
         case "claude-haiku-5-5": String(localized: "Fastest for quick answers")
         default: entry.description

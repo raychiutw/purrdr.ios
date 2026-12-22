@@ -2215,6 +2215,7 @@ public final class ConversationModel {
             if controlsNeedHostUpdate { controlsNeedHostUpdate = false }
             if result != reportedControls { reportedControls = result }
             unknownInterpretations.note(result, agent: agentKind, to: diagnosticEvents)
+            readModelCatalogIfNeeded()
             // 只有主機明確沒宣告(false)才提示更新;還不知道(nil:連不上、還沒握手)不提示,維持原狀。
             if let advertises = await client.hostAdvertises(.agentControlsSwitch), controlSwitchNeedsHostUpdate == advertises {
                 controlSwitchNeedsHostUpdate = !advertises
@@ -2270,21 +2271,39 @@ public final class ConversationModel {
 
     // MARK: - 模型目錄(#385)
 
-    /// 模型清單的描述、effort 與徽章來源:一開始是內建對照表(沒有目錄時 sheet 仍可用),開 sheet 時依序問主機快取、公開目錄,
-    /// 讀到就換上(讀不到維持內建,不報錯)。
+    /// 模型清單的描述、effort 與徽章來源:一開始是內建對照表(沒有目錄時 sheet 仍可用),聊天開始後依序問主機快取、公開目錄,
+    /// 讀到就換上(讀不到維持原本的,不報錯)。主機回報的目前模型不在目錄裡時再讀一次。
     public private(set) var modelCatalog = ResolvedModelCatalog(catalog: .builtIn, source: .builtIn)
 
     @ObservationIgnored private var catalogTask: Task<Void, Never>?
+    @ObservationIgnored private var catalogWasRead = false
+    /// 已經為它重讀過目錄的模型 id:讀過還是沒有就不再讀(控制狀態每隔一段時間就回來一次)。
+    @ObservationIgnored private var catalogMissesRead: Set<String> = []
 
-    package func refreshModelCatalog() {
-        guard let provider = modelCatalogProvider else { return }
-        catalogTask?.cancel()
+    /// 控制狀態每次更新後呼叫(輪詢迴圈與切換結果),不靠畫面記得呼叫。
+    private func readModelCatalogIfNeeded() {
+        guard let provider = modelCatalogProvider, agentOffersModelChoice, catalogTask == nil else { return }
+        let missing = currentModelEntry == nil ? controls.modelID : nil
+        guard !catalogWasRead || missing.map({ !catalogMissesRead.contains($0) }) == true else { return }
+        catalogWasRead = true
+        if let missing { catalogMissesRead.insert(missing) }
         catalogTask = Task { [weak self] in
             let resolved = await provider.catalog()
-            guard !Task.isCancelled, let self else { return }
+            guard let self else { return }
+            catalogTask = nil
+            // 這次退到內建(主機與公開目錄都讀不到):不蓋掉之前讀到的目錄。
+            if resolved.source == .builtIn, modelCatalog.source != .builtIn { return }
             if resolved != modelCatalog { modelCatalog = resolved }
         }
     }
+
+    /// 這個聊天的 Agent 能在 app 內挑模型(Agent 設定檔);還不知道是哪種 Agent 時是 `false`。
+    private var agentOffersModelChoice: Bool {
+        agentKind.map { AgentCatalog.profile(forHerdrName: $0).offersModelCatalog } ?? false
+    }
+
+    /// 已知這個聊天的 Agent 沒有在 app 內換模型的功能(畫面據此說明;還不知道種類時不說)。
+    public var agentLacksModelChoice: Bool { agentKind != nil && !agentOffersModelChoice }
 
     /// 目前模型在目錄裡的項目(依對話紀錄的模型 id);推理強度子頁的徽章取自它。
     public var currentModelEntry: ModelCatalogEntry? {
@@ -2298,9 +2317,15 @@ public final class ConversationModel {
 
     // MARK: - 模型與 effort 切換(由主機執行,#1407)
 
-    /// sheet 可選的模型:模型目錄(主機快取、公開目錄、內建對照表依序退回)。目前模型不在目錄裡(Codex、Antigravity,
-    /// 或目錄沒有這個新模型)時沒有清單,sheet 只顯示目前模型——不拿 Claude 的清單給別的 Agent 選。
-    public var modelChoices: [ModelCatalogEntry] { currentModelEntry == nil ? [] : modelCatalog.catalog.models }
+    /// sheet 可選的模型:模型目錄(主機快取、公開目錄、內建對照表依序退回)。只有能挑模型的 Agent 有清單——
+    /// 不拿 Claude 的清單給 Codex、Antigravity 選。
+    public var modelChoices: [ModelCatalogEntry] { agentOffersModelChoice ? modelCatalog.catalog.models : [] }
+
+    /// 目前模型不在目錄裡時(目錄比主機舊),sheet 另外列出它並標為目前;它不能拿來切換。
+    public var unlistedModel: ModelCatalogEntry? {
+        guard agentOffersModelChoice, currentModelEntry == nil, let id = controls.modelID else { return nil }
+        return ModelCatalogEntry(id: id, name: controls.modelName ?? id)
+    }
 
     /// 點選一個模型:請主機切換(只用在這個 session),依主機回報的結果顯示;成功或失敗都由 `controlSwitchFailure` 與 `controls` 反映。
     public func chooseModel(_ entry: ModelCatalogEntry) async { await controlSwitcher.switchModel(named: entry.name) }
@@ -2674,6 +2699,7 @@ extension ConversationModel: AgentControlSwitchingHost {
         controlsReadStatus = agentStatus
         if result != reportedControls { reportedControls = result }
         unknownInterpretations.note(result, agent: agentKind, to: diagnosticEvents)
+        readModelCatalogIfNeeded()
     }
 
     package func noteModelSwitchUnsupported() { modelSwitchUnsupported = true }
