@@ -13,6 +13,14 @@ struct TrafficRecordThreadTests {
         var now: Date { lock.withLock { $0 } }
     }
 
+    /// 系統核發、不重複使用的執行緒編號。不用 `pthread_self()`:它是位址,執行緒結束後會被下一條執行緒沿用,
+    /// 背景彙總剛好拿到同一個位址時會被誤認成呼叫端(偶發紅燈)。
+    private static func currentThreadID() -> UInt64 {
+        var id: UInt64 = 0
+        pthread_threadid_np(nil, &id)
+        return id
+    }
+
     private func utcPlus8() -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
@@ -22,16 +30,16 @@ struct TrafficRecordThreadTests {
     @Test("在小 stack(64 KB)執行緒連續記錄、跨日:彙總都不在該執行緒,總量正確")
     func aggregationRunsOffTheCallingThread() async {
         let clock = Clock()
-        let aggregators = Mutex<[UInt]>([])
+        let aggregators = Mutex<[UInt64]>([])
         let meter = TrafficMeter(
             store: InMemoryTrafficStore(), now: { clock.now }, calendar: utcPlus8(), network: .wifi,
-            onAggregate: { aggregators.withLock { $0.append(UInt(bitPattern: pthread_self())) } })
+            onAggregate: { aggregators.withLock { $0.append(Self.currentThreadID()) } })
 
         let sink = TrafficSink(meter.recorder(for: "h"))
-        let callerThread = Mutex<UInt?>(nil)
+        let callerThread = Mutex<UInt64?>(nil)
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             let thread = Thread {
-                callerThread.withLock { $0 = UInt(bitPattern: pthread_self()) }
+                callerThread.withLock { $0 = Self.currentThreadID() }
                 for day in 0..<5 {
                     for _ in 0..<1000 {
                         sink.record(.received, 10)
