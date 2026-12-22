@@ -11,16 +11,14 @@ enum GuideMetrics {
 
 extension View {
     /// 引導、指令與說明的卡片(#1563):一般是 `surface-raised`;放在 grouped 清單裡的(安裝 sheet)以
-    /// `guideCardSurface` 改用清單列底——`surface-raised` 與 grouped 頁面底同值。裡面的文字按鈕與連結用 `accent-text`。
+    /// `guideCardSurface` 改用清單列底——`surface-raised` 與 grouped 頁面底同值。底與文字按鈕的 tint 用 `raisedSurface`(#1560)。
     func guideCard() -> some View { modifier(GuideCardModifier()) }
 
     /// 卡片或清單列裡的指令框(#1563):底與外面同色階,深色時靠邊線分辨。
     func commandBox() -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12)
-        return padding(10)
+        padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.palette(.surfaceRaised), in: shape)
-            .overlay { shape.strokeBorder(.palette(.separator)).allowsHitTesting(false) }
+            .raisedSurface(cornerRadius: 12, bordered: true)
     }
 }
 
@@ -31,8 +29,7 @@ private struct GuideCardModifier: ViewModifier {
         content
             .padding(GuideMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .tint(.palette(.accentText))
-            .background(.palette(surface), in: .rect(cornerRadius: GuideMetrics.cardCornerRadius))
+            .raisedSurface(cornerRadius: GuideMetrics.cardCornerRadius, surface: surface)
     }
 }
 

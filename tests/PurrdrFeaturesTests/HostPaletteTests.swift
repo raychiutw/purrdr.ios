@@ -22,7 +22,14 @@ struct HostPaletteTests {
         #expect(try SourceScan.file(file).matches(".commandBox()").count == 1, "\(file)")
         let card = try SourceScan.file("GuideCard.swift")
         let box = try #require(card.declaration("func", "commandBox"))
-        #expect(box.contains("strokeBorder(.palette(.separator))"))
+        #expect(box.contains("raisedSurface(cornerRadius: 12, bordered: true)"))
+    }
+
+    @Test("引導卡片建在泡泡外區塊的共用卡片底上,不另畫一個")
+    func guideCardUsesTheSharedSurface() throws {
+        let card = try #require(try SourceScan.file("GuideCard.swift").declaration("struct", "GuideCardModifier"))
+        #expect(card.contains("raisedSurface("))
+        #expect(!card.contains("background("))
     }
 
     @Test("步驟數字只有一個元件:accent 底配 on-accent 字", arguments: ["HostInstallStepsView.swift", "HostEditorView.swift"])
