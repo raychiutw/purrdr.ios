@@ -2,22 +2,13 @@ import PurrdrCore
 import SwiftUI
 
 extension Color {
-    /// 圖示與實心按鈕的固定品牌綠(#1376):取自 `BrandColor.dark`,淺色與深色模式都用它、不隨外觀變。
-    /// 不是 AccentColor(tint、連結、選取照舊隨外觀)。
+    /// **圖示**的固定品牌綠(#1376):取自 `BrandColor.dark`,淺色與深色模式都用它、不隨外觀變。
+    /// 不是 AccentColor(tint、連結、選取照舊隨外觀)。綠底填色不用它,用色票的 `accent`／`on-accent`(#1557)。
     static var brandSolid: Color { Color(BrandColor.dark) }
 }
 
-/// `Color.brandSolid` 的 ShapeStyle 寫法(`.tint(.brandSolid)`、`.fill(.brandSolid)`)。
-struct BrandSolidStyle: ShapeStyle {
-    func resolve(in environment: EnvironmentValues) -> Color { .brandSolid }
-}
-
-extension ShapeStyle where Self == BrandSolidStyle {
-    static var brandSolid: BrandSolidStyle { BrandSolidStyle() }
-}
-
 extension View {
-    /// 控制層的實心按鈕(右上 ✓／＋、輸入框送出與停止):`brandSolid` 底加 `on-accent` 符號(淺色黑、深色白)。
+    /// 控制層的實心按鈕(右上 ✓／＋、輸入框送出與停止):色票的 `accent` 底加 `on-accent` 符號(淺色黑、深色白)。
     /// 停用時沿用中性停用外觀(`DisabledProminentButtonStyle`)。
     /// `isCircle`:圓形鈕(工具列 ＋)停用時也保持圓形,不變成有內距的膠囊。
     func brandSolidButtonStyle(isCircle: Bool = false) -> some View {
@@ -57,7 +48,7 @@ struct BrandSolidButtonModifier: ViewModifier {
                 content.buttonStyle(DisabledProminentButtonStyle())
             }
         } else {
-            content.buttonStyle(.borderedProminent).tint(.brandSolid).foregroundStyle(.palette(.onAccent))
+            content.buttonStyle(.borderedProminent).tint(.palette(.accent)).foregroundStyle(.palette(.onAccent))
         }
     }
 }

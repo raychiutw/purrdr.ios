@@ -255,7 +255,7 @@ public struct TopNavigationView: View {
         RootTabs(
             navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge,
             generalSettings: generalSettings, endDemo: { endDemoMode() },
-            chats: chatsRoot.tint(ProminentFillStyle()))
+            chats: chatsRoot.tint(AccentTintStyle()))
     }
 
     /// 設定 tab 一般設定各頁用的 App 設定內容(外觀、App 鎖、歡迎頁、Demo 模式)。
@@ -297,11 +297,11 @@ private struct RootTabs<Chats: View>: View {
             .badge(badge.count)
             Tab("Files", systemImage: "folder.fill", value: TopLevelTab.files) {
                 FilesTab(hosts: hosts, addHost: { navigation.openAddHost() }, isSelected: navigation.tab == .files, reveal: $navigation.pendingFilesReveal)
-                    .tint(ProminentFillStyle())
+                    .tint(AccentTintStyle())
             }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {
                 TrafficTab(hosts: hosts)
-                    .tint(ProminentFillStyle())
+                    .tint(AccentTintStyle())
             }
             Tab("Settings", systemImage: "gearshape.fill", value: TopLevelTab.settings) {
                 SettingsTab(
@@ -311,7 +311,7 @@ private struct RootTabs<Chats: View>: View {
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
                     settings: generalSettings, isSelected: navigation.tab == .settings, interruptions: navigation.interruptions)
-                    .tint(ProminentFillStyle())
+                    .tint(AccentTintStyle())
             }
         }
         // Demo 模式(#741):浮動 tab 膠囊正上方獨立一顆「Demo 模式 · 結束 Demo」(系統 tab bar accessory),每個 tab 都在。

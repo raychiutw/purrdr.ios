@@ -1,3 +1,4 @@
+import Foundation
 import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
@@ -32,8 +33,6 @@ struct PaletteTests {
                   reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
         Exception(token: .onBubbleUser, background: .bubbleUser, appearance: .dark,
                   reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
-        Exception(token: .destructive, background: .surfaceList, appearance: .light,
-                  reason: "待決定(#1557 回報,使用者尚未同意):紅字對清單列灰 4.21:1;值與列底色都依 spec"),
     ]
 
     static let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
@@ -46,6 +45,14 @@ struct PaletteTests {
         status-idle destructive badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6
         """.split(separator: " ").map(String.init)
         #expect(PaletteToken.allCases.map(\.rawValue) == expected)
+    }
+
+    @Test("例外的底色要是該 token 標註的底色,否則例外永遠不會被算到")
+    func exceptionsNameDeclaredBackgrounds() {
+        for exception in Self.exceptions {
+            #expect(exception.token.backgrounds.contains(exception.background),
+                    "\(exception.token.rawValue) 的底色沒有 \(exception.background.rawValue)")
+        }
     }
 
     @Test("對比", arguments: PaletteToken.allCases)
@@ -78,14 +85,24 @@ struct PaletteTests {
         }
     }
 
-    @Test("綠底上的字與符號:淺色黑、深色白;增加對比的底色深淺反過來,字色跟著反")
-    func onAccentValues() {
-        let black = ThemeColor(red: 0, green: 0, blue: 0)
-        for token in [PaletteToken.onAccent, .onBubbleUser] {
-            #expect(token.values.light == black && token.values.dark == Self.white, "\(token.rawValue)")
-            #expect(token.values.lightHighContrast == Self.white && token.values.darkHighContrast == black, "\(token.rawValue)")
-        }
-        #expect(AccessibleColors.onAccent.light == black && AccessibleColors.onAccent.dark == Self.white, "舊型別讀同一個值")
+    /// 畫面上綠底與符號用的就是這一對(`PaletteColorUsageTests` 守住),四種外觀各算一次。
+    @Test("綠底與上面的符號:淺色(含增加對比)黑字對 #6DB19A、深色白字、深色增加對比白字對較深的綠", arguments: [
+        (Appearance.light, "6DB19A", "000000", 8.4), (.lightHighContrast, "6DB19A", "000000", 8.4),
+        (.dark, "6DB19A", "FFFFFF", 2.4), (.darkHighContrast, "175842", "FFFFFF", 4.5),
+    ])
+    func accentPair(appearance: Appearance, fill: String, symbol: String, minimum: Double) {
+        func hex(_ color: ThemeColor) -> String { String(format: "%02X%02X%02X", color.red, color.green, color.blue) }
+        let accent = appearance.value(of: PaletteToken.accent.values)
+        let onAccent = appearance.value(of: PaletteToken.onAccent.values)
+        #expect(hex(accent) == fill && hex(onAccent) == symbol)
+        #expect(onAccent.contrastRatio(with: accent) >= minimum)
+        #expect(PaletteToken.bubbleUser.values.value(isDark: appearance == .dark || appearance == .darkHighContrast, highContrast: appearance.isHighContrast) == accent)
+        #expect(appearance.value(of: PaletteToken.onBubbleUser.values) == onAccent)
+    }
+
+    @Test("淺色紅字對清單列灰要 ≥ 4.5:1(#C70014)")
+    func destructiveLight() {
+        #expect(PaletteToken.destructive.values.light == ThemeColor(red: 0xC7, green: 0x00, blue: 0x14))
     }
 
     @Test("spec 指定的值:清單列底與灰色狀態點")

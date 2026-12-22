@@ -28,7 +28,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
     case ink
     /// 次要文字(副標、時間、狀態);停用按鈕的字。
     case inkSecondary = "ink-secondary"
-    /// App 綠:實心按鈕底、品牌;不承載小字。
+    /// App 綠:所有綠底填色;不承載小字。增加對比:淺色不變深(上面是黑字),深色用較深的綠(上面是白字)。
     case accent
     /// 綠底上的字與符號。
     case onAccent = "on-accent"
@@ -165,11 +165,11 @@ enum PaletteToken: String, CaseIterable, Sendable {
         case .accent:
             ContrastPalette(
                 light: BrandColor.light, dark: BrandColor.dark,
-                lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
+                lightHighContrast: BrandColor.light, darkHighContrast: BrandColor.lightHighContrast)
         case .onAccent:
             ContrastPalette(
                 light: ThemeColor(red: 0x00, green: 0x00, blue: 0x00), dark: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
-                lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), darkHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00))
+                lightHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00), darkHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF))
         case .accentText:
             ContrastPalette(
                 light: ThemeColor(red: 0x28, green: 0x70, blue: 0x5A), dark: BrandColor.dark,
@@ -196,7 +196,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
                 lightHighContrast: ThemeColor(red: 0x48, green: 0x48, blue: 0x4A), darkHighContrast: ThemeColor(red: 0xAE, green: 0xAE, blue: 0xB2))
         case .destructive:
             ContrastPalette(
-                light: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15), dark: ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82),
+                light: ThemeColor(red: 0xC7, green: 0x00, blue: 0x14), dark: ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82),
                 lightHighContrast: ThemeColor(red: 0x9C, green: 0x00, blue: 0x10), darkHighContrast: ThemeColor(red: 0xFF, green: 0xD3, blue: 0xCF))
         case .badge:
             ContrastPalette(

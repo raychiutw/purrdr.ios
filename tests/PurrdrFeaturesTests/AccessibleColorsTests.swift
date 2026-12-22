@@ -156,17 +156,6 @@ struct AccentColorTests {
             #expect(accent.darkHighContrast.contrastRatio(with: background) >= 7, "深色高對比 對 \(background)")
         }
     }
-
-    @Test("主色上的字色是色票 on-accent:淺色黑、深色白(深色白字約 2.5:1,知情決定 2026-12-21);增加對比 ≥ 7:1")
-    func onAccentContrast() {
-        let onAccent = AccessibleColors.onAccent
-        let accent = AccessibleColors.accent
-        #expect(onAccent.light == Self.black && onAccent.dark == Self.white)
-        #expect(onAccent.lightHighContrast == Self.white && onAccent.darkHighContrast == Self.black)
-        #expect(onAccent.light.contrastRatio(with: accent.light) >= 4.5)
-        #expect(onAccent.lightHighContrast.contrastRatio(with: accent.lightHighContrast) >= 7)
-        #expect(onAccent.darkHighContrast.contrastRatio(with: accent.darkHighContrast) >= 7)
-    }
 }
 
 /// Spaces 檢視新增的顏色(#103)。

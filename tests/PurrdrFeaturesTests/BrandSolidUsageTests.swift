@@ -13,11 +13,11 @@ struct BrandSolidUsageTests {
         #expect(!file.contains("colorScheme"), "不隨外觀變")
     }
 
-    @Test("brandSolid 實心按鈕:底是 brandSolid、符號是 on-accent,停用用中性樣式")
+    @Test("brandSolid 實心按鈕:底是色票 accent、符號是 on-accent,停用用中性樣式")
     func solidStyle() throws {
         let file = try SourceScan.file("BrandSolid.swift")
         let style = try #require(file.declaration("struct", "BrandSolidButtonModifier"), "找不到 BrandSolidButtonModifier")
-        #expect(style.contains(".tint(.brandSolid)") || style.contains(".tint(Color.brandSolid)"))
+        #expect(style.contains(".tint(.palette(.accent))"), "底與符號同一對 token,不再用固定綠")
         #expect(style.contains(".foregroundStyle(.palette(.onAccent))"))
         #expect(style.contains("DisabledProminentButtonStyle()"), "停用維持中性外觀")
     }
