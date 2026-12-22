@@ -93,7 +93,7 @@ struct ConversationModelCatalogTests {
     }
 
     @Test("Codex:沒有模型清單、不讀目錄,不拿 Claude 的清單給別的 Agent 選")
-    func noChoicesWhenCurrentModelIsNotInCatalog() async throws {
+    func codexHasNoChoicesAndDoesNotReadCatalog() async throws {
         let setup = try ConversationSetup.setup(modelCatalog: StubCatalog(resolved: Self.fromHost))
         await setup.host.setAgentControls(.codex())
         await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "idle", kind: "codex"))
@@ -133,9 +133,13 @@ struct ConversationModelCatalogTests {
 
         await setup.host.setAgentControls(.claude(model: "claude-unheard-of"))
         await setup.model.refreshControls()
-        _ = await pollUntil { await provider.reads == 3 }
+        await Self.waitForRead(setup.model)
+        #expect(await provider.reads == 3)
+        // 讀完之後才再更新:沒在讀的時候也不重讀(不是被「正在讀」擋下的)。
         await setup.model.refreshControls()
+        #expect(!setup.model.isReadingModelCatalog)
         await setup.model.refreshControls()
+        #expect(!setup.model.isReadingModelCatalog)
         #expect(await provider.reads == 3)
     }
 
