@@ -185,7 +185,7 @@ struct WorkflowCardView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "point.3.connected.trianglepath.dotted")
-                            .foregroundStyle(.palette(.accentText))
+                            .foregroundStyle(.palette(.inkSecondary))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(run?.name ?? card.name)
@@ -405,77 +405,80 @@ struct WorkflowScreen: View {
 
     var body: some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(model.run?.name ?? model.card.name)
-                            .font(.headline)
-                        Spacer()
-                        DelegationStatusIcon(status: model.run.map { $0.isRunning ? DelegationStatus.running : .completed } ?? model.card.status)
-                    }
-                    if let detail = model.card.detail {
-                        Text(detail).font(.subheadline).foregroundStyle(.palette(.accentText))
-                    }
-                    let line = [model.run.flatMap(DelegationText.progress(of:)), DelegationText.stats(of: model.card, run: model.run)]
-                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-                    if !line.isEmpty {
-                        Text(line).font(.footnote).foregroundStyle(.palette(.inkSecondary))
-                    }
-                    if model.stoppedTracking {
-                        Text("No longer tracking · Reload to check again").font(.footnote).foregroundStyle(.palette(.inkSecondary))
-                    }
-                    if let summary = model.run?.summary {
-                        Text(summary).font(.body).textSelection(.enabled)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("workflow.summary")
-            }
-            ForEach(model.run?.phases ?? []) { phase in
+            Group {
                 Section {
-                    if let detail = phase.detail {
-                        Text(detail).font(.footnote).foregroundStyle(.palette(.inkSecondary))
-                    }
-                    ForEach(phase.agents) { agent in
-                        if agent.agentID != nil {
-                            NavigationLink {
-                                DelegationDestination(route: .workflowAgent(model.card, agent), conversation: conversation)
-                            } label: {
-                                WorkflowAgentRow(agent: agent)
-                            }
-                            .accessibilityIdentifier("workflow.agent.\(agent.id)")
-                        } else {
-                            WorkflowAgentRow(agent: agent)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(model.run?.name ?? model.card.name)
+                                .font(.headline)
+                            Spacer()
+                            DelegationStatusIcon(status: model.run.map { $0.isRunning ? DelegationStatus.running : .completed } ?? model.card.status)
+                        }
+                        if let detail = model.card.detail {
+                            Text(detail).font(.subheadline).foregroundStyle(.palette(.inkSecondary))
+                        }
+                        let line = [model.run.flatMap(DelegationText.progress(of:)), DelegationText.stats(of: model.card, run: model.run)]
+                            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                        if !line.isEmpty {
+                            Text(line).font(.footnote).foregroundStyle(.palette(.inkSecondary))
+                        }
+                        if model.stoppedTracking {
+                            Text("No longer tracking · Reload to check again").font(.footnote).foregroundStyle(.palette(.inkSecondary))
+                        }
+                        if let summary = model.run?.summary {
+                            Text(summary).font(.body).textSelection(.enabled)
                         }
                     }
-                } header: {
-                    Text(phase.title)
-                        .foregroundStyle(.palette(.inkSecondary))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("workflow.summary")
                 }
-            }
-            if model.run == nil, let rawContent = model.rawContent {
-                Section {
-                    DisclosureGroup {
-                        Text(rawContent)
+                ForEach(model.run?.phases ?? []) { phase in
+                    Section {
+                        if let detail = phase.detail {
+                            Text(detail).font(.footnote).foregroundStyle(.palette(.inkSecondary))
+                        }
+                        ForEach(phase.agents) { agent in
+                            if agent.agentID != nil {
+                                NavigationLink {
+                                    DelegationDestination(route: .workflowAgent(model.card, agent), conversation: conversation)
+                                } label: {
+                                    WorkflowAgentRow(agent: agent)
+                                }
+                                .accessibilityIdentifier("workflow.agent.\(agent.id)")
+                            } else {
+                                WorkflowAgentRow(agent: agent)
+                            }
+                        }
+                    } header: {
+                        Text(phase.title)
+                            .foregroundStyle(.palette(.inkSecondary))
+                    }
+                }
+                if model.run == nil, let rawContent = model.rawContent {
+                    Section {
+                        DisclosureGroup {
+                            Text(rawContent)
+                                .font(.purrdr(.command))
+                                .textSelection(.enabled)
+                        } label: {
+                            Text("Raw Workflow Data")
+                                .foregroundStyle(.palette(.ink))
+                        }
+                        .accessibilityIdentifier("workflow.raw")
+                    }
+                }
+                if let logs = model.run?.logs, !logs.isEmpty {
+                    Section {
+                        Text(logs.joined(separator: "\n"))
                             .font(.purrdr(.command))
                             .textSelection(.enabled)
-                    } label: {
-                        Text("Raw Workflow Data")
-                            .foregroundStyle(.palette(.ink))
+                    } header: {
+                        Text("Log")
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
-                    .accessibilityIdentifier("workflow.raw")
                 }
             }
-            if let logs = model.run?.logs, !logs.isEmpty {
-                Section {
-                    Text(logs.joined(separator: "\n"))
-                        .font(.purrdr(.command))
-                        .textSelection(.enabled)
-                } header: {
-                    Text("Log")
-                        .foregroundStyle(.palette(.inkSecondary))
-                }
-            }
+            .listRowSurface()
         }
         .appGroupedList()
         .navigationTitle(model.run?.name ?? model.card.name)

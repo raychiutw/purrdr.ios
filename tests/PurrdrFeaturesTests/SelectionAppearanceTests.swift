@@ -13,7 +13,7 @@ struct SelectionAppearanceTests {
     @Test("選取列的主要、次要與狀態文字對選取底 ≥ 4.5:1(增加對比 ≥ 7:1)",
           arguments: [PaletteToken.ink, .inkSecondary, .statusWorking, .statusNeedsYou])
     func textOnSelectionMeetsHIG(token: PaletteToken) {
-        let selected = ChatListRowSurface.token(isSelected: true)
+        let selected = ListRowSurface.token(isSelected: true)
         for isDark in [false, true] {
             for highContrast in [false, true] {
                 let ratio = token.values.value(isDark: isDark, highContrast: highContrast)
@@ -28,7 +28,7 @@ struct SelectionAppearanceTests {
         let source = try String(contentsOf: Self.featuresFolder.appending(path: "AgentListView.swift"), encoding: .utf8)
         let modifier = try #require(source.range(of: "private struct SelectionFillModifier")).lowerBound
         let modifierSource = source[modifier...].prefix(1200)
-        #expect(modifierSource.contains("ChatListRowSurface.token(isSelected: isSelected)"))
+        #expect(modifierSource.contains("ListRowSurface.token(isSelected: isSelected)"))
         #expect(!modifierSource.contains("prominentFill"))
         #expect(!modifierSource.contains("palette(.accent)"))
     }

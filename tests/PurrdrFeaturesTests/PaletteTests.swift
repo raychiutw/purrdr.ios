@@ -182,4 +182,76 @@ struct PaletteTests {
         #expect(PaletteToken.statusIdle.values.light == ThemeColor(red: 0x6E, green: 0x6E, blue: 0x73))
         #expect(PaletteToken.statusIdle.values.dark == ThemeColor(red: 0x8E, green: 0x8E, blue: 0x93))
     }
+
+    /// (外觀, 是否 elevated):深色 sheet 是 elevated 層次。
+    static let levels = Appearance.allCases.flatMap { [($0, false), ($0, true)] }
+
+    static func value(_ token: PaletteToken, _ appearance: Appearance, elevated: Bool) -> ThemeColor {
+        appearance.value(of: elevated ? token.elevatedValues : token.values)
+    }
+
+    @Test("底色對它放在上面的底分得出來(四種外觀 × 一般與 elevated)", arguments: PaletteToken.allCases)
+    func surfaceStandsOut(token: PaletteToken) {
+        let (underlays, minimum) = token.underlays
+        for underlay in underlays {
+            for (appearance, elevated) in Self.levels {
+                let ratio = Self.value(token, appearance, elevated: elevated)
+                    .contrastRatio(with: Self.value(underlay, appearance, elevated: elevated))
+                #expect(ratio >= minimum, "\(token.rawValue) 在 \(underlay.rawValue) 上 \(appearance) elevated=\(elevated) 只有 \(ratio)")
+            }
+        }
+    }
+
+    /// elevated 不只是 sheet:iPad 分割檢視、Slide Over、popover 裡的聊天也可能是。
+    @Test("elevated 下的聊天:泡泡、行內程式碼與選取列分得出來,字仍到門檻")
+    func elevatedChat() {
+        let pairs: [(PaletteToken, PaletteToken)] = [
+            (.bubbleAgent, .surfaceChat), (.bubbleUser, .surfaceChat), (.surfaceInset, .bubbleAgent), (.surfaceSelected, .surfaceList),
+        ]
+        let texts: [(PaletteToken, PaletteToken)] = [
+            (.onBubbleAgent, .bubbleAgent), (.onBubbleAgent, .surfaceInset), (.accentText, .bubbleAgent),
+            (.ink, .surfaceSelected), (.inkSecondary, .surfaceSelected),
+        ]
+        for appearance in [Appearance.dark, .darkHighContrast] {
+            for (top, bottom) in pairs {
+                let ratio = Self.value(top, appearance, elevated: true)
+                    .contrastRatio(with: Self.value(bottom, appearance, elevated: true))
+                #expect(ratio >= 1.1, "\(top.rawValue) 在 \(bottom.rawValue) 上 \(appearance) 只有 \(ratio)")
+            }
+            for (text, background) in texts {
+                let ratio = Self.value(text, appearance, elevated: true)
+                    .contrastRatio(with: Self.value(background, appearance, elevated: true))
+                #expect(ratio >= (appearance.isHighContrast ? 7 : 4.5), "\(text.rawValue) 對 \(background.rawValue) \(appearance) 只有 \(ratio)")
+            }
+        }
+    }
+
+    @Test("清單列、欄位與區塊底都有宣告放在哪些底上", arguments: [
+        PaletteToken.surfaceList, .surfaceField, .surfaceSelected, .surfaceRaised, .surfaceInset,
+    ])
+    func surfacesDeclareUnderlays(token: PaletteToken) {
+        #expect(!token.underlays.tokens.isEmpty)
+    }
+
+    @Test("點按高亮在每種列底上都看得出來", arguments: [PaletteToken.surfaceList, .surfaceSelected, .surfaceField])
+    func pressedStandsOut(row: PaletteToken) {
+        for (appearance, elevated) in Self.levels {
+            let ratio = Self.value(ListRowSurfaceBackground.pressed, appearance, elevated: elevated)
+                .contrastRatio(with: Self.value(row, appearance, elevated: elevated))
+            #expect(ratio >= 1.12, "\(row.rawValue) \(appearance) elevated=\(elevated) 只有 \(ratio)")
+        }
+    }
+
+    @Test("sheet(elevated)的列底上,字仍到門檻", arguments: PaletteToken.allCases.filter { $0.role == .text || $0.role == .graphic })
+    func elevatedContrast(token: PaletteToken) {
+        let raised: Set<PaletteToken> = [.surfaceList, .surfaceSelected, .surfaceField, .surfaceRaised, .disabledFill]
+        for background in token.backgrounds where raised.contains(background) {
+            for appearance in [Appearance.dark, .darkHighContrast] {
+                let ratio = Self.value(token, appearance, elevated: true)
+                    .contrastRatio(with: Self.value(background, appearance, elevated: true))
+                let minimum = token.role == .graphic ? 3.0 : appearance.isHighContrast ? 7.0 : 4.5
+                #expect(ratio >= minimum, "\(token.rawValue) 對 \(background.rawValue) \(appearance) elevated 只有 \(ratio)")
+            }
+        }
+    }
 }

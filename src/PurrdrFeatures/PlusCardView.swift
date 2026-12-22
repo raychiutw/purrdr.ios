@@ -17,9 +17,9 @@ struct PlusCardView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if titleIsWarning {
-                        // 圖示(非文字)用橘色;文字維持主要色,對比不受影響。
+                        // 圖示(非文字)用「需要你」的深橙;文字維持主要色,對比不受影響。
                         Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.palette(.statusNeedsYou))
                             .accessibilityHidden(true)
                     }
                     if case .active = card.kind {
@@ -33,11 +33,11 @@ struct PlusCardView: View {
                 }
                 detail
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 if card.isStale {
                     Text("Showing your last known status.")
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("account.plusCard.stale")
                 }
             }

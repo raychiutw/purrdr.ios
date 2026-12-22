@@ -83,6 +83,14 @@ struct RaisedSurfaceUsageTests {
         #expect(declaration.contains("palette(.accentText)"), "\(type) 的 \(what) 沒有用 accent-text")
     }
 
+    /// 子 Agent、Workflow 的描述是不能點的文字,不可染成互動色。
+    @Test("委派的描述文字是次要色,不是 accent-text")
+    func delegationDetailIsSecondaryText() throws {
+        #expect(try occurrences(of: "Text(detail).font(.subheadline).foregroundStyle(.palette(.accentText))", in: "DelegationViews.swift") == 0)
+        let card = try #require(try SourceScan.file("DelegationViews.swift").declaration("struct", "WorkflowCardView"))
+        #expect(!card.contains("foregroundStyle(.palette(.accentText))"))
+    }
+
     @Test("核准理由提示框是卡片底,不是系統色")
     func composerHintCardUsesTheSharedSurface() throws {
         let declaration = try #require(try SourceScan.file("ComposerView.swift").declaration("struct", "ComposerHintCard"))
