@@ -1,0 +1,197 @@
+diff --git a/src/PurrdrCore/DragDriftTracker.swift b/src/PurrdrCore/DragDriftTracker.swift
+index 71e2ccec..8adbd4f5 100644
+--- a/src/PurrdrCore/DragDriftTracker.swift
++++ b/src/PurrdrCore/DragDriftTracker.swift
+@@ -8,6 +8,8 @@ public struct DragDriftTracker: Sendable, Equatable {
+ 
+     /// 累計的跳動次數(跨拖曳)。
+     public private(set) var jumpCount = 0
++    /// SPIKE:最大單次跳動量(pt)。
++    public private(set) var maxJump = 0.0
+ 
+     private struct Baseline: Sendable, Equatable {
+         var rowID: String
+@@ -32,7 +34,7 @@ public struct DragDriftTracker: Sendable, Equatable {
+         }
+         if let baseline, baseline.rowID == rowID {
+             let expected = baseline.screenY + (fingerTranslation - baseline.fingerTranslation)
+-            if abs(screenY - expected) > Self.tolerance { jumpCount += 1 }
++            if abs(screenY - expected) > Self.tolerance { jumpCount += 1; maxJump = max(maxJump, abs(screenY - expected)) }
+         }
+         baseline = Baseline(rowID: rowID, screenY: screenY, fingerTranslation: fingerTranslation)
+     }
+diff --git a/src/PurrdrFeatures/ChatListLayout.swift b/src/PurrdrFeatures/ChatListLayout.swift
+index bb16d3ee..5c091184 100644
+--- a/src/PurrdrFeatures/ChatListLayout.swift
++++ b/src/PurrdrFeatures/ChatListLayout.swift
+@@ -173,6 +173,12 @@ final class ChatListLayout: UICollectionViewFlowLayout {
+         if isUserDriven?() ?? false {
+             // 手指拖動、慣性中:只重排,不設 contentOffset(設了會被下一個觸控事件蓋掉、與手勢互相打架,`DragDriftTracker`)。
+             // 實測 UIKit 重排時自己會調整大部分位移,讀者看的列可能差一小段(實測 320pt);拖動中剛好有 hosted view 變高很少見,接受這個限制。
++            #if DEBUG
++            if let mode = Self.spikeMode {
++                spikeInvalidateWhileUserDriven(mode: mode, collectionView: collectionView, positioning: positioning)
++                return
++            }
++            #endif
+             invalidateLayout(with: Self.measuredContext())
+             return
+         }
+@@ -190,6 +196,76 @@ final class ChatListLayout: UICollectionViewFlowLayout {
+         collectionView.contentOffset.y += CGFloat(shift)
+     }
+ 
++
++    // MARK: - SPIKE(拖動中補位移的候選做法;只在 DEBUG,以 UserDefaults `spikeDragMode` 切換)
++
++    #if DEBUG
++    static var spikeMode: String? { UserDefaults.standard.string(forKey: "spikeDragMode") }
++    nonisolated(unsafe) static var spikeShiftSum: CGFloat = 0
++    nonisolated(unsafe) static var spikeMaxReaderDelta: CGFloat = 0
++
++    /// 重排前就算好參考點上方的列合計變高多少(向 delegate 要新高度、減去目前 layout 的高度)。
++    private func predictedShift(reference: ReferencePoint, collectionView: UICollectionView) -> CGFloat {
++        guard let delegate = collectionView.delegate as? UICollectionViewDelegateFlowLayout else { return 0 }
++        func delta(_ item: Int) -> CGFloat {
++            let path = IndexPath(item: item, section: 0)
++            guard let old = super.layoutAttributesForItem(at: path)?.frame.height,
++                  let new = delegate.collectionView?(collectionView, layout: self, sizeForItemAt: path).height else { return 0 }
++            return new - old
++        }
++        let count = collectionView.numberOfItems(inSection: 0)
++        switch reference {
++        case .bottom: return (0..<count).reduce(0) { $0 + delta($1) }
++        case .row(let path): return (0..<path.item).reduce(0) { $0 + delta($1) }
++        case .none: return 0
++        }
++    }
++
++    private func spikeInvalidateWhileUserDriven(mode: String, collectionView: UICollectionView, positioning: ChatPositioningBox) {
++        let reference = positioning.value.isPinnedToLatest ? ReferencePoint.bottom : readingReference(in: collectionView)
++        let measureBefore = reference.position(in: self, collectionView)
++        spikeInvalidate(mode: mode, reference: reference, collectionView: collectionView)
++        collectionView.layoutIfNeeded()
++        if let measureBefore, let after = reference.position(in: self, collectionView) {
++            Self.spikeMaxReaderDelta = max(Self.spikeMaxReaderDelta, CGFloat(abs(after - measureBefore)))
++        }
++    }
++
++    private func spikeInvalidate(mode: String, reference: ReferencePoint, collectionView: UICollectionView) {
++        let context = Self.measuredContext()
++        switch mode {
++        case "predict":  // 候選 1:offset 與 size adjustment 一起放進失效 context
++            let shift = predictedShift(reference: reference, collectionView: collectionView)
++            context.contentOffsetAdjustment.y = shift
++            context.contentSizeAdjustment.height = shift
++            invalidateLayout(with: context)
++        case "predictOffsetOnly":
++            let shift = predictedShift(reference: reference, collectionView: collectionView)
++            context.contentOffsetAdjustment.y = shift
++            Self.spikeShiftSum += shift
++            invalidateLayout(with: context)
++        case "directSet":  // 對照:拖動中重排後直接設 contentOffset(外層做法的等價物)
++            let before = reference.position(in: self, collectionView)
++            invalidateLayout(with: context)
++            collectionView.layoutIfNeeded()
++            if let before, let after = reference.position(in: self, collectionView) { collectionView.contentOffset.y += CGFloat(after - before); Self.spikeShiftSum += CGFloat(after - before) }
++        case "panPlus", "panMinus":  // 候選 4:直接設位移,同時調整 pan translation
++            let before = reference.position(in: self, collectionView)
++            invalidateLayout(with: context)
++            collectionView.layoutIfNeeded()
++            if let before, let after = reference.position(in: self, collectionView) {
++                let shift = CGFloat(after - before)
++                collectionView.contentOffset.y += shift
++                let pan = collectionView.panGestureRecognizer
++                let t = pan.translation(in: collectionView)
++                pan.setTranslation(CGPoint(x: t.x, y: t.y + (mode == "panPlus" ? shift : -shift)), in: collectionView)
++            }
++        default:
++            invalidateLayout(with: context)
++        }
++    }
++    #endif
++
+     private static func measuredContext() -> UICollectionViewFlowLayoutInvalidationContext {
+         let context = UICollectionViewFlowLayoutInvalidationContext()
+         context.invalidateFlowLayoutDelegateMetrics = true
+diff --git a/src/PurrdrFeatures/ChatListView.swift b/src/PurrdrFeatures/ChatListView.swift
+index 90432c24..8c5b7643 100644
+--- a/src/PurrdrFeatures/ChatListView.swift
++++ b/src/PurrdrFeatures/ChatListView.swift
+@@ -884,7 +884,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
+         let drift = driftTracker.baselineRowID == nil ? "none" : String(format: "%.1f", driftTracker.maxDrift)
+         let inset = collectionView.adjustedContentInset
+         collectionView.accessibilityValue = String(
+-            format: "drift=%@ jumps=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
++            format: "drift=%@ jumps=%d maxJump=%.0f fires=%d decel=%.0f shiftSum=%.0f readerDelta=%.0f decelSec=%.2f insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount, dragDriftTracker.maxJump, spikeFireCount, spikeDecelTravel ?? -1, ChatListLayout.spikeShiftSum, ChatListLayout.spikeMaxReaderDelta, spikeDecelSeconds,
+             inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, positioning.isPinnedToLatest ? 1 : 0)
+     }
+     #endif
+@@ -932,6 +932,37 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
+         }
+     }
+ 
++
++    // MARK: - SPIKE:拖動中人為讓讀者上方的列變高(模擬「畫面外上方的列從估計換成量到的高度」)
++
++    #if DEBUG
++    private var spikeLastFireOffset: CGFloat?
++    private(set) var spikeFireCount = 0
++    private var spikeDecelStart: CGFloat?
++    private var spikeDecelTravel: CGFloat?
++    private var spikeDecelBegan: CFTimeInterval?
++    private var spikeDecelSeconds: Double = -1
++
++    private func spikeMaybeGrowRows() {
++        let phase = UserDefaults.standard.string(forKey: "spikeGrowDuringDrag") ?? "NO"
++        let active = (phase == "drag" && collectionView.isDragging) || (phase == "decel" && collectionView.isDecelerating)
++        guard active, spikeFireCount < 6 else { return }
++        let offset = collectionView.contentOffset.y
++        guard let last = spikeLastFireOffset else { spikeLastFireOffset = offset; return }
++        guard abs(offset - last) > 150 else { return }
++        spikeLastFireOffset = offset
++        guard let anchor = readingAnchorRow(), let anchorPath = dataSource.indexPath(for: anchor.id), anchorPath.item > 0 else { return }
++        spikeFireCount += 1
++        for item in max(0, anchorPath.item - 6)..<anchorPath.item {
++            guard let id = dataSource.itemIdentifier(for: IndexPath(item: item, section: 0)) else { continue }
++            let kind = content.rows[id]?.kind ?? "entry"
++            // 用獨立的 kind 記錄,不去動同種列的平均(平均一變,所有沒量過的列估計都跟著變,位移會大到蓋掉這個實驗)。
++            heightStore.record(id: id, kind: "spike", height: heightStore.estimate(for: id, kind: kind) + 100)
++        }
++        layout.invalidateForMeasuredHeights()
++    }
++    #endif
++
+     // MARK: - UIScrollViewDelegate
+ 
+     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+@@ -945,6 +976,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
+ 
+     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+         guard hasAppliedContent else { return }
++        #if DEBUG
++        spikeMaybeGrowRows()
++        #endif
+         sampleDragDrift()
+         if isUserDriven {
+             note(positioning.receive(.userScrolled(distanceFromBottom: distanceFromBottom)))
+@@ -959,6 +993,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
+     }
+ 
+     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
++        #if DEBUG
++        if decelerate { spikeDecelStart = scrollView.contentOffset.y; spikeDecelBegan = CACurrentMediaTime() }
++        #endif
+         #if DEBUG
+         dragDriftTracker.endDrag()
+         #endif
+@@ -971,6 +1008,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
+     }
+ 
+     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
++        #if DEBUG
++        if let start = spikeDecelStart { spikeDecelTravel = scrollView.contentOffset.y - start; spikeDecelStart = nil; spikeDecelSeconds = CACurrentMediaTime() - (spikeDecelBegan ?? 0) }
++        #endif
+         note(positioning.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom)))
+         applyPendingContentIfSafe()
+         reportFollowing()
