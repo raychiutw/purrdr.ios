@@ -30,6 +30,15 @@ struct SettingsPaletteTests {
         #expect(source.matches(".listRowSurface()").isEmpty, "\(file)")
     }
 
+    /// 系統 `LabeledContent` 的值是半透明次要色,在灰列底上只有約 3:1。
+    @Test("兩種列底都把 LabeledContent 的值換成 ink-secondary")
+    func labeledValuesUseInkSecondary() throws {
+        let source = try SourceScan.file("ListRowSurface.swift")
+        #expect(source.matches(".labeledContentStyle(ListRowLabeledContentStyle())").count == 2)
+        let style = try #require(source.declaration("struct", "ListRowLabeledContentStyle"))
+        #expect(style.contains("configuration.content.foregroundStyle(.palette(.inkSecondary))"))
+    }
+
     @Test("清單內的一般動作:文字是 ink,圖示是 App 綠;破壞性是 destructive")
     func listActionsUseTokens() throws {
         let style = try SourceScan.file("ListActionStyle.swift")

@@ -14,11 +14,25 @@ extension View {
     /// 配 `appGroupedList()`(頁面底是 `page`)。
     func listRowSurface() -> some View {
         listRowBackground(ListRowSurfaceBackground(token: ListRowSurface.token(isSelected: false)))
+            .labeledContentStyle(ListRowLabeledContentStyle())
     }
 
     /// 配 `appSheetList()`(底是系統的白底／sheet 底):淺色增加對比時白的 `surface-list` 會看不出來,所以用 `surface-field`。
     func sheetListRowSurface() -> some View {
         listRowBackground(ListRowSurfaceBackground(token: .surfaceField))
+            .labeledContentStyle(ListRowLabeledContentStyle())
+    }
+}
+
+/// 系統 `LabeledContent` 的值是半透明的次要色,在灰列底上只有約 3:1,換成色票的 `ink-secondary`;版面仍是系統的。
+struct ListRowLabeledContentStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        LabeledContent {
+            configuration.content.foregroundStyle(.palette(.inkSecondary))
+        } label: {
+            configuration.label
+        }
+        .labeledContentStyle(.automatic)
     }
 }
 
