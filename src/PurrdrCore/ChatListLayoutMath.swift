@@ -25,7 +25,7 @@ public enum ChatListLayoutMath {
     /// (一律重算會讓最大字級的問題卡點不到選項,ADR-0014)。
     /// 內容比可見範圍矮(貼底位移 > 0)時,高度只要變了也要重算:貼底位移只在重排時決定,系統判斷不重排就會讓位移過期(cell 停在錯的位置)。
     public static func invalidatesForSelfSizing(
-        oldHeight: Double, newHeight: Double, isFollowingLatest: Bool, systemDecision: Bool, contentIsShorterThanVisible: Bool = false
+        oldHeight: Double, newHeight: Double, isFollowingLatest: Bool, systemDecision: Bool, contentIsShorterThanVisible: Bool
     ) -> Bool {
         systemDecision || (newHeight != oldHeight && (!isFollowingLatest || contentIsShorterThanVisible))
     }

@@ -44,13 +44,13 @@ struct ChatListLayoutMathTests {
     @Test("閱讀中列高改變一律要 layout 重算並補位移;跟隨最新時照系統原本的判斷(最大字級問題卡,ADR-0014)")
     func invalidatesOnHeightChangeOnlyWhileReading() {
         #expect(ChatListLayoutMath.invalidatesForSelfSizing(
-            oldHeight: 60, newHeight: 160, isFollowingLatest: false, systemDecision: false))
+            oldHeight: 60, newHeight: 160, isFollowingLatest: false, systemDecision: false, contentIsShorterThanVisible: false))
         #expect(!ChatListLayoutMath.invalidatesForSelfSizing(
-            oldHeight: 60, newHeight: 160, isFollowingLatest: true, systemDecision: false))
+            oldHeight: 60, newHeight: 160, isFollowingLatest: true, systemDecision: false, contentIsShorterThanVisible: false))
         #expect(ChatListLayoutMath.invalidatesForSelfSizing(
-            oldHeight: 60, newHeight: 160, isFollowingLatest: true, systemDecision: true))
+            oldHeight: 60, newHeight: 160, isFollowingLatest: true, systemDecision: true, contentIsShorterThanVisible: false))
         #expect(!ChatListLayoutMath.invalidatesForSelfSizing(
-            oldHeight: 60, newHeight: 60, isFollowingLatest: false, systemDecision: false))
+            oldHeight: 60, newHeight: 60, isFollowingLatest: false, systemDecision: false, contentIsShorterThanVisible: false))
     }
 
     @Test("內容比可見範圍矮(貼底位移 > 0)時,跟隨最新的列高改變也要重算,否則貼底位移過期;內容夠高時仍照系統判斷")

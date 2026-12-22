@@ -18,7 +18,6 @@ struct HostSentImageView: View {
     /// 解碼完成時加一,讓畫面重讀快取(縮圖與尺寸在 `AgentFileLoads.thumbnails`,不放在列內)。
     @State private var decodeRevision = 0
     @State private var decodeFailed = false
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var state: AgentFileLoads.State? { context.loads?.states[path] }
     private var display: SentImageDisplay { SentImageDisplay(state: state, decodeFailed: decodeFailed) }
@@ -70,7 +69,7 @@ struct HostSentImageView: View {
     }
 
     /// 失敗、超過上限等說明:與載入中、載入完成同一個固定框(列高不變)。文字照 Dynamic Type 放大、不縮字;
-    /// 一般字級說明最多三行、尾端截斷(完整文字在 VoiceOver);輔助使用字級放不下時框內可捲動,按鈕仍點得到。
+    /// 文字不截斷(DESIGN):放得下就直接顯示,放不下時框內可捲動並顯示捲軸,按鈕仍點得到。
     @ViewBuilder
     private func noteContent(_ note: String) -> some View {
         let body = VStack(alignment: .trailing, spacing: 4) {
@@ -82,8 +81,7 @@ struct HostSentImageView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondaryText)
                 .multilineTextAlignment(.trailing)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
-                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("conversation.sentImage.note")
             if display.offersLoad {
                 Button { Task { await load(userRequested: true) } } label: { HitTarget("Load Image") }
@@ -94,10 +92,9 @@ struct HostSentImageView: View {
                     .accessibilityIdentifier("conversation.sentImage.retry")
             }
         }
-        if dynamicTypeSize.isAccessibilitySize {
-            ScrollView(.vertical, showsIndicators: false) { body.frame(maxWidth: .infinity, alignment: .trailing) }
-        } else {
-            body.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        ViewThatFits(in: .vertical) {
+            body.frame(maxWidth: .infinity, alignment: .trailing)
+            ScrollView(.vertical) { body.frame(maxWidth: .infinity, alignment: .trailing) }
         }
     }
 
