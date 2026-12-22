@@ -17,7 +17,7 @@ extension ShapeStyle where Self == BrandSolidStyle {
 }
 
 extension View {
-    /// 控制層的實心按鈕(右上 ✓／＋、輸入框送出與停止):`brandSolid` 底加白色符號(兩種模式都白)。
+    /// 控制層的實心按鈕(右上 ✓／＋、輸入框送出與停止):`brandSolid` 底加 `on-accent` 符號(淺色黑、深色白)。
     /// 停用時沿用中性停用外觀(`DisabledProminentButtonStyle`)。
     /// `isCircle`:圓形鈕(工具列 ＋)停用時也保持圓形,不變成有內距的膠囊。
     func brandSolidButtonStyle(isCircle: Bool = false) -> some View {
@@ -37,7 +37,7 @@ struct BrandSolidButtonModifier: ViewModifier {
                 content.buttonStyle(DisabledProminentButtonStyle())
             }
         } else {
-            content.buttonStyle(.borderedProminent).tint(.brandSolid).foregroundStyle(.white)
+            content.buttonStyle(.borderedProminent).tint(.brandSolid).foregroundStyle(.palette(.onAccent))
         }
     }
 }

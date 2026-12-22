@@ -17,7 +17,7 @@ extension View {
     }
 }
 
-/// prominent 樣式的字預設是白色，深色模式白字對主色不到 4.5:1,所以字色改 `onProminentFill`。
+/// prominent 樣式的字預設是白色,改用 `onProminentFill`(色票 `on-accent`:淺色黑、深色白,#1557)。
 /// 停用時改用自畫的中性外觀(#726、#812):系統 prominent 的停用外觀在深色玻璃上會變黑底、字看不見,
 /// 所以停用是次要文字色加淡填色(`DisabledProminentButtonStyle`)。
 private struct FilledProminentModifier: ViewModifier {

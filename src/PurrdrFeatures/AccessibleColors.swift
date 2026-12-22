@@ -64,13 +64,8 @@ enum AccessibleColors {
         light: BrandColor.light, dark: BrandColor.dark,
         lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
 
-    /// 主色填色上的字與符號(ADR-0011):淺色白字(5.25:1)、深色黑字(6.87:1);增加對比 8.36:1、15.16:1。
-    static let onAccent = ContrastPalette(
-        light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
-        dark: ThemeColor(red: 0x00, green: 0x00, blue: 0x00),
-        lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
-        darkHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00)
-    )
+    /// 綠色填色上的字與符號:色票的 `on-accent`(#1557:淺色黑、深色白;增加對比的底色深淺反過來,字色跟著反)。
+    static let onAccent = PaletteToken.onAccent.values
 }
 
 extension AccessibleColors {

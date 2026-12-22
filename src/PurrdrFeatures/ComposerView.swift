@@ -394,7 +394,7 @@ struct ComposerSendButton: View {
             Group {
                 if model.isSending {
                     ProgressView()
-                        .tint(.white)
+                        .tint(.palette(.onAccent))
                 } else {
                     Image(systemName: "arrow.up")
                         .fontWeight(.semibold)
