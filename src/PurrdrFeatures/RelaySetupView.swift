@@ -21,6 +21,7 @@ struct RelaySetupView: View {
         Group {
             switch model.step {
             case .chooseService: chooseService
+            case .install: install
             case .showCode: showCode
             case .scanning:
                 RelayPairingView(
@@ -76,6 +77,41 @@ struct RelaySetupView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .accessibilityIdentifier("relaySetup.chooseService")
+    }
+
+    // MARK: - 安裝
+
+    private var install: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Install Purrdr on your host")
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Already installed? Tap the button below to skip.")
+                    .foregroundStyle(.secondaryText)
+                HostInstallStepsView(system: $model.system, connection: .relay)
+            }
+            .frame(maxWidth: 560, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 24)
+            .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("relaySetup.install")
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 10) {
+                Button("I’ve Installed It") { model.finishInstall() }
+                    .primaryInlineButton()
+                    .accessibilityIdentifier("relaySetup.installed")
+                Button("Choose Another Relay") { model.backToServices() }
+                    .barSecondaryButton()
+                    .accessibilityIdentifier("relaySetup.installBack")
+            }
+            .bottomActionBar()
+        }
+        .navigationTitle("Relay Mode")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     // MARK: - 設定碼

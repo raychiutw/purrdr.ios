@@ -3,7 +3,7 @@ import Observation
 import PurrdrCore
 
 /// 第一台主機的中繼引導(purrdr.ios#1330、purrdr.host#329、purrdr.host#ADR-0032):
-/// 選中繼服務 → app 產生設定碼(主機中繼金鑰只在這一步短暫持有)→ 使用者在主機上執行 `purrdr relay set` 貼上 →
+/// 選中繼服務 → 主機上安裝 Purrdr(可略過)→ app 產生設定碼(主機中繼金鑰只在這一步短暫持有)→ 使用者在主機上執行 `purrdr relay set` 貼上 →
 /// 掃主機顯示的配對 QR → 在主機終端機輸入手機上的驗證碼核准 → 存下主機與這台裝置的 app 金鑰。
 ///
 /// 只管狀態:部署與清單用 `RelayBindingModel`,配對用 `RelayPairingModel`。沒有 Cloudflare 權杖的手機(家人的、備用的)
@@ -13,6 +13,8 @@ import PurrdrCore
 public final class RelaySetupModel {
     public enum Step: Equatable, Sendable {
         case chooseService
+        /// 主機上安裝 Purrdr(#1581):已安裝的直接往下;這一步還沒有設定碼。
+        case install
         /// 顯示設定碼與要在主機上執行的指令。
         case showCode
         /// 掃主機的配對 QR、等核准。
@@ -32,6 +34,8 @@ public final class RelaySetupModel {
     public private(set) var selectedAccountID: String?
     /// 使用者替這台主機取的名稱;留白用預設名稱。
     public var hostName = ""
+    /// 安裝步驟預設顯示哪個系統的指令。
+    public var system: HostOperatingSystem = .macOS
 
     public let binding: RelayBindingModel
     public let pairing: RelayPairingModel
@@ -47,17 +51,34 @@ public final class RelaySetupModel {
     /// 要在主機終端機執行的指令;設定碼從 stdin 貼上,不放在命令列。
     public var hostCommand: String { RelaySetupCode.hostCommand }
 
-    /// 選一個中繼服務並產生設定碼。清單裡沒有該帳號、或網址壞掉都不產生。
+    /// 選一個中繼服務,進到安裝步驟。清單裡沒有該帳號、或網址壞掉都停在原地。
     public func select(accountID: String) {
         problem = nil
         guard let service = binding.services.first(where: { $0.accountID == accountID }) else { return }
-        guard let code = RelaySetupCode.make(relayURL: service.relayURL) else {
+        guard RelayServiceURL.httpsText(from: service.relayURL) != nil else {
             problem = .invalidServiceURL
             return
         }
-        setupCode = code
+        setupCode = nil
         selectedAccountID = accountID
+        step = .install
+    }
+
+    private func showCode(for accountID: String) {
+        guard let service = binding.services.first(where: { $0.accountID == accountID }),
+            let code = RelaySetupCode.make(relayURL: service.relayURL)
+        else {
+            backToServices()
+            return
+        }
+        setupCode = code
         step = .showCode
+    }
+
+    /// 安裝步驟按下一步(已裝好或已經裝過):現在才產生設定碼,金鑰停留時間不因安裝耗時變長。
+    public func finishInstall() {
+        guard step == .install, let accountID = selectedAccountID else { return }
+        showCode(for: accountID)
     }
 
     /// 回上一步:設定碼丟掉,再選會產生新的(新金鑰、新房間)。
@@ -87,7 +108,7 @@ public final class RelaySetupModel {
     public func backFromScanning() {
         pairing.reset()
         if let accountID = selectedAccountID, binding.services.contains(where: { $0.accountID == accountID }) {
-            select(accountID: accountID)
+            showCode(for: accountID)
         } else {
             backToServices()
         }

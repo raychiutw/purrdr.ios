@@ -73,7 +73,7 @@ struct AddHostGuideView: View {
 
     /// 主機服務那一頁(#778):檢查、同意、代裝;裝好或本來就有才繼續到完成頁。
     private func hostServicePage(_ install: HostServiceInstallModel) -> some View {
-        HostServiceInstallView(model: install) { model.completeHostService() }
+        HostServiceInstallView(model: install, system: model.system) { model.completeHostService() }
             #if os(iOS)
             .navigationBarBackButtonHidden(true)
             #endif
@@ -316,7 +316,7 @@ struct AddHostGuideView: View {
         case .tailscale:
             instructions(model.tailscaleInstructions)
         case .install:
-            instructions(model.installInstructions)
+            HostInstallStepsView(system: installSystem, connection: .https)
         case .pair:
             VStack(spacing: 12) {
                 instructions(model.pairInstructions)
@@ -343,6 +343,11 @@ struct AddHostGuideView: View {
         case .kind, .system, .sshMethod, .location, .login, .hostService:
             EmptyView()
         }
+    }
+
+    /// 安裝頁選的系統就是引導的系統(之後的步驟跟著它)。
+    private var installSystem: Binding<HostOperatingSystem> {
+        Binding(get: { model.system ?? .macOS }, set: { model.correctSystem($0) })
     }
 
     private var manualPairing: some View {
@@ -397,60 +402,7 @@ struct AddHostGuideView: View {
     }
 
     private func instructions(_ steps: [AddHostGuideInstruction]) -> some View {
-        VStack(spacing: 12) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, instruction in
-                if instruction.details.isEmpty {
-                    numberedCard(index: index, instruction: instruction)
-                } else {
-                    collapsibleCard(instruction)
-                }
-            }
-        }
-    }
-
-    private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            // 淺色模式的主色很淺,白字對它只有約 2.5:1(#1416),無障礙稽核會擋;
-            // 步驟數字承載文字,所以用淡主色底加主要文字色,不用 prominentFill。
-            Text(verbatim: "\(index + 1)")
-                .font(.footnote.bold())
-                .foregroundStyle(.primary)
-                .frame(width: 26, height: 26)
-                .background(.softAccentFill(opacity: 0.2), in: .circle)
-                .accessibilityHidden(true)
-            InstructionView(instruction: instruction)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
-        .accessibilityElement(children: .contain)
-    }
-
-    /// 進階區:預設收合,標題可用 VoiceOver 展開。
-    private func collapsibleCard(_ instruction: AddHostGuideInstruction) -> some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(instruction.details.enumerated()), id: \.offset) { _, detail in
-                    InstructionView(instruction: detail)
-                }
-            }
-            .padding(.top, 8)
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(instruction.detailsTitle ?? instruction.text)
-                    .font(.body.weight(.semibold))
-                if instruction.detailsTitle != nil {
-                    Text(instruction.text)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("guide.advanced")
+        InstructionSteps(steps: steps)
     }
 
     private var detailsFields: some View {

@@ -58,7 +58,7 @@ struct AddHostGuideHTTPSTests {
         #expect(model.step == .install)
         model.advance()
         #expect(model.step == .pair)
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair"])
         #expect(model.progress.total == 6)
         #expect(model.progress.position == 5)
     }
@@ -85,17 +85,14 @@ struct AddHostGuideHTTPSTests {
         #expect(notFound.contains { $0.contains("new terminal window") && $0.contains("full path") })
     }
 
-    @Test("安裝指令依系統:macOS／Linux 是 install.sh、Windows 是 install.ps1")
-    func installCommandDependsOnSystem() async throws {
-        let base = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
-        for system in [HostOperatingSystem.macOS, .linux] {
-            let model = try await Self.rig().model
-            Self.atInstall(model, system: system)
-            #expect(model.installInstructions.compactMap(\.command) == ["curl -fsSL \(base)install.sh | sh"])
-        }
-        let windows = try await Self.rig().model
-        Self.atInstall(windows, system: .windows)
-        #expect(windows.installInstructions.compactMap(\.command) == ["irm \(base)install.ps1 | iex"])
+    @Test("安裝頁改了主機系統:之後的配對步驟跟著換")
+    func correctingTheSystem() async throws {
+        let model = try await Self.rig().model
+        Self.atInstall(model)
+        model.correctSystem(.windows)
+        #expect(model.step == .install)
+        #expect(model.system == .windows)
+        #expect(model.pairInstructions == HostServiceInstallGuide.pairingSteps(for: .windows))
     }
 
     @Test("掃到配對 QR code:帶入位址與配對碼，直接測試連線;不是配對連結就不動")

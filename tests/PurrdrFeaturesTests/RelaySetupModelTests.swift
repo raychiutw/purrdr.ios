@@ -55,6 +55,7 @@ struct RelaySetupModelTests {
     func backFromScanningShowsANewSetupCode() throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
         let firstRoom = try #require(parts.setup.setupCode?.roomID)
         parts.setup.beginScanning()
         #expect(parts.setup.step == .scanning)
@@ -87,6 +88,7 @@ struct RelaySetupModelTests {
             RelayService(accountID: other, relayURL: "wss://purrdr-relay.other.workers.dev", version: "2.0.0"),
         ])
         parts.setup.select(accountID: other)
+        parts.setup.finishInstall()
         parts.setup.beginScanning()
 
         parts.setup.backFromScanning()
@@ -117,17 +119,49 @@ struct RelaySetupModelTests {
         #expect(parts.setup.setupCode == nil)
     }
 
-    @Test("選一個中繼服務:產生設定碼(含該服務的網址)與房間 id,進到顯示設定碼")
-    func selectingGeneratesTheCode() throws {
+    @Test("選一個中繼服務:先到安裝步驟,還沒有設定碼(金鑰不因安裝耗時而停留)")
+    func selectingShowsInstallBeforeAnyCode() {
         let parts = Self.makeParts()
 
         parts.setup.select(accountID: Self.accountID)
+
+        #expect(parts.setup.step == .install)
+        #expect(parts.setup.setupCode == nil)
+    }
+
+    @Test("安裝步驟按下一步(或略過):才產生設定碼(含該服務的網址)與房間 id,進到顯示設定碼")
+    func continuingGeneratesTheCode() throws {
+        let parts = Self.makeParts()
+        parts.setup.select(accountID: Self.accountID)
+
+        parts.setup.finishInstall()
 
         #expect(parts.setup.step == .showCode)
         let setup = try #require(parts.setup.setupCode)
         #expect(setup.code.hasPrefix("purrdr-relay-v1:"))
         #expect(setup.roomID.count == 64)
         #expect(parts.setup.hostCommand == "purrdr relay set")
+    }
+
+    @Test("沒選中繼服務、還沒到安裝步驟:按下一步不產生設定碼")
+    func finishingInstallNeedsAChosenService() {
+        let parts = Self.makeParts()
+
+        parts.setup.finishInstall()
+
+        #expect(parts.setup.step == .chooseService)
+        #expect(parts.setup.setupCode == nil)
+    }
+
+    @Test("安裝步驟按返回:回到選中繼服務")
+    func backFromInstall() {
+        let parts = Self.makeParts()
+        parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
+
+        parts.setup.backToServices()
+
+        #expect(parts.setup.step == .chooseService)
     }
 
     @Test("中繼服務網址壞掉:不產生設定碼,說明要重新部署")
@@ -145,6 +179,7 @@ struct RelaySetupModelTests {
     func backDiscardsTheCode() throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
         let first = try #require(parts.setup.setupCode)
 
         parts.setup.backToServices()
@@ -152,6 +187,8 @@ struct RelaySetupModelTests {
         #expect(parts.setup.step == .chooseService)
 
         parts.setup.select(accountID: Self.accountID)
+
+        parts.setup.finishInstall()
         #expect(try #require(parts.setup.setupCode) != first)
     }
 
@@ -159,6 +196,7 @@ struct RelaySetupModelTests {
     func codeIsNeverPrinted() throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
         let code = try #require(parts.setup.setupCode).code
 
         #expect(!"\(parts.setup)".contains(code))
@@ -171,6 +209,7 @@ struct RelaySetupModelTests {
     func beginScanningDropsTheCode() throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
         parts.setup.hostName = "  書房主機  "
 
         parts.setup.beginScanning()
@@ -183,6 +222,7 @@ struct RelaySetupModelTests {
     func pairsTheHostJustConfigured() async throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
         let roomID = try #require(parts.setup.setupCode).roomID
         parts.setup.hostName = "書房主機"
         parts.setup.beginScanning()
@@ -211,6 +251,7 @@ struct RelaySetupModelTests {
     func blankNameFallsBack() async throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
         let roomID = try #require(parts.setup.setupCode).roomID
         parts.setup.hostName = "   "
         parts.setup.beginScanning()
@@ -226,6 +267,7 @@ struct RelaySetupModelTests {
     func otherHostsQRIsRejected() async throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
         parts.setup.beginScanning()
 
         parts.setup.pairing.scan(Self.invitationLink(roomID: String(repeating: "11", count: 32)))
@@ -260,6 +302,7 @@ struct RelaySetupModelTests {
         for (status, expected) in cases {
             let parts = Self.makeParts()
             parts.setup.select(accountID: Self.accountID)
+            parts.setup.finishInstall()
             let roomID = try #require(parts.setup.setupCode).roomID
             parts.setup.beginScanning()
             parts.pairing.statuses = [status]
@@ -276,6 +319,7 @@ struct RelaySetupModelTests {
     func finishingDropsEverything() throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
 
         parts.setup.finish()
 
@@ -286,6 +330,7 @@ struct RelaySetupModelTests {
     func approvalClearsTheCode() async throws {
         let parts = Self.makeParts()
         parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
         let roomID = try #require(parts.setup.setupCode).roomID
         parts.setup.beginScanning()
         parts.pairing.statuses = [.approved(deviceToken: "t", appKey: Self.appKey)]

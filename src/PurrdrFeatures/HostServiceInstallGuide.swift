@@ -1,0 +1,105 @@
+import Foundation
+import PurrdrCore
+
+/// 在主機上安裝主機服務的步驟(#1581):新增主機引導(HTTPS、中繼)與 SSH 代裝失敗的備用共用,指令只經 `HostServiceCommand`。
+/// 純值:系統與連線方式決定步驟;畫面是 `HostInstallStepsView`。
+enum HostServiceInstallGuide {
+    static let installOptions = URL(string: "https://raychiutw.github.io/purrdr/host-service/#install-options")!
+
+    static func steps(for system: HostOperatingSystem, connection: HostConfiguration.ConnectionMethod) -> [AddHostGuideInstruction] {
+        let after =
+            switch connection {
+            case .relay, .https:
+                String(localized: "When it finishes, close that window and open a new one. The purrdr command only works in a new window.")
+            case .tailscaleSSH, .openSSH:
+                String(localized: "When it finishes, come back here and tap Try Again.")
+            }
+        return [
+            AddHostGuideInstruction(text: openTerminal(on: system)),
+            AddHostGuideInstruction(text: pasteText(on: system), command: HostServiceCommand.userInstall(on: system)),
+            AddHostGuideInstruction(
+                text: system == .macOS
+                    ? String(localized: "When a list appears, press Return to install.")
+                    : String(localized: "When a list appears, press Enter to install.")),
+            AddHostGuideInstruction(text: after),
+            AddHostGuideInstruction(
+                text: String(localized: "Want to change a setting first? Open this section."),
+                details: advanced(for: system), detailsTitle: String(localized: "Advanced: Custom Settings")),
+        ]
+    }
+
+    /// HTTPS:裝好後在新視窗設定 Tailscale,再顯示配對 QR code。
+    static func pairingSteps(for system: HostOperatingSystem) -> [AddHostGuideInstruction] {
+        [
+            AddHostGuideInstruction(
+                text: system == .macOS
+                    ? String(localized: "In the new window, paste this line, then press Return.")
+                    : String(localized: "In the new window, paste this line, then press Enter."),
+                command: HostServiceCommand.userTailscaleSet),
+            AddHostGuideInstruction(
+                text: system == .macOS
+                    ? String(localized: "The first time, it asks you to agree that this host’s Tailscale name becomes public. Type y, then press Return.")
+                    : String(localized: "The first time, it asks you to agree that this host’s Tailscale name becomes public. Type y, then press Enter.")),
+            AddHostGuideInstruction(text: String(localized: "If it says the port is in use, paste the line it shows you.")),
+            AddHostGuideInstruction(
+                text: String(localized: "Paste this line too. A QR code appears on that host."), command: HostServiceCommand.userPair),
+            AddHostGuideInstruction(
+                text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
+        ]
+    }
+
+    private static func openTerminal(on system: HostOperatingSystem) -> String {
+        switch system {
+        case .macOS: String(localized: "On that Mac, press Command-Space, type Terminal, then press Return.")
+        case .linux: String(localized: "On that Linux computer, open Terminal.")
+        case .windows: String(localized: "On that Windows PC, open the Start menu, type PowerShell, then press Enter.")
+        }
+    }
+
+    private static func pasteText(on system: HostOperatingSystem) -> String {
+        system == .macOS
+            ? String(localized: "Paste this line, then press Return.")
+            : String(localized: "Paste this line, then press Enter.")
+    }
+
+    /// 進階自訂設定:內容與主機端官網 install-options 一致。
+    private static func advanced(for system: HostOperatingSystem) -> [AddHostGuideInstruction] {
+        let isWindows = system == .windows
+        var steps = [
+            AddHostGuideInstruction(text: String(localized: "herdr session name."), command: "--session <name>"),
+            AddHostGuideInstruction(text: String(localized: "Turn automatic updates on."), command: "--auto-update"),
+            AddHostGuideInstruction(text: String(localized: "Turn automatic updates off."), command: "--no-auto-update"),
+            AddHostGuideInstruction(
+                text: String(localized: "Make the purrdr command available in new terminal windows."), command: "--path"),
+            AddHostGuideInstruction(
+                text: String(localized: "Don’t make the purrdr command available in new terminal windows."), command: "--no-path"),
+        ]
+        if isWindows {
+            let script = HostServiceCommand.windowsInstallScriptURL
+            steps += [
+                AddHostGuideInstruction(
+                    text: String(localized: "On Windows, irm | iex cannot take options. Use this form instead (example: herdr session work)."),
+                    command: "& ([scriptblock]::Create((irm \(script)))) --session work"),
+                AddHostGuideInstruction(
+                    text: String(localized: "Or set an environment variable first."),
+                    command: "$env:PURRDR_SESSION='work'; irm \(script) | iex"),
+            ]
+        } else {
+            let command = HostServiceCommand.userInstall(on: system)
+            let script = HostServiceCommand.installScriptURL
+            steps += [
+                AddHostGuideInstruction(
+                    text: String(localized: "Pass options after sh -s -- (example: herdr session work)."),
+                    command: "\(command) -s -- --session work"),
+                AddHostGuideInstruction(
+                    text: String(localized: "Or put an environment variable before sh."),
+                    command: "curl -fsSL \(script) | PURRDR_SESSION=work sh -s --"),
+            ]
+        }
+        steps.append(
+            AddHostGuideInstruction(
+                text: String(localized: "See all install options on the website."),
+                link: installOptions, linkTitle: String(localized: "Install Options")))
+        return steps
+    }
+}
