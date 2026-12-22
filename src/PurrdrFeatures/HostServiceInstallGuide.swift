@@ -51,8 +51,8 @@ enum HostServiceInstallGuide {
     private static func openTerminal(on system: HostOperatingSystem) -> String {
         switch system {
         case .macOS: String(localized: "On that Mac, press Command-Space, type Terminal, then press Return.")
-        case .linux: String(localized: "On that Linux computer, open Terminal.")
-        case .windows: String(localized: "On that Windows PC, open the Start menu, type PowerShell, then press Enter.")
+        case .linux: String(localized: "On that Linux host, open Terminal.")
+        case .windows: String(localized: "On that Windows host, open the Start menu, type PowerShell, then press Enter.")
         }
     }
 

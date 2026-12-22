@@ -144,14 +144,13 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["guide.shareLink"].firstMatch.exists)
             app.buttons["guide.next"].tapWhenReady()
 
-            XCTAssertTrue(
-                app.staticTexts["curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"]
-                    .waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.staticTexts[Self.unixInstall].waitUntilExists(timeout: 5))
             XCTAssertTrue(app.buttons["guide.copy"].exists)
             XCTAssertTrue(app.buttons["guide.share"].exists)
             app.buttons["guide.next"].tap()
 
-            XCTAssertTrue(app.staticTexts["purrdr pair"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.staticTexts["purrdr tailscale set"].waitUntilExists(timeout: 5), "配對頁沒有 Tailscale 設定指令")
+            XCTAssertTrue(app.staticTexts["purrdr pair"].exists)
             app.buttons["guide.scan"].tapWhenReady()
 
             // 掃到後自動測試連線(UI 測試的連線是 Demo 主機)。
@@ -228,7 +227,16 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["guide.option.macOS"].tap()
             app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
             app.buttons["account.relayBinding.use"].tapWhenReady()
-            XCTAssertTrue(app.element("relaySetup.code").waitUntilExists(timeout: 10), "選了中繼服務沒有顯示設定碼\n\(app.debugDescription)")
+            // 設定碼之前一定先看到安裝指令(#1581),可換系統;已經裝過直接按「我已安裝」。
+            XCTAssertTrue(app.element("relaySetup.install").waitUntilExists(timeout: 10), "選了中繼服務沒有先到安裝步驟\n\(app.debugDescription)")
+            XCTAssertFalse(app.element("relaySetup.code").exists, "安裝步驟就產生了設定碼")
+            XCTAssertTrue(app.staticTexts[Self.unixInstall].exists, "沒有顯示 macOS 安裝指令\n\(app.debugDescription)")
+            XCTAssertTrue(app.buttons["guide.copy"].exists)
+            XCTAssertTrue(app.buttons["guide.share"].exists)
+            app.buttons["hostInstall.system.windows"].tap()
+            XCTAssertTrue(app.staticTexts[Self.windowsInstall].waitUntilExists(timeout: 5), "換成 Windows 沒有換指令")
+            app.buttons["relaySetup.installed"].tapWhenReady()
+            XCTAssertTrue(app.element("relaySetup.code").waitUntilExists(timeout: 10), "按「我已安裝」沒有顯示設定碼\n\(app.debugDescription)")
             XCTAssertTrue(app.element("relaySetup.command").exists, "沒有顯示要在主機上執行的指令")
             XCTAssertTrue(app.buttons["relaySetup.copy"].exists, "沒有複製設定碼的按鈕")
             // 實機曾卡死:掃 QR 那步沒有返回;另外中繼配對沒有手動輸入配對碼這條路,入口已拿掉。
@@ -286,6 +294,31 @@ final class AddHostGuideUITests: XCTestCase {
         }
     }
 
+    /// #1581:最大字級下,中繼引導的安裝步驟指令不超出畫面、可拷貝,底部按鈕按得到。
+    @MainActor
+    func testRelayInstallStepAtAccessibilityXXXL() {
+        let app = XCUIApplication.launchUITesting(
+            flags: [.uiTestingMember, .uiTestingRelayMode], contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        openGuide(app)
+        app.buttons["guide.option.macOS"].tap()
+        app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
+        let use = app.buttons["account.relayBinding.use"]
+        XCTAssertTrue(app.scrollIntoView(use, timeout: 10), "找不到使用中繼服務\n\(app.debugDescription)")
+        use.tap()
+        let installed = app.buttons["relaySetup.installed"]
+        XCTAssertTrue(installed.waitUntilExists(timeout: 10), "沒有到安裝步驟\n\(app.debugDescription)")
+        XCTAssertTrue(installed.isHittable, "最大字級下「我已安裝」按不到")
+        let window = app.windows.firstMatch.frame
+        let command = app.staticTexts[Self.unixInstall]
+        XCTAssertTrue(app.scrollIntoView(command, timeout: 10), "找不到安裝指令\n\(app.debugDescription)")
+        XCTAssertGreaterThanOrEqual(command.frame.minX, window.minX)
+        XCTAssertLessThanOrEqual(command.frame.maxX, window.maxX)
+        XCTAssertTrue(app.scrollIntoView(app.buttons["guide.copy"], timeout: 10), "最大字級下找不到拷貝鈕")
+    }
+
+    private static let unixInstall = "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"
+    private static let windowsInstall = "irm https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1 | iex"
+
     private static func utcToday() -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -301,6 +334,7 @@ final class AddHostGuideUITests: XCTestCase {
         app.buttons["guide.option.macOS"].tap()
         app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
         app.buttons["account.relayBinding.use"].tapWhenReady()
+        app.buttons["relaySetup.installed"].tapWhenReady()
         app.buttons["relaySetup.next"].tapWhenReady()
         app.buttons["relayPairing.scan"].tapWhenReady(timeout: 10)
         XCTAssertTrue(app.descendants(matching: .any)["scanner.denied"].waitUntilExists(timeout: 5), "沒有說明相機權限")

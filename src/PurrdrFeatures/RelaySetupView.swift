@@ -98,15 +98,9 @@ struct RelaySetupView: View {
         }
         .accessibilityIdentifier("relaySetup.install")
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                Button("I’ve Installed It") { model.finishInstall() }
-                    .primaryInlineButton()
-                    .accessibilityIdentifier("relaySetup.installed")
-                Button("Choose Another Relay") { model.backToServices() }
-                    .barSecondaryButton()
-                    .accessibilityIdentifier("relaySetup.installBack")
+            bottomBar("I’ve Installed It", identifier: "relaySetup.installed", backIdentifier: "relaySetup.installBack") {
+                model.finishInstall()
             }
-            .bottomActionBar()
         }
         .navigationTitle("Relay Mode")
         #if os(iOS)
@@ -160,22 +154,29 @@ struct RelaySetupView: View {
         // 識別碼要套在捲動區上、在 safeAreaInset 之前,否則會蓋掉底部兩顆按鈕自己的識別碼。
         .accessibilityIdentifier("relaySetup.showCode")
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                Button("I’ve Set Up My Host") {
-                    if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
-                }
-                    .primaryInlineButton()
-                    .accessibilityIdentifier("relaySetup.next")
-                Button("Choose Another Relay") { model.backToServices() }
-                    .barSecondaryButton()
-                    .accessibilityIdentifier("relaySetup.back")
+            bottomBar("I’ve Set Up My Host", identifier: "relaySetup.next", backIdentifier: "relaySetup.back") {
+                if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
             }
-            .bottomActionBar()
         }
         .navigationTitle("Relay Mode")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    /// 安裝與設定碼兩步共用的底部列:一顆主要按鈕,加回到選中繼服務。
+    private func bottomBar(
+        _ title: LocalizedStringKey, identifier: String, backIdentifier: String, action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 10) {
+            Button(title, action: action)
+                .primaryInlineButton()
+                .accessibilityIdentifier(identifier)
+            Button("Choose Another Relay") { model.backToServices() }
+                .barSecondaryButton()
+                .accessibilityIdentifier(backIdentifier)
+        }
+        .bottomActionBar()
     }
 
     private func step(_ number: String, _ text: Text) -> some View {

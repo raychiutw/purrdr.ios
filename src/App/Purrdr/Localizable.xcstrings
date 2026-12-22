@@ -8076,17 +8076,6 @@
         }
       }
     },
-    "Host System" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機系統"
-          }
-        }
-      }
-    },
     "Host address" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11646,7 +11635,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Windows 的 irm | iex 不能帶選項，改用這種寫法(例:herdr session 是 work)。"
+            "value" : "Windows 的 irm | iex 不能帶選項，改用這種寫法（例：herdr session 是 work）。"
           }
         }
       }
@@ -11684,17 +11673,6 @@
         }
       }
     },
-    "On that Linux computer, open Terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台 Linux 電腦上打開終端機。"
-          }
-        }
-      }
-    },
     "On that Mac, press Command-Space, type Terminal, then press Return." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11713,17 +11691,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
-          }
-        }
-      }
-    },
-    "On that Windows PC, open the Start menu, type PowerShell, then press Enter." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台 Windows 電腦上打開開始選單，輸入 PowerShell，然後按 Enter。"
           }
         }
       }
@@ -12757,7 +12724,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選項放在 sh -s -- 後面(例:herdr session 是 work)。"
+            "value" : "選項放在 sh -s -- 後面（例：herdr session 是 work）。"
           }
         }
       }
@@ -25079,6 +25046,28 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
+    },
+    "On that Linux host, open Terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Linux 主機上打開終端機。"
+          }
+        }
+      }
+    },
+    "On that Windows host, open the Start menu, type PowerShell, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Windows 主機上打開開始選單，輸入 PowerShell，然後按 Enter。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

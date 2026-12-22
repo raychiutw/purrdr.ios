@@ -9,15 +9,51 @@ struct HostInstallStepsView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Picker("Host System", selection: $system) {
-                Text(verbatim: "macOS").tag(HostOperatingSystem.macOS)
-                Text(verbatim: "Linux").tag(HostOperatingSystem.linux)
-                Text(verbatim: "Windows").tag(HostOperatingSystem.windows)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityIdentifier("hostInstall.system")
+            systemChoice
             InstructionSteps(steps: HostServiceInstallGuide.steps(for: system, connection: connection))
+        }
+    }
+
+    /// 選擇控制(DESIGN):選項攤開成列尾打勾的勾選列,不用分段控制;大字級也放得下。
+    private var systemChoice: some View {
+        VStack(spacing: 0) {
+            ForEach(Self.systems, id: \.rawValue) { choice in
+                Button {
+                    system = choice
+                } label: {
+                    HStack {
+                        Text(verbatim: Self.name(of: choice))
+                            .foregroundStyle(Color.primary)
+                        Spacer(minLength: 8)
+                        if system == choice {
+                            Image(systemName: "checkmark")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Color.primary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(system == choice ? .isSelected : [])
+                .accessibilityIdentifier("hostInstall.system.\(choice.rawValue)")
+                if choice != Self.systems.last {
+                    Divider().padding(.leading, 14)
+                }
+            }
+        }
+        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+    }
+
+    private static let systems: [HostOperatingSystem] = [.macOS, .linux, .windows]
+
+    private static func name(of system: HostOperatingSystem) -> String {
+        switch system {
+        case .macOS: "macOS"
+        case .linux: "Linux"
+        case .windows: "Windows"
         }
     }
 }
