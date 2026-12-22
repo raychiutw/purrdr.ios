@@ -93,6 +93,53 @@ struct ChatBubbleLayoutTests {
         }
     }
 
+    @Test("長文字的泡泡到上限為止(Agent 88%、使用者 80%),不超出 cell", arguments: [
+        UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge,
+    ])
+    func widthLimit(category: UIContentSizeCategory) async throws {
+        let long = String(repeating: "很長的一段話", count: 12)
+        let mounted = try await mounted(
+            lines: [
+                ConversationLayoutTests.userLine(1, "我說 " + long),
+                ConversationLayoutTests.textLine(2, "回覆 " + long + "\n\n```swift\nlet x = 1\n```"),
+            ], waitingFor: ["我說", "回覆"], category: category)
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        // 程式碼區塊佔滿聊天內容寬。
+        let content = frame(try #require(Self.find(BlockTextAnchorView.self, in: mounted.window).first), in: mounted).width
+        for (kind, needle) in [(ChatBubbleKind.agent, "回覆"), (.user, "我說")] {
+            let bubble = try #require(bubbles(kind, in: mounted).first, "\(needle) 沒有泡泡")
+            let width = frame(bubble, in: mounted).width
+            let limit = ChatBubbleMetrics.maximumWidth(kind, contentWidth: content)
+            #expect(width <= limit + 1, "\(needle):泡泡寬 \(width) 超過上限 \(limit)(內容寬 \(content))")
+            #expect(width >= limit - 40, "\(needle):長文字應該長到上限,寬 \(width)、上限 \(limit)")
+            var view: UIView? = bubble
+            while let current = view, !(current is ChatListCell) { view = current.superview }
+            let cell = try #require(view, "泡泡不在 cell 裡")
+            #expect(cell.bounds.insetBy(dx: -0.5, dy: -0.5).contains(bubble.convert(bubble.bounds, to: cell)), "\(needle):泡泡超出 cell")
+        }
+    }
+
+    @Test("排隊中的泡泡與已送出的同色、不透明")
+    func pendingBubbleIsOpaque() async throws {
+        let controller = UIHostingController(rootView: PendingBubbleBody(text: "排隊中", number: 1))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var found: ChatBubbleBackgroundView?
+        _ = await pollUntil(limit: .seconds(5), interval: .milliseconds(100)) {
+            window.layoutIfNeeded()
+            found = Self.find(ChatBubbleBackgroundView.self, in: window).first
+            return found != nil
+        }
+        let bubble = try #require(found, "排隊中泡泡沒有用共用的泡泡元件")
+        #expect(bubble.kind == .user)
+        var alpha: CGFloat = 1
+        var view: UIView? = bubble
+        while let current = view { alpha *= current.alpha; view = current.superview }
+        #expect(alpha == 1, "排隊中泡泡有透明度:\(alpha)")
+    }
+
     @Test("使用者泡泡:App 綠底,淺色黑字、深色白字,指令以粗體標示")
     func userBubble() async throws {
         let mounted = try await mounted(lines: [ConversationLayoutTests.userLine(1, "/deploy keep this")], waitingFor: ["keep"])

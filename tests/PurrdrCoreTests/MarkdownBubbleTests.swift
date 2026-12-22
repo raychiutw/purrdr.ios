@@ -44,4 +44,20 @@ struct MarkdownBubbleTests {
     func bubbleRange(markdown: String, expected: [String]) {
         #expect(layout(markdown) == expected)
     }
+
+    @Test("只有工具步驟或卡片的輪次沒有泡泡:沒有任何 Agent 文字項目")
+    func toolOnlyTurnHasNoBubble() {
+        let items = Conversation.items(from: [
+            TranscriptMessage(id: "a", role: .assistant, date: nil, parts: [
+                .toolCall(id: "t1", name: "Bash", input: "ls", path: nil),
+                .toolCall(id: "t2", name: "Write", input: "notes.csv", path: "/notes.csv"),
+            ]),
+            TranscriptMessage(id: "r", role: .user, date: nil, parts: [
+                .toolResult(callID: "t1", text: "ok", isError: false),
+                .toolResult(callID: "t2", text: "ok", isError: false),
+            ]),
+        ])
+        #expect(!items.isEmpty)
+        #expect(!items.contains { if case .agentText = $0 { true } else { false } })
+    }
 }

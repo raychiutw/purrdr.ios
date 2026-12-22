@@ -68,6 +68,7 @@ struct MarkdownView: View {
                         accessibilityIdentifier: paragraphIdentifier,
                         inBubble: true)
                         .chatBubble(.agent)
+                        .bubbleWidthLimit(.agent)
                 case .block(let block):
                     BlockView(block: block)
                 }

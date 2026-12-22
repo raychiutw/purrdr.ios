@@ -18,6 +18,12 @@ enum ChatBubbleMetrics {
     static let horizontalPadding: CGFloat = 14
     static let verticalPadding: CGFloat = 9
     static let cornerRadius: CGFloat = 18
+
+
+    /// 泡泡(含內距)最寬佔聊天內容寬的比例(定案稿:Agent 88%、使用者 80%);程式碼、表格、卡片用全寬。
+    static func maximumWidth(_ kind: ChatBubbleKind, contentWidth: CGFloat) -> CGFloat {
+        contentWidth * (kind == .agent ? 0.88 : 0.8)
+    }
 }
 
 extension View {
@@ -27,6 +33,26 @@ extension View {
             .padding(.horizontal, ChatBubbleMetrics.horizontalPadding)
             .padding(.vertical, ChatBubbleMetrics.verticalPadding)
             .background { ChatBubbleBackground(kind: kind) }
+    }
+
+    /// 套用泡泡寬度上限。要放在拿得到整個聊天內容寬的位置(不能在扣掉 Spacer 的 HStack 裡)。
+    func bubbleWidthLimit(_ kind: ChatBubbleKind) -> some View {
+        BubbleWidthLayout(kind: kind) { self }
+    }
+}
+
+/// 把父層給的寬度縮成上限後交給泡泡,自己的大小就是泡泡的大小。
+private struct BubbleWidthLayout: Layout {
+    let kind: ChatBubbleKind
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        var limited = proposal
+        limited.width = proposal.width.map { ChatBubbleMetrics.maximumWidth(kind, contentWidth: $0) }
+        return subviews.first?.sizeThatFits(limited) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

@@ -837,30 +837,29 @@ struct UserBubbleView: View {
     }
 
     var body: some View {
-        HStack {
-            Spacer(minLength: 44)
-            VStack(alignment: .trailing, spacing: 4) {
-                if bubble.imageCount > 0 {
-                    // 主機路徑依檔名找手機上的副本;路徑數不足(例如只有圖片區塊)的部分顯示「Image」標籤。
-                    let known = bubble.imagePaths.map { context.localImage($0) }
-                    BubbleImagesView(
-                        images: known + Array(repeating: nil, count: max(0, bubble.imageCount - known.count)),
-                        hostPaths: bubble.imagePaths)
-                }
-                ForEach(bubble.filePaths, id: \.self) { UserFileCardView(path: $0) }
-                if !bubble.displayText.isEmpty {
-                    bubbleText
-                        .chatBubble(.user)
-                        .messageMenu(plainText: MessagePlainText.make(user: bubble))
-                        .environment(\.agentMessageMarkdown, bubble.text)
-                }
-                if let date = bubble.date {
-                    Text(date, format: .dateTime.hour().minute())
-                        .font(.caption2)
-                        .foregroundStyle(.palette(.inkSecondary))
-                }
+        VStack(alignment: .trailing, spacing: 4) {
+            if bubble.imageCount > 0 {
+                // 主機路徑依檔名找手機上的副本;路徑數不足(例如只有圖片區塊)的部分顯示「Image」標籤。
+                let known = bubble.imagePaths.map { context.localImage($0) }
+                BubbleImagesView(
+                    images: known + Array(repeating: nil, count: max(0, bubble.imageCount - known.count)),
+                    hostPaths: bubble.imagePaths)
+            }
+            ForEach(bubble.filePaths, id: \.self) { UserFileCardView(path: $0) }
+            if !bubble.displayText.isEmpty {
+                bubbleText
+                    .chatBubble(.user)
+                    .messageMenu(plainText: MessagePlainText.make(user: bubble))
+                    .environment(\.agentMessageMarkdown, bubble.text)
+                    .bubbleWidthLimit(.user)
+            }
+            if let date = bubble.date {
+                Text(date, format: .dateTime.hour().minute())
+                    .font(.caption2)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
         // VoiceOver:一則訊息一個元素(HIG 20.5,#35)。有圖片時圖片可點開，泡泡改成容器。
         // 合併後念「Your message.」+ 內容 + 時間(作者、內容、時間一次念完)。
         .accessibilityElement(children: hasAttachments ? .contain : .combine)

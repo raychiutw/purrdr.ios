@@ -651,21 +651,20 @@ struct EchoBubbleView: View {
     @Environment(\.bubbleImages) private var context
 
     var body: some View {
-        HStack {
-            Spacer(minLength: 44)
-            VStack(alignment: .trailing, spacing: 4) {
-                if !echo.imageFiles.isEmpty {
-                    BubbleImagesView(images: echo.imageFiles.map { context.localImage($0) })
-                }
-                if !echo.text.isEmpty {
-                    Text(echo.text)
-                        .textSelection(.enabled)
-                        .chatBubble(.user)
-                        .accessibilityLabel(Text("Your message. \(echo.text)"))
-                }
-                status
+        VStack(alignment: .trailing, spacing: 4) {
+            if !echo.imageFiles.isEmpty {
+                BubbleImagesView(images: echo.imageFiles.map { context.localImage($0) })
             }
+            if !echo.text.isEmpty {
+                Text(echo.text)
+                    .textSelection(.enabled)
+                    .chatBubble(.user)
+                    .accessibilityLabel(Text("Your message. \(echo.text)"))
+                    .bubbleWidthLimit(.user)
+            }
+            status
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conversation.echo")
     }
@@ -708,7 +707,7 @@ struct QueuedPromptBubbleView: View {
     let delete: () -> Void
 
     var body: some View {
-        PendingBubbleRow(text: prompt.text, isProblem: prompt.problem != nil, bubbleLabel: accessibilityLabel) {
+        PendingBubbleRow(text: prompt.text, bubbleLabel: accessibilityLabel) {
             status
         }
         .listContextMenu {
@@ -733,6 +732,7 @@ struct QueuedPromptBubbleView: View {
         if let problem = prompt.problem {
             HStack(spacing: 4) {
                 ErrorLabel(problem.text, area: "ComposerView", error: problem)
+                    .foregroundStyle(.destructiveText)
                     .accessibilityIdentifier("conversation.queued.problem")
                 Button(action: putBack) { HitTarget("Put Back") }
                     .fontWeight(.semibold)
