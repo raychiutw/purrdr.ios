@@ -884,8 +884,38 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         let drift = driftTracker.baselineRowID == nil ? "none" : String(format: "%.1f", driftTracker.maxDrift)
         let inset = collectionView.adjustedContentInset
         collectionView.accessibilityValue = String(
-            format: "drift=%@ jumps=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
-            inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, positioning.isPinnedToLatest ? 1 : 0)
+            format: "drift=%@ jumps=%d fires=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
+            dragGrowthFireCount, inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, positioning.isPinnedToLatest ? 1 : 0)
+    }
+    #endif
+
+    #if DEBUG
+    /// 驗收用(UI 測試以啟動參數 `-uiTestingGrowOffscreenRowsWhileDragging YES` 開啟,只在 `tracksReadingDrift` 時有效):
+    /// 手指拖動或慣性中,每移動 150pt 就讓讀者上方畫面外(沒有 cell)最近的 6 列各變高 100pt 並走量測後的重排,共 6 次,
+    /// 模擬「畫面外的列從估計值變成實測值」。UI 測試以 `jumps=`(讀者那列與手指不等速的次數)確認讀者那列沒有被推動。
+    private var dragGrowthLastOffset: CGFloat?
+    private(set) var dragGrowthFireCount = 0
+
+    private func growOffscreenRowsWhileDragging() {
+        guard tracksReadingDrift, UserDefaults.standard.bool(forKey: "uiTestingGrowOffscreenRowsWhileDragging"),
+              collectionView.isDragging || collectionView.isDecelerating, dragGrowthFireCount < 6 else { return }
+        let offset = collectionView.contentOffset.y
+        guard let last = dragGrowthLastOffset else { dragGrowthLastOffset = offset; return }
+        guard abs(offset - last) > 150 else { return }
+        dragGrowthLastOffset = offset
+        guard let anchor = readingAnchorRow(), let anchorPath = dataSource.indexPath(for: anchor.id) else { return }
+        let rows = (0..<anchorPath.item).reversed().compactMap { item -> String? in
+            let path = IndexPath(item: item, section: 0)
+            return collectionView.cellForItem(at: path) == nil ? dataSource.itemIdentifier(for: path) : nil
+        }.prefix(6)
+        guard !rows.isEmpty else { return }
+        dragGrowthFireCount += 1
+        for id in rows {
+            let kind = content.rows[id]?.kind ?? "entry"
+            // 用獨立的 kind 記錄,不去動同種列的平均(平均一變,所有沒量過的列估計都跟著變,位移會大到蓋掉這個實驗)。
+            heightStore.record(id: id, kind: "dragGrowth", height: heightStore.estimate(for: id, kind: kind) + 100)
+        }
+        layout.invalidateForMeasuredHeights()
     }
     #endif
 
@@ -945,6 +975,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard hasAppliedContent else { return }
+        #if DEBUG
+        growOffscreenRowsWhileDragging()
+        #endif
         sampleDragDrift()
         if isUserDriven {
             note(positioning.receive(.userScrolled(distanceFromBottom: distanceFromBottom)))

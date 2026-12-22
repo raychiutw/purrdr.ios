@@ -221,6 +221,44 @@ struct AgentFileOpenDisplay {
     }
 }
 
+/// 檔案卡片一列的內容(縮圖、檔名、副標與下載進度)。**高度只看字級,不看載入狀態**(ADR-0014 更新 2026-12-22):
+/// 列表在手指拖動時,畫面上的列顯示後才變高補償不了位移,所以卡片一出現就占好最終高度,
+/// 載入、下載、失敗、超過上限只換內容——副標一律保留兩行的高度,下載進度畫在列的底緣、不占高度。
+struct AgentFileRowLabel: View {
+    let card: AgentFileCard
+    let row: AgentFileRowDisplay
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AgentFileThumbnailView(card: card)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: card.file.name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(verbatim: row.subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .lineLimit(2, reservesSpace: true)
+                    .accessibilityIdentifier("conversation.agentFile.subtitle")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .overlay(alignment: .bottom) {
+            if let progress = row.progress {
+                ProgressView(value: progress)
+                    .accessibilityLabel(Text("Downloading \(card.file.name)"))
+                    .accessibilityIdentifier("conversation.agentFile.progress")
+            } else if row.isDownloading {
+                ProgressView()
+                    .accessibilityLabel(Text("Downloading \(card.file.name)"))
+                    .accessibilityIdentifier("conversation.agentFile.progress")
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 /// 檔案卡片：Agent 寫入或修改的檔案,緊湊單列(#465,設計稿第 30 組,更像 iOS 26 的附件列):
 /// 左 46×56 縮圖(PDF 首頁、圖片,或副檔名角標／類型圖示)、中間「檔名 + 動作 · 類型 · 大小」、右側「Load／Cancel」文字鈕、
 /// 下載中的進度條。內容層，不用玻璃。點整列下載到快取並以 QuickLook 預覽(#228);內容摘要、修改摘要與路徑在
@@ -249,31 +287,7 @@ struct AgentFileCardView: View {
         let row = rowDisplay
         HStack(spacing: 12) {
             Button(action: primaryAction) {
-                HStack(spacing: 12) {
-                    AgentFileThumbnailView(card: card)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: card.file.name)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Text(verbatim: row.subtitle)
-                            .font(.footnote)
-                            .foregroundStyle(.secondaryText)
-                            .lineLimit(2)
-                            .accessibilityIdentifier("conversation.agentFile.subtitle")
-                        if let progress = row.progress {
-                            ProgressView(value: progress)
-                                .accessibilityLabel(Text("Downloading \(card.file.name)"))
-                                .accessibilityIdentifier("conversation.agentFile.progress")
-                        } else if row.isDownloading {
-                            ProgressView()
-                                .accessibilityLabel(Text("Downloading \(card.file.name)"))
-                                .accessibilityIdentifier("conversation.agentFile.progress")
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .contentShape(Rectangle())
+                AgentFileRowLabel(card: card, row: row)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: display.accessibilityLabel))

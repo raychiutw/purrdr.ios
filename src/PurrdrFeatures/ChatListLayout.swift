@@ -179,7 +179,8 @@ final class ChatListLayout: UICollectionViewFlowLayout {
         }
         if isUserDriven?() ?? false {
             // 手指拖動、慣性中:只重排,不設 contentOffset(設了會被下一個觸控事件蓋掉、與手勢互相打架,`DragDriftTracker`)。
-            // 實測 UIKit 重排時自己會調整大部分位移,讀者看的列可能差一小段(實測 320pt);拖動中剛好有 hosted view 變高很少見,接受這個限制。
+            // 實測畫面外(沒有 cell)的列變高時 UIKit 重排自己就保持得住讀者那列(UI 測試 `testOffscreenRowsGrowingWhileDraggingDoesNotMoveReader`);
+            // 畫面上有 cell 的列在拖動中才變高無法事後補償(實測差 320pt),所以圖片、檔案卡片一出現就占好最終高度(ADR-0014 更新 2026-12-22)。
             invalidateLayout(with: Self.measuredContext())
             return
         }

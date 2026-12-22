@@ -27,14 +27,10 @@ struct HostSentImageView: View {
         return AgentImageDecoder.cachedThumbnail(path: path, state: state, maxPixels: AgentImageDecoder.thumbnailPixels, in: context.loads)
     }
     private var isLoading: Bool { display.isLoading }
-    /// 佔位的大小:尺寸已知(解碼過或對話紀錄帶的)就用最終高度,否則固定比例。
-    private var placeholderSize: CGSize {
-        if layout.isGrid { return CGSize(width: BubbleImageLayout.tile, height: BubbleImageLayout.tile) }
-        if let known = context.loads?.thumbnails.size(forPath: path, version: loadedVersion) {
-            return layout.size(forImage: CGSize(width: known.width, height: known.height))
-        }
-        return CGSize(width: BubbleImageLayout.longEdge, height: BubbleImageLayout.longEdge * 2 / 3)
-    }
+    /// 這張圖占的框:載入前就是最終高度,載入完只換內容、不改列高(ADR-0014 更新 2026-12-22:手指拖動時畫面上的列顯示後才變高補償不了位移)。
+    /// 不看解碼後才知道的尺寸(那會讓列在顯示後才變高),一律是固定框(單張 220pt 方塊、多張 124pt 方塊格子),
+    /// 載入後的圖在框內等比縮放。
+    private var box: CGSize { layout.reservedSize }
 
     var body: some View {
         content
@@ -45,12 +41,12 @@ struct HostSentImageView: View {
     @ViewBuilder
     private var content: some View {
         if let thumbnail {
-            let size = layout.size(forImage: CGSize(width: thumbnail.image.width, height: thumbnail.image.height))
             Button(action: open) {
                 Image(decorative: thumbnail.image, scale: 1)
                     .resizable()
-                    .scaledToFill()
-                    .frame(width: size.width, height: size.height)
+                    .modifier(SentImageFit(isGrid: layout.isGrid))
+                    .frame(width: box.width, height: box.height)
+                    .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
                     .clipShape(RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
             }
             .buttonStyle(.pressableThumbnail(cornerRadius: BubbleImageLayout.cornerRadius))
@@ -77,10 +73,11 @@ struct HostSentImageView: View {
                         .accessibilityIdentifier("conversation.sentImage.retry")
                 }
             }
+            .frame(minHeight: box.height)
             .accessibilityElement(children: .contain)
         } else if isLoading {
             ProgressView()
-                .frame(width: placeholderSize.width, height: placeholderSize.height)
+                .frame(width: box.width, height: box.height)
                 .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
                 .accessibilityLabel(Text("Loading image"))
                 .accessibilityIdentifier("conversation.sentImage.loading")
@@ -125,5 +122,14 @@ struct UnavailableImageView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("conversation.image.unavailable")
+    }
+}
+
+/// 載入後的圖在固定框內:格子填滿(裁切)、單張等比縮放(留邊)。
+private struct SentImageFit: ViewModifier {
+    let isGrid: Bool
+
+    func body(content: Content) -> some View {
+        if isGrid { content.scaledToFill() } else { content.scaledToFit() }
     }
 }
