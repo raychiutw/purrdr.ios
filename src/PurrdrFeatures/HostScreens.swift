@@ -167,6 +167,7 @@ public struct HostScreens {
         }
         let setup = makeRelaySetup(saveHost: saveIntoThisHost)
         setup?.hostName = host.name
+        if let system = host.operatingSystem { setup?.system = system }
         // 完成畫面與回呼拿到的是這台既有主機(不是配對時暫時產生的那筆)。
         setup?.pairing.savedHostResolver = { [weak hosts] _ in hosts?.hosts.first { $0.id == hostID } ?? host }
         setup?.pairing.updatesExistingConnection = replacing != nil
