@@ -133,7 +133,7 @@ final class ChatListLayout: UICollectionViewFlowLayout {
         guard let positioning else { return systemDecision }
         return positioning.value.invalidatesForSelfSizing(
             oldHeight: Double(originalAttributes.frame.height), newHeight: Double(preferredAttributes.frame.height),
-            systemDecision: systemDecision)
+            systemDecision: systemDecision, contentIsShorterThanVisible: bottomShift > 0)
     }
 
     override func invalidationContext(

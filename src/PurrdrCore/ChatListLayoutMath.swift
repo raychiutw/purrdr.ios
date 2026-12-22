@@ -23,8 +23,11 @@ public enum ChatListLayoutMath {
 
     /// 列量到實際高度時要不要讓 layout 重算並補位移:閱讀中高度變了一律要;跟隨最新時照系統判斷
     /// (一律重算會讓最大字級的問題卡點不到選項,ADR-0014)。
-    public static func invalidatesForSelfSizing(oldHeight: Double, newHeight: Double, isFollowingLatest: Bool, systemDecision: Bool) -> Bool {
-        systemDecision || (!isFollowingLatest && newHeight != oldHeight)
+    /// 內容比可見範圍矮(貼底位移 > 0)時,高度只要變了也要重算:貼底位移只在重排時決定,系統判斷不重排就會讓位移過期(cell 停在錯的位置)。
+    public static func invalidatesForSelfSizing(
+        oldHeight: Double, newHeight: Double, isFollowingLatest: Bool, systemDecision: Bool, contentIsShorterThanVisible: Bool = false
+    ) -> Bool {
+        systemDecision || (newHeight != oldHeight && (!isFollowingLatest || contentIsShorterThanVisible))
     }
 
     /// 一列在內容座標的上下緣。

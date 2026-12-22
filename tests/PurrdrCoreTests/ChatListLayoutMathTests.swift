@@ -53,6 +53,18 @@ struct ChatListLayoutMathTests {
             oldHeight: 60, newHeight: 60, isFollowingLatest: false, systemDecision: false))
     }
 
+    @Test("內容比可見範圍矮(貼底位移 > 0)時,跟隨最新的列高改變也要重算,否則貼底位移過期;內容夠高時仍照系統判斷")
+    func invalidatesWhenBottomShiftCouldGoStale() {
+        #expect(ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: 60, newHeight: 160, isFollowingLatest: true, systemDecision: false, contentIsShorterThanVisible: true))
+        #expect(ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: 160, newHeight: 60, isFollowingLatest: true, systemDecision: false, contentIsShorterThanVisible: true))
+        #expect(!ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: 60, newHeight: 60, isFollowingLatest: true, systemDecision: false, contentIsShorterThanVisible: true))
+        #expect(!ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: 60, newHeight: 160, isFollowingLatest: true, systemDecision: false, contentIsShorterThanVisible: false))
+    }
+
     @Test("閱讀的錨:頂緣看得到的第一列;跨過可見頂緣的列不算(它可能往上長)")
     func readingAnchorIsFirstRowWithVisibleTop() {
         let rows: [ChatListLayoutMath.RowFrame] = [

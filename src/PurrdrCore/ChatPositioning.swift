@@ -139,9 +139,12 @@ public struct ChatPositioning: Sendable, Equatable {
             visibleHeight: visibleHeight, isFollowingLatest: isPinnedToLatest)
     }
 
-    public func invalidatesForSelfSizing(oldHeight: Double, newHeight: Double, systemDecision: Bool) -> Bool {
+    public func invalidatesForSelfSizing(
+        oldHeight: Double, newHeight: Double, systemDecision: Bool, contentIsShorterThanVisible: Bool = false
+    ) -> Bool {
         ChatListLayoutMath.invalidatesForSelfSizing(
-            oldHeight: oldHeight, newHeight: newHeight, isFollowingLatest: isPinnedToLatest, systemDecision: systemDecision)
+            oldHeight: oldHeight, newHeight: newHeight, isFollowingLatest: isPinnedToLatest, systemDecision: systemDecision,
+            contentIsShorterThanVisible: contentIsShorterThanVisible)
     }
 
     // MARK: - 事件
