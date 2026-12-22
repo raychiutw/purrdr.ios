@@ -289,17 +289,8 @@ enum AccessibilityAuditExclusions {
         },
         Rule(
             types: .contrast,
-            reason: "聊天列「工作中」狀態字(`chatRow.status`)用主色 #6DB19A:#1416 使用者決定 app 綠一律是 icon 綠、增加對比模式才換深色值,"
-                + "淺色一般外觀對比低是知情取捨(`AccessibleColors.statusWorking` 註解)。只排除這一個元素;增加對比的 ≥ 7:1 由 `ChatRowRedesignTests` 守住,"
-                + "「需要你」狀態字(深橙)與其他文字不在此列,仍照常稽核"
-        ) { issue, _ in
-            guard let element = issue.element else { return false }
-            return element.identifier == "chatRow.status" && element.label == "Working"
-        },
-        Rule(
-            types: .contrast,
             reason: "新增主機引導「開啟 SSH」頁的連結列(`guide.link`、`guide.shareLink`,`secondaryInlineButton`)字色是主色 #6DB19A:#1416 使用者決定 app 綠一律是 icon 綠、"
-                + "增加對比模式才換深色值,淺色一般外觀對比低是知情取捨(同 `chatRow.status`)。只排除這一頁連結列(`guide.link`、`guide.shareLink`)範圍內的文字;"
+                + "增加對比模式才換深色值,淺色一般外觀對比低是知情取捨。只排除這一頁連結列(`guide.link`、`guide.shareLink`)範圍內的文字;"
                 + "增加對比的 ≥ 4.5:1 由 `AccessibleColorsTests`、`InlineButtonStyleTests` 守住,其他畫面與文字仍照常稽核"
         ) { issue, context in
             guard context.screen == "新增主機引導(開啟 SSH)", let element = issue.element, element.elementType == .staticText else { return false }

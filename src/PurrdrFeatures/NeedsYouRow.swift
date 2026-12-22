@@ -38,7 +38,7 @@ struct AnsweredPromptView: View {
                 if let question = answered.question {
                     Text(verbatim: question)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 Text("You chose: \(answered.choice)")
                     .font(.subheadline)
@@ -62,7 +62,7 @@ struct HostServiceUpdateForAnswerHint: View {
                     .font(.subheadline.bold())
                 Text("Answer it in the terminal, or update the host service to answer here.")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         } icon: {
             Image(systemName: "exclamationmark.triangle")
