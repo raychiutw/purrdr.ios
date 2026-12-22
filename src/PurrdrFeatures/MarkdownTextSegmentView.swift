@@ -291,6 +291,14 @@ final class MarkdownSegmentTextView: UITextView {
         if textContainer.size.height < height { textContainer.size.height = height }
     }
 
+    /// 探問大小時 `UITextView` 暫時改文字容器、再重設成 `bounds`,之後不一定有 `layoutSubviews`;少了加回的 leading,
+    /// 最後一行整行不排(#1559)。探問完就補回來。
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let fitted = super.sizeThatFits(size)
+        fitContainerHeight()
+        return fitted
+    }
+
     override func layoutSubviews() {
         fitContainerHeight()
         super.layoutSubviews()

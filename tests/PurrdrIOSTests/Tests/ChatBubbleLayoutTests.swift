@@ -140,6 +140,37 @@ struct ChatBubbleLayoutTests {
         #expect(alpha == 1, "排隊中泡泡有透明度:\(alpha)")
     }
 
+    /// 最後一個排出來的字元位置。
+    static func laidOutLength(_ view: MarkdownSegmentTextView) -> Int {
+        guard let layout = view.textLayoutManager else { return 0 }
+        var last = 0
+        layout.enumerateTextLayoutFragments(from: nil, options: [.ensuresLayout]) { fragment in
+            let start = layout.offset(from: layout.documentRange.location, to: fragment.rangeInElement.location)
+            for line in fragment.textLineFragments { last = start + line.characterRange.location + line.characterRange.length }
+            return true
+        }
+        return last
+    }
+
+    /// 寬度上限的 `Layout` 在擺好之後再探問一次大小,文字容器被重設,回覆的最後一行整行消失過(#1559)。
+    @Test("長文字的泡泡每一行都排出來", arguments: [CGFloat(390), 834])
+    func everyLineIsLaidOut(width: CGFloat) async throws {
+        let long = String(repeating: "很長的一段話", count: 30)
+        let mounted = try await Self.layoutTests.open(
+            window: [ConversationLayoutTests.userLine(1, "我說 " + long), ConversationLayoutTests.textLine(2, "回覆 " + long + "\n\n```swift\nlet x = 1\n```")],
+            size: CGSize(width: width, height: 844), sceneActive: true)
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        try await Self.layoutTests.waitForFollow(mounted)
+        let found = await pollUntil(interval: .milliseconds(100)) {
+            mounted.window.layoutIfNeeded()
+            return Self.find(MarkdownSegmentTextView.self, in: mounted.window).count == 2
+        }
+        #expect(found)
+        for view in Self.find(MarkdownSegmentTextView.self, in: mounted.window) {
+            #expect(Self.laidOutLength(view) == view.attributedText.length, "寬 \(width):少排了字,bounds \(view.bounds.size)")
+        }
+    }
+
     @Test("使用者泡泡:App 綠底,淺色黑字、深色白字,指令以粗體標示")
     func userBubble() async throws {
         let mounted = try await mounted(lines: [ConversationLayoutTests.userLine(1, "/deploy keep this")], waitingFor: ["keep"])
