@@ -10,20 +10,20 @@ import Testing
 @Suite("主機服務更新頻道(#883)")
 struct HostServiceChannelTests {
     nonisolated static let stableStatus = #"""
-        {"type":"host_service.status.result","installed_version":"0.22.0","latest_version":"0.22.0","update_available":false,"auto_update":true,"channel":"stable"}
+        {"type":"host_service.status.result","installed_version":"0.29.1","latest_version":"0.29.1","update_available":false,"auto_update":true,"channel":"stable"}
         """#
     nonisolated static let betaStatus = #"""
-        {"type":"host_service.status.result","installed_version":"0.23.0-beta.3","latest_version":"0.23.0-beta.4","update_available":true,"auto_update":true,"channel":"beta"}
+        {"type":"host_service.status.result","installed_version":"0.30.0-beta.3","latest_version":"0.30.0-beta.4","update_available":true,"auto_update":true,"channel":"beta"}
         """#
     nonisolated static let noChannelStatus = #"""
-        {"type":"host_service.status.result","installed_version":"0.22.0","latest_version":"0.22.0","update_available":false,"auto_update":true}
+        {"type":"host_service.status.result","installed_version":"0.29.1","latest_version":"0.29.1","update_available":false,"auto_update":true}
         """#
 
     private static func start(
         status: String = stableStatus, features: [String]? = ["conversation_channel", "update_channel"],
         _ change: @escaping @Sendable (inout FakeHostService.Settings) -> Void = { _ in }
     ) async throws -> FakeHostService {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.23.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.30.0"))
         service.update {
             $0.hostServiceStatusReply = status
             $0.features = features
@@ -70,7 +70,7 @@ struct HostServiceChannelTests {
         let service = try await Self.start(features: ["conversation_channel"])
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.updateChannel, installedVersion: "0.23.0")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.updateChannel, installedVersion: "0.30.0")) {
             try await Self.connection(service).setHostServiceChannel(.beta)
         }
         #expect(service.messages(ofType: "host_service.set_channel").isEmpty)

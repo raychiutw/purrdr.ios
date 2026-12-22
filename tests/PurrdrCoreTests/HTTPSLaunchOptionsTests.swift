@@ -12,7 +12,7 @@ struct HTTPSLaunchOptionsTests {
     }
 
     private static func start(features: [String], replies: [String: [String]] = [:]) async throws -> FakeHostService {
-        var settings = FakeHostService.Settings(hostServiceVersion: "0.27.0")
+        var settings = FakeHostService.Settings(hostServiceVersion: "0.29.1")
         settings.features = features
         settings.usageReplies = replies
         return try await FakeHostService.start(settings)
@@ -44,7 +44,7 @@ struct HTTPSLaunchOptionsTests {
         let service = try await Self.start(features: [])
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.sessionsListAll, installedVersion: "0.27.0")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.sessionsListAll, installedVersion: "0.29.1")) {
             _ = try await Self.connection(service).listAllSessions()
         }
         #expect(service.messages(ofType: "sessions.list").isEmpty)
@@ -87,7 +87,7 @@ struct HTTPSLaunchOptionsTests {
         let service = try await Self.start(features: [])
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentLaunchOptions, installedVersion: "0.27.0")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentLaunchOptions, installedVersion: "0.29.1")) {
             _ = try await Self.connection(service).launchOptions(kind: "claude")
         }
     }
@@ -114,7 +114,7 @@ struct HTTPSLaunchOptionsTests {
     func launchErrorsMap() async throws {
         let request = AgentStartRequest(name: "a", kind: "claude", paneID: "w1:p1", arguments: [], timeout: .seconds(5), model: "x")
         for (code, expected) in [("value_not_offered", HostServiceError.launchValueNotOffered), ("launch_options_unsupported", .launchOptionsUnsupported)] {
-            var settings = FakeHostService.Settings(hostServiceVersion: "0.27.0")
+            var settings = FakeHostService.Settings(hostServiceVersion: "0.29.1")
             settings.features = ["agent_launch_options"]
             settings.agentStartErrorCode = code
             let service = try await FakeHostService.start(settings)
