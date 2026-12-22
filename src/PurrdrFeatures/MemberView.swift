@@ -66,17 +66,20 @@ public struct MemberContent: View {
             } else {
                 // 連不上後台:說明加上設定區(設定不被後台狀態擋住)。
                 List {
-                    Section {
-                        ContentUnavailableView {
-                            Label("Can’t Reach Purrdr", systemImage: "wifi.exclamationmark")
-                        } description: {
-                            Text("Your sign-in is kept on this device. Try again when you’re online.")
-                        } actions: {
-                            Button("Try Again") { Task { await model.restore() } } // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
+                    Group {
+                        Section {
+                            ContentUnavailableView {
+                                Label("Can’t Reach Purrdr", systemImage: "wifi.exclamationmark")
+                            } description: {
+                                Text("Your sign-in is kept on this device. Try again when you’re online.")
+                            } actions: {
+                                Button("Try Again") { Task { await model.restore() } } // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
+                            }
+                            .emptyStateLabels()
+                            .listRowBackground(Color.clear)
                         }
-                        .emptyStateLabels()
-                        .listRowBackground(Color.clear)
                     }
+                    .listRowSurface()
                 }
                 .appGroupedList()
             }
@@ -619,7 +622,7 @@ private struct SignInDeviceRow: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if !device.isCurrent, !isBusy {
                 Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", action: signOut)
-                    .tint(WhiteTextFill.badge.color)
+                    .redSwipeAction()
                     .accessibilityIdentifier("account.signInDevice.swipeSignOut.\(device.id)")
             }
         }
@@ -748,7 +751,7 @@ private struct SignInMethodsSections: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if member.identities.count > 1 {
                             Button("Remove", systemImage: "trash") { removing = identity.method }
-                                .tint(WhiteTextFill.badge.color)
+                                .redSwipeAction()
                                 .accessibilityLabel(Text("Remove \(identity.method.displayName)"))
                                 .accessibilityIdentifier("member.identity.swipeRemove.\(identity.method.rawValue)")
                         }

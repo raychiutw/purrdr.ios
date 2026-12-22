@@ -185,7 +185,7 @@ struct ChoosePage<Value: Hashable>: View {
                     ChoiceRow(title: "Join as a Member", detail: "First time here. We’ll set up Plus with you.", identifier: "account.entry.join", value: value(.join))
                 }
             }
-            .sheetListRowSurface()
+            .listRowSurface()
         }
         .appSheetList()
         .accessibilityIdentifier("account.signedOut")
@@ -321,7 +321,7 @@ struct JoinFlowPages: View {
                     }
                 }
             }
-            .sheetListRowSurface()
+            .listRowSurface()
         }
         .appSheetList()
         .accessibilityIdentifier("account.join.paywall")
@@ -409,7 +409,7 @@ struct JoinFlowPages: View {
                     .accessibilityIdentifier("account.join.notificationsHint")
                 }
             }
-            .sheetListRowSurface()
+            .listRowSurface()
         }
         .appSheetList()
         .accessibilityIdentifier("account.join.notifications")

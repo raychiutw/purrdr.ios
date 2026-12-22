@@ -77,7 +77,7 @@ struct LiveActivitySettingsPage: View {
                 }
                 .swipeActions(edge: .trailing) {
                     Button("Remove") { selection.remove(choice) }
-                        .tint(WhiteTextFill.badge.color)
+                        .redSwipeAction()
                 }
             }
         } header: {

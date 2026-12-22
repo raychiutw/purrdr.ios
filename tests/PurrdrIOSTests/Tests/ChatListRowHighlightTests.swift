@@ -15,12 +15,11 @@ struct ChatListRowHighlightTests {
 
         var body: some View {
             NavigationStack {
-                List {
-                    switch background {
-                    case .systemDefault: link
-                    case .chatList: link.listRowSurface()
-                    case .plainList: link.sheetListRowSurface()
-                    }
+                switch background {
+                case .systemDefault: List { link }
+                // 沒套容器:預設就是 grouped 的列底。
+                case .chatList: List { link.listRowSurface() }
+                case .plainList: List { link.listRowSurface() }.appSheetList()
                 }
             }
         }

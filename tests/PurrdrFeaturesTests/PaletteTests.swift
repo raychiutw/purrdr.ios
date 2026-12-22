@@ -137,6 +137,30 @@ struct PaletteTests {
         }
     }
 
+    /// elevated 不只是 sheet:iPad 分割檢視、Slide Over、popover 裡的聊天也可能是。
+    @Test("elevated 下的聊天:泡泡、行內程式碼與選取列分得出來,字仍到門檻")
+    func elevatedChat() {
+        let pairs: [(PaletteToken, PaletteToken)] = [
+            (.bubbleAgent, .surfaceChat), (.bubbleUser, .surfaceChat), (.surfaceInset, .bubbleAgent), (.surfaceSelected, .surfaceList),
+        ]
+        let texts: [(PaletteToken, PaletteToken)] = [
+            (.onBubbleAgent, .bubbleAgent), (.onBubbleAgent, .surfaceInset), (.accentText, .bubbleAgent),
+            (.ink, .surfaceSelected), (.inkSecondary, .surfaceSelected),
+        ]
+        for appearance in [Appearance.dark, .darkHighContrast] {
+            for (top, bottom) in pairs {
+                let ratio = Self.value(top, appearance, elevated: true)
+                    .contrastRatio(with: Self.value(bottom, appearance, elevated: true))
+                #expect(ratio >= 1.1, "\(top.rawValue) 在 \(bottom.rawValue) 上 \(appearance) 只有 \(ratio)")
+            }
+            for (text, background) in texts {
+                let ratio = Self.value(text, appearance, elevated: true)
+                    .contrastRatio(with: Self.value(background, appearance, elevated: true))
+                #expect(ratio >= (appearance.isHighContrast ? 7 : 4.5), "\(text.rawValue) 對 \(background.rawValue) \(appearance) 只有 \(ratio)")
+            }
+        }
+    }
+
     @Test("清單列、欄位與區塊底都有宣告放在哪些底上", arguments: [
         PaletteToken.surfaceList, .surfaceField, .surfaceSelected, .surfaceRaised, .surfaceInset,
     ])

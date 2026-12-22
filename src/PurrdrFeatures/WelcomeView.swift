@@ -63,7 +63,7 @@ public struct WelcomeView: View {
                             .accessibilityIdentifier("welcome.rate")
                     }
                 }
-                .sheetListRowSurface()
+                .listRowSurface()
             }
             .appSheetList()
             .accessibilityIdentifier("sheet.welcome")

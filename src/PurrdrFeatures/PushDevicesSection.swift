@@ -154,7 +154,7 @@ private struct PushDeviceRow: View {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if !isBusy {
                     Button("Turn Off Notifications", systemImage: "bell.slash", action: turnOff)
-                        .tint(WhiteTextFill.badge.color)
+                        .redSwipeAction()
                         .accessibilityIdentifier("account.pushDevices.swipeTurnOff")
                     if canRename {
                         Button("Rename", systemImage: "pencil", action: rename)

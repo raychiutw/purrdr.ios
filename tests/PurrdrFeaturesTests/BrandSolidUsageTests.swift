@@ -53,12 +53,15 @@ struct BrandSolidUsageTests {
         #expect(plus.count(".brandSolidLabel()") == 1)
     }
 
-    @Test("清單列前圖示是 brandSolid:ListActionLabelStyle、清單共用 label style、檔案頁資料夾")
+    @Test("清單列前圖示同一條規則(ListIconTint):動作列與清單共用 label style;檔案頁資料夾仍是 brandSolid")
     func listIconsAreBrandSolid() throws {
         let action = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "ListActionLabelStyle"))
-        #expect(action.contains("configuration.icon.foregroundStyle(colorScheme == .dark ? .palette(.accentText) : .palette(.accent))"), "色票的 App 綠(#1562),值與 brandSolid 相同")
+        #expect(action.contains("configuration.icon.foregroundStyle(ListIconTint())"))
+        let tint = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "ListIconTint"))
+        #expect(tint.contains("environment.colorScheme == .dark ? PaletteToken.accentText.color : PaletteToken.accent.color"),
+                "深色增加對比是 #C6E1D8,其他外觀都是 App 綠")
         let icon = try #require(try SourceScan.file("IconMonochrome.swift").declaration("struct", "BrandIconLabelStyle"))
-        #expect(icon.contains("configuration.icon.foregroundStyle(Color.brandSolid)"))
+        #expect(icon.contains("configuration.icon.foregroundStyle(ListIconTint())"))
         let surface = try SourceScan.file("AppSurface.swift")
         for name in ["appGroupedList", "appSheetList"] {
             let body = try #require(surface.declaration("func", name))
