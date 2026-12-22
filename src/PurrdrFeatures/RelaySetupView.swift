@@ -16,11 +16,13 @@ struct RelaySetupView: View {
     var addition: ConnectionAddition?
     var onCancel: (() -> Void)?
     @State private var copied = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Group {
             switch model.step {
             case .chooseService: chooseService
+            case .install: install
             case .showCode: showCode
             case .scanning:
                 RelayPairingView(
@@ -78,6 +80,34 @@ struct RelaySetupView: View {
         .accessibilityIdentifier("relaySetup.chooseService")
     }
 
+    // MARK: - 安裝
+
+    private var install: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Install Purrdr on your host")
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Already installed? Tap the button below to skip.")
+                    .foregroundStyle(.secondaryText)
+                HostInstallStepsView(system: $model.system, connection: .relay)
+                if dynamicTypeSize.isAccessibilitySize { installBar }
+            }
+            .frame(maxWidth: 560, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 24)
+            .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("relaySetup.install")
+        .safeAreaInset(edge: .bottom) {
+            if !dynamicTypeSize.isAccessibilitySize { installBar }
+        }
+        .navigationTitle("Relay Mode")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
     // MARK: - 設定碼
 
     private var showCode: some View {
@@ -115,6 +145,7 @@ struct RelaySetupView: View {
                 } else {
                     step("3", Text("Purrdr then switches this host to Relay Mode for you. You don’t need to scan anything."))
                 }
+                if dynamicTypeSize.isAccessibilitySize { codeBar }
             }
             .frame(maxWidth: 560, alignment: .leading)
             .padding(.horizontal, 16)
@@ -124,22 +155,40 @@ struct RelaySetupView: View {
         // 識別碼要套在捲動區上、在 safeAreaInset 之前,否則會蓋掉底部兩顆按鈕自己的識別碼。
         .accessibilityIdentifier("relaySetup.showCode")
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                Button("I’ve Set Up My Host") {
-                    if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
-                }
-                    .primaryInlineButton()
-                    .accessibilityIdentifier("relaySetup.next")
-                Button("Choose Another Relay") { model.backToServices() }
-                    .barSecondaryButton()
-                    .accessibilityIdentifier("relaySetup.back")
-            }
-            .bottomActionBar()
+            if !dynamicTypeSize.isAccessibilitySize { codeBar }
         }
         .navigationTitle("Relay Mode")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    private var installBar: some View {
+        bottomBar("I’ve Installed It", identifier: "relaySetup.installed", backIdentifier: "relaySetup.installBack") {
+            model.finishInstall()
+        }
+    }
+
+    private var codeBar: some View {
+        bottomBar("I’ve Set Up My Host", identifier: "relaySetup.next", backIdentifier: "relaySetup.back") {
+            if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
+        }
+    }
+
+    /// 安裝與設定碼兩步共用的底部列:一顆主要按鈕,加回到選中繼服務。
+    /// 一般字級固定在底部;最大幾級字放在內容最後跟著捲,固定會蓋掉大半畫面。
+    private func bottomBar(
+        _ title: LocalizedStringKey, identifier: String, backIdentifier: String, action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 10) {
+            Button(title, action: action)
+                .primaryInlineButton()
+                .accessibilityIdentifier(identifier)
+            Button("Choose Another Relay") { model.backToServices() }
+                .barSecondaryButton()
+                .accessibilityIdentifier(backIdentifier)
+        }
+        .bottomActionBar()
     }
 
     private func step(_ number: String, _ text: Text) -> some View {

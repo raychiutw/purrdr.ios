@@ -308,6 +308,7 @@ public final class AddHostGuideModel {
 
     package func attachRelaySetup(_ model: RelaySetupModel?) {
         relaySetup = model
+        if let system { model?.system = system }
     }
 
     /// 接上 Agent 啟用(#1487):存好主機(且主機服務就緒)後,對已啟用(偵測到並預設啟用)的 Agent 在背景送啟用,不多一頁、沒有同意畫面。沒接(Demo、測試)就直接完成。
@@ -380,8 +381,14 @@ public final class AddHostGuideModel {
     }
 
     public func choose(_ system: HostOperatingSystem) {
-        self.system = system
+        correctSystem(system)
         push(.kind)
+    }
+
+    /// 改主機的系統但不換頁(安裝頁上的系統選擇)。
+    public func correctSystem(_ system: HostOperatingSystem) {
+        self.system = system
+        relaySetup?.system = system
     }
 
     /// 連線方式頁的建議:Mac 是 HTTPS(Tailscale SSH 要另裝開源版本),其他系統是 SSH。
@@ -573,8 +580,6 @@ public final class AddHostGuideModel {
     static let tailscaledOnMacOSWiki = URL(string: "https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS")!
     static let tailscaleSSHDoc = URL(string: "https://tailscale.com/kb/1193/tailscale-ssh")!
     static let tailscaleAppStore = URL(string: "https://apps.apple.com/app/tailscale/id1470499037")!
-    static let hostServiceReleases = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
-    static let hostServiceInstallOptions = URL(string: "https://raychiutw.github.io/purrdr/host-service/#install-options")!
 
     /// HTTPS 第一步:iPhone 與電腦都裝 Tailscale、登入同一個帳號。
     public var tailscaleInstructions: [AddHostGuideInstruction] {
@@ -592,72 +597,9 @@ public final class AddHostGuideModel {
         ]
     }
 
-    /// 在電腦上裝主機服務:一行安裝指令。
-    public var installInstructions: [AddHostGuideInstruction] {
-        let isWindows = system == .windows
-        let command = isWindows
-            ? "irm \(Self.hostServiceReleases)install.ps1 | iex"
-            : "curl -fsSL \(Self.hostServiceReleases)install.sh | sh"
-        return [
-            AddHostGuideInstruction(
-                text: String(localized: "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo.")),
-            AddHostGuideInstruction(text: DeviceKeyOnboarding.pasteLineText(onWindows: isWindows), command: command),
-            AddHostGuideInstruction(
-                text: String(localized: "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port.")),
-            AddHostGuideInstruction(
-                text: String(localized: "Want to change a setting first? Open this section."),
-                details: installAdvancedInstructions(isWindows: isWindows),
-                detailsTitle: String(localized: "Advanced: Custom Settings")),
-        ]
-    }
-
-    /// 進階自訂設定:四個常用選項與各平台帶選項的寫法,內容與主機端官網 install-options 一致。
-    private func installAdvancedInstructions(isWindows: Bool) -> [AddHostGuideInstruction] {
-        let script = Self.hostServiceReleases + (isWindows ? "install.ps1" : "install.sh")
-        var steps = [
-            AddHostGuideInstruction(text: String(localized: "HTTPS port. Default 443."), command: "--https-port <port>"),
-            AddHostGuideInstruction(text: String(localized: "herdr session name."), command: "--session <name>"),
-            AddHostGuideInstruction(text: String(localized: "Turn automatic updates on."), command: "--auto-update"),
-            AddHostGuideInstruction(text: String(localized: "Turn automatic updates off."), command: "--no-auto-update"),
-            AddHostGuideInstruction(
-                text: String(localized: "Make the purrdr command available in new terminal windows."), command: "--path"),
-            AddHostGuideInstruction(
-                text: String(localized: "Don’t make the purrdr command available in new terminal windows."), command: "--no-path"),
-        ]
-        if isWindows {
-            steps += [
-                AddHostGuideInstruction(
-                    text: String(localized: "On Windows, irm | iex cannot take options. Use this form instead (example: HTTPS port 9443)."),
-                    command: "& ([scriptblock]::Create((irm \(script)))) --https-port 9443"),
-                AddHostGuideInstruction(
-                    text: String(localized: "Or set an environment variable first."),
-                    command: "$env:PURRDR_HTTPS_PORT=9443; irm \(script) | iex"),
-            ]
-        } else {
-            steps += [
-                AddHostGuideInstruction(
-                    text: String(localized: "Pass options after sh -s -- (example: HTTPS port 9443)."),
-                    command: "curl -fsSL \(script) | sh -s -- --https-port 9443"),
-                AddHostGuideInstruction(
-                    text: String(localized: "Or put an environment variable before sh."),
-                    command: "curl -fsSL \(script) | PURRDR_HTTPS_PORT=9443 sh -s --"),
-            ]
-        }
-        steps.append(
-            AddHostGuideInstruction(
-                text: String(localized: "See all install options on the website."),
-                link: Self.hostServiceInstallOptions, linkTitle: String(localized: "Install Options")))
-        return steps
-    }
-
-    /// 配對:讓電腦顯示 QR code。
+    /// 配對:設定 Tailscale,讓電腦顯示 QR code。
     public var pairInstructions: [AddHostGuideInstruction] {
-        [
-            AddHostGuideInstruction(
-                text: String(localized: "Paste this line too. A QR code appears on that host."), command: "purrdr pair"),
-            AddHostGuideInstruction(
-                text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
-        ]
+        HostServiceInstallGuide.pairingSteps(for: system ?? .macOS)
     }
 
     /// 掃到的 QR code:是配對連結就帶入位址與配對碼並直接測試連線;不是就不動。

@@ -26,6 +26,19 @@ struct AddHostGuideRelayTests {
         #expect(guide.offersRelaySetup == false)
     }
 
+    @Test("中繼引導的安裝步驟預設帶出引導已選的主機系統(先接上或後選都一樣)")
+    func relaySetupDefaultsToTheChosenSystem() {
+        let guide = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
+        guide.attachRelaySetup(Self.setup())
+        guide.choose(.windows)
+        #expect(guide.relaySetup?.system == .windows)
+
+        let later = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
+        later.choose(.linux)
+        later.attachRelaySetup(Self.setup())
+        #expect(later.relaySetup?.system == .linux)
+    }
+
     @Test("有引導 model:出現,不看是否登入、也不要求先有中繼服務")
     func shownWhenAttached() {
         let guide = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
