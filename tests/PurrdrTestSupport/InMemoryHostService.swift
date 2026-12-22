@@ -32,7 +32,7 @@ public final class InMemoryHostService: HostServiceTransport {
             .appending(path: "vendor/purrdr-host/VERSION")
         let text = (try? String(contentsOf: versionFile, encoding: .utf8)) ?? ""
         let line = text.split(whereSeparator: \.isNewline).first { $0.hasPrefix("host_service_version=") }
-        return line.map { String($0.dropFirst("host_service_version=".count)) } ?? "0.20.0"
+        return line.map { String($0.dropFirst("host_service_version=".count)) } ?? "0.29.1"
     }()
 
     private let hostServiceVersion: String
@@ -65,7 +65,7 @@ public final class InMemoryHostService: HostServiceTransport {
     }
 
     /// 低於主機服務最低需求的版本(HTTPS 握手一定帶版本,「沒有版本」最貼近的情況就是太舊)。
-    public static let outdatedHostServiceVersion = "0.18.0"
+    public static let outdatedHostServiceVersion = "0.29.0"
 
     /// 這個操作(wire 的 `type`,如 `pane.read`)收到的請求,依送出順序。
     public func requests(of operation: String) -> [HostServiceProtocol.ClientMessage] {

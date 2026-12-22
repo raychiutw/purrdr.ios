@@ -8,7 +8,7 @@ import Testing
 @Suite("HTTPS 主機：Claude Code hook")
 struct HTTPSClaudeHooksManagementTests {
     private static func start(
-        _ replies: [String: [String]] = [:], version: String = "0.19.0", readOnly: Bool = false
+        _ replies: [String: [String]] = [:], version: String = "0.29.1", readOnly: Bool = false
     ) async throws -> FakeHostService {
         var settings = FakeHostService.Settings(hostServiceVersion: version)
         settings.usageReplies = replies
@@ -81,11 +81,11 @@ struct HTTPSClaudeHooksManagementTests {
 
     @Test("主機服務太舊：不送出，丟 hostServiceUpdateRequired")
     func oldHostService() async throws {
-        let service = try await Self.start(version: "0.18.0")
+        let service = try await Self.start(version: "0.29.0")
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.claudeHooks, installedVersion: "0.18.0")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.claudeHooks, installedVersion: "0.29.0")) {
             try await connection.claudeHooksState()
         }
         #expect(service.messages(ofType: "claude_hooks.status").isEmpty)
