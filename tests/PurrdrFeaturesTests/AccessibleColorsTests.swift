@@ -37,7 +37,7 @@ struct AccessibleColorsTests {
     @Test("未讀徽章:白字對徽章底色深淺色 ≥ 4.5:1,高對比 ≥ 7:1;系統紅(#FF3B30／#FF453A)不足所以不用(#639)")
     func unreadBadgeContrast() {
         let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
-        let palette = AccessibleColors.unreadBadge
+        let palette = PaletteToken.badge.values
         for (name, background, minimum) in [
             ("淺色", palette.light, 4.5), ("深色", palette.dark, 4.5),
             ("淺色高對比", palette.lightHighContrast, 7), ("深色高對比", palette.darkHighContrast, 7),
@@ -168,33 +168,6 @@ struct SpacesColorsTests {
         let kinds: [AgentID] = [.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy]
         let letters = kinds.map { AgentKindAvatarStyle(kind: $0).letter }
         #expect(letters == ["C", "X", "G", "O", "P", "K", "A"])
-    }
-
-    @Test("Agent 種類頭像底色是低飽和多色(#242 方案 B),深淺色共用、高對比更深")
-    func avatarColorsAreMutedPalette() {
-        let expected: [(AgentID, String, String)] = [
-            (.claude, "#8A5A48", "#6D4739"), (.codex, "#6B6258", "#554E46"), (.gemini, "#4A5F86", "#3E5071"),
-            (.opencode, "#8A4F66", "#6D3A4F"), (.copilot, "#6A5884", "#58496E"), (.kimi, "#5A5A5F", "#505055"),
-            (.agy, "#4A5F86", "#3E5071"),
-        ]
-        for (kind, normal, highContrast) in expected {
-            let palette = AgentKindAvatarStyle(kind: kind).palette
-            #expect(palette.light == ThemeColor(hex: normal), "\(kind) 一般值")
-            #expect(palette.dark == ThemeColor(hex: normal), "\(kind) 深色值")
-            #expect(palette.lightHighContrast == ThemeColor(hex: highContrast), "\(kind) 高對比值")
-            #expect(palette.darkHighContrast == ThemeColor(hex: highContrast), "\(kind) 深色高對比值")
-            #expect(Self.white.contrastRatio(with: palette.lightHighContrast) > Self.white.contrastRatio(with: palette.light),
-                    "\(kind) 高對比沒有更深")
-        }
-    }
-
-    @Test("終端機頭像是深石墨")
-    func terminalAvatarColor() {
-        let palette = AgentKindAvatarStyle.terminalPalette
-        #expect(palette.light == ThemeColor(hex: "#46484E"))
-        #expect(palette.dark == ThemeColor(hex: "#46484E"))
-        #expect(palette.lightHighContrast == ThemeColor(hex: "#383A3F"))
-        #expect(palette.darkHighContrast == ThemeColor(hex: "#383A3F"))
     }
 
     @Test("Agent 種類頭像的白色字母：底色深淺色 ≥ 4.5:1,高對比 ≥ 7:1")

@@ -106,16 +106,16 @@ private struct LayoutTabView: View {
             HStack(spacing: 4) {
                 Text(title)
                     .font(.subheadline.weight(tab.isActive ? .semibold : .regular))
-                    .foregroundStyle(tab.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondaryText))
+                    .foregroundStyle(tab.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.palette(.inkSecondary)))
                 if tab.isActive {
                     Text("Active")
                         .font(.caption)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 if tab.isZoomed {
                     Image(systemName: "plus.magnifyingglass")
                         .font(.caption)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityLabel("Zoomed")
                 }
             }
@@ -136,7 +136,7 @@ private struct LayoutTabView: View {
             .padding(3)
             .overlay {
                 RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(tab.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: tab.isActive ? 2 : 1)
+                    .strokeBorder(tab.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.palette(.separator)), lineWidth: tab.isActive ? 2 : 1)
             }
         }
         .accessibilityElement(children: .contain)
@@ -151,6 +151,13 @@ private struct LayoutTabView: View {
         parts.append(String(localized: "\(tab.paneCount) panes"))
         return parts.joined(separator: ", ")
     }
+}
+
+/// 版面圖 pane 方塊的底與框(#1558):框讓方塊在頁面與 sheet(系統提亮的底)上都看得到邊界。
+enum LayoutBlockSurface {
+    static let agent = PaletteToken.bubbleAgent
+    static let terminal = PaletteToken.surfaceCard
+    static let border = PaletteToken.separator
 }
 
 /// 一個 pane 方塊。Agent 用填色、shell 用中性色;「需要你」用橙色 `!` 符號加中性底(不只靠顏色);聚焦的 pane 有 2pt tint 外環。
@@ -169,6 +176,8 @@ private struct LayoutBlockView: View {
                 .overlay {
                     if block.isFocused {
                         RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 2)
+                    } else {
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(.palette(LayoutBlockSurface.border), lineWidth: 1)
                     }
                 }
                 .contentShape(.rect)
@@ -192,9 +201,10 @@ private struct LayoutBlockView: View {
                     Text(name).font(.caption.weight(.semibold))
                 }
                 if let detail {
+                    // Agent 方塊底是 `bubble-agent`,次要文字色在深色不到 4.5:1,用主要色(大小已有層次)。
                     Text(detail)
                         .font(.caption2)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.ink))
                 }
             }
             .lineLimit(2)
@@ -205,19 +215,18 @@ private struct LayoutBlockView: View {
             } icon: {
                 Image(symbolName: TerminalSymbol.name)
             }
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .lineLimit(2)
         case .unavailable:
             Image(systemName: "questionmark")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
     private var fill: AnyShapeStyle {
         switch block.content {
-        case .agent(_, _, .blocked): AnyShapeStyle(Color.gray.opacity(0.18))
-        case .agent: AnyShapeStyle(.fill.secondary)
-        case .terminal, .unavailable: AnyShapeStyle(.fill.quaternary)
+        case .agent: AnyShapeStyle(.palette(LayoutBlockSurface.agent))
+        case .terminal, .unavailable: AnyShapeStyle(.palette(LayoutBlockSurface.terminal))
         }
     }
 

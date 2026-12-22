@@ -3,7 +3,7 @@ import PurrdrCore
 import SwiftUI
 
 // 第一階 tab 的頂列(#499、#615、spec #612):全部是系統原生——大標題、右側 `ToolbarItemGroup` 膠囊、
-// `searchable`。帳號不在頂列(搬進設定 tab,#852)。邏輯在 `TopBarModel.swift`。顏色一律系統單色(`.primary`),不吃外層 tint。
+// `searchable`。帳號不在頂列(搬進設定 tab,#852)。邏輯在 `TopBarModel.swift`。顏色一律單色(色票 `ink`),不吃外層 tint。
 
 /// 檔案 tab 的頂列動作(#500):由 `TopNavigationView` 提供,畫面本身不知道有哪些 sheet。
 package struct TabTopBarActions {
@@ -60,7 +60,7 @@ private struct TopBarPageModifier: ViewModifier {
         let _: Void = checkPlusConsistency()
         view
             .appPageContentWidth()
-            .background(AppSurface.groupedPage)
+            .background(PaletteToken.page.color)
             .navigationTitle(content.title)
             // 標題樣式交給系統:iPhone 與一疊的根頁是大標題;iPadOS 26 起 regular 寬度的列表欄(sidebar)預設 inline。
             // 不強制 `.large`(iPad 照系統,docs/research/ipados27-hig-research.md)。
@@ -75,7 +75,7 @@ private struct TopBarPageModifier: ViewModifier {
 
 /// 頂列右側:[電腦圖示｜＋] 放同一個 `ToolbarItemGroup`(系統合成無分隔線膠囊)。
 /// 項目不自加寬度,交給系統排版。目前一律用 `topBarTrailing`(不依 OS 版本分流,`topBarPinnedTrailing` 尚未採用:空間不夠時系統會把項目收進 overflow,iPad 窄視窗與 tab bar 同列時要留意)。
-/// 顏色一律系統單色(`.primary`),不吃外層 tint。
+/// 顏色一律單色(色票 `ink`),不吃外層 tint。
 private struct TopBarToolbar: ToolbarContent {
     let content: TopBarContent
 
@@ -91,8 +91,8 @@ private struct TopBarToolbar: ToolbarContent {
         if content.hostMenu != nil || content.plus != nil {
             ToolbarItemGroup(placement: placement) {
                 // tab 內容都套了主色 tint(`AccentTintStyle`),這裡明確改回系統單色,否則圖示會變主色(0.52 截圖)。
-                if let menu = content.hostMenu { TopBarHostScopeMenu(content: content, menu: menu).tint(.primary) }
-                if let plus = content.plus { plus.tint(.primary) }
+                if let menu = content.hostMenu { TopBarHostScopeMenu(content: content, menu: menu).tint(.palette(.ink)) }
+                if let plus = content.plus { plus.tint(.palette(.ink)) }
             }
         }
     }
@@ -134,14 +134,14 @@ private struct TopBarHostScopeMenu: View {
             menu
         } label: {
             Image(systemName: content.hostScope.symbolName(for: content.tab))
-                .foregroundStyle(content.hostScope.tintsSymbol(for: content.tab) ? Color.appAccent : Color.primary)
+                .foregroundStyle(content.hostScope.tintsSymbol(for: content.tab) ? PaletteToken.accentText.color : PaletteToken.ink.color)
                 .overlay(alignment: .topTrailing) {
                     if content.hostScope.showsDot(for: content.tab) {
                         // 系統符號當小圓點(隨字級縮放,不寫死直徑,#615)。
                         Image(systemName: "circle.fill")
                             .font(.caption2)
                             .imageScale(.small)
-                            .foregroundStyle(Color.appAccent)
+                            .foregroundStyle(.palette(.accentText))
                             .offset(x: 3, y: -3)
                             .accessibilityHidden(true)
                             .accessibilityIdentifier("topBar.hostDot")
