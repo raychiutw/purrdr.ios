@@ -20,8 +20,9 @@ struct AgentStopSharedCasesTests {
         "閒置:沒有可停的,不送 Esc": .nothingRunning(shells: 0),
         "等回覆:不送任何鍵": .needsAnswer,
         "等回覆:停背景子代理也不送任何鍵": .needsAnswer,
-        "畫面是面板、判不出主回合:不送": .unreadable,
-        "讀不到畫面:不送": .unreadable,
+        // 主回合 unreadable:退回既有的 Esc 路徑(主機 ADR-0037 允許;這裡的快照是閒置,所以一鍵不送)。
+        "畫面是面板、判不出主回合:不送": .stopped(.done),
+        "讀不到畫面:不送": .stopped(.done),
         "停背景子代理:看到確認提示才送第二次,再確認停下": .stopped(.idle),
         "停背景子代理:停掉後 Claude 自己開新回合,仍算停下": .stoppedWithRemaining(agents: 0, shells: 1),
         "停背景子代理:提示晚一點才出現": .stopped(.idle),

@@ -2017,9 +2017,12 @@ public final class ConversationModel {
         notice = nil
         switch await stopWithinTimeout(target) {
         case .stopped(let status)?:
-            // 不等下一次輪詢：工作中的介面立刻收起。
-            agentStatus = status
-            updateWorkingSince()
+            // 停主回合:不等下一次輪詢,工作中的介面立刻收起。停背景子代理回 stopped 只代表子代理停了,
+            // 主對話可能又開始了,狀態只照主機與 herdr 回報(#1577)。
+            if target == .turn {
+                agentStatus = status
+                updateWorkingSince()
+            }
             setStopPhase(.stopped)
         case .stoppedWithRemaining(let agents, let shells)?:
             setStopPhase(.stoppedWithRemaining(agents: agents, shells: shells))

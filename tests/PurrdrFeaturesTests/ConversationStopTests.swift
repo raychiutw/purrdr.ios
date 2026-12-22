@@ -92,14 +92,42 @@ struct ConversationStopTests {
         #expect(model.acceptBackgroundStop() == nil)
     }
 
-    @Test("讀不出畫面:說明沒有停任何東西,不顯示已停止")
-    func unreadable() async {
-        let (_, model) = await Self.working(AgentStopReport(outcome: .unreadable))
-
+    @Test("背景子代理讀不出畫面:說明沒有停任何東西,不顯示已停止、不送 Esc")
+    func unreadableBackground() async {
+        let (connection, model) = await Self.working(
+            AgentStopReport(outcome: .backgroundOnly, backgroundAgents: 1), AgentStopReport(outcome: .unreadable))
         await model.stop()
 
+        await model.acceptBackgroundStop()?.value
+
         #expect(model.stopPhase == .unreadable)
-        #expect(model.canStop, "仍在工作,可以再停一次")
+        #expect(await connection.requests.allSatisfy { !$0.contains("send_keys") })
+    }
+
+    @Test("只停了背景子代理:聊天狀態只照主機與 herdr 回報,不自己改成閒置")
+    func backgroundStoppedKeepsHostStatus() async {
+        let (_, model) = await Self.working(
+            AgentStopReport(outcome: .backgroundOnly, backgroundAgents: 1), AgentStopReport(outcome: .stopped))
+        await model.stop()
+
+        await model.acceptBackgroundStop()?.value
+
+        #expect(model.stopPhase == .stopped)
+        #expect(model.agentStatus == .working, "停背景子代理回 stopped 只代表子代理停了")
+    }
+
+    @Test("停止中連點:只送一次")
+    func doubleTapSendsOnce() async throws {
+        let (connection, model) = await Self.working(AgentStopReport(outcome: .stopped), AgentStopReport(outcome: .stopped))
+        await connection.hold("agent.stop")
+        let first = Task { await model.stop() }
+        try await waitUntil { await connection.heldCount == 1 }
+
+        await model.stop()
+        await connection.releaseHeld()
+        await first.value
+
+        #expect(await Self.stops(connection).count == 1)
     }
 
     @Test("沒有可停的、但背景指令還在:說明留著,下一次讀到閒置也不消失")

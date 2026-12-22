@@ -51,3 +51,12 @@ public struct AgentStopReport: Sendable, Equatable {
         backgroundShells = wire.backgroundShells.map { Int($0) } ?? 0
     }
 }
+
+/// 請求根本沒送出(撥號或握手就失敗):主機一定沒做事,可以直接再試;與「送出後沒有回覆」分開。
+public struct RequestNotSentError: Error, Sendable {
+    public let underlying: any Error
+
+    public init(_ underlying: any Error) {
+        self.underlying = underlying
+    }
+}

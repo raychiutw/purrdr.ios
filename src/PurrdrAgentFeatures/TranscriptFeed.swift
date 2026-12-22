@@ -447,7 +447,8 @@ package final class TranscriptFeed {
             if replacing {
                 resetEpoch &+= 1
                 recent = ConversationPageDecoding.merge(decoded, into: []).merged
-                olderMessages = historyContinued(by: recent)
+                // 快照還是空的(新 session 剛開始寫):留著舊內容等之後的內容來比對。
+                olderMessages = recent.isEmpty ? [] : historyContinued(by: recent)
                 olderCursor = page.olderCursor
                 windowOlderCursor = page.olderCursor
                 let hasOlder = olderCursor != nil
@@ -463,6 +464,13 @@ package final class TranscriptFeed {
             recent = Array(merge.merged.dropFirst(olderCount))
             if !merge.added.isEmpty { segments.append((windowMarker(hasOlder: true), merge.added.count)) }
             let dropped = trimScrollbackIfFollowing()
+            if !previousSessionMessages.isEmpty, !recent.isEmpty {
+                olderMessages = historyContinued(by: recent)
+                if !olderMessages.isEmpty {
+                    emitRebuild()
+                    return
+                }
+            }
             if merge.replacedExisting {
                 emit(.replace(olderMessages + recent))
             } else {
@@ -516,22 +524,39 @@ package final class TranscriptFeed {
 
     /// 往上翻一頁(`older_cursor`);沒有游標了就是到頂。失敗靜默,過期的頁丟掉。
     private func loadOlderViaChannel(_ channel: any ConversationChannel) async {
-        guard older == .available, let path = file?.path, let cursor = olderCursor else { return }
+        guard older == .available, let path = file?.path, var cursor = olderCursor else { return }
         let generation = generation
         let epoch = resetEpoch
         let maxBytes = readLimits().maxBytes
         older = .loading
         emit(.none)
         do {
-            let page = try await channel.readOlderConversation(
-                path: path, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
-            guard isCurrent(generation), epoch == resetEpoch else { return }
-            await prependChannelPage(page, generation: generation, epoch: epoch)
+            while true {
+                let page = try await channel.readOlderConversation(
+                    path: path, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
+                guard isCurrent(generation), epoch == resetEpoch else { return }
+                // 整頁都是手上已有的訊息(`/branch` 後保留的舊訊息,游標是新快照的):直接讀下一頁,
+                // 翻一次一定看得到新內容或到頂(#1577)。
+                if !page.reset, let next = page.olderCursor, next != cursor, await isAlreadyLoaded(page) {
+                    guard isCurrent(generation), epoch == resetEpoch else { return }
+                    olderCursor = next
+                    cursor = next
+                    continue
+                }
+                await prependChannelPage(page, generation: generation, epoch: epoch)
+                return
+            }
         } catch {
             guard isCurrent(generation), epoch == resetEpoch else { return }
             older = .available
             emit(.none)
         }
+    }
+
+    private func isAlreadyLoaded(_ page: HostServiceProtocol.ConversationPage) async -> Bool {
+        let decoded = await TranscriptProcessing.decodeChannelPage(page, probe: onTranscriptWork)
+        let known = Set((olderMessages + recent).map(\.id))
+        return decoded.isEmpty ? false : ConversationPageDecoding.merge(decoded, into: []).merged.allSatisfy { known.contains($0.id) }
     }
 
     /// 把往前翻的一頁接在最前面;主機回 `reset`(游標對不上)時整份換上。

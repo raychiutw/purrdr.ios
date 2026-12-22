@@ -33,7 +33,6 @@ struct AgentStopDeliveryTests {
             (AgentStopReport(outcome: .nothingRunning, backgroundShells: 1), .nothingRunning(shells: 1)),
             (AgentStopReport(outcome: .blocked), .needsAnswer),
             (AgentStopReport(outcome: .notStopped), .stillWorking),
-            (AgentStopReport(outcome: .unreadable), .unreadable),
         ])
     func turn(report: AgentStopReport, expected: StopOutcome) async {
         let connection = await Self.host(report)
@@ -52,6 +51,7 @@ struct AgentStopDeliveryTests {
             (AgentStopReport(outcome: .stopped, backgroundShells: 1), .stoppedWithRemaining(agents: 0, shells: 1)),
             (AgentStopReport(outcome: .notStopped, backgroundAgents: 2), .backgroundStillRunning(agents: 2)),
             (AgentStopReport(outcome: .unsupported), .failed),
+            (AgentStopReport(outcome: .unreadable), .unreadable),
         ])
     func background(report: AgentStopReport, expected: StopOutcome) async {
         let connection = await Self.host(report)
@@ -85,6 +85,33 @@ struct AgentStopDeliveryTests {
 
         #expect(await Self.delivery(connection).stop(paneID: Self.paneID, session: nil) == expected)
         #expect(await Self.keys(connection).isEmpty)
+    }
+
+    @Test("握手就失敗、請求根本沒送出:送不出去(可再試),不是無法確認")
+    func requestNotSent() async {
+        let connection = await Self.host(AgentStopReport(outcome: .stopped))
+        await connection.stub(.agentStop, AgentStopReport(outcome: .stopped))
+        let failing = FakeHostConnection()
+        await failing.setAdvertisedFeatures([.agentStop])
+        await failing.stub(.agentStop, failure: RequestNotSentError(HostServiceError.unreachable))
+
+        #expect(await Self.delivery(failing).stop(paneID: Self.paneID, session: nil) == .failed)
+        #expect(await Self.keys(failing).isEmpty)
+    }
+
+    @Test(
+        "主回合 unreadable:退回既有的 Esc 路徑(只在 working 時送一次,離開 working 才算停)",
+        arguments: [("idle", StopOutcome.stopped(.idle)), ("working", .stillWorking)])
+    func unreadableTurnFallsBack(after: String, expected: StopOutcome) async throws {
+        let connection = await Self.host(AgentStopReport(outcome: .unreadable))
+        await connection.expect(.snapshot, wire: try SnapshotWire.status(Self.paneID, "working"))
+        await connection.stub(.sendKeys)
+        for _ in 0..<6 { await connection.expect(.snapshot, wire: try SnapshotWire.status(Self.paneID, after)) }
+
+        let outcome = await Self.delivery(connection).stop(paneID: Self.paneID, session: nil)
+
+        #expect(outcome == expected)
+        #expect(await Self.keys(connection).count == 1)
     }
 
     @Test(

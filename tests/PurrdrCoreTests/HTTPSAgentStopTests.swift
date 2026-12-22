@@ -46,6 +46,19 @@ struct HTTPSAgentStopTests {
         #expect(service.messages(ofType: "agent.stop").isEmpty)
     }
 
+    @Test("握手就失敗(權杖被拒):請求沒送出,型別上分得出來")
+    func handshakeFailureIsNotSent() async throws {
+        let service = try await Self.start(features: ["agent_stop"])
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service, token: "nope")
+
+        await #expect(throws: RequestNotSentError.self) {
+            _ = try await connection.stopAgent(paneID: "w1:p1", target: .turn, expecting: .none)
+        }
+        #expect(await PromptDelivery(client: HerdrClient(connection: connection)).stop(paneID: "w1:p1", session: nil) == .failed)
+        #expect(service.messages(ofType: "agent.stop").isEmpty)
+    }
+
     @Test("唯讀裝置:主機擋下")
     func readOnly() async throws {
         let service = try await Self.start(features: ["agent_stop"], readOnly: ["token-ro"])

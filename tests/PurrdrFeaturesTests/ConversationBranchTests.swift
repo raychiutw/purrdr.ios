@@ -79,6 +79,63 @@ struct ConversationBranchTests {
         setup.feed.stopFollowing()
     }
 
+    @Test("保留舊訊息後往上翻一次:整頁重複就繼續翻,直到有新內容;不漏、不重複、順序正確")
+    func loadOlderSkipsDuplicatePages() async throws {
+        let json = { TranscriptFeedChannelTests.json($0) }
+        let setup = await Self.scrolledUp()
+        await setup.channel.setOpenPage(Page(reset: true, messages: [json("b"), json("c")], cursor: "c2", olderCursor: "o2"))
+        _ = await setup.feed.bind(to: Self.branchTarget())
+        _ = await setup.feed.read(Self.branchTarget())
+        await setup.channel.setOlderPages([
+            Page(reset: false, messages: [json("a")], olderCursor: "o3"),
+            Page(reset: false, messages: [json("o")], olderCursor: "o4"),
+            Page(reset: false, messages: [json("z")]),
+        ])
+
+        await setup.feed.loadOlder()
+
+        #expect(setup.feed.messages.map(\.id) == ["z", "o", "a", "b", "c"])
+        #expect(await setup.channel.olderCursors.suffix(3) == ["o2", "o3", "o4"])
+        #expect(setup.feed.older == .reachedStart)
+        setup.feed.stopFollowing()
+    }
+
+    @Test("剩下的整頁都重複:往上翻一次就明確到頂;舊分支多出來的訊息不在裡面")
+    func loadOlderReachesStart() async throws {
+        let json = { TranscriptFeedChannelTests.json($0) }
+        let setup = await Self.scrolledUp()
+        await setup.channel.push(Page(reset: false, messages: [json("old-only")], cursor: "c1b"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.map(\.id).contains("old-only") } }
+        await setup.channel.setOpenPage(Page(reset: true, messages: [json("b"), json("c")], cursor: "c2", olderCursor: "o2"))
+        _ = await setup.feed.bind(to: Self.branchTarget())
+        _ = await setup.feed.read(Self.branchTarget())
+        await setup.channel.setOlderPages([
+            Page(reset: false, messages: [json("a")], olderCursor: "o3"), Page(reset: false, messages: [json("o")]),
+        ])
+
+        await setup.feed.loadOlder()
+
+        #expect(setup.feed.messages.map(\.id) == ["o", "a", "b", "c"])
+        #expect(setup.feed.older == .reachedStart)
+        setup.feed.stopFollowing()
+    }
+
+    @Test("新 session 的第一份快照是空的:之後送來的內容仍和原本的比對、接回舊訊息")
+    func emptyFirstSnapshot() async throws {
+        let json = { TranscriptFeedChannelTests.json($0) }
+        let setup = await Self.scrolledUp()
+        await setup.channel.setOpenPage(Page(reset: true, messages: [], cursor: "c2"))
+        _ = await setup.feed.bind(to: Self.branchTarget())
+        _ = await setup.feed.read(Self.branchTarget())
+        #expect(setup.feed.messages.isEmpty)
+
+        await setup.channel.push(Page(reset: false, messages: [json("b"), json("c")], cursor: "c3"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.map(\.id) == ["o", "a", "b", "c"] } }
+
+        #expect(setup.feed.continuesPreviousSession)
+        setup.feed.stopFollowing()
+    }
+
     // MARK: - 整個聊天
 
     private static let paneID = ConversationModelTests.paneID
@@ -90,15 +147,17 @@ struct ConversationBranchTests {
         let drafts: DraftStore
     }
 
-    private static func chat() async throws -> Chat {
+    private static func chat(offlineQueue: Bool = false) async throws -> Chat {
         let shell = try LocalShellHost.temporary()
         try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
         let drafts = DraftStore()
+        let stages = offlineQueue
+            ? SendStages(offlineQueue: OfflineQueueStep(queue: OfflineQueueTests.queue())) : SendStages()
         let model = ConversationModel(
             client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)),
             paneID: paneID, knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: TestClock().clock,
-            drafts: drafts)
+            drafts: drafts, sendStages: stages)
         await host.bridge.expect(HerdrCommand.bridge(), reply: ConversationModelTests.snapshot { $0["agent_status"] = "idle" })
         await model.poll()
         return Chat(host: host, shell: shell, model: model, drafts: drafts)
@@ -144,9 +203,74 @@ struct ConversationBranchTests {
         #expect(chat.model.echoes.isEmpty)
     }
 
-    /// 事件路徑:主機以 `pane.agent_detected` 通知換了 session,訂閱端讀快照(不靠 app 比對任何文字)。
-    @Test("主機更新來源訂了 pane.agent_detected")
-    func subscribesAgentDetected() {
+    /// 事件路徑:主機以 `pane.agent_detected` 通知換了 session,訂閱端讀快照、聊天重新綁定(不靠 app 比對任何文字)。
+    /// 聊天沒有自己的輪詢節奏(睡眠不會到),換 session 只能從事件來。
+    @Test("收到 pane.agent_detected:開著的聊天改綁新 session、讀新紀錄")
+    func agentDetectedRebinds() async throws {
         #expect(EventSubscription.hostWide.contains(.init(.paneAgentDetected)))
+        let shell = try LocalShellHost.temporary()
+        try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
+        let line = ConversationModelTests.fixtureLines[6]
+            .replacingOccurrences(of: "00000000-0000-4000-8000-000000000008", with: "00000000-0000-4000-8000-0000000000f8")
+            .replacingOccurrences(of: "幫我把 CSV 匯出整理一下 🧾", with: "分支後的新訊息")
+        var branched = ConversationModelTests.fixture
+        branched.append(Data((line + "\n").utf8))
+        try shell.write(branched, to: ".claude/projects/-Users-demo-Projects-garden-journal/\(Self.branchID).jsonl")
+
+        func snapshot(session: String) -> Data {
+            Fixtures.modifiedLine("session.snapshot.ndjson") {
+                SnapshotEdit.agent(Self.paneID, in: &$0) {
+                    $0["agent_status"] = "idle"
+                    $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": session]
+                }
+            }
+        }
+        let connection = FakeHostConnection()
+        await connection.expect(.snapshot, wire: snapshot(session: ConversationModelTests.sessionID))
+        await connection.expectSubscription(wire: ConversationHostUpdatesTests.started)
+        await connection.expect(.snapshot, wire: snapshot(session: ConversationModelTests.sessionID))
+        await connection.expect(.snapshot, wire: snapshot(session: Self.branchID))
+        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: RecordingSleeper().sleep)
+        let live = Task { await updates.liveUpdates.attach() }
+        defer { live.cancel() }
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+        let model = ConversationModel(
+            client: HerdrClient(connection: connection),
+            transcripts: TranscriptReader(connection: ShellConversationConnection(host: RoutingHost(shell: shell))), paneID: Self.paneID,
+            knownSessionID: nil, cache: InMemoryConversationCache(), clock: TestClock().clock, updates: updates)
+        let neverFires = RecordingSleeper()
+        let chat = Task { await model.run(sleep: neverFires.sleep) }
+        defer { chat.cancel() }
+        try await waitUntil { await MainActor.run { !model.entries.isEmpty } }
+        #expect(!Self.shows(model, "分支後的新訊息"))
+
+        let event = Data(#"{"event":"pane.agent_detected","data":{"pane_id":"w1:p6","workspace_id":"w1"}}"#.utf8)
+        await connection.send(event: event, toSubscription: 0)
+
+        try await waitUntil { await MainActor.run { Self.shows(model, "分支後的新訊息") } }
     }
+
+    private static func shows(_ model: ConversationModel, _ text: String) -> Bool {
+        String(describing: model.entries).contains(text)
+    }
+
+    /// `/branch` 前排進離線佇列的訊息帶舊 session:不送進新對話,聊天說明原因、可放回輸入框。
+    @Test("離線佇列帶舊 session:標示對話已變更,可放回輸入框")
+    func offlineQueuedBeforeBranch() async throws {
+        let chat = try await Self.chat(offlineQueue: true)
+        let queue = try #require(chat.model.offlineQueue)
+        _ = queue.enqueue(OutgoingPrompt(
+            text: "斷線時打的", paneID: Self.paneID, expectedSession: ConversationModelTests.sessionID, createdAt: TestClock().now,
+            workspaceID: "w1"))
+
+        try await Self.branch(chat)
+        try await waitUntil { await MainActor.run { chat.model.queuedPrompts.first?.problem != nil } }
+
+        let entry = try #require(chat.model.queuedPrompts.first)
+        #expect(entry.problem == .conversationChanged)
+        chat.model.putBack(entry.id)
+        #expect(chat.model.draft == "斷線時打的")
+        #expect(chat.model.queuedPrompts.isEmpty)
+    }
+
 }

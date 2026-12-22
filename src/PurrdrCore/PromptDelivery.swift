@@ -237,6 +237,9 @@ public struct PromptDelivery: Sendable {
             return .failed
         } catch is HerdrError {
             return .failed
+        } catch is RequestNotSentError {
+            // 根本沒送出:可以直接再試。
+            return .failed
         } catch {
             // 送出後沒有回覆:主機可能已經送鍵,不知道停了沒。
             return .unconfirmed
@@ -248,7 +251,8 @@ public struct PromptDelivery: Sendable {
         case .nothingRunning: return .nothingRunning(shells: shells)
         case .blocked: return .needsAnswer
         case .notStopped: return target == .background ? .backgroundStillRunning(agents: agents) : .stillWorking
-        case .unreadable: return .unreadable
+        // 主回合判不出來:退回 app 既有的 Esc 路徑(主機 ADR-0037 允許);背景子代理沒有後備,照實說。
+        case .unreadable: return target == .turn ? nil : .unreadable
         case .unsupported: return nil
         }
     }
