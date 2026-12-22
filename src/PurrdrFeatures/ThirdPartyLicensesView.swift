@@ -69,19 +69,23 @@ private struct ThirdPartyLicenseDetailView: View {
 
     var body: some View {
         List {
-            Section {
-                LabeledContent("Version", value: entry.package.version)
-                LabeledContent("License", value: entry.package.license)
-                if let url = URL(string: entry.package.sourceURL) {
-                    Link("Source", destination: url)
+            Group {
+                Section {
+                    LabeledContent("Version", value: entry.package.version)
+                    LabeledContent("License", value: entry.package.license)
+                    if let url = URL(string: entry.package.sourceURL) {
+                        Link("Source", destination: url)
+                            .foregroundStyle(.palette(.accentText))
+                    }
+                }
+                Section {
+                    Text(entry.text)
+                        .font(.purrdr(.command))
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("licenses.text.\(entry.package.id)")
                 }
             }
-            Section {
-                Text(entry.text)
-                    .font(.purrdr(.command))
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("licenses.text.\(entry.package.id)")
-            }
+            .listRowSurface()
         }
         .appGroupedList()
         .navigationTitle(entry.package.name)

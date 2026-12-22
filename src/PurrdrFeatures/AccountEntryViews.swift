@@ -159,30 +159,33 @@ struct ChoosePage<Value: Hashable>: View {
 
     var body: some View {
         List {
-            Section {
-                VStack(spacing: 10) {
-                    Image(systemName: "pawprint.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(.palette(.onAccent))
-                        .frame(width: 84, height: 84)
-                        .background(.palette(.accent), in: RoundedRectangle(cornerRadius: 20))
-                        .accessibilityHidden(true)
-                    Text("Purrdr Member")
-                        .font(.title2.bold())
-                    Text("A member account unlocks Purrdr Plus, notifications from your agents, and a host list that syncs across iPhone, iPad, and Android.")
-                        .font(.subheadline)
-                        .foregroundStyle(.palette(.inkSecondary))
-                        .multilineTextAlignment(.center)
+            Group {
+                Section {
+                    VStack(spacing: 10) {
+                        Image(systemName: "pawprint.fill")
+                            .font(.system(size: 40))
+                            .foregroundStyle(.palette(.onAccent))
+                            .frame(width: 84, height: 84)
+                            .background(.palette(.accent), in: RoundedRectangle(cornerRadius: 20))
+                            .accessibilityHidden(true)
+                        Text("Purrdr Member")
+                            .font(.title2.bold())
+                        Text("A member account unlocks Purrdr Plus, notifications from your agents, and a host list that syncs across iPhone, iPad, and Android.")
+                            .font(.subheadline)
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
+                    .accessibilityElement(children: .combine)
+                    .listRowBackground(Color.clear)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 12)
-                .accessibilityElement(children: .combine)
-                .listRowBackground(Color.clear)
+                Section {
+                    ChoiceRow(title: "Sign In", detail: "Already a member", identifier: "account.entry.signIn", value: value(.signIn))
+                    ChoiceRow(title: "Join as a Member", detail: "First time here. We’ll set up Plus with you.", identifier: "account.entry.join", value: value(.join))
+                }
             }
-            Section {
-                ChoiceRow(title: "Sign In", detail: "Already a member", identifier: "account.entry.signIn", value: value(.signIn))
-                ChoiceRow(title: "Join as a Member", detail: "First time here. We’ll set up Plus with you.", identifier: "account.entry.join", value: value(.join))
-            }
+            .sheetListRowSurface()
         }
         .appSheetList()
         .accessibilityIdentifier("account.signedOut")
@@ -278,44 +281,47 @@ struct JoinFlowPages: View {
 
     private var paywallPage: some View {
         List {
-            SubscriptionNoticeSection(plus: plus)
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Activate Purrdr Plus").font(.title2.bold())
-                    Text("Plus gives you notifications and host sync. Chat and terminal aren’t affected.")
-                        .font(.subheadline)
-                        .foregroundStyle(.palette(.inkSecondary))
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
-            }
-            switch plus.storefront {
-            case .loading:
-                Section { PlanOptionsSkeleton(identifier: "account.join.storefront.loading") }
-            case .paymentsDisabled:
+            Group {
+                SubscriptionNoticeSection(plus: plus)
                 Section {
-                    Label("Purchases aren’t allowed on this device, for example because of Screen Time. You can still restore a subscription you already have.", systemImage: "lock")
-                        .accessibilityIdentifier("account.join.paymentsDisabled")
-                }
-            case .unavailable:
-                Section {
-                    Text("Couldn’t load subscription options. Check your connection and try again.")
-                    Button("Try Again") { Task { await plus.loadPlans() } }
-                        .listAction()
-                }
-            case .available:
-                Section {
-                    ForEach(plus.plans) { plan in
-                        PlanRow(plan: plan, isSelected: plan.id == selectedPlan?.id) { selectedPlanID = plan.id }
-                    }
-                } footer: { // help:exempt (b) 訂閱條款就地揭露(App Store 3.1.2)
-                    if let plan = selectedPlan {
-                        Text(plan.disclosure)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Activate Purrdr Plus").font(.title2.bold())
+                        Text("Plus gives you notifications and host sync. Chat and terminal aren’t affected.")
+                            .font(.subheadline)
                             .foregroundStyle(.palette(.inkSecondary))
-                            .accessibilityIdentifier("account.join.disclosure")
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
+                }
+                switch plus.storefront {
+                case .loading:
+                    Section { PlanOptionsSkeleton(identifier: "account.join.storefront.loading") }
+                case .paymentsDisabled:
+                    Section {
+                        Label("Purchases aren’t allowed on this device, for example because of Screen Time. You can still restore a subscription you already have.", systemImage: "lock")
+                            .accessibilityIdentifier("account.join.paymentsDisabled")
+                    }
+                case .unavailable:
+                    Section {
+                        Text("Couldn’t load subscription options. Check your connection and try again.")
+                        Button("Try Again") { Task { await plus.loadPlans() } }
+                            .listAction()
+                    }
+                case .available:
+                    Section {
+                        ForEach(plus.plans) { plan in
+                            PlanRow(plan: plan, isSelected: plan.id == selectedPlan?.id) { selectedPlanID = plan.id }
+                        }
+                    } footer: { // help:exempt (b) 訂閱條款就地揭露(App Store 3.1.2)
+                        if let plan = selectedPlan {
+                            Text(plan.disclosure)
+                                .foregroundStyle(.palette(.inkSecondary))
+                                .accessibilityIdentifier("account.join.disclosure")
+                        }
                     }
                 }
             }
+            .sheetListRowSurface()
         }
         .appSheetList()
         .accessibilityIdentifier("account.join.paywall")
@@ -383,24 +389,27 @@ struct JoinFlowPages: View {
 
     private var notificationsPage: some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Turn On Notifications").font(.title2.bold())
-                    Text("Get notified when an agent needs you or finishes. It’s set up per host.")
-                        .font(.subheadline)
-                        .foregroundStyle(.palette(.inkSecondary))
+            Group {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Turn On Notifications").font(.title2.bold())
+                        Text("Get notified when an agent needs you or finishes. It’s set up per host.")
+                            .font(.subheadline)
+                            .foregroundStyle(.palette(.inkSecondary))
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
                 }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
-            }
-            Section {
-                Label {
-                    Text("Open Settings, choose a host, and turn on notifications there.")
-                } icon: {
-                    Image(systemName: "bell.badge")
+                Section {
+                    Label {
+                        Text("Open Settings, choose a host, and turn on notifications there.")
+                    } icon: {
+                        Image(systemName: "bell.badge")
+                    }
+                    .accessibilityIdentifier("account.join.notificationsHint")
                 }
-                .accessibilityIdentifier("account.join.notificationsHint")
             }
+            .sheetListRowSurface()
         }
         .appSheetList()
         .accessibilityIdentifier("account.join.notifications")

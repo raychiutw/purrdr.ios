@@ -781,28 +781,31 @@ struct MergeConfirmView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("This Account Is Already a Member")
-                            .font(.title3.weight(.bold))
-                            .accessibilityAddTraits(.isHeader)
-                        Text("That sign-in method already belongs to another member. Combine the two members into one? Both methods will then sign in to the same member, and their hosts and notification devices are combined.")
-                            .font(.subheadline)
-                            .foregroundStyle(.palette(.inkSecondary))
+                Group {
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("This Account Is Already a Member")
+                                .font(.title3.weight(.bold))
+                                .accessibilityAddTraits(.isHeader)
+                            Text("That sign-in method already belongs to another member. Combine the two members into one? Both methods will then sign in to the same member, and their hosts and notification devices are combined.")
+                                .font(.subheadline)
+                                .foregroundStyle(.palette(.inkSecondary))
+                        }
+                        .listRowBackground(Color.clear)
                     }
-                    .listRowBackground(Color.clear)
-                }
-                Section {
-                    MergeSideRow(title: "This member", side: summary.current)
-                        .accessibilityIdentifier("member.merge.current")
-                    MergeSideRow(title: "The other member", side: summary.other)
-                        .accessibilityIdentifier("member.merge.other")
-                } footer: { // help:exempt 不能合併的原因(停用原因)
-                    if !summary.canMerge {
-                        Text("Members that both have an active subscription can’t be combined. Cancel one of them first.")
-                            .accessibilityIdentifier("member.merge.blocked")
+                    Section {
+                        MergeSideRow(title: "This member", side: summary.current)
+                            .accessibilityIdentifier("member.merge.current")
+                        MergeSideRow(title: "The other member", side: summary.other)
+                            .accessibilityIdentifier("member.merge.other")
+                    } footer: { // help:exempt 不能合併的原因(停用原因)
+                        if !summary.canMerge {
+                            Text("Members that both have an active subscription can’t be combined. Cancel one of them first.")
+                                .accessibilityIdentifier("member.merge.blocked")
+                        }
                     }
                 }
+                .listRowSurface()
             }
             .appGroupedList()
             .navigationTitle("Add Sign-In Method")

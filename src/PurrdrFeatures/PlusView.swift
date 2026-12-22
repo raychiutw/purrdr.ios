@@ -69,7 +69,7 @@ public struct PlusView: View {
                 }
                 legalSection
             }
-            .listRowSurface()
+            .sheetListRowSurface()
         }
         .appSheetList()
         // 識別碼要在加底部 inset 之前套:放在 inset 之後會往下蓋掉釘住的訂閱鈕自己的 `plus.subscribe`。

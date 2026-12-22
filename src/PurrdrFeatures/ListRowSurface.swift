@@ -3,16 +3,22 @@ import SwiftUI
 import UIKit
 #endif
 
-/// 清單列底(#1558、#1562),聊天列表與設定各頁共用:一般是 `surface-list`(淺色同搜尋框的灰);寬視窗聊天列表的選取列用 `surface-selected`。
+/// 清單列底(#1558、#1562),聊天列表與設定各頁共用:grouped 清單一般是 `surface-list`(淺色同搜尋框的灰,淺色增加對比是白);
+/// 寬視窗聊天列表的選取列用 `surface-selected`;白底清單(`appSheetList`)用 `surface-field`。
 enum ListRowSurface {
     static func token(isSelected: Bool) -> PaletteToken { isSelected ? .surfaceSelected : .surfaceList }
 }
 
 extension View {
     /// 套在清單「內容」上(每一列與區段);加在 `List` 本身沒有作用。內層自己指定 `listRowBackground` 的列不受影響。
-    /// sheet 裡的清單不套:深色 sheet 的底與 `surface-list` 同色。
+    /// 配 `appGroupedList()`(頁面底是 `page`)。
     func listRowSurface() -> some View {
         listRowBackground(ListRowSurfaceBackground(token: ListRowSurface.token(isSelected: false)))
+    }
+
+    /// 配 `appSheetList()`(底是系統的白底／sheet 底):淺色增加對比時白的 `surface-list` 會看不出來,所以用 `surface-field`。
+    func sheetListRowSurface() -> some View {
+        listRowBackground(ListRowSurfaceBackground(token: .surfaceField))
     }
 }
 
