@@ -63,14 +63,14 @@ struct DisabledProminentButtonStyle: ButtonStyle {
 }
 
 /// 主色 tint(ADR-0011):給控制項與文字著色,**不是填色**。四種外觀的值等於 Asset Catalog `AccentColor`
-/// (淺色、深色是 App 綠;增加對比是較深／較亮的高對比值),用色票的 `accent` 與 `accent-text` 組出來。
+/// (淺色、深色是 App 綠,與 `accent` 同值;增加對比是較深／較亮的值,與 `accent-text` 同值)。
 struct AccentTintStyle: ShapeStyle {
-    static func token(isDark: Bool, highContrast: Bool) -> PaletteToken {
-        isDark || highContrast ? .accentText : .accent
+    static func token(highContrast: Bool) -> PaletteToken {
+        highContrast ? .accentText : .accent
     }
 
     func resolve(in environment: EnvironmentValues) -> Color {
-        Self.token(isDark: environment.colorScheme == .dark, highContrast: environment.colorSchemeContrast == .increased).color
+        Self.token(highContrast: environment.colorSchemeContrast == .increased).color
     }
 }
 

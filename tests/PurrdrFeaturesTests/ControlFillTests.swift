@@ -74,8 +74,7 @@ struct ControlFillTests {
     func accentTintEqualsAsset() throws {
         let asset = try AccentColorTests.accentColorAsset()
         for appearance in PaletteTests.Appearance.allCases {
-            let token = AccentTintStyle.token(
-                isDark: appearance == .dark || appearance == .darkHighContrast, highContrast: appearance.isHighContrast)
+            let token = AccentTintStyle.token(highContrast: appearance.isHighContrast)
             #expect(appearance.value(of: token.values) == appearance.value(of: asset), "\(appearance) \(token.rawValue)")
         }
     }
