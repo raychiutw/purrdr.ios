@@ -727,7 +727,7 @@ private struct SignInMethodsSections: View {
                     } label: {
                         Text(verbatim: identity.method.shortName)
                         if let email = identity.email {
-                            Text(verbatim: email)
+                            Text(verbatim: email).foregroundStyle(.palette(.inkSecondary))
                         }
                     }
                     .accessibilityElement(children: .contain)

@@ -49,7 +49,13 @@ struct SettingsPaletteTests {
         #expect(source.matches(".labeledContentStyle(ListRowLabeledContentStyle())").count == 1)
         let style = try #require(source.declaration("struct", "ListRowLabeledContentStyle"))
         #expect(style.contains("configuration.content.foregroundStyle(.palette(.inkSecondary))"))
-        #expect(style.contains("configuration.label.foregroundStyle(.palette(.ink), .palette(.inkSecondary))"), "名稱下的副標(登入方式的 email)也是系統次要色")
+    }
+
+    /// 樣式裡的階層寫法(`foregroundStyle(ink, inkSecondary)`)改不到系統副標,副標要自己指定顏色。
+    @Test("登入方式列的 email 副標是 ink-secondary")
+    func identityEmailUsesInkSecondary() throws {
+        let section = try #require(try SourceScan.file("MemberView.swift").declaration("struct", "SignInMethodsSections"))
+        #expect(section.matches("Text(verbatim: email).foregroundStyle(.palette(.inkSecondary))").count == 1)
     }
 
     @Test("清單內的一般動作:文字是 ink,圖示是 App 綠;破壞性是 destructive")

@@ -44,8 +44,8 @@ struct ListRowLabeledContentStyle: LabeledContentStyle {
         LabeledContent {
             configuration.content.foregroundStyle(.palette(.inkSecondary))
         } label: {
-            // 名稱下的副標(例如登入方式的 email)也是系統次要色,一起換。
-            configuration.label.foregroundStyle(.palette(.ink), .palette(.inkSecondary))
+            // 名稱下的副標改不到(階層色無效),由呼叫端指定 `ink-secondary`。
+            configuration.label
         }
         .labeledContentStyle(.automatic)
     }
