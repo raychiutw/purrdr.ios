@@ -401,8 +401,7 @@ struct HostEditorView<Bottom: View>: View {
         if let publicKey = model.devicePublicKey {
             // 金鑰三步在同一頁(#346):打開終端機、貼上指令、回來測試連線。
             ForEach(Array(model.deviceKeySteps.enumerated()), id: \.offset) { index, step in
-                HStack(alignment: .top, spacing: 12) {
-                    StepNumber(number: index + 1)
+                NumberedStep(number: index + 1) {
                     InstructionView(instruction: step)
                 }
                 .accessibilityElement(children: .contain)

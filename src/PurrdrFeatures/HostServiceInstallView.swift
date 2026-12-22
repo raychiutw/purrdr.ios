@@ -115,8 +115,6 @@ struct HostServiceInstallView: View {
                 HostInstallStepsView(
                     system: Binding(get: { chosenSystem ?? system ?? .macOS }, set: { chosenSystem = $0 }), connection: .openSSH
                 )
-                // 卡片直接放在清單頁面底上,改用清單列底才看得出來。
-                .environment(\.guideCardSurface, .surfaceList)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             } header: {

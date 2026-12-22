@@ -60,7 +60,6 @@ struct HostInstallStepsView: View {
 /// 編號的步驟卡片;帶子項目的那一步是預設收合的進階區。
 struct InstructionSteps: View {
     let steps: [AddHostGuideInstruction]
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: GuideMetrics.cardSpacing) {
@@ -75,11 +74,7 @@ struct InstructionSteps: View {
     }
 
     private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
-        // 最大幾級字時數字放在文字上面,並排會讓文字只剩很窄的一欄。
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return layout {
-            StepNumber(number: index + 1)
+        NumberedStep(number: index + 1) {
             InstructionView(instruction: instruction)
         }
         .guideCard()

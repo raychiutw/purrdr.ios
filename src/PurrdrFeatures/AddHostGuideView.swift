@@ -611,10 +611,8 @@ struct AddHostGuideView: View {
                     let note = model.notificationNote(support: push.support, isReadOnly: push.isReadOnly, isOn: push.model.state == .on)
                     VStack(alignment: .leading, spacing: 12) {
                         HostPushRow(push: push, pair: onPair)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                            .background(.palette(.surfaceList), in: .rect(cornerRadius: GuideMetrics.cardCornerRadius))
+                            .frame(minHeight: 44)
+                            .guideCard()
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("guide.notifications")
                         if let note {
@@ -633,10 +631,7 @@ struct AddHostGuideView: View {
                                     .accessibilityIdentifier("guide.notifications.kinds")
                                 PushKindToggles(push: push)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.palette(.surfaceList), in: .rect(cornerRadius: GuideMetrics.cardCornerRadius))
+                            .guideCard()
                         }
                     }
                 }

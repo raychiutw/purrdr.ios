@@ -10,38 +10,19 @@ enum GuideMetrics {
 }
 
 extension View {
-    /// 引導、指令與說明的卡片(#1563):一般是 `surface-raised`;放在 grouped 清單裡的(安裝 sheet)以
-    /// `guideCardSurface` 改用清單列底——`surface-raised` 與 grouped 頁面底同值。底與文字按鈕的 tint 用 `raisedSurface`(#1560)。
-    func guideCard() -> some View { modifier(GuideCardModifier()) }
+    /// 引導、指令與說明的卡片(#1563)。底由容器決定(`CardSurface`,和清單列底同一套),呼叫端不選。
+    func guideCard() -> some View {
+        padding(GuideMetrics.cardPadding)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .containerCardSurface(cornerRadius: GuideMetrics.cardCornerRadius)
+    }
 
     /// 卡片或清單列裡的指令框(#1563):底與外面同色階,深色時靠邊線分辨。
     func commandBox() -> some View {
         padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .raisedSurface(cornerRadius: 12, bordered: true)
-    }
-}
-
-private struct GuideCardModifier: ViewModifier {
-    @Environment(\.guideCardSurface) private var surface
-
-    func body(content: Content) -> some View {
-        content
-            .padding(GuideMetrics.cardPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .raisedSurface(cornerRadius: GuideMetrics.cardCornerRadius, surface: surface)
-    }
-}
-
-private struct GuideCardSurfaceKey: EnvironmentKey {
-    static let defaultValue = PaletteToken.surfaceRaised
-}
-
-extension EnvironmentValues {
-    /// 引導卡片的底。
-    var guideCardSurface: PaletteToken {
-        get { self[GuideCardSurfaceKey.self] }
-        set { self[GuideCardSurfaceKey.self] = newValue }
     }
 }
 
@@ -57,5 +38,22 @@ struct StepNumber: View {
             .frame(width: size, height: size)
             .background(.palette(.accent), in: .circle)
             .accessibilityHidden(true)
+    }
+}
+
+/// 一步:編號加內容(#1563)。大字級時編號放在內容上面,並排會把文字擠窄;編號的放大有上限。
+struct NumberedStep<Content: View>: View {
+    let number: Int
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            StepNumber(number: number)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            content
+        }
     }
 }

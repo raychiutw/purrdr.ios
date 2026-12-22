@@ -55,6 +55,7 @@ extension View {
             .background(AppSurface.groupedPage)
             .listRowBackground(AppSurface.groupedRow)
             .environment(\.listRowSurfaceToken, .surfaceList)
+            .environment(\.cardSurface, .groupedList)
     }
 }
 
@@ -75,6 +76,7 @@ extension View {
         scrollContentBackground(.hidden)
             .labelStyle(.brandIcon)
             .environment(\.listRowSurfaceToken, .surfaceField)
+            .environment(\.cardSurface, .sheetList)
     }
 
     /// 有 detent 的 sheet:只設 `presentationDetents`,不蓋 sheet 的系統玻璃(`GlassLevelUsageTests` 守門)。
