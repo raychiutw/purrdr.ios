@@ -147,13 +147,14 @@ struct ConversationBranchTests {
         let drafts: DraftStore
     }
 
-    private static func chat(offlineQueue: Bool = false) async throws -> Chat {
+    private static func chat(offlineQueue: Bool = false, sendWhenDone: SendWhenDoneModel? = nil) async throws -> Chat {
         let shell = try LocalShellHost.temporary()
         try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
         let drafts = DraftStore()
-        let stages = offlineQueue
+        var stages = offlineQueue
             ? SendStages(offlineQueue: OfflineQueueStep(queue: OfflineQueueTests.queue())) : SendStages()
+        stages.sendWhenDone = sendWhenDone.map { SendWhenDoneStep(model: $0) }
         let model = ConversationModel(
             client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)),
             paneID: paneID, knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: TestClock().clock,
@@ -271,6 +272,29 @@ struct ConversationBranchTests {
         chat.model.putBack(entry.id)
         #expect(chat.model.draft == "斷線時打的")
         #expect(chat.model.queuedPrompts.isEmpty)
+    }
+
+
+    /// 「做完再送」的佇列在主機上:換了 session 主機就暫停;聊天看得到原因,點編輯可放回輸入框。
+    @Test("做完再送帶舊 session:分支後佇列仍在、顯示暫停原因,可放回輸入框")
+    func sendWhenDoneAfterBranch() async throws {
+        let host = FakeSendWhenDoneHost(queues: [
+            SendWhenDoneQueue(
+                paneID: Self.paneID, items: [SendWhenDoneItem(id: "q1", text: "做完跑測試", expectedSession: ConversationModelTests.sessionID)],
+                pause: .sessionChanged),
+        ])
+        let queue = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
+        let chat = try await Self.chat(sendWhenDone: queue)
+        let running = Task { await queue.run() }
+        defer { running.cancel() }
+        try await waitUntil { await MainActor.run { queue.hasLoaded } }
+
+        try await Self.branch(chat)
+
+        #expect(chat.model.sendWhenDone?.pause == .sessionChanged, "畫面依它顯示原因")
+        #expect(chat.model.sendWhenDone?.items.map(\.text) == ["做完跑測試"])
+        await chat.model.editSendWhenDone("q1")
+        #expect(chat.model.draft == "做完跑測試")
     }
 
 }
