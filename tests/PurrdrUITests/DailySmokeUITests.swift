@@ -274,7 +274,8 @@ final class DailySmokeUITests: XCTestCase {
             app.conversationMoreItem("menu.model").tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "sheet 裡沒有模型勾選列")
             let effortRow = app.element("model.effort")
-            XCTAssertTrue(effortRow.waitUntilExists(timeout: 10), "sheet 裡沒有推理強度列")
+            // 模型清單比半高的 sheet 長時,推理強度列在畫面外(清單是 lazy 的):先捲到位。
+            XCTAssertTrue(app.scrollIntoView(effortRow, timeout: 10), "sheet 裡沒有推理強度列")
             effortRow.tap()
             XCTAssertTrue(app.element("effort.picker").waitUntilExists(timeout: 15), "子頁沒有層級勾選列")
             let high = app.buttons.matching(NSPredicate(format: "label CONTAINS 'High' AND NOT label CONTAINS 'Extra'")).firstMatch
