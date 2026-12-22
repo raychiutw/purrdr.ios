@@ -466,7 +466,7 @@ public struct ConversationView: View {
                             .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .padding(10)
-                            .background(.palette(.surfaceRaised), in: .rect(cornerRadius: 12))
+                            .raisedSurface(cornerRadius: 12)
                             .accessibilityIdentifier("conversation.missingSession.command")
                         Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                             .secondaryInlineButton(size: .compact)
@@ -603,7 +603,8 @@ struct ConversationItemView: View {
             ToolRunView(run: run)
         case .skill(let skill):
             // skill 名稱用系統綠(實機回報 2026-11-20)。
-            CapsuleNote(text: Text("Loaded skill: \(Text(verbatim: skill.name).foregroundStyle(.tint))"), symbol: "book.closed")
+            let name = Text(verbatim: skill.name).foregroundStyle(.palette(.accentText))
+            CapsuleNote(text: Text("Loaded skill: \(name)"), symbol: "book.closed")
                 .accessibilityIdentifier("conversation.skill")
         case .note(let note):
             if let kind = note.interruption {
@@ -888,6 +889,7 @@ struct AwayDividerView: View {
                     Text(Self.text(summary))
                     Image(systemName: "chevron.down")
                         .imageScale(.small)
+                        .foregroundStyle(.palette(.accentText))
                         .rotationEffect(.degrees(isCollapsed ? -90 : 0))
                         .accessibilityHidden(true)
                 }
@@ -986,6 +988,16 @@ struct ToolRunView: View {
                 }
             }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .raisedSurface(cornerRadius: 12)
+        // 整張收合卡(含內距)都能點開(#1560);展開後收合仍只在標頭,不搶內層步驟的點按。
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if !expanded.wrappedValue { withAnimation { expanded.wrappedValue = true } }
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conversation.toolRun")
     }
 }

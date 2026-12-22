@@ -294,6 +294,15 @@ extension XCUIApplication {
         XCTAssertTrue(waitForConversationScreen(), "沒有開出聊天畫面", file: file, line: line)
     }
 
+    /// 對話內容載入完成:有 Agent 訊息、載入骨架不在。不拿使用者訊息當訊號——列表是 lazy、打開時停在最新,
+    /// 較早的列依內容高度可能在畫面外、不在 accessibility tree。
+    @MainActor
+    @discardableResult
+    func waitForConversationContent(timeout: TimeInterval = 10) -> Bool {
+        element("conversation.agent").waitUntilExists(timeout: timeout)
+            && element("conversation.loading").waitUntilGone(timeout: timeout)
+    }
+
     /// 聊天畫面已出現:用量環在頂列、或(AX 字級時系統把它收進溢出選單)對話列表在畫面上。
     /// 只看用量環會在最大字級下誤判沒開出聊天;列表的識別碼只有聊天畫面有,不會被聊天列表誤認。
     @MainActor

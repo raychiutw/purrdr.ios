@@ -147,11 +147,11 @@ struct AgentImageCardView: View {
             AgentFileCardDetails(card: card, display: display, identifier: "conversation.agentImage")
             preview
                 .frame(maxWidth: .infinity, minHeight: Self.thumbnailHeight, maxHeight: Self.thumbnailHeight)
-                .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                .raisedSurface(cornerRadius: 8, bordered: true)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+        .raisedSurface(cornerRadius: 12)
         .listContextMenu {
             Button("Copy Path", systemImage: "document.on.document") { Clipboard.copy(card.file.path) }
         }
@@ -186,13 +186,13 @@ struct AgentImageCardView: View {
         } else if decodeFailed {
             Text("This file isn’t an image Purrdr can show.")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("conversation.agentImage.note")
         } else if let note = imageDisplay.note {
             VStack(spacing: 8) {
                 Text(note)
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("conversation.agentImage.note")
                 if imageDisplay.offersLoad {

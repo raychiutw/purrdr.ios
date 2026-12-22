@@ -498,14 +498,14 @@ extension View {
 
 // MARK: - 提示
 
-/// 輸入列上方的提示卡外觀(Shell 模式、核准理由共用):整寬、`.bar` 底、圓角 12。
+/// 輸入列上方的提示卡外觀(Shell 模式、核准理由共用):整寬、卡片底、圓角 12。
 private struct ComposerHintCard: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(AppSurface.card, in: RoundedRectangle(cornerRadius: 12))
+            .raisedSurface(cornerRadius: 12)
     }
 }
 
@@ -517,7 +517,7 @@ private struct ComposerHintLabel: View {
     var body: some View {
         Label(text, systemImage: symbol)
             .font(.footnote)
-            .foregroundStyle(.primary)
+            .foregroundStyle(.palette(.ink))
             .keepsIconColor()
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -542,7 +542,7 @@ struct DenyReasonHint: View {
             // 44pt 要放在按鈕的 label 裡(frame 在按鈕外面只撐版面,觸控目標與 accessibility 節點仍是文字那 16pt)。
             Button(action: cancel) { HitTarget("Send as a Normal Message") }
             .font(.footnote.weight(.semibold))
-            .listAction()
+            .foregroundStyle(.palette(.accentText))
             .accessibilityIdentifier("composer.denyReasonHint.cancel")
         }
         .modifier(ComposerHintCard())

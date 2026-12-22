@@ -346,7 +346,9 @@ final class ConversationUITests: XCTestCase {
         let run = app.element("conversation.toolRun")
         XCTAssertTrue(app.revealInConversation(run), "沒有工具串")
         XCTAssertFalse(app.buttons["Read Full Output"].exists, "展開前不該有「讀取全文」")
-        run.tap()
+        // 整張收合卡都是點按範圍(#1560):高度至少 44pt,點右上角的內距(標頭按鈕以外)也要展開。
+        XCTAssertGreaterThanOrEqual(run.frame.height, 44, "收合的工具串卡片太矮")
+        run.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: run.frame.width - 3, dy: 3)).tap()
         let step = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Bash")).firstMatch
         XCTAssertTrue(step.waitUntilExists(timeout: 5), "展開工具串後沒有 Bash 步驟")
         step.tap()
@@ -802,7 +804,7 @@ final class ConversationUITests: XCTestCase {
     func testComposerStaysAtBottomWhileConversationLoads() {
         // 基準：同一台模擬器上載入完成後的輸入框位置(不寫死機型幾何)。
         let loaded = openLedger()
-        XCTAssertTrue(loaded.element("conversation.user").waitUntilExists(timeout: 10), "對話沒有載入完成")
+        XCTAssertTrue(loaded.waitForConversationContent(), "對話沒有載入完成")
         let loadedText = loaded.element("composer.text")
         XCTAssertTrue(loadedText.waitUntilExists(timeout: 5), "載入完成後沒有輸入列")
         let expected = loadedText.frame
