@@ -355,7 +355,7 @@ struct CodeBlockView: View {
                 highlighted = HighlightedCode(code: code, text: Self.attributed(segments))
             }
         }
-        .background(.palette(.surfaceRaised), in: ContentFrame.shape)
+        .raisedSurface(in: ContentFrame.shape)
         .clipShape(ContentFrame.shape)
         .overlay(ContentFrame.shape.strokeBorder(.palette(.separator)))
         #if canImport(UIKit)

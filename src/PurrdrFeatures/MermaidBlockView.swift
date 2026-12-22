@@ -119,7 +119,7 @@ struct MermaidBlockView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .overlay(ContentFrame.shape.strokeBorder(.separator))
+        .overlay(ContentFrame.shape.strokeBorder(.palette(.separator)))
         .accessibilityLabel(Text("Diagram"))
         .accessibilityHint(Text("Opens the diagram larger."))
         .accessibilityIdentifier("conversation.mermaid")
@@ -145,12 +145,12 @@ struct MermaidBlockView: View {
         VStack(alignment: .leading, spacing: 6) {
             ErrorLabel(Self.reason(failure), area: "MermaidBlockView", error: Self.descriptor(failure))
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("conversation.mermaid.failure")
             if case .syntax(let detail) = failure {
                 Text(verbatim: detail)
                     .font(.purrdr(.identifier))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }

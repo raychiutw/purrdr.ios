@@ -43,20 +43,20 @@ struct AgentFileThumbnailView: View {
                 .scaledToFill()
                 .frame(width: Self.size.width, height: Self.size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator) }
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.palette(.separator)) }
         } else {
             let badge = AgentFileRowDisplay(file: card.file, thumbnail: nil, open: nil).badge
-            RoundedRectangle(cornerRadius: 8)
-                .fill(.fill.quaternary)
+            Color.clear
+                .raisedSurface(cornerRadius: 8, bordered: true)
                 .overlay {
                     if badge.isEmpty {
                         Image(systemName: display.symbol)
                             .font(.title3)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.palette(.inkSecondary))
                     } else {
                         Text(verbatim: badge)
                             .font(.purrdr(.fileBadge))
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .minimumScaleFactor(0.7)
                             .lineLimit(1)
                             .padding(.horizontal, 2)

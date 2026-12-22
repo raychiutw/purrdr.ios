@@ -46,7 +46,7 @@ struct HostSentImageView: View {
                     .resizable()
                     .modifier(SentImageFit(isGrid: layout.isGrid))
                     .frame(width: box.width, height: box.height)
-                    .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
+                    .raisedSurface(cornerRadius: BubbleImageLayout.cornerRadius)
                     .clipShape(RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
             }
             .buttonStyle(.pressableThumbnail(cornerRadius: BubbleImageLayout.cornerRadius))
@@ -60,7 +60,7 @@ struct HostSentImageView: View {
         } else if isLoading {
             ProgressView()
                 .frame(width: box.width, height: box.height)
-                .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
+                .raisedSurface(cornerRadius: BubbleImageLayout.cornerRadius)
                 .accessibilityLabel(Text("Loading image"))
                 .accessibilityIdentifier("conversation.sentImage.loading")
         } else {
@@ -75,11 +75,11 @@ struct HostSentImageView: View {
         let body = VStack(alignment: .trailing, spacing: 4) {
             Label("Image", systemImage: "photo")
                 .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .keepsIconColor()
             Text(note)
                 .font(.caption2)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("conversation.sentImage.note")
@@ -125,11 +125,11 @@ struct UnavailableImageView: View {
         VStack(alignment: .trailing, spacing: 4) {
             Label("Image", systemImage: "photo")
                 .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .keepsIconColor()
             Text(UnavailableImageNote.text)
                 .font(.caption2)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)

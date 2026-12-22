@@ -33,16 +33,19 @@ struct PaletteTests {
                   reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
         Exception(token: .onBubbleUser, background: .bubbleUser, appearance: .dark,
                   reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
-    ]
+    ] + [PaletteToken.surfaceChat, .surfaceCard, .surfaceRaised].map {
+        Exception(token: .usageAmple, background: $0, appearance: .light,
+                  reason: "使用者 2026-12-17 對 App 綠的決定(#1416):用量環「充足」沿用 App 綠,淺色一般外觀約 2.2～2.5:1(百分比另有文字)")
+    }
 
     static let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
 
-    @Test("token 名稱就是色票清單的 31 個")
+    @Test("token 名稱就是色票清單的 34 個")
     func names() {
         let expected = """
         page surface-chat surface-card surface-field surface-list surface-selected surface-inset surface-raised separator ink ink-secondary \
         accent on-accent accent-text bubble-user on-bubble-user bubble-agent on-bubble-agent status-working status-needs-you \
-        status-idle destructive badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6
+        status-idle destructive usage-ample usage-low usage-depleted badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6
         """.split(separator: " ").map(String.init)
         #expect(PaletteToken.allCases.map(\.rawValue) == expected)
     }
@@ -58,6 +61,24 @@ struct PaletteTests {
     @Test("連結色要宣告會出現在 Agent 泡泡上,對比才算得到(#1559)")
     func linkColorDeclaresBubbleBackground() {
         #expect(PaletteToken.accentText.backgrounds.contains(.bubbleAgent))
+    }
+
+    /// 泡泡裡的行內程式碼、泡泡外的區塊與卡片都只靠底色差分辨(#1560):四種外觀各算一次。
+    @Test("區塊底與它下面的底分得出來", arguments: [
+        (PaletteToken.surfaceInset, PaletteToken.bubbleAgent), (.surfaceRaised, .surfaceChat),
+    ])
+    func surfacesAreDistinguishable(surface: PaletteToken, base: PaletteToken) {
+        for appearance in Appearance.allCases {
+            let ratio = appearance.value(of: surface.values).contrastRatio(with: appearance.value(of: base.values))
+            #expect(ratio >= 1.1, "\(surface.rawValue) 對 \(base.rawValue) \(appearance) 只有 \(ratio)")
+        }
+    }
+
+    @Test("卡片上的狀態圖示與錯誤字要宣告會出現在 `surface-raised`,對比才算得到(#1560)", arguments: [
+        PaletteToken.statusWorking, .statusNeedsYou, .statusIdle, .destructive,
+    ])
+    func statusColorsDeclareRaisedBackground(token: PaletteToken) {
+        #expect(token.backgrounds.contains(.surfaceRaised))
     }
 
     @Test("對比", arguments: PaletteToken.allCases)
@@ -103,6 +124,50 @@ struct PaletteTests {
         #expect(onAccent.contrastRatio(with: accent) >= minimum)
         #expect(PaletteToken.bubbleUser.values.value(isDark: appearance == .dark || appearance == .darkHighContrast, highContrast: appearance.isHighContrast) == accent)
         #expect(appearance.value(of: PaletteToken.onBubbleUser.values) == onAccent)
+    }
+
+    static func composite(_ top: ThemeColor, over bottom: ThemeColor, alpha: Double) -> ThemeColor {
+        func mix(_ a: UInt8, _ b: UInt8) -> UInt8 { UInt8((Double(a) * alpha + Double(b) * (1 - alpha)).rounded()) }
+        return ThemeColor(red: mix(top.red, bottom.red), green: mix(top.green, bottom.green), blue: mix(top.blue, bottom.blue))
+    }
+
+    /// 用量環的軌道是半透明的系統 `tertiarySystemFill`(118,118,128;淺色 α.12、深色 α.24),疊在實際底上算。
+    @Test("用量環三級對疊出來的軌道 ≥ 3:1", arguments: [PaletteToken.usageAmple, .usageLow, .usageDepleted])
+    func usageOnTrack(token: PaletteToken) {
+        #expect(token.role == .graphic)
+        #expect(Set(token.backgrounds).isSuperset(of: [.surfaceChat, .surfaceCard, .surfaceRaised]))
+        let fill = ThemeColor(red: 118, green: 118, blue: 128)
+        for appearance in Appearance.allCases {
+            // #1416 的知情取捨:充足的淺色一般外觀不查。
+            if token == .usageAmple && appearance == .light { continue }
+            let isDark = appearance == .dark || appearance == .darkHighContrast
+            for background in token.backgrounds {
+                let track = Self.composite(fill, over: appearance.value(of: background.values), alpha: isDark ? 0.24 : 0.12)
+                let ratio = appearance.value(of: token.values).contrastRatio(with: track)
+                #expect(ratio >= 3, "\(token.rawValue) 對 \(background.rawValue) 上的軌道 \(appearance) 只有 \(ratio)")
+            }
+        }
+    }
+
+    /// 請求卡是系統玻璃(`floatingGlass`),疊出來的顏色算不出來,所以取模擬器截圖上量到的卡片底範圍
+    /// (聊天底後面;捲到別的內容上時系統自己調整)。卡上的列、預覽與輸入框是不透明色票,由 `contrast` 算。
+    static let glassCards: [(Appearance, [String])] = [
+        (.light, ["FAFAFA", "FDFDFD"]), (.lightHighContrast, ["FBFBFB", "FEFEFE"]),
+        (.dark, ["1F1F1F", "232323"]), (.darkHighContrast, ["1D1D1D", "1F1F1F"]),
+    ]
+
+    @Test("玻璃請求卡上直接寫的字與圖示對量到的卡片底達標", arguments: [
+        PaletteToken.ink, .inkSecondary, .accentText, .statusNeedsYou, .destructive,
+    ])
+    func textOnGlassCard(token: PaletteToken) {
+        for (appearance, fills) in Self.glassCards {
+            for hex in fills {
+                guard let fill = ThemeColor(hex: "#" + hex) else { Issue.record("色碼 \(hex)"); continue }
+                let ratio = appearance.value(of: token.values).contrastRatio(with: fill)
+                let minimum = appearance.isHighContrast ? 7.0 : 4.5
+                #expect(ratio >= minimum, "\(token.rawValue) 對玻璃卡 \(hex) \(appearance) 只有 \(ratio)")
+            }
+        }
     }
 
     @Test("淺色紅字對清單列灰要 ≥ 4.5:1(#C70014)")
