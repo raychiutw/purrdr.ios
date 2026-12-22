@@ -84,19 +84,22 @@ public struct AgentAvatarStyle: Equatable, Sendable {
     public var normal: RGB
     /// 「增加對比」時的底色(更深)。
     public var highContrast: RGB
+    /// app 內頭像用的色票 `avatar-1…6` 編號(#1558);`normal`／`highContrast` 是即時動態與小工具仍在用的底色。
+    public var paletteSlot: Int
 
-    public init(letter: String?, normal: RGB, highContrast: RGB) {
+    public init(letter: String?, normal: RGB, highContrast: RGB, paletteSlot: Int = 6) {
         self.letter = letter
         self.normal = normal
         self.highContrast = highContrast
+        self.paletteSlot = paletteSlot
     }
 
-    public static let claude = AgentAvatarStyle(letter: "C", normal: RGB(0x8A, 0x5A, 0x48), highContrast: RGB(0x6D, 0x47, 0x39))
-    public static let codex = AgentAvatarStyle(letter: "X", normal: RGB(0x6B, 0x62, 0x58), highContrast: RGB(0x55, 0x4E, 0x46))
-    public static let gemini = AgentAvatarStyle(letter: "G", normal: RGB(0x4A, 0x5F, 0x86), highContrast: RGB(0x3E, 0x50, 0x71))
-    public static let opencode = AgentAvatarStyle(letter: "O", normal: RGB(0x8A, 0x4F, 0x66), highContrast: RGB(0x6D, 0x3A, 0x4F))
-    public static let copilot = AgentAvatarStyle(letter: "P", normal: RGB(0x6A, 0x58, 0x84), highContrast: RGB(0x58, 0x49, 0x6E))
-    public static let antigravity = AgentAvatarStyle(letter: "A", normal: RGB(0x4A, 0x5F, 0x86), highContrast: RGB(0x3E, 0x50, 0x71))
+    public static let claude = AgentAvatarStyle(letter: "C", normal: RGB(0x8A, 0x5A, 0x48), highContrast: RGB(0x6D, 0x47, 0x39), paletteSlot: 1)
+    public static let codex = AgentAvatarStyle(letter: "X", normal: RGB(0x6B, 0x62, 0x58), highContrast: RGB(0x55, 0x4E, 0x46), paletteSlot: 4)
+    public static let gemini = AgentAvatarStyle(letter: "G", normal: RGB(0x4A, 0x5F, 0x86), highContrast: RGB(0x3E, 0x50, 0x71), paletteSlot: 2)
+    public static let opencode = AgentAvatarStyle(letter: "O", normal: RGB(0x8A, 0x4F, 0x66), highContrast: RGB(0x6D, 0x3A, 0x4F), paletteSlot: 5)
+    public static let copilot = AgentAvatarStyle(letter: "P", normal: RGB(0x6A, 0x58, 0x84), highContrast: RGB(0x58, 0x49, 0x6E), paletteSlot: 3)
+    public static let antigravity = AgentAvatarStyle(letter: "A", normal: RGB(0x4A, 0x5F, 0x86), highContrast: RGB(0x3E, 0x50, 0x71), paletteSlot: 2)
     /// 沒有專屬配色的種類:中性色。
     public static let neutral = AgentAvatarStyle(letter: nil, normal: RGB(0x5A, 0x5A, 0x5F), highContrast: RGB(0x50, 0x50, 0x55))
 

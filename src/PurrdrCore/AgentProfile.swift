@@ -66,18 +66,22 @@ public struct AgentAvatar: Equatable, Sendable {
     public let letter: String?
     public let normal: Color
     public let highContrast: Color
+    /// 色票 `avatar-1…6` 的編號。
+    public let paletteSlot: Int
 
-    public init(letter: String?, normal: Color, highContrast: Color) {
+    public init(letter: String?, normal: Color, highContrast: Color, paletteSlot: Int = 6) {
         self.letter = letter
         self.normal = normal
         self.highContrast = highContrast
+        self.paletteSlot = paletteSlot
     }
 
     /// 由共用的色票(`AgentAvatarStyle`,小工具也用同一份)建立。
     public init(_ style: AgentAvatarStyle) {
         self.init(
             letter: style.letter, normal: Color(red: style.normal.red, green: style.normal.green, blue: style.normal.blue),
-            highContrast: Color(red: style.highContrast.red, green: style.highContrast.green, blue: style.highContrast.blue))
+            highContrast: Color(red: style.highContrast.red, green: style.highContrast.green, blue: style.highContrast.blue),
+            paletteSlot: style.paletteSlot)
     }
 
     /// 沒有專屬配色的種類:中性色。

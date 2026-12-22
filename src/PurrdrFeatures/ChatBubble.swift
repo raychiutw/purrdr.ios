@@ -19,7 +19,6 @@ enum ChatBubbleMetrics {
     static let verticalPadding: CGFloat = 9
     static let cornerRadius: CGFloat = 18
 
-
     /// 泡泡(含內距)最寬佔聊天內容寬的比例(定案稿:Agent 88%、使用者 80%);程式碼、表格、卡片用全寬。
     static func maximumWidth(_ kind: ChatBubbleKind, contentWidth: CGFloat) -> CGFloat {
         contentWidth * (kind == .agent ? 0.88 : 0.8)

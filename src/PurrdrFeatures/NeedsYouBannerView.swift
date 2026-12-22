@@ -60,11 +60,11 @@ private struct NeedsYouBannerCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         title
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(.palette(.ink))
                         if let message = content.message {
                             Text(verbatim: message)
                                 .font(.footnote)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .lineLimit(2)
                         }
                     }
@@ -81,7 +81,7 @@ private struct NeedsYouBannerCard: View {
             Button(action: dismiss) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
