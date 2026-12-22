@@ -33,16 +33,19 @@ struct PaletteTests {
                   reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
         Exception(token: .onBubbleUser, background: .bubbleUser, appearance: .dark,
                   reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
-    ]
+    ] + [PaletteToken.surfaceChat, .surfaceCard, .surfaceRaised].map {
+        Exception(token: .usageAmple, background: $0, appearance: .light,
+                  reason: "#1416 知情取捨:用量環「充足」是 App 綠,淺色一般外觀約 2.2～2.5:1(百分比另有文字)")
+    }
 
     static let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
 
-    @Test("token 名稱就是色票清單的 31 個")
+    @Test("token 名稱就是色票清單的 34 個")
     func names() {
         let expected = """
         page surface-chat surface-card surface-field surface-list surface-selected surface-inset surface-raised separator ink ink-secondary \
         accent on-accent accent-text bubble-user on-bubble-user bubble-agent on-bubble-agent status-working status-needs-you \
-        status-idle destructive badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6
+        status-idle destructive usage-ample usage-low usage-depleted badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6
         """.split(separator: " ").map(String.init)
         #expect(PaletteToken.allCases.map(\.rawValue) == expected)
     }
@@ -121,6 +124,50 @@ struct PaletteTests {
         #expect(onAccent.contrastRatio(with: accent) >= minimum)
         #expect(PaletteToken.bubbleUser.values.value(isDark: appearance == .dark || appearance == .darkHighContrast, highContrast: appearance.isHighContrast) == accent)
         #expect(appearance.value(of: PaletteToken.onBubbleUser.values) == onAccent)
+    }
+
+    static func composite(_ top: ThemeColor, over bottom: ThemeColor, alpha: Double) -> ThemeColor {
+        func mix(_ a: UInt8, _ b: UInt8) -> UInt8 { UInt8((Double(a) * alpha + Double(b) * (1 - alpha)).rounded()) }
+        return ThemeColor(red: mix(top.red, bottom.red), green: mix(top.green, bottom.green), blue: mix(top.blue, bottom.blue))
+    }
+
+    /// 用量環的軌道是半透明的系統 `tertiarySystemFill`(118,118,128;淺色 α.12、深色 α.24),疊在實際底上算。
+    @Test("用量環三級對疊出來的軌道 ≥ 3:1", arguments: [PaletteToken.usageAmple, .usageLow, .usageDepleted])
+    func usageOnTrack(token: PaletteToken) {
+        #expect(token.role == .graphic)
+        #expect(Set(token.backgrounds).isSuperset(of: [.surfaceChat, .surfaceCard, .surfaceRaised]))
+        let fill = ThemeColor(red: 118, green: 118, blue: 128)
+        for appearance in Appearance.allCases {
+            // #1416 的知情取捨:充足的淺色一般外觀不查。
+            if token == .usageAmple && appearance == .light { continue }
+            let isDark = appearance == .dark || appearance == .darkHighContrast
+            for background in token.backgrounds {
+                let track = Self.composite(fill, over: appearance.value(of: background.values), alpha: isDark ? 0.24 : 0.12)
+                let ratio = appearance.value(of: token.values).contrastRatio(with: track)
+                #expect(ratio >= 3, "\(token.rawValue) 對 \(background.rawValue) 上的軌道 \(appearance) 只有 \(ratio)")
+            }
+        }
+    }
+
+    /// 請求卡是系統玻璃(`floatingGlass`),疊出來的顏色算不出來,所以取模擬器截圖上量到的卡片底範圍
+    /// (聊天底後面;捲到別的內容上時系統自己調整)。卡上的列、預覽與輸入框是不透明色票,由 `contrast` 算。
+    static let glassCards: [(Appearance, [String])] = [
+        (.light, ["FAFAFA", "FDFDFD"]), (.lightHighContrast, ["FBFBFB", "FEFEFE"]),
+        (.dark, ["1F1F1F", "232323"]), (.darkHighContrast, ["1F1F1F", "2E2E30"]),
+    ]
+
+    @Test("玻璃請求卡上直接寫的字與圖示對量到的卡片底達標", arguments: [
+        PaletteToken.ink, .inkSecondary, .accentText, .statusNeedsYou, .destructive,
+    ])
+    func textOnGlassCard(token: PaletteToken) {
+        for (appearance, fills) in Self.glassCards {
+            for hex in fills {
+                guard let fill = ThemeColor(hex: "#" + hex) else { Issue.record("色碼 \(hex)"); continue }
+                let ratio = appearance.value(of: token.values).contrastRatio(with: fill)
+                let minimum = appearance.isHighContrast ? 7.0 : 4.5
+                #expect(ratio >= minimum, "\(token.rawValue) 對玻璃卡 \(hex) \(appearance) 只有 \(ratio)")
+            }
+        }
     }
 
     @Test("淺色紅字對清單列灰要 ≥ 4.5:1(#C70014)")

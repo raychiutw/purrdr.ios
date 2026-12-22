@@ -34,10 +34,10 @@ struct ColorHexGuardTests {
     static let wifiExceptionPath = "src/PurrdrCore/BrandColor.swift"
     static let wifiExceptionDeclaration = "static let dataUsageWifi = ThemeColor("
     /// 以**整檔**列出的語意色表例外(相對路徑、檔內唯一的型別、理由);不是放行某種寫法:
-    /// - `CodeSyntaxPalette`:程式碼上色的語意色(函式名稱等),與 spec 排除的 highlight.js 主題同類,不是 app 的品牌色。
+    /// - `Palette+Syntax.swift` 的 `CodeSyntaxPalette`:程式碼上色的語意色(函式名稱等),與 spec 排除的 highlight.js 主題同類,不是 app 的品牌色。
     /// - `MermaidNamedColors`:把使用者 Mermaid 圖裡的 CSS 具名色(`green`、`lime`…)轉成 RGB 的對照表,是解析資料、不是 app 畫的顏色。
     static let fileExceptions: [(path: String, declaration: String)] = [
-        ("src/PurrdrFeatures/CodeSyntaxPalette.swift", "enum CodeSyntaxPalette"),
+        ("src/PurrdrFeatures/Palette+Syntax.swift", "enum CodeSyntaxPalette"),
         ("src/PurrdrCore/MermaidNamedColors.swift", "enum MermaidNamedColors"),
     ]
 
@@ -282,7 +282,7 @@ struct ColorHexGuardTests {
             #expect(!text.contains("colorHex:exempt"), "整檔例外不另用單行例外")
         }
         let sample = "enum CodeSyntaxPalette {\n    let a = 0x2F5F00\n}"  // colorHex:exempt 掃描器樣本
-        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/CodeSyntaxPalette.swift", text: sample)]).isEmpty)
+        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/Palette+Syntax.swift", text: sample)]).isEmpty)
         #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/Other.swift", text: sample)]).count == 1, "別的檔案同名型別不放行")
         // 日後把別的宣告塞進例外檔,最上層宣告就不再等於預期
         #expect(Self.topLevelDeclarations(of: sample + "\nstruct Sneaky {}") == ["enum CodeSyntaxPalette", "struct Sneaky"])

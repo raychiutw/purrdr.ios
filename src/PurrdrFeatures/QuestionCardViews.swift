@@ -191,6 +191,7 @@ private struct QuestionPageView: View {
             }
         }
         .font(.footnote)
+        .foregroundStyle(.palette(.accentText))
         .padding(.leading, 14)
         if isExpanded {
             ScrollView(.horizontal) {

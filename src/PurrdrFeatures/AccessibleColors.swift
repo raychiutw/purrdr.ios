@@ -163,7 +163,8 @@ extension AccessibleColors {
         }
     }
 
-    static let planUsageAmple = accent
+    /// 三級的值在色票(`usage-ample`／`usage-low`／`usage-depleted`,#1560)。
+    static let planUsageAmple = PaletteToken.usageAmple.values
 
     /// 用量條與用量環的軌道:系統 `tertiarySystemFill`(rgba 118,118,128,淺色 α.12、深色 α.24),不手刻顏色(#646)。
     static var usageTrack: Color {
@@ -174,20 +175,9 @@ extension AccessibleColors {
         #endif
     }
 
-    static let planUsageLow = ContrastPalette(
-        light: ThemeColor(red: 0x9E, green: 0x6E, blue: 0x40),             // 系統橙對白底 2.2:1 不足,淺色自訂;對白 4.4:1、白卡軌道 3.8:1、grouped 軌道 3.4:1
-        dark: ThemeColor(red: 0xFF, green: 0x92, blue: 0x30),              // 深色用系統橙(對軌道與卡片底 ≥ 4.3:1)
-        lightHighContrast: ThemeColor(red: 0x7D, green: 0x52, blue: 0x30),
-        darkHighContrast: ThemeColor(red: 0xFF, green: 0xB3, blue: 0x40),
-        usesSystemInDark: true
-    )
+    static let planUsageLow = PaletteToken.usageLow.values
 
-    static let planUsageDepleted = ContrastPalette(
-        light: ThemeColor(red: 0xB0, green: 0x64, blue: 0x5D),
-        dark: ThemeColor(red: 0xC9, green: 0x80, blue: 0x78),
-        lightHighContrast: ThemeColor(red: 0x84, green: 0x3D, blue: 0x38),
-        darkHighContrast: ThemeColor(red: 0xEF, green: 0xAE, blue: 0xA7)
-    )
+    static let planUsageDepleted = PaletteToken.usageDepleted.values
 }
 
 extension AccessibleColors {

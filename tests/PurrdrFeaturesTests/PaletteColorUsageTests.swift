@@ -6,14 +6,11 @@ import Testing
 /// 以 token 比對:註解與字串字面值不算。
 @Suite("色票用法守門")
 struct PaletteColorUsageTests {
-    /// 色票單一來源,不掃。
-    static let source = "Palette.swift"
+    /// 色票模組(定義來源,不掃):畫面用的 token 與程式碼語法色。
+    static let sources: Set<String> = ["Palette.swift", "Palette+Syntax.swift"]
 
     /// 待改名單:尚有直接用色的檔案。改乾淨(或刪掉)就要從這裡拿掉。
     static let pending: Set<String> = [
-        // MARK: #1560 泡泡裡外的區塊與卡片(剩下的兩檔色票沒有對應 token)
-        "AgentProgressViews.swift", // context 圓環的分級色(`AccessibleColors.planUsage…`)
-        "CodeSyntaxPalette.swift", // 程式碼語法專用色值,對 `surface-raised` 的對比由 `CodeHighlighterTests` 守
         // MARK: #1561 輸入列與控制項
         "BrandSolid.swift",
         "ComposerImageViews.swift",
@@ -213,7 +210,7 @@ struct PaletteColorUsageTests {
 
     @Test("名單外的畫面不直接用色")
     func newCodeUsesPalette() {
-        let found = Self.features().filter { $0.name != Self.source && !Self.pending.contains($0.name) }
+        let found = Self.features().filter { !Self.sources.contains($0.name) && !Self.pending.contains($0.name) }
             .flatMap(Self.violations(in:))
         #expect(found.isEmpty, "改用 .palette(.…),例外寫 // palette:exempt <原因>:\n\(found.joined(separator: "\n"))")
     }

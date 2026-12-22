@@ -141,6 +141,7 @@ struct SubagentCardView: View {
                         .contentShape(Rectangle())
                 }
                 .disabled(!context.canOpen(card))
+                .tint(.palette(.accentText))
                 .accessibilityLabel(Text("Open Subagent"))
                 .accessibilityIdentifier("conversation.subagent.open")
             }
@@ -184,7 +185,7 @@ struct WorkflowCardView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "point.3.connected.trianglepath.dotted")
-                            .foregroundStyle(.palette(.inkSecondary))
+                            .foregroundStyle(.palette(.accentText))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(run?.name ?? card.name)
@@ -227,6 +228,7 @@ struct WorkflowCardView: View {
                         .contentShape(Rectangle())
                 }
                 .disabled(model == nil)
+                .tint(.palette(.accentText))
                 .accessibilityLabel(Text("Open Workflow"))
                 .accessibilityIdentifier("conversation.workflow.open")
             }
@@ -412,7 +414,7 @@ struct WorkflowScreen: View {
                         DelegationStatusIcon(status: model.run.map { $0.isRunning ? DelegationStatus.running : .completed } ?? model.card.status)
                     }
                     if let detail = model.card.detail {
-                        Text(detail).font(.subheadline).foregroundStyle(.palette(.inkSecondary))
+                        Text(detail).font(.subheadline).foregroundStyle(.palette(.accentText))
                     }
                     let line = [model.run.flatMap(DelegationText.progress(of:)), DelegationText.stats(of: model.card, run: model.run)]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -453,11 +455,16 @@ struct WorkflowScreen: View {
             }
             if model.run == nil, let rawContent = model.rawContent {
                 Section {
-                    DisclosureGroup("Raw Workflow Data") {
+                    DisclosureGroup {
                         Text(rawContent)
                             .font(.purrdr(.command))
                             .textSelection(.enabled)
+                            .foregroundStyle(.palette(.ink))
+                    } label: {
+                        Text("Raw Workflow Data")
+                            .foregroundStyle(.palette(.ink))
                     }
+                    .accentDisclosureIndicator()
                     .accessibilityIdentifier("workflow.raw")
                 }
             }

@@ -529,6 +529,7 @@ struct AgentFileCardDetails: View {
                 .frame(minHeight: 44, alignment: .leading)
                 .accessibilityIdentifier("\(identifier).disclosure")
         }
+        .accentDisclosureIndicator()
     }
 }
 

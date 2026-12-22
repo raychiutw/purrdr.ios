@@ -13,16 +13,25 @@ struct CodeHighlighterTests {
         }
     }
 
-    /// 程式碼區塊的底是 `surface-raised`(#1560):四種外觀各對它算。
-    @Test("語法上色對程式碼區塊底 4.5:1(增加對比 7:1)", arguments: CodeSyntaxPalette.allKinds)
+    /// 程式碼區塊的底是 `surface-raised`(#1560):四種外觀各對它算;深色 sheet(elevated)抬高一階(#1562)也要過。
+    @Test("語法上色對程式碼區塊底 4.5:1(增加對比 7:1),含 elevated", arguments: CodeSyntaxPalette.allKinds)
     func readableOnCodeBlock(kind: CodeTokenKind) {
         let syntax = CodeSyntaxPalette.palette(for: kind)
-        let block = PaletteToken.surfaceRaised.values
-        for appearance in PaletteTests.Appearance.allCases {
-            let ratio = appearance.value(of: syntax).contrastRatio(with: appearance.value(of: block))
-            #expect(ratio >= (appearance.isHighContrast ? 7.0 : 4.5), "\(kind) \(appearance) 只有 \(ratio)")
+        for block in [PaletteToken.surfaceRaised.values, Self.elevatedRaised] {
+            for appearance in PaletteTests.Appearance.allCases {
+                let ratio = appearance.value(of: syntax).contrastRatio(with: appearance.value(of: block))
+                #expect(ratio >= (appearance.isHighContrast ? 7.0 : 4.5), "\(kind) \(appearance) 只有 \(ratio)")
+            }
         }
     }
+
+    /// #1562 的 `PaletteToken.elevatedValues` 合入後改讀它;目前先照它的值(深色抬高一階,淺色相同)。
+    static let elevatedRaised: ContrastPalette = {
+        var values = PaletteToken.surfaceRaised.values
+        values.dark = ThemeColor(red: 0x26, green: 0x26, blue: 0x28)
+        values.darkHighContrast = ThemeColor(red: 0x2E, green: 0x2E, blue: 0x30)
+        return values
+    }()
 
     @Test("Swift 程式碼上色,拼回來與原文相同")
     func highlightsSwift() async {

@@ -52,6 +52,12 @@ enum PaletteToken: String, CaseIterable, Sendable {
     case statusIdle = "status-idle"
     /// 破壞性動作與錯誤文字。
     case destructive
+    /// 用量環「充足」(Context 圓環;70% 以下)。
+    case usageAmple = "usage-ample"
+    /// 用量環「偏高」(70% 起)。
+    case usageLow = "usage-low"
+    /// 用量環「將用完」(85% 起)。
+    case usageDepleted = "usage-depleted"
     /// 未讀標記底(白字)。
     case badge
     /// 停用按鈕底。
@@ -92,7 +98,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
             .decorative
         case .ink, .inkSecondary, .onAccent, .accentText, .onBubbleUser, .onBubbleAgent, .statusWorking, .statusNeedsYou, .destructive:
             .text
-        case .statusIdle:
+        case .statusIdle, .usageAmple, .usageLow, .usageDepleted:
             .graphic
         case .badge, .avatar1, .avatar2, .avatar3, .avatar4, .avatar5, .avatar6:
             .whiteTextFill
@@ -116,6 +122,8 @@ enum PaletteToken: String, CaseIterable, Sendable {
             [.bubbleAgent]
         case .statusWorking, .statusNeedsYou, .statusIdle, .destructive:
             [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceSelected, .surfaceRaised]
+        case .usageAmple, .usageLow, .usageDepleted:
+            [.surfaceChat, .surfaceCard, .surfaceRaised]
         default:
             []
         }
@@ -205,6 +213,20 @@ enum PaletteToken: String, CaseIterable, Sendable {
             ContrastPalette(
                 light: ThemeColor(red: 0xC7, green: 0x00, blue: 0x14), dark: ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82),
                 lightHighContrast: ThemeColor(red: 0x9C, green: 0x00, blue: 0x10), darkHighContrast: ThemeColor(red: 0xFF, green: 0xD3, blue: 0xCF))
+        case .usageAmple:
+            ContrastPalette(
+                light: BrandColor.light, dark: BrandColor.dark,
+                lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
+        case .usageLow:
+            // 深色(含增加對比)用系統橙;淺色系統橙對白底不到 3:1 所以自訂。
+            ContrastPalette(
+                light: ThemeColor(red: 0x9E, green: 0x6E, blue: 0x40), dark: ThemeColor(red: 0xFF, green: 0x92, blue: 0x30),
+                lightHighContrast: ThemeColor(red: 0x7D, green: 0x52, blue: 0x30), darkHighContrast: ThemeColor(red: 0xFF, green: 0xB3, blue: 0x40),
+                usesSystemInDark: true)
+        case .usageDepleted:
+            ContrastPalette(
+                light: ThemeColor(red: 0xB0, green: 0x64, blue: 0x5D), dark: ThemeColor(red: 0xC9, green: 0x80, blue: 0x78),
+                lightHighContrast: ThemeColor(red: 0x84, green: 0x3D, blue: 0x38), darkHighContrast: ThemeColor(red: 0xEF, green: 0xAE, blue: 0xA7))
         case .badge:
             ContrastPalette(
                 light: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15), dark: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15),
