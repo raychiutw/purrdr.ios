@@ -76,7 +76,9 @@ struct HostServiceInstallGuideTests {
     @Test("HTTPS 配對:先 purrdr tailscale set(會問一次,打 y),再 purrdr pair", arguments: [HostOperatingSystem.macOS, .linux, .windows])
     func pairing(_ system: HostOperatingSystem) {
         let steps = HostServiceInstallGuide.pairingSteps(for: system)
-        #expect(steps.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair"])
+        // Linux 上的 tailscale serve 要先讓自己的帳號能改設定(主機端 tailscale/error.rs 的提示)。
+        let operatorStep = system == .linux ? ["sudo tailscale set --operator=$USER"] : []
+        #expect(steps.compactMap(\.command) == operatorStep + ["purrdr tailscale set", "purrdr pair"])
         #expect(steps.contains { $0.text.contains("Type y") })
     }
 
@@ -89,5 +91,32 @@ struct HostServiceInstallGuideTests {
         let script = "https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1"
         #expect(windows.contains("& ([scriptblock]::Create((irm \(script)))) --session work"))
         #expect(windows.contains("$env:PURRDR_SESSION='work'; irm \(script) | iex"))
+    }
+
+    @Test("進階區不放 --json、--yes、--port(本機埠)", arguments: cases)
+    func advancedHidesScriptingOptions(_ expected: Case) {
+        for instruction in Self.flattened(HostServiceInstallGuide.steps(for: expected.system, connection: expected.connection)) {
+            let shown = instruction.text + " " + (instruction.command ?? "")
+            for hidden in ["--json", "--yes", "--port"] {
+                #expect(!shown.contains(hidden), "不該出現「\(hidden)」:\(shown)")
+            }
+        }
+    }
+
+    @Test("說明文字只講用途:不夾選項或環境變數(寫法放在可拷貝的指令裡)", arguments: cases)
+    func textHasNoFlags(_ expected: Case) {
+        let all = Self.flattened(HostServiceInstallGuide.steps(for: expected.system, connection: expected.connection))
+            + HostServiceInstallGuide.pairingSteps(for: expected.system)
+        for instruction in all {
+            #expect(!instruction.text.contains("--"), "說明夾了選項:\(instruction.text)")
+            #expect(!instruction.text.contains("-s "), "說明夾了選項:\(instruction.text)")
+            #expect(!instruction.text.contains("PURRDR_"), "說明夾了環境變數:\(instruction.text)")
+        }
+    }
+
+    @Test("進階區附官網完整安裝選項連結", arguments: cases)
+    func advancedLinksToTheWebsite(_ expected: Case) {
+        let links = Self.flattened(HostServiceInstallGuide.steps(for: expected.system, connection: expected.connection)).compactMap(\.link)
+        #expect(links == [URL(string: "https://raychiutw.github.io/purrdr/host-service/#install-options")!])
     }
 }

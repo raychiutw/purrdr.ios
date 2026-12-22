@@ -289,9 +289,10 @@ struct HostEditorView<Bottom: View>: View {
                         .foregroundStyle(.red)
                         .accessibilityIdentifier("hostEditor.addressNeedsHTTPS")
                 }
-                Text("On the host, install the Purrdr host service and run these commands. Then scan the QR code it shows.")
-                InstructionView(instruction: AddHostGuideInstruction(text: String(localized: "Set up Tailscale:"), command: HostServiceCommand.userTailscaleSet))
-                InstructionView(instruction: AddHostGuideInstruction(text: String(localized: "Run this on the host:"), command: HostEditorModel.hostServicePairCommand))
+                Text("On the host, install the Purrdr host service, then do these steps.")
+                ForEach(Array(HostServiceInstallGuide.pairingSteps(for: model.hostOperatingSystem ?? .macOS).enumerated()), id: \.offset) { _, step in
+                    InstructionView(instruction: step)
+                }
                 Link("How to Install the Host Service", destination: PurrdrLinks.hostServiceGuide)
                     .accessibilityIdentifier("hostEditor.hostServiceGuide")
             }

@@ -340,4 +340,29 @@ struct RelaySetupModelTests {
 
         #expect(parts.setup.setupCode == nil)
     }
+
+    @Test("離開設定碼頁(系統返回、切分頁、關閉引導都走 finish):回安裝步驟,再進到設定碼頁一定有新的設定碼,掃描仍比對房間 id")
+    func leavingTheCodePageNeverKeepsAPageWithoutItsCode() async throws {
+        let parts = Self.makeParts()
+        parts.setup.select(accountID: Self.accountID)
+        parts.setup.finishInstall()
+        let first = try #require(parts.setup.setupCode)
+
+        parts.setup.finish()
+
+        #expect(parts.setup.step == .install)
+        #expect(parts.setup.setupCode == nil)
+        // 不在設定碼頁時「我已設定好主機」沒有作用(否則會不比對房間就掃描)。
+        parts.setup.beginScanning()
+        #expect(parts.setup.step == .install)
+
+        parts.setup.finishInstall()
+        let second = try #require(parts.setup.setupCode)
+        #expect(second != first)
+        parts.setup.beginScanning()
+        parts.setup.pairing.scan(Self.invitationLink(roomID: first.roomID))
+        await parts.setup.pairing.settled()
+        #expect(parts.setup.pairing.phase == .problem(.wrongHost), "舊房間的 QR 不配對")
+        #expect(parts.pairing.invitations.isEmpty)
+    }
 }

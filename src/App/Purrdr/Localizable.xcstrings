@@ -4,7 +4,9 @@
     "" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "%@ Tap the switch to try again." : {
       "extractionState" : "manual",
@@ -300,7 +302,9 @@
     "%@ · %@" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "%@ · %lld files" : {
       "extractionState" : "manual",
@@ -871,7 +875,9 @@
     "%lld." : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "1 agent" : {
       "extractionState" : "manual",
@@ -1052,7 +1058,9 @@
     "22" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "3.5× or more usage" : {
       "extractionState" : "manual",
@@ -1079,7 +1087,9 @@
     "443" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "5 Hours" : {
       "extractionState" : "manual",
@@ -8752,6 +8762,17 @@
         }
       }
     },
+    "In the new window, paste this line, then press Enter. Type your password if it asks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在新視窗貼上這一行，然後按 Enter。如果要你輸入密碼，就輸入。"
+          }
+        }
+      }
+    },
     "In the new window, paste this line, then press Return." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11629,17 +11650,6 @@
         }
       }
     },
-    "On Windows, irm | iex cannot take options. Use this form instead (example: herdr session work)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Windows 的 irm | iex 不能帶選項，改用這種寫法（例：herdr session 是 work）。"
-          }
-        }
-      }
-    },
     "On Windows, paste this line instead and press Enter." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11673,6 +11683,17 @@
         }
       }
     },
+    "On that Linux host, open Terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Linux 主機上打開終端機。"
+          }
+        }
+      }
+    },
     "On that Mac, press Command-Space, type Terminal, then press Return." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11691,6 +11712,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
+          }
+        }
+      }
+    },
+    "On that Windows host, open the Start menu, type PowerShell, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Windows 主機上打開開始選單，輸入 PowerShell，然後按 Enter。"
           }
         }
       }
@@ -11816,13 +11848,13 @@
         }
       }
     },
-    "On the host, install the Purrdr host service and run these commands. Then scan the QR code it shows." : {
+    "On the host, install the Purrdr host service, then do these steps." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上安裝 Purrdr 主機服務並執行這些指令，再掃描它顯示的 QR code。"
+            "value" : "在主機上安裝 Purrdr 主機服務，然後照著下面的步驟做。"
           }
         }
       }
@@ -12443,28 +12475,6 @@
         }
       }
     },
-    "Or put an environment variable before sh." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "或在 sh 前面放環境變數。"
-          }
-        }
-      }
-    },
-    "Or set an environment variable first." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "或先設定環境變數。"
-          }
-        }
-      }
-    },
     "Or tell the agent what to do" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12472,6 +12482,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "或告訴 Agent 怎麼做"
+          }
+        }
+      }
+    },
+    "Or use this form." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或改用這個寫法。"
           }
         }
       }
@@ -12714,17 +12735,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pane"
-          }
-        }
-      }
-    },
-    "Pass options after sh -s -- (example: herdr session work)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選項放在 sh -s -- 後面（例：herdr session 是 work）。"
           }
         }
       }
@@ -15207,17 +15217,6 @@
         }
       }
     },
-    "Run this on the host:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在主機上執行這個指令："
-          }
-        }
-      }
-    },
     "Running" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15837,17 +15836,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "到「設定」App 設定裝置密碼後才能使用 App 鎖。"
-          }
-        }
-      }
-    },
-    "Set up Tailscale:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定 Tailscale："
           }
         }
       }
@@ -21779,6 +21767,17 @@
         }
       }
     },
+    "To choose settings in one line, use this form instead (example: herdr session work)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想在同一行指定設定，改用這個寫法（例如：herdr session work）。"
+          }
+        }
+      }
+    },
     "To compare, run this on that host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24694,7 +24693,9 @@
     "herdr" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "herdr %@ Is Too Old" : {
       "extractionState" : "manual",
@@ -24919,7 +24920,9 @@
     "my-mac or 100.64.0.1" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "my-mac.tailnet.ts.net" : {
       "extractionState" : "manual",
@@ -25045,28 +25048,8 @@
     "•" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
-    },
-    "On that Linux host, open Terminal." : {
-      "extractionState" : "manual",
       "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台 Linux 主機上打開終端機。"
-          }
-        }
-      }
-    },
-    "On that Windows host, open the Start menu, type PowerShell, then press Enter." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台 Windows 主機上打開開始選單，輸入 PowerShell，然後按 Enter。"
-          }
-        }
+
       }
     }
   },

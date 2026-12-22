@@ -28,9 +28,16 @@ enum HostServiceInstallGuide {
         ]
     }
 
-    /// HTTPS:裝好後在新視窗設定 Tailscale,再顯示配對 QR code。
+    /// HTTPS:裝好後在新視窗設定 Tailscale,再顯示配對 QR code。新增主機引導與主機編輯器共用。
     static func pairingSteps(for system: HostOperatingSystem) -> [AddHostGuideInstruction] {
-        [
+        let allowTailscale =
+            system == .linux
+            ? [
+                AddHostGuideInstruction(
+                    text: String(localized: "In the new window, paste this line, then press Enter. Type your password if it asks."),
+                    command: HostServiceCommand.linuxTailscaleOperator)
+            ] : []
+        return allowTailscale + [
             AddHostGuideInstruction(
                 text: system == .macOS
                     ? String(localized: "In the new window, paste this line, then press Return.")
@@ -78,10 +85,10 @@ enum HostServiceInstallGuide {
             let script = HostServiceCommand.windowsInstallScriptURL
             steps += [
                 AddHostGuideInstruction(
-                    text: String(localized: "On Windows, irm | iex cannot take options. Use this form instead (example: herdr session work)."),
+                    text: String(localized: "To choose settings in one line, use this form instead (example: herdr session work)."),
                     command: "& ([scriptblock]::Create((irm \(script)))) --session work"),
                 AddHostGuideInstruction(
-                    text: String(localized: "Or set an environment variable first."),
+                    text: String(localized: "Or use this form."),
                     command: "$env:PURRDR_SESSION='work'; irm \(script) | iex"),
             ]
         } else {
@@ -89,10 +96,10 @@ enum HostServiceInstallGuide {
             let script = HostServiceCommand.installScriptURL
             steps += [
                 AddHostGuideInstruction(
-                    text: String(localized: "Pass options after sh -s -- (example: herdr session work)."),
+                    text: String(localized: "To choose settings in one line, use this form instead (example: herdr session work)."),
                     command: "\(command) -s -- --session work"),
                 AddHostGuideInstruction(
-                    text: String(localized: "Or put an environment variable before sh."),
+                    text: String(localized: "Or use this form."),
                     command: "curl -fsSL \(script) | PURRDR_SESSION=work sh -s --"),
             ]
         }

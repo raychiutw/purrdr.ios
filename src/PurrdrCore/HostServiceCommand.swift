@@ -37,6 +37,8 @@ public enum HostServiceCommand {
     }
     /// 裝好後給使用者在**新開的**終端機貼的指令(中繼的 `relay set` 在 `RelaySetupCode.hostCommand`)。
     public static let userTailscaleSet = "purrdr tailscale set"
+    /// Linux 上 `tailscale serve` 要先讓自己的帳號能改設定(主機端設定失敗時的提示)。
+    public static let linuxTailscaleOperator = "sudo tailscale set --operator=$USER"
     public static let userPair = "purrdr pair"
 
     package static let subcommands = ["bridge", "ssh-pair", "version", "uninstall"]

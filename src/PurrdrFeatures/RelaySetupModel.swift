@@ -26,10 +26,28 @@ public final class RelaySetupModel {
         case invalidServiceURL
     }
 
-    public private(set) var step: Step = .chooseService
+    /// 「在設定碼頁」與「持有設定碼」是同一個狀態:沒有設定碼就不可能在設定碼頁,離開那一頁金鑰一定丟掉。
+    private enum State {
+        case chooseService
+        case install
+        case showCode(RelaySetupCode)
+        case scanning
+    }
+
+    private var state: State = .chooseService
+    public var step: Step {
+        switch state {
+        case .chooseService: .chooseService
+        case .install: .install
+        case .showCode: .showCode
+        case .scanning: .scanning
+        }
+    }
     public private(set) var problem: Problem?
     /// 目前的設定碼(含主機中繼金鑰);離開顯示頁、開始掃描、完成或離開引導時立刻丟掉,不進 log。
-    public private(set) var setupCode: RelaySetupCode?
+    public var setupCode: RelaySetupCode? {
+        if case .showCode(let code) = state { code } else { nil }
+    }
     /// 最後選的中繼服務帳號(掃描時按返回要回到它);直接掃已設定好的主機時是 `nil`。
     public private(set) var selectedAccountID: String?
     /// 使用者替這台主機取的名稱;留白用預設名稱。
@@ -59,9 +77,8 @@ public final class RelaySetupModel {
             problem = .invalidServiceURL
             return
         }
-        setupCode = nil
         selectedAccountID = accountID
-        step = .install
+        state = .install
     }
 
     private func showCode(for accountID: String) {
@@ -71,8 +88,7 @@ public final class RelaySetupModel {
             backToServices()
             return
         }
-        setupCode = code
-        step = .showCode
+        state = .showCode(code)
     }
 
     /// 安裝步驟按下一步(已裝好或已經裝過):現在才產生設定碼,金鑰停留時間不因安裝耗時變長。
@@ -83,21 +99,18 @@ public final class RelaySetupModel {
 
     /// 回上一步:設定碼丟掉,再選會產生新的(新金鑰、新房間)。
     public func backToServices() {
-        setupCode = nil
         problem = nil
-        step = .chooseService
+        state = .chooseService
     }
 
     /// 使用者說已在主機上貼好設定碼:丟掉設定碼,記住預期的房間 id(之後掃到別台主機的 QR 不配對),進到掃 QR。
     public func beginScanning() {
-        let roomID = setupCode?.roomID
-        setupCode = nil
+        guard let roomID = setupCode?.roomID else { return }
         startScanning(expecting: roomID)
     }
 
     /// 主機已經設好(例如家人的手機要連已設好的主機):不產生設定碼,直接掃它的配對 QR。
     public func scanExistingHost() {
-        setupCode = nil
         selectedAccountID = nil
         startScanning(expecting: nil)
     }
@@ -114,9 +127,9 @@ public final class RelaySetupModel {
         }
     }
 
-    /// 離開引導:設定碼丟掉、配對中斷。
+    /// 離開引導(系統返回、切分頁、關閉):配對中斷;在設定碼頁的話金鑰丟掉、退回安裝步驟,再進來重新產生。
     public func finish() {
-        setupCode = nil
+        if case .showCode = state { state = .install }
         pairing.cancel()
     }
 
@@ -124,7 +137,7 @@ public final class RelaySetupModel {
         let trimmed = hostName.trimmingCharacters(in: .whitespacesAndNewlines)
         pairing.reset()
         pairing.expect(roomID: roomID, hostName: trimmed.isEmpty ? nil : trimmed)
-        step = .scanning
+        state = .scanning
     }
 }
 
