@@ -46,6 +46,7 @@ struct AddHostGuideScreen: View {
 /// 上方大圖示與問題，選項(玻璃膠囊)與主要按鈕在底部浮動的玻璃面板;步驟、指令、欄位是內容層，不用玻璃。
 /// 一頁只問一件事;每一步是 push 進來的一頁,左上是系統返回鈕(第一頁離開引導、之後回上一步),沒有另外的 Cancel;每個指令可拷貝與分享到電腦。
 struct AddHostGuideView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Bindable var model: AddHostGuideModel
     /// 這一頁是第幾頁(0 是第一頁):每一步是一頁 push,下一頁由這一頁推出,系統返回鈕對應 `model.back()`(#622)。
     var page = 0
@@ -133,6 +134,7 @@ struct AddHostGuideView: View {
                     }
                 }
                 content
+                if panelScrollsWithContent { bottomPanel }
             }
             .frame(maxWidth: 560)
             .padding(.horizontal, 16)
@@ -140,7 +142,9 @@ struct AddHostGuideView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) { bottomPanel }
+        .safeAreaInset(edge: .bottom) {
+            if !panelScrollsWithContent { bottomPanel }
+        }
         .navigationTitle("Add Host")
         .navigationSubtitle(Text("Step \(model.progress.position) of \(model.progress.total)"))
         #if os(iOS)
@@ -675,6 +679,11 @@ struct AddHostGuideView: View {
     }
 
     // MARK: - 底部玻璃面板(控制層)
+
+    /// 長說明的兩頁(安裝、配對)在最大字級時,固定在底部的面板會蓋掉大半畫面:改放在內容最後、跟著捲(同中繼引導)。
+    private var panelScrollsWithContent: Bool {
+        dynamicTypeSize.isAccessibilitySize && (step == .install || step == .pair)
+    }
 
     @ViewBuilder
     private var bottomPanel: some View {

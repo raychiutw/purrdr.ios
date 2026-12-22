@@ -316,6 +316,27 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertLessThanOrEqual(command.frame.maxX, window.maxX)
         XCTAssertTrue(app.scrollIntoView(app.buttons["guide.copy"], limit: 12, timeout: 10), "最大字級下找不到拷貝鈕")
         XCTAssertTrue(app.scrollIntoView(installed, limit: 12, timeout: 10), "最大字級下「我已安裝」按不到")
+        app.terminate()
+
+        // HTTPS 的安裝頁與配對頁:底部面板跟著內容捲,不蓋住說明。
+        let https = XCUIApplication.launchUITesting(
+            flags: [.uiTestingPairingScan], contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        openGuide(https)
+        https.buttons["guide.option.macOS"].tapWhenReady()
+        https.buttons["guide.option.https"].tapWhenReady()
+        let next = https.buttons["guide.next"]
+        XCTAssertTrue(next.waitUntilExists(timeout: 5))
+        next.tap()
+        let install = https.staticTexts[Self.unixInstall]
+        XCTAssertTrue(https.scrollIntoView(install, limit: 12, timeout: 10), "找不到安裝指令\n\(https.debugDescription)")
+        for _ in 0..<24 where !(next.exists && next.isHittable) { https.swipeUp(velocity: .slow) }
+        XCTAssertFalse(install.isHittable, "面板沒有跟著內容捲:到得了按鈕時指令還在畫面上")
+        next.tap()
+        // 配對頁:第一步的指令看得完整(沒被面板擋住),掃描按鈕捲到最後才出現。
+        let tailscale = https.staticTexts["purrdr tailscale set"]
+        XCTAssertTrue(https.scrollIntoView(tailscale, limit: 12, timeout: 10), "最大字級下看不到 Tailscale 指令")
+        XCTAssertFalse(https.buttons["guide.scan"].isHittable, "面板固定在底部,蓋住了說明")
+        XCTAssertTrue(https.scrollIntoView(https.buttons["guide.scan"], limit: 24, timeout: 10), "最大字級下掃描按不到")
     }
 
     private static let unixInstall = "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"
