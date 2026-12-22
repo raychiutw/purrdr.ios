@@ -170,16 +170,6 @@ struct SpacesColorsTests {
         #expect(letters == ["C", "X", "G", "O", "P", "K", "A"])
     }
 
-    @Test("Agent 種類頭像與終端機頭像的底色讀 avatar token(四種外觀)")
-    func avatarColorsComeFromTokens() {
-        for kind in [AgentID.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy] {
-            let style = AgentKindAvatarStyle(kind: kind)
-            #expect(style.palette.light == style.token.values.light && style.palette.dark == style.token.values.dark, "\(kind)")
-            #expect(style.palette.lightHighContrast == style.token.values.lightHighContrast, "\(kind)")
-        }
-        #expect(AgentKindAvatarStyle.terminalPalette.light == PaletteToken.avatar6.values.light)
-    }
-
     @Test("Agent 種類頭像的白色字母：底色深淺色 ≥ 4.5:1,高對比 ≥ 7:1")
     func avatarContrast() {
         for (kind, palette) in ([AgentID.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy].map { ($0, AgentKindAvatarStyle(kind: $0).palette) } + [(AgentID.other("shell"), AgentKindAvatarStyle.terminalPalette)]) {

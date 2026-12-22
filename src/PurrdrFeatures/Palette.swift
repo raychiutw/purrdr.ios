@@ -18,6 +18,8 @@ enum PaletteToken: String, CaseIterable, Sendable {
     case surfaceField = "surface-field"
     /// 所有清單列底(淺色同欄位灰、深色同卡片灰)。
     case surfaceList = "surface-list"
+    /// 寬視窗分欄裡選取中的清單列底。
+    case surfaceSelected = "surface-selected"
     /// Agent 泡泡裡的行內程式碼底。
     case surfaceInset = "surface-inset"
     /// 聊天裡泡泡外的區塊與卡片底。
@@ -84,7 +86,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
 
     var role: Role {
         switch self {
-        case .page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceInset, .surfaceRaised, .accent, .bubbleUser, .bubbleAgent, .disabledFill:
+        case .page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .accent, .bubbleUser, .bubbleAgent, .disabledFill:
             .surface
         case .separator, .quoteBar:
             .decorative
@@ -101,9 +103,9 @@ enum PaletteToken: String, CaseIterable, Sendable {
     var backgrounds: [PaletteToken] {
         switch self {
         case .ink:
-            [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceInset, .surfaceRaised]
+            [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent]
         case .inkSecondary:
-            [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceRaised, .disabledFill]
+            [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised, .disabledFill]
         case .onAccent:
             [.accent]
         case .accentText:
@@ -113,7 +115,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
         case .onBubbleAgent:
             [.bubbleAgent]
         case .statusWorking, .statusNeedsYou, .statusIdle, .destructive:
-            [.page, .surfaceChat, .surfaceCard, .surfaceList]
+            [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceSelected]
         default:
             []
         }
@@ -142,6 +144,11 @@ enum PaletteToken: String, CaseIterable, Sendable {
             ContrastPalette(
                 light: ThemeColor(red: 0xE3, green: 0xE3, blue: 0xE8), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
                 lightHighContrast: ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0), darkHighContrast: ThemeColor(red: 0x24, green: 0x24, blue: 0x26))
+        case .surfaceSelected:
+            // 原本的 neutralSelection(systemGray5)對 `surface-list` 淺色分不出、次要文字在深色不到 4.5:1,所以另定值(#1558)。
+            ContrastPalette(
+                light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), dark: ThemeColor(red: 0x26, green: 0x26, blue: 0x28),
+                lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), darkHighContrast: ThemeColor(red: 0x19, green: 0x19, blue: 0x1B))
         case .surfaceInset:
             ContrastPalette(
                 light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
@@ -255,18 +262,35 @@ enum PaletteToken: String, CaseIterable, Sendable {
     #endif
 }
 
-extension PaletteToken {
-    /// 頭像底色 `avatar-1…6`;編號超出範圍用中性的 `avatar-6`。
-    static func avatar(slot: Int) -> PaletteToken {
-        let avatars: [PaletteToken] = [.avatar1, .avatar2, .avatar3, .avatar4, .avatar5, .avatar6]
-        return avatars.indices.contains(slot - 1) ? avatars[slot - 1] : .avatar6
+/// 白字底(`Role.whiteTextFill`:徽章、頭像)與它上面的字色。只有這裡列出的 token 拿得到白字,
+/// 所以白字配到別的底色上會編不過;對比由 `PaletteTests` 以白字計算。
+struct WhiteTextFill: Equatable, Sendable {
+    let token: PaletteToken
+
+    private init(_ token: PaletteToken) {
+        self.token = token
     }
+
+    static let badge = WhiteTextFill(.badge)
+    static let avatar1 = WhiteTextFill(.avatar1)
+    static let avatar2 = WhiteTextFill(.avatar2)
+    static let avatar3 = WhiteTextFill(.avatar3)
+    static let avatar4 = WhiteTextFill(.avatar4)
+    static let avatar5 = WhiteTextFill(.avatar5)
+    static let avatar6 = WhiteTextFill(.avatar6)
+    static let all = [badge, avatar1, avatar2, avatar3, avatar4, avatar5, avatar6]
+
+    /// 頭像底色 `avatar-1…6`;編號超出範圍用中性的 `avatar-6`。
+    static func avatar(slot: Int) -> WhiteTextFill {
+        let avatars = [avatar1, avatar2, avatar3, avatar4, avatar5, avatar6]
+        return avatars.indices.contains(slot - 1) ? avatars[slot - 1] : avatar6
+    }
+
+    var color: Color { token.color }
+    var textColor: Color { .white }
 }
 
 extension ShapeStyle where Self == Color {
-    /// 白字底(`Role.whiteTextFill`:徽章、頭像)上的字與符號;對比由 `PaletteTests` 以白字計算。
-    static var onFilledPalette: Color { .white }
-
     /// 色票裡的顏色:`.foregroundStyle(.palette(.ink))`。
     static func palette(_ token: PaletteToken) -> Color { token.color }
 }

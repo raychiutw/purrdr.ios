@@ -754,9 +754,9 @@ extension View {
     }
 }
 
-/// 聊天列表的列底(#1558):一般是 `surface-list`(淺色同搜尋框的灰);寬視窗選取列用 `page`,淺色深色都與列底分得開。
+/// 聊天列表的列底(#1558):一般是 `surface-list`(淺色同搜尋框的灰);寬視窗選取列用 `surface-selected`。
 enum ChatListRowSurface {
-    static func token(isSelected: Bool) -> PaletteToken { isSelected ? .page : .surfaceList }
+    static func token(isSelected: Bool) -> PaletteToken { isSelected ? .surfaceSelected : .surfaceList }
 }
 
 extension View {

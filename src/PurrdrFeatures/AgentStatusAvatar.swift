@@ -87,12 +87,12 @@ private struct TerminalAvatar: View {
     @ScaledMetric(relativeTo: .subheadline) private var symbolSize: CGFloat = 18
 
     var body: some View {
-        AvatarBox(fill: AgentKindAvatarStyle.terminalPalette.color, size: .row)
+        AvatarBox(fill: AgentKindAvatarStyle.terminalFill.color, size: .row)
             .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
             .overlay {
                 Image(symbolName: TerminalSymbol.name)
                     .font(.system(size: symbolSize, weight: .semibold))
-                    .foregroundStyle(.onFilledPalette)
+                    .foregroundStyle(AgentKindAvatarStyle.terminalFill.textColor)
             }
     }
 }

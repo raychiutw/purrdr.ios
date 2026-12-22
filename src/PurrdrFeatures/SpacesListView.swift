@@ -167,12 +167,12 @@ struct AgentKindAvatar: View {
 
     var body: some View {
         let style = AgentKindAvatarStyle(kind: kind)
-        AvatarBox(fill: style.palette.color, size: size)
+        AvatarBox(fill: style.fill.color, size: size)
             .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
             .overlay {
                 Text(verbatim: initials ?? style.letter)
                     .font(letterFont)
-                    .foregroundStyle(.onFilledPalette)
+                    .foregroundStyle(style.fill.textColor)
             }
     }
 

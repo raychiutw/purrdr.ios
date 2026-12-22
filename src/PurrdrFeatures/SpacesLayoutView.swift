@@ -153,6 +153,13 @@ private struct LayoutTabView: View {
     }
 }
 
+/// 版面圖 pane 方塊的底與框(#1558):框讓方塊在頁面與 sheet(系統提亮的底)上都看得到邊界。
+enum LayoutBlockSurface {
+    static let agent = PaletteToken.bubbleAgent
+    static let terminal = PaletteToken.surfaceCard
+    static let border = PaletteToken.separator
+}
+
 /// 一個 pane 方塊。Agent 用填色、shell 用中性色;「需要你」用橙色 `!` 符號加中性底(不只靠顏色);聚焦的 pane 有 2pt tint 外環。
 private struct LayoutBlockView: View {
     let block: SpacesLayout.Block
@@ -169,6 +176,8 @@ private struct LayoutBlockView: View {
                 .overlay {
                     if block.isFocused {
                         RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 2)
+                    } else {
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(.palette(LayoutBlockSurface.border), lineWidth: 1)
                     }
                 }
                 .contentShape(.rect)
@@ -192,9 +201,10 @@ private struct LayoutBlockView: View {
                     Text(name).font(.caption.weight(.semibold))
                 }
                 if let detail {
+                    // Agent 方塊底是 `bubble-agent`,次要文字色在深色不到 4.5:1,用主要色(大小已有層次)。
                     Text(detail)
                         .font(.caption2)
-                        .foregroundStyle(.palette(.inkSecondary))
+                        .foregroundStyle(.palette(.ink))
                 }
             }
             .lineLimit(2)
@@ -215,8 +225,8 @@ private struct LayoutBlockView: View {
 
     private var fill: AnyShapeStyle {
         switch block.content {
-        case .agent: AnyShapeStyle(.palette(.surfaceField))
-        case .terminal, .unavailable: AnyShapeStyle(.palette(.surfaceRaised))
+        case .agent: AnyShapeStyle(.palette(LayoutBlockSurface.agent))
+        case .terminal, .unavailable: AnyShapeStyle(.palette(LayoutBlockSurface.terminal))
         }
     }
 

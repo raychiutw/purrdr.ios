@@ -100,15 +100,6 @@ extension ShapeStyle where Self == Color {
 
     /// 主色(`AccentColor`)底上的字與符號。
     static var onAccent: Color { AccessibleColors.onAccent.color }
-
-    /// iPad 分欄選取列的中性灰底(系統 `systemGray5`,#238);文字維持主要色與次要文字色。
-    static var neutralSelection: Color {
-        #if canImport(UIKit)
-        Color(uiColor: .systemGray5)
-        #else
-        Color.gray.opacity(0.2)
-        #endif
-    }
 }
 
 /// 停用的填色按鈕底(#812):系統灰(#787880)加淡不透明度,疊在任何背景上次要文字色仍 ≥ 4.5:1(`DisabledProminentContrastTests`)。
@@ -143,11 +134,13 @@ struct HitTarget: View {
 /// Agent 種類頭像(#103、#1558):底色取色票 `avatar-1…6`(分配在 `AgentAvatarStyle`)與白色字母。
 struct AgentKindAvatarStyle {
     var letter: String
-    var token: PaletteToken
+    var fill: WhiteTextFill
 
+    var token: PaletteToken { fill.token }
     var palette: ContrastPalette { token.values }
 
-    static let terminalToken = PaletteToken.avatar6
+    static let terminalFill = WhiteTextFill.avatar6
+    static var terminalToken: PaletteToken { terminalFill.token }
     static var terminalPalette: ContrastPalette { terminalToken.values }
 
     init(kind: AgentID) {
@@ -155,7 +148,7 @@ struct AgentKindAvatarStyle {
         let avatar = presentation.avatar
         // 沒有專屬字母的種類：顯示名首字母。
         letter = AgentAvatarStyle.resolveLetter(avatar.letter, displayName: presentation.displayName)
-        token = .avatar(slot: avatar.paletteSlot)
+        fill = .avatar(slot: avatar.paletteSlot)
     }
 }
 
