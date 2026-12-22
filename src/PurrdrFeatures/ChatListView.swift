@@ -205,7 +205,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 測試用:捲動決策者目前記得的離底距離(決定「跳到最新」鈕)。
     var measuredDistanceFromBottomForTesting: Double { positioning.distanceFromBottom }
 
-    private var isUserDriven: Bool { collectionView.isDragging || collectionView.isDecelerating }
+    private var isUserDriven: Bool { userDrivenForTesting ?? (collectionView.isDragging || collectionView.isDecelerating) }
+
+    /// 測試用:模擬手指拖動或慣性中(window 測試沒有真的手指)。
+    var userDrivenForTesting: Bool?
+
 
     // MARK: - 生命週期
 
@@ -224,6 +228,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         view.addSubview(collectionView)
         layout.probe = sizingProbe
         layout.positioning = positioningBox
+        layout.isUserDriven = { [weak self] in self?.isUserDriven ?? false }
+        layout.isAnchorableItem = { [weak self] item in
+            guard let self, let id = dataSource.itemIdentifier(for: IndexPath(item: item, section: 0)) else { return false }
+            return ChatListRowPlan.isAnchorable(id)
+        }
         if let hitchRecorder {
             hitchMonitor = ChatHitchMonitor(
                 recorder: hitchRecorder, scrollView: collectionView, visibleCells: { [weak self] in self?.collectionView.visibleCells.count ?? 0 })
@@ -315,6 +324,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             await Task.yield()
             guard !Task.isCancelled, let self else { return }
             remeasureTask = nil
+            // 手指拖動、慣性中不重量:位移補償會與手勢互相打架(`DragDriftTracker`),停下來(`resumeRemeasureIfIdle`)再做。
             guard !isLeaving else { return }
             let ids = remeasureIDs
             remeasureIDs = []
@@ -322,13 +332,15 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         }
     }
 
-    /// 只讓這些列失效:量到的高度作廢、layout 以(舊的)估計高度重排,畫面上的 cell 重新自適應,
-    /// 位移補償照原本的規則(閱讀中補頂緣上方的列、跟隨最新貼底)。
+    /// hosted view 自己變高(或變矮)後:把剛量到的真實高度直接寫進高度記錄,layout 一次以真實高度重排,
+    /// 位移補償(跟隨最新貼底、閱讀中讓讀者看的列留在原位)全由 layout 負責(`invalidateForMeasuredHeights`)。
+    /// 不再作廢高度、讓畫面上的 cell 以估計高度先排一遍再自適應修正:那條路徑要兩輪排版才收斂,
+    /// 兩輪之間 cell 與 layout 的位置不一致(實測:圖片／PDF 卡片載入後,可見 cell 停在舊位置、與 layout 差上百 pt)。
     /// hosted view 回報的高度常是首次排版的暫態(開啟時一列列穩定下來):這裡再量一次,
-    /// 與 cell 目前的高度真的不同才失效;沒顯示的列不處理(顯示時本來就會量)。
+    /// 與 cell 目前的高度真的不同才處理;沒顯示的列不處理(顯示時本來就會量)。
     private func remeasureRows(_ ids: Set<String>) {
         guard collectionView != nil else { return }
-        var indexPaths: [IndexPath] = []
+        var anyChanged = false
         for id in ids {
             guard let indexPath = dataSource.indexPath(for: id), let cell = collectionView.cellForItem(at: indexPath) as? ChatListCell else {
                 continue
@@ -337,15 +349,12 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
                 CGSize(width: cell.bounds.width, height: UIView.layoutFittingCompressedSize.height),
                 withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
             guard abs(needed - cell.bounds.height) > 1 else { continue }
-            heightStore.invalidate([id])
-            indexPaths.append(indexPath)
+            heightStore.record(id: id, kind: cell.rowKind, height: Double(needed))
+            cell.lastFittedHeight = Double(needed)
+            anyChanged = true
         }
-        guard !indexPaths.isEmpty else { return }
-        // 跟隨最新時 layout 只信系統的判斷;這幾列是已確定高度不對,量到新高度一定要採用。
-        layout.forcedInvalidation.formUnion(indexPaths)
-        // 整份重排(與字級、寬度改變同一條已驗證的路徑):其他列的高度是量過的實際值,origin 一致;
-        // 只失效個別項目會讓 flow layout 的部分列用新高度、部分列用舊 origin(跟隨最新時實測列互相重疊)。
-        layout.invalidateLayout()
+        guard anyChanged else { return }
+        layout.invalidateForMeasuredHeights()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -635,7 +644,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
     }
 
-    /// 測試用:目前釘住的閱讀錨(程式化捲動後應為 nil)。
+    /// 測試用觀察點:程式化捲動釋放了「已釘住的錨」時呼叫。釋放後下一次內容套用會立刻重新釘住,
+    /// 輪詢 `pinnedAnchorForTesting` 抓不到那個 nil 的瞬間,所以由測試端自己數事件。
+    var onPinReleasedForTesting: (() -> Void)?
+
+    /// 測試用:目前釘住的閱讀錨。
     var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
 
     /// 測試用:某一列目前在畫面上的 y。
@@ -715,6 +728,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         switch target {
         case .bottom, .row:
             // 程式化捲動(貼底、跳到最新、搜尋命中):釘住的閱讀錨作廢(#923)。
+            if anchorPin.anchor != nil { onPinReleasedForTesting?() }
             anchorPin.releaseForProgrammaticScroll()
         case .keepVisible, .topEdge:
             // `.topEdge` 只是上方 inset 改變後維持貼頂的維護動作,不是新的捲動目標:
@@ -870,8 +884,38 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         let drift = driftTracker.baselineRowID == nil ? "none" : String(format: "%.1f", driftTracker.maxDrift)
         let inset = collectionView.adjustedContentInset
         collectionView.accessibilityValue = String(
-            format: "drift=%@ jumps=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
-            inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, positioning.isPinnedToLatest ? 1 : 0)
+            format: "drift=%@ jumps=%d fires=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
+            dragGrowthFireCount, inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, positioning.isPinnedToLatest ? 1 : 0)
+    }
+    #endif
+
+    #if DEBUG
+    /// 驗收用(UI 測試以啟動參數 `-uiTestingGrowOffscreenRowsWhileDragging YES` 開啟,只在 `tracksReadingDrift` 時有效):
+    /// 手指拖動或慣性中,每移動 150pt 就讓讀者上方畫面外(沒有 cell)最近的 6 列各變高 100pt 並走量測後的重排,共 6 次,
+    /// 模擬「畫面外的列從估計值變成實測值」。UI 測試以 `jumps=`(讀者那列與手指不等速的次數)確認讀者那列沒有被推動。
+    private var dragGrowthLastOffset: CGFloat?
+    private(set) var dragGrowthFireCount = 0
+
+    private func growOffscreenRowsWhileDragging() {
+        guard tracksReadingDrift, UserDefaults.standard.bool(forKey: "uiTestingGrowOffscreenRowsWhileDragging"),
+              collectionView.isDragging || collectionView.isDecelerating, dragGrowthFireCount < 6 else { return }
+        let offset = collectionView.contentOffset.y
+        guard let last = dragGrowthLastOffset else { dragGrowthLastOffset = offset; return }
+        guard abs(offset - last) > 150 else { return }
+        dragGrowthLastOffset = offset
+        guard let anchor = readingAnchorRow(), let anchorPath = dataSource.indexPath(for: anchor.id) else { return }
+        let rows = (0..<anchorPath.item).reversed().compactMap { item -> String? in
+            let path = IndexPath(item: item, section: 0)
+            return collectionView.cellForItem(at: path) == nil ? dataSource.itemIdentifier(for: path) : nil
+        }.prefix(6)
+        guard !rows.isEmpty else { return }
+        dragGrowthFireCount += 1
+        for id in rows {
+            let kind = content.rows[id]?.kind ?? "entry"
+            // 用獨立的 kind 記錄,不去動同種列的平均(平均一變,所有沒量過的列估計都跟著變,位移會大到蓋掉這個實驗)。
+            heightStore.record(id: id, kind: "dragGrowth", height: heightStore.estimate(for: id, kind: kind) + 100)
+        }
+        layout.invalidateForMeasuredHeights()
     }
     #endif
 
@@ -931,6 +975,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard hasAppliedContent else { return }
+        #if DEBUG
+        growOffscreenRowsWhileDragging()
+        #endif
         sampleDragDrift()
         if isUserDriven {
             note(positioning.receive(.userScrolled(distanceFromBottom: distanceFromBottom)))
