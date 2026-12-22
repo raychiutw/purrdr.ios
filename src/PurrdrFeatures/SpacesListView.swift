@@ -172,7 +172,7 @@ struct AgentKindAvatar: View {
             .overlay {
                 Text(verbatim: initials ?? style.letter)
                     .font(letterFont)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.onFilledPalette)
             }
     }
 

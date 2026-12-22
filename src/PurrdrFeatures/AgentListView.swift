@@ -253,16 +253,19 @@ public struct AgentListView: View {
     /// 第一次載入、還沒有任何列：大標題、各主機的連線狀態與列表骨架(不整頁轉圈,#221)。
     private var loadingList: some View {
         List {
-            hostStatusRows
-            // 列數取上次列表的列數(#496);整區是一個「載入中」元素,VoiceOver 不逐列念。
-            Section {
-                VStack(spacing: 20) {
-                    ForEach(0..<model.loadingRowCount, id: \.self) { index in
-                        ChatRowView(content: .placeholder(index))
+            Group {
+                hostStatusRows
+                // 列數取上次列表的列數(#496);整區是一個「載入中」元素,VoiceOver 不逐列念。
+                Section {
+                    VStack(spacing: 20) {
+                        ForEach(0..<model.loadingRowCount, id: \.self) { index in
+                            ChatRowView(content: .placeholder(index))
+                        }
                     }
+                    .skeleton(identifier: "agentList.loading.skeleton")
                 }
-                .skeleton(identifier: "agentList.loading.skeleton")
             }
+            .chatListRowSurface()
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -278,7 +281,7 @@ public struct AgentListView: View {
             Section {
                 Label("No internet connection. Showing agents from your last connection.", systemImage: "wifi.slash")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("agentList.offlineBanner")
             }
@@ -304,15 +307,21 @@ public struct AgentListView: View {
             // 推入或選取看**視窗層級**的 size class(`pushesChats`):列表欄自己的環境值在 split view 的欄內可能是 compact(實測)。
             if window != nil && !pushesChats {
                 List(selection: sidebarSelection) {
-                    hostStatusRows
-                    listRows(sections)
+                    Group {
+                        hostStatusRows
+                        listRows(sections)
+                    }
+                    .chatListRowSurface()
                 }
                 .environment(\.selectedChatRoute, window?.selectedChat)
                 .environment(\.usesSidebarSelection, true)
             } else {
                 List {
-                    hostStatusRows
-                    listRows(sections)
+                    Group {
+                        hostStatusRows
+                        listRows(sections)
+                    }
+                    .chatListRowSurface()
                 }
             }
         }
@@ -385,7 +394,7 @@ public struct AgentListView: View {
                 ForEach(failures, id: \.host) { failure in
                     Label(failure.text, systemImage: "wifi.exclamationmark")
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .keepsIconColor()
                         .accessibilityIdentifier("agentList.error.\(failure.host.storedValue)")
                         .reportsErrorDisplay(
@@ -640,7 +649,7 @@ struct HostLoadStatusRow: View {
                 Text(verbatim: status.name)
                 Text(stateText)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("agentList.host.\(status.host.storedValue)")
@@ -698,7 +707,7 @@ struct AgentSectionHeader: View {
                 .monospacedDigit()
         }
         .textCase(nil)
-        .foregroundStyle(.secondaryText)
+        .foregroundStyle(.palette(.inkSecondary))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("agentList.section.\(group)")
     }
@@ -739,9 +748,21 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// iPad 選取列用中性灰底(`neutralSelection`),文字不換色(#238)。
+    /// 聊天列表的列底(#1558):選取列(iPad)換一個底,文字不換色(#238)。
     func selectionFill(for route: ChatRoute) -> some View {
         modifier(SelectionFillModifier(route: route))
+    }
+}
+
+/// 聊天列表的列底(#1558):一般是 `surface-list`(淺色同搜尋框的灰);寬視窗選取列用 `page`,淺色深色都與列底分得開。
+enum ChatListRowSurface {
+    static func token(isSelected: Bool) -> PaletteToken { isSelected ? .page : .surfaceList }
+}
+
+extension View {
+    /// 套在清單「內容」上(每一列與區段);加在 `List` 本身沒有作用。
+    func chatListRowSurface() -> some View {
+        listRowBackground(Rectangle().fill(.palette(ChatListRowSurface.token(isSelected: false))))
     }
 }
 
@@ -753,8 +774,8 @@ private struct SelectionFillModifier: ViewModifier {
     func body(content: Content) -> some View {
         let isSelected = selectedChatRoute == route
         content
-            .foregroundStyle(.primary)
-            .listRowBackground(isSelected ? Rectangle().fill(.neutralSelection) : nil)
+            .foregroundStyle(.palette(.ink))
+            .listRowBackground(Rectangle().fill(.palette(ChatListRowSurface.token(isSelected: isSelected))))
     }
 }
 

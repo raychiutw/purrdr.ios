@@ -71,13 +71,13 @@ struct AvatarStatusDotView: View {
             if dot.isFilled {
                 Circle().fill(dot.tone.style)
             } else {
-                Circle().fill(.listRowSurface)
+                Circle().fill(.palette(.surfaceList))
                 Circle().strokeBorder(dot.tone.style, lineWidth: 2)
             }
         }
         .frame(width: diameter, height: diameter)
         .padding(2)
-        .background(.listRowSurface, in: Circle())
+        .background(.palette(.surfaceList), in: Circle())
         .dimsWhenWindowInactive()
     }
 }
@@ -92,7 +92,7 @@ private struct TerminalAvatar: View {
             .overlay {
                 Image(symbolName: TerminalSymbol.name)
                     .font(.system(size: symbolSize, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.onFilledPalette)
             }
     }
 }
@@ -139,16 +139,5 @@ struct AvatarBox: View {
     var body: some View {
         // 聊天列的頭像是圓形(#1255):半徑跟著放大後的邊長,不用固定值,大字級仍是正圓。
         RoundedRectangle(cornerRadius: size == .row ? side / 2 : size.radius).fill(fill).frame(width: side, height: side)
-    }
-}
-
-extension ShapeStyle where Self == Color {
-    /// `insetGrouped` 列表的列底色(狀態符號的圓底，跟列背景融在一起)。
-    static var listRowSurface: Color {
-        #if canImport(UIKit)
-        AppSurface.groupedRow
-        #else
-        Color(nsColor: .controlBackgroundColor)
-        #endif
     }
 }

@@ -81,16 +81,6 @@ extension AccessibleColors {
     )
 }
 
-extension AccessibleColors {
-    /// 聊天 tab 未讀數字徽章的底色(白字;#639)。
-    static let unreadBadge = ContrastPalette(
-        light: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15),             // 白字 5.4:1(系統紅 #FF3B30 只有 3.55:1)
-        dark: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15),              // 白字 5.4:1(系統紅 #FF453A 只有 3.41:1)
-        lightHighContrast: ThemeColor(red: 0xA5, green: 0x00, blue: 0x11), // 白字 8.1:1
-        darkHighContrast: ThemeColor(red: 0xA5, green: 0x00, blue: 0x11)
-    )
-}
-
 extension ShapeStyle where Self == Color {
     /// 紅字按鈕的文字顏色(`AccessibleColors.destructiveText`)。
     static var destructiveText: Color { AccessibleColors.destructiveText.color }
@@ -150,22 +140,22 @@ struct HitTarget: View {
     }
 }
 
-/// Agent 種類頭像(#103;#242 低飽和多色):底色與白色字母。深淺色共用同一個底色，高對比時更深。
+/// Agent 種類頭像(#103、#1558):底色取色票 `avatar-1…6`(分配在 `AgentAvatarStyle`)與白色字母。
 struct AgentKindAvatarStyle {
     var letter: String
-    var palette: ContrastPalette
+    var token: PaletteToken
 
-    static let terminalPalette = ContrastPalette(
-        light: ThemeColor(red: 0x46, green: 0x48, blue: 0x4E), dark: ThemeColor(red: 0x46, green: 0x48, blue: 0x4E),
-        lightHighContrast: ThemeColor(red: 0x38, green: 0x3A, blue: 0x3F), darkHighContrast: ThemeColor(red: 0x38, green: 0x3A, blue: 0x3F)
-    )
+    var palette: ContrastPalette { token.values }
+
+    static let terminalToken = PaletteToken.avatar6
+    static var terminalPalette: ContrastPalette { terminalToken.values }
 
     init(kind: AgentID) {
         let presentation = AgentCatalog.profile(for: kind).presentation
         let avatar = presentation.avatar
         // 沒有專屬字母的種類：顯示名首字母。
         letter = AgentAvatarStyle.resolveLetter(avatar.letter, displayName: presentation.displayName)
-        palette = ContrastPalette(light: avatar.normal, dark: avatar.normal, lightHighContrast: avatar.highContrast, darkHighContrast: avatar.highContrast)
+        token = .avatar(slot: avatar.paletteSlot)
     }
 }
 
@@ -214,27 +204,4 @@ extension AccessibleColors {
     static let dataUsageWifi = ContrastPalette(
         light: BrandColor.dataUsageWifi, dark: BrandColor.dark,
         lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
-}
-
-extension AccessibleColors {
-    /// 聊天列「需要你」狀態文字(#1255、設計稿 A2;修訂 DESIGN.md「系統橙不承載文字」):深橙(「工作中」直接用主色 token),
-    /// 一般 ≥ 4.5:1(淺色白底 6.3:1、深色黑底 11.9:1)、增加對比 ≥ 7:1(`ChatRowRedesignTests`)。
-    static let statusNeedsYou = ContrastPalette(
-        light: ThemeColor(red: 0x9A, green: 0x4A, blue: 0x00),
-        dark: ThemeColor(red: 0xFF, green: 0xB3, blue: 0x5C),
-        lightHighContrast: ThemeColor(red: 0x6E, green: 0x33, blue: 0x00),
-        darkHighContrast: ThemeColor(red: 0xFF, green: 0xD6, blue: 0x9E)
-    )
-}
-
-extension AccessibleColors {
-    /// 聊天列「工作中」狀態文字:就是主色(#1416 起是 app icon 綠,色值只在 BrandColor,不另寫綠;淺色一般外觀對比低是知情取捨,增加對比 ≥ 7:1)。
-    static let statusWorking = accent
-}
-
-extension ShapeStyle where Self == Color {
-    /// 聊天列「需要你」狀態文字色。
-    static var statusNeedsYouText: Color { AccessibleColors.statusNeedsYou.color }
-    /// 聊天列「工作中」狀態文字色(主色,見 `AccessibleColors.statusWorking`)。
-    static var statusWorkingText: Color { AccessibleColors.statusWorking.color }
 }

@@ -106,16 +106,16 @@ private struct LayoutTabView: View {
             HStack(spacing: 4) {
                 Text(title)
                     .font(.subheadline.weight(tab.isActive ? .semibold : .regular))
-                    .foregroundStyle(tab.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondaryText))
+                    .foregroundStyle(tab.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.palette(.inkSecondary)))
                 if tab.isActive {
                     Text("Active")
                         .font(.caption)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 if tab.isZoomed {
                     Image(systemName: "plus.magnifyingglass")
                         .font(.caption)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityLabel("Zoomed")
                 }
             }
@@ -136,7 +136,7 @@ private struct LayoutTabView: View {
             .padding(3)
             .overlay {
                 RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(tab.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: tab.isActive ? 2 : 1)
+                    .strokeBorder(tab.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.palette(.separator)), lineWidth: tab.isActive ? 2 : 1)
             }
         }
         .accessibilityElement(children: .contain)
@@ -194,7 +194,7 @@ private struct LayoutBlockView: View {
                 if let detail {
                     Text(detail)
                         .font(.caption2)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             .lineLimit(2)
@@ -205,19 +205,18 @@ private struct LayoutBlockView: View {
             } icon: {
                 Image(symbolName: TerminalSymbol.name)
             }
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .lineLimit(2)
         case .unavailable:
             Image(systemName: "questionmark")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
     private var fill: AnyShapeStyle {
         switch block.content {
-        case .agent(_, _, .blocked): AnyShapeStyle(Color.gray.opacity(0.18))
-        case .agent: AnyShapeStyle(.fill.secondary)
-        case .terminal, .unavailable: AnyShapeStyle(.fill.quaternary)
+        case .agent: AnyShapeStyle(.palette(.surfaceField))
+        case .terminal, .unavailable: AnyShapeStyle(.palette(.surfaceRaised))
         }
     }
 

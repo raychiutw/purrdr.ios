@@ -53,18 +53,18 @@ struct ChatRowView: View {
     private func lineView(_ line: ChatRowContent.Line) -> some View {
         switch line {
         case .title(let text):
-            // 按鈕列的 label 會被 tint 染成主色;`.primary` 在按鈕裡解析成 tint,要用 `Color.primary`。
+            // 按鈕列的 label 會被 tint 染成主色,所以指定固定色。
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(verbatim: text)
                     .font(.callout.weight(content.hasUnseenActivity ? .semibold : .regular))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .lineLimit(lineLimit)
                     .fixedSize(horizontal: false, vertical: isStacked)
                 if content.isPinned {
                     // 釘選圖示(#1226):只是視覺標示,VoiceOver 由列的句子念「Pinned」。
                     Image(systemName: "pin.fill")
                         .font(.caption)
-                        .foregroundStyle(Color.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityHidden(true)
                         .accessibilityIdentifier("chatRow.pinned")
                 }
@@ -76,9 +76,9 @@ struct ChatRowView: View {
                 if let badge {
                     Text(verbatim: badge)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(.palette(.ink))
                         .padding(.horizontal, 6)
-                        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(.palette(.page), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .lineLimit(1)
                         .fixedSize()
                         .accessibilityHidden(true)
@@ -86,7 +86,7 @@ struct ChatRowView: View {
                 if let sessionTitle {
                     Text(verbatim: sessionTitle)
                         .font(.purrdr(.chatRowTitle))
-                        .foregroundStyle(Color.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .lineLimit(lineLimit)
                         .fixedSize(horizontal: false, vertical: isStacked)
                         .accessibilityIdentifier("chatRow.sessionTitle")
@@ -95,7 +95,7 @@ struct ChatRowView: View {
         case .preview(let text):
             Text(verbatim: text)
                 .font(.purrdr(.chatRowPreview))
-                .foregroundStyle(Color.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .lineLimit(lineLimit)
                 .fixedSize(horizontal: false, vertical: isStacked)
                 .accessibilityIdentifier("chatRow.preview")
@@ -115,9 +115,9 @@ struct ChatRowView: View {
                 if let justNowText {
                     Text(verbatim: justNowText)
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(.palette(.ink))
                         .padding(.horizontal, 8)
-                        .background(Color.orange.opacity(0.3), in: Capsule())
+                        .background(PaletteToken.statusNeedsYou.color.opacity(0.25), in: Capsule())
                         .accessibilityIdentifier("chatRow.justNow")
                 }
                 if content.showsStatusText, let statusText = content.statusText {
@@ -133,7 +133,7 @@ struct ChatRowView: View {
                     let timeText = content.showsStatusText ? "· \(time.text())" : time.text()
                     Text(verbatim: timeText)
                         .font(.footnote)
-                        .foregroundStyle(Color.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .accessibilityIdentifier("chatRow.time")
@@ -142,11 +142,14 @@ struct ChatRowView: View {
         }
     }
 
-    private var statusStyle: Color {
-        switch content.statusTone {
-        case .needsYou: .statusNeedsYouText
-        case .working: .statusWorkingText
-        case .neutral: .secondaryText
+    private var statusStyle: Color { Self.statusToken(for: content.statusTone).color }
+
+    /// 右欄狀態文字的色票。
+    static func statusToken(for tone: ChatRowContent.StatusTone) -> PaletteToken {
+        switch tone {
+        case .needsYou: .statusNeedsYou
+        case .working: .statusWorking
+        case .neutral: .inkSecondary
         }
     }
 
@@ -218,7 +221,7 @@ struct ChatRowLocationView: View {
                     hostText(truncatable: true)
                     Text(verbatim: location.workspace)
                         .font(.footnote)
-                        .foregroundStyle(Color.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .fixedSize(horizontal: false, vertical: true)
                         .measured(.workspace, probe)
                 }
@@ -233,14 +236,14 @@ struct ChatRowLocationView: View {
         if truncatable {
             Text(verbatim: location.host)
                 .font(.footnote)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.palette(.ink))
                 .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
                 .truncationMode(.tail)
                 .measured(.host, probe)
         } else {
             Text(verbatim: location.host)
                 .font(.footnote)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.palette(.ink))
                 .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(ChatRowLocation.hostLayoutPriority)
@@ -253,7 +256,7 @@ struct ChatRowLocationView: View {
             hostText(truncatable: false)
             Text(verbatim: " · " + location.workspace)
                 .font(.footnote)
-                .foregroundStyle(Color.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .layoutPriority(ChatRowLocation.workspaceLayoutPriority)

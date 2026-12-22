@@ -255,7 +255,18 @@ enum PaletteToken: String, CaseIterable, Sendable {
     #endif
 }
 
+extension PaletteToken {
+    /// 頭像底色 `avatar-1…6`;編號超出範圍用中性的 `avatar-6`。
+    static func avatar(slot: Int) -> PaletteToken {
+        let avatars: [PaletteToken] = [.avatar1, .avatar2, .avatar3, .avatar4, .avatar5, .avatar6]
+        return avatars.indices.contains(slot - 1) ? avatars[slot - 1] : .avatar6
+    }
+}
+
 extension ShapeStyle where Self == Color {
+    /// 白字底(`Role.whiteTextFill`:徽章、頭像)上的字與符號;對比由 `PaletteTests` 以白字計算。
+    static var onFilledPalette: Color { .white }
+
     /// 色票裡的顏色:`.foregroundStyle(.palette(.ink))`。
     static func palette(_ token: PaletteToken) -> Color { token.color }
 }
