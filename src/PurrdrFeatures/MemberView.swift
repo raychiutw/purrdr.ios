@@ -66,17 +66,20 @@ public struct MemberContent: View {
             } else {
                 // 連不上後台:說明加上設定區(設定不被後台狀態擋住)。
                 List {
-                    Section {
-                        ContentUnavailableView {
-                            Label("Can’t Reach Purrdr", systemImage: "wifi.exclamationmark")
-                        } description: {
-                            Text("Your sign-in is kept on this device. Try again when you’re online.")
-                        } actions: {
-                            Button("Try Again") { Task { await model.restore() } } // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
+                    Group {
+                        Section {
+                            ContentUnavailableView {
+                                Label("Can’t Reach Purrdr", systemImage: "wifi.exclamationmark")
+                            } description: {
+                                Text("Your sign-in is kept on this device. Try again when you’re online.")
+                            } actions: {
+                                Button("Try Again") { Task { await model.restore() } } // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
+                            }
+                            .emptyStateLabels()
+                            .listRowBackground(Color.clear)
                         }
-                        .emptyStateLabels()
-                        .listRowBackground(Color.clear)
                     }
+                    .listRowSurface()
                 }
                 .appGroupedList()
             }
@@ -176,9 +179,9 @@ struct SignInButtons: View {
             Text(method == .apple ? (copy == .signUp ? "Sign up with Apple" : "Sign in with Apple") : googleTitle)
                 .font(.body.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-                .foregroundStyle(.primary)
-                .background(AppSurface.page, in: Capsule())
-                .overlay(Capsule().strokeBorder(.secondary, lineWidth: 1))
+                .foregroundStyle(.palette(.ink))
+                .background(.palette(.surfaceChat), in: Capsule())
+                .overlay(Capsule().strokeBorder(.palette(.inkSecondary), lineWidth: 1))
                 .contentShape(Capsule())
         }
         .accessibilityIdentifier(method == .apple ? "member.signIn.apple" : "member.signIn.google")
@@ -203,7 +206,7 @@ struct SignInButtons: View {
             }
         }
         // 淺色背景用 black,深色背景用 white(HIG:black 不可放在深色背景)。
-        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+        .signInWithAppleButtonStyle(colorScheme == .dark ? SignInWithAppleButton.Style.white : SignInWithAppleButton.Style.black)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
         .clipShape(Capsule())
         .accessibilityIdentifier("member.signIn.apple")
@@ -236,9 +239,9 @@ struct SignInButtons: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-                .foregroundStyle(.primary)
-                .background(AppSurface.page, in: Capsule())
-                .overlay(Capsule().strokeBorder(.secondary, lineWidth: 1))
+                .foregroundStyle(.palette(.ink))
+                .background(.palette(.surfaceChat), in: Capsule())
+                .overlay(Capsule().strokeBorder(.palette(.inkSecondary), lineWidth: 1))
                 .contentShape(Capsule())
         }
         .buttonStyle(.pressableCard(cornerRadius: Self.cornerRadius))
@@ -281,95 +284,98 @@ struct AccountView: View {
 
     private var list: some View {
         List {
-            Section {
-                AccountHeader(member: signedInMember)
-            }
-
-            if let plus, !isPlusOpen {
-                SubscriptionNoticeSection(plus: plus)
-            }
-
-            if model.isConnectionLimited {
-                // 後台暫時連不上(#406):登入仍然有效,不是被登出。
+            Group {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Can’t reach Purrdr for now. You’re still signed in.", systemImage: "wifi.exclamationmark")
-                            .foregroundStyle(.secondaryText)
-                            .keepsIconColor()
-                        Button("Try Again") { Task { await model.restore() } }
-                            .listAction()
-                            .accessibilityIdentifier("account.connectionLimited.retry")
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("account.connectionLimited")
+                    AccountHeader(member: signedInMember)
                 }
-            }
 
-            if let plus {
-                if let subscription = plus.subscription, subscription.pendingReview {
+                if let plus, !isPlusOpen {
+                    SubscriptionNoticeSection(plus: plus)
+                }
+
+                if model.isConnectionLimited {
+                    // 後台暫時連不上(#406):登入仍然有效,不是被登出。
                     Section {
-                        ErrorLabel(String(localized: "Your two old members were combined. Another subscription (\(subscription.store.displayName)) needs your attention: cancel it there to avoid paying twice."), area: "MemberView",
-                                   error: ErrorDescriptor(category: "Subscription", code: "pendingReview"))
-                        .accessibilityIdentifier("account.pendingReview")
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("Can’t reach Purrdr for now. You’re still signed in.", systemImage: "wifi.exclamationmark")
+                                .foregroundStyle(.palette(.inkSecondary))
+                                .keepsIconColor()
+                            Button("Try Again") { Task { await model.restore() } }
+                                .listAction()
+                                .accessibilityIdentifier("account.connectionLimited.retry")
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("account.connectionLimited")
                     }
                 }
-                plusSection(plus: plus)
-            }
-            if signedInMember != nil, let pushDevices {
-                // 訂閱到期也顯示：仍可遠端關閉遺失的裝置。
-                Section {
-                    NavigationLink(value: SettingsRoute.pushDevices) {
-                        LabeledContent("Notification Devices") {
-                            if pushDevices.hasLoaded { Text("\(pushDevices.devices.count) devices") }
+
+                if let plus {
+                    if let subscription = plus.subscription, subscription.pendingReview {
+                        Section {
+                            ErrorLabel(String(localized: "Your two old members were combined. Another subscription (\(subscription.store.displayName)) needs your attention: cancel it there to avoid paying twice."), area: "MemberView",
+                                       error: ErrorDescriptor(category: "Subscription", code: "pendingReview"))
+                            .accessibilityIdentifier("account.pendingReview")
                         }
                     }
-                    .accessibilityIdentifier("member.pushDevices")
-                    // 今日推播上限是帳號層級的數字,只在這裡顯示一次(ADR-0028)。
-                    if let usage = hosts?.pushUsage?.usage { PushUsageRow(usage: usage) }
-                } header: {
-                    Text("Notifications")
-                        .foregroundStyle(.secondaryText)
+                    plusSection(plus: plus)
                 }
-            }
-
-            if signedInMember != nil, let plus, let hostSync {
-                hostSyncSection(plus: plus, hostSync: hostSync)
-            }
-
-            if let member = signedInMember {
-                Section {
-                    NavigationLink(value: SettingsRoute.signInAndDevices) {
-                        LabeledContent("Sign-In and Devices") {
-                            Text(verbatim: member.identities.map(\.method.shortName).formatted(.list(type: .and)))
-                        }
-                    }
-                    .accessibilityIdentifier("member.signInAndDevices")
-                }
-                Section {
-                    Button("Sign Out", role: .destructive) { confirmingSignOut = true }
-                        .destructiveListAction()
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .accessibilityIdentifier("member.signOut")
-                        // 確認對話框掛在觸發的按鈕上,錨定在按鈕(#625)。
-                        .confirmationDialog("Sign Out?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
-                            Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task { await model.signOut() } }
-                                .accessibilityIdentifier("member.signOut.confirm")
-                            Button("Cancel", role: .cancel) {}
-                        } message: {
-                            if plus == nil {
-                                Text("Signing out turns off notifications for this device. Hosts and chats keep working — they don’t need a member account.")
-                            } else {
-                                Text("Signing out turns off notifications for this device and pauses host sync. Hosts and chats keep working — they don’t need a member account.")
+                if signedInMember != nil, let pushDevices {
+                    // 訂閱到期也顯示：仍可遠端關閉遺失的裝置。
+                    Section {
+                        NavigationLink(value: SettingsRoute.pushDevices) {
+                            LabeledContent("Notification Devices") {
+                                if pushDevices.hasLoaded { Text("\(pushDevices.devices.count) devices") }
                             }
                         }
+                        .accessibilityIdentifier("member.pushDevices")
+                        // 今日推播上限是帳號層級的數字,只在這裡顯示一次(ADR-0028)。
+                        if let usage = hosts?.pushUsage?.usage { PushUsageRow(usage: usage) }
+                    } header: {
+                        Text("Notifications")
+                            .foregroundStyle(.palette(.inkSecondary))
+                    }
                 }
-                Section {
-                    Button("Delete Member", role: .destructive) { startDeletion() }
-                        .destructiveListAction()
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .accessibilityIdentifier("member.delete")
+
+                if signedInMember != nil, let plus, let hostSync {
+                    hostSyncSection(plus: plus, hostSync: hostSync)
+                }
+
+                if let member = signedInMember {
+                    Section {
+                        NavigationLink(value: SettingsRoute.signInAndDevices) {
+                            LabeledContent("Sign-In and Devices") {
+                                Text(verbatim: member.identities.map(\.method.shortName).formatted(.list(type: .and)))
+                            }
+                        }
+                        .accessibilityIdentifier("member.signInAndDevices")
+                    }
+                    Section {
+                        Button("Sign Out", role: .destructive) { confirmingSignOut = true }
+                            .destructiveListAction()
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .accessibilityIdentifier("member.signOut")
+                            // 確認對話框掛在觸發的按鈕上,錨定在按鈕(#625)。
+                            .confirmationDialog("Sign Out?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+                                Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task { await model.signOut() } }
+                                    .accessibilityIdentifier("member.signOut.confirm")
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                if plus == nil {
+                                    Text("Signing out turns off notifications for this device. Hosts and chats keep working — they don’t need a member account.")
+                                } else {
+                                    Text("Signing out turns off notifications for this device and pauses host sync. Hosts and chats keep working — they don’t need a member account.")
+                                }
+                            }
+                    }
+                    Section {
+                        Button("Delete Member", role: .destructive) { startDeletion() }
+                            .destructiveListAction()
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .accessibilityIdentifier("member.delete")
+                    }
                 }
             }
+            .listRowSurface()
         }
         .appGroupedList()
         .accessibilityIdentifier("sheet.account")
@@ -454,7 +460,7 @@ struct AccountView: View {
         } header: {
             HStack {
                 Text("Host Sync")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 Spacer()
                 HelpInfoButton(topic: .hostSync)
             }
@@ -468,7 +474,7 @@ struct AccountView: View {
                 perform: { perform($0, plus: plus) }, manage: { managingSubscription = true })
         } header: {
             Text("Purrdr Plus")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -499,8 +505,11 @@ struct SignInAndDevicesView: View {
 
     var body: some View {
         List {
-            SignInMethodsSections(model: model, member: member)
-            SignInDevicesSections(model: model.signInDevices)
+            Group {
+                SignInMethodsSections(model: model, member: member)
+                SignInDevicesSections(model: model.signInDevices)
+            }
+            .listRowSurface()
         }
         .appGroupedList()
         .disabled(model.isWorking)
@@ -552,7 +561,7 @@ private struct SignInDevicesSections: View {
                 }
             } header: {
                 Text("Signed-In Devices")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
     }
@@ -570,7 +579,7 @@ private struct SignInDeviceRow: View {
         HStack(spacing: 12) {
             Image(systemName: device.model == "iPad" ? "ipad" : "iphone")
                 .frame(width: 28)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: device.displayName)
@@ -585,7 +594,7 @@ private struct SignInDeviceRow: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -613,7 +622,7 @@ private struct SignInDeviceRow: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if !device.isCurrent, !isBusy {
                 Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", action: signOut)
-                    .tint(.red)
+                    .redSwipeAction()
                     .accessibilityIdentifier("account.signInDevice.swipeSignOut.\(device.id)")
             }
         }
@@ -656,7 +665,7 @@ private struct AccountHeader: View {
                 if let member, !member.identities.isEmpty {
                     Text(verbatim: member.identities.map(\.method.shortName).formatted(.list(type: .and)))
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -673,7 +682,7 @@ struct AccountAvatar: View {
         Group {
             if let member {
                 ZStack {
-                    Circle().fill(.prominentFill)
+                    Circle().fill(.palette(.accent))
                     Group {
                         if let initial = member.avatarInitial {
                             Text(verbatim: initial)
@@ -682,7 +691,7 @@ struct AccountAvatar: View {
                         }
                     }
                     .fontWeight(.semibold)
-                    .foregroundStyle(.onProminentFill)
+                    .foregroundStyle(.palette(.onAccent))
                 }
             } else {
                 // 沒登入:系統人頭圖(圖示而非文字，AX 字級時帳號鈕收進溢出選單，選單項目不會把畫面上的符號當名稱)。
@@ -690,7 +699,7 @@ struct AccountAvatar: View {
                     .resizable()
                     .scaledToFit()
                     .fontWeight(.light)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
         .accessibilityHidden(true)
@@ -718,7 +727,7 @@ private struct SignInMethodsSections: View {
                     } label: {
                         Text(verbatim: identity.method.shortName)
                         if let email = identity.email {
-                            Text(verbatim: email)
+                            Text(verbatim: email).foregroundStyle(.palette(.inkSecondary))
                         }
                     }
                     .accessibilityElement(children: .contain)
@@ -742,7 +751,7 @@ private struct SignInMethodsSections: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if member.identities.count > 1 {
                             Button("Remove", systemImage: "trash") { removing = identity.method }
-                                .tint(.red)
+                                .redSwipeAction()
                                 .accessibilityLabel(Text("Remove \(identity.method.displayName)"))
                                 .accessibilityIdentifier("member.identity.swipeRemove.\(identity.method.rawValue)")
                         }
@@ -750,7 +759,7 @@ private struct SignInMethodsSections: View {
                 }
             } header: {
                 Text("Sign-In Methods")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
 
             let unlinked = SignInMethod.allCases.filter { member.identity($0) == nil }
@@ -760,7 +769,7 @@ private struct SignInMethodsSections: View {
                         .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 } header: {
                     Text("Add Sign-In Method")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         }
@@ -775,28 +784,31 @@ struct MergeConfirmView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("This Account Is Already a Member")
-                            .font(.title3.weight(.bold))
-                            .accessibilityAddTraits(.isHeader)
-                        Text("That sign-in method already belongs to another member. Combine the two members into one? Both methods will then sign in to the same member, and their hosts and notification devices are combined.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondaryText)
+                Group {
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("This Account Is Already a Member")
+                                .font(.title3.weight(.bold))
+                                .accessibilityAddTraits(.isHeader)
+                            Text("That sign-in method already belongs to another member. Combine the two members into one? Both methods will then sign in to the same member, and their hosts and notification devices are combined.")
+                                .font(.subheadline)
+                                .foregroundStyle(.palette(.inkSecondary))
+                        }
+                        .listRowBackground(Color.clear)
                     }
-                    .listRowBackground(Color.clear)
-                }
-                Section {
-                    MergeSideRow(title: "This member", side: summary.current)
-                        .accessibilityIdentifier("member.merge.current")
-                    MergeSideRow(title: "The other member", side: summary.other)
-                        .accessibilityIdentifier("member.merge.other")
-                } footer: { // help:exempt 不能合併的原因(停用原因)
-                    if !summary.canMerge {
-                        Text("Members that both have an active subscription can’t be combined. Cancel one of them first.")
-                            .accessibilityIdentifier("member.merge.blocked")
+                    Section {
+                        MergeSideRow(title: "This member", side: summary.current)
+                            .accessibilityIdentifier("member.merge.current")
+                        MergeSideRow(title: "The other member", side: summary.other)
+                            .accessibilityIdentifier("member.merge.other")
+                    } footer: { // help:exempt 不能合併的原因(停用原因)
+                        if !summary.canMerge {
+                            Text("Members that both have an active subscription can’t be combined. Cancel one of them first.")
+                                .accessibilityIdentifier("member.merge.blocked")
+                        }
                     }
                 }
+                .listRowSurface()
             }
             .appGroupedList()
             .navigationTitle("Add Sign-In Method")
@@ -823,13 +835,13 @@ private struct MergeSideRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             Text(verbatim: side.identities.map { identity in
                 [identity.method.shortName, identity.email].compactMap { $0 }.joined(separator: " ")
             }.formatted(.list(type: .and)))
             Text(verbatim: details)
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -938,7 +950,7 @@ struct AccountEntryPageToolbar: ToolbarContent {
             ToolbarItem(placement: .confirmationAction) {
                 Text(verbatim: "\(indicator.current) / \(indicator.total)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityLabel(Text("Step \(indicator.current) of \(indicator.total)"))
                     .accessibilityIdentifier("member.entry.step")
             }
@@ -955,30 +967,33 @@ struct DeletionSubscriptionView: View {
 
     var body: some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Take Care of Your Subscription First")
-                        .font(.title3.weight(.bold))
-                        .accessibilityAddTraits(.isHeader)
-                    Text(message)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("member.deleteSubscription.message")
-                }
-                .listRowBackground(Color.clear)
-            }
-            if notice == .appStore {
+            Group {
                 Section {
-                    Button("Manage Subscription", action: manage)
-                        .listAction()
-                        .accessibilityIdentifier("member.deleteSubscription.manage")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Take Care of Your Subscription First")
+                            .font(.title3.weight(.bold))
+                            .accessibilityAddTraits(.isHeader)
+                        Text(message)
+                            .font(.subheadline)
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .accessibilityIdentifier("member.deleteSubscription.message")
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                if notice == .appStore {
+                    Section {
+                        Button("Manage Subscription", action: manage)
+                            .listAction()
+                            .accessibilityIdentifier("member.deleteSubscription.manage")
+                    }
+                }
+                Section {
+                    Button("Continue Deleting Member", role: .destructive, action: proceed)
+                        .destructiveListAction()
+                        .accessibilityIdentifier("member.deleteSubscription.continue")
                 }
             }
-            Section {
-                Button("Continue Deleting Member", role: .destructive, action: proceed)
-                    .destructiveListAction()
-                    .accessibilityIdentifier("member.deleteSubscription.continue")
-            }
+            .listRowSurface()
         }
         .appGroupedList()
         .navigationTitle("Delete Member")

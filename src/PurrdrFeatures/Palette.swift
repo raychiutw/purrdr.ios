@@ -52,7 +52,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
     case statusIdle = "status-idle"
     /// 破壞性動作與錯誤文字。
     case destructive
-    /// 未讀標記底(白字)。
+    /// 未讀標記與左滑紅色動作的底(白字)。
     case badge
     /// 停用按鈕底。
     case disabledFill = "disabled-fill"
@@ -143,12 +143,12 @@ enum PaletteToken: String, CaseIterable, Sendable {
         case .surfaceList:
             ContrastPalette(
                 light: ThemeColor(red: 0xE3, green: 0xE3, blue: 0xE8), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
-                lightHighContrast: ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0), darkHighContrast: ThemeColor(red: 0x24, green: 0x24, blue: 0x26))
+                lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), darkHighContrast: ThemeColor(red: 0x24, green: 0x24, blue: 0x26))
         case .surfaceSelected:
             // 原本的 neutralSelection(systemGray5)對 `surface-list` 淺色分不出、次要文字在深色不到 4.5:1,所以另定值(#1558)。
             ContrastPalette(
                 light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), dark: ThemeColor(red: 0x26, green: 0x26, blue: 0x28),
-                lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), darkHighContrast: ThemeColor(red: 0x19, green: 0x19, blue: 0x1B))
+                lightHighContrast: ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0), darkHighContrast: ThemeColor(red: 0x19, green: 0x19, blue: 0x1B))
         case .surfaceInset:
             ContrastPalette(
                 light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
@@ -168,7 +168,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
         case .inkSecondary:
             ContrastPalette(
                 light: ThemeColor(red: 0x63, green: 0x63, blue: 0x66), dark: ThemeColor(red: 0x8D, green: 0x8D, blue: 0x93),
-                lightHighContrast: ThemeColor(red: 0x48, green: 0x48, blue: 0x4A), darkHighContrast: ThemeColor(red: 0xAE, green: 0xAE, blue: 0xB2))
+                lightHighContrast: ThemeColor(red: 0x48, green: 0x48, blue: 0x4A), darkHighContrast: ThemeColor(red: 0xC7, green: 0xC7, blue: 0xCC))
         case .accent:
             ContrastPalette(
                 light: BrandColor.light, dark: BrandColor.dark,
@@ -242,6 +242,44 @@ enum PaletteToken: String, CaseIterable, Sendable {
         }
     }
 
+    /// 這個底色直接放在哪些底上,與要分得出來的最低對比(`PaletteTests`,一般與 elevated 兩個層次都算)。
+    /// 系統色的 token(`surface-card`)不列:分層由系統決定。
+    var underlays: (tokens: [PaletteToken], minimum: Double) {
+        switch self {
+        // grouped 清單(頁面底 `page`)的列;白底(sheet、`appSheetList`)的清單列用 `surface-field`。
+        case .surfaceList: ([.page], 1.12)
+        case .surfaceField: ([.surfaceChat], 1.12)
+        case .surfaceSelected: ([.surfaceList], 1.12)
+        case .surfaceRaised: ([.surfaceChat], 1.1)
+        case .surfaceInset: ([.bubbleAgent], 1.1)
+        default: ([], 1)
+        }
+    }
+
+    /// 深色 sheet(`userInterfaceLevel == .elevated`)裡的四個值;淺色與一般層次相同。
+    var elevatedValues: ContrastPalette {
+        var result = values
+        switch self {
+        case .page, .surfaceChat:
+            // 系統色 elevated 的約值,給對比測試用。
+            result.dark = ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E)
+            result.darkHighContrast = ThemeColor(red: 0x24, green: 0x24, blue: 0x26)
+        case .surfaceList, .surfaceField, .surfaceRaised:
+            // 與深色 sheet 底同值的底色抬高一階。`surface-inset` 只放在 `bubble-agent` 裡,不放在 sheet 底上,維持原值。
+            result.dark = ThemeColor(red: 0x26, green: 0x26, blue: 0x28)
+            result.darkHighContrast = ThemeColor(red: 0x2E, green: 0x2E, blue: 0x30)
+        case .disabledFill:
+            return Self.surfaceField.elevatedValues
+        case .surfaceSelected:
+            // 列底抬高後,選取列改成比列底暗。
+            result.dark = ThemeColor(red: 0x19, green: 0x19, blue: 0x1B)
+            result.darkHighContrast = ThemeColor(red: 0x19, green: 0x19, blue: 0x1B)
+        default:
+            break
+        }
+        return result
+    }
+
     #if canImport(UIKit)
     /// 等義於系統語意色的 token 直接用系統色(深色的 elevated 層次與「增加對比」跟著系統)。
     private var systemColor: UIColor? {
@@ -255,7 +293,14 @@ enum PaletteToken: String, CaseIterable, Sendable {
         }
     }
 
-    var uiColor: UIColor { systemColor ?? values.uiColor }
+    /// 層次(一般或 elevated)只在這裡解析,畫面不判斷。
+    var uiColor: UIColor {
+        if let systemColor { return systemColor }
+        let base = values.uiColor, elevated = elevatedValues.uiColor
+        return UIColor { traits in
+            (traits.userInterfaceLevel == .elevated ? elevated : base).resolvedColor(with: traits)
+        }
+    }
     var color: Color { Color(uiColor: uiColor) }
     #else
     var color: Color { values.color }

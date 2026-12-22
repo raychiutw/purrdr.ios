@@ -13,46 +13,49 @@ struct PushDevicesView: View {
 
     var body: some View {
         List {
-            if let problem = model.problem {
-                Section {
-                    // 頁內錯誤一律紅色三角說明(#626),放在第一區(#856)。
-                    ErrorLabel(problem.text, area: "PushDevices", error: problem.descriptor)
-                        .accessibilityIdentifier("account.pushDevices.problem")
-                }
-            }
-            Section {
-                if !model.hasLoaded {
-                    // 整頁第一次載入:骨架(#626)。
-                    RowsSkeleton(identifier: "account.pushDevices.loading")
-                } else if model.devices.isEmpty, model.problem == nil {
-                    // 系統空狀態(#626)。
-                    ContentUnavailableView(
-                        "No Notification Devices", systemImage: "bell.slash",
-                        description: Text("No devices receive notifications yet."))
-                        .emptyStateLabels()
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .accessibilityIdentifier("account.pushDevices.empty")
-                }
-                ForEach(model.devices) { device in
-                    PushDeviceRow(
-                        device: device, isBusy: model.busyDeviceIDs.contains(device.id), canRename: canRename,
-                        isConfirmingTurnOff: Binding(
-                            get: { if case .turnOff(let pending) = model.pendingAction { pending.id == device.id } else { false } },
-                            set: { if !$0, case .turnOff(let pending) = model.pendingAction, pending.id == device.id { model.pendingAction = nil } }),
-                        confirmTurnOff: { Task { await model.turnOff(device) } }
-                    ) {
-                        model.pendingAction = .rename(device)
-                    } turnOff: {
-                        model.pendingAction = .turnOff(device)
+            Group {
+                if let problem = model.problem {
+                    Section {
+                        // 頁內錯誤一律紅色三角說明(#626),放在第一區(#856)。
+                        ErrorLabel(problem.text, area: "PushDevices", error: problem.descriptor)
+                            .accessibilityIdentifier("account.pushDevices.problem")
                     }
                 }
-            } header: {
-                HStack {
-                    Spacer()
-                    HelpInfoButton(topic: .pushDevices)
+                Section {
+                    if !model.hasLoaded {
+                        // 整頁第一次載入:骨架(#626)。
+                        RowsSkeleton(identifier: "account.pushDevices.loading")
+                    } else if model.devices.isEmpty, model.problem == nil {
+                        // 系統空狀態(#626)。
+                        ContentUnavailableView(
+                            "No Notification Devices", systemImage: "bell.slash",
+                            description: Text("No devices receive notifications yet."))
+                            .emptyStateLabels()
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .accessibilityIdentifier("account.pushDevices.empty")
+                    }
+                    ForEach(model.devices) { device in
+                        PushDeviceRow(
+                            device: device, isBusy: model.busyDeviceIDs.contains(device.id), canRename: canRename,
+                            isConfirmingTurnOff: Binding(
+                                get: { if case .turnOff(let pending) = model.pendingAction { pending.id == device.id } else { false } },
+                                set: { if !$0, case .turnOff(let pending) = model.pendingAction, pending.id == device.id { model.pendingAction = nil } }),
+                            confirmTurnOff: { Task { await model.turnOff(device) } }
+                        ) {
+                            model.pendingAction = .rename(device)
+                        } turnOff: {
+                            model.pendingAction = .turnOff(device)
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Spacer()
+                        HelpInfoButton(topic: .pushDevices)
+                    }
                 }
             }
+            .listRowSurface()
         }
         .appGroupedList()
         .accessibilityIdentifier("account.pushDevices")
@@ -151,7 +154,7 @@ private struct PushDeviceRow: View {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if !isBusy {
                     Button("Turn Off Notifications", systemImage: "bell.slash", action: turnOff)
-                        .tint(.red)
+                        .redSwipeAction()
                         .accessibilityIdentifier("account.pushDevices.swipeTurnOff")
                     if canRename {
                         Button("Rename", systemImage: "pencil", action: rename)
@@ -178,7 +181,7 @@ private struct PushDeviceRow: View {
                     label
                     // 會開選單的列不用 >(#619):列尾是 ⋯。
                     Image(systemName: "ellipsis")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -194,7 +197,7 @@ private struct PushDeviceRow: View {
         HStack(spacing: 12) {
             Image(systemName: device.model == .iPad ? "ipad" : "iphone")
                 .font(.title3)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -208,7 +211,7 @@ private struct PushDeviceRow: View {
                 }
                 details
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 // 這支裝置開了通知的主機(名稱與圖示來自後台,只看不改;換手機、主機沒存在這支手機上也看得到)。
                 ForEach(device.hosts) { host in
                     PushDeviceHostRow(host: host)
@@ -250,10 +253,10 @@ private struct PushDeviceHostRow: View {
             }
         } icon: {
             Image(symbolName: host.icon?.symbol ?? "desktopcomputer")
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.palette(.ink))
         }
         .font(.subheadline)
-        .foregroundStyle(.secondaryText)
+        .foregroundStyle(.palette(.inkSecondary))
     }
 }
 

@@ -13,7 +13,7 @@ struct HelpInfoButton: View {
             isPresented = true
         } label: {
             Image(systemName: "info.circle")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }

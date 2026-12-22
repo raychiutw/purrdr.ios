@@ -74,28 +74,31 @@ struct SkeletonBlock: View {
 struct AccountSkeletonView: View {
     var body: some View {
         List {
-            Section {
-                // 整段只套一次骨架:同一個 Section 只有一個「載入中」元素。
-                VStack(alignment: .leading, spacing: 20) {
-                    HStack(spacing: 12) {
-                        SkeletonBlock(width: 44, height: 44, cornerRadius: 22)
-                        VStack(alignment: .leading, spacing: 8) {
-                            SkeletonBlock(height: 16).containerRelativeFrame(.horizontal) { width, _ in width * 0.4 }
-                            SkeletonBlock(height: 12).containerRelativeFrame(.horizontal) { width, _ in width * 0.62 }
+            Group {
+                Section {
+                    // 整段只套一次骨架:同一個 Section 只有一個「載入中」元素。
+                    VStack(alignment: .leading, spacing: 20) {
+                        HStack(spacing: 12) {
+                            SkeletonBlock(width: 44, height: 44, cornerRadius: 22)
+                            VStack(alignment: .leading, spacing: 8) {
+                                SkeletonBlock(height: 16).containerRelativeFrame(.horizontal) { width, _ in width * 0.4 }
+                                SkeletonBlock(height: 12).containerRelativeFrame(.horizontal) { width, _ in width * 0.62 }
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 10) {
+                            SkeletonBlock(height: 17).containerRelativeFrame(.horizontal) { width, _ in width * 0.36 }
+                            SkeletonBlock(height: 13).containerRelativeFrame(.horizontal) { width, _ in width * 0.7 }
+                            SkeletonBlock(height: 44, cornerRadius: 22)
+                        }
+                        VStack(alignment: .leading, spacing: 16) {
+                            SkeletonBlock(height: 15).containerRelativeFrame(.horizontal) { width, _ in width * 0.5 }
+                            SkeletonBlock(height: 15).containerRelativeFrame(.horizontal) { width, _ in width * 0.44 }
                         }
                     }
-                    VStack(alignment: .leading, spacing: 10) {
-                        SkeletonBlock(height: 17).containerRelativeFrame(.horizontal) { width, _ in width * 0.36 }
-                        SkeletonBlock(height: 13).containerRelativeFrame(.horizontal) { width, _ in width * 0.7 }
-                        SkeletonBlock(height: 44, cornerRadius: 22)
-                    }
-                    VStack(alignment: .leading, spacing: 16) {
-                        SkeletonBlock(height: 15).containerRelativeFrame(.horizontal) { width, _ in width * 0.5 }
-                        SkeletonBlock(height: 15).containerRelativeFrame(.horizontal) { width, _ in width * 0.44 }
-                    }
+                    .skeleton(identifier: "account.loading")
                 }
-                .skeleton(identifier: "account.loading")
             }
+            .listRowSurface()
         }
         .appGroupedList()
     }
