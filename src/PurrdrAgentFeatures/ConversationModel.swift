@@ -2162,6 +2162,7 @@ public final class ConversationModel {
         AgentControls(
             reported: reportedControls, needsHostUpdate: controlsNeedHostUpdate, switchNeedsHostUpdate: controlSwitchNeedsHostUpdate,
             modelSwitchUnsupported: modelSwitchUnsupported, ultracodeUnadvertised: controlsLackUltracode,
+            switchesWhileWorking: controlsSwitchWhileWorking,
             link: AgentControls.Link(
                 isReadOnly: isReadOnly, isOffline: isOffline, hasAgent: currentAgent != nil, hasPrompt: hasAwaitingRequest,
                 agentStatus: agentStatus ?? .unknown))
@@ -2175,6 +2176,8 @@ public final class ConversationModel {
     public private(set) var controlSwitchNeedsHostUpdate = false
     /// 主機明確沒宣告 `agent_controls_ultracode`:不顯示 Ultracode(不知道時不擋、不提示)。
     public private(set) var controlsLackUltracode = false
+    /// 主機宣告 `agent_controls_switch_working`(還不知道時不算):工作中不停用模型、effort、Ultracode(#1577)。
+    public private(set) var controlsSwitchWhileWorking = false
     /// 主機回過 `agent_unsupported`:這個 Agent 沒有在 app 內切換模型的功能。
     public private(set) var modelSwitchUnsupported = false
     @ObservationIgnored private var controlsReadAt: Date?
@@ -2219,6 +2222,9 @@ public final class ConversationModel {
             // 只有主機明確沒宣告(false)才提示更新;還不知道(nil:連不上、還沒握手)不提示,維持原狀。
             if let advertises = await client.hostAdvertises(.agentControlsSwitch), controlSwitchNeedsHostUpdate == advertises {
                 controlSwitchNeedsHostUpdate = !advertises
+            }
+            if let advertises = await client.hostAdvertises(.agentControlsSwitchWorking), controlsSwitchWhileWorking != advertises {
+                controlsSwitchWhileWorking = advertises
             }
             if let advertises = await client.hostAdvertises(.agentControlsUltracode), controlsLackUltracode == advertises {
                 controlsLackUltracode = !advertises

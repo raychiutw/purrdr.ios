@@ -257,6 +257,8 @@ actor DemoHostServiceSession: WebSocketSession {
             }
         case .agentControlsSwitch(let request):
             await serve(request.requestId) { .agentControlsSwitchResult(await host.agentControlsSwitchResult(request)) }
+        case .agentStop(let request):
+            await serve(request.requestId) { .agentStopResult(.init(requestId: request.requestId, target: request.target, outcome: .unsupported)) }
         case .usageSessionContext(let request):
             await serve(request.requestId) {
                 await host.waitForUsageReadIfDelayed()

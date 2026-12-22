@@ -32,6 +32,8 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
         case panelNotFound
         case notReached
         case modeNotInCycle
+        /// 電腦上的輸入框有使用者的草稿,主機沒有送出。
+        case inputNotEmpty
     }
 
     public var control: AgentControlKind
@@ -73,6 +75,7 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
             case .panelNotFound: .panelNotFound
             case .notReached: .notReached
             case .modeNotInCycle: .modeNotInCycle
+            case .inputNotEmpty: .inputNotEmpty
             case .unrecognized: nil
             }
         }
