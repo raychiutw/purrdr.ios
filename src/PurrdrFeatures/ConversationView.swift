@@ -360,7 +360,7 @@ public struct ConversationView: View {
         case .reachedStart:
             Text("Beginning of conversation")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("conversation.beginning")
         case .available:
@@ -368,7 +368,7 @@ public struct ConversationView: View {
         case .scrollbackLimitReached:
             Text("Scroll down to the latest message to read earlier ones again.")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("conversation.scrollbackLimit")
         }
@@ -419,7 +419,7 @@ public struct ConversationView: View {
                 VStack(spacing: 8) {
                     Text("Can’t reach the host.")
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                     Button("Try Again") { model.retryOpen() }
                         .secondaryInlineButton(size: .compact)
                         .accessibilityIdentifier("conversation.open.retry")
@@ -466,7 +466,7 @@ public struct ConversationView: View {
                             .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .padding(10)
-                            .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+                            .background(.palette(.surfaceRaised), in: .rect(cornerRadius: 12))
                             .accessibilityIdentifier("conversation.missingSession.command")
                         Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                             .secondaryInlineButton(size: .compact)
@@ -734,7 +734,7 @@ struct AgentTurnHeaderView: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(.secondaryText)
+        .foregroundStyle(.palette(.inkSecondary))
         .accessibilityHidden(true)
         .accessibilityIdentifier("conversation.agent.header")
     }
@@ -787,38 +787,31 @@ struct HostPathOpenStatus: View {
 
     private func noteText(_ note: String) -> some View {
         Text(note)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("conversation.hostPath.note")
     }
 }
 
-extension View {
-    /// 使用者泡泡的底：系統次要填色、主要色文字(#240);大面積不用主色，agent 與使用者靠位置區分。
-    func userBubbleFill() -> some View {
-        foregroundStyle(.primary).background(.fill.secondary, in: RoundedRectangle(cornerRadius: 18))
-    }
-}
-
-/// 使用者泡泡：右對齊、中性填色(`userBubbleFill`)、左側至少留 44pt;agent 與使用者的區分不只靠顏色(位置)。
+/// 使用者泡泡：右對齊、App 綠(`chatBubble(.user)`)、左側至少留 44pt;agent 與使用者的區分不只靠顏色(位置)。
 struct UserBubbleView: View {
     let bubble: UserBubble
     @Environment(\.bubbleImages) private var context
     @Environment(\.inlineSlashNames) private var slashNames
 
-    /// 開頭的 skill／slash 指令用主色(#329),其餘照泡泡的文字色。
+    /// 開頭的 skill／slash 指令以粗體標示(#329、#1559),顏色照泡泡的文字色。
     static func highlighted(_ text: String, known: Set<String> = []) -> AttributedString {
         var attributed = AttributedString(text)
         for range in SlashToken.ranges(in: text, known: known) {
             if let start = AttributedString.Index(range.lowerBound, within: attributed),
                let end = AttributedString.Index(range.upperBound, within: attributed) {
-                attributed[start..<end].foregroundColor = Color.commandText
+                attributed[start..<end].inlinePresentationIntent = .stronglyEmphasized
             }
         }
         return attributed
     }
 
-    /// 要上色的指令範圍(UTF-16)。
+    /// 要標示的指令範圍(UTF-16)。
     static func commandRanges(in text: String, known: Set<String>) -> [NSRange] {
         SlashToken.ranges(in: text, known: known).map { NSRange($0, in: text) }
     }
@@ -844,32 +837,29 @@ struct UserBubbleView: View {
     }
 
     var body: some View {
-        HStack {
-            Spacer(minLength: 44)
-            VStack(alignment: .trailing, spacing: 4) {
-                if bubble.imageCount > 0 {
-                    // 主機路徑依檔名找手機上的副本;路徑數不足(例如只有圖片區塊)的部分顯示「Image」標籤。
-                    let known = bubble.imagePaths.map { context.localImage($0) }
-                    BubbleImagesView(
-                        images: known + Array(repeating: nil, count: max(0, bubble.imageCount - known.count)),
-                        hostPaths: bubble.imagePaths)
-                }
-                ForEach(bubble.filePaths, id: \.self) { UserFileCardView(path: $0) }
-                if !bubble.displayText.isEmpty {
-                    bubbleText
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .userBubbleFill()
-                        .messageMenu(plainText: MessagePlainText.make(user: bubble))
-                        .environment(\.agentMessageMarkdown, bubble.text)
-                }
-                if let date = bubble.date {
-                    Text(date, format: .dateTime.hour().minute())
-                        .font(.caption2)
-                        .foregroundStyle(.secondaryText)
-                }
+        VStack(alignment: .trailing, spacing: 4) {
+            if bubble.imageCount > 0 {
+                // 主機路徑依檔名找手機上的副本;路徑數不足(例如只有圖片區塊)的部分顯示「Image」標籤。
+                let known = bubble.imagePaths.map { context.localImage($0) }
+                BubbleImagesView(
+                    images: known + Array(repeating: nil, count: max(0, bubble.imageCount - known.count)),
+                    hostPaths: bubble.imagePaths)
+            }
+            ForEach(bubble.filePaths, id: \.self) { UserFileCardView(path: $0) }
+            if !bubble.displayText.isEmpty {
+                bubbleText
+                    .chatBubble(.user)
+                    .messageMenu(plainText: MessagePlainText.make(user: bubble))
+                    .environment(\.agentMessageMarkdown, bubble.text)
+                    .bubbleWidthLimit(.user)
+            }
+            if let date = bubble.date {
+                Text(date, format: .dateTime.hour().minute())
+                    .font(.caption2)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
         // VoiceOver:一則訊息一個元素(HIG 20.5,#35)。有圖片時圖片可點開，泡泡改成容器。
         // 合併後念「Your message.」+ 內容 + 時間(作者、內容、時間一次念完)。
         .accessibilityElement(children: hasAttachments ? .contain : .combine)
@@ -902,7 +892,7 @@ struct AwayDividerView: View {
                         .accessibilityHidden(true)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 line
             }
             .frame(minHeight: 44)
@@ -916,7 +906,7 @@ struct AwayDividerView: View {
     }
 
     private var line: some View {
-        Rectangle().fill(.separator).frame(height: 1)
+        Rectangle().fill(.palette(.separator)).frame(height: 1)
     }
 
     static func text(_ summary: AwaySummary) -> String {
@@ -946,7 +936,7 @@ struct CapsuleNote: View {
         Button { expanded.wrappedValue.toggle() } label: {
             Label { text } icon: { Image(systemName: symbol) }
                 .font(.footnote)
-                .foregroundStyle(Color.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .lineLimit(expanded.wrappedValue || dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(minHeight: 28)
@@ -982,15 +972,15 @@ struct ToolRunView: View {
                 // 「✓ Edited N files · N steps」(#271,原型):勾是裝飾，VoiceOver 只念文字。
                 Image(systemName: "checkmark")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
-                // `Color.secondaryText`(固定色):DisclosureGroup 的 label 是按鈕，階層式 `.secondary` 會變成淡化的 tint、對比不足(#35 audit)。
+                // 固定色(色票):DisclosureGroup 的 label 是按鈕，階層式 `.secondary` 會變成淡化的 tint、對比不足(#35 audit)。
                 Text(run.summary.text(steps: run.steps.count))
                     .font(.subheadline)
-                    .foregroundStyle(Color.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 if run.summary.failures > 0 {
                     Circle()
-                        .fill(.red)
+                        .fill(.palette(.destructive))
                         .frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                 }
@@ -1017,13 +1007,13 @@ struct ToolStepView: View {
             DisclosureGroup(isExpanded: expanded) {
                 Text(text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
                 Label("Thinking", systemImage: "brain")
                     .font(.subheadline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .keepsIconColor()
             }
         case .call(let call):
@@ -1034,7 +1024,7 @@ struct ToolStepView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
                             .font(.purrdr(.identifier))
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         // 摘錄被主機截斷時才有(舊主機沒有來源,維持摘錄);展開後才出現,按了才請求全文(#901)。
@@ -1056,17 +1046,17 @@ struct ToolStepView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(call.name)
                     .font(.subheadline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                 if !call.input.isEmpty {
                     Text(call.input)
                         .font(.purrdr(.identifier))
-                        .foregroundStyle(Color.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .lineLimit(1)
                 }
             }
         } icon: {
             Image(systemName: call.isError ? "exclamationmark.triangle" : call.category.symbol)
-                .foregroundStyle(call.isError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                .foregroundStyle(call.isError ? AnyShapeStyle(.palette(.destructive)) : AnyShapeStyle(.palette(.inkSecondary)))
         }
     }
 }

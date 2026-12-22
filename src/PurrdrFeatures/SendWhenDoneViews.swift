@@ -69,29 +69,28 @@ struct SendWhenDoneQueueView: View {
     }
 
     private func bubble(_ item: SendWhenDoneItem, number: Int) -> some View {
-        HStack {
-            Spacer(minLength: 44)
-            Menu {
-                Button("Edit", systemImage: "pencil") { Task { await conversation.editSendWhenDone(item.id) } }
-                    .accessibilityIdentifier("conversation.sendWhenDone.edit")
-                // 調整送出順序:往前或往後一格(VoiceOver 也從這裡操作)。
-                if model.canMove(item.id, by: -1) {
-                    Button("Move Up", systemImage: "arrow.up") { Task { await model.move(item.id, by: -1) } }
-                        .accessibilityIdentifier("conversation.sendWhenDone.moveUp")
-                }
-                if model.canMove(item.id, by: 1) {
-                    Button("Move Down", systemImage: "arrow.down") { Task { await model.move(item.id, by: 1) } }
-                        .accessibilityIdentifier("conversation.sendWhenDone.moveDown")
-                }
-                Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.remove(item.id) } }
-                    .accessibilityIdentifier("conversation.sendWhenDone.delete")
-            } label: {
-                PendingBubbleBody(text: item.text, number: number)
+        Menu {
+            Button("Edit", systemImage: "pencil") { Task { await conversation.editSendWhenDone(item.id) } }
+                .accessibilityIdentifier("conversation.sendWhenDone.edit")
+            // 調整送出順序:往前或往後一格(VoiceOver 也從這裡操作)。
+            if model.canMove(item.id, by: -1) {
+                Button("Move Up", systemImage: "arrow.up") { Task { await model.move(item.id, by: -1) } }
+                    .accessibilityIdentifier("conversation.sendWhenDone.moveUp")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Queued message \(number): \(item.text)"))
-            .accessibilityHint(Text("Opens options to edit, reorder, or delete."))
-            .accessibilityIdentifier("conversation.sendWhenDone.item")
+            if model.canMove(item.id, by: 1) {
+                Button("Move Down", systemImage: "arrow.down") { Task { await model.move(item.id, by: 1) } }
+                    .accessibilityIdentifier("conversation.sendWhenDone.moveDown")
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.remove(item.id) } }
+                .accessibilityIdentifier("conversation.sendWhenDone.delete")
+        } label: {
+            PendingBubbleBody(text: item.text, number: number)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Queued message \(number): \(item.text)"))
+        .accessibilityHint(Text("Opens options to edit, reorder, or delete."))
+        .accessibilityIdentifier("conversation.sendWhenDone.item")
+        .bubbleWidthLimit(.user)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }

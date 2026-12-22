@@ -109,7 +109,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
         case .onAccent:
             [.accent]
         case .accentText:
-            [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised]
+            [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised, .bubbleAgent]
         case .onBubbleUser:
             [.bubbleUser]
         case .onBubbleAgent:

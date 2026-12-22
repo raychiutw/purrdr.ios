@@ -11,13 +11,6 @@ struct PaletteColorUsageTests {
 
     /// 待改名單:尚有直接用色的檔案。改乾淨(或刪掉)就要從這裡拿掉。
     static let pending: Set<String> = [
-        // MARK: #1559 聊天泡泡
-        "BlockTextSelection.swift",
-        "ConversationListContentBuilder.swift",
-        "ConversationView.swift",
-        "MarkdownTextSegmentView.swift",
-        "MarkdownView.swift",
-        "PendingBubbleViews.swift",
         // MARK: #1560 泡泡裡外的區塊與卡片
         "AgentFileCardView.swift",
         "AgentFileThumbnailView.swift",

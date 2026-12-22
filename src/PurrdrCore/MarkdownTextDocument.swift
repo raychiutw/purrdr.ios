@@ -1,6 +1,7 @@
 import Foundation
 
 /// agent 訊息依顯示方式分段(#768):相鄰的段落、標題、清單併成一個文字元件,其餘區塊各自顯示。
+/// 聊天泡泡範圍(#1559)也就是這個分段:`.text` 在 Agent 泡泡內,`.block` 在泡泡外。
 public enum MarkdownSegment: Sendable, Equatable {
     case text([MarkdownBlock])
     case block(MarkdownBlock)
@@ -19,8 +20,16 @@ extension Markdown {
         for block in blocks {
             switch block {
             case .paragraph(let inlines) where inlines.contains(where: \.isDisplayMath):
-                flushText()
-                segments.append(.block(block))
+                // 段落裡的文字照樣是文字段,只有區塊數學式自成一塊(#1559:泡泡只包文字)。
+                for group in groupingDisplayMath(inlines) {
+                    switch group {
+                    case .inlines(let items):
+                        pendingText.append(.paragraph(items))
+                    case .displayMath(let latex):
+                        flushText()
+                        segments.append(.block(.paragraph([.math(latex: latex, display: true)])))
+                    }
+                }
             case .paragraph, .heading, .list:
                 pendingText.append(block)
             case .quote, .rule, .code, .table:
