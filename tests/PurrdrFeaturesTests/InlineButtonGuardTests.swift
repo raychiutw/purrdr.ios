@@ -160,7 +160,7 @@ struct InlineButtonGuardTests {
 
     /// 檔名 → 原因:控制層自己畫的破壞性鈕。
     static let destructiveExceptions: [String: String] = [
-        "ComposerView.swift": "排隊中提示詞的「Delete」在輸入列上方,控制層,直接用 destructiveText",
+        "ComposerView.swift": "排隊中提示詞的「Delete」在輸入列上方,控制層,直接用色票 destructive",
         "StopBar.swift": "停止結果列的「Force Quit…」,控制層(#627),沿用系統 destructive",
     ]
 

@@ -11,27 +11,6 @@ struct PaletteColorUsageTests {
 
     /// 待改名單:尚有直接用色的檔案。改乾淨(或刪掉)就要從這裡拿掉。
     static let pending: Set<String> = [
-        // MARK: #1561 輸入列與控制項
-        "BrandSolid.swift",
-        "ComposerImageViews.swift",
-        "ComposerView.swift",
-        "ConversationHeaderView.swift",
-        "ConversationSearchField.swift",
-        "ConversationUsageViews.swift",
-        "FilledProminentButtonStyle.swift",
-        "IconMonochrome.swift",
-        "InlineButtonStyle.swift",
-        "InputFieldTint.swift",
-        "ModelCapsule.swift",
-        "PermissionModeSection.swift",
-        "PressableButtonStyle.swift",
-        "PromptSuggestionView.swift",
-        "RecentPhotoSource.swift",
-        "SecretCheckViews.swift",
-        "SendWhenDoneViews.swift",
-        "SlashMenuView.swift",
-        "StopBar.swift",
-        "VideoAttachmentView.swift",
         // MARK: #1563 主機相關頁
         "AddHostGuideView.swift",
         "AgentIntegrationViews.swift",
@@ -273,8 +252,9 @@ struct PaletteColorUsageTests {
         let files = Self.features()
         let found = files.flatMap(Self.greenFillViolations(in:))
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
-        let fills = files.flatMap { $0.tokens.filter { $0.text == "prominentFill" } }
-        #expect(fills.count >= 5, "掃描器找不到綠底(掃描規則壞了?)")
+        // 舊寫法 `prominentFill` 正在換成色票 `accent`,兩種一起算。
+        let fills = files.reduce(0) { $0 + $1.tokens.filter { $0.text == "prominentFill" }.count + $1.count("palette(.accent)") }
+        #expect(fills >= 5, "掃描器找不到綠底(掃描規則壞了?)")
     }
 
     @Test("綠底守門:抓得到別的前景與固定綠", arguments: [

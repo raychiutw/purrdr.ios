@@ -125,7 +125,7 @@ struct ApprovalPolicySection: View {
         Section {
             LabeledContent("Approval Policy") {
                 Text(verbatim: Self.displayName(of: policy))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("approvalPolicy.row")

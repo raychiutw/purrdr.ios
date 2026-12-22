@@ -54,12 +54,12 @@ struct SecretCheckSheet: View {
                         .accessibilityIdentifier("secretCheck.title")
                 } icon: {
                     Image(systemName: "exclamationmark.shield.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.palette(.statusNeedsYou))
                         .accessibilityHidden(true)
                 }
                 .font(.headline)
                 .textCase(nil)
-                .foregroundStyle(.primary)
+                .foregroundStyle(.palette(.ink))
                 .accessibilityAddTraits(.isHeader)
             } footer: {
                 Text("Checked only on this device. Nothing was sent anywhere.")
@@ -91,13 +91,13 @@ struct SecretCheckSheet: View {
     private func findingRow(_ finding: SecretFinding) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "key.fill")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(width: 20)
                 .accessibilityHidden(true)
             Text(Self.name(of: finding.kind))
             Spacer()
             Text("Line \(finding.line)")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .monospacedDigit()
         }
         .accessibilityElement(children: .combine)

@@ -283,7 +283,7 @@ struct DataUsageColorsTests {
     }
 }
 
-/// 建議卡「填入」膠囊(#240):主色字放在主色淡疊的底上，底是卡片的 `.background`(淺色白、深色黑或 #1C1C1E)。
+/// 建議卡「填入」膠囊(#240):`accent-text` 字放在同色淡疊的底上，底是卡片的 `.background`(淺色白、深色黑或 #1C1C1E)。
 @Suite("建議卡的填入膠囊")
 struct SuggestionFillInContrastTests {
     static func composite(_ color: ThemeColor, over background: ThemeColor, opacity: Double) -> ThemeColor {
@@ -295,13 +295,13 @@ struct SuggestionFillInContrastTests {
             blue: channel(color.blue, background.blue))
     }
 
-    @Test("主色字對淡綠底：四值 ≥ 4.5:1")
+    @Test("綠色字對淡綠底：四值 ≥ 4.5:1")
     @MainActor func fillInTextContrast() throws {
-        let accent = AccessibleColors.accent
+        let accent = PaletteToken.accentText.values
         let opacity = PromptSuggestionView.fillInTintOpacity
         let darkCards = [ThemeColor(red: 0x00, green: 0x00, blue: 0x00), ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E)]
         let cases: [(String, ThemeColor, [ThemeColor])] = [
-            // 淺色一般外觀的主色綠對比低是知情取捨(#1416),只檢查增加對比。
+            ("淺色", accent.light, [AccentColorTests.white]),
             ("淺色高對比", accent.lightHighContrast, [AccentColorTests.white]),
             ("深色", accent.dark, darkCards), ("深色高對比", accent.darkHighContrast, darkCards),
         ]
@@ -314,66 +314,30 @@ struct SuggestionFillInContrastTests {
     }
 }
 
-/// 停用的填色按鈕的中性外觀(#812):字用次要文字色、底用淡填色,對各背景要看得清楚。
+/// 停用的填色按鈕的中性外觀(#812、#1561):字 `ink-secondary`、底 `disabled-fill`;底看不看得出由 `ControlFillTests` 守。
 @Suite("停用按鈕對比")
 struct DisabledProminentContrastTests {
-    private static func blend(_ top: ThemeColor, over bottom: ThemeColor, opacity: Double) -> ThemeColor {
-        func mix(_ a: UInt8, _ b: UInt8) -> UInt8 { UInt8((Double(a) * opacity + Double(b) * (1 - opacity)).rounded()) }
-        return ThemeColor(red: mix(top.red, bottom.red), green: mix(top.green, bottom.green), blue: mix(top.blue, bottom.blue))
-    }
-
-    /// 系統 `secondaryLabel` 深色約為 #EBEBF5 60%。
-    private static let darkSecondaryLabel = ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF5)
-
-    @Test("淺色:次要文字對停用底(疊在實際背景上) ≥ 4.5:1")
-    func lightDisabledTextReadable() {
-        let text = AccessibleColors.secondaryTextLight.normal
-        for background in AccessibleColorsTests.lightSecondaryBackgrounds {
-            let fill = Self.blend(DisabledProminentFill.base, over: background, opacity: DisabledProminentFill.lightOpacity)
-            #expect(text.contrastRatio(with: fill) >= 4.5, "淺色停用底 \(fill)(背景 \(background))")
+    @Test("停用字對停用底 ≥ 4.5:1,增加對比 ≥ 7:1(含深色 sheet)")
+    func disabledTextReadable() {
+        for (appearance, elevated) in PaletteTests.levels {
+            let ratio = PaletteTests.value(.inkSecondary, appearance, elevated: elevated)
+                .contrastRatio(with: PaletteTests.value(.disabledFill, appearance, elevated: elevated))
+            #expect(ratio >= (appearance.isHighContrast ? 7 : 4.5), "\(appearance) elevated=\(elevated) 只有 \(ratio)")
         }
-    }
-
-    @Test("深色:次要文字對停用底 ≥ 4.5:1(最亮的 elevated 背景 ≥ 4:1,secondaryLabel 為約值)")
-    func darkDisabledTextReadable() {
-        for (index, background) in AccessibleColorsTests.darkSecondaryBackgrounds.enumerated() {
-            let fill = Self.blend(DisabledProminentFill.base, over: background, opacity: DisabledProminentFill.darkOpacity)
-            let text = Self.blend(Self.darkSecondaryLabel, over: fill, opacity: 0.6)
-            let minimum = index < 3 ? 4.5 : 4.0
-            #expect(text.contrastRatio(with: fill) >= minimum, "深色停用底 \(fill)(背景 \(background))")
-        }
-    }
-
-    @Test("停用底的不透明度要看得出是一塊底(深色不是全透明,更不是黑)")
-    func fillIsVisibleButNotBlack() {
-        #expect(DisabledProminentFill.lightOpacity >= 0.06)
-        #expect(DisabledProminentFill.darkOpacity >= 0.06)
-        #expect(DisabledProminentFill.darkOpacity <= 0.12)
     }
 }
 
 /// 頁內按鈕的實心對比(#849、#863);文字按鈕的字色對比在 `InlineButtonTextColorTests`。
-/// 主要按鈕(主色實心＋`onAccent`)的對比由 `AccentColorTests.onAccentContrast` 守門。
+/// 主要按鈕(`accent`＋`on-accent`)的對比由 `PaletteTests.accentPair` 守門。
 @Suite("頁內按鈕對比")
 struct InlineButtonColorsTests {
-    static let lightBackgrounds = AccessibleColorsTests.lightSecondaryBackgrounds
-    static let lightHighContrastBackgrounds = AccessibleColorsTests.lightHighContrastBackgrounds
-    /// 深色的頁面、卡片與浮起層(#000000／#1C1C1E／#2C2C2E;增加對比 #000000／#242426／#363638)。
-    static let darkBackgrounds = Array(AccessibleColorsTests.darkSecondaryBackgrounds.prefix(3))
-    static let darkHighContrastBackgrounds = Array(AccessibleColorsTests.darkHighContrastBackgrounds.prefix(3))
-
-    @Test("破壞性按鈕:紅色實心的字(淺色白字、深色黑字)對底色 ≥ 4.5:1")
+    @Test("破壞性按鈕:紅底(`badge`)白字 ≥ 4.5:1,增加對比 ≥ 7:1")
     func destructiveSolidContrast() {
-        let fill = AccessibleColors.destructiveButtonFill
-        let text = AccessibleColors.onDestructiveButtonFill
-        #expect(fill.light == ThemeColor(red: 0xD7, green: 0x00, blue: 0x15))
-        #expect(fill.dark == ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82))
-        for (name, textColor, fillColor) in [
-            ("淺色", text.light, fill.light), ("深色", text.dark, fill.dark),
-            ("淺色高對比", text.lightHighContrast, fill.lightHighContrast), ("深色高對比", text.darkHighContrast, fill.darkHighContrast),
-        ] {
-            let ratio = textColor.contrastRatio(with: fillColor)
-            #expect(ratio >= 4.5, "\(name) \(textColor) 對 \(fillColor) 只有 \(ratio)")
+        let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
+        #expect(InlineButtonAppearance.destructiveFill == .badge)
+        for appearance in PaletteTests.Appearance.allCases {
+            let ratio = white.contrastRatio(with: appearance.value(of: InlineButtonAppearance.destructiveFill.token.values))
+            #expect(ratio >= (appearance.isHighContrast ? 7 : 4.5), "\(appearance) 只有 \(ratio)")
         }
     }
 }

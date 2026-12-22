@@ -102,15 +102,38 @@ extension ShapeStyle where Self == Color {
     static var onAccent: Color { AccessibleColors.onAccent.color }
 }
 
-/// 停用的填色按鈕底(#812):系統灰(#787880)加淡不透明度,疊在任何背景上次要文字色仍 ≥ 4.5:1(`DisabledProminentContrastTests`)。
-enum DisabledProminentFill {
-    static let base = ThemeColor(red: 0x78, green: 0x78, blue: 0x80)
-    static let lightOpacity = 0.08
-    static let darkOpacity = 0.10
+// MARK: - 舊寫法:還沒改完的畫面在用,改完就刪
 
-    static func color(in scheme: ColorScheme) -> Color {
-        Color(base).opacity(scheme == .dark ? darkOpacity : lightOpacity)
+extension Color {
+    /// **圖示**的固定品牌綠(#1376):取自 `BrandColor.dark`,淺色與深色模式都用它、不隨外觀變。
+    /// 不是 AccentColor。綠底填色不用它,用色票的 `accent`／`on-accent`(#1557)。
+    static var brandSolid: Color { Color(BrandColor.dark) }
+}
+
+extension ShapeStyle where Self == Color {
+    /// 承載字的綠底填色:色票 `accent`(#1557)。
+    static var prominentFill: Color { .palette(.accent) }
+
+    /// `prominentFill` 上的字與符號:色票 `on-accent`。
+    static var onProminentFill: Color { .palette(.onAccent) }
+}
+
+/// 淡主色底:主色加不透明度,上面的字與符號用 `.tint`。
+struct SoftAccentFillStyle: ShapeStyle {
+    /// 固定不透明度;`nil` 是淺色 12%、深色 16%(主機圖示的圓形底)。
+    var opacity: Double?
+
+    func resolve(in environment: EnvironmentValues) -> Color {
+        AccentTintStyle().resolve(in: environment).opacity(opacity ?? (environment.colorScheme == .dark ? 0.16 : 0.12))
     }
+}
+
+extension ShapeStyle where Self == SoftAccentFillStyle {
+    /// 淡主色底(主機圖示的圓形底,不承載字)。
+    static var softAccentFill: SoftAccentFillStyle { SoftAccentFillStyle() }
+
+    /// 指定不透明度的淡主色底;承載字時不透明度要有對比測試。
+    static func softAccentFill(opacity: Double) -> SoftAccentFillStyle { SoftAccentFillStyle(opacity: opacity) }
 }
 
 /// 文字按鈕的 label,觸控目標至少 44×44 pt(HIG 20.2)。

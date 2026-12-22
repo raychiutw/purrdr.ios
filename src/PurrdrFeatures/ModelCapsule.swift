@@ -31,12 +31,12 @@ struct ModelCapsule: View {
                 }
                 Text(verbatim: title)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(isDimmed ? Color.secondaryText : Color.primary)
+                    .foregroundStyle(isDimmed ? Color.palette(.inkSecondary) : Color.palette(.ink))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
@@ -147,7 +147,7 @@ struct ModelContentView: View {
                 Text(verbatim: model.modelSummary ?? String(localized: "Model"))
                 Spacer()
                 Image(systemName: "checkmark")
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .accessibilityHidden(true)
             }
             .accessibilityIdentifier("model.current")
@@ -274,7 +274,7 @@ private struct EffortPage: View {
             } else {
                 Section {
                     Text("The host didn’t report effort levels for this model.")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("effort.noOptions")
                 }
             }
@@ -317,7 +317,7 @@ private struct ModelRow: View {
                 if let detail {
                     Text(verbatim: detail)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             if let badge = entry.badge {
@@ -337,20 +337,20 @@ private struct CatalogBadgeView: View {
             if badge.variant == .warning {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.palette(.statusNeedsYou))
                         .accessibilityHidden(true)
                     Text(verbatim: ModelCatalogText.badge(badge.message))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.palette(.ink))
                 }
             } else {
                 Text(verbatim: ModelCatalogText.badge(badge.message))
-                    .foregroundStyle(Color.secondaryText)
+                    .foregroundStyle(Color.palette(.inkSecondary))
             }
         }
         .font(.caption2.weight(.semibold))
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .background(.fill.tertiary, in: Capsule())
+        .raisedSurface(in: Capsule(), bordered: true)
     }
 }
 

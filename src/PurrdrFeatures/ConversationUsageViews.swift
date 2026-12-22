@@ -48,7 +48,7 @@ struct UsageRingView: View {
                     .controlSize(.small)
                     .accessibilityIdentifier("conversation.usage.loading")
             } else {
-                Circle().stroke(.quaternary, lineWidth: lineWidth)
+                Circle().stroke(.palette(.ink).opacity(0.1), lineWidth: lineWidth)
                 if let summary = state.summary {
                     Circle()
                         .trim(from: 0, to: summary.fraction)
@@ -193,7 +193,7 @@ struct UsageContentView: View {
     private func note(_ text: Text, identifier: String) -> some View {
         text
             .font(.subheadline)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier(identifier)
     }
