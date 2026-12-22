@@ -155,13 +155,16 @@ struct ModelContentView: View {
             }
             .accessibilityIdentifier("model.current")
         } footer: {
-            if let lock = model.modelChoiceLock {
-                Text(lock.explanation(for: .model))
-                    .accessibilityIdentifier("model.lock")
-            } else if model.agentLacksModelChoice {
-                Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
-                    .accessibilityIdentifier("model.lock")
+            Group {
+                if let lock = model.modelChoiceLock {
+                    Text(lock.explanation(for: .model))
+                        .accessibilityIdentifier("model.lock")
+                } else if model.agentLacksModelChoice {
+                    Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
+                        .accessibilityIdentifier("model.lock")
+                }
             }
+            .sheetGlassText()
         }
     }
 
@@ -176,13 +179,16 @@ struct ModelContentView: View {
                     .disabled(lock != nil || model.isSwitchingUltracode)
                     .accessibilityIdentifier("model.ultracode")
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Puts in extra effort on this chat only. Your usual settings stay the same.")
-                    if let lock {
-                        Text(lock.explanation(for: .ultracode))
-                            .accessibilityIdentifier("model.ultracode.lock")
+                Group {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Puts in extra effort on this chat only. Your usual settings stay the same.")
+                        if let lock {
+                            Text(lock.explanation(for: .ultracode))
+                                .accessibilityIdentifier("model.ultracode.lock")
+                        }
                     }
                 }
+                .sheetGlassText()
             }
         }
     }
@@ -258,7 +264,10 @@ private struct EffortPage: View {
                         .disabled(model.isSwitchingEffort)
                         .accessibilityIdentifier("effort.picker")
                     } footer: {
-                        explanation
+                        Group {
+                            explanation
+                        }
+                        .sheetGlassText()
                     }
                     if let failure = model.controlSwitchFailure, failure.control == .effort {
                         Section {

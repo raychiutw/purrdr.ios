@@ -37,17 +37,23 @@ struct PermissionModeSection: View {
             .disabled(!model.canSwitchPermissionMode)
             .accessibilityIdentifier("permissionMode.picker")
         } header: {
-            HStack(spacing: 6) {
-                Text("Permission Mode")
-                if model.isSwitchingPermissionMode {
-                    ProgressView().controlSize(.mini)
+            Group {
+                HStack(spacing: 6) {
+                    Text("Permission Mode")
+                    if model.isSwitchingPermissionMode {
+                        ProgressView().controlSize(.mini)
+                    }
                 }
             }
+            .sheetGlassText()
         } footer: { // help:exempt 停用原因
-            if let lock = model.permissionModeLock {
-                Text(lock.explanation(for: .permissionMode))
-                    .accessibilityIdentifier("permissionMode.lock")
+            Group {
+                if let lock = model.permissionModeLock {
+                    Text(lock.explanation(for: .permissionMode))
+                        .accessibilityIdentifier("permissionMode.lock")
+                }
             }
+            .sheetGlassText()
         }
         if let failure = model.controlSwitchFailure, failure.control == .permissionMode {
             Section {

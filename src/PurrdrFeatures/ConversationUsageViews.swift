@@ -78,24 +78,32 @@ struct UsageContentView: View {
     private var hostName: String { section?.hostName ?? "" }
 
     var body: some View {
-        Section("This Chat") {
+        Section {
             contextCard
+        } header: {
+            Text("This Chat").sheetGlassText()
         }
         Section {
             planContent
         } header: {
-            if section == nil { Text("Plan Usage") } else { Text("Plan Usage · \(hostName)") }
+            Group {
+                if section == nil { Text("Plan Usage") } else { Text("Plan Usage · \(hostName)") }
+            }
+            .sheetGlassText()
         } footer: {
-            if let captured = section?.lastCapturedAt {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Updated \(captured, format: .relative(presentation: .named))")
-                        .accessibilityIdentifier("usage.sheet.updated")
-                    if section?.isShowingLastKnownData == true {
-                        Text("Couldn’t refresh just now. Showing the last result.")
-                            .accessibilityIdentifier("usage.sheet.stale")
+            Group {
+                if let captured = section?.lastCapturedAt {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Updated \(captured, format: .relative(presentation: .named))")
+                            .accessibilityIdentifier("usage.sheet.updated")
+                        if section?.isShowingLastKnownData == true {
+                            Text("Couldn’t refresh just now. Showing the last result.")
+                                .accessibilityIdentifier("usage.sheet.stale")
+                        }
                     }
                 }
             }
+            .sheetGlassText()
         }
         allHostsEntry
     }

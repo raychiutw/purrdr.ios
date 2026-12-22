@@ -55,7 +55,7 @@ struct SmallControlsUsageTests {
     func usagePanelUsesSections() throws {
         let usage = try SourceScan.file("ConversationUsageViews.swift")
         #expect(!usage.contains("AppSurface.groupedRow"))
-        #expect(usage.contains(#"Section("This Chat")"#))
+        #expect(usage.contains(#"Text("This Chat").sheetGlassText()"#))
     }
 
     @Test("機密偵測清單是系統清單,按鈕在 safeAreaBar")

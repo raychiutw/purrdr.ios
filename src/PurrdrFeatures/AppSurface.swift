@@ -78,6 +78,9 @@ extension View {
             .environment(\.listRowSurfaceToken, .surfaceField)
     }
 
+    /// sheet 清單的區段標題與註腳直接畫在玻璃上,系統的次要灰淺色只有 3.15:1,改用主要文字色。
+    func sheetGlassText() -> some View { foregroundStyle(.palette(.ink)) }
+
     /// 有 detent 的 sheet:只設 `presentationDetents`,不蓋 sheet 的系統玻璃(`GlassLevelUsageTests` 守門)。
     func appSheet(detents: Set<PresentationDetent>) -> some View {
         presentationDetents(detents)

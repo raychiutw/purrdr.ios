@@ -49,20 +49,25 @@ struct SecretCheckSheet: View {
                     findingRow(finding)
                 }
             } header: {
-                Label {
-                    Text("Message May Contain a Secret")
-                        .accessibilityIdentifier("secretCheck.title")
-                } icon: {
-                    Image(systemName: "exclamationmark.shield.fill")
-                        .foregroundStyle(.palette(.statusNeedsYou))
-                        .accessibilityHidden(true)
+                Group {
+                    Label {
+                        Text("Message May Contain a Secret")
+                            .accessibilityIdentifier("secretCheck.title")
+                    } icon: {
+                        Image(systemName: "exclamationmark.shield.fill")
+                            .foregroundStyle(.palette(.statusNeedsYou))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.headline)
+                    .textCase(nil)
+                    .accessibilityAddTraits(.isHeader)
                 }
-                .font(.headline)
-                .textCase(nil)
-                .foregroundStyle(.palette(.ink))
-                .accessibilityAddTraits(.isHeader)
+                .sheetGlassText()
             } footer: {
-                Text("Checked only on this device. Nothing was sent anywhere.")
+                Group {
+                    Text("Checked only on this device. Nothing was sent anywhere.")
+                }
+                .sheetGlassText()
             }
             .listRowSurface()
         }

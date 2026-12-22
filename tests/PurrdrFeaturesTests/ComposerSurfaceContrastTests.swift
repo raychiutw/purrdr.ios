@@ -36,8 +36,8 @@ struct ComposerSurfaceContrastTests {
 
     /// 半高 sheet 玻璃在模擬器截圖上量到的底色範圍(聊天上面)。
     static let sheetGlass: [(PaletteTests.Appearance, [String])] = [
-        (.light, ["DEDEDF", "F2F2F7"]), (.lightHighContrast, ["DEDEDF", "F2F2F7"]),
-        (.dark, ["202020", "3C3C3C"]), (.darkHighContrast, ["202020", "3C3C3C"]),
+        (.light, ["DADADA", "F2F2F7"]), (.lightHighContrast, ["E6E6E6", "F2F2F7"]),
+        (.dark, ["202020", "3C3C3C"]), (.darkHighContrast, ["1C1C1C", "3C3C3C"]),
     ]
 
     @Test("附加面板直接寫在玻璃上的字用 ink,對量到的玻璃達標")
@@ -46,6 +46,36 @@ struct ComposerSurfaceContrastTests {
         #expect(!panel.contains(".foregroundStyle(.palette(.inkSecondary))"), "玻璃上的次要灰在深色不到 4.5:1")
         for (appearance, fills) in Self.sheetGlass {
             try Self.expectReadable(.ink, on: fills, appearance, "附加面板")
+        }
+    }
+
+    /// 聊天各 sheet 的區段標題與註腳直接畫在玻璃上;系統預設的次要灰實測淺色只有 3.15:1。
+    static let glassSheetFiles = [
+        "ConversationUsageViews.swift", "ModelCapsule.swift", "PermissionModeSection.swift", "SecretCheckViews.swift",
+    ]
+
+    @Test("聊天 sheet 的區段標題與註腳用 sheetGlassText()(ink)", arguments: glassSheetFiles)
+    func headersAndFooters(name: String) throws {
+        let file = try SourceScan.file(name)
+        let tokens = file.tokens
+        var found = 0
+        for index in tokens.indices where ["header", "footer"].contains(tokens[index].text) {
+            guard index + 2 < tokens.count, tokens[index + 1].text == ":", tokens[index + 2].text == "{",
+                  let end = SourceScanner.closer(of: index + 2, in: tokens) else { continue }
+            found += 1
+            let body = SourceSlice(file: file.name, tokens: Array(tokens[(index + 2)...end]))
+            #expect(body.contains(".sheetGlassText()"), "\(name):\(tokens[index].line) \(tokens[index].text) 沒有 sheetGlassText()")
+        }
+        #expect(found > 0, "\(name) 掃不到 header／footer(掃描規則壞了?)")
+        #expect(!file.contains("Section(\""), "\(name):字串標題的 Section 改不了顏色,用 header:")
+    }
+
+    @Test("sheetGlassText 是 ink,對量到的玻璃達標")
+    func sheetGlassTextIsInk() throws {
+        let file = try SourceScan.file("AppSurface.swift")
+        #expect(file.contains("func sheetGlassText() -> some View { foregroundStyle(.palette(.ink)) }"))
+        for (appearance, fills) in Self.sheetGlass {
+            try Self.expectReadable(.ink, on: fills, appearance, "sheet 標題與註腳")
         }
     }
 }
