@@ -46,6 +46,26 @@ struct ConversationModelCatalogTests {
             catalog: ModelCatalog(models: ids.map { ModelCatalogEntry(id: $0, name: $0) }), source: .publicCatalog)
     }
 
+    /// 每次讀取都停住,由測試放行並指定結果。
+    actor HeldCatalog: ModelCatalogProviding {
+        private(set) var reads = 0
+        private var pending: CheckedContinuation<ResolvedModelCatalog, Never>?
+
+        func catalog() async -> ResolvedModelCatalog {
+            reads += 1
+            return await withCheckedContinuation { pending = $0 }
+        }
+
+        func release(_ resolved: ResolvedModelCatalog) {
+            pending?.resume(returning: resolved)
+            pending = nil
+        }
+    }
+
+    static func waitForRead(_ model: ConversationModel) async {
+        _ = await pollUntil { !model.isReadingModelCatalog }
+    }
+
     static func waitForCatalog(_ model: ConversationModel, source: ModelCatalogSource) async {
         _ = await pollUntil { model.modelCatalog.source == source }
     }
@@ -137,5 +157,52 @@ struct ConversationModelCatalogTests {
         #expect(entry?.name == name)
         #expect(entry?.shortName == shortName)
         #expect(entry?.supportsXHigh == true)
+    }
+
+    @Test("讀不到目錄(退到內建)不算讀過:間隔內不重讀,滿 60 秒後重讀並換上新目錄")
+    func retriesAfterFailedRead() async throws {
+        let failed = ResolvedModelCatalog(catalog: .builtIn, source: .builtIn)
+        let good = Self.only(["claude-new"])
+        let provider = SequenceCatalog([failed, good])
+        let setup = try ConversationSetup.setup(modelCatalog: provider)
+        await setup.host.setAgentControls(.claude(model: "claude-new"))
+        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "idle", kind: "claude"))
+        await setup.model.poll()
+        await setup.model.refreshControls()
+        await Self.waitForRead(setup.model)
+        #expect(await provider.reads == 1)
+
+        setup.clock.advance(by: 59)
+        await setup.model.refreshControls()
+        #expect(!setup.model.isReadingModelCatalog)
+        #expect(await provider.reads == 1)
+
+        setup.clock.advance(by: 1)
+        await setup.model.refreshControls()
+        await Self.waitForRead(setup.model)
+        #expect(await provider.reads == 2)
+        #expect(setup.model.modelCatalog == good)
+    }
+
+    @Test("讀取途中目前模型換了:讀完對新的模型 id 重新判斷")
+    func rechecksModelChangedDuringRead() async throws {
+        let provider = HeldCatalog()
+        let setup = try ConversationSetup.setup(modelCatalog: provider)
+        await setup.host.setAgentControls(.claude(model: "claude-old"))
+        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "idle", kind: "claude"))
+        await setup.model.poll()
+        await setup.model.refreshControls()
+        _ = await pollUntil { await provider.reads == 1 }
+
+        await setup.host.setAgentControls(.claude(model: "claude-new"))
+        await setup.model.refreshControls()
+        await provider.release(Self.only(["claude-old"]))
+        _ = await pollUntil { await provider.reads == 2 }
+        #expect(await provider.reads == 2)
+
+        await provider.release(Self.only(["claude-old", "claude-new"]))
+        await Self.waitForRead(setup.model)
+        #expect(setup.model.currentModelEntry?.id == "claude-new")
+        #expect(await provider.reads == 2)
     }
 }

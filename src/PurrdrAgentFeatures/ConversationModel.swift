@@ -2276,24 +2276,41 @@ public final class ConversationModel {
     public private(set) var modelCatalog = ResolvedModelCatalog(catalog: .builtIn, source: .builtIn)
 
     @ObservationIgnored private var catalogTask: Task<Void, Never>?
+    /// 真的讀到過目錄(主機快取或公開目錄)。
     @ObservationIgnored private var catalogWasRead = false
-    /// 已經為它重讀過目錄的模型 id:讀過還是沒有就不再讀(控制狀態每隔一段時間就回來一次)。
+    /// 讀到的目錄裡沒有的模型 id:不再為它重讀(控制狀態每隔一段時間就回來一次)。
     @ObservationIgnored private var catalogMissesRead: Set<String> = []
+    /// 最近一次讀不到目錄(退到內建)的時間。
+    @ObservationIgnored private var catalogFailedAt: Date?
+
+    /// 讀不到目錄後,至少隔這麼久才再試(離線時不每次輪詢都打公開網址)。
+    private static let catalogRetryInterval: TimeInterval = 60
+
+    /// 目錄讀取進行中(測試用它等讀完,不靠時間)。
+    package var isReadingModelCatalog: Bool { catalogTask != nil }
 
     /// 控制狀態每次更新後呼叫(輪詢迴圈與切換結果),不靠畫面記得呼叫。
     private func readModelCatalogIfNeeded() {
         guard let provider = modelCatalogProvider, agentOffersModelChoice, catalogTask == nil else { return }
+        if let catalogFailedAt, clock.now().timeIntervalSince(catalogFailedAt) < Self.catalogRetryInterval { return }
         let missing = currentModelEntry == nil ? controls.modelID : nil
         guard !catalogWasRead || missing.map({ !catalogMissesRead.contains($0) }) == true else { return }
-        catalogWasRead = true
-        if let missing { catalogMissesRead.insert(missing) }
+        let requested = controls.modelID
         catalogTask = Task { [weak self] in
             let resolved = await provider.catalog()
             guard let self else { return }
             catalogTask = nil
-            // 這次退到內建(主機與公開目錄都讀不到):不蓋掉之前讀到的目錄。
-            if resolved.source == .builtIn, modelCatalog.source != .builtIn { return }
+            // 退到內建 = 主機與公開目錄都讀不到:不算讀過、不蓋掉已讀到的,之後的控制更新再試。
+            guard resolved.source != .builtIn else {
+                catalogFailedAt = clock.now()
+                return
+            }
+            catalogFailedAt = nil
+            catalogWasRead = true
+            if let requested, resolved.catalog.entry(id: requested) == nil { catalogMissesRead.insert(requested) }
             if resolved != modelCatalog { modelCatalog = resolved }
+            // 讀取期間目前模型可能換了:對新的 id 重新判斷。
+            readModelCatalogIfNeeded()
         }
     }
 
