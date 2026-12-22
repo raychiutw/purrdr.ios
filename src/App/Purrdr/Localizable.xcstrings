@@ -4,7 +4,9 @@
     "" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "%@ Tap the switch to try again." : {
       "extractionState" : "manual",
@@ -300,7 +302,9 @@
     "%@ · %@" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "%@ · %lld files" : {
       "extractionState" : "manual",
@@ -871,7 +875,9 @@
     "%lld." : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "1 agent" : {
       "extractionState" : "manual",
@@ -1052,7 +1058,9 @@
     "22" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "3.5× or more usage" : {
       "extractionState" : "manual",
@@ -1079,7 +1087,9 @@
     "443" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "5 Hours" : {
       "extractionState" : "manual",
@@ -2817,6 +2827,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "背景子 Agent"
+          }
+        }
+      }
+    },
+    "Background commands still running: %lld. Stop them on your computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %lld 個背景指令在執行。請在電腦上停止。"
+          }
+        }
+      }
+    },
+    "Background subagents didn’t stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景子 Agent 沒有停下來"
           }
         }
       }
@@ -11222,6 +11254,17 @@
         }
       }
     },
+    "Nothing to stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有可以停的"
+          }
+        }
+      }
+    },
     "Nothing was changed on this host. Purrdr needs the helper to connect." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11240,6 +11283,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有中斷任何東西。請直接回答它的問題。"
+          }
+        }
+      }
+    },
+    "Nothing was stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有停任何東西"
           }
         }
       }
@@ -17117,6 +17171,17 @@
         }
       }
     },
+    "Still running: %lld. Try again, or check your computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %lld 個在執行。請再試一次,或到電腦上查看。"
+          }
+        }
+      }
+    },
     "Stop %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17124,6 +17189,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止 %@"
+          }
+        }
+      }
+    },
+    "Stop %lld background subagents?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要停止 %lld 個背景子 Agent 嗎?"
+          }
+        }
+      }
+    },
+    "Stop 1 background subagent?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要停止 1 個背景子 Agent 嗎?"
+          }
+        }
+      }
+    },
+    "Stop Subagents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止子 Agent"
+          }
+        }
+      }
+    },
+    "Stop Subagents…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止子 Agent…"
           }
         }
       }
@@ -17157,6 +17266,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止"
+          }
+        }
+      }
+    },
+    "Stopped, but background commands are still running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止,但背景指令還在執行"
+          }
+        }
+      }
+    },
+    "Stopped, but background subagents are still running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止,但背景子 Agent 還在執行"
           }
         }
       }
@@ -19160,6 +19291,17 @@
         }
       }
     },
+    "The screen on your computer couldn’t be read. Try again, or check your computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到電腦上的畫面。請再試一次,或到電腦上查看。"
+          }
+        }
+      }
+    },
     "The sign-in didn’t go through. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19321,6 +19463,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機上沒有這個資料夾。請確認位置，或在主機上選擇資料夾。"
+          }
+        }
+      }
+    },
+    "There’s unsent text in the input box on your computer. Send or clear it there, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電腦上的輸入框還有沒送出的文字。請在電腦上送出或清掉,再試一次。"
           }
         }
       }
@@ -24562,7 +24715,9 @@
     "herdr" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "herdr %@ Is Too Old" : {
       "extractionState" : "manual",
@@ -24787,7 +24942,9 @@
     "my-mac or 100.64.0.1" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "my-mac.tailnet.ts.net" : {
       "extractionState" : "manual",
@@ -24913,7 +25070,9 @@
     "•" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     }
   },
   "version" : "1.1"
