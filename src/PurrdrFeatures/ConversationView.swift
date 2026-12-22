@@ -638,6 +638,7 @@ struct AgentMessageView: View {
     var turnHeader: AgentTurnHeader?
     @Environment(\.agentImages) private var context
     @Environment(\.markdownBlocks) private var markdownBlocks
+    @Environment(\.conversationPresenter) private var presenter
     /// 點了的主機路徑：開啟中或開不了時在訊息下方顯示狀態。
     @State private var openedPath: String?
     @State private var previewFile: URL?
@@ -692,14 +693,19 @@ struct AgentMessageView: View {
         openedPath = path
         guard let loads = context.loads else { return }
         let scope = context.scope()
+        // 載入是非同步的:完成時直接交給對話畫面呈現(`presenter`),不經這一列自己的 `@State`。
+        // 列在 UICollectionView 的 cell 裡,載入期間列可能被重排或重建,寫進已經失效的 `@State` 不會觸發呈現
+        // (`testAgentFiles` 間歇紅:點了路徑沒有出現預覽)。沒有 presenter(其他畫面)時才用本地狀態。
+        let presenter = presenter
         Task {
             if HostPathOpenStatus.isImage(path) {
                 await loads.load(path, scope: scope, userRequested: true)
                 guard case .loaded(let data, _) = loads.states[path] else { return }
-                viewer = ImageViewerItem(data: data, name: HostPathOpenStatus.name(of: path))
+                let item = ImageViewerItem(data: data, name: HostPathOpenStatus.name(of: path))
+                if let presenter { presenter.viewImage(item) } else { viewer = item }
             } else {
                 guard let file = await loads.open(path, scope: scope) else { return }
-                previewFile = file
+                if let presenter { presenter.previewFile(file) } else { previewFile = file }
             }
             if openedPath == path { openedPath = nil }
         }

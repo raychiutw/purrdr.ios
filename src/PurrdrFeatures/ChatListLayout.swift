@@ -90,8 +90,15 @@ final class ChatListLayout: UICollectionViewFlowLayout {
         return collectionView.bounds.height - inset.top - inset.bottom
     }
 
-    private var bottomShift: CGFloat {
-        CGFloat(ChatListLayoutMath.bottomAnchorShift(contentHeight: super.collectionViewContentSize.height, visibleHeight: visibleHeight))
+    /// 貼底位移只在重排(`prepare`)時決定,重排之間固定:位移是排好的 layout 的一部分,UIKit 只在重排後才重新問 attributes。
+    /// 若每次被問到都用「當下」的內容高度與可見高度重算,內容高度在批次更新中短暫偏小(實測 316pt)時,
+    /// 整份 cell 被推下去 250pt、UIKit 套用了;之後位移算回 0,卻沒有人通知重排,cell 就一直停在錯的位置
+    /// (`testAgentFiles` 間歇紅:可見 cell 比 layout 多 +249.67pt,最後一列捲不進輸入列上方)。
+    private var bottomShift: CGFloat = 0
+
+    override func prepare() {
+        super.prepare()
+        bottomShift = CGFloat(ChatListLayoutMath.bottomAnchorShift(contentHeight: super.collectionViewContentSize.height, visibleHeight: visibleHeight))
     }
 
     override var collectionViewContentSize: CGSize {
