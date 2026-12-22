@@ -35,7 +35,7 @@ struct PaletteTests {
                   reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
     ] + [PaletteToken.surfaceChat, .surfaceCard, .surfaceRaised].map {
         Exception(token: .usageAmple, background: $0, appearance: .light,
-                  reason: "#1416 知情取捨:用量環「充足」是 App 綠,淺色一般外觀約 2.2～2.5:1(百分比另有文字)")
+                  reason: "使用者 2026-12-17 對 App 綠的決定(#1416):用量環「充足」沿用 App 綠,淺色一般外觀約 2.2～2.5:1(百分比另有文字)")
     }
 
     static let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
