@@ -40,23 +40,25 @@ struct StopBar: View {
                 subagentCount: model.statusSummary.working?.runningBackgroundAgents ?? 0,
                 showSubagents: { model.showsBackgroundAgentsSheet = true }
             )
-        case .stopping?: stoppingButton
+        case .stopping?: stoppingRow
         case let phase?: result(phase)
         }
     }
 
     // MARK: - 停止中
 
-    private var stoppingButton: some View {
-        Button {} label: {
-            HStack(spacing: 6) {
-                ProgressView()
-                Text("Stopping…")
-            }
-            .font(.subheadline.weight(.semibold))
+    /// 停止中不能按,所以是一列狀態、不是停用的按鈕(停用外觀在深色玻璃上幾乎看不見);樣子同 `StopBarWorkingRow`。
+    private var stoppingRow: some View {
+        HStack(spacing: 6) {
+            ProgressView()
+            Text("Stopping…")
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .stopBarButton()
-        .disabled(true)
+        .font(.footnote)
+        .foregroundStyle(Color.primary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Stopping…"))
         .accessibilityIdentifier("stopBar.stopping")
     }

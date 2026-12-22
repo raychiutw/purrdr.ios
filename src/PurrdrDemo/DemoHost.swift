@@ -550,9 +550,11 @@ public actor DemoHost: HostChannel {
             return Self.controls(requestID, agent: "codex", model: .unknown, effort: .unknown, mode: .unsupported, modeOptions: [], effortOptions: [])
         }
         let mode = answers.permissionModes[paneID] ?? .normal
+        // 切換送來的是目錄名稱;回報時照主機的格式給模型 id 與顯示名稱。
+        let switched = answers.switchedModels[paneID].map { ($0, ModelCatalog.builtIn.entry(named: $0)?.id ?? $0) }
         return Self.controls(
             requestID, agent: "claude",
-            model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", display: answers.switchedModels[paneID] == nil ? "Opus 5.5" : nil, source: "transcript"),
+            model: .known(switched?.1 ?? "claude-opus-5-5", display: switched?.0 ?? "Opus 5.5", source: "transcript"),
             effort: .known(answers.switchedEfforts[paneID] ?? "medium", source: "transcript"),
             mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"],
             ultracode: .known(answers.switchedUltracode[paneID] ?? "off", source: "screen"))
