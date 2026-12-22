@@ -660,9 +660,7 @@ struct EchoBubbleView: View {
                 if !echo.text.isEmpty {
                     Text(echo.text)
                         .textSelection(.enabled)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .userBubbleFill()
+                        .chatBubble(.user)
                         .accessibilityLabel(Text("Your message. \(echo.text)"))
                 }
                 status
@@ -678,22 +676,24 @@ struct EchoBubbleView: View {
         case .sending:
             Text("Sending…")
                 .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         case .sent:
             Text("Delivered")
                 .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         case .failed(let failure):
             HStack(spacing: 4) {
                 ErrorLabel(failure.text, area: "ComposerView", error: failure)
                     .font(.caption)
                 Button(action: retry) { HitTarget("Retry") }
                     .font(.caption.weight(.semibold))
+                    .foregroundStyle(.palette(.accentText))
                     .accessibilityIdentifier("conversation.echo.retry")
             }
             if echo.offersRedirect, let redirect {
                 Button(action: redirect) { HitTarget("Send to Current Chat") }
                     .font(.caption.weight(.semibold))
+                    .foregroundStyle(.palette(.accentText))
                     .accessibilityIdentifier("conversation.echo.redirect")
             }
         }

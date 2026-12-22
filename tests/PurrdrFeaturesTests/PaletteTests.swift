@@ -55,6 +55,11 @@ struct PaletteTests {
         }
     }
 
+    @Test("連結色要宣告會出現在 Agent 泡泡上,對比才算得到(#1559)")
+    func linkColorDeclaresBubbleBackground() {
+        #expect(PaletteToken.accentText.backgrounds.contains(.bubbleAgent))
+    }
+
     @Test("對比", arguments: PaletteToken.allCases)
     func contrast(token: PaletteToken) {
         switch token.role {

@@ -132,11 +132,11 @@ struct ConversationBannerView: View {
                     Image(systemName: kind.symbol)
                 }
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 if model.isOffline, let updatedAt = model.offlineUpdatedAt {
                     Text("Last updated \(updatedAt, format: .dateTime.month().day().hour().minute())")
                         .font(.caption)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("conversation.lastUpdated")
                 }
             }

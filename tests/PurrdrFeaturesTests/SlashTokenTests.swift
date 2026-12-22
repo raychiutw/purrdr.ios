@@ -66,16 +66,16 @@ struct InlineSlashTokenTests {
     }
 }
 
-/// 使用者泡泡的著色(#469):與輸入框同一套規則。
+/// 使用者泡泡的指令標示(#469):與輸入框同一套規則;綠泡泡上不另上色,以粗體標示(#1559)。
 @Suite("使用者泡泡的 slash 指令上色")
 @MainActor
 struct UserBubbleSlashTests {
     private func colored(_ text: String, known: Set<String>) -> [String] {
         let attributed = UserBubbleView.highlighted(text, known: known)
-        return attributed.runs.filter { $0.foregroundColor != nil }.map { String(attributed[$0.range].characters) }
+        return attributed.runs.filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }.map { String(attributed[$0.range].characters) }
     }
 
-    @Test("開頭與文中已知指令上色，路徑不上色")
+    @Test("開頭與文中已知指令標示，路徑不標示")
     func bubble() {
         #expect(colored("/tdd 然後 /grill 看 /tmp/x", known: ["/grill", "/tmp"]) == ["/tdd", "/grill"])
         #expect(colored("先 /grill", known: []) == [])

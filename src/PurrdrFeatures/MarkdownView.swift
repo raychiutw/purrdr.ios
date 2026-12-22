@@ -65,7 +65,9 @@ struct MarkdownView: View {
                     MarkdownTextSegmentView(
                         document: MarkdownTextDocument(blocks: textBlocks, mathFailure: MathTypesetting.failureReason),
                         authorPrefix: index == 0 ? authorPrefix : nil,
-                        accessibilityIdentifier: paragraphIdentifier)
+                        accessibilityIdentifier: paragraphIdentifier,
+                        inBubble: true)
+                        .chatBubble(.agent)
                 case .block(let block):
                     BlockView(block: block)
                 }
@@ -77,6 +79,8 @@ struct MarkdownView: View {
             #endif
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // 表格、引用裡的連結與按鈕:綠色字用 `accent-text`。
+        .tint(.palette(.accentText))
     }
 }
 
@@ -133,7 +137,7 @@ private struct BlockView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(ordered ? "\(start + index)." : "•")
                             .monospacedDigit()
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                         InlineText(item)
                     }
                 }
@@ -141,14 +145,14 @@ private struct BlockView: View {
         case .quote(let blocks):
             HStack(alignment: .top, spacing: 8) {
                 RoundedRectangle(cornerRadius: 1.5)
-                    .fill(.tertiary)
+                    .fill(.palette(.quoteBar))
                     .frame(width: 3)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                         BlockView(block: block)
                     }
                 }
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             }
         case .rule:
             Divider()
@@ -209,7 +213,7 @@ private struct ParagraphText: View {
         #if canImport(UIKit)
         MarkdownTextSegmentView(
             document: MarkdownTextDocument(blocks: [.paragraph(inlines)], mathFailure: MathTypesetting.failureReason),
-            authorPrefix: nil, accessibilityIdentifier: nil)
+            authorPrefix: nil, accessibilityIdentifier: nil, inBubble: false)
         #else
         InlineText(inlines)
         #endif
@@ -247,7 +251,7 @@ struct InlineText: View {
             case .code(let code):
                 var run = AttributedString(code)
                 run.inlinePresentationIntent = intent(bold: bold, italic: italic).union(.code)
-                run.backgroundColor = Color.primary.opacity(0.08)
+                run.backgroundColor = .palette(.surfaceRaised)
                 result += run
             case .strong(let children):
                 result += attributed(children, bold: true, italic: italic)
@@ -301,7 +305,7 @@ struct CodeBlockView: View {
             HStack {
                 Text(language ?? String(localized: "Code"))
                     .font(.caption)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 Spacer()
                 #if canImport(UIKit)
                 if HTMLPreviewEligibility.canPreview(language: language, code: code) {
@@ -327,7 +331,7 @@ struct CodeBlockView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("conversation.code.copy")
                 }
             }
@@ -350,9 +354,9 @@ struct CodeBlockView: View {
                 highlighted = HighlightedCode(code: code, text: Self.attributed(segments))
             }
         }
-        .background(.fill.quaternary, in: ContentFrame.shape)
+        .background(.palette(.surfaceRaised), in: ContentFrame.shape)
         .clipShape(ContentFrame.shape)
-        .overlay(ContentFrame.shape.strokeBorder(.separator))
+        .overlay(ContentFrame.shape.strokeBorder(.palette(.separator)))
         #if canImport(UIKit)
         .fullScreenCover(isPresented: $isPreviewing) { HTMLPreviewSheet(html: code).interruptionTask() }
         #endif
@@ -394,11 +398,11 @@ struct TableView: View {
                     ForEach(Array(table.header.enumerated()), id: \.offset) { column, cell in
                         InlineText(cell)
                             .font(.footnote.bold())
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
                             .frame(maxWidth: .infinity, alignment: frameAlignment(column))
-                            .background(.fill.quaternary)
+                            .background(.palette(.surfaceRaised))
                             .accessibilityAddTraits(.isHeader)
                             .gridColumnAlignment(alignment(column))
                     }
@@ -420,7 +424,7 @@ struct TableView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { frameWidth = $0 }
         .clipShape(ContentFrame.shape)
-        .overlay(ContentFrame.shape.strokeBorder(.separator))
+        .overlay(ContentFrame.shape.strokeBorder(.palette(.separator)))
         .accessibilityIdentifier("conversation.table")
     }
 

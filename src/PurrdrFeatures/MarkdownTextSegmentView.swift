@@ -10,6 +10,8 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
     /// 第一段 VoiceOver 開頭念的作者(「Agent:」);其他段不念。
     var authorPrefix: String?
     var accessibilityIdentifier: String?
+    /// 在 Agent 泡泡裡:行內程式碼底用 `surface-inset`,寬度依文字(泡泡跟著文字寬)。
+    var inBubble: Bool
     @Environment(\.agentMessageMarkdown) private var messageMarkdown
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -31,6 +33,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
         // 訊息文字(有訊息原文):長按交給訊息選單(#1523),點兩下照舊選取。
         view.leavesLongPressToMessageMenu = messageMarkdown != nil
         view.paragraphIdentifier = accessibilityIdentifier
+        view.codeBackground = inBubble ? .surfaceInset : .surfaceRaised
         let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
         view.show(document, category: category)
     }
@@ -38,7 +41,8 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
     /// 只依寬度回答高度:同一寬度與字級一定得到同一高度,列表的位移補償才不會被文字元件的探問擾動。
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: MarkdownSegmentTextView, context: Context) -> CGSize? {
         let width = proposal.width ?? UIView.layoutFittingExpandedSize.width
-        let fitted = uiView.readingSize(forWidth: width)
+        let fitted = uiView.readingSize(forWidth: width, shrinkWrap: inBubble)
+        if inBubble { return CGSize(width: min(fitted.width, width), height: fitted.height) }
         return CGSize(width: proposal.width ?? fitted.width, height: fitted.height)
     }
 
@@ -71,10 +75,10 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
 }
 
 /// 使用者訊息的文字(#1526):與 Agent 回覆同一個文字元件,可選取其中一段;文字原樣顯示(不當 Markdown),
-/// 指令(`/名稱`、`$名稱`)上主色。長按交給訊息選單,點兩下照舊選取。
+/// 指令(`/名稱`、`$名稱`)以粗體標示。長按交給訊息選單,點兩下照舊選取。
 struct UserMessageTextView: UIViewRepresentable {
     let text: String
-    /// 要上色的範圍(UTF-16,對應 `text`)。
+    /// 要標示的指令範圍(UTF-16,對應 `text`)。
     var commandRanges: [NSRange] = []
     /// 動作由文字元件提供(泡泡是 `.contain`);`.combine` 時為 false。
     var providesActions = true
@@ -83,6 +87,7 @@ struct UserMessageTextView: UIViewRepresentable {
         let view = MarkdownSegmentTextView(frame: .zero, textContainer: nil)
         view.configureForReading()
         view.leavesLongPressToMessageMenu = true
+        view.textTint = ChatBubbleKind.user.tint.uiColor
         return view
     }
 
@@ -104,6 +109,12 @@ struct UserMessageTextView: UIViewRepresentable {
 final class MarkdownSegmentTextView: UITextView {
     private let selectionMenu = SelectionMenuPresenter()
     var openURL: OpenURLAction?
+    /// 連結與選取範圍的顏色;使用者泡泡(綠底)換成泡泡上的字色。
+    var textTint: UIColor = PaletteToken.accentText.uiColor {
+        didSet { tintColorDidChange() }
+    }
+    /// 行內程式碼的底色。
+    var codeBackground: PaletteToken = .surfaceInset
     /// 長按不進入文字選取(#1523):由外層(列表或 SwiftUI)的訊息選單接手;點兩下與拖曳把手的選取不受影響。
     var leavesLongPressToMessageMenu = false
     var authorPrefix: String? {
@@ -118,9 +129,9 @@ final class MarkdownSegmentTextView: UITextView {
     private var cachedElements: [Any]?
     private var elementsWidth: CGFloat = 0
 
-    /// 不是輸入元件:連結色與拷貝的選取範圍跟著 tint,用 app 主色。
+    /// 不是輸入元件:連結色與拷貝的選取範圍跟著 tint。
     override var tintColor: UIColor! {
-        get { UIColor.appAccent }
+        get { textTint }
         set { super.tintColor = newValue }
     }
 
@@ -147,7 +158,7 @@ final class MarkdownSegmentTextView: UITextView {
         shownCategory = category
         shownStyle = style
         let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
-        apply(MarkdownTextAttributes.attributedString(for: document, traits: traits))
+        apply(MarkdownTextAttributes.attributedString(for: document, traits: traits, codeBackground: codeBackground.uiColor))
     }
 
     /// 套用要顯示的文字,`show` 與 `showPlain` 共用。最後一行含 text style 的 leading,SwiftUI 的 `Text` 不含(#877):
@@ -172,7 +183,7 @@ final class MarkdownSegmentTextView: UITextView {
 
     private var shownPlain: (text: String, ranges: [NSRange], category: UIContentSizeCategory)?
 
-    /// 使用者訊息的純文字顯示(#1526):內容不經 Markdown,指令範圍上主色;VoiceOver 整則一個元素(外層泡泡再合併作者與時間)。
+    /// 使用者訊息的純文字顯示(#1526):內容不經 Markdown,指令範圍用粗體;VoiceOver 整則一個元素(外層泡泡再合併作者與時間)。
     func showPlain(_ text: String, commandRanges: [NSRange], category: UIContentSizeCategory) {
         if let shown = shownPlain, shown.text == text, shown.ranges == commandRanges, shown.category == category { return }
         shownPlain = (text, commandRanges, category)
@@ -182,10 +193,13 @@ final class MarkdownSegmentTextView: UITextView {
         let style = NSMutableParagraphStyle()
         style.lineBreakStrategy = .standard
         let result = NSMutableAttributedString(
-            string: text, attributes: [.font: body, .foregroundColor: UIColor.label, .paragraphStyle: style])
+            string: text, attributes: [.font: body, .foregroundColor: ChatBubbleKind.user.ink.uiColor, .paragraphStyle: style])
         let length = (text as NSString).length
+        // 指令:綠泡泡上沒有看得清楚的另一個顏色,以粗體標示(#1559)。
+        let bold = body.fontDescriptor.withSymbolicTraits(body.fontDescriptor.symbolicTraits.union(.traitBold))
+            .map { UIFont(descriptor: $0, size: body.pointSize) } ?? body
         for range in commandRanges where NSMaxRange(range) <= length {
-            result.addAttribute(.foregroundColor, value: UIColor(Color.commandText), range: range)
+            result.addAttribute(.font, value: bold, range: range)
         }
         apply(result)
         isAccessibilityElement = true
@@ -371,10 +385,13 @@ enum MarkdownTextAttributes {
     }
 
     @MainActor
-    static func attributedString(for document: MarkdownTextDocument, traits: UITraitCollection) -> NSAttributedString {
+    static func attributedString(
+        for document: MarkdownTextDocument, traits: UITraitCollection, codeBackground: UIColor = PaletteToken.surfaceInset.uiColor
+    ) -> NSAttributedString {
         let bodyFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let ink = PaletteToken.onBubbleAgent.uiColor
         let result = NSMutableAttributedString(
-            string: document.text, attributes: [.font: bodyFont, .foregroundColor: UIColor.label])
+            string: document.text, attributes: [.font: bodyFont, .foregroundColor: ink])
         let listIndents = listIndents(for: document, font: bodyFont)
 
         for (index, paragraph) in document.paragraphs.enumerated() {
@@ -400,11 +417,6 @@ enum MarkdownTextAttributes {
             let styledUpperBound = min(paragraph.range.upperBound + 1, document.text.utf16.count)
             let paragraphRange = NSRange(location: paragraph.range.lowerBound, length: styledUpperBound - paragraph.range.lowerBound)
             result.addAttributes([.paragraphStyle: style, .font: paragraphFont], range: paragraphRange)
-            if paragraph.contentStart > paragraph.range.lowerBound {
-                result.addAttribute(
-                    .foregroundColor, value: UIColor(Color.secondaryText),
-                    range: NSRange(location: paragraph.range.lowerBound, length: paragraph.contentStart - paragraph.range.lowerBound))
-            }
         }
 
         for run in document.runs {
@@ -412,13 +424,13 @@ enum MarkdownTextAttributes {
             let baseFont = result.attribute(.font, at: run.range.lowerBound, effectiveRange: nil) as? UIFont ?? bodyFont
             result.addAttribute(.font, value: font(baseFont, style: run.style), range: range)
             if run.style.contains(.code) {
-                result.addAttribute(.backgroundColor, value: UIColor.label.withAlphaComponent(0.08), range: range)
+                result.addAttribute(.backgroundColor, value: codeBackground, range: range)
             }
             if let url = run.target.flatMap(url(for:)) {
                 result.addAttributes([.link: url, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
             }
             if case .math(let latex, let display)? = run.target,
-               let attachment = MathAttachment.make(latex: latex, display: display, font: baseFont, color: .label, traits: traits) {
+               let attachment = MathAttachment.make(latex: latex, display: display, font: baseFont, color: ink, traits: traits) {
                 result.addAttributes(
                     [.attachment: attachment, .purrdrMathSource: MathTypesetting.source(latex: latex, display: display)], range: range)
             }

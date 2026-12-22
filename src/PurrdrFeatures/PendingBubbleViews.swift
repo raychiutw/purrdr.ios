@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 還沒送進對話的訊息共用的泡泡外觀(spec #336):虛線、半透明的使用者泡泡。
+/// 還沒送進對話的訊息共用的泡泡外觀(spec #336):虛線、半透明的使用者泡泡(App 綠,#1559)。
 /// 離線佇列(#301)、做完再送(#305)都用它,只差標籤與動作;出問題時邊框變紅。
 struct PendingBubbleBody: View {
     let text: String
@@ -14,19 +14,19 @@ struct PendingBubbleBody: View {
                 Text(verbatim: "\(number)")
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.onBubbleUser))
             }
             Text(text)
-                .foregroundStyle(.primary)
+                .foregroundStyle(.palette(.onBubbleUser))
                 .multilineTextAlignment(.leading)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 18))
+        .background(.palette(.bubbleUser), in: RoundedRectangle(cornerRadius: ChatBubbleMetrics.cornerRadius))
         .overlay {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: ChatBubbleMetrics.cornerRadius)
                 .strokeBorder(
-                    isProblem ? AnyShapeStyle(.red) : AnyShapeStyle(.secondaryText),
+                    isProblem ? AnyShapeStyle(.palette(.destructive)) : AnyShapeStyle(.palette(.onBubbleUser)),
                     style: StrokeStyle(lineWidth: isProblem ? 1.5 : 1, dash: [4, 3]))
         }
         .opacity(isProblem ? 1 : 0.75)
@@ -48,6 +48,7 @@ struct PendingBubbleRow<Footer: View>: View {
                     .accessibilityLabel(bubbleLabel)
                 footer
                     .font(.caption)
+                    .tint(.palette(.accentText))
             }
         }
     }
