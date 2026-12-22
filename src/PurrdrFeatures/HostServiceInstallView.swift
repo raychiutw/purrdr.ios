@@ -5,7 +5,10 @@ import SwiftUI
 /// 加入主機時的檢查、同意、代裝畫面(#778):列出會改什麼,同意一次就裝好;失敗與不能安裝都說明原因,進階資訊收起。
 struct HostServiceInstallView: View {
     let model: HostServiceInstallModel
+    /// 主機的系統(不知道時 `nil`):代裝失敗時備用步驟的預設選擇。
+    var system: HostOperatingSystem?
     let finish: () -> Void
+    @State private var chosenSystem: HostOperatingSystem?
 
     var body: some View {
         List {
@@ -105,6 +108,16 @@ struct HostServiceInstallView: View {
                     .listAction()
                     .accessibilityIdentifier("hostServiceInstall.retry")
             }
+            Section {
+                HostInstallStepsView(
+                    system: Binding(get: { chosenSystem ?? system ?? .macOS }, set: { chosenSystem = $0 }), connection: .openSSH
+                )
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            } header: {
+                Text("Or install it yourself")
+                    .foregroundStyle(.secondaryText)
+            }
             if !failure.detail.isEmpty {
                 Section {
                     DisclosureGroup("Details") {
@@ -150,14 +163,16 @@ struct HostServiceInstallView: View {
 /// 主機首頁開的安裝或更新頁:持有 model,父畫面重算也不會重建。
 struct HostServiceInstallScreen: View {
     @State private var model: HostServiceInstallModel
+    let system: HostOperatingSystem?
     let finish: () -> Void
 
-    init(installer: HostServiceInstaller, workingAgentCount: @escaping @Sendable () async -> Int = HostServiceInstallModel.noWorkingAgents, finish: @escaping () -> Void) {
+    init(installer: HostServiceInstaller, system: HostOperatingSystem? = nil, workingAgentCount: @escaping @Sendable () async -> Int = HostServiceInstallModel.noWorkingAgents, finish: @escaping () -> Void) {
         _model = State(initialValue: HostServiceInstallModel(installer: installer, workingAgentCount: workingAgentCount))
+        self.system = system
         self.finish = finish
     }
 
     var body: some View {
-        HostServiceInstallView(model: model, finish: finish)
+        HostServiceInstallView(model: model, system: system, finish: finish)
     }
 }

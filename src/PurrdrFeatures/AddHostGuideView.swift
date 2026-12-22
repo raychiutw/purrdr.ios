@@ -46,6 +46,7 @@ struct AddHostGuideScreen: View {
 /// 上方大圖示與問題，選項(玻璃膠囊)與主要按鈕在底部浮動的玻璃面板;步驟、指令、欄位是內容層，不用玻璃。
 /// 一頁只問一件事;每一步是 push 進來的一頁,左上是系統返回鈕(第一頁離開引導、之後回上一步),沒有另外的 Cancel;每個指令可拷貝與分享到電腦。
 struct AddHostGuideView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Bindable var model: AddHostGuideModel
     /// 這一頁是第幾頁(0 是第一頁):每一步是一頁 push,下一頁由這一頁推出,系統返回鈕對應 `model.back()`(#622)。
     var page = 0
@@ -73,7 +74,7 @@ struct AddHostGuideView: View {
 
     /// 主機服務那一頁(#778):檢查、同意、代裝;裝好或本來就有才繼續到完成頁。
     private func hostServicePage(_ install: HostServiceInstallModel) -> some View {
-        HostServiceInstallView(model: install) { model.completeHostService() }
+        HostServiceInstallView(model: install, system: model.system) { model.completeHostService() }
             #if os(iOS)
             .navigationBarBackButtonHidden(true)
             #endif
@@ -133,6 +134,7 @@ struct AddHostGuideView: View {
                     }
                 }
                 content
+                if panelScrollsWithContent { panelUnlessEditing }
             }
             .frame(maxWidth: 560)
             .padding(.horizontal, 16)
@@ -316,7 +318,7 @@ struct AddHostGuideView: View {
         case .tailscale:
             instructions(model.tailscaleInstructions)
         case .install:
-            instructions(model.installInstructions)
+            HostInstallStepsView(system: installSystem, connection: .https)
         case .pair:
             VStack(spacing: 12) {
                 instructions(model.pairInstructions)
@@ -343,6 +345,11 @@ struct AddHostGuideView: View {
         case .kind, .system, .sshMethod, .location, .login, .hostService:
             EmptyView()
         }
+    }
+
+    /// 安裝頁選的系統就是引導的系統(之後的步驟跟著它)。
+    private var installSystem: Binding<HostOperatingSystem> {
+        Binding(get: { model.system ?? .macOS }, set: { model.correctSystem($0) })
     }
 
     private var manualPairing: some View {
@@ -397,60 +404,7 @@ struct AddHostGuideView: View {
     }
 
     private func instructions(_ steps: [AddHostGuideInstruction]) -> some View {
-        VStack(spacing: 12) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, instruction in
-                if instruction.details.isEmpty {
-                    numberedCard(index: index, instruction: instruction)
-                } else {
-                    collapsibleCard(instruction)
-                }
-            }
-        }
-    }
-
-    private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            // 步驟數字用淡主色底而不是主色填色(#1416 起主色很淺);
-            // 步驟數字承載文字,所以用淡主色底加主要文字色,不用 prominentFill。
-            Text(verbatim: "\(index + 1)")
-                .font(.footnote.bold())
-                .foregroundStyle(.primary)
-                .frame(width: 26, height: 26)
-                .background(.softAccentFill(opacity: 0.2), in: .circle)
-                .accessibilityHidden(true)
-            InstructionView(instruction: instruction)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
-        .accessibilityElement(children: .contain)
-    }
-
-    /// 進階區:預設收合,標題可用 VoiceOver 展開。
-    private func collapsibleCard(_ instruction: AddHostGuideInstruction) -> some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(instruction.details.enumerated()), id: \.offset) { _, detail in
-                    InstructionView(instruction: detail)
-                }
-            }
-            .padding(.top, 8)
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(instruction.detailsTitle ?? instruction.text)
-                    .font(.body.weight(.semibold))
-                if instruction.detailsTitle != nil {
-                    Text(instruction.text)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("guide.advanced")
+        InstructionSteps(steps: steps)
     }
 
     private var detailsFields: some View {
@@ -724,8 +678,19 @@ struct AddHostGuideView: View {
 
     // MARK: - 底部玻璃面板(控制層)
 
+    /// 長說明的兩頁(安裝、配對)在最大字級時,固定在底部的面板會蓋掉大半畫面:改放在內容最後、跟著捲(同中繼引導)。
+    private var panelScrollsWithContent: Bool {
+        dynamicTypeSize.isAccessibilitySize && (step == .install || step == .pair)
+    }
+
+    /// 固定在底部的面板;跟著內容捲的頁面這裡是空的。
     @ViewBuilder
     private var bottomPanel: some View {
+        if !panelScrollsWithContent { panelUnlessEditing }
+    }
+
+    @ViewBuilder
+    private var panelUnlessEditing: some View {
         // 欄位聚焦(鍵盤升起)時收起,面板才不蓋住欄位、也不和鍵盤上的「完成」重疊(#812)。
         if AddHostGuideModel.showsBottomPanel(editing: focus) {
             glassPanel
@@ -966,6 +931,13 @@ struct AddHostGuideView: View {
 /// 一步的說明:一句話，可帶指令(拷貝、分享到電腦)或連結(開啟、分享到電腦)。
 struct InstructionView: View {
     let instruction: AddHostGuideInstruction
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// 最大幾級字時兩顆按鈕上下排,並排會擠成一字一行。
+    private var buttonRow: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -980,7 +952,7 @@ struct InstructionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.fill.tertiary, in: .rect(cornerRadius: 12))
                     .accessibilityIdentifier("guide.command")
-                HStack(spacing: 8) {
+                buttonRow {
                     Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                         .accessibilityLabel(Text("Copy \(command)"))
                         .accessibilityIdentifier("guide.copy")
@@ -992,7 +964,7 @@ struct InstructionView: View {
                 .secondaryInlineButton(size: .compact)
             }
             if let link = instruction.link {
-                HStack(spacing: 8) {
+                buttonRow {
                     Link(destination: link) {
                         Label(instruction.linkTitle ?? String(localized: "Open"), systemImage: "safari")
                     }

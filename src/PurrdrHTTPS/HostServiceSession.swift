@@ -620,7 +620,7 @@ extension HostServiceProtocol.ServerMessage {
              .agentIntegrationStatusResult, .agentIntegrationInstallResult, .agentIntegrationRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult, .authorizedKeyRestoreResult,
-             .requestAccepted, .agentControlsResult, .agentControlsSwitchResult,
+             .requestAccepted, .agentControlsResult, .agentControlsSwitchResult, .agentStopResult,
              // pane.screen_state 的回應:由請求端依 request_id 收,不當串流事件。
              .paneScreenStateResult,
              .agentLaunchOptionsResult,
@@ -731,6 +731,7 @@ extension HostServiceProtocol.ServerMessage {
         case .requestAccepted(let message): message.requestId
         case .agentControlsResult(let message): message.requestId
         case .agentControlsSwitchResult(let message): message.requestId
+        case .agentStopResult(let message): message.requestId
         case .paneScreenStateResult(let message): message.requestId
         case .agentLaunchOptionsResult(let message): message.requestId
         case .claudeHooksStatusResult(let message): message.requestId

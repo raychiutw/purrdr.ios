@@ -34,6 +34,7 @@ public struct FailingHostConnection: HostConnection {
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws { throw error }
     public func agentControls(paneID: String) async throws -> ReportedAgentControls { throw error }
     public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState { throw error }
+    public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport { throw error }
     public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult { throw error }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { throw error }
     public func renameTab(_ tabID: String, to label: String) async throws { throw error }

@@ -23,6 +23,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoDeviceApprovalMany", .deviceApprovalMany),
         ("-demoDeviceApprovalLater", .deviceApprovalLater),
         ("-demoCodexRequests", .codexRequests),
+        ("-demoBackgroundAgents", .backgroundAgents), ("-demoBranch", .branch),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。

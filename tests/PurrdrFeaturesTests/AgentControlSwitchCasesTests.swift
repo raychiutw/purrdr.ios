@@ -21,6 +21,7 @@ struct AgentControlSwitchCasesTests {
         "busy/waiting_for_answer": (.busy, .waitingForAnswer, .waitingForAnswer),
         "not_applied/panel_not_found": (.notApplied, .panelNotFound, .panelNotFound),
         "not_applied/mode_not_in_cycle": (.notApplied, .modeNotInCycle, .modeNotInCycle),
+        "not_applied/input_not_empty": (.notApplied, .inputNotEmpty, .inputNotEmpty),
     ]
 
     private static func pairs() throws -> Set<String> {

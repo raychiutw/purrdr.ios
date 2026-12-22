@@ -144,14 +144,13 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["guide.shareLink"].firstMatch.exists)
             app.buttons["guide.next"].tapWhenReady()
 
-            XCTAssertTrue(
-                app.staticTexts["curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"]
-                    .waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.staticTexts[Self.unixInstall].waitUntilExists(timeout: 5))
             XCTAssertTrue(app.buttons["guide.copy"].exists)
             XCTAssertTrue(app.buttons["guide.share"].exists)
             app.buttons["guide.next"].tap()
 
-            XCTAssertTrue(app.staticTexts["purrdr pair"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.staticTexts["purrdr tailscale set"].waitUntilExists(timeout: 5), "配對頁沒有 Tailscale 設定指令")
+            XCTAssertTrue(app.staticTexts["purrdr pair"].exists)
             app.buttons["guide.scan"].tapWhenReady()
 
             // 掃到後自動測試連線(UI 測試的連線是 Demo 主機)。
@@ -228,7 +227,16 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["guide.option.macOS"].tap()
             app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
             app.buttons["account.relayBinding.use"].tapWhenReady()
-            XCTAssertTrue(app.element("relaySetup.code").waitUntilExists(timeout: 10), "選了中繼服務沒有顯示設定碼\n\(app.debugDescription)")
+            // 設定碼之前一定先看到安裝指令(#1581),可換系統;已經裝過直接按「我已安裝」。
+            XCTAssertTrue(app.element("relaySetup.install").waitUntilExists(timeout: 10), "選了中繼服務沒有先到安裝步驟\n\(app.debugDescription)")
+            XCTAssertFalse(app.element("relaySetup.code").exists, "安裝步驟就產生了設定碼")
+            XCTAssertTrue(app.staticTexts[Self.unixInstall].exists, "沒有顯示 macOS 安裝指令\n\(app.debugDescription)")
+            XCTAssertTrue(app.buttons["guide.copy"].exists)
+            XCTAssertTrue(app.buttons["guide.share"].exists)
+            app.buttons["hostInstall.system.windows"].tap()
+            XCTAssertTrue(app.staticTexts[Self.windowsInstall].waitUntilExists(timeout: 5), "換成 Windows 沒有換指令")
+            app.buttons["relaySetup.installed"].tapWhenReady()
+            XCTAssertTrue(app.element("relaySetup.code").waitUntilExists(timeout: 10), "按「我已安裝」沒有顯示設定碼\n\(app.debugDescription)")
             XCTAssertTrue(app.element("relaySetup.command").exists, "沒有顯示要在主機上執行的指令")
             XCTAssertTrue(app.buttons["relaySetup.copy"].exists, "沒有複製設定碼的按鈕")
             // 實機曾卡死:掃 QR 那步沒有返回;另外中繼配對沒有手動輸入配對碼這條路,入口已拿掉。
@@ -286,6 +294,54 @@ final class AddHostGuideUITests: XCTestCase {
         }
     }
 
+    /// #1581:最大字級下,中繼引導的安裝步驟指令不超出畫面、可拷貝,捲到底按得到按鈕。
+    @MainActor
+    func testRelayInstallStepAtAccessibilityXXXL() {
+        let app = XCUIApplication.launchUITesting(
+            flags: [.uiTestingMember, .uiTestingRelayMode], contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        openGuide(app)
+        app.buttons["guide.option.macOS"].tap()
+        app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
+        let use = app.buttons["account.relayBinding.use"]
+        XCTAssertTrue(app.element("relaySetup.chooseService").waitUntilExists(timeout: 10))
+        // 慢速滑動不帶慣性:快速滑完立刻點,點按只會停住捲動、不會觸發按鈕。
+        for _ in 0..<24 where !(use.exists && use.isHittable) { app.swipeUp(velocity: .slow) }
+        use.tap()
+        let installed = app.buttons["relaySetup.installed"]
+        XCTAssertTrue(app.element("relaySetup.install").waitUntilExists(timeout: 10), "沒有到安裝步驟\n\(app.debugDescription)")
+        let window = app.windows.firstMatch.frame
+        let command = app.staticTexts[Self.unixInstall]
+        XCTAssertTrue(app.scrollIntoView(command, limit: 12, timeout: 10), "找不到安裝指令\n\(app.debugDescription)")
+        XCTAssertGreaterThanOrEqual(command.frame.minX, window.minX)
+        XCTAssertLessThanOrEqual(command.frame.maxX, window.maxX)
+        XCTAssertTrue(app.scrollIntoView(app.buttons["guide.copy"], limit: 12, timeout: 10), "最大字級下找不到拷貝鈕")
+        XCTAssertTrue(app.scrollIntoView(installed, limit: 12, timeout: 10), "最大字級下「我已安裝」按不到")
+        app.terminate()
+
+        // HTTPS 的安裝頁與配對頁:底部面板跟著內容捲,不蓋住說明。
+        let https = XCUIApplication.launchUITesting(
+            flags: [.uiTestingPairingScan], contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        openGuide(https)
+        https.buttons["guide.option.macOS"].tapWhenReady()
+        https.buttons["guide.option.https"].tapWhenReady()
+        let next = https.buttons["guide.next"]
+        XCTAssertTrue(next.waitUntilExists(timeout: 5))
+        next.tap()
+        let install = https.staticTexts[Self.unixInstall]
+        XCTAssertTrue(https.scrollIntoView(install, limit: 12, timeout: 10), "找不到安裝指令\n\(https.debugDescription)")
+        for _ in 0..<24 where !(next.exists && next.isHittable) { https.swipeUp(velocity: .slow) }
+        XCTAssertFalse(install.isHittable, "面板沒有跟著內容捲:到得了按鈕時指令還在畫面上")
+        next.tap()
+        // 配對頁:第一步的指令看得完整(沒被面板擋住),掃描按鈕捲到最後才出現。
+        let tailscale = https.staticTexts["purrdr tailscale set"]
+        XCTAssertTrue(https.scrollIntoView(tailscale, limit: 12, timeout: 10), "最大字級下看不到 Tailscale 指令")
+        XCTAssertFalse(https.buttons["guide.scan"].isHittable, "面板固定在底部,蓋住了說明")
+        XCTAssertTrue(https.scrollIntoView(https.buttons["guide.scan"], limit: 24, timeout: 10), "最大字級下掃描按不到")
+    }
+
+    private static let unixInstall = "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"
+    private static let windowsInstall = "irm https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1 | iex"
+
     private static func utcToday() -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -301,6 +357,7 @@ final class AddHostGuideUITests: XCTestCase {
         app.buttons["guide.option.macOS"].tap()
         app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
         app.buttons["account.relayBinding.use"].tapWhenReady()
+        app.buttons["relaySetup.installed"].tapWhenReady()
         app.buttons["relaySetup.next"].tapWhenReady()
         app.buttons["relayPairing.scan"].tapWhenReady(timeout: 10)
         XCTAssertTrue(app.descendants(matching: .any)["scanner.denied"].waitUntilExists(timeout: 5), "沒有說明相機權限")

@@ -108,6 +108,7 @@ public actor FakeHostConnection: HostConnection {
         case integrations = "integration.list"
         case reportPresence = "pane.report_metadata"
         case agentControls = "agent.controls"
+        case agentStop = "agent.stop"
         case paneScreenState = "pane.screen_state"
         case workspaceRename = "workspace.rename"
         case tabRename = "tab.rename"
@@ -336,6 +337,19 @@ public actor FakeHostConnection: HostConnection {
         return try await agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
     }
 
+
+    /// 有 stub 就回它;沒 stub 時,沒宣告 `agent_stop` 的當成舊版主機。
+    public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
+        let call = "stopAgent \(paneID) \(target.rawValue)"
+        var params = ["pane_id": paneID, "target": target.rawValue]
+        params["expected_session"] = expecting.session
+        if let report = try await takeStub(.agentStop, as: AgentStopReport.self, call: call, params: params) { return report }
+        if advertisedFeatures?.contains(.agentStop) != true {
+            throw HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: nil)
+        }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
 
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws {
         let call = "renameWorkspace \(workspaceID) \(label)"
