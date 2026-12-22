@@ -223,7 +223,7 @@ private struct QuestionPageView: View {
                 .lineLimit(2...8)
                 .inputFieldTint()
                 .padding(10)
-                .background(.palette(.surfaceField), in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+                .requestField()
                 .accessibilityIdentifier("question.customInput")
         }
     }

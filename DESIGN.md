@@ -13,7 +13,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 **色票**(#1556、#1557):app 唯一的色票在 `src/PurrdrFeatures/Palette.swift`(`PaletteToken`,名稱與色票清單相同)。一個用途一個 token,淺色、深色、淺色增加對比、深色增加對比各一個值,隨外觀解析;畫面寫 `.palette(.ink)`,**不直接寫系統色名、色碼或舊色彩型別**(`AccessibleColors`、`AppSurface`、`brandSolid`、`prominentFill`、`secondaryText` 等是遷移中的舊寫法)。等義於系統語意色的 token(`page`、`surface-chat`、`surface-card`、`separator`、`ink`)解析成系統色。守門 `PaletteColorUsageTests`:尚未改完的檔案列在測試的 `pending` 名單,只能縮小(不存在或已改乾淨的檔也會紅);例外寫 `// palette:exempt <原因>`(同一行或上一行)。`PaletteTests` 對每個 token 標註的底色算對比:字 ≥ 4.5:1(增加對比 ≥ 7:1)、圖示與狀態點 ≥ 3:1;例外逐一列在測試裡。綠色文字與淺色模式的「工作中」用 `accent-text`／`status-working`(比 App 綠深一階的綠;色值只在色票)。下面的表格是尚未遷移到色票的現行寫法;其中紅字 `destructiveText` 仍是 `#D70015`,色票的 `destructive` 淺色是 `#C70014`(清單列灰底上要 ≥ 4.5:1),遷移後以色票為準。
 
-**區塊與卡片底**(#1560):泡泡裡只有行內程式碼用 `surface-inset`;泡泡外的程式碼區塊、表格標題列、工具串、檔案卡、圖片卡、子 Agent 卡、Workflow 卡、Shell 卡、使用者上傳檔案卡、「找不到 session」指令框、核准卡與提問卡的指令預覽、選項列與題號分頁一律 `surface-raised`,經共用的 `raisedSurface(cornerRadius:bordered:)`(`RaisedSurface.swift`;裡面的文字按鈕與展開箭頭用 `accent-text`)。`bordered` 加 `separator` 邊線,用在同色區塊裡再一塊(圖片卡的縮圖區、檔案卡的佔位縮圖)與玻璃請求卡上的列。目前這一題的題號分頁另加 2pt `ink` 邊框(不只靠顏色)。請求卡的文字輸入框用 `surface-field`;「You should know」註記維持 `surface-chat` 底加 `separator` 邊線。
+**區塊與卡片底**(#1560):泡泡裡只有行內程式碼用 `surface-inset`;泡泡外的程式碼區塊、表格標題列、工具串、檔案卡、圖片卡、子 Agent 卡、Workflow 卡、Shell 卡、使用者上傳檔案卡、「找不到 session」指令框、核准卡與提問卡的指令預覽、選項列與題號分頁一律 `surface-raised`,經共用的 `raisedSurface(cornerRadius:bordered:)`(`RaisedSurface.swift`;裡面的文字按鈕與展開箭頭用 `accent-text`)。`bordered` 加 `separator` 邊線,用在同色區塊裡再一塊(圖片卡的縮圖區、檔案卡的佔位縮圖)與玻璃請求卡上的列。目前這一題的題號分頁另加 2pt `ink` 邊框(不只靠顏色)。請求卡的文字輸入框用 `surface-field` 加 `separator` 邊線;「You should know」註記維持 `surface-chat` 底加 `separator` 邊線,文字按鈕用 `accent-text`。
 
 **底色與文字**(#646,取代 #379):
 

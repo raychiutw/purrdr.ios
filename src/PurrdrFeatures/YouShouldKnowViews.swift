@@ -72,6 +72,8 @@ struct YouShouldKnowNoteView: View {
         // tint 文字按鈕(#D91E36)只有 4.49:1;半透明填色則會透出後面捲動中的訊息。
         .background(.palette(.surfaceChat), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.palette(.separator)))
+        // 文字按鈕用 `accent-text`(主色綠在白底上不到 4.5:1,#1560)。
+        .tint(.palette(.accentText))
         .accessibilityElement(children: .contain)
         .youShouldKnowConsent(model)
     }

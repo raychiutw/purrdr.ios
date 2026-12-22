@@ -30,6 +30,15 @@ struct AgentRequestCardFrame<Content: View>: View {
     }
 }
 
+extension View {
+    /// 請求卡上的文字輸入框(拒絕理由、自訂答案):輸入欄底加邊線,深色時才和卡片分得出來。
+    func requestField() -> some View {
+        let shape = RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius)
+        return background(.palette(.surfaceField), in: shape)
+            .overlay { shape.strokeBorder(.palette(.separator)).allowsHitTesting(false) }
+    }
+}
+
 /// 請求卡上的一個動作(一列一個,和「需要你」卡的選項同尺寸)。
 struct AgentRequestActionRow: View {
     let title: String
@@ -386,7 +395,7 @@ private struct NoteEntry: View {
                     .lineLimit(2...5)
                     .inputFieldTint()
                     .padding(10)
-                    .background(.palette(.surfaceField), in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+                    .requestField()
                     .accessibilityIdentifier(identifiers.field)
                 if let notice {
                     AgentRequestNote(text: notice, identifier: "approval.reason.notice")
