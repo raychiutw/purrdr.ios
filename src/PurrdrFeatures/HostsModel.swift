@@ -488,6 +488,8 @@ public final class HostsModel {
             switch list?.phase ?? .loading {
             case .loading: status = .connecting
             case .failed(let message): status = .offline(message: message, lastConnected: list?.updates.lastLoadedAt)
+            // 連得上,不是離線;主機頁的專屬狀態在畫面這一階段接上(#1580)。
+            case .herdrNotReady: status = .online
             case .loaded:
                 if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
                     status = .herdrTooOld(version: herdrVersion)
@@ -2080,7 +2082,10 @@ public final class HostsModel {
     private func commitLocalConnectionChange(_ updated: HostConfiguration) throws {
         // 連線中途改備援設定、順序:不打斷正在用的那條,引擎從現在用的那組接手(掉線後才從頭試)。
         let live = failovers[updated.id]?.engine.active ?? hosts.first(where: { $0.id == updated.id })?.currentConnectionID
-        let wasConnected = agentList.list(for: .host(updated.id))?.phase == .loaded
+        let wasConnected = switch agentList.list(for: .host(updated.id))?.phase {
+        case .loaded, .herdrNotReady: true
+        case .loading, .failed, nil: false
+        }
         try store.save(updated)
         replaceHost(updated)
         failovers[updated.id] = nil

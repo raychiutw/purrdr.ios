@@ -142,6 +142,14 @@ public actor HTTPSHostConnection: HostConnection {
         return welcome
     }
 
+    /// 握手時 herdr 還沒好、之後操作卻成功了:`welcome` 的版本與能力是舊的,重新握手一次。
+    /// `disconnect` 同步清掉 `welcome`,所以同時發現的其他呼叫不會把新連線再拆一次。
+    func welcomeAfterHerdrBecameReady(_ seen: HostServiceProtocol.Welcome) async throws -> HostServiceProtocol.Welcome {
+        guard HerdrUnreadiness(seen.herdrState) != nil else { return seen }
+        if let welcome, HerdrUnreadiness(welcome.herdrState) != nil { await disconnect() }
+        return try await hostServiceInfo()
+    }
+
     /// 握手時主機服務回報的唯讀。
     public func isReadOnlyDevice() async throws -> Bool {
         try await hostServiceInfo().readOnly
@@ -520,7 +528,9 @@ public actor HTTPSHostConnection: HostConnection {
         do {
             reply = try await withDeadline(welcomeTimeout) {
                 try await opened.request {
-                    .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge))
+                    .hello(.init(
+                        requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge,
+                        acceptsHerdrState: true))
                 }
             }
         } catch HerdrError.deadlineExceeded {
@@ -569,7 +579,7 @@ public actor HTTPSHostConnection: HostConnection {
         case .deviceTokenInvalid: HostServiceError.deviceTokenInvalid
         case .deviceTokenRevoked: HostServiceError.deviceTokenRevoked
         case .protocolVersionUnsupported: HostServiceError.protocolVersionUnsupported(supported: message.supportedProtocolVersions ?? [])
-        case .herdrUnavailable: HostServiceError.herdrUnavailable
+        case .herdrUnavailable: HostServiceError.herdrUnavailable(HerdrUnreadiness(message.herdrState) ?? .undetermined)
         case .herdrCapabilityMissing: HostServiceError.herdrCapabilityMissing
         case .herdrError: HerdrError.herdr(code: message.herdrCode ?? "herdr_error", message: message.message)
         case .readOnlyDevice: HostServiceError.readOnlyDevice

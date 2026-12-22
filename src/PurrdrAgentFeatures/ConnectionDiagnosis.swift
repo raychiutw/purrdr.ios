@@ -133,7 +133,14 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
                 steps: [Step(String(localized: "On the host, run this:"), command: "purrdr-host-service update")])
         case is HostServiceBridgeError:
             return purrdrNotAnswering
-        case is HostProbeError, HostServiceError.herdrUnavailable, HostServiceError.herdrCapabilityMissing:
+        // 連得上、只是 herdr 還沒準備好(#1580):不叫人打開 coding agent。
+        case HostServiceError.herdrUnavailable(let reason):
+            return herdrNotReady(reason)
+        case HostProbeError.herdrNotInstalled:
+            return herdrNotReady(.notInstalled)
+        case HostProbeError.serverNotRunning:
+            return herdrNotReady(.notRunning)
+        case is HostProbeError, HostServiceError.herdrCapabilityMissing:
             return Finding(
                 kind: .agents, headline: String(localized: "Your coding agents aren’t ready on the host"),
                 steps: [Step(String(localized: "Open your coding agents on the host, then try again."))])
@@ -144,6 +151,18 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
                 kind: nil, headline: String(localized: "Can’t connect to the host"),
                 steps: reachSteps(method, outside: outside))
         }
+    }
+
+    /// 這個畫面不出現技術詞(見 `ConnectionDiagnosisTests`);詳情在主機頁。
+    private static func herdrNotReady(_ reason: HerdrUnreadiness) -> Finding {
+        let headline = switch reason {
+        case .notInstalled: String(localized: "The host isn’t set up yet")
+        case .notRunning: String(localized: "The host isn’t started yet")
+        case .undetermined: String(localized: "The host isn’t ready yet")
+        }
+        return Finding(
+            kind: .agents, headline: headline,
+            steps: [Step(String(localized: "Open this host in Settings > Hosts to finish setting it up."))])
     }
 
     /// 中繼模式(#980):手機 → 網路 → 中繼服務(房間金鑰、連線)→ 電腦在不在線上 → 電腦上的 Purrdr。

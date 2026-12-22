@@ -9,6 +9,8 @@ public final class HostUpdates {
     public enum Phase: Equatable {
         case loading
         case loaded
+        /// 已連上,herdr 還沒準備好(#1580):不是讀不到。
+        case herdrNotReady(HerdrUnreadiness)
         case failed(String)
     }
 
@@ -56,6 +58,7 @@ public final class HostUpdates {
         switch phase {
         case .loading: name = "connecting"
         case .loaded: name = "connected"
+        case .herdrNotReady: name = "herdr_not_ready"
         case .failed: name = "failed"
         }
         diagnosticsObserver?(.phase(to: name, afterMilliseconds: milliseconds(now - phaseChangedAt)))
@@ -331,7 +334,7 @@ public final class HostUpdates {
             isRestarting = true
             let client = client
             Task { await client.disconnect() }
-        case .loaded:
+        case .loaded, .herdrNotReady:
             break
         }
         retryDue.wake()
@@ -441,6 +444,8 @@ public final class HostUpdates {
         failureDescriptor = ErrorDescriptor(error)
         lastFailure = error
         switch error {
+        case HostServiceError.herdrUnavailable(let reason):
+            phase = .herdrNotReady(reason)
         case HerdrError.herdr(_, let message):
             // 未知碼保留 herdr 原文(行為規格 §3.8)。
             phase = .failed(message)

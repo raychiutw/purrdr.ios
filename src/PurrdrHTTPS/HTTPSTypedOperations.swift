@@ -6,9 +6,10 @@ import PurrdrCore
 extension HTTPSHostConnection {
     public func readSnapshot() async throws -> HostSnapshot {
         try await withDeadline(HostCommandDeadline.standard) {
-            let welcome = try await self.hostServiceInfo()
+            let handshake = try await self.hostServiceInfo()
             let reply = try await self.send(on: self.liveSession(), { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+            let welcome = try await self.welcomeAfterHerdrBecameReady(handshake)
             let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
             return Self.snapshot(from: result, version: welcome.herdr.version, shellActivityEnabled: shellActivityEnabled)
         }
@@ -84,8 +85,14 @@ extension HTTPSHostConnection {
 
     // MARK: - herdr 的結構與 Agent 操作(#595 第二批)
 
+    /// herdr 還沒好時 `welcome.herdr` 是空值:改讀一次 Agent 列表,不是丟出目前的原因,就是換到新的握手。
     public func herdrVersion() async throws -> String {
-        try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo().herdr.version }
+        try await withDeadline(HostCommandDeadline.standard) {
+            let welcome = try await self.hostServiceInfo()
+            guard HerdrUnreadiness(welcome.herdrState) != nil else { return welcome.herdr.version }
+            _ = try await self.readSnapshot()
+            return try await self.hostServiceInfo().herdr.version
+        }
     }
 
     public func listIntegrations() async throws -> [AgentIntegration] {

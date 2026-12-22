@@ -210,8 +210,12 @@ package enum HostErrorText {
             String(localized: "The Purrdr host service on this host is newer than this version of Purrdr. Update Purrdr.")
         case .protocolVersionUnsupported:
             String(localized: "The Purrdr host service on this host doesn’t match this version of Purrdr. Update Purrdr and the host service.")
-        case .herdrUnavailable:
-            String(localized: "The host service can’t reach herdr. Start herdr on the host, then try again.")
+        case .herdrUnavailable(.notInstalled):
+            String(localized: "herdr isn’t installed on this host yet. Set up herdr, then try again.")
+        case .herdrUnavailable(.notRunning):
+            String(localized: "herdr isn’t running on this host. Start herdr, then try again.")
+        case .herdrUnavailable(.undetermined):
+            String(localized: "herdr isn’t ready on this host yet. Make sure it’s installed and running, then try again.")
         case .herdrCapabilityMissing:
             String(localized: "herdr on this host is too old for this. Update herdr, then restart it.")
         case .readOnlyDevice:

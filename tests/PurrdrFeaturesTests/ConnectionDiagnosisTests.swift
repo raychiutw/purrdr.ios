@@ -36,7 +36,7 @@ struct ConnectionDiagnosisTests {
         Row(name: "SSH 主機服務沒裝", method: .openSSH, error: HostServiceBridgeError.notInstalled, failed: .purrdr, headline: "Purrdr isn’t installed on the host", commands: []),
         Row(name: "SSH 主機服務太舊", method: .tailscaleSSH, error: HostServiceBridgeError.updateRequired, failed: .purrdr, headline: "Purrdr on the host is out of date", commands: ["purrdr-host-service update"]),
         Row(name: "SSH 橋接其他失敗", method: .tailscaleSSH, error: HostServiceBridgeError.failed(exitCode: 9, message: "x"), failed: .purrdr, headline: "Purrdr on the host isn’t answering", commands: ["purrdr status"]),
-        Row(name: "SSH herdr 沒在跑", method: .tailscaleSSH, error: HostProbeError.serverNotRunning, failed: .agents, headline: "Your coding agents aren’t ready on the host", commands: []),
+        Row(name: "SSH herdr 沒在跑", method: .tailscaleSSH, error: HostProbeError.serverNotRunning, failed: .agents, headline: "The host isn’t started yet", commands: []),
         Row(name: "HTTPS Tailscale 沒開", method: .https, error: HostServiceError.notOnTailnet, failed: .network, headline: cannotReach, commands: tailscaleCommands),
         Row(name: "HTTPS 位址沒回應", method: .https, error: HostServiceError.unreachable, failed: .link, headline: "The host didn’t answer", commands: ["purrdr status"]),
         Row(name: "HTTPS 不是 Purrdr", method: .https, error: HostServiceError.notHostService, failed: .link, headline: "The host didn’t answer", commands: ["purrdr status"]),
@@ -55,7 +55,10 @@ struct ConnectionDiagnosisTests {
         Row(name: "HTTPS 主機沒出示身分", method: .https, error: HostServiceError.hostIdentityMissing(pinned: fingerprintB), failed: .link, headline: "This host didn’t show who it is", commands: []),
         Row(name: "SSH 橋接的權杖失效走登入段", method: .tailscaleSSH, error: HostServiceError.deviceTokenInvalid, failed: .signIn, headline: "The host doesn’t recognize this device", commands: []),
         Row(name: "中繼的配對碼打錯走中繼段", method: .relay, error: HostServiceError.pairingCodeInvalid, failed: .relay, headline: "This pairing code didn’t work", commands: ["purrdr-host-service pair"]),
-        Row(name: "HTTPS herdr 不可用", method: .https, error: HostServiceError.herdrUnavailable, failed: .agents, headline: "Your coding agents aren’t ready on the host", commands: []),
+        Row(name: "HTTPS herdr 判斷不了", method: .https, error: HostServiceError.herdrUnavailable(.undetermined), failed: .agents, headline: "The host isn’t ready yet", commands: []),
+        Row(name: "HTTPS herdr 沒裝", method: .https, error: HostServiceError.herdrUnavailable(.notInstalled), failed: .agents, headline: "The host isn’t set up yet", commands: []),
+        Row(name: "中繼 herdr 沒啟動", method: .relay, error: HostServiceError.herdrUnavailable(.notRunning), failed: .agents, headline: "The host isn’t started yet", commands: []),
+        Row(name: "SSH herdr 沒裝(連線測試)", method: .openSSH, error: HostProbeError.herdrNotInstalled, failed: .agents, headline: "The host isn’t set up yet", commands: []),
         Row(name: "沒有連線方式", method: nil, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: tailscaleCommands),
     ]
 
