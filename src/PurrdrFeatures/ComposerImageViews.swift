@@ -34,6 +34,9 @@ struct BubbleImageLayout: Equatable {
 
     var isGrid: Bool { count > 1 }
 
+    /// 主機上的圖(載入前後)占的固定框:格子是方塊,單張是長邊方塊;與圖的尺寸無關,所以載入完不改列高。
+    var reservedSize: CGSize { size(forImage: .zero) }
+
     /// 一張圖的顯示大小:格子是方塊;單張長邊 220pt、依比例;尺寸未知是 220pt 方塊。
     func size(forImage size: CGSize) -> CGSize {
         if isGrid { return CGSize(width: Self.tile, height: Self.tile) }

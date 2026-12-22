@@ -88,6 +88,30 @@ final class ChatListAcceptanceUITests: XCTestCase {
         XCTAssertEqual(jumps, 0, "手指拖曳往上讀時,正在讀的內容跳了 \(jumps ?? -1) 次")
     }
 
+    /// 手指拖動中,畫面外上方(沒有 cell)的列從估計值變成實測值(app 的 DEBUG 驗收鉤子:每移動 150pt 讓讀者上方畫面外最近 6 列各 +100pt,共 6 次):
+    /// 讀者看的列要跟著手指走(`jumps=` 0)。調查(`docs/research/chat-list-drag-compensation.md`)的預先位移做法在這個情境反而讓 UIKit
+    /// 多補(實測 4 次跳動),所以拖動中不放 `contentOffsetAdjustment`,守這個行為不被改壞。
+    @MainActor
+    func testOffscreenRowsGrowingWhileDraggingDoesNotMoveReader() {
+        let app = XCUIApplication.launchUITestingConversation(
+            paneID: "w1:p1", flags: [.demoToolBurst], arguments: ["-uiTestingGrowOffscreenRowsWhileDragging", "YES"], contentSize: Self.largeText)
+        let list = app.conversationList
+        XCTAssertTrue(list.waitUntilExists(timeout: 10), "對話沒有開啟")
+        XCTAssertTrue(UITestWait.until(timeout: 5) { Self.debugValue("jumps", of: list) != nil }, "讀不到拖曳位移的量測")
+        let listFrame = list.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let x = listFrame.minX + 20
+        for _ in 0..<15 {
+            let start = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.35))
+            let end = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.65))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        let fires = Self.debugValue("fires", of: list).flatMap(Int.init)
+        XCTAssertGreaterThan(fires ?? 0, 0, "鉤子沒有讓畫面外的列變高(fires=\(fires ?? -1)),前提不成立")
+        let jumps = Self.debugValue("jumps", of: list).flatMap(Int.init)
+        XCTAssertEqual(jumps, 0, "畫面外的列在拖動中變高,讀者看的列被推動了 \(jumps ?? -1) 次")
+    }
+
     // MARK: - 3. 圖片捲出再捲回,列高不變
 
     /// AX 字級讓對話超出一個畫面;使用者送出的圖片縮圖與所在訊息捲出畫面再捲回,高度與寬度要一樣。
