@@ -58,6 +58,18 @@ struct ConversationBranchTests {
         setup.feed.stopFollowing()
     }
 
+    @Test("只有 id 撞號、內容不同:不當成分支")
+    func sameIDsDifferentContentReplaces() async throws {
+        let setup = await Self.scrolledUp()
+        await setup.channel.setOpenPage(Page(reset: true, messages: [TranscriptFeedChannelTests.json("b", "assistant", "別的聊天")], cursor: "c2"))
+
+        _ = await setup.feed.bind(to: Self.branchTarget())
+        _ = await setup.feed.read(Self.branchTarget())
+
+        #expect(setup.feed.messages.map(\.id) == ["b"])
+        setup.feed.stopFollowing()
+    }
+
     @Test("同一個 session 的快照重送:照舊整份換上")
     func sameSessionResetStillReplaces() async throws {
         let setup = await Self.scrolledUp()
