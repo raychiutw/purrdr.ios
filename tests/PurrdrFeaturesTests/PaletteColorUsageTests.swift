@@ -49,35 +49,6 @@ struct PaletteColorUsageTests {
         "SlashMenuView.swift",
         "StopBar.swift",
         "VideoAttachmentView.swift",
-        // MARK: #1563 主機相關頁
-        "AddHostGuideView.swift",
-        "AgentIntegrationViews.swift",
-        "AllowedFoldersView.swift",
-        "ConnectionEditPage.swift",
-        "ConnectionFailureView.swift",
-        "ConnectionMethodsPage.swift",
-        "DevicePublicKeyView.swift",
-        "HerdrUpdate.swift",
-        "HostAgentPages.swift",
-        "HostEditorView.swift",
-        "HostHomeSections.swift",
-        "HostIconBadge.swift",
-        "HostOverviewView.swift",
-        "HostPushSection.swift",
-        "HostServiceInstallView.swift",
-        "HostServiceSection.swift",
-        "HostServiceUpdateView.swift",
-        "HostSubpages.swift",
-        "HostTrustView.swift",
-        "PairedDevicesSection.swift",
-        "PairingCodeScanner.swift",
-        "PushHostProfiles.swift",
-        "RelayBindingSection.swift",
-        "RelayPairingView.swift",
-        "RelaySetupView.swift",
-        "RelayUsageViews.swift",
-        "RelayWarningLabel.swift",
-        "TailscaleCheckView.swift",
         // MARK: #1564 收尾(流量、檔案、變更、終端機等其餘畫面)
         "AccessibleColors.swift",
         "AppSurface.swift",
@@ -290,8 +261,9 @@ struct PaletteColorUsageTests {
         let files = Self.features()
         let found = files.flatMap(Self.greenFillViolations(in:))
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
-        let fills = files.flatMap { $0.tokens.filter { $0.text == "prominentFill" } }
-        #expect(fills.count >= 5, "掃描器找不到綠底(掃描規則壞了?)")
+        // 舊寫法 `prominentFill` 正在換成色票 `accent`,兩種一起算。
+        let fills = files.reduce(0) { $0 + $1.tokens.filter { $0.text == "prominentFill" }.count + $1.count("palette(.accent)") }
+        #expect(fills >= 5, "掃描器找不到綠底(掃描規則壞了?)")
     }
 
     @Test("綠底守門:抓得到別的前景與固定綠", arguments: [

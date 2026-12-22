@@ -101,7 +101,7 @@ struct HerdrUpdatePage: View {
                     status(model)
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
         }
         .appGroupedList()
         .accessibilityIdentifier("herdrUpdate.page")

@@ -339,3 +339,8 @@ extension ShapeStyle where Self == Color {
     /// 色票裡的顏色:`.foregroundStyle(.palette(.ink))`。
     static func palette(_ token: PaletteToken) -> Color { token.color }
 }
+
+extension PaletteToken {
+    /// 送給後台的主機圖示色:wire 上只能是一個固定色碼,用 `accent` 的淺色值(不隨外觀變)。
+    static let pushIconHex = BrandColor.lightHex
+}

@@ -17,10 +17,10 @@ struct RelayUsageSection: View {
                     hostRows(row)
                 }
                 Text("The estimate counts only the hosts this device knows about.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("account.relayUsage.caveat")
                 Text("Daily numbers are what this device read from each host. Days without a reading show No data.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("account.relayUsage.historyCaveat")
                 Button("Clear Usage History", role: .destructive) { confirmsClear = true }
                     .destructiveListAction()
@@ -30,7 +30,7 @@ struct RelayUsageSection: View {
                     }
             } header: {
                 Text("Relay Usage Today")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .accessibilityIdentifier("account.relayUsage")
         }
@@ -111,7 +111,7 @@ private struct RelayUsageHistoryRows: View {
             .accessibilityIdentifier("account.relayUsage.day.\(day.date)")
         } else {
             LabeledContent {
-                Text("No data").foregroundStyle(.secondaryText)
+                Text("No data").foregroundStyle(.palette(.inkSecondary))
             } label: {
                 Text(verbatim: day.date)
             }
@@ -139,7 +139,7 @@ private struct RelayUsageTrend: View {
                 RelayUsageBars(bars: summary.recentBars)
             }
             .font(.footnote) // help:exempt 用量概況,非說明
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("account.relayUsage.trend")
         }
@@ -155,10 +155,10 @@ private struct RelayUsageBars: View {
         HStack(alignment: .bottom, spacing: 3) {
             ForEach(bars) { bar in
                 ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: 2).fill(AccessibleColors.usageTrack)
+                    RoundedRectangle(cornerRadius: 2).fill(.palette(.separator))
                     if let estimate = bar.estimate {
                         RoundedRectangle(cornerRadius: 2)
-                            .fill(AccessibleColors.planUsageAmple.color)
+                            .fill(.palette(.accentText))
                             .frame(height: max(3, height * CGFloat(estimate) / CGFloat(peak)))
                     }
                 }

@@ -10,7 +10,7 @@ struct AllowedFoldersView: View {
 
     var body: some View {
         NavigationStack {
-            List { content }
+            List { content.listRowSurface() }
                 .appGroupedList()
                 .navigationTitle(Text("Allowed Folders"))
                 #if os(iOS)
@@ -53,7 +53,7 @@ struct AllowedFoldersView: View {
         HStack {
             ProgressView()
             Text("Loading…")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
         .accessibilityIdentifier("files.allowed.loading")
     }
@@ -62,7 +62,7 @@ struct AllowedFoldersView: View {
         Section {
             if roots.isEmpty {
                 Text("No folders are allowed yet.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("files.allowed.empty")
             } else {
                 ForEach(roots, id: \.path) { root in
@@ -72,7 +72,7 @@ struct AllowedFoldersView: View {
                         if root.isDefault {
                             Text("Home Folder")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                         }
                     }
                     .frame(minHeight: 44)

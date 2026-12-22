@@ -118,7 +118,7 @@ struct AddHostGuideView: View {
 
     private var scrollContent: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: 24) {
                 hero
                 VStack(spacing: 8) {
                     Text(title)
@@ -129,7 +129,7 @@ struct AddHostGuideView: View {
                     if let subtitle {
                         Text(subtitle)
                             .font(.body)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .multilineTextAlignment(.center)
                     }
                 }
@@ -243,9 +243,9 @@ struct AddHostGuideView: View {
     private var hero: some View {
         Image(systemName: heroSymbol)
             .font(.system(size: 38, weight: .semibold))
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(.palette(.ink))
             .frame(width: 84, height: 84)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 26))
+            .background(.palette(.surfaceRaised), in: .rect(cornerRadius: 26))
             .padding(.top, 12)
             .accessibilityHidden(true)
     }
@@ -320,12 +320,14 @@ struct AddHostGuideView: View {
         case .install:
             HostInstallStepsView(system: installSystem, connection: .https)
         case .pair:
-            VStack(spacing: 12) {
+            VStack(spacing: GuideMetrics.cardSpacing) {
                 instructions(model.pairInstructions)
                 manualPairing
                 Link(destination: PurrdrLinks.hostServicePairing(prefersChinese: Locale.current.language.languageCode?.identifier == "zh")) {
                     Label("Full Instructions on the Website", systemImage: "safari")
                         .font(.footnote)
+                        .foregroundStyle(.palette(.accentText))
+                        .keepsIconColor()
                 }
                 .accessibilityIdentifier("guide.pairingHelp")
                 .id(Self.pairBottomID)
@@ -359,7 +361,7 @@ struct AddHostGuideView: View {
                 if model.pairAddressNeedsHTTPS {
                     Text("The address needs to be https.")
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.palette(.destructive))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("addHostGuide.addressNeedsHTTPS")
                 }
@@ -368,11 +370,9 @@ struct AddHostGuideView: View {
             }
             .padding(.top, 10)
         } label: {
-            Text("Enter It Manually").foregroundStyle(.primary)
+            Text("Enter It Manually").foregroundStyle(.palette(.ink))
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
     }
 
     private func pairField(
@@ -382,7 +382,7 @@ struct AddHostGuideView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             TextField(label, text: text, prompt: Text(verbatim: prompt))
                 .inputFieldTint()
                 .font(.title3)
@@ -408,11 +408,11 @@ struct AddHostGuideView: View {
     }
 
     private var detailsFields: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: GuideMetrics.cardSpacing) {
             if let notice = model.detailsNotice {
                 Text(notice)
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("guide.notice")
             }
@@ -458,9 +458,7 @@ struct AddHostGuideView: View {
                     .accessibilityIdentifier("guide.field.password")
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
         .id(model.authentication == .importedKey ? AddHostGuideModel.Field.privateKey : .password)
     }
 
@@ -488,7 +486,7 @@ struct AddHostGuideView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             TextField(label, text: text, prompt: Text(verbatim: prompt))
                 .inputFieldTint()
                 .font(.title3)
@@ -508,17 +506,14 @@ struct AddHostGuideView: View {
                     InstructionView(instruction: help)
                         .padding(.top, 6)
                 } label: {
-                    // DisclosureGroup 的標籤繼承系統主色(tint),`.primary` 階層樣式會跟著變成主色而對比不足;
-                    // 明確指定 `Color.primary` 才是主要文字色。
-                    Text("How do I find this?").foregroundStyle(Color.primary)
+                    // DisclosureGroup 的標籤繼承主色(tint),要明確指定文字色。
+                    Text("How do I find this?").foregroundStyle(.palette(.ink))
                 }
                 .font(.footnote)
                 .accessibilityIdentifier("guide.help.\(identifier(field))")
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
         .id(field)
     }
 
@@ -570,9 +565,7 @@ struct AddHostGuideView: View {
                 }
                 .font(.footnote)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppSurface.card, in: .rect(cornerRadius: 18))
+            .guideCard()
         case .hostKeyChanged(let presented, let pinned):
             ErrorLabel(String(localized: "This host’s identity is different from the one you trusted before. Someone may be intercepting the connection. Don’t continue unless you changed this host yourself."), area: "AddHostGuideView", error: SSHConnectionError.hostKeyChanged(presented: presented, pinned: pinned))
                 .accessibilityIdentifier("guide.result")
@@ -589,12 +582,12 @@ struct AddHostGuideView: View {
         case .tested(let report):
             Text("herdr \(report.herdrVersion.description) · \(report.operatingSystem.displayName)")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("guide.result")
         case .connected(let check):
             Text(verbatim: "herdr \(check.herdrVersion)")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("guide.result")
         case .awaitingApproval(let code):
             DeviceApprovalWaitingContent(code: code)
@@ -621,13 +614,13 @@ struct AddHostGuideView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                            .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                            .background(.palette(.surfaceList), in: .rect(cornerRadius: GuideMetrics.cardCornerRadius))
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("guide.notifications")
                         if let note {
                             Text(verbatim: note.text)
                                 .font(.footnote)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("guide.notifications.hint")
                         }
@@ -635,7 +628,7 @@ struct AddHostGuideView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Notification Types")
                                     .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                                     .accessibilityAddTraits(.isHeader)
                                     .accessibilityIdentifier("guide.notifications.kinds")
                                 PushKindToggles(push: push)
@@ -643,7 +636,7 @@ struct AddHostGuideView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                            .background(.palette(.surfaceList), in: .rect(cornerRadius: GuideMetrics.cardCornerRadius))
                         }
                     }
                 }
@@ -657,7 +650,7 @@ struct AddHostGuideView: View {
                 .accessibilityIdentifier("guide.signIn")
                 Text(verbatim: AddHostGuideModel.NotificationNote.signInRequired.text)
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("guide.notifications.hint")
             case nil:
@@ -668,7 +661,7 @@ struct AddHostGuideView: View {
                     "Want send-when-done and stuck alerts? You can also install the host service on that host.",
                     systemImage: "lock.shield")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("guide.hostServiceHint")
             }
@@ -897,30 +890,30 @@ struct AddHostGuideView: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.headline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .frame(width: 36, height: 36)
-                    .background(.fill.tertiary, in: .circle)
+                    .background(.palette(.surfaceField), in: .circle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     if let detail {
                         Text(detail)
                             .font(.footnote)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .multilineTextAlignment(.leading)
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             }
             .padding(.vertical, 10)
             .padding(.leading, 10)
             .padding(.trailing, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.opacity(0.55), in: .capsule)
+            .background(.palette(.surfaceChat).opacity(0.55), in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -936,11 +929,12 @@ struct InstructionView: View {
     /// 最大幾級字時兩顆按鈕上下排,並排會擠成一字一行。
     private var buttonRow: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: InlineButtonSpacing.betweenButtons))
+            : AnyLayout(HStackLayout(spacing: InlineButtonSpacing.betweenButtons))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(instruction.text)
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
@@ -948,9 +942,7 @@ struct InstructionView: View {
                 Text(verbatim: command)
                     .font(.purrdr(.command))
                     .textSelection(.enabled)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+                    .commandBox()
                     .accessibilityIdentifier("guide.command")
                 buttonRow {
                     Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }

@@ -8,7 +8,7 @@ struct HostInstallStepsView: View {
     let connection: HostConfiguration.ConnectionMethod
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: GuideMetrics.cardSpacing) {
             systemChoice
             InstructionSteps(steps: HostServiceInstallGuide.steps(for: system, connection: connection))
         }
@@ -23,16 +23,15 @@ struct HostInstallStepsView: View {
                 } label: {
                     HStack {
                         Text(verbatim: Self.name(of: choice))
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(.palette(.ink))
                         Spacer(minLength: 8)
                         if system == choice {
                             Image(systemName: "checkmark")
                                 .fontWeight(.semibold)
-                                .foregroundStyle(Color.primary)
+                                .foregroundStyle(.palette(.ink))
                                 .accessibilityHidden(true)
                         }
                     }
-                    .padding(.horizontal, 14)
                     .frame(minHeight: 44)
                     .contentShape(.rect)
                 }
@@ -40,11 +39,11 @@ struct HostInstallStepsView: View {
                 .accessibilityAddTraits(system == choice ? .isSelected : [])
                 .accessibilityIdentifier("hostInstall.system.\(choice.rawValue)")
                 if choice != Self.systems.last {
-                    Divider().padding(.leading, 14)
+                    Divider()
                 }
             }
         }
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
     }
 
     private static let systems: [HostOperatingSystem] = [.macOS, .linux, .windows]
@@ -61,11 +60,10 @@ struct HostInstallStepsView: View {
 /// 編號的步驟卡片;帶子項目的那一步是預設收合的進階區。
 struct InstructionSteps: View {
     let steps: [AddHostGuideInstruction]
-    @ScaledMetric(relativeTo: .footnote) private var numberSize = 26.0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: GuideMetrics.cardSpacing) {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, instruction in
                 if instruction.details.isEmpty {
                     numberedCard(index: index, instruction: instruction)
@@ -81,19 +79,10 @@ struct InstructionSteps: View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         return layout {
-            // 步驟數字用淡主色底而不是主色填色(#1416 起主色很淺);
-            // 步驟數字承載文字,所以用淡主色底加主要文字色,不用 prominentFill。
-            Text(verbatim: "\(index + 1)")
-                .font(.footnote.bold())
-                .foregroundStyle(.primary)
-                .frame(width: numberSize, height: numberSize)
-                .background(.softAccentFill(opacity: 0.2), in: .circle)
-                .accessibilityHidden(true)
+            StepNumber(number: index + 1)
             InstructionView(instruction: instruction)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
         .accessibilityElement(children: .contain)
     }
 
@@ -113,13 +102,11 @@ struct InstructionSteps: View {
                 if instruction.detailsTitle != nil {
                     Text(instruction.text)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("guide.advanced")
     }
