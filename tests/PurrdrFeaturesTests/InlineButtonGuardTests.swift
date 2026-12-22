@@ -155,7 +155,7 @@ struct InlineButtonGuardTests {
     // MARK: - role: .destructive 一律破壞性樣式
 
     static let destructiveStyleMarkers = [
-        "destructiveListAction()", "destructiveSecondaryInlineButton(", "inlineButton(.destructive",
+        "destructiveListAction()",
     ]
 
     /// 檔名 → 原因:控制層自己畫的破壞性鈕。
@@ -177,7 +177,7 @@ struct InlineButtonGuardTests {
         let buttons = ListButtonScanner.contentButtons().filter { $0.isDestructive }
         #expect(buttons.count >= 8, "掃描器找不到破壞性 Button(掃描規則壞了?)")
         let violations = SourceScan.files(.features).flatMap { Self.unstyledDestructiveButtons(in: $0) }
-        #expect(violations.isEmpty, "破壞性按鈕要 .destructiveListAction()(清單列)或 destructiveSecondaryInlineButton()(頁內按鈕):\n\(violations.joined(separator: "\n"))")
+        #expect(violations.isEmpty, "破壞性按鈕要 .destructiveListAction()(清單列):\n\(violations.joined(separator: "\n"))")
     }
 
     @Test("設定與帳號頁的破壞性入口(登出裝置、刪除會員、繼續刪除會員、移除主機、清除記錄)都在掃描範圍內")
@@ -210,8 +210,6 @@ struct InlineButtonGuardTests {
                     }
                     Button("Styled", role: .destructive, action: go)
                         .destructiveListAction()
-                    Button("Soft", role: .destructive, action: go)
-                        .destructiveSecondaryInlineButton()
                     Menu {
                         Button("InMenu", role: .destructive, action: go)
                     } label: { Text("More") }
