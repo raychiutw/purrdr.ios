@@ -70,7 +70,8 @@ extension View {
 
 extension View {
     /// sheet 內的清單(#614):隱藏清單預設的頁面底,讓 sheet 的系統 Liquid Glass 透出來(半高透出、全高由系統變不透明);
-    /// 列底用系統預設,不自訂不透明底色。可讀性交給系統,「減少透明度」也由系統處理。
+    /// 列底不透明(呼叫端在內容套 `listRowSurface()`,`surface-field`):玻璃半透明,列上的次要字對比才固定
+    /// (`ListContainerGuardTests`)。玻璃本身仍是系統的。
     func appSheetList() -> some View {
         scrollContentBackground(.hidden)
             .labelStyle(.brandIcon)

@@ -327,17 +327,3 @@ struct DisabledProminentContrastTests {
     }
 }
 
-/// 頁內按鈕的實心對比(#849、#863);文字按鈕的字色對比在 `InlineButtonTextColorTests`。
-/// 主要按鈕(`accent`＋`on-accent`)的對比由 `PaletteTests.accentPair` 守門。
-@Suite("頁內按鈕對比")
-struct InlineButtonColorsTests {
-    @Test("破壞性按鈕:紅底(`badge`)白字 ≥ 4.5:1,增加對比 ≥ 7:1")
-    func destructiveSolidContrast() {
-        let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
-        #expect(InlineButtonAppearance.destructiveFill == .badge)
-        for appearance in PaletteTests.Appearance.allCases {
-            let ratio = white.contrastRatio(with: appearance.value(of: InlineButtonAppearance.destructiveFill.token.values))
-            #expect(ratio >= (appearance.isHighContrast ? 7 : 4.5), "\(appearance) 只有 \(ratio)")
-        }
-    }
-}

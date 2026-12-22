@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 @testable import PurrdrFeatures
+import SwiftUI
 import Testing
 
 /// 輸入列與控制項的填色(#1561):停用與中性控制是 `disabled-fill`／`surface-field` 底加 `separator` 邊(`controlFill`)。
@@ -56,8 +57,35 @@ struct ControlFillTests {
         let composer = try SourceScan.file("ComposerView.swift")
         #expect(try #require(composer.declaration("struct", "ComposerSendButton")).contains("NeutralDisabledCircleButtonStyle()"),
                 "停用的送出鈕與停用的 ＋ 是同一個樣式")
-        let attach = try #require(composer.declaration("struct", "ComposerCircleButtonBody"))
-        #expect(attach.contains(".controlFill(isEnabled ? .surfaceField : .disabledFill, in: Circle())"))
+        let attach = try #require(composer.declaration("struct", "ComposerCircleButtonStyle"))
+        #expect(attach.contains(".controlFill(.disabledFill, in: Circle())"))
+    }
+
+    @Test("可按的 ＋ 是系統 .bordered(與模型膠囊同款),停用才用 controlFill,點按範圍 44pt")
+    func attachButtonUsesSystemStyle() throws {
+        let composer = try SourceScan.file("ComposerView.swift")
+        let modifier = try #require(composer.declaration("struct", "ComposerCircleButton"))
+        #expect(modifier.contains(".composerSecondaryButtonStyle()"))
+        #expect(modifier.contains(".buttonBorderShape(.circle)"))
+        #expect(modifier.contains("buttonStyle(ComposerCircleButtonStyle())"), "停用時是 controlFill 的圓")
+        let button = try #require(try SourceScan.file("ComposerImageViews.swift").declaration("struct", "AttachButton"))
+        #expect(button.contains(".composerCircleButtonStyle()"))
+        #expect(button.contains(".frame(minWidth: 44, minHeight: 44)"))
+    }
+
+    @Test("controlFill 真的畫出邊線:邊緣像素與中心填色不同")
+    @MainActor
+    func controlFillDrawsBorder() throws {
+        let renderer = ImageRenderer(content: Color.clear.frame(width: 40, height: 40).controlFill(.disabledFill, in: Rectangle()))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        var pixels = [UInt8](repeating: 0, count: 40 * 40 * 4)
+        let context = try #require(CGContext(
+            data: &pixels, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 160,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 40, height: 40))
+        func pixel(_ x: Int, _ y: Int) -> [UInt8] { Array(pixels[(y * 40 + x) * 4..<(y * 40 + x) * 4 + 3]) }
+        #expect(pixel(0, 20) != pixel(20, 20), "沒有邊線:邊緣 \(pixel(0, 20)) 同填色")
     }
 
     @Test("照片記號(白邊、白色符號)對任何照片 ≥ 3:1:中性深底疊在白照片上算")

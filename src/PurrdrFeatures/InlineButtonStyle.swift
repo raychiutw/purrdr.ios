@@ -1,15 +1,15 @@
 import PurrdrCore
 import SwiftUI
 
-/// 頁內按鈕的種類(spec #862、ADR-0025):主要與破壞性是實心,次要與破壞性次要是沒有底色的文字按鈕。
+/// 頁內按鈕的種類(spec #862、ADR-0025):主要是實心,次要與破壞性次要是沒有底色的文字按鈕。
 enum InlineButtonKind: CaseIterable, Sendable {
-    case primary, secondary, destructive, destructiveSecondary
+    case primary, secondary, destructiveSecondary
 
     /// 實心(系統 `.borderedProminent` 膠囊);否則是系統 `.borderless` 文字按鈕。
-    var hasFill: Bool { self == Self.primary || self == .destructive }
+    var hasFill: Bool { self == Self.primary }
 
     /// 破壞性樣式對應的 `ButtonRole`;呼叫端的 `Button(role:)` 要與它一致。
-    var role: ButtonRole? { self == .destructive || self == .destructiveSecondary ? .destructive : nil }
+    var role: ButtonRole? { self == .destructiveSecondary ? .destructive : nil }
 }
 
 /// 頁內按鈕的尺寸:標準 50pt、最小寬 200pt;小型約 34pt,只用在卡片與程式碼區塊內的小工具。
@@ -49,14 +49,11 @@ enum InlineButtonAppearance {
     /// 文字按鈕的字色;實心回 `nil`。
     static func textToken(kind: InlineButtonKind) -> PaletteToken? {
         switch kind {
-        case .primary, .destructive: nil
+        case .primary: nil
         case .destructiveSecondary: .destructive
         case .secondary: .accentText
         }
     }
-
-    /// 破壞性實心按鈕的紅底(白字);與左滑紅色動作同一個填色。
-    static let destructiveFill = WhiteTextFill.badge
 }
 
 /// 頁內按鈕:文字按鈕用系統 `.borderless`,實心用系統 `.borderedProminent` 膠囊,按下與按鈕形狀都交給系統。
@@ -77,10 +74,7 @@ private struct InlineButtonModifier: ViewModifier {
     @ViewBuilder
     private func solid(_ content: Content) -> some View {
         if isEnabled {
-            let isDestructive = kind == .destructive
-            let fill = isDestructive ? InlineButtonAppearance.destructiveFill.color : .palette(.accent)
-            let onFill = isDestructive ? InlineButtonAppearance.destructiveFill.textColor : .palette(.onAccent)
-            sized(content.solidCapsuleButton(fill: AnyShapeStyle(fill), onFill: AnyShapeStyle(onFill)))
+            sized(content.solidCapsuleButton(fill: AnyShapeStyle(.palette(.accent)), onFill: AnyShapeStyle(.palette(.onAccent))))
         } else {
             sized(content.buttonStyle(DisabledProminentButtonStyle(minHeight: size.height)))
         }
@@ -115,9 +109,6 @@ extension View {
 
     /// 次要按鈕(主色文字,沒有底色)。
     func secondaryInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(InlineButtonKind.secondary, size: size) }
-
-    /// 破壞性按鈕(紅色實心),用在確認後真的會刪東西的動作;`Button` 要帶 `role: .destructive`。
-    func destructiveInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(.destructive, size: size) }
 
     /// 破壞性次要按鈕(紅字,沒有底色),用在警告性質的次要動作(例如登出);`Button` 要帶 `role: .destructive`。
     func destructiveSecondaryInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(.destructiveSecondary, size: size) }

@@ -453,24 +453,26 @@ struct ComposerStopButton: View {
     }
 }
 
-/// 輸入列的圓形次要鈕(加入、收起鍵盤):無陰影的中性填色圓(`surface-field` 加 `separator` 邊);停用(例如送出中)時仍看得見,只是字色換成次要文字色。
-/// 不用系統 `.bordered` 的停用外觀,它在深色模式幾乎看不見。
+/// 停用的輸入列圓鈕(加入):中性填色圓(`controlFill`)、次要字色。不用系統 `.bordered` 的停用外觀,它在深色模式幾乎看不見。
 struct ComposerCircleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        ComposerCircleButtonBody(configuration: configuration)
+        configuration.label
+            .foregroundStyle(.palette(.inkSecondary))
+            .padding(7)
+            .controlFill(.disabledFill, in: Circle())
     }
 }
 
-private struct ComposerCircleButtonBody: View {
-    let configuration: ButtonStyleConfiguration
+/// 輸入列的圓形次要鈕:可按時是系統 `.bordered` 圓鈕(與模型膠囊同款),停用時換 `ComposerCircleButtonStyle`。
+private struct ComposerCircleButton: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
-    var body: some View {
-        configuration.label
-            .foregroundStyle(.palette(isEnabled ? .ink : .inkSecondary))
-            .padding(7)
-            .controlFill(isEnabled ? .surfaceField : .disabledFill, in: Circle())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.composerSecondaryButtonStyle().buttonBorderShape(.circle)
+        } else {
+            content.buttonStyle(ComposerCircleButtonStyle())
+        }
     }
 }
 
@@ -480,9 +482,9 @@ extension View {
         buttonStyle(.bordered).tint(.palette(.ink))
     }
 
-    /// 輸入列的圓形次要鈕外觀(`ComposerCircleButtonStyle`)。
+    /// 輸入列的圓形次要鈕外觀(加入)。
     func composerCircleButtonStyle() -> some View {
-        buttonStyle(ComposerCircleButtonStyle())
+        modifier(ComposerCircleButton())
     }
 }
 

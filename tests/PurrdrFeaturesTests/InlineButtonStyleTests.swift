@@ -65,22 +65,20 @@ struct InlineButtonStyleTests {
         #expect(file.contains("hitOutset"))
     }
 
-    @Test("四種樣式都有:主要、次要、破壞性、破壞性次要")
+    @Test("三種樣式:主要、次要、破壞性次要(沒有呼叫端的紅色實心已移除)")
     func kinds() {
-        #expect(InlineButtonKind.allCases == [.primary, .secondary, .destructive, .destructiveSecondary])
+        #expect(InlineButtonKind.allCases == [.primary, .secondary, .destructiveSecondary])
     }
 
-    @Test("實心只有主要與破壞性;次要與破壞性次要沒有底色")
+    @Test("實心只有主要;次要與破壞性次要沒有底色")
     func onlyPrimaryAndDestructiveHaveFill() {
         #expect(InlineButtonKind.primary.hasFill)
-        #expect(InlineButtonKind.destructive.hasFill)
         #expect(!InlineButtonKind.secondary.hasFill)
         #expect(!InlineButtonKind.destructiveSecondary.hasFill)
     }
 
     @Test("破壞性樣式帶 destructive role,其餘沒有")
     func destructiveKindsCarryDestructiveRole() {
-        #expect(InlineButtonKind.destructive.role == .destructive)
         #expect(InlineButtonKind.destructiveSecondary.role == .destructive)
         #expect(InlineButtonKind.primary.role == nil)
         #expect(InlineButtonKind.secondary.role == nil)
@@ -92,7 +90,7 @@ struct InlineButtonStyleTests {
         #expect(file.contains("buttonStyle(.borderless)"))
         #expect(file.contains("solidCapsuleButton("), "實心走共用的系統膠囊修飾")
         #expect(file.contains(".palette(.accent)") && file.contains(".palette(.onAccent)"), "綠色實心鈕的底與字是色票的一對")
-        #expect(file.contains("InlineButtonAppearance.destructiveFill.textColor"), "紅色實心鈕的白字只經 WhiteTextFill")
+        #expect(!file.contains("destructiveFill"), "沒有紅色實心鈕")
         let solid = try SourceScan.file("FilledProminentButtonStyle.swift")
         #expect(solid.contains("buttonStyle(.borderedProminent).buttonBorderShape(.capsule)"))
         #expect(!file.contains(".glass"))
@@ -132,7 +130,6 @@ struct InlineButtonTextColorTests {
         #expect(InlineButtonAppearance.textToken(kind: .secondary) == .accentText)
         #expect(InlineButtonAppearance.textToken(kind: .destructiveSecondary) == .destructive)
         #expect(InlineButtonAppearance.textToken(kind: .primary) == nil)
-        #expect(InlineButtonAppearance.textToken(kind: .destructive) == nil)
     }
 
     @Test("文字按鈕字色在清單列、聊天與頁面底 ≥ 4.5:1,增加對比 ≥ 7:1(含深色 sheet)",

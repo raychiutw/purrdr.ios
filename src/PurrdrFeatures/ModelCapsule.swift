@@ -97,44 +97,47 @@ struct ModelContentView: View {
 
     var body: some View {
         List {
-            if model.canChooseModel || model.isSwitchingModel {
-                Section {
-                    Picker(String(localized: "Model"), selection: selection) {
-                        if let current = model.unlistedModel {
-                            ModelRow(entry: current)
-                                .tag(current.id)
-                        }
-                        ForEach(model.modelChoices) { entry in
-                            ModelRow(entry: entry)
-                                .tag(entry.id)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .disabled(model.isSwitchingModel)
-                    .accessibilityIdentifier("model.picker")
-                }
-                Section {
-                    NavigationLink(value: ModelEffortRoute()) {
-                        LabeledContent("Effort") {
-                            HStack {
-                                if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
-                                    CatalogBadgeView(badge: badge)
-                                }
-                                Text(verbatim: model.effortDisplayName ?? "")
+            Group {
+                if model.canChooseModel || model.isSwitchingModel {
+                    Section {
+                        Picker(String(localized: "Model"), selection: selection) {
+                            if let current = model.unlistedModel {
+                                ModelRow(entry: current)
+                                    .tag(current.id)
+                            }
+                            ForEach(model.modelChoices) { entry in
+                                ModelRow(entry: entry)
+                                    .tag(entry.id)
                             }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .disabled(model.isSwitchingModel)
+                        .accessibilityIdentifier("model.picker")
                     }
-                    .disabled(model.isSwitchingModel)
-                    .accessibilityIdentifier("model.effort")
+                    Section {
+                        NavigationLink(value: ModelEffortRoute()) {
+                            LabeledContent("Effort") {
+                                HStack {
+                                    if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
+                                        CatalogBadgeView(badge: badge)
+                                    }
+                                    Text(verbatim: model.effortDisplayName ?? "")
+                                }
+                            }
+                        }
+                        .disabled(model.isSwitchingModel)
+                        .accessibilityIdentifier("model.effort")
+                    }
+                    ultracodeSection
+                    failureSection
+                } else {
+                    currentOnly
+                    ultracodeSection
+                    failureSection
                 }
-                ultracodeSection
-                failureSection
-            } else {
-                currentOnly
-                ultracodeSection
-                failureSection
             }
+            .listRowSurface()
         }
         .appSheetList()
     }
@@ -236,48 +239,51 @@ private struct EffortPage: View {
 
     var body: some View {
         List {
-            if !model.effortChoices.isEmpty {
-                Section {
-                    Picker(String(localized: "Effort"), selection: selection) {
-                        ForEach(model.effortChoices, id: \.self) { level in
-                            HStack(spacing: 8) {
-                                Text(verbatim: ConversationModel.effortName(of: level) ?? level)
-                                if let badge = model.effortOption(level)?.badge {
-                                    CatalogBadgeView(badge: badge)
-                                }
-                            }
-                            .tag(level.lowercased())
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .disabled(model.isSwitchingEffort)
-                    .accessibilityIdentifier("effort.picker")
-                } footer: {
-                    explanation
-                }
-                if let failure = model.controlSwitchFailure, failure.control == .effort {
+            Group {
+                if !model.effortChoices.isEmpty {
                     Section {
-                        ErrorLabel(failure.text, area: "ModelCapsule", error: failure.errorDescriptor)
-                            .font(.footnote) // help:exempt 錯誤訊息,非說明
-                            .accessibilityIdentifier("effort.failure")
-                        if failure.canRetry {
-                            Button("Try Again") {
-                                Task { await model.retryControlSwitch() }
+                        Picker(String(localized: "Effort"), selection: selection) {
+                            ForEach(model.effortChoices, id: \.self) { level in
+                                HStack(spacing: 8) {
+                                    Text(verbatim: ConversationModel.effortName(of: level) ?? level)
+                                    if let badge = model.effortOption(level)?.badge {
+                                        CatalogBadgeView(badge: badge)
+                                    }
+                                }
+                                .tag(level.lowercased())
                             }
-                            .listAction()
-                            .disabled(model.isSwitchingEffort)
-                            .accessibilityIdentifier("effort.retry")
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .disabled(model.isSwitchingEffort)
+                        .accessibilityIdentifier("effort.picker")
+                    } footer: {
+                        explanation
+                    }
+                    if let failure = model.controlSwitchFailure, failure.control == .effort {
+                        Section {
+                            ErrorLabel(failure.text, area: "ModelCapsule", error: failure.errorDescriptor)
+                                .font(.footnote) // help:exempt 錯誤訊息,非說明
+                                .accessibilityIdentifier("effort.failure")
+                            if failure.canRetry {
+                                Button("Try Again") {
+                                    Task { await model.retryControlSwitch() }
+                                }
+                                .listAction()
+                                .disabled(model.isSwitchingEffort)
+                                .accessibilityIdentifier("effort.retry")
+                            }
                         }
                     }
-                }
-            } else {
-                Section {
-                    Text("The host didn’t report effort levels for this model.")
-                        .foregroundStyle(.palette(.inkSecondary))
-                        .accessibilityIdentifier("effort.noOptions")
+                } else {
+                    Section {
+                        Text("The host didn’t report effort levels for this model.")
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .accessibilityIdentifier("effort.noOptions")
+                    }
                 }
             }
+            .listRowSurface()
         }
         .appSheetList()
         .navigationTitle("Effort")

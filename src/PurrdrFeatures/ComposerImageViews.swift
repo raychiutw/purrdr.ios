@@ -441,7 +441,7 @@ struct AttachPanel: View {
                                     .accessibilityIdentifier("attach.selectedCount")
                             }
                             .font(.footnote)
-                            .foregroundStyle(.palette(.inkSecondary))
+                            .foregroundStyle(.palette(.ink))
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing), count: Self.columns), spacing: Self.spacing) {
                                 ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                                     tile(photo, index: index)

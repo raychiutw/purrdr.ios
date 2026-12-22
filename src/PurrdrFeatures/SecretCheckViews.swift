@@ -64,6 +64,7 @@ struct SecretCheckSheet: View {
             } footer: {
                 Text("Checked only on this device. Nothing was sent anywhere.")
             }
+            .listRowSurface()
         }
         .appSheetList()
         .safeAreaBar(edge: .bottom) {
