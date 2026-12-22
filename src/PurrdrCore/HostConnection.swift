@@ -90,6 +90,10 @@ public protocol HostConnection: Sendable {
     /// 主機服務沒宣告 `agent_controls_switch` 丟 `HostServiceError.hostServiceUpdateRequired`;唯讀裝置丟 `readOnlyDevice`。
     func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult
 
+    /// 由主機判斷並停止(`agent.stop`,purrdr.ios#1577):主回合,或使用者確認後的背景子代理。
+    /// 主機服務沒宣告 `agent_stop` 丟 `HostServiceError.hostServiceUpdateRequired`(呼叫端改用送 Esc 的舊方式)。
+    func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport
+
     /// 重新命名 workspace。herdr 可能正規化 label,成功後應重讀 snapshot。
     func renameWorkspace(_ workspaceID: String, to label: String) async throws
 
@@ -251,6 +255,9 @@ extension ForwardingHostConnection {
     }
     public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
         try await base.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting)
+    }
+    public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
+        try await base.stopAgent(paneID: paneID, target: target, expecting: expecting)
     }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { try await base.renameWorkspace(workspaceID, to: label) }
     public func renameTab(_ tabID: String, to label: String) async throws { try await base.renameTab(tabID, to: label) }

@@ -44,6 +44,19 @@ public enum StopOutcome: Sendable, Equatable {
     case unconfirmed
     /// agent 在等你回答：什麼都沒送(中斷可能把問題關掉)。
     case needsAnswer
+    // 以下只有主機停(`agent.stop`,#1577)才會回:
+    /// 停好了,但還有背景子代理或背景指令在跑。
+    case stoppedWithRemaining(agents: Int, shells: Int)
+    /// 主回合沒有在跑、只剩背景子代理:什麼都沒送,要停得先問使用者。
+    case backgroundOnly(agents: Int, shells: Int)
+    /// 沒有可停的;什麼都沒送(背景指令停不掉,只回個數)。
+    case nothingRunning(shells: Int)
+    /// 背景子代理沒停成,還有 `agents` 個在跑。
+    case backgroundStillRunning(agents: Int)
+    /// 主機讀不出畫面:什麼都沒送。
+    case unreadable
+    /// 對話已換成別的:什麼都沒送。
+    case conversationChanged
 }
 
 /// 強制結束的結果(F6.7)。
@@ -199,10 +212,51 @@ public struct PromptDelivery: Sendable {
 
     // MARK: - 中斷
 
-    /// 停止(F6.7):送**一個** Esc(第二個會打開 Claude 的回溯選單),之後每 500ms 讀狀態、最多 3 秒，
+    /// 停止(F6.7、#1577):主機宣告 `agent_stop` 就交給主機判斷(`agent.stop`),app 不送任何按鍵,只依回報顯示。
+    /// 舊主機,或主機回 `unsupported`(這個 Agent 不由主機停)時,主回合照舊由 app 送 Esc(`stopWithEscape`)。
+    /// 主機讀不出畫面(`unreadable`)時不退回送 Esc:使用者決定 app 不自己判斷,照實說沒有停。
+    /// 背景子代理只能經主機停,沒有 Esc 後備。
+    public func stop(paneID: String, target: AgentStopTarget = .turn, session: String? = nil) async -> StopOutcome {
+        if await client.hostAdvertises(.agentStop) != false, let outcome = await stopByHost(paneID: paneID, target: target, session: session) {
+            return outcome
+        }
+        guard target == .turn else { return .failed }
+        return await stopWithEscape(paneID: paneID)
+    }
+
+    /// `nil`:這台主機(或這個 Agent)不由主機停,什麼都沒送。
+    private func stopByHost(paneID: String, target: AgentStopTarget, session: String?) async -> StopOutcome? {
+        let report: AgentStopReport
+        do {
+            report = try await client.stopAgent(paneID: paneID, target: target, expecting: SendExpectation(session: session))
+        } catch HostServiceError.hostServiceUpdateRequired {
+            return nil
+        } catch HostServiceError.paneChanged {
+            return .conversationChanged
+        } catch HostServiceError.readOnlyDevice {
+            return .failed
+        } catch is HerdrError {
+            return .failed
+        } catch {
+            // 送出後沒有回覆:主機可能已經送鍵,不知道停了沒。
+            return .unconfirmed
+        }
+        let (agents, shells) = (report.backgroundAgents, report.backgroundShells)
+        switch report.outcome {
+        case .stopped: return agents > 0 || shells > 0 ? .stoppedWithRemaining(agents: agents, shells: shells) : .stopped(.idle)
+        case .backgroundOnly: return .backgroundOnly(agents: agents, shells: shells)
+        case .nothingRunning: return .nothingRunning(shells: shells)
+        case .blocked: return .needsAnswer
+        case .notStopped: return target == .background ? .backgroundStillRunning(agents: agents) : .stillWorking
+        case .unreadable: return .unreadable
+        case .unsupported: return nil
+        }
+    }
+
+    /// 舊方式:送**一個** Esc(第二個會打開 Claude 的回溯選單),之後每 500ms 讀狀態、最多 3 秒，
     /// 等它離開 working;讀不到狀態回報無法確認(#220)。主機會把不認得的鍵名當文字收下，所以「鍵被接受」不代表停了。
     /// 送前重讀狀態：只在 working 時送;「需要你」的 agent 一個按鍵都不送(中斷可能把問題關掉)。
-    public func stop(paneID: String) async -> StopOutcome {
+    private func stopWithEscape(paneID: String) async -> StopOutcome {
         switch await freshInterruptTarget(paneID: paneID) {
         case .unknown: return .failed
         case .needsYou: return .needsAnswer
