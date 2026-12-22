@@ -55,17 +55,11 @@ struct ChatColorUsageTests {
         #expect(found.isEmpty, "改用 .background.secondary 或 .fill.tertiary:\n\(SourceScan.report(found))")
     }
 
-    /// 已確認的使用者泡泡與還沒確認的回音外觀相同。
-    @Test("使用者泡泡與回音用中性填色與主要色文字，不用主色填色", arguments: ["UserBubbleView", "EchoBubbleView"])
-    func userBubbleIsNeutral(view: String) throws {
-        let files = Self.features()
-        let bubble = try #require(Self.declaration(view, in: files))
-        for prominent in ["*prominentFill*", ".tint*"] {
-            #expect(!bubble.contains(prominent), "\(view) 不該用主色:\(prominent)")
-        }
-        #expect(bubble.contains(".userBubbleFill("), "\(view) 沒有用 userBubbleFill")
-        let fill = try #require(files.compactMap { $0.declaration("func", "userBubbleFill") }.first, "找不到 func userBubbleFill")
-        #expect(fill.contains(".fill.secondary") && fill.contains("foregroundStyle(.primary)"), "userBubbleFill 不是系統次要填色加主要色文字")
+    /// 已確認的使用者泡泡與還沒確認的回音外觀相同(#1559:App 綠泡泡、on-bubble-user 文字)。
+    @Test("使用者泡泡與回音用同一個使用者泡泡樣式", arguments: ["UserBubbleView", "EchoBubbleView"])
+    func userBubbleUsesUserStyle(view: String) throws {
+        let bubble = try #require(Self.declaration(view, in: Self.features()))
+        #expect(bubble.contains(".chatBubble(.user)"), "\(view) 沒有用使用者泡泡樣式")
     }
 
     /// `DisclosureGroup` 的 label 是按鈕，沒指定顏色會被 tint 染成主色。
@@ -74,7 +68,7 @@ struct ChatColorUsageTests {
         let step = try #require(Self.declaration("ToolStepView", in: Self.features()))
         for title in [#"Label("Thinking""#, "Text(call.name)"] {
             let hit = try #require(step.matches(title).first, "找不到 \(title)")
-            #expect(step.modifierChain(after: hit).contains(".foregroundStyle(Color.primary)"), "\(title) 沒有指定主要色")
+            #expect(step.modifierChain(after: hit).contains(".foregroundStyle(.palette(.ink))"), "\(title) 沒有指定主要色")
         }
     }
 

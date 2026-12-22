@@ -230,9 +230,11 @@ struct ChatSelfSizingTests {
         let before = rig.scroll.contentSize.height
         for line in Self.heavyLines(20, firstIndex: 500) { await Self.layoutTests.push(line, to: &mounted) }
         try await settle(rig)
-        let actual = Double(Self.distanceFromBottom(rig.scroll))
+        // 不用 `distanceFromBottom`(它無條件捨去成整數):值剛好落在整數邊界時,捨去會憑空多出 1pt 的差。
+        let scroll = rig.scroll
+        let actual = Double(scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom - scroll.contentOffset.y)
         let measured = rig.controller.measuredDistanceFromBottomForTesting
-        print("SIZING readingBurst before=\(Int(before)) after=\(Int(rig.scroll.contentSize.height)) actual=\(Int(actual)) measured=\(Int(measured))")
+        print("SIZING readingBurst before=\(Int(before)) after=\(Int(rig.scroll.contentSize.height)) actual=\(actual) measured=\(measured)")
         #expect(abs(measured - actual) <= 1, "決策者的離底距離 \(measured),實際 \(actual)")
     }
 

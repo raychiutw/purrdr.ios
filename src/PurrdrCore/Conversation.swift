@@ -4,7 +4,7 @@ import Foundation
 public enum ConversationItem: Sendable, Equatable, Identifiable {
     /// 使用者的訊息(泡泡)。
     case user(UserBubble)
-    /// agent 的文字(markdown,全寬，不是泡泡)。
+    /// agent 的文字(markdown);只有它的連續文字段畫泡泡(#1559)。
     case agentText(AgentText)
     /// 連續的工具呼叫與 thinking,收合成一行摘要。
     case toolRun(ToolRun)
