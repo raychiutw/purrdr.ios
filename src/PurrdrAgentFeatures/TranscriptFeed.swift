@@ -164,6 +164,11 @@ package final class TranscriptFeed {
 
     /// 綁定到這個 Agent 的對話紀錄:session 換了(輪替,或回收 slot 中的新聊天)就丟掉舊的游標與快取、舊內容留著到新內容讀回來(#329)。
     /// 方言每次都以 Agent 設定檔給的為準。回傳是不是換了 session。
+    /// 換 session 之後的第一份快照接得上原本的內容(`/branch`:分支沿用原訊息的 id;#1577)。
+    package private(set) var continuesPreviousSession = false
+    /// 換 session 時手上的內容,等新 session 的第一份快照來判斷接不接得上。
+    @ObservationIgnored private var previousSessionMessages: [TranscriptMessage] = []
+
     package func bind(to target: TranscriptTarget) async -> Bool {
         var changed = false
         if boundSessionID != target.sessionKey {
@@ -171,7 +176,10 @@ package final class TranscriptFeed {
             if boundSessionID != nil { await cache.remove(chatKey: chatKey) }
             // 並行定位(#661)的結果屬於這個 session 時留著(第一次綁定就是這樣),別的 session 的丟掉。
             if prefetchedLocate?.target.sessionKey != target.sessionKey { discardPrefetchedLocate() }
+            let previous = boundSessionID != nil ? messages : []
             resetBinding(keepingDisplay: true)
+            previousSessionMessages = previous
+            continuesPreviousSession = false
             boundSessionID = target.sessionKey
             changed = true
         }
@@ -191,6 +199,7 @@ package final class TranscriptFeed {
         generation += 1
         boundSessionID = nil
         file = nil
+        previousSessionMessages = []
         if keepingDisplay { return }
         clear()
     }
@@ -438,7 +447,7 @@ package final class TranscriptFeed {
             if replacing {
                 resetEpoch &+= 1
                 recent = ConversationPageDecoding.merge(decoded, into: []).merged
-                olderMessages = []
+                olderMessages = historyContinued(by: recent)
                 olderCursor = page.olderCursor
                 windowOlderCursor = page.olderCursor
                 let hasOlder = olderCursor != nil
@@ -460,6 +469,19 @@ package final class TranscriptFeed {
                 emit(.append(merge.added, droppedOldest: dropped))
             }
         }
+    }
+
+    /// 換 session 後的第一份快照:有任何一則與原本的內容完全相同,就是同一段對話的分支——
+    /// 留下快照起點之前、已經讀到的內容(往上翻的位置不丟)。不相干的聊天(回收的 Pane)一則都不會相同。
+    private func historyContinued(by snapshot: [TranscriptMessage]) -> [TranscriptMessage] {
+        let previous = previousSessionMessages
+        previousSessionMessages = []
+        let byID = Dictionary(snapshot.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        guard previous.contains(where: { byID[$0.id] == $0 }),
+              let start = previous.firstIndex(where: { byID[$0.id] != nil })
+        else { return [] }
+        continuesPreviousSession = true
+        return Array(previous[..<start])
     }
 
     /// 跟隨最新且訊息超過上限:丟掉往上翻的舊頁,往前游標回到開啟視窗最前面的(視窗本身不修剪,游標對不上)。

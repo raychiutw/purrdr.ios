@@ -1255,7 +1255,15 @@ public final class ConversationModel {
             isRefreshing = true
         }
         await read(target)
+        carryDraftToContinuedSession()
         await readScreens()
+    }
+
+    /// `/branch` 換了 session 而對話接得上:草稿改以新 session 存,重開聊天才找得回來(#1577)。
+    private func carryDraftToContinuedSession() {
+        guard feed.continuesPreviousSession, let session = boundSessionID, session != draftCarriedSession else { return }
+        draftCarriedSession = session
+        drafts.save(draft, chatKey: chatKey, session: session)
     }
 
     /// 背景 agents 窗格的讀取時機(F10、R-W05):工作中約每 6 秒讀(#204);問題開著時沿用上次;閒置時只在上次有窗格、
@@ -1690,6 +1698,7 @@ public final class ConversationModel {
     }
 
     @ObservationIgnored private var sawWorkingAfterStop = false
+    @ObservationIgnored private var draftCarriedSession: String?
 
     /// 換停止列的狀態;換掉「已停止」時一併取消它的自動收起。
     private func setStopPhase(_ phase: StopPhase?) {

@@ -187,7 +187,9 @@ struct ConversationModelTests {
     func sessionChangeReplacesConversation() async throws {
         let setup = try Self.setup()
         let otherSession = "00000000-0000-0000-0000-0000000000aa"
-        try setup.shell.write(Data((Self.fixtureLines[6] + "\n").utf8), to: ".claude/projects/-Users-demo-Projects-garden-journal/\(otherSession).jsonl")
+        // 不相干的聊天:訊息 id 是別的(與原對話共用訊息的是 `/branch` 分支,見 `ConversationBranchTests`)。
+        let unrelated = Self.fixtureLines[6].replacingOccurrences(of: "00000000-0000-4000-8000-000000000008", with: "00000000-0000-4000-8000-0000000000aa")
+        try setup.shell.write(Data((unrelated + "\n").utf8), to: ".claude/projects/-Users-demo-Projects-garden-journal/\(otherSession).jsonl")
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot {
             $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": otherSession]
