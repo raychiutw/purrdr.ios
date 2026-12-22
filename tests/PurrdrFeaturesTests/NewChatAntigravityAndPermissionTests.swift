@@ -10,7 +10,7 @@ import Testing
 @MainActor
 @Suite("新增聊天:權限確認")
 struct NewChatAntigravityAndPermissionTests {
-    static func hostService(hostServiceVersion: String = "0.19.0") -> InMemoryHostService {
+    static func hostService(hostServiceVersion: String = "0.29.1") -> InMemoryHostService {
         InMemoryHostService(hostServiceVersion: hostServiceVersion) { message in
             switch message {
             case .workspaceCreate(let request): [.workspaceCreateResult(.init(requestId: request.requestId, workspaceId: "w4", rootPaneId: "w4:p1"))]
@@ -28,7 +28,7 @@ struct NewChatAntigravityAndPermissionTests {
 
     @Test("只有 Claude 有權限模式")
     func onlyClaudeHasPermissionMode() async {
-        let model = Self.model(Self.hostService(hostServiceVersion: "0.19.0"))
+        let model = Self.model(Self.hostService(hostServiceVersion: "0.29.1"))
         model.folder = "/Users/demo/ledger"
 
         #expect(model.supportsPermissionMode)
@@ -66,7 +66,7 @@ struct NewChatAntigravityAndPermissionTests {
 
     @Test("確認過略過權限才開始:agent.start 帶 bypassPermissions;沒確認什麼都不送")
     func confirmedBypassStartsWithMode() async {
-        let service = Self.hostService(hostServiceVersion: "0.19.0")
+        let service = Self.hostService(hostServiceVersion: "0.29.1")
         let model = Self.model(service)
         model.folder = "/Users/demo/ledger"
         model.message = "hello"
