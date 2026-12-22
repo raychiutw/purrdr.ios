@@ -265,6 +265,7 @@ struct ConnectionAdditionTableTests {
     ) async throws {
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: RelaySetupModelTests.accountID)
+        setup.finishInstall()
         let roomID = try #require(setup.setupCode?.roomID)
         setup.beginScanning()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))

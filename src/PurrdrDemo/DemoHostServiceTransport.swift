@@ -257,6 +257,8 @@ actor DemoHostServiceSession: WebSocketSession {
             }
         case .agentControlsSwitch(let request):
             await serve(request.requestId) { .agentControlsSwitchResult(await host.agentControlsSwitchResult(request)) }
+        case .agentStop(let request):
+            await serve(request.requestId) { .agentStopResult(await host.agentStopResult(request)) }
         case .usageSessionContext(let request):
             await serve(request.requestId) {
                 await host.waitForUsageReadIfDelayed()
@@ -493,7 +495,7 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_ultracode", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。

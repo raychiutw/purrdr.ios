@@ -24,6 +24,7 @@ struct StopBar: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("stopBar")
             .forceQuitConfirmation(model: model)
+            .backgroundStopConfirmation(model: model)
             .sensoryFeedback(trigger: model.stopPhase) { _, phase in phase?.feedback }
             .onChange(of: model.stopPhase) { _, phase in
                 guard let phase, phase != .stopping else { return }
@@ -142,7 +143,31 @@ struct StopBar: View {
             .stopBarButton()
             .disabled(!model.canForceQuit)
             .accessibilityIdentifier("stopBar.forceQuitRetry")
-        case .stopping, .stopped, .needsAnswer:
+        case .stoppedWithRemaining(let agents, _) where agents > 0:
+            Button {
+                model.requestBackgroundStop()
+            } label: {
+                Text("Stop Subagents…")
+            }
+            .stopBarButton()
+            .accessibilityIdentifier("stopBar.stopBackground")
+        case .backgroundStillRunning:
+            Button {
+                Task { await model.retryBackgroundStop() }
+            } label: {
+                Text("Try Again")
+            }
+            .stopBarButton()
+            .accessibilityIdentifier("stopBar.retry")
+        case .unreadable:
+            Button {
+                Task { await model.stop() }
+            } label: {
+                Text("Try Again")
+            }
+            .stopBarButton()
+            .accessibilityIdentifier("stopBar.retry")
+        case .stopping, .stopped, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
             EmptyView()
         }
     }
@@ -181,6 +206,27 @@ extension View {
 }
 
 extension View {
+    /// 只剩背景子代理在跑時,停之前先問(#1577)。背景指令主機停不掉,有的話一併說明。
+    func backgroundStopConfirmation(model: ConversationModel) -> some View {
+        let request = model.backgroundStopRequest
+        let isPresented = Binding(
+            get: { model.backgroundStopRequest != nil }, set: { if !$0 { model.cancelBackgroundStop() } })
+        let title = request?.agents == 1
+            ? String(localized: "Stop 1 background subagent?")
+            : String(localized: "Stop \(request?.agents ?? 0) background subagents?")
+        // confirmationDialog:anchor 由停止鈕觸發,對話框錨定在停止列
+        return self.confirmationDialog(Text(verbatim: title), isPresented: isPresented, titleVisibility: .visible) {
+            Button("Stop Subagents", role: .destructive) {
+                model.acceptBackgroundStop()
+            }
+            .accessibilityIdentifier("stopBar.stopBackground.confirm")
+        } message: {
+            if let shells = request?.shells, shells > 0 {
+                Text(verbatim: StopPhase.shellsKeepRunning(shells))
+            }
+        }
+    }
+
     /// 停止列的按鈕:系統 `.bordered` 膠囊(spec #612、#627)。中性的用主要文字色(送出維持輸入列唯一的主色主要動作),
     /// destructive 沿用系統角色的紅色;按壓回饋與停用外觀都由系統給。
     fileprivate func stopBarButton(isDestructive: Bool = false) -> some View {
@@ -201,7 +247,18 @@ extension StopPhase {
         case .unconfirmed: String(localized: "Couldn’t confirm it stopped")
         case .needsAnswer: String(localized: "\(agent) needs you")
         case .forceQuitFailed: String(localized: "Couldn’t send Force Quit")
+        case .stoppedWithRemaining(let agents, _):
+            agents > 0 ? String(localized: "Stopped, but background subagents are still running")
+                : String(localized: "Stopped, but background commands are still running")
+        case .nothingRunning: String(localized: "Nothing to stop")
+        case .backgroundStillRunning: String(localized: "Background subagents didn’t stop")
+        case .unreadable: String(localized: "Nothing was stopped")
         }
+    }
+
+    /// 背景指令主機停不掉,只能說有幾個。
+    static func shellsKeepRunning(_ count: Int) -> String {
+        String(localized: "Background commands still running: \(count). Stop them on your host.")
     }
 
     var detail: String? {
@@ -212,6 +269,10 @@ extension StopPhase {
         case .unconfirmed: String(localized: "Stop was sent, but the agent’s status couldn’t be read.")
         case .needsAnswer: String(localized: "Nothing was interrupted. Answer its question instead.")
         case .forceQuitFailed: String(localized: "Check the connection and try again.")
+        case .stoppedWithRemaining(_, let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
+        case .nothingRunning(let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
+        case .backgroundStillRunning(let agents): String(localized: "Still running: \(agents). Try again, or check your host.")
+        case .unreadable: String(localized: "The screen on your host couldn’t be read. Try again, or check your host.")
         }
     }
 
@@ -221,6 +282,8 @@ extension StopPhase {
         case .stillWorking, .needsAnswer: "exclamationmark.circle.fill"
         case .failed, .forceQuitFailed: ErrorLabel.symbolName
         case .unconfirmed: "questionmark.circle.fill"
+        case .stoppedWithRemaining, .nothingRunning: "info.circle.fill"
+        case .backgroundStillRunning, .unreadable: "exclamationmark.circle.fill"
         }
     }
 
@@ -228,7 +291,8 @@ extension StopPhase {
         switch self {
         case .stopping: nil
         case .stopped: .success
-        case .stillWorking, .unconfirmed, .needsAnswer: .warning
+        case .stillWorking, .unconfirmed, .needsAnswer, .stoppedWithRemaining, .nothingRunning, .backgroundStillRunning,
+             .unreadable: .warning
         case .failed, .forceQuitFailed: .error
         }
     }

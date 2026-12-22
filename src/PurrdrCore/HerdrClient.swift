@@ -211,6 +211,11 @@ public struct HerdrClient: Sendable {
         await connection.supportsIdempotentSend()
     }
 
+    /// 由主機判斷並停止(見 `HostConnection.stopAgent`)。
+    public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
+        try await connection.stopAgent(paneID: paneID, target: target, expecting: expecting)
+    }
+
     /// 主機有沒有宣告某項能力(見 `HostConnection.hostAdvertises(_:)`)。
     public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
         await connection.hostAdvertises(feature)
