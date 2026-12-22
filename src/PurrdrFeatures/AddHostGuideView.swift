@@ -918,6 +918,13 @@ struct AddHostGuideView: View {
 /// 一步的說明:一句話，可帶指令(拷貝、分享到電腦)或連結(開啟、分享到電腦)。
 struct InstructionView: View {
     let instruction: AddHostGuideInstruction
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// 最大幾級字時兩顆按鈕上下排,並排會擠成一字一行。
+    private var buttonRow: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -932,7 +939,7 @@ struct InstructionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.fill.tertiary, in: .rect(cornerRadius: 12))
                     .accessibilityIdentifier("guide.command")
-                HStack(spacing: 8) {
+                buttonRow {
                     Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                         .accessibilityLabel(Text("Copy \(command)"))
                         .accessibilityIdentifier("guide.copy")
@@ -944,7 +951,7 @@ struct InstructionView: View {
                 .secondaryInlineButton(size: .compact)
             }
             if let link = instruction.link {
-                HStack(spacing: 8) {
+                buttonRow {
                     Link(destination: link) {
                         Label(instruction.linkTitle ?? String(localized: "Open"), systemImage: "safari")
                     }

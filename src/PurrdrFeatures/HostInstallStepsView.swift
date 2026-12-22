@@ -61,6 +61,8 @@ struct HostInstallStepsView: View {
 /// 編號的步驟卡片;帶子項目的那一步是預設收合的進階區。
 struct InstructionSteps: View {
     let steps: [AddHostGuideInstruction]
+    @ScaledMetric(relativeTo: .footnote) private var numberSize = 26.0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 12) {
@@ -75,13 +77,16 @@ struct InstructionSteps: View {
     }
 
     private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        // 最大幾級字時數字放在文字上面,並排會讓文字只剩很窄的一欄。
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
             // 淺色模式的主色很淺,白字對它只有約 2.5:1(#1416),無障礙稽核會擋;
             // 步驟數字承載文字,所以用淡主色底加主要文字色,不用 prominentFill。
             Text(verbatim: "\(index + 1)")
                 .font(.footnote.bold())
                 .foregroundStyle(.primary)
-                .frame(width: 26, height: 26)
+                .frame(width: numberSize, height: numberSize)
                 .background(.softAccentFill(opacity: 0.2), in: .circle)
                 .accessibilityHidden(true)
             InstructionView(instruction: instruction)

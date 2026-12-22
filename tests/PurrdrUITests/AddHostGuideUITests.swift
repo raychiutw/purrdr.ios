@@ -294,7 +294,7 @@ final class AddHostGuideUITests: XCTestCase {
         }
     }
 
-    /// #1581:最大字級下,中繼引導的安裝步驟指令不超出畫面、可拷貝,底部按鈕按得到。
+    /// #1581:最大字級下,中繼引導的安裝步驟指令不超出畫面、可拷貝,捲到底按得到按鈕。
     @MainActor
     func testRelayInstallStepAtAccessibilityXXXL() {
         let app = XCUIApplication.launchUITesting(
@@ -303,17 +303,19 @@ final class AddHostGuideUITests: XCTestCase {
         app.buttons["guide.option.macOS"].tap()
         app.buttons["guide.option.relay"].tapWhenReady(timeout: 10)
         let use = app.buttons["account.relayBinding.use"]
-        XCTAssertTrue(app.scrollIntoView(use, timeout: 10), "找不到使用中繼服務\n\(app.debugDescription)")
+        XCTAssertTrue(app.element("relaySetup.chooseService").waitUntilExists(timeout: 10))
+        // 慢速滑動不帶慣性:快速滑完立刻點,點按只會停住捲動、不會觸發按鈕。
+        for _ in 0..<24 where !(use.exists && use.isHittable) { app.swipeUp(velocity: .slow) }
         use.tap()
         let installed = app.buttons["relaySetup.installed"]
-        XCTAssertTrue(installed.waitUntilExists(timeout: 10), "沒有到安裝步驟\n\(app.debugDescription)")
-        XCTAssertTrue(installed.isHittable, "最大字級下「我已安裝」按不到")
+        XCTAssertTrue(app.element("relaySetup.install").waitUntilExists(timeout: 10), "沒有到安裝步驟\n\(app.debugDescription)")
         let window = app.windows.firstMatch.frame
         let command = app.staticTexts[Self.unixInstall]
-        XCTAssertTrue(app.scrollIntoView(command, timeout: 10), "找不到安裝指令\n\(app.debugDescription)")
+        XCTAssertTrue(app.scrollIntoView(command, limit: 12, timeout: 10), "找不到安裝指令\n\(app.debugDescription)")
         XCTAssertGreaterThanOrEqual(command.frame.minX, window.minX)
         XCTAssertLessThanOrEqual(command.frame.maxX, window.maxX)
-        XCTAssertTrue(app.scrollIntoView(app.buttons["guide.copy"], timeout: 10), "最大字級下找不到拷貝鈕")
+        XCTAssertTrue(app.scrollIntoView(app.buttons["guide.copy"], limit: 12, timeout: 10), "最大字級下找不到拷貝鈕")
+        XCTAssertTrue(app.scrollIntoView(installed, limit: 12, timeout: 10), "最大字級下「我已安裝」按不到")
     }
 
     private static let unixInstall = "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"

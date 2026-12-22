@@ -16,6 +16,7 @@ struct RelaySetupView: View {
     var addition: ConnectionAddition?
     var onCancel: (() -> Void)?
     @State private var copied = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Group {
@@ -90,6 +91,7 @@ struct RelaySetupView: View {
                 Text("Already installed? Tap the button below to skip.")
                     .foregroundStyle(.secondaryText)
                 HostInstallStepsView(system: $model.system, connection: .relay)
+                if dynamicTypeSize.isAccessibilitySize { installBar }
             }
             .frame(maxWidth: 560, alignment: .leading)
             .padding(.horizontal, 16)
@@ -98,9 +100,7 @@ struct RelaySetupView: View {
         }
         .accessibilityIdentifier("relaySetup.install")
         .safeAreaInset(edge: .bottom) {
-            bottomBar("I’ve Installed It", identifier: "relaySetup.installed", backIdentifier: "relaySetup.installBack") {
-                model.finishInstall()
-            }
+            if !dynamicTypeSize.isAccessibilitySize { installBar }
         }
         .navigationTitle("Relay Mode")
         #if os(iOS)
@@ -145,6 +145,7 @@ struct RelaySetupView: View {
                 } else {
                     step("3", Text("Purrdr then switches this host to Relay Mode for you. You don’t need to scan anything."))
                 }
+                if dynamicTypeSize.isAccessibilitySize { codeBar }
             }
             .frame(maxWidth: 560, alignment: .leading)
             .padding(.horizontal, 16)
@@ -154,9 +155,7 @@ struct RelaySetupView: View {
         // 識別碼要套在捲動區上、在 safeAreaInset 之前,否則會蓋掉底部兩顆按鈕自己的識別碼。
         .accessibilityIdentifier("relaySetup.showCode")
         .safeAreaInset(edge: .bottom) {
-            bottomBar("I’ve Set Up My Host", identifier: "relaySetup.next", backIdentifier: "relaySetup.back") {
-                if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
-            }
+            if !dynamicTypeSize.isAccessibilitySize { codeBar }
         }
         .navigationTitle("Relay Mode")
         #if os(iOS)
@@ -164,7 +163,20 @@ struct RelaySetupView: View {
         #endif
     }
 
+    private var installBar: some View {
+        bottomBar("I’ve Installed It", identifier: "relaySetup.installed", backIdentifier: "relaySetup.installBack") {
+            model.finishInstall()
+        }
+    }
+
+    private var codeBar: some View {
+        bottomBar("I’ve Set Up My Host", identifier: "relaySetup.next", backIdentifier: "relaySetup.back") {
+            if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
+        }
+    }
+
     /// 安裝與設定碼兩步共用的底部列:一顆主要按鈕,加回到選中繼服務。
+    /// 一般字級固定在底部;最大幾級字放在內容最後跟著捲,固定會蓋掉大半畫面。
     private func bottomBar(
         _ title: LocalizedStringKey, identifier: String, backIdentifier: String, action: @escaping () -> Void
     ) -> some View {
