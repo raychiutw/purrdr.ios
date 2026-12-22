@@ -78,7 +78,8 @@ private struct MathLabel: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: MTMathUILabel, context: Context) -> CGSize? {
-        uiView.sizeThatFits(.zero)
+        // iOS 上 `MTMathUILabel` 只覆寫 `intrinsicContentSize`;`sizeThatFits` 是 `UIView` 的預設值(目前的大小,剛建立是零,#1584)。
+        uiView.intrinsicContentSize
     }
 }
 #endif
