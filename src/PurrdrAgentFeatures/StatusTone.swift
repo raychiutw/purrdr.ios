@@ -93,7 +93,8 @@ extension StopPhase {
     public var tone: StatusTone {
         switch self {
         case .stopping, .stopped: .accent
-        case .stillWorking, .unconfirmed, .needsAnswer: .attention
+        case .stillWorking, .unconfirmed, .needsAnswer, .stoppedWithRemaining, .nothingRunning, .backgroundStillRunning,
+             .unreadable: .attention
         case .failed, .forceQuitFailed: .error
         }
     }

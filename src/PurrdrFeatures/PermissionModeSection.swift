@@ -73,6 +73,8 @@ extension ControlSwitchFailure {
         switch (control, kind) {
         case (.ultracode, .agentUnsupported), (.ultracode, .valueNotOffered):
             String(localized: "This chat can’t use Ultracode, so nothing was changed.")
+        case (_, .inputNotEmpty):
+            String(localized: "There’s unsent text in the input box on your host. Send or clear it there, then try again.")
         case (_, .working):
             String(localized: "The agent is working. Try again once it’s done.")
         case (_, .waitingForAnswer):

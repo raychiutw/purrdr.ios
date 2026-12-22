@@ -119,6 +119,8 @@ extension LaunchConfiguration.DemoScenario {
         case .deviceApprovalMany: .deviceApprovalMany
         case .deviceApprovalLater: .deviceApprovalLater(after: .seconds(1))
         case .codexRequests: .codexRequests
+        case .backgroundAgents: .backgroundAgents
+        case .branch: .branch
         case .largeOutputOnPrompt: .largeOutputOnPrompt
         case .toolBurst: .toolBurst(after: .seconds(20))
         case .agentFiles: .agentFiles

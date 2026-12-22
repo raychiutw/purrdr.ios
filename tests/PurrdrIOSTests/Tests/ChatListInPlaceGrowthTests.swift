@@ -247,6 +247,46 @@ struct ChatListInPlaceGrowthTests {
         try await expectNoOverlap(harness, "earlierRowGrowsReading")
     }
 
+    // MARK: - `/branch`(#1577)
+
+    /// `/branch` 後的內容:接得上的歷史(同一批訊息 id)加新分支的訊息,舊分支多出來的不見。
+    /// 走與聊天相同的時間軸(`ConversationTimeline.reset`,讀回新 session 的快照就是整份換上)再交給真正的聊天列表。
+    static func branchMessages(_ suffix: [String]) -> [TranscriptMessage] {
+        let history = (0..<12).map { turn in
+            TranscriptMessage(
+                id: "h-\(turn)", role: turn.isMultiple(of: 2) ? .user : .assistant, date: nil,
+                parts: [.text("第 \(turn) 則:\n\n" + ConversationLayoutTests.longText)])
+        }
+        return history + suffix.map {
+            TranscriptMessage(id: $0, role: .assistant, date: nil, parts: [.text("\($0):\n\n" + ConversationLayoutTests.longText)])
+        }
+    }
+
+    static func content(rows: [ConversationRow]) -> ChatListContent {
+        ChatListContent(
+            ids: rows.map(\.id), rows: Dictionary(uniqueKeysWithValues: rows.map { ($0.id, .entry($0, turnHeader: nil)) }))
+    }
+
+    @Test("`/branch` 換成新 session 的內容:讀者正在看的那一列不動(XXXL)")
+    func branchKeepsReaderRow() async throws {
+        var timeline = ConversationTimeline()
+        _ = timeline.reset(Self.branchMessages(["old-1", "old-2"]))
+        let harness = try await open(Self.content(rows: timeline.rows), category: Self.xxxl)
+        defer { harness.window.isHidden = true }
+        let reading = try #require(timeline.rowID(forMessageID: "h-5"))
+        let y = try #require(harness.controller.screenY(ofRow: reading))
+        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y + CGFloat(y) - 200)
+        let before = try #require(harness.controller.screenY(ofRow: reading))
+
+        _ = timeline.reset(Self.branchMessages(["new-1"]))
+        harness.controller.update(content: Self.content(rows: timeline.rows))
+        try await settle(harness)
+
+        #expect(timeline.rowID(forMessageID: "old-1") == nil, "前提:舊分支的列真的拿掉了")
+        let after = try #require(harness.controller.screenY(ofRow: reading))
+        #expect(abs(after - before) < 1, "讀者看的列從 \(before) 動到 \(after)")
+    }
+
     // MARK: - (d) 列內容沒變,hosted view 之後自己變高(圖片載入、展開)
 
     @Test("(d) 畫面上的圖片列載入後變高:跟隨最新(XXXL)")

@@ -57,6 +57,7 @@ struct LaunchConfigurationTests {
             (.demoDeviceApprovalMany, .deviceApprovalMany),
             (.demoDeviceApprovalLater, .deviceApprovalLater),
             (.demoCodexRequests, .codexRequests),
+            (.demoBackgroundAgents, .backgroundAgents), (.demoBranch, .branch),
         ]
         #expect(table.count == LaunchConfiguration.DemoScenario.priorityOrder.count)
         for (flag, expected) in table { #expect(parse(flag).demoScenario == expected, "\(flag)") }
