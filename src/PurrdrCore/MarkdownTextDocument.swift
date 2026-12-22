@@ -5,7 +5,6 @@ import Foundation
 public enum MarkdownSegment: Sendable, Equatable {
     case text([MarkdownBlock])
     case block(MarkdownBlock)
-
 }
 
 extension Markdown {
