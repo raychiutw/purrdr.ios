@@ -22,6 +22,7 @@ struct AgentControlSwitchCasesTests {
         "not_applied/panel_not_found": (.notApplied, .panelNotFound, .panelNotFound),
         "not_applied/mode_not_in_cycle": (.notApplied, .modeNotInCycle, .modeNotInCycle),
         "not_applied/input_not_empty": (.notApplied, .inputNotEmpty, .inputNotEmpty),
+        "not_applied/confirm_not_session_only": (.notApplied, .confirmNotSessionOnly, .confirmNotSessionOnly),
     ]
 
     private static func pairs() throws -> Set<String> {

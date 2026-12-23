@@ -81,6 +81,8 @@ extension ControlSwitchFailure {
             String(localized: "This chat can’t use Ultracode, so nothing was changed.")
         case (_, .inputNotEmpty):
             String(localized: "There’s unsent text in the input box on your host. Send or clear it there, then try again.")
+        case (_, .confirmNotSessionOnly):
+            String(localized: "This can’t be changed for just this chat right now, so nothing was changed. Change it in its terminal.")
         case (_, .working):
             String(localized: "The agent is working. Try again once it’s done.")
         case (_, .waitingForAnswer):

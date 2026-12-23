@@ -20216,6 +20216,17 @@
         }
       }
     },
+    "This can’t be changed for just this chat right now, so nothing was changed. Change it in its terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前無法只改這個聊天，所以沒有變更。請到終端機更改。"
+          }
+        }
+      }
+    },
     "This can’t be undone. Nothing goes to a trash on the host." : {
       "extractionState" : "manual",
       "localizations" : {
