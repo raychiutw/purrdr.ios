@@ -15,21 +15,31 @@ struct ColorBaselineTests {
 
     static func hex(_ color: ThemeColor) -> String { String(format: "#%02X%02X%02X", color.red, color.green, color.blue) }
 
+    /// 基準檔裡系統色的寫法(UIKit 的名稱)。
+    static func name(_ color: SystemColor) -> String {
+        switch color {
+        case .orange: "systemOrange"
+        case .green: "systemGreen"
+        case .tertiaryFill: "tertiarySystemFill"
+        default: "\(color)"
+        }
+    }
+
+    static func systemName(_ token: String, inDark: Bool = false) -> String {
+        let color = TransitionPalette.color(token)
+        return (inDark ? color.systemInDark : color.system).map(name) ?? "無"
+    }
+
     static func quad(_ palette: ContrastPalette) -> [String: Any] {
         var result: [String: Any] = [
             "light": hex(palette.light), "dark": hex(palette.dark),
             "lightHighContrast": hex(palette.lightHighContrast), "darkHighContrast": hex(palette.darkHighContrast),
         ]
-        if palette.usesSystemInDark { result["systemInDark"] = "systemOrange" }
+        if let color = palette.systemInDark { result["systemInDark"] = name(color) }
         return result
     }
 
     static func current() -> [String: Any] {
-        // 系統色名:搬移前寫在 `PaletteToken.systemColor`(private),這裡照抄。
-        let system = [
-            "page": "systemGroupedBackground", "surface-chat": "systemBackground",
-            "surface-card": "secondarySystemGroupedBackground", "separator": "separator", "ink": "label",
-        ]
         var palette: [String: Any] = [:]
         for token in PaletteToken.allCases {
             var entry: [String: Any] = [
@@ -37,7 +47,7 @@ struct ColorBaselineTests {
                 "underlays": token.underlays.tokens.map(\.rawValue), "underlayMinimum": "\(token.underlays.minimum)",
                 "base": quad(token.values), "elevated": quad(token.elevatedValues),
             ]
-            if let name = system[token.rawValue] { entry["system"] = name }
+            if let color = TransitionPalette.color(token.rawValue).system { entry["system"] = name(color) }
             palette[token.rawValue] = entry
         }
         var syntax: [String: Any] = [:]
@@ -56,14 +66,15 @@ struct ColorBaselineTests {
             "widgetAvatar": widgetAvatar,
             "secondaryText": [
                 "light": hex(AccessibleColors.secondaryTextLight.normal),
-                "lightHighContrast": hex(AccessibleColors.secondaryTextLight.highContrast), "systemInDark": "secondaryLabel",
+                "lightHighContrast": hex(AccessibleColors.secondaryTextLight.highContrast),
+                "systemInDark": systemName("secondary-text", inDark: true),
             ],
             "accentTint": quad(AccessibleColors.accent),
             "onAccent": quad(AccessibleColors.onAccent),
             "destructiveText": quad(AccessibleColors.destructiveText),
             "dataUsageWifi": quad(AccessibleColors.dataUsageWifi),
-            "dataUsageCellular": ["system": "systemGreen"],
-            "usageTrack": ["system": "tertiarySystemFill"],
+            "dataUsageCellular": ["system": systemName("data-usage-cellular")],
+            "usageTrack": ["system": systemName("usage-track")],
             "planUsage": [
                 "ample": quad(AccessibleColors.planUsage(.ample)), "low": quad(AccessibleColors.planUsage(.low)),
                 "depleted": quad(AccessibleColors.planUsage(.depleted)),
