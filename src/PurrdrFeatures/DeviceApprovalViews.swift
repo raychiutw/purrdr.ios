@@ -10,16 +10,9 @@ public struct DeviceApprovalSource: Identifiable {
     public var id: HostSelection { host }
 }
 
-/// 新裝置在等核准時顯示的畫面內容:要在另一支裝置上輸入的驗證碼(#904)。一步一句,不寫技術名詞。
+/// 新裝置在等核准時顯示的畫面內容:要在主機終端機或另一支裝置上輸入的驗證碼(#904);第一台裝置只能由主機終端機核准。一步一句,不寫技術名詞。
 struct DeviceApprovalWaitingContent: View {
-    /// 誰來核准:已經在用的裝置,或(經中繼配對時)已經在用的裝置或主機終端機;第一台裝置只能由終端機核准(purrdr.host#ADR-0032)。
-    enum Approver {
-        case approvedDevice
-        case approvedDeviceOrHostTerminal
-    }
-
     let code: String?
-    var approver: Approver = .approvedDevice
 
     var body: some View {
         VStack(spacing: 12) {
@@ -27,14 +20,8 @@ struct DeviceApprovalWaitingContent: View {
                 .controlSize(.large)
             Text("Waiting for approval")
                 .font(.headline)
-            switch approver {
-            case .approvedDevice:
-                Text("Open Purrdr on a device you already use with this host.")
-                    .multilineTextAlignment(.center)
-            case .approvedDeviceOrHostTerminal:
-                Text("Open Purrdr on a device you already use with this host, or go to the terminal where purrdr pair is running.")
-                    .multilineTextAlignment(.center)
-            }
+            Text("Go to the screen on the host that shows the pairing code. Or open Purrdr on a device you already use with this host.")
+                .multilineTextAlignment(.center)
             if let code {
                 Text("When it asks, type this number:")
                     .multilineTextAlignment(.center)
@@ -44,6 +31,10 @@ struct DeviceApprovalWaitingContent: View {
                     .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))
                     .accessibilityIdentifier("deviceApproval.waiting.code")
             }
+            Text("Leave the screen on the host open until this device is connected.")
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)

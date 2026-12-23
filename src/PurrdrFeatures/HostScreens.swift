@@ -139,7 +139,16 @@ public struct HostScreens {
                 throw error
             }
         }
-        return RelayPairingModel(deviceName: hosts.hostService.deviceName, pair: pair, saveHost: customSave ?? newHostSave)
+        let model = RelayPairingModel(deviceName: hosts.hostService.deviceName, pair: pair, saveHost: customSave ?? newHostSave)
+        discardUnwantedToken(of: model, host: UUID(), connection: ConnectionID(UUID()))
+        return model
+    }
+
+    /// 剛拿到、不會存下的權杖(不是同一台主機、存檔失敗)經這次的中繼位址與 app 金鑰撤銷後丟棄(#1383)。
+    private func discardUnwantedToken(of model: RelayPairingModel, host: UUID, connection: ConnectionID) {
+        model.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
+            hosts?.discardUnwantedRelayToken(host: host, connection: connection, address: address, token: token, appKey: appKey)
+        }
     }
 
     /// 第一台主機的中繼引導(#1330):選中繼服務、設定碼、掃 QR、終端機核准。沒有配對入口或中繼服務清單(Demo、測試)時 `nil`。
@@ -173,11 +182,8 @@ public struct HostScreens {
         // 重新配對與換服務:只能是同一台主機,公鑰要等於這組原本釘住的(只比這組自己的,不比其他連線方式)。
         if let replacing, let pinned = host.connections.first(where: { $0.id == replacing })?.connection.relay?.hostPublicKey {
             setup?.pairing.requireHostPublicKey(pinned, allowingIdentityChange: true)
-            setup?.pairing.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
-                // 配對到不是同一台主機:剛拿到、不會存下的權杖經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
-                hosts?.discardUnwantedRelayToken(host: hostID, connection: replacing, address: address, token: token, appKey: appKey)
-            }
         }
+        if let setup { discardUnwantedToken(of: setup.pairing, host: hostID, connection: replacing ?? ConnectionID(UUID())) }
         return setup
     }
 

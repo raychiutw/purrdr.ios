@@ -107,14 +107,22 @@ struct ConnectionCredentialsTests {
         #expect(https.revocations.isEmpty)
     }
 
-    @Test("還在等核准的 HTTPS 配對:主機自己作廢,不撤銷也不算孤兒")
-    func pendingApprovalExpiresOnHost() {
+    @Test("還在等核准的 HTTPS 配對:請主機作廢;主機拒絕或連不上就等它自己作廢,不算孤兒")
+    func pendingApprovalIsRevokedQuietly() async {
         let credentials = makeCredentials()
-        let retirement = credentials.retire(
+        let revoked = credentials.retire(
             .discarded(token: "pending", slot: httpsSlot, via: httpsVia, attachments: .none, isPendingApproval: true, reason: .unsavedPairing)
         ).first
-        #expect(retirement?.settledOutcome == .expiresOnHost)
-        #expect(https.revocations.isEmpty)
+        await executor.runAll()
+        #expect(revoked?.settledOutcome == .revoked)
+
+        https.behavior = .fail
+        let refused = credentials.retire(
+            .discarded(token: "pending-2", slot: httpsSlot, via: httpsVia, attachments: .none, isPendingApproval: true, reason: .unsavedPairing)
+        ).first
+        await executor.runAll()
+        #expect(refused?.settledOutcome == .expiresOnHost)
+        #expect(https.revocations.count == 2)
         #expect(credentials.orphans.hosts.isEmpty && credentials.orphans.removedHostCount == 0)
     }
 

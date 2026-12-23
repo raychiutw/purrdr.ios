@@ -53,7 +53,7 @@ struct SettingsTab: View {
     /// 但那不是剛開通,不能把 `purrdr://plus` 剛開的 Plus 頁收掉(訂閱管理入口在那裡,App Store 3.1.2)。
     @State private var plusTracker = PlusActivationTracker()
 
-    /// 新增主機引導完成、刪除主機後回到根頁;連線設定與配對完成改退回上一層(`flow.finishCurrentPage()`)。
+    /// 新增主機引導完成、刪除主機後回到根頁;連線設定與配對完成改退回上一層(`flow.finish(_:)`)。
     private func finish() {
         flow.path = []
     }
@@ -263,7 +263,7 @@ struct SettingsTab: View {
                 ConnectionEditPage(
                     hosts: hosts, hostID: id, connectionID: connection,
                     onSaved: { statusCache.invalidate($0.id) },
-                    onFinished: { flow.finishCurrentPage() }
+                    onFinished: { flow.finish(.connectionEdit(id, connection)) }
                 )
                 .appPageContentWidth()
             case .allUsage:
@@ -320,7 +320,7 @@ struct SettingsTab: View {
                 if let overview = hosts.overview(for: .host(id)) {
                     HostNameAndAppearancePage(
                         hosts: hosts, hostID: id, name: overview.name,
-                        close: { flow.path.removeLast() },
+                        close: { flow.finish(.nameAndAppearance(id)) },
                         onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
                         onSaved: { actionError = nil })
                         .navigationTitle("Name & Appearance")

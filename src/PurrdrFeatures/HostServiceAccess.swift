@@ -335,39 +335,39 @@ extension HostServiceAccess {
     }
 }
 
-/// UI 測試的配對與撤銷：照協定回應，不連網路。
+/// UI 測試的配對與撤銷：照協定回應，不連網路。配對一律先待核准;主機另外給的 `hostSentCode` 是假的,畫面不該出現它。
 private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
-    /// 待核准情境的配對碼(#904):配對後先是待核准並顯示驗證碼 `pendingApprovalCode`,查詢兩次後被核准。
+    /// 待核准情境的配對碼(#904):查詢兩次後才被核准;其他配對碼第一次查詢就核准。
     static let pendingApprovalPairingCode = "PEND-0001"
-    static let pendingApprovalCode = "482913"
+    static let hostSentCode = "482913"
     private let lock = NSLock()
-    private var statusPolls = 0
+    private var pollsUntilApproved = 0
+
+    private static func pending(hostNonce: String?) -> HostServiceProtocol.PairApproval {
+        .init(status: .pending, verificationCode: hostSentCode, expiresAt: "2099-01-01T00:00:00Z", hostNonce: hostNonce)
+    }
+
+    private static func ok(_ value: some Encodable) throws -> HostServiceHTTPResponse {
+        HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(value))
+    }
 
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
         guard url.path() == "/v1/pair/status" else { throw HostServiceError.unexpectedResponse }
-        let polls = lock.withLock { statusPolls += 1; return statusPolls }
-        let approval: HostServiceProtocol.PairApproval = polls >= 2
-            ? .init(status: .approved)
-            : .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z")
-        return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(approval))
+        let isApproved = lock.withLock { pollsUntilApproved -= 1; return pollsUntilApproved <= 0 }
+        return try Self.ok(isApproved ? .init(status: .approved) : Self.pending(hostNonce: nil))
     }
 
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
-        let code = body.flatMap { try? JSONDecoder().decode(HostServiceProtocol.PairRequest.self, from: $0) }?.pairingCode
-        switch code?.uppercased() {
-        case "K7QM-2XPA":
-            let paired = HostServiceProtocol.PairResponse(deviceId: "ui-testing", deviceToken: UITestingHostServiceConnection.token, readOnly: false)
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
-        case UITestingHostServiceConnection.readOnlyPairingCode:
-            let paired = HostServiceProtocol.PairResponse(
-                deviceId: "ui-testing-read-only", deviceToken: UITestingHostServiceConnection.readOnlyToken, readOnly: true)
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
-        case Self.pendingApprovalPairingCode:
-            let paired = HostServiceProtocol.PairResponse(
-                deviceId: "ui-testing-pending", deviceToken: UITestingHostServiceConnection.token, readOnly: false,
-                approval: .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z"))
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
+        if url.path() == "/v1/pair/reveal" { return try Self.ok(Self.pending(hostNonce: nil)) }
+        let code = body.flatMap { try? JSONDecoder().decode(HostServiceProtocol.PairRequest.self, from: $0) }?.pairingCode.uppercased()
+        switch code {
+        case "K7QM-2XPA", Self.pendingApprovalPairingCode, UITestingHostServiceConnection.readOnlyPairingCode:
+            let readOnly = code == UITestingHostServiceConnection.readOnlyPairingCode
+            lock.withLock { pollsUntilApproved = code == Self.pendingApprovalPairingCode ? 2 : 1 }
+            return try Self.ok(HostServiceProtocol.PairResponse(
+                deviceId: "ui-testing", deviceToken: readOnly ? UITestingHostServiceConnection.readOnlyToken : UITestingHostServiceConnection.token,
+                readOnly: readOnly, approval: Self.pending(hostNonce: PairingNonce.random().hex)))
         case "OLD0-CODE":
             return try Self.error(.pairingCodeExpired)
         default:

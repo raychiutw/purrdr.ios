@@ -137,6 +137,8 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
             return Finding(
                 kind: .agents, headline: String(localized: "Your coding agents aren’t ready on the host"),
                 steps: [Step(String(localized: "Open your coding agents on the host, then try again."))])
+        case let error as HostPairingError:
+            return pairingFinding(error, method: method)
         case let error as HostServiceError:
             return identityFinding(for: error, method: method) ?? purrdrNotAnswering
         default:
@@ -184,7 +186,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         let checkFirst = Step(String(localized: "If you didn’t change it, don’t connect. Check the host first."))
         switch error {
         case .pairingCodeInvalid:
-            return Finding(kind: kind, headline: String(localized: "This pairing code didn’t work"), steps: newCodeSteps)
+            return Finding(kind: kind, headline: String(localized: "This pairing code doesn’t work, or nobody can approve this device yet"), steps: newCodeSteps)
         case .pairingCodeExpired:
             return Finding(kind: kind, headline: String(localized: "This pairing code expired"), steps: newCodeSteps)
         case .notPaired:
@@ -224,9 +226,36 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
 
     private static var newCodeSteps: [Step] {
         [
-            Step(String(localized: "On the host, run this to get a new code:"), command: "purrdr-host-service pair"),
+            Step(String(localized: "On the host, run this to get a new code:"), command: "purrdr pair --wait"),
+            Step(String(localized: "Leave that screen open until this device is connected.")),
             Step(String(localized: "Enter the new code here.")),
         ]
+    }
+
+    /// 配對停下來:一律要使用者重新開始,沒有略過或退回的選項。
+    private static func pairingFinding(_ error: HostPairingError, method: HostConfiguration.ConnectionMethod?) -> Finding {
+        let kind: Segment.Kind = method == .https ? .link : method == .relay ? .relay : .signIn
+        switch error {
+        case .hostServiceOutdated:
+            return Finding(
+                kind: .purrdr, headline: String(localized: "Purrdr on the host is out of date"),
+                steps: [Step(String(localized: "On the host, run this:"), command: "purrdr-host-service update")] + newCodeSteps)
+        case .addressNotSupported:
+            return Finding(
+                kind: kind, headline: String(localized: "What you entered can’t be used to pair"),
+                steps: [
+                    Step(String(localized: "On the host, run this to get a new code:"), command: "purrdr pair --wait"),
+                    Step(String(localized: "Then enter exactly what it shows.")),
+                ])
+        case .stopped:
+            return Finding(kind: kind, headline: String(localized: "Pairing stopped"), steps: newCodeSteps)
+        case .timedOut:
+            return Finding(kind: kind, headline: String(localized: "The host didn’t finish pairing in time"), steps: newCodeSteps)
+        case .denied:
+            return Finding(kind: kind, headline: String(localized: "The request was declined"), steps: newCodeSteps)
+        case .expired:
+            return Finding(kind: kind, headline: String(localized: "Time ran out"), steps: newCodeSteps)
+        }
     }
 
     private static var purrdrNotAnswering: Finding {

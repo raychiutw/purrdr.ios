@@ -53,7 +53,7 @@ struct AddHostGuideHTTPSTests {
         model.advance()
         #expect(model.step == .pair)
         #expect(model.pages == [.system, .kind, .install, .pair])
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair --wait"])
         #expect(model.progress.total == 5)
         #expect(model.progress.position == 4)
     }
@@ -89,7 +89,7 @@ struct AddHostGuideHTTPSTests {
         let model = try await Self.rig().model
         Self.atInstall(model)
         model.advance()
-        let notFound = model.pairInstructions.map(\.text).filter { $0.contains("purrdr pair") }
+        let notFound = model.pairInstructions.map(\.text).filter { $0.contains("purrdr pair isn’t") }
         #expect(notFound.contains { $0.contains("new terminal window") && $0.contains("full path") })
     }
 

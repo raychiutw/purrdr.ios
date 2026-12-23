@@ -73,7 +73,7 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
             case .panelNotFound: .panelNotFound
             case .notReached: .notReached
             case .modeNotInCycle: .modeNotInCycle
-            case .unrecognized: nil
+            case .inputNotEmpty, .confirmNotSessionOnly, .unrecognized: nil
             }
         }
         controls = ReportedAgentControls(wire.controls)

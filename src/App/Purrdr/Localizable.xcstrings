@@ -7735,6 +7735,17 @@
         }
       }
     },
+    "Go to the screen on the host that shows the pairing code. Or open Purrdr on a device you already use with this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到主機上顯示配對碼的那個畫面。或在已經連著這台主機的裝置上打開 Purrdr。"
+          }
+        }
+      }
+    },
     "Google API key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8345,6 +8356,17 @@
         }
       }
     },
+    "IP or URL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP 或網址"
+          }
+        }
+      }
+    },
     "Icon" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8792,17 +8814,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中斷 agent 目前這一輪。按住可強制結束。"
-          }
-        }
-      }
-    },
-    "IP or URL" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IP 或網址"
           }
         }
       }
@@ -9282,6 +9293,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "深入了解"
+          }
+        }
+      }
+    },
+    "Leave that screen open until this device is connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置連上之前，不要關掉那個畫面。"
+          }
+        }
+      }
+    },
+    "Leave the screen on the host open until this device is connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置連上之前，不要關掉主機上的畫面。"
           }
         }
       }
@@ -11662,13 +11695,13 @@
         }
       }
     },
-    "On the host, run purrdr pair in a terminal and leave it open." : {
+    "On the host, run purrdr pair --wait in a terminal and leave it open." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機的終端機執行 purrdr pair，並保持開啟。"
+            "value" : "在主機的終端機執行 purrdr pair --wait，並保持開啟。"
           }
         }
       }
@@ -11889,28 +11922,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
-          }
-        }
-      }
-    },
-    "Open Purrdr on a device you already use with this host, or go to the terminal where purrdr pair is running." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在已經連著這台主機的裝置上開啟 Purrdr，或到主機上執行 purrdr pair 的終端機。"
-          }
-        }
-      }
-    },
-    "Open Purrdr on a device you already use with this host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在已經連著這台主機的裝置上打開 Purrdr。"
           }
         }
       }
@@ -12531,6 +12542,28 @@
         }
       }
     },
+    "Pairing stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對停止了"
+          }
+        }
+      }
+    },
+    "Pairing stopped because the host didn’t answer the way it should. On the host, run purrdr pair --wait to get a new code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的回應不正確，所以配對停止了。請在主機執行 purrdr pair --wait，取得新的配對碼。"
+          }
+        }
+      }
+    },
     "Pane" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12961,13 +12994,13 @@
         }
       }
     },
-    "Point the camera at the QR code shown by purrdr pair." : {
+    "Point the camera at the QR code shown by purrdr pair, and leave that screen open." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "把相機對準 purrdr pair 顯示的 QR code。"
+            "value" : "把相機對準 purrdr pair 顯示的 QR code，不要關掉那個畫面。"
           }
         }
       }
@@ -13672,6 +13705,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上的 Purrdr 版本太舊。請到「設定 > 主機」開啟這台主機，點「安裝或更新主機服務」。"
+          }
+        }
+      }
+    },
+    "Purrdr on this host needs an update before you can pair. Update it on the host, then get a new pairing code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 Purrdr 要先更新才能配對。請在主機上更新，再取得新的配對碼。"
           }
         }
       }
@@ -14987,6 +15031,17 @@
         }
       }
     },
+    "Run this on the host, and leave that screen open:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這個指令，不要關掉那個畫面："
+          }
+        }
+      }
+    },
     "Run this on the host, then pull down on the host page to check again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14994,17 +15049,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在主機上執行這個指令，再回主機頁往下拉重新檢查。"
-          }
-        }
-      }
-    },
-    "Run this on the host:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在主機上執行這個指令："
           }
         }
       }
@@ -18560,6 +18604,28 @@
         }
       }
     },
+    "The host didn’t finish pairing in time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有及時完成配對"
+          }
+        }
+      }
+    },
+    "The host didn’t finish pairing in time. On the host, run purrdr pair --wait to get a new code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有及時完成配對。請在主機執行 purrdr pair --wait，取得新的配對碼。"
+          }
+        }
+      }
+    },
     "The host didn’t let this account sign in. Edit the host to check the account name and sign-in method." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19088,6 +19154,17 @@
         }
       }
     },
+    "Then enter exactly what it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然後照畫面顯示的內容輸入。"
+          }
+        }
+      }
+    },
     "Then scan the QR code again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19319,17 +19396,6 @@
         }
       }
     },
-    "This host uses its own certificate, which this device can’t check on its own. To make sure it’s your host, compare the TLS fingerprint below with the one on the host. Purrdr will then only accept this key." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機使用自己的憑證，這支裝置無法自行驗證。為確認它真的是你的主機，請把下面的 TLS 指紋與主機上顯示的比對。信任後，Purrdr 之後只認這把金鑰。"
-          }
-        }
-      }
-    },
     "This Host’s Identity Changed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19337,17 +19403,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機的身分變了"
-          }
-        }
-      }
-    },
-    "This is the first time Purrdr connects to %@. Trust this host’s TLS key?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這是 Purrdr 第一次連到 %@。要信任這台主機的 TLS 金鑰嗎？"
           }
         }
       }
@@ -19425,6 +19480,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個位址有回應，但不是 Purrdr。請檢查 Port。在那台主機上執行 purrdr status 就能看到。"
+          }
+        }
+      }
+    },
+    "This address can’t be used to pair. On the host, run purrdr pair --wait and use the address it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個位址不能用來配對。請在主機執行 purrdr pair --wait，使用畫面上的位址。"
           }
         }
       }
@@ -20705,6 +20771,17 @@
         }
       }
     },
+    "This host uses its own certificate, which this device can’t check on its own. To make sure it’s your host, compare the TLS fingerprint below with the one on the host. Purrdr will then only accept this key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機使用自己的憑證，這支裝置無法自行驗證。為確認它真的是你的主機，請把下面的 TLS 指紋與主機上顯示的比對。信任後，Purrdr 之後只認這把金鑰。"
+          }
+        }
+      }
+    },
     "This host will get new versions earlier, but they may be less stable." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20812,6 +20889,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 第一次連到 %@，要信任這台主機嗎？"
+          }
+        }
+      }
+    },
+    "This is the first time Purrdr connects to %@. Trust this host’s TLS key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是 Purrdr 第一次連到 %@。要信任這台主機的 TLS 金鑰嗎？"
           }
         }
       }
@@ -21135,13 +21223,24 @@
         }
       }
     },
-    "This pairing code didn’t work" : {
+    "This pairing code doesn’t work, or nobody can approve this device yet" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這組配對碼無法使用"
+            "value" : "配對碼無法使用，或目前沒有人能核准這支裝置"
+          }
+        }
+      }
+    },
+    "This pairing code doesn’t work, or nobody can approve this device yet. On the host, run purrdr pair --wait, leave that screen open, and use the new code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對碼無法使用，或目前沒有人能核准這支裝置。請在主機執行 purrdr pair --wait，不要關掉那個畫面，再用新的配對碼。"
           }
         }
       }
@@ -21157,24 +21256,13 @@
         }
       }
     },
-    "This pairing code expired. On the host, run purrdr-host-service pair again for a new code." : {
+    "This pairing code expired. On the host, run purrdr pair --wait, leave that screen open, and use the new code." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個配對碼已過期。請在那台主機再執行一次 purrdr-host-service pair，取得新的配對碼。"
-          }
-        }
-      }
-    },
-    "This pairing code isn’t valid or was already used. On the host, run purrdr-host-service pair again for a new code." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個配對碼不正確或已經用過。請在那台主機再執行一次 purrdr-host-service pair，取得新的配對碼。"
+            "value" : "這個配對碼已過期。請在主機執行 purrdr pair --wait，不要關掉那個畫面，再用新的配對碼。"
           }
         }
       }
@@ -21520,6 +21608,17 @@
         }
       }
     },
+    "To change the HTTPS port, run this on that host after installing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要改 HTTPS 埠，安裝後在那台主機上執行這行。"
+          }
+        }
+      }
+    },
     "To check it yourself, run this on that host and compare:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21619,24 +21718,13 @@
         }
       }
     },
-    "To change the HTTPS port, run this on that host after installing." : {
+    "To use Tailscale, run purrdr tailscale set on that host. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. Then run purrdr pair --wait to scan the QR code or type the address." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要改 HTTPS 埠，安裝後在那台主機上執行這行。"
-          }
-        }
-      }
-    },
-    "To use Tailscale, run purrdr tailscale set on that host. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. Then run purrdr pair to scan the QR code or type the address." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要用 Tailscale 時，先在那台主機上執行 purrdr tailscale set。第一次會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。接著執行 purrdr pair，掃 QR code 或輸入位址。"
+            "value" : "要用 Tailscale 時，先在那台主機上執行 purrdr tailscale set。第一次會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。接著執行 purrdr pair --wait，掃 QR code 或輸入位址。"
           }
         }
       }
@@ -21850,6 +21938,17 @@
         }
       }
     },
+    "Trust This Host’s TLS Key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要信任這台主機的 TLS 金鑰嗎？"
+          }
+        }
+      }
+    },
     "Trust this host?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21862,17 +21961,6 @@
       }
     },
     "Trust this host’s TLS key?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要信任這台主機的 TLS 金鑰嗎？"
-          }
-        }
-      }
-    },
-    "Trust This Host’s TLS Key?" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -22594,6 +22682,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新主機上的 Purrdr 主機服務，再試一次。"
+          }
+        }
+      }
+    },
+    "Update the Purrdr host service on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上更新 Purrdr 主機服務。"
           }
         }
       }
@@ -23430,6 +23529,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要開什麼"
+          }
+        }
+      }
+    },
+    "What you entered can’t be used to pair" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入的內容不能用來配對"
           }
         }
       }

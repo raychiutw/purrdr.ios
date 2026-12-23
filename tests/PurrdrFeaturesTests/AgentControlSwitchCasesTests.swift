@@ -20,6 +20,8 @@ struct AgentControlSwitchCasesTests {
         "not_applied/not_reached": (.notApplied, .notReached, .notReached),
         "busy/waiting_for_answer": (.busy, .waitingForAnswer, .waitingForAnswer),
         "not_applied/panel_not_found": (.notApplied, .panelNotFound, .panelNotFound),
+        "not_applied/input_not_empty": (.notApplied, nil, .notApplied),
+        "not_applied/confirm_not_session_only": (.notApplied, nil, .notApplied),
         "not_applied/mode_not_in_cycle": (.notApplied, .modeNotInCycle, .modeNotInCycle),
     ]
 

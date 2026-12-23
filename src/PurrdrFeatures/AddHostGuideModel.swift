@@ -596,7 +596,7 @@ public final class AddHostGuideModel {
                 text: String(localized: "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue.")),
             AddHostGuideInstruction(text: String(localized: "That host also needs herdr 0.9.5 or later.")),
             AddHostGuideInstruction(
-                text: String(localized: "To use Tailscale, run purrdr tailscale set on that host. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. Then run purrdr pair to scan the QR code or type the address.")),
+                text: String(localized: "To use Tailscale, run purrdr tailscale set on that host. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. Then run purrdr pair --wait to scan the QR code or type the address.")),
             AddHostGuideInstruction(
                 text: String(localized: "Want to change a setting first? Open this section."),
                 details: installAdvancedInstructions(isWindows: isWindows),
@@ -650,7 +650,8 @@ public final class AddHostGuideModel {
     public var pairInstructions: [AddHostGuideInstruction] {
         [
             AddHostGuideInstruction(
-                text: String(localized: "Paste this line too. A QR code appears on that host."), command: "purrdr pair"),
+                text: String(localized: "Paste this line too. A QR code appears on that host."), command: "purrdr pair --wait"),
+            AddHostGuideInstruction(text: String(localized: "Leave that screen open until this device is connected.")),
             AddHostGuideInstruction(
                 text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
         ]

@@ -630,7 +630,7 @@ public actor HTTPSHostConnection: HostConnection {
         case .filesOutOfScope, .filesNotFound, .filesAlreadyExists, .filesVersionMismatch, .filesTooLarge, .filesNotUtf8,
             .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported,
             .codexPaneTitleConfigNotFound, .codexPaneTitleConfigUnsafe, .codexPaneTitlePermissionDenied, .codexPaneTitleFailed: HostServiceError.unexpectedResponse
-        case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
+        case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch, .valueNotOffered, .launchOptionsUnsupported: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
 

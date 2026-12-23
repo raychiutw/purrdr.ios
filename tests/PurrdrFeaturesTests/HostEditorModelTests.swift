@@ -101,6 +101,18 @@ struct HostEditorModelTests {
         #expect(saved.name == "Studio")
     }
 
+    @Test("SSH 測試成功後推入公鑰頁再回來:測試結果還在,可以直接儲存")
+    func pushingASubpageKeepsTheTestResult() async throws {
+        let model = HostEditorModel(store: MemoryHostStore(), makeChannel: ChannelFactory(await Self.healthyHost()).make)
+        Self.fill(model)
+        await model.test()
+
+        model.screenClosed()
+
+        guard case .tested = model.phase else { Issue.record("測試結果不見了:\(model.phase)"); return }
+        #expect(model.canSave)
+    }
+
     @Test("連線測試之後改了任何欄位，就要重新測試才能儲存")
     func editingInvalidatesTest() async {
         let factory = ChannelFactory(await Self.healthyHost())

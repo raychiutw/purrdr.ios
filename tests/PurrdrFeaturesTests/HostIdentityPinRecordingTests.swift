@@ -63,7 +63,7 @@ struct HostIdentityPinRecordingTests {
         let access = HostServiceAccess.ungated(tokens: tokens, deviceName: "iPhone") { _, _ in connection }
         let flow = HostConnectionFlow(
             store: MemoryHostStore(), existing: existing, credentials: HostCredentials(), hostService: access,
-            makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
+            makeChannel: ChannelFactory().make, sleep: approvalPollsImmediately)
         let draft = HostConnectionDraft(name: "Studio", connection: .https(Self.address, pairingCode: nil))
 
         await flow.test(draft)

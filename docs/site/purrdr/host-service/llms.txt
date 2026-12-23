@@ -102,7 +102,7 @@ Read `error.message` (it states what happened and why) and fix the cause (for ex
 ## After installing
 
 - Show the user `https_address` (it includes the port when it is not 443).
-- Pair the iPhone/iPad: run `purrdr pair` (or `pair_command`, which uses the full path) on the computer; it shows a QR code, the HTTPS address and a one-time pairing code. `purrdr pair --read-only` makes a watch-only device. Open a new terminal first if `purrdr` is not found yet (PATH change), or run `pair_command`.
+- Pair the iPhone/iPad: run `purrdr pair` (or `pair_command`, which uses the full path) on the computer; it shows a QR code, the HTTPS address and a one-time pairing code. With `--wait` it stays until the device is paired: the phone shows a 6-digit code to type on that screen (or on an already paired device), so do not close it before then. `purrdr pair --read-only` makes a watch-only device. Open a new terminal first if `purrdr` is not found yet (PATH change), or run `pair_command`.
 - Other commands: `purrdr status`, `purrdr devices`, `purrdr revoke <device id>`, `purrdr update [--check] [--yes]`, `purrdr version`, `purrdr uninstall`.
 
 ## Changing settings later

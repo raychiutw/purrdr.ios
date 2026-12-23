@@ -299,7 +299,7 @@ struct HostEditorView<Bottom: View>: View {
                         .accessibilityIdentifier("hostEditor.addressNeedsHTTPS")
                 }
                 Text("On the host, install the Purrdr host service and run the command below. Then scan the QR code it shows.")
-                InstructionView(instruction: AddHostGuideInstruction(text: String(localized: "Run this on the host:"), command: HostEditorModel.hostServicePairCommand))
+                InstructionView(instruction: AddHostGuideInstruction(text: String(localized: "Run this on the host, and leave that screen open:"), command: HostEditorModel.hostServicePairCommand))
                 Link("How to Install the Host Service", destination: PurrdrLinks.hostServiceGuide)
                     .accessibilityIdentifier("hostEditor.hostServiceGuide")
             }
