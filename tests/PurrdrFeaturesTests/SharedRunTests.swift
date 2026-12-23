@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrFeatures
+import PurrdrTestSupport
 import Testing
 
 /// 多個視窗看同一份 Agent 列表時，即時更新只跑一份(#31):最後一個看的視窗離開才停。
@@ -23,9 +24,7 @@ struct SharedRunTests {
     }
 
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<400 where !condition() {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        await pollWhile { !condition() }
         #expect(condition())
     }
 

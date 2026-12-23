@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 原始碼守門 helper 本身的測試(#673):遞迴、去註解、去字串、token 比對、行號。
@@ -176,5 +177,29 @@ struct SourceScanTests {
         let topBar = try SourceScan.file("TopBarViews.swift")
         #expect(topBar.contains(".searchable("))
         #expect(throws: SourceScanError.self) { try SourceScan.file("NoSuchFile.swift") }
+    }
+
+    @Test("整檔切片的索引與固定字串快篩,結果和逐位置比對一樣(#1625)", arguments: [
+        "Capsule()", ".frame(width:", "*Error*", "\"*.circle*\"", ".tint(.red)", "Button(", "func body", "NoSuchThing()",
+    ])
+    func indexedMatchingEqualsLinearMatching(pattern: String) {
+        var total = 0
+        for source in SourceScan.files(.features) {
+            var linear = source.all
+            linear.index = nil
+            let indexed = source.all.matches(pattern)
+            #expect(indexed == linear.matches(pattern), "\(source.name) \(pattern)")
+            total += indexed.count
+        }
+        #expect((total == 0) == (pattern == "NoSuchThing()"), "樣本要真的有命中:\(pattern) → \(total)")
+    }
+
+    @Test("token 原文一定是檔案原文的一段(固定字串快篩的前提)")
+    func tokenTextsAreSubstringsOfTheSource() throws {
+        for source in SourceScan.files(.features) + SourceScan.files(.core) {
+            let text = try #require(source.all.index).text
+            let missing = Set(source.tokens.map(\.text)).filter { !$0.isEmpty && !text.containsBytes($0) }
+            #expect(missing.isEmpty, "\(source.name) \(missing)")
+        }
     }
 }

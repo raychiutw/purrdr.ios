@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 原始碼掃描共用工具(#913):快取與預編譯的行為,以及與舊的 `range(of:options:)` 判斷一致。
@@ -27,5 +28,23 @@ struct SourceTreeTests {
             let legacy = patterns.filter { text.range(of: $0, options: .regularExpression) != nil }
             #expect(compiled.matches(in: text) == legacy, "\(text)")
         }
+    }
+
+    @Test("快篩用的固定字串:只在任何命中都一定含有時才取", arguments: [
+        (#"\bHerdrWire\b"#, "HerdrWire"), (#"HostFiles\.longRunning"#, "HostFiles"), (#"WindowsScripts\.(a|b)\b"#, "WindowsScripts"),
+        (#"colou?r"#, "colo"), (#"abcd*"#, "abc"), (#"abcd+"#, "abcd"),
+        (#"Foo|Bar"#, nil), (#"(?i)foo"#, nil), (#"\.environment"#, nil), (#"ab"#, nil), (#"[Ff]oobar"#, nil),
+    ] as [(String, String?)])
+    func requiredLiteral(pattern: String, literal: String?) {
+        #expect(CompiledPatterns.requiredLiteral(of: pattern) == literal)
+    }
+
+    @Test("位元組搜尋:找得到、找不到、子字串與多位元組文字", arguments: [
+        ("let a = Probe()", "Probe", true), ("let a = 1", "Probe", false), ("中文診斷", "文診", true),
+        ("abc", "abcd", false), ("", "a", false), ("abc", "", false),
+    ])
+    func containsBytes(text: String, literal: String, expected: Bool) {
+        #expect(text.containsBytes(literal) == expected)
+        #expect(Substring(text).containsBytes(literal) == expected)
     }
 }

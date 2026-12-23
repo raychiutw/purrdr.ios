@@ -1,4 +1,6 @@
 import Foundation
+import PurrdrTestSupport
+import Synchronization
 import Testing
 import PurrdrCore
 @testable import PurrdrDesign
@@ -85,7 +87,7 @@ struct ColorHexGuardTests {
     static let root = URL(filePath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    struct Scanned {
+    struct Scanned: Sendable {
         var path: String
         var text: String
     }
@@ -93,7 +95,18 @@ struct ColorHexGuardTests {
     /// 終端機與第三方資源。
     static let thirdPartyOrTerminal = ["/Resources/", "PaneTerminalView.swift", "XtermPalette", "TerminalColorScheme.swift"]
 
+    private static let fileCache = Mutex<[String: [Scanned]]>([:])
+
+    /// 同一進程內每個「資料夾 × 副檔名」只讀一次:好幾條守門掃同一批檔案。
     static func files(under folder: String, extensions: Set<String>) -> [Scanned] {
+        let key = "\(folder)|\(extensions.sorted().joined(separator: ","))"
+        if let cached = fileCache.withLock({ $0[key] }) { return cached }
+        let loaded = load(under: folder, extensions: extensions)
+        fileCache.withLock { $0[key] = loaded }
+        return loaded
+    }
+
+    private static func load(under folder: String, extensions: Set<String>) -> [Scanned] {
         guard let walker = FileManager.default.enumerator(at: root.appending(path: folder), includingPropertiesForKeys: nil) else { return [] }
         var result: [Scanned] = []
         for case let url as URL in walker where extensions.contains(url.pathExtension) {
@@ -133,20 +146,46 @@ struct ColorHexGuardTests {
         return stride(from: 0, to: 6, by: 2).compactMap { Int(String(digits[$0 ..< $0 + 2]), radix: 16) }
     }
 
-    /// 快篩(單趟位元組掃描,不走 Foundation 的字串搜尋):行內有 `#` 後接十六進位字元、`rgb`、`0x` 或 `red` 才可能有色碼
-    /// (`#1416` 這種 issue 編號也會過,交給正規式判斷)。
-    static func mayContainColor(_ line: String) -> Bool {
-        var found = false
-        var one: UInt8 = 0, two: UInt8 = 0
+    /// 一行裡可能有哪幾種寫法。快篩是單趟位元組掃描(Debug 建置下 Swift Regex 每行都跑要 80 秒,#1476、#1625):
+    /// 每條正規式只在它必定含有的字樣出現時才跑。
+    struct ColorMarkers {
+        /// `#` 後接至少 3 個十六進位字元(`#expect`、`#1` 這類不算)。
+        var hash = false
+        /// `rgb(` 或 `rgba(`。
+        var rgb = false
+        /// `0x` 後接十六進位字元。
+        var integer = false
+        /// `red:`。
+        var labelled = false
+        var any: Bool { hash || rgb || integer || labelled }
+    }
+
+    static func colorMarkers(in line: String) -> ColorMarkers {
         func isHex(_ b: UInt8) -> Bool { (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x46) || (b >= 0x61 && b <= 0x66) }
-        for byte in line.utf8 {
-            if one == UInt8(ascii: "#"), isHex(byte) { found = true; break }
-            if one == UInt8(ascii: "0"), byte == UInt8(ascii: "x") { found = true; break }
-            if two == UInt8(ascii: "r"), one == UInt8(ascii: "g"), byte == UInt8(ascii: "b") { found = true; break }
-            if two == UInt8(ascii: "r"), one == UInt8(ascii: "e"), byte == UInt8(ascii: "d") { found = true; break }
-            two = one; one = byte
+        var line = line
+        return line.withUTF8 { bytes in
+            var markers = ColorMarkers()
+            let count = bytes.count
+            var index = 0
+            while index < count {
+                let byte = bytes[index]
+                if byte == UInt8(ascii: "#") {
+                    if index + 3 < count, isHex(bytes[index + 1]), isHex(bytes[index + 2]), isHex(bytes[index + 3]) { markers.hash = true }
+                } else if byte == UInt8(ascii: "0") {
+                    if index + 2 < count, bytes[index + 1] == UInt8(ascii: "x"), isHex(bytes[index + 2]) { markers.integer = true }
+                } else if byte == UInt8(ascii: "r"), index + 3 < count {
+                    if bytes[index + 1] == UInt8(ascii: "e"), bytes[index + 2] == UInt8(ascii: "d"), bytes[index + 3] == UInt8(ascii: ":") {
+                        markers.labelled = true
+                    }
+                    if bytes[index + 1] == UInt8(ascii: "g"), bytes[index + 2] == UInt8(ascii: "b"),
+                       bytes[index + 3] == UInt8(ascii: "(") || bytes[index + 3] == UInt8(ascii: "a") {
+                        markers.rgb = true
+                    }
+                }
+                index += 1
+            }
+            return markers
         }
-        return found
     }
 
     // 正規式只建一次:Debug 版每次呼叫都重新解析正規式(掃全 repo 時佔滿 CPU,見 `colors(in:)` 的快篩說明)。
@@ -164,24 +203,24 @@ struct ColorHexGuardTests {
     /// 一行裡所有顏色字面值。
     /// `allowsShortHex`:`#RGB` 簡寫只在網站檔案才當色碼(程式與測試裡的 `#384` 是 issue 編號)。
     static func colors(in line: String, allowsShortHex: Bool = false) -> [(hex: String, rgb: [Int])] {
-        // 快篩:四種寫法各有固定字樣(`#`、`rgb`、`0x`、`red`),都沒有就不必跑正規式。
-        // 這個守門掃全 repo 數十萬行,Debug 版的 Swift Regex 每行都跑要 80 秒,會把 cooperative pool 的執行緒佔住、
-        // 讓同時段所有測試的輪詢與期限一起延遲(#1476 的整批逾時);快篩把它降到秒級。
-        guard mayContainColor(line) else { return [] }
+        // 快篩見 `colorMarkers(in:)`。
+        let markers = colorMarkers(in: line)
+        guard markers.any else { return [] }
         var found: [(String, [Int])] = []
-        for match in line.matches(of: Self.hashHexPattern) {
+        for match in markers.hash ? line.matches(of: Self.hashHexPattern) : [] {
             let hex = String(match.output.1).uppercased()
             if hex.count == 3 && !allowsShortHex { continue }
             found.append((hex.count == 3 ? hex.flatMap { [$0, $0] }.map(String.init).joined() : hex, rgb(fromHex: hex)))
         }
-        for match in line.matches(of: Self.rgbPattern) {
+        for match in markers.rgb ? line.matches(of: Self.rgbPattern) : [] {
             let values = [match.output.1, match.output.2, match.output.3].compactMap { Int($0) }
             found.append((values.map { String(format: "%02X", $0) }.joined(), values))
         }
         // 整數與標籤寫法只看程式碼、不看行尾註解(註解裡的 `0x8BADF00D`、CRC 標準值是說明文字,不是顏色);`#RRGGBB` 與 `rgb()` 連註解都掃。
-        let code = line.firstMatch(of: Self.lineCommentPattern).map { String(line[..<$0.range.lowerBound]) } ?? line
+        guard markers.integer || markers.labelled else { return found }
+        let code = !line.containsBytes("//") ? line : line.firstMatch(of: Self.lineCommentPattern).map { String(line[..<$0.range.lowerBound]) } ?? line
         // 整數寫法:`0xRRGGBB`、底線 `0x21_7A_5C`、8 位 `0xAARRGGBB`／`0xRRGGBBAA`(兩種讀法都檢)。
-        for match in code.matches(of: Self.integerPattern) {
+        for match in markers.integer ? code.matches(of: Self.integerPattern) : [] {
             let hex = String(match.output.1).replacingOccurrences(of: "_", with: "").uppercased()
             if hex.count == 6 {
                 found.append((hex, rgb(fromHex: hex)))
@@ -193,7 +232,7 @@ struct ColorHexGuardTests {
             }
         }
         // 標籤三元組:十進位整數 `red: 33, green: 122, blue: 92`、分數 `red: 0.13`、除法 `red: 33 / 255`。
-        for match in code.matches(of: Self.labelledPattern) {
+        for match in markers.labelled ? code.matches(of: Self.labelledPattern) : [] {
             let parts = (1 ... 6).map { match.output[$0].substring.map(String.init) }
             let pairs = [(parts[0], parts[1]), (parts[2], parts[3]), (parts[4], parts[5])]
             let raws = pairs.compactMap { $0.0.flatMap(Double.init) }
@@ -212,7 +251,7 @@ struct ColorHexGuardTests {
     /// 跨行的寫法(Swift 的 `red: 0x.., green: 0x.., blue: 0x..`、Asset 的 `"red": "0x.."` 分行,icon.json 的 `srgb:r,g,b,a`)。
     static func multilineColors(in text: String) -> [(offset: Int, hex: String, rgb: [Int])] {
         var found: [(Int, String, [Int])] = []
-        guard text.contains("red") || text.contains("srgb") else { return [] }  // 快篩,理由見 `colors(in:)`
+        guard text.containsBytes("red") || text.containsBytes("srgb") else { return [] }  // 快篩,理由見 `colors(in:)`
         func line(of index: String.Index) -> Int { text[..<index].filter { $0 == "\n" }.count + 1 }
         for match in text.matches(of: Self.multilineHexPattern) {
             let values = [match.output.1, match.output.2, match.output.3].compactMap { Int($0, radix: 16) }
@@ -235,7 +274,7 @@ struct ColorHexGuardTests {
         let exemptFiles = Set(fileExceptions.map(\.path))
         for file in files {
             if applyingException && exemptFiles.contains(file.path) { continue }
-            let lines = file.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            let lines = file.text.byteLines
             var candidates: [Hit] = []
             for (index, text) in lines.enumerated() {
                 for color in colors(in: text, allowsShortHex: file.path.hasPrefix("docs/site/")) {
@@ -245,7 +284,7 @@ struct ColorHexGuardTests {
             for color in multilineColors(in: file.text) { candidates.append(Hit(path: file.path, line: color.offset, hex: color.hex, rgb: color.rgb)) }
             for hit in candidates {
                 let text = lines[hit.line - 1]
-                if text.contains("colorHex:exempt") { continue }
+                if text.containsBytes("colorHex:exempt") { continue }
                 if applyingException && isNamedException(hit, lineText: text) { continue }
                 result.append(hit)
             }
@@ -271,10 +310,14 @@ struct ColorHexGuardTests {
     func retiredGreensAreGone() {
         var violations: [String] = []
         for file in Self.files(under: "src", extensions: ["swift", "json", "html", "js", "svg"]) + Self.files(under: "tests", extensions: ["swift"]) {
-            for (index, line) in file.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+            // 快篩:整個檔案(轉大寫一次)沒有任何淘汰的綠,就不逐行轉大寫(逐行做要好幾秒,#1625)。
+            let whole = file.text.uppercased()
+            let present = Self.retired.filter { whole.containsBytes($0) }
+            if present.isEmpty { continue }
+            for (index, line) in file.text.byteLines.enumerated() {
                 let upper = line.uppercased()
-                if upper.contains("COLORHEX:EXEMPT") { continue }
-                let found = Self.retired.filter { upper.contains($0) }
+                if upper.containsBytes("COLORHEX:EXEMPT") { continue }
+                let found = present.filter { upper.containsBytes($0) }
                 let named = Hit(path: file.path, line: index + 1, hex: Self.wifiExceptionHex, rgb: [])
                 if found == [Self.wifiExceptionHex], Self.isNamedException(named, lineText: String(line)) { continue }
                 if !found.isEmpty { violations.append("\(file.path):\(index + 1)") }

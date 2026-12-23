@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// SSH 主機操作移除的守門(#783 第四部分、#776):app 不再經 SSH 做主機操作,全部走主機服務
@@ -123,7 +124,7 @@ struct NoSSHHostOperationsGuardTests {
         var offenders: [String] = []
         for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
             guard !source.url.path.contains("/src/PurrdrDemo/") else { continue }
-            if source.text.contains("HerdrCommand.bridge(") { offenders.append(source.url.lastPathComponent) }
+            if source.contains("HerdrCommand.bridge(") { offenders.append(source.url.lastPathComponent) }
         }
         #expect(offenders.isEmpty, "Demo 以外仍開 herdr bridge:\(offenders)")
     }
@@ -137,7 +138,7 @@ struct NoSSHHostOperationsGuardTests {
         var offenders: [String] = []
         for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
             guard source.url.lastPathComponent != "HostServiceProtocol.swift" else { continue }
-            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+            for token in banned where source.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
         }
         #expect(offenders.isEmpty, "仍有 relay.access 呼叫:\(offenders)")
     }
@@ -152,7 +153,7 @@ struct NoSSHHostOperationsGuardTests {
         ]
         var offenders: [String] = []
         for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) where source.url.lastPathComponent != "HostServiceProtocol.swift" {
-            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+            for token in banned where source.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
         }
         #expect(offenders.isEmpty, "仍有 app 端的控制切換程序:\(offenders)")
     }
@@ -167,7 +168,7 @@ struct NoSSHHostOperationsGuardTests {
         ]
         var offenders: [String] = []
         for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
-            for token in banned where source.text.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
+            for token in banned where source.contains(token) { offenders.append("\(source.url.lastPathComponent): \(token)") }
         }
         #expect(offenders.isEmpty, "仍有主機分享的程式:\(offenders)")
         #expect(!FileManager.default.fileExists(atPath: Self.root.appending(path: "src/PurrdrCore/HostShareLink.swift").path))

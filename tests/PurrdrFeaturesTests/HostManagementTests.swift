@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -137,7 +137,9 @@ struct HostManagementTests {
             tokens: InMemoryDeviceTokenStore(tokens: storedToken.map { [office.id: $0] } ?? [:]), makeBridgeConnection: { _, _ in service.connection() })
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostConsent: consent, credentials: HostCredentials(deviceKey: deviceKey),
-            hostService: access, makeChannel: ChannelFactory(target, target).make)
+            hostService: access, // 退役工作的 20 秒期限是真實時間:CI 滿載時期限先到就取消撤銷,要等的請求永遠不會送出(#1625)。這裡期限永不到。
+            retirementExecutor: TaskRetirementExecutor(sleep: { _ in try await suspendUntilCancelled() }),
+            makeChannel: ChannelFactory(target, target).make)
         model.load()
         return (model, office, service, consent, target, deviceKey)
     }

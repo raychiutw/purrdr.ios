@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// effort 一律稱「推理強度」(GLOSSARY「推理強度」,#1554):程式、測試、catalog 與文件不留舊稱。
@@ -30,7 +31,7 @@ struct EffortWordingGuardTests {
         var hits: [String] = []
         for file in Self.files() {
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
-            for word in Self.avoided where text.contains(word) { hits.append("\(file.path.replacingOccurrences(of: Self.root.path + "/", with: "")):\(word)") }
+            for word in Self.avoided where text.containsBytes(word) { hits.append("\(file.path.replacingOccurrences(of: Self.root.path + "/", with: "")):\(word)") }
         }
         #expect(hits.isEmpty, "請改稱「推理強度」:\n\(hits.joined(separator: "\n"))")
     }

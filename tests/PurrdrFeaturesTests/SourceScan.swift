@@ -1,4 +1,6 @@
 import Foundation
+import PurrdrTestSupport
+import Synchronization
 
 /// 原始碼守門的共用 helper(#673):遞迴列出指定 target 的 Swift 檔,去掉註解,字串字面值收成單一 token,
 /// 以 token 比對(空白、換行與縮排不影響結果),命中時回報檔案與行號。
@@ -32,19 +34,86 @@ struct SourceMatch: Equatable {
     var location: String { "\(file):\(line)" }
 }
 
+/// 一個檔案的 token 位置索引(token 原文 → 出現位置,由小到大),第一次比對時建立。
+/// 守門逐 pattern 掃整個 src,每個位置都比一次在 Debug 建置下要好幾秒、佔住 cooperative 執行緒(#1625);
+/// 有索引只需要看 pattern 裡最少見那個 token 出現的地方。
+final class SourceTokenIndex: Sendable {
+    /// 原始檔全文:pattern 的固定字串不在裡面就一定不會命中,連索引都不用建。
+    let text: String
+    private let positions = Mutex<[String: [Int]]?>(nil)
+
+    init(text: String) {
+        var text = text
+        text.makeContiguousUTF8()
+        self.text = text
+    }
+
+    func positions(in tokens: [SourceToken]) -> [String: [Int]] {
+        positions.withLock { cached in
+            if let cached { return cached }
+            var built: [String: [Int]] = [:]
+            for index in tokens.indices { built[tokens[index].text, default: []].append(index) }
+            cached = built
+            return built
+        }
+    }
+}
+
+/// 切好的 pattern:每個字串只切一次。
+private struct SourcePattern: Sendable {
+    var wanted: [SourceToken]
+    /// 萬用字元的判斷(`String.contains`)每個 pattern 只做一次,不放在逐 token 比對裡。
+    var wildcard: [Bool]
+    /// 任何命中都一定出現在原文裡的最長固定字串(某個 token,或萬用字元之間的一段);沒有可用的是 `nil`。
+    var literal: String?
+
+    private static let cache = Mutex<[String: SourcePattern]>([:])
+
+    static func compiled(_ pattern: String) -> SourcePattern {
+        if let cached = cache.withLock({ $0[pattern] }) { return cached }
+        let wanted = SourceScanner.scan(pattern, wildcards: true).tokens
+        let fragments = wanted.flatMap { $0.text.split(separator: "*").map(String.init) }
+        let compiled = SourcePattern(
+            wanted: wanted, wildcard: wanted.map { ($0.kind == .identifier || $0.kind == .string) && $0.text.contains("*") },
+            literal: fragments.max { $0.utf8.count < $1.utf8.count })
+        cache.withLock { $0[pattern] = compiled }
+        return compiled
+    }
+}
+
 /// token 的一段連續範圍(整個檔案、一個宣告、一個大括號區塊或一個修飾鏈)。
 struct SourceSlice {
     var file: String
-    var tokens: [SourceToken]
+    var tokens: [SourceToken] { didSet { index = nil } }
+    /// 只有整個檔案的切片帶索引;其餘切片很小,逐位置比對。
+    var index: SourceTokenIndex?
+
+    init(file: String, tokens: [SourceToken], index: SourceTokenIndex? = nil) {
+        self.file = file
+        self.tokens = tokens
+        self.index = index
+    }
 
     func matches(_ pattern: String) -> [SourceMatch] {
-        let wanted = SourceScanner.scan(pattern, wildcards: true).tokens
+        let compiled = SourcePattern.compiled(pattern)
+        let wanted = compiled.wanted, wildcard = compiled.wildcard
         guard !wanted.isEmpty, tokens.count >= wanted.count else { return [] }
-        // 萬用字元的判斷(`String.contains`)每個 pattern 只做一次:放在逐 token 比對裡,
-        // Debug 建置下整個 src 掃一輪要幾十秒,會佔住 cooperative 執行緒(同 #1478 的 ColorHexGuardTests)。
-        let wildcard = wanted.map { ($0.kind == .identifier || $0.kind == .string) && $0.text.contains("*") }
+        let last = tokens.count - wanted.count
+        var starts: [Int]?
+        if let index {
+            if let literal = compiled.literal, !index.text.containsBytes(literal) { return [] }
+            let positions = index.positions(in: tokens)
+            var fewest = Int.max
+            for offset in wanted.indices where !wildcard[offset] {
+                let found = positions[wanted[offset].text] ?? []
+                if found.count >= fewest { continue }
+                fewest = found.count
+                starts = found.compactMap { $0 >= offset && $0 - offset <= last ? $0 - offset : nil }
+                if found.isEmpty { return [] }
+            }
+        }
         var result: [SourceMatch] = []
-        for start in 0 ... (tokens.count - wanted.count) {
+        for start in starts ?? Array(0 ... last) {
             var hit = true
             for offset in wanted.indices {
                 let expected = wanted[offset], actual = tokens[start + offset]
@@ -149,7 +218,7 @@ struct SourceFile {
         let scanned = SourceScanner.scan(text)
         self.name = name
         comments = scanned.comments
-        all = SourceSlice(file: name, tokens: scanned.tokens)
+        all = SourceSlice(file: name, tokens: scanned.tokens, index: SourceTokenIndex(text: text))
     }
 
     var tokens: [SourceToken] { all.tokens }
@@ -200,15 +269,19 @@ enum SourceScan {
             defer { lock.unlock() }
             if let cached = storage[key] { return cached }
             let loaded = load()
-            storage[key] = loaded
+            if !loaded.isEmpty { storage[key] = loaded }
             return loaded
         }
     }
 
     private static let cache = Cache()
 
-    /// 資料夾底下(遞迴,含子資料夾)所有 `.swift`,依路徑排序。
+    /// 資料夾底下(遞迴,含子資料夾)所有 `.swift`,依路徑排序;同一進程內每個資料夾只讀、只切一次(找不到檔案時不快取)。
     static func files(in folder: URL) -> [SourceFile] {
+        cache.files(for: folder.standardizedFileURL.path) { load(folder) }
+    }
+
+    private static func load(_ folder: URL) -> [SourceFile] {
         guard let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return [] }
         let urls = enumerator.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
             .sorted { $0.path < $1.path }
@@ -219,7 +292,7 @@ enum SourceScan {
 
     /// target 的所有 Swift 檔(掃描結果會快取)。找不到檔案時回空陣列,呼叫端用 `#expect(files.count > n)` 確認掃描有效。
     static func files(_ target: Target) -> [SourceFile] {
-        cache.files(for: target.folder.path) { files(in: target.folder) }
+        files(in: target.folder)
     }
 
     static func file(_ name: String, in target: Target = .features) throws -> SourceFile {

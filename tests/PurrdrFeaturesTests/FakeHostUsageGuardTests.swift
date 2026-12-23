@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 舊 SSH 假主機 `FakeHost` 的使用守門(#776、#701):新測試用 `InMemoryHostService`(主機服務傳輸)或 `FakeHostConnection`(型別化操作),
@@ -72,10 +73,11 @@ struct FakeHostUsageGuardTests {
             let relative: String = String(url.standardizedFileURL.path.dropFirst(base.count + 1))
             if exempt.contains(relative) { continue }
             let text: String = try String(contentsOf: url, encoding: .utf8)
-            for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            guard text.containsBytes("FakeHost") else { continue }
+            for line in text.byteLines where line.containsBytes("FakeHost") {
                 let trimmed: Substring = line.drop(while: { $0 == " " || $0 == "\t" })
                 if trimmed.hasPrefix("//") { continue }
-                if containsFakeHostWord(String(line)) {
+                if containsFakeHostWord(line) {
                     result.insert(relative)
                     break
                 }

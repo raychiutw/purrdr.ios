@@ -261,9 +261,7 @@ struct PushModelTests {
             closed.withLock { $0 += 1 }
         }
 
-        for _ in 0..<200 where closed.withLock({ $0 }) == 0 {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await pollWhile { closed.withLock { $0 } == 0 }
         #expect(closed.withLock { $0 } == 1, "刪配對另開的連線沒有關閉")
         #expect(!host.pluginInstalled)
     }
@@ -589,9 +587,7 @@ struct PushModelTests {
 
         #expect(model.state == .off)
         #expect(store.keyHash(forHost: "studio") == nil)
-        for _ in 0..<200 where backend.requests(to: "/v1/members/me/push-pairings/\(hash)").isEmpty {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await pollWhile { backend.requests(to: "/v1/members/me/push-pairings/\(hash)").isEmpty }
         #expect(backend.requests(to: "/v1/members/me/push-pairings/\(hash)").count == 1)
         #expect(pluginHost.calls.filter { $0.hasPrefix("install") }.count == 1)
     }
