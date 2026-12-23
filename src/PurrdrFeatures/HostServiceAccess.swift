@@ -156,7 +156,7 @@ public struct RelayRuntime: Sendable {
     /// 第一個參數是主機 id:app 金鑰依主機存放,連線時才讀。
     /// 呼叫時給的 `gate`(#1383):取憑證前先問它,退役持有租約時等到釋放;撤銷連線自己不給,不被擋。
     public func connectionFactory(
-        appVersion: String?
+        appVersion: String?, deviceName: String? = nil
     ) -> @MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection {
         let runtime = self
         return { address, source in
@@ -168,7 +168,7 @@ public struct RelayRuntime: Sendable {
             return HTTPSHostConnection(
                 transport: RelayHostServiceTransport(
                     hostPublicKey: address.hostPublicKeyData, credentials: credentials, connecting: runtime.connecting, diagnostics: context),
-                deviceToken: { try source.peek() }, appVersion: appVersion, relayDiagnostics: context)
+                deviceToken: { try source.peek() }, appVersion: appVersion, deviceName: deviceName, relayDiagnostics: context)
         }
     }
 
@@ -273,9 +273,9 @@ extension HostServiceAccess {
     ) -> HostServiceAccess {
         return HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName, makeConnection: { address, source in
             HTTPSHostConnection(
-                address: address, deviceToken: { try await source.token() }, appVersion: appVersion,
+                address: address, deviceToken: { try await source.token() }, appVersion: appVersion, deviceName: deviceName,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
+        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion, deviceName: deviceName),
             relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion,
             // 沒有閘門的基底:composition root 隨後以 `ConnectionCredentials.assemble` 換上憑證模組的閘門。
             gate: OpenDialGate())

@@ -134,6 +134,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case herdrSetup
     /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
     case agentActivation
+    case pairedDeviceDetails
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -170,6 +171,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .denyReason: "deny_reason"
         case .agentActivation: "agent_activation"
         case .herdrSetup: "herdr_setup"
+        case .pairedDeviceDetails: "paired_device_details"
         case .sessionsListAll: "sessions_list_all"
         case .agentLaunchOptions: "agent_launch_options"
         case .slashListContext: "slash_list_context"

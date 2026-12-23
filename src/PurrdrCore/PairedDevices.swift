@@ -18,6 +18,12 @@ public enum ConnectedTransport: Sendable, Equatable, Hashable {
     }
 }
 
+public enum PairedDeviceLastConnection: Sendable, Equatable {
+    case unknown
+    case never
+    case at(Date)
+}
+
 /// 一支和這台主機完成連線配對的裝置(#291;不是推播配對的通知裝置)。
 public struct PairedDeviceRecord: Sendable, Equatable, Identifiable {
     /// 主機服務給的裝置識別碼。
@@ -31,11 +37,16 @@ public struct PairedDeviceRecord: Sendable, Equatable, Identifiable {
     public let isCurrentDevice: Bool
     /// 目前連線的傳輸(照主機給的順序)。`nil` 是舊主機不知道;空陣列是目前沒有連線。
     public let connectedTransports: [ConnectedTransport]?
+    public let lastConnection: PairedDeviceLastConnection
+    public let authorizedTransport: ConnectedTransport?
 
     public init(
         id: String, name: String, isReadOnly: Bool, pairedAt: Date, isCurrentDevice: Bool,
-        connectedTransports: [ConnectedTransport]? = nil
+        connectedTransports: [ConnectedTransport]? = nil, lastConnection: PairedDeviceLastConnection = .unknown,
+        authorizedTransport: ConnectedTransport? = nil
     ) {
+        self.lastConnection = lastConnection
+        self.authorizedTransport = authorizedTransport
         self.connectedTransports = connectedTransports
         self.id = id
         self.name = name
