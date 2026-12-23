@@ -74,6 +74,8 @@ final class HerdrSetupUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(
             flags: [.seedHost, .demoHerdrMissing], arguments: ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"],
             contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        XCTAssertTrue(app.buttons["agentList.finishSetup"].waitUntilExists(timeout: 15))
+        XCTAssertTrue(app.staticTexts["打開主機完成設定。"].exists, "輔助字級也要有說明")
         app.buttons["agentList.finishSetup"].tapWhenReady(timeout: 15)
         XCTAssertTrue(app.buttons["herdrSetup.primary"].waitUntilExists(timeout: 10))
     }

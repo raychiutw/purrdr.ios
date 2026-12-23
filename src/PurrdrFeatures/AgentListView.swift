@@ -210,6 +210,7 @@ public struct AgentListView: View {
             .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.noHosts")
+            .scrollableEmptyState()
         case .offline:
             // 沒網路就直接說，不等連線逾時(#221);網路恢復後自動重連。
             ContentUnavailableView {
@@ -224,6 +225,7 @@ public struct AgentListView: View {
             .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.offline")
+            .scrollableEmptyState()
         case .failed(let message):
             ContentUnavailableView {
                 Label("Can’t Load Agents", systemImage: "exclamationmark.triangle")
@@ -238,6 +240,7 @@ public struct AgentListView: View {
             .reportsErrorDisplay(
                 fingerprint: message.hashValue, descriptor: model.allFailedDescriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
                 area: "AgentList")
+            .scrollableEmptyState()
         case .empty:
             ContentUnavailableView(
                 "No Agents",
@@ -245,6 +248,7 @@ public struct AgentListView: View {
                 description: Text("Agents you start in herdr on your hosts appear here.")
             )
             .emptyStateLabels()
+            .scrollableEmptyState()
         case .herdrNotReady(let waiting):
             HerdrNotReadyEmptyState(waiting: waiting, window: window)
         case .list:
