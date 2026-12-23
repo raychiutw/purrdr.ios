@@ -210,8 +210,25 @@ public final class AddHostGuideModel {
     public var address = ""
     public var port = "22"
     /// HTTPS:主機服務的位址(主機名稱)、Port 與配對碼。
-    public var pairAddress = ""
-    public var pairPort = "443"
+    /// 手動配對的位址與 Port。使用者沒改過就跟著「自己的網域或 IP」那一欄走(同一個來源),改過的那一欄留著使用者的內容。
+    public var pairAddress: String {
+        get { manualAddress ?? followedAddress?.host ?? "" }
+        // 原樣寫回(欄位聚焦、收鍵盤)不算改過。
+        set { if newValue != pairAddress { manualAddress = newValue } }
+    }
+    public var pairPort: String {
+        get { manualPort ?? followedAddress?.port ?? "443" }
+        set { if newValue != pairPort { manualPort = newValue } }
+    }
+    private var manualAddress: String?
+    private var manualPort: String?
+    /// 手動欄有使用者自己填的或掃到的位址(不含跟著上面那一欄帶入的)。
+    public var hasManualAddress: Bool { !(manualAddress ?? "").isEmpty }
+    private var followedAddress: (host: String, port: String)? {
+        guard pairingRoute == .ownAddress, let own = try? HostOwnAddress(ownAddress) else { return nil }
+        let host = own.host.contains(":") ? "[\(own.host)]" : own.host
+        return (host, String(own.port ?? HostServiceCommand.defaultListenPort))
+    }
     /// 主機服務位址的規則(#696):Release 只收 https。預設跟著 app 入口設的 `HostServiceAddress.Policy.current`。
     public var addressPolicy: HostServiceAddress.Policy = .current
     /// 手動輸入的位址是 http 或本機位址、被規則擋下:畫面提示「位址要是 https」。
@@ -705,13 +722,6 @@ public final class AddHostGuideModel {
         }
     }
 
-    /// 打開「手動輸入」時帶入上面填過的位址,不必再打一次;已經填過手動欄位就不動。
-    public func prefillManualPairing() {
-        guard pairingRoute == .ownAddress, pairAddress.isEmpty, let own = try? HostOwnAddress(ownAddress) else { return }
-        pairAddress = own.host.contains(":") ? "[\(own.host)]" : own.host
-        pairPort = String(own.port ?? HostServiceCommand.defaultListenPort)
-    }
-
     /// 使用者填的位址只在同一個網路用:「你會在哪裡用」已經回答了。
     private var answeredSameNetwork: Bool {
         guard pairingRoute == .ownAddress, let own = try? HostOwnAddress(ownAddress) else { return false }
@@ -771,8 +781,8 @@ public final class AddHostGuideModel {
     public func stayOnSameNetwork() { push(.test) }
 
     private struct EnteredPairing {
-        var address: String
-        var port: String
+        var address: String?
+        var port: String?
         var code: String
         var loaded: HostServiceAddress?
         var listenPort: Int?
@@ -782,14 +792,14 @@ public final class AddHostGuideModel {
 
     public func connectFromAnywhere() {
         homePairing = EnteredPairing(
-            address: pairAddress, port: pairPort, code: pairingCode, loaded: loadedAddress, listenPort: scannedListenPort)
+            address: manualAddress, port: manualPort, code: pairingCode, loaded: loadedAddress, listenPort: scannedListenPort)
         push(.awayMethod)
     }
 
     private func restoreHomePairing() {
         guard let homePairing else { return }
-        pairAddress = homePairing.address
-        pairPort = homePairing.port
+        manualAddress = homePairing.address
+        manualPort = homePairing.port
         pairingCode = homePairing.code
         loadedAddress = homePairing.loaded
         scannedListenPort = homePairing.listenPort

@@ -129,7 +129,7 @@ public struct HostOwnAddress: Sendable, Equatable {
     }
 
     /// 去掉網域結尾的點;非英文名稱經系統 URL 轉成 punycode,之後照同一套嚴格規則檢查(指令裡只會出現 ASCII)。
-    private static func normalizedName(_ text: String) throws(Problem) -> String {
+    static func normalizedName(_ text: String) throws(Problem) -> String {
         var name = text
         if name.unicodeScalars.contains(where: { !$0.isASCII }) {
             // 這些字元會讓 URL 把一部分當成路徑或帳號而悄悄丟掉,轉換前就擋下。

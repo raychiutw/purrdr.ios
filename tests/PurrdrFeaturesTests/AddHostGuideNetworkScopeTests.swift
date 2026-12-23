@@ -247,17 +247,30 @@ struct AddHostGuideNetworkScopeTests {
         #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
     }
 
-    @Test("手動輸入時帶入已經填過的位址與埠;自己填過手動欄位的不覆蓋")
-    func prefillsManualPairing() async throws {
+    @Test("手動欄跟著上面填的位址與埠走;使用者在手動欄改過的那一欄不被蓋掉")
+    func manualFieldsFollowOwnAddress() async throws {
         let model = try await Self.atPair().model
         model.pairingRoute = .ownAddress
         model.ownAddress = "192.168.1.20"
-        model.prefillManualPairing()
         #expect(model.pairAddress == "192.168.1.20")
         #expect(model.pairPort == "47821")
-        model.pairAddress = "10.0.0.2"
-        model.prefillManualPairing()
+        model.ownAddress = "10.0.0.2:9000"
         #expect(model.pairAddress == "10.0.0.2")
+        #expect(model.pairPort == "9000")
+        // 欄位原樣寫回(聚焦、收鍵盤)不算改過。
+        model.pairAddress = "10.0.0.2"
+        model.pairPort = "9000"
+        model.ownAddress = "10.0.0.3"
+        #expect(model.pairAddress == "10.0.0.3")
+        model.pairPort = "9001"
+        model.ownAddress = "10.0.0.4:9002"
+        #expect(model.pairAddress == "10.0.0.4")
+        #expect(model.pairPort == "9001")
+        model.pairAddress = "10.0.0.9"
+        model.ownAddress = "10.0.0.5"
+        #expect(model.pairAddress == "10.0.0.9")
+        model.pairingRoute = .tailscale
+        #expect(model.pairAddress == "10.0.0.9")
     }
 
     @Test("不再問在哪裡用時,手動配對仍要先確認 TLS 指紋,確認前不送配對碼")
@@ -269,7 +282,6 @@ struct AddHostGuideNetworkScopeTests {
         model.advance()
         model.pairingRoute = .ownAddress
         model.ownAddress = "192.168.1.20"
-        model.prefillManualPairing()
         model.pairingCode = "K7QM-2XPA"
         model.advance()
         #expect(model.step == .test)
@@ -311,6 +323,18 @@ struct AddHostGuideNetworkScopeTests {
         form.port = "9000"
         form.pairingRoute = .ownAddress
         #expect(form.port == "9000")
+    }
+
+
+    @Test("連線方式表單:直接手填的尾點與中文網域,指令、URL 與儲存用同一個寫法")
+    func formNormalizesTypedName() {
+        let form = HostEditorModel(store: MemoryHostStore(), hostService: .ungated(), makeChannel: ChannelFactory().make)
+        form.connectionMethod = .https
+        form.address = "家.Example.com."
+        form.port = "8443"
+        #expect(form.enteredHostServiceAddress?.url.absoluteString == "https://xn--fct.example.com:8443")
+        #expect(form.enteredHostServiceAddress?.hostName == "xn--fct.example.com")
+        #expect(form.pairingInstructions.compactMap(\.command).first == "purrdr https set xn--fct.example.com:8443 --listen-port 47821")
     }
 
 }

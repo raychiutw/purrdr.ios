@@ -207,7 +207,7 @@ struct AddHostGuideView: View {
         }
         // 進到測試連線那頁就開始測;失敗後按「再試一次」。
         .task(id: step) {
-            if step == .pair, !model.pairAddress.isEmpty { manualExpanded = true }
+            if step == .pair, model.hasManualAddress { manualExpanded = true }
             if step == .test, model.phase == .editing, !model.awaitsTestConfirmation { await model.testConnection() }
             if step == .keySetup { await model.loadDeviceKey() }
             if step == .finished { await model.loadNotificationOffer() }
@@ -445,9 +445,6 @@ struct AddHostGuideView: View {
             Text("Enter It Manually").foregroundStyle(.palette(.ink))
         }
         .guideCard()
-        .onChange(of: manualExpanded) { _, expanded in
-            if expanded { model.prefillManualPairing() }
-        }
     }
 
     private var ownAddressField: some View {

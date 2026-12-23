@@ -17,7 +17,8 @@ public struct HostServiceAddress: Sendable, Hashable, Codable, CustomStringConve
         guard !trimmed.isEmpty else { return nil }
         let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
         guard var components = URLComponents(string: withScheme), let scheme = components.scheme?.lowercased(),
-              let host = components.host?.lowercased(), !host.isEmpty,
+              // 尾點與非英文名稱和主機指令用同一套寫法,指紋釘選、儲存與 URL 才不會分成兩種。
+              let host = components.host.flatMap({ try? HostOwnAddress.normalizedName($0.lowercased()) }), !host.isEmpty,
               components.user == nil, components.password == nil, components.query == nil, components.fragment == nil,
               components.path.isEmpty || components.path == "/"
         else { return nil }
