@@ -572,15 +572,9 @@ public final class ConversationModel {
 
     // MARK: 回答「需要你」(F8)
 
-    /// 最近一次已送達的回答(畫面清楚顯示選了什麼):手機核准與提問卡答完後的本機回音(`AnswerEcho`),
-    /// 留在最底的「需要你」列,規則見 `AnswerEcho`。沒有 hook 的 Pane 也走同一條路(畫面來源的請求,ADR-0037)。
-    public var lastAnswer: AnsweredPrompt? { agentRequests?.answerEcho(forPane: paneID)?.prompt }
-
     public let paneID: String
     /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
-    @ObservationIgnored public var agentRequests: AgentRequestsModel? {
-        didSet { agentRequests?.echoAnchorProviders[paneID] = { [weak self] in AnswerEcho.Anchor.current(in: self?.entries ?? []) } }
-    }
+    @ObservationIgnored public var agentRequests: AgentRequestsModel?
     /// 這個聊天(Pane)等待中或剛結束的核准卡。
     public var approvalCard: AgentRequestCard? { agentRequests?.card(forPane: paneID) }
     /// 使用者在哪一張核准卡上取消了「輸入列文字當拒絕理由」(#976);只管那一張。請求識別碼不會重複,
@@ -1170,7 +1164,7 @@ public final class ConversationModel {
     /// 一次輪詢：快照(主機更新來源的，或自己讀)→ 綁定 session → 讀對話紀錄。
     public func poll() async {
         // 沒有新的列時，卡片也要依經過時間收起。
-        defer { refreshAnsweredCard() }
+        defer { noteUnknownPermission() }
         var reachedHost = true
         defer { if reachedHost, !Task.isCancelled { applyOpen(.hostArrived) } }
         let snapshot: HostSnapshot
@@ -2170,12 +2164,10 @@ public final class ConversationModel {
         if !merged.map(\.id).elementsEqual(entries.map(\.id)) { entriesRevision &+= 1 }
         entries = merged
         updateAwaySummary()
-        refreshAnsweredCard()
+        noteUnknownPermission()
     }
 
-    /// 本機回音的去留(`AnswerEcho` 的錨點規則,在 `AgentRequestsModel`)。
-    private func refreshAnsweredCard() {
-        agentRequests?.refreshAnswerEcho(forPane: paneID, entries: entries)
+    private func noteUnknownPermission() {
         if let permission = approvalCard?.request.permission {
             unknownInterpretations.note(permission, agent: agentKind, to: diagnosticEvents)
         }

@@ -362,7 +362,7 @@ final class DailySmokeUITests: XCTestCase {
             // 核准卡在對話列表裡,展開結果後要捲到動作看得到才點。
             let allow = app.element("approval.allowOnce")
             XCTAssertTrue(app.revealInConversation(allow), "捲不到核准卡的「允許一次」")
-            // 輸入列送出的文字當拒絕理由(#976):核准等待中輸入列上方說明,送出後卡片顯示已回答、輸入框清空。
+            // 輸入列送出的文字當拒絕理由(#976):核准等待中輸入列上方說明,送出後卡片收掉、輸入框清空。
             XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilExists(timeout: 5), "核准等待中輸入列沒有「當拒絕理由」的說明")
             XCTAssertTrue(app.element("composer.denyReasonHint.cancel").exists, "說明上沒有改回一般訊息的按鈕")
             let text = app.element("composer.text")
@@ -371,12 +371,11 @@ final class DailySmokeUITests: XCTestCase {
             text.typeEnglish("use rg instead")
             app.element("composer.send").tap()
             XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilGone(timeout: 10), "送出後說明還在")
-            // 回答後核准卡立刻收掉(沒有「已回答」結果樣式),只在對話裡留一行所選的內容。
+            // 回答後核准卡立刻收掉(沒有「已回答」結果樣式),對話最底也不留回音(#1593)。
             XCTAssertTrue(card.waitUntilGone(timeout: 10), "回答後核准卡還在")
             XCTAssertFalse(app.element("approval.resolution").exists, "回答後不該再有結果樣式")
             XCTAssertFalse(allow.exists || app.element("approval.deny").exists, "回答後選項按鈕應該收掉")
-            XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "對話裡沒有留下選了什麼")
-            XCTAssertTrue(app.element("prompt.answered").label.contains("use rg instead"), "回音沒有帶出拒絕理由:\(app.element("prompt.answered").label)")
+            XCTAssertFalse(app.element("prompt.answered").exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "You chose")).firstMatch.exists, "回答後最底不該留「你選了…」回音")
         }
     }
 

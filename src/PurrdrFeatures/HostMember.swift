@@ -119,7 +119,8 @@ package final class HostMember {
         sendWhenDoneHost = capabilities.sendWhenDone.value
         let requestHost: (any AgentRequestHosting)? = capabilities.agentRequestHost ?? capabilities.hostServiceConnection.value
         agentRequests = requestHost.map { AgentRequestsModel(
-                host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host))
+                host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host),
+                haptics: environment.haptics)
         }
         deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0, claims: approvalClaims) }
         let connection = capabilities.connection
