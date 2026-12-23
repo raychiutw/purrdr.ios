@@ -3,13 +3,50 @@ import PurrdrCore
 import PurrdrDesign
 import SwiftUI
 
+/// 最大字級時卡片的高度上限(#1564):超過就在卡片裡捲動,不蓋滿對話。
+enum YouShouldKnowNoteLayout {
+    static let maximumHeight: CGFloat = 280
+
+    static func height(forContent content: CGFloat?) -> CGFloat {
+        min(content ?? maximumHeight, maximumHeight)
+    }
+}
+
 /// 輸入列上方的註記(#37 故事 50):內容層卡片，動作「深入了解」「早就知道」「在聊天中討論」「略過」。
 struct YouShouldKnowNoteView: View {
     let note: YouShouldKnowNote
     let model: YouShouldKnowModel
     let conversation: ConversationModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var contentHeight: CGFloat?
 
     var body: some View {
+        sized
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // 同 slash 選單：不透明的面板(#67 audit)。原本的 `.background.secondary`(#F2F2F7)上
+            // tint 文字按鈕(#D91E36)只有 4.49:1;半透明填色則會透出後面捲動中的訊息。
+            .panel(RoundedRectangle(cornerRadius: 16))
+            // 文字按鈕用 `accent-text`(主色綠在白底上不到 4.5:1,#1560)。
+            .tint(.palette(.accentText))
+            .accessibilityElement(children: .contain)
+            .youShouldKnowConsent(model)
+    }
+
+    @ViewBuilder
+    private var sized: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: YouShouldKnowNoteLayout.height(forContent: contentHeight))
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 4) {
             // 略過放標題列右上的 ✕,其他動作排成一列：不直排佔掉對話可視區。
             HStack(alignment: .center, spacing: 8) {
@@ -54,7 +91,20 @@ struct YouShouldKnowNoteView: View {
                     .font(.footnote)
                     .foregroundStyle(.palette(.inkSecondary))
             }
-            // 放不下一列時，第一個動作之外收進「更多」選單，不改成直排。
+            actionBar
+                .font(.subheadline)
+                .buttonStyle(.borderless)
+                .disabled(model.isWorking)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 放不下一列時,第一個動作之外收進「更多」選單;輔助使用字級直排全部動作(一列一顆,字不會被拆開)。
+    @ViewBuilder
+    private var actionBar: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) { actions }
+        } else {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) { actions }
                 HStack(spacing: 16) {
@@ -63,19 +113,7 @@ struct YouShouldKnowNoteView: View {
                         .accessibilityIdentifier("youShouldKnow.more")
                 }
             }
-            .font(.subheadline)
-            .buttonStyle(.borderless)
-            .disabled(model.isWorking)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // 同 slash 選單：不透明的面板(#67 audit)。原本的 `.background.secondary`(#F2F2F7)上
-        // tint 文字按鈕(#D91E36)只有 4.49:1;半透明填色則會透出後面捲動中的訊息。
-        .panel(RoundedRectangle(cornerRadius: 16))
-        // 文字按鈕用 `accent-text`(主色綠在白底上不到 4.5:1,#1560)。
-        .tint(.palette(.accentText))
-        .accessibilityElement(children: .contain)
-        .youShouldKnowConsent(model)
     }
 
     /// 「深入了解」要主機能把 view 換成「已解釋」;沒有就只剩「早就知道」。

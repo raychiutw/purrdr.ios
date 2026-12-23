@@ -1082,12 +1082,12 @@ final class KeyHandlingTextView: UITextView {
         let tokens = SlashToken.ranges(in: text, known: inlineSlashNames).map { NSRange($0, in: text) }
         var current: [NSRange] = []
         storage.enumerateAttribute(.foregroundColor, in: whole) { value, range, _ in
-            if let color = value as? UIColor, color == accentTint { current.append(range) }
+            if let color = value as? UIColor, color == commandTint { current.append(range) }
         }
         guard force || Self.merged(current) != Self.merged(tokens) else { return }
         storage.beginEditing()
         storage.addAttribute(.foregroundColor, value: PaletteToken.ink.uiColor, range: whole)
-        for token in tokens { storage.addAttribute(.foregroundColor, value: accentTint, range: token) }
+        for token in tokens { storage.addAttribute(.foregroundColor, value: commandTint, range: token) }
         storage.endEditing()
         // 接著打的字照一般顏色，不延續指令的綠色。
         typingAttributes[.foregroundColor] = PaletteToken.ink.uiColor
@@ -1107,10 +1107,10 @@ final class KeyHandlingTextView: UITextView {
     }
 
     /// 指令著色:綠色文字 `accent-text`。
-    private var accentTint: UIColor { PaletteToken.accentText.uiColor }
+    private var commandTint: UIColor { PaletteToken.accentText.uiColor }
 
     /// 輸入元件的 tint 是選取色(App 主色綠,#1366):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。
-    /// 指令著色仍用繼承來的主色(`accentTint`)。
+    /// 指令著色仍用繼承來的主色(`commandTint`)。
     /// getter 固定回傳 selectionTint:setter 照存給 super,但外部設定 tint 不會讓這個元件變色(刻意,#1366)。
     override var tintColor: UIColor! {
         get { UIColor.selectionTint }

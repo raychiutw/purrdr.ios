@@ -115,3 +115,37 @@ struct RemainingColorTests {
         #expect(found.isEmpty, "不透明度收進色票表格:\(found)")
     }
 }
+
+/// 已刪掉的顏色型別與色票不得復活(整個 `src/`,含小工具與核心)。
+@Suite("舊顏色型別不復活")
+struct RetiredColorNamesTests {
+    static let retired: Set<String> = [
+        "AccessibleColors", "AppSurface", "dataUsageCellularColor", "DataUsageColors", "secondaryText", "destructiveText",
+        "brandSolid", "softAccentFill", "prominentFill", "onProminentFill", "userBubbleFill", "widgetAvatar1", "accentTint",
+        "photoMarkOpacity", "fillInTintOpacity",
+    ]
+
+    static func hits(in files: [SourceFile]) -> [String] {
+        files.flatMap { file in
+            file.tokens.filter { $0.kind == .identifier && retired.contains($0.text) }.map { "\(file.name):\($0.line) \($0.text)" }
+        }
+    }
+
+    @Test("src/ 沒有舊名稱")
+    func goneFromSources() {
+        let root = ColorHexGuardTests.root.appending(path: "src")
+        let urls = (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
+        let files = urls.filter { $0.pathExtension == "swift" }.compactMap { url in
+            (try? String(contentsOf: url, encoding: .utf8)).map { SourceFile(name: url.lastPathComponent, text: $0) }
+        }
+        #expect(files.count > 300)
+        let found = Self.hits(in: files)
+        #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
+    }
+
+    @Test("掃描:抓得到舊名稱,註解與字串不算")
+    func detects() {
+        #expect(!Self.hits(in: [SourceFile(name: "S.swift", text: "x.foregroundStyle(.secondaryText)")]).isEmpty)
+        #expect(Self.hits(in: [SourceFile(name: "S.swift", text: "// secondaryText\nlet s = \"AppSurface\"")]).isEmpty)
+    }
+}
