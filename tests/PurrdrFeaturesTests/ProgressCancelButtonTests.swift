@@ -13,22 +13,22 @@ struct ProgressCancelButtonTests {
     }
 
     /// 這一顆按鈕自己的宣告:識別碼往前到最近的 `Button(`。不能看固定字數的前後文,隔壁按鈕的樣式會讓它通過。
-    private static func button(_ identifier: String, in file: String) throws -> Substring {
+    private static func button(_ marker: String, in file: String) throws -> Substring {
         let source = try Self.source(file)
-        let marker = try #require(source.range(of: ".accessibilityIdentifier(\(identifier))"))
-        let start = try #require(source[..<marker.lowerBound].range(of: #"\sButton[ (]"#, options: [.backwards, .regularExpression]))
-        return source[start.lowerBound..<marker.upperBound]
+        let found = try #require(source.range(of: marker))
+        let start = try #require(source[..<found.lowerBound].range(of: #"\sButton[ (]"#, options: [.backwards, .regularExpression]))
+        return source[start.lowerBound..<found.upperBound]
     }
 
     @Test("取消用底部次要按鈕樣式(只看那一顆按鈕)", arguments: [
         ("AddHostGuideView.swift", "\"guide.trustCancel\""),
         ("AddHostGuideView.swift", "\"guide.trustTLSCancel\""),
         ("HostConnectionTestPage.swift", "\"hostTrust.tlsCancel\""),
-        ("ConnectionProgressViews.swift", "identifier"),
+        ("ConnectionProgressViews.swift", ".accessibilityIdentifier(identifier)"),
         ("RelayPairingView.swift", "\"relayPairing.cancelIdentity\""),
     ])
-    func usesBarSecondary(file: String, identifier: String) throws {
-        let button = try Self.button(identifier, in: file)
+    func usesBarSecondary(file: String, marker: String) throws {
+        let button = try Self.button(marker, in: file)
         #expect(button.contains(".barSecondaryButton()"), "\(button)")
     }
 

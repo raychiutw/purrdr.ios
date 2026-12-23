@@ -56,8 +56,7 @@ struct HostServiceInstallGuideTests {
     func windowsCommandsAreASCII() {
         for connection in [HostConfiguration.ConnectionMethod.relay, .https, .tailscaleSSH, .openSSH] {
             let all = Self.flattened(
-                HostServiceInstallGuide.steps(for: .windows, connection: connection) + HostServiceInstallGuide.pairingSteps(for: .windows)
-                    + HostServiceInstallGuide.pairingSteps(for: .windows, route: .ownAddress, address: try! HostOwnAddress("203.0.113.5")))
+                HostServiceInstallGuide.steps(for: .windows, connection: connection) + HostServiceInstallGuide.pairingSteps(for: .windows))
             let commands = all.compactMap(\.command)
             #expect(!commands.isEmpty)
             #expect(commands.allSatisfy { $0.allSatisfy(\.isASCII) }, "\(commands)")
@@ -83,31 +82,20 @@ struct HostServiceInstallGuideTests {
         #expect(steps.contains { $0.text.contains("Type y") })
     }
 
-    @Test("自己的網域或 IP:家裡的位址沒有路由器步驟;對外的有", arguments: [HostOperatingSystem.macOS, .linux, .windows])
-    func ownAddress(_ system: HostOperatingSystem) throws {
-        let home = HostServiceInstallGuide.pairingSteps(for: system, route: .ownAddress, address: try HostOwnAddress("192.168.1.20"))
-        #expect(home.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
-        #expect(!home.contains { $0.text.contains("router") || $0.text.contains("Wi-Fi") || $0.text.contains("Tailscale") })
-
-        let away = HostServiceInstallGuide.pairingSteps(for: system, route: .ownAddress, address: try HostOwnAddress("home.example.com:8443"))
-        #expect(away.compactMap(\.command) == ["purrdr https set home.example.com:8443 --listen-port 47821", "purrdr pair"])
-        #expect(away.contains { $0.text.contains("router") && $0.text.contains("8443") && $0.text.contains("47821") })
-        #expect(!away.contains { $0.text.contains("Tailscale") })
-    }
-
-    @Test("家裡的位址自己帶了埠:沒有路由器可轉,主機就聽那個埠")
-    func homePort() throws {
-        let steps = HostServiceInstallGuide.pairingSteps(for: .linux, route: .ownAddress, address: try HostOwnAddress("192.168.1.20:9000"))
-        #expect(steps.compactMap(\.command).first == "purrdr https set 192.168.1.20:9000 --listen-port 9000")
-    }
-
-    @Test("兩種做法只看到自己的步驟;還沒填位址就沒有步驟")
-    func routes() throws {
-        let address = try HostOwnAddress("192.168.1.20")
-        let tailscale = HostServiceInstallGuide.pairingSteps(for: .macOS, route: .tailscale, address: address)
-        #expect(tailscale == HostServiceInstallGuide.pairingSteps(for: .macOS))
-        #expect(!tailscale.contains { $0.command?.contains("https set") == true || $0.text.contains("Skip them") })
-        #expect(HostServiceInstallGuide.pairingSteps(for: .macOS, route: .ownAddress, address: nil).isEmpty)
+    @Test("知道位址時由位址種類決定;還沒有位址時看選的方式", arguments: [
+        ("", HostPairingRoute.tailscale, ["purrdr tailscale set", "purrdr pair"]),
+        ("", .ownAddress, []),
+        ("studio.tail1234.ts.net", .ownAddress, ["purrdr tailscale set", "purrdr pair"]),
+        ("studio-mac", .tailscale, ["purrdr tailscale set", "purrdr pair"]),
+        ("studio-mac", .ownAddress, ["purrdr pair"]),
+        ("192.168.1.20", .ownAddress, ["purrdr pair"]),
+        ("203.0.113.5", .tailscale, ["purrdr https set 203.0.113.5:47821 --listen-port 47821", "purrdr pair"]),
+    ])
+    func oneRule(typed: String, route: HostPairingRoute, commands: [String]) {
+        let address = typed.isEmpty ? nil : HostServiceAddress(host: typed, port: 47821)
+        let steps = HostServiceInstallGuide.pairingSteps(for: .macOS, address: address, loaded: nil, route: route)
+        #expect(steps.compactMap(\.command) == commands)
+        #expect(!steps.contains { $0.text.contains("Skip them") })
     }
 
     @Test("進階設定的帶選項寫法:三個系統各自可拷貝")

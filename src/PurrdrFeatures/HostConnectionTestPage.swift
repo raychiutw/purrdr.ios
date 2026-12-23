@@ -42,11 +42,15 @@ struct HostConnectionTestPage: View {
         case .awaitingApproval(let code):
             DeviceApprovalWaitingContent(code: code)
         case .confirmTLSFingerprint(let fingerprint):
-            Text("Trust this host’s TLS key?")
-                .font(.headline)
-                .multilineTextAlignment(.center)
-            TLSFingerprintTrustContent(fingerprint: fingerprint, idPrefix: "hostTrust")
-                .guideCard()
+            VStack(alignment: .leading, spacing: 16) {
+                Text("This is the first time Purrdr connects to \(model.address). Trust this host’s TLS key?")
+                    .font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("hostTrust.tlsQuestion")
+                TLSFingerprintTrustContent(fingerprint: fingerprint, idPrefix: "hostTrust")
+                    .guideCard()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         case .failed(let message):
             ConnectionFailureView(
                 message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
@@ -64,14 +68,7 @@ struct HostConnectionTestPage: View {
 
     private var actions: some View {
         VStack(spacing: 10) {
-            if case .confirmTLSFingerprint = model.phase {
-                Button("Trust") { Task { await model.trustPresentedTLSFingerprint() } }
-                    .primaryInlineButton()
-                    .accessibilityIdentifier("hostTrust.tlsTrust")
-                Button("Cancel") { model.leaveTestPage() }
-                    .barSecondaryButton()
-                    .accessibilityIdentifier("hostTrust.tlsCancel")
-            } else if case .failed = model.phase {
+            if case .failed = model.phase {
                 if !model.failureNeedsNewCode {
                     Button("Try Again") { Task { await model.test() } }
                         .primaryInlineButton()
@@ -84,6 +81,13 @@ struct HostConnectionTestPage: View {
                 Button("Back") { model.leaveTestPage() }
                     .barSecondaryButton()
                     .accessibilityIdentifier("hostEditor.testPage.back")
+            } else if model.phase.isConfirmingTLSFingerprint {
+                Button("Trust") { Task { await model.trustPresentedTLSFingerprint() } }
+                    .primaryInlineButton()
+                    .accessibilityIdentifier("hostTrust.tlsTrust")
+                Button("Cancel") { model.leaveTestPage() }
+                    .barSecondaryButton()
+                    .accessibilityIdentifier("hostTrust.tlsCancel")
             } else {
                 ConnectionCancelButton(identifier: "hostEditor.connectingCancel") { model.leaveTestPage() }
             }

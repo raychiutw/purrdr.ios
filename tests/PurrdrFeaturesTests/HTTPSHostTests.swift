@@ -19,14 +19,22 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
     private var recorded: [Request] = []
 
     var requests: [Request] { lock.withLock { recorded } }
+    var presentation = TLSPresentation.trusted
+    var hostKey: TLSKeyFingerprint?
+    private(set) var pairPins: [TLSKeyFingerprint?] = []
 
-    private var recordedPins: [TLSKeyFingerprint?] = []
-    /// 每次 `post` 帶的 TLS 指紋。
-    var pins: [TLSKeyFingerprint?] { lock.withLock { recordedPins } }
+    func presentedTLS(of url: URL) async -> TLSPresentation { lock.withLock { presentation } }
 
     func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
-        lock.withLock { recordedPins.append(tlsPin) }
+        try lock.withLock {
+            if url.path() == "/v1/pair" { pairPins.append(tlsPin) }
+            if let hostKey, let tlsPin, hostKey != tlsPin { throw HostServiceError.tlsKeyChanged }
+        }
         return try await post(url, bearerToken: bearerToken, body: body)
+    }
+
+    func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await get(url, bearerToken: bearerToken)
     }
 
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }

@@ -16,6 +16,23 @@ final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
     var failsToConnect = false
     private(set) var revokedTokens: [String] = []
     let pairBody: String
+    var presentation = TLSPresentation.trusted
+    var hostKey: TLSKeyFingerprint?
+    private(set) var pairPins: [TLSKeyFingerprint?] = []
+
+    func presentedTLS(of url: URL) async -> TLSPresentation { lock.withLock { presentation } }
+
+    func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try lock.withLock {
+            if url.path() == "/v1/pair" { pairPins.append(tlsPin) }
+            if let hostKey, let tlsPin, hostKey != tlsPin { throw HostServiceError.tlsKeyChanged }
+        }
+        return try await post(url, bearerToken: bearerToken, body: body)
+    }
+
+    func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await get(url, bearerToken: bearerToken)
+    }
 
     init(pairApproval: String?, statuses: [String]) {
         self.statuses = statuses

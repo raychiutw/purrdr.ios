@@ -1,7 +1,6 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
@@ -104,41 +103,4 @@ struct HostEditorTestPageTests {
         await form.test()
         #expect(!form.showsTestPage)
     }
-
-    func untrustedForm() async throws -> (HostEditorModel, PresentingHTTP) {
-        let http = PresentingHTTP(.untrusted(HostConnectionFlowTLSConfirmTests.presented))
-        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
-        let access = HostServiceAccess.ungated(pairing: HostServicePairing(http: http), deviceName: "iPhone") { _, _ in service.connection() }
-        let form = HostEditorModel(store: MemoryHostStore(), hostService: access, makeChannel: ChannelFactory().make)
-        form.connectionMethod = .https
-        form.name = "Studio"
-        form.address = "203.0.113.5"
-        form.port = "47821"
-        form.pairingCode = "K7QM-2XPA"
-        await form.test()
-        return (form, http)
-    }
-
-    @Test("要確認 TLS 指紋:停在驗證碼那一頁確認,不收頁再彈另一個畫面;確認後連上才離開")
-    func tlsConfirmationStaysOnThePage() async throws {
-        let (form, http) = try await untrustedForm()
-        #expect(form.phase == .confirmTLSFingerprint(HostConnectionFlowTLSConfirmTests.presented))
-        #expect(form.showsTestPage)
-        #expect(http.pairPins.isEmpty, "確認前不能送配對碼")
-        await form.trustPresentedTLSFingerprint()
-        guard case .connected = form.phase else { Issue.record("沒有連上:\(form.phase)"); return }
-        #expect(!form.showsTestPage)
-        #expect(http.pairPins == [HostConnectionFlowTLSConfirmTests.presented])
-        #expect(form.save()?.hostService?.tlsPin == HostConnectionFlowTLSConfirmTests.presented)
-    }
-
-    @Test("在指紋確認時離開那一頁:回到表單,不配對")
-    func leavingTheTLSConfirmation() async throws {
-        let (form, http) = try await untrustedForm()
-        form.leaveTestPage()
-        #expect(!form.showsTestPage)
-        #expect(form.phase == .editing)
-        #expect(http.pairPins.isEmpty)
-    }
-
 }

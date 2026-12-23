@@ -141,7 +141,7 @@ struct AddHostGuideNetworkScopeTests {
 
     static let pin = "TC0lO3VeJ4_Z_JTS2sJGzJW2AjeELddnXInLIbedaTY"
 
-    @Test("QR 帶的 TLS 指紋一路帶到存好的主機:掃描、問完在哪裡用、從連結進來都一樣", arguments: ["scan", "import"])
+    @Test("QR 帶的 TLS 指紋一路帶到存好的主機:掃描、問完在哪裡用、從連結進來都一樣", arguments: ["import"])
     func keepsTheTLSPin(entry: String) async throws {
         let link = Self.link("https://192.168.1.20:47821", extra: "&tf=\(Self.pin)")
         let rig: Base.Rig
@@ -154,7 +154,7 @@ struct AddHostGuideNetworkScopeTests {
         #expect(rig.model.step == .networkScope)
         rig.model.stayOnSameNetwork()
         await rig.model.testConnection()
-        #expect(rig.http.pins == [TLSKeyFingerprint(base64URL: Self.pin)])
+        #expect(rig.http.pairPins == [TLSKeyFingerprint(base64URL: Self.pin)])
         #expect(rig.model.save()?.hostService?.tlsPin == TLSKeyFingerprint(base64URL: Self.pin))
     }
 
@@ -204,7 +204,10 @@ struct AddHostGuideNetworkScopeTests {
         #expect(model.pairInstructions.isEmpty)
         #expect(model.ownAddressProblem == nil)
         model.ownAddress = "192.168.1.20"
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+        model.ownAddress = "home.example.com"
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set home.example.com:47821 --listen-port 47821", "purrdr pair"])
+        model.ownAddress = "192.168.1.20"
         #expect(model.hasProgress)
         model.pairingRoute = .tailscale
         model.pairingRoute = .ownAddress
@@ -276,46 +279,38 @@ struct AddHostGuideNetworkScopeTests {
         #expect(model.save() == nil)
     }
 
-    @Test("待配對的主機:依存著的位址先選好", arguments: [
-        ("https://studio.tail1234.ts.net", HostPairingRoute.tailscale, ""),
-        ("https://192.168.1.20:47821", .ownAddress, "192.168.1.20:47821"),
-        ("https://home.example.com", .ownAddress, "home.example.com"),
+    @Test("位址已經知道(待配對或掃到)就不問用哪一種,步驟依位址種類;改掉位址才再問", arguments: [
+        ("https://studio.tail1234.ts.net", ["purrdr tailscale set", "purrdr pair"]),
+        ("https://192.168.1.20:47821", ["purrdr pair"]),
+        ("https://home.example.com", ["purrdr pair"]),
     ])
-    func pendingPairingPreselects(address: String, route: HostPairingRoute, text: String) async throws {
+    func knownAddressDoesNotAsk(address: String, commands: [String]) async throws {
         let host = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress(address)!))
         let model = try await Base.rig(shortcut: .needsPairing(host)).model
-        #expect(model.pairingRoute == route)
-        #expect(model.ownAddress == text)
+        #expect(!model.showsPairingRoute)
+        #expect(model.pairInstructions.compactMap(\.command) == commands)
+        model.pairAddress = ""
+        #expect(model.showsPairingRoute)
     }
 
-    @Test("連線方式表單:自己的網域或 IP 用表單的位址出步驟;新增時 Port 預設跟著換,自己改過的不動")
+    @Test("連線方式表單:位址空著才問;選了自己的網域或 IP,Port 預設跟著換,填了就依位址種類")
     func formRoute() async throws {
         let form = HostEditorModel(store: MemoryHostStore(), hostService: .ungated(), makeChannel: ChannelFactory().make)
         form.connectionMethod = .https
-        #expect(form.pairingRoute == .tailscale)
-        #expect(form.pairingSteps.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair"])
+        #expect(form.showsPairingRoute)
+        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair"])
         form.pairingRoute = .ownAddress
         #expect(form.port == "47821")
-        #expect(form.pairingSteps.isEmpty)
-        form.address = "192.168.1.20"
-        #expect(form.pairingSteps.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
+        #expect(form.pairingInstructions.isEmpty)
+        form.address = "203.0.113.5"
+        #expect(!form.showsPairingRoute)
+        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr https set 203.0.113.5:47821 --listen-port 47821", "purrdr pair"])
+        form.address = ""
         form.pairingRoute = .tailscale
         #expect(form.port == "443")
-        #expect(form.address == "192.168.1.20")
         form.port = "9000"
         form.pairingRoute = .ownAddress
         #expect(form.port == "9000")
-        #expect(form.pairingSteps.compactMap(\.command).first == "purrdr https set 192.168.1.20:9000 --listen-port 9000")
-    }
-
-    @Test("連線方式表單:編輯已存的主機與掃到的 QR code 都依位址選好,不改已存的 Port")
-    func formPreselects() async throws {
-        let host = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress("https://home.example.com")!))
-        let form = HostEditorModel(store: MemoryHostStore(), editing: host, hostService: .ungated(), makeChannel: ChannelFactory().make)
-        #expect(form.pairingRoute == .ownAddress)
-        #expect(form.port == "443")
-        #expect(form.applyScannedCode(Self.link("https://studio.tail1234.ts.net")))
-        #expect(form.pairingRoute == .tailscale)
     }
 
 }

@@ -353,6 +353,20 @@ private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked
     private var isSlow = false
     /// 這組配對碼的第一次等待永遠不核准(取消鈕才一定按得到),離開後重新等待才核准:由事件決定,不靠時間。
     static let slowApprovalPairingCode = "PEND-0002"
+    static let ownCertificateHost = "203.0.113.5"
+
+    func presentedTLS(of url: URL) async -> TLSPresentation {
+        guard url.host() == Self.ownCertificateHost, let key = TLSKeyFingerprint(digest: Data(repeating: 0x5A, count: 32)) else { return .trusted }
+        return .untrusted(key)
+    }
+
+    func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await post(url, bearerToken: bearerToken, body: body)
+    }
+
+    func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await get(url, bearerToken: bearerToken)
+    }
 
     func approvalWaitStarted() {
         lock.withLock {

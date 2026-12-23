@@ -71,6 +71,10 @@ public final class HostEditorModel {
         case .tailscaleSSH?, .relay?, nil: return false
         }
     }
+    package var pairingInstructions: [AddHostGuideInstruction] {
+        HostServiceInstallGuide.pairingSteps(
+            for: hostOperatingSystem, address: enteredHostServiceAddress, loaded: loadedHostService, route: pairingRoute)
+    }
     /// 使用者改過就不再跟著連線方式換預設值。
     public var port: String {
         get { portText }
@@ -94,22 +98,8 @@ public final class HostEditorModel {
         method == .https && pairingRoute == .ownAddress ? HostServiceCommand.defaultListenPort : method.defaultPort
     }
 
-    /// 主機上要做的步驟;「自己的網域或 IP」用表單的位址與 Port。
-    var pairingSteps: [AddHostGuideInstruction] {
-        var own = try? HostOwnAddress(address)
-        if own?.port == nil { own?.port = Int(port.trimmingCharacters(in: .whitespaces)) }
-        return HostServiceInstallGuide.pairingSteps(for: hostOperatingSystem ?? .macOS, route: pairingRoute, address: own)
-    }
-
-    public var ownAddressProblem: HostOwnAddress.Problem? {
-        guard pairingRoute == .ownAddress, !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        do {
-            _ = try HostOwnAddress(address)
-            return nil
-        } catch {
-            return error
-        }
-    }
+    /// 位址還沒填時才問用哪一種;填了就由位址種類決定。
+    var showsPairingRoute: Bool { address.trimmingCharacters(in: .whitespaces).isEmpty }
 
     public var username = ""
     /// 空白為 `herdr`。
@@ -391,7 +381,7 @@ public final class HostEditorModel {
     public func leaveTestPage() {
         guard showsTestPage else { return }
         showsTestPage = false
-        declinePresentedTLSFingerprint()
+        if phase.isConfirmingTLSFingerprint { return declinePresentedTLSFingerprint() }
         if phase == .testing || phase.isAwaitingApproval { cancelTest() }
     }
 
@@ -415,7 +405,6 @@ public final class HostEditorModel {
     /// HTTPS 位址拆成位址欄位與 Port 欄位(舊資料 `https://x:8443` 也一樣)。
     private func loadHostService(_ hostService: HostServiceAddress) {
         loadedHostService = hostService
-        chosenRoute = HostPairingRoute.suggested(for: hostService) ?? chosenRoute
         address = hostService.hostName
         loadPort(hostService.port)
     }
@@ -508,9 +497,8 @@ public final class HostEditorModel {
         await flow.test(draft)
         // 指紋確認也在這一頁做:收掉等待頁、同時讓表單另外彈畫面,兩個轉場會互相蓋掉。
         switch phase {
-        case .testing, .awaitingApproval, .confirmTLSFingerprint, .failed: break
-        case .editing, .confirmHostKey, .hostKeyChanged, .tested, .connected, .needsUpdate, .updating, .restartServerRequired:
-            showsTestPage = false
+        case .testing, .confirmTLSFingerprint, .awaitingApproval, .failed: break
+        default: showsTestPage = false
         }
     }
 

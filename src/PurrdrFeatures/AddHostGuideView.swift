@@ -802,6 +802,7 @@ struct AddHostGuideView: View {
         guard dynamicTypeSize.isAccessibilitySize else { return false }
         return switch step {
         case .install, .pair, .networkScope, .awayMethod, .publicSetup, .herdrSetup: true
+        case .test: model.phase.isConfirmingTLSFingerprint
         default: false
         }
     }

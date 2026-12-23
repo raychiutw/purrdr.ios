@@ -6,13 +6,6 @@ public enum HostPairingRoute: Hashable, Sendable {
     case tailscale
     /// 自己的網域或 IP(家裡的內網 IP 也算)。
     case ownAddress
-
-    /// 依已經知道的位址先選好;看不出來(例如單一名稱)是 `nil`,維持原本的選擇。
-    static func suggested(for address: HostServiceAddress) -> HostPairingRoute? {
-        if HostReach(host: address.hostName) == .tailscale { return .tailscale }
-        guard let own = try? HostOwnAddress(address.hostName), own.scope != .singleName else { return nil }
-        return .ownAddress
-    }
 }
 
 /// 位址欄位旁的提醒。

@@ -29,14 +29,8 @@ enum HostServiceInstallGuide {
     }
 
     /// HTTPS:裝好後在新視窗顯示配對 QR code。新增主機引導與主機編輯器共用。
-    /// Tailscale 是選用的(purrdr.host ADR-0035:安裝與 HTTPS 都不綁它),使用者先選用哪一種,只看那一種的步驟。
-    /// 自己的網域或 IP 要先填好位址才有步驟(指令要帶它)。
-    static func pairingSteps(
-        for system: HostOperatingSystem, route: HostPairingRoute = .tailscale, address: HostOwnAddress? = nil
-    ) -> [AddHostGuideInstruction] {
-        if route == .ownAddress {
-            return address.map { ownAddressSteps(for: system, address: $0, listenPort: HostServiceCommand.defaultListenPort) } ?? []
-        }
+    /// Tailscale 是選用的(purrdr.host ADR-0035:安裝與 HTTPS 都不綁它)。
+    static func pairingSteps(for system: HostOperatingSystem) -> [AddHostGuideInstruction] {
         let allowTailscale =
             system == .linux
             ? [
@@ -62,6 +56,30 @@ enum HostServiceInstallGuide {
         ]
     }
 
+    /// 配對要做的事,新增主機引導與連線方式表單共用:知道位址時由位址種類決定;還沒有位址時看使用者選的方式。
+    static func pairingSteps(
+        for system: HostOperatingSystem?, address: HostServiceAddress?, loaded: HostServiceAddress?,
+        route: HostPairingRoute = .tailscale
+    ) -> [AddHostGuideInstruction] {
+        guard let address else {
+            return route == .tailscale ? pairingSteps(for: system ?? .macOS) : []
+        }
+        switch HostReach(host: address.hostName) {
+        case .tailscale?: return pairingSteps(for: system ?? .macOS)
+        // 看不出種類(單一名稱多半是 Tailscale 的短名稱):選了自己的位址才當成一般位址。
+        case nil where route == .tailscale: return pairingSteps(for: system ?? .macOS)
+        case .sameNetwork?: return qrCodeSteps(for: system)
+        case .anywhere?, nil:
+            guard address != loaded, let target = HostPublicAddress(address) else { return qrCodeSteps(for: system) }
+            let home = loaded.flatMap { HostReach(host: $0.hostName) == .sameNetwork ? $0 : nil }
+            return publicAddressSteps(for: system, address: target, listenPort: home.map(listenPort(of:)) ?? HostServiceCommand.defaultListenPort)
+        }
+    }
+
+    static func listenPort(of address: HostServiceAddress) -> Int {
+        address.port == 443 && address.tlsPin == nil ? HostServiceCommand.defaultListenPort : address.port
+    }
+
     static func qrCodeSteps(for system: HostOperatingSystem?) -> [AddHostGuideInstruction] {
         [
             AddHostGuideInstruction(text: openTerminal(on: system)),
@@ -70,32 +88,19 @@ enum HostServiceInstallGuide {
     }
 
     static func publicAddressSteps(for system: HostOperatingSystem?, address: HostPublicAddress, listenPort: Int) -> [AddHostGuideInstruction] {
-        ownAddressSteps(for: system, address: address.address, listenPort: listenPort)
-    }
-
-    /// 讓主機用自己的位址接受連線。只在同一個網路用的位址沒有路由器可轉,主機直接聽那個埠,也不必關 Wi-Fi 驗證。
-    static func ownAddressSteps(for system: HostOperatingSystem?, address: HostOwnAddress, listenPort: Int) -> [AddHostGuideInstruction] {
-        let listen = address.needsRouter ? listenPort : address.port ?? listenPort
-        var steps = [
+        let port = String(address.port ?? listenPort)
+        let target = String(listenPort)
+        return [
             AddHostGuideInstruction(text: openTerminal(on: system)),
-            AddHostGuideInstruction(text: pasteText(on: system), command: HostServiceCommand.userHTTPSSet(address, listenPort: listen)),
-        ]
-        if address.needsRouter {
-            let port = String(address.port ?? listenPort)
-            let target = String(listenPort)
-            steps.append(AddHostGuideInstruction(text: String(localized: "On your router, forward TCP port \(port) to port \(target) on that host.")))
-        }
-        steps += [
+            AddHostGuideInstruction(
+                text: pasteText(on: system), command: HostServiceCommand.userPublicAddressSet(address, listenPort: listenPort)),
+            AddHostGuideInstruction(text: String(localized: "On your router, forward TCP port \(port) to port \(target) on that host.")),
             AddHostGuideInstruction(text: String(localized: "If that host asks to allow incoming connections, allow it.")),
             AddHostGuideInstruction(
                 text: String(localized: "Paste this line too. A QR code appears on that host."), command: HostServiceCommand.userPair),
+            AddHostGuideInstruction(
+                text: String(localized: "Turn off Wi-Fi on this iPhone, then scan the new QR code. That checks it works away from home.")),
         ]
-        if address.needsRouter {
-            steps.append(
-                AddHostGuideInstruction(
-                    text: String(localized: "Turn off Wi-Fi on this iPhone, then scan the new QR code. That checks it works away from home.")))
-        }
-        return steps
     }
 
     private static func openTerminal(on system: HostOperatingSystem?) -> String {

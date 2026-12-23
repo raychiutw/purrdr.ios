@@ -280,10 +280,6 @@ public final class AddHostGuideModel {
             kind = .https
             presetName = host.name
             load(address)
-            pairingRoute = HostPairingRoute.suggested(for: address) ?? pairingRoute
-            if pairingRoute == .ownAddress {
-                ownAddress = address.port == 443 ? address.hostName : "\(address.hostName):\(address.port)"
-            }
             step = .pair
         case .importLink(let url):
             if HostServicePairingLink.isPairingLink(url) {
@@ -293,7 +289,7 @@ public final class AddHostGuideModel {
                 self.addressPolicy = addressPolicy
                 kind = .https
                 load(link)
-                scannedListenPort = Self.listenPort(of: link.address, scannedFrom: url)
+                scannedListenPort = HostServiceInstallGuide.listenPort(of: link.address)
                 if pairReach == .sameNetwork {
                     step = .networkScope
                 } else {
@@ -674,15 +670,30 @@ public final class AddHostGuideModel {
     static let tailscaledOnMacOSWiki = URL(string: "https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS")!
     static let tailscaleSSHDoc = URL(string: "https://tailscale.com/kb/1193/tailscale-ssh")!
 
-    /// 配對:讓電腦顯示 QR code。步驟依二選一(`HostServiceInstallGuide.pairingSteps`)。
+    /// 配對:讓電腦顯示 QR code。步驟規則只在 `HostServiceInstallGuide.pairingSteps`。
     public var pairInstructions: [AddHostGuideInstruction] {
-        pairsWithPublicAddress
-            ? HostServiceInstallGuide.qrCodeSteps(for: system)
-            : HostServiceInstallGuide.pairingSteps(for: system ?? .macOS, route: pairingRoute, address: try? HostOwnAddress(ownAddress))
+        if pairsWithPublicAddress { return HostServiceInstallGuide.qrCodeSteps(for: system) }
+        if let knownAddress {
+            return HostServiceInstallGuide.pairingSteps(for: system, address: knownAddress, loaded: knownAddress)
+        }
+        return HostServiceInstallGuide.pairingSteps(
+            for: system, address: pairingRoute == .ownAddress ? ownServiceAddress : nil, loaded: nil, route: pairingRoute)
     }
 
-    /// 走完「用外部位址」回到配對頁時,主機已經設定好了,不再問。
-    public var showsPairingRoute: Bool { !pairsWithPublicAddress }
+    /// 只有位址還不知道時才問用哪一種;掃到或存著的位址、走完外部位址那條路都不問。
+    public var showsPairingRoute: Bool { !pairsWithPublicAddress && knownAddress == nil }
+
+    /// 掃到或存著、還沒被改掉的位址。
+    private var knownAddress: HostServiceAddress? {
+        loadedAddress.flatMap { $0.url == enteredHostServiceAddress?.url ? $0 : nil }
+    }
+
+    private var ownServiceAddress: HostServiceAddress? {
+        guard let own = try? HostOwnAddress(ownAddress) else { return nil }
+        return HostServiceAddress(
+            host: own.host.contains(":") ? "[\(own.host)]" : own.host, port: own.port ?? HostServiceCommand.defaultListenPort,
+            policy: addressPolicy)
+    }
 
     public var ownAddressProblem: HostOwnAddress.Problem? {
         guard !ownAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -714,7 +725,7 @@ public final class AddHostGuideModel {
             let link = try? HostServicePairingLink(url: url, policy: addressPolicy)
         else { return false }
         load(link)
-        scannedListenPort = Self.listenPort(of: link.address, scannedFrom: url)
+        scannedListenPort = HostServiceInstallGuide.listenPort(of: link.address)
         pushTest()
         return true
     }
@@ -759,7 +770,30 @@ public final class AddHostGuideModel {
 
     public func stayOnSameNetwork() { push(.test) }
 
-    public func connectFromAnywhere() { push(.awayMethod) }
+    private struct EnteredPairing {
+        var address: String
+        var port: String
+        var code: String
+        var loaded: HostServiceAddress?
+        var listenPort: Int?
+    }
+
+    @ObservationIgnored private var homePairing: EnteredPairing?
+
+    public func connectFromAnywhere() {
+        homePairing = EnteredPairing(
+            address: pairAddress, port: pairPort, code: pairingCode, loaded: loadedAddress, listenPort: scannedListenPort)
+        push(.awayMethod)
+    }
+
+    private func restoreHomePairing() {
+        guard let homePairing else { return }
+        pairAddress = homePairing.address
+        pairPort = homePairing.port
+        pairingCode = homePairing.code
+        loadedAddress = homePairing.loaded
+        scannedListenPort = homePairing.listenPort
+    }
 
     public func usePublicAddress() {
         // 前一頁填的已經是對外位址就帶過來,不再打一次。
@@ -786,11 +820,6 @@ public final class AddHostGuideModel {
         if let scannedListenPort { return scannedListenPort }
         guard let port = enteredHostServiceAddress?.port, port != 443 else { return HostServiceCommand.defaultListenPort }
         return port
-    }
-
-    private static func listenPort(of address: HostServiceAddress, scannedFrom url: URL) -> Int {
-        let hasOwnCertificate = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "tf" } == true
-        return address.port == 443 && !hasOwnCertificate ? HostServiceCommand.defaultListenPort : address.port
     }
 
     private func pushTest() { push(pairReach == .sameNetwork && !answeredSameNetwork ? .networkScope : .test) }
@@ -856,6 +885,7 @@ public final class AddHostGuideModel {
         if step == .test { flow.cancelTest() }
         flow.phase = .editing
         step = previous
+        if previous == .publicSetup { restoreHomePairing() }
     }
 
     package var failureNeedsNewCode: Bool { flow.failureNeedsNewCode }

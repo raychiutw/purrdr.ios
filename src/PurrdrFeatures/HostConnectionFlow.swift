@@ -389,9 +389,10 @@ package final class HostConnectionFlow {
         case .failure(let error):
             fail(error, connection: .https, host: address.hostName)
             failureNeedsNewCode = switch error {
-            case HostServiceError.pairingCodeInvalid, HostServiceError.pairingCodeExpired: true
+            case HostServiceError.pairingCodeInvalid, HostServiceError.pairingCodeExpired, HostServiceError.tlsKeyChanged: true
             default: false
             }
+            if case HostServiceError.tlsKeyChanged = error { acceptedTLSPin = nil }
         }
     }
 

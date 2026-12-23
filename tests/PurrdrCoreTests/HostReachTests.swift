@@ -52,13 +52,13 @@ struct HostReachTests {
     @Test("指令一律帶監聽埠;IPv6 加引號,zsh 與 PowerShell 都不會展開方括號")
     func command() throws {
         #expect(
-            HostServiceCommand.userHTTPSSet(try HostOwnAddress("203.0.113.5"), listenPort: 47_821)
+            HostServiceCommand.userPublicAddressSet(try HostPublicAddress("203.0.113.5"), listenPort: 47_821)
                 == "purrdr https set 203.0.113.5:47821 --listen-port 47821")
         #expect(
-            HostServiceCommand.userHTTPSSet(try HostOwnAddress("home.example.com:443"), listenPort: 8443)
+            HostServiceCommand.userPublicAddressSet(try HostPublicAddress("home.example.com:443"), listenPort: 8443)
                 == "purrdr https set home.example.com:443 --listen-port 8443")
         #expect(
-            HostServiceCommand.userHTTPSSet(try HostOwnAddress("2001:db8::1"), listenPort: 47_821)
+            HostServiceCommand.userPublicAddressSet(try HostPublicAddress("2001:db8::1"), listenPort: 47_821)
                 == "purrdr https set '[2001:db8::1]:47821' --listen-port 47821")
     }
 
