@@ -65,6 +65,11 @@ struct HostServicePage: View {
             }
             await models.pairedDevices?.load()
         }
+        // 清除授權時逾時或斷線後,主機又連得上就重讀清單,看實際清掉了沒有。
+        .onChange(of: hosts.overview(for: .host(hostID))?.status) { _, status in
+            guard status == .online || status == .readOnly else { return }
+            Task { await models.pairedDevices?.hostBecameReachable() }
+        }
         // 安裝或更新的 sheet 關閉後重讀版本(裝好了就看得到新版本)。
         .onChange(of: flow.hostServiceInstallHost) { old, new in
             guard old == hostID, new == nil else { return }

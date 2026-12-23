@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
 import Synchronization
@@ -238,19 +239,9 @@ struct PairedDevicesModelTests {
         #expect(!model.isChoosing)
     }
 
-    @Test("連不上就停:後面的不再送,沒清掉的維持勾選", arguments: [
-        HostServiceError.unreachable as any Error & Sendable, HostServiceError.connectionLost, HerdrError.deadlineExceeded,
-    ])
-    func stopsWhenHostIsUnreachable(error: any Error & Sendable) async {
-        let (a, b, c) = (Self.device("a"), Self.device("b"), Self.device("c"))
-        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b, c], failing: [b.id: error])
-        let model = PairedDevicesModel(host: host)
-        await model.load()
-
-        model.beginChoosing()
-        [a, b, c].forEach(model.toggle)
-        model.requestRevocationOfSelection()
-        await model.acceptRevocation()?.value
+    @Test("連不上(沒送出去)就停:後面的不再送,說明沒清掉幾筆,維持勾選")
+    func stopsWhenHostIsUnreachable() async {
+        let (model, host, a, b, c) = await Self.clearingThree(failingSecondWith: HostServiceError.unreachable)
 
         #expect(host.attempts == [a.id, b.id])
         #expect(model.state == .loaded([Self.thisPhone, b, c]))
@@ -258,7 +249,7 @@ struct PairedDevicesModelTests {
         #expect(model.selection == [b.id, c.id])
         // 一次說明,不逐支列。
         #expect(model.failures.isEmpty)
-        #expect(model.interruption?.error.text.contains("2") == true)
+        #expect(model.interruption?.error.text.contains("2 authorizations weren’t cleared") == true)
 
         host.stopFailing()
         model.requestRevocationOfSelection()
@@ -267,6 +258,132 @@ struct PairedDevicesModelTests {
         #expect(host.attempts == [a.id, b.id, b.id, c.id])
         #expect(model.interruption == nil)
         #expect(!model.isChoosing)
+    }
+
+    @Test("逾時或送出後斷線:那一支說不確定有沒有清除,後面沒送的說沒有清除,都維持勾選", arguments: [
+        HostServiceError.connectionLost as any Error & Sendable, HerdrError.deadlineExceeded,
+    ])
+    func unknownOutcomeIsNotReportedAsFailed(error: any Error & Sendable) async {
+        let (model, host, a, b, c) = await Self.clearingThree(failingSecondWith: error)
+
+        #expect(host.attempts == [a.id, b.id])
+        #expect(model.failures.map(\.device) == [b, c])
+        #expect(model.failures.first?.error.text.hasPrefix("Not sure whether “iPhone b” was cleared") == true)
+        #expect(model.failures.last?.error.text.hasPrefix("“iPhone c” wasn’t cleared") == true)
+        #expect(model.selection == [b.id, c.id])
+    }
+
+    @Test("只剩一支時逾時:只說不確定,不說沒有清除")
+    func timeoutOnTheOnlyDevice() async {
+        let a = Self.device("a")
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a], failing: [a.id: HerdrError.deadlineExceeded])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+        model.beginChoosing()
+        model.toggle(a)
+        model.requestRevocationOfSelection()
+        await model.acceptRevocation()?.value
+
+        #expect(model.failures.map(\.device) == [a])
+        #expect(model.failures.first?.error.text.hasPrefix("Not sure whether") == true)
+        #expect(model.interruption == nil)
+        #expect(model.selection == [a.id])
+        #expect(model.isChoosing)
+    }
+
+    @Test("逾時但主機其實已清除:連線恢復後重讀,那一支從勾選與說明拿掉")
+    func reconnectingDropsDevicesTheHostAlreadyCleared() async {
+        let (model, host, _, b, c) = await Self.clearingThree(failingSecondWith: HerdrError.deadlineExceeded)
+
+        host.remove(b.id)
+        await model.hostBecameReachable()
+
+        #expect(model.state == .loaded([Self.thisPhone, c]))
+        #expect(model.failures.map(\.device) == [c])
+        #expect(model.selection == [c.id])
+    }
+
+    @Test("沒送出的裝置後來不在清單上:重讀後從說明與勾選拿掉,筆數跟著改")
+    func reloadUpdatesTheUnsentExplanation() async {
+        let (model, host, _, b, c) = await Self.clearingThree(failingSecondWith: HostServiceError.unreachable)
+
+        host.remove(b.id)
+        await model.hostBecameReachable()
+
+        #expect(model.interruption == nil)
+        #expect(model.failures.map(\.device) == [c])
+        #expect(model.selection == [c.id])
+    }
+
+    @Test("沒有未清完的項目時,連線恢復不重讀清單")
+    func reconnectingWithoutLeftoversDoesNotReload() async {
+        let a = Self.device("a")
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+
+        host.remove(a.id)
+        await model.hostBecameReachable()
+
+        #expect(model.state == .loaded([Self.thisPhone, a]))
+    }
+
+    @Test("清除時主機回唯讀:畫面切成唯讀(寫進同一台主機共用的唯讀狀態),收起勾選")
+    func readOnlyRejectionSwitchesToReadOnly() async {
+        let (a, b) = (Self.device("a"), Self.device("b"))
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b], failing: [a.id: HostServiceError.readOnlyDevice])
+        let tracker = ReadOnlyDeviceTracker()
+        let model = PairedDevicesModel(host: host, readOnly: tracker)
+        await model.load()
+        model.beginChoosing()
+        [a, b].forEach(model.toggle)
+        model.requestRevocationOfSelection()
+        await model.acceptRevocation()?.value
+
+        #expect(tracker.isReadOnly)
+        #expect(model.isReadOnly)
+        #expect(!model.offersClearing)
+        #expect(!model.isChoosing)
+        #expect(host.attempts == [a.id])
+        #expect(model.interruption?.error.text.contains("2 authorizations weren’t cleared") == true)
+    }
+
+    @Test("別處偵測到唯讀(共用的唯讀狀態),這裡也跟著唯讀")
+    func followsSharedReadOnlyState() async {
+        let tracker = ReadOnlyDeviceTracker()
+        let model = PairedDevicesModel(host: FakePairedDevicesHost(devices: [Self.thisPhone, Self.iPad]), readOnly: tracker)
+        await model.load()
+
+        tracker.observe(.sendRejected)
+
+        #expect(model.isReadOnly)
+        #expect(!model.offersClearing)
+    }
+
+    @Test("權杖失效:沒有送成,後面的不再送,說沒有清除")
+    func revokedTokenStopsAsNotCleared() async {
+        let (model, host, a, b, c) = await Self.clearingThree(failingSecondWith: HostServiceError.deviceTokenRevoked)
+
+        #expect(host.attempts == [a.id, b.id])
+        #expect(model.failures.isEmpty)
+        #expect(model.interruption?.ids == [b.id, c.id])
+        #expect(model.interruption?.error.text.contains("2 authorizations weren’t cleared") == true)
+        #expect(model.selection == [b.id, c.id])
+    }
+
+    /// 勾三支、清除,第二支以 `error` 失敗。
+    private static func clearingThree(failingSecondWith error: any Error & Sendable) async -> (
+        PairedDevicesModel, FakePairedDevicesHost, PairedDeviceRecord, PairedDeviceRecord, PairedDeviceRecord
+    ) {
+        let (a, b, c) = (device("a"), device("b"), device("c"))
+        let host = FakePairedDevicesHost(devices: [thisPhone, a, b, c], failing: [b.id: error])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+        model.beginChoosing()
+        [a, b, c].forEach(model.toggle)
+        model.requestRevocationOfSelection()
+        await model.acceptRevocation()?.value
+        return (model, host, a, b, c)
     }
 
     @Test("取消確認或關掉勾選畫面:什麼都沒送出,清單不變,下次打開重新開始")
