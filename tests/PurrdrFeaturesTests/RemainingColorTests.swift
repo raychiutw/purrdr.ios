@@ -81,13 +81,19 @@ struct RemainingColorTests {
 
     /// `….color.opacity(0.x)`、`.palette(.x).opacity(0.x)`、`Color.white.opacity(0.x)`:固定的不透明度收進表格。
     /// 隨狀態變的 `.opacity(條件 ? 1 : 0)` 與拖曳中的漸淡不是顏色,不算。
+    /// 在顏色上疊固定的不透明度:引數是數字,或在兩個固定值之間切換的三元式;跟著拖曳量算的不算。
     static func literalColorOpacity(in file: SourceFile) -> [Int] {
         let tokens = file.tokens
         func text(_ index: Int) -> String { tokens.indices.contains(index) ? tokens[index].text : "" }
+        func isFixed(_ open: Int) -> Bool {
+            guard let close = SourceScanner.closer(of: open, in: tokens) else { return false }
+            let argument = tokens[(open + 1) ..< close]
+            return argument.count == 1 && argument.first?.kind == .number || argument.contains { $0.text == "?" }
+                && argument.contains { $0.kind == .number }
+        }
         return tokens.indices.filter { index in
-            guard text(index) == "opacity", text(index - 1) == ".", text(index + 1) == "(",
-                  tokens.indices.contains(index + 2), tokens[index + 2].kind == .number, text(index + 3) == ")" else { return false }
-            if ["color", "white", "black"].contains(text(index - 2)) { return true }
+            guard text(index) == "opacity", text(index - 1) == ".", text(index + 1) == "(", isFixed(index + 1) else { return false }
+            if ["color", "uiColor", "white", "black"].contains(text(index - 2)) { return true }
             // `.palette(.x).opacity(`
             return text(index - 2) == ")" && text(index - 5) == "(" && text(index - 6) == "palette"
         }.map { tokens[$0].line }
@@ -95,6 +101,7 @@ struct RemainingColorTests {
 
     @Test("掃描:固定的顏色不透明度", arguments: [
         "x.fill(.palette(.ink).opacity(0.1))", "x.background(Token.ink.color.opacity(0.25))", "Color.white.opacity(0.3)",
+        "x.fill(Color.palette(.ink).opacity(isOn ? 0.5 : 1))", "x.fill(PaletteColor.ink.uiColor.opacity(0.2))",
     ])
     func detectsOpacity(code: String) {
         #expect(!Self.literalColorOpacity(in: SourceFile(name: "S.swift", text: code)).isEmpty, "\(code)")
@@ -109,7 +116,7 @@ struct RemainingColorTests {
 
     @Test("畫面的顏色不自己疊固定的不透明度")
     func screensDoNotMixOpacity() {
-        let found = (SourceScan.files(.features) + Self.widgetSources()).flatMap { file in
+        let found = PaletteColorUsageTests.screenFiles.flatMap { file in
             Self.literalColorOpacity(in: file).map { "\(file.name):\($0)" }
         }
         #expect(found.isEmpty, "不透明度收進色票表格:\(found)")

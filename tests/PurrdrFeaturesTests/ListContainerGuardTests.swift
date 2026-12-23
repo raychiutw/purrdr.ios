@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 /// 清單列底只有一條路(#1562):清單套共用容器(`appGroupedList()`／`appSheetList()`),列底用 `listRow()`
-/// (顏色由容器決定),不自己指定。尚未改色的檔案沿用 `PaletteColorUsageTests.pending`,不另開例外。
+/// (顏色由容器決定),不自己指定。沒有例外清單。
 @Suite("清單容器守門")
 struct ListContainerGuardTests {
     struct Violation: Equatable { var line: Int; var rule: String }
@@ -73,8 +73,7 @@ struct ListContainerGuardTests {
     func listsUseSharedContainer() {
         var found: [String] = []
         var scanned = 0
-        for file in SourceScan.files(.features)
-        where !PaletteColorUsageTests.pending.contains(file.name) {
+        for file in SourceScan.files(.features) {
             scanned += file.count("listRow()")
             found += Self.violations(in: file).map { "\(file.name):\($0.line) \($0.rule)" }
         }

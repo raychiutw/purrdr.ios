@@ -102,7 +102,8 @@ enum AgentImageDecoder {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return nil }
         let target = CGRect(x: 0, y: 0, width: width, height: height)
-        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        // 紙色:固定的白,不隨外觀變。
+        context.setFillColor(PaletteColor.onMedia.color.resolve(in: EnvironmentValues()).cgColor)
         context.fill(target)
         context.concatenate(page.getDrawingTransform(.cropBox, rect: target, rotate: 0, preserveAspectRatio: true))
         context.drawPDFPage(page)

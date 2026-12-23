@@ -1,16 +1,15 @@
 import Foundation
 import Testing
 
-/// 畫面的顏色只用色票(#1556、#1557):不直接寫系統色名、色碼或舊色彩型別。
-/// 尚未改完的檔案列在 `pending`,之後每張票只能縮小它;例外寫 `// palette:exempt <原因>`(同一行或上一行)。
-/// 以 token 比對:註解與字串字面值不算。
+/// 顏色的上鎖守門(#1556、#1597):`src/PurrdrDesign` 以外不寫色值、不直接用系統色或舊色彩型別。
+/// 單行例外寫 `// palette:exempt <原因>`(同一行或上一行);整檔例外只有 `fileExceptions`,過期會紅。
+/// 以 token 比對:註解與字串字面值不算。自己疊不透明度另由 `RemainingColorTests` 守。
 @Suite("色票用法守門")
 struct PaletteColorUsageTests {
-    /// 色票模組(定義來源,不掃):畫面用的 token 與程式碼語法色。
-    static let sources: Set<String> = ["Palette.swift", "Palette+Syntax.swift"]
-
-    /// 待改名單:#1564 收尾後清空。新的例外只能寫 `// palette:exempt <原因>`。
-    static let pending: Set<String> = []
+    /// 整檔例外(相對 `src/`):DESIGN「色彩」明定不在色票範圍的顏色資料。
+    static let fileExceptions: [String: String] = [
+        "PurrdrCore/TerminalColorScheme.swift": "終端機的 ANSI 配色是終端機的資料(色值有出處與授權),不是 app 的介面色",
+    ]
 
     /// `.名稱` 寫法的系統色與階層樣式(隱含成員或 `Color.`／`UIColor.` 開頭;`color.red` 這種屬性不算)。
     static let systemColors: Set<String> = [
@@ -39,8 +38,8 @@ struct PaletteColorUsageTests {
     ]
 
     /// 以這些開頭加 `(` 就是在寫色碼。
-    static let colorTypes: Set<String> = ["Color", "UIColor", "ThemeColor", "NSColor"]
-    static let componentLabels: Set<String> = ["red", "white", "hex", "hue", "srgbRed", "displayP3Red", "cgColor"]
+    static let colorTypes: Set<String> = ["Color", "UIColor", "ThemeColor", "NSColor", "CGColor"]
+    static let componentLabels: Set<String> = ["red", "white", "hex", "hue", "srgbRed", "displayP3Red", "cgColor", "named"]
 
     static func violations(in file: SourceFile) -> [String] {
         let tokens = file.tokens
@@ -52,9 +51,10 @@ struct PaletteColorUsageTests {
         for index in tokens.indices where tokens[index].kind == .identifier {
             let name = tokens[index].text
             var hit: String?
-            if oldTypes.contains(name) {
+            if oldTypes.contains(name) || ["colorLiteral", "withAlphaComponent", "withAlpha"].contains(name) {
                 hit = name
-            } else if colorTypes.contains(name), text(index + 1) == "(", isComponents(index + 2) {
+            } else if colorTypes.contains(name), text(index + 1) == "(",
+                      isComponents(index + 2) || tokens.indices.contains(index + 2) && tokens[index + 2].kind == .string {
                 hit = "\(name)(\(text(index + 2))"
             } else if colorTypes.contains(name), text(index + 1) == ".", text(index + 2) == "init", text(index + 3) == "(",
                       isComponents(index + 4) {
@@ -86,7 +86,7 @@ struct PaletteColorUsageTests {
         switch previous.kind {
         case .identifier:
             // 修飾鏈與型別後面的成員:只有顏色型別、`.fill`／`.background` 樣式與控制流關鍵字後面的隱含成員算。
-            return ["Color", "UIColor", "ShapeStyle", "HierarchicalShapeStyle", "fill", "background", "return", "else", "in"].contains(previous.text)
+            return ["Color", "UIColor", "NSColor", "CGColor", "ShapeStyle", "HierarchicalShapeStyle", "fill", "background", "return", "else", "in"].contains(previous.text)
         case .punctuation:
             return previous.text != ")" && previous.text != "]"
         default:
@@ -102,27 +102,47 @@ struct PaletteColorUsageTests {
         }
     }
 
-    private static func features() -> [SourceFile] {
-        let files = SourceScan.files(.features)
-        #expect(files.count > 100, "找不到 src/PurrdrFeatures 的原始碼")
-        #expect(Set(files.map(\.name)).count == files.count, "檔名重複,待改名單要改用相對路徑")
-        return files
-    }
+    /// `src/` 裡 `PurrdrDesign` 以外、有可能寫到顏色的 Swift 檔(名稱是相對 `src/` 的路徑)。
+    /// 顏色型別要 import 介面框架或寫出 `Color` 才用得到,其餘檔案不必切 token。
+    static let screenFiles: [SourceFile] = {
+        let root = ColorHexGuardTests.root.appending(path: "src")
+        guard let enumerator = FileManager.default.enumerator(atPath: root.path) else { return [] }
+        return enumerator.compactMap { $0 as? String }
+            .filter { $0.hasSuffix(".swift") && !$0.hasPrefix("PurrdrDesign/") }.sorted()
+            .compactMap { path in
+                guard let text = try? NSString(contentsOf: root.appending(path: path), encoding: NSUTF8StringEncoding),
+                      ["Color", "SwiftUI", "UIKit", "AppKit", "WidgetKit"].contains(where: { text.range(of: $0).location != NSNotFound })
+                else { return nil }
+                return SourceFile(name: path, text: text as String)
+            }
+    }()
 
-    @Test("名單外的畫面不直接用色")
-    func newCodeUsesPalette() {
-        let found = Self.features().filter { !Self.sources.contains($0.name) && !Self.pending.contains($0.name) }
-            .flatMap(Self.violations(in:))
+    @Test("色票模組以外不直接用色(整個 src,含小工具與核心)")
+    func codeOutsideDesignUsesPalette() {
+        #expect(Self.screenFiles.count > 100, "找不到 src 的原始碼")
+        #expect(Self.screenFiles.contains { $0.name.hasPrefix("App/PurrdrWidgets/") }, "掃不到小工具")
+        let found = Self.screenFiles.filter { Self.fileExceptions[$0.name] == nil }.flatMap(Self.violations(in:))
         #expect(found.isEmpty, "改用 .palette(.…),例外寫 // palette:exempt <原因>:\n\(found.joined(separator: "\n"))")
     }
 
-    @Test("待改名單不過期:每個檔案都存在而且還有直接用色")
-    func pendingListIsCurrent() {
-        let files = Dictionary(Self.features().map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        let missing = Self.pending.filter { files[$0] == nil }.sorted()
-        let clean = Self.pending.filter { name in files[name].map { Self.violations(in: $0).isEmpty } ?? false }.sorted()
-        #expect(missing.isEmpty, "名單裡的檔案不存在,從名單拿掉:\(missing)")
-        #expect(clean.isEmpty, "已經改乾淨,從名單拿掉:\(clean)")
+    @Test("整檔例外不過期:檔案存在而且還有直接用色")
+    func fileExceptionsAreCurrent() {
+        for path in Self.fileExceptions.keys {
+            let used = Self.screenFiles.first { $0.name == path }.map { !Self.violations(in: $0).isEmpty } ?? false
+            #expect(used, "\(path) 不需要例外了,從清單拿掉")
+        }
+    }
+
+    @Test("單行例外不過期:寫了 palette:exempt 的地方真的有直接用色")
+    func lineExemptionsAreCurrent() {
+        for file in Self.screenFiles {
+            var stripped = file
+            stripped.comments = []
+            let lines = Set(Self.violations(in: stripped).compactMap { Int($0.split(separator: ":").last?.split(separator: " ").first ?? "") })
+            for comment in file.comments where comment.text.contains("palette:exempt") {
+                #expect(lines.contains(comment.line) || lines.contains(comment.line + 1), "\(file.name):\(comment.line) 的例外用不到了")
+            }
+        }
     }
 
     @Test("掃描:各種直接用色的寫法", arguments: [
@@ -137,6 +157,8 @@ struct PaletteColorUsageTests {
         "Color(.placeholderText)", "Color(.opaqueSeparator)", "UIColor.magenta", "Color.init(red: 1, green: 0, blue: 0)",
         "UIColor.init(white: 0, alpha: 1)", "let c: Color = .init(red: 1, green: 0, blue: 0)",
         "HierarchicalShapeStyle.secondary", "ShapeStyle.tertiary",
+        #"Color("Accent")"#, "UIColor(named: name)", "Color(hex: value)", "CGColor(red: 0, green: 0, blue: 0, alpha: 1)",
+        "let c = #colorLiteral(red: 1, green: 0, blue: 0, alpha: 1)", "color.withAlphaComponent(0.5)", "context.setFillColor(CGColor.white)", "NSColor.black",
     ])
     func detects(code: String) {
         #expect(!Self.violations(in: SourceFile(name: "S.swift", text: code)).isEmpty, "抓不到:\(code)")
@@ -188,7 +210,7 @@ struct PaletteColorUsageTests {
 
     @Test("綠底填色一律配 on-accent")
     func greenFillsPairWithOnAccent() {
-        let files = Self.features()
+        let files = SourceScan.files(.features)
         let found = files.flatMap(Self.greenFillViolations(in:))
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
         let fills = files.reduce(0) { $0 + $1.count("palette(.accent)") }
