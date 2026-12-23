@@ -76,11 +76,6 @@ public enum ChatListLayoutMath {
     public static func animatesJump(wanted: Bool, distance: Double, visibleHeight: Double) -> Bool {
         wanted && abs(distance) <= maximumAnimatedScreens * max(visibleHeight, 1)
     }
-
-    /// 往上補舊訊息、內容變動後，讓錨點列維持在畫面上原本的位置時的 contentOffset.y。
-    public static func offsetKeepingRow(newRowMinY: Double, distanceFromVisibleTop: Double, insetTop: Double) -> Double {
-        newRowMinY - distanceFromVisibleTop - insetTop
-    }
 }
 
 /// 往上讀舊訊息的觸發規則(#473 沿用;#487 從舊捲動規則搬到核心)。

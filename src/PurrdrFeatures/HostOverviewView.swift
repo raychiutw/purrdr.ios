@@ -61,6 +61,7 @@ struct HostOverviewView: View {
             // 下拉重新整理即重試(#1492):離線時重新連線。
             if case .offline = overview.status { retry() }
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
+            await hosts.rereadIfHerdrOutdated(overview)
             await hosts.refreshOverviewFacts(for: overview.host)
         }
         .task {
