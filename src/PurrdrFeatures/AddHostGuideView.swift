@@ -775,6 +775,7 @@ struct AddHostGuideView: View {
         guard dynamicTypeSize.isAccessibilitySize else { return false }
         return switch step {
         case .install, .pair, .networkScope, .awayMethod, .publicSetup, .herdrSetup: true
+        case .test: model.phase.isConfirmingTLSFingerprint
         default: false
         }
     }
@@ -994,7 +995,7 @@ struct AddHostGuideView: View {
                 model.declineTLSFingerprint()
                 back()
             }
-                .secondaryInlineButton()
+                .barSecondaryButton()
                 .accessibilityIdentifier("guide.trustTLSCancel")
         case .tested, .connected:
             primary("Add This Host", id: "guide.save", enabled: true) {

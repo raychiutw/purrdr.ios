@@ -14,6 +14,8 @@ struct ProgressCancelButtonTests {
 
     @Test("取消用底部次要按鈕樣式", arguments: [
         ("AddHostGuideView.swift", "guide.trustCancel"),
+        ("AddHostGuideView.swift", "guide.trustTLSCancel"),
+        ("HostConnectionTestPage.swift", "hostTrust.tlsCancel"),
         ("ConnectionProgressViews.swift", "ConnectionCancelButton"),
         ("RelayPairingView.swift", "relayPairing.cancelIdentity"),
     ])

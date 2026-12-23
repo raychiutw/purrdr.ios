@@ -22747,17 +22747,6 @@
         }
       }
     },
-    "Trust This Host’s TLS Key?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要信任這台主機的 TLS 金鑰嗎？"
-          }
-        }
-      }
-    },
     "Trust this host?" : {
       "extractionState" : "manual",
       "localizations" : {

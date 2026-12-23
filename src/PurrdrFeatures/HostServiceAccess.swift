@@ -344,6 +344,20 @@ private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked
     private var statusPolls = 0
     private var pollsBeforeApproval = 2
     static let slowApprovalPairingCode = "PEND-0002"
+    static let ownCertificateHost = "203.0.113.5"
+
+    func presentedTLS(of url: URL) async -> TLSPresentation {
+        guard url.host() == Self.ownCertificateHost, let key = TLSKeyFingerprint(digest: Data(repeating: 0x5A, count: 32)) else { return .trusted }
+        return .untrusted(key)
+    }
+
+    func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await post(url, bearerToken: bearerToken, body: body)
+    }
+
+    func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await get(url, bearerToken: bearerToken)
+    }
 
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
         guard url.path() == "/v1/pair/status" else { throw HostServiceError.unexpectedResponse }

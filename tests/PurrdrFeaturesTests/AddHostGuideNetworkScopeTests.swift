@@ -26,7 +26,7 @@ struct AddHostGuideNetworkScopeTests {
         #expect(rig.model.applyScannedCode(Self.link("https://192.168.1.20:47821")))
         #expect(rig.model.step == .networkScope)
         #expect(rig.http.requests.isEmpty)
-        #expect(rig.model.progress.position == 5)
+        #expect(rig.model.progress.position == 4)
         rig.model.stayOnSameNetwork()
         #expect(rig.model.step == .test)
         #expect(!rig.model.awaitsTestConfirmation)

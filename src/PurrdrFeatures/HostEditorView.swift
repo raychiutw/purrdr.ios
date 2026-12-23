@@ -170,15 +170,6 @@ struct HostEditorView<Bottom: View>: View {
                 .interruptionTask()
             }
         }
-        .sheet(isPresented: presenting(\.isConfirmingTLSFingerprint)) {
-            if case .confirmTLSFingerprint(let fingerprint) = model.phase {
-                TLSFingerprintTrustView(
-                    address: model.address, fingerprint: fingerprint,
-                    trust: { Task { await model.trustPresentedTLSFingerprint() } },
-                    cancel: { model.declinePresentedTLSFingerprint() })
-                .interruptionTask()
-            }
-        }
         // 指紋變了:只能停下來,沒有「信任新的」。要重新連,得刪掉這台主機再新增。
         .alert("This Host’s Identity Changed", isPresented: presenting(\.isHostKeyChanged)) {
             Button("OK", role: .cancel) { model.dismissPrompt() }
@@ -303,7 +294,7 @@ struct HostEditorView<Bottom: View>: View {
                 }
                 sameNetworkNotice
                 Text("On the host, install the Purrdr host service, then do these steps.")
-                ForEach(Array(HostServiceInstallGuide.pairingSteps(for: model.hostOperatingSystem ?? .macOS).enumerated()), id: \.offset) { _, step in
+                ForEach(Array(model.pairingInstructions.enumerated()), id: \.offset) { _, step in
                     InstructionView(instruction: step)
                 }
                 Link("How to Install the Host Service", destination: PurrdrLinks.hostServiceGuide)

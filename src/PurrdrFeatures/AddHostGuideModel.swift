@@ -283,7 +283,7 @@ public final class AddHostGuideModel {
                 self.addressPolicy = addressPolicy
                 kind = .https
                 load(link)
-                scannedListenPort = Self.listenPort(of: link.address)
+                scannedListenPort = HostServiceInstallGuide.listenPort(of: link.address)
                 if pairReach == .sameNetwork {
                     step = .networkScope
                 } else {
@@ -677,7 +677,7 @@ public final class AddHostGuideModel {
             let link = try? HostServicePairingLink(url: url, policy: addressPolicy)
         else { return false }
         load(link)
-        scannedListenPort = Self.listenPort(of: link.address)
+        scannedListenPort = HostServiceInstallGuide.listenPort(of: link.address)
         pushTest()
         return true
     }
@@ -722,7 +722,30 @@ public final class AddHostGuideModel {
 
     public func stayOnSameNetwork() { push(.test) }
 
-    public func connectFromAnywhere() { push(.awayMethod) }
+    private struct EnteredPairing {
+        var address: String
+        var port: String
+        var code: String
+        var loaded: HostServiceAddress?
+        var listenPort: Int?
+    }
+
+    @ObservationIgnored private var homePairing: EnteredPairing?
+
+    public func connectFromAnywhere() {
+        homePairing = EnteredPairing(
+            address: pairAddress, port: pairPort, code: pairingCode, loaded: loadedAddress, listenPort: scannedListenPort)
+        push(.awayMethod)
+    }
+
+    private func restoreHomePairing() {
+        guard let homePairing else { return }
+        pairAddress = homePairing.address
+        pairPort = homePairing.port
+        pairingCode = homePairing.code
+        loadedAddress = homePairing.loaded
+        scannedListenPort = homePairing.listenPort
+    }
 
     public func usePublicAddress() { push(.publicAddress) }
 
@@ -745,10 +768,6 @@ public final class AddHostGuideModel {
         if let scannedListenPort { return scannedListenPort }
         guard let port = enteredHostServiceAddress?.port, port != 443 else { return HostServiceCommand.defaultListenPort }
         return port
-    }
-
-    private static func listenPort(of address: HostServiceAddress) -> Int {
-        address.port == 443 && address.tlsPin == nil ? HostServiceCommand.defaultListenPort : address.port
     }
 
     private func pushTest() { push(pairReach == .sameNetwork ? .networkScope : .test) }
@@ -814,6 +833,7 @@ public final class AddHostGuideModel {
         if step == .test { flow.cancelTest() }
         flow.phase = .editing
         step = previous
+        if previous == .publicSetup { restoreHomePairing() }
     }
 
     package var failureNeedsNewCode: Bool { flow.failureNeedsNewCode }

@@ -23,39 +23,3 @@ struct TLSFingerprintTrustContent: View {
         }
     }
 }
-
-/// 主機編輯頁的 TLS 指紋確認畫面,比照 `HostTrustView`。
-struct TLSFingerprintTrustView: View {
-    let address: String
-    let fingerprint: TLSKeyFingerprint
-    let trust: () -> Void
-    let cancel: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Group {
-                    Section {
-                        Text("This is the first time Purrdr connects to \(address). Trust this host’s TLS key?")
-                            .accessibilityIdentifier("hostTrust.tlsQuestion")
-                    }
-                    Section {
-                        TLSFingerprintTrustContent(fingerprint: fingerprint, idPrefix: "hostTrust")
-                    }
-                }
-                .listRow()
-            }
-            .appSheetList()
-            .navigationTitle("Trust This Host’s TLS Key?")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                SheetCloseToolbar(identifier: "hostTrust.tlsCancel", action: cancel)
-                ModalConfirmToolbar(title: "Trust", identifier: "hostTrust.tlsTrust", action: trust)
-            }
-        }
-        .appSheet(detents: [.medium, .large])
-        .interactiveDismissDisabled()
-    }
-}

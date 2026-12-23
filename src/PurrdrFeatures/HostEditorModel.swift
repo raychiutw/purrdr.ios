@@ -71,6 +71,9 @@ public final class HostEditorModel {
         case .tailscaleSSH?, .relay?, nil: return false
         }
     }
+    package var pairingInstructions: [AddHostGuideInstruction] {
+        HostServiceInstallGuide.pairingSteps(for: hostOperatingSystem, address: enteredHostServiceAddress, loaded: loadedHostService)
+    }
     /// 使用者改過就不再跟著連線方式換預設值。
     public var port: String {
         get { portText }
@@ -358,6 +361,7 @@ public final class HostEditorModel {
     public func leaveTestPage() {
         guard showsTestPage else { return }
         showsTestPage = false
+        if phase.isConfirmingTLSFingerprint { return declinePresentedTLSFingerprint() }
         if phase == .testing || phase.isAwaitingApproval { cancelTest() }
     }
 
@@ -472,7 +476,7 @@ public final class HostEditorModel {
         showsTestPage = true
         await flow.test(draft)
         switch phase {
-        case .testing, .awaitingApproval, .failed: break
+        case .testing, .confirmTLSFingerprint, .awaitingApproval, .failed: break
         default: showsTestPage = false
         }
     }

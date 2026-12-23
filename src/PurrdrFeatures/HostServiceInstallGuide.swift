@@ -58,6 +58,23 @@ enum HostServiceInstallGuide {
         ]
     }
 
+    static func pairingSteps(
+        for system: HostOperatingSystem?, address: HostServiceAddress?, loaded: HostServiceAddress?
+    ) -> [AddHostGuideInstruction] {
+        switch address.flatMap({ HostReach(host: $0.hostName) }) {
+        case .tailscale?, nil: return pairingSteps(for: system ?? .macOS)
+        case .sameNetwork?: return qrCodeSteps(for: system)
+        case .anywhere?:
+            guard let address, address != loaded, let target = HostPublicAddress(address) else { return qrCodeSteps(for: system) }
+            let home = loaded.flatMap { HostReach(host: $0.hostName) == .sameNetwork ? $0 : nil }
+            return publicAddressSteps(for: system, address: target, listenPort: home.map(listenPort(of:)) ?? HostServiceCommand.defaultListenPort)
+        }
+    }
+
+    static func listenPort(of address: HostServiceAddress) -> Int {
+        address.port == 443 && address.tlsPin == nil ? HostServiceCommand.defaultListenPort : address.port
+    }
+
     static func qrCodeSteps(for system: HostOperatingSystem?) -> [AddHostGuideInstruction] {
         [
             AddHostGuideInstruction(text: openTerminal(on: system)),
