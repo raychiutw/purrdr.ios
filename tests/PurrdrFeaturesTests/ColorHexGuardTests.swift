@@ -359,7 +359,7 @@ struct ColorHexGuardTests {
         #expect(Self.hits(in: [Scanned(path: "src/a.swift", text: "// #384 與 #1553")]).isEmpty, "issue 編號不是色碼")
         #expect(all.count == 6)
         #expect(all.filter { Self.isGreenish($0.rgb) }.count == 5)
-        #expect(Self.colors(in: "#6DB19A").first?.hex == "6DB19A")
+        #expect(Self.colors(in: "#3366CC").first?.hex == "3366CC")
         let json = "{ \"red\": \"0x21\",\n \"green\": \"0x7A\",\n \"blue\": \"0x5C\" }"  // colorHex:exempt 掃描器樣本
         #expect(Self.hits(in: [Scanned(path: "src/x.json", text: json)]).map(\.hex) == ["217A5C"], "json 的多行寫法")  // colorHex:exempt 掃描器樣本
         #expect(Self.hits(in: [Scanned(path: "src/i.json", text: "\"solid\": \"srgb:0.12941,0.47843,0.36078,1.00000\"")]).map(\.hex) == ["217A5C"], "icon.json 的 srgb")  // colorHex:exempt 掃描器樣本
