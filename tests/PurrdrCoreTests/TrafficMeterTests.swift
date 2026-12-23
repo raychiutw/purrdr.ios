@@ -260,3 +260,121 @@ struct TrafficMeterOffThreadSaveTests {
         #expect(store.load().first?.hosts["a"]?[.other]?.sent == 15)
     }
 }
+
+/// #1620:彙總與排存檔的交錯。順序全部由測試指定:排程只收集、由測試放行;要停在彙總一半時用 `onAggregate` 卡住自己開的執行緒。
+@Suite("流量計量:彙總與存檔的交錯")
+struct TrafficMeterInterleavingTests {
+    private enum Event: Equatable { case held, otherWaitsForDrain, otherFinished, backgroundFinished }
+    private typealias Job = @Sendable () -> Void
+
+    private final class Harness: Sendable {
+        let store = InMemoryTrafficStore()
+        let aggregations = Mutex<[Job]>([])
+        let saves = Mutex<[Job]>([])
+        private let holdsNext = Mutex(false)
+        private let reportsDrainRequest = Mutex(false)
+        private let release = DispatchSemaphore(value: 0)
+        let events: AsyncStream<Event>
+        private let continuation: AsyncStream<Event>.Continuation
+
+        init() { (events, continuation) = AsyncStream.makeStream() }
+
+        func meter() -> TrafficMeter {
+            TrafficMeter(
+                store: store, now: { Date(timeIntervalSince1970: 1_800_000_000) }, network: .wifi,
+                scheduler: { [self] _, work in saves.withLock { $0.append(work) } },
+                onAggregate: { [self] in
+                    guard holdsNext.withLock({ let hold = $0; $0 = false; return hold }) else { return }
+                    continuation.yield(.held)
+                    release.wait()
+                },
+                onDrainRequest: { [self] in
+                    if reportsDrainRequest.withLock({ $0 }) { continuation.yield(.otherWaitsForDrain) }
+                },
+                aggregateScheduler: { [self] work in aggregations.withLock { $0.append(work) } })
+        }
+
+        func runAggregations() { Self.take(aggregations).forEach { $0() } }
+        func runSaves() { Self.take(saves).forEach { $0() } }
+
+        private static func take(_ jobs: borrowing Mutex<[Job]>) -> [Job] {
+            jobs.withLock { let all = $0; $0 = []; return all }
+        }
+
+        /// 背景彙總取走待處理記錄後停住,這時開始 `other`;等它走到要等彙總(或沒等就做完)才放行,兩邊都做完才返回。
+        func interleave(_ other: @escaping @Sendable (_ finished: @escaping Job) -> Void) async {
+            var iterator = events.makeAsyncIterator()
+            holdsNext.withLock { $0 = true }
+            let background = Self.take(aggregations)
+            Thread { [self] in
+                background.forEach { $0() }
+                continuation.yield(.backgroundFinished)
+            }.start()
+            var seen: [Event] = []
+            if let event = await iterator.next() { seen.append(event) }
+            reportsDrainRequest.withLock { $0 = true }
+            Thread { [self] in other { [self] in continuation.yield(.otherFinished) } }.start()
+            if let event = await iterator.next() { seen.append(event) }
+            reportsDrainRequest.withLock { $0 = false }
+            release.signal()
+            while !(seen.contains(.otherFinished) && seen.contains(.backgroundFinished)), let event = await iterator.next() {
+                seen.append(event)
+            }
+        }
+    }
+
+    private func sent(_ days: [TrafficDay]) -> Int { days.reduce(0) { $0 + ($1.hosts["a"]?[.wifi]?.sent ?? 0) } }
+
+    @Test("背景彙總做到一半時進背景:呼叫前記的用量在存檔完成時已寫入")
+    func flushInBackgroundDuringAggregation() async {
+        let harness = Harness()
+        let meter = harness.meter()
+        meter.record(hostID: "a", direction: .sent, bytes: 7)
+        let writtenAtCompletion = Mutex(-1)
+        await harness.interleave { finished in
+            meter.flushInBackground {
+                writtenAtCompletion.withLock { $0 = self.sent(harness.store.load()) }
+                finished()
+            }
+            harness.runSaves()
+        }
+        #expect(writtenAtCompletion.withLock { $0 } == 7)
+    }
+
+    @Test("背景彙總做到一半時重設:重設前的用量不會在重設後冒出來")
+    func resetDuringAggregation() async {
+        let harness = Harness()
+        let meter = harness.meter()
+        meter.record(hostID: "a", direction: .sent, bytes: 7)
+        await harness.interleave { finished in
+            meter.reset()
+            finished()
+        }
+        #expect(meter.sinceLaunch().isEmpty)
+        #expect(meter.days().isEmpty)
+        harness.runSaves()
+        #expect(harness.store.load().isEmpty)
+    }
+
+    enum Write: CaseIterable { case flush, reset }
+
+    @Test("flush 或重設彙總到的記錄照樣排了自動存檔,之後記的用量會自動寫入", arguments: Write.allCases)
+    func autoSaveKeepsBeingScheduled(write: Write) {
+        let harness = Harness()
+        let meter = harness.meter()
+        meter.record(hostID: "a", direction: .sent, bytes: 1)
+        switch write {
+        case .flush: meter.flush()
+        case .reset: meter.reset()
+        }
+        let kept = write == .flush ? 1 : 0
+        meter.record(hostID: "a", direction: .sent, bytes: 2)
+        harness.runAggregations()
+        harness.runSaves()
+        #expect(sent(harness.store.load()) == kept + 2)
+        meter.record(hostID: "a", direction: .sent, bytes: 4)
+        harness.runAggregations()
+        harness.runSaves()
+        #expect(sent(harness.store.load()) == kept + 6)
+    }
+}
