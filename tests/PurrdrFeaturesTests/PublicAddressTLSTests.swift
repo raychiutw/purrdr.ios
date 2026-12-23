@@ -190,9 +190,9 @@ struct PublicAddressTLSTests {
         return form
     }
 
-    @Test("表單的主機步驟依位址種類:內部只要顯示 QR code,外部先設定外部位址,Tailscale 與還沒填才有 Tailscale 步驟", arguments: [
-        ("192.168.1.20", "47821", ["purrdr pair"]),
-        ("studio.local", "443", ["purrdr pair"]),
+    @Test("表單的主機步驟依位址種類:內部與外部都先設定位址,外部另要路由器,Tailscale 與還沒填才有 Tailscale 步驟", arguments: [
+        ("192.168.1.20", "47821", ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"]),
+        ("studio.local", "443", ["purrdr https set studio.local:443 --listen-port 443", "purrdr pair"]),
         ("203.0.113.5", "8443", ["purrdr https set 203.0.113.5:8443 --listen-port 47821", "purrdr pair"]),
         ("home.example.com", "443", ["purrdr https set home.example.com:443 --listen-port 47821", "purrdr pair"]),
         ("studio.tail1234.ts.net", "443", ["purrdr tailscale set", "purrdr pair"]),

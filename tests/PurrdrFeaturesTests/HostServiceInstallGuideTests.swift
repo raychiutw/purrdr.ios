@@ -87,8 +87,10 @@ struct HostServiceInstallGuideTests {
         ("", .ownAddress, []),
         ("studio.tail1234.ts.net", .ownAddress, ["purrdr tailscale set", "purrdr pair"]),
         ("studio-mac", .tailscale, ["purrdr tailscale set", "purrdr pair"]),
-        ("studio-mac", .ownAddress, ["purrdr pair"]),
-        ("192.168.1.20", .ownAddress, ["purrdr pair"]),
+        ("studio-mac", .ownAddress, ["purrdr https set studio-mac:47821 --listen-port 47821", "purrdr pair"]),
+        ("192.168.1.20", .ownAddress, ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"]),
+        ("192.168.1.20", .tailscale, ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"]),
+        ("studio.local", .ownAddress, ["purrdr https set studio.local:47821 --listen-port 47821", "purrdr pair"]),
         ("203.0.113.5", .tailscale, ["purrdr https set 203.0.113.5:47821 --listen-port 47821", "purrdr pair"]),
     ])
     func oneRule(typed: String, route: HostPairingRoute, commands: [String]) {
@@ -96,6 +98,20 @@ struct HostServiceInstallGuideTests {
         let steps = HostServiceInstallGuide.pairingSteps(for: .macOS, address: address, loaded: nil, route: route)
         #expect(steps.compactMap(\.command) == commands)
         #expect(!steps.contains { $0.text.contains("Skip them") })
+    }
+
+    @Test("手打的家裡位址:要允許連入,不提路由器與關 Wi-Fi;掃到或存著的同一個位址只顯示 QR code", arguments: [
+        "192.168.1.20", "studio.local", "studio-mac", "[fd00::1]",
+    ])
+    func typedHomeAddress(host: String) throws {
+        let address = try #require(HostServiceAddress(host: host, port: 9000))
+        let steps = HostServiceInstallGuide.pairingSteps(for: .macOS, address: address, loaded: nil, route: .ownAddress)
+        let target = host.hasPrefix("[") ? "'\(host):9000'" : "\(host):9000"
+        #expect(steps.compactMap(\.command) == ["purrdr https set \(target) --listen-port 9000", "purrdr pair"])
+        #expect(steps.contains { $0.text.contains("allow incoming") })
+        #expect(!steps.contains { $0.text.contains("router") || $0.text.contains("Wi-Fi") })
+        let known = HostServiceInstallGuide.pairingSteps(for: .macOS, address: address, loaded: address, route: .ownAddress)
+        #expect(known.compactMap(\.command) == ["purrdr pair"])
     }
 
     @Test("進階設定的帶選項寫法:三個系統各自可拷貝")

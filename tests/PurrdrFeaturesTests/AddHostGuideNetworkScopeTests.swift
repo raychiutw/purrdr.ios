@@ -204,7 +204,7 @@ struct AddHostGuideNetworkScopeTests {
         #expect(model.pairInstructions.isEmpty)
         #expect(model.ownAddressProblem == nil)
         model.ownAddress = "192.168.1.20"
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
         model.ownAddress = "home.example.com"
         #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set home.example.com:47821 --listen-port 47821", "purrdr pair"])
         model.ownAddress = "192.168.1.20"
@@ -335,6 +335,19 @@ struct AddHostGuideNetworkScopeTests {
         #expect(form.enteredHostServiceAddress?.url.absoluteString == "https://xn--fct.example.com:8443")
         #expect(form.enteredHostServiceAddress?.hostName == "xn--fct.example.com")
         #expect(form.pairingInstructions.compactMap(\.command).first == "purrdr https set xn--fct.example.com:8443 --listen-port 47821")
+    }
+
+
+    @Test("指令跟著實際要配對的位址:手動欄改過或直接在手動欄打")
+    func commandsFollowManualFields() async throws {
+        let model = try await Self.atPair().model
+        model.pairAddress = "192.168.1.20"
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:443 --listen-port 443", "purrdr pair"])
+        let own = try await Self.atPair().model
+        own.pairingRoute = .ownAddress
+        own.ownAddress = "192.168.1.20"
+        own.pairPort = "9001"
+        #expect(own.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:9001 --listen-port 9001", "purrdr pair"])
     }
 
 }

@@ -43,7 +43,7 @@ public enum HostServiceCommand {
 
     package static let defaultListenPort = 47_821
 
-    package static func userPublicAddressSet(_ address: HostPublicAddress, listenPort: Int) -> String {
+    package static func userAddressSet(_ address: HostOwnAddress, listenPort: Int) -> String {
         let port = address.port ?? listenPort
         let target = address.host.contains(":") ? "'[\(address.host)]:\(port)'" : "\(address.host):\(port)"
         return "purrdr https set \(target) --listen-port \(listenPort)"

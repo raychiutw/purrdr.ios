@@ -93,6 +93,17 @@ public struct HostOwnAddress: Sendable, Equatable {
     /// 只有從外面連得到的位址才需要路由器轉送。
     public var needsRouter: Bool { scope == .anywhere }
 
+    /// 欄位組出的主機服務位址;Tailscale 或進不了主機指令的寫法回 nil。
+    package init?(_ address: HostServiceAddress) {
+        let name = address.hostName
+        let host = name.contains(":") && !name.hasPrefix("[") ? "[\(name)]" : name
+        do {
+            try self.init("\(host):\(address.port)")
+        } catch {
+            return nil
+        }
+    }
+
     public init(_ text: String) throws(Problem) {
         var rest = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if rest.hasPrefix("https://") { rest.removeFirst("https://".count) }
@@ -169,13 +180,8 @@ public struct HostPublicAddress: Sendable, Equatable {
     public var port: Int? { address.port }
 
     package init?(_ address: HostServiceAddress) {
-        let name = address.hostName
-        let host = name.contains(":") && !name.hasPrefix("[") ? "[\(name)]" : name
-        do {
-            try self.init("\(host):\(address.port)")
-        } catch {
-            return nil
-        }
+        guard let own = HostOwnAddress(address), own.needsRouter else { return nil }
+        self.address = own
     }
 
     public init(_ text: String) throws(Problem) {

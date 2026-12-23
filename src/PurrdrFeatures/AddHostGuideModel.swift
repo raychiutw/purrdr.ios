@@ -693,8 +693,9 @@ public final class AddHostGuideModel {
         if let knownAddress {
             return HostServiceInstallGuide.pairingSteps(for: system, address: knownAddress, loaded: knownAddress)
         }
+        // 指令跟著實際要配對的位址(手動欄;沒改過時就是上面那一欄)。
         return HostServiceInstallGuide.pairingSteps(
-            for: system, address: pairingRoute == .ownAddress ? ownServiceAddress : nil, loaded: nil, route: pairingRoute)
+            for: system, address: enteredHostServiceAddress, loaded: loadedAddress, route: pairingRoute)
     }
 
     /// 只有位址還不知道時才問用哪一種;掃到或存著的位址、走完外部位址那條路都不問。
@@ -703,13 +704,6 @@ public final class AddHostGuideModel {
     /// 掃到或存著、還沒被改掉的位址。
     private var knownAddress: HostServiceAddress? {
         loadedAddress.flatMap { $0.url == enteredHostServiceAddress?.url ? $0 : nil }
-    }
-
-    private var ownServiceAddress: HostServiceAddress? {
-        guard let own = try? HostOwnAddress(ownAddress) else { return nil }
-        return HostServiceAddress(
-            host: own.host.contains(":") ? "[\(own.host)]" : own.host, port: own.port ?? HostServiceCommand.defaultListenPort,
-            policy: addressPolicy)
     }
 
     public var ownAddressProblem: HostOwnAddress.Problem? {
