@@ -108,6 +108,33 @@ extension XCUIApplication {
         return row.exists
     }
 
+    /// 點列「沒被蓋住」的部分:導覽列下緣到 tab bar、「結束 Demo」膠囊上緣之間。最大字級的聊天列可能比整個畫面還高,
+    /// `tap()` 挑的點可能落在膠囊或 tab bar 上(點下去變成開結束確認、沒有進聊天)。安全範圍裡露出不到 44pt 就先捲。
+    @MainActor
+    func tapUncovered(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let window = windows.firstMatch.frame
+        // 位置以一次 snapshot 取得(#720);iPad 的 tab bar 在上方,只有畫面下半部的才算蓋住底部。
+        func minY(of element: XCUIElement) -> CGFloat? {
+            guard let frame = try? element.snapshot().frame, frame.minY > window.midY else { return nil }
+            return frame.minY
+        }
+        let top = (try? navigationBars.firstMatch.snapshot())?.frame.maxY ?? window.minY
+        let covers = [minY(of: tabBars.firstMatch), minY(of: buttons["demo.exit"].firstMatch)].compactMap { $0 }
+        let bottom = covers.min() ?? window.maxY
+        for attempt in 0..<4 {
+            guard let frame = try? row.snapshot().frame else { break }
+            let visibleTop = max(frame.minY, top)
+            let visibleBottom = min(frame.maxY, bottom)
+            if visibleBottom - visibleTop >= 44 {
+                coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: frame.midX, dy: (visibleTop + visibleBottom) / 2)).tap()
+                return
+            }
+            if attempt < 3 { frame.minY > top ? swipeUp(velocity: .slow) : swipeDown(velocity: .slow) }
+        }
+        XCTFail("列捲不到沒被蓋住的範圍(\(top)...\(bottom)):\((try? row.snapshot())?.frame ?? .zero)", file: file, line: line)
+    }
+
     /// 把列表往上拖四分之一高(內容往下捲)。
     @MainActor
     private func drag(_ list: XCUIElement) {

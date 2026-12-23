@@ -287,7 +287,7 @@ extension XCUIApplication {
     func openConversation(paneID: String, host: String = "demo", file: StaticString = #filePath, line: UInt = #line) {
         let row = element(chatRowID(paneID, host: host))
         XCTAssertTrue(reveal(row), "沒有看到 \(host) 主機的 Agent \(paneID)", file: file, line: line)
-        row.tap()
+        tapUncovered(row, file: file, line: line)
         let block = buttons["layout.block.\(paneID)"]
         if block.waitUntilExists(timeout: 2) { block.tap() }
         // 推進聊天畫面的轉場中，標題列的按鈕已經存在但點不到：等標題列停下。
