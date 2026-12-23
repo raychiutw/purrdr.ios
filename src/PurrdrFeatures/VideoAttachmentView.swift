@@ -45,7 +45,7 @@ struct VideoAttachmentView: View {
         }
         .aspectRatio(1 / VideoCardLayout.widthToHeight, contentMode: .fit)
         .frame(maxWidth: .infinity)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 18))
+        .raisedSurface(cornerRadius: 18)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Video: \(card.file.name)"))
@@ -68,7 +68,7 @@ struct VideoAttachmentView: View {
                     Image(systemName: "play.circle.fill").font(.largeTitle)
                     Text(verbatim: card.file.name).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                     if let size = card.file.byteCount {
-                        Text(verbatim: Int64(size).formatted(.byteCount(style: .file))).font(.footnote).foregroundStyle(.secondaryText)
+                        Text(verbatim: Int64(size).formatted(.byteCount(style: .file))).font(.footnote).foregroundStyle(.palette(.inkSecondary))
                     }
                 }
                 .padding(.horizontal, 12)

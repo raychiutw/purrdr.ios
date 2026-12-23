@@ -7,10 +7,9 @@ import Testing
 struct BrandSolidUsageTests {
     @Test("brandSolid 取自 BrandColor.dark,不隨外觀變、不是 AccentColor")
     func singleSource() throws {
-        let file = try SourceScan.file("BrandSolid.swift")
-        #expect(file.contains("Color(BrandColor.dark)"), "唯一來源是 BrandColor.dark")
-        #expect(!file.contains("accentColor"), "不用 AccentColor")
-        #expect(!file.contains("colorScheme"), "不隨外觀變")
+        // 舊寫法,等 #1564 的畫面改完就刪。
+        let file = try SourceScan.file("AccessibleColors.swift")
+        #expect(file.contains("static var brandSolid: Color { Color(BrandColor.dark) }"), "唯一來源是 BrandColor.dark,不隨外觀變")
     }
 
     @Test("brandSolid 實心按鈕:底是色票 accent、符號是 on-accent,停用用中性樣式")

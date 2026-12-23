@@ -83,6 +83,6 @@ struct ChatColorUsageTests {
     func stopBarResultUsesStatusTone() throws {
         let stopBar = try SourceScan.file("StopBar.swift")
         #expect(stopBar.contains(".foregroundStyle(phase.tone.style)"), "結果符號沒有用 StatusTone")
-        #expect(stopBar.contains(".foregroundStyle(Color.primary)"), "結果文字沒有指定主要色")
+        #expect(stopBar.contains(".foregroundStyle(.palette(.ink))"), "結果文字沒有指定主要色")
     }
 }

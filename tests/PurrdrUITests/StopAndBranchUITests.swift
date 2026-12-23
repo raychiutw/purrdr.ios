@@ -50,8 +50,9 @@ final class StopAndBranchUITests: XCTestCase {
         let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoBranch], viaLink: true)
         let earlier = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'dates first'")).firstMatch
-        XCTAssertTrue(earlier.waitUntilExists(timeout: 10), "沒有原本的訊息")
-
+        // 聊天開在最底,第一則訊息在畫面外(列表是 lazy),要捲到才找得到。
+        XCTAssertTrue(app.waitForConversationContent())
+        XCTAssertTrue(app.scrollIntoView(earlier, timeout: 10), "沒有原本的訊息")
         let field = app.element("composer.text")
         field.tap()
         field.typeEnglish("go on")

@@ -27,7 +27,7 @@ struct WorkingIndicatorView: View {
         if let preview {
             Text(preview)
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 // AX 字級不限行數(DESIGN.md:支援到 AX5 不截斷,#35)。
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 6)
                 .frame(maxWidth: .infinity, alignment: .leading)

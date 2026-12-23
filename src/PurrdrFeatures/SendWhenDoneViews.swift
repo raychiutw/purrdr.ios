@@ -42,7 +42,7 @@ struct SendWhenDoneQueueView: View {
             if model.pause == .sessionChanged {
                 Label("Paused: this chat changed on the host. Edit or delete the first message to continue.", systemImage: "pause.circle")
                     .font(.caption)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .multilineTextAlignment(.trailing)
@@ -58,12 +58,12 @@ struct SendWhenDoneQueueView: View {
 
     private var divider: some View {
         HStack(spacing: 8) {
-            Rectangle().fill(.separator).frame(height: 1)
+            Rectangle().fill(.palette(.separator)).frame(height: 1)
             Text("Sent in order when done")
                 .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .fixedSize()
-            Rectangle().fill(.separator).frame(height: 1)
+            Rectangle().fill(.palette(.separator)).frame(height: 1)
         }
         .accessibilityElement(children: .combine)
     }
