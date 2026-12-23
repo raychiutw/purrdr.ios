@@ -294,7 +294,7 @@ jobs:
       - name: 新版號不小於 base 的 beta 版本號
         run: scripts/beta-version.sh check-release "${{ github.event.pull_request.base.sha }}" HEAD
 
-  # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(見 AGENTS.md「常用指令」)。
+  # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(何時跑哪一組見 scripts/ui-test.sh 檔頭)。
   app:
     name: App 編譯(xcodebuild build)
     runs-on: xcode-27

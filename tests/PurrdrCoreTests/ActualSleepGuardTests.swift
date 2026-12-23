@@ -4,6 +4,7 @@ import Testing
 
 /// 測試裡實際等待的守門(#703):`Task.sleep` 的數量只能減少、不能增加。
 /// 新測試要等時間,改用注入的 `RecordingSleeper`／`HeldSleeper`,或等明確的訊號(`waitUntil`、請求數、`unmetExpectations`)。
+/// 時間與並行的完整規則見 `NoWallClockTimeLimitGuardTests` 檔頭。
 /// 每批移除後把 `ceiling` 調低(只准調低);移除紀錄在 #703 的 PR。
 @Suite("測試實際等待守門")
 struct ActualSleepGuardTests {

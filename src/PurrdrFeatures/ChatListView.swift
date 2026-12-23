@@ -859,7 +859,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         scheduleStateReports()
     }
 
-    /// 回報給 SwiftUI 的狀態(「跳到最新」鈕、可見高度)延後到這次更新與排版結束後,同一批只送一次(AGENTS.md 主執行緒更新規則)。
+    /// 回報給 SwiftUI 的狀態(「跳到最新」鈕、可見高度)延後到這次更新與排版結束後,同一批只送一次。
+    /// 主執行緒更新規則(#492,看門狗 0x8BADF00D 殺掉過):週期性更新與輪詢一律以 `scenePhase == .active` 為條件;
+    /// UIKit 橋接的 `updateUIView`／`layoutSubviews` 內不同步改 SwiftUI 狀態或焦點,延後到更新結束後、同一狀態合併成一次。
     private func scheduleStateReports() {
         guard !reportsScheduled else { return }
         reportsScheduled = true
