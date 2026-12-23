@@ -33,8 +33,8 @@ extension HTTPSHostConnection: PairedDevicesManaging {
 
     public func revokePairedDevice(_ id: String) async throws {
         try await requireHostService(.pairedDevices)
-        let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.send { .devicesRevoke(.init(requestId: $0, deviceId: id)) }
+        let reply = try await sendConfirmingOutcome(deadline: HostCommandDeadline.standard) {
+            .devicesRevoke(.init(requestId: $0, deviceId: id))
         }
         guard case .devicesRevokeResult = reply else { throw HostServiceError.unexpectedResponse }
     }
