@@ -38,7 +38,8 @@ public enum HostConnectionTarget: Equatable, Sendable {
 
 /// HTTPS 主機的連線測試結果。
 public struct HostServiceCheck: Equatable, Sendable {
-    public var herdrVersion: String
+    /// `nil`:連上了,但主機的 herdr 還沒準備好(#1580)。
+    public var herdrVersion: String?
     public var agentCount: Int
     /// 這次配對成唯讀;用存著的權杖測試時不知道(`nil`)。
     public var readOnly: Bool?
@@ -330,19 +331,23 @@ package final class HostConnectionFlow {
             // 主機身分釘選(purrdr.ios#903):已存、位址沒變、不用重新確認的主機要對得上記下的指紋;其餘是第一次配對,記下這次看到的。
             let pinning = (connection as? HTTPSHostConnection)?.identityPinning
             pinning?.configure(pin: identityPin(for: address))
-            let snapshot: HostSnapshot
+            let snapshot: HostSnapshot?
             do {
                 snapshot = try await withTestDeadline { try await HerdrClient(connection: connection).snapshot() }
+                await connection.disconnect()
+            } catch HostServiceError.herdrUnavailable {
+                // 連上了、只差 herdr(#1580):測試通過,之後由「還差一步」安裝或啟動。
+                snapshot = nil
                 await connection.disconnect()
             } catch {
                 await connection.disconnect()
                 throw error
             }
             // 與 SSH 的連線測試相同的最低版本;主機服務不代為更新，請使用者在主機上更新。
-            if let version = HerdrVersion(snapshot.version), version < .minimumSupported { throw HostProbeError.herdrOutdated(version) }
+            if let version = snapshot.flatMap({ HerdrVersion($0.version) }), version < .minimumSupported { throw HostProbeError.herdrOutdated(version) }
             identity = pinning?.pin
             result = .success(HostServiceCheck(
-                herdrVersion: snapshot.version, agentCount: snapshot.agents.count, readOnly: testToken.readOnly))
+                herdrVersion: snapshot?.version, agentCount: snapshot?.agents.count ?? 0, readOnly: testToken.readOnly))
         } catch {
             result = .failure(error)
         }

@@ -24,12 +24,15 @@ public struct HostProbe: Sendable {
         let channel = operatingSystem.channel(channel)
 
         let version = try await channel.collect(HerdrCommand.version(herdr), deadline: HostCommandDeadline.standard, sleep: sleep)
-        if version.exitCode == 127 { throw HostProbeError.herdrNotInstalled }
+        // 還沒裝 herdr 不是連線失敗(#1580):連得上,之後由「還差一步」安裝。
+        if version.exitCode == 127 {
+            return HostProbeReport(operatingSystem: operatingSystem, herdrVersion: nil, usesCustomHerdrPath: herdr.path != HerdrInstallation().path)
+        }
         guard version.exitCode == 0, let installed = HerdrVersion(version.stdoutText) else { throw HostProbeError.notHerdr }
         guard installed >= .minimumSupported else { throw HostProbeError.herdrOutdated(installed) }
 
         // 其餘(herdr server 在不在跑、Agent 列表)等主機服務裝好後由主機服務回報(#783);這裡只做 SSH 才做得到的檢查。
-        return HostProbeReport(operatingSystem: operatingSystem, herdrVersion: installed)
+        return HostProbeReport(operatingSystem: operatingSystem, herdrVersion: installed, usesCustomHerdrPath: false)
     }
 
     /// 更新 herdr(使用者確認後才呼叫)。

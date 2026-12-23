@@ -28,6 +28,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// 拒絕並附理由時主機回報理由沒送到 Codex。
         case codexRequests
         /// 停止(#1577):ledger 的 Claude Code「工作中」但主回合沒在跑、只剩背景子代理;第一次停子代理沒停成。
+        /// 主機沒有 herdr(#1580):安裝成功／第一次失敗。
+        case herdrMissing, herdrSetupFails
         case backgroundAgents
         /// `/branch`(#1577):對 ledger 送出第一則訊息時,Pane 換成分支的 session。
         case branch
@@ -37,7 +39,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed,
             .deviceApproval, .deviceApprovalMany, .deviceApprovalLater, .codexRequests,
-            .backgroundAgents, .branch,
+            .backgroundAgents, .branch, .herdrMissing, .herdrSetupFails,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -60,6 +62,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .deviceApprovalMany: .demoDeviceApprovalMany
             case .deviceApprovalLater: .demoDeviceApprovalLater
             case .codexRequests: .demoCodexRequests
+            case .herdrMissing: .demoHerdrMissing
+            case .herdrSetupFails: .demoHerdrSetupFails
             case .backgroundAgents: .demoBackgroundAgents
             case .branch: .demoBranch
             }

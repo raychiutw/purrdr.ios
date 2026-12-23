@@ -23,8 +23,7 @@ struct HostOverviewView: View {
         return nil
     }
 
-    private var isReadOnly: Bool { overview.status == .readOnly }
-
+    private var isReadOnly: Bool { overview.isReadOnlyDevice }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -141,7 +140,7 @@ struct HostOverviewView: View {
         switch row {
         case .ade:
             if let value = overview.adeValue {
-                if overview.herdrNeedsUpdate, let hostID {
+                if overview.herdrNeedsUpdate || overview.needsHerdrSetup, let hostID {
                     NavigationLink(value: SettingsRoute.herdrUpdate(hostID)) { HostADERow(value: value, needsUpdate: true) }
                         .accessibilityIdentifier("hosts.ade.update")
                 } else {
@@ -351,6 +350,12 @@ struct HostStatusIndicator: View {
                 .font(.caption) // help:exempt 錯誤圖示,非說明
                 .foregroundStyle(.palette(.destructive))
                 .accessibilityHidden(true)
+        case .todo:
+            // 待辦與「ADE」列同一個橘色提示(#1580)。
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.caption) // help:exempt 待辦圖示,非說明
+                .foregroundStyle(.palette(.statusNeedsYou))
+                .accessibilityHidden(true)
         }
     }
 }
@@ -371,6 +376,7 @@ extension HostOverview {
         switch status {
         case .connecting, .online, .readOnly: herdrLine
         case .herdrTooOld(let version): herdrLine ?? "herdr \(version)"
+        case .herdrNotReady(let reason): reason.shortTitle
         case .demo, .offline, .needsPairing, .needsReconfirmation: nil
         }
     }

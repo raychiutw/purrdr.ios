@@ -168,6 +168,7 @@ struct AddHostGuideFailureAndNotificationTests {
             makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         let model = hosts.screens.makeAddHostGuide()
         model.attachHostServiceInstaller { _ in nil }  // 這題只看最後一頁的通知判斷,略過主機服務那一頁(#778)
+        model.attachHerdrSetup { _ in nil }  // 同上,略過「還差一步」(#1580)
         model.choose(.macOS)
         model.choose(.ssh)
         model.choose(.tailscale)
@@ -177,6 +178,7 @@ struct AddHostGuideFailureAndNotificationTests {
         model.advance()
         await model.testConnection()
         _ = try #require(model.save())
+        await model.runHerdrSetup()
         await model.loadNotificationOffer()
         #expect(model.notificationOffer == .toggle)
     }

@@ -473,7 +473,8 @@ public final class HostsModel {
             configuration = nil
         }
         let list = agentList.list(for: selected)
-        let herdrVersion = list?.snapshot?.version
+        // 空字串是「不知道」(握手時 herdr 還沒好),不顯示。
+        let herdrVersion = list?.snapshot.flatMap { $0.version.isEmpty ? nil : $0.version }
         let id = configuration?.id
         let method = configuration?.connectionMethod
         let usesHostService = configuration.map(usesHostService(_:)) ?? false
@@ -488,6 +489,7 @@ public final class HostsModel {
             switch list?.phase ?? .loading {
             case .loading: status = .connecting
             case .failed(let message): status = .offline(message: message, lastConnected: list?.updates.lastLoadedAt)
+            case .herdrNotReady(let reason): status = .herdrNotReady(reason)
             case .loaded:
                 if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
                     status = .herdrTooOld(version: herdrVersion)
@@ -506,7 +508,9 @@ public final class HostsModel {
             offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
         }
         return HostOverview(
-            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
+            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
+            // 這支裝置的唯讀只看 `HostState`,和 herdr 好不好無關(herdr 沒好時狀態不是 `.readOnly`,#1580)。
+            isReadOnlyDevice: id.map { state(for: $0).readOnly.isReadOnly } ?? false, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
@@ -2080,7 +2084,10 @@ public final class HostsModel {
     private func commitLocalConnectionChange(_ updated: HostConfiguration) throws {
         // 連線中途改備援設定、順序:不打斷正在用的那條,引擎從現在用的那組接手(掉線後才從頭試)。
         let live = failovers[updated.id]?.engine.active ?? hosts.first(where: { $0.id == updated.id })?.currentConnectionID
-        let wasConnected = agentList.list(for: .host(updated.id))?.phase == .loaded
+        let wasConnected = switch agentList.list(for: .host(updated.id))?.phase {
+        case .loaded, .herdrNotReady: true
+        case .loading, .failed, nil: false
+        }
         try store.save(updated)
         replaceHost(updated)
         failovers[updated.id] = nil
@@ -2221,6 +2228,8 @@ public struct HostOverview: Equatable, Sendable {
         case needsReconfirmation
         /// herdr 低於 0.9.5。
         case herdrTooOld(version: String)
+        /// 連得上,但 herdr 還沒準備好(#1580):不是離線。
+        case herdrNotReady(HerdrUnreadiness)
     }
 
     /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
@@ -2229,6 +2238,8 @@ public struct HostOverview: Equatable, Sendable {
     public var name: String
     public var icon: HostIcon
     public var status: Status
+    /// 這支裝置是唯讀。狀態可能是別的值(例如 herdr 還沒好),畫面一律讀這裡,不比 `status`。
+    package var isReadOnlyDevice: Bool
     /// 連線方式;範例主機是 `nil`。
     public var connection: HostConfiguration.ConnectionMethod?
     /// 主機上 herdr 回報的版本(讀到快照之後)。

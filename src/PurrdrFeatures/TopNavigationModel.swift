@@ -317,6 +317,16 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
+    /// 要直接開某台主機的 herdr 頁(聊天列表的「完成設定」,#1580);設定 tab 開啟後清掉。
+    public var pendingHerdrSetup: UUID?
+
+    /// 開某台主機的 herdr 頁:切到設定 tab,路徑 [主機詳細頁, herdr]。
+    public func openHerdrSetup(of id: UUID) {
+        pendingHerdrSetup = id
+        tab = .settings
+        sheet = nil
+    }
+
     /// 開所有主機用量頁:切到設定 tab。
     public func openAllUsage() {
         pendingAllUsage = true

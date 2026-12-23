@@ -9,10 +9,10 @@ extension InMemoryHostService {
         HTTPSHostConnection(transport: self, deviceToken: { "token-ok" }, appVersion: "9.9.9")
     }
 
-    /// 每個請求都立刻回 `herdr_unavailable`(連得上但讀不到;取代「沒有 stub 就即時失敗」的空連線)。
+    /// 每個請求都立刻回 `herdr_error`(連得上但讀不到;herdr 還沒準備好是另一個狀態,用 `setHerdrState`。取代「沒有 stub 就即時失敗」的空連線)。
     public static func unreachable() -> InMemoryHostService {
         InMemoryHostService { message in
-            [.errorMessage(.init(requestId: message.requestID, code: .herdrUnavailable, message: "unreachable"))]
+            [.errorMessage(.init(requestId: message.requestID, code: .herdrError, message: "unreachable"))]
         }
     }
 

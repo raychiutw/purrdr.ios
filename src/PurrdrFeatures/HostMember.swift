@@ -99,6 +99,8 @@ package final class HostMember {
     let loginShellSlot = LoginShellSlot()
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
     var agentIntegration: AgentIntegrationModel?
+    /// 這台主機的 herdr 準備(#1580):新增主機引導與主機頁共用一份。
+    var herdrSetup: HerdrSetupModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(

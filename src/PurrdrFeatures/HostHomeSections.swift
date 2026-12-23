@@ -188,7 +188,7 @@ struct HostNotificationsSection: View {
 
     /// 「指令完成」(purrdr.host#246):終端機裡的指令跑完時的通知。預設開;唯讀裝置不能改(停用並說明)。
     private func shellDoneSection(_ model: PushModel) -> some View {
-        let isReadOnly = hosts.overview(for: host)?.status == .readOnly
+        let isReadOnly = hosts.overview(for: host)?.isReadOnlyDevice == true
         return Section {
             Toggle(isOn: Binding(
                 get: { model.notifyShellDone },

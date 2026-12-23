@@ -65,6 +65,8 @@ public final class AddHostGuideModel {
         case test
         /// 存好 SSH 主機後:檢查主機服務,沒裝或太舊就徵求同意代裝(ADR-0018、#778)。
         case hostService
+        /// 「還差一步」(#1580):主機連上了,herdr 還沒準備好。
+        case herdrSetup
         case finished
     }
 
@@ -323,6 +325,59 @@ public final class AddHostGuideModel {
         pairPort = String(address.port)
     }
 
+    // MARK: - 還差一步(#1580)
+
+    public private(set) var herdrSetup: HerdrSetupModel?
+    /// 主機上一個 Agent 都沒有:完成頁建議下一步。
+    public private(set) var suggestsAgent = false
+
+    @ObservationIgnored private var makeHerdrSetup: (@MainActor (HostConfiguration) -> HerdrSetupModel?)?
+
+    /// 接上協助準備 herdr。沒接(測試)就直接完成。
+    package func attachHerdrSetup(_ make: @escaping @MainActor (HostConfiguration) -> HerdrSetupModel?) {
+        makeHerdrSetup = make
+    }
+
+    /// 「還差一步」在前景且看得到時跑:herdr 本來就好就直接完成(不多一頁),裝好或啟動後自動往下。
+    public func runHerdrSetup() async {
+        guard step == .herdrSetup, let host = savedHost else { return }
+        if herdrSetup == nil {
+            guard let model = makeHerdrSetup?(host) else { return completeWithAgents() }
+            await model.refresh()
+            guard step == .herdrSetup else { return }
+            if case .ready(let suggests) = model.status {
+                suggestsAgent = suggests
+                return completeWithAgents()
+            }
+            herdrSetup = model
+        }
+        await herdrSetup?.run()
+        guard step == .herdrSetup, case .ready(let suggests)? = herdrSetup?.status else { return }
+        suggestsAgent = suggests
+        archivedPages.append(.herdrSetup)
+        completeWithAgents()
+    }
+
+    /// 「稍後再裝」:主機已經存好,直接完成;herdr 沒好時送啟用沒有用。
+    public func postponeHerdrSetup() {
+        guard step == .herdrSetup else { return }
+        archivedPages.append(.herdrSetup)
+        step = .finished
+    }
+
+    /// 中繼配對完成後:herdr 還沒好就留在引導(回傳 `true`)。
+    package func adoptRelayHost(_ host: HostConfiguration) async -> Bool {
+        guard let model = makeHerdrSetup?(host) else { return false }
+        await model.refresh()
+        guard case .notReady = model.status else { return false }
+        savedHost = host
+        archivedPages = history + [step]
+        history.removeAll()
+        herdrSetup = model
+        step = .herdrSetup
+        return true
+    }
+
     // MARK: - 進度
 
     public var canGoBack: Bool { !history.isEmpty && step != .finished }
@@ -331,7 +386,7 @@ public final class AddHostGuideModel {
     /// 儲存後到完成頁時,前面的頁照舊留著(完成頁沒有上一步,返回鈕隱藏)。
     public var pages: [Step] {
         switch step {
-        case .finished, .hostService: archivedPages + [step]
+        case .finished, .hostService, .herdrSetup: archivedPages + [step]
         default: history + [step]
         }
     }
@@ -722,8 +777,17 @@ public final class AddHostGuideModel {
         return host
     }
 
-    /// 存好、主機服務就緒之後:有接 Agent 啟用就對已啟用的 Agent 背景送啟用(唯讀與失敗靜默,之後可在 Agent 頁或聊天「再試一次」),然後完成。
+    /// 存好、主機服務就緒之後:有接協助準備 herdr 就先看「還差一步」,否則直接完成。
     private func finishOrOfferIntegration() {
+        if makeHerdrSetup != nil {
+            step = .herdrSetup
+        } else {
+            completeWithAgents()
+        }
+    }
+
+    /// 有接 Agent 啟用就對已啟用的 Agent 背景送啟用(唯讀與失敗靜默,之後可在 Agent 頁或聊天「再試一次」),然後完成。
+    private func completeWithAgents() {
         if let host = savedHost, let offer = makeAgentIntegration?(host) {
             let agents = AgentIntegrationCatalog.installable.filter { offer.enabled().contains($0) }
             activationTask = Task {
