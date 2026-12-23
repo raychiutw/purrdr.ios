@@ -11618,6 +11618,17 @@
         }
       }
     },
+    "Not sure whether “%@” was cleared: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定「%1$@」有沒有清除：%2$@"
+          }
+        }
+      }
+    },
     "Not zoomed" : {
       "extractionState" : "manual",
       "localizations" : {
