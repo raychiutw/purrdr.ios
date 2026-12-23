@@ -21,7 +21,6 @@ struct SettingsFlowGuideLinkTests {
         #expect(!model.hasProgress)
         model.choose(.macOS)
         model.choose(.https)
-        model.advance()
         #expect(model.hasProgress)
         let typed = Self.guide()
         typed.address = "studio.local"

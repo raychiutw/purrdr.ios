@@ -320,7 +320,7 @@ extension HostConfiguration: Codable {
     }
 
     fileprivate enum ConnectionKeys: String, CodingKey {
-        case method, endpoint, herdr, hostKeyPin, authentication, hostService, relay, id, identityPin, needsReconfirmation
+        case method, endpoint, herdr, hostKeyPin, authentication, hostService, relay, id, identityPin, needsReconfirmation, tlsPin
     }
 
     public init(from decoder: any Decoder) throws {
@@ -392,7 +392,11 @@ extension HostConfiguration: Codable {
     fileprivate static func connection(
         method: ConnectionMethod, fields: KeyedDecodingContainer<ConnectionKeys>, defaultAuthentication: OpenSSHAuthentication?
     ) throws -> Connection {
-        if method == .https { return .https(try fields.decode(HostServiceAddress.self, forKey: .hostService)) }
+        if method == .https {
+            var address = try fields.decode(HostServiceAddress.self, forKey: .hostService)
+            address.tlsPin = try fields.decodeIfPresent(TLSKeyFingerprint.self, forKey: .tlsPin)
+            return .https(address)
+        }
         if method == .relay { return .relay(try fields.decode(RelayAddress.self, forKey: .relay)) }
         let settings = SSHSettings(
             endpoint: try fields.decode(SSHEndpoint.self, forKey: .endpoint),
@@ -463,6 +467,7 @@ extension HostConfiguration: Codable {
         }
         try nested.encodeIfPresent(connection.authentication, forKey: .authentication)
         try nested.encodeIfPresent(connection.hostService, forKey: .hostService)
+        try nested.encodeIfPresent(connection.hostService?.tlsPin, forKey: .tlsPin)
         try nested.encodeIfPresent(connection.relay, forKey: .relay)
     }
 
