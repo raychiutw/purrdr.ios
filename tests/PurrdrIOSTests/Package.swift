@@ -21,8 +21,6 @@ let package = Package(
                 .product(name: "PurrdrCore", package: "Purrdr"),
                 .product(name: "PurrdrAgentFeatures", package: "Purrdr"),
                 .product(name: "PurrdrTestSupport", package: "Purrdr"),
-                .product(name: "PurrdrSSH", package: "Purrdr"),
-                .product(name: "PurrdrHTTPS", package: "Purrdr"),
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             path: "Tests"

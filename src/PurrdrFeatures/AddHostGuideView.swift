@@ -57,10 +57,26 @@ struct AddHostGuideScreen: View {
     }
 
     var body: some View {
-        AddHostGuideView(model: model, page: firstPage, actions: actions)
+        AddHostGuidePage(model: model, page: firstPage, actions: actions)
             .onAppear { onModel(model) }
             // 第一頁離開畫面(系統返回鈕或左緣滑回)就是取消整個引導;疊上第二頁時第一頁只是被蓋住,不取消。
             .onDisappear { if model.pages.count == 1 { model.cancel() } }
+    }
+}
+
+/// 引導的一頁:外層與 `AddHostGuideView` 之間的隔層,外層重建引導時頁面不跟著重新求值(#1616)。
+///
+/// 只能放**參照與 `Int`**(`AddHostGuidePageGuardTests` 守門)。實測:直接推 `AddHostGuideView` 時,頭約半秒的重建都會讓頁面重新求值,
+/// 那段時間兩次重建之間只有它的 `@State` 位元組不同,`Equatable` 也沒用;加上這一層後連續重建 100 次都不重算。
+/// 推論(SwiftUI 未公開):比對新舊值的欄位比對表是第一次比較後才在背景建好,建好前整塊比位元組,`@State` 的填充位元組是殘值就被當成改了。
+/// 這一層沒有填充位元組,傳入的東西沒換就逐位元相同。
+struct AddHostGuidePage: View {
+    let model: AddHostGuideModel
+    let page: Int
+    let actions: AddHostGuideActions
+
+    var body: some View {
+        AddHostGuideView(model: model, page: page, actions: actions)
     }
 }
 
@@ -99,7 +115,7 @@ struct AddHostGuideView: View {
             .navigationBarBackButtonHidden(true)
             #endif
             .navigationDestination(isPresented: nextPagePresented) {
-                AddHostGuideView(model: model, page: page + 1, actions: actions)
+                AddHostGuidePage(model: model, page: page + 1, actions: actions)
             }
     }
 
@@ -173,7 +189,7 @@ struct AddHostGuideView: View {
         .toolbar { toolbar }
         #endif
         .navigationDestination(isPresented: nextPagePresented) {
-            AddHostGuideView(model: model, page: page + 1, actions: actions)
+            AddHostGuidePage(model: model, page: page + 1, actions: actions)
         }
         .navigationDestination(isPresented: $showRelaySetup) {
             if let relay = model.relaySetup {
