@@ -1,4 +1,5 @@
 import ActivityKit
+import PurrdrDesign
 import PurrdrNotificationContent
 import SwiftUI
 import WidgetKit
