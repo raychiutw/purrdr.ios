@@ -212,22 +212,28 @@ public final class AddHostGuideModel {
     /// HTTPS:主機服務的位址(主機名稱)、Port 與配對碼。
     /// 手動配對的位址與 Port。使用者沒改過就跟著「自己的網域或 IP」那一欄走(同一個來源),改過的那一欄留著使用者的內容。
     public var pairAddress: String {
-        get { manualAddress ?? followedAddress?.host ?? "" }
-        // 原樣寫回(欄位聚焦、收鍵盤)不算改過。
-        set { if newValue != pairAddress { manualAddress = newValue } }
+        get { addressSource.value(or: followedOwnAddress.map { Self.field($0.host) } ?? "") }
+        set { addressSource.type(newValue, showing: pairAddress) }
     }
     public var pairPort: String {
-        get { manualPort ?? followedAddress?.port ?? "443" }
-        set { if newValue != pairPort { manualPort = newValue } }
+        get { portSource.value(or: String(automaticPairPort)) }
+        set { portSource.type(newValue, showing: pairPort) }
     }
-    private var manualAddress: String?
-    private var manualPort: String?
+    private var addressSource = PairingFieldSource.automatic
+    private var portSource = PairingFieldSource.automatic
     /// 手動欄有使用者自己填的或掃到的位址(不含跟著上面那一欄帶入的)。
-    public var hasManualAddress: Bool { !(manualAddress ?? "").isEmpty }
-    private var followedAddress: (host: String, port: String)? {
-        guard pairingRoute == .ownAddress, let own = try? HostOwnAddress(ownAddress) else { return nil }
-        let host = own.host.contains(":") ? "[\(own.host)]" : own.host
-        return (host, String(own.port ?? HostServiceCommand.defaultListenPort))
+    public var hasManualAddress: Bool { !addressSource.value(or: "").isEmpty }
+    private var followedOwnAddress: HostOwnAddress? {
+        pairingRoute == .ownAddress ? try? HostOwnAddress(ownAddress) : nil
+    }
+    private var automaticPairPort: Int {
+        if addressSource == .automatic, let port = followedOwnAddress?.port { return port }
+        return PairingFieldSource.defaultHTTPSPort(host: Self.hostName(pairAddress, policy: addressPolicy), route: pairingRoute)
+    }
+    private static func field(_ host: String) -> String { host.contains(":") ? "[\(host)]" : host }
+    private static func hostName(_ typed: String, policy: HostServiceAddress.Policy) -> String {
+        let typed = typed.trimmingCharacters(in: .whitespaces)
+        return HostServiceAddress(typed, policy: policy)?.hostName ?? typed
     }
     /// 主機服務位址的規則(#696):Release 只收 https。預設跟著 app 入口設的 `HostServiceAddress.Policy.current`。
     public var addressPolicy: HostServiceAddress.Policy = .current
@@ -237,9 +243,13 @@ public final class AddHostGuideModel {
     }
     public var pairingCode = ""
     /// 配對頁的二選一;換來換去填過的內容都留著。
-    public var pairingRoute = HostPairingRoute.tailscale
+    public var pairingRoute = HostPairingRoute.tailscale {
+        didSet { if pairingRoute != oldValue { resumeClearedFields() } }
+    }
     /// 「自己的網域或 IP」那一欄。
-    public var ownAddress = ""
+    public var ownAddress = "" {
+        didSet { if ownAddress != oldValue { resumeClearedFields() } }
+    }
     public var username = ""
     public var publicAddress = ""
     @ObservationIgnored private var scannedListenPort: Int?
@@ -361,8 +371,8 @@ public final class AddHostGuideModel {
 
     private func load(_ address: HostServiceAddress) {
         loadedAddress = address
-        pairAddress = address.hostName
-        pairPort = String(address.port)
+        addressSource = .loaded(address.hostName)
+        portSource = .loaded(String(address.port))
     }
 
     // MARK: - 還差一步(#1580)
@@ -706,6 +716,19 @@ public final class AddHostGuideModel {
         loadedAddress.flatMap { $0.url == enteredHostServiceAddress?.url ? $0 : nil }
     }
 
+    /// 沒有步驟可列時,放在步驟位置的說明。
+    public var stepsHint: String? {
+        guard pairInstructions.isEmpty else { return nil }
+        return addressSource == .typed("")
+            ? String(localized: "Enter the IP or URL under Enter It Manually to see the steps.")
+            : String(localized: "Enter the address to see the steps.")
+    }
+
+    private func resumeClearedFields() {
+        addressSource.resumeIfCleared()
+        portSource.resumeIfCleared()
+    }
+
     public var ownAddressProblem: HostOwnAddress.Problem? {
         guard !ownAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         do {
@@ -775,8 +798,8 @@ public final class AddHostGuideModel {
     public func stayOnSameNetwork() { push(.test) }
 
     private struct EnteredPairing {
-        var address: String?
-        var port: String?
+        var address: PairingFieldSource
+        var port: PairingFieldSource
         var code: String
         var loaded: HostServiceAddress?
         var listenPort: Int?
@@ -786,14 +809,14 @@ public final class AddHostGuideModel {
 
     public func connectFromAnywhere() {
         homePairing = EnteredPairing(
-            address: manualAddress, port: manualPort, code: pairingCode, loaded: loadedAddress, listenPort: scannedListenPort)
+            address: addressSource, port: portSource, code: pairingCode, loaded: loadedAddress, listenPort: scannedListenPort)
         push(.awayMethod)
     }
 
     private func restoreHomePairing() {
         guard let homePairing else { return }
-        manualAddress = homePairing.address
-        manualPort = homePairing.port
+        addressSource = homePairing.address
+        portSource = homePairing.port
         pairingCode = homePairing.code
         loadedAddress = homePairing.loaded
         scannedListenPort = homePairing.listenPort
@@ -807,8 +830,9 @@ public final class AddHostGuideModel {
 
     public func enterPublicPairing() {
         guard let address = try? HostPublicAddress(publicAddress) else { return }
-        pairAddress = address.host.contains(":") ? "[\(address.host)]" : address.host
-        pairPort = String(address.port ?? listenPort)
+        let port = address.port ?? listenPort
+        addressSource = .loaded(Self.field(address.host))
+        portSource = .loaded(String(port))
         pairingCode = ""
         push(.pair)
     }

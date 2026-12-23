@@ -456,8 +456,8 @@ struct AddHostGuideView: View {
                     .foregroundStyle(.palette(.destructive))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("guide.ownAddress.problem")
-            } else if model.ownAddress.isEmpty {
-                Text("Enter the address to see the steps.")
+            } else if let hint = model.stepsHint {
+                Text(verbatim: hint)
                     .font(.footnote)
                     .foregroundStyle(.palette(.inkSecondary))
                     .fixedSize(horizontal: false, vertical: true)

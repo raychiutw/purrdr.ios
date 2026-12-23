@@ -77,26 +77,17 @@ public final class HostEditorModel {
     }
     /// 使用者改過就不再跟著連線方式換預設值。
     public var port: String {
-        get { portText }
-        set {
-            portText = newValue
-            isPortEdited = true
-        }
+        get { portSource.value(or: String(automaticPort)) }
+        set { portSource.type(newValue, showing: port) }
     }
-    /// 配對步驟的二選一。新增時沒改過的 Port 跟著換成主機預設聽的埠;已存或掃到的位址不動。
-    public var pairingRoute: HostPairingRoute {
-        get { chosenRoute }
-        set {
-            chosenRoute = newValue
-            if connectionMethod == .https, !isPortEdited, existing == nil, loadedHostService == nil {
-                portText = String(defaultPort(for: .https))
-            }
-        }
+    private var automaticPort: Int {
+        guard chosenMethod == .https else { return chosenMethod?.defaultPort ?? 22 }
+        let typed = address.trimmingCharacters(in: .whitespaces)
+        return PairingFieldSource.defaultHTTPSPort(
+            host: HostServiceAddress(typed, policy: addressPolicy)?.hostName ?? typed, route: pairingRoute)
     }
-
-    private func defaultPort(for method: HostConfiguration.ConnectionMethod) -> Int {
-        method == .https && pairingRoute == .ownAddress ? HostServiceCommand.defaultListenPort : method.defaultPort
-    }
+    /// 配對步驟的二選一。
+    public var pairingRoute = HostPairingRoute.tailscale
 
     /// 位址還沒填時才問用哪一種;填了就由位址種類決定。
     var showsPairingRoute: Bool { address.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -113,7 +104,7 @@ public final class HostEditorModel {
         get { chosenMethod }
         set {
             chosenMethod = newValue
-            if let newValue, !isPortEdited { portText = String(defaultPort(for: newValue)) }
+            if newValue != nil, case .loaded(_, followsMethod: true) = portSource { portSource = .automatic }
             if let newValue { applyPreviousConnection(for: newValue) }
         }
     }
@@ -272,9 +263,7 @@ public final class HostEditorModel {
     }
 
     private var chosenMethod: HostConfiguration.ConnectionMethod?
-    private var chosenRoute = HostPairingRoute.tailscale
-    private var portText = ""
-    private var isPortEdited = false
+    private var portSource = PairingFieldSource.automatic
     private let store: any HostStore
     private let existing: HostConfiguration?
     /// 連線測試、主機身分確認、herdr 版本檢查與儲存:與新增主機引導共用(#340)。
@@ -411,8 +400,7 @@ public final class HostEditorModel {
 
     /// 帶入已有的 Port;與連線方式的預設不同時視為使用者指定，換方式不覆蓋。
     private func loadPort(_ value: Int) {
-        portText = String(value)
-        isPortEdited = value != chosenMethod?.defaultPort
+        portSource = .loaded(String(value), followsMethod: value == chosenMethod?.defaultPort)
     }
 
     // MARK: - 狀態

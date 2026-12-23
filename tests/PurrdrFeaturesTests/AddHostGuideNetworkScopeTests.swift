@@ -342,7 +342,7 @@ struct AddHostGuideNetworkScopeTests {
     func commandsFollowManualFields() async throws {
         let model = try await Self.atPair().model
         model.pairAddress = "192.168.1.20"
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:443 --listen-port 443", "purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
         let own = try await Self.atPair().model
         own.pairingRoute = .ownAddress
         own.ownAddress = "192.168.1.20"
