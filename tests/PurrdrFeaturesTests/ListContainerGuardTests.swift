@@ -69,23 +69,14 @@ struct ListContainerGuardTests {
         return found
     }
 
-    /// sheet 清單還沒套列底的檔案,各屬其他票;改乾淨就從這裡拿掉(只能縮小)。
-    static let pendingSheetRows: Set<String> = [
-    ]
-
     @Test("清單都套共用容器與共用列底、沒有自己指定列底")
     func listsUseSharedContainer() {
         var found: [String] = []
         var scanned = 0
         for file in SourceScan.files(.features)
         where !PaletteColorUsageTests.pending.contains(file.name) {
-            scanned += file.count("listRowSurface()")
-            var violations = Self.violations(in: file)
-            if Self.pendingSheetRows.contains(file.name) {
-                #expect(violations.contains { $0.rule == "sheet 清單沒有 listRowSurface()" }, "\(file.name) 已改好,請從待改名單移除")
-                violations.removeAll { $0.rule == "sheet 清單沒有 listRowSurface()" }
-            }
-            found += violations.map { "\(file.name):\($0.line) \($0.rule)" }
+            scanned += file.count("listRow()")
+            found += Self.violations(in: file).map { "\(file.name):\($0.line) \($0.rule)" }
         }
         #expect(scanned >= 10, "掃描器找不到清單(掃描規則壞了?)")
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")

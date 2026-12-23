@@ -45,7 +45,7 @@ struct ComposerSurfaceContrastTests {
     @Test("附加面板直接寫在玻璃上的字用 ink,對量到的玻璃達標")
     func attachPanel() throws {
         let panel = try #require(try SourceScan.file("ComposerImageViews.swift").declaration("struct", "AttachPanel"))
-        #expect(!panel.contains(".foregroundStyle(.palette(.inkSecondary))"), "玻璃上的次要灰在深色不到 4.5:1")
+        #expect(panel.contains(".sheetGlassText()") && !panel.contains("palette(.ink"), "玻璃上的字經共用的 sheetGlassText()")
         for (appearance, fills) in Self.sheetGlass {
             try Self.expectReadable(.ink, on: fills, appearance, "附加面板")
         }

@@ -608,11 +608,13 @@ struct FolderPickerView: View {
             }
             .emptyStateLabels()
             .accessibilityIdentifier("folderPicker.error")
+            .scrollableEmptyState()
         case .loaded(let listing):
             if listing.folders.isEmpty {
                 ContentUnavailableView("No Folders", systemImage: "folder", description: Text("You can still use this folder."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("folderPicker.empty")
+                    .scrollableEmptyState()
             } else {
                 List {
                     Group {

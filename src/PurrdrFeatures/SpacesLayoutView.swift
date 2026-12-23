@@ -83,6 +83,7 @@ struct SpacesLayoutContent: View {
                 description: Text("Couldn’t read this host’s layout.")
             )
             .emptyStateLabels()
+            .scrollableEmptyState()
         }
     }
 

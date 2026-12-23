@@ -59,6 +59,7 @@ struct WindowDetailContent: View {
             ContentUnavailableView("Select a Chat", systemImage: "bubble.left.and.bubble.right")
                 .emptyStateLabels()
                 .accessibilityIdentifier("detail.empty")
+                .scrollableEmptyState()
         }
     }
 }
@@ -92,6 +93,7 @@ public struct PaneWindowView: View {
                 .emptyStateLabels()
                 .navigationTitle(window.title)
                 .hidesCollapsedTitle()
+                .scrollableEmptyState()
             }
             }
             .appNavigationBackground()
