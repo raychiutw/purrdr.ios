@@ -423,7 +423,7 @@ struct ComposerSendButton: View {
     }
 }
 
-/// 輸入框內的停止鈕(取代送出鈕,`ComposerActionMode.stop`):點一下送 Esc,長按開出選單,強制結束要再確認。
+/// 輸入框內的停止鈕(取代送出鈕,`ComposerActionMode.stop`):點一下停止目前回合(主機有 `agent_stop` 就由主機停,舊主機或不支援的 Agent 改送 Esc),長按開出選單,強制結束要再確認。
 /// 外觀與送出鈕同尺寸(44pt 觸控範圍)。
 struct ComposerStopButton: View {
     let model: ConversationModel

@@ -26,5 +26,5 @@ public enum SSHConnectionEvent: Sendable, Equatable {
 }
 
 /// 接收連線診斷事件。可能從 event loop 或 actor 呼叫，實作要能在任何執行緒執行、不可阻塞。
-/// 可攜核心不 import `os`,由 Features 以 `os.Logger` 實作後注入(AGENTS.md 可攜核心規則)。
+/// 可攜核心不 import `os`,由 Features 以 `os.Logger` 實作後注入(ADR-0006,`PortableCoreImportTests` 守門)。
 public typealias SSHConnectionDiagnostics = @Sendable (SSHConnectionEvent) -> Void

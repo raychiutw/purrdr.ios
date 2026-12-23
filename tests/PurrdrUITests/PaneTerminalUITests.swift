@@ -183,7 +183,7 @@ final class PaneTerminalUITests: XCTestCase {
         XCTAssertFalse(app.buttons["terminal.close"].firstMatch.exists, "從聊天進來的終端機不該有關閉鈕")
     }
 
-    /// 狀態列收起/展開(#931)與全螢幕終端機(#920)併成一次啟動(同旗標、同入口,AGENTS.md 精簡規則):
+    /// 狀態列收起/展開(#931)與全螢幕終端機(#920)併成一次啟動(同旗標、同入口,精簡規則見 scripts/ui-test.sh 檔頭):
     /// 先在 ledger 的終端機驗狀態列,再回聊天、返回列表,接著開 notes 的聊天驗全螢幕、沒有標題。
     /// 被併條目:`testStatusBarStartsCollapsedAndExpandsInPlace`、`testFullScreenTerminalHasNoChatChromeAndTitleMenuStops`(標題選單隨標題移除,#1193)。
     @MainActor
