@@ -3,7 +3,7 @@ import PurrdrCore
 
 package enum PairedDeviceText {
     package static func lines(for device: PairedDeviceRecord) -> [String] {
-        [detail(device), PairedDeviceConnection.text(for: device.connectedTransports)].compactMap { $0 }
+        [detail(device), authorization(device), PairedDeviceConnection.text(for: device)].compactMap { $0 }
     }
 
     package static func title(for devices: [PairedDeviceRecord]) -> String {
@@ -28,7 +28,11 @@ package enum PairedDeviceText {
     }
 
     private static func confirmationLines(for device: PairedDeviceRecord) -> [String] {
-        [PairedDeviceConnection.text(for: device.connectedTransports)].compactMap { $0 }
+        [authorization(device), PairedDeviceConnection.text(for: device)].compactMap { $0 }
+    }
+
+    private static func authorization(_ device: PairedDeviceRecord) -> String? {
+        device.authorizedTransport.map { String(localized: "Authorized using \(PairedDeviceConnection.name($0))") }
     }
 
     private static func detail(_ device: PairedDeviceRecord) -> String {

@@ -2700,6 +2700,17 @@
         }
       }
     },
+    "Authorized using %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授權時的連線方式：%@"
+          }
+        }
+      }
+    },
     "Auto" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9550,6 +9561,17 @@
         }
       }
     },
+    "Last connected %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後連線：%@"
+          }
+        }
+      }
+    },
     "Last updated %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10591,6 +10613,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從不詢問"
+          }
+        }
+      }
+    },
+    "Never connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從未連線"
           }
         }
       }
@@ -14697,17 +14730,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新整理"
-          }
-        }
-      }
-    },
-    "Relay" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼"
           }
         }
       }
@@ -23491,6 +23513,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新主機服務後才看得到縮圖。"
+          }
+        }
+      }
+    },
+    "Update the host service to see when each device last connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，就能看到每支裝置最後連線的時間。"
           }
         }
       }

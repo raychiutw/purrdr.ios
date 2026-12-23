@@ -1,6 +1,6 @@
 import XCTest
 
-/// 已配對裝置清單頁(#291、#855):HTTPS 主機的「主機服務 › 已配對裝置」。UI 測試替身:這支 iPhone 與另一支唯讀的 iPad。
+/// 已配對裝置清單頁(#291、#855):HTTPS 主機的「主機服務 › 已配對裝置」。UI 測試替身:這支 iPhone、唯讀的 iPad、從未連線的舊 iPhone 與正在連線的測試版。
 /// (原本與 Send When Done 併在同一個測試;做完再送的入口已從「⋯」選單移除,#1193,所以只留已配對裝置的部分。)
 final class PairedDevicesUITests: XCTestCase {
     override func setUp() {
@@ -20,6 +20,9 @@ final class PairedDevicesUITests: XCTestCase {
         XCTAssertTrue(app.scrollIntoView(otherDevice, search: .down, limit: 14, timeout: 10), "沒有另一支裝置")
         let thisDevice = app.descendants(matching: .any)["pairedDevices.row.ui-testing"].firstMatch
         XCTAssertTrue(thisDevice.label.contains("This Device"), thisDevice.label)
+        XCTAssertTrue(thisDevice.label.contains("Connected now: HTTPS"), thisDevice.label)
+        XCTAssertTrue(otherDevice.label.contains("Authorized using Relay Mode"), otherDevice.label)
+        XCTAssertTrue(otherDevice.label.contains("Last connected"), otherDevice.label)
 
         thisDevice.swipeLeft()
         XCTAssertFalse(app.buttons["Clear Authorization"].waitUntilExists(timeout: 2), "這支裝置不該能在列表清除")

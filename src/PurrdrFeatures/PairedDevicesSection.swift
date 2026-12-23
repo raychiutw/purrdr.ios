@@ -16,6 +16,12 @@ struct PairedDevicesRows: View {
                     .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("pairedDevices.possibleOrphan")
             }
+            if model.needsUpdateForLastConnection {
+                Text("Update the host service to see when each device last connected.")
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .accessibilityIdentifier("pairedDevices.updateHint")
+            }
             if model.isReadOnly {
                 Text("This device is paired read-only, so it can’t clear device authorizations.")
                     .font(.footnote)
@@ -118,21 +124,24 @@ struct PairedDeviceSummary: View {
     }
 }
 
-/// 已配對裝置列「目前連線」那一行的文字(#1221)。`https` 不說成 Tailscale:舊版 SSH 橋接連到新主機也會被主機標成 https。
+/// 已配對裝置列「連線狀態」那一行的文字(#1221)。`https` 不說成 Tailscale:舊版 SSH 橋接連到新主機也會被主機標成 https。
 package enum PairedDeviceConnection {
-    /// `nil`(舊主機不知道)回 `nil`、不顯示;空陣列說目前沒有連線;多條全部列出。
-    package static func text(for transports: [ConnectedTransport]?) -> String? {
-        guard let transports else { return nil }
-        guard !transports.isEmpty else { return String(localized: "Not connected right now") }
-        let names = transports.map(name).joined(separator: ", ")
-        return String(localized: "Connected now: \(names)")
+    package static func text(for device: PairedDeviceRecord) -> String? {
+        if let transports = device.connectedTransports, !transports.isEmpty {
+            return String(localized: "Connected now: \(transports.map(name).joined(separator: ", "))")
+        }
+        switch device.lastConnection {
+        case .at(let date): return String(localized: "Last connected \(date.formatted(date: .abbreviated, time: .shortened))")
+        case .never: return String(localized: "Never connected")
+        case .unknown: return device.connectedTransports == nil ? nil : String(localized: "Not connected right now")
+        }
     }
 
-    private static func name(_ transport: ConnectedTransport) -> String {
+    static func name(_ transport: ConnectedTransport) -> String {
         switch transport {
         case .https: String(localized: "HTTPS")
         case .ssh: String(localized: "SSH")
-        case .relay: String(localized: "Relay")
+        case .relay: String(localized: "Relay Mode")
         case .unknown(let raw): raw
         }
     }

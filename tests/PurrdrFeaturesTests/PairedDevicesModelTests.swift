@@ -160,10 +160,12 @@ struct PairedDevicesModelTests {
         #expect(model.state == .loaded([Self.thisPhone, Self.iPad]))
     }
 
-    static func device(_ id: String, transports: [ConnectedTransport]? = []) -> PairedDeviceRecord {
+    static func device(
+        _ id: String, transports: [ConnectedTransport]? = [], last: PairedDeviceLastConnection = .unknown
+    ) -> PairedDeviceRecord {
         PairedDeviceRecord(
             id: id, name: "iPhone \(id)", isReadOnly: false, pairedAt: Date(timeIntervalSince1970: 1_793_521_800), isCurrentDevice: false,
-            connectedTransports: transports)
+            connectedTransports: transports, lastConnection: last)
     }
 
     @Test("打開勾選畫面時一筆都沒勾;這支裝置勾不起來;再點一次取消勾選")
@@ -315,6 +317,31 @@ struct PairedDevicesModelTests {
     func confirmationFlagsConnectedDevices(transports: [ConnectedTransport]?, expected: Bool) {
         let confirmation = PairedDevicesModel.Confirmation(devices: [Self.device("a"), Self.device("b", transports: transports)], origin: .selection)
         #expect(confirmation.includesConnectedDevice == expected)
+    }
+
+    @Test("排序:這支裝置、正在連線、最後連線由新到舊、從未連線與不知道;同一類維持主機給的順序")
+    func sortsByConnection() async {
+        let old = Self.device("old", last: .at(Date(timeIntervalSince1970: 1_000)))
+        let recent = Self.device("recent", last: .at(Date(timeIntervalSince1970: 2_000)))
+        let never = Self.device("never", last: .never)
+        let alsoNever = Self.device("also-never", last: .never)
+        let connected = Self.device("connected", transports: [.relay], last: .at(Date(timeIntervalSince1970: 500)))
+        let model = PairedDevicesModel(host: FakePairedDevicesHost(devices: [never, old, alsoNever, recent, connected, Self.thisPhone]))
+        await model.load()
+
+        #expect(model.devices.map(\.id) == [Self.thisPhone.id, "connected", "recent", "old", "never", "also-never"])
+    }
+
+    @Test("主機沒提供最後連線時間時才提示更新主機服務", arguments: [
+        (PairedDeviceLastConnection.unknown, true), (.never, false), (.at(.distantPast), false),
+    ])
+    func updateHintOnlyForOlderHosts(last: PairedDeviceLastConnection, expected: Bool) async {
+        let model = PairedDevicesModel(host: FakePairedDevicesHost(devices: [Self.device("a", last: last)]))
+        #expect(!model.needsUpdateForLastConnection, "還沒讀到清單不提示")
+        await model.load()
+
+        #expect(model.needsUpdateForLastConnection == expected)
+        #expect(model.offersClearing, "舊主機照常可以清除")
     }
 
     @Test("只有這支裝置時沒有清除入口")

@@ -694,22 +694,25 @@ final class UITestingHostServiceState: Sendable {
     }
 }
 
-/// UI 測試的已配對裝置(#291):這支 iPhone 與另一支唯讀的 iPad;撤銷後從列表拿掉，唯讀權杖的撤銷被拒。
+/// UI 測試的已配對裝置(#291):這支 iPhone、唯讀的 iPad、從未連線的舊 iPhone 與正在連線的測試版;清除後從列表拿掉，唯讀權杖的撤銷被拒。
 extension UITestingHostServiceConnection: PairedDevicesManaging {
     func pairedDevices() async throws -> [PairedDeviceRecord] {
         let revoked = hostService.revoked
         let thisDevice = PairedDeviceRecord(
-            id: "ui-testing", name: "iPhone", isReadOnly: try await isReadOnlyDevice(),
-            pairedAt: Date(timeIntervalSince1970: 1_793_521_800), isCurrentDevice: true)
+            id: "ui-testing", name: "iPhone 17 · Purrdr", isReadOnly: try await isReadOnlyDevice(),
+            pairedAt: Date(timeIntervalSince1970: 1_793_521_800), isCurrentDevice: true, connectedTransports: [.https],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_312_005)), authorizedTransport: .https)
         let otherDevice = PairedDeviceRecord(
-            id: "ui-testing-ipad", name: "iPad", isReadOnly: true, pairedAt: Date(timeIntervalSince1970: 1_794_312_005),
-            isCurrentDevice: false)
+            id: "ui-testing-ipad", name: "iPad Pro 13-inch (M4) · Purrdr", isReadOnly: true,
+            pairedAt: Date(timeIntervalSince1970: 1_793_608_200), isCurrentDevice: false, connectedTransports: [],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_112_005)), authorizedTransport: .relay)
         let oldPhone = PairedDeviceRecord(
             id: "ui-testing-old", name: "iPhone", isReadOnly: false, pairedAt: Date(timeIntervalSince1970: 1_793_608_200),
-            isCurrentDevice: false, connectedTransports: [])
+            isCurrentDevice: false, connectedTransports: [], lastConnection: .never)
         let connectedPhone = PairedDeviceRecord(
-            id: "ui-testing-connected", name: "iPhone", isReadOnly: false, pairedAt: Date(timeIntervalSince1970: 1_793_694_600),
-            isCurrentDevice: false, connectedTransports: [.relay])
+            id: "ui-testing-connected", name: "iPhone 16 Pro · Purrdr Beta", isReadOnly: false,
+            pairedAt: Date(timeIntervalSince1970: 1_793_694_600), isCurrentDevice: false, connectedTransports: [.relay],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_212_005)), authorizedTransport: .ssh)
         return [thisDevice, otherDevice, oldPhone, connectedPhone].filter { !revoked.contains($0.id) }
     }
 

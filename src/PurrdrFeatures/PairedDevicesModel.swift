@@ -101,6 +101,10 @@ public final class PairedDevicesModel {
         if case .loaded(let devices) = state { devices } else { [] }
     }
 
+    public var needsUpdateForLastConnection: Bool {
+        !devices.isEmpty && devices.allSatisfy { $0.lastConnection == .unknown }
+    }
+
     public var isRevoking: Bool { !revokingIDs.isEmpty }
 
     public var offersClearing: Bool { devices.contains(where: isRevocable) }
@@ -194,10 +198,23 @@ public final class PairedDevicesModel {
 
     private func apply(_ latest: (isReadOnly: Bool, devices: [PairedDeviceRecord])) {
         isReadOnly = latest.isReadOnly
-        state = .loaded(latest.devices)
+        state = .loaded(Self.sorted(latest.devices))
         let listed = Set(latest.devices.map(\.id))
         failures.removeAll { !listed.contains($0.id) }
         selection = selection.filter { id in latest.devices.contains { $0.id == id && isRevocable($0) } }
+    }
+
+    private static func sorted(_ devices: [PairedDeviceRecord]) -> [PairedDeviceRecord] {
+        func rank(_ device: PairedDeviceRecord) -> (Int, Date) {
+            if device.isCurrentDevice { return (3, .distantPast) }
+            if device.isConnected { return (2, .distantPast) }
+            if case .at(let date) = device.lastConnection { return (1, date) }
+            return (0, .distantPast)
+        }
+        return devices.enumerated().sorted { lhs, rhs in
+            let (left, right) = (rank(lhs.element), rank(rhs.element))
+            return left == right ? lhs.offset < rhs.offset : left > right
+        }.map(\.element)
     }
 
     private func isRevocable(_ device: PairedDeviceRecord) -> Bool {
