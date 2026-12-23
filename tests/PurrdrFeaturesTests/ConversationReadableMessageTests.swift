@@ -39,12 +39,16 @@ struct ConversationReadableMessageTests {
         await connection.transcriptWindowReads.count
     }
 
-    /// 開啟後等到第一輪讀取結束(追蹤已開)。
+    /// 開啟後等到第一輪讀取結束(追蹤已開,開啟時往前補讀舊頁也讀完):run 開始等下一輪輪詢就是結束。
+    /// 只等「有內容」不夠:補讀還在途時訊息數會再增加,機器忙時測試量到的是半途的數字。
     static func open(_ model: ConversationModel, _ connection: FakeHostConnection) async throws -> Task<Void, Never> {
-        let chat = Task { await model.run(sleep: RecordingSleeper().sleep) }
+        let sleeper = RecordingSleeper()
+        let chat = Task { await model.run(sleep: sleeper.sleep) }
         try await waitUntil { await connection.transcriptFollowOpenings.count == 1 }
-        try await waitUntil { await MainActor.run { !model.items.isEmpty } }
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil {
+            let interval = await MainActor.run { model.pollInterval }
+            return await sleeper.requested.contains(interval)
+        }
         return chat
     }
 

@@ -25,6 +25,8 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
         case modeNotInCycle
         /// 主機:電腦上的輸入框有草稿,沒有送出(`not_applied` / `input_not_empty`)。
         case inputNotEmpty
+        /// 主機:只能存成之後都用的預設值,為了不改到使用者的設定沒有確認(`not_applied` / `confirm_not_session_only`)。
+        case confirmNotSessionOnly
         /// 主機:沒有確認到生效(`not_applied`,沒有原因或 app 不認得的原因)。
         case notApplied
         /// 對話已被換成別的(送出前比對不符),什麼都沒送。
@@ -62,7 +64,7 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
     public var canRetry: Bool {
         switch kind {
         case .working, .waitingForAnswer, .screenUnreadable, .panelNotFound, .notReached, .notApplied, .requestFailed, .paneChanged, .inputNotEmpty: true
-        case .agentUnsupported, .valueNotOffered, .modeNotInCycle, .readOnlyDevice, .hostServiceOutdated: false
+        case .agentUnsupported, .valueNotOffered, .modeNotInCycle, .confirmNotSessionOnly, .readOnlyDevice, .hostServiceOutdated: false
         }
     }
 
@@ -83,6 +85,7 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
         case (_, .notReached?): .notReached
         case (_, .modeNotInCycle?): .modeNotInCycle
         case (_, .inputNotEmpty?): .inputNotEmpty
+        case (_, .confirmNotSessionOnly?): .confirmNotSessionOnly
         // 沒有原因(或不認得的原因)照 outcome 處理。
         case (.busy, nil): .working
         case (.unsupported, nil): .valueNotOffered

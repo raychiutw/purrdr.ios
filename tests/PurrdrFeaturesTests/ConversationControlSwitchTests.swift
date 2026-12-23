@@ -203,6 +203,17 @@ struct ConversationControlSwitchTests {
         #expect(await host.agentControlSwitches.count == 2)
     }
 
+    @Test("只能存成預設值(confirm_not_session_only):什麼都沒改,再試也一樣,所以不給再試一次")
+    func confirmNotSessionOnlyIsNotRetryable() async throws {
+        let (setup, host) = try await Self.opened(reported: .claude())
+        await host.setAgentControlsSwitch(.result(.result(.effort, requested: "max", .notApplied, reason: .confirmNotSessionOnly, controls: .claude())))
+
+        await setup.model.chooseEffort(named: "max")
+
+        #expect(setup.model.controlSwitchFailure?.kind == .confirmNotSessionOnly)
+        #expect(setup.model.controlSwitchFailure?.canRetry == false)
+    }
+
     @Test("Agent 在等使用者:切換停用、不送請求(原因是等你回覆)")
     func waitingForYouLocksBeforeSending() async throws {
         let (setup, host) = try await Self.opened()
@@ -251,7 +262,7 @@ struct ConversationControlSwitchTests {
     func everyFailureHasDistinctPlainText() {
         let kinds: [ControlSwitchFailure.Kind] = [
             .working, .waitingForAnswer, .agentUnsupported, .valueNotOffered, .screenUnreadable, .panelNotFound, .notReached,
-            .modeNotInCycle, .notApplied, .paneChanged, .readOnlyDevice, .hostServiceOutdated, .requestFailed, .inputNotEmpty,
+            .modeNotInCycle, .notApplied, .paneChanged, .readOnlyDevice, .hostServiceOutdated, .requestFailed, .inputNotEmpty, .confirmNotSessionOnly,
         ]
         let texts = kinds.map { ControlSwitchFailure(control: .permissionMode, target: "plan", kind: $0).text }
         #expect(texts.allSatisfy { !$0.isEmpty })
