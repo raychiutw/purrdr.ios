@@ -2,9 +2,14 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 持有引導 model 的畫面:push 進來時建一次，父畫面重新計算 body 也不會換掉進行中的引導。
-struct AddHostGuideScreen: View {
-    @State private var model: AddHostGuideModel
+/// 引導交給外層做的事。引導的每一頁共用**同一個參照**,由 `AddHostGuideScreen` 建一次後不再換(#1616)。
+///
+/// 閉包不能直接當頁面的屬性:SwiftUI 比閉包看的是它抓住的內容,抓到的東西每次不同或比不出相等,
+/// 外層每重建一次引導,頁面就被當成改了而重新求值。
+/// 推論(沒有單獨隔離驗證):頁面的 body 裡宣告下一頁的 `navigationDestination`,重新求值又重登記目的地、
+/// 讓外層再重建,偶爾會重算上千次(曾 7 秒一萬多次;同時間完成頁的通知開關點了沒反應,兩者只有相關性)。
+@MainActor
+final class AddHostGuideActions {
     let onSaved: (HostConfiguration) -> Void
     /// 存好主機的當下(還在最後一頁):讓 app 先登記這台主機,最後一頁才拿得到它的通知開關。
     let onAdded: (HostConfiguration) -> Void
@@ -12,8 +17,27 @@ struct AddHostGuideScreen: View {
     let hostPush: (UUID) -> HostPush?
     /// 最後一頁的開關還沒配對時點「Pair This Host First」:開這台主機的配對引導。
     let onPair: (UUID) -> Void
+
+    init(
+        onSaved: @escaping (HostConfiguration) -> Void, onAdded: @escaping (HostConfiguration) -> Void,
+        hostPush: @escaping (UUID) -> HostPush?, onPair: @escaping (UUID) -> Void
+    ) {
+        self.onSaved = onSaved
+        self.onAdded = onAdded
+        self.hostPush = hostPush
+        self.onPair = onPair
+    }
+}
+
+/// 持有引導 model 的畫面:push 進來時建一次，父畫面重新計算 body 也不會換掉進行中的引導。
+struct AddHostGuideScreen: View {
+    @State private var model: AddHostGuideModel
+    /// 只用第一次建立的那一份:傳進來的閉包只能抓參照與這個引導不會變的值。
+    @State private var actions: AddHostGuideActions
     /// 登記目前的引導,外部連結進來時判斷有沒有進度(F10、#1163)。
     var onModel: (AddHostGuideModel) -> Void = { _ in }
+    /// 第一個畫面是引導的第幾頁。app 一律是 0;測試直接停在完成頁,量它的重新求值。
+    var firstPage = 0
 
     init(
         make: () -> AddHostGuideModel, onSaved: @escaping (HostConfiguration) -> Void,
@@ -21,10 +45,7 @@ struct AddHostGuideScreen: View {
         onPair: @escaping (UUID) -> Void = { _ in }
     ) {
         _model = State(initialValue: make())
-        self.onAdded = onAdded
-        self.hostPush = hostPush
-        self.onPair = onPair
-        self.onSaved = onSaved
+        _actions = State(initialValue: AddHostGuideActions(onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair))
     }
 
     /// 引導出現時登記給設定流程(外部連結進來時判斷有沒有進度)。
@@ -35,7 +56,7 @@ struct AddHostGuideScreen: View {
     }
 
     var body: some View {
-        AddHostGuideView(model: model, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+        AddHostGuideView(model: model, page: firstPage, actions: actions)
             .onAppear { onModel(model) }
             // 第一頁離開畫面(系統返回鈕或左緣滑回)就是取消整個引導;疊上第二頁時第一頁只是被蓋住,不取消。
             .onDisappear { if model.pages.count == 1 { model.cancel() } }
@@ -50,11 +71,8 @@ struct AddHostGuideView: View {
     @Bindable var model: AddHostGuideModel
     /// 這一頁是第幾頁(0 是第一頁):每一步是一頁 push,下一頁由這一頁推出,系統返回鈕對應 `model.back()`(#622)。
     var page = 0
-    let onSaved: (HostConfiguration) -> Void
-    /// 這個引導接不了的路徑(目前是原生 SSH 與 HTTPS):換成主機編輯頁。
-    var onAdded: (HostConfiguration) -> Void = { _ in }
-    var hostPush: (UUID) -> HostPush? = { _ in nil }
-    var onPair: (UUID) -> Void = { _ in }
+    /// 只放參照,不要把閉包直接放進這個畫面的屬性(見 `AddHostGuideActions`)。
+    let actions: AddHostGuideActions
     @Environment(\.openURL) private var openURL
     @State private var expandedHelp: AddHostGuideModel.Field?
     @State private var showOtherWays = false
@@ -80,8 +98,7 @@ struct AddHostGuideView: View {
             .navigationBarBackButtonHidden(true)
             #endif
             .navigationDestination(isPresented: nextPagePresented) {
-                AddHostGuideView(
-                    model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+                AddHostGuideView(model: model, page: page + 1, actions: actions)
             }
     }
 
@@ -155,17 +172,16 @@ struct AddHostGuideView: View {
         .toolbar { toolbar }
         #endif
         .navigationDestination(isPresented: nextPagePresented) {
-            AddHostGuideView(
-                model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+            AddHostGuideView(model: model, page: page + 1, actions: actions)
         }
         .navigationDestination(isPresented: $showRelaySetup) {
             if let relay = model.relaySetup {
                 RelaySetupView(model: relay) { host in
                     // 登記主機後離開引導:中繼配對核准後「完成」不能停在原頁(返回鈕在核准後是隱藏的)。
-                    onAdded(host)
+                    actions.onAdded(host)
                     Task {
                         // herdr 還沒好就回到引導的「還差一步」(#1580),否則照舊離開。
-                        if await model.adoptRelayHost(host) { showRelaySetup = false } else { onSaved(host) }
+                        if await model.adoptRelayHost(host) { showRelaySetup = false } else { actions.onSaved(host) }
                     }
                 }
             }
@@ -231,7 +247,7 @@ struct AddHostGuideView: View {
                 focus = nil
                 expandedHelp = nil
                 while model.pages.count > page + 1, model.canGoBack { model.back() }
-                if model.pages.count > page + 1, let host = model.savedHost { onSaved(host) }
+                if model.pages.count > page + 1, let host = model.savedHost { actions.onSaved(host) }
             })
     }
 
@@ -628,11 +644,11 @@ struct AddHostGuideView: View {
             }
             switch model.notificationOffer {
             case .toggle?:
-                if let host = model.savedHost, let push = hostPush(host.id) {
+                if let host = model.savedHost, let push = actions.hostPush(host.id) {
                     // 不用 List(它沒有自適應內容的高度):一般卡片列,隨字級長高(#727)。
                     let note = model.notificationNote(support: push.support, isReadOnly: push.isReadOnly, isOn: push.model.state == .on)
                     VStack(alignment: .leading, spacing: 12) {
-                        HostPushRow(push: push, pair: onPair)
+                        HostPushRow(push: push, pair: actions.onPair)
                             .frame(minHeight: 44)
                             .guideCard()
                             .accessibilityElement(children: .contain)
@@ -683,7 +699,7 @@ struct AddHostGuideView: View {
                     .accessibilityIdentifier("guide.hostServiceHint")
             }
         }
-        .hostPushConfirmation(model.savedHost.flatMap { hostPush($0.id) }.map { [$0] } ?? [])
+        .hostPushConfirmation(model.savedHost.flatMap { actions.hostPush($0.id) }.map { [$0] } ?? [])
     }
 
     // MARK: - 底部玻璃面板(控制層)
@@ -852,7 +868,7 @@ struct AddHostGuideView: View {
                 .accessibilityIdentifier("guide.herdrLater")
         case .finished:
             primary("Done", id: "guide.done", enabled: true) {
-                if let host = model.savedHost { onSaved(host) }
+                if let host = model.savedHost { actions.onSaved(host) }
             }
         }
     }
@@ -878,7 +894,7 @@ struct AddHostGuideView: View {
                 .accessibilityIdentifier("guide.trustCancel")
         case .tested, .connected:
             primary("Add This Host", id: "guide.save", enabled: true) {
-                if let host = model.save() { onAdded(host) }
+                if let host = model.save() { actions.onAdded(host) }
             }
         case .hostKeyChanged:
             primary("Go Back", id: "guide.back.changed", enabled: true) { back() }
