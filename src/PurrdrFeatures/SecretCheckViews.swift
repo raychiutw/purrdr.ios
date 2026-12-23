@@ -89,8 +89,7 @@ struct SecretCheckSheet: View {
                 .secondaryInlineButton()
                 .accessibilityIdentifier("secretCheck.sendAnyway")
             }
-            .padding(.horizontal)
-            .padding(.bottom)
+            .bottomActionBar()
         }
     }
 

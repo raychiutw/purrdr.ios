@@ -63,6 +63,8 @@ struct SmallControlsUsageTests {
         let secret = try SourceScan.file("SecretCheckViews.swift")
         #expect(secret.contains("List {"))
         #expect(secret.contains(".safeAreaBar(edge: .bottom)"))
+        // 文字鈕直接放在 sheet 玻璃上淺色只有 4.47:1,動作列要有 bar 底。
+        #expect(secret.contains(".bottomActionBar()"))
         #expect(!secret.contains("Divider()"))
     }
 }
