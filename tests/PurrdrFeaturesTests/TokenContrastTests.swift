@@ -28,36 +28,51 @@ struct TokenContrastTests {
         ThemeColor(appearance.value(of: elevated ? token.elevatedShade : token.shade))
     }
 
-    /// 明確列出、不到門檻的組合;每一項都必須真的不到(過期就紅)。
+    /// 明確列出、不到門檻的組合,每個底色記下目前的實測值(取兩位小數、無條件捨去)當下限:
+    /// 低於下限是變差、達到門檻是修好(例外過期),兩邊都紅。
     struct Exception {
         var token: Token
-        var backgrounds: [Token]
         var appearances: [Appearance]
+        var floors: [Token: Double]
         var reason: String
-
-        func covers(_ token: Token, _ background: Token, _ appearance: Appearance) -> Bool {
-            self.token == token && backgrounds.contains(background) && appearances.contains(appearance)
-        }
     }
 
     static let exceptions: [Exception] = [
-        Exception(token: .onAccent, backgrounds: [.accent], appearances: [.dark],
-                  reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
-        Exception(token: .onBubbleUser, backgrounds: [.bubbleUser], appearances: [.dark],
-                  reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠約 2.5:1"),
-        Exception(token: .usageAmple, backgrounds: [.surfaceChat, .surfaceCard, .surfaceRaised], appearances: [.light],
+        Exception(token: .onAccent, appearances: [.dark], floors: [.accent: 2.49],
+                  reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠"),
+        Exception(token: .onBubbleUser, appearances: [.dark], floors: [.bubbleUser: 2.49],
+                  reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠"),
+        Exception(token: .usageAmple, appearances: [.light], floors: [.surfaceChat: 2.49, .surfaceCard: 2.49, .surfaceRaised: 2.23],
                   reason: "使用者 2026-12-17 對 App 綠的決定(#1416):用量環「充足」沿用 App 綠(百分比另有文字)"),
-        Exception(token: .accentTint, backgrounds: [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised], appearances: [.light],
+        Exception(token: .accentTint, appearances: [.light],
+                  floors: [.page: 2.23, .surfaceChat: 2.49, .surfaceCard: 2.49, .surfaceList: 1.95, .surfaceRaised: 2.23],
                   reason: "使用者 2026-12-17 知情決定(#1416):系統主色淺色沿用 App 綠"),
-        Exception(token: .brandSolid, backgrounds: [.surfaceCard, .surfaceRaised], appearances: [.light, .lightHighContrast],
+        Exception(token: .brandSolid, appearances: [.light], floors: [.surfaceCard: 2.49, .surfaceRaised: 2.23],
+                  reason: "使用者 2026-12-16 決定:固定品牌綠的圖示不受對比要求約束"),
+        Exception(token: .brandSolid, appearances: [.lightHighContrast], floors: [.surfaceCard: 2.49, .surfaceRaised: 2.10],
                   reason: "使用者 2026-12-16 決定:固定品牌綠的圖示不受對比要求約束"),
         // 以下是 #1595 補上底色後才算得出來的現況不足,尚未經使用者決定;本票不改色。
-        Exception(token: .dataUsageCellular, backgrounds: [.page, .surfaceCard], appearances: [.light],
-                  reason: "2026-12-23 發現:系統綠(使用者 2026-12-18 指定)淺色約 2.0～2.2:1,低於圖形 3:1"),
+        Exception(token: .dataUsageCellular, appearances: [.light], floors: [.page: 1.98, .surfaceCard: 2.21],
+                  reason: "2026-12-23 發現:系統綠(使用者 2026-12-18 指定)淺色低於圖形 3:1"),
     ]
 
-    static func excepted(_ token: Token, _ background: Token, _ appearance: Appearance) -> Bool {
-        exceptions.contains { $0.covers(token, background, appearance) }
+    /// 用量環的軌道(半透明、疊在底上)另有自己的下限:#1416 的知情取捨,淺色「充足」。
+    static let trackExceptions: [Exception] = [
+        Exception(token: .usageAmple, appearances: [.light], floors: [.surfaceChat: 2.17, .surfaceCard: 2.17, .surfaceRaised: 1.95],
+                  reason: "使用者 2026-12-17 對 App 綠的決定(#1416)"),
+    ]
+
+    static func floor(_ list: [Exception], _ token: Token, _ background: Token, _ appearance: Appearance) -> Double? {
+        list.first { $0.token == token && $0.appearances.contains(appearance) && $0.floors[background] != nil }?.floors[background]
+    }
+
+    static func expect(_ ratio: Double, minimum: Double, floor: Double?, _ label: String) {
+        if let floor {
+            #expect(ratio >= floor, "例外變差:\(label) 從 \(floor) 掉到 \(ratio)")
+            #expect(ratio < minimum, "例外已過期:\(label) 是 \(ratio),拿掉這一項")
+        } else {
+            #expect(ratio >= minimum, "\(label) 只有 \(ratio)")
+        }
     }
 
     @Test("字與圖示都標了出現在哪些底上,否則對比永遠不會被算到")
@@ -68,8 +83,8 @@ struct TokenContrastTests {
 
     @Test("例外的底色要是該 token 標註的底色,否則例外永遠不會被算到")
     func exceptionsNameDeclaredBackgrounds() {
-        for exception in Self.exceptions {
-            for background in exception.backgrounds {
+        for exception in Self.exceptions + Self.trackExceptions {
+            for background in exception.floors.keys {
                 #expect(exception.token.spec.on.contains(background), "\(exception.token.rawValue) 的底色沒有 \(background.rawValue)")
             }
         }
@@ -93,11 +108,7 @@ struct TokenContrastTests {
                         .contrastRatio(with: Self.color(background, appearance, elevated: elevated))
                     let minimum = token.spec.role == .graphic ? 3.0 : appearance.isHighContrast ? 7.0 : 4.5
                     let label = "\(token.rawValue) 對 \(background.rawValue) \(appearance) elevated=\(elevated)"
-                    if Self.excepted(token, background, appearance) {
-                        #expect(ratio < minimum, "例外已過期:\(label) 是 \(ratio)")
-                    } else {
-                        #expect(ratio >= minimum, "\(label) 只有 \(ratio)")
-                    }
+                    Self.expect(ratio, minimum: minimum, floor: Self.floor(Self.exceptions, token, background, appearance), label)
                 }
             }
         }
@@ -128,13 +139,13 @@ struct TokenContrastTests {
         #expect(Set(token.spec.on) == Set(Token.usageTrack.spec.on))
         for background in token.spec.on {
             for (appearance, elevated) in Self.levels {
-                // #1416 的知情取捨:充足的淺色一般外觀不查。
-                if token == .usageAmple && appearance == .light { continue }
                 let track = Self.composite(
                     Self.color(.usageTrack, appearance, elevated: elevated),
                     over: Self.color(background, appearance, elevated: elevated), alpha: appearance.value(of: opacity))
-                let ratio = Self.color(token, appearance, elevated: elevated).contrastRatio(with: track)
-                #expect(ratio >= 3, "\(token.rawValue) 對 \(background.rawValue) 上的軌道 \(appearance) elevated=\(elevated) 只有 \(ratio)")
+                Self.expect(
+                    Self.color(token, appearance, elevated: elevated).contrastRatio(with: track), minimum: 3,
+                    floor: Self.floor(Self.trackExceptions, token, background, appearance),
+                    "\(token.rawValue) 對 \(background.rawValue) 上的軌道 \(appearance) elevated=\(elevated)")
             }
         }
     }

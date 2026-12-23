@@ -168,7 +168,7 @@ extension Token {
                 role: .graphic, on: chartBackgrounds, usage: "流量圖 Wi-Fi")
         case .dataUsageCellular:
             TokenSpec(
-                source: .system(.green, approximation: Shade(0x34C759, 0x30D158, 0x008932, 0x4AD968)),  // colorHex:exempt 系統綠的約值,不是品牌色
+                source: .system(.green, approximation: Shade(0x34C759, 0x30D158, 0x008932, 0x4AD968)),
                 role: .graphic, on: chartBackgrounds, usage: "流量圖行動網路")
         case .usageTrack:
             TokenSpec(
