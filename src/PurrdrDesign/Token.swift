@@ -75,6 +75,7 @@ enum Token: String, CaseIterable, Sendable {
     case onMediaCaption = "on-media-caption"
     case onMediaDim = "on-media-dim"
     case photoMark = "photo-mark"
+    case paper
     case onFill = "on-fill"
     case avatarDotRing = "avatar-dot-ring"
     case swipeNeutral = "swipe-neutral"

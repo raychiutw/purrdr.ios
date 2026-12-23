@@ -148,7 +148,7 @@ public enum MermaidRenderer {
     }
 
     private static func cgColor(_ rgba: MermaidRGBA) -> CGColor {
-        // palette:exempt Mermaid 圖的顏色是解析出的資料,不在色票範圍(DESIGN「色彩」)
+        // palette:exempt 這裡沒有挑色:分量是從 Mermaid 原始碼(聊天內容)解析出的圖表顏色,要照圖的原樣畫,無法列成角色(DESIGN「色彩」)
         CGColor(srgbRed: rgba.red, green: rgba.green, blue: rgba.blue, alpha: rgba.alpha)
     }
 }

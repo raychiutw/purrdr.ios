@@ -28,7 +28,29 @@ enum ResolvedColor: Hashable, Sendable {
     case system(SystemColor)
 }
 
+#if canImport(UIKit)
+typealias PlatformColor = UIColor
+#elseif canImport(AppKit)
+typealias PlatformColor = NSColor
+#endif
+
 extension Token {
+    /// 一種外觀下的平台顏色(含不透明度);`uiColor` 與 macOS 的 `color` 都走這裡。
+    func platformColor(_ appearance: Appearance, system: (SystemColor) -> PlatformColor) -> PlatformColor {
+        switch resolved(appearance) {
+        case .rgb(let value):
+            let red = CGFloat(value.red) / 255, green = CGFloat(value.green) / 255, blue = CGFloat(value.blue) / 255
+            #if canImport(UIKit)
+            return UIColor(red: red, green: green, blue: blue, alpha: fade.value(appearance))
+            #else
+            return NSColor(srgbRed: red, green: green, blue: blue, alpha: fade.value(appearance))
+            #endif
+        case .system(let name):
+            let color = system(name)
+            return fade == .opaque ? color : color.withAlphaComponent(fade.value(appearance))
+        }
+    }
+
     func resolved(_ appearance: Appearance) -> ResolvedColor {
         if let systemColor { return .system(systemColor) }
         if appearance.dark, let systemInDarkColor { return .system(systemInDarkColor) }
@@ -47,15 +69,7 @@ extension Token {
             let appearance = Appearance(
                 dark: traits.userInterfaceStyle == .dark, highContrast: traits.accessibilityContrast == .high,
                 elevated: traits.userInterfaceLevel == .elevated)
-            switch resolved(appearance) {
-            case .rgb(let value):
-                return UIColor(
-                    red: CGFloat(value.red) / 255, green: CGFloat(value.green) / 255, blue: CGFloat(value.blue) / 255,
-                    alpha: fade.value(appearance))
-            case .system(let system):
-                let color = system.uiColor.resolvedColor(with: traits)
-                return fade == .opaque ? color : color.withAlphaComponent(fade.value(appearance))
-            }
+            return platformColor(appearance) { $0.uiColor.resolvedColor(with: traits) }
         }
     }
 
@@ -63,13 +77,7 @@ extension Token {
     #else
     /// macOS 只給 `swift test` 建置:淺色外觀。
     var color: Color {
-        let appearance = Appearance(dark: false, highContrast: false, elevated: false)
-        return switch resolved(appearance) {
-        case .rgb(let value):
-            Color(.sRGB, red: Double(value.red) / 255, green: Double(value.green) / 255, blue: Double(value.blue) / 255, opacity: fade.value(appearance))
-        case .system(let system):
-            Color(nsColor: system.nsColor).opacity(fade.value(appearance))
-        }
+        Color(nsColor: platformColor(Appearance(dark: false, highContrast: false, elevated: false), system: \.nsColor))
     }
     #endif
 }

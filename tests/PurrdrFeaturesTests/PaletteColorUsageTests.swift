@@ -39,8 +39,14 @@ struct PaletteColorUsageTests {
     ]
 
     /// 以這些開頭加 `(` 就是在寫色碼。
-    static let colorTypes: Set<String> = ["Color", "UIColor", "ThemeColor", "NSColor", "CGColor"]
-    static let componentLabels: Set<String> = ["red", "white", "hex", "hue", "srgbRed", "displayP3Red", "cgColor", "named"]
+    static let colorTypes: Set<String> = ["Color", "UIColor", "ThemeColor", "NSColor", "CGColor", "CIColor"]
+    static let componentLabels: Set<String> = [
+        "red", "white", "hex", "hue", "gray", "srgbRed", "displayP3Red", "calibratedRed", "calibratedWhite", "deviceRed", "deviceWhite",
+        "genericGrayGamma2_2Gray", "genericCMYKCyan", "colorSpace", "color", "string", "cgColor", "named",
+    ]
+    /// CoreGraphics 直接填分量的呼叫;傳現成顏色(`setFillColor(color.cgColor)`)不算。
+    static let componentSetters: Set<String> = ["setFillColor", "setStrokeColor"]
+    static let setterLabels: Set<String> = ["red", "gray", "cyan"]
 
     static func violations(in file: SourceFile) -> [String] {
         let tokens = file.tokens
@@ -57,11 +63,14 @@ struct PaletteColorUsageTests {
             } else if colorTypes.contains(name), text(index + 1) == "(",
                       isComponents(index + 2) || tokens.indices.contains(index + 2) && tokens[index + 2].kind == .string {
                 hit = "\(name)(\(text(index + 2))"
+            } else if componentSetters.contains(name), text(index + 1) == "(", setterLabels.contains(text(index + 2)),
+                      text(index + 3) == ":" {
+                hit = "\(name)(\(text(index + 2))"
             } else if colorTypes.contains(name), text(index + 1) == ".", text(index + 2) == "init", text(index + 3) == "(",
                       isComponents(index + 4) {
                 hit = "\(name).init(\(text(index + 4))"
             } else if name == "init", text(index - 1) == ".", ["=", "(", ",", ":", "[", "return"].contains(text(index - 2)),
-                      text(index + 1) == "(", ["red", "white", "hue"].contains(text(index + 2)) {
+                      text(index + 1) == "(", ["red", "white", "hue", "gray", "srgbRed", "calibratedRed", "calibratedWhite", "deviceRed"].contains(text(index + 2)) {
                 hit = ".init(\(text(index + 2))"
             } else if typedOnlyColors.contains(name), text(index - 1) == ".", colorTypes.contains(text(index - 2))
                         || text(index - 2) == "(" && colorTypes.contains(text(index - 3)) {
@@ -158,6 +167,12 @@ struct PaletteColorUsageTests {
         "HierarchicalShapeStyle.secondary", "ShapeStyle.tertiary",
         #"Color("Accent")"#, "UIColor(named: name)", "Color(hex: value)", "CGColor(red: 0, green: 0, blue: 0, alpha: 1)",
         "let c = #colorLiteral(red: 1, green: 0, blue: 0, alpha: 1)", "color.withAlphaComponent(0.5)", "context.setFillColor(CGColor.white)", "NSColor.black",
+        "CIColor(red: 1, green: 0, blue: 0)", "CIColor(color: x)", #"CIColor(string: "1 0 0 1")"#, "CGColor(gray: 0.5, alpha: 1)",
+        "CGColor(genericGrayGamma2_2Gray: 0.5, alpha: 1)", "CGColor(colorSpace: space, components: c)",
+        "NSColor(calibratedRed: 1, green: 0, blue: 0, alpha: 1)", "NSColor(calibratedWhite: 0.5, alpha: 1)",
+        "NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1)", "UIColor(displayP3Red: 1, green: 0, blue: 0, alpha: 1)",
+        "context.setFillColor(gray: 1, alpha: 1)", "context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)",
+        "context.setStrokeColor(gray: 0, alpha: 1)", "context.setStrokeColor(red: 1, green: 0, blue: 0, alpha: 1)",
     ])
     func detects(code: String) {
         #expect(!Self.violations(in: SourceFile(name: "S.swift", text: code)).isEmpty, "抓不到:\(code)")
@@ -171,6 +186,7 @@ struct PaletteColorUsageTests {
         "result.addAttributes([.link: url], range: range)", "case .link(let url): break", "run.link = URL(string: path)",
         "element.accessibilityTraits = .link", "if let link = instruction.link {}", "super.tintColor = newValue",
         "self.init(red: 1, green: 1, blue: 1)", "let p = Point.init(x: 1, y: 2)",
+        "context.setFillColor(color.cgColor)", "context.setStrokeColor(PaletteColor.ink.uiColor.cgColor)",
     ])
     func ignores(code: String) {
         #expect(Self.violations(in: SourceFile(name: "S.swift", text: code)).isEmpty, "不該算:\(code)")

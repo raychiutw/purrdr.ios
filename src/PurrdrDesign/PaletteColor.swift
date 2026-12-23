@@ -85,6 +85,8 @@ public enum PaletteColor: CaseIterable, Sendable {
     case onMediaDim
     /// 照片上記號的深底。
     case photoMark
+    /// PDF 頁面縮圖的紙,固定白。
+    case paper
     /// 白字底(徽章、頭像)上的字。
     case onFill
     /// 小工具頭像狀態點的外圈。
@@ -157,6 +159,7 @@ public enum PaletteColor: CaseIterable, Sendable {
         case .onMediaCaption: .onMediaCaption
         case .onMediaDim: .onMediaDim
         case .photoMark: .photoMark
+        case .paper: .paper
         case .onFill: .onFill
         case .avatarDotRing: .avatarDotRing
         case .swipeNeutral: .swipeNeutral
