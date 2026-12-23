@@ -62,6 +62,7 @@ struct AddHostGuideView: View {
     @State private var manualExpanded = false
     @State private var showRelaySetup = false
     @Environment(\.pairingCodeScanSource) private var scanSource
+    @Environment(\.scenePhase) private var scenePhase
     @FocusState private var focus: AddHostGuideModel.Field?
 
     var body: some View {
@@ -160,9 +161,12 @@ struct AddHostGuideView: View {
         .navigationDestination(isPresented: $showRelaySetup) {
             if let relay = model.relaySetup {
                 RelaySetupView(model: relay) { host in
-                    // 登記主機後離開引導:中繼配對核准後沒有後面的步驟,「完成」不能停在原頁(返回鈕在核准後是隱藏的)。
+                    // 登記主機後離開引導:中繼配對核准後「完成」不能停在原頁(返回鈕在核准後是隱藏的)。
                     onAdded(host)
-                    onSaved(host)
+                    Task {
+                        // herdr 還沒好就回到引導的「還差一步」(#1580),否則照舊離開。
+                        if await model.adoptRelayHost(host) { showRelaySetup = false } else { onSaved(host) }
+                    }
                 }
             }
         }
@@ -172,6 +176,10 @@ struct AddHostGuideView: View {
             if step == .test, model.phase == .editing, !model.awaitsTestConfirmation { await model.testConnection() }
             if step == .keySetup { await model.loadDeviceKey() }
             if step == .finished { await model.loadNotificationOffer() }
+        }
+        // 「還差一步」只在前景輪詢;好了自動往下。
+        .task(id: step == .herdrSetup && scenePhase == .active) {
+            if step == .herdrSetup, scenePhase == .active { await model.runHerdrSetup() }
         }
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
@@ -266,6 +274,7 @@ struct AddHostGuideView: View {
         case .details: "text.cursor"
         case .test: "antenna.radiowaves.left.and.right"
         case .hostService: "arrow.down.circle"
+        case .herdrSetup: "wrench.and.screwdriver"
         case .finished: "checkmark.circle.fill"
         }
     }
@@ -286,6 +295,7 @@ struct AddHostGuideView: View {
         case .keySetup: "Let this device in"
         case .test: testTitle
         case .hostService: "Set Up This Host"
+        case .herdrSetup: "One More Step"
         case .finished: "You’re connected"
         }
     }
@@ -342,6 +352,13 @@ struct AddHostGuideView: View {
             keySetup
         case .test:
             testContent
+        case .herdrSetup:
+            if let herdr = model.herdrSetup {
+                HerdrSetupContent(model: herdr)
+            } else {
+                ProgressView()
+                    .controlSize(.large)
+            }
         case .finished:
             finishedContent
         case .kind, .system, .sshMethod, .location, .login, .hostService:
@@ -580,12 +597,13 @@ struct AddHostGuideView: View {
             ErrorLabel(String(localized: "herdr is updated. Restart herdr on that host, then try again."), area: "AddHostGuideView", error: ErrorDescriptor(category: "HerdrUpdateOutcome", code: "restartServerRequired"))
                 .accessibilityIdentifier("guide.result")
         case .tested(let report):
-            Text("herdr \(report.herdrVersion.description) · \(report.operatingSystem.displayName)")
+            (report.herdrVersion.map { Text("herdr \($0.description) · \(report.operatingSystem.displayName)") }
+                ?? Text("herdr isn’t installed yet"))
                 .font(.footnote)
                 .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("guide.result")
         case .connected(let check):
-            Text(verbatim: "herdr \(check.herdrVersion)")
+            (check.herdrVersion.map { Text(verbatim: "herdr \($0)") } ?? Text("herdr isn’t ready yet"))
                 .font(.footnote)
                 .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("guide.result")
@@ -604,6 +622,10 @@ struct AddHostGuideView: View {
     @ViewBuilder
     private var finishedContent: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if model.suggestsAgent {
+                Text(verbatim: HerdrSetupText.installAgent)
+                    .accessibilityIdentifier("guide.installAgent")
+            }
             switch model.notificationOffer {
             case .toggle?:
                 if let host = model.savedHost, let push = hostPush(host.id) {
@@ -668,7 +690,7 @@ struct AddHostGuideView: View {
 
     /// 長說明的兩頁(安裝、配對)在最大字級時,固定在底部的面板會蓋掉大半畫面:改放在內容最後、跟著捲(同中繼引導)。
     private var panelScrollsWithContent: Bool {
-        dynamicTypeSize.isAccessibilitySize && (step == .install || step == .pair)
+        dynamicTypeSize.isAccessibilitySize && (step == .install || step == .pair || step == .herdrSetup)
     }
 
     /// 固定在底部的面板;跟著內容捲的頁面這裡是空的。
@@ -824,6 +846,10 @@ struct AddHostGuideView: View {
             testPanel
         case .hostService:
             EmptyView()
+        case .herdrSetup:
+            Button("Install Later") { model.postponeHerdrSetup() }
+                .secondaryInlineButton()
+                .accessibilityIdentifier("guide.herdrLater")
         case .finished:
             primary("Done", id: "guide.done", enabled: true) {
                 if let host = model.savedHost { onSaved(host) }

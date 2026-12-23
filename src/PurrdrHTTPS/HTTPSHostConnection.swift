@@ -25,6 +25,8 @@ public actor HTTPSHostConnection: HostConnection {
     private let sleep: Sleep
     private var session: HostServiceSession?
     private var welcome: HostServiceProtocol.Welcome?
+    /// 已經為了更新 herdr 狀態重撥過、握手仍說沒好:不再重撥,不然每次讀清單都拆一次連線。
+    private var redialedForHerdr = false
     private var connecting: Task<HostServiceSession, any Error>?
     private var rejection: RejectedToken?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
@@ -145,8 +147,15 @@ public actor HTTPSHostConnection: HostConnection {
     /// 握手時 herdr 還沒好、之後操作卻成功了:`welcome` 的版本與能力是舊的,重新握手一次。
     /// `disconnect` 同步清掉 `welcome`,所以同時發現的其他呼叫不會把新連線再拆一次。
     func welcomeAfterHerdrBecameReady(_ seen: HostServiceProtocol.Welcome) async throws -> HostServiceProtocol.Welcome {
-        guard HerdrUnreadiness(seen.herdrState) != nil else { return seen }
-        if let welcome, HerdrUnreadiness(welcome.herdrState) != nil { await disconnect() }
+        guard HerdrUnreadiness(seen.herdrState) != nil else {
+            redialedForHerdr = false
+            return seen
+        }
+        if let welcome, HerdrUnreadiness(welcome.herdrState) != nil {
+            if redialedForHerdr { return welcome }
+            redialedForHerdr = true
+            await disconnect()
+        }
         return try await hostServiceInfo()
     }
 

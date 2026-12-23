@@ -52,12 +52,8 @@ public struct HerdrSetupCommand: Sendable, Equatable {
     public var text: String
 
     public static func commands(for reason: HerdrUnreadiness, system: HostOperatingSystem) -> [Self] {
-        let install = switch system {
-        case .macOS, .linux: "curl -fsSL https://herdr.dev/install.sh | sh"
-        case .windows: #"powershell -ExecutionPolicy Bypass -c "irm https://herdr.dev/install.ps1 | iex""#
-        }
-        let start = Self(step: .start, text: "herdr")
-        return reason == .notRunning ? [start] : [Self(step: .install, text: install), start]
+        let start = Self(step: .start, text: HerdrInstallCommand.start)
+        return reason == .notRunning ? [start] : [Self(step: .install, text: HerdrInstallCommand.install(on: system)), start]
     }
 }
 
@@ -116,11 +112,14 @@ public final class HerdrSetupModel {
         }
     }
 
+    /// 指令是給哪個系統的。
+    public var commandSystem: HostOperatingSystem? { hostSystem ?? savedSystem ?? chosenSystem }
+
     public var needsSystemChoice: Bool { showsCommands && hostSystem == nil && savedSystem == nil }
 
     public var commands: [HerdrSetupCommand] {
         guard showsCommands, case .notReady(let reason, _) = status,
-              let system = hostSystem ?? savedSystem ?? chosenSystem
+              let system = commandSystem
         else { return [] }
         return HerdrSetupCommand.commands(for: reason, system: system)
     }

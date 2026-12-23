@@ -285,8 +285,6 @@ package enum HostErrorText {
             String(localized: "The Tailscale sign-in wasn’t finished in time. Try again.")
         case SSHConnectionError.connectionLost, SSHConnectionError.channelRejected:
             String(localized: "The connection dropped. Try again.")
-        case HostProbeError.herdrNotInstalled:
-            String(localized: "herdr isn’t installed on this host, or it isn’t at the saved location.")
         case HostProbeError.notHerdr:
             String(localized: "The herdr path runs a different program. Check the herdr path.")
         case HostProbeError.serverNotRunning:

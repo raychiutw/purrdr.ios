@@ -136,8 +136,6 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         // 連得上、只是 herdr 還沒準備好(#1580):不叫人打開 coding agent。
         case HostServiceError.herdrUnavailable(let reason):
             return herdrNotReady(reason)
-        case HostProbeError.herdrNotInstalled:
-            return herdrNotReady(.notInstalled)
         case HostProbeError.serverNotRunning:
             return herdrNotReady(.notRunning)
         case is HostProbeError, HostServiceError.herdrCapabilityMissing:

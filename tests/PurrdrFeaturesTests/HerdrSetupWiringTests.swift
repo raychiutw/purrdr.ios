@@ -46,5 +46,28 @@ struct HerdrSetupWiringTests {
         #expect(setup.status == .notReady(.notRunning, .offer(.start)))
         #expect(setup.onReady != nil)
     }
+
+    @Test("連得上但 herdr 還沒好:主機的狀態不是離線,也不是線上")
+    func overviewStatus() async throws {
+        let service = InMemoryHostService { message in
+            [.errorMessage(.init(requestId: message.requestID, code: .herdrUnavailable, message: "no herdr", herdrState: .notRunning))]
+        }
+        service.setHerdrState(.notRunning)
+        let host = HostConfiguration(name: "Studio", connection: .https(Self.address))
+        let store = MemoryHostStore()
+        store.hosts = [host]
+        let tokens = InMemoryDeviceTokenStore()
+        try tokens.setDeviceToken("token", for: host.id, connection: host.currentConnectionID)
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(),
+            hostService: .ungated(tokens: tokens, makeConnection: { _, _ in service.connection() }),
+            makeChannel: { _, _, _ in InertHostChannel() })
+        model.migratesAgentSettingsOnLoad = false
+        model.load()
+
+        await model.member(for: .host(host.id)).list.updates.load()
+
+        #expect(model.overview(for: .host(host.id))?.status == .herdrNotReady(.notRunning))
+    }
 }
 #endif

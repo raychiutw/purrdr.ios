@@ -31,6 +31,8 @@ struct SettingsTab: View {
     @Binding var openAllUsage: Bool
     /// 要直接開某台主機的 Agent 頁(聊天用量面板的「開啟用量讀取」,#1267);開啟後清掉。
     @Binding var openAgentsHostID: UUID?
+    /// 要直接開某台主機的 herdr 頁(聊天列表的「完成設定」,#1580);開啟後清掉。
+    @Binding var openHerdrHostID: UUID?
     /// 要直接開某台主機的詳細頁(`purrdr://settings/host/<id>`);開啟後清掉。
     @Binding var openHostID: UUID?
     /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
@@ -116,6 +118,8 @@ struct SettingsTab: View {
         .onChange(of: openAllUsage) { openPendingAllUsage() }
         .onAppear(perform: openPendingAgents)
         .onChange(of: openAgentsHostID) { openPendingAgents() }
+        .onAppear(perform: openPendingHerdr)
+        .onChange(of: openHerdrHostID) { openPendingHerdr() }
         .onAppear(perform: openPendingHost)
         .onChange(of: openHostID) { openPendingHost() }
         .onAppear(perform: openPendingAccount)
@@ -311,9 +315,7 @@ struct SettingsTab: View {
                 }
             case .herdrUpdate(let id):
                 if let host = hosts.hosts.first(where: { $0.id == id }), let overview = hosts.overview(for: .host(id)) {
-                    HerdrUpdatePage(hosts: hosts, host: host, overview: overview)
-                        .navigationTitle("Update herdr")
-                        .hidesCollapsedTitle()
+                    HerdrPage(hosts: hosts, host: host, overview: overview)
                 } else {
                     SettingsPageUnavailable()
                 }
@@ -426,6 +428,14 @@ struct SettingsTab: View {
         guard hosts.canOpenInSettings(id) else { return }
         closeModals()
         flow.openAgents(of: id)
+    }
+
+    private func openPendingHerdr() {
+        guard let id = openHerdrHostID else { return }
+        openHerdrHostID = nil
+        guard hosts.canOpenInSettings(id) else { return }
+        closeModals()
+        flow.path = [.host(.host(id)), .herdrUpdate(id)]
     }
 
     private func openPendingAccount() {

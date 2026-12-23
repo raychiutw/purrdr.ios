@@ -96,6 +96,19 @@ struct HTTPSHerdrSetupTests {
         #expect(host.service.openCount == 2, "握手已是最新,不再重撥")
     }
 
+    @Test("重新握手後主機仍說 herdr 沒好(但讀得到清單):只重撥一次,不形成重連迴圈")
+    func redialsOnlyOnceWhenHandshakeStaysUnready() async throws {
+        let host = Host(.notRunning)
+        let connection = host.service.connection()
+        _ = try await connection.hostServiceInfo()
+        // 清單讀得到,握手卻一直說沒好。
+        host.state.withLock { $0 = .ready }
+
+        for _ in 0..<3 { _ = try await connection.readSnapshot() }
+
+        #expect(host.service.openCount == 2)
+    }
+
     @Test("版本空字串不算 herdr 太舊;herdr 還沒好時問版本回原因,不回空字串")
     func emptyVersionIsNotAVersion() async throws {
         #expect(HerdrVersion("") == nil)

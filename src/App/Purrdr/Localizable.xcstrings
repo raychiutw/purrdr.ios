@@ -4,9 +4,7 @@
     "" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {
-
-      }
+      "localizations" : {}
     },
     "%@ Tap the switch to try again." : {
       "extractionState" : "manual",
@@ -302,9 +300,7 @@
     "%@ · %@" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {
-
-      }
+      "localizations" : {}
     },
     "%@ · %lld files" : {
       "extractionState" : "manual",
@@ -875,9 +871,7 @@
     "%lld." : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {
-
-      }
+      "localizations" : {}
     },
     "1 agent" : {
       "extractionState" : "manual",
@@ -1058,9 +1052,7 @@
     "22" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {
-
-      }
+      "localizations" : {}
     },
     "3.5× or more usage" : {
       "extractionState" : "manual",
@@ -1087,9 +1079,7 @@
     "443" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {
-
-      }
+      "localizations" : {}
     },
     "5 Hours" : {
       "extractionState" : "manual",
@@ -4503,6 +4493,61 @@
         }
       }
     },
+    "Connected · herdr isn’t installed yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連上，還沒安裝 herdr"
+          }
+        }
+      }
+    },
+    "Connected · herdr Isn’t Ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連上，herdr 還沒準備好"
+          }
+        }
+      }
+    },
+    "Connected · herdr isn’t ready yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連上，herdr 還沒準備好"
+          }
+        }
+      }
+    },
+    "Connected · herdr Isn’t Running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連上，herdr 沒有啟動"
+          }
+        }
+      }
+    },
+    "Connected · herdr Not Installed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連上，還沒安裝 herdr"
+          }
+        }
+      }
+    },
     "Connecting to %@…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7393,6 +7438,17 @@
         }
       }
     },
+    "Finish Setup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成設定"
+          }
+        }
+      }
+    },
     "Finished" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7844,35 +7900,101 @@
         }
       }
     },
-    "herdr isn’t installed on this host yet. Set up herdr, then try again." : {
+    "Help Me Install" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機還沒安裝 herdr。裝好 herdr 之後再試一次。"
+            "value" : "幫我安裝"
           }
         }
       }
     },
-    "herdr isn’t ready on this host yet. Make sure it’s installed and running, then try again." : {
+    "Help Me Start It" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機上的 herdr 還沒準備好。確認已安裝並啟動，然後再試一次。"
+            "value" : "幫我啟動"
           }
         }
       }
     },
-    "herdr isn’t running on this host. Start herdr, then try again." : {
+    "herdr is installed but didn’t start. Try again, or do the steps below on the host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機上的 herdr 沒有啟動。啟動 herdr 之後再試一次。"
+            "value" : "herdr 裝好了但沒有啟動。再試一次，或在主機上照下面的步驟做。"
+          }
+        }
+      }
+    },
+    "herdr is ready." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr 準備好了。"
+          }
+        }
+      }
+    },
+    "herdr isn’t installed on this host yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒安裝 herdr。"
+          }
+        }
+      }
+    },
+    "herdr isn’t installed yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒安裝 herdr"
+          }
+        }
+      }
+    },
+    "herdr isn’t ready yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr 還沒準備好"
+          }
+        }
+      }
+    },
+    "herdr isn’t running on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 herdr 沒有啟動。"
+          }
+        }
+      }
+    },
+    "herdr on this host isn’t ready yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 herdr 還沒準備好。"
           }
         }
       }
@@ -8872,6 +8994,17 @@
         }
       }
     },
+    "Install Later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍後再裝"
+          }
+        }
+      }
+    },
     "Install Options" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8934,6 +9067,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在主機裝主機服務，可用「做完再送」與卡住提醒"
+          }
+        }
+      }
+    },
+    "Installing herdr…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安裝 herdr…"
           }
         }
       }
@@ -9044,6 +9188,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入這台主機時會自己啟動。"
+          }
+        }
+      }
+    },
+    "It took too long. Try again, or do the steps below on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "花的時間太久了。再試一次，或在主機上照下面的步驟做。"
           }
         }
       }
@@ -10616,6 +10771,17 @@
         }
       }
     },
+    "Next, on that host, install Claude Code or Codex and sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下來，在那台主機上安裝 Claude Code 或 Codex 並登入。"
+          }
+        }
+      }
+    },
     "No Agents" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11100,6 +11266,17 @@
         }
       }
     },
+    "Not Installed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未安裝"
+          }
+        }
+      }
+    },
     "Not Now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11118,6 +11295,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置尚未配對"
+          }
+        }
+      }
+    },
+    "Not Ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未就緒"
+          }
+        }
+      }
+    },
+    "Not Running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有啟動"
           }
         }
       }
@@ -12079,6 +12278,17 @@
         }
       }
     },
+    "One More Step" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差一步"
+          }
+        }
+      }
+    },
     "Online" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12288,13 +12498,13 @@
         }
       }
     },
-    "Open this host in Settings > Hosts to finish setting it up." : {
+    "Open the host to finish setting it up." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到「設定 > 主機」打開這台主機，把它設定好。"
+            "value" : "打開主機完成設定。"
           }
         }
       }
@@ -12339,6 +12549,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在「設定 > 主機」打開這台主機，檢查登入方式。"
+          }
+        }
+      }
+    },
+    "Open this host in Settings > Hosts to finish setting it up." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到「設定 > 主機」打開這台主機，把它設定好。"
           }
         }
       }
@@ -13455,6 +13676,28 @@
         }
       }
     },
+    "Purrdr can’t install it on this kind of host. Do the steps below on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 沒辦法在這種主機上安裝。在主機上照下面的步驟做。"
+          }
+        }
+      }
+    },
+    "Purrdr couldn’t tell what’s missing. Do the steps below on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 判斷不出還缺什麼。在主機上照下面的步驟做。"
+          }
+        }
+      }
+    },
     "Purrdr Is Locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13473,6 +13716,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會員"
+          }
+        }
+      }
+    },
+    "Purrdr on this host is too old to do this for you. Do the steps below on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 Purrdr 太舊，沒辦法幫你做。在主機上照下面的步驟做。"
           }
         }
       }
@@ -14311,6 +14565,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "唯讀裝置無法更改"
+          }
+        }
+      }
+    },
+    "Reason: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原因：%@"
           }
         }
       }
@@ -15323,6 +15588,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "執行中…"
+          }
+        }
+      }
+    },
+    "Set Up herdr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定 herdr"
+          }
+        }
+      }
+    },
+    "Something went wrong on the host. Try again, or do the steps below on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上出了問題。再試一次，或在主機上照下面的步驟做。"
           }
         }
       }
@@ -17182,6 +17469,17 @@
         }
       }
     },
+    "Starting herdr…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在啟動 herdr…"
+          }
+        }
+      }
+    },
     "Starting the update…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18213,35 +18511,35 @@
         }
       }
     },
-    "The host isn’t ready yet" : {
+    "The download didn’t arrive in one piece. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機還沒準備好"
+            "value" : "下載的檔案不完整。再試一次。"
           }
         }
       }
     },
-    "The host isn’t set up yet" : {
+    "The host couldn’t download what it needs. Check that the host is online, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機還沒設定好"
+            "value" : "主機下載不到需要的東西。確認主機連得上網路後再試一次。"
           }
         }
       }
     },
-    "The host isn’t started yet" : {
+    "The host didn’t allow it. Do the steps below on the host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機還沒啟動好"
+            "value" : "主機不允許。在主機上照下面的步驟做。"
           }
         }
       }
@@ -19159,6 +19457,39 @@
         }
       }
     },
+    "The host isn’t ready yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機還沒準備好"
+          }
+        }
+      }
+    },
+    "The host isn’t set up yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機還沒設定好"
+          }
+        }
+      }
+    },
+    "The host isn’t started yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機還沒啟動好"
+          }
+        }
+      }
+    },
     "The host may have been removed. Go back to continue." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19588,6 +19919,17 @@
         }
       }
     },
+    "Then type this on that host and press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著在那台主機上輸入這個，按 Enter。"
+          }
+        }
+      }
+    },
     "There are no folders inside this one." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19753,6 +20095,17 @@
         }
       }
     },
+    "This device can only look. Do the steps below on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看。在主機上照下面的步驟做。"
+          }
+        }
+      }
+    },
     "This Device’s Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19793,6 +20146,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這次開啟"
+          }
+        }
+      }
+    },
+    "This page continues by itself when herdr is ready." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr 準備好之後，這個畫面會自己往下。"
           }
         }
       }
@@ -24176,6 +24540,17 @@
         }
       }
     },
+    "You can leave this screen. It keeps going on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以離開這個畫面，主機會繼續做。"
+          }
+        }
+      }
+    },
     "You can still use this folder." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24902,9 +25277,7 @@
     "herdr" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {
-
-      }
+      "localizations" : {}
     },
     "herdr %@ Is Too Old" : {
       "extractionState" : "manual",
@@ -24983,13 +25356,13 @@
         }
       }
     },
-    "herdr isn’t installed on this host, or it isn’t at the saved location." : {
+    "herdr isn’t installed on this host yet. Set up herdr, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機沒有安裝 herdr，或 herdr 不在儲存的位置。"
+            "value" : "這台主機還沒安裝 herdr。裝好 herdr 之後再試一次。"
           }
         }
       }
@@ -25005,6 +25378,17 @@
         }
       }
     },
+    "herdr isn’t ready on this host yet. Make sure it’s installed and running, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 herdr 還沒準備好。確認已安裝並啟動，然後再試一次。"
+          }
+        }
+      }
+    },
     "herdr isn’t running on this host. Open herdr there, then test again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25012,6 +25396,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機沒有在執行 herdr。請在那台主機開啟 herdr 後再測試一次。"
+          }
+        }
+      }
+    },
+    "herdr isn’t running on this host. Start herdr, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 herdr 沒有啟動。啟動 herdr 之後再試一次。"
           }
         }
       }
@@ -25129,9 +25524,7 @@
     "my-mac or 100.64.0.1" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {
-
-      }
+      "localizations" : {}
     },
     "my-mac.tailnet.ts.net" : {
       "extractionState" : "manual",
@@ -25257,9 +25650,7 @@
     "•" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {
-
-      }
+      "localizations" : {}
     }
   },
   "version" : "1.1"

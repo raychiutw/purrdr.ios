@@ -58,7 +58,6 @@ struct ConnectionDiagnosisTests {
         Row(name: "HTTPS herdr 判斷不了", method: .https, error: HostServiceError.herdrUnavailable(.undetermined), failed: .agents, headline: "The host isn’t ready yet", commands: []),
         Row(name: "HTTPS herdr 沒裝", method: .https, error: HostServiceError.herdrUnavailable(.notInstalled), failed: .agents, headline: "The host isn’t set up yet", commands: []),
         Row(name: "中繼 herdr 沒啟動", method: .relay, error: HostServiceError.herdrUnavailable(.notRunning), failed: .agents, headline: "The host isn’t started yet", commands: []),
-        Row(name: "SSH herdr 沒裝(連線測試)", method: .openSSH, error: HostProbeError.herdrNotInstalled, failed: .agents, headline: "The host isn’t set up yet", commands: []),
         Row(name: "沒有連線方式", method: nil, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: tailscaleCommands),
     ]
 

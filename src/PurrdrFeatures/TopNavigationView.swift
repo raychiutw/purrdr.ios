@@ -307,7 +307,7 @@ private struct RootTabs<Chats: View>: View {
                 SettingsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
-                    openAgentsHostID: $navigation.pendingAgentSettings,
+                    openAgentsHostID: $navigation.pendingAgentSettings, openHerdrHostID: $navigation.pendingHerdrSetup,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
                     settings: generalSettings, isSelected: navigation.tab == .settings, interruptions: navigation.interruptions)

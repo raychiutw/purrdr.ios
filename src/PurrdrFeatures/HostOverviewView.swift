@@ -23,7 +23,7 @@ struct HostOverviewView: View {
         return nil
     }
 
-    private var isReadOnly: Bool { overview.status == .readOnly }
+    private var isReadOnly: Bool { overview.status == .readOnly || overview.isReadOnlyDevice }
 
 
     var body: some View {
@@ -141,7 +141,7 @@ struct HostOverviewView: View {
         switch row {
         case .ade:
             if let value = overview.adeValue {
-                if overview.herdrNeedsUpdate, let hostID {
+                if overview.herdrNeedsUpdate || overview.needsHerdrSetup, let hostID {
                     NavigationLink(value: SettingsRoute.herdrUpdate(hostID)) { HostADERow(value: value, needsUpdate: true) }
                         .accessibilityIdentifier("hosts.ade.update")
                 } else {
@@ -371,6 +371,7 @@ extension HostOverview {
         switch status {
         case .connecting, .online, .readOnly: herdrLine
         case .herdrTooOld(let version): herdrLine ?? "herdr \(version)"
+        case .herdrNotReady(let reason): reason.shortTitle
         case .demo, .offline, .needsPairing, .needsReconfirmation: nil
         }
     }

@@ -488,8 +488,7 @@ public final class HostsModel {
             switch list?.phase ?? .loading {
             case .loading: status = .connecting
             case .failed(let message): status = .offline(message: message, lastConnected: list?.updates.lastLoadedAt)
-            // 連得上,不是離線;主機頁的專屬狀態在畫面這一階段接上(#1580)。
-            case .herdrNotReady: status = .online
+            case .herdrNotReady(let reason): status = .herdrNotReady(reason)
             case .loaded:
                 if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
                     status = .herdrTooOld(version: herdrVersion)
@@ -2226,6 +2225,8 @@ public struct HostOverview: Equatable, Sendable {
         case needsReconfirmation
         /// herdr 低於 0.9.5。
         case herdrTooOld(version: String)
+        /// 連得上,但 herdr 還沒準備好(#1580):不是離線。
+        case herdrNotReady(HerdrUnreadiness)
     }
 
     /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
@@ -2247,6 +2248,8 @@ public struct HostOverview: Equatable, Sendable {
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。
     public var isSaved: Bool
+    /// 這支裝置是唯讀(狀態是別的值時也要知道,例如 herdr 還沒好)。
+    package var isReadOnlyDevice = false
     /// 自動備援的說明(備援中、已改用某組、被跳過的連線方式);沒開自動備援或沒有可說的是 `nil`(#1271)。
     public var failoverNote: FailoverNote?
     /// 連不上時已試過幾種連線方式(備援引擎從上次連上以來換過幾組;沒開自動備援是 `nil`,只有一組不顯示次數)。

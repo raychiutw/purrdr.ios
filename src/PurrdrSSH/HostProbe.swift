@@ -24,7 +24,8 @@ public struct HostProbe: Sendable {
         let channel = operatingSystem.channel(channel)
 
         let version = try await channel.collect(HerdrCommand.version(herdr), deadline: HostCommandDeadline.standard, sleep: sleep)
-        if version.exitCode == 127 { throw HostProbeError.herdrNotInstalled }
+        // 還沒裝 herdr 不是連線失敗(#1580):連得上,之後由「還差一步」安裝。
+        if version.exitCode == 127 { return HostProbeReport(operatingSystem: operatingSystem, herdrVersion: nil) }
         guard version.exitCode == 0, let installed = HerdrVersion(version.stdoutText) else { throw HostProbeError.notHerdr }
         guard installed >= .minimumSupported else { throw HostProbeError.herdrOutdated(installed) }
 

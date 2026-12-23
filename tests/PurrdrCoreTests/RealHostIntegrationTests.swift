@@ -36,8 +36,9 @@ struct RealHostIntegrationTests {
         try await RealHostCleanup.run { cleanup in
             await cleanup.add { await channel.disconnect() }
             let report = try await HostProbe(channel: channel, herdr: herdr).run()
-            #expect(report.herdrVersion >= .minimumSupported)
-            print("herdr \(report.herdrVersion) · \(report.operatingSystem)")
+            let installed = try #require(report.herdrVersion)
+            #expect(installed >= .minimumSupported)
+            print("herdr \(installed) · \(report.operatingSystem)")
         }
     }
 
@@ -55,8 +56,9 @@ struct RealHostIntegrationTests {
         let herdr = HerdrInstallation()
 
         let report = try await HostProbe(channel: channel, herdr: herdr).run()
-        #expect(report.herdrVersion >= .minimumSupported)
-        print("herdr \(report.herdrVersion) · \(report.operatingSystem)")
+        let installed = try #require(report.herdrVersion)
+            #expect(installed >= .minimumSupported)
+        print("herdr \(installed) · \(report.operatingSystem)")
         #expect(server.snapshot.connections == 1, "連線沒有重用")
         await channel.disconnect()
     }

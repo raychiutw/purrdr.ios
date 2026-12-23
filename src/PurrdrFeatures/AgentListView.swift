@@ -245,6 +245,8 @@ public struct AgentListView: View {
                 description: Text("Agents you start in herdr on your hosts appear here.")
             )
             .emptyStateLabels()
+        case .herdrNotReady(let waiting):
+            HerdrNotReadyEmptyState(waiting: waiting, window: window)
         case .list:
             list
         }
@@ -284,6 +286,25 @@ public struct AgentListView: View {
                     .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("agentList.offlineBanner")
+            }
+        }
+        let waiting = model.hostsNotReady
+        if !waiting.isEmpty {
+            Section {
+                ForEach(waiting, id: \.host) { waiting in
+                    Button {
+                        if case .host(let id) = waiting.host { window?.openHerdrSetup(of: id) }
+                    } label: {
+                        LabeledContent {
+                            Text(verbatim: waiting.reason.shortTitle).foregroundStyle(.palette(.inkSecondary))
+                        } label: {
+                            Text(verbatim: waiting.name)
+                        }
+                    }
+                    .listAction()
+                    .accessibilityLabel(Text(verbatim: "\(waiting.name), \(waiting.reason.connectedTitle)"))
+                    .accessibilityIdentifier("agentList.herdrNotReady.row")
+                }
             }
         }
         let statuses = model.hostStatuses(at: now)
