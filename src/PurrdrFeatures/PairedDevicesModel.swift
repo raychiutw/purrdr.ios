@@ -39,12 +39,19 @@ public final class PairedDevicesModel {
         public var id: String { device.id }
     }
 
+    /// 清到一半連不上:`ids` 是沒清掉的,只說明一次。
+    public struct Interruption: Equatable {
+        public let ids: Set<String>
+        public let error: DisplayedError
+    }
+
     public private(set) var state: State = .loading
     /// 這支裝置配對成唯讀。
     public private(set) var isReadOnly = false
     public private(set) var confirmation: Confirmation?
     public private(set) var revokingIDs: Set<String> = []
     public private(set) var failures: [Failure] = []
+    public private(set) var interruption: Interruption?
     public private(set) var isChoosing = false
     public private(set) var selection: Set<String> = []
 
@@ -128,12 +135,14 @@ public final class PairedDevicesModel {
     public func requestRevocation(of device: PairedDeviceRecord) {
         guard canRevoke(device) else { return }
         failures = []
+        interruption = nil
         confirmation = Confirmation(devices: [device], origin: .row)
     }
 
     public func beginChoosing() {
         guard offersClearing, !isRevoking else { return }
         failures = []
+        interruption = nil
         selection = []
         isChoosing = true
     }
@@ -164,32 +173,54 @@ public final class PairedDevicesModel {
         guard let accepted = confirmation, !isRevoking else { return nil }
         confirmation = nil
         failures = []
+        interruption = nil
         revokingIDs = Set(accepted.devices.map(\.id))
         return Task { await revoke(accepted.devices) }
     }
 
+    /// 主機回覆「這一支不行」才接著清下一支;其他錯誤(連不上、逾時、權杖失效…)後面的也不會成功,
+    /// 再送只是每支各等一次逾時。
+    private static func isRejection(_ error: any Error) -> Bool {
+        switch error {
+        case HostServiceError.deviceUnknown, HostServiceError.unexpectedResponse, HerdrError.herdr: true
+        default: false
+        }
+    }
+
     private func revoke(_ targets: [PairedDeviceRecord]) async {
         var failed: [Failure] = []
-        for device in targets {
+        var stopped: Interruption?
+        var isStopped = false
+        for (index, device) in targets.enumerated() {
             do {
                 try await host.revokePairedDevice(device.id)
             } catch {
                 let reason = DisplayedError(error: error).text
-                failed.append(Failure(
-                    device: device, error: DisplayedError(String(localized: "“\(device.name)” wasn’t cleared: \(reason)"), error: error)))
+                isStopped = !Self.isRejection(error)
+                let remaining = targets[index...]
+                if isStopped, remaining.count > 1 {
+                    stopped = Interruption(
+                        ids: Set(remaining.map(\.id)),
+                        error: DisplayedError(String(localized: "\(remaining.count) authorizations weren’t cleared: \(reason)"), error: error))
+                } else {
+                    failed.append(Failure(
+                        device: device, error: DisplayedError(String(localized: "“\(device.name)” wasn’t cleared: \(reason)"), error: error)))
+                }
+                if isStopped { break }
             }
         }
-        let failedIDs = Set(failed.map(\.id))
+        let failedIDs = Set(failed.map(\.id)).union(stopped?.ids ?? [])
         let cleared = Set(targets.map(\.id)).subtracting(failedIDs)
         if !cleared.isEmpty { acknowledgeOrphan() }
         revocations += 1
         failures = failed
+        interruption = stopped
         selection = isChoosing ? failedIDs : []
         if case .loaded(let current) = state { apply((isReadOnly, current.filter { !cleared.contains($0.id) })) }
         let round = revocations
-        if let latest = try? await fetch(), round == revocations { apply(latest) }
+        if !isStopped, let latest = try? await fetch(), round == revocations { apply(latest) }
         revokingIDs = []
-        if failures.isEmpty || isReadOnly { endChoosing() }
+        if (failures.isEmpty && interruption == nil) || isReadOnly { endChoosing() }
     }
 
     private func fetch() async throws -> (isReadOnly: Bool, devices: [PairedDeviceRecord]) {
@@ -201,6 +232,7 @@ public final class PairedDevicesModel {
         state = .loaded(Self.sorted(latest.devices))
         let listed = Set(latest.devices.map(\.id))
         failures.removeAll { !listed.contains($0.id) }
+        if interruption?.ids.isDisjoint(with: listed) == true { interruption = nil }
         selection = selection.filter { id in latest.devices.contains { $0.id == id && isRevocable($0) } }
     }
 

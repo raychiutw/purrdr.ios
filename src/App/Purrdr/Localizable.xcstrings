@@ -434,6 +434,17 @@
         }
       }
     },
+    "%lld authorizations weren’t cleared: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %1$lld 筆授權沒有清除：%2$@"
+          }
+        }
+      }
+    },
     "%lld comments" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -211,10 +211,10 @@ struct PairedDevicesModelTests {
         #expect(model.failures.isEmpty)
     }
 
-    @Test("部分失敗:其他筆照樣清除,失敗的留著勾選並說明,再送一次只送失敗的")
+    @Test("主機拒絕某一支:其他筆照樣清除,失敗的留著勾選並說明,再送一次只送失敗的")
     func partialFailureKeepsOnlyFailedSelected() async {
         let (a, b, c) = (Self.device("a"), Self.device("b"), Self.device("c"))
-        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b, c], failing: [b.id: HostServiceError.unreachable])
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b, c], failing: [b.id: HostServiceError.deviceUnknown])
         let model = PairedDevicesModel(host: host)
         await model.load()
 
@@ -235,6 +235,37 @@ struct PairedDevicesModelTests {
 
         #expect(host.revoked == [a.id, c.id, b.id])
         #expect(model.failures.isEmpty)
+        #expect(!model.isChoosing)
+    }
+
+    @Test("連不上就停:後面的不再送,沒清掉的維持勾選", arguments: [
+        HostServiceError.unreachable as any Error & Sendable, HostServiceError.connectionLost, HerdrError.deadlineExceeded,
+    ])
+    func stopsWhenHostIsUnreachable(error: any Error & Sendable) async {
+        let (a, b, c) = (Self.device("a"), Self.device("b"), Self.device("c"))
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b, c], failing: [b.id: error])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+
+        model.beginChoosing()
+        [a, b, c].forEach(model.toggle)
+        model.requestRevocationOfSelection()
+        await model.acceptRevocation()?.value
+
+        #expect(host.attempts == [a.id, b.id])
+        #expect(model.state == .loaded([Self.thisPhone, b, c]))
+        #expect(model.isChoosing)
+        #expect(model.selection == [b.id, c.id])
+        // 一次說明,不逐支列。
+        #expect(model.failures.isEmpty)
+        #expect(model.interruption?.error.text.contains("2") == true)
+
+        host.stopFailing()
+        model.requestRevocationOfSelection()
+        await model.acceptRevocation()?.value
+
+        #expect(host.attempts == [a.id, b.id, b.id, c.id])
+        #expect(model.interruption == nil)
         #expect(!model.isChoosing)
     }
 
@@ -358,6 +389,7 @@ private final class FakePairedDevicesHost: PairedDevicesManaging {
     private struct State {
         var devices: [PairedDeviceRecord]
         var revoked: [String] = []
+        var attempts: [String] = []
         var listError: (any Error & Sendable)?
         var failing: [String: any Error & Sendable]
     }
@@ -376,6 +408,8 @@ private final class FakePairedDevicesHost: PairedDevicesManaging {
 
     var revoked: [String] { state.withLock { $0.revoked } }
 
+    var attempts: [String] { state.withLock { $0.attempts } }
+
     func stopFailing() { state.withLock { $0.failing = [:] } }
     func failListing(with error: any Error & Sendable) { state.withLock { $0.listError = error } }
     func remove(_ id: String) { state.withLock { $0.devices.removeAll { $0.id == id } } }
@@ -392,6 +426,7 @@ private final class FakePairedDevicesHost: PairedDevicesManaging {
     func revokePairedDevice(_ id: String) async throws {
         await duringRevoke.withLock { $0 }?()
         try state.withLock {
+            $0.attempts.append(id)
             if let error = $0.failing[id] { throw error }
             $0.revoked.append(id)
             $0.devices.removeAll { $0.id == id }

@@ -1,8 +1,20 @@
 import Foundation
 import PurrdrNotificationContent
+#if canImport(UIKit)
+import UIKit
+#endif
 
 public enum AppDeviceName {
-    public static var current: String { text(hardwareIdentifier: hardwareIdentifier, identity: .current) }
+    public enum Kind: Sendable { case phone, pad }
+
+    @MainActor public static var current: String {
+        #if canImport(UIKit)
+        let kind: Kind = UIDevice.current.userInterfaceIdiom == .pad ? .pad : .phone
+        #else
+        let kind: Kind = .phone
+        #endif
+        return text(hardwareIdentifier: hardwareIdentifier, kind: kind, identity: .current)
+    }
 
     static var hardwareIdentifier: String {
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
@@ -13,8 +25,9 @@ public enum AppDeviceName {
         }
     }
 
-    static func text(hardwareIdentifier: String, identity: AppIdentity) -> String {
-        let model = models[hardwareIdentifier] ?? (hardwareIdentifier.hasPrefix("iPad") ? "iPad" : "iPhone")
+    static func text(hardwareIdentifier: String, kind: Kind, identity: AppIdentity) -> String {
+        // 表裡沒有的型號用系統回報的裝置種類,不從代號猜(模擬器、iOS App 在 Mac 上的代號沒有 iPad 字首)。
+        let model = models[hardwareIdentifier] ?? (kind == .pad ? "iPad" : "iPhone")
         return "\(model) · \(identity.isBeta ? "Purrdr Beta" : "Purrdr")"
     }
 

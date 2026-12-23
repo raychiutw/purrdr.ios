@@ -9,18 +9,19 @@ import Testing
 @MainActor
 @Suite("這支裝置的授權名稱")
 struct AppDeviceNameTests {
-    @Test("型號加 app 名稱;認不得的硬體代號退回一般名稱", arguments: [
-        ("iPhone18,3", "com.raychiu.purrdr", "iPhone 17 · Purrdr"),
-        ("iPhone18,3", "com.raychiu.purrdr.beta", "iPhone 17 · Purrdr Beta"),
-        ("iPhone18,4", "com.raychiu.purrdr", "iPhone Air · Purrdr"),
-        ("iPad16,3", "com.raychiu.purrdr", "iPad Pro 11-inch (M4) · Purrdr"),
-        ("iPhone99,1", "com.raychiu.purrdr", "iPhone · Purrdr"),
-        ("iPad99,1", "com.raychiu.purrdr.beta", "iPad · Purrdr Beta"),
-        ("arm64", "com.raychiu.purrdr", "iPhone · Purrdr"),
-        ("", "com.raychiu.purrdr", "iPhone · Purrdr"),
-    ])
-    func modelAndAppName(hardware: String, bundleID: String, expected: String) {
-        #expect(AppDeviceName.text(hardwareIdentifier: hardware, identity: AppIdentity(bundleID: bundleID)) == expected)
+    @Test("型號加 app 名稱;認不得的硬體代號依裝置種類退回通用名稱", arguments: [
+        ("iPhone18,3", .phone, "com.raychiu.purrdr", "iPhone 17 · Purrdr"),
+        ("iPhone18,3", .phone, "com.raychiu.purrdr.beta", "iPhone 17 · Purrdr Beta"),
+        ("iPhone18,4", .phone, "com.raychiu.purrdr", "iPhone Air · Purrdr"),
+        ("iPad16,3", .pad, "com.raychiu.purrdr", "iPad Pro 11-inch (M4) · Purrdr"),
+        ("iPhone99,1", .phone, "com.raychiu.purrdr", "iPhone · Purrdr"),
+        ("iPad99,1", .pad, "com.raychiu.purrdr.beta", "iPad · Purrdr Beta"),
+        ("arm64", .pad, "com.raychiu.purrdr", "iPad · Purrdr"),
+        ("", .pad, "com.raychiu.purrdr", "iPad · Purrdr"),
+        ("", .phone, "com.raychiu.purrdr", "iPhone · Purrdr"),
+    ] as [(String, AppDeviceName.Kind, String, String)])
+    func modelAndAppName(hardware: String, kind: AppDeviceName.Kind, bundleID: String, expected: String) {
+        #expect(AppDeviceName.text(hardwareIdentifier: hardware, kind: kind, identity: AppIdentity(bundleID: bundleID)) == expected)
     }
 
     @Test("每個型號的名稱都在主機的長度上限(64 字)內,不會被截掉 app 名稱")
@@ -28,7 +29,7 @@ struct AppDeviceNameTests {
         let beta = AppIdentity(bundleID: AppIdentity.betaBundleID)
         #expect(AppDeviceName.models.count > 80)
         for hardware in AppDeviceName.models.keys {
-            #expect(AppDeviceName.text(hardwareIdentifier: hardware, identity: beta).count <= 64, "\(hardware)")
+            #expect(AppDeviceName.text(hardwareIdentifier: hardware, kind: .phone, identity: beta).count <= 64, "\(hardware)")
         }
     }
 

@@ -98,6 +98,10 @@ struct PairedDeviceFailures: View {
     let model: PairedDevicesModel
 
     var body: some View {
+        if let error = model.interruption?.error {
+            ErrorLabel(error.text, area: "PairedDevicesSection", error: error.descriptor)
+                .accessibilityIdentifier("pairedDevices.revokeStopped")
+        }
         ForEach(model.failures) { failure in
             let error = failure.error
             ErrorLabel(error.text, area: "PairedDevicesSection", error: error.descriptor)
