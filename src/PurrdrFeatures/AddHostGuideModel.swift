@@ -164,6 +164,8 @@ public final class AddHostGuideModel {
         case password
         case privateKey
         case publicAddress
+        /// 配對頁「自己的網域或 IP」。
+        case ownAddress
 
         /// return 鍵移到的下一欄;最後一欄或沒有 return 的欄位是 `nil`(收鍵盤，#312)。
         public var next: Field? {
@@ -172,7 +174,7 @@ public final class AddHostGuideModel {
             case .port: .username
             case .pairAddress: .pairPort
             case .pairPort: .pairingCode
-            case .username, .pairingCode, .password, .privateKey, .publicAddress: nil
+            case .username, .pairingCode, .password, .privateKey, .publicAddress, .ownAddress: nil
             }
         }
     }
@@ -217,6 +219,10 @@ public final class AddHostGuideModel {
         HostServiceAddress.isRejected(pairAddress.trimmingCharacters(in: .whitespaces), by: addressPolicy)
     }
     public var pairingCode = ""
+    /// 配對頁的二選一;換來換去填過的內容都留著。
+    public var pairingRoute = HostPairingRoute.tailscale
+    /// 「自己的網域或 IP」那一欄。
+    public var ownAddress = ""
     public var username = ""
     public var publicAddress = ""
     @ObservationIgnored private var scannedListenPort: Int?
@@ -274,6 +280,10 @@ public final class AddHostGuideModel {
             kind = .https
             presetName = host.name
             load(address)
+            pairingRoute = HostPairingRoute.suggested(for: address) ?? pairingRoute
+            if pairingRoute == .ownAddress {
+                ownAddress = address.port == 443 ? address.hostName : "\(address.hostName):\(address.port)"
+            }
             step = .pair
         case .importLink(let url):
             if HostServicePairingLink.isPairingLink(url) {
@@ -664,10 +674,37 @@ public final class AddHostGuideModel {
     static let tailscaledOnMacOSWiki = URL(string: "https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS")!
     static let tailscaleSSHDoc = URL(string: "https://tailscale.com/kb/1193/tailscale-ssh")!
 
-    /// 配對:讓電腦顯示 QR code。要用 Tailscale 的人先設定它(選用,purrdr.host ADR-0035),步驟見 `HostServiceInstallGuide.pairingSteps`。
+    /// 配對:讓電腦顯示 QR code。步驟依二選一(`HostServiceInstallGuide.pairingSteps`)。
     public var pairInstructions: [AddHostGuideInstruction] {
         pairsWithPublicAddress
-            ? HostServiceInstallGuide.qrCodeSteps(for: system) : HostServiceInstallGuide.pairingSteps(for: system ?? .macOS)
+            ? HostServiceInstallGuide.qrCodeSteps(for: system)
+            : HostServiceInstallGuide.pairingSteps(for: system ?? .macOS, route: pairingRoute, address: try? HostOwnAddress(ownAddress))
+    }
+
+    /// 走完「用外部位址」回到配對頁時,主機已經設定好了,不再問。
+    public var showsPairingRoute: Bool { !pairsWithPublicAddress }
+
+    public var ownAddressProblem: HostOwnAddress.Problem? {
+        guard !ownAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        do {
+            _ = try HostOwnAddress(ownAddress)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    /// 打開「手動輸入」時帶入上面填過的位址,不必再打一次;已經填過手動欄位就不動。
+    public func prefillManualPairing() {
+        guard pairingRoute == .ownAddress, pairAddress.isEmpty, let own = try? HostOwnAddress(ownAddress) else { return }
+        pairAddress = own.host.contains(":") ? "[\(own.host)]" : own.host
+        pairPort = String(own.port ?? HostServiceCommand.defaultListenPort)
+    }
+
+    /// 使用者填的位址只在同一個網路用:「你會在哪裡用」已經回答了。
+    private var answeredSameNetwork: Bool {
+        guard pairingRoute == .ownAddress, let own = try? HostOwnAddress(ownAddress) else { return false }
+        return !own.needsRouter
     }
 
     /// 掃到的 QR code:是配對連結就帶入位址與配對碼並直接測試連線;不是就不動。
@@ -724,7 +761,11 @@ public final class AddHostGuideModel {
 
     public func connectFromAnywhere() { push(.awayMethod) }
 
-    public func usePublicAddress() { push(.publicAddress) }
+    public func usePublicAddress() {
+        // 前一頁填的已經是對外位址就帶過來,不再打一次。
+        if publicAddress.isEmpty, (try? HostPublicAddress(ownAddress)) != nil { publicAddress = ownAddress }
+        push(.publicAddress)
+    }
 
     public func enterPublicPairing() {
         guard let address = try? HostPublicAddress(publicAddress) else { return }
@@ -752,7 +793,7 @@ public final class AddHostGuideModel {
         return address.port == 443 && !hasOwnCertificate ? HostServiceCommand.defaultListenPort : address.port
     }
 
-    private func pushTest() { push(pairReach == .sameNetwork ? .networkScope : .test) }
+    private func pushTest() { push(pairReach == .sameNetwork && !answeredSameNetwork ? .networkScope : .test) }
 
     /// 欄位旁「怎麼查」:在電腦上做的一步與可拷貝的指令。
     public func help(for field: Field) -> AddHostGuideInstruction? {
@@ -781,7 +822,7 @@ public final class AddHostGuideModel {
                     ? String(localized: "On that host, open PowerShell, paste this line, press Enter, and type the name that appears here.")
                     : String(localized: "On that host, open Terminal, paste this line, press Enter, and type the name that appears here."),
                 command: isWindows ? "$env:USERNAME" : "whoami")
-        case .port, .pairAddress, .pairPort, .pairingCode, .password, .privateKey, .publicAddress:
+        case .port, .pairAddress, .pairPort, .pairingCode, .password, .privateKey, .publicAddress, .ownAddress:
             return nil
         }
     }
@@ -830,7 +871,7 @@ public final class AddHostGuideModel {
     public var hasProgress: Bool {
         guard savedHost == nil else { return false }
         if pages.count > 1 { return true }
-        let typed = [address, pairAddress, pairingCode, username, password, privateKey, publicAddress]
+        let typed = [address, pairAddress, pairingCode, username, password, privateKey, publicAddress, ownAddress]
         return typed.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 

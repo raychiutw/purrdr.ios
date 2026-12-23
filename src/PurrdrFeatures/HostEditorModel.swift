@@ -79,6 +79,38 @@ public final class HostEditorModel {
             isPortEdited = true
         }
     }
+    /// 配對步驟的二選一。新增時沒改過的 Port 跟著換成主機預設聽的埠;已存或掃到的位址不動。
+    public var pairingRoute: HostPairingRoute {
+        get { chosenRoute }
+        set {
+            chosenRoute = newValue
+            if connectionMethod == .https, !isPortEdited, existing == nil, loadedHostService == nil {
+                portText = String(defaultPort(for: .https))
+            }
+        }
+    }
+
+    private func defaultPort(for method: HostConfiguration.ConnectionMethod) -> Int {
+        method == .https && pairingRoute == .ownAddress ? HostServiceCommand.defaultListenPort : method.defaultPort
+    }
+
+    /// 主機上要做的步驟;「自己的網域或 IP」用表單的位址與 Port。
+    var pairingSteps: [AddHostGuideInstruction] {
+        var own = try? HostOwnAddress(address)
+        if own?.port == nil { own?.port = Int(port.trimmingCharacters(in: .whitespaces)) }
+        return HostServiceInstallGuide.pairingSteps(for: hostOperatingSystem ?? .macOS, route: pairingRoute, address: own)
+    }
+
+    public var ownAddressProblem: HostOwnAddress.Problem? {
+        guard pairingRoute == .ownAddress, !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        do {
+            _ = try HostOwnAddress(address)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
     public var username = ""
     /// 空白為 `herdr`。
     public var herdrPath = ""
@@ -91,7 +123,7 @@ public final class HostEditorModel {
         get { chosenMethod }
         set {
             chosenMethod = newValue
-            if let newValue, !isPortEdited { portText = String(newValue.defaultPort) }
+            if let newValue, !isPortEdited { portText = String(defaultPort(for: newValue)) }
             if let newValue { applyPreviousConnection(for: newValue) }
         }
     }
@@ -250,6 +282,7 @@ public final class HostEditorModel {
     }
 
     private var chosenMethod: HostConfiguration.ConnectionMethod?
+    private var chosenRoute = HostPairingRoute.tailscale
     private var portText = ""
     private var isPortEdited = false
     private let store: any HostStore
@@ -382,6 +415,7 @@ public final class HostEditorModel {
     /// HTTPS 位址拆成位址欄位與 Port 欄位(舊資料 `https://x:8443` 也一樣)。
     private func loadHostService(_ hostService: HostServiceAddress) {
         loadedHostService = hostService
+        chosenRoute = HostPairingRoute.suggested(for: hostService) ?? chosenRoute
         address = hostService.hostName
         loadPort(hostService.port)
     }

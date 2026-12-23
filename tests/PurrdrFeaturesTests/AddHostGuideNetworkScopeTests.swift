@@ -3,6 +3,7 @@ import PurrdrCore
 @testable import PurrdrFeatures
 import PurrdrTestSupport
 import Synchronization
+import PurrdrHTTPS
 import Testing
 
 @MainActor
@@ -192,4 +193,129 @@ struct AddHostGuideNetworkScopeTests {
         guard case .connected = flow.phase else { Issue.record("第二次沒有核准:\(flow.phase)"); return }
         #expect(polls.withLock { $0 } < 5)
     }
+
+    @Test("配對頁預設用 Tailscale;換成自己的網域或 IP 看到它的步驟,換來換去填的內容都在")
+    func choosingTheRoute() async throws {
+        let model = try await Self.atPair().model
+        #expect(model.pairingRoute == .tailscale)
+        #expect(model.showsPairingRoute)
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair"])
+        model.pairingRoute = .ownAddress
+        #expect(model.pairInstructions.isEmpty)
+        #expect(model.ownAddressProblem == nil)
+        model.ownAddress = "192.168.1.20"
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
+        #expect(model.hasProgress)
+        model.pairingRoute = .tailscale
+        model.pairingRoute = .ownAddress
+        #expect(model.ownAddress == "192.168.1.20")
+        model.ownAddress = "studio.tail1234.ts.net"
+        #expect(model.ownAddressProblem == .tailscale)
+    }
+
+    @Test("已經填了家裡的位址就不再問在哪裡用;沒回答過(用 Tailscale、還沒填、填對外位址)才問", arguments: [
+        (HostPairingRoute.ownAddress, "192.168.1.20", AddHostGuideModel.Step.test),
+        (.ownAddress, "studio-mac", .test),
+        (.ownAddress, "", .networkScope),
+        (.ownAddress, "home.example.com", .networkScope),
+        (.tailscale, "192.168.1.20", .networkScope),
+    ])
+    func doesNotAskTwice(route: HostPairingRoute, typed: String, step: AddHostGuideModel.Step) async throws {
+        let model = try await Self.atPair().model
+        model.pairingRoute = route
+        model.ownAddress = typed
+        #expect(model.applyScannedCode(Self.link("https://192.168.1.20:47821")))
+        #expect(model.step == step)
+    }
+
+    @Test("填過的對外位址帶到外部位址那一頁;走完那條路回手動輸入時不再問用哪一種")
+    func publicAnswerCarriesOver() async throws {
+        let model = try await Self.atPair().model
+        model.pairingRoute = .ownAddress
+        model.ownAddress = "home.example.com"
+        model.applyScannedCode(Self.link("https://192.168.1.20:47821"))
+        model.connectFromAnywhere()
+        model.usePublicAddress()
+        #expect(model.publicAddress == "home.example.com")
+        model.advance()
+        model.enterPublicPairing()
+        #expect(model.step == .pair)
+        #expect(!model.showsPairingRoute)
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+    }
+
+    @Test("手動輸入時帶入已經填過的位址與埠;自己填過手動欄位的不覆蓋")
+    func prefillsManualPairing() async throws {
+        let model = try await Self.atPair().model
+        model.pairingRoute = .ownAddress
+        model.ownAddress = "192.168.1.20"
+        model.prefillManualPairing()
+        #expect(model.pairAddress == "192.168.1.20")
+        #expect(model.pairPort == "47821")
+        model.pairAddress = "10.0.0.2"
+        model.prefillManualPairing()
+        #expect(model.pairAddress == "10.0.0.2")
+    }
+
+    @Test("不再問在哪裡用時,手動配對仍要先確認 TLS 指紋,確認前不送配對碼")
+    func stillConfirmsTheFingerprint() async throws {
+        let http = PresentingHTTP(.untrusted(HostConnectionFlowTLSConfirmTests.presented))
+        let access = HostServiceAccess.ungated(pairing: HostServicePairing(http: http), deviceName: "iPhone")
+        let model = AddHostGuideModel(store: MemoryHostStore(), hostService: access, makeChannel: ChannelFactory().make)
+        Base.atInstall(model)
+        model.advance()
+        model.pairingRoute = .ownAddress
+        model.ownAddress = "192.168.1.20"
+        model.prefillManualPairing()
+        model.pairingCode = "K7QM-2XPA"
+        model.advance()
+        #expect(model.step == .test)
+        await model.testConnection()
+        #expect(model.phase == .confirmTLSFingerprint(HostConnectionFlowTLSConfirmTests.presented))
+        #expect(http.pairPins.isEmpty)
+        #expect(model.save() == nil)
+    }
+
+    @Test("待配對的主機:依存著的位址先選好", arguments: [
+        ("https://studio.tail1234.ts.net", HostPairingRoute.tailscale, ""),
+        ("https://192.168.1.20:47821", .ownAddress, "192.168.1.20:47821"),
+        ("https://home.example.com", .ownAddress, "home.example.com"),
+    ])
+    func pendingPairingPreselects(address: String, route: HostPairingRoute, text: String) async throws {
+        let host = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress(address)!))
+        let model = try await Base.rig(shortcut: .needsPairing(host)).model
+        #expect(model.pairingRoute == route)
+        #expect(model.ownAddress == text)
+    }
+
+    @Test("連線方式表單:自己的網域或 IP 用表單的位址出步驟;新增時 Port 預設跟著換,自己改過的不動")
+    func formRoute() async throws {
+        let form = HostEditorModel(store: MemoryHostStore(), hostService: .ungated(), makeChannel: ChannelFactory().make)
+        form.connectionMethod = .https
+        #expect(form.pairingRoute == .tailscale)
+        #expect(form.pairingSteps.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair"])
+        form.pairingRoute = .ownAddress
+        #expect(form.port == "47821")
+        #expect(form.pairingSteps.isEmpty)
+        form.address = "192.168.1.20"
+        #expect(form.pairingSteps.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
+        form.pairingRoute = .tailscale
+        #expect(form.port == "443")
+        #expect(form.address == "192.168.1.20")
+        form.port = "9000"
+        form.pairingRoute = .ownAddress
+        #expect(form.port == "9000")
+        #expect(form.pairingSteps.compactMap(\.command).first == "purrdr https set 192.168.1.20:9000 --listen-port 9000")
+    }
+
+    @Test("連線方式表單:編輯已存的主機與掃到的 QR code 都依位址選好,不改已存的 Port")
+    func formPreselects() async throws {
+        let host = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress("https://home.example.com")!))
+        let form = HostEditorModel(store: MemoryHostStore(), editing: host, hostService: .ungated(), makeChannel: ChannelFactory().make)
+        #expect(form.pairingRoute == .ownAddress)
+        #expect(form.port == "443")
+        #expect(form.applyScannedCode(Self.link("https://studio.tail1234.ts.net")))
+        #expect(form.pairingRoute == .tailscale)
+    }
+
 }

@@ -373,6 +373,10 @@ struct AddHostGuideView: View {
             HostInstallStepsView(system: installSystem, connection: .https)
         case .pair:
             VStack(spacing: GuideMetrics.cardSpacing) {
+                if model.showsPairingRoute {
+                    HostPairingRoutePicker(route: $model.pairingRoute)
+                    if model.pairingRoute == .ownAddress { ownAddressField }
+                }
                 instructions(model.pairInstructions)
                 manualPairing
                 Link(destination: PurrdrLinks.hostServicePairing(prefersChinese: Locale.current.language.languageCode?.identifier == "zh")) {
@@ -439,6 +443,28 @@ struct AddHostGuideView: View {
             .padding(.top, 10)
         } label: {
             Text("Enter It Manually").foregroundStyle(.palette(.ink))
+        }
+        .guideCard()
+        .onChange(of: manualExpanded) { _, expanded in
+            if expanded { model.prefillManualPairing() }
+        }
+    }
+
+    private var ownAddressField: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            pairField(.ownAddress, label: "Domain name or IP", text: $model.ownAddress, prompt: "192.168.1.20")
+            if let problem = model.ownAddressProblem, problem != .invalid || focus != .ownAddress {
+                Text(verbatim: HostOwnAddressText.problem(problem))
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.destructive))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("guide.ownAddress.problem")
+            } else if model.ownAddress.isEmpty {
+                Text("Enter the address to see the steps.")
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .guideCard()
     }
@@ -620,6 +646,7 @@ struct AddHostGuideView: View {
         case .pairAddress: "pairAddress"
         case .pairPort: "pairPort"
         case .pairingCode: "pairingCode"
+        case .ownAddress: "ownAddress"
         case .password: "password"
         case .privateKey: "privateKey"
         case .publicAddress: "publicAddress"

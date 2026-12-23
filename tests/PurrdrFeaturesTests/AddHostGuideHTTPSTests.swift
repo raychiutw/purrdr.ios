@@ -58,19 +58,6 @@ struct AddHostGuideHTTPSTests {
         #expect(model.progress.position == 4)
     }
 
-    @Test("不要求先準備 Tailscale:配對頁先說明那幾步是給用 Tailscale 的人,之後才是 purrdr tailscale set 與 purrdr pair")
-    func tailscaleIsOptional() async throws {
-        let model = try await Self.rig().model
-        Self.atInstall(model)
-        model.advance()
-        let steps = model.pairInstructions
-        let note = try #require(steps.firstIndex { $0.text.contains("Skip them if you don’t use it") })
-        let set = try #require(steps.firstIndex { $0.command == "purrdr tailscale set" })
-        let pair = try #require(steps.firstIndex { $0.command == "purrdr pair" })
-        #expect(note < set && set < pair)
-        #expect(!steps.contains { $0.text.contains("MagicDNS") || $0.text.contains("install Tailscale and sign in") })
-    }
-
     @Test("配對頁:purrdr pair 找不到時，說明開新的終端機視窗或用安裝時印出的完整路徑")
     func pairInstructionsExplainCommandNotFound() async throws {
         let model = try await Self.rig().model

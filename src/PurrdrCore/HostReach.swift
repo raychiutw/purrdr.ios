@@ -72,15 +72,26 @@ public enum HostReach: Sendable, Equatable {
     }
 }
 
-public struct HostPublicAddress: Sendable, Equatable {
+/// 使用者自己的主機位址(網域或 IP):家裡的、對外的都可以,Tailscale 的另外處理。會進到主機指令,只收嚴格檢查過的 ASCII。
+public struct HostOwnAddress: Sendable, Equatable {
     public enum Problem: Error, Sendable, Equatable {
         case invalid
-        case sameNetwork
         case tailscale
     }
 
+    public enum Scope: Sendable, Equatable {
+        case sameNetwork
+        case anywhere
+        /// 沒有網域的單一名稱(`studio-mac`):只在同一個網路認得。
+        case singleName
+    }
+
     public let host: String
-    public let port: Int?
+    public var port: Int?
+    public let scope: Scope
+
+    /// 只有從外面連得到的位址才需要路由器轉送。
+    public var needsRouter: Bool { scope == .anywhere }
 
     public init(_ text: String) throws(Problem) {
         var rest = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -110,12 +121,11 @@ public struct HostPublicAddress: Sendable, Equatable {
         } else {
             port = nil
         }
-        switch HostReach(host: host) {
-        case .sameNetwork: throw .sameNetwork
-        case .tailscale: throw .tailscale
-        case .anywhere, nil: break
-        }
-        guard HostReach.isIPv6(host) || HostReach.ipv4(host) != nil || Self.isDomain(host) else { throw .invalid }
+        let reach = HostReach(host: host)
+        if reach == .tailscale { throw .tailscale }
+        let isAddress = HostReach.isIPv6(host) || HostReach.ipv4(host) != nil || Self.isDomain(host)
+        guard isAddress || Self.isSingleName(host) else { throw .invalid }
+        scope = reach == .sameNetwork ? .sameNetwork : isAddress ? .anywhere : .singleName
     }
 
     /// 去掉網域結尾的點;非英文名稱經系統 URL 轉成 punycode,之後照同一套嚴格規則檢查(指令裡只會出現 ASCII)。
@@ -135,9 +145,39 @@ public struct HostPublicAddress: Sendable, Equatable {
     private static func isDomain(_ text: String) -> Bool {
         let labels = text.split(separator: ".", omittingEmptySubsequences: false)
         guard text.utf8.count <= 253, labels.count >= 2, labels.last?.contains(where: \.isLetter) == true else { return false }
-        return labels.allSatisfy { label in
-            (1...63).contains(label.utf8.count) && !label.hasPrefix("-") && !label.hasSuffix("-")
-                && label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
+        return labels.allSatisfy(isLabel)
+    }
+
+    private static func isSingleName(_ text: String) -> Bool { isLabel(text[...]) && text.contains(where: \.isLetter) }
+
+    private static func isLabel(_ label: Substring) -> Bool {
+        (1...63).contains(label.utf8.count) && !label.hasPrefix("-") && !label.hasSuffix("-")
+            && label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
+    }
+}
+
+/// 從外面連回主機用的位址:`HostOwnAddress` 裡只收對外的那一種。
+public struct HostPublicAddress: Sendable, Equatable {
+    public enum Problem: Error, Sendable, Equatable {
+        case invalid
+        case sameNetwork
+        case tailscale
+    }
+
+    public let address: HostOwnAddress
+    public var host: String { address.host }
+    public var port: Int? { address.port }
+
+    public init(_ text: String) throws(Problem) {
+        do {
+            address = try HostOwnAddress(text)
+        } catch {
+            throw error == .tailscale ? .tailscale : .invalid
+        }
+        switch address.scope {
+        case .anywhere: break
+        case .sameNetwork: throw .sameNetwork
+        case .singleName: throw .invalid
         }
     }
 }

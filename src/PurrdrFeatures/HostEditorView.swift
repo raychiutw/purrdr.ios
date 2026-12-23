@@ -88,6 +88,7 @@ struct HostEditorView<Bottom: View>: View {
                     relaySection
                 } else if let method = model.connectionMethod {
                     connectionSection(method)
+                    if method == .https { hostStepsSection }
                     if model.connectionFields.contains(.pairingCode) {
                         pairingSection
                     }
@@ -293,14 +294,32 @@ struct HostEditorView<Bottom: View>: View {
                         .accessibilityIdentifier("hostEditor.addressNeedsHTTPS")
                 }
                 sameNetworkNotice
+            }
+        }
+    }
+
+    /// 主機上要做的事:先選怎麼連,只看那一種的步驟。
+    private var hostStepsSection: some View {
+        Section {
+            HostPairingRoutePicker(route: $model.pairingRoute)
+            if let problem = model.ownAddressProblem {
+                Text(verbatim: HostOwnAddressText.problem(problem))
+                    .foregroundStyle(.palette(.destructive))
+                    .accessibilityIdentifier("hostEditor.ownAddressProblem")
+            }
+            VStack(alignment: .leading, spacing: 8) {
                 Text("On the host, install the Purrdr host service, then do these steps.")
-                ForEach(Array(HostServiceInstallGuide.pairingSteps(for: model.hostOperatingSystem ?? .macOS).enumerated()), id: \.offset) { _, step in
+                if model.pairingSteps.isEmpty {
+                    Text("Enter the host’s address above to see the steps.")
+                }
+                ForEach(Array(model.pairingSteps.enumerated()), id: \.offset) { _, step in
                     InstructionView(instruction: step)
                 }
                 Link("How to Install the Host Service", destination: PurrdrLinks.hostServiceGuide)
                     .foregroundStyle(.palette(.accentText))
                     .accessibilityIdentifier("hostEditor.hostServiceGuide")
             }
+            .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
