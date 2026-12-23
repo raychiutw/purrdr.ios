@@ -85,18 +85,14 @@ struct AddHostGuideReevaluationTests {
             #expect(await pollUntil { counter.applied == round }, "外層的更新沒有套用,這條測試量不到東西")
             window.layoutIfNeeded()
         }
-        // SwiftUI 在背景準備各型別的比較方式,還沒備好前一律當成改了,頭幾次重建不算。
-        // 要等到的是:出現一次「外層重建了引導、完成頁沒有重新求值」。閉包直接放進頁面屬性時永遠等不到。
-        var round = 0
-        let settled = await pollUntil(interval: .milliseconds(50)) {
-            round += 1
-            let pageBefore = counter.pushRowBuilds
-            let screensBefore = counter.screens
-            await rebuild(round)
-            return counter.screens > screensBefore && counter.pushRowBuilds == pageBefore
-        }
+        // 不暖身:第一次重建就量。SwiftUI 的欄位比對表在第一次比較後才於背景建好(實測約半秒),
+        // 建好前整塊比位元組;頁面要在那段時間也不重算(`AddHostGuidePage`),量一次就有定論。
+        let pageBefore = counter.pushRowBuilds
+        let screensBefore = counter.screens
+        await rebuild(1)
 
-        #expect(settled, "外層重建引導,完成頁跟著重新求值")
+        #expect(counter.screens > screensBefore, "外層沒有重建引導,這條測試量不到東西")
+        #expect(counter.pushRowBuilds == pageBefore, "外層重建引導,完成頁跟著重新求值")
     }
 
     /// 走 HTTPS 路徑到完成頁:配對與連線是 UI 測試用的替身,不連網路。

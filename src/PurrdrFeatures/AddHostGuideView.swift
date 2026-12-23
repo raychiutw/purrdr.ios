@@ -57,10 +57,25 @@ struct AddHostGuideScreen: View {
     }
 
     var body: some View {
-        AddHostGuideView(model: model, page: firstPage, actions: actions)
+        AddHostGuidePage(model: model, page: firstPage, actions: actions)
             .onAppear { onModel(model) }
             // 第一頁離開畫面(系統返回鈕或左緣滑回)就是取消整個引導;疊上第二頁時第一頁只是被蓋住,不取消。
             .onDisappear { if model.pages.count == 1 { model.cancel() } }
+    }
+}
+
+/// 引導的一頁:外層與 `AddHostGuideView` 之間的隔層,外層重建引導時頁面不跟著重新求值(#1616)。
+///
+/// 只能放**參照與 `Int`**(`AddHostGuidePageGuardTests` 守門):SwiftUI 比新舊值的欄位比對表是第一次比較後才在背景建好
+/// (實測約半秒),建好前整塊比位元組。`AddHostGuideView` 的 `@State` 帶著填充位元組,裡面是殘值,那段時間一律被當成改了,
+/// `Equatable` 也一樣沒用。這一層沒有填充位元組,傳入的東西沒換就逐位元相同。
+struct AddHostGuidePage: View {
+    let model: AddHostGuideModel
+    let page: Int
+    let actions: AddHostGuideActions
+
+    var body: some View {
+        AddHostGuideView(model: model, page: page, actions: actions)
     }
 }
 
@@ -99,7 +114,7 @@ struct AddHostGuideView: View {
             .navigationBarBackButtonHidden(true)
             #endif
             .navigationDestination(isPresented: nextPagePresented) {
-                AddHostGuideView(model: model, page: page + 1, actions: actions)
+                AddHostGuidePage(model: model, page: page + 1, actions: actions)
             }
     }
 
@@ -173,7 +188,7 @@ struct AddHostGuideView: View {
         .toolbar { toolbar }
         #endif
         .navigationDestination(isPresented: nextPagePresented) {
-            AddHostGuideView(model: model, page: page + 1, actions: actions)
+            AddHostGuidePage(model: model, page: page + 1, actions: actions)
         }
         .navigationDestination(isPresented: $showRelaySetup) {
             if let relay = model.relaySetup {
