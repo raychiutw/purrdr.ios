@@ -201,7 +201,7 @@ private struct QuestionPageView: View {
                     .textSelection(.enabled)
                     .padding(8)
             }
-            .raisedSurface(cornerRadius: 8, bordered: true)
+            .box(cornerRadius: 8)
             .accessibilityIdentifier("question.preview.\(option)")
         }
     }
@@ -266,7 +266,7 @@ private struct QuestionOptionLabel: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity, minHeight: RequestCardMetrics.optionHeight, alignment: .leading)
-        .raisedSurface(cornerRadius: RequestCardMetrics.optionCornerRadius, bordered: true)
+        .box(cornerRadius: RequestCardMetrics.optionCornerRadius)
         .contentShape(.rect)
     }
 }
@@ -296,7 +296,7 @@ private struct QuestionReviewView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .raisedSurface(cornerRadius: RequestCardMetrics.optionCornerRadius, bordered: true)
+                .box(cornerRadius: RequestCardMetrics.optionCornerRadius)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: question))
                 .accessibilityValue(Text(verbatim: answer))
@@ -410,7 +410,7 @@ private struct QuestionDockContent: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(minWidth: 44, minHeight: 44)
-            .raisedSurface(in: Capsule(), bordered: true)
+            .box(Capsule())
             // 目前這一題加粗的主要文字色邊框:靠外形分辨,不只靠顏色。
             .overlay { if session.step == step { Capsule().strokeBorder(.palette(.ink), lineWidth: 2) } }
             .contentShape(.rect)

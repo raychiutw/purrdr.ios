@@ -2,6 +2,7 @@ import Foundation
 import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
+@testable import PurrdrDesign
 
 /// iPad 分欄的選取列是中性底(#238;#1558 起聊天列底是灰的 `surface-list`,選取列用 `page`):文字維持主要色與次要文字色，不用主色底、不改白字。
 @Suite("iPad 中性選取")
@@ -13,7 +14,7 @@ struct SelectionAppearanceTests {
     @Test("選取列的主要、次要與狀態文字對選取底 ≥ 4.5:1(增加對比 ≥ 7:1)",
           arguments: [PaletteToken.ink, .inkSecondary, .statusWorking, .statusNeedsYou])
     func textOnSelectionMeetsHIG(token: PaletteToken) {
-        let selected = ListRowSurface.token(isSelected: true)
+        let selected = surfaceStyle(for: .selectedRow, on: .groupedList, in: .groupedList).fill
         for isDark in [false, true] {
             for highContrast in [false, true] {
                 let ratio = token.values.value(isDark: isDark, highContrast: highContrast)
@@ -28,7 +29,7 @@ struct SelectionAppearanceTests {
         let source = try String(contentsOf: Self.featuresFolder.appending(path: "AgentListView.swift"), encoding: .utf8)
         let modifier = try #require(source.range(of: "private struct SelectionFillModifier")).lowerBound
         let modifierSource = source[modifier...].prefix(1200)
-        #expect(modifierSource.contains("ListRowSurface.token(isSelected: isSelected)"))
+        #expect(modifierSource.contains(".listRow(selected: isSelected)"))
         #expect(!modifierSource.contains("prominentFill"))
         #expect(!modifierSource.contains("palette(.accent)"))
     }

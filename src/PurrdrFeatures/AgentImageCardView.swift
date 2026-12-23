@@ -147,11 +147,11 @@ struct AgentImageCardView: View {
             AgentFileCardDetails(card: card, display: display, identifier: "conversation.agentImage")
             preview
                 .frame(maxWidth: .infinity, minHeight: Self.thumbnailHeight, maxHeight: Self.thumbnailHeight)
-                .raisedSurface(cornerRadius: 8, bordered: true)
+                .box(cornerRadius: 8)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .raisedSurface(cornerRadius: 12)
+        .card(cornerRadius: 12)
         .listContextMenu {
             Button("Copy Path", systemImage: "document.on.document") { Clipboard.copy(card.file.path) }
         }

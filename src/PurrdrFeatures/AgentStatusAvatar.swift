@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 聊天列頭像加右下角狀態圓點(#316、#502)。
@@ -71,13 +72,13 @@ struct AvatarStatusDotView: View {
             if dot.isFilled {
                 Circle().fill(dot.tone.style)
             } else {
-                Circle().fill(.palette(.surfaceList))
+                Circle().fill(.surfaceMark(.statusRing))
                 Circle().strokeBorder(dot.tone.style, lineWidth: 2)
             }
         }
         .frame(width: diameter, height: diameter)
         .padding(2)
-        .background(.palette(.surfaceList), in: Circle())
+        .surfaceMark(.statusRing, in: Circle())
         .dimsWhenWindowInactive()
     }
 }

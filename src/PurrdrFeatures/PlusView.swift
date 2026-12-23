@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import StoreKit
 import SwiftUI
 
@@ -69,7 +70,7 @@ public struct PlusView: View {
                 }
                 legalSection
             }
-            .listRowSurface()
+            .listRow()
         }
         .appSheetList()
         // 識別碼要在加底部 inset 之前套:放在 inset 之後會往下蓋掉釘住的訂閱鈕自己的 `plus.subscribe`。
@@ -264,14 +265,14 @@ public struct PlusView: View {
             }
             .secondaryInlineButton()
             .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .clearRow()
             .accessibilityIdentifier("plus.restore")
             Button("Redeem Code") {
                 if signedInMember == nil { signingIn = true } else { redeeming = true }
             }
             .secondaryInlineButton()
             .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .clearRow()
             .accessibilityIdentifier("plus.redeem")
         }
     }

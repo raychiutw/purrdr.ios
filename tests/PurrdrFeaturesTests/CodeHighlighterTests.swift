@@ -2,6 +2,7 @@ import Foundation
 import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
+@testable import PurrdrDesign
 
 /// 程式碼上色的 JavaScriptCore 執行與配色(#769);JavaScriptCore 只在 Apple 平台,CI 的 macOS 跑。
 @Suite("程式碼上色畫面層")
@@ -17,7 +18,7 @@ struct CodeHighlighterTests {
     @Test("語法上色對程式碼區塊底 4.5:1(增加對比 7:1),含 elevated", arguments: CodeSyntaxPalette.allKinds)
     func readableOnCodeBlock(kind: CodeTokenKind) {
         let syntax = CodeSyntaxPalette.palette(for: kind)
-        for block in [PaletteToken.surfaceRaised.values, PaletteToken.surfaceRaised.elevatedValues] {
+        for block in [Token.surfaceRaised.values, Token.surfaceRaised.elevatedValues] {
             for appearance in PaletteTests.Appearance.allCases {
                 let ratio = appearance.value(of: syntax).contrastRatio(with: appearance.value(of: block))
                 #expect(ratio >= (appearance.isHighContrast ? 7.0 : 4.5), "\(kind) \(appearance) 只有 \(ratio)")

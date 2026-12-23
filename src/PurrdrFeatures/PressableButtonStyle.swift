@@ -12,8 +12,8 @@ struct PressableButtonStyle: ButtonStyle {
             .brightness({ if case .dimmed(let amount) = highlight { -amount } else { 0 } }())
             .background {
                 if highlight == .neutralFillBehind {
-                    // 與清單列按下同一個不透明色(`ListRowSurfaceBackground.pressed`)。
-                    shape.fill(.palette(ListRowSurfaceBackground.pressed))
+                    // 與清單列按下同一個系統分隔線色。
+                    shape.fill(.palette(.separator))
                 }
             }
             .overlay {

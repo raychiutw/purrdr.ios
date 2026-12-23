@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -74,7 +75,7 @@ struct RelaySetupView: View {
                         .foregroundStyle(.palette(.inkSecondary))
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("Relay Mode")

@@ -2,6 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
+@testable import PurrdrDesign
 
 /// 聊天列表依色票重畫(#1558):列底、狀態色、頭像色的對應;畫面不直接用色由 `PaletteColorUsageTests` 守。
 @Suite("聊天列表色票")
@@ -54,7 +55,7 @@ struct ChatListPaletteTests {
 
     /// 頁面底在 sheet、多工視窗(elevated)時系統提亮;淺色沒有 elevated 值。
     private static func pageColors(_ appearance: PaletteTests.Appearance) -> [ThemeColor] {
-        let base = appearance.value(of: PaletteToken.page.values)
+        let base = appearance.value(of: Token.page.values)
         switch appearance {
         case .light, .lightHighContrast: return [base]
         case .dark: return [base, ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E)]
@@ -64,8 +65,8 @@ struct ChatListPaletteTests {
 
     @Test("寬視窗選取列有自己的 token,四種外觀(含 elevated)對列底分得出", arguments: PaletteTests.Appearance.allCases)
     func rowSurfaces(appearance: PaletteTests.Appearance) {
-        #expect(ListRowSurface.token(isSelected: false) == .surfaceList)
-        #expect(ListRowSurface.token(isSelected: true) == .surfaceSelected)
+        #expect(surfaceStyle(for: .listRow, on: .groupedList, in: .groupedList).fill == .surfaceList)
+        #expect(surfaceStyle(for: .selectedRow, on: .groupedList, in: .groupedList).fill == .surfaceSelected)
         for elevated in [false, true] {
             let selected = PaletteTests.value(.surfaceSelected, appearance, elevated: elevated)
             var others = [PaletteTests.value(.surfaceList, appearance, elevated: elevated)]
@@ -81,14 +82,14 @@ struct ChatListPaletteTests {
     @Test("增加對比時一般列與頁面底靠分隔線分得出", arguments: [PaletteTests.Appearance.lightHighContrast, .darkHighContrast])
     func rowsSeparableInHighContrast(appearance: PaletteTests.Appearance) {
         let ratio = appearance.value(of: PaletteToken.separator.values)
-            .contrastRatio(with: appearance.value(of: PaletteToken.surfaceList.values))
+            .contrastRatio(with: appearance.value(of: Token.surfaceList.values))
         #expect(ratio >= 2, "\(appearance) 分隔線對列底只有 \(ratio)")
     }
 
     @Test("版面圖的 Agent 與終端機方塊分得出,框線在頁面與 sheet 上看得到", arguments: PaletteTests.Appearance.allCases)
     func layoutBlocks(appearance: PaletteTests.Appearance) {
-        let agent = appearance.value(of: LayoutBlockSurface.agent.values)
-        let terminal = appearance.value(of: LayoutBlockSurface.terminal.values)
+        let agent = appearance.value(of: LayoutBlockSurface.agent.token.values)
+        let terminal = appearance.value(of: LayoutBlockSurface.terminal.token.values)
         #expect(agent.contrastRatio(with: terminal) >= (appearance == .light || appearance == .lightHighContrast ? 1.05 : 1.15),
                 "\(appearance) Agent \(agent)、終端機 \(terminal)")
         for page in Self.pageColors(appearance) {
@@ -101,9 +102,9 @@ struct ChatListPaletteTests {
     }
 
     /// `listRowBackground` 要加在列或區段上才有效(加在 `List` 上沒有作用,系統會畫預設的卡片底)。
-    @Test("聊天列表的內容整組套 surface-list,載入骨架也是")
+    @Test("聊天列表的內容整組套清單列底,載入骨架也是")
     func chatListAppliesRowSurface() throws {
         let list = try SourceScan.file("AgentListView.swift")
-        #expect(list.matches(".listRowSurface()").count == 3, "寬視窗、窄視窗與載入骨架三處")
+        #expect(list.matches(".listRow()").count == 3, "寬視窗、窄視窗與載入骨架三處")
     }
 }

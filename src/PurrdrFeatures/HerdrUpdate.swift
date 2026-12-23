@@ -1,6 +1,7 @@
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 更新 herdr 頁的 model(#1492):herdr 太舊時從主機頁「ADE」列進來。
@@ -101,7 +102,7 @@ struct HerdrUpdatePage: View {
                     status(model)
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .accessibilityIdentifier("herdrUpdate.page")

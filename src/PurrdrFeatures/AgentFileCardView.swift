@@ -310,7 +310,7 @@ struct AgentFileCardView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .raisedSurface(cornerRadius: 18)
+        .card(cornerRadius: 18)
         .listContextMenu {
             Button("Details", systemImage: "info.circle") { showsDetails = true }
             if let host, let revealRoutes, let revealInFiles {

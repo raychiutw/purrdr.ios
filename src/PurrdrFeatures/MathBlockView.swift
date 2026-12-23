@@ -58,6 +58,7 @@ private struct MathLabel: UIViewRepresentable {
     let latex: String
     let fontSize: CGFloat
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func makeUIView(context: Context) -> MTMathUILabel {
         let label = MTMathUILabel()
@@ -72,8 +73,13 @@ private struct MathLabel: UIViewRepresentable {
         label.latex = latex
         label.fontSize = fontSize
         label.labelMode = .display
-        // 深淺色切換時 body 會重算(讀了 colorScheme),這裡重新解析動態色。
-        label.textColor = PaletteToken.ink.uiColor.resolvedColor(with: UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light))
+        // MTMathUILabel 畫的時候才取色、外觀切換不一定重畫,所以讀外觀讓 SwiftUI 重跑這裡、指定解析好的顏色;
+        // 解析走色票的唯一入口(含增加對比與 elevated),不自己挑色值(#1610)。
+        let traits = label.traitCollection.modifyingTraits { traits in
+            traits.userInterfaceStyle = colorScheme == .dark ? .dark : .light
+            traits.accessibilityContrast = contrast == .increased ? .high : .normal
+        }
+        label.textColor = PaletteToken.ink.uiColor.resolvedColor(with: traits)
         label.accessibilityLabel = latex
     }
 

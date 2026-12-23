@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -271,7 +272,7 @@ public struct AgentListView: View {
                     .skeleton(identifier: "agentList.loading.skeleton")
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -336,7 +337,7 @@ public struct AgentListView: View {
                         hostStatusRows
                         listRows(sections)
                     }
-                    .listRowSurface()
+                    .listRow()
                 }
                 .environment(\.selectedChatRoute, window?.selectedChat)
                 .environment(\.usesSidebarSelection, true)
@@ -346,7 +347,7 @@ public struct AgentListView: View {
                         hostStatusRows
                         listRows(sections)
                     }
-                    .listRowSurface()
+                    .listRow()
                 }
             }
         }
@@ -408,7 +409,7 @@ public struct AgentListView: View {
                     description: Text("No agents on \(filtered.name)."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("agentList.filterEmpty")
-                    .listRowBackground(Color.clear)
+                    .clearRow()
                     .listRowSeparator(.hidden)
             }
         }
@@ -788,7 +789,7 @@ private struct SelectionFillModifier: ViewModifier {
         let isSelected = selectedChatRoute == route
         content
             .foregroundStyle(.palette(.ink))
-            .listRowBackground(ListRowSurfaceBackground(token: ListRowSurface.token(isSelected: isSelected)))
+            .listRow(selected: isSelected)
     }
 }
 

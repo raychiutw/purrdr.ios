@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrSSH
 import QuickLook
 import SwiftUI
@@ -171,7 +172,7 @@ struct FolderBrowserView: View {
                 .emptyStateLabels()
                 .accessibilityIdentifier("files.error")
                 .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
+                .clearRow()
                 .listRowSeparator(.hidden)
             }
             .appGroupedList()
@@ -192,7 +193,7 @@ struct FolderBrowserView: View {
                 .emptyStateLabels()
                 .accessibilityIdentifier("files.outOfScope")
                 .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
+                .clearRow()
                 .listRowSeparator(.hidden)
             }
             .appGroupedList()
@@ -247,14 +248,14 @@ struct FolderBrowserView: View {
                         .emptyStateLabels()
                         .accessibilityIdentifier("files.empty")
                         .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
+                        .clearRow()
                         .listRowSeparator(.hidden)
                 } else if model.visibleEntries.isEmpty {
                     ContentUnavailableView.search(text: model.query)
                         .emptyStateLabels()
                         .accessibilityIdentifier("files.noResults")
                         .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
+                        .clearRow()
                         .listRowSeparator(.hidden)
                 }
             }

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 一台主機的新裝置核准來源(#904)。
@@ -144,15 +145,18 @@ struct DeviceApprovalEndedSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    ErrorLabel(message, area: "DeviceApprovalPrompts", error: ErrorDescriptor(category: "DeviceApproval", code: "ended"))
-                        .accessibilityIdentifier("deviceApproval.ended")
+                Group {
+                    Section {
+                        ErrorLabel(message, area: "DeviceApprovalPrompts", error: ErrorDescriptor(category: "DeviceApproval", code: "ended"))
+                            .accessibilityIdentifier("deviceApproval.ended")
+                    }
+                    Section {
+                        Button("OK") { onDismiss() }
+                            .listAction()
+                            .accessibilityIdentifier("deviceApproval.ended.ok")
+                    }
                 }
-                Section {
-                    Button("OK") { onDismiss() }
-                        .listAction()
-                        .accessibilityIdentifier("deviceApproval.ended.ok")
-                }
+                .listRow()
             }
             .navigationTitle("Request Ended")
             #if os(iOS)
@@ -182,48 +186,51 @@ struct DeviceApprovalSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text("“\(request.deviceName)” wants to use \(hostName).")
-                        .font(.headline)
-                    if request.isReadOnly {
-                        Text("It will only be able to look, not change anything.")
-                    }
-                } footer: {
-                    Text("Only say yes if this is your device.")
-                }
-                Section {
-                    TextField("6-digit number", text: $code)
-                        .numericCodeEntry()
-                        .font(.title2.monospacedDigit())
-                        .focused($focused)
-                        .inputFieldTint()
-                        .onChange(of: code) { _, new in
-                            let digits = String(new.filter(\.isASCII).filter(\.isNumber).prefix(6))
-                            if digits != new { code = digits }
-                            // 輸入錯被清空時要留著說明;使用者重新輸入才收起。
-                            if !new.isEmpty { notice = nil }
-                        }
-                        .accessibilityIdentifier("deviceApproval.code")
-                } header: {
-                    Text("Look at the other device. Type the number it shows.")
-                        .textCase(nil)
-                }
-                if let notice {
+                Group {
                     Section {
-                        ErrorLabel(notice.text, area: "DeviceApprovalSheet", error: notice.descriptor)
-                            .accessibilityIdentifier("deviceApproval.notice")
+                        Text("“\(request.deviceName)” wants to use \(hostName).")
+                            .font(.headline)
+                        if request.isReadOnly {
+                            Text("It will only be able to look, not change anything.")
+                        }
+                    } footer: {
+                        Text("Only say yes if this is your device.")
+                    }
+                    Section {
+                        TextField("6-digit number", text: $code)
+                            .numericCodeEntry()
+                            .font(.title2.monospacedDigit())
+                            .focused($focused)
+                            .inputFieldTint()
+                            .onChange(of: code) { _, new in
+                                let digits = String(new.filter(\.isASCII).filter(\.isNumber).prefix(6))
+                                if digits != new { code = digits }
+                                // 輸入錯被清空時要留著說明;使用者重新輸入才收起。
+                                if !new.isEmpty { notice = nil }
+                            }
+                            .accessibilityIdentifier("deviceApproval.code")
+                    } header: {
+                        Text("Look at the other device. Type the number it shows.")
+                            .textCase(nil)
+                    }
+                    if let notice {
+                        Section {
+                            ErrorLabel(notice.text, area: "DeviceApprovalSheet", error: notice.descriptor)
+                                .accessibilityIdentifier("deviceApproval.notice")
+                        }
+                    }
+                    Section {
+                        Button("Allow") { Task { await approve() } }
+                            .listAction()
+                            .disabled(!DeviceApprovalFeature.isValidCode(code) || isSending)
+                            .accessibilityIdentifier("deviceApproval.allow")
+                        Button("Don’t Allow", role: .destructive) { Task { await deny() } }
+                            .destructiveListAction()
+                            .disabled(isSending)
+                            .accessibilityIdentifier("deviceApproval.deny")
                     }
                 }
-                Section {
-                    Button("Allow") { Task { await approve() } }
-                        .listAction()
-                        .disabled(!DeviceApprovalFeature.isValidCode(code) || isSending)
-                        .accessibilityIdentifier("deviceApproval.allow")
-                    Button("Don’t Allow", role: .destructive) { Task { await deny() } }
-                        .destructiveListAction()
-                        .disabled(isSending)
-                        .accessibilityIdentifier("deviceApproval.deny")
-                }
+                .listRow()
             }
             .navigationTitle("New Device")
             #if os(iOS)

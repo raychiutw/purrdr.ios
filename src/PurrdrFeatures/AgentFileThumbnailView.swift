@@ -47,7 +47,7 @@ struct AgentFileThumbnailView: View {
         } else {
             let badge = AgentFileRowDisplay(file: card.file, thumbnail: nil, open: nil).badge
             Color.clear
-                .raisedSurface(cornerRadius: 8, bordered: true)
+                .box(cornerRadius: 8)
                 .overlay {
                     if badge.isEmpty {
                         Image(systemName: display.symbol)

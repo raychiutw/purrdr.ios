@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 對話目前的可見高度(#196):`ConversationView` 從捲動量測寫入，只有輸入列讀。
@@ -459,7 +460,7 @@ struct ComposerCircleButtonStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(.palette(.inkSecondary))
             .padding(7)
-            .controlFill(.disabledFill, in: Circle())
+            .disabledControl(Circle())
     }
 }
 
@@ -497,7 +498,7 @@ private struct ComposerHintCard: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .raisedSurface(cornerRadius: 12)
+            .card(cornerRadius: 12)
     }
 }
 
@@ -564,7 +565,7 @@ struct SendNoticeView: View {
             .accessibilityIdentifier("composer.notice.dismiss")
         }
         .padding(.leading, 12)
-        .raisedSurface(cornerRadius: 12)
+        .card(cornerRadius: 12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("composer.notice")
     }

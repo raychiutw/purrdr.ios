@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 從卡片或背景 agents 列推入的畫面(行為規格 F10)。
@@ -156,7 +157,7 @@ struct SubagentCardView: View {
         }
         .padding(.leading, 12)
         .padding(.vertical, 4)
-        .raisedSurface(cornerRadius: 12)
+        .card(cornerRadius: 12)
     }
 }
 
@@ -256,7 +257,7 @@ struct WorkflowCardView: View {
         }
         .padding(.leading, 12)
         .padding(.vertical, 4)
-        .raisedSurface(cornerRadius: 12)
+        .card(cornerRadius: 12)
         .task(id: TrackKey(running: card.status == .running, expanded: expanded, active: scenePhase == .active)) {
             guard scenePhase == .active, card.status == .running || expanded else { return }
             await model?.track()
@@ -478,7 +479,7 @@ struct WorkflowScreen: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle(model.run?.name ?? model.card.name)

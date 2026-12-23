@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrHTTPS
 import SwiftUI
 
@@ -553,7 +554,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("settings.nav.about")
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .accessibilityIdentifier("settings.root")
@@ -584,7 +585,7 @@ private struct SettingsRootView: View {
         }
         .emptyStateLabels()
         .accessibilityIdentifier("hosts.noHost")
-        .listRowBackground(Color.clear)
+        .clearRow()
     }
 }
 

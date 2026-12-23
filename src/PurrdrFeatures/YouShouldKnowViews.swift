@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 輸入列上方的註記(#37 故事 50):內容層卡片，動作「深入了解」「早就知道」「在聊天中討論」「略過」。
@@ -68,10 +69,9 @@ struct YouShouldKnowNoteView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // 同 slash 選單：不透明的 `.background` + `.separator` 邊(#67 audit)。原本的 `.background.secondary`(#F2F2F7)上
+        // 同 slash 選單：不透明的面板(#67 audit)。原本的 `.background.secondary`(#F2F2F7)上
         // tint 文字按鈕(#D91E36)只有 4.49:1;半透明填色則會透出後面捲動中的訊息。
-        .background(.palette(.surfaceChat), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.palette(.separator)))
+        .panel(RoundedRectangle(cornerRadius: 16))
         // 文字按鈕用 `accent-text`(主色綠在白底上不到 4.5:1,#1560)。
         .tint(.palette(.accentText))
         .accessibilityElement(children: .contain)
@@ -149,8 +149,7 @@ struct YouShouldKnowCompactNoteView: View {
         }
         .buttonStyle(.pressableRow(cornerRadius: 16))
         // 同完整卡片：內容層、不透明底(#67 audit)。
-        .background(.palette(.surfaceChat), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.palette(.separator)))
+        .panel(RoundedRectangle(cornerRadius: 16))
         .accessibilityLabel(Text("\(note.tag ?? String(localized: "You should know")): \(note.line)"))
         .accessibilityHint(Text("Shows the whole note."))
         .accessibilityIdentifier("youShouldKnow.compact")

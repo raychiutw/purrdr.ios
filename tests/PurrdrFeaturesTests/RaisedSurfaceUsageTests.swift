@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// 泡泡外的區塊與卡片共用一個卡片底 `raisedSurface`(#1560);`surface-inset` 只給泡泡裡的行內程式碼。
+/// 泡泡外的區塊與卡片一律說自己是卡片(`card`)或框(`box`),底色由容器決定(#1560、#1596)。
 @Suite("區塊與卡片的底")
 struct RaisedSurfaceUsageTests {
     @Test("泡泡外的區塊、卡片與選項列用共用的卡片底", arguments: [
@@ -23,7 +23,7 @@ struct RaisedSurfaceUsageTests {
     ])
     func cardsUseTheSharedSurface(file: String, type: String) throws {
         let declaration = try #require(try SourceScan.file(file).declaration("struct", type))
-        #expect(declaration.contains("raisedSurface("), "\(type) 沒有用共用的卡片底")
+        #expect(declaration.contains(".card(") || declaration.contains(".box("), "\(type) 沒有用共用的卡片底")
     }
 
     @Test("工具步驟與提問結果的卡片都套同一個卡片底", arguments: ["ToolRunView", "ToolStepsCard"])
@@ -32,36 +32,39 @@ struct RaisedSurfaceUsageTests {
         #expect(declaration.contains("ToolCardSurface()"), "\(type) 沒有套工具卡片底")
     }
 
-    @Test("`surface-inset` 只用在泡泡裡的行內程式碼")
-    func insetIsOnlyForInlineCode() {
+    @Test("泡泡裡的行內程式碼底只有 Markdown 文字段會用")
+    func inlineCodeFillIsOnlyForMarkdownText() {
         let users = SourceScan.files(.features)
-            .filter { file in file.tokens.contains { $0.text == "surfaceInset" } }
-            .map(\.name).filter { !PaletteColorUsageTests.sources.contains($0) }
+            .filter { file in file.tokens.contains { $0.text == "appInlineCode" } }
+            .map(\.name)
         #expect(users.sorted() == ["MarkdownTextSegmentView.swift"])
     }
 
     /// 逐處守住(#1560):一個型別裡有好幾處(圖片卡兩處、題號分頁與選項列…)時,拿掉任一處數目就少。
     @Test("卡片底與輸入框底一處都不能少", arguments: [
-        ("AgentFileCardView.swift", "raisedSurface", 1),
-        ("ComposerView.swift", "raisedSurface", 2),
-        ("ComposerImageViews.swift", "raisedSurface", 3),
-        ("ModelCapsule.swift", "raisedSurface", 1),
-        ("VideoAttachmentView.swift", "raisedSurface", 1),
-        ("AgentFileThumbnailView.swift", "raisedSurface", 1),
-        ("AgentImageCardView.swift", "raisedSurface", 2),
-        ("AgentRequestCardViews.swift", "raisedSurface", 2),
-        ("ConversationView.swift", "raisedSurface", 2),
-        ("DelegationViews.swift", "raisedSurface", 2),
-        ("HostSentImageView.swift", "raisedSurface", 2),
-        ("MarkdownView.swift", "raisedSurface", 1),
-        ("QuestionCardViews.swift", "raisedSurface", 4),
-        ("ShellRunView.swift", "raisedSurface", 1),
-        ("UserFileCardView.swift", "raisedSurface", 1),
+        ("AgentFileCardView.swift", "surface", 1),
+        ("ComposerView.swift", "surface", 2),
+        ("ComposerImageViews.swift", "surface", 3),
+        ("ModelCapsule.swift", "surface", 1),
+        ("VideoAttachmentView.swift", "surface", 1),
+        ("AgentFileThumbnailView.swift", "surface", 1),
+        ("AgentImageCardView.swift", "surface", 2),
+        ("AgentRequestCardViews.swift", "surface", 2),
+        ("ConversationView.swift", "surface", 2),
+        ("DelegationViews.swift", "surface", 2),
+        ("HostSentImageView.swift", "surface", 2),
+        ("MarkdownView.swift", "surface", 1),
+        ("QuestionCardViews.swift", "surface", 4),
+        ("ShellRunView.swift", "surface", 1),
+        ("UserFileCardView.swift", "surface", 1),
         ("AgentRequestCardViews.swift", "requestField", 2), // 含宣告
         ("QuestionCardViews.swift", "requestField", 1),
     ])
     func everySurfaceStays(file: String, modifier: String, count: Int) throws {
-        let found = try SourceScan.file(file).all.tokens.count { $0.text == modifier }
+        let source = try SourceScan.file(file)
+        let found = modifier == "surface"
+            ? source.matches(".card(").count + source.matches(".box(").count
+            : source.all.tokens.count { $0.text == modifier }
         #expect(found == count, "\(file) 的 \(modifier) 有 \(found) 處,應為 \(count)")
     }
 
@@ -71,7 +74,7 @@ struct RaisedSurfaceUsageTests {
 
     /// 系統控制項優先:`DisclosureGroup` 的箭頭用系統色(tint 與前景色都染不到,截圖驗過),不自畫展開列。
     @Test("展開列用系統的 DisclosureGroup,不自畫樣式", arguments: [
-        "ConversationView.swift", "AgentFileCardView.swift", "DelegationViews.swift", "RaisedSurface.swift",
+        "ConversationView.swift", "AgentFileCardView.swift", "DelegationViews.swift", "GuideCard.swift",
     ])
     func disclosureGroupsStaySystem(file: String) throws {
         let tokens = try SourceScan.file(file).all.tokens.map(\.text)
@@ -103,6 +106,6 @@ struct RaisedSurfaceUsageTests {
     @Test("核准理由提示框是卡片底,不是系統色")
     func composerHintCardUsesTheSharedSurface() throws {
         let declaration = try #require(try SourceScan.file("ComposerView.swift").declaration("struct", "ComposerHintCard"))
-        #expect(declaration.contains("raisedSurface("))
+        #expect(declaration.contains(".card("))
     }
 }

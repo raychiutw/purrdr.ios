@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 輸入列上方的 slash 選單(#15;HIG 20.6、DESIGN.md「輸入列」)。
@@ -52,7 +53,7 @@ struct SlashMenuView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .background(Color.palette(.surfaceChat))
+                                .panelHeader()
                                 .accessibilityAddTraits(.isHeader)
                         }
                     }
@@ -75,8 +76,7 @@ struct SlashMenuView: View {
         .frame(maxHeight: 260)
         .fixedSize(horizontal: false, vertical: true)
         // 不透明底：選單蓋在訊息上，半透明的 `.bar` 讓次要色文字對比不足(#35 audit)。
-        .background(Color.palette(.surfaceChat), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.palette(.separator)))
+        .panel(RoundedRectangle(cornerRadius: 16))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Commands"))
@@ -121,7 +121,7 @@ struct SlashMenuView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
             .contentShape(Rectangle())
-            .background(menu.highlighted == command.name ? AnyShapeStyle(.palette(.surfaceField)) : AnyShapeStyle(.clear))
+            .background(menu.highlighted == command.name ? AnyShapeStyle(Color.surfaceMark(.chip)) : AnyShapeStyle(.clear))
         }
         .buttonStyle(.pressableRow())
         .accessibilityLabel(Text(verbatim: "\(command.prefix)\(command.name)"))

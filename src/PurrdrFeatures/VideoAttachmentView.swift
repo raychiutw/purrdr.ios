@@ -45,7 +45,7 @@ struct VideoAttachmentView: View {
         }
         .aspectRatio(1 / VideoCardLayout.widthToHeight, contentMode: .fit)
         .frame(maxWidth: .infinity)
-        .raisedSurface(cornerRadius: 18)
+        .card(cornerRadius: 18)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Video: \(card.file.name)"))

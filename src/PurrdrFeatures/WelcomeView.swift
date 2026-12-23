@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 第一次開啟的歡迎頁(#34;HIG Onboarding、檢核 20.14):一頁、可以直接關掉，說明要準備什麼，
@@ -63,7 +64,7 @@ public struct WelcomeView: View {
                             .accessibilityIdentifier("welcome.rate")
                     }
                 }
-                .listRowSurface()
+                .listRow()
             }
             .appSheetList()
             .accessibilityIdentifier("sheet.welcome")

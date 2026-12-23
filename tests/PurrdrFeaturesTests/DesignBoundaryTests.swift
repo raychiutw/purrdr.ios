@@ -70,7 +70,12 @@ struct DesignBoundaryTests {
 
     @Test("色票清單的每個 PaletteToken 在表格裡都有同名的一筆,順序相同")
     func paletteTokensExistInTheTable() {
-        #expect(PaletteToken.allCases.map(\.rawValue) == Token.allCases.prefix(PaletteToken.allCases.count).map(\.rawValue))
+        // 底色不在 `PaletteToken`(#1596):其餘名稱與順序和表格的色票清單一致。
+        let surfaces: Set<Token> = [
+            .page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised,
+            .bubbleUser, .bubbleAgent, .disabledFill,
+        ]
+        #expect(PaletteToken.allCases.map(\.rawValue) == Token.paletteCases.filter { !surfaces.contains($0) }.map(\.rawValue))
     }
 
     @Test("每一筆都有用途說明;前景出現的底與分層的底都是底色")

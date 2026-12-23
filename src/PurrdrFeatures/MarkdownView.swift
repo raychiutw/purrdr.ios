@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -252,7 +253,7 @@ struct InlineText: View {
             case .code(let code):
                 var run = AttributedString(code)
                 run.inlinePresentationIntent = intent(bold: bold, italic: italic).union(.code)
-                run.backgroundColor = .palette(.surfaceRaised)
+                run.backgroundColor = .surfaceMark(.well)
                 result += run
             case .strong(let children):
                 result += attributed(children, bold: true, italic: italic)
@@ -355,7 +356,7 @@ struct CodeBlockView: View {
                 highlighted = HighlightedCode(code: code, text: Self.attributed(segments))
             }
         }
-        .raisedSurface(in: ContentFrame.shape)
+        .card(ContentFrame.shape)
         .clipShape(ContentFrame.shape)
         .overlay(ContentFrame.shape.strokeBorder(.palette(.separator)))
         #if canImport(UIKit)
@@ -403,7 +404,7 @@ struct TableView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
                             .frame(maxWidth: .infinity, alignment: frameAlignment(column))
-                            .background(.palette(.surfaceRaised))
+                            .surfaceMark(.well, in: Rectangle())
                             .accessibilityAddTraits(.isHeader)
                             .gridColumnAlignment(alignment(column))
                     }

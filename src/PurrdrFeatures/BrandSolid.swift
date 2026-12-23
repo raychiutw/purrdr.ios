@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 extension View {
@@ -52,6 +53,6 @@ struct NeutralDisabledCircleButtonStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(.palette(.inkSecondary))
             .padding(7)
-            .controlFill(.disabledFill, in: Circle())
+            .disabledControl(Circle())
     }
 }

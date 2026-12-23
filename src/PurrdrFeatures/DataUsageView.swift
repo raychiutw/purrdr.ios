@@ -2,6 +2,7 @@ import Accessibility
 import Charts
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 流量 tab 的入口:進頁面時才建立 model。
@@ -272,7 +273,7 @@ private struct SummaryTile: View {
 private extension View {
     /// List 裡不帶底與分隔線的列(摘要方塊、膠囊):內容自己負責底色。
     func plainRow() -> some View {
-        listRowBackground(Color.clear)
+        clearRow()
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
     }

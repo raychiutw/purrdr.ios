@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 帳號頁的中繼服務清單(#1311、#1329):每個 Cloudflare 帳號一筆,貼上權杖就把中繼放進那個帳號。
@@ -293,7 +294,7 @@ struct RelayServicesSettingsPage: View {
                 if let usage { RelayUsageSection(model: usage) }
                 RelayBindingSection(model: model, expiry: expiry)
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .task { await usage?.load() }

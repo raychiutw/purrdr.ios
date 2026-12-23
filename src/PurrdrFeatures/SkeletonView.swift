@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 骨架畫面(#496)的共用外觀:套在版型與真實內容相同的元件上——有真實的列元件就用它(假資料撐出同樣版型,例如聊天列、用量列),
@@ -98,7 +99,7 @@ struct AccountSkeletonView: View {
                     .skeleton(identifier: "account.loading")
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
     }

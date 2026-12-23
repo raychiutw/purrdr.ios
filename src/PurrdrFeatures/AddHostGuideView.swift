@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 持有引導 model 的畫面:push 進來時建一次，父畫面重新計算 body 也不會換掉進行中的引導。
@@ -253,7 +254,7 @@ struct AddHostGuideView: View {
             .font(.system(size: 38, weight: .semibold))
             .foregroundStyle(.palette(.ink))
             .frame(width: 84, height: 84)
-            .background(.palette(.surfaceRaised), in: .rect(cornerRadius: 26))
+            .surfaceMark(.well, in: .rect(cornerRadius: 26))
             .padding(.top, 12)
             .accessibilityHidden(true)
     }
@@ -913,7 +914,7 @@ struct AddHostGuideView: View {
                     .font(.headline)
                     .foregroundStyle(.palette(.ink))
                     .frame(width: 36, height: 36)
-                    .background(.palette(.surfaceField), in: .circle)
+                    .surfaceMark(.chip, in: .circle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
@@ -934,7 +935,7 @@ struct AddHostGuideView: View {
             .padding(.leading, 10)
             .padding(.trailing, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.palette(.surfaceChat).opacity(0.55), in: .capsule)
+            .surfaceMark(.glassOption, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)

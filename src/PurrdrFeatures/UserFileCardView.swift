@@ -1,6 +1,7 @@
 import PurrdrAgentFeatures
 import PurrdrCore
 import CoreGraphics
+import PurrdrDesign
 import QuickLook
 import SwiftUI
 
@@ -124,7 +125,7 @@ struct UserFileCardView: View {
                 }
                 .padding(8)
                 .frame(minHeight: 44)
-                .raisedSurface(cornerRadius: 12)
+                .card(cornerRadius: 12)
                 .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
@@ -156,7 +157,7 @@ struct UserFileCardView: View {
                     Image(systemName: "play.fill")
                         .foregroundStyle(.palette(.ink))
                         .padding(5)
-                        .background(.palette(.surfaceCard), in: Circle())
+                        .surfaceMark(.mediaBadge, in: Circle())
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         } else if let thumbnail {

@@ -147,11 +147,11 @@ struct ChatRowRedesignTests {
         #expect(PaletteToken.statusWorking.values.dark == ThemeColor(BrandColor.dark))
     }
 
-    static func expectReadableOnList(_ token: PaletteToken) {
+    static func expectReadableOnList(_ token: Token) {
         for isDark in [false, true] {
             for highContrast in [false, true] {
                 let ratio = token.values.value(isDark: isDark, highContrast: highContrast)
-                    .contrastRatio(with: PaletteToken.surfaceList.values.value(isDark: isDark, highContrast: highContrast))
+                    .contrastRatio(with: Token.surfaceList.values.value(isDark: isDark, highContrast: highContrast))
                 #expect(ratio >= (highContrast ? 7 : 4.5), "\(token.rawValue) 深色 \(isDark) 高對比 \(highContrast):\(ratio)")
             }
         }

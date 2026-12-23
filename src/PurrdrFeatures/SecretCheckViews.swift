@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 extension View {
@@ -69,7 +70,7 @@ struct SecretCheckSheet: View {
                 }
                 .sheetGlassText()
             }
-            .listRowSurface()
+            .listRow()
         }
         .appSheetList()
         .safeAreaBar(edge: .bottom) {

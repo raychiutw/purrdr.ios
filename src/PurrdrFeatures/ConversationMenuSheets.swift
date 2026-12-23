@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 「⋯」選單點開的 sheet(#515):權限模式、待辦、背景子 Agent。用量用 `ConversationUsageSheet`,模型與推理強度用 `ModelSheet`(同輸入框的模型膠囊)。
@@ -17,7 +18,7 @@ struct PermissionModeContentView: View {
     var onSwitched: (() -> Void)?
 
     var body: some View {
-        List { PermissionModeSections(model: model, onSwitched: onSwitched).listRowSurface() }
+        List { PermissionModeSections(model: model, onSwitched: onSwitched).listRow() }
             .appSheetList()
     }
 }
@@ -41,7 +42,7 @@ struct TodosContentView: View {
     let progress: AgentProgress
 
     var body: some View {
-        List { TodoRows(progress: progress).listRowSurface() }
+        List { TodoRows(progress: progress).listRow() }
             .appSheetList()
             .accessibilityIdentifier("status.todos")
     }
@@ -64,7 +65,7 @@ struct BackgroundAgentsContentView: View {
     let pane: ReportedAgentsPane
 
     var body: some View {
-        List { BackgroundAgentRows(model: model, pane: pane).listRowSurface() }
+        List { BackgroundAgentRows(model: model, pane: pane).listRow() }
             .appSheetList()
             .accessibilityIdentifier("status.backgroundAgents")
     }

@@ -1,0 +1,140 @@
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// 目前位置的容器與底;只有本模組的修飾寫得到。
+struct SurfaceContext: Equatable, Sendable {
+    var container: Container
+    var backdrop: Backdrop
+
+    init(_ container: Container) {
+        self.container = container
+        backdrop = Backdrop(container)
+    }
+
+    func style(for element: Element) -> SurfaceStyle { surfaceStyle(for: element, on: backdrop, in: container) }
+
+    func inside(_ style: SurfaceStyle) -> SurfaceContext {
+        var result = self
+        result.backdrop = style.inner
+        return result
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var surfaceContext = SurfaceContext(.page)
+}
+
+extension Token {
+    var color: Color { TransitionColor(self).color }
+    #if canImport(UIKit)
+    var uiColor: UIColor { TransitionColor(self).uiColor }
+    #endif
+}
+
+extension View {
+    /// 宣告「從這裡起是哪一種容器」;頁面、聊天與 grouped 清單一併畫上自己的底。
+    public func appContainer(_ container: Container) -> some View {
+        modifier(ContainerModifier(container: container))
+    }
+
+    /// 卡片與區塊:底色與邊線由所在位置決定,裡面的文字按鈕用 `accent-text`。
+    public func card<S: InsettableShape>(_ shape: S) -> some View { modifier(ElementModifier(element: .card, shape: shape)) }
+
+    public func card(cornerRadius: CGFloat) -> some View { card(RoundedRectangle(cornerRadius: cornerRadius)) }
+
+    /// 卡片或列裡再一塊(指令框、選項列):靠邊線分辨。
+    public func box<S: InsettableShape>(_ shape: S) -> some View { modifier(ElementModifier(element: .box, shape: shape)) }
+
+    public func box(cornerRadius: CGFloat) -> some View { box(RoundedRectangle(cornerRadius: cornerRadius)) }
+
+    /// 輸入欄。
+    public func field<S: InsettableShape>(_ shape: S) -> some View { modifier(ElementModifier(element: .field, shape: shape)) }
+
+    /// 停用與中性控制的填色。
+    public func disabledControl<S: InsettableShape>(_ shape: S) -> some View {
+        modifier(ElementModifier(element: .disabledControl, shape: shape))
+    }
+
+    /// 泡泡(SwiftUI 繪製):畫底並宣告裡面是泡泡。
+    public func bubble<S: InsettableShape>(user: Bool, _ shape: S) -> some View {
+        modifier(ElementModifier(element: user ? .bubbleUser : .bubbleAgent, shape: shape))
+    }
+
+    /// 泡泡底由 UIKit 畫的內容:只宣告裡面是泡泡。
+    public func insideBubble(user: Bool) -> some View { modifier(InsideBubbleModifier(user: user)) }
+
+    /// 蓋在內容上的不透明面板。
+    public func panel<S: InsettableShape>(_ shape: S) -> some View { modifier(ElementModifier(element: .panel, shape: shape)) }
+
+    /// 面板裡的區段標題:和面板同一個底色,捲動時蓋住下面的列。
+    public func panelHeader() -> some View { background(Token.surfaceChat.color) }
+
+    /// 小面積的底(`SurfaceMark`)。
+    public func surfaceMark<S: Shape>(_ mark: SurfaceMark, in shape: S) -> some View {
+        background(Color.surfaceMark(mark), in: shape)
+    }
+}
+
+extension ShapeStyle where Self == Color {
+    public static func surfaceMark(_ mark: SurfaceMark) -> Color { mark.token.color.opacity(mark.opacity) }
+}
+
+private struct ContainerModifier: ViewModifier {
+    let container: Container
+
+    func body(content: Content) -> some View {
+        switch container {
+        case .page, .groupedList: content.background(Token.page.color).environment(\.surfaceContext, SurfaceContext(container))
+        case .chat: content.background(Token.surfaceChat.color).environment(\.surfaceContext, SurfaceContext(container))
+        case .sheetList, .sheet, .glass, .floating: content.environment(\.surfaceContext, SurfaceContext(container))
+        }
+    }
+}
+
+private struct ElementModifier<S: InsettableShape>: ViewModifier {
+    let element: Element
+    let shape: S
+    @Environment(\.surfaceContext) private var context
+
+    func body(content: Content) -> some View {
+        let style = context.style(for: element)
+        content
+            .environment(\.surfaceContext, context.inside(style))
+            .modifier(TintModifier(tint: style.tint))
+            .background(style.fill.color, in: shape)
+            .overlay { if let border = style.border { shape.strokeBorder(border.color).allowsHitTesting(false) } }
+    }
+}
+
+private struct InsideBubbleModifier: ViewModifier {
+    let user: Bool
+    @Environment(\.surfaceContext) private var context
+
+    func body(content: Content) -> some View {
+        content.environment(\.surfaceContext, context.inside(context.style(for: user ? .bubbleUser : .bubbleAgent)))
+    }
+}
+
+/// 沒有指定色的元件不動外面的 tint。
+private struct TintModifier: ViewModifier {
+    let tint: Token?
+
+    func body(content: Content) -> some View {
+        if let tint { content.tint(tint.color) } else { content }
+    }
+}
+
+#if canImport(UIKit)
+extension UIColor {
+    /// 行內程式碼底(UIKit 繪製的 Markdown)。
+    public static func appInlineCode(inBubble: Bool) -> UIColor { inlineCodeToken(inBubble: inBubble).uiColor }
+
+    /// 泡泡底(UIKit 視圖)。
+    public static func appBubble(user: Bool) -> UIColor { (user ? Token.bubbleUser : .bubbleAgent).uiColor }
+
+    /// 小面積的底。
+    public static func app(_ mark: SurfaceMark) -> UIColor { mark.token.uiColor.withAlphaComponent(mark.opacity) }
+}
+#endif

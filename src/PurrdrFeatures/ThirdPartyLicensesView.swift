@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 設定「關於」的「第三方授權」頁(#802):清單與授權全文由 `ThirdPartyLicenseCatalog` 從 bundle 讀出,和 NOTICE 同一份來源。
@@ -45,7 +46,7 @@ struct ThirdPartyLicensesView: View {
                         .accessibilityIdentifier("licenses.error")
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("Third-Party Licenses")
@@ -85,7 +86,7 @@ private struct ThirdPartyLicenseDetailView: View {
                         .accessibilityIdentifier("licenses.text.\(entry.package.id)")
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle(entry.package.name)

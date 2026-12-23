@@ -6,24 +6,10 @@ import UIKit
 
 /// App 唯一的色票(#1556、#1557):一個用途一個 token,淺色、深色與各自的增加對比各一個值,隨外觀解析。
 /// 名稱(raw value)與色票清單相同。色值與規則寫在 `PurrdrDesign` 的表格(`TokenTable.swift`),這裡只是轉接(#1594,#1597 移除);畫面用 `.palette(.ink)`,不直接寫系統色名、色碼或舊色彩型別
-/// (`PaletteColorUsageTests`)。對比以 `PaletteTests` 對每個 token 標註的底色計算。
+/// (`PaletteColorUsageTests`)。
+/// **底色不在這裡**(#1596):畫面只說「這是什麼」(`card`、`box`、`field`、`listRow`、`panel`、`surfaceMark`……),
+/// 底色與邊線由 `PurrdrDesign` 依所在容器決定,所以畫面挑不到底色。對比以 `PaletteTests` 對每個 token 標註的底色計算。
 enum PaletteToken: String, CaseIterable, Sendable {
-    /// 頁面底(grouped 頁面、聊天列表頁)。
-    case page
-    /// 聊天畫面底。
-    case surfaceChat = "surface-chat"
-    /// grouped 清單的列底與卡片。
-    case surfaceCard = "surface-card"
-    /// 搜尋框與輸入欄底。
-    case surfaceField = "surface-field"
-    /// 所有清單列底(淺色同欄位灰、深色同卡片灰)。
-    case surfaceList = "surface-list"
-    /// 寬視窗分欄裡選取中的清單列底。
-    case surfaceSelected = "surface-selected"
-    /// Agent 泡泡裡的行內程式碼底。
-    case surfaceInset = "surface-inset"
-    /// 聊天裡泡泡外的區塊與卡片底。
-    case surfaceRaised = "surface-raised"
     /// 列與列之間的分隔線。
     case separator
     /// 主要文字。
@@ -36,12 +22,8 @@ enum PaletteToken: String, CaseIterable, Sendable {
     case onAccent = "on-accent"
     /// 綠色文字。
     case accentText = "accent-text"
-    /// 使用者訊息泡泡。
-    case bubbleUser = "bubble-user"
     /// 使用者泡泡上的字。
     case onBubbleUser = "on-bubble-user"
-    /// Agent 回覆泡泡。
-    case bubbleAgent = "bubble-agent"
     /// Agent 泡泡上的字。
     case onBubbleAgent = "on-bubble-agent"
     /// 工作中狀態點與文字。
@@ -60,8 +42,6 @@ enum PaletteToken: String, CaseIterable, Sendable {
     case usageDepleted = "usage-depleted"
     /// 未讀標記與左滑紅色動作的底(白字)。
     case badge
-    /// 停用按鈕底。
-    case disabledFill = "disabled-fill"
     /// 引用左側直線。
     case quoteBar = "quote-bar"
     /// 頭像底色(白字)。
@@ -109,8 +89,6 @@ enum PaletteToken: String, CaseIterable, Sendable {
     #if canImport(UIKit)
     var uiColor: UIColor { design.uiColor }
 
-    /// 只用表格值的不透明色(系統色 token 用約值;列按下時的底色)。
-    var opaqueUIColor: UIColor { design.tableValuesOnly.uiColor }
     #endif
 }
 

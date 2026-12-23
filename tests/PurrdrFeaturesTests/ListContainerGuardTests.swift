@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// 清單列底只有一條路(#1562):清單套共用容器(`appGroupedList()`／`appSheetList()`),列底用 `listRowSurface()`
+/// 清單列底只有一條路(#1562):清單套共用容器(`appGroupedList()`／`appSheetList()`),列底用 `listRow()`
 /// (顏色由容器決定),不自己指定。尚未改色的檔案沿用 `PaletteColorUsageTests.pending`,不另開例外。
 @Suite("清單容器守門")
 struct ListContainerGuardTests {
@@ -19,17 +19,17 @@ struct ListContainerGuardTests {
             let body = SourceSlice(file: file.name, tokens: Array(tokens[cursor...end]))
             let containers = containers(after: end + 1, in: tokens)
             if containers.isEmpty { result.append(Violation(line: tokens[index].line, rule: "沒有共用容器")) }
-            if containers.contains("appGroupedList") && !body.contains(".listRowSurface()") {
+            if containers.contains("appGroupedList") && !body.contains(".listRow(") {
                 result.append(Violation(line: tokens[index].line, rule: "grouped 清單沒有 listRowSurface()"))
             }
             // sheet 的系統玻璃是半透明的,系統預設列底上的次要字對比不固定(深色實測 3.5:1),列底一律不透明色票。
-            if containers.contains("appSheetList") && !body.contains(".listRowSurface()") {
+            if containers.contains("appSheetList") && !body.contains(".listRow(") {
                 result.append(Violation(line: tokens[index].line, rule: "sheet 清單沒有 listRowSurface()"))
             }
         }
-        for match in file.matches(".listRowBackground(") {
-            let argument = SourceSlice(file: file.name, tokens: Array(tokens[match.range.upperBound...].prefix(3)))
-            if !argument.contains("Color.clear") && !argument.contains("ListRowSurfaceBackground") {
+        // 列底只由容器決定(`listRow()`／`clearRow()`);畫面不自己指定。唯一例外是容器本身(`AppSurface`)。
+        if file.name != "AppSurface.swift" {
+            for match in file.matches(".listRowBackground(") {
                 result.append(Violation(line: tokens[match.range.lowerBound].line, rule: "自己指定列底"))
             }
         }
@@ -71,8 +71,6 @@ struct ListContainerGuardTests {
 
     /// sheet 清單還沒套列底的檔案,各屬其他票;改乾淨就從這裡拿掉(只能縮小)。
     static let pendingSheetRows: Set<String> = [
-        // 新裝置核准的兩個 sheet(#904 的畫面,不在 #1561 名單)。
-        "DeviceApprovalViews.swift",
     ]
 
     @Test("清單都套共用容器與共用列底、沒有自己指定列底")
@@ -80,7 +78,7 @@ struct ListContainerGuardTests {
         var found: [String] = []
         var scanned = 0
         for file in SourceScan.files(.features)
-        where !PaletteColorUsageTests.pending.contains(file.name) && file.name != "ListRowSurface.swift" {
+        where !PaletteColorUsageTests.pending.contains(file.name) {
             scanned += file.count("listRowSurface()")
             var violations = Self.violations(in: file)
             if Self.pendingSheetRows.contains(file.name) {
@@ -96,12 +94,13 @@ struct ListContainerGuardTests {
     @Test("掃描器:缺容器、缺列底、自訂列底各自認得出來;外層與 #if 裡的容器算數", arguments: [
         ("List { Text(a) }", ["沒有共用容器"]),
         ("List { Text(a) }.appGroupedList()", ["grouped 清單沒有 listRowSurface()"]),
-        ("List { Text(a).listRowSurface() }.appGroupedList()", []),
+        ("List { Text(a).listRow() }.appGroupedList()", []),
         ("List { Text(a) }.appSheetList()", ["sheet 清單沒有 listRowSurface()"]),
-        ("List { Text(a).listRowSurface() }.appSheetList()", []),
-        ("Group { if x { List(selection: s) { a.listRowSurface() } } else { List { a.listRowSurface() } } }\n#if os(iOS)\n.listStyle(.insetGrouped)\n.appGroupedList()\n#endif", []),
-        ("List { a.listRowBackground(Color.red).listRowSurface() }.appSheetList()", ["自己指定列底"]),
-        ("List { a.listRowBackground(Color.clear).listRowSurface() }.appSheetList()", []),
+        ("List { Text(a).listRow() }.appSheetList()", []),
+        ("Group { if x { List(selection: s) { a.listRow() } } else { List { a.listRow() } } }\n#if os(iOS)\n.listStyle(.insetGrouped)\n.appGroupedList()\n#endif", []),
+        ("List { a.listRowBackground(Color.red).listRow() }.appSheetList()", ["自己指定列底"]),
+        ("List { a.listRowBackground(Color.clear).listRow() }.appSheetList()", ["自己指定列底"]),
+        ("List { a.clearRow(); b.listRow(selected: true) }.appSheetList()", []),
     ])
     func scanner(source: String, rules: [String]) {
         #expect(Self.violations(in: SourceFile(name: "Synthetic.swift", text: source)).map(\.rule) == rules)

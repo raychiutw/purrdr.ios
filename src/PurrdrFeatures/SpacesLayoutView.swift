@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// Spaces 版面圖的下一頁(行為規格 F4;#619 起列尾 > 與「顯示版面」都是 push,不再是 sheet):每個 tab 一張分頁圖，點 pane 方塊開聊天或終端機。
@@ -155,8 +156,8 @@ private struct LayoutTabView: View {
 
 /// 版面圖 pane 方塊的底與框(#1558):框讓方塊在頁面與 sheet(系統提亮的底)上都看得到邊界。
 enum LayoutBlockSurface {
-    static let agent = PaletteToken.bubbleAgent
-    static let terminal = PaletteToken.surfaceCard
+    static let agent = SurfaceMark.layoutAgent
+    static let terminal = SurfaceMark.layoutShell
     static let border = PaletteToken.separator
 }
 
@@ -225,8 +226,8 @@ private struct LayoutBlockView: View {
 
     private var fill: AnyShapeStyle {
         switch block.content {
-        case .agent: AnyShapeStyle(.palette(LayoutBlockSurface.agent))
-        case .terminal, .unavailable: AnyShapeStyle(.palette(LayoutBlockSurface.terminal))
+        case .agent: AnyShapeStyle(Color.surfaceMark(LayoutBlockSurface.agent))
+        case .terminal, .unavailable: AnyShapeStyle(Color.surfaceMark(LayoutBlockSurface.terminal))
         }
     }
 

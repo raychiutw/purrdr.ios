@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 主機頁通知列尾的狀態(#1266):通知只從主機頁進,列尾直接看得到開或關。
@@ -47,7 +48,7 @@ struct HostNotificationsPage: View {
             Group {
                 HostNotificationsSection(hosts: hosts, host: host, phase: member.phase, openAccount: openAccount, pair: pair)
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .hostPushConfirmation(hosts.hostPushes.first { $0.host == host }.map { [$0] } ?? [])

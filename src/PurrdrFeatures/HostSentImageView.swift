@@ -46,7 +46,7 @@ struct HostSentImageView: View {
                     .resizable()
                     .modifier(SentImageFit(isGrid: layout.isGrid))
                     .frame(width: box.width, height: box.height)
-                    .raisedSurface(cornerRadius: BubbleImageLayout.cornerRadius)
+                    .card(cornerRadius: BubbleImageLayout.cornerRadius)
                     .clipShape(RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
             }
             .buttonStyle(.pressableThumbnail(cornerRadius: BubbleImageLayout.cornerRadius))
@@ -60,7 +60,7 @@ struct HostSentImageView: View {
         } else if isLoading {
             ProgressView()
                 .frame(width: box.width, height: box.height)
-                .raisedSurface(cornerRadius: BubbleImageLayout.cornerRadius)
+                .card(cornerRadius: BubbleImageLayout.cornerRadius)
                 .accessibilityLabel(Text("Loading image"))
                 .accessibilityIdentifier("conversation.sentImage.loading")
         } else {

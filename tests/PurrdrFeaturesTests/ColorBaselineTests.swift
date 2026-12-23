@@ -4,6 +4,7 @@ import PurrdrCore
 import PurrdrDesign
 import PurrdrNotificationContent
 import Testing
+@testable import PurrdrDesign
 @testable import PurrdrFeatures
 
 /// 色票搬移的遷移守門(#1594):色值基準檔 `tests/ColorBaseline/values.json` 由搬移**前**的程式產生,搬移後必須逐字相同。
@@ -41,7 +42,7 @@ struct ColorBaselineTests {
 
     static func current() -> [String: Any] {
         var palette: [String: Any] = [:]
-        for token in PaletteToken.allCases {
+        for token in Token.paletteCases {
             var entry: [String: Any] = [
                 "role": "\(token.role)", "backgrounds": token.backgrounds.map(\.rawValue),
                 "underlays": token.underlays.tokens.map(\.rawValue), "underlayMinimum": "\(token.underlays.minimum)",

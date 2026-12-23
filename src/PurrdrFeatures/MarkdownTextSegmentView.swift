@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 import UIKit
 
@@ -33,7 +34,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
         // 訊息文字(有訊息原文):長按交給訊息選單(#1523),點兩下照舊選取。
         view.leavesLongPressToMessageMenu = messageMarkdown != nil
         view.paragraphIdentifier = accessibilityIdentifier
-        view.codeBackground = inBubble ? .surfaceInset : .surfaceRaised
+        view.codeBackground = .appInlineCode(inBubble: inBubble)
         let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
         view.show(document, category: category)
     }
@@ -114,7 +115,7 @@ final class MarkdownSegmentTextView: UITextView {
         didSet { tintColorDidChange() }
     }
     /// 行內程式碼的底色。
-    var codeBackground: PaletteToken = .surfaceInset
+    var codeBackground: UIColor = .appInlineCode(inBubble: true)
     /// 長按不進入文字選取(#1523):由外層(列表或 SwiftUI)的訊息選單接手;點兩下與拖曳把手的選取不受影響。
     var leavesLongPressToMessageMenu = false
     var authorPrefix: String? {
@@ -158,7 +159,7 @@ final class MarkdownSegmentTextView: UITextView {
         shownCategory = category
         shownStyle = style
         let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
-        apply(MarkdownTextAttributes.attributedString(for: document, traits: traits, codeBackground: codeBackground.uiColor))
+        apply(MarkdownTextAttributes.attributedString(for: document, traits: traits, codeBackground: codeBackground))
     }
 
     /// 套用要顯示的文字,`show` 與 `showPlain` 共用。最後一行含 text style 的 leading,SwiftUI 的 `Text` 不含(#877):
@@ -394,7 +395,7 @@ enum MarkdownTextAttributes {
 
     @MainActor
     static func attributedString(
-        for document: MarkdownTextDocument, traits: UITraitCollection, codeBackground: UIColor = PaletteToken.surfaceInset.uiColor
+        for document: MarkdownTextDocument, traits: UITraitCollection, codeBackground: UIColor = .appInlineCode(inBubble: true)
     ) -> NSAttributedString {
         let bodyFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
         let ink = PaletteToken.onBubbleAgent.uiColor

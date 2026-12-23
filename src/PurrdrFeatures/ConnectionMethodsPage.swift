@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 連線方式頁(設定第 3 層,#1269、ADR-0033、ADR-0034;編輯單組連線推入第 4 層,#1375):一台主機存的所有連線方式。
@@ -67,7 +68,7 @@ struct ConnectionMethodsPage: View {
             } footer: {
                 Text("Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to edit it.")
             }
-            .listRowSurface()
+            .listRow()
             if rows.count >= 2 { failoverSection }
         }
         .appGroupedList()
@@ -131,7 +132,7 @@ struct ConnectionMethodsPage: View {
             }
             if let note = attention.failover { failoverNote(note) }
         }
-        .listRowSurface()
+        .listRow()
     }
 
     /// 自動備援的說明(#1271):備援中或已改用某組、被跳過的連線方式;備援中有「切回」。
@@ -205,7 +206,7 @@ struct ConnectionMethodsPage: View {
                 .listAction()
                 .accessibilityIdentifier("connections.failoverPrompt.later")
         }
-        .listRowSurface()
+        .listRow()
     }
 
     private var failoverSection: some View {
@@ -225,7 +226,7 @@ struct ConnectionMethodsPage: View {
                 }
             }
         }
-        .listRowSurface()
+        .listRow()
     }
 
     private var failoverBinding: Binding<Bool> {
@@ -380,7 +381,7 @@ struct ConnectionAdditionChooser: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("Add Connection Method")

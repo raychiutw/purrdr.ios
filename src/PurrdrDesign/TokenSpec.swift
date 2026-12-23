@@ -4,7 +4,7 @@ struct TokenSpec: Sendable {
         /// 表格裡的四個值。
         case fixed(Shade)
         /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,只給對比測試用,
-        /// `nil` 是沒有約值。列按下時的底色也用約值(`TransitionColor.tableValuesOnly`)。
+        /// `nil` 是沒有約值。列按下時的底色由系統色即時合成,不用約值。
         case system(SystemColor, approximation: Shade?)
         /// 淺色用表格的值,深色(含增加對比)用系統色;深色的值是約值。
         case systemInDark(SystemColor, Shade)

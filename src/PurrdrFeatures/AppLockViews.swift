@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -70,7 +71,7 @@ struct AppLockScreen: View {
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.palette(.surfaceChat))
+        .appContainer(.chat)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("appLock.screen")
     }

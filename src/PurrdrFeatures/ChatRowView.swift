@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 共用聊天列(#502;#1255 起依設計稿 A2「三行」;Tab 名稱只有未看過的新動態才粗體):Spaces 的 Tab 列與載入骨架(#496)都用它。
@@ -78,7 +79,7 @@ struct ChatRowView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.palette(.ink))
                         .padding(.horizontal, 6)
-                        .background(.palette(.page), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .surfaceMark(.tag, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .lineLimit(1)
                         .fixedSize()
                         .accessibilityHidden(true)

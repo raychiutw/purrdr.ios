@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -8,7 +9,7 @@ import UIKit
 enum ChatBubbleKind {
     case user, agent
 
-    var fill: PaletteToken { self == .user ? .bubbleUser : .bubbleAgent }
+    var isUser: Bool { self == .user }
     var ink: PaletteToken { self == .user ? .onBubbleUser : .onBubbleAgent }
     /// 選取範圍與連結:綠泡泡上的綠看不見,用泡泡上的字色。
     var tint: PaletteToken { self == .user ? .onBubbleUser : .accentText }
@@ -32,6 +33,7 @@ extension View {
             .padding(.horizontal, ChatBubbleMetrics.horizontalPadding)
             .padding(.vertical, ChatBubbleMetrics.verticalPadding)
             .background { ChatBubbleBackground(kind: kind) }
+            .insideBubble(user: kind.isUser)
     }
 
     /// 套用泡泡寬度上限。要放在拿得到整個聊天內容寬的位置(不能在扣掉 Spacer 的 HStack 裡)。
@@ -59,7 +61,7 @@ private struct BubbleWidthLayout: Layout {
 /// 泡泡底用 UIKit 視圖,iOS 專用測試才量得到它在聊天列表裡的位置。
 final class ChatBubbleBackgroundView: UIView {
     var kind: ChatBubbleKind = .agent {
-        didSet { backgroundColor = kind.fill.uiColor }
+        didSet { backgroundColor = .appBubble(user: kind.isUser) }
     }
 
     override init(frame: CGRect) {
@@ -68,7 +70,7 @@ final class ChatBubbleBackgroundView: UIView {
         isAccessibilityElement = false
         layer.cornerRadius = ChatBubbleMetrics.cornerRadius
         layer.cornerCurve = .continuous
-        backgroundColor = kind.fill.uiColor
+        backgroundColor = .appBubble(user: kind.isUser)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -86,7 +88,7 @@ private struct ChatBubbleBackground: View {
     let kind: ChatBubbleKind
 
     var body: some View {
-        RoundedRectangle(cornerRadius: ChatBubbleMetrics.cornerRadius).fill(.palette(kind.fill))
+        Color.clear.bubble(user: kind.isUser, RoundedRectangle(cornerRadius: ChatBubbleMetrics.cornerRadius))
     }
 }
 #endif

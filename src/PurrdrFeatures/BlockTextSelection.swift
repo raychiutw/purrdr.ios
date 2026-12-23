@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 import UIKit
 
@@ -64,7 +65,7 @@ final class BlockSelectionOverlay: UITextView {
         overlay.anchor = anchor
         overlay.isEditable = false
         overlay.isSelectable = true
-        overlay.backgroundColor = PaletteToken.surfaceRaised.uiColor
+        overlay.backgroundColor = UIColor.app(.well)
         overlay.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         overlay.font = monospaced ? UIFont.preferredFont(forTextStyle: .callout).purrdrMonospaced : .preferredFont(forTextStyle: .body)
         overlay.textColor = PaletteToken.ink.uiColor
