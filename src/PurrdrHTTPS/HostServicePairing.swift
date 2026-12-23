@@ -9,6 +9,12 @@ public struct HostServicePairing: Sendable {
         self.http = http
     }
 
+    /// 手動配對前看主機出示的 TLS 憑證(purrdr.ios#1569):位址已有指紋(QR)或不是 https 時不探測、視為不必確認。
+    public func presentedTLS(of address: HostServiceAddress) async -> TLSPresentation {
+        guard address.tlsPin == nil, address.url.scheme == "https" else { return .trusted }
+        return await http.presentedTLS(of: address.url)
+    }
+
     /// 以配對碼換這台主機的裝置權杖。`deviceName` 顯示在主機的裝置列表。
     /// `traffic` 有值時回報這次請求的位元組(數據用量,#353)。
     public func pair(
@@ -16,7 +22,7 @@ public struct HostServicePairing: Sendable {
     ) async throws -> PairedDevice {
         let body = try JSONEncoder().encode(HostServiceProtocol.PairRequest(pairingCode: pairingCode, deviceName: deviceName, deviceApproval: true))
         traffic?(.sent, body.count)
-        let response = try await http.post(address.pairURL, bearerToken: nil, body: body)
+        let response = try await http.post(address.pairURL, bearerToken: nil, body: body, tlsPin: address.tlsPin)
         traffic?(.received, response.body.count)
         guard response.status == 200 else { throw Self.error(from: response) }
         // 200 卻不是配對回應:這個位址上的不是主機服務(例如一般網頁)。
@@ -32,7 +38,7 @@ public struct HostServicePairing: Sendable {
     public func approvalStatus(
         address: HostServiceAddress, deviceToken: String, traffic: TrafficRecording? = nil
     ) async throws -> DeviceApproval {
-        let response = try await http.get(address.pairStatusURL, bearerToken: deviceToken)
+        let response = try await http.get(address.pairStatusURL, bearerToken: deviceToken, tlsPin: address.tlsPin)
         traffic?(.received, response.body.count)
         guard response.status == 200 else { throw Self.error(from: response) }
         guard let approval = try? JSONDecoder().decode(HostServiceProtocol.PairApproval.self, from: response.body) else {
@@ -43,7 +49,7 @@ public struct HostServicePairing: Sendable {
 
     /// 請主機服務撤銷這支裝置的權杖(刪除主機時)。權杖已失效也算成功。
     public func revoke(address: HostServiceAddress, deviceToken: String, traffic: TrafficRecording? = nil) async throws {
-        let response = try await http.post(address.revokeURL, bearerToken: deviceToken, body: nil)
+        let response = try await http.post(address.revokeURL, bearerToken: deviceToken, body: nil, tlsPin: address.tlsPin)
         traffic?(.received, response.body.count)
         guard (200..<300).contains(response.status) else {
             let error = Self.error(from: response)

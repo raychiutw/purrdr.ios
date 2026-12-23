@@ -271,9 +271,11 @@ extension HostServiceAccess {
     public static func system(
         deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil, relay: RelayRuntime? = nil
     ) -> HostServiceAccess {
-        return HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName, makeConnection: { address, source in
+        // 有 TLS 指紋的位址(主機服務自己的 TLS 監聽,ADR-0036)以 SecTrust 比對指紋;沒有指紋照舊系統 CA。
+        let transport = URLSessionHostServiceTransport(pinnedSessions: SystemTLSPinnedSessions.shared, presentationProbe: SystemTLSPresentationProbe())
+        return HostServiceAccess(tokens: KeychainDeviceTokenStore(), pairing: HostServicePairing(http: transport), deviceName: deviceName, makeConnection: { address, source in
             HTTPSHostConnection(
-                address: address, deviceToken: { try await source.token() }, appVersion: appVersion, deviceName: deviceName,
+                address: address, deviceToken: { try await source.token() }, transport: transport, appVersion: appVersion, deviceName: deviceName,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
         }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion, deviceName: deviceName),
             relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion,

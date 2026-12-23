@@ -2,7 +2,7 @@
 
 App Store Connect → 版本 → App 審查資訊 →「備註」(上限 4,000 字元)。下方英文段落直接貼上;中文是對照與依據。
 
-**每次送審前核對**:內容必須和送審 build 的 Demo 一致(#36 驗收條件)。Demo 改了(`src/PurrdrDemo/`、`AGENTS.md`「Demo 主機」一節),這份要一起改;
+**每次送審前核對**:內容必須和送審 build 的 Demo 一致(#36 驗收條件)。Demo 改了(`src/PurrdrDemo/`、`src/PurrdrDemo/DemoHost.swift`),這份要一起改;
 核對方式是在模擬器以 Demo 模式手動走一遍，看畫面是否仍對得上下面每一項。最後核對:2026-12-05,0.56.0 整合分支在 iPhone 17 模擬器以暫時的 XCUITest 照備註逐步走過(推播、即時動態、小工具與 Apple 登入不在 Demo,未走)。
 
 「登入資訊」:**不需要示範帳號**(勾「不需要登入」)。聊天、終端機與 Demo 不需要帳號;通知需要的會員用 Sign in with Apple 或 Google 自行建立(免費)。
@@ -48,7 +48,7 @@ Contact: lean.lean@gmail.com
 | 不需要登入或示範帳號 | 只有通知需要會員(`HostAccountRequirement`) |
 | Demo 入口:導覽頁「Start Demo Mode」、設定 tab →「Demo Mode」 | `WelcomeView`(`welcome.demo`)、`DemoModeSettingsSection`;`DemoModeUITests`、`DailySmokeUITests.testWelcomeNoHostsGuideAndDemo` |
 | 「Demo Mode · End Demo」膠囊 | `DemoExitAccessory`(`demo.exit`);`DemoModeUITests` |
-| 三個 workspace、Studio Mac、Build Box | `AGENTS.md`「Demo 主機」 |
+| 三個 workspace、Studio Mac、Build Box | `src/PurrdrDemo/`(`DemoHost`、`DemoCompanionHost`) |
 | weather-app 的 subagent 卡與核准卡(Allow Once／Deny) | `DemoAgentRequests`;`DailySmokeUITests.testListAndChat`、`DemoAgentRequestsTests` |
 | `show preview` 的表格、上色、數學式、Mermaid、HTML | `DemoTranscripts.previewReply`;`DemoRichContentTests`。畫面呈現 2026-12-05 走查過(沒有常駐 UI 測試) |
 | `ask one`／`ask many`／`ask race` | `DemoAgentRequests.openScenario`;`DemoAgentRequestsTests` |

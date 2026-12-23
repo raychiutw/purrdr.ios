@@ -1655,17 +1655,6 @@
         }
       }
     },
-    "Admin Console" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理主控台"
-          }
-        }
-      }
-    },
     "Advanced · needs the open-source tailscaled version on the Mac" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6943,17 +6932,6 @@
         }
       }
     },
-    "Download Page" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下載頁"
-          }
-        }
-      }
-    },
     "Download and Share" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7768,17 +7746,6 @@
         }
       }
     },
-    "Get Tailscale on both devices" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兩邊都裝好 Tailscale"
-          }
-        }
-      }
-    },
     "Get a notification when a command in a terminal finishes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8230,17 +8197,6 @@
         }
       }
     },
-    "Host address" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機位址"
-          }
-        }
-      }
-    },
     "Host back online" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8550,6 +8506,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "早就知道"
+          }
+        }
+      }
+    },
+    "IP or URL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP 或網址"
           }
         }
       }
@@ -8884,17 +8851,6 @@
         }
       }
     },
-    "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Tailscale 管理主控台開啟 DNS 頁，打開 MagicDNS 與 HTTPS Certificates。"
-          }
-        }
-      }
-    },
     "In the new window, paste this line, then press Enter." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9221,17 +9177,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前在 %@ 名下。轉移後,付款方式與續訂日不變,之後的續訂歸這個會員;原會員會失去 Plus,它的通知與主機同步會停止。"
-          }
-        }
-      }
-    },
-    "I’ve Got Tailscale on Both" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兩邊都裝好了"
           }
         }
       }
@@ -12014,17 +11959,6 @@
         }
       }
     },
-    "On that host, install Tailscale and sign in with the same account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機裝 Tailscale，用同一個帳號登入。"
-          }
-        }
-      }
-    },
     "On that host, open PowerShell as an administrator (right-click it and choose Run as administrator)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12241,17 +12175,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和那台主機連同一個 Wi-Fi"
-          }
-        }
-      }
-    },
-    "On this iPhone, install Tailscale and sign in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在這支 iPhone 裝 Tailscale 並登入。"
           }
         }
       }
@@ -12923,6 +12846,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先配對這台主機"
+          }
+        }
+      }
+    },
+    "Pair again: on the host, get a new pairing QR code, then scan it here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新配對：在主機上取得新的配對 QR code，再到這裡掃描。"
           }
         }
       }
@@ -18390,17 +18324,6 @@
         }
       }
     },
-    "That host also needs herdr 0.9.5 or later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那台主機也要有 herdr 0.9.5 以上。"
-          }
-        }
-      }
-    },
     "That message already left the queue. Refreshing the list." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19629,6 +19552,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機不會馬上退回舊版,等穩定版出了新版本才會換過去。"
+          }
+        }
+      }
+    },
+    "The host’s TLS key has changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的 TLS 金鑰已更換"
+          }
+        }
+      }
+    },
+    "The host’s TLS key has changed. Pair again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的 TLS 金鑰已更換，請重新配對"
+          }
+        }
+      }
+    },
+    "The next steps are for Tailscale. Skip them if you don’t use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下來幾步是給 Tailscale 使用者的；沒有使用就略過。"
           }
         }
       }
@@ -21514,6 +21470,17 @@
         }
       }
     },
+    "This host uses its own certificate, which this device can’t check on its own. To make sure it’s your host, compare the TLS fingerprint below with the one on the host. Purrdr will then only accept this key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機使用自己的憑證，這支裝置無法自行驗證。為確認它真的是你的主機，請把下面的 TLS 指紋與主機上顯示的比對。信任後，Purrdr 之後只認這把金鑰。"
+          }
+        }
+      }
+    },
     "This host will get new versions earlier, but they may be less stable." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21621,6 +21588,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 第一次連到 %@，要信任這台主機嗎？"
+          }
+        }
+      }
+    },
+    "This is the first time Purrdr connects to %@. Trust this host’s TLS key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是 Purrdr 第一次連到 %@。要信任這台主機的 TLS 金鑰嗎？"
           }
         }
       }
@@ -22373,6 +22351,17 @@
         }
       }
     },
+    "To compare, run this on that host and look at the TLS fingerprint:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要比對的話，在那台主機上執行這個指令，查看 TLS 指紋："
+          }
+        }
+      }
+    },
     "To compare, run this on that host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22659,6 +22648,17 @@
         }
       }
     },
+    "Trust This Host’s TLS Key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要信任這台主機的 TLS 金鑰嗎？"
+          }
+        }
+      }
+    },
     "Trust this host?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22666,6 +22666,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要信任這台主機嗎？"
+          }
+        }
+      }
+    },
+    "Trust this host’s TLS key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要信任這台主機的 TLS 金鑰嗎？"
           }
         }
       }

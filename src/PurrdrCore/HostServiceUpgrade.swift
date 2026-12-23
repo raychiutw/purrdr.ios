@@ -3,7 +3,7 @@ import Foundation
 /// app 要求的主機服務版本(ADR-0018):單一最低版本,取代逐項功能的門檻。主機較新一律可用。
 public enum HostServiceRequirement {
     /// 正式與 Beta App 共用的最低版本(2026-12-22 使用者決定,取代原本正式 0.19.0／Beta 0.26.0 兩個值)。
-    /// 提高它要等主機服務穩定版發行、`vendor/purrdr-host/VERSION` 同步之後(見 AGENTS.md)。
+    /// 提高它要等主機服務穩定版發行、`vendor/purrdr-host/VERSION` 同步之後。
     /// 比較只看數字(`HostServiceVersion` 的 `>=`),所以 `0.29.1-beta.N` 都算達到。
     public static let minimumVersion = HostServiceVersion(0, 29, 1)
 

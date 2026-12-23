@@ -4,7 +4,7 @@ import PurrdrHTTPS
 
 /// 純中繼配對(#1045、#1046、purrdr.host ADR-0030、ADR-0032)沒成功時,要對使用者說的話。
 ///
-/// 一種原因一則文案:標題一句話加一到兩步「接下來做什麼」,不寫技術名詞、不解釋原理(AGENTS.md「畫面文字給不熟悉技術的人看」)。
+/// 一種原因一則文案:標題一句話加一到兩步「接下來做什麼」,不寫技術名詞、不解釋原理(DESIGN.md「畫面文字」)。
 /// 英文用 host,繁中用「主機」。`suggestsOtherMethods` 為真時畫面多放「改用 HTTPS 或 SSH 配對」的出口(#1046)。
 public enum RelayPairingProblem: Equatable, Sendable {
     /// 操作記錄用的錯誤碼(只有案例名,不含秒數等值)。
