@@ -54,11 +54,19 @@ struct MathFailureView: View {
 
 #if canImport(UIKit)
 /// SwiftMath 的標籤:以自然大小排版,不折行。
-private struct MathLabel: UIViewRepresentable {
+struct MathLabel: UIViewRepresentable {
     let latex: String
     let fontSize: CGFloat
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
+
+    /// 解析走色票的唯一入口(含增加對比與 elevated),不自己挑色值(#1610)。
+    static func textColor(base: UITraitCollection, colorScheme: ColorScheme, contrast: ColorSchemeContrast) -> UIColor {
+        PaletteToken.ink.uiColor.resolvedColor(with: base.modifyingTraits { traits in
+            traits.userInterfaceStyle = colorScheme == .dark ? .dark : .light
+            traits.accessibilityContrast = contrast == .increased ? .high : .normal
+        })
+    }
 
     func makeUIView(context: Context) -> MTMathUILabel {
         let label = MTMathUILabel()
@@ -73,13 +81,8 @@ private struct MathLabel: UIViewRepresentable {
         label.latex = latex
         label.fontSize = fontSize
         label.labelMode = .display
-        // MTMathUILabel 畫的時候才取色、外觀切換不一定重畫,所以讀外觀讓 SwiftUI 重跑這裡、指定解析好的顏色;
-        // 解析走色票的唯一入口(含增加對比與 elevated),不自己挑色值(#1610)。
-        let traits = label.traitCollection.modifyingTraits { traits in
-            traits.userInterfaceStyle = colorScheme == .dark ? .dark : .light
-            traits.accessibilityContrast = contrast == .increased ? .high : .normal
-        }
-        label.textColor = PaletteToken.ink.uiColor.resolvedColor(with: traits)
+        // MTMathUILabel 畫的時候才取色、外觀切換不一定重畫,所以讀外觀讓 SwiftUI 重跑這裡、指定解析好的顏色。
+        label.textColor = Self.textColor(base: label.traitCollection, colorScheme: colorScheme, contrast: contrast)
         label.accessibilityLabel = latex
     }
 
