@@ -12,7 +12,7 @@ import PurrdrCore
 /// 無法用同一份綠色清單比對;app 的系統色名由 `GreenUsageTests`、`ChatColorUsageTests` 的 token 守門,而 app 與網站都沒有用 HSB／hsl 寫色。
 /// 終端機 ANSI 綠(`PaneTerminalView.swift`、`XtermPalette`、`TerminalColorScheme.swift`)與第三方打包資源(`Resources/`)也不在範圍。
 ///
-/// **例外都是結構化的**:(1) 流量圖 Wi-Fi(使用者 2026-12-18 決定)只放行 `BrandColor.swift` 裡同時含 `static let dataUsageWifi = ThemeColor(`
+/// **例外都是結構化的**:(1) 流量圖 Wi-Fi(使用者 2026-12-18 決定)只放行 `BrandColor.swift` 裡同時含 `static let dataUsageWifi: RGB =`
 /// 的那一行;(2) 以「整檔」列出的語意色表(`fileExceptions`,附理由,測試確認檔內只有那一個型別、不會被塞進別的顏色);(3) 禁用清單常數與掃描器
 /// 樣本行以 `colorHex:exempt` 單行標註。守門自己的檔案也受掃描。
 @Suite("綠色色碼守門")
@@ -20,7 +20,7 @@ struct ColorHexGuardTests {
     static let allowed: Set<String> = ["6DB19A", "175842", "C6E1D8"]
     /// 色票的深一階綠(#1557:`accent-text`／`status-working` 淺色,與 `avatar-3` 深色底):只准寫在色票單一來源。
     static let paletteOnly: Set<String> = ["28705A", "2F7D64"]  // colorHex:exempt 掃描器樣本
-    static let palettePath = "src/PurrdrFeatures/Palette.swift"
+    static let palettePath = "src/PurrdrDesign/TokenTable.swift"
 
     /// 這個綠色出現在這個檔案是不是允許的。
     static func isAllowed(_ hex: String, in path: String) -> Bool {
@@ -31,17 +31,15 @@ struct ColorHexGuardTests {
 
     /// 唯一的具名例外:流量圖 Wi-Fi 淺色(使用者 2026-12-18 決定)。同一個檔案、同時含這段宣告的那一行才放行。
     static let wifiExceptionHex = "217A5C"  // colorHex:exempt 掃描器樣本
-    static let wifiExceptionPath = "src/PurrdrCore/BrandColor.swift"
-    static let wifiExceptionDeclaration = "static let dataUsageWifi = ThemeColor("
+    static let wifiExceptionPath = "src/PurrdrDesign/BrandColor.swift"
+    static let wifiExceptionDeclaration = "static let dataUsageWifi: RGB ="
     /// 以**整檔**列出的語意色表例外(相對路徑、檔內唯一的型別、理由);不是放行某種寫法:
-    /// - `Palette+Syntax.swift` 的 `CodeSyntaxPalette`:程式碼上色的語意色(函式名稱等),與 spec 排除的 highlight.js 主題同類,不是 app 的品牌色。
     /// - `MermaidNamedColors`:把使用者 Mermaid 圖裡的 CSS 具名色(`green`、`lime`…)轉成 RGB 的對照表,是解析資料、不是 app 畫的顏色。
     static let fileExceptions: [(path: String, declaration: String)] = [
-        ("src/PurrdrFeatures/Palette+Syntax.swift", "enum CodeSyntaxPalette"),
         ("src/PurrdrCore/MermaidNamedColors.swift", "enum MermaidNamedColors"),
     ]
 
-    /// 檔案最上層(第 0 欄)的宣告,例如 `["enum CodeSyntaxPalette"]`;import、註解、`#if`、右括號不算。
+    /// 檔案最上層(第 0 欄)的宣告,例如 `["enum MermaidNamedColors"]`;import、註解、`#if`、右括號不算。
     static func topLevelDeclarations(of text: String) -> [String] {
         let keywords: Set<String> = ["enum", "struct", "class", "actor", "extension", "protocol", "typealias", "func", "let", "var"]
         let modifiers: Set<String> = ["public", "internal", "private", "fileprivate", "package", "final", "indirect", "nonisolated", "static"]
@@ -259,7 +257,7 @@ struct ColorHexGuardTests {
 
     @Test("核准的三個色碼在 src 的 Swift 只寫在 BrandColor.swift,其他地方取自 BrandColor")
     func brandHexLivesInOnePlace() {
-        let files = Self.files(under: "src", extensions: ["swift"]).filter { !$0.path.hasSuffix("src/PurrdrCore/BrandColor.swift") }
+        let files = Self.files(under: "src", extensions: ["swift"]).filter { !$0.path.hasSuffix("src/PurrdrDesign/BrandColor.swift") }
         let bad = Self.hits(in: files).filter { Self.allowed.contains($0.hex) }
         #expect(bad.isEmpty, "改用 BrandColor:\n\(Self.report(bad))")
     }
@@ -281,11 +279,11 @@ struct ColorHexGuardTests {
             #expect(Self.topLevelDeclarations(of: text) == [entry.declaration], "\(entry.path) 最上層宣告 \(Self.topLevelDeclarations(of: text))")
             #expect(!text.contains("colorHex:exempt"), "整檔例外不另用單行例外")
         }
-        let sample = "enum CodeSyntaxPalette {\n    let a = 0x2F5F00\n}"  // colorHex:exempt 掃描器樣本
-        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/Palette+Syntax.swift", text: sample)]).isEmpty)
-        #expect(Self.hits(in: [Scanned(path: "src/PurrdrFeatures/Other.swift", text: sample)]).count == 1, "別的檔案同名型別不放行")
+        let sample = "enum MermaidNamedColors {\n    let a = 0x2F5F00\n}"  // colorHex:exempt 掃描器樣本
+        #expect(Self.hits(in: [Scanned(path: "src/PurrdrCore/MermaidNamedColors.swift", text: sample)]).isEmpty)
+        #expect(Self.hits(in: [Scanned(path: "src/PurrdrCore/Other.swift", text: sample)]).count == 1, "別的檔案同名型別不放行")
         // 日後把別的宣告塞進例外檔,最上層宣告就不再等於預期
-        #expect(Self.topLevelDeclarations(of: sample + "\nstruct Sneaky {}") == ["enum CodeSyntaxPalette", "struct Sneaky"])
+        #expect(Self.topLevelDeclarations(of: sample + "\nstruct Sneaky {}") == ["enum MermaidNamedColors", "struct Sneaky"])
     }
 
     @Test("寫法無關:同一個舊綠(RGB 值 33,122,92)換各種寫法都被抓到", arguments: [
@@ -341,12 +339,12 @@ struct ColorHexGuardTests {
 
     @Test("Wi-Fi 具名例外只放行 BrandColor.swift 裡那一行宣告;註解、別行、別的檔案同一個色碼仍紅")
     func namedExceptionIsNarrow() {
-        let declaration = "public static let dataUsageWifi = ThemeColor(red: 0x21, green: 0x7A, blue: 0x5C)"  // colorHex:exempt 掃描器樣本
+        let declaration = "static let dataUsageWifi: RGB = 0x217A5C"  // colorHex:exempt 掃描器樣本
         func count(_ path: String, _ text: String) -> Int { Self.hits(in: [Scanned(path: path, text: text)]).count }
-        #expect(count("src/PurrdrCore/BrandColor.swift", declaration) == 0)
+        #expect(count("src/PurrdrDesign/BrandColor.swift", declaration) == 0)
         #expect(count("src/PurrdrFeatures/Other.swift", declaration) == 1, "別的檔案")
-        #expect(count("src/PurrdrCore/BrandColor.swift", "let other = ThemeColor(red: 0x21, green: 0x7A, blue: 0x5C)") == 1, "同檔案但不是那個宣告")  // colorHex:exempt 掃描器樣本
-        #expect(count("src/PurrdrCore/BrandColor.swift", "// dataUsageWifi #217A5C") == 1, "註解提到 token 名不放行")  // colorHex:exempt 掃描器樣本
+        #expect(count("src/PurrdrDesign/BrandColor.swift", "let other = ThemeColor(red: 0x21, green: 0x7A, blue: 0x5C)") == 1, "同檔案但不是那個宣告")  // colorHex:exempt 掃描器樣本
+        #expect(count("src/PurrdrDesign/BrandColor.swift", "// dataUsageWifi #217A5C") == 1, "註解提到 token 名不放行")  // colorHex:exempt 掃描器樣本
         #expect(count("DESIGN.md", "dataUsageWifi `#217A5C`") == 1, "DESIGN.md 沒有例外")  // colorHex:exempt 掃描器樣本
     }
 }

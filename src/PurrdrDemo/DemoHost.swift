@@ -75,6 +75,9 @@ public actor DemoHost: HostChannel {
 
     let scenario: Scenario
 
+    /// 預覽頁範例的品牌色(composition root 注入;`nil` 是不上色)。
+    private let previewColors: DemoPreviewColors?
+
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
     private var appended: [String: [TranscriptMessage]] = [:]
     private var prompts = 0
@@ -126,9 +129,11 @@ public actor DemoHost: HostChannel {
     public init(
         scenario: Scenario = .standard, tailscaleCheck: TailscaleCheckObserver? = nil,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = Sleeping.task,
+        previewColors: DemoPreviewColors? = nil
     ) {
         self.scenario = scenario
+        self.previewColors = previewColors
         self.agentRequests = DemoAgentRequests(includesCodex: scenario == .codexRequests)
         self.tailscaleCheck = tailscaleCheck
         self.now = now
@@ -521,7 +526,7 @@ public actor DemoHost: HostChannel {
             answers.receivedPrompt(text, paneID: target)
             if let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
                 prompts += 1
-                let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date())
+                let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date(), previewColors: previewColors)
                 var sessionID = session.sessionID
                 if scenario == .branch, sessionID == DemoTranscripts.ledger.sessionID {
                     // 分支沿用原本的訊息,新的訊息只寫進分支。

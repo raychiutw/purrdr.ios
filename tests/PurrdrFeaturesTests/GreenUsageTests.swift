@@ -82,8 +82,8 @@ extension SourceSlice {
 /// 終端機 ANSI 的綠是語意色,不在掃描範圍(它在 PurrdrCore 的 XtermPalette 與 PaneTerminalView)。
 @Suite("綠色只用主色")
 struct GreenUsageTests {
-    /// 不屬於 app 自繪色的檔案:終端機;流量圖行動網路的系統綠 token。
-    private static let exempt: Set<String> = ["PaneTerminalView.swift", "DataUsageCellularColor.swift"]  // 終端機;流量圖行動網路用系統綠(使用者 2026-12-18 決定)
+    /// 不屬於 app 自繪色的檔案:終端機。
+    private static let exempt: Set<String> = ["PaneTerminalView.swift"]  // 終端機;流量圖行動網路的系統綠寫在 `PurrdrDesign` 的表格(使用者 2026-12-18 決定)
 
     private static func scanned() throws -> [SourceFile] {
         let features = SourceScan.files(.features)

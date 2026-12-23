@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrDemo
+import PurrdrDesign
 import PurrdrFeatures
 import PurrdrHTTPS
 import PurrdrNotificationContent
@@ -30,7 +31,9 @@ enum UITestingEnvironment {
         // 「已停止」結果停久一點(#740):UI 查詢偶爾被卡住好幾秒,2 秒的預設會在測試看到前就收起。
         ConversationModel.stoppedResultDuration = .seconds(6)
         let tailscaleCheck = TailscaleCheckModel()
-        let demo = DemoHost(scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer)
+        let demo = DemoHost(
+            scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer,
+            previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark))
         let partition = MemberPartition()
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let usesFakeBackend = configuration.member.usesFakeBackend

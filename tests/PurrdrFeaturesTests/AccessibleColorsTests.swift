@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+@testable import PurrdrDesign
 @testable import PurrdrFeatures
 import Testing
 
@@ -133,10 +134,10 @@ struct AccentColorTests {
     @Test("AccentColor 四個值等於 BrandColor 推導的一對加增加對比")
     func accentColorIsDerivedFromBrandColor() throws {
         let accent = try Self.accentColorAsset()
-        #expect(accent.light == BrandColor.light)
-        #expect(accent.dark == BrandColor.dark)
-        #expect(accent.lightHighContrast == BrandColor.lightHighContrast)
-        #expect(accent.darkHighContrast == BrandColor.darkHighContrast)
+        #expect(accent.light == ThemeColor(BrandColor.light))
+        #expect(accent.dark == ThemeColor(BrandColor.dark))
+        #expect(accent.lightHighContrast == ThemeColor(BrandColor.lightHighContrast))
+        #expect(accent.darkHighContrast == ThemeColor(BrandColor.darkHighContrast))
     }
 
     /// 淺色(非增加對比)的主色是 app icon 綠 #6DB19A,對白底只有約 2.5:1,低於 4.5:1:使用者 2026-12-17 知情下的決定
@@ -262,9 +263,9 @@ struct DataUsageColorsTests {
     @Test("Wi-Fi 淺色是原來的深綠(BrandColor.dataUsageWifi,使用者 2026-12-18 決定),深色與增加對比取主色的深色與高對比值")
     func wifiIsTheNamedChartColor() {
         let wifi = AccessibleColors.dataUsageWifi
-        #expect(wifi.light == BrandColor.dataUsageWifi)
-        #expect(wifi.dark == BrandColor.dark)
-        #expect(wifi.lightHighContrast == BrandColor.lightHighContrast && wifi.darkHighContrast == BrandColor.darkHighContrast)
+        #expect(wifi.light == ThemeColor(BrandColor.dataUsageWifi))
+        #expect(wifi.dark == ThemeColor(BrandColor.dark))
+        #expect(wifi.lightHighContrast == ThemeColor(BrandColor.lightHighContrast) && wifi.darkHighContrast == ThemeColor(BrandColor.darkHighContrast))
     }
 
     @Test("Wi-Fi:深淺色與增加對比對頁面與卡片底 ≥ 3:1,且是綠色(行動網路是系統綠,不在此檢查)")
