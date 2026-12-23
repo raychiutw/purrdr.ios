@@ -36,7 +36,9 @@ struct NoAgentTextParsingGuardTests {
         ("src/PurrdrCore/SlashPanel.swift", "slash 面板的畫面解析已刪(#1413)"),
         ("src/PurrdrFeatures/SlashPanelCard.swift", "slash 面板畫面已刪(#1413)"),
         ("src/PurrdrCore/ANSIText.swift", "去 ANSI 只為解析畫面文字(#1413)"),
-        ("src/PurrdrCore/AnsweredCardAnchor.swift", "回答後的卡片狀態由請求與回音決定(#1408)"),
+        ("src/PurrdrCore/AnsweredCardAnchor.swift", "回答後的卡片狀態只由請求決定(#1408)"),
+        ("src/PurrdrAgentFeatures/AnswerEcho.swift", "回答後的本機回音已刪,狀態只以主機與對話紀錄為準(#1593)"),
+        ("src/PurrdrAgentFeatures/BlockedAnswer.swift", "只為回音存在的型別(#1593)"),
         // Agent 設定的同意流程(#1487、spec #1483):啟用 Agent 就是同意
         ("src/PurrdrAgentFeatures/AgentIntegrationConsent.swift", "Agent 整合的同意存放與「之後再說」已刪(#1487)"),
         ("src/PurrdrAgentFeatures/ClaudeHooksSettingsModel.swift", "Claude Code hook 是啟用的一項,不再有獨立開關與同意(#1487)"),
@@ -62,7 +64,12 @@ struct NoAgentTextParsingGuardTests {
         Rule(pattern: #"\bPermissionOptionKind\b"#, reason: "核准選項種類由主機給"),
         Rule(pattern: #"\bAnswerNotice\b"#, reason: "畫面回答的提示隨逐鍵作答刪除"),
         Rule(pattern: #"\bPromptOptionState\b"#, reason: "畫面選項狀態隨逐鍵作答刪除"),
-        Rule(pattern: #"\bAnsweredCardAnchor\b"#, reason: "已回答卡片由請求與 AnswerEcho 決定"),
+        Rule(pattern: #"\bAnsweredCardAnchor\b"#, reason: "已回答卡片只由請求決定"),
+        // 回答後的本機回音「你選了…」(#1593):壽命靠推測對話位置,沒有必定結束的條件,整套刪除;
+        // 回答的狀態只以主機回報為準、內容以對話紀錄為準。「送出訊息的回音」(ConversationEntry.echo)是另一回事,不在此限。
+        Rule(pattern: #"\b(AnswerEcho\w*|answerEcho\w*|AnsweredPrompt\w*)\b"#, reason: "回答後的本機回音已刪(#1593)"),
+        Rule(pattern: #"\b(echoAnchorProviders|recordEcho|permissionEcho|questionEcho|lastAnswer|refreshAnsweredCard)\b"#, reason: "同上,錨點與回音的寫入、讀取入口"),
+        Rule(pattern: #"prompt\.answered|You chose"#, reason: "同上,回音畫面與字串"),
         Rule(pattern: #"\bhidesScreenPrompt\b"#, reason: "不再有畫面提示可隱藏"),
         Rule(pattern: #"\bsuppressesScreenPrompt\b"#, reason: "不再有畫面提示可抑制"),
         Rule(pattern: #"\bQuestionTranscriptLines\b"#, reason: "提問結果讀 toolResult.question,不比對結果文字"),

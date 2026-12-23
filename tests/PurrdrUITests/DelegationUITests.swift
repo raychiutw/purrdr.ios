@@ -123,6 +123,6 @@ final class DelegationUITests: XCTestCase {
         XCTAssertTrue(allow.waitUntilGone(timeout: 10), "回答後動作應消失")
         XCTAssertTrue(card.waitUntilGone(timeout: 10), "回答後核准卡應整張收掉")
         XCTAssertFalse(app.element("approval.resolution").exists, "回答後不該再有結果樣式")
-        XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "對話裡沒有留下選了什麼")
+        XCTAssertFalse(app.element("prompt.answered").exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "You chose")).firstMatch.exists, "回答後最底不該留「你選了…」回音")
     }
 }
