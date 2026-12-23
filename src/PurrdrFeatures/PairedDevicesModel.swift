@@ -208,15 +208,6 @@ public final class PairedDevicesModel {
         }
     }
 
-    /// 請求可能已送到主機(等回覆逾時、送出後斷線):不能說沒有清除。
-    private static func isOutcomeUnknown(_ error: any Error) -> Bool {
-        switch error {
-        case HostServiceError.connectionLost, HerdrError.deadlineExceeded, HerdrError.noResponse,
-            HostCommandError.deadlineExceeded, HostServiceBridgeError.failed, is CancellationError: true
-        default: false
-        }
-    }
-
     private static func notCleared(_ device: PairedDeviceRecord, error: any Error) -> Failure {
         let reason = DisplayedError(error: error).text
         return Failure(device: device, error: DisplayedError(String(localized: "“\(device.name)” wasn’t cleared: \(reason)"), error: error))
@@ -242,14 +233,17 @@ public final class PairedDevicesModel {
                 isStopped = true
                 if case HostServiceError.readOnlyDevice = error { readOnly.observe(.reported(true)) }
                 var firstUnsent = index
-                if Self.isOutcomeUnknown(error) {
-                    let reason = DisplayedError(error: error).text
+                var cause = error
+                // 有沒有寫出只有連線層知道,這裡不從錯誤種類猜。
+                if let unknown = error as? HostRequestOutcomeUnknown {
+                    cause = unknown.cause
+                    let reason = DisplayedError(error: cause).text
                     results.append(Failure(
                         device: device,
-                        error: DisplayedError(String(localized: "Not sure whether “\(device.name)” was cleared: \(reason)"), error: error)))
+                        error: DisplayedError(String(localized: "Not sure whether “\(device.name)” was cleared: \(reason)"), error: cause)))
                     firstUnsent += 1
                 }
-                if firstUnsent < targets.count { remaining = (Array(targets[firstUnsent...]), error) }
+                if firstUnsent < targets.count { remaining = (Array(targets[firstUnsent...]), cause) }
                 break
             }
         }

@@ -41,8 +41,8 @@ actor HostServiceSession {
     private var reader: Task<Void, Never>?
     private var writer: Task<Void, Never>?
     /// 待送的訊息(請求與串流上的輸入),由同一個寫入者依呼叫順序送出(例如關掉串流不會比開串流先到主機)。
-    private let outgoing: AsyncStream<String>
-    private let outgoingQueue: AsyncStream<String>.Continuation
+    private let outgoing: AsyncStream<Outgoing>
+    private let outgoingQueue: AsyncStream<Outgoing>.Continuation
     private var beating: Task<Void, Never>?
     private var heartbeat: HostServiceHeartbeat
     /// 心跳之間的等待;換心跳節奏時叫醒(立刻 ping 一次，之後照新間隔)。
@@ -51,6 +51,12 @@ actor HostServiceSession {
     /// 連線結束的原因(診斷,#689)與觀察者;只通知一次。
     private var endReason: HTTPSDropReason?
     private var endObserver: (@Sendable (HTTPSDropReason) -> Void)?
+
+    private struct Outgoing: Sendable {
+        var text: String
+        /// 只有要分清「有沒有寫出」的請求帶著。
+        var mark: RequestWriteMark?
+    }
 
     typealias Messages = AsyncThrowingStream<HostServiceProtocol.ServerMessage, any Error>
 
@@ -71,7 +77,7 @@ actor HostServiceSession {
         self.heartbeat = heartbeat
         self.sleep = sleep
         heartbeatSignal = WakeSignal(sleep: sleep)
-        (outgoing, outgoingQueue) = AsyncStream<String>.makeStream()
+        (outgoing, outgoingQueue) = AsyncStream<Outgoing>.makeStream()
     }
 
     var isOpen: Bool { ending == nil }
@@ -128,6 +134,12 @@ actor HostServiceSession {
         try await request(make, stream: nil, closing: nil, onAccepted: onAccepted).reply
     }
 
+    func request(
+        _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, mark: RequestWriteMark
+    ) async throws -> HostServiceProtocol.ServerMessage {
+        try await request(make, stream: nil, closing: nil, mark: mark).reply
+    }
+
     /// 送出開啟串流的請求，串流識別碼是這個請求識別碼(Pane 終端機)。回應之後帶這個串流識別碼的訊息依序交給
     /// `messages`;主機端結束串流或連線結束時 `messages` 結束。開啟失敗時 `messages` 不會有訊息。
     /// 送出後被取消時以 `close` 請主機關掉串流(主機可能已開了)。
@@ -142,7 +154,7 @@ actor HostServiceSession {
         } else if Task.isCancelled {
             // 回應與取消同時到：主機已開了串流，呼叫端卻不會用。
             closeStream(requestID)
-            outgoingQueue.yield(try Self.encode(close(requestID)))
+            outgoingQueue.yield(Outgoing(text: try Self.encode(close(requestID))))
             throw CancellationError()
         }
         return StreamReply(reply: reply, messages: messages)
@@ -164,7 +176,7 @@ actor HostServiceSession {
         let (messages, continuation) = Messages.makeStream()
         replies[requestID] = continuation
         continuation.onTermination = { _ in Task { await self.stopReplies(requestID) } }
-        outgoingQueue.yield(text)
+        outgoingQueue.yield(Outgoing(text: text))
         return messages
     }
 
@@ -209,7 +221,7 @@ actor HostServiceSession {
     /// 送出沒有回應的訊息(串流上的輸入),與請求排在同一個佇列。連線已結束時丟結束原因;送出失敗時連線結束。
     func post(_ message: HostServiceProtocol.ClientMessage) throws {
         if let ending { throw ending }
-        outgoingQueue.yield(try Self.encode(message))
+        outgoingQueue.yield(Outgoing(text: try Self.encode(message)))
     }
 
     /// 串流先登記再送出請求：回應之後立刻到的串流訊息不會漏掉。
@@ -217,7 +229,8 @@ actor HostServiceSession {
         _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage,
         stream: Messages.Continuation?,
         closing close: (@Sendable (String) -> HostServiceProtocol.ClientMessage)?,
-        onAccepted: (@Sendable () -> Void)? = nil
+        onAccepted: (@Sendable () -> Void)? = nil,
+        mark: RequestWriteMark? = nil
     ) async throws -> (requestID: String, reply: HostServiceProtocol.ServerMessage) {
         if let ending {
             stream?.finish(throwing: ending)
@@ -239,7 +252,7 @@ actor HostServiceSession {
                 pending[requestID] = continuation
                 closingOnAbandon[requestID] = closing
                 acceptanceObservers[requestID] = onAccepted
-                outgoingQueue.yield(text)
+                outgoingQueue.yield(Outgoing(text: text, mark: mark))
             }
         } onCancel: {
             Task { await self.abandon(requestID) }
@@ -354,7 +367,10 @@ actor HostServiceSession {
 
     /// 送出卡住超過心跳逾時就當作斷線：等待中的請求以 `connectionLost` 結束，不必等到各自的期限。
     private func writeInOrder() async {
-        for await text in outgoing {
+        for await next in outgoing {
+            // 交給傳輸層就算寫出(位元組可能已經出去);呼叫端已放棄的不再寫。
+            if let mark = next.mark, !mark.claim() { continue }
+            let text = next.text
             switch await Self.outcome(of: { [socket] in try await socket.send(text) }, within: heartbeat.timeout, sleep: sleep) {
             case .success:
                 continue
@@ -399,7 +415,7 @@ actor HostServiceSession {
         closeStream(requestID)
         guard let continuation = pending.removeValue(forKey: requestID) else { return }
         continuation.resume(throwing: CancellationError())
-        if let closing { outgoingQueue.yield(closing) }
+        if let closing { outgoingQueue.yield(Outgoing(text: closing)) }
     }
 
     private func stopWaiting(_ waiterID: UUID) {
@@ -814,6 +830,28 @@ extension HostServiceError {
         case .deviceTokenInvalid: self = .deviceTokenInvalid
         case .deviceTokenRevoked: self = .deviceTokenRevoked
         default: return nil
+        }
+    }
+}
+
+/// 一個請求有沒有寫出到傳輸層。寫出迴圈與放棄請求的呼叫端搶同一個狀態,所以答案不會事後改變。
+final class RequestWriteMark: Sendable {
+    private enum State { case queued, written, withdrawn }
+    private let state = Mutex<State>(.queued)
+
+    /// 寫出前呼叫;已放棄回 `false`,不要寫。
+    func claim() -> Bool {
+        state.withLock { state in
+            if state == .queued { state = .written }
+            return state == .written
+        }
+    }
+
+    /// 放棄這個請求。還沒寫出回 `true`,之後也不會寫。
+    func withdraw() -> Bool {
+        state.withLock { state in
+            if state == .queued { state = .withdrawn }
+            return state == .withdrawn
         }
     }
 }

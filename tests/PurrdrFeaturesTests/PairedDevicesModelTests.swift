@@ -260,8 +260,10 @@ struct PairedDevicesModelTests {
         #expect(!model.isChoosing)
     }
 
-    @Test("逾時或送出後斷線:那一支說不確定有沒有清除,後面沒送的說沒有清除,都維持勾選", arguments: [
-        HostServiceError.connectionLost as any Error & Sendable, HerdrError.deadlineExceeded,
+    @Test("連線層回報已寫出、結果不明(逾時、送出後斷線或斷網):那一支說不確定有沒有清除,後面沒送的說沒有清除,都維持勾選", arguments: [
+        HostRequestOutcomeUnknown(cause: HostServiceError.connectionLost) as any Error & Sendable,
+        HostRequestOutcomeUnknown(cause: HerdrError.deadlineExceeded), HostRequestOutcomeUnknown(cause: HostServiceError.unreachable),
+        HostRequestOutcomeUnknown(cause: HostServiceError.notOnTailnet),
     ])
     func unknownOutcomeIsNotReportedAsFailed(error: any Error & Sendable) async {
         let (model, host, a, b, c) = await Self.clearingThree(failingSecondWith: error)
@@ -273,10 +275,20 @@ struct PairedDevicesModelTests {
         #expect(model.selection == [b.id, c.id])
     }
 
+    @Test("沒寫出的錯誤(撥號階段斷線或逾時)照樣說沒有清除", arguments: [
+        HostServiceError.connectionLost as any Error & Sendable, HerdrError.deadlineExceeded,
+    ])
+    func unsentErrorsAreNotCalledUncertain(error: any Error & Sendable) async {
+        let (model, _, _, b, c) = await Self.clearingThree(failingSecondWith: error)
+
+        #expect(model.failures.isEmpty)
+        #expect(model.interruption?.ids == [b.id, c.id])
+    }
+
     @Test("只剩一支時逾時:只說不確定,不說沒有清除")
     func timeoutOnTheOnlyDevice() async {
         let a = Self.device("a")
-        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a], failing: [a.id: HerdrError.deadlineExceeded])
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a], failing: [a.id: HostRequestOutcomeUnknown(cause: HerdrError.deadlineExceeded)])
         let model = PairedDevicesModel(host: host)
         await model.load()
         model.beginChoosing()
@@ -293,7 +305,7 @@ struct PairedDevicesModelTests {
 
     @Test("逾時但主機其實已清除:連線恢復後重讀,那一支從勾選與說明拿掉")
     func reconnectingDropsDevicesTheHostAlreadyCleared() async {
-        let (model, host, _, b, c) = await Self.clearingThree(failingSecondWith: HerdrError.deadlineExceeded)
+        let (model, host, _, b, c) = await Self.clearingThree(failingSecondWith: HostRequestOutcomeUnknown(cause: HerdrError.deadlineExceeded))
 
         host.remove(b.id)
         await model.hostBecameReachable()
