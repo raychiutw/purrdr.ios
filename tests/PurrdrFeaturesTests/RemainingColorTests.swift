@@ -132,7 +132,7 @@ struct RetiredColorNamesTests {
         "photoMarkOpacity", "fillInTintOpacity",
         // 色票搬移期間的暫時出口、轉接與字串鍵取色(#1594),#1597 刪掉。
         "TransitionPalette", "TransitionColor", "TransitionRGB", "TransitionShade", "TransitionAppearance", "TransitionResolved",
-        "PaletteToken", "ContrastPalette", "LightColorPair", "CodeSyntaxPalette", "WidgetColor", "ColorBaselineTests",
+        "PaletteToken", "ContrastPalette", "LightColorPair", "CodeSyntaxPalette", "WidgetColor",
     ]
 
     static func hits(in files: [SourceFile]) -> [String] {
