@@ -1,7 +1,7 @@
 extension Token {
     /// **色值與規則的單一來源**(#1594):改一個顏色只改這裡的一行。
     /// `Shade` 依序是淺色、深色、淺色增加對比、深色增加對比。
-    var spec: TokenSpec {
+    var tableSpec: TokenSpec {
         /// 深色 sheet 裡,與 sheet 底同值的底色抬高一階。
         let raised = TokenSpec.Elevated(dark: 0x262628, darkHighContrast: 0x2E2E30)
         /// 前景出現的底:狀態與破壞性文字。

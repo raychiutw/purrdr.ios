@@ -4,7 +4,7 @@ struct TokenSpec: Sendable {
         /// 表格裡的四個值。
         case fixed(Shade)
         /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,只給對比測試用,
-        /// `nil` 是沒有約值。
+        /// `nil` 是沒有約值。列按下時的底色也用約值(`TransitionColor.tableValuesOnly`)。
         case system(SystemColor, approximation: Shade?)
         /// 淺色用表格的值,深色(含增加對比)用系統色;深色的值是約值。
         case systemInDark(SystemColor, Shade)
@@ -33,7 +33,15 @@ struct TokenSpec: Sendable {
     var usage: String
 }
 
+/// 測試用的替換點:把某個 token 換成假值,驗證每個呼叫端解析出的顏色跟著變(改表格不會被默默忽略)。正式程式不設值。
+enum TokenOverride {
+    @TaskLocal static var specs: [Token: TokenSpec] = [:]
+}
+
 extension Token {
+    /// 這個 token 的資料:表格(`tableSpec`),測試可經 `TokenOverride` 替換。
+    var spec: TokenSpec { TokenOverride.specs[self] ?? tableSpec }
+
     /// 表格值(系統色是約值);沒有約值的系統色是 `nil`。
     var shade: Shade? {
         switch spec.source {

@@ -49,6 +49,7 @@ public struct TransitionShade: Hashable, Sendable {
 }
 
 public struct TransitionColor: Sendable {
+    public let name: String
     public let role: ColorRole
     public let backgrounds: [String]
     public let standsOutFrom: [String]
@@ -75,7 +76,7 @@ public enum TransitionPalette {
         case .fixed, .alias: break
         }
         return TransitionColor(
-            role: spec.role, backgrounds: spec.on.map(\.rawValue),
+            name: name, role: spec.role, backgrounds: spec.on.map(\.rawValue),
             standsOutFrom: spec.standsOut?.from.map(\.rawValue) ?? [], standsOutMinimum: spec.standsOut?.minimum ?? 1,
             shade: token.shade.map(TransitionShade.init), elevated: token.elevatedShade.map(TransitionShade.init),
             system: system, systemInDark: systemInDark)

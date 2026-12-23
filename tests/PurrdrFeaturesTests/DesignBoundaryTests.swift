@@ -84,9 +84,46 @@ struct DesignBoundaryTests {
         }
     }
 
+    /// 畫面取色的檔案:功能模組與小工具。
+    static func screenSources() -> [(path: String, text: String)] {
+        sources("src/PurrdrFeatures") + sources("src/App/PurrdrWidgets")
+    }
+
+    @Test("畫面不自己挑外觀、不帶備援值:顏色一律由表格的解析入口取得")
+    func screensDoNotPickAppearances() {
+        let picks = Self.screenSources().flatMap { file in
+            Self.code(file.text).filter { line in
+                line.contains(/\b(UI|NS)?Color\((uiColor: *)?[A-Za-z0-9_.()\[\]": -]*\.(light|dark|lightHighContrast|darkHighContrast|normal|highContrast)\b/)
+                    || (line.contains("TransitionPalette.") && (line.contains("??") || line.contains(".shade") || line.contains(".system")))
+            }.map { "\(file.path): \($0)" }
+        }
+        #expect(picks.isEmpty, "改用 `TransitionPalette.color(…).color／uiColor`:\n\(picks.joined(separator: "\n"))")
+    }
+
+    @Test("公開的品牌 hex 只給後台 wire、Demo 預覽頁與 UI 測試假後台,畫面不得拿來組色")
+    func brandHexIsOnlyForWireAndPreview() {
+        #expect(Self.files(in: "src", matching: { $0.contains("BrandHex") }) == [
+            "src/PurrdrDesign/BrandHex.swift", "src/PurrdrFeatures/PushHostProfiles.swift", "src/App/Purrdr/ProductionEnvironment.swift",
+            "src/App/Purrdr/UITestingEnvironment.swift", "src/App/Purrdr/UITestingBackendTransport.swift",
+        ])
+        let allowed = [
+            "src/PurrdrFeatures/PushHostProfiles.swift": "static let accent = BrandHex.light",
+            "src/App/Purrdr/ProductionEnvironment.swift": "previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark)",
+            "src/App/Purrdr/UITestingEnvironment.swift": "previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark)",
+            "src/App/Purrdr/UITestingBackendTransport.swift": #""color": BrandHex.light"#,
+        ]
+        for file in Self.sources("src") {
+            guard let expected = allowed[file.path] else { continue }
+            let other = Self.code(file.text).filter { $0.contains("BrandHex") && !$0.contains(expected) }
+            #expect(other.isEmpty, "\(file.path): \(other)")
+        }
+        // 送後台的圖示色只用在 wire 的型別上。
+        #expect(Self.files(in: "src", matching: { $0.contains("PushHostIconColor") }) == ["src/PurrdrFeatures/PushHostProfiles.swift"])
+    }
+
     @Test("兩個 composition root 都把品牌色注入 Demo 主機", arguments: ["ProductionEnvironment.swift", "UITestingEnvironment.swift"])
     func compositionRootsInjectPreviewColors(file: String) throws {
         let text = try String(contentsOf: Self.root.appending(path: "src/App/Purrdr/\(file)"), encoding: .utf8)
-        #expect(text.contains("previewColors: DemoPreviewColors(light: BrandWebColor.light, dark: BrandWebColor.dark)"))
+        #expect(text.contains("previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark)"))
     }
 }

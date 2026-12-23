@@ -87,7 +87,7 @@ enum PaletteToken: String, CaseIterable, Sendable {
     var backgrounds: [PaletteToken] { design.backgrounds.map(Self.named) }
 
     /// 四個值。系統色等義的 token(見 `systemColor`)這裡是系統色的約值,給對比測試用。
-    var values: ContrastPalette { ContrastPalette(design.shade, systemInDark: design.systemInDark, name: rawValue) }
+    var values: ContrastPalette { ContrastPalette(design.shade, systemInDark: design.systemInDark, token: rawValue) }
 
     /// 這個底色直接放在哪些底上,與要分得出來的最低對比(`PaletteTests`,一般與 elevated 兩個層次都算)。
     /// 系統色的 token(`surface-card`)不列:分層由系統決定。
@@ -96,28 +96,21 @@ enum PaletteToken: String, CaseIterable, Sendable {
     }
 
     /// 深色 sheet(`userInterfaceLevel == .elevated`)裡的四個值;淺色與一般層次相同。
-    var elevatedValues: ContrastPalette { ContrastPalette(design.elevated, systemInDark: design.systemInDark, name: rawValue) }
+    var elevatedValues: ContrastPalette { ContrastPalette(design.elevated, systemInDark: design.systemInDark, token: rawValue) }
 
     private static func named(_ name: String) -> PaletteToken {
         guard let token = PaletteToken(rawValue: name) else { preconditionFailure("色票沒有 \(name)") }
         return token
     }
 
-    #if canImport(UIKit)
-    /// 等義於系統語意色的 token 直接用系統色(深色的 elevated 層次與「增加對比」跟著系統)。
-    private var systemColor: UIColor? { design.system?.uiColor }
+    /// 畫面用的顏色:外觀、層次與系統色都由 `PurrdrDesign` 的解析入口決定。
+    var color: Color { design.color }
 
-    /// 層次(一般或 elevated)只在這裡解析,畫面不判斷。
-    var uiColor: UIColor {
-        if let systemColor { return systemColor }
-        let base = values.uiColor, elevated = elevatedValues.uiColor
-        return UIColor { traits in
-            (traits.userInterfaceLevel == .elevated ? elevated : base).resolvedColor(with: traits)
-        }
-    }
-    var color: Color { Color(uiColor: uiColor) }
-    #else
-    var color: Color { values.color }
+    #if canImport(UIKit)
+    var uiColor: UIColor { design.uiColor }
+
+    /// 只用表格值的不透明色(系統色 token 用約值;列按下時的底色)。
+    var opaqueUIColor: UIColor { design.tableValuesOnly.uiColor }
     #endif
 }
 
@@ -156,9 +149,4 @@ struct WhiteTextFill: Equatable, Sendable {
 extension ShapeStyle where Self == Color {
     /// 色票裡的顏色:`.foregroundStyle(.palette(.ink))`。
     static func palette(_ token: PaletteToken) -> Color { token.color }
-}
-
-extension PaletteToken {
-    /// 送給後台的主機圖示色:wire 上只能是一個固定色碼,用 `accent` 的淺色值(不隨外觀變)。
-    static let pushIconHex = BrandHex.light
 }

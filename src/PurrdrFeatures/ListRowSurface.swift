@@ -91,7 +91,7 @@ struct ListRowSurfaceBackground: View {
 
         private func update() {
             // 用色票的不透明值:系統 `separator` 色是半透明的,墊在列上幾乎看不出按下。
-            backgroundColor = isPressed ? ListRowSurfaceBackground.pressed.values.uiColor : normal
+            backgroundColor = isPressed ? ListRowSurfaceBackground.pressed.opaqueUIColor : normal
         }
     }
     #endif

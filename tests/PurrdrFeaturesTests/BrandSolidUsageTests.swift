@@ -10,7 +10,7 @@ struct BrandSolidUsageTests {
     func singleSource() throws {
         // 舊寫法,等 #1564 的畫面改完就刪。
         let file = try SourceScan.file("AccessibleColors.swift")
-        #expect(file.contains(#"static var brandSolid: Color { Color(ContrastPalette(named: "brand-solid").light) }"#), "唯一來源是色票表格的 brand-solid,不隨外觀變")
+        #expect(file.contains(#"static var brandSolid: Color { TransitionPalette.color("brand-solid").color }"#), "唯一來源是色票表格的 brand-solid,不隨外觀變")
         let shade = try #require(Token.brandSolid.shade)
         #expect([shade.light, shade.dark, shade.lightHighContrast, shade.darkHighContrast].allSatisfy { $0 == BrandColor.dark }, "四種外觀都是 BrandColor.dark")
     }

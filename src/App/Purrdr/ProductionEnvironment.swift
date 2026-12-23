@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrDemo
+import PurrdrDesign
 import PurrdrFeatures
 import PurrdrNotificationContent
 import PurrdrSSH
@@ -28,7 +29,7 @@ enum ProductionEnvironment {
             sink: hitchLog, isEnabled: { HitchLogSettings.isEnabled(.standard) }, ordinals: .userDefaults(.standard))
         let demo = DemoHost(
             scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer,
-            previewColors: DemoPreviewColors(light: BrandWebColor.light, dark: BrandWebColor.dark))
+            previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark))
         // 對話快取(#356):存在這支裝置的本機 SQLite(Caches,排除備份);前面再放一層記憶體快取(最近開過的聊天)。
         let cache: any ConversationCache = MemoryFrontedConversationCache(
             base: SQLiteConversationCache(file: URL.cachesDirectory.appending(path: "Purrdr/conversations.sqlite")))

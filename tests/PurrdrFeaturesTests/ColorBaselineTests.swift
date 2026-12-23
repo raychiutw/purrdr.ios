@@ -79,7 +79,7 @@ struct ColorBaselineTests {
                 "ample": quad(AccessibleColors.planUsage(.ample)), "low": quad(AccessibleColors.planUsage(.low)),
                 "depleted": quad(AccessibleColors.planUsage(.depleted)),
             ],
-            "pushIconHex": PaletteToken.pushIconHex,
+            "pushIconHex": PushHostIconColor.accent,
             "whiteTextFill": WhiteTextFill.all.map(\.token.rawValue),
         ]
     }
