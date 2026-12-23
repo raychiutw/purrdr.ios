@@ -611,7 +611,7 @@ extension XCUIApplication {
             _ = UITestWait.until(timeout: 5) {
                 guard let tree = try? snapshot() else { return false }
                 var maxY: CGFloat?
-                func walk(_ node: any XCUIElementSnapshot) {
+                @MainActor func walk(_ node: any XCUIElementSnapshot) {
                     if node.elementType == .cell, node.frame.height > 0 { maxY = max(maxY ?? node.frame.maxY, node.frame.maxY) }
                     node.children.forEach(walk)
                 }

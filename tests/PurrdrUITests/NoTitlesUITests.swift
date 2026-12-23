@@ -10,7 +10,8 @@ final class NoTitlesUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
-        XCUIDevice.shared.orientation = .portrait
+        // XCTest 在主執行緒呼叫 setUp。
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
     }
 
     /// 導覽列內的靜態文字(標題、副標題、收合後的小標題)。

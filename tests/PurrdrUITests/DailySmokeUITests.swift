@@ -47,7 +47,7 @@ final class DailySmokeUITests: XCTestCase {
         step("釘選:長按釘選、左滑取消、左滑釘選、長按取消(#1226)") {
             XCTAssertFalse(app.element("pinned.header").exists, "沒有釘選時不該有已釘選組")
             // 每次都重新查詢列(釘選後列移到已釘選組,舊的查詢結果可能指到舊位置)。
-            func row() -> XCUIElement { app.element("spaces.tab.demo/w1:t1") }
+            @MainActor func row() -> XCUIElement { app.element("spaces.tab.demo/w1:t1") }
             XCTAssertTrue(app.reveal(row()))
             row().press(forDuration: 1.0)
             let pin = app.buttons["Pin"].firstMatch
