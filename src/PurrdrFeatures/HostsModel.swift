@@ -505,7 +505,7 @@ public final class HostsModel {
         let pairedHostService = configuration != nil && isReady
         var offlineDiagnosis: ConnectionDiagnosis?
         if case .offline = status, let error = list?.failureError {
-            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
+            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host ?? configuration?.hostService?.hostName, error: error)
         }
         return HostOverview(
             offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,

@@ -276,8 +276,10 @@ struct HostEditorView<Bottom: View>: View {
     @ViewBuilder
     private func connectionFooter(_ method: HostConfiguration.ConnectionMethod) -> some View {
         switch method {
-        case .tailscaleSSH, .openSSH:
+        case .tailscaleSSH:
             EmptyView()
+        case .openSSH:
+            sameNetworkNotice
         case .relay:
             HStack {
                 Spacer()
@@ -290,6 +292,7 @@ struct HostEditorView<Bottom: View>: View {
                         .foregroundStyle(.palette(.destructive))
                         .accessibilityIdentifier("hostEditor.addressNeedsHTTPS")
                 }
+                sameNetworkNotice
                 Text("On the host, install the Purrdr host service, then do these steps.")
                 ForEach(Array(HostServiceInstallGuide.pairingSteps(for: model.hostOperatingSystem ?? .macOS).enumerated()), id: \.offset) { _, step in
                     InstructionView(instruction: step)
@@ -299,6 +302,11 @@ struct HostEditorView<Bottom: View>: View {
                     .accessibilityIdentifier("hostEditor.hostServiceGuide")
             }
         }
+    }
+
+    @ViewBuilder
+    private var sameNetworkNotice: some View {
+        if model.worksOnSameNetworkOnly { SameNetworkNotice() }
     }
 
     /// 配對碼，右邊是掃描 QR code 的按鈕(裝置不支援時只能手動輸入)。

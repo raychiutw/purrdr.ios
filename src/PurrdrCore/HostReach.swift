@@ -1,0 +1,129 @@
+import Foundation
+
+public enum HostReach: Sendable, Equatable {
+    case sameNetwork
+    case tailscale
+    case anywhere
+
+    public init?(host: String) {
+        var name = host.trimmingCharacters(in: .whitespaces).lowercased()
+        if name.hasPrefix("["), name.hasSuffix("]") { name = String(name.dropFirst().dropLast()) }
+        if name.hasSuffix(".") { name.removeLast() }
+        guard !name.isEmpty else { return nil }
+        if name.contains(":") {
+            guard let reach = Self.ipv6(name) else { return nil }
+            self = reach
+        } else if let octets = Self.ipv4(name) {
+            self = Self.reach(of: octets)
+        } else if let reach = Self.name(name) {
+            self = reach
+        } else {
+            return nil
+        }
+    }
+
+    static func ipv4(_ text: String) -> [Int]? {
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return nil }
+        let octets = parts.compactMap { part -> Int? in
+            guard (1...3).contains(part.count), part.utf8.allSatisfy({ (48...57).contains($0) }), part.count == 1 || part.first != "0",
+                let value = Int(part), value <= 255
+            else { return nil }
+            return value
+        }
+        return octets.count == 4 ? octets : nil
+    }
+
+    static func isIPv6(_ text: String) -> Bool {
+        let halves = text.components(separatedBy: "::")
+        guard halves.count <= 2 else { return false }
+        let groups = halves.map { $0.isEmpty ? [] : $0.components(separatedBy: ":") }
+        let isHex = groups.joined().allSatisfy { group in
+            (1...4).contains(group.utf8.count) && group.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) || (65...70).contains($0) }
+        }
+        let count = groups.joined().count
+        return isHex && (halves.count == 2 ? count <= 7 : count == 8)
+    }
+
+    private static func reach(of octets: [Int]) -> HostReach {
+        switch (octets[0], octets[1]) {
+        case (100, 64...127): .tailscale
+        case (10, _), (127, _), (192, 168), (169, 254), (172, 16...31): .sameNetwork
+        default: .anywhere
+        }
+    }
+
+    private static func ipv6(_ text: String) -> HostReach? {
+        guard isIPv6(text) else { return nil }
+        if text.hasPrefix("fd7a:115c:a1e0:") { return .tailscale }
+        if text == "::1" { return .sameNetwork }
+        guard let first = text.components(separatedBy: ":").first, first.count == 4 else { return nil }
+        return ["fc", "fd", "fe8", "fe9", "fea", "feb"].contains(where: first.hasPrefix) ? .sameNetwork : nil
+    }
+
+    private static func name(_ text: String) -> HostReach? {
+        if text == "localhost" { return .sameNetwork }
+        if text.hasSuffix(".ts.net") { return .tailscale }
+        guard text.contains(".") else { return nil }
+        let local = [".local", ".lan", ".home", ".home.arpa", ".internal", ".corp"]
+        if local.contains(where: text.hasSuffix) { return .sameNetwork }
+        guard let last = text.split(separator: ".").last, last.contains(where: { !$0.isNumber }) else { return nil }
+        return .anywhere
+    }
+}
+
+public struct HostPublicAddress: Sendable, Equatable {
+    public enum Problem: Error, Sendable, Equatable {
+        case invalid
+        case sameNetwork
+        case tailscale
+    }
+
+    public let host: String
+    public let port: Int?
+
+    public init(_ text: String) throws(Problem) {
+        var rest = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if rest.hasPrefix("https://") { rest.removeFirst("https://".count) }
+        if rest.hasSuffix("/") { rest.removeLast() }
+
+        var portText: String?
+        if rest.hasPrefix("[") {
+            guard let end = rest.firstIndex(of: "]") else { throw .invalid }
+            let tail = rest[rest.index(after: end)...]
+            host = String(rest[rest.index(after: rest.startIndex)..<end])
+            guard HostReach.isIPv6(host), tail.isEmpty || tail.hasPrefix(":") else { throw .invalid }
+            if !tail.isEmpty { portText = String(tail.dropFirst()) }
+        } else if HostReach.isIPv6(rest) {
+            host = rest
+        } else {
+            let parts = rest.split(separator: ":", omittingEmptySubsequences: false)
+            guard let first = parts.first, parts.count <= 2 else { throw .invalid }
+            host = String(first)
+            if parts.count == 2 { portText = String(parts[1]) }
+        }
+        if let portText {
+            guard (1...5).contains(portText.utf8.count), portText.utf8.allSatisfy({ (48...57).contains($0) }),
+                let value = Int(portText), (1...65_535).contains(value)
+            else { throw .invalid }
+            port = value
+        } else {
+            port = nil
+        }
+        switch HostReach(host: host) {
+        case .sameNetwork: throw .sameNetwork
+        case .tailscale: throw .tailscale
+        case .anywhere, nil: break
+        }
+        guard HostReach.isIPv6(host) || HostReach.ipv4(host) != nil || Self.isDomain(host) else { throw .invalid }
+    }
+
+    private static func isDomain(_ text: String) -> Bool {
+        let labels = text.split(separator: ".", omittingEmptySubsequences: false)
+        guard text.utf8.count <= 253, labels.count >= 2, labels.last?.contains(where: \.isLetter) == true else { return false }
+        return labels.allSatisfy { label in
+            (1...63).contains(label.utf8.count) && !label.hasPrefix("-") && !label.hasSuffix("-")
+                && label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
+        }
+    }
+}

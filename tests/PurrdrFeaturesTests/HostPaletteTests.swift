@@ -7,7 +7,7 @@ import Testing
 @Suite("主機相關頁色票")
 struct HostPaletteTests {
     @Test("引導、指令與說明卡片一律經共用的 guideCard", arguments: [
-        ("AddHostGuideView.swift", 6),     // 手動輸入、密碼／私鑰、位址欄位、信任主機、完成頁通知兩卡
+        ("AddHostGuideView.swift", 7),     // 手動輸入、外部位址、密碼／私鑰、位址欄位、信任主機、完成頁通知兩卡
         ("HostInstallStepsView.swift", 3), // 系統勾選列、編號步驟、進階區
         ("TailscaleCheckView.swift", 1),
         ("AgentIntegrationViews.swift", 1),

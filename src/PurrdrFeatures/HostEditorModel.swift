@@ -63,6 +63,14 @@ public final class HostEditorModel {
     public var addressNeedsHTTPS: Bool {
         connectionMethod?.usesHostService == true && HostServiceAddress.isRejected(address.trimmingCharacters(in: .whitespaces), by: addressPolicy)
     }
+    public var worksOnSameNetworkOnly: Bool {
+        let typed = address.trimmingCharacters(in: .whitespaces)
+        switch connectionMethod {
+        case .https?: return HostReach(host: HostServiceAddress(typed, policy: addressPolicy)?.hostName ?? typed) == .sameNetwork
+        case .openSSH?: return HostReach(host: typed) == .sameNetwork
+        case .tailscaleSSH?, .relay?, nil: return false
+        }
+    }
     /// 使用者改過就不再跟著連線方式換預設值。
     public var port: String {
         get { portText }

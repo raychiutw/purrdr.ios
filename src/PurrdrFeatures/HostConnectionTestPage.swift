@@ -10,6 +10,12 @@ struct HostConnectionTestPage: View {
         ScrollView {
             VStack(spacing: 20) {
                 content
+                if model.worksOnSameNetworkOnly {
+                    SameNetworkNotice()
+                        .font(.footnote)
+                        .foregroundStyle(.palette(.inkSecondary))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .frame(maxWidth: 560)
             .padding(.horizontal, 16)

@@ -170,6 +170,28 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 60), "核准後沒有自動完成新增\n\(app.debugDescription)")
             XCTAssertTrue(code.waitUntilGone(timeout: 5))
         }
+
+        step("引導掃到內部位址:先問在哪裡用,設定外部位址後可以再掃") {
+            openPairStep(app)
+            app.buttons["guide.scan"].tapWhenReady()
+            app.buttons["guide.option.away"].tapWhenReady(timeout: 15)
+            XCTAssertFalse(app.buttons["guide.option.relay"].exists, "沒有提供中繼的情境不該列中繼模式")
+            app.buttons["guide.option.publicAddress"].tapWhenReady()
+            let address = app.textFields["guide.field.publicAddress"]
+            address.tapWhenReady()
+            address.typeEnglish("10.0.0.5")
+            XCTAssertTrue(app.staticTexts["guide.publicAddress.problem"].waitUntilExists(timeout: 5), "填內部位址沒有提醒")
+            XCTAssertFalse(app.buttons["guide.next"].isEnabled)
+            address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
+            address.typeEnglish("home.example.com")
+            app.buttons["guide.next"].tapWhenReady()
+            XCTAssertTrue(
+                app.staticTexts["purrdr https set home.example.com:47821 --listen-port 47821"].waitUntilExists(timeout: 5),
+                "沒有可拷貝的指令\n\(app.debugDescription)")
+            app.buttons["guide.scan"].tapWhenReady()
+            app.buttons["guide.option.sameNetwork"].tapWhenReady(timeout: 15)
+            XCTAssertTrue(app.element("deviceApproval.waiting.code").waitUntilExists(timeout: 20), "選只在家裡後沒有繼續配對")
+        }
     }
 
     // MARK: - 輔助

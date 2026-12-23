@@ -242,7 +242,7 @@ struct AddHostGuideView: View {
     @ViewBuilder
     private var keyboardAdvance: some View {
         switch step {
-        case .pair, .details:
+        case .pair, .details, .publicAddress:
             Button("Next") { focus = nil; model.advance() }
                 .disabled(!model.canAdvance)
                 .accessibilityIdentifier("guide.next")
@@ -301,6 +301,9 @@ struct AddHostGuideView: View {
         case .tailscale: "network"
         case .install: "square.and.arrow.down"
         case .pair: "qrcode.viewfinder"
+        case .networkScope: "house"
+        case .awayMethod, .publicAddress: "globe"
+        case .publicSetup: "wifi.router"
         case .system: "desktopcomputer"
         case .sshMethod: "lock.shield"
         case .enable: "terminal"
@@ -323,6 +326,10 @@ struct AddHostGuideView: View {
         case .system: "What kind of host is it?"
         case .install: "Install the Purrdr host service"
         case .pair: "Pair this iPhone with the host"
+        case .networkScope: "Where will you use this host?"
+        case .awayMethod: "How do you want to connect when you’re away?"
+        case .publicAddress: "What’s the public address?"
+        case .publicSetup: "Finish on the host"
         case .sshMethod: model.system == .windows ? "Windows uses SSH" : "Pick a kind of SSH"
         case .enable: "Let the host accept connections"
         case .details: "Which host and which account?"
@@ -350,6 +357,8 @@ struct AddHostGuideView: View {
     private var subtitle: LocalizedStringKey? {
         switch step {
         case .system: "Pick the host your agents run on."
+        case .networkScope: "This address only works on the same network as the host."
+        case .publicAddress: "The public IP or domain name of the network the host is on."
         case .sshMethod where model.system == .windows: "It’s built into Windows. You only need to turn it on."
         case .finished: "\(model.savedHost?.name ?? "") was added."
         default: nil
@@ -378,6 +387,15 @@ struct AddHostGuideView: View {
                 .accessibilityIdentifier("guide.pairingHelp")
                 .id(Self.pairBottomID)
             }
+        case .networkScope:
+            Text(verbatim: model.pairAddress)
+                .font(.purrdr(.inlineCode(of: .title3)))
+                .textSelection(.enabled)
+                .accessibilityIdentifier("guide.target")
+        case .publicAddress:
+            publicAddressField
+        case .publicSetup:
+            instructions(model.publicSetupInstructions)
         case .enable:
             instructions(model.enableInstructions)
         case .details:
@@ -397,7 +415,7 @@ struct AddHostGuideView: View {
             }
         case .finished:
             finishedContent
-        case .kind, .system, .sshMethod, .location, .login, .hostService:
+        case .kind, .system, .sshMethod, .location, .login, .hostService, .awayMethod:
             EmptyView()
         }
     }
@@ -424,6 +442,33 @@ struct AddHostGuideView: View {
             .padding(.top, 10)
         } label: {
             Text("Enter It Manually").foregroundStyle(.palette(.ink))
+        }
+        .guideCard()
+    }
+
+    private var publicAddressField: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            pairField(.publicAddress, label: "Public IP or domain name", text: $model.publicAddress, prompt: "203.0.113.5")
+            if let problem = model.publicAddressProblem, problem != .invalid || focus != .publicAddress {
+                Text(verbatim: problem.text)
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.destructive))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("guide.publicAddress.problem")
+            }
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("On a device using the host’s network, search the web for “what is my IP”, then type the numbers here.")
+                    Text("Many home networks get a new number from time to time. If it changes, set this up again.")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6)
+            } label: {
+                Text("How do I find this?").foregroundStyle(.palette(.ink))
+            }
+            .font(.footnote)
+            .accessibilityIdentifier("guide.help.publicAddress")
         }
         .guideCard()
     }
@@ -580,6 +625,7 @@ struct AddHostGuideView: View {
         case .pairingCode: "pairingCode"
         case .password: "password"
         case .privateKey: "privateKey"
+        case .publicAddress: "publicAddress"
         }
     }
 
@@ -726,7 +772,7 @@ struct AddHostGuideView: View {
 
     /// 長說明的兩頁(安裝、配對)在最大字級時,固定在底部的面板會蓋掉大半畫面:改放在內容最後、跟著捲(同中繼引導)。
     private var panelScrollsWithContent: Bool {
-        dynamicTypeSize.isAccessibilitySize && (step == .install || step == .pair || step == .herdrSetup)
+        dynamicTypeSize.isAccessibilitySize && (step == .install || step == .pair || step == .publicSetup || step == .herdrSetup)
     }
 
     /// 固定在底部的面板;跟著內容捲的頁面這裡是空的。
@@ -832,6 +878,29 @@ struct AddHostGuideView: View {
                     model.advance()
                 }
             }
+        case .networkScope:
+            option("sameNetwork", "Only at home", detail: "On the same Wi-Fi as that host", symbol: "house") { model.stayOnSameNetwork() }
+            option("away", "Away from home too", detail: "Set this up now so it works everywhere", symbol: "globe") {
+                model.connectFromAnywhere()
+            }
+        case .awayMethod:
+            if model.offersRelaySetup {
+                option(
+                    "relay", "Relay Mode", detail: "Recommended · no router setup needed", symbol: "antenna.radiowaves.left.and.right"
+                ) { showRelaySetup = true }
+            }
+            option(
+                "publicAddress", "Set Up a Public Address", detail: "Needs a public IP or domain name, and access to your router",
+                symbol: "wifi.router") { model.usePublicAddress() }
+        case .publicSetup:
+            if scanSource.isAvailable {
+                primary("Scan QR Code", id: "guide.scan", enabled: true) { scanning = true }
+                Button("Enter It Manually") { model.enterPublicPairing() }
+                    .secondaryInlineButton()
+                    .accessibilityIdentifier("guide.enterManually")
+            } else {
+                primary("Next", id: "guide.next", enabled: true) { model.enterPublicPairing() }
+            }
         case .system:
             option("macOS", "Mac", symbol: "laptopcomputer") { model.choose(.macOS) }
             option("linux", "Linux", symbol: "server.rack") { model.choose(.linux) }
@@ -875,7 +944,7 @@ struct AddHostGuideView: View {
             .font(.footnote)
         case .credential, .keySetup:
             primary("Test Connection", id: "guide.next", enabled: model.canAdvance) { model.advance() }
-        case .details:
+        case .details, .publicAddress:
             primary("Next", id: "guide.next", enabled: model.canAdvance) {
                 focus = nil
                 model.advance()

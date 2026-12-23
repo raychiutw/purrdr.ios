@@ -471,7 +471,7 @@ struct HTTPSDeviceTokenRejectionTests {
         let hostOffline = HostErrorText.message(for: HostServiceError.unreachable)
 
         #expect(notOnTailnet == String(localized: "Tailscale is off on this device. Turn it on, then try again."))
-        #expect(hostOffline == String(localized: "The host didn’t answer. Make sure it’s awake and connected to Tailscale."))
+        #expect(hostOffline == String(localized: "The host didn’t answer. Make sure it’s awake. If you use Tailscale, make sure it’s on for both devices."))
     }
 
     @Test("協定版本不相容：說明要更新的是主機服務還是 Purrdr;herdr 太舊時說明更新 herdr")

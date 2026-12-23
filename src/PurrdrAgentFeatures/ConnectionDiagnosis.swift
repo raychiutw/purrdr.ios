@@ -52,10 +52,9 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
 
     /// - Parameters:
     ///   - method: 連線方式;`nil` 時用兩種方式都適用的說法(當作 SSH 的段落)。
-    ///   - host: SSH 主機的位址;用來判斷是不是在外面連(`isOutside(host:)`),不知道就當作不是。
+    ///   - host: 主機的位址;用來判斷能在哪裡用(`HostReach`),不知道就當作不是在外面連。
     package init(method: HostConfiguration.ConnectionMethod?, host: String? = nil, error: any Error) {
-        let outside = host.map(Self.isOutside(host:)) ?? false
-        let finding = Self.finding(for: error, method: method, outside: outside)
+        let finding = Self.finding(for: error, method: method, reach: host.flatMap(HostReach.init(host:)))
         let kinds = Self.kinds(for: method)
         segments = kinds.enumerated().map { position, kind in
             guard let failed = finding.kind, let index = kinds.firstIndex(of: failed) else {
@@ -81,20 +80,20 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
     }
 
     /// 唯一一處依錯誤分支:哪一段出問題、headline 與步驟。
-    private static func finding(for error: any Error, method: HostConfiguration.ConnectionMethod?, outside: Bool) -> Finding {
+    private static func finding(for error: any Error, method: HostConfiguration.ConnectionMethod?, reach: HostReach?) -> Finding {
         if let relay = relayFinding(for: error, method: method) { return relay }
         switch error {
         case SSHConnectionError.hostNotFound, SSHConnectionError.timedOut, SSHConnectionError.unreachable,
              SSHConnectionError.channelRejected, SSHConnectionError.tailscaleCheckCancelled,
              SSHConnectionError.tailscaleCheckTimedOut, HostServiceError.notOnTailnet, HostServiceError.hostNotFound:
-            return unreachable(method, outside: outside)
-        case HostServiceError.unreachable where method != .https:
-            return unreachable(method, outside: outside)
+            return unreachable(method, reach: reach)
+        case HostServiceError.unreachable where method != .https || reach == .sameNetwork:
+            return unreachable(method, reach: reach)
         case SSHConnectionError.connectionLost, HostServiceError.connectionLost:
             // 中途斷線不能斷定是哪一段:保守地歸網路,說「連線中斷」。
             return Finding(
                 kind: .network, headline: String(localized: "The connection dropped"),
-                steps: [Step(String(localized: "Try again."))] + reachSteps(method, outside: outside))
+                steps: [Step(String(localized: "Try again."))] + reachSteps(method, reach: reach))
         case SSHConnectionError.connectionRefused:
             // 對方通常是沒開讓其他裝置連進來的功能,不是登入被拒。
             return Finding(
@@ -147,7 +146,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         default:
             return Finding(
                 kind: nil, headline: String(localized: "Can’t connect to the host"),
-                steps: reachSteps(method, outside: outside))
+                steps: reachSteps(method, reach: reach))
         }
     }
 
@@ -248,35 +247,20 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
             steps: [Step(String(localized: "On the host, run this to check Purrdr:"), command: "purrdr status")])
     }
 
-    private static func unreachable(_ method: HostConfiguration.ConnectionMethod?, outside: Bool) -> Finding {
-        Finding(kind: .network, headline: String(localized: "Can’t reach the host"), steps: reachSteps(method, outside: outside))
+    private static func unreachable(_ method: HostConfiguration.ConnectionMethod?, reach: HostReach?) -> Finding {
+        Finding(kind: .network, headline: String(localized: "Can’t reach the host"), steps: reachSteps(method, reach: reach))
     }
 
-    /// 位址看起來是在外面連(對外 IP 或網域):不是私有網段、`.local`、單一名稱,也不是 Tailscale。
-    /// 判斷不準時偏向「不是」,維持原本同一個網路的說法。
-    /// IPv6:ULA(fc00::/7)與 link-local(fe80::/10)是內網;其餘 IPv6 判斷不準,也視為不是。
-    package static func isOutside(host: String) -> Bool {
-        let name = host.trimmingCharacters(in: .whitespaces).lowercased()
-        let internalSuffixes = [".local", ".lan", ".home", ".internal", ".corp", ".ts.net"]
-        guard !name.isEmpty, name != "localhost", !name.contains(":"), name.contains("."),
-              !internalSuffixes.contains(where: name.hasSuffix) else { return false }
-        let octets = name.split(separator: ".", omittingEmptySubsequences: false).compactMap { Int($0) }
-        guard octets.count == 4, name.split(separator: ".").count == 4 else { return true }
-        switch (octets[0], octets[1]) {
-        case (10, _), (127, _), (192, 168), (169, 254), (172, 16...31), (100, 64...127): return false
-        default: return true
-        }
-    }
-
-    private static func reachSteps(_ method: HostConfiguration.ConnectionMethod?, outside: Bool = false) -> [Step] {
+    private static func reachSteps(_ method: HostConfiguration.ConnectionMethod?, reach: HostReach?) -> [Step] {
         let awake = Step(String(localized: "Make sure the host is awake."))
         if method == .relay { return [Step(String(localized: "Check this iPhone’s internet connection.")), awake] }
-        if method == .openSSH {
-            if outside {
-                return [awake, Step(String(localized: "Set up your router first so connections from outside can reach this host."))]
-            }
-            return [awake, Step(String(localized: "Make sure this iPhone is on the same network as the host."))]
+        let sameNetwork = Step(String(localized: "Make sure this iPhone is on the same network as the host."))
+        let router = Step(String(localized: "Set up your router first so connections from outside can reach this host."))
+        if method == .openSSH { return [awake, reach == .anywhere ? router : sameNetwork] }
+        if method == .https, reach == .sameNetwork {
+            return [sameNetwork, awake, Step(String(localized: "On the host, run this to check Purrdr:"), command: "purrdr status")]
         }
+        if method == .https, reach == .anywhere { return [awake, router] }
         return [
             Step(String(localized: "Turn on Tailscale on this iPhone.")), awake,
             Step(String(localized: "On the host, run this to check Tailscale is on:"), command: "tailscale status"),

@@ -231,11 +231,11 @@ package enum HostErrorText {
         case .hostServiceUpdateRequired(_, nil):
             HostServiceUpdateHint.updateRequired(installedVersion: nil)
         case .hostNotFound:
-            String(localized: "Couldn’t find this host. Check the address, and that Tailscale is on for this device.")
+            String(localized: "Couldn’t find this host. Check the address and this device’s network. If you use Tailscale, make sure it’s on.")
         case .notOnTailnet:
             String(localized: "Tailscale is off on this device. Turn it on, then try again.")
         case .unreachable:
-            String(localized: "The host didn’t answer. Make sure it’s awake and connected to Tailscale.")
+            String(localized: "The host didn’t answer. Make sure it’s awake. If you use Tailscale, make sure it’s on for both devices.")
         case .hostServiceNotRunning:
             String(localized: "The host is reachable, but the Purrdr host service isn’t running. Start it on the host, then try again.")
         case .connectionLost:

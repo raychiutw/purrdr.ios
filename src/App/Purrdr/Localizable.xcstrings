@@ -2777,6 +2777,17 @@
         }
       }
     },
+    "Away from home too" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外面也要用"
+          }
+        }
+      }
+    },
     "Back" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5204,6 +5215,17 @@
         }
       }
     },
+    "Couldn’t find this host. Check the address and this device’s network. If you use Tailscale, make sure it’s on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到這台主機。請檢查位址和這支裝置的網路；有用 Tailscale 的話，確認它開著。"
+          }
+        }
+      }
+    },
     "Couldn’t find this host. Check the address, and that Tailscale is on for this device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7163,6 +7185,17 @@
         }
       }
     },
+    "Enter only an IP address or a domain name, like 203.0.113.5 or home.example.com." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只要填 IP 或網域名稱，例如 203.0.113.5 或 home.example.com。"
+          }
+        }
+      }
+    },
     "Enter the new code here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7412,6 +7445,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成設定"
+          }
+        }
+      }
+    },
+    "Finish on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到主機上完成設定"
           }
         }
       }
@@ -8433,6 +8477,17 @@
         }
       }
     },
+    "How do you want to connect when you’re away?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外面要怎麼連線？"
+          }
+        }
+      }
+    },
     "How to Install the Host Service" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8583,6 +8638,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到 purrdr pair 時，請開一個新的終端機視窗再試，或改用安裝完成時印出的完整路徑執行。"
+          }
+        }
+      }
+    },
+    "If that host asks to allow incoming connections, allow it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台主機問要不要允許連線時，選允許。"
           }
         }
       }
@@ -10045,6 +10111,17 @@
         }
       }
     },
+    "Many home networks get a new number from time to time. If it changes, set this up again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "很多家用網路的數字過一陣子會變。變了就再設定一次。"
+          }
+        }
+      }
+    },
     "Markdown" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10470,6 +10547,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要你優先"
+          }
+        }
+      }
+    },
+    "Needs a public IP or domain name, and access to your router" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要對外 IP 或網域，還要能設定路由器"
           }
         }
       }
@@ -11860,6 +11948,17 @@
         }
       }
     },
+    "On a device using the host’s network, search the web for “what is my IP”, then type the numbers here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用主機那邊網路上的裝置，上網搜尋「我的 IP」，再把看到的數字填到這裡。"
+          }
+        }
+      }
+    },
     "On that Linux host, open Terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12153,6 +12252,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在主機上開啟終端機，執行："
+          }
+        }
+      }
+    },
+    "On your router, forward TCP port %@ to port %@ on that host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到路由器的設定，把 TCP 埠 %1$@ 轉到那台主機的埠 %2$@。"
           }
         }
       }
@@ -13511,6 +13621,17 @@
         }
       }
     },
+    "Public IP or domain name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對外 IP 或網域名稱"
+          }
+        }
+      }
+    },
     "Public Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14554,6 +14675,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建議 · 不用密碼也不用金鑰，在哪裡都連得到"
+          }
+        }
+      }
+    },
+    "Recommended · no router setup needed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推薦 · 不用設定路由器"
           }
         }
       }
@@ -16083,6 +16215,17 @@
         }
       }
     },
+    "Set Up a Public Address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定外部位址"
+          }
+        }
+      }
+    },
     "Set Up herdr" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16101,6 +16244,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "到「設定」App 設定裝置密碼後才能使用 App 鎖。"
+          }
+        }
+      }
+    },
+    "Set this up now so it works everywhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在設定好，到哪裡都連得到"
           }
         }
       }
@@ -19204,13 +19358,13 @@
         }
       }
     },
-    "The host didn’t answer. Make sure it’s awake and connected to Tailscale." : {
+    "The host didn’t answer. Make sure it’s awake. If you use Tailscale, make sure it’s on for both devices." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機沒有回應。請確認主機沒有睡眠，並且連上 Tailscale。"
+            "value" : "主機沒有回應。請確認它醒著；有用 Tailscale 的話，確認兩邊都開著。"
           }
         }
       }
@@ -19585,6 +19739,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個 Pane 裡的程式已結束。"
+          }
+        }
+      }
+    },
+    "The public IP or domain name of the network the host is on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機那邊網路的對外 IP 或網域名稱。"
           }
         }
       }
@@ -20124,6 +20289,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個位址不是 Purrdr 主機服務。請檢查位址和 Port。"
+          }
+        }
+      }
+    },
+    "This address only works at home. Enter the public IP or domain name instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個位址只有在家裡連得到。請改填對外 IP 或網域名稱。"
+          }
+        }
+      }
+    },
+    "This address only works on the same network as the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個位址要跟主機在同一個網路才連得到。"
+          }
+        }
+      }
+    },
+    "This address only works on the same network as the host. To connect away from home too, use Relay Mode, or enter a public IP or domain name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個位址要跟主機在同一個網路才連得到。在外面也要用的話，請改用中繼模式，或填對外 IP 或網域名稱。"
           }
         }
       }
@@ -21481,6 +21679,17 @@
         }
       }
     },
+    "This is a Tailscale address. Enter the public IP or domain name instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是 Tailscale 的位址。請改填對外 IP 或網域名稱。"
+          }
+        }
+      }
+    },
     "This is a public key. Paste the private key file instead (the one without .pub)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22776,6 +22985,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟後，就能看到這台主機上的檔案。"
+          }
+        }
+      }
+    },
+    "Turn off Wi-Fi on this iPhone, then scan the new QR code. That checks it works away from home." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關掉這支 iPhone 的 Wi-Fi，再掃描新的 QR code，順便確認在外面也連得到。"
           }
         }
       }
@@ -24111,6 +24331,17 @@
         }
       }
     },
+    "What’s the public address?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部位址是什麼？"
+          }
+        }
+      }
+    },
     "When a list appears, press Enter to install." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24206,6 +24437,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你要從哪裡連線？"
+          }
+        }
+      }
+    },
+    "Where will you use this host?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你會在哪裡用這台主機？"
           }
         }
       }
