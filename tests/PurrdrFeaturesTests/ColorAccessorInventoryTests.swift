@@ -1,24 +1,20 @@
 import Testing
+@testable import PurrdrDesign
 
-/// 取色入口窮舉(#1596、#1610):能碰到表格色值的只有 `PurrdrDesign` 與轉接檔(`DesignBoundaryTests`),
-/// 這些檔案裡每一個回傳 `Color`／`UIColor` 的宣告都要登記它在 `TokenOverrideTests`(iOS)由哪一段涵蓋;
+/// 取色入口窮舉(#1596、#1610):能碰到表格色值的只有 `PurrdrDesign`(`Token` 是 internal),
+/// 它的每一個回傳 `Color`／`UIColor` 的宣告都要登記在 `TokenOverrideTests`(iOS)由哪一段涵蓋;
 /// 新增入口沒登記就紅,登記的涵蓋寫法不在測試裡也紅。
 @Suite("取色入口窮舉")
 struct ColorAccessorInventoryTests {
-    static let adapters: Set<String> = ["Palette.swift", "Palette+Syntax.swift"]
-
     /// 「檔名.名稱(參數標籤)」→(屬性沒有括號;同名 overload 各自登記) `TokenOverrideTests` 裡涵蓋它的寫法。
     static let covered: [String: String] = [
-        "SurfaceViews.swift.color": "token.color", "SurfaceViews.swift.uiColor": "token.uiColor",
         "SurfaceViews.swift.surfaceMark(_:)": "Color.surfaceMark(mark)", "SurfaceViews.swift.app(_:)": "UIColor.app(mark)",
         "SurfaceViews.swift.appInlineCode(inBubble:)": "UIColor.appInlineCode(", "SurfaceViews.swift.appBubble(user:)": "UIColor.appBubble(",
         "ListRow.swift.pressedRow(over:)": "UIColor.pressedRow(over:",
         // 解析入口本身:下面每一個入口都經它。
         "Resolution.swift.color": "token.color", "Resolution.swift.uiColor": "token.uiColor",
-        "Palette.swift.color": "token.color", "Palette.swift.uiColor": "token.uiColor",
-        "Palette.swift.textColor": "token.color", "Palette.swift.palette(_:)": "token.color",
-        "Palette+Syntax.swift.color(for:)": "CodeSyntaxPalette.color(for:",
-        "WidgetColor.swift.color": "role.color",
+        "PaletteColor.swift.color": "role.color", "PaletteColor.swift.uiColor": "role.uiColor",
+        "PaletteColor.swift.palette(_:)": "Color.palette(role)",
         "SurfaceViews.swift.resolve(in:)": "token.color",
     ]
 
@@ -60,7 +56,7 @@ struct ColorAccessorInventoryTests {
 
     @Test("每個取色入口都登記且有涵蓋")
     func everyAccessorIsCovered() throws {
-        let files = SourceScan.files(.design) + SourceScan.files(.features).filter { Self.adapters.contains($0.name) }
+        let files = SourceScan.files(.design)
         let found = Set(files.flatMap { file in Self.accessors(in: file).map { "\(file.name).\($0)" } })
         let registered = Set(Self.covered.keys)
         #expect(found.subtracting(registered).isEmpty, "新的取色入口,請在 TokenOverrideTests 涵蓋後登記:\(found.subtracting(registered).sorted())")

@@ -373,7 +373,7 @@ struct CodeBlockView: View {
         var result = AttributedString()
         for segment in segments {
             var run = AttributedString(segment.text)
-            if let kind = segment.kind { run.foregroundColor = CodeSyntaxPalette.color(for: kind) }
+            if let kind = segment.kind { run.foregroundColor = kind.paletteColor.color }
             result += run
         }
         return result

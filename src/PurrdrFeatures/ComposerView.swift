@@ -1086,11 +1086,11 @@ final class KeyHandlingTextView: UITextView {
         }
         guard force || Self.merged(current) != Self.merged(tokens) else { return }
         storage.beginEditing()
-        storage.addAttribute(.foregroundColor, value: PaletteToken.ink.uiColor, range: whole)
+        storage.addAttribute(.foregroundColor, value: PaletteColor.ink.uiColor, range: whole)
         for token in tokens { storage.addAttribute(.foregroundColor, value: commandTint, range: token) }
         storage.endEditing()
         // 接著打的字照一般顏色，不延續指令的綠色。
-        typingAttributes[.foregroundColor] = PaletteToken.ink.uiColor
+        typingAttributes[.foregroundColor] = PaletteColor.ink.uiColor
     }
 
     /// 相鄰的範圍併成一段(屬性的連續區段會合併，比較前先對齊)。
@@ -1107,7 +1107,7 @@ final class KeyHandlingTextView: UITextView {
     }
 
     /// 指令著色:綠色文字 `accent-text`。
-    private var commandTint: UIColor { PaletteToken.accentText.uiColor }
+    private var commandTint: UIColor { PaletteColor.accentText.uiColor }
 
     /// 輸入元件的 tint 是選取色(App 主色綠,#1366):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。
     /// 指令著色仍用繼承來的主色(`commandTint`)。

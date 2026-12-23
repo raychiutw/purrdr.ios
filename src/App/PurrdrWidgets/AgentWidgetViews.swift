@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 頭像槽位對到色票角色(窮舉:新增槽位要在這裡回答)。
 extension AgentAvatarSlot {
-    var color: WidgetColor {
+    var color: PaletteColor {
         switch self {
         case .slot1: .avatar1
         case .slot2: .avatar2
@@ -37,9 +37,9 @@ extension LiveActivityRowState {
     /// 和聊天列同一組角色:需要你、工作中、完成(閒置)。
     var color: Color {
         switch self {
-        case .waiting: WidgetColor.statusNeedsYou.color
-        case .running, .unknown: WidgetColor.statusWorking.color
-        case .done: WidgetColor.statusIdle.color
+        case .waiting: PaletteColor.statusNeedsYou.color
+        case .running, .unknown: PaletteColor.statusWorking.color
+        case .done: PaletteColor.statusIdle.color
         }
     }
 }
@@ -61,13 +61,13 @@ struct AgentAvatarView: View {
                     .font(.footnote.bold())
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
-                    .foregroundStyle(WidgetColor.onFill.color)
+                    .foregroundStyle(PaletteColor.onFill.color)
             }
             .overlay(alignment: .bottomTrailing) {
                 Circle()
                     .fill(row.state.color)
                     .frame(width: 10, height: 10)
-                    .overlay(Circle().strokeBorder(WidgetColor.avatarDotRing.color, lineWidth: 1))
+                    .overlay(Circle().strokeBorder(PaletteColor.avatarDotRing.color, lineWidth: 1))
                     .offset(x: 2, y: 2)
             }
             .padding(.trailing, 2)
@@ -91,19 +91,19 @@ struct AgentRowView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: text.title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(WidgetColor.ink.color)
+                        .foregroundStyle(PaletteColor.ink.color)
                         .lineLimit(1)
                     if !text.detail.isEmpty {
                         Text(verbatim: text.detail)
                             .font(.caption2)
-                            .foregroundStyle(WidgetColor.inkSecondary.color)
+                            .foregroundStyle(PaletteColor.inkSecondary.color)
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 4)
                 Text(row.state.label)
                     .font(.caption)
-                    .foregroundStyle((row.state == .waiting ? WidgetColor.statusNeedsYou : .inkSecondary).color)
+                    .foregroundStyle((row.state == .waiting ? PaletteColor.statusNeedsYou : .inkSecondary).color)
                     .lineLimit(1)
             }
             .accessibilityElement(children: .ignore)
@@ -121,7 +121,7 @@ struct AgentCardView: View {
         if content.isEmpty {
             Text("No agents are working")
                 .font(.subheadline)
-                .foregroundStyle(WidgetColor.inkSecondary.color)
+                .foregroundStyle(PaletteColor.inkSecondary.color)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 if content.needsYou > 0 {
@@ -129,7 +129,7 @@ struct AgentCardView: View {
                     Link(destination: LiveActivityLink.overviewURL) {
                         Text("\(content.needsYou) need you")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(WidgetColor.statusNeedsYou.color)
+                            .foregroundStyle(PaletteColor.statusNeedsYou.color)
                     }
                 }
                 let shown = Array(content.rows.prefix(maximumRows))
@@ -141,7 +141,7 @@ struct AgentCardView: View {
                 if extra > 0 {
                     Text("+\(extra) more")
                         .font(.caption2)
-                        .foregroundStyle(WidgetColor.inkSecondary.color)
+                        .foregroundStyle(PaletteColor.inkSecondary.color)
                 }
             }
         }

@@ -111,7 +111,7 @@ final class MarkdownSegmentTextView: UITextView {
     private let selectionMenu = SelectionMenuPresenter()
     var openURL: OpenURLAction?
     /// 連結與選取範圍的顏色;使用者泡泡(綠底)換成泡泡上的字色。
-    var textTint: UIColor = PaletteToken.accentText.uiColor {
+    var textTint: UIColor = PaletteColor.accentText.uiColor {
         didSet { tintColorDidChange() }
     }
     /// 在泡泡裡(決定行內程式碼的底色)。這個類別只能用 `init(frame:textContainer:)` 建立
@@ -399,7 +399,7 @@ enum MarkdownTextAttributes {
         for document: MarkdownTextDocument, traits: UITraitCollection, codeBackground: UIColor = .appInlineCode(inBubble: true)
     ) -> NSAttributedString {
         let bodyFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
-        let ink = PaletteToken.onBubbleAgent.uiColor
+        let ink = PaletteColor.onBubbleAgent.uiColor
         let result = NSMutableAttributedString(
             string: document.text, attributes: [.font: bodyFont, .foregroundColor: ink])
         let listIndents = listIndents(for: document, font: bodyFont)

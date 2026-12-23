@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 頁內按鈕的種類(spec #862、ADR-0025):主要是實心,次要是沒有底色的文字按鈕。
@@ -29,22 +30,10 @@ enum InlineButtonSpacing {
     static let textToPlain: CGFloat = 24
 }
 
-extension ContrastPalette {
-    /// 依深淺色與增加對比取值。
-    func value(isDark: Bool, highContrast: Bool) -> ThemeColor {
-        switch (isDark, highContrast) {
-        case (false, false): light
-        case (true, false): dark
-        case (false, true): lightHighContrast
-        case (true, true): darkHighContrast
-        }
-    }
-}
-
 /// 頁內按鈕外觀的純規則(可單元測試)。深淺色與增加對比由色票解析。
 enum InlineButtonAppearance {
     /// 文字按鈕的字色;實心回 `nil`。
-    static func textToken(kind: InlineButtonKind) -> PaletteToken? {
+    static func textToken(kind: InlineButtonKind) -> PaletteColor? {
         switch kind {
         case .primary: nil
         case .secondary: .accentText

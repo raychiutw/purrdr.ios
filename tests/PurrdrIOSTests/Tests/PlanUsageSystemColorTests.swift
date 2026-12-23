@@ -1,5 +1,6 @@
 #if os(iOS)
 import Testing
+@testable import PurrdrDesign
 import UIKit
 @testable import PurrdrFeatures
 
@@ -23,7 +24,7 @@ struct PlanUsageSystemColorTests {
 
     @Test("深色與深色增加對比:70% 級距解析出的顏色就是 UIColor.systemOrange 在同特徵下的值")
     func darkIsTheRealSystemOrange() {
-        let low = PaletteToken.usageLow.uiColor
+        let low = PaletteColor.usageLow.uiColor
         for high in [false, true] {
             let traits = Self.traits(dark: true, high: high)
             #expect(Self.components(low, traits) == Self.components(.systemOrange, traits), "dark high=\(high)")
@@ -32,7 +33,7 @@ struct PlanUsageSystemColorTests {
 
     @Test("淺色:70% 級距不是系統橙(系統橙對白底只有 2.2:1,所以用自訂色)")
     func lightIsCustom() {
-        let low = PaletteToken.usageLow.uiColor
+        let low = PaletteColor.usageLow.uiColor
         for high in [false, true] {
             let traits = Self.traits(dark: false, high: high)
             #expect(Self.components(low, traits) != Self.components(.systemOrange, traits), "light high=\(high)")

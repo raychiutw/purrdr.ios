@@ -12,14 +12,14 @@ struct SelectionAppearanceTests {
         .appending(path: "src/PurrdrFeatures")
 
     @Test("選取列的主要、次要與狀態文字對選取底 ≥ 4.5:1(增加對比 ≥ 7:1)",
-          arguments: [PaletteToken.ink, .inkSecondary, .statusWorking, .statusNeedsYou])
-    func textOnSelectionMeetsHIG(token: PaletteToken) {
+          arguments: [PaletteColor.ink, .inkSecondary, .statusWorking, .statusNeedsYou])
+    func textOnSelectionMeetsHIG(token: PaletteColor) {
         let selected = surfaceStyle(for: .selectedRow, on: .groupedList, in: .groupedList).fill
         for isDark in [false, true] {
             for highContrast in [false, true] {
-                let ratio = token.values.value(isDark: isDark, highContrast: highContrast)
+                let ratio = token.token.values.value(isDark: isDark, highContrast: highContrast)
                     .contrastRatio(with: selected.values.value(isDark: isDark, highContrast: highContrast))
-                #expect(ratio >= (highContrast ? 7 : 4.5), "\(token.rawValue) 深色 \(isDark) 高對比 \(highContrast):\(ratio)")
+                #expect(ratio >= (highContrast ? 7 : 4.5), "\(token.token.rawValue) 深色 \(isDark) 高對比 \(highContrast):\(ratio)")
             }
         }
     }

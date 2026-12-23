@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 清單裡的動作列顏色規則(#638、#639,spec #634)。原始碼守門,prior art:`ProminentFillUsageTests`。
 /// 一般動作列:SwiftUI 的 List 會把 Button 自動染成主色,要明確 `.listAction()`(文字主要色、圖示次要色)。

@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 共用的安裝步驟(#1581):上面選主機的系統,下面是那個系統的步驟與可拷貝、分享的指令。

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 終端機底部的 Claude Code 狀態列(#931):預設收起成一行摘要,點了展開成卡片原樣逐行顯示(等寬字型,不重排),

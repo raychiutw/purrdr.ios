@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 一台主機的通知列(只有新增主機引導最後一頁與加入會員流程用;主機通知的開關在主機首頁,#742):圖示、名稱、狀態與開關。VoiceOver 念「主機名稱，通知已開啟／未開啟」。

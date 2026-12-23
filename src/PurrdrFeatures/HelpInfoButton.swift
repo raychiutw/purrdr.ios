@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 列尾或區塊標題尾端的「!」說明鈕(#1153、spec #1152):符號是 HIG 標準資訊鈕 `info.circle`(不用驚嘆號,DESIGN.md)。

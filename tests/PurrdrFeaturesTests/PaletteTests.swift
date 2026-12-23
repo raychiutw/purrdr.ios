@@ -10,7 +10,7 @@ struct PaletteTests {
     enum Appearance: CaseIterable {
         case light, dark, lightHighContrast, darkHighContrast
         var isHighContrast: Bool { self == .lightHighContrast || self == .darkHighContrast }
-        func value(of palette: ContrastPalette) -> ThemeColor {
+        func value(of palette: TokenValues) -> ThemeColor {
             switch self {
             case .light: palette.light
             case .dark: palette.dark
@@ -29,7 +29,7 @@ struct PaletteTests {
         accent on-accent accent-text bubble-user on-bubble-user bubble-agent on-bubble-agent status-working status-needs-you \
         status-idle destructive usage-ample usage-low usage-depleted badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6 \
         switch-on data-usage-wifi data-usage-cellular data-usage-other usage-track accent-wash accent-wash-strong search-highlight \
-        needs-you-wash pressed-wash usage-track-ink media-backdrop on-media on-media-secondary on-media-caption on-media-dim photo-mark \
+        needs-you-wash pressed-wash usage-track-ink media-backdrop on-media on-media-secondary on-media-caption on-media-dim photo-mark paper \
         on-fill avatar-dot-ring swipe-neutral terminal-key terminal-key-pressed terminal-key-locked terminal-key-locked-pressed \
         terminal-key-ink-dimmed
         """.split(separator: " ").map(String.init)

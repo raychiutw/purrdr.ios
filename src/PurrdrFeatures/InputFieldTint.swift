@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -15,7 +16,7 @@ extension UIColor {
     /// 輸入元件的 tint(游標、選取反白與把手、輸入法膠囊,#1366):App 綠;深色用 `accent-text`(一般同值,增加對比是亮綠)。
     static var selectionTint: UIColor {
         UIColor { traits in
-            (traits.userInterfaceStyle == .dark ? PaletteToken.accentText : .accent).uiColor.resolvedColor(with: traits)
+            (traits.userInterfaceStyle == .dark ? PaletteColor.accentText : .accent).uiColor.resolvedColor(with: traits)
         }
     }
 }

@@ -2,6 +2,7 @@ import AVFoundation
 import AVKit
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 失敗原因的畫面文字(#773);決定在 `VideoFailure`。

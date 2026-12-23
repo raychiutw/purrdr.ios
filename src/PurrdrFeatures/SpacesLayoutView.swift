@@ -159,7 +159,7 @@ private struct LayoutTabView: View {
 enum LayoutBlockSurface {
     static let agent = SurfaceMark.layoutAgent
     static let terminal = SurfaceMark.layoutShell
-    static let border = PaletteToken.separator
+    static let border = PaletteColor.separator
 }
 
 /// 一個 pane 方塊。Agent 用填色、shell 用中性色;「需要你」用橙色 `!` 符號加中性底(不只靠顏色);聚焦的 pane 有 2pt tint 外環。

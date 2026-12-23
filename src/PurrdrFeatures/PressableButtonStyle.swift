@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 可點列、卡片與縮圖的共用按壓樣式(#234):按下時依 `PressFeedback` 畫中性灰或變暗，不用主色。

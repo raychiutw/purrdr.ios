@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 檔案頁的文字檔編輯入口(#1140):編輯器 sheet(「Edit」在列的長按選單,見 `FolderBrowserModel.editAction`)。

@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 圖片卡片(#225)與檔案卡片開啟(#228)的環境:這台主機的載入狀態與聊天的存取範圍。
@@ -101,7 +102,8 @@ enum AgentImageDecoder {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return nil }
         let target = CGRect(x: 0, y: 0, width: width, height: height)
-        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        // PDF 的紙色:固定的白,不隨外觀變。
+        context.setFillColor(PaletteColor.paper.color.resolve(in: EnvironmentValues()).cgColor)
         context.fill(target)
         context.concatenate(page.getDrawingTransform(.cropBox, rect: target, rotate: 0, preserveAspectRatio: true))
         context.drawPDFPage(page)

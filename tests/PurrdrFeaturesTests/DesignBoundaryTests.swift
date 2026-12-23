@@ -5,7 +5,7 @@ import Testing
 @testable import PurrdrFeatures
 
 /// 色票模組 `PurrdrDesign` 的界線(#1594):色值與 token 是 internal、模組不依賴任何東西、可攜核心與上層功能 model 看不到它,
-/// 暫時出口(`Transition.swift`,#1597 移除)只給轉接檔用。
+/// 畫面只挑得到公開的角色(`PaletteColor`、`SurfaceMark`……),沒有字串鍵取色。
 @Suite("色票模組界線")
 struct DesignBoundaryTests {
     static let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -26,16 +26,6 @@ struct DesignBoundaryTests {
         Set(sources(folder).filter { $0.text.containsBytes(literal) && code($0.text).contains(where: predicate) }.map(\.path))
     }
 
-    @Test("暫時出口只有轉接檔用得到")
-    func transitionExportsAreUsedOnlyByAdapters() {
-        #expect(Self.files(in: "src", mentioning: "TransitionPalette.", matching: { $0.containsBytes("TransitionPalette.") }) == [
-            "src/PurrdrFeatures/Palette.swift",
-        ])
-        #expect(Self.files(in: "src", mentioning: "ContrastPalette(named:", matching: { $0.containsBytes("ContrastPalette(named:") }) == [
-            "src/PurrdrFeatures/Palette+Syntax.swift",
-        ])
-    }
-
     @Test("正式程式不用 @testable 或 @_spi")
     func productionCodeUsesNoBackDoor() {
         for literal in ["@testable import Purrdr", "@_spi"] {
@@ -47,7 +37,7 @@ struct DesignBoundaryTests {
     func valuesAreInternal() {
         let exposed = Self.sources("src/PurrdrDesign").flatMap { file in
             Self.code(file.text).filter { line in
-                line.contains(/^(public|package|open)\b.*\b(enum Token|struct TokenSpec|struct RGB|struct Shade|enum BrandColor|var spec|var shade|var elevatedShade)\b/)
+                line.contains(/^(public|package|open)\b.*\b(enum Token|struct TokenSpec|struct RGB|struct Shade|enum BrandColor|enum ColorRole|enum SystemColor|enum ResolvedColor|struct Appearance|var spec|var shade|var elevatedShade|var token)\b/)
             }.map { "\(file.path): \($0)" }
         }
         #expect(exposed.isEmpty, "\(exposed)")
@@ -70,16 +60,17 @@ struct DesignBoundaryTests {
         #expect(Self.files(in: folder, mentioning: "import PurrdrDesign", matching: { $0.hasSuffix("import PurrdrDesign") }).isEmpty)
     }
 
-    @Test("色票清單的每個 PaletteToken 在表格裡都有同名的一筆,順序相同")
-    func paletteTokensExistInTheTable() {
-        // 底色不在 `PaletteToken`(#1596):其餘名稱與順序和表格的色票清單一致。
+    @Test("畫面能挑的角色對到同名的 token,順序同表格;底色挑不到")
+    func rolesMatchTheTable() {
+        // 底色不在 `PaletteColor`(#1596):其餘名稱與順序和表格一致。
         let surfaces: Set<Token> = [
             .page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised,
             .bubbleUser, .bubbleAgent, .disabledFill,
             // 只由 `PurrdrDesign` 的修飾用到。
             .switchOn, .terminalKey, .terminalKeyPressed, .terminalKeyLocked, .terminalKeyLockedPressed,
         ]
-        #expect(PaletteToken.allCases.map(\.rawValue) == Token.paletteCases.filter { !surfaces.contains($0) }.map(\.rawValue))
+        #expect(PaletteColor.allCases.map(\.token) == Token.allCases.filter { !surfaces.contains($0) })
+        #expect(PaletteColor.allCases.allSatisfy { "\($0)" == "\($0.token)" })
     }
 
     @Test("每一筆都有用途說明;前景出現的底與分層的底都是底色")
@@ -98,16 +89,15 @@ struct DesignBoundaryTests {
         sources("src/PurrdrFeatures") + sources("src/App/PurrdrWidgets")
     }
 
-    @Test("畫面不自己挑外觀、不帶備援值:顏色一律由表格的解析入口取得")
+    @Test("畫面不自己挑外觀、不帶備援值:顏色一律由角色取得")
     func screensDoNotPickAppearances() {
         let picks = Self.screenSources().flatMap { file in
-            // 兩條規則都要這兩段字之一;Swift Regex 在 Debug 建置下很慢,先快篩(#1625)。
-            Self.code(file.text).filter { $0.containsBytes("Color(") || $0.containsBytes("TransitionPalette.") }.filter { line in
+            // 命中的行一定含 `Color(`;Swift Regex 在 Debug 建置下很慢,先快篩(#1625)。
+            Self.code(file.text).filter { $0.containsBytes("Color(") }.filter { line in
                 line.contains(/\b(UI|NS)?Color\((uiColor: *)?[A-Za-z0-9_.()\[\]": -]*\.(light|dark|lightHighContrast|darkHighContrast|normal|highContrast)\b/)
-                    || (line.contains("TransitionPalette.") && (line.contains("??") || line.contains(".shade") || line.contains(".system")))
             }.map { "\(file.path): \($0)" }
         }
-        #expect(picks.isEmpty, "改用 `TransitionPalette.color(…).color／uiColor`:\n\(picks.joined(separator: "\n"))")
+        #expect(picks.isEmpty, "改用 `.palette(…)`:\n\(picks.joined(separator: "\n"))")
     }
 
     @Test("公開的品牌 hex 只給後台 wire、Demo 預覽頁與 UI 測試假後台,畫面不得拿來組色")

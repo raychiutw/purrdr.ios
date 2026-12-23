@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 停用的填色主要按鈕(#726):深色模式下強制的字色與填色不會跟著停用變淡,會變成看不見的一塊黑。
 /// 原始碼守門,prior art:`ProminentFillUsageTests`。

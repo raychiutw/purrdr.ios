@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 對話頂部的跨聊天「需要你」橫幅(#530、spec #528,設計稿 N4)。

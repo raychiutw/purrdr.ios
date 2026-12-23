@@ -6,7 +6,7 @@ import UIKit
 #endif
 
 extension View {
-    /// 頁內實心按鈕的系統膠囊:填色與字色由呼叫端給(主色走 `prominentFill`,破壞性走紅色)。
+    /// 頁內實心按鈕的系統膠囊:填色與字色由呼叫端給(主色走 `accent`,破壞性走紅色)。
     func solidCapsuleButton(fill: AnyShapeStyle, onFill: AnyShapeStyle) -> some View {
         buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill)
     }
@@ -18,7 +18,7 @@ extension View {
     }
 }
 
-/// prominent 樣式的字預設是白色,改用 `onProminentFill`(色票 `on-accent`:淺色黑、深色白,#1557)。
+/// prominent 樣式的字預設是白色,改用色票 `on-accent`(淺色黑、深色白,#1557)。
 /// 停用時改用自畫的中性外觀(#726、#812):系統 prominent 的停用外觀在深色玻璃上會變黑底、字看不見,
 /// 所以停用是 `ink-secondary` 字加 `disabled-fill` 底(`DisabledProminentButtonStyle`)。
 private struct FilledProminentModifier: ViewModifier {
@@ -53,7 +53,7 @@ struct DisabledProminentButtonStyle: ButtonStyle {
 /// 大面積填色不吃它,用 `AccentFillStyle`。
 struct AccentTintStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        PaletteToken.accentText.color
+        PaletteColor.accentText.color
     }
 }
 

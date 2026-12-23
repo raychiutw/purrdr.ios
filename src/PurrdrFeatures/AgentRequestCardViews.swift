@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// Agent 請求卡的共用外框(#762):權限核准卡與之後的提問卡(#807)都用它;標題在上,內容與動作由呼叫端放。

@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 輸入列上方的建議卡(#121、#123、#240、#382):Claude Code 回完一輪後輸入列裡的灰色「下一句」。
