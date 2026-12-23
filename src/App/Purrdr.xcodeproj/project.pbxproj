@@ -16,7 +16,7 @@
 		4D4D00000000000000000082 /* PurrdrNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4D4D00000000000000000084 /* PurrdrNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4D4D00000000000000000091 /* PurrdrNotificationContent in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D00000000000000000090 /* PurrdrNotificationContent */; };
 		4D4D000000000000000000A7 /* PurrdrNotificationContent in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D000000000000000000A8 /* PurrdrNotificationContent */; };
-		4D4D000000000000000000B1 /* PurrdrDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D000000000000000000B2 /* PurrdrDesign */; };
+		4D4D00000000000000000DE1 /* PurrdrDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D00000000000000000DE2 /* PurrdrDesign */; };
 		4D4D000000000000000000A9 /* PurrdrWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4D4D000000000000000000A1 /* PurrdrWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -157,7 +157,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D4D000000000000000000A7 /* PurrdrNotificationContent in Frameworks */,
-				4D4D000000000000000000B1 /* PurrdrDesign in Frameworks */,
+				4D4D00000000000000000DE1 /* PurrdrDesign in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -284,7 +284,7 @@
 			name = PurrdrWidgets;
 			packageProductDependencies = (
 				4D4D000000000000000000A8 /* PurrdrNotificationContent */,
-				4D4D000000000000000000B2 /* PurrdrDesign */,
+				4D4D00000000000000000DE2 /* PurrdrDesign */,
 			);
 			productName = PurrdrWidgets;
 			productReference = 4D4D000000000000000000A1 /* PurrdrWidgets.appex */;
@@ -967,7 +967,7 @@
 			package = 4D4D00000000000000000040 /* XCLocalSwiftPackageReference "../.." */;
 			productName = PurrdrNotificationContent;
 		};
-		4D4D000000000000000000B2 /* PurrdrDesign */ = {
+		4D4D00000000000000000DE2 /* PurrdrDesign */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PurrdrDesign;
 		};
