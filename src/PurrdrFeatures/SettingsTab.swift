@@ -259,7 +259,8 @@ struct SettingsTab: View {
                     onSaved: { statusCache.invalidate($0.id) },
                     onFailure: { actionError = DisplayedError(error: $0) },
                     onEdit: { flow.path.append(.connectionEdit(id, $0)) },
-                    onPair: { flow.openPairing(of: id) }
+                    onPair: { flow.openPairing(of: id) },
+                    confirmHostRemoval: { confirmDeletion($0, removingHostService: $1) }
                 )
                 .appPageContentWidth()
                 .navigationTitle("Connection Methods")
@@ -269,7 +270,8 @@ struct SettingsTab: View {
                 ConnectionEditPage(
                     hosts: hosts, hostID: id, connectionID: connection,
                     onSaved: { statusCache.invalidate($0.id) },
-                    onFinished: { flow.finishCurrentPage() }
+                    onFinished: { flow.finishCurrentPage() },
+                    confirmHostRemoval: { confirmDeletion($0, removingHostService: $1) }
                 )
                 .appPageContentWidth()
             case .allUsage:

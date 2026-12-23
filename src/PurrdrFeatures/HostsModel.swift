@@ -1876,6 +1876,16 @@ public final class HostsModel {
         return host.connections.count > 1 && host.connections.contains { $0.id == connection }
     }
 
+    enum ConnectionRemoval: Equatable {
+        case connectionOnly
+        case wholeHost(HostDeletionRequest)
+    }
+
+    func connectionRemoval(of connection: ConnectionID, on id: UUID) -> ConnectionRemoval? {
+        guard let host = hosts.first(where: { $0.id == id }), host.connections.contains(where: { $0.id == connection }) else { return nil }
+        return canRemoveConnection(connection, of: id) ? .connectionOnly : .wholeHost(HostDeletionRequest(id: id, name: host.name))
+    }
+
     /// 刪一組連線方式:最後一組不能刪。刪掉的那組的裝置權杖清掉並請主機撤銷(HTTPS 直接撤銷;SSH 組經臨時橋接、中繼組連同後台配對,
     /// 不等待、失敗不擋刪除);刪的是目前使用那組時改用第一組並重連。回傳是否真的刪了。
     @discardableResult
