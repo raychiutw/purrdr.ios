@@ -772,7 +772,11 @@ struct AddHostGuideView: View {
 
     /// 長說明的兩頁(安裝、配對)在最大字級時,固定在底部的面板會蓋掉大半畫面:改放在內容最後、跟著捲(同中繼引導)。
     private var panelScrollsWithContent: Bool {
-        dynamicTypeSize.isAccessibilitySize && (step == .install || step == .pair || step == .publicSetup || step == .herdrSetup)
+        guard dynamicTypeSize.isAccessibilitySize else { return false }
+        return switch step {
+        case .install, .pair, .networkScope, .awayMethod, .publicSetup, .herdrSetup: true
+        default: false
+        }
     }
 
     /// 固定在底部的面板;跟著內容捲的頁面這裡是空的。
@@ -1018,6 +1022,7 @@ struct AddHostGuideView: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.headline)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(.palette(.ink))
                     .frame(width: 36, height: 36)
                     .surfaceMark(.chip, in: .circle)

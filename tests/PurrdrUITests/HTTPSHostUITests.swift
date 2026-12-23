@@ -149,6 +149,9 @@ final class HTTPSHostUITests: XCTestCase {
         step("連線方式掃碼:獨立頁直接看到驗證碼,取消回到表單,再掃一次接著完成") {
             app.openHostDetail()
             app.overviewRow("hosts.connection").tap()
+            let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
+            XCTAssertTrue(rows.firstMatch.waitUntilExists(timeout: 10))
+            let before = rows.count
             app.buttons["connections.add"].tapWhenReady()
             app.descendants(matching: .any)["hostEditor.method.https"].firstMatch.tapWhenReady()
             let scan = app.buttons["hostEditor.scanPairingCode"]
@@ -167,8 +170,9 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(scan, search: .down, limit: 8, timeout: 5), "取消後沒有回到表單")
             scan.tap()
             XCTAssertTrue(code.waitUntilExists(timeout: 20), "取消後不能再掃一次")
-            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 60), "核准後沒有自動完成新增\n\(app.debugDescription)")
-            XCTAssertTrue(code.waitUntilGone(timeout: 5))
+            XCTAssertTrue(code.waitUntilGone(timeout: 60), "核准後沒有自動離開驗證碼那一頁\n\(app.debugDescription)")
+            XCTAssertTrue(app.buttons["hostEditor.close"].waitUntilGone(timeout: 10), "核准後新增流程沒有收起")
+            XCTAssertTrue(UITestWait.until(timeout: 10) { rows.count == before + 1 }, "核准後沒有自動完成新增\n\(app.debugDescription)")
         }
 
         step("引導掃到內部位址:先問在哪裡用,設定外部位址後可以再掃") {
