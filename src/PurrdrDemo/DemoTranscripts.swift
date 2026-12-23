@@ -314,6 +314,16 @@ enum DemoTranscripts {
     }
 
     /// 工具步驟(`-demoToolBurst`,#489):agent 連續做 20 個 Read,每個步驟一則呼叫、一則結果。
+    /// 一次提問:呼叫與帶結構化結果的工具結果。
+    static func answeredQuestion(_ result: QuestionResult, id: String, at date: Date) -> [TranscriptMessage] {
+        [
+            call("\(id)-call", date, id: id, name: "AskUserQuestion", input: result.answers.first?.question ?? ""),
+            TranscriptMessage(
+                id: "\(id)-result", role: .user, date: date,
+                parts: [.toolResult(callID: id, text: "", isError: false, source: nil, question: result, delegation: nil)]),
+        ]
+    }
+
     static func toolBurst(at date: Date) -> [TranscriptMessage] {
         (1...20).flatMap { number in
             let id = "toolu_demo_burst_\(number)"

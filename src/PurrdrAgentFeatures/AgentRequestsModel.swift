@@ -30,7 +30,6 @@ public final class AgentRequestsModel {
     }
 
     public private(set) var board = AgentRequestBoard()
-    public private(set) var answerEchoes: [String: AnswerEcho] = [:]
     /// 主機宣告了哪些能力(`hostAdvertises`):`nil` 是還不知道,不提示更新也不擋。
     public private(set) var capabilities = AdvertisedCapabilities()
     public var requestsAdvertised: Bool? { capabilities[.agentRequests] }
@@ -43,8 +42,10 @@ public final class AgentRequestsModel {
     @ObservationIgnored private let draftStore: (any QuestionDraftStoring)?
     @ObservationIgnored private var cardModels: [String: QuestionCardModel] = [:]
     @ObservationIgnored private var isRunning = false
-    /// 各 Pane 的聊天回報「現在對話位置」的方式(回音的錨點);聊天出現時註冊。
-    @ObservationIgnored package var echoAnchorProviders: [String: @MainActor () -> AnswerEcho.Anchor] = [:]
+    /// 答成功時給一次觸覺與 VoiceOver 公告:卡片收掉後對話紀錄要過一會兒才出現,不能看起來像沒送出。
+    @ObservationIgnored private let haptics: @MainActor () -> any Haptics
+    @ObservationIgnored private let announceSent: @MainActor () -> Void
+    @ObservationIgnored private var confirmedRequestIDs: Set<String> = []
 
     /// 有接草稿存放(正式組合要有:app 重開後提問草稿還在)。
     package var hasDraftStore: Bool { draftStore != nil }
@@ -52,10 +53,15 @@ public final class AgentRequestsModel {
     /// 這台主機的詳細頁連結(`purrdr://settings/host/<id>`):舊主機的提示接到那裡(主機服務區塊與更新說明);Demo 沒有。
     @ObservationIgnored package let hostSettingsURL: URL?
 
-    public init(host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil, hostSettingsURL: URL? = nil) {
+    public init(
+        host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil, hostSettingsURL: URL? = nil,
+        haptics: @escaping @MainActor () -> any Haptics = { SilentHaptics() }, announceSent: @escaping @MainActor () -> Void = {}
+    ) {
         self.host = host
         self.draftStore = draftStore
         self.hostSettingsURL = hostSettingsURL
+        self.haptics = haptics
+        self.announceSent = announceSent
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
@@ -191,67 +197,6 @@ public final class AgentRequestsModel {
     /// 提示更新主機服務時附的連結:只在提示出現時才有(`showsDenyReasonUpdateHint`),沒有主機頁就是 `nil`。
     package var denyReasonUpdateLink: URL? { showsDenyReasonUpdateHint ? hostSettingsURL : nil }
 
-    /// 這個 Pane 回答後留在對話裡的回音。
-    public func answerEcho(forPane paneID: String) -> AnswerEcho? { answerEchoes[paneID] }
-
-    /// 依回答之後對話的變化決定回音要不要收起(規則在 `AnswerEcho`);`entries` 是聊天目前的對話列。
-    package func refreshAnswerEcho(forPane paneID: String, entries: [ConversationEntry]) {
-        guard let echo = answerEchoes[paneID], let evidence = echo.evidence(in: entries), echo.isSettled(by: evidence) else { return }
-        answerEchoes[paneID] = nil
-    }
-
-    private func recordEcho(_ prompt: AnsweredPrompt, forPane paneID: String) {
-        answerEchoes[paneID] = AnswerEcho(prompt: prompt, anchor: echoAnchorProviders[paneID]?())
-    }
-
-    /// 回音的長度上限(指令與理由截到這個字數)。
-    private static let echoLimit = 80
-
-    private static func oneLine(_ text: String) -> String {
-        let flat = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return flat.count > echoLimit ? String(flat.prefix(echoLimit)) + "…" : flat
-    }
-
-    package static func permissionEcho(_ permission: HostServiceProtocol.PermissionContent, choice: PermissionChoice) -> AnsweredPrompt {
-        let summary = oneLine(ApprovalText.preview(of: permission))
-        let subject = summary.isEmpty ? permission.toolName : "\(permission.toolName)：\(summary)"
-        let text: String
-        switch choice {
-        case .allowOnce: text = String(localized: "Allowed once")
-        case .deny: text = String(localized: "Denied")
-        // 機密偵測已在送出前擋下,走到這裡的理由是可以顯示的。
-        case .denyWithReason(let reason): text = String(localized: "Denied: \(oneLine(reason))")
-        case .option(let index):
-            text = optionText(permission, index: index)
-        case .optionWithText(let index, let note):
-            text = "\(optionText(permission, index: index)): \(oneLine(note))"
-        }
-        return AnsweredPrompt(question: subject, choice: text)
-    }
-
-    private static func optionText(_ permission: HostServiceProtocol.PermissionContent, index: Int) -> String {
-        if let option = permission.options.first(where: { $0.index == index }) { return ApprovalText.optionTitle(option) }
-        return String(localized: "Chose an option")
-    }
-
-    package static func questionEcho(
-        _ content: HostServiceProtocol.QuestionContent, answers: [HostServiceProtocol.QuestionAnswerItem]
-    ) -> AnsweredPrompt? {
-        var lines: [(title: String, answer: String)] = []
-        for (index, question) in content.questions.enumerated() {
-            guard index < answers.count else { break }
-            let item = answers[index]
-            var parts = (item.selected ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            if let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines) { parts.append(text) }
-            parts.removeAll { $0.isEmpty }
-            guard !parts.isEmpty else { continue }
-            lines.append((question.header ?? question.question, ListFormatter.localizedString(byJoining: parts)))
-        }
-        guard !lines.isEmpty else { return nil }
-        if lines.count == 1 { return AnsweredPrompt(question: lines[0].title, choice: lines[0].answer) }
-        return AnsweredPrompt(question: nil, choice: lines.map { "\($0.title)：\($0.answer)" }.joined(separator: "\n"))
-    }
-
     public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
         guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
         let current = availability
@@ -294,9 +239,7 @@ public final class AgentRequestsModel {
                 return .sentReasonNotDelivered
             }
             board.markAnswered(card.id)
-            if let permission = card.request.permission {
-                recordEcho(Self.permissionEcho(permission, choice: choice), forPane: card.request.paneId)
-            }
+            confirmSent(card.id)
             return .sent
         } catch AgentRequestError.gone {
             board.apply(.closed(id: card.id, outcome: .gone))
@@ -344,9 +287,8 @@ public final class AgentRequestsModel {
             switch result.outcome {
             case .adopted:
                 board.markAnswered(requestID)
-                if action == .answer, let prompt = Self.questionEcho(question, answers: answers) {
-                    recordEcho(prompt, forPane: card.request.paneId)
-                }
+                // 取消與先討論不是送出答案。
+                if action == .answer { confirmSent(requestID) }
                 return .adopted
             case .answeredElsewhere:
                 let actual = result.actualAnswers ?? []
@@ -374,6 +316,14 @@ public final class AgentRequestsModel {
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
         }
+    }
+
+    /// 答案或核准／拒絕真的送出了:卡片收掉,以觸覺與 VoiceOver 公告告訴使用者。同一個請求只確認一次
+    /// (主機的結束通知可能比回覆早到,所以不看卡片狀態)。
+    private func confirmSent(_ requestID: String) {
+        guard confirmedRequestIDs.insert(requestID).inserted else { return }
+        haptics().play(.success)
+        announceSent()
     }
 
     /// 收掉已結束的卡。

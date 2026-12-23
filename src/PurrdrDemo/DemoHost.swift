@@ -365,6 +365,12 @@ public actor DemoHost: HostChannel {
         await notifyStatusChanges(from: before)
     }
 
+    /// 答掉的提問寫進示範對話(真的 Agent 會記下提問工具的呼叫與結果);沒有示範對話的 Pane 不寫。
+    func recordQuestion(_ result: QuestionResult, requestID: String, paneID: String) {
+        guard let session = DemoTranscripts.sessions.first(where: { $0.paneID == paneID }) else { return }
+        appended[session.sessionID, default: []] += DemoTranscripts.answeredQuestion(result, id: requestID, at: Date())
+    }
+
     /// 停下來，並像 herdr 一樣對訂閱送狀態事件(畫面靠事件更新快照)。
     private func finishStop(paneID: String) async {
         let before = currentStatuses()

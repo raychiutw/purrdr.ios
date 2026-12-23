@@ -70,6 +70,11 @@ final class ConversationUITests: XCTestCase {
         app.goBackOnePage()
         app.openConversation(paneID: "w1:p1")
         XCTAssertTrue(field.waitUntilExists(timeout: 10), "回到 ledger 後沒有輸入框")
+        // 剛答的三題直接顯示在對話裡,不收在工具步驟的收合列(#1593)。
+        XCTAssertTrue(
+            app.element("conversation.questionResult").waitUntilExists(timeout: 10), "對話裡沒有直接顯示提問的題目與答案")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "How large should the chart be?")).firstMatch.exists, "第 3 題沒有直接顯示")
         field.tap()
         field.typeEnglish("ask terminal")
         app.element("composer.send").tap()
@@ -106,7 +111,7 @@ final class ConversationUITests: XCTestCase {
             option.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "選了選項後提問卡沒有結束")
         XCTAssertFalse(app.element("question.resolution").exists, "回答後不該再有結果樣式")
         XCTAssertFalse(app.element("question.card").exists, "回答後提問卡應該整張收掉")
-        XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "對話裡沒有留下選了什麼")
+        XCTAssertFalse(app.element("prompt.answered").exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "You chose")).firstMatch.exists, "回答後最底不該留「你選了…」回音")
     }
 
     /// 送出的訊息：還沒確認的回音，或對話紀錄已確認的使用者泡泡(追蹤可能立刻讀到，#165)。

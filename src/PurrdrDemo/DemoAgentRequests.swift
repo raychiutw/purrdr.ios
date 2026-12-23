@@ -22,6 +22,9 @@ actor DemoAgentRequests {
     struct QuestionReply: Sendable, Equatable {
         var outcome: HostServiceProtocol.QuestionOutcome
         var actualAnswers: [HostServiceProtocol.QuestionActualAnswer]?
+        /// 提問所在的 Pane 與對話紀錄會記下的結果。
+        var paneID: String
+        var recorded: QuestionResult
     }
 
     private struct Entry {
@@ -127,18 +130,32 @@ actor DemoAgentRequests {
         id == Self.codexPermissionRequestID || id == Self.codexQuestionRequestID
     }
 
-    func answerQuestion(id: String, action: HostServiceProtocol.QuestionAction) -> QuestionReply? {
+    func answerQuestion(
+        id: String, action: HostServiceProtocol.QuestionAction, answers: [HostServiceProtocol.QuestionAnswerItem]
+    ) -> QuestionReply? {
         guard let index = entries.firstIndex(where: { $0.request.agentRequestId == id && $0.request.kind == .question }) else { return nil }
         let entry = entries.remove(at: index)
         guard entry.isRace, action == .answer else {
             broadcast(.closed(id: id, outcome: .answered))
-            return QuestionReply(outcome: .adopted, actualAnswers: nil)
+            let questions = entry.request.question?.questions ?? []
+            let recorded: QuestionResult =
+                switch action {
+                case .answer:
+                    QuestionResult(outcome: .answered, answers: zip(questions, answers).map { question, answer in
+                        .init(question: question.question, selected: answer.selected ?? [], custom: answer.text)
+                    })
+                case .discuss: QuestionResult(outcome: .discuss)
+                default: QuestionResult(outcome: .declined)
+                }
+            return QuestionReply(outcome: .adopted, actualAnswers: nil, paneID: entry.request.paneId, recorded: recorded)
         }
         let actual = (entry.request.question?.questions ?? []).map {
             HostServiceProtocol.QuestionActualAnswer(question: $0.question, answer: Self.raceActualAnswer)
         }
         broadcast(.closed(id: id, outcome: .answeredOnTerminal))
-        return QuestionReply(outcome: .answeredElsewhere, actualAnswers: actual)
+        let recorded = QuestionResult(
+            outcome: .answered, answers: actual.map { .init(question: $0.question, selected: [$0.answer]) })
+        return QuestionReply(outcome: .answeredElsewhere, actualAnswers: actual, paneID: entry.request.paneId, recorded: recorded)
     }
 
     private func broadcast(_ event: Event) {
