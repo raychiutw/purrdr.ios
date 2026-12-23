@@ -8,6 +8,10 @@ import Synchronization
 /// - 同一進程內每個資料夾只讀一次。
 /// - 找固定字串用位元組搜尋(`containsBytes`),不用 `String.contains`(標準函式庫的泛型搜尋,Debug 建置下整個 src 要好幾秒)。
 /// - 正規式只編譯一次,且先以必定出現的固定字串快篩,整個檔案沒有那段字就不跑正規式。
+/// - 切行用 `byteLines`,整檔多條正規式用 `CompiledPatterns`。
+///
+/// 其他重測試同理:逐像素的迴圈走緩衝區指標;不自寫「跑 N 次、每次 sleep」的期限迴圈(滿載時期限先到),一律 `pollUntil`／`pollWhile`。
+/// 卡住時對 `swiftpm-testing-helper` 跑 `sample <pid> 3`,看 cooperative 執行緒停在哪個測試。
 public enum SourceTree {
     public struct Source: Sendable {
         public let url: URL

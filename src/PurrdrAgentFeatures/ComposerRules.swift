@@ -53,14 +53,13 @@ public enum ComposerSendAppearance: Sendable, Equatable {
     public var isTappable: Bool { self == .prominent }
 }
 
-/// 輸入框內動作鈕的兩態:Agent 工作中、鍵盤沒升起且沒有可送的內容是停止;有內容、送出中或正在編輯(鍵盤升起)是送出。
-/// 正在編輯時就換成送出,不等打字:使用者點開鍵盤表示要輸入,停止鈕這時容易誤觸(Esc 會打斷 Agent)。
+/// 輸入框內動作鈕的兩態:Agent 工作中且沒有可送的內容是停止,有內容(或送出中)是送出。
 public enum ComposerActionMode: Sendable, Equatable {
     case send
     case stop
 
-    public init(canSend: Bool, canStop: Bool, isSending: Bool, isEditing: Bool) {
-        self = canStop && !canSend && !isSending && !isEditing ? .stop : .send
+    public init(canSend: Bool, canStop: Bool, isSending: Bool) {
+        self = canStop && !canSend && !isSending ? .stop : .send
     }
 }
 

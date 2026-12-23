@@ -28,7 +28,8 @@ enum HostServiceInstallGuide {
         ]
     }
 
-    /// HTTPS:裝好後在新視窗設定 Tailscale,再顯示配對 QR code。新增主機引導與主機編輯器共用。
+    /// HTTPS:裝好後在新視窗顯示配對 QR code。新增主機引導與主機編輯器共用。
+    /// Tailscale 是選用的(purrdr.host ADR-0035:安裝與 HTTPS 都不綁它),所以先說明那幾步可以略過,不可改成必做。
     static func pairingSteps(for system: HostOperatingSystem) -> [AddHostGuideInstruction] {
         let allowTailscale =
             system == .linux
@@ -37,7 +38,9 @@ enum HostServiceInstallGuide {
                     text: String(localized: "In the new window, paste this line, then press Enter. Type your password if it asks."),
                     command: HostServiceCommand.linuxTailscaleOperator)
             ] : []
-        return allowTailscale + [
+        let optional = AddHostGuideInstruction(
+            text: String(localized: "The next steps are for Tailscale. Skip them if you don’t use it."))
+        return [optional] + allowTailscale + [
             AddHostGuideInstruction(
                 text: system == .macOS
                     ? String(localized: "In the new window, paste this line, then press Return.")

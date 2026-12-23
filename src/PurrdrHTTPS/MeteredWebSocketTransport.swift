@@ -9,6 +9,10 @@ struct MeteredWebSocketTransport: WebSocketConnecting {
     func connect(to url: URL, bearerToken: String) async throws -> any WebSocketSession {
         MeteredWebSocketSession(base: try await base.connect(to: url, bearerToken: bearerToken), sink: sink)
     }
+
+    func connect(to url: URL, bearerToken: String, tlsPin: TLSKeyFingerprint?) async throws -> any WebSocketSession {
+        MeteredWebSocketSession(base: try await base.connect(to: url, bearerToken: bearerToken, tlsPin: tlsPin), sink: sink)
+    }
 }
 
 /// 傳輸 seam 的計量:不論 adapter,都算 WebSocket 文字訊息的位元組。

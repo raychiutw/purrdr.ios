@@ -65,6 +65,11 @@ public protocol LocalScrollReporting: TerminalReplayRendering {
 
 /// 「已到最早的記錄」(#1377):本機 scrollback 捲到最頂,再往上沒有更早的內容。只有 Pane 終端機;
 /// 主機保存的歷史有上限(只存開過終端機串流的 Pane、有記憶體預算),使用者要知道這是盡頭而不是壞掉。
+///
+/// 往上捲到一半就到頂,多半是主機只存了這麼多,不是手機截短(#1377 實測,主機服務 0.28.0-beta.88、herdr 0.9.5;本機 buffer 10,000 行完整保留):
+/// 主機靠 herdr 的畫面重畫差異補歷史,所以 (1) 沒開過終端機串流的 Pane 沒有歷史;(2) 兩次畫面更新之間捲過超過一個畫面的行補不回來;
+/// (3) 寬的 Pane 受每個 Pane 的記憶體預算限制;(4) Claude Code 這類全螢幕介面以重繪取代換行,本來就很少;(5) 主機服務重啟後歸零。
+/// 要改善得改主機端(purrdr.host),app 只照實顯示盡頭。
 @MainActor
 public protocol EarliestHistoryReporting: AnyObject {
     /// 畫面回報本機 scrollback 是否已捲到最頂。

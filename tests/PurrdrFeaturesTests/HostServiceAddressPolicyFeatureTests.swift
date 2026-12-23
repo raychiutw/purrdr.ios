@@ -26,7 +26,6 @@ struct HostServiceAddressPolicyFeatureTests {
         model.choose(.macOS)
         model.choose(.https)
         model.advance()
-        model.advance()
         model.pairAddress = "127.0.0.1"
         model.pairPort = "47820"
         model.pairingCode = "K7QM-2XPA"
