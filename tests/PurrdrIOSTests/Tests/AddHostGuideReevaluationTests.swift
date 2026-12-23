@@ -75,13 +75,18 @@ struct AddHostGuideReevaluationTests {
 
         #expect(await pollUntil { counter.pushRowBuilds > 0 }, "完成頁沒有畫出通知列")
         try await Self.settle(counter)
-        let pageBefore = counter.pushRowBuilds
 
-        for round in 1...3 {
+        func rebuild(_ round: Int) async throws {
             let screensBefore = counter.screens
             parent.rebuilds = round
             #expect(await pollUntil { counter.screens > screensBefore }, "外層沒有重建引導,這條測試量不到東西")
             try await Self.settle(counter)
+        }
+        // 暖身一次不算:SwiftUI 對每個型別的第一次比較可能還沒準備好比較方式,一律當成改了。
+        try await rebuild(1)
+        let pageBefore = counter.pushRowBuilds
+        for round in 2...4 {
+            try await rebuild(round)
         }
 
         #expect(counter.pushRowBuilds == pageBefore, "外層重建 3 次,完成頁跟著重新求值")
