@@ -27,6 +27,8 @@ public actor HTTPSHostConnection: HostConnection {
     private var welcome: HostServiceProtocol.Welcome?
     /// herdr 還沒準備好的原因;`nil` 是可用。
     private var herdrUnreadiness: HerdrUnreadiness?
+    /// 已知的 herdr 版本,只存在這裡;`nil` 是不知道。
+    private var herdrServerVersion: String?
     private var connecting: Task<HostServiceSession, any Error>?
     private var rejection: RejectedToken?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
@@ -149,6 +151,15 @@ public actor HTTPSHostConnection: HostConnection {
 
     func noteHerdr(_ unreadiness: HerdrUnreadiness?) {
         herdrUnreadiness = unreadiness
+    }
+
+    /// 握手是初值,之後由 `agents.list` 的回覆取代(purrdr.host#472:握手後才裝好或更新的 herdr 不必重連)。
+    var knownHerdrVersion: String? { herdrServerVersion }
+
+    /// 沒帶或空字串是這次沒問到(舊版主機服務也沒有):保留已知值。
+    func noteHerdrServer(_ server: HostServiceProtocol.HerdrServer?) {
+        guard let version = server?.version, !version.isEmpty else { return }
+        herdrServerVersion = version
     }
 
     /// 握手時主機服務回報的唯讀。
@@ -555,6 +566,9 @@ public actor HTTPSHostConnection: HostConnection {
             }
             self.welcome = welcome
             herdrUnreadiness = HerdrUnreadiness(welcome.herdrState)
+            // 握手時 herdr 沒好的話 `welcome.herdr` 是空值,不可當版本用。
+            herdrServerVersion = nil
+            if herdrUnreadiness == nil { noteHerdrServer(welcome.herdr) }
             redialBackoff.noteWelcome()
             relayDiagnostics?.emit(RelayDiagnosticEvent("welcome_ok", value: (clockNow() - welcomeStart).milliseconds))
             return opened
