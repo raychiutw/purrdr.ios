@@ -75,7 +75,7 @@ enum DesignExport {
     static func json() throws -> String {
         let root: [String: Any] = [
             "name": "Purrdr",
-            "_generated": "由 src/PurrdrDesign/TokenTable.swift 產生,不要手改;重產:\(regenerate)。system／systemInDark 的值是系統色的約值。",
+            "_generated": "只含顏色(沒有字級、間距、圓角,不要拿來覆蓋設計端含那些欄位的檔案)。由 src/PurrdrDesign/TokenTable.swift 產生,不要手改;重產:\(regenerate)。system／systemInDark 的值是系統色的約值。",
             "color": [
                 "themes": themes.map { ["id": $0.id, "name": $0.name] },
                 "tokens": Token.allCases.map(entry),
@@ -117,7 +117,7 @@ enum DesignExport {
         }
         let elevated = #"[data-theme="dark"] [data-level="elevated"]"#
         return """
-        /* 由 src/PurrdrDesign/TokenTable.swift 產生,不要手改;重產:\(regenerate)。系統色是約值。 */
+        /* 只含顏色(沒有字級、間距、圓角,不要拿來覆蓋設計端含那些欄位的檔案)。由 src/PurrdrDesign/TokenTable.swift 產生,不要手改;重產:\(regenerate)。系統色是約值。 */
         \(block(light, all, theme: 0))
         \(block(dark, all, theme: 1))
         /* 增加對比 */

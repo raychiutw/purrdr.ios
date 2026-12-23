@@ -1,4 +1,4 @@
-/* 由 src/PurrdrDesign/TokenTable.swift 產生,不要手改;重產:UPDATE_PALETTE=1 swift test --filter DesignExportTests。系統色是約值。 */
+/* 只含顏色(沒有字級、間距、圓角,不要拿來覆蓋設計端含那些欄位的檔案)。由 src/PurrdrDesign/TokenTable.swift 產生,不要手改;重產:UPDATE_PALETTE=1 swift test --filter DesignExportTests。系統色是約值。 */
 :root, [data-theme="light"] {
   --page: #F2F2F7;
   --surface-chat: #FFFFFF;

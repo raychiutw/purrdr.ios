@@ -22,6 +22,14 @@ struct DesignExportTests {
     @Test("tokens.css 由表格產生")
     func css() throws { try Self.check("tokens.css", DesignExport.css()) }
 
+    @Test("兩個匯出檔都標明只含顏色,免得拿去覆蓋設計端的完整檔案")
+    func saysColorsOnly() throws {
+        for name in ["tokens.json", "tokens.css"] {
+            let text = try String(contentsOf: Self.folder.appending(path: name), encoding: .utf8)
+            #expect(text.contains("只含顏色"), "\(name)")
+        }
+    }
+
     @Test("兩個匯出檔都含全部 token")
     func containsEveryToken() throws {
         let json = try String(contentsOf: Self.folder.appending(path: "tokens.json"), encoding: .utf8)
