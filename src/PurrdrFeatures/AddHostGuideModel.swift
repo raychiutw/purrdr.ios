@@ -41,8 +41,6 @@ public struct AddHostGuideInstruction: Equatable, Sendable {
 public final class AddHostGuideModel {
     public enum Step: Hashable, Sendable {
         case kind
-        /// HTTPS:先準備 Tailscale(iPhone 與電腦)。
-        case tailscale
         case system
         /// HTTPS:在電腦上裝主機服務。
         case install
@@ -113,11 +111,13 @@ public final class AddHostGuideModel {
     public enum Kind: Hashable, Sendable {
         case ssh
         case https
+        /// 中繼模式:走現有的中繼設定流程,不疊引導步驟。
+        case relay
     }
 
     public enum SSHMethod: Hashable, Sendable {
         case tailscale
-        /// 原生 SSH(Windows 是 OpenSSH)。
+        /// 一般 SSH(帳號加密碼或金鑰)。
         case native
     }
 
@@ -283,7 +283,7 @@ public final class AddHostGuideModel {
                 self.addressPolicy = addressPolicy
                 kind = .https
                 load(link)
-                scannedListenPort = Self.listenPort(of: link.address, scannedFrom: url)
+                scannedListenPort = Self.listenPort(of: link.address)
                 if pairReach == .sameNetwork {
                     step = .networkScope
                 } else {
@@ -337,6 +337,7 @@ public final class AddHostGuideModel {
     }
 
     private func load(_ address: HostServiceAddress) {
+        loadedAddress = address
         pairAddress = address.hostName
         pairPort = String(address.port)
     }
@@ -426,12 +427,12 @@ public final class AddHostGuideModel {
 
     private static let sshPath: [Step] = [.system, .kind, .sshMethod, .enable, .details, .test]
     private static let nativePath: [Step] = [.system, .kind, .sshMethod, .enable, .location, .details, .login, .credential, .test]
-    private static let httpsPath: [Step] = [.system, .kind, .tailscale, .install, .pair, .test]
+    private static let httpsPath: [Step] = [.system, .kind, .install, .pair, .test]
 
     /// 目前這一頁的「下一步」按鈕能不能按(開啟 SSH 那頁一律可以)。
     public var canAdvance: Bool {
         switch step {
-        case .enable, .tailscale, .install: true
+        case .enable, .install: true
         case .location: false
         case .details: sshDraft != nil
         case .pair: httpsDraft != nil
@@ -453,7 +454,8 @@ public final class AddHostGuideModel {
         self.kind = kind
         switch kind {
         case .ssh: push(.sshMethod)
-        case .https: push(.tailscale)
+        case .https: push(.install)
+        case .relay: break
         }
     }
 
@@ -470,6 +472,13 @@ public final class AddHostGuideModel {
 
     /// 連線方式頁的建議:Mac 是 HTTPS(Tailscale SSH 要另裝開源版本),其他系統是 SSH。
     public var recommendedKind: Kind { system == .macOS ? .https : .ssh }
+
+    /// 第一層選項:HTTPS、SSH(建議的排前面)、中繼(有中繼設定才列)。
+    public var availableKinds: [Kind] {
+        var kinds: [Kind] = recommendedKind == .https ? [.https, .ssh] : [.ssh, .https]
+        if offersRelaySetup { kinds.append(.relay) }
+        return kinds
+    }
 
     public func choose(_ method: SSHMethod) {
         sshMethod = method
@@ -504,7 +513,7 @@ public final class AddHostGuideModel {
         }
     }
 
-    /// 選了作業系統之後可選的 SSH 方式:Windows 沒有 Tailscale SSH,只有 OpenSSH。
+    /// 選了作業系統之後可選的 SSH 方式:Windows 沒有 Tailscale SSH,只有 SSH。
     public var availableSSHMethods: [SSHMethod] {
         system == .windows ? [.native] : [.tailscale, .native]
     }
@@ -649,32 +658,13 @@ public final class AddHostGuideModel {
     static let windowsLocalIP =
         "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress"
 
-    static let tailscaleDownload = URL(string: "https://tailscale.com/download")!
-    static let tailscaleAdminDNS = URL(string: "https://login.tailscale.com/admin/dns")!
     static let tailscaleLinuxDownload = URL(string: "https://tailscale.com/download/linux")!
     static let tailscaleMacOSVariants = URL(string: "https://tailscale.com/kb/1065/macos-variants")!
     static let homebrewSite = URL(string: "https://brew.sh")!
     static let tailscaledOnMacOSWiki = URL(string: "https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS")!
     static let tailscaleSSHDoc = URL(string: "https://tailscale.com/kb/1193/tailscale-ssh")!
-    static let tailscaleAppStore = URL(string: "https://apps.apple.com/app/tailscale/id1470499037")!
 
-    /// HTTPS 第一步:iPhone 與電腦都裝 Tailscale、登入同一個帳號。
-    public var tailscaleInstructions: [AddHostGuideInstruction] {
-        [
-            AddHostGuideInstruction(
-                text: String(localized: "On this iPhone, install Tailscale and sign in."),
-                link: Self.tailscaleAppStore, linkTitle: String(localized: "App Store")),
-            AddHostGuideInstruction(
-                text: String(localized: "On that host, install Tailscale and sign in with the same account."),
-                link: Self.tailscaleDownload, linkTitle: String(localized: "Download Page")),
-            AddHostGuideInstruction(
-                text: String(localized: "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates."),
-                link: Self.tailscaleAdminDNS, linkTitle: String(localized: "Admin Console")),
-            AddHostGuideInstruction(text: String(localized: "That host also needs herdr 0.9.5 or later.")),
-        ]
-    }
-
-    /// 配對:設定 Tailscale,讓電腦顯示 QR code。
+    /// 配對:讓電腦顯示 QR code。要用 Tailscale 的人先設定它(選用,purrdr.host ADR-0035),步驟見 `HostServiceInstallGuide.pairingSteps`。
     public var pairInstructions: [AddHostGuideInstruction] {
         pairsWithPublicAddress
             ? HostServiceInstallGuide.qrCodeSteps(for: system) : HostServiceInstallGuide.pairingSteps(for: system ?? .macOS)
@@ -687,7 +677,7 @@ public final class AddHostGuideModel {
             let link = try? HostServicePairingLink(url: url, policy: addressPolicy)
         else { return false }
         load(link)
-        scannedListenPort = Self.listenPort(of: link.address, scannedFrom: url)
+        scannedListenPort = Self.listenPort(of: link.address)
         pushTest()
         return true
     }
@@ -744,26 +734,21 @@ public final class AddHostGuideModel {
         push(.pair)
     }
 
-    private var pairTarget: HostServiceAddress? {
-        HostServiceAddress(addressField: pairAddress.trimmingCharacters(in: .whitespaces), portField: pairPort, policy: addressPolicy)
-    }
-
-    private var pairReach: HostReach? { pairTarget.flatMap { HostReach(host: $0.hostName) } }
+    private var pairReach: HostReach? { enteredHostServiceAddress.flatMap { HostReach(host: $0.hostName) } }
 
     private var pairsWithPublicAddress: Bool {
-        guard let address = try? HostPublicAddress(publicAddress), let target = pairTarget else { return false }
+        guard let address = try? HostPublicAddress(publicAddress), let target = enteredHostServiceAddress else { return false }
         return target.hostName.trimmingCharacters(in: ["[", "]"]) == address.host
     }
 
     private var listenPort: Int {
         if let scannedListenPort { return scannedListenPort }
-        guard let port = pairTarget?.port, port != 443 else { return HostServiceCommand.defaultListenPort }
+        guard let port = enteredHostServiceAddress?.port, port != 443 else { return HostServiceCommand.defaultListenPort }
         return port
     }
 
-    private static func listenPort(of address: HostServiceAddress, scannedFrom url: URL) -> Int {
-        let hasOwnCertificate = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "tf" } == true
-        return address.port == 443 && !hasOwnCertificate ? HostServiceCommand.defaultListenPort : address.port
+    private static func listenPort(of address: HostServiceAddress) -> Int {
+        address.port == 443 && address.tlsPin == nil ? HostServiceCommand.defaultListenPort : address.port
     }
 
     private func pushTest() { push(pairReach == .sameNetwork ? .networkScope : .test) }
@@ -806,7 +791,6 @@ public final class AddHostGuideModel {
     public func advance() {
         guard canAdvance else { return }
         switch step {
-        case .tailscale: push(.install)
         case .install: push(.pair)
         case .pair:
             scannedListenPort = nil
@@ -877,6 +861,15 @@ public final class AddHostGuideModel {
         await flow.test(trusted)
     }
 
+    /// 確認主機出示的 TLS 指紋(手動配對,purrdr.ios#1569),接著重新測試;之後配對與連線都釘那把指紋。
+    public func trustTLSFingerprint() async {
+        guard let draft, flow.trustPresentedTLSFingerprint(for: draft) else { return }
+        await flow.test(draft)
+    }
+
+    /// 不信任主機出示的 TLS 指紋:不配對、不儲存。
+    public func declineTLSFingerprint() { flow.declinePresentedTLSFingerprint() }
+
     /// 儲存。測試沒通過或之後改過欄位就不存。
     @discardableResult
     public func save() -> HostConfiguration? {
@@ -937,10 +930,19 @@ public final class AddHostGuideModel {
 
     private var draft: HostConnectionDraft? { kind == .https ? httpsDraft : sshDraft }
 
+    /// 帶入欄位的位址(掃到的 QR 或已存的連線);位址與 Port 沒改時,組出的位址沿用它的 TLS 指紋。
+    private var loadedAddress: HostServiceAddress?
+
+    /// 欄位目前組成的 HTTPS 位址,帶著釘住的 TLS 指紋(位址改了就不再適用)。
+    package var enteredHostServiceAddress: HostServiceAddress? {
+        HostServiceAddress(
+            addressField: pairAddress.trimmingCharacters(in: .whitespaces), portField: pairPort, policy: addressPolicy)?
+            .carryingTLSPin(of: loadedAddress)
+    }
+
     private var httpsDraft: HostConnectionDraft? {
         let code = pairingCode.trimmingCharacters(in: .whitespaces).uppercased()
-        guard !code.isEmpty, let address = pairTarget
-        else { return nil }
+        guard !code.isEmpty, let address = enteredHostServiceAddress else { return nil }
         return HostConnectionDraft(
             name: presetName ?? Self.defaultName(for: address.hostName), connection: .https(address, pairingCode: code))
     }

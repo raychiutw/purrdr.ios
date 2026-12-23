@@ -181,10 +181,11 @@ struct ConversationSendTests {
 
     @Test("連線在送出時斷了：回音標示無法確認，草稿不放回(避免一鍵重送兩次);重試送同樣文字一次")
     func connectionLostKeepsEchoForRetry() async throws {
-        let sleeper = RecordingSleeper { $0 == .seconds(28) }
+        // 只讓第一次重送的退避等待到期:app 若自己重送,下面的斷言會看到,而不是卡在等待。
+        let sleeper = RecordingSleeper { $0 == .seconds(1) }
         let setup = try await Self.opened(sleeper: sleeper)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
-        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.silent)
+        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.disconnected)
         setup.model.draft = "做完了嗎"
 
         await setup.model.send()
@@ -194,9 +195,11 @@ struct ConversationSendTests {
         #expect(echo.state == .failed(.unconfirmed(.connectionLost)))
         #expect(setup.model.notice == .unconfirmed(.connectionLost))
         #expect(await Self.promptRequests(setup).count == 1)
+        #expect(await !sleeper.requested.contains(.seconds(1)))
 
-        // 連點兩次重試：同一則訊息同時只能有一個重試在途(#100)。這次主機有回應，期限不再先到。
-        await sleeper.stopFiring()
+        // 連點兩次重試：同一則訊息同時只能有一個重試在途(#100)。多備一組回應:若真的送了兩次,第二次也記得到。
+        await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
+        await setup.host.bridge.expect(Self.bridge, reply: Self.delivered)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await setup.host.bridge.expect(Self.bridge, reply: Self.delivered)
         async let first: Void = setup.model.retry(echoID: echo.id)
@@ -226,12 +229,14 @@ struct ConversationSendTests {
     /// R-P11:送出警告 2 秒就消失會誘發重送(#82)。
     @Test("送出警告：輪詢成功不清掉;對話紀錄確認任一回音時清掉;也可手動關閉")
     func noticeSurvivesPollingUntilConfirmed() async throws {
-        let sleeper = RecordingSleeper { $0 == .seconds(28) }
+        // 同上:app 若自己重送,要紅在下面的斷言,不是卡在退避等待。
+        let sleeper = RecordingSleeper { $0 == .seconds(1) }
         let setup = try await Self.opened(sleeper: sleeper)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
-        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.silent)
+        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.disconnected)
         setup.model.draft = Self.typed
         await setup.model.send()
+        #expect(await !sleeper.requested.contains(.seconds(1)))
 
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await setup.model.poll()

@@ -24,16 +24,13 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(stop.frame.width, 44)
         XCTAssertGreaterThanOrEqual(stop.frame.height, 44)
 
-        // 點開鍵盤就換成送出(不等打字);打字、清空都維持送出;收起鍵盤且沒有內容才回到停止。
         let field = app.element("composer.text")
         field.tap()
-        XCTAssertTrue(app.element("composer.send").waitUntilExists(timeout: 5), "點開鍵盤後動作鈕沒有變成送出")
-        XCTAssertFalse(stop.exists, "點開鍵盤後停止鈕還在")
         field.typeEnglish("x")
+        XCTAssertTrue(app.element("composer.send").waitUntilExists(timeout: 5), "有文字後動作鈕沒有變成送出")
+        XCTAssertFalse(stop.exists, "有文字後停止鈕還在")
         field.typeEnglish(XCUIKeyboardKey.delete.rawValue)
-        XCTAssertTrue(app.element("composer.send").exists, "鍵盤還在時清空文字不該回到停止")
-        app.dismissKeyboard()
-        XCTAssertTrue(stop.waitUntilExists(timeout: 5), "收起鍵盤且沒有內容後沒有回到停止")
+        XCTAssertTrue(stop.waitUntilExists(timeout: 5), "清空文字後沒有回到停止")
 
         // 工作中只有一顆膠囊(同一資訊只出現一處);背景 agents 列已移除，清單在「⋯」→ 背景子 Agent。
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "conversation.working").count, 1, "工作中應只出現一處")

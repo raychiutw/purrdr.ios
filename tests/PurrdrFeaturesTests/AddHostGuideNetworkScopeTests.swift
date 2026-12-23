@@ -108,7 +108,7 @@ struct AddHostGuideNetworkScopeTests {
 
     @Test("主機監聽的埠:沿用掃到的;443 只有主機自己的憑證才沿用", arguments: [
         ("https://192.168.1.20:47821", "", 47821), ("https://192.168.1.20:9000", "", 9000), ("https://192.168.1.20", "", 47821),
-        ("https://192.168.1.20", "&tf=ab", 443),
+        ("https://192.168.1.20", "&tf=TC0lO3VeJ4_Z_JTS2sJGzJW2AjeELddnXInLIbedaTY", 443),
     ])
     func listenPort(address: String, extra: String, port: Int) async throws {
         let rig = try await Self.atPair(system: .windows)

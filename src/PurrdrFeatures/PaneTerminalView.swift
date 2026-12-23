@@ -632,7 +632,7 @@ struct BarKeyButton: View {
         .accessibilityAddTraits(isLocked ? .isSelected : [])
         .accessibilityIdentifier("terminal.key.\(key.id)")
         .onDisappear { stopRepeating() }
-        // 進背景不繼續連發(主執行緒更新規則,AGENTS.md #492)。
+        // 進背景不繼續連發(主執行緒更新規則,見 `ChatListViewController.scheduleStateReports` 的註解,#492)。
         .onChange(of: scenePhase) { _, phase in if phase != .active { stopRepeating() } }
     }
 

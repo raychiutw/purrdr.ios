@@ -34,6 +34,21 @@ Read, answer, and steer the coding agents herdr runs on your computer — from y
 
 ## 開發
 
-開發指令、架構、測試與發版流程在 [AGENTS.md](AGENTS.md)。
+開發流程與版號規則在 [AGENTS.md](AGENTS.md);詞彙在 [GLOSSARY.md](GLOSSARY.md),畫面規範在 [DESIGN.md](DESIGN.md),架構決策在 [docs/adr/](docs/adr/)。
+
+需要 Xcode 27。
+
+```bash
+xcodebuild -downloadComponent MetalToolchain   # 一次性:SwiftTerm 的 Metal shader 需要
+swift test                                     # package 全部測試
+scripts/strings.sh sync                        # 把畫面新字串加進 String Catalog;check 只檢查
+scripts/ui-test.sh -testPlan Daily             # UI 測試;何時跑哪一組見該腳本檔頭
+```
+
+命令列 `xcodebuild build`／`test` 要加 `-skipPackagePluginValidation`。iOS 專用測試的跑法在 `tests/PurrdrIOSTests/Package.swift`;CI 做的檢查在 `.github/workflows/ci.yml`。
+
+### 測試
+
+單元與整合測試用 Swift Testing,畫面流程用 XCUITest。不斷言真實經過時間、不測競態、測試本身不做多輪;完整規則在 `tests/PurrdrCoreTests/NoWallClockTimeLimitGuardTests.swift` 檔頭。
 
 Purrdr 是獨立的 App，與 herdr、Anthropic、OpenAI、Tailscale 沒有隸屬關係。
