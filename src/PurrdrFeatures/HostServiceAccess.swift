@@ -340,11 +340,13 @@ private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked
     static let pendingApprovalCode = "482913"
     private let lock = NSLock()
     private var statusPolls = 0
+    private var pollsBeforeApproval = 2
+    static let slowApprovalPairingCode = "PEND-0002"
 
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
         guard url.path() == "/v1/pair/status" else { throw HostServiceError.unexpectedResponse }
-        let polls = lock.withLock { statusPolls += 1; return statusPolls }
-        let approval: HostServiceProtocol.PairApproval = polls >= 2
+        let isApproved = lock.withLock { statusPolls += 1; return statusPolls >= pollsBeforeApproval }
+        let approval: HostServiceProtocol.PairApproval = isApproved
             ? .init(status: .approved)
             : .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z")
         return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(approval))
@@ -361,7 +363,11 @@ private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked
             let paired = HostServiceProtocol.PairResponse(
                 deviceId: "ui-testing-read-only", deviceToken: UITestingHostServiceConnection.readOnlyToken, readOnly: true)
             return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
-        case Self.pendingApprovalPairingCode:
+        case Self.pendingApprovalPairingCode, Self.slowApprovalPairingCode:
+            lock.withLock {
+                statusPolls = 0
+                pollsBeforeApproval = code?.uppercased() == Self.slowApprovalPairingCode ? 12 : 2
+            }
             let paired = HostServiceProtocol.PairResponse(
                 deviceId: "ui-testing-pending", deviceToken: UITestingHostServiceConnection.token, readOnly: false,
                 approval: .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z"))

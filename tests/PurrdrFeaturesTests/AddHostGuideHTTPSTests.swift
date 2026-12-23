@@ -171,6 +171,39 @@ struct AddHostGuideHTTPSTests {
         #expect(rig.store.hosts.isEmpty)
     }
 
+    @Test("配對碼不能用了:回到配對頁換新的碼,從一步步走來或從連結進來都一樣(#1632)")
+    func newCodeReturnsToPairing() async throws {
+        let walked = try await Self.rig()
+        Self.atInstall(walked.model)
+        walked.model.advance()
+        walked.model.pairAddress = "studio.tail1234.ts.net"
+        walked.model.pairingCode = "ZZZZ-ZZZZ"
+        walked.model.advance()
+        await walked.model.testConnection()
+        #expect(walked.model.failureNeedsNewCode)
+        walked.model.returnToPairing()
+        #expect(walked.model.step == .pair)
+        #expect(walked.model.phase == .editing)
+        #expect(walked.model.pages.last == .pair && walked.model.pages.first == .system)
+
+        let imported = try await Self.rig(
+            shortcut: .importLink(URL(string: "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net&code=ZZZZ-ZZZZ")!))
+        await imported.model.testConnection()
+        #expect(imported.model.failureNeedsNewCode)
+        imported.model.returnToPairing()
+        #expect(imported.model.pages == [.pair])
+        #expect(imported.model.applyScannedCode(Self.pairingURL.absoluteString))
+    }
+
+    @Test("從連結進來的測試頁按取消:停止並回到確認那一刻,不是按了沒反應(#1630)")
+    func cancelFromImportedLinkReturnsToConfirmation() async throws {
+        let rig = try await Self.rig(shortcut: .importLink(Self.pairingURL))
+        await rig.model.testConnection()
+        rig.model.back()
+        #expect(rig.model.phase == .editing)
+        #expect(rig.model.awaitsTestConfirmation)
+    }
+
     // MARK: - 捷徑
 
     @Test("匯入配對 QR code 連結:直接到測試連線，測試通過後儲存")

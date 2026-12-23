@@ -115,6 +115,7 @@ struct LaunchConfigurationTests {
     func pairingScan() {
         #expect(parse(.uiTestingPairingScan).pairingScan == .simulated)
         #expect(parse(.uiTestingCameraDenied, .uiTestingPairingScan).pairingScan == .cameraDenied)
+        #expect(parse(.uiTestingPairingScanAtHome).pairingScan == .simulatedAtHome)
     }
 
     @Test("最近照片:沒帶旗標是沒有權限,帶了是幾張")

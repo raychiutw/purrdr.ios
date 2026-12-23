@@ -21,30 +21,39 @@ struct DeviceApprovalWaitingContent: View {
 
     let code: String?
     var approver: Approver = .approvedDevice
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.large)
-            Text("Waiting for approval")
-                .font(.headline)
-            switch approver {
-            case .approvedDevice:
-                Text("Open Purrdr on a device you already use with this host.")
-                    .multilineTextAlignment(.center)
-            case .approvedDeviceOrHostTerminal:
-                Text("Open Purrdr on a device you already use with this host, or go to the terminal where purrdr pair is running.")
-                    .multilineTextAlignment(.center)
+        VStack(spacing: 16) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                ProgressView()
+                    .controlSize(.large)
             }
+            Text("Waiting for approval")
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             if let code {
-                Text("When it asks, type this number:")
-                    .multilineTextAlignment(.center)
                 Text(verbatim: Self.grouped(code))
                     .font(.system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .textSelection(.enabled)
                     .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))
                     .accessibilityIdentifier("deviceApproval.waiting.code")
             }
+            VStack(spacing: 8) {
+                switch approver {
+                case .approvedDevice:
+                    Text("Open Purrdr on a device you already use with this host.")
+                case .approvedDeviceOrHostTerminal:
+                    Text("Open Purrdr on a device you already use with this host, or go to the terminal where purrdr pair is running.")
+                }
+                if code != nil {
+                    Text("When it asks, type the number above.")
+                }
+            }
+            .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)

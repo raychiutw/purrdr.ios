@@ -154,18 +154,20 @@ struct AddHostGuideView: View {
     private var scrollContent: some View {
         ScrollView {
             VStack(spacing: 24) {
-                hero
-                VStack(spacing: 8) {
-                    Text(title)
-                        .font(.title.bold())
-                        .multilineTextAlignment(.center)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("guide.title")
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.body)
-                            .foregroundStyle(.palette(.inkSecondary))
+                if !showsOnlyVerificationCode {
+                    hero
+                    VStack(spacing: 8) {
+                        Text(title)
+                            .font(.title.bold())
                             .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("guide.title")
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.body)
+                                .foregroundStyle(.palette(.inkSecondary))
+                                .multilineTextAlignment(.center)
+                        }
                     }
                 }
                 content
@@ -273,6 +275,8 @@ struct AddHostGuideView: View {
         model.pages.indices.contains(page) ? model.pages[page] : model.step
     }
 
+    private var showsOnlyVerificationCode: Bool { step == .test && model.phase.isAwaitingApproval }
+
     private func back() {
         focus = nil
         expandedHelp = nil
@@ -338,7 +342,6 @@ struct AddHostGuideView: View {
         case .confirmHostKey: "First time connecting to this host"
         case .failed, .needsUpdate, .restartServerRequired: "Couldn’t connect"
         case .hostKeyChanged: "This host looks different"
-        case .awaitingApproval: "One more step"
         case .tested, .connected: "Connected"
         default: "Connecting…"
         }
@@ -642,7 +645,7 @@ struct AddHostGuideView: View {
                 .accessibilityIdentifier("guide.result")
         case .awaitingApproval(let code):
             DeviceApprovalWaitingContent(code: code)
-                .padding(.top, 24)
+                .padding(.top, 16)
         default:
             ProgressView()
                 .controlSize(.large)
@@ -909,7 +912,7 @@ struct AddHostGuideView: View {
                 .font(.headline)
             primary("Trust", id: "guide.trust", enabled: true) { Task { await model.trustHostKey() } }
             Button("Cancel") { back() }
-                .secondaryInlineButton()
+                .barSecondaryButton()
                 .accessibilityIdentifier("guide.trustCancel")
         case .tested, .connected:
             primary("Add This Host", id: "guide.save", enabled: true) {
@@ -917,13 +920,13 @@ struct AddHostGuideView: View {
             }
         case .hostKeyChanged:
             primary("Go Back", id: "guide.back.changed", enabled: true) { back() }
+        case .failed where model.failureNeedsNewCode:
+            primary("Get a New Code", id: "guide.newCode", enabled: true) { model.returnToPairing() }
         case .failed, .needsUpdate, .restartServerRequired:
             primary("Try Again", id: "guide.retry", enabled: true) { Task { await model.testConnection() } }
         default:
             // 連線中不放停用的主要按鈕(#726):畫面中間已有進度,底部只留可以按的「取消」。
-            Button("Cancel") { back() }
-                .secondaryInlineButton()
-                .accessibilityIdentifier("guide.connectingCancel")
+            ConnectionCancelButton(identifier: "guide.connectingCancel") { back() }
         }
     }
 

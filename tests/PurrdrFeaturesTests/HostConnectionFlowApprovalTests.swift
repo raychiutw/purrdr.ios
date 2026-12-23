@@ -12,6 +12,8 @@ final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
     private var statuses: [String]
     private(set) var statusPolls = 0
     private(set) var revokeCount = 0
+    private(set) var pairCount = 0
+    var failsToConnect = false
     private(set) var revokedTokens: [String] = []
     let pairBody: String
 
@@ -29,6 +31,7 @@ final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
             }
             return HostServiceHTTPResponse(status: 204, body: Data())
         }
+        if lock.withLock({ pairCount += 1; return failsToConnect }) { throw HostServiceError.unreachable }
         return HostServiceHTTPResponse(status: 200, body: Data(pairBody.utf8))
     }
 

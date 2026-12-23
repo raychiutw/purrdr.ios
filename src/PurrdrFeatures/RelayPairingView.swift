@@ -123,7 +123,10 @@ struct RelayPairingView: View {
                 backButton
             case .connecting, .pending:
                 // 等核准或連線中也能退出:中斷配對、回到上一步。
-                backButton
+                ConnectionCancelButton(identifier: "relayPairing.backToSetup") {
+                    model.cancel()
+                    if let onBack { onBack() } else { model.reset() }
+                }
             case .approved:
                 Button {
                     if let host = model.savedHost { onSaved(host) }

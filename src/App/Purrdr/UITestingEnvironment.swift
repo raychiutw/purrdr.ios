@@ -257,6 +257,8 @@ enum UITestingEnvironment {
         switch scan {
         case .cameraDenied: .simulatedCameraDenied
         case .camera: .camera
+        case .simulatedAtHome:
+            .simulated(payload: "purrdr://pair?address=https%3A%2F%2F192.168.1.20%3A47821&code=PEND-0002")
         case .simulated:
             .simulated(
                 payload: relayMode

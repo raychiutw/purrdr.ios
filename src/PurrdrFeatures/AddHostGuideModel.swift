@@ -718,10 +718,24 @@ public final class AddHostGuideModel {
     }
 
     public func back() {
+        if history.isEmpty, step == .test {
+            flow.cancelTest()
+            flow.phase = .editing
+            awaitsTestConfirmation = true
+            return
+        }
         guard canGoBack, let previous = history.popLast() else { return }
         if step == .test { flow.cancelTest() }
         flow.phase = .editing
         step = previous
+    }
+
+    package var failureNeedsNewCode: Bool { flow.failureNeedsNewCode }
+
+    public func returnToPairing() {
+        flow.phase = .editing
+        while step != .pair, let previous = history.popLast() { step = previous }
+        step = .pair
     }
 
     /// 使用者已經在引導裡做了事(超過第一頁,或填了位址、配對碼、帳號、密碼、私鑰),還沒存好:

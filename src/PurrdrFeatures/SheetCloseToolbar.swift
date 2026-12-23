@@ -4,13 +4,14 @@ import SwiftUI
 /// 全 app 的 modal 一律用它(沒有右上關閉的元件);有確認動作的 modal 另在右上放唯一的 ✓(`ModalConfirmToolbar`)。
 /// `identifier` 預設 `sheet.close`,少數畫面沿用既有識別碼。`action` 預設是 `dismiss`。
 struct SheetCloseToolbar: ToolbarContent {
+    var title: LocalizedStringKey = "Close"
     var identifier = "sheet.close"
     var action: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Close", systemImage: "xmark") { (action ?? { dismiss() })() }
+            Button(title, systemImage: "xmark") { (action ?? { dismiss() })() }
                 .keyboardShortcut(.cancelAction)
                 .iconMonochrome()
                 .accessibilityIdentifier(identifier)

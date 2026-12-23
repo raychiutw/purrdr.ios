@@ -4405,6 +4405,17 @@
         }
       }
     },
+    "Connect to Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線到主機"
+          }
+        }
+      }
+    },
     "Connect to Wi-Fi or cellular data to see your agents. Purrdr reconnects automatically." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7687,6 +7698,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "兩邊都裝好 Tailscale"
+          }
+        }
+      }
+    },
+    "Get a New Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "換一組配對碼"
           }
         }
       }
@@ -12147,17 +12169,6 @@
       }
     },
     "One More Step" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還差一步"
-          }
-        }
-      }
-    },
-    "One more step" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -24122,13 +24133,13 @@
         }
       }
     },
-    "When it asks, type this number:" : {
+    "When it asks, type the number above." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它詢問時，輸入這個數字："
+            "value" : "它問的時候，輸入上面的數字。"
           }
         }
       }

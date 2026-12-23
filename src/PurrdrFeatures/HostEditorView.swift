@@ -106,17 +106,6 @@ struct HostEditorView<Bottom: View>: View {
                     }
                 }
 
-                if let addition {
-                    Section {
-                        Button("Cancel", role: .destructive) {
-                            addition.cancel()
-                            onCancelAddition?()
-                        }
-                        .destructiveListAction()
-                        .accessibilityIdentifier("connectionAddition.cancel")
-                    }
-                }
-
                 bottomSection
             }
             .listRow()
@@ -134,10 +123,12 @@ struct HostEditorView<Bottom: View>: View {
                 guard !privateKeyFrame.contains(drag.startLocation) else { return }
                 focus = nil
             })
-        .sheet(isPresented: $scanning) {
+        .sheet(isPresented: $scanning, onDismiss: { Task { await model.scannerClosed() } }) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
                 .interruptionTask()
         }
+        .navigationDestination(isPresented: testPagePresented) { HostConnectionTestPage(model: model) }
+        .onChange(of: model.phase, initial: true) { finishAdditionWhenConnected() }
         .navigationTitle(model.isAddingConnection ? "Add Connection Method" : (model.isEditing ? "Connection Settings" : "Add Host"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -145,8 +136,14 @@ struct HostEditorView<Bottom: View>: View {
         // 左上是系統返回鈕;有沒存的修改時,離開前先問要不要放棄(#622)。
         .modifier(EditorDismissal(isSheet: isSheet && addition == nil, hasChanges: addition == nil && model.hasChanges))
         // 離開畫面(返回、存好):配對拿到但沒存下的權杖請主機撤銷;存好的不受影響。
-        .onDisappear { model.screenClosed() }
+        .onDisappear { model.formClosed() }
         .toolbar {
+            if let addition {
+                SheetCloseToolbar(title: "Cancel", identifier: "connectionAddition.cancel") {
+                    addition.cancel()
+                    onCancelAddition?()
+                }
+            }
             #if os(iOS)
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -505,28 +502,32 @@ struct HostEditorView<Bottom: View>: View {
         .accessibilityIdentifier("hostEditor.result")
     }
 
+    private var testPagePresented: Binding<Bool> {
+        Binding(get: { model.showsTestPage }, set: { if !$0 { model.leaveTestPage() } })
+    }
+
+    private func finishAdditionWhenConnected() {
+        guard let addition, addition.httpsForm != nil, case .connected = model.phase, let host = addition.save() else { return }
+        onSaved(host)
+    }
+
     @ViewBuilder
     private var testStatus: some View {
         switch model.phase {
-        case .testing:
-            HStack {
-                ProgressView()
-                Text("Connecting to \(model.address)…")
-                Spacer()
-                Button("Cancel") { model.cancelTest() }
-                    .listAction()
+        case .testing where !model.showsTestPage:
+            VStack(spacing: 12) {
+                HStack {
+                    ProgressView()
+                    Text("Connecting to \(model.address)…")
+                    Spacer()
+                }
+                ConnectionCancelButton(identifier: "hostEditor.connectingCancel") { model.cancelTest() }
             }
             .accessibilityElement(children: .contain)
         case .updating:
             HStack {
                 ProgressView()
                 Text("Updating herdr on \(model.address)…")
-            }
-        case .awaitingApproval(let code):
-            VStack(spacing: 12) {
-                DeviceApprovalWaitingContent(code: code)
-                Button("Cancel") { model.cancelTest() }
-                    .listAction()
             }
         default:
             // 編輯主機的主要動作(存檔前要先測):填色底的大按鈕，一眼看得出能點(0.53 截圖：一般文字看不出是按鈕)。
