@@ -9,18 +9,19 @@ struct PressableButtonStyle: ButtonStyle {
         let highlight = feedback.highlight(isPressed: configuration.isPressed)
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         configuration.label
+            .brightness({ if case .dimmed(let amount) = highlight { -amount } else { 0 } }())
             .background {
                 if highlight == .neutralFillBehind {
-                    shape.fill(.fill.tertiary)
+                    // 與清單列按下同一個不透明色(`ListRowSurfaceBackground.pressed`)。
+                    shape.fill(.palette(ListRowSurfaceBackground.pressed))
                 }
             }
             .overlay {
                 switch highlight {
                 case .neutralFillOver:
-                    shape.fill(.fill.tertiary).allowsHitTesting(false)
-                case .dimmed(let opacity):
-                    shape.fill(.black.opacity(opacity)).allowsHitTesting(false)
-                case .neutralFillBehind, nil:
+                    // 疊在卡片內容上,要半透明。
+                    shape.fill(.palette(.ink).opacity(0.08)).allowsHitTesting(false)
+                case .neutralFillBehind, .dimmed, nil:
                     EmptyView()
                 }
             }

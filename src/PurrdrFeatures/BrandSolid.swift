@@ -1,11 +1,4 @@
-import PurrdrCore
 import SwiftUI
-
-extension Color {
-    /// **圖示**的固定品牌綠(#1376):取自 `BrandColor.dark`,淺色與深色模式都用它、不隨外觀變。
-    /// 不是 AccentColor(tint、連結、選取照舊隨外觀)。綠底填色不用它,用色票的 `accent`／`on-accent`(#1557)。
-    static var brandSolid: Color { Color(BrandColor.dark) }
-}
 
 extension View {
     /// 控制層的實心按鈕(右上 ✓／＋、輸入框送出與停止):色票的 `accent` 底加 `on-accent` 符號(淺色黑、深色白)。
@@ -53,12 +46,12 @@ struct BrandSolidButtonModifier: ViewModifier {
     }
 }
 
-/// 圓形實心鈕停用時的中性外觀:淡灰圓底加次要色符號(與送出鈕停用一致)。
+/// 圓形實心鈕(送出、工具列 ＋)停用時的中性外觀:`disabled-fill` 圓底加 `ink-secondary` 符號。
 struct NeutralDisabledCircleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .padding(7)
-            .background(.fill.tertiary, in: Circle())
+            .controlFill(.disabledFill, in: Circle())
     }
 }

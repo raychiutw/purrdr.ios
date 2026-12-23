@@ -55,7 +55,7 @@ struct SmallControlsUsageTests {
     func usagePanelUsesSections() throws {
         let usage = try SourceScan.file("ConversationUsageViews.swift")
         #expect(!usage.contains("AppSurface.groupedRow"))
-        #expect(usage.contains(#"Section("This Chat")"#))
+        #expect(usage.contains(#"Text("This Chat").sheetGlassText()"#))
     }
 
     @Test("機密偵測清單是系統清單,按鈕在 safeAreaBar")
@@ -63,6 +63,8 @@ struct SmallControlsUsageTests {
         let secret = try SourceScan.file("SecretCheckViews.swift")
         #expect(secret.contains("List {"))
         #expect(secret.contains(".safeAreaBar(edge: .bottom)"))
+        // 文字鈕直接放在 sheet 玻璃上淺色只有 4.47:1,動作列要有 bar 底。
+        #expect(secret.contains(".bottomActionBar()"))
         #expect(!secret.contains("Divider()"))
     }
 }

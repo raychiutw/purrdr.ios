@@ -57,7 +57,7 @@ struct StopBar: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(.footnote)
-        .foregroundStyle(Color.primary)
+        .foregroundStyle(.palette(.ink))
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Stopping…"))
@@ -88,10 +88,10 @@ struct StopBar: View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: phase.title(agent: model.agentName))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                 if !isCompact, let detail = phase.detail {
                     Text(verbatim: detail)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         } icon: {
@@ -182,7 +182,7 @@ struct StopBar: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondaryText)
+        .foregroundStyle(.palette(.inkSecondary))
         .accessibilityLabel(Text("Close"))
         .accessibilityIdentifier("stopBar.dismiss")
     }
@@ -232,7 +232,7 @@ extension View {
     fileprivate func stopBarButton(isDestructive: Bool = false) -> some View {
         buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
-            .tint(isDestructive ? Color.destructiveText : Color.primary)
+            .tint(isDestructive ? Color.palette(.destructive) : .palette(.ink))
     }
 }
 
@@ -346,6 +346,6 @@ struct StopBarWorkingRow: View {
             }
         }
         .font(.footnote)
-        .foregroundStyle(Color.primary)
+        .foregroundStyle(.palette(.ink))
     }
 }

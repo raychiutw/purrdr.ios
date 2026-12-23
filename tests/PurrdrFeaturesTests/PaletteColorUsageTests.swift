@@ -11,27 +11,6 @@ struct PaletteColorUsageTests {
 
     /// 待改名單:尚有直接用色的檔案。改乾淨(或刪掉)就要從這裡拿掉。
     static let pending: Set<String> = [
-        // MARK: #1561 輸入列與控制項
-        "BrandSolid.swift",
-        "ComposerImageViews.swift",
-        "ComposerView.swift",
-        "ConversationHeaderView.swift",
-        "ConversationSearchField.swift",
-        "ConversationUsageViews.swift",
-        "FilledProminentButtonStyle.swift",
-        "IconMonochrome.swift",
-        "InlineButtonStyle.swift",
-        "InputFieldTint.swift",
-        "ModelCapsule.swift",
-        "PermissionModeSection.swift",
-        "PressableButtonStyle.swift",
-        "PromptSuggestionView.swift",
-        "RecentPhotoSource.swift",
-        "SecretCheckViews.swift",
-        "SendWhenDoneViews.swift",
-        "SlashMenuView.swift",
-        "StopBar.swift",
-        "VideoAttachmentView.swift",
         // MARK: #1564 收尾(流量、檔案、變更、終端機等其餘畫面)
         "AccessibleColors.swift",
         "AppSurface.swift",

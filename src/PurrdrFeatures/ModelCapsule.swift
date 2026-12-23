@@ -31,12 +31,12 @@ struct ModelCapsule: View {
                 }
                 Text(verbatim: title)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(isDimmed ? Color.secondaryText : Color.primary)
+                    .foregroundStyle(isDimmed ? Color.palette(.inkSecondary) : Color.palette(.ink))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
@@ -97,44 +97,47 @@ struct ModelContentView: View {
 
     var body: some View {
         List {
-            if model.canChooseModel || model.isSwitchingModel {
-                Section {
-                    Picker(String(localized: "Model"), selection: selection) {
-                        if let current = model.unlistedModel {
-                            ModelRow(entry: current)
-                                .tag(current.id)
-                        }
-                        ForEach(model.modelChoices) { entry in
-                            ModelRow(entry: entry)
-                                .tag(entry.id)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .disabled(model.isSwitchingModel)
-                    .accessibilityIdentifier("model.picker")
-                }
-                Section {
-                    NavigationLink(value: ModelEffortRoute()) {
-                        LabeledContent("Effort") {
-                            HStack {
-                                if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
-                                    CatalogBadgeView(badge: badge)
-                                }
-                                Text(verbatim: model.effortDisplayName ?? "")
+            Group {
+                if model.canChooseModel || model.isSwitchingModel {
+                    Section {
+                        Picker(String(localized: "Model"), selection: selection) {
+                            if let current = model.unlistedModel {
+                                ModelRow(entry: current)
+                                    .tag(current.id)
+                            }
+                            ForEach(model.modelChoices) { entry in
+                                ModelRow(entry: entry)
+                                    .tag(entry.id)
                             }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .disabled(model.isSwitchingModel)
+                        .accessibilityIdentifier("model.picker")
                     }
-                    .disabled(model.isSwitchingModel)
-                    .accessibilityIdentifier("model.effort")
+                    Section {
+                        NavigationLink(value: ModelEffortRoute()) {
+                            LabeledContent("Effort") {
+                                HStack {
+                                    if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
+                                        CatalogBadgeView(badge: badge)
+                                    }
+                                    Text(verbatim: model.effortDisplayName ?? "")
+                                }
+                            }
+                        }
+                        .disabled(model.isSwitchingModel)
+                        .accessibilityIdentifier("model.effort")
+                    }
+                    ultracodeSection
+                    failureSection
+                } else {
+                    currentOnly
+                    ultracodeSection
+                    failureSection
                 }
-                ultracodeSection
-                failureSection
-            } else {
-                currentOnly
-                ultracodeSection
-                failureSection
             }
+            .listRowSurface()
         }
         .appSheetList()
     }
@@ -147,18 +150,21 @@ struct ModelContentView: View {
                 Text(verbatim: model.modelSummary ?? String(localized: "Model"))
                 Spacer()
                 Image(systemName: "checkmark")
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .accessibilityHidden(true)
             }
             .accessibilityIdentifier("model.current")
         } footer: {
-            if let lock = model.modelChoiceLock {
-                Text(lock.explanation(for: .model))
-                    .accessibilityIdentifier("model.lock")
-            } else if model.agentLacksModelChoice {
-                Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
-                    .accessibilityIdentifier("model.lock")
+            Group {
+                if let lock = model.modelChoiceLock {
+                    Text(lock.explanation(for: .model))
+                        .accessibilityIdentifier("model.lock")
+                } else if model.agentLacksModelChoice {
+                    Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
+                        .accessibilityIdentifier("model.lock")
+                }
             }
+            .sheetGlassText()
         }
     }
 
@@ -173,13 +179,16 @@ struct ModelContentView: View {
                     .disabled(lock != nil || model.isSwitchingUltracode)
                     .accessibilityIdentifier("model.ultracode")
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Puts in extra effort on this chat only. Your usual settings stay the same.")
-                    if let lock {
-                        Text(lock.explanation(for: .ultracode))
-                            .accessibilityIdentifier("model.ultracode.lock")
+                Group {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Puts in extra effort on this chat only. Your usual settings stay the same.")
+                        if let lock {
+                            Text(lock.explanation(for: .ultracode))
+                                .accessibilityIdentifier("model.ultracode.lock")
+                        }
                     }
                 }
+                .sheetGlassText()
             }
         }
     }
@@ -236,48 +245,54 @@ private struct EffortPage: View {
 
     var body: some View {
         List {
-            if !model.effortChoices.isEmpty {
-                Section {
-                    Picker(String(localized: "Effort"), selection: selection) {
-                        ForEach(model.effortChoices, id: \.self) { level in
-                            HStack(spacing: 8) {
-                                Text(verbatim: ConversationModel.effortName(of: level) ?? level)
-                                if let badge = model.effortOption(level)?.badge {
-                                    CatalogBadgeView(badge: badge)
-                                }
-                            }
-                            .tag(level.lowercased())
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .disabled(model.isSwitchingEffort)
-                    .accessibilityIdentifier("effort.picker")
-                } footer: {
-                    explanation
-                }
-                if let failure = model.controlSwitchFailure, failure.control == .effort {
+            Group {
+                if !model.effortChoices.isEmpty {
                     Section {
-                        ErrorLabel(failure.text, area: "ModelCapsule", error: failure.errorDescriptor)
-                            .font(.footnote) // help:exempt 錯誤訊息,非說明
-                            .accessibilityIdentifier("effort.failure")
-                        if failure.canRetry {
-                            Button("Try Again") {
-                                Task { await model.retryControlSwitch() }
+                        Picker(String(localized: "Effort"), selection: selection) {
+                            ForEach(model.effortChoices, id: \.self) { level in
+                                HStack(spacing: 8) {
+                                    Text(verbatim: ConversationModel.effortName(of: level) ?? level)
+                                    if let badge = model.effortOption(level)?.badge {
+                                        CatalogBadgeView(badge: badge)
+                                    }
+                                }
+                                .tag(level.lowercased())
                             }
-                            .listAction()
-                            .disabled(model.isSwitchingEffort)
-                            .accessibilityIdentifier("effort.retry")
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .disabled(model.isSwitchingEffort)
+                        .accessibilityIdentifier("effort.picker")
+                    } footer: {
+                        Group {
+                            explanation
+                        }
+                        .sheetGlassText()
+                    }
+                    if let failure = model.controlSwitchFailure, failure.control == .effort {
+                        Section {
+                            ErrorLabel(failure.text, area: "ModelCapsule", error: failure.errorDescriptor)
+                                .font(.footnote) // help:exempt 錯誤訊息,非說明
+                                .accessibilityIdentifier("effort.failure")
+                            if failure.canRetry {
+                                Button("Try Again") {
+                                    Task { await model.retryControlSwitch() }
+                                }
+                                .listAction()
+                                .disabled(model.isSwitchingEffort)
+                                .accessibilityIdentifier("effort.retry")
+                            }
                         }
                     }
-                }
-            } else {
-                Section {
-                    Text("The host didn’t report effort levels for this model.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("effort.noOptions")
+                } else {
+                    Section {
+                        Text("The host didn’t report effort levels for this model.")
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .accessibilityIdentifier("effort.noOptions")
+                    }
                 }
             }
+            .listRowSurface()
         }
         .appSheetList()
         .navigationTitle("Effort")
@@ -317,7 +332,7 @@ private struct ModelRow: View {
                 if let detail {
                     Text(verbatim: detail)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             if let badge = entry.badge {
@@ -337,20 +352,20 @@ private struct CatalogBadgeView: View {
             if badge.variant == .warning {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.palette(.statusNeedsYou))
                         .accessibilityHidden(true)
                     Text(verbatim: ModelCatalogText.badge(badge.message))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.palette(.ink))
                 }
             } else {
                 Text(verbatim: ModelCatalogText.badge(badge.message))
-                    .foregroundStyle(Color.secondaryText)
+                    .foregroundStyle(Color.palette(.inkSecondary))
             }
         }
         .font(.caption2.weight(.semibold))
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .background(.fill.tertiary, in: Capsule())
+        .raisedSurface(in: Capsule(), bordered: true)
     }
 }
 

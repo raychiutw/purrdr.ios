@@ -345,6 +345,10 @@ struct WhiteTextFill: Equatable, Sendable {
     static let avatar4 = WhiteTextFill(.avatar4)
     static let avatar5 = WhiteTextFill(.avatar5)
     static let avatar6 = WhiteTextFill(.avatar6)
+    /// 壓在照片與影片縮圖上的記號(白邊、白色符號)的中性深底。
+    static let photoMark = avatar6
+    /// 記號當底用時的不透明度:白邊與白色符號對它在任何照片上 ≥ 3:1(`ControlFillTests`)。
+    static let photoMarkOpacity = 0.75
     static let all = [badge, avatar1, avatar2, avatar3, avatar4, avatar5, avatar6]
 
     /// 頭像底色 `avatar-1…6`;編號超出範圍用中性的 `avatar-6`。

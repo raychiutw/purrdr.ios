@@ -24,7 +24,7 @@ struct PromptSuggestionView: View {
         size.isAccessibilitySize && !isCompact ? nil : 1
     }
 
-    /// 「填入」膠囊的淡綠底：主色疊在卡片底上的不透明度(主色字對它 ≥ 4.5:1,`AccessibleColorsTests`)。
+    /// 「填入」膠囊的淡綠底:`accent-text` 疊在卡片底上的不透明度(同色的字對它要到門檻,`AccessibleColorsTests`)。
     static let fillInTintOpacity = 0.1
 
     var body: some View {
@@ -37,10 +37,10 @@ struct PromptSuggestionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text("Fill In")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(.palette(.accentText))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(.softAccentFill(opacity: Self.fillInTintOpacity), in: Capsule())
+                    .background(.palette(.accentText).opacity(Self.fillInTintOpacity), in: Capsule())
             }
             // 一行的高度(也是觸控目標的 44pt)與讓位規則的估算一致。
             .frame(maxWidth: .infinity, minHeight: ComposerKeyboardLayout.compactHeight, alignment: .leading)
@@ -66,7 +66,7 @@ struct PromptSuggestionText: View {
     var body: some View {
         Text(verbatim: suggestion)
             .font(.subheadline)
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(.palette(.ink))
             .lineLimit(PromptSuggestionView.lineLimit(for: dynamicTypeSize, isCompact: isCompact))
             .multilineTextAlignment(.leading)
     }

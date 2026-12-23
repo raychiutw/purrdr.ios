@@ -358,10 +358,13 @@ extension XCUIApplication {
     func dismissKeyboard(file: StaticString = #filePath, line: UInt = #line) {
         let keyboard = keyboards.firstMatch
         guard keyboard.exists else { return }
+        guard let height = blankTapHeight() else {
+            return XCTFail("找不到不會點到連結或按鈕的空白處來收鍵盤", file: file, line: line)
+        }
         var tapped = false
         let gone = UITestWait.until(timeout: 5) {
             if !tapped {
-                windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+                windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height)).tap()
                 tapped = true
             }
             return !keyboard.exists
@@ -369,6 +372,39 @@ extension XCUIApplication {
         XCTAssertTrue(gone, "鍵盤沒有收起", file: file, line: line)
         // 鍵盤收起後輸入列與對話還在動(捲回最新一列)：等版面停下再讓測試去點。
         _ = waitForSettledLayout([element("composer.text")], timeout: 3)
+    }
+
+    /// 收鍵盤要點的高度(視窗比例):避開可以點的元素(連結、按鈕)。點到訊息裡的連結(或緊鄰它,
+    /// 文字元件的可點範圍比外框大)會開 Safari,之後的長按落在切回 app 的途中而沒有作用;點到按鈕會
+    /// 觸發動作。位置連續兩次相同才算數。
+    @MainActor
+    private func blankTapHeight() -> CGFloat? {
+        var previous: [CGRect]?
+        var hitAreas: [CGRect] = []
+        _ = UITestWait.until(timeout: 3) {
+            hitAreas = tappableAreas()
+            defer { previous = hitAreas }
+            return hitAreas == previous
+        }
+        let window = windows.firstMatch.frame
+        return [0.25, 0.2, 0.3, 0.225, 0.275, 0.175, 0.325, 0.15, 0.35, 0.375, 0.4].first { fraction in
+            let point = CGPoint(x: window.midX, y: window.minY + window.height * fraction)
+            return !hitAreas.contains { $0.contains(point) }
+        }
+    }
+
+    /// 可點元素的範圍(含外擴):連結 24pt(文字元件的命中容許範圍)、啟用的按鈕 8pt。
+    @MainActor
+    private func tappableAreas() -> [CGRect] {
+        guard let root = try? snapshot() else { return [] }
+        var pending: [any XCUIElementSnapshot] = [root]
+        var areas: [CGRect] = []
+        while let node = pending.popLast() {
+            if node.elementType == .link { areas.append(node.frame.insetBy(dx: -24, dy: -24)) }
+            if node.elementType == .button, node.isEnabled { areas.append(node.frame.insetBy(dx: -8, dy: -8)) }
+            pending += node.children
+        }
+        return areas
     }
 
     /// 等這些元素的位置連續兩次取樣都不變(動畫、捲動停下)。
