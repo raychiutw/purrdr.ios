@@ -12,11 +12,19 @@ struct HTTPSHerdrVersionTests {
     private final class Host: Sendable {
         let service: InMemoryHostService
         let listed: Mutex<String?>
+        /// `true` 時 `agents.list` 回 `herdr_unavailable`。
+        let unavailable = Mutex(false)
 
         init(welcome: String = "0.9.4", listed: String? = nil) {
             let box = Mutex<Host?>(nil)
-            service = InMemoryHostService(herdrVersion: welcome) { message in
+            service = InMemoryHostService(herdrVersion: welcome, features: ["herdr_setup"]) { message in
+                if case .herdrSetupStatus(let request) = message {
+                    return [.herdrSetupStatusResult(.init(requestId: request.requestId, phase: .done, herdrState: .ready))]
+                }
                 guard case .agentsList(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
+                if box.withLock({ $0 })?.unavailable.withLock({ $0 }) == true {
+                    return [.errorMessage(.init(requestId: request.requestId, code: .herdrUnavailable, message: "no herdr", herdrState: .notRunning))]
+                }
                 let version = box.withLock { $0 }?.listed.withLock { $0 }
                 return [.agentsListResult(.init(
                     requestId: request.requestId, workspaces: [], agents: [],
@@ -78,6 +86,51 @@ struct HTTPSHerdrVersionTests {
         host.list("0.9.5")
 
         #expect(try await connection.herdrVersion() == "0.9.5")
+    }
+
+    @Test("清單也沒帶版本(舊版主機服務):只讀一次,不是每次問版本都讀")
+    func asksListOnlyOnce() async throws {
+        let host = Host()
+        host.service.setHerdrState(.notRunning)
+        let connection = host.service.connection()
+        _ = try await connection.hostServiceInfo()
+        host.service.setHerdrState(.ready)
+
+        #expect(try await connection.herdrVersion() == "")
+        #expect(try await connection.herdrVersion() == "")
+
+        #expect(host.service.requests(of: "agents.list").count == 1)
+    }
+
+    @Test("herdr 之後又變成沒好、再好起來:版本仍不知道時再讀一次清單")
+    func asksAgainAfterBecomingUnready() async throws {
+        let host = Host()
+        host.service.setHerdrState(.notRunning)
+        let connection = host.service.connection()
+        _ = try await connection.hostServiceInfo()
+        host.service.setHerdrState(.ready)
+        #expect(try await connection.herdrVersion() == "")
+
+        host.unavailable.withLock { $0 = true }
+        await #expect(throws: HostServiceError.herdrUnavailable(.notRunning)) { try await connection.readSnapshot() }
+        host.unavailable.withLock { $0 = false }
+        _ = try await connection.herdrSetupStatus()
+        host.list("0.9.5")
+
+        #expect(try await connection.herdrVersion() == "0.9.5")
+    }
+
+    @Test("重新握手時 herdr 沒好:不沿用上一條連線的版本")
+    func reconnectUnreadyForgetsVersion() async throws {
+        let host = Host(welcome: "0.9.4", listed: "0.9.5")
+        let connection = host.service.connection()
+        _ = try await connection.readSnapshot()
+
+        await connection.disconnect()
+        host.service.setHerdrState(.notRunning)
+        host.list(nil)
+
+        #expect(try await connection.readSnapshot().version == "")
     }
 
     @Test("重新連線以新的握手為準,不沿用上一條連線的版本")

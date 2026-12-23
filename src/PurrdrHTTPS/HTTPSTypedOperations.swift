@@ -16,7 +16,7 @@ extension HTTPSHostConnection {
             }
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
             await self.noteHerdr(nil)
-            await self.noteHerdrServer(result.herdr)
+            await self.noteHerdrList(result.herdr)
             let version = await self.knownHerdrVersion ?? ""
             let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
             return Self.snapshot(from: result, version: version, shellActivityEnabled: shellActivityEnabled)
@@ -93,13 +93,13 @@ extension HTTPSHostConnection {
 
     // MARK: - herdr 的結構與 Agent 操作(#595 第二批)
 
-    /// herdr 版本(空字串是不知道)。還沒好或版本不明時讀一次 Agent 列表:沒好會丟出目前的原因,好了會帶回版本。
+    /// herdr 版本(空字串是不知道)。還沒好、或版本不明且這次握手後還沒讀過清單時,讀一次 Agent 列表:沒好會丟出目前的原因,好了會帶回版本。
     public func herdrVersion() async throws -> String {
         try await withDeadline(HostCommandDeadline.standard) {
             _ = try await self.hostServiceInfo()
             let isReady = await self.herdrReadiness == nil
-            let version = await self.knownHerdrVersion
-            if !isReady || version == nil { _ = try await self.readSnapshot() }
+            let needsVersion = await self.needsHerdrVersionRead
+            if !isReady || needsVersion { _ = try await self.readSnapshot() }
             return await self.knownHerdrVersion ?? ""
         }
     }
