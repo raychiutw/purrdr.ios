@@ -29,7 +29,7 @@
     <div class="card">
       <p><strong>重點</strong></p>
       <ul>
-        <li>聊天、終端機與你傳給 Agent 的圖片，都是 App <strong>直接</strong>連到你自己的電腦(經你的 Tailscale 網路或 SSH),<strong>不經過我們的伺服器</strong>。唯一的例外是你自己選用「中繼模式」(只有我們開通的會員才看得到):內容經我們的中繼服務轉送,但是端對端加密,中繼只轉送密文、看不到內容;詳見第 2 節。</li>
+        <li>聊天、終端機與你傳給 Agent 的圖片，都是 App <strong>直接</strong>連到你自己的電腦(HTTPS 或 SSH),<strong>不經過我們的伺服器</strong>。唯一的例外是你自己選用「中繼模式」(只有我們開通的會員才看得到):內容經我們的中繼服務轉送,但是端對端加密,中繼只轉送密文、看不到內容;詳見第 2 節。</li>
         <li>你的電腦需要安裝 Purrdr 主機服務。它只讀 Agent 原本就存在你電腦上的對話紀錄，<strong>不另外保存事件日誌或對話副本</strong>;手機只快取你看過的內容。</li>
         <li>不需要帳號就能用聊天與終端機。只有要收推播通知、或訂閱 Purrdr Plus(主機同步)時才需要登入會員。</li>
         <li>沒有廣告、沒有分析或追蹤 SDK、不跨 App 或網站追蹤你，也不販售任何資料。</li>
@@ -56,7 +56,7 @@
     </ul>
 
     <h2>2. 直接在你的裝置與你的電腦之間傳輸的資料</h2>
-    <p>每台主機都要安裝 Purrdr 主機服務(<code>raychiutw/purrdr.host</code>)。App 透過它連到你的電腦:HTTPS 主機經你自己的 Tailscale 網路連到主機服務;SSH 主機(Tailscale SSH 或 OpenSSH)則經加密的 SSH 連線，由主機服務轉接。主機服務在你的電腦上操作 herdr 並讀取 Agent 的對話紀錄。下列內容只在你的裝置與你的電腦之間傳輸，<strong>不經過我們的伺服器，我們也看不到</strong>:</p>
+    <p>每台主機都要安裝 Purrdr 主機服務(<code>raychiutw/purrdr.host</code>)。App 透過它連到你的電腦:HTTPS 主機以加密連線(TLS)直接連到你設定的位址上的主機服務(例如你自己的 Tailscale 網路,或你自己的網域、IP);SSH 主機(Tailscale SSH 或 OpenSSH)則經加密的 SSH 連線，由主機服務轉接。主機服務在你的電腦上操作 herdr 並讀取 Agent 的對話紀錄。下列內容只在你的裝置與你的電腦之間傳輸，<strong>不經過我們的伺服器，我們也看不到</strong>:</p>
     <ul>
       <li>Agent 的對話紀錄、你送出的 prompt、slash 指令、提問的答案。</li>
       <li>終端機的輸入與輸出。</li>
@@ -192,7 +192,7 @@
     <div class="card">
       <p><strong>In short</strong></p>
       <ul>
-        <li>Chat, the terminal, and images you send to an agent go <strong>directly</strong> from the app to your own computer (over your Tailscale network or SSH) — <strong>never through our servers</strong>. The one exception is the optional Relay Mode (visible only to members we have enabled): content goes through our relay service, but it is end-to-end encrypted, so the relay only carries ciphertext and cannot read it. See section 2.</li>
+        <li>Chat, the terminal, and images you send to an agent go <strong>directly</strong> from the app to your own computer (over HTTPS or SSH) — <strong>never through our servers</strong>. The one exception is the optional Relay Mode (visible only to members we have enabled): content goes through our relay service, but it is end-to-end encrypted, so the relay only carries ciphertext and cannot read it. See section 2.</li>
         <li>Your computer needs the Purrdr host service. It only reads the conversation logs your agent already keeps on your computer and <strong>keeps no event log or copy of your conversations</strong>; the phone only caches what you have viewed.</li>
         <li>Chat and the terminal never need an account. You only sign in to get push notifications or to subscribe to Purrdr Plus (host sync).</li>
         <li>No ads, no analytics or tracking SDKs, no tracking across apps or websites, and we never sell data.</li>
@@ -219,7 +219,7 @@
     </ul>
 
     <h2>2. Data sent directly between your device and your computer</h2>
-    <p>Every host must run the Purrdr host service (<code>raychiutw/purrdr.host</code>), and the app talks to your computer through it: HTTPS hosts reach the host service over your own Tailscale network; SSH hosts (Tailscale SSH or OpenSSH) reach it through an encrypted SSH connection that relays to it. The host service operates herdr on your computer and reads your agent’s conversation logs. The following travels only between your device and your computer — <strong>it never passes through our servers and we can’t see it</strong>:</p>
+    <p>Every host must run the Purrdr host service (<code>raychiutw/purrdr.host</code>), and the app talks to your computer through it: HTTPS hosts reach the host service over an encrypted (TLS) connection straight to the address you set (for example your own Tailscale network, or your own domain or IP address); SSH hosts (Tailscale SSH or OpenSSH) reach it through an encrypted SSH connection that relays to it. The host service operates herdr on your computer and reads your agent’s conversation logs. The following travels only between your device and your computer — <strong>it never passes through our servers and we can’t see it</strong>:</p>
     <ul>
       <li>Agent conversations, the prompts and slash commands you send, and your answers to agent questions.</li>
       <li>Terminal input and output.</li>
