@@ -22,6 +22,10 @@ struct ListContainerGuardTests {
             if containers.contains("appGroupedList") && !body.contains(".listRowSurface()") {
                 result.append(Violation(line: tokens[index].line, rule: "grouped 清單沒有 listRowSurface()"))
             }
+            // sheet 的系統玻璃是半透明的,系統預設列底上的次要字對比不固定(深色實測 3.5:1),列底一律不透明色票。
+            if containers.contains("appSheetList") && !body.contains(".listRowSurface()") {
+                result.append(Violation(line: tokens[index].line, rule: "sheet 清單沒有 listRowSurface()"))
+            }
         }
         for match in file.matches(".listRowBackground(") {
             let argument = SourceSlice(file: file.name, tokens: Array(tokens[match.range.upperBound...].prefix(3)))
@@ -65,14 +69,25 @@ struct ListContainerGuardTests {
         return found
     }
 
-    @Test("清單都套共用容器、grouped 清單用共用列底、沒有自己指定列底")
+    /// sheet 清單還沒套列底的檔案,各屬其他票;改乾淨就從這裡拿掉(只能縮小)。
+    static let pendingSheetRows: Set<String> = [
+        // 新裝置核准的兩個 sheet(#904 的畫面,不在 #1561 名單)。
+        "DeviceApprovalViews.swift",
+    ]
+
+    @Test("清單都套共用容器與共用列底、沒有自己指定列底")
     func listsUseSharedContainer() {
         var found: [String] = []
         var scanned = 0
         for file in SourceScan.files(.features)
         where !PaletteColorUsageTests.pending.contains(file.name) && file.name != "ListRowSurface.swift" {
             scanned += file.count("listRowSurface()")
-            found += Self.violations(in: file).map { "\(file.name):\($0.line) \($0.rule)" }
+            var violations = Self.violations(in: file)
+            if Self.pendingSheetRows.contains(file.name) {
+                #expect(violations.contains { $0.rule == "sheet 清單沒有 listRowSurface()" }, "\(file.name) 已改好,請從待改名單移除")
+                violations.removeAll { $0.rule == "sheet 清單沒有 listRowSurface()" }
+            }
+            found += violations.map { "\(file.name):\($0.line) \($0.rule)" }
         }
         #expect(scanned >= 10, "掃描器找不到清單(掃描規則壞了?)")
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
@@ -82,10 +97,11 @@ struct ListContainerGuardTests {
         ("List { Text(a) }", ["沒有共用容器"]),
         ("List { Text(a) }.appGroupedList()", ["grouped 清單沒有 listRowSurface()"]),
         ("List { Text(a).listRowSurface() }.appGroupedList()", []),
-        ("List { Text(a) }.appSheetList()", []),
+        ("List { Text(a) }.appSheetList()", ["sheet 清單沒有 listRowSurface()"]),
+        ("List { Text(a).listRowSurface() }.appSheetList()", []),
         ("Group { if x { List(selection: s) { a.listRowSurface() } } else { List { a.listRowSurface() } } }\n#if os(iOS)\n.listStyle(.insetGrouped)\n.appGroupedList()\n#endif", []),
-        ("List { a.listRowBackground(Color.red) }.appSheetList()", ["自己指定列底"]),
-        ("List { a.listRowBackground(Color.clear) }.appSheetList()", []),
+        ("List { a.listRowBackground(Color.red).listRowSurface() }.appSheetList()", ["自己指定列底"]),
+        ("List { a.listRowBackground(Color.clear).listRowSurface() }.appSheetList()", []),
     ])
     func scanner(source: String, rules: [String]) {
         #expect(Self.violations(in: SourceFile(name: "Synthetic.swift", text: source)).map(\.rule) == rules)

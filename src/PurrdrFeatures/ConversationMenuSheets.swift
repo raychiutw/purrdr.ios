@@ -17,7 +17,7 @@ struct PermissionModeContentView: View {
     var onSwitched: (() -> Void)?
 
     var body: some View {
-        List { PermissionModeSections(model: model, onSwitched: onSwitched) }
+        List { PermissionModeSections(model: model, onSwitched: onSwitched).listRowSurface() }
             .appSheetList()
     }
 }
@@ -41,7 +41,7 @@ struct TodosContentView: View {
     let progress: AgentProgress
 
     var body: some View {
-        List { TodoRows(progress: progress) }
+        List { TodoRows(progress: progress).listRowSurface() }
             .appSheetList()
             .accessibilityIdentifier("status.todos")
     }
@@ -64,7 +64,7 @@ struct BackgroundAgentsContentView: View {
     let pane: ReportedAgentsPane
 
     var body: some View {
-        List { BackgroundAgentRows(model: model, pane: pane) }
+        List { BackgroundAgentRows(model: model, pane: pane).listRowSurface() }
             .appSheetList()
             .accessibilityIdentifier("status.backgroundAgents")
     }

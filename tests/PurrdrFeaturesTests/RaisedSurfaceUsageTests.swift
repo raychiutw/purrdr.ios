@@ -37,7 +37,10 @@ struct RaisedSurfaceUsageTests {
     /// 逐處守住(#1560):一個型別裡有好幾處(圖片卡兩處、題號分頁與選項列…)時,拿掉任一處數目就少。
     @Test("卡片底與輸入框底一處都不能少", arguments: [
         ("AgentFileCardView.swift", "raisedSurface", 1),
-        ("ComposerView.swift", "raisedSurface", 1),
+        ("ComposerView.swift", "raisedSurface", 2),
+        ("ComposerImageViews.swift", "raisedSurface", 3),
+        ("ModelCapsule.swift", "raisedSurface", 1),
+        ("VideoAttachmentView.swift", "raisedSurface", 1),
         ("AgentFileThumbnailView.swift", "raisedSurface", 1),
         ("AgentImageCardView.swift", "raisedSurface", 2),
         ("AgentRequestCardViews.swift", "raisedSurface", 2),

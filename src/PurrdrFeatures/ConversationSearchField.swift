@@ -44,10 +44,13 @@ private struct ConversationSearchResults: View {
                 Text(verbatim: match.snippet)
                     .font(.callout)
                     .lineLimit(3)
+                    .foregroundStyle(.palette(.ink))
                     .multilineTextAlignment(.leading)
             }
                 .buttonStyle(.plain)
+                .listRowSurface()
         }
+            .appGroupedList()
             .accessibilityIdentifier("conversation.searchResults")
             .overlay {
                 if matches.isEmpty {
@@ -68,7 +71,7 @@ struct SearchHighlight: ViewModifier {
         content
             .background {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(.softAccentFill(opacity: isHighlighted ? 0.18 : 0))
+                    .fill(.palette(.accentText).opacity(isHighlighted ? 0.18 : 0))
                     .animation(.easeOut(duration: 0.3), value: isHighlighted)
             }
     }

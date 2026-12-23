@@ -1,20 +1,7 @@
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
-
-extension Color {
-    static var iconInk: Color {
-        #if canImport(UIKit)
-        Color(uiColor: .label)
-        #else
-        Color.primary
-        #endif
-    }
-}
 
 extension View {
-    func iconMonochrome() -> some View { tint(Color.iconInk) }
+    func iconMonochrome() -> some View { tint(.palette(.ink)) }
 }
 
 /// 清單內 Label 的圖示一律 `ListIconTint`(#1376、#1562),文字不變;破壞性動作另有紅色的 label style。

@@ -20,6 +20,7 @@ struct ConversationPanelView: View {
         NavigationStack {
             List {
                 UsageContentView(model: model, section: usageSection, display: display)
+                    .listRowSurface()
             }
             .appSheetList()
             .navigationTitle("Usage & Context")

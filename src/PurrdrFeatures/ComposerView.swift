@@ -224,16 +224,16 @@ struct ComposerBar: View {
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: Self.cardCornerRadius)
-                    .strokeBorder(.secondaryText, style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
-                    .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.secondaryText) }
-                    .background(.softAccentFill(opacity: 0.1), in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
+                    .strokeBorder(.palette(.inkSecondary), style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
+                    .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.palette(.inkSecondary)) }
+                    .background(.palette(.accentText).opacity(0.1), in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
                     .allowsHitTesting(false)
             }
         }
         .overlay {
             // 聚焦時中性邊框(F6.1);主色只留給送出鈕(HIG CO-4,#236)。
             RoundedRectangle(cornerRadius: Self.cardCornerRadius)
-                .strokeBorder(isFocused ? AnyShapeStyle(.separator) : AnyShapeStyle(.clear), lineWidth: 1)
+                .strokeBorder(isFocused ? AnyShapeStyle(.palette(.separator)) : AnyShapeStyle(.clear), lineWidth: 1)
                 .allowsHitTesting(false)
         }
     }
@@ -317,7 +317,7 @@ struct ComposerBar: View {
             }
             if model.draft.isEmpty {
                 Text(verbatim: placeholder)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .padding(.horizontal, 13)
                     .padding(.vertical, 11)
                     .allowsHitTesting(false)
@@ -348,7 +348,7 @@ struct ComposerBar: View {
         var typed = AttributedString(draft)
         typed.foregroundColor = .clear
         var placeholder = AttributedString(hint)
-        placeholder.foregroundColor = .secondaryText
+        placeholder.foregroundColor = Color.palette(.inkSecondary)
         placeholder.font = .purrdr(.inlineCode(of: .body))
         return typed + placeholder
     }
@@ -418,18 +418,8 @@ struct ComposerSendButton: View {
         case .prominent, .sending:
             button.brandSolidButtonStyle()
         case .neutralDisabled:
-            button.buttonStyle(NeutralDisabledSendButtonStyle())
+            button.buttonStyle(NeutralDisabledCircleButtonStyle())
         }
-    }
-}
-
-/// 送出鈕的中性停用樣式：`.fill.tertiary` 圓底、次要色箭頭，尺寸同 prominent 圓鈕。
-private struct NeutralDisabledSendButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.secondaryText)
-            .padding(7)
-            .background(.fill.tertiary, in: Circle())
     }
 }
 
@@ -463,36 +453,38 @@ struct ComposerStopButton: View {
     }
 }
 
-/// 輸入列的圓形次要鈕(加入、收起鍵盤):無陰影的中性填色圓;停用(例如送出中)時仍看得見,只是字色換成次要文字色。
-/// 不用系統 `.bordered` 的停用外觀,它在深色模式幾乎看不見。
+/// 停用的輸入列圓鈕(加入):中性填色圓(`controlFill`)、次要字色。不用系統 `.bordered` 的停用外觀,它在深色模式幾乎看不見。
 struct ComposerCircleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        ComposerCircleButtonBody(configuration: configuration)
+        configuration.label
+            .foregroundStyle(.palette(.inkSecondary))
+            .padding(7)
+            .controlFill(.disabledFill, in: Circle())
     }
 }
 
-private struct ComposerCircleButtonBody: View {
-    let configuration: ButtonStyleConfiguration
+/// 輸入列的圓形次要鈕:可按時是系統 `.bordered` 圓鈕(與模型膠囊同款),停用時換 `ComposerCircleButtonStyle`。
+private struct ComposerCircleButton: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
-    var body: some View {
-        configuration.label
-            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
-            .padding(7)
-            .background(.fill.tertiary, in: Circle())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.composerSecondaryButtonStyle().buttonBorderShape(.circle)
+        } else {
+            content.buttonStyle(ComposerCircleButtonStyle())
+        }
     }
 }
 
 extension View {
     /// 輸入列次要圓鈕(加入圖片、收起鍵盤):中性色、無陰影(紅色只給送出)。
     func composerSecondaryButtonStyle() -> some View {
-        buttonStyle(.bordered).tint(.primary)
+        buttonStyle(.bordered).tint(.palette(.ink))
     }
 
-    /// 輸入列的圓形次要鈕外觀(`ComposerCircleButtonStyle`)。
+    /// 輸入列的圓形次要鈕外觀(加入)。
     func composerCircleButtonStyle() -> some View {
-        buttonStyle(ComposerCircleButtonStyle())
+        modifier(ComposerCircleButton())
     }
 }
 
@@ -567,12 +559,12 @@ struct SendNoticeView: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .accessibilityLabel(Text("Dismiss"))
             .accessibilityIdentifier("composer.notice.dismiss")
         }
         .padding(.leading, 12)
-        .background(AppSurface.card, in: RoundedRectangle(cornerRadius: 12))
+        .raisedSurface(cornerRadius: 12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("composer.notice")
     }
@@ -732,19 +724,20 @@ struct QueuedPromptBubbleView: View {
         if let problem = prompt.problem {
             HStack(spacing: 4) {
                 ErrorLabel(problem.text, area: "ComposerView", error: problem)
-                    .foregroundStyle(.destructiveText)
+                    .foregroundStyle(.palette(.destructive))
                     .accessibilityIdentifier("conversation.queued.problem")
                 Button(action: putBack) { HitTarget("Put Back") }
                     .fontWeight(.semibold)
                     .accessibilityIdentifier("conversation.queued.putBack")
                 Button(role: .destructive, action: delete) { HitTarget("Delete") }
-                    .foregroundStyle(.destructiveText)
+                    .foregroundStyle(.palette(.destructive))
                     .accessibilityIdentifier("conversation.queued.delete")
             }
+            .tint(.palette(.accentText))
         } else {
             HStack(spacing: 4) {
                 Label("Queued · Sends when reconnected", systemImage: "clock")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("conversation.queued.status")
                 Button(action: delete) { HitTarget("Cancel") }
@@ -1092,11 +1085,11 @@ final class KeyHandlingTextView: UITextView {
         }
         guard force || Self.merged(current) != Self.merged(tokens) else { return }
         storage.beginEditing()
-        storage.addAttribute(.foregroundColor, value: UIColor.label, range: whole)
+        storage.addAttribute(.foregroundColor, value: PaletteToken.ink.uiColor, range: whole)
         for token in tokens { storage.addAttribute(.foregroundColor, value: accentTint, range: token) }
         storage.endEditing()
         // 接著打的字照一般顏色，不延續指令的綠色。
-        typingAttributes[.foregroundColor] = UIColor.label
+        typingAttributes[.foregroundColor] = PaletteToken.ink.uiColor
     }
 
     /// 相鄰的範圍併成一段(屬性的連續區段會合併，比較前先對齊)。
@@ -1112,8 +1105,8 @@ final class KeyHandlingTextView: UITextView {
         return result
     }
 
-    /// 繼承來的主色(跟著 SwiftUI 的 tint):指令著色用它。
-    private var accentTint: UIColor { super.tintColor }
+    /// 指令著色:綠色文字 `accent-text`。
+    private var accentTint: UIColor { PaletteToken.accentText.uiColor }
 
     /// 輸入元件的 tint 是選取色(App 主色綠,#1366):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。
     /// 指令著色仍用繼承來的主色(`accentTint`)。
