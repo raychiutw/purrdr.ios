@@ -86,9 +86,91 @@ struct ChatListPinnedInsetTests {
         #expect(rig.controller.pinnedAnchorForTesting == nil)
     }
 
+    @Test("下拉重新整理的轉圈還在時量到的錨,轉圈收起後讀者那一列回到原位,不差一截轉圈的高度")
+    func anchorMeasuredWhileRefreshingDoesNotKeepTheSpinnerGap() async throws {
+        let sizing = ChatSelfSizingTests()
+        let lines = ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(40)
+        let rig = try await sizing.rig(lines: lines)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await sizing.settle(rig)
+        try await sizing.scrollAsReader(rig, toY: -rig.scroll.adjustedContentInset.top)
+        let before = try #require(rig.controller.readingAnchorForTesting)
+        let insetBefore = rig.scroll.adjustedContentInset.top
+        let spinner = try #require(rig.scroll.refreshControl)
+
+        // 手指下拉再放開:轉圈出現,UIKit 把上方 inset 撐開一截,列表停在轉圈下方。
+        spinner.beginRefreshing()
+        rig.controller.scrollViewWillBeginDragging(rig.scroll)
+        rig.scroll.setContentOffset(CGPoint(x: 0, y: -(insetBefore + spinner.bounds.height)), animated: false)
+        rig.controller.scrollViewDidEndDragging(rig.scroll, willDecelerate: false)
+        try await sizing.settle(rig)
+        try #require(rig.scroll.adjustedContentInset.top > insetBefore + 1, "前提:轉圈撐開了上方 inset")
+        let pulled = try #require(rig.controller.screenY(ofRow: before.id))
+        try #require(pulled > before.screenY + 1, "前提:轉圈把列往下推了")
+
+        // 重新讀到多一行的內容;讀取扣住,讓套用(量錨)發生在轉圈還在時。
+        let appended = lines + [ConversationLayoutTests.textLine(9999, "重新整理後的新訊息")]
+        let total = ConversationLayoutTests.bytes(appended)
+        await rig.mounted.connection.serveTranscript(.init(
+            locate: { _ in TranscriptFile(path: ConversationLayoutTests.path, size: total) },
+            window: { _, _, _, _ in TranscriptChunk(start: 0, end: total, lines: appended) },
+            tail: { _, _, _, _ in TranscriptTailRead(tail: .shrank(size: total), size: total) }))
+        // 重新整理會重讀一次 Agent 快照。
+        await rig.mounted.connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let rows = rig.scroll.numberOfItems(inSection: 0)
+        // 測試沒有 app 宿主,`sendActions` 送不到 `UIAction`,直接呼叫控制器的重新整理。
+        rig.controller.refresh()
+        _ = await pollUntil(limit: .seconds(10)) {
+            rig.mounted.window.layoutIfNeeded()
+            return rig.scroll.numberOfItems(inSection: 0) > rows && !spinner.isRefreshing
+        }
+        try #require(rig.scroll.numberOfItems(inSection: 0) > rows && !spinner.isRefreshing,
+                     "重新整理沒有套用新內容:\(rows) → \(rig.scroll.numberOfItems(inSection: 0)),banner=\(String(describing: rig.mounted.model.banner))")
+        try await sizing.settle(rig)
+        // 收起後上方的橫幅可能長高(inset 不一定回到原值),所以比的是列離上方 inset 多遠;並貼在頂端、沒有多出轉圈那一截。
+        let insetAfter = rig.scroll.adjustedContentInset.top
+        let after = try #require(rig.controller.screenY(ofRow: before.id))
+        #expect(
+            abs((after - insetAfter) - (before.screenY - insetBefore)) <= 1,
+            "重新整理後列離頂端差了 \((after - insetAfter) - (before.screenY - insetBefore))pt(轉圈時推下 \(pulled - before.screenY)pt)")
+        #expect(abs(rig.scroll.contentOffset.y + insetAfter) <= 1, "停在頂端:\(rig.scroll.contentOffset.y) / \(insetAfter)")
+    }
+
+    @Test("驗收量測的 drift 用螢幕位置:讀取舊頁中上方 inset 改變、列在螢幕上沒移動,drift 是 0")
+    func readingDriftIsMeasuredOnScreen() async throws {
+        let sizing = ChatSelfSizingTests()
+        let rig = try await sizing.rig(lines: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(400), paged: true)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await sizing.settle(rig)
+        try await sizing.scrollAsReader(rig, toY: -rig.scroll.adjustedContentInset.top + 2 * rig.scroll.bounds.height)
+        await rig.mounted.connection.holdTranscripts()
+        let load = Task { await rig.mounted.model.loadOlder() }
+        try await sizing.settle(rig)
+        try #require(rig.controller.pinnedAnchorForTesting != nil, "讀取中應釘住閱讀錨")
+        // 量一次並回傳 value;SwiftUI 更新會把開關設回去,每次量之前重設。
+        func measure() -> String {
+            rig.controller.tracksReadingDrift = true
+            rig.controller.scrollViewDidScroll(rig.scroll)
+            return rig.scroll.accessibilityValue ?? ""
+        }
+        let baseline = measure()
+        try #require(baseline.hasPrefix("drift=0.0 "), "前提:基準已設:\(baseline)")
+        let insetTop = rig.scroll.adjustedContentInset.top
+        // 改 inset 的過程中不取樣(還原在下一輪才做,中間那一瞬不算);只比最後停下的位置。
+        rig.controller.tracksReadingDrift = false
+        let root = try #require(rig.mounted.window.rootViewController)
+        root.additionalSafeAreaInsets = UIEdgeInsets(top: 43, left: 0, bottom: 0, right: 0)
+        try await sizing.settle(rig)
+        let value = measure()
+        try #require(rig.scroll.adjustedContentInset.top > insetTop + 1)
+        try #require(value.contains(String(format: "insetTop=%.1f", rig.scroll.adjustedContentInset.top)), "前提:量到的是 inset 改變之後:\(value)")
+        #expect(value.hasPrefix("drift=0.0 "), "\(value)")
+        await rig.mounted.connection.releaseTranscripts()
+        await load.value
+    }
+
     @Test("列表還沒完成開啟定位(排不了版、停在頂端)時不自動補讀舊頁;定位到最新後也不讀")
     func noAutomaticOlderPageBeforePositioned() async throws {
-        let sizing = ChatSelfSizingTests()
         let layout = ConversationLayoutTests()
         let mounted = try await layout.open(
             window: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(400),
@@ -97,15 +179,19 @@ struct ChatListPinnedInsetTests {
         try await layout.waitForFollow(mounted)
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
-        let rig = ChatSelfSizingTests.Rig(mounted: mounted, scroll: scroll, controller: controller)
         controller.setSceneActive(false)
-        try await sizing.settle(rig)
-        try #require(scroll.contentOffset.y + scroll.adjustedContentInset.top <= scroll.bounds.height, "前提:還停在頂端附近(沒定位到最新)")
+        // 明確條件:有舊頁可讀時的檢查跑過了。要不要讀是在那次檢查裡同步決定的,之後讀計數就是定論。
+        try #require(await pollUntil { controller.olderPageChecksForTesting > 0 })
+        try #require(!controller.allowsAutomaticOlderPageForTesting, "前提:還沒定位")
         #expect(mounted.model.older == .available)
-        #expect(await mounted.connection.transcriptWindowReads.count == 1, "定位前不讀舊頁")
-        controller.setSceneActive(true)
-        try await sizing.settle(rig)
-        #expect(await mounted.connection.transcriptWindowReads.count == 1)
+        #expect(controller.olderPageLoadsForTesting == 0, "定位前不讀舊頁")
+        let checksBeforePositioning = controller.olderPageChecksForTesting
+        // 畫面的 scenePhase 還是背景,SwiftUI 更新時會把控制器設回去;每次都重新設成前景直到定位完成。
+        try #require(await pollUntil {
+            controller.setSceneActive(true)
+            return controller.allowsAutomaticOlderPageForTesting && controller.olderPageChecksForTesting > checksBeforePositioning
+        })
+        #expect(controller.olderPageLoadsForTesting == 0)
     }
 
     @Test("內容比畫面短:定位完成後照樣自動補讀舊頁(沒有任何捲動來觸發,#473)", arguments: [true, false])
@@ -128,11 +214,12 @@ struct ChatListPinnedInsetTests {
         await mounted.connection.releaseTranscripts()
         try await layout.waitForFollow(mounted)
         if !activeFromStart {
-            let sizing = ChatSelfSizingTests()
             let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
             let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
-            try await sizing.settle(ChatSelfSizingTests.Rig(mounted: mounted, scroll: scroll, controller: controller))
-            #expect(await mounted.connection.transcriptWindowReads.count == 1, "定位前不讀舊頁")
+            try #require(await pollUntil { controller.olderPageChecksForTesting > 0 })
+            // 等排版靜下來(上限只防卡死),下面才能手動擺好位移。
+            try await ChatSelfSizingTests().settle(ChatSelfSizingTests.Rig(mounted: mounted, scroll: scroll, controller: controller))
+            #expect(controller.olderPageLoadsForTesting == 0, "定位前不讀舊頁")
             // 已經停在最底(內容短,最底就是最頂):回到前景時定位不必移動,沒有任何捲動事件,只剩收斂後的補查。
             let delegate = scroll.delegate
             scroll.delegate = nil
@@ -140,7 +227,53 @@ struct ChatListPinnedInsetTests {
             scroll.delegate = delegate
             controller.setSceneActive(true)
         }
-        _ = await pollUntil(limit: .seconds(5)) {
+        _ = await pollUntil {
+            await mounted.connection.transcriptWindowReads.count == 2 && mounted.model.older == .reachedStart
+        }
+        #expect(mounted.model.older == .reachedStart)
+        #expect(await mounted.connection.transcriptWindowReads.count == 2)
+    }
+
+    @Test("定位被擋住(在背景)時,由內容尺寸改變的量測完成開啟定位,照樣補查舊頁")
+    func olderPageCheckedWhenContentSizeChangeSettlesOpening() async throws {
+        let layout = ConversationLayoutTests()
+        let lines = [ConversationLayoutTests.textLine(1, "舊的一句"), ConversationLayoutTests.textLine(2, "新的一句")]
+        let split = ConversationLayoutTests.bytes([lines[0]])
+        let total = ConversationLayoutTests.bytes(lines)
+        let mounted = try await layout.open(window: lines, sceneActive: false, holdsTranscripts: true)
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        await mounted.connection.serveTranscript(.init(
+            locate: { _ in TranscriptFile(path: ConversationLayoutTests.path, size: total) },
+            window: { _, end, _, _ in
+                end > split
+                    ? TranscriptChunk(start: split, end: total, lines: [lines[1]])
+                    : TranscriptChunk(start: 0, end: split, lines: [lines[0]])
+            },
+            tail: { _, _, _, _ in TranscriptTailRead(tail: .shrank(size: total), size: total) }))
+        await mounted.connection.releaseTranscripts()
+        try await layout.waitForFollow(mounted)
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
+        try #require(await pollUntil { controller.olderPageChecksForTesting > 0 })
+        try await ChatSelfSizingTests().settle(ChatSelfSizingTests.Rig(mounted: mounted, scroll: scroll, controller: controller))
+        try #require(!controller.allowsAutomaticOlderPageForTesting, "前提:還沒定位")
+        #expect(controller.olderPageLoadsForTesting == 0)
+
+        // 沒有捲動事件(delegate 拿掉)、定位被擋(背景):只剩內容尺寸改變的量測(`contentSizeChanged`)。
+        // 短內容貼著底部排,可見高度一變(下方輸入列長高;位移仍在頂端,離底 0),內容高度就跟著變。
+        let delegate = scroll.delegate
+        scroll.delegate = nil
+        scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: false)
+        let contentHeight = scroll.contentSize.height
+        let root = try #require(mounted.window.rootViewController)
+        root.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: 66, right: 0)
+        try #require(await pollUntil {
+            mounted.window.layoutIfNeeded()
+            scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: false)
+            return scroll.contentSize.height != contentHeight && controller.allowsAutomaticOlderPageForTesting
+        }, "前提:內容尺寸改變的量測完成了開啟定位(\(contentHeight) → \(scroll.contentSize.height))")
+        scroll.delegate = delegate
+        _ = await pollUntil {
             await mounted.connection.transcriptWindowReads.count == 2 && mounted.model.older == .reachedStart
         }
         #expect(mounted.model.older == .reachedStart)
