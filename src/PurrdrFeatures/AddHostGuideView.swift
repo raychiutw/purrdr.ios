@@ -802,7 +802,7 @@ struct AddHostGuideView: View {
             // 所以首幀就貼合內容,放不下才在面板內捲動。
             ScrollView { panelStack.frame(maxWidth: .infinity) }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxWidth: .infinity, maxHeight: 360)
+                .frame(maxWidth: .infinity, maxHeight: panelScrollsWithContent ? .infinity : 360)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(14)
             .frame(maxWidth: 560)
