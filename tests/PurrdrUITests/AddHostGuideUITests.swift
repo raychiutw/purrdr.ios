@@ -319,9 +319,9 @@ final class AddHostGuideUITests: XCTestCase {
         openGuide(https)
         https.buttons["guide.option.macOS"].tapWhenReady()
         https.buttons["guide.option.https"].tapWhenReady()
+        // 選 HTTPS 直接到安裝頁(#1567 三選一拿掉了 Tailscale 準備頁)。
         let next = https.buttons["guide.next"]
         XCTAssertTrue(next.waitUntilExists(timeout: 5))
-        next.tap()
         let install = https.staticTexts[Self.unixInstall]
         XCTAssertTrue(https.scrollIntoView(install, limit: 12, timeout: 10), "找不到安裝指令\n\(https.debugDescription)")
         for _ in 0..<24 where !(next.exists && next.isHittable) { https.swipeUp(velocity: .slow) }
