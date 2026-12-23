@@ -17,6 +17,8 @@ struct HostMemberEnvironment {
     /// 所有主機共用的對話快取存放處(成員加上主機身分才存取)。
     var conversationCache: any ConversationCache = InMemoryConversationCache()
     var haptics: @MainActor () -> any Haptics = { SilentHaptics() }
+    /// 送 VoiceOver 公告(#1593:回答送出後卡片收掉,要有等效通知);測試換成記錄用的替身。
+    var announce: @MainActor (AttributedString) -> Void = { AccessibilityNotification.Announcement($0).post() }
     var attachmentStore: any AttachmentStore = FileAttachmentStore.app()
     var trafficMeter: @MainActor () -> TrafficMeter? = { nil }
     /// 新增聊天／續接的步驟耗時(#635)。
@@ -122,7 +124,12 @@ package final class HostMember {
         agentRequests = requestHost.map { AgentRequestsModel(
                 host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host),
                 haptics: environment.haptics,
-                announceSent: { AccessibilityNotification.Announcement(String(localized: "Reply sent")).post() })
+                announceSent: { [announce = environment.announce] in
+                    // 高優先權:卡片收掉時的焦點移動不該打斷這句。
+                    var message = AttributedString(String(localized: "Reply sent"))
+                    message.accessibilitySpeechAnnouncementPriority = .high
+                    announce(message)
+                })
         }
         deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0, claims: approvalClaims) }
         let connection = capabilities.connection

@@ -954,14 +954,11 @@ struct ToolRunView: View {
     let run: ToolRun
 
     var body: some View {
-        let segments = run.segments
-        // 第一段收合卡用整串的展開狀態(提問結果到齊、整串分段時不會收起),之後的段落各自記。
-        let firstStepsID = segments.first { if case .steps = $0 { true } else { false } }?.id
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(segments) { segment in
+            ForEach(run.segments) { segment in
                 switch segment {
                 case .steps(let id, let steps, let summary):
-                    ToolStepsCard(steps: steps, summary: summary, partID: id == firstStepsID ? nil : "segment-\(id)", rowID: run.expansionID)
+                    ToolStepsCard(steps: steps, summary: summary, partID: id == ToolRun.wholeRunSegmentID ? nil : id, rowID: run.expansionID)
                 case .question(_, let result):
                     QuestionResultLinesView(result: result)
                         .modifier(ToolCardSurface())

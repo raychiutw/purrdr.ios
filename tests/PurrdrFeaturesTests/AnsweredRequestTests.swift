@@ -3,6 +3,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import PurrdrTestSupport
+import SwiftUI
 import Synchronization
 import Testing
 
@@ -102,6 +103,37 @@ struct AnsweredRequestTests {
     static func promptRow(_ model: ConversationModel) -> ChatListRowContent? {
         ConversationListContentBuilder.make(model).rows[ChatListRowPlan.promptID]
     }
+
+    #if os(macOS)
+    @MainActor
+    final class PostedAnnouncements {
+        var messages: [AttributedString] = []
+    }
+
+    @Test("成員接線:答成功經環境的公告器送出高優先權公告,不被卡片收掉時的焦點移動打斷")
+    func memberAnnouncesWithHighPriority() async throws {
+        let host = Host()
+        var capabilities = SSHHostAdapter(environment: HostAdaptersTests().environment()).capabilities(for: HostAdaptersTests.sshHost)
+        capabilities.agentRequestHost = host
+        let posted = PostedAnnouncements()
+        var environment = HostMemberEnvironment.inert
+        environment.announce = { posted.messages.append($0) }
+        let member = HostMember(
+            host: .host(HostAdaptersTests.sshHost.id), hostID: HostAdaptersTests.sshHost.id.uuidString, capabilities: capabilities,
+            preferences: InMemoryChatPreferencesStore(), push: nil, environment: environment)
+        let requests = try #require(member.agentRequests)
+        let observing = Task { await requests.observe() }
+        defer { observing.cancel() }
+        await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
+        host.push(.snapshot([Self.permission("a")]))
+        await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
+
+        #expect(await requests.answer(.allowOnce, forPane: Self.paneID) == .sent)
+
+        #expect(posted.messages.map { String($0.characters) } == [String(localized: "Reply sent")])
+        #expect(posted.messages.first?.accessibilitySpeechAnnouncementPriority == .high)
+    }
+    #endif
 
     @Test("核准答成功:卡片與最底那一列都消失,只給一次成功觸覺")
     func answeredApprovalLeavesNothing() async throws {
