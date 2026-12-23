@@ -49,6 +49,7 @@ final class HerdrSetupUITests: XCTestCase {
         let finish = app.buttons["agentList.finishSetup"]
         XCTAssertTrue(finish.waitUntilExists(timeout: 15), "聊天列表沒有「完成設定」\n\(app.debugDescription)")
         finish.tap()
+        XCTAssertTrue(app.navigationBars["Set Up herdr"].waitUntilExists(timeout: 10) || app.staticTexts["Set Up herdr"].exists, "herdr 頁沒有標題")
 
         let primary = app.buttons["herdrSetup.primary"]
         XCTAssertTrue(primary.waitUntilExists(timeout: 10))
@@ -65,5 +66,15 @@ final class HerdrSetupUITests: XCTestCase {
         app.scrollIntoView(primary, search: .up)
         primary.tap()
         XCTAssertTrue(app.element("herdrSetup.ready").waitUntilExists(timeout: 30), "再試一次沒有成功")
+    }
+
+    /// 繁中最大字級的空狀態不能讓畫面重排停不下來(主執行緒忙著,連元素都查不到)。
+    @MainActor
+    func testEmptyStateAtLargestTextInChinese() {
+        let app = XCUIApplication.launchUITesting(
+            flags: [.seedHost, .demoHerdrMissing], arguments: ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"],
+            contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        app.buttons["agentList.finishSetup"].tapWhenReady(timeout: 15)
+        XCTAssertTrue(app.buttons["herdrSetup.primary"].waitUntilExists(timeout: 10))
     }
 }

@@ -198,6 +198,22 @@ struct HerdrPage: View {
     }
 
     var body: some View {
+        // 標題放在最外層:內容晚一步才決定,放在裡面大標題不會出現。
+        page
+            .navigationTitle(showsSetupTitle ? "Set Up herdr" : "Update herdr")
+            .hidesCollapsedTitle()
+    }
+
+    private var showsSetupTitle: Bool {
+        switch content {
+        case .setup: true
+        case .update: false
+        case nil: overview.needsHerdrSetup
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
         switch content {
         case nil:
             Color.clear.onAppear {
@@ -215,13 +231,9 @@ struct HerdrPage: View {
             .task(id: scenePhase == .active) {
                 if scenePhase == .active { await model.run() }
             }
-            .navigationTitle("Set Up herdr")
-            .hidesCollapsedTitle()
             .accessibilityIdentifier("herdrSetup.page")
         case .update:
             HerdrUpdatePage(hosts: hosts, host: host, overview: overview)
-                .navigationTitle("Update herdr")
-                .hidesCollapsedTitle()
         }
     }
 }
