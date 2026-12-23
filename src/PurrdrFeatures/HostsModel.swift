@@ -1621,6 +1621,9 @@ public final class HostsModel {
         hostStates[id] ?? HostState()
     }
 
+    /// 這台已存主機的唯讀狀態(聊天與主機頁共用)。
+    package func readOnlyTracker(for id: UUID) -> ReadOnlyDeviceTracker { ensureState(for: id).readOnly }
+
     /// 取得(沒有就建立)這台已存主機的狀態。只在改狀態與建成員時呼叫,不在畫面計算裡。
     private func ensureState(for id: UUID) -> HostState {
         if let existing = hostStates[id] { return existing }

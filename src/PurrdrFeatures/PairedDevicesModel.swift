@@ -39,19 +39,36 @@ public final class PairedDevicesModel {
         public var id: String { device.id }
     }
 
-    /// 清到一半連不上:`ids` 是沒清掉的,只說明一次。
+    /// 清到一半停下、確定沒送出的那幾支(兩支以上):只說明一次。
     public struct Interruption: Equatable {
         public let ids: Set<String>
         public let error: DisplayedError
     }
 
     public private(set) var state: State = .loading
-    /// 這支裝置配對成唯讀。
-    public private(set) var isReadOnly = false
+    /// 這支裝置配對成唯讀。與聊天、主機頁共用同一台主機的唯讀狀態。
+    public var isReadOnly: Bool { readOnly.isReadOnly }
     public private(set) var confirmation: Confirmation?
     public private(set) var revokingIDs: Set<String> = []
-    public private(set) var failures: [Failure] = []
-    public private(set) var interruption: Interruption?
+    /// 逐支的結果:主機拒絕、結果不明,以及只剩一支沒送出的。
+    public var failures: [Failure] {
+        guard let unsent, unsent.devices.count == 1, let device = unsent.devices.first else { return settled }
+        return settled + [Self.notCleared(device, error: unsent.error)]
+    }
+
+    public var interruption: Interruption? {
+        guard let unsent, unsent.devices.count > 1 else { return nil }
+        let reason = DisplayedError(error: unsent.error).text
+        return Interruption(
+            ids: Set(unsent.devices.map(\.id)),
+            error: DisplayedError(
+                String(localized: "\(unsent.devices.count) authorizations weren’t cleared: \(reason)"), error: unsent.error))
+    }
+
+    private var settled: [Failure] = []
+    private var unsent: (devices: [PairedDeviceRecord], error: any Error)?
+    /// 有沒清完的項目:連線恢復後值得重讀清單,看看主機上實際剩哪些。
+    private var hasLeftovers: Bool { !settled.isEmpty || unsent != nil }
     public private(set) var isChoosing = false
     public private(set) var selection: Set<String> = []
 
@@ -61,6 +78,7 @@ public final class PairedDevicesModel {
     public let hostName: String
 
     private let host: any PairedDevicesManaging
+    private let readOnly: ReadOnlyDeviceTracker
     @ObservationIgnored private var revocations = 0
     private let possibleOrphan: @MainActor () -> Bool
     private let acknowledgeOrphan: @MainActor () -> Void
@@ -70,10 +88,11 @@ public final class PairedDevicesModel {
     /// - Parameter possibleOrphan: 合併主機後沒能撤銷被併入主機的配對(#887):清單可能多一筆沒人用的,提示使用者自己撤銷。
     /// - Parameter acknowledgeOrphan: 使用者撤銷了任何一筆之後呼叫,提示不再顯示。
     public init(
-        host: any PairedDevicesManaging, hostName: String = "", removeHost: (@MainActor () -> Void)? = nil,
+        host: any PairedDevicesManaging, readOnly: ReadOnlyDeviceTracker = ReadOnlyDeviceTracker(), hostName: String = "", removeHost: (@MainActor () -> Void)? = nil,
         possibleOrphan: @escaping @MainActor () -> Bool = { false }, acknowledgeOrphan: @escaping @MainActor () -> Void = {}
     ) {
         self.host = host
+        self.readOnly = readOnly
         self.possibleOrphan = possibleOrphan
         self.acknowledgeOrphan = acknowledgeOrphan
         self.hostName = hostName
@@ -128,21 +147,24 @@ public final class PairedDevicesModel {
         }
     }
 
+    public func hostBecameReachable() async {
+        guard hasLeftovers else { return }
+        await load()
+    }
+
     public func canRevoke(_ device: PairedDeviceRecord) -> Bool {
         isRevocable(device) && !isRevoking
     }
 
     public func requestRevocation(of device: PairedDeviceRecord) {
         guard canRevoke(device) else { return }
-        failures = []
-        interruption = nil
+        clearResults()
         confirmation = Confirmation(devices: [device], origin: .row)
     }
 
     public func beginChoosing() {
         guard offersClearing, !isRevoking else { return }
-        failures = []
-        interruption = nil
+        clearResults()
         selection = []
         isChoosing = true
     }
@@ -172,8 +194,7 @@ public final class PairedDevicesModel {
     public func acceptRevocation() -> Task<Void, Never>? {
         guard let accepted = confirmation, !isRevoking else { return nil }
         confirmation = nil
-        failures = []
-        interruption = nil
+        clearResults()
         revokingIDs = Set(accepted.devices.map(\.id))
         return Task { await revoke(accepted.devices) }
     }
@@ -187,40 +208,63 @@ public final class PairedDevicesModel {
         }
     }
 
+    /// 請求可能已送到主機(等回覆逾時、送出後斷線):不能說沒有清除。
+    private static func isOutcomeUnknown(_ error: any Error) -> Bool {
+        switch error {
+        case HostServiceError.connectionLost, HerdrError.deadlineExceeded, HerdrError.noResponse,
+            HostCommandError.deadlineExceeded, HostServiceBridgeError.failed, is CancellationError: true
+        default: false
+        }
+    }
+
+    private static func notCleared(_ device: PairedDeviceRecord, error: any Error) -> Failure {
+        let reason = DisplayedError(error: error).text
+        return Failure(device: device, error: DisplayedError(String(localized: "“\(device.name)” wasn’t cleared: \(reason)"), error: error))
+    }
+
+    private func clearResults() {
+        settled = []
+        unsent = nil
+    }
+
     private func revoke(_ targets: [PairedDeviceRecord]) async {
-        var failed: [Failure] = []
-        var stopped: Interruption?
+        var results: [Failure] = []
+        var remaining: (devices: [PairedDeviceRecord], error: any Error)?
         var isStopped = false
         for (index, device) in targets.enumerated() {
             do {
                 try await host.revokePairedDevice(device.id)
             } catch {
-                let reason = DisplayedError(error: error).text
-                isStopped = !Self.isRejection(error)
-                let remaining = targets[index...]
-                if isStopped, remaining.count > 1 {
-                    stopped = Interruption(
-                        ids: Set(remaining.map(\.id)),
-                        error: DisplayedError(String(localized: "\(remaining.count) authorizations weren’t cleared: \(reason)"), error: error))
-                } else {
-                    failed.append(Failure(
-                        device: device, error: DisplayedError(String(localized: "“\(device.name)” wasn’t cleared: \(reason)"), error: error)))
+                if Self.isRejection(error) {
+                    results.append(Self.notCleared(device, error: error))
+                    continue
                 }
-                if isStopped { break }
+                isStopped = true
+                if case HostServiceError.readOnlyDevice = error { readOnly.observe(.reported(true)) }
+                var firstUnsent = index
+                if Self.isOutcomeUnknown(error) {
+                    let reason = DisplayedError(error: error).text
+                    results.append(Failure(
+                        device: device,
+                        error: DisplayedError(String(localized: "Not sure whether “\(device.name)” was cleared: \(reason)"), error: error)))
+                    firstUnsent += 1
+                }
+                if firstUnsent < targets.count { remaining = (Array(targets[firstUnsent...]), error) }
+                break
             }
         }
-        let failedIDs = Set(failed.map(\.id)).union(stopped?.ids ?? [])
+        let failedIDs = Set(results.map(\.id)).union(remaining?.devices.map(\.id) ?? [])
         let cleared = Set(targets.map(\.id)).subtracting(failedIDs)
         if !cleared.isEmpty { acknowledgeOrphan() }
         revocations += 1
-        failures = failed
-        interruption = stopped
+        settled = results
+        unsent = remaining
         selection = isChoosing ? failedIDs : []
         if case .loaded(let current) = state { apply((isReadOnly, current.filter { !cleared.contains($0.id) })) }
         let round = revocations
         if !isStopped, let latest = try? await fetch(), round == revocations { apply(latest) }
         revokingIDs = []
-        if (failures.isEmpty && interruption == nil) || isReadOnly { endChoosing() }
+        if !hasLeftovers || isReadOnly { endChoosing() }
     }
 
     private func fetch() async throws -> (isReadOnly: Bool, devices: [PairedDeviceRecord]) {
@@ -228,11 +272,14 @@ public final class PairedDevicesModel {
     }
 
     private func apply(_ latest: (isReadOnly: Bool, devices: [PairedDeviceRecord])) {
-        isReadOnly = latest.isReadOnly
+        if latest.isReadOnly { readOnly.observe(.reported(true)) }
         state = .loaded(Self.sorted(latest.devices))
         let listed = Set(latest.devices.map(\.id))
-        failures.removeAll { !listed.contains($0.id) }
-        if interruption?.ids.isDisjoint(with: listed) == true { interruption = nil }
+        settled.removeAll { !listed.contains($0.id) }
+        if let unsent {
+            let still = unsent.devices.filter { listed.contains($0.id) }
+            self.unsent = still.isEmpty ? nil : (still, unsent.error)
+        }
         selection = selection.filter { id in latest.devices.contains { $0.id == id && isRevocable($0) } }
     }
 
