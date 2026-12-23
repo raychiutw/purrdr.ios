@@ -1,3 +1,3 @@
 # 由 scripts/sync-purrdr-host.sh 產生，不要手動修改。來源 https://github.com/raychiutw/purrdr.host
-commit=962d5e214fefd2951f8b84fee026a059ddc5412d
+commit=64fda81a1a33fc84a3d8c8fa94f1647a62c310aa
 host_service_version=0.29.1
