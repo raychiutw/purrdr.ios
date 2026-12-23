@@ -229,11 +229,14 @@ struct ConversationSendTests {
     /// R-P11:送出警告 2 秒就消失會誘發重送(#82)。
     @Test("送出警告：輪詢成功不清掉;對話紀錄確認任一回音時清掉;也可手動關閉")
     func noticeSurvivesPollingUntilConfirmed() async throws {
-        let setup = try await Self.opened()
+        // 同上:app 若自己重送,要紅在下面的斷言,不是卡在退避等待。
+        let sleeper = RecordingSleeper { $0 == .seconds(1) }
+        let setup = try await Self.opened(sleeper: sleeper)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.disconnected)
         setup.model.draft = Self.typed
         await setup.model.send()
+        #expect(await !sleeper.requested.contains(.seconds(1)))
 
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await setup.model.poll()
