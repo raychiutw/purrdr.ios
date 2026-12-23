@@ -4,9 +4,10 @@ import SwiftUI
 
 /// 引導交給外層做的事。引導的每一頁共用**同一個參照**,由 `AddHostGuideScreen` 建一次後不再換(#1616)。
 ///
-/// 閉包不能直接當頁面的屬性:SwiftUI 比不出閉包有沒有變,外層每重建一次引導,頁面都被當成改了而重新求值。
-/// 頁面的 body 裡宣告下一頁的 `navigationDestination`,重新求值就重登記目的地、外層又重建引導,
-/// 兩邊互相推著走停不下來(曾 7 秒重畫一萬多次,完成頁的通知開關點了沒反應)。
+/// 閉包不能直接當頁面的屬性:SwiftUI 比閉包看的是它抓住的內容,抓到的東西每次不同或比不出相等,
+/// 外層每重建一次引導,頁面就被當成改了而重新求值。
+/// 推論(沒有單獨隔離驗證):頁面的 body 裡宣告下一頁的 `navigationDestination`,重新求值又重登記目的地、
+/// 讓外層再重建,偶爾會重算上千次(曾 7 秒一萬多次;同時間完成頁的通知開關點了沒反應,兩者只有相關性)。
 @MainActor
 final class AddHostGuideActions {
     let onSaved: (HostConfiguration) -> Void

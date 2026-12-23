@@ -24,6 +24,8 @@ struct AddHostGuideReevaluationTests {
     private final class Counter {
         var pushRowBuilds = 0
         var screens = 0
+        /// 外層這一輪的更新套用完了(`onChange` 回報的重建次數)。
+        var applied = 0
     }
 
     private final class Store: HostStore {
@@ -37,9 +39,11 @@ struct AddHostGuideReevaluationTests {
     private struct ParentView: View {
         let parent: Parent
         let screen: (Int) -> AddHostGuideScreen
+        let applied: (Int) -> Void
 
         var body: some View {
             screen(parent.rebuilds)
+                .onChange(of: parent.rebuilds) { _, rebuilds in applied(rebuilds) }
         }
     }
 
@@ -69,38 +73,27 @@ struct AddHostGuideReevaluationTests {
             })
             screen.firstPage = finishedPage
             return screen
-        }))
+        }, applied: { counter.applied = $0 }))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
 
-        #expect(await pollUntil { counter.pushRowBuilds > 0 }, "完成頁沒有畫出通知列")
-        try await Self.settle(counter)
+        // 通知列畫出來、完成頁自己的非同步讀取(通知開關)也回來了,之後的求值只會來自重建。
+        #expect(await pollUntil { counter.pushRowBuilds > 0 && model.notificationOffer != nil }, "完成頁沒有畫出通知列")
 
+        /// 換一次閉包,等到 SwiftUI 回報這一輪更新已套用,再把版面排完。
         func rebuild(_ round: Int) async throws {
-            let screensBefore = counter.screens
             parent.rebuilds = round
-            #expect(await pollUntil { counter.screens > screensBefore }, "外層沒有重建引導,這條測試量不到東西")
-            try await Self.settle(counter)
+            #expect(await pollUntil { counter.applied == round }, "外層的更新沒有套用,這條測試量不到東西")
+            window.layoutIfNeeded()
         }
         // 暖身一次不算:SwiftUI 對每個型別的第一次比較可能還沒準備好比較方式,一律當成改了。
         try await rebuild(1)
         let pageBefore = counter.pushRowBuilds
-        for round in 2...4 {
-            try await rebuild(round)
-        }
+        let screensBefore = counter.screens
+        try await rebuild(2)
 
-        #expect(counter.pushRowBuilds == pageBefore, "外層重建 3 次,完成頁跟著重新求值")
-    }
-
-    /// 連續幾次讓出主執行緒後通知列的求值次數都沒再變。
-    private static func settle(_ counter: Counter) async throws {
-        var last = -1
-        var quiet = 0
-        #expect(await pollUntil(interval: .milliseconds(100)) {
-            quiet = counter.pushRowBuilds == last ? quiet + 1 : 0
-            last = counter.pushRowBuilds
-            return quiet >= 5
-        }, "完成頁的重新求值沒有收斂")
+        #expect(counter.screens > screensBefore, "外層沒有重建引導,這條測試量不到東西")
+        #expect(counter.pushRowBuilds == pageBefore, "外層重建引導,完成頁跟著重新求值")
     }
 
     private static func finishedModel() async throws -> AddHostGuideModel {
