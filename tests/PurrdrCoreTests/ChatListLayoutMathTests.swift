@@ -144,12 +144,6 @@ struct ChatListLayoutMathTests {
         #expect(ChatListLayoutMath.bottomOffset(contentHeight: 2000, boundsHeight: 800, insetTop: 100, insetBottom: 150) == 1350)
         #expect(ChatListLayoutMath.bottomOffset(contentHeight: 300, boundsHeight: 800, insetTop: 100, insetBottom: 150) == -100)
     }
-
-    @Test("錨點列新位置減去它原本離可見頂端的距離，就是新的位移")
-    func offsetKeepingRow() {
-        #expect(ChatListLayoutMath.offsetKeepingRow(newRowMinY: 1240, distanceFromVisibleTop: 40, insetTop: 0) == 1200)
-        #expect(ChatListLayoutMath.offsetKeepingRow(newRowMinY: 1240, distanceFromVisibleTop: 40, insetTop: 100) == 1100)
-    }
 }
 
 /// 往上讀舊訊息的觸發規則(自舊捲動規則搬來,斷言不變)。

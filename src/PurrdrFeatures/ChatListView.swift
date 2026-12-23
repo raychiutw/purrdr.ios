@@ -531,7 +531,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hitchMonitor?.note(.reconfigure(count: reconfigureIDs.count))
         dataSource.apply(snapshot, animatingDifferences: false)
         collectionView.layoutIfNeeded()
-        trace("  apply rows=\(newContent.ids.count) anchor=\(anchor.map { String($0.rowID.suffix(6)) } ?? "nil") dist=\(Int(anchor?.distanceFromVisibleTop ?? -1)) y=\(Int(collectionView.contentOffset.y)) loading=\(isOlderPageLoading)")
+        trace("  apply rows=\(newContent.ids.count) anchor=\(anchor.map { String($0.rowID.suffix(6)) } ?? "nil") screenY=\(Int(anchor?.screenY ?? -1)) y=\(Int(collectionView.contentOffset.y)) loading=\(isOlderPageLoading)")
         positioning.receive(.contentApplied(anchorRowID: anchor?.rowID, hasContent: !newContent.ids.isEmpty))
         // 第一次有內容:先定位到最底再量測、判斷補讀舊頁(還停在頂端時會誤以為在讀最舊的內容而一路補讀)。
         if previous.ids.isEmpty, !newContent.ids.isEmpty { positionNow() }
@@ -614,7 +614,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var isOlderPageLoading: Bool { isLoadingOlder || model?.older == .loading }
 
     private func captureAnchor() -> ChatListScrollAnchor? {
-        ChatListScrollAnchor.capture(rows: visibleRowFrames(), visibleTop: visibleTop, visibleBottom: visibleTop + visibleHeight)
+        ChatListScrollAnchor.capture(
+            rows: visibleRowFrames(), visibleTop: visibleTop, visibleBottom: visibleTop + visibleHeight,
+            insetTop: Double(collectionView.adjustedContentInset.top))
     }
 
     /// 畫面上的列,加上緊接在畫面下方的 3 列(畫面上只有「更早」列時,錨退回下方最近的對話列)。
@@ -641,7 +643,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     /// 測試用:此刻會被選為閱讀錨的列(與套用內容時同一個規則)與它在畫面(列表框)上的 y。
     var readingAnchorForTesting: (id: String, screenY: Double)? {
-        captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
+        captureAnchor().map { (id: $0.rowID, screenY: $0.screenY) }
     }
 
     /// 測試用觀察點:程式化捲動釋放了「已釘住的錨」時呼叫。釋放後下一次內容套用會立刻重新釘住,
@@ -662,9 +664,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         // 還原的位置只能在可捲範圍內:錨上方的列高暫時變小(補讀中的「更早」列)時,算出的位置會超出頂端,
         // 超出後畫面上沒有任何列,錨就量不到而被清掉(#1281)。
         let minOffset = -Double(collectionView.adjustedContentInset.top)
-        let rawTarget = anchor.targetOffset(newRowMinY: Double(frame.minY), insetTop: Double(collectionView.adjustedContentInset.top))
+        let rawTarget = anchor.targetOffset(newRowMinY: Double(frame.minY))
         let target = min(max(rawTarget, minOffset), max(minOffset, bottomTarget()))
-        trace("  restore row=\(anchor.rowID.suffix(6)) dist=\(Int(anchor.distanceFromVisibleTop)) minY=\(Int(frame.minY)) target=\(Int(target)) from=\(Int(collectionView.contentOffset.y)) rows=\(content.ids.count)")
+        trace("  restore row=\(anchor.rowID.suffix(6)) screenY=\(Int(anchor.screenY)) minY=\(Int(frame.minY)) target=\(Int(target)) from=\(Int(collectionView.contentOffset.y)) rows=\(content.ids.count)")
         if abs(target - collectionView.contentOffset.y) > 0.5 {
             hitchMonitor?.note(.offsetCorrection(points: target - collectionView.contentOffset.y))
             sizingProbe.noteProgrammaticOffset(points: target - collectionView.contentOffset.y)
@@ -698,7 +700,12 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         guard isSceneActive, !isPositioning, collectionView != nil, hasAppliedContent, hasMeasuredInsets,
               collectionView.bounds.height > 0, !isUserDriven else { return }
         isPositioning = true
-        defer { isPositioning = false }
+        let allowedOlderPage = positioning.allowsAutomaticOlderPage
+        defer {
+            isPositioning = false
+            // 開啟定位剛收斂:內容比畫面短時不會有任何捲動來觸發檢查,這裡補一次(#473)。
+            if !allowedOlderPage, positioning.allowsAutomaticOlderPage { checkOlderPage() }
+        }
         // 每一輪問目標、執行;回 nil(已在目標,或被擋下)就是收斂。每一輪至少讓一列量準,所以最多列數加一輪。
         var rounds = 0
         while rounds <= content.ids.count + 1 {
@@ -944,7 +951,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     /// 距頂端 ≤ 1 個畫面高就讀上一頁;內容還不夠填滿畫面時不必等使用者拖動(有頁數上限,#473)。
     private func checkOlderPage() {
-        guard let model, model.older == .available, !isLoadingOlder else { return }
+        guard let model, model.older == .available, !isLoadingOlder, positioning.allowsAutomaticOlderPage else { return }
         let wants = ChatListOlderPageTrigger.wantsOlderPage(
             distanceFromTop: visibleTop,
             containerHeight: visibleHeight,
