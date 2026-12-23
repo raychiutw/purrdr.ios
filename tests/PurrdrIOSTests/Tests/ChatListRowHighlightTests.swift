@@ -18,8 +18,7 @@ struct ChatListRowHighlightTests {
             NavigationStack {
                 switch background {
                 case .systemDefault: List { link }
-                // 沒套容器:預設就是 grouped 的列底。
-                case .chatList: List { link.listRow() }
+                case .chatList: List { link.listRow() }.appContainer(.groupedList)
                 case .plainList: List { link.listRow() }.appSheetList()
                 }
             }
