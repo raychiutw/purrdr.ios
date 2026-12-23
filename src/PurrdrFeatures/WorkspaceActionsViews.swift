@@ -1,6 +1,7 @@
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 列表上要呈現的 workspace 操作畫面(sheet 與確認)。由列的滑動、context menu 設定，列表統一呈現。
@@ -172,6 +173,7 @@ extension View {
                 Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
                     chats.actions.togglePin(sessionIDs: chats.sessionIDs)
                 }
+                .tint(AccentFillStyle())
                 .accessibilityIdentifier("swipe.pin")
             }
         }

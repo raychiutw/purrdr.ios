@@ -36,7 +36,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 | 用途 | 色票 | 規則 |
 |---|---|---|
-| App 內的綠:**大面積填色用 App 綠,細的東西淺色用深綠**(使用者 2026-12-23,取代 #1416 淺色系統主色沿用 App 綠) | `accent`(填色)、`accent-tint`(系統 tint,= `accent-text`,Asset Catalog `AccentColor`)、`brand-solid`(app icon 的固定綠) | **大面積填色**(實心按鈕、使用者泡泡、開關、底部分頁選取色〔暫不更動〕、淡綠底、用量環「充足」)用 App 綠;**細的東西**(文字、連結、狀態點、勾勾、列圖示、資料夾圖示)淺色用深綠,深色與 App 綠同值,增加對比用無障礙變體。由角色決定、不逐處改色:系統元件靠 tint 染色的(List 勾選、Label 圖示)讀 `accent-tint`(`AccentTintStyle`、`AccentColor`);填色讀 `AccentFillStyle`;開關由 `appContainer` 統一套 App 綠,不跟系統 tint 變深。更換步驟**:改 `src/PurrdrDesign/` 的色值,重產匯出檔,再改不能引用程式的檔案——`AccentColor.colorset/Contents.json` 四個值、app icon 兩個 SVG(含 Beta)與 `icon.json`(`BrandColorUsageTests`、`AppIconGeometryTests` 與表格比對,漏改會紅)。`ColorHexGuardTests`(唯一的色碼掃描)掃 src、tests、`docs/site`、本檔、app icon,綠色系只放行品牌綠與它的增加對比變體(色票的兩個綠只准寫在 `TokenTable.swift`),歷代主色全 repo 不得出現;**唯一的具名例外**是流量圖 Wi-Fi 淺色。終端機 ANSI 與第三方打包資源(`Resources/`)不在範圍,單行例外寫 `colorHex:exempt <原因>`。**不能隨模式變的地方用淺色值**:推播主機圖示顏色(`PushHostIconColor.accent`,後台只記一個 hex)、UI 測試假後台 |
+| App 內的綠:**大面積填色用 App 綠,細的東西淺色用深綠**(使用者 2026-12-23,取代 #1416 淺色系統主色沿用 App 綠) | `accent`(填色)、`accent-tint`(系統 tint,= `accent-text`,Asset Catalog `AccentColor`)、`brand-solid`(app icon 的固定綠) | **大面積填色**(實心按鈕、使用者泡泡、開關、左滑的非紅色按鈕、底部分頁選取色〔暫不更動〕、淡綠底、用量環「充足」)用 App 綠;**細的東西**(文字、連結、狀態點、勾勾、列圖示、資料夾圖示)淺色用深綠,深色與 App 綠同值,增加對比用無障礙變體。由角色決定、不逐處改色:系統元件靠 tint 染色的(List 勾選、Label 圖示)讀 `accent-tint`(`AccentTintStyle`、`AccentColor`);填色讀 `AccentFillStyle`;開關由 `appContainer` 統一套 App 綠,不跟系統 tint 變深。更換步驟**:改 `src/PurrdrDesign/` 的色值,重產匯出檔,再改不能引用程式的檔案——`AccentColor.colorset/Contents.json` 四個值、app icon 兩個 SVG(含 Beta)與 `icon.json`(`BrandColorUsageTests`、`AppIconGeometryTests` 與表格比對,漏改會紅)。`ColorHexGuardTests`(唯一的色碼掃描)掃 src、tests、`docs/site`、本檔、app icon,綠色系只放行品牌綠與它的增加對比變體(色票的兩個綠只准寫在 `TokenTable.swift`),歷代主色全 repo 不得出現;**唯一的具名例外**是流量圖 Wi-Fi 淺色。終端機 ANSI 與第三方打包資源(`Resources/`)不在範圍,單行例外寫 `colorHex:exempt <原因>`。**不能隨模式變的地方用淺色值**:推播主機圖示顏色(`PushHostIconColor.accent`,後台只記一個 hex)、UI 測試假後台 |
 | 綠底填色與上面的字(#1557) | `accent`、`on-accent` | **所有**綠底(主要按鈕、✓、＋、送出與停止、步驟圓點、頭像字、使用者泡泡)的底與字一律用這一對,不用別的前景或固定綠。淺色一律黑字(使用者決定);深色白字低於門檻是知情例外(使用者 2026-12-21);深色增加對比是較深的綠配白字 |
 | 次要文字 `secondaryText`(#67、#646) | `secondary-text` | 深色(含增加對比)是系統 `secondaryLabel`(已達 4.5:1,不自訂);淺色 `secondaryLabel` 對比不足,用自訂灰。`TokenContrastTests`、`AppAppearanceTests` 守門 |
 
@@ -59,7 +59,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 - **底色**(歷史:原先自訂的深色三階底已被 #646 取代):現行一律是上方「底色與文字」的系統語意色。語意底色分兩組:非 grouped(聊天、列表)與 grouped(設定、主機、流量),各自有「頁面底、卡片底」,不混用。
 - **紅色**:圖示、圖形與填色(錯誤、刪除)用系統 `.red`;承載文字的破壞性動作標籤(「重設統計」「移除主機」這類 destructive 列)用紅字色票(系統紅在抬高的深色卡片上不足 4.5:1,不拿它承載文字)。
-- **tab 選取**(#646 改):不再有自訂 tab 選取色,選取態由系統 TabView 以主色(`AccentColor`)畫。
+- **tab 選取**(#646 改):不再有自訂 tab 選取色,選取態由系統 TabView 畫,顏色是填色角色 `AccentFillStyle`(App 綠;增加對比是 `accent-text`),不跟系統 tint(`AccentColor`,淺色深綠);是否改深綠尚未決定。
 - **橙色警示**:「3.5× 使用量」這類警示用主要文字色配橙色三角形(`exclamationmark.triangle.fill`),不用橙色文字(系統橙對白底只有約 2.2:1)。三角形是圖形、不承載文字,淺色橙對白底不足時靠旁邊的主要文字色與符號形狀傳達。
 
 **用量色**(用量環與用量圓環卡,#389、#649;顏色只上圖形,數字與文字另寫、不只靠顏色;到門檻加三角形符號;對軌道與卡片底的圖形 ≥ 3:1):綠色一律是主色,沒有另一種灰綠。

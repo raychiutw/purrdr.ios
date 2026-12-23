@@ -159,6 +159,7 @@ private struct PushDeviceRow: View {
                         .accessibilityIdentifier("account.pushDevices.swipeTurnOff")
                     if canRename {
                         Button("Rename", systemImage: "pencil", action: rename)
+                            .tint(AccentFillStyle())
                             .accessibilityIdentifier("account.pushDevices.swipeRename")
                     }
                 }
