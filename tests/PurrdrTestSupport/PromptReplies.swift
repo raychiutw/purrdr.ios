@@ -30,4 +30,9 @@ public enum PromptReplies {
 
     /// 主機收下請求但永遠不回(連線卡住)。
     public static let silent = FakeReply(trigger: .afterStdinLine, keepsOpen: true)
+
+    /// 主機收到請求那一行之後通道就結束、什麼都沒回(送出時連線斷了)。
+    /// 要模擬「請求已經送出、回應遺失」用這個,不要用 `silent` 加立刻到期的假時鐘:期限從通道開好起算,
+    /// 會和寫 stdin 搶,期限先到時請求根本沒寫出去(對話送出測試偶發失敗的原因)。
+    public static let disconnected = FakeReply(exitCode: 255, trigger: .afterStdinLine)
 }

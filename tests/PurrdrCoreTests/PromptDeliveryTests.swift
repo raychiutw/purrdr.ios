@@ -87,18 +87,24 @@ struct PromptDeliveryTests {
     @Test("連線層逾時：期限到就放棄並回報無法確認(連線斷了),不重送、不補 Enter")
     func transportTimeoutIsNeverResent() async throws {
         let host = FakeHost()
-        let sleeper = RecordingSleeper { $0 == .seconds(28) }
+        // 28 秒期限在請求那一行寫出之後才到期:期限從通道開好起算,立刻到期會和寫入搶。
+        let sleep: Sleep = { duration in
+            guard duration == .seconds(28) else { return try await suspendUntilCancelled() }
+            _ = await host.waitForStdin(ofExecution: 0) { $0.stdinText.contains("\n") }
+        }
         await host.expect(Self.bridge, reply: Self.silent)
         // 若有重送或補 Enter,這些預期會被吃掉。
         await host.expect(Self.bridge, reply: Self.prompted())
         await host.expect(Self.bridge, reply: Self.snapshot(status: "idle"))
 
-        let outcome = await Self.delivery(host, sleeper: sleeper).send("hi", to: Self.claude)
+        let outcome = await PromptDelivery(client: HerdrClient(channel: host, sleep: sleep), sleep: sleep).send("hi", to: Self.claude)
 
         #expect(outcome == .unconfirmed(.connectionLost))
+        // 通道在交出結果之後才關(背景),等它關好。
+        #expect(await host.waitUntilClosed(execution: 0))
         let executions = await host.executions
         #expect(executions.count == 1)
-        #expect(executions.first?.closed == true)
+        #expect(executions.first?.stdinText.contains(#""method":"agent.prompt""#) == true)
     }
 
     @Test("連線中斷(bridge 沒回任何東西就結束):無法確認，不重送")

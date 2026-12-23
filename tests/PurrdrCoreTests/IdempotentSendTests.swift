@@ -125,6 +125,40 @@ struct IdempotentSendTests {
         #expect(await sleeper.requested == [.seconds(1)])
     }
 
+    /// 正式的 HTTPS 路徑:期限到只取消等待中的請求,已排進寫入佇列的那一則之後仍會寫出去。
+    /// 不讓 Agent 收兩次靠的是重送沿用同一個送出識別碼。
+    @Test("期限比寫入先到:晚寫出的那則與重送帶同一個識別碼,Agent 只收到一次")
+    func deadlineBeforeWriteResendsWithSameKey() async throws {
+        let host = IdempotentHost()
+        let service = InMemoryHostService(handler: host.handle)
+        let stalled = StalledPromptTransport(base: service)
+        let expired = Mutex(false)
+        let receivedBeforeRelease = Mutex<Int?>(nil)
+        let sleep: Sleep = { duration in
+            switch duration {
+            // 只有第一次的 28 秒期限到期,而且等寫入卡住之後才到。
+            case .seconds(28) where expired.withLock({ state in defer { state = true }; return !state }):
+                await pollWhile { !(await stalled.gate.isStalled) }
+            // 第一次重送前的退避:這時卡住的寫入才放行。
+            case .seconds(1):
+                receivedBeforeRelease.withLock { $0 = service.requests(of: "agent.prompt").count }
+                await stalled.gate.release()
+            default:
+                try await suspendUntilCancelled()
+            }
+        }
+        let connection = HTTPSHostConnection(
+            transport: stalled, deviceToken: { "token-ok" }, appVersion: "9.9.9", sleep: sleep, welcomeTimeout: .seconds(3600))
+
+        let outcome = await PromptDelivery(client: HerdrClient(connection: connection), sleep: sleep)
+            .send("只要一次", to: Self.claude, submission: PromptSubmission(idempotencyKey: "key-late"))
+
+        #expect(receivedBeforeRelease.withLock { $0 } == 0)
+        #expect(outcome == .delivered)
+        #expect(Self.keys(service) == ["key-late", "key-late"])
+        #expect(host.agentReceived == ["只要一次"])
+    }
+
     @Test("重送進度(#1064):每次退避重送之前通知 onResend,第一次送出與主機收下都不算")
     func resendProgressIsReported() async throws {
         let service = InMemoryHostService { _ in [] }
@@ -190,5 +224,56 @@ struct IdempotentSendTests {
 
         #expect(outcome == .unconfirmed(.hostRestarted))
         #expect(service.requests(of: "agent.prompt").count == 1)
+    }
+}
+
+/// 第一則 `agent.prompt` 的寫入卡住,直到放行(請求已排進寫入佇列、還沒寫出去)。
+private final class StalledPromptTransport: HostServiceTransport {
+    actor Gate {
+        private(set) var isStalled = false
+        private var released = false
+        private var waiter: CheckedContinuation<Void, Never>?
+
+        func pass() async {
+            guard !released, !isStalled else { return }
+            isStalled = true
+            await withCheckedContinuation { waiter = $0 }
+        }
+
+        func release() {
+            released = true
+            waiter?.resume()
+            waiter = nil
+        }
+    }
+
+    private final class Session: WebSocketSession {
+        let base: any WebSocketSession
+        let gate: Gate
+
+        init(base: any WebSocketSession, gate: Gate) {
+            self.base = base
+            self.gate = gate
+        }
+
+        func send(_ text: String) async throws {
+            if text.contains("agent.prompt") { await gate.pass() }
+            try await base.send(text)
+        }
+
+        func receive() async throws -> WebSocketMessage { try await base.receive() }
+        func sendPing() async throws { try await base.sendPing() }
+        func close() async { await base.close() }
+    }
+
+    let base: InMemoryHostService
+    let gate = Gate()
+
+    init(base: InMemoryHostService) {
+        self.base = base
+    }
+
+    func open(bearerToken: String) async throws -> any WebSocketSession {
+        Session(base: try await base.open(bearerToken: bearerToken), gate: gate)
     }
 }
