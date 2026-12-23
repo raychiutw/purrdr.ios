@@ -235,6 +235,23 @@ struct HostOverviewTests {
         #expect(model.overview?.showsLoginShell == true)
     }
 
+    nonisolated static let herdrStates: [HostServiceProtocol.HerdrReadiness] = [.ready, .notInstalled, .notRunning, .unknown]
+
+    @Test("唯讀與否和 herdr 狀態無關:總覽一律帶出這支裝置的唯讀", arguments: herdrStates, [true, false])
+    func readOnlyFollowsHostStateInEveryHerdrState(_ herdr: HostServiceProtocol.HerdrReadiness, _ readOnly: Bool) async {
+        let service = InMemoryHostService(readOnly: readOnly, features: ["herdr_setup", "login_shell"]) { message in
+            guard case .agentsList(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
+            if herdr == .ready { return [.agentsListResult(.init(requestId: request.requestId, snapshot: HostSnapshot(version: "0.9.5", workspaces: [], agents: [])))] }
+            return [.errorMessage(.init(requestId: request.requestId, code: .herdrUnavailable, message: "x", herdrState: herdr))]
+        }
+        service.setHerdrState(herdr)
+        let model = Self.httpsModel(connection: service.connection())
+        await model.agentList.load()
+        await model.refreshOverviewFacts()
+
+        #expect(model.overview?.isReadOnlyDevice == readOnly)
+    }
+
     @Test("唯讀裝置配對的 HTTPS 主機:線上·唯讀")
     func readOnlyHTTPS() async {
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], readOnly: true)
@@ -291,7 +308,7 @@ struct HostOverviewTests {
 struct HostHerdrLineTests {
     private func overview(herdrVersion: String?, address: String? = nil) -> HostOverview {
         HostOverview(
-            host: .host(UUID()), name: "Studio Mac", icon: .default, status: .online, connection: .relay, herdrVersion: herdrVersion,
+            host: .host(UUID()), name: "Studio Mac", icon: .default, status: .online, isReadOnlyDevice: false, connection: .relay, herdrVersion: herdrVersion,
             address: address, showsHostService: false, showsLoginShell: false,
             hasHostSettings: true, isSaved: true)
     }

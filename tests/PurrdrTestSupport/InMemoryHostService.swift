@@ -40,6 +40,13 @@ public final class InMemoryHostService: HostServiceTransport {
     private let readOnly: Bool
     private let features: [String]
     private let handler: Handler
+    /// 握手回報的 herdr 狀態與主機作業系統(purrdr.host#432);`nil` 是舊版主機服務,不回報。
+    private let herdrSetupHello = Mutex<(state: HostServiceProtocol.HerdrReadiness?, system: String?)>((nil, nil))
+
+    /// 改握手回報的 herdr 狀態(下一次撥號生效)。不是 ready 時 `welcome.herdr` 是空值,與主機服務一樣。
+    public func setHerdrState(_ state: HostServiceProtocol.HerdrReadiness?, system: String? = "macos") {
+        herdrSetupHello.withLock { $0 = (state, system) }
+    }
     /// 握手時出示的主機身分(purrdr.ios#903):收到 `hello.challenge` 回 `welcome.host_identity`;`nil` 是不出示(舊版主機)。
     private let hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)?
     private let state = Mutex(State())
@@ -138,9 +145,13 @@ public final class InMemoryHostService: HostServiceTransport {
     private func respond(to message: HostServiceProtocol.ClientMessage, from session: InMemoryHostServiceSession) -> [HostServiceProtocol.ServerMessage] {
         state.withLock { $0.received.append(message) }
         if case .hello(let hello) = message {
+            let reported = herdrSetupHello.withLock { $0 }
+            let ready = reported.state == nil || reported.state == .ready
             return [.welcome(.init(
-                requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
-                herdr: .init(version: herdrVersion, protocol: 22, capabilities: []), readOnly: readOnly, homeDirectory: "/Users/demo",
+                requestId: hello.requestId, protocolVersion: HostServiceProtocol.version,
+                herdrState: reported.state, hostOs: reported.state == nil ? nil : reported.system, hostServiceVersion: hostServiceVersion,
+                herdr: ready ? .init(version: herdrVersion, protocol: 22, capabilities: []) : .init(version: "", protocol: 0, capabilities: []),
+                readOnly: readOnly, homeDirectory: "/Users/demo",
                 hostId: "in-memory-host", features: features, hostIdentity: hostIdentity?(hello.challenge)))]
         }
         let operation = message.operation

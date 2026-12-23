@@ -95,7 +95,7 @@ enum HostHomeLayout {
     static func reachableForNotifications(_ status: HostOverview.Status) -> Bool {
         switch status {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
-        case .connecting, .online, .readOnly, .offline: true
+        case .connecting, .online, .readOnly, .offline, .herdrNotReady: true
         }
     }
 
@@ -107,7 +107,7 @@ enum HostHomeLayout {
     /// Agent 開關:要連得上(離線時不給改)且主機有主機設定。
     static func showsAgents(_ overview: HostOverview) -> Bool {
         switch overview.status {
-        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld, .offline: false
+        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld, .offline, .herdrNotReady: false
         case .connecting, .online, .readOnly: overview.hasHostSettings
         }
     }

@@ -130,6 +130,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case sessionsListAll
     /// 新增聊天可選的模型與推理強度 `agent.launch_options`,以及 `agent.start` 的 `model`／`effort`(raychiutw/purrdr.host#413;`welcome.features` 的 `agent_launch_options`)。
     case agentLaunchOptions
+    /// 代為安裝或啟動 herdr `herdr.setup`／`herdr.setup.status`(raychiutw/purrdr.host#432、ADR-0040;`welcome.features` 的 `herdr_setup`)。
+    case herdrSetup
     /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
     case agentActivation
 
@@ -167,6 +169,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentQuestions: "agent_questions"
         case .denyReason: "deny_reason"
         case .agentActivation: "agent_activation"
+        case .herdrSetup: "herdr_setup"
         case .sessionsListAll: "sessions_list_all"
         case .agentLaunchOptions: "agent_launch_options"
         case .slashListContext: "slash_list_context"

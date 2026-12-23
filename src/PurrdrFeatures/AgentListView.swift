@@ -210,6 +210,7 @@ public struct AgentListView: View {
             .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.noHosts")
+            .scrollableEmptyState()
         case .offline:
             // 沒網路就直接說，不等連線逾時(#221);網路恢復後自動重連。
             ContentUnavailableView {
@@ -224,6 +225,7 @@ public struct AgentListView: View {
             .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.offline")
+            .scrollableEmptyState()
         case .failed(let message):
             ContentUnavailableView {
                 Label("Can’t Load Agents", systemImage: "exclamationmark.triangle")
@@ -238,6 +240,7 @@ public struct AgentListView: View {
             .reportsErrorDisplay(
                 fingerprint: message.hashValue, descriptor: model.allFailedDescriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
                 area: "AgentList")
+            .scrollableEmptyState()
         case .empty:
             ContentUnavailableView(
                 "No Agents",
@@ -245,6 +248,9 @@ public struct AgentListView: View {
                 description: Text("Agents you start in herdr on your hosts appear here.")
             )
             .emptyStateLabels()
+            .scrollableEmptyState()
+        case .herdrNotReady(let waiting):
+            HerdrNotReadyEmptyState(waiting: waiting, window: window)
         case .list:
             list
         }
@@ -284,6 +290,25 @@ public struct AgentListView: View {
                     .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("agentList.offlineBanner")
+            }
+        }
+        let waiting = model.hostsNotReady
+        if !waiting.isEmpty {
+            Section {
+                ForEach(waiting, id: \.host) { waiting in
+                    Button {
+                        if case .host(let id) = waiting.host { window?.openHerdrSetup(of: id) }
+                    } label: {
+                        LabeledContent {
+                            Text(verbatim: waiting.reason.shortTitle).foregroundStyle(.palette(.inkSecondary))
+                        } label: {
+                            Text(verbatim: waiting.name)
+                        }
+                    }
+                    .listAction()
+                    .accessibilityLabel(Text(verbatim: "\(waiting.name), \(waiting.reason.connectedTitle)"))
+                    .accessibilityIdentifier("agentList.herdrNotReady.row")
+                }
             }
         }
         let statuses = model.hostStatuses(at: now)

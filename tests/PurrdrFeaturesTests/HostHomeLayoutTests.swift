@@ -12,7 +12,7 @@ struct HostHomeLayoutTests {
         hasHostSettings: Bool = true
     ) -> HostOverview {
         HostOverview(
-            host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, connection: connection, herdrVersion: "0.9.6",
+            host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, isReadOnlyDevice: status == .readOnly, connection: connection, herdrVersion: "0.9.6",
             address: nil, showsHostService: showsHostService, showsLoginShell: showsLoginShell,
             hasHostSettings: hasHostSettings, isSaved: isSaved)
     }

@@ -62,7 +62,7 @@ struct RelayConnectionEditPage: View {
 
     @State private var presented: ConnectionAddition?
 
-    private var isReadOnly: Bool { hosts.overview(for: .host(host.id))?.status == .readOnly }
+    private var isReadOnly: Bool { hosts.overview(for: .host(host.id))?.isReadOnlyDevice == true }
     private var additionInProgress: ConnectionAddition? { hosts.connectionAdditions.inProgress(for: host.id) }
     private var ownAddition: ConnectionAddition? {
         additionInProgress.flatMap { $0.mode.replacedConnection == connection.id ? $0 : nil }
