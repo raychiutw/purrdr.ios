@@ -63,14 +63,35 @@ public final class HostEditorModel {
     public var addressNeedsHTTPS: Bool {
         connectionMethod?.usesHostService == true && HostServiceAddress.isRejected(address.trimmingCharacters(in: .whitespaces), by: addressPolicy)
     }
-    /// 使用者改過就不再跟著連線方式換預設值。
-    public var port: String {
-        get { portText }
-        set {
-            portText = newValue
-            isPortEdited = true
+    public var worksOnSameNetworkOnly: Bool {
+        let typed = address.trimmingCharacters(in: .whitespaces)
+        switch connectionMethod {
+        case .https?: return HostReach(host: HostServiceAddress(typed, policy: addressPolicy)?.hostName ?? typed) == .sameNetwork
+        case .openSSH?: return HostReach(host: typed) == .sameNetwork
+        case .tailscaleSSH?, .relay?, nil: return false
         }
     }
+    package var pairingInstructions: [AddHostGuideInstruction] {
+        HostServiceInstallGuide.pairingSteps(
+            for: hostOperatingSystem, address: enteredHostServiceAddress, loaded: loadedHostService, route: pairingRoute)
+    }
+    /// 使用者改過就不再跟著連線方式換預設值。
+    public var port: String {
+        get { portSource.value(or: String(automaticPort)) }
+        set { portSource.type(newValue, showing: port) }
+    }
+    private var automaticPort: Int {
+        guard chosenMethod == .https else { return chosenMethod?.defaultPort ?? 22 }
+        let typed = address.trimmingCharacters(in: .whitespaces)
+        return PairingFieldSource.defaultHTTPSPort(
+            host: HostServiceAddress(typed, policy: addressPolicy)?.hostName ?? typed, route: pairingRoute)
+    }
+    /// 配對步驟的二選一。
+    public var pairingRoute = HostPairingRoute.tailscale
+
+    /// 位址還沒填時才問用哪一種;填了就由位址種類決定。
+    var showsPairingRoute: Bool { address.trimmingCharacters(in: .whitespaces).isEmpty }
+
     public var username = ""
     /// 空白為 `herdr`。
     public var herdrPath = ""
@@ -83,7 +104,7 @@ public final class HostEditorModel {
         get { chosenMethod }
         set {
             chosenMethod = newValue
-            if let newValue, !isPortEdited { portText = String(newValue.defaultPort) }
+            if newValue != nil, case .loaded(_, followsMethod: true) = portSource { portSource = .automatic }
             if let newValue { applyPreviousConnection(for: newValue) }
         }
     }
@@ -242,8 +263,7 @@ public final class HostEditorModel {
     }
 
     private var chosenMethod: HostConfiguration.ConnectionMethod?
-    private var portText = ""
-    private var isPortEdited = false
+    private var portSource = PairingFieldSource.automatic
     private let store: any HostStore
     private let existing: HostConfiguration?
     /// 連線測試、主機身分確認、herdr 版本檢查與儲存:與新增主機引導共用(#340)。
@@ -333,7 +353,33 @@ public final class HostEditorModel {
         guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
               let link = try? HostServicePairingLink(url: url, policy: addressPolicy) else { return false }
         apply(link)
+        hasUntestedScan = true
         return true
+    }
+
+    public private(set) var showsTestPage = false
+    @ObservationIgnored private var hasUntestedScan = false
+    package var failureNeedsNewCode: Bool { flow.failureNeedsNewCode }
+
+    public func scannerClosed() async {
+        guard hasUntestedScan else { return }
+        hasUntestedScan = false
+        await test()
+    }
+
+    public func leaveTestPage() {
+        guard showsTestPage else { return }
+        showsTestPage = false
+        if phase.isConfirmingTLSFingerprint { return declinePresentedTLSFingerprint() }
+        if phase == .testing || phase.isAwaitingApproval { cancelTest() }
+    }
+
+    package func testPageClosed() {
+        if showsTestPage { screenClosed() }
+    }
+
+    package func formClosed() {
+        if !showsTestPage { screenClosed() }
     }
 
     private func apply(_ link: HostServicePairingLink) {
@@ -354,8 +400,7 @@ public final class HostEditorModel {
 
     /// 帶入已有的 Port;與連線方式的預設不同時視為使用者指定，換方式不覆蓋。
     private func loadPort(_ value: Int) {
-        portText = String(value)
-        isPortEdited = value != chosenMethod?.defaultPort
+        portSource = .loaded(String(value), followsMethod: value == chosenMethod?.defaultPort)
     }
 
     // MARK: - 狀態
@@ -435,7 +480,14 @@ public final class HostEditorModel {
     /// 連線測試：主機 OS、herdr 版本、snapshot、agent 整合。
     public func test() async {
         guard let draft else { return }
+        guard connectionMethod == .https else { return await flow.test(draft) }
+        showsTestPage = true
         await flow.test(draft)
+        // 指紋確認也在這一頁做:收掉等待頁、同時讓表單另外彈畫面,兩個轉場會互相蓋掉。
+        switch phase {
+        case .testing, .confirmTLSFingerprint, .awaitingApproval, .failed: break
+        default: showsTestPage = false
+        }
     }
 
     /// 配對拿到的權杖沒存下來(取消、離開編輯器):請主機撤銷，主機不留沒用的權杖。

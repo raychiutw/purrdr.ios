@@ -146,6 +146,12 @@ final class AddHostGuideUITests: XCTestCase {
 
             XCTAssertTrue(app.staticTexts["purrdr tailscale set"].waitUntilExists(timeout: 5), "配對頁沒有 Tailscale 設定指令")
             XCTAssertTrue(app.staticTexts["purrdr pair"].exists)
+            // 還不知道位址:先選怎麼連,換選項只看到那一種的步驟。
+            app.buttons["pairingRoute.ownAddress"].tapWhenReady()
+            XCTAssertTrue(app.textFields["guide.field.ownAddress"].waitUntilExists(timeout: 5), "選自己的位址沒有位址欄位")
+            XCTAssertTrue(app.staticTexts["purrdr tailscale set"].waitUntilGone(timeout: 5))
+            app.buttons["pairingRoute.tailscale"].tapWhenReady()
+            XCTAssertTrue(app.staticTexts["purrdr tailscale set"].waitUntilExists(timeout: 5))
             app.buttons["guide.scan"].tapWhenReady()
 
             // 掃到後自動測試連線(UI 測試的連線是 Demo 主機)。
@@ -286,6 +292,13 @@ final class AddHostGuideUITests: XCTestCase {
             // 被拒的出口是「重新掃描」(`RelayPairingProblem.denied`:canScanAgain、不建議改用其他方式;「改用 HTTPS 或 SSH」只給入口根本不可用的說明頁)。
             XCTAssertTrue(app.buttons["relayPairing.scanAgain"].exists, "被拒的說明沒有「重新掃描」\n\(app.debugDescription)")
             XCTAssertFalse(app.buttons["relayPairing.done"].exists)
+        }
+
+        step("從連結進來的內部位址:在外面也要用,直接進中繼模式設定") {
+            app.open(URL(string: "purrdr://pair?address=https%3A%2F%2F192.168.1.20%3A47821&code=K7QM-2XPA")!)
+            app.buttons["guide.option.away"].tapWhenReady(timeout: 15)
+            app.buttons["guide.option.relay"].tapWhenReady()
+            XCTAssertTrue(app.element("relaySetup.chooseService").waitUntilExists(timeout: 10), "沒有進到中繼模式設定\n\(app.debugDescription)")
         }
     }
 

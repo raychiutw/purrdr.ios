@@ -10,11 +10,11 @@ import Testing
 @MainActor
 @Suite("連線方式頁(HostsModel)")
 struct ConnectionMethodsModelTests {
-    static let sshConnection = HostConfiguration.Connection.openSSH(
+    nonisolated static let sshConnection = HostConfiguration.Connection.openSSH(
         .init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray")), authentication: .password)
-    static let address = HostServiceAddress("studio.tail1234.ts.net")!
-    static let otherAddress = HostServiceAddress("studio-2.tail1234.ts.net")!
-    static let relayConnection = HostConfiguration.Connection.relay(
+    nonisolated static let address = HostServiceAddress("studio.tail1234.ts.net")!
+    nonisolated static let otherAddress = HostServiceAddress("studio-2.tail1234.ts.net")!
+    nonisolated static let relayConnection = HostConfiguration.Connection.relay(
         RelayAddress(keyHash: String(repeating: "a", count: 64), hostPublicKey: String(repeating: "b", count: 64))!)
 
     let store = MemoryHostStore()
@@ -259,6 +259,40 @@ struct ConnectionMethodsModelTests {
         try model.removeConnection(ids[1], of: host.id)
         try model.removeConnection(ids[2], of: host.id)
         #expect(!model.canRemoveConnection(ids[0], of: host.id))
+    }
+
+    @Test("刪這一組會發生什麼(#1628):最後一組連主機一起移除,兩組以上只刪那一組", arguments: [
+        ConnectionMethodsModelTests.sshConnection,
+        .tailscaleSSH(.init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray"))),
+        .https(ConnectionMethodsModelTests.address),
+        ConnectionMethodsModelTests.relayConnection,
+    ])
+    func removalOutcome(connection: HostConfiguration.Connection) async throws {
+        let single = HostConfiguration(name: "Studio", connection: connection)
+        let model = makeModel(single)
+        #expect(
+            model.connectionRemoval(of: single.currentConnectionID, on: single.id)
+                == .wholeHost(HostDeletionRequest(id: single.id, name: "Studio")))
+        #expect(model.connectionRemoval(of: ConnectionID(UUID()), on: single.id) == nil)
+        #expect(model.connectionRemoval(of: single.currentConnectionID, on: UUID()) == nil)
+        #expect(store.hosts == [single], "只問會發生什麼,什麼都不能動")
+
+        let double = single.addingConnection(.https(Self.otherAddress))
+        let other = makeModel(double)
+        #expect(double.connections.allSatisfy { other.connectionRemoval(of: $0.id, on: double.id) == .connectionOnly })
+    }
+
+    @Test("確認移除最後一組:主機從名冊消失")
+    func removingLastRemovesTheHost() async throws {
+        let host = HostConfiguration(name: "Studio", connection: Self.sshConnection)
+        let model = makeModel(host)
+        guard case .wholeHost(let request)? = model.connectionRemoval(of: host.currentConnectionID, on: host.id) else {
+            Issue.record("最後一組沒有要求移除主機")
+            return
+        }
+        _ = try await model.delete(request.id, removingHostService: false)
+        #expect(store.hosts.isEmpty)
+        #expect(model.hosts.isEmpty)
     }
 
     @Test("刪掉目前使用那組:改用第一組;剩 1 組時自動備援關閉")

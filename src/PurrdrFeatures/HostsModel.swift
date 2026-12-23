@@ -505,7 +505,7 @@ public final class HostsModel {
         let pairedHostService = configuration != nil && isReady
         var offlineDiagnosis: ConnectionDiagnosis?
         if case .offline = status, let error = list?.failureError {
-            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
+            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host ?? configuration?.hostService?.hostName, error: error)
         }
         return HostOverview(
             offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
@@ -1877,6 +1877,16 @@ public final class HostsModel {
     public func canRemoveConnection(_ connection: ConnectionID, of id: UUID) -> Bool {
         guard let host = hosts.first(where: { $0.id == id }) else { return false }
         return host.connections.count > 1 && host.connections.contains { $0.id == connection }
+    }
+
+    enum ConnectionRemoval: Equatable {
+        case connectionOnly
+        case wholeHost(HostDeletionRequest)
+    }
+
+    func connectionRemoval(of connection: ConnectionID, on id: UUID) -> ConnectionRemoval? {
+        guard let host = hosts.first(where: { $0.id == id }), host.connections.contains(where: { $0.id == connection }) else { return nil }
+        return canRemoveConnection(connection, of: id) ? .connectionOnly : .wholeHost(HostDeletionRequest(id: id, name: host.name))
     }
 
     /// 刪一組連線方式:最後一組不能刪。刪掉的那組的裝置權杖清掉並請主機撤銷(HTTPS 直接撤銷;SSH 組經臨時橋接、中繼組連同後台配對,

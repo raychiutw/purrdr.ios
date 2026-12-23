@@ -58,19 +58,6 @@ struct AddHostGuideHTTPSTests {
         #expect(model.progress.position == 4)
     }
 
-    @Test("不要求先準備 Tailscale:配對頁先說明那幾步是給用 Tailscale 的人,之後才是 purrdr tailscale set 與 purrdr pair")
-    func tailscaleIsOptional() async throws {
-        let model = try await Self.rig().model
-        Self.atInstall(model)
-        model.advance()
-        let steps = model.pairInstructions
-        let note = try #require(steps.firstIndex { $0.text.contains("Skip them if you don’t use it") })
-        let set = try #require(steps.firstIndex { $0.command == "purrdr tailscale set" })
-        let pair = try #require(steps.firstIndex { $0.command == "purrdr pair" })
-        #expect(note < set && set < pair)
-        #expect(!steps.contains { $0.text.contains("MagicDNS") || $0.text.contains("install Tailscale and sign in") })
-    }
-
     @Test("配對頁:purrdr pair 找不到時，說明開新的終端機視窗或用安裝時印出的完整路徑")
     func pairInstructionsExplainCommandNotFound() async throws {
         let model = try await Self.rig().model
@@ -164,6 +151,39 @@ struct AddHostGuideHTTPSTests {
         try await Task.sleep(for: .milliseconds(200))
         #expect(rig.http.requests.contains { $0.url.path() == "/v1/revoke" })
         #expect(rig.store.hosts.isEmpty)
+    }
+
+    @Test("配對碼不能用了:回到配對頁換新的碼,從一步步走來或從連結進來都一樣(#1632)")
+    func newCodeReturnsToPairing() async throws {
+        let walked = try await Self.rig()
+        Self.atInstall(walked.model)
+        walked.model.advance()
+        walked.model.pairAddress = "studio.tail1234.ts.net"
+        walked.model.pairingCode = "ZZZZ-ZZZZ"
+        walked.model.advance()
+        await walked.model.testConnection()
+        #expect(walked.model.failureNeedsNewCode)
+        walked.model.returnToPairing()
+        #expect(walked.model.step == .pair)
+        #expect(walked.model.phase == .editing)
+        #expect(walked.model.pages.last == .pair && walked.model.pages.first == .system)
+
+        let imported = try await Self.rig(
+            shortcut: .importLink(URL(string: "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net&code=ZZZZ-ZZZZ")!))
+        await imported.model.testConnection()
+        #expect(imported.model.failureNeedsNewCode)
+        imported.model.returnToPairing()
+        #expect(imported.model.pages == [.pair])
+        #expect(imported.model.applyScannedCode(Self.pairingURL.absoluteString))
+    }
+
+    @Test("從連結進來的測試頁按取消:停止並回到確認那一刻,不是按了沒反應(#1630)")
+    func cancelFromImportedLinkReturnsToConfirmation() async throws {
+        let rig = try await Self.rig(shortcut: .importLink(Self.pairingURL))
+        await rig.model.testConnection()
+        rig.model.back()
+        #expect(rig.model.phase == .editing)
+        #expect(rig.model.awaitsTestConfirmation)
     }
 
     // MARK: - 捷徑

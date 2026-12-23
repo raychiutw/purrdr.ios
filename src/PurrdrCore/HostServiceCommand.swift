@@ -41,6 +41,14 @@ public enum HostServiceCommand {
     public static let linuxTailscaleOperator = "sudo tailscale set --operator=$USER"
     public static let userPair = "purrdr pair"
 
+    package static let defaultListenPort = 47_821
+
+    package static func userAddressSet(_ address: HostOwnAddress, listenPort: Int) -> String {
+        let port = address.port ?? listenPort
+        let target = address.host.contains(":") ? "'[\(address.host)]:\(port)'" : "\(address.host):\(port)"
+        return "purrdr https set \(target) --listen-port \(listenPort)"
+    }
+
     package static let subcommands = ["bridge", "ssh-pair", "version", "uninstall"]
 
     package static func invocation(_ subcommand: String) -> String {

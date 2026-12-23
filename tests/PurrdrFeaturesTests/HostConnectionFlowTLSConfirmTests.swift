@@ -7,7 +7,7 @@ import Synchronization
 import Testing
 
 /// 配對時看到的 TLS 憑證不被系統信任、又沒有 QR 帶來的指紋的替身:記下每次配對請求帶的指紋與探測次數。
-private final class PresentingHTTP: HostServiceHTTPSending {
+final class PresentingHTTP: HostServiceHTTPSending {
     private let presentation: TLSPresentation
     private let recorded = Mutex((pairPins: [TLSKeyFingerprint?](), probes: 0))
 
