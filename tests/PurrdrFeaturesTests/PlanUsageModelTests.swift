@@ -513,11 +513,7 @@ final class FakePlanUsageHost: @unchecked Sendable {
 
     /// 等到有讀取卡住。
     func waitUntilHeld() async -> Bool {
-        for _ in 0..<500 {
-            if with({ $0.waiting > 0 }) { return true }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return false
+        await pollUntil { with { $0.waiting > 0 } }
     }
 
     private func read() async throws -> PlanUsage? {

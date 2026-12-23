@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// app 不比對 Agent 輸出文字的原始碼守門(#1413、spec #1401、ADR-0037):

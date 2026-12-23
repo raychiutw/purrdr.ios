@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 測試的牆鐘期限只有一處實作(`PurrdrTestSupport/AsyncWait.swift` 的 `pollUntil`／`pollWhile`,會補回行程被卡住的時間)。
@@ -23,7 +24,7 @@ struct NoWallClockTimeLimitGuardTests {
     @Test("沒有 .timeLimit 特性")
     func noTimeLimitTrait() throws {
         let token = "." + "timeLimit("
-        let offenders = try Self.sources().filter { $0.text.contains(token) }.map(\.url.lastPathComponent)
+        let offenders = try Self.sources().filter { $0.contains(token) }.map(\.url.lastPathComponent)
         #expect(offenders.isEmpty, "\(offenders):不要用 .timeLimit(不補回卡住時間);等待用 pollUntil／pollWhile")
     }
 
@@ -31,7 +32,7 @@ struct NoWallClockTimeLimitGuardTests {
     func noHandRolledDeadline() throws {
         let tokens = ["ContinuousClock.now" + " + ", "Date().add" + "ingTimeInterval(1", "Date().add" + "ingTimeInterval(2"]
         let offenders = try Self.sources().filter { source in
-            tokens.contains { source.text.contains($0) } && source.text.contains("deadline")
+            tokens.contains { source.contains($0) } && source.contains("deadline")
         }.map(\.url.lastPathComponent)
         #expect(offenders.isEmpty, "\(offenders):自寫的 deadline 迴圈不補回卡住時間,改用 pollUntil／pollWhile")
     }

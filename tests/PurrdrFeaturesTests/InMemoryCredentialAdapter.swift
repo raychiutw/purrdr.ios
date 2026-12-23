@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import Synchronization
 
 @testable import PurrdrFeatures
@@ -11,6 +12,8 @@ final class InMemoryCredentialAdapter: CredentialAdapter {
     enum Behavior: Sendable {
         case succeed
         case fail
+        /// 撤銷卡住,直到工作被取消。
+        case hang
         case unavailable(OrphanReason)
         /// 這種連線方式不需要撤銷(結算為指定的結果)。
         case notNeeded(RetirementOutcome)
@@ -64,6 +67,14 @@ final class InMemoryCredentialAdapter: CredentialAdapter {
         switch behavior {
         case .succeed:
             return .attempt({ _ in log.append("revoke:\(token)") }, sink: RevocationSink(deviceKeyLeftBehind: leftBehind))
+        case .hang:
+            return .attempt({ _ in
+                log.append("revoke:\(token)")
+                do { try await suspendUntilCancelled() } catch {
+                    log.append("cancelled:\(token)")
+                    throw error
+                }
+            }, sink: RevocationSink(deviceKeyLeftBehind: leftBehind))
         case .fail:
             return .attempt({ _ in
                 log.append("revoke:\(token)")

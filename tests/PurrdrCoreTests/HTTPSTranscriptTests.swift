@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// HTTPS 對話閱讀(#59):`TranscriptReader` 經 HTTPS 主機連線讀對話紀錄，結果與 SSH 路線相同;
@@ -21,11 +22,15 @@ struct HTTPSTranscriptTests {
 
     /// 等到條件成立(推送與不等待的請求是非同步到達的)。
     private static func eventually(_ condition: () async throws -> Bool) async throws -> Bool {
-        for _ in 0..<100 {
-            if try await condition() { return true }
-            try await Task.sleep(for: .milliseconds(20))
+        var failure: (any Error)?
+        let met = await pollUntil {
+            do { return try await condition() } catch {
+                failure = error
+                return true
+            }
         }
-        return false
+        if let failure { throw failure }
+        return met
     }
 
     @Test("定位：只送 herdr 回報的 session,不送路徑;回傳主機服務找到的檔案與大小")
