@@ -1,3 +1,4 @@
+import PurrdrDesign
 import PurrdrNotificationContent
 import SwiftUI
 
@@ -35,10 +36,16 @@ struct AgentAvatarView: View {
     // 與聊天列同樣夾住大字級(`AgentStatusAvatar.largestTypeSize` = accessibility1):頭像隨字級放大,但有上限。
     @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 30
 
+    /// 底色(舊的小工具頭像色,不隨外觀變;#1564 改用 `avatar-*`)。
+    private static func fill(slot: Int) -> Color {
+        guard let color = TransitionPalette.color("widget-avatar-\(slot)").shade?.light else { return .gray }
+        return Color(red: Double(color.red) / 255, green: Double(color.green) / 255, blue: Double(color.blue) / 255)
+    }
+
     var body: some View {
         let style = AgentAvatarStyle.style(forAgent: row.agent)
         Circle()
-            .fill(Color(red: Double(style.normal.red) / 255, green: Double(style.normal.green) / 255, blue: Double(style.normal.blue) / 255))
+            .fill(Self.fill(slot: style.paletteSlot))
             .frame(width: side, height: side)
             .overlay {
                 Text(verbatim: row.avatarInitials)

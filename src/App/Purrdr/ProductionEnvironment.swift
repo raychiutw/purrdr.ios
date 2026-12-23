@@ -26,7 +26,9 @@ enum ProductionEnvironment {
         let hitchLog = DiagnosticLogFile.applicationSupport()
         let diagnosticEvents = DiagnosticEvents(
             sink: hitchLog, isEnabled: { HitchLogSettings.isEnabled(.standard) }, ordinals: .userDefaults(.standard))
-        let demo = DemoHost(scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer)
+        let demo = DemoHost(
+            scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer,
+            previewColors: DemoPreviewColors(light: BrandWebColor.light, dark: BrandWebColor.dark))
         // 對話快取(#356):存在這支裝置的本機 SQLite(Caches,排除備份);前面再放一層記憶體快取(最近開過的聊天)。
         let cache: any ConversationCache = MemoryFrontedConversationCache(
             base: SQLiteConversationCache(file: URL.cachesDirectory.appending(path: "Purrdr/conversations.sqlite")))

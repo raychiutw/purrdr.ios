@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -8,9 +9,16 @@ extension Color {
     /// 語意化 token,不寫色碼;`GreenUsageTests` 只放行這個檔案使用系統綠。
     static var dataUsageCellular: Color {
         #if canImport(UIKit)
-        Color(uiColor: .systemGreen)
+        Color(uiColor: TransitionPalette.color("data-usage-cellular").system?.uiColor ?? .dataUsageCellularSystem)
         #else
         Color(nsColor: .systemGreen)
         #endif
     }
 }
+
+#if canImport(UIKit)
+extension UIColor {
+    /// 表格的 `SystemColor.green`(流量圖行動網路)。
+    static var dataUsageCellularSystem: UIColor { .systemGreen }
+}
+#endif

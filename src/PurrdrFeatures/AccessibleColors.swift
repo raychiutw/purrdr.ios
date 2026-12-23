@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrNotificationContent
 import SwiftUI
 #if canImport(UIKit)
@@ -12,8 +13,10 @@ struct ContrastPalette: Sendable {
     var dark: ThemeColor
     var lightHighContrast: ThemeColor
     var darkHighContrast: ThemeColor
-    /// 深色外觀(含增加對比)用系統橙而不是自訂色(#649):`dark`／`darkHighContrast` 記的是系統橙的約值,給對比測試用。
-    var usesSystemInDark = false
+    /// 深色外觀(含增加對比)用系統色而不是自訂色(#649 的系統橙):`dark`／`darkHighContrast` 記的是約值,給對比測試用。
+    var systemInDark: SystemColor? = nil
+
+    var usesSystemInDark: Bool { systemInDark != nil }
 
     /// 依外觀與「增加對比」取值的顏色。
     #if canImport(UIKit)
@@ -21,7 +24,7 @@ struct ContrastPalette: Sendable {
     var uiColor: UIColor {
         UIColor { traits in
             let high = traits.accessibilityContrast == .high
-            if usesSystemInDark, traits.userInterfaceStyle == .dark { return UIColor.systemOrange.resolvedColor(with: traits) }
+            if let systemInDark, traits.userInterfaceStyle == .dark { return systemInDark.uiColor.resolvedColor(with: traits) }
             return switch (traits.userInterfaceStyle == .dark, high) {
             case (false, false): UIColor(light)
             case (true, false): UIColor(dark)
@@ -53,16 +56,14 @@ enum AccessibleColors {
     /// 深色(含增加對比)用系統 `secondaryLabel`(對純黑 6.4:1、對 elevated 的 `#3A3A3C` 4.6:1,已達 4.5:1);
     /// 淺色系統 `secondaryLabel` 在白底只有 3.4:1、在 grouped 背景 #F2F2F7 3.3:1,所以淺色維持自訂灰。
     /// `.tertiary` 更淡(約 2:1);純裝飾(圖示、分隔線、底色)仍可用系統階層色。
-    static let secondaryTextLight = LightColorPair(
-        normal: ThemeColor(red: 0x63, green: 0x63, blue: 0x66),        // 白底 6.0:1、#F2F2F7 5.4:1、#EFEFF0 5.2:1
-        highContrast: ThemeColor(red: 0x48, green: 0x48, blue: 0x4A)   // 白底 9.1:1、增加對比的 #EBEBF0 7.7:1
-    )
+    static let secondaryTextLight: LightColorPair = {
+        let values = ContrastPalette(named: "secondary-text")
+        return LightColorPair(normal: values.light, highContrast: values.lightHighContrast)
+    }()
 
-    /// 系統主色(`AccentColor`)的深淺各一值與增加對比值:由 `BrandColor` 推出,與 Asset Catalog 同值(`BrandColorUsageTests`)。
+    /// 系統主色(`AccentColor`)的深淺各一值與增加對比值:由品牌綠推出,與 Asset Catalog 同值(`BrandColorUsageTests`)。
     /// 一般外觀文字 ≥ 4.5:1、增加對比 ≥ 7:1(對實際表面,`AccessibleColorsTests`)。
-    static let accent = ContrastPalette(
-        light: BrandColor.light, dark: BrandColor.dark,
-        lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
+    static let accent = ContrastPalette(named: "accent-tint")
 
     /// 綠色填色上的字與符號:色票的 `on-accent`(#1557:淺色黑、深色白;增加對比的底色深淺反過來,字色跟著反)。
     static let onAccent = PaletteToken.onAccent.values
@@ -73,12 +74,7 @@ extension AccessibleColors {
     /// 所以文字改用這組(圖示、填色與分隔等非文字仍用系統紅)。對實際出現的系統背景
     /// (淺色 #FFFFFF／#F2F2F7／#EBEBF0、深色 base 與 elevated 含增加對比至 #444446):一般值對一般外觀會出現的背景(最亮到 #3A3A3C)≥ 4.5:1
     /// (對只在增加對比才出現的 #444446 只有 4.3:1,那裡改用高對比值 7.2:1),增加對比 ≥ 7:1(`AccessibleColorsTests`)。
-    static let destructiveText = ContrastPalette(
-        light: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15),             // 白底 5.4:1
-        dark: ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82),              // 設計稿 redtext;對 #3A3A3C 以上 ≥ 4.5:1
-        lightHighContrast: ThemeColor(red: 0x9C, green: 0x00, blue: 0x10), // 白底 8.7:1、#EBEBF0 7.3:1
-        darkHighContrast: ThemeColor(red: 0xFF, green: 0xD3, blue: 0xCF)  // #444446 7.2:1
-    )
+    static let destructiveText = ContrastPalette(named: "destructive-text")
 }
 
 extension ShapeStyle where Self == Color {
@@ -89,7 +85,7 @@ extension ShapeStyle where Self == Color {
     static var secondaryText: Color {
         #if canImport(UIKit)
         Color(uiColor: UIColor { traits in
-            if traits.userInterfaceStyle == .dark { return .secondaryLabel.resolvedColor(with: traits) }
+            if traits.userInterfaceStyle == .dark { return SystemColor.secondaryLabel.uiColor.resolvedColor(with: traits) }
             let pair = AccessibleColors.secondaryTextLight
             return UIColor(traits.accessibilityContrast == .high ? pair.highContrast : pair.normal)
         })
@@ -105,9 +101,9 @@ extension ShapeStyle where Self == Color {
 // MARK: - 舊寫法:還沒改完的畫面在用,改完就刪
 
 extension Color {
-    /// **圖示**的固定品牌綠(#1376):取自 `BrandColor.dark`,淺色與深色模式都用它、不隨外觀變。
+    /// **圖示**的固定品牌綠(#1376):色票表格的 `brand-solid`,淺色與深色模式都用它、不隨外觀變。
     /// 不是 AccentColor。綠底填色不用它,用色票的 `accent`／`on-accent`(#1557)。
-    static var brandSolid: Color { Color(BrandColor.dark) }
+    static var brandSolid: Color { Color(ContrastPalette(named: "brand-solid").light) }
 }
 
 extension ShapeStyle where Self == Color {
@@ -192,7 +188,7 @@ extension AccessibleColors {
     /// 用量條與用量環的軌道:系統 `tertiarySystemFill`(rgba 118,118,128,淺色 α.12、深色 α.24),不手刻顏色(#646)。
     static var usageTrack: Color {
         #if canImport(UIKit)
-        Color(uiColor: .tertiarySystemFill)
+        Color(uiColor: TransitionPalette.color("usage-track").system?.uiColor ?? .tertiarySystemFill)
         #else
         Color.gray.opacity(0.2)
         #endif
@@ -205,9 +201,49 @@ extension AccessibleColors {
 
 extension AccessibleColors {
     /// 數據用量長條圖的 Wi-Fi 色(使用者 2026-12-18 決定,取代 #649 的「主色同色相另一階」衍生綠):
-    /// 淺色用原來的深綠 `BrandColor.dataUsageWifi`(全 app 唯一保留的非主色綠,具名圖表色);深色與增加對比取主色的深色與高對比值
+    /// 淺色用原來的深綠 (色票表格的 `data-usage-wifi`;全 app 唯一保留的非主色綠,具名圖表色);深色與增加對比取主色的深色與高對比值
     /// (深綠在深色卡片 `#2C2C2E` 上只有約 2.6:1,不到圖形的 3:1)。行動網路是系統綠(`Color.dataUsageCellular`)。
-    static let dataUsageWifi = ContrastPalette(
-        light: BrandColor.dataUsageWifi, dark: BrandColor.dark,
-        lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
+    static let dataUsageWifi = ContrastPalette(named: "data-usage-wifi")
 }
+
+// MARK: - 暫時轉接(#1594,#1597 移除):由 `PurrdrDesign` 的表格組出舊型別
+
+extension ThemeColor {
+    init(_ color: TransitionRGB) {
+        self.init(red: color.red, green: color.green, blue: color.blue)
+    }
+}
+
+extension ContrastPalette {
+    init(named name: String) {
+        let design = TransitionPalette.color(name)
+        self.init(design.shade, systemInDark: design.systemInDark, name: name)
+    }
+
+    init(_ shade: TransitionShade?, systemInDark: SystemColor?, name: String) {
+        guard let shade else { preconditionFailure("\(name) 是系統色,沒有色值") }
+        self.init(
+            light: ThemeColor(shade.light), dark: ThemeColor(shade.dark),
+            lightHighContrast: ThemeColor(shade.lightHighContrast), darkHighContrast: ThemeColor(shade.darkHighContrast),
+            systemInDark: systemInDark)
+    }
+}
+
+#if canImport(UIKit)
+extension SystemColor {
+    var uiColor: UIColor {
+        switch self {
+        case .systemGroupedBackground: .systemGroupedBackground
+        case .systemBackground: .systemBackground
+        case .secondarySystemGroupedBackground: .secondarySystemGroupedBackground
+        case .separator: .separator
+        case .label: .label
+        case .secondaryLabel: .secondaryLabel
+        case .orange: .systemOrange
+        // 系統綠只寫在流量圖的檔案(`GreenUsageTests` 的例外)。
+        case .green: .dataUsageCellularSystem
+        case .tertiaryFill: .tertiarySystemFill
+        }
+    }
+}
+#endif

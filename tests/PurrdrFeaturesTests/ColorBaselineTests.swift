@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrNotificationContent
 import Testing
 @testable import PurrdrFeatures
@@ -44,8 +45,10 @@ struct ColorBaselineTests {
         var widgetAvatar: [String: Any] = [:]
         for code in ["claude", "codex", "gemini", "opencode", "copilot", "agy", "unknown"] {
             let style = AgentAvatarStyle.style(forAgent: code)
-            func text(_ rgb: AgentAvatarStyle.RGB) -> String { String(format: "#%02X%02X%02X", rgb.red, rgb.green, rgb.blue) }
-            widgetAvatar[code] = ["normal": text(style.normal), "highContrast": text(style.highContrast), "slot": style.paletteSlot]
+            let shade = TransitionPalette.color("widget-avatar-\(style.paletteSlot)").shade!
+            widgetAvatar[code] = [
+                "normal": hex(ThemeColor(shade.light)), "highContrast": hex(ThemeColor(shade.lightHighContrast)), "slot": style.paletteSlot,
+            ]
         }
         return [
             "palette": palette,

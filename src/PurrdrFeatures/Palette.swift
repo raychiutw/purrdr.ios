@@ -1,11 +1,11 @@
-import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
 
 /// App 唯一的色票(#1556、#1557):一個用途一個 token,淺色、深色與各自的增加對比各一個值,隨外觀解析。
-/// 名稱(raw value)與色票清單相同。色值只寫在這個檔案;畫面用 `.palette(.ink)`,不直接寫系統色名、色碼或舊色彩型別
+/// 名稱(raw value)與色票清單相同。色值與規則寫在 `PurrdrDesign` 的表格(`TokenTable.swift`),這裡只是轉接(#1594,#1597 移除);畫面用 `.palette(.ink)`,不直接寫系統色名、色碼或舊色彩型別
 /// (`PaletteColorUsageTests`)。對比以 `PaletteTests` 對每個 token 標註的底色計算。
 enum PaletteToken: String, CaseIterable, Sendable {
     /// 頁面底(grouped 頁面、聊天列表頁)。
@@ -77,243 +77,35 @@ enum PaletteToken: String, CaseIterable, Sendable {
     /// 頭像底色(白字)。
     case avatar6 = "avatar-6"
 
-    enum Role: Sendable {
-        /// 底色與填色,本身不是前景。
-        case surface
-        /// 分隔線、引用線等純裝飾,沒有對比門檻。
-        case decorative
-        /// 字:≥ 4.5:1。
-        case text
-        /// 圖示與狀態點:≥ 3:1。
-        case graphic
-        /// 上面放白字的填色。
-        case whiteTextFill
-    }
+    typealias Role = ColorRole
 
-    var role: Role {
-        switch self {
-        case .page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .accent, .bubbleUser, .bubbleAgent, .disabledFill:
-            .surface
-        case .separator, .quoteBar:
-            .decorative
-        case .ink, .inkSecondary, .onAccent, .accentText, .onBubbleUser, .onBubbleAgent, .statusWorking, .statusNeedsYou, .destructive:
-            .text
-        case .statusIdle, .usageAmple, .usageLow, .usageDepleted:
-            .graphic
-        case .badge, .avatar1, .avatar2, .avatar3, .avatar4, .avatar5, .avatar6:
-            .whiteTextFill
-        }
-    }
+    private var design: TransitionColor { TransitionPalette.color(rawValue) }
+
+    var role: Role { design.role }
 
     /// 這個前景出現在哪些底上。
-    var backgrounds: [PaletteToken] {
-        switch self {
-        case .ink:
-            [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent]
-        case .inkSecondary:
-            [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised, .disabledFill]
-        case .onAccent:
-            [.accent]
-        case .accentText:
-            [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised, .bubbleAgent]
-        case .onBubbleUser:
-            [.bubbleUser]
-        case .onBubbleAgent:
-            [.bubbleAgent]
-        case .statusWorking, .statusNeedsYou, .statusIdle, .destructive:
-            [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceSelected, .surfaceRaised]
-        case .usageAmple, .usageLow, .usageDepleted:
-            [.surfaceChat, .surfaceCard, .surfaceRaised]
-        default:
-            []
-        }
-    }
+    var backgrounds: [PaletteToken] { design.backgrounds.map(Self.named) }
 
-    /// 四個值。系統色等義的 token(見 `systemColor`)這裡記的是系統色的約值,給對比測試用。
-    var values: ContrastPalette {
-        switch self {
-        case .page:
-            ContrastPalette(
-                light: ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7), dark: ThemeColor(red: 0x00, green: 0x00, blue: 0x00),
-                lightHighContrast: ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0), darkHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00))
-        case .surfaceChat:
-            ContrastPalette(
-                light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), dark: ThemeColor(red: 0x00, green: 0x00, blue: 0x00),
-                lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), darkHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00))
-        case .surfaceCard:
-            ContrastPalette(
-                light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
-                lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), darkHighContrast: ThemeColor(red: 0x24, green: 0x24, blue: 0x26))
-        case .surfaceField:
-            ContrastPalette(
-                light: ThemeColor(red: 0xE3, green: 0xE3, blue: 0xE8), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
-                lightHighContrast: ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0), darkHighContrast: ThemeColor(red: 0x24, green: 0x24, blue: 0x26))
-        case .surfaceList:
-            ContrastPalette(
-                light: ThemeColor(red: 0xE3, green: 0xE3, blue: 0xE8), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
-                lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), darkHighContrast: ThemeColor(red: 0x24, green: 0x24, blue: 0x26))
-        case .surfaceSelected:
-            // 原本的 neutralSelection(systemGray5)對 `surface-list` 淺色分不出、次要文字在深色不到 4.5:1,所以另定值(#1558)。
-            ContrastPalette(
-                light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), dark: ThemeColor(red: 0x26, green: 0x26, blue: 0x28),
-                lightHighContrast: ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0), darkHighContrast: ThemeColor(red: 0x19, green: 0x19, blue: 0x1B))
-        case .surfaceInset:
-            ContrastPalette(
-                light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
-                lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), darkHighContrast: ThemeColor(red: 0x24, green: 0x24, blue: 0x26))
-        case .surfaceRaised:
-            ContrastPalette(
-                light: ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7), dark: ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
-                lightHighContrast: ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0), darkHighContrast: ThemeColor(red: 0x24, green: 0x24, blue: 0x26))
-        case .separator:
-            ContrastPalette(
-                light: ThemeColor(red: 0xC6, green: 0xC6, blue: 0xC8), dark: ThemeColor(red: 0x38, green: 0x38, blue: 0x3A),
-                lightHighContrast: ThemeColor(red: 0x8E, green: 0x8E, blue: 0x93), darkHighContrast: ThemeColor(red: 0x8E, green: 0x8E, blue: 0x93))
-        case .ink:
-            ContrastPalette(
-                light: ThemeColor(red: 0x00, green: 0x00, blue: 0x00), dark: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
-                lightHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00), darkHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF))
-        case .inkSecondary:
-            ContrastPalette(
-                light: ThemeColor(red: 0x63, green: 0x63, blue: 0x66), dark: ThemeColor(red: 0x8D, green: 0x8D, blue: 0x93),
-                lightHighContrast: ThemeColor(red: 0x48, green: 0x48, blue: 0x4A), darkHighContrast: ThemeColor(red: 0xC7, green: 0xC7, blue: 0xCC))
-        case .accent:
-            ContrastPalette(
-                light: BrandColor.light, dark: BrandColor.dark,
-                lightHighContrast: BrandColor.light, darkHighContrast: BrandColor.lightHighContrast)
-        case .onAccent:
-            ContrastPalette(
-                light: ThemeColor(red: 0x00, green: 0x00, blue: 0x00), dark: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
-                lightHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00), darkHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF))
-        case .accentText:
-            ContrastPalette(
-                light: ThemeColor(red: 0x28, green: 0x70, blue: 0x5A), dark: BrandColor.dark,
-                lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
-        case .bubbleUser:
-            Self.accent.values
-        case .onBubbleUser:
-            Self.onAccent.values
-        case .bubbleAgent:
-            ContrastPalette(
-                light: ThemeColor(red: 0xE9, green: 0xE9, blue: 0xEB), dark: ThemeColor(red: 0x2C, green: 0x2C, blue: 0x2E),
-                lightHighContrast: ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0), darkHighContrast: ThemeColor(red: 0x36, green: 0x36, blue: 0x38))
-        case .onBubbleAgent:
-            Self.ink.values
-        case .statusWorking:
-            Self.accentText.values
-        case .statusNeedsYou:
-            ContrastPalette(
-                light: ThemeColor(red: 0x9A, green: 0x4A, blue: 0x00), dark: ThemeColor(red: 0xFF, green: 0xB3, blue: 0x5C),
-                lightHighContrast: ThemeColor(red: 0x6E, green: 0x33, blue: 0x00), darkHighContrast: ThemeColor(red: 0xFF, green: 0xD6, blue: 0x9E))
-        case .statusIdle:
-            ContrastPalette(
-                light: ThemeColor(red: 0x6E, green: 0x6E, blue: 0x73), dark: ThemeColor(red: 0x8E, green: 0x8E, blue: 0x93),
-                lightHighContrast: ThemeColor(red: 0x48, green: 0x48, blue: 0x4A), darkHighContrast: ThemeColor(red: 0xAE, green: 0xAE, blue: 0xB2))
-        case .destructive:
-            ContrastPalette(
-                light: ThemeColor(red: 0xC7, green: 0x00, blue: 0x14), dark: ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82),
-                lightHighContrast: ThemeColor(red: 0x9C, green: 0x00, blue: 0x10), darkHighContrast: ThemeColor(red: 0xFF, green: 0xD3, blue: 0xCF))
-        case .usageAmple:
-            ContrastPalette(
-                light: BrandColor.light, dark: BrandColor.dark,
-                lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.darkHighContrast)
-        case .usageLow:
-            // 深色(含增加對比)用系統橙;淺色系統橙對白底不到 3:1 所以自訂。
-            ContrastPalette(
-                light: ThemeColor(red: 0x9E, green: 0x6E, blue: 0x40), dark: ThemeColor(red: 0xFF, green: 0x92, blue: 0x30),
-                lightHighContrast: ThemeColor(red: 0x7D, green: 0x52, blue: 0x30), darkHighContrast: ThemeColor(red: 0xFF, green: 0xB3, blue: 0x40),
-                usesSystemInDark: true)
-        case .usageDepleted:
-            ContrastPalette(
-                light: ThemeColor(red: 0xB0, green: 0x64, blue: 0x5D), dark: ThemeColor(red: 0xC9, green: 0x80, blue: 0x78),
-                lightHighContrast: ThemeColor(red: 0x84, green: 0x3D, blue: 0x38), darkHighContrast: ThemeColor(red: 0xEF, green: 0xAE, blue: 0xA7))
-        case .badge:
-            ContrastPalette(
-                light: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15), dark: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15),
-                lightHighContrast: ThemeColor(red: 0xA5, green: 0x00, blue: 0x11), darkHighContrast: ThemeColor(red: 0xA5, green: 0x00, blue: 0x11))
-        case .disabledFill:
-            Self.surfaceField.values
-        case .quoteBar:
-            ContrastPalette(
-                light: ThemeColor(red: 0xC7, green: 0xC7, blue: 0xCC), dark: ThemeColor(red: 0x54, green: 0x54, blue: 0x58),
-                lightHighContrast: ThemeColor(red: 0x8E, green: 0x8E, blue: 0x93), darkHighContrast: ThemeColor(red: 0x8E, green: 0x8E, blue: 0x93))
-        case .avatar1:
-            ContrastPalette(
-                light: ThemeColor(red: 0x7A, green: 0x4E, blue: 0x3D), dark: ThemeColor(red: 0x8A, green: 0x5A, blue: 0x47),
-                lightHighContrast: ThemeColor(red: 0x5C, green: 0x3A, blue: 0x2D), darkHighContrast: ThemeColor(red: 0x5C, green: 0x3A, blue: 0x2D))
-        case .avatar2:
-            ContrastPalette(
-                light: ThemeColor(red: 0x3A, green: 0x56, blue: 0x87), dark: ThemeColor(red: 0x46, green: 0x65, blue: 0x9A),
-                lightHighContrast: ThemeColor(red: 0x2B, green: 0x41, blue: 0x66), darkHighContrast: ThemeColor(red: 0x2B, green: 0x41, blue: 0x66))
-        case .avatar3:
-            ContrastPalette(
-                light: ThemeColor(red: 0x28, green: 0x70, blue: 0x5A), dark: ThemeColor(red: 0x2F, green: 0x7D, blue: 0x64),
-                lightHighContrast: BrandColor.lightHighContrast, darkHighContrast: BrandColor.lightHighContrast)
-        case .avatar4:
-            ContrastPalette(
-                light: ThemeColor(red: 0x6B, green: 0x4E, blue: 0x8A), dark: ThemeColor(red: 0x7A, green: 0x5A, blue: 0x9C),
-                lightHighContrast: ThemeColor(red: 0x4F, green: 0x39, blue: 0x68), darkHighContrast: ThemeColor(red: 0x4F, green: 0x39, blue: 0x68))
-        case .avatar5:
-            ContrastPalette(
-                light: ThemeColor(red: 0x8A, green: 0x4A, blue: 0x5C), dark: ThemeColor(red: 0x9A, green: 0x54, blue: 0x68),
-                lightHighContrast: ThemeColor(red: 0x66, green: 0x37, blue: 0x44), darkHighContrast: ThemeColor(red: 0x66, green: 0x37, blue: 0x44))
-        case .avatar6:
-            ContrastPalette(
-                light: ThemeColor(red: 0x4F, green: 0x5B, blue: 0x66), dark: ThemeColor(red: 0x5D, green: 0x69, blue: 0x75),
-                lightHighContrast: ThemeColor(red: 0x3A, green: 0x43, blue: 0x4C), darkHighContrast: ThemeColor(red: 0x3A, green: 0x43, blue: 0x4C))
-        }
-    }
+    /// 四個值。系統色等義的 token(見 `systemColor`)這裡是系統色的約值,給對比測試用。
+    var values: ContrastPalette { ContrastPalette(design.shade, systemInDark: design.systemInDark, name: rawValue) }
 
     /// 這個底色直接放在哪些底上,與要分得出來的最低對比(`PaletteTests`,一般與 elevated 兩個層次都算)。
     /// 系統色的 token(`surface-card`)不列:分層由系統決定。
     var underlays: (tokens: [PaletteToken], minimum: Double) {
-        switch self {
-        // grouped 清單(頁面底 `page`)的列;白底(sheet、`appSheetList`)的清單列用 `surface-field`。
-        case .surfaceList: ([.page], 1.12)
-        case .surfaceField: ([.surfaceChat], 1.12)
-        case .surfaceSelected: ([.surfaceList], 1.12)
-        case .surfaceRaised: ([.surfaceChat], 1.1)
-        case .surfaceInset: ([.bubbleAgent], 1.1)
-        default: ([], 1)
-        }
+        (design.standsOutFrom.map(Self.named), design.standsOutMinimum)
     }
 
     /// 深色 sheet(`userInterfaceLevel == .elevated`)裡的四個值;淺色與一般層次相同。
-    var elevatedValues: ContrastPalette {
-        var result = values
-        switch self {
-        case .page, .surfaceChat:
-            // 系統色 elevated 的約值,給對比測試用。
-            result.dark = ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E)
-            result.darkHighContrast = ThemeColor(red: 0x24, green: 0x24, blue: 0x26)
-        case .surfaceList, .surfaceField, .surfaceRaised:
-            // 與深色 sheet 底同值的底色抬高一階。`surface-inset` 只放在 `bubble-agent` 裡,不放在 sheet 底上,維持原值。
-            result.dark = ThemeColor(red: 0x26, green: 0x26, blue: 0x28)
-            result.darkHighContrast = ThemeColor(red: 0x2E, green: 0x2E, blue: 0x30)
-        case .disabledFill:
-            return Self.surfaceField.elevatedValues
-        case .surfaceSelected:
-            // 列底抬高後,選取列改成比列底暗。
-            result.dark = ThemeColor(red: 0x19, green: 0x19, blue: 0x1B)
-            result.darkHighContrast = ThemeColor(red: 0x19, green: 0x19, blue: 0x1B)
-        default:
-            break
-        }
-        return result
+    var elevatedValues: ContrastPalette { ContrastPalette(design.elevated, systemInDark: design.systemInDark, name: rawValue) }
+
+    private static func named(_ name: String) -> PaletteToken {
+        guard let token = PaletteToken(rawValue: name) else { preconditionFailure("色票沒有 \(name)") }
+        return token
     }
 
     #if canImport(UIKit)
     /// 等義於系統語意色的 token 直接用系統色(深色的 elevated 層次與「增加對比」跟著系統)。
-    private var systemColor: UIColor? {
-        switch self {
-        case .page: .systemGroupedBackground
-        case .surfaceChat: .systemBackground
-        case .surfaceCard: .secondarySystemGroupedBackground
-        case .separator: .separator
-        case .ink: .label
-        default: nil
-        }
-    }
+    private var systemColor: UIColor? { design.system?.uiColor }
 
     /// 層次(一般或 elevated)只在這裡解析,畫面不判斷。
     var uiColor: UIColor {
@@ -368,5 +160,5 @@ extension ShapeStyle where Self == Color {
 
 extension PaletteToken {
     /// 送給後台的主機圖示色:wire 上只能是一個固定色碼,用 `accent` 的淺色值(不隨外觀變)。
-    static let pushIconHex = BrandColor.lightHex
+    static let pushIconHex = BrandHex.light
 }
