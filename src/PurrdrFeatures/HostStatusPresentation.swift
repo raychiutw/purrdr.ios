@@ -8,8 +8,10 @@ struct HostStatusPresentation: Equatable {
         case accent
         /// 連線中。
         case progress
-        /// 有問題:離線、需要配對、需要重新確認、herdr 太舊。
+        /// 有問題:離線、需要配對、需要重新確認。
         case problem
+        /// 連得上,還有事要做:herdr 沒裝、沒啟動或太舊。
+        case todo
     }
 
     var indicator: Indicator
@@ -52,10 +54,10 @@ struct HostStatusPresentation: Equatable {
             indicator = .problem
             title = String(localized: "Check This Host Again")
         case .herdrNotReady(let reason):
-            indicator = .problem
+            indicator = .todo
             title = reason.connectedTitle
         case .herdrTooOld(let version):
-            indicator = .problem
+            indicator = .todo
             title = String(localized: "herdr \(version) Is Too Old")
         }
     }

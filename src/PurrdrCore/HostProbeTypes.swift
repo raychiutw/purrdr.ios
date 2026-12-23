@@ -66,9 +66,13 @@ public struct HostProbeReport: Sendable, Equatable {
     /// `nil`:主機上還沒有 herdr(#1580),由連上之後的「還差一步」處理。
     public var herdrVersion: HerdrVersion?
 
-    public init(operatingSystem: HostOperatingSystem, herdrVersion: HerdrVersion?) {
+    /// 找不到 herdr,而且使用者填了自己的 herdr 路徑:可能是路徑不對,不一定沒裝。
+    public var usesCustomHerdrPath: Bool
+
+    public init(operatingSystem: HostOperatingSystem, herdrVersion: HerdrVersion?, usesCustomHerdrPath: Bool) {
         self.operatingSystem = operatingSystem
         self.herdrVersion = herdrVersion
+        self.usesCustomHerdrPath = usesCustomHerdrPath
     }
 }
 

@@ -31,7 +31,7 @@ extension HTTPSHostConnection: HerdrSetupHosting {
             }
             let reply = try await sendHerdrSetup { .herdrSetupStatus(.init(requestId: $0)) }
             guard case .herdrSetupStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            return try await report(
+            return report(
                 phase: result.phase, state: result.herdrState, failure: result.failure, detail: result.detail)
         } catch HostServiceError.herdrUnavailable(let reason) {
             return HerdrSetupReport(.notReady(reason, .idle))
@@ -41,7 +41,7 @@ extension HTTPSHostConnection: HerdrSetupHosting {
     public func startHerdrSetup() async throws -> HerdrSetupReport {
         let reply = try await sendHerdrSetup { .herdrSetup(.init(requestId: $0)) }
         guard case .herdrSetupResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        return try await report(phase: result.phase, state: result.herdrState, failure: result.failure, detail: result.detail)
+        return report(phase: result.phase, state: result.herdrState, failure: result.failure, detail: result.detail)
     }
 
     /// 整段(含撥號、握手與能力檢查)都在期限內;能力沒宣告就不送。
@@ -62,12 +62,13 @@ extension HTTPSHostConnection: HerdrSetupHosting {
     private func report(
         phase: HostServiceProtocol.HerdrSetupPhase, state: HostServiceProtocol.HerdrReadiness,
         failure: HostServiceProtocol.HerdrSetupFailure?, detail: String?
-    ) async throws -> HerdrSetupReport {
+    ) -> HerdrSetupReport {
         let unrecognized = state == .unrecognized || phase == .unrecognized || failure == .unrecognized
         guard let reason = HerdrUnreadiness(state) else {
-            if let welcome = try? await hostServiceInfo() { _ = try await welcomeAfterHerdrBecameReady(welcome) }
+            noteHerdr(nil)
             return HerdrSetupReport(.ready, hasUnrecognizedValue: unrecognized)
         }
+        noteHerdr(reason)
         let activity: HerdrSetupActivity = switch phase {
         case .idle, .done, .unrecognized: .idle
         case .installing: .installing

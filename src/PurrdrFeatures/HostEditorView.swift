@@ -542,7 +542,7 @@ struct HostEditorView<Bottom: View>: View {
             case .tested(let report):
                 connectedRow(
                     report.herdrVersion.map { Text("Connected · herdr \($0.description) · \(report.operatingSystem.displayName)") }
-                        ?? Text("Connected · herdr isn’t installed yet"),
+                        ?? Text("Connected · \(report.missingHerdrText)"),
                     summary: report.summary)
             case .connected(let check):
                 connectedRow(
@@ -653,7 +653,14 @@ extension HostOperatingSystem {
 
 extension HostProbeReport {
     /// 「herdr 0.9.5」:經 SSH 只看得到安裝的 herdr 版本;Agent 列表在主機服務裝好後才有。
-    var summary: String { herdrVersion.map { "herdr \($0)" } ?? String(localized: "herdr isn’t installed yet") }
+    var summary: String { herdrVersion.map { "herdr \($0)" } ?? missingHerdrText }
+
+    /// 找不到 herdr 時的說明;填了路徑的先請使用者檢查路徑。
+    var missingHerdrText: String {
+        usesCustomHerdrPath
+            ? String(localized: "herdr wasn’t found. Check herdr Path, or clear it.")
+            : String(localized: "herdr isn’t installed yet")
+    }
 }
 
 extension HostEditorModel.HostServiceCheck {

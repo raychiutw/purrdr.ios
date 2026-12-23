@@ -6,12 +6,18 @@ import PurrdrCore
 extension HTTPSHostConnection {
     public func readSnapshot() async throws -> HostSnapshot {
         try await withDeadline(HostCommandDeadline.standard) {
-            let handshake = try await self.hostServiceInfo()
-            let reply = try await self.send(on: self.liveSession(), { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
+            let welcome = try await self.hostServiceInfo()
+            let reply: HostServiceProtocol.ServerMessage
+            do {
+                reply = try await self.send(on: self.liveSession(), { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
+            } catch HostServiceError.herdrUnavailable(let reason) {
+                await self.noteHerdr(reason)
+                throw HostServiceError.herdrUnavailable(reason)
+            }
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            let welcome = try await self.welcomeAfterHerdrBecameReady(handshake)
+            await self.noteHerdr(nil)
             let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
-            return Self.snapshot(from: result, version: welcome.herdr.version, shellActivityEnabled: shellActivityEnabled)
+            return Self.snapshot(from: result, version: Self.herdrVersion(in: welcome), shellActivityEnabled: shellActivityEnabled)
         }
     }
 
@@ -85,14 +91,19 @@ extension HTTPSHostConnection {
 
     // MARK: - herdr 的結構與 Agent 操作(#595 第二批)
 
-    /// herdr 還沒好時 `welcome.herdr` 是空值:改讀一次 Agent 列表,不是丟出目前的原因,就是換到新的握手。
+    /// 版本只在握手回報:握手時 herdr 還沒好就是空字串(不知道),下一次重新連線才有。
+    /// herdr 還沒好時讀一次 Agent 列表,丟出目前的原因。
     public func herdrVersion() async throws -> String {
         try await withDeadline(HostCommandDeadline.standard) {
             let welcome = try await self.hostServiceInfo()
-            guard HerdrUnreadiness(welcome.herdrState) != nil else { return welcome.herdr.version }
-            _ = try await self.readSnapshot()
-            return try await self.hostServiceInfo().herdr.version
+            if await self.herdrReadiness != nil { _ = try await self.readSnapshot() }
+            return Self.herdrVersion(in: welcome)
         }
+    }
+
+    /// 握手時 herdr 沒好的話 `welcome.herdr` 是空值,不可當版本用。
+    private static func herdrVersion(in welcome: HostServiceProtocol.Welcome) -> String {
+        HerdrUnreadiness(welcome.herdrState) == nil ? welcome.herdr.version : ""
     }
 
     public func listIntegrations() async throws -> [AgentIntegration] {

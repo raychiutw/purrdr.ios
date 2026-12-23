@@ -45,15 +45,19 @@ public enum HerdrSetupGuide: Sendable, Equatable {
 public struct HerdrSetupCommand: Sendable, Equatable {
     public enum Step: Sendable, Equatable {
         case install
+        /// 剛裝好的指令在原本的視窗可能找不到(#1580)。
+        case openNewWindow
         case start
     }
 
     public var step: Step
-    public var text: String
+    /// 要貼上的指令;只是動作的步驟是 `nil`。
+    public var text: String?
 
     public static func commands(for reason: HerdrUnreadiness, system: HostOperatingSystem) -> [Self] {
         let start = Self(step: .start, text: HerdrInstallCommand.start)
-        return reason == .notRunning ? [start] : [Self(step: .install, text: HerdrInstallCommand.install(on: system)), start]
+        if reason == .notRunning { return [start] }
+        return [Self(step: .install, text: HerdrInstallCommand.install(on: system)), Self(step: .openNewWindow, text: nil), start]
     }
 }
 

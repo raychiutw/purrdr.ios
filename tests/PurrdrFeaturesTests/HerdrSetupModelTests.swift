@@ -46,7 +46,7 @@ struct HerdrSetupModelTests {
     struct CommandCase: Sendable, CustomTestStringConvertible {
         let system: HostOperatingSystem
         let reason: HerdrUnreadiness
-        let expected: [String]
+        let expected: [String?]
         var testDescription: String { "\(system)／\(reason)" }
     }
 
@@ -54,12 +54,12 @@ struct HerdrSetupModelTests {
     nonisolated static let windowsInstall = #"powershell -ExecutionPolicy Bypass -c "irm https://herdr.dev/install.ps1 | iex""#
 
     @Test("指令依作業系統與狀態", arguments: [
-        CommandCase(system: .macOS, reason: .notInstalled, expected: [unixInstall, "herdr"]),
-        CommandCase(system: .linux, reason: .notInstalled, expected: [unixInstall, "herdr"]),
-        CommandCase(system: .windows, reason: .notInstalled, expected: [windowsInstall, "herdr"]),
+        CommandCase(system: .macOS, reason: .notInstalled, expected: [unixInstall, nil, "herdr"]),
+        CommandCase(system: .linux, reason: .notInstalled, expected: [unixInstall, nil, "herdr"]),
+        CommandCase(system: .windows, reason: .notInstalled, expected: [windowsInstall, nil, "herdr"]),
         CommandCase(system: .macOS, reason: .notRunning, expected: ["herdr"]),
         CommandCase(system: .windows, reason: .notRunning, expected: ["herdr"]),
-        CommandCase(system: .linux, reason: .undetermined, expected: [unixInstall, "herdr"]),
+        CommandCase(system: .linux, reason: .undetermined, expected: [unixInstall, nil, "herdr"]),
     ])
     func commands(_ testCase: CommandCase) {
         #expect(HerdrSetupCommand.commands(for: testCase.reason, system: testCase.system).map(\.text) == testCase.expected)
@@ -160,7 +160,7 @@ struct HerdrSetupModelTests {
         await model.setUp()
 
         #expect(model.status == .notReady(.notInstalled, .failed(.network, detail: "irm: timeout", canRetry: true)))
-        #expect(model.commands.map(\.text) == [Self.windowsInstall, "herdr"])
+        #expect(model.commands.map(\.text) == [Self.windowsInstall, nil, "herdr"])
         await host.setStart(.success(Self.report(.notInstalled, .installing)))
         await model.setUp()
         #expect(model.status == .notReady(.notInstalled, .working(.install)))

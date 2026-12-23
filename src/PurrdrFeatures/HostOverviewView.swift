@@ -23,8 +23,7 @@ struct HostOverviewView: View {
         return nil
     }
 
-    private var isReadOnly: Bool { overview.status == .readOnly || overview.isReadOnlyDevice }
-
+    private var isReadOnly: Bool { overview.isReadOnlyDevice }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -350,6 +349,12 @@ struct HostStatusIndicator: View {
             Image(systemName: ErrorLabel.symbolName)
                 .font(.caption) // help:exempt 錯誤圖示,非說明
                 .foregroundStyle(.palette(.destructive))
+                .accessibilityHidden(true)
+        case .todo:
+            // 待辦與「ADE」列同一個橘色提示(#1580)。
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.caption) // help:exempt 待辦圖示,非說明
+                .foregroundStyle(.palette(.statusNeedsYou))
                 .accessibilityHidden(true)
         }
     }

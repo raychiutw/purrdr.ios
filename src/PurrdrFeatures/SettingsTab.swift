@@ -307,7 +307,7 @@ struct SettingsTab: View {
                     HostServicePage(
                         hosts: hosts, hostID: id, models: models, flow: flow,
                         settings: hosts.member(for: .host(id)).settings(),
-                        isReadOnly: hosts.overview(for: .host(id))?.status == .readOnly)
+                        isReadOnly: hosts.overview(for: .host(id))?.isReadOnlyDevice == true)
                         .navigationTitle("Host Service")
                         .hidesCollapsedTitle()
                 } else {

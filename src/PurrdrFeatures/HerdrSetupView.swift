@@ -178,6 +178,7 @@ enum HerdrSetupText {
         case .install where system == .windows:
             String(localized: "On that host, open PowerShell, paste this line, then press Enter.")
         case .install: String(localized: "On that host, open Terminal, paste this line, then press Enter.")
+        case .openNewWindow: String(localized: "When it finishes, open a new terminal window on that host.")
         case .start: String(localized: "Then type this on that host and press Enter.")
         }
         return AddHostGuideInstruction(text: text, command: command.text)

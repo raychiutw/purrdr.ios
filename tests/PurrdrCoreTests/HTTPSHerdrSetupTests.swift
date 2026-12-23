@@ -44,6 +44,10 @@ struct HTTPSHerdrSetupTests {
                 return [.herdrSetupResult(.init(requestId: request.requestId, phase: setup.phase, herdrState: state ?? .ready, failure: setup.failure, detail: setup.detail))]
             case .herdrSetupStatus(let request):
                 return [.herdrSetupStatusResult(.init(requestId: request.requestId, phase: setup.phase, herdrState: state ?? .ready, failure: setup.failure, detail: setup.detail))]
+            case .fileUploadStart(let request):
+                return [.fileUploadStartResult(.init(requestId: request.requestId, uploadId: "u1"))]
+            case .fileUploadChunk(let request):
+                return [.fileUploadChunkResult(.init(requestId: request.requestId, uploadId: "u1", received: 5, path: "/Users/demo/.purrdr/uploads/a.txt"))]
             default:
                 return InMemoryHostService.rejectsUnhandled(message)
             }
@@ -81,32 +85,38 @@ struct HTTPSHerdrSetupTests {
         await #expect(throws: HostServiceError.herdrUnavailable(testCase.expected)) { try await service.connection().readSnapshot() }
     }
 
-    @Test("握手時 herdr 還沒好、後來好了:重新握手一次,版本不是空字串")
-    func redialsOnceAfterHerdrBecomesReady() async throws {
-        let host = Host(.notRunning)
-        let connection = host.service.connection()
-        #expect(try await connection.hostServiceInfo().herdr.version == "")
-
-        host.set(.ready)
-        let snapshot = try await connection.readSnapshot()
-
-        #expect(snapshot.version == "0.9.5")
-        #expect(host.service.openCount == 2)
-        _ = try await connection.readSnapshot()
-        #expect(host.service.openCount == 2, "握手已是最新,不再重撥")
-    }
-
-    @Test("重新握手後主機仍說 herdr 沒好(但讀得到清單):只重撥一次,不形成重連迴圈")
-    func redialsOnlyOnceWhenHandshakeStaysUnready() async throws {
+    @Test("握手時 herdr 還沒好、後來好了:同一條連線直接可用,不重撥;版本還不知道(只在握手回報)")
+    func readyWithoutRedial() async throws {
         let host = Host(.notRunning)
         let connection = host.service.connection()
         _ = try await connection.hostServiceInfo()
-        // 清單讀得到,握手卻一直說沒好。
-        host.state.withLock { $0 = .ready }
 
-        for _ in 0..<3 { _ = try await connection.readSnapshot() }
+        host.set(.ready)
+        let snapshot = try await connection.readSnapshot()
+        _ = try await connection.herdrSetupStatus()
 
-        #expect(host.service.openCount == 2)
+        #expect(snapshot.version == "")
+        #expect(try await connection.herdrVersion() == "")
+        #expect(host.service.openCount == 1)
+    }
+
+    @Test("傳檔進行中 herdr 變成可用:傳輸不中斷、沒有第二次撥號")
+    func uploadSurvivesHerdrBecomingReady() async throws {
+        let host = Host(.notRunning)
+        let connection = host.service.connection()
+        _ = try await connection.hostServiceInfo()
+        host.service.hold("file.upload.chunk")
+        let name = try #require(HostUploadName("a.txt"))
+        let upload = Task { try await connection.upload(Data("hello".utf8), named: name) }
+        try #require(await pollUntil { host.service.heldCount == 1 })
+
+        host.set(.ready)
+        _ = try await connection.herdrSetupStatus()
+        _ = try await connection.readSnapshot()
+        host.service.releaseHeld()
+
+        #expect(try await upload.value == "/Users/demo/.purrdr/uploads/a.txt")
+        #expect(host.service.openCount == 1)
     }
 
     @Test("版本空字串不算 herdr 太舊;herdr 還沒好時問版本回原因,不回空字串")

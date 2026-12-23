@@ -473,7 +473,8 @@ public final class HostsModel {
             configuration = nil
         }
         let list = agentList.list(for: selected)
-        let herdrVersion = list?.snapshot?.version
+        // 空字串是「不知道」(握手時 herdr 還沒好),不顯示。
+        let herdrVersion = list?.snapshot.flatMap { $0.version.isEmpty ? nil : $0.version }
         let id = configuration?.id
         let method = configuration?.connectionMethod
         let usesHostService = configuration.map(usesHostService(_:)) ?? false
@@ -507,7 +508,9 @@ public final class HostsModel {
             offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
         }
         return HostOverview(
-            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
+            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
+            // 這支裝置的唯讀只看 `HostState`,和 herdr 好不好無關(herdr 沒好時狀態不是 `.readOnly`,#1580)。
+            isReadOnlyDevice: id.map { state(for: $0).readOnly.isReadOnly } ?? false, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
@@ -2235,6 +2238,8 @@ public struct HostOverview: Equatable, Sendable {
     public var name: String
     public var icon: HostIcon
     public var status: Status
+    /// 這支裝置是唯讀。狀態可能是別的值(例如 herdr 還沒好),畫面一律讀這裡,不比 `status`。
+    package var isReadOnlyDevice: Bool
     /// 連線方式;範例主機是 `nil`。
     public var connection: HostConfiguration.ConnectionMethod?
     /// 主機上 herdr 回報的版本(讀到快照之後)。
@@ -2248,8 +2253,6 @@ public struct HostOverview: Equatable, Sendable {
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。
     public var isSaved: Bool
-    /// 這支裝置是唯讀(狀態是別的值時也要知道,例如 herdr 還沒好)。
-    package var isReadOnlyDevice = false
     /// 自動備援的說明(備援中、已改用某組、被跳過的連線方式);沒開自動備援或沒有可說的是 `nil`(#1271)。
     public var failoverNote: FailoverNote?
     /// 連不上時已試過幾種連線方式(備援引擎從上次連上以來換過幾組;沒開自動備援是 `nil`,只有一組不顯示次數)。

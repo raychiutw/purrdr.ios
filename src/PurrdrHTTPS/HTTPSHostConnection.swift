@@ -26,7 +26,8 @@ public actor HTTPSHostConnection: HostConnection {
     private var session: HostServiceSession?
     private var welcome: HostServiceProtocol.Welcome?
     /// 已經為了更新 herdr 狀態重撥過、握手仍說沒好:不再重撥,不然每次讀清單都拆一次連線。
-    private var redialedForHerdr = false
+    /// herdr 還沒準備好的原因;`nil` 是可用。
+    private var herdrUnreadiness: HerdrUnreadiness?
     private var connecting: Task<HostServiceSession, any Error>?
     private var rejection: RejectedToken?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
@@ -144,19 +145,11 @@ public actor HTTPSHostConnection: HostConnection {
         return welcome
     }
 
-    /// 握手時 herdr 還沒好、之後操作卻成功了:`welcome` 的版本與能力是舊的,重新握手一次。
-    /// `disconnect` 同步清掉 `welcome`,所以同時發現的其他呼叫不會把新連線再拆一次。
-    func welcomeAfterHerdrBecameReady(_ seen: HostServiceProtocol.Welcome) async throws -> HostServiceProtocol.Welcome {
-        guard HerdrUnreadiness(seen.herdrState) != nil else {
-            redialedForHerdr = false
-            return seen
-        }
-        if let welcome, HerdrUnreadiness(welcome.herdrState) != nil {
-            if redialedForHerdr { return welcome }
-            redialedForHerdr = true
-            await disconnect()
-        }
-        return try await hostServiceInfo()
+    /// herdr 現在能不能用:握手是初值,之後由查詢結果更新(purrdr.host ADR-0040:變成 ready 後同一條連線直接可用)。
+    var herdrReadiness: HerdrUnreadiness? { herdrUnreadiness }
+
+    func noteHerdr(_ unreadiness: HerdrUnreadiness?) {
+        herdrUnreadiness = unreadiness
     }
 
     /// 握手時主機服務回報的唯讀。
@@ -562,6 +555,7 @@ public actor HTTPSHostConnection: HostConnection {
                 throw error
             }
             self.welcome = welcome
+            herdrUnreadiness = HerdrUnreadiness(welcome.herdrState)
             redialBackoff.noteWelcome()
             relayDiagnostics?.emit(RelayDiagnosticEvent("welcome_ok", value: (clockNow() - welcomeStart).milliseconds))
             return opened

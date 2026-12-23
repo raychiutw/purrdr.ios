@@ -598,7 +598,7 @@ struct AddHostGuideView: View {
                 .accessibilityIdentifier("guide.result")
         case .tested(let report):
             (report.herdrVersion.map { Text("herdr \($0.description) · \(report.operatingSystem.displayName)") }
-                ?? Text("herdr isn’t installed yet"))
+                ?? Text(verbatim: report.missingHerdrText))
                 .font(.footnote)
                 .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("guide.result")

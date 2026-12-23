@@ -21,7 +21,8 @@ struct DemoHerdrSetupTests {
         #expect(try await connection.herdrSetupStatus().state == .ready)
 
         let snapshot = try await connection.readSnapshot()
-        #expect(snapshot.version == "0.9.5")
+        // 版本只在握手回報,握手時還沒裝,所以到下一次重新連線前不知道。
+        #expect(snapshot.version == "")
         #expect(!snapshot.agents.isEmpty)
     }
 

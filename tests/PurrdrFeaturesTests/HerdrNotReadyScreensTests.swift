@@ -13,11 +13,9 @@ struct HerdrNotReadyScreensTests {
     nonisolated static let reasons: [HerdrUnreadiness] = [.notInstalled, .notRunning, .undetermined]
 
     static func overview(_ status: HostOverview.Status, readOnly: Bool = false) -> HostOverview {
-        var overview = HostOverview(
-            host: .host(UUID()), name: "Studio", icon: .macMini, status: status, connection: .https,
+        HostOverview(
+            host: .host(UUID()), name: "Studio", icon: .macMini, status: status, isReadOnlyDevice: readOnly, connection: .https,
             showsHostService: true, showsLoginShell: true, hasHostSettings: true, isSaved: true)
-        overview.isReadOnlyDevice = readOnly
-        return overview
     }
 
     static func title(of reason: HerdrUnreadiness) -> String {
@@ -62,6 +60,13 @@ struct HerdrNotReadyScreensTests {
 
         #expect(!overview.connectionNeedsAttention)
         #expect(overview.connectionBadge != nil)
+    }
+
+    @Test("SSH 找不到 herdr:填了路徑的提示路徑可能不對,沒填的只說還沒裝", arguments: [true, false])
+    func missingHerdrText(_ custom: Bool) {
+        let report = HostProbeReport(operatingSystem: .linux, herdrVersion: nil, usesCustomHerdrPath: custom)
+
+        #expect(report.missingHerdrText.contains("herdr Path") == custom)
     }
 
     static func source(_ connection: any HostConnection, host: HostSelection = .demo, name: String = "Studio") -> MergedAgentListModel.Source {
