@@ -386,7 +386,7 @@ final class PaneTerminalUITests: XCTestCase {
 
         // 按鍵列的 Enter(#1119):貼上或收起軟體鍵盤後也能送出;送出 Return 後 shell 多一行提示。
         step("按鍵列 Enter 送出 Return") {
-            func promptCount() -> Int {
+            @MainActor func promptCount() -> Int {
                 ((screen.value as? String) ?? "").components(separatedBy: "demo@purrdr ledger %").count - 1
             }
             let before = promptCount()
