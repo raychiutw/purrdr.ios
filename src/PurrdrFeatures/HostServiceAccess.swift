@@ -156,7 +156,7 @@ public struct RelayRuntime: Sendable {
     /// 第一個參數是主機 id:app 金鑰依主機存放,連線時才讀。
     /// 呼叫時給的 `gate`(#1383):取憑證前先問它,退役持有租約時等到釋放;撤銷連線自己不給,不被擋。
     public func connectionFactory(
-        appVersion: String?
+        appVersion: String?, deviceName: String? = nil
     ) -> @MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection {
         let runtime = self
         return { address, source in
@@ -168,7 +168,7 @@ public struct RelayRuntime: Sendable {
             return HTTPSHostConnection(
                 transport: RelayHostServiceTransport(
                     hostPublicKey: address.hostPublicKeyData, credentials: credentials, connecting: runtime.connecting, diagnostics: context),
-                deviceToken: { try source.peek() }, appVersion: appVersion, relayDiagnostics: context)
+                deviceToken: { try source.peek() }, appVersion: appVersion, deviceName: deviceName, relayDiagnostics: context)
         }
     }
 
@@ -276,8 +276,9 @@ extension HostServiceAccess {
         return HostServiceAccess(tokens: KeychainDeviceTokenStore(), pairing: HostServicePairing(http: transport), deviceName: deviceName, makeConnection: { address, source in
             HTTPSHostConnection(
                 address: address, deviceToken: { try await source.token() }, transport: transport, appVersion: appVersion,
+                deviceName: deviceName,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
+        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion, deviceName: deviceName),
             relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion,
             // 沒有閘門的基底:composition root 隨後以 `ConnectionCredentials.assemble` 換上憑證模組的閘門。
             gate: OpenDialGate())
@@ -696,17 +697,26 @@ final class UITestingHostServiceState: Sendable {
     }
 }
 
-/// UI 測試的已配對裝置(#291):這支 iPhone 與另一支唯讀的 iPad;撤銷後從列表拿掉，唯讀權杖的撤銷被拒。
+/// UI 測試的已配對裝置(#291):這支 iPhone、唯讀的 iPad、從未連線的舊 iPhone 與正在連線的測試版;清除後從列表拿掉，唯讀權杖的撤銷被拒。
 extension UITestingHostServiceConnection: PairedDevicesManaging {
     func pairedDevices() async throws -> [PairedDeviceRecord] {
         let revoked = hostService.revoked
         let thisDevice = PairedDeviceRecord(
-            id: "ui-testing", name: "iPhone", isReadOnly: try await isReadOnlyDevice(),
-            pairedAt: Date(timeIntervalSince1970: 1_793_521_800), isCurrentDevice: true)
+            id: "ui-testing", name: "iPhone 17 · Purrdr", isReadOnly: try await isReadOnlyDevice(),
+            pairedAt: Date(timeIntervalSince1970: 1_793_521_800), isCurrentDevice: true, connectedTransports: [.https],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_312_005)), authorizedTransport: .https)
         let otherDevice = PairedDeviceRecord(
-            id: "ui-testing-ipad", name: "iPad", isReadOnly: true, pairedAt: Date(timeIntervalSince1970: 1_794_312_005),
-            isCurrentDevice: false)
-        return [thisDevice, otherDevice].filter { !revoked.contains($0.id) }
+            id: "ui-testing-ipad", name: "iPad Pro 13-inch (M4) · Purrdr", isReadOnly: true,
+            pairedAt: Date(timeIntervalSince1970: 1_793_608_200), isCurrentDevice: false, connectedTransports: [],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_112_005)), authorizedTransport: .relay)
+        let oldPhone = PairedDeviceRecord(
+            id: "ui-testing-old", name: "iPhone", isReadOnly: false, pairedAt: Date(timeIntervalSince1970: 1_793_608_200),
+            isCurrentDevice: false, connectedTransports: [], lastConnection: .never)
+        let connectedPhone = PairedDeviceRecord(
+            id: "ui-testing-connected", name: "iPhone 16 Pro · Purrdr Beta", isReadOnly: false,
+            pairedAt: Date(timeIntervalSince1970: 1_793_694_600), isCurrentDevice: false, connectedTransports: [.relay],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_212_005)), authorizedTransport: .ssh)
+        return [thisDevice, otherDevice, oldPhone, connectedPhone].filter { !revoked.contains($0.id) }
     }
 
     func revokePairedDevice(_ id: String) async throws {

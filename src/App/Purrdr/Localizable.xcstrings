@@ -1677,13 +1677,13 @@
         }
       }
     },
-    "After merging, an old entry may still be listed here. If the same device shows up twice, revoke the older one." : {
+    "After merging, an old entry may still be listed here. If the same device shows up twice, clear the older one." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "合併後這裡可能還留著一筆舊的配對。如果同一支裝置出現兩次，請撤銷較舊的那筆。"
+            "value" : "合併後這裡可能還留著一筆舊的配對。如果同一支裝置出現兩次，請清除較舊的那筆。"
           }
         }
       }
@@ -2685,6 +2685,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連上後才能加入附件。"
+          }
+        }
+      }
+    },
+    "Authorized using %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授權時的連線方式：%@"
           }
         }
       }
@@ -3866,6 +3877,50 @@
         }
       }
     },
+    "Clear Authorization" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除授權"
+          }
+        }
+      }
+    },
+    "Clear Authorization…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除授權…"
+          }
+        }
+      }
+    },
+    "Clear Device Authorizations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除裝置授權"
+          }
+        }
+      }
+    },
+    "Clear Device Authorizations…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除裝置授權…"
+          }
+        }
+      }
+    },
     "Clear Records" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3877,6 +3932,17 @@
         }
       }
     },
+    "Clear Selected (%lld)…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除已選的裝置（%lld）…"
+          }
+        }
+      }
+    },
     "Clear Usage History" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3884,6 +3950,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除用量記錄"
+          }
+        }
+      }
+    },
+    "Clear the authorization for “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除「%@」的授權嗎？"
+          }
+        }
+      }
+    },
+    "Clear the authorizations for %lld devices?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除 %lld 支裝置的授權嗎？"
           }
         }
       }
@@ -4422,7 +4510,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前連線：%@"
+            "value" : "現在連線中：%@"
           }
         }
       }
@@ -9071,6 +9159,17 @@
         }
       }
     },
+    "It’s connected right now and will be disconnected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它現在正在連線，清除後會斷線。"
+          }
+        }
+      }
+    },
     "It’s under %@. After you move it, the payment method and renewal date stay the same and future renewals go to this member. The original member loses Plus, and its notifications and host sync stop." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9403,6 +9502,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次使用 %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Last connected %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後連線：%@"
           }
         }
       }
@@ -10452,6 +10562,17 @@
         }
       }
     },
+    "Never connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從未連線"
+          }
+        }
+      }
+    },
     "New Activity" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11141,6 +11262,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有啟動"
+          }
+        }
+      }
+    },
+    "Not Selected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未選取"
           }
         }
       }
@@ -14536,17 +14668,6 @@
         }
       }
     },
-    "Relay" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中繼"
-          }
-        }
-      }
-    },
     "Relay Mode" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15306,17 +15427,6 @@
         }
       }
     },
-    "Revoke" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤銷"
-          }
-        }
-      }
-    },
     "Revoke the Cloudflare token you made for Purrdr in your Cloudflare account so it can’t be used any more." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15324,28 +15434,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請到 Cloudflare 撤銷為 Purrdr 建立的 API 權杖，避免它被繼續使用。"
-          }
-        }
-      }
-    },
-    "Revoke “%@”?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要撤銷「%@」嗎?"
-          }
-        }
-      }
-    },
-    "Revoke…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤銷…"
           }
         }
       }
@@ -15738,6 +15826,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選一個對話"
+          }
+        }
+      }
+    },
+    "Select the devices to clear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇要清除的裝置"
           }
         }
       }
@@ -17036,6 +17135,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "縮小文字"
+          }
+        }
+      }
+    },
+    "Some of these devices are connected right now and will be disconnected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其中有裝置現在正在連線，清除後會斷線。"
           }
         }
       }
@@ -19820,6 +19930,17 @@
         }
       }
     },
+    "These devices can’t connect to this host until they’re paired again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除後，這些裝置要重新配對才能再連上這台主機。"
+          }
+        }
+      }
+    },
     "These items are already in this folder." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20535,6 +20656,17 @@
         }
       }
     },
+    "This device is paired read-only, so it can’t clear device authorizations." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置配對成唯讀，不能清除裝置授權。"
+          }
+        }
+      }
+    },
     "This device is paired read-only, so it can’t queue messages." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20542,17 +20674,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置配對為唯讀,無法排入訊息。"
-          }
-        }
-      }
-    },
-    "This device is paired read-only, so it can’t revoke devices." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置配對成唯讀，不能撤銷裝置。"
           }
         }
       }
@@ -22263,6 +22384,17 @@
         }
       }
     },
+    "To remove this device, use “Remove Host” on the host page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要移除這支裝置，請到主機頁按「移除主機」。"
+          }
+        }
+      }
+    },
     "To see %@’s plan usage, turn on usage reading for %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23392,6 +23524,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新主機服務後才看得到縮圖。"
+          }
+        }
+      }
+    },
+    "Update the host service to see when each device last connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，就能看到每支裝置最後連線的時間。"
           }
         }
       }
@@ -25643,6 +25786,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」想要使用 %@。"
+          }
+        }
+      }
+    },
+    "“%@” wasn’t cleared: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有清除「%1$@」：%2$@"
           }
         }
       }

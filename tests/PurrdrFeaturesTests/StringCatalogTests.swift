@@ -230,7 +230,6 @@ struct StringCatalogTests {
         "Remove %@?",
         "Remove the host service?",
         "Removed from this device, but the host couldn’t be reached, so the host service is still on it.",
-        "Revoke “%@”?",
         "Scroll down to the latest message to read earlier ones again.",
         "Showing: %@",
         "Showing: All Hosts",

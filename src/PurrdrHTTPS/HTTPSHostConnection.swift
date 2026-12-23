@@ -15,8 +15,10 @@ public actor HTTPSHostConnection: HostConnection {
     /// 流量計量(#353):WebSocket 收送的訊息位元組;建立後才接上也算。
     private let trafficSink: TrafficSink
     private let appVersion: String?
+    private let deviceName: String?
     /// 握手帶給主機服務的 app 版本(測試確認 SSH 橋接與 HTTPS 一樣有帶,#783)。
     package var handshakeAppVersion: String? { appVersion }
+    package var handshakeDeviceName: String? { deviceName }
     private let heartbeat: HostServiceHeartbeat
     private let quickHeartbeat: HostServiceHeartbeat
     /// 要求快速偵測斷線的次數(聊天畫面可見)。
@@ -83,19 +85,20 @@ public actor HTTPSHostConnection: HostConnection {
     public init(
         address: HostServiceAddress, deviceToken: @escaping @Sendable () async throws -> String?,
         transport: any WebSocketConnecting = URLSessionHostServiceTransport(), appVersion: String? = nil,
+        deviceName: String? = nil,
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
         traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
     ) {
         self.init(
             transport: WebSocketHostServiceTransport(address: address, connecting: transport), deviceToken: deviceToken,
-            appVersion: appVersion, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics)
+            appVersion: appVersion, deviceName: deviceName, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics)
     }
 
     /// 經任一傳輸 adapter 連主機服務(ADR-0018):HTTPS 或 SSH 橋接，上面的協定相同。
     /// - Parameter deviceToken: 撥號時才取;SSH 主機可在這裡先換權杖(`SSHHostServiceDeviceToken`)。`nil` 表示還沒配對。
     public init(
         transport: any HostServiceTransport, deviceToken: @escaping @Sendable () async throws -> String?, appVersion: String? = nil,
-        heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
+        deviceName: String? = nil, heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
         traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil,
         relayDiagnostics: RelayDiagnosticsContext? = nil, welcomeTimeout: Duration = HTTPSHostConnection.defaultWelcomeTimeout,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
@@ -111,6 +114,7 @@ public actor HTTPSHostConnection: HostConnection {
         self.deviceToken = deviceToken
         self.transport = MeteredHostServiceTransport(base: transport, sink: trafficSink)
         self.appVersion = appVersion
+        self.deviceName = deviceName
         self.heartbeat = heartbeat
         self.quickHeartbeat = quickHeartbeat
         self.sleep = sleep
@@ -572,7 +576,7 @@ public actor HTTPSHostConnection: HostConnection {
         if relayDiagnostics != nil { await opened.enableRequestDiagnostics() }
         await opened.start()
         let welcomeStart = clockNow()
-        let appVersion = appVersion
+        let (appVersion, deviceName) = (appVersion, deviceName)
         let challenge = HostIdentityVerifier.makeChallenge()
         let reply: HostServiceProtocol.ServerMessage
         do {
@@ -580,7 +584,7 @@ public actor HTTPSHostConnection: HostConnection {
                 try await opened.request {
                     .hello(.init(
                         requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge,
-                        acceptsHerdrState: true))
+                        acceptsHerdrState: true, deviceName: deviceName))
                 }
             }
         } catch HerdrError.deadlineExceeded {
