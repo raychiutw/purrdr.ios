@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrNotificationContent
 import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
@@ -174,10 +175,16 @@ struct WhiteTextFill: Equatable, Sendable {
     static let avatar6 = WhiteTextFill(.avatar6)
     static let all = [badge, avatar1, avatar2, avatar3, avatar4, avatar5, avatar6]
 
-    /// 頭像底色 `avatar-1…6`;編號超出範圍用中性的 `avatar-6`。
-    static func avatar(slot: Int) -> WhiteTextFill {
-        let avatars = [avatar1, avatar2, avatar3, avatar4, avatar5, avatar6]
-        return avatars.indices.contains(slot - 1) ? avatars[slot - 1] : avatar6
+    /// 頭像底色 `avatar-1…6`。
+    static func avatar(slot: AgentAvatarSlot) -> WhiteTextFill {
+        switch slot {
+        case .slot1: avatar1
+        case .slot2: avatar2
+        case .slot3: avatar3
+        case .slot4: avatar4
+        case .slot5: avatar5
+        case .slot6: avatar6
+        }
     }
 
     var color: Color { token.color }

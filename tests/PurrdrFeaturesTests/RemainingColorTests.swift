@@ -69,14 +69,14 @@ struct RemainingColorTests {
         }
     }
 
-    @Test("小工具與即時動態不直接用系統色、黑白,顏色讀同一張表(暫時出口只在角色列舉)")
+    @Test("小工具與即時動態不直接用系統色、黑白,顏色讀同一張表(不走字串出口)")
     func widgetsUseTheTable() {
         let files = Self.widgetSources()
         #expect(files.count >= 4)
         let found = files.flatMap(PaletteColorUsageTests.violations(in:))
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
         // 頭像用色票的 `avatar-N`,不是只給小工具的另一組色。
-        #expect(files.allSatisfy { !$0.tokens.contains { $0.text.contains("widget-avatar") } })
+        #expect(files.allSatisfy { !$0.tokens.contains { $0.text.contains("widget-avatar") || $0.text == "TransitionPalette" } })
     }
 
     /// `….color.opacity(0.x)`、`.palette(.x).opacity(0.x)`、`Color.white.opacity(0.x)`:固定的不透明度收進表格。

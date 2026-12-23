@@ -3,9 +3,38 @@ import PurrdrCore
 import PurrdrDesign
 import SwiftUI
 
-/// 最大字級時卡片的高度上限(#1564):超過就在卡片裡捲動,不蓋滿對話。
-enum YouShouldKnowNoteLayout {
+/// 註記卡片的版面規則(純值,#1564):輔助使用字級動作直排、卡片限高捲動;其他字級排一列,放不下收進「更多」。
+struct YouShouldKnowNoteLayout: Equatable {
+    enum Action: Hashable, Sendable {
+        case learnMore, knewIt, discuss
+    }
+
+    struct Overflow: Equatable {
+        var primary: Action
+        var menu: [Action]
+    }
+
     static let maximumHeight: CGFloat = 280
+
+    /// 直排的動作(依序);`nil` 是排一列。
+    let stacked: [Action]?
+    /// 排一列放不下時的分配;直排沒有。
+    let overflow: Overflow?
+    let scrolls: Bool
+    let actions: [Action]
+
+    init(isAccessibilitySize: Bool, offersLearnMore: Bool) {
+        let actions = Self.actions(offersLearnMore: offersLearnMore)
+        self.actions = actions
+        scrolls = isAccessibilitySize
+        stacked = isAccessibilitySize ? actions : nil
+        overflow = isAccessibilitySize ? nil : Overflow(primary: actions[0], menu: Array(actions.dropFirst()))
+    }
+
+    /// 畫面與 VoiceOver 的順序。
+    static func actions(offersLearnMore: Bool) -> [Action] {
+        offersLearnMore ? [.learnMore, .knewIt, .discuss] : [.knewIt, .discuss]
+    }
 
     static func height(forContent content: CGFloat?) -> CGFloat {
         min(content ?? maximumHeight, maximumHeight)
@@ -35,7 +64,7 @@ struct YouShouldKnowNoteView: View {
 
     @ViewBuilder
     private var sized: some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        if layout.scrolls {
             ScrollView {
                 content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
@@ -99,47 +128,40 @@ struct YouShouldKnowNoteView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 放不下一列時,第一個動作之外收進「更多」選單;輔助使用字級直排全部動作(一列一顆,字不會被拆開)。
+    private var layout: YouShouldKnowNoteLayout {
+        // 「深入了解」要主機能把 view 換成「已解釋」;沒有就只剩「早就知道」。
+        YouShouldKnowNoteLayout(
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            offersLearnMore: note.canLearnMore && model.canPerform(.learnMore))
+    }
+
     @ViewBuilder
     private var actionBar: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 4) { actions }
-        } else {
+        if let stacked = layout.stacked {
+            VStack(alignment: .leading, spacing: 4) { buttons(stacked) }
+        } else if let overflow = layout.overflow {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { actions }
+                HStack(spacing: 16) { buttons(layout.actions) }
                 HStack(spacing: 16) {
-                    primaryAction
-                    Menu { secondaryActions } label: { HitTarget("More") }
+                    button(overflow.primary)
+                    Menu { buttons(overflow.menu) } label: { HitTarget("More") }
                         .accessibilityIdentifier("youShouldKnow.more")
                 }
             }
         }
     }
 
-    /// 「深入了解」要主機能把 view 換成「已解釋」;沒有就只剩「早就知道」。
-    private var offersLearnMore: Bool { note.canLearnMore && model.canPerform(.learnMore) }
-
-    @ViewBuilder
-    private var actions: some View {
-        if offersLearnMore {
-            learnMore
-        }
-        knewIt
-        discuss
-    }
-
-    /// 放不下一列時留在外面的動作。
-    @ViewBuilder
-    private var primaryAction: some View {
-        if offersLearnMore { learnMore } else { knewIt }
+    private func buttons(_ actions: [YouShouldKnowNoteLayout.Action]) -> some View {
+        ForEach(actions, id: \.self) { button($0) }
     }
 
     @ViewBuilder
-    private var secondaryActions: some View {
-        if offersLearnMore {
-            knewIt
+    private func button(_ action: YouShouldKnowNoteLayout.Action) -> some View {
+        switch action {
+        case .learnMore: learnMore
+        case .knewIt: knewIt
+        case .discuss: discuss
         }
-        discuss
     }
 
     private var learnMore: some View {

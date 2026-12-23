@@ -17,12 +17,28 @@ struct YouShouldKnowLayoutTests {
         #expect(YouShouldKnowNoteLayout.height(forContent: nil) == YouShouldKnowNoteLayout.maximumHeight)
     }
 
-    @Test("輔助使用字級:動作直排在可捲動的內容裡,不收進「更多」選單")
-    func accessibilitySizesStackActions() throws {
-        let file = try SourceScan.file("YouShouldKnowViews.swift")
-        #expect(file.contains("if dynamicTypeSize.isAccessibilitySize"))
-        #expect(file.contains("ScrollView {"))
-        #expect(file.contains("VStack(alignment: .leading, spacing: 4) { actions }"))
-        #expect(file.contains("YouShouldKnowNoteLayout.height(forContent: contentHeight)"))
+    @Test("動作順序(畫面與 VoiceOver 同一份):深入了解、早就知道、在聊天中討論", arguments: [
+        (true, [YouShouldKnowNoteLayout.Action.learnMore, .knewIt, .discuss]), (false, [.knewIt, .discuss]),
+    ])
+    func actionOrder(offersLearnMore: Bool, expected: [YouShouldKnowNoteLayout.Action]) {
+        #expect(YouShouldKnowNoteLayout.actions(offersLearnMore: offersLearnMore) == expected)
+    }
+
+    @Test("輔助使用字級:全部動作直排、不收進「更多」,整張卡片限高捲動")
+    func accessibilitySizesStackEverything() {
+        let layout = YouShouldKnowNoteLayout(isAccessibilitySize: true, offersLearnMore: true)
+        #expect(layout.stacked == [.learnMore, .knewIt, .discuss])
+        #expect(layout.overflow == nil)
+        #expect(layout.scrolls)
+    }
+
+    @Test("一般字級:不限高;放不下一列時留第一個動作,其餘收進「更多」", arguments: [true, false])
+    func regularSizesOverflowIntoMore(offersLearnMore: Bool) throws {
+        let layout = YouShouldKnowNoteLayout(isAccessibilitySize: false, offersLearnMore: offersLearnMore)
+        let all = YouShouldKnowNoteLayout.actions(offersLearnMore: offersLearnMore)
+        #expect(!layout.scrolls)
+        #expect(layout.stacked == nil)
+        let overflow = try #require(layout.overflow)
+        #expect([overflow.primary] + overflow.menu == all)
     }
 }

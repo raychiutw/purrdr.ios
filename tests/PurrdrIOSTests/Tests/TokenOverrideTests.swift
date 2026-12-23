@@ -34,6 +34,9 @@ struct TokenOverrideTests {
             let name = kind == .builtIn ? "syntax-built-in" : "syntax-\(kind)"
             result[Token(rawValue: name)!, default: []] += [{ UIColor(CodeSyntaxPalette.color(for: kind)) }]
         }
+        for role in WidgetColor.allCases {
+            result[role.token, default: []] += [{ UIColor(role.color) }]
+        }
         return result
     }
 

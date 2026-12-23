@@ -63,9 +63,9 @@ public struct AgentAvatar: Equatable, Sendable {
     /// 頭像字母;`nil` 時取顯示名稱的首字母。
     public let letter: String?
     /// 色票 `avatar-1…6` 的編號。
-    public let paletteSlot: Int
+    public let paletteSlot: AgentAvatarSlot
 
-    public init(letter: String?, paletteSlot: Int = 6) {
+    public init(letter: String?, paletteSlot: AgentAvatarSlot = .slot6) {
         self.letter = letter
         self.paletteSlot = paletteSlot
     }

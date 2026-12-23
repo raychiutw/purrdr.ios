@@ -18,6 +18,7 @@ struct ColorAccessorInventoryTests {
         "Palette.swift.color": "token.color", "Palette.swift.uiColor": "token.uiColor",
         "Palette.swift.textColor": "token.color", "Palette.swift.palette(_:)": "token.color",
         "Palette+Syntax.swift.color(for:)": "CodeSyntaxPalette.color(for:",
+        "WidgetColor.swift.color": "role.color",
         "SurfaceViews.swift.resolve(in:)": "token.color",
     ]
 

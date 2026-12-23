@@ -65,25 +65,30 @@ public enum WorkspaceInitials {
     }
 }
 
+/// 頭像的色票槽位,對到 `avatar-1…6`。
+public enum AgentAvatarSlot: Int, CaseIterable, Sendable {
+    case slot1 = 1, slot2, slot3, slot4, slot5, slot6
+}
+
 /// Agent 頭像的字母與色票編號:**唯一來源**(核心的 `AgentCatalog`、聊天列、即時動態與小工具都引用這裡)。
 /// 放在無依賴的 target,小工具 extension 才拿得到;顏色在 `PurrdrDesign` 的表格,依 `paletteSlot` 取。
 public struct AgentAvatarStyle: Equatable, Sendable {
     /// 專屬字母;`nil` 時取顯示名稱的首字母(見 `resolveLetter`)。
     public var letter: String?
     /// 色票 `avatar-1…6` 的編號(#1558);小工具與即時動態用同一組。
-    public var paletteSlot: Int
+    public var paletteSlot: AgentAvatarSlot
 
-    public init(letter: String?, paletteSlot: Int = 6) {
+    public init(letter: String?, paletteSlot: AgentAvatarSlot = .slot6) {
         self.letter = letter
         self.paletteSlot = paletteSlot
     }
 
-    public static let claude = AgentAvatarStyle(letter: "C", paletteSlot: 1)
-    public static let codex = AgentAvatarStyle(letter: "X", paletteSlot: 4)
-    public static let gemini = AgentAvatarStyle(letter: "G", paletteSlot: 2)
-    public static let opencode = AgentAvatarStyle(letter: "O", paletteSlot: 5)
-    public static let copilot = AgentAvatarStyle(letter: "P", paletteSlot: 3)
-    public static let antigravity = AgentAvatarStyle(letter: "A", paletteSlot: 2)
+    public static let claude = AgentAvatarStyle(letter: "C", paletteSlot: .slot1)
+    public static let codex = AgentAvatarStyle(letter: "X", paletteSlot: .slot4)
+    public static let gemini = AgentAvatarStyle(letter: "G", paletteSlot: .slot2)
+    public static let opencode = AgentAvatarStyle(letter: "O", paletteSlot: .slot5)
+    public static let copilot = AgentAvatarStyle(letter: "P", paletteSlot: .slot3)
+    public static let antigravity = AgentAvatarStyle(letter: "A", paletteSlot: .slot2)
     /// 沒有專屬配色的種類:中性色。
     public static let neutral = AgentAvatarStyle(letter: nil)
 

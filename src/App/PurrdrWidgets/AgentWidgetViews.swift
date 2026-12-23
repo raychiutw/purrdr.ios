@@ -2,18 +2,18 @@ import PurrdrDesign
 import PurrdrNotificationContent
 import SwiftUI
 
-/// 小工具與即時動態用到的顏色角色,和 App 是同一張表(`PurrdrDesign`;值與四種外觀都在那裡)。
-/// 暫時出口依名稱取值,#1597 一併改掉。
-enum WidgetColor: String {
-    case ink
-    case inkSecondary = "ink-secondary"
-    case statusNeedsYou = "status-needs-you"
-    case statusWorking = "status-working"
-    case statusIdle = "status-idle"
-    case onFill = "on-fill"
-    case avatarDotRing = "avatar-dot-ring"
-
-    var color: Color { TransitionPalette.color(rawValue).color }
+/// 頭像槽位對到色票角色(窮舉:新增槽位要在這裡回答)。
+extension AgentAvatarSlot {
+    var color: WidgetColor {
+        switch self {
+        case .slot1: .avatar1
+        case .slot2: .avatar2
+        case .slot3: .avatar3
+        case .slot4: .avatar4
+        case .slot5: .avatar5
+        case .slot6: .avatar6
+        }
+    }
 }
 
 /// 狀態的顯示:圖示加文字,不只靠顏色(深淺色與「增加對比」都看得懂)。
@@ -54,7 +54,7 @@ struct AgentAvatarView: View {
     var body: some View {
         let style = AgentAvatarStyle.style(forAgent: row.agent)
         Circle()
-            .fill(TransitionPalette.color("avatar-\(style.paletteSlot)").color)
+            .fill(style.paletteSlot.color.color)
             .frame(width: side, height: side)
             .overlay {
                 Text(verbatim: row.avatarInitials)

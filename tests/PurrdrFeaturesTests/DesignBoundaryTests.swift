@@ -28,7 +28,7 @@ struct DesignBoundaryTests {
     @Test("暫時出口只有轉接檔用得到")
     func transitionExportsAreUsedOnlyByAdapters() {
         #expect(Self.files(in: "src", matching: { $0.contains("TransitionPalette.") }) == [
-            "src/PurrdrFeatures/Palette.swift", "src/App/PurrdrWidgets/AgentWidgetViews.swift",
+            "src/PurrdrFeatures/Palette.swift",
         ])
         #expect(Self.files(in: "src", matching: { $0.contains("ContrastPalette(named:") }) == [
             "src/PurrdrFeatures/Palette+Syntax.swift",
