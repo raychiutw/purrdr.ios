@@ -75,6 +75,7 @@ struct ConnectionAdditionClaimsTests {
     func scanQR(_ addition: ConnectionAddition) throws {
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: RelaySetupModelTests.accountID)
+        setup.finishInstall()
         let roomID = try #require(setup.setupCode?.roomID)
         setup.beginScanning()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
@@ -156,6 +157,7 @@ struct ConnectionAdditionClaimsTests {
         let addition = try #require(additions.begin(.relay, on: host))
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: RelaySetupModelTests.accountID)
+        setup.finishInstall()
         let roomID = try #require(setup.setupCode?.roomID)
         setup.beginScanning()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))

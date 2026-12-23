@@ -70,7 +70,7 @@ struct HostNotificationsSection: View {
         } header: {
             HStack {
                 Text("Host Notifications")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 Spacer()
                 HelpInfoButton(topic: .notificationPrivacy)
             }
@@ -117,7 +117,7 @@ struct HostNotificationsSection: View {
             if let status = statusText(push) {
                 status
                     .font(.footnote) // help:exempt 狀態文字,非說明
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("hosts.notifications.status")
             }
         }
@@ -202,11 +202,11 @@ struct HostNotificationsSection: View {
         } footer: { // help:exempt 唯讀裝置的停用原因
             if isReadOnly {
                 Text("This device can only view this host, so it can’t change this.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("hosts.notifications.shellDone.readOnly")
             } else {
                 Text("Get a notification when a command in a terminal finishes.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
     }
@@ -216,7 +216,7 @@ struct HostNotificationsSection: View {
             PushKindToggles(push: push)
         } header: {
             Text("Notification Types")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("hosts.notifications.kinds")
         }
     }

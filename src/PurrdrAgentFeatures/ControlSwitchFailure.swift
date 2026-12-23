@@ -23,6 +23,8 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
         case notReached
         /// 主機:權限模式輪替一圈沒有目標,這段對話沒開那個模式(`not_applied` / `mode_not_in_cycle`)。
         case modeNotInCycle
+        /// 主機:電腦上的輸入框有草稿,沒有送出(`not_applied` / `input_not_empty`)。
+        case inputNotEmpty
         /// 主機:沒有確認到生效(`not_applied`,沒有原因或 app 不認得的原因)。
         case notApplied
         /// 對話已被換成別的(送出前比對不符),什麼都沒送。
@@ -59,7 +61,7 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
     /// 再試一次有沒有意義:目標本來就切不過去、Agent 不支援、主機太舊、唯讀時不提供。
     public var canRetry: Bool {
         switch kind {
-        case .working, .waitingForAnswer, .screenUnreadable, .panelNotFound, .notReached, .notApplied, .requestFailed, .paneChanged: true
+        case .working, .waitingForAnswer, .screenUnreadable, .panelNotFound, .notReached, .notApplied, .requestFailed, .paneChanged, .inputNotEmpty: true
         case .agentUnsupported, .valueNotOffered, .modeNotInCycle, .readOnlyDevice, .hostServiceOutdated: false
         }
     }
@@ -80,6 +82,7 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
         case (_, .panelNotFound?): .panelNotFound
         case (_, .notReached?): .notReached
         case (_, .modeNotInCycle?): .modeNotInCycle
+        case (_, .inputNotEmpty?): .inputNotEmpty
         // 沒有原因(或不認得的原因)照 outcome 處理。
         case (.busy, nil): .working
         case (.unsupported, nil): .valueNotOffered

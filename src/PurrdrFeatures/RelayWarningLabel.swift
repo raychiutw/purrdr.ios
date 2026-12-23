@@ -14,7 +14,7 @@ struct RelayWarningLabel<Title: View>: View {
         Label {
             title
         } icon: {
-            Image(systemName: systemImage).foregroundStyle(AccessibleColors.planUsageLow.color)
+            Image(systemName: systemImage).foregroundStyle(.palette(.statusNeedsYou))
         }
     }
 }

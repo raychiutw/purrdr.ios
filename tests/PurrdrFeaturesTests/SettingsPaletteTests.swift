@@ -39,7 +39,7 @@ struct SettingsPaletteTests {
     func redSwipeActionsShareOneModifier() throws {
         let sources = SourceScan.files(.features)
         #expect(sources.reduce(0) { $0 + $1.count("tint(WhiteTextFill.badge.color)") } == 1)
-        #expect(sources.reduce(0) { $0 + $1.count(".redSwipeAction()") } == 4)
+        #expect(sources.reduce(0) { $0 + $1.count(".redSwipeAction()") } == 6)
     }
 
     /// 系統 `LabeledContent` 的值是半透明次要色,在灰列底上只有約 3:1。

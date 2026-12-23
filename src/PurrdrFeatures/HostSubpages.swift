@@ -50,11 +50,11 @@ struct HostServicePage: View {
                         PairedDevicesRows(model: devices)
                     } header: {
                         Text("Paired Devices")
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
         }
         .appGroupedList()
         .task {
@@ -81,7 +81,7 @@ struct HostServicePage: View {
                 if isReadOnly {
                     Text("Read-only devices can’t change this")
                         .font(.footnote) // help:exempt 唯讀裝置的停用原因
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("hosts.readOnly")
                 }
             } label: {
@@ -91,7 +91,7 @@ struct HostServicePage: View {
             // UI 測試以標籤文字「More Options」找展開鈕。
         } header: {
             Text("Maintenance")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -179,7 +179,7 @@ struct HostNameAndAppearancePage: View {
                     HostIconGrid(selection: iconBinding)
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
         }
         .appGroupedList()
         .onDisappear {

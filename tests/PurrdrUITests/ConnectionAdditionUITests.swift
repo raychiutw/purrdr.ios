@@ -16,6 +16,7 @@ final class ConnectionAdditionUITests: XCTestCase {
         relay.tap()
         app.buttons["hostEditor.relay.continue"].tapWhenReady()
         app.buttons["account.relayBinding.use"].tapWhenReady()
+        app.buttons["relaySetup.installed"].tapWhenReady()
         let code = app.element("relaySetup.code")
         XCTAssertTrue(code.waitUntilExists(timeout: 10), "選了中繼服務沒有顯示設定碼\n\(app.debugDescription)")
         let setupCode = code.label
@@ -76,6 +77,7 @@ final class ConnectionAdditionUITests: XCTestCase {
         relay.tap()
         app.buttons["hostEditor.relay.continue"].tapWhenReady()
         app.buttons["account.relayBinding.use"].tapWhenReady()
+        app.buttons["relaySetup.installed"].tapWhenReady()
         let code = app.element("relaySetup.code")
         XCTAssertTrue(code.waitUntilExists(timeout: 10), "選了中繼服務沒有顯示設定碼\n\(app.debugDescription)")
         let setupCode = code.label

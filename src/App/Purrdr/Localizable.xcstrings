@@ -4,7 +4,9 @@
     "" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "%@ Tap the switch to try again." : {
       "extractionState" : "manual",
@@ -300,7 +302,9 @@
     "%@ · %@" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "%@ · %lld files" : {
       "extractionState" : "manual",
@@ -871,7 +875,9 @@
     "%lld." : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "1 agent" : {
       "extractionState" : "manual",
@@ -1052,7 +1058,9 @@
     "22" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "3.5× or more usage" : {
       "extractionState" : "manual",
@@ -1079,7 +1087,9 @@
     "443" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "5 Hours" : {
       "extractionState" : "manual",
@@ -1188,17 +1198,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會員可以開通 Purrdr Plus,收 Agent 的通知,並在 iPhone、iPad 與 Android 之間同步主機清單。"
-          }
-        }
-      }
-    },
-    "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "執行後會出現選單：1 用這些設定安裝、2 自訂、3 取消，按 1 繼續。第一次安裝會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。如果 443 埠已被其他 tailscale serve 使用，安裝程式會自動改用其他 HTTPS 埠。"
           }
         }
       }
@@ -2057,6 +2056,17 @@
         }
       }
     },
+    "Already installed? Tap the button below to skip." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經裝過了？按下面的按鈕略過。"
+          }
+        }
+      }
+    },
     "Already up to date (%@)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2817,6 +2827,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "背景子 Agent"
+          }
+        }
+      }
+    },
+    "Background commands still running: %lld. Stop them on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %lld 個背景指令在執行。請在主機上停止。"
+          }
+        }
+      }
+    },
+    "Background subagents didn’t stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景子 Agent 沒有停下來"
           }
         }
       }
@@ -7845,17 +7877,6 @@
         }
       }
     },
-    "HTTPS port. Default 443." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTPS 埠，預設 443。"
-          }
-        }
-      }
-    },
     "Has Purrdr Plus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8488,6 +8509,17 @@
         }
       }
     },
+    "If it says the port is in use, paste the line it shows you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果它說連接埠已被使用，貼上它顯示的那一行。"
+          }
+        }
+      }
+    },
     "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8741,6 +8773,39 @@
         }
       }
     },
+    "In the new window, paste this line, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在新視窗貼上這一行，然後按 Enter。"
+          }
+        }
+      }
+    },
+    "In the new window, paste this line, then press Enter. Type your password if it asks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在新視窗貼上這一行，然後按 Enter。如果要你輸入密碼，就輸入。"
+          }
+        }
+      }
+    },
+    "In the new window, paste this line, then press Return." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在新視窗貼上這一行，然後按 Return。"
+          }
+        }
+      }
+    },
     "Inserted /%@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8781,6 +8846,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安裝選項"
+          }
+        }
+      }
+    },
+    "Install Purrdr on your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上安裝 Purrdr"
           }
         }
       }
@@ -11222,6 +11298,17 @@
         }
       }
     },
+    "Nothing to stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有可以停的"
+          }
+        }
+      }
+    },
     "Nothing was changed on this host. Purrdr needs the helper to connect." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11240,6 +11327,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有中斷任何東西。請直接回答它的問題。"
+          }
+        }
+      }
+    },
+    "Nothing was stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有停任何東西"
           }
         }
       }
@@ -11596,17 +11694,6 @@
         }
       }
     },
-    "On Windows, irm | iex cannot take options. Use this form instead (example: HTTPS port 9443)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Windows 的 irm | iex 不能帶選項，請改用這個寫法（範例：HTTPS 埠 9443）。"
-          }
-        }
-      }
-    },
     "On Windows, paste this line instead and press Enter." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11640,6 +11727,28 @@
         }
       }
     },
+    "On that Linux host, open Terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Linux 主機上打開終端機。"
+          }
+        }
+      }
+    },
+    "On that Mac, press Command-Space, type Terminal, then press Return." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Mac 上按 Command-空白鍵，輸入 Terminal，然後按 Return。"
+          }
+        }
+      }
+    },
     "On that Mac, use Tailscale’s open source tailscaled variant. The Standalone and Mac App Store versions can’t be a Tailscale SSH server." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11647,6 +11756,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
+          }
+        }
+      }
+    },
+    "On that Windows host, open the Start menu, type PowerShell, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Windows 主機上打開開始選單，輸入 PowerShell，然後按 Enter。"
           }
         }
       }
@@ -11772,13 +11892,13 @@
         }
       }
     },
-    "On the host, install the Purrdr host service and run the command below. Then scan the QR code it shows." : {
+    "On the host, install the Purrdr host service, then do these steps." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上安裝主機服務，並執行下面的指令，再掃描它顯示的 QR code。"
+            "value" : "在主機上安裝 Purrdr 主機服務，然後照著下面的步驟做。"
           }
         }
       }
@@ -12344,6 +12464,17 @@
         }
       }
     },
+    "Or install it yourself" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或自己安裝"
+          }
+        }
+      }
+    },
     "Or open Settings > Hosts, pick this host, and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12388,28 +12519,6 @@
         }
       }
     },
-    "Or put an environment variable before sh." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "或在 sh 前面放環境變數。"
-          }
-        }
-      }
-    },
-    "Or set an environment variable first." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "或先設定環境變數。"
-          }
-        }
-      }
-    },
     "Or tell the agent what to do" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12417,6 +12526,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "或告訴 Agent 怎麼做"
+          }
+        }
+      }
+    },
+    "Or use this form." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或改用這個寫法。"
           }
         }
       }
@@ -12663,17 +12783,6 @@
         }
       }
     },
-    "Pass options after sh -s -- (example: HTTPS port 9443)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選項放在 sh -s -- 後面（範例：HTTPS 埠 9443）。"
-          }
-        }
-      }
-    },
     "Password" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12780,6 +12889,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貼上這一行，按 Enter。"
+          }
+        }
+      }
+    },
+    "Paste this line, then press Return." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上這一行，然後按 Return。"
           }
         }
       }
@@ -15141,17 +15261,6 @@
         }
       }
     },
-    "Run this on the host:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在主機上執行這個指令："
-          }
-        }
-      }
-    },
     "Running" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17117,6 +17226,17 @@
         }
       }
     },
+    "Still running: %lld. Try again, or check your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %lld 個在執行。請再試一次，或到主機上查看。"
+          }
+        }
+      }
+    },
     "Stop %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17124,6 +17244,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止 %@"
+          }
+        }
+      }
+    },
+    "Stop %lld background subagents?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要停止 %lld 個背景子 Agent 嗎？"
+          }
+        }
+      }
+    },
+    "Stop 1 background subagent?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要停止 1 個背景子 Agent 嗎？"
+          }
+        }
+      }
+    },
+    "Stop Subagents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止子 Agent"
+          }
+        }
+      }
+    },
+    "Stop Subagents…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止子 Agent…"
           }
         }
       }
@@ -17157,6 +17321,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止"
+          }
+        }
+      }
+    },
+    "Stopped, but background commands are still running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止，但背景指令還在執行"
+          }
+        }
+      }
+    },
+    "Stopped, but background subagents are still running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止，但背景子 Agent 還在執行"
           }
         }
       }
@@ -18500,6 +18686,28 @@
         }
       }
     },
+    "The first time, it asks you to agree that this host’s Tailscale name becomes public. Type y, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一次會問你是否同意公開這台主機的 Tailscale 名稱。輸入 y，然後按 Enter。"
+          }
+        }
+      }
+    },
+    "The first time, it asks you to agree that this host’s Tailscale name becomes public. Type y, then press Return." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一次會問你是否同意公開這台主機的 Tailscale 名稱。輸入 y，然後按 Return。"
+          }
+        }
+      }
+    },
     "The herdr on this host is too old. Update herdr first, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19160,6 +19368,17 @@
         }
       }
     },
+    "The screen on your host couldn’t be read. Try again, or check your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到主機上的畫面。請再試一次，或到主機上查看。"
+          }
+        }
+      }
+    },
     "The sign-in didn’t go through. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19321,6 +19540,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機上沒有這個資料夾。請確認位置，或在主機上選擇資料夾。"
+          }
+        }
+      }
+    },
+    "There’s unsent text in the input box on your host. Send or clear it there, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的輸入框還有沒送出的文字。請在主機上送出或清掉，再試一次。"
           }
         }
       }
@@ -21086,17 +21316,6 @@
         }
       }
     },
-    "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這行指令會下載主機服務、讓新開的終端機視窗可以直接執行 purrdr、經由 Tailscale Serve 開啟 HTTPS，並開啟自動更新。不需要管理員權限或 sudo。"
-          }
-        }
-      }
-    },
     "This link isn’t a Purrdr host, or it was made by a newer version of Purrdr." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21687,6 +21906,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要在這裡選資料夾，請在「設定 > 主機」打開這台主機，更新 Purrdr 主機服務。目前請先輸入資料夾的位置。"
+          }
+        }
+      }
+    },
+    "To choose settings in one line, use this form instead (example: herdr session work)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想在同一行指定設定，改用這個寫法（例如：herdr session work）。"
           }
         }
       }
@@ -23528,6 +23758,28 @@
         }
       }
     },
+    "When a list appears, press Enter to install." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出現清單時，按 Enter 安裝。"
+          }
+        }
+      }
+    },
+    "When a list appears, press Return to install." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出現清單時，按 Return 安裝。"
+          }
+        }
+      }
+    },
     "When it asks, paste this setup code:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23546,6 +23798,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它詢問時，輸入這個數字："
+          }
+        }
+      }
+    },
+    "When it finishes, close that window and open a new one. The purrdr command only works in a new window." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成後關掉那個視窗，開一個新的。purrdr 指令要在新視窗才能用。"
+          }
+        }
+      }
+    },
+    "When it finishes, come back here and tap Try Again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成後回到這裡，按「再試一次」。"
           }
         }
       }
@@ -24562,7 +24836,9 @@
     "herdr" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "herdr %@ Is Too Old" : {
       "extractionState" : "manual",
@@ -24787,7 +25063,9 @@
     "my-mac or 100.64.0.1" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     },
     "my-mac.tailnet.ts.net" : {
       "extractionState" : "manual",
@@ -24913,7 +25191,9 @@
     "•" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
-      "localizations" : {}
+      "localizations" : {
+
+      }
     }
   },
   "version" : "1.1"

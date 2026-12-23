@@ -27,12 +27,17 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// Codex 手機核准與提問(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;
         /// 拒絕並附理由時主機回報理由沒送到 Codex。
         case codexRequests
+        /// 停止(#1577):ledger 的 Claude Code「工作中」但主回合沒在跑、只剩背景子代理;第一次停子代理沒停成。
+        case backgroundAgents
+        /// `/branch`(#1577):對 ledger 送出第一則訊息時,Pane 換成分支的 session。
+        case branch
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed,
             .deviceApproval, .deviceApprovalMany, .deviceApprovalLater, .codexRequests,
+            .backgroundAgents, .branch,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -55,6 +60,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .deviceApprovalMany: .demoDeviceApprovalMany
             case .deviceApprovalLater: .demoDeviceApprovalLater
             case .codexRequests: .demoCodexRequests
+            case .backgroundAgents: .demoBackgroundAgents
+            case .branch: .demoBranch
             }
         }
     }

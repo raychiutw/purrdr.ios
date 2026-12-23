@@ -33,15 +33,15 @@ struct HostServiceSection<Extra: View>: View {
                 loaded(status)
             case .needsNewerHostService(let installedVersion):
                 Text(needsNewerText(installedVersion))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("hostStatus.hostService.needsUpdate")
             case .notInstalled:
                 Text("Purrdr isn’t installed on this host yet.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("hostStatus.hostService.missing")
             case .notInstalledCopy:
                 Text("This host service isn’t the installed copy, so it can’t be managed from Purrdr.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("hostStatus.hostService.notInstalled")
             case .failed(let message):
                 ErrorLabel(message.text, area: "HostServiceSection", error: message.descriptor)
@@ -61,11 +61,11 @@ struct HostServiceSection<Extra: View>: View {
             }
         } header: {
             Text("Host Service")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         } footer: { // help:exempt 唯讀裝置的停用原因
             if model.isReadOnly, case .loaded = model.content {
                 Text("This device is paired read-only, so it can’t update the host service or change automatic updates.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("hostStatus.hostService.readOnly")
             }
         }
@@ -78,7 +78,7 @@ struct HostServiceSection<Extra: View>: View {
         case .removing:
             progress(Text("Removing the host service…"))
         case .removed:
-            outcome(Text("Host service removed."), symbol: "checkmark.circle.fill", tint: .tint)
+            outcome(Text("Host service removed."), symbol: "checkmark.circle.fill", tint: .palette(.accentText))
         case .idle, .failed:
             if case .failed(let reason) = removal.phase {
                 ErrorLabel(reason.text, area: "HostServiceSection", error: reason.descriptor)
@@ -140,7 +140,7 @@ struct HostServiceSection<Extra: View>: View {
                 }
                 Text(verbatim: last.result)
                     .font(.footnote) // help:exempt 更新結果,非說明
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("hostStatus.hostService.lastUpdate")
@@ -175,7 +175,7 @@ struct HostServiceSection<Extra: View>: View {
         if model.isReadOnly {
             Text("This device is paired read-only, so it can’t change the update channel.")
                 .font(.footnote) // help:exempt 唯讀裝置的停用原因
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("hostStatus.hostService.channel.readOnly")
         }
         if let error = model.channelError {
@@ -195,18 +195,18 @@ struct HostServiceSection<Extra: View>: View {
         case .waitingForRestart(let version):
             progress(Text("Updating to \(version). The host service restarts, then Purrdr reconnects…"))
         case .succeeded(let version):
-            outcome(Text("Updated to \(version)."), symbol: "checkmark.circle.fill", tint: .tint)
+            outcome(Text("Updated to \(version)."), symbol: "checkmark.circle.fill", tint: .palette(.accentText))
         case .rolledBack(let version, let runningVersion):
             outcome(
                 Text("\(version) didn’t start, so \(runningVersion) was put back."), symbol: "arrow.uturn.backward.circle.fill",
-                tint: .orange)
+                tint: .palette(.statusNeedsYou))
             retryButton(status)
         case .upToDate(let version):
-            outcome(Text("Already up to date (\(version))."), symbol: "checkmark.circle.fill", tint: .tint)
+            outcome(Text("Already up to date (\(version))."), symbol: "checkmark.circle.fill", tint: .palette(.accentText))
         case .unconfirmed(let version):
             outcome(
                 Text("Couldn’t confirm the update to \(version). Pull to refresh to check again."), symbol: "questionmark.circle.fill",
-                tint: .orange)
+                tint: .palette(.statusNeedsYou))
             retryButton(status)
         case .failed(let message):
             ErrorLabel(message.text, area: "HostServiceSection", error: message.descriptor)
@@ -245,7 +245,7 @@ struct HostServiceSection<Extra: View>: View {
         HStack(spacing: 8) {
             ProgressView()
             text
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("hostStatus.hostService.updating")

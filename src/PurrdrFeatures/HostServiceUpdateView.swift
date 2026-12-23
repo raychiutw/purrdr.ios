@@ -14,6 +14,7 @@ struct HostServiceUpdateView: View {
         Link(destination: PurrdrLinks.hostServiceGuide) {
             Label("Host Service Guide", systemImage: "book")
         }
+        .foregroundStyle(.palette(.accentText))
         .accessibilityIdentifier("hostServiceUpdate.guide")
         Button("Don’t Remind Me About This Version", action: dismissUpdate)
             .listAction()
@@ -59,7 +60,7 @@ struct HostServiceCommandRows: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: title)
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             Text(verbatim: command)
                 .font(.purrdr(.command))
                 .textSelection(.enabled)

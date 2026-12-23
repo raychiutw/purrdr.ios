@@ -1255,7 +1255,15 @@ public final class ConversationModel {
             isRefreshing = true
         }
         await read(target)
+        carryDraftToContinuedSession()
         await readScreens()
+    }
+
+    /// `/branch` 換了 session 而對話接得上:草稿改以新 session 存,重開聊天才找得回來(#1577)。
+    private func carryDraftToContinuedSession() {
+        guard feed.continuesPreviousSession, let session = boundSessionID, session != draftCarriedSession else { return }
+        draftCarriedSession = session
+        drafts.save(draft, chatKey: chatKey, session: session)
     }
 
     /// 背景 agents 窗格的讀取時機(F10、R-W05):工作中約每 6 秒讀(#204);問題開著時沿用上次;閒置時只在上次有窗格、
@@ -1664,8 +1672,10 @@ public final class ConversationModel {
     /// 輪詢讀到狀態後：agent 不在工作就收起失敗結果;「無法確認」此時已確認，仍在工作就換成仍在工作。
     /// 「已停止」遇到又在工作立刻換回停止鈕;「需要你」留到 agent 不再需要你。
     private func settleStopResult() {
+        // 確認還開著時 Agent 已經不在工作、唯讀或離線:沒有東西可停了。
+        if backgroundStopRequest != nil, agentStatus != .working || isReadOnly || isOffline { backgroundStopRequest = nil }
         switch stopPhase {
-        case .stillWorking?, .failed?, .unconfirmed?, .forceQuitFailed?:
+        case .stillWorking?, .failed?, .unconfirmed?, .forceQuitFailed?, .backgroundStillRunning?, .unreadable?:
             if agentStatus != .working {
                 stopPhase = nil
             } else if stopPhase == .unconfirmed {
@@ -1675,22 +1685,41 @@ public final class ConversationModel {
             if agentStatus == .working { setStopPhase(nil) }
         case .needsAnswer?:
             if agentStatus != .blocked { stopPhase = nil }
+        // 「還有東西在跑」留著給使用者看;停完之後又看到它工作、再看到它結束,說明就過時了。
+        case .stoppedWithRemaining?, .nothingRunning?:
+            if agentStatus == .working {
+                sawWorkingAfterStop = true
+            } else if sawWorkingAfterStop {
+                setStopPhase(nil)
+            }
         case .stopping?, nil:
             break
         }
     }
+
+    @ObservationIgnored private var sawWorkingAfterStop = false
+    @ObservationIgnored private var draftCarriedSession: String?
 
     /// 換停止列的狀態;換掉「已停止」時一併取消它的自動收起。
     private func setStopPhase(_ phase: StopPhase?) {
         stoppedCollapseTask?.cancel()
         stoppedCollapseTask = nil
         stopPhase = phase
-        guard phase == .stopped else { return }
+        sawWorkingAfterStop = false
+        guard phase == .stopped || phase == .nothingRunning(shells: 0) else { return }
         let duration = Self.stoppedResultDuration
         stoppedCollapseTask = Task { [weak self, sleep] in
             do { try await sleep(duration) } catch { return }
-            guard let self, !Task.isCancelled, self.stopPhase == .stopped else { return }
+            guard let self, !Task.isCancelled, self.stopPhase == phase else { return }
             self.stopPhase = nil
+        }
+    }
+
+    /// 送出新訊息:上一次停止的「還在跑」說明不再適用。
+    private func clearRemainingStopResult() {
+        switch stopPhase {
+        case .stoppedWithRemaining?, .nothingRunning?: setStopPhase(nil)
+        default: break
         }
     }
 
@@ -1735,6 +1764,7 @@ public final class ConversationModel {
             return
         }
         draft = ""
+        clearRemainingStopResult()
         await submit(text)
     }
 
@@ -1946,29 +1976,80 @@ public final class ConversationModel {
         setEcho(echoID, state: .sent)
     }
 
-    /// 停止(F6.7):一個 Esc,3 秒內確認離開 working;結果顯示在停止列(#220)。
+    /// 只剩背景子代理在跑,等使用者確認要不要停(畫面是確認對話框,#1577)。
+    public private(set) var backgroundStopRequest: BackgroundStopRequest?
+
+    /// 停止(F6.7、#1577):支援 `agent_stop` 的主機自己判斷並停止,舊主機由 app 送一個 Esc;結果顯示在停止列(#220)。
     public func stop() async {
         guard canStop else { return }
+        await performStop(.turn)
+    }
+
+    /// 背景子代理停得了:主回合可能已經閒置,所以不看 `agentStatus`。
+    private var canStopBackground: Bool { !isStopping && !isReadOnly && !isOffline }
+
+    /// 「已停止,但背景子代理還在跑」之後,使用者要連它們一起停:先問。
+    public func requestBackgroundStop() {
+        guard canStopBackground, case .stoppedWithRemaining(let agents, let shells)? = stopPhase, agents > 0 else { return }
+        backgroundStopRequest = BackgroundStopRequest(agents: agents, shells: shells)
+    }
+
+    public func cancelBackgroundStop() { backgroundStopRequest = nil }
+
+    /// 確認停背景子代理:先同步取走確認再開 Task(對話框在按鈕動作之後就把確認收掉,#1002)。
+    @discardableResult
+    public func acceptBackgroundStop() -> Task<Void, Never>? {
+        guard backgroundStopRequest != nil, canStopBackground else { return nil }
+        backgroundStopRequest = nil
         setStopPhase(.stopping)
+        return Task { await performStop(.background) }
+    }
+
+    /// 背景子代理沒停成,再試一次(使用者已經確認過要停)。
+    public func retryBackgroundStop() async {
+        guard canStopBackground, case .backgroundStillRunning? = stopPhase else { return }
+        await performStop(.background)
+    }
+
+    private func performStop(_ target: AgentStopTarget) async {
+        setStopPhase(.stopping)
+        backgroundStopRequest = nil
         notice = nil
-        switch await stopWithinTimeout() {
+        switch await stopWithinTimeout(target) {
         case .stopped(let status)?:
-            // 不等下一次輪詢：工作中的介面立刻收起。
-            agentStatus = status
-            updateWorkingSince()
+            // 停主回合:不等下一次輪詢,工作中的介面立刻收起。停背景子代理回 stopped 只代表子代理停了,
+            // 主對話可能又開始了,狀態只照主機與 herdr 回報(#1577)。
+            if target == .turn {
+                agentStatus = status
+                updateWorkingSince()
+            }
             setStopPhase(.stopped)
-        case .unconfirmed?: stopPhase = .unconfirmed
-        case .stillWorking?, nil: stopPhase = .stillWorking
-        case .failed?: stopPhase = .failed
-        case .needsAnswer?: stopPhase = .needsAnswer
+        case .stoppedWithRemaining(let agents, let shells)?:
+            setStopPhase(.stoppedWithRemaining(agents: agents, shells: shells))
+        case .backgroundOnly(let agents, let shells)?:
+            setStopPhase(nil)
+            backgroundStopRequest = BackgroundStopRequest(agents: agents, shells: shells)
+        case .nothingRunning(let shells)?: setStopPhase(.nothingRunning(shells: shells))
+        case .backgroundStillRunning(let agents)?: setStopPhase(.backgroundStillRunning(agents: agents))
+        case .unreadable?: setStopPhase(.unreadable)
+        case .conversationChanged?:
+            setStopPhase(nil)
+            notice = .superseded
+        case .unconfirmed?: setStopPhase(.unconfirmed)
+        case .stillWorking?: setStopPhase(.stillWorking)
+        case .failed?: setStopPhase(.failed)
+        case .needsAnswer?: setStopPhase(.needsAnswer)
+        case nil:
+            // 主機停(`agent_stop`)逾時:不知道主機做到哪;舊方式逾時就是還在工作。
+            setStopPhase(await client.hostAdvertises(.agentStop) == true ? .unconfirmed : .stillWorking)
         }
     }
 
     /// 停止中超過 `stopTimeout` 回 `nil`(當成仍在工作，不讓轉圈停在原地)。
-    private func stopWithinTimeout() async -> StopOutcome? {
-        let delivery = delivery, paneID = paneID, sleep = sleep
+    private func stopWithinTimeout(_ target: AgentStopTarget) async -> StopOutcome? {
+        let delivery = delivery, paneID = paneID, sleep = sleep, session = boundSessionID ?? knownSessionID
         return await withTaskGroup(of: StopOutcome?.self) { group in
-            group.addTask { await delivery.stop(paneID: paneID) }
+            group.addTask { await delivery.stop(paneID: paneID, target: target, session: session) }
             group.addTask {
                 try? await sleep(Self.stopTimeout)
                 return nil
@@ -2162,6 +2243,7 @@ public final class ConversationModel {
         AgentControls(
             reported: reportedControls, needsHostUpdate: controlsNeedHostUpdate, switchNeedsHostUpdate: controlSwitchNeedsHostUpdate,
             modelSwitchUnsupported: modelSwitchUnsupported, ultracodeUnadvertised: controlsLackUltracode,
+            switchesWhileWorking: controlsSwitchWhileWorking,
             link: AgentControls.Link(
                 isReadOnly: isReadOnly, isOffline: isOffline, hasAgent: currentAgent != nil, hasPrompt: hasAwaitingRequest,
                 agentStatus: agentStatus ?? .unknown))
@@ -2175,6 +2257,8 @@ public final class ConversationModel {
     public private(set) var controlSwitchNeedsHostUpdate = false
     /// 主機明確沒宣告 `agent_controls_ultracode`:不顯示 Ultracode(不知道時不擋、不提示)。
     public private(set) var controlsLackUltracode = false
+    /// 主機宣告 `agent_controls_switch_working`(還不知道時不算):工作中不停用模型、effort、Ultracode(#1577)。
+    public private(set) var controlsSwitchWhileWorking = false
     /// 主機回過 `agent_unsupported`:這個 Agent 沒有在 app 內切換模型的功能。
     public private(set) var modelSwitchUnsupported = false
     @ObservationIgnored private var controlsReadAt: Date?
@@ -2219,6 +2303,9 @@ public final class ConversationModel {
             // 只有主機明確沒宣告(false)才提示更新;還不知道(nil:連不上、還沒握手)不提示,維持原狀。
             if let advertises = await client.hostAdvertises(.agentControlsSwitch), controlSwitchNeedsHostUpdate == advertises {
                 controlSwitchNeedsHostUpdate = !advertises
+            }
+            if let advertises = await client.hostAdvertises(.agentControlsSwitchWorking), controlsSwitchWhileWorking != advertises {
+                controlsSwitchWhileWorking = advertises
             }
             if let advertises = await client.hostAdvertises(.agentControlsUltracode), controlsLackUltracode == advertises {
                 controlsLackUltracode = !advertises
@@ -2597,6 +2684,25 @@ public enum StopPhase: Sendable, Equatable {
     case needsAnswer
     /// 送不出強制結束的 Ctrl-C。
     case forceQuitFailed
+    /// 要停的停了,但還有背景子代理或背景指令在跑(主機回報,#1577)。
+    case stoppedWithRemaining(agents: Int, shells: Int)
+    /// 沒有可停的;`shells` 是停不掉、還在跑的背景指令個數。
+    case nothingRunning(shells: Int)
+    /// 背景子代理沒停成。
+    case backgroundStillRunning(agents: Int)
+    /// 主機讀不出電腦上的畫面,什麼都沒停。
+    case unreadable
+}
+
+/// 只剩背景子代理在跑:停之前先問使用者(#1577)。`shells` 是停不掉的背景指令。
+public struct BackgroundStopRequest: Sendable, Equatable {
+    public var agents: Int
+    public var shells: Int
+
+    public init(agents: Int, shells: Int) {
+        self.agents = agents
+        self.shells = shells
+    }
 }
 
 /// 送出與中斷的提示(對話畫面上的非干擾式標示)。

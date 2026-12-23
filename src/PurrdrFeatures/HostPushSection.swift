@@ -27,7 +27,7 @@ struct HostPushRow: View {
                 } else {
                     status
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("account.push.\(push.host.storedValue).status")
                 }
             }
@@ -140,7 +140,7 @@ struct HostPushTestRow: View {
             case .sent:
                 Label("Sent. It should arrive on this device in a moment.", systemImage: "checkmark.circle.fill")
                     .font(.footnote) // help:exempt 操作結果,非說明
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("hosts.push.\(push.host.storedValue).test.result")
             case .failed(let shown):
@@ -174,12 +174,12 @@ struct PushKindToggles: View {
                     if !choice.details.isEmpty {
                         Text(verbatim: choice.details)
                             .font(.footnote) // help:exempt 通知種類本身的名稱說明(來自後台清單)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                     if let reason = PushKindReason.text(choice.availability) {
                         reason
                             .font(.footnote) // help:exempt 停用原因
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .accessibilityIdentifier("hosts.push.\(push.host.storedValue).kind.\(choice.kind.rawValue).reason")
                     }
                 }
@@ -329,12 +329,12 @@ struct PushUsageRow: View {
         let text = PushUsageText(usage)
         HStack(alignment: .firstTextBaseline) {
             Text(verbatim: text.summary)
-                .foregroundStyle(usage.isLimitReached ? Color.orange : Color.primary)
+                .foregroundStyle(usage.isLimitReached ? Color.palette(.statusNeedsYou) : Color.palette(.ink))
                 .accessibilityIdentifier("hosts.push.usage.summary")
             Spacer()
             Text(verbatim: text.resetNote)
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("hosts.push.usage.reset")
         }
         .accessibilityElement(children: .combine)

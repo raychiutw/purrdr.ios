@@ -34,6 +34,7 @@ struct ConnectionAdditionsTests {
     func scanQR(_ addition: ConnectionAddition) throws {
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: Self.accountID)
+        setup.finishInstall()
         let roomID = try #require(setup.setupCode?.roomID)
         setup.beginScanning()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
@@ -168,6 +169,7 @@ struct ConnectionAdditionsTests {
         let addition = try #require(additions.begin(.relay, on: host))
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: Self.accountID)
+        setup.finishInstall()
 
         let resumed = try #require(additions.inProgress(for: host.id))
 
@@ -183,6 +185,7 @@ struct ConnectionAdditionsTests {
         let otherAddition = try #require(additions.begin(.relay, on: other))
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: Self.accountID)
+        setup.finishInstall()
         #expect(setup.setupCode != nil)
 
         additions.hostRemoved(host.id)
@@ -246,6 +249,7 @@ struct ConnectionAdditionsHostsTests {
         let addition = try #require(model.connectionAdditions.begin(.relay, on: host))
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: RelaySetupModelTests.accountID)
+        setup.finishInstall()
         #expect(setup.setupCode != nil)
         #expect(model.connectionAdditions.inProgress(for: host.id) === addition)
 
@@ -312,6 +316,7 @@ struct ConnectionAdditionsHostsTests {
             let addition = try #require(model.connectionAdditions.begin(.relay, on: host, mode: mode))
             let setup = try #require(addition.relaySetup)
             setup.select(accountID: RelaySetupModelTests.accountID)
+            setup.finishInstall()
 
             try model.removeConnection(relayID, of: host.id)
 

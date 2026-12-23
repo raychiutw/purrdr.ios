@@ -12,13 +12,13 @@ struct PairedDevicesRows: View {
             if model.hasPossibleOrphan {
                 Text("After merging, an old entry may still be listed here. If the same device shows up twice, revoke the older one.")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("pairedDevices.possibleOrphan")
             }
             if model.isReadOnly {
                 Text("This device is paired read-only, so it can’t revoke devices.")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
     }
@@ -48,12 +48,12 @@ struct PairedDevicesRows: View {
             Text(verbatim: device.name)
             Text(detail(device))
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             // 舊主機不知道連線狀況時不顯示(不說「未連線」)。
             if let connection = PairedDeviceConnection.text(for: device.connectedTransports) {
                 Text(connection)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("pairedDevices.connection.\(device.id)")
             }
         }
@@ -82,7 +82,7 @@ struct PairedDevicesRows: View {
             // 不用 destructive role:確認前列不該被移走(同主機清單的滑動刪除)。
             if model.canRevoke(device) {
                 Button("Revoke", systemImage: "xmark.circle") { model.requestRevocation(of: device) }
-                    .tint(.red)
+                    .redSwipeAction()
             }
         }
         .contextMenu {

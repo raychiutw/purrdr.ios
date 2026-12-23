@@ -194,7 +194,8 @@ struct SettingsTab: View {
         if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
             NavigationStack {
                 HostServiceInstallScreen(
-                    installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
+                    installer: installer, system: hosts.hosts.first(where: { $0.id == id })?.operatingSystem,
+                    workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
                 ) {
                     close()
                 }

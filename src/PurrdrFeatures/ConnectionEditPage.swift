@@ -105,7 +105,7 @@ struct RelayConnectionEditPage: View {
                     Text("Change Relay Service moves this host to another relay. Pair Again pairs this phone with the same host again.")
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
             if let url = connection.connection.relay?.relayURL {
                 Section {
                     DisclosureGroup("Details") {
@@ -115,7 +115,7 @@ struct RelayConnectionEditPage: View {
                     }
                     .accessibilityIdentifier("connections.relay.details")
                 }
-                .listRowBackground(AppSurface.groupedRow)
+                .listRowSurface()
             }
             UseConnectionSection(hosts: hosts, hostID: host.id, connectionID: connection.id, onUsed: onRemoved)
             ConnectionDeleteSection(hosts: hosts, hostID: host.id, connectionID: connection.id, onRemoved: onRemoved)
@@ -179,7 +179,7 @@ struct ConnectionDeleteSection: View {
                     ErrorLabel(failure.text, area: "ConnectionEditPage", error: failure.descriptor)
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
         }
     }
 
@@ -215,7 +215,7 @@ struct UseConnectionSection: View {
                     ErrorLabel(failure.text, area: "ConnectionEditPage", error: failure.descriptor)
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
         }
     }
 

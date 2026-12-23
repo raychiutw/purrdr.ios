@@ -509,10 +509,10 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
             "claude_usage.remove", "directory.list", "slash.list", "authorized_key.restore",
             "claude_hooks.status", "claude_hooks.install", "claude_hooks.remove",
-            "agent_activation.status", "agent_activation.enable", "agent_activation.disable", "agent.controls", "agent.controls.switch", "pane.screen_state", "agent.launch_options":
+            "agent_activation.status", "agent_activation.enable", "agent_activation.disable", "agent.controls", "agent.controls.switch", "pane.screen_state", "agent.launch_options", "agent.stop":
             if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove",
                 "claude_hooks.install", "claude_hooks.remove", "agent_activation.enable", "agent_activation.disable",
-                "authorized_key.restore", "agent.controls.switch"].contains(type),
+                "authorized_key.restore", "agent.controls.switch", "agent.stop"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }

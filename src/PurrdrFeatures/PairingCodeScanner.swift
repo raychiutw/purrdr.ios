@@ -156,8 +156,8 @@ struct PairingCodeScannerView: View {
     private var viewfinder: some View {
         switch source {
         case .simulated(let payload):
-            Color.black
-                .overlay { RoundedRectangle(cornerRadius: 28).stroke(.white, lineWidth: 4).frame(width: 230, height: 230) }
+            Color.black // palette:exempt 相機取景框的替身,跟相機畫面一樣固定黑底,不隨外觀變
+                .overlay { RoundedRectangle(cornerRadius: 28).stroke(.white, lineWidth: 4).frame(width: 230, height: 230) } // palette:exempt 相機取景框固定白框
                 .accessibilityIdentifier("scanner.viewfinder")
                 .task {
                     // UI 測試的 waitForExistence 約 1 秒輪詢一次，停 2 秒才看得到掃描畫面。

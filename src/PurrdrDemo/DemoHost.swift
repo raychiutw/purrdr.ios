@@ -47,6 +47,10 @@ public actor DemoHost: HostChannel {
         case usageReadDelayed
         /// Antigravity 情境(#446):列表多一個 Antigravity Agent「garden」(w4:p1),畫面狀態列是 accept-edits · Gemini 4 Neon · medium。
         case antigravity
+        /// 停止(#1577):ledger「工作中」但只剩背景子代理在跑(另有一個背景指令);第一次停子代理沒停成,第二次停好。
+        case backgroundAgents
+        /// `/branch`(#1577):對 ledger 送出第一則訊息時換成分支的 session(分支沿用原訊息),並送 `pane.agent_detected`。
+        case branch
         /// 新裝置核准(#904):一支叫「示範 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
         case deviceApproval
         /// 新裝置核准(#1117):同時有兩支新裝置在等(「示範 iPad」「示範 iPhone」),給「拒絕一支、第二支按稍後」併在同一次啟動的 UI 測試。
@@ -76,6 +80,13 @@ public actor DemoHost: HostChannel {
 
     /// 這次啟動中對 workspace 做過的改動(重新命名、關閉)。只在記憶體裡，重開 app 就回到原樣。
     private var state = DemoSnapshot.State()
+
+    /// 背景子代理情境:停過幾次子代理、是否已經停掉。
+    private var backgroundStopAttempts = 0
+    private var backgroundAgentsStopped = false
+    /// `/branch` 情境:ledger 已經換成分支的 session。
+    private var branched = false
+    private static let branchSessionID = "d3m0d3m0-0000-4000-8000-0000000000b1"
 
     /// 「需要你」情境的進度。
     private var answers = DemoAnswers()
@@ -266,7 +277,13 @@ public actor DemoHost: HostChannel {
         // 工具步驟從打開 ledger 的聊天起計時:列表預覽一啟動就會定位 ledger,不能從定位算起。
         writeLargeOutputIfDue(startsTimer: path == DemoTranscripts.ledger.path)
         if needsYouLaterFired, case .needsYouWithStatusBanner = scenario { throw TranscriptReadError.unreadable }
-        return transcripts.map { $0.appending(appended[$0.sessionID] ?? []) }
+        var sessions = transcripts
+        if branched {
+            let ledger = DemoTranscripts.ledger
+            sessions.append(DemoTranscripts.Session(
+                sessionID: Self.branchSessionID, cwd: ledger.cwd, paneID: ledger.paneID, messages: ledger.messages, metadata: ledger.metadata))
+        }
+        return sessions.map { $0.appending(appended[$0.sessionID] ?? []) }
     }
 
     public func openPTY(_ request: PTYRequest) async throws -> any PTYSession {
@@ -354,6 +371,7 @@ public actor DemoHost: HostChannel {
     private func currentStatuses() -> [String: String] {
         var statuses = answers.statuses
         if needsYouLaterFired { statuses[Self.needsYouLaterPane] = "blocked" }
+        if scenario == .backgroundAgents, !backgroundAgentsStopped { statuses[DemoTranscripts.ledger.paneID] = "working" }
         return statuses
     }
 
@@ -400,6 +418,36 @@ public actor DemoHost: HostChannel {
                 await bridge.session?.emit(Data((event + "\n").utf8))
             }
         }
+    }
+
+    /// Pane 換了 session:像 herdr 一樣對訂閱送 `pane.agent_detected`。
+    private func notifyAgentDetected(paneID: String) async {
+        let workspace = paneID.split(separator: ":").first.map(String.init) ?? ""
+        let event = #"{"event":"pane.agent_detected","data":{"pane_id":"\#(paneID)","workspace_id":"\#(workspace)"}}"#
+        for bridge in bridges {
+            await bridge.session?.emit(Data((event + "\n").utf8))
+        }
+    }
+
+    // MARK: - 主機停止(#1577)
+
+    /// `agent.stop`:只有 Claude Code 由主機停(其他回 `unsupported`,app 照舊送 Esc)。
+    func agentStopResult(_ request: HostServiceProtocol.AgentStop) async -> HostServiceProtocol.AgentStopResult {
+        func result(_ outcome: HostServiceProtocol.AgentStopOutcome, agents: Int = 0, shells: Int = 0) -> HostServiceProtocol.AgentStopResult {
+            .init(requestId: request.requestId, target: request.target, outcome: outcome, backgroundAgents: agents, backgroundShells: shells)
+        }
+        let ledger = DemoTranscripts.ledger.paneID, weather = DemoTranscripts.weather.paneID
+        guard request.paneId == ledger || request.paneId == weather else { return result(.unsupported) }
+        if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
+        guard scenario == .backgroundAgents, request.paneId == ledger else { return result(.nothingRunning) }
+        if backgroundAgentsStopped { return result(.nothingRunning, shells: 1) }
+        guard request.target == .background else { return result(.backgroundOnly, agents: 2, shells: 1) }
+        backgroundStopAttempts += 1
+        guard backgroundStopAttempts > 1 else { return result(.notStopped, agents: 2, shells: 1) }
+        let before = currentStatuses()
+        backgroundAgentsStopped = true
+        await notifyStatusChanges(from: before)
+        return result(.stopped, shells: 1)
     }
 
     // MARK: - 斷網情境
@@ -461,7 +509,18 @@ public actor DemoHost: HostChannel {
             if let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
                 prompts += 1
                 let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date())
-                appended[session.sessionID, default: []] += reply
+                var sessionID = session.sessionID
+                if scenario == .branch, sessionID == DemoTranscripts.ledger.sessionID {
+                    // 分支沿用原本的訊息,新的訊息只寫進分支。
+                    if !branched {
+                        branched = true
+                        appended[Self.branchSessionID] = appended[sessionID] ?? []
+                        state.sessions[session.paneID] = Self.branchSessionID
+                        Task { [weak self] in await self?.notifyAgentDetected(paneID: session.paneID) }
+                    }
+                    sessionID = Self.branchSessionID
+                }
+                appended[sessionID, default: []] += reply
                 if scenario == .largeOutputOnPrompt, session.sessionID == DemoTranscripts.ledger.sessionID {
                     appended[session.sessionID, default: []] += DemoTranscripts.largeOutput(run: prompts, at: Date().addingTimeInterval(3))
                 }
@@ -962,6 +1021,8 @@ enum DemoSnapshot {
         var closedTabs: Set<String> = []
         /// 依「需要你」情境改過的 Agent 狀態(pane id → 狀態)。
         var statuses: [String: String] = [:]
+        /// 換過 session 的 pane(pane id → session id,`/branch` 情境)。
+        var sessions: [String: String] = [:]
         /// Antigravity 情境:快照多一個 w4(garden)。
         var includesAntigravity = false
         /// 在既有 Workspace 新增的 Tab(#537)。
@@ -1155,6 +1216,10 @@ enum DemoSnapshot {
             snapshot[key] = (snapshot[key] as? [[String: Any]])?.map { item in
                 var item = item
                 if let pane = item["pane_id"] as? String, let status = state.statuses[pane] { item["agent_status"] = status }
+                if let pane = item["pane_id"] as? String, let session = state.sessions[pane], var value = item["agent_session"] as? [String: Any] {
+                    value["value"] = session
+                    item["agent_session"] = value
+                }
                 return item
             }
         }
