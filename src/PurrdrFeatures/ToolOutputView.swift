@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 被截斷的工具輸出要讀全文時,從對話取得讀取 model(`ConversationView` 注入;沒有注入的畫面沒有「讀取全文」)。

@@ -6,23 +6,21 @@ import Testing
 struct TokenResolutionTests {
     static let fake = Shade(0x010203, 0x040506, 0x070809, 0x0A0B0C)
 
-    static func expected(_ shade: Shade, _ appearance: TransitionAppearance) -> TransitionResolved {
+    static func expected(_ shade: Shade, _ appearance: Appearance) -> ResolvedColor {
         let value = appearance.highContrast
             ? (appearance.dark ? shade.darkHighContrast : shade.lightHighContrast)
             : (appearance.dark ? shade.dark : shade.light)
-        return .rgb(TransitionRGB(value))
+        return .rgb(value)
     }
 
-    static func wrong(_ token: Token, _ matches: (TransitionAppearance) -> TransitionResolved) -> [TransitionAppearance] {
-        let color = TransitionPalette.color(token.rawValue)
-        return TransitionAppearance.all.filter { color.resolved($0) != matches($0) }
+    static func wrong(_ token: Token, _ matches: (Appearance) -> ResolvedColor) -> [Appearance] {
+        Appearance.all.filter { token.resolved($0) != matches($0) }
     }
 
     @Test("每個 token 的 8 種外觀都解析得出值")
     func everyTokenResolves() {
         for token in Token.allCases {
-            let color = TransitionPalette.color(token.rawValue)
-            #expect(TransitionAppearance.all.map(color.resolved).count == 8, "\(token.rawValue)")
+            #expect(Appearance.all.map(token.resolved).count == 8, "\(token.rawValue)")
         }
     }
 
@@ -53,5 +51,18 @@ struct TokenResolutionTests {
         TokenOverride.$specs.withValue([.accent: spec]) {
             #expect(Self.wrong(.bubbleUser) { Self.expected(Self.fake, $0) }.isEmpty)
         }
+    }
+
+    /// 淡化的 token 在執行期的不透明度(`platformColor` 是兩個平台共用的建構處,iOS 的 `uiColor` 也走它)。
+    @Test("解析出的顏色帶著表格的不透明度")
+    func platformColorKeepsTheFade() {
+        let stub = PlatformColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+        for token in Token.allCases {
+            for appearance in Appearance.all {
+                let alpha = token.platformColor(appearance) { _ in stub }.alphaComponent
+                #expect(abs(alpha - token.fade.value(appearance)) < 0.001, "\(token.rawValue) \(appearance)")
+            }
+        }
+        #expect(Token.onMediaDim.fade.light == 0.3 && Token.photoMark.fade.light == 0.75, "淡化值讀不到(測試會變恆真)")
     }
 }

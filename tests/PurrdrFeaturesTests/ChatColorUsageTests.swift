@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 聊天畫面色彩(#240,HIG 盤點 §16 第 10～13 項):錯誤以系統紅圖示表達、內容層底用系統語意色、使用者泡泡中性、工具紀錄標題不染主色。
 @Suite("聊天畫面色彩用法")

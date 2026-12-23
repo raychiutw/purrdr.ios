@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 標題面板下半的權限模式選項(#380,取代 #306 的輸入列膠囊與選擇 sheet):勾選列直接展開,選定就切換(同 DESIGN.md「選擇控制」)。

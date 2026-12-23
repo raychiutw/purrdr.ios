@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 連線失敗的畫面(#898):有分段診斷時顯示 headline、每一段的狀態與一步一句的下一步;

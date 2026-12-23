@@ -26,7 +26,7 @@ public struct ThemeColor: Hashable, Sendable, CustomStringConvertible {
         func channel(_ from: UInt8, _ to: UInt8) -> UInt8 {
             UInt8(min(255, max(0, (Double(from) * (1 - amount) + Double(to) * amount).rounded())))
         }
-        return ThemeColor(red: channel(red, other.red), green: channel(green, other.green), blue: channel(blue, other.blue))
+        return Self(red: channel(red, other.red), green: channel(green, other.green), blue: channel(blue, other.blue))
     }
 
     public var description: String { String(format: "#%02x%02x%02x", red, green, blue) }

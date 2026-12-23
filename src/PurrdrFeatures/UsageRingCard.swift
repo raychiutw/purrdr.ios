@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 用量圓環卡(#743、DESIGN.md「用量圓環卡」):全 app 唯一的用量格式,主機頁用量區與聊天面板共用;

@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 @testable import PurrdrDesign
+import PurrdrTestSupport
 import Testing
 
 /// 色票收尾(#1564、#1613)的決定:寫成關係與規則,不比對色碼。
@@ -62,11 +63,7 @@ struct RemainingColorTests {
     }
 
     static func widgetSources() -> [SourceFile] {
-        let folder = ColorHexGuardTests.root.appending(path: "src/App/PurrdrWidgets")
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "swift" }.compactMap { url in
-            (try? String(contentsOf: url, encoding: .utf8)).map { SourceFile(name: url.lastPathComponent, text: $0) }
-        }
+        SourceScan.files(in: ColorHexGuardTests.root.appending(path: "src/App/PurrdrWidgets"))
     }
 
     @Test("小工具與即時動態不直接用系統色、黑白,顏色讀同一張表(不走字串出口)")
@@ -76,18 +73,24 @@ struct RemainingColorTests {
         let found = files.flatMap(PaletteColorUsageTests.violations(in:))
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
         // 頭像用色票的 `avatar-N`,不是只給小工具的另一組色。
-        #expect(files.allSatisfy { !$0.tokens.contains { $0.text.contains("widget-avatar") || $0.text == "TransitionPalette" } })
+        #expect(files.allSatisfy { !$0.tokens.contains { $0.text.contains("widget-avatar") } })
     }
 
     /// `….color.opacity(0.x)`、`.palette(.x).opacity(0.x)`、`Color.white.opacity(0.x)`:固定的不透明度收進表格。
     /// 隨狀態變的 `.opacity(條件 ? 1 : 0)` 與拖曳中的漸淡不是顏色,不算。
+    /// 在顏色上疊固定的不透明度:引數是數字,或在兩個固定值之間切換的三元式;跟著拖曳量算的不算。
     static func literalColorOpacity(in file: SourceFile) -> [Int] {
         let tokens = file.tokens
         func text(_ index: Int) -> String { tokens.indices.contains(index) ? tokens[index].text : "" }
+        func isFixed(_ open: Int) -> Bool {
+            guard let close = SourceScanner.closer(of: open, in: tokens) else { return false }
+            let argument = tokens[(open + 1) ..< close]
+            return argument.count == 1 && argument.first?.kind == .number || argument.contains { $0.text == "?" }
+                && argument.contains { $0.kind == .number }
+        }
         return tokens.indices.filter { index in
-            guard text(index) == "opacity", text(index - 1) == ".", text(index + 1) == "(",
-                  tokens.indices.contains(index + 2), tokens[index + 2].kind == .number, text(index + 3) == ")" else { return false }
-            if ["color", "white", "black"].contains(text(index - 2)) { return true }
+            guard text(index) == "opacity", text(index - 1) == ".", text(index + 1) == "(", isFixed(index + 1) else { return false }
+            if ["color", "uiColor", "white", "black"].contains(text(index - 2)) { return true }
             // `.palette(.x).opacity(`
             return text(index - 2) == ")" && text(index - 5) == "(" && text(index - 6) == "palette"
         }.map { tokens[$0].line }
@@ -95,6 +98,7 @@ struct RemainingColorTests {
 
     @Test("掃描:固定的顏色不透明度", arguments: [
         "x.fill(.palette(.ink).opacity(0.1))", "x.background(Token.ink.color.opacity(0.25))", "Color.white.opacity(0.3)",
+        "x.fill(Color.palette(.ink).opacity(isOn ? 0.5 : 1))", "x.fill(PaletteColor.ink.uiColor.opacity(0.2))",
     ])
     func detectsOpacity(code: String) {
         #expect(!Self.literalColorOpacity(in: SourceFile(name: "S.swift", text: code)).isEmpty, "\(code)")
@@ -109,7 +113,7 @@ struct RemainingColorTests {
 
     @Test("畫面的顏色不自己疊固定的不透明度")
     func screensDoNotMixOpacity() {
-        let found = (SourceScan.files(.features) + Self.widgetSources()).flatMap { file in
+        let found = PaletteColorUsageTests.screenFiles.flatMap { file in
             Self.literalColorOpacity(in: file).map { "\(file.name):\($0)" }
         }
         #expect(found.isEmpty, "不透明度收進色票表格:\(found)")
@@ -123,6 +127,9 @@ struct RetiredColorNamesTests {
         "AccessibleColors", "AppSurface", "dataUsageCellularColor", "DataUsageColors", "secondaryText", "destructiveText",
         "brandSolid", "softAccentFill", "prominentFill", "onProminentFill", "userBubbleFill", "widgetAvatar1", "accentTint",
         "photoMarkOpacity", "fillInTintOpacity",
+        // 色票搬移期間的暫時出口、轉接與字串鍵取色(#1594),#1597 刪掉。
+        "TransitionPalette", "TransitionColor", "TransitionRGB", "TransitionShade", "TransitionAppearance", "TransitionResolved",
+        "PaletteToken", "ContrastPalette", "LightColorPair", "CodeSyntaxPalette", "WidgetColor",
     ]
 
     static func hits(in files: [SourceFile]) -> [String] {
@@ -132,13 +139,12 @@ struct RetiredColorNamesTests {
     }
 
     @Test("src/ 沒有舊名稱")
-    func goneFromSources() {
-        let root = ColorHexGuardTests.root.appending(path: "src")
-        let urls = (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
-        let files = urls.filter { $0.pathExtension == "swift" }.compactMap { url in
-            (try? String(contentsOf: url, encoding: .utf8)).map { SourceFile(name: url.lastPathComponent, text: $0) }
-        }
-        #expect(files.count > 300)
+    func goneFromSources() throws {
+        let sources = try SourceTree.swiftSources(under: ColorHexGuardTests.root.appending(path: "src"))
+        #expect(sources.count > 300)
+        // 只有位元組裡出現舊名稱的檔案才切 token。
+        let files = sources.filter { source in Self.retired.contains(where: source.contains) }
+            .map { SourceFile(name: $0.url.lastPathComponent, text: $0.text) }
         let found = Self.hits(in: files)
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
     }

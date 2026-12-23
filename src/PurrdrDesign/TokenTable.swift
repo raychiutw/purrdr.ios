@@ -196,6 +196,8 @@ extension Token {
         case .photoMark:
             // 壓在照片與影片縮圖上的記號的中性深底:白邊與白色符號在任何照片上 ≥ 3:1(`ControlFillTests`)。
             TokenSpec(source: .faded(.avatar6, Opacity(0.75, 0.75, 0.75, 0.75)), role: .surface, usage: "照片上記號的深底")
+        case .paper:
+            TokenSpec(source: .fixed(white), role: .surface, usage: "PDF 頁面縮圖的紙,不隨外觀變")
         case .onFill:
             // 對比由白字底那一邊(`whiteTextFill`)驗。
             TokenSpec(source: .fixed(white), role: .decorative, usage: "白字底(徽章、頭像)上的字")

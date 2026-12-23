@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 第一階頂列一律用系統元件(#615、spec #612):不隱藏系統導覽列改自繪頂列,不自畫漸層遮罩、搜尋欄或膠囊,
 /// 工具列項目不自加寬度。守門原始碼,擋這些做法長回來。

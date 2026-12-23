@@ -78,3 +78,32 @@ extension Token {
         }
     }
 }
+
+extension Token {
+    /// 一律用的系統色(別名不帶)。
+    var systemColor: SystemColor? {
+        switch spec.source {
+        case .system(let color, _, _, _): color
+        case .faded(let target, _): target.systemColor
+        case .fixed, .systemInDark, .alias: nil
+        }
+    }
+
+    /// 深色外觀才用的系統色(別名不帶)。
+    var systemInDarkColor: SystemColor? {
+        switch spec.source {
+        case .systemInDark(let color, _, _, _): color
+        case .faded(let target, _): target.systemInDarkColor
+        case .fixed, .system, .alias: nil
+        }
+    }
+
+    /// 解析時另疊的不透明度:系統色本身的半透明由系統決定,不再疊表格的約值。
+    var fade: Opacity {
+        switch spec.source {
+        case .system, .systemInDark: .opaque
+        case .fixed(_, _, let opacity), .faded(_, let opacity): opacity
+        case .alias(let target): target.fade
+        }
+    }
+}

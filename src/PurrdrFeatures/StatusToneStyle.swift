@@ -1,9 +1,10 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 extension StatusTone {
-    /// 對照表的色票 token;只給符號與圓點用。
-    var paletteToken: PaletteToken {
+    /// 對照表的色票角色;只給符號與圓點用。
+    var paletteColor: PaletteColor {
         switch self {
         case .attention: .statusNeedsYou
         case .accent: .statusWorking
@@ -12,7 +13,7 @@ extension StatusTone {
         }
     }
 
-    var style: AnyShapeStyle { AnyShapeStyle(paletteToken.color) }
+    var style: AnyShapeStyle { AnyShapeStyle(paletteColor.color) }
 }
 
 extension StatusTextEmphasis {

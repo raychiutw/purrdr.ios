@@ -32,13 +32,13 @@ struct AccessibleColorsTests {
 
     @Test("紅字按鈕文字:深淺色對主要、grouped、卡片與再內一層背景 ≥ 4.5:1,高對比 ≥ 7:1(#379)")
     func destructiveTextContrast() {
-        Self.expectReadable(PaletteToken.destructive.values)
+        Self.expectReadable(Token.destructive.values)
     }
 
     @Test("未讀徽章:白字對徽章底色深淺色 ≥ 4.5:1,高對比 ≥ 7:1;系統紅(#FF3B30／#FF453A)不足所以不用(#639)")
     func unreadBadgeContrast() {
         let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
-        let palette = PaletteToken.badge.values
+        let palette = Token.badge.values
         for (name, background, minimum) in [
             ("淺色", palette.light, 4.5), ("深色", palette.dark, 4.5),
             ("淺色高對比", palette.lightHighContrast, 7), ("深色高對比", palette.darkHighContrast, 7),
@@ -53,7 +53,7 @@ struct AccessibleColorsTests {
 
     /// `isBrandGreen`:主色綠(#1416,app icon 綠)淺色一般外觀對白底約 2.5:1,是使用者知情下的決定,不檢查淺色一般值;
     /// 其他保留色(紅、橙、灰)與主色的深色、增加對比照舊。
-    static func expectReadable(_ palette: ContrastPalette, isBrandGreen: Bool = false) {
+    static func expectReadable(_ palette: TokenValues, isBrandGreen: Bool = false) {
         let cases: [(String, ThemeColor, [ThemeColor], Double)] = [
             ("淺色", palette.light, isBrandGreen ? [] : Self.lightSecondaryBackgrounds, 4.5),
             ("深色", palette.dark, Self.darkSecondaryBackgrounds, 4.5),
@@ -76,7 +76,7 @@ struct AccentColorTests {
     static let black = ThemeColor(red: 0x00, green: 0x00, blue: 0x00)
 
     /// Asset Catalog `AccentColor` 的四種外觀(light／dark／各自高對比)。
-    static func accentColorAsset() throws -> ContrastPalette {
+    static func accentColorAsset() throws -> TokenValues {
         let url = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "src/App/Purrdr/Assets.xcassets/AccentColor.colorset/Contents.json")
@@ -95,7 +95,7 @@ struct AccentColorTests {
                 + (appearances.contains("contrast=high") ? "HighContrast" : "")
             accentByAppearance[name] = ThemeColor(red: try channel("red"), green: try channel("green"), blue: try channel("blue"))
         }
-        return ContrastPalette(
+        return TokenValues(
             light: try #require(accentByAppearance["light"]),
             dark: try #require(accentByAppearance["dark"]),
             lightHighContrast: try #require(accentByAppearance["lightHighContrast"]),
@@ -111,7 +111,7 @@ struct AccentColorTests {
     /// 增加對比的兩個值與其他保留色(紅、橙、灰)的對比斷言照舊。
     @Test("主色文字:深色對黑、#1C1C1E、#2C2C2E ≥ 4.5:1;增加對比 ≥ 7:1(淺色一般外觀是 app icon 綠,知情不檢查,#1416)")
     func accentTextContrast() {
-        let accent = PaletteToken.accentText.values
+        let accent = Token.accentText.values
         for background in [AccentColorTests.white, ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7)] {
             #expect(accent.light.contrastRatio(with: background) >= 4.5, "淺色 對 \(background)")
         }
@@ -141,7 +141,7 @@ struct SpacesColorsTests {
 
     @Test("Agent 種類頭像的白色字母：底色深淺色 ≥ 4.5:1,高對比 ≥ 7:1")
     func avatarContrast() {
-        for (kind, palette) in ([AgentID.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy].map { ($0, AgentKindAvatarStyle(kind: $0).palette) } + [(AgentID.other("shell"), AgentKindAvatarStyle.terminalPalette)]) {
+        for (kind, palette) in ([AgentID.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy].map { ($0, AgentKindAvatarStyle(kind: $0).token.token.values) } + [(AgentID.other("shell"), AgentKindAvatarStyle.terminalToken.token.values)]) {
             for (name, color, minimum) in [
                 ("淺色", palette.light, 4.5), ("深色", palette.dark, 4.5),
                 ("淺色高對比", palette.lightHighContrast, 7.0), ("深色高對比", palette.darkHighContrast, 7.0),
@@ -168,7 +168,7 @@ struct PlanUsageColorsTests {
     @Test("三級:對軌道與卡片 ≥ 3:1(含淺色 grouped 軌道),高對比 ≥ 4.5:1")
     func levelContrast() {
         for level in [PlanUsageLevel.ample, .low, .depleted] {
-            let palette = level.token.values
+            let palette = level.token.token.values
             let lightBackgrounds = [Self.white, Self.whiteTrack, Self.groupedTrack]
             let cases: [(String, ThemeColor, [ThemeColor], Double)] = [
                 // 「充足」是主色綠:淺色一般外觀對白底約 2.5:1,知情取捨(#1416),不檢查。
@@ -188,8 +188,8 @@ struct PlanUsageColorsTests {
     @Test("「充足」是 App 綠(#649):用量環是大面積的圖形,一般外觀沿用 App 綠,增加對比同系統 tint")
     func ampleIsAccent() throws {
         let tint = try AccentColorTests.accentColorAsset()
-        let fill = PaletteToken.accent.values
-        let ample = PaletteToken.usageAmple.values
+        let fill = Token.accent.values
+        let ample = Token.usageAmple.values
         #expect(ample.light == fill.light && ample.dark == fill.dark)
         #expect(ample.lightHighContrast == tint.lightHighContrast && ample.darkHighContrast == tint.darkHighContrast)
     }
@@ -199,18 +199,18 @@ struct PlanUsageColorsTests {
     /// 淺色系統橙對白底只有 2.2:1,不足,維持自訂色。85% 級距系統紅對深色軌道只有 2.8～3.0:1(淺色 2.6～3.0:1),不足,維持自訂色。
     @Test("70% 級距:深色(含增加對比)是系統橙,對軌道與卡片底 ≥ 3:1;淺色系統橙 < 3:1 所以自訂")
     func lowLevelUsesSystemOrangeInDark() {
-        let low = PaletteToken.usageLow.values
+        let low = Token.usageLow.values
         #expect(low.usesSystemInDark, "深色外觀交給系統橙")
         for background in Self.darkCards + Self.darkTracks {
             #expect(low.dark.contrastRatio(with: background) >= 3, "\(background)")
         }
         #expect(ThemeColor(red: 0xFF, green: 0x95, blue: 0x00).contrastRatio(with: Self.white) < 3, "淺色系統橙不足才用自訂")
-        #expect(!PaletteToken.usageDepleted.values.usesSystemInDark)
+        #expect(!Token.usageDepleted.values.usesSystemInDark)
     }
 
     @Test("三級的顏色彼此不同(低飽和的綠、棕橘、紅)")
     func levelsAreDistinct() {
-        let palettes = [PlanUsageLevel.ample, .low, .depleted].map { $0.token.values }
+        let palettes = [PlanUsageLevel.ample, .low, .depleted].map { $0.token.token.values }
         #expect(palettes[0].light.green > palettes[0].light.red, "正常不是綠色")
         #expect(palettes[1].light.red > palettes[1].light.green && palettes[1].light.green > palettes[1].light.blue, "偏高不是橘棕色")
         #expect(Int(palettes[2].light.red) > Int(palettes[2].light.green), "將用完不是紅色")
@@ -232,7 +232,7 @@ struct SuggestionFillInContrastTests {
 
     @Test("綠色字對淡綠底：四值 ≥ 4.5:1")
     @MainActor func fillInTextContrast() throws {
-        let accent = PaletteToken.accentText.values
+        let accent = Token.accentText.values
         let opacity = Token.accentWash.opacity.light
         let darkCards = [ThemeColor(red: 0x00, green: 0x00, blue: 0x00), ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E)]
         let cases: [(String, ThemeColor, [ThemeColor])] = [

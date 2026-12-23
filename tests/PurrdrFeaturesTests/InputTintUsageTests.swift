@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 輸入元件的 tint 一律是選取色 `selectionTint`(App 主色綠,#1366,取代 #647 的系統文字色):
 /// 游標、選取反白與把手、輸入法提示膠囊都跟著 tint,深色模式用對比足夠的綠。
@@ -62,7 +63,7 @@ struct InputTintUsageTests {
         let override = try #require(reader.body.matches("override var tintColor").first, "聊天訊息文字元件要覆寫 tintColor")
         let window = SourceSlice(file: file.name, tokens: Array(reader.body.tokens[override.range.lowerBound...].prefix(24)))
         #expect(window.contains("get { textTint }"), "tint 由文字元件自己決定,不用系統文字色")
-        #expect(reader.body.contains("var textTint: UIColor = PaletteToken.accentText.uiColor"), "Agent 泡泡上的連結用 accent-text(App 綠在灰泡泡上對比不足,#1559)")
+        #expect(reader.body.contains("var textTint: UIColor = PaletteColor.accentText.uiColor"), "Agent 泡泡上的連結用 accent-text(App 綠在灰泡泡上對比不足,#1559)")
         #expect(!reader.body.contains("linkTextAttributes"), "連結色跟著 tint,不另設")
     }
 

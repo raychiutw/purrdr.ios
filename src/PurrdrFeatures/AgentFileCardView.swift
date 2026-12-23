@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers

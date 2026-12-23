@@ -1,10 +1,11 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 extension PlanUsageLevel {
     /// 方案用量三級的色票(`usage-*`)。
-    var token: PaletteToken {
+    var token: PaletteColor {
         switch self {
         case .ample: .usageAmple
         case .low: .usageLow

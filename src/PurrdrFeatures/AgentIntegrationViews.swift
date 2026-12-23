@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// Agent 設定的畫面零件(#828、#1487):聊天上方的 inline 卡片(動線 C)與新增聊天的卡片(動線 B)。

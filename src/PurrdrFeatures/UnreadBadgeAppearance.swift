@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+import PurrdrDesign
 import UIKit
 
 /// 聊天 tab 的未讀數字徽章(系統 tab bar 畫的)底色改成色票 `badge`(#639):
@@ -6,7 +7,7 @@ import UIKit
 enum UnreadBadgeAppearance {
     @MainActor
     static func apply() {
-        UITabBarItem.appearance().badgeColor = PaletteToken.badge.uiColor
+        UITabBarItem.appearance().badgeColor = PaletteColor.badge.uiColor
     }
 }
 #endif

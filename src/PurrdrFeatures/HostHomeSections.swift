@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 主機首頁(#742,方案 B「攤平首頁」)各區塊的畫面。區塊順序與出現與否由 `HostHomeLayout` 決定,

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 對話列表裡的「需要你」列:等待回答的核准卡或提問卡(答成功就收掉,不留本機回音)。

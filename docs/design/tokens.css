@@ -51,6 +51,7 @@
   --on-media-caption: rgba(255, 255, 255, 0.8);
   --on-media-dim: rgba(255, 255, 255, 0.3);
   --photo-mark: rgba(79, 91, 102, 0.75);
+  --paper: #FFFFFF;
   --on-fill: #FFFFFF;
   --avatar-dot-ring: rgba(128, 128, 128, 0.35);
   --swipe-neutral: #8E8E93;
@@ -123,6 +124,7 @@
   --on-media-caption: rgba(255, 255, 255, 0.8);
   --on-media-dim: rgba(255, 255, 255, 0.3);
   --photo-mark: rgba(93, 105, 117, 0.75);
+  --paper: #FFFFFF;
   --on-fill: #FFFFFF;
   --avatar-dot-ring: rgba(128, 128, 128, 0.35);
   --swipe-neutral: #8E8E93;

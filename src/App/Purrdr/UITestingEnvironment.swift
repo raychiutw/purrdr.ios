@@ -63,7 +63,7 @@ enum UITestingEnvironment {
             format.scale = 1
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: 4032, height: 3024), format: format)
             let jpeg = renderer.jpegData(withCompressionQuality: 0.8) { context in
-                let colors = [UIColor.systemTeal.cgColor, UIColor.systemOrange.cgColor] as CFArray
+                let colors = [PaletteColor.accent.uiColor.cgColor, PaletteColor.statusNeedsYou.uiColor.cgColor] as CFArray
                 if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: nil) {
                     context.cgContext.drawLinearGradient(
                         gradient, start: .zero, end: CGPoint(x: 4032, y: 3024), options: [])
