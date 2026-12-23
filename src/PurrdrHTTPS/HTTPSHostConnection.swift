@@ -25,7 +25,6 @@ public actor HTTPSHostConnection: HostConnection {
     private let sleep: Sleep
     private var session: HostServiceSession?
     private var welcome: HostServiceProtocol.Welcome?
-    /// 已經為了更新 herdr 狀態重撥過、握手仍說沒好:不再重撥,不然每次讀清單都拆一次連線。
     /// herdr 還沒準備好的原因;`nil` 是可用。
     private var herdrUnreadiness: HerdrUnreadiness?
     private var connecting: Task<HostServiceSession, any Error>?
