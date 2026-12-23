@@ -137,7 +137,10 @@ struct AccentColorTests {
     @Test("主色文字:深色對黑、#1C1C1E、#2C2C2E ≥ 4.5:1;增加對比 ≥ 7:1(淺色一般外觀是 app icon 綠,知情不檢查,#1416)")
     func accentTextContrast() {
         let accent = AccessibleColors.accent
-        #expect(accent.light == accent.dark, "淺色與深色是同一個綠")
+        #expect(accent.light == PaletteToken.accentText.values.light, "淺色的細線與文字是深綠")
+        for background in [AccentColorTests.white, ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7)] {
+            #expect(accent.light.contrastRatio(with: background) >= 4.5, "淺色 對 \(background)")
+        }
         for background in Self.darkSurfaces { #expect(accent.dark.contrastRatio(with: background) >= 4.5, "深色 對 \(background)") }
         let selectedRow = ThemeColor(red: 0x3A, green: 0x3A, blue: 0x3C)
         #expect(accent.dark.contrastRatio(with: selectedRow) >= 4.5, "深色 對選取列 \(selectedRow)")
@@ -208,12 +211,13 @@ struct PlanUsageColorsTests {
         }
     }
 
-    @Test("「充足」就是主色(#649):四個值等於 AccentColor Asset,不是另一種灰綠")
+    @Test("「充足」是 App 綠(#649):用量環是大面積的圖形,一般外觀沿用 App 綠,增加對比同系統 tint")
     func ampleIsAccent() throws {
-        let accent = try AccentColorTests.accentColorAsset()
+        let tint = try AccentColorTests.accentColorAsset()
+        let fill = PaletteToken.accent.values
         let ample = AccessibleColors.planUsageAmple
-        #expect(ample.light == accent.light && ample.dark == accent.dark)
-        #expect(ample.lightHighContrast == accent.lightHighContrast && ample.darkHighContrast == accent.darkHighContrast)
+        #expect(ample.light == fill.light && ample.dark == fill.dark)
+        #expect(ample.lightHighContrast == tint.lightHighContrast && ample.darkHighContrast == tint.darkHighContrast)
     }
 
     /// 70% 級距深色優先用系統橙(#649):系統橙對深色軌道與卡片底都 ≥ 3:1,所以深色用系統色

@@ -171,12 +171,18 @@ struct SurfaceRuleTests {
         for container in [Container.groupedList, .sheetList] {
             let fill = surfaceStyle(for: .listRow, on: Backdrop(container), in: container).fill
             let ratio = Self.value(.accentTint, level).contrastRatio(with: Self.value(fill, level))
-            // 淺色:系統主色沿用 App 綠(使用者 2026-12-17,#1416);勾勾要不要改深另外詢問中。
-            let floor = level.appearance == .light
-                ? Floor(text: .accentTint, fill: fill, levels: [.light], floor: 1.95, reason: "#1416") : nil
-            Self.expect(ratio, minimum: 3, floor: floor, "accent-tint 對 \(fill.rawValue) \(level.appearance) elevated=\(level.elevated)", into: &failures)
+            Self.expect(ratio, minimum: 3, floor: nil, "accent-tint 對 \(fill.rawValue) \(level.appearance) elevated=\(level.elevated)", into: &failures)
         }
         #expect(failures.isEmpty, "\(failures.sorted().joined(separator: "\n"))")
+    }
+
+    /// 細的東西(文字、連結、狀態點、勾勾、列圖示)與系統 tint 同一個角色(使用者 2026-12-23):
+    /// 淺色深綠;大面積填色才是 App 綠。
+    @Test("系統 tint 就是 accent-text")
+    func tintIsAccentText() {
+        #expect(Token.accentTint.shade == Token.accentText.shade)
+        #expect(Token.accentTint.elevatedShade == Token.accentText.elevatedShade)
+        #expect(Token.accent.shade.light == 0x6DB19A, "大面積填色維持 App 綠")
     }
 
     /// 小面積的底墊在什麼上面;空的是「刻意和底同色」(挖空、外框另畫)。窮舉 switch:新增一種要在這裡回答。

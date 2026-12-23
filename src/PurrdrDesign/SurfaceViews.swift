@@ -43,10 +43,29 @@ extension Token {
     #endif
 }
 
+/// 大面積填色的 tint:App 綠;增加對比是 `accent-text`。系統 tint(`AccentColor`)是細線與文字用的深綠,
+/// 開關、分頁列這些填色不能跟著它。
+public struct AccentFillStyle: ShapeStyle {
+    public init() {}
+
+    static func token(highContrast: Bool) -> Token { highContrast ? .accentText : .accent }
+
+    public func resolve(in environment: EnvironmentValues) -> Color {
+        Self.token(highContrast: environment.colorSchemeContrast == .increased).color
+    }
+}
+
+/// 全 app 的開關:系統開關,開啟底色固定是 App 綠;由 `appContainer` 一併套上。
+private struct AppSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).toggleStyle(.automatic).tint(AccentFillStyle())
+    }
+}
+
 extension View {
     /// 宣告「從這裡起是哪一種容器」;頁面、聊天與 grouped 清單一併畫上自己的底。
     public func appContainer(_ container: Container) -> some View {
-        modifier(ContainerModifier(container: container))
+        modifier(ContainerModifier(container: container)).toggleStyle(AppSwitchStyle())
     }
 
     /// 卡片與區塊:底色與邊線由所在位置決定,裡面的文字按鈕用 `accent-text`。

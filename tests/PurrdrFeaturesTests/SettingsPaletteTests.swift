@@ -56,12 +56,12 @@ struct SettingsPaletteTests {
         #expect(section.matches("Text(verbatim: email).foregroundStyle(.palette(.inkSecondary))").count == 1)
     }
 
-    @Test("清單內的一般動作:文字是 ink,圖示是 App 綠;破壞性是 destructive")
+    @Test("清單內的一般動作:文字是 ink,圖示是 accent-text;破壞性是 destructive")
     func listActionsUseTokens() throws {
         let style = try SourceScan.file("ListActionStyle.swift")
         let action = try #require(style.declaration("struct", "ListActionLabelStyle"))
         #expect(action.contains("configuration.title.foregroundStyle(.palette(.ink))"))
-        #expect(action.contains("configuration.icon.foregroundStyle(ListIconTint())"), "與導覽列圖示同一條規則")
+        #expect(action.contains("configuration.icon.foregroundStyle(.palette(.accentText))"), "與導覽列圖示同一條規則")
         let destructive = try #require(style.declaration("struct", "DestructiveListActionLabelStyle"))
         #expect(destructive.count("foregroundStyle(.palette(.destructive))") == 2)
     }

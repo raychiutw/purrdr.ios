@@ -87,7 +87,7 @@ extension Token {
                 role: .text, on: [.accent], usage: "綠底上的字與符號")
         case .accentText:
             TokenSpec(
-                source: .fixed(Shade(0x28705A, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.darkHighContrast)),
+                source: .fixed(Shade(BrandColor.deep, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.darkHighContrast)),
                 role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised, .bubbleAgent],
                 usage: "綠色文字")
         case .bubbleUser:
@@ -141,7 +141,7 @@ extension Token {
             TokenSpec(source: .fixed(Shade(0x3A5687, 0x46659A, 0x2B4166, 0x2B4166)), role: .whiteTextFill, usage: "頭像底色(白字)")
         case .avatar3:
             TokenSpec(
-                source: .fixed(Shade(0x28705A, 0x2F7D64, BrandColor.lightHighContrast, BrandColor.lightHighContrast)),
+                source: .fixed(Shade(BrandColor.deep, 0x2F7D64, BrandColor.lightHighContrast, BrandColor.lightHighContrast)),
                 role: .whiteTextFill, usage: "頭像底色(白字)")
         case .avatar4:
             TokenSpec(source: .fixed(Shade(0x6B4E8A, 0x7A5A9C, 0x4F3968, 0x4F3968)), role: .whiteTextFill, usage: "頭像底色(白字)")
@@ -158,7 +158,7 @@ extension Token {
         case .destructiveText:
             TokenSpec(source: .fixed(Shade(0xD70015, 0xFF8A82, 0x9C0010, 0xFFD3CF)), role: .text, on: [.page, .surfaceCard], usage: "紅字按鈕(舊介面)")
         case .accentTint:
-            TokenSpec(source: .fixed(brand), role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised], usage: "主色著色(控制項與文字),與 Asset Catalog 的 AccentColor 同值")
+            TokenSpec(source: .alias(.accentText), role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised], usage: "系統 tint:細的東西(文字、連結、勾勾、列圖示),淺色是深綠;與 Asset Catalog 的 AccentColor 同值")
         case .brandSolid:
             TokenSpec(
                 source: .fixed(Shade(BrandColor.dark, BrandColor.dark, BrandColor.dark, BrandColor.dark)),

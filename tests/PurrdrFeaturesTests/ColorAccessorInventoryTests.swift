@@ -20,10 +20,11 @@ struct ColorAccessorInventoryTests {
         "Palette+Syntax.swift.color(for:)": "CodeSyntaxPalette.color(for:",
         "AccessibleColors.swift.color": "AccessibleColors.dataUsageWifi.color", "AccessibleColors.swift.uiColor": "AccessibleColors.accent.uiColor",
         "AccessibleColors.swift.destructiveText": "Color.destructiveText", "AccessibleColors.swift.secondaryText": "Color.secondaryText",
-        "AccessibleColors.swift.onAccent": "token.color", "AccessibleColors.swift.brandSolid": "Color.brandSolid",
+        "AccessibleColors.swift.onAccent": "token.color", 
         "AccessibleColors.swift.prominentFill": "token.color", "AccessibleColors.swift.onProminentFill": "token.color",
         "AccessibleColors.swift.resolve(in:)": "token.color", "AccessibleColors.swift.usageTrack": "AccessibleColors.usageTrack",
         "DataUsageCellularColor.swift.dataUsageCellular": "Color.dataUsageCellular",
+        "SurfaceViews.swift.resolve(in:)": "token.color",
     ]
 
     /// `var 名稱: Color`、`var 名稱: UIColor`、`func 名稱(…) -> Color`。

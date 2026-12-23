@@ -1,6 +1,7 @@
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrNotificationContent
+import PurrdrDesign
 import SwiftUI
 
 /// 一個視窗的頂層導覽(#37 故事 21、#31)。
@@ -314,6 +315,8 @@ private struct RootTabs<Chats: View>: View {
                     .tint(AccentTintStyle())
             }
         }
+        // 底部 tab 的選取色維持 App 綠(使用者 2026-12-23 決定先不動);各 tab 內容另設系統 tint。
+        .tint(AccentFillStyle())
         // Demo 模式(#741):浮動 tab 膠囊正上方獨立一顆「Demo 模式 · 結束 Demo」(系統 tab bar accessory),每個 tab 都在。
         .demoExitAccessory(isEnabled: hosts.isDemoMode) { confirmingEndDemo = true }
         // rootPresentation:exempt 使用者按退出膠囊叫出的確認,不是 app 主動跳出 test:testExitWithRealHostReturnsToChatsAndBringsHostsBack

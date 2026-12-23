@@ -6,18 +6,8 @@
     "dark.normal.elevated" : "109 177 154 255",
     "light.high.base" : "23 88 66 255",
     "light.high.elevated" : "23 88 66 255",
-    "light.normal.base" : "109 177 154 255",
-    "light.normal.elevated" : "109 177 154 255"
-  },
-  "brandSolid" : {
-    "dark.high.base" : "109 177 154 255",
-    "dark.high.elevated" : "109 177 154 255",
-    "dark.normal.base" : "109 177 154 255",
-    "dark.normal.elevated" : "109 177 154 255",
-    "light.high.base" : "109 177 154 255",
-    "light.high.elevated" : "109 177 154 255",
-    "light.normal.base" : "109 177 154 255",
-    "light.normal.elevated" : "109 177 154 255"
+    "light.normal.base" : "40 112 90 255",
+    "light.normal.elevated" : "40 112 90 255"
   },
   "dataUsageCellular" : {
     "dark.high.base" : "74 217 104 255",

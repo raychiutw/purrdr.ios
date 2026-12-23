@@ -102,12 +102,9 @@ struct ControlFillTests {
         }
     }
 
-    @Test("主色 tint 的四種外觀等於 Asset Catalog 的 AccentColor")
-    func accentTintEqualsAsset() throws {
-        let asset = try AccentColorTests.accentColorAsset()
-        for appearance in PaletteTests.Appearance.allCases {
-            let token = AccentTintStyle.token(highContrast: appearance.isHighContrast)
-            #expect(appearance.value(of: token.values) == appearance.value(of: asset), "\(appearance) \(token.rawValue)")
-        }
+    @Test("開關、分頁列與淡綠底的填色 tint:一般是 App 綠,增加對比是 accent-text(不跟著系統 tint 變深)")
+    func fillTintKeepsAppGreen() {
+        #expect(AccentFillStyle.token(highContrast: false) == .accent)
+        #expect(AccentFillStyle.token(highContrast: true) == .accentText)
     }
 }

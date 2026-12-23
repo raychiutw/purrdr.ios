@@ -24,7 +24,6 @@ struct ColorResolvedBaselineTests {
         result["secondaryText"] = UIColor(Color.secondaryText)
         result["destructiveText"] = UIColor(Color.destructiveText)
         result["onAccent"] = UIColor(Color.onAccent)
-        result["brandSolid"] = UIColor(Color.brandSolid)
         result["selectionTint"] = UIColor.selectionTint
         result["accentTint"] = AccessibleColors.accent.uiColor
         result["dataUsageWifi"] = AccessibleColors.dataUsageWifi.uiColor

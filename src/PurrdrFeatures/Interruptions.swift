@@ -309,7 +309,7 @@ struct InterruptionWaitingCard: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "bell.badge")
                     .font(.title3)
-                    .foregroundStyle(Color.brandSolid)
+                    .foregroundStyle(.palette(.accentText))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Something Needs You")

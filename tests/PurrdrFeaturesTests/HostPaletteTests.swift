@@ -44,7 +44,7 @@ struct HostPaletteTests {
     /// 送給後台的圖示色不是畫面取色(走 `BrandHex`,來源是否如此由 `DesignBoundaryTests` 守);這裡驗值跟著表格的主色。
     @Test("推播主機圖示送後台的色值是表格主色的淺色值")
     func pushIconHexFollowsTable() {
-        #expect(PushHostIconColor.accent == Token.accentTint.shade.light.hex)
+        #expect(PushHostIconColor.accent == Token.accent.shade.light.hex)
     }
 }
 

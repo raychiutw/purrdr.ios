@@ -38,7 +38,6 @@ struct TokenOverrideTests {
         result[.secondaryText, default: []] += [{ UIColor(Color.secondaryText) }]
         result[.destructiveText, default: []] += [{ UIColor(Color.destructiveText) }]
         result[.accentTint, default: []] += [{ AccessibleColors.accent.uiColor }]
-        result[.brandSolid, default: []] += [{ UIColor(Color.brandSolid) }]
         result[.dataUsageWifi, default: []] += [{ AccessibleColors.dataUsageWifi.uiColor }, { UIColor(AccessibleColors.dataUsageWifi.color) }]
         result[.dataUsageCellular, default: []] += [{ UIColor(Color.dataUsageCellular) }]
         result[.usageTrack, default: []] += [{ UIColor(AccessibleColors.usageTrack) }]

@@ -4,7 +4,7 @@ extension View {
     func iconMonochrome() -> some View { tint(.palette(.ink)) }
 }
 
-/// 清單內 Label 的圖示一律 `ListIconTint`(#1376、#1562),文字不變;破壞性動作另有紅色的 label style。
+/// 清單內 Label 的圖示一律 `accent-text`(#1376、#1562),文字不變;破壞性動作另有紅色的 label style。
 /// 綠色只是預設:Label 自己指定了顏色(狀態、警告、錯誤)時,在那個 Label 加 `.keepsIconColor()`,圖示保留它的顏色。
 struct BrandIconLabelStyle: LabelStyle {
     @Environment(\.keepsLabelIconColor) private var keepsOwnColor
@@ -16,7 +16,7 @@ struct BrandIconLabelStyle: LabelStyle {
             if keepsOwnColor {
                 configuration.icon
             } else {
-                configuration.icon.foregroundStyle(ListIconTint())
+                configuration.icon.foregroundStyle(.palette(.accentText))
             }
         }
     }
@@ -27,7 +27,7 @@ private struct KeepsLabelIconColorKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// 這個 Label 自己指定了顏色,`BrandIconLabelStyle` 不要蓋成品牌綠。
+    /// 這個 Label 自己指定了顏色,`BrandIconLabelStyle` 不要蓋成主色。
     var keepsLabelIconColor: Bool {
         get { self[KeepsLabelIconColorKey.self] }
         set { self[KeepsLabelIconColorKey.self] = newValue }

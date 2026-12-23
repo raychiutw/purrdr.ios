@@ -2,19 +2,10 @@ import Foundation
 import Testing
 @testable import PurrdrDesign
 
-/// 圖示與實心按鈕統一用 `brandSolid`(#1376):取自 `BrandColor.dark`、淺深色模式固定不變。
-/// 實心鈕 = brandSolid 底加 `on-accent` 符號(#1557:淺色黑、深色白);清單列前圖示 = brandSolid。原始碼守門,prior art:`IconColorUsageTests`。
-@Suite("品牌固定綠 brandSolid")
+/// 實心按鈕是 App 綠、清單圖示是 `accent-text`(使用者 2026-12-23:大面積填色用 App 綠,細的東西淺色用深綠)。
+/// 實心鈕 = `accent` 底加 `on-accent` 符號(#1557:淺色黑、深色白)。原始碼守門,prior art:`IconColorUsageTests`。
+@Suite("實心按鈕與清單圖示的綠")
 struct BrandSolidUsageTests {
-    @Test("brandSolid 取自 BrandColor.dark,不隨外觀變、不是 AccentColor")
-    func singleSource() throws {
-        // 舊寫法,等 #1564 的畫面改完就刪。
-        let file = try SourceScan.file("AccessibleColors.swift")
-        #expect(file.contains(#"static var brandSolid: Color { TransitionPalette.color("brand-solid").color }"#), "唯一來源是色票表格的 brand-solid,不隨外觀變")
-        let shade = Token.brandSolid.shade
-        #expect([shade.light, shade.dark, shade.lightHighContrast, shade.darkHighContrast].allSatisfy { $0 == BrandColor.dark }, "四種外觀都是 BrandColor.dark")
-    }
-
     @Test("brandSolid 實心按鈕:底是色票 accent、符號是 on-accent,停用用中性樣式")
     func solidStyle() throws {
         let file = try SourceScan.file("BrandSolid.swift")
@@ -55,22 +46,19 @@ struct BrandSolidUsageTests {
         #expect(plus.count(".brandSolidLabel()") == 1)
     }
 
-    @Test("清單列前圖示同一條規則(ListIconTint):動作列與清單共用 label style;檔案頁資料夾仍是 brandSolid")
-    func listIconsAreBrandSolid() throws {
+    @Test("清單列前圖示與資料夾圖示是 accent-text:動作列與清單共用同一個角色")
+    func listIconsAreAccentText() throws {
         let action = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "ListActionLabelStyle"))
-        #expect(action.contains("configuration.icon.foregroundStyle(ListIconTint())"))
-        let tint = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "ListIconTint"))
-        #expect(tint.contains("environment.colorScheme == .dark ? PaletteToken.accentText.color : PaletteToken.accent.color"),
-                "深色增加對比是增加對比用的亮綠,其他外觀都是 App 綠")
+        #expect(action.contains("configuration.icon.foregroundStyle(.palette(.accentText))"))
         let icon = try #require(try SourceScan.file("IconMonochrome.swift").declaration("struct", "BrandIconLabelStyle"))
-        #expect(icon.contains("configuration.icon.foregroundStyle(ListIconTint())"))
+        #expect(icon.contains("configuration.icon.foregroundStyle(.palette(.accentText))"))
         let surface = try SourceScan.file("AppSurface.swift")
         for name in ["appGroupedList", "appSheetList"] {
             let body = try #require(surface.declaration("func", name))
             #expect(body.contains(".labelStyle(.brandIcon)"), "\(name)")
         }
         let folder = try SourceScan.file("FolderBrowserView.swift")
-        #expect(folder.contains("entry.kind == .folder ? AnyShapeStyle(Color.brandSolid)"), "資料夾圖示")
+        #expect(folder.contains("entry.kind == .folder ? AnyShapeStyle(.palette(.accentText))"), "資料夾圖示")
         let method = try #require(try SourceScan.file("ConnectionMethodsPage.swift").declaration("struct", "ConnectionRowLabel"))
         #expect(!method.contains("Image(systemName: row.method"), "連線方式列沒有種類圖示(#1417);「目前使用」勾選維持次要色")
     }
