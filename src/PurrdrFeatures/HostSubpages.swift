@@ -58,6 +58,7 @@ struct HostServicePage: View {
             .listRow()
         }
         .appGroupedList()
+        .pairedDevicesClearingSheet(models.pairedDevices)
         .task {
             if removal == nil, let host = hosts.hosts.first(where: { $0.id == hostID }), let installer = hosts.hostServiceInstaller(for: host) {
                 removal = HostServiceRemovalModel(installer: installer)

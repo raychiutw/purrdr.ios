@@ -37,7 +37,7 @@ struct HostServiceTransportContractTests {
         case .https:
             // 既有呼叫端的寫法(位址 + 同步權杖)不變。
             return Connected(connection: HTTPSHostConnection(
-                address: service.address, deviceToken: token, appVersion: "9.9.9", heartbeat: heartbeat))
+                address: service.address, deviceToken: token, appVersion: "9.9.9", deviceName: "iPhone 17 · Purrdr", heartbeat: heartbeat))
         case .sshBridge:
             let port = try #require(service.address.url.port)
             let server = try await TestSSHServer.start { command in
@@ -46,7 +46,7 @@ struct HostServiceTransportContractTests {
             let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
             let connection = HTTPSHostConnection(
                 transport: SSHBridgeHostServiceTransport(execute: { try await channel.execute($0) }),
-                deviceToken: { token() }, appVersion: "9.9.9", heartbeat: heartbeat)
+                deviceToken: { token() }, appVersion: "9.9.9", deviceName: "iPhone 17 · Purrdr", heartbeat: heartbeat)
             return Connected(connection: connection, sshServer: server, sshChannel: channel)
         }
     }
@@ -68,6 +68,7 @@ struct HostServiceTransportContractTests {
         let hello = try #require(service.log.messages.first.flatMap(Self.object))
         #expect(hello["type"] as? String == "hello")
         #expect(hello["app_version"] as? String == "9.9.9")
+        #expect(hello["device_name"] as? String == "iPhone 17 · Purrdr")
         #expect(snapshot.agents.map(\.paneID) == ["w1:p6", "w2:p1"])
         if route == .sshBridge { #expect(connected.sshServer?.snapshot.commands == [HostServiceCommand.bridge]) }
     }
