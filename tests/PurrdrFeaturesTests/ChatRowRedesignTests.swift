@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+@testable import PurrdrDesign
 import Testing
 
 @testable import PurrdrFeatures
@@ -143,7 +144,7 @@ struct ChatRowRedesignTests {
     @Test("工作中的狀態文字是 status-working:淺色深一階的綠,對清單列底 ≥ 4.5:1、增加對比 ≥ 7:1(深色增加對比是主色高對比值)")
     func workingColorReadable() {
         Self.expectReadableOnList(.statusWorking)
-        #expect(PaletteToken.statusWorking.values.dark == BrandColor.dark)
+        #expect(PaletteToken.statusWorking.values.dark == ThemeColor(BrandColor.dark))
     }
 
     static func expectReadableOnList(_ token: PaletteToken) {
@@ -161,8 +162,8 @@ struct ChatRowRedesignTests {
         #expect(PaletteToken.statusNeedsYou.values.light == ThemeColor(red: 0x9A, green: 0x4A, blue: 0x00))
         #expect(PaletteToken.statusNeedsYou.values.dark == ThemeColor(red: 0xFF, green: 0xB3, blue: 0x5C))
         let accent = try AccentColorTests.accentColorAsset()
-        #expect(accent.light == BrandColor.light)
-        #expect(accent.dark == BrandColor.dark)
+        #expect(accent.light == ThemeColor(BrandColor.light))
+        #expect(accent.dark == ThemeColor(BrandColor.dark))
     }
 
     // MARK: 篩選圖示

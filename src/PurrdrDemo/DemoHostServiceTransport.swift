@@ -121,8 +121,23 @@ actor DemoHostServiceSession: WebSocketSession {
     private func handle(_ message: HostServiceProtocol.ClientMessage) async {
         switch message {
         case .hello(let hello):
-            reply(.welcome(Self.welcome(for: hello, scenario: host.scenario)))
+            reply(.welcome(Self.welcome(for: hello, scenario: host.scenario, herdr: await host.protocolState.herdr)))
+        case .herdrSetup(let request):
+            await host.updateProtocolState { $0.herdr.setUp() }
+            let herdr = await host.protocolState.herdr
+            reply(.herdrSetupResult(.init(
+                requestId: request.requestId, phase: herdr.phase, herdrState: herdr.readiness, failure: herdr.failure, detail: herdr.detail)))
+        case .herdrSetupStatus(let request):
+            await host.updateProtocolState { $0.herdr.advance() }
+            let herdr = await host.protocolState.herdr
+            reply(.herdrSetupStatusResult(.init(
+                requestId: request.requestId, phase: herdr.phase, herdrState: herdr.readiness, failure: herdr.failure, detail: herdr.detail)))
         case .agentsList(let request):
+            let readiness = await host.protocolState.herdr.readiness
+            guard readiness == .ready else {
+                return reply(.errorMessage(.init(
+                    requestId: request.requestId, code: .herdrUnavailable, message: "demo herdr not ready", herdrState: readiness)))
+            }
             await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
                 guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
                 return .agentsListResult(Self.agentsList(from: snapshot, requestID: request.requestId))
@@ -494,8 +509,11 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
-    private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
+    private static func welcome(
+        for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario, herdr: DemoHerdr
+    ) -> HostServiceProtocol.Welcome {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
+        features.append("herdr_setup")
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -507,8 +525,11 @@ actor DemoHostServiceSession: WebSocketSession {
         }
         if offersApproval { features.append(DeviceApprovalFeature.name) }
         return HostServiceProtocol.Welcome(
-            requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
-            herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
+            requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, herdrState: herdr.readiness, hostOs: "macos",
+            hostServiceVersion: hostServiceVersion,
+            herdr: herdr.readiness == .ready
+                ? .init(version: "0.9.5", protocol: 22, capabilities: []) : .init(version: "", protocol: 0, capabilities: []),
+            readOnly: false, homeDirectory: homeDirectory,
             hostId: "demo-host", features: features)
     }
 
@@ -555,7 +576,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case is TranscriptReadError:
             reply(.errorMessage(.init(requestId: requestID, code: .transcriptAbsent, message: "transcript not found")))
         default:
-            reply(.errorMessage(.init(requestId: requestID, code: .herdrUnavailable, message: "demo host unavailable")))
+            reply(.errorMessage(.init(requestId: requestID, code: .herdrError, message: "demo host unavailable")))
         }
     }
 
@@ -1063,9 +1084,11 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private func answerQuestion(_ request: HostServiceProtocol.QuestionAnswer) async {
-        guard let result = await host.agentRequests.answerQuestion(id: request.agentRequestId, action: request.action) else {
+        guard let result = await host.agentRequests.answerQuestion(
+            id: request.agentRequestId, action: request.action, answers: request.answers) else {
             return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
         }
+        await host.recordQuestion(result.recorded, requestID: request.agentRequestId, paneID: result.paneID)
         reply(.questionAnswerResult(.init(
             requestId: request.requestId, agentRequestId: request.agentRequestId, outcome: result.outcome, actualAnswers: result.actualAnswers)))
     }

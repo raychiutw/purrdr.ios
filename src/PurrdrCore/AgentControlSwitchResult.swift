@@ -34,6 +34,8 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
         case modeNotInCycle
         /// 電腦上的輸入框有使用者的草稿,主機沒有送出。
         case inputNotEmpty
+        /// 面板只能存成預設值,沒有「只用在這個 session」的確認鍵,主機沒有按確認。
+        case confirmNotSessionOnly
     }
 
     public var control: AgentControlKind
@@ -76,6 +78,7 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
             case .notReached: .notReached
             case .modeNotInCycle: .modeNotInCycle
             case .inputNotEmpty: .inputNotEmpty
+            case .confirmNotSessionOnly: .confirmNotSessionOnly
             case .unrecognized: nil
             }
         }

@@ -10,7 +10,7 @@ enum ConversationListContentBuilder {
     /// 認不出 session(#400)時,工作中指示不蓋掉說明:沒有對話可顯示,使用者需要知道原因與解法。
     static func isEmptyState(_ model: ConversationModel) -> Bool {
         model.isHoldingForOpen || model.phase == .missingSession || model.phase == .needsIntegration
-            || model.entries.isEmpty && model.pendingItems.isEmpty && model.lastAnswer == nil && model.approvalCard == nil && !model.needsHostServiceUpdateToAnswer
+            || model.entries.isEmpty && model.pendingItems.isEmpty && model.approvalCard == nil && !model.needsHostServiceUpdateToAnswer
             && !model.showsWorkingIndicator
     }
 
@@ -44,7 +44,7 @@ enum ConversationListContentBuilder {
         let turnHeader = agentTurnHeader(model)
         let pendingItems = model.pendingItems.filter { rendersPendingRow($0, model: model) }
         let noticeText = model.sendWhenDone?.notice
-        let showsPrompt = model.lastAnswer != nil || model.approvalCard != nil || model.needsHostServiceUpdateToAnswer
+        let showsPrompt = model.approvalCard != nil || model.needsHostServiceUpdateToAnswer
         let showsWorking = model.showsWorkingIndicator && model.workingSince != nil
         let showsOlder = !isEmptyState
 
@@ -60,7 +60,7 @@ enum ConversationListContentBuilder {
         if let noticeText { rowContents[ChatListRowPlan.noticeID] = .notice(noticeText) }
         if showsPrompt { rowContents[ChatListRowPlan.promptID] = .prompt(
             cardID: model.approvalCard?.id, isAwaiting: model.approvalCard?.isAwaiting == true,
-            needsUpdate: model.needsHostServiceUpdateToAnswer, answered: model.lastAnswer) }
+            needsUpdate: model.needsHostServiceUpdateToAnswer) }
         if showsWorking { rowContents[ChatListRowPlan.workingID] = .working }
 
         let ids = ChatListRowPlan.ids(

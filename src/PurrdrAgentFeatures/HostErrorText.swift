@@ -210,8 +210,12 @@ package enum HostErrorText {
             String(localized: "The Purrdr host service on this host is newer than this version of Purrdr. Update Purrdr.")
         case .protocolVersionUnsupported:
             String(localized: "The Purrdr host service on this host doesn’t match this version of Purrdr. Update Purrdr and the host service.")
-        case .herdrUnavailable:
-            String(localized: "The host service can’t reach herdr. Start herdr on the host, then try again.")
+        case .herdrUnavailable(.notInstalled):
+            String(localized: "herdr isn’t installed on this host yet. Set up herdr, then try again.")
+        case .herdrUnavailable(.notRunning):
+            String(localized: "herdr isn’t running on this host. Start herdr, then try again.")
+        case .herdrUnavailable(.undetermined):
+            String(localized: "herdr isn’t ready on this host yet. Make sure it’s installed and running, then try again.")
         case .herdrCapabilityMissing:
             String(localized: "herdr on this host is too old for this. Update herdr, then restart it.")
         case .readOnlyDevice:
@@ -281,8 +285,6 @@ package enum HostErrorText {
             String(localized: "The Tailscale sign-in wasn’t finished in time. Try again.")
         case SSHConnectionError.connectionLost, SSHConnectionError.channelRejected:
             String(localized: "The connection dropped. Try again.")
-        case HostProbeError.herdrNotInstalled:
-            String(localized: "herdr isn’t installed on this host, or it isn’t at the saved location.")
         case HostProbeError.notHerdr:
             String(localized: "The herdr path runs a different program. Check the herdr path.")
         case HostProbeError.serverNotRunning:

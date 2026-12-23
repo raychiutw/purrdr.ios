@@ -16,6 +16,10 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoDeviceApprovalLater = "-demoDeviceApprovalLater"
     case demoDeviceApprovalMany = "-demoDeviceApprovalMany"
     case demoGoesOffline = "-demoGoesOffline"
+    /// 主機沒有 herdr(#1580):按「幫我安裝」會成功。
+    case demoHerdrMissing = "-demoHerdrMissing"
+    /// 同上,第一次安裝失敗、再試一次成功。
+    case demoHerdrSetupFails = "-demoHerdrSetupFails"
     case demoLargeOutputOnPrompt = "-demoLargeOutputOnPrompt"
     case demoLongToolOutput = "-demoLongToolOutput"
     case demoFailover = "-demoFailover"

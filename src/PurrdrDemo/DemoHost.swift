@@ -16,6 +16,10 @@ public actor DemoHost: HostChannel {
     /// Demo 主機的情境(UI 測試以啟動旗標切換)。
     public enum Scenario: Sendable, Equatable {
         case standard
+        /// 主機沒有 herdr(#1580):按「幫我安裝」後安裝、啟動、就緒。
+        case herdrMissing
+        /// 同上,但第一次安裝失敗(下載不到),再試一次成功。
+        case herdrSetupFails
         /// Tailscale SSH check mode:第一個指令先要求重新驗證(經 `tailscaleCheck` 回報)。
         case tailscaleCheck(completesAfter: Duration?)
         /// 對話畫面定位對話紀錄的指令不回應(直到關閉):停在對話載入中(#114)。列表預覽、subagent 照常回應。
@@ -71,6 +75,9 @@ public actor DemoHost: HostChannel {
 
     let scenario: Scenario
 
+    /// 預覽頁範例的品牌色(composition root 注入;`nil` 是不上色)。
+    private let previewColors: DemoPreviewColors?
+
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
     private var appended: [String: [TranscriptMessage]] = [:]
     private var prompts = 0
@@ -122,9 +129,11 @@ public actor DemoHost: HostChannel {
     public init(
         scenario: Scenario = .standard, tailscaleCheck: TailscaleCheckObserver? = nil,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = Sleeping.task,
+        previewColors: DemoPreviewColors? = nil
     ) {
         self.scenario = scenario
+        self.previewColors = previewColors
         self.agentRequests = DemoAgentRequests(includesCodex: scenario == .codexRequests)
         self.tailscaleCheck = tailscaleCheck
         self.now = now
@@ -134,6 +143,7 @@ public actor DemoHost: HostChannel {
         appended = initial.appended
         protocolState.activatedAgents = Self.initiallyActivated
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+        protocolState.herdr = DemoHerdr(scenario: scenario)
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -167,6 +177,7 @@ public actor DemoHost: HostChannel {
         protocolState = ProtocolState()
         protocolState.activatedAgents = Self.initiallyActivated
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+        protocolState.herdr = DemoHerdr(scenario: scenario)
     }
 
     /// 一開始這支裝置在主機上啟用的 Agent(#1487):與 app 預設啟用的 Claude Code、Codex 一致,所以聊天不會一開始就出現設定卡。
@@ -225,6 +236,7 @@ public actor DemoHost: HostChannel {
         var codexLauncherInstalled = false
         /// 這支裝置啟用的 Agent(`agent_activation.*`,purrdr.host#378;預設 Claude Code 與 Codex 已啟用,見 `initiallyActivated`)。
         var activatedAgents: Set<String> = []
+        var herdr = DemoHerdr(scenario: .standard)
         var youShouldKnow = DemoYouShouldKnowStore()
         /// 還在等核准的新裝置(`device_approvals.subscribe`;只有 `deviceApproval` 情境一開始有一筆)。
         var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []
@@ -358,6 +370,12 @@ public actor DemoHost: HostChannel {
         let before = currentStatuses()
         answers.finishRequest(paneID: paneID)
         await notifyStatusChanges(from: before)
+    }
+
+    /// 答掉的提問寫進示範對話(真的 Agent 會記下提問工具的呼叫與結果);沒有示範對話的 Pane 不寫。
+    func recordQuestion(_ result: QuestionResult, requestID: String, paneID: String) {
+        guard let session = DemoTranscripts.sessions.first(where: { $0.paneID == paneID }) else { return }
+        appended[session.sessionID, default: []] += DemoTranscripts.answeredQuestion(result, id: requestID, at: Date())
     }
 
     /// 停下來，並像 herdr 一樣對訂閱送狀態事件(畫面靠事件更新快照)。
@@ -508,7 +526,7 @@ public actor DemoHost: HostChannel {
             answers.receivedPrompt(text, paneID: target)
             if let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
                 prompts += 1
-                let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date())
+                let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date(), previewColors: previewColors)
                 var sessionID = session.sessionID
                 if scenario == .branch, sessionID == DemoTranscripts.ledger.sessionID {
                     // 分支沿用原本的訊息,新的訊息只寫進分支。

@@ -17,7 +17,6 @@ struct PaletteColorUsageTests {
         "ChangesView.swift",
         "CrashNoticeBanner.swift",
         "CrossHostUsageView.swift",
-        "DataUsageCellularColor.swift",
         "DataUsageView.swift",
         "ErrorLabel.swift",
         "FileOperationsViews.swift",

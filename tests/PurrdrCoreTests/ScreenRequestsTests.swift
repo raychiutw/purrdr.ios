@@ -122,7 +122,6 @@ struct ScreenRequestsTests {
         let resolution = try #require(model.board.cards.first?.resolution)
         #expect(resolution == .unconfirmed)
         #expect(resolution.showsResult)
-        #expect(model.answerEcho(forPane: "w1:p6") == nil)
         #expect(host.answers.withLock { $0.count } == 1)
         observing.cancel()
     }
@@ -228,7 +227,6 @@ struct ScreenRequestsTests {
 
         #expect(outcome == .screenChanged)
         #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
-        #expect(model.answerEcho(forPane: "w1:p6") == nil, "沒有送出,不留回音")
         // 主機隨後送來新的請求取代它。
         host.push(.opened(HostServiceProtocol.AgentRequest(
             agentRequestId: "p2", kind: .permission, paneId: "w1:p6", sessionId: "s", openedAt: 2,
@@ -266,7 +264,7 @@ struct ScreenRequestsTests {
 
     private static func answerOptionText(
         _ text: String, features: [String] = ["agent_requests", "screen_requests", "deny_reason"]
-    ) async -> (outcome: AgentRequestsModel.AnswerOutcome, sent: [PermissionChoice], echo: String?) {
+    ) async -> (outcome: AgentRequestsModel.AnswerOutcome, sent: [PermissionChoice]) {
         let host = AgentRequestsModelTests.FakeAgentRequestHost(features: features)
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
@@ -275,16 +273,15 @@ struct ScreenRequestsTests {
         await waitUntil { model.isLive }
         let outcome = await model.answer(.optionWithText(3, text), forPane: "w1:p6")
         observing.cancel()
-        return (outcome, host.answers.withLock { $0.map(\.choice) }, model.answerEcho(forPane: "w1:p6")?.prompt.choice)
+        return (outcome, host.answers.withLock { $0.map(\.choice) })
     }
 
-    @Test("非拒絕的 accepts_text 選項:選那一項、文字(去頭尾空白)一起送出,回音帶文字")
+    @Test("非拒絕的 accepts_text 選項:選那一項、文字(去頭尾空白)一起送出")
     func nonDenyOptionCarriesItsText() async {
         let result = await Self.answerOptionText("  先跑測試  ")
 
         #expect(result.outcome == .sent)
         #expect(result.sent == [.optionWithText(3, "先跑測試")])
-        #expect(result.echo?.hasSuffix("先跑測試") == true)
     }
 
     @Test("accepts_text 選項沒寫文字、或主機不收文字(沒有 deny_reason):只選這一項")

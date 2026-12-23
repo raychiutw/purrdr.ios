@@ -25,6 +25,8 @@ public actor HTTPSHostConnection: HostConnection {
     private let sleep: Sleep
     private var session: HostServiceSession?
     private var welcome: HostServiceProtocol.Welcome?
+    /// herdr 還沒準備好的原因;`nil` 是可用。
+    private var herdrUnreadiness: HerdrUnreadiness?
     private var connecting: Task<HostServiceSession, any Error>?
     private var rejection: RejectedToken?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
@@ -140,6 +142,13 @@ public actor HTTPSHostConnection: HostConnection {
         _ = try await liveSession()
         guard let welcome else { throw HostServiceError.unexpectedResponse }
         return welcome
+    }
+
+    /// herdr 現在能不能用:握手是初值,之後由查詢結果更新(purrdr.host ADR-0040:變成 ready 後同一條連線直接可用)。
+    var herdrReadiness: HerdrUnreadiness? { herdrUnreadiness }
+
+    func noteHerdr(_ unreadiness: HerdrUnreadiness?) {
+        herdrUnreadiness = unreadiness
     }
 
     /// 握手時主機服務回報的唯讀。
@@ -520,7 +529,9 @@ public actor HTTPSHostConnection: HostConnection {
         do {
             reply = try await withDeadline(welcomeTimeout) {
                 try await opened.request {
-                    .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge))
+                    .hello(.init(
+                        requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge,
+                        acceptsHerdrState: true))
                 }
             }
         } catch HerdrError.deadlineExceeded {
@@ -543,6 +554,7 @@ public actor HTTPSHostConnection: HostConnection {
                 throw error
             }
             self.welcome = welcome
+            herdrUnreadiness = HerdrUnreadiness(welcome.herdrState)
             redialBackoff.noteWelcome()
             relayDiagnostics?.emit(RelayDiagnosticEvent("welcome_ok", value: (clockNow() - welcomeStart).milliseconds))
             return opened
@@ -569,7 +581,7 @@ public actor HTTPSHostConnection: HostConnection {
         case .deviceTokenInvalid: HostServiceError.deviceTokenInvalid
         case .deviceTokenRevoked: HostServiceError.deviceTokenRevoked
         case .protocolVersionUnsupported: HostServiceError.protocolVersionUnsupported(supported: message.supportedProtocolVersions ?? [])
-        case .herdrUnavailable: HostServiceError.herdrUnavailable
+        case .herdrUnavailable: HostServiceError.herdrUnavailable(HerdrUnreadiness(message.herdrState) ?? .undetermined)
         case .herdrCapabilityMissing: HostServiceError.herdrCapabilityMissing
         case .herdrError: HerdrError.herdr(code: message.herdrCode ?? "herdr_error", message: message.message)
         case .readOnlyDevice: HostServiceError.readOnlyDevice

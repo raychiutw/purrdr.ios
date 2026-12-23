@@ -9,9 +9,9 @@ enum ChatListRowContent: Equatable {
     case entry(ConversationRow, turnHeader: AgentTurnHeader?)
     case pending(PendingItem)
     case notice(DisplayedError)
-    /// 「需要你」的列(#680):等待回答的卡片(`cardID`、`isAwaiting`)與已送達的回答紀錄(`answered`)。
-    /// 帶內容是為了卡片換了、結束或回答變了時,diffable 與列高快取知道這一列要重畫、重量。
-    case prompt(cardID: String?, isAwaiting: Bool, needsUpdate: Bool, answered: AnsweredPrompt?)
+    /// 「需要你」的列(#680):等待回答的卡片(`cardID`、`isAwaiting`)。
+    /// 帶內容是為了卡片換了或結束時,diffable 與列高快取知道這一列要重畫、重量。
+    case prompt(cardID: String?, isAwaiting: Bool, needsUpdate: Bool)
     case working
 }
 

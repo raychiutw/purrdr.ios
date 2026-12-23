@@ -1,3 +1,4 @@
+import PurrdrDesign
 import PurrdrNotificationContent
 import SwiftUI
 
@@ -38,7 +39,7 @@ struct AgentAvatarView: View {
     var body: some View {
         let style = AgentAvatarStyle.style(forAgent: row.agent)
         Circle()
-            .fill(Color(red: Double(style.normal.red) / 255, green: Double(style.normal.green) / 255, blue: Double(style.normal.blue) / 255))
+            .fill(TransitionPalette.color("widget-avatar-\(style.paletteSlot)").color)
             .frame(width: side, height: side)
             .overlay {
                 Text(verbatim: row.avatarInitials)

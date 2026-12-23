@@ -9,23 +9,27 @@ struct HostInstallStepsView: View {
 
     var body: some View {
         VStack(spacing: GuideMetrics.cardSpacing) {
-            systemChoice
+            HostSystemChoice(selection: Binding(get: { system }, set: { if let choice = $0 { system = choice } }))
             InstructionSteps(steps: HostServiceInstallGuide.steps(for: system, connection: connection))
         }
     }
+}
 
-    /// 選擇控制(DESIGN):選項攤開成列尾打勾的勾選列,不用分段控制;大字級也放得下。
-    private var systemChoice: some View {
+/// 主機系統的選擇控制(DESIGN):選項攤開成列尾打勾的勾選列,不用分段控制;大字級也放得下。
+struct HostSystemChoice: View {
+    @Binding var selection: HostOperatingSystem?
+
+    var body: some View {
         VStack(spacing: 0) {
             ForEach(Self.systems, id: \.rawValue) { choice in
                 Button {
-                    system = choice
+                    selection = choice
                 } label: {
                     HStack {
                         Text(verbatim: Self.name(of: choice))
                             .foregroundStyle(.palette(.ink))
                         Spacer(minLength: 8)
-                        if system == choice {
+                        if selection == choice {
                             Image(systemName: "checkmark")
                                 .fontWeight(.semibold)
                                 .foregroundStyle(.palette(.ink))
@@ -36,7 +40,7 @@ struct HostInstallStepsView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(system == choice ? .isSelected : [])
+                .accessibilityAddTraits(selection == choice ? .isSelected : [])
                 .accessibilityIdentifier("hostInstall.system.\(choice.rawValue)")
                 if choice != Self.systems.last {
                     Divider()

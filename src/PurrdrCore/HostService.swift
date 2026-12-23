@@ -300,8 +300,8 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case pairingCodeExpired
     /// 主機服務不支援這個 app 的協定版本。
     case protocolVersionUnsupported(supported: [Int])
-    /// 主機服務連不到 herdr(herdr 沒在跑)。
-    case herdrUnavailable
+    /// 主機服務連上了,但 herdr 還沒準備好(沒裝、沒啟動或判斷不了)。
+    case herdrUnavailable(HerdrUnreadiness)
     /// herdr 伺服器太舊，沒有這個功能。
     case herdrCapabilityMissing
     /// 這支裝置在等主機上已連線的裝置核准(`device_pending_approval`)。

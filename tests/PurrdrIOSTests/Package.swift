@@ -17,6 +17,7 @@ let package = Package(
             name: "PurrdrIOSTests",
             dependencies: [
                 .product(name: "PurrdrFeatures", package: "Purrdr"),
+                .product(name: "PurrdrDesign", package: "Purrdr"),
                 .product(name: "PurrdrCore", package: "Purrdr"),
                 .product(name: "PurrdrAgentFeatures", package: "Purrdr"),
                 .product(name: "PurrdrTestSupport", package: "Purrdr"),
