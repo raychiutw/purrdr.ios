@@ -62,7 +62,7 @@ extension Token {
         case .separator:
             TokenSpec(
                 source: .system(.separator, approximation: Shade(0xC6C6C8, 0x38383A, 0x8E8E93, 0x8E8E93)),
-                role: .decorative, usage: "列與列之間的分隔線")
+                role: .decorative, usage: "列與列之間的分隔線(系統分隔線是半透明的;表格值是不透明版,列按下時的底色用它)")
         case .ink:
             TokenSpec(
                 source: .system(.label, approximation: Shade(0x000000, 0xFFFFFF, 0x000000, 0xFFFFFF)),
@@ -118,7 +118,7 @@ extension Token {
         case .usageLow:
             // 深色(含增加對比)用系統橙(#649);淺色系統橙對白底不到 3:1 所以自訂。
             TokenSpec(
-                source: .systemInDark(.orange, Shade(0x9E6E40, 0xFF9230, 0x7D5230, 0xFFB340)),
+                source: .systemInDark(.orange, Shade(0x9E6E40, 0xFF9230, 0x7D5230, 0xFFA056)),
                 role: .graphic, on: usageBackgrounds, usage: "用量環「偏高」(70% 起)")
         case .usageDepleted:
             TokenSpec(
@@ -152,7 +152,7 @@ extension Token {
         case .secondaryText:
             // 淺色系統 `secondaryLabel` 在白底只有 3.4:1,所以淺色自訂;深色的值是約值。
             TokenSpec(
-                source: .systemInDark(.secondaryLabel, Shade(0x636366, 0x8D8D93, 0x48484A, 0xC7C7CC)),
+                source: .systemInDark(.secondaryLabel, Shade(0x636366, 0xEBEBF5, 0x48484A, 0xEBEBF5), opacity: Opacity(1, 0.6, 1, 0.7)),
                 role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised], usage: "承載資訊的次要文字(舊介面)")
         case .destructiveText:
             TokenSpec(source: .fixed(Shade(0xD70015, 0xFF8A82, 0x9C0010, 0xFFD3CF)), role: .text, on: [.page, .surfaceCard], usage: "紅字按鈕(舊介面)")

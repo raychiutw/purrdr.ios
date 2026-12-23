@@ -72,7 +72,7 @@ public enum TransitionPalette {
         var systemInDark: SystemColor?
         switch spec.source {
         case .system(let color, _, _): system = color
-        case .systemInDark(let color, _): systemInDark = color
+        case .systemInDark(let color, _, _): systemInDark = color
         case .fixed, .alias: break
         }
         return TransitionColor(

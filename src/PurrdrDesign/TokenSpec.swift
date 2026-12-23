@@ -6,8 +6,8 @@ struct TokenSpec: Sendable {
         /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,給對比測試與設計資料匯出用
         /// (半透明的系統色再給 `opacity`)。列按下時的底色也用約值(`TransitionColor.tableValuesOnly`)。
         case system(SystemColor, approximation: Shade, opacity: Opacity = .opaque)
-        /// 淺色用表格的值,深色(含增加對比)用系統色;深色的值是約值。
-        case systemInDark(SystemColor, Shade)
+        /// 淺色用表格的值,深色(含增加對比)用系統色;深色的值是約值(系統色半透明時再給 `opacity`)。
+        case systemInDark(SystemColor, Shade, opacity: Opacity = .opaque)
         /// 沿用另一個 token 的值與 elevated(不含它的系統色)。
         case alias(Token)
     }
@@ -45,7 +45,7 @@ extension Token {
     /// 表格值(系統色是約值)。
     var shade: Shade {
         switch spec.source {
-        case .fixed(let shade), .systemInDark(_, let shade): shade
+        case .fixed(let shade), .systemInDark(_, let shade, _): shade
         case .system(_, let approximation, _): approximation
         case .alias(let target): target.shade
         }
@@ -66,9 +66,9 @@ extension Token {
     /// 半透明色的不透明度(四種外觀);其餘是不透明。
     var opacity: Opacity {
         switch spec.source {
-        case .system(_, _, let opacity): opacity
+        case .system(_, _, let opacity), .systemInDark(_, _, let opacity): opacity
         case .alias(let target): target.opacity
-        case .fixed, .systemInDark: .opaque
+        case .fixed: .opaque
         }
     }
 }

@@ -35,6 +35,8 @@ struct TokenContrastTests {
         var appearances: [Appearance]
         var floors: [Token: Double]
         var reason: String
+        /// 只有部分層次不到門檻時縮小範圍(預設一般與 elevated 都是)。
+        var elevated = [false, true]
     }
 
     static let exceptions: [Exception] = [
@@ -54,6 +56,9 @@ struct TokenContrastTests {
         // 以下是 #1595 補上底色後才算得出來的現況不足,尚未經使用者決定;本票不改色。
         Exception(token: .dataUsageCellular, appearances: [.light], floors: [.page: 1.98, .surfaceCard: 2.21],
                   reason: "2026-12-23 發現:系統綠(使用者 2026-12-18 指定)淺色低於圖形 3:1"),
+        Exception(token: .secondaryText, appearances: [.darkHighContrast],
+                  floors: [.surfaceField: 6.43, .surfaceList: 6.43, .surfaceRaised: 6.43],
+                  reason: "2026-12-23 發現:約值改成系統次要文字的實際值後,深色增加對比的 elevated 層次低於字 7:1", elevated: [true]),
     ]
 
     /// 用量環的軌道(半透明、疊在底上)另有自己的下限:#1416 的知情取捨,淺色「充足」。
@@ -62,8 +67,12 @@ struct TokenContrastTests {
                   reason: "使用者 2026-12-17 對 App 綠的決定(#1416)"),
     ]
 
-    static func floor(_ list: [Exception], _ token: Token, _ background: Token, _ appearance: Appearance) -> Double? {
-        list.first { $0.token == token && $0.appearances.contains(appearance) && $0.floors[background] != nil }?.floors[background]
+    static func floor(
+        _ list: [Exception], _ token: Token, _ background: Token, _ appearance: Appearance, elevated: Bool
+    ) -> Double? {
+        list.first {
+            $0.token == token && $0.appearances.contains(appearance) && $0.elevated.contains(elevated) && $0.floors[background] != nil
+        }?.floors[background]
     }
 
     static func expect(_ ratio: Double, minimum: Double, floor: Double?, _ label: String) {
@@ -104,11 +113,14 @@ struct TokenContrastTests {
         case .text, .graphic:
             for background in token.spec.on {
                 for (appearance, elevated) in Self.levels {
-                    let ratio = Self.color(token, appearance, elevated: elevated)
-                        .contrastRatio(with: Self.color(background, appearance, elevated: elevated))
+                    let under = Self.color(background, appearance, elevated: elevated)
+                    // 半透明的前景(系統的次要文字)先疊在底上再算。
+                    let over = Self.composite(
+                        Self.color(token, appearance, elevated: elevated), over: under, alpha: appearance.value(of: token.opacity))
+                    let ratio = over.contrastRatio(with: under)
                     let minimum = token.spec.role == .graphic ? 3.0 : appearance.isHighContrast ? 7.0 : 4.5
                     let label = "\(token.rawValue) 對 \(background.rawValue) \(appearance) elevated=\(elevated)"
-                    Self.expect(ratio, minimum: minimum, floor: Self.floor(Self.exceptions, token, background, appearance), label)
+                    Self.expect(ratio, minimum: minimum, floor: Self.floor(Self.exceptions, token, background, appearance, elevated: elevated), label)
                 }
             }
         }
@@ -144,7 +156,7 @@ struct TokenContrastTests {
                     over: Self.color(background, appearance, elevated: elevated), alpha: appearance.value(of: opacity))
                 Self.expect(
                     Self.color(token, appearance, elevated: elevated).contrastRatio(with: track), minimum: 3,
-                    floor: Self.floor(Self.trackExceptions, token, background, appearance),
+                    floor: Self.floor(Self.trackExceptions, token, background, appearance, elevated: elevated),
                     "\(token.rawValue) 對 \(background.rawValue) 上的軌道 \(appearance) elevated=\(elevated)")
             }
         }

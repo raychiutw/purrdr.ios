@@ -216,7 +216,7 @@ struct PlanUsageColorsTests {
         #expect(ample.lightHighContrast == accent.lightHighContrast && ample.darkHighContrast == accent.darkHighContrast)
     }
 
-    /// 70% 級距深色優先用系統橙(#649):系統橙(約 #FF9230,增加對比約 #FFB340)對深色軌道與卡片底都 ≥ 3:1,所以深色用系統色
+    /// 70% 級距深色優先用系統橙(#649):系統橙對深色軌道與卡片底都 ≥ 3:1,所以深色用系統色
     /// (近似值在這裡驗對比;「解析出的就是實際 UIColor.systemOrange」在 tests/PurrdrIOSTests 的 `PlanUsageSystemColorTests`);
     /// 淺色系統橙對白底只有 2.2:1,不足,維持自訂色。85% 級距系統紅對深色軌道只有 2.8～3.0:1(淺色 2.6～3.0:1),不足,維持自訂色。
     @Test("70% 級距:深色(含增加對比)是系統橙,對軌道與卡片底 ≥ 3:1;淺色系統橙 < 3:1 所以自訂")

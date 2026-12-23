@@ -94,7 +94,7 @@
   --avatar-4: #7A5A9C;
   --avatar-5: #9A5468;
   --avatar-6: #5D6975;
-  --secondary-text: #8D8D93;
+  --secondary-text: rgba(235, 235, 245, 0.6);
   --destructive-text: #FF8A82;
   --accent-tint: #6DB19A;
   --brand-solid: #6DB19A;
@@ -190,7 +190,7 @@
   --status-idle: #AEAEB2;
   --destructive: #FFD3CF;
   --usage-ample: #C6E1D8;
-  --usage-low: #FFB340;
+  --usage-low: #FFA056;
   --usage-depleted: #EFAEA7;
   --badge: #A50011;
   --disabled-fill: var(--surface-field);
@@ -201,7 +201,7 @@
   --avatar-4: #4F3968;
   --avatar-5: #663744;
   --avatar-6: #3A434C;
-  --secondary-text: #C7C7CC;
+  --secondary-text: rgba(235, 235, 245, 0.7);
   --destructive-text: #FFD3CF;
   --accent-tint: #C6E1D8;
   --data-usage-wifi: #C6E1D8;
