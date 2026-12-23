@@ -72,6 +72,23 @@ TestFlight beta build(`.github/workflows/testflight-beta.yml`,#36、#910、ADR-0
 
 **正式 build(#911、ADR-0026)** 走另一支 `.github/workflows/testflight-production.yml`:只有 `workflow_dispatch`(`gh workflow run testflight-production.yml --ref master`,只有使用者下令才跑,只能在 master),不因合併自動觸發;build 設定不覆寫環境與後台網址,所以是 production(連 production 後台)。流程:`scripts/production-preflight.sh`(Release 是 production、版本號一致、CHANGELOG 有該版段落、GitHub Release `v<版號>` 尚未存在)→ PR 的 CI 沒過就先跑 `ci.yml` → archive 後 `scripts/scan-archive-for-stage.sh`(環境是 production、整個 app 不含 stage 網址,失敗就停、不匯出不上傳)→ entitlements 檢查、匯出、上傳、等 TestFlight 可測 → dSYM → `github-release` 依 CHANGELOG 建 Release `v<版號>`(已存在就略過)。結構由 `scripts/check-production-workflow.sh` 守門(CI 的 `app-environment` job,`scripts/tests/production-workflow-test.sh` 以 mutation 驗證)。**build 號**beta 與正式都是 `GITHUB_RUN_ID`(全 repo 共用、單調遞增,同一個 App Store Connect app 不會撞號;重跑同一次 run 會沿用 run id;匯出與上傳向 Apple 連線逾時會自動重試〔最多 3 次〕,archive 成功後存成 artifact〔`Purrdr-archive-<run id>`,保留 2 天〕,「Re-run failed jobs」會沿用它、不重編;同一版本若後來已上傳更大的 build 號就不能重跑,要重新觸發)。**送審前**上架 build 要先在 TestFlight 驗過一次(`docs/launch/checklist.md` 2B)。**合併 master 只出 beta build**(上面那支 `testflight-beta.yml`,連 stage、不建 Release);beta build 不能拿去送審,送審一律用 `testflight-production.yml` 出的。
 
+## 版號規則
+
+格式是 `主版.次版.修訂`（`x.y.z`）。purrdr 四個 repo（ios、host、server、desktop）各自獨立編號，不必相同。
+
+| 遞增 | 什麼時候 |
+|---|---|
+| 主版 `x` | 舊版不能再用，或產品大改版。由擁有者決定 |
+| 次版 `y` | 新功能，或使用者明顯感覺得到的改變；修訂歸零 |
+| 修訂 `z` | 修正問題、小幅調整 |
+
+- 一版有多項改動時，取最高的一級。
+- 版號只增不減，發過的不重用。
+- 只改文件或 CI、使用者不受影響時，不遞增版號。
+- 功能 PR 不改版號；發版 PR 集中改版號與 CHANGELOG。只有一個 PR 的版本可以直接在那個 PR 改。
+- CHANGELOG 用一般使用者看得懂的白話寫，不寫內部實作、協定名稱或 issue 編號。
+- 發版時改的檔案、beta 版號算法與守門見上面「TestFlight beta build」與「正式 build」兩段。
+
 ## 架構
 
 分層由 SwiftPM target 強制依賴方向。頂層固定是 `src/` 和 `tests/`:
