@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import Testing
+@testable import PurrdrDesign
 @testable import PurrdrFeatures
 
 /// 主機相關頁依色票重畫(#1563):引導與指令區塊的卡片、指令框、步驟圓點各只有一個元件;連結與狀態讀色票。
@@ -41,10 +42,10 @@ struct HostPaletteTests {
         #expect(try SourceScan.file(file).matches(".redSwipeAction()").count == 1, "\(file)")
     }
 
-    /// 白字底的圖示色送給後台,不是畫面用色;值仍固定是淺色主色。
-    @Test("推播主機圖示送後台的色值不變")
-    func pushIconHexStays() {
-        #expect(PushHostIconColor.accent == "#6DB19A")
+    /// 送給後台的圖示色不是畫面取色(走 `BrandHex`,來源是否如此由 `DesignBoundaryTests` 守);這裡驗值跟著表格的主色。
+    @Test("推播主機圖示送後台的色值是表格主色的淺色值")
+    func pushIconHexFollowsTable() {
+        #expect(PushHostIconColor.accent == Token.accentTint.shade.light.hex)
     }
 }
 

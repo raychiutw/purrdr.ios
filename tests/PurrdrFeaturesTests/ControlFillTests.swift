@@ -42,9 +42,9 @@ struct ControlFillTests {
         }
     }
 
-    @Test("淺色的停用底是欄位灰 #E3E3E8")
+    @Test("淺色的停用底是欄位灰")
     func lightDisabledFill() {
-        #expect(PaletteToken.disabledFill.values.light == ThemeColor(red: 0xE3, green: 0xE3, blue: 0xE8))
+        #expect(PaletteToken.disabledFill.values.light == PaletteToken.surfaceField.values.light)
     }
 
     @Test("停用樣式(膠囊與圓形)與輸入列圓鈕都經 controlFill")

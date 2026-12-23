@@ -30,7 +30,6 @@ struct TokenResolutionTests {
     func overrideIsHonoured(token: Token) {
         var spec = token.tableSpec
         spec.source = .fixed(Self.fake)
-        spec.elevated = nil
         TokenOverride.$specs.withValue([token: spec]) {
             #expect(Self.wrong(token) { Self.expected(Self.fake, $0) }.isEmpty)
         }
@@ -39,8 +38,7 @@ struct TokenResolutionTests {
     @Test("換掉 elevated 的值,深色 sheet 跟著變")
     func elevatedOverrideIsHonoured() {
         var spec = Token.page.tableSpec
-        spec.source = .fixed(Self.fake)
-        spec.elevated = .init(dark: 0x111111, darkHighContrast: 0x222222)
+        spec.source = .fixed(Self.fake, elevated: .init(dark: 0x111111, darkHighContrast: 0x222222))
         var raised = Self.fake
         (raised.dark, raised.darkHighContrast) = (0x111111, 0x222222)
         TokenOverride.$specs.withValue([.page: spec]) {
@@ -52,7 +50,6 @@ struct TokenResolutionTests {
     func aliasFollowsItsTarget() {
         var spec = Token.accent.tableSpec
         spec.source = .fixed(Self.fake)
-        spec.elevated = nil
         TokenOverride.$specs.withValue([.accent: spec]) {
             #expect(Self.wrong(.bubbleUser) { Self.expected(Self.fake, $0) }.isEmpty)
         }

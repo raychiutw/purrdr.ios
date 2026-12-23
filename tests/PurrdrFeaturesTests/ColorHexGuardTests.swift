@@ -1,8 +1,9 @@
 import Foundation
 import Testing
 import PurrdrCore
+@testable import PurrdrDesign
 
-/// 全 repo 的綠色只有一個(#1416,ADR-0011):app icon 的 `#6DB19A`;增加對比的 `#175842`(淺)與 `#C6E1D8`(深)保留。
+/// 全 repo 的綠色只有一個(#1416,ADR-0011):app icon 的綠,另保留增加對比的淺、深兩個值;色值取自色票表格。
 /// 守門以 **RGB 值**比對綠色清單,不比對字面,所以與寫法無關:`#RRGGBB`／`#RGB`(網站)、`rgb()`、`0xRRGGBB`(含底線 `0x21_7A_5C`、
 /// 8 位 `0xAARRGGBB`／`0xRRGGBBAA` 兩種讀法都檢)、`red: 0x.., green: 0x.., blue: 0x..`(含 json 多行)、十進位 `red: 33, green: 122, blue: 92`、
 /// 分數 `red: 0.13`、除法 `red: 33/255`,以及 icon.json 的 `srgb:`。範圍:src(含 json)、tests、docs/site、DESIGN.md 與 app icon(含 Beta);
@@ -17,9 +18,36 @@ import PurrdrCore
 /// 樣本行以 `colorHex:exempt` 單行標註。守門自己的檔案也受掃描。
 @Suite("綠色色碼守門")
 struct ColorHexGuardTests {
-    static let allowed: Set<String> = ["6DB19A", "175842", "C6E1D8"]
-    /// 色票的深一階綠(#1557:`accent-text`／`status-working` 淺色,與 `avatar-3` 深色底):只准寫在色票單一來源。
-    static let paletteOnly: Set<String> = ["28705A", "2F7D64"]  // colorHex:exempt 掃描器樣本
+    /// 允許清單由色票表格推出(#1595),改主色或 `accent-text` 不用跟著改這裡。
+    /// 主色:`accent-tint` 與 `brand-solid` 的值(任何檔案都可以寫)。
+    static let allowed = greens([.accentTint, .brandSolid])
+    /// 其他綠只准寫在色票單一來源:`accent-text`(含沿用它的 `status-working`)、`avatar-3`、行動網路的系統綠約值。
+    static let paletteOnly = greens([.accentText, .avatar3, .dataUsageCellular]).subtracting(allowed)
+
+    static func greens(_ tokens: [Token]) -> Set<String> {
+        var result: Set<String> = []
+        for token in tokens {
+            for shade in [token.shade, token.elevatedShade] {
+                for value in [shade.light, shade.dark, shade.lightHighContrast, shade.darkHighContrast]
+                where isGreenish([Int(value.red), Int(value.green), Int(value.blue)]) {
+                    result.insert(String(value.hex.dropFirst()))
+                }
+            }
+        }
+        return result
+    }
+
+    /// 允許的主色換各種寫法(值取自表格,原始碼不寫死)。
+    static let brandNotations: [String] = {
+        let value = Token.brandSolid.shade.light
+        let (r, g, b) = (Int(value.red), Int(value.green), Int(value.blue))
+        let hex = String(value.hex.dropFirst())
+        return [
+            "let c = 0x" + hex, "let c = 0x\(hex.prefix(2))_\(hex.dropFirst(2).prefix(2))_\(hex.suffix(2))", "let c = 0xFF" + hex,
+            "let c = ThemeColor(red: \(r), green: \(g), blue: \(b))", "let c = Color(red: \(r)/255, green: \(g)/255, blue: \(b)/255)",
+        ]
+    }()
+
     static let palettePath = "src/PurrdrDesign/TokenTable.swift"
 
     /// 這個綠色出現在這個檔案是不是允許的。
@@ -227,7 +255,7 @@ struct ColorHexGuardTests {
 
     static func report(_ hits: [Hit]) -> String { hits.map { "\($0.path):\($0.line) #\($0.hex)" }.joined(separator: "\n") }
 
-    @Test("綠色系的色碼只有 #6DB19A 與增加對比的 #175842、#C6E1D8(src、tests、網站、DESIGN.md、app icon;唯一例外是流量圖 Wi-Fi 的具名色)")
+    @Test("綠色系的色碼只有主色與它的增加對比值(src、tests、網站、DESIGN.md、app icon;例外只有色票的具名 token 與流量圖 Wi-Fi)")
     func onlyTheBrandGreen() {
         let files = Self.scope()
         #expect(files.count > 300, "掃描器找不到原始碼")
@@ -236,7 +264,7 @@ struct ColorHexGuardTests {
             #expect(files.contains { $0.path.hasSuffix(required) }, "\(required) 要在掃描範圍")
         }
         let bad = Self.hits(in: files).filter { Self.isGreenish($0.rgb) && !Self.isAllowed($0.hex, in: $0.path) }
-        #expect(bad.isEmpty, "綠色一律是 #6DB19A(app icon 綠):\n\(Self.report(bad))")
+        #expect(bad.isEmpty, "綠色一律是主色(app icon 綠):\n\(Self.report(bad))")
     }
 
     @Test("舊的綠(舊主色與歷代主色)在 src 與 tests 不得出現,任何寫法;唯一例外是流量圖 Wi-Fi 的具名色")
@@ -255,20 +283,23 @@ struct ColorHexGuardTests {
         #expect(violations.isEmpty, "舊綠已淘汰:\n\(violations.joined(separator: "\n"))")
     }
 
-    @Test("核准的三個色碼在 src 的 Swift 只寫在 BrandColor.swift,其他地方取自 BrandColor")
+    @Test("主色的色碼在 src 的 Swift 只寫在 BrandColor.swift,其他地方取自 BrandColor")
     func brandHexLivesInOnePlace() {
         let files = Self.files(under: "src", extensions: ["swift"]).filter { !$0.path.hasSuffix("src/PurrdrDesign/BrandColor.swift") }
         let bad = Self.hits(in: files).filter { Self.allowed.contains($0.hex) }
         #expect(bad.isEmpty, "改用 BrandColor:\n\(Self.report(bad))")
     }
 
-    @Test("色票的兩個深綠只在色票單一來源放行,別的地方照擋")
+    @Test("色票才能寫的綠只在色票單一來源放行,別的地方照擋")
     func paletteGreensAreScopedToPalette() {
-        let line = "let c = ThemeColor(red: 0x28, green: 0x70, blue: 0x5A)"  // colorHex:exempt 掃描器樣本
-        for (path, allowed) in [(Self.palettePath, true), ("src/PurrdrFeatures/A.swift", false), ("DESIGN.md", false)] {
-            let hits = Self.hits(in: [Scanned(path: path, text: line)])
-            #expect(hits.count == 1, "\(path)")
-            #expect(hits.allSatisfy { Self.isAllowed($0.hex, in: $0.path) } == allowed, "\(path)")
+        #expect(!Self.paletteOnly.isEmpty)
+        for hex in Self.paletteOnly {
+            let line = "let c = 0x" + hex
+            for (path, allowed) in [(Self.palettePath, true), ("src/PurrdrFeatures/A.swift", false), ("DESIGN.md", false)] {
+                let hits = Self.hits(in: [Scanned(path: path, text: line)])
+                #expect(hits.count == 1, "\(path) \(hex)")
+                #expect(hits.allSatisfy { Self.isAllowed($0.hex, in: $0.path) } == allowed, "\(path) \(hex)")
+            }
         }
     }
 
@@ -303,10 +334,7 @@ struct ColorHexGuardTests {
         #expect(hits.contains { $0.rgb == [33, 122, 92] && Self.isGreenish($0.rgb) }, "\(line) → \(hits.map(\.rgb))")
     }
 
-    @Test("寫法無關:允許的 #6DB19A 換寫法不算違規(RGB 109,177,154)", arguments: [
-        "let c = 0x6DB19A", "let c = 0x6D_B1_9A", "let c = 0xFF6DB19A", "let c = ThemeColor(red: 109, green: 177, blue: 154)",
-        "let c = Color(red: 109/255, green: 177/255, blue: 154/255)",
-    ])
+    @Test("寫法無關:允許的主色換寫法不算違規", arguments: brandNotations)
     func allowedGreenInAnyNotationIsRecognised(line: String) {
         let hits = Self.hits(in: [Scanned(path: "src/PurrdrFeatures/A.swift", text: line)])
         #expect(hits.contains { Self.allowed.contains($0.hex) }, "\(line) → \(hits.map(\.hex))")
@@ -331,7 +359,7 @@ struct ColorHexGuardTests {
         #expect(Self.hits(in: [Scanned(path: "src/a.swift", text: "// #384 與 #1553")]).isEmpty, "issue 編號不是色碼")
         #expect(all.count == 6)
         #expect(all.filter { Self.isGreenish($0.rgb) }.count == 5)
-        #expect(Self.colors(in: "#6DB19A").first?.hex == "6DB19A")
+        #expect(Self.colors(in: "#3366CC").first?.hex == "3366CC")
         let json = "{ \"red\": \"0x21\",\n \"green\": \"0x7A\",\n \"blue\": \"0x5C\" }"  // colorHex:exempt 掃描器樣本
         #expect(Self.hits(in: [Scanned(path: "src/x.json", text: json)]).map(\.hex) == ["217A5C"], "json 的多行寫法")  // colorHex:exempt 掃描器樣本
         #expect(Self.hits(in: [Scanned(path: "src/i.json", text: "\"solid\": \"srgb:0.12941,0.47843,0.36078,1.00000\"")]).map(\.hex) == ["217A5C"], "icon.json 的 srgb")  // colorHex:exempt 掃描器樣本

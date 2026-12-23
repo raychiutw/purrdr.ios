@@ -45,8 +45,8 @@ struct DemoRichContentTests {
 
     @Test("HTML 範例的品牌色用注入的值;注入品牌色時與改動前逐字相同")
     func previewColorsAreInjected() {
-        let injected = DemoTranscripts.previewReply(DemoPreviewColors(light: "#6DB19A", dark: "#6DB19A"))
-        #expect(injected.contains("<style>body { font: 17px -apple-system; padding: 16px } b { color: #6DB19A } @media (prefers-color-scheme: dark) { b { color: #6DB19A } }</style>"))
+        let injected = DemoTranscripts.previewReply(DemoPreviewColors(light: "#3366CC", dark: "#3366CC"))
+        #expect(injected.contains("<style>body { font: 17px -apple-system; padding: 16px } b { color: #3366CC } @media (prefers-color-scheme: dark) { b { color: #3366CC } }</style>"))
         #expect(!DemoTranscripts.previewReply(nil).contains("color:"))
     }
 

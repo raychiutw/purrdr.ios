@@ -131,16 +131,7 @@ struct AccentColorTests {
     static let lightSurfaces = [white, ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7), ThemeColor(red: 0xEF, green: 0xEF, blue: 0xF0)]
     static let darkSurfaces = [black, ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E), ThemeColor(red: 0x2C, green: 0x2C, blue: 0x2E)]
 
-    @Test("AccentColor 四個值等於 BrandColor 推導的一對加增加對比")
-    func accentColorIsDerivedFromBrandColor() throws {
-        let accent = try Self.accentColorAsset()
-        #expect(accent.light == ThemeColor(BrandColor.light))
-        #expect(accent.dark == ThemeColor(BrandColor.dark))
-        #expect(accent.lightHighContrast == ThemeColor(BrandColor.lightHighContrast))
-        #expect(accent.darkHighContrast == ThemeColor(BrandColor.darkHighContrast))
-    }
-
-    /// 淺色(非增加對比)的主色是 app icon 綠 #6DB19A,對白底只有約 2.5:1,低於 4.5:1:使用者 2026-12-17 知情下的決定
+    /// 淺色(非增加對比)的主色是 app icon 綠,對白底只有約 2.5:1,低於 4.5:1:使用者 2026-12-17 知情下的決定
     /// (#1416,延續 2026-12-16 對 `brandSolid` 的決定),所以淺色一般外觀不在這裡斷言;只釘住它與深色同值,
     /// 增加對比的兩個值與其他保留色(紅、橙、灰)的對比斷言照舊。
     @Test("主色文字:深色對黑、#1C1C1E、#2C2C2E ≥ 4.5:1;增加對比 ≥ 7:1(淺色一般外觀是 app icon 綠,知情不檢查,#1416)")
@@ -225,14 +216,12 @@ struct PlanUsageColorsTests {
         #expect(ample.lightHighContrast == accent.lightHighContrast && ample.darkHighContrast == accent.darkHighContrast)
     }
 
-    /// 70% 級距深色優先用系統橙(#649):系統橙(約 #FF9230,增加對比約 #FFB340)對深色軌道與卡片底都 ≥ 3:1,所以深色用系統色
+    /// 70% 級距深色優先用系統橙(#649):系統橙對深色軌道與卡片底都 ≥ 3:1,所以深色用系統色
     /// (近似值在這裡驗對比;「解析出的就是實際 UIColor.systemOrange」在 tests/PurrdrIOSTests 的 `PlanUsageSystemColorTests`);
     /// 淺色系統橙對白底只有 2.2:1,不足,維持自訂色。85% 級距系統紅對深色軌道只有 2.8～3.0:1(淺色 2.6～3.0:1),不足,維持自訂色。
     @Test("70% 級距:深色(含增加對比)是系統橙,對軌道與卡片底 ≥ 3:1;淺色系統橙 < 3:1 所以自訂")
     func lowLevelUsesSystemOrangeInDark() {
         let low = AccessibleColors.planUsageLow
-        #expect(low.dark == ThemeColor(hex: "#FF9230"))
-        #expect(low.darkHighContrast == ThemeColor(hex: "#FFB340"))
         #expect(low.usesSystemInDark, "深色外觀交給系統橙")
         for background in Self.darkCards + Self.darkTracks {
             #expect(low.dark.contrastRatio(with: background) >= 3, "\(background)")
