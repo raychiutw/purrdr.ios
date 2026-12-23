@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 import UIKit
 @testable import PurrdrAgentFeatures
+import PurrdrCore
 @testable import PurrdrFeatures
 import PurrdrTestSupport
 
@@ -99,7 +100,7 @@ struct ChatListPinnedInsetTests {
         let rig = ChatSelfSizingTests.Rig(mounted: mounted, scroll: scroll, controller: controller)
         controller.setSceneActive(false)
         try await sizing.settle(rig)
-        try #require(scroll.contentOffset.y <= -scroll.adjustedContentInset.top + 1, "前提:還停在頂端")
+        try #require(scroll.contentOffset.y + scroll.adjustedContentInset.top <= scroll.bounds.height, "前提:還停在頂端附近(沒定位到最新)")
         #expect(mounted.model.older == .available)
         #expect(await mounted.connection.transcriptWindowReads.count == 1, "定位前不讀舊頁")
         controller.setSceneActive(true)
@@ -107,13 +108,14 @@ struct ChatListPinnedInsetTests {
         #expect(await mounted.connection.transcriptWindowReads.count == 1)
     }
 
-    @Test("內容比畫面短:定位完成後照樣自動補讀舊頁(沒有任何捲動來觸發,#473)")
-    func shortContentStillLoadsOlderPage() async throws {
+    @Test("內容比畫面短:定位完成後照樣自動補讀舊頁(沒有任何捲動來觸發,#473)", arguments: [true, false])
+    func shortContentStillLoadsOlderPage(activeFromStart: Bool) async throws {
         let layout = ConversationLayoutTests()
         let lines = [ConversationLayoutTests.textLine(1, "舊的一句"), ConversationLayoutTests.textLine(2, "新的一句")]
         let split = ConversationLayoutTests.bytes([lines[0]])
         let total = ConversationLayoutTests.bytes(lines)
-        let mounted = try await layout.open(window: lines, sceneActive: true, holdsTranscripts: true)
+        // 後台開啟(排不了版):回到前景才定位,定位完成那一刻補查。
+        let mounted = try await layout.open(window: lines, sceneActive: activeFromStart, holdsTranscripts: true)
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         await mounted.connection.serveTranscript(.init(
             locate: { _ in TranscriptFile(path: ConversationLayoutTests.path, size: total) },
@@ -125,7 +127,22 @@ struct ChatListPinnedInsetTests {
             tail: { _, _, _, _ in TranscriptTailRead(tail: .shrank(size: total), size: total) }))
         await mounted.connection.releaseTranscripts()
         try await layout.waitForFollow(mounted)
-        _ = await pollUntil(.seconds(5)) { mounted.model.older == .reachedStart }
+        if !activeFromStart {
+            let sizing = ChatSelfSizingTests()
+            let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+            let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
+            try await sizing.settle(ChatSelfSizingTests.Rig(mounted: mounted, scroll: scroll, controller: controller))
+            #expect(await mounted.connection.transcriptWindowReads.count == 1, "定位前不讀舊頁")
+            // 已經停在最底(內容短,最底就是最頂):回到前景時定位不必移動,沒有任何捲動事件,只剩收斂後的補查。
+            let delegate = scroll.delegate
+            scroll.delegate = nil
+            scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: false)
+            scroll.delegate = delegate
+            controller.setSceneActive(true)
+        }
+        _ = await pollUntil(limit: .seconds(5)) {
+            await mounted.connection.transcriptWindowReads.count == 2 && mounted.model.older == .reachedStart
+        }
         #expect(mounted.model.older == .reachedStart)
         #expect(await mounted.connection.transcriptWindowReads.count == 2)
     }
