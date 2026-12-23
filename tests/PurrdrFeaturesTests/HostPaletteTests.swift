@@ -9,7 +9,8 @@ struct HostPaletteTests {
     @Test("引導、指令與說明卡片一律經共用的 guideCard", arguments: [
         ("AddHostGuideView.swift", 9),     // 手動輸入、自己的位址、外部位址、密碼／私鑰、位址欄位、信任主機、信任 TLS 金鑰、完成頁通知兩卡
         ("HostConnectionTestPage.swift", 1), // 信任 TLS 金鑰
-        ("HostInstallStepsView.swift", 3), // 系統勾選列、編號步驟、進階區
+        ("HostInstallStepsView.swift", 3),
+        ("HostPairingRoute.swift", 1), // 配對方式二選一 // 系統勾選列、編號步驟、進階區
         ("TailscaleCheckView.swift", 1),
         ("AgentIntegrationViews.swift", 1),
     ])

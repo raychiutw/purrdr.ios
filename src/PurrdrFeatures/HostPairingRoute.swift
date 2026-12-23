@@ -18,24 +18,39 @@ enum HostOwnAddressText {
     }
 }
 
-/// 最大字級時分段控制會截字,改用系統選單。
-struct HostPairingRoutePicker: View {
-    @Binding var route: HostPairingRoute
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+/// 引導裡的二選一:和主機系統一樣,攤開成列尾打勾的勾選列(DESIGN「選擇控制」);表單用系統的 inline Picker。
+struct HostPairingRouteChoice: View {
+    @Binding var selection: HostPairingRoute
 
     var body: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            picker.pickerStyle(.menu)
-        } else {
-            picker.pickerStyle(.segmented)
+        VStack(spacing: 0) {
+            row(.tailscale, "Use Tailscale", id: "pairingRoute.tailscale")
+            Divider()
+            row(.ownAddress, "Your Domain or IP", id: "pairingRoute.ownAddress")
         }
+        .guideCard()
     }
 
-    private var picker: some View {
-        Picker("How to Connect", selection: $route) {
-            Text("Use Tailscale").tag(HostPairingRoute.tailscale)
-            Text("Your Domain or IP").tag(HostPairingRoute.ownAddress)
+    private func row(_ route: HostPairingRoute, _ title: LocalizedStringKey, id: String) -> some View {
+        Button {
+            selection = route
+        } label: {
+            HStack {
+                Text(title)
+                    .foregroundStyle(.palette(.ink))
+                Spacer(minLength: 8)
+                if selection == route {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.palette(.ink))
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
         }
-        .accessibilityIdentifier("pairingRoute")
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selection == route ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 }

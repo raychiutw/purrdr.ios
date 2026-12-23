@@ -255,7 +255,12 @@ struct HostEditorView<Bottom: View>: View {
     private func connectionSection(_ method: HostConfiguration.ConnectionMethod) -> some View {
         Section {
             if method == .https, model.showsPairingRoute {
-                HostPairingRoutePicker(route: $model.pairingRoute)
+                Picker("How to Connect", selection: $model.pairingRoute) {
+                    Text("Use Tailscale").tag(HostPairingRoute.tailscale)
+                    Text("Your Domain or IP").tag(HostPairingRoute.ownAddress)
+                }
+                .pickerStyle(.inline)
+                .accessibilityIdentifier("pairingRoute")
             }
             field(
                 "Address", text: $model.address, prompt: method.usesHostService ? "my-mac.tailnet.ts.net" : "my-mac or 100.64.0.1",

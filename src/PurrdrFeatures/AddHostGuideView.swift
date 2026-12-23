@@ -374,7 +374,7 @@ struct AddHostGuideView: View {
         case .pair:
             VStack(spacing: GuideMetrics.cardSpacing) {
                 if model.showsPairingRoute {
-                    HostPairingRoutePicker(route: $model.pairingRoute)
+                    HostPairingRouteChoice(selection: $model.pairingRoute)
                     if model.pairingRoute == .ownAddress { ownAddressField }
                 }
                 instructions(model.pairInstructions)
