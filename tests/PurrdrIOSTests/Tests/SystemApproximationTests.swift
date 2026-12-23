@@ -3,7 +3,7 @@
 import Testing
 import UIKit
 
-/// 系統色來源的約值(對比測試與設計資料匯出用)要等於 iOS 實際解析出的值(#1595):四種外觀、一般層次,
+/// 系統色來源的約值(對比測試與設計資料匯出用)要等於 iOS 實際解析出的值(#1595):四種外觀 × 一般與 elevated(深色 sheet),
 /// 含半透明色的不透明度。`systemInDark` 只有深色是系統色。
 @MainActor @Suite("系統色的約值")
 struct SystemApproximationTests {
@@ -25,31 +25,32 @@ struct SystemApproximationTests {
         let color: SystemColor
         let darkOnly: Bool
         switch token.spec.source {
-        case .system(let system, _, _): (color, darkOnly) = (system, false)
-        case .systemInDark(let system, _, _): (color, darkOnly) = (system, true)
+        case .system(let system, _, _, _): (color, darkOnly) = (system, false)
+        case .systemInDark(let system, _, _, _): (color, darkOnly) = (system, true)
         case .fixed, .alias: return
         }
-        for (dark, high) in [(false, false), (true, false), (false, true), (true, true)] where dark || !darkOnly {
+        let appearances = [(false, false), (true, false), (false, true), (true, true)]
+        for (dark, high, elevated) in appearances.flatMap({ [($0.0, $0.1, false), ($0.0, $0.1, true)] }) where dark || !darkOnly {
             let traits = UITraitCollection { traits in
                 traits.userInterfaceStyle = dark ? .dark : .light
                 traits.accessibilityContrast = high ? .high : .normal
-                traits.userInterfaceLevel = .base
+                traits.userInterfaceLevel = elevated ? .elevated : .base
             }
             var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
             #expect(color.uiColor.resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha))
-            let shade = token.shade, opacity = token.opacity
+            let shade = elevated ? token.elevatedShade : token.shade, opacity = token.opacity
             let value = high ? (dark ? shade.darkHighContrast : shade.lightHighContrast) : (dark ? shade.dark : shade.light)
             let expectedAlpha = high ? (dark ? opacity.darkHighContrast : opacity.lightHighContrast) : (dark ? opacity.dark : opacity.light)
             let actual = [red, green, blue].map { Int(($0 * 255).rounded()) }
             if let recorded = Self.deliberatelyDifferent[token] {
                 let index = (high ? 2 : 0) + (dark ? 1 : 0)
-                #expect(actual + [Int((alpha * 255).rounded())] == recorded[index], "\(token.rawValue) dark=\(dark) high=\(high) 系統值變了")
+                #expect(actual + [Int((alpha * 255).rounded())] == recorded[index], "\(token.rawValue) dark=\(dark) high=\(high) elevated=\(elevated) 系統值變了")
                 continue
             }
             let table = [value.red, value.green, value.blue].map { Int($0) }
             #expect(
                 actual == table && abs(Int((alpha * 255).rounded()) - Int((expectedAlpha * 255).rounded())) <= 1,
-                "\(token.rawValue) dark=\(dark) high=\(high):實際 \(actual) α\(Int((alpha * 255).rounded())),表格 \(table) α\(Int((expectedAlpha * 255).rounded()))")
+                "\(token.rawValue) dark=\(dark) high=\(high) elevated=\(elevated):實際 \(actual) α\(Int((alpha * 255).rounded())),表格 \(table) α\(Int((expectedAlpha * 255).rounded()))")
         }
     }
 }

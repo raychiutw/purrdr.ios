@@ -230,6 +230,7 @@
 [data-theme="dark"] [data-level="elevated"] {
   --page: #1C1C1E;
   --surface-chat: #1C1C1E;
+  --surface-card: #2C2C2E;
   --surface-field: #262628;
   --surface-list: #262628;
   --surface-selected: #19191B;
@@ -240,6 +241,7 @@
 [data-theme="dark"] [data-level="elevated"] {
   --page: #242426;
   --surface-chat: #242426;
+  --surface-card: #363638;
   --surface-field: #2E2E30;
   --surface-list: #2E2E30;
   --surface-raised: #2E2E30;

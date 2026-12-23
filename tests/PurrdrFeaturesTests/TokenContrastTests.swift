@@ -59,6 +59,11 @@ struct TokenContrastTests {
         Exception(token: .secondaryText, appearances: [.darkHighContrast],
                   floors: [.surfaceField: 6.43, .surfaceList: 6.43, .surfaceRaised: 6.43],
                   reason: "2026-12-23 發現:約值改成系統次要文字的實際值後,深色增加對比的 elevated 層次低於字 7:1", elevated: [true]),
+        // 系統卡片底在 sheet 裡抬高到 #2C2C2E／#363638(先前用一般值算而假過)。
+        Exception(token: .inkSecondary, appearances: [.dark], floors: [.surfaceCard: 4.22],
+                  reason: "2026-12-23 發現:sheet 裡卡片上的次要文字低於 4.5:1", elevated: [true]),
+        Exception(token: .secondaryText, appearances: [.darkHighContrast], floors: [.surfaceCard: 5.91],
+                  reason: "2026-12-23 發現:sheet 裡卡片上的次要文字,深色增加對比低於 7:1", elevated: [true]),
     ]
 
     /// 用量環的軌道(半透明、疊在底上)另有自己的下限:#1416 的知情取捨,淺色「充足」。

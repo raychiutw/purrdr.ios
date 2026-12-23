@@ -60,8 +60,8 @@ enum DesignExport {
             ] as [String: Any]
         }
         switch spec.source {
-        case .system(let color, _, _): result["system"] = "\(color)"
-        case .systemInDark(let color, _, _): result["systemInDark"] = "\(color)"
+        case .system(let color, _, _, _): result["system"] = "\(color)"
+        case .systemInDark(let color, _, _, _): result["systemInDark"] = "\(color)"
         case .fixed, .alias: break
         }
         if token.opacity != .opaque {

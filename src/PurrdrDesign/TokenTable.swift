@@ -4,6 +4,8 @@ extension Token {
     var tableSpec: TokenSpec {
         /// 深色 sheet 裡,與 sheet 底同值的底色抬高一階。
         let raised = TokenSpec.Elevated(dark: 0x262628, darkHighContrast: 0x2E2E30)
+        /// 系統的 `systemBackground`／`systemGroupedBackground` 在 sheet 裡的約值。
+        let sheetBase = TokenSpec.Elevated(dark: 0x1C1C1E, darkHighContrast: 0x242426)
         /// 前景出現的底:狀態與破壞性文字。
         let statusBackgrounds: [Token] = [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceSelected, .surfaceRaised]
         let usageBackgrounds: [Token] = [.surfaceChat, .surfaceCard, .surfaceRaised]
@@ -17,36 +19,35 @@ extension Token {
         return switch self {
         case .page:
             TokenSpec(
-                source: .system(.systemGroupedBackground, approximation: Shade(0xF2F2F7, 0x000000, 0xEBEBF0, 0x000000)),
-                role: .surface, elevated: .init(dark: 0x1C1C1E, darkHighContrast: 0x242426),
+                source: .system(.systemGroupedBackground, approximation: Shade(0xF2F2F7, 0x000000, 0xEBEBF0, 0x000000), elevated: sheetBase),
+                role: .surface,
                 usage: "頁面底(grouped 頁面、聊天列表頁)")
         case .surfaceChat:
             TokenSpec(
-                source: .system(.systemBackground, approximation: Shade(0xFFFFFF, 0x000000, 0xFFFFFF, 0x000000)),
-                role: .surface, elevated: .init(dark: 0x1C1C1E, darkHighContrast: 0x242426),
+                source: .system(.systemBackground, approximation: Shade(0xFFFFFF, 0x000000, 0xFFFFFF, 0x000000), elevated: sheetBase),
+                role: .surface,
                 usage: "聊天畫面底")
         case .surfaceCard:
             TokenSpec(
-                source: .system(.secondarySystemGroupedBackground, approximation: Shade(0xFFFFFF, 0x1C1C1E, 0xFFFFFF, 0x242426)),
+                source: .system(.secondarySystemGroupedBackground, approximation: Shade(0xFFFFFF, 0x1C1C1E, 0xFFFFFF, 0x242426), elevated: .init(dark: 0x2C2C2E, darkHighContrast: 0x363638)),
                 role: .surface, usage: "grouped 清單的列底與卡片")
         case .surfaceField:
             TokenSpec(
-                source: .fixed(Shade(0xE3E3E8, 0x1C1C1E, 0xEBEBF0, 0x242426)),
-                role: .surface, standsOut: .init(from: [.surfaceChat], minimum: 1.12), elevated: raised,
+                source: .fixed(Shade(0xE3E3E8, 0x1C1C1E, 0xEBEBF0, 0x242426), elevated: raised),
+                role: .surface, standsOut: .init(from: [.surfaceChat], minimum: 1.12),
                 usage: "搜尋框與輸入欄底")
         case .surfaceList:
             TokenSpec(
-                source: .fixed(Shade(0xE3E3E8, 0x1C1C1E, 0xFFFFFF, 0x242426)),
+                source: .fixed(Shade(0xE3E3E8, 0x1C1C1E, 0xFFFFFF, 0x242426), elevated: raised),
                 // grouped 清單(頁面底 `page`)的列;白底(sheet、`appSheetList`)的清單列用 `surface-field`。
-                role: .surface, standsOut: .init(from: [.page], minimum: 1.12), elevated: raised,
+                role: .surface, standsOut: .init(from: [.page], minimum: 1.12),
                 usage: "所有清單列底")
         case .surfaceSelected:
             // 原本的 neutralSelection(systemGray5)對 `surface-list` 淺色分不出、次要文字在深色不到 4.5:1,所以另定值(#1558)。
             // 列底抬高後,選取列改成比列底暗。
             TokenSpec(
-                source: .fixed(Shade(0xFFFFFF, 0x262628, 0xEBEBF0, 0x19191B)),
+                source: .fixed(Shade(0xFFFFFF, 0x262628, 0xEBEBF0, 0x19191B), elevated: .init(dark: 0x19191B, darkHighContrast: 0x19191B)),
                 role: .surface, standsOut: .init(from: [.surfaceList], minimum: 1.12),
-                elevated: .init(dark: 0x19191B, darkHighContrast: 0x19191B),
                 usage: "寬視窗分欄裡選取中的清單列底")
         case .surfaceInset:
             // 只放在 `bubble-agent` 裡,不放在 sheet 底上,所以沒有 elevated。
@@ -56,16 +57,16 @@ extension Token {
                 usage: "Agent 泡泡裡的行內程式碼底")
         case .surfaceRaised:
             TokenSpec(
-                source: .fixed(Shade(0xF2F2F7, 0x1C1C1E, 0xEBEBF0, 0x242426)),
-                role: .surface, standsOut: .init(from: [.surfaceChat], minimum: 1.1), elevated: raised,
+                source: .fixed(Shade(0xF2F2F7, 0x1C1C1E, 0xEBEBF0, 0x242426), elevated: raised),
+                role: .surface, standsOut: .init(from: [.surfaceChat], minimum: 1.1),
                 usage: "聊天裡泡泡外的區塊與卡片底")
         case .separator:
             TokenSpec(
-                source: .system(.separator, approximation: Shade(0xC6C6C8, 0x38383A, 0x8E8E93, 0x8E8E93)),
+                source: .system(.separator, approximation: Shade(0xC6C6C8, 0x38383A, 0x8E8E93, 0x8E8E93), elevated: .init(dark: 0x38383A, darkHighContrast: 0x8E8E93)),
                 role: .decorative, usage: "列與列之間的分隔線(系統分隔線是半透明的;表格值是不透明版,列按下時的底色用它)")
         case .ink:
             TokenSpec(
-                source: .system(.label, approximation: Shade(0x000000, 0xFFFFFF, 0x000000, 0xFFFFFF)),
+                source: .system(.label, approximation: Shade(0x000000, 0xFFFFFF, 0x000000, 0xFFFFFF), elevated: .init(dark: 0xFFFFFF, darkHighContrast: 0xFFFFFF)),
                 role: .text,
                 on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent],
                 usage: "主要文字")
@@ -118,7 +119,7 @@ extension Token {
         case .usageLow:
             // 深色(含增加對比)用系統橙(#649);淺色系統橙對白底不到 3:1 所以自訂。
             TokenSpec(
-                source: .systemInDark(.orange, Shade(0x9E6E40, 0xFF9230, 0x7D5230, 0xFFA056)),
+                source: .systemInDark(.orange, Shade(0x9E6E40, 0xFF9230, 0x7D5230, 0xFFA056), elevated: .init(dark: 0xFF9230, darkHighContrast: 0xFFA056)),
                 role: .graphic, on: usageBackgrounds, usage: "用量環「偏高」(70% 起)")
         case .usageDepleted:
             TokenSpec(
@@ -152,7 +153,7 @@ extension Token {
         case .secondaryText:
             // 淺色系統 `secondaryLabel` 在白底只有 3.4:1,所以淺色自訂;深色的值是約值。
             TokenSpec(
-                source: .systemInDark(.secondaryLabel, Shade(0x636366, 0xEBEBF5, 0x48484A, 0xEBEBF5), opacity: Opacity(1, 0.6, 1, 0.7)),
+                source: .systemInDark(.secondaryLabel, Shade(0x636366, 0xEBEBF5, 0x48484A, 0xEBEBF5), elevated: .init(dark: 0xEBEBF5, darkHighContrast: 0xEBEBF5), opacity: Opacity(1, 0.6, 1, 0.7)),
                 role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised], usage: "承載資訊的次要文字(舊介面)")
         case .destructiveText:
             TokenSpec(source: .fixed(Shade(0xD70015, 0xFF8A82, 0x9C0010, 0xFFD3CF)), role: .text, on: [.page, .surfaceCard], usage: "紅字按鈕(舊介面)")
@@ -168,12 +169,13 @@ extension Token {
                 role: .graphic, on: chartBackgrounds, usage: "流量圖 Wi-Fi")
         case .dataUsageCellular:
             TokenSpec(
-                source: .system(.green, approximation: Shade(0x34C759, 0x30D158, 0x008932, 0x4AD968)),
+                source: .system(.green, approximation: Shade(0x34C759, 0x30D158, 0x008932, 0x4AD968), elevated: .init(dark: 0x30D158, darkHighContrast: 0x4AD968)),
                 role: .graphic, on: chartBackgrounds, usage: "流量圖行動網路")
         case .usageTrack:
             TokenSpec(
                 source: .system(
                     .tertiaryFill, approximation: Shade(0x767680, 0x767680, 0x767680, 0x767680),
+                    elevated: .init(dark: 0x767680, darkHighContrast: 0x767680),
                     opacity: Opacity(0.12, 0.24, 0.2, 0.32)),
                 role: .surface, on: usageBackgrounds, usage: "用量條與用量環的軌道(半透明)")
 
