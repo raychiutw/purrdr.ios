@@ -54,7 +54,7 @@ public struct TransitionColor: Sendable {
     public let backgrounds: [String]
     public let standsOutFrom: [String]
     public let standsOutMinimum: Double
-    /// 表格值(系統色是約值);沒有約值的系統色是 `nil`。
+    /// 表格值(系統色是約值)。
     public let shade: TransitionShade?
     public let elevated: TransitionShade?
     /// 一律用這個系統色。
@@ -78,14 +78,14 @@ extension TransitionColor {
         var system: SystemColor?
         var systemInDark: SystemColor?
         switch spec.source {
-        case .system(let color, _): system = color
-        case .systemInDark(let color, _): systemInDark = color
+        case .system(let color, _, _, _): system = color
+        case .systemInDark(let color, _, _, _): systemInDark = color
         case .fixed, .alias: break
         }
         self.init(
             name: token.rawValue, role: spec.role, backgrounds: spec.on.map(\.rawValue),
             standsOutFrom: spec.standsOut?.from.map(\.rawValue) ?? [], standsOutMinimum: spec.standsOut?.minimum ?? 1,
-            shade: token.shade.map(TransitionShade.init), elevated: token.elevatedShade.map(TransitionShade.init),
+            shade: TransitionShade(token.shade), elevated: TransitionShade(token.elevatedShade),
             system: system, systemInDark: systemInDark)
     }
 }

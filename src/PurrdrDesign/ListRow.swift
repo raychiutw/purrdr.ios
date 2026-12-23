@@ -67,7 +67,7 @@ private struct ListRowBackground: View {
 
         func makeUIView(context: Context) -> HighlightingView { HighlightingView() }
 
-        func updateUIView(_ view: HighlightingView, context: Context) { view.normal = fill.uiColor }
+        func updateUIView(_ view: HighlightingView, context: Context) { view.fill = fill }
     }
     #endif
 }
@@ -75,7 +75,7 @@ private struct ListRowBackground: View {
 #if canImport(UIKit)
 /// SwiftUI 的列底拿不到按下狀態,所以向上找到所在的 cell、觀察它的 `isHighlighted`。
 private final class HighlightingView: UIView {
-    var normal: UIColor = .clear { didSet { update() } }
+    var fill: Token? { didSet { update() } }
     private var isPressed = false { didSet { update() } }
     private var observation: NSKeyValueObservation?
 
@@ -89,6 +89,7 @@ private final class HighlightingView: UIView {
     }
 
     private func update() {
+        guard let normal = fill?.uiColor else { return }
         backgroundColor = isPressed ? UIColor.pressedRow(over: normal) : normal
     }
 }

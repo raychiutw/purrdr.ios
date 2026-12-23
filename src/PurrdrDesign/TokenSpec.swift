@@ -1,13 +1,14 @@
 /// 一個 token 的全部資料。
 struct TokenSpec: Sendable {
     enum Source: Sendable {
-        /// 表格裡的四個值。
-        case fixed(Shade)
-        /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,只給對比測試用,
-        /// `nil` 是沒有約值。列按下時的底色由系統色即時合成,不用約值。
-        case system(SystemColor, approximation: Shade?)
-        /// 淺色用表格的值,深色(含增加對比)用系統色;深色的值是約值。
-        case systemInDark(SystemColor, Shade)
+        /// 表格裡的四個值;深色 sheet 裡不同的值給 `elevated`。
+        case fixed(Shade, elevated: Elevated? = nil)
+        /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,給對比測試與設計資料匯出用
+        /// (半透明的系統色再給 `opacity`)。`elevated` 是深色 sheet 裡的約值,**必填**:系統底色在 sheet 裡會抬高,
+        /// 漏給會拿一般值算對比而假過。列按下時的底色由系統色即時合成,不用約值。
+        case system(SystemColor, approximation: Shade, elevated: Elevated, opacity: Opacity = .opaque)
+        /// 淺色用表格的值,深色(含增加對比)用系統色;深色的值是約值,`elevated` 同樣必填。
+        case systemInDark(SystemColor, Shade, elevated: Elevated, opacity: Opacity = .opaque)
         /// 沿用另一個 token 的值與 elevated(不含它的系統色)。
         case alias(Token)
     }
@@ -29,7 +30,6 @@ struct TokenSpec: Sendable {
     /// 這個前景出現在哪些底上。
     var on: [Token] = []
     var standsOut: StandsOut? = nil
-    var elevated: Elevated? = nil
     var usage: String
 }
 
@@ -42,24 +42,37 @@ extension Token {
     /// 這個 token 的資料:表格(`tableSpec`),測試可經 `TokenOverride` 替換。
     var spec: TokenSpec { TokenOverride.specs[self] ?? tableSpec }
 
-    /// 表格值(系統色是約值);沒有約值的系統色是 `nil`。
-    var shade: Shade? {
+    /// 表格值(系統色是約值)。
+    var shade: Shade {
         switch spec.source {
-        case .fixed(let shade), .systemInDark(_, let shade): shade
-        case .system(_, let approximation): approximation
+        case .fixed(let shade, _), .systemInDark(_, let shade, _, _): shade
+        case .system(_, let approximation, _, _): approximation
         case .alias(let target): target.shade
         }
     }
 
     /// 深色 sheet 裡的值。
-    var elevatedShade: Shade? {
-        if let elevated = spec.elevated {
-            var result = shade
-            result?.dark = elevated.dark
-            result?.darkHighContrast = elevated.darkHighContrast
-            return result
+    var elevatedShade: Shade {
+        let elevated: TokenSpec.Elevated
+        switch spec.source {
+        case .fixed(_, let value):
+            guard let value else { return shade }
+            elevated = value
+        case .system(_, _, let value, _), .systemInDark(_, _, let value, _): elevated = value
+        case .alias(let target): return target.elevatedShade
         }
-        if case .alias(let target) = spec.source { return target.elevatedShade }
-        return shade
+        var result = shade
+        result.dark = elevated.dark
+        result.darkHighContrast = elevated.darkHighContrast
+        return result
+    }
+
+    /// 半透明色的不透明度(四種外觀);其餘是不透明。
+    var opacity: Opacity {
+        switch spec.source {
+        case .system(_, _, _, let opacity), .systemInDark(_, _, _, let opacity): opacity
+        case .alias(let target): target.opacity
+        case .fixed: .opaque
+        }
     }
 }

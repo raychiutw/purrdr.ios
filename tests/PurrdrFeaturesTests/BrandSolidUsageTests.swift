@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import PurrdrDesign
 
-/// 圖示與實心按鈕統一用 `brandSolid`(#1376):取自 `BrandColor.dark`(#6DB19A)、淺深色模式固定不變。
+/// 圖示與實心按鈕統一用 `brandSolid`(#1376):取自 `BrandColor.dark`、淺深色模式固定不變。
 /// 實心鈕 = brandSolid 底加 `on-accent` 符號(#1557:淺色黑、深色白);清單列前圖示 = brandSolid。原始碼守門,prior art:`IconColorUsageTests`。
 @Suite("品牌固定綠 brandSolid")
 struct BrandSolidUsageTests {
@@ -11,7 +11,7 @@ struct BrandSolidUsageTests {
         // 舊寫法,等 #1564 的畫面改完就刪。
         let file = try SourceScan.file("AccessibleColors.swift")
         #expect(file.contains(#"static var brandSolid: Color { TransitionPalette.color("brand-solid").color }"#), "唯一來源是色票表格的 brand-solid,不隨外觀變")
-        let shade = try #require(Token.brandSolid.shade)
+        let shade = Token.brandSolid.shade
         #expect([shade.light, shade.dark, shade.lightHighContrast, shade.darkHighContrast].allSatisfy { $0 == BrandColor.dark }, "四種外觀都是 BrandColor.dark")
     }
 
@@ -61,7 +61,7 @@ struct BrandSolidUsageTests {
         #expect(action.contains("configuration.icon.foregroundStyle(ListIconTint())"))
         let tint = try #require(try SourceScan.file("ListActionStyle.swift").declaration("struct", "ListIconTint"))
         #expect(tint.contains("environment.colorScheme == .dark ? PaletteToken.accentText.color : PaletteToken.accent.color"),
-                "深色增加對比是 #C6E1D8,其他外觀都是 App 綠")
+                "深色增加對比是增加對比用的亮綠,其他外觀都是 App 綠")
         let icon = try #require(try SourceScan.file("IconMonochrome.swift").declaration("struct", "BrandIconLabelStyle"))
         #expect(icon.contains("configuration.icon.foregroundStyle(ListIconTint())"))
         let surface = try SourceScan.file("AppSurface.swift")

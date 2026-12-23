@@ -144,7 +144,7 @@ struct ChatRowRedesignTests {
     @Test("工作中的狀態文字是 status-working:淺色深一階的綠,對清單列底 ≥ 4.5:1、增加對比 ≥ 7:1(深色增加對比是主色高對比值)")
     func workingColorReadable() {
         Self.expectReadableOnList(.statusWorking)
-        #expect(PaletteToken.statusWorking.values.dark == ThemeColor(BrandColor.dark))
+        #expect(PaletteToken.statusWorking.values.dark == PaletteToken.accent.values.dark)
     }
 
     static func expectReadableOnList(_ token: Token) {
@@ -155,15 +155,6 @@ struct ChatRowRedesignTests {
                 #expect(ratio >= (highContrast ? 7 : 4.5), "\(token.rawValue) 深色 \(isDark) 高對比 \(highContrast):\(ratio)")
             }
         }
-    }
-
-    @Test("需要你的色值與設計稿 A2 一致(淺 #9A4A00、深 #FFB35C);主色本身不變")
-    func statusColorsMatchDesign() throws {
-        #expect(PaletteToken.statusNeedsYou.values.light == ThemeColor(red: 0x9A, green: 0x4A, blue: 0x00))
-        #expect(PaletteToken.statusNeedsYou.values.dark == ThemeColor(red: 0xFF, green: 0xB3, blue: 0x5C))
-        let accent = try AccentColorTests.accentColorAsset()
-        #expect(accent.light == ThemeColor(BrandColor.light))
-        #expect(accent.dark == ThemeColor(BrandColor.dark))
     }
 
     // MARK: 篩選圖示

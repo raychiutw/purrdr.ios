@@ -609,8 +609,8 @@
         "lightHighContrast" : "#FFFFFF"
       },
       "elevated" : {
-        "dark" : "#1C1C1E",
-        "darkHighContrast" : "#242426",
+        "dark" : "#2C2C2E",
+        "darkHighContrast" : "#363638",
         "light" : "#FFFFFF",
         "lightHighContrast" : "#FFFFFF"
       },
@@ -810,14 +810,14 @@
       ],
       "base" : {
         "dark" : "#FF9230",
-        "darkHighContrast" : "#FFB340",
+        "darkHighContrast" : "#FFA056",
         "light" : "#9E6E40",
         "lightHighContrast" : "#7D5230",
         "systemInDark" : "systemOrange"
       },
       "elevated" : {
         "dark" : "#FF9230",
-        "darkHighContrast" : "#FFB340",
+        "darkHighContrast" : "#FFA056",
         "light" : "#9E6E40",
         "lightHighContrast" : "#7D5230",
         "systemInDark" : "systemOrange"
@@ -844,7 +844,7 @@
     },
     "low" : {
       "dark" : "#FF9230",
-      "darkHighContrast" : "#FFB340",
+      "darkHighContrast" : "#FFA056",
       "light" : "#9E6E40",
       "lightHighContrast" : "#7D5230",
       "systemInDark" : "systemOrange"

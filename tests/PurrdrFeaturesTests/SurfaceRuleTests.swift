@@ -20,7 +20,7 @@ struct SurfaceRuleTests {
     static let levels = Appearance.allCases.flatMap { [Level(appearance: $0, elevated: false), Level(appearance: $0, elevated: true)] }
 
     static func value(_ token: Token, _ level: Level) -> ThemeColor {
-        guard let shade = level.elevated ? token.elevatedShade : token.shade else { preconditionFailure("\(token) 沒有色值") }
+        let shade = level.elevated ? token.elevatedShade : token.shade
         let rgb = switch level.appearance {
         case .light: shade.light
         case .dark: shade.dark
