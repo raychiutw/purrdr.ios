@@ -64,7 +64,7 @@ struct RelayPairingView: View {
             if let seconds = model.remainingSeconds {
                 Text("Time left: \(RelayPairingModel.clockText(seconds: seconds))")
                     .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("relayPairing.countdown")
             }
         case .approved:
@@ -100,7 +100,7 @@ struct RelayPairingView: View {
         VStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 44))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.palette(.ink))
                 .accessibilityHidden(true)
             title
                 .font(.title2.weight(.semibold))

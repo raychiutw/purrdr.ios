@@ -1,7 +1,8 @@
 import PurrdrCore
 import SwiftUI
 
-/// 程式碼上色的顏色(#769):每個種類四組值(淺／深／各自增加對比),對區塊背景達 4.5:1／7:1(`CodeHighlighterTests`)。
+/// 色票模組的語法色(#769、#1560):獨立於 `PaletteToken`;色值只寫在這裡。
+/// 程式碼上色的顏色:每個種類四組值(淺／深／各自增加對比),對區塊背景達 4.5:1／7:1(`CodeHighlighterTests`)。
 enum CodeSyntaxPalette {
     static let allKinds: [CodeTokenKind] = [
         .keyword, .string, .comment, .number, .type, .function, .attribute, .meta, .literal, .variable, .builtIn,

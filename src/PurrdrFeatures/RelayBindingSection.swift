@@ -19,7 +19,7 @@ struct RelayBindingSection: View {
             setupRows
         } header: {
             Text("Relay Services")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
         .accessibilityIdentifier("account.relayBinding")
     }
@@ -158,6 +158,7 @@ struct RelayBindingSection: View {
         Link(destination: CloudflareTokenLink.url) {
             Label("Create Token", systemImage: "key")
         }
+        .foregroundStyle(.palette(.accentText))
         .accessibilityIdentifier("account.relayBinding.createToken")
         SecureField("Cloudflare token", text: $model.tokenInput)
             .tokenInput()
@@ -288,9 +289,13 @@ struct RelayServicesSettingsPage: View {
 
     var body: some View {
         List {
-            if let usage { RelayUsageSection(model: usage) }
-            RelayBindingSection(model: model, expiry: expiry)
+            Group {
+                if let usage { RelayUsageSection(model: usage) }
+                RelayBindingSection(model: model, expiry: expiry)
+            }
+            .listRowSurface()
         }
+        .appGroupedList()
         .task { await usage?.load() }
         .refreshable { await usage?.load() }
         .navigationTitle("Relay Services")

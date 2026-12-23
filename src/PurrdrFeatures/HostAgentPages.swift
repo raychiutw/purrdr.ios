@@ -47,7 +47,7 @@ struct HostNotificationsPage: View {
             Group {
                 HostNotificationsSection(hosts: hosts, host: host, phase: member.phase, openAccount: openAccount, pair: pair)
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
         }
         .appGroupedList()
         .hostPushConfirmation(hosts.hostPushes.first { $0.host == host }.map { [$0] } ?? [])
@@ -76,7 +76,7 @@ struct HostAgentsContent: View {
             if isReadOnly {
                 Text("This device can’t change the host. These switches only affect this phone.")
                     .font(.footnote) // help:exempt 唯讀裝置的停用原因
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("hosts.agents.readOnly")
             }
         }
@@ -144,14 +144,14 @@ struct HostAgentsContent: View {
     private func plain(_ text: LocalizedStringKey, id: String) -> some View {
         Text(text)
             .font(.footnote) // help:exempt 列的狀態,非說明
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .accessibilityIdentifier(id)
     }
 
     private func warning(_ text: LocalizedStringKey, id: String) -> some View {
         Label(text, systemImage: "exclamationmark.circle")
             .font(.footnote) // help:exempt 列的狀態,非說明
-            .foregroundStyle(.orange)
+            .foregroundStyle(.palette(.statusNeedsYou))
             .keepsIconColor()
             .accessibilityIdentifier(id)
     }

@@ -51,8 +51,8 @@ struct HostOverviewView: View {
                     sectionView(section)
                 }
             }
-            // 列底色要套在列的容器上(套在 List 上不會傳給列):深色的卡片才會比頁面亮(#392、設計稿第 15 組)。
-            .listRowBackground(AppSurface.groupedRow)
+            // 列底色要套在列的容器上(套在 List 上不會傳給列)。
+            .listRowSurface()
         }
         .appGroupedList()
         .scrollDismissesKeyboard(.immediately)
@@ -173,14 +173,14 @@ struct HostOverviewView: View {
     private var loginShellRow: some View {
         if case .offline = overview.status {
             HostRowLabel(title: "Login Shell", subtitle: "Available once connected")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("hosts.tool.loginShell.unavailable")
         } else if isReadOnly {
             // 唯讀裝置進不了登入 Shell(#1110):入口留著,用白話說明為什麼不能點。
             HostRowLabel(title: "Login Shell", subtitle: "This device can only look, so it can’t open a terminal on this host.")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("hosts.tool.loginShell.readOnly")
@@ -254,11 +254,11 @@ struct HostRowLabel: View {
             LabeledContent {
                 HStack(spacing: 6) {
                     detail
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .multilineTextAlignment(.trailing)
                     if attention {
                         Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.palette(.statusNeedsYou))
                             .accessibilityLabel("Needs Attention")
                     }
                 }
@@ -271,7 +271,7 @@ struct HostRowLabel: View {
                 if let subtitle {
                     Text(subtitle)
                         .font(.footnote) // help:exempt 列的資料副標,非說明
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             // 列高交給 List 的標準列高(再疊 minHeight 44 會讓主機 tab 的列比設定 tab 高約 22pt,設計稿 Host 是標準列高)。
@@ -349,7 +349,7 @@ struct HostStatusIndicator: View {
         case .problem:
             Image(systemName: ErrorLabel.symbolName)
                 .font(.caption) // help:exempt 錯誤圖示,非說明
-                .foregroundStyle(.red)
+                .foregroundStyle(.palette(.destructive))
                 .accessibilityHidden(true)
         }
     }

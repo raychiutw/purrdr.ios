@@ -34,7 +34,7 @@ struct QuestionCard: View {
             let source = position.source
             Text("Waiting \(position.index) of \(position.total) · From session \(source)")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("question.queue")
         }
     }
@@ -63,7 +63,7 @@ private struct QuestionTerminalOnlyView: View {
             }
             Text("Answer this in the terminal.")
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("question.terminalOnly")
             if let conversation {
                 TerminalAnswerIntegrationOffer(model: conversation)
@@ -81,7 +81,7 @@ private struct QuestionResolutionView: View {
             if let text = Self.text(for: resolution) {
                 Text(verbatim: text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
             if case .answeredElsewhere(let actual) = resolution {
@@ -156,7 +156,7 @@ private struct QuestionPageView: View {
         let position = String(localized: "Question \(index + 1) of \(total)")
         return Text(verbatim: "\(position) · \(kind)")
             .font(.footnote)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .accessibilityLabel(Text(verbatim: "\(position), \(kind)"))
     }
 
@@ -191,6 +191,7 @@ private struct QuestionPageView: View {
             }
         }
         .font(.footnote)
+        .foregroundStyle(.palette(.accentText))
         .padding(.leading, 14)
         if isExpanded {
             ScrollView(.horizontal) {
@@ -200,7 +201,7 @@ private struct QuestionPageView: View {
                     .textSelection(.enabled)
                     .padding(8)
             }
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
+            .raisedSurface(cornerRadius: 8, bordered: true)
             .accessibilityIdentifier("question.preview.\(option)")
         }
     }
@@ -223,7 +224,7 @@ private struct QuestionPageView: View {
                 .lineLimit(2...8)
                 .inputFieldTint()
                 .padding(10)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+                .requestField()
                 .accessibilityIdentifier("question.customInput")
         }
     }
@@ -250,7 +251,7 @@ private struct QuestionOptionLabel: View {
                 if let detail, !detail.isEmpty {
                     Text(verbatim: detail)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -261,11 +262,11 @@ private struct QuestionOptionLabel: View {
                 .frame(width: RequestCardMetrics.accessorySize, height: RequestCardMetrics.accessorySize)
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(Color.primary)
+        .foregroundStyle(.palette(.ink))
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity, minHeight: RequestCardMetrics.optionHeight, alignment: .leading)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+        .raisedSurface(cornerRadius: RequestCardMetrics.optionCornerRadius, bordered: true)
         .contentShape(.rect)
     }
 }
@@ -286,7 +287,7 @@ private struct QuestionReviewView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: question)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .multilineTextAlignment(.leading)
                     Text(verbatim: answer)
                         .multilineTextAlignment(.leading)
@@ -295,7 +296,7 @@ private struct QuestionReviewView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+                .raisedSurface(cornerRadius: RequestCardMetrics.optionCornerRadius, bordered: true)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: question))
                 .accessibilityValue(Text(verbatim: answer))
@@ -325,7 +326,7 @@ struct QuestionDock: View {
                 // 嵌在卡片下方時,卡片本身(`QuestionTerminalOnlyView`)已經說明,不重複同一句。
                 Text("Answer this in the terminal.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
         .padding(.horizontal, isEmbedded ? 0 : 16)
@@ -376,7 +377,7 @@ private struct QuestionDockContent: View {
     private func dockNote(_ text: String) -> some View {
         Text(verbatim: text)
             .font(.footnote)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -409,11 +410,13 @@ private struct QuestionDockContent: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(minWidth: 44, minHeight: 44)
-            .background(session.step == step ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.fill.tertiary), in: Capsule())
+            .raisedSurface(in: Capsule(), bordered: true)
+            // 目前這一題加粗的主要文字色邊框:靠外形分辨,不只靠顏色。
+            .overlay { if session.step == step { Capsule().strokeBorder(.palette(.ink), lineWidth: 2) } }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.primary)
+        .foregroundStyle(.palette(.ink))
         .disabled(!model.canEdit)
         .accessibilityLabel(isReviewTab ? Text("Review") : Text("Question \(step + 1)"))
         .accessibilityValue(isAnswered ? Text("Answered") : Text(verbatim: ""))
@@ -473,7 +476,7 @@ private struct DockButtonStyle: ViewModifier {
         if isProminent {
             content.filledProminentButtonStyle()
         } else {
-            content.buttonStyle(.bordered).tint(Color.secondary)
+            content.buttonStyle(.bordered).tint(.palette(.inkSecondary))
         }
     }
 }
@@ -523,17 +526,17 @@ struct QuestionResultLinesView: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "questionmark.bubble")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 if !line.question.isEmpty {
                     Text(verbatim: line.question)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 Text(verbatim: line.text)
                     .font(.subheadline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
             }
             .fixedSize(horizontal: false, vertical: true)
         }

@@ -48,31 +48,35 @@ struct RelaySetupView: View {
 
     private var chooseService: some View {
         List {
-            Section {
-                Text("Relay Mode connects through a relay you run in your own Cloudflare account. No Tailscale needed.")
-                    .accessibilityIdentifier("relaySetup.intro")
-                if model.services.isEmpty {
-                    Text("Paste a Cloudflare token below to set up your relay first.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("relaySetup.noServices")
+            Group {
+                Section {
+                    Text("Relay Mode connects through a relay you run in your own Cloudflare account. No Tailscale needed.")
+                        .accessibilityIdentifier("relaySetup.intro")
+                    if model.services.isEmpty {
+                        Text("Paste a Cloudflare token below to set up your relay first.")
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .accessibilityIdentifier("relaySetup.noServices")
+                    }
+                    if model.problem == .invalidServiceURL {
+                        ErrorLabel(
+                            String(localized: "This relay’s address doesn’t look right. Remove it and set it up again."), area: "RelaySetup",
+                            error: ErrorDescriptor(category: "relay_setup", code: "invalidServiceURL"))
+                            .accessibilityIdentifier("relaySetup.invalidService")
+                    }
                 }
-                if model.problem == .invalidServiceURL {
-                    ErrorLabel(
-                        String(localized: "This relay’s address doesn’t look right. Remove it and set it up again."), area: "RelaySetup",
-                        error: ErrorDescriptor(category: "relay_setup", code: "invalidServiceURL"))
-                        .accessibilityIdentifier("relaySetup.invalidService")
+                RelayBindingSection(model: model.binding, onUse: { model.select(accountID: $0.accountID) })
+                Section {
+                    Button("My Host Is Already Set Up") { model.scanExistingHost() }
+                        .listAction()
+                        .accessibilityIdentifier("relaySetup.alreadySetUp")
+                } footer: {
+                    Text("Scan the QR code your host shows. You don’t need a Cloudflare token for this.")
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
-            RelayBindingSection(model: model.binding, onUse: { model.select(accountID: $0.accountID) })
-            Section {
-                Button("My Host Is Already Set Up") { model.scanExistingHost() }
-                    .listAction()
-                    .accessibilityIdentifier("relaySetup.alreadySetUp")
-            } footer: {
-                Text("Scan the QR code your host shows. You don’t need a Cloudflare token for this.")
-                    .foregroundStyle(.secondaryText)
-            }
+            .listRowSurface()
         }
+        .appGroupedList()
         .navigationTitle("Relay Mode")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -89,7 +93,7 @@ struct RelaySetupView: View {
                     .font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Text("Already installed? Tap the button below to skip.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 HostInstallStepsView(system: $model.system, connection: .relay)
                 if dynamicTypeSize.isAccessibilitySize { installBar }
             }
@@ -134,7 +138,7 @@ struct RelaySetupView: View {
                     .accessibilityIdentifier("relaySetup.copy")
                     Text("The code is only for this host. Don’t share it.")
                         .font(.footnote) // help:exempt 提醒,非說明
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 if confirmHostSet == nil {
                     step("3", Text("Your host shows a QR code. Scan it next."))
@@ -195,7 +199,7 @@ struct RelaySetupView: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(verbatim: number)
                 .font(.headline.monospacedDigit())
-                .foregroundStyle(.tint)
+                .foregroundStyle(.palette(.accentText))
             text
         }
     }
@@ -204,9 +208,7 @@ struct RelaySetupView: View {
         text
             .font(.purrdr(.command))
             .textSelection(.enabled)
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+            .commandBox()
             .accessibilityIdentifier(identifier)
     }
 

@@ -44,7 +44,7 @@ struct MathFailureView: View {
             if let reason {
                 Text(String(localized: "Couldn’t typeset this formula: \(reason)"))
                     .font(.caption)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -73,7 +73,7 @@ private struct MathLabel: UIViewRepresentable {
         label.fontSize = fontSize
         label.labelMode = .display
         // 深淺色切換時 body 會重算(讀了 colorScheme),這裡重新解析動態色。
-        label.textColor = UIColor.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light))
+        label.textColor = PaletteToken.ink.uiColor.resolvedColor(with: UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light))
         label.accessibilityLabel = latex
     }
 
