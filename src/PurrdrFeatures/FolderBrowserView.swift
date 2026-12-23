@@ -152,112 +152,128 @@ struct FolderBrowserView: View {
         case .loading:
             // 第一次列這個資料夾:同形狀的列骨架,列數取上次的數量(#496)。
             List {
-                Section {
-                    FolderSkeletonRows(count: model.loadingRowCount, identifier: "files.loading")
-                } header: { breadcrumbBar }
+                Group {
+                    Section {
+                        FolderSkeletonRows(count: model.loadingRowCount, identifier: "files.loading")
+                    } header: { breadcrumbBar }
+            
+                }
+                .listRow()
             }
             .appGroupedList()
         case .failed(let message):
             List {
-                Section { EmptyView() } header: { breadcrumbBar }
-                ContentUnavailableView {
-                    Label("Can’t Show This Folder", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(message.text)
-                } actions: {
-                    Button("Try Again") { Task { await model.load() } }
-                        .primaryInlineButton()
-                        .accessibilityIdentifier("files.retry")
+                Group {
+                    Section { EmptyView() } header: { breadcrumbBar }
+                    ContentUnavailableView {
+                        Label("Can’t Show This Folder", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(message.text)
+                    } actions: {
+                        Button("Try Again") { Task { await model.load() } }
+                            .primaryInlineButton()
+                            .accessibilityIdentifier("files.retry")
+                    }
+                    .emptyStateLabels()
+                    .accessibilityIdentifier("files.error")
+                    .frame(maxWidth: .infinity)
+                    .clearRow()
+                    .listRowSeparator(.hidden)
+            
                 }
-                .emptyStateLabels()
-                .accessibilityIdentifier("files.error")
-                .frame(maxWidth: .infinity)
-                .clearRow()
-                .listRowSeparator(.hidden)
+                .listRow()
             }
             .appGroupedList()
         case .outOfScope:
             List {
-                Section { EmptyView() } header: { breadcrumbBar }
-                ContentUnavailableView {
-                    Label("Can’t Open This Folder", systemImage: "lock")
-                } description: {
-                    Text("This folder is outside the folders you allowed for file management.")
-                } actions: {
-                    if model.offersAllowedFolders {
-                        Button("Show Allowed Folders") { showsAllowedFolders = true }
-                            .primaryInlineButton()
-                            .accessibilityIdentifier("files.outOfScope.showAllowed")
+                Group {
+                    Section { EmptyView() } header: { breadcrumbBar }
+                    ContentUnavailableView {
+                        Label("Can’t Open This Folder", systemImage: "lock")
+                    } description: {
+                        Text("This folder is outside the folders you allowed for file management.")
+                    } actions: {
+                        if model.offersAllowedFolders {
+                            Button("Show Allowed Folders") { showsAllowedFolders = true }
+                                .primaryInlineButton()
+                                .accessibilityIdentifier("files.outOfScope.showAllowed")
+                        }
                     }
+                    .emptyStateLabels()
+                    .accessibilityIdentifier("files.outOfScope")
+                    .frame(maxWidth: .infinity)
+                    .clearRow()
+                    .listRowSeparator(.hidden)
+            
                 }
-                .emptyStateLabels()
-                .accessibilityIdentifier("files.outOfScope")
-                .frame(maxWidth: .infinity)
-                .clearRow()
-                .listRowSeparator(.hidden)
+                .listRow()
             }
             .appGroupedList()
         case .loaded(let listing):
             List {
-                if let notice = model.notice {
-                    // 上傳失敗不彈 alert(#625):顯示在列表最上面,可關閉。
-                    Section {
-                        HStack {
-                            ErrorLabel(notice.text, area: "FolderBrowser", error: notice.descriptor)
-                            Spacer(minLength: 8)
-                            Button("Dismiss") { model.notice = nil }
-                                .listAction()
-                                .buttonStyle(.borderless)
+                Group {
+                    if let notice = model.notice {
+                        // 上傳失敗不彈 alert(#625):顯示在列表最上面,可關閉。
+                        Section {
+                            HStack {
+                                ErrorLabel(notice.text, area: "FolderBrowser", error: notice.descriptor)
+                                Spacer(minLength: 8)
+                                Button("Dismiss") { model.notice = nil }
+                                    .listAction()
+                                    .buttonStyle(.borderless)
+                            }
+                            .accessibilityIdentifier("files.uploadNotice")
                         }
-                        .accessibilityIdentifier("files.uploadNotice")
                     }
-                }
-                if let renamed = model.renamedUpload {
-                    Section {
-                        HStack {
-                            Text("Saved as “\(renamed)” because a file with the same name was already there.")
-                            Spacer(minLength: 8)
-                            Button("Dismiss") { model.renamedUpload = nil }
-                                .listAction()
-                                .buttonStyle(.borderless)
+                    if let renamed = model.renamedUpload {
+                        Section {
+                            HStack {
+                                Text("Saved as “\(renamed)” because a file with the same name was already there.")
+                                Spacer(minLength: 8)
+                                Button("Dismiss") { model.renamedUpload = nil }
+                                    .listAction()
+                                    .buttonStyle(.borderless)
+                            }
+                            .accessibilityIdentifier("files.renamedNotice")
                         }
-                        .accessibilityIdentifier("files.renamedNotice")
                     }
-                }
-                Section { controls }
-                if let operations = model.fileOperations {
-                    FileOperationsSection(operations: operations, visibleNames: model.visibleEntries.map(\.name))
-                }
-                if let name = model.previewing {
-                    Section { previewProgress(name: name) }
-                }
-                Section {
-                    ForEach(model.visibleEntries, id: \.name) { entry in
-                        FolderEntryRow(
-                            entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
-                            onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
-                            isBusy: model.previewing == entry.name)
-                            // 長按選單只能有一個 `contextMenu`:文字編輯的「Edit」(#1140)併進寫入動作的選單。
-                            .fileRowOperations(model.fileOperations, entry: entry, edit: model.editAction(for: entry))
-                            .fileDownloadAction(model, entry: entry)
+                    Section { controls }
+                    if let operations = model.fileOperations {
+                        FileOperationsSection(operations: operations, visibleNames: model.visibleEntries.map(\.name))
                     }
-                } header: { breadcrumbBar }
-                if model.hasMore { loadMoreSection }
-                if listing.entries.isEmpty {
-                    ContentUnavailableView("This Folder Is Empty", systemImage: "folder")
-                        .emptyStateLabels()
-                        .accessibilityIdentifier("files.empty")
-                        .frame(maxWidth: .infinity)
-                        .clearRow()
-                        .listRowSeparator(.hidden)
-                } else if model.visibleEntries.isEmpty {
-                    ContentUnavailableView.search(text: model.query)
-                        .emptyStateLabels()
-                        .accessibilityIdentifier("files.noResults")
-                        .frame(maxWidth: .infinity)
-                        .clearRow()
-                        .listRowSeparator(.hidden)
+                    if let name = model.previewing {
+                        Section { previewProgress(name: name) }
+                    }
+                    Section {
+                        ForEach(model.visibleEntries, id: \.name) { entry in
+                            FolderEntryRow(
+                                entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
+                                onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
+                                isBusy: model.previewing == entry.name)
+                                // 長按選單只能有一個 `contextMenu`:文字編輯的「Edit」(#1140)併進寫入動作的選單。
+                                .fileRowOperations(model.fileOperations, entry: entry, edit: model.editAction(for: entry))
+                                .fileDownloadAction(model, entry: entry)
+                        }
+                    } header: { breadcrumbBar }
+                    if model.hasMore { loadMoreSection }
+                    if listing.entries.isEmpty {
+                        ContentUnavailableView("This Folder Is Empty", systemImage: "folder")
+                            .emptyStateLabels()
+                            .accessibilityIdentifier("files.empty")
+                            .frame(maxWidth: .infinity)
+                            .clearRow()
+                            .listRowSeparator(.hidden)
+                    } else if model.visibleEntries.isEmpty {
+                        ContentUnavailableView.search(text: model.query)
+                            .emptyStateLabels()
+                            .accessibilityIdentifier("files.noResults")
+                            .frame(maxWidth: .infinity)
+                            .clearRow()
+                            .listRowSeparator(.hidden)
+                    }
+            
                 }
+                .listRow()
             }
             .appGroupedList()
             .refreshable { await model.load() }

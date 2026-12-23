@@ -499,28 +499,32 @@ struct NewWorktreeSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Branch", text: $branch)
-                        .inputFieldTint()
-                        .font(.purrdr(.inlineCode(of: .body)))
-                        .focused($focused)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .submitLabel(.done)
-                        .onSubmit(create)
-                        .accessibilityIdentifier("workspace.worktree.branch")
-                } footer: {
-                    Text("Creates a git worktree on a new branch from “\(workspaceLabel)” and opens it as its own workspace, so its files aren’t shared with other chats in the same repo.")
-                        .foregroundStyle(.palette(.inkSecondary))
-                }
-                if let error = actions.worktreeError {
+                Group {
                     Section {
-                        ErrorLabel(error.text, area: "WorkspaceActionsViews", error: error.descriptor)
-                            .accessibilityIdentifier("workspace.worktree.error")
+                        TextField("Branch", text: $branch)
+                            .inputFieldTint()
+                            .font(.purrdr(.inlineCode(of: .body)))
+                            .focused($focused)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .submitLabel(.done)
+                            .onSubmit(create)
+                            .accessibilityIdentifier("workspace.worktree.branch")
+                    } footer: {
+                        Text("Creates a git worktree on a new branch from “\(workspaceLabel)” and opens it as its own workspace, so its files aren’t shared with other chats in the same repo.")
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
+                    if let error = actions.worktreeError {
+                        Section {
+                            ErrorLabel(error.text, area: "WorkspaceActionsViews", error: error.descriptor)
+                                .accessibilityIdentifier("workspace.worktree.error")
+                        }
+                    }
+            
                 }
+                .listRow()
             }
             .appSheetList()
             .navigationTitle("New Worktree")

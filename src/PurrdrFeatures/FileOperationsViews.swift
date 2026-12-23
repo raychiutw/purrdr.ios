@@ -271,25 +271,30 @@ private struct RenameSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Name", text: draft)
-                        .focused($focused)
-                        .inputFieldTint()
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .submitLabel(.done)
-                        .onSubmit { save() }
-                        .accessibilityIdentifier("files.rename.field")
-                } footer: {
-                    if let problem = operations.renameProblem, problem != .unchanged {
-                        Text(problem.message)
-                            .foregroundStyle(Color.palette(.destructive))
-                            .accessibilityIdentifier("files.rename.problem")
+                Group {
+                    Section {
+                        TextField("Name", text: draft)
+                            .focused($focused)
+                            .inputFieldTint()
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .submitLabel(.done)
+                            .onSubmit { save() }
+                            .accessibilityIdentifier("files.rename.field")
+                    } footer: {
+                        if let problem = operations.renameProblem, problem != .unchanged {
+                            Text(problem.message)
+                                .foregroundStyle(Color.palette(.destructive))
+                                .accessibilityIdentifier("files.rename.problem")
+                        }
                     }
+            
                 }
+                .listRow()
             }
+            .appSheetList()
             .navigationTitle("Rename")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -320,25 +325,30 @@ private struct NewFolderSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Folder Name", text: $operations.folderName)
-                        .focused($focused)
-                        .inputFieldTint()
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .submitLabel(.done)
-                        .onSubmit { save() }
-                        .accessibilityIdentifier("files.newFolder.field")
-                } footer: {
-                    if let problem = operations.folderNameProblem, problem != .empty {
-                        Text(problem.message)
-                            .foregroundStyle(Color.palette(.destructive))
-                            .accessibilityIdentifier("files.newFolder.problem")
+                Group {
+                    Section {
+                        TextField("Folder Name", text: $operations.folderName)
+                            .focused($focused)
+                            .inputFieldTint()
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .submitLabel(.done)
+                            .onSubmit { save() }
+                            .accessibilityIdentifier("files.newFolder.field")
+                    } footer: {
+                        if let problem = operations.folderNameProblem, problem != .empty {
+                            Text(problem.message)
+                                .foregroundStyle(Color.palette(.destructive))
+                                .accessibilityIdentifier("files.newFolder.problem")
+                        }
                     }
+            
                 }
+                .listRow()
             }
+            .appSheetList()
             .navigationTitle("New Folder")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -367,55 +377,59 @@ private struct DestinationPickerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let problem = operations.transferProblem {
-                    Section {
-                        Text(problem)
-                            .foregroundStyle(Color.palette(.destructive))
-                            .accessibilityIdentifier("files.destination.problem")
+                Group {
+                    if let problem = operations.transferProblem {
+                        Section {
+                            Text(problem)
+                                .foregroundStyle(Color.palette(.destructive))
+                                .accessibilityIdentifier("files.destination.problem")
+                        }
                     }
-                }
-                switch picker.phase {
-                case .loading:
-                    Section { ProgressView().frame(maxWidth: .infinity) }
-                        .accessibilityIdentifier("files.destination.loading")
-                case .failed(let message):
-                    Section {
-                        Text(verbatim: message)
-                        Button("Try Again") { Task { await picker.load() } }
-                            .listAction()
-                    }
-                case .roots(let roots):
-                    Section {
-                        ForEach(roots, id: \.path) { root in
-                            Button { Task { await picker.open(root: root) } } label: {
-                                Label { Text(verbatim: root.path) } icon: { Image(systemName: "externaldrive") }
-                                    .frame(minHeight: 44)
+                    switch picker.phase {
+                    case .loading:
+                        Section { ProgressView().frame(maxWidth: .infinity) }
+                            .accessibilityIdentifier("files.destination.loading")
+                    case .failed(let message):
+                        Section {
+                            Text(verbatim: message)
+                            Button("Try Again") { Task { await picker.load() } }
+                                .listAction()
+                        }
+                    case .roots(let roots):
+                        Section {
+                            ForEach(roots, id: \.path) { root in
+                                Button { Task { await picker.open(root: root) } } label: {
+                                    Label { Text(verbatim: root.path) } icon: { Image(systemName: "externaldrive") }
+                                        .frame(minHeight: 44)
+                                }
+                                .listAction()
+                                .accessibilityIdentifier("files.destination.root.\(root.path)")
+                            }
+                        } header: {
+                            Text("Allowed Folders")
+                        }
+                    case .folders(let folders):
+                        Section {
+                            Button { Task { await picker.goUp() } } label: {
+                                Label("Up One Level", systemImage: "arrow.up.left").frame(minHeight: 44)
                             }
                             .listAction()
-                            .accessibilityIdentifier("files.destination.root.\(root.path)")
-                        }
-                    } header: {
-                        Text("Allowed Folders")
-                    }
-                case .folders(let folders):
-                    Section {
-                        Button { Task { await picker.goUp() } } label: {
-                            Label("Up One Level", systemImage: "arrow.up.left").frame(minHeight: 44)
-                        }
-                        .listAction()
-                        .accessibilityIdentifier("files.destination.up")
-                        ForEach(folders, id: \.self) { name in
-                            Button { Task { await picker.open(name) } } label: {
-                                Label { Text(verbatim: name) } icon: { Image(systemName: "folder.fill") }
-                                    .frame(minHeight: 44)
+                            .accessibilityIdentifier("files.destination.up")
+                            ForEach(folders, id: \.self) { name in
+                                Button { Task { await picker.open(name) } } label: {
+                                    Label { Text(verbatim: name) } icon: { Image(systemName: "folder.fill") }
+                                        .frame(minHeight: 44)
+                                }
+                                .listAction()
+                                .accessibilityIdentifier("files.destination.folder.\(name)")
                             }
-                            .listAction()
-                            .accessibilityIdentifier("files.destination.folder.\(name)")
+                        } footer: {
+                            if folders.isEmpty { Text("There are no folders inside this one.") }
                         }
-                    } footer: {
-                        if folders.isEmpty { Text("There are no folders inside this one.") }
                     }
+            
                 }
+                .listRow()
             }
             .appGroupedList()
             .navigationTitle(Text(verbatim: picker.title))

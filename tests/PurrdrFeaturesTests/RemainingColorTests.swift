@@ -69,12 +69,14 @@ struct RemainingColorTests {
         }
     }
 
-    @Test("小工具與即時動態不直接用系統色、黑白,顏色讀同一張表")
+    @Test("小工具與即時動態不直接用系統色、黑白,顏色讀同一張表(暫時出口只在角色列舉)")
     func widgetsUseTheTable() {
         let files = Self.widgetSources()
         #expect(files.count >= 4)
         let found = files.flatMap(PaletteColorUsageTests.violations(in:))
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
+        // 頭像用色票的 `avatar-N`,不是只給小工具的另一組色。
+        #expect(files.allSatisfy { !$0.tokens.contains { $0.text.contains("widget-avatar") } })
     }
 
     /// `….color.opacity(0.x)`、`.palette(.x).opacity(0.x)`、`Color.white.opacity(0.x)`:固定的不透明度收進表格。
@@ -84,7 +86,7 @@ struct RemainingColorTests {
         func text(_ index: Int) -> String { tokens.indices.contains(index) ? tokens[index].text : "" }
         return tokens.indices.filter { index in
             guard text(index) == "opacity", text(index - 1) == ".", text(index + 1) == "(",
-                  tokens.indices.contains(index + 2), tokens[index + 2].kind == .number else { return false }
+                  tokens.indices.contains(index + 2), tokens[index + 2].kind == .number, text(index + 3) == ")" else { return false }
             if ["color", "white", "black"].contains(text(index - 2)) { return true }
             // `.palette(.x).opacity(`
             return text(index - 2) == ")" && text(index - 5) == "(" && text(index - 6) == "palette"

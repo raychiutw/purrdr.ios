@@ -335,22 +335,26 @@ private struct DataUsageOptionsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                switch sheet {
-                case .period:
-                    Picker("Period", selection: $model.period) {
-                        ForEach(DataUsagePeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                Group {
+                    switch sheet {
+                    case .period:
+                        Picker("Period", selection: $model.period) {
+                            ForEach(DataUsagePeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .accessibilityIdentifier("dataUsage.periodOptions")
+                    case .category:
+                        Picker("Category", selection: $model.category) {
+                            ForEach(DataUsageCategory.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .accessibilityIdentifier("dataUsage.categoryOptions")
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .accessibilityIdentifier("dataUsage.periodOptions")
-                case .category:
-                    Picker("Category", selection: $model.category) {
-                        ForEach(DataUsageCategory.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .accessibilityIdentifier("dataUsage.categoryOptions")
+            
                 }
+                .listRow()
             }
             .appGroupedList()
             .navigationTitle(sheet == .period ? Text("Period") : Text("Category"))

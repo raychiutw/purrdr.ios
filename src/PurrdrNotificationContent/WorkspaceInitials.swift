@@ -70,7 +70,7 @@ public enum WorkspaceInitials {
 public struct AgentAvatarStyle: Equatable, Sendable {
     /// 專屬字母;`nil` 時取顯示名稱的首字母(見 `resolveLetter`)。
     public var letter: String?
-    /// 色票 `avatar-1…6` 的編號(#1558);小工具與即時動態暫時用同編號的 `widget-avatar-*`(#1564 改掉)。
+    /// 色票 `avatar-1…6` 的編號(#1558);小工具與即時動態用同一組。
     public var paletteSlot: Int
 
     public init(letter: String?, paletteSlot: Int = 6) {
