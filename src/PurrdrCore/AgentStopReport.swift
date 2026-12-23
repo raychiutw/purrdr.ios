@@ -43,7 +43,7 @@ public struct AgentStopReport: Sendable, Equatable {
         case .backgroundOnly: .backgroundOnly
         case .nothingRunning: .nothingRunning
         case .blocked: .blocked
-        case .notStopped, .unrecognized: .notStopped
+        case .notStopped, .accepted, .unrecognized: .notStopped
         case .unreadable: .unreadable
         case .unsupported: .unsupported
         }

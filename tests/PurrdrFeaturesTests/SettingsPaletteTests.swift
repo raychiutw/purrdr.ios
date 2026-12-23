@@ -26,7 +26,7 @@ struct SettingsPaletteTests {
 
     @Test("清單容器宣告自己,列只呼叫 listRow(),顏色由容器決定(`SurfaceRuleTests.rowsFollowTheContainer`)")
     func containerDecidesRowSurface() throws {
-        let containers = try SourceScan.file("AppSurface.swift")
+        let containers = try SourceScan.file("AppContainers.swift")
         let grouped = try #require(containers.declaration("func", "appGroupedList"))
         let sheet = try #require(containers.declaration("func", "appSheetList"))
         #expect(grouped.contains(".appContainer(.groupedList)"))
@@ -37,7 +37,7 @@ struct SettingsPaletteTests {
     func redSwipeActionsShareOneModifier() throws {
         let sources = SourceScan.files(.features)
         #expect(sources.reduce(0) { $0 + $1.count("tint(WhiteTextFill.badge.color)") } == 1)
-        #expect(sources.reduce(0) { $0 + $1.count(".redSwipeAction()") } == 6)
+        #expect(sources.reduce(0) { $0 + $1.count(".redSwipeAction()") } == 7)
     }
 
     /// 系統 `LabeledContent` 的值是半透明次要色,在灰列底上只有約 3:1。

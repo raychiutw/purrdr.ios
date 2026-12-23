@@ -1,31 +1,4 @@
 {
-  "accentTint" : {
-    "dark" : "#6DB19A",
-    "darkHighContrast" : "#C6E1D8",
-    "light" : "#28705A",
-    "lightHighContrast" : "#175842"
-  },
-  "dataUsageCellular" : {
-    "system" : "systemGreen"
-  },
-  "dataUsageWifi" : {
-    "dark" : "#6DB19A",
-    "darkHighContrast" : "#C6E1D8",
-    "light" : "#217A5C",
-    "lightHighContrast" : "#175842"
-  },
-  "destructiveText" : {
-    "dark" : "#FF8A82",
-    "darkHighContrast" : "#FFD3CF",
-    "light" : "#D70015",
-    "lightHighContrast" : "#9C0010"
-  },
-  "onAccent" : {
-    "dark" : "#FFFFFF",
-    "darkHighContrast" : "#FFFFFF",
-    "light" : "#000000",
-    "lightHighContrast" : "#000000"
-  },
   "palette" : {
     "accent" : {
       "backgrounds" : [
@@ -71,6 +44,50 @@
         "lightHighContrast" : "#175842"
       },
       "role" : "text",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "accent-wash" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#C6E1D8",
+        "light" : "#28705A",
+        "lightHighContrast" : "#175842"
+      },
+      "elevated" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#C6E1D8",
+        "light" : "#28705A",
+        "lightHighContrast" : "#175842"
+      },
+      "role" : "surface",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "accent-wash-strong" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#C6E1D8",
+        "light" : "#28705A",
+        "lightHighContrast" : "#175842"
+      },
+      "elevated" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#C6E1D8",
+        "light" : "#28705A",
+        "lightHighContrast" : "#175842"
+      },
+      "role" : "surface",
       "underlayMinimum" : "1.0",
       "underlays" : [
 
@@ -208,6 +225,28 @@
 
       ]
     },
+    "avatar-dot-ring" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#808080",
+        "darkHighContrast" : "#808080",
+        "light" : "#808080",
+        "lightHighContrast" : "#808080"
+      },
+      "elevated" : {
+        "dark" : "#808080",
+        "darkHighContrast" : "#808080",
+        "light" : "#808080",
+        "lightHighContrast" : "#808080"
+      },
+      "role" : "decorative",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
     "badge" : {
       "backgrounds" : [
 
@@ -269,6 +308,78 @@
         "lightHighContrast" : "#6DB19A"
       },
       "role" : "surface",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "data-usage-cellular" : {
+      "backgrounds" : [
+        "page",
+        "surface-card",
+        "surface-list"
+      ],
+      "base" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#C6E1D8",
+        "light" : "#28705A",
+        "lightHighContrast" : "#175842"
+      },
+      "elevated" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#C6E1D8",
+        "light" : "#28705A",
+        "lightHighContrast" : "#175842"
+      },
+      "role" : "graphic",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "data-usage-other" : {
+      "backgrounds" : [
+        "page",
+        "surface-card",
+        "surface-list"
+      ],
+      "base" : {
+        "dark" : "#8E8E93",
+        "darkHighContrast" : "#AEAEB2",
+        "light" : "#6E6E73",
+        "lightHighContrast" : "#48484A"
+      },
+      "elevated" : {
+        "dark" : "#8E8E93",
+        "darkHighContrast" : "#AEAEB2",
+        "light" : "#6E6E73",
+        "lightHighContrast" : "#48484A"
+      },
+      "role" : "graphic",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "data-usage-wifi" : {
+      "backgrounds" : [
+        "page",
+        "surface-card",
+        "surface-list"
+      ],
+      "base" : {
+        "dark" : "#6181B7",
+        "darkHighContrast" : "#96ABCF",
+        "light" : "#3A5687",
+        "lightHighContrast" : "#2B4166"
+      },
+      "elevated" : {
+        "dark" : "#6181B7",
+        "darkHighContrast" : "#96ABCF",
+        "light" : "#3A5687",
+        "lightHighContrast" : "#2B4166"
+      },
+      "role" : "graphic",
       "underlayMinimum" : "1.0",
       "underlays" : [
 
@@ -372,12 +483,56 @@
         "lightHighContrast" : "#48484A"
       },
       "elevated" : {
-        "dark" : "#8D8D93",
+        "dark" : "#929298",
         "darkHighContrast" : "#C7C7CC",
         "light" : "#636366",
         "lightHighContrast" : "#48484A"
       },
       "role" : "text",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "media-backdrop" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#000000",
+        "darkHighContrast" : "#000000",
+        "light" : "#000000",
+        "lightHighContrast" : "#000000"
+      },
+      "elevated" : {
+        "dark" : "#000000",
+        "darkHighContrast" : "#000000",
+        "light" : "#000000",
+        "lightHighContrast" : "#000000"
+      },
+      "role" : "surface",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "needs-you-wash" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#FFB35C",
+        "darkHighContrast" : "#FFD69E",
+        "light" : "#9A4A00",
+        "lightHighContrast" : "#6E3300"
+      },
+      "elevated" : {
+        "dark" : "#FFB35C",
+        "darkHighContrast" : "#FFD69E",
+        "light" : "#9A4A00",
+        "lightHighContrast" : "#6E3300"
+      },
+      "role" : "surface",
       "underlayMinimum" : "1.0",
       "underlays" : [
 
@@ -449,6 +604,116 @@
 
       ]
     },
+    "on-fill" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "elevated" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "role" : "decorative",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "on-media" : {
+      "backgrounds" : [
+        "media-backdrop"
+      ],
+      "base" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "elevated" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "role" : "text",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "on-media-caption" : {
+      "backgrounds" : [
+        "media-backdrop"
+      ],
+      "base" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "elevated" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "role" : "text",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "on-media-dim" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "elevated" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "role" : "decorative",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "on-media-secondary" : {
+      "backgrounds" : [
+        "media-backdrop"
+      ],
+      "base" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "elevated" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#FFFFFF",
+        "lightHighContrast" : "#FFFFFF"
+      },
+      "role" : "text",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
     "page" : {
       "backgrounds" : [
 
@@ -472,6 +737,51 @@
 
       ]
     },
+    "photo-mark" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#5D6975",
+        "darkHighContrast" : "#3A434C",
+        "light" : "#4F5B66",
+        "lightHighContrast" : "#3A434C"
+      },
+      "elevated" : {
+        "dark" : "#5D6975",
+        "darkHighContrast" : "#3A434C",
+        "light" : "#4F5B66",
+        "lightHighContrast" : "#3A434C"
+      },
+      "role" : "surface",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "pressed-wash" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#000000",
+        "lightHighContrast" : "#000000"
+      },
+      "elevated" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#000000",
+        "lightHighContrast" : "#000000"
+      },
+      "role" : "surface",
+      "system" : "label",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
     "quote-bar" : {
       "backgrounds" : [
 
@@ -489,6 +799,28 @@
         "lightHighContrast" : "#8E8E93"
       },
       "role" : "decorative",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "search-highlight" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#C6E1D8",
+        "light" : "#28705A",
+        "lightHighContrast" : "#175842"
+      },
+      "elevated" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#C6E1D8",
+        "light" : "#28705A",
+        "lightHighContrast" : "#175842"
+      },
+      "role" : "surface",
       "underlayMinimum" : "1.0",
       "underlays" : [
 
@@ -754,6 +1086,165 @@
         "surface-list"
       ]
     },
+    "swipe-neutral" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#8E8E93",
+        "darkHighContrast" : "#AEAEB2",
+        "light" : "#8E8E93",
+        "lightHighContrast" : "#6C6C70"
+      },
+      "elevated" : {
+        "dark" : "#8E8E93",
+        "darkHighContrast" : "#AEAEB2",
+        "light" : "#8E8E93",
+        "lightHighContrast" : "#6C6C70"
+      },
+      "role" : "surface",
+      "system" : "systemGray",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "switch-on" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#175842",
+        "light" : "#6DB19A",
+        "lightHighContrast" : "#175842"
+      },
+      "elevated" : {
+        "dark" : "#6DB19A",
+        "darkHighContrast" : "#175842",
+        "light" : "#6DB19A",
+        "lightHighContrast" : "#175842"
+      },
+      "role" : "surface",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "terminal-key" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#2C2C2E",
+        "darkHighContrast" : "#363638",
+        "light" : "#F2F2F7",
+        "lightHighContrast" : "#EBEBF0"
+      },
+      "elevated" : {
+        "dark" : "#3A3A3C",
+        "darkHighContrast" : "#444446",
+        "light" : "#F2F2F7",
+        "lightHighContrast" : "#EBEBF0"
+      },
+      "role" : "surface",
+      "system" : "tertiarySystemGroupedBackground",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "terminal-key-ink-dimmed" : {
+      "backgrounds" : [
+        "terminal-key"
+      ],
+      "base" : {
+        "dark" : "#A4A4AB",
+        "darkHighContrast" : "#DBDBDF",
+        "light" : "#636366",
+        "lightHighContrast" : "#48484A"
+      },
+      "elevated" : {
+        "dark" : "#A4A4AB",
+        "darkHighContrast" : "#DBDBDF",
+        "light" : "#636366",
+        "lightHighContrast" : "#48484A"
+      },
+      "role" : "text",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "terminal-key-locked" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#48484A",
+        "darkHighContrast" : "#545456",
+        "light" : "#C7C7CC",
+        "lightHighContrast" : "#AEAEB2"
+      },
+      "elevated" : {
+        "dark" : "#48484A",
+        "darkHighContrast" : "#545456",
+        "light" : "#C7C7CC",
+        "lightHighContrast" : "#AEAEB2"
+      },
+      "role" : "surface",
+      "system" : "systemGray3",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "terminal-key-locked-pressed" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#636366",
+        "darkHighContrast" : "#7C7C80",
+        "light" : "#AEAEB2",
+        "lightHighContrast" : "#8E8E93"
+      },
+      "elevated" : {
+        "dark" : "#636366",
+        "darkHighContrast" : "#7C7C80",
+        "light" : "#AEAEB2",
+        "lightHighContrast" : "#8E8E93"
+      },
+      "role" : "surface",
+      "system" : "systemGray2",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
+    "terminal-key-pressed" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#3A3A3C",
+        "darkHighContrast" : "#444446",
+        "light" : "#D1D1D6",
+        "lightHighContrast" : "#BCBCC0"
+      },
+      "elevated" : {
+        "dark" : "#3A3A3C",
+        "darkHighContrast" : "#444446",
+        "light" : "#D1D1D6",
+        "lightHighContrast" : "#BCBCC0"
+      },
+      "role" : "surface",
+      "system" : "systemGray4",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
+    },
     "usage-ample" : {
       "backgrounds" : [
         "surface-chat",
@@ -827,35 +1318,57 @@
       "underlays" : [
 
       ]
-    }
-  },
-  "planUsage" : {
-    "ample" : {
-      "dark" : "#6DB19A",
-      "darkHighContrast" : "#C6E1D8",
-      "light" : "#6DB19A",
-      "lightHighContrast" : "#175842"
     },
-    "depleted" : {
-      "dark" : "#C98078",
-      "darkHighContrast" : "#EFAEA7",
-      "light" : "#B0645D",
-      "lightHighContrast" : "#843D38"
+    "usage-track" : {
+      "backgrounds" : [
+        "surface-chat",
+        "surface-card",
+        "surface-raised"
+      ],
+      "base" : {
+        "dark" : "#767680",
+        "darkHighContrast" : "#767680",
+        "light" : "#767680",
+        "lightHighContrast" : "#767680"
+      },
+      "elevated" : {
+        "dark" : "#767680",
+        "darkHighContrast" : "#767680",
+        "light" : "#767680",
+        "lightHighContrast" : "#767680"
+      },
+      "role" : "surface",
+      "system" : "tertiarySystemFill",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
     },
-    "low" : {
-      "dark" : "#FF9230",
-      "darkHighContrast" : "#FFA056",
-      "light" : "#9E6E40",
-      "lightHighContrast" : "#7D5230",
-      "systemInDark" : "systemOrange"
+    "usage-track-ink" : {
+      "backgrounds" : [
+
+      ],
+      "base" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#000000",
+        "lightHighContrast" : "#000000"
+      },
+      "elevated" : {
+        "dark" : "#FFFFFF",
+        "darkHighContrast" : "#FFFFFF",
+        "light" : "#000000",
+        "lightHighContrast" : "#000000"
+      },
+      "role" : "decorative",
+      "system" : "label",
+      "underlayMinimum" : "1.0",
+      "underlays" : [
+
+      ]
     }
   },
   "pushIconHex" : "#6DB19A",
-  "secondaryText" : {
-    "light" : "#636366",
-    "lightHighContrast" : "#48484A",
-    "systemInDark" : "secondaryLabel"
-  },
   "syntax" : {
     "attribute" : {
       "dark" : "#E6B450",
@@ -924,9 +1437,6 @@
       "lightHighContrast" : "#004468"
     }
   },
-  "usageTrack" : {
-    "system" : "tertiarySystemFill"
-  },
   "whiteTextFill" : [
     "badge",
     "avatar-1",
@@ -935,42 +1445,5 @@
     "avatar-4",
     "avatar-5",
     "avatar-6"
-  ],
-  "widgetAvatar" : {
-    "agy" : {
-      "highContrast" : "#3E5071",
-      "normal" : "#4A5F86",
-      "slot" : 2
-    },
-    "claude" : {
-      "highContrast" : "#6D4739",
-      "normal" : "#8A5A48",
-      "slot" : 1
-    },
-    "codex" : {
-      "highContrast" : "#554E46",
-      "normal" : "#6B6258",
-      "slot" : 4
-    },
-    "copilot" : {
-      "highContrast" : "#58496E",
-      "normal" : "#6A5884",
-      "slot" : 3
-    },
-    "gemini" : {
-      "highContrast" : "#3E5071",
-      "normal" : "#4A5F86",
-      "slot" : 2
-    },
-    "opencode" : {
-      "highContrast" : "#6D3A4F",
-      "normal" : "#8A4F66",
-      "slot" : 5
-    },
-    "unknown" : {
-      "highContrast" : "#505055",
-      "normal" : "#5A5A5F",
-      "slot" : 6
-    }
-  }
+  ]
 }

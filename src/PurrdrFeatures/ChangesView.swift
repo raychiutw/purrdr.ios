@@ -25,7 +25,7 @@ struct ChangesView: View {
         switch model.phase {
         case .loading:
             // 整頁第一次載入:骨架(#626)。
-            List { Section { RowsSkeleton(count: 5, identifier: "changes.loading") } }
+            List { Section { RowsSkeleton(count: 5, identifier: "changes.loading") }.listRow() }
                 .appGroupedList()
         case .failed(let problem):
             ChangesProblemView(problem: problem) { Task { await model.load() } }
@@ -59,6 +59,7 @@ struct ChangesView: View {
                     .textCase(nil)
                     .accessibilityIdentifier("changes.summary")
             }
+            .listRow()
         }
         .appGroupedList()
         .accessibilityIdentifier("changes.list")
@@ -85,14 +86,14 @@ private struct ChangedFileRow: View {
                 if let folder {
                     Text(verbatim: folder)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             Spacer(minLength: 8)
             if commentCount > 0 {
                 Label { Text(verbatim: "\(commentCount)") } icon: { Image(systemName: "text.bubble") }
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             if let stats = file.stats {
                 ChangeStatsText(stats: stats)
@@ -126,9 +127,9 @@ struct ChangeKindBadge: View {
     var body: some View {
         Text(verbatim: letter)
             .font(.purrdr(.identifier).weight(.bold))
-            .foregroundStyle(.primary)
+            .foregroundStyle(.palette(.ink))
             .frame(minWidth: 22, minHeight: 22)
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 5))
+            .surfaceMark(.chip, in: RoundedRectangle(cornerRadius: 5))
             .accessibilityLabel(Text(verbatim: Self.title(kind)))
     }
 
@@ -160,7 +161,7 @@ private struct ChangeStatsText: View {
     var body: some View {
         HStack(spacing: 4) {
             if stats.added > 0 { Text(verbatim: "+\(stats.added)").fontWeight(.semibold) }
-            if stats.removed > 0 { Text(verbatim: "−\(stats.removed)").foregroundStyle(.secondaryText) }
+            if stats.removed > 0 { Text(verbatim: "−\(stats.removed)").foregroundStyle(.palette(.inkSecondary)) }
         }
         .font(.purrdr(.command))
     }
@@ -247,7 +248,7 @@ struct ChangesFileView: View {
     private var content: some View {
         switch model.diff(of: path) {
         case .loading:
-            List { Section { RowsSkeleton(count: 6, identifier: "changes.diff.loading") } }
+            List { Section { RowsSkeleton(count: 6, identifier: "changes.diff.loading") }.listRow() }
                 .appGroupedList()
         case .failed(let problem):
             ChangesProblemView(problem: problem) { Task { await model.loadDiff(of: path) } }
@@ -329,7 +330,7 @@ private struct DiffLineRow: View {
     private var row: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(verbatim: line.number.map(String.init) ?? "")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(minWidth: 36, alignment: .trailing)
             Text(verbatim: line.kind == .hunkHeader || line.kind == .note ? line.text : line.diffText)
                 .foregroundStyle(style)
@@ -340,14 +341,14 @@ private struct DiffLineRow: View {
         .font(.purrdr(.command))
         .padding(.horizontal, 12)
         .padding(.vertical, 3)
-        .background(isSelected ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear))
+        .background(isSelected ? AnyShapeStyle(.surfaceMark(.chip)) : AnyShapeStyle(.clear))
         .contentShape(Rectangle())
     }
 
     private var style: AnyShapeStyle {
         switch line.kind {
-        case .added, .context: AnyShapeStyle(.primary)
-        case .removed, .hunkHeader, .note: AnyShapeStyle(.secondaryText)
+        case .added, .context: AnyShapeStyle(.palette(.ink))
+        case .removed, .hunkHeader, .note: AnyShapeStyle(.palette(.inkSecondary))
         }
     }
 
@@ -372,15 +373,14 @@ private struct ReviewCommentCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Your Comment · Line \(comment.line.number ?? 0)")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 Text(verbatim: comment.body)
                     .font(.subheadline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.palette(.ink))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(10)
-            .background(AppSurface.page, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
+            .box(RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -402,28 +402,31 @@ private struct ChangesCommentEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text(verbatim: line.diffText)
-                        .font(.purrdr(.command))
-                        .foregroundStyle(.secondaryText)
-                }
-                Section {
-                    TextField("Comment", text: $text, axis: .vertical)
-                        .inputFieldTint()
-                        .lineLimit(3...10)
-                        .focused($focused)
-                        .accessibilityIdentifier("changes.comment.field")
-                }
-                if model.comment(on: line, in: path) != nil {
+                Group {
                     Section {
-                        Button("Delete Comment", role: .destructive) {
-                            model.setComment("", on: line, in: path)
-                            dismiss()
+                        Text(verbatim: line.diffText)
+                            .font(.purrdr(.command))
+                            .foregroundStyle(.palette(.inkSecondary))
+                    }
+                    Section {
+                        TextField("Comment", text: $text, axis: .vertical)
+                            .inputFieldTint()
+                            .lineLimit(3...10)
+                            .focused($focused)
+                            .accessibilityIdentifier("changes.comment.field")
+                    }
+                    if model.comment(on: line, in: path) != nil {
+                        Section {
+                            Button("Delete Comment", role: .destructive) {
+                                model.setComment("", on: line, in: path)
+                                dismiss()
+                            }
+                            .destructiveListAction()
+                            .accessibilityIdentifier("changes.comment.delete")
                         }
-                        .destructiveListAction()
-                        .accessibilityIdentifier("changes.comment.delete")
                     }
                 }
+                .listRow()
             }
             .appGroupedList()
             .navigationTitle(Text("Line \(line.number ?? 0)"))
@@ -459,7 +462,7 @@ private struct ChangesReviewBar: View {
             VStack(spacing: 8) {
                 Text("\(model.comments.count) comments in \(model.commentedFileCount) files")
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("changes.review.summary")
                 Button {
                     if let message = model.takeReview() { submit(message) }
@@ -472,7 +475,7 @@ private struct ChangesReviewBar: View {
                 if !model.canSendReview {
                     Text("You can’t send to this agent right now.")
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             .frame(maxWidth: .infinity)

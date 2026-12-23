@@ -98,7 +98,7 @@ struct SystemSurfaceUsageTests {
 
     @Test("AppSurface 沒有自己的深色分支,tab 選取沒有自訂色")
     func noCustomDarkBranchOrTabSelection() throws {
-        let surface = try SourceScan.file("AppSurface.swift")
+        let surface = try SourceScan.file("AppContainers.swift")
         #expect(!surface.contains("*userInterfaceStyle*"), "AppSurface 直接對應系統語意色,不依深淺色分支")
         let tab = SourceScan.find(["*tabSelection*"], in: Self.features())
         #expect(tab.isEmpty, "tab 選取態交給系統以主色畫:\n\(SourceScan.report(tab))")

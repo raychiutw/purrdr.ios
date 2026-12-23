@@ -1,6 +1,5 @@
 #if os(iOS)
 import Foundation
-import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrDesign
 import SwiftUI
@@ -18,20 +17,12 @@ struct ColorResolvedBaselineTests {
 
     static func colors() -> [String: UIColor] {
         var result: [String: UIColor] = [:]
-        // 色票清單的 34 個(含底色;畫面的 `PaletteToken` 只剩前景與控制項填色,#1596),和 `Token.paletteCases` 同一段。
-        for token in Token.allCases.prefix(34) { result["palette.\(token.rawValue)"] = TransitionPalette.color(token.rawValue).uiColor }
+        // 語法色以外的色票(含底色;畫面的 `PaletteToken` 只有前景與控制項填色),語法色在下面另列。
+        for token in Token.allCases where !token.rawValue.hasPrefix("syntax-") {
+            result["palette.\(token.rawValue)"] = TransitionPalette.color(token.rawValue).uiColor
+        }
         for kind in CodeSyntaxPalette.allKinds { result["syntax.\(kind)"] = UIColor(CodeSyntaxPalette.color(for: kind)) }
-        result["secondaryText"] = UIColor(Color.secondaryText)
-        result["destructiveText"] = UIColor(Color.destructiveText)
-        result["onAccent"] = UIColor(Color.onAccent)
         result["selectionTint"] = UIColor.selectionTint
-        result["accentTint"] = AccessibleColors.accent.uiColor
-        result["dataUsageWifi"] = AccessibleColors.dataUsageWifi.uiColor
-        result["dataUsageCellular"] = UIColor(Color.dataUsageCellular)
-        result["usageTrack"] = UIColor(AccessibleColors.usageTrack)
-        result["planUsage.ample"] = AccessibleColors.planUsage(.ample).uiColor
-        result["planUsage.low"] = AccessibleColors.planUsage(.low).uiColor
-        result["planUsage.depleted"] = AccessibleColors.planUsage(.depleted).uiColor
         for (index, fill) in WhiteTextFill.all.enumerated() { result["whiteTextFill.\(index)"] = UIColor(fill.color) }
         return result
     }

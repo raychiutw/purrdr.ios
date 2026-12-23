@@ -33,6 +33,14 @@ enum DesignExport {
         }
     }
 
+    /// 值沿用別的 token 的那一筆(別名,或另疊不透明度)。
+    static func referenced(_ spec: TokenSpec) -> Token? {
+        switch spec.source {
+        case .alias(let target), .faded(let target, _): target
+        default: nil
+        }
+    }
+
     // MARK: JSON
 
     static func entry(_ token: Token) -> [String: Any] {
@@ -40,7 +48,7 @@ enum DesignExport {
         var values: [String: Any] = [:]
         var elevated: [String: Any] = [:]
         for theme in themes {
-            if case .alias(let target) = spec.source {
+            if let target = referenced(spec) {
                 values[theme.id] = "{\(target.rawValue)}"
             } else {
                 values[theme.id] = theme.value(token.shade).hex
@@ -62,7 +70,7 @@ enum DesignExport {
         switch spec.source {
         case .system(let color, _, _, _): result["system"] = "\(color)"
         case .systemInDark(let color, _, _, _): result["systemInDark"] = "\(color)"
-        case .fixed, .alias: break
+        case .fixed, .alias, .faded: break
         }
         if token.opacity != .opaque {
             result["opacity"] = Dictionary(uniqueKeysWithValues: themes.map {

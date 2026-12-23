@@ -20,7 +20,7 @@ struct PressableButtonStyle: ButtonStyle {
                 switch highlight {
                 case .neutralFillOver:
                     // 疊在卡片內容上,要半透明。
-                    shape.fill(.palette(.ink).opacity(0.08)).allowsHitTesting(false)
+                    shape.fill(.palette(.pressedWash)).allowsHitTesting(false)
                 case .neutralFillBehind, .dimmed, nil:
                     EmptyView()
                 }

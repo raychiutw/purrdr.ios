@@ -48,7 +48,7 @@ struct UsageRingView: View {
                     .controlSize(.small)
                     .accessibilityIdentifier("conversation.usage.loading")
             } else {
-                Circle().stroke(.palette(.ink).opacity(0.1), lineWidth: lineWidth)
+                Circle().stroke(.palette(.usageTrackInk), lineWidth: lineWidth)
                 if let summary = state.summary {
                     Circle()
                         .trim(from: 0, to: summary.fraction)

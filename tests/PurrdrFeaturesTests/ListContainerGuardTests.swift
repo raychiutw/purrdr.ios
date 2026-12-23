@@ -28,7 +28,7 @@ struct ListContainerGuardTests {
             }
         }
         // 列底只由容器決定(`listRow()`／`clearRow()`);畫面不自己指定。唯一例外是容器本身(`AppSurface`)。
-        if file.name != "AppSurface.swift" {
+        if file.name != "AppContainers.swift" {
             for match in file.matches(".listRowBackground(") {
                 result.append(Violation(line: tokens[match.range.lowerBound].line, rule: "自己指定列底"))
             }

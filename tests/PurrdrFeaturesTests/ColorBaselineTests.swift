@@ -2,7 +2,6 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrDesign
-import PurrdrNotificationContent
 import Testing
 @testable import PurrdrDesign
 @testable import PurrdrFeatures
@@ -20,15 +19,9 @@ struct ColorBaselineTests {
     static func name(_ color: SystemColor) -> String {
         switch color {
         case .orange: "systemOrange"
-        case .green: "systemGreen"
         case .tertiaryFill: "tertiarySystemFill"
         default: "\(color)"
         }
-    }
-
-    static func systemName(_ token: String, inDark: Bool = false) -> String {
-        let color = TransitionPalette.color(token)
-        return (inDark ? color.systemInDark : color.system).map(name) ?? "無"
     }
 
     static func quad(_ palette: ContrastPalette) -> [String: Any] {
@@ -53,33 +46,9 @@ struct ColorBaselineTests {
         }
         var syntax: [String: Any] = [:]
         for kind in CodeSyntaxPalette.allKinds { syntax["\(kind)"] = quad(CodeSyntaxPalette.palette(for: kind)) }
-        var widgetAvatar: [String: Any] = [:]
-        for code in ["claude", "codex", "gemini", "opencode", "copilot", "agy", "unknown"] {
-            let style = AgentAvatarStyle.style(forAgent: code)
-            let shade = TransitionPalette.color("widget-avatar-\(style.paletteSlot)").shade!
-            widgetAvatar[code] = [
-                "normal": hex(ThemeColor(shade.light)), "highContrast": hex(ThemeColor(shade.lightHighContrast)), "slot": style.paletteSlot,
-            ]
-        }
         return [
             "palette": palette,
             "syntax": syntax,
-            "widgetAvatar": widgetAvatar,
-            "secondaryText": [
-                "light": hex(AccessibleColors.secondaryTextLight.normal),
-                "lightHighContrast": hex(AccessibleColors.secondaryTextLight.highContrast),
-                "systemInDark": systemName("secondary-text", inDark: true),
-            ],
-            "accentTint": quad(AccessibleColors.accent),
-            "onAccent": quad(AccessibleColors.onAccent),
-            "destructiveText": quad(AccessibleColors.destructiveText),
-            "dataUsageWifi": quad(AccessibleColors.dataUsageWifi),
-            "dataUsageCellular": ["system": systemName("data-usage-cellular")],
-            "usageTrack": ["system": systemName("usage-track")],
-            "planUsage": [
-                "ample": quad(AccessibleColors.planUsage(.ample)), "low": quad(AccessibleColors.planUsage(.low)),
-                "depleted": quad(AccessibleColors.planUsage(.depleted)),
-            ],
             "pushIconHex": PushHostIconColor.accent,
             "whiteTextFill": WhiteTextFill.all.map(\.token.rawValue),
         ]

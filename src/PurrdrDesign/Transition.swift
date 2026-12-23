@@ -21,7 +21,7 @@ public enum ColorRole: Sendable {
 /// 表格用到的系統語意色。
 public enum SystemColor: Sendable {
     case systemGroupedBackground, systemBackground, secondarySystemGroupedBackground, separator, label, secondaryLabel
-    case orange, green, tertiaryFill
+    case orange, tertiaryFill, systemGray, systemGray2, systemGray3, systemGray4, tertiarySystemGroupedBackground
 }
 
 public struct TransitionRGB: Hashable, Sendable {
@@ -61,6 +61,8 @@ public struct TransitionColor: Sendable {
     public let system: SystemColor?
     /// 深色外觀用這個系統色。
     public let systemInDark: SystemColor?
+    /// 表格另疊的不透明度(系統色本身的半透明不在此)。
+    let fade: Opacity
 }
 
 public enum TransitionPalette {
@@ -77,15 +79,20 @@ extension TransitionColor {
         let spec = token.spec
         var system: SystemColor?
         var systemInDark: SystemColor?
+        var fade = Opacity.opaque
         switch spec.source {
         case .system(let color, _, _, _): system = color
         case .systemInDark(let color, _, _, _): systemInDark = color
-        case .fixed, .alias: break
+        case .fixed(_, _, let opacity): fade = opacity
+        case .alias(let target): fade = TransitionColor(target).fade
+        case .faded(let target, let opacity):
+            let base = TransitionColor(target)
+            (system, systemInDark, fade) = (base.system, base.systemInDark, opacity)
         }
         self.init(
             name: token.rawValue, role: spec.role, backgrounds: spec.on.map(\.rawValue),
             standsOutFrom: spec.standsOut?.from.map(\.rawValue) ?? [], standsOutMinimum: spec.standsOut?.minimum ?? 1,
             shade: TransitionShade(token.shade), elevated: TransitionShade(token.elevatedShade),
-            system: system, systemInDark: systemInDark)
+            system: system, systemInDark: systemInDark, fade: fade)
     }
 }

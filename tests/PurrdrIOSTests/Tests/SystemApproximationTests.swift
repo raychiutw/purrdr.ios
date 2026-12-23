@@ -10,7 +10,7 @@ struct SystemApproximationTests {
     nonisolated static let systemTokens = Token.allCases.filter {
         switch $0.spec.source {
         case .system, .systemInDark: true
-        case .fixed, .alias: false
+        case .fixed, .alias, .faded: false
         }
     }
 
@@ -27,7 +27,7 @@ struct SystemApproximationTests {
         switch token.spec.source {
         case .system(let system, _, _, _): (color, darkOnly) = (system, false)
         case .systemInDark(let system, _, _, _): (color, darkOnly) = (system, true)
-        case .fixed, .alias: return
+        case .fixed, .alias, .faded: return
         }
         let appearances = [(false, false), (true, false), (false, true), (true, true)]
         for (dark, high, elevated) in appearances.flatMap({ [($0.0, $0.1, false), ($0.0, $0.1, true)] }) where dark || !darkOnly {

@@ -54,7 +54,7 @@ struct SmallControlsUsageTests {
     @Test("用量面板是系統 Section:不自畫圓角卡片底")
     func usagePanelUsesSections() throws {
         let usage = try SourceScan.file("ConversationUsageViews.swift")
-        #expect(!usage.contains("AppSurface.groupedRow"))
+        #expect(!usage.contains(".listRowBackground("))
         #expect(usage.contains(#"Text("This Chat").sheetGlassText()"#))
     }
 

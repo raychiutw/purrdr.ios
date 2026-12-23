@@ -9,7 +9,7 @@ struct FillTintGuardTests {
         let surface = try #require(SourceScan.files(.design).first { $0.name == "SurfaceViews.swift" })
         #expect(surface.matches("modifier(ContainerModifier(container: container)).toggleStyle(AppSwitchStyle())").count == 1)
         let style = try #require(surface.declaration("struct", "AppSwitchStyle"))
-        #expect(style.contains("tint(AccentFillStyle())"))
+        #expect(style.contains("tint(Token.switchOn.color)"))
     }
 
     @Test("底部分頁列的選取色是填色角色")

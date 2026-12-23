@@ -22,12 +22,16 @@ struct PaletteTests {
 
     static let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
 
-    @Test("token 名稱就是色票清單的 34 個")
+    @Test("token 名稱就是色票清單(語法色除外)")
     func names() {
         let expected = """
         page surface-chat surface-card surface-field surface-list surface-selected surface-inset surface-raised separator ink ink-secondary \
         accent on-accent accent-text bubble-user on-bubble-user bubble-agent on-bubble-agent status-working status-needs-you \
-        status-idle destructive usage-ample usage-low usage-depleted badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6
+        status-idle destructive usage-ample usage-low usage-depleted badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6 \
+        switch-on data-usage-wifi data-usage-cellular data-usage-other usage-track accent-wash accent-wash-strong search-highlight \
+        needs-you-wash pressed-wash usage-track-ink media-backdrop on-media on-media-secondary on-media-caption on-media-dim photo-mark \
+        on-fill avatar-dot-ring swipe-neutral terminal-key terminal-key-pressed terminal-key-locked terminal-key-locked-pressed \
+        terminal-key-ink-dimmed
         """.split(separator: " ").map(String.init)
         #expect(Token.paletteCases.map(\.rawValue) == expected)
     }

@@ -180,7 +180,7 @@ struct SourceScanTests {
     }
 
     @Test("整檔切片的索引與固定字串快篩,結果和逐位置比對一樣(#1625)", arguments: [
-        "Capsule()", ".frame(width:", "*Error*", "\"*.circle*\"", ".tint(.red)", "Button(", "func body", "NoSuchThing()",
+        "Capsule()", ".frame(width:", "*Error*", "\"*.circle*\"", ".tint(", "Button(", "func body", "NoSuchThing()",
     ])
     func indexedMatchingEqualsLinearMatching(pattern: String) {
         var total = 0

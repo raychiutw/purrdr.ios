@@ -260,9 +260,9 @@ struct AttachmentStrip: View {
                 .overlay {
                     Image(systemName: "play.fill")
                         .font(.caption2)
-                        .foregroundStyle(WhiteTextFill.photoMark.textColor)
+                        .foregroundStyle(PaletteToken.onFill.color)
                         .padding(5)
-                        .background(WhiteTextFill.photoMark.color.opacity(WhiteTextFill.photoMarkOpacity), in: Circle())
+                        .background(PaletteToken.photoMark.color, in: Circle())
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 10))
         } else {
@@ -520,12 +520,12 @@ struct AttachPanel: View {
                 .foregroundStyle(.palette(.onAccent))
                 .frame(width: 24, height: 24)
                 .background(.palette(.accent), in: .circle)
-                .overlay(Circle().strokeBorder(WhiteTextFill.photoMark.textColor, lineWidth: 2))
+                .overlay(Circle().strokeBorder(PaletteToken.onFill.color, lineWidth: 2))
                 .shadow(radius: 2)
         } else {
             Circle()
-                .fill(WhiteTextFill.photoMark.color.opacity(WhiteTextFill.photoMarkOpacity))
-                .overlay(Circle().strokeBorder(WhiteTextFill.photoMark.textColor, lineWidth: 2))
+                .fill(PaletteToken.photoMark.color)
+                .overlay(Circle().strokeBorder(PaletteToken.onFill.color, lineWidth: 2))
                 .frame(width: 24, height: 24)
                 .shadow(radius: 2)
         }

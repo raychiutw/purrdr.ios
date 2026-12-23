@@ -65,7 +65,7 @@ struct IconColorUsageTests {
 
     @Test("清單共用修飾器把 Label 圖示上主色")
     func sharedListModifiersUseMonochromeLabels() throws {
-        let surface = try SourceScan.file("AppSurface.swift")
+        let surface = try SourceScan.file("AppContainers.swift")
         for name in ["appGroupedList", "appSheetList"] {
             let body = try #require(surface.declaration("func", name), "找不到 \(name)")
             #expect(body.contains(".labelStyle(.brandIcon)"), "\(name) 要套 .labelStyle(.brandIcon)")

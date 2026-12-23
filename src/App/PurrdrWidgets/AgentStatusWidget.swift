@@ -45,6 +45,7 @@ struct AgentStatusWidgetView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // 整張只能點開:有「需要你」開到第一個需要你的 Agent,否則開 app。
             .widgetURL(entry.content.rows.first.map { LiveActivityLink(row: $0).url } ?? LiveActivityLink.overviewURL)
+            // palette:exempt 桌面小工具的底由系統決定(著色模式會換掉)
             .containerBackground(.fill.tertiary, for: .widget)
     }
 }

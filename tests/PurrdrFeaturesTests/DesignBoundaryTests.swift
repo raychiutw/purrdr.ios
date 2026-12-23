@@ -29,11 +29,10 @@ struct DesignBoundaryTests {
     @Test("暫時出口只有轉接檔用得到")
     func transitionExportsAreUsedOnlyByAdapters() {
         #expect(Self.files(in: "src", mentioning: "TransitionPalette.", matching: { $0.containsBytes("TransitionPalette.") }) == [
-            "src/PurrdrFeatures/Palette.swift", "src/PurrdrFeatures/AccessibleColors.swift",
-            "src/PurrdrFeatures/DataUsageCellularColor.swift", "src/App/PurrdrWidgets/AgentWidgetViews.swift",
+            "src/PurrdrFeatures/Palette.swift",
         ])
         #expect(Self.files(in: "src", mentioning: "ContrastPalette(named:", matching: { $0.containsBytes("ContrastPalette(named:") }) == [
-            "src/PurrdrFeatures/AccessibleColors.swift", "src/PurrdrFeatures/Palette+Syntax.swift",
+            "src/PurrdrFeatures/Palette+Syntax.swift",
         ])
     }
 
@@ -77,6 +76,8 @@ struct DesignBoundaryTests {
         let surfaces: Set<Token> = [
             .page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised,
             .bubbleUser, .bubbleAgent, .disabledFill,
+            // 只由 `PurrdrDesign` 的修飾用到。
+            .switchOn, .terminalKey, .terminalKeyPressed, .terminalKeyLocked, .terminalKeyLockedPressed,
         ]
         #expect(PaletteToken.allCases.map(\.rawValue) == Token.paletteCases.filter { !surfaces.contains($0) }.map(\.rawValue))
     }

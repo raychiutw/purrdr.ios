@@ -3,13 +3,79 @@ import PurrdrCore
 import PurrdrDesign
 import SwiftUI
 
+/// 註記卡片的版面規則(純值,#1564):輔助使用字級動作直排、卡片限高捲動;其他字級排一列,放不下收進「更多」。
+struct YouShouldKnowNoteLayout: Equatable {
+    enum Action: Hashable, Sendable {
+        case learnMore, knewIt, discuss
+    }
+
+    struct Overflow: Equatable {
+        var primary: Action
+        var menu: [Action]
+    }
+
+    static let maximumHeight: CGFloat = 280
+
+    /// 直排的動作(依序);`nil` 是排一列。
+    let stacked: [Action]?
+    /// 排一列放不下時的分配;直排沒有。
+    let overflow: Overflow?
+    let scrolls: Bool
+    let actions: [Action]
+
+    init(isAccessibilitySize: Bool, offersLearnMore: Bool) {
+        let actions = Self.actions(offersLearnMore: offersLearnMore)
+        self.actions = actions
+        scrolls = isAccessibilitySize
+        stacked = isAccessibilitySize ? actions : nil
+        overflow = isAccessibilitySize ? nil : Overflow(primary: actions[0], menu: Array(actions.dropFirst()))
+    }
+
+    /// 畫面與 VoiceOver 的順序。
+    static func actions(offersLearnMore: Bool) -> [Action] {
+        offersLearnMore ? [.learnMore, .knewIt, .discuss] : [.knewIt, .discuss]
+    }
+
+    static func height(forContent content: CGFloat?) -> CGFloat {
+        min(content ?? maximumHeight, maximumHeight)
+    }
+}
+
 /// 輸入列上方的註記(#37 故事 50):內容層卡片，動作「深入了解」「早就知道」「在聊天中討論」「略過」。
 struct YouShouldKnowNoteView: View {
     let note: YouShouldKnowNote
     let model: YouShouldKnowModel
     let conversation: ConversationModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var contentHeight: CGFloat?
 
     var body: some View {
+        sized
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // 同 slash 選單：不透明的面板(#67 audit)。原本的 `.background.secondary`(#F2F2F7)上
+            // tint 文字按鈕(#D91E36)只有 4.49:1;半透明填色則會透出後面捲動中的訊息。
+            .panel(RoundedRectangle(cornerRadius: 16))
+            // 文字按鈕用 `accent-text`(主色綠在白底上不到 4.5:1,#1560)。
+            .tint(.palette(.accentText))
+            .accessibilityElement(children: .contain)
+            .youShouldKnowConsent(model)
+    }
+
+    @ViewBuilder
+    private var sized: some View {
+        if layout.scrolls {
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: YouShouldKnowNoteLayout.height(forContent: contentHeight))
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 4) {
             // 略過放標題列右上的 ✕,其他動作排成一列：不直排佔掉對話可視區。
             HStack(alignment: .center, spacing: 8) {
@@ -54,54 +120,48 @@ struct YouShouldKnowNoteView: View {
                     .font(.footnote)
                     .foregroundStyle(.palette(.inkSecondary))
             }
-            // 放不下一列時，第一個動作之外收進「更多」選單，不改成直排。
+            actionBar
+                .font(.subheadline)
+                .buttonStyle(.borderless)
+                .disabled(model.isWorking)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var layout: YouShouldKnowNoteLayout {
+        // 「深入了解」要主機能把 view 換成「已解釋」;沒有就只剩「早就知道」。
+        YouShouldKnowNoteLayout(
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            offersLearnMore: note.canLearnMore && model.canPerform(.learnMore))
+    }
+
+    @ViewBuilder
+    private var actionBar: some View {
+        if let stacked = layout.stacked {
+            VStack(alignment: .leading, spacing: 4) { buttons(stacked) }
+        } else if let overflow = layout.overflow {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { actions }
+                HStack(spacing: 16) { buttons(layout.actions) }
                 HStack(spacing: 16) {
-                    primaryAction
-                    Menu { secondaryActions } label: { HitTarget("More") }
+                    button(overflow.primary)
+                    Menu { buttons(overflow.menu) } label: { HitTarget("More") }
                         .accessibilityIdentifier("youShouldKnow.more")
                 }
             }
-            .font(.subheadline)
-            .buttonStyle(.borderless)
-            .disabled(model.isWorking)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // 同 slash 選單：不透明的面板(#67 audit)。原本的 `.background.secondary`(#F2F2F7)上
-        // tint 文字按鈕(#D91E36)只有 4.49:1;半透明填色則會透出後面捲動中的訊息。
-        .panel(RoundedRectangle(cornerRadius: 16))
-        // 文字按鈕用 `accent-text`(主色綠在白底上不到 4.5:1,#1560)。
-        .tint(.palette(.accentText))
-        .accessibilityElement(children: .contain)
-        .youShouldKnowConsent(model)
     }
 
-    /// 「深入了解」要主機能把 view 換成「已解釋」;沒有就只剩「早就知道」。
-    private var offersLearnMore: Bool { note.canLearnMore && model.canPerform(.learnMore) }
-
-    @ViewBuilder
-    private var actions: some View {
-        if offersLearnMore {
-            learnMore
-        }
-        knewIt
-        discuss
-    }
-
-    /// 放不下一列時留在外面的動作。
-    @ViewBuilder
-    private var primaryAction: some View {
-        if offersLearnMore { learnMore } else { knewIt }
+    private func buttons(_ actions: [YouShouldKnowNoteLayout.Action]) -> some View {
+        ForEach(actions, id: \.self) { button($0) }
     }
 
     @ViewBuilder
-    private var secondaryActions: some View {
-        if offersLearnMore {
-            knewIt
+    private func button(_ action: YouShouldKnowNoteLayout.Action) -> some View {
+        switch action {
+        case .learnMore: learnMore
+        case .knewIt: knewIt
+        case .discuss: discuss
         }
-        discuss
     }
 
     private var learnMore: some View {

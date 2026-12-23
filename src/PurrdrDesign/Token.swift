@@ -37,14 +37,32 @@ enum Token: String, CaseIterable, Sendable {
     case avatar5 = "avatar-5"
     case avatar6 = "avatar-6"
 
-    // MARK: 色票清單以外的顏色(#1564 併進色票或改名)
-    case secondaryText = "secondary-text"
-    case destructiveText = "destructive-text"
-    case accentTint = "accent-tint"
-    case brandSolid = "brand-solid"
+    // MARK: 色票收尾(#1564)
+    case switchOn = "switch-on"
     case dataUsageWifi = "data-usage-wifi"
     case dataUsageCellular = "data-usage-cellular"
+    case dataUsageOther = "data-usage-other"
     case usageTrack = "usage-track"
+    case accentWash = "accent-wash"
+    case accentWashStrong = "accent-wash-strong"
+    case searchHighlight = "search-highlight"
+    case needsYouWash = "needs-you-wash"
+    case pressedWash = "pressed-wash"
+    case usageTrackInk = "usage-track-ink"
+    case mediaBackdrop = "media-backdrop"
+    case onMedia = "on-media"
+    case onMediaSecondary = "on-media-secondary"
+    case onMediaCaption = "on-media-caption"
+    case onMediaDim = "on-media-dim"
+    case photoMark = "photo-mark"
+    case onFill = "on-fill"
+    case avatarDotRing = "avatar-dot-ring"
+    case swipeNeutral = "swipe-neutral"
+    case terminalKey = "terminal-key"
+    case terminalKeyPressed = "terminal-key-pressed"
+    case terminalKeyLocked = "terminal-key-locked"
+    case terminalKeyLockedPressed = "terminal-key-locked-pressed"
+    case terminalKeyInkDimmed = "terminal-key-ink-dimmed"
 
     // MARK: 程式碼上色(#769)
     case syntaxKeyword = "syntax-keyword"
@@ -59,11 +77,4 @@ enum Token: String, CaseIterable, Sendable {
     case syntaxVariable = "syntax-variable"
     case syntaxBuiltIn = "syntax-built-in"
 
-    // MARK: 小工具與即時動態的舊頭像底色(編號同 `avatar-1…6`;#1564 改用 `avatar-*` 後刪除)
-    case widgetAvatar1 = "widget-avatar-1"
-    case widgetAvatar2 = "widget-avatar-2"
-    case widgetAvatar3 = "widget-avatar-3"
-    case widgetAvatar4 = "widget-avatar-4"
-    case widgetAvatar5 = "widget-avatar-5"
-    case widgetAvatar6 = "widget-avatar-6"
 }

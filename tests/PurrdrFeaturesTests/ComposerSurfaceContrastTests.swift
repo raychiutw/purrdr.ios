@@ -74,7 +74,7 @@ struct ComposerSurfaceContrastTests {
 
     @Test("sheetGlassText 是 ink,對量到的玻璃達標")
     func sheetGlassTextIsInk() throws {
-        let file = try SourceScan.file("AppSurface.swift")
+        let file = try SourceScan.file("AppContainers.swift")
         #expect(file.contains("func sheetGlassText() -> some View { foregroundStyle(.palette(.ink)) }"))
         for (appearance, fills) in Self.sheetGlass {
             try Self.expectReadable(.ink, on: fills, appearance, "sheet 標題與註腳")
