@@ -9,51 +9,55 @@ struct DevicePublicKeyView: View {
 
     var body: some View {
         List {
-            Section {
-                Text(verbatim: publicKey.openSSH)
-                    .font(.purrdr(.codeBlock))
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("deviceKey.publicKey")
-                Button("Copy Public Key", systemImage: "document.on.document") { Clipboard.copy(publicKey.openSSH) }
-                    .listAction()
-                    .accessibilityIdentifier("deviceKey.copy")
-                ShareLink(item: publicKey.openSSH) {
-                    Label("Share Public Key", systemImage: "square.and.arrow.up")
-                }
-                .accessibilityIdentifier("deviceKey.share")
-            } header: {
-                Text("Public Key")
-                    .foregroundStyle(.secondaryText)
-            }
-
-            Section {
-                Text(verbatim: publicKey.fingerprint.description)
-                    .font(.purrdr(.codeBlock))
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("deviceKey.fingerprint")
-            } header: {
-                Text("Fingerprint")
-                    .foregroundStyle(.secondaryText)
-            }
-
-            ForEach(AuthorizedKeyCommand.Platform.allCases, id: \.self) { platform in
-                let command = AuthorizedKeyCommand.command(adding: publicKey, on: platform)
+            Group {
                 Section {
-                    Text(verbatim: command)
-                        .font(.purrdr(.command))
+                    Text(verbatim: publicKey.openSSH)
+                        .font(.purrdr(.codeBlock))
                         .textSelection(.enabled)
-                        .accessibilityIdentifier("deviceKey.command.\(platform.identifier)")
-                    Button("Copy Command", systemImage: "document.on.document") { Clipboard.copy(command) }
+                        .accessibilityIdentifier("deviceKey.publicKey")
+                    Button("Copy Public Key", systemImage: "document.on.document") { Clipboard.copy(publicKey.openSSH) }
                         .listAction()
-                        .accessibilityIdentifier("deviceKey.copyCommand.\(platform.identifier)")
+                        .accessibilityIdentifier("deviceKey.copy")
+                    ShareLink(item: publicKey.openSSH) {
+                        Label("Share Public Key", systemImage: "square.and.arrow.up")
+                    }
+                    .listAction()
+                    .accessibilityIdentifier("deviceKey.share")
                 } header: {
-                    Text(platform.title)
-                        .foregroundStyle(.secondaryText)
-                } footer: { // help:exempt (c) 主機上的步驟
-                    Text(platform.footer(username: username))
-                        .foregroundStyle(.secondaryText)
+                    Text("Public Key")
+                        .foregroundStyle(.palette(.inkSecondary))
+                }
+
+                Section {
+                    Text(verbatim: publicKey.fingerprint.description)
+                        .font(.purrdr(.codeBlock))
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("deviceKey.fingerprint")
+                } header: {
+                    Text("Fingerprint")
+                        .foregroundStyle(.palette(.inkSecondary))
+                }
+
+                ForEach(AuthorizedKeyCommand.Platform.allCases, id: \.self) { platform in
+                    let command = AuthorizedKeyCommand.command(adding: publicKey, on: platform)
+                    Section {
+                        Text(verbatim: command)
+                            .font(.purrdr(.command))
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("deviceKey.command.\(platform.identifier)")
+                        Button("Copy Command", systemImage: "document.on.document") { Clipboard.copy(command) }
+                            .listAction()
+                            .accessibilityIdentifier("deviceKey.copyCommand.\(platform.identifier)")
+                    } header: {
+                        Text(platform.title)
+                            .foregroundStyle(.palette(.inkSecondary))
+                    } footer: { // help:exempt (c) 主機上的步驟
+                        Text(platform.footer(username: username))
+                            .foregroundStyle(.palette(.inkSecondary))
+                    }
                 }
             }
+            .listRowSurface()
         }
         .appGroupedList()
         .navigationTitle("This Device’s Key")

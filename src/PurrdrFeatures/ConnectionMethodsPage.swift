@@ -63,11 +63,11 @@ struct ConnectionMethodsPage: View {
                 .accessibilityIdentifier("connections.add")
             } header: {
                 Text("Connection Methods")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             } footer: {
                 Text("Purrdr uses the one marked In Use. Drag the handles to set the order. Open a row to edit it.")
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRowSurface()
             if rows.count >= 2 { failoverSection }
         }
         .appGroupedList()
@@ -131,7 +131,7 @@ struct ConnectionMethodsPage: View {
             }
             if let note = attention.failover { failoverNote(note) }
         }
-        .listRowBackground(AppSurface.groupedRow)
+        .listRowSurface()
     }
 
     /// 自動備援的說明(#1271):備援中或已改用某組、被跳過的連線方式;備援中有「切回」。
@@ -173,7 +173,7 @@ struct ConnectionMethodsPage: View {
         .swipeActions(edge: .trailing) {
             if rows.count > 1 {
                 Button("Remove", systemImage: "trash") { removing = row }
-                    .tint(.red)
+                    .redSwipeAction()
             }
         }
         .contextMenu {
@@ -205,7 +205,7 @@ struct ConnectionMethodsPage: View {
                 .listAction()
                 .accessibilityIdentifier("connections.failoverPrompt.later")
         }
-        .listRowBackground(AppSurface.groupedRow)
+        .listRowSurface()
     }
 
     private var failoverSection: some View {
@@ -225,7 +225,7 @@ struct ConnectionMethodsPage: View {
                 }
             }
         }
-        .listRowBackground(AppSurface.groupedRow)
+        .listRowSurface()
     }
 
     private var failoverBinding: Binding<Bool> {
@@ -349,35 +349,38 @@ struct ConnectionAdditionChooser: View {
 
     var body: some View {
         Form {
-            Section {
-                ForEach(methods, id: \.self) { method in
-                    Button {
-                        if method == .relay { showsRelayIntro = true } else { onChoose(method) }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            if method == .relay { Text("Relay Mode") } else { Text(verbatim: method.title) }
-                            Text(method.summary)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondaryText)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .listAction()
-                    .accessibilityIdentifier("hostEditor.method.\(method.rawValue)")
-                }
-            } header: {
-                Text("Connection")
-                    .foregroundStyle(.secondaryText)
-            }
-            if showsRelayIntro {
+            Group {
                 Section {
-                    Text("Relay Mode connects through a relay in your own Cloudflare account.")
-                        .accessibilityIdentifier("hostEditor.relay.intro")
-                    Button("Continue") { onChoose(.relay) }
+                    ForEach(methods, id: \.self) { method in
+                        Button {
+                            if method == .relay { showsRelayIntro = true } else { onChoose(method) }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                if method == .relay { Text("Relay Mode") } else { Text(verbatim: method.title) }
+                                Text(method.summary)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.palette(.inkSecondary))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         .listAction()
-                        .accessibilityIdentifier("hostEditor.relay.continue")
+                        .accessibilityIdentifier("hostEditor.method.\(method.rawValue)")
+                    }
+                } header: {
+                    Text("Connection")
+                        .foregroundStyle(.palette(.inkSecondary))
+                }
+                if showsRelayIntro {
+                    Section {
+                        Text("Relay Mode connects through a relay in your own Cloudflare account.")
+                            .accessibilityIdentifier("hostEditor.relay.intro")
+                        Button("Continue") { onChoose(.relay) }
+                            .listAction()
+                            .accessibilityIdentifier("hostEditor.relay.continue")
+                    }
                 }
             }
+            .listRowSurface()
         }
         .appGroupedList()
         .navigationTitle("Add Connection Method")
@@ -389,7 +392,7 @@ struct ConnectionAdditionChooser: View {
             if relayUnavailable {
                 Text("Set up a relay service in Settings first, then add Relay Mode again.")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.bar)
@@ -417,16 +420,16 @@ struct AddingConnectionRowLabel: View {
                 title
                 if case .failed = addition.phase {
                     Text("It didn’t finish. Tap to see why.")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 } else {
                     Text("Tap to continue.")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if case .failed = addition.phase {
                 Image(systemName: "exclamationmark.triangle")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             } else {
                 ProgressView()
@@ -451,7 +454,7 @@ struct ConnectionRowLabel: View {
                     .lineLimit(lineLimit)
                 if !row.detail.isEmpty {
                     Text(verbatim: row.detail)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .lineLimit(lineLimit)
                         .truncationMode(.middle)
                 }
@@ -459,7 +462,7 @@ struct ConnectionRowLabel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if row.isCurrent {
                 Image(systemName: "checkmark")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityLabel("In Use")
             }
         }

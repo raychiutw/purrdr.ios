@@ -12,28 +12,31 @@ struct HostServiceInstallView: View {
 
     var body: some View {
         List {
-            switch model.phase {
-            case .checking:
-                progress("Checking This Host…")
-            case .needsConsent:
-                consent
-            case .installing:
-                progress("Installing…")
-            case .removing:
-                progress("Removing…")
-            case .alreadyInstalled, .installed, .removed:
-                done
-            case .declined:
-                Section {
-                    Text("Nothing was changed on this host. Purrdr needs the helper to connect.")
-                        .accessibilityIdentifier("hostServiceInstall.declined")
-                    Button("Try Again") { Task { await model.check() } }
-                        .listAction()
-                        .accessibilityIdentifier("hostServiceInstall.declinedRetry")
+            Group {
+                switch model.phase {
+                case .checking:
+                    progress("Checking This Host…")
+                case .needsConsent:
+                    consent
+                case .installing:
+                    progress("Installing…")
+                case .removing:
+                    progress("Removing…")
+                case .alreadyInstalled, .installed, .removed:
+                    done
+                case .declined:
+                    Section {
+                        Text("Nothing was changed on this host. Purrdr needs the helper to connect.")
+                            .accessibilityIdentifier("hostServiceInstall.declined")
+                        Button("Try Again") { Task { await model.check() } }
+                            .listAction()
+                            .accessibilityIdentifier("hostServiceInstall.declinedRetry")
+                    }
+                case .failed(let failure):
+                    failed(failure)
                 }
-            case .failed(let failure):
-                failed(failure)
             }
+            .listRowSurface()
         }
         .appGroupedList()
         .navigationTitle("Set Up This Host")
@@ -61,7 +64,7 @@ struct HostServiceInstallView: View {
                         Text(Self.title(of: change))
                         Text(Self.detail(of: change))
                             .font(.footnote) // help:exempt 同意畫面列出會在主機上改動的項目
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("hostServiceInstall.change.\(String(describing: change))")
@@ -116,7 +119,7 @@ struct HostServiceInstallView: View {
                 .listRowBackground(Color.clear)
             } header: {
                 Text("Or install it yourself")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             if !failure.detail.isEmpty {
                 Section {

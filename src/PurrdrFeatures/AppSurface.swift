@@ -55,6 +55,7 @@ extension View {
             .background(AppSurface.groupedPage)
             .listRowBackground(AppSurface.groupedRow)
             .environment(\.listRowSurfaceToken, .surfaceList)
+            .environment(\.cardSurface, .groupedList)
     }
 }
 
@@ -76,6 +77,7 @@ extension View {
         scrollContentBackground(.hidden)
             .labelStyle(.brandIcon)
             .environment(\.listRowSurfaceToken, .surfaceField)
+            .environment(\.cardSurface, .sheetList)
     }
 
     /// sheet 清單的區段標題與註腳直接畫在玻璃上,系統的次要灰淺色只有 3.15:1,改用主要文字色。
