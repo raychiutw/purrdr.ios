@@ -67,6 +67,7 @@ extension View {
                 // (內容全被擠掉,g1 傾印)。明確給寬度與理想高度,內容多時 List 自己捲動。
                 .frame(minWidth: 360, idealWidth: 400, maxWidth: 440, minHeight: 400, idealHeight: 600)
                 .presentationSizing(.form)
+                .appContainer(.sheet)
         }
     }
 

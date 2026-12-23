@@ -182,7 +182,7 @@ struct SignInButtons: View {
                 .font(.body.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
                 .foregroundStyle(.palette(.ink))
-                .surfaceMark(.outlinedButton, in: Capsule())
+                .surfaceMark(.base, in: Capsule())
                 .overlay(Capsule().strokeBorder(.palette(.inkSecondary), lineWidth: 1))
                 .contentShape(Capsule())
         }
@@ -242,7 +242,7 @@ struct SignInButtons: View {
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
                 .foregroundStyle(.palette(.ink))
-                .surfaceMark(.outlinedButton, in: Capsule())
+                .surfaceMark(.base, in: Capsule())
                 .overlay(Capsule().strokeBorder(.palette(.inkSecondary), lineWidth: 1))
                 .contentShape(Capsule())
         }

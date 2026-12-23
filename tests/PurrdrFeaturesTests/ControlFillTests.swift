@@ -80,7 +80,7 @@ struct ControlFillTests {
     @Test("disabledControl 真的畫出邊線:邊緣像素與中心填色不同")
     @MainActor
     func disabledControlDrawsBorder() throws {
-        let renderer = ImageRenderer(content: Color.clear.frame(width: 40, height: 40).disabledControl(Rectangle()))
+        let renderer = ImageRenderer(content: Color.clear.frame(width: 40, height: 40).disabledControl(Rectangle()).appContainer(.chat))
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
         var pixels = [UInt8](repeating: 0, count: 40 * 40 * 4)

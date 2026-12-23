@@ -201,7 +201,7 @@ struct AttachmentStrip: View {
                 Image(systemName: "xmark.circle.fill")
                     .symbolRenderingMode(.palette)
                     // 多半落在縮圖外的輸入卡片上:用 ink 圓配底色符號,深淺色都分得出。
-                    .foregroundStyle(.surfaceMark(.knockout), .palette(.ink))
+                    .foregroundStyle(.surfaceMark(.base), .palette(.ink))
                     .font(.title3)
             }
             .buttonStyle(.borderless)

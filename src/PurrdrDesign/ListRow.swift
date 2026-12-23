@@ -17,9 +17,10 @@ private struct ListRowModifier: ViewModifier {
     @Environment(\.surfaceContext) private var context
 
     func body(content: Content) -> some View {
+        context.requireDeclared()
         // 列底看的是容器(grouped 或 sheet),不是外面已經疊了什麼。
         let style = surfaceStyle(for: selected ? .selectedRow : .listRow, on: Backdrop(context.container), in: context.container)
-        content
+        return content
             .environment(\.surfaceContext, context.inside(style))
             .listRowBackground(ListRowBackground(fill: style.fill))
             .labeledContentStyle(ListRowLabeledContentStyle())

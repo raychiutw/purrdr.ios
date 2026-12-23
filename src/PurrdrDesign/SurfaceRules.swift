@@ -3,7 +3,7 @@
 
 /// 畫面所在的容器;由 `appContainer(_:)` 宣告。
 public enum Container: CaseIterable, Sendable {
-    /// 一般頁面(沒有宣告時的預設)。
+    /// 一般頁面。
     case page
     /// 聊天畫面的根。
     case chat
@@ -21,11 +21,14 @@ public enum Container: CaseIterable, Sendable {
 
 /// 某個位置「下面是什麼」:容器本身,或放在容器上的元件內部。
 enum Backdrop: CaseIterable, Sendable {
+    /// 上面沒有任何容器宣告(漏掉的呈現根);元件用帶邊線的安全樣式,除錯版直接失敗。
+    case undeclared
     case page, chat, groupedList, sheetList, sheet, glass, floating
     case listRow, sheetRow, selectedRow, card, box, field, bubbleAgent, bubbleUser
 
-    init(_ container: Container) {
+    init(_ container: Container?) {
         switch container {
+        case nil: self = .undeclared
         case .page: self = .page
         case .chat: self = .chat
         case .groupedList: self = .groupedList
@@ -62,8 +65,8 @@ struct SurfaceStyle: Equatable, Sendable {
     var inner: Backdrop
 }
 
-/// `container` 是最近宣告的容器(清單列要知道自己在不在 sheet 裡),`parent` 是直接墊在下面的底。
-func surfaceStyle(for element: Element, on parent: Backdrop, in container: Container) -> SurfaceStyle {
+/// `container` 是最近宣告的容器(清單列要知道自己在不在 sheet 裡;`nil` 是沒宣告),`parent` 是直接墊在下面的底。
+func surfaceStyle(for element: Element, on parent: Backdrop, in container: Container?) -> SurfaceStyle {
     switch element {
     case .card:
         // 直接放在容器底上:不加邊線;放在玻璃、浮層或另一塊上:加邊線才分得出來。
@@ -72,7 +75,7 @@ func surfaceStyle(for element: Element, on parent: Backdrop, in container: Conta
         // grouped 頁面底和 `surface-raised` 同值,所以和清單列底同色。
         case .page, .groupedList: (.surfaceList, nil)
         case .sheetList: (.surfaceField, nil)
-        case .glass, .floating, .listRow, .sheetRow, .selectedRow, .card, .box, .field, .bubbleAgent, .bubbleUser:
+        case .undeclared, .glass, .floating, .listRow, .sheetRow, .selectedRow, .card, .box, .field, .bubbleAgent, .bubbleUser:
             (.surfaceRaised, .separator)
         }
         return SurfaceStyle(fill: fill, border: border, tint: .accentText, inner: .card)
@@ -112,12 +115,8 @@ public enum SurfaceMark: CaseIterable, Sendable {
     case statusRing
     /// 版面圖的 Agent 與 shell 方塊。
     case layoutAgent, layoutShell
-    /// 玻璃面板裡的選項膠囊。
-    case glassOption
-    /// 外框另畫的登入按鈕底。
-    case outlinedButton
-    /// 實心符號中間挖空的顏色。
-    case knockout
+    /// 回到聊天底色的那一塊:玻璃上的選項、外框另畫的按鈕、實心符號中間挖空。
+    case base
 
     var token: Token {
         switch self {
@@ -128,11 +127,14 @@ public enum SurfaceMark: CaseIterable, Sendable {
         case .statusRing: .surfaceList
         case .layoutAgent: .bubbleAgent
         case .layoutShell: .surfaceCard
-        case .glassOption, .outlinedButton, .knockout: .surfaceChat
+        case .base: .surfaceChat
         }
     }
+}
 
-    var opacity: Double { self == .glassOption ? 0.55 : 1 }
+/// 小面積底的色值:只有 `base` 看容器——在玻璃上半透明,讓玻璃透出來。
+func markStyle(_ mark: SurfaceMark, in container: Container?) -> (fill: Token, opacity: Double) {
+    (mark.token, mark == .base && container == .glass ? 0.55 : 1)
 }
 
 /// 行內程式碼的底:灰泡泡裡用 `surface-inset`,其他地方用 `surface-raised`。

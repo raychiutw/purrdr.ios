@@ -20,11 +20,11 @@ struct ListContainerGuardTests {
             let containers = containers(after: end + 1, in: tokens)
             if containers.isEmpty { result.append(Violation(line: tokens[index].line, rule: "沒有共用容器")) }
             if containers.contains("appGroupedList") && !body.contains(".listRow(") {
-                result.append(Violation(line: tokens[index].line, rule: "grouped 清單沒有 listRowSurface()"))
+                result.append(Violation(line: tokens[index].line, rule: "grouped 清單沒有 listRow()"))
             }
             // sheet 的系統玻璃是半透明的,系統預設列底上的次要字對比不固定(深色實測 3.5:1),列底一律不透明色票。
             if containers.contains("appSheetList") && !body.contains(".listRow(") {
-                result.append(Violation(line: tokens[index].line, rule: "sheet 清單沒有 listRowSurface()"))
+                result.append(Violation(line: tokens[index].line, rule: "sheet 清單沒有 listRow()"))
             }
         }
         // 列底只由容器決定(`listRow()`／`clearRow()`);畫面不自己指定。唯一例外是容器本身(`AppSurface`)。
@@ -84,9 +84,9 @@ struct ListContainerGuardTests {
 
     @Test("掃描器:缺容器、缺列底、自訂列底各自認得出來;外層與 #if 裡的容器算數", arguments: [
         ("List { Text(a) }", ["沒有共用容器"]),
-        ("List { Text(a) }.appGroupedList()", ["grouped 清單沒有 listRowSurface()"]),
+        ("List { Text(a) }.appGroupedList()", ["grouped 清單沒有 listRow()"]),
         ("List { Text(a).listRow() }.appGroupedList()", []),
-        ("List { Text(a) }.appSheetList()", ["sheet 清單沒有 listRowSurface()"]),
+        ("List { Text(a) }.appSheetList()", ["sheet 清單沒有 listRow()"]),
         ("List { Text(a).listRow() }.appSheetList()", []),
         ("Group { if x { List(selection: s) { a.listRow() } } else { List { a.listRow() } } }\n#if os(iOS)\n.listStyle(.insetGrouped)\n.appGroupedList()\n#endif", []),
         ("List { a.listRowBackground(Color.red).listRow() }.appSheetList()", ["自己指定列底"]),

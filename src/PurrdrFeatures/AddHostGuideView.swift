@@ -749,7 +749,9 @@ struct AddHostGuideView: View {
     }
 
     private var panelStack: some View {
+        // 這些選項放在玻璃面板上(大字級時面板跟著內容捲,仍照玻璃上的樣式)。
         VStack(spacing: 10) { panelContent }
+            .appContainer(.glass)
     }
 
     @ViewBuilder
@@ -935,7 +937,7 @@ struct AddHostGuideView: View {
             .padding(.leading, 10)
             .padding(.trailing, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .surfaceMark(.glassOption, in: .capsule)
+            .surfaceMark(.base, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)

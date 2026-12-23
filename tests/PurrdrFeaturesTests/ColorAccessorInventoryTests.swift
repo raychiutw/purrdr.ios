@@ -7,22 +7,22 @@ import Testing
 struct ColorAccessorInventoryTests {
     static let adapters: Set<String> = ["Palette.swift", "Palette+Syntax.swift", "AccessibleColors.swift", "DataUsageCellularColor.swift"]
 
-    /// 「檔名.名稱」→ `TokenOverrideTests` 裡涵蓋它的寫法。
+    /// 「檔名.名稱(參數標籤)」→(屬性沒有括號;同名 overload 各自登記) `TokenOverrideTests` 裡涵蓋它的寫法。
     static let covered: [String: String] = [
         "SurfaceViews.swift.color": "token.color", "SurfaceViews.swift.uiColor": "token.uiColor",
-        "SurfaceViews.swift.surfaceMark": "Color.surfaceMark(mark)", "SurfaceViews.swift.app": "UIColor.app(mark)",
-        "SurfaceViews.swift.appInlineCode": "UIColor.appInlineCode(", "SurfaceViews.swift.appBubble": "UIColor.appBubble(",
-        "ListRow.swift.pressedRow": "UIColor.pressedRow(over:",
+        "SurfaceViews.swift.surfaceMark(_:)": "Color.surfaceMark(mark)", "SurfaceViews.swift.app(_:)": "UIColor.app(mark)",
+        "SurfaceViews.swift.appInlineCode(inBubble:)": "UIColor.appInlineCode(", "SurfaceViews.swift.appBubble(user:)": "UIColor.appBubble(",
+        "ListRow.swift.pressedRow(over:)": "UIColor.pressedRow(over:",
         // 解析入口本身:下面每一個入口都經它。
         "Resolution.swift.color": "token.color", "Resolution.swift.uiColor": "token.uiColor",
         "Palette.swift.color": "token.color", "Palette.swift.uiColor": "token.uiColor",
-        "Palette.swift.textColor": "token.color", "Palette.swift.palette": "token.color",
-        "Palette+Syntax.swift.color": "CodeSyntaxPalette.color(for:",
+        "Palette.swift.textColor": "token.color", "Palette.swift.palette(_:)": "token.color",
+        "Palette+Syntax.swift.color(for:)": "CodeSyntaxPalette.color(for:",
         "AccessibleColors.swift.color": "AccessibleColors.dataUsageWifi.color", "AccessibleColors.swift.uiColor": "AccessibleColors.accent.uiColor",
         "AccessibleColors.swift.destructiveText": "Color.destructiveText", "AccessibleColors.swift.secondaryText": "Color.secondaryText",
         "AccessibleColors.swift.onAccent": "token.color", "AccessibleColors.swift.brandSolid": "Color.brandSolid",
         "AccessibleColors.swift.prominentFill": "token.color", "AccessibleColors.swift.onProminentFill": "token.color",
-        "AccessibleColors.swift.resolve": "token.color", "AccessibleColors.swift.usageTrack": "AccessibleColors.usageTrack",
+        "AccessibleColors.swift.resolve(in:)": "token.color", "AccessibleColors.swift.usageTrack": "AccessibleColors.usageTrack",
         "DataUsageCellularColor.swift.dataUsageCellular": "Color.dataUsageCellular",
     ]
 
@@ -40,10 +40,26 @@ struct ColorAccessorInventoryTests {
                 while cursor < tokens.count, tokens[cursor].text != "(" { cursor += 1 }
                 guard let close = SourceScanner.closer(of: cursor, in: tokens) else { continue }
                 let after = tokens[(close + 1)...].prefix(3).map(\.text).joined()
-                if ["->Color", "->UIColor"].contains(where: after.hasPrefix) { found.insert(tokens[index + 1].text) }
+                if ["->Color", "->UIColor"].contains(where: after.hasPrefix) {
+                    found.insert("\(tokens[index + 1].text)(\(labels(in: Array(tokens[(cursor + 1) ..< close]))))")
+                }
             }
         }
         return found
+    }
+
+    /// 參數清單的外部標籤,寫法同 Swift 的函式名(`_:in:`):每個最外層逗號分段的第一個詞。
+    private static func labels(in parameters: [SourceToken]) -> String {
+        var depth = 0
+        var atStart = true
+        var result = ""
+        for token in parameters {
+            if ["(", "[", "<"].contains(token.text) { depth += 1 }
+            if [")", "]", ">"].contains(token.text) { depth -= 1 }
+            if depth == 0, token.text == "," { atStart = true; continue }
+            if atStart { result += token.text + ":"; atStart = false }
+        }
+        return result
     }
 
     @Test("每個取色入口都登記且有涵蓋")
@@ -62,6 +78,12 @@ struct ColorAccessorInventoryTests {
     @Test("掃描器認得屬性與函式兩種入口")
     func scanner() {
         let file = SourceFile(name: "S.swift", text: "var a: Color { x }\n var b: UIColor = y\n func c(_ n: Int) -> Color { x }\n var d: Int")
-        #expect(Self.accessors(in: file) == ["a", "b", "c"])
+        #expect(Self.accessors(in: file) == ["a", "b", "c(_:)"])
+    }
+
+    @Test("同名的另一個參數標籤是另一個入口")
+    func overloads() {
+        let file = SourceFile(name: "S.swift", text: "func app(_ m: Mark) -> UIColor { x }\n func app(bubble user: Bool, in c: [Int: Int]) -> UIColor { y }")
+        #expect(Self.accessors(in: file) == ["app(_:)", "app(bubble:in:)"])
     }
 }

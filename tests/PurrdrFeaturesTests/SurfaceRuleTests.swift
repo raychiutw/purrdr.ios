@@ -55,18 +55,54 @@ struct SurfaceRuleTests {
 
     /// 每種容器裡實際會放的元件。
     static func elements(in container: Container) -> [Element] {
-        switch container {
-        case .page: [.card, .box, .field, .disabledControl, .panel]
-        case .chat: [.card, .box, .field, .disabledControl, .panel, .bubbleAgent, .bubbleUser]
-        case .groupedList: [.card, .box, .field, .disabledControl, .listRow, .selectedRow]
-        case .sheetList: [.card, .box, .field, .disabledControl, .listRow]
-        case .sheet: [.card, .box, .field, .disabledControl, .panel]
-        case .glass: [.card, .box, .field, .disabledControl]
-        case .floating: [.card, .box]
+        Element.allCases.filter { !absent(from: container).contains($0) }
+    }
+
+    /// 這種容器裡不會出現的元件。用排除表:新增的元件預設要在每個容器通過。
+    static func absent(from container: Container) -> Set<Element> {
+        let lists: Set<Element> = [.listRow, .selectedRow]
+        let bubbles: Set<Element> = [.bubbleAgent, .bubbleUser]
+        return switch container {
+        case .chat: lists
+        case .page, .sheet: lists.union(bubbles)
+        case .groupedList: bubbles.union([.panel])
+        // 選取列只在 grouped 側欄。
+        case .sheetList: bubbles.union([.panel, .selectedRow])
+        case .glass: lists.union(bubbles).union([.panel])
+        case .floating: lists.union(bubbles).union([.panel, .field, .disabledControl])
         }
     }
 
-    static let nestable: [Element] = [.card, .box, .field, .disabledControl]
+    /// 能放進另一塊裡的元件:列、泡泡與面板只直接放在容器上。
+    static let nestable = Element.allCases.filter { ![.listRow, .selectedRow, .bubbleAgent, .bubbleUser, .panel].contains($0) }
+
+    /// 不到門檻的組合,記實測下限:變差或已達門檻都紅。
+    struct Floor {
+        var text: Token
+        var fill: Token
+        var levels: [Appearance]
+        var elevated = [false, true]
+        var floor: Double
+        var reason: String
+    }
+
+    static let textFloors: [Floor] = []
+
+    static func floor(_ text: Token, _ fill: Token, _ level: Level) -> Floor? {
+        textFloors.first {
+            $0.text == text && $0.fill == fill && $0.levels.contains(level.appearance) && $0.elevated.contains(level.elevated)
+        }
+    }
+
+    static func expect(_ ratio: Double, minimum: Double, floor: Floor?, _ label: String, into failures: inout Set<String>) {
+        let measured = (ratio * 100).rounded(.down) / 100
+        if let floor {
+            if ratio < floor.floor { failures.insert("例外變差:\(label) 從 \(floor.floor) 掉到 \(measured)") }
+            if ratio >= minimum { failures.insert("例外已過期:\(label) 是 \(measured)") }
+        } else if ratio < minimum {
+            failures.insert("\(label):\(measured) < \(minimum)")
+        }
+    }
 
     struct Placement {
         var name: String
@@ -108,23 +144,88 @@ struct SurfaceRuleTests {
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 
-    @Test("元件上的主要、次要與連結字看得清(增加對比 ≥ 7:1,連結 ≥ 4.5:1)", arguments: levels)
+    @Test("元件上的主要、次要與連結字看得清(增加對比字 ≥ 7:1,一般與連結 ≥ 4.5:1)", arguments: levels)
     func textContrast(level: Level) {
         var failures: Set<String> = []
         for placement in Self.placements(level) {
             let fill = placement.style.fill
             // 使用者泡泡與停用控制的字色各有自己的規則(`PaletteTests`)。
             guard fill != .bubbleUser else { continue }
+            let body = level.appearance.isHighContrast ? 7.0 : 4.5
             var texts: [(Token, Double)] = []
-            if fill != .disabledFill { texts.append((.ink, level.appearance.isHighContrast ? 7 : 4.5)) }
-            if fill != .bubbleAgent { texts.append((.inkSecondary, 4.5)) }
+            if fill != .disabledFill { texts.append((.ink, body)) }
+            if fill != .bubbleAgent { texts.append((.inkSecondary, body)) }
             if placement.style.tint == .accentText { texts.append((.accentText, 4.5)) }
             for (text, minimum) in texts {
                 let ratio = Self.value(text, level).contrastRatio(with: Self.value(fill, level))
-                if ratio < minimum { failures.insert("\(text.rawValue) 對 \(fill.rawValue):\(ratio)") }
+                Self.expect(ratio, minimum: minimum, floor: Self.floor(text, fill, level),
+                            "\(text.rawValue) 對 \(fill.rawValue) \(level.appearance) elevated=\(level.elevated)", into: &failures)
             }
         }
         #expect(failures.isEmpty, "\(failures.sorted().joined(separator: "\n"))")
+    }
+
+    @Test("清單列上的主色勾勾與圖示(accent-tint)≥ 3:1", arguments: levels)
+    func accentTintOnRows(level: Level) {
+        var failures: Set<String> = []
+        for container in [Container.groupedList, .sheetList] {
+            let fill = surfaceStyle(for: .listRow, on: Backdrop(container), in: container).fill
+            let ratio = Self.value(.accentTint, level).contrastRatio(with: Self.value(fill, level))
+            // 淺色:系統主色沿用 App 綠(使用者 2026-12-17,#1416);勾勾要不要改深另外詢問中。
+            let floor = level.appearance == .light
+                ? Floor(text: .accentTint, fill: fill, levels: [.light], floor: 1.95, reason: "#1416") : nil
+            Self.expect(ratio, minimum: 3, floor: floor, "accent-tint 對 \(fill.rawValue) \(level.appearance) elevated=\(level.elevated)", into: &failures)
+        }
+        #expect(failures.isEmpty, "\(failures.sorted().joined(separator: "\n"))")
+    }
+
+    /// 小面積的底墊在什麼上面;空的是「刻意和底同色」(挖空、外框另畫)。窮舉 switch:新增一種要在這裡回答。
+    static func backgrounds(of mark: SurfaceMark) -> [Token] {
+        switch mark {
+        case .well: [.surfaceChat]
+        case .chip: [.surfaceChat]
+        case .tag: [.surfaceList]
+        case .mediaBadge: []
+        case .statusRing: []
+        // 版面圖的方塊另有 `separator` 外框(`LayoutBlockSurface.border`),不靠底色分辨。
+        case .layoutAgent, .layoutShell: []
+        case .base: []
+        }
+    }
+
+    @Test("小面積的底在它墊著的底上分得出來", arguments: levels)
+    func marksAreDistinguishable(level: Level) {
+        var failures: [String] = []
+        for mark in SurfaceMark.allCases {
+            for below in Self.backgrounds(of: mark) {
+                let style = markStyle(mark, in: .chat)
+                let ratio = Self.value(style.fill, level).contrastRatio(with: Self.value(below, level))
+                if ratio < 1.1 { failures.append("\(mark) 對 \(below.rawValue) \(level.appearance) elevated=\(level.elevated):\(ratio)") }
+            }
+        }
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
+    @Test("挖空、外框按鈕與玻璃選項是同一個角色,半透明由容器決定")
+    func baseFollowsTheContainer() {
+        for container in Container.allCases {
+            let style = markStyle(.base, in: container)
+            #expect(style.fill == .surfaceChat)
+            #expect(style.opacity == (container == .glass ? 0.55 : 1))
+        }
+    }
+
+    @Test("沒宣告容器是獨立狀態:用帶邊線的安全樣式")
+    func undeclaredIsSafe() {
+        let context = SurfaceContext.undeclared
+        #expect(context.container == nil)
+        #expect(context.style(for: .card).border == .separator)
+        #expect(context.style(for: .card).fill == .surfaceRaised)
+    }
+
+    @Test("沒宣告容器就放元件,除錯時明確失敗")
+    func undeclaredFailsInDebug() async {
+        await #expect(processExitsWith: .failure) { SurfaceContext.undeclared.requireDeclared() }
     }
 
     @Test("清單列底由容器決定:sheet 清單用欄位底")

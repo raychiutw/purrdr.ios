@@ -5,15 +5,25 @@ import UIKit
 
 /// 目前位置的容器與底;只有本模組的修飾寫得到。
 struct SurfaceContext: Equatable, Sendable {
-    var container: Container
+    /// `nil` 是沒宣告容器。
+    var container: Container?
     var backdrop: Backdrop
 
-    init(_ container: Container) {
+    static let undeclared = SurfaceContext(nil)
+
+    init(_ container: Container?) {
         self.container = container
         backdrop = Backdrop(container)
     }
 
     func style(for element: Element) -> SurfaceStyle { surfaceStyle(for: element, on: backdrop, in: container) }
+
+    /// 放元件前呼叫:沒宣告容器是漏掉了呈現根,除錯版直接失敗;正式版照畫帶邊線的安全樣式。
+    func requireDeclared() {
+        if container == nil {
+            assertionFailure("這個畫面的根沒有宣告容器:套 .appAppearance() 或 .appContainer(_:)")
+        }
+    }
 
     func inside(_ style: SurfaceStyle) -> SurfaceContext {
         var result = self
@@ -23,7 +33,7 @@ struct SurfaceContext: Equatable, Sendable {
 }
 
 extension EnvironmentValues {
-    @Entry var surfaceContext = SurfaceContext(.page)
+    @Entry var surfaceContext = SurfaceContext.undeclared
 }
 
 extension Token {
@@ -69,16 +79,16 @@ extension View {
     public func panel<S: InsettableShape>(_ shape: S) -> some View { modifier(ElementModifier(element: .panel, shape: shape)) }
 
     /// 面板裡的區段標題:和面板同一個底色,捲動時蓋住下面的列。
-    public func panelHeader() -> some View { background(Token.surfaceChat.color) }
+    public func panelHeader() -> some View { modifier(PanelHeaderModifier()) }
 
     /// 小面積的底(`SurfaceMark`)。
     public func surfaceMark<S: Shape>(_ mark: SurfaceMark, in shape: S) -> some View {
-        background(Color.surfaceMark(mark), in: shape)
+        modifier(MarkModifier(mark: mark, shape: shape))
     }
 }
 
 extension ShapeStyle where Self == Color {
-    public static func surfaceMark(_ mark: SurfaceMark) -> Color { mark.token.color.opacity(mark.opacity) }
+    public static func surfaceMark(_ mark: SurfaceMark) -> Color { mark.token.color }
 }
 
 private struct ContainerModifier: ViewModifier {
@@ -99,12 +109,32 @@ private struct ElementModifier<S: InsettableShape>: ViewModifier {
     @Environment(\.surfaceContext) private var context
 
     func body(content: Content) -> some View {
+        context.requireDeclared()
         let style = context.style(for: element)
-        content
+        return content
             .environment(\.surfaceContext, context.inside(style))
             .modifier(TintModifier(tint: style.tint))
             .background(style.fill.color, in: shape)
             .overlay { if let border = style.border { shape.strokeBorder(border.color).allowsHitTesting(false) } }
+    }
+}
+
+private struct PanelHeaderModifier: ViewModifier {
+    @Environment(\.surfaceContext) private var context
+
+    func body(content: Content) -> some View {
+        content.background(context.style(for: .panel).fill.color)
+    }
+}
+
+private struct MarkModifier<S: Shape>: ViewModifier {
+    let mark: SurfaceMark
+    let shape: S
+    @Environment(\.surfaceContext) private var context
+
+    func body(content: Content) -> some View {
+        let style = markStyle(mark, in: context.container)
+        content.background(style.fill.color.opacity(style.opacity), in: shape)
     }
 }
 
@@ -135,6 +165,6 @@ extension UIColor {
     public static func appBubble(user: Bool) -> UIColor { (user ? Token.bubbleUser : .bubbleAgent).uiColor }
 
     /// 小面積的底。
-    public static func app(_ mark: SurfaceMark) -> UIColor { mark.token.uiColor.withAlphaComponent(mark.opacity) }
+    public static func app(_ mark: SurfaceMark) -> UIColor { mark.token.uiColor }
 }
 #endif
