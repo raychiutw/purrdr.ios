@@ -108,7 +108,7 @@ struct ChatListPinnedInsetTests {
         let pulled = try #require(rig.controller.screenY(ofRow: before.id))
         try #require(pulled > before.screenY + 1, "前提:轉圈把列往下推了")
 
-        // 重新讀到多一行的內容;讀取扣住,讓套用(量錨)發生在轉圈還在時。
+        // 重新讀到多一行的內容。
         let appended = lines + [ConversationLayoutTests.textLine(9999, "重新整理後的新訊息")]
         let total = ConversationLayoutTests.bytes(appended)
         await rig.mounted.connection.serveTranscript(.init(
@@ -117,15 +117,29 @@ struct ChatListPinnedInsetTests {
             tail: { _, _, _, _ in TranscriptTailRead(tail: .shrank(size: total), size: total) }))
         // 重新整理會重讀一次 Agent 快照。
         await rig.mounted.connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        // 扣住讀完對話紀錄之後的畫面判讀:內容已套用(錨已量),重新整理還沒結束、轉圈還在。
+        await rig.mounted.connection.stub(.paneScreenState, failure: FakeHostConnectionError.unsupported)
+        await rig.mounted.connection.hold("pane.screen_state")
         let rows = rig.scroll.numberOfItems(inSection: 0)
         // 測試沒有 app 宿主,`sendActions` 送不到 `UIAction`,直接呼叫控制器的重新整理。
         rig.controller.refresh()
-        _ = await pollUntil(limit: .seconds(10)) {
+        try #require(await pollUntil(limit: .seconds(30)) {
             rig.mounted.window.layoutIfNeeded()
-            return rig.scroll.numberOfItems(inSection: 0) > rows && !spinner.isRefreshing
-        }
-        try #require(rig.scroll.numberOfItems(inSection: 0) > rows && !spinner.isRefreshing,
-                     "重新整理沒有套用新內容:\(rows) → \(rig.scroll.numberOfItems(inSection: 0)),banner=\(String(describing: rig.mounted.model.banner))")
+            return await rig.mounted.connection.heldCount == 1 && rig.scroll.numberOfItems(inSection: 0) > rows
+        }, "重新整理沒有停在套用之後,banner=\(String(describing: rig.mounted.model.banner))")
+        try await sizing.settle(rig)
+        try #require(spinner.isRefreshing, "前提:轉圈還在")
+        try #require(rig.scroll.adjustedContentInset.top > insetBefore + 1, "前提:轉圈仍撐著上方 inset")
+        let anchor = try #require(rig.controller.pinnedAnchorForTesting, "前提:套用時量了錨")
+        try #require(
+            anchor.screenY >= Double(rig.scroll.adjustedContentInset.top),
+            "前提:錨量的是轉圈撐開時的位置:\(anchor.screenY)")
+
+        await rig.mounted.connection.releaseHeld()
+        try #require(await pollUntil {
+            rig.mounted.window.layoutIfNeeded()
+            return !spinner.isRefreshing
+        })
         try await sizing.settle(rig)
         // 收起後上方的橫幅可能長高(inset 不一定回到原值),所以比的是列離上方 inset 多遠;並貼在頂端、沒有多出轉圈那一截。
         let insetAfter = rig.scroll.adjustedContentInset.top
