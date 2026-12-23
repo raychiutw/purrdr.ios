@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import Testing
+@testable import PurrdrDesign
 import UIKit
 @testable import PurrdrFeatures
 

@@ -17,11 +17,11 @@ struct ColorResolvedBaselineTests {
 
     static func colors() -> [String: UIColor] {
         var result: [String: UIColor] = [:]
-        // 語法色以外的色票(含底色;畫面的 `PaletteToken` 只有前景與控制項填色),語法色在下面另列。
+        // 語法色以外的色票(含底色;畫面的 `PaletteColor` 只有前景與控制項填色),語法色在下面另列。
         for token in Token.allCases where !token.rawValue.hasPrefix("syntax-") {
-            result["palette.\(token.rawValue)"] = TransitionPalette.color(token.rawValue).uiColor
+            result["palette.\(token.rawValue)"] = token.uiColor
         }
-        for kind in CodeSyntaxPalette.allKinds { result["syntax.\(kind)"] = UIColor(CodeSyntaxPalette.color(for: kind)) }
+        for kind in CodeTokenKind.allCases { result["syntax.\(kind)"] = UIColor(kind.paletteColor.color) }
         result["selectionTint"] = UIColor.selectionTint
         for (index, fill) in WhiteTextFill.all.enumerated() { result["whiteTextFill.\(index)"] = UIColor(fill.color) }
         return result

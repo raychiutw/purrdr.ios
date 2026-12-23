@@ -1,3 +1,23 @@
+/// 一個顏色的用途,決定對比門檻。
+enum ColorRole: Sendable {
+    /// 底色與填色,本身不是前景。
+    case surface
+    /// 分隔線、引用線等純裝飾,沒有對比門檻。
+    case decorative
+    /// 字:≥ 4.5:1。
+    case text
+    /// 圖示與狀態點:≥ 3:1。
+    case graphic
+    /// 上面放白字的填色。
+    case whiteTextFill
+}
+
+/// 表格用到的系統語意色。
+enum SystemColor: Sendable {
+    case systemGroupedBackground, systemBackground, secondarySystemGroupedBackground, separator, label, secondaryLabel
+    case orange, tertiaryFill, systemGray, systemGray2, systemGray3, systemGray4, tertiarySystemGroupedBackground
+}
+
 /// App 的每一個顏色一個名稱;資料全在 `Token.spec`(`TokenTable.swift`)。
 /// 加一個 case 沒寫它的 `TokenSpec` 就編不過(窮舉 `switch`)。
 enum Token: String, CaseIterable, Sendable {

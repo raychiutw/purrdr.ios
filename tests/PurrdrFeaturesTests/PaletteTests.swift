@@ -10,7 +10,7 @@ struct PaletteTests {
     enum Appearance: CaseIterable {
         case light, dark, lightHighContrast, darkHighContrast
         var isHighContrast: Bool { self == .lightHighContrast || self == .darkHighContrast }
-        func value(of palette: ContrastPalette) -> ThemeColor {
+        func value(of palette: TokenValues) -> ThemeColor {
             switch self {
             case .light: palette.light
             case .dark: palette.dark

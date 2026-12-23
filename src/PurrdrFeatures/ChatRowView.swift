@@ -146,7 +146,7 @@ struct ChatRowView: View {
     private var statusStyle: Color { Self.statusToken(for: content.statusTone).color }
 
     /// 右欄狀態文字的色票。
-    static func statusToken(for tone: ChatRowContent.StatusTone) -> PaletteToken {
+    nonisolated static func statusToken(for tone: ChatRowContent.StatusTone) -> PaletteColor {
         switch tone {
         case .needsYou: .statusNeedsYou
         case .working: .statusWorking

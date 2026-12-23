@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 泡泡外的區塊與卡片一律說自己是卡片(`card`)或框(`box`),底色由容器決定(#1560、#1596)。
 @Suite("區塊與卡片的底")

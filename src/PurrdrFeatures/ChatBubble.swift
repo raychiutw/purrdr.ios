@@ -10,9 +10,9 @@ enum ChatBubbleKind {
     case user, agent
 
     var isUser: Bool { self == .user }
-    var ink: PaletteToken { self == .user ? .onBubbleUser : .onBubbleAgent }
+    var ink: PaletteColor { self == .user ? .onBubbleUser : .onBubbleAgent }
     /// 選取範圍與連結:綠泡泡上的綠看不見,用泡泡上的字色。
-    var tint: PaletteToken { self == .user ? .onBubbleUser : .accentText }
+    var tint: PaletteColor { self == .user ? .onBubbleUser : .accentText }
 }
 
 enum ChatBubbleMetrics {

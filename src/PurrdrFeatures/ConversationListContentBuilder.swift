@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 對話列表內容的計算(#584):只讀列表自己需要的狀態(列、待送項目、離開摘要、工作中指示…),

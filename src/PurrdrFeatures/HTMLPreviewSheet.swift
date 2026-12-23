@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 #if canImport(UIKit)

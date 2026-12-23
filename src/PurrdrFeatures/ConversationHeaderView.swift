@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 8pt 單色狀態點。停止列(`StopBar`)的工作中圓點用這個元件。

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 變更頁(#310,原型 `#t310-a`「清單 → 單檔 diff」):分支與檔案數、變更清單(種類、+/−),點檔案推入單檔 diff。

@@ -127,7 +127,7 @@ struct InlineButtonTextColorTests {
     @Test("文字按鈕字色在清單列、聊天與頁面底 ≥ 4.5:1,增加對比 ≥ 7:1(含深色 sheet)")
     func readable() throws {
         let foreground = try #require(InlineButtonAppearance.textToken(kind: .secondary))
-        let token = try #require(Token(rawValue: foreground.rawValue))
+        let token = foreground.token
         for background in Self.backgrounds {
             for (appearance, elevated) in PaletteTests.levels {
                 let ratio = PaletteTests.value(token, appearance, elevated: elevated)

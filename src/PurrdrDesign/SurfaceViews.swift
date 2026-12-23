@@ -36,13 +36,6 @@ extension EnvironmentValues {
     @Entry var surfaceContext = SurfaceContext.undeclared
 }
 
-extension Token {
-    var color: Color { TransitionColor(self).color }
-    #if canImport(UIKit)
-    var uiColor: UIColor { TransitionColor(self).uiColor }
-    #endif
-}
-
 /// 大面積填色的 tint:App 綠;增加對比是 `accent-text`。系統 tint(`AccentColor`)是細線與文字用的深綠,
 /// 開關、分頁列這些填色不能跟著它。
 public struct AccentFillStyle: ShapeStyle {

@@ -676,7 +676,7 @@ private struct AccountHeader: View {
     }
 }
 
-/// 帳號頭像：主色填色(`prominentFill`)圓底上的頭像字;沒有字時用人像符號，未加入會員(`nil`)用系統人頭圖。帳號鈕與帳號頁共用。
+/// 帳號頭像：主色(`accent`)圓底上的頭像字;沒有字時用人像符號，未加入會員(`nil`)用系統人頭圖。帳號鈕與帳號頁共用。
 struct AccountAvatar: View {
     let member: Member?
 

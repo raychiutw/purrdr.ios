@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 檔案卡片的縮圖框(#427、#465):46×56,PDF(第一頁)與圖片檔在自動載入上限(8 MiB)內自動經主機取檔並縮圖,

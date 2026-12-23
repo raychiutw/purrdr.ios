@@ -52,7 +52,7 @@ struct TerminalKeyContrastTests {
     func dimmedTextContrast() {
         for style in [UIUserInterfaceStyle.dark, .light] {
             let fill = resolved(Color(uiColor: .app(.terminalKey)), style)
-            let text = composited(PaletteToken.terminalKeyInkDimmed.color, over: fill, style)
+            let text = composited(PaletteColor.terminalKeyInkDimmed.color, over: fill, style)
             let ratio = text.contrastRatio(with: fill)
             #expect(ratio >= 4.5, "\(style.rawValue) 次要文字只有 \(ratio)")
         }

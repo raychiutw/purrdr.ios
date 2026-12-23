@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 啟動提示「上次 Purrdr 意外關閉」(#632):頂端浮出的玻璃橫幅,附「分享記錄」與「關閉」。

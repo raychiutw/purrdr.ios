@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftMath
 import SwiftUI
 #if canImport(UIKit)
@@ -62,7 +63,7 @@ struct MathLabel: UIViewRepresentable {
 
     /// 解析走色票的唯一入口(含增加對比與 elevated),不自己挑色值(#1610)。
     static func textColor(base: UITraitCollection, colorScheme: ColorScheme, contrast: ColorSchemeContrast) -> UIColor {
-        PaletteToken.ink.uiColor.resolvedColor(with: base.modifyingTraits { traits in
+        PaletteColor.ink.uiColor.resolvedColor(with: base.modifyingTraits { traits in
             traits.userInterfaceStyle = colorScheme == .dark ? .dark : .light
             traits.accessibilityContrast = contrast == .increased ? .high : .normal
         })

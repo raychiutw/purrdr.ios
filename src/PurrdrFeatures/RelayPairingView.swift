@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 用中繼配對(#1045、#1046):掃 QR code、等已核准的裝置核准、完成或說明為什麼沒成功。

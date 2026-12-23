@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 還沒送進對話的訊息共用的泡泡外觀(spec #336):與已送出相同的使用者泡泡加虛線框(#1559)。

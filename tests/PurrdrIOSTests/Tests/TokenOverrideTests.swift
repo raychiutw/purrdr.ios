@@ -10,15 +10,18 @@ import UIKit
 /// 涵蓋所有 token(含來源是系統色、深色才用系統色、別名的)。
 @MainActor @Suite("改表格一定生效")
 struct TokenOverrideTests {
-    /// token → 畫面取色的入口。小工具在 extension 裡,走的就是 `PurrdrDesign` 的解析入口。
+    /// token → 畫面取色的入口。小工具走的也是 `PaletteColor`。
     static func accessors() -> [Token: [() -> UIColor]] {
         var result: [Token: [() -> UIColor]] = [:]
         // `PurrdrDesign` 的元件與規則取色的入口:每個 token 都有,新 token 自動涵蓋。
         for token in Token.allCases {
             result[token] = [{ token.uiColor }, { UIColor(token.color) }]
         }
-        for token in PaletteToken.allCases {
-            result[Token(rawValue: token.rawValue)!, default: []] += [{ token.uiColor }, { UIColor(token.color) }]
+        // 畫面、小工具與即時動態唯一能挑的角色。
+        for role in PaletteColor.allCases {
+            result[role.token, default: []] += [
+                { role.uiColor }, { UIColor(role.color) }, { UIColor(Color.palette(role)) },
+            ]
         }
         // 公開給畫面的 UIKit／`Color` 入口。不透明度另外比,這裡只看色值跟不跟表格。
         for mark in SurfaceMark.allCases {
@@ -29,13 +32,6 @@ struct TokenOverrideTests {
         for flag in [false, true] {
             result[inlineCodeToken(inBubble: flag), default: []].append({ UIColor.appInlineCode(inBubble: flag) })
             result[flag ? .bubbleUser : .bubbleAgent, default: []].append({ UIColor.appBubble(user: flag) })
-        }
-        for kind in CodeSyntaxPalette.allKinds {
-            let name = kind == .builtIn ? "syntax-built-in" : "syntax-\(kind)"
-            result[Token(rawValue: name)!, default: []] += [{ UIColor(CodeSyntaxPalette.color(for: kind)) }]
-        }
-        for role in WidgetColor.allCases {
-            result[role.token, default: []] += [{ UIColor(role.color) }]
         }
         return result
     }

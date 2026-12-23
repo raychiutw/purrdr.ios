@@ -76,7 +76,7 @@ struct RemainingColorTests {
         let found = files.flatMap(PaletteColorUsageTests.violations(in:))
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
         // 頭像用色票的 `avatar-N`,不是只給小工具的另一組色。
-        #expect(files.allSatisfy { !$0.tokens.contains { $0.text.contains("widget-avatar") || $0.text == "TransitionPalette" } })
+        #expect(files.allSatisfy { !$0.tokens.contains { $0.text.contains("widget-avatar") } })
     }
 
     /// `….color.opacity(0.x)`、`.palette(.x).opacity(0.x)`、`Color.white.opacity(0.x)`:固定的不透明度收進表格。
@@ -123,6 +123,9 @@ struct RetiredColorNamesTests {
         "AccessibleColors", "AppSurface", "dataUsageCellularColor", "DataUsageColors", "secondaryText", "destructiveText",
         "brandSolid", "softAccentFill", "prominentFill", "onProminentFill", "userBubbleFill", "widgetAvatar1", "accentTint",
         "photoMarkOpacity", "fillInTintOpacity",
+        // 色票搬移期間的暫時出口、轉接與字串鍵取色(#1594),#1597 刪掉。
+        "TransitionPalette", "TransitionColor", "TransitionRGB", "TransitionShade", "TransitionAppearance", "TransitionResolved",
+        "PaletteToken", "ContrastPalette", "LightColorPair", "CodeSyntaxPalette", "WidgetColor", "ColorBaselineTests",
     ]
 
     static func hits(in files: [SourceFile]) -> [String] {

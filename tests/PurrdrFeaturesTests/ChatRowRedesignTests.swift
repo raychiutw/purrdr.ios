@@ -144,7 +144,7 @@ struct ChatRowRedesignTests {
     @Test("工作中的狀態文字是 status-working:淺色深一階的綠,對清單列底 ≥ 4.5:1、增加對比 ≥ 7:1(深色增加對比是主色高對比值)")
     func workingColorReadable() {
         Self.expectReadableOnList(.statusWorking)
-        #expect(PaletteToken.statusWorking.values.dark == PaletteToken.accent.values.dark)
+        #expect(Token.statusWorking.values.dark == Token.accent.values.dark)
     }
 
     static func expectReadableOnList(_ token: Token) {

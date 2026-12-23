@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 圖片卡片(#225)與檔案卡片開啟(#228)的環境:這台主機的載入狀態與聊天的存取範圍。

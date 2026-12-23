@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 主機首頁「主機服務」區裡「已配對裝置」展開後的列(#291、#742):列出連線配對的裝置，滑動或長按撤銷別支裝置(先確認)。

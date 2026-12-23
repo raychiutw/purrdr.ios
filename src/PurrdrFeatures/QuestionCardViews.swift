@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 提問卡(#807):題目與選項在對話列表裡隨訊息捲動;頁籤與動作固定在底部(`QuestionDock`),取代輸入框。

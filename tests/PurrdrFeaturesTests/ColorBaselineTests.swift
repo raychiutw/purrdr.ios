@@ -24,7 +24,7 @@ struct ColorBaselineTests {
         }
     }
 
-    static func quad(_ palette: ContrastPalette) -> [String: Any] {
+    static func quad(_ palette: TokenValues) -> [String: Any] {
         var result: [String: Any] = [
             "light": hex(palette.light), "dark": hex(palette.dark),
             "lightHighContrast": hex(palette.lightHighContrast), "darkHighContrast": hex(palette.darkHighContrast),
@@ -41,16 +41,16 @@ struct ColorBaselineTests {
                 "underlays": token.underlays.tokens.map(\.rawValue), "underlayMinimum": "\(token.underlays.minimum)",
                 "base": quad(token.values), "elevated": quad(token.elevatedValues),
             ]
-            if let color = TransitionPalette.color(token.rawValue).system { entry["system"] = name(color) }
+            if let color = token.systemColor { entry["system"] = name(color) }
             palette[token.rawValue] = entry
         }
         var syntax: [String: Any] = [:]
-        for kind in CodeSyntaxPalette.allKinds { syntax["\(kind)"] = quad(CodeSyntaxPalette.palette(for: kind)) }
+        for kind in CodeTokenKind.allCases { syntax["\(kind)"] = quad(kind.paletteColor.token.values) }
         return [
             "palette": palette,
             "syntax": syntax,
             "pushIconHex": PushHostIconColor.accent,
-            "whiteTextFill": WhiteTextFill.all.map(\.token.rawValue),
+            "whiteTextFill": WhiteTextFill.all.map(\.token.token.rawValue),
         ]
     }
 

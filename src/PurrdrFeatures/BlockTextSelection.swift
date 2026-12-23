@@ -68,9 +68,9 @@ final class BlockSelectionOverlay: UITextView {
         overlay.backgroundColor = UIColor.app(.well)
         overlay.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         overlay.font = monospaced ? UIFont.preferredFont(forTextStyle: .callout).purrdrMonospaced : .preferredFont(forTextStyle: .body)
-        overlay.textColor = PaletteToken.ink.uiColor
+        overlay.textColor = PaletteColor.ink.uiColor
         overlay.text = text
-        overlay.tintColor = PaletteToken.accentText.uiColor
+        overlay.tintColor = PaletteColor.accentText.uiColor
         // 這是區塊文字的選取替身:VoiceOver 照原本的區塊讀,不讀第二次。
         overlay.isAccessibilityElement = false
         overlay.accessibilityElementsHidden = true
