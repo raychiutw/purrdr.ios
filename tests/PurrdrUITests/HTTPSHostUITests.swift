@@ -17,7 +17,7 @@ final class HTTPSHostUITests: XCTestCase {
     /// 再依序配對唯讀與可寫的主機。
     @MainActor
     func testHTTPSHostPairingFlows() {
-        let app = XCUIApplication.launchUITesting(flags: [.demoOutdatedHostService])
+        let app = XCUIApplication.launchUITesting(flags: [.demoOutdatedHostService, .uiTestingPairingScanAtHome])
 
         // 配對碼是大寫字母(#236、HIG TF-1):欄位用全大寫鍵盤，小寫鍵入的字變成大寫;過期的配對碼說明原因、不能儲存。
         step("配對碼自動大寫，過期的配對碼說明原因") {
@@ -144,6 +144,57 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 5), "沒有回到主機服務頁")
             XCTAssertGreaterThan(before, 0, "展開前就沒有更新提示")
             XCTAssertTrue(UITestWait.until(timeout: 5) { updates.count == 0 }, "關閉後那台仍有更新提示(\(before) → \(updates.count))")
+        }
+
+        step("連線方式掃碼:獨立頁直接看到驗證碼,取消回到表單,再掃一次接著完成") {
+            app.openHostDetail()
+            app.overviewRow("hosts.connection").tap()
+            let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
+            XCTAssertTrue(rows.firstMatch.waitUntilExists(timeout: 10))
+            let before = rows.count
+            app.buttons["connections.add"].tapWhenReady()
+            app.descendants(matching: .any)["hostEditor.method.https"].firstMatch.tapWhenReady()
+            let scan = app.buttons["hostEditor.scanPairingCode"]
+            XCTAssertTrue(app.scrollIntoView(scan, search: .down, limit: 8, timeout: 5), "表單沒有掃描鈕\n\(app.debugDescription)")
+            scan.tap()
+
+            let code = app.element("deviceApproval.waiting.code")
+            XCTAssertTrue(code.waitUntilExists(timeout: 20), "掃碼後沒有到驗證碼那一頁\n\(app.debugDescription)")
+            XCTAssertTrue(app.element("hostEditor.testPage").exists)
+            let cancel = app.buttons["hostEditor.connectingCancel"]
+            XCTAssertTrue(code.isHittable && cancel.isHittable, "不捲動看不到驗證碼或取消")
+            XCTAssertLessThan(code.frame.maxY, cancel.frame.minY, "驗證碼被底部按鈕蓋住")
+            cancel.tap()
+
+            XCTAssertTrue(code.waitUntilGone(timeout: 5), "取消後還停在驗證碼那一頁")
+            XCTAssertTrue(app.scrollIntoView(scan, search: .down, limit: 8, timeout: 5), "取消後沒有回到表單")
+            scan.tap()
+            XCTAssertTrue(code.waitUntilExists(timeout: 20), "取消後不能再掃一次")
+            XCTAssertTrue(code.waitUntilGone(timeout: 60), "核准後沒有自動離開驗證碼那一頁\n\(app.debugDescription)")
+            XCTAssertTrue(app.buttons["hostEditor.close"].waitUntilGone(timeout: 10), "核准後新增流程沒有收起")
+            XCTAssertTrue(UITestWait.until(timeout: 10) { rows.count == before + 1 }, "核准後沒有自動完成新增\n\(app.debugDescription)")
+        }
+
+        step("引導掃到內部位址:先問在哪裡用,設定外部位址後可以再掃") {
+            openPairStep(app)
+            app.buttons["guide.scan"].tapWhenReady()
+            app.buttons["guide.option.away"].tapWhenReady(timeout: 15)
+            XCTAssertFalse(app.buttons["guide.option.relay"].exists, "沒有提供中繼的情境不該列中繼模式")
+            app.buttons["guide.option.publicAddress"].tapWhenReady()
+            let address = app.textFields["guide.field.publicAddress"]
+            address.tapWhenReady()
+            address.typeEnglish("10.0.0.5")
+            XCTAssertTrue(app.staticTexts["guide.publicAddress.problem"].waitUntilExists(timeout: 5), "填內部位址沒有提醒")
+            XCTAssertFalse(app.buttons["guide.next"].isEnabled)
+            address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
+            address.typeEnglish("home.example.com")
+            app.buttons["guide.next"].tapWhenReady()
+            XCTAssertTrue(
+                app.staticTexts["purrdr https set home.example.com:47821 --listen-port 47821"].waitUntilExists(timeout: 5),
+                "沒有可拷貝的指令\n\(app.debugDescription)")
+            app.buttons["guide.scan"].tapWhenReady()
+            app.buttons["guide.option.sameNetwork"].tapWhenReady(timeout: 15)
+            XCTAssertTrue(app.element("deviceApproval.waiting.code").waitUntilExists(timeout: 20), "選只在家裡後沒有繼續配對")
         }
     }
 

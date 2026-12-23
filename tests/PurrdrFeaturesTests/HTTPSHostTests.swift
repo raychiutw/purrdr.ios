@@ -20,6 +20,15 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
 
     var requests: [Request] { lock.withLock { recorded } }
 
+    private var recordedPins: [TLSKeyFingerprint?] = []
+    /// 每次 `post` 帶的 TLS 指紋。
+    var pins: [TLSKeyFingerprint?] { lock.withLock { recordedPins } }
+
+    func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        lock.withLock { recordedPins.append(tlsPin) }
+        return try await post(url, bearerToken: bearerToken, body: body)
+    }
+
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
 
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
@@ -471,7 +480,7 @@ struct HTTPSDeviceTokenRejectionTests {
         let hostOffline = HostErrorText.message(for: HostServiceError.unreachable)
 
         #expect(notOnTailnet == String(localized: "Tailscale is off on this device. Turn it on, then try again."))
-        #expect(hostOffline == String(localized: "The host didn’t answer. Make sure it’s awake and connected to Tailscale."))
+        #expect(hostOffline == String(localized: "The host didn’t answer. Make sure it’s awake. If you use Tailscale, make sure it’s on for both devices."))
     }
 
     @Test("協定版本不相容：說明要更新的是主機服務還是 Purrdr;herdr 太舊時說明更新 herdr")

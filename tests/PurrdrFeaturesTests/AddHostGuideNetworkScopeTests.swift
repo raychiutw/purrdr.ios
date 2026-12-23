@@ -1,0 +1,170 @@
+import Foundation
+import PurrdrCore
+@testable import PurrdrFeatures
+import PurrdrTestSupport
+import Testing
+
+@MainActor
+@Suite("新增主機引導:你會在哪裡用這台主機(#1629)")
+struct AddHostGuideNetworkScopeTests {
+    typealias Base = AddHostGuideHTTPSTests
+
+    static func link(_ address: String, extra: String = "") -> String {
+        "purrdr://pair?address=\(address.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)&code=K7QM-2XPA\(extra)"
+    }
+
+    static func atPair(system: HostOperatingSystem = .macOS) async throws -> Base.Rig {
+        let rig = try await Base.rig()
+        Base.atInstall(rig.model, system: system)
+        rig.model.advance()
+        return rig
+    }
+
+    @Test("掃到內部位址:先問在哪裡用,配對碼還沒送出;只在家裡一步就繼續")
+    func scannedInternalAddressAsksFirst() async throws {
+        let rig = try await Self.atPair()
+        #expect(rig.model.applyScannedCode(Self.link("https://192.168.1.20:47821")))
+        #expect(rig.model.step == .networkScope)
+        #expect(rig.http.requests.isEmpty)
+        #expect(rig.model.progress.position == 4)
+        rig.model.stayOnSameNetwork()
+        #expect(rig.model.step == .test)
+        #expect(!rig.model.awaitsTestConfirmation)
+        await rig.model.testConnection()
+        #expect(rig.model.save() != nil)
+    }
+
+    @Test("Tailscale、對外 IP、網域與判斷不準的名稱:不多問", arguments: [
+        "https://studio.tail1234.ts.net", "https://100.101.102.103", "https://203.0.113.5:47821", "https://home.example.com", "https://studio",
+    ])
+    func otherAddressesGoStraight(address: String) async throws {
+        let rig = try await Self.atPair()
+        #expect(rig.model.applyScannedCode(Self.link(address)))
+        #expect(rig.model.step == .test)
+    }
+
+    @Test("手動輸入與從連結進來也一樣先問;返回回到上一步")
+    func manualAndImported() async throws {
+        let rig = try await Self.atPair()
+        rig.model.pairAddress = "studio.local"
+        rig.model.pairingCode = "K7QM-2XPA"
+        rig.model.advance()
+        #expect(rig.model.step == .networkScope)
+        rig.model.back()
+        #expect(rig.model.step == .pair)
+
+        let imported = try await Base.rig(shortcut: .importLink(URL(string: Self.link("https://192.168.1.20:47821"))!))
+        #expect(imported.model.pages == [.networkScope])
+        #expect(imported.http.requests.isEmpty)
+        imported.model.stayOnSameNetwork()
+        #expect(imported.model.step == .test)
+        imported.model.back()
+        #expect(imported.model.step == .networkScope)
+    }
+
+    @Test("設定外部位址:輸入、可拷貝的指令、路由器要轉的埠,再掃新的 QR code 就到測試連線")
+    func publicAddressPath() async throws {
+        let rig = try await Self.atPair()
+        rig.model.applyScannedCode(Self.link("https://192.168.1.20:47821"))
+        rig.model.connectFromAnywhere()
+        #expect(rig.model.step == .awayMethod)
+        rig.model.usePublicAddress()
+        #expect(rig.model.step == .publicAddress)
+        #expect(!rig.model.canAdvance)
+        #expect(rig.model.publicAddressProblem == nil)
+        rig.model.publicAddress = "192.168.1.20"
+        #expect(rig.model.publicAddressProblem == .sameNetwork)
+        #expect(!rig.model.canAdvance)
+        rig.model.publicAddress = "home.example.com:8443"
+        #expect(rig.model.publicAddressProblem == nil)
+        rig.model.advance()
+        #expect(rig.model.step == .publicSetup)
+        let steps = rig.model.publicSetupInstructions
+        #expect(steps.compactMap(\.command) == ["purrdr https set home.example.com:8443 --listen-port 47821", "purrdr pair"])
+        #expect(steps.contains { $0.text.contains("8443") && $0.text.contains("47821") })
+        #expect(rig.model.applyScannedCode(Self.link("https://home.example.com:8443")))
+        #expect(rig.model.step == .test)
+        #expect(rig.model.connectionTarget == "home.example.com:8443")
+    }
+
+    @Test("不掃描改手動輸入:位址與埠已填好,只差新的配對碼,步驟只剩顯示配對碼")
+    func publicAddressTypedByHand() async throws {
+        let rig = try await Self.atPair()
+        rig.model.applyScannedCode(Self.link("https://192.168.1.20:47821"))
+        rig.model.connectFromAnywhere()
+        rig.model.usePublicAddress()
+        rig.model.publicAddress = "203.0.113.5"
+        rig.model.advance()
+        rig.model.enterPublicPairing()
+        #expect(rig.model.step == .pair)
+        #expect(rig.model.pairAddress == "203.0.113.5")
+        #expect(rig.model.pairPort == "47821")
+        #expect(rig.model.pairingCode.isEmpty)
+        #expect(rig.model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+        rig.model.pairingCode = "K7QM-2XPA"
+        rig.model.advance()
+        #expect(rig.model.step == .test)
+    }
+
+    @Test("主機監聽的埠:沿用掃到的;443 只有主機自己的憑證才沿用", arguments: [
+        ("https://192.168.1.20:47821", "", 47821), ("https://192.168.1.20:9000", "", 9000), ("https://192.168.1.20", "", 47821),
+        ("https://192.168.1.20", "&tf=TC0lO3VeJ4_Z_JTS2sJGzJW2AjeELddnXInLIbedaTY", 443),
+    ])
+    func listenPort(address: String, extra: String, port: Int) async throws {
+        let rig = try await Self.atPair(system: .windows)
+        rig.model.applyScannedCode(Self.link(address, extra: extra))
+        rig.model.connectFromAnywhere()
+        rig.model.usePublicAddress()
+        rig.model.publicAddress = "203.0.113.5"
+        #expect(rig.model.publicSetupInstructions.compactMap(\.command).first == "purrdr https set 203.0.113.5:\(port) --listen-port \(port)")
+    }
+
+    @Test("連線方式表單:HTTPS 與 SSH 填內部位址時提醒,其他不提醒,都不擋")
+    func formReminder() async throws {
+        let http = FakeHostServiceHTTP()
+        let form = HostEditorModel(
+            store: MemoryHostStore(), hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore(), http: http),
+            makeChannel: ChannelFactory().make)
+        form.connectionMethod = .https
+        for (address, expected) in [("192.168.1.20", true), ("https://studio.local:47821", true), ("home.example.com", false), ("", false)] {
+            form.address = address
+            #expect(form.worksOnSameNetworkOnly == expected, "\(address)")
+        }
+        form.connectionMethod = .openSSH
+        form.address = "10.0.0.5"
+        #expect(form.worksOnSameNetworkOnly)
+        form.connectionMethod = .tailscaleSSH
+        #expect(!form.worksOnSameNetworkOnly)
+    }
+
+    static let pin = "TC0lO3VeJ4_Z_JTS2sJGzJW2AjeELddnXInLIbedaTY"
+
+    @Test("QR 帶的 TLS 指紋一路帶到存好的主機:掃描、問完在哪裡用、從連結進來都一樣", arguments: ["scan", "import"])
+    func keepsTheTLSPin(entry: String) async throws {
+        let link = Self.link("https://192.168.1.20:47821", extra: "&tf=\(Self.pin)")
+        let rig: Base.Rig
+        if entry == "scan" {
+            rig = try await Self.atPair()
+            #expect(rig.model.applyScannedCode(link))
+        } else {
+            rig = try await Base.rig(shortcut: .importLink(URL(string: link)!))
+        }
+        #expect(rig.model.step == .networkScope)
+        rig.model.stayOnSameNetwork()
+        await rig.model.testConnection()
+        #expect(rig.http.pins == [TLSKeyFingerprint(base64URL: Self.pin)])
+        #expect(rig.model.save()?.hostService?.tlsPin == TLSKeyFingerprint(base64URL: Self.pin))
+    }
+
+    @Test("待配對的主機:位址沒改就沿用原本釘住的 TLS 指紋,改了就不帶")
+    func pendingPairingKeepsTheStoredPin() async throws {
+        var address = HostServiceAddress("https://192.168.1.20:47821")!
+        address.tlsPin = TLSKeyFingerprint(base64URL: Self.pin)
+        let host = HostConfiguration(name: "Studio", connection: .https(address))
+        let rig = try await Base.rig(shortcut: .needsPairing(host))
+        #expect(rig.model.enteredHostServiceAddress?.tlsPin == address.tlsPin)
+        rig.model.pairAddress = "203.0.113.5"
+        #expect(rig.model.enteredHostServiceAddress?.tlsPin == nil)
+    }
+
+}

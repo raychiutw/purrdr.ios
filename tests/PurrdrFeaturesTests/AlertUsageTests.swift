@@ -44,7 +44,8 @@ struct AlertUsageTests {
         #expect(!hosts.contains(".alert("))
         // 移除主機的確認對話框掛在「Remove Host」按鈕上(HostOverviewView,#625)。
         let overview = try SourceScan.file("HostOverviewView.swift")
-        #expect(overview.contains(".confirmationDialog("))
+        #expect(overview.contains(".hostRemovalConfirmation("))
+        #expect(try SourceScan.file("HostRemovalConfirmation.swift").contains(".confirmationDialog("))
         let member = try SourceScan.file("MemberView.swift")
         #expect(!member.contains(#".alert("Sign Out?""#))
         #expect(member.contains(#".confirmationDialog("Sign Out?""#))

@@ -58,15 +58,39 @@ enum HostServiceInstallGuide {
         ]
     }
 
-    private static func openTerminal(on system: HostOperatingSystem) -> String {
+    static func qrCodeSteps(for system: HostOperatingSystem?) -> [AddHostGuideInstruction] {
+        [
+            AddHostGuideInstruction(text: openTerminal(on: system)),
+            AddHostGuideInstruction(text: pasteText(on: system), command: HostServiceCommand.userPair),
+        ]
+    }
+
+    static func publicAddressSteps(for system: HostOperatingSystem?, address: HostPublicAddress, listenPort: Int) -> [AddHostGuideInstruction] {
+        let port = String(address.port ?? listenPort)
+        let target = String(listenPort)
+        return [
+            AddHostGuideInstruction(text: openTerminal(on: system)),
+            AddHostGuideInstruction(
+                text: pasteText(on: system), command: HostServiceCommand.userPublicAddressSet(address, listenPort: listenPort)),
+            AddHostGuideInstruction(text: String(localized: "On your router, forward TCP port \(port) to port \(target) on that host.")),
+            AddHostGuideInstruction(text: String(localized: "If that host asks to allow incoming connections, allow it.")),
+            AddHostGuideInstruction(
+                text: String(localized: "Paste this line too. A QR code appears on that host."), command: HostServiceCommand.userPair),
+            AddHostGuideInstruction(
+                text: String(localized: "Turn off Wi-Fi on this iPhone, then scan the new QR code. That checks it works away from home.")),
+        ]
+    }
+
+    private static func openTerminal(on system: HostOperatingSystem?) -> String {
         switch system {
+        case nil: String(localized: "On that host, open Terminal. On Windows, open PowerShell.")
         case .macOS: String(localized: "On that Mac, press Command-Space, type Terminal, then press Return.")
         case .linux: String(localized: "On that Linux host, open Terminal.")
         case .windows: String(localized: "On that Windows host, open the Start menu, type PowerShell, then press Enter.")
         }
     }
 
-    private static func pasteText(on system: HostOperatingSystem) -> String {
+    private static func pasteText(on system: HostOperatingSystem?) -> String {
         system == .macOS
             ? String(localized: "Paste this line, then press Return.")
             : String(localized: "Paste this line, then press Enter.")

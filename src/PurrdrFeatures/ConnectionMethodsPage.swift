@@ -20,6 +20,7 @@ struct ConnectionMethodsPage: View {
     let onEdit: (ConnectionID) -> Void
     /// 需要配對時的「輸入配對碼」(#1492):開配對引導。
     let onPair: () -> Void
+    let confirmHostRemoval: (HostDeletionRequest, Bool) -> Void
 
     @State private var addSheet = InterruptionTaskSheet<AddSheet>()
     @State private var presentedAddition: ConnectionAddition?
@@ -28,6 +29,7 @@ struct ConnectionMethodsPage: View {
     /// 選了中繼卻開不了引導(沒有中繼服務清單或配對入口)時的說明。
     @State private var relayUnavailable = false
     @State private var removing: HostConnectionRow?
+    @State private var removingHost: HostDeletionRequest?
     /// 剛加到第 2 組連線方式:最後問一次要不要連不上時自動改用。
     @State private var asksFailover = false
 
@@ -90,6 +92,7 @@ struct ConnectionMethodsPage: View {
         } message: { _ in
             Text("You can add it again later.")
         }
+        .hostRemovalConfirmation(request: $removingHost, hosts: hosts, isLastConnection: true, confirm: confirmHostRemoval)
         .accessibilityIdentifier("connections.page")
     }
 
@@ -172,22 +175,19 @@ struct ConnectionMethodsPage: View {
             }
         }
         .swipeActions(edge: .trailing) {
-            if rows.count > 1 {
-                Button("Remove", systemImage: "trash") { removing = row }
-                    .redSwipeAction()
-            }
+            Button("Remove", systemImage: "trash") { requestRemoval(row) }
+                .redSwipeAction()
         }
         .contextMenu {
             Button("Edit", systemImage: "pencil") { onEdit(row.id) }
             if !row.isCurrent {
                 Button("Use This One", systemImage: "checkmark.circle") { use(row) }
             }
-            if rows.count > 1 {
-                Button("Remove", systemImage: "trash", role: .destructive) { removing = row }
-            }
+            Button("Remove", systemImage: "trash", role: .destructive) { requestRemoval(row) }
         }
         .accessibilityAction(named: Text("Use This One")) { if !row.isCurrent { use(row) } }
         .accessibilityAction(named: Text("Edit")) { onEdit(row.id) }
+        .accessibilityAction(named: Text("Remove")) { requestRemoval(row) }
     }
 
     // MARK: - 自動備援
@@ -255,6 +255,14 @@ struct ConnectionMethodsPage: View {
 
     private func use(_ row: HostConnectionRow) {
         do { try hosts.selectConnection(row.id, of: hostID) } catch { onFailure(error) }
+    }
+
+    private func requestRemoval(_ row: HostConnectionRow) {
+        switch hosts.connectionRemoval(of: row.id, on: hostID) {
+        case .connectionOnly: removing = row
+        case .wholeHost(let request): removingHost = request
+        case nil: break
+        }
     }
 
     /// 確認對話框的按鈕同步呼叫(#1002):按下時系統已把 `removing` 收掉,所以先取走再做。

@@ -106,7 +106,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         public static let failoverBox = SeededHosts(rawValue: 1 << 4)
     }
 
-    public enum PairingScan: Equatable, Sendable { case camera, simulated, cameraDenied }
+    public enum PairingScan: Equatable, Sendable { case camera, simulated, simulatedAtHome, cameraDenied }
     public enum RecentPhotos: Equatable, Sendable { case denied, few }
 
     /// `-uiTesting`:只用 Demo 主機、記憶體存放、不連網路。
@@ -182,7 +182,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
         else if has(.uiTestingNoMember) { member = .noMember }
         else { member = .none }
 
-        pairingScan = has(.uiTestingCameraDenied) ? .cameraDenied : has(.uiTestingPairingScan) ? .simulated : .camera
+        pairingScan = has(.uiTestingCameraDenied)
+            ? .cameraDenied : has(.uiTestingPairingScan) ? .simulated : has(.uiTestingPairingScanAtHome) ? .simulatedAtHome : .camera
         recentPhotos = has(.uiTestingRecentPhotos) ? .few : .denied
         showsDemoCompanions = has(.demoCompanions)
         selectsDemo = has(.selectDemo)

@@ -287,6 +287,13 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.buttons["relayPairing.scanAgain"].exists, "被拒的說明沒有「重新掃描」\n\(app.debugDescription)")
             XCTAssertFalse(app.buttons["relayPairing.done"].exists)
         }
+
+        step("從連結進來的內部位址:在外面也要用,直接進中繼模式設定") {
+            app.open(URL(string: "purrdr://pair?address=https%3A%2F%2F192.168.1.20%3A47821&code=K7QM-2XPA")!)
+            app.buttons["guide.option.away"].tapWhenReady(timeout: 15)
+            app.buttons["guide.option.relay"].tapWhenReady()
+            XCTAssertTrue(app.element("relaySetup.chooseService").waitUntilExists(timeout: 10), "沒有進到中繼模式設定\n\(app.debugDescription)")
+        }
     }
 
     /// #1581:最大字級下,中繼引導的安裝步驟指令不超出畫面、可拷貝,捲到底按得到按鈕。

@@ -203,27 +203,9 @@ struct HostOverviewView: View {
                 .destructiveListAction()
                 .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityIdentifier("hosts.delete")
-                .confirmationDialog(
-                    Text("Remove “\(flow.pendingDeletion?.name ?? "")” from This Device?"),
-                    isPresented: Binding { flow.pendingDeletion != nil } set: { if !$0 { flow.cancelDeletion() } },
-                    titleVisibility: .visible, presenting: flow.pendingDeletion
-                ) { request in
-                    Button("Remove Host", systemImage: "trash", role: .destructive) { confirmRemoval(request, false) }
-                        .accessibilityIdentifier("hosts.delete.confirm")
-                    // 系統確認對話框放不進勾選框:兩顆按鈕,預設(第一顆)不動主機(#885)。
-                    if hosts.offersHostServiceRemoval(for: request.id) {
-                        Button("Remove Host and Host Service", role: .destructive) { confirmRemoval(request, true) }
-                            .accessibilityIdentifier("hosts.delete.confirmWithService")
-                    }
-                    Button("Cancel", role: .cancel) { flow.cancelDeletion() }
-                } message: { request in
-                    if hosts.offersHostServiceRemoval(for: request.id) {
-                        // 連不上主機時主機服務會留著:刪除前先說明,刪除後頁面已離開、提示看不到(#885)。
-                        Text("This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.\nChoose “Remove Host and Host Service” to also remove the host service from the host. If the host can’t be reached, the host service stays on it.")
-                    } else {
-                        Text("This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.")
-                    }
-                }
+                .hostRemovalConfirmation(
+                    request: Binding { flow.pendingDeletion } set: { if $0 == nil { flow.cancelDeletion() } },
+                    hosts: hosts, confirm: confirmRemoval)
         }
     }
 

@@ -32,12 +32,9 @@ struct RelaySetupView: View {
         }
         .toolbar {
             if let addition {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        addition.cancel()
-                        onCancel?()
-                    }
-                        .accessibilityIdentifier("connectionAddition.cancel")
+                SheetCloseToolbar(title: "Cancel", identifier: "connectionAddition.cancel") {
+                    addition.cancel()
+                    onCancel?()
                 }
             }
         }

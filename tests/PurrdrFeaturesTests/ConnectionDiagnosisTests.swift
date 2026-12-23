@@ -191,15 +191,22 @@ struct ConnectionDiagnosisTests {
         }
     }
 
-    @Test("判斷在外面連:私有網段、區網名稱、Tailscale 不算")
-    func isOutside() {
-        let outside = ["home.example.com", "203.0.113.7", "172.32.0.1", "100.63.0.1", "100.128.0.1", "8.8.8.8"]
-        let inside = ["192.168.0.2", "10.1.2.3", "172.16.0.1", "172.31.255.1", "169.254.1.1", "127.0.0.1", "100.64.0.1",
-                      "100.101.102.103", "studio.local", "my-mac", "mac.tail1234.ts.net", "localhost", "",
-                      "nas.internal", "build.corp", "router.lan", "mac.home",
-                      "fc00::1", "fd12:3456::1", "fe80::1", "[fe80::1]", "2001:db8::1", "::ffff:8.8.8.8"]
-        for host in outside { #expect(ConnectionDiagnosis.isOutside(host: host), "\(host)") }
-        for host in inside { #expect(!ConnectionDiagnosis.isOutside(host: host), "\(host)") }
+    @Test("HTTPS 依位址說明(#1629):同一個網路的不提 Tailscale,對外位址提路由器,Tailscale 位址照舊", arguments: [
+        HostServiceError.unreachable, .hostNotFound, .notOnTailnet, .connectionLost,
+    ])
+    func httpsStepsFollowTheAddress(error: HostServiceError) {
+        let sameNetwork = String(localized: "Make sure this iPhone is on the same network as the host.")
+        for host in ["192.168.1.20", "10.0.0.5", "studio.local"] {
+            let diagnosis = ConnectionDiagnosis(method: .https, host: host, error: error)
+            #expect(diagnosis.failedSegment?.kind == .network, "\(host) \(error)")
+            #expect(diagnosis.steps.contains { $0.text == sameNetwork }, "\(host) \(error)")
+            #expect(!diagnosis.steps.contains { $0.text.contains("Tailscale") || $0.command?.contains("tailscale") == true }, "\(host) \(error)")
+        }
+        guard error != .unreachable else { return }
+        let outside = ConnectionDiagnosis(method: .https, host: "home.example.com", error: error)
+        #expect(!outside.steps.contains { $0.text.contains("Tailscale") })
+        let tailscale = ConnectionDiagnosis(method: .https, host: "studio.tail1234.ts.net", error: error)
+        #expect(tailscale.steps.contains { $0.command == "tailscale status" })
     }
 
     @Test("畫面文字不出現技術詞(SSH、herdr、Port、protocol、address、Host Service)")

@@ -82,7 +82,7 @@ struct SettingsErrorAndDestructiveRowUsageTests {
     }
 
     private static let confirmButtons: [(file: String, button: String)] = [
-        ("HostOverviewView.swift", #"Button("Remove Host", systemImage: "trash", role: .destructive) { confirmRemoval"#),
+        ("HostRemovalConfirmation.swift", #"Button("Remove Host", systemImage: "trash", role: .destructive) { confirm"#),
         ("MemberView.swift", #"Button("Delete Member", systemImage: "trash", role: .destructive) { Task"#),
         ("MemberView.swift", #"Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task"#),
         ("DataUsageView.swift", #"Button("Reset Statistics", systemImage: "trash", role: .destructive) { model.reset"#),
