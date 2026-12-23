@@ -704,7 +704,13 @@ extension UITestingHostServiceConnection: PairedDevicesManaging {
         let otherDevice = PairedDeviceRecord(
             id: "ui-testing-ipad", name: "iPad", isReadOnly: true, pairedAt: Date(timeIntervalSince1970: 1_794_312_005),
             isCurrentDevice: false)
-        return [thisDevice, otherDevice].filter { !revoked.contains($0.id) }
+        let oldPhone = PairedDeviceRecord(
+            id: "ui-testing-old", name: "iPhone", isReadOnly: false, pairedAt: Date(timeIntervalSince1970: 1_793_608_200),
+            isCurrentDevice: false, connectedTransports: [])
+        let connectedPhone = PairedDeviceRecord(
+            id: "ui-testing-connected", name: "iPhone", isReadOnly: false, pairedAt: Date(timeIntervalSince1970: 1_793_694_600),
+            isCurrentDevice: false, connectedTransports: [.relay])
+        return [thisDevice, otherDevice, oldPhone, connectedPhone].filter { !revoked.contains($0.id) }
     }
 
     func revokePairedDevice(_ id: String) async throws {

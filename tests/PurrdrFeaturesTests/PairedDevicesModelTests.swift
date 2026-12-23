@@ -39,20 +39,20 @@ struct PairedDevicesModelTests {
         #expect(message.text.contains("0.6.0"))
     }
 
-    @Test("撤銷別支裝置要先確認;確認才送出，之後重新列出")
+    @Test("清除別支裝置要先確認;確認才送出，之後重新列出")
     func revokeAfterConfirmation() async {
         let host = FakePairedDevicesHost(devices: [Self.thisPhone, Self.iPad])
         let model = PairedDevicesModel(host: host)
         await model.load()
 
         model.requestRevocation(of: Self.iPad)
-        #expect(model.confirmingRevocation == Self.iPad)
+        #expect(model.confirmation == .init(devices: [Self.iPad], origin: .row))
         #expect(host.revoked.isEmpty)
 
-        await model.confirmRevocation(of: Self.iPad)
+        await model.acceptRevocation()?.value
 
         #expect(host.revoked == [Self.iPad.id])
-        #expect(model.confirmingRevocation == nil)
+        #expect(model.confirmation == nil)
         #expect(model.state == .loaded([Self.thisPhone]))
     }
 
@@ -65,26 +65,27 @@ struct PairedDevicesModelTests {
         model.requestRevocation(of: Self.iPad)
         model.cancelRevocation()
 
-        #expect(model.confirmingRevocation == nil)
+        #expect(model.confirmation == nil)
+        #expect(model.acceptRevocation() == nil)
         #expect(host.revoked.isEmpty)
     }
 
-    /// 確認對話框按下「撤銷」時先收起對話框(清掉確認中的裝置),按鈕裡的 Task 才執行。
-    @Test("對話框先收起再執行確認：仍撤銷按下確認的那支裝置")
-    func confirmAfterDialogDismissedStillRevokes() async {
+    @Test("確認按鈕同步取走對象:對話框接著收起(取消)也照樣清除")
+    func acceptTakesTheConfirmationSynchronously() async {
         let host = FakePairedDevicesHost(devices: [Self.thisPhone, Self.iPad])
         let model = PairedDevicesModel(host: host)
         await model.load()
 
         model.requestRevocation(of: Self.iPad)
+        let task = model.acceptRevocation()
         model.cancelRevocation()
-        await model.confirmRevocation(of: Self.iPad)
+        await task?.value
 
         #expect(host.revoked == [Self.iPad.id])
         #expect(model.state == .loaded([Self.thisPhone]))
     }
 
-    @Test("這支裝置不能在列表撤銷(沿用移除主機的流程)")
+    @Test("這支裝置不能在列表清除(沿用移除主機的流程)")
     func currentDeviceCannotBeRevokedHere() async {
         let host = FakePairedDevicesHost(devices: [Self.thisPhone, Self.iPad])
         let model = PairedDevicesModel(host: host)
@@ -92,9 +93,8 @@ struct PairedDevicesModelTests {
 
         #expect(!model.canRevoke(Self.thisPhone))
         model.requestRevocation(of: Self.thisPhone)
-        await model.confirmRevocation(of: Self.thisPhone)
 
-        #expect(model.confirmingRevocation == nil)
+        #expect(model.confirmation == nil)
         #expect(host.revoked.isEmpty)
     }
 
@@ -129,7 +129,7 @@ struct PairedDevicesModelTests {
         #expect(!model.canRemoveHost(from: Self.thisPhone))
     }
 
-    @Test("唯讀裝置只能看：不能撤銷任何裝置")
+    @Test("唯讀裝置只能看：沒有清除入口,不能勾選也不能清除任何裝置")
     func readOnlyDeviceOnlyViews() async {
         let host = FakePairedDevicesHost(devices: [Self.thisPhone, Self.iPad], isReadOnly: true)
         let model = PairedDevicesModel(host: host)
@@ -137,50 +137,235 @@ struct PairedDevicesModelTests {
 
         #expect(model.isReadOnly)
         #expect(!model.canRevoke(Self.iPad))
+        #expect(!model.offersClearing)
         model.requestRevocation(of: Self.iPad)
-        await model.confirmRevocation(of: Self.iPad)
+        model.beginChoosing()
 
+        #expect(model.confirmation == nil)
+        #expect(!model.isChoosing)
         #expect(host.revoked.isEmpty)
     }
 
-    @Test("撤銷失敗：顯示原因，列表不變")
+    @Test("清除失敗：說明是哪一支與原因，列表不變")
     func revokeFailureShowsReason() async {
-        let host = FakePairedDevicesHost(devices: [Self.thisPhone, Self.iPad], revokeError: HostServiceError.deviceUnknown)
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, Self.iPad], failing: [Self.iPad.id: HostServiceError.unreachable])
         let model = PairedDevicesModel(host: host)
         await model.load()
 
         model.requestRevocation(of: Self.iPad)
-        await model.confirmRevocation(of: Self.iPad)
+        await model.acceptRevocation()?.value
 
-        #expect(model.revocationError != nil)
+        #expect(model.failures.map(\.device) == [Self.iPad])
+        #expect(model.failures.first?.error.text.contains("Ray 的 iPad") == true)
         #expect(model.state == .loaded([Self.thisPhone, Self.iPad]))
+    }
+
+    static func device(_ id: String, transports: [ConnectedTransport]? = []) -> PairedDeviceRecord {
+        PairedDeviceRecord(
+            id: id, name: "iPhone \(id)", isReadOnly: false, pairedAt: Date(timeIntervalSince1970: 1_793_521_800), isCurrentDevice: false,
+            connectedTransports: transports)
+    }
+
+    @Test("打開勾選畫面時一筆都沒勾;這支裝置勾不起來;再點一次取消勾選")
+    func choosingStartsEmptyAndExcludesThisDevice() async {
+        let (a, b) = (Self.device("a"), Self.device("b"))
+        let model = PairedDevicesModel(host: FakePairedDevicesHost(devices: [Self.thisPhone, a, b]))
+        await model.load()
+        #expect(model.offersClearing)
+
+        model.beginChoosing()
+        #expect(model.isChoosing)
+        #expect(model.selection.isEmpty)
+        model.requestRevocationOfSelection()
+        #expect(model.confirmation == nil, "沒勾選不該跳確認")
+
+        model.toggle(Self.thisPhone)
+        #expect(model.selection.isEmpty)
+        model.toggle(a)
+        model.toggle(b)
+        model.toggle(a)
+        #expect(model.selection == [b.id])
+    }
+
+    @Test("勾兩筆、確認後逐筆清除,清單更新並收起勾選畫面")
+    func clearsSelectedDevices() async {
+        let (a, b, c) = (Self.device("a"), Self.device("b"), Self.device("c"))
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b, c])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+
+        model.beginChoosing()
+        model.toggle(c)
+        model.toggle(a)
+        model.requestRevocationOfSelection()
+        #expect(model.confirmation == .init(devices: [a, c], origin: .selection))
+        #expect(host.revoked.isEmpty)
+        await model.acceptRevocation()?.value
+
+        #expect(host.revoked == [a.id, c.id])
+        #expect(model.state == .loaded([Self.thisPhone, b]))
+        #expect(!model.isChoosing)
+        #expect(model.selection.isEmpty)
+        #expect(model.failures.isEmpty)
+    }
+
+    @Test("部分失敗:其他筆照樣清除,失敗的留著勾選並說明,再送一次只送失敗的")
+    func partialFailureKeepsOnlyFailedSelected() async {
+        let (a, b, c) = (Self.device("a"), Self.device("b"), Self.device("c"))
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b, c], failing: [b.id: HostServiceError.unreachable])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+
+        model.beginChoosing()
+        [a, b, c].forEach(model.toggle)
+        model.requestRevocationOfSelection()
+        await model.acceptRevocation()?.value
+
+        #expect(host.revoked == [a.id, c.id])
+        #expect(model.state == .loaded([Self.thisPhone, b]))
+        #expect(model.isChoosing)
+        #expect(model.failures.map(\.device) == [b])
+        #expect(model.selection == [b.id])
+
+        host.stopFailing()
+        model.requestRevocationOfSelection()
+        await model.acceptRevocation()?.value
+
+        #expect(host.revoked == [a.id, c.id, b.id])
+        #expect(model.failures.isEmpty)
+        #expect(!model.isChoosing)
+    }
+
+    @Test("取消確認或關掉勾選畫面:什麼都沒送出,清單不變,下次打開重新開始")
+    func cancellingClearingChangesNothing() async {
+        let a = Self.device("a")
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+
+        model.beginChoosing()
+        model.toggle(a)
+        model.requestRevocationOfSelection()
+        model.cancelRevocation()
+        #expect(model.selection == [a.id], "取消確認後勾選還在,可以再檢查")
+        model.endChoosing()
+
+        #expect(host.revoked.isEmpty)
+        #expect(model.state == .loaded([Self.thisPhone, a]))
+        model.beginChoosing()
+        #expect(model.selection.isEmpty)
+    }
+
+    @Test("勾選期間清單更新:已經不在的裝置不再算在勾選裡")
+    func refreshDropsVanishedDevicesFromSelection() async {
+        let (a, b) = (Self.device("a"), Self.device("b"))
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+        model.beginChoosing()
+        model.toggle(a)
+        model.toggle(b)
+
+        host.remove(a.id)
+        await model.load()
+
+        #expect(model.selection == [b.id])
+        model.requestRevocationOfSelection()
+        #expect(model.confirmation?.devices == [b])
+    }
+
+    @Test("清除後重讀清單失敗:已清掉的照樣從清單消失,失敗的留著可重試")
+    func refreshFailureAfterClearingKeepsLocalResult() async {
+        let (a, b) = (Self.device("a"), Self.device("b"))
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b], failing: [b.id: HostServiceError.unreachable])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+        model.beginChoosing()
+        [a, b].forEach(model.toggle)
+        model.requestRevocationOfSelection()
+        host.failListing(with: HostServiceError.unreachable)
+        await model.acceptRevocation()?.value
+
+        #expect(model.state == .loaded([Self.thisPhone, b]))
+        #expect(model.failures.map(\.device) == [b])
+        #expect(model.selection == [b.id])
+    }
+
+    @Test("清除進行中的清單讀取失敗:不影響這次清除的結果,失敗的那支仍留著")
+    func listingFailureWhileClearingIsIgnored() async {
+        let (a, b) = (Self.device("a"), Self.device("b"))
+        let host = FakePairedDevicesHost(devices: [Self.thisPhone, a, b], failing: [b.id: HostServiceError.unreachable])
+        let model = PairedDevicesModel(host: host)
+        await model.load()
+        model.beginChoosing()
+        [a, b].forEach(model.toggle)
+        model.requestRevocationOfSelection()
+        host.failListing(with: HostServiceError.unreachable)
+        host.whileRevoking { await model.load() }
+        await model.acceptRevocation()?.value
+
+        #expect(model.state == .loaded([Self.thisPhone, b]))
+        #expect(model.failures.map(\.device) == [b])
+        #expect(model.selection == [b.id])
+    }
+
+    @Test("確認內容標出有沒有正在連線的裝置", arguments: [
+        ([ConnectedTransport.https], true), ([], false), (nil, false),
+    ] as [([ConnectedTransport]?, Bool)])
+    func confirmationFlagsConnectedDevices(transports: [ConnectedTransport]?, expected: Bool) {
+        let confirmation = PairedDevicesModel.Confirmation(devices: [Self.device("a"), Self.device("b", transports: transports)], origin: .selection)
+        #expect(confirmation.includesConnectedDevice == expected)
+    }
+
+    @Test("只有這支裝置時沒有清除入口")
+    func noClearingWithoutOtherDevices() async {
+        let model = PairedDevicesModel(host: FakePairedDevicesHost(devices: [Self.thisPhone]))
+        await model.load()
+
+        #expect(!model.offersClearing)
     }
 }
 
 /// 主機服務的已配對裝置替身：撤銷後從列表拿掉。
 private final class FakePairedDevicesHost: PairedDevicesManaging {
-    private let state: Mutex<(devices: [PairedDeviceRecord], revoked: [String])>
-    private let listError: (any Error & Sendable)?
-    private let revokeError: (any Error & Sendable)?
+    private struct State {
+        var devices: [PairedDeviceRecord]
+        var revoked: [String] = []
+        var listError: (any Error & Sendable)?
+        var failing: [String: any Error & Sendable]
+    }
+
+    private let state: Mutex<State>
+    private let duringRevoke = Mutex<(@Sendable () async -> Void)?>(nil)
     private let readOnly: Bool
 
-    init(devices: [PairedDeviceRecord], isReadOnly: Bool = false, listError: (any Error & Sendable)? = nil, revokeError: (any Error & Sendable)? = nil) {
-        state = Mutex((devices, []))
+    init(
+        devices: [PairedDeviceRecord], isReadOnly: Bool = false, listError: (any Error & Sendable)? = nil,
+        failing: [String: any Error & Sendable] = [:]
+    ) {
+        state = Mutex(State(devices: devices, listError: listError, failing: failing))
         readOnly = isReadOnly
-        self.listError = listError
-        self.revokeError = revokeError
     }
 
     var revoked: [String] { state.withLock { $0.revoked } }
 
+    func stopFailing() { state.withLock { $0.failing = [:] } }
+    func failListing(with error: any Error & Sendable) { state.withLock { $0.listError = error } }
+    func remove(_ id: String) { state.withLock { $0.devices.removeAll { $0.id == id } } }
+
     func pairedDevices() async throws -> [PairedDeviceRecord] {
-        if let listError { throw listError }
-        return state.withLock { $0.devices }
+        try state.withLock {
+            if let error = $0.listError { throw error }
+            return $0.devices
+        }
     }
 
+    func whileRevoking(_ action: @escaping @Sendable () async -> Void) { duringRevoke.withLock { $0 = action } }
+
     func revokePairedDevice(_ id: String) async throws {
-        if let revokeError { throw revokeError }
-        state.withLock {
+        await duringRevoke.withLock { $0 }?()
+        try state.withLock {
+            if let error = $0.failing[id] { throw error }
             $0.revoked.append(id)
             $0.devices.removeAll { $0.id == id }
         }

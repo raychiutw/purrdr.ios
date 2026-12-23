@@ -54,6 +54,8 @@ public struct PairedDeviceRecord: Sendable, Equatable, Identifiable {
         self.pairedAt = pairedAt
         self.isCurrentDevice = isCurrentDevice
     }
+
+    public var isConnected: Bool { connectedTransports?.isEmpty == false }
 }
 
 /// 列出與撤銷主機上已配對的裝置(主機服務 `devices.list`／`devices.revoke`)。
