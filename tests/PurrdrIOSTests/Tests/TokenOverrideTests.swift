@@ -14,24 +14,51 @@ struct TokenOverrideTests {
     /// token → 畫面取色的入口。小工具頭像在 extension 裡,走的就是 `PurrdrDesign` 的解析入口。
     static func accessors() -> [Token: [() -> UIColor]] {
         var result: [Token: [() -> UIColor]] = [:]
+        // `PurrdrDesign` 的元件與規則取色的入口:每個 token 都有,新 token 自動涵蓋。
+        for token in Token.allCases {
+            result[token] = [{ token.uiColor }, { UIColor(token.color) }]
+        }
         for token in PaletteToken.allCases {
-            result[Token(rawValue: token.rawValue)!] = [{ token.uiColor }, { UIColor(token.color) }]
+            result[Token(rawValue: token.rawValue)!, default: []] += [{ token.uiColor }, { UIColor(token.color) }]
+        }
+        // 公開給畫面的 UIKit／`Color` 入口。不透明度另外比,這裡只看色值跟不跟表格。
+        for mark in SurfaceMark.allCases {
+            result[mark.token, default: []] += [
+                { UIColor.app(mark).withAlphaComponent(1) }, { UIColor(Color.surfaceMark(mark)).withAlphaComponent(1) },
+            ]
+        }
+        for flag in [false, true] {
+            result[inlineCodeToken(inBubble: flag), default: []].append({ UIColor.appInlineCode(inBubble: flag) })
+            result[flag ? .bubbleUser : .bubbleAgent, default: []].append({ UIColor.appBubble(user: flag) })
         }
         for kind in CodeSyntaxPalette.allKinds {
             let name = kind == .builtIn ? "syntax-built-in" : "syntax-\(kind)"
-            result[Token(rawValue: name)!] = [{ UIColor(CodeSyntaxPalette.color(for: kind)) }]
+            result[Token(rawValue: name)!, default: []] += [{ UIColor(CodeSyntaxPalette.color(for: kind)) }]
         }
-        result[.secondaryText] = [{ UIColor(Color.secondaryText) }]
-        result[.destructiveText] = [{ UIColor(Color.destructiveText) }]
-        result[.accentTint] = [{ AccessibleColors.accent.uiColor }]
-        result[.brandSolid] = [{ UIColor(Color.brandSolid) }]
-        result[.dataUsageWifi] = [{ AccessibleColors.dataUsageWifi.uiColor }, { UIColor(AccessibleColors.dataUsageWifi.color) }]
-        result[.dataUsageCellular] = [{ UIColor(Color.dataUsageCellular) }]
-        result[.usageTrack] = [{ UIColor(AccessibleColors.usageTrack) }]
+        result[.secondaryText, default: []] += [{ UIColor(Color.secondaryText) }]
+        result[.destructiveText, default: []] += [{ UIColor(Color.destructiveText) }]
+        result[.accentTint, default: []] += [{ AccessibleColors.accent.uiColor }]
+        result[.dataUsageWifi, default: []] += [{ AccessibleColors.dataUsageWifi.uiColor }, { UIColor(AccessibleColors.dataUsageWifi.color) }]
+        result[.dataUsageCellular, default: []] += [{ UIColor(Color.dataUsageCellular) }]
+        result[.usageTrack, default: []] += [{ UIColor(AccessibleColors.usageTrack) }]
         for token in Token.allCases where token.rawValue.hasPrefix("widget-avatar-") {
-            result[token] = [{ TransitionPalette.color(token.rawValue).uiColor }]
+            result[token, default: []] += [{ TransitionPalette.color(token.rawValue).uiColor }]
         }
         return result
+    }
+
+    /// 清單按下的列是「分隔線疊在列底上」的合成色,不是單一 token:列底或分隔線一改,結果就要跟著變。
+    @Test("按下的列跟著列底與分隔線的表格值走", arguments: [Token.surfaceList, .surfaceField])
+    func pressedRowFollowsTheRowFill(row: Token) {
+        let traits = UITraitCollection(userInterfaceStyle: .light)
+        func pressed() -> String { Self.rgb(UIColor.pressedRow(over: row.uiColor).resolvedColor(with: traits)) }
+        let before = pressed()
+        var spec = row.tableSpec
+        spec.source = .fixed(Self.fake)
+        TokenOverride.$specs.withValue([row: spec]) {
+            #expect(pressed() != before)
+            #expect(pressed().hasSuffix(" 255"), "按下的列要不透明")
+        }
     }
 
     static var fake: Shade { Shade(0x010203, 0x040506, 0x070809, 0x0A0B0C) }

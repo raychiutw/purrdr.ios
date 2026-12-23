@@ -429,6 +429,8 @@ struct FontSizeMenu: View {
             Text(verbatim: "Aa")
                 .accessibilityLabel("Text Size")
         }
+        // 選單裡的勾選項用系統樣式:全 app 的開關樣式(`appContainer`)在選單裡的行為沒有保證。
+        .toggleStyle(.automatic)
         .accessibilityIdentifier("terminal.fontSize")
     }
 

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 主機頁上的「主機服務」導覽列(#855):右側顯示已安裝的版本,點進子頁。
@@ -54,7 +55,7 @@ struct HostServicePage: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .task {
@@ -179,7 +180,7 @@ struct HostNameAndAppearancePage: View {
                     HostIconGrid(selection: iconBinding)
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .onDisappear {

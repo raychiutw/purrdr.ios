@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 新增主機,或已存主機的「連線設定」(行為規格 F1.2、§8.2、§8.3;HIG 檢核 20.3;#742)。
@@ -118,7 +119,7 @@ struct HostEditorView<Bottom: View>: View {
 
                 bottomSection
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         // 捲動表單就收起鍵盤(#312):`.interactively` 只在手指拖進鍵盤時才收，往下捲看下面的按鈕時鍵盤仍擋著。
@@ -534,7 +535,7 @@ struct HostEditorView<Bottom: View>: View {
             }
                 .primaryInlineButton()
                 .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
+                .clearRow()
                 .listRowInsets(EdgeInsets())
                 .disabled(!model.canTest)
                 .accessibilityIdentifier("hostEditor.test")

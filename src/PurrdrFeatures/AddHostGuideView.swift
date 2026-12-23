@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 引導交給外層做的事。引導的每一頁共用**同一個參照**,由 `AddHostGuideScreen` 建一次後不再換(#1616)。
@@ -269,7 +270,7 @@ struct AddHostGuideView: View {
             .font(.system(size: 38, weight: .semibold))
             .foregroundStyle(.palette(.ink))
             .frame(width: 84, height: 84)
-            .background(.palette(.surfaceRaised), in: .rect(cornerRadius: 26))
+            .surfaceMark(.well, in: .rect(cornerRadius: 26))
             .padding(.top, 12)
             .accessibilityHidden(true)
     }
@@ -764,7 +765,9 @@ struct AddHostGuideView: View {
     }
 
     private var panelStack: some View {
+        // 這些選項放在玻璃面板上(大字級時面板跟著內容捲,仍照玻璃上的樣式)。
         VStack(spacing: 10) { panelContent }
+            .appContainer(.glass)
     }
 
     @ViewBuilder
@@ -929,7 +932,7 @@ struct AddHostGuideView: View {
                     .font(.headline)
                     .foregroundStyle(.palette(.ink))
                     .frame(width: 36, height: 36)
-                    .background(.palette(.surfaceField), in: .circle)
+                    .surfaceMark(.chip, in: .circle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
@@ -950,7 +953,7 @@ struct AddHostGuideView: View {
             .padding(.leading, 10)
             .padding(.trailing, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.palette(.surfaceChat).opacity(0.55), in: .capsule)
+            .surfaceMark(.base, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)

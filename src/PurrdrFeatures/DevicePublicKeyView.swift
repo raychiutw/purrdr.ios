@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 這支裝置的公鑰(HIG 檢核 20.3):等寬、可選取拷貝，有拷貝與分享按鈕，並附各作業系統把它加到主機的指令。
@@ -57,7 +58,7 @@ struct DevicePublicKeyView: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("This Device’s Key")

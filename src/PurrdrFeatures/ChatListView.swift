@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 聊天列表一列的內容(diffable 的 identifier 是列 id,內容變了才重畫那一列)。
@@ -259,7 +260,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             // 列內容沒變、hosted view 自己變高(圖片載入、展開、非同步區塊)時,UIKit 不一定重新量測:
             // 回報 hosted view 的實際高度,與 cell 最後一次量到的高度不同就排一次重量(`scheduleRemeasure`)。
             cell.contentConfiguration = UIHostingConfiguration {
-                hosted.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak cell] height in
+                // 列自己是一個呈現根:明確宣告聊天容器,不靠外面的環境值。
+                hosted.appContainer(.chat).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak cell] height in
                     cell?.hostedHeightReported(height)
                 }
                 .environment(\.messageAccessibilityActions, MessageAccessibilityActions(actions: actions))

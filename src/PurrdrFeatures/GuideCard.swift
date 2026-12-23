@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 引導與指令區塊的間距與外框(#1563,DESIGN「新增主機引導」)。
@@ -10,19 +11,19 @@ enum GuideMetrics {
 }
 
 extension View {
-    /// 引導、指令與說明的卡片(#1563)。底由容器決定(`CardSurface`,和清單列底同一套),呼叫端不選。
+    /// 引導、指令與說明的卡片(#1563)。底由容器決定(`SurfaceRules`),呼叫端不選。
     func guideCard() -> some View {
         padding(GuideMetrics.cardPadding)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .containerCardSurface(cornerRadius: GuideMetrics.cardCornerRadius)
+            .card(cornerRadius: GuideMetrics.cardCornerRadius)
     }
 
     /// 卡片或清單列裡的指令框(#1563):底與外面同色階,深色時靠邊線分辨。
     func commandBox() -> some View {
         padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .raisedSurface(cornerRadius: 12, bordered: true)
+            .box(cornerRadius: 12)
     }
 }
 

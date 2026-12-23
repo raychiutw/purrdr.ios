@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 主機頁「工具」區的檔案管理開關(#1136):預設關;第一次開啟先出同意畫面,同意前維持關閉。
@@ -54,7 +55,7 @@ struct FileManagementConsentSheet: View {
                             .accessibilityIdentifier("fileManagement.consent.later")
                     }
                 }
-                .listRowSurface()
+                .listRow()
             }
             .appGroupedList()
             .navigationTitle("Turn On File Management")

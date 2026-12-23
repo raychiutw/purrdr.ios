@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 一般設定各頁共用的外殼(#853):群組清單,列底色套在列上讓深色卡片比頁面亮(#392)。
@@ -9,7 +10,7 @@ private struct SettingsPageList<Content: View>: View {
     var body: some View {
         List {
             Group { content }
-                .listRowSurface()
+                .listRow()
         }
         .appGroupedList()
     }

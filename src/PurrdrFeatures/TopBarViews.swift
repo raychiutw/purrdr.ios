@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 // 第一階 tab 的頂列(#499、#615、spec #612):全部是系統原生——大標題、右側 `ToolbarItemGroup` 膠囊、
@@ -60,7 +61,7 @@ private struct TopBarPageModifier: ViewModifier {
         let _: Void = checkPlusConsistency()
         view
             .appPageContentWidth()
-            .background(PaletteToken.page.color)
+            .appContainer(.page)
             .navigationTitle(content.title)
             // 標題樣式交給系統:iPhone 與一疊的根頁是大標題;iPadOS 26 起 regular 寬度的列表欄(sidebar)預設 inline。
             // 不強制 `.large`(iPad 照系統,docs/research/ipados27-hig-research.md)。

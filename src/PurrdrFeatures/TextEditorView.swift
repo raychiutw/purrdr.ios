@@ -122,6 +122,7 @@ struct TextEditorView: View {
             }
             .emptyStateLabels()
             .accessibilityIdentifier("files.editor.downloadOnly")
+            .scrollableEmptyState()
         case .ready:
             VStack(spacing: 0) {
                 banners

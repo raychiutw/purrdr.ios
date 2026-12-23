@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import PurrdrHTTPS
 import SwiftUI
 
@@ -36,7 +37,7 @@ struct HostServiceInstallView: View {
                     failed(failure)
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("Set Up This Host")
@@ -116,7 +117,7 @@ struct HostServiceInstallView: View {
                     system: Binding(get: { chosenSystem ?? system ?? .macOS }, set: { chosenSystem = $0 }), connection: .openSSH
                 )
                 .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                .clearRow()
             } header: {
                 Text("Or install it yourself")
                     .foregroundStyle(.palette(.inkSecondary))

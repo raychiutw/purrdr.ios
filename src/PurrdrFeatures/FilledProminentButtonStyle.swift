@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -32,20 +33,6 @@ private struct FilledProminentModifier: ViewModifier {
     }
 }
 
-extension View {
-    /// 停用與中性控制的填色(#1561):底加 `separator` 邊線。`disabled-fill` 與清單列底、淺色增加對比的頁面底、
-    /// 深色玻璃同值或幾乎同值,只靠填色分不出形狀(`ControlFillTests`)。
-    func controlFill<S: InsettableShape>(_ token: PaletteToken, in shape: S) -> some View {
-        background(.palette(token), in: shape)
-            .overlay { shape.strokeBorder(.palette(ControlFill.border)).allowsHitTesting(false) }
-    }
-}
-
-/// `controlFill` 的邊線 token。
-enum ControlFill {
-    static let border = PaletteToken.separator
-}
-
 /// 停用的填色按鈕(#812):`disabled-fill` 底加 `ink-secondary` 字、膠囊形;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
 struct DisabledProminentButtonStyle: ButtonStyle {
     /// 最小高度;頁內按鈕用它對齊啟用時的尺寸。
@@ -58,19 +45,15 @@ struct DisabledProminentButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
             .frame(minHeight: minHeight)
-            .controlFill(.disabledFill, in: Capsule())
+            .disabledControl(Capsule())
     }
 }
 
-/// 主色 tint(ADR-0011):給控制項與文字著色,**不是填色**。四種外觀的值等於 Asset Catalog `AccentColor`
-/// (淺色、深色是 App 綠,與 `accent` 同值;增加對比是較深／較亮的值,與 `accent-text` 同值)。
+/// 系統 tint(ADR-0011):控制項、文字、勾勾與圖示這些細的東西,色票 `accent-tint`(= `accent-text`,淺色深綠)。
+/// 大面積填色不吃它,用 `AccentFillStyle`。
 struct AccentTintStyle: ShapeStyle {
-    static func token(highContrast: Bool) -> PaletteToken {
-        highContrast ? .accentText : .accent
-    }
-
     func resolve(in environment: EnvironmentValues) -> Color {
-        Self.token(highContrast: environment.colorSchemeContrast == .increased).color
+        PaletteToken.accentText.color
     }
 }
 

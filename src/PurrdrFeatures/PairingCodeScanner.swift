@@ -150,6 +150,7 @@ struct PairingCodeScannerView: View {
         .emptyStateLabels()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("scanner.denied")
+        .scrollableEmptyState()
     }
 
     @ViewBuilder

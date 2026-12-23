@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -52,10 +53,8 @@ extension View {
     func appGroupedList() -> some View {
         scrollContentBackground(.hidden)
             .labelStyle(.brandIcon)
-            .background(AppSurface.groupedPage)
             .listRowBackground(AppSurface.groupedRow)
-            .environment(\.listRowSurfaceToken, .surfaceList)
-            .environment(\.cardSurface, .groupedList)
+            .appContainer(.groupedList)
     }
 }
 
@@ -71,13 +70,12 @@ extension View {
 
 extension View {
     /// sheet 內的清單(#614):隱藏清單預設的頁面底,讓 sheet 的系統 Liquid Glass 透出來(半高透出、全高由系統變不透明);
-    /// 列底不透明(呼叫端在內容套 `listRowSurface()`,`surface-field`):玻璃半透明,列上的次要字對比才固定
+    /// 列底不透明(呼叫端在內容套 `listRow()`,由容器決定):玻璃半透明,列上的次要字對比才固定
     /// (`ListContainerGuardTests`)。玻璃本身仍是系統的。
     func appSheetList() -> some View {
         scrollContentBackground(.hidden)
             .labelStyle(.brandIcon)
-            .environment(\.listRowSurfaceToken, .surfaceField)
-            .environment(\.cardSurface, .sheetList)
+            .appContainer(.sheetList)
     }
 
     /// sheet 清單的區段標題與註腳直接畫在玻璃上,系統的次要灰淺色只有 3.15:1,改用主要文字色。

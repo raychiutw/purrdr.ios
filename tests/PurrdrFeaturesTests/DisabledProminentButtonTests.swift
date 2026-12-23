@@ -48,8 +48,7 @@ struct DisabledProminentButtonTests {
         let style = try Self.source("FilledProminentButtonStyle.swift")
         #expect(style.contains("struct DisabledProminentButtonStyle: ButtonStyle"))
         #expect(style.contains(".foregroundStyle(.palette(.inkSecondary))"), "停用字色用已驗對比的次要文字色")
-        #expect(style.contains(".controlFill(.disabledFill,"), "填色是色票 disabled-fill")
-        #expect(style.contains("in: Capsule()"), "會停用的填色按鈕都是膠囊(SwiftUI 讀不到 buttonBorderShape)")
+        #expect(style.contains(".disabledControl(Capsule())"), "會停用的填色按鈕都是膠囊(SwiftUI 讀不到 buttonBorderShape)")
     }
 
     @Test("新增主機引導:輸入欄位聚焦(鍵盤升起)時收起底部面板,不蓋住欄位也不和「完成」重疊")

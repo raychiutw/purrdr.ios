@@ -1,6 +1,7 @@
 import AuthenticationServices
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 帳號頁的內容(#246、#852):設定 tab 堆疊裡的一頁,沒有自己的 NavigationStack 與關閉鈕。
@@ -59,6 +60,7 @@ public struct MemberContent: View {
                 Button("Sign In", action: signIn) // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
             }
             .emptyStateLabels()
+            .scrollableEmptyState()
         } else if model.phase == .unknown {
             if model.isWorking {
                 // 後台還沒回應、沒有上次的會員資料:帳號頁骨架(#496)。
@@ -76,10 +78,10 @@ public struct MemberContent: View {
                                 Button("Try Again") { Task { await model.restore() } } // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
                             }
                             .emptyStateLabels()
-                            .listRowBackground(Color.clear)
+                            .clearRow()
                         }
                     }
-                    .listRowSurface()
+                    .listRow()
                 }
                 .appGroupedList()
             }
@@ -180,7 +182,7 @@ struct SignInButtons: View {
                 .font(.body.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
                 .foregroundStyle(.palette(.ink))
-                .background(.palette(.surfaceChat), in: Capsule())
+                .surfaceMark(.base, in: Capsule())
                 .overlay(Capsule().strokeBorder(.palette(.inkSecondary), lineWidth: 1))
                 .contentShape(Capsule())
         }
@@ -240,7 +242,7 @@ struct SignInButtons: View {
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
                 .foregroundStyle(.palette(.ink))
-                .background(.palette(.surfaceChat), in: Capsule())
+                .surfaceMark(.base, in: Capsule())
                 .overlay(Capsule().strokeBorder(.palette(.inkSecondary), lineWidth: 1))
                 .contentShape(Capsule())
         }
@@ -375,7 +377,7 @@ struct AccountView: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .accessibilityIdentifier("sheet.account")
@@ -509,7 +511,7 @@ struct SignInAndDevicesView: View {
                 SignInMethodsSections(model: model, member: member)
                 SignInDevicesSections(model: model.signInDevices)
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .disabled(model.isWorking)
@@ -794,7 +796,7 @@ struct MergeConfirmView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.palette(.inkSecondary))
                         }
-                        .listRowBackground(Color.clear)
+                        .clearRow()
                     }
                     Section {
                         MergeSideRow(title: "This member", side: summary.current)
@@ -808,7 +810,7 @@ struct MergeConfirmView: View {
                         }
                     }
                 }
-                .listRowSurface()
+                .listRow()
             }
             .appGroupedList()
             .navigationTitle("Add Sign-In Method")
@@ -978,7 +980,7 @@ struct DeletionSubscriptionView: View {
                             .foregroundStyle(.palette(.inkSecondary))
                             .accessibilityIdentifier("member.deleteSubscription.message")
                     }
-                    .listRowBackground(Color.clear)
+                    .clearRow()
                 }
                 if notice == .appStore {
                     Section {
@@ -993,7 +995,7 @@ struct DeletionSubscriptionView: View {
                         .accessibilityIdentifier("member.deleteSubscription.continue")
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("Delete Member")

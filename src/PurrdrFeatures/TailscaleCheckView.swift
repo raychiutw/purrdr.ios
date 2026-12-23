@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 extension View {
@@ -16,6 +17,8 @@ private struct TailscaleCheckPromptModifier: ViewModifier {
             .safeAreaInset(edge: .bottom) {
                 if let url = model.url {
                     TailscaleCheckCard(url: url) { Task { await model.cancel() } }
+                        // 浮在任意內容上,不在任何清單或頁面容器裡(#1592)。
+                        .appContainer(.floating)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))

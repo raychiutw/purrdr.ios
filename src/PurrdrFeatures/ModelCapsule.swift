@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 模型膠囊(#350、#382):輸入列展開時下方一列、附加鈕右邊。顯示目前的模型與 effort 加 `▾`(不被截斷，版面給理想寬度),
@@ -137,7 +138,7 @@ struct ModelContentView: View {
                     failureSection
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appSheetList()
     }
@@ -292,7 +293,7 @@ private struct EffortPage: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appSheetList()
         .navigationTitle("Effort")
@@ -365,7 +366,7 @@ private struct CatalogBadgeView: View {
         .font(.caption2.weight(.semibold))
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .raisedSurface(in: Capsule(), bordered: true)
+        .box(Capsule())
     }
 }
 

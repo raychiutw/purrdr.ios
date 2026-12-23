@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 extension EnvironmentValues {
@@ -178,14 +179,14 @@ struct ChoosePage<Value: Hashable>: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 12)
                     .accessibilityElement(children: .combine)
-                    .listRowBackground(Color.clear)
+                    .clearRow()
                 }
                 Section {
                     ChoiceRow(title: "Sign In", detail: "Already a member", identifier: "account.entry.signIn", value: value(.signIn))
                     ChoiceRow(title: "Join as a Member", detail: "First time here. We’ll set up Plus with you.", identifier: "account.entry.join", value: value(.join))
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appSheetList()
         .accessibilityIdentifier("account.signedOut")
@@ -290,7 +291,7 @@ struct JoinFlowPages: View {
                             .font(.subheadline)
                             .foregroundStyle(.palette(.inkSecondary))
                     }
-                    .listRowBackground(Color.clear)
+                    .clearRow()
                     .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
                 }
                 switch plus.storefront {
@@ -321,7 +322,7 @@ struct JoinFlowPages: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appSheetList()
         .accessibilityIdentifier("account.join.paywall")
@@ -397,7 +398,7 @@ struct JoinFlowPages: View {
                             .font(.subheadline)
                             .foregroundStyle(.palette(.inkSecondary))
                     }
-                    .listRowBackground(Color.clear)
+                    .clearRow()
                     .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
                 }
                 Section {
@@ -409,7 +410,7 @@ struct JoinFlowPages: View {
                     .accessibilityIdentifier("account.join.notificationsHint")
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appSheetList()
         .accessibilityIdentifier("account.join.notifications")

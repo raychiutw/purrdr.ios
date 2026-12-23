@@ -5,7 +5,7 @@ struct TokenSpec: Sendable {
         case fixed(Shade, elevated: Elevated? = nil)
         /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,給對比測試與設計資料匯出用
         /// (半透明的系統色再給 `opacity`)。`elevated` 是深色 sheet 裡的約值,**必填**:系統底色在 sheet 裡會抬高,
-        /// 漏給會拿一般值算對比而假過。列按下時的底色也用約值(`TransitionColor.tableValuesOnly`)。
+        /// 漏給會拿一般值算對比而假過。列按下時的底色由系統色即時合成,不用約值。
         case system(SystemColor, approximation: Shade, elevated: Elevated, opacity: Opacity = .opaque)
         /// 淺色用表格的值,深色(含增加對比)用系統色;深色的值是約值,`elevated` 同樣必填。
         case systemInDark(SystemColor, Shade, elevated: Elevated, opacity: Opacity = .opaque)

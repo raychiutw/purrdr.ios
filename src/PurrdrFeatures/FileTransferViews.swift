@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 檔案頁的上傳與下載畫面(#1138):底部的進度列(取消)、經中繼傳大檔前的確認、下載完成後的分享 sheet,以及檔案列的「下載並分享」滑動動作。
@@ -15,7 +16,7 @@ extension View {
         if model.canDownload(entry) {
             swipeActions(edge: .leading) {
                 Button("Download and Share", systemImage: "square.and.arrow.down") { model.startDownload(entry) }
-                    .tint(AccentTintStyle())
+                    .tint(AccentFillStyle())
                     .disabled(model.transfer.isBusy)
                     .accessibilityIdentifier("files.download.\(entry.name)")
             }

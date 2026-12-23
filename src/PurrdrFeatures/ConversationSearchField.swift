@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 對話內搜尋(#781):搜尋欄加上命中訊息的清單;範圍是已載入的訊息(離線時是手機上快取的內容)。
@@ -48,7 +49,7 @@ private struct ConversationSearchResults: View {
                     .multilineTextAlignment(.leading)
             }
                 .buttonStyle(.plain)
-                .listRowSurface()
+                .listRow()
         }
             .appGroupedList()
             .accessibilityIdentifier("conversation.searchResults")

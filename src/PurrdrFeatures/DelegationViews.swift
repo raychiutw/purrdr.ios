@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 從卡片或背景 agents 列推入的畫面(行為規格 F10)。
@@ -156,7 +157,7 @@ struct SubagentCardView: View {
         }
         .padding(.leading, 12)
         .padding(.vertical, 4)
-        .raisedSurface(cornerRadius: 12)
+        .card(cornerRadius: 12)
     }
 }
 
@@ -256,7 +257,7 @@ struct WorkflowCardView: View {
         }
         .padding(.leading, 12)
         .padding(.vertical, 4)
-        .raisedSurface(cornerRadius: 12)
+        .card(cornerRadius: 12)
         .task(id: TrackKey(running: card.status == .running, expanded: expanded, active: scenePhase == .active)) {
             guard scenePhase == .active, card.status == .running || expanded else { return }
             await model?.track()
@@ -306,6 +307,7 @@ struct DelegationDestination: View {
     private var unavailable: some View {
         ContentUnavailableView("Not on This Host", systemImage: "questionmark.folder")
         .emptyStateLabels()
+        .scrollableEmptyState()
     }
 }
 
@@ -322,6 +324,7 @@ private struct SubagentScreenHolder: View {
         } else {
             ContentUnavailableView("Not on This Host", systemImage: "questionmark.folder")
             .emptyStateLabels()
+            .scrollableEmptyState()
         }
     }
 }
@@ -361,6 +364,7 @@ struct SubagentScreen: View {
                     Text("The subagent’s messages appear here once it starts.")
                 }
                 .emptyStateLabels()
+                .scrollableEmptyState()
             case .notOnHost:
                 ContentUnavailableView {
                     Label("Not on This Host", systemImage: "questionmark.folder")
@@ -368,6 +372,7 @@ struct SubagentScreen: View {
                     Text("This subagent’s messages aren’t on this host.")
                 }
                 .emptyStateLabels()
+                .scrollableEmptyState()
             case .unavailable(let reason):
                 ContentUnavailableView {
                     Label("Host Service Update Needed", systemImage: "arrow.down.circle")
@@ -375,9 +380,11 @@ struct SubagentScreen: View {
                     Text(reason)
                 }
                 .emptyStateLabels()
+                .scrollableEmptyState()
             case .ready:
                 ContentUnavailableView("No Messages Yet", systemImage: "bubble.left.and.bubble.right")
                 .emptyStateLabels()
+                .scrollableEmptyState()
             }
         } else {
             ScrollView {
@@ -478,7 +485,7 @@ struct WorkflowScreen: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle(model.run?.name ?? model.card.name)

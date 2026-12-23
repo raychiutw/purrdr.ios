@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+@testable import PurrdrDesign
 @testable import PurrdrFeatures
 import Testing
 
@@ -28,19 +29,19 @@ struct PaletteTests {
         accent on-accent accent-text bubble-user on-bubble-user bubble-agent on-bubble-agent status-working status-needs-you \
         status-idle destructive usage-ample usage-low usage-depleted badge disabled-fill quote-bar avatar-1 avatar-2 avatar-3 avatar-4 avatar-5 avatar-6
         """.split(separator: " ").map(String.init)
-        #expect(PaletteToken.allCases.map(\.rawValue) == expected)
+        #expect(Token.paletteCases.map(\.rawValue) == expected)
     }
 
     @Test("連結色要宣告會出現在 Agent 泡泡上,對比才算得到(#1559)")
     func linkColorDeclaresBubbleBackground() {
-        #expect(PaletteToken.accentText.backgrounds.contains(.bubbleAgent))
+        #expect(Token.accentText.backgrounds.contains(.bubbleAgent))
     }
 
     /// 泡泡裡的行內程式碼、泡泡外的區塊與卡片都只靠底色差分辨(#1560):四種外觀各算一次。
     @Test("區塊底與它下面的底分得出來", arguments: [
-        (PaletteToken.surfaceInset, PaletteToken.bubbleAgent), (.surfaceRaised, .surfaceChat),
+        (Token.surfaceInset, Token.bubbleAgent), (.surfaceRaised, .surfaceChat),
     ])
-    func surfacesAreDistinguishable(surface: PaletteToken, base: PaletteToken) {
+    func surfacesAreDistinguishable(surface: Token, base: Token) {
         for appearance in Appearance.allCases {
             let ratio = appearance.value(of: surface.values).contrastRatio(with: appearance.value(of: base.values))
             #expect(ratio >= 1.1, "\(surface.rawValue) 對 \(base.rawValue) \(appearance) 只有 \(ratio)")
@@ -48,9 +49,9 @@ struct PaletteTests {
     }
 
     @Test("卡片上的狀態圖示與錯誤字要宣告會出現在 `surface-raised`,對比才算得到(#1560)", arguments: [
-        PaletteToken.statusWorking, .statusNeedsYou, .statusIdle, .destructive,
+        Token.statusWorking, .statusNeedsYou, .statusIdle, .destructive,
     ])
-    func statusColorsDeclareRaisedBackground(token: PaletteToken) {
+    func statusColorsDeclareRaisedBackground(token: Token) {
         #expect(token.backgrounds.contains(.surfaceRaised))
     }
 
@@ -58,19 +59,19 @@ struct PaletteTests {
     @Test("綠底與上面的符號:淺色黑、深色白(含增加對比);使用者泡泡跟著同一對")
     func accentPair() {
         let black = ThemeColor(red: 0, green: 0, blue: 0)
-        let onAccent = PaletteToken.onAccent.values
+        let onAccent = Token.onAccent.values
         #expect(onAccent.light == black && onAccent.lightHighContrast == black)
         #expect(onAccent.dark == Self.white && onAccent.darkHighContrast == Self.white)
         for appearance in Appearance.allCases {
-            #expect(appearance.value(of: PaletteToken.bubbleUser.values) == appearance.value(of: PaletteToken.accent.values))
-            #expect(appearance.value(of: PaletteToken.onBubbleUser.values) == appearance.value(of: onAccent))
+            #expect(appearance.value(of: Token.bubbleUser.values) == appearance.value(of: Token.accent.values))
+            #expect(appearance.value(of: Token.onBubbleUser.values) == appearance.value(of: onAccent))
         }
     }
 
     @Test("清單列底與欄位、卡片是同一個灰:淺色同欄位灰、深色同卡片灰")
     func listRowFollowsFieldAndCard() {
-        #expect(PaletteToken.surfaceList.values.light == PaletteToken.surfaceField.values.light)
-        #expect(PaletteToken.surfaceList.values.dark == PaletteToken.surfaceCard.values.dark)
+        #expect(Token.surfaceList.values.light == Token.surfaceField.values.light)
+        #expect(Token.surfaceList.values.dark == Token.surfaceCard.values.dark)
     }
 
     static func composite(_ top: ThemeColor, over bottom: ThemeColor, alpha: Double) -> ThemeColor {
@@ -86,9 +87,9 @@ struct PaletteTests {
     ]
 
     @Test("玻璃請求卡上直接寫的字與圖示對量到的卡片底達標", arguments: [
-        PaletteToken.ink, .inkSecondary, .accentText, .statusNeedsYou, .destructive,
+        Token.ink, .inkSecondary, .accentText, .statusNeedsYou, .destructive,
     ])
-    func textOnGlassCard(token: PaletteToken) {
+    func textOnGlassCard(token: Token) {
         for (appearance, fills) in Self.glassCards {
             for hex in fills {
                 guard let fill = ThemeColor(hex: "#" + hex) else { Issue.record("色碼 \(hex)"); continue }
@@ -102,17 +103,17 @@ struct PaletteTests {
     /// (外觀, 是否 elevated):深色 sheet 是 elevated 層次。
     static let levels = Appearance.allCases.flatMap { [($0, false), ($0, true)] }
 
-    static func value(_ token: PaletteToken, _ appearance: Appearance, elevated: Bool) -> ThemeColor {
+    static func value(_ token: Token, _ appearance: Appearance, elevated: Bool) -> ThemeColor {
         appearance.value(of: elevated ? token.elevatedValues : token.values)
     }
 
     /// elevated 不只是 sheet:iPad 分割檢視、Slide Over、popover 裡的聊天也可能是。
     @Test("elevated 下的聊天:泡泡、行內程式碼與選取列分得出來,字仍到門檻")
     func elevatedChat() {
-        let pairs: [(PaletteToken, PaletteToken)] = [
+        let pairs: [(Token, Token)] = [
             (.bubbleAgent, .surfaceChat), (.bubbleUser, .surfaceChat), (.surfaceInset, .bubbleAgent), (.surfaceSelected, .surfaceList),
         ]
-        let texts: [(PaletteToken, PaletteToken)] = [
+        let texts: [(Token, Token)] = [
             (.onBubbleAgent, .bubbleAgent), (.onBubbleAgent, .surfaceInset), (.accentText, .bubbleAgent),
             (.ink, .surfaceSelected), (.inkSecondary, .surfaceSelected),
         ]
@@ -131,16 +132,16 @@ struct PaletteTests {
     }
 
     @Test("清單列、欄位與區塊底都有宣告放在哪些底上", arguments: [
-        PaletteToken.surfaceList, .surfaceField, .surfaceSelected, .surfaceRaised, .surfaceInset,
+        Token.surfaceList, .surfaceField, .surfaceSelected, .surfaceRaised, .surfaceInset,
     ])
-    func surfacesDeclareUnderlays(token: PaletteToken) {
+    func surfacesDeclareUnderlays(token: Token) {
         #expect(!token.underlays.tokens.isEmpty)
     }
 
-    @Test("點按高亮在每種列底上都看得出來", arguments: [PaletteToken.surfaceList, .surfaceSelected, .surfaceField])
-    func pressedStandsOut(row: PaletteToken) {
+    @Test("點按高亮在每種列底上都看得出來", arguments: [Token.surfaceList, .surfaceSelected, .surfaceField])
+    func pressedStandsOut(row: Token) {
         for (appearance, elevated) in Self.levels {
-            let ratio = Self.value(ListRowSurfaceBackground.pressed, appearance, elevated: elevated)
+            let ratio = Self.value(Token.separator, appearance, elevated: elevated)
                 .contrastRatio(with: Self.value(row, appearance, elevated: elevated))
             #expect(ratio >= 1.12, "\(row.rawValue) \(appearance) elevated=\(elevated) 只有 \(ratio)")
         }

@@ -1,14 +1,6 @@
 import SwiftUI
 
-/// 清單列前圖示的綠只有這一條規則(#1376、#1562),動作列與導覽列(`BrandIconLabelStyle`)共用:
-/// App 綠;深色用 `accent-text`(一般深色同值,深色增加對比是亮綠,不是 `accent` 的深綠)。
-struct ListIconTint: ShapeStyle {
-    func resolve(in environment: EnvironmentValues) -> Color {
-        environment.colorScheme == .dark ? PaletteToken.accentText.color : PaletteToken.accent.color
-    }
-}
-
-/// 清單裡的一般動作列(#638、spec #634):文字是 `ink`、圖示是 `ListIconTint`。
+/// 清單裡的一般動作列(#638、spec #634):文字是 `ink`、圖示是 `accent-text`(淺色深綠,與勾勾、連結同一個角色)。
 ///
 /// SwiftUI 的 List 會把 Button 整個染成 app 主色,一頁動作列就整片綠。HIG 要求主色節制使用,
 /// 所以主色只留給主要動作(`filledProminentButtonStyle`)、連結、勾選／選取與狀態圖示;
@@ -19,7 +11,7 @@ struct ListActionLabelStyle: LabelStyle {
         Label {
             configuration.title.foregroundStyle(.palette(.ink))
         } icon: {
-            configuration.icon.foregroundStyle(ListIconTint())
+            configuration.icon.foregroundStyle(.palette(.accentText))
         }
     }
 }

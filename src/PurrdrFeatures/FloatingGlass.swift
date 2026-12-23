@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 浮在內容上的玻璃控制(#348,DESIGN.md「Liquid Glass」):系統 regular 變體,
@@ -23,7 +24,7 @@ extension View {
     /// 讓這個控制成為浮在內容上的玻璃(輔助功能設定由系統處理)。
     func floatingGlass<S: InsettableShape>(in shape: S) -> some View {
         // 玻璃上的引導卡片要加邊線(#1563)。
-        environment(\.cardSurface, .glass)
-            .modifier(FloatingGlass(shape: shape))
+        modifier(FloatingGlass(shape: shape))
+            .appContainer(.glass)
     }
 }

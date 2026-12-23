@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 編輯單組連線(設定第 4 層,#1375、ADR-0025 補遺):從連線方式頁推入,左上只有系統返回鈕。
@@ -105,7 +106,7 @@ struct RelayConnectionEditPage: View {
                     Text("Change Relay Service moves this host to another relay. Pair Again pairs this phone with the same host again.")
                 }
             }
-            .listRowSurface()
+            .listRow()
             if let url = connection.connection.relay?.relayURL {
                 Section {
                     DisclosureGroup("Details") {
@@ -115,7 +116,7 @@ struct RelayConnectionEditPage: View {
                     }
                     .accessibilityIdentifier("connections.relay.details")
                 }
-                .listRowSurface()
+                .listRow()
             }
             UseConnectionSection(hosts: hosts, hostID: host.id, connectionID: connection.id, onUsed: onRemoved)
             ConnectionDeleteSection(hosts: hosts, hostID: host.id, connectionID: connection.id, onRemoved: onRemoved)
@@ -179,7 +180,7 @@ struct ConnectionDeleteSection: View {
                     ErrorLabel(failure.text, area: "ConnectionEditPage", error: failure.descriptor)
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
     }
 
@@ -215,7 +216,7 @@ struct UseConnectionSection: View {
                     ErrorLabel(failure.text, area: "ConnectionEditPage", error: failure.descriptor)
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
     }
 

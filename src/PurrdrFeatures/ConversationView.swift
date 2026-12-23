@@ -466,7 +466,7 @@ public struct ConversationView: View {
                             .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .padding(10)
-                            .raisedSurface(cornerRadius: 12)
+                            .card(cornerRadius: 12)
                             .accessibilityIdentifier("conversation.missingSession.command")
                         Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                             .secondaryInlineButton(size: .compact)
@@ -975,7 +975,7 @@ private struct ToolCardSurface: ViewModifier {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .raisedSurface(cornerRadius: 12)
+            .card(cornerRadius: 12)
     }
 }
 

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 「通知裝置」子頁(#411,設計稿第 28 組):會員名下收通知的裝置，標出這支;點一列選改名或只關閉通知(不登出)。
@@ -31,7 +32,7 @@ struct PushDevicesView: View {
                             "No Notification Devices", systemImage: "bell.slash",
                             description: Text("No devices receive notifications yet."))
                             .emptyStateLabels()
-                            .listRowBackground(Color.clear)
+                            .clearRow()
                             .listRowSeparator(.hidden)
                             .accessibilityIdentifier("account.pushDevices.empty")
                     }
@@ -55,7 +56,7 @@ struct PushDevicesView: View {
                     }
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .accessibilityIdentifier("account.pushDevices")
@@ -158,6 +159,7 @@ private struct PushDeviceRow: View {
                         .accessibilityIdentifier("account.pushDevices.swipeTurnOff")
                     if canRename {
                         Button("Rename", systemImage: "pencil", action: rename)
+                            .tint(AccentFillStyle())
                             .accessibilityIdentifier("account.pushDevices.swipeRename")
                     }
                 }

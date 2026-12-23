@@ -3,6 +3,7 @@ import PurrdrCore
 import SwiftUI
 @testable import PurrdrFeatures
 import Testing
+@testable import PurrdrDesign
 
 /// 共用頁內按鈕修飾的規格(#849、spec #862、#863):實心與文字兩種樣式,只用 iOS 內建按鈕樣式。
 @Suite("頁內按鈕樣式")
@@ -115,7 +116,7 @@ struct InlineButtonStyleTests {
 @Suite("頁內按鈕字色")
 struct InlineButtonTextColorTests {
     /// 文字按鈕會放在上面的底(#1561 留言:清單列灰上 App 綠只有約 1.9:1)。
-    static let backgrounds: [PaletteToken] = [.surfaceList, .surfaceChat, .page]
+    static let backgrounds: [Token] = [.surfaceList, .surfaceChat, .page]
 
     @Test("次要用 accent-text;實心沒有文字色")
     func textTokens() {
@@ -125,7 +126,8 @@ struct InlineButtonTextColorTests {
 
     @Test("文字按鈕字色在清單列、聊天與頁面底 ≥ 4.5:1,增加對比 ≥ 7:1(含深色 sheet)")
     func readable() throws {
-        let token = try #require(InlineButtonAppearance.textToken(kind: .secondary))
+        let foreground = try #require(InlineButtonAppearance.textToken(kind: .secondary))
+        let token = try #require(Token(rawValue: foreground.rawValue))
         for background in Self.backgrounds {
             for (appearance, elevated) in PaletteTests.levels {
                 let ratio = PaletteTests.value(token, appearance, elevated: elevated)

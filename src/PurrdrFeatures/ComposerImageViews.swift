@@ -1,6 +1,7 @@
 import PhotosUI
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 import UniformTypeIdentifiers
 #if canImport(UIKit)
@@ -200,7 +201,7 @@ struct AttachmentStrip: View {
                 Image(systemName: "xmark.circle.fill")
                     .symbolRenderingMode(.palette)
                     // 多半落在縮圖外的輸入卡片上:用 ink 圓配底色符號,深淺色都分得出。
-                    .foregroundStyle(.palette(.surfaceChat), .palette(.ink))
+                    .foregroundStyle(.surfaceMark(.base), .palette(.ink))
                     .font(.title3)
             }
             .buttonStyle(.borderless)
@@ -227,7 +228,7 @@ struct AttachmentStrip: View {
                 }
             }
             .frame(width: 64, height: 64)
-            .background(.palette(.surfaceRaised))
+            .surfaceMark(.well, in: Rectangle())
             .clipShape(RoundedRectangle(cornerRadius: 12))
         case .file:
             HStack(spacing: 8) {
@@ -244,7 +245,7 @@ struct AttachmentStrip: View {
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: 190, minHeight: 64, alignment: .leading)
-            .raisedSurface(cornerRadius: 12, bordered: true)
+            .box(cornerRadius: 12)
         }
     }
 
@@ -268,7 +269,7 @@ struct AttachmentStrip: View {
             Image(systemName: attachment.duration == nil ? "doc.fill" : "video.fill")
                 .foregroundStyle(.palette(.ink))
                 .frame(width: 40, height: 40)
-                .raisedSurface(cornerRadius: 10, bordered: true)
+                .box(cornerRadius: 10)
         }
     }
 
@@ -441,7 +442,7 @@ struct AttachPanel: View {
                                     .accessibilityIdentifier("attach.selectedCount")
                             }
                             .font(.footnote)
-                            .foregroundStyle(.palette(.ink))
+                            .sheetGlassText()
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing), count: Self.columns), spacing: Self.spacing) {
                                 ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                                     tile(photo, index: index)
@@ -541,7 +542,7 @@ struct AttachPanel: View {
                 Image(systemName: symbol)
                     .font(.title2)
                     .frame(maxWidth: .infinity, minHeight: actionTileHeight)
-                    .raisedSurface(cornerRadius: 16)
+                    .card(cornerRadius: 16)
                 Text(title)
                     .font(.caption)
                     .multilineTextAlignment(.center)

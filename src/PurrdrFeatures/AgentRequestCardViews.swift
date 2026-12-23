@@ -33,9 +33,7 @@ struct AgentRequestCardFrame<Content: View>: View {
 extension View {
     /// 請求卡上的文字輸入框(拒絕理由、自訂答案):輸入欄底加邊線,深色時才和卡片分得出來。
     func requestField() -> some View {
-        let shape = RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius)
-        return background(.palette(.surfaceField), in: shape)
-            .overlay { shape.strokeBorder(.palette(.separator)).allowsHitTesting(false) }
+        field(RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
     }
 }
 
@@ -62,7 +60,7 @@ struct AgentRequestActionRow: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, minHeight: RequestCardMetrics.optionHeight, alignment: .leading)
-            .raisedSurface(cornerRadius: RequestCardMetrics.optionCornerRadius, bordered: true)
+            .box(cornerRadius: RequestCardMetrics.optionCornerRadius)
             .contentShape(.rect)
         }
         .buttonStyle(.pressableRow(cornerRadius: RequestCardMetrics.optionCornerRadius))
@@ -133,7 +131,7 @@ struct PermissionApprovalCard: View {
                     .textSelection(.enabled)
                     .padding(8)
             }
-            .raisedSurface(cornerRadius: 8, bordered: true)
+            .box(cornerRadius: 8)
             .accessibilityIdentifier("approval.input")
         }
         // Codex 的 shell 指令帶工作資料夾:讓人知道指令會在哪裡跑。

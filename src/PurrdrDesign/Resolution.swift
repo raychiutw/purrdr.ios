@@ -44,13 +44,6 @@ extension TransitionColor {
         return .rgb(value)
     }
 
-    /// 只用表格的值、不交給系統色(系統色 token 的約值是不透明的:列按下時的底色要用)。
-    public var tableValuesOnly: TransitionColor {
-        TransitionColor(
-            name: name, role: role, backgrounds: backgrounds, standsOutFrom: standsOutFrom, standsOutMinimum: standsOutMinimum,
-            shade: shade, elevated: elevated, system: nil, systemInDark: nil)
-    }
-
     #if canImport(UIKit)
     public var uiColor: UIColor {
         // 一律是系統色的直接給系統色本身。

@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SwiftUI
+import PurrdrDesign
 import Testing
 import UIKit
 import PurrdrAgentFeatures
@@ -16,7 +17,7 @@ struct AgentCardReservedHeightTests {
     static let width: CGFloat = 358
 
     static func height<V: View>(of view: V, category: DynamicTypeSize) -> CGFloat {
-        let controller = UIHostingController(rootView: view.frame(width: width).environment(\.dynamicTypeSize, category))
+        let controller = UIHostingController(rootView: view.frame(width: width).environment(\.dynamicTypeSize, category).appContainer(.chat))
         return controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
     }
 
@@ -128,7 +129,7 @@ struct AgentCardReservedHeightTests {
     }
 
     static func size<V: View>(of view: V, category: DynamicTypeSize) -> CGSize {
-        let controller = UIHostingController(rootView: view.environment(\.dynamicTypeSize, category))
+        let controller = UIHostingController(rootView: view.environment(\.dynamicTypeSize, category).appContainer(.chat))
         return controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
     }
 }

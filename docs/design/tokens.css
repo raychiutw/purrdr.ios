@@ -36,7 +36,7 @@
   --avatar-6: #4F5B66;
   --secondary-text: #636366;
   --destructive-text: #D70015;
-  --accent-tint: #6DB19A;
+  --accent-tint: var(--accent-text);
   --brand-solid: #6DB19A;
   --data-usage-wifi: #217A5C;
   --data-usage-cellular: #34C759;
@@ -96,7 +96,7 @@
   --avatar-6: #5D6975;
   --secondary-text: rgba(235, 235, 245, 0.6);
   --destructive-text: #FF8A82;
-  --accent-tint: #6DB19A;
+  --accent-tint: var(--accent-text);
   --brand-solid: #6DB19A;
   --data-usage-wifi: #6DB19A;
   --data-usage-cellular: #30D158;
@@ -149,7 +149,7 @@
   --avatar-6: #3A434C;
   --secondary-text: #48484A;
   --destructive-text: #9C0010;
-  --accent-tint: #175842;
+  --accent-tint: var(--accent-text);
   --data-usage-wifi: #175842;
   --data-usage-cellular: #008932;
   --usage-track: rgba(118, 118, 128, 0.2);
@@ -203,7 +203,7 @@
   --avatar-6: #3A434C;
   --secondary-text: rgba(235, 235, 245, 0.7);
   --destructive-text: #FFD3CF;
-  --accent-tint: #C6E1D8;
+  --accent-tint: var(--accent-text);
   --data-usage-wifi: #C6E1D8;
   --data-usage-cellular: #4AD968;
   --usage-track: rgba(118, 118, 128, 0.32);

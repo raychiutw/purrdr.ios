@@ -126,7 +126,7 @@ struct ShellRunView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .raisedSurface(cornerRadius: 12)
+        .card(cornerRadius: 12)
         .listContextMenu {
             if let output = display.copyableOutput {
                 Button("Copy Output", systemImage: "document.on.document") { Clipboard.copy(output) }

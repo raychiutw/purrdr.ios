@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrHTTPS
 import SwiftUI
 
@@ -366,6 +367,7 @@ struct SettingsTab: View {
                     description: Text("This link isn’t a Purrdr host, or it was made by a newer version of Purrdr."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("hosts.importFailed")
+                    .scrollableEmptyState()
             }
         }
         // 主機編輯器的「測試連線」也可能遇到 check mode。
@@ -553,7 +555,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("settings.nav.about")
                 }
             }
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .accessibilityIdentifier("settings.root")
@@ -584,7 +586,7 @@ private struct SettingsRootView: View {
         }
         .emptyStateLabels()
         .accessibilityIdentifier("hosts.noHost")
-        .listRowBackground(Color.clear)
+        .clearRow()
     }
 }
 
@@ -752,6 +754,7 @@ struct SettingsPageUnavailable: View {
             description: Text("The host may have been removed. Go back to continue."))
             .emptyStateLabels()
             .accessibilityIdentifier("settings.pageUnavailable")
+            .scrollableEmptyState()
     }
 }
 

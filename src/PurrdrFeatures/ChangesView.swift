@@ -34,6 +34,7 @@ struct ChangesView: View {
                 ContentUnavailableView("No Changes", systemImage: "checkmark.circle", description: Text("The working directory matches the last commit."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("changes.empty")
+                    .scrollableEmptyState()
             } else {
                 list
             }
@@ -189,6 +190,7 @@ private struct ChangesProblemView: View {
         }
         .emptyStateLabels()
         .accessibilityIdentifier("changes.problem")
+        .scrollableEmptyState()
     }
 
     private var symbol: String {
@@ -253,10 +255,12 @@ struct ChangesFileView: View {
             ContentUnavailableView(omissionTitle(reason), systemImage: "doc", description: Text(omissionMessage(reason)))
                 .emptyStateLabels()
                 .accessibilityIdentifier("changes.omitted")
+                .scrollableEmptyState()
         case .lines(let lines):
             if lines.isEmpty {
                 ContentUnavailableView("No Text Changes", systemImage: "doc", description: Text("Only the file mode or an empty file changed."))
                 .emptyStateLabels()
+                .scrollableEmptyState()
             } else {
                 diff(lines)
             }

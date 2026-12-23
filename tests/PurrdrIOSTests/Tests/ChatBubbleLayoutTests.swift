@@ -5,6 +5,7 @@ import Testing
 import UIKit
 @testable import PurrdrAgentFeatures
 @testable import PurrdrCore
+@testable import PurrdrDesign
 @testable import PurrdrFeatures
 import PurrdrTestSupport
 
@@ -185,7 +186,7 @@ struct ChatBubbleLayoutTests {
                 #expect(color.resolvedColor(with: traits).hexString == ink.hexString, "\(style.rawValue) 第 \(index) 字")
             }
             #expect(body.tintColor.resolvedColor(with: traits).hexString == ink.hexString, "選取顏色在綠泡泡上看不見")
-            #expect(bubble.backgroundColor?.resolvedColor(with: traits).hexString == PaletteToken.bubbleUser.uiColor.resolvedColor(with: traits).hexString)
+            #expect(bubble.backgroundColor?.resolvedColor(with: traits).hexString == TransitionPalette.color("bubble-user").uiColor.resolvedColor(with: traits).hexString)
         }
         let command = try #require(body.attributedText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
         let rest = try #require(body.attributedText.attribute(.font, at: 12, effectiveRange: nil) as? UIFont)
@@ -203,7 +204,7 @@ struct ChatBubbleLayoutTests {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
             func hex(_ color: UIColor?) -> String? { color?.resolvedColor(with: traits).hexString }
-            func expected(_ token: PaletteToken) -> String? { hex(token.uiColor) }
+            func expected(_ token: Token) -> String? { hex(TransitionPalette.color(token.rawValue).uiColor) }
             #expect(hex(body.tintColor) == expected(.accentText))
             #expect(hex(string.attribute(.backgroundColor, at: code.location, effectiveRange: nil) as? UIColor) == expected(.surfaceInset))
             #expect(hex(string.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor) == expected(.onBubbleAgent))

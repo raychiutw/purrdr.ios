@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 聊天頂列用量環開的面板(#617,spec #612;合併原本的用量 sheet 與 iPad 右側 Inspector):
@@ -20,7 +21,7 @@ struct ConversationPanelView: View {
         NavigationStack {
             List {
                 UsageContentView(model: model, section: usageSection, display: display)
-                    .listRowSurface()
+                    .listRow()
             }
             .appSheetList()
             .navigationTitle("Usage & Context")
@@ -66,6 +67,7 @@ extension View {
                 // (內容全被擠掉,g1 傾印)。明確給寬度與理想高度,內容多時 List 自己捲動。
                 .frame(minWidth: 360, idealWidth: 400, maxWidth: 440, minHeight: 400, idealHeight: 600)
                 .presentationSizing(.form)
+                .appContainer(.sheet)
         }
     }
 

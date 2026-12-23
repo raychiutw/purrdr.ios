@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 主機身分確認(第一次以 SSH 連到這台電腦):只問信任或取消,指紋與比對方法收在「詳細資訊」。
@@ -35,7 +36,7 @@ struct HostTrustView: View {
                         .accessibilityIdentifier("hostTrust.details")
                     }
                 }
-                .listRowSurface()
+                .listRow()
             }
             .appSheetList()
             .navigationTitle("Trust This Host?")

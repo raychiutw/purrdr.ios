@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrSSH
 import SwiftUI
 
@@ -45,42 +46,45 @@ public struct NewChatView: View {
     private var form: some View {
         Group {
             Form {
-                modeSection
-                if model.mode == .newChat {
-                    newChatSections
-                } else {
-                    oldSessionSections
-                }
-
-                if let readOnlyReason = model.readOnlyReason {
-                    Section {
-                        Label(readOnlyReason, systemImage: "lock")
-                            .foregroundStyle(.secondaryText)
-                            .keepsIconColor()
-                            .accessibilityIdentifier("newChat.readOnly")
+                Group {
+                    modeSection
+                    if model.mode == .newChat {
+                        newChatSections
+                    } else {
+                        oldSessionSections
                     }
-                }
 
-                if let error = model.failure {
-                    Section {
-                        ErrorLabel(error.text, area: "NewChatView", error: error.descriptor)
-                            .accessibilityIdentifier("newChat.error")
+                    if let readOnlyReason = model.readOnlyReason {
+                        Section {
+                            Label(readOnlyReason, systemImage: "lock")
+                                .foregroundStyle(.secondaryText)
+                                .keepsIconColor()
+                                .accessibilityIdentifier("newChat.readOnly")
+                        }
                     }
-                }
 
-                // Agent 設定沒好時先擋住(#828、#1487):正在設定或失敗原因加「再試一次」;好了自動接著開始。
-                if model.showsIntegrationNotice {
-                    Section {
-                        AgentIntegrationCard(
-                            agentName: AgentIntegrationCopy.name(of: model.effectiveAgent), status: model.integrationStatus ?? .needsInstall,
-                            canInstall: model.integration?.canInstall ?? false,
-                            install: { Task { await model.installIntegration() } }, idPrefix: "newChat.integration")
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                    if let error = model.failure {
+                        Section {
+                            ErrorLabel(error.text, area: "NewChatView", error: error.descriptor)
+                                .accessibilityIdentifier("newChat.error")
+                        }
                     }
-                }
 
-                startSection
+                    // Agent 設定沒好時先擋住(#828、#1487):正在設定或失敗原因加「再試一次」;好了自動接著開始。
+                    if model.showsIntegrationNotice {
+                        Section {
+                            AgentIntegrationCard(
+                                agentName: AgentIntegrationCopy.name(of: model.effectiveAgent), status: model.integrationStatus ?? .needsInstall,
+                                canInstall: model.integration?.canInstall ?? false,
+                                install: { Task { await model.installIntegration() } }, idPrefix: "newChat.integration")
+                                .listRowInsets(EdgeInsets())
+                                .clearRow()
+                        }
+                    }
+
+                    startSection
+                }
+                .listRow()
             }
             // identifier 放在 `appGroupedList()` 之前:它疊的頂端淡模糊(#683)若在 identifier 之後,會被套上同一個 identifier,
             // UI 測試的 `newChat.page` 變成兩個,`firstMatch` 抓到 54pt 高的那條而不是捲動容器(`NewChatPageIdentifierTests`)。
@@ -153,7 +157,7 @@ public struct NewChatView: View {
                     "No Agents Turned On", systemImage: "bubble.left.and.bubble.right",
                     description: Text("No Agents are turned on for this host. Open Settings, choose this host, then Agent, to turn one on."))
                     .emptyStateLabels()
-                    .listRowBackground(Color.clear)
+                    .clearRow()
                     .accessibilityIdentifier("newChat.noAgents")
             }
             Picker("Agent", selection: $model.selection) {
@@ -451,7 +455,7 @@ public struct NewChatView: View {
             }
             .primaryInlineButton()
             .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .clearRow()
             .disabled(!model.canStart)
             .accessibilityIdentifier("newChat.start")
             .confirmationDialog(
@@ -464,7 +468,7 @@ public struct NewChatView: View {
                 if let message = model.permissionConfirmationMessage { Text(message) }
             }
             .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            .clearRow()
         }
     }
 
@@ -584,9 +588,12 @@ struct FolderPickerView: View {
         case .loading:
             // 讀資料夾清單:同檔案頁的資料夾列骨架(#496)。
             List {
-                Section {
-                    FolderSkeletonRows(count: SkeletonLoading.defaultRowCount, identifier: "folderPicker.loading", label: "Loading folders…")
+                Group {
+                    Section {
+                        FolderSkeletonRows(count: SkeletonLoading.defaultRowCount, identifier: "folderPicker.loading", label: "Loading folders…")
+                    }
                 }
+                .listRow()
             }
             .appGroupedList()
         case .failed(let message):
@@ -601,18 +608,23 @@ struct FolderPickerView: View {
             }
             .emptyStateLabels()
             .accessibilityIdentifier("folderPicker.error")
+            .scrollableEmptyState()
         case .loaded(let listing):
             if listing.folders.isEmpty {
                 ContentUnavailableView("No Folders", systemImage: "folder", description: Text("You can still use this folder."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("folderPicker.empty")
+                    .scrollableEmptyState()
             } else {
                 List {
-                    Section {
-                        ForEach(listing.folders, id: \.self) { name in
-                            folderRow(name)
+                    Group {
+                        Section {
+                            ForEach(listing.folders, id: \.self) { name in
+                                folderRow(name)
+                            }
                         }
                     }
+                    .listRow()
                 }
                 .appGroupedList()
                 .accessibilityIdentifier("folderPicker.list")
@@ -633,12 +645,15 @@ private struct LaunchChoicePage: View {
 
     var body: some View {
         List {
-            Section {
-                row(value: nil, name: defaultTitle.map { String(localized: "Default (\($0))") } ?? String(localized: "Default"), badge: nil)
-                ForEach(choices, id: \.0) { choice in
-                    row(value: choice.0, name: choice.1, badge: choice.2)
+            Group {
+                Section {
+                    row(value: nil, name: defaultTitle.map { String(localized: "Default (\($0))") } ?? String(localized: "Default"), badge: nil)
+                    ForEach(choices, id: \.0) { choice in
+                        row(value: choice.0, name: choice.1, badge: choice.2)
+                    }
                 }
             }
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle(title)

@@ -79,12 +79,6 @@ extension ShapeStyle where Self == Color {
 
 // MARK: - 舊寫法:還沒改完的畫面在用,改完就刪
 
-extension Color {
-    /// **圖示**的固定品牌綠(#1376):色票表格的 `brand-solid`,淺色與深色模式都用它、不隨外觀變。
-    /// 不是 AccentColor。綠底填色不用它,用色票的 `accent`／`on-accent`(#1557)。
-    static var brandSolid: Color { TransitionPalette.color("brand-solid").color }
-}
-
 extension ShapeStyle where Self == Color {
     /// 承載字的綠底填色:色票 `accent`(#1557)。
     static var prominentFill: Color { .palette(.accent) }
@@ -93,13 +87,13 @@ extension ShapeStyle where Self == Color {
     static var onProminentFill: Color { .palette(.onAccent) }
 }
 
-/// 淡主色底:主色加不透明度,上面的字與符號用 `.tint`。
+/// 淡主色底:App 綠加不透明度,上面的字與符號用 `.tint`。
 struct SoftAccentFillStyle: ShapeStyle {
     /// 固定不透明度;`nil` 是淺色 12%、深色 16%(主機圖示的圓形底)。
     var opacity: Double?
 
     func resolve(in environment: EnvironmentValues) -> Color {
-        AccentTintStyle().resolve(in: environment).opacity(opacity ?? (environment.colorScheme == .dark ? 0.16 : 0.12))
+        AccentFillStyle().resolve(in: environment).opacity(opacity ?? (environment.colorScheme == .dark ? 0.16 : 0.12))
     }
 }
 

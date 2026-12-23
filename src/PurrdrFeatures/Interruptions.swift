@@ -1,6 +1,7 @@
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 package enum AppInterruptionID: Hashable, Sendable, Identifiable {
@@ -286,13 +287,15 @@ struct InterruptionTaskModifier: ViewModifier {
     private var task: InterruptionTask { presetTask ?? ownTask }
 
     func body(content: Content) -> some View {
+        // sheet 是新的容器:不沿用叫出它的地方(玻璃、清單)的底色規則(#1596)。
+        let sheet = content.appContainer(.sheet)
         if let center {
-            content
+            sheet
                 .modifier(InterruptionOutlet(center: center, host: task))
                 .onAppear { center.beginTask(task, hosting: true) }
                 .onDisappear { center.endTask(task) }
         } else {
-            content
+            sheet
         }
     }
 }
@@ -306,7 +309,7 @@ struct InterruptionWaitingCard: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "bell.badge")
                     .font(.title3)
-                    .foregroundStyle(Color.brandSolid)
+                    .foregroundStyle(.palette(.accentText))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Something Needs You")

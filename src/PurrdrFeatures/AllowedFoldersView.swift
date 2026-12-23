@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 允許的根目錄(#1137、spec #1131 故事 21、22):只看,手機不能改——要增減得在主機上做。
@@ -10,7 +11,7 @@ struct AllowedFoldersView: View {
 
     var body: some View {
         NavigationStack {
-            List { content.listRowSurface() }
+            List { content.listRow() }
                 .appGroupedList()
                 .navigationTitle(Text("Allowed Folders"))
                 #if os(iOS)

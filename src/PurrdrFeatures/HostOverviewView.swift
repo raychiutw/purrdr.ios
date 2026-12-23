@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrHTTPS
 import SwiftUI
 
@@ -51,7 +52,7 @@ struct HostOverviewView: View {
                 }
             }
             // 列底色要套在列的容器上(套在 List 上不會傳給列)。
-            .listRowSurface()
+            .listRow()
         }
         .appGroupedList()
         .scrollDismissesKeyboard(.immediately)

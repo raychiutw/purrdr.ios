@@ -1,5 +1,4 @@
 import Foundation
-import PurrdrCore
 import Testing
 @testable import PurrdrDesign
 @testable import PurrdrFeatures
@@ -24,7 +23,7 @@ struct HostPaletteTests {
         #expect(try SourceScan.file(file).matches(".commandBox()").count == 1, "\(file)")
         let card = try SourceScan.file("GuideCard.swift")
         let box = try #require(card.declaration("func", "commandBox"))
-        #expect(box.contains("raisedSurface(cornerRadius: 12, bordered: true)"))
+        #expect(box.contains(".box(cornerRadius: 12)"))
     }
 
     @Test("主機相關頁的文字連結用 accent-text", arguments: [
@@ -45,63 +44,20 @@ struct HostPaletteTests {
     /// 送給後台的圖示色不是畫面取色(走 `BrandHex`,來源是否如此由 `DesignBoundaryTests` 守);這裡驗值跟著表格的主色。
     @Test("推播主機圖示送後台的色值是表格主色的淺色值")
     func pushIconHexFollowsTable() {
-        #expect(PushHostIconColor.accent == Token.accentTint.shade.light.hex)
+        #expect(PushHostIconColor.accent == Token.accent.shade.light.hex)
     }
 }
 
-/// 引導卡片與指令框在每種容器裡都看得出來(#1563)。
-@Suite("卡片底由容器決定")
-struct CardSurfaceTests {
-    enum Container: String, CaseIterable {
-        case chat, groupedList, sheetList, glass
-
-        var card: CardSurface {
-            switch self {
-            case .chat: .page
-            case .groupedList: .groupedList
-            case .sheetList: .sheetList
-            case .glass: .glass
-            }
-        }
-
-        /// 卡片下面的底:四種外觀 × 一般與 elevated;玻璃沒有算得出來的色,用量到的卡片底。
-        func underlays() -> [(PaletteTests.Appearance, Bool, ThemeColor)] {
-            if self == .glass {
-                return PaletteTests.glassCards.flatMap { appearance, fills in
-                    fills.compactMap { ThemeColor(hex: "#" + $0) }.map { (appearance, false, $0) }
-                }
-            }
-            let base: PaletteToken = self == .groupedList ? .page : .surfaceChat
-            return PaletteTests.levels.map { ($0.0, $0.1, PaletteTests.value(base, $0.0, elevated: $0.1)) }
-        }
-    }
-
-    @Test("引導卡片的底或邊線和容器分得出來", arguments: Container.allCases)
-    func cardStandsOut(container: Container) {
-        for (appearance, elevated, underlay) in container.underlays() {
-            let card = container.card
-            let fill = PaletteTests.value(card.fill, appearance, elevated: elevated).contrastRatio(with: underlay)
-            let border = PaletteTests.value(.separator, appearance, elevated: elevated).contrastRatio(with: underlay)
-            #expect(fill >= 1.1 || (card.bordered && border >= 1.1), "\(container) \(appearance) elevated=\(elevated) 底 \(fill)")
-        }
-    }
-
-    @Test("指令框在任何容器的卡片或清單列裡都分得出來", arguments: Container.allCases)
-    func commandBoxStandsOut(container: Container) {
-        for (appearance, elevated, _) in container.underlays() {
-            let card = PaletteTests.value(container.card.fill, appearance, elevated: elevated)
-            let border = PaletteTests.value(.separator, appearance, elevated: elevated).contrastRatio(with: card)
-            #expect(border >= 1.1, "\(container) \(appearance) elevated=\(elevated) 邊線 \(border)")
-        }
-    }
-
-    @Test("容器各自設定卡片底,卡片只讀環境值", arguments: [
-        ("AppSurface.swift", "appGroupedList", ".environment(\\.cardSurface, .groupedList)"),
-        ("AppSurface.swift", "appSheetList", ".environment(\\.cardSurface, .sheetList)"),
-        ("FloatingGlass.swift", "floatingGlass", "environment(\\.cardSurface, .glass)"),
-        ("GuideCard.swift", "guideCard", ".containerCardSurface(cornerRadius:"),
+/// 引導卡片與指令框的間距與版面(#1563);底色與邊線是否分得出來由 `SurfaceRuleTests` 對每種容器算。
+@Suite("引導卡片與步驟")
+struct GuideCardTests {
+    @Test("容器各自宣告,卡片只說自己是卡片", arguments: [
+        ("AppSurface.swift", "appGroupedList", ".appContainer(.groupedList)"),
+        ("AppSurface.swift", "appSheetList", ".appContainer(.sheetList)"),
+        ("FloatingGlass.swift", "floatingGlass", ".appContainer(.glass)"),
+        ("GuideCard.swift", "guideCard", ".card(cornerRadius:"),
     ])
-    func containersSetTheSurface(file: String, function: String, rule: String) throws {
+    func containersDeclareThemselves(file: String, function: String, rule: String) throws {
         let declaration = try #require(try SourceScan.file(file).declaration("func", function))
         #expect(declaration.contains(rule), "\(file) \(function)")
     }
