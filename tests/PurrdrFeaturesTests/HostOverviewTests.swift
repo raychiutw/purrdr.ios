@@ -3,6 +3,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// 主機 tab 的單台主機總頁(#392):狀態、各區塊要不要出現。
@@ -300,6 +301,27 @@ struct HostOverviewTests {
         let model = Self.httpsModel(connection: service.connection())
         await model.agentList.load()
         #expect(model.overview?.status == .herdrTooOld(version: "0.9.3"))
+    }
+
+    @Test("主機上更新 herdr 後:下一份清單就解除太舊,不用重新連線")
+    func herdrUpdatedWithoutReconnecting() async {
+        let version = Mutex("0.9.3")
+        let service = InMemoryHostService(herdrVersion: "0.9.3") { message in
+            guard case .agentsList(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
+            return [.agentsListResult(.init(
+                requestId: request.requestId, workspaces: [], agents: [],
+                herdr: .init(version: version.withLock { $0 }, protocol: 22, capabilities: [])))]
+        }
+        let model = Self.httpsModel(connection: service.connection())
+        await model.agentList.load()
+        #expect(model.overview?.status == .herdrTooOld(version: "0.9.3"))
+
+        version.withLock { $0 = "0.9.5" }
+        await model.agentList.load()
+
+        #expect(model.overview?.status == .online)
+        #expect(model.overview?.herdrVersion == "0.9.5")
+        #expect(service.openCount == 1)
     }
 }
 
