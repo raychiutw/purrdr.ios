@@ -56,7 +56,6 @@ struct TokenOverrideTests {
         let before = pressed()
         var spec = row.tableSpec
         spec.source = .fixed(Self.fake)
-        spec.elevated = nil
         TokenOverride.$specs.withValue([row: spec]) {
             #expect(pressed() != before)
             #expect(pressed().hasSuffix(" 255"), "按下的列要不透明")

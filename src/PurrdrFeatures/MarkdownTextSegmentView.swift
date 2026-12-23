@@ -34,7 +34,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
         // 訊息文字(有訊息原文):長按交給訊息選單(#1523),點兩下照舊選取。
         view.leavesLongPressToMessageMenu = messageMarkdown != nil
         view.paragraphIdentifier = accessibilityIdentifier
-        view.codeBackground = .appInlineCode(inBubble: inBubble)
+        view.isOutsideBubble = !inBubble
         let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
         view.show(document, category: category)
     }
@@ -114,8 +114,9 @@ final class MarkdownSegmentTextView: UITextView {
     var textTint: UIColor = PaletteToken.accentText.uiColor {
         didSet { tintColorDidChange() }
     }
-    /// 行內程式碼的底色。
-    var codeBackground: UIColor = .appInlineCode(inBubble: true)
+    /// 不在泡泡裡(決定行內程式碼的底色)。用零值即預設的 `Bool`:`init(usingTextLayoutManager:)` 不保證跑屬性初值,
+    /// 物件型別的屬性會是 nil,套用屬性字串時就丟例外。
+    var isOutsideBubble = false
     /// 長按不進入文字選取(#1523):由外層(列表或 SwiftUI)的訊息選單接手;點兩下與拖曳把手的選取不受影響。
     var leavesLongPressToMessageMenu = false
     var authorPrefix: String? {
@@ -159,7 +160,7 @@ final class MarkdownSegmentTextView: UITextView {
         shownCategory = category
         shownStyle = style
         let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
-        apply(MarkdownTextAttributes.attributedString(for: document, traits: traits, codeBackground: codeBackground))
+        apply(MarkdownTextAttributes.attributedString(for: document, traits: traits, codeBackground: .appInlineCode(inBubble: !isOutsideBubble)))
     }
 
     /// 套用要顯示的文字,`show` 與 `showPlain` 共用。最後一行含 text style 的 leading,SwiftUI 的 `Text` 不含(#877):
