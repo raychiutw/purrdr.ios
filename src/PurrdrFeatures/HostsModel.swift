@@ -594,6 +594,17 @@ public final class HostsModel {
         }
     }
 
+    /// 立刻重讀這台主機的清單(herdr 更新完之後版本在清單裡)。
+    package func rereadSnapshot(of hostID: UUID) async {
+        await agentList.list(for: .host(hostID))?.updates.load()
+    }
+
+    /// 下拉重新整理:herdr 太舊時重讀清單(使用者在主機上照指令更新之後,畫面請他下拉)。
+    package func rereadIfHerdrOutdated(_ overview: HostOverview) async {
+        guard overview.herdrNeedsUpdate, case .host(let id) = overview.host else { return }
+        await rereadSnapshot(of: id)
+    }
+
     /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案 tab 顯示空狀態。
     public var hasNoHostToShow: Bool { hosts.isEmpty && !isDemoMode }
 
