@@ -227,7 +227,7 @@ struct ComposerBar: View {
                 RoundedRectangle(cornerRadius: Self.cardCornerRadius)
                     .strokeBorder(.palette(.inkSecondary), style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
                     .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.palette(.inkSecondary)) }
-                    .background(.palette(.accentText).opacity(0.1), in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
+                    .background(.palette(.accentWash), in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
                     .allowsHitTesting(false)
             }
         }

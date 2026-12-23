@@ -1,0 +1,115 @@
+import Foundation
+import PurrdrCore
+@testable import PurrdrDesign
+import Testing
+
+/// 色票收尾(#1564、#1613)的決定:寫成關係與規則,不比對色碼。
+@Suite("色票收尾")
+struct RemainingColorTests {
+    typealias Appearance = TokenContrastTests.Appearance
+    static let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
+    static let black = ThemeColor(red: 0, green: 0, blue: 0)
+
+    static func token(_ name: String) throws -> Token { try #require(Token(rawValue: name), "表格沒有 \(name)") }
+
+    static func color(_ token: Token, _ appearance: Appearance) -> ThemeColor {
+        TokenContrastTests.color(token, appearance, elevated: false)
+    }
+
+    /// 色相(0…360)。
+    static func hue(_ color: ThemeColor) -> Double {
+        let (r, g, b) = (Double(color.red), Double(color.green), Double(color.blue))
+        let top = max(r, g, b), span = top - min(r, g, b)
+        guard span > 0 else { return 0 }
+        let sector = top == r ? (g - b) / span : top == g ? (b - r) / span + 2 : (r - g) / span + 4
+        return (sector * 60 + 360).truncatingRemainder(dividingBy: 360)
+    }
+
+    @Test("流量圖行動網路跟 `accent-text` 同值,不是系統綠(#1613)")
+    func cellularFollowsAccentText() {
+        for appearance in Appearance.allCases {
+            #expect(Self.color(.dataUsageCellular, appearance) == Self.color(.accentText, appearance), "\(appearance)")
+        }
+    }
+
+    @Test("流量圖行動網路與 Wi-Fi 色相不同,Wi-Fi 是頭像藍的色相")
+    func cellularAndWifiDiffer() {
+        for appearance in Appearance.allCases {
+            let wifi = Self.hue(Self.color(.dataUsageWifi, appearance))
+            #expect(abs(wifi - Self.hue(Self.color(.dataUsageCellular, appearance))) > 30, "\(appearance)")
+            #expect(abs(wifi - Self.hue(Self.color(.avatar2, appearance))) < 3, "\(appearance)")
+        }
+    }
+
+    @Test("開關開啟底色:增加對比時白色滑鈕 ≥ 3:1,深色增加對比與使用者泡泡同值")
+    func switchFill() throws {
+        let fill = try Self.token("switch-on")
+        for appearance in [Appearance.lightHighContrast, .darkHighContrast] {
+            #expect(Self.white.contrastRatio(with: Self.color(fill, appearance)) >= 3, "\(appearance)")
+        }
+        #expect(Self.color(fill, .darkHighContrast) == Self.color(.bubbleUser, .darkHighContrast))
+        for appearance in [Appearance.light, .dark] {
+            #expect(Self.color(fill, appearance) == Self.color(.accent, appearance), "一般外觀仍是 App 綠 \(appearance)")
+        }
+    }
+
+    /// 動態島與鎖定畫面深色的底不是 App 的頁面底:以純黑另外驗。
+    @Test("小工具的狀態色在純黑底(動態島)上看得清楚", arguments: [Token.statusNeedsYou, .statusWorking, .statusIdle])
+    func statusOnBlack(token: Token) {
+        for (appearance, minimum) in [(Appearance.dark, 4.5), (.darkHighContrast, 7)] {
+            #expect(Self.color(token, appearance).contrastRatio(with: Self.black) >= minimum, "\(token.rawValue) \(appearance)")
+        }
+    }
+
+    static func widgetSources() -> [SourceFile] {
+        let folder = ColorHexGuardTests.root.appending(path: "src/App/PurrdrWidgets")
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "swift" }.compactMap { url in
+            (try? String(contentsOf: url, encoding: .utf8)).map { SourceFile(name: url.lastPathComponent, text: $0) }
+        }
+    }
+
+    @Test("小工具與即時動態不直接用系統色、黑白,顏色讀同一張表")
+    func widgetsUseTheTable() {
+        let files = Self.widgetSources()
+        #expect(files.count >= 4)
+        let found = files.flatMap(PaletteColorUsageTests.violations(in:))
+        #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
+    }
+
+    /// `….color.opacity(0.x)`、`.palette(.x).opacity(0.x)`、`Color.white.opacity(0.x)`:固定的不透明度收進表格。
+    /// 隨狀態變的 `.opacity(條件 ? 1 : 0)` 與拖曳中的漸淡不是顏色,不算。
+    static func literalColorOpacity(in file: SourceFile) -> [Int] {
+        let tokens = file.tokens
+        func text(_ index: Int) -> String { tokens.indices.contains(index) ? tokens[index].text : "" }
+        return tokens.indices.filter { index in
+            guard text(index) == "opacity", text(index - 1) == ".", text(index + 1) == "(",
+                  tokens.indices.contains(index + 2), tokens[index + 2].kind == .number else { return false }
+            if ["color", "white", "black"].contains(text(index - 2)) { return true }
+            // `.palette(.x).opacity(`
+            return text(index - 2) == ")" && text(index - 5) == "(" && text(index - 6) == "palette"
+        }.map { tokens[$0].line }
+    }
+
+    @Test("掃描:固定的顏色不透明度", arguments: [
+        "x.fill(.palette(.ink).opacity(0.1))", "x.background(Token.ink.color.opacity(0.25))", "Color.white.opacity(0.3)",
+    ])
+    func detectsOpacity(code: String) {
+        #expect(!Self.literalColorOpacity(in: SourceFile(name: "S.swift", text: code)).isEmpty, "\(code)")
+    }
+
+    @Test("掃描:狀態與拖曳的不透明度不算", arguments: [
+        "x.opacity(isSelected ? 1 : 0)", "Color.palette(.mediaBackdrop).opacity(1 - drag / 600)", "x.opacity(0.35)",
+    ])
+    func ignoresStateOpacity(code: String) {
+        #expect(Self.literalColorOpacity(in: SourceFile(name: "S.swift", text: code)).isEmpty, "\(code)")
+    }
+
+    @Test("畫面的顏色不自己疊固定的不透明度")
+    func screensDoNotMixOpacity() {
+        let found = (SourceScan.files(.features) + Self.widgetSources()).flatMap { file in
+            Self.literalColorOpacity(in: file).map { "\(file.name):\($0)" }
+        }
+        #expect(found.isEmpty, "不透明度收進色票表格:\(found)")
+    }
+}

@@ -25,7 +25,7 @@ public struct HostIconBadge: View {
                     .font(.system(size: diameter * 0.5))
                     .foregroundStyle(.palette(.ink))
                     .frame(width: diameter, height: diameter)
-                    .background(.palette(.accentText).opacity(0.16), in: Circle())
+                    .background(.palette(.accentWashStrong), in: Circle())
             } else {
                 Color.clear
                     .frame(width: diameter, height: diameter)

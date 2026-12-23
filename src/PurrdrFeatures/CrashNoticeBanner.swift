@@ -14,7 +14,7 @@ struct CrashNoticeBanner: View {
                     .font(.subheadline.weight(.semibold))
             } icon: {
                 Image(systemName: "exclamationmark.triangle")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             HStack(spacing: 8) {
                 Button("Share Log") {

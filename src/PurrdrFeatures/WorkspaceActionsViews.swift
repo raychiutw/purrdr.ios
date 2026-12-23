@@ -305,7 +305,7 @@ private struct WorkspaceButtons {
             presentation.host = host
             presentation.closeTabRequest = tab
         }
-        .tint(inSwipe ? .red : nil)
+        .tint(inSwipe ? WhiteTextFill.badge.color : nil)
         .accessibilityIdentifier("menu.closeTab")
         .disabled(isReadOnly)
     }
@@ -513,7 +513,7 @@ struct NewWorktreeSheet: View {
                         .accessibilityIdentifier("workspace.worktree.branch")
                 } footer: {
                     Text("Creates a git worktree on a new branch from “\(workspaceLabel)” and opens it as its own workspace, so its files aren’t shared with other chats in the same repo.")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 if let error = actions.worktreeError {
                     Section {

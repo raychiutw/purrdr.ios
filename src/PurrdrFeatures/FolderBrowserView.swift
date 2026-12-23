@@ -61,7 +61,7 @@ struct FolderBrowserView: View {
             @Bindable var model = model
             content
                 .appPageContentWidth()
-                .background(AppSurface.groupedPage)
+                .background(.surfaceMark(.pageMargin))
                 .navigationTitle(Text(verbatim: model.title))
                 .hidesCollapsedTitle()
                 #if os(iOS)
@@ -400,18 +400,18 @@ struct FolderEntryLabel: View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: entry.name)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.palette(.ink))
                     .lineLimit(2)
                     .truncationMode(.middle)
                 if let detail {
                     Text(verbatim: detail)
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         } icon: {
             Image(systemName: symbol)
-                .foregroundStyle(entry.kind == .folder ? AnyShapeStyle(.palette(.accentText)) : AnyShapeStyle(.secondary))
+                .foregroundStyle(entry.kind == .folder ? AnyShapeStyle(.palette(.accentText)) : AnyShapeStyle(.palette(.inkSecondary)))
                 .accessibilityLabel(kindLabel)
         }
         .frame(minHeight: 44)
@@ -466,14 +466,14 @@ struct FolderBreadcrumbBar: View {
                         if index > 0 {
                             Image(systemName: "chevron.forward")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityHidden(true)
                         }
                         let isCurrent = index == crumbs.count - 1
                         Button { go(crumb) } label: {
                             Text(verbatim: crumb.title)
                                 .fontWeight(isCurrent ? .semibold : .regular)
-                                .foregroundStyle(isCurrent ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
+                                .foregroundStyle(isCurrent ? AnyShapeStyle(.palette(.ink)) : AnyShapeStyle(.palette(.inkSecondary)))
                                 .frame(minHeight: 44)
                                 .padding(.horizontal, 4)
                                 .contentShape(Rectangle())

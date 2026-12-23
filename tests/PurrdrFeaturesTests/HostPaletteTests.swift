@@ -52,8 +52,8 @@ struct HostPaletteTests {
 @Suite("引導卡片與步驟")
 struct GuideCardTests {
     @Test("容器各自宣告,卡片只說自己是卡片", arguments: [
-        ("AppSurface.swift", "appGroupedList", ".appContainer(.groupedList)"),
-        ("AppSurface.swift", "appSheetList", ".appContainer(.sheetList)"),
+        ("AppContainers.swift", "appGroupedList", ".appContainer(.groupedList)"),
+        ("AppContainers.swift", "appSheetList", ".appContainer(.sheetList)"),
         ("FloatingGlass.swift", "floatingGlass", ".appContainer(.glass)"),
         ("GuideCard.swift", "guideCard", ".card(cornerRadius:"),
     ])

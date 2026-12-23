@@ -11,8 +11,9 @@ extension Token {
         let usageBackgrounds: [Token] = [.surfaceChat, .surfaceCard, .surfaceRaised]
         /// 程式碼只畫在程式碼區塊上。
         let codeBackgrounds: [Token] = [.surfaceRaised]
-        /// 流量圖:grouped 頁面與它的卡片。
-        let chartBackgrounds: [Token] = [.page, .surfaceCard]
+        /// 流量圖:grouped 頁面、卡片與清單列。
+        let chartBackgrounds: [Token] = [.page, .surfaceCard, .surfaceList]
+        let white = Shade(0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF)
         /// 品牌綠的四值(圖形與控制項著色)。
         let brand = Shade(BrandColor.light, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.darkHighContrast)
 
@@ -72,7 +73,7 @@ extension Token {
                 usage: "主要文字")
         case .inkSecondary:
             TokenSpec(
-                source: .fixed(Shade(0x636366, 0x8D8D93, 0x48484A, 0xC7C7CC)),
+                source: .fixed(Shade(0x636366, 0x8D8D93, 0x48484A, 0xC7C7CC), elevated: .init(dark: 0x929298, darkHighContrast: 0xC7C7CC)),
                 role: .text,
                 on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised, .disabledFill],
                 usage: "次要文字(副標、時間、狀態);停用按鈕的字")
@@ -150,27 +151,19 @@ extension Token {
         case .avatar6:
             TokenSpec(source: .fixed(Shade(0x4F5B66, 0x5D6975, 0x3A434C, 0x3A434C)), role: .whiteTextFill, usage: "頭像底色(白字);中性")
 
-        case .secondaryText:
-            // 淺色系統 `secondaryLabel` 在白底只有 3.4:1,所以淺色自訂;深色的值是約值。
+        case .switchOn:
+            // 白色滑鈕:深色增加對比的 App 綠是淡薄荷,所以開關自己用與該模式使用者泡泡同值的深綠(#1564)。
             TokenSpec(
-                source: .systemInDark(.secondaryLabel, Shade(0x636366, 0xEBEBF5, 0x48484A, 0xEBEBF5), elevated: .init(dark: 0xEBEBF5, darkHighContrast: 0xEBEBF5), opacity: Opacity(1, 0.6, 1, 0.7)),
-                role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised], usage: "承載資訊的次要文字(舊介面)")
-        case .destructiveText:
-            TokenSpec(source: .fixed(Shade(0xD70015, 0xFF8A82, 0x9C0010, 0xFFD3CF)), role: .text, on: [.page, .surfaceCard], usage: "紅字按鈕(舊介面)")
-        case .accentTint:
-            TokenSpec(source: .alias(.accentText), role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised], usage: "系統 tint:細的東西(文字、連結、勾勾、列圖示),淺色是深綠;與 Asset Catalog 的 AccentColor 同值")
-        case .brandSolid:
-            TokenSpec(
-                source: .fixed(Shade(BrandColor.dark, BrandColor.dark, BrandColor.dark, BrandColor.dark)),
-                role: .graphic, on: [.surfaceCard, .surfaceRaised], usage: "圖示的固定品牌綠,不隨外觀變")
+                source: .fixed(Shade(BrandColor.light, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.lightHighContrast)),
+                role: .surface, usage: "開關開啟時的底色(白色滑鈕)")
         case .dataUsageWifi:
             TokenSpec(
-                source: .fixed(Shade(BrandColor.dataUsageWifi, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.darkHighContrast)),
-                role: .graphic, on: chartBackgrounds, usage: "流量圖 Wi-Fi")
+                source: .fixed(Shade(0x3A5687, 0x6181B7, 0x2B4166, 0x96ABCF)),
+                role: .graphic, on: chartBackgrounds, usage: "流量圖 Wi-Fi 與送出(Agent 頭像藍的色相,#1613)")
         case .dataUsageCellular:
-            TokenSpec(
-                source: .system(.green, approximation: Shade(0x34C759, 0x30D158, 0x008932, 0x4AD968), elevated: .init(dark: 0x30D158, darkHighContrast: 0x4AD968)),
-                role: .graphic, on: chartBackgrounds, usage: "流量圖行動網路")
+            TokenSpec(source: .alias(.accentText), role: .graphic, on: chartBackgrounds, usage: "流量圖行動網路、總計與收到(#1613)")
+        case .dataUsageOther:
+            TokenSpec(source: .alias(.statusIdle), role: .graphic, on: chartBackgrounds, usage: "流量圖「其他」(中性灰)")
         case .usageTrack:
             TokenSpec(
                 source: .system(
@@ -178,6 +171,62 @@ extension Token {
                     elevated: .init(dark: 0x767680, darkHighContrast: 0x767680),
                     opacity: Opacity(0.12, 0.24, 0.2, 0.32)),
                 role: .surface, on: usageBackgrounds, usage: "用量條與用量環的軌道(半透明)")
+        case .accentWash:
+            TokenSpec(source: .faded(.accentText, Opacity(0.1, 0.1, 0.1, 0.1)), role: .surface, usage: "淡綠底(膠囊、卡片選取)")
+        case .accentWashStrong:
+            TokenSpec(source: .faded(.accentText, Opacity(0.16, 0.16, 0.16, 0.16)), role: .surface, usage: "圖示的淡綠圓底")
+        case .searchHighlight:
+            TokenSpec(source: .faded(.accentText, Opacity(0.18, 0.18, 0.18, 0.18)), role: .surface, usage: "搜尋命中的高亮")
+        case .needsYouWash:
+            TokenSpec(source: .faded(.statusNeedsYou, Opacity(0.25, 0.25, 0.25, 0.25)), role: .surface, usage: "列上「剛剛」標籤的底")
+        case .pressedWash:
+            TokenSpec(source: .faded(.ink, Opacity(0.08, 0.08, 0.08, 0.08)), role: .surface, usage: "按下時疊上的淡色")
+        case .usageTrackInk:
+            TokenSpec(source: .faded(.ink, Opacity(0.1, 0.1, 0.1, 0.1)), role: .decorative, usage: "用量面板圓環的軌道")
+        case .mediaBackdrop:
+            TokenSpec(source: .fixed(Shade(0x000000, 0x000000, 0x000000, 0x000000)), role: .surface, usage: "圖片檢視器的黑底,不隨外觀變")
+        case .onMedia:
+            TokenSpec(source: .fixed(white), role: .text, on: [.mediaBackdrop], usage: "黑底上的白色字與控制項")
+        case .onMediaSecondary:
+            TokenSpec(source: .fixed(white, opacity: Opacity(0.7, 0.7, 0.7, 0.7)), role: .text, on: [.mediaBackdrop], usage: "黑底上的次要字(頁數)")
+        case .onMediaCaption:
+            TokenSpec(source: .fixed(white, opacity: Opacity(0.8, 0.8, 0.8, 0.8)), role: .text, on: [.mediaBackdrop], usage: "黑底上的圖片說明")
+        case .onMediaDim:
+            TokenSpec(source: .fixed(white, opacity: Opacity(0.3, 0.3, 0.3, 0.3)), role: .decorative, usage: "黑底上沒選到的分頁圓點")
+        case .photoMark:
+            // 壓在照片與影片縮圖上的記號的中性深底:白邊與白色符號在任何照片上 ≥ 3:1(`ControlFillTests`)。
+            TokenSpec(source: .faded(.avatar6, Opacity(0.75, 0.75, 0.75, 0.75)), role: .surface, usage: "照片上記號的深底")
+        case .onFill:
+            // 對比由白字底那一邊(`whiteTextFill`)驗。
+            TokenSpec(source: .fixed(white), role: .decorative, usage: "白字底(徽章、頭像)上的字")
+        case .avatarDotRing:
+            TokenSpec(
+                source: .fixed(Shade(0x808080, 0x808080, 0x808080, 0x808080), opacity: Opacity(0.35, 0.35, 0.35, 0.35)),
+                role: .decorative, usage: "小工具頭像狀態點的外圈")
+        case .swipeNeutral:
+            TokenSpec(
+                source: .system(.systemGray, approximation: Shade(0x8E8E93, 0x8E8E93, 0x6C6C70, 0xAEAEB2), elevated: .init(dark: 0x8E8E93, darkHighContrast: 0xAEAEB2)),
+                role: .surface, usage: "左滑中性動作的底")
+        case .terminalKey:
+            TokenSpec(
+                source: .system(.tertiarySystemGroupedBackground, approximation: Shade(0xF2F2F7, 0x2C2C2E, 0xEBEBF0, 0x363638), elevated: .init(dark: 0x3A3A3C, darkHighContrast: 0x444446)),
+                role: .surface, usage: "終端機按鍵")
+        case .terminalKeyPressed:
+            TokenSpec(
+                source: .system(.systemGray4, approximation: Shade(0xD1D1D6, 0x3A3A3C, 0xBCBCC0, 0x444446), elevated: .init(dark: 0x3A3A3C, darkHighContrast: 0x444446)),
+                role: .surface, usage: "終端機按鍵(按下)")
+        case .terminalKeyLocked:
+            TokenSpec(
+                source: .system(.systemGray3, approximation: Shade(0xC7C7CC, 0x48484A, 0xAEAEB2, 0x545456), elevated: .init(dark: 0x48484A, darkHighContrast: 0x545456)),
+                role: .surface, usage: "終端機按鍵(鎖定)")
+        case .terminalKeyLockedPressed:
+            TokenSpec(
+                source: .system(.systemGray2, approximation: Shade(0xAEAEB2, 0x636366, 0x8E8E93, 0x7C7C80), elevated: .init(dark: 0x636366, darkHighContrast: 0x7C7C80)),
+                role: .surface, usage: "終端機按鍵(鎖定且按下)")
+        case .terminalKeyInkDimmed:
+            TokenSpec(
+                source: .fixed(Shade(0x636366, 0xA4A4AB, 0x48484A, 0xDBDBDF)),
+                role: .text, on: [.terminalKey], usage: "終端機停用按鍵的字")
 
         case .syntaxKeyword:
             TokenSpec(source: .fixed(Shade(0xA3158F, 0xFF7AB2, 0x7A0B6B, 0xFFCEE2)), role: .text, on: codeBackgrounds, usage: "程式碼上色:關鍵字")
@@ -202,18 +251,6 @@ extension Token {
         case .syntaxBuiltIn:
             TokenSpec(source: .fixed(Shade(0x9A1F5E, 0xFF8FC0, 0x75103F, 0xFFCEE2)), role: .text, on: codeBackgrounds, usage: "程式碼上色:內建")
 
-        case .widgetAvatar1:
-            TokenSpec(source: .fixed(Shade(0x8A5A48, 0x8A5A48, 0x6D4739, 0x6D4739)), role: .whiteTextFill, usage: "小工具頭像(Claude Code)")
-        case .widgetAvatar2:
-            TokenSpec(source: .fixed(Shade(0x4A5F86, 0x4A5F86, 0x3E5071, 0x3E5071)), role: .whiteTextFill, usage: "小工具頭像(Gemini、Antigravity)")
-        case .widgetAvatar3:
-            TokenSpec(source: .fixed(Shade(0x6A5884, 0x6A5884, 0x58496E, 0x58496E)), role: .whiteTextFill, usage: "小工具頭像(GitHub Copilot)")
-        case .widgetAvatar4:
-            TokenSpec(source: .fixed(Shade(0x6B6258, 0x6B6258, 0x554E46, 0x554E46)), role: .whiteTextFill, usage: "小工具頭像(Codex)")
-        case .widgetAvatar5:
-            TokenSpec(source: .fixed(Shade(0x8A4F66, 0x8A4F66, 0x6D3A4F, 0x6D3A4F)), role: .whiteTextFill, usage: "小工具頭像(opencode)")
-        case .widgetAvatar6:
-            TokenSpec(source: .fixed(Shade(0x5A5A5F, 0x5A5A5F, 0x505055, 0x505055)), role: .whiteTextFill, usage: "小工具頭像(中性)")
         }
     }
 }

@@ -24,9 +24,6 @@ struct PromptSuggestionView: View {
         size.isAccessibilitySize && !isCompact ? nil : 1
     }
 
-    /// 「填入」膠囊的淡綠底:`accent-text` 疊在卡片底上的不透明度(同色的字對它要到門檻,`AccessibleColorsTests`)。
-    static let fillInTintOpacity = 0.1
-
     var body: some View {
         Button(action: accept) {
             // AX 字級的完整卡片：「填入」換到內容下方，內容才有整寬可換行(並排時被擠到截字,#249)。
@@ -40,7 +37,7 @@ struct PromptSuggestionView: View {
                     .foregroundStyle(.palette(.accentText))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(.palette(.accentText).opacity(Self.fillInTintOpacity), in: Capsule())
+                    .background(.palette(.accentWash), in: Capsule())
             }
             // 一行的高度(也是觸控目標的 44pt)與讓位規則的估算一致。
             .frame(maxWidth: .infinity, minHeight: ComposerKeyboardLayout.compactHeight, alignment: .leading)

@@ -94,7 +94,7 @@ struct FileOperationsSection: View {
                         .truncationMode(.middle)
                     Text(verbatim: failure.message)
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -156,7 +156,7 @@ private struct FileRowOperations: ViewModifier {
             .safeAreaInset(edge: .trailing, spacing: 8) {
                 if selecting && selected {
                     Image(systemName: "checkmark")
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(.palette(.ink))
                         .accessibilityHidden(true)
                 }
             }
@@ -197,9 +197,9 @@ private struct FileRowOperations: ViewModifier {
             .swipeActions(edge: .trailing) {
                 if !selecting && operations.canAct {
                     Button("Delete…", systemImage: "trash") { operations.requestDelete([entry.name]) }
-                        .tint(.red)
+                        .redSwipeAction()
                     Button("Rename", systemImage: "pencil") { operations.beginRename(entry.name) }
-                        .tint(.gray)
+                        .tint(.palette(.swipeNeutral))
                 }
             }
     }
@@ -285,7 +285,7 @@ private struct RenameSheet: View {
                 } footer: {
                     if let problem = operations.renameProblem, problem != .unchanged {
                         Text(problem.message)
-                            .foregroundStyle(Color.destructiveText)
+                            .foregroundStyle(Color.palette(.destructive))
                             .accessibilityIdentifier("files.rename.problem")
                     }
                 }
@@ -334,7 +334,7 @@ private struct NewFolderSheet: View {
                 } footer: {
                     if let problem = operations.folderNameProblem, problem != .empty {
                         Text(problem.message)
-                            .foregroundStyle(Color.destructiveText)
+                            .foregroundStyle(Color.palette(.destructive))
                             .accessibilityIdentifier("files.newFolder.problem")
                     }
                 }
@@ -370,7 +370,7 @@ private struct DestinationPickerSheet: View {
                 if let problem = operations.transferProblem {
                     Section {
                         Text(problem)
-                            .foregroundStyle(Color.destructiveText)
+                            .foregroundStyle(Color.palette(.destructive))
                             .accessibilityIdentifier("files.destination.problem")
                     }
                 }

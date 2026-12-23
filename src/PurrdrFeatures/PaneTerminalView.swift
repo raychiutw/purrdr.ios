@@ -359,7 +359,7 @@ struct TerminalBanner: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card)
+        .background(.surfaceMark(.bar))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("terminal.banner")
     }
@@ -382,7 +382,7 @@ struct TerminalBanner: View {
     private var message: some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(.primary)
+            .foregroundStyle(.palette(.ink))
     }
 
     @ViewBuilder
@@ -509,7 +509,7 @@ struct TerminalKeyBar: View {
             }
         }
         // 不透明底(#921):後方終端機文字不透出;不用玻璃。
-        .background(AppSurface.groupedRow)
+        .background(.surfaceMark(.bar))
         .background {
             // iOS 27.0 SDK(SwiftUI 8.0.84)沒有 `reservedRegions`,同一版編譯器分不出 SDK,所以以 SwiftUI 模組版本判斷。
             #if !os(iOS) || canImport(SwiftUI, _version: 8.0.85)
@@ -728,7 +728,7 @@ struct TerminalKeyButtonStyle: ButtonStyle {
         var body: some View {
             let appearance = TerminalKeyAppearance(isLocked: isLocked, isEnabled: isEnabled, isPressed: configuration.isPressed)
             configuration.label
-                .foregroundStyle(appearance.text == .primary ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
+                .foregroundStyle(appearance.text == .normal ? Color.palette(.ink) : .palette(.terminalKeyInkDimmed))
                 .background(fillStyle(appearance.fill), in: .capsule)
                 // 相鄰的鍵不黏在一起。
                 .padding(TerminalKeyBarLayout.keyOuterInset)
@@ -738,10 +738,10 @@ struct TerminalKeyButtonStyle: ButtonStyle {
         private func fillStyle(_ fill: TerminalKeyAppearance.Fill) -> AnyShapeStyle {
             switch fill {
             // 實心(不透明)填色:鍵面不受後方影響。
-            case .rest: AnyShapeStyle(AppSurface.terminalKey)
-            case .pressed: AnyShapeStyle(AppSurface.terminalKeyPressed)
-            case .locked: AnyShapeStyle(AppSurface.terminalKeyLocked)
-            case .lockedPressed: AnyShapeStyle(AppSurface.terminalKeyLockedPressed)
+            case .rest: AnyShapeStyle(.surfaceMark(.terminalKey))
+            case .pressed: AnyShapeStyle(.surfaceMark(.terminalKeyPressed))
+            case .locked: AnyShapeStyle(.surfaceMark(.terminalKeyLocked))
+            case .lockedPressed: AnyShapeStyle(.surfaceMark(.terminalKeyLockedPressed))
             }
         }
     }
@@ -912,7 +912,7 @@ struct TerminalScreen: UIViewRepresentable {
         view.installedPalette = palette
         view.nativeBackgroundColor = UIColor(scheme.background)
         view.nativeForegroundColor = UIColor(scheme.foreground)
-        view.caretColor = .systemGray
+        view.caretColor = .systemGray // palette:exempt 終端機游標屬終端機配色(使用者可選),不在色票範圍
         view.appliedColorSchemeID = scheme.id
     }
 
@@ -1326,14 +1326,14 @@ final class PurrdrTerminalView: TerminalView {
         case .defaultInvertedColor:
             return isForeground ? nativeBackgroundColor : nativeForegroundColor
         case .trueColor(let red, let green, let blue):
-            return UIColor(red: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
+            return UIColor(red: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1) // palette:exempt 終端機程式輸出的顏色(true color、256 色),不在色票範圍
         case .ansi256(let code):
             if Int(code) < installedPalette.count {
                 let entry = installedPalette[Int(code)]
-                return UIColor(red: CGFloat(entry.red) / 65535, green: CGFloat(entry.green) / 65535, blue: CGFloat(entry.blue) / 65535, alpha: 1)
+                return UIColor(red: CGFloat(entry.red) / 65535, green: CGFloat(entry.green) / 65535, blue: CGFloat(entry.blue) / 65535, alpha: 1) // palette:exempt 終端機程式輸出的顏色(true color、256 色),不在色票範圍
             }
             guard let rgb = XtermPalette.color(code) else { return nativeForegroundColor }
-            return UIColor(red: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1)
+            return UIColor(red: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1) // palette:exempt 終端機程式輸出的顏色(true color、256 色),不在色票範圍
         }
     }
 

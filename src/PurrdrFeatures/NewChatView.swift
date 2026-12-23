@@ -57,7 +57,7 @@ public struct NewChatView: View {
                     if let readOnlyReason = model.readOnlyReason {
                         Section {
                             Label(readOnlyReason, systemImage: "lock")
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .keepsIconColor()
                                 .accessibilityIdentifier("newChat.readOnly")
                         }
@@ -173,7 +173,7 @@ public struct NewChatView: View {
             .accessibilityIdentifier("newChat.agent")
         } header: {
             Text("What to Open")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
 
         workspaceSection
@@ -195,7 +195,7 @@ public struct NewChatView: View {
                     .accessibilityIdentifier("newChat.tabName")
                 Text(model.selectedWorkspace == nil ? "Leave these empty to use the folder’s name." : "Leave this empty to use the default name.")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
 
@@ -207,7 +207,7 @@ public struct NewChatView: View {
                     .accessibilityIdentifier("newChat.message")
             } header: {
                 Text("First Message")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
     }
@@ -227,7 +227,7 @@ public struct NewChatView: View {
                                 if let folder = workspace.folder {
                                     Text(verbatim: folder)
                                         .font(.purrdr(.identifier))
-                                        .foregroundStyle(.secondaryText)
+                                        .foregroundStyle(.palette(.inkSecondary))
                                         .lineLimit(1)
                                         .truncationMode(.head)
                                 }
@@ -254,7 +254,7 @@ public struct NewChatView: View {
                             if model.hasChosenOtherFolder {
                                 Text(verbatim: model.folder.trimmingCharacters(in: .whitespacesAndNewlines))
                                     .font(.purrdr(.identifier))
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                                     .lineLimit(1)
                                     .truncationMode(.head)
                                     .accessibilityIdentifier("newChat.chosenFolder")
@@ -282,7 +282,7 @@ public struct NewChatView: View {
             }
         } header: {
             Text("Workspace")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         } footer: {
             if !model.canBrowseFolders {
                 if model.folderBrowsingNeedsUpdate {
@@ -291,7 +291,7 @@ public struct NewChatView: View {
                         .accessibilityIdentifier("newChat.updateHostServiceHint")
                 } else {
                     Text("Type the folder’s location on the host.")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("newChat.fullPathHint")
                 }
             } else if model.selectedWorkspace != nil {
@@ -331,7 +331,7 @@ public struct NewChatView: View {
                 }
             } header: {
                 Text("Model and Reasoning Effort")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             } footer: {
                 if model.effortMayBeIgnored, model.selectedEffort != nil {
                     Text("Your host may override the reasoning effort.")
@@ -362,7 +362,7 @@ public struct NewChatView: View {
                     .accessibilityIdentifier("newChat.message")
             } header: {
                 Text("Message")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
     }
@@ -384,7 +384,7 @@ public struct NewChatView: View {
                 .padding(.vertical, 4)
                 .skeleton(identifier: "newChat.sessions.loading")
             } header: {
-                Text("Old Sessions").foregroundStyle(.secondaryText)
+                Text("Old Sessions").foregroundStyle(.palette(.inkSecondary))
             }
         case .updateRequired(let commands):
             Section {
@@ -392,7 +392,7 @@ public struct NewChatView: View {
                     message: HostServiceUpdateHint.resumeChatsCommand,
                     commands: commands, identifier: "newChat.sessions.update")
             } header: {
-                Text("Old Sessions").foregroundStyle(.secondaryText)
+                Text("Old Sessions").foregroundStyle(.palette(.inkSecondary))
             }
         case .failed(let message):
             Section {
@@ -402,13 +402,13 @@ public struct NewChatView: View {
                     .listAction()
                     .accessibilityIdentifier("newChat.sessions.retry")
             } header: {
-                Text("Old Sessions").foregroundStyle(.secondaryText)
+                Text("Old Sessions").foregroundStyle(.palette(.inkSecondary))
             }
         case .loaded(let sessions):
             Section {
                 if sessions.isEmpty {
                     Text("No old sessions on this host.")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("newChat.sessions.empty")
                 }
                 Picker("Old Session", selection: $model.selectedSessionID) {
@@ -418,7 +418,7 @@ public struct NewChatView: View {
                                 .lineLimit(2)
                             Text(verbatim: Self.subtitle(for: session))
                                 .font(.footnote)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .lineLimit(1)
                                 .truncationMode(.head)
                         }
@@ -430,7 +430,7 @@ public struct NewChatView: View {
                 .labelsHidden()
                 .accessibilityIdentifier("newChat.sessions")
             } header: {
-                Text("Old Sessions").foregroundStyle(.secondaryText)
+                Text("Old Sessions").foregroundStyle(.palette(.inkSecondary))
             } footer: {
                 if model.mayListRunningSessions {
                     Text("This list may include sessions that are still open on the host.")
@@ -488,7 +488,7 @@ public struct NewChatView: View {
             .labelsHidden()
             .accessibilityIdentifier("newChat.permissionMode")
         } header: {
-            Text("Permissions").foregroundStyle(.secondaryText)
+            Text("Permissions").foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -672,7 +672,7 @@ private struct LaunchChoicePage: View {
             HStack {
                 Text(verbatim: name)
                 if let badge {
-                    Text(verbatim: badge).font(.footnote).foregroundStyle(.secondaryText)
+                    Text(verbatim: badge).font(.footnote).foregroundStyle(.palette(.inkSecondary))
                 }
                 Spacer(minLength: 8)
                 // iconColor:exempt 勾選列尾的選中打勾

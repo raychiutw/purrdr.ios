@@ -52,7 +52,7 @@ struct BrandSolidUsageTests {
         #expect(action.contains("configuration.icon.foregroundStyle(.palette(.accentText))"))
         let icon = try #require(try SourceScan.file("IconMonochrome.swift").declaration("struct", "BrandIconLabelStyle"))
         #expect(icon.contains("configuration.icon.foregroundStyle(.palette(.accentText))"))
-        let surface = try SourceScan.file("AppSurface.swift")
+        let surface = try SourceScan.file("AppContainers.swift")
         for name in ["appGroupedList", "appSheetList"] {
             let body = try #require(surface.declaration("func", name))
             #expect(body.contains(".labelStyle(.brandIcon)"), "\(name)")

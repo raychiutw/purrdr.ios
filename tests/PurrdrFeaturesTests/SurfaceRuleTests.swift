@@ -165,24 +165,21 @@ struct SurfaceRuleTests {
         #expect(failures.isEmpty, "\(failures.sorted().joined(separator: "\n"))")
     }
 
-    @Test("清單列上的主色勾勾與圖示(accent-tint)≥ 3:1", arguments: levels)
-    func accentTintOnRows(level: Level) {
+    /// 細的東西(文字、連結、狀態點、勾勾、列圖示)與系統 tint 同一個角色(使用者 2026-12-23)。
+    @Test("清單列上的主色勾勾與圖示(accent-text)≥ 3:1", arguments: levels)
+    func accentTextOnRows(level: Level) {
         var failures: Set<String> = []
         for container in [Container.groupedList, .sheetList] {
             let fill = surfaceStyle(for: .listRow, on: Backdrop(container), in: container).fill
-            let ratio = Self.value(.accentTint, level).contrastRatio(with: Self.value(fill, level))
-            Self.expect(ratio, minimum: 3, floor: nil, "accent-tint 對 \(fill.rawValue) \(level.appearance) elevated=\(level.elevated)", into: &failures)
+            let ratio = Self.value(.accentText, level).contrastRatio(with: Self.value(fill, level))
+            Self.expect(ratio, minimum: 3, floor: nil, "accent-text 對 \(fill.rawValue) \(level.appearance) elevated=\(level.elevated)", into: &failures)
         }
         #expect(failures.isEmpty, "\(failures.sorted().joined(separator: "\n"))")
     }
 
-    /// 細的東西(文字、連結、狀態點、勾勾、列圖示)與系統 tint 同一個角色(使用者 2026-12-23):
-    /// 淺色深綠;大面積填色才是 App 綠。
-    @Test("系統 tint 就是 accent-text")
-    func tintIsAccentText() {
-        #expect(Token.accentTint.shade == Token.accentText.shade)
-        #expect(Token.accentTint.elevatedShade == Token.accentText.elevatedShade)
-        #expect(Token.accent.shade.light == 0x6DB19A, "大面積填色維持 App 綠")
+    @Test("大面積填色維持 App 綠")
+    func fillKeepsAppGreen() {
+        #expect(Token.accent.shade.light == 0x6DB19A)
     }
 
     /// 小面積的底墊在什麼上面;空的是「刻意和底同色」(挖空、外框另畫)。窮舉 switch:新增一種要在這裡回答。
@@ -196,6 +193,9 @@ struct SurfaceRuleTests {
         // 版面圖的方塊另有 `separator` 外框(`LayoutBlockSurface.border`),不靠底色分辨。
         case .layoutAgent, .layoutShell: []
         case .base: []
+        // 橫條貼在終端機或頁面邊緣、全頁清單兩側的底:刻意和鄰近底同色或由內容分界。
+        case .bar, .pageMargin: []
+        case .terminalKey, .terminalKeyPressed, .terminalKeyLocked, .terminalKeyLockedPressed: [.surfaceCard]
         }
     }
 

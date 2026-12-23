@@ -5,7 +5,7 @@ import Testing
 /// 新增入口沒登記就紅,登記的涵蓋寫法不在測試裡也紅。
 @Suite("取色入口窮舉")
 struct ColorAccessorInventoryTests {
-    static let adapters: Set<String> = ["Palette.swift", "Palette+Syntax.swift", "AccessibleColors.swift", "DataUsageCellularColor.swift"]
+    static let adapters: Set<String> = ["Palette.swift", "Palette+Syntax.swift"]
 
     /// 「檔名.名稱(參數標籤)」→(屬性沒有括號;同名 overload 各自登記) `TokenOverrideTests` 裡涵蓋它的寫法。
     static let covered: [String: String] = [
@@ -18,12 +18,6 @@ struct ColorAccessorInventoryTests {
         "Palette.swift.color": "token.color", "Palette.swift.uiColor": "token.uiColor",
         "Palette.swift.textColor": "token.color", "Palette.swift.palette(_:)": "token.color",
         "Palette+Syntax.swift.color(for:)": "CodeSyntaxPalette.color(for:",
-        "AccessibleColors.swift.color": "AccessibleColors.dataUsageWifi.color", "AccessibleColors.swift.uiColor": "AccessibleColors.accent.uiColor",
-        "AccessibleColors.swift.destructiveText": "Color.destructiveText", "AccessibleColors.swift.secondaryText": "Color.secondaryText",
-        "AccessibleColors.swift.onAccent": "token.color", 
-        "AccessibleColors.swift.prominentFill": "token.color", "AccessibleColors.swift.onProminentFill": "token.color",
-        "AccessibleColors.swift.resolve(in:)": "token.color", "AccessibleColors.swift.usageTrack": "AccessibleColors.usageTrack",
-        "DataUsageCellularColor.swift.dataUsageCellular": "Color.dataUsageCellular",
         "SurfaceViews.swift.resolve(in:)": "token.color",
     ]
 

@@ -30,7 +30,7 @@ struct ErrorLabel: View {
             Text(message)
         } icon: {
             Image(systemName: Self.symbolName)
-                .foregroundStyle(.red)
+                .foregroundStyle(.palette(.destructive))
         }
         .reportsErrorDisplay(fingerprint: message.hashValue, descriptor: descriptor, area: area)
     }

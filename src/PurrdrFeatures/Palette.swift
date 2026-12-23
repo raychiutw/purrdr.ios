@@ -1,8 +1,35 @@
+import PurrdrCore
 import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
+
+/// 一個自訂顏色的四個值(DESIGN.md:light／dark／各自 high contrast),給對比測試用;畫面的顏色不從這四個欄位組。
+struct ContrastPalette: Sendable {
+    var light: ThemeColor
+    var dark: ThemeColor
+    var lightHighContrast: ThemeColor
+    var darkHighContrast: ThemeColor
+    /// 深色外觀(含增加對比)用系統色而不是自訂色(#649 的系統橙):`dark`／`darkHighContrast` 記的是約值,給對比測試用。
+    var systemInDark: SystemColor? = nil
+    /// 表格裡的名稱;測試自己組的值沒有,也就不能拿來上色。
+    var token: String? = nil
+
+    var usesSystemInDark: Bool { systemInDark != nil }
+
+    private var design: TransitionColor {
+        guard let token else { preconditionFailure("不是表格裡的顏色") }
+        return TransitionPalette.color(token)
+    }
+
+    #if canImport(UIKit)
+    /// 同 `color` 的 UIKit 版(給 UIKit appearance 用)。
+    var uiColor: UIColor { design.uiColor }
+    #endif
+
+    var color: Color { design.color }
+}
 
 /// App 唯一的色票(#1556、#1557):一個用途一個 token,淺色、深色與各自的增加對比各一個值,隨外觀解析。
 /// 名稱(raw value)與色票清單相同。色值與規則寫在 `PurrdrDesign` 的表格(`TokenTable.swift`),這裡只是轉接(#1594,#1597 移除);畫面用 `.palette(.ink)`,不直接寫系統色名、色碼或舊色彩型別
@@ -56,6 +83,43 @@ enum PaletteToken: String, CaseIterable, Sendable {
     case avatar5 = "avatar-5"
     /// 頭像底色(白字)。
     case avatar6 = "avatar-6"
+    /// 流量圖 Wi-Fi 與送出。
+    case dataUsageWifi = "data-usage-wifi"
+    /// 流量圖行動網路、總計與收到。
+    case dataUsageCellular = "data-usage-cellular"
+    /// 流量圖「其他」。
+    case dataUsageOther = "data-usage-other"
+    /// 用量條與用量環的軌道(半透明)。
+    case usageTrack = "usage-track"
+    /// 淡綠底(膠囊、卡片選取)。
+    case accentWash = "accent-wash"
+    /// 圖示的淡綠圓底。
+    case accentWashStrong = "accent-wash-strong"
+    /// 搜尋命中的高亮。
+    case searchHighlight = "search-highlight"
+    /// 列上「剛剛」標籤的底。
+    case needsYouWash = "needs-you-wash"
+    /// 按下時疊上的淡色。
+    case pressedWash = "pressed-wash"
+    /// 用量面板圓環的軌道。
+    case usageTrackInk = "usage-track-ink"
+    /// 圖片檢視器的黑底。
+    case mediaBackdrop = "media-backdrop"
+    /// 黑底上的白色字與控制項。
+    case onMedia = "on-media"
+    case onMediaSecondary = "on-media-secondary"
+    case onMediaCaption = "on-media-caption"
+    case onMediaDim = "on-media-dim"
+    /// 照片上記號的深底。
+    case photoMark = "photo-mark"
+    /// 白字底(徽章、頭像)上的字。
+    case onFill = "on-fill"
+    /// 小工具頭像狀態點的外圈。
+    case avatarDotRing = "avatar-dot-ring"
+    /// 左滑中性動作的底。
+    case swipeNeutral = "swipe-neutral"
+    /// 終端機停用按鍵的字。
+    case terminalKeyInkDimmed = "terminal-key-ink-dimmed"
 
     typealias Role = ColorRole
 
@@ -108,10 +172,6 @@ struct WhiteTextFill: Equatable, Sendable {
     static let avatar4 = WhiteTextFill(.avatar4)
     static let avatar5 = WhiteTextFill(.avatar5)
     static let avatar6 = WhiteTextFill(.avatar6)
-    /// 壓在照片與影片縮圖上的記號(白邊、白色符號)的中性深底。
-    static let photoMark = avatar6
-    /// 記號當底用時的不透明度:白邊與白色符號對它在任何照片上 ≥ 3:1(`ControlFillTests`)。
-    static let photoMarkOpacity = 0.75
     static let all = [badge, avatar1, avatar2, avatar3, avatar4, avatar5, avatar6]
 
     /// 頭像底色 `avatar-1…6`;編號超出範圍用中性的 `avatar-6`。
@@ -121,10 +181,33 @@ struct WhiteTextFill: Equatable, Sendable {
     }
 
     var color: Color { token.color }
-    var textColor: Color { .white }
+    var textColor: Color { PaletteToken.onFill.color }
 }
 
 extension ShapeStyle where Self == Color {
     /// 色票裡的顏色:`.foregroundStyle(.palette(.ink))`。
     static func palette(_ token: PaletteToken) -> Color { token.color }
+}
+
+// MARK: - 暫時轉接(#1594,#1597 移除):由 `PurrdrDesign` 的表格組出舊型別
+
+extension ThemeColor {
+    init(_ color: TransitionRGB) {
+        self.init(red: color.red, green: color.green, blue: color.blue)
+    }
+}
+
+extension ContrastPalette {
+    init(named name: String) {
+        let design = TransitionPalette.color(name)
+        self.init(design.shade, systemInDark: design.systemInDark, token: name)
+    }
+
+    init(_ shade: TransitionShade?, systemInDark: SystemColor?, token: String) {
+        guard let shade else { preconditionFailure("\(token) 是系統色,沒有色值") }
+        self.init(
+            light: ThemeColor(shade.light), dark: ThemeColor(shade.dark),
+            lightHighContrast: ThemeColor(shade.lightHighContrast), darkHighContrast: ThemeColor(shade.darkHighContrast),
+            systemInDark: systemInDark, token: token)
+    }
 }

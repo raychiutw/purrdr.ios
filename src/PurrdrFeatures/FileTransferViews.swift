@@ -116,7 +116,7 @@ private struct FileShareSheet: View {
             VStack(spacing: 16) {
                 Image(systemName: "doc")
                     .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
                 Text(verbatim: file.lastPathComponent)
                     .font(.headline)
