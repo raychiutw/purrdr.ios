@@ -1,0 +1,186 @@
+import Foundation
+import PurrdrCore
+@testable import PurrdrHTTPS
+import PurrdrTestSupport
+import Synchronization
+import Testing
+
+/// 清除授權這類會改變主機的請求:失敗時要分得出「沒寫出」和「已寫出、結果不明」。三種傳輸共用 `HostServiceSession`。
+@Suite("請求有沒有寫出到主機")
+struct HostRequestOutcomeTests {
+    private static let welcomeTimeout = Duration.seconds(901)
+    private static let dialDeadline = Duration.seconds(902)
+
+    private static func connection(_ host: RevokeHost, deadlineFiresOnRevoke: Bool = false) -> HTTPSHostConnection {
+        HTTPSHostConnection(
+            transport: WebSocketHostServiceTransport(address: HostServiceAddress("http://127.0.0.1:1")!, connecting: host),
+            deviceToken: { "token" },
+            sleep: { duration in
+                // 寫出失敗後等讀取端的寬限:立刻到。
+                if duration == HostServiceSession.sendFailureGrace { return }
+                // 請求期限:等主機收到 revoke 才到,順序固定。
+                if deadlineFiresOnRevoke, duration == HostCommandDeadline.standard { return await host.revokeReceived.wait() }
+                try await suspendUntilCancelled()
+            },
+            welcomeTimeout: welcomeTimeout, dialDeadline: dialDeadline)
+    }
+
+    private static func revokeError(_ host: RevokeHost, deadlineFiresOnRevoke: Bool = false) async -> (any Error)? {
+        let connection = connection(host, deadlineFiresOnRevoke: deadlineFiresOnRevoke)
+        do {
+            try await connection.revokePairedDevice("a07c55e19d3b6f21")
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    @Test("寫出後斷線:結果不明,帶著原因")
+    func disconnectAfterWriting() async {
+        let error = await Self.revokeError(RevokeHost(.disconnects))
+        #expect((error as? HostRequestOutcomeUnknown)?.cause as? HostServiceError == .connectionLost)
+    }
+
+    @Test("寫出時傳輸層回斷網或連不上:位元組可能已經出去,結果不明", arguments: [HostServiceError.notOnTailnet, .unreachable])
+    func writeFailure(failure: HostServiceError) async {
+        let error = await Self.revokeError(RevokeHost(.sendFails(failure)))
+        #expect((error as? HostRequestOutcomeUnknown)?.cause as? HostServiceError == failure)
+    }
+
+    @Test("寫出後等回覆逾時:結果不明")
+    func timeoutAfterWriting() async {
+        let error = await Self.revokeError(RevokeHost(.silent), deadlineFiresOnRevoke: true)
+        #expect((error as? HostRequestOutcomeUnknown)?.cause as? HerdrError == .deadlineExceeded)
+    }
+
+    @Test("撥號就失敗:沒寫出,原錯誤照丟", arguments: [HostServiceError.connectionLost, .unreachable])
+    func dialFailure(failure: HostServiceError) async {
+        let error = await Self.revokeError(RevokeHost(.dialFails(failure)))
+        #expect(error as? HostServiceError == failure)
+    }
+
+    @Test("主機回覆的錯誤照原樣丟")
+    func hostReply() async {
+        let error = await Self.revokeError(RevokeHost(.replies(#""type":"error","code":"device_unknown","message":"unknown""#)))
+        #expect(error as? HostServiceError == .deviceUnknown)
+    }
+
+    @Test("主機以權杖被拒關閉連線:明確沒做,不說結果不明")
+    func tokenRejected() async {
+        let error = await Self.revokeError(RevokeHost(.rejectsToken))
+        #expect(error as? HostServiceError == .deviceTokenRevoked)
+    }
+
+    @Test("還排在佇列裡就放棄的請求,之後不會再寫出")
+    func withdrawnRequestIsNeverWritten() async throws {
+        let host = RevokeHost(.silent, holding: "devices.list")
+        let session = HostServiceSession(
+            socket: host, deviceToken: "token", heartbeat: .standard, sleep: { _ in try await suspendUntilCancelled() })
+        await session.start()
+        await session.enableRequestDiagnostics()
+        let first = Task { try await session.request { .devicesList(.init(requestId: $0)) } }
+        #expect(await pollUntil { host.sent.contains("devices.list") })
+
+        let mark = RequestWriteMark()
+        let revoke = Task { try await session.request({ .devicesRevoke(.init(requestId: $0, deviceId: "a")) }, mark: mark) }
+        #expect(await pollUntil { await session.timeoutSnapshot().pending == 2 })
+        #expect(mark.withdraw())
+        await host.release.open()
+        let last = Task { try await session.request { .devicesList(.init(requestId: $0)) } }
+        #expect(await pollUntil { host.sent.filter { $0 == "devices.list" }.count == 2 })
+
+        #expect(!host.sent.contains("devices.revoke"))
+        for task in [first, revoke, last] { task.cancel() }
+        await session.close()
+    }
+}
+
+/// 握手照常回覆,`devices.revoke` 依腳本失敗。
+private final class RevokeHost: WebSocketConnecting, WebSocketSession {
+    enum Script: Sendable {
+        case dialFails(HostServiceError)
+        case sendFails(HostServiceError)
+        case disconnects
+        case silent
+        case rejectsToken
+        case replies(String)
+    }
+
+    let revokeReceived = Gate()
+    let release = Gate()
+    private let script: Script
+    private let holding: String?
+    private let written = Mutex<[String]>([])
+    private let inbox: AsyncStream<Result<WebSocketMessage, HostServiceError>>
+    private let outbox: AsyncStream<Result<WebSocketMessage, HostServiceError>>.Continuation
+
+    init(_ script: Script, holding: String? = nil) {
+        self.script = script
+        self.holding = holding
+        (inbox, outbox) = AsyncStream.makeStream()
+    }
+
+    var sent: [String] { written.withLock { $0 } }
+
+    func connect(to url: URL, bearerToken: String) async throws -> any WebSocketSession {
+        if case .dialFails(let error) = script { throw error }
+        return self
+    }
+
+    func send(_ text: String) async throws {
+        let message = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] ?? [:]
+        let type = message["type"] as? String ?? ""
+        let requestID = message["request_id"] as? String ?? ""
+        written.withLock { $0.append(type) }
+        if type == holding { await release.wait() }
+        if type == "hello" {
+            let welcome = try String(contentsOf: FakeHostService.examplesDirectory.appending(path: "server.welcome.json"), encoding: .utf8)
+            // 範例的版本太舊,裝置管理會被擋下。
+            outbox.yield(.success(.text(welcome
+                .replacingOccurrences(of: #""request_id":"r1""#, with: #""request_id":"\#(requestID)""#)
+                .replacingOccurrences(of: #""host_service_version":"0.1.0""#, with: #""host_service_version":"\#(FakeHostService.currentVersion)""#))))
+        }
+        guard type == "devices.revoke" else { return }
+        await revokeReceived.open()
+        switch script {
+        case .sendFails(let error):
+            throw error
+        case .disconnects:
+            outbox.yield(.failure(.connectionLost))
+        case .rejectsToken:
+            outbox.yield(.success(.text(#"{"type":"error","code":"device_token_revoked","message":"revoked"}"#)))
+            outbox.yield(.success(.closed(code: HostServiceSession.unauthorizedCloseCode)))
+        case .replies(let body):
+            outbox.yield(.success(.text(#"{"request_id":"\#(requestID)",\#(body)}"#)))
+        case .silent, .dialFails:
+            break
+        }
+    }
+
+    func receive() async throws -> WebSocketMessage {
+        var iterator = inbox.makeAsyncIterator()
+        guard let next = await iterator.next() else { throw HostServiceError.connectionLost }
+        return try next.get()
+    }
+
+    func sendPing() async throws {}
+
+    func close() async {}
+}
+
+/// 一次性的門:`open` 之後全部放行。
+private actor Gate {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
+}
