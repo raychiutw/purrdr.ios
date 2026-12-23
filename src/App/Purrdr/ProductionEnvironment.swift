@@ -99,7 +99,7 @@ enum ProductionEnvironment {
                         diagnostics: SSHConnectionLog.events(diagnosticEvents, host: endpoint.host))
                 }
                 let baseHostService = HostServiceAccess.system(
-                    deviceName: UIDevice.current.model,
+                    deviceName: AppDeviceName.current,
                     appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
                     diagnostics: diagnosticEvents,
                     // 中繼模式(purrdr.host#ADR-0032):房間金鑰協定,不經後台、不需要會員;app 金鑰依主機存 Keychain。

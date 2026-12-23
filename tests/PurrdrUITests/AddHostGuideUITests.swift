@@ -146,6 +146,12 @@ final class AddHostGuideUITests: XCTestCase {
 
             XCTAssertTrue(app.staticTexts["purrdr tailscale set"].waitUntilExists(timeout: 5), "配對頁沒有 Tailscale 設定指令")
             XCTAssertTrue(app.staticTexts["purrdr pair"].exists)
+            // 還不知道位址:先選怎麼連,換選項只看到那一種的步驟。
+            app.buttons["Your Domain or IP"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.textFields["guide.field.ownAddress"].waitUntilExists(timeout: 5), "選自己的位址沒有位址欄位")
+            XCTAssertTrue(app.staticTexts["purrdr tailscale set"].waitUntilGone(timeout: 5))
+            app.buttons["Use Tailscale"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.staticTexts["purrdr tailscale set"].waitUntilExists(timeout: 5))
             app.buttons["guide.scan"].tapWhenReady()
 
             // 掃到後自動測試連線(UI 測試的連線是 Demo 主機)。
