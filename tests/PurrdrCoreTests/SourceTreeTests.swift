@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// 原始碼掃描共用工具(#913):快取與預編譯的行為,以及與舊的 `range(of:options:)` 判斷一致。
@@ -12,12 +13,31 @@ struct SourceTreeTests {
 
     @Test("同一進程內多次掃描同一資料夾,檔案只讀一次")
     func readsEachFolderOnce() throws {
-        let first = try SourceTree.swiftSources(under: Self.src)
-        let readAfterFirst = SourceTree.filesRead
-        let second = try SourceTree.swiftSources(under: Self.src)
+        let reads = Mutex<[String]>([])
+        let reader = SourceTree.Reader { url in
+            reads.withLock { $0.append(url.path) }
+            return try String(contentsOf: url, encoding: .utf8)
+        }
+        let first = try reader.swiftSources(under: Self.src)
+        let second = try reader.swiftSources(under: Self.src)
         #expect(!first.isEmpty)
         #expect(second.count == first.count)
-        #expect(SourceTree.filesRead == readAfterFirst, "第二次不該再讀檔")
+        #expect(reads.withLock { $0.count } == first.count, "每個檔案只讀一次,第二次不該再讀")
+    }
+
+    @Test("每個鍵只載入一次;載入中不擋別的鍵;不留的結果下次重載")
+    func oncePerKey() {
+        let cache = OncePerKey<[Int]>()
+        var loads = 0
+        // 在 a 的載入裡要 b:登記用的鎖若在載入期間還握著,這裡會卡死。
+        let a = cache.value(for: "a") { cache.value(for: "b") { loads += 1; return [2] } + [1] }
+        #expect(a == [2, 1])
+        #expect(cache.value(for: "a") { loads += 1; return [] } == [2, 1])
+        #expect(cache.value(for: "b") { loads += 1; return [] } == [2])
+        #expect(loads == 1)
+        _ = cache.value(for: "empty", keep: { !$0.isEmpty }) { loads += 1; return [] }
+        #expect(cache.value(for: "empty", keep: { !$0.isEmpty }) { loads += 1; return [3] } == [3])
+        #expect(loads == 3)
     }
 
     @Test("預編譯的比對結果與逐次編譯相同,且保留清單順序")

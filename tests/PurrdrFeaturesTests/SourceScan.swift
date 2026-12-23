@@ -261,24 +261,11 @@ enum SourceScan {
         }
     }
 
-    private final class Cache: @unchecked Sendable {
-        private let lock = NSLock()
-        private var storage: [String: [SourceFile]] = [:]
-        func files(for key: String, load: () -> [SourceFile]) -> [SourceFile] {
-            lock.lock()
-            defer { lock.unlock() }
-            if let cached = storage[key] { return cached }
-            let loaded = load()
-            if !loaded.isEmpty { storage[key] = loaded }
-            return loaded
-        }
-    }
-
-    private static let cache = Cache()
+    private static let cache = OncePerKey<[SourceFile]>()
 
     /// 資料夾底下(遞迴,含子資料夾)所有 `.swift`,依路徑排序;同一進程內每個資料夾只讀、只切一次(找不到檔案時不快取)。
     static func files(in folder: URL) -> [SourceFile] {
-        cache.files(for: folder.standardizedFileURL.path) { load(folder) }
+        cache.value(for: folder.standardizedFileURL.path, keep: { !$0.isEmpty }) { load(folder) }
     }
 
     private static func load(_ folder: URL) -> [SourceFile] {

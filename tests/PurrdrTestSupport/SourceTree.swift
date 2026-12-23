@@ -18,39 +18,74 @@ public enum SourceTree {
 
     public struct Unreadable: Error {}
 
-    private struct State {
-        var cache: [String: [Source]] = [:]
-        var reads = 0
-    }
-
-    private static let state = Mutex(State())
-
-    /// 實際讀檔的檔案數(測試用,確認快取有效)。
-    public static var filesRead: Int { state.withLock { $0.reads } }
+    private static let shared = Reader()
 
     /// `directory` 底下所有 `.swift` 檔與內容;同一進程內只讀一次。
     public static func swiftSources(under directory: URL) throws -> [Source] {
-        let key = directory.standardizedFileURL.path
-        if let cached = state.withLock({ $0.cache[key] }) { return cached }
-        guard let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil) else {
-            throw Unreadable()
+        try shared.swiftSources(under: directory)
+    }
+
+    /// 一份獨立的快取。守門共用 `swiftSources(under:)`;測試要數讀檔次數時自己建一個並注入讀檔器,
+    /// 不受同時在跑的其他 suite 影響。
+    public final class Reader: Sendable {
+        private let cache = OncePerKey<[Source]>()
+        private let read: @Sendable (URL) throws -> String
+
+        public init(read: @escaping @Sendable (URL) throws -> String = { try String(contentsOf: $0, encoding: .utf8) }) {
+            self.read = read
         }
-        var sources: [Source] = []
-        for case let file as URL in enumerator where file.pathExtension == "swift" {
-            var text = try String(contentsOf: file, encoding: .utf8)
-            text.makeContiguousUTF8()
-            sources.append(Source(url: file, text: text))
+
+        public func swiftSources(under directory: URL) throws -> [Source] {
+            try cache.value(for: directory.standardizedFileURL.path) {
+                guard let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil) else {
+                    throw Unreadable()
+                }
+                var sources: [Source] = []
+                for case let file as URL in enumerator where file.pathExtension == "swift" {
+                    var text = try read(file)
+                    text.makeContiguousUTF8()
+                    sources.append(Source(url: file, text: text))
+                }
+                return sources
+            }
         }
-        state.withLock {
-            $0.cache[key] = sources
-            $0.reads += sources.count
+    }
+}
+
+/// 每個鍵只載入一次。全域鎖只用來取該鍵的登記,載入(讀檔、切 token)在該鍵自己的鎖裡做:
+/// 不同鍵互不等待,同一鍵的後到者等第一個做完。
+public final class OncePerKey<Value: Sendable>: Sendable {
+    private final class Entry: @unchecked Sendable {
+        let lock = NSLock()
+        var value: Value?
+    }
+
+    private let entries = Mutex<[String: Entry]>([:])
+
+    public init() {}
+
+    /// `keep` 回 `false` 的結果不留,下次重新載入;`load` 丟錯也不留。
+    public func value(for key: String, keep: (Value) -> Bool = { _ in true }, load: () throws -> Value) rethrows -> Value {
+        let entry = entries.withLock { entries in
+            if let entry = entries[key] { return entry }
+            let entry = Entry()
+            entries[key] = entry
+            return entry
         }
-        return sources
+        entry.lock.lock()
+        defer { entry.lock.unlock() }
+        if let value = entry.value { return value }
+        let value = try load()
+        if keep(value) { entry.value = value }
+        return value
     }
 }
 
 extension StringProtocol {
-    /// 以 UTF-8 位元組找固定字串(`memmem`)。結果是 `String.contains` 的超集合(不看字位叢集邊界),守門用只會更嚴。
+    /// 以 UTF-8 位元組找固定字串(`memmem`),和 `String.contains` 有兩個差別:
+    /// - 不看字位叢集邊界,會多命中(守門更嚴)。
+    /// - 不做 Unicode 正規等價:同一個字的 NFC 與 NFD 寫法(例如 é)位元組不同,`String.contains` 命中而這裡不會。
+    ///   守門的固定字串是 ASCII 與中文詞,沒有這種拼法差異;要比對會分解的字元時不要用它。
     public func containsBytes(_ literal: String) -> Bool {
         var needle = literal
         needle.makeContiguousUTF8()
