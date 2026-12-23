@@ -1163,7 +1163,7 @@ public final class ConversationModel {
 
     /// 一次輪詢：快照(主機更新來源的，或自己讀)→ 綁定 session → 讀對話紀錄。
     public func poll() async {
-        // 沒有新的列時，卡片也要依經過時間收起。
+        // 沒有新的列時也要記看不懂的核准種類(診斷)。
         defer { noteUnknownPermission() }
         var reachedHost = true
         defer { if reachedHost, !Task.isCancelled { applyOpen(.hostArrived) } }

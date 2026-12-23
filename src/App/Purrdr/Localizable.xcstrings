@@ -14909,6 +14909,17 @@
         }
       }
     },
+    "Reply sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已送出回覆"
+          }
+        }
+      }
+    },
     "Request Ended" : {
       "extractionState" : "manual",
       "localizations" : {

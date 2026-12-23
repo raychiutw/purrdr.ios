@@ -949,22 +949,57 @@ struct CapsuleNote: View {
 }
 
 /// 工具串：預設收合成一行摘要;有失敗時摘要旁有紅點。展開後每個呼叫一列，有結果者可再展開看結果(最多 12 行)。
+/// 提問的題目與答案不收合,照紀錄順序直接顯示,把前後的步驟分成各自的收合卡(#1593)。
 struct ToolRunView: View {
     let run: ToolRun
+
+    var body: some View {
+        let segments = run.segments
+        // 第一段收合卡用整串的展開狀態(提問結果到齊、整串分段時不會收起),之後的段落各自記。
+        let firstStepsID = segments.first { if case .steps = $0 { true } else { false } }?.id
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(segments) { segment in
+                switch segment {
+                case .steps(let id, let steps, let summary):
+                    ToolStepsCard(steps: steps, summary: summary, partID: id == firstStepsID ? nil : "segment-\(id)", rowID: run.expansionID)
+                case .question(_, let result):
+                    QuestionResultLinesView(result: result)
+                        .modifier(ToolCardSurface())
+                }
+            }
+        }
+    }
+}
+
+/// 對話裡工具內容的卡片(泡泡外):收合的步驟與提問結果共用。
+private struct ToolCardSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .raisedSurface(cornerRadius: 12)
+    }
+}
+
+private struct ToolStepsCard: View {
+    let steps: [ToolStep]
+    let summary: ToolRunSummary
     private let expansion: ExpansionState
 
     /// 展開狀態跟著列(時間軸),列被重用也不會收起;沒有注入時(其他畫面)用本地狀態。
     private var expanded: Binding<Bool> { expansion.binding }
 
-    init(run: ToolRun) {
-        self.run = run
-        expansion = ExpansionState(partID: nil, rowID: run.expansionID)
+    init(steps: [ToolStep], summary: ToolRunSummary, partID: String?, rowID: String) {
+        self.steps = steps
+        self.summary = summary
+        expansion = ExpansionState(partID: partID, rowID: rowID)
     }
 
     var body: some View {
         DisclosureGroup(isExpanded: expanded) {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(run.steps) { step in
+                ForEach(steps) { step in
                     ToolStepView(step: step)
                 }
             }
@@ -977,10 +1012,10 @@ struct ToolRunView: View {
                     .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
                 // 固定色(色票):DisclosureGroup 的 label 是按鈕，階層式 `.secondary` 會變成淡化的 tint、對比不足(#35 audit)。
-                Text(run.summary.text(steps: run.steps.count))
+                Text(summary.text(steps: steps.count))
                     .font(.subheadline)
                     .foregroundStyle(.palette(.inkSecondary))
-                if run.summary.failures > 0 {
+                if summary.failures > 0 {
                     Circle()
                         .fill(.palette(.destructive))
                         .frame(width: 8, height: 8)
@@ -988,10 +1023,7 @@ struct ToolRunView: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .raisedSurface(cornerRadius: 12)
+        .modifier(ToolCardSurface())
         // 整張收合卡(含內距)都能點開(#1560);展開後收合仍只在標頭,不搶內層步驟的點按。
         .contentShape(Rectangle())
         .onTapGesture {
@@ -1029,9 +1061,7 @@ struct ToolStepView: View {
                     .keepsIconColor()
             }
         case .call(let call):
-            if let question = call.questionResult, question.outcome != .unknown {
-                QuestionResultLinesView(result: question)
-            } else if let result = call.result, !result.isEmpty {
+            if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))

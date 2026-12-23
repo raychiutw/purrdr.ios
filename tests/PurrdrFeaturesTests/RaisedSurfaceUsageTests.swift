@@ -10,7 +10,7 @@ struct RaisedSurfaceUsageTests {
         ("AgentImageCardView.swift", "AgentImageCardView"),
         ("AgentRequestCardViews.swift", "AgentRequestActionRow"),
         ("AgentRequestCardViews.swift", "PermissionApprovalCard"),
-        ("ConversationView.swift", "ToolRunView"),
+        ("ConversationView.swift", "ToolCardSurface"),
         ("DelegationViews.swift", "SubagentCardView"),
         ("DelegationViews.swift", "WorkflowCardView"),
         ("HostSentImageView.swift", "HostSentImageView"),
@@ -24,6 +24,12 @@ struct RaisedSurfaceUsageTests {
     func cardsUseTheSharedSurface(file: String, type: String) throws {
         let declaration = try #require(try SourceScan.file(file).declaration("struct", type))
         #expect(declaration.contains("raisedSurface("), "\(type) 沒有用共用的卡片底")
+    }
+
+    @Test("工具步驟與提問結果的卡片都套同一個卡片底", arguments: ["ToolRunView", "ToolStepsCard"])
+    func toolContentUsesTheToolCard(type: String) throws {
+        let declaration = try #require(try SourceScan.file("ConversationView.swift").declaration("struct", type))
+        #expect(declaration.contains("ToolCardSurface()"), "\(type) 沒有套工具卡片底")
     }
 
     @Test("`surface-inset` 只用在泡泡裡的行內程式碼")

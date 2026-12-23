@@ -70,6 +70,11 @@ final class ConversationUITests: XCTestCase {
         app.goBackOnePage()
         app.openConversation(paneID: "w1:p1")
         XCTAssertTrue(field.waitUntilExists(timeout: 10), "回到 ledger 後沒有輸入框")
+        // 剛答的三題直接顯示在對話裡,不收在工具步驟的收合列(#1593)。
+        XCTAssertTrue(
+            app.element("conversation.questionResult").waitUntilExists(timeout: 10), "對話裡沒有直接顯示提問的題目與答案")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "How large should the chart be?")).firstMatch.exists, "第 3 題沒有直接顯示")
         field.tap()
         field.typeEnglish("ask terminal")
         app.element("composer.send").tap()

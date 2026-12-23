@@ -79,6 +79,29 @@ struct DemoAgentRequestsTests {
         #expect(try await Self.next(&updates) == .closed(id: request.agentRequestId, outcome: .answered))
     }
 
+    @Test("答完的提問寫進示範對話:聊天紀錄看得到題目與選的答案")
+    func answeredQuestionIsRecorded() async throws {
+        let host = DemoHost(sleep: { _ in })
+        let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
+        var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
+        _ = try await Self.snapshot(&updates)
+        _ = try await connection.sendPrompt(target: "w1:p1", text: "ask one", wait: nil, expecting: .none)
+        let request = try await Self.opened(&updates)
+        let question = try #require(request.question?.questions.first)
+
+        _ = try await connection.answerQuestion(
+            agentRequestID: request.agentRequestId, action: .answer, answers: [.init(selected: ["Line"], text: "with a legend")], note: nil)
+
+        let ledger = DemoTranscripts.ledger
+        let messages = try await DemoConversationReader(host: host).messages(sessionID: ledger.sessionID, cwd: ledger.cwd)
+        let recorded = Conversation.items(from: messages).flatMap { item -> [QuestionResult] in
+            guard case .toolRun(let run) = item else { return [] }
+            return run.steps.compactMap { if case .call(let call) = $0.kind { call.questionResult } else { nil } }
+        }
+        #expect(recorded.last == QuestionResult(
+            outcome: .answered, answers: [.init(question: question.question, selected: ["Line"], custom: "with a legend")]))
+    }
+
     @Test("情境二「ask many」:多題,其中有多選與帶預覽的選項")
     func manyQuestionsScenario() async throws {
         let connection = makeConnection()

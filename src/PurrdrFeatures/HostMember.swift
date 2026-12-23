@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrSSH
+import SwiftUI
 
 /// 成員建立畫面 model 時用的清單與全 app 共用狀態(#564、#759):主機清單的事直接問名冊物件,
 /// 剩下的閉包只讀全 app 共用的設定;成員不持有 `HostsModel`,也不回頭問清單。
@@ -120,7 +121,8 @@ package final class HostMember {
         let requestHost: (any AgentRequestHosting)? = capabilities.agentRequestHost ?? capabilities.hostServiceConnection.value
         agentRequests = requestHost.map { AgentRequestsModel(
                 host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host),
-                haptics: environment.haptics)
+                haptics: environment.haptics,
+                announceSent: { AccessibilityNotification.Announcement(String(localized: "Reply sent")).post() })
         }
         deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0, claims: approvalClaims) }
         let connection = capabilities.connection

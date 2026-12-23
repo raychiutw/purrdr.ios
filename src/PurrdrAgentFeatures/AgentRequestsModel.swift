@@ -42,8 +42,10 @@ public final class AgentRequestsModel {
     @ObservationIgnored private let draftStore: (any QuestionDraftStoring)?
     @ObservationIgnored private var cardModels: [String: QuestionCardModel] = [:]
     @ObservationIgnored private var isRunning = false
-    /// 答成功時給一次觸覺:卡片收掉後對話紀錄要過一會兒才出現,不能看起來像沒送出。
+    /// 答成功時給一次觸覺與 VoiceOver 公告:卡片收掉後對話紀錄要過一會兒才出現,不能看起來像沒送出。
     @ObservationIgnored private let haptics: @MainActor () -> any Haptics
+    @ObservationIgnored private let announceSent: @MainActor () -> Void
+    @ObservationIgnored private var confirmedRequestIDs: Set<String> = []
 
     /// 有接草稿存放(正式組合要有:app 重開後提問草稿還在)。
     package var hasDraftStore: Bool { draftStore != nil }
@@ -53,12 +55,13 @@ public final class AgentRequestsModel {
 
     public init(
         host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil, hostSettingsURL: URL? = nil,
-        haptics: @escaping @MainActor () -> any Haptics = { SilentHaptics() }
+        haptics: @escaping @MainActor () -> any Haptics = { SilentHaptics() }, announceSent: @escaping @MainActor () -> Void = {}
     ) {
         self.host = host
         self.draftStore = draftStore
         self.hostSettingsURL = hostSettingsURL
         self.haptics = haptics
+        self.announceSent = announceSent
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
@@ -236,7 +239,7 @@ public final class AgentRequestsModel {
                 return .sentReasonNotDelivered
             }
             board.markAnswered(card.id)
-            haptics().play(.success)
+            confirmSent(card.id)
             return .sent
         } catch AgentRequestError.gone {
             board.apply(.closed(id: card.id, outcome: .gone))
@@ -284,7 +287,8 @@ public final class AgentRequestsModel {
             switch result.outcome {
             case .adopted:
                 board.markAnswered(requestID)
-                haptics().play(.success)
+                // 取消與先討論不是送出答案。
+                if action == .answer { confirmSent(requestID) }
                 return .adopted
             case .answeredElsewhere:
                 let actual = result.actualAnswers ?? []
@@ -312,6 +316,14 @@ public final class AgentRequestsModel {
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
         }
+    }
+
+    /// 答案或核准／拒絕真的送出了:卡片收掉,以觸覺與 VoiceOver 公告告訴使用者。同一個請求只確認一次
+    /// (主機的結束通知可能比回覆早到,所以不看卡片狀態)。
+    private func confirmSent(_ requestID: String) {
+        guard confirmedRequestIDs.insert(requestID).inserted else { return }
+        haptics().play(.success)
+        announceSent()
     }
 
     /// 收掉已結束的卡。

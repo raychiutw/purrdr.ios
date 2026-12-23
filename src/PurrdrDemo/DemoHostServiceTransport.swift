@@ -1063,9 +1063,11 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private func answerQuestion(_ request: HostServiceProtocol.QuestionAnswer) async {
-        guard let result = await host.agentRequests.answerQuestion(id: request.agentRequestId, action: request.action) else {
+        guard let result = await host.agentRequests.answerQuestion(
+            id: request.agentRequestId, action: request.action, answers: request.answers) else {
             return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
         }
+        await host.recordQuestion(result.recorded, requestID: request.agentRequestId, paneID: result.paneID)
         reply(.questionAnswerResult(.init(
             requestId: request.requestId, agentRequestId: request.agentRequestId, outcome: result.outcome, actualAnswers: result.actualAnswers)))
     }

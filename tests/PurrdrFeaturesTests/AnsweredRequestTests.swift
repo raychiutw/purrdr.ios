@@ -28,8 +28,18 @@ struct AnsweredRequestTests {
         /// 下一次回答主機怎麼回(預設成功)。
         let receipt = Mutex(PermissionAnswerReceipt())
         let questionOutcome = Mutex(HostServiceProtocol.QuestionOutcome.adopted)
+        /// 開著時 `answerPermission` 停住,由測試放行(明確指定兩次回答的交錯順序)。
+        let holdsPermission = Mutex(false)
+        let held = Mutex<[CheckedContinuation<Void, Never>]>([])
+        func releaseHeld() {
+            let waiting = held.withLock { waiting in defer { waiting = [] }; return waiting }
+            for continuation in waiting { continuation.resume() }
+        }
         func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
-            receipt.withLock { $0 }
+            if holdsPermission.withLock({ $0 }) {
+                await withCheckedContinuation { continuation in held.withLock { $0.append(continuation) } }
+            }
+            return receipt.withLock { $0 }
         }
         func answerQuestion(
             agentRequestID: String, action: HostServiceProtocol.QuestionAction,
@@ -46,6 +56,13 @@ struct AnsweredRequestTests {
         let host: Host
         let observing: Task<Void, Never>
         let haptics: ConversationSetup.RecordingHaptics
+        let announcements: Announcements
+    }
+
+    @MainActor
+    final class Announcements {
+        private(set) var count = 0
+        func post() { count += 1 }
     }
 
     static func permission(_ id: String) -> HostServiceProtocol.AgentRequest {
@@ -71,13 +88,14 @@ struct AnsweredRequestTests {
         setup.model.openTick()
         let host = Host()
         let haptics = ConversationSetup.RecordingHaptics()
-        let requests = AgentRequestsModel(host: host, haptics: { haptics })
+        let announcements = Announcements()
+        let requests = AgentRequestsModel(host: host, haptics: { haptics }, announceSent: { announcements.post() })
         setup.model.agentRequests = requests
         let observing = Task { await requests.observe() }
         await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
         host.push(.snapshot(pending))
         await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
-        return Fixture(setup: setup, requests: requests, host: host, observing: observing, haptics: haptics)
+        return Fixture(setup: setup, requests: requests, host: host, observing: observing, haptics: haptics, announcements: announcements)
     }
 
     /// 對話最底「需要你」那一列;沒有要顯示的東西就沒有這一列。
@@ -95,6 +113,7 @@ struct AnsweredRequestTests {
 
         #expect(Self.promptRow(f.setup.model) == nil, "回答後最底不該留任何東西")
         #expect(f.haptics.played == [.success])
+        #expect(f.announcements.count == 1, "VoiceOver 要得到等效的通知")
     }
 
     @Test("提問答成功:卡片與最底那一列都消失,只給一次成功觸覺")
@@ -107,6 +126,7 @@ struct AnsweredRequestTests {
 
         #expect(Self.promptRow(f.setup.model) == nil, "回答後最底不該留任何東西")
         #expect(f.haptics.played == [.success])
+        #expect(f.announcements.count == 1, "VoiceOver 要得到等效的通知")
     }
 
     @Test("理由沒送到:卡片留著說明,不給成功觸覺")
@@ -145,6 +165,52 @@ struct AnsweredRequestTests {
 
         #expect(Self.promptRow(f.setup.model) != nil)
         #expect(f.haptics.played.isEmpty)
+    }
+
+    @Test(
+        "取消與先討論不是送出答案:不給成功觸覺也不通知",
+        arguments: [HostServiceProtocol.QuestionAction.cancel, .discuss])
+    func cancelAndDiscussAreSilent(action: HostServiceProtocol.QuestionAction) async throws {
+        let f = try await Self.fixture(pending: [Self.question("q1")])
+        defer { f.observing.cancel() }
+
+        #expect(await f.requests.answerQuestion(action, forRequest: "q1") == .adopted)
+
+        #expect(f.haptics.played.isEmpty)
+        #expect(f.announcements.count == 0)
+    }
+
+    @Test("主機的結束通知比回覆早到:仍給一次成功觸覺")
+    func closedBeforeReceiptStillConfirms() async throws {
+        let f = try await Self.fixture(pending: [Self.permission("a")])
+        defer { f.observing.cancel() }
+        f.host.holdsPermission.withLock { $0 = true }
+        let answering = Task { await f.requests.answer(.allowOnce, forPane: Self.paneID) }
+        await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.isEmpty } }
+        f.host.push(.closed(id: "a", outcome: .answered))
+        await pollWhile(interval: .milliseconds(10)) { Self.promptRow(f.setup.model) != nil }
+        f.host.releaseHeld()
+
+        #expect(await answering.value == .sent)
+        #expect(f.haptics.played == [.success])
+        #expect(f.announcements.count == 1)
+    }
+
+    @Test("同一個請求在主機回覆前答了兩次:只確認一次")
+    func sameRequestConfirmsOnce() async throws {
+        let f = try await Self.fixture(pending: [Self.permission("a")])
+        defer { f.observing.cancel() }
+        f.host.holdsPermission.withLock { $0 = true }
+        let first = Task { await f.requests.answer(.allowOnce, forPane: Self.paneID) }
+        await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.count < 1 } }
+        let second = Task { await f.requests.answer(.allowOnce, forPane: Self.paneID) }
+        await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.count < 2 } }
+        f.host.releaseHeld()
+
+        #expect(await first.value == .sent)
+        #expect(await second.value == .sent)
+        #expect(f.haptics.played == [.success])
+        #expect(f.announcements.count == 1)
     }
 
     @Test("對話紀錄裡的提問卡列出所選選項與自訂文字")

@@ -206,6 +206,53 @@ public struct ToolRunSummary: Sendable, Equatable {
     }
 }
 
+extension ToolRun {
+    /// 畫面上的一段:收合起來的步驟(帶自己的摘要),或直接顯示的提問結果(#1593)。
+    public enum Segment: Sendable, Equatable, Identifiable {
+        case steps(id: String, [ToolStep], ToolRunSummary)
+        case question(id: String, QuestionResult)
+
+        public var id: String {
+            switch self {
+            case .steps(let id, _, _), .question(let id, _): id
+            }
+        }
+    }
+
+    /// 依紀錄順序分段;沒有提問結果時整串一段、沿用工具串的摘要。步驟數與失敗數只算收合段裡的步驟。
+    public var segments: [Segment] {
+        var segments: [Segment] = []
+        var pending: [ToolStep] = []
+        func flush() {
+            guard let first = pending.first else { return }
+            segments.append(.steps(id: first.id, pending, pending.count == steps.count ? summary : Conversation.summary(of: pending)))
+            pending = []
+        }
+        for step in steps {
+            if let result = step.shownQuestionResult {
+                flush()
+                segments.append(.question(id: step.id, result))
+            } else {
+                pending.append(step)
+            }
+        }
+        flush()
+        return segments
+    }
+}
+
+extension ToolStep {
+    /// 直接顯示在對話裡的提問結果。看不懂(`unknown`)或沒有任何答案時是 `nil`:留在步驟裡照原樣看結果文字。
+    var shownQuestionResult: QuestionResult? {
+        guard case .call(let call) = kind, let result = call.questionResult else { return nil }
+        return switch result.outcome {
+        case .answered: result.answers.isEmpty ? nil : result
+        case .declined, .discuss: result
+        case .unknown: nil
+        }
+    }
+}
+
 /// 對話紀錄訊息 → 畫面項目。
 public enum Conversation {
     /// 訊息 → 畫面項目(行為規格 F5.8):
