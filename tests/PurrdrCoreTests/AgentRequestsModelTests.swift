@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import Synchronization
+import PurrdrTestSupport
 import Testing
 
 /// 手機核准的畫面 model(#762):唯讀與離線不能答、被 TUI 先答時卡片更新、逾時退回畫面、只看能力不看 Agent 種類。
@@ -92,9 +93,7 @@ struct AgentRequestsModelTests {
 
     /// 條件不再成立或約 5 秒後返回(不無限等待;沒成立由後面的 #expect 判失敗)。
     private static func waitWhile(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<500 where condition() {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        await pollWhile { condition() }
     }
 
     private static func permission(_ id: String, pane: String = "w1:p6") -> HostServiceProtocol.AgentRequest {
@@ -200,7 +199,8 @@ struct AgentRequestsModelTests {
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
         host.push(.closed(id: "a", outcome: .answeredOnTerminal))
-        await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
+        // 卡片收掉後 `card(forPane:)` 是 nil,要看看板裡記住的結果(等 `isAwaiting` 會空等到期限,#1625)。
+        await Self.waitWhile { model.board.cards.first?.resolution == nil }
         let outcome = await model.answer(.allowOnce, forPane: "w1:p6")
 
         #expect(model.card(forPane: "w1:p6") == nil)

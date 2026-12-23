@@ -70,26 +70,47 @@ enum SyntheticImages {
         let pixelCount = width * height
         let base = pyramid(width: width, height: height, random: &random)
         var channels = [Float](repeating: 0, count: pixelCount * 3)
+        // 逐像素的迴圈一律走緩衝區指標:Debug 建置下 Array 下標每次都是函式呼叫,兩百萬像素要好幾秒、佔住 cooperative 執行緒(#1625)。
         for (channel, weight) in [Float(1.0), 0.9, 0.75].enumerated() {
             let own = pyramid(width: width, height: height, random: &random)
-            for index in 0..<pixelCount {
-                channels[index * 3 + channel] = weight * base[index] + 0.35 * own[index]
+            channels.withUnsafeMutableBufferPointer { channels in
+                base.withUnsafeBufferPointer { base in
+                    own.withUnsafeBufferPointer { own in
+                        var index = 0
+                        while index < pixelCount {
+                            channels[index * 3 + channel] = weight * base[index] + 0.35 * own[index]
+                            index += 1
+                        }
+                    }
+                }
             }
         }
         var sum = 0.0
         var squares = 0.0
-        for value in channels {
-            sum += Double(value)
-            squares += Double(value) * Double(value)
+        channels.withUnsafeBufferPointer { channels in
+            var index = 0
+            while index < channels.count {
+                let value = Double(channels[index])
+                sum += value
+                squares += value * value
+                index += 1
+            }
         }
         let mean = sum / Double(channels.count)
         let deviation = (squares / Double(channels.count) - mean * mean).squareRoot()
         var pixels = [UInt8](repeating: 255, count: pixelCount * 4)
-        for index in 0..<pixelCount {
-            for channel in 0..<3 {
-                let normalized = (Double(channels[index * 3 + channel]) - mean) / deviation
-                let value = 128 + 48 * normalized + Double(sensorNoise * random.nextSigned())
-                pixels[index * 4 + channel] = UInt8(min(max(value.rounded(), 0), 255))
+        pixels.withUnsafeMutableBufferPointer { pixels in
+            channels.withUnsafeBufferPointer { channels in
+                var offset = 0, out = 0
+                while offset < channels.count {
+                    let normalized = (Double(channels[offset]) - mean) / deviation
+                    var value = (128 + 48 * normalized + Double(sensorNoise * random.nextSigned())).rounded()
+                    if value < 0 { value = 0 } else if value > 255 { value = 255 }
+                    pixels[out] = UInt8(value)
+                    offset += 1
+                    out += 1
+                    if out & 3 == 3 { out += 1 }
+                }
             }
         }
         let provider = CGDataProvider(data: Data(pixels) as CFData)!
@@ -117,15 +138,19 @@ enum SyntheticImages {
             var next = [Float](repeating: 0, count: nextWidth * nextHeight)
             field.withUnsafeBufferPointer { source in
                 next.withUnsafeMutableBufferPointer { target in
-                    for row in 0..<nextHeight {
+                    var row = 0
+                    while row < nextHeight {
                         let upper = row / 2 * fieldWidth
                         let lower = (row + 1) / 2 * fieldWidth
-                        for column in 0..<nextWidth {
+                        var column = 0
+                        while column < nextWidth {
                             let left = column / 2
                             let right = (column + 1) / 2
                             let interpolated = (source[upper + left] + source[upper + right] + source[lower + left] + source[lower + right]) * 0.25
                             target[row * nextWidth + column] = interpolated + amplitude * random.nextSigned()
+                            column += 1
                         }
+                        row += 1
                     }
                 }
             }
@@ -134,9 +159,13 @@ enum SyntheticImages {
             fieldHeight = nextHeight
         }
         var cropped = [Float](repeating: 0, count: width * height)
-        for row in 0..<height {
-            for column in 0..<width {
-                cropped[row * width + column] = field[row * fieldWidth + column]
+        cropped.withUnsafeMutableBufferPointer { cropped in
+            field.withUnsafeBufferPointer { field in
+                var row = 0
+                while row < height {
+                    (cropped.baseAddress! + row * width).update(from: field.baseAddress! + row * fieldWidth, count: width)
+                    row += 1
+                }
             }
         }
         return cropped

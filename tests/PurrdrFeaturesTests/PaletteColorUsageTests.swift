@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 顏色的上鎖守門(#1556、#1597):`src/PurrdrDesign` 以外不寫色值、不直接用系統色或舊色彩型別。
@@ -105,16 +106,14 @@ struct PaletteColorUsageTests {
     /// `src/` 裡 `PurrdrDesign` 以外、有可能寫到顏色的 Swift 檔(名稱是相對 `src/` 的路徑)。
     /// 顏色型別要 import 介面框架或寫出 `Color` 才用得到,其餘檔案不必切 token。
     static let screenFiles: [SourceFile] = {
-        let root = ColorHexGuardTests.root.appending(path: "src")
-        guard let enumerator = FileManager.default.enumerator(atPath: root.path) else { return [] }
-        return enumerator.compactMap { $0 as? String }
-            .filter { $0.hasSuffix(".swift") && !$0.hasPrefix("PurrdrDesign/") }.sorted()
-            .compactMap { path in
-                guard let text = try? NSString(contentsOf: root.appending(path: path), encoding: NSUTF8StringEncoding),
-                      ["Color", "SwiftUI", "UIKit", "AppKit", "WidgetKit"].contains(where: { text.range(of: $0).location != NSNotFound })
-                else { return nil }
-                return SourceFile(name: path, text: text as String)
-            }
+        let root = ColorHexGuardTests.root.appending(path: "src").standardizedFileURL.path + "/"
+        let sources = (try? SourceTree.swiftSources(under: ColorHexGuardTests.root.appending(path: "src"))) ?? []
+        return sources.compactMap { source -> (String, SourceTree.Source)? in
+            let path = String(source.url.standardizedFileURL.path.dropFirst(root.count))
+            guard !path.hasPrefix("PurrdrDesign/"),
+                  ["Color", "SwiftUI", "UIKit", "AppKit", "WidgetKit"].contains(where: source.contains) else { return nil }
+            return (path, source)
+        }.sorted { $0.0 < $1.0 }.map { SourceFile(name: $0.0, text: $0.1.text) }
     }()
 
     @Test("色票模組以外不直接用色(整個 src,含小工具與核心)")
@@ -135,7 +134,7 @@ struct PaletteColorUsageTests {
 
     @Test("單行例外不過期:寫了 palette:exempt 的地方真的有直接用色")
     func lineExemptionsAreCurrent() {
-        for file in Self.screenFiles {
+        for file in Self.screenFiles where file.comments.contains(where: { $0.text.containsBytes("palette:exempt") }) {
             var stripped = file
             stripped.comments = []
             let lines = Set(Self.violations(in: stripped).compactMap { Int($0.split(separator: ":").last?.split(separator: " ").first ?? "") })

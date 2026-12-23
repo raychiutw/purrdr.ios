@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// Agent 種類字串比對的守門(#444、ADR-0013)。
@@ -34,35 +35,40 @@ struct AgentStringGuardTests {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
-    static var sourceFiles: [URL] {
-        FileManager.default.enumerator(at: repositoryRoot.appending(path: "src"), includingPropertiesForKeys: nil)?
-            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
+    static var sources: [SourceTree.Source] {
+        (try? SourceTree.swiftSources(under: repositoryRoot.appending(path: "src"))) ?? []
     }
+
+    private static let alternatives = names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+    // swiftlint:disable force_try
+    private static let comparisonPattern = try! NSRegularExpression(pattern: "(?:(?:==|!=)\\s*\"(\(alternatives))\"|\"(\(alternatives))\"\\s*(?:==|!=))")
+    private static let literalPattern = try! NSRegularExpression(pattern: "\"(\(alternatives))\"")
+    // 字典鍵(`"claude": …`):名稱表只有 `AgentNames`。
+    private static let dictionaryKeyPattern = try! NSRegularExpression(pattern: "(?:^|[\\[,])\\s*\"(\(alternatives))\"\\s*:")
+    private static let shellCasePattern = try! NSRegularExpression(
+        pattern: "^\\s*((?:[A-Za-z0-9_-]+\\|)*(?:[A-Za-z0-9_-]+))\\)\\s*(?:;;.*|[^\\s].*)?$")
+    private static let shellNamePattern = try! NSRegularExpression(pattern: "^(?:\(alternatives))$")
+    // swiftlint:enable force_try
 
     /// 找出一份原始碼裡的 Agent 名稱比對(略過整行註解)。回傳 (行號, 名稱)。
     static func violations(inSource source: String) -> [(line: Int, literal: String)] {
-        let alternatives = names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
-        let comparison = try? NSRegularExpression(pattern: "(?:(?:==|!=)\\s*\"(\(alternatives))\"|\"(\(alternatives))\"\\s*(?:==|!=))")
-        let literal = try? NSRegularExpression(pattern: "\"(\(alternatives))\"")
-        // 字典鍵(`"claude": …`):名稱表只有 `AgentNames`。
-        let dictionaryKey = try? NSRegularExpression(pattern: "(?:^|[\\[,])\\s*\"(\(alternatives))\"\\s*:")
         var found: [(line: Int, literal: String)] = []
-        for (index, text) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
-            let trimmed = text.drop(while: { $0 == " " })
+        // 快篩(#1625):每一種寫法都含引號,沒有引號的行不跑正規式。
+        for (index, line) in source.byteLines.enumerated() where line.containsBytes("\"") {
+            let trimmed = line.drop(while: { $0 == " " })
             if trimmed.hasPrefix("//") { continue }
-            let line = String(text)
-            for match in comparison?.matches(in: line, range: NSRange(line.startIndex..., in: line)) ?? [] {
+            for match in comparisonPattern.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
                 for group in 1...2 {
                     if let range = Range(match.range(at: group), in: line) { found.append((index + 1, String(line[range]))) }
                 }
             }
-            for match in trimmed.hasPrefix("case ") ? [] : dictionaryKey?.matches(in: line, range: NSRange(line.startIndex..., in: line)) ?? [] {
+            for match in trimmed.hasPrefix("case ") ? [] : dictionaryKeyPattern.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
                 if let range = Range(match.range(at: 1), in: line) { found.append((index + 1, String(line[range]))) }
             }
             // `case "kimi", "agy":`:冒號之前的每個字面值都算。
             if trimmed.hasPrefix("case \""), let colon = line.firstIndex(of: ":") {
                 let head = String(line[..<colon])
-                for match in literal?.matches(in: head, range: NSRange(head.startIndex..., in: head)) ?? [] {
+                for match in literalPattern.matches(in: head, range: NSRange(head.startIndex..., in: head)) {
                     if let range = Range(match.range(at: 1), in: head) { found.append((index + 1, String(head[range]))) }
                 }
             }
@@ -71,12 +77,12 @@ struct AgentStringGuardTests {
     }
 
     @Test("核心以外沒有直接比對 Agent 名稱的程式碼")
-    func noAgentNameComparisonsOutsideProfiles() throws {
-        let files = Self.sourceFiles
+    func noAgentNameComparisonsOutsideProfiles() {
+        let files = Self.sources
         #expect(files.count > 100, "沒有掃到原始碼，路徑可能錯了")
         var problems: [String] = []
-        for file in files where !Self.allowedFiles.contains(file.lastPathComponent) {
-            let source = try String(contentsOf: file, encoding: .utf8)
+        for entry in files where !Self.allowedFiles.contains(entry.url.lastPathComponent) {
+            let file = entry.url, source = entry.text
             for hit in Self.violations(inSource: source) {
                 if Self.allowedLines.contains(where: { $0.file == file.lastPathComponent && $0.literal == hit.literal }) { continue }
                 problems.append("\(file.lastPathComponent):\(hit.line) 比對 \"\(hit.literal)\"(請改用 AgentID／AgentCatalog)")
@@ -87,15 +93,11 @@ struct AgentStringGuardTests {
 
     /// 找出 shell `case` 分支(`claude)`、`kimi|codex)`)裡的 Agent 名稱。
     static func shellCaseViolations(inSource source: String) -> [(line: Int, literal: String)] {
-        let alternatives = names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
-        guard let pattern = try? NSRegularExpression(pattern: "^\\s*((?:[A-Za-z0-9_-]+\\|)*(?:[A-Za-z0-9_-]+))\\)\\s*(?:;;.*|[^\\s].*)?$"),
-              let name = try? NSRegularExpression(pattern: "^(?:\(alternatives))$") else { return [] }
         var found: [(line: Int, literal: String)] = []
-        for (index, text) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
-            let line = String(text)
-            guard let match = pattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+        for (index, line) in source.byteLines.enumerated() where line.containsBytes(")") {
+            guard let match = shellCasePattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
                   let range = Range(match.range(at: 1), in: line) else { continue }
-            for part in line[range].split(separator: "|") where name.firstMatch(in: String(part), range: NSRange(location: 0, length: part.utf16.count)) != nil {
+            for part in line[range].split(separator: "|") where shellNamePattern.firstMatch(in: String(part), range: NSRange(location: 0, length: part.utf16.count)) != nil {
                 found.append((index + 1, String(part)))
             }
         }
@@ -103,10 +105,10 @@ struct AgentStringGuardTests {
     }
 
     @Test("字串裡的 shell 腳本沒有未登記的 Agent 種類分支")
-    func noUnlistedShellCases() throws {
+    func noUnlistedShellCases() {
         var problems: [String] = []
-        for file in Self.sourceFiles where !Self.allowedFiles.contains(file.lastPathComponent) {
-            let source = try String(contentsOf: file, encoding: .utf8)
+        for entry in Self.sources where !Self.allowedFiles.contains(entry.url.lastPathComponent) {
+            let file = entry.url, source = entry.text
             for hit in Self.shellCaseViolations(inSource: source) {
                 if Self.allowedShellCases.contains(where: { $0.file == file.lastPathComponent && $0.literal == hit.literal }) { continue }
                 problems.append("\(file.lastPathComponent):\(hit.line) shell case \"\(hit.literal)\"(請改用參數傳入,或登記進 allowedShellCases 並寫理由)")
@@ -158,10 +160,11 @@ struct AgentStringGuardTests {
 
     @Test("AgentKind 已退場:程式碼不再出現(註解與文件不算)")
     func agentKindIsRetired() throws {
-        let pattern = try Regex("\\bAgentKind\\b")
-        for file in Self.sourceFiles where file.lastPathComponent != "HostServiceProtocol.swift" {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            for (index, line) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+        // 簡單字界:預設的 Unicode 字界把 `AgentKind.self` 當成一個字,抓不到。
+        let pattern = try Regex("\\bAgentKind\\b").wordBoundaryKind(.simple)
+        for entry in Self.sources where entry.url.lastPathComponent != "HostServiceProtocol.swift" && entry.contains("AgentKind") {
+            let file = entry.url
+            for (index, line) in entry.text.byteLines.enumerated() where line.containsBytes("AgentKind") {
                 let code = line.components(separatedBy: "//").first ?? ""
                 #expect(code.firstMatch(of: pattern) == nil, "\(file.lastPathComponent):\(index + 1) 還在用 AgentKind,改用 AgentID")
             }
@@ -169,10 +172,10 @@ struct AgentStringGuardTests {
     }
 
     @Test("舊的 AgentKindName 已刪除")
-    func agentKindNameIsGone() throws {
-        for file in Self.sourceFiles {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            #expect(!source.contains("AgentKindName"), "\(file.lastPathComponent) 還在用 AgentKindName")
+    func agentKindNameIsGone() {
+        for entry in Self.sources {
+            let file = entry.url
+            #expect(!entry.contains("AgentKindName"), "\(file.lastPathComponent) 還在用 AgentKindName")
         }
     }
 

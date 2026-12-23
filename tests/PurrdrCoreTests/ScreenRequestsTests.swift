@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// 沒有 hook 時主機判讀畫面的請求(purrdr.host#346、spec #1401、ADR-0037):app 只讀結構化欄位,
@@ -333,9 +334,7 @@ struct ScreenRequestsTests {
     }
 
     private static func waitUntil(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<500 where !condition() {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        await pollWhile { !condition() }
     }
 }
 

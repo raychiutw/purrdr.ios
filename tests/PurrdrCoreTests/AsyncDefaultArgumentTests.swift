@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 非同步 closure 參數的預設值不用 closure 字面值(#105)。
@@ -10,7 +11,7 @@ import Testing
 struct AsyncDefaultArgumentTests {
     /// `@escaping` 的非同步 closure 型別(含 `Sleep` 別名)接著 `= {`。型別本身標 `@MainActor` 的不算(沒有隔離轉換)。
     static func hasAsyncClosureLiteralDefault(_ line: String) -> Bool {
-        guard !line.contains("@MainActor") else { return false }
+        guard line.containsBytes("@escaping"), !line.containsBytes("@MainActor") else { return false }
         return line.range(of: #"@escaping[^=]*(\basync\b|\bSleep\b)[^=]*=\s*\{"#, options: .regularExpression) != nil
     }
 
@@ -31,8 +32,9 @@ struct AsyncDefaultArgumentTests {
         #expect(!files.isEmpty, "沒有掃到任何原始碼，路徑可能錯了")
         var violations: [String] = []
         for file in files {
-            for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
-            where Self.hasAsyncClosureLiteralDefault(String(line)) {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            guard source.containsBytes("@escaping") else { continue }
+            for line in source.byteLines where Self.hasAsyncClosureLiteralDefault(line) {
                 violations.append("\(file.lastPathComponent): \(line.trimmingCharacters(in: .whitespaces))")
             }
         }

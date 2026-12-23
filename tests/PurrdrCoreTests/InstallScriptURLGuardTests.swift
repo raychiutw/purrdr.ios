@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 安裝網址在 `src/` 每個來源只有一個宣告檔(#1581、#1580):腳本檔名與下載路徑只准出現在那個檔案,
@@ -26,10 +27,15 @@ struct InstallScriptURLGuardTests {
     /// 每個來源在這段文字裡的行(註解不算)。
     static func hits(in text: String) -> [String: [String]] {
         var result: [String: [String]] = [:]
-        for line in text.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) where !line.hasPrefix("//") {
+        // 快篩:整段文字沒有任何片段就不切行(整個 src 每個參數各切一次要好幾秒,#1625)。
+        let fragments = sources.flatMap(\.fragments).filter { text.containsBytes($0) }
+        guard !fragments.isEmpty else { return result }
+        for line in text.byteLines where fragments.contains(where: { line.containsBytes($0) }) {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("//") { continue }
             var rest = line
             for source in sources {
-                let found = source.fragments.filter { rest.contains($0) }
+                let found = source.fragments.filter { rest.containsBytes($0) }
                 if found.isEmpty { continue }
                 result[source.name, default: []].append(line)
                 for fragment in found { rest = rest.replacingOccurrences(of: fragment, with: "") }
@@ -41,11 +47,11 @@ struct InstallScriptURLGuardTests {
     @Test("網址只寫在自己的宣告檔", arguments: sources)
     func onlyTheDeclaringFileWritesTheURL(_ source: Source) throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let files = try #require(FileManager.default.enumerator(at: root.appending(path: "src"), includingPropertiesForKeys: nil))
         var found: [String] = []
         var urlLines = 0
-        for case let url as URL in files where url.pathExtension == "swift" {
-            let lines = Self.hits(in: try String(contentsOf: url, encoding: .utf8))[source.name] ?? []
+        for entry in try SourceTree.swiftSources(under: root.appending(path: "src")) {
+            let url = entry.url
+            let lines = Self.hits(in: entry.text)[source.name] ?? []
             if url.lastPathComponent == source.file {
                 urlLines = lines.filter { $0.contains("https://") }.count
             } else {

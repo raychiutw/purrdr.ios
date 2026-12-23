@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 @testable import PurrdrDesign
+import PurrdrTestSupport
 import Testing
 
 /// 色票收尾(#1564、#1613)的決定:寫成關係與規則,不比對色碼。
@@ -62,11 +63,7 @@ struct RemainingColorTests {
     }
 
     static func widgetSources() -> [SourceFile] {
-        let folder = ColorHexGuardTests.root.appending(path: "src/App/PurrdrWidgets")
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "swift" }.compactMap { url in
-            (try? String(contentsOf: url, encoding: .utf8)).map { SourceFile(name: url.lastPathComponent, text: $0) }
-        }
+        SourceScan.files(in: ColorHexGuardTests.root.appending(path: "src/App/PurrdrWidgets"))
     }
 
     @Test("小工具與即時動態不直接用系統色、黑白,顏色讀同一張表(不走字串出口)")
@@ -142,13 +139,12 @@ struct RetiredColorNamesTests {
     }
 
     @Test("src/ 沒有舊名稱")
-    func goneFromSources() {
-        let root = ColorHexGuardTests.root.appending(path: "src")
-        let urls = (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
-        let files = urls.filter { $0.pathExtension == "swift" }.compactMap { url in
-            (try? String(contentsOf: url, encoding: .utf8)).map { SourceFile(name: url.lastPathComponent, text: $0) }
-        }
-        #expect(files.count > 300)
+    func goneFromSources() throws {
+        let sources = try SourceTree.swiftSources(under: ColorHexGuardTests.root.appending(path: "src"))
+        #expect(sources.count > 300)
+        // 只有位元組裡出現舊名稱的檔案才切 token。
+        let files = sources.filter { source in Self.retired.contains(where: source.contains) }
+            .map { SourceFile(name: $0.url.lastPathComponent, text: $0.text) }
         let found = Self.hits(in: files)
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
     }
