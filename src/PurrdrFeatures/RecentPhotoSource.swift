@@ -1,3 +1,4 @@
+import PurrdrNotificationContent
 import Foundation
 import SwiftUI
 #if canImport(Photos)
@@ -63,7 +64,7 @@ extension RecentPhotoSource {
     private static func simulatedImage(_ index: Int, size: CGFloat) -> Data? {
         #if canImport(UIKit)
         // 模擬照片只要彼此分得出,用色票的頭像色。
-        let colors = (1...6).map { WhiteTextFill.avatar(slot: $0).token.uiColor }
+        let colors = AgentAvatarSlot.allCases.map { WhiteTextFill.avatar(slot: $0).token.uiColor }
         // 第 2、5 張直幅、第 3、6 張橫幅:面板的格子不能被非正方形的照片撐開(#386)。
         let pixelSize: CGSize =
             switch index % 3 {

@@ -9,30 +9,8 @@ struct PaletteColorUsageTests {
     /// 色票模組(定義來源,不掃):畫面用的 token 與程式碼語法色。
     static let sources: Set<String> = ["Palette.swift", "Palette+Syntax.swift"]
 
-    /// 待改名單:尚有直接用色的檔案。改乾淨(或刪掉)就要從這裡拿掉。
-    static let pending: Set<String> = [
-        // MARK: #1564 收尾(流量、檔案、變更、終端機等其餘畫面)
-        "AccessibleColors.swift",
-        "AppSurface.swift",
-        "ChangesView.swift",
-        "CrashNoticeBanner.swift",
-        "CrossHostUsageView.swift",
-        "DataUsageView.swift",
-        "ErrorLabel.swift",
-        "FileOperationsViews.swift",
-        "FileTransferViews.swift",
-        "FolderBrowserView.swift",
-        "ImageViewer.swift",
-        "Interruptions.swift",
-        "NewChatView.swift",
-        "PaneTerminalView.swift",
-        "TerminalCompositionOverlay.swift",
-        "TerminalKeyAppearance.swift",
-        "TerminalStatusBarView.swift",
-        "TextEditorView.swift",
-        "UsageRingCard.swift",
-        "WorkspaceActionsViews.swift",
-    ]
+    /// 待改名單:#1564 收尾後清空。新的例外只能寫 `// palette:exempt <原因>`。
+    static let pending: Set<String> = []
 
     /// `.名稱` 寫法的系統色與階層樣式(隱含成員或 `Color.`／`UIColor.` 開頭;`color.red` 這種屬性不算)。
     static let systemColors: Set<String> = [
@@ -57,13 +35,7 @@ struct PaletteColorUsageTests {
         "AccessibleColors", "brandSolid", "softAccentFill", "prominentFill", "onProminentFill", "userBubbleFill",
         "secondaryText", "destructiveText", "destructiveButtonText", "destructiveButtonFill", "onDestructiveButtonFill",
         "statusNeedsYouText", "statusWorkingText", "neutralSelection", "appAccent", "commandText", "BrandColor",
-        "DisabledProminentFill", "LightColorPair",
-    ]
-
-    /// `AppSurface` 的顏色成員(`pageContentWidth` 不是顏色)。
-    static let surfaceMembers: Set<String> = [
-        "page", "groupedPage", "card", "groupedRow", "inner", "sheet",
-        "terminalKey", "terminalKeyPressed", "terminalKeyLocked", "terminalKeyLockedPressed",
+        "DisabledProminentFill", "LightColorPair", "AppSurface", "dataUsageCellularColor", "photoMarkOpacity",
     ]
 
     /// 以這些開頭加 `(` 就是在寫色碼。
@@ -82,8 +54,6 @@ struct PaletteColorUsageTests {
             var hit: String?
             if oldTypes.contains(name) {
                 hit = name
-            } else if name == "AppSurface", text(index + 1) == ".", surfaceMembers.contains(text(index + 2)) {
-                hit = "AppSurface.\(text(index + 2))"
             } else if colorTypes.contains(name), text(index + 1) == "(", isComponents(index + 2) {
                 hit = "\(name)(\(text(index + 2))"
             } else if colorTypes.contains(name), text(index + 1) == ".", text(index + 2) == "init", text(index + 3) == "(",
@@ -174,7 +144,7 @@ struct PaletteColorUsageTests {
 
     @Test("掃描:色票寫法、非顏色用法、註解、字串與有原因的例外不算", arguments: [
         ".foregroundStyle(.palette(.onAccent))", ".foregroundStyle(.palette(.separator))", "Double(color.red)",
-        "Button(role: .destructive) {}", "items.map { $0.label }", "workspace?.label", ".frame(maxWidth: AppSurface.pageContentWidth)", "// .secondary",
+        "Button(role: .destructive) {}", "items.map { $0.label }", "workspace?.label", ".frame(maxWidth: AppLayout.pageContentWidth)", "// .secondary",
         #"let s = "Color.white .secondary""#, "x.foregroundStyle(.white) // palette:exempt 相機取景框",
         "// palette:exempt 相機取景框\nx.foregroundStyle(.white)", ".foregroundStyle(.tint)",
         "result.addAttributes([.link: url], range: range)", "case .link(let url): break", "run.link = URL(string: path)",
@@ -186,10 +156,10 @@ struct PaletteColorUsageTests {
     }
 
     /// 綠色填色的寫法(`.tint(…)`、`.fill(…)`、`.background(…)` 或按鈕樣式的填色)。
-    static let greenFills = ["prominentFill", "palette(.accent)"]
-    static let onGreen: Set<String> = [".onProminentFill", ".palette(.onAccent)", ".onAccent"]
+    static let greenFills = ["palette(.accent)"]
+    static let onGreen: Set<String> = [".palette(.onAccent)"]
 
-    /// 綠底旁的前景:離填色最近的 `foregroundStyle(…)` 要是 `on-accent`;固定綠(`brandSolid`)不得當填色。
+    /// 綠底旁的前景:離填色最近的 `foregroundStyle(…)` 要是 `on-accent`。
     static func greenFillViolations(in file: SourceFile) -> [String] {
         let tokens = file.tokens.map(\.text)
         func argument(after index: Int) -> String {
@@ -207,7 +177,6 @@ struct PaletteColorUsageTests {
         for index in calls where ["tint", "fill", "background"].contains(tokens[index]) {
             let value = argument(after: index)
             let line = file.tokens[index].line
-            if value.contains("brandSolid") { found.append("\(file.name):\(line) 固定綠當填色") }
             guard greenFills.contains(where: value.contains) else { continue }
             let nearest = foregrounds.min { abs($0 - index) < abs($1 - index) }
             if nearest.map({ onGreen.contains(argument(after: $0)) }) != true {
@@ -217,31 +186,28 @@ struct PaletteColorUsageTests {
         return found
     }
 
-    @Test("綠底填色一律配 on-accent,不用固定綠當底")
+    @Test("綠底填色一律配 on-accent")
     func greenFillsPairWithOnAccent() {
         let files = Self.features()
         let found = files.flatMap(Self.greenFillViolations(in:))
         #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
-        // 舊寫法 `prominentFill` 正在換成色票 `accent`,兩種一起算。
-        let fills = files.reduce(0) { $0 + $1.tokens.filter { $0.text == "prominentFill" }.count + $1.count("palette(.accent)") }
+        let fills = files.reduce(0) { $0 + $1.count("palette(.accent)") }
         #expect(fills >= 5, "掃描器找不到綠底(掃描規則壞了?)")
     }
 
-    @Test("綠底守門:抓得到別的前景與固定綠", arguments: [
-        "x.foregroundStyle(.white).background(.prominentFill, in: .circle)",
+    @Test("綠底守門:抓得到別的前景", arguments: [
+        "x.foregroundStyle(.white).background(.palette(.accent), in: .circle)",
         "x.buttonStyle(.borderedProminent).tint(.palette(.accent))",
         "x.tint(.palette(.accent)).foregroundStyle(.palette(.ink))",
-        "x.foregroundStyle(.palette(.onAccent)).background(Color.brandSolid)",
-        "Circle().fill(.brandSolid)",
     ])
     func detectsBadGreenFill(code: String) {
         #expect(!Self.greenFillViolations(in: SourceFile(name: "S.swift", text: code)).isEmpty, "抓不到:\(code)")
     }
 
     @Test("綠底守門:成對的寫法與非填色不算", arguments: [
-        "x.foregroundStyle(.onProminentFill).background(.prominentFill, in: .circle)",
+        "x.foregroundStyle(.palette(.onAccent)).background(.palette(.accent), in: .circle)",
         "x.tint(.palette(.accent)).foregroundStyle(.palette(.onAccent))",
-        "icon.foregroundStyle(Color.brandSolid)", "x.tint(AccentTintStyle())",
+        "x.tint(AccentTintStyle())",
     ])
     func allowsPairedGreenFill(code: String) {
         #expect(Self.greenFillViolations(in: SourceFile(name: "S.swift", text: code)).isEmpty, "不該算:\(code)")

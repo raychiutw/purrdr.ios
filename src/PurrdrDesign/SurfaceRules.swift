@@ -117,6 +117,12 @@ public enum SurfaceMark: CaseIterable, Sendable {
     case layoutAgent, layoutShell
     /// 回到聊天底色的那一塊:玻璃上的選項、外框另畫的按鈕、實心符號中間挖空。
     case base
+    /// 貼邊的橫條(終端機按鍵列、狀態列、提示列)。
+    case bar
+    /// 全頁清單兩側露出的頁面底。
+    case pageMargin
+    /// 終端機按鍵。
+    case terminalKey, terminalKeyPressed, terminalKeyLocked, terminalKeyLockedPressed
 
     var token: Token {
         switch self {
@@ -128,6 +134,12 @@ public enum SurfaceMark: CaseIterable, Sendable {
         case .layoutAgent: .bubbleAgent
         case .layoutShell: .surfaceCard
         case .base: .surfaceChat
+        case .bar: .surfaceCard
+        case .pageMargin: .page
+        case .terminalKey: .terminalKey
+        case .terminalKeyPressed: .terminalKeyPressed
+        case .terminalKeyLocked: .terminalKeyLocked
+        case .terminalKeyLockedPressed: .terminalKeyLockedPressed
         }
     }
 }

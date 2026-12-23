@@ -316,22 +316,22 @@ struct InterruptionWaitingCard: View {
                         .font(.headline)
                     Text(verbatim: card.summary)
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .lineLimit(3)
                     if card.count > 1 {
                         Text("\(card.count) waiting")
                             .font(.footnote)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.up")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppSurface.card, in: .rect(cornerRadius: 16))
+            .card(.rect(cornerRadius: 16))
             .contentShape(.rect(cornerRadius: 16))
         }
         .buttonStyle(.pressableCard(cornerRadius: 16))

@@ -46,17 +46,20 @@ extension TransitionColor {
 
     #if canImport(UIKit)
     public var uiColor: UIColor {
-        // 一律是系統色的直接給系統色本身。
-        if let system { return system.uiColor }
+        // 一律是系統色、又沒有另疊不透明度的直接給系統色本身。
+        if let system, fade == .opaque { return system.uiColor }
         return UIColor { traits in
             let appearance = TransitionAppearance(
                 dark: traits.userInterfaceStyle == .dark, highContrast: traits.accessibilityContrast == .high,
                 elevated: traits.userInterfaceLevel == .elevated)
             switch resolved(appearance) {
             case .rgb(let value):
-                return UIColor(red: CGFloat(value.red) / 255, green: CGFloat(value.green) / 255, blue: CGFloat(value.blue) / 255, alpha: 1)
+                return UIColor(
+                    red: CGFloat(value.red) / 255, green: CGFloat(value.green) / 255, blue: CGFloat(value.blue) / 255,
+                    alpha: fade.value(appearance))
             case .system(let system):
-                return system.uiColor.resolvedColor(with: traits)
+                let color = system.uiColor.resolvedColor(with: traits)
+                return fade == .opaque ? color : color.withAlphaComponent(fade.value(appearance))
             }
         }
     }
@@ -65,14 +68,23 @@ extension TransitionColor {
     #else
     /// macOS 只給 `swift test` 建置:淺色外觀。
     public var color: Color {
-        switch resolved(TransitionAppearance(dark: false, highContrast: false, elevated: false)) {
+        let appearance = TransitionAppearance(dark: false, highContrast: false, elevated: false)
+        return switch resolved(appearance) {
         case .rgb(let value):
-            Color(.sRGB, red: Double(value.red) / 255, green: Double(value.green) / 255, blue: Double(value.blue) / 255, opacity: 1)
+            Color(.sRGB, red: Double(value.red) / 255, green: Double(value.green) / 255, blue: Double(value.blue) / 255, opacity: fade.value(appearance))
         case .system(let system):
-            Color(nsColor: system.nsColor)
+            Color(nsColor: system.nsColor).opacity(fade.value(appearance))
         }
     }
     #endif
+}
+
+extension Opacity {
+    func value(_ appearance: TransitionAppearance) -> Double {
+        appearance.highContrast
+            ? (appearance.dark ? darkHighContrast : lightHighContrast)
+            : (appearance.dark ? dark : light)
+    }
 }
 
 #if canImport(UIKit)
@@ -86,8 +98,12 @@ extension SystemColor {
         case .label: .label
         case .secondaryLabel: .secondaryLabel
         case .orange: .systemOrange
-        case .green: .systemGreen
         case .tertiaryFill: .tertiarySystemFill
+        case .systemGray: .systemGray
+        case .systemGray2: .systemGray2
+        case .systemGray3: .systemGray3
+        case .systemGray4: .systemGray4
+        case .tertiarySystemGroupedBackground: .tertiarySystemGroupedBackground
         }
     }
 }
@@ -102,8 +118,9 @@ extension SystemColor {
         case .label: .labelColor
         case .secondaryLabel: .secondaryLabelColor
         case .orange: .systemOrange
-        case .green: .systemGreen
         case .tertiaryFill: .tertiarySystemFill
+        case .systemGray, .systemGray2, .systemGray3, .systemGray4: .systemGray
+        case .tertiarySystemGroupedBackground: .underPageBackgroundColor
         }
     }
 }

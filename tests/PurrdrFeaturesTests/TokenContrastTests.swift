@@ -46,21 +46,6 @@ struct TokenContrastTests {
                   reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠"),
         Exception(token: .usageAmple, appearances: [.light], floors: [.surfaceChat: 2.49, .surfaceCard: 2.49, .surfaceRaised: 2.23],
                   reason: "使用者 2026-12-17 對 App 綠的決定(#1416):用量環「充足」沿用 App 綠(百分比另有文字)"),
-        Exception(token: .brandSolid, appearances: [.light], floors: [.surfaceCard: 2.49, .surfaceRaised: 2.23],
-                  reason: "使用者 2026-12-16 決定:固定品牌綠的圖示不受對比要求約束"),
-        Exception(token: .brandSolid, appearances: [.lightHighContrast], floors: [.surfaceCard: 2.49, .surfaceRaised: 2.10],
-                  reason: "使用者 2026-12-16 決定:固定品牌綠的圖示不受對比要求約束"),
-        // 以下是 #1595 補上底色後才算得出來的現況不足,尚未經使用者決定;本票不改色。
-        Exception(token: .dataUsageCellular, appearances: [.light], floors: [.page: 1.98, .surfaceCard: 2.21],
-                  reason: "2026-12-23 發現:系統綠(使用者 2026-12-18 指定)淺色低於圖形 3:1"),
-        Exception(token: .secondaryText, appearances: [.darkHighContrast],
-                  floors: [.surfaceField: 6.43, .surfaceList: 6.43, .surfaceRaised: 6.43],
-                  reason: "2026-12-23 發現:約值改成系統次要文字的實際值後,深色增加對比的 elevated 層次低於字 7:1", elevated: [true]),
-        // 系統卡片底在 sheet 裡抬高到 #2C2C2E／#363638(先前用一般值算而假過)。
-        Exception(token: .inkSecondary, appearances: [.dark], floors: [.surfaceCard: 4.22],
-                  reason: "2026-12-23 發現:sheet 裡卡片上的次要文字低於 4.5:1", elevated: [true]),
-        Exception(token: .secondaryText, appearances: [.darkHighContrast], floors: [.surfaceCard: 5.91],
-                  reason: "2026-12-23 發現:sheet 裡卡片上的次要文字,深色增加對比低於 7:1", elevated: [true]),
     ]
 
     /// 用量環的軌道(半透明、疊在底上)另有自己的下限:#1416 的知情取捨,淺色「充足」。

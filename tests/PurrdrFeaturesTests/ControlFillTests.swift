@@ -97,7 +97,7 @@ struct ControlFillTests {
         let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
         for appearance in PaletteTests.Appearance.allCases {
             let fill = PaletteTests.composite(
-                appearance.value(of: WhiteTextFill.photoMark.token.values), over: white, alpha: WhiteTextFill.photoMarkOpacity)
+                appearance.value(of: Token.photoMark.values), over: white, alpha: Token.photoMark.opacity.light)
             #expect(white.contrastRatio(with: fill) >= 3, "\(appearance) \(fill)")
         }
     }

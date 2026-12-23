@@ -144,7 +144,7 @@ struct TextEditorView: View {
         if model.isReadOnlyDevice {
             Text("This device can only view files, so you can’t make changes.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
                 .accessibilityIdentifier("files.editor.readOnly")
@@ -181,7 +181,7 @@ struct TextEditorView: View {
         if let saved = model.savedMessage, !model.hasUnsavedChanges {
             Text(verbatim: saved)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal)
                 .accessibilityIdentifier("files.editor.saved")

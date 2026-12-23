@@ -118,7 +118,7 @@ struct ChatRowView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.palette(.ink))
                         .padding(.horizontal, 8)
-                        .background(PaletteToken.statusNeedsYou.color.opacity(0.25), in: Capsule())
+                        .background(.palette(.needsYouWash), in: Capsule())
                         .accessibilityIdentifier("chatRow.justNow")
                 }
                 if content.showsStatusText, let statusText = content.statusText {

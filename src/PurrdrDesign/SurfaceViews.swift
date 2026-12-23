@@ -55,10 +55,10 @@ public struct AccentFillStyle: ShapeStyle {
     }
 }
 
-/// 全 app 的開關:系統開關,開啟底色固定是 App 綠;由 `appContainer` 一併套上。
+/// 全 app 的開關:系統開關,開啟底色是 `switch-on`;由 `appContainer` 一併套上。
 private struct AppSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Toggle(configuration).toggleStyle(.automatic).tint(AccentFillStyle())
+        Toggle(configuration).toggleStyle(.automatic).tint(Token.switchOn.color)
     }
 }
 

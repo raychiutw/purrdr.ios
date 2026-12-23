@@ -5,22 +5,22 @@ import PurrdrCore
 @testable import PurrdrFeatures
 
 /// 不能引用程式的檔案(Asset Catalog 的 `AccentColor`、app 圖示的 SVG 與 `icon.json`)只能寫字面值,這裡跟色票表格比對,
-/// 改了表格沒改它們會紅(#1595):`AccentColor` 對 `accent-tint`,圖示的綠對 `brand-solid`。
+/// 改了表格沒改它們會紅(#1595):`AccentColor` 對 `accent-text`,圖示的綠對 `accent`。
 @Suite("品牌色單一來源")
 struct BrandColorUsageTests {
-    @Test("Asset Catalog 的 AccentColor 四個值等於表格的 accent-tint")
+    @Test("Asset Catalog 的 AccentColor 四個值等於表格的 accent-text")
     func accentColorAssetMatchesTable() throws {
         let asset = try AccentColorTests.accentColorAsset()
-        let table = Token.accentTint.shade
+        let table = Token.accentText.shade
         #expect(asset.light == ThemeColor(table.light), "淺色 \(asset.light)")
         #expect(asset.dark == ThemeColor(table.dark), "深色 \(asset.dark)")
         #expect(asset.lightHighContrast == ThemeColor(table.lightHighContrast), "淺色增加對比 \(asset.lightHighContrast)")
         #expect(asset.darkHighContrast == ThemeColor(table.darkHighContrast), "深色增加對比 \(asset.darkHighContrast)")
     }
 
-    @Test("app 圖示貓掌(SVG 填色,含 Beta)與 icon.json 的深色外觀指定都等於表格的 brand-solid")
+    @Test("app 圖示貓掌(SVG 填色,含 Beta)與 icon.json 的深色外觀指定都等於表格的 accent")
     func accentColorEqualsAppIconGreen() throws {
-        let table = Token.brandSolid.shade
+        let table = Token.accent.shade
         #expect(table.light == table.dark, "圖示的固定綠不隨外觀變")
         let green = ThemeColor(table.light)
         let root = ColorHexGuardTests.root.appending(path: "src/App/Purrdr")

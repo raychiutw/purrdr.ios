@@ -2,7 +2,7 @@
 struct TokenSpec: Sendable {
     enum Source: Sendable {
         /// 表格裡的四個值;深色 sheet 裡不同的值給 `elevated`。
-        case fixed(Shade, elevated: Elevated? = nil)
+        case fixed(Shade, elevated: Elevated? = nil, opacity: Opacity = .opaque)
         /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,給對比測試與設計資料匯出用
         /// (半透明的系統色再給 `opacity`)。`elevated` 是深色 sheet 裡的約值,**必填**:系統底色在 sheet 裡會抬高,
         /// 漏給會拿一般值算對比而假過。列按下時的底色由系統色即時合成,不用約值。
@@ -11,6 +11,8 @@ struct TokenSpec: Sendable {
         case systemInDark(SystemColor, Shade, elevated: Elevated, opacity: Opacity = .opaque)
         /// 沿用另一個 token 的值與 elevated(不含它的系統色)。
         case alias(Token)
+        /// 另一個 token 的顏色(含它的系統色)疊上不透明度。
+        case faded(Token, Opacity)
     }
 
     /// 這個底色要在哪些底上分得出來,與最低對比。
@@ -45,9 +47,9 @@ extension Token {
     /// 表格值(系統色是約值)。
     var shade: Shade {
         switch spec.source {
-        case .fixed(let shade, _), .systemInDark(_, let shade, _, _): shade
+        case .fixed(let shade, _, _), .systemInDark(_, let shade, _, _): shade
         case .system(_, let approximation, _, _): approximation
-        case .alias(let target): target.shade
+        case .alias(let target), .faded(let target, _): target.shade
         }
     }
 
@@ -55,11 +57,11 @@ extension Token {
     var elevatedShade: Shade {
         let elevated: TokenSpec.Elevated
         switch spec.source {
-        case .fixed(_, let value):
+        case .fixed(_, let value, _):
             guard let value else { return shade }
             elevated = value
         case .system(_, _, let value, _), .systemInDark(_, _, let value, _): elevated = value
-        case .alias(let target): return target.elevatedShade
+        case .alias(let target), .faded(let target, _): return target.elevatedShade
         }
         var result = shade
         result.dark = elevated.dark
@@ -72,7 +74,7 @@ extension Token {
         switch spec.source {
         case .system(_, _, _, let opacity), .systemInDark(_, _, _, let opacity): opacity
         case .alias(let target): target.opacity
-        case .fixed: .opaque
+        case .faded(_, let opacity), .fixed(_, _, let opacity): opacity
         }
     }
 }

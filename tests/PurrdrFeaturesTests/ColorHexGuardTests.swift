@@ -13,16 +13,15 @@ import PurrdrCore
 /// 無法用同一份綠色清單比對;app 的系統色名由 `GreenUsageTests`、`ChatColorUsageTests` 的 token 守門,而 app 與網站都沒有用 HSB／hsl 寫色。
 /// 終端機 ANSI 綠(`PaneTerminalView.swift`、`XtermPalette`、`TerminalColorScheme.swift`)與第三方打包資源(`Resources/`)也不在範圍。
 ///
-/// **例外都是結構化的**:(1) 流量圖 Wi-Fi(使用者 2026-12-18 決定)只放行 `BrandColor.swift` 裡同時含 `static let dataUsageWifi: RGB =`
-/// 的那一行;(2) 以「整檔」列出的語意色表(`fileExceptions`,附理由,測試確認檔內只有那一個型別、不會被塞進別的顏色);(3) 禁用清單常數與掃描器
+/// **例外都是結構化的**:(1) 以「整檔」列出的語意色表(`fileExceptions`,附理由,測試確認檔內只有那一個型別、不會被塞進別的顏色);(2) 禁用清單常數與掃描器
 /// 樣本行以 `colorHex:exempt` 單行標註。守門自己的檔案也受掃描。
 @Suite("綠色色碼守門")
 struct ColorHexGuardTests {
     /// 允許清單由色票表格推出(#1595),改主色或 `accent-text` 不用跟著改這裡。
-    /// 主色:`accent-tint` 與 `brand-solid` 的值(任何檔案都可以寫)。
-    static let allowed = greens([.accentTint, .brandSolid])
-    /// 其他綠只准寫在色票單一來源:`accent-text`(含沿用它的 `status-working`)、`avatar-3`、行動網路的系統綠約值。
-    static let paletteOnly = greens([.accentText, .avatar3, .dataUsageCellular]).subtracting(allowed)
+    /// 主色:`accent` 與 `accent-text` 的值(任何檔案都可以寫)。
+    static let allowed = greens([.accent, .accentText])
+    /// 其他綠只准寫在色票單一來源:`avatar-3`。
+    static let paletteOnly = greens([.avatar3]).subtracting(allowed)
 
     static func greens(_ tokens: [Token]) -> Set<String> {
         var result: Set<String> = []
@@ -39,7 +38,7 @@ struct ColorHexGuardTests {
 
     /// 允許的主色換各種寫法(值取自表格,原始碼不寫死)。
     static let brandNotations: [String] = {
-        let value = Token.brandSolid.shade.light
+        let value = Token.accent.shade.light
         let (r, g, b) = (Int(value.red), Int(value.green), Int(value.blue))
         let hex = String(value.hex.dropFirst())
         return [
@@ -57,10 +56,6 @@ struct ColorHexGuardTests {
     /// 不得再出現的舊值(src 與 tests,任何寫法):現行主色的舊淺色值與歷代主色。
     static let retired = ["217A5C", "0B7A5C", "3CCF9E", "075C45", "5DE0B3", "15805F", "258B69", "51A287"]  // colorHex:exempt 禁用清單常數
 
-    /// 唯一的具名例外:流量圖 Wi-Fi 淺色(使用者 2026-12-18 決定)。同一個檔案、同時含這段宣告的那一行才放行。
-    static let wifiExceptionHex = "217A5C"  // colorHex:exempt 掃描器樣本
-    static let wifiExceptionPath = "src/PurrdrDesign/BrandColor.swift"
-    static let wifiExceptionDeclaration = "static let dataUsageWifi: RGB ="
     /// 以**整檔**列出的語意色表例外(相對路徑、檔內唯一的型別、理由);不是放行某種寫法:
     /// - `MermaidNamedColors`:把使用者 Mermaid 圖裡的 CSS 具名色(`green`、`lime`…)轉成 RGB 的對照表,是解析資料、不是 app 畫的顏色。
     static let fileExceptions: [(path: String, declaration: String)] = [
@@ -225,11 +220,6 @@ struct ColorHexGuardTests {
         return found
     }
 
-    /// 唯一的具名例外:只在 `BrandColor.swift`、且同一行是 Wi-Fi 的宣告(註解或別行提到 token 名不算)。
-    static func isNamedException(_ hit: Hit, lineText: String) -> Bool {
-        hit.hex == wifiExceptionHex && hit.path == wifiExceptionPath && lineText.contains(wifiExceptionDeclaration)
-    }
-
     static func hits(in files: [Scanned], applyingException: Bool = true) -> [Hit] {
         var result: [Hit] = []
         let exemptFiles = Set(fileExceptions.map(\.path))
@@ -246,7 +236,6 @@ struct ColorHexGuardTests {
             for hit in candidates {
                 let text = lines[hit.line - 1]
                 if text.contains("colorHex:exempt") { continue }
-                if applyingException && isNamedException(hit, lineText: text) { continue }
                 result.append(hit)
             }
         }
@@ -255,7 +244,7 @@ struct ColorHexGuardTests {
 
     static func report(_ hits: [Hit]) -> String { hits.map { "\($0.path):\($0.line) #\($0.hex)" }.joined(separator: "\n") }
 
-    @Test("綠色系的色碼只有主色與它的增加對比值(src、tests、網站、DESIGN.md、app icon;例外只有色票的具名 token 與流量圖 Wi-Fi)")
+    @Test("綠色系的色碼只有主色與它的增加對比值(src、tests、網站、DESIGN.md、app icon;例外只有色票的具名 token)")
     func onlyTheBrandGreen() {
         let files = Self.scope()
         #expect(files.count > 300, "掃描器找不到原始碼")
@@ -267,7 +256,7 @@ struct ColorHexGuardTests {
         #expect(bad.isEmpty, "綠色一律是主色(app icon 綠):\n\(Self.report(bad))")
     }
 
-    @Test("舊的綠(舊主色與歷代主色)在 src 與 tests 不得出現,任何寫法;唯一例外是流量圖 Wi-Fi 的具名色")
+    @Test("舊的綠(舊主色與歷代主色)在 src 與 tests 不得出現,任何寫法,沒有例外")
     func retiredGreensAreGone() {
         var violations: [String] = []
         for file in Self.files(under: "src", extensions: ["swift", "json", "html", "js", "svg"]) + Self.files(under: "tests", extensions: ["swift"]) {
@@ -275,8 +264,6 @@ struct ColorHexGuardTests {
                 let upper = line.uppercased()
                 if upper.contains("COLORHEX:EXEMPT") { continue }
                 let found = Self.retired.filter { upper.contains($0) }
-                let named = Hit(path: file.path, line: index + 1, hex: Self.wifiExceptionHex, rgb: [])
-                if found == [Self.wifiExceptionHex], Self.isNamedException(named, lineText: String(line)) { continue }
                 if !found.isEmpty { violations.append("\(file.path):\(index + 1)") }
             }
         }
@@ -363,16 +350,5 @@ struct ColorHexGuardTests {
         let json = "{ \"red\": \"0x21\",\n \"green\": \"0x7A\",\n \"blue\": \"0x5C\" }"  // colorHex:exempt 掃描器樣本
         #expect(Self.hits(in: [Scanned(path: "src/x.json", text: json)]).map(\.hex) == ["217A5C"], "json 的多行寫法")  // colorHex:exempt 掃描器樣本
         #expect(Self.hits(in: [Scanned(path: "src/i.json", text: "\"solid\": \"srgb:0.12941,0.47843,0.36078,1.00000\"")]).map(\.hex) == ["217A5C"], "icon.json 的 srgb")  // colorHex:exempt 掃描器樣本
-    }
-
-    @Test("Wi-Fi 具名例外只放行 BrandColor.swift 裡那一行宣告;註解、別行、別的檔案同一個色碼仍紅")
-    func namedExceptionIsNarrow() {
-        let declaration = "static let dataUsageWifi: RGB = 0x217A5C"  // colorHex:exempt 掃描器樣本
-        func count(_ path: String, _ text: String) -> Int { Self.hits(in: [Scanned(path: path, text: text)]).count }
-        #expect(count("src/PurrdrDesign/BrandColor.swift", declaration) == 0)
-        #expect(count("src/PurrdrFeatures/Other.swift", declaration) == 1, "別的檔案")
-        #expect(count("src/PurrdrDesign/BrandColor.swift", "let other = ThemeColor(red: 0x21, green: 0x7A, blue: 0x5C)") == 1, "同檔案但不是那個宣告")  // colorHex:exempt 掃描器樣本
-        #expect(count("src/PurrdrDesign/BrandColor.swift", "// dataUsageWifi #217A5C") == 1, "註解提到 token 名不放行")  // colorHex:exempt 掃描器樣本
-        #expect(count("DESIGN.md", "dataUsageWifi `#217A5C`") == 1, "DESIGN.md 沒有例外")  // colorHex:exempt 掃描器樣本
     }
 }

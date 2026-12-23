@@ -1,5 +1,4 @@
 #if os(iOS)
-import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 import Testing
@@ -11,7 +10,7 @@ import UIKit
 /// 涵蓋所有 token(含來源是系統色、深色才用系統色、別名的)。
 @MainActor @Suite("改表格一定生效")
 struct TokenOverrideTests {
-    /// token → 畫面取色的入口。小工具頭像在 extension 裡,走的就是 `PurrdrDesign` 的解析入口。
+    /// token → 畫面取色的入口。小工具在 extension 裡,走的就是 `PurrdrDesign` 的解析入口。
     static func accessors() -> [Token: [() -> UIColor]] {
         var result: [Token: [() -> UIColor]] = [:]
         // `PurrdrDesign` 的元件與規則取色的入口:每個 token 都有,新 token 自動涵蓋。
@@ -35,14 +34,8 @@ struct TokenOverrideTests {
             let name = kind == .builtIn ? "syntax-built-in" : "syntax-\(kind)"
             result[Token(rawValue: name)!, default: []] += [{ UIColor(CodeSyntaxPalette.color(for: kind)) }]
         }
-        result[.secondaryText, default: []] += [{ UIColor(Color.secondaryText) }]
-        result[.destructiveText, default: []] += [{ UIColor(Color.destructiveText) }]
-        result[.accentTint, default: []] += [{ AccessibleColors.accent.uiColor }]
-        result[.dataUsageWifi, default: []] += [{ AccessibleColors.dataUsageWifi.uiColor }, { UIColor(AccessibleColors.dataUsageWifi.color) }]
-        result[.dataUsageCellular, default: []] += [{ UIColor(Color.dataUsageCellular) }]
-        result[.usageTrack, default: []] += [{ UIColor(AccessibleColors.usageTrack) }]
-        for token in Token.allCases where token.rawValue.hasPrefix("widget-avatar-") {
-            result[token, default: []] += [{ TransitionPalette.color(token.rawValue).uiColor }]
+        for role in WidgetColor.allCases {
+            result[role.token, default: []] += [{ UIColor(role.color) }]
         }
         return result
     }

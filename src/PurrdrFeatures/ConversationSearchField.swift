@@ -72,7 +72,7 @@ struct SearchHighlight: ViewModifier {
         content
             .background {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(.palette(.accentText).opacity(isHighlighted ? 0.18 : 0))
+                    .fill(isHighlighted ? Color.palette(.searchHighlight) : .clear)
                     .animation(.easeOut(duration: 0.3), value: isHighlighted)
             }
     }
