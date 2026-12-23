@@ -99,7 +99,7 @@ public struct HostPublicAddress: Sendable, Equatable {
         } else {
             let parts = rest.split(separator: ":", omittingEmptySubsequences: false)
             guard let first = parts.first, parts.count <= 2 else { throw .invalid }
-            host = String(first)
+            host = try Self.normalizedName(String(first))
             if parts.count == 2 { portText = String(parts[1]) }
         }
         if let portText {
@@ -116,6 +116,20 @@ public struct HostPublicAddress: Sendable, Equatable {
         case .anywhere, nil: break
         }
         guard HostReach.isIPv6(host) || HostReach.ipv4(host) != nil || Self.isDomain(host) else { throw .invalid }
+    }
+
+    /// 去掉網域結尾的點;非英文名稱經系統 URL 轉成 punycode,之後照同一套嚴格規則檢查(指令裡只會出現 ASCII)。
+    private static func normalizedName(_ text: String) throws(Problem) -> String {
+        var name = text
+        if name.unicodeScalars.contains(where: { !$0.isASCII }) {
+            // 這些字元會讓 URL 把一部分當成路徑或帳號而悄悄丟掉,轉換前就擋下。
+            guard !name.contains(where: { $0.isWhitespace || "/?#@[]\\%".contains($0) }),
+                let encoded = URLComponents(string: "https://\(name)")?.encodedHost
+            else { throw .invalid }
+            name = encoded.lowercased()
+        }
+        if name.hasSuffix(".") { name.removeLast() }
+        return name
     }
 
     private static func isDomain(_ text: String) -> Bool {

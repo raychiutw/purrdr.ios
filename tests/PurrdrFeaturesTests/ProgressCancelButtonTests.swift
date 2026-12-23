@@ -12,16 +12,24 @@ struct ProgressCancelButtonTests {
                 .appending(path: "src/PurrdrFeatures/\(name)"), encoding: .utf8)
     }
 
-    @Test("取消用底部次要按鈕樣式", arguments: [
-        ("AddHostGuideView.swift", "guide.trustCancel"),
-        ("ConnectionProgressViews.swift", "ConnectionCancelButton"),
-        ("RelayPairingView.swift", "relayPairing.cancelIdentity"),
-    ])
-    func usesBarSecondary(file: String, marker: String) throws {
+    /// 這一顆按鈕自己的宣告:識別碼往前到最近的 `Button(`。不能看固定字數的前後文,隔壁按鈕的樣式會讓它通過。
+    private static func button(_ identifier: String, in file: String) throws -> Substring {
         let source = try Self.source(file)
-        let range = try #require(source.range(of: marker))
-        let around = source[range.lowerBound...].prefix(400) + source[..<range.lowerBound].suffix(160)
-        #expect(around.contains(".barSecondaryButton()"))
+        let marker = try #require(source.range(of: ".accessibilityIdentifier(\(identifier))"))
+        let start = try #require(source[..<marker.lowerBound].range(of: #"\sButton[ (]"#, options: [.backwards, .regularExpression]))
+        return source[start.lowerBound..<marker.upperBound]
+    }
+
+    @Test("取消用底部次要按鈕樣式(只看那一顆按鈕)", arguments: [
+        ("AddHostGuideView.swift", "\"guide.trustCancel\""),
+        ("AddHostGuideView.swift", "\"guide.trustTLSCancel\""),
+        ("HostConnectionTestPage.swift", "\"hostTrust.tlsCancel\""),
+        ("ConnectionProgressViews.swift", "identifier"),
+        ("RelayPairingView.swift", "\"relayPairing.cancelIdentity\""),
+    ])
+    func usesBarSecondary(file: String, identifier: String) throws {
+        let button = try Self.button(identifier, in: file)
+        #expect(button.contains(".barSecondaryButton()"), "\(button)")
     }
 
     @Test("連線中與等核准的取消共用同一顆", arguments: [

@@ -2,6 +2,7 @@ import Foundation
 import PurrdrCore
 @testable import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 @MainActor
@@ -167,4 +168,28 @@ struct AddHostGuideNetworkScopeTests {
         #expect(rig.model.enteredHostServiceAddress?.tlsPin == nil)
     }
 
+
+    @Test("UI 測試替身的慢核准由事件決定:第一次等待不核准(取消才有得按),取消後重新等待就核准")
+    func slowApprovalApprovesOnTheSecondWait() async throws {
+        let polls = Mutex(0)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
+        let access = HostServiceAccess.uiTesting(base: service.connection())
+        let flow = HostConnectionFlow(
+            store: MemoryHostStore(), hostService: access, makeChannel: ChannelFactory().make,
+            sleep: { duration in
+                guard duration == HostConnectionFlow.approvalPollInterval else { return try await suspendUntilCancelled() }
+                // 第一次等待輪詢很多次仍是待核准;上限之後丟出,測試不會掛住。
+                if polls.withLock({ $0 += 1; return $0 }) > 40 { throw CancellationError() }
+            })
+        let draft = HostConnectionDraft(
+            name: "Studio", connection: .https(HostServiceAddress("https://192.168.1.20:47821")!, pairingCode: "PEND-0002"))
+        await flow.test(draft)
+        guard case .awaitingApproval = flow.phase else { Issue.record("第一次等待就結束了:\(flow.phase)"); return }
+        #expect(polls.withLock { $0 } == 41)
+        flow.cancelTest()
+        polls.withLock { $0 = 0 }
+        await flow.test(draft)
+        guard case .connected = flow.phase else { Issue.record("第二次沒有核准:\(flow.phase)"); return }
+        #expect(polls.withLock { $0 } < 5)
+    }
 }

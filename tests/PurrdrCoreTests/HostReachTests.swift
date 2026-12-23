@@ -20,6 +20,8 @@ struct HostReachTests {
     @Test("外部位址:收對外 IP、網域、IPv6,可帶埠與 https://", arguments: [
         ("203.0.113.5", "203.0.113.5", nil), (" https://Home.Example.com/ ", "home.example.com", nil),
         ("home.example.com:8443", "home.example.com", 8443), ("[2001:db8::1]:47821", "2001:db8::1", 47821), ("2001:db8::1", "2001:db8::1", nil),
+        ("home.example.com.", "home.example.com", nil), ("https://Home.Example.com.:8443/", "home.example.com", 8443),
+        ("家.example.com", "xn--fct.example.com", nil), ("中文.台灣:8443", "xn--fiq228c.xn--kpry57d", 8443), ("bücher.de", "xn--bcher-kva.de", nil),
     ] as [(String, String, Int?)])
     func acceptsPublicAddress(text: String, host: String, port: Int?) throws {
         let address = try HostPublicAddress(text)
@@ -30,7 +32,8 @@ struct HostReachTests {
     @Test("外部位址:格式不對的一律擋下,不會進到指令", arguments: [
         "", "studio", "http://home.example.com", "home.example.com/path", "a@example.com", "home.example.com?x=1", "home.example.com#x",
         "home.example.com;rm -rf ~", "$(id).example.com", "`id`.example.com", "home.example.com'", "home.example.com && ls", "home example.com",
-        "home.example.com\nid", "-a.example.com", "a-.example.com", "a..example.com", "家.example.com", "home.example.com:0", "home.example.com:65536",
+        "home.example.com\nid", "-a.example.com", "a-.example.com", "a..example.com", "家;rm.example.com", "家$(id).com", "家.com'", "a@家.com", "家.com/path", "家 .com", "家%41.com", "-家.com", "home..", ".",
+        "home.example.com:0", "home.example.com:65536",
         "home.example.com:", "home.example.com:4a", "[2001:db8::1", "[2001:db8::1]x", "2001:db8:::1", "203.0.113.256", "203.0.113", "1.2.3.4.5",
     ])
     func rejectsInvalid(text: String) {
@@ -41,6 +44,9 @@ struct HostReachTests {
     func rejectsUnreachableOutside() {
         #expect(throws: HostPublicAddress.Problem.sameNetwork) { try HostPublicAddress("192.168.1.20:47821") }
         #expect(throws: HostPublicAddress.Problem.tailscale) { try HostPublicAddress("studio.tail1234.ts.net") }
+        // 尾點與非英文名稱先正規化,分類照舊。
+        #expect(throws: HostPublicAddress.Problem.sameNetwork) { try HostPublicAddress("studio.local.") }
+        #expect(throws: HostPublicAddress.Problem.sameNetwork) { try HostPublicAddress("家.local") }
     }
 
     @Test("指令一律帶監聽埠;IPv6 加引號,zsh 與 PowerShell 都不會展開方括號")

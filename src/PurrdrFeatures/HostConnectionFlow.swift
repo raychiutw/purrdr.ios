@@ -472,6 +472,7 @@ package final class HostConnectionFlow {
     /// 查詢暫時失敗(連不上、限流)不當成結果,繼續等。
     private func awaitApproval(address: HostServiceAddress, deviceToken: String, code: String?, attempt current: Int) async throws -> Bool {
         phase = .awaitingApproval(code: code)
+        hostService.approvalWaitStarted()
         var shownCode = code
         for _ in 0..<Self.approvalPollLimit {
             do { try await sleep(Self.approvalPollInterval) } catch { return false }
