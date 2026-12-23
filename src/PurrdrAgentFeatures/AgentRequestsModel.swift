@@ -297,7 +297,7 @@ public final class AgentRequestsModel {
             case .gone:
                 board.apply(.closed(id: requestID, outcome: .gone))
                 return .gone
-            case .unconfirmed, .unrecognized, .timedOut:
+            case .unconfirmed, .accepted, .unrecognized, .timedOut:
                 board.apply(.closed(id: requestID, outcome: .unconfirmed))
                 return .unconfirmed(leftoverInput: result.leftoverInput == true)
             }

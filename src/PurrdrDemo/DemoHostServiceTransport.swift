@@ -668,14 +668,15 @@ actor DemoHostServiceSession: WebSocketSession {
     /// `conversation.open`:快照(或游標之後的增量),之後檔案長出新行就推送 `conversation.update`。
     private func conversationOpen(_ request: HostServiceProtocol.ConversationOpen) async {
         do {
-            let sessions = try await host.transcriptSessions(opening: request.path)
-            guard let fileMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            guard let path = request.path else { throw TranscriptReadError.invalidReference }
+            let sessions = try await host.transcriptSessions(opening: path)
+            guard let fileMessages = messages(ofPath: path, in: sessions) else { throw TranscriptReadError.absent }
             let page = DemoConversationWire.openPage(
-                messages: fileMessages, metadata: metadata(ofPath: request.path, in: sessions), limit: request.limit, cursor: request.cursor)
+                messages: fileMessages, metadata: metadata(ofPath: path, in: sessions), limit: request.limit, cursor: request.cursor)
             reply(.conversationOpenResult(.init(requestId: request.requestId, streamId: request.streamId, page: page)))
             transcriptFollows[request.streamId]?.cancel()
             transcriptFollows[request.streamId] = Task { [weak self] in
-                await self?.pushConversationUpdates(streamID: request.streamId, path: request.path, from: fileMessages.count)
+                await self?.pushConversationUpdates(streamID: request.streamId, path: path, from: fileMessages.count)
             }
         } catch {
             await fail(request.requestId, error)
@@ -684,8 +685,9 @@ actor DemoHostServiceSession: WebSocketSession {
 
     private func conversationOlder(_ request: HostServiceProtocol.ConversationOlder) async {
         do {
+            guard let path = request.path else { throw TranscriptReadError.invalidReference }
             let sessions = try await host.transcriptSessions()
-            guard let fileMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            guard let fileMessages = messages(ofPath: path, in: sessions) else { throw TranscriptReadError.absent }
             guard let page = DemoConversationWire.olderPage(messages: fileMessages, cursor: request.cursor, limit: request.limit) else {
                 throw TranscriptReadError.changed
             }
@@ -727,7 +729,7 @@ actor DemoHostServiceSession: WebSocketSession {
         do {
             let sessions = try await host.transcriptSessions()
             let previews = request.entries.compactMap { entry -> HostServiceProtocol.ConversationPreview? in
-                messages(ofPath: entry.path, in: sessions).map {
+                entry.path.flatMap { messages(ofPath: $0, in: sessions) }.map {
                     DemoConversationWire.preview(key: entry.key, messages: $0, knownVersion: entry.knownVersion)
                 }
             }
