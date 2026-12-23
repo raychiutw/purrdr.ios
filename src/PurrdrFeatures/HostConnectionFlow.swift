@@ -274,6 +274,9 @@ package final class HostConnectionFlow {
         case failed(DisplayedError)
     }
 
+    /// `herdr update` 成功交接之後呼叫:主機清單立刻重讀版本,不等定期重讀。
+    package var onHerdrUpdated: (@MainActor () -> Void)?
+
     /// 連線測試,herdr 太舊才更新,更新後重測;結果是明確的值(主機頁的更新 herdr 頁用)。
     package func ensureHerdrUpToDate(_ draft: HostConnectionDraft) async -> HerdrUpdateResult {
         await test(draft)
@@ -289,6 +292,7 @@ package final class HostConnectionFlow {
     package func updateOutdatedHerdr(_ draft: HostConnectionDraft) async -> HerdrUpdateResult {
         guard case .needsUpdate = phase else { return .notNeeded }
         guard await updateHerdr(draft) else { return herdrUpdateResult(after: phase) }
+        onHerdrUpdated?()
         await test(draft)
         return herdrUpdateResult(after: phase)
     }

@@ -502,6 +502,10 @@ public final class HostEditorModel {
 
     /// 使用者確認後在主機上更新 herdr(macOS／Linux 是 `herdr update --handoff`),再重新測試。
     /// Windows 的伺服器不會交接到新版：先請使用者在主機上重啟伺服器，不馬上重測(重測只會再看到舊版)。
+    /// 主機清單交給連線流程的「herdr 剛更新完」通知。
+    package func setOnHerdrUpdated(_ notify: @escaping @MainActor () -> Void) { flow.onHerdrUpdated = notify }
+    package func herdrUpdated() { flow.onHerdrUpdated?() }
+
     public func updateHerdr() async {
         guard let draft else { return }
         _ = await flow.updateOutdatedHerdr(draft)

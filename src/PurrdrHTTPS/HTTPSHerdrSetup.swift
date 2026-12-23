@@ -29,46 +29,47 @@ extension HTTPSHostConnection: HerdrSetupHosting {
                 _ = try await readSnapshot()
                 return HerdrSetupReport(.ready)
             }
-            let reply = try await sendHerdrSetup { .herdrSetupStatus(.init(requestId: $0)) }
+            let (reply, session) = try await sendHerdrSetup { .herdrSetupStatus(.init(requestId: $0)) }
             guard case .herdrSetupStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
             return report(
-                phase: result.phase, state: result.herdrState, failure: result.failure, detail: result.detail)
+                phase: result.phase, state: result.herdrState, failure: result.failure, detail: result.detail, from: session)
         } catch HostServiceError.herdrUnavailable(let reason) {
             return HerdrSetupReport(.notReady(reason, .idle))
         }
     }
 
     public func startHerdrSetup() async throws -> HerdrSetupReport {
-        let reply = try await sendHerdrSetup { .herdrSetup(.init(requestId: $0)) }
+        let (reply, session) = try await sendHerdrSetup { .herdrSetup(.init(requestId: $0)) }
         guard case .herdrSetupResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        return report(phase: result.phase, state: result.herdrState, failure: result.failure, detail: result.detail)
+        return report(
+            phase: result.phase, state: result.herdrState, failure: result.failure, detail: result.detail, from: session)
     }
 
     /// 整段(含撥號、握手與能力檢查)都在期限內;能力沒宣告就不送。
     private func sendHerdrSetup(
         _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
-    ) async throws -> HostServiceProtocol.ServerMessage {
-        let reply = try await withinDeadline(HostCommandDeadline.standard) { connection in
+    ) async throws -> (reply: HostServiceProtocol.ServerMessage, session: HostServiceSession) {
+        let sent = try await withinDeadline(HostCommandDeadline.standard) { connection in
             let welcome = try await connection.hostServiceInfo()
             guard HostServiceFeature.herdrSetup.isAdvertised(in: welcome.features) else {
                 throw HostServiceError.hostServiceUpdateRequired(.herdrSetup, installedVersion: welcome.hostServiceVersion)
             }
-            return try await connection.sendKeepingErrors(make)
+            return try await connection.sendKeepingSession(make)
         }
-        if case .errorMessage(let message) = reply { throw HTTPSHostConnection.error(for: message) }
-        return reply
+        if case .errorMessage(let message) = sent.reply { throw HTTPSHostConnection.error(for: message) }
+        return sent
     }
 
     private func report(
         phase: HostServiceProtocol.HerdrSetupPhase, state: HostServiceProtocol.HerdrReadiness,
-        failure: HostServiceProtocol.HerdrSetupFailure?, detail: String?
+        failure: HostServiceProtocol.HerdrSetupFailure?, detail: String?, from session: HostServiceSession
     ) -> HerdrSetupReport {
         let unrecognized = state == .unrecognized || phase == .unrecognized || failure == .unrecognized
         guard let reason = HerdrUnreadiness(state) else {
-            noteHerdr(nil)
+            noteHerdr(nil, from: session)
             return HerdrSetupReport(.ready, hasUnrecognizedValue: unrecognized)
         }
-        noteHerdr(reason)
+        noteHerdr(reason, from: session)
         let activity: HerdrSetupActivity = switch phase {
         case .idle, .done, .unrecognized: .idle
         case .installing: .installing
