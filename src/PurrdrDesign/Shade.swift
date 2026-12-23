@@ -30,3 +30,20 @@ struct Shade: Hashable, Sendable {
         self.darkHighContrast = darkHighContrast
     }
 }
+
+/// 四種外觀各一個不透明度(半透明的系統色用)。
+struct Opacity: Hashable, Sendable {
+    var light: Double
+    var dark: Double
+    var lightHighContrast: Double
+    var darkHighContrast: Double
+
+    init(_ light: Double, _ dark: Double, _ lightHighContrast: Double, _ darkHighContrast: Double) {
+        self.light = light
+        self.dark = dark
+        self.lightHighContrast = lightHighContrast
+        self.darkHighContrast = darkHighContrast
+    }
+
+    static let opaque = Opacity(1, 1, 1, 1)
+}

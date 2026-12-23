@@ -289,7 +289,7 @@ enum AccessibilityAuditExclusions {
         },
         Rule(
             types: .contrast,
-            reason: "新增主機引導「開啟 SSH」頁的連結列(`guide.link`、`guide.shareLink`,`secondaryInlineButton`)字色是主色 #6DB19A:#1416 使用者決定 app 綠一律是 icon 綠、"
+            reason: "新增主機引導「開啟 SSH」頁的連結列(`guide.link`、`guide.shareLink`,`secondaryInlineButton`)字色是主色:#1416 使用者決定 app 綠一律是 icon 綠、"
                 + "增加對比模式才換深色值,淺色一般外觀對比低是知情取捨。只排除這一頁連結列(`guide.link`、`guide.shareLink`)範圍內的文字;"
                 + "增加對比的 ≥ 4.5:1 由 `AccessibleColorsTests`、`InlineButtonStyleTests` 守住,其他畫面與文字仍照常稽核"
         ) { issue, context in

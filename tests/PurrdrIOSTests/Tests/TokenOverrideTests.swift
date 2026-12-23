@@ -48,7 +48,6 @@ struct TokenOverrideTests {
         for token in Token.allCases {
             var spec = token.tableSpec
             spec.source = .fixed(Self.fake)
-            spec.elevated = nil
             TokenOverride.$specs.withValue([token: spec]) {
                 for (index, accessor) in (Self.accessors()[token] ?? []).enumerated() {
                     let color = accessor()

@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import PurrdrDesign
 import SwiftUI
 import Testing
 import UIKit
@@ -141,8 +142,13 @@ struct AppAppearanceTests {
             let system = UIColor.secondaryLabel.resolvedColor(with: dark)
             #expect(actual == system, "深色\(highContrast ? "增加對比" : "") 次要文字不是系統 secondaryLabel")
         }
-        #expect(Self.hex(Color.secondaryText, traits: Self.traits(.light)) == "#636366")
-        #expect(Self.hex(Color.secondaryText, traits: Self.traits(.light, highContrast: true)) == "#48484A")
+        let table = TransitionPalette.color("secondary-text")
+        for highContrast in [false, true] {
+            let traits = Self.traits(.light, highContrast: highContrast)
+            let want = table.resolved(TransitionAppearance(dark: false, highContrast: highContrast, elevated: false))
+            guard case .rgb(let value) = want else { Issue.record("淺色應該是表格的值"); continue }
+            #expect(Self.hex(Color.secondaryText, traits: traits) == String(format: "#%02X%02X%02X", value.red, value.green, value.blue))
+        }
     }
 }
 #endif
