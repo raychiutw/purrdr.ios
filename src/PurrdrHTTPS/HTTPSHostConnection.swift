@@ -31,6 +31,12 @@ public actor HTTPSHostConnection: HostConnection {
     private var herdrServerVersion: String?
     /// 這次握手後已讀到過清單(herdr 變成沒好就重算):版本仍不知道時,`herdrVersion()` 不再為它讀清單。
     private var hasListedHerdr = false
+    /// 寫入上面那些 herdr 狀態的那次握手的連線;別條連線晚到的回覆不寫。
+    private var handshakeSession: HostServiceSession?
+    /// 進行中的「讀清單取版本」,併發的 `herdrVersion()` 共用。
+    private var herdrVersionRead: Task<Void, any Error>?
+    /// 走到共用讀取的呼叫數(測試用它確認併發的呼叫都到了)。
+    private(set) var herdrVersionCallers = 0
     private var connecting: Task<HostServiceSession, any Error>?
     private var rejection: RejectedToken?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
@@ -151,7 +157,9 @@ public actor HTTPSHostConnection: HostConnection {
     /// herdr 現在能不能用:握手是初值,之後由查詢結果更新(purrdr.host ADR-0040:變成 ready 後同一條連線直接可用)。
     var herdrReadiness: HerdrUnreadiness? { herdrUnreadiness }
 
-    func noteHerdr(_ unreadiness: HerdrUnreadiness?) {
+    /// `session` 是帶回這則回覆的連線:不是目前這次握手的(晚到的舊回覆)就不寫狀態。
+    func noteHerdr(_ unreadiness: HerdrUnreadiness?, from session: HostServiceSession) {
+        guard handshakeSession === session else { return }
         herdrUnreadiness = unreadiness
         if unreadiness != nil { hasListedHerdr = false }
     }
@@ -162,7 +170,8 @@ public actor HTTPSHostConnection: HostConnection {
     /// 版本不知道、也還沒為它讀過清單。
     var needsHerdrVersionRead: Bool { herdrServerVersion == nil && !hasListedHerdr }
 
-    func noteHerdrList(_ server: HostServiceProtocol.HerdrServer?) {
+    func noteHerdrList(_ server: HostServiceProtocol.HerdrServer?, from session: HostServiceSession) {
+        guard handshakeSession === session else { return }
         hasListedHerdr = true
         noteHerdrServer(server)
     }
@@ -380,6 +389,7 @@ public actor HTTPSHostConnection: HostConnection {
         let dialing = connecting
         connecting = nil
         dialing?.cancel()
+        herdrVersionRead = nil
         // 主機服務在連線結束時停止這條連線的所有追蹤。
         transcriptFollows = [:]
         previewLocations = [:]
@@ -395,13 +405,30 @@ public actor HTTPSHostConnection: HostConnection {
 
     /// 送出請求，主機服務的錯誤訊息原樣回傳(`.errorMessage`),由呼叫端依操作對應成自己的錯誤。
     func sendKeepingErrors(_ make: @Sendable (String) -> HostServiceProtocol.ClientMessage) async throws -> HostServiceProtocol.ServerMessage {
+        try await sendKeepingSession(make).reply
+    }
+
+    /// 同 `sendKeepingErrors`,另外回傳帶回覆的連線(寫入握手狀態時用)。
+    func sendKeepingSession(
+        _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage
+    ) async throws -> (reply: HostServiceProtocol.ServerMessage, session: HostServiceSession) {
         let session = try await liveSession()
         do {
-            return try await session.request(make)
+            return (try await session.request(make), session)
         } catch {
             noteEnding(error, of: session)
             throw error
         }
+    }
+
+    /// 目前不知道版本時讀一次清單;併發的呼叫共用同一次讀取。
+    func readHerdrVersionOnce() async throws {
+        herdrVersionCallers += 1
+        if let herdrVersionRead { return try await herdrVersionRead.value }
+        let reading = Task { _ = try await self.readSnapshot() }
+        herdrVersionRead = reading
+        defer { if herdrVersionRead == reading { herdrVersionRead = nil } }
+        try await reading.value
     }
 
     /// 在這條連線送出請求(呼叫端先在連線上準備好，例如開好串流)。
@@ -576,6 +603,7 @@ public actor HTTPSHostConnection: HostConnection {
                 throw error
             }
             self.welcome = welcome
+            handshakeSession = opened
             herdrUnreadiness = HerdrUnreadiness(welcome.herdrState)
             // 握手時 herdr 沒好的話 `welcome.herdr` 是空值,不可當版本用。
             herdrServerVersion = nil

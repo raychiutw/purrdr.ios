@@ -7,16 +7,17 @@ extension HTTPSHostConnection {
     public func readSnapshot() async throws -> HostSnapshot {
         try await withDeadline(HostCommandDeadline.standard) {
             let welcome = try await self.hostServiceInfo()
+            let session = try await self.liveSession()
             let reply: HostServiceProtocol.ServerMessage
             do {
-                reply = try await self.send(on: self.liveSession(), { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
+                reply = try await self.send(on: session, { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
             } catch HostServiceError.herdrUnavailable(let reason) {
-                await self.noteHerdr(reason)
+                await self.noteHerdr(reason, from: session)
                 throw HostServiceError.herdrUnavailable(reason)
             }
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            await self.noteHerdr(nil)
-            await self.noteHerdrList(result.herdr)
+            await self.noteHerdr(nil, from: session)
+            await self.noteHerdrList(result.herdr, from: session)
             let version = await self.knownHerdrVersion ?? ""
             let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
             return Self.snapshot(from: result, version: version, shellActivityEnabled: shellActivityEnabled)
@@ -99,7 +100,7 @@ extension HTTPSHostConnection {
             _ = try await self.hostServiceInfo()
             let isReady = await self.herdrReadiness == nil
             let needsVersion = await self.needsHerdrVersionRead
-            if !isReady || needsVersion { _ = try await self.readSnapshot() }
+            if !isReady || needsVersion { try await self.readHerdrVersionOnce() }
             return await self.knownHerdrVersion ?? ""
         }
     }

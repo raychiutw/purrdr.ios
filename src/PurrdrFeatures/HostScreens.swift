@@ -88,6 +88,7 @@ public struct HostScreens {
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget, sleep: sleep)
         if let method, editing == nil || editor.isAddingConnection { editor.connectionMethod = method }
         editor.attachTraffic(hosts.trafficProvider)
+        if let id = editing?.id { editor.setOnHerdrUpdated { [weak hosts] in Task { await hosts?.rereadSnapshot(of: id) } } }
         return editor
     }
 

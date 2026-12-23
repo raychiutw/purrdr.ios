@@ -1,6 +1,6 @@
 import Foundation
 import PurrdrCore
-import PurrdrHTTPS
+@testable import PurrdrHTTPS
 import PurrdrTestSupport
 import Synchronization
 import Testing
@@ -142,5 +142,42 @@ struct HTTPSHerdrVersionTests {
         await connection.disconnect()
 
         #expect(try await connection.herdrVersion() == "0.9.4")
+    }
+
+    /// 回覆回來之後、寫入狀態之前重新握手:直接以舊連線呼叫寫入端,順序由這裡指定。
+    @Test("晚到的舊連線回覆不蓋掉新握手的版本與就緒度", arguments: [false, true])
+    func staleRepliesAreIgnored(newHandshakeUnready: Bool) async throws {
+        let host = Host(welcome: "0.9.5")
+        let connection = host.service.connection()
+        let old = try await connection.liveSession()
+        await connection.disconnect()
+        if newHandshakeUnready { host.service.setHerdrState(.notRunning) }
+        _ = try await connection.hostServiceInfo()
+        let version = await connection.knownHerdrVersion
+        let readiness = await connection.herdrReadiness
+
+        await connection.noteHerdrList(.init(version: "0.1.0", protocol: 1, capabilities: []), from: old)
+        await connection.noteHerdr(newHandshakeUnready ? nil : .notRunning, from: old)
+
+        #expect(await connection.knownHerdrVersion == version)
+        #expect(await connection.herdrReadiness == readiness)
+    }
+
+    @Test("併發呼叫 herdrVersion() 共用同一次清單讀取")
+    func concurrentVersionReadsShareOne() async throws {
+        let host = Host(welcome: "")
+        host.list("0.9.6")
+        host.service.hold("agents.list")
+        let connection = host.service.connection()
+
+        async let first = connection.herdrVersion()
+        async let second = connection.herdrVersion()
+        #expect(await pollUntil { await connection.herdrVersionCallers == 2 })
+        #expect(await pollUntil { host.service.heldCount == 1 })
+        host.service.releaseHeld()
+
+        let versions = try await (first, second)
+        #expect(versions == ("0.9.6", "0.9.6"))
+        #expect(host.service.requests(of: "agents.list").count == 1)
     }
 }
