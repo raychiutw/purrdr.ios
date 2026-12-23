@@ -1,7 +1,6 @@
 #if os(iOS)
 import PurrdrCore
-import PurrdrHTTPS
-import PurrdrSSH
+import PurrdrDesign
 import PurrdrTestSupport
 import SwiftUI
 import Testing
@@ -73,7 +72,7 @@ struct AddHostGuideReevaluationTests {
             })
             screen.firstPage = finishedPage
             return screen
-        }, applied: { counter.applied = $0 }))
+        }, applied: { counter.applied = $0 }).appAppearance())
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
 
@@ -81,57 +80,52 @@ struct AddHostGuideReevaluationTests {
         #expect(await pollUntil { counter.pushRowBuilds > 0 && model.notificationOffer != nil }, "完成頁沒有畫出通知列")
 
         /// 換一次閉包,等到 SwiftUI 回報這一輪更新已套用,再把版面排完。
-        func rebuild(_ round: Int) async throws {
+        func rebuild(_ round: Int) async {
             parent.rebuilds = round
             #expect(await pollUntil { counter.applied == round }, "外層的更新沒有套用,這條測試量不到東西")
             window.layoutIfNeeded()
         }
-        // 暖身一次不算:SwiftUI 對每個型別的第一次比較可能還沒準備好比較方式,一律當成改了。
-        try await rebuild(1)
-        let pageBefore = counter.pushRowBuilds
-        let screensBefore = counter.screens
-        try await rebuild(2)
+        // SwiftUI 在背景準備各型別的比較方式,還沒備好前一律當成改了,頭幾次重建不算。
+        // 要等到的是:出現一次「外層重建了引導、完成頁沒有重新求值」。閉包直接放進頁面屬性時永遠等不到。
+        var round = 0
+        let settled = await pollUntil(interval: .milliseconds(50)) {
+            round += 1
+            let pageBefore = counter.pushRowBuilds
+            let screensBefore = counter.screens
+            await rebuild(round)
+            return counter.screens > screensBefore && counter.pushRowBuilds == pageBefore
+        }
 
-        #expect(counter.screens > screensBefore, "外層沒有重建引導,這條測試量不到東西")
-        #expect(counter.pushRowBuilds == pageBefore, "外層重建引導,完成頁跟著重新求值")
+        #expect(settled, "外層重建引導,完成頁跟著重新求值")
     }
 
+    /// 走 HTTPS 路徑到完成頁:配對與連線是 UI 測試用的替身,不連網路。
     private static func finishedModel() async throws -> AddHostGuideModel {
-        let host = FakeHost()
-        let herdr = HerdrInstallation()
-        await host.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
-        await host.expect(HerdrCommand.version(herdr), reply: FakeReply(stdout: Data("herdr 0.9.5\n".utf8)))
-        await host.expect(HerdrCommand.bridge(herdr), reply: .recorded("ping.ndjson"))
-        await host.expect(HerdrCommand.bridge(herdr), reply: .recorded("session.snapshot.ndjson"))
-        await host.expect(HerdrCommand.bridge(herdr), reply: .recorded("integration.list.ndjson"))
-        let makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel = { _, _, _ in host }
-        let tokens = InMemoryDeviceTokenStore()
-        let service = HostServiceAccess(
-            tokens: tokens, pairing: HostServicePairing(), deviceName: "iPhone",
-            makeConnection: { address, source in HTTPSHostConnection(address: address, deviceToken: { try await source.token() }) },
-            gate: OpenDialGate())
+        let base = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
+        let service = HostServiceAccess.uiTesting(base: base)
         let credentials = HostCredentials()
         let environment = RevocationEnvironment(
-            makeChannel: makeChannel, credentials: credentials, hostService: service, pushService: nil,
+            makeChannel: { _, _, _ in InertHostChannel() }, credentials: credentials, hostService: service, pushService: nil,
             trafficMeter: { nil }, diagnostics: .system(category: "hosts"))
         let module = ConnectionCredentials.assemble(
-            store: tokens, adapters: .standard(environment: environment),
+            store: service.tokens, adapters: .standard(environment: environment),
             executor: TaskRetirementExecutor(sleep: Sleeping.task), policy: .standard)
         let model = AddHostGuideModel(
             store: Store(),
             dependencies: HostConnectionDependencies(
                 credentialLifecycle: module, hostService: service.gated(by: module), sshCredentials: credentials,
-                makeChannel: makeChannel, leftoverClearers: HostLeftoverClearers.production, flowSleep: Sleeping.task),
+                makeChannel: { _, _, _ in InertHostChannel() }, leftoverClearers: HostLeftoverClearers.production,
+                flowSleep: Sleeping.task),
             isSignedIn: { true })
         model.choose(.macOS)
-        model.choose(.ssh)
-        model.choose(.tailscale)
+        model.choose(.https)
         model.advance()
-        model.address = "studio-mac"
-        model.username = "ray"
+        model.advance()
+        model.pairAddress = "studio.tail1234.ts.net"
+        model.pairingCode = "K7QM-2XPA"
         model.advance()
         await model.testConnection()
-        _ = try #require(model.save())
+        _ = try #require(model.save(), "沒有存到主機:\(model.phase)")
         #expect(model.step == .finished)
         return model
     }
