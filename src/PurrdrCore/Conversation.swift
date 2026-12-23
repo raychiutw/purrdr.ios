@@ -206,6 +206,73 @@ public struct ToolRunSummary: Sendable, Equatable {
     }
 }
 
+extension ToolRun {
+    /// 畫面上的一段:收合起來的步驟(帶自己的摘要),或直接顯示的提問結果(#1593)。
+    public enum Segment: Sendable, Equatable, Identifiable {
+        case steps(id: String, [ToolStep], ToolRunSummary)
+        case question(id: String, QuestionResult)
+
+        public var id: String {
+            switch self {
+            case .steps(let id, _, _), .question(let id, _): id
+            }
+        }
+    }
+
+    /// 沿用整串展開狀態的那一個收合段的識別。
+    public static let wholeRunSegmentID = "steps-run"
+
+    /// 依紀錄順序分段;沒有提問結果時整串一段、沿用工具串的摘要。步驟數與失敗數只算收合段裡的步驟。
+    ///
+    /// 段的識別同時是展開狀態的鍵(畫面只要比對 `wholeRunSegmentID`),要撐得過往上補舊頁與串流切段:
+    /// - 含 `expansionID` 那一步的收合段沿用整串的展開狀態(那一步是提問時,取它後面最近的一段,沒有才取前面)。
+    /// - 它之前的段只會在往上補頁時長大(結尾固定接著提問),以自己的**最後**一步識別。
+    /// - 它之後的段只會在尾端追加時長大(開頭固定接在提問後),以自己的**第一**步識別。
+    public var segments: [Segment] {
+        var groups: [(steps: [ToolStep], question: (id: String, result: QuestionResult)?)] = []
+        var pending: [ToolStep] = []
+        var anchorGroup: Int?
+        var anchorSeen = false
+        for step in steps {
+            anchorSeen = anchorSeen || step.id == expansionID
+            if let result = step.shownQuestionResult {
+                groups.append((pending, (step.id, result)))
+                pending = []
+            } else {
+                pending.append(step)
+                if anchorSeen, anchorGroup == nil { anchorGroup = groups.count }
+            }
+        }
+        groups.append((pending, nil))
+        let anchor = anchorGroup ?? (anchorSeen ? groups.lastIndex { !$0.steps.isEmpty } : groups.firstIndex { !$0.steps.isEmpty })
+
+        var segments: [Segment] = []
+        for (index, group) in groups.enumerated() {
+            if let first = group.steps.first, let last = group.steps.last, let anchor {
+                let id = index == anchor ? Self.wholeRunSegmentID : "steps-\((index < anchor ? last : first).id)"
+                let summary = group.steps.count == steps.count ? summary : Conversation.summary(of: group.steps)
+                segments.append(.steps(id: id, group.steps, summary))
+            }
+            if let question = group.question {
+                segments.append(.question(id: question.id, question.result))
+            }
+        }
+        return segments
+    }
+}
+
+extension ToolStep {
+    /// 直接顯示在對話裡的提問結果。看不懂(`unknown`)或沒有任何答案時是 `nil`:留在步驟裡照原樣看結果文字。
+    var shownQuestionResult: QuestionResult? {
+        guard case .call(let call) = kind, let result = call.questionResult else { return nil }
+        return switch result.outcome {
+        case .answered: result.answers.isEmpty ? nil : result
+        case .declined, .discuss: result
+        case .unknown: nil
+        }
+    }
+}
+
 /// 對話紀錄訊息 → 畫面項目。
 public enum Conversation {
     /// 訊息 → 畫面項目(行為規格 F5.8):

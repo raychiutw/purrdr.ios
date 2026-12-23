@@ -1969,17 +1969,6 @@
         }
       }
     },
-    "Allowed once" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已允許一次"
-          }
-        }
-      }
-    },
     "Almost Done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3763,17 +3752,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先選擇你自己的主機。範例主機無法傳送通知。"
-          }
-        }
-      }
-    },
-    "Chose an option" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已選擇選項"
           }
         }
       }
@@ -6459,17 +6437,6 @@
         }
       }
     },
-    "Denied" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已拒絕"
-          }
-        }
-      }
-    },
     "Denied, but your note didn’t reach the agent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6488,17 +6455,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已拒絕，但說明沒有送到。說明已放回輸入框，需要的話可以當一般訊息再送。"
-          }
-        }
-      }
-    },
-    "Denied: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已拒絕：%@"
           }
         }
       }
@@ -15258,6 +15214,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "回覆"
+          }
+        }
+      }
+    },
+    "Reply sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已送出回覆"
           }
         }
       }
@@ -24580,17 +24547,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在無法送給這個 Agent。"
-          }
-        }
-      }
-    },
-    "You chose: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你選了：%@"
           }
         }
       }
