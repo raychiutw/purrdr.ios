@@ -7,6 +7,10 @@ extension Token {
         /// 前景出現的底:狀態與破壞性文字。
         let statusBackgrounds: [Token] = [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceSelected, .surfaceRaised]
         let usageBackgrounds: [Token] = [.surfaceChat, .surfaceCard, .surfaceRaised]
+        /// 程式碼只畫在程式碼區塊上。
+        let codeBackgrounds: [Token] = [.surfaceRaised]
+        /// 流量圖:grouped 頁面與它的卡片。
+        let chartBackgrounds: [Token] = [.page, .surfaceCard]
         /// 品牌綠的四值(圖形與控制項著色)。
         let brand = Shade(BrandColor.light, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.darkHighContrast)
 
@@ -149,46 +153,52 @@ extension Token {
             // 淺色系統 `secondaryLabel` 在白底只有 3.4:1,所以淺色自訂;深色的值是約值。
             TokenSpec(
                 source: .systemInDark(.secondaryLabel, Shade(0x636366, 0x8D8D93, 0x48484A, 0xC7C7CC)),
-                role: .text, usage: "承載資訊的次要文字(舊介面)")
+                role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised], usage: "承載資訊的次要文字(舊介面)")
         case .destructiveText:
-            TokenSpec(source: .fixed(Shade(0xD70015, 0xFF8A82, 0x9C0010, 0xFFD3CF)), role: .text, usage: "紅字按鈕(舊介面)")
+            TokenSpec(source: .fixed(Shade(0xD70015, 0xFF8A82, 0x9C0010, 0xFFD3CF)), role: .text, on: [.page, .surfaceCard], usage: "紅字按鈕(舊介面)")
         case .accentTint:
-            TokenSpec(source: .fixed(brand), role: .text, usage: "主色著色(控制項與文字),與 Asset Catalog 的 AccentColor 同值")
+            TokenSpec(source: .fixed(brand), role: .text, on: [.page, .surfaceChat, .surfaceCard, .surfaceList, .surfaceRaised], usage: "主色著色(控制項與文字),與 Asset Catalog 的 AccentColor 同值")
         case .brandSolid:
             TokenSpec(
                 source: .fixed(Shade(BrandColor.dark, BrandColor.dark, BrandColor.dark, BrandColor.dark)),
-                role: .graphic, usage: "圖示的固定品牌綠,不隨外觀變")
+                role: .graphic, on: [.surfaceCard, .surfaceRaised], usage: "圖示的固定品牌綠,不隨外觀變")
         case .dataUsageWifi:
             TokenSpec(
                 source: .fixed(Shade(BrandColor.dataUsageWifi, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.darkHighContrast)),
-                role: .graphic, usage: "流量圖 Wi-Fi")
+                role: .graphic, on: chartBackgrounds, usage: "流量圖 Wi-Fi")
         case .dataUsageCellular:
-            TokenSpec(source: .system(.green, approximation: nil), role: .graphic, usage: "流量圖行動網路")
+            TokenSpec(
+                source: .system(.green, approximation: Shade(0x34C759, 0x30D158, 0x008932, 0x4AD968)),  // colorHex:exempt 系統綠的約值,不是品牌色
+                role: .graphic, on: chartBackgrounds, usage: "流量圖行動網路")
         case .usageTrack:
-            TokenSpec(source: .system(.tertiaryFill, approximation: nil), role: .surface, usage: "用量條與用量環的軌道")
+            TokenSpec(
+                source: .system(
+                    .tertiaryFill, approximation: Shade(0x767680, 0x767680, 0x767680, 0x767680),
+                    opacity: Opacity(0.12, 0.24, 0.2, 0.32)),
+                role: .surface, on: usageBackgrounds, usage: "用量條與用量環的軌道(半透明)")
 
         case .syntaxKeyword:
-            TokenSpec(source: .fixed(Shade(0xA3158F, 0xFF7AB2, 0x7A0B6B, 0xFFCEE2)), role: .text, usage: "程式碼上色:關鍵字")
+            TokenSpec(source: .fixed(Shade(0xA3158F, 0xFF7AB2, 0x7A0B6B, 0xFFCEE2)), role: .text, on: codeBackgrounds, usage: "程式碼上色:關鍵字")
         case .syntaxString:
-            TokenSpec(source: .fixed(Shade(0xB4281C, 0xFF8A7A, 0x8E1B10, 0xFFD1C9)), role: .text, usage: "程式碼上色:字串")
+            TokenSpec(source: .fixed(Shade(0xB4281C, 0xFF8A7A, 0x8E1B10, 0xFFD1C9)), role: .text, on: codeBackgrounds, usage: "程式碼上色:字串")
         case .syntaxComment:
-            TokenSpec(source: .fixed(Shade(0x636366, 0xA4A4AB, 0x48484A, 0xDBDBDF)), role: .text, usage: "程式碼上色:註解")
+            TokenSpec(source: .fixed(Shade(0x636366, 0xA4A4AB, 0x48484A, 0xDBDBDF)), role: .text, on: codeBackgrounds, usage: "程式碼上色:註解")
         case .syntaxNumber:
-            TokenSpec(source: .fixed(Shade(0x1C45C7, 0x8EA8FF, 0x0F2F96, 0xD1DBFF)), role: .text, usage: "程式碼上色:數字")
+            TokenSpec(source: .fixed(Shade(0x1C45C7, 0x8EA8FF, 0x0F2F96, 0xD1DBFF)), role: .text, on: codeBackgrounds, usage: "程式碼上色:數字")
         case .syntaxType:
-            TokenSpec(source: .fixed(Shade(0x0B6B7A, 0x5DD8E8, 0x074A55, 0xA8EEF7)), role: .text, usage: "程式碼上色:型別")
+            TokenSpec(source: .fixed(Shade(0x0B6B7A, 0x5DD8E8, 0x074A55, 0xA8EEF7)), role: .text, on: codeBackgrounds, usage: "程式碼上色:型別")
         case .syntaxFunction:
-            TokenSpec(source: .fixed(Shade(0x2F5F00, 0x9BDB58, 0x204200, 0xC8F29B)), role: .text, usage: "程式碼上色:函式")  // colorHex:exempt 語法色,不是品牌色
+            TokenSpec(source: .fixed(Shade(0x2F5F00, 0x9BDB58, 0x204200, 0xC8F29B)), role: .text, on: codeBackgrounds, usage: "程式碼上色:函式")  // colorHex:exempt 語法色,不是品牌色
         case .syntaxAttribute:
-            TokenSpec(source: .fixed(Shade(0x7C5200, 0xE6B450, 0x5A3B00, 0xF5D993)), role: .text, usage: "程式碼上色:屬性")
+            TokenSpec(source: .fixed(Shade(0x7C5200, 0xE6B450, 0x5A3B00, 0xF5D993)), role: .text, on: codeBackgrounds, usage: "程式碼上色:屬性")
         case .syntaxMeta:
-            TokenSpec(source: .fixed(Shade(0x8A3F00, 0xFFA860, 0x662D00, 0xFFD3A8)), role: .text, usage: "程式碼上色:meta")
+            TokenSpec(source: .fixed(Shade(0x8A3F00, 0xFFA860, 0x662D00, 0xFFD3A8)), role: .text, on: codeBackgrounds, usage: "程式碼上色:meta")
         case .syntaxLiteral:
-            TokenSpec(source: .fixed(Shade(0x6B2FC2, 0xC4A0FF, 0x4E1E96, 0xE4D4FF)), role: .text, usage: "程式碼上色:常值")
+            TokenSpec(source: .fixed(Shade(0x6B2FC2, 0xC4A0FF, 0x4E1E96, 0xE4D4FF)), role: .text, on: codeBackgrounds, usage: "程式碼上色:常值")
         case .syntaxVariable:
-            TokenSpec(source: .fixed(Shade(0x005F8F, 0x6FC3F5, 0x004468, 0xB6E1FA)), role: .text, usage: "程式碼上色:變數")
+            TokenSpec(source: .fixed(Shade(0x005F8F, 0x6FC3F5, 0x004468, 0xB6E1FA)), role: .text, on: codeBackgrounds, usage: "程式碼上色:變數")
         case .syntaxBuiltIn:
-            TokenSpec(source: .fixed(Shade(0x9A1F5E, 0xFF8FC0, 0x75103F, 0xFFCEE2)), role: .text, usage: "程式碼上色:內建")
+            TokenSpec(source: .fixed(Shade(0x9A1F5E, 0xFF8FC0, 0x75103F, 0xFFCEE2)), role: .text, on: codeBackgrounds, usage: "程式碼上色:內建")
 
         case .widgetAvatar1:
             TokenSpec(source: .fixed(Shade(0x8A5A48, 0x8A5A48, 0x6D4739, 0x6D4739)), role: .whiteTextFill, usage: "小工具頭像(Claude Code)")

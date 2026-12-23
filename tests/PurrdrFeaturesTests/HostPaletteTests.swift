@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrDesign
 import Testing
 @testable import PurrdrFeatures
 
@@ -44,7 +45,7 @@ struct HostPaletteTests {
     /// 白字底的圖示色送給後台,不是畫面用色;值仍固定是淺色主色。
     @Test("推播主機圖示送後台的色值不變")
     func pushIconHexStays() {
-        #expect(PushHostIconColor.accent == "#6DB19A")
+        #expect(PushHostIconColor.accent == BrandHex.light)
     }
 }
 

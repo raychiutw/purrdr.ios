@@ -3,9 +3,9 @@ struct TokenSpec: Sendable {
     enum Source: Sendable {
         /// 表格裡的四個值。
         case fixed(Shade)
-        /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,只給對比測試用,
-        /// `nil` 是沒有約值。列按下時的底色也用約值(`TransitionColor.tableValuesOnly`)。
-        case system(SystemColor, approximation: Shade?)
+        /// 系統語意色(深色的 elevated 與「增加對比」跟著系統);`approximation` 是它的約值,給對比測試與設計資料匯出用
+        /// (半透明的系統色再給 `opacity`)。列按下時的底色也用約值(`TransitionColor.tableValuesOnly`)。
+        case system(SystemColor, approximation: Shade, opacity: Opacity = .opaque)
         /// 淺色用表格的值,深色(含增加對比)用系統色;深色的值是約值。
         case systemInDark(SystemColor, Shade)
         /// 沿用另一個 token 的值與 elevated(不含它的系統色)。
@@ -42,24 +42,33 @@ extension Token {
     /// 這個 token 的資料:表格(`tableSpec`),測試可經 `TokenOverride` 替換。
     var spec: TokenSpec { TokenOverride.specs[self] ?? tableSpec }
 
-    /// 表格值(系統色是約值);沒有約值的系統色是 `nil`。
-    var shade: Shade? {
+    /// 表格值(系統色是約值)。
+    var shade: Shade {
         switch spec.source {
         case .fixed(let shade), .systemInDark(_, let shade): shade
-        case .system(_, let approximation): approximation
+        case .system(_, let approximation, _): approximation
         case .alias(let target): target.shade
         }
     }
 
     /// 深色 sheet 裡的值。
-    var elevatedShade: Shade? {
+    var elevatedShade: Shade {
         if let elevated = spec.elevated {
             var result = shade
-            result?.dark = elevated.dark
-            result?.darkHighContrast = elevated.darkHighContrast
+            result.dark = elevated.dark
+            result.darkHighContrast = elevated.darkHighContrast
             return result
         }
         if case .alias(let target) = spec.source { return target.elevatedShade }
         return shade
+    }
+
+    /// 半透明色的不透明度(四種外觀);其餘是不透明。
+    var opacity: Opacity {
+        switch spec.source {
+        case .system(_, _, let opacity): opacity
+        case .alias(let target): target.opacity
+        case .fixed, .systemInDark: .opaque
+        }
     }
 }
