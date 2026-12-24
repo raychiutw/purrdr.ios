@@ -491,6 +491,13 @@ public struct ConversationView: View {
                 manualCommand: model.integrationManualCommand
             )
             .padding(.horizontal, 16)
+        case .sourceUnreadable:
+            ContentUnavailableView {
+                Label("Chat History Isn’t Available", systemImage: "bubble.left.and.bubble.right")
+            } description: {
+                Text("Open \(model.sourceName ?? "") on your host to see this chat.")
+            }
+            .emptyStateLabels()
         case .unsupported:
             ContentUnavailableView {
                 Label("Chat History Isn’t Available", systemImage: "terminal")
