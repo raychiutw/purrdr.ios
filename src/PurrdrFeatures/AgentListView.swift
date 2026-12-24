@@ -485,7 +485,7 @@ struct ConversationScreen: View {
         self.route = route
         self.modeChanged = modeChanged
         // 上次停在終端機就直接以終端機模式開啟(不先閃一下聊天)。
-        if initialMode == .terminal, let makeTerminal {
+        if initialMode == .terminal, conversation.features.terminal, let makeTerminal {
             _terminal = State(initialValue: makeTerminal(conversation.paneID, Self.terminalTitle(of: conversation)))
         }
     }
@@ -501,7 +501,7 @@ struct ConversationScreen: View {
                 // 終端機模式的頂列由終端機畫面自己放(只有「聊天」與字級,#1193)。
                 if terminal == nil {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        usageRing
+                        if model.features.usage { usageRing }
                         terminalButton.iconMonochrome()
                         moreMenu.iconMonochrome()
                     }
@@ -512,7 +512,7 @@ struct ConversationScreen: View {
             .conversationPanelSheet(
                 isPresented: panelBinding(compact: true), model: model, usageSection: usageSection,
                 display: usageContext?.display.display ?? .used)
-            .onChange(of: window?.conversationPanelToggleCount) { showsUsage.toggle() }
+            .onChange(of: window?.conversationPanelToggleCount) { if model.features.usage { showsUsage.toggle() } }
             .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model).interruptionTask() }
             .sheet(isPresented: $isChoosingModel) {
                 ModelSheet(model: model)
@@ -587,7 +587,7 @@ struct ConversationScreen: View {
     /// 頂列終端機按鈕(#844):只在能開終端機時顯示。
     @ViewBuilder
     private var terminalButton: some View {
-        if makeTerminal != nil {
+        if makeTerminal != nil, model.features.terminal {
             PaneSwitchButton(.terminal) { openTerminal() }
         }
     }
@@ -620,7 +620,7 @@ struct ConversationScreen: View {
 
     /// 聊天在畫面上才查方案用量,離開或進背景就停(沒有來源的 Agent 種類不查)。
     private func startUsage() {
-        guard scenePhase == .active else {
+        guard scenePhase == .active, model.features.usage else {
             usageSection?.disappeared()
             return
         }
@@ -649,7 +649,7 @@ struct ConversationScreen: View {
 
     /// 切到終端機模式(頂列「終端機」鈕與 Command-Shift-T)。
     private func openTerminal() {
-        guard let makeTerminal, terminal == nil else { return }
+        guard let makeTerminal, terminal == nil, model.features.terminal else { return }
         endEditing()  // 聊天輸入框的鍵盤先收起,終端機要點了才升起鍵盤(#918)。
         terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model))
         if let window, let route, window.openedTerminal != route { window.openedTerminal = route }

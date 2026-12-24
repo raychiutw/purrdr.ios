@@ -104,6 +104,27 @@ struct AgentSourceConversationTests {
         #expect(await fake.typedCalls == ["readSnapshot"])
     }
 
+    @Test("只能讀的來源聊天:沒有模型與權限模式、停止、送出評論與回覆的入口")
+    func readOnlyCapabilityHidesEntries() async {
+        let page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        var agent = Self.chat([.read])
+        agent.status = .working
+        let setup = await Self.model(agent, pages: [page])
+
+        await setup.model.poll()
+
+        #expect(!setup.model.showsModelCapsule)
+        #expect(!setup.model.supportsPermissionMode)
+        #expect(!setup.model.canStop)
+        #expect(!setup.model.canForceQuit)
+        #expect(!setup.model.showsStopBar)
+        #expect(!setup.model.canReply)
+        #expect(!setup.model.canSendReview)
+        setup.model.draft = "!ls"
+        #expect(!setup.model.isShellMode)
+    }
+
     private static func herdrPane(_ unready: HerdrUnreadiness?) -> HostSnapshot {
         var snapshot = HostSnapshot(
             version: "0.9.5",

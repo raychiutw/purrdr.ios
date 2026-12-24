@@ -143,10 +143,11 @@ extension ConversationModel {
     ) -> ConversationMoreMenuPlan.Input {
         var input = ConversationMoreMenuPlan.Input()
         input.usageSummary = usageSummary
+        input.hasUsage = features.usage
         if supportsPermissionMode {
             input.hasPermissionMode = true
             input.permissionModeSubtitle = (switchingPermissionMode ?? permissionMode ?? .normal).displayName
-        } else if let policy = approvalPolicy {
+        } else if features.modelAndPermission, let policy = approvalPolicy {
             input.hasPermissionMode = true
             input.permissionModeSubtitle = ApprovalPolicySection.displayName(of: policy)
         }

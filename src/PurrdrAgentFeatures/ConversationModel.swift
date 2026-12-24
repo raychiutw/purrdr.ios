@@ -283,7 +283,7 @@ public final class ConversationModel {
         slash.update(draft: draft, caret: caret)
     }
     /// 訊息選單的「回覆」能不能用(#1525):看輸入框能不能送(離線排佇列也算),與草稿有沒有字無關。
-    public var canReply: Bool { !isReadOnly && (hasTarget || canQueueOffline) }
+    public var canReply: Bool { features.composer && (hasTarget || canQueueOffline) }
     /// 引用 Agent 的一整則訊息(#894、#1525 的「回覆」):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
     public func quote(_ text: String) {
         guard let appended = QuoteReply.appending(text, to: draft) else { return }
@@ -363,7 +363,7 @@ public final class ConversationModel {
     }
 
     /// 能不能送出變更頁的評論：與輸入列相同的目標條件(唯讀、離線、送出中都不行)。
-    public var canSendReview: Bool { hasTarget && !isReadOnly && !isSending }
+    public var canSendReview: Bool { hasTarget && features.composer && !isSending }
 
     /// 主機取檔的存取範圍(#225):Agent 的工作目錄、目前對話紀錄裡 Agent 寫出的路徑(#229)、對話紀錄本身(附檔資料夾),
     /// 與使用者 prompt 裡的路徑(只放行 Purrdr 上傳資料夾，#428)。
@@ -407,7 +407,7 @@ public final class ConversationModel {
     /// 輸入列上的附件(主機收下或可能收下時才清)。
     public var attachments: [ComposerAttachment] { composerAttachments.items }
     /// 這台主機能不能附加圖片(有上傳器;目前只有 Unix 主機)。
-    public var canAttachImages: Bool { composerAttachments.isAvailable }
+    public var canAttachImages: Bool { features.attachments }
     public var remainingImageSlots: Int { composerAttachments.remainingSlots }
 
     /// 拿走附件 module 剛產生的提示(沒有就不動既有提示)。
@@ -463,7 +463,7 @@ public final class ConversationModel {
     /// 正在讀取、準備加成附件的檔案(原始檔名);沒有時是 `nil`。
     public var loadingFileName: String? { composerAttachments.loadingFileName }
     /// 能不能附加檔案:有上傳到主機、不是唯讀裝置。
-    public var canAttachFiles: Bool { composerAttachments.canAttachFiles(isReadOnly: isReadOnly) }
+    public var canAttachFiles: Bool { features.attachments && composerAttachments.canAttachFiles(isReadOnly: isReadOnly) }
 
     /// 附加一般檔案:讀進來存手機副本、在輸入列成一張附件卡,送出時才上傳(#352)。已知大小超過上限時不讀內容。
     /// 圖片檔(副檔名 png、jpg…)走圖片附件,與相簿一致。
@@ -475,7 +475,7 @@ public final class ConversationModel {
     /// 影片準備中(取出、壓縮)的進度;沒有時是 `nil`。
     public var videoPreparation: VideoPreparation? { composerAttachments.videoPreparation }
     /// 能不能附加影片:能附加檔案、又有壓縮器。
-    public var canAttachVideos: Bool { composerAttachments.canAttachVideos(isReadOnly: isReadOnly) }
+    public var canAttachVideos: Bool { features.attachments && composerAttachments.canAttachVideos(isReadOnly: isReadOnly) }
 
     /// 附加相簿影片(#474):`load` 取出影片檔(可能要從 iCloud 下載;檔案交給這裡，用完會刪)。
     public func addVideo(displayName: String, load: @escaping @Sendable () async throws -> URL) async {
@@ -638,9 +638,11 @@ public final class ConversationModel {
     private let knownTarget: TranscriptTarget?
     /// 列表看到的對話來源:第一份快照之前就知道不是 herdr 的 Pane。
     private let knownSource: ConversationSource?
-    /// 這段對話能用哪些功能;讀到這個 Agent 之後以快照為準。
+    /// 這段對話能用哪些入口;讀到這個 Agent 之後以快照為準。
     public var features: ConversationFeatures {
-        ConversationFeatures(source: currentAgent.map(\.source) ?? knownSource)
+        ConversationFeatures(
+            source: currentAgent.map(\.source) ?? knownSource, isReadOnly: isReadOnly,
+            supportsAttachments: composerAttachments.isAvailable)
     }
     private let drafts: DraftStore
     private let delivery: PromptDelivery
@@ -1392,7 +1394,7 @@ public final class ConversationModel {
     /// 主機服務太舊,沒有 `screen_requests`:這個 Agent 在等你,但沒有 hook 的 Pane 不會有結構化請求,app 也不讀畫面。
     /// 顯示白話提示更新主機服務(只有能力已讀到、Agent 確實卡住、沒有卡片可答時;離線時不提示)。
     public var needsHostServiceUpdateToAnswer: Bool {
-        guard let requests = agentRequests, requests.needsScreenRequestsUpdate, !isOffline, agentStatus == .blocked else { return false }
+        guard features.herdrPane, let requests = agentRequests, requests.needsScreenRequestsUpdate, !isOffline, agentStatus == .blocked else { return false }
         return !requests.board.cards.contains { $0.request.paneId == paneID && $0.isAwaiting }
     }
 
@@ -1691,12 +1693,12 @@ public final class ConversationModel {
 
     /// Shell 模式(F6.4):Claude 聊天的草稿以 `!` 開頭，輸入列上方提示會在 agent 的 shell 執行。
     public var isShellMode: Bool {
-        guard let kind = currentAgent?.kind else { return false }
+        guard features.slash, let kind = currentAgent?.kind else { return false }
         return PromptDelivery.isShellCommand(draft, kind: kind)
     }
 
     /// 停止只在 working 時;**永不對 blocked 的 agent**(中斷可能把問題關掉,F6.7)。
-    public var canStop: Bool { agentStatus == .working && !isStopping && !isReadOnly && !isOffline }
+    public var canStop: Bool { features.stop && agentStatus == .working && !isStopping && !isOffline }
 
     public var composerActionMode: ComposerActionMode {
         ComposerActionMode(canSend: canSend, canStop: canStop, isSending: isSending)
@@ -1709,7 +1711,7 @@ public final class ConversationModel {
 
     /// 輸入卡片最上面的停止列(#220):工作中或有停止進度、結果時;唯讀、離線時沒有。
     public var showsStopBar: Bool {
-        !isReadOnly && !isOffline && (agentStatus == .working || stopPhase != nil)
+        features.stop && !isOffline && (agentStatus == .working || stopPhase != nil)
     }
 
     /// 輪詢讀到狀態後：agent 不在工作就收起失敗結果;「無法確認」此時已確認，仍在工作就換成仍在工作。
@@ -1772,7 +1774,7 @@ public final class ConversationModel {
     }
 
     /// 強制結束同停止，只對 working 的 agent;唯讀、離線時不可用(#220)。
-    public var canForceQuit: Bool { agentStatus == .working && !isReadOnly && !isOffline }
+    public var canForceQuit: Bool { features.stop && agentStatus == .working && !isOffline }
 
     /// 離線，但知道對象(上次讀到的 Agent),送出會排進離線佇列。
     public var canQueueOffline: Bool {
@@ -1818,7 +1820,7 @@ public final class ConversationModel {
 
     /// 這段文字是不是要開控制項 sheet 的指令:恰好是 `/model` 或 `/effort`、Claude Code 聊天、主機沒有被判定缺 `agent.controls`。
     private func opensControlsSheet(for text: String) -> Bool {
-        guard text == "/model" || text == "/effort", isClaudeChat, !controlsNeedHostUpdate else { return false }
+        guard text == "/model" || text == "/effort", features.modelAndPermission, isClaudeChat, !controlsNeedHostUpdate else { return false }
         return true
     }
 
@@ -2037,7 +2039,7 @@ public final class ConversationModel {
     }
 
     /// 背景子代理停得了:主回合可能已經閒置,所以不看 `agentStatus`。
-    private var canStopBackground: Bool { !isStopping && !isReadOnly && !isOffline }
+    private var canStopBackground: Bool { features.stop && !isStopping && !isOffline }
 
     /// 「已停止,但背景子代理還在跑」之後,使用者要連它們一起停:先問。
     public func requestBackgroundStop() {
@@ -2384,7 +2386,7 @@ public final class ConversationModel {
     public static func effortName(of level: String) -> String? { AgentControls.effortName(of: level) }
 
     /// 模型膠囊要顯示:Claude(可切換),或 Codex 有讀到目前模型(只顯示、說明不能在 app 內切換,#384)。
-    public var showsModelCapsule: Bool { controls.showsModelCapsule }
+    public var showsModelCapsule: Bool { features.modelAndPermission && controls.showsModelCapsule }
 
     /// 能開模型選擇:沒有停用原因(唯讀、離線、等你回覆、工作中、主機服務太舊、這個 Agent 不能切)、沒有送出中。
     /// 可選的模型來自模型目錄(`modelChoices`);切換由主機執行(#1407)。
@@ -2523,7 +2525,7 @@ public final class ConversationModel {
     public var isSwitchingPermissionMode: Bool { controlSwitcher.isSwitchingPermissionMode }
 
     /// 主機回報這個 Agent 有權限模式(`unsupported` 就沒有)。
-    public var supportsPermissionMode: Bool { controls.supportsPermissionMode }
+    public var supportsPermissionMode: Bool { features.modelAndPermission && controls.supportsPermissionMode }
 
     /// 膠囊可以操作:讀到目前模式、沒在切換、沒有停用原因;唯讀裝置不行(畫面說明)。
     public var canSwitchPermissionMode: Bool { controls.canSwitchPermissionMode(isSwitching: controlSwitcher.isSwitching) }

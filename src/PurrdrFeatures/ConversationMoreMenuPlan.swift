@@ -21,6 +21,7 @@ struct ConversationMoreMenuPlan: Equatable {
 
     struct Input: Equatable {
         var usageSummary: UsageSummary?
+        var hasUsage = true
         var hasPermissionMode = false
         var permissionModeSubtitle: String?
         var hasModel = false
@@ -42,7 +43,7 @@ struct ConversationMoreMenuPlan: Equatable {
             Entry(item: item, subtitle: disabledReason ?? subtitle, disabledReason: disabledReason)
         }
 
-        var first = [entry(.usage, input.usageSummary.map { $0.menuSubtitle })]
+        var first: [Entry] = input.hasUsage ? [entry(.usage, input.usageSummary.map { $0.menuSubtitle })] : []
         if input.hasPermissionMode {
             first.append(entry(.permissionMode, input.permissionModeSubtitle, disabledReason: readOnly))
         }
