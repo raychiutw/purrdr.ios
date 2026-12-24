@@ -10,7 +10,7 @@ struct StopPhaseDetailTests {
         "只有其他來源的「已要求停止」多一句",
         arguments: [
             (StopPhase.requested, true, "Waiting for the agent to stop."),
-            (.requested, false, "Waiting for the agent to stop. Background work may stop too, and queued messages are paused first."),
+            (.requested, false, "Waiting for the agent to stop. Background work may stop too, and queued messages are paused."),
             (.failed, true, "Check the connection and try again."),
             (.failed, false, "Check the connection and try again."),
         ])

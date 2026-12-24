@@ -488,13 +488,15 @@ public actor DemoHost: HostChannel {
         guard agentSource == .available else { return false }
         prompts += 1
         appended[DemoTranscripts.orca.sessionID, default: []] += DemoTranscripts.orcaReply(to: text, number: prompts, at: Date())
-        isOrcaWorking = true
+        // 「ask approval」停在等回答,不進入工作中。
+        let waits = await agentRequests.openSourceApproval(text: text, paneID: DemoTranscripts.orca.paneID)
+        isOrcaWorking = !waits
         await notifyAgentSourcesChanged()
         return true
     }
 
     /// 其他來源的對話有變動:像主機服務一樣送 `agent_sources.changed`,app 重讀清單。
-    private func notifyAgentSourcesChanged() async {
+    func notifyAgentSourcesChanged() async {
         let event = #"{"event":"agent_sources.changed","data":{}}"#
         for bridge in bridges {
             await bridge.session?.emit(Data((event + "\n").utf8))

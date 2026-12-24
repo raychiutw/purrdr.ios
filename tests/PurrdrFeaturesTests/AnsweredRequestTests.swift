@@ -177,7 +177,7 @@ struct AnsweredRequestTests {
     func timedOutApprovalKeepsCard() async throws {
         let f = try await Self.fixture(pending: [Self.permission("a")])
         defer { f.observing.cancel() }
-        f.host.receipt.withLock { $0 = .init(timedOut: true) }
+        f.host.receipt.withLock { $0 = .init(outcome: .timedOut) }
 
         #expect(await f.requests.answer(.allowOnce, forPane: Self.paneID) == .timedOut)
 

@@ -10,6 +10,7 @@ import PurrdrCore
 ///   (`source: screen`,沒有 hook 的 Pane,ADR-0037)。
 /// - `-demoCodexRequests` 情境(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡(選項一律空,帶工作資料夾);
 ///   答了之後接著開一張提問卡(`discuss_available` 為 false、選項附描述)。拒絕並附理由時,主機回報理由沒送到 Codex。
+/// - 在 Orca 的對話送出「ask approval」(#1606):其他來源的核准(主機給的選項),答了之後接著一題提問。
 /// 範例文字是自己寫的;狀態只在記憶體。
 actor DemoAgentRequests {
     /// 推給訂閱者的變化。
@@ -36,6 +37,8 @@ actor DemoAgentRequests {
     static let codexPermissionRequestID = "demo-permission-codex"
     static let codexQuestionRequestID = "demo-question-codex"
     static let codexPaneID = "w3:p1"
+    static let sourcePermissionRequestID = "demo-source-permission"
+    static let sourceQuestionRequestID = "demo-source-question"
     private static let sessionID = "d3m0d3m0-0000-4000-8000-000000000001"
 
     private var entries: [Entry] = []
@@ -62,6 +65,23 @@ actor DemoAgentRequests {
 
     func unsubscribe(_ id: UUID) {
         subscribers.removeValue(forKey: id)?.finish()
+    }
+
+    /// 這個 Pane 有沒有還在等的請求(其他來源對話的狀態靠它)。
+    func isWaiting(paneID: String) -> Bool {
+        entries.contains { $0.request.paneId == paneID }
+    }
+
+    /// 其他來源的對話送出「ask approval」:開一張核准;其他文字回 `false`。
+    func openSourceApproval(text: String, paneID: String) -> Bool {
+        guard text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "ask approval" else { return false }
+        let request = HostServiceProtocol.AgentRequest(
+            agentRequestId: Self.sourcePermissionRequestID, kind: .permission, paneId: paneID, sessionId: "",
+            openedAt: Int(Date().timeIntervalSince1970), permission: Self.sourcePermission, source: .agentSource)
+        entries.removeAll { $0.request.paneId == paneID }
+        entries.append(Entry(request: request, isRace: false))
+        broadcast(.opened(request))
+        return true
     }
 
     /// 送出的 prompt 是觸發語就開一個提問;回傳是否開了。
@@ -119,6 +139,13 @@ actor DemoAgentRequests {
             let question = HostServiceProtocol.AgentRequest(
                 agentRequestId: Self.codexQuestionRequestID, kind: .question, paneId: paneID, sessionId: Self.sessionID,
                 openedAt: Int(Date().timeIntervalSince1970), question: Self.codexQuestion)
+            entries.append(Entry(request: question, isRace: false))
+            broadcast(.opened(question))
+        }
+        if id == Self.sourcePermissionRequestID {
+            let question = HostServiceProtocol.AgentRequest(
+                agentRequestId: Self.sourceQuestionRequestID, kind: .question, paneId: paneID, sessionId: "",
+                openedAt: Int(Date().timeIntervalSince1970), question: Self.sourceQuestion, source: .agentSource)
             entries.append(Entry(request: question, isRace: false))
             broadcast(.opened(question))
         }
@@ -192,6 +219,24 @@ actor DemoAgentRequests {
                     .init(label: "Personal", description: "Everything else."),
                 ],
                 multiSelect: false, allowOther: false)
+        ],
+        discussAvailable: false)
+
+    /// 其他來源的核准:選項與語意照主機給的,「Stop」是結束這一輪、不是拒絕。
+    private static let sourcePermission = HostServiceProtocol.PermissionContent(
+        toolName: "Bash", toolInputJson: #"{"command":"npm run seed"}"#,
+        options: [
+            .init(index: 0, suggestionJson: "{}", label: "Allow", semantic: .allow),
+            .init(index: 1, suggestionJson: "{}", label: "Allow for this session", semantic: .allow, persistent: true),
+            .init(index: 2, suggestionJson: "{}", label: "Stop", semantic: .other, description: "Ends this turn."),
+        ],
+        preview: .init(state: .found, kind: .command, text: "npm run seed"))
+
+    private static let sourceQuestion = HostServiceProtocol.QuestionContent(
+        questions: [
+            .init(
+                question: "Which herb should be first?", header: "Herb",
+                options: [.init(label: "Basil"), .init(label: "Mint")], multiSelect: false, allowOther: false)
         ],
         discussAvailable: false)
 

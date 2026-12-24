@@ -13,7 +13,12 @@ public final class QuestionCardModel {
         case terminalOnly
         /// 畫面已變、這張請求過期:草稿還在,等主機送來新的請求。
         case screenChanged
+        case requestChanged
+        case rejected(String)
     }
+
+    /// 能不能取消或跳過這題;其他對話來源只收回答(要停下來用聊天的停止)。
+    public var offersCancel: Bool { requests?.source(forRequest: requestID) != .agentSource }
 
     public private(set) var session: QuestionAnswerSession
     public private(set) var isSending = false
@@ -82,7 +87,7 @@ public final class QuestionCardModel {
     }
 
     public func cancel() async {
-        guard canSend else { return }
+        guard canSend, offersCancel else { return }
         await submit(.cancel, answers: [], note: nil)
     }
 
@@ -96,6 +101,8 @@ public final class QuestionCardModel {
         case .failed: failure = .sendFailed
         case .terminalOnly: failure = .terminalOnly
         case .screenChanged: failure = .screenChanged
+        case .requestChanged: failure = .requestChanged
+        case .rejected(let text): failure = .rejected(text)
         default: break
         }
     }

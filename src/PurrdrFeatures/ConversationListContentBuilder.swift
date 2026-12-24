@@ -12,6 +12,7 @@ enum ConversationListContentBuilder {
     static func isEmptyState(_ model: ConversationModel) -> Bool {
         model.isHoldingForOpen || model.phase == .missingSession || model.phase == .needsIntegration
             || model.entries.isEmpty && model.pendingItems.isEmpty && model.approvalCard == nil && !model.needsHostServiceUpdateToAnswer
+            && model.answerAtSourceName == nil && !model.isReadingSourceRequest
             && !model.showsWorkingIndicator
     }
 
@@ -45,7 +46,8 @@ enum ConversationListContentBuilder {
         let turnHeader = agentTurnHeader(model)
         let pendingItems = model.pendingItems.filter { rendersPendingRow($0, model: model) }
         let noticeText = model.sendWhenDone?.notice
-        let showsPrompt = model.approvalCard != nil || model.needsHostServiceUpdateToAnswer
+        let sourceHint = model.answerAtSourceName != nil || model.isReadingSourceRequest
+        let showsPrompt = model.approvalCard != nil || model.needsHostServiceUpdateToAnswer || sourceHint
         let showsWorking = model.showsWorkingIndicator && model.workingSince != nil
         let showsOlder = !isEmptyState
 
@@ -61,7 +63,7 @@ enum ConversationListContentBuilder {
         if let noticeText { rowContents[ChatListRowPlan.noticeID] = .notice(noticeText) }
         if showsPrompt { rowContents[ChatListRowPlan.promptID] = .prompt(
             cardID: model.approvalCard?.id, isAwaiting: model.approvalCard?.isAwaiting == true,
-            needsUpdate: model.needsHostServiceUpdateToAnswer) }
+            needsUpdate: model.needsHostServiceUpdateToAnswer, sourceHint: model.answerAtSourceName ?? (model.isReadingSourceRequest ? "" : nil)) }
         if showsWorking { rowContents[ChatListRowPlan.workingID] = .working }
 
         let ids = ChatListRowPlan.ids(

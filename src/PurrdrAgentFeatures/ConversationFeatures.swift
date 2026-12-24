@@ -31,11 +31,17 @@ public struct ConversationFeatures: Equatable, Sendable {
     /// Send When Done 佇列。
     public var sendWhenDone: Bool
     public var gitChanges: Bool
+    /// 能不能回答核准與提問(唯讀裝置不能)。
+    public var answer: Bool
+    /// 來源沒有回答能力:請使用者到那個工具回答(唯讀裝置也一樣看得到這句)。
+    public var answerAtSource: Bool
 
     public init(
         herdrPane: Bool, composer: Bool, stop: Bool, terminal: Bool, attachments: Bool, slash: Bool, usage: Bool,
-        modelAndPermission: Bool, forceQuit: Bool, sendWhenDone: Bool, gitChanges: Bool
+        modelAndPermission: Bool, forceQuit: Bool, sendWhenDone: Bool, gitChanges: Bool, answer: Bool, answerAtSource: Bool
     ) {
+        self.answer = answer
+        self.answerAtSource = answerAtSource
         self.forceQuit = forceQuit
         self.sendWhenDone = sendWhenDone
         self.gitChanges = gitChanges
@@ -73,6 +79,9 @@ public struct ConversationFeatures: Equatable, Sendable {
             // 其他來源排隊時主機要比對 session,沒有 session 的對話排不進去。
             sendWhenDone: herdr || (sends && hasSession),
             // 主機只接受 herdr 回報的工作資料夾。
-            gitChanges: herdr)
+            gitChanges: herdr,
+            answer: !isReadOnly && (herdr || capabilities.contains(.answer)),
+            // 能力清單會隨請求出現與收回:沒有 `answer` 時不管唯不唯讀都請使用者到那裡回答。
+            answerAtSource: !herdr && origin != nil && !capabilities.contains(.answer))
     }
 }
