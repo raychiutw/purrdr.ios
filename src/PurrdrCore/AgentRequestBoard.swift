@@ -10,6 +10,9 @@ public enum AgentRequestUpdate: Sendable, Equatable {
 
 /// 權限請求的回答選擇。
 public enum PermissionChoice: Sendable, Equatable {
+    /// 附帶文字(拒絕理由、選項的補充)的字數上限,去掉前後空白後以 Unicode 純量計(purrdr.host `check_deny_message`)。
+    public static let noteCharacterLimit = 2_000
+
     case allowOnce
     case deny
     /// 拒絕並附上理由(`welcome.features` 有 `deny_reason` 才送理由;主機收下後交給 Agent,Agent 依理由繼續這一輪,#900)。
@@ -52,12 +55,24 @@ public protocol AgentRequestHosting: Sendable {
     /// 主機有沒有宣告這項能力(`HostConnection.hostAdvertises` 同一個入口);連上前或不知道是 `nil`。
     func hostAdvertises(_ feature: HostServiceFeature) async -> Bool?
     func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error>
+    /// 目前在等的請求(只讀一次;回答結果不明時向主機要最新狀態)。
+    func pendingAgentRequests() async throws -> [HostServiceProtocol.AgentRequest]
     func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt
     /// 回答提問(`question.answer`)。請求已結束丟 `AgentRequestError.gone`;結果以對話紀錄為準。
     func answerQuestion(
         agentRequestID: String, action: HostServiceProtocol.QuestionAction,
         answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
     ) async throws -> HostServiceProtocol.QuestionAnswerResult
+}
+
+extension AgentRequestHosting {
+    public func pendingAgentRequests() async throws -> [HostServiceProtocol.AgentRequest] {
+        // 訂閱的第一項就是目前的清單;拿到就放掉串流(連帶退訂)。
+        for try await update in try await subscribeToAgentRequests() {
+            if case .snapshot(let pending) = update { return pending }
+        }
+        throw HostServiceError.unexpectedResponse
+    }
 }
 
 /// 請求結束後卡片的結果。
@@ -96,6 +111,8 @@ public enum AgentRequestResolution: Sendable, Equatable {
 public struct AgentRequestCard: Sendable, Equatable, Identifiable {
     public var request: HostServiceProtocol.AgentRequest
     public var resolution: AgentRequestResolution?
+    /// 這支裝置的回答結果不明(`.unconfirmed`),等主機最新的清單:仍在等就重新打開,不在了就收掉。
+    public fileprivate(set) var awaitsHostState = false
     public var id: String { request.agentRequestId }
 
     public init(request: HostServiceProtocol.AgentRequest, resolution: AgentRequestResolution? = nil) {
@@ -103,6 +120,8 @@ public struct AgentRequestCard: Sendable, Equatable, Identifiable {
         self.resolution = resolution
     }
     public var isAwaiting: Bool { resolution == nil }
+    /// 已經有定論:不在等,也不用再等主機的清單。
+    public var isSettled: Bool { !isAwaiting && !awaitsHostState }
     /// 卡片要不要出現在對話裡:還在等,或結束了但有結果要說明(`AgentRequestResolution.showsResult`)。
     public var isVisible: Bool { resolution?.showsResult ?? true }
 }
@@ -140,6 +159,7 @@ public struct AgentRequestBoard: Sendable, Equatable {
             for index in cards.indices where cards[index].isAwaiting && !pendingIDs.contains(cards[index].id) {
                 cards[index].resolution = .gone
             }
+            reconcileUnknownOutcomes(pending: pending)
             for request in pending { open(request) }
         case .opened(let request):
             open(request)
@@ -157,6 +177,7 @@ public struct AgentRequestBoard: Sendable, Equatable {
                 }
             }
             cards[index].resolution = incoming
+            if cards[index].awaitsHostState { settleUnknown(id) }
         }
         trimResolved()
     }
@@ -173,13 +194,46 @@ public struct AgentRequestBoard: Sendable, Equatable {
         cards[index].resolution = resolution
     }
 
+    /// 回答可能已寫出、沒收到回覆。主機的結束通知比這個早到時以主機為準。
+    public mutating func markOutcomeUnknown(_ id: String) {
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        cards[index].resolution = .unconfirmed
+        cards[index].awaitsHostState = true
+    }
+
+    /// 只處理結果不明的卡:主機仍在等就重新打開;不在了、又分不出是答到了還是逾時,就說主機不再等(不說已回答)。
+    /// 別的卡不動,所以晚到的清單不會蓋掉之後才推來的請求。
+    public mutating func reconcileUnknownOutcomes(pending: [HostServiceProtocol.AgentRequest]) {
+        let pendingIDs = Set(pending.map(\.agentRequestId))
+        for id in cards.filter(\.awaitsHostState).map(\.id) {
+            guard let index = cards.firstIndex(where: { $0.id == id }) else { continue }
+            if pendingIDs.contains(id) {
+                cards[index].resolution = nil
+                cards[index].awaitsHostState = false
+            } else {
+                cards[index].resolution = .gone
+                settleUnknown(id)
+            }
+        }
+    }
+
+    /// 結果不明的卡有定論了。同一個 Pane 已經有更新的請求時,它的說明沒有用了,直接拿掉(免得新卡收掉後又冒出來)。
+    private mutating func settleUnknown(_ id: String) {
+        guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+        cards[index].awaitsHostState = false
+        let paneID = cards[index].request.paneId
+        if cards[(index + 1)...].contains(where: { $0.request.paneId == paneID }) { cards.remove(at: index) }
+    }
+
     public mutating func dismiss(_ id: String) {
         cards.removeAll { $0.id == id }
     }
 
     /// 這個 Pane 最新、要顯示的一張卡(已回答而收掉的不算,但仍留在 `cards` 記住識別碼,晚到的事件不會讓它重新出現)。
     public func card(forPane paneID: String) -> AgentRequestCard? {
-        cards.last { $0.request.paneId == paneID && $0.isVisible }
+        let pane = cards.filter { $0.request.paneId == paneID }
+        // 結果不明的舊卡被更新的請求蓋過就不再顯示。
+        return pane.last { $0.isVisible && (!$0.awaitsHostState || $0.id == pane.last?.id) }
     }
 
     private mutating func open(_ request: HostServiceProtocol.AgentRequest) {
@@ -188,7 +242,7 @@ public struct AgentRequestBoard: Sendable, Equatable {
             return
         }
         // 同一個 Pane 有新請求,舊的已結束卡就沒必要留著。
-        cards.removeAll { $0.request.paneId == request.paneId && !$0.isAwaiting }
+        cards.removeAll { $0.request.paneId == request.paneId && $0.isSettled }
         cards.append(AgentRequestCard(request: request, resolution: nil))
     }
 

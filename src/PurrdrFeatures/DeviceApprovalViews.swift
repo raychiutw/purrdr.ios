@@ -103,9 +103,15 @@ struct DeviceApprovalInterruptions: ViewModifier {
                 summary: String(localized: "“\(request.deviceName)” wants to use \(source.name)."),
                 view: {
                     AnyView(DeviceApprovalSheet(hostName: source.name, request: request, model: source.model,
-                                                onLater: { center.postpone(id) }))
+                                                onLater: {
+                                                    source.model.dismissUnconfirmed(request.id)
+                                                    center.postpone(id)
+                                                }))
                 },
-                dismissed: { center.postpone(id) }))
+                dismissed: {
+                    source.model.dismissUnconfirmed(key.requestID)
+                    center.postpone(id)
+                }))
         case .ended(let host, let notice):
             guard let source = sources.first(where: { $0.host == host }) else { return nil }
             let id = AppInterruptionID.deviceApprovalEnded(host)
@@ -126,7 +132,7 @@ struct DeviceApprovalInterruptions: ViewModifier {
         case .tooManyWrongCodes(let name):
             String(localized: "Too many wrong numbers, so “\(name)” wasn’t added. It can try again with a new pairing code.")
         case .alreadyEnded:
-            String(localized: "This request has already ended.")
+            String(localized: "This request has already ended. Check whether the other device is connected.")
         }
     }
 }
@@ -213,7 +219,7 @@ struct DeviceApprovalSheet: View {
                         Text("Look at the other device. Type the number it shows.")
                             .textCase(nil)
                     }
-                    if let notice {
+                    if let notice = model.isUnconfirmed(request.id) ? Self.unconfirmedNotice : notice {
                         Section {
                             ErrorLabel(notice.text, area: "DeviceApprovalSheet", error: notice.descriptor)
                                 .accessibilityIdentifier("deviceApproval.notice")
@@ -222,11 +228,11 @@ struct DeviceApprovalSheet: View {
                     Section {
                         Button("Allow") { Task { await approve() } }
                             .listAction()
-                            .disabled(!DeviceApprovalFeature.isValidCode(code) || isSending)
+                            .disabled(!DeviceApprovalFeature.isValidCode(code) || isSending || model.availability != .canAnswer)
                             .accessibilityIdentifier("deviceApproval.allow")
                         Button("Don’t Allow", role: .destructive) { Task { await deny() } }
                             .destructiveListAction()
-                            .disabled(isSending)
+                            .disabled(isSending || model.availability != .canAnswer)
                             .accessibilityIdentifier("deviceApproval.deny")
                     }
                 }
@@ -251,6 +257,12 @@ struct DeviceApprovalSheet: View {
         .accessibilityIdentifier("deviceApproval.sheet")
     }
 
+    private static var unconfirmedNotice: DisplayedError {
+        DisplayedError(
+            String(localized: "Couldn’t tell whether your answer got through. Check the other device."),
+            category: "DeviceApproval", code: "unconfirmed")
+    }
+
     private func approve() async {
         isSending = true
         defer { isSending = false }
@@ -267,6 +279,9 @@ struct DeviceApprovalSheet: View {
         switch outcome {
         case .approved, .denied, .closed, .inProgress:
             break  // 請求離開清單,畫面自己收起來(連點的第二次不提示,以第一次的結果為準)
+        case .unconfirmed:
+            code = ""  // 不沿用舊輸入
+            notice = Self.unconfirmedNotice  // 主機最新清單解除不明狀態後,說明仍留到使用者重新輸入
         case .invalidCode:
             notice = DisplayedError(String(localized: "Type the 6 digits shown on the other device."), category: "DeviceApproval", code: "invalidCode")
         case .codeMismatch:
