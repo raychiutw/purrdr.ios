@@ -491,7 +491,10 @@ public final class HostsModel {
             case .failed(let message): status = .offline(message: message, lastConnected: list?.updates.lastLoadedAt)
             case .herdrNotReady(let reason): status = .herdrNotReady(reason)
             case .loaded:
-                if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
+                // 只靠其他來源列得出清單時,herdr 的提醒照樣留在主機頁(#1580)。
+                if let reason = list?.snapshot?.herdrUnreadiness {
+                    status = .herdrNotReady(reason)
+                } else if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
                     status = .herdrTooOld(version: herdrVersion)
                 } else if let id, state(for: id).readOnly.isReadOnly {
                     status = .readOnly
@@ -508,7 +511,7 @@ public final class HostsModel {
             offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host ?? configuration?.hostService?.hostName, error: error)
         }
         return HostOverview(
-            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
+            sources: list?.updates.agentSources ?? [], offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
             // 這支裝置的唯讀只看 `HostState`,和 herdr 好不好無關(herdr 沒好時狀態不是 `.readOnly`,#1580)。
             isReadOnlyDevice: id.map { state(for: $0).readOnly.isReadOnly } ?? false, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
@@ -2256,6 +2259,8 @@ public struct HostOverview: Equatable, Sendable {
         case herdrNotReady(HerdrUnreadiness)
     }
 
+    /// 主機上已設定的其他對話來源(herdr 以外)與狀態;沒設定是空陣列(#1603)。
+    package var sources: [AgentSourceStatus] = []
     /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
     package var offlineDiagnosis: ConnectionDiagnosis?
     public var host: HostSelection

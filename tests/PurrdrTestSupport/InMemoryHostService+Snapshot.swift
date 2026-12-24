@@ -88,6 +88,16 @@ extension HostServiceProtocol.AgentsListResult {
                     capabilities: agent.source?.capabilities.compactMap { HostServiceProtocol.AgentCapability(rawValue: $0.rawValue) },
                     conversation: agent.conversationReference)
             },
+            agentSources: snapshot.agentSources.isEmpty ? nil : snapshot.agentSources.map { source in
+                let state: HostServiceProtocol.AgentSourceState = switch source.state {
+                case .available: .available
+                case .notRunning: .notRunning
+                case .reconnectRequired: .reconnectRequired
+                case .unsupportedVersion: .unsupportedVersion
+                case .unknown: .unrecognized
+                }
+                return .init(id: source.id, name: source.name, state: state)
+            },
             herdrState: snapshot.herdrUnreadiness.flatMap { unreadiness in
                 [HostServiceProtocol.HerdrReadiness.notInstalled, .notRunning, .unknown].first { HerdrUnreadiness($0) == unreadiness }
             })

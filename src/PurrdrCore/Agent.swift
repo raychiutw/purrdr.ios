@@ -128,6 +128,28 @@ public struct Workspace: Sendable, Equatable, Identifiable {
     }
 }
 
+/// 一個已設定的對話來源目前的狀態。名稱與識別碼都由主機給,app 只拿來顯示與帶進指令,不依它分支。
+public struct AgentSourceStatus: Sendable, Equatable, Hashable, Identifiable {
+    public enum State: Sendable, Equatable, Hashable {
+        case available
+        case notRunning
+        case reconnectRequired
+        case unsupportedVersion
+        /// 不認得的值(較新的主機服務)。
+        case unknown
+    }
+
+    public var id: String
+    public var name: String
+    public var state: State
+
+    public init(id: String, name: String, state: State) {
+        self.id = id
+        self.name = name
+        self.state = state
+    }
+}
+
 /// 一次 `session.snapshot` 的結果(目前只取 Agent 列表與 Spaces 版面圖需要的部分)。
 public struct HostSnapshot: Sendable, Equatable {
     /// herdr 伺服器版本。
@@ -141,6 +163,14 @@ public struct HostSnapshot: Sendable, Equatable {
     public var layouts: [TabLayout]?
     /// 有其他來源可列、但 herdr 還沒準備好時的原因(沒有 herdr 事件可訂閱);herdr 正常是 `nil`。
     public var herdrUnreadiness: HerdrUnreadiness?
+    /// 主機上已設定的其他對話來源與目前狀態(herdr 以外);沒設定是空陣列。
+    public var agentSources: [AgentSourceStatus] = []
+
+    /// herdr 沒好、而且沒有任何東西可看(沒有聊天、沒有可用的來源)時的原因:這時整台主機要先準備 herdr。
+    public var blockingHerdrUnreadiness: HerdrUnreadiness? {
+        guard agents.isEmpty, !agentSources.contains(where: { $0.state == .available }) else { return nil }
+        return herdrUnreadiness
+    }
 
     /// 與 `agent` 同一個 Workspace 的 Agent(含自己);沒有 Workspace 的只有自己。
     public func siblings(of agent: Agent) -> [Agent] {

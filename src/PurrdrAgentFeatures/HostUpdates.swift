@@ -109,6 +109,8 @@ public final class HostUpdates {
 
     /// 最後一次成功讀到的主機快照。讀取失敗時保留。
     public private(set) var snapshot: HostSnapshot?
+    /// 最近一次讀到的其他對話來源狀態(herdr 沒好而丟錯時也更新,`snapshot` 不會)。
+    public private(set) var agentSources: [AgentSourceStatus] = []
 
     /// 即時更新(`run()`),由所有顯示這台主機的畫面與視窗共用：iPad 多視窗時只跑一份(#31)。
     @ObservationIgnored public private(set) lazy var liveUpdates = SharedRun { [weak self] in await self?.run() }
@@ -381,7 +383,10 @@ public final class HostUpdates {
     private func refresh(namedPanes: Set<String> = []) async throws {
         isReading = true
         defer { isReading = false }
-        let fresh = try await client.snapshot()
+        let fresh = try await client.hostSnapshot()
+        // 來源狀態在丟錯之前記下:herdr 沒好、來源也不可用時,主機頁仍要拿得到。
+        if agentSources != fresh.agentSources { agentSources = fresh.agentSources }
+        if let reason = fresh.blockingHerdrUnreadiness { throw HostServiceError.herdrUnavailable(reason) }
         if snapshot != fresh { snapshot = fresh }
         isRestarting = false
         lastFailure = nil

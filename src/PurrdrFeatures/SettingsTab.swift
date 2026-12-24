@@ -322,6 +322,12 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
+            case .agentSource(let selection, let id):
+                if let source = hosts.overview(for: selection)?.sources.first(where: { $0.id == id }) {
+                    AgentSourcePage(source: source)
+                } else {
+                    SettingsPageUnavailable()
+                }
             case .nameAndAppearance(let id):
                 if let overview = hosts.overview(for: .host(id)) {
                     HostNameAndAppearancePage(

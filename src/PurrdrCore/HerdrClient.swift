@@ -41,8 +41,15 @@ public struct HerdrClient: Sendable {
         await connection.endQuickDisconnectDetection()
     }
 
-    /// 讀主機目前的全量狀態(`session.snapshot`)。
+    /// 讀主機目前的全量狀態(`session.snapshot`),給要用到 herdr 的呼叫端:沒有任何東西可看而 herdr 沒好時丟 `herdrUnavailable`。
     public func snapshot() async throws -> HostSnapshot {
+        let snapshot = try await hostSnapshot()
+        if let reason = snapshot.blockingHerdrUnreadiness { throw HostServiceError.herdrUnavailable(reason) }
+        return snapshot
+    }
+
+    /// 同上,但照主機回的給:要看其他對話來源狀態的呼叫端用(herdr 沒好、來源也不可用時仍要拿得到狀態)。
+    public func hostSnapshot() async throws -> HostSnapshot {
         try await connection.readSnapshot()
     }
 
