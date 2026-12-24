@@ -36,6 +36,8 @@ actor DemoHostServiceSession: WebSocketSession {
     private var eventStreams: [String: EventStream] = [:]
     private var transcriptFollows: [String: Task<Void, Never>] = [:]
     private var terminals: [String: Terminal] = [:]
+    /// 開著的來源終端機(串流識別碼 → 下一個畫面的序號):打的字原樣回到畫面。
+    private var sourceTerminals: [String: Int] = [:]
     private var uploads: [String: Upload] = [:]
     private var folderUploads: [String: FolderUploadState] = [:]
     /// 開著的 Agent 請求訂閱(串流識別碼 → 轉送它的工作與在 `DemoAgentRequests` 的訂閱)。
@@ -215,8 +217,15 @@ actor DemoHostServiceSession: WebSocketSession {
             await workflow(request)
         case .transcriptDelegation(let request):
             rejectRawTranscript(request.requestId)
+        case .paneTerminalOpen(let request) where request.target == DemoTranscripts.orcaTerminalPaneID:
+            openSourceTerminal(request)
         case .paneTerminalOpen(let request):
             await openTerminal(request)
+        case .paneTerminalInput(let request) where sourceTerminals[request.streamId] != nil:
+            let typed = String(decoding: Data(base64Encoded: request.bytes) ?? Data(), as: UTF8.self)
+            sendSourceFrame(Data(typed.replacingOccurrences(of: "\r", with: "\r\n").utf8), streamID: request.streamId)
+        case .paneTerminalClose(let request) where sourceTerminals[request.streamId] != nil:
+            sourceTerminals[request.streamId] = nil
         case .paneTerminalInput(let request):
             await writeToTerminal(request.streamId, ["type": "terminal.input", "bytes": request.bytes])
         case .paneTerminalResize(let request):
@@ -835,6 +844,23 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
+    /// 來源的終端機:格數是它自己的,app 要的格數不採用。
+    private func openSourceTerminal(_ request: HostServiceProtocol.PaneTerminalOpen) {
+        let streamID = request.requestId
+        reply(.paneTerminalOpenResult(.init(requestId: request.requestId, streamId: streamID, readOnly: false)))
+        sourceTerminals[streamID] = 1
+        // 先重設再畫整個畫面(同主機服務接上時的第一個畫面)。
+        sendSourceFrame(Data(("\u{1B}c" + DemoTranscripts.orcaTerminalScreen).utf8), streamID: streamID, full: true)
+    }
+
+    private func sendSourceFrame(_ bytes: Data, streamID: String, full: Bool = false) {
+        guard let seq = sourceTerminals[streamID] else { return }
+        sourceTerminals[streamID] = seq + 1
+        let size = DemoTranscripts.orcaTerminalSize
+        reply(.paneTerminalFrame(.init(
+            streamId: streamID, seq: seq, width: size.columns, height: size.rows, full: full, bytes: bytes.base64EncodedString())))
+    }
+
     /// herdr 的 `terminal.frame`／`terminal.closed` 行轉成協定的 Pane 終端機訊息。
     private func forwardTerminal(_ data: Data, streamID: String) {
         for line in data.split(separator: 0x0A) {
@@ -1385,6 +1411,11 @@ actor DemoHostServiceSession: WebSocketSession {
             sessionTitle: "Tidy seed list", cwd: DemoTranscripts.orca.cwd,
             session: .init(source: "orca", agent: "claude", kind: "id", value: DemoTranscripts.orca.sessionID),
             source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.read, .send, .answer, .stop] : [], conversation: isAvailable ? DemoTranscripts.orcaReference : nil))
+        // 另一個讀不了對話的:只能看畫面與輸入。
+        result.agents.append(.init(
+            paneId: DemoTranscripts.orcaTerminalPaneID, workspaceId: "", tabId: "", agent: "codex", status: isAvailable ? .idle : .unknown, titleIsDefault: false,
+            sessionTitle: "Plan garden beds", cwd: DemoTranscripts.orca.cwd,
+            source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.terminal] : []))
         result.agentSources = [.init(id: "orca", name: "Orca", state: state)]
     }
 

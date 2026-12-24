@@ -220,8 +220,8 @@ public struct TopNavigationView: View {
             prefetchConversations: actions.prefetchConversations
         ) { route, sessionID in
             hosts.member(for: route.host).conversation(route, sessionID: sessionID)
-        } terminal: { route, title in
-            hosts.member(for: route.host).terminal(paneID: route.paneID, title: title)
+        } terminal: { route, title, sizing in
+            hosts.member(for: route.host).terminal(paneID: route.paneID, title: title, sizing: sizing)
         }
         // 新增聊天從右推入(#621):左上「<」離開;開好後先退回列表再開新聊天。
         // 窄視窗推進列表堆疊;寬視窗推進對話欄的堆疊(`WindowDetail`),所以這裡只在窄視窗開。

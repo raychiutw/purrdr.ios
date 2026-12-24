@@ -46,6 +46,23 @@ enum DemoTranscripts {
             assistantText("d3m0-o-02", "2026-11-16T07:11:00.000Z", "Done. The seed list is sorted by sowing month and two duplicate entries are gone."),
         ])
 
+    /// 只有終端機的來源 Agent(讀不了對話):畫面照它自己的欄列數,比手機寬。
+    static let orcaTerminalPaneID = "orca:demo-2"
+    static let orcaTerminalSize = (columns: 132, rows: 30)
+    static let orcaTerminalScreen = [
+        "~/garden $ ./plan-beds.sh --all",
+        "",
+        "BED   CROP              SOW         TRANSPLANT  HARVEST     SPACING  NOTES",
+        "----  ----------------  ----------  ----------  ----------  -------  ------------------------------------------------",
+        "A1    Sweet basil       2026-03-02  2026-05-04  2026-07-10  25 cm    Keep the soil moist and pinch the flower buds.",
+        "A2    Cherry tomato     2026-02-16  2026-05-11  2026-07-20  50 cm    Stake early; water at the base, not the leaves.",
+        "B1    Snap pea          2026-03-09  -           2026-06-01  8 cm     Sow direct. Add netting before the vines lean.",
+        "B2    Butterhead salad  2026-03-23  2026-04-20  2026-06-08  30 cm    Sow again every three weeks for a steady supply.",
+        "",
+        "4 beds planned.",
+        "~/garden $ ",
+    ].joined(separator: "\r\n")
+
     // MARK: - 範例內容
 
     static let ledger = Session(

@@ -605,6 +605,19 @@ public final class ConversationModel {
             && agentRequests?.requestsAdvertised == true
     }
 
+    /// 來源持有尺寸的終端機開著時,「在等你」要說什麼。
+    public enum TerminalPrompt: Equatable, Sendable { case card, answerInTerminal, answerOnHost }
+    public var terminalPrompt: TerminalPrompt? {
+        guard features.terminalSizing == .sourceOwned, !isOffline, agentStatus == .blocked || hasAwaitingRequest else { return nil }
+        if features.answer, hasAwaitingRequest || isReadingSourceRequest { return .card }
+        return isReadOnly ? .answerOnHost : .answerInTerminal
+    }
+
+    /// 「需要你」那一列現在有東西:等回答或剛結束的卡,或題目讀取中。
+    public var hasNeedsYouContent: Bool {
+        approvalCard != nil || agentRequests?.awaitingQuestionCard(forPane: paneID) != nil || isReadingSourceRequest
+    }
+
     /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
     @ObservationIgnored public var agentRequests: AgentRequestsModel?
     /// 這個聊天(Pane)等待中或剛結束的核准卡。
@@ -912,6 +925,8 @@ public final class ConversationModel {
         self.knownSessionID = knownSessionID
         self.knownTarget = knownTarget ?? knownAgent?.transcriptTarget
         self.knownOrigin = knownAgent.map(ConversationOrigin.init)
+        // 其他來源的對話可能直接以終端機開啟(不讀對話),標題先取列表看到的那個。
+        if let knownAgent, knownAgent.source != nil { title = AgentRowText.title(for: knownAgent, siblings: []) }
         self.timings = links.operationTimings
         self.diagnosticEvents = links.diagnosticEvents
         self.clock = clock

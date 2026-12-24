@@ -35,6 +35,11 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var answer: Bool
     /// 來源沒有回答能力:請使用者到那個工具回答(唯讀裝置也一樣看得到這句)。
     public var answerAtSource: Bool
+    /// 聊天模式有東西可看或可做(能讀或能回答);沒有的終端機畫面不給切回聊天。
+    public var chat = true
+    /// 打開時直接是終端機:有終端機、讀不了對話的其他來源。
+    public var opensInTerminal = false
+    public var terminalSizing = TerminalSizing.deviceOwned
 
     public init(
         herdrPane: Bool, composer: Bool, stop: Bool, terminal: Bool, attachments: Bool, slash: Bool, usage: Bool,
@@ -83,5 +88,8 @@ public struct ConversationFeatures: Equatable, Sendable {
             answer: !isReadOnly && (herdr || capabilities.contains(.answer)),
             // 能力清單會隨請求出現與收回:沒有 `answer` 時不管唯不唯讀都請使用者到那裡回答。
             answerAtSource: !herdr && origin != nil && !capabilities.contains(.answer))
+        opensInTerminal = !herdr && capabilities.contains(.terminal) && !capabilities.contains(.read)
+        chat = !opensInTerminal || capabilities.contains(.answer)
+        terminalSizing = herdr || origin == nil ? .deviceOwned : .sourceOwned
     }
 }

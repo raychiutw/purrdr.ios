@@ -1,3 +1,4 @@
+import Foundation
 import PurrdrCore
 import PurrdrDemo
 import PurrdrHTTPS
@@ -68,6 +69,26 @@ struct DemoAgentSourceTests {
         #expect(await delivery.stop(paneID: chat.paneID, session: chat.session?.value, allowsKeyFallback: false) == .requested)
 
         #expect(try await connection.readSnapshot().agents.first { $0.source != nil }?.status == .idle)
+        await connection.disconnect()
+    }
+
+    @Test("另有一個只有終端機的來源 Agent:畫面比手機寬,打的字看得到,關掉就結束")
+    func terminalOnlyAgent() async throws {
+        let connection = Self.connection(.available)
+        let agent = try #require(try await connection.readSnapshot().agents.first { $0.source?.capabilities == [.terminal] })
+        #expect(agent.conversationReference == nil)
+
+        let terminal = try await connection.openPaneTerminal(target: agent.paneID, columns: 40, rows: 20, takeover: false)
+        var events = terminal.events.makeAsyncIterator()
+        guard case .frame(let screen)? = await events.next() else { Issue.record("沒有畫面"); return }
+        #expect(screen.columns == 132)
+        #expect(screen.rows == 30)
+
+        try await terminal.send(.bytes(Data("ls".utf8)))
+        guard case .frame(let echo)? = await events.next() else { Issue.record("打的字沒出現"); return }
+        #expect(echo.bytes == Data("ls".utf8))
+        #expect(echo.columns == 132)
+        await terminal.release()
         await connection.disconnect()
     }
 

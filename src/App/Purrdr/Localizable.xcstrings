@@ -3723,6 +3723,17 @@
         }
       }
     },
+    "Checking that this is still the same conversation. You can’t type until then." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在確認是不是同一段對話，確認前不能打字。"
+          }
+        }
+      }
+    },
     "Checking the token…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19501,6 +19512,17 @@
         }
       }
     },
+    "The connection dropped. Reconnect when the app on your host is running again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷了。主機上的 App 恢復執行後，重新連線即可。"
+          }
+        }
+      }
+    },
     "The connection dropped. Sending again…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19530,6 +19552,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連線結束了，原因不明。重新連線就會接回這個 Pane 現在的樣子。"
+          }
+        }
+      }
+    },
+    "The connection ended and the reason isn’t known. What you typed last may not have arrived, so check the screen after reconnecting." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線結束了，原因不明。你最後打的內容可能沒有送到，重新連線後請先看一下畫面。"
           }
         }
       }
@@ -21019,6 +21052,17 @@
         }
       }
     },
+    "This agent is no longer there. Go back to the chat list and open it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 已經不在了。請回到聊天列表再打開一次。"
+          }
+        }
+      }
+    },
     "This agent is waiting for you." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21030,6 +21074,17 @@
         }
       }
     },
+    "This agent is waiting for you. Answer it here in this terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 在等你回覆，請直接在這個終端機回答。"
+          }
+        }
+      }
+    },
     "This agent is waiting for you. Answer it in %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21037,6 +21092,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個 Agent 在等你。請到 %@ 回答。"
+          }
+        }
+      }
+    },
+    "This agent is waiting for you. Answer it on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 在等你回覆，請到主機上回答。"
           }
         }
       }
@@ -21059,6 +21125,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前還無法顯示這個 Agent 的對話，請用終端機查看。"
+          }
+        }
+      }
+    },
+    "This agent’s terminal has closed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 的終端機已經關閉。"
           }
         }
       }
@@ -21488,6 +21565,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置以唯讀方式配對，只能看這個 Pane,不能輸入。"
+          }
+        }
+      }
+    },
+    "This device is paired read-only. You can watch this screen but not type." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置以唯讀方式配對，只能看這個畫面，不能輸入。"
           }
         }
       }
@@ -22974,6 +23062,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個訂閱透過 Google Play 計費，請在 Google Play 管理。"
+          }
+        }
+      }
+    },
+    "This tab now has a different conversation. Go back to the chat list and open it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個分頁現在是別的對話。請回到聊天列表重新開啟。"
           }
         }
       }

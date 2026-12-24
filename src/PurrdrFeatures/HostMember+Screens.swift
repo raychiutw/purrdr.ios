@@ -15,11 +15,12 @@ extension HostMember {
         HostScopedConversationCache(base: environment.conversationCache, scope: host.storedValue)
     }
 
-    /// 這個 Pane 的終端機 model(標題)。
-    package func terminal(paneID: String, title: String) -> PaneTerminalModel {
+    /// 這個 Pane 的終端機 model(標題;尺寸由誰決定)。
+    package func terminal(paneID: String, title: String, sizing: TerminalSizing) -> PaneTerminalModel {
         PaneTerminalModel(
-            client: terminals, paneID: paneID, title: title, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
-            systemFontSize: TerminalFontSize.footnotePoints, statusBarPreferences: UserDefaultsTerminalStatusBarPreferenceStore())
+            client: terminals, paneID: paneID, title: title, sizing: sizing, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
+            systemFontSize: TerminalFontSize.footnotePoints, statusBarPreferences: UserDefaultsTerminalStatusBarPreferenceStore(),
+            sourceUpdates: sizing == .sourceOwned ? list.updates : nil)
     }
 
     /// 這台主機的登入 Shell(標題是主機名稱;Demo 主機是回顯的 shell)。

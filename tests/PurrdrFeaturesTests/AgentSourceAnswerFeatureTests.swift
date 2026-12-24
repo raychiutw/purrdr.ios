@@ -26,9 +26,10 @@ struct AgentSourceAnswerFeatureTests {
     }
 
     private static func model(
-        _ agent: Agent, pending: [HostServiceProtocol.AgentRequest]
+        _ agent: Agent, pending: [HostServiceProtocol.AgentRequest], readOnly: Bool = false
     ) async -> (model: ConversationModel, host: Host, task: Task<Void, Never>) {
         let fake = FakeHostConnection()
+        await fake.setReadOnlyDevice(readOnly)
         await fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
         let page = HostServiceProtocol.ConversationPage(reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
         let host = ReferenceHost(base: fake, openPages: [page])
@@ -75,6 +76,41 @@ struct AgentSourceAnswerFeatureTests {
 
         #expect(setup.model.answerAtSourceName == row.atSource)
         #expect(setup.model.isReadingSourceRequest == row.reading)
+    }
+
+    struct TerminalCase: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var capabilities: Set<ConversationCapability>
+        var status: AgentStatus = .blocked
+        var hasRequest = false
+        var source = true
+        var readOnly = false
+        var prompt: ConversationModel.TerminalPrompt?
+        var hasContent = false
+    }
+
+    nonisolated static let terminalCases: [TerminalCase] = [
+        .init(testDescription: "能答、請求到了:開卡片", capabilities: [.terminal, .answer], hasRequest: true,
+              prompt: .card, hasContent: true),
+        .init(testDescription: "能答、請求還沒到:開卡片(讀取中)", capabilities: [.terminal, .answer],
+              prompt: .card, hasContent: true),
+        .init(testDescription: "不能答:就在這個終端機回答", capabilities: [.terminal], prompt: .answerInTerminal),
+        .init(testDescription: "收回能力、卡片還在:就在這個終端機回答", capabilities: [.terminal], hasRequest: true,
+              prompt: .answerInTerminal, hasContent: true),
+        .init(testDescription: "唯讀裝置:到主機回答", capabilities: [.terminal, .answer], readOnly: true, prompt: .answerOnHost),
+        .init(testDescription: "沒卡住:不說", capabilities: [.terminal], status: .working),
+        .init(testDescription: "herdr 的 Pane 終端機照舊", capabilities: [], source: false),
+    ]
+
+    @Test("來源終端機開著時的提示", arguments: terminalCases)
+    func terminalPrompt(_ row: TerminalCase) async {
+        let setup = await Self.model(
+            Self.chat(row.capabilities, status: row.status, source: row.source),
+            pending: row.hasRequest ? [Self.request(options: [])] : [], readOnly: row.readOnly)
+        defer { setup.task.cancel() }
+
+        #expect(setup.model.terminalPrompt == row.prompt)
+        #expect(setup.model.hasNeedsYouContent == row.hasContent)
     }
 
     @Test("收回回答能力:輸入列不再當拒絕理由")
