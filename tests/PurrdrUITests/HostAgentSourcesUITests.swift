@@ -42,7 +42,7 @@ final class HostAgentSourcesUITests: XCTestCase {
         }
 
         open("orca:gone")
-        let ok = app.buttons["chats.pushedChatGone.ok"]
+        let ok = app.alerts.buttons["chats.pushedChatGone.ok"].firstMatch
         XCTAssertTrue(ok.waitUntilExists(timeout: 15), "沒有說明聊天已經不在")
         XCTAssertTrue(app.alerts.staticTexts["It ended or was removed on the host."].exists)
         ok.tap()
