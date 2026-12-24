@@ -915,6 +915,20 @@ final class DailySmokeUITests: XCTestCase {
             app.goBackOnePage()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
+        step("只有終端機的來源 Agent:直接開終端機,寬畫面可左右捲,沒有聊天可切(#1607)") {
+            app.element("spaces.tab.demo/orca:demo-2").tapWhenReady()
+            let screen = app.element("terminal.screen")
+            XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有直接打開終端機")
+            XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("HARVEST") == true }, "寬畫面右側的欄位沒畫出來")
+            XCTAssertFalse(app.element("chat.open").exists, "讀不了對話,不該能切到聊天")
+            let panner = app.scrollViews["terminal.panner"]
+            XCTAssertTrue(panner.exists, "寬畫面沒有可捲動的容器")
+            let left = screen.frame.minX
+            panner.swipeLeft()
+            XCTAssertTrue(UITestWait.until(timeout: 5) { screen.frame.minX < left }, "畫面沒有往左捲")
+            app.goBackOnePage()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
+        }
         step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
             for tab in [AppTab.chats, .files, .traffic, .settings] {
                 app.openTab(tab)
