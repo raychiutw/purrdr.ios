@@ -71,6 +71,33 @@ public enum ConversationLocation: Sendable, Hashable {
     }
 }
 
+/// 快取與「換了一段對話」偵測用的鍵(R-I01)。它**不是** session id:草稿、`expected_session`、離線佇列只能用
+/// `sessionID`,型別不同所以混不進去。
+public enum ConversationKey: Sendable, Equatable, Hashable {
+    case session(String)
+    /// 沒有 session 的其他來源對話:以 pane 辨識(同一台主機內唯一、跨連線不變)。
+    case pane(String)
+
+    private static let panePrefix = "pane:"
+
+    /// 寫進本機快取與預讀紀錄的字串。
+    public var stamp: String {
+        switch self {
+        case .session(let id): id
+        case .pane(let paneID): Self.panePrefix + paneID
+        }
+    }
+
+    /// 由快取裡的字串還原(session 的參照值是 id 或絕對路徑,不會以 `pane:` 開頭)。
+    public init(stamp: String) {
+        self = stamp.hasPrefix(Self.panePrefix) ? .pane(String(stamp.dropFirst(Self.panePrefix.count))) : .session(stamp)
+    }
+
+    public var sessionID: String? {
+        if case .session(let id) = self { id } else { nil }
+    }
+}
+
 /// 要讀的對話紀錄：方言與位置。由 herdr 回報的 session 參照或主機給的不透明參照決定，**永不猜檔**(R-I02)。
 public struct TranscriptTarget: Sendable, Equatable, Hashable {
     /// 怎麼取得 `ConversationLocation`:herdr 的要先向主機定位;主機給了不透明參照的直接用。
@@ -82,20 +109,19 @@ public struct TranscriptTarget: Sendable, Equatable, Hashable {
     /// 這種 Agent 的方言;其他來源可能回報 app 不認得的種類,讀對話照樣可以。
     public var dialect: TranscriptDialect?
     public var source: Source
-    /// 快取與「換了一段對話」偵測用的鍵(R-I01):有 session 是它的參照值;其他來源沒有 session 時是 `pane:<pane id>`
-    /// (同一台主機內唯一、跨連線不變)。不是釘選、靜音、未讀的身分——那些只看 `Agent.sessionID`。
-    public var sessionKey: String
+    /// 快取與「換了一段對話」偵測用的鍵。不是釘選、靜音、未讀的身分——那些只看 `Agent.sessionID`。
+    public var key: ConversationKey
 
-    public init(dialect: TranscriptDialect, location: TranscriptLocation, sessionKey: String) {
+    public init(dialect: TranscriptDialect, location: TranscriptLocation, key: ConversationKey) {
         self.dialect = dialect
         source = .locate(location)
-        self.sessionKey = sessionKey
+        self.key = key
     }
 
-    public init(dialect: TranscriptDialect?, hostReference: String, sessionKey: String) {
+    public init(dialect: TranscriptDialect?, hostReference: String, key: ConversationKey) {
         self.dialect = dialect
         source = .hostReference(hostReference)
-        self.sessionKey = sessionKey
+        self.key = key
     }
 
     /// 要向主機定位的位置(herdr);主機給了不透明參照時是 `nil`。
@@ -124,6 +150,13 @@ public struct TranscriptTarget: Sendable, Equatable, Hashable {
 }
 
 extension Agent {
+    /// 這個 Agent 的對話鍵:有 session 是它;其他來源沒有 session 時是 pane。讀不讀得到對話都一樣
+    /// (來源斷線時仍認得出快取與預覽是哪一段)。
+    public var conversationKey: ConversationKey? {
+        if let sessionID { return .session(sessionID) }
+        return source == nil ? nil : .pane(paneID)
+    }
+
     /// 這個 Agent 的對話紀錄;讀不了時為 `nil`。
     ///
     /// **其他來源**(`source`):只看能力與主機給的不透明參照,有 `read` 與參照就讀得到(不要求 session 或認得的種類);
@@ -139,14 +172,15 @@ extension Agent {
             guard source.capabilities.contains(.read), let conversationReference,
                   ConversationLocation.hostReference(conversationReference).isSafe
             else { return nil }
-            return TranscriptTarget(dialect: dialect, hostReference: conversationReference, sessionKey: session?.value ?? "pane:\(paneID)")
+            return TranscriptTarget(
+                dialect: dialect, hostReference: conversationReference, key: session.map { .session($0.value) } ?? .pane(paneID))
         }
         guard let dialect, let session else { return nil }
         if let conversationReference {
             guard ConversationLocation.hostReference(conversationReference).isSafe else { return nil }
-            return TranscriptTarget(dialect: dialect, hostReference: conversationReference, sessionKey: session.value)
+            return TranscriptTarget(dialect: dialect, hostReference: conversationReference, key: .session(session.value))
         }
         guard let location = dialect.location(kind: session.kind, value: session.value, cwd: cwd ?? ""), location.isSafe else { return nil }
-        return TranscriptTarget(dialect: dialect, location: location, sessionKey: session.value)
+        return TranscriptTarget(dialect: dialect, location: location, key: .session(session.value))
     }
 }

@@ -16,7 +16,7 @@ struct ConversationHostReferenceTests {
     nonisolated static func json(_ id: String, _ text: String = "text") -> String { TranscriptFeedChannelTests.json(id, "assistant", text) }
 
     nonisolated static func target(_ reference: String) -> TranscriptTarget {
-        TranscriptTarget(dialect: .claude, hostReference: reference, sessionKey: sessionID)
+        TranscriptTarget(dialect: .claude, hostReference: reference, key: .session(sessionID))
     }
 
     /// 扮演主機:只認得目前發出的參照(重連後換一個),記下每次收到的讀取位置與游標。
@@ -99,7 +99,7 @@ struct ConversationHostReferenceTests {
 
     private static func feed(_ host: ReferenceHost, cache: InMemoryConversationCache = InMemoryConversationCache()) -> TranscriptFeed {
         TranscriptFeed(
-            reader: TranscriptReader(connection: host), cache: cache, chatKey: paneID, knownSessionID: sessionID, clock: TestClock().clock,
+            reader: TranscriptReader(connection: host), cache: cache, chatKey: paneID, knownKey: .session(sessionID), clock: TestClock().clock,
             readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) }, pageLines: 200, timings: nil)
     }
 
@@ -248,7 +248,7 @@ struct ConversationHostReferenceTests {
         for reference in [nil, "ref-1", "ref-2"] {
             let agent = Self.agent(reference: reference)
             #expect(agent.sessionID == Self.sessionID)
-            #expect(agent.transcriptTarget?.sessionKey == Self.sessionID)
+            #expect(agent.transcriptTarget?.key == .session(Self.sessionID))
         }
     }
 

@@ -60,6 +60,30 @@ struct AgentSourceConversationTests {
         #expect(await setup.fake.typedCalls == ["readSnapshot"])
     }
 
+    @Test("沒有 session 的來源聊天:快取鍵不當成 session id(列表、草稿)")
+    func cacheKeyIsNotSessionID() async throws {
+        let page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        let fake = FakeHostConnection()
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [Self.chat([.read])]))
+        let host = ReferenceHost(base: fake, openPages: [page])
+        let list = AgentListModel(client: HerdrClient(connection: host))
+        await list.load()
+        #expect(list.sessionID(ofPane: Self.paneID) == nil)
+
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [Self.chat([.read])]))
+        let drafts = DraftStore()
+        let model = ConversationModel(
+            client: HerdrClient(connection: host), transcripts: TranscriptReader(connection: host), paneID: Self.paneID,
+            knownSessionID: list.sessionID(ofPane: Self.paneID), cache: InMemoryConversationCache(), clock: TestClock().clock,
+            drafts: drafts)
+        await model.poll()
+        model.draft = "hello"
+
+        // 草稿記的 session 不是假的 `pane:` 值:換一個真 session 查仍是同一份。
+        #expect(drafts.text(chatKey: Self.paneID, session: "s-later") == "hello")
+    }
+
     private static func herdrPane(_ unready: HerdrUnreadiness?) -> HostSnapshot {
         var snapshot = HostSnapshot(
             version: "0.9.5",

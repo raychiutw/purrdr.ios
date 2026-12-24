@@ -62,7 +62,7 @@ package final class TranscriptFeed {
     private let cache: any ConversationCache
     private let chatKey: String
     /// 列表傳來的 session:快取只在與它相同時秒開或離線顯示(F5.3、#97)。
-    private let knownSessionID: String?
+    private let knownKey: ConversationKey?
     private let clock: ConversationClock
     private let timings: ChatOpenTimings
     /// 這一次讀取的限額(#656):每次讀取當下才問,網路換了就用新的。
@@ -90,8 +90,10 @@ package final class TranscriptFeed {
 
     // MARK: 狀態
 
-    /// 目前綁定的 session(herdr 回報的 id 或路徑)。
-    package private(set) var boundSessionID: String?
+    /// 目前綁定的對話(沒有 session 的來源是 pane)。
+    package private(set) var boundKey: ConversationKey?
+    /// 目前綁定的 session id(herdr 或來源回報的);沒有 session 的來源是 `nil`。
+    package var boundSessionID: String? { boundKey?.sessionID }
     /// 對話紀錄的方言:由綁定時的 Agent 設定檔決定,還沒綁定(例如只從快取還原)時沒有。
     package private(set) var dialect: TranscriptDialect?
     /// 讀的是哪一段對話，以及開啟視窗前面還有沒有的標記(0 沒有、1 有;游標由主機產生、不進這裡)。
@@ -142,13 +144,13 @@ package final class TranscriptFeed {
     private var cacheNoted = false
 
     package init(
-        reader: TranscriptReader, cache: any ConversationCache, chatKey: String, knownSessionID: String?, clock: ConversationClock,
+        reader: TranscriptReader, cache: any ConversationCache, chatKey: String, knownKey: ConversationKey?, clock: ConversationClock,
         readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative }, pageLines: Int, timings: OperationTimingSink?
     ) {
         self.reader = reader
         self.cache = cache
         self.chatKey = chatKey
-        self.knownSessionID = knownSessionID
+        self.knownKey = knownKey
         self.clock = clock
         self.readLimits = readLimits
         self.pageLines = pageLines
@@ -171,16 +173,16 @@ package final class TranscriptFeed {
 
     package func bind(to target: TranscriptTarget) async -> Bool {
         var changed = false
-        if boundSessionID != target.sessionKey {
+        if boundKey != target.key {
             // F5.1 第 4 點。
-            if boundSessionID != nil { await cache.remove(chatKey: chatKey) }
+            if boundKey != nil { await cache.remove(chatKey: chatKey) }
             // 並行定位(#661)的結果屬於這個 session 時留著(第一次綁定就是這樣),別的 session 的丟掉。
-            if prefetchedLocate?.target.sessionKey != target.sessionKey { discardPrefetchedLocate() }
-            let previous = boundSessionID != nil ? messages : []
+            if prefetchedLocate?.target.key != target.key { discardPrefetchedLocate() }
+            let previous = boundKey != nil ? messages : []
             resetBinding(keepingDisplay: true)
             previousSessionMessages = previous
             continuesPreviousSession = false
-            boundSessionID = target.sessionKey
+            boundKey = target.key
             changed = true
         }
         dialect = target.dialect
@@ -197,7 +199,7 @@ package final class TranscriptFeed {
         stopFollowing()
         resetChannelCursors()
         generation += 1
-        boundSessionID = nil
+        boundKey = nil
         file = nil
         previousSessionMessages = []
         if keepingDisplay { return }
@@ -264,7 +266,7 @@ package final class TranscriptFeed {
     }
 
     private func saveCacheIfBound(to target: TranscriptTarget) async {
-        if boundSessionID == target.sessionKey { await saveCache() }
+        if boundKey == target.key { await saveCache() }
     }
 
     /// 這次讀取還是不是目前的(沒換 session、沒解除綁定)。
@@ -597,7 +599,7 @@ package final class TranscriptFeed {
 
     /// 快取符合列表給的 session(沒給時只看解析器版本)。
     private func matchesKnownSession(_ cached: CachedConversation) -> Bool {
-        knownSessionID.map { cached.matches(sessionID: $0) } ?? (cached.parserVersion == CachedConversation.parserVersion)
+        knownKey.map { cached.matches(sessionID: $0.stamp) } ?? (cached.parserVersion == CachedConversation.parserVersion)
     }
 
     /// 快取符合列表給的 session 且值得還原。
@@ -627,7 +629,7 @@ package final class TranscriptFeed {
     }
 
     private func restore(_ cached: CachedConversation) {
-        boundSessionID = cached.sessionID
+        boundKey = ConversationKey(stamp: cached.sessionID)
         file = cached.path.map { (.transcript(path: $0), cached.windowStart) }
         recent = cached.messages
         segments = [(cached.windowStart, cached.messages.count)]
@@ -640,7 +642,7 @@ package final class TranscriptFeed {
     /// 連不上主機:唯讀顯示同一 session 的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
     /// `display` 為 `false` 時只回傳快取(畫面上已有內容,只要最後更新時間);沒有可用的快取回 `nil`。
     package func showCachedWhileOffline(display: Bool = true) async -> CachedConversation? {
-        guard let knownSessionID, let cached = await cache.load(chatKey: chatKey), cached.matches(sessionID: knownSessionID),
+        guard let key = boundKey ?? knownKey, let cached = await cache.load(chatKey: chatKey), cached.matches(sessionID: key.stamp),
             Self.isWorthRestoring(cached)
         else { return nil }
         guard display else { return cached }
@@ -698,7 +700,7 @@ package final class TranscriptFeed {
 
     /// 在主執行緒組出要存的內容(只做同步的整理;編碼與寫入在快取 actor)。
     package func cacheSnapshot() -> CachedConversation? {
-        guard let boundSessionID, let file else { return nil }
+        guard let boundKey, let file else { return nil }
         var count = 0
         var first = segments.count
         while first > 0, count + segments[first - 1].count <= CachedConversation.maxMessages {
@@ -723,7 +725,7 @@ package final class TranscriptFeed {
         }
         let windowStart = first < segments.count ? segments[first].start : file.windowStart
         return CachedConversation(
-            sessionID: boundSessionID, messages: Array(recent.suffix(count)), metadata: metadata, path: file.location.transcriptPath,
+            sessionID: boundKey.stamp, messages: Array(recent.suffix(count)), metadata: metadata, path: file.location.transcriptPath,
             cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now()
         )
     }

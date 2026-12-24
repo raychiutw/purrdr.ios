@@ -653,7 +653,7 @@ public final class HostsModel {
         let candidates = routes.compactMap { route -> ConversationPrefetcher.Candidate? in
             guard let agent = members[route.host]?.list.updates.snapshot?.agents.first(where: { $0.paneID == route.paneID }),
                   let target = agent.transcriptTarget else { return nil }
-            return ConversationPrefetcher.Candidate(route: route, target: target, signature: "\(target.sessionKey)|\(agent.status)")
+            return ConversationPrefetcher.Candidate(route: route, target: target, signature: "\(target.key.stamp)|\(agent.status)")
         }
         await prefetcher.prefetch(candidates)
     }

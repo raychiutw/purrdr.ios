@@ -324,7 +324,7 @@ public struct PreviewRequest: Sendable, Equatable {
     /// Claude Code session 的預覽。
     public init(key: String, sessionID: String, cwd: String) {
         self.init(key: key, target: TranscriptTarget(
-            dialect: .claude, location: TranscriptLocation(locator: .claude, reference: .id(sessionID), cwd: cwd), sessionKey: sessionID
+            dialect: .claude, location: TranscriptLocation(locator: .claude, reference: .id(sessionID), cwd: cwd), key: .session(sessionID)
         ))
     }
 }

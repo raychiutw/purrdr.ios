@@ -80,7 +80,7 @@ struct HTTPSHostReferenceTests {
         }
         let requests = [
             PreviewRequest(key: "herdr", sessionID: "00000000-0000-0000-0000-000000000001", cwd: "/Users/demo/p"),
-            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", sessionKey: "s2")),
+            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", key: .session("s2"))),
         ]
 
         let readings = try await TranscriptReader(connection: Self.connection(over: service)).previewReadings(of: requests)
@@ -95,7 +95,7 @@ struct HTTPSHostReferenceTests {
         let reader = TranscriptReader(connection: Self.connection(over: service))
         let requests = [
             PreviewRequest(key: "herdr", sessionID: "00000000-0000-0000-0000-000000000001", cwd: "/Users/demo/p"),
-            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", sessionKey: "s2")),
+            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", key: .session("s2"))),
         ]
 
         let readings = try await reader.previewReadings(of: requests)

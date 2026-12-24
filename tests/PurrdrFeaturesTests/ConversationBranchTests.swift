@@ -17,7 +17,7 @@ struct ConversationBranchTests {
         let dialect = TranscriptDialect.claude
         return TranscriptTarget(
             dialect: dialect, location: dialect.location(kind: "id", value: branchID, cwd: "/Users/demo/Projects/garden-journal")!,
-            sessionKey: branchID)
+            key: .session(branchID))
     }
 
     /// 開啟原對話、往上翻一頁:顯示 o、a、b。

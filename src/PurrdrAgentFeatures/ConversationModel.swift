@@ -845,7 +845,7 @@ public final class ConversationModel {
     }
 
     public init(
-        client: HerdrClient, transcripts: TranscriptReader, paneID: String, knownSessionID: String?, knownTarget: TranscriptTarget? = nil,
+        client: HerdrClient, transcripts: TranscriptReader, paneID: String, knownSessionID: String?, knownTarget: TranscriptTarget? = nil, knownAgent: Agent? = nil,
         cache: any ConversationCache, clock: ConversationClock = ConversationClock(), openLines: Int? = nil,
         openMaxBytes: Int? = nil, pageLines: Int = 200,
         drafts: DraftStore = DraftStore(), slashDiscovery: (any SlashDiscovering)? = nil, haptics: any Haptics = SilentHaptics(),
@@ -866,12 +866,13 @@ public final class ConversationModel {
         self.transcripts = transcripts
         self.paneID = paneID
         self.knownSessionID = knownSessionID
-        self.knownTarget = knownTarget
+        self.knownTarget = knownTarget ?? knownAgent?.transcriptTarget
         self.timings = links.operationTimings
         self.diagnosticEvents = links.diagnosticEvents
         self.clock = clock
         feed = TranscriptFeed(
-            reader: transcripts, cache: cache, chatKey: paneID, knownSessionID: knownSessionID, clock: clock,
+            reader: transcripts, cache: cache, chatKey: paneID,
+            knownKey: knownAgent?.conversationKey ?? knownTarget?.key ?? knownSessionID.map { .session($0) }, clock: clock,
             readLimits: { [readLimits = links.readLimits] in
                 // 測試可以指定開啟的行數與上限(覆蓋網路類型的限額)。
                 var limits = readLimits()
@@ -1272,7 +1273,7 @@ public final class ConversationModel {
         clearSuggestion()
         guard let target = agent.transcriptTarget else {
             // 已經讀過的留在畫面上。
-            if boundSessionID == nil { phase = .sourceUnreadable }
+            if feed.boundKey == nil { phase = .sourceUnreadable }
             return
         }
         waitingSince = nil
@@ -1316,7 +1317,7 @@ public final class ConversationModel {
     private func waitForSession(_ agent: Agent) async {
         let now = clock.now()
         if agentStatus == .blocked || waitingSince == nil { waitingSince = now }
-        guard boundSessionID == nil else { return }
+        guard feed.boundKey == nil else { return }
         if await integrationBlocksSession(agent) {
             phase = .needsIntegration
             return

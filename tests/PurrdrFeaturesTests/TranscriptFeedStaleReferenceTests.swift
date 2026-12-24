@@ -59,7 +59,7 @@ struct TranscriptFeedStaleReferenceTests {
     private static func makeFeed(_ channel: LocatedOnlyChannel) -> TranscriptFeed {
         TranscriptFeed(
             reader: TranscriptReader(connection: channel), cache: InMemoryConversationCache(), chatKey: "w1:p6",
-            knownSessionID: TranscriptFeedChannelTests.sessionID, clock: TestClock().clock,
+            knownKey: .session(TranscriptFeedChannelTests.sessionID), clock: TestClock().clock,
             readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) }, pageLines: 200, timings: nil)
     }
 
