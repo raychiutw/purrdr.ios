@@ -407,7 +407,7 @@ public actor HTTPSHostConnection: HostConnection {
         try await send(on: liveSession(), make)
     }
 
-    /// 會改變主機、而且呼叫端要分清做了沒有的請求(清除裝置授權、回答核准與提問)。三種傳輸共用。
+    /// 會改變主機、而且呼叫端要分清做了沒有的請求(清除裝置授權、回答核准與提問、新裝置核准)。三種傳輸共用。
     /// 沒寫出(撥號失敗、還排在佇列裡就逾時)與主機明確的拒絕照原錯誤丟;寫出後沒收到回覆丟 `HostRequestOutcomeUnknown`。
     func sendConfirmingOutcome(
         deadline: Duration, _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage

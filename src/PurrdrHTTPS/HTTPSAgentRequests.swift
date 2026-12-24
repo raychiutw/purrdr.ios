@@ -79,8 +79,10 @@ extension HTTPSHostConnection: AgentRequestHosting {
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
             if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }
-            // 帶理由的拒絕才會因理由過長被回 `invalid_message`(請求仍在等)。
-            if message.code == .invalidMessage, reason != nil { throw AgentRequestError.reasonRejected }
+            // 主機沒有「理由過長」的專屬錯誤碼:`invalid_message` 也用在「已經在回答中」。理由真的超長才算理由問題。
+            if message.code == .invalidMessage, let reason, reason.unicodeScalars.count > PermissionChoice.noteCharacterLimit {
+                throw AgentRequestError.reasonRejected
+            }
             throw Self.error(for: message)
         default:
             throw HostServiceError.unexpectedResponse

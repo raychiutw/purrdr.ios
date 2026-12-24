@@ -291,6 +291,13 @@ struct HTTPSAgentRequestsTests {
         }
     }
 
+    @Test("重讀清單:回目前在等的請求")
+    func pendingRequestsReadsSnapshot() async throws {
+        let (connection, _) = Self.start()
+
+        #expect(try await connection.pendingAgentRequests().map(\.agentRequestId) == ["a1"])
+    }
+
     @Test("回答時請求已結束(agent_request_unknown):丟 gone")
     func answerAfterClosedIsGone() async throws {
         let (connection, _) = Self.start(answerError: "agent_request_unknown")

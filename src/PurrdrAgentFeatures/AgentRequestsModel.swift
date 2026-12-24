@@ -44,6 +44,7 @@ public final class AgentRequestsModel {
     @ObservationIgnored private let draftStore: (any QuestionDraftStoring)?
     @ObservationIgnored private var cardModels: [String: QuestionCardModel] = [:]
     @ObservationIgnored private var isRunning = false
+    @ObservationIgnored package private(set) var refreshing: Task<Void, Never>?
     /// 答成功時給一次觸覺與 VoiceOver 公告:卡片收掉後對話紀錄要過一會兒才出現,不能看起來像沒送出。
     @ObservationIgnored private let haptics: @MainActor () -> any Haptics
     @ObservationIgnored private let announceSent: @MainActor () -> Void
@@ -179,7 +180,7 @@ public final class AgentRequestsModel {
     /// 拒絕理由的字數上限(去掉前後空白後;主機服務對三種 Agent 同一個上限)。
     /// 計數單位依 purrdr.host 協定(`permission.answer.message`):「去掉前後空白後最多 2000 個字元」,
     /// 主機是 Rust `chars()`,即 Unicode 純量,所以端上數 `unicodeScalars`(不是 `Character`,組合字元不能少算)。
-    public static let denyReasonCharacterLimit = 2_000
+    public static let denyReasonCharacterLimit = PermissionChoice.noteCharacterLimit
 
     /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
     public var supportsDenyReason: Bool { capabilities[.denyReason] == true }
@@ -330,6 +331,15 @@ public final class AgentRequestsModel {
     private func markOutcomeUnknown(_ requestID: String, cause: any Error) {
         board.markOutcomeUnknown(requestID)
         if Self.isConnectionProblem(cause) { isOnline = false }
+        refreshing = Task { await self.refreshUnknownOutcomes() }
+    }
+
+    /// 向主機要一次最新清單(逾時但沒斷線時不會重新訂閱)。只讀一次;讀不到就等下次訂閱的清單。
+    private func refreshUnknownOutcomes() async {
+        guard let pending = try? await host.pendingAgentRequests() else { return }
+        board.reconcileUnknownOutcomes(pending: pending)
+        if isLive { isOnline = true }
+        pruneDrafts()
     }
 
     /// 答案或核准／拒絕真的送出了:卡片收掉,以觸覺與 VoiceOver 公告告訴使用者。同一個請求只確認一次

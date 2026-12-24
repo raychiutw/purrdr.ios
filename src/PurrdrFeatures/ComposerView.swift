@@ -105,8 +105,8 @@ struct ComposerBar: View {
             if model.isShellMode {
                 ShellModeHint()
             }
-            if model.sendsAsDenyReason {
-                DenyReasonHint { model.cancelDenyReason() }
+            if model.sendsAsDenyReason || model.holdsUnconfirmedDenyReason {
+                DenyReasonHint(isHeld: model.holdsUnconfirmedDenyReason) { model.cancelDenyReason() }
             }
             if let notice = model.notice {
                 SendNoticeView(notice: notice) { model.dismissNotice() }
@@ -526,11 +526,17 @@ struct ShellModeHint: View {
 
 /// 核准等待中(#976):輸入列的文字會當拒絕理由送出;可以取消、改成一般訊息。
 struct DenyReasonHint: View {
+    /// 理由送出後結果不明,扣著等使用者決定。
+    var isHeld = false
     let cancel: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ComposerHintLabel(text: "Your message will deny this request and tell the agent why.", symbol: "hand.raised")
+            ComposerHintLabel(
+                text: isHeld
+                    ? "Your note may not have arrived. It won’t be sent as a message unless you choose to."
+                    : "Your message will deny this request and tell the agent why.",
+                symbol: "hand.raised")
             // 44pt 要放在按鈕的 label 裡(frame 在按鈕外面只撐版面,觸控目標與 accessibility 節點仍是文字那 16pt)。
             Button(action: cancel) { HitTarget("Send as a Normal Message") }
             .font(.footnote.weight(.semibold))

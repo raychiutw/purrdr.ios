@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Synchronization
 import Testing
 
-/// 清除授權、回答核准與提問這類會改變主機的請求:失敗時要分得出「沒寫出」和「已寫出、結果不明」。三種傳輸共用 `HostServiceSession`。
+/// 清除授權、回答核准與提問、新裝置核准這類會改變主機的請求:失敗時要分得出「沒寫出」和「已寫出、結果不明」。三種傳輸共用 `HostServiceSession`。
 @Suite("請求有沒有寫出到主機")
 struct HostRequestOutcomeTests {
     private static let welcomeTimeout = Duration.seconds(901)
@@ -71,9 +71,9 @@ struct HostRequestOutcomeTests {
         #expect(error as? HostServiceError == .deviceTokenRevoked)
     }
 
-    /// 回答核准與提問走同一條判斷(#1648)。
+    /// 回答核准、提問與新裝置核准走同一條判斷(#1648)。
     enum Answer: CaseIterable, Sendable {
-        case permission, question
+        case permission, question, device
     }
 
     private static func answerError(_ answer: Answer, _ host: RevokeHost, deadlineFiresOnWrite: Bool = false) async -> (any Error)? {
@@ -82,6 +82,7 @@ struct HostRequestOutcomeTests {
             switch answer {
             case .permission: _ = try await connection.answerPermission(agentRequestID: "a", choice: .denyWithReason("改用 rg"))
             case .question: _ = try await connection.answerQuestion(agentRequestID: "a", action: .cancel, answers: [], note: nil)
+            case .device: _ = try await connection.answerDeviceApproval(id: "a", approve: true, verificationCode: "482913")
             }
             return nil
         } catch {
@@ -112,13 +113,27 @@ struct HostRequestOutcomeTests {
         arguments: [
             (Answer.permission, "agent_request_unknown", AgentRequestError.gone),
             (.permission, "agent_request_terminal_only", .terminalOnly),
-            (.permission, "invalid_message", .reasonRejected),
             (.question, "agent_request_unknown", .gone),
             (.question, "agent_request_terminal_only", .terminalOnly),
         ])
     func answerHostReply(answer: Answer, code: String, expected: AgentRequestError) async {
         let error = await Self.answerError(answer, RevokeHost(.replies(#""type":"error","code":"\#(code)","message":"no""#)))
         #expect(error as? AgentRequestError == expected)
+    }
+
+    @Test("invalid_message 只有理由真的超長才是理由問題(主機對「已經在回答」也回這個碼)")
+    func invalidMessageIsNotAlwaysTooLong() async {
+        let error = await Self.answerError(.permission, RevokeHost(.replies(#""type":"error","code":"invalid_message","message":"no""#)))
+        #expect(error != nil)
+        #expect(!(error is AgentRequestError))
+    }
+
+    @Test(
+        "新裝置核准的主機回覆照舊判讀",
+        arguments: [("device_approval_closed", DeviceApprovalError.closed), ("device_approval_code_mismatch", .codeMismatch)])
+    func deviceHostReply(code: String, expected: DeviceApprovalError) async {
+        let error = await Self.answerError(.device, RevokeHost(.replies(#""type":"error","code":"\#(code)","message":"no""#)))
+        #expect(error as? DeviceApprovalError == expected)
     }
 
     @Test(
@@ -198,7 +213,7 @@ private final class RevokeHost: WebSocketConnecting, WebSocketSession {
                 .replacingOccurrences(of: #""request_id":"r1""#, with: #""request_id":"\#(requestID)""#)
                 .replacingOccurrences(of: #""host_service_version":"0.1.0""#, with: #""host_service_version":"\#(FakeHostService.currentVersion)""#))))
         }
-        guard ["devices.revoke", "permission.answer", "question.answer"].contains(type) else { return }
+        guard ["devices.revoke", "permission.answer", "question.answer", "device_approval.answer"].contains(type) else { return }
         await revokeReceived.open()
         switch script {
         case .sendFails(let error):

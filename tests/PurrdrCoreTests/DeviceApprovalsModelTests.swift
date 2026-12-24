@@ -15,6 +15,14 @@ struct DeviceApprovalsModelTests {
         /// 讀不到宣告的能力(`hostAdvertises` 回 `nil`):重連途中、連不上。
         let capabilitiesUnknown = Mutex<Bool>(false)
         let answerError = Mutex<(any Error)?>(nil)
+        let beforeAnswer = Mutex<(@Sendable () async -> Void)?>(nil)
+        let reread = Mutex<[DeviceApprovalRequest]?>(nil)
+        let rereads = Mutex<Int>(0)
+        func pendingDeviceApprovals() async throws -> [DeviceApprovalRequest] {
+            rereads.withLock { $0 += 1 }
+            guard let pending = reread.withLock({ $0 }) else { throw HostServiceError.unreachable }
+            return pending
+        }
         let answers = Mutex<[(id: String, approve: Bool, code: String?)]>([])
         let subscriptions = Mutex<Int>(0)
         private let continuation = Mutex<AsyncThrowingStream<DeviceApprovalUpdate, any Error>.Continuation?>(nil)
@@ -34,6 +42,7 @@ struct DeviceApprovalsModelTests {
         }
         func answerDeviceApproval(id: String, approve: Bool, verificationCode: String?) async throws -> HostServiceProtocol.DeviceApprovalStatus {
             answers.withLock { $0.append((id, approve, verificationCode)) }
+            if let hook = beforeAnswer.withLock({ $0 }) { await hook() }
             if let error = answerError.withLock({ $0 }) { throw error }
             return approve ? .approved : .denied
         }
@@ -329,5 +338,167 @@ struct DeviceApprovalsModelTests {
         let task = await Self.observe(model, host: host)
         #expect(model.canOpenFromNotification)
         task.cancel()
+    }
+
+    // MARK: 答覆結果不明(#1648)
+
+    private static let unknownOutcome = HostRequestOutcomeUnknown(cause: HostServiceError.connectionLost)
+
+    private static func answer(_ model: DeviceApprovalsModel, approve: Bool, id: String = "a") async -> DeviceApprovalsModel.AnswerOutcome {
+        approve ? await model.approve(id: id, code: "482913") : await model.deny(id: id)
+    }
+
+    /// 送出結果不明的一支 model:`a`、`b` 兩筆在等,答的是 `a`。
+    private static func unconfirmed(approve: Bool = true) async -> (DeviceApprovalsModel, FakeApprovalHost, Task<Void, Never>) {
+        let host = FakeApprovalHost()
+        host.answerError.withLock { $0 = unknownOutcome }
+        let model = DeviceApprovalsModel(host: host)
+        let task = await observe(model, host: host, pending: [request("a"), request("b")])
+        _ = await answer(model, approve: approve)
+        return (model, host, task)
+    }
+
+    private static func disconnect(_ model: DeviceApprovalsModel, host: FakeApprovalHost, _ task: Task<Void, Never>) async {
+        host.endSubscription()
+        await task.value
+    }
+
+    private static func reconnect(
+        _ model: DeviceApprovalsModel, host: FakeApprovalHost, pending: [DeviceApprovalRequest]
+    ) async -> Task<Void, Never> {
+        let subscriptions = host.subscriptions.withLock { $0 }
+        let task = Task { await model.observe() }
+        await waitWhile { host.subscriptions.withLock({ $0 }) == subscriptions }
+        host.push(.snapshot(pending))
+        await waitWhile { !model.isLive }
+        return task
+    }
+
+    @Test("送出後沒收到回覆:說無法確認、請求留著、不自動重送", arguments: [true, false])
+    func unknownOutcomeIsUnconfirmed(approve: Bool) async {
+        let host = FakeApprovalHost()
+        host.answerError.withLock { $0 = Self.unknownOutcome }
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        defer { task.cancel() }
+
+        #expect(await Self.answer(model, approve: approve) == .unconfirmed)
+        #expect(model.isUnconfirmed("a"))
+        #expect(model.pending.map(\.id) == ["a"])
+        #expect(host.answers.withLock { $0.count } == 1)
+    }
+
+    @Test("沒送出就失敗:照舊是失敗,不算無法確認", arguments: [true, false])
+    func unsentFailureStaysFailed(approve: Bool) async {
+        let host = FakeApprovalHost()
+        host.answerError.withLock { $0 = HostServiceError.unreachable }
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        defer { task.cancel() }
+
+        #expect(await Self.answer(model, approve: approve) == .failed)
+        #expect(!model.isUnconfirmed("a"))
+    }
+
+    @Test("結果不明後斷線:那一筆留在畫面上;重連後主機仍在等可以再輸入")
+    func unconfirmedRequestStaysWhileOffline() async {
+        let (model, host, task) = await Self.unconfirmed()
+        await Self.disconnect(model, host: host, task)
+
+        #expect(model.actionable.map(\.id) == ["a"])
+
+        let again = await Self.reconnect(model, host: host, pending: [Self.request("a")])
+        defer { again.cancel() }
+        host.answerError.withLock { $0 = nil }
+        #expect(model.actionable.map(\.id) == ["a"])
+        #expect(host.answers.withLock { $0.count } == 1)
+        #expect(await model.approve(id: "a", code: "111111") == .approved)
+    }
+
+    @Test("結果不明,重連後主機已不在等:收掉")
+    func unconfirmedRequestHandledIsRemoved() async {
+        let (model, host, task) = await Self.unconfirmed()
+        await Self.disconnect(model, host: host, task)
+
+        let again = await Self.reconnect(model, host: host, pending: [])
+        defer { again.cancel() }
+
+        #expect(model.actionable.isEmpty)
+        #expect(!model.isUnconfirmed("a"))
+        #expect(model.endedNotice == .alreadyEnded)
+    }
+
+    @Test("送出途中就斷線:畫面留到結果出來")
+    func inFlightRequestStaysWhileOffline() async {
+        let host = FakeApprovalHost()
+        host.answerError.withLock { $0 = Self.unknownOutcome }
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let whileSending = Mutex<[String]>([])
+        host.beforeAnswer.withLock {
+            $0 = { @Sendable in
+                host.endSubscription()
+                await task.value
+                let ids = await model.actionable.map(\.id)
+                whileSending.withLock { $0 = ids }
+            }
+        }
+
+        _ = await model.approve(id: "a", code: "482913")
+
+        #expect(whileSending.withLock { $0 } == ["a"])
+    }
+
+    @Test("看過說明(開始輸入新的數字)或再答一次:不再顯示無法確認", arguments: [true, false])
+    func unconfirmedIsClearedByNewInput(answersAgain: Bool) async {
+        let (model, host, task) = await Self.unconfirmed()
+        defer { task.cancel() }
+
+        if answersAgain {
+            host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
+            _ = await model.approve(id: "a", code: "111111")
+        } else {
+            model.acknowledgeUnconfirmed("a")
+        }
+
+        #expect(!model.isUnconfirmed("a"))
+    }
+
+    @Test("主機的結束通知比斷線早到:不留下無法確認")
+    func closedBeforeFailureLeavesNothing() async {
+        let host = FakeApprovalHost()
+        host.answerError.withLock { $0 = Self.unknownOutcome }
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        defer { task.cancel() }
+        host.beforeAnswer.withLock {
+            $0 = { @Sendable in
+                host.push(.closed(id: "a", outcome: .approved))
+                await Self.waitWhile { !model.pending.isEmpty }
+            }
+        }
+
+        _ = await model.approve(id: "a", code: "482913")
+
+        #expect(!model.isUnconfirmed("a"))
+    }
+
+    @Test("逾時但沒斷線:重讀一次清單,仍在等就可再輸入,不在就收掉", arguments: [true, false])
+    func timeoutRereadsOnce(stillPending: Bool) async {
+        let host = FakeApprovalHost()
+        host.answerError.withLock { $0 = HostRequestOutcomeUnknown(cause: HerdrError.deadlineExceeded) }
+        host.reread.withLock { $0 = stillPending ? [Self.request("a")] : [] }
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host, pending: [Self.request("a"), Self.request("b")])
+        defer { task.cancel() }
+
+        _ = await model.approve(id: "a", code: "482913")
+        await model.refreshing?.value
+
+        #expect(model.actionable.map(\.id) == (stillPending ? ["a", "b"] : ["b"]))
+        #expect(model.isUnconfirmed("a") == stillPending)
+        #expect(model.endedNotice == (stillPending ? nil : .alreadyEnded))
+        #expect(host.rereads.withLock { $0 } == 1)
+        #expect(host.answers.withLock { $0.count } == 1)
     }
 }
