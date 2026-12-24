@@ -25,6 +25,7 @@ struct SourceTerminalTests {
         let recorder = Recorder()
         model.attachSourceGrid { recorder.items.append(.grid($0)) }
         model.attach { _ in recorder.items.append(.output) }
+        model.attachReplayRenderer { _ in recorder.items.append(.output) }
         return (model, recorder)
     }
 
@@ -69,12 +70,11 @@ struct SourceTerminalTests {
         let (connection, model, _) = await Self.connected()
 
         model.viewDidResize(columns: 60, rows: 20)
+        #expect(!model.hasScheduledResize)
         model.scroll(.up, rows: 3, column: 0, row: 0)
         model.jumpToLatest()
         model.press(.escape)
         await PaneTerminalModelTests.eventually { await !connection.paneTerminalInputs.isEmpty }
-        model.hangUp()
-        await model.released()
 
         #expect(await connection.paneTerminalInputs == [.bytes(Data([0x1B]))])
         #expect(!model.usesRemoteScroll)

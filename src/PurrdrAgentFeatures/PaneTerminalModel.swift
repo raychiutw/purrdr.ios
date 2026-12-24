@@ -234,6 +234,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 最近一次放開控制要等的工作(`released()`)。
     private var releaseTask: Task<Void, Never>?
     private var resizeTask: Task<Void, Never>?
+    /// 有沒有排了去抖後的 resize(測試接縫)。
+    package var hasScheduledResize: Bool { resizeTask != nil }
     private var renderer: ((Data) -> Void)?
     private var pending: [Output] = []
     /// 重播還沒畫出前到的 frame:重播(完整歷史加畫面)要先畫,frame 接在後面,否則重設會把 frame 洗掉(#902)。
