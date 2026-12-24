@@ -881,6 +881,8 @@ struct TerminalScreen: UIViewRepresentable {
             let bottom = max(0, view.contentSize.height - view.bounds.height)
             view.setContentOffset(CGPoint(x: view.contentOffset.x, y: bottom), animated: true)
         }
+        // 來源持有尺寸:格數在那批輸出之前套到畫面(要在 attach 之前登記)。
+        (model as? any SourceSizedTerminal)?.attachSourceGrid { [weak screen] grid in screen?.sourceGrid = grid }
         model.attach { [weak view] bytes in
             guard let view else { return }
             view.feed(byteArray: ArraySlice(bytes))
@@ -902,6 +904,9 @@ struct TerminalScreen: UIViewRepresentable {
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {
             view.font = font
+            // 來源持有尺寸:字級變了格子大小跟著變,終端機視圖要重新排成同樣的欄列數。
+            screen.setNeedsLayout()
+            screen.layoutIfNeeded()
             screen.cursorMayHaveMoved()
         }
     }
@@ -1101,9 +1106,14 @@ struct TerminalScreen: UIViewRepresentable {
 
         // MARK: TerminalViewDelegate
 
+        /// 模擬器自己產生的位元組(回答程式的查詢、滑鼠回報);按鍵走輸入元件,不經這裡。
         nonisolated func send(source: TerminalView, data: ArraySlice<UInt8>) {
             let bytes = Data(data)
-            MainActor.assumeIsolated { model.type(bytes) }
+            MainActor.assumeIsolated {
+                // 來源的終端機在電腦上已經有自己的畫面回答查詢,手機再回一次會變成多打的字。
+                guard (model as? any SourceSizedTerminal)?.sizing != .sourceOwned else { return }
+                model.type(bytes)
+            }
         }
 
         nonisolated func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
@@ -1147,7 +1157,7 @@ struct TerminalScreen: UIViewRepresentable {
 }
 
 /// 終端機畫面與疊在游標格子上的輸入元件、組字浮層。
-final class TerminalScreenContainer: UIView {
+final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
     let terminalView: PurrdrTerminalView
     let textInput = TerminalTextInputView(frame: .zero)
     let compositionOverlay = TerminalCompositionOverlay(frame: .zero)
@@ -1170,6 +1180,20 @@ final class TerminalScreenContainer: UIView {
     var hiddenBottomRows = 0 {
         didSet { if hiddenBottomRows != oldValue { setNeedsLayout() } }
     }
+    /// 來源持有尺寸時的欄列數(#1607);`nil` 是手機持有尺寸(終端機視圖跟著容器)。
+    var sourceGrid: TerminalGrid? {
+        didSet {
+            guard sourceGrid != oldValue, sourceGrid != nil else { return }
+            installPanner()
+            setNeedsLayout()
+            // 這批輸出接著就要餵進去,格數要先到位。
+            layoutSourceGrid()
+        }
+    }
+    /// 來源持有尺寸時包住終端機視圖的捲動容器:畫面比手機大時可上下左右移動。
+    private(set) var panner: UIScrollView?
+    /// 上次為它捲動過的游標位置;沒變就不動,使用者自己移開的畫面不被拉回去。
+    private var revealedCursor: CGRect?
     private var viewport = TerminalKeyboardViewport()
     private var keyboardVisible = false
     private var keyboardObservers: [any NSObjectProtocol] = []
@@ -1194,7 +1218,56 @@ final class TerminalScreenContainer: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        layoutSourceGrid()
         layoutTerminalAgainstKeyboard()
+        placeTextInput()
+    }
+
+    private func installPanner() {
+        guard panner == nil else { return }
+        let panner = UIScrollView(frame: bounds)
+        panner.delegate = self
+        panner.contentInsetAdjustmentBehavior = .never
+        panner.accessibilityIdentifier = "terminal.panner"
+        insertSubview(panner, at: 0)
+        terminalView.autoresizingMask = []
+        // 本機歷史捲到頭時,讓外層接著捲。
+        terminalView.bounces = false
+        panner.addSubview(terminalView)
+        self.panner = panner
+    }
+
+    /// 終端機視圖排成來源的欄列數(SwiftTerm 由視圖大小算格數),超出容器的部分由外層捲動;游標保持看得到。
+    private func layoutSourceGrid() {
+        guard let sourceGrid, let panner, bounds.width > 0, bounds.height > 0 else { return }
+        panner.frame = bounds
+        // 畫面比手機小的地方接著終端機底色。
+        panner.backgroundColor = terminalView.nativeBackgroundColor
+        panner.contentInset.bottom = obscuredBottom
+        panner.verticalScrollIndicatorInsets.bottom = obscuredBottom
+        let terminal = terminalView.getTerminal()
+        let current = terminalView.getOptimalFrameSize()
+        let cell = CGSize(width: current.width / CGFloat(max(terminal.cols, 1)), height: current.height / CGFloat(max(terminal.rows, 1)))
+        // 多半點:浮點誤差不能讓 SwiftTerm 少算一欄一列。
+        let size = CGSize(width: cell.width * CGFloat(sourceGrid.columns) + 0.5, height: cell.height * CGFloat(sourceGrid.rows) + 0.5)
+        if terminalView.frame.size != size { terminalView.frame = CGRect(origin: .zero, size: size) }
+        terminalView.layoutIfNeeded()
+        if panner.contentSize != size { panner.contentSize = size }
+        revealCursor(cell: cell)
+    }
+
+    private func revealCursor(cell: CGSize) {
+        guard let panner, !panner.isDragging, !panner.isDecelerating else { return }
+        let cursor = terminalView.getTerminal().getCursorLocation()
+        let rect = CGRect(x: CGFloat(cursor.x) * cell.width, y: CGFloat(cursor.y) * cell.height, width: cell.width, height: cell.height)
+        // 可視範圍變了(鍵盤升降、旋轉)也要重新讓游標露出。
+        let key = rect.offsetBy(dx: panner.bounds.width * 10_000, dy: (panner.bounds.height - obscuredBottom) * 10_000)
+        guard key != revealedCursor else { return }
+        revealedCursor = key
+        panner.scrollRectToVisible(rect, animated: false)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
         placeTextInput()
     }
 
@@ -1216,7 +1289,7 @@ final class TerminalScreenContainer: UIView {
 
     /// 終端機視圖的高度維持在鍵盤升起前;游標被鍵盤擋住就整個視圖上移(容器裁切)。
     private func layoutTerminalAgainstKeyboard() {
-        guard pinsAgainstKeyboard, bounds.width > 0, bounds.height > 0 else { return }
+        guard sourceGrid == nil, pinsAgainstKeyboard, bounds.width > 0, bounds.height > 0 else { return }
         let height = viewport.terminalHeight(
             container: .init(width: bounds.width, height: bounds.height), keyboardVisible: keyboardVisible)
         // 上移量取整到列高(#471):列高 = 終端機視圖高度 / 列數,頂列不被切半
@@ -1241,6 +1314,7 @@ final class TerminalScreenContainer: UIView {
 
     /// SwiftTerm 更新畫面(游標已移到新位置)後呼叫。
     func terminalDisplayDidUpdate() {
+        layoutSourceGrid()
         layoutTerminalAgainstKeyboard()
         placeTextInput()
     }
@@ -1264,7 +1338,8 @@ final class TerminalScreenContainer: UIView {
         cell.size.width = cellWidth
         textInput.frame = cell
         textInput.cellWidth = cellWidth
-        textInput.screenWidth = terminalView.frame.maxX
+        // 組字浮層排在看得到的寬度內(來源的畫面可能比手機寬)。
+        textInput.screenWidth = sourceGrid == nil ? terminalView.frame.maxX : bounds.width
         updateCompositionOverlay()
     }
 

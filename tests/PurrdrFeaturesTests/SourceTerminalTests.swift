@@ -161,3 +161,21 @@ struct SourceTerminalTests {
         #expect(await connection.paneTerminalInputs.isEmpty)
     }
 }
+
+/// 只有終端機的來源對話不讀快照,標題要在打開時就有(#1607)。
+@MainActor
+@Suite("來源對話打開時的標題")
+struct SourceConversationTitleTests {
+    @Test("列表已看到的來源對話:打開就有標題;herdr 照舊等快照", arguments: [true, false])
+    func title(isSource: Bool) {
+        let agent = Agent(
+            paneID: "nimbus:1", workspaceID: nil, kind: "claude", status: .idle, titleIsDefault: false, userTitle: "Seed list",
+            source: isSource ? ConversationSource(id: "nimbus", name: "Nimbus", capabilities: [.terminal]) : nil)
+        let connection = FakeHostConnection()
+        let model = ConversationModel(
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: "nimbus:1",
+            knownSessionID: nil, knownAgent: agent, cache: InMemoryConversationCache())
+
+        #expect(model.title == (isSource ? "Seed list" : ""))
+    }
+}

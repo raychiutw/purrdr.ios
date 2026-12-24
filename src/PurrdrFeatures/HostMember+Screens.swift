@@ -16,9 +16,9 @@ extension HostMember {
     }
 
     /// 這個 Pane 的終端機 model(標題)。
-    package func terminal(paneID: String, title: String) -> PaneTerminalModel {
+    package func terminal(paneID: String, title: String, sizing: TerminalSizing = .deviceOwned) -> PaneTerminalModel {
         PaneTerminalModel(
-            client: terminals, paneID: paneID, title: title, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
+            client: terminals, paneID: paneID, title: title, sizing: sizing, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
             systemFontSize: TerminalFontSize.footnotePoints, statusBarPreferences: UserDefaultsTerminalStatusBarPreferenceStore())
     }
 

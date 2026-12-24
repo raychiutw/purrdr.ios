@@ -885,6 +885,8 @@ public final class ConversationModel {
         self.knownSessionID = knownSessionID
         self.knownTarget = knownTarget ?? knownAgent?.transcriptTarget
         self.knownOrigin = knownAgent.map(ConversationOrigin.init)
+        // 其他來源的對話可能直接以終端機開啟(不讀對話),標題先取列表看到的那個。
+        if let knownAgent, knownAgent.source != nil { title = AgentRowText.title(for: knownAgent, siblings: []) }
         self.timings = links.operationTimings
         self.diagnosticEvents = links.diagnosticEvents
         self.clock = clock

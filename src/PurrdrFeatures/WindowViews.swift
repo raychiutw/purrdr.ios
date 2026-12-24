@@ -51,7 +51,7 @@ struct WindowDetailContent: View {
         } else if let route {
             ConversationScreen(
                 model: hosts.member(for: route.host).conversation(route, sessionID: hosts.agentList.sessionID(of: route)),
-                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1) }, window: navigation, route: route,
+                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1, sizing: $2) }, window: navigation, route: route,
                 // 上次用的模式(聊天或終端機,#1193);切換時即時記下。
                 initialMode: hosts.chatMode(for: route), modeChanged: { hosts.setChatMode($0, for: route) })
                 .environment(\.usageHost, route.host)
@@ -112,7 +112,7 @@ private struct PaneWindowContent: View {
         case .chat:
             ConversationScreen(
                 model: hosts.member(for: route.host).conversation(route, sessionID: window.sessionID),
-                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1) },
+                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1, sizing: $2) },
                 initialMode: hosts.chatMode(for: route), modeChanged: { hosts.setChatMode($0, for: route) })
             .environment(\.usageHost, route.host)
             // 「需要你」橫幅(#539):自己的聊天不算;點了在主視窗開那個聊天並帶到前面,沒有主視窗就開新的 Pane 視窗。
