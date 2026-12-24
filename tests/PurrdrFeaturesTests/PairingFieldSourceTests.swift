@@ -119,4 +119,22 @@ struct PairingFieldSourceTests {
         #expect(model.pairAddress == "192.168.1.20")
         #expect(model.pairPort == "47821")
     }
+
+    @Test("已存或掃到的預設埠:換到 SSH 再換回、或重寫同一個連線方式,都還是那個埠")
+    func loadedDefaultPortSurvivesMethodChanges() async throws {
+        let saved = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress("https://192.168.1.20")!))
+        let editor = HostEditorModel(store: MemoryHostStore(), editing: saved, hostService: .ungated(), makeChannel: ChannelFactory().make)
+        let scanned = emptyForm()
+        #expect(scanned.applyScannedCode(Scope.link("https://192.168.1.20")))
+        for form in [editor, scanned] {
+            form.connectionMethod = .https
+            #expect(form.port == "443")
+            form.connectionMethod = .openSSH
+            #expect(form.port == "22")
+            form.connectionMethod = .tailscaleSSH
+            #expect(form.port == "22")
+            form.connectionMethod = .https
+            #expect(form.port == "443")
+        }
+    }
 }

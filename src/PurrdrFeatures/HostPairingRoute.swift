@@ -60,13 +60,13 @@ enum PairingFieldSource: Equatable {
     /// 沒人動過:跟著上面那一欄或預設規則走。
     case automatic
     case typed(String)
-    /// 掃到、存著或別的頁面帶來的;`followsMethod`:它就是連線方式的預設,換方式時可以換掉。
-    case loaded(String, followsMethod: Bool = false)
+    /// 掃到、存著或別的頁面帶來的。
+    case loaded(String)
 
     func value(or automatic: @autoclosure () -> String) -> String {
         switch self {
         case .automatic: automatic()
-        case .typed(let text), .loaded(let text, _): text
+        case .typed(let text), .loaded(let text): text
         }
     }
 

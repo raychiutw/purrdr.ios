@@ -104,7 +104,7 @@ public final class HostEditorModel {
         get { chosenMethod }
         set {
             chosenMethod = newValue
-            if newValue != nil, case .loaded(_, followsMethod: true) = portSource { portSource = .automatic }
+            if let newValue { followLoadedPort(to: newValue) }
             if let newValue { applyPreviousConnection(for: newValue) }
         }
     }
@@ -264,6 +264,8 @@ public final class HostEditorModel {
 
     private var chosenMethod: HostConfiguration.ConnectionMethod?
     private var portSource = PairingFieldSource.automatic
+    /// 帶入的 Port 是那個連線方式的預設(HTTPS 443、SSH 22)時記在這裡:只有換到另一類連線方式才讓開,換回來照舊。
+    private var loadedDefaultPort: (value: String, usesHostService: Bool)?
     private let store: any HostStore
     private let existing: HostConfiguration?
     /// 連線測試、主機身分確認、herdr 版本檢查與儲存:與新增主機引導共用(#340)。
@@ -400,7 +402,16 @@ public final class HostEditorModel {
 
     /// 帶入已有的 Port;與連線方式的預設不同時視為使用者指定，換方式不覆蓋。
     private func loadPort(_ value: Int) {
-        portSource = .loaded(String(value), followsMethod: value == chosenMethod?.defaultPort)
+        portSource = .loaded(String(value))
+        loadedDefaultPort = chosenMethod.flatMap { method in
+            value == method.defaultPort ? (String(value), method.usesHostService) : nil
+        }
+    }
+
+    private func followLoadedPort(to method: HostConfiguration.ConnectionMethod) {
+        if case .typed = portSource { return }
+        guard let loadedDefaultPort else { return }
+        portSource = method.usesHostService == loadedDefaultPort.usesHostService ? .loaded(loadedDefaultPort.value) : .automatic
     }
 
     // MARK: - 狀態
