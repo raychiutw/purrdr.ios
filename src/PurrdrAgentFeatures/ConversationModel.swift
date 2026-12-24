@@ -341,6 +341,7 @@ public final class ConversationModel {
 
     /// 讀一次 git 狀態，更新更多選單的「Git 變更」項目。只有明確的原因才停用;暫時讀不到維持可點。
     public func refreshGitMenu() async {
+        guard features.gitChanges else { return }
         guard let gitChanges else {
             gitMenu = .unavailable(.unsupported)
             return
@@ -640,10 +641,15 @@ public final class ConversationModel {
     private let knownTarget: TranscriptTarget?
     /// 列表看到的對話來源:第一份快照之前就知道不是 herdr 的 Pane。
     private let knownOrigin: ConversationOrigin?
-    /// 這段對話能用哪些入口;讀到這個 Agent 之後以快照為準。
+    /// 快取記住的來源:快照與列表都還沒有時用。
+    private var cachedOrigin: ConversationOrigin?
+    /// 這段聊天從哪裡來,依序:快照、列表看到的 Agent、快取;都沒有是 `nil`。
+    private var origin: ConversationOrigin? { currentAgent.map(ConversationOrigin.init) ?? knownOrigin ?? cachedOrigin }
+    public var isOriginKnown: Bool { origin != nil }
+    /// 這段對話能用哪些入口。
     public var features: ConversationFeatures {
         ConversationFeatures(
-            origin: currentAgent.map(ConversationOrigin.init) ?? knownOrigin, isReadOnly: isReadOnly,
+            origin: origin, isReadOnly: isReadOnly,
             supportsAttachments: composerAttachments.isAvailable)
     }
     private let drafts: DraftStore
@@ -920,6 +926,7 @@ public final class ConversationModel {
         slash.update(draft: draft, caret: draftCaret)
         controlSwitcher.host = self
         feed.onEvent = { [weak self] event in self?.handle(event) }
+        feed.onCachedOrigin = { [weak self] origin in self?.cachedOrigin = origin }
         feed.onPathChange = { [weak self] path in
             // 對話紀錄的路徑出現或換了:清單要連同 session 內的 skill 一起重讀(#469)。
             self?.slash.markStale()

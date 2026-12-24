@@ -111,6 +111,8 @@ public struct TranscriptTarget: Sendable, Equatable, Hashable {
     public var source: Source
     /// 快取與「換了一段對話」偵測用的鍵。不是釘選、靜音、未讀的身分——那些只看 `Agent.sessionID`。
     public var key: ConversationKey
+    /// 其他來源與它這時的能力(herdr 是 `nil`):跟著內容寫進快取。
+    public var conversationSource: ConversationSource?
 
     public init(dialect: TranscriptDialect, location: TranscriptLocation, key: ConversationKey) {
         self.dialect = dialect
@@ -172,8 +174,10 @@ extension Agent {
             guard source.capabilities.contains(.read), let conversationReference,
                   ConversationLocation.hostReference(conversationReference).isSafe
             else { return nil }
-            return TranscriptTarget(
+            var target = TranscriptTarget(
                 dialect: dialect, hostReference: conversationReference, key: session.map { .session($0.value) } ?? .pane(paneID))
+            target.conversationSource = source
+            return target
         }
         guard let dialect, let session else { return nil }
         if let conversationReference {

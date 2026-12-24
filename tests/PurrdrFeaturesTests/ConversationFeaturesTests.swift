@@ -39,7 +39,8 @@ struct ConversationFeaturesTests {
     ]
 
     static let sources: [Case] = [
-        Case(testDescription: "還不知道從哪裡來:什麼入口都沒有", origin: nil, expected: entries()),
+        Case(testDescription: "還不知道從哪裡來:只有輸入列(可打草稿)", origin: nil, expected: entries(composer: true)),
+        Case(testDescription: "還不知道、唯讀", origin: nil, readOnly: true, expected: entries()),
         Case(testDescription: "來源斷線(沒有能力)", origin: source([]), expected: entries()),
         Case(testDescription: "只能讀", origin: source([.read]), expected: entries()),
         Case(testDescription: "可送出", origin: source([.read, .send]), expected: entries(composer: true, sendWhenDone: true)),

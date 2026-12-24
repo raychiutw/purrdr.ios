@@ -67,7 +67,7 @@ public struct Agent: Sendable, Equatable, Identifiable {
 }
 
 /// 主機回報的對話來源(不經 herdr)。app 不認識各來源怎麼運作:`name` 只用來顯示,能做什麼只看 `capabilities`。
-public struct ConversationSource: Sendable, Equatable, Hashable {
+public struct ConversationSource: Sendable, Equatable, Hashable, Codable {
     /// 主機給的識別碼:只用來對上快照裡的來源狀態,不依它分支。
     public var id: String
     public var name: String
@@ -81,7 +81,7 @@ public struct ConversationSource: Sendable, Equatable, Hashable {
     }
 }
 
-public enum ConversationCapability: String, Sendable, Hashable {
+public enum ConversationCapability: String, Sendable, Hashable, Codable {
     case read, send, answer, stop, terminal
 }
 

@@ -2,7 +2,7 @@ import PurrdrCore
 
 /// 聊天畫面這段對話能用哪些入口(純值):對話來源的能力 × 唯讀裝置 × 主機支援。
 /// 只看能力,不認來源名稱(purrdr.host#ADR-0042);herdr 的對話(沒有能力清單)維持原本行為;
-/// 還不知道是哪一種(快照沒到)就沒有入口、也不送只限 herdr 的訊息。
+/// 還不知道是哪一種就只有輸入列、也不送只限 herdr 的訊息。
 /// 這裡只決定入口「能不能出現」,各入口自己的條件(例如工作中才有停止)照舊。
 public enum ConversationOrigin: Equatable, Sendable {
     case herdr
@@ -55,13 +55,14 @@ public struct ConversationFeatures: Equatable, Sendable {
     public init(origin: ConversationOrigin?, isReadOnly: Bool = false, supportsAttachments: Bool = true) {
         let herdr = origin == .herdr
         let capabilities: Set<ConversationCapability> = if case .source(let source)? = origin { source.capabilities } else { [] }
-        // 還不知道從哪裡來:`herdr` 與能力都是空的,什麼入口都沒有。
+        // 還不知道從哪裡來:`herdr` 與能力都是空的。
         let stop = !isReadOnly && (herdr || capabilities.contains(.stop))
         // 佇列屬於「送出」;唯讀裝置仍看得到佇列(動作由畫面停用)。
         let sends = herdr || capabilities.contains(.send)
         self.init(
             herdrPane: herdr,
-            composer: !isReadOnly && sends,
+            // 還不知道時仍放輸入列(可打草稿;要讀到 Agent 才能送)。
+            composer: !isReadOnly && (origin == nil || sends),
             stop: stop,
             terminal: herdr || capabilities.contains(.terminal),
             attachments: herdr && supportsAttachments,

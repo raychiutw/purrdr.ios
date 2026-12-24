@@ -103,6 +103,10 @@ package final class TranscriptFeed {
             onPathChange?(path)
         }
     }
+    /// 綁定中那段對話的來源(herdr 是 `nil`),寫快取時帶著。
+    private var conversationSource: ConversationSource?
+    /// 讀到這個聊天的快取:交出它記住的來源(不論內容有沒有被採用)。
+    package var onCachedOrigin: (@MainActor (ConversationOrigin) -> Void)?
     /// 開啟視窗的內容與它所屬的對話鍵綁成同一個值:換了對話(`bind`)之後手上的還是舊鍵的內容,只顯示、寫不進快取。
     private struct Window {
         let key: ConversationKey
@@ -194,6 +198,7 @@ package final class TranscriptFeed {
             changed = true
         }
         dialect = target.dialect
+        conversationSource = target.conversationSource
         return changed
     }
 
@@ -642,6 +647,7 @@ package final class TranscriptFeed {
     private func restore(_ cached: CachedConversation) {
         let key = ConversationKey(stamp: cached.sessionID)
         boundKey = key
+        conversationSource = cached.source
         file = cached.path.map { (.transcript(path: $0), cached.windowStart) }
         window = Self.window(of: cached, key: key)
         // 聊天通道的往前游標不進快取:開啟拿到快照前不能往上翻。
@@ -656,7 +662,9 @@ package final class TranscriptFeed {
     /// 連不上主機(或來源不能用):唯讀顯示同一段對話的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
     /// `display` 為 `false` 時只回傳快取(畫面上已有內容,只要最後更新時間);沒有可用的快取回 `nil`。
     package func showCachedWhileOffline(display: Bool = true, key current: ConversationKey? = nil) async -> CachedConversation? {
-        guard let key = boundKey ?? current ?? knownKey, let cached = await cache.load(chatKey: chatKey), cached.matches(sessionID: key.stamp),
+        let loaded = await cache.load(chatKey: chatKey)
+        noteCache(loaded)
+        guard let key = boundKey ?? current ?? knownKey, let cached = loaded, cached.matches(sessionID: key.stamp),
             Self.isWorthRestoring(cached)
         else { return nil }
         guard display else { return cached }
@@ -672,6 +680,7 @@ package final class TranscriptFeed {
 
     /// 本機快取有沒有命中、命中後有沒有被採用(每個來源只記第一次)。
     private func noteCache(_ cached: CachedConversation?) {
+        if let cached { onCachedOrigin?(cached.source.map(ConversationOrigin.source) ?? .herdr) }
         guard timings.isEnabled, !cacheNoted else { return }
         cacheNoted = true
         guard let cached else { return timings.note("cache miss") }
@@ -740,7 +749,7 @@ package final class TranscriptFeed {
         let windowStart = first < segments.count ? segments[first].start : file?.windowStart ?? 0
         return CachedConversation(
             sessionID: window.key.stamp, messages: Array(recent.suffix(count)), metadata: metadata, path: file?.location.transcriptPath,
-            cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now()
+            cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now(), source: conversationSource
         )
     }
 

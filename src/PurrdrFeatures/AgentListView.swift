@@ -667,7 +667,7 @@ struct ConversationScreen: View {
         guard let makeTerminal, terminal == nil else { return }
         guard model.features.terminal else {
             // 快照還沒到時的「開終端機」先記著。
-            if model.features == ConversationFeatures(origin: nil) { wantsTerminal = true }
+            if !model.isOriginKnown { wantsTerminal = true }
             return
         }
         endEditing()  // 聊天輸入框的鍵盤先收起,終端機要點了才升起鍵盤(#918)。
