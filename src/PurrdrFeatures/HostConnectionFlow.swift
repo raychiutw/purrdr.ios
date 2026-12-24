@@ -150,6 +150,8 @@ package final class HostConnectionFlow {
     /// 這次流程中使用者確認過的 TLS 指紋,以及它屬於哪個位址(只對那個位址有效)。
     @ObservationIgnored private var acceptedTLSPin: (address: HostServiceAddress, pin: TLSKeyFingerprint)?
     @ObservationIgnored private var tested: (draft: HostConnectionDraft, operatingSystem: HostOperatingSystem?)?
+    /// 主機收過的配對碼(放棄或失敗之後不再送出)。
+    @ObservationIgnored private var spentCodes: Set<String> = []
     /// 這次流程中配對拿到的權杖(配對碼只能用一次，再測沿用)。
     @ObservationIgnored private var pairing: Pairing?
     package private(set) var approvalID: String?
@@ -520,7 +522,6 @@ package final class HostConnectionFlow {
     /// 查詢暫時失敗(連不上、限流)不當成結果,繼續等。顯示的驗證碼從頭到尾是自己算的那一個,主機查詢時給的一律不看。
     private func awaitApproval(address: HostServiceAddress, deviceToken: String, code: String?, attempt current: Int) async throws -> Bool {
         phase = .awaitingApproval(code: code)
-        hostService.approvalWaitStarted()
         for _ in 0..<Self.approvalPollLimit {
             do { try await sleep(Self.approvalPollInterval) } catch { return false }
             guard !Task.isCancelled, current == attempt else { return false }

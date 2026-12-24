@@ -258,7 +258,10 @@ enum UITestingEnvironment {
         case .cameraDenied: .simulatedCameraDenied
         case .camera: .camera
         case .simulatedAtHome:
-            .simulated(payload: "purrdr://pair?address=https%3A%2F%2F192.168.1.20%3A47821&code=PEND-0002")
+            // 第二次掃描換一組配對碼:放棄過的碼不能再用。`PEND-0002` 永遠停在等待核准(取消鈕才按得到)。
+            .simulatedSequence(SimulatedScans(["PEND-0002", "PEND-0001", "PEND-0002"].map {
+                "purrdr://pair?address=https%3A%2F%2F192.168.1.20%3A47821&code=\($0)"
+            }))
         case .simulated:
             .simulated(
                 payload: relayMode

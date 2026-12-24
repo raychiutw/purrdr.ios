@@ -69,7 +69,6 @@ public struct HostServiceAccess {
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
     /// 開始等新裝置核准時通知(每次等待一次);只有 UI 測試替身用它決定何時核准,正式 app 是空的。
-    package var approvalWaitStarted: @Sendable () -> Void = {}
 
     /// `package`:App module 看不到會帶閘門的建構式,只能經 `.system`／`.uiTesting` 取沒有閘門的基底、再由 `ConnectionCredentials.assemble` 成對換上(#1383)。
     package init(
@@ -101,11 +100,10 @@ public struct HostServiceAccess {
     /// 換上憑證模組的撥號閘門(composition root 先用沒有閘門的存取建好憑證模組——撤銷連線本來就不過閘門——再換上它)。
     @MainActor
     package func gated(by credentials: ConnectionCredentials) -> HostServiceAccess {
-        var gated = HostServiceAccess(
+        let gated = HostServiceAccess(
             tokens: tokens, pairing: pairing, deviceName: deviceName, makeConnection: makeConnection, makeBridgeConnection: makeBridgeConnection,
             makeRelayConnection: makeRelayConnection, relayPairingClient: relayPairingClient, relayRuntime: relayRuntime,
             appVersion: appVersion, usesRelayFakes: usesRelayFakes, relayAppKeys: relayAppKeys, gate: credentials.gate)
-        gated.approvalWaitStarted = approvalWaitStarted
         return gated
     }
 
@@ -314,7 +312,7 @@ extension HostServiceAccess {
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             }
         }
-        var access = HostServiceAccess(
+        let access = HostServiceAccess(
             tokens: tokens, pairing: pairing, deviceName: "iPhone",
             makeConnection: { _, source in
                 UITestingHostServiceConnection(
@@ -338,7 +336,6 @@ extension HostServiceAccess {
             // 中繼主機(`-uiTestingRelayMode`,#1098)的連線也是同一個替身,畫面看到 Demo 的 Agent。
             makeRelayConnection: relayFake,
             usesRelayFakes: relayFakes, gate: OpenDialGate())
-        access.approvalWaitStarted = { http.approvalWaitStarted() }
         return access
     }
 }
@@ -353,10 +350,9 @@ private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked
     static let hostNonce = PairingNonce(bytes: Data(repeating: 0x22, count: 32))!
     private let lock = NSLock()
     private var statusPolls = 0
-    private var slowPairings = 0
     private var isSlow = false
     private var pollsUntilApproved = 1
-    /// 這組配對碼第一次配對永遠不核准(取消鈕才一定按得到),再配對一次才核准:由事件決定,不靠時間。
+    /// 這組配對碼永遠不核准(取消鈕才一定按得到):由事件決定,不靠時間。
     static let slowApprovalPairingCode = "PEND-0002"
     static let ownCertificateHost = "203.0.113.5"
 
@@ -381,13 +377,6 @@ private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked
         try await get(url, bearerToken: bearerToken)
     }
 
-    func approvalWaitStarted() {
-        lock.withLock {
-            statusPolls = 0
-        }
-    }
-    }
-
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
         guard url.path() == "/v1/pair/status" else { throw HostServiceError.unexpectedResponse }
         let isApproved = lock.withLock {
@@ -407,8 +396,7 @@ private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked
             lock.withLock {
                 statusPolls = 0
                 pollsUntilApproved = code == Self.pendingApprovalPairingCode || code == Self.slowApprovalPairingCode ? 2 : 1
-                if code == Self.slowApprovalPairingCode { slowPairings += 1 }
-                isSlow = code == Self.slowApprovalPairingCode && slowPairings == 1
+                isSlow = code == Self.slowApprovalPairingCode
             }
             return try Self.ok(HostServiceProtocol.PairResponse(
                 deviceId: "ui-testing", deviceToken: readOnly ? UITestingHostServiceConnection.readOnlyToken : UITestingHostServiceConnection.token,
