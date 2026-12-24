@@ -1763,7 +1763,7 @@ public final class ConversationModel {
         // 確認還開著時 Agent 已經不在工作、唯讀或離線:沒有東西可停了。
         if backgroundStopRequest != nil, agentStatus != .working || isReadOnly || isOffline { backgroundStopRequest = nil }
         switch stopPhase {
-        case .stillWorking?, .failed?, .unconfirmed?, .forceQuitFailed?, .backgroundStillRunning?, .unreadable?:
+        case .stillWorking?, .failed?, .unconfirmed?, .forceQuitFailed?, .backgroundStillRunning?, .unreadable?, .requested?, .refused?:
             if agentStatus != .working {
                 stopPhase = nil
             } else if stopPhase == .unconfirmed {
@@ -2128,6 +2128,8 @@ public final class ConversationModel {
         case .nothingRunning(let shells)?: setStopPhase(.nothingRunning(shells: shells))
         case .backgroundStillRunning(let agents)?: setStopPhase(.backgroundStillRunning(agents: agents))
         case .unreadable?: setStopPhase(.unreadable)
+        case .requested?: setStopPhase(.requested)
+        case .refused?: setStopPhase(.refused)
         case .conversationChanged?:
             setStopPhase(nil)
             notice = .superseded
@@ -2789,6 +2791,10 @@ public enum StopPhase: Sendable, Equatable {
     case backgroundStillRunning(agents: Int)
     /// 主機讀不出電腦上的畫面,什麼都沒停。
     case unreadable
+    /// 主機收下了停止要求,等 Agent 停下(其他來源的對話)。
+    case requested
+    /// 主機或對話來源沒有做:什麼都沒停。
+    case refused
 }
 
 /// 只剩背景子代理在跑:停之前先問使用者(#1577)。`shells` 是停不掉的背景指令。

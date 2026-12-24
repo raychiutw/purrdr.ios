@@ -23,6 +23,8 @@ public struct AgentStopReport: Sendable, Equatable {
         case unreadable
         /// 這個 Agent 不由主機停;什麼都沒送,app 照舊送 Esc。
         case unsupported
+        /// 主機收下了停止要求,還不知道停了沒(其他來源的對話)。
+        case accepted
     }
 
     public var outcome: Outcome
@@ -43,7 +45,8 @@ public struct AgentStopReport: Sendable, Equatable {
         case .backgroundOnly: .backgroundOnly
         case .nothingRunning: .nothingRunning
         case .blocked: .blocked
-        case .notStopped, .accepted, .unrecognized: .notStopped
+        case .accepted: .accepted
+        case .notStopped, .unrecognized: .notStopped
         case .unreadable: .unreadable
         case .unsupported: .unsupported
         }

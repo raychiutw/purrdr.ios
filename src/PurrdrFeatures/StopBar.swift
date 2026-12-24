@@ -160,7 +160,7 @@ struct StopBar: View {
             }
             .stopBarButton()
             .accessibilityIdentifier("stopBar.retry")
-        case .unreadable:
+        case .unreadable, .refused:
             Button {
                 Task { await model.stop() }
             } label: {
@@ -168,7 +168,7 @@ struct StopBar: View {
             }
             .stopBarButton()
             .accessibilityIdentifier("stopBar.retry")
-        case .stopping, .stopped, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
+        case .stopping, .stopped, .requested, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
             EmptyView()
         }
     }
@@ -253,7 +253,8 @@ extension StopPhase {
                 : String(localized: "Stopped, but background commands are still running")
         case .nothingRunning: String(localized: "Nothing to stop")
         case .backgroundStillRunning: String(localized: "Background subagents didn’t stop")
-        case .unreadable: String(localized: "Nothing was stopped")
+        case .unreadable, .refused: String(localized: "Nothing was stopped")
+        case .requested: String(localized: "Stop requested")
         }
     }
 
@@ -274,6 +275,8 @@ extension StopPhase {
         case .nothingRunning(let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
         case .backgroundStillRunning(let agents): String(localized: "Still running: \(agents). Try again, or check your host.")
         case .unreadable: String(localized: "The screen on your host couldn’t be read. Try again, or check your host.")
+        case .requested: String(localized: "Waiting for the agent to stop.")
+        case .refused: String(localized: "It can’t be stopped from here right now. Try again, or stop it on your host.")
         }
     }
 
@@ -284,16 +287,17 @@ extension StopPhase {
         case .failed, .forceQuitFailed: ErrorLabel.symbolName
         case .unconfirmed: "questionmark.circle.fill"
         case .stoppedWithRemaining, .nothingRunning: "info.circle.fill"
-        case .backgroundStillRunning, .unreadable: "exclamationmark.circle.fill"
+        case .requested: "hourglass"
+        case .backgroundStillRunning, .unreadable, .refused: "exclamationmark.circle.fill"
         }
     }
 
     var feedback: SensoryFeedback? {
         switch self {
-        case .stopping: nil
+        case .stopping, .requested: nil
         case .stopped: .success
         case .stillWorking, .unconfirmed, .needsAnswer, .stoppedWithRemaining, .nothingRunning, .backgroundStillRunning,
-             .unreadable: .warning
+             .unreadable, .refused: .warning
         case .failed, .forceQuitFailed: .error
         }
     }
