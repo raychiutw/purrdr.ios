@@ -5226,6 +5226,17 @@
         }
       }
     },
+    "Couldn’t confirm delivery. Check the chat before sending again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認是否送達，再送一次前請先看聊天。"
+          }
+        }
+      }
+    },
     "Couldn’t confirm delivery. The message may be stuck in the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9302,6 +9313,17 @@
         }
       }
     },
+    "Interrupts the agent’s current turn." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中斷 agent 目前這一輪。"
+          }
+        }
+      }
+    },
     "Interrupts the agent’s current turn. Touch and hold for Force Quit." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9309,6 +9331,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中斷 agent 目前這一輪。按住可強制結束。"
+          }
+        }
+      }
+    },
+    "It can’t be stopped from here right now. Try again, or stop it on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在無法從這裡停止。請再試一次，或到主機上停止。"
           }
         }
       }
@@ -13550,6 +13583,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路徑：%@"
+          }
+        }
+      }
+    },
+    "Paused by the host. Edit or delete the first message to continue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機已暫停。編輯或刪除第一則訊息即可繼續。"
+          }
+        }
+      }
+    },
+    "Paused: the host couldn’t confirm the first message arrived. Check the chat, then edit or delete it to continue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暫停：主機無法確認第一則訊息是否送達。請先看聊天，再編輯或刪除它即可繼續。"
           }
         }
       }
@@ -18052,6 +18107,17 @@
         }
       }
     },
+    "Stop requested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已要求停止"
+          }
+        }
+      }
+    },
     "Stop was sent, but the agent didn’t stop." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19244,6 +19310,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 不會再詢問，就會直接修改檔案、執行指令。只在你信任的資料夾使用。"
+          }
+        }
+      }
+    },
+    "The app for this chat didn’t accept the message, so nothing was sent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天所用的 App 沒有接受訊息，所以沒有送出。"
           }
         }
       }
@@ -24756,6 +24833,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等 Agent 準備好，訊息很快就會出現在這裡。"
+          }
+        }
+      }
+    },
+    "Waiting for the agent to stop." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待 agent 停下。"
           }
         }
       }
