@@ -10,8 +10,12 @@ package enum AgentRowText {
     ///   沒有自己標題的 agent 改在副標附序號(行為規格 F2.1)。
     package static func title(for agent: Agent, siblings: [Agent]) -> String {
         if let name = agent.name { return name }
+        // 沒有 Workspace 的對話(自成一列):主要文字是對話標題。
+        guard let workspaceID = agent.workspaceID else {
+            return sessionTitle(of: agent) ?? agent.terminalTitle ?? AgentID.displayName(forHerdrName: agent.kind) ?? agent.source?.name ?? ""
+        }
         if siblings.count <= 1, let label = humanLabel(agent.workspaceLabel, siblings: siblings) { return label }
-        return sessionTitle(of: agent) ?? agent.workspaceLabel ?? agent.workspaceID
+        return sessionTitle(of: agent) ?? agent.workspaceLabel ?? workspaceID
     }
 
     /// 副標以「 · 」連接：workspace 名稱(標題不是它、也不是已顯示的資料夾段時)、序號、agent 顯示名、資料夾最後兩段。
@@ -34,9 +38,11 @@ package enum AgentRowText {
     /// Agents 列第一行與聊天標題的 workspace 名稱(#269、#270,原型 B):herdr 的 workspace 名稱(人取的或資料夾名);
     /// 沒有時退回資料夾最後一段，再沒有是 workspace id。
     package static func workspaceName(for agent: Agent) -> String {
+        // 沒有 Workspace 時用來源名稱當位置(「主機 · 來源」)。
+        guard let workspaceID = agent.workspaceID else { return agent.source?.name ?? "" }
         if let label = agent.workspaceLabel?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty { return label }
         if let folder = agent.cwd.flatMap(HostPathSyntax.lastComponent).map(String.init), !folder.isEmpty { return folder }
-        return agent.workspaceID
+        return workspaceID
     }
 
     /// 人取的 workspace 名稱：不等於(不分大小寫)任何 pane 資料夾最後一段的名稱(依主機的路徑語法，#26)。

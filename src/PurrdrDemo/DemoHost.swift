@@ -105,6 +105,8 @@ public actor DemoHost: HostChannel {
     private var folders = DemoFolders()
 
     private let tailscaleCheck: TailscaleCheckObserver?
+    /// 列表是否多一段其他來源(Orca)的對話(#1601):正式 Demo 一律有,UI 測試要開旗標,既有案例的列數才不變。
+    nonisolated let includesAgentSources: Bool
 
     /// Demo 主機的上傳資料夾(暫存目錄底下,Unix 後接 uid)。
     static let uploadFolder = "/var/folders/zz/demo/T/" + UploadedImages.folder + "-501"
@@ -130,8 +132,9 @@ public actor DemoHost: HostChannel {
         scenario: Scenario = .standard, tailscaleCheck: TailscaleCheckObserver? = nil,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
         sleep: @escaping Sleep = Sleeping.task,
-        previewColors: DemoPreviewColors? = nil
+        previewColors: DemoPreviewColors? = nil, includesAgentSources: Bool = false
     ) {
+        self.includesAgentSources = includesAgentSources
         self.scenario = scenario
         self.previewColors = previewColors
         self.agentRequests = DemoAgentRequests(includesCodex: scenario == .codexRequests)

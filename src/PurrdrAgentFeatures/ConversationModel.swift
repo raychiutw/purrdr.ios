@@ -33,6 +33,8 @@ public final class ConversationModel {
         case needsIntegration
         /// 這種 agent 沒有可讀的對話紀錄。
         case unsupported
+        /// 其他來源的對話現在讀不了(能力沒有讀、或沒有參照):請使用者到那個工具看。
+        case sourceUnreadable
         /// pane 沒有 agent 種類:agent 沒有啟動或一啟動就結束(#745)。
         case agentNotStarted
         /// 這個 pane 已經沒有 agent。
@@ -1215,9 +1217,14 @@ public final class ConversationModel {
         screens.begin()
         workingScreenDue = workingScreenReads.allowsRead(isWorking: agentStatus == .working, at: clock.now())
         // 這一輪要主機判讀的項目一次宣告,合成一個 `pane.screen_state` 請求(結構上一輪最多一次)。
-        screens.declare(screenStateWants(for: agent))
-        title = AgentRowText.title(for: agent, siblings: snapshot.agents.filter { $0.workspaceID == agent.workspaceID })
+        // 其他來源沒有 herdr Pane,不讀畫面。
+        screens.declare(agent.source == nil ? screenStateWants(for: agent) : [])
+        title = AgentRowText.title(for: agent, siblings: snapshot.siblings(of: agent))
         tabName = AgentListProjection.tabPosition(of: agent.tabID, in: snapshot).map { AgentListProjection.tabName(label: $0.tab.label, position: $0.position) } ?? ""
+        if agent.source != nil {
+            await readSourceConversation(agent)
+            return
+        }
         // 讀 Pane 畫面(建議提示詞、即時預覽、背景 agents 窗格)排在讀對話紀錄之後(#356):
         // 慢網路下對話內容先出來，不等這幾個依序的請求。沒有對話紀錄可讀的情況(不支援、還沒有 session)照舊先讀畫面。
         let agentDialect = AgentCatalog.profile(forHerdrName: agent.kind).transcript
@@ -1258,6 +1265,23 @@ public final class ConversationModel {
         await read(target)
         carryDraftToContinuedSession()
         await readScreens()
+    }
+
+    /// 其他來源的聊天:能不能讀只看主機給的能力與參照;不看 Agent 種類、不等 session、不談 herdr 整合。
+    private func readSourceConversation(_ agent: Agent) async {
+        clearSuggestion()
+        guard let target = agent.transcriptTarget else {
+            // 已經讀過的留在畫面上。
+            if boundSessionID == nil { phase = .sourceUnreadable }
+            return
+        }
+        waitingSince = nil
+        if await feed.bind(to: target) {
+            workflowModels = [:]
+            isRefreshing = true
+        }
+        await read(target)
+        carryDraftToContinuedSession()
     }
 
     /// `/branch` 換了 session 而對話接得上:草稿改以新 session 存,重開聊天才找得回來(#1577)。
@@ -1317,15 +1341,24 @@ public final class ConversationModel {
     }
 
     /// 聊天卡片上這個 Agent 的整合狀態(沒有接整合或沒有 Agent 時是 `nil`)。
+    /// 對話來源的顯示名稱;herdr 的 Agent 是 `nil`。
+    public var sourceName: String? { currentAgent?.source?.name }
+
+    /// herdr 整合只談 herdr 的 Agent:其他來源沒有種類可言。
+    private var integrationKind: String? {
+        guard let agent = currentAgent, agent.source == nil, !agent.kind.isEmpty else { return nil }
+        return agent.kind
+    }
+
     public var integrationStatus: AgentIntegrationStatus? {
-        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return nil }
+        guard let integration = agentIntegration, let kind = integrationKind else { return nil }
         return integration.status(for: AgentID(herdrName: kind))
     }
 
     /// 提問或核准只能「到終端機回答」時的整合入口狀態(#949):這個 Agent 能裝整合、而且還沒有現成的整合
     /// (需要安裝、安裝中、失敗、剛裝好要重開、讀不到狀態)時才有值;整合已是最新或不用處理時為 `nil`。
     public var integrationOfferStatus: AgentIntegrationStatus? {
-        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return nil }
+        guard let integration = agentIntegration, let kind = integrationKind else { return nil }
         let id = AgentID(herdrName: kind)
         // Codex 的核准與提問走 agent_requests(共用 daemon),不需要 herdr 整合:卡片上不提供入口。
         // 聊天讀不到對話時的整合提示卡與設定頁 Agent 列另有入口,不受影響。
@@ -1394,8 +1427,9 @@ public final class ConversationModel {
 
     /// 提問卡出現時讀一次整合狀態(讀過就不再讀);沒設定好就自動送一次啟用,卡片顯示「正在設定…」。
     public func prepareQuestionIntegration() async {
+        guard currentAgent?.source == nil else { return }
         await agentIntegration?.refreshIfNeeded()
-        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        guard let integration = agentIntegration, let kind = integrationKind else { return }
         let id = AgentID(herdrName: kind)
         guard id != .codex else { return }
         await integration.enableIfNeeded(id)
@@ -1405,7 +1439,7 @@ public final class ConversationModel {
     public func retryIntegrationStatus() async {
         await agentIntegration?.refresh()
         // 讀到了就接著自動啟用(與卡片第一次出現時相同,沒有同意畫面)。
-        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        guard let integration = agentIntegration, let kind = integrationKind else { return }
         let id = AgentID(herdrName: kind)
         guard id != .codex else { return }
         await integration.enableIfNeeded(id)
@@ -1413,7 +1447,7 @@ public final class ConversationModel {
 
     /// 卡片上的「再試一次」:再送一次啟用(主機只補沒裝好的項目),沒有同意畫面。
     public func installIntegration() async {
-        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        guard let integration = agentIntegration, let kind = integrationKind else { return }
         await integration.enable(AgentID(herdrName: kind))
     }
 

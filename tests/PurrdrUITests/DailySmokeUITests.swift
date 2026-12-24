@@ -871,7 +871,7 @@ final class DailySmokeUITests: XCTestCase {
     /// 聊天空狀態、新增主機引導沒有 Demo 入口 → 帳號與設定的開關開啟再關閉(#741)。
     @MainActor
     func testWelcomeNoHostsGuideAndDemo() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome, .demoAgentSources])
         step("導覽頁:新增主機是主按鈕,Demo 是文字連結") {
             XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有歡迎頁")
             // 準備事項的主機包含 Windows(#26 已支援、#35)。
@@ -883,6 +883,16 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertEqual(app.buttons["welcome.demo"].label, "Start Demo Mode")
             app.buttons["welcome.demo"].tap()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
+        }
+        step("其他來源的對話:列上寫明來源,長按沒有改名與關閉(#1601)") {
+            let row = app.element("spaces.tab.demo/orca:demo-1")
+            XCTAssertTrue(app.reveal(row), "沒有 Orca 那一列")
+            XCTAssertTrue(row.label.contains("Orca"), "VoiceOver 沒念到來源:\(row.label)")
+            row.press(forDuration: 1.2)
+            XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilExists(timeout: 5), "沒有釘選")
+            XCTAssertFalse(app.buttons["Rename Tab…"].exists || app.buttons["Close Tab…"].exists, "不該有改名與關閉 Tab")
+            // 點選單外面收起。
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
         }
         step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
             for tab in [AppTab.chats, .files, .traffic, .settings] {

@@ -121,7 +121,8 @@ actor DemoHostServiceSession: WebSocketSession {
     private func handle(_ message: HostServiceProtocol.ClientMessage) async {
         switch message {
         case .hello(let hello):
-            reply(.welcome(Self.welcome(for: hello, scenario: host.scenario, herdr: await host.protocolState.herdr)))
+            reply(.welcome(Self.welcome(
+                for: hello, scenario: host.scenario, herdr: await host.protocolState.herdr, includesAgentSources: host.includesAgentSources)))
         case .herdrSetup(let request):
             await host.updateProtocolState { $0.herdr.setUp() }
             let herdr = await host.protocolState.herdr
@@ -140,7 +141,9 @@ actor DemoHostServiceSession: WebSocketSession {
             }
             await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
                 guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
-                return .agentsListResult(Self.agentsList(from: snapshot, requestID: request.requestId))
+                var result = Self.agentsList(from: snapshot, requestID: request.requestId)
+                if host.includesAgentSources { Self.appendOrca(to: &result) }
+                return .agentsListResult(result)
             }
         case .paneSendKeys(let request):
             await answer(request.requestId, method: "pane.send_keys", params: ["pane_id": request.paneId, "keys": request.keys]) { _ in
@@ -510,10 +513,11 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private static func welcome(
-        for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario, herdr: DemoHerdr
+        for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario, herdr: DemoHerdr, includesAgentSources: Bool
     ) -> HostServiceProtocol.Welcome {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
+        if includesAgentSources { features.append("agent_sources") }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -643,7 +647,13 @@ actor DemoHostServiceSession: WebSocketSession {
     /// 路徑對應的訊息:示範對話或唯讀的附屬對話(subagent、workflow 的 agent)。
     private func messages(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> [TranscriptMessage]? {
         if let session = sessions.first(where: { $0.path == path }) { return session.messages }
+        if path == DemoTranscripts.orca.path, host.includesAgentSources { return DemoTranscripts.orca.messages }
         return DemoTranscripts.sideFiles.first { $0.path == path }?.messages
+    }
+
+    /// 讀取位置:herdr 的對話給路徑,其他來源給主機自己發的參照。
+    private static func path(_ path: String?, or reference: String?) -> String? {
+        path ?? (reference == DemoTranscripts.orcaReference ? DemoTranscripts.orca.path : nil)
     }
 
     private func metadata(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> TranscriptMetadata {
@@ -668,7 +678,7 @@ actor DemoHostServiceSession: WebSocketSession {
     /// `conversation.open`:快照(或游標之後的增量),之後檔案長出新行就推送 `conversation.update`。
     private func conversationOpen(_ request: HostServiceProtocol.ConversationOpen) async {
         do {
-            guard let path = request.path else { throw TranscriptReadError.invalidReference }
+            guard let path = Self.path(request.path, or: request.conversation) else { throw TranscriptReadError.invalidReference }
             let sessions = try await host.transcriptSessions(opening: path)
             guard let fileMessages = messages(ofPath: path, in: sessions) else { throw TranscriptReadError.absent }
             let page = DemoConversationWire.openPage(
@@ -685,7 +695,7 @@ actor DemoHostServiceSession: WebSocketSession {
 
     private func conversationOlder(_ request: HostServiceProtocol.ConversationOlder) async {
         do {
-            guard let path = request.path else { throw TranscriptReadError.invalidReference }
+            guard let path = Self.path(request.path, or: request.conversation) else { throw TranscriptReadError.invalidReference }
             let sessions = try await host.transcriptSessions()
             guard let fileMessages = messages(ofPath: path, in: sessions) else { throw TranscriptReadError.absent }
             guard let page = DemoConversationWire.olderPage(messages: fileMessages, cursor: request.cursor, limit: request.limit) else {
@@ -729,7 +739,7 @@ actor DemoHostServiceSession: WebSocketSession {
         do {
             let sessions = try await host.transcriptSessions()
             let previews = request.entries.compactMap { entry -> HostServiceProtocol.ConversationPreview? in
-                entry.path.flatMap { messages(ofPath: $0, in: sessions) }.map {
+                Self.path(entry.path, or: entry.conversation).flatMap { messages(ofPath: $0, in: sessions) }.map {
                     DemoConversationWire.preview(key: entry.key, messages: $0, knownVersion: entry.knownVersion)
                 }
             }
@@ -1350,6 +1360,16 @@ actor DemoHostServiceSession: WebSocketSession {
             requestId: requestID, workspaces: decode("workspaces", as: HostServiceProtocol.Workspace.self) ?? [],
             tabs: decode("tabs", as: HostServiceProtocol.Tab.self), panes: decode("panes", as: HostServiceProtocol.Pane.self),
             layouts: decode("layouts", as: HostServiceProtocol.Layout.self), agents: agents)
+    }
+
+    /// 多來源的示範:一段在 Orca 裡的對話(只能讀),沒有 herdr 的 Workspace 與 Tab。
+    private static func appendOrca(to result: inout HostServiceProtocol.AgentsListResult) {
+        result.agents.append(.init(
+            paneId: DemoTranscripts.orca.paneID, workspaceId: "", tabId: "", agent: "claude", status: .idle, titleIsDefault: false,
+            sessionTitle: "Tidy seed list", cwd: DemoTranscripts.orca.cwd,
+            session: .init(source: "orca", agent: "claude", kind: "id", value: DemoTranscripts.orca.sessionID),
+            source: "orca", sourceName: "Orca", capabilities: [.read], conversation: DemoTranscripts.orcaReference))
+        result.agentSources = [.init(id: "orca", name: "Orca", state: .available)]
     }
 
     private static func session(from entry: [String: Any]) -> HostServiceProtocol.AgentSession? {

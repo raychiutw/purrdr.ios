@@ -37,6 +37,15 @@ enum DemoTranscripts {
 
     static let sessions = [ledger, weather]
 
+    /// 其他對話來源(Orca)的示範對話(#1601):沒有 herdr 的 Pane 與 Tab,只能用主機給的參照讀。
+    static let orcaReference = "demo-orca-1"
+    static let orca = Session(
+        sessionID: "d3m0d3m0-0000-4000-8000-000000000009", cwd: "/Users/demo/garden", paneID: "orca:demo-1",
+        messages: [
+            user("d3m0-o-01", "2026-11-16T07:10:00.000Z", "Sort the seed list by sowing month and drop duplicates."),
+            assistantText("d3m0-o-02", "2026-11-16T07:11:00.000Z", "Done. The seed list is sorted by sowing month and two duplicate entries are gone."),
+        ])
+
     // MARK: - 範例內容
 
     static let ledger = Session(

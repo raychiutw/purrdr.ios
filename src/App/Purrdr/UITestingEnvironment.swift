@@ -33,7 +33,8 @@ enum UITestingEnvironment {
         let tailscaleCheck = TailscaleCheckModel()
         let demo = DemoHost(
             scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer,
-            previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark))
+            previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark),
+            includesAgentSources: configuration.showsDemoAgentSources)
         let partition = MemberPartition()
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let usesFakeBackend = configuration.member.usesFakeBackend

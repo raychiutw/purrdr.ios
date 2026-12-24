@@ -239,15 +239,28 @@ public final class HostUpdates {
                 needsSnapshot = false
                 let panes = agentPaneIDs
                 let layout = subscribesToLayout
-                let subscription: AsyncThrowingStream<HerdrEvent, any Error>
+                // herdr 還沒好(只列得出其他來源)時沒有 herdr 事件可訂。
+                let subscribesToHerdr = snapshot?.herdrUnreadiness == nil
+                let subscribesToSources = await client.hostAdvertises(.agentSources) == true
+                var streams: [AsyncThrowingStream<HerdrEvent, any Error>] = []
                 do {
-                    subscription = try await client.subscribe(
-                        panes.map(EventSubscription.agentStatusChanged) + EventSubscription.hostWide + (layout ? EventSubscription.layout : []))
+                    if subscribesToHerdr {
+                        streams.append(try await client.subscribe(
+                            panes.map(EventSubscription.agentStatusChanged) + EventSubscription.hostWide + (layout ? EventSubscription.layout : [])))
+                    }
+                    // 來源變動要單獨一條訂閱,不能和 herdr 的事件混在一起。
+                    if subscribesToSources { streams.append(try await client.subscribe([EventSubscription(.agentSourcesChanged)])) }
                 } catch HostServiceError.herdrCapabilityMissing {
                     try await sleep(Self.pollingInterval)
                     needsSnapshot = true
                     continue
                 }
+                if streams.isEmpty {
+                    try await sleep(Self.pollingInterval)
+                    needsSnapshot = true
+                    continue
+                }
+                let subscription = Self.merged(streams)
                 subscriptionStarted = false
                 pendingNamedPanes = []
                 pendingNonLayoutEvent = false
@@ -268,9 +281,10 @@ public final class HostUpdates {
                     // 拖動分隔線時 layout.updated 每一步都送:讀完後先等最小間隔,期間的事件併成下一次(尾端)讀取。
                     if layoutOnly, !pendingNonLayoutEvent { try await layoutThrottle.wait(atMost: Self.layoutMinimumInterval) }
                     if subscriptionStarted { isSubscribed = true }
-                    if Set(agentPaneIDs) != Set(panes) || subscribesToLayout != layout { break }
+                    if Set(agentPaneIDs) != Set(panes) || subscribesToLayout != layout || (snapshot?.herdrUnreadiness == nil) != subscribesToHerdr { break }
                 }
                 resubscribeNow = Set(agentPaneIDs) != Set(panes) || subscribesToLayout != layout
+                    || (snapshot?.herdrUnreadiness == nil) != subscribesToHerdr
             } catch HerdrError.herdr(code: "events_lost", _) {
                 resubscribeNow = true
             } catch HerdrError.herdr(code: "pane_not_found", _) where !subscriptionStarted && !readBeforeSubscribing {
@@ -361,7 +375,8 @@ public final class HostUpdates {
     /// 最近一次讀不到的原因(退避時間依它決定)。
     @ObservationIgnored private var lastFailure: (any Error)?
 
-    private var agentPaneIDs: [String] { snapshot?.agents.map(\.paneID) ?? [] }
+    /// herdr 的 Agent 的 Pane:只有它們能訂 herdr 的狀態事件。
+    private var agentPaneIDs: [String] { snapshot?.agents.filter { $0.source == nil }.map(\.paneID) ?? [] }
 
     private func refresh(namedPanes: Set<String> = []) async throws {
         isReading = true
@@ -377,6 +392,24 @@ public final class HostUpdates {
         for reader in snapshotReaders.values { reader.yield(namedPanes) }
         onSnapshot?(fresh)
         if isNewConnection { onConnected?() }
+    }
+
+    /// 幾條訂閱併成一條;任一條結束或失敗,整條跟著結束(上層重新訂閱)。
+    private static func merged(_ streams: [AsyncThrowingStream<HerdrEvent, any Error>]) -> AsyncThrowingStream<HerdrEvent, any Error> {
+        if streams.count == 1 { return streams[0] }
+        let (merged, continuation) = AsyncThrowingStream<HerdrEvent, any Error>.makeStream()
+        let forwards = streams.map { stream in
+            Task {
+                do {
+                    for try await event in stream { continuation.yield(event) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+        continuation.onTermination = { _ in forwards.forEach { $0.cancel() } }
+        return merged
     }
 
     private static func isLayoutUpdated(_ event: HerdrEvent) -> Bool {

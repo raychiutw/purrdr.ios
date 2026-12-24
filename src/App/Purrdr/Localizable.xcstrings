@@ -12586,6 +12586,17 @@
         }
       }
     },
+    "Open %@ on your host to see this chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上打開 %@ 查看這個聊天。"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "extractionState" : "manual",
       "localizations" : {

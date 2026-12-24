@@ -47,7 +47,7 @@ struct HTTPSRealHostIntegrationTests {
                 print("主機服務 \(welcome.hostServiceVersion)、herdr \(version)、能力 \(welcome.herdr.capabilities)、\(snapshot.agents.count) 個 Agent")
                 #expect(HerdrVersion(version).map { $0 >= HerdrVersion(major: 0, minor: 9, patch: 4) } == true)
                 #expect(snapshot.version == version)
-                #expect(snapshot.agents.allSatisfy { !$0.paneID.isEmpty && !$0.workspaceID.isEmpty })
+                #expect(snapshot.agents.allSatisfy { !$0.paneID.isEmpty && ($0.source != nil || $0.workspaceID?.isEmpty == false) })
             } catch {
                 await connection.disconnect()
                 throw error

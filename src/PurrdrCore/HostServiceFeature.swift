@@ -132,6 +132,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentLaunchOptions
     /// 代為安裝或啟動 herdr `herdr.setup`／`herdr.setup.status`(raychiutw/purrdr.host#432、ADR-0040;`welcome.features` 的 `herdr_setup`)。
     case herdrSetup
+    /// 其他對話來源:`hello.accepts_agent_sources` 之後的來源欄位與 `agent_sources.changed`(raychiutw/purrdr.host#438;`welcome.features` 的 `agent_sources`)。
+    case agentSources
     /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
     case agentActivation
     case pairedDeviceDetails
@@ -170,6 +172,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentQuestions: "agent_questions"
         case .denyReason: "deny_reason"
         case .agentActivation: "agent_activation"
+        case .agentSources: "agent_sources"
         case .herdrSetup: "herdr_setup"
         case .pairedDeviceDetails: "paired_device_details"
         case .sessionsListAll: "sessions_list_all"

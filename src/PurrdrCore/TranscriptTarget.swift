@@ -79,9 +79,11 @@ public struct TranscriptTarget: Sendable, Equatable, Hashable {
         case hostReference(String)
     }
 
-    public var dialect: TranscriptDialect
+    /// 這種 Agent 的方言;其他來源可能回報 app 不認得的種類,讀對話照樣可以。
+    public var dialect: TranscriptDialect?
     public var source: Source
-    /// 聊天的身分(R-I01):herdr 回報的 session 參照值(id 或路徑)。改變就是另一個聊天。
+    /// 快取與「換了一段對話」偵測用的鍵(R-I01):有 session 是它的參照值;其他來源沒有 session 時是 `pane:<pane id>`
+    /// (同一台主機內唯一、跨連線不變)。不是釘選、靜音、未讀的身分——那些只看 `Agent.sessionID`。
     public var sessionKey: String
 
     public init(dialect: TranscriptDialect, location: TranscriptLocation, sessionKey: String) {
@@ -90,7 +92,7 @@ public struct TranscriptTarget: Sendable, Equatable, Hashable {
         self.sessionKey = sessionKey
     }
 
-    public init(dialect: TranscriptDialect, hostReference: String, sessionKey: String) {
+    public init(dialect: TranscriptDialect?, hostReference: String, sessionKey: String) {
         self.dialect = dialect
         source = .hostReference(hostReference)
         self.sessionKey = sessionKey
@@ -122,13 +124,24 @@ public struct TranscriptTarget: Sendable, Equatable, Hashable {
 }
 
 extension Agent {
-    /// 這個 Agent 的對話紀錄;還不知道是哪個 session、參照不安全或這種 agent 沒有可讀的對話紀錄時為 `nil`。
+    /// 這個 Agent 的對話紀錄;讀不了時為 `nil`。
     ///
+    /// **其他來源**(`source`):只看能力與主機給的不透明參照,有 `read` 與參照就讀得到(不要求 session 或認得的種類);
+    /// 否則 `nil`,**絕不**退回用 session id 定位檔案。
+    ///
+    /// **herdr**:還不知道是哪個 session、參照不安全或這種 agent 沒有可讀的對話紀錄時為 `nil`。
     /// - kind `id`:必須是安全字元(`^[A-Za-z0-9-]+$`),不符合就拒絕而不是引號化(R-I12)。
     /// - kind `path`:只有設定檔接受路徑參照的 Agent(agy),且必須是絕對、`.jsonl` 結尾、沒有 `..` 段與 NUL／CR／LF 的路徑(§4.0)。
     /// - 有主機給的不透明參照(`conversationReference`)時直接用它,不定位檔案。
     public var transcriptTarget: TranscriptTarget? {
-        guard let dialect = AgentCatalog.profile(forHerdrName: kind).transcript, let session else { return nil }
+        let dialect = AgentCatalog.profile(forHerdrName: kind).transcript
+        if let source {
+            guard source.capabilities.contains(.read), let conversationReference,
+                  ConversationLocation.hostReference(conversationReference).isSafe
+            else { return nil }
+            return TranscriptTarget(dialect: dialect, hostReference: conversationReference, sessionKey: session?.value ?? "pane:\(paneID)")
+        }
+        guard let dialect, let session else { return nil }
         if let conversationReference {
             guard ConversationLocation.hostReference(conversationReference).isSafe else { return nil }
             return TranscriptTarget(dialect: dialect, hostReference: conversationReference, sessionKey: session.value)

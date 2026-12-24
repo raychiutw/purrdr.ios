@@ -16,7 +16,12 @@ extension HTTPSHostConnection {
                 throw HostServiceError.herdrUnavailable(reason)
             }
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            await self.noteHerdr(nil, from: session)
+            // 有其他對話來源時 herdr 沒好不是錯誤:清單照回、附上 `herdr_state`(purrdr.host#ADR-0042)。
+            let unreadiness = result.herdrState.flatMap(HerdrUnreadiness.init)
+            await self.noteHerdr(unreadiness, from: session)
+            if let unreadiness, result.agents.isEmpty, !(result.agentSources ?? []).contains(where: { $0.state == .available }) {
+                throw HostServiceError.herdrUnavailable(unreadiness)
+            }
             await self.noteHerdrList(result.herdr, from: session)
             let version = await self.knownHerdrVersion ?? ""
             let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
@@ -325,17 +330,23 @@ extension HTTPSHostConnection {
         let labels = Dictionary(result.workspaces.map { ($0.workspaceId, $0.label) }, uniquingKeysWith: { first, _ in first })
         // 主機服務沒回編號:以陣列順序(同 herdr)當編號,列表才排得出順序。
         var tabNumbers: [String: Int] = [:]
-        return HostSnapshot(
+        var snapshot = HostSnapshot(
             version: version,
             workspaces: result.workspaces.enumerated().map { index, workspace in
                 Workspace(id: workspace.workspaceId, number: index + 1, label: nonEmpty(workspace.label))
             },
             agents: result.agents.map { agent in
                 Agent(
-                    paneID: agent.paneId, workspaceID: agent.workspaceId, kind: agent.agent ?? "",
+                    paneID: agent.paneId, workspaceID: nonEmpty(agent.workspaceId), kind: agent.agent ?? "",
                     status: AgentStatus(rawValue: agent.status.rawValue) ?? .unknown,
                     terminalTitle: nonEmpty(agent.title), titleIsDefault: agent.titleIsDefault, userTitle: nonEmpty(agent.sessionTitle), workspaceLabel: nonEmpty(labels[agent.workspaceId]), cwd: nonEmpty(agent.cwd),
-                    session: agent.session.map { AgentSessionReference(kind: $0.kind, value: $0.value) }, tabID: nonEmpty(agent.tabId))
+                    session: agent.session.map { AgentSessionReference(kind: $0.kind, value: $0.value) }, tabID: nonEmpty(agent.tabId),
+                    conversationReference: nonEmpty(agent.conversation),
+                    source: agent.source.map { id in
+                        ConversationSource(
+                            name: nonEmpty(agent.sourceName) ?? id,
+                            capabilities: Set((agent.capabilities ?? []).compactMap { ConversationCapability(rawValue: $0.rawValue) }))
+                    })
             },
             // 0.17.0 起一律帶 tabs、panes、layouts;更舊的主機服務沒有,tabs、panes 留空、layouts 為 nil(與 SSH 的「沒回報」相同)。
             tabs: (result.tabs ?? []).map { tab in
@@ -358,6 +369,8 @@ extension HTTPSHostConnection {
                         })
                 }
             })
+        snapshot.herdrUnreadiness = result.herdrState.flatMap(HerdrUnreadiness.init)
+        return snapshot
     }
 }
 
