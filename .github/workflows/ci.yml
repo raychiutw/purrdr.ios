@@ -14,18 +14,28 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# package 與 app 兩個 job 跑在 xcode-27:GitHub 的 preview 映像(底層 macOS 27,預設 Xcode 27 / iOS 27 SDK)。
+# mac job 跑在 xcode-27:GitHub 的 preview 映像(底層 macOS 27,預設 Xcode 27 / iOS 27 SDK)。
 # preview 不穩(排隊超過 30 分鐘、映像壞掉)時，把 runs-on 暫時退回 macos-26,並在 PR 記錄證據。
 jobs:
-  package:
-    name: Package 測試(swift test)
+  # 所有 Mac 檢查在同一台主機依序跑:xcode-27 主機要排隊,一次只排一台;Metal Toolchain 也只準備一次。
+  # 前面的檢查失敗時後面的照跑,一次看到全部結果;各項結果由 mac-result 以各自的名稱回報(master 的必要檢查看那些名稱)。
+  # 每項做完就刪掉它的編譯產物,四份不同時占磁碟。
+  mac:
+    name: Mac 檢查(一台主機)
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 120
+    outputs:
+      package-ios: ${{ steps.package-ios.outcome }}
+      swift-test: ${{ steps.swift-test.outcome }}
+      e2e: ${{ steps.e2e.outcome }}
+      app: ${{ steps.app.outcome }}
+      import-check: ${{ steps.import-check.outcome }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
       # SwiftUI 模組版本：同一版 Swift 編譯器分不出 SDK 27.0／27.1,`canImport(SwiftUI, _version:)` 以它判斷(PaneTerminalView)。
       - name: 工具鏈版本
+        id: toolchain
         run: |
           xcodebuild -version
           swift --version
@@ -34,10 +44,15 @@ jobs:
               "$(xcrun --sdk "$sdk" --show-sdk-path)"/System/Library/Frameworks/SwiftUI.framework/Modules/SwiftUI.swiftmodule/*.swiftinterface \
               | sort -u | sed "s/^/$sdk SwiftUI /"
           done
+          df -h /
+          xcode="$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')"
+          swift="$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')"
+          echo "key=$xcode-$swift" >> "$GITHUB_OUTPUT"
 
       # SwiftTerm(1.12 起)帶 Shaders.metal,編譯要 Metal Toolchain;Xcode 27 不內建，要另外下載(約 900 MB)。
       # 先用 -showComponent 檢查，已安裝就不下載。
       - name: 安裝 Metal Toolchain
+        id: metal
         run: |
           if xcodebuild -showComponent MetalToolchain | grep -q 'Status: installed'; then
             echo "Metal Toolchain 已安裝，略過下載"
@@ -46,105 +61,21 @@ jobs:
           fi
           xcodebuild -showComponent MetalToolchain
 
-      # warning 當 error 寫在 Package.swift(只對 macOS 套用)。
-      # watchdog(#1468):卡死時在 job 逾時(30 分鐘)前每隔一段時間印出「已開始未結束」的測試名;
-      # 結束碼原樣傳回 swift test 的。
-      - name: swift test
-        run: sh scripts/swift-test-watchdog.sh
-
-  # 與 package job 平行(原本跟 swift test 串在同一個 job,是 CI 最慢的一段:4～5 分 + 5 分)。
-  # import check 抓「沒宣告依賴卻 import」,例如 Features import Demo、上層功能 import PurrdrSSH(#89)。
-  # 預設的 Swift Build 會忽略這個選項(實測照樣建置成功),只有 native build system 會擋，所以另外以 native 建置一次。
-  import-check:
-    name: 依賴方向(import check)
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: 工具鏈版本
-        run: swift --version
-
-      # SwiftTerm(1.12 起)帶 Shaders.metal,編譯要 Metal Toolchain;Xcode 27 不內建，要另外下載(約 900 MB)。
-      - name: 安裝 Metal Toolchain
-        run: |
-          if xcodebuild -showComponent MetalToolchain | grep -q 'Status: installed'; then
-            echo "Metal Toolchain 已安裝，略過下載"
-          else
-            xcodebuild -downloadComponent MetalToolchain
-          fi
-          xcodebuild -showComponent MetalToolchain
-
-      # SwiftPM 建置快取(#702):只在 CI 自己跑 PR 時寫入(下面 save 的條件),被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
+      # 建置快取(#702):只在 CI 自己跑 PR 時寫入,被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
       # 且 PR 寫的快取只有該 PR 的 ref 讀得到,不會流進 master 的發版流程。內容是編譯產物與遠端套件原始碼,不含簽章與 secrets。
-      # key 含 Xcode build 版本、Swift 版本、Package.swift 與 Package.resolved(後者被 git 忽略,存在時才算進去)。
-      - name: 快取 key 的工具鏈版本(import-check)
-        id: toolchain-import-check
-        run: |
-          echo "xcode=$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
-          echo "swift=$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
 
-      - name: 還原 SwiftPM 建置快取
-        id: spm-cache-import-check
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build
-          key: spm-${{ runner.os }}-${{ runner.arch }}-import-check-${{ steps.toolchain-import-check.outputs.xcode }}-${{ steps.toolchain-import-check.outputs.swift }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
-          restore-keys: |
-            spm-${{ runner.os }}-${{ runner.arch }}-import-check-${{ steps.toolchain-import-check.outputs.xcode }}-${{ steps.toolchain-import-check.outputs.swift }}-
-
-      - name: swift build(native,import check)
-        run: swift build --build-system native --build-tests --explicit-target-dependency-import-check error
-
-      - name: 儲存 SwiftPM 建置快取
-        if: ${{ success() && github.event_name == 'pull_request' && steps.spm-cache-import-check.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build
-          key: ${{ steps.spm-cache-import-check.outputs.cache-primary-key }}
-
-  # 與 package job 平行:package 以 iOS 編譯、數 warning、檢查 String Catalog(原本跟 swift test 串在同一個 job)。
-  package-ios:
-    name: Package iOS 編譯與字串表
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: 工具鏈版本
-        run: xcodebuild -version
-
-      # SwiftTerm(1.12 起)帶 Shaders.metal,編譯要 Metal Toolchain;Xcode 27 不內建，要另外下載(約 900 MB)。
-      - name: 安裝 Metal Toolchain
-        run: |
-          if xcodebuild -showComponent MetalToolchain | grep -q 'Status: installed'; then
-            echo "Metal Toolchain 已安裝，略過下載"
-          else
-            xcodebuild -downloadComponent MetalToolchain
-          fi
-          xcodebuild -showComponent MetalToolchain
-
-      # SwiftPM 建置快取(#702):只在 CI 自己跑 PR 時寫入(下面 save 的條件),被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
-      # 且 PR 寫的快取只有該 PR 的 ref 讀得到,不會流進 master 的發版流程。內容是編譯產物與遠端套件原始碼,不含簽章與 secrets。
-      # key 含 Xcode build 版本、Swift 版本、Package.swift 與 Package.resolved(後者被 git 忽略,存在時才算進去)。
-      - name: 快取 key 的工具鏈版本(package-ios)
-        id: toolchain-package-ios
-        run: |
-          echo "xcode=$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
-          echo "swift=$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
-
-      - name: 還原 SwiftPM 建置快取
-        id: spm-cache-package-ios
+      # ── Package iOS 編譯與字串表 ──
+      - name: 還原建置快取(package-ios)
+        id: cache-package-ios
+        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .derivedData/package/Build
             .derivedData/package/SourcePackages
-          key: spm-${{ runner.os }}-${{ runner.arch }}-package-ios-${{ steps.toolchain-package-ios.outputs.xcode }}-${{ steps.toolchain-package-ios.outputs.swift }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
+          key: spm-package-ios-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('Package.swift') }}
           restore-keys: |
-            spm-${{ runner.os }}-${{ runner.arch }}-package-ios-${{ steps.toolchain-package-ios.outputs.xcode }}-${{ steps.toolchain-package-ios.outputs.swift }}-
+            spm-package-ios-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-
 
       # Xcode 建置 app 時會把 package 的 warning 壓掉，所以另外在 package 根目錄以 iOS 編譯一次。
       # 不能用 SWIFT_TREAT_WARNINGS_AS_ERRORS=YES:它也會套到 SwiftTerm、swift-nio 這類遠端 package,
@@ -152,36 +83,175 @@ jobs:
       # (遠端 package 的 warning 已被壓掉，數到的都是我們自己的)。
       # -skipPackagePluginValidation:SwiftTerm(1.19 起)帶 build-tool plugin(SwiftTermBuildInfoPlugin),
       # 命令列建置沒辦法像 Xcode 介面那樣按「信任」,不跳過驗證會直接失敗。
-      - name: 以 iOS 編譯 package
-        run: >
-          xcodebuild build
-          -scheme Purrdr-Package
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath .derivedData/package
-          -resultBundlePath .derivedData/package/Package.xcresult
-          -skipPackagePluginValidation
-          SWIFT_EMIT_LOC_STRINGS=YES
-
-      - name: 檢查 package 零 warning
+      # 畫面字串(編譯器抽出)都在 String Catalog 且有繁體中文(#32),用同一份 derivedData 檢查。
+      - name: Package iOS 編譯、零 warning、String Catalog
+        id: package-ios
+        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
         run: |
+          xcodebuild build \
+            -scheme Purrdr-Package \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath .derivedData/package \
+            -resultBundlePath .derivedData/package/Package.xcresult \
+            -skipPackagePluginValidation \
+            SWIFT_EMIT_LOC_STRINGS=YES
           xcrun xcresulttool get build-results --path .derivedData/package/Package.xcresult > package-results.json
           warnings="$(jq '.warningCount' package-results.json)"
           echo "warningCount=$warnings"
           jq -r '.warnings[]? | "::warning::\(.message)"' package-results.json
           test "$warnings" -eq 0
+          scripts/strings.sh check .derivedData/package
 
-      # 畫面字串(編譯器抽出)都在 String Catalog 且有繁體中文(#32)。用上一步的 derivedData,不另外建置。
-      - name: 檢查 String Catalog
-        run: scripts/strings.sh check .derivedData/package
-
-      - name: 儲存 SwiftPM 建置快取
-        if: ${{ success() && github.event_name == 'pull_request' && steps.spm-cache-package-ios.outputs.cache-hit != 'true' }}
+      - name: 儲存建置快取(package-ios)
+        if: ${{ !cancelled() && steps.package-ios.outcome == 'success' && github.event_name == 'pull_request' && steps.cache-package-ios.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .derivedData/package/Build
             .derivedData/package/SourcePackages
-          key: ${{ steps.spm-cache-package-ios.outputs.cache-primary-key }}
+          key: ${{ steps.cache-package-ios.outputs.cache-primary-key }}
+
+      # ── 單元測試與端到端 ──
+      # warning 當 error 寫在 Package.swift(只對 macOS 套用)。
+      # watchdog(#1468):卡死時在逾時前每隔一段時間印出「已開始未結束」的測試名;結束碼原樣傳回 swift test 的。
+      - name: swift test
+        id: swift-test
+        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
+        timeout-minutes: 30
+        run: |
+          rm -rf .derivedData/package
+          sh scripts/swift-test-watchdog.sh
+
+      # 端到端(#777):只對往 master 的 PR 跑,用上一步編好的測試;版本策略見 docs/e2e-real-host-service.md。
+      - name: 取固定版本的主機服務
+        id: host-service
+        if: ${{ !cancelled() && steps.metal.outcome == 'success' && github.event_name == 'pull_request' && github.base_ref == 'master' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN_ID_VARIABLE: ${{ vars.PURRDR_HOST_DRY_RUN_RUN_ID }}
+        run: scripts/e2e/fetch-pinned-host-service.sh
+
+      # 看門狗:5 分鐘沒跑完就傾印行程樹、sample 堆疊與 RealHostService 的診斷紀錄，再砍掉(正常約 10 秒)。
+      - name: 端到端測試
+        id: e2e
+        if: ${{ !cancelled() && steps.host-service.outcome == 'success' }}
+        timeout-minutes: 8
+        env:
+          PURRDR_REQUIRE_HOST_SERVICE: "1"
+          PURRDR_HOST_SERVICE_BINARY: ${{ steps.host-service.outputs.path }}
+          PURRDR_E2E_TRACE: ${{ runner.temp }}/e2e-trace.log
+        run: scripts/e2e/run-with-watchdog.sh 300 swift test --skip-build --disable-xctest --filter RealHostServiceEndToEndTests
+
+      # ── App 編譯 ──
+      # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(何時跑哪一組見 scripts/ui-test.sh 檔頭)。
+      - name: 還原建置快取(app)
+        id: cache-app
+        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .derivedData/app/Build
+            .derivedData/app/SourcePackages
+          key: spm-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('Package.swift') }}
+          restore-keys: |
+            spm-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-
+
+      - name: App 編譯、零 warning
+        id: app
+        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
+        timeout-minutes: 30
+        run: |
+          rm -rf .build
+          xcodebuild build \
+            -project src/App/Purrdr.xcodeproj \
+            -scheme Purrdr \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath .derivedData/app \
+            -resultBundlePath .derivedData/app/Purrdr.xcresult \
+            -skipPackagePluginValidation
+          xcrun xcresulttool get build-results --path .derivedData/app/Purrdr.xcresult > build-results.json
+          warnings="$(jq '.warningCount' build-results.json)"
+          echo "warningCount=$warnings"
+          jq -r '.warnings[]? | "::warning::\(.message)"' build-results.json
+          test "$warnings" -eq 0
+
+      - name: 上傳建置結果
+        if: ${{ !cancelled() && steps.app.outcome == 'failure' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Purrdr.xcresult
+          path: .derivedData/app/Purrdr.xcresult
+          retention-days: 7
+
+      - name: 儲存建置快取(app)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && github.event_name == 'pull_request' && steps.cache-app.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .derivedData/app/Build
+            .derivedData/app/SourcePackages
+          key: ${{ steps.cache-app.outputs.cache-primary-key }}
+
+      # ── 依賴方向 ──
+      # 抓「沒宣告依賴卻 import」,例如 Features import Demo、上層功能 import PurrdrSSH(#89)。
+      # 預設的 Swift Build 會忽略這個選項(實測照樣建置成功),只有 native build system 會擋，所以另外以 native 建置一次。
+      - name: 還原建置快取(import-check)
+        id: cache-import-check
+        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build-import-check
+          key: spm-import-check-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('Package.swift') }}
+          restore-keys: |
+            spm-import-check-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-
+
+      - name: swift build(native,import check)
+        id: import-check
+        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
+        timeout-minutes: 30
+        run: |
+          rm -rf .derivedData/app
+          swift build --build-system native --build-tests --explicit-target-dependency-import-check error --scratch-path .build-import-check
+
+      - name: 儲存建置快取(import-check)
+        if: ${{ !cancelled() && steps.import-check.outcome == 'success' && github.event_name == 'pull_request' && steps.cache-import-check.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build-import-check
+          key: ${{ steps.cache-import-check.outputs.cache-primary-key }}
+
+
+  # 各項 Mac 檢查各用自己的名稱回報(master 的必要檢查是這些名稱)。mac 沒跑完、逾時或沒分到主機時結果是空的,一律算失敗;
+  # 一定要 always():被略過的必要檢查會被 GitHub 當成通過。
+  mac-result:
+    name: ${{ matrix.name }}
+    needs: mac
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Package 測試(swift test)", key: swift-test }
+          - { name: "Package iOS 編譯與字串表", key: package-ios }
+          - { name: "App 編譯(xcodebuild build)", key: app }
+          - { name: "依賴方向(import check)", key: import-check }
+          - { name: "端到端(固定版本主機服務)", key: e2e }
+    steps:
+      - name: 回報結果
+        env:
+          OUTCOME: ${{ needs.mac.outputs[matrix.key] }}
+          MAY_SKIP: ${{ matrix.key == 'e2e' && github.base_ref != 'master' }}
+        run: |
+          echo "結果:${OUTCOME:-沒有結果}"
+          if [ "$MAY_SKIP" = true ] && [ "$OUTCOME" = skipped ]; then
+            echo "只對往 master 的 PR 跑"
+            exit 0
+          fi
+          test "$OUTCOME" = success
 
   # 主機端在 raychiutw/purrdr.host:協定型別、schema 與 examples、主機服務版本是同步來的副本(scripts/sync-purrdr-host.sh)。
   # 依 vendor/purrdr-host/VERSION 記的 commit 重新取回比對，確認沒被手改、也沒漏同步。
@@ -293,81 +363,3 @@ jobs:
 
       - name: 新版號不小於 base 的 beta 版本號
         run: scripts/beta-version.sh check-release "${{ github.event.pull_request.base.sha }}" HEAD
-
-  # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(何時跑哪一組見 scripts/ui-test.sh 檔頭)。
-  app:
-    name: App 編譯(xcodebuild build)
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: 工具鏈版本
-        run: xcodebuild -version
-
-      # SwiftTerm(1.12 起)帶 Shaders.metal,編譯要 Metal Toolchain;Xcode 27 不內建，要另外下載(約 900 MB)。
-      # 先用 -showComponent 檢查，已安裝就不下載。
-      - name: 安裝 Metal Toolchain
-        run: |
-          if xcodebuild -showComponent MetalToolchain | grep -q 'Status: installed'; then
-            echo "Metal Toolchain 已安裝，略過下載"
-          else
-            xcodebuild -downloadComponent MetalToolchain
-          fi
-          xcodebuild -showComponent MetalToolchain
-
-      # SwiftPM 建置快取(#702):只在 CI 自己跑 PR 時寫入(下面 save 的條件),被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
-      # 且 PR 寫的快取只有該 PR 的 ref 讀得到,不會流進 master 的發版流程。內容是編譯產物與遠端套件原始碼,不含簽章與 secrets。
-      # key 含 Xcode build 版本、Swift 版本、Package.swift 與 Package.resolved(後者被 git 忽略,存在時才算進去)。
-      - name: 快取 key 的工具鏈版本(app)
-        id: toolchain-app
-        run: |
-          echo "xcode=$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
-          echo "swift=$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
-
-      - name: 還原 SwiftPM 建置快取
-        id: spm-cache-app
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .derivedData/Build
-            .derivedData/SourcePackages
-          key: spm-${{ runner.os }}-${{ runner.arch }}-app-${{ steps.toolchain-app.outputs.xcode }}-${{ steps.toolchain-app.outputs.swift }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
-          restore-keys: |
-            spm-${{ runner.os }}-${{ runner.arch }}-app-${{ steps.toolchain-app.outputs.xcode }}-${{ steps.toolchain-app.outputs.swift }}-
-
-      # -skipPackagePluginValidation:同 package job,SwiftTerm 的 build-tool plugin 在命令列無法手動信任。
-      - name: xcodebuild build
-        run: >
-          xcodebuild build
-          -project src/App/Purrdr.xcodeproj
-          -scheme Purrdr
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath .derivedData
-          -resultBundlePath .derivedData/Purrdr.xcresult
-          -skipPackagePluginValidation
-
-      - name: 檢查零 warning
-        run: |
-          xcrun xcresulttool get build-results --path .derivedData/Purrdr.xcresult > build-results.json
-          warnings="$(jq '.warningCount' build-results.json)"
-          echo "warningCount=$warnings"
-          jq -r '.warnings[]? | "::warning::\(.message)"' build-results.json
-          test "$warnings" -eq 0
-
-      - name: 儲存 SwiftPM 建置快取
-        if: ${{ success() && github.event_name == 'pull_request' && steps.spm-cache-app.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .derivedData/Build
-            .derivedData/SourcePackages
-          key: ${{ steps.spm-cache-app.outputs.cache-primary-key }}
-
-      - name: 上傳建置結果
-        if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: Purrdr.xcresult
-          path: .derivedData/Purrdr*.xcresult
-          retention-days: 7
