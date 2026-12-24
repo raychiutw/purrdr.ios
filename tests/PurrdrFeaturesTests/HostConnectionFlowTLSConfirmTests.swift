@@ -9,6 +9,7 @@ import Testing
 /// 配對時看到的 TLS 憑證不被系統信任、又沒有 QR 帶來的指紋的替身:記下每次配對請求帶的指紋與探測次數。
 final class PresentingHTTP: HostServiceHTTPSending {
     private let presentation: TLSPresentation
+    let host = PairingHostSide()
     private let recorded = Mutex((pairPins: [TLSKeyFingerprint?](), probes: 0))
 
     init(_ presentation: TLSPresentation) { self.presentation = presentation }
@@ -26,11 +27,18 @@ final class PresentingHTTP: HostServiceHTTPSending {
     }
 
     func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
-        recorded.withLock { $0.pairPins.append(tlsPin) }
-        return HostServiceHTTPResponse(status: 200, body: Data(#"{"device_id":"d1","device_token":"token-new","read_only":false}"#.utf8))
+        if url.path() == "/v1/pair" { recorded.withLock { $0.pairPins.append(tlsPin) } }
+        guard let response = host.respond(to: url, body: body, tlsPin: tlsPin, deviceToken: "token-new") else { throw HostServiceError.unexpectedResponse }
+        return response
     }
 
-    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        try await get(url, bearerToken: bearerToken, tlsPin: nil)
+    }
+
+    func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await post(url, bearerToken: bearerToken, body: nil, tlsPin: tlsPin)
+    }
 }
 
 /// 手動輸入位址配對(沒有 QR 的 `tf`,purrdr.ios#1569、purrdr.host#420):憑證不被系統信任時先讓使用者確認主機出示的 TLS 指紋(比照 SSH 第一次連線),
@@ -43,12 +51,12 @@ struct HostConnectionFlowTLSConfirmTests {
 
     private func flow(http: PresentingHTTP, store: MemoryHostStore, addresses: Addresses = Addresses()) async -> HostConnectionFlow {
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
-        let access = HostServiceAccess.ungated(pairing: HostServicePairing(http: http), deviceName: "iPhone") { address, _ in
+        let access = HostServiceAccess.ungated(pairing: HostServicePairing.untimed(http: http), deviceName: "iPhone") { address, _ in
             addresses.append(address)
             return service.connection()
         }
         return HostConnectionFlow(
-            store: store, credentials: HostCredentials(), hostService: access, makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
+            store: store, credentials: HostCredentials(), hostService: access, makeChannel: ChannelFactory().make, sleep: approvalPollsImmediately)
     }
 
     private final class Addresses: @unchecked Sendable {

@@ -39,7 +39,7 @@ public enum HostServiceCommand {
     public static let userTailscaleSet = "purrdr tailscale set"
     /// Linux 上 `tailscale serve` 要先讓自己的帳號能改設定(主機端設定失敗時的提示)。
     public static let linuxTailscaleOperator = "sudo tailscale set --operator=$USER"
-    public static let userPair = "purrdr pair"
+    public static let userPair = "purrdr pair --wait"
 
     package static let defaultListenPort = 47_821
 

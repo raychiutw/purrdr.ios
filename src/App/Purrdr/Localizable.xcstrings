@@ -7350,6 +7350,17 @@
         }
       }
     },
+    "Enter the port under Enter It Manually to see the steps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「手動輸入」填上 Port，就會看到步驟。"
+          }
+        }
+      }
+    },
     "Enter what it shows in this host’s settings." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8006,6 +8017,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "返回"
+          }
+        }
+      }
+    },
+    "Go to the screen on the host that shows the pairing code. Or open Purrdr on a device you already use with this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到主機上顯示配對碼的那個畫面。或在已經連著這台主機的裝置上打開 Purrdr。"
           }
         }
       }
@@ -9733,6 +9755,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "深入了解"
+          }
+        }
+      }
+    },
+    "Leave that screen open until this device is connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置連上之前，不要關掉那個畫面。"
+          }
+        }
+      }
+    },
+    "Leave the screen on the host open until this device is connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置連上之前，不要關掉主機上的畫面。"
           }
         }
       }
@@ -12300,13 +12344,13 @@
         }
       }
     },
-    "On the host, run purrdr pair in a terminal and leave it open." : {
+    "On the host, run purrdr pair --wait in a terminal and leave it open." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機的終端機執行 purrdr pair，並保持開啟。"
+            "value" : "在主機的終端機執行 purrdr pair --wait，並保持開啟。"
           }
         }
       }
@@ -12538,28 +12582,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
-          }
-        }
-      }
-    },
-    "Open Purrdr on a device you already use with this host, or go to the terminal where purrdr pair is running." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在已經連著這台主機的裝置上開啟 Purrdr，或到主機上執行 purrdr pair 的終端機。"
-          }
-        }
-      }
-    },
-    "Open Purrdr on a device you already use with this host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在已經連著這台主機的裝置上打開 Purrdr。"
           }
         }
       }
@@ -13202,6 +13224,28 @@
         }
       }
     },
+    "Pairing stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對停止了"
+          }
+        }
+      }
+    },
+    "Pairing stopped because the host didn’t answer the way it should. On the host, run purrdr pair --wait to get a new code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的回應不正確，所以配對停止了。請在主機執行 purrdr pair --wait，取得新的配對碼。"
+          }
+        }
+      }
+    },
     "Pane" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13632,13 +13676,13 @@
         }
       }
     },
-    "Point the camera at the QR code shown by purrdr pair." : {
+    "Point the camera at the QR code shown by purrdr pair --wait, and leave that screen open." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "把相機對準 purrdr pair 顯示的 QR code。"
+            "value" : "把相機對準 purrdr pair --wait 顯示的 QR code，不要關掉那個畫面。"
           }
         }
       }
@@ -14387,6 +14431,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上的 Purrdr 太舊，沒辦法幫你做。在主機上照下面的步驟做。"
+          }
+        }
+      }
+    },
+    "Purrdr on this host needs an update before you can pair. Update it on the host, then get a new pairing code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 Purrdr 要先更新才能配對。請在主機上更新，再取得新的配對碼。"
           }
         }
       }
@@ -19501,6 +19556,28 @@
         }
       }
     },
+    "The host didn’t finish pairing in time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有及時完成配對"
+          }
+        }
+      }
+    },
+    "The host didn’t finish pairing in time. On the host, run purrdr pair --wait to get a new code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有及時完成配對。請在主機執行 purrdr pair --wait，取得新的配對碼。"
+          }
+        }
+      }
+    },
     "The host didn’t let this account sign in. Edit the host to check the account name and sign-in method." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20084,6 +20161,17 @@
         }
       }
     },
+    "Then enter exactly what it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然後照畫面顯示的內容輸入。"
+          }
+        }
+      }
+    },
     "Then scan the QR code again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20432,6 +20520,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個位址有回應，但不是 Purrdr。請檢查 Port。在那台主機上執行 purrdr status 就能看到。"
+          }
+        }
+      }
+    },
+    "This address can’t be used to pair. On the host, run purrdr pair --wait and use the address it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個位址不能用來配對。請在主機執行 purrdr pair --wait，使用畫面上的位址。"
           }
         }
       }
@@ -22263,13 +22362,24 @@
         }
       }
     },
-    "This pairing code didn’t work" : {
+    "This pairing code doesn’t work, or nobody can approve this device yet" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這組配對碼無法使用"
+            "value" : "配對碼無法使用，或目前沒有人能核准這支裝置"
+          }
+        }
+      }
+    },
+    "This pairing code doesn’t work, or nobody can approve this device yet. On the host, run purrdr pair --wait, leave that screen open, and use the new code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對碼無法使用，或目前沒有人能核准這支裝置。請在主機執行 purrdr pair --wait，不要關掉那個畫面，再用新的配對碼。"
           }
         }
       }
@@ -22285,24 +22395,13 @@
         }
       }
     },
-    "This pairing code expired. On the host, run purrdr-host-service pair again for a new code." : {
+    "This pairing code expired. On the host, run purrdr pair --wait, leave that screen open, and use the new code." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個配對碼已過期。請在那台主機再執行一次 purrdr-host-service pair，取得新的配對碼。"
-          }
-        }
-      }
-    },
-    "This pairing code isn’t valid or was already used. On the host, run purrdr-host-service pair again for a new code." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個配對碼不正確或已經用過。請在那台主機再執行一次 purrdr-host-service pair，取得新的配對碼。"
+            "value" : "這個配對碼已過期。請在主機執行 purrdr pair --wait，不要關掉那個畫面，再用新的配對碼。"
           }
         }
       }
@@ -23726,6 +23825,17 @@
         }
       }
     },
+    "Update the Purrdr host service on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上更新 Purrdr 主機服務。"
+          }
+        }
+      }
+    },
     "Update the Purrdr host service to manage files. Run this on the host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24580,6 +24690,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要開什麼"
+          }
+        }
+      }
+    },
+    "What you entered can’t be used to pair" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入的內容不能用來配對"
           }
         }
       }

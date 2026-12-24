@@ -35,7 +35,7 @@ struct HostServiceInstallerTests {
     }
 
     static let installSucceeded = """
-        {"ok":true,"https_address":null,"settings":{"port":{"value":47820,"source":"default"}},"warnings":["PATH 已更新"],"pair_command":"purrdr pair","bridge_executable":"/home/u/.purrdr/host-service/bin/purrdr-host-service"}
+        {"ok":true,"https_address":null,"settings":{"port":{"value":47820,"source":"default"}},"warnings":["PATH 已更新"],"pair_command":"purrdr pair --wait","bridge_executable":"/home/u/.purrdr/host-service/bin/purrdr-host-service"}
 
         """
 

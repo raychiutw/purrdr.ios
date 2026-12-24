@@ -24,7 +24,9 @@ struct RelayPairingIntoExistingHostTests {
 
     let executor = ManualRetirementExecutor()
 
-    func makeModel(hosts: [HostConfiguration], revoke: (@MainActor (RetiringCredential) -> RevocationPlan)? = nil) -> HostsModel {
+    func makeModel(
+        hosts: [HostConfiguration], revoke: (@MainActor (RetiringCredential) -> RevocationPlan)? = nil, relayPairing: RelayPairingModel.Pair? = nil
+    ) -> HostsModel {
         store.hosts = hosts
         let service = PushService(
             session: MemberSession(
@@ -38,12 +40,39 @@ struct RelayPairingIntoExistingHostTests {
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
             credentials: HostCredentials(secrets: EphemeralHostSecretStore()),
-            hostService: HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: FakeHostServiceHTTP()), relayAppKeys: appKeys),
+            hostService: HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing.untimed(http: FakeHostServiceHTTP()), relayAppKeys: appKeys),
             push: service, fileManagementSettings: InMemoryFileManagementSettings(),
-            credentialAdapters: revoke.map { .recording(appKeys: appKeys, revoke: $0) }, retirementExecutor: executor,
+            relayPairing: relayPairing, credentialAdapters: revoke.map { .recording(appKeys: appKeys, revoke: $0) }, retirementExecutor: executor,
             makeChannel: ChannelFactory().make)
         model.load()
         return model
+    }
+
+    @Test("核准後存不進這支裝置:新增主機與既有主機新增中繼都經這次的中繼位址撤銷剛拿到的權杖,不留下任何東西", arguments: [false, true])
+    func saveFailureRevokesTheFreshToken(intoExistingHost: Bool) async throws {
+        let relay = FakeRelayPairing()
+        relay.statuses = [.approved(deviceToken: "fresh-token", appKey: RelayPairingModelTests.appKey)]
+        var revoked: [RetiringCredential] = []
+        let model = makeModel(
+            hosts: [https],
+            revoke: { credential in
+                revoked.append(credential)
+                return .notNeeded(.revoked)
+            },
+            relayPairing: { relay.pair($0, $1, $2) })
+        model.relayServices = RelaySetupModelTests.makeParts().binding
+        let pairing = try #require(
+            intoExistingHost ? model.screens.makeRelayConnectionSetup(for: https)?.pairing : model.screens.makeRelayPairing())
+        store.saveError = CocoaError(.fileWriteUnknown)
+
+        await pairing.run(try RelayPairingModelTests.invitation())
+
+        #expect(pairing.phase == .problem(.saveFailed))
+        #expect(revoked.map(\.token) == ["fresh-token"])
+        #expect(revoked.first?.via.relay?.keyHash == RelayPairingModelTests.keyHash)
+        #expect(revoked.first?.attachments.relayAppKey == RelayPairingModelTests.appKey)
+        #expect(store.hosts == [https])
+        #expect(try appKeys.appKey(for: https.id) == nil)
     }
 
     @Test("原主機沒有中繼:加一組中繼連線並切過去,原本的 HTTPS 連線與權杖保留,不多出新主機")

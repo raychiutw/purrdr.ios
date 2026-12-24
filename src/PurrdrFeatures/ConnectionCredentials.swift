@@ -39,7 +39,7 @@ package struct RetiringCredential: Sendable {
     var secret: HostSecret?
     /// 位址還沒重新確認:永不送出權杖。
     var isUnconfirmed = false
-    /// 還在等核准的 HTTPS 配對:主機一律拒絕撤銷,自己 10 分鐘後作廢。
+    /// 還在等核准的 HTTPS 配對:請主機立刻作廢;沒成功也不算孤兒,主機自己 10 分鐘後作廢。
     var isPendingApproval = false
     var cleanup: HostCleanup?
 
@@ -270,7 +270,7 @@ public final class ConnectionCredentials {
     @ObservationIgnored private var nextID = 0
     @ObservationIgnored private var nextBatch = 0
     @ObservationIgnored private var jobs: [TokenRetirementEngine.ID: (work: RevocationWork, sink: RevocationSink)] = [:]
-    @ObservationIgnored private var handles: [TokenRetirementEngine.ID: (Retirement, RetirementReason)] = [:]
+    @ObservationIgnored private var handles: [TokenRetirementEngine.ID: (Retirement, RetirementReason, isPendingApproval: Bool)] = [:]
     @ObservationIgnored private var sinks: [TokenRetirementEngine.ID: RevocationSink] = [:]
     /// 等著撥號的:撥號時這把鍵被租約持有,等租約釋放(`releaseLease` 決策)才前進。
     @ObservationIgnored private var dialWaiters: [UUID: (key: ExclusivityKey, continuation: CheckedContinuation<Void, any Error>)] = [:]
@@ -454,20 +454,16 @@ public final class ConnectionCredentials {
         var job: (work: RevocationWork, sink: RevocationSink)?
         // 共用或位址未確認時引擎一定不撤銷:不向 adapter 要撤銷工作(也就不會建出連線)。
         if !isShared, !credential.isUnconfirmed {
-            if credential.isPendingApproval {
-                plan = .notNeeded(.expiresOnHost)
-            } else {
-                switch adapter.revocation(for: credential, reason: reason) {
-                case .attempt(let work, let sink): job = (work, sink)
-                case .notNeeded(let outcome): plan = .notNeeded(outcome)
-                case .unavailable(let orphan): plan = .unavailable(orphan)
-                }
+            switch adapter.revocation(for: credential, reason: reason) {
+            case .attempt(let work, let sink): job = (work, sink)
+            case .notNeeded(let outcome): plan = .notNeeded(outcome)
+            case .unavailable(let orphan): plan = .unavailable(orphan)
             }
         }
         let id = nextID
         nextID += 1
         let handle = Retirement(slot: slot)
-        handles[id] = (handle, reason)
+        handles[id] = (handle, reason, credential.isPendingApproval)
         jobs[id] = job
         let request = TokenRetirementEngine.Request(
             slot: slot, token: credential.token, exclusivityKey: adapter.exclusivityKey(for: slot, revoking: credential), isShared: isShared,
@@ -518,8 +514,10 @@ public final class ConnectionCredentials {
     private func settle(_ id: TokenRetirementEngine.ID, _ outcome: RetirementOutcome) {
         jobs[id] = nil
         let report = sinks.removeValue(forKey: id)?.deviceKeyLeftBehind
-        guard let (handle, reason) = handles[id] else { return }
+        guard let (handle, reason, isPendingApproval) = handles[id] else { return }
         handles[id] = nil
+        var outcome = outcome
+        if isPendingApproval, case .orphaned = outcome { outcome = .expiresOnHost }
         if case .orphaned = outcome {
             if reason == .hostRemoved { orphans.recordRemovedHost() } else { orphans.record(host: handle.slot.host) }
         }

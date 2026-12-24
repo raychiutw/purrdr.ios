@@ -1181,7 +1181,7 @@ public final class HostsModel {
     /// 所以測試端拿不到 `Retirement` 把手;「結算後才寫進 `deviceKeyLeftBehind`」這一步是 model 自己的。
     @ObservationIgnored package private(set) var removalSettlement: Task<Void, Never>?
 
-    /// 重新配對時配到不是同一台主機:剛拿到、不會存下的中繼權杖,經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
+    /// 配對到不是同一台主機或存檔失敗:剛拿到、不會存下的中繼權杖,經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
     /// 撤銷的意圖屬於擁有主機清單的這個 model,不寫在畫面組裝層。
     package func discardUnwantedRelayToken(host: UUID, connection: ConnectionID, address: RelayAddress, token: String, appKey: String) {
         connectionCredentials.retire(

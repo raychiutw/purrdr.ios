@@ -499,17 +499,20 @@ struct RelayPairingModelTests {
         }
     }
 
-    @Test("存不進這支裝置:說明存檔失敗,不當作成功")
+    @Test("存不進這支裝置:說明存檔失敗,不當作成功,請主機撤銷剛拿到的權杖")
     func saveFailure() async throws {
         let pairing = FakeRelayPairing()
         pairing.statuses = [.approved(deviceToken: "tok", appKey: Self.appKey)]
         let saved = Saved()
         saved.error = SaveFailure()
         let model = Self.model(pairing, saved: saved)
+        var discarded: [String] = []
+        model.unwantedTokenDiscarder = { _, token, _ in discarded.append(token) }
 
         await model.run(try Self.invitation())
 
         #expect(model.phase == .problem(.saveFailed))
+        #expect(discarded == ["tok"])
         #expect(model.savedHost == nil)
     }
 

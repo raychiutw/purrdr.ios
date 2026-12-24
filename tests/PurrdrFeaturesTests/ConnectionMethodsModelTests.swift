@@ -373,7 +373,7 @@ struct ConnectionMethodsModelTests {
         try tokens.setDeviceToken("token-old", for: host.id)
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
         let dialed = DialCounter()
-        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: NoNetworkHTTP()), deviceName: "iPhone") { _, _ in
+        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing.untimed(http: NoNetworkHTTP()), deviceName: "iPhone") { _, _ in
             dialed.count += 1
             return service.connection()
         }

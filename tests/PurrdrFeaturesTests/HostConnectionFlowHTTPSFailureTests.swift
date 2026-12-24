@@ -54,6 +54,13 @@ private struct CannedHTTP: HostServiceHTTPSending {
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
 }
 
+/// 依請求回應的 HTTP 傳輸。
+struct ScriptedHTTP: HostServiceHTTPSending {
+    var respond: @Sendable (URL, Data?) throws -> HostServiceHTTPResponse
+    func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse { try respond(url, body) }
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { try respond(url, nil) }
+}
+
 /// #728:HTTPS 主機的連線測試要有期限，並分辨「連不到」「不是主機服務」「配對碼錯誤」。
 @MainActor
 @Suite("HTTPS 連線測試的失敗")
@@ -66,10 +73,10 @@ struct HostConnectionFlowHTTPSFailureTests {
 
     private func flow(
         http: any HostServiceHTTPSending, connections: HostServiceConnections = HostServiceConnections(),
-        sleep: @escaping Sleep = RecordingSleeper().sleep
+        sleep: @escaping Sleep = approvalPollsImmediately
     ) -> HostConnectionFlow {
         let access = HostServiceAccess.ungated(
-            tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing(http: http), deviceName: "iPhone"
+            tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing.untimed(http: http), deviceName: "iPhone"
         ) { address, token in
             return connections.connections.isEmpty ? FakeHostConnection() : connections.connections.removeFirst()
         }
@@ -102,7 +109,8 @@ struct HostConnectionFlowHTTPSFailureTests {
         let connections = HostServiceConnections()
         connections.connections = [connection]
         // 讀 Agent 列表被擋住之後期限才到(配對那一步不受影響)。
-        let flow = flow(http: FakeHostServiceHTTP(), connections: connections) { _ in
+        let flow = flow(http: FakeHostServiceHTTP(), connections: connections) { duration in
+            if duration == HostConnectionFlow.approvalPollInterval { return }
             await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
         }
 
@@ -145,11 +153,12 @@ struct HostConnectionFlowHTTPSFailureTests {
         let connections = HostServiceConnections()
         connections.connections = [await HostServiceConnections.healthy()]
         let calls = PairCallCounter()
+        let host = PairingHostSide()
         let flow = flow(
-            http: CannedHTTP {
+            http: ScriptedHTTP { url, body in
                 if calls.next() == 1 { throw HostServiceError.unreachable }
-                return HostServiceHTTPResponse(
-                    status: 200, body: Data(#"{"device_id":"d1","device_token":"token-paired","read_only":false}"#.utf8))
+                guard let response = host.respond(to: url, body: body, deviceToken: "token-paired") else { throw HostServiceError.unexpectedResponse }
+                return response
             }, connections: connections)
 
         await flow.test(Self.draft)
@@ -163,11 +172,11 @@ struct HostConnectionFlowHTTPSFailureTests {
         let server = try CannedTCPServer(
             reply: "HTTP/1.1 404 Not Found\r\nContent-Type: text/html\r\nContent-Length: 22\r\nConnection: close\r\n\r\n<html>Not Found</html>")
         defer { server.stop() }
-        let address = try #require(HostServiceAddress("http://127.0.0.1:\(server.port)"))
+        let address = Self.address
         // 這個測試只看回應怎麼分類。兩個期限都不能是實際的 15 秒(#801):CI 上整組並行時主執行緒要等超過 60 秒，
         // 期限會先到，結果變成「沒有回應」。期限本身由上面注入 `sleep` 的測試守。
         let access = HostServiceAccess.ungated(
-            tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing(http: URLSessionHostServiceTransport(timeout: 600)),
+            tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing.untimed(http: LoopbackHTTP(port: Int(server.port), timeout: 600)),
             deviceName: "iPhone")
         let flow = HostConnectionFlow(
             store: MemoryHostStore(), credentials: HostCredentials(), hostService: access, makeChannel: ChannelFactory().make,

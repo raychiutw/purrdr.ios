@@ -42,7 +42,7 @@
     <p>重開終端機，依你要的連線方式執行:</p>
     <ul>
       <li>中繼模式:<code>purrdr relay set</code>,貼上 App 給的設定碼。</li>
-      <li>Tailscale(HTTPS):<code>purrdr tailscale set</code>,再執行 <code>purrdr pair</code> 配對。</li>
+      <li>Tailscale(HTTPS):<code>purrdr tailscale set</code>,再執行 <code>purrdr pair --wait</code> 配對。</li>
     </ul>
     <p><code>purrdr tailscale set</code> 第一次(或電腦名稱改變時)會問你一次:電腦的 Tailscale 名稱(例如 <code>studio.tail1234.ts.net</code>)會寫進公開的 Certificate Transparency 紀錄,輸入 <code>y</code> 同意。名稱含有不想公開的資訊時，先在 Tailscale 改名。預設使用 HTTPS 443;如果 443 已被其他工具的 <code>tailscale serve</code> 使用，它不會更動那個服務,而是停下來並列出改用別的埠的指令(<code>purrdr tailscale set --https-port 8443</code>)。位址非 443 時要帶上埠號(例如 <code>https://my-mac.tailnet.ts.net:8443</code>)。<code>purrdr tailscale status</code> 查看狀態,<code>purrdr tailscale off</code> 取消。</p>
     <p>安裝失敗時，訊息會說明發生什麼與原因，最後一行 <code>Next:</code> 是下一步要執行的完整指令。</p>
@@ -82,9 +82,10 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <h2 id="pair">配對 iPhone／iPad</h2>
     <p>0.10.0 起可以打短指令 <code>purrdr</code>(<code>purrdr help</code> 列出所有指令)。更舊的版本請把下面的 <code>purrdr</code> 換成 <code>purrdr-host-service</code>;自動更新到 0.10.0 的主機在服務重新啟動後就有 <code>purrdr</code>。</p>
     <ol>
-      <li>在電腦上執行 <code>purrdr pair</code>。0.6.0 以前的安裝(或加了 <code>--no-path</code>)不在 PATH,要用完整路徑:macOS／Linux 是 <code>~/.purrdr/host-service/bin/purrdr-host-service pair</code>,Windows PowerShell 是 <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; pair</code>。畫面會顯示 QR code、HTTPS 位址與一次性配對碼。</li>
+      <li>在電腦上執行 <code>purrdr pair --wait</code>。0.6.0 以前的安裝(或加了 <code>--no-path</code>)不在 PATH,要用完整路徑:macOS／Linux 是 <code>~/.purrdr/host-service/bin/purrdr-host-service pair --wait</code>,Windows PowerShell 是 <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; pair --wait</code>。畫面會顯示 QR code、HTTPS 位址與一次性配對碼。這支裝置配對完成之前,不要關掉這個畫面。</li>
       <li>用 iPhone 的「相機」App 掃 QR code,或在 Purrdr 的「Settings」分頁右上角的「＋」選 HTTPS,輸入位址與配對碼。</li>
-      <li>只想讓這支裝置看、不能操作：改用 <code>purrdr pair --read-only</code>。</li>
+      <li>iPhone 會顯示 6 位數驗證碼。在電腦的這個畫面輸入它,或在已經配對的裝置上打開 Purrdr 輸入。</li>
+      <li>只想讓這支裝置看、不能操作：改用 <code>purrdr pair --read-only --wait</code>。</li>
     </ol>
     <p>列出已配對的裝置：<code>purrdr devices</code>;撤銷一支裝置：<code>purrdr revoke &lt;裝置 ID&gt;</code>。不在 PATH 時同樣用完整路徑，例如 Windows 的 <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; devices</code>。在 Purrdr 刪除這台主機時，也會撤銷這支裝置。</p>
 
@@ -144,7 +145,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <p>Open a new terminal and run what matches how you want to connect:</p>
     <ul>
       <li>Relay Mode: <code>purrdr relay set</code>, then paste the setup code from the app.</li>
-      <li>Tailscale (HTTPS): <code>purrdr tailscale set</code>, then <code>purrdr pair</code> to pair.</li>
+      <li>Tailscale (HTTPS): <code>purrdr tailscale set</code>, then <code>purrdr pair --wait</code> to pair.</li>
     </ul>
     <p>The first time (or when the machine name changes), <code>purrdr tailscale set</code> asks you to agree that the computer’s Tailscale name (like <code>studio.tail1234.ts.net</code>) is written to public Certificate Transparency logs; type <code>y</code>. If the name contains anything you’d rather keep private, rename the machine in Tailscale first. It uses HTTPS port 443 by default; if another tool already uses 443 with <code>tailscale serve</code>, it leaves that alone and stops with the command for another port (<code>purrdr tailscale set --https-port 8443</code>). An address on a port other than 443 includes it (for example <code>https://my-mac.tailnet.ts.net:8443</code>). <code>purrdr tailscale status</code> shows the state and <code>purrdr tailscale off</code> removes it.</p>
     <p>If the install fails, the message says what happened and why, and its last <code>Next:</code> line is the full command to run next.</p>
@@ -184,9 +185,10 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <h2 id="pair-en">Pairing your iPhone or iPad</h2>
     <p>From 0.10.0 you can type the short command <code>purrdr</code> (<code>purrdr help</code> lists every command). On older versions, replace <code>purrdr</code> below with <code>purrdr-host-service</code>; hosts that updated themselves to 0.10.0 get <code>purrdr</code> once the service restarts.</p>
     <ol>
-      <li>On the computer, run <code>purrdr pair</code>. Installs older than 0.6.0 (or with <code>--no-path</code>) aren’t on PATH, so use the full path: <code>~/.purrdr/host-service/bin/purrdr-host-service pair</code> on macOS and Linux, or <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; pair</code> in Windows PowerShell. It shows a QR code, the HTTPS address, and a one-time pairing code.</li>
+      <li>On the computer, run <code>purrdr pair --wait</code>. Installs older than 0.6.0 (or with <code>--no-path</code>) aren’t on PATH, so use the full path: <code>~/.purrdr/host-service/bin/purrdr-host-service pair --wait</code> on macOS and Linux, or <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; pair --wait</code> in Windows PowerShell. It shows a QR code, the HTTPS address, and a one-time pairing code. Don’t close that screen until this device is paired.</li>
       <li>Scan the QR code with the iPhone Camera app, or in Purrdr go to the Settings tab, tap “+”, choose HTTPS, and enter the address and pairing code.</li>
-      <li>For a device that can watch but not act, use <code>purrdr pair --read-only</code> instead.</li>
+      <li>The iPhone shows a 6-digit code. Type it on that computer screen, or open Purrdr on a device you already paired and enter it there.</li>
+      <li>For a device that can watch but not act, use <code>purrdr pair --read-only --wait</code> instead.</li>
     </ol>
     <p>List paired devices with <code>purrdr devices</code>; revoke one with <code>purrdr revoke &lt;device ID&gt;</code>. If it isn’t on PATH, use the full path here too, for example <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; devices</code> on Windows. Deleting the host in Purrdr also revokes that device.</p>
 
