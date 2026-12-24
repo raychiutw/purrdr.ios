@@ -891,8 +891,10 @@ final class DailySmokeUITests: XCTestCase {
             row.press(forDuration: 1.2)
             XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilExists(timeout: 5), "沒有釘選")
             XCTAssertFalse(app.buttons["Rename Tab…"].exists || app.buttons["Close Tab…"].exists, "不該有改名與關閉 Tab")
-            // 點選單外面收起。
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+            // 點列表下方的空白收起(最頂端是動態島,點了不會收);收完才點得到底下的列。
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+            XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilGone(timeout: 5), "選單沒有收起")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { row.isHittable }, "選單收起後點不到列")
         }
         step("其他來源的對話:可以讀、送訊息與停止,沒有附件、終端機與用量(#1602、#1605)") {
             app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
