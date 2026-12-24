@@ -189,7 +189,7 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(code, search: .down, limit: 8, timeout: 5), "表單沒有配對碼欄位")
             code.tap()
             code.typeEnglish("PEND-0001")
-            app.dismissKeyboard()
+            app.buttons["hostEditor.keyboardDone"].tapWhenReady()
             let test = app.buttons["hostEditor.test"]
             XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 8, timeout: 5), "表單沒有測試連線")
             test.tap()

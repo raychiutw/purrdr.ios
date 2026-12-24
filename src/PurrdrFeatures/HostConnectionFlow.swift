@@ -393,6 +393,7 @@ package final class HostConnectionFlow {
             fail(error, connection: .https, host: address.hostName)
             failureNeedsNewCode = switch error {
             case HostServiceError.pairingCodeInvalid, HostServiceError.pairingCodeExpired, HostServiceError.tlsKeyChanged: true
+            case HostPairingError.addressNotSupported: false  // 配對碼還沒送出
             case is HostPairingError: true
             default: hostTookCode && pairingCode.flatMap { reusablePairing(address: address, code: $0) } == nil
             }

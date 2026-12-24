@@ -13665,13 +13665,13 @@
         }
       }
     },
-    "Point the camera at the QR code shown by purrdr pair, and leave that screen open." : {
+    "Point the camera at the QR code shown by purrdr pair --wait, and leave that screen open." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "把相機對準 purrdr pair 顯示的 QR code，不要關掉那個畫面。"
+            "value" : "把相機對準 purrdr pair --wait 顯示的 QR code，不要關掉那個畫面。"
           }
         }
       }

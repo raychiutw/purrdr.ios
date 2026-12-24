@@ -369,6 +369,19 @@ extension HostConnectionFlowApprovalTests {
         #expect(http.pairCount == 1)
     }
 
+    @Test("位址算不出標準形式:配對碼沒有送出,不要求換新碼")
+    func unbindableAddressKeepsTheCode() async throws {
+        let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [Self.pending])
+        let flow = await flow(http, sleep: RecordingSleeper().sleep)
+        let local = try #require(HostServiceAddress("http://127.0.0.1:47820"))
+
+        await flow.test(HostConnectionDraft(name: "Box", connection: .https(local, pairingCode: "K7QM-2XPA")))
+
+        #expect(failedText(flow) == HostErrorText.message(for: HostPairingError.addressNotSupported, connection: .https))
+        #expect(!flow.failureNeedsNewCode)
+        #expect(http.pairCount == 0)
+    }
+
     @Test("配對回應驗證失敗(沒有主機亂數、已核准、沒有核准資訊)而停止:請主機作廢拿到的權杖,不重新配對", arguments: [
         HostConnectionFlowApprovalTests.pending, #"{"status":"approved"}"#, nil,
     ])
