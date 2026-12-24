@@ -449,8 +449,8 @@ struct DeviceApprovalsModelTests {
         #expect(whileSending.withLock { $0 } == ["a"])
     }
 
-    @Test("看過說明(開始輸入新的數字)或再答一次:不再顯示無法確認", arguments: [true, false])
-    func unconfirmedIsClearedByNewInput(answersAgain: Bool) async {
+    @Test("使用者收起核准畫面或再答一次:不明狀態解除", arguments: [true, false])
+    func unconfirmedIsClearedByDismissalOrRetry(answersAgain: Bool) async {
         let (model, host, task) = await Self.unconfirmed()
         defer { task.cancel() }
 
@@ -458,7 +458,7 @@ struct DeviceApprovalsModelTests {
             host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
             _ = await model.approve(id: "a", code: "111111")
         } else {
-            model.acknowledgeUnconfirmed("a")
+            model.dismissUnconfirmed("a")
         }
 
         #expect(!model.isUnconfirmed("a"))
@@ -496,7 +496,7 @@ struct DeviceApprovalsModelTests {
         await model.refreshing?.value
 
         #expect(model.actionable.map(\.id) == (stillPending ? ["a", "b"] : ["b"]))
-        #expect(model.isUnconfirmed("a") == stillPending)
+        #expect(!model.isUnconfirmed("a"))
         #expect(model.endedNotice == (stillPending ? nil : .alreadyEnded))
         #expect(host.rereads.withLock { $0 } == 1)
         #expect(host.answers.withLock { $0.count } == 1)

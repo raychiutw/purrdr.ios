@@ -223,6 +223,35 @@ struct ConversationDenyReasonSendTests {
         #expect(await ConversationSendTests.promptRequests(f.setup).count == 1)
     }
 
+    /// 離開聊天再回來:同一份草稿庫建一個新的聊天 model,打開讀完。
+    static func reentered(_ f: Fixture) async -> ConversationModel {
+        let model = ConversationModel(
+            client: HerdrClient(channel: f.setup.host, sleep: RecordingSleeper().sleep),
+            transcripts: TranscriptReader(connection: ShellConversationConnection(host: f.setup.host)),
+            paneID: ConversationModelTests.paneID, knownSessionID: ConversationModelTests.sessionID,
+            cache: InMemoryConversationCache(), clock: TestClock().clock, drafts: f.setup.drafts, sleep: RecordingSleeper().sleep)
+        model.agentRequests = f.requests
+        await f.setup.host.bridge.expect(ConversationSendTests.bridge, reply: ConversationSendTests.snapshot())
+        await model.poll()
+        return model
+    }
+
+    @Test("扣住的理由跟著草稿:離開聊天再回來仍扣住;改成一般訊息後再回來就不扣")
+    func holdSurvivesReentering() async throws {
+        let f = try await Self.unknownThenGone()
+        defer { f.observing.cancel() }
+
+        let again = await Self.reentered(f)
+        #expect(again.draft == "改用 rg")
+        #expect(again.holdsUnconfirmedDenyReason)
+        await again.send()
+        #expect(again.notice == .denyReasonUnconfirmed)
+        #expect(await ConversationSendTests.promptRequests(f.setup).isEmpty)
+
+        again.cancelDenyReason()
+        #expect(!(await Self.reentered(f)).holdsUnconfirmedDenyReason)
+    }
+
     @Test("清空輸入框就不再扣住:之後打的字照一般送出")
     func clearingDraftReleasesHold() async throws {
         let f = try await Self.unknownThenGone()

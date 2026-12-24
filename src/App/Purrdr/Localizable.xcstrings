@@ -22406,13 +22406,13 @@
         }
       }
     },
-    "This request has already ended." : {
+    "This request has already ended. Check whether the other device is connected." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個請求已經結束了。"
+            "value" : "這個請求已經結束了，請看另一支裝置有沒有連上。"
           }
         }
       }

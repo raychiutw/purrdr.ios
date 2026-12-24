@@ -257,8 +257,6 @@ public final class ConversationModel {
     public var draft = "" {
         didSet {
             drafts.save(draft, chatKey: chatKey, session: boundSessionID ?? knownSessionID)
-            // 送出當下輸入框是空的,之後才放回理由、再開始扣住。
-            if draft.isEmpty { isHoldingDenyReason = false }
             if !isComposingDraft { slash.update(draft: draft, caret: draftCaret) }
         }
     }
@@ -600,15 +598,15 @@ public final class ConversationModel {
     public var sendsAsDenyReason: Bool { denyReasonCard != nil }
 
     /// 拒絕理由送出後結果不明:放回輸入框的理由,在使用者明確改成一般訊息(或清空)前不會當成一般訊息送出。
-    public private(set) var isHoldingDenyReason = false
     public var holdsUnconfirmedDenyReason: Bool {
-        isHoldingDenyReason && denyReasonCard == nil && !Self.isCommandLike(draft)
+        drafts.isHeld(chatKey: chatKey, session: boundSessionID ?? knownSessionID)
+            && denyReasonCard == nil && !Self.isCommandLike(draft)
     }
 
     /// 取消「當作拒絕理由」:這張核准卡上輸入列改回一般送出(文字會送給 Agent)。
     public func cancelDenyReason() {
         plainSendApprovalID = awaitingDenyReasonCard?.id
-        isHoldingDenyReason = false
+        drafts.setHeld(false, chatKey: chatKey)
     }
 
     private static func isCommandLike(_ text: String) -> Bool {
@@ -1819,7 +1817,7 @@ public final class ConversationModel {
                 notice = .denyReasonNotSent
             }
         case .unconfirmed:
-            isHoldingDenyReason = true
+            drafts.setHeld(true, chatKey: chatKey)
             notice = .denyReasonUnconfirmed
         case .ended, .timedOut:
             notice = .denyReasonEnded

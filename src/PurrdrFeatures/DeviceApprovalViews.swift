@@ -112,9 +112,15 @@ struct DeviceApprovalInterruptions: ViewModifier {
                 summary: String(localized: "“\(request.deviceName)” wants to use \(source.name)."),
                 view: {
                     AnyView(DeviceApprovalSheet(hostName: source.name, request: request, model: source.model,
-                                                onLater: { center.postpone(id) }))
+                                                onLater: {
+                                                    source.model.dismissUnconfirmed(request.id)
+                                                    center.postpone(id)
+                                                }))
                 },
-                dismissed: { center.postpone(id) }))
+                dismissed: {
+                    source.model.dismissUnconfirmed(key.requestID)
+                    center.postpone(id)
+                }))
         case .ended(let host, let notice):
             guard let source = sources.first(where: { $0.host == host }) else { return nil }
             let id = AppInterruptionID.deviceApprovalEnded(host)
@@ -135,7 +141,7 @@ struct DeviceApprovalInterruptions: ViewModifier {
         case .tooManyWrongCodes(let name):
             String(localized: "Too many wrong numbers, so “\(name)” wasn’t added. It can try again with a new pairing code.")
         case .alreadyEnded:
-            String(localized: "This request has already ended.")
+            String(localized: "This request has already ended. Check whether the other device is connected.")
         }
     }
 }
@@ -215,10 +221,7 @@ struct DeviceApprovalSheet: View {
                                 let digits = String(new.filter(\.isASCII).filter(\.isNumber).prefix(6))
                                 if digits != new { code = digits }
                                 // 輸入錯被清空時要留著說明;使用者重新輸入才收起。
-                                if !new.isEmpty {
-                                    notice = nil
-                                    model.acknowledgeUnconfirmed(request.id)
-                                }
+                                if !new.isEmpty { notice = nil }
                             }
                             .accessibilityIdentifier("deviceApproval.code")
                     } header: {
@@ -286,7 +289,8 @@ struct DeviceApprovalSheet: View {
         case .approved, .denied, .closed, .inProgress:
             break  // 請求離開清單,畫面自己收起來(連點的第二次不提示,以第一次的結果為準)
         case .unconfirmed:
-            code = ""  // 不沿用舊輸入;說明由 model 給(畫面可能在斷線時重建)
+            code = ""  // 不沿用舊輸入
+            notice = Self.unconfirmedNotice  // 主機最新清單解除不明狀態後,說明仍留到使用者重新輸入
         case .invalidCode:
             notice = DisplayedError(String(localized: "Type the 6 digits shown on the other device."), category: "DeviceApproval", code: "invalidCode")
         case .codeMismatch:

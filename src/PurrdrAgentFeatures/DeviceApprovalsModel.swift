@@ -88,8 +88,8 @@ public final class DeviceApprovalsModel {
 
     public func isUnconfirmed(_ id: String) -> Bool { unconfirmed.contains(id) }
 
-    /// 使用者開始輸入新的數字:收起「無法確認」的說明。
-    public func acknowledgeUnconfirmed(_ id: String) { unconfirmed.remove(id) }
+    /// 使用者收起核准畫面:解除「無法確認」。編輯輸入不走這裡,請求存不存在只看主機與使用者的關閉。
+    public func dismissUnconfirmed(_ id: String) { unconfirmed.remove(id) }
 
     public var availability: Availability {
         guard advertised == true else { return .unsupported }
@@ -193,9 +193,10 @@ public final class DeviceApprovalsModel {
         settleUnconfirmed(pending: latest)
     }
 
-    /// 結果不明而主機已不在等的請求:收掉,說這個請求已經結束(分不出是答到了還是時間到)。仍在等的可以再答。
+    /// 主機最新清單解除不明狀態:不在等的收掉,說這個請求已經結束(分不出是答到了還是時間到);仍在等的可以再答。
     private func settleUnconfirmed(pending latest: [DeviceApprovalRequest]) {
         let gone = unconfirmed.subtracting(latest.map(\.id))
+        unconfirmed.removeAll()
         guard !gone.isEmpty else { return }
         endedNotice = .alreadyEnded
         gone.forEach(remove)
