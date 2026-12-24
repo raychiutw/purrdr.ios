@@ -175,6 +175,13 @@ public struct HostSnapshot: Sendable, Equatable {
         return herdrUnreadiness
     }
 
+    /// 能確定這台主機上已經沒有 `paneID` 的對話。只在主機還列其他來源、且每個來源都可用時才算:
+    /// 有來源不能用時清單可能不完整;只用 herdr 的主機維持原本的畫面。
+    public func conversationIsGone(paneID: String) -> Bool {
+        !agentSources.isEmpty && agentSources.allSatisfy { $0.state == .available }
+            && !agents.contains { $0.paneID == paneID } && !panes.contains { $0.id == paneID }
+    }
+
     /// 與 `agent` 同一個 Workspace 的 Agent(含自己);沒有 Workspace 的只有自己。
     public func siblings(of agent: Agent) -> [Agent] {
         agents.filter { $0.placement == agent.placement }

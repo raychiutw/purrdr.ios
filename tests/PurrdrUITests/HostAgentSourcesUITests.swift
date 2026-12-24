@@ -26,6 +26,32 @@ final class HostAgentSourcesUITests: XCTestCase {
         XCTAssertTrue(app.scrollIntoView(copy, search: .down, limit: 20, timeout: 3), "指令 \(command) 不能拷貝", file: file, line: line)
     }
 
+    /// 點通知或即時動態開 Orca 對話(#1604):同一條落點路徑;已經不在的回列表並說明。
+    @MainActor
+    func testPushLinkOpensOrcaChatAndExplainsAGoneOne() {
+        let host = "5EED0000-0000-4000-8000-000000000001"
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoAgentSources], contentSize: Self.xxxl)
+        XCTAssertTrue(app.reveal(app.element("spaces.tab.\(host)/orca:demo-1")), "列表上沒有 Orca 那一列")
+        func open(_ paneID: String) {
+            var components = URLComponents()
+            components.scheme = "purrdr"
+            components.host = "activity"
+            components.queryItems = [URLQueryItem(name: "pairing", value: "local:\(host)"), URLQueryItem(name: "id", value: paneID)]
+            guard let url = components.url else { return XCTFail("組不出連結") }
+            XCUIDevice.shared.system.open(url)
+        }
+
+        open("orca:gone")
+        let ok = app.buttons["chats.pushedChatGone.ok"]
+        XCTAssertTrue(ok.waitUntilExists(timeout: 15), "沒有說明聊天已經不在")
+        XCTAssertTrue(app.alerts.staticTexts["It ended or was removed on the host."].exists)
+        ok.tap()
+        XCTAssertTrue(app.element("spaces.tab.\(host)/orca:demo-1").waitUntilExists(timeout: 10), "沒有回到聊天列表")
+
+        open("orca:demo-1")
+        XCTAssertTrue(app.element("conversation.list").waitUntilExists(timeout: 15), "沒有開出 Orca 對話")
+    }
+
     @MainActor
     func testConnectedSourceIsAPlainRow() {
         let (app, row) = openHost(.demoAgentSources)

@@ -1413,6 +1413,11 @@ public final class HostsModel {
         return .chat(ChatRoute(host: .host(id), paneID: paneID))
     }
 
+    /// 點通知開出的聊天是不是已經不在主機上(讀一次新的清單);讀不到主機時不下結論。
+    package func conversationIsGone(_ route: ChatRoute) async -> Bool {
+        await member(for: route.host).list.updates.readNow()?.conversationIsGone(paneID: route.paneID) == true
+    }
+
     /// 通知配對對得上、而且還在列表上的主機。
     private func pairedHostID(of route: PushRoute, pairings: any PushPairingStore) -> UUID? {
         pairings.host(forKeyHash: route.keyHash).flatMap(UUID.init(uuidString:)).flatMap { id in

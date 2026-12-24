@@ -3525,6 +3525,17 @@
         }
       }
     },
+    "Chat Not Found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到這個聊天"
+          }
+        }
+      }
+    },
     "Chat, Terminal, and the Demo Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9320,6 +9331,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有完成。點一下看原因。"
+          }
+        }
+      }
+    },
+    "It ended or was removed on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的這個聊天已經結束或移除。"
           }
         }
       }
