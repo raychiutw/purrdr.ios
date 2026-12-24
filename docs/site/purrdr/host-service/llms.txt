@@ -84,9 +84,9 @@ Read `error.message` (it states what happened and why), fix the cause, then run 
 ## After installing
 
 - Open a new terminal if `purrdr` is not found yet (PATH change), or run `pair_command`.
-- Choose how devices connect. Relay Mode: `purrdr relay set` (the user pastes the setup code from the app). Tailscale: `purrdr tailscale set --json`, then `purrdr pair`.
+- Choose how devices connect. Relay Mode: `purrdr relay set` (the user pastes the setup code from the app). Tailscale: `purrdr tailscale set --json`, then the user runs `purrdr pair --wait`.
 - `purrdr tailscale set` puts the computer's Tailscale name (for example `studio.tail1234.ts.net`) in public Certificate Transparency logs. Tell the user the name will become public, and only pass `--yes` after they agree; without it, `--json` fails with `consent_required`. Success is `{"ok": true, "https_address": "...", "https_port": 443, "warnings": []}`. Errors: `tailscale_missing`, `tailscale_not_running`, `magic_dns_disabled`, `https_certificates_disabled`, `serve_failed`, `consent_required`, `https_port_taken` (the message suggests another `--https-port`), `serve_changed`, `tailscale_error`.
-- Pair the iPhone/iPad: run `purrdr pair` (or `pair_command`, which uses the full path) on the computer; it shows a QR code, the HTTPS address and a one-time pairing code. `purrdr pair --read-only` makes a watch-only device. Open a new terminal first if `purrdr` is not found yet (PATH change), or run `pair_command`.
+- Pair the iPhone/iPad: ask the user to run `purrdr pair --wait` (or `pair_command` with `--wait`, which uses the full path) in their own terminal on the computer, not in your non-interactive shell; it shows a QR code, the HTTPS address and a one-time pairing code, then waits. The phone shows a 6-digit code to type on that screen (or on an already paired device), so the screen must stay open until the device is paired. `purrdr pair --read-only --wait` makes a watch-only device. Open a new terminal first if `purrdr` is not found yet (PATH change), or run `pair_command`.
 - Other commands: `purrdr status`, `purrdr devices`, `purrdr revoke <device id>`, `purrdr update [--check] [--yes]`, `purrdr version`, `purrdr uninstall`.
 
 ## Changing settings later

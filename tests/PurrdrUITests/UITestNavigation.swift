@@ -231,11 +231,18 @@ extension XCUIApplication {
         }
         if isReachable() { return true }
         let scroller = container ?? self
+        // 鍵盤開著時改用慢速拖:快速滑動的起點落在可選取文字(例如指令框)上時不會捲動,慢速拖可以。
+        func scroll(up: Bool) {
+            guard keyboard.exists else { return up ? scroller.swipeUp() : scroller.swipeDown() }
+            let high = scroller.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            let low = scroller.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            (up ? low : high).press(forDuration: 0.05, thenDragTo: up ? high : low)
+        }
         if search != .up {
-            for _ in 0..<limit where !isReachable() { scroller.swipeUp() }
+            for _ in 0..<limit where !isReachable() { scroll(up: true) }
         }
         if search != .down {
-            for _ in 0..<limit where !isReachable() { scroller.swipeDown() }
+            for _ in 0..<limit where !isReachable() { scroll(up: false) }
         }
         return UITestWait.until(timeout: timeout, isReachable)
     }

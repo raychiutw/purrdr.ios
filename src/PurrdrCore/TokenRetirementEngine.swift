@@ -73,7 +73,7 @@ public enum RetirementOutcome: Equatable, Sendable {
     case revoked
     /// 這把權杖還被同主機另一組使用:只刪本組的鍵,不撤銷。
     case keptShared
-    /// 主機自己會作廢,不需要撤銷(例:還在等核准的 HTTPS 配對)。
+    /// 沒有撤銷成功,但主機自己會作廢(還在等核准的 HTTPS 配對)。
     case expiresOnHost
     case orphaned(OrphanReason)
 }

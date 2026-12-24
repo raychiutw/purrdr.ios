@@ -7,6 +7,12 @@ import PurrdrTestSupport
 
 @testable import PurrdrFeatures
 
+/// 連線流程的等待:查核准狀態的間隔立刻過去,連線測試的期限一直不到。
+let approvalPollsImmediately: Sleep = { duration in
+    if duration == HostConnectionFlow.approvalPollInterval { return try Task.checkCancellation() }
+    try await suspendUntilCancelled()
+}
+
 /// 測試用的憑證模組組裝(#1383、ADR-0036):正式程式的 `HostsModel`、畫面 model 與連線流程都**必填**憑證模組、沒有預設值或自建;
 /// 測試經這裡的 helper 依 `ConnectionCredentials.assemble(store:adapters:executor:policy:)` 建好模組再傳入,不在 src/ 留任何退路。
 @MainActor
@@ -20,7 +26,7 @@ enum TestCredentialModule {
         adapters: CredentialAdapters? = nil, executor: (any RetirementExecuting)? = nil, policy: RetirementPolicy = .standard,
         sleep: @escaping Sleep = Sleeping.task,
         leftoverClearers: @escaping LeftoverClearersFactory = HostLeftoverClearers.production,
-        flowSleep: @escaping Sleep = { _ in try await suspendUntilCancelled() }
+        flowSleep: @escaping Sleep = approvalPollsImmediately
     ) -> HostConnectionDependencies {
         let environment = RevocationEnvironment(
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
@@ -138,7 +144,7 @@ extension HostConnectionFlow {
         store: any HostStore, existing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
         hostService: HostServiceAccess = .ungated(), target: HostConnectionTarget? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = approvalPollsImmediately
     ) {
         let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials, sleep: sleep)
         self.init(store: store, existing: existing, dependencies: wired, target: target, sleep: sleep)

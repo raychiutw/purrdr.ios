@@ -52,6 +52,14 @@ struct HostServiceInstallGuideTests {
         #expect(steps.compactMap(\.command) == [expected.command])
     }
 
+    @Test("配對指令帶 --wait,並請使用者讓那個畫面開著")
+    func pairCommandWaits() {
+        #expect(HostServiceCommand.userPair == "purrdr pair --wait")
+        let steps = HostServiceInstallGuide.pairingSteps(for: .macOS)
+        let command = steps.firstIndex { $0.command == HostServiceCommand.userPair }
+        #expect(command.map { steps.indices.contains($0 + 1) && steps[$0 + 1].text.contains("Leave that screen open") } == true)
+    }
+
     @Test("給 Windows 貼的指令一律只含 ASCII(含進階設定與配對)")
     func windowsCommandsAreASCII() {
         for connection in [HostConfiguration.ConnectionMethod.relay, .https, .tailscaleSSH, .openSSH] {
@@ -78,20 +86,20 @@ struct HostServiceInstallGuideTests {
         let steps = HostServiceInstallGuide.pairingSteps(for: system)
         // Linux 上的 tailscale serve 要先讓自己的帳號能改設定(主機端 tailscale/error.rs 的提示)。
         let operatorStep = system == .linux ? ["sudo tailscale set --operator=$USER"] : []
-        #expect(steps.compactMap(\.command) == operatorStep + ["purrdr tailscale set", "purrdr pair"])
+        #expect(steps.compactMap(\.command) == operatorStep + ["purrdr tailscale set", "purrdr pair --wait"])
         #expect(steps.contains { $0.text.contains("Type y") })
     }
 
     @Test("知道位址時由位址種類決定;還沒有位址時看選的方式", arguments: [
-        ("", HostPairingRoute.tailscale, ["purrdr tailscale set", "purrdr pair"]),
+        ("", HostPairingRoute.tailscale, ["purrdr tailscale set", "purrdr pair --wait"]),
         ("", .ownAddress, []),
-        ("studio.tail1234.ts.net", .ownAddress, ["purrdr tailscale set", "purrdr pair"]),
-        ("studio-mac", .tailscale, ["purrdr tailscale set", "purrdr pair"]),
-        ("studio-mac", .ownAddress, ["purrdr https set studio-mac:47821 --listen-port 47821", "purrdr pair"]),
-        ("192.168.1.20", .ownAddress, ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"]),
-        ("192.168.1.20", .tailscale, ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"]),
-        ("studio.local", .ownAddress, ["purrdr https set studio.local:47821 --listen-port 47821", "purrdr pair"]),
-        ("203.0.113.5", .tailscale, ["purrdr https set 203.0.113.5:47821 --listen-port 47821", "purrdr pair"]),
+        ("studio.tail1234.ts.net", .ownAddress, ["purrdr tailscale set", "purrdr pair --wait"]),
+        ("studio-mac", .tailscale, ["purrdr tailscale set", "purrdr pair --wait"]),
+        ("studio-mac", .ownAddress, ["purrdr https set studio-mac:47821 --listen-port 47821", "purrdr pair --wait"]),
+        ("192.168.1.20", .ownAddress, ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair --wait"]),
+        ("192.168.1.20", .tailscale, ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair --wait"]),
+        ("studio.local", .ownAddress, ["purrdr https set studio.local:47821 --listen-port 47821", "purrdr pair --wait"]),
+        ("203.0.113.5", .tailscale, ["purrdr https set 203.0.113.5:47821 --listen-port 47821", "purrdr pair --wait"]),
     ])
     func oneRule(typed: String, route: HostPairingRoute, commands: [String]) {
         let address = typed.isEmpty ? nil : HostServiceAddress(host: typed, port: 47821)
@@ -107,11 +115,11 @@ struct HostServiceInstallGuideTests {
         let address = try #require(HostServiceAddress(host: host, port: 9000))
         let steps = HostServiceInstallGuide.pairingSteps(for: .macOS, address: address, loaded: nil, route: .ownAddress)
         let target = host.hasPrefix("[") ? "'\(host):9000'" : "\(host):9000"
-        #expect(steps.compactMap(\.command) == ["purrdr https set \(target) --listen-port 9000", "purrdr pair"])
+        #expect(steps.compactMap(\.command) == ["purrdr https set \(target) --listen-port 9000", "purrdr pair --wait"])
         #expect(steps.contains { $0.text.contains("allow incoming") })
         #expect(!steps.contains { $0.text.contains("router") || $0.text.contains("Wi-Fi") })
         let known = HostServiceInstallGuide.pairingSteps(for: .macOS, address: address, loaded: address, route: .ownAddress)
-        #expect(known.compactMap(\.command) == ["purrdr pair"])
+        #expect(known.compactMap(\.command) == ["purrdr pair --wait"])
     }
 
     @Test("進階設定的帶選項寫法:三個系統各自可拷貝")

@@ -1,6 +1,7 @@
 import PurrdrAgentFeatures
 import PurrdrDesign
 import SwiftUI
+import Synchronization
 #if os(iOS)
 import AVFoundation
 import UIKit
@@ -15,12 +16,14 @@ public enum PairingCodeScanSource: Sendable, Equatable {
     case simulated(payload: String)
     /// 模擬沒有相機權限。
     case simulatedCameraDenied
+    /// 同 `simulated`,但每開一次掃描送下一段內容(主機上的配對碼每次都是新的);用完後重複最後一段。
+    case simulatedSequence(SimulatedScans)
 
     /// 這台裝置能不能開掃描。
     @MainActor
     var isAvailable: Bool {
         switch self {
-        case .simulated, .simulatedCameraDenied: return true
+        case .simulated, .simulatedSequence, .simulatedCameraDenied: return true
         case .camera:
             #if os(iOS)
             return DataScannerViewController.isSupported
@@ -29,6 +32,26 @@ public enum PairingCodeScanSource: Sendable, Equatable {
             #endif
         }
     }
+}
+
+/// 依序給出的模擬掃描內容。
+public final class SimulatedScans: Sendable, Equatable {
+    private let payloads: [String]
+    private let count = Mutex(0)
+
+    public init(_ payloads: [String]) {
+        self.payloads = payloads
+    }
+
+    func next() -> String {
+        let index = count.withLock { count in
+            defer { count += 1 }
+            return count
+        }
+        return payloads[min(index, payloads.count - 1)]
+    }
+
+    public static func == (lhs: SimulatedScans, rhs: SimulatedScans) -> Bool { lhs === rhs }
 }
 
 extension EnvironmentValues {
@@ -103,7 +126,7 @@ struct PairingCodeScannerView: View {
             VStack(spacing: 0) {
                 viewfinder
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Text("Point the camera at the QR code shown by purrdr pair.")
+                Text("Point the camera at the QR code shown by purrdr pair --wait, and leave that screen open.")
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .padding()
@@ -158,15 +181,9 @@ struct PairingCodeScannerView: View {
     private var viewfinder: some View {
         switch source {
         case .simulated(let payload):
-            // 相機畫面的替身:固定黑底白框,不隨外觀變。
-            PaletteColor.mediaBackdrop.color
-                .overlay { RoundedRectangle(cornerRadius: 28).stroke(.palette(.onMedia), lineWidth: 4).frame(width: 230, height: 230) }
-                .accessibilityIdentifier("scanner.viewfinder")
-                .task {
-                    // UI 測試的 waitForExistence 約 1 秒輪詢一次，停 2 秒才看得到掃描畫面。
-                    try? await Task.sleep(for: .seconds(2))
-                    deliver(payload)
-                }
+            simulatedViewfinder { payload }
+        case .simulatedSequence(let scans):
+            simulatedViewfinder { scans.next() }
         case .camera:
             #if os(iOS)
             DataScannerRepresentable { deliver($0) }
@@ -178,6 +195,18 @@ struct PairingCodeScannerView: View {
         case .simulatedCameraDenied:
             EmptyView()
         }
+    }
+
+    /// 相機畫面的替身:固定黑底白框,不隨外觀變。
+    private func simulatedViewfinder(_ payload: @escaping () -> String) -> some View {
+        PaletteColor.mediaBackdrop.color
+            .overlay { RoundedRectangle(cornerRadius: 28).stroke(.palette(.onMedia), lineWidth: 4).frame(width: 230, height: 230) }
+            .accessibilityIdentifier("scanner.viewfinder")
+            .task {
+                // UI 測試的 waitForExistence 約 1 秒輪詢一次，停 2 秒才看得到掃描畫面。
+                try? await Task.sleep(for: .seconds(2))
+                deliver(payload())
+            }
     }
 
     /// 是配對連結才採用：震動回饋後關閉。
@@ -218,7 +247,7 @@ enum CameraPermission: Equatable {
     @MainActor
     static func current(for source: PairingCodeScanSource) async -> CameraPermission {
         switch source {
-        case .simulated: return .granted
+        case .simulated, .simulatedSequence: return .granted
         case .simulatedCameraDenied: return .denied
         case .camera:
             #if os(iOS)
