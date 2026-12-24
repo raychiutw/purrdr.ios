@@ -25,6 +25,15 @@ struct AgentRequestsModelTests {
         let leftoverInput: Bool?
         let questionError: (any Error)?
         let questionDelay: Duration?
+        let beforeAnswer = Mutex<(@Sendable () async -> Void)?>(nil)
+        /// 結果不明後重讀清單的回覆;`nil` 是讀不到。
+        let reread = Mutex<[HostServiceProtocol.AgentRequest]?>(nil)
+        let rereads = Mutex<Int>(0)
+        func pendingAgentRequests() async throws -> [HostServiceProtocol.AgentRequest] {
+            rereads.withLock { $0 += 1 }
+            guard let pending = reread.withLock({ $0 }) else { throw HostServiceError.unreachable }
+            return pending
+        }
         private let continuation = Mutex<AsyncThrowingStream<AgentRequestUpdate, any Error>.Continuation?>(nil)
 
         struct SentQuestionAnswer: Equatable {
@@ -72,6 +81,7 @@ struct AgentRequestsModelTests {
 
         func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append((agentRequestID, choice)) }
+            if let hook = beforeAnswer.withLock({ $0 }) { await hook() }
             if let error = answerError.withLock({ $0 }) { throw error }
             return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 }, timedOut: timedOut.withLock { $0 })
         }
@@ -290,6 +300,175 @@ struct AgentRequestsModelTests {
         #expect(outcome == .failed)
         #expect(!model.isOnline)
         #expect(host.answers.withLock { $0.count } == 1)
+        observing.cancel()
+    }
+
+    private static let unknownOutcome = HostRequestOutcomeUnknown(cause: HostServiceError.connectionLost)
+
+    /// 斷線後重新訂閱,套用主機最新的清單。
+    private static func reconnect(
+        _ model: AgentRequestsModel, host: FakeAgentRequestHost, after observing: Task<Void, Never>,
+        pending: [HostServiceProtocol.AgentRequest]
+    ) async -> Task<Void, Never> {
+        host.end(throwing: HostServiceError.connectionLost)
+        await observing.value
+        let subscriptions = host.subscriptions.withLock { $0 }
+        let again = Task { await model.observe() }
+        await Self.waitWhile { host.subscriptions.withLock({ $0 }) == subscriptions }
+        host.push(.snapshot(pending))
+        await Self.waitWhile { !model.isLive }
+        return again
+    }
+
+    @Test(
+        "核准送出後結果不明:卡片顯示無法確認、不自動重送",
+        arguments: [PermissionChoice.allowOnce, .deny, .denyWithReason("改用 rg"), .option(1), .optionWithText(1, "改用 rg")])
+    func permissionOutcomeUnknown(choice: PermissionChoice) async {
+        let host = FakeAgentRequestHost(features: ["agent_requests", "deny_reason"], answerError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        let outcome = await model.answer(choice, forPane: "w1:p6")
+
+        #expect(outcome == .unconfirmed)
+        #expect(model.card(forPane: "w1:p6")?.resolution == .unconfirmed)
+        #expect(!model.isOnline)
+        #expect(host.answers.withLock { $0.count } == 1)
+        observing.cancel()
+    }
+
+    @Test("核准結果不明,重連後主機仍在等:可以再答")
+    func unknownPermissionStillPendingCanBeAnsweredAgain() async {
+        let host = FakeAgentRequestHost(answerError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host)
+        var observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+
+        observing = await Self.reconnect(model, host: host, after: observing, pending: [Self.permission("a")])
+        host.answerError.withLock { $0 = nil }
+
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+        #expect(await model.answer(.allowOnce, forPane: "w1:p6") == .sent)
+        observing.cancel()
+    }
+
+    @Test("核准結果不明,重連後主機已不在等:卡片收掉")
+    func unknownPermissionHandledIsCleared() async {
+        let host = FakeAgentRequestHost(answerError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host)
+        var observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+
+        observing = await Self.reconnect(model, host: host, after: observing, pending: [])
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        observing.cancel()
+    }
+
+    @Test("主機自己回報無法確認:之後的清單不把卡片重新打開")
+    func hostDeclaredUnconfirmedStaysResolved() async {
+        let host = FakeAgentRequestHost()
+        host.timedOut.withLock { $0 = true }
+        let model = AgentRequestsModel(host: host)
+        var observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+
+        observing = await Self.reconnect(model, host: host, after: observing, pending: [Self.permission("a")])
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .unconfirmed)
+        observing.cancel()
+    }
+
+    @Test("主機的結束通知比斷線早到:不改回無法確認")
+    func closedBeforeFailureWins() async {
+        let host = FakeAgentRequestHost(answerError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        host.beforeAnswer.withLock {
+            $0 = { @Sendable in
+                host.push(.closed(id: "a", outcome: .answered))
+                await Self.waitWhile { model.board.cards.first?.resolution == nil }
+            }
+        }
+
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+
+        #expect(model.card(forPane: "w1:p6") == nil)
+        observing.cancel()
+    }
+
+    @Test("提問送出後結果不明:卡片顯示無法確認、草稿留著;重連後仍在等可以再答")
+    func questionOutcomeUnknownKeepsDraft() async {
+        let store = MemoryDraftStore()
+        let draft = QuestionAnswerSession(content: Self.question("q1").question!)
+        store.save(draft, requestID: "q1")
+        let host = FakeAgentRequestHost(questionError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host, draftStore: store)
+        var observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
+
+        let outcome = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+
+        #expect(outcome == .unconfirmed(leftoverInput: false))
+        #expect(model.card(forPane: "w1:p6")?.resolution == .unconfirmed)
+        #expect(!model.isOnline)
+        #expect(host.questionAnswers.withLock { $0.count } == 1)
+
+        // 斷線期間別的更新(清理草稿)不能把它刪掉。
+        observing = await Self.reconnect(model, host: host, after: observing, pending: [Self.question("q1")])
+
+        #expect(store.load(requestID: "q1") == draft)
+        #expect(model.awaitingQuestionCard(forPane: "w1:p6")?.id == "q1")
+        observing.cancel()
+    }
+
+    @Test("提問結果不明後收到其他更新:草稿仍在;重連後主機已不在等才收掉並刪草稿")
+    func unknownQuestionHandledIsCleared() async {
+        let store = MemoryDraftStore()
+        store.save(QuestionAnswerSession(content: Self.question("q1").question!), requestID: "q1")
+        let host = FakeAgentRequestHost(questionError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host, draftStore: store)
+        var observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
+        _ = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        host.push(.opened(Self.permission("p", pane: "w1:p7")))
+        await Self.waitWhile { model.card(forPane: "w1:p7") == nil }
+        #expect(store.load(requestID: "q1") != nil)
+
+        observing = await Self.reconnect(model, host: host, after: observing, pending: [])
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(store.load(requestID: "q1") == nil)
+        observing.cancel()
+    }
+
+    @Test("結果不明後同一個 Pane 來了新提問:舊卡與草稿留到主機清單回來")
+    func newRequestOnSamePaneKeepsUnknownDraft() async {
+        let store = MemoryDraftStore()
+        store.save(QuestionAnswerSession(content: Self.question("q1").question!), requestID: "q1")
+        let host = FakeAgentRequestHost(questionError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host, draftStore: store)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
+        _ = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+
+        host.push(.opened(Self.question("q2")))
+        await Self.waitWhile { model.awaitingQuestionCard(forPane: "w1:p6") == nil }
+
+        #expect(store.load(requestID: "q1") != nil)
+        #expect(model.board.cards.map(\.id) == ["q1", "q2"])
+        observing.cancel()
+    }
+
+    @Test("結果不明後主機推來定論:以主機為準,之後的清單不再改它")
+    func hostClosureSettlesUnknownOutcome() async {
+        let host = FakeAgentRequestHost(answerError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host)
+        var observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+        host.push(.closed(id: "a", outcome: .timedOut))
+        await Self.waitWhile { model.board.cards.first?.resolution != .timedOut }
+
+        observing = await Self.reconnect(model, host: host, after: observing, pending: [])
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .timedOut)
         observing.cancel()
     }
 
@@ -774,6 +953,92 @@ struct AgentRequestsModelTests {
 
         #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
         #expect(model.card(forPane: "w1:p6")?.resolution?.showsResult == true)
+        observing.cancel()
+    }
+
+    // MARK: 連線沒斷的逾時:重讀一次主機清單
+
+    private static let timeout = HostRequestOutcomeUnknown(cause: HerdrError.deadlineExceeded)
+
+    /// 答 `a` 逾時(連線沒斷),重讀清單回 `reread`。
+    private static func timedOutAnswer(
+        reread: [HostServiceProtocol.AgentRequest]?, cause: HostRequestOutcomeUnknown = timeout
+    ) async -> (AgentRequestsModel, FakeAgentRequestHost, Task<Void, Never>) {
+        let host = FakeAgentRequestHost(answerError: cause)
+        host.reread.withLock { $0 = reread }
+        let model = AgentRequestsModel(host: host)
+        let observing = await startObserving(model, host: host, pending: [permission("a")])
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+        await model.refreshing?.value
+        return (model, host, observing)
+    }
+
+    @Test("逾時但沒斷線,主機仍在等:重讀一次後可再答,不自動重送")
+    func timeoutStillPendingCanAnswerAgain() async {
+        let (model, host, observing) = await Self.timedOutAnswer(reread: [Self.permission("a")])
+        defer { observing.cancel() }
+
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+        #expect(host.rereads.withLock { $0 } == 1)
+        #expect(host.answers.withLock { $0.count } == 1)
+        #expect(host.subscriptions.withLock { $0 } == 1)
+    }
+
+    @Test("逾時但沒斷線,主機已不在等:說不再等,不說已回答")
+    func timeoutGoneSaysNotWaiting() async {
+        let (model, _, observing) = await Self.timedOutAnswer(reread: [])
+        defer { observing.cancel() }
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+    }
+
+    @Test("重讀不到清單:維持無法確認,不輪詢")
+    func failedRereadStaysUnconfirmed() async {
+        let (model, host, observing) = await Self.timedOutAnswer(reread: nil)
+        defer { observing.cancel() }
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .unconfirmed)
+        #expect(host.rereads.withLock { $0 } == 1)
+    }
+
+    @Test("連線類原因但訂閱沒斷:重讀成功後回到可以答")
+    func rereadRestoresOnline() async {
+        let (model, _, observing) = await Self.timedOutAnswer(reread: [Self.permission("a")], cause: Self.unknownOutcome)
+        defer { observing.cancel() }
+
+        #expect(model.availability == .canAnswer)
+    }
+
+    @Test("重讀的清單只處理結果不明的卡:比它新的請求不動")
+    func rereadLeavesOtherCardsAlone() async {
+        let host = FakeAgentRequestHost(answerError: Self.timeout)
+        host.reread.withLock { $0 = [] }
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a"), Self.permission("b", pane: "w1:p7")])
+        defer { observing.cancel() }
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+        await model.refreshing?.value
+
+        #expect(model.card(forPane: "w1:p7")?.isAwaiting == true)
+    }
+
+    @Test("同一個 Pane 的新卡答完,舊的不明說明不再冒出來", arguments: [true, false])
+    func supersededUnknownCardStaysHidden(stillListedAsUnknown: Bool) async {
+        let store = MemoryDraftStore()
+        let host = FakeAgentRequestHost(questionError: Self.unknownOutcome)
+        let model = AgentRequestsModel(host: host, draftStore: store)
+        var observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
+        _ = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        host.push(.opened(Self.question("q2")))
+        await Self.waitWhile { model.awaitingQuestionCard(forPane: "w1:p6") == nil }
+        if !stillListedAsUnknown {
+            observing = await Self.reconnect(model, host: host, after: observing, pending: [Self.question("q2")])
+        }
+
+        host.push(.closed(id: "q2", outcome: .answered))
+        await Self.waitWhile { model.awaitingQuestionCard(forPane: "w1:p6") != nil }
+
+        #expect(model.card(forPane: "w1:p6") == nil)
         observing.cancel()
     }
 }

@@ -407,9 +407,18 @@ public actor HTTPSHostConnection: HostConnection {
         try await send(on: liveSession(), make)
     }
 
-    /// 會改變主機、而且呼叫端要分清做了沒有的請求(清除裝置授權)。三種傳輸共用。
+    /// 會改變主機、而且呼叫端要分清做了沒有的請求(清除裝置授權、回答核准與提問、新裝置核准)。三種傳輸共用。
     /// 沒寫出(撥號失敗、還排在佇列裡就逾時)與主機明確的拒絕照原錯誤丟;寫出後沒收到回覆丟 `HostRequestOutcomeUnknown`。
     func sendConfirmingOutcome(
+        deadline: Duration, _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
+    ) async throws -> HostServiceProtocol.ServerMessage {
+        let reply = try await sendConfirmingOutcomeKeepingErrors(deadline: deadline, make)
+        if case .errorMessage(let message) = reply { throw Self.error(for: message) }
+        return reply
+    }
+
+    /// 同 `sendConfirmingOutcome`,主機服務的錯誤訊息原樣回傳(`.errorMessage`),由呼叫端依操作對應。
+    func sendConfirmingOutcomeKeepingErrors(
         deadline: Duration, _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
     ) async throws -> HostServiceProtocol.ServerMessage {
         let mark = RequestWriteMark()
@@ -429,7 +438,6 @@ public actor HTTPSHostConnection: HostConnection {
             if mark.withdraw() || (error as? HostServiceError)?.requiresPairing == true { throw error }
             throw HostRequestOutcomeUnknown(cause: error)
         }
-        if case .errorMessage(let message) = reply { throw Self.error(for: message) }
         return reply
     }
 

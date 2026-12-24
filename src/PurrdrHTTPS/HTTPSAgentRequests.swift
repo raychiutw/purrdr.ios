@@ -51,7 +51,8 @@ extension HTTPSHostConnection: AgentRequestHosting {
         return updates
     }
 
-    /// 回答權限請求。請求已結束(別處先答、逾時)丟 `AgentRequestError.gone`;唯讀裝置丟 `HostServiceError.readOnlyDevice`。
+    /// 回答權限請求。請求已結束(別處先答、逾時)丟 `AgentRequestError.gone`;唯讀裝置丟 `HostServiceError.readOnlyDevice`;
+    /// 寫出後沒收到回覆丟 `HostRequestOutcomeUnknown`(`answerQuestion` 相同)。
     public func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
         let decision: HostServiceProtocol.PermissionDecision
         let optionIndex: Int?
@@ -69,10 +70,8 @@ extension HTTPSHostConnection: AgentRequestHosting {
         case .optionWithText(let index, let text):
             (decision, optionIndex, reason) = (.claudeOption, index, text)
         }
-        let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors {
-                .permissionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, decision: decision, optionIndex: optionIndex, message: reason))
-            }
+        let reply = try await sendConfirmingOutcomeKeepingErrors(deadline: HostCommandDeadline.standard) {
+            .permissionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, decision: decision, optionIndex: optionIndex, message: reason))
         }
         switch reply {
         case .permissionAnswerResult(let result):
@@ -80,8 +79,10 @@ extension HTTPSHostConnection: AgentRequestHosting {
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
             if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }
-            // 帶理由的拒絕才會因理由過長被回 `invalid_message`(請求仍在等)。
-            if message.code == .invalidMessage, reason != nil { throw AgentRequestError.reasonRejected }
+            // 主機沒有「理由過長」的專屬錯誤碼:`invalid_message` 也用在「已經在回答中」。理由真的超長才算理由問題。
+            if message.code == .invalidMessage, let reason, reason.unicodeScalars.count > PermissionChoice.noteCharacterLimit {
+                throw AgentRequestError.reasonRejected
+            }
             throw Self.error(for: message)
         default:
             throw HostServiceError.unexpectedResponse
@@ -93,10 +94,8 @@ extension HTTPSHostConnection: AgentRequestHosting {
         agentRequestID: String, action: HostServiceProtocol.QuestionAction,
         answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
     ) async throws -> HostServiceProtocol.QuestionAnswerResult {
-        let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors {
-                .questionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, action: action, answers: answers, note: note))
-            }
+        let reply = try await sendConfirmingOutcomeKeepingErrors(deadline: HostCommandDeadline.standard) {
+            .questionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, action: action, answers: answers, note: note))
         }
         switch reply {
         case .questionAnswerResult(let result):
