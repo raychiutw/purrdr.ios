@@ -293,29 +293,140 @@ struct AgentSourceAnswerTests {
         #expect(host.questionAnswers.withLock { $0.count } == (offers ? 1 : 0))
     }
 
-    // MARK: - 核准全文
+    // MARK: - 作答中的狀態綁在請求上
+
+    private nonisolated static func newer(source: HostServiceProtocol.AgentRequestSource? = .agentSource) -> HostServiceProtocol.AgentRequest {
+        var request = permission(source: source)
+        request.agentRequestId = "b"
+        return request
+    }
+
+    private static func write(_ model: AgentRequestsModel, _ card: AgentRequestCard) {
+        var draft = model.permissionDraft(for: card)
+        draft.writing = .option(2)
+        draft.reason = "use rg"
+        draft.optionNote = "not this"
+        model.savePermissionDraft(draft, for: card)
+    }
+
+    @Test("換了請求:文字留著,展開與選項清掉;舊卡寫不進新卡", arguments: [
+        HostServiceProtocol.AgentRequestSource?.some(.agentSource), .some(.screen), nil,
+    ])
+    func draftFollowsTheRequest(_ source: HostServiceProtocol.AgentRequestSource?) async throws {
+        let host = Host(features: Self.features)
+        let setup = await Self.observing(host, Self.permission(source: source))
+        defer { setup.task.cancel() }
+        let model = setup.model
+        let old = try #require(model.card(forPane: Self.pane))
+        Self.write(model, old)
+        #expect(model.permissionDraft(for: old).writing == .option(2))
+
+        host.push(.closed(id: "a", outcome: .gone))
+        host.push(.opened(Self.newer(source: source)))
+        await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
+        let card = try #require(model.card(forPane: Self.pane))
+        var stale = model.permissionDraft(for: card)
+
+        #expect(stale.requestID == "b")
+        #expect(stale.writing == nil)
+        #expect(stale.reason == "use rg" && stale.optionNote == "not this")
+        stale = PermissionAnswerDraft(requestID: "a", writing: .denyReason, reason: "stale")
+        model.savePermissionDraft(stale, for: old)
+        #expect(model.permissionDraft(for: card).reason == "use rg")
+    }
+
+    struct StaleCase: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        /// 舊請求在送出前是不是已經被主機收掉。
+        var closed: Bool
+        var expected: AgentRequestsModel.AnswerOutcome
+        var sent: [String]
+    }
+
+    nonisolated static let stale: [StaleCase] = [
+        .init(testDescription: "舊請求已收掉:什麼都不送", closed: true, expected: .requestChanged, sent: []),
+        .init(testDescription: "舊請求還在:只送給它,不送給新的", closed: false, expected: .sent, sent: ["a"]),
+    ]
+
+    @Test("送出的識別碼對不上目前的卡", arguments: stale)
+    func staleAnswer(_ row: StaleCase) async {
+        let host = Host(features: Self.features)
+        let setup = await Self.observing(host, Self.permission())
+        defer { setup.task.cancel() }
+        let model = setup.model
+        if row.closed { host.push(.closed(id: "a", outcome: .gone)) }
+        host.push(.opened(Self.newer()))
+        await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
+
+        #expect(await model.answer(.option(0), forPane: Self.pane, requestID: "a") == row.expected)
+        #expect(host.answers.withLock { $0.map(\.id) } == row.sent)
+    }
+
+    @Test("送出成功後草稿清掉")
+    func draftClearsAfterSending() async throws {
+        let host = Host(features: Self.features)
+        let setup = await Self.observing(host, Self.permission())
+        defer { setup.task.cancel() }
+        let model = setup.model
+        let old = try #require(model.card(forPane: Self.pane))
+        Self.write(model, old)
+        _ = await model.answer(.option(0), forPane: Self.pane, requestID: "a")
+
+        host.push(.opened(Self.newer()))
+        await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
+
+        #expect(model.permissionDraft(for: try #require(model.card(forPane: Self.pane))).reason.isEmpty)
+    }
+
+    @Test("提問換了版本:舊卡的互動 model 不會送出,新卡沒有舊的選擇")
+    func replacedQuestionSendsNothing() async throws {
+        let host = Host(features: Self.features)
+        let setup = await Self.observing(host, Self.question())
+        defer { setup.task.cancel() }
+        let model = setup.model
+        let old = try #require(model.questionCardModel(forRequest: "q"))
+        var next = Self.question()
+        next.agentRequestId = "q2"
+
+        host.push(.closed(id: "q", outcome: .gone))
+        host.push(.opened(next))
+        await pollWhile { model.awaitingQuestionCard(forPane: Self.pane)?.id != "q2" }
+        await old.tapOption(0)
+
+        #expect(host.questionAnswers.withLock { $0.isEmpty })
+        #expect(try #require(model.questionCardModel(forRequest: "q2")).session.isSelected(option: 0, in: 0) == false)
+    }
+
+    // MARK: - 核准全文與看不到內容時的說明
 
     struct FullTextCase: CustomTestStringConvertible, Sendable {
         var testDescription: String
         var source: HostServiceProtocol.AgentRequestSource?
+        var kind: HostServiceProtocol.ApprovalPreviewKind
         var preview: String
+        var input = "the whole input"
         var shown: Bool
+        /// 要不要提醒「看不到要改什麼就到來源那邊看」。
+        var unseen: Bool
     }
 
     nonisolated static let fullText: [FullTextCase] = [
-        .init(testDescription: "主機的預覽被截短", source: .agentSource, preview: String(repeating: "x", count: 2000) + "…", shown: true),
-        .init(testDescription: "預覽完整", source: .agentSource, preview: "npm test", shown: false),
-        .init(testDescription: "只是以刪節號結尾", source: .agentSource, preview: "waiting…", shown: false),
-        .init(testDescription: "herdr 不變", source: nil, preview: String(repeating: "x", count: 2000) + "…", shown: false),
+        .init(testDescription: "寫檔只看得到路徑", source: .agentSource, kind: .path, preview: "a.txt", shown: true, unseen: true),
+        .init(testDescription: "主機的預覽被截短", source: .agentSource, kind: .raw, preview: "x…", shown: true, unseen: true),
+        .init(testDescription: "指令就是內容", source: .agentSource, kind: .command, preview: "npm test", shown: true, unseen: false),
+        .init(testDescription: "預覽已是全部", source: .agentSource, kind: .raw, preview: "M config.toml", input: "M config.toml", shown: false, unseen: true),
+        .init(testDescription: "herdr 不變", source: nil, kind: .path, preview: "a.txt", shown: false, unseen: false),
+        .init(testDescription: "畫面來源不變", source: .screen, kind: .raw, preview: "x", shown: false, unseen: false),
     ]
 
-    @Test("預覽被截短時能看全文", arguments: fullText)
+    @Test("完整內容與看不到內容的提醒", arguments: fullText)
     func fullTextTable(_ row: FullTextCase) {
         let content = HostServiceProtocol.PermissionContent(
-            toolName: "Bash", toolInputJson: "the whole input", options: [],
-            preview: .init(state: .found, kind: .raw, text: row.preview))
+            toolName: "Write", toolInputJson: row.input, options: [],
+            preview: .init(state: .found, kind: row.kind, text: row.preview))
 
-        #expect(ApprovalText.fullText(of: content, source: row.source) == (row.shown ? "the whole input" : nil))
+        #expect(ApprovalText.fullText(of: content, source: row.source) == (row.shown ? row.input : nil))
+        #expect(ApprovalText.mayHideChanges(content, source: row.source) == row.unseen)
     }
 
     // MARK: - 連線層與主機範例

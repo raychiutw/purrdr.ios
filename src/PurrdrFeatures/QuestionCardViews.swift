@@ -12,6 +12,8 @@ struct QuestionCard: View {
     var conversation: ConversationModel?
     /// 這張請求不能在這裡答時的來源顯示名稱:只顯示題目與去哪裡答,不給動作。
     var answerElsewhere: String?
+    /// 其他對話來源的顯示名稱;herdr 的聊天是 `nil`。
+    var sourceName: String?
 
     var body: some View {
         if let content = card.request.question {
@@ -20,7 +22,7 @@ struct QuestionCard: View {
                 if card.isAwaiting {
                     awaiting(content)
                 } else if let resolution = card.resolution {
-                    QuestionResolutionView(resolution: resolution)
+                    QuestionResolutionView(resolution: resolution, place: sourceName)
                 }
             }
         }
@@ -85,10 +87,11 @@ private struct QuestionTerminalOnlyView: View {
 /// 提問結束後的結果:自己送出被採用、已在主機上回答(顯示實際答案)、沒送出或還沒確認。
 private struct QuestionResolutionView: View {
     let resolution: AgentRequestResolution
+    var place: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let text = Self.text(for: resolution) {
+            if let text = Self.text(for: resolution, at: place) {
                 Text(verbatim: text)
                     .font(.subheadline)
                     .foregroundStyle(.palette(.inkSecondary))
@@ -106,14 +109,14 @@ private struct QuestionResolutionView: View {
     }
 
     /// 已回答的卡片直接收掉、沒有說明(`nil`);別處先答、逾時、不再等、無法確認才留著說明。
-    static func text(for resolution: AgentRequestResolution) -> String? {
+    static func text(for resolution: AgentRequestResolution, at place: String?) -> String? {
         switch resolution {
         case .answered, .answeredOnTerminal: nil
         case .answeredElsewhere, .permissionAnsweredElsewhere: String(localized: "Already answered on the host.")
-        case .timedOut: String(localized: "Timed out. Check the terminal to see what happened.")
+        case .timedOut: ApprovalResolutionText.timedOut(at: place)
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         // `.deniedReasonNotDelivered` 是權限專屬結果、提問卡不會出現;萬一出現也不說「答案已採用」。
-        case .unconfirmed, .deniedReasonNotDelivered: String(localized: "Couldn’t confirm the answer. Check the terminal.")
+        case .unconfirmed, .deniedReasonNotDelivered: ApprovalResolutionText.unconfirmed(at: place)
         }
     }
 }
@@ -510,12 +513,13 @@ struct ConversationBottomBar: View {
             if let requests = model.agentRequests {
                 OtherAgentsWaitingRow(
                     requests: requests, paneID: model.paneID, label: model.paneLabel,
-                    answerElsewhere: { model.sourceNameWithoutAnswer(paneID: $0) })
+                    answerElsewhere: { model.sourceNameWithoutAnswer(paneID: $0) }, sourceName: { model.sourceName(paneID: $0) })
             }
             if let requests = model.agentRequests, !model.features.answerAtSource, requests.blocksMessageSending(paneID: model.paneID),
                 let card = requests.awaitingQuestionCard(forPane: model.paneID)
             {
                 QuestionDock(requests: requests, card: card)
+                    .id(card.id)
             } else {
                 ComposerBar(model: model, conversationHeight: conversationHeight)
             }

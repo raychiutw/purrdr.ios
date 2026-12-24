@@ -220,6 +220,11 @@ public final class ConversationModel {
         AgentListProjection.displayLabel(paneID: otherPaneID, in: updates?.snapshot)
     }
 
+    /// 同主機另一個 Pane 的對話來源顯示名稱;herdr 的 Pane 是 `nil`。
+    public func sourceName(paneID otherPaneID: String) -> String? {
+        updates?.snapshot?.agents.first { $0.paneID == otherPaneID }?.source?.name
+    }
+
     /// 同主機另一個 Pane 的請求不能在這裡答時的來源顯示名稱;能答或是 herdr 的 Pane 是 `nil`。
     public func sourceNameWithoutAnswer(paneID otherPaneID: String) -> String? {
         guard let source = updates?.snapshot?.agents.first(where: { $0.paneID == otherPaneID })?.source,
@@ -1863,13 +1868,13 @@ public final class ConversationModel {
         if composerAttachments.requestCellularConfirmation() { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         // 核准等待中:文字當拒絕理由,不經送出管線(拒絕送出也不排隊;機密偵測在 `AgentRequestsModel.answer`)(#976)。
-        if denyReasonCard != nil, !text.isEmpty {
-            await sendAsDenyReason(text)
+        if let card = denyReasonCard, !text.isEmpty {
+            await sendAsDenyReason(text, to: card.id)
             return
         }
         // 結果不明的拒絕理由:要先明確改成一般訊息。
         if holdsUnconfirmedDenyReason {
-            notice = .denyReasonUnconfirmed
+            notice = unconfirmedDenyNotice
             return
         }
         // `/model`、`/effort`(沒帶參數):Claude Code 且主機有 `agent.controls` 時不送到終端機、不讀畫面,
@@ -1893,13 +1898,13 @@ public final class ConversationModel {
     /// 把輸入列的文字當核准的拒絕理由送出(#976、#1063)。與一般送出一樣先清掉送出的那段文字,
     /// 送出期間新打的字因此不會被吃掉;沒送出(機密、連線問題、請求已結束、過長)或主機說理由沒送到 Agent 時,
     /// 理由原文放回輸入框(接在新打的字前面)並說明原因,不提供「仍要送出」。
-    private func sendAsDenyReason(_ text: String) async {
+    private func sendAsDenyReason(_ text: String, to requestID: String) async {
         guard let requests = agentRequests else { return }
         isSending = true
         defer { isSending = false }
         notice = nil
         draft = ""
-        let outcome: AgentRequestsModel.AnswerOutcome = await requests.answer(.denyWithReason(text), forPane: paneID)
+        let outcome: AgentRequestsModel.AnswerOutcome = await requests.answer(.denyWithReason(text), forPane: paneID, requestID: requestID)
         if outcome == .sent { return }
         putBackInDraft(text)
         switch outcome {
@@ -1929,7 +1934,7 @@ public final class ConversationModel {
             }
         case .unconfirmed:
             drafts.setHeld(true, chatKey: chatKey)
-            notice = .denyReasonUnconfirmed
+            notice = unconfirmedDenyNotice
         case .ended, .timedOut, .answeredElsewhere:
             notice = .denyReasonEnded
         case .requestChanged:
@@ -1937,6 +1942,10 @@ public final class ConversationModel {
         case .rejected(let message):
             notice = .denyReasonRejected(message)
         }
+    }
+
+    private var unconfirmedDenyNotice: SendNotice {
+        sourceName.map(SendNotice.denyReasonUnconfirmedAtSource) ?? .denyReasonUnconfirmed
     }
 
     private static func denyReasonNotice(for availability: AgentRequestAvailability) -> SendNotice {
@@ -2890,6 +2899,8 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonNotSent
     /// 理由可能已送出、沒收到回覆。
     case denyReasonUnconfirmed
+    /// 同上,但這段聊天在其他對話來源:請使用者到那個工具看。
+    case denyReasonUnconfirmedAtSource(String)
     /// 送出時核准已經結束(別處先答了、逾時):理由沒有送出,文字留在輸入框,可改成一般訊息送(#976)。
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。

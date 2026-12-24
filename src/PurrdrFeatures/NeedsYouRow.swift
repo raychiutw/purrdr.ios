@@ -14,11 +14,17 @@ struct NeedsYouRow: View {
             let elsewhere = model.answerAtSourceName
             // 手機核准卡(#762)與提問卡:主機服務推來的請求。
             if let requests = model.agentRequests, let card = requests.awaitingQuestionCard(forPane: model.paneID) ?? model.approvalCard {
-                if card.request.question != nil {
-                    QuestionCard(requests: requests, card: card, conversation: model, answerElsewhere: elsewhere)
-                } else {
-                    PermissionApprovalCard(model: requests, card: card, conversation: model, answerElsewhere: elsewhere)
+                // 畫面的身分就是請求:換了請求不沿用上一張卡的任何畫面狀態。
+                Group {
+                    if card.request.question != nil {
+                        QuestionCard(
+                            requests: requests, card: card, conversation: model, answerElsewhere: elsewhere, sourceName: model.sourceName)
+                    } else {
+                        PermissionApprovalCard(
+                            model: requests, card: card, conversation: model, answerElsewhere: elsewhere, sourceName: model.sourceName)
+                    }
                 }
+                .id(card.id)
             } else if let elsewhere {
                 // 主機看不完整的請求不會送卡片:只說去哪裡答,不放空卡。
                 AnswerAtSourceHint(name: elsewhere)

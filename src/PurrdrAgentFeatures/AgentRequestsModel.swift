@@ -2,6 +2,26 @@ import Foundation
 import Observation
 import PurrdrCore
 
+/// 核准卡上打到一半的回答,和它要回答的那張請求是同一個值:換了請求,展開的欄位與選項清掉,文字留著可再用。
+public struct PermissionAnswerDraft: Equatable, Sendable {
+    public enum Writing: Equatable, Sendable {
+        case denyReason
+        case option(Int)
+    }
+
+    public let requestID: String
+    public var writing: Writing?
+    public var reason: String
+    public var optionNote: String
+
+    public init(requestID: String, writing: Writing? = nil, reason: String = "", optionNote: String = "") {
+        self.requestID = requestID
+        self.writing = writing
+        self.reason = reason
+        self.optionNote = optionNote
+    }
+}
+
 /// 一台主機的 Agent 請求(手機核准)畫面 model:訂閱主機服務推來的請求、決定能不能答、送出回答。
 /// 提問卡(#807)共用同一份看板與訂閱。
 @MainActor
@@ -57,6 +77,8 @@ public final class AgentRequestsModel {
     @ObservationIgnored private var confirmedRequestIDs: Set<String> = []
     /// 主機說「無法確認有沒有生效」、而且之後沒有再答過的請求。
     private var unprovenRequestIDs: Set<String> = []
+    /// 每個 Pane 打到一半的回答(`PermissionAnswerDraft` 自己帶著請求識別碼)。
+    private var permissionDrafts: [String: PermissionAnswerDraft] = [:]
 
     /// 有接草稿存放(正式組合要有:app 重開後提問草稿還在)。
     package var hasDraftStore: Bool { draftStore != nil }
@@ -209,8 +231,25 @@ public final class AgentRequestsModel {
     /// 提示更新主機服務時附的連結:只在提示出現時才有(`showsDenyReasonUpdateHint`),沒有主機頁就是 `nil`。
     package var denyReasonUpdateLink: URL? { showsDenyReasonUpdateHint ? hostSettingsURL : nil }
 
-    public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
-        guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
+    /// 這張核准卡打到一半的回答。同一個 Pane 上一張卡留下的只有文字可再用,展開的欄位與選的選項不帶過來。
+    public func permissionDraft(for card: AgentRequestCard) -> PermissionAnswerDraft {
+        let stored = permissionDrafts[card.request.paneId]
+        if let stored, stored.requestID == card.id { return stored }
+        return PermissionAnswerDraft(requestID: card.id, reason: stored?.reason ?? "", optionNote: stored?.optionNote ?? "")
+    }
+
+    /// 已經不在等的卡(畫面上的舊卡晚到的寫入)寫不進來。
+    public func savePermissionDraft(_ draft: PermissionAnswerDraft, for card: AgentRequestCard) {
+        guard draft.requestID == card.id, board.cards.contains(where: { $0.id == card.id && $0.isAwaiting }) else { return }
+        permissionDrafts[card.request.paneId] = draft
+    }
+
+    public func answer(_ choice: PermissionChoice, forPane paneID: String, requestID: String? = nil) async -> AnswerOutcome {
+        // `requestID`:畫面上看到、要回答的那一張。只答它,不會落到同一個 Pane 後來的請求上。
+        let target = requestID.map { id in board.cards.first { $0.id == id && $0.request.paneId == paneID } } ?? board.card(forPane: paneID)
+        guard let card = target, card.isAwaiting else {
+            return requestID != nil && board.card(forPane: paneID)?.isAwaiting == true ? .requestChanged : .ended
+        }
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
         var choice = choice
@@ -263,6 +302,7 @@ public final class AgentRequestsModel {
             case nil, .delivered, .accepted:
                 break
             }
+            if permissionDrafts[paneID]?.requestID == card.id { permissionDrafts[paneID] = nil }
             if carriesReason && receipt.reasonDelivered == false {
                 board.markResolved(card.id, as: .deniedReasonNotDelivered)
                 return .sentReasonNotDelivered

@@ -40,7 +40,7 @@ package enum HostErrorText {
         case let error as SSHKeyImportError:
             keyImportMessage(error)
         case HerdrError.herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code):
-            String(localized: "The app for this chat didn’t accept that, so nothing changed. You can answer it there.")
+            String(localized: "The app for this chat didn’t accept that, so nothing changed.")
         case let error as HostServiceBridgeError:
             bridgeMessage(error)
         case let error as RelayConnectionError:

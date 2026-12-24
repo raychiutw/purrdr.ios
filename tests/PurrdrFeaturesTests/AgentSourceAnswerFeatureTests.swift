@@ -27,7 +27,7 @@ struct AgentSourceAnswerFeatureTests {
 
     private static func model(
         _ agent: Agent, pending: [HostServiceProtocol.AgentRequest]
-    ) async -> (model: ConversationModel, task: Task<Void, Never>) {
+    ) async -> (model: ConversationModel, host: Host, task: Task<Void, Never>) {
         let fake = FakeHostConnection()
         await fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
         let page = HostServiceProtocol.ConversationPage(reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
@@ -43,7 +43,7 @@ struct AgentSourceAnswerFeatureTests {
         answerHost.push(.snapshot(pending))
         await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
         await model.poll()
-        return (model, task)
+        return (model, answerHost, task)
     }
 
     struct Case: CustomTestStringConvertible, Sendable {
@@ -89,5 +89,18 @@ struct AgentSourceAnswerFeatureTests {
 
         #expect(able.model.sendsAsDenyReason)
         #expect(!unable.model.sendsAsDenyReason)
+    }
+
+    @Test("理由結果不明:來源聊天請使用者到那個工具看")
+    func unconfirmedReasonNamesTheSource() async {
+        let deny = HostServiceProtocol.PermissionOption(index: 0, suggestionJson: "{}", label: "No", semantic: .deny, acceptsText: true)
+        let fixture = await Self.model(Self.chat([.read, .send, .answer], status: .blocked), pending: [Self.request(options: [deny])])
+        defer { fixture.task.cancel() }
+        fixture.host.answerError.withLock { $0 = HostRequestOutcomeUnknown(cause: HostServiceError.connectionLost) }
+        fixture.model.draft = "use rg"
+
+        await fixture.model.send()
+
+        #expect(fixture.model.notice == .denyReasonUnconfirmedAtSource("Nimbus"))
     }
 }
