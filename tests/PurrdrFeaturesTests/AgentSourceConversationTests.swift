@@ -72,12 +72,12 @@ struct AgentSourceConversationTests {
     }
 
     private static func run(
-        _ snapshot: HostSnapshot, features: Set<HostServiceFeature>, subscriptions: Int
+        _ snapshot: HostSnapshot, features: Set<HostServiceFeature>, subscriptions: Int, expected: Int? = nil
     ) async throws -> (fake: FakeHostConnection, updates: HostUpdates, task: Task<Void, Never>) {
         let fake = FakeHostConnection()
         await fake.setAdvertisedFeatures(features)
         for _ in 0..<6 { await fake.stub(.snapshot, snapshot) }
-        for _ in 0..<subscriptions { await fake.expectSubscription() }
+        for _ in 0..<(expected ?? subscriptions) { await fake.expectSubscription() }
         let updates = HostUpdates(client: HerdrClient(connection: fake), sleep: RecordingSleeper { _ in true }.sleep)
         let task = Task { await updates.run() }
         try await waitUntil { await fake.subscribeRequests.count == subscriptions }
@@ -114,8 +114,11 @@ struct AgentSourceConversationTests {
     func unchangedWithoutFeature() async throws {
         var snapshot = Self.herdrPane(nil)
         snapshot.agents.removeLast()
-        let setup = try await Self.run(snapshot, features: [], subscriptions: 1)
+        // 多備一條:若誤訂了來源變動,它會出現在紀錄裡。
+        let setup = try await Self.run(snapshot, features: [], subscriptions: 1, expected: 2)
         defer { setup.task.cancel() }
+        // 訂閱建立後才看紀錄:兩條訂閱是在同一步裡依序送出的。
+        try await waitUntil { await setup.updates.isSubscribed }
 
         #expect(await setup.fake.subscribeRequests == [[.agentStatusChanged(paneID: "w1:p1")] + EventSubscription.hostWide])
     }

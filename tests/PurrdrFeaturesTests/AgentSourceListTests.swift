@@ -62,6 +62,8 @@ struct AgentSourceListTests {
     @Test("搜尋比對標題、來源名稱與主機", arguments: ["種子", "nimbus", "studio"])
     func search(_ query: String) {
         #expect(Self.tabs([Self.chat("n:1")], query: query).map(\.key) == ["n:1"])
+        let rows = AgentListProjection.sections(sources: [Self.source([Self.chat("n:1")])], query: query, visible: []).flatMap(\.rows)
+        #expect(rows.map(\.paneID) == ["n:1"])
     }
 
     @Test("釘選以 session 為身分;沒有 session 不能釘")
