@@ -162,6 +162,9 @@ public final class HostUpdates {
     /// 每次連線建立(從連線中或失敗轉為已連線)呼叫一次;已連線期間的快照不呼叫(#1347)。
     @ObservationIgnored public var onConnected: (@MainActor () -> Void)?
 
+    /// 已連線期間,主機從沒有其他來源變成有(例如電腦上剛接上)時呼叫;連線建立時就有的走 `onConnected`。
+    @ObservationIgnored public var onAgentSourcesAppeared: (@MainActor () -> Void)?
+
     private let client: HerdrClient
     private let sleep: Sleep
     /// 訂閱期間定期重讀快照的計時(#810);與退避的 `sleep` 分開，測試才能各自控制。
@@ -401,6 +404,7 @@ public final class HostUpdates {
             if case .herdrUnavailable = error, !agentSources.isEmpty { agentSources = [] }
             throw error
         }
+        let sourcesAppeared = agentSources.isEmpty && !fresh.agentSources.isEmpty
         // 來源狀態在丟錯之前記下:herdr 沒好、來源也不可用時,主機頁仍要拿得到。
         if agentSources != fresh.agentSources { agentSources = fresh.agentSources }
         if let reason = fresh.blockingHerdrUnreadiness { throw HostServiceError.herdrUnavailable(reason) }
@@ -413,7 +417,11 @@ public final class HostUpdates {
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
         for reader in snapshotReaders.values { reader.yield(namedPanes) }
         onSnapshot?(fresh)
-        if isNewConnection { onConnected?() }
+        if isNewConnection {
+            onConnected?()
+        } else if sourcesAppeared {
+            onAgentSourcesAppeared?()
+        }
     }
 
     /// 幾條訂閱併成一條;任一條結束或失敗,整條跟著結束(上層重新訂閱)。

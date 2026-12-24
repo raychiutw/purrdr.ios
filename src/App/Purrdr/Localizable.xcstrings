@@ -9396,7 +9396,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中斷 agent 目前這一輪。"
+            "value" : "中斷 Agent 目前這一輪。"
           }
         }
       }
@@ -9407,7 +9407,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中斷 agent 目前這一輪。按住可強制結束。"
+            "value" : "中斷 Agent 目前這一輪。按住可強制結束。"
           }
         }
       }
@@ -19452,7 +19452,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個聊天所用的 App 沒有接受訊息，所以沒有送出。"
+            "value" : "這段聊天的 App 沒有接受訊息，所以沒有送出。"
           }
         }
       }
@@ -19463,7 +19463,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這段聊天所用的工具在主機上目前無法使用。請在主機上打開它，再試一次。"
+            "value" : "這段聊天的 App 在主機上目前無法使用。請在主機上打開它，再試一次。"
           }
         }
       }
@@ -25096,7 +25096,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等待 agent 停下。"
+            "value" : "等待 Agent 停下。"
           }
         }
       }

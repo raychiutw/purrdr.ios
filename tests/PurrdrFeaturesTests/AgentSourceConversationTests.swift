@@ -256,16 +256,18 @@ struct AgentSourceConversationTests {
         let model = ConversationModel(
             client: HerdrClient(connection: fake), transcripts: TranscriptReader(connection: fake), paneID: "w1:p1",
             knownSessionID: nil, cache: InMemoryConversationCache(), clock: TestClock().clock)
-        let rounds = RecordingSleeper { _ in true }
+        var waits: [Duration] = []
 
         await model.reportPresence { duration in
-            let isFirst = await rounds.durations.isEmpty
-            try await rounds.sleep(duration)
-            guard isFirst else { throw CancellationError() }
+            try await MainActor.run {
+                waits.append(duration)
+                if waits.count == 2 { throw CancellationError() }
+            }
             #expect(await fake.typedCalls.allSatisfy { !$0.hasPrefix("reportPresence") })
             await model.poll()
         }
 
+        #expect(waits == [.seconds(2), .seconds(30)])
         #expect(await fake.typedCalls.filter { $0.hasPrefix("reportPresence w1:p1") }.count == 1)
     }
 
