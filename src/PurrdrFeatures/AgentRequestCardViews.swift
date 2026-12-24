@@ -41,6 +41,8 @@ extension View {
 /// 請求卡上的一個動作(一列一個,和「需要你」卡的選項同尺寸)。
 struct AgentRequestActionRow: View {
     let title: String
+    /// 主機給的選項說明;沒有就只有標題。
+    var detail: String?
     let isSending: Bool
     let isDisabled: Bool
     let identifier: String
@@ -49,10 +51,18 @@ struct AgentRequestActionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Text(verbatim: title)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                        .multilineTextAlignment(.leading)
+                    if let detail, !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .font(.footnote)
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
                 if isSending {
                     ProgressView().controlSize(.small)
                 }
@@ -72,7 +82,7 @@ struct AgentRequestActionRow: View {
 }
 
 /// 一則說明文字(結束後的結果、離線提示)。
-private struct AgentRequestNote: View {
+struct AgentRequestNote: View {
     let text: String
     let identifier: String
 
@@ -91,6 +101,8 @@ struct PermissionApprovalCard: View {
     let card: AgentRequestCard
     /// 退到「到終端機回答」時提供整合入口(#949);沒給就不顯示。
     var conversation: ConversationModel?
+    /// 這張請求不能在這裡答時的來源顯示名稱:只顯示內容與去哪裡答,不給動作。
+    var answerElsewhere: String?
     @State private var sendingChoice: PermissionChoice?
     @State private var isTerminalOnly = false
     /// 「拒絕並說明」:說明欄展開與輸入的文字(#900);送出前的機密偵測與送出後的提示。
@@ -108,7 +120,14 @@ struct PermissionApprovalCard: View {
             AgentRequestCardFrame(title: title(permission), symbolName: "exclamationmark.circle.fill", identifier: "approval.card") {
                 details(permission)
                 if card.isAwaiting {
-                    actions(permission)
+                    if let answerElsewhere {
+                        AgentRequestNote(text: AnswerAtSourceHint.text(name: answerElsewhere), identifier: "approval.answerAtSource")
+                    } else {
+                        if model.isAnswerUnproven(card.id) {
+                            AgentRequestNote(text: AnswerAtSourceHint.unprovenText, identifier: "approval.unproven")
+                        }
+                        actions(permission)
+                    }
                 } else if let resolution = card.resolution, let text = ApprovalResolutionText.text(for: resolution) {
                     AgentRequestNote(text: text, identifier: "approval.resolution")
                 }
@@ -134,6 +153,20 @@ struct PermissionApprovalCard: View {
             }
             .box(cornerRadius: 8)
             .accessibilityIdentifier("approval.input")
+        }
+        // 預覽被截短時,其他對話來源沒有別處能看全文。
+        if let full = ApprovalText.fullText(of: permission, source: card.request.source) {
+            DisclosureGroup("Show Full Text") {
+                Text(verbatim: full)
+                    .font(.purrdr(.codeBlock))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+                    .padding(8)
+                    .box(cornerRadius: 8)
+                    .accessibilityIdentifier("approval.fullText")
+            }
+            .font(.subheadline)
         }
         // Codex 的 shell 指令帶工作資料夾:讓人知道指令會在哪裡跑。
         if let folder = ApprovalText.workingFolder(of: permission) {
@@ -162,19 +195,21 @@ struct PermissionApprovalCard: View {
                         TerminalAnswerIntegrationOffer(model: conversation)
                     }
                 }
-                row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
-                row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
-                if model.supportsDenyReason {
-                    denyWithReason
-                } else if model.showsDenyReasonUpdateHint {
-                    AgentRequestNote(
-                        text: String(localized: "Update the host service to explain why you’re denying."), identifier: "approval.denyReason.updateHint")
-                    if let link = model.denyReasonUpdateLink {
-                        // 接到這台主機的詳細頁(主機服務區塊,有新版時有更新說明)。
-                        Link(String(localized: "How to Update the Host Service"), destination: link)
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .accessibilityIdentifier("approval.denyReason.updateLink")
+                if permission.showsFixedDecisions(source: card.request.source) {
+                    row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
+                    row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
+                    if model.supportsDenyReason {
+                        denyWithReason
+                    } else if model.showsDenyReasonUpdateHint {
+                        AgentRequestNote(
+                            text: String(localized: "Update the host service to explain why you’re denying."), identifier: "approval.denyReason.updateHint")
+                        if let link = model.denyReasonUpdateLink {
+                            // 接到這台主機的詳細頁(主機服務區塊,有新版時有更新說明)。
+                            Link(String(localized: "How to Update the Host Service"), destination: link)
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .accessibilityIdentifier("approval.denyReason.updateLink")
+                        }
                     }
                 }
                 if let failureNotice {
@@ -210,18 +245,18 @@ struct PermissionApprovalCard: View {
                 isWriting: Binding(get: { writingOption == option.index }, set: { writingOption = $0 ? option.index : nil }),
                 text: $optionNote, notice: writingOption == option.index ? reasonNotice : nil, isBusy: sendingChoice != nil,
                 isSending: sendingChoice == .optionWithText(option.index, optionNote),
-                startTitle: title + "…", sendTitle: title,
+                detail: option.description, startTitle: title + "…", sendTitle: title,
                 identifiers: .init(start: identifier, field: identifier + ".field", send: identifier + ".send")
             ) {
                 submit(.optionWithText(option.index, optionNote))
             }
         } else {
-            row(title, choice: .option(option.index), identifier: identifier)
+            row(title, detail: option.description, choice: .option(option.index), identifier: identifier)
         }
     }
 
-    private func row(_ title: String, choice: PermissionChoice, identifier: String) -> some View {
-        AgentRequestActionRow(title: title, isSending: sendingChoice == choice, isDisabled: sendingChoice != nil, identifier: identifier) {
+    private func row(_ title: String, detail: String? = nil, choice: PermissionChoice, identifier: String) -> some View {
+        AgentRequestActionRow(title: title, detail: detail, isSending: sendingChoice == choice, isDisabled: sendingChoice != nil, identifier: identifier) {
             submit(choice)
         }
     }
@@ -237,14 +272,20 @@ struct PermissionApprovalCard: View {
             isTerminalOnly = outcome == .terminalOnly
             switch outcome {
             case .secretDetected:
-                reasonNotice = String(localized: "This note looks like it has a password or key. Remove it, or tap Deny.")
+                reasonNotice = card.request.source == .agentSource
+                    ? String(localized: "This note looks like it has a password or key. Remove it, then send again.")
+                    : String(localized: "This note looks like it has a password or key. Remove it, or tap Deny.")
             case .reasonTooLong:
                 reasonNotice = String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
             case .screenChanged:
                 failureNotice = String(localized: "The screen changed. Look at the latest options.")
             case .failed:
                 failureNotice = String(localized: "Couldn’t send your answer. Try again.")
-            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly, .timedOut, .unconfirmed:
+            case .requestChanged:
+                failureNotice = String(localized: "This request has changed. Look at the latest one.")
+            case .rejected(let message):
+                failureNotice = message
+            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly, .timedOut, .unconfirmed, .answeredElsewhere:
                 break
             }
         }
@@ -259,7 +300,8 @@ package enum ApprovalResolutionText {
         switch resolution {
         case .answered, .answeredOnTerminal: nil
         case .deniedReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent.")
-        case .answeredElsewhere: String(localized: "Already answered on the host.")
+        case .permissionAnsweredElsewhere(let option?) where !option.isEmpty: String(localized: "Already answered on the host: \(option)")
+        case .answeredElsewhere, .permissionAnsweredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Check the terminal to see what happened.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         case .unconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")
@@ -286,6 +328,7 @@ struct OtherAgentsWaitingRow: View {
     let paneID: String
     /// 其他 Pane 在聊天列上的名稱(卡片上方標示是哪個 Agent)。
     let label: (String) -> String
+    let answerElsewhere: (String) -> String?
     @Environment(\.hidesOtherAgentsWaiting) private var hidden
     @State private var isPresented = false
 
@@ -310,7 +353,7 @@ struct OtherAgentsWaitingRow: View {
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("conversation.otherAgentsWaiting")
             .sheet(isPresented: $isPresented) {
-                OtherAgentsWaitingSheet(requests: requests, paneID: paneID, label: label)
+                OtherAgentsWaitingSheet(requests: requests, paneID: paneID, label: label, answerElsewhere: answerElsewhere)
                     .interruptionTask()
             }
         }
@@ -322,6 +365,7 @@ struct OtherAgentsWaitingSheet: View {
     let requests: AgentRequestsModel
     let paneID: String
     let label: (String) -> String
+    let answerElsewhere: (String) -> String?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -337,12 +381,15 @@ struct OtherAgentsWaitingSheet: View {
                                 .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityAddTraits(.isHeader)
                                 .accessibilityIdentifier("conversation.otherAgentsWaiting.label")
+                            let elsewhere = answerElsewhere(card.request.paneId)
                             if card.request.question != nil {
-                                QuestionCard(requests: requests, card: card)
+                                QuestionCard(requests: requests, card: card, answerElsewhere: elsewhere)
                                 // 題號分頁與送出鈕在 dock;聊天畫面由底部列畫,sheet 要在卡片下方自己放同一個。
-                                QuestionDock(requests: requests, card: card, isEmbedded: true)
+                                if elsewhere == nil {
+                                    QuestionDock(requests: requests, card: card, isEmbedded: true)
+                                }
                             } else {
-                                PermissionApprovalCard(model: requests, card: card)
+                                PermissionApprovalCard(model: requests, card: card, answerElsewhere: elsewhere)
                             }
                         }
                     }
@@ -382,6 +429,7 @@ private struct NoteEntry: View {
     let notice: String?
     let isBusy: Bool
     let isSending: Bool
+    var detail: String?
     let startTitle: String
     let sendTitle: String
     let identifiers: Identifiers
@@ -403,7 +451,7 @@ private struct NoteEntry: View {
                     title: sendTitle, isSending: isSending, isDisabled: isBusy || text.isEmpty, identifier: identifiers.send, action: send)
             }
         } else {
-            AgentRequestActionRow(title: startTitle, isSending: false, isDisabled: isBusy, identifier: identifiers.start) {
+            AgentRequestActionRow(title: startTitle, detail: detail, isSending: false, isDisabled: isBusy, identifier: identifiers.start) {
                 isWriting = true
             }
         }

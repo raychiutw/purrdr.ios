@@ -18,42 +18,43 @@ struct ConversationFeaturesTests {
     static func entries(
         herdrPane: Bool = false, composer: Bool = false, stop: Bool = false, terminal: Bool = false, attachments: Bool = false,
         slash: Bool = false, usage: Bool = false, modelAndPermission: Bool = false, forceQuit: Bool = false,
-        sendWhenDone: Bool = false, gitChanges: Bool = false
+        sendWhenDone: Bool = false, gitChanges: Bool = false, answer: Bool = false, answerAtSource: Bool = false
     ) -> ConversationFeatures {
         ConversationFeatures(
             herdrPane: herdrPane, composer: composer, stop: stop, terminal: terminal, attachments: attachments, slash: slash,
             usage: usage, modelAndPermission: modelAndPermission, forceQuit: forceQuit, sendWhenDone: sendWhenDone,
-            gitChanges: gitChanges)
+            gitChanges: gitChanges, answer: answer, answerAtSource: answerAtSource)
     }
 
     /// herdr 的對話(沒有能力清單):與原本相同。
     static let herdr: [Case] = [
         Case(testDescription: "herdr", origin: .herdr, expected: entries(
             herdrPane: true, composer: true, stop: true, terminal: true, attachments: true, slash: true, usage: true,
-            modelAndPermission: true, forceQuit: true, sendWhenDone: true, gitChanges: true)),
+            modelAndPermission: true, forceQuit: true, sendWhenDone: true, gitChanges: true, answer: true)),
         Case(testDescription: "herdr 唯讀", origin: .herdr, readOnly: true, expected: entries(
             herdrPane: true, terminal: true, attachments: true, slash: true, usage: true, modelAndPermission: true,
             sendWhenDone: true, gitChanges: true)),
         Case(testDescription: "herdr,主機不能附檔", origin: .herdr, attachable: false, expected: entries(
             herdrPane: true, composer: true, stop: true, terminal: true, slash: true, usage: true, modelAndPermission: true,
-            forceQuit: true, sendWhenDone: true, gitChanges: true)),
+            forceQuit: true, sendWhenDone: true, gitChanges: true, answer: true)),
     ]
 
     static let sources: [Case] = [
         Case(testDescription: "還不知道從哪裡來:只有輸入列(可打草稿)", origin: nil, expected: entries(composer: true)),
         Case(testDescription: "還不知道、唯讀", origin: nil, readOnly: true, expected: entries()),
-        Case(testDescription: "來源斷線(沒有能力)", origin: source([]), expected: entries()),
-        Case(testDescription: "只能讀", origin: source([.read]), expected: entries()),
-        Case(testDescription: "可送出", origin: source([.read, .send]), expected: entries(composer: true, sendWhenDone: true)),
-        Case(testDescription: "可停止:沒有強制結束", origin: source([.read, .stop]), expected: entries(stop: true)),
-        Case(testDescription: "有終端機", origin: source([.read, .terminal]), expected: entries(terminal: true)),
+        Case(testDescription: "來源斷線(沒有能力)", origin: source([]), expected: entries(answerAtSource: true)),
+        Case(testDescription: "只能讀", origin: source([.read]), expected: entries(answerAtSource: true)),
+        Case(testDescription: "可送出", origin: source([.read, .send]), expected: entries(composer: true, sendWhenDone: true, answerAtSource: true)),
+        Case(testDescription: "可停止:沒有強制結束", origin: source([.read, .stop]), expected: entries(stop: true, answerAtSource: true)),
+        Case(testDescription: "有終端機", origin: source([.read, .terminal]), expected: entries(terminal: true, answerAtSource: true)),
         Case(testDescription: "唯讀裝置沒有輸入列與停止", origin: source([.read, .send, .stop, .terminal]), readOnly: true,
-             expected: entries(terminal: true, sendWhenDone: true)),
+             expected: entries(terminal: true, sendWhenDone: true, answerAtSource: true)),
         Case(testDescription: "全部能力仍沒有附件、slash、用量、模型與權限模式、Git",
              origin: source([.read, .send, .answer, .stop, .terminal]),
-             expected: entries(composer: true, stop: true, terminal: true, sendWhenDone: true)),
+             expected: entries(composer: true, stop: true, terminal: true, sendWhenDone: true, answer: true)),
+        Case(testDescription: "可回答、唯讀:不能答,也不叫人去別處", origin: source([.read, .answer]), readOnly: true, expected: entries()),
         Case(testDescription: "可送出但沒有 session:不能排「做完再送」", origin: source([.read, .send]), hasSession: false,
-             expected: entries(composer: true)),
+             expected: entries(composer: true, answerAtSource: true)),
     ]
 
     static func source(_ capabilities: Set<ConversationCapability>) -> ConversationOrigin {

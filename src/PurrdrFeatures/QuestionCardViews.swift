@@ -10,6 +10,8 @@ struct QuestionCard: View {
     let card: AgentRequestCard
     /// 只能到終端機回答時,卡片下方的 Agent 整合與 Claude Code hook 入口要用的聊天(沒有就不顯示入口)。
     var conversation: ConversationModel?
+    /// 這張請求不能在這裡答時的來源顯示名稱:只顯示題目與去哪裡答,不給動作。
+    var answerElsewhere: String?
 
     var body: some View {
         if let content = card.request.question {
@@ -42,7 +44,14 @@ struct QuestionCard: View {
 
     @ViewBuilder
     private func awaiting(_ content: HostServiceProtocol.QuestionContent) -> some View {
-        if content.terminalOnly == true || !requests.supportsQuestions {
+        if let answerElsewhere {
+            ForEach(content.questions.indices, id: \.self) { index in
+                Text(verbatim: content.questions[index].question)
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            AgentRequestNote(text: AnswerAtSourceHint.text(name: answerElsewhere), identifier: "question.answerAtSource")
+        } else if content.terminalOnly == true || !requests.supportsQuestions {
             QuestionTerminalOnlyView(content: content, conversation: conversation)
         } else if let model = requests.questionCardModel(forRequest: card.id) {
             QuestionStepView(model: model)
@@ -100,7 +109,7 @@ private struct QuestionResolutionView: View {
     static func text(for resolution: AgentRequestResolution) -> String? {
         switch resolution {
         case .answered, .answeredOnTerminal: nil
-        case .answeredElsewhere: String(localized: "Already answered on the host.")
+        case .answeredElsewhere, .permissionAnsweredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Check the terminal to see what happened.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         // `.deniedReasonNotDelivered` 是權限專屬結果、提問卡不會出現;萬一出現也不說「答案已採用」。
@@ -322,7 +331,7 @@ struct QuestionDock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let model = requests.questionCardModel(forRequest: card.id), card.request.question?.terminalOnly != true {
-                QuestionDockContent(requests: requests, model: model, isLarge: dynamicTypeSize.isAccessibilitySize)
+                QuestionDockContent(requests: requests, card: card, model: model, isLarge: dynamicTypeSize.isAccessibilitySize)
             } else if !isEmbedded {
                 // 嵌在卡片下方時,卡片本身(`QuestionTerminalOnlyView`)已經說明,不重複同一句。
                 Text("Answer this in the terminal.")
@@ -340,6 +349,7 @@ struct QuestionDock: View {
 
 private struct QuestionDockContent: View {
     let requests: AgentRequestsModel
+    let card: AgentRequestCard
     let model: QuestionCardModel
     let isLarge: Bool
 
@@ -369,6 +379,12 @@ private struct QuestionDockContent: View {
             dockNote(String(localized: "The screen changed. Look at the latest options."))
         } else if model.failure == .sendFailed {
             dockNote(String(localized: "Couldn’t send. Your answers are kept. Try again."))
+        } else if model.failure == .requestChanged {
+            dockNote(String(localized: "This request has changed. Look at the latest one."))
+        } else if case .rejected(let message)? = model.failure {
+            dockNote(message)
+        } else if requests.isAnswerUnproven(card.id) {
+            dockNote(AnswerAtSourceHint.unprovenText)
         } else if session.isReview, !session.canSendAnswer {
             let numbers = session.unansweredNumbers.map(String.init).joined(separator: ", ")
             dockNote(String(localized: "Not answered yet: \(numbers)"))
@@ -442,11 +458,13 @@ private struct QuestionDockContent: View {
                 await model.discuss(note: nil)
             }
         }
-        dockButton(
-            model.offersDiscuss ? String(localized: "Cancel Question") : String(localized: "Skip"),
-            id: "cancel", isProminent: false, isEnabled: model.canSend
-        ) {
-            await model.cancel()
+        if model.offersCancel {
+            dockButton(
+                model.offersDiscuss ? String(localized: "Cancel Question") : String(localized: "Skip"),
+                id: "cancel", isProminent: false, isEnabled: model.canSend
+            ) {
+                await model.cancel()
+            }
         }
     }
 
@@ -490,9 +508,11 @@ struct ConversationBottomBar: View {
     var body: some View {
         VStack(spacing: 6) {
             if let requests = model.agentRequests {
-                OtherAgentsWaitingRow(requests: requests, paneID: model.paneID, label: model.paneLabel)
+                OtherAgentsWaitingRow(
+                    requests: requests, paneID: model.paneID, label: model.paneLabel,
+                    answerElsewhere: { model.sourceNameWithoutAnswer(paneID: $0) })
             }
-            if let requests = model.agentRequests, requests.blocksMessageSending(paneID: model.paneID),
+            if let requests = model.agentRequests, !model.features.answerAtSource, requests.blocksMessageSending(paneID: model.paneID),
                 let card = requests.awaitingQuestionCard(forPane: model.paneID)
             {
                 QuestionDock(requests: requests, card: card)

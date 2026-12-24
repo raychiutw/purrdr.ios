@@ -12,7 +12,7 @@ enum ChatListRowContent: Equatable {
     case notice(DisplayedError)
     /// 「需要你」的列(#680):等待回答的卡片(`cardID`、`isAwaiting`)。
     /// 帶內容是為了卡片換了或結束時,diffable 與列高快取知道這一列要重畫、重量。
-    case prompt(cardID: String?, isAwaiting: Bool, needsUpdate: Bool)
+    case prompt(cardID: String?, isAwaiting: Bool, needsUpdate: Bool, sourceHint: String?)
     case working
 }
 

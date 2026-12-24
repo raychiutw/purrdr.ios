@@ -10,6 +10,17 @@ public enum ApprovalText {
         return preview.text ?? ""
     }
 
+    /// 主機的預覽超過上限時會截短並加「…」;其他對話來源的核准沒有別處能看(herdr 可以看終端機),
+    /// 這時附上完整的工具輸入。沒截短是 `nil`。
+    public static func fullText(of permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?) -> String? {
+        let preview = preview(of: permission)
+        guard source == .agentSource, preview.count > previewLimit, preview.hasSuffix("…"), !permission.toolInputJson.isEmpty else { return nil }
+        return permission.toolInputJson
+    }
+
+    /// 主機預覽保留的字數(purrdr.host `approval_preview.rs`)。
+    private static let previewLimit = 2000
+
     /// 指令類請求的工作資料夾(主機從 Codex 的 shell 指令取出);沒有是 `nil`。
     public static func workingFolder(of permission: HostServiceProtocol.PermissionContent) -> String? {
         guard let folder = permission.preview?.workingDirectory, !folder.isEmpty else { return nil }

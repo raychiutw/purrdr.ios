@@ -341,7 +341,7 @@ struct HTTPSAgentRequestsTests {
 }
 
 /// 照協定回應的內存主機服務:`hello` 回 welcome、訂閱回待答清單、回答回成功或指定錯誤;`push` 送出主機主動推送(補上訂閱的 stream_id)。
-private final class RequestSocket: HostServiceTransport, WebSocketSession {
+final class RequestSocket: HostServiceTransport, WebSocketSession {
     private let features: [String]?
     private let readOnly: Bool
     private let pending: String

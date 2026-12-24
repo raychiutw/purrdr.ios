@@ -39,6 +39,8 @@ package enum HostErrorText {
             String(localized: "This device can’t create a key. Import a key or use a password.")
         case let error as SSHKeyImportError:
             keyImportMessage(error)
+        case HerdrError.herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code):
+            String(localized: "The app for this chat didn’t accept that, so nothing changed. You can answer it there.")
         case let error as HostServiceBridgeError:
             bridgeMessage(error)
         case let error as RelayConnectionError:

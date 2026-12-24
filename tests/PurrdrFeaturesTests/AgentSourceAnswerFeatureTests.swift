@@ -1,0 +1,93 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+import PurrdrTestSupport
+import Testing
+
+/// 來源聊天在等回答時畫面該說什麼(#1606):能答就等題目、不能答就請使用者到那個工具回答;herdr 照舊。
+@MainActor
+@Suite("其他對話來源:聊天在等回答")
+struct AgentSourceAnswerFeatureTests {
+    typealias ReferenceHost = ConversationHostReferenceTests.ReferenceHost
+    typealias Host = ConversationDenyReasonSendTests.Host
+
+    private nonisolated static let paneID = "n:chat-1"
+
+    private static func chat(_ capabilities: Set<ConversationCapability>, status: AgentStatus, source: Bool = true) -> Agent {
+        Agent(
+            paneID: paneID, workspaceID: nil, kind: "claude", status: status, userTitle: "Seeds", conversationReference: "ref-1",
+            source: source ? ConversationSource(id: "nimbus", name: "Nimbus", capabilities: capabilities) : nil)
+    }
+
+    private static func request(options: [HostServiceProtocol.PermissionOption]) -> HostServiceProtocol.AgentRequest {
+        HostServiceProtocol.AgentRequest(
+            agentRequestId: "a", kind: .permission, paneId: paneID, sessionId: "s", openedAt: 1,
+            permission: .init(toolName: "Bash", toolInputJson: "{}", options: options), source: .agentSource)
+    }
+
+    private static func model(
+        _ agent: Agent, pending: [HostServiceProtocol.AgentRequest]
+    ) async -> (model: ConversationModel, task: Task<Void, Never>) {
+        let fake = FakeHostConnection()
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
+        let page = HostServiceProtocol.ConversationPage(reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        let host = ReferenceHost(base: fake, openPages: [page])
+        let model = ConversationModel(
+            client: HerdrClient(connection: host), transcripts: TranscriptReader(connection: host), paneID: paneID, knownSessionID: nil,
+            cache: InMemoryConversationCache(), clock: TestClock().clock)
+        let answerHost = Host()
+        let requests = AgentRequestsModel(host: answerHost)
+        model.agentRequests = requests
+        let task = Task { await requests.observe() }
+        await pollWhile(interval: .milliseconds(10)) { !answerHost.subscribed.withLock({ $0 }) }
+        answerHost.push(.snapshot(pending))
+        await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
+        await model.poll()
+        return (model, task)
+    }
+
+    struct Case: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var capabilities: Set<ConversationCapability>
+        var status: AgentStatus = .blocked
+        var hasRequest = false
+        var source = true
+        var atSource: String?
+        var reading = false
+    }
+
+    nonisolated static let cases: [Case] = [
+        .init(testDescription: "卡住、不能答:到那個工具回答", capabilities: [.read, .send], atSource: "Nimbus"),
+        .init(testDescription: "收回能力、卡片還在:到那個工具回答", capabilities: [.read, .send], hasRequest: true, atSource: "Nimbus"),
+        .init(testDescription: "能答、請求還沒到:讀取中", capabilities: [.read, .answer], reading: true),
+        .init(testDescription: "能答、請求到了", capabilities: [.read, .answer], hasRequest: true),
+        .init(testDescription: "沒卡住、不能答:什麼都不說", capabilities: [.read], status: .working),
+        .init(testDescription: "來源斷線:不說", capabilities: [], status: .unknown),
+        .init(testDescription: "herdr 照舊", capabilities: [], source: false),
+    ]
+
+    @Test("提示", arguments: cases)
+    func table(_ row: Case) async {
+        let setup = await Self.model(
+            Self.chat(row.capabilities, status: row.status, source: row.source),
+            pending: row.hasRequest ? [Self.request(options: [])] : [])
+        defer { setup.task.cancel() }
+
+        #expect(setup.model.answerAtSourceName == row.atSource)
+        #expect(setup.model.isReadingSourceRequest == row.reading)
+    }
+
+    @Test("收回回答能力:輸入列不再當拒絕理由")
+    func noReasonWithoutAnswer() async {
+        let deny = HostServiceProtocol.PermissionOption(index: 0, suggestionJson: "{}", label: "No", semantic: .deny, acceptsText: true)
+        let able = await Self.model(Self.chat([.read, .send, .answer], status: .blocked), pending: [Self.request(options: [deny])])
+        let unable = await Self.model(Self.chat([.read, .send], status: .blocked), pending: [Self.request(options: [deny])])
+        defer {
+            able.task.cancel()
+            unable.task.cancel()
+        }
+
+        #expect(able.model.sendsAsDenyReason)
+        #expect(!unable.model.sendsAsDenyReason)
+    }
+}

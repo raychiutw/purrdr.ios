@@ -220,6 +220,14 @@ public final class ConversationModel {
         AgentListProjection.displayLabel(paneID: otherPaneID, in: updates?.snapshot)
     }
 
+    /// 同主機另一個 Pane 的請求不能在這裡答時的來源顯示名稱;能答或是 herdr 的 Pane 是 `nil`。
+    public func sourceNameWithoutAnswer(paneID otherPaneID: String) -> String? {
+        guard let source = updates?.snapshot?.agents.first(where: { $0.paneID == otherPaneID })?.source,
+            !source.capabilities.contains(.answer)
+        else { return nil }
+        return source.name
+    }
+
     /// 卡片的箭頭能不能開(不建立 model)。
     public func canOpen(_ card: SubagentCard) -> Bool {
         transcriptPath != nil && card.callID != nil
@@ -578,6 +586,20 @@ public final class ConversationModel {
     // MARK: 回答「需要你」(F8)
 
     public let paneID: String
+    /// 這段來源對話在等回答、但不能在這裡答(主機看不完整,或來源不收):回傳來源的顯示名稱。
+    public var answerAtSourceName: String? {
+        guard features.answerAtSource, !isOffline, agentStatus == .blocked || hasAwaitingRequest,
+            case .source(let source)? = origin
+        else { return nil }
+        return source.name
+    }
+
+    /// 來源對話在等回答、能在這裡答,但請求內容還沒到。
+    public var isReadingSourceRequest: Bool {
+        !features.herdrPane && features.answer && !isOffline && agentStatus == .blocked && !hasAwaitingRequest
+            && agentRequests?.requestsAdvertised == true
+    }
+
     /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
     @ObservationIgnored public var agentRequests: AgentRequestsModel?
     /// 這個聊天(Pane)等待中或剛結束的核准卡。
@@ -589,7 +611,7 @@ public final class ConversationModel {
     /// 這個聊天等著的核准卡,而且輸入列的文字有機會當它的拒絕理由(不看使用者取消與草稿內容):
     /// 聊天連得上、沒有附件,加上 `AgentRequestsModel.denyReasonCard` 的條件(能答、有 `deny_reason`)。
     private var awaitingDenyReasonCard: AgentRequestCard? {
-        guard !isOffline, attachments.isEmpty else { return nil }
+        guard features.answer, !isOffline, attachments.isEmpty else { return nil }
         return agentRequests?.denyReasonCard(forPane: paneID)
     }
 
@@ -1908,8 +1930,12 @@ public final class ConversationModel {
         case .unconfirmed:
             drafts.setHeld(true, chatKey: chatKey)
             notice = .denyReasonUnconfirmed
-        case .ended, .timedOut:
+        case .ended, .timedOut, .answeredElsewhere:
             notice = .denyReasonEnded
+        case .requestChanged:
+            notice = .denyReasonRequestChanged
+        case .rejected(let message):
+            notice = .denyReasonRejected(message)
         }
     }
 
@@ -2870,6 +2896,10 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonTerminalOnly
     /// 畫面已變(`pane_changed`):這張核准過期、主機會送新的請求;理由放回輸入框。
     case denyReasonScreenChanged
+    /// 請求已換成新的版本:理由沒有送出,放回輸入框。
+    case denyReasonRequestChanged
+    /// 主機或來源明確拒收,附白話說明;理由放回輸入框。
+    case denyReasonRejected(String)
     /// 連線中斷後正在自動重送(#1064):以同一個送出識別碼重送,Agent 只會收到一次。
     case resending
     /// 拒絕已送出,但主機說理由沒送到 Agent(#1063):理由原文放回輸入框,可當一般訊息再送。
