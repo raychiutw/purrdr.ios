@@ -898,7 +898,7 @@ final class DailySmokeUITests: XCTestCase {
             app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
             let reply = app.element("conversation.agent")
             XCTAssertTrue(reply.waitUntilExists(timeout: 10), "沒有讀到對話")
-            XCTAssertTrue(app.element("conversation.more").waitUntilExists(timeout: 5), "沒有「⋯」")
+            XCTAssertFalse(app.element("conversation.more").exists, "只能讀又沒有資料時不該有「⋯」")
             XCTAssertFalse(app.element("composer.text").exists, "只能讀的聊天不該有輸入列")
             XCTAssertFalse(app.element("conversation.usage").exists, "不該有用量環")
             XCTAssertFalse(app.element("terminal.open").exists, "不該有終端機")

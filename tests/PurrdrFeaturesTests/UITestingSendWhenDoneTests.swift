@@ -46,7 +46,8 @@ struct UITestingSendWhenDoneTests {
         model.load()
 
         let chat = model.member(for: .host(configuration.id)).conversation(ChatRoute(host: .host(configuration.id), paneID: "w1:p1"), sessionID: nil)
-        let queue = try #require(chat.sendWhenDone, "聊天沒有 Send When Done")
+        // 只驗接線:入口要讀到這是哪一種聊天才出現(這裡的替身讀不到快照)。
+        let queue = try #require(chat.sendWhenDoneStep?.model, "聊天沒有 Send When Done")
         let running = Task { await queue.run() }
         defer { running.cancel() }
         for _ in 0..<5_000 where queue.availability != .available { await Task.yield() }

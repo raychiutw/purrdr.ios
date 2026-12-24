@@ -469,6 +469,7 @@ struct ConversationScreen: View {
     /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與推理強度另用 `isChoosingModel`(畫面自己的 sheet 旗標,同輸入框的模型膠囊)。
     @State private var menuSheet: ConversationMenuSheetKind?
     @State private var isChoosingModel = false
+    @State private var wantsTerminal = false
 
     /// 切換模式時通知呼叫端(記住每個聊天上次的模式,#1193)。
     let modeChanged: (@MainActor (ChatPaneMode) -> Void)?
@@ -485,8 +486,13 @@ struct ConversationScreen: View {
         self.route = route
         self.modeChanged = modeChanged
         // 上次停在終端機就直接以終端機模式開啟(不先閃一下聊天)。
-        if initialMode == .terminal, conversation.features.terminal, let makeTerminal {
-            _terminal = State(initialValue: makeTerminal(conversation.paneID, Self.terminalTitle(of: conversation)))
+        if initialMode == .terminal, let makeTerminal {
+            if conversation.features.terminal {
+                _terminal = State(initialValue: makeTerminal(conversation.paneID, Self.terminalTitle(of: conversation)))
+            } else {
+                // 還不知道有沒有終端機(快照沒到):知道了再開。
+                _wantsTerminal = State(initialValue: true)
+            }
         }
     }
 
@@ -531,6 +537,11 @@ struct ConversationScreen: View {
                 menuSheet = .backgroundAgents
             }
             .task(id: model.canOpenChanges) { await model.refreshGitMenu() }
+            .onChange(of: model.features.terminal) { _, available in
+                guard available, wantsTerminal else { return }
+                wantsTerminal = false
+                openTerminal()
+            }
             .navigationDestination(isPresented: Binding(get: { changes != nil }, set: { if !$0 { changes = nil } })) {
                 if let changes {
                     ChangesView(model: changes) { message in
@@ -653,7 +664,12 @@ struct ConversationScreen: View {
 
     /// 切到終端機模式(頂列「終端機」鈕與 Command-Shift-T)。
     private func openTerminal() {
-        guard let makeTerminal, terminal == nil, model.features.terminal else { return }
+        guard let makeTerminal, terminal == nil else { return }
+        guard model.features.terminal else {
+            // 快照還沒到時的「開終端機」先記著。
+            if model.features == ConversationFeatures(origin: nil) { wantsTerminal = true }
+            return
+        }
         endEditing()  // 聊天輸入框的鍵盤先收起,終端機要點了才升起鍵盤(#918)。
         terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model))
         if let window, let route, window.openedTerminal != route { window.openedTerminal = route }

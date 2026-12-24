@@ -22,6 +22,7 @@ struct ConversationMoreMenuPlan: Equatable {
     struct Input: Equatable {
         var usageSummary: UsageSummary?
         var hasUsage = true
+        var hasGitChanges = true
         var hasPermissionMode = false
         var permissionModeSubtitle: String?
         var hasModel = false
@@ -60,8 +61,10 @@ struct ConversationMoreMenuPlan: Equatable {
         }
 
         var third: [Entry] = []
-        third.append(
-            entry(.gitChanges, input.gitSubtitle, disabledReason: input.gitIsEnabled ? nil : input.gitSubtitle))
+        if input.hasGitChanges {
+            third.append(
+                entry(.gitChanges, input.gitSubtitle, disabledReason: input.gitIsEnabled ? nil : input.gitSubtitle))
+        }
 
         groups = [first, second, third].filter { !$0.isEmpty }
     }

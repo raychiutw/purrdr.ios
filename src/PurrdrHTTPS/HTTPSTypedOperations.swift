@@ -341,6 +341,7 @@ extension HTTPSHostConnection {
                     conversationReference: nonEmpty(agent.conversation),
                     source: agent.source.map { id in
                         ConversationSource(
+                            id: id,
                             name: nonEmpty(agent.sourceName) ?? id,
                             capabilities: Set((agent.capabilities ?? []).compactMap { ConversationCapability(rawValue: $0.rawValue) }))
                     })

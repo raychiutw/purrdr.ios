@@ -17,7 +17,7 @@ struct AgentSourceReadingTests {
         Agent(
             paneID: paneID, workspaceID: nil, kind: "claude", status: reference == nil ? .unknown : .idle, userTitle: "Seeds",
             session: session.map { AgentSessionReference(kind: "id", value: $0) }, conversationReference: reference,
-            source: ConversationSource(name: "Nimbus", capabilities: reference == nil ? [] : [.read]))
+            source: ConversationSource(id: "nimbus", name: "Nimbus", capabilities: reference == nil ? [] : [.read]))
     }
 
     private static func page(_ ids: [String], reset: Bool, cursor: String) -> Page {
@@ -37,6 +37,9 @@ struct AgentSourceReadingTests {
 
     private static func snapshot(_ agent: Agent) -> HostSnapshot {
         var snapshot = HostSnapshot(version: "", agents: [agent])
+        snapshot.agentSources = [
+            AgentSourceStatus(id: "nimbus", name: "Nimbus", state: agent.conversationReference == nil ? .notRunning : .available)
+        ]
         snapshot.herdrUnreadiness = .notInstalled
         return snapshot
     }
@@ -149,6 +152,52 @@ struct AgentSourceReadingTests {
         #expect(await host.opened.map(\.location) == [.hostReference("ref-1"), .hostReference("ref-2")])
         #expect(model.banner == nil)
         #expect(Self.ids(model).count == 1)
+    }
+
+    @Test("來源好好的、只是這段對話沒有能力:已讀到的留著,不標成斷線")
+    func noCapabilityIsNotUnavailable() async {
+        let fake = FakeHostConnection()
+        await fake.stub(.snapshot, Self.snapshot(Self.chat()))
+        var snapshot = Self.snapshot(Self.chat(reference: nil))
+        snapshot.agentSources = [AgentSourceStatus(id: "nimbus", name: "Nimbus", state: .available)]
+        await fake.stub(.snapshot, snapshot)
+        let host = ReferenceHost(base: fake, openPages: [Self.page(["m1"], reset: true, cursor: "c1")])
+        let model = Self.model(host)
+
+        await model.poll()
+        await model.poll()
+
+        #expect(model.phase == .ready)
+        #expect(Self.ids(model).count == 1)
+        #expect(model.banner == nil)
+    }
+
+    @Test(
+        "換了對話之後讀取失敗:舊內容不會用新的對話鍵存進快取",
+        arguments: [
+            TranscriptTarget(dialect: .claude, hostReference: "ref-gone", key: .session("s-2")),
+            TranscriptTarget(
+                dialect: .claude, location: .id(TranscriptDialect.claude.locator, "00000000-0000-0000-0000-000000000002", cwd: "/Users/demo/p"), key: .session("s-2")),
+        ])
+    func failedSwitchDoesNotCacheOldContent(_ next: TranscriptTarget) async {
+        let host = ReferenceHost(openPages: [Self.page(["m1"], reset: true, cursor: "c1")])
+        let cache = InMemoryConversationCache()
+        let feed = TranscriptFeed(
+            reader: TranscriptReader(connection: host), cache: cache, chatKey: Self.paneID, knownKey: nil,
+            clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 0) },
+            pageLines: 200, timings: nil)
+        let first = TranscriptTarget(dialect: .claude, hostReference: "ref-1", key: .session("s-1"))
+        _ = await feed.bind(to: first)
+        _ = await feed.read(first)
+
+        // `/clear` 之後新的對話檔還沒出現。
+        await host.failOpen(TranscriptReadError.absent)
+        _ = await feed.bind(to: next)
+        #expect(await feed.read(next) != .caughtUp)
+        await feed.saveCache()
+
+        #expect(await cache.load(chatKey: Self.paneID) == nil)
+        feed.stopFollowing()
     }
 
     @Test("放掉讀不到的位置之後,已讀到的內容照樣寫得進快取")

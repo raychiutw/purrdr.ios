@@ -314,7 +314,7 @@ public final class ConversationModel {
     }
 
     /// 能不能開變更頁(有 git 讀取、知道 Agent 的工作目錄)。
-    public var canOpenChanges: Bool { gitChanges != nil && currentAgent?.cwd != nil }
+    public var canOpenChanges: Bool { features.gitChanges && gitChanges != nil && currentAgent?.cwd != nil }
 
     /// 更多選單裡「Git 變更」項目的狀態(#381):可用時帶分支與檔案數，不可用時停用並寫原因。
     public enum GitMenuState: Sendable, Equatable {
@@ -639,11 +639,11 @@ public final class ConversationModel {
     /// 列表已看到的對話目標(#661):讀主機狀態時就先並行定位。
     private let knownTarget: TranscriptTarget?
     /// 列表看到的對話來源:第一份快照之前就知道不是 herdr 的 Pane。
-    private let knownSource: ConversationSource?
+    private let knownOrigin: ConversationOrigin?
     /// 這段對話能用哪些入口;讀到這個 Agent 之後以快照為準。
     public var features: ConversationFeatures {
         ConversationFeatures(
-            source: currentAgent.map(\.source) ?? knownSource, isReadOnly: isReadOnly,
+            origin: currentAgent.map(ConversationOrigin.init) ?? knownOrigin, isReadOnly: isReadOnly,
             supportsAttachments: composerAttachments.isAvailable)
     }
     private let drafts: DraftStore
@@ -687,8 +687,8 @@ public final class ConversationModel {
     }
 
     /// 管線裡的 Send When Done(#305):輸入列的「做完再送」開關與主機上的佇列;沒有這個步驟時是 `nil`。
-    public var sendWhenDone: SendWhenDoneModel? { sendWhenDoneStep?.model }
-    private let sendWhenDoneStep: SendWhenDoneStep?
+    public var sendWhenDone: SendWhenDoneModel? { features.sendWhenDone ? sendWhenDoneStep?.model : nil }
+    package let sendWhenDoneStep: SendWhenDoneStep?
 
     /// 編輯 Send When Done 佇列裡的一則:從主機佇列拿掉，文字放回輸入框(接在目前的草稿前面)。
     public func editSendWhenDone(_ id: SendWhenDoneItem.ID) async {
@@ -877,7 +877,7 @@ public final class ConversationModel {
         self.paneID = paneID
         self.knownSessionID = knownSessionID
         self.knownTarget = knownTarget ?? knownAgent?.transcriptTarget
-        self.knownSource = knownAgent?.source
+        self.knownOrigin = knownAgent.map(ConversationOrigin.init)
         self.timings = links.operationTimings
         self.diagnosticEvents = links.diagnosticEvents
         self.clock = clock
@@ -943,7 +943,7 @@ public final class ConversationModel {
             if snapshot == nil { snapshot = try? await client.snapshot() }
             agent = snapshot?.agents.first { $0.paneID == paneID }
         }
-        guard let agent, ConversationFeatures(source: agent.source).herdrPane else { return nil }
+        guard let agent, ConversationFeatures(origin: ConversationOrigin(agent)).herdrPane else { return nil }
         switch AgentCatalog.profile(forHerdrName: agent.kind).transcript?.slashMenu ?? .none {
         case .none:
             return nil
@@ -1241,7 +1241,7 @@ public final class ConversationModel {
         title = AgentRowText.title(for: agent, siblings: snapshot.siblings(of: agent))
         tabName = AgentListProjection.tabPosition(of: agent.tabID, in: snapshot).map { AgentListProjection.tabName(label: $0.tab.label, position: $0.position) } ?? ""
         if agent.source != nil {
-            await readSourceConversation(agent)
+            await readSourceConversation(agent, sources: snapshot.agentSources)
             return
         }
         // 讀 Pane 畫面(建議提示詞、即時預覽、背景 agents 窗格)排在讀對話紀錄之後(#356):
@@ -1287,11 +1287,11 @@ public final class ConversationModel {
     }
 
     /// 其他來源的聊天:能不能讀只看主機給的能力與參照;不看 Agent 種類、不等 session、不談 herdr 整合。
-    private func readSourceConversation(_ agent: Agent) async {
+    private func readSourceConversation(_ agent: Agent, sources: [AgentSourceStatus]) async {
         clearSuggestion()
         guard let target = agent.transcriptTarget else {
-            // 沒有任何能力:來源現在不能用(沒開著)。其他情況是這段對話本來就不能讀,已經讀過的留在畫面上。
-            if agent.source?.capabilities.isEmpty == true {
+            // 來源能不能用看主機回報的狀態;好好的只是這段對話不能讀,已經讀過的留在畫面上。
+            if sources.contains(where: { $0.id == agent.source?.id && $0.state != .available }) {
                 await showSourceUnavailable(agent)
             } else if feed.boundKey == nil {
                 phase = .sourceUnreadable
@@ -1810,7 +1810,7 @@ public final class ConversationModel {
     }
 
     /// 強制結束同停止，只對 working 的 agent;唯讀、離線時不可用(#220)。
-    public var canForceQuit: Bool { features.stop && agentStatus == .working && !isOffline }
+    public var canForceQuit: Bool { features.forceQuit && agentStatus == .working && !isOffline }
 
     /// 離線，但知道對象(上次讀到的 Agent),送出會排進離線佇列。
     public var canQueueOffline: Bool {
@@ -2175,6 +2175,7 @@ public final class ConversationModel {
         case .conversationChanged: .superseded
         case .needsAnswer: .needsAnswer
         case .rejected(let message): .rejected(message)
+        case .sourceUnavailable: .sourceUnavailable
         case .readOnlyDevice: .readOnlyDevice
         }
     }
@@ -2200,7 +2201,7 @@ public final class ConversationModel {
             if isRetry {
                 // 主機回覆的拒絕會記在這個識別碼上,下次重試換新的。
                 switch reason {
-                case .needsAnswer, .rejected, .readOnlyDevice:
+                case .needsAnswer, .rejected, .sourceUnavailable, .readOnlyDevice:
                     if let index = echoes.firstIndex(where: { $0.id == id }) { echoes[index].idempotencyKey = nil }
                 case .agentGone: break
                 case .conversationChanged:
@@ -2805,6 +2806,8 @@ public enum SendNotice: Sendable, Equatable {
     case offline
     /// herdr 拒絕(原文)。
     case rejected(String)
+    /// 對話來源現在不能用,什麼都沒送出。
+    case sourceUnavailable
     /// agent 沒接住(停滯)。
     case noResponse
     /// 不知道有沒有送到。

@@ -1,8 +1,16 @@
 import PurrdrCore
 
 /// 聊天畫面這段對話能用哪些入口(純值):對話來源的能力 × 唯讀裝置 × 主機支援。
-/// 只看能力,不認來源名稱(purrdr.host#ADR-0042);herdr 的對話(沒有能力清單)維持原本行為。
+/// 只看能力,不認來源名稱(purrdr.host#ADR-0042);herdr 的對話(沒有能力清單)維持原本行為;
+/// 還不知道是哪一種(快照沒到)就沒有入口、也不送只限 herdr 的訊息。
 /// 這裡只決定入口「能不能出現」,各入口自己的條件(例如工作中才有停止)照舊。
+public enum ConversationOrigin: Equatable, Sendable {
+    case herdr
+    case source(ConversationSource)
+
+    public init(_ agent: Agent) { self = agent.source.map(Self.source) ?? .herdr }
+}
+
 public struct ConversationFeatures: Equatable, Sendable {
     /// 是不是 herdr 的 Pane:畫面判讀、`agent.controls`、在場回報、status line、slash 清單與整合狀態都只有 herdr 有。
     public var herdrPane: Bool
@@ -18,11 +26,19 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var usage: Bool
     /// 模型、effort 與權限模式。
     public var modelAndPermission: Bool
+    /// 強制結束(送按鍵)。
+    public var forceQuit: Bool
+    /// Send When Done 佇列。
+    public var sendWhenDone: Bool
+    public var gitChanges: Bool
 
     public init(
         herdrPane: Bool, composer: Bool, stop: Bool, terminal: Bool, attachments: Bool, slash: Bool, usage: Bool,
-        modelAndPermission: Bool
+        modelAndPermission: Bool, forceQuit: Bool, sendWhenDone: Bool, gitChanges: Bool
     ) {
+        self.forceQuit = forceQuit
+        self.sendWhenDone = sendWhenDone
+        self.gitChanges = gitChanges
         self.herdrPane = herdrPane
         self.composer = composer
         self.stop = stop
@@ -34,17 +50,24 @@ public struct ConversationFeatures: Equatable, Sendable {
     }
 
     /// - Parameters:
-    ///   - source: 其他對話來源;herdr 的對話是 `nil`。
+    ///   - origin: 這段對話從哪裡來;還不知道是 `nil`。
     ///   - supportsAttachments: 這台主機與這個畫面能不能附加檔案(有沒有上傳能力)。
-    public init(source: ConversationSource?, isReadOnly: Bool = false, supportsAttachments: Bool = true) {
-        let herdr = source == nil
-        let capabilities = source?.capabilities ?? []
+    public init(origin: ConversationOrigin?, isReadOnly: Bool = false, supportsAttachments: Bool = true) {
+        let herdr = origin == .herdr
+        let capabilities: Set<ConversationCapability> = if case .source(let source)? = origin { source.capabilities } else { [] }
+        // 還不知道從哪裡來:`herdr` 與能力都是空的,什麼入口都沒有。
+        let stop = !isReadOnly && (herdr || capabilities.contains(.stop))
+        // 佇列屬於「送出」;唯讀裝置仍看得到佇列(動作由畫面停用)。
+        let sends = herdr || capabilities.contains(.send)
         self.init(
             herdrPane: herdr,
-            composer: !isReadOnly && (herdr || capabilities.contains(.send)),
-            stop: !isReadOnly && (herdr || capabilities.contains(.stop)),
+            composer: !isReadOnly && sends,
+            stop: stop,
             terminal: herdr || capabilities.contains(.terminal),
             attachments: herdr && supportsAttachments,
-            slash: herdr, usage: herdr, modelAndPermission: herdr)
+            slash: herdr, usage: herdr, modelAndPermission: herdr,
+            forceQuit: stop, sendWhenDone: sends,
+            // 主機只接受 herdr 回報的工作資料夾。
+            gitChanges: herdr)
     }
 }

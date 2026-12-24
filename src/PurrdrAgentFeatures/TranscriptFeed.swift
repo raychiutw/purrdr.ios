@@ -103,14 +103,22 @@ package final class TranscriptFeed {
             onPathChange?(path)
         }
     }
+    /// 開啟視窗的內容與它所屬的對話鍵綁成同一個值:換了對話(`bind`)之後手上的還是舊鍵的內容,只顯示、寫不進快取。
+    private struct Window {
+        let key: ConversationKey
+        var messages: [TranscriptMessage] = []
+        var segments: [(start: Int, count: Int)] = []
+        var metadata = TranscriptMetadata()
+    }
+    private var window: Window?
     /// 開啟視窗與之後追蹤到的訊息(會寫入快取);讀取與快取的真相(分段、修剪、寫快取、重整都以它為準)。
-    package private(set) var recent: [TranscriptMessage] = []
+    package var recent: [TranscriptMessage] { window?.messages ?? [] }
     /// `recent` 由哪幾段讀取組成(每段的 byte 起點與訊息數，依序、加總等於 `recent.count`)。修剪與寫快取都以整段為單位，
     /// 視窗起點因此是某一段的開頭，往上翻接得上、不缺訊息(#130)。
-    package private(set) var segments: [(start: Int, count: Int)] = []
+    package var segments: [(start: Int, count: Int)] { window?.segments ?? [] }
     /// 往上翻載入的舊訊息(不寫入快取)。
     package private(set) var olderMessages: [TranscriptMessage] = []
-    package private(set) var metadata = TranscriptMetadata()
+    package var metadata: TranscriptMetadata { window?.metadata ?? TranscriptMetadata() }
     package private(set) var progress = AgentProgress()
     package private(set) var older: ConversationModel.Older = .reachedStart
     /// 每次綁定新 session 遞增;晚到的舊 session 結果直接丟棄(R-B07)。
@@ -208,10 +216,8 @@ package final class TranscriptFeed {
 
     /// 清掉持有的內容(沒有新內容可換上時,例如新 session 還沒有對話紀錄)。
     package func clear() {
-        recent = []
-        segments = []
+        window = nil
         olderMessages = []
-        metadata = TranscriptMetadata()
         progress = AgentProgress()
         older = .reachedStart
         resetChannelCursors()
@@ -444,31 +450,36 @@ package final class TranscriptFeed {
         await applyGate.run {
             guard isCurrent(generation) else { return }
             let decoded = await TranscriptProcessing.decodeChannelPage(page, probe: onTranscriptWork)
-            guard isCurrent(generation) else { return }
+            guard isCurrent(generation), let key = boundKey else { return }
+            // 手上的內容屬於別的對話:這一頁只能整份換上。
+            let replacing = replacing || window?.key != key
+            var next = replacing ? Window(key: key, metadata: metadata) : window!
             var snapshotPage = page
             if replacing { snapshotPage.reset = true }
             if let cursor = page.cursor { channelCursor = cursor }
-            metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: metadata)
+            next.metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: next.metadata)
             progress = ConversationPageDecoding.progress(applying: snapshotPage, to: progress)
             if replacing {
                 resetEpoch &+= 1
-                recent = ConversationPageDecoding.merge(decoded, into: []).merged
+                next.messages = ConversationPageDecoding.merge(decoded, into: []).merged
                 // 快照還是空的(新 session 剛開始寫):留著舊內容等之後的內容來比對。
-                olderMessages = recent.isEmpty ? [] : historyContinued(by: recent)
+                olderMessages = next.messages.isEmpty ? [] : historyContinued(by: next.messages)
                 olderCursor = page.olderCursor
                 windowOlderCursor = page.olderCursor
                 let hasOlder = olderCursor != nil
-                segments = [(windowMarker(hasOlder: hasOlder), recent.count)]
+                next.segments = [(windowMarker(hasOlder: hasOlder), next.messages.count)]
+                window = next
                 file?.windowStart = windowMarker(hasOlder: hasOlder)
                 older = hasOlder ? .available : .reachedStart
                 emitRebuild()
                 return
             }
             let olderCount = olderMessages.count
-            let merge = ConversationPageDecoding.merge(decoded, into: olderMessages + recent)
+            let merge = ConversationPageDecoding.merge(decoded, into: olderMessages + next.messages)
             olderMessages = Array(merge.merged.prefix(olderCount))
-            recent = Array(merge.merged.dropFirst(olderCount))
-            if !merge.added.isEmpty { segments.append((windowMarker(hasOlder: true), merge.added.count)) }
+            next.messages = Array(merge.merged.dropFirst(olderCount))
+            if !merge.added.isEmpty { next.segments.append((windowMarker(hasOlder: true), merge.added.count)) }
+            window = next
             let dropped = trimScrollbackIfFollowing()
             if !previousSessionMessages.isEmpty, !recent.isEmpty {
                 olderMessages = historyContinued(by: recent)
@@ -581,8 +592,8 @@ package final class TranscriptFeed {
             let olderPage = ConversationPageDecoding.merge(decoded, into: []).merged.filter { !known.contains($0.id) }
             let hasOlder = page.olderCursor != nil
             if intoWindow {
-                recent = olderPage + recent
-                segments.insert((windowMarker(hasOlder: hasOlder), olderPage.count), at: 0)
+                window?.messages.insert(contentsOf: olderPage, at: 0)
+                window?.segments.insert((windowMarker(hasOlder: hasOlder), olderPage.count), at: 0)
                 windowOlderCursor = page.olderCursor
             } else {
                 olderMessages = olderPage + olderMessages
@@ -629,14 +640,17 @@ package final class TranscriptFeed {
     }
 
     private func restore(_ cached: CachedConversation) {
-        boundKey = ConversationKey(stamp: cached.sessionID)
+        let key = ConversationKey(stamp: cached.sessionID)
+        boundKey = key
         file = cached.path.map { (.transcript(path: $0), cached.windowStart) }
-        recent = cached.messages
-        segments = [(cached.windowStart, cached.messages.count)]
-        metadata = cached.metadata
+        window = Self.window(of: cached, key: key)
         // 聊天通道的往前游標不進快取:開啟拿到快照前不能往上翻。
         older = .reachedStart
         emitRebuild()
+    }
+
+    private static func window(of cached: CachedConversation, key: ConversationKey) -> Window {
+        Window(key: key, messages: cached.messages, segments: [(cached.windowStart, cached.messages.count)], metadata: cached.metadata)
     }
 
     /// 連不上主機(或來源不能用):唯讀顯示同一段對話的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
@@ -646,9 +660,7 @@ package final class TranscriptFeed {
             Self.isWorthRestoring(cached)
         else { return nil }
         guard display else { return cached }
-        recent = cached.messages
-        segments = [(cached.windowStart, cached.messages.count)]
-        metadata = cached.metadata
+        window = Self.window(of: cached, key: key)
         emitRebuild()
         return cached
     }
@@ -701,7 +713,8 @@ package final class TranscriptFeed {
     /// 在主執行緒組出要存的內容(只做同步的整理;編碼與寫入在快取 actor)。
     package func cacheSnapshot() -> CachedConversation? {
         // 讀取位置可能已放掉(主機不認得參照、檔案不見):已讀到的內容照樣寫得進去。
-        guard let boundKey, file != nil || !recent.isEmpty else { return nil }
+        // 存檔用內容自己的鍵;換了對話、新內容還沒到時手上是舊鍵的內容,不寫。
+        guard let window, window.key == boundKey, file != nil || !window.messages.isEmpty else { return nil }
         var count = 0
         var first = segments.count
         while first > 0, count + segments[first - 1].count <= CachedConversation.maxMessages {
@@ -726,7 +739,7 @@ package final class TranscriptFeed {
         }
         let windowStart = first < segments.count ? segments[first].start : file?.windowStart ?? 0
         return CachedConversation(
-            sessionID: boundKey.stamp, messages: Array(recent.suffix(count)), metadata: metadata, path: file?.location.transcriptPath,
+            sessionID: window.key.stamp, messages: Array(recent.suffix(count)), metadata: metadata, path: file?.location.transcriptPath,
             cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now()
         )
     }
@@ -780,7 +793,7 @@ package final class TranscriptFeed {
     package func touchForTesting(_ field: ConversationModel.ObservationIgnoredField, message: TranscriptMessage) {
         switch field {
         case .olderMessages: olderMessages = [message]
-        case .segments: segments = [(0, 1)]
+        case .segments: window?.segments = [(0, 1)]
         case .generation: generation += 1
         case .dialect: dialect = dialect == .claude ? .codex : .claude
         default: break

@@ -16,7 +16,7 @@ struct AgentSourceConversationTests {
         Agent(
             paneID: paneID, workspaceID: nil, kind: kind, status: .idle, userTitle: "Seeds",
             conversationReference: capabilities.contains(.read) ? "ref-1" : nil,
-            source: ConversationSource(name: "Nimbus", capabilities: capabilities))
+            source: ConversationSource(id: "nimbus", name: "Nimbus", capabilities: capabilities))
     }
 
     private static func model(
@@ -186,5 +186,30 @@ struct AgentSourceConversationTests {
         try await waitUntil { await setup.updates.isSubscribed }
 
         #expect(await setup.fake.subscribeRequests == [[.agentStatusChanged(paneID: "w1:p1")] + EventSubscription.hostWide])
+    }
+
+    @Test("還不知道是哪一種聊天:沒有任何入口,不送只限 herdr Pane 的訊息")
+    func unknownOrigin() async {
+        let fake = FakeHostConnection()
+        let model = ConversationModel(
+            client: HerdrClient(connection: fake), transcripts: TranscriptReader(connection: fake), paneID: "n:chat-1",
+            knownSessionID: nil, cache: InMemoryConversationCache(), clock: TestClock().clock)
+
+        await model.refreshControls()
+
+        #expect(model.features == ConversationFeatures(origin: nil))
+        #expect(!model.canReply)
+        #expect(await fake.typedCalls.isEmpty)
+    }
+
+    @Test("送出時主機回來源無法使用:用翻譯好的說明,不顯示主機原文")
+    func sendRejectedBySource() async {
+        let fake = FakeHostConnection()
+        await fake.stub(.agentPrompt, failure: HostServiceError.agentSourceUnavailable(message: "not running"))
+        let delivery = PromptDelivery(client: HerdrClient(connection: fake), sleep: RecordingSleeper { _ in true }.sleep)
+
+        let outcome = await delivery.send("hi", to: Agent(paneID: "n:chat-1", workspaceID: nil, kind: "claude", status: .idle))
+
+        #expect(outcome == .sourceUnavailable)
     }
 }

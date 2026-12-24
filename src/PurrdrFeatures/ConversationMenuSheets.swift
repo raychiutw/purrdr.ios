@@ -144,6 +144,7 @@ extension ConversationModel {
         var input = ConversationMoreMenuPlan.Input()
         input.usageSummary = usageSummary
         input.hasUsage = features.usage
+        input.hasGitChanges = features.gitChanges
         if supportsPermissionMode {
             input.hasPermissionMode = true
             input.permissionModeSubtitle = (switchingPermissionMode ?? permissionMode ?? .normal).displayName

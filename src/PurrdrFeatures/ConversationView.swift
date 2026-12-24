@@ -88,7 +88,7 @@ public struct ConversationView: View {
                 if phase == .active { model.scenePhaseChanged(isBackground: false) }
             }
             // Send When Done 佇列跟著主機的推送(#305);回到前景時重新讀回。
-            .task(id: scenePhase == .active) {
+            .task(id: scenePhase == .active && model.features.sendWhenDone) {
                 guard scenePhase == .active else { return }
                 await model.sendWhenDone?.run()
             }
