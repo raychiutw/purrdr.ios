@@ -279,7 +279,7 @@ extension StopPhase {
             // 沒有 herdr Pane 的對話由它的來源停止,背景工作會一起停、排隊的訊息暫停。
             herdrPane
                 ? String(localized: "Waiting for the agent to stop.")
-                : String(localized: "Waiting for the agent to stop. Background work may stop too, and queued messages are paused first.")
+                : String(localized: "Waiting for the agent to stop. Background work may stop too, and queued messages are paused.")
         case .refused: String(localized: "It can’t be stopped from here right now. Try again, or stop it on your host.")
         }
     }

@@ -2079,6 +2079,17 @@
         }
       }
     },
+    "Already answered on the host: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經在主機上回答了：%@"
+          }
+        }
+      }
+    },
     "Already installed? Tap the button below to skip." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5281,6 +5292,17 @@
         }
       }
     },
+    "Couldn’t confirm the answer. Check it in %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認回答有沒有生效，請到 %@ 查看。"
+          }
+        }
+      }
+    },
     "Couldn’t confirm the answer. Check the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5299,6 +5321,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法確認是否已更新到 %@。下拉重新整理再檢查一次。"
+          }
+        }
+      }
+    },
+    "Couldn’t confirm your last answer got through. If it’s still waiting, you can answer again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認上次的回答有沒有送到。如果它還在等，可以再回答一次。"
           }
         }
       }
@@ -8241,6 +8274,17 @@
         }
       }
     },
+    "Hide Full Text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收合完整內容"
+          }
+        }
+      }
+    },
     "Hide Keyboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8913,6 +8957,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果這是你的裝置，請重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "If you can’t see what will change here, check it in %@ before allowing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果這裡看不到要改的內容，請先到 %@ 看過再允許。"
           }
         }
       }
@@ -10195,6 +10250,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在載入影片…"
+          }
+        }
+      }
+    },
+    "Loading what the agent is asking…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在讀取 Agent 在問什麼…"
           }
         }
       }
@@ -16985,6 +17051,17 @@
         }
       }
     },
+    "Show Full Text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示完整內容"
+          }
+        }
+      }
+    },
     "Show Keyboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19347,6 +19424,17 @@
         }
       }
     },
+    "The app for this chat didn’t accept that, so nothing changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段聊天的 App 沒有接受，所以什麼都沒變。"
+          }
+        }
+      }
+    },
     "The app for this chat didn’t accept the message, so nothing was sent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20971,6 +21059,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個 Agent 正在等你。"
+          }
+        }
+      }
+    },
+    "This agent is waiting for you. Answer it here in this terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 在等你回覆，請直接在這個終端機回答。"
+          }
+        }
+      }
+    },
+    "This agent is waiting for you. Answer it in %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 在等你。請到 %@ 回答。"
+          }
+        }
+      }
+    },
+    "This agent is waiting for you. Answer it on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 在等你回覆，請到主機上回答。"
           }
         }
       }
@@ -22868,6 +22989,17 @@
         }
       }
     },
+    "This request has changed. Look at the latest one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個請求已經變了，請看最新的。"
+          }
+        }
+      }
+    },
     "This request is too long for a Windows host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23095,6 +23227,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "時間到了"
+          }
+        }
+      }
+    },
+    "Timed out. Check %@ to see what happened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時。請到 %@ 查看發生了什麼事。"
           }
         }
       }
@@ -24947,13 +25090,13 @@
         }
       }
     },
-    "Waiting for the agent to stop. Background work may stop too, and queued messages are paused first." : {
+    "Waiting for the agent to stop. Background work may stop too, and queued messages are paused." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在等待 Agent 停止。背景工作也可能一起停下，排隊中的訊息會先暫停。"
+            "value" : "正在等待 Agent 停止。背景工作也可能一起停下，排隊中的訊息會暫停。"
           }
         }
       }
@@ -26622,6 +26765,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 登入時使用的帳號"
+          }
+        }
+      }
+    },
+    "the app for this chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段聊天的 App"
           }
         }
       }

@@ -11,13 +11,26 @@ struct NeedsYouRow: View {
 
     var body: some View {
         VStack(spacing: ComposerKeyboardLayout.spacing) {
+            let elsewhere = model.answerAtSourceName
             // 手機核准卡(#762)與提問卡:主機服務推來的請求。
             if let requests = model.agentRequests, let card = requests.awaitingQuestionCard(forPane: model.paneID) ?? model.approvalCard {
-                if card.request.question != nil {
-                    QuestionCard(requests: requests, card: card, conversation: model)
-                } else {
-                    PermissionApprovalCard(model: requests, card: card, conversation: model)
+                // 畫面的身分就是請求:換了請求不沿用上一張卡的任何畫面狀態。
+                Group {
+                    if card.request.question != nil {
+                        QuestionCard(
+                            requests: requests, card: card, conversation: model, answerElsewhere: elsewhere, sourceName: model.sourceName)
+                    } else {
+                        PermissionApprovalCard(
+                            model: requests, card: card, conversation: model, answerElsewhere: elsewhere, sourceName: model.sourceName)
+                    }
                 }
+                .id(card.id)
+            } else if let elsewhere {
+                // 主機看不完整的請求不會送卡片:只說去哪裡答,不放空卡。
+                AnswerAtSourceHint(name: elsewhere)
+            }
+            if model.isReadingSourceRequest {
+                ReadingSourceRequestHint()
             }
             if model.needsHostServiceUpdateToAnswer {
                 HostServiceUpdateForAnswerHint()
@@ -44,5 +57,45 @@ struct HostServiceUpdateForAnswerHint: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("prompt.updateHostService")
+    }
+}
+
+/// 這段對話在等回答、但只能到來源那邊回答(用主機給的顯示名稱)。
+struct AnswerAtSourceHint: View {
+    let name: String
+
+    static func text(name: String) -> String { String(localized: "This agent is waiting for you. Answer it in \(name).") }
+    static var unprovenText: String {
+        String(localized: "Couldn’t confirm your last answer got through. If it’s still waiting, you can answer again.")
+    }
+
+    var body: some View {
+        Label {
+            Text(verbatim: Self.text(name: name))
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.circle.fill")
+                .foregroundStyle(AgentStatus.blocked.tone.style)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("prompt.answerAtSource")
+    }
+}
+
+/// 來源對話已經在等你,但題目還沒送到。
+struct ReadingSourceRequestHint: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text("Loading what the agent is asking…")
+                .font(.subheadline)
+                .foregroundStyle(.palette(.inkSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("prompt.readingRequest")
     }
 }

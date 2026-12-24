@@ -2,6 +2,26 @@ import Foundation
 import Observation
 import PurrdrCore
 
+/// 核准卡上打到一半的回答,和它要回答的那張請求是同一個值:換了請求,展開的欄位與選項清掉,文字留著可再用。
+public struct PermissionAnswerDraft: Equatable, Sendable {
+    public enum Writing: Equatable, Sendable {
+        case denyReason
+        case option(Int)
+    }
+
+    public let requestID: String
+    public var writing: Writing?
+    public var reason: String
+    public var optionNote: String
+
+    public init(requestID: String, writing: Writing? = nil, reason: String = "", optionNote: String = "") {
+        self.requestID = requestID
+        self.writing = writing
+        self.reason = reason
+        self.optionNote = optionNote
+    }
+}
+
 /// 一台主機的 Agent 請求(手機核准)畫面 model:訂閱主機服務推來的請求、決定能不能答、送出回答。
 /// 提問卡(#807)共用同一份看板與訂閱。
 @MainActor
@@ -28,6 +48,12 @@ public final class AgentRequestsModel {
         case screenChanged
         /// 答案可能已經寫出、沒收到回覆(`HostRequestOutcomeUnknown`):不自動重送,等重連後主機的清單。
         case unconfirmed
+        /// 這次之前已經有別的回答,這次沒有生效。
+        case answeredElsewhere
+        /// 請求已換成新的版本,什麼都沒生效;等主機送來新的。
+        case requestChanged
+        /// 主機或來源明確拒收,附白話說明。
+        case rejected(String)
         case failed
     }
 
@@ -49,6 +75,10 @@ public final class AgentRequestsModel {
     @ObservationIgnored private let haptics: @MainActor () -> any Haptics
     @ObservationIgnored private let announceSent: @MainActor () -> Void
     @ObservationIgnored private var confirmedRequestIDs: Set<String> = []
+    /// 主機說「無法確認有沒有生效」、而且之後沒有再答過的請求。
+    private var unprovenRequestIDs: Set<String> = []
+    /// 每個 Pane 打到一半的回答(`PermissionAnswerDraft` 自己帶著請求識別碼)。
+    private var permissionDrafts: [String: PermissionAnswerDraft] = [:]
 
     /// 有接草稿存放(正式組合要有:app 重開後提問草稿還在)。
     package var hasDraftStore: Bool { draftStore != nil }
@@ -192,7 +222,8 @@ public final class AgentRequestsModel {
     /// 主機有宣告 `deny_reason`。其中一項不成立就是 `nil`,輸入列維持一般送出。
     public func denyReasonCard(forPane paneID: String) -> AgentRequestCard? {
         guard availability == .canAnswer, supportsDenyReason,
-            let card = board.card(forPane: paneID), card.isAwaiting, card.request.kind == .permission
+            let card = board.card(forPane: paneID), card.isAwaiting, card.request.kind == .permission,
+            card.request.permission?.takesDenyReason(source: card.request.source) != false
         else { return nil }
         return card
     }
@@ -200,12 +231,35 @@ public final class AgentRequestsModel {
     /// 提示更新主機服務時附的連結:只在提示出現時才有(`showsDenyReasonUpdateHint`),沒有主機頁就是 `nil`。
     package var denyReasonUpdateLink: URL? { showsDenyReasonUpdateHint ? hostSettingsURL : nil }
 
-    public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
-        guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
+    /// 這張核准卡打到一半的回答。同一個 Pane 上一張卡留下的只有文字可再用,展開的欄位與選的選項不帶過來。
+    public func permissionDraft(for card: AgentRequestCard) -> PermissionAnswerDraft {
+        let stored = permissionDrafts[card.request.paneId]
+        if let stored, stored.requestID == card.id { return stored }
+        return PermissionAnswerDraft(requestID: card.id, reason: stored?.reason ?? "", optionNote: stored?.optionNote ?? "")
+    }
+
+    /// 已經不在等的卡(畫面上的舊卡晚到的寫入)寫不進來。
+    public func savePermissionDraft(_ draft: PermissionAnswerDraft, for card: AgentRequestCard) {
+        guard draft.requestID == card.id, board.cards.contains(where: { $0.id == card.id && $0.isAwaiting }) else { return }
+        permissionDrafts[card.request.paneId] = draft
+    }
+
+    public func answer(_ choice: PermissionChoice, forPane paneID: String, requestID: String? = nil) async -> AnswerOutcome {
+        // `requestID`:畫面上看到、要回答的那一張。只答它,不會落到同一個 Pane 後來的請求上。
+        let target = requestID.map { id in board.cards.first { $0.id == id && $0.request.paneId == paneID } } ?? board.card(forPane: paneID)
+        guard let card = target, card.isAwaiting else {
+            return requestID != nil && board.card(forPane: paneID)?.isAwaiting == true ? .requestChanged : .ended
+        }
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
         var choice = choice
         var carriesReason = false
+        let denyOption = card.request.permission?.denyOptionTakingText
+        // 其他對話來源不收固定的「拒絕」:理由要走能附文字的拒絕選項。
+        if case .denyWithReason(let text) = choice, card.request.source == .agentSource {
+            guard let denyOption else { return .failed }
+            choice = .optionWithText(denyOption.index, text)
+        }
         if case .denyWithReason(let text) = choice {
             let reason = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if reason.isEmpty || !supportsDenyReason {
@@ -228,15 +282,27 @@ public final class AgentRequestsModel {
                 let findings = SecretDetection.scan(note)
                 guard findings.isEmpty else { return .secretDetected(findings) }
                 choice = .optionWithText(index, note)
+                carriesReason = card.request.source == .agentSource && card.request.permission?.options.contains { $0.index == index && $0.semantic == .deny } == true
             }
         }
+        unprovenRequestIDs.remove(card.id)
         do {
             let receipt = try await host.answerPermission(agentRequestID: card.id, choice: choice)
-            // 畫面來源:主機送鍵與確認的期限到了,沒有確認結果。回答不自動重送,卡片留下「請到終端機確認」。
-            if receipt.timedOut {
+            switch receipt.outcome {
+            case .timedOut:
+                // 畫面來源:主機送鍵與確認的期限到了,沒有確認結果。回答不自動重送,卡片留下「請到終端機確認」。
                 board.apply(.closed(id: card.id, outcome: .unconfirmed))
                 return .timedOut
+            case .unconfirmed, .unrecognized:
+                markUnproven(card.id)
+                return .unconfirmed
+            case .answeredElsewhere:
+                board.markResolved(card.id, as: .permissionAnsweredElsewhere(option: receipt.actualOption))
+                return .answeredElsewhere
+            case nil, .delivered, .accepted:
+                break
             }
+            if permissionDrafts[paneID]?.requestID == card.id { permissionDrafts[paneID] = nil }
             if carriesReason && receipt.reasonDelivered == false {
                 board.markResolved(card.id, as: .deniedReasonNotDelivered)
                 return .sentReasonNotDelivered
@@ -253,6 +319,8 @@ public final class AgentRequestsModel {
             return .reasonTooLong
         } catch HostServiceError.paneChanged {
             return .screenChanged
+        } catch AgentRequestError.changed {
+            return .requestChanged
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
@@ -260,6 +328,7 @@ public final class AgentRequestsModel {
             markOutcomeUnknown(card.id, cause: unknown.cause)
             return .unconfirmed
         } catch {
+            if let text = Self.rejection(error) { return .rejected(text) }
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
         }
@@ -276,7 +345,19 @@ public final class AgentRequestsModel {
         case terminalOnly
         /// 送出前主機比對發現畫面已變(`pane_changed`):這張請求過期,草稿留著,等主機送新的請求。
         case screenChanged
+        case requestChanged
+        case rejected(String)
         case failed
+    }
+
+    /// 主機回「無法確認」而請求又回到等待中:告訴使用者上次不知道有沒有生效,還可以再答。
+    public func isAnswerUnproven(_ requestID: String) -> Bool {
+        unprovenRequestIDs.contains(requestID) && board.cards.contains { $0.id == requestID && $0.isAwaiting }
+    }
+
+    /// 提問或核准是哪裡來的。
+    func source(forRequest requestID: String) -> HostServiceProtocol.AgentRequestSource? {
+        board.cards.first { $0.id == requestID }?.request.source
     }
 
     public func answerQuestion(
@@ -287,11 +368,12 @@ public final class AgentRequestsModel {
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
         if question.terminalOnly == true { return .terminalOnly }
+        unprovenRequestIDs.remove(requestID)
         do {
             let result = try await host.answerQuestion(agentRequestID: requestID, action: action, answers: answers, note: note)
             defer { pruneDrafts() }
             switch result.outcome {
-            case .adopted:
+            case .adopted, .accepted:
                 board.markAnswered(requestID)
                 // 取消與先討論不是送出答案。
                 if action == .answer { confirmSent(requestID) }
@@ -303,7 +385,11 @@ public final class AgentRequestsModel {
             case .gone:
                 board.apply(.closed(id: requestID, outcome: .gone))
                 return .gone
-            case .unconfirmed, .accepted, .unrecognized, .timedOut:
+            case .unconfirmed where card.request.source == .agentSource, .unrecognized where card.request.source == .agentSource:
+                // 主機沒有收掉這張請求:重讀清單,還在就能再答(草稿留著)。
+                markUnproven(requestID)
+                return .unconfirmed(leftoverInput: result.leftoverInput == true)
+            case .unconfirmed, .unrecognized, .timedOut:
                 board.apply(.closed(id: requestID, outcome: .unconfirmed))
                 return .unconfirmed(leftoverInput: result.leftoverInput == true)
             }
@@ -315,6 +401,8 @@ public final class AgentRequestsModel {
             return .terminalOnly
         } catch HostServiceError.paneChanged {
             return .screenChanged
+        } catch AgentRequestError.changed {
+            return .requestChanged
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
@@ -322,15 +410,30 @@ public final class AgentRequestsModel {
             markOutcomeUnknown(requestID, cause: unknown.cause)
             return .unconfirmed(leftoverInput: false)
         } catch {
+            if let text = Self.rejection(error) { return .rejected(text) }
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
         }
     }
 
+    /// 主機明確沒做(來源不能用、拒收)時給使用者的白話說明;其他錯誤是 `nil`。
+    private static func rejection(_ error: any Error) -> String? {
+        switch error {
+        case HostServiceError.agentSourceUnavailable: HostErrorText.message(for: error)
+        case HerdrError.herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code): HostErrorText.message(for: error)
+        default: nil
+        }
+    }
+
+    private func markUnproven(_ requestID: String) {
+        unprovenRequestIDs.insert(requestID)
+        markOutcomeUnknown(requestID, cause: nil)
+    }
+
     /// 回答可能已寫出、沒收到回覆:卡片顯示無法確認,不自動重送;重新訂閱後依主機的清單更新。
-    private func markOutcomeUnknown(_ requestID: String, cause: any Error) {
+    private func markOutcomeUnknown(_ requestID: String, cause: (any Error)?) {
         board.markOutcomeUnknown(requestID)
-        if Self.isConnectionProblem(cause) { isOnline = false }
+        if let cause, Self.isConnectionProblem(cause) { isOnline = false }
         refreshing = Task { await self.refreshUnknownOutcomes() }
     }
 

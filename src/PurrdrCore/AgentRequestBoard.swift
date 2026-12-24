@@ -27,16 +27,21 @@ public enum PermissionChoice: Sendable, Equatable {
 public struct PermissionAnswerReceipt: Sendable, Equatable {
     /// 帶理由拒絕時,理由有沒有送到 Agent(`permission.answer.result.message_delivered`;Codex 才會有)。`nil` 是主機沒說。
     public var reasonDelivered: Bool?
-    /// 畫面來源的請求:主機送鍵與確認的期限到了,沒有確認結果(`permission.answer.result.outcome` 是 `timed_out`)。
-    public var timedOut: Bool
+    /// 主機回報的結果(畫面來源與其他來源才有);`nil` 是 hook 的請求,收下即完成。
+    public var outcome: HostServiceProtocol.PermissionAnswerOutcome?
+    /// `answered_elsewhere` 時實際選的選項文字;來源說不出是哪一個時是 `nil`。
+    public var actualOption: String?
+    /// 畫面來源的請求:主機送鍵與確認的期限到了,沒有確認結果。
+    public var timedOut: Bool { outcome == .timedOut }
 
-    public init(reasonDelivered: Bool? = nil, timedOut: Bool = false) {
+    public init(reasonDelivered: Bool? = nil, outcome: HostServiceProtocol.PermissionAnswerOutcome? = nil, actualOption: String? = nil) {
         self.reasonDelivered = reasonDelivered
-        self.timedOut = timedOut
+        self.outcome = outcome
+        self.actualOption = actualOption
     }
 
     public init(result: HostServiceProtocol.PermissionAnswerResult) {
-        self.init(reasonDelivered: result.messageDelivered, timedOut: result.outcome == .timedOut)
+        self.init(reasonDelivered: result.messageDelivered, outcome: result.outcome, actualOption: result.actualOption)
     }
 }
 
@@ -47,6 +52,8 @@ public enum AgentRequestError: Error, Equatable, Sendable {
     case terminalOnly
     /// 主機拒收拒絕理由(`invalid_message`:去空白後超過 2000 個字元);請求仍在等,可以改用短一點的理由再答。
     case reasonRejected
+    /// 請求已換成新的版本(`agent_request_changed`),這次的回答沒有生效;新的請求由主機推來。
+    case changed
 }
 
 /// 能收 Agent 請求、回答權限的主機服務連線。
@@ -83,6 +90,8 @@ public enum AgentRequestResolution: Sendable, Equatable {
     case deniedReasonNotDelivered
     /// 提問在這支裝置送出後,對話紀錄顯示實際答案與送出的不同(別處先答)。
     case answeredElsewhere(actual: [HostServiceProtocol.QuestionActualAnswer])
+    /// 核准在這次之前已經有別的回答,這次沒有生效;`option` 是實際選的。
+    case permissionAnsweredElsewhere(option: String?)
     case timedOut
     case gone
     case unconfirmed
@@ -92,7 +101,7 @@ public enum AgentRequestResolution: Sendable, Equatable {
     public var showsResult: Bool {
         switch self {
         case .answered, .answeredOnTerminal: false
-        case .deniedReasonNotDelivered, .answeredElsewhere, .timedOut, .gone, .unconfirmed: true
+        case .deniedReasonNotDelivered, .answeredElsewhere, .permissionAnsweredElsewhere, .timedOut, .gone, .unconfirmed: true
         }
     }
 
@@ -165,8 +174,11 @@ public struct AgentRequestBoard: Sendable, Equatable {
             open(request)
         case .closed(let id, let outcome):
             guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
-            // 提問在這支裝置送出後已拿到實際答案,之後的結束通知不蓋掉它。
-            if case .answeredElsewhere = cards[index].resolution { return }
+            // 這支裝置送出後已拿到實際答案,之後的結束通知不蓋掉它。
+            switch cards[index].resolution {
+            case .answeredElsewhere, .permissionAnsweredElsewhere: return
+            default: break
+            }
             let incoming = AgentRequestResolution(outcome: outcome)
             // 已回答而收掉的卡,重複或同義的結束通知(已回答、在電腦上答了、Agent 不再等)不讓它再冒出來;
             // 逾時與無法確認表示答案可能沒生效,使用者要知道,照常升級成要顯示的結果。
@@ -188,9 +200,9 @@ public struct AgentRequestBoard: Sendable, Equatable {
         cards[index].resolution = .answered
     }
 
-    /// 這支裝置送出提問後拿到的結果(只在還在等時採用)。
+    /// 這支裝置送出回答後拿到的結果。主機收掉卡片的通知可能比回覆早到,回覆說得比較清楚,照樣採用。
     public mutating func markResolved(_ id: String, as resolution: AgentRequestResolution) {
-        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].resolution?.showsResult != true else { return }
         cards[index].resolution = resolution
     }
 

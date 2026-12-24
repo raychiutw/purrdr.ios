@@ -142,10 +142,11 @@ actor DemoHostServiceSession: WebSocketSession {
                     requestId: request.requestId, code: .herdrUnavailable, message: "demo herdr not ready", herdrState: readiness)))
             }
             let isOrcaWorking = await host.isOrcaWorking
+            let isOrcaWaiting = await host.agentRequests.isWaiting(paneID: DemoTranscripts.orca.paneID)
             await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
                 guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
                 var result = Self.agentsList(from: snapshot, requestID: request.requestId)
-                if let state = host.agentSource { Self.appendOrca(to: &result, state: state, isWorking: isOrcaWorking) }
+                if let state = host.agentSource { Self.appendOrca(to: &result, state: state, isWorking: isOrcaWorking, isWaiting: isOrcaWaiting) }
                 return .agentsListResult(result)
             }
         case .paneSendKeys(let request):
@@ -1120,11 +1121,14 @@ actor DemoHostServiceSession: WebSocketSession {
             return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
         }
         await host.finishRequest(paneID: paneID)
+        let isSource = paneID == DemoTranscripts.orca.paneID
+        if isSource { await host.notifyAgentSourcesChanged() }
         // Codex 的拒絕理由是另以一則訊息送進同一輪:Demo 演出沒送到(`message_delivered: false`),畫面說明已拒絕但理由沒傳到。
         let isCodex = await host.agentRequests.isCodexRequest(request.agentRequestId)
         let reasonNotDelivered = isCodex && request.decision == .deny && request.message != nil
         reply(.permissionAnswerResult(.init(
-            requestId: request.requestId, agentRequestId: request.agentRequestId, messageDelivered: reasonNotDelivered ? false : nil)))
+            requestId: request.requestId, agentRequestId: request.agentRequestId, outcome: isSource ? .delivered : nil,
+            messageDelivered: reasonNotDelivered ? false : nil)))
     }
 
     private func answerQuestion(_ request: HostServiceProtocol.QuestionAnswer) async {
@@ -1133,6 +1137,7 @@ actor DemoHostServiceSession: WebSocketSession {
             return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
         }
         await host.recordQuestion(result.recorded, requestID: request.agentRequestId, paneID: result.paneID)
+        if result.paneID == DemoTranscripts.orca.paneID { await host.notifyAgentSourcesChanged() }
         reply(.questionAnswerResult(.init(
             requestId: request.requestId, agentRequestId: request.agentRequestId, outcome: result.outcome, actualAnswers: result.actualAnswers)))
     }
@@ -1397,14 +1402,15 @@ actor DemoHostServiceSession: WebSocketSession {
     /// 多來源的示範:一段在 Orca 裡的對話(能讀、送訊息、停止),沒有 herdr 的 Workspace 與 Tab。來源不可用時對話留著,
     /// 狀態未知、沒有能力與參照(purrdr.host#ADR-0042)。
     private static func appendOrca(
-        to result: inout HostServiceProtocol.AgentsListResult, state: HostServiceProtocol.AgentSourceState, isWorking: Bool
+        to result: inout HostServiceProtocol.AgentsListResult, state: HostServiceProtocol.AgentSourceState, isWorking: Bool,
+        isWaiting: Bool
     ) {
         let isAvailable = state == .available
         result.agents.append(.init(
-            paneId: DemoTranscripts.orca.paneID, workspaceId: "", tabId: "", agent: "claude", status: isAvailable ? (isWorking ? .working : .idle) : .unknown, titleIsDefault: false,
+            paneId: DemoTranscripts.orca.paneID, workspaceId: "", tabId: "", agent: "claude", status: isAvailable ? (isWaiting ? .blocked : isWorking ? .working : .idle) : .unknown, titleIsDefault: false,
             sessionTitle: "Tidy seed list", cwd: DemoTranscripts.orca.cwd,
             session: .init(source: "orca", agent: "claude", kind: "id", value: DemoTranscripts.orca.sessionID),
-            source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.read, .send, .stop] : [], conversation: isAvailable ? DemoTranscripts.orcaReference : nil))
+            source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.read, .send, .answer, .stop] : [], conversation: isAvailable ? DemoTranscripts.orcaReference : nil))
         // 另一個讀不了對話的:只能看畫面與輸入。
         result.agents.append(.init(
             paneId: DemoTranscripts.orcaTerminalPaneID, workspaceId: "", tabId: "", agent: "codex", status: isAvailable ? .idle : .unknown, titleIsDefault: false,

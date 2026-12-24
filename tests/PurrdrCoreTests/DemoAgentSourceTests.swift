@@ -54,7 +54,7 @@ struct DemoAgentSourceTests {
     func sendAndStop() async throws {
         let connection = Self.connection(.available)
         let chat = try #require(try await connection.readSnapshot().agents.first { $0.source != nil })
-        #expect(chat.source?.capabilities == [.read, .send, .stop])
+        #expect(chat.source?.capabilities == [.read, .send, .answer, .stop])
         let delivery = PromptDelivery(client: HerdrClient(connection: connection))
 
         #expect(await delivery.send("Add basil.", to: chat) == .delivered)
@@ -89,6 +89,40 @@ struct DemoAgentSourceTests {
         #expect(echo.bytes == Data("ls".utf8))
         #expect(echo.columns == 132)
         await terminal.release()
+        await connection.disconnect()
+    }
+
+    @Test("送出「ask approval」:一個核准,答了接一題提問,答完回到閒置")
+    func approvalThenQuestion() async throws {
+        let connection = Self.connection(.available)
+        let chat = try #require(try await connection.readSnapshot().agents.first { $0.source != nil })
+        let delivery = PromptDelivery(client: HerdrClient(connection: connection))
+        var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
+        _ = try await updates.next()
+
+        #expect(await delivery.send("ask approval", to: chat) == .delivered)
+
+        guard case .opened(let approval)? = try await updates.next() else { Issue.record("沒有核准"); return }
+        #expect(approval.paneId == chat.paneID)
+        #expect(approval.source == .agentSource)
+        #expect(approval.permission?.options.map(\.label) == ["Allow", "Allow for this session", "Stop"])
+        #expect(try await connection.readSnapshot().agents.first { $0.source != nil }?.status == .blocked)
+
+        let receipt = try await connection.answerPermission(agentRequestID: approval.agentRequestId, choice: .option(0))
+        #expect(receipt.outcome == .delivered)
+        var question: HostServiceProtocol.AgentRequest?
+        while question == nil {
+            guard let update = try await updates.next() else { break }
+            if case .opened(let opened) = update { question = opened }
+        }
+        let asked = try #require(question)
+        #expect(asked.source == .agentSource)
+        #expect(asked.question?.discussAvailable == false)
+
+        let result = try await connection.answerQuestion(
+            agentRequestID: asked.agentRequestId, action: .answer, answers: [.init(selected: ["Basil"])], note: nil)
+        #expect(result.outcome == .adopted)
+        #expect(try await connection.readSnapshot().agents.first { $0.source != nil }?.status == .idle)
         await connection.disconnect()
     }
 }
