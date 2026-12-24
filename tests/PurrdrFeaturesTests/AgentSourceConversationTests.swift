@@ -84,6 +84,26 @@ struct AgentSourceConversationTests {
         #expect(drafts.text(chatKey: Self.paneID, session: "s-later") == "hello")
     }
 
+    @Test("來源聊天不送只限 herdr Pane 的訊息(控制項、在場回報),還沒讀到快照時也一樣")
+    func noHerdrPaneRequests() async {
+        let page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        let fake = FakeHostConnection()
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [Self.chat([.read])]))
+        let host = ReferenceHost(base: fake, openPages: [page])
+        let model = ConversationModel(
+            client: HerdrClient(connection: host), transcripts: TranscriptReader(connection: host), paneID: Self.paneID,
+            knownSessionID: nil, knownAgent: Self.chat([.read]), cache: InMemoryConversationCache(), clock: TestClock().clock)
+        let once: Sleep = { _ in throw CancellationError() }
+
+        await model.reportPresence(sleep: once)
+        await model.poll()
+        await model.refreshControls()
+        await model.reportPresence(sleep: once)
+
+        #expect(await fake.typedCalls == ["readSnapshot"])
+    }
+
     private static func herdrPane(_ unready: HerdrUnreadiness?) -> HostSnapshot {
         var snapshot = HostSnapshot(
             version: "0.9.5",

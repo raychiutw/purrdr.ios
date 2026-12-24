@@ -636,6 +636,12 @@ public final class ConversationModel {
     private let knownSessionID: String?
     /// 列表已看到的對話目標(#661):讀主機狀態時就先並行定位。
     private let knownTarget: TranscriptTarget?
+    /// 列表看到的對話來源:第一份快照之前就知道不是 herdr 的 Pane。
+    private let knownSource: ConversationSource?
+    /// 這段對話能用哪些功能;讀到這個 Agent 之後以快照為準。
+    public var features: ConversationFeatures {
+        ConversationFeatures(source: currentAgent.map(\.source) ?? knownSource)
+    }
     private let drafts: DraftStore
     private let delivery: PromptDelivery
     private let safeSend: SafeSend
@@ -867,6 +873,7 @@ public final class ConversationModel {
         self.paneID = paneID
         self.knownSessionID = knownSessionID
         self.knownTarget = knownTarget ?? knownAgent?.transcriptTarget
+        self.knownSource = knownAgent?.source
         self.timings = links.operationTimings
         self.diagnosticEvents = links.diagnosticEvents
         self.clock = clock
@@ -932,7 +939,7 @@ public final class ConversationModel {
             if snapshot == nil { snapshot = try? await client.snapshot() }
             agent = snapshot?.agents.first { $0.paneID == paneID }
         }
-        guard let agent else { return nil }
+        guard let agent, ConversationFeatures(source: agent.source).herdrPane else { return nil }
         switch AgentCatalog.profile(forHerdrName: agent.kind).transcript?.slashMenu ?? .none {
         case .none:
             return nil
@@ -1123,7 +1130,7 @@ public final class ConversationModel {
     /// 讀不到(沒有檔案、未安裝、舊版主機服務、連線錯誤)一律清成 `nil`,畫面退回對話紀錄算法、不空白。
     package func refreshSessionStatusIfDue() async {
         let reader = agentKind.flatMap { agentSessionStatusReaders[AgentID(herdrName: $0)] } ?? sessionStatusReader
-        guard let reader, feed.dialect?.readsSessionStatus == true, let session = boundSessionID ?? knownSessionID,
+        guard features.herdrPane, let reader, feed.dialect?.readsSessionStatus == true, let session = boundSessionID ?? knownSessionID,
               ClaudeSessionStatus.isValidSessionID(session) else {
             sessionStatus = nil
             if isSessionStatusLoading { isSessionStatusLoading = false }
@@ -1219,7 +1226,7 @@ public final class ConversationModel {
         workingScreenDue = workingScreenReads.allowsRead(isWorking: agentStatus == .working, at: clock.now())
         // 這一輪要主機判讀的項目一次宣告,合成一個 `pane.screen_state` 請求(結構上一輪最多一次)。
         // 其他來源沒有 herdr Pane,不讀畫面。
-        screens.declare(agent.source == nil ? screenStateWants(for: agent) : [])
+        screens.declare(features.herdrPane ? screenStateWants(for: agent) : [])
         title = AgentRowText.title(for: agent, siblings: snapshot.siblings(of: agent))
         tabName = AgentListProjection.tabPosition(of: agent.tabID, in: snapshot).map { AgentListProjection.tabName(label: $0.tab.label, position: $0.position) } ?? ""
         if agent.source != nil {
@@ -1347,7 +1354,7 @@ public final class ConversationModel {
 
     /// herdr 整合只談 herdr 的 Agent:其他來源沒有種類可言。
     private var integrationKind: String? {
-        guard let agent = currentAgent, agent.source == nil, !agent.kind.isEmpty else { return nil }
+        guard features.herdrPane, let agent = currentAgent, !agent.kind.isEmpty else { return nil }
         return agent.kind
     }
 
@@ -1428,7 +1435,7 @@ public final class ConversationModel {
 
     /// 提問卡出現時讀一次整合狀態(讀過就不再讀);沒設定好就自動送一次啟用,卡片顯示「正在設定…」。
     public func prepareQuestionIntegration() async {
-        guard currentAgent?.source == nil else { return }
+        guard features.herdrPane else { return }
         await agentIntegration?.refreshIfNeeded()
         guard let integration = agentIntegration, let kind = integrationKind else { return }
         let id = AgentID(herdrName: kind)
@@ -1657,6 +1664,7 @@ public final class ConversationModel {
     public func reportPresence(sleep: @escaping Sleep) async {
         while !Task.isCancelled {
             let nowMillis = UInt64(max(0, clock.now().timeIntervalSince1970 * 1000))
+            guard features.herdrPane else { return }
             // herdr 忽略不大於上次的 seq(即使過了 TTL):以時鐘起算並保持單調(R-H22)。
             let seq = presenceSequence.next(nowMilliseconds: nowMillis)
             // 目前模型與控制項同一個來源(主機的 `agent.controls`),不另讀對話紀錄 metadata。
@@ -2325,6 +2333,7 @@ public final class ConversationModel {
     /// 向主機讀一次這個 Pane 的控制狀態。主機服務太舊(沒宣告 `agent_controls`)時記下、顯示更新提示;
     /// 其他失敗(連線、Pane 不見)沿用上次的值。
     public func refreshControls() async {
+        guard features.herdrPane else { return }
         controlsStale = false
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
