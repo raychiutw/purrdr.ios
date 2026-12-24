@@ -130,10 +130,11 @@ struct WorkspaceRowContext {
     var tab: TabTarget?
 
     init?(paneID: String, snapshot: HostSnapshot?) {
-        guard let snapshot, let agent = snapshot.agents.first(where: { $0.paneID == paneID }) else { return nil }
+        guard let snapshot, let agent = snapshot.agents.first(where: { $0.paneID == paneID }), let workspaceID = agent.workspaceID
+        else { return nil }
         self.agent = agent
-        let label = snapshot.workspaces.first { $0.id == agent.workspaceID }?.label ?? agent.workspaceID
-        workspace = WorkspaceTarget(workspaceID: agent.workspaceID, label: label, snapshot: snapshot)
+        let label = snapshot.workspaces.first { $0.id == workspaceID }?.label ?? workspaceID
+        workspace = WorkspaceTarget(workspaceID: workspaceID, label: label, snapshot: snapshot)
         tab = TabTarget(tabID: agent.tabID, snapshot: snapshot, workspaceLabel: label)
     }
 }
@@ -145,7 +146,7 @@ extension View {
     /// Tab 可能有多個 Agent:釘選與靜音作用在底下所有 Agent 的聊天(`sessionIDs`,沒有 session 時不顯示)。
     /// 改名改的是這個 Tab;Workspace 的改名、關閉等在同一個選單(單一列表沒有段落標題,#1224)。`tab` 為 nil(沒有 Tab 的 pane)時沒有改名項目。
     func workspaceActionsMenu(
-        _ target: WorkspaceTarget, tab: TabTarget?, host: HostSelection, snapshot: HostSnapshot?, presentation: WorkspacePresentation,
+        _ target: WorkspaceTarget?, tab: TabTarget?, host: HostSelection, snapshot: HostSnapshot?, presentation: WorkspacePresentation,
         chats: TabChatActions? = nil, openInNewWindow: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil,
         newChatHere: (() -> Void)? = nil, includesWorkspaceActions: Bool = false, liveActivity: LiveActivityTabAction? = nil
     ) -> some View {
@@ -155,9 +156,12 @@ extension View {
             let isReadOnly = actions?.isReadOnly ?? false
             let buttons = WorkspaceButtons(
                 target: target, host: host, snapshot: snapshot, presentation: presentation, isReadOnly: isReadOnly, anchorTabID: tab?.tabID)
-            let level = WorkspaceMenuLevel.tab(
-                hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil,
-                canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions, hasLiveActivity: liveActivity != nil)
+            // 沒有 Workspace(`target` 為 `nil`)的對話只有新視窗、釘選與靜音。
+            let level = target == nil
+                ? WorkspaceMenuLevel.standalone(hasNewWindow: openInNewWindow != nil, hasChats: chats != nil)
+                : WorkspaceMenuLevel.tab(
+                    hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil,
+                    canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions, hasLiveActivity: liveActivity != nil)
             // 項目由 `WorkspaceMenuLevel` 一處決定(#536);「版面圖」前的分隔線只在前面有新視窗或釘選靜音時出現。
             ForEach(level.entries, id: \.self) { entry in
                 if entry == .showLayout, openInNewWindow != nil || chats != nil { Divider() }
@@ -202,7 +206,8 @@ extension View {
 /// Agent 列與 Spaces 的 Tab 列共用的 workspace 動作按鈕。
 @MainActor
 private struct WorkspaceButtons {
-    let target: WorkspaceTarget
+    /// `nil` 是沒有 Workspace 的對話:Workspace 層級的按鈕不畫。
+    let target: WorkspaceTarget?
     let host: HostSelection
     let snapshot: HostSnapshot?
     let presentation: WorkspacePresentation
@@ -272,7 +277,7 @@ private struct WorkspaceButtons {
     func renameWorkspace(showsCurrent: Bool) -> some View {
         Button { askWorkspaceName() } label: {
             Text("Rename Workspace…")
-            if showsCurrent { Text("Current: \(target.label)") }
+            if showsCurrent, let target { Text("Current: \(target.label)") }
             Image(systemName: "pencil")
         }
         .accessibilityIdentifier("menu.renameWorkspace")
@@ -311,6 +316,7 @@ private struct WorkspaceButtons {
     }
 
     func askWorkspaceName() {
+        guard let target else { return }
         presentation.host = host
         presentation.renameFailure = nil
         presentation.renameText = target.label
@@ -320,6 +326,7 @@ private struct WorkspaceButtons {
     func close(title: LocalizedStringKey, role: ButtonRole?) -> some View {
         Button(title, systemImage: "xmark.circle", role: role) {
             presentation.host = host
+            guard let target else { return }
             presentation.closeRequest = .init(
                 workspaceID: target.workspaceID, label: target.label, sessionIDs: target.sessionIDs, anchorTabID: anchorTabID)
         }
@@ -329,6 +336,7 @@ private struct WorkspaceButtons {
     func showLayout() -> some View {
         Button("Show Layout", systemImage: "rectangle.split.3x1") {
             // 版面在推入當下取 snapshot,不即時更新(行為規格 F4)。
+            guard let target else { return }
             presentation.host = host
             presentation.layoutRoute = SpacesLayoutRoute(host: host, workspaceID: target.workspaceID, tabID: nil, title: target.label)
         }
@@ -336,6 +344,7 @@ private struct WorkspaceButtons {
 
     func newWorktree() -> some View {
         Button("New Worktree…", systemImage: "arrow.triangle.branch") {
+            guard let target else { return }
             presentation.host = host
             presentation.sheet = .worktree(workspaceID: target.workspaceID, label: target.label)
         }
@@ -559,13 +568,13 @@ struct NewWorktreeSheet: View {
 /// 關閉 Workspace 的確認(#625、#1224):掛在觸發的那一列上,錨定在那一列;同一個 Workspace 的其他列不顯示。
 private struct CloseWorkspaceDialog: ViewModifier {
     @Bindable var presentation: WorkspacePresentation
-    let target: WorkspaceTarget
+    let target: WorkspaceTarget?
     /// 這個修飾符掛在哪一列(`nil` 表示沒有列);請求的 `anchorTabID` 相同才顯示。
     let anchorTabID: String?
     let actions: WorkspaceActionsModel?
 
     private func matches(_ request: WorkspacePresentation.CloseRequest?) -> Bool {
-        request?.workspaceID == target.workspaceID && request?.anchorTabID == anchorTabID
+        request != nil && request?.workspaceID == target?.workspaceID && request?.anchorTabID == anchorTabID
     }
 
     func body(content: Content) -> some View {

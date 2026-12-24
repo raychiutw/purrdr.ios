@@ -57,7 +57,7 @@ struct SpacesSectionsContent: View {
 
     /// 長按選單的「即時動態」項目:只有有 Agent 聊天的 Tab 才有(終端機沒有狀態可顯示)。
     private func liveActivityAction(_ tab: SpacesTab) -> LiveActivityTabAction? {
-        guard tab.agent != nil else { return nil }
+        guard tab.agent != nil, !tab.isStandalone else { return nil }
         return LiveActivityTabAction(
             selection: model.liveActivity, choice: Self.liveActivityChoice(for: tab), requestReplace: { replacingLiveActivity = tab })
     }
@@ -66,17 +66,18 @@ struct SpacesSectionsContent: View {
     /// Workspace 資訊取自 Tab 自己(投影時填入),所以不受主機篩選影響。
     private func actionableRow(_ tab: SpacesTab, justNow: Bool = false) -> some View {
         let host = tab.host
-        let workspaceID = tab.location?.workspaceID ?? ""
-        let workspace = tab.location?.workspace ?? workspaceID
+        // 沒有 Workspace 的對話(`workspaceID` 為 `nil`):只有新視窗、釘選與靜音。
+        let workspaceID = tab.location?.workspaceID
+        let workspace = tab.location?.workspace ?? ""
         return tabRow(tab, host: host, justNow: justNow)
             .workspaceActionsMenu(
-                WorkspaceTarget(workspaceID: workspaceID, label: workspace, snapshot: model.snapshot(for: host)),
-                tab: TabTarget(tabID: tab.key, snapshot: model.snapshot(for: host), workspaceLabel: workspace),
+                workspaceID.map { WorkspaceTarget(workspaceID: $0, label: workspace, snapshot: model.snapshot(for: host)) },
+                tab: workspaceID.flatMap { _ in TabTarget(tabID: tab.key, snapshot: model.snapshot(for: host), workspaceLabel: workspace) },
                 host: host, snapshot: model.snapshot(for: host), presentation: presentation,
                 chats: TabChatActions(actions: model.actions(for: host), sessionIDs: tab.chatSessionIDs),
                 openInNewWindow: newWindowAction(tab, host: host),
                 actions: model.actions(for: host),
-                newChatHere: newChatHere(host: host, workspaceID: workspaceID), includesWorkspaceActions: true,
+                newChatHere: workspaceID.flatMap { newChatHere(host: host, workspaceID: $0) }, includesWorkspaceActions: true,
                 liveActivity: liveActivityAction(tab))
             .accessibilityIdentifier("spaces.tab.\(tab.id)")
     }

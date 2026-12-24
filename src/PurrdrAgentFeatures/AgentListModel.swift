@@ -307,6 +307,8 @@ public struct AgentRow: Identifiable, Equatable, Sendable {
     public var progress: AgentProgress?
     /// 所在 Tab 的名稱(#475):人取的名稱,沒有時「Tab N」;snapshot 沒帶 Tab 時空字串。
     public var tabName: String
+    /// 沒有 Workspace 與 Tab 的對話(自成一列):不能進即時動態,沒有 Workspace 的操作。
+    public var isStandalone = false
 
     /// 主機身分 + pane id:不同主機的同一個 pane id 是不同的列(Agent 的穩定身分;UI 測試的列識別碼是 `spaces.tab.<主機>/<tab>`)。
     public var id: String { "\(host.storedValue)/\(paneID)" }

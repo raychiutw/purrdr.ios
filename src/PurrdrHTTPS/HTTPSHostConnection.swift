@@ -610,7 +610,7 @@ public actor HTTPSHostConnection: HostConnection {
                 try await opened.request {
                     .hello(.init(
                         requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge,
-                        acceptsHerdrState: true, deviceName: deviceName))
+                        acceptsHerdrState: true, acceptsAgentSources: true, deviceName: deviceName))
                 }
             }
         } catch HerdrError.deadlineExceeded {

@@ -6,16 +6,17 @@ public struct SpacesSection: Identifiable, Equatable, Sendable {
     public var host: HostSelection
     public var hostName: String
     public var hostIcon: HostIcon
-    public var workspaceID: String
-    /// Workspace 名稱(沒有時是 workspace id)。
+    /// `nil` 是沒有 Workspace 的對話(依來源名稱一段)。
+    public var workspaceID: String?
+    /// Workspace 名稱(沒有時是 workspace id);沒有 Workspace 時是來源名稱。
     public var workspace: String
     public var tabs: [SpacesTab]
 
     /// 主機身分 + workspace id(`w1` 在每台主機都有)。
-    public var id: String { "\(host.storedValue)/\(workspaceID)" }
+    public var id: String { "\(host.storedValue)/\(workspaceID ?? "source/\(workspace)")" }
 
     public init(
-        host: HostSelection, hostName: String, hostIcon: HostIcon, workspaceID: String, workspace: String, tabs: [SpacesTab]
+        host: HostSelection, hostName: String, hostIcon: HostIcon, workspaceID: String?, workspace: String, tabs: [SpacesTab]
     ) {
         self.host = host
         self.hostName = hostName
@@ -45,10 +46,11 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
 
     public struct Location: Equatable, Sendable {
         public var hostName: String
-        public var workspaceID: String
+        public var workspaceID: String?
+        /// Workspace 名稱;沒有 Workspace 時是來源名稱。
         public var workspace: String
 
-        public init(hostName: String, workspaceID: String, workspace: String) {
+        public init(hostName: String, workspaceID: String?, workspace: String) {
             self.hostName = hostName
             self.workspaceID = workspaceID
             self.workspace = workspace
@@ -82,6 +84,8 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public var pinnedAt: Date?
 
     public var id: String { "\(host.storedValue)/\(key)" }
+    /// 沒有 Workspace 與 Tab 的對話。
+    public var isStandalone: Bool { agent?.isStandalone == true }
 
     /// 「在新視窗開啟」要開的內容。
     public struct WindowOpening: Equatable, Sendable {
@@ -177,7 +181,7 @@ extension AgentListProjection {
         sources.flatMap { source -> [SpacesSection] in
             guard let snapshot = source.snapshot else { return [] }
             var workspaceIDs = snapshot.workspaces.sorted { $0.number < $1.number }.map(\.id)
-            for id in snapshot.agents.map(\.workspaceID) + snapshot.panes.map(\.workspaceID) where !workspaceIDs.contains(id) {
+            for id in snapshot.agents.compactMap(\.workspaceID) + snapshot.panes.map(\.workspaceID) where !workspaceIDs.contains(id) {
                 workspaceIDs.append(id)
             }
             // 先依 workspace 分組一次,各段只拿自己的 agent、pane 與 Tab(#583)。
@@ -185,7 +189,7 @@ extension AgentListProjection {
             let panesByWorkspace = Dictionary(grouping: snapshot.panes, by: \.workspaceID)
             let tabsByWorkspace = Dictionary(grouping: snapshot.tabs, by: \.workspaceID)
             let labels = Dictionary(snapshot.workspaces.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
-            return workspaceIDs.compactMap { workspaceID in
+            let sections = workspaceIDs.compactMap { workspaceID -> SpacesSection? in
                 let tabs = spacesTabs(
                     workspaceID: workspaceID, source: source, agents: agentsByWorkspace[workspaceID] ?? [],
                     panes: panesByWorkspace[workspaceID] ?? [], snapshotTabs: tabsByWorkspace[workspaceID] ?? [], visible: visible)
@@ -200,7 +204,43 @@ extension AgentListProjection {
                 return SpacesSection(
                     host: source.host, hostName: source.name, hostIcon: source.icon, workspaceID: workspaceID, workspace: label, tabs: located)
             }
+            return sections + standaloneSections(source: source, snapshot: snapshot, visible: visible)
         }
+    }
+
+    /// 沒有 Workspace 的對話:每則自成一列,依來源名稱分段(段名就是列上「主機 · 」後面的字)。
+    private static func standaloneSections(source: Source, snapshot: HostSnapshot, visible: Set<ChatRoute>) -> [SpacesSection] {
+        let standalone = snapshot.agents.filter { $0.workspaceID == nil }
+        var names: [String] = []
+        for agent in standalone where !names.contains(AgentRowText.workspaceName(for: agent)) {
+            names.append(AgentRowText.workspaceName(for: agent))
+        }
+        return names.map { name in
+            let tabs = standalone.filter { AgentRowText.workspaceName(for: $0) == name }.map { agent -> SpacesTab in
+                var tab = paneRow(key: agent.paneID, agents: [agent], siblings: [agent], pane: nil, source: source, visible: visible)
+                tab.location = SpacesTab.Location(hostName: source.name, workspaceID: nil, workspace: name)
+                return tab
+            }
+            return SpacesSection(host: source.host, hostName: source.name, hostIcon: source.icon, workspaceID: nil, workspace: name, tabs: tabs)
+        }
+    }
+
+    /// 沒有 Tab 的一列(herdr 沒回報 Tab 的 pane,或其他來源的對話)。
+    private static func paneRow(
+        key: String, agents: [Agent], siblings: [Agent], pane: Pane?, source: Source, visible: Set<ChatRoute>
+    ) -> SpacesTab {
+        let host = source.host
+        let title = agents.first.map { AgentRowText.title(for: $0, siblings: siblings) }
+            ?? pane.map { TerminalRow(pane: $0, host: host, hostLabel: nil).program } ?? ""
+        return SpacesTab(
+            host: host, key: key, title: title, target: .pane(ChatRoute(host: host, paneID: key)),
+            avatar: avatar(for: agents, source: source, visible: visible),
+            searchTerms: agents.map { AgentRowText.title(for: $0, siblings: siblings) },
+            agent: agents.first.map { representative($0, siblings: siblings, source: source, visible: visible) },
+            chatSessionIDs: agents.compactMap(\.sessionID),
+            pinnedAt: pinnedAt(of: agents.compactMap(\.sessionID), in: source.preferences),
+            blockedPaneIDs: agents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
+            shellActivity: agents.isEmpty ? pane.flatMap { shellActivity(of: [$0]) } : nil)
     }
 
     /// 一個 workspace 的 Tab 列：herdr 回報的 Tab(有 pane 的才列),加上沒有 Tab 的 pane(各自一列)。
@@ -241,18 +281,8 @@ extension AgentListProjection {
         }
         let known = Set(tabs.map(\.id))
         for pane in panes where tabID(of: pane).map({ !known.contains($0) }) ?? true {
-            let title = agentByPane[pane.id].map { AgentRowText.title(for: $0, siblings: agents) }
-                ?? TerminalRow(pane: pane, host: host, hostLabel: nil).program
-            let paneAgents = agents.filter { $0.paneID == pane.id }
-            rows.append(SpacesTab(
-                host: host, key: pane.id, title: title, target: .pane(ChatRoute(host: host, paneID: pane.id)),
-                avatar: avatar(for: paneAgents, source: source, visible: visible),
-                searchTerms: paneAgents.map { AgentRowText.title(for: $0, siblings: agents) },
-                agent: paneAgents.first.map { representative($0, siblings: agents, source: source, visible: visible) },
-                chatSessionIDs: paneAgents.compactMap(\.sessionID),
-                pinnedAt: pinnedAt(of: paneAgents.compactMap(\.sessionID), in: source.preferences),
-                blockedPaneIDs: paneAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
-                shellActivity: paneAgents.isEmpty ? shellActivity(of: [pane]) : nil))
+            rows.append(paneRow(
+                key: pane.id, agents: agents.filter { $0.paneID == pane.id }, siblings: agents, pane: pane, source: source, visible: visible))
         }
         return rows
     }
