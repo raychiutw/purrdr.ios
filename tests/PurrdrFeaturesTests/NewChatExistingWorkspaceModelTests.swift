@@ -77,7 +77,7 @@ struct NewChatExistingWorkspaceModelTests {
         #expect(await host.executions.isEmpty)
     }
 
-    @Test("選了既有 Workspace:不必填資料夾,有第一則訊息就能開始;顯示它的資料夾")
+    @Test("選了既有 Workspace:不必填資料夾也不必填訊息就能開始;顯示它的資料夾")
     func existingNeedsNoFolder() async {
         let model = await Self.loaded()
         model.agent = .claude
@@ -85,8 +85,6 @@ struct NewChatExistingWorkspaceModelTests {
 
         #expect(model.folder.isEmpty)
         #expect(model.selectedWorkspace?.folder == "/Users/demo/Projects/garden-journal")
-        #expect(!model.canStart, "還沒有第一則訊息")
-        model.message = "Hi"
         #expect(model.canStart)
         model.placement = .newWorkspace
         #expect(!model.canStart, "回到新的 Workspace 又要填資料夾")

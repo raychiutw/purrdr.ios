@@ -220,6 +220,67 @@ struct FileOperationsModelTests {
         #expect(ops.outcome == .init(action: .moved, succeeded: 1, failures: []))
     }
 
+    @Test("目的地的路徑列:從允許的根目錄開始,範圍外的上層不列;可點回上面那一層")
+    func destinationPathStartsAtAllowedRoot() async throws {
+        let env = await Self.loaded()
+        let ops = try #require(env.model.fileOperations)
+        ops.beginTransfer(.move, names: ["notes.txt"])
+        let picker = try #require(ops.transfer?.picker)
+        await picker.load()
+        await picker.open("ledger")
+
+        #expect(picker.breadcrumbs.map(\.path) == [Self.home, "\(Self.home)/ledger"])
+        await picker.go(to: try #require(picker.breadcrumbs.first))
+        #expect(picker.path == Self.home)
+        #expect(picker.breadcrumbs.map(\.path) == [Self.home])
+    }
+
+    @Test("打不開的目的地不能選;往上一層可以離開")
+    func failedDestinationCannotBeChosen() async throws {
+        let env = await Self.loaded()
+        let ops = try #require(env.model.fileOperations)
+        ops.beginTransfer(.move, names: ["notes.txt"])
+        let picker = try #require(ops.transfer?.picker)
+        await picker.load()
+        await picker.open("missing")
+
+        #expect(!picker.canChoose)
+        await ops.confirmTransfer()
+        #expect(env.operations.calls.isEmpty)
+        await picker.goUp()
+        #expect(picker.path == Self.home)
+        #expect(picker.canChoose)
+    }
+
+    @Test("換目的地的途中不能確認:讀完、畫面換上之後才會移動")
+    func cannotConfirmWhileOpeningDestination() async throws {
+        let env = await Self.loaded()
+        let ops = try #require(env.model.fileOperations)
+        ops.beginTransfer(.move, names: ["notes.txt"])
+        let picker = try #require(ops.transfer?.picker)
+        await picker.load()
+
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let (arrived, arrive) = AsyncStream<Void>.makeStream()
+        env.files.setBeforeList {
+            arrive.finish()
+            for await _ in gate {}
+        }
+        let opening = Task { await picker.open("ledger") }
+        for await _ in arrived {}
+        #expect(picker.path == Self.home)
+        #expect(!picker.canChoose)
+        await ops.confirmTransfer()
+        #expect(env.operations.calls.isEmpty)
+        #expect(ops.transfer != nil)
+
+        release.finish()
+        await opening.value
+        env.files.setBeforeList(nil)
+        await ops.confirmTransfer()
+        #expect(env.operations.calls == [.move(paths: ["\(Self.home)/notes.txt"], destination: "\(Self.home)/ledger")])
+    }
+
     @Test("複製:逐項結果;同名被主機拒絕的列在失敗項目")
     func copyReportsFailures() async throws {
         let env = await Self.loaded()

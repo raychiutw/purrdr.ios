@@ -123,7 +123,113 @@ struct NewChatModelTests {
         #expect(picker.chosenPath == "/Users")
     }
 
+    @Test("換資料夾時留著目前的清單,新的清單到了才換上(不閃成空白或灰條)")
+    func keepsCurrentListingWhileOpening() async {
+        let base = ScriptedNewChatFolders()
+        await base.expect("", Self.listing("/Users/demo", ["ledger"]))
+        await base.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", []))
+        let folders = HeldNewChatFolders(base)
+        let picker = FolderPickerModel(folders: folders, start: nil)
+        await picker.load()
+
+        await folders.hold()
+        let opening = Task { await picker.open("ledger") }
+        await folders.waitUntilHeld()
+        #expect(picker.state == .loaded(Self.listing("/Users/demo", ["ledger"])))
+        #expect(picker.breadcrumbs.map(\.title) == ["~"])
+
+        await folders.release()
+        await opening.value
+        #expect(picker.chosenPath == "/Users/demo/ledger")
+    }
+
+    @Test("換資料夾的途中不能按 ✓,讀完才可以選")
+    func cannotConfirmWhileOpening() async {
+        let base = ScriptedNewChatFolders()
+        await base.expect("", Self.listing("/Users/demo", ["ledger"]))
+        await base.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", []))
+        let folders = HeldNewChatFolders(base)
+        let picker = FolderPickerModel(folders: folders, start: nil)
+        await picker.load()
+        #expect(picker.confirmablePath == "/Users/demo")
+
+        await folders.hold()
+        let opening = Task { await picker.open("ledger") }
+        await folders.waitUntilHeld()
+        #expect(picker.isLoading)
+        #expect(picker.confirmablePath == nil)
+
+        await folders.release()
+        await opening.value
+        #expect(picker.confirmablePath == "/Users/demo/ledger")
+    }
+
+    @Test("連點兩個資料夾:晚到的舊結果不會蓋掉後來選的")
+    func lateResultIsDiscarded() async {
+        let base = ScriptedNewChatFolders()
+        await base.expect("", Self.listing("/Users/demo", ["ledger", "photos"]))
+        await base.expect("/Users/demo/photos", Self.listing("/Users/demo/photos", []))
+        await base.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", []))
+        let folders = HeldNewChatFolders(base)
+        let picker = FolderPickerModel(folders: folders, start: nil)
+        await picker.load()
+
+        await folders.hold()
+        let first = Task { await picker.open("ledger") }
+        await folders.waitUntilHeld()
+        await folders.letNewRequestsThrough()
+        await picker.open("photos")
+        #expect(picker.confirmablePath == "/Users/demo/photos")
+
+        await folders.release()
+        await first.value
+        #expect(picker.confirmablePath == "/Users/demo/photos")
+    }
+
+    @Test("打不開的資料夾:路徑列停在那裡,可以往上一層離開")
+    func canLeaveAFolderThatFailed() async {
+        let folders = ScriptedNewChatFolders()
+        await folders.expect("", Self.listing("/Users/demo", ["private"]))
+        await folders.expect("/Users/demo/private", failure: DirectoryListError.unreadable)
+        await folders.expect("/Users/demo", Self.listing("/Users/demo", ["private"]))
+        let picker = FolderPickerModel(folders: folders, start: nil)
+        await picker.load()
+        await picker.open("private")
+
+        #expect(picker.chosenPath == nil, "打不開的不能選")
+        #expect(picker.breadcrumbs.map(\.title) == ["~", "private"])
+        #expect(picker.canGoUp)
+        await picker.goUp()
+        #expect(picker.chosenPath == "/Users/demo")
+    }
+
     // MARK: - 表單
+
+    @Test("第一則訊息留空:照樣開始,不送出任何訊息,也沒有要放回輸入框的文字")
+    func startsWithoutFirstMessage() async {
+        let host = FakeHost()
+        await host.expect(Self.bridge, reply: Self.reply(Self.created))
+        await host.expect(Self.bridge, reply: Self.reply(#"{"id":"purrdr:agent.start","result":{"type":"agent_started","agent":{"pane_id":"w4:p1"},"argv":["claude"]}}"#))
+        let model = Self.model(host)
+        model.folder = "~/ledger"
+
+        #expect(await model.start() == CreatedWorkspace(workspaceID: "w4", rootPaneID: "w4:p1"))
+        #expect(model.unsentMessage == nil)
+        #expect(await host.executions.count == 2)
+    }
+
+    @Test("主機回同名錯誤:說明白話,不把主機的英文原文給使用者")
+    func nameTakenIsPlainLanguage() async {
+        let host = FakeHost()
+        await host.expect(Self.bridge, reply: Self.reply(Self.created))
+        await host.expect(Self.bridge, reply: Self.herdrError(
+            "agent.start", code: "agent_name_taken", message: "agent name ray is already used; candidates: terminal_id=t1"))
+        let model = Self.model(host)
+        model.folder = "~/ledger"
+
+        #expect(await model.start() == nil)
+        #expect(model.error == String(localized: "Another agent on the host is using the same name. Try again."))
+    }
 
     static let created = #"{"id":"purrdr:workspace.create","result":{"type":"workspace_created","workspace":{"workspace_id":"w4","number":4,"label":"ledger","focused":false,"pane_count":1,"tab_count":1,"active_tab_id":"w4:t1","agent_status":"unknown"},"tab":{"tab_id":"w4:t1","workspace_id":"w4","number":1,"label":"1","focused":false,"pane_count":1,"agent_status":"unknown"},"root_pane":{"pane_id":"w4:p1","terminal_id":"term_0009","workspace_id":"w4","tab_id":"w4:t1","focused":false,"agent_status":"unknown","revision":0}}}"#
 
@@ -131,16 +237,14 @@ struct NewChatModelTests {
         FakeReply(stdout: Data(json.utf8) + [0x0A], trigger: .afterStdinLine)
     }
 
-    @Test("預設 Claude Code(#272,原型):資料夾與第一則訊息都填了才能開始")
+    @Test("預設 Claude Code(#272,原型):有資料夾就能開始,第一則訊息可以留空")
     func defaults() {
         let model = Self.model(FakeHost())
 
         #expect(model.agent == .claude)
         #expect(!model.canStart)
         model.folder = "~/ledger"
-        #expect(!model.canStart, "沒有第一則訊息不能開始")
-        model.message = "  "
-        #expect(!model.canStart)
+        #expect(model.canStart, "第一則訊息可以之後再打")
         model.message = "Fix the CSV quoting"
         #expect(model.canStart)
         model.folder = "  "
@@ -264,7 +368,7 @@ struct NewChatModelTests {
             == "The agent quit before it was ready. Try again, or check the host’s terminal.")
     }
 
-    @Test("其他 herdr 錯誤保留原文")
+    @Test("其他 herdr 錯誤:先說白話,再附主機回報的原文")
     func otherHerdrErrorKeepsMessage() async {
         let host = FakeHost()
         await host.expect(Self.bridge, reply: Self.herdrError("workspace.create", code: "something", message: "herdr says no"))
@@ -273,7 +377,7 @@ struct NewChatModelTests {
 
         model.message = "Fix the CSV quoting"
         #expect(await model.start() == nil)
-        #expect(model.error == "herdr says no")
+        #expect(model.error == String(localized: "Couldn’t start this on the host. It says:\n\("herdr says no")"))
     }
 
     @Test("從資料夾瀏覽挑的資料夾填進表單;瀏覽從表單目前的資料夾開始")

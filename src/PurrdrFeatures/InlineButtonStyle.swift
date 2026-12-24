@@ -42,7 +42,7 @@ enum InlineButtonAppearance {
 }
 
 /// 頁內按鈕:文字按鈕用系統 `.borderless`,實心用系統 `.borderedProminent` 膠囊,按下與按鈕形狀都交給系統。
-/// 停用的實心沿用中性灰外觀(#812);進行中的轉圈與改字由呼叫端放進 label。
+/// 停用的實心沿用中性灰外觀(#812),與啟用時同寬同高;進行中用 `BusyButtonLabel`。
 private struct InlineButtonModifier: ViewModifier {
     let kind: InlineButtonKind
     let size: InlineButtonSize
@@ -61,7 +61,7 @@ private struct InlineButtonModifier: ViewModifier {
         if isEnabled {
             sized(content.solidCapsuleButton(fill: AnyShapeStyle(.palette(.accent)), onFill: AnyShapeStyle(.palette(.onAccent))))
         } else {
-            sized(content.buttonStyle(DisabledProminentButtonStyle(minHeight: size.height)))
+            sized(content.buttonStyle(DisabledProminentButtonStyle(minHeight: size.height, maxWidth: size == .standard ? .infinity : nil)))
         }
     }
 
@@ -80,6 +80,24 @@ private struct InlineButtonModifier: ViewModifier {
                 .frame(minWidth: size.hitTarget, minHeight: size.hitTarget)
                 .contentShape(.interaction, Rectangle())
         }
+    }
+}
+
+/// 主要按鈕進行中的內容:原本的字留著位置、上面疊系統的小型進度指示,按鈕大小不變(按鈕本身不要停用,用 `allowsHitTesting` 擋)。
+struct BusyButtonLabel: View {
+    let title: LocalizedStringKey
+    /// 進行中 VoiceOver 念的文字。
+    let busyTitle: LocalizedStringKey
+    let isBusy: Bool
+
+    var body: some View {
+        Text(title)
+            .opacity(isBusy ? 0 : 1)
+            .overlay {
+                if isBusy { ProgressView().controlSize(.small).tint(.palette(.onAccent)) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(isBusy ? busyTitle : title))
     }
 }
 

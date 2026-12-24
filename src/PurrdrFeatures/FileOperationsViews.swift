@@ -291,7 +291,6 @@ private struct RenameSheet: View {
                                 .accessibilityIdentifier("files.rename.problem")
                         }
                     }
-            
                 }
                 .listRow()
             }
@@ -345,7 +344,6 @@ private struct NewFolderSheet: View {
                                 .accessibilityIdentifier("files.newFolder.problem")
                         }
                     }
-            
                 }
                 .listRow()
             }
@@ -388,8 +386,7 @@ private struct DestinationPickerSheet: View {
                     }
                     switch picker.phase {
                     case .loading:
-                        Section { ProgressView().frame(maxWidth: .infinity) }
-                            .accessibilityIdentifier("files.destination.loading")
+                        Section { FolderLoadingRow(identifier: "files.destination.loading") }
                     case .failed(let message):
                         Section {
                             Text(verbatim: message)
@@ -411,11 +408,6 @@ private struct DestinationPickerSheet: View {
                         }
                     case .folders(let folders):
                         Section {
-                            Button { Task { await picker.goUp() } } label: {
-                                Label("Up One Level", systemImage: "arrow.up.left").frame(minHeight: 44)
-                            }
-                            .listAction()
-                            .accessibilityIdentifier("files.destination.up")
                             ForEach(folders, id: \.self) { name in
                                 Button { Task { await picker.open(name) } } label: {
                                     Label { Text(verbatim: name) } icon: { Image(systemName: "folder.fill") }
@@ -428,11 +420,17 @@ private struct DestinationPickerSheet: View {
                             if folders.isEmpty { Text("There are no folders inside this one.") }
                         }
                     }
-            
                 }
                 .listRow()
             }
             .appGroupedList()
+            .id(picker.path) // 換資料夾時從頂端開始
+            .safeAreaBar(edge: .top) {
+                FolderPathBar(
+                    crumbs: picker.breadcrumbs, identifierPrefix: "files.destination", isLoading: picker.isLoading && picker.phase != .loading,
+                    goUp: picker.path == nil ? nil : { Task { await picker.goUp() } }
+                ) { crumb in Task { await picker.go(to: crumb) } }
+            }
             .navigationTitle(Text(verbatim: picker.title))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

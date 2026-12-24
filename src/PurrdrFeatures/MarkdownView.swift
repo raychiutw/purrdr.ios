@@ -390,56 +390,50 @@ struct CodeBlockView: View {
 /// GFM 表格：逐欄對齊;寬於螢幕時在自己的容器內橫捲(頁面永不橫捲)。
 struct TableView: View {
     let table: MarkdownTable
+    /// 測試用:每一格(由左到右、由上到下的順序)在框裡的位置。
+    var cellProbe: (@MainActor (Int, CGRect) -> Void)?
     /// 框的寬度:表格至少撐滿框，更寬才在框內橫捲。
     @State private var frameWidth: CGFloat = 0
+    private nonisolated static let frameSpace = "conversation.table"
 
     var body: some View {
         ScrollView(.horizontal) {
-            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                GridRow {
-                    ForEach(Array(table.header.enumerated()), id: \.offset) { column, cell in
-                        InlineText(cell)
-                            .font(.footnote.bold())
-                            .foregroundStyle(.palette(.inkSecondary))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .frame(maxWidth: .infinity, alignment: frameAlignment(column))
-                            .surfaceMark(.well, in: Rectangle())
-                            .accessibilityAddTraits(.isHeader)
-                            .gridColumnAlignment(alignment(column))
-                    }
+            TableGridLayout(columns: table.header.count, minimumWidth: frameWidth) {
+                ForEach(Array(table.header.enumerated()), id: \.offset) { column, inlines in
+                    cell(inlines, font: .footnote.bold(), column: column, index: column)
+                        .foregroundStyle(.palette(.inkSecondary))
+                        .surfaceMark(.well, in: Rectangle())
+                        .accessibilityAddTraits(.isHeader)
                 }
-                ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
-                    Divider()
-                    GridRow {
-                        ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
-                            InlineText(cell)
-                                .font(.footnote.monospacedDigit())
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .frame(maxWidth: .infinity, alignment: frameAlignment(column))
-                        }
+                ForEach(Array(table.rows.enumerated()), id: \.offset) { row, cells in
+                    ForEach(Array(cells.enumerated()), id: \.offset) { column, inlines in
+                        cell(inlines, font: .footnote.monospacedDigit(), column: column, index: (row + 1) * table.header.count + column)
+                            .overlay(alignment: .top) { Divider() }
                     }
                 }
             }
-            .frame(minWidth: frameWidth, alignment: .leading)
         }
+        .coordinateSpace(.named(Self.frameSpace))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { frameWidth = $0 }
         .clipShape(ContentFrame.shape)
         .overlay(ContentFrame.shape.strokeBorder(.palette(.separator)))
         .accessibilityIdentifier("conversation.table")
     }
 
-    private func frameAlignment(_ column: Int) -> Alignment {
-        guard column < table.alignments.count else { return .leading }
-        switch table.alignments[column] {
-        case .leading: return .leading
-        case .center: return .center
-        case .trailing: return .trailing
-        }
+    private func cell(_ inlines: [MarkdownInline], font: Font, column: Int, index: Int) -> some View {
+        InlineText(inlines)
+            .font(font)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment(column))
+            .background {
+                if let cellProbe {
+                    Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.frameSpace)) } action: { cellProbe(index, $0) }
+                }
+            }
     }
 
-    private func alignment(_ column: Int) -> HorizontalAlignment {
+    private func alignment(_ column: Int) -> Alignment {
         guard column < table.alignments.count else { return .leading }
         switch table.alignments[column] {
         case .leading: return .leading

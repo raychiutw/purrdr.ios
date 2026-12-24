@@ -2282,6 +2282,17 @@
         }
       }
     },
+    "Another agent on the host is using the same name. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上已經有同名的 Agent。請再試一次。"
+          }
+        }
+      }
+    },
     "Another app is using the helper’s address." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6007,6 +6018,17 @@
         }
       }
     },
+    "Couldn’t start this on the host. It says:\n%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有成功開始。它回報：\n%@"
+          }
+        }
+      }
+    },
     "Couldn’t switch the model. This chat keeps using its current model." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7753,6 +7775,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第一則訊息"
+          }
+        }
+      }
+    },
+    "First Message (Optional)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一則訊息（選填）"
           }
         }
       }
@@ -9533,6 +9566,17 @@
         }
       }
     },
+    "Its messages appear here after you send the first message. If you already sent one, paste the command below on the host to start a new chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出第一則訊息後，對話會顯示在這裡。如果已經送過，請在主機上貼上下面的指令，開一段新的對話。"
+          }
+        }
+      }
+    },
     "It’s built into Windows. You only need to turn it on." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10877,17 +10921,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名稱與外觀"
-          }
-        }
-      }
-    },
-    "Names" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名稱"
           }
         }
       }
@@ -21173,17 +21206,6 @@
         }
       }
     },
-    "This chat can’t be read. On the host, paste the command below to start a new chat." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這段對話讀不到。請在主機上貼上下面的指令，開一段新的對話。"
-          }
-        }
-      }
-    },
     "This chat can’t be shown yet. Update this agent’s herdr integration on the host, then open the chat again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25570,6 +25592,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Workspace 名稱"
+          }
+        }
+      }
+    },
+    "Workspace and Tab Names" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workspace 與 Tab 名稱"
           }
         }
       }

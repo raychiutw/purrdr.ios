@@ -87,11 +87,8 @@ public final class FolderBrowserModel {
     /// 每次載入加一;晚到的舊結果丟棄。
     private var generation = 0
 
-    private let skeletonRowCounts: any SkeletonRowCountStore
-
     public init(
         listing: any HostFolderListing, folders: HostFolders, hostName: String,
-        skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         files: (any HostFileManaging)? = nil, downloader: HostFileManagementDownloader? = nil,
         operations: (any HostFileOperating)? = nil, isReadOnly: @escaping @MainActor () -> Bool = { false },
         transferSetup: FileTransferSetup = FileTransferSetup()
@@ -104,11 +101,10 @@ public final class FolderBrowserModel {
         isReadOnlyDevice = isReadOnly
         self.folders = folders
         self.hostName = hostName
-        self.skeletonRowCounts = skeletonRowCounts
         fileOperations = makeFileOperations()
     }
 
-    /// 從指定資料夾開始的一層(push 進來的下一層,#620):沿用主機、家目錄與骨架列數,路徑一開始就有,麵包屑不必等載入。
+    /// 從指定資料夾開始的一層(push 進來的下一層,#620):沿用主機與家目錄,路徑一開始就有,麵包屑不必等載入。
     private init(child path: String, of parent: FolderBrowserModel) {
         listing = parent.listing
         files = parent.files
@@ -118,7 +114,6 @@ public final class FolderBrowserModel {
         transferSetup = parent.transferSetup
         folders = parent.folders
         hostName = parent.hostName
-        skeletonRowCounts = parent.skeletonRowCounts
         home = parent.home
         textEditing = parent.textEditing
         self.path = path
@@ -212,9 +207,6 @@ public final class FolderBrowserModel {
         components.flatMap { Calendar.current.date(from: $0) } ?? .distantPast
     }
 
-    /// 載入骨架的列數:取上次列出的項目數(#496)。
-    public var loadingRowCount: Int { SkeletonLoading.rowCount(lastCount: skeletonRowCounts.load(.files)) }
-
     /// 資料夾最後一段;根目錄是「/」(Windows 是「C:\」)。路徑依主機的語法切段(#26)。
     public var title: String {
         guard let path else { return String(localized: "Files") }
@@ -243,14 +235,13 @@ public final class FolderBrowserModel {
     private func list(_ target: String?) async {
         generation += 1
         let generation = generation
-        // 重新整理已經列出的同一個資料夾:留著原本的列,不退回骨架(#496)。
+        // 重新整理已經列出的同一個資料夾:留著原本的列,不退回載入中(#496)。
         let isRefresh: Bool
         if case .loaded = phase, target == path { isRefresh = true } else { isRefresh = false }
         if !isRefresh { phase = .loading; query = "" }
         do {
             let listing = try await self.listing.list(target)
             guard self.generation == generation else { return }
-            if !listing.entries.isEmpty { skeletonRowCounts.save(listing.entries.count, for: .files) }
             if target == nil, home == nil { home = listing.path }
             path = listing.path
             phase = .loaded(listing)

@@ -89,6 +89,7 @@ public struct NewChatView: View {
             // identifier 放在 `appGroupedList()` 之前:它疊的頂端淡模糊(#683)若在 identifier 之後,會被套上同一個 identifier,
             // UI 測試的 `newChat.page` 變成兩個,`firstMatch` 抓到 54pt 高的那條而不是捲動容器(`NewChatPageIdentifierTests`)。
             .accessibilityIdentifier("newChat.page")
+            .scrollDismissesKeyboard(.immediately) // 第一則訊息可以換行,鍵盤沒有「完成」:捲動就收起
             .onChange(of: model.integrationStatus) { _, status in
                 // 在這裡同意並裝好整合後,接著開始(不需重開 Agent,#828)。
                 if case .installed = status, model.integrationBlocked { start(confirmedPermission: lastConfirmedPermission) }
@@ -184,15 +185,11 @@ public struct NewChatView: View {
         }
 
         Section {
-            DisclosureGroup("Names") {
+            DisclosureGroup(model.selectedWorkspace == nil ? "Workspace and Tab Names" : "Tab Name") {
                 if model.selectedWorkspace == nil {
-                    TextField("Workspace Name", text: $model.workspaceName, prompt: Text("Optional"))
-                        .inputFieldTint()
-                        .accessibilityIdentifier("newChat.workspaceName")
+                    nameField("Workspace Name", text: $model.workspaceName, identifier: "newChat.workspaceName")
                 }
-                TextField("Tab Name", text: $model.tabName, prompt: Text("Optional"))
-                    .inputFieldTint()
-                    .accessibilityIdentifier("newChat.tabName")
+                nameField("Tab Name", text: $model.tabName, identifier: "newChat.tabName")
                 Text(model.selectedWorkspace == nil ? "Leave these empty to use the folder’s name." : "Leave this empty to use the default name.")
                     .font(.footnote)
                     .foregroundStyle(.palette(.inkSecondary))
@@ -206,9 +203,21 @@ public struct NewChatView: View {
                     .lineLimit(3...8)
                     .accessibilityIdentifier("newChat.message")
             } header: {
-                Text("First Message")
+                Text("First Message (Optional)")
                     .foregroundStyle(.palette(.inkSecondary))
             }
+        }
+    }
+
+    /// 欄位名稱一直看得到(打了字也在),分得出是 Workspace 還是 Tab。
+    private func nameField(_ title: LocalizedStringKey, text: Binding<String>, identifier: String) -> some View {
+        LabeledContent {
+            TextField(title, text: text, prompt: Text("Optional"))
+                .inputFieldTint()
+                .multilineTextAlignment(.trailing)
+                .accessibilityIdentifier(identifier)
+        } label: {
+            Text(title)
         }
     }
 
@@ -443,20 +452,16 @@ public struct NewChatView: View {
     private var startSection: some View {
         Section {
             Button(action: tapStart) {
-                Group {
-                    if model.isStarting {
-                        ProgressView()
-                            .accessibilityLabel(Text("Starting…"))
-                            .accessibilityIdentifier("newChat.starting")
-                    } else {
-                        Text(model.startsShell ? "Open Shell" : model.isResuming ? "Resume" : "Start New Chat")
-                    }
-                }
+                BusyButtonLabel(
+                    title: model.startsShell ? "Open Shell" : model.isResuming ? "Resume" : "Start New Chat",
+                    busyTitle: "Starting…", isBusy: model.isStarting)
             }
             .primaryInlineButton()
             .frame(maxWidth: .infinity)
             .clearRow()
-            .disabled(!model.canStart)
+            // 開始中維持原來的大小與顏色,只擋再點一次。
+            .disabled(!model.canStart && !model.isStarting)
+            .allowsHitTesting(!model.isStarting)
             .accessibilityIdentifier("newChat.start")
             .confirmationDialog(
                 model.permissionMode == .bypassPermissions ? "Skip permission checks?" : "Start in Auto mode?",
@@ -534,38 +539,29 @@ private struct FolderPickerRoot: View {
 }
 
 /// 新增對話的資料夾瀏覽(行為規格 F3.3):只列子資料夾;錯誤與空資料夾分開顯示。
-/// 樣式比照檔案頁(實機回報 2026-11-20):上方路徑麵包屑(每段可點回那一層，取代「上一層」)、資料夾列同檔案頁。
+/// 路徑列(上一層與麵包屑)、資料夾列與檔案頁共用。
 struct FolderPickerView: View {
     let model: FolderPickerModel
     let onChoose: (String) -> Void
 
-    private var title: LocalizedStringKey {
-        LocalizedStringKey(model.chosenPath.map { ($0 as NSString).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Choose Folder"))
-    }
-
     var body: some View {
         content
             .appPageContentWidth()
-            .navigationTitle(title)
+            .navigationTitle(model.title.map { Text(verbatim: $0) } ?? Text("Choose Folder"))
             .hidesCollapsedTitle()
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             #endif
             .safeAreaBar(edge: .top) {
-                VStack(spacing: 0) {
-                    let crumbs = model.breadcrumbs
-                    if !crumbs.isEmpty {
-                        FolderBreadcrumbBar(crumbs: crumbs, identifierPrefix: "folderPicker.crumb.") { crumb in
-                            Task { await model.go(to: crumb) }
-                        }
-                    }
-                }
+                FolderPathBar(
+                    crumbs: model.breadcrumbs, identifierPrefix: "folderPicker", isLoading: model.isLoading && model.state != .loading,
+                    goUp: model.canGoUp ? { Task { await model.goUp() } } : nil
+                ) { crumb in Task { await model.go(to: crumb) } }
             }
             // 完成動作在右上 ✓(同有確認動作的畫面;tab bar 保留著,所以不放在底部工具列,會與 tab bar 重疊)。
             .toolbar {
-                ModalConfirmToolbar(title: "Use This Folder", identifier: "folderPicker.use", isEnabled: model.chosenPath != nil) {
-                    guard let path = model.chosenPath else { return }
-                    onChoose(path)
+                ModalConfirmToolbar(title: "Use This Folder", identifier: "folderPicker.use", isEnabled: model.confirmablePath != nil) {
+                    if let path = model.confirmablePath { onChoose(path) }
                 }
             }
             .task { await model.load() }
@@ -586,11 +582,10 @@ struct FolderPickerView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            // 讀資料夾清單:同檔案頁的資料夾列骨架(#496)。
             List {
                 Group {
                     Section {
-                        FolderSkeletonRows(count: SkeletonLoading.defaultRowCount, identifier: "folderPicker.loading", label: "Loading folders…")
+                        FolderLoadingRow(identifier: "folderPicker.loading")
                     }
                 }
                 .listRow()
@@ -627,6 +622,7 @@ struct FolderPickerView: View {
                     .listRow()
                 }
                 .appGroupedList()
+                .id(listing.path) // 換資料夾時從頂端開始
                 .accessibilityIdentifier("folderPicker.list")
             }
         }

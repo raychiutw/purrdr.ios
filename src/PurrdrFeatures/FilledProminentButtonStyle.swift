@@ -37,6 +37,8 @@ private struct FilledProminentModifier: ViewModifier {
 struct DisabledProminentButtonStyle: ButtonStyle {
     /// 最小高度;頁內按鈕用它對齊啟用時的尺寸。
     var minHeight: CGFloat = 0
+    /// 啟用時撐滿寬度的按鈕給 `.infinity`,停用時才不會縮小;`nil` 是跟著字寬。
+    var maxWidth: CGFloat?
 
     /// 用到停用外觀的填色按鈕都是膠囊(SwiftUI 讀不到 `buttonBorderShape`);圓形的用 `NeutralDisabledCircleButtonStyle`。
     func makeBody(configuration: Configuration) -> some View {
@@ -44,7 +46,7 @@ struct DisabledProminentButtonStyle: ButtonStyle {
             .foregroundStyle(.palette(.inkSecondary))
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .frame(minHeight: minHeight)
+            .frame(maxWidth: maxWidth, minHeight: minHeight)
             .disabledControl(Capsule())
     }
 }

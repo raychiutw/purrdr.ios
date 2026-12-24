@@ -242,8 +242,6 @@ public final class HostsModel {
     private var failoverRevision = 0
     /// 等待(HTTPS 偵測 Agent 的重試間隔);測試注入。
     let sleep: Sleep
-    /// 各清單骨架的列數(上次的數量,#496)。
-    private let skeletonRowCounts: any SkeletonRowCountStore
 
     /// - Parameters:
     ///   - conversationCache: 對話快取(所有主機共用一個存放處，key 依主機分開)。
@@ -295,7 +293,6 @@ public final class HostsModel {
         self.relayPairingOverride = relayPairing
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
-        self.skeletonRowCounts = skeletonRowCounts
         agentList = MergedAgentListModel(skeletonRowCounts: skeletonRowCounts)
         self.selectionStore = selectionStore
         self.currentHostStore = currentHostStore
@@ -358,7 +355,6 @@ public final class HostsModel {
             diagnosticEvents: { [weak self] in self?.diagnosticEvents ?? .discarding },
             publicModelCatalog: publicModelCatalog,
             reviewPrompt: { [weak self] in self?.reviewPrompt },
-            skeletonRowCounts: skeletonRowCounts,
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
             fileManagementSettings: fileManagementSettings,
