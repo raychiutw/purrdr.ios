@@ -2261,6 +2261,13 @@ public struct HostOverview: Equatable, Sendable {
 
     /// 主機上已設定的其他對話來源(herdr 以外)與狀態;沒設定是空陣列(#1603)。
     package var sources: [AgentSourceStatus] = []
+    /// `sources` 是不是現在讀得到的狀態;連線中、離線時留著的是上次讀到的。
+    package var sourcesAreCurrent: Bool {
+        switch status {
+        case .demo, .online, .readOnly, .herdrTooOld, .herdrNotReady: true
+        case .connecting, .needsPairing, .needsReconfirmation, .offline: false
+        }
+    }
     /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
     package var offlineDiagnosis: ConnectionDiagnosis?
     public var host: HostSelection

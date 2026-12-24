@@ -4,7 +4,7 @@ import PurrdrDesign
 import SwiftUI
 
 /// 主機頁上一個對話來源的狀態與處理步驟(#1603)。內容只看狀態;名稱與指令裡的識別碼都由主機給,不依來源分支。
-/// 指令以 purrdr.host 的 `purrdr <來源> connect` 與該來源自己的配對指令為準。
+/// 指令以 purrdr.host 的 `purrdr orca connect` 與 Orca 的配對指令為準。
 struct AgentSourceGuide: Equatable {
     /// 列尾的狀態文字。
     var value: String
@@ -12,8 +12,16 @@ struct AgentSourceGuide: Equatable {
     var steps: [AddHostGuideInstruction]
     /// 有事要做:列可以點進去,列尾加提示。
     var needsAction: Bool
+    /// 頁面底部的一句:狀態是不是最新的。
+    var note: String?
 
-    init(_ source: AgentSourceStatus) {
+    /// 重新連接的完整指令。**只用來決定說明內容,不得用來決定任何功能**;這是「畫面不依來源分支」的例外
+    /// (ADR-0037),主機在 `agent_sources` 提供指令後整張表移除。
+    private static let reconnectCommands: [String: (pair: String, connect: String)] = [
+        "orca": ("orca pair --mobile --address 127.0.0.1", "purrdr orca connect")
+    ]
+
+    init(_ source: AgentSourceStatus, isCurrent: Bool = true) {
         let name = source.name
         switch source.state {
         case .available:
@@ -41,6 +49,13 @@ struct AgentSourceGuide: Equatable {
             steps = []
         }
         needsAction = !steps.isEmpty
+        note = if !isCurrent {
+            String(localized: "Purrdr can’t reach this host right now, so this may be out of date.")
+        } else if needsAction {
+            String(localized: "This page updates by itself.")
+        } else {
+            nil
+        }
     }
 
     private static var pasteInNewWindow: String {
@@ -48,18 +63,14 @@ struct AgentSourceGuide: Equatable {
     }
 
     private static func reconnectSteps(_ source: AgentSourceStatus) -> [AddHostGuideInstruction] {
-        // 識別碼會進到使用者貼進終端機的指令:只接受單純的指令名稱。
-        let id = source.id
-        guard let first = id.first, first.isASCII, first.isLowercase,
-              id.allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "-" || $0 == "_") })
-        else {
+        guard let commands = reconnectCommands[source.id] else {
             return [AddHostGuideInstruction(text: String(localized: "On that host, open \(source.name) and connect it to Purrdr again."))]
         }
         return [
-            AddHostGuideInstruction(text: pasteInNewWindow, command: "\(id) pair --mobile --address 127.0.0.1"),
+            AddHostGuideInstruction(text: pasteInNewWindow, command: commands.pair),
             AddHostGuideInstruction(text: String(localized: "Copy the link that appears.")),
             AddHostGuideInstruction(
-                text: String(localized: "In the same window, paste this line, then press Enter."), command: "purrdr \(id) connect"),
+                text: String(localized: "In the same window, paste this line, then press Enter."), command: commands.connect),
             AddHostGuideInstruction(
                 text: String(localized: "Paste the link you copied, then press Enter. The link stays hidden while you paste.")),
         ]
@@ -88,16 +99,17 @@ struct AgentSourceRow: View {
     }
 }
 
-/// 一個來源的處理步驟頁;狀態跟著主機更新,好了就換成「已連接」。
+/// 一個來源的處理步驟頁;狀態跟著主機更新,好了就換成「已連線」。讀不到主機時說明不是最新的。
 struct AgentSourcePage: View {
     let source: AgentSourceStatus
+    let isCurrent: Bool
 
     var body: some View {
-        let guide = AgentSourceGuide(source)
+        let guide = AgentSourceGuide(source, isCurrent: isCurrent)
         ScrollView {
             VStack(spacing: GuideMetrics.cardSpacing) {
                 Group {
-                    if source.state == .available {
+                    if source.state == .available, isCurrent {
                         Label { Text(verbatim: guide.headline) } icon: { Image(systemName: "checkmark.circle") }
                             .keepsIconColor()
                     } else {
@@ -109,11 +121,12 @@ struct AgentSourcePage: View {
                 .accessibilityIdentifier("agentSource.headline")
                 .guideCard()
                 InstructionSteps(steps: guide.steps)
-                if guide.needsAction {
-                    Text("This page updates by itself.")
+                if let note = guide.note {
+                    Text(verbatim: note)
                         .font(.footnote) // help:exempt 進度說明,不是功能說明
                         .foregroundStyle(.palette(.inkSecondary))
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("agentSource.note")
                 }
             }
             .frame(maxWidth: 560)

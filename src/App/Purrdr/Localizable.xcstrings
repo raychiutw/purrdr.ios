@@ -14193,6 +14193,17 @@
         }
       }
     },
+    "Purrdr can’t reach this host right now, so this may be out of date." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 目前連不上這台主機，這裡顯示的可能不是最新狀態。"
+          }
+        }
+      }
+    },
     "Purrdr can’t safely change Antigravity’s settings on this host." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -124,13 +124,7 @@ struct HostAgentSourceGuideTests {
             steps: ["On that host, open Nimbus."], commands: [nil]),
         Expected(
             state: .reconnectRequired, value: "Needs Reconnecting", opens: true, headline: "Nimbus needs to be connected again.",
-            steps: [
-                "On that host, open Terminal or PowerShell, paste this line, then press Enter.",
-                "Copy the link that appears.",
-                "In the same window, paste this line, then press Enter.",
-                "Paste the link you copied, then press Enter. The link stays hidden while you paste.",
-            ],
-            commands: ["nimbus pair --mobile --address 127.0.0.1", nil, "purrdr nimbus connect", nil]),
+            steps: ["On that host, open Nimbus and connect it to Purrdr again."], commands: [nil]),
         Expected(
             state: .unsupportedVersion, value: "Update Needed", opens: true,
             headline: "This version of Nimbus doesn’t work with Purrdr yet.",
@@ -151,13 +145,38 @@ struct HostAgentSourceGuideTests {
         #expect(guide.steps.map(\.command) == expected.commands)
     }
 
-    @Test("識別碼不是單純的指令名稱時不組指令,免得貼進終端機的內容被動手腳", arguments: [
-        "", "a b", "a;rm -rf ~", "$(x)", "-h", "A", "a\nb",
-    ])
-    func unsafeIdentifier(_ id: String) {
-        let guide = AgentSourceGuide(AgentSourceStatus(id: id, name: "Nimbus", state: .reconnectRequired))
+    @Test("表裡有的來源(orca)重新連接給完整指令;名稱照主機給的")
+    func orcaReconnectCommands() {
+        let guide = AgentSourceGuide(AgentSourceStatus(id: "orca", name: "Orca", state: .reconnectRequired))
 
-        #expect(guide.steps.allSatisfy { $0.command == nil })
-        #expect(guide.steps.map(\.text) == ["On that host, open Nimbus and connect it to Purrdr again."])
+        #expect(guide.steps.map(\.text) == [
+            "On that host, open Terminal or PowerShell, paste this line, then press Enter.",
+            "Copy the link that appears.",
+            "In the same window, paste this line, then press Enter.",
+            "Paste the link you copied, then press Enter. The link stays hidden while you paste.",
+        ])
+        #expect(guide.steps.map(\.command) == ["orca pair --mobile --address 127.0.0.1", nil, "purrdr orca connect", nil])
+    }
+
+    @Test("表裡沒有的識別碼只給文字,不拼指令", arguments: ["nimbus", "Orca", "orca ", "orca;x", ""])
+    func unlistedSourceHasNoCommands(_ id: String) {
+        let guide = AgentSourceGuide(AgentSourceStatus(id: id, name: "Orca", state: .reconnectRequired))
+
+        #expect(guide.steps.map(\.command) == [nil])
+    }
+
+    @Test("讀得到主機時狀態是最新的:有事要做的頁面說會自己更新;讀不到時改說不是最新的", arguments: [
+        (HostOverview.Status.online, true), (.readOnly, true), (.demo, true), (.herdrNotReady(.notInstalled), true),
+        (.herdrTooOld(version: "0.9.0"), true), (.connecting, false), (.offline(message: "x", lastConnected: nil), false),
+        (.needsPairing, false), (.needsReconfirmation, false),
+    ])
+    func freshness(_ status: HostOverview.Status, _ isCurrent: Bool) {
+        let stale = "Purrdr can’t reach this host right now, so this may be out of date."
+        let waiting = AgentSourceStatus(id: "nimbus", name: "Nimbus", state: .notRunning)
+        let connected = AgentSourceStatus(id: "nimbus", name: "Nimbus", state: .available)
+
+        #expect(Self.overview(status, sources: [waiting]).sourcesAreCurrent == isCurrent)
+        #expect(AgentSourceGuide(waiting, isCurrent: isCurrent).note == (isCurrent ? "This page updates by itself." : stale))
+        #expect(AgentSourceGuide(connected, isCurrent: isCurrent).note == (isCurrent ? nil : stale))
     }
 }
