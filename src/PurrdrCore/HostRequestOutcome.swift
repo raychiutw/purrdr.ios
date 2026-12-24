@@ -8,3 +8,9 @@ public struct HostRequestOutcomeUnknown: Error {
 
     public init(cause: any Error) { self.cause = cause }
 }
+
+/// 主機回覆了,但說無法證明有沒有做到(其他來源的 `outcome: unproven` 或看不懂的值):可能已經做了。
+/// 作為 `HostRequestOutcomeUnknown` 的原因,呼叫端用同一套「結果不明」處理。
+public struct HostActionUnproven: Error {
+    public init() {}
+}

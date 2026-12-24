@@ -20,6 +20,8 @@ struct ConversationOriginTests {
         var known: ConversationSource??
         var snapshot: ConversationSource??
         var expected: ConversationOrigin?
+        /// 快取裡的 session 還綁著(真的 session id):其他來源才排得進「做完再送」。
+        var hasSession = false
     }
 
     nonisolated static let rows: [Row] = [
@@ -29,7 +31,8 @@ struct ConversationOriginTests {
         Row(testDescription: "列表蓋過快取", cache: .herdr, known: .some(sendingSource), expected: .source(sendingSource)),
         Row(testDescription: "列表是 herdr", cache: .source, known: .some(nil), expected: .herdr),
         Row(testDescription: "快照蓋過列表與快取", cache: .source, known: .some(readOnlySource), snapshot: .some(nil), expected: .herdr),
-        Row(testDescription: "快照是來源", cache: .herdr, known: .some(nil), snapshot: .some(sendingSource), expected: .source(sendingSource)),
+        Row(testDescription: "快照是來源", cache: .herdr, known: .some(nil), snapshot: .some(sendingSource), expected: .source(sendingSource),
+            hasSession: true),
     ]
 
     private static func agent(_ source: ConversationSource?) -> Agent {
@@ -65,7 +68,7 @@ struct ConversationOriginTests {
             await model.poll()
         }
 
-        #expect(model.features == ConversationFeatures(origin: row.expected, supportsAttachments: false))
+        #expect(model.features == ConversationFeatures(origin: row.expected, supportsAttachments: false, hasSession: row.hasSession))
     }
 
     @Test("快取的 JSON 沒有來源欄位(舊格式)就是 herdr")

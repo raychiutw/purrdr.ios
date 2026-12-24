@@ -241,6 +241,14 @@ enum DemoTranscripts {
 
     // MARK: - 送出 prompt
 
+    /// Orca 的示範對話收到訊息後接上的兩則。
+    static func orcaReply(to prompt: String, number: Int, at date: Date) -> [TranscriptMessage] {
+        [
+            userPrompt("d3m0-o-\(number)-u", date, prompt),
+            assistantText("d3m0-o-\(number)-a", date.addingTimeInterval(2), "This is the demo host, so nothing actually ran. Press Stop to end this turn."),
+        ]
+    }
+
     /// Demo 的 agent 收到 prompt 時接在對話後面的兩則訊息：使用者那一則與固定的回覆。
     static func reply(
         to prompt: String, number: Int, at date: Date, previewColors: DemoPreviewColors? = nil

@@ -428,18 +428,20 @@ struct ComposerSendButton: View {
     }
 }
 
-/// 輸入框內的停止鈕(取代送出鈕,`ComposerActionMode.stop`):點一下停止目前回合(主機有 `agent_stop` 就由主機停,舊主機或不支援的 Agent 改送 Esc),長按開出選單,強制結束要再確認。
+/// 輸入框內的停止鈕(取代送出鈕,`ComposerActionMode.stop`):點一下停止目前回合(主機有 `agent_stop` 就由主機停,舊主機或不支援的 Agent 改送 Esc),長按開出選單,強制結束要再確認(只有 herdr 的 Pane 有)。
 /// 外觀與送出鈕同尺寸(44pt 觸控範圍)。
 struct ComposerStopButton: View {
     let model: ConversationModel
 
     var body: some View {
         Menu {
-            Button("Force Quit…", systemImage: "xmark.octagon", role: .destructive) {
-                model.confirmsForceQuit = true
+            if model.features.forceQuit {
+                Button("Force Quit…", systemImage: "xmark.octagon", role: .destructive) {
+                    model.confirmsForceQuit = true
+                }
+                .disabled(!model.canForceQuit)
+                .accessibilityIdentifier("composer.stop.forceQuit")
             }
-            .disabled(!model.canForceQuit)
-            .accessibilityIdentifier("composer.stop.forceQuit")
         } label: {
             Image(systemName: "stop.fill")
                 .fontWeight(.semibold)
@@ -453,7 +455,9 @@ struct ComposerStopButton: View {
         .buttonBorderShape(.circle)
         .frame(minWidth: 44, minHeight: 44)
         .accessibilityLabel(Text("Stop \(model.agentName)"))
-        .accessibilityHint(Text("Interrupts the agent’s current turn. Touch and hold for Force Quit."))
+        .accessibilityHint(model.features.forceQuit
+            ? Text("Interrupts the agent’s current turn. Touch and hold for Force Quit.")
+            : Text("Interrupts the agent’s current turn."))
         .accessibilityIdentifier("composer.stop")
     }
 }
@@ -594,6 +598,8 @@ extension SendNotice {
         case .unconfirmed(.connectionLost): String(localized: "The connection dropped while sending. The message may have arrived; check the chat before sending again.")
         case .unconfirmed(.mayBeInTerminal): String(localized: "Couldn’t confirm delivery. The message may be stuck in the terminal.")
         case .unconfirmed(.codexNoReceipt): String(localized: "Sent to Codex, but Codex hasn’t confirmed it yet. Check the host before trying again.")
+        case .actionRefused: String(localized: "The app for this chat didn’t accept the message, so nothing was sent.")
+        case .unconfirmed(.unproven): String(localized: "Couldn’t confirm delivery. Check the chat before sending again.")
         case .unconfirmed(.hostRestarted): String(localized: "The host restarted before this message finished. Check the chat before sending again.")
         case .modelSwitchFailed: String(localized: "Couldn’t switch the model. This chat keeps using its current model.")
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
@@ -633,7 +639,7 @@ extension SendNotice {
         case .readOnlyDevice: "lock"
         case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonUnconfirmed, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
         case .offline, .resending: "wifi.slash"
-        case .rejected, .sourceUnavailable, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
+        case .rejected, .sourceUnavailable, .actionRefused, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
         case .attachOffline: "wifi.slash"
         case .fileTooLarge, .fileUnreadable: "doc"

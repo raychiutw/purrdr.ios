@@ -40,8 +40,8 @@ struct SendWhenDoneQueueView: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
             divider
-            if model.pause == .sessionChanged {
-                Label("Paused: this chat changed on the host. Edit or delete the first message to continue.", systemImage: "pause.circle")
+            if let pause = model.pause {
+                Label(pause.explanation, systemImage: "pause.circle")
                     .font(.caption)
                     .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
@@ -93,5 +93,15 @@ struct SendWhenDoneQueueView: View {
         .accessibilityIdentifier("conversation.sendWhenDone.item")
         .bubbleWidthLimit(.user)
         .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+}
+
+private extension SendWhenDonePause {
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .sessionChanged: "Paused: this chat changed on the host. Edit or delete the first message to continue."
+        case .unconfirmed: "Paused: the host couldn’t confirm the first message arrived. Check the chat, then edit or delete it to continue."
+        case .other: "Paused by the host. Edit or delete the first message to continue."
+        }
     }
 }

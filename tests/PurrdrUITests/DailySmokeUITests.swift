@@ -894,14 +894,24 @@ final class DailySmokeUITests: XCTestCase {
             // 點選單外面收起。
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
         }
-        step("其他來源的對話:打開可以讀,只能讀的聊天沒有輸入列、終端機與用量(#1602)") {
+        step("其他來源的對話:可以讀、送訊息與停止,沒有附件、終端機與用量(#1602、#1605)") {
             app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
             let reply = app.element("conversation.agent")
             XCTAssertTrue(reply.waitUntilExists(timeout: 10), "沒有讀到對話")
-            XCTAssertFalse(app.element("conversation.more").exists, "只能讀又沒有資料時不該有「⋯」")
-            XCTAssertFalse(app.element("composer.text").exists, "只能讀的聊天不該有輸入列")
+            XCTAssertFalse(app.element("conversation.more").exists, "沒有資料時不該有「⋯」")
+            XCTAssertFalse(app.element("composer.attach").exists, "不該有附件")
             XCTAssertFalse(app.element("conversation.usage").exists, "不該有用量環")
             XCTAssertFalse(app.element("terminal.open").exists, "不該有終端機")
+            let text = app.element("composer.text")
+            XCTAssertTrue(text.waitUntilExists(timeout: 5), "沒有輸入框")
+            text.tap()
+            text.typeEnglish("Add basil too.")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            let stop = app.element("composer.stop")
+            XCTAssertTrue(stop.waitUntilExists(timeout: 15), "送出後應該在工作、有停止鈕")
+            stop.tap()
+            XCTAssertTrue(stop.waitUntilGone(timeout: 15), "停止後停止鈕應該收起")
             app.goBackOnePage()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }

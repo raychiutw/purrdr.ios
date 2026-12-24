@@ -243,6 +243,11 @@ extension HTTPSHostConnection {
                 idempotencyKey: submission?.idempotencyKey))
         }
         guard case .agentPromptResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        // 主機說可能寫進去了但無法證明(其他來源的對話):與「寫出後沒回覆」同一種結果,呼叫端不自動重送。
+        switch result.outcome {
+        case .unproven, .unrecognized: throw HostRequestOutcomeUnknown(cause: HostActionUnproven())
+        case .confirmed, .accepted, nil: break
+        }
         return PromptReply(
             writtenOnly: result.delivery == "written_to_pty", submitConfirmed: result.submitConfirmed, enterSent: result.enterSent)
     }

@@ -650,7 +650,8 @@ public final class ConversationModel {
     public var features: ConversationFeatures {
         ConversationFeatures(
             origin: origin, isReadOnly: isReadOnly,
-            supportsAttachments: composerAttachments.isAvailable)
+            supportsAttachments: composerAttachments.isAvailable,
+            hasSession: (boundSessionID ?? knownSessionID) != nil)
     }
     private let drafts: DraftStore
     private let delivery: PromptDelivery
@@ -1763,10 +1764,10 @@ public final class ConversationModel {
         // 確認還開著時 Agent 已經不在工作、唯讀或離線:沒有東西可停了。
         if backgroundStopRequest != nil, agentStatus != .working || isReadOnly || isOffline { backgroundStopRequest = nil }
         switch stopPhase {
-        case .stillWorking?, .failed?, .unconfirmed?, .forceQuitFailed?, .backgroundStillRunning?, .unreadable?:
+        case .stillWorking?, .failed?, .unconfirmed?, .forceQuitFailed?, .backgroundStillRunning?, .unreadable?, .requested?, .refused?:
             if agentStatus != .working {
                 stopPhase = nil
-            } else if stopPhase == .unconfirmed {
+            } else if stopPhase == .unconfirmed, features.herdrPane {
                 stopPhase = .stillWorking
             }
         case .stopped?:
@@ -2018,7 +2019,8 @@ public final class ConversationModel {
         let prompt = UploadedImages.prompt(text: text, paths: echoes[index].imagePaths)
         // 主機沒回覆(連線中斷)才沿用識別碼:主機認得就回第一次的結果,Agent 不會收到兩次。
         // 其他失敗主機已經記下結果(含錯誤),沿用只會拿回同一個結果,要換新的。
-        if failure != .unconfirmed(.connectionLost) || echoes[index].idempotencyKey == nil {
+        let keepsKey = if case .unconfirmed(let reason) = failure { reason.hostDidNotReply } else { false }
+        if !keepsKey || echoes[index].idempotencyKey == nil {
             echoes[index].idempotencyKey = PromptSubmission.makeKey()
             echoes[index].expectedSession = boundSessionID ?? knownSessionID
         }
@@ -2128,6 +2130,8 @@ public final class ConversationModel {
         case .nothingRunning(let shells)?: setStopPhase(.nothingRunning(shells: shells))
         case .backgroundStillRunning(let agents)?: setStopPhase(.backgroundStillRunning(agents: agents))
         case .unreadable?: setStopPhase(.unreadable)
+        case .requested?: setStopPhase(.requested)
+        case .refused?: setStopPhase(.refused)
         case .conversationChanged?:
             setStopPhase(nil)
             notice = .superseded
@@ -2137,15 +2141,16 @@ public final class ConversationModel {
         case .needsAnswer?: setStopPhase(.needsAnswer)
         case nil:
             // 主機停(`agent_stop`)逾時:不知道主機做到哪;舊方式逾時就是還在工作。
-            setStopPhase(await client.hostAdvertises(.agentStop) == true ? .unconfirmed : .stillWorking)
+            let asksHost = features.herdrPane ? await client.hostAdvertises(.agentStop) == true : true
+            setStopPhase(asksHost ? .unconfirmed : .stillWorking)
         }
     }
 
     /// 停止中超過 `stopTimeout` 回 `nil`(當成仍在工作，不讓轉圈停在原地)。
     private func stopWithinTimeout(_ target: AgentStopTarget) async -> StopOutcome? {
-        let delivery = delivery, paneID = paneID, sleep = sleep, session = boundSessionID ?? knownSessionID
+        let delivery = delivery, paneID = paneID, sleep = sleep, session = boundSessionID ?? knownSessionID, herdr = features.herdrPane
         return await withTaskGroup(of: StopOutcome?.self) { group in
-            group.addTask { await delivery.stop(paneID: paneID, target: target, session: session) }
+            group.addTask { await delivery.stop(paneID: paneID, target: target, session: session, allowsKeyFallback: herdr) }
             group.addTask {
                 try? await sleep(Self.stopTimeout)
                 return nil
@@ -2183,6 +2188,7 @@ public final class ConversationModel {
         case .needsAnswer: .needsAnswer
         case .rejected(let message): .rejected(message)
         case .sourceUnavailable: .sourceUnavailable
+        case .actionRefused: .actionRefused
         case .readOnlyDevice: .readOnlyDevice
         }
     }
@@ -2208,7 +2214,7 @@ public final class ConversationModel {
             if isRetry {
                 // 主機回覆的拒絕會記在這個識別碼上,下次重試換新的。
                 switch reason {
-                case .needsAnswer, .rejected, .sourceUnavailable, .readOnlyDevice:
+                case .needsAnswer, .rejected, .sourceUnavailable, .actionRefused, .readOnlyDevice:
                     if let index = echoes.firstIndex(where: { $0.id == id }) { echoes[index].idempotencyKey = nil }
                 case .agentGone: break
                 case .conversationChanged:
@@ -2788,6 +2794,10 @@ public enum StopPhase: Sendable, Equatable {
     case backgroundStillRunning(agents: Int)
     /// 主機讀不出電腦上的畫面,什麼都沒停。
     case unreadable
+    /// 主機收下了停止要求,等 Agent 停下(其他來源的對話)。
+    case requested
+    /// 主機或對話來源沒有做:什麼都沒停。
+    case refused
 }
 
 /// 只剩背景子代理在跑:停之前先問使用者(#1577)。`shells` 是停不掉的背景指令。
@@ -2815,6 +2825,8 @@ public enum SendNotice: Sendable, Equatable {
     case rejected(String)
     /// 對話來源現在不能用,什麼都沒送出。
     case sourceUnavailable
+    /// 對話來源拒絕了這則訊息(什麼都沒送出)。
+    case actionRefused
     /// agent 沒接住(停滯)。
     case noResponse
     /// 不知道有沒有送到。

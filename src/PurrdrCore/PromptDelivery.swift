@@ -14,6 +14,8 @@ public enum PromptOutcome: Sendable, Equatable {
     case needsAnswer
     /// herdr 拒絕了請求，什麼都沒送出。訊息是 herdr 原文。
     case rejected(message: String)
+    /// 對話來源拒絕或不支援這個動作:什麼都沒送出。
+    case actionRefused
     /// 對話來源現在不能用(主機拒收,什麼都沒送出)。
     case sourceUnavailable
     /// 這支裝置配對成唯讀，主機服務拒絕寫入：什麼都沒送出。
@@ -30,14 +32,24 @@ public enum UnconfirmedReason: Sendable, Equatable {
     case mayBeInTerminal
     /// 已送進 Codex,但只能靠對話紀錄確認(R-P09)。
     case codexNoReceipt
+    /// 主機說可能寫進去了、但無法證明(其他來源的 `unproven`):先看聊天。
+    case unproven
     /// 主機服務在這則做完前重啟了(`request_interrupted`,#892):結果不明,先看聊天;再送要用新的送出識別碼。
     case hostRestarted
+
+    /// 送出識別碼能不能沿用的唯一規則(#892):只有主機沒有回覆時才沿用,主機才認得出是同一則。
+    /// 回覆過的(含無法證明)主機已記下結果,沿用只會拿回舊結果、永遠送不出去。
+    public var hostDidNotReply: Bool { self == .connectionLost }
 }
 
 /// 中斷的結果(F6.7)。
 public enum StopOutcome: Sendable, Equatable {
     /// 已離開 working;帶回當下讀到的狀態(pane 沒有 agent 時 `nil`)。
     case stopped(AgentStatus?)
+    /// 主機收下了停止要求,還不知道停了沒(其他來源的對話)。
+    case requested
+    /// 主機或對話來源沒有做(不支援、不允許、現在不能用):什麼都沒停。
+    case refused
     /// 3 秒後仍在工作。
     case stillWorking
     /// 連 Esc 都送不出去。
@@ -109,6 +121,9 @@ public struct PromptDelivery: Sendable {
             return .paneChanged
         } catch HostServiceError.agentSourceUnavailable {
             return .sourceUnavailable
+        } catch is HostRequestOutcomeUnknown {
+            // 可能已寫入:不自動重送,手動重試也換新的識別碼(不是「連線中斷」)。
+            return .unconfirmed(.unproven)
         } catch {
             // 帶識別碼而主機沒有回覆:一律是「連線中斷」(不分 agent),重試可以沿用識別碼。
             if submission != nil, PromptResendSchedule.isResendable(error) { return .unconfirmed(.connectionLost) }
@@ -137,6 +152,8 @@ public struct PromptDelivery: Sendable {
             return .paneChanged
         } catch HostServiceError.agentSourceUnavailable {
             return .sourceUnavailable
+        } catch is HostRequestOutcomeUnknown {
+            return .unconfirmed(.unproven)
         } catch let error as HerdrError {
             if case .herdr = error { return outcome(of: error, agent: agent) }
             return .unconfirmed(.connectionLost)
@@ -166,6 +183,8 @@ public struct PromptDelivery: Sendable {
         case .herdr(code: "timeout", _), .herdr(code: "agent_prompt_stalled", _):
             // Codex 在共用 app server 下可能沒有輸入框狀態可看：只靠對話紀錄確認(R-P09)。
             return AgentCatalog.profile(forHerdrName: agent.kind).input.givesDeliveryReceipt ? .noResponse : .unconfirmed(.codexNoReceipt)
+        case .herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code):
+            return .actionRefused
         case .herdr(_, let message):
             return .rejected(message: message)
         case .noResponse, .malformedResponse, .deadlineExceeded:
@@ -222,8 +241,15 @@ public struct PromptDelivery: Sendable {
     /// 舊主機,或主機回 `unsupported`(這個 Agent 不由主機停)時,主回合照舊由 app 送 Esc(`stopWithEscape`)。
     /// 主機讀不出畫面(`unreadable`)時不退回送 Esc:使用者決定 app 不自己判斷,照實說沒有停。
     /// 背景子代理只能經主機停,沒有 Esc 後備。
-    public func stop(paneID: String, target: AgentStopTarget = .turn, session: String? = nil) async -> StopOutcome {
-        if await client.hostAdvertises(.agentStop) != false, let outcome = await stopByHost(paneID: paneID, target: target, session: session) {
+    /// `allowsKeyFallback` 為 false(沒有 herdr Pane 的對話)時只由主機停:永遠不送按鍵,做不到就照實說。
+    public func stop(
+        paneID: String, target: AgentStopTarget = .turn, session: String? = nil, allowsKeyFallback: Bool = true
+    ) async -> StopOutcome {
+        if !allowsKeyFallback {
+            return await stopByHost(paneID: paneID, target: target, session: session, allowsKeyFallback: false) ?? .refused
+        }
+        if await client.hostAdvertises(.agentStop) != false,
+            let outcome = await stopByHost(paneID: paneID, target: target, session: session, allowsKeyFallback: true) {
             return outcome
         }
         guard target == .turn else { return .failed }
@@ -231,7 +257,7 @@ public struct PromptDelivery: Sendable {
     }
 
     /// `nil`:這台主機(或這個 Agent)不由主機停,什麼都沒送。
-    private func stopByHost(paneID: String, target: AgentStopTarget, session: String?) async -> StopOutcome? {
+    private func stopByHost(paneID: String, target: AgentStopTarget, session: String?, allowsKeyFallback: Bool) async -> StopOutcome? {
         let report: AgentStopReport
         do {
             report = try await client.stopAgent(paneID: paneID, target: target, expecting: SendExpectation(session: session))
@@ -242,7 +268,9 @@ public struct PromptDelivery: Sendable {
         } catch HostServiceError.readOnlyDevice {
             return .failed
         } catch HostServiceError.agentSourceUnavailable {
-            return .failed
+            return .refused
+        } catch HerdrError.herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code) {
+            return .refused
         } catch is HerdrError {
             return .failed
         } catch is RequestNotSentError {
@@ -258,10 +286,14 @@ public struct PromptDelivery: Sendable {
         case .backgroundOnly: return .backgroundOnly(agents: agents, shells: shells)
         case .nothingRunning: return .nothingRunning(shells: shells)
         case .blocked: return .needsAnswer
-        case .notStopped: return target == .background ? .backgroundStillRunning(agents: agents) : .stillWorking
+        case .notStopped:
+            if target == .background { return .backgroundStillRunning(agents: agents) }
+            // 其他來源的 `not_stopped` 是「無法確認有沒有停」,不是確定還在跑。
+            return allowsKeyFallback ? .stillWorking : .unconfirmed
         // 主回合判不出來:退回 app 既有的 Esc 路徑(主機 ADR-0037 允許);背景子代理沒有後備,照實說。
-        case .unreadable: return target == .turn ? nil : .unreadable
+        case .unreadable: return allowsKeyFallback && target == .turn ? nil : .unreadable
         case .unsupported: return nil
+        case .accepted: return .requested
         }
     }
 

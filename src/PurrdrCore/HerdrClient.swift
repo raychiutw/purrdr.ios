@@ -255,6 +255,8 @@ public struct HerdrClient: Sendable {
 public enum HerdrError: Error, Equatable {
     /// 主機服務在帶送出識別碼的請求做完前重啟(`request_interrupted`,#892);主機服務的錯誤以這個碼交給送出規則。
     public static let requestInterruptedCode = "request_interrupted"
+    /// 對話來源沒做的兩種(`agent_action_refused`、`agent_action_unsupported`):主機保證什麼都沒做。
+    public static let actionNotDoneCodes: Set<String> = ["agent_action_refused", "agent_action_unsupported"]
 
     /// herdr 回了錯誤 envelope。未知的碼保留 herdr 原文(行為規格 §3.8)。
     case herdr(code: String, message: String)
