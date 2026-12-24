@@ -49,20 +49,22 @@ extension HTTPSHostConnection {
 
     /// 定位過的路徑;找不到或主機讀不了這種 agent 的對話紀錄時為 `nil`(不在預覽結果裡，同 SSH)。
     func previewLocation(of target: TranscriptTarget) async throws -> PreviewLocation? {
-        let request: TranscriptLocation
-        switch target.source {
-        case .hostReference(let reference): return PreviewLocation(conversation: .hostReference(reference), header: nil)
-        case .locate(let location): request = location
-        }
-        if let known = previewLocations[request] { return known }
-        let readsHeader = request.locator.readsHeader
+        var header: [String]?
         do {
-            let result = try await withDeadline(HostCommandDeadline.standard) {
-                try await self.locateResult(request.sessionReference, header: readsHeader)
+            let conversation = try await target.conversationLocation { request in
+                if let known = previewLocations[request], let path = known.conversation.transcriptPath {
+                    header = known.header
+                    return path
+                }
+                let readsHeader = request.locator.readsHeader
+                let result = try await withDeadline(HostCommandDeadline.standard) {
+                    try await self.locateResult(request.sessionReference, header: readsHeader)
+                }
+                header = readsHeader ? result.header ?? [] : nil
+                previewLocations[request] = PreviewLocation(conversation: .transcript(path: result.path), header: header)
+                return result.path
             }
-            let location = PreviewLocation(conversation: .transcript(path: result.path), header: readsHeader ? result.header ?? [] : nil)
-            previewLocations[request] = location
-            return location
+            return PreviewLocation(conversation: conversation, header: header)
         } catch is TranscriptReadError {
             return nil
         } catch HostServiceError.unsupported {

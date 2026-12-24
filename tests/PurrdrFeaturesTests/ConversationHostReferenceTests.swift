@@ -20,7 +20,7 @@ struct ConversationHostReferenceTests {
     }
 
     /// 扮演主機:只認得目前發出的參照(重連後換一個),記下每次收到的讀取位置與游標。
-    actor ReferenceHost: ForwardingHostConnection, ConversationChannel {
+    actor ReferenceHost: ForwardingHostConnection, ConversationPreviewReading {
         nonisolated let base: any HostConnection
         private var issued: String
         private var openPages: [Page]
@@ -28,6 +28,19 @@ struct ConversationHostReferenceTests {
         private(set) var opened: [(location: ConversationLocation, cursor: String?)] = []
         private(set) var older: [(location: ConversationLocation, cursor: String)] = []
         private(set) var locateCount = 0
+        private(set) var awayPaths: [String] = []
+        private(set) var previewKeys: [[String]] = []
+        /// 第一次預覽讀取讀不到的 key(主機那一組丟錯)。
+        private var failingOnce: Set<String> = []
+        func failOnce(_ key: String) { failingOnce = [key] }
+        func conversationPreviewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] {
+            previewKeys.append(requests.map(\.key).sorted())
+            let failing = failingOnce
+            failingOnce = []
+            return Dictionary(uniqueKeysWithValues: requests.map {
+                ($0.key, failing.contains($0.key) ? .failed : PreviewReading(version: nil, change: .whole, preview: nil))
+            })
+        }
         private var continuation: AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.Continuation?
 
         init(base: any HostConnection = FakeHostConnection(), issued: String = "ref-1", openPages: [Page], olderPages: [Page] = []) {
@@ -76,7 +89,8 @@ struct ConversationHostReferenceTests {
             path: String, callID: String, agentID: String?, knownChecksum: String?
         ) async throws -> HostServiceProtocol.ConversationSubagentResult { throw FakeHostConnectionError.unsupported }
         func readConversationAway(path: String, since: String, until: String?) async throws -> HostServiceProtocol.ConversationAwayResult {
-            throw FakeHostConnectionError.unsupported
+            awayPaths.append(path)
+            return .init(requestId: "a", turns: 3, workMinutes: 1)
         }
         func readWorkflowRun(
             sessionFolder: String, runID: String, knownChecksum: String?
@@ -164,6 +178,54 @@ struct ConversationHostReferenceTests {
         #expect(await feed.read(Self.target("ref-2")) == .caughtUp)
         #expect(Self.ids(feed) == ["a"])
         feed.stopFollowing()
+    }
+
+    @Test("換回要定位的目標:不沿用手上的參照,重新定位路徑")
+    func locateTargetDropsReference() async throws {
+        let host = ReferenceHost(openPages: [
+            Page(reset: true, messages: [Self.json("a")], cursor: "c1"), Page(reset: false, messages: [Self.json("b")], cursor: "c2"),
+        ])
+        let feed = Self.feed(host)
+        _ = await feed.bind(to: Self.target("ref-1"))
+        _ = await feed.read(Self.target("ref-1"))
+        await host.reconnect(issuing: "ref-2")
+        try await waitUntil { await MainActor.run { feed.isFollowingForTesting == false } }
+
+        let byPath = TranscriptFeedChannelTests.target()
+        _ = await feed.bind(to: byPath)
+        #expect(await feed.read(byPath) == .caughtUp)
+
+        #expect(await host.opened.map(\.location) == [.hostReference("ref-1"), .transcript(path: TranscriptFeedChannelTests.path)])
+        feed.stopFollowing()
+    }
+
+    @Test("離開摘要只在有對話紀錄路徑時提供", arguments: [(String?.none, Int?.some(3)), ("/opaque/looks-like-a-path.jsonl", nil)])
+    func awayTurnsNeedAPath(reference: String?, turns: Int?) async {
+        let fake = FakeHostConnection()
+        await fake.stub(.snapshot, HostSnapshot(version: "0.9.5", agents: [Self.agent(reference: reference)]))
+        let host = ReferenceHost(base: fake, openPages: [])
+        let model = AgentListModel(client: HerdrClient(connection: host), transcripts: TranscriptReader(connection: host))
+        await model.load()
+        let now = Date(timeIntervalSince1970: 1_764_723_723)
+
+        #expect(await model.awayTurns(paneID: Self.paneID, openedAt: now.addingTimeInterval(-3600), now: now) == turns)
+        #expect(await host.awayPaths == (turns == nil ? [] : [TranscriptFeedChannelTests.path]))
+    }
+
+    @Test("預覽:這次沒讀到的聊天不算讀過,下一次快照再讀")
+    func unreadPreviewIsRetried() async {
+        let fake = FakeHostConnection()
+        let snapshot = HostSnapshot(version: "0.9.5", agents: [Self.agent(reference: "ref-1")])
+        await fake.stub(.snapshot, snapshot)
+        await fake.stub(.snapshot, snapshot)
+        let host = ReferenceHost(base: fake, openPages: [])
+        await host.failOnce(Self.paneID)
+        let model = AgentListModel(client: HerdrClient(connection: host), transcripts: TranscriptReader(connection: host))
+
+        await model.load()
+        await model.load()
+
+        #expect(await host.previewKeys == [[Self.paneID], [Self.paneID]])
     }
 
     @Test("舊版寫的快取(path 是字串)照樣讀得回路徑")

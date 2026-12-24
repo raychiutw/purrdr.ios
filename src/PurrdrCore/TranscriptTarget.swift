@@ -101,6 +101,17 @@ public struct TranscriptTarget: Sendable, Equatable, Hashable {
         if case .locate(let location) = source { location } else { nil }
     }
 
+    /// 目標轉成讀取位置,只有這一處分辨兩種來源:主機給的參照直接用(不沿用別的),要定位的才向 `locatingPath` 要路徑
+    /// (呼叫端在那裡決定沿用快取或向主機定位)。
+    package func conversationLocation(
+        isolation: isolated (any Actor)? = #isolation, locatingPath: (TranscriptLocation) async throws -> String
+    ) async rethrows -> ConversationLocation {
+        switch source {
+        case .hostReference(let reference): .hostReference(reference)
+        case .locate(let location): .transcript(path: try await locatingPath(location))
+        }
+    }
+
     /// 可以交給主機讀(不安全的 id、路徑或空參照不讀)。
     package var isSafe: Bool {
         switch source {

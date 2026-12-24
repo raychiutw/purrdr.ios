@@ -82,18 +82,11 @@ extension HTTPSHostConnection: ConversationChannel {
 
     public func readConversationPreviews(_ entries: [HostServiceProtocol.TranscriptPreviewEntry]) async throws -> [HostServiceProtocol.ConversationPreview] {
         try await requireConversationChannel()
-        // 一個請求只能全是路徑或全是不透明參照(purrdr.host#446),混用主機回 invalid_message。
-        let byPath = entries.filter { $0.conversation == nil }
-        let byReference = entries.filter { $0.conversation != nil }
-        var previews: [HostServiceProtocol.ConversationPreview] = []
-        for group in [byPath, byReference] where !group.isEmpty {
-            let reply = try await withDeadline(HostCommandDeadline.standard) {
-                try await self.send { .conversationPreviews(.init(requestId: $0, entries: group)) }
-            }
-            guard case .conversationPreviewsResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            previews += result.previews
+        let reply = try await withDeadline(HostCommandDeadline.standard) {
+            try await self.send { .conversationPreviews(.init(requestId: $0, entries: entries)) }
         }
-        return previews
+        guard case .conversationPreviewsResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return result.previews
     }
 
     /// 路徑讀取被拒時重新定位再讀一次;不透明參照沒有可重新定位的東西(新的參照來自下一次 Agent 列表)。

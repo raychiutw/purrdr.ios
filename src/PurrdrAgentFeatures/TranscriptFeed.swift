@@ -373,15 +373,16 @@ package final class TranscriptFeed {
 
     /// 這次要讀哪一段對話:路徑已定位(含從快取還原)就沿用,否則向主機定位。
     private func channelLocation(for target: TranscriptTarget) async throws -> ConversationLocation {
-        // 參照以 Agent 列表最新給的為準(重連後換新的),不沿用手上的。
-        if case .hostReference(let reference) = target.source { return .hostReference(reference) }
-        if let location = file?.location { return location }
-        if let prefetched = prefetchedLocate, prefetched.target == target {
-            prefetchedLocate = nil
-            return .transcript(path: try await prefetched.task.value.path)
+        try await target.conversationLocation { _ in
+            // 只沿用有路徑的;手上的不透明參照不是這個目標的位置。
+            if let path = file?.location.transcriptPath { return path }
+            if let prefetched = prefetchedLocate, prefetched.target == target {
+                prefetchedLocate = nil
+                return try await prefetched.task.value.path
+            }
+            discardPrefetchedLocate()
+            return try await Self.locateTranscript(target, reader: reader, timings: timings).path
         }
-        discardPrefetchedLocate()
-        return .transcript(path: try await Self.locateTranscript(target, reader: reader, timings: timings).path)
     }
 
     private func startChannelFollow(_ stream: ConversationStream, channel: any ConversationChannel, generation: Int) {

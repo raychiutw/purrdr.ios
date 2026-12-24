@@ -237,6 +237,8 @@ public final class AgentListModel {
         var updated = previews
         defer { if updated != previews { previews = updated } }
         for request in requests {
+            // 這次沒讀到(那一組失敗):保留手上的預覽,不記成讀過,下一次再讀。
+            if readings[request.key]?.isFailed == true { continue }
             if let reading = readings[request.key] {
                 var preview = reading.preview
                 // 附加的部分沒帶 context 或待辦時沿用上次的(檔尾視窗不一定含 TodoWrite)。

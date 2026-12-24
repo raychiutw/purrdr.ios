@@ -123,10 +123,7 @@ public struct TranscriptReader: Sendable {
 
     /// 這段對話要怎麼讀:有主機給的不透明參照就直接用,否則向主機定位對話紀錄路徑(錯誤同 `locate`)。
     public func conversationLocation(of target: TranscriptTarget) async throws -> ConversationLocation {
-        switch target.source {
-        case .hostReference(let reference): .hostReference(reference)
-        case .locate(let location): .transcript(path: try await locate(location).path)
-        }
+        try await target.conversationLocation { try await locate($0).path }
     }
 
     package func locate(_ location: TranscriptLocation) async throws -> TranscriptFile {
@@ -359,7 +356,12 @@ public struct PreviewReading: Sendable, Equatable {
     /// 讀到的內容裡最後一則可讀訊息;沒變或新內容沒有可讀訊息時為 `nil`(沿用上次的預覽)。
     public var preview: MessagePreview?
 
-    package init(version: PreviewVersion?, change: Change, preview: MessagePreview?) {
+    /// 這次沒讀成(請求失敗),不是「這個聊天沒有可讀的對話紀錄」:呼叫端保留手上的預覽,下一次再讀。
+    package var isFailed = false
+    package static let failed = PreviewReading(version: nil, change: .whole, preview: nil, isFailed: true)
+
+    package init(version: PreviewVersion?, change: Change, preview: MessagePreview?, isFailed: Bool = false) {
+        self.isFailed = isFailed
         self.version = version
         self.change = change
         self.preview = preview

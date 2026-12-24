@@ -62,6 +62,33 @@ struct HTTPSHostReferenceTests {
         #expect(service.requests.count == 1)
     }
 
+    @Test("預覽:一組丟錯時另一組的結果保留,丟錯的不在結果裡", arguments: [("other", "herdr"), ("herdr", "other")])
+    func failedGroupKeepsTheOther(failing: String, kept: String) async throws {
+        let service = InMemoryHostService(features: ["conversation_channel"]) { message in
+            switch message {
+            case .transcriptLocate(let locate):
+                [.transcriptLocateResult(.init(requestId: locate.requestId, path: Self.path, size: 1))]
+            case .conversationPreviews(let request) where request.entries.contains(where: { $0.key == failing }):
+                [.errorMessage(.init(requestId: request.requestId, code: .agentSourceUnavailable, message: "no"))]
+            case .conversationPreviews(let request):
+                [.conversationPreviewsResult(.init(requestId: request.requestId, previews: request.entries.map {
+                    .init(key: $0.key, change: .whole, version: "v1", text: "hi")
+                }))]
+            default:
+                []
+            }
+        }
+        let requests = [
+            PreviewRequest(key: "herdr", sessionID: "00000000-0000-0000-0000-000000000001", cwd: "/Users/demo/p"),
+            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", sessionKey: "s2")),
+        ]
+
+        let readings = try await TranscriptReader(connection: Self.connection(over: service)).previewReadings(of: requests)
+
+        #expect(readings[kept]?.preview?.text == "hi")
+        #expect(readings[failing]?.isFailed == true)
+    }
+
     @Test("預覽:路徑與參照分兩個請求,參照不定位檔案")
     func previewsSplitByKind() async throws {
         let service = Self.host()

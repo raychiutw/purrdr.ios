@@ -35,7 +35,7 @@ public protocol ConversationChannel: Sendable {
     /// 往前翻一頁;`cursor` 是之前的 `page.olderCursor`。
     func readOlderConversation(_ location: ConversationLocation, cursor: String, limit: Int, maxBytes: Int?) async throws -> HostServiceProtocol.ConversationPage
 
-    /// 列表預覽;讀不到的對話不在結果裡。
+    /// 列表預覽;讀不到的對話不在結果裡。`entries` 要全是 `path` 或全是 `conversation`(purrdr.host#446,混用回 invalid_message)。
     func readConversationPreviews(_ entries: [HostServiceProtocol.TranscriptPreviewEntry]) async throws -> [HostServiceProtocol.ConversationPreview]
 
     /// subagent 的對話紀錄路徑與父紀錄中的委派訊息。
