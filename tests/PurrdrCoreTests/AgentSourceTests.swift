@@ -45,7 +45,7 @@ struct AgentSourceTests {
         #expect(chat.conversationReference == "9f2c4be07d1a4c55b0e6a1d3c8f7e204")
         #expect(chat.workspaceID == nil)
         #expect(chat.tabID == nil)
-        #expect(chat.placement == .standalone(paneID: "orca:chat-7f3a"))
+        #expect(chat.placement == .tabless(paneID: "orca:chat-7f3a"))
         #expect(herdr.placement == .workspace("w1"))
 
         let terminal = try #require(snapshot.agents.first { $0.paneID == "orca:pane-2" })

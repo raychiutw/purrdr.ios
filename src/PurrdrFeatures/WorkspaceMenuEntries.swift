@@ -20,11 +20,11 @@ enum WorkspaceMenuLevel {
     case tab(hasNewWindow: Bool, hasChats: Bool, hasTab: Bool, canStartChat: Bool = false, includesWorkspaceActions: Bool = false,
         hasLiveActivity: Bool = false)
     /// 沒有 Workspace 與 Tab 的對話(其他來源):沒有版面圖、改名、關閉、在此新增聊天與即時動態。
-    case standalone(hasNewWindow: Bool, hasChats: Bool)
+    case tabless(hasNewWindow: Bool, hasChats: Bool)
 
     var entries: [WorkspaceMenuEntry] {
         switch self {
-        case .standalone(let hasNewWindow, let hasChats):
+        case .tabless(let hasNewWindow, let hasChats):
             return (hasNewWindow ? [.openInNewWindow] : []) + (hasChats ? [.pin, .mute] : [])
         case .tab(let hasNewWindow, let hasChats, let hasTab, let canStartChat, let includesWorkspaceActions, let hasLiveActivity):
             var result: [WorkspaceMenuEntry] = []

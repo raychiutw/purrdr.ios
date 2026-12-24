@@ -34,7 +34,7 @@ public struct Agent: Sendable, Equatable, Identifiable {
 
     /// 與誰算同一個 Workspace。沒有 Workspace 的自己一個,不和其他沒有 Workspace 的算兄弟。
     public var placement: AgentPlacement {
-        workspaceID.map(AgentPlacement.workspace) ?? .standalone(paneID: paneID)
+        workspaceID.map(AgentPlacement.workspace) ?? .tabless(paneID: paneID)
     }
 
     /// session 的值：本機的釘選、靜音以它為 key。沒有 session 時為 `nil`。
@@ -85,7 +85,7 @@ public enum ConversationCapability: String, Sendable, Hashable {
 /// Agent 在列表上和誰一組。
 public enum AgentPlacement: Sendable, Hashable {
     case workspace(String)
-    case standalone(paneID: String)
+    case tabless(paneID: String)
 }
 
 /// herdr 回報的 agent session 參照(`agent_session`)。`kind` 為 `id` 時 `value` 是 agent 原生的 session id;

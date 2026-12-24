@@ -158,7 +158,7 @@ extension View {
                 target: target, host: host, snapshot: snapshot, presentation: presentation, isReadOnly: isReadOnly, anchorTabID: tab?.tabID)
             // 沒有 Workspace(`target` 為 `nil`)的對話只有新視窗、釘選與靜音。
             let level = target == nil
-                ? WorkspaceMenuLevel.standalone(hasNewWindow: openInNewWindow != nil, hasChats: chats != nil)
+                ? WorkspaceMenuLevel.tabless(hasNewWindow: openInNewWindow != nil, hasChats: chats != nil)
                 : WorkspaceMenuLevel.tab(
                     hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil,
                     canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions, hasLiveActivity: liveActivity != nil)

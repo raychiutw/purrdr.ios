@@ -62,7 +62,12 @@ struct AgentSourceListTests {
     @Test("搜尋比對標題、來源名稱與主機", arguments: ["種子", "nimbus", "studio"])
     func search(_ query: String) {
         #expect(Self.tabs([Self.chat("n:1")], query: query).map(\.key) == ["n:1"])
+    }
+
+    @Test("Agent 列的搜尋也比對來源名稱", arguments: ["種子", "nimbus"])
+    func rowSearch(_ query: String) {
         let rows = AgentListProjection.sections(sources: [Self.source([Self.chat("n:1")])], query: query, visible: []).flatMap(\.rows)
+
         #expect(rows.map(\.paneID) == ["n:1"])
     }
 
@@ -88,8 +93,8 @@ struct AgentSourceListTests {
 
     @Test("長按選單沒有版面圖、重新命名、關閉與在此新增聊天")
     func menu() {
-        #expect(WorkspaceMenuLevel.standalone(hasNewWindow: true, hasChats: true).entries == [.openInNewWindow, .pin, .mute])
-        #expect(WorkspaceMenuLevel.standalone(hasNewWindow: false, hasChats: false).entries.isEmpty)
+        #expect(WorkspaceMenuLevel.tabless(hasNewWindow: true, hasChats: true).entries == [.openInNewWindow, .pin, .mute])
+        #expect(WorkspaceMenuLevel.tabless(hasNewWindow: false, hasChats: false).entries.isEmpty)
     }
 
     @Test("不進即時動態")
