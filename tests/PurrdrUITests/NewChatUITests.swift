@@ -104,6 +104,12 @@ final class NewChatUITests: XCTestCase {
         XCTAssertTrue(tabName.waitUntilExists(timeout: 5), "既有 Workspace 沒有 Tab 名稱欄")
         app.scrollIntoView(start, search: .down)
         XCTAssertTrue(start.isEnabled)
+        // 剛捲進畫面的按鈕會被「Demo Mode · End Demo」膠囊蓋住:往上推到膠囊上方才點。
+        let demoExit = app.buttons["demo.exit"]
+        for _ in 0..<4 where demoExit.exists && start.frame.maxY > demoExit.frame.minY {
+            app.swipeUp(velocity: .slow)
+        }
+        start.waitUntilFrameStops()
         start.tap()
 
         XCTAssertTrue(sheet.waitUntilGone(timeout: 15), "開始後新增聊天沒有收掉")
