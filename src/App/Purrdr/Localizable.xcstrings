@@ -24887,7 +24887,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在等待 Agent 停止。背景工作也可能一起停下,排隊中的訊息會先暫停。"
+            "value" : "正在等待 Agent 停止。背景工作也可能一起停下，排隊中的訊息會先暫停。"
           }
         }
       }
