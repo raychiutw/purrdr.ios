@@ -11,7 +11,7 @@ import Testing
 struct DemoAntigravityTests {
     static let conversationID = "d3m0a9a9-0000-4000-8000-000000000004"
     static let target = TranscriptTarget(
-        dialect: .antigravity, location: TranscriptLocation(locator: .antigravity, reference: .id(conversationID)), sessionKey: conversationID)
+        dialect: .antigravity, location: TranscriptLocation(locator: .antigravity, reference: .id(conversationID)), key: .session(conversationID))
 
     @Test("預設的 Demo 沒有 Antigravity;情境多一個 agy Agent,帶 session id")
     func scenarioAddsAnAntigravityAgent() async throws {

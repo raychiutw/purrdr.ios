@@ -736,8 +736,9 @@ public actor HTTPSHostConnection: HostConnection {
         case .filesOutOfScope, .filesNotFound, .filesAlreadyExists, .filesVersionMismatch, .filesTooLarge, .filesNotUtf8,
             .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported,
             .codexPaneTitleConfigNotFound, .codexPaneTitleConfigUnsafe, .codexPaneTitlePermissionDenied, .codexPaneTitleFailed: HostServiceError.unexpectedResponse
+        case .agentSourceUnavailable: HostServiceError.agentSourceUnavailable(message: message.message)
         case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch,
-            .agentSourceUnavailable, .agentActionUnsupported, .agentActionRefused, .agentRequestChanged: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
+            .agentActionUnsupported, .agentActionRefused, .agentRequestChanged: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
 

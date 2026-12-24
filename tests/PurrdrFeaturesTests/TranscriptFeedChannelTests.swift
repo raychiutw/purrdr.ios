@@ -22,7 +22,7 @@ struct TranscriptFeedChannelTests {
         let dialect = TranscriptDialect.claude
         return TranscriptTarget(
             dialect: dialect, location: dialect.location(kind: "id", value: sessionID, cwd: "/Users/demo/Projects/garden-journal")!,
-            sessionKey: sessionID)
+            key: .session(sessionID))
     }
 
     /// 腳本化的通道:記下每次 open／older 的參數,更新由測試推送。
@@ -136,7 +136,7 @@ struct TranscriptFeedChannelTests {
         let recorder = Recorder()
         let cache = InMemoryConversationCache()
         let feed = TranscriptFeed(
-            reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownSessionID: sessionID,
+            reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownKey: .session(sessionID),
             clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) },
             pageLines: 200, timings: nil)
         feed.onEvent = { recorder.events.append($0) }
@@ -345,7 +345,7 @@ struct TranscriptFeedChannelTests {
         let feed = TranscriptFeed(
             reader: TranscriptReader(connection: FailingHostConnection(error: TranscriptReadError.absent)), cache: InMemoryConversationCache(),
             chatKey: "w1:p6",
-            knownSessionID: Self.sessionID, clock: TestClock().clock, pageLines: 200, timings: nil)
+            knownKey: .session(Self.sessionID), clock: TestClock().clock, pageLines: 200, timings: nil)
         let target = Self.target()
         _ = await feed.bind(to: target)
 

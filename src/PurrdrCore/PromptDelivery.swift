@@ -14,6 +14,8 @@ public enum PromptOutcome: Sendable, Equatable {
     case needsAnswer
     /// herdr 拒絕了請求，什麼都沒送出。訊息是 herdr 原文。
     case rejected(message: String)
+    /// 對話來源現在不能用(主機拒收,什麼都沒送出)。
+    case sourceUnavailable
     /// 這支裝置配對成唯讀，主機服務拒絕寫入：什麼都沒送出。
     case readOnlyDevice
     /// 主機送出前比對發現對象的對話已變更(`pane_changed`,#304):什麼都沒送出。
@@ -105,6 +107,8 @@ public struct PromptDelivery: Sendable {
             return .readOnlyDevice
         } catch HostServiceError.paneChanged {
             return .paneChanged
+        } catch HostServiceError.agentSourceUnavailable {
+            return .sourceUnavailable
         } catch {
             // 帶識別碼而主機沒有回覆:一律是「連線中斷」(不分 agent),重試可以沿用識別碼。
             if submission != nil, PromptResendSchedule.isResendable(error) { return .unconfirmed(.connectionLost) }
@@ -131,6 +135,8 @@ public struct PromptDelivery: Sendable {
             return .readOnlyDevice
         } catch HostServiceError.paneChanged {
             return .paneChanged
+        } catch HostServiceError.agentSourceUnavailable {
+            return .sourceUnavailable
         } catch let error as HerdrError {
             if case .herdr = error { return outcome(of: error, agent: agent) }
             return .unconfirmed(.connectionLost)
@@ -234,6 +240,8 @@ public struct PromptDelivery: Sendable {
         } catch HostServiceError.paneChanged {
             return .conversationChanged
         } catch HostServiceError.readOnlyDevice {
+            return .failed
+        } catch HostServiceError.agentSourceUnavailable {
             return .failed
         } catch is HerdrError {
             return .failed

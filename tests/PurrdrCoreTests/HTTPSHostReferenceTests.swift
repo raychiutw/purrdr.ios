@@ -62,6 +62,18 @@ struct HTTPSHostReferenceTests {
         #expect(service.requests.count == 1)
     }
 
+    @Test("讀對話時主機回來源無法使用:型別化錯誤,不是 herdr 的錯誤")
+    func sourceUnavailableIsTyped() async {
+        let service = InMemoryHostService(features: ["conversation_channel"]) { message in
+            guard case .conversationOlder(let request) = message else { return [] }
+            return [.errorMessage(.init(requestId: request.requestId, code: .agentSourceUnavailable, message: "not running"))]
+        }
+
+        await #expect(throws: HostServiceError.agentSourceUnavailable(message: "not running")) {
+            _ = try await Self.connection(over: service).readOlderConversation(Self.location, cursor: "o", limit: 10, maxBytes: nil)
+        }
+    }
+
     @Test("預覽:一組丟錯時另一組的結果保留,丟錯的不在結果裡", arguments: [("other", "herdr"), ("herdr", "other")])
     func failedGroupKeepsTheOther(failing: String, kept: String) async throws {
         let service = InMemoryHostService(features: ["conversation_channel"]) { message in
@@ -80,7 +92,7 @@ struct HTTPSHostReferenceTests {
         }
         let requests = [
             PreviewRequest(key: "herdr", sessionID: "00000000-0000-0000-0000-000000000001", cwd: "/Users/demo/p"),
-            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", sessionKey: "s2")),
+            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", key: .session("s2"))),
         ]
 
         let readings = try await TranscriptReader(connection: Self.connection(over: service)).previewReadings(of: requests)
@@ -95,7 +107,7 @@ struct HTTPSHostReferenceTests {
         let reader = TranscriptReader(connection: Self.connection(over: service))
         let requests = [
             PreviewRequest(key: "herdr", sessionID: "00000000-0000-0000-0000-000000000001", cwd: "/Users/demo/p"),
-            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", sessionKey: "s2")),
+            PreviewRequest(key: "other", target: TranscriptTarget(dialect: .claude, hostReference: "opaque-ref", key: .session("s2"))),
         ]
 
         let readings = try await reader.previewReadings(of: requests)

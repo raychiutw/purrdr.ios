@@ -51,6 +51,8 @@ public final class ConversationModel {
         case unreadable
         /// 連不上主機;畫面上是上次讀到的內容。
         case offline
+        /// 這段對話的來源現在不能用(帶來源名稱):畫面上是已讀到的內容,恢復後自動接續。
+        case sourceUnavailable(String)
         /// 讀取失敗，稍後重試。
         case readFailed
         /// 使用者下拉重新載入後仍讀不到(已重新定位、重新讀過;#1201):說明還是連不上,稍後再試。
@@ -283,7 +285,7 @@ public final class ConversationModel {
         slash.update(draft: draft, caret: caret)
     }
     /// 訊息選單的「回覆」能不能用(#1525):看輸入框能不能送(離線排佇列也算),與草稿有沒有字無關。
-    public var canReply: Bool { !isReadOnly && (hasTarget || canQueueOffline) }
+    public var canReply: Bool { features.composer && (hasTarget || canQueueOffline) }
     /// 引用 Agent 的一整則訊息(#894、#1525 的「回覆」):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
     public func quote(_ text: String) {
         guard let appended = QuoteReply.appending(text, to: draft) else { return }
@@ -312,7 +314,7 @@ public final class ConversationModel {
     }
 
     /// 能不能開變更頁(有 git 讀取、知道 Agent 的工作目錄)。
-    public var canOpenChanges: Bool { gitChanges != nil && currentAgent?.cwd != nil }
+    public var canOpenChanges: Bool { features.gitChanges && gitChanges != nil && currentAgent?.cwd != nil }
 
     /// 更多選單裡「Git 變更」項目的狀態(#381):可用時帶分支與檔案數，不可用時停用並寫原因。
     public enum GitMenuState: Sendable, Equatable {
@@ -339,6 +341,7 @@ public final class ConversationModel {
 
     /// 讀一次 git 狀態，更新更多選單的「Git 變更」項目。只有明確的原因才停用;暫時讀不到維持可點。
     public func refreshGitMenu() async {
+        guard features.gitChanges else { return }
         guard let gitChanges else {
             gitMenu = .unavailable(.unsupported)
             return
@@ -363,7 +366,7 @@ public final class ConversationModel {
     }
 
     /// 能不能送出變更頁的評論：與輸入列相同的目標條件(唯讀、離線、送出中都不行)。
-    public var canSendReview: Bool { hasTarget && !isReadOnly && !isSending }
+    public var canSendReview: Bool { hasTarget && features.composer && !isSending }
 
     /// 主機取檔的存取範圍(#225):Agent 的工作目錄、目前對話紀錄裡 Agent 寫出的路徑(#229)、對話紀錄本身(附檔資料夾),
     /// 與使用者 prompt 裡的路徑(只放行 Purrdr 上傳資料夾，#428)。
@@ -407,7 +410,7 @@ public final class ConversationModel {
     /// 輸入列上的附件(主機收下或可能收下時才清)。
     public var attachments: [ComposerAttachment] { composerAttachments.items }
     /// 這台主機能不能附加圖片(有上傳器;目前只有 Unix 主機)。
-    public var canAttachImages: Bool { composerAttachments.isAvailable }
+    public var canAttachImages: Bool { features.attachments }
     public var remainingImageSlots: Int { composerAttachments.remainingSlots }
 
     /// 拿走附件 module 剛產生的提示(沒有就不動既有提示)。
@@ -463,7 +466,7 @@ public final class ConversationModel {
     /// 正在讀取、準備加成附件的檔案(原始檔名);沒有時是 `nil`。
     public var loadingFileName: String? { composerAttachments.loadingFileName }
     /// 能不能附加檔案:有上傳到主機、不是唯讀裝置。
-    public var canAttachFiles: Bool { composerAttachments.canAttachFiles(isReadOnly: isReadOnly) }
+    public var canAttachFiles: Bool { features.attachments && composerAttachments.canAttachFiles(isReadOnly: isReadOnly) }
 
     /// 附加一般檔案:讀進來存手機副本、在輸入列成一張附件卡,送出時才上傳(#352)。已知大小超過上限時不讀內容。
     /// 圖片檔(副檔名 png、jpg…)走圖片附件,與相簿一致。
@@ -475,7 +478,7 @@ public final class ConversationModel {
     /// 影片準備中(取出、壓縮)的進度;沒有時是 `nil`。
     public var videoPreparation: VideoPreparation? { composerAttachments.videoPreparation }
     /// 能不能附加影片:能附加檔案、又有壓縮器。
-    public var canAttachVideos: Bool { composerAttachments.canAttachVideos(isReadOnly: isReadOnly) }
+    public var canAttachVideos: Bool { features.attachments && composerAttachments.canAttachVideos(isReadOnly: isReadOnly) }
 
     /// 附加相簿影片(#474):`load` 取出影片檔(可能要從 iCloud 下載;檔案交給這裡，用完會刪)。
     public func addVideo(displayName: String, load: @escaping @Sendable () async throws -> URL) async {
@@ -636,6 +639,19 @@ public final class ConversationModel {
     private let knownSessionID: String?
     /// 列表已看到的對話目標(#661):讀主機狀態時就先並行定位。
     private let knownTarget: TranscriptTarget?
+    /// 列表看到的對話來源:第一份快照之前就知道不是 herdr 的 Pane。
+    private let knownOrigin: ConversationOrigin?
+    /// 快取記住的來源:快照與列表都還沒有時用。
+    private var cachedOrigin: ConversationOrigin?
+    /// 這段聊天從哪裡來,依序:快照、列表看到的 Agent、快取;都沒有是 `nil`。
+    private var origin: ConversationOrigin? { currentAgent.map(ConversationOrigin.init) ?? knownOrigin ?? cachedOrigin }
+    public var isOriginKnown: Bool { origin != nil }
+    /// 這段對話能用哪些入口。
+    public var features: ConversationFeatures {
+        ConversationFeatures(
+            origin: origin, isReadOnly: isReadOnly,
+            supportsAttachments: composerAttachments.isAvailable)
+    }
     private let drafts: DraftStore
     private let delivery: PromptDelivery
     private let safeSend: SafeSend
@@ -677,8 +693,8 @@ public final class ConversationModel {
     }
 
     /// 管線裡的 Send When Done(#305):輸入列的「做完再送」開關與主機上的佇列;沒有這個步驟時是 `nil`。
-    public var sendWhenDone: SendWhenDoneModel? { sendWhenDoneStep?.model }
-    private let sendWhenDoneStep: SendWhenDoneStep?
+    public var sendWhenDone: SendWhenDoneModel? { features.sendWhenDone ? sendWhenDoneStep?.model : nil }
+    package let sendWhenDoneStep: SendWhenDoneStep?
 
     /// 編輯 Send When Done 佇列裡的一則:從主機佇列拿掉，文字放回輸入框(接在目前的草稿前面)。
     public func editSendWhenDone(_ id: SendWhenDoneItem.ID) async {
@@ -845,7 +861,7 @@ public final class ConversationModel {
     }
 
     public init(
-        client: HerdrClient, transcripts: TranscriptReader, paneID: String, knownSessionID: String?, knownTarget: TranscriptTarget? = nil,
+        client: HerdrClient, transcripts: TranscriptReader, paneID: String, knownSessionID: String?, knownTarget: TranscriptTarget? = nil, knownAgent: Agent? = nil,
         cache: any ConversationCache, clock: ConversationClock = ConversationClock(), openLines: Int? = nil,
         openMaxBytes: Int? = nil, pageLines: Int = 200,
         drafts: DraftStore = DraftStore(), slashDiscovery: (any SlashDiscovering)? = nil, haptics: any Haptics = SilentHaptics(),
@@ -866,12 +882,14 @@ public final class ConversationModel {
         self.transcripts = transcripts
         self.paneID = paneID
         self.knownSessionID = knownSessionID
-        self.knownTarget = knownTarget
+        self.knownTarget = knownTarget ?? knownAgent?.transcriptTarget
+        self.knownOrigin = knownAgent.map(ConversationOrigin.init)
         self.timings = links.operationTimings
         self.diagnosticEvents = links.diagnosticEvents
         self.clock = clock
         feed = TranscriptFeed(
-            reader: transcripts, cache: cache, chatKey: paneID, knownSessionID: knownSessionID, clock: clock,
+            reader: transcripts, cache: cache, chatKey: paneID,
+            knownKey: knownAgent?.conversationKey ?? knownTarget?.key ?? knownSessionID.map { .session($0) }, clock: clock,
             readLimits: { [readLimits = links.readLimits] in
                 // 測試可以指定開啟的行數與上限(覆蓋網路類型的限額)。
                 var limits = readLimits()
@@ -908,6 +926,7 @@ public final class ConversationModel {
         slash.update(draft: draft, caret: draftCaret)
         controlSwitcher.host = self
         feed.onEvent = { [weak self] event in self?.handle(event) }
+        feed.onCachedOrigin = { [weak self] origin in self?.cachedOrigin = origin }
         feed.onPathChange = { [weak self] path in
             // 對話紀錄的路徑出現或換了:清單要連同 session 內的 skill 一起重讀(#469)。
             self?.slash.markStale()
@@ -931,7 +950,7 @@ public final class ConversationModel {
             if snapshot == nil { snapshot = try? await client.snapshot() }
             agent = snapshot?.agents.first { $0.paneID == paneID }
         }
-        guard let agent else { return nil }
+        guard let agent, ConversationFeatures(origin: ConversationOrigin(agent)).herdrPane else { return nil }
         switch AgentCatalog.profile(forHerdrName: agent.kind).transcript?.slashMenu ?? .none {
         case .none:
             return nil
@@ -1122,7 +1141,7 @@ public final class ConversationModel {
     /// 讀不到(沒有檔案、未安裝、舊版主機服務、連線錯誤)一律清成 `nil`,畫面退回對話紀錄算法、不空白。
     package func refreshSessionStatusIfDue() async {
         let reader = agentKind.flatMap { agentSessionStatusReaders[AgentID(herdrName: $0)] } ?? sessionStatusReader
-        guard let reader, feed.dialect?.readsSessionStatus == true, let session = boundSessionID ?? knownSessionID,
+        guard features.herdrPane, let reader, feed.dialect?.readsSessionStatus == true, let session = boundSessionID ?? knownSessionID,
               ClaudeSessionStatus.isValidSessionID(session) else {
             sessionStatus = nil
             if isSessionStatusLoading { isSessionStatusLoading = false }
@@ -1154,6 +1173,9 @@ public final class ConversationModel {
         loadingIndicatorArmed = true
     }
 
+    /// 手上的對話參照主機不認得了,下一次輪詢先重讀 Agent 清單。
+    @ObservationIgnored private var needsFreshAgents = false
+
     /// 目前的 `run()`;舊的 run 晚於新的結束時據此不收新的資源。
     @ObservationIgnored private var currentRunID: UUID?
 
@@ -1178,6 +1200,10 @@ public final class ConversationModel {
         defer { if reachedHost, !Task.isCancelled { applyOpen(.hostArrived) } }
         let snapshot: HostSnapshot
         // 列表已知對話目標時,找對話檔與讀主機狀態同時開始(#661);session 換了的話 `feed.read` 會丟掉這次結果重找。
+        if needsFreshAgents {
+            needsFreshAgents = false
+            await updates?.load()
+        }
         if liveSnapshot == nil, let knownTarget { feed.prefetchLocate(knownTarget) }
         if let liveSnapshot {
             snapshot = liveSnapshot
@@ -1218,11 +1244,11 @@ public final class ConversationModel {
         workingScreenDue = workingScreenReads.allowsRead(isWorking: agentStatus == .working, at: clock.now())
         // 這一輪要主機判讀的項目一次宣告,合成一個 `pane.screen_state` 請求(結構上一輪最多一次)。
         // 其他來源沒有 herdr Pane,不讀畫面。
-        screens.declare(agent.source == nil ? screenStateWants(for: agent) : [])
+        screens.declare(features.herdrPane ? screenStateWants(for: agent) : [])
         title = AgentRowText.title(for: agent, siblings: snapshot.siblings(of: agent))
         tabName = AgentListProjection.tabPosition(of: agent.tabID, in: snapshot).map { AgentListProjection.tabName(label: $0.tab.label, position: $0.position) } ?? ""
         if agent.source != nil {
-            await readSourceConversation(agent)
+            await readSourceConversation(agent, sources: snapshot.agentSources)
             return
         }
         // 讀 Pane 畫面(建議提示詞、即時預覽、背景 agents 窗格)排在讀對話紀錄之後(#356):
@@ -1268,11 +1294,15 @@ public final class ConversationModel {
     }
 
     /// 其他來源的聊天:能不能讀只看主機給的能力與參照;不看 Agent 種類、不等 session、不談 herdr 整合。
-    private func readSourceConversation(_ agent: Agent) async {
+    private func readSourceConversation(_ agent: Agent, sources: [AgentSourceStatus]) async {
         clearSuggestion()
         guard let target = agent.transcriptTarget else {
-            // 已經讀過的留在畫面上。
-            if boundSessionID == nil { phase = .sourceUnreadable }
+            // 來源能不能用看主機回報的狀態;好好的只是這段對話不能讀,已經讀過的留在畫面上。
+            if sources.contains(where: { $0.id == agent.source?.id && $0.state != .available }) {
+                await showSourceUnavailable(agent)
+            } else if feed.boundKey == nil {
+                phase = .sourceUnreadable
+            }
             return
         }
         waitingSince = nil
@@ -1282,6 +1312,25 @@ public final class ConversationModel {
         }
         await read(target)
         carryDraftToContinuedSession()
+    }
+
+    /// 來源不能用:停止追蹤(恢復後下一次讀取用新參照重開、游標接著讀),畫面上是已讀到的或快取的內容。
+    private func showSourceUnavailable(_ agent: Agent) async {
+        feed.stopFollowing()
+        if items.isEmpty { _ = await feed.showCachedWhileOffline(key: agent.conversationKey) }
+        isRefreshing = false
+        markSourceUnavailable()
+    }
+
+    private func markSourceUnavailable() {
+        guard let name = currentAgent?.source?.name else { return }
+        if items.isEmpty {
+            banner = nil
+            phase = .sourceUnreadable
+        } else {
+            banner = .sourceUnavailable(name)
+            phase = .ready
+        }
     }
 
     /// `/branch` 換了 session 而對話接得上:草稿改以新 session 存,重開聊天才找得回來(#1577)。
@@ -1316,7 +1365,7 @@ public final class ConversationModel {
     private func waitForSession(_ agent: Agent) async {
         let now = clock.now()
         if agentStatus == .blocked || waitingSince == nil { waitingSince = now }
-        guard boundSessionID == nil else { return }
+        guard feed.boundKey == nil else { return }
         if await integrationBlocksSession(agent) {
             phase = .needsIntegration
             return
@@ -1346,7 +1395,7 @@ public final class ConversationModel {
 
     /// herdr 整合只談 herdr 的 Agent:其他來源沒有種類可言。
     private var integrationKind: String? {
-        guard let agent = currentAgent, agent.source == nil, !agent.kind.isEmpty else { return nil }
+        guard features.herdrPane, let agent = currentAgent, !agent.kind.isEmpty else { return nil }
         return agent.kind
     }
 
@@ -1384,7 +1433,7 @@ public final class ConversationModel {
     /// 主機服務太舊,沒有 `screen_requests`:這個 Agent 在等你,但沒有 hook 的 Pane 不會有結構化請求,app 也不讀畫面。
     /// 顯示白話提示更新主機服務(只有能力已讀到、Agent 確實卡住、沒有卡片可答時;離線時不提示)。
     public var needsHostServiceUpdateToAnswer: Bool {
-        guard let requests = agentRequests, requests.needsScreenRequestsUpdate, !isOffline, agentStatus == .blocked else { return false }
+        guard features.herdrPane, let requests = agentRequests, requests.needsScreenRequestsUpdate, !isOffline, agentStatus == .blocked else { return false }
         return !requests.board.cards.contains { $0.request.paneId == paneID && $0.isAwaiting }
     }
 
@@ -1427,7 +1476,7 @@ public final class ConversationModel {
 
     /// 提問卡出現時讀一次整合狀態(讀過就不再讀);沒設定好就自動送一次啟用,卡片顯示「正在設定…」。
     public func prepareQuestionIntegration() async {
-        guard currentAgent?.source == nil else { return }
+        guard features.herdrPane else { return }
         await agentIntegration?.refreshIfNeeded()
         guard let integration = agentIntegration, let kind = integrationKind else { return }
         let id = AgentID(herdrName: kind)
@@ -1467,6 +1516,8 @@ public final class ConversationModel {
             transcriptUpdateRequiredMessage = nil
             phase = .ready
         case .failed(let error):
+            // 主機不認得手上的參照(連線重建):列表的快照可能還是舊的,下一輪先重讀清單拿新參照。
+            if target.location == nil, error as? TranscriptReferenceFailure == .notLocated { needsFreshAgents = true }
             showReadFailure(error)
         }
         isRefreshing = false
@@ -1549,6 +1600,8 @@ public final class ConversationModel {
     /// 讀對話紀錄失敗時的畫面狀態(找不到檔案、不只一個、壓縮了:來源已放掉檔案)。
     private func showReadFailure(_ error: any Error) {
         switch error {
+        case HostServiceError.agentSourceUnavailable:
+            markSourceUnavailable()
         case TranscriptReadError.absent:
             // 新 session 在第一個 prompt 前可能還沒有檔案：可用的空聊天，下次輪詢再找(R-I09)。
             if isRefreshing { clearDisplay() }
@@ -1656,6 +1709,7 @@ public final class ConversationModel {
     public func reportPresence(sleep: @escaping Sleep) async {
         while !Task.isCancelled {
             let nowMillis = UInt64(max(0, clock.now().timeIntervalSince1970 * 1000))
+            guard features.herdrPane else { return }
             // herdr 忽略不大於上次的 seq(即使過了 TTL):以時鐘起算並保持單調(R-H22)。
             let seq = presenceSequence.next(nowMilliseconds: nowMillis)
             // 目前模型與控制項同一個來源(主機的 `agent.controls`),不另讀對話紀錄 metadata。
@@ -1682,12 +1736,12 @@ public final class ConversationModel {
 
     /// Shell 模式(F6.4):Claude 聊天的草稿以 `!` 開頭，輸入列上方提示會在 agent 的 shell 執行。
     public var isShellMode: Bool {
-        guard let kind = currentAgent?.kind else { return false }
+        guard features.slash, let kind = currentAgent?.kind else { return false }
         return PromptDelivery.isShellCommand(draft, kind: kind)
     }
 
     /// 停止只在 working 時;**永不對 blocked 的 agent**(中斷可能把問題關掉,F6.7)。
-    public var canStop: Bool { agentStatus == .working && !isStopping && !isReadOnly && !isOffline }
+    public var canStop: Bool { features.stop && agentStatus == .working && !isStopping && !isOffline }
 
     public var composerActionMode: ComposerActionMode {
         ComposerActionMode(canSend: canSend, canStop: canStop, isSending: isSending)
@@ -1700,7 +1754,7 @@ public final class ConversationModel {
 
     /// 輸入卡片最上面的停止列(#220):工作中或有停止進度、結果時;唯讀、離線時沒有。
     public var showsStopBar: Bool {
-        !isReadOnly && !isOffline && (agentStatus == .working || stopPhase != nil)
+        features.stop && !isOffline && (agentStatus == .working || stopPhase != nil)
     }
 
     /// 輪詢讀到狀態後：agent 不在工作就收起失敗結果;「無法確認」此時已確認，仍在工作就換成仍在工作。
@@ -1763,7 +1817,7 @@ public final class ConversationModel {
     }
 
     /// 強制結束同停止，只對 working 的 agent;唯讀、離線時不可用(#220)。
-    public var canForceQuit: Bool { agentStatus == .working && !isReadOnly && !isOffline }
+    public var canForceQuit: Bool { features.forceQuit && agentStatus == .working && !isOffline }
 
     /// 離線，但知道對象(上次讀到的 Agent),送出會排進離線佇列。
     public var canQueueOffline: Bool {
@@ -1809,7 +1863,7 @@ public final class ConversationModel {
 
     /// 這段文字是不是要開控制項 sheet 的指令:恰好是 `/model` 或 `/effort`、Claude Code 聊天、主機沒有被判定缺 `agent.controls`。
     private func opensControlsSheet(for text: String) -> Bool {
-        guard text == "/model" || text == "/effort", isClaudeChat, !controlsNeedHostUpdate else { return false }
+        guard text == "/model" || text == "/effort", features.modelAndPermission, isClaudeChat, !controlsNeedHostUpdate else { return false }
         return true
     }
 
@@ -2028,7 +2082,7 @@ public final class ConversationModel {
     }
 
     /// 背景子代理停得了:主回合可能已經閒置,所以不看 `agentStatus`。
-    private var canStopBackground: Bool { !isStopping && !isReadOnly && !isOffline }
+    private var canStopBackground: Bool { features.stop && !isStopping && !isOffline }
 
     /// 「已停止,但背景子代理還在跑」之後,使用者要連它們一起停:先問。
     public func requestBackgroundStop() {
@@ -2128,6 +2182,7 @@ public final class ConversationModel {
         case .conversationChanged: .superseded
         case .needsAnswer: .needsAnswer
         case .rejected(let message): .rejected(message)
+        case .sourceUnavailable: .sourceUnavailable
         case .readOnlyDevice: .readOnlyDevice
         }
     }
@@ -2153,7 +2208,7 @@ public final class ConversationModel {
             if isRetry {
                 // 主機回覆的拒絕會記在這個識別碼上,下次重試換新的。
                 switch reason {
-                case .needsAnswer, .rejected, .readOnlyDevice:
+                case .needsAnswer, .rejected, .sourceUnavailable, .readOnlyDevice:
                     if let index = echoes.firstIndex(where: { $0.id == id }) { echoes[index].idempotencyKey = nil }
                 case .agentGone: break
                 case .conversationChanged:
@@ -2324,6 +2379,7 @@ public final class ConversationModel {
     /// 向主機讀一次這個 Pane 的控制狀態。主機服務太舊(沒宣告 `agent_controls`)時記下、顯示更新提示;
     /// 其他失敗(連線、Pane 不見)沿用上次的值。
     public func refreshControls() async {
+        guard features.herdrPane else { return }
         controlsStale = false
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
@@ -2374,7 +2430,7 @@ public final class ConversationModel {
     public static func effortName(of level: String) -> String? { AgentControls.effortName(of: level) }
 
     /// 模型膠囊要顯示:Claude(可切換),或 Codex 有讀到目前模型(只顯示、說明不能在 app 內切換,#384)。
-    public var showsModelCapsule: Bool { controls.showsModelCapsule }
+    public var showsModelCapsule: Bool { features.modelAndPermission && controls.showsModelCapsule }
 
     /// 能開模型選擇:沒有停用原因(唯讀、離線、等你回覆、工作中、主機服務太舊、這個 Agent 不能切)、沒有送出中。
     /// 可選的模型來自模型目錄(`modelChoices`);切換由主機執行(#1407)。
@@ -2513,7 +2569,7 @@ public final class ConversationModel {
     public var isSwitchingPermissionMode: Bool { controlSwitcher.isSwitchingPermissionMode }
 
     /// 主機回報這個 Agent 有權限模式(`unsupported` 就沒有)。
-    public var supportsPermissionMode: Bool { controls.supportsPermissionMode }
+    public var supportsPermissionMode: Bool { features.modelAndPermission && controls.supportsPermissionMode }
 
     /// 膠囊可以操作:讀到目前模式、沒在切換、沒有停用原因;唯讀裝置不行(畫面說明)。
     public var canSwitchPermissionMode: Bool { controls.canSwitchPermissionMode(isSwitching: controlSwitcher.isSwitching) }
@@ -2757,6 +2813,8 @@ public enum SendNotice: Sendable, Equatable {
     case offline
     /// herdr 拒絕(原文)。
     case rejected(String)
+    /// 對話來源現在不能用,什麼都沒送出。
+    case sourceUnavailable
     /// agent 沒接住(停滯)。
     case noResponse
     /// 不知道有沒有送到。

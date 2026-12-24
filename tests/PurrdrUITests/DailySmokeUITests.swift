@@ -894,6 +894,17 @@ final class DailySmokeUITests: XCTestCase {
             // 點選單外面收起。
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
         }
+        step("其他來源的對話:打開可以讀,只能讀的聊天沒有輸入列、終端機與用量(#1602)") {
+            app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
+            let reply = app.element("conversation.agent")
+            XCTAssertTrue(reply.waitUntilExists(timeout: 10), "沒有讀到對話")
+            XCTAssertFalse(app.element("conversation.more").exists, "只能讀又沒有資料時不該有「⋯」")
+            XCTAssertFalse(app.element("composer.text").exists, "只能讀的聊天不該有輸入列")
+            XCTAssertFalse(app.element("conversation.usage").exists, "不該有用量環")
+            XCTAssertFalse(app.element("terminal.open").exists, "不該有終端機")
+            app.goBackOnePage()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
+        }
         step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
             for tab in [AppTab.chats, .files, .traffic, .settings] {
                 app.openTab(tab)

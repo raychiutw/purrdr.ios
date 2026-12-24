@@ -41,7 +41,7 @@ struct AgentSourceTests {
         #expect(herdr.tabID == "w1:t6")
 
         let chat = try #require(snapshot.agents.first { $0.paneID == "orca:chat-7f3a" })
-        #expect(chat.source == ConversationSource(name: "Orca", capabilities: [.read, .send, .answer, .stop]))
+        #expect(chat.source == ConversationSource(id: "orca", name: "Orca", capabilities: [.read, .send, .answer, .stop]))
         #expect(chat.conversationReference == "9f2c4be07d1a4c55b0e6a1d3c8f7e204")
         #expect(chat.workspaceID == nil)
         #expect(chat.tabID == nil)
@@ -86,7 +86,7 @@ struct AgentSourceTests {
     }
 
     private static func source(_ capabilities: Set<ConversationCapability>) -> ConversationSource {
-        ConversationSource(name: "Nimbus", capabilities: capabilities)
+        ConversationSource(id: "nimbus", name: "Nimbus", capabilities: capabilities)
     }
 
     @Test("來源的對話只用主機給的參照讀", arguments: ["claude", "nimbus-agent", ""])
@@ -94,14 +94,14 @@ struct AgentSourceTests {
         let target = Self.agent(Self.source([.read]), kind: kind).transcriptTarget
 
         #expect(target?.source == .hostReference("ref-1"))
-        #expect(target?.sessionKey == "0000-1")
+        #expect(target?.key == .session("0000-1"))
     }
 
     @Test("來源的對話沒有 session 也讀得到;鍵是 Pane,不是能釘選的 session")
     func readsWithoutSession() {
         let agent = Self.agent(Self.source([.read]), session: nil)
 
-        #expect(agent.transcriptTarget?.sessionKey == "pane:x:1")
+        #expect(agent.transcriptTarget?.key == .pane("x:1"))
         #expect(agent.sessionID == nil)
     }
 

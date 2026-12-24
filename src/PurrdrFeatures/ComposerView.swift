@@ -72,7 +72,7 @@ struct ComposerBar: View {
     var body: some View {
         // 唯讀裝置(#60):沒有輸入框與送出鈕;說明只在頂部浮動橫幅出現一次(#348),輸入列不重複。
         // 這裡讀 `model.isReadOnly` 而不是橫幅:離線時橫幅是「離線」,但輸入列仍然不能送。
-        if !model.isReadOnly {
+        if model.features.composer {
             composer
                 .onChange(of: model.composerFocusRequest) { _, _ in
                     // 引用 Agent 的話後(#894):叫出鍵盤,使用者接著打字。
@@ -93,6 +93,11 @@ struct ComposerBar: View {
                     guard let insertion else { return }
                     AccessibilityNotification.Announcement(String(localized: "Inserted /\(insertion.name)")).post()
                 }
+        } else if model.showsStopBar {
+            // 能停不能送的對話(其他來源):只有停止。
+            StopBar(model: model, isCompact: false)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
         }
     }
 
@@ -584,6 +589,7 @@ extension SendNotice {
         case .superseded: String(localized: "This pane is running a different chat now. Your message wasn’t sent.")
         case .offline: String(localized: "Can’t reach the host. Your message wasn’t sent.")
         case .rejected(let message): String(localized: "Couldn’t send: \(message)")
+        case .sourceUnavailable: HostErrorText.hostServiceMessage(.agentSourceUnavailable(message: ""))
         case .noResponse: String(localized: "The agent didn’t pick up the message. It may be stuck on a prompt; check the terminal, then try again.")
         case .unconfirmed(.connectionLost): String(localized: "The connection dropped while sending. The message may have arrived; check the chat before sending again.")
         case .unconfirmed(.mayBeInTerminal): String(localized: "Couldn’t confirm delivery. The message may be stuck in the terminal.")
@@ -627,7 +633,7 @@ extension SendNotice {
         case .readOnlyDevice: "lock"
         case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonUnconfirmed, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
         case .offline, .resending: "wifi.slash"
-        case .rejected, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
+        case .rejected, .sourceUnavailable, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
         case .attachOffline: "wifi.slash"
         case .fileTooLarge, .fileUnreadable: "doc"

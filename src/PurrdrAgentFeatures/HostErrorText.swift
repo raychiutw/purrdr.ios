@@ -266,6 +266,8 @@ package enum HostErrorText {
             String(localized: "This address isn’t a Purrdr host service. Check the address and Port.")
         case .paneChanged:
             String(localized: "This chat changed on the host, so nothing was sent.")
+        case .agentSourceUnavailable:
+            String(localized: "The app for this chat isn’t available on your host right now. Open it there, then try again.")
         case .queueFull:
             String(localized: "The Send When Done queue is full (20 messages). Wait for some to send or delete one.")
         case .queueItemUnknown:

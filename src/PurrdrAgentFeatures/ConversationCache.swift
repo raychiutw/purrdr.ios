@@ -64,9 +64,13 @@ public struct CachedConversation: Sendable, Equatable, Codable {
     public var windowStart: Int
     /// 最後一次寫入快取的時間(離線時標示「最後更新」);舊快取沒有。
     public var updatedAt: Date?
+    /// 這段對話的來源與能力,快照到之前決定出現哪些入口;herdr 的對話是 `nil`(舊快取沒有這欄:已發行版本只有 herdr 聊天)。
+    public var source: ConversationSource?
 
     public init(sessionID: String, messages: [TranscriptMessage], metadata: TranscriptMetadata, path: String?, cursor: Int, windowStart: Int,
-                parserVersion: Int = CachedConversation.parserVersion, limit: Int = CachedConversation.maxMessages, updatedAt: Date? = nil) {
+                parserVersion: Int = CachedConversation.parserVersion, limit: Int = CachedConversation.maxMessages, updatedAt: Date? = nil,
+                source: ConversationSource? = nil) {
+        self.source = source
         self.updatedAt = updatedAt
         self.sessionID = sessionID
         self.parserVersion = parserVersion

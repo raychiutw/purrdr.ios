@@ -16,7 +16,7 @@ struct ConversationHostReferenceTests {
     nonisolated static func json(_ id: String, _ text: String = "text") -> String { TranscriptFeedChannelTests.json(id, "assistant", text) }
 
     nonisolated static func target(_ reference: String) -> TranscriptTarget {
-        TranscriptTarget(dialect: .claude, hostReference: reference, sessionKey: sessionID)
+        TranscriptTarget(dialect: .claude, hostReference: reference, key: .session(sessionID))
     }
 
     /// 扮演主機:只認得目前發出的參照(重連後換一個),記下每次收到的讀取位置與游標。
@@ -33,12 +33,20 @@ struct ConversationHostReferenceTests {
         /// 第一次預覽讀取讀不到的 key(主機那一組丟錯)。
         private var failingOnce: Set<String> = []
         func failOnce(_ key: String) { failingOnce = [key] }
+        /// 預覽回這段文字(`nil` 是沒有可讀訊息)。
+        private var previewText: String?
+        func preview(_ text: String) { previewText = text }
+        /// 之後的開啟都丟這個錯。
+        private var openError: (any Error & Sendable)?
+        func failOpen(_ error: (any Error & Sendable)?) { openError = error }
         func conversationPreviewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] {
             previewKeys.append(requests.map(\.key).sorted())
             let failing = failingOnce
             failingOnce = []
             return Dictionary(uniqueKeysWithValues: requests.map {
-                ($0.key, failing.contains($0.key) ? .failed : PreviewReading(version: nil, change: .whole, preview: nil))
+                ($0.key, failing.contains($0.key)
+                    ? .failed
+                    : PreviewReading(version: nil, change: .whole, preview: previewText.map { MessagePreview(text: $0, date: nil, isFromUser: false) }))
             })
         }
         private var continuation: AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.Continuation?
@@ -58,6 +66,8 @@ struct ConversationHostReferenceTests {
 
         func push(_ page: Page) { continuation?.yield(.init(streamId: "s", page: page)) }
 
+        func breakStream(_ error: any Error & Sendable) { continuation?.finish(throwing: error) }
+
         func locateTranscript(_ location: TranscriptLocation) async throws -> TranscriptFile {
             locateCount += 1
             return TranscriptFile(path: TranscriptFeedChannelTests.path, size: 1)
@@ -69,6 +79,7 @@ struct ConversationHostReferenceTests {
 
         func openConversation(_ location: ConversationLocation, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
             opened.append((location, cursor))
+            if let openError { throw openError }
             try accept(location)
             let (updates, newContinuation) = AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.makeStream()
             continuation = newContinuation
@@ -99,7 +110,7 @@ struct ConversationHostReferenceTests {
 
     private static func feed(_ host: ReferenceHost, cache: InMemoryConversationCache = InMemoryConversationCache()) -> TranscriptFeed {
         TranscriptFeed(
-            reader: TranscriptReader(connection: host), cache: cache, chatKey: paneID, knownSessionID: sessionID, clock: TestClock().clock,
+            reader: TranscriptReader(connection: host), cache: cache, chatKey: paneID, knownKey: .session(sessionID), clock: TestClock().clock,
             readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) }, pageLines: 200, timings: nil)
     }
 
@@ -248,7 +259,7 @@ struct ConversationHostReferenceTests {
         for reference in [nil, "ref-1", "ref-2"] {
             let agent = Self.agent(reference: reference)
             #expect(agent.sessionID == Self.sessionID)
-            #expect(agent.transcriptTarget?.sessionKey == Self.sessionID)
+            #expect(agent.transcriptTarget?.key == .session(Self.sessionID))
         }
     }
 

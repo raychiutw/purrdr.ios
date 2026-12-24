@@ -17,7 +17,7 @@ struct AgentSourceListTests {
         Agent(
             paneID: id, workspaceID: nil, kind: "claude", status: status, terminalTitle: title, titleIsDefault: false, userTitle: title,
             cwd: "/Users/demo/seed", session: session.map { AgentSessionReference(kind: "id", value: $0) },
-            conversationReference: "ref-\(id)", source: ConversationSource(name: sourceName, capabilities: [.read]))
+            conversationReference: "ref-\(id)", source: ConversationSource(id: sourceName.lowercased(), name: sourceName, capabilities: [.read]))
     }
 
     private static let herdrAgent = Agent(

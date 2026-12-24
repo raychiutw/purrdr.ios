@@ -77,9 +77,9 @@ public final class AgentListModel {
         Dictionary((snapshot?.agents ?? []).compactMap { agent in agent.claudeSessionID.map { ($0, agent.paneID) } }) { first, _ in first }
     }
 
-    /// 列表看到的 pane 的 session 參照(id 或路徑;開對話時用來比對快取)。
+    /// 列表看到的 pane 的 session id(草稿、送出比對用)。沒有 session 時是 `nil`;快取另用 `Agent.conversationKey`。
     public func sessionID(ofPane paneID: String) -> String? {
-        snapshot?.agents.first { $0.paneID == paneID }?.transcriptTarget?.sessionKey
+        snapshot?.agents.first { $0.paneID == paneID }?.sessionID
     }
 
     /// 主機上有沒有任何 Agent(不看搜尋)。沒有時不顯示搜尋欄。
@@ -176,7 +176,7 @@ public final class AgentListModel {
     public func retry() { updates.retry() }
 
     /// 各 pane 的預覽是讀哪個 session 時取得的(R-I04);有值代表這個 session 讀過(即使沒有可讀訊息)。
-    @ObservationIgnored private var previewSessions: [String: String] = [:]
+    @ObservationIgnored private var previewSessions: [String: ConversationKey] = [:]
     /// 各 pane 讀預覽時的 Agent 狀態;狀態變了才重讀。
     @ObservationIgnored private var previewStatuses: [String: AgentStatus] = [:]
     /// 各 pane 上次讀到的對話紀錄版本(下次讀預覽時帶回)。
@@ -199,11 +199,14 @@ public final class AgentListModel {
     private func refreshPreviews(namedPanes: Set<String>) async {
         guard let transcripts, let snapshot else { return }
         let agents = snapshot.agents.filter { $0.transcriptTarget != nil }
+        // 讀過的預覽以對話鍵為準、不看讀不讀得到:來源暫時斷線時保留,恢復後依狀態變化重讀。
         let sessions = Dictionary(
-            agents.compactMap { agent in agent.transcriptTarget.map { (agent.paneID, $0.sessionKey) } },
+            snapshot.agents.compactMap { agent in agent.conversationKey.map { (agent.paneID, $0) } },
             uniquingKeysWith: { first, _ in first }
         )
         let statuses = Dictionary(agents.map { ($0.paneID, $0.status) }, uniquingKeysWith: { first, _ in first })
+        // 這一刻讀不了的忘掉讀取時的狀態,讀得到時重讀一次。
+        previewStatuses = previewStatuses.filter { statuses[$0.key] != nil }
         previewSessions = previewSessions.filter { sessions[$0.key] == $0.value }
         let keptPreviews = previews.filter { previewSessions[$0.key] != nil }
         if keptPreviews.count != previews.count { previews = keptPreviews }
@@ -230,7 +233,7 @@ public final class AgentListModel {
     /// 讀一批預覽;成功時記下讀取時的 session、狀態與版本(沒有可讀訊息的也算讀過;沒變或新內容沒有可讀訊息時保留預覽)。
     @discardableResult
     private func readPreviews(
-        _ requests: [PreviewRequest], using transcripts: TranscriptReader, sessions: [String: String], statuses: [String: AgentStatus]
+        _ requests: [PreviewRequest], using transcripts: TranscriptReader, sessions: [String: ConversationKey], statuses: [String: AgentStatus]
     ) async -> Bool {
         guard let readings = try? await transcripts.previewReadings(of: requests) else { return false }
         // 組好新字典、有不同才指派:字典下標寫入一律通知觀察者，主機回 unchanged 時不該重繪(#582)。

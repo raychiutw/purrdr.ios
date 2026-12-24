@@ -16,7 +16,7 @@ struct AgentSourceConversationTests {
         Agent(
             paneID: paneID, workspaceID: nil, kind: kind, status: .idle, userTitle: "Seeds",
             conversationReference: capabilities.contains(.read) ? "ref-1" : nil,
-            source: ConversationSource(name: "Nimbus", capabilities: capabilities))
+            source: ConversationSource(id: "nimbus", name: "Nimbus", capabilities: capabilities))
     }
 
     private static func model(
@@ -58,6 +58,71 @@ struct AgentSourceConversationTests {
         #expect(setup.model.integrationOfferStatus == nil)
         #expect(setup.provider.calls.isEmpty)
         #expect(await setup.fake.typedCalls == ["readSnapshot"])
+    }
+
+    @Test("沒有 session 的來源聊天:快取鍵不當成 session id(列表、草稿)")
+    func cacheKeyIsNotSessionID() async throws {
+        let page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        let fake = FakeHostConnection()
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [Self.chat([.read])]))
+        let host = ReferenceHost(base: fake, openPages: [page])
+        let list = AgentListModel(client: HerdrClient(connection: host))
+        await list.load()
+        #expect(list.sessionID(ofPane: Self.paneID) == nil)
+
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [Self.chat([.read])]))
+        let drafts = DraftStore()
+        let model = ConversationModel(
+            client: HerdrClient(connection: host), transcripts: TranscriptReader(connection: host), paneID: Self.paneID,
+            knownSessionID: list.sessionID(ofPane: Self.paneID), cache: InMemoryConversationCache(), clock: TestClock().clock,
+            drafts: drafts)
+        await model.poll()
+        model.draft = "hello"
+
+        // 草稿記的 session 不是假的 `pane:` 值:換一個真 session 查仍是同一份。
+        #expect(drafts.text(chatKey: Self.paneID, session: "s-later") == "hello")
+    }
+
+    @Test("來源聊天不送只限 herdr Pane 的訊息(控制項、在場回報),還沒讀到快照時也一樣")
+    func noHerdrPaneRequests() async {
+        let page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        let fake = FakeHostConnection()
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [Self.chat([.read])]))
+        let host = ReferenceHost(base: fake, openPages: [page])
+        let model = ConversationModel(
+            client: HerdrClient(connection: host), transcripts: TranscriptReader(connection: host), paneID: Self.paneID,
+            knownSessionID: nil, knownAgent: Self.chat([.read]), cache: InMemoryConversationCache(), clock: TestClock().clock)
+        let once: Sleep = { _ in throw CancellationError() }
+
+        await model.reportPresence(sleep: once)
+        await model.poll()
+        await model.refreshControls()
+        await model.reportPresence(sleep: once)
+
+        #expect(await fake.typedCalls == ["readSnapshot"])
+    }
+
+    @Test("只能讀的來源聊天:沒有模型與權限模式、停止、送出評論與回覆的入口")
+    func readOnlyCapabilityHidesEntries() async {
+        let page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        var agent = Self.chat([.read])
+        agent.status = .working
+        let setup = await Self.model(agent, pages: [page])
+
+        await setup.model.poll()
+
+        #expect(!setup.model.showsModelCapsule)
+        #expect(!setup.model.supportsPermissionMode)
+        #expect(!setup.model.canStop)
+        #expect(!setup.model.canForceQuit)
+        #expect(!setup.model.showsStopBar)
+        #expect(!setup.model.canReply)
+        #expect(!setup.model.canSendReview)
+        setup.model.draft = "!ls"
+        #expect(!setup.model.isShellMode)
     }
 
     private static func herdrPane(_ unready: HerdrUnreadiness?) -> HostSnapshot {
@@ -121,5 +186,30 @@ struct AgentSourceConversationTests {
         try await waitUntil { await setup.updates.isSubscribed }
 
         #expect(await setup.fake.subscribeRequests == [[.agentStatusChanged(paneID: "w1:p1")] + EventSubscription.hostWide])
+    }
+
+    @Test("還不知道是哪一種聊天:沒有任何入口,不送只限 herdr Pane 的訊息")
+    func unknownOrigin() async {
+        let fake = FakeHostConnection()
+        let model = ConversationModel(
+            client: HerdrClient(connection: fake), transcripts: TranscriptReader(connection: fake), paneID: "n:chat-1",
+            knownSessionID: nil, cache: InMemoryConversationCache(), clock: TestClock().clock)
+
+        await model.refreshControls()
+
+        #expect(model.features == ConversationFeatures(origin: nil))
+        #expect(!model.canReply)
+        #expect(await fake.typedCalls.isEmpty)
+    }
+
+    @Test("送出時主機回來源無法使用:用翻譯好的說明,不顯示主機原文")
+    func sendRejectedBySource() async {
+        let fake = FakeHostConnection()
+        await fake.stub(.agentPrompt, failure: HostServiceError.agentSourceUnavailable(message: "not running"))
+        let delivery = PromptDelivery(client: HerdrClient(connection: fake), sleep: RecordingSleeper { _ in true }.sleep)
+
+        let outcome = await delivery.send("hi", to: Agent(paneID: "n:chat-1", workspaceID: nil, kind: "claude", status: .idle))
+
+        #expect(outcome == .sourceUnavailable)
     }
 }
