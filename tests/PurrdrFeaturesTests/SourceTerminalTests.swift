@@ -151,7 +151,7 @@ struct SourceTerminalTests {
     @Test("斷線後重新連線:接回同一個識別,仍不改尺寸")
     func reconnectsTheSameAgent() async {
         let (connection, model, _) = await Self.connected(ending: .disconnected)
-        #expect(model.bannerText == "The connection dropped. Reconnect when the app on your computer is running again.")
+        #expect(model.bannerText == "The connection dropped. Reconnect when the app on your host is running again.")
         await connection.expectPaneTerminal(replaying: Self.fixture)
 
         model.reconnect()

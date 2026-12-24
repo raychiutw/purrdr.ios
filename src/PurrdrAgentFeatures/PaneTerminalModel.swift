@@ -308,7 +308,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         case .disconnected where endedWithUnknownReason:
             String(localized: "The connection ended and the reason isn’t known. Reconnect to pick up where this pane is now.")
         case .disconnected where sizing == .sourceOwned:
-            String(localized: "The connection dropped. Reconnect when the app on your computer is running again.")
+            String(localized: "The connection dropped. Reconnect when the app on your host is running again.")
         case .disconnected: String(localized: "The connection dropped. Reconnect to pick up where this pane is now.")
         case .inUse: String(localized: "Someone is using this on the host. Tap Take Over to use it here.")
         case .takenOver: String(localized: "Another device took over this pane.")

@@ -19413,13 +19413,13 @@
         }
       }
     },
-    "The connection dropped. Reconnect when the app on your computer is running again." : {
+    "The connection dropped. Reconnect when the app on your host is running again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連線中斷了。電腦上的 App 恢復執行後，重新連線即可。"
+            "value" : "連線中斷了。主機上的 App 恢復執行後，重新連線即可。"
           }
         }
       }
