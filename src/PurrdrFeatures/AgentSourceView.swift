@@ -67,7 +67,10 @@ struct AgentSourceGuide: Equatable {
             return [AddHostGuideInstruction(text: String(localized: "On that host, open \(source.name) and connect it to Purrdr again."))]
         }
         return [
-            AddHostGuideInstruction(text: pasteInNewWindow, command: commands.pair),
+            // 用來源自己的終端機:那裡一定有它的指令,一般終端機要另外設定才有。
+            AddHostGuideInstruction(
+                text: String(localized: "On that host, open \(source.name). In \(source.name), open a new terminal, paste this line, then press Enter."),
+                command: commands.pair),
             AddHostGuideInstruction(text: String(localized: "Copy the link that appears.")),
             AddHostGuideInstruction(
                 text: String(localized: "In the same window, paste this line, then press Enter."), command: commands.connect),
