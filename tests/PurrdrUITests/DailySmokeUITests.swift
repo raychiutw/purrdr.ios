@@ -438,14 +438,16 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["files.row.ledger"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到第一層")
             // 主機檔案管理(#1137):點檔案以 QuickLook 預覽(經 files.download 分塊下載),關閉後回到列表;允許的根目錄只看、附可拷貝的指令。
             let readme = app.descendants(matching: .any)["files.row.README.md"].firstMatch
-            XCTAssertTrue(readme.waitUntilExists(timeout: 10), "家目錄沒有 README.md")
-            readme.tap()
+            // 列可能在「結束 Demo」膠囊或 tab bar 後面:捲出來再點沒被蓋住的部分。
+            XCTAssertTrue(app.reveal(readme), "家目錄沒有 README.md")
+            app.tapUncovered(readme)
             let preview = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "README")).firstMatch
             XCTAssertTrue(preview.waitUntilExists(timeout: 15), "點檔案沒有以 QuickLook 預覽")
             let done = preview.buttons["Done"].firstMatch
             (done.exists ? done : preview.buttons.firstMatch).tap()
-            XCTAssertTrue(app.buttons["files.allowedFolders"].firstMatch.waitUntilExists(timeout: 10), "預覽關閉後沒有回到列表")
-            app.buttons["files.allowedFolders"].firstMatch.tap()
+            let allowedFolders = app.buttons["files.allowedFolders"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(allowedFolders, search: .up, limit: 4, timeout: 10), "預覽關閉後沒有回到列表")
+            allowedFolders.tap()
             XCTAssertTrue(app.element("files.allowed.command").waitUntilExists(timeout: 10), "沒有顯示允許的資料夾與設定指令")
             app.buttons["files.allowed.done"].firstMatch.tap()
             app.openHostDetail()

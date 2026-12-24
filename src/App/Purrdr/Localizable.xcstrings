@@ -5919,6 +5919,17 @@
         }
       }
     },
+    "Couldn’t tell whether your answer got through. Check the other device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定有沒有送到，請看另一支裝置。"
+          }
+        }
+      }
+    },
     "Couldn’t transfer this file." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22494,13 +22505,13 @@
         }
       }
     },
-    "This request has already ended." : {
+    "This request has already ended. Check whether the other device is connected." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個請求已經結束了。"
+            "value" : "這個請求已經結束了，請看另一支裝置有沒有連上。"
           }
         }
       }
@@ -25534,6 +25545,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "說明太長了，請縮短到 2,000 字以內再送出。"
+          }
+        }
+      }
+    },
+    "Your note may not have arrived. It won’t be sent as a message unless you choose to." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "說明可能沒有送到。除非你選擇，否則不會當成一般訊息送出。"
           }
         }
       }

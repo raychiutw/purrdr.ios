@@ -244,7 +244,7 @@ struct PermissionApprovalCard: View {
                 failureNotice = String(localized: "The screen changed. Look at the latest options.")
             case .failed:
                 failureNotice = String(localized: "Couldn’t send your answer. Try again.")
-            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly, .timedOut:
+            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly, .timedOut, .unconfirmed:
                 break
             }
         }

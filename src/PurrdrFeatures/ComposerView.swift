@@ -105,8 +105,8 @@ struct ComposerBar: View {
             if model.isShellMode {
                 ShellModeHint()
             }
-            if model.sendsAsDenyReason {
-                DenyReasonHint { model.cancelDenyReason() }
+            if model.sendsAsDenyReason || model.holdsUnconfirmedDenyReason {
+                DenyReasonHint(isHeld: model.holdsUnconfirmedDenyReason) { model.cancelDenyReason() }
             }
             if let notice = model.notice {
                 SendNoticeView(notice: notice) { model.dismissNotice() }
@@ -526,11 +526,17 @@ struct ShellModeHint: View {
 
 /// 核准等待中(#976):輸入列的文字會當拒絕理由送出;可以取消、改成一般訊息。
 struct DenyReasonHint: View {
+    /// 理由送出後結果不明,扣著等使用者決定。
+    var isHeld = false
     let cancel: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ComposerHintLabel(text: "Your message will deny this request and tell the agent why.", symbol: "hand.raised")
+            ComposerHintLabel(
+                text: isHeld
+                    ? "Your note may not have arrived. It won’t be sent as a message unless you choose to."
+                    : "Your message will deny this request and tell the agent why.",
+                symbol: "hand.raised")
             // 44pt 要放在按鈕的 label 裡(frame 在按鈕外面只撐版面,觸控目標與 accessibility 節點仍是文字那 16pt)。
             Button(action: cancel) { HitTarget("Send as a Normal Message") }
             .font(.footnote.weight(.semibold))
@@ -587,6 +593,7 @@ extension SendNotice {
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
         case .denyReasonHasSecret: String(localized: "This note looks like it has a password or key. Remove it, then send again.")
         case .denyReasonNotSent: String(localized: "Couldn’t send your note. Check your connection, then try again.")
+        case .denyReasonUnconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")
         case .denyReasonEnded: String(localized: "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like.")
         case .denyReasonTerminalOnly: String(localized: "Answer this in the terminal.")
         case .denyReasonScreenChanged: String(localized: "The screen changed. Look at the latest options.")
@@ -618,7 +625,7 @@ extension SendNotice {
         case .needsAnswer: "exclamationmark.circle"
         case .agentGone, .superseded: "xmark.bubble"
         case .readOnlyDevice: "lock"
-        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
+        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonUnconfirmed, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
         case .offline, .resending: "wifi.slash"
         case .rejected, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"

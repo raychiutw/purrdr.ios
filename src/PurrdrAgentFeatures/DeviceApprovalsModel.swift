@@ -44,6 +44,8 @@ public final class DeviceApprovalsModel {
         case blocked(Availability)
         /// 這筆請求已有一次答覆在送出(連點):什麼都沒送出,以第一次的結果為準(#1065)。
         case inProgress
+        /// 答覆可能已經寫出、沒收到回覆(`HostRequestOutcomeUnknown`):不自動重送,以主機的清單為準。
+        case unconfirmed
         case failed
     }
 
@@ -71,8 +73,11 @@ public final class DeviceApprovalsModel {
     @ObservationIgnored private let claims: DeviceApprovalClaims
     @ObservationIgnored private var arrivedIDs: Set<String> = []
     @ObservationIgnored private var isRunning = false
+    @ObservationIgnored package private(set) var refreshing: Task<Void, Never>?
     /// 正在送出答覆的請求(#1065):連點時第二次不再送,否則第二次會走到 `.closed` 而誤報「已結束」。
-    @ObservationIgnored private var inFlight: Set<String> = []
+    private var inFlight: Set<String> = []
+    /// 答覆可能已經寫出、沒收到回覆的請求。
+    private var unconfirmed: Set<String> = []
     /// 輸入過錯誤驗證碼的請求:之後被主機作廢,就是「錯太多次」。
     @ObservationIgnored private var mismatched: Set<String> = []
 
@@ -80,6 +85,11 @@ public final class DeviceApprovalsModel {
         self.host = host
         self.claims = claims
     }
+
+    public func isUnconfirmed(_ id: String) -> Bool { unconfirmed.contains(id) }
+
+    /// 使用者收起核准畫面:解除「無法確認」。編輯輸入不走這裡,請求存不存在只看主機與使用者的關閉。
+    public func dismissUnconfirmed(_ id: String) { unconfirmed.remove(id) }
 
     public var availability: Availability {
         guard advertised == true else { return .unsupported }
@@ -94,7 +104,12 @@ public final class DeviceApprovalsModel {
 
     /// 現在這支裝置能處理的請求(唯讀、不支援時沒有)。
     public var actionable: [DeviceApprovalRequest] {
-        availability == .canAnswer ? pending.filter { !claims.claims($0) } : []
+        switch availability {
+        case .canAnswer: pending.filter { !claims.claims($0) }
+        // 正在送出、或結果不明的那一筆,斷線時留在畫面上說明。
+        case .offline: pending.filter { (inFlight.contains($0.id) || unconfirmed.contains($0.id)) && !claims.claims($0) }
+        case .readOnly, .unsupported: []
+        }
     }
 
     /// 知道不會訂閱(唯讀或不支援):等待者不必再等清單。
@@ -143,6 +158,7 @@ public final class DeviceApprovalsModel {
         guard pending.contains(where: { $0.id == id }) else { return .closed }
         guard inFlight.insert(id).inserted else { return .inProgress }
         defer { inFlight.remove(id) }
+        unconfirmed.remove(id)
         do {
             let outcome = try await host.answerDeviceApproval(id: id, approve: approve, verificationCode: code)
             remove(id)
@@ -159,9 +175,31 @@ public final class DeviceApprovalsModel {
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .blocked(.readOnly)
+        } catch is HostRequestOutcomeUnknown {
+            // 主機的結束通知可能已經先到,那就沒有什麼不明的了。
+            if pending.contains(where: { $0.id == id }) {
+                unconfirmed.insert(id)
+                refreshing = Task { await self.refreshUnconfirmed() }
+            }
+            return .unconfirmed
         } catch {
             return .failed
         }
+    }
+
+    /// 向主機要一次最新清單(逾時但沒斷線時不會重新訂閱)。只讀一次;讀不到就等下次訂閱的清單。
+    private func refreshUnconfirmed() async {
+        guard let latest = try? await host.pendingDeviceApprovals() else { return }
+        settleUnconfirmed(pending: latest)
+    }
+
+    /// 主機最新清單解除不明狀態:不在等的收掉,說這個請求已經結束(分不出是答到了還是時間到);仍在等的可以再答。
+    private func settleUnconfirmed(pending latest: [DeviceApprovalRequest]) {
+        let gone = unconfirmed.subtracting(latest.map(\.id))
+        unconfirmed.removeAll()
+        guard !gone.isEmpty else { return }
+        endedNotice = .alreadyEnded
+        gone.forEach(remove)
     }
 
     private func name(of id: String) -> String {
@@ -171,6 +209,7 @@ public final class DeviceApprovalsModel {
     private func remove(_ id: String) {
         pending.removeAll { $0.id == id }
         mismatched.remove(id)
+        unconfirmed.remove(id)
     }
 
     private func observeOnce() async -> Bool {
@@ -207,6 +246,7 @@ public final class DeviceApprovalsModel {
         switch update {
         case .snapshot(let requests):
             requests.forEach(noteArrival)
+            settleUnconfirmed(pending: requests)
             pending = requests
         case .opened(let request):
             noteArrival(request)

@@ -26,6 +26,8 @@ public final class AgentRequestsModel {
         case timedOut
         /// 送出前主機比對發現畫面已經變了(`pane_changed`):這張請求過期,什麼都沒送;卡片保持開著,等主機送來新的請求。
         case screenChanged
+        /// 答案可能已經寫出、沒收到回覆(`HostRequestOutcomeUnknown`):不自動重送,等重連後主機的清單。
+        case unconfirmed
         case failed
     }
 
@@ -42,6 +44,7 @@ public final class AgentRequestsModel {
     @ObservationIgnored private let draftStore: (any QuestionDraftStoring)?
     @ObservationIgnored private var cardModels: [String: QuestionCardModel] = [:]
     @ObservationIgnored private var isRunning = false
+    @ObservationIgnored package private(set) var refreshing: Task<Void, Never>?
     /// 答成功時給一次觸覺與 VoiceOver 公告:卡片收掉後對話紀錄要過一會兒才出現,不能看起來像沒送出。
     @ObservationIgnored private let haptics: @MainActor () -> any Haptics
     @ObservationIgnored private let announceSent: @MainActor () -> Void
@@ -177,7 +180,7 @@ public final class AgentRequestsModel {
     /// 拒絕理由的字數上限(去掉前後空白後;主機服務對三種 Agent 同一個上限)。
     /// 計數單位依 purrdr.host 協定(`permission.answer.message`):「去掉前後空白後最多 2000 個字元」,
     /// 主機是 Rust `chars()`,即 Unicode 純量,所以端上數 `unicodeScalars`(不是 `Character`,組合字元不能少算)。
-    public static let denyReasonCharacterLimit = 2_000
+    public static let denyReasonCharacterLimit = PermissionChoice.noteCharacterLimit
 
     /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
     public var supportsDenyReason: Bool { capabilities[.denyReason] == true }
@@ -253,6 +256,9 @@ public final class AgentRequestsModel {
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
+        } catch let unknown as HostRequestOutcomeUnknown {
+            markOutcomeUnknown(card.id, cause: unknown.cause)
+            return .unconfirmed
         } catch {
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
@@ -312,10 +318,28 @@ public final class AgentRequestsModel {
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
+        } catch let unknown as HostRequestOutcomeUnknown {
+            markOutcomeUnknown(requestID, cause: unknown.cause)
+            return .unconfirmed(leftoverInput: false)
         } catch {
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
         }
+    }
+
+    /// 回答可能已寫出、沒收到回覆:卡片顯示無法確認,不自動重送;重新訂閱後依主機的清單更新。
+    private func markOutcomeUnknown(_ requestID: String, cause: any Error) {
+        board.markOutcomeUnknown(requestID)
+        if Self.isConnectionProblem(cause) { isOnline = false }
+        refreshing = Task { await self.refreshUnknownOutcomes() }
+    }
+
+    /// 向主機要一次最新清單(逾時但沒斷線時不會重新訂閱)。只讀一次;讀不到就等下次訂閱的清單。
+    private func refreshUnknownOutcomes() async {
+        guard let pending = try? await host.pendingAgentRequests() else { return }
+        board.reconcileUnknownOutcomes(pending: pending)
+        if isLive { isOnline = true }
+        pruneDrafts()
     }
 
     /// 答案或核准／拒絕真的送出了:卡片收掉,以觸覺與 VoiceOver 公告告訴使用者。同一個請求只確認一次
@@ -359,9 +383,9 @@ public final class AgentRequestsModel {
         return wasLive
     }
 
-    /// 草稿只留給還在等的提問;結束的、對帳後不見的都刪。
+    /// 草稿只留給還在等(含結果不明、等主機清單)的提問;結束的、對帳後不見的都刪。
     private func pruneDrafts() {
-        let awaitingIDs = Set(board.cards.filter(\.isAwaiting).map(\.id))
+        let awaitingIDs = Set(board.cards.filter { !$0.isSettled }.map(\.id))
         cardModels = cardModels.filter { awaitingIDs.contains($0.key) }
         guard let draftStore else { return }
         for requestID in draftStore.storedRequestIDs() where !awaitingIDs.contains(requestID) {

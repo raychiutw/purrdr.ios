@@ -597,9 +597,16 @@ public final class ConversationModel {
 
     public var sendsAsDenyReason: Bool { denyReasonCard != nil }
 
+    /// 拒絕理由送出後結果不明:放回輸入框的理由,在使用者明確改成一般訊息(或清空)前不會當成一般訊息送出。
+    public var holdsUnconfirmedDenyReason: Bool {
+        drafts.isHeld(chatKey: chatKey, session: boundSessionID ?? knownSessionID)
+            && denyReasonCard == nil && !Self.isCommandLike(draft)
+    }
+
     /// 取消「當作拒絕理由」:這張核准卡上輸入列改回一般送出(文字會送給 Agent)。
     public func cancelDenyReason() {
         plainSendApprovalID = awaitingDenyReasonCard?.id
+        drafts.setHeld(false, chatKey: chatKey)
     }
 
     private static func isCommandLike(_ text: String) -> Bool {
@@ -1749,6 +1756,11 @@ public final class ConversationModel {
             await sendAsDenyReason(text)
             return
         }
+        // 結果不明的拒絕理由:要先明確改成一般訊息。
+        if holdsUnconfirmedDenyReason {
+            notice = .denyReasonUnconfirmed
+            return
+        }
         // `/model`、`/effort`(沒帶參數):Claude Code 且主機有 `agent.controls` 時不送到終端機、不讀畫面,
         // 改開與「⋯ → 模型」相同的控制項 sheet,切換由主機執行(#1413、ADR-0037)。其他 Agent 或主機沒有能力時照一般指令送出。
         if opensControlsSheet(for: text) {
@@ -1804,6 +1816,9 @@ public final class ConversationModel {
             } else {
                 notice = .denyReasonNotSent
             }
+        case .unconfirmed:
+            drafts.setHeld(true, chatKey: chatKey)
+            notice = .denyReasonUnconfirmed
         case .ended, .timedOut:
             notice = .denyReasonEnded
         }
@@ -2743,6 +2758,8 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonHasSecret
     /// 拒絕理由沒有送出(連線問題等,重試有機會成功);文字留在輸入框(#976)。
     case denyReasonNotSent
+    /// 理由可能已送出、沒收到回覆。
+    case denyReasonUnconfirmed
     /// 送出時核准已經結束(別處先答了、逾時):理由沒有送出,文字留在輸入框,可改成一般訊息送(#976)。
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。

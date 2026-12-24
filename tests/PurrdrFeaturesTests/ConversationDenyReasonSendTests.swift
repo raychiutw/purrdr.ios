@@ -44,6 +44,7 @@ struct ConversationDenyReasonSendTests {
             if let error = answerError.withLock({ $0 }) { throw error }
             return PermissionAnswerReceipt(reasonDelivered: delivered)
         }
+        func pendingAgentRequests() async throws -> [HostServiceProtocol.AgentRequest] { throw HostServiceError.unreachable }
         func answerQuestion(
             agentRequestID: String, action: HostServiceProtocol.QuestionAction,
             answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
@@ -175,6 +176,91 @@ struct ConversationDenyReasonSendTests {
         #expect(f.setup.model.notice == .denyReasonTooLong)
         #expect(f.setup.model.draft == long)
         #expect(f.requests.board.cards.first?.isAwaiting == true)
+    }
+
+    @Test("理由送出後結果不明:理由放回輸入框,說無法確認而不是送出失敗")
+    func unknownOutcomeSaysUnconfirmed() async throws {
+        let f = try await Self.fixture()
+        defer { f.observing.cancel() }
+        f.host.answerError.withLock { $0 = HostRequestOutcomeUnknown(cause: HostServiceError.connectionLost) }
+        f.setup.model.draft = "改用 rg"
+
+        await f.setup.model.send()
+
+        #expect(f.setup.model.notice == .denyReasonUnconfirmed)
+        #expect(f.setup.model.draft == "改用 rg")
+        #expect(f.host.answers.withLock { $0.count } == 1)
+    }
+
+    /// 理由結果不明,之後主機清單沒有那張卡了。
+    static func unknownThenGone() async throws -> Fixture {
+        let f = try await fixture()
+        f.host.answerError.withLock { $0 = HostRequestOutcomeUnknown(cause: HostServiceError.connectionLost) }
+        f.setup.model.draft = "改用 rg"
+        await f.setup.model.send()
+        f.host.push(.snapshot([]))
+        await pollWhile(interval: .milliseconds(10)) { f.requests.board.cards.first?.resolution != .gone }
+        return f
+    }
+
+    @Test("結果不明的理由:卡片收掉後不會被當成一般訊息直接送出,要明確改成一般訊息")
+    func unconfirmedReasonIsHeldAfterCardGoes() async throws {
+        let f = try await Self.unknownThenGone()
+        defer { f.observing.cancel() }
+        let model = f.setup.model
+
+        await model.send()
+
+        #expect(model.holdsUnconfirmedDenyReason)
+        #expect(model.draft == "改用 rg")
+        #expect(model.notice == .denyReasonUnconfirmed)
+        #expect(await ConversationSendTests.promptRequests(f.setup).isEmpty)
+
+        model.cancelDenyReason()
+        #expect(!model.holdsUnconfirmedDenyReason)
+        await Self.expectPlainSend(f.setup)
+        await model.send()
+        #expect(await ConversationSendTests.promptRequests(f.setup).count == 1)
+    }
+
+    /// 離開聊天再回來:同一份草稿庫建一個新的聊天 model,打開讀完。
+    static func reentered(_ f: Fixture) async -> ConversationModel {
+        let model = ConversationModel(
+            client: HerdrClient(channel: f.setup.host, sleep: RecordingSleeper().sleep),
+            transcripts: TranscriptReader(connection: ShellConversationConnection(host: f.setup.host)),
+            paneID: ConversationModelTests.paneID, knownSessionID: ConversationModelTests.sessionID,
+            cache: InMemoryConversationCache(), clock: TestClock().clock, drafts: f.setup.drafts, sleep: RecordingSleeper().sleep)
+        model.agentRequests = f.requests
+        await f.setup.host.bridge.expect(ConversationSendTests.bridge, reply: ConversationSendTests.snapshot())
+        await model.poll()
+        return model
+    }
+
+    @Test("扣住的理由跟著草稿:離開聊天再回來仍扣住;改成一般訊息後再回來就不扣")
+    func holdSurvivesReentering() async throws {
+        let f = try await Self.unknownThenGone()
+        defer { f.observing.cancel() }
+
+        let again = await Self.reentered(f)
+        #expect(again.draft == "改用 rg")
+        #expect(again.holdsUnconfirmedDenyReason)
+        await again.send()
+        #expect(again.notice == .denyReasonUnconfirmed)
+        #expect(await ConversationSendTests.promptRequests(f.setup).isEmpty)
+
+        again.cancelDenyReason()
+        #expect(!(await Self.reentered(f)).holdsUnconfirmedDenyReason)
+    }
+
+    @Test("清空輸入框就不再扣住:之後打的字照一般送出")
+    func clearingDraftReleasesHold() async throws {
+        let f = try await Self.unknownThenGone()
+        defer { f.observing.cancel() }
+
+        f.setup.model.draft = ""
+        f.setup.model.draft = "看一下 README"
+
+        #expect(!f.setup.model.holdsUnconfirmedDenyReason)
     }
 
     @Test("取消「當作拒絕理由」:這張卡改回一般送出;下一張核准卡再回到拒絕理由")
