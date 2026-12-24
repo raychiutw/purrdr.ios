@@ -639,10 +639,10 @@ package final class TranscriptFeed {
         emitRebuild()
     }
 
-    /// 連不上主機:唯讀顯示同一 session 的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
+    /// 連不上主機(或來源不能用):唯讀顯示同一段對話的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
     /// `display` 為 `false` 時只回傳快取(畫面上已有內容,只要最後更新時間);沒有可用的快取回 `nil`。
-    package func showCachedWhileOffline(display: Bool = true) async -> CachedConversation? {
-        guard let key = boundKey ?? knownKey, let cached = await cache.load(chatKey: chatKey), cached.matches(sessionID: key.stamp),
+    package func showCachedWhileOffline(display: Bool = true, key current: ConversationKey? = nil) async -> CachedConversation? {
+        guard let key = boundKey ?? current ?? knownKey, let cached = await cache.load(chatKey: chatKey), cached.matches(sessionID: key.stamp),
             Self.isWorthRestoring(cached)
         else { return nil }
         guard display else { return cached }
@@ -700,7 +700,8 @@ package final class TranscriptFeed {
 
     /// 在主執行緒組出要存的內容(只做同步的整理;編碼與寫入在快取 actor)。
     package func cacheSnapshot() -> CachedConversation? {
-        guard let boundKey, let file else { return nil }
+        // 讀取位置可能已放掉(主機不認得參照、檔案不見):已讀到的內容照樣寫得進去。
+        guard let boundKey, file != nil || !recent.isEmpty else { return nil }
         var count = 0
         var first = segments.count
         while first > 0, count + segments[first - 1].count <= CachedConversation.maxMessages {
@@ -723,9 +724,9 @@ package final class TranscriptFeed {
                 if Self.hasReadableMessage(in: recent[(recent.count - count)..<(recent.count - count + added)]) { break }
             }
         }
-        let windowStart = first < segments.count ? segments[first].start : file.windowStart
+        let windowStart = first < segments.count ? segments[first].start : file?.windowStart ?? 0
         return CachedConversation(
-            sessionID: boundKey.stamp, messages: Array(recent.suffix(count)), metadata: metadata, path: file.location.transcriptPath,
+            sessionID: boundKey.stamp, messages: Array(recent.suffix(count)), metadata: metadata, path: file?.location.transcriptPath,
             cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now()
         )
     }

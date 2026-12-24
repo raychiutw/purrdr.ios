@@ -566,6 +566,7 @@ extension ConversationModel.Banner {
     var text: LocalizedStringKey {
         switch self {
         case .offline: "Offline — showing the last loaded conversation."
+        case .sourceUnavailable(let name): "\(name) isn’t available right now. Showing what was already loaded."
         case .unreadable: "Couldn’t open this chat’s record on the host."
         case .readFailed: "Couldn’t update the conversation. Retrying…"
         case .refreshFailed: "Still can’t reach this chat. Try again in a moment."
@@ -578,6 +579,7 @@ extension ConversationModel.Banner {
     var symbol: String {
         switch self {
         case .offline: "wifi.slash"
+        case .sourceUnavailable: "bolt.horizontal.circle"
         case .unreadable: "lock"
         case .readFailed, .refreshFailed: "arrow.clockwise"
         case .ambiguous: "questionmark.folder"

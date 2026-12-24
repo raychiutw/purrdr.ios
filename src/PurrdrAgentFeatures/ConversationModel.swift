@@ -51,6 +51,8 @@ public final class ConversationModel {
         case unreadable
         /// 連不上主機;畫面上是上次讀到的內容。
         case offline
+        /// 這段對話的來源現在不能用(帶來源名稱):畫面上是已讀到的內容,恢復後自動接續。
+        case sourceUnavailable(String)
         /// 讀取失敗，稍後重試。
         case readFailed
         /// 使用者下拉重新載入後仍讀不到(已重新定位、重新讀過;#1201):說明還是連不上,稍後再試。
@@ -1164,6 +1166,9 @@ public final class ConversationModel {
         loadingIndicatorArmed = true
     }
 
+    /// 手上的對話參照主機不認得了,下一次輪詢先重讀 Agent 清單。
+    @ObservationIgnored private var needsFreshAgents = false
+
     /// 目前的 `run()`;舊的 run 晚於新的結束時據此不收新的資源。
     @ObservationIgnored private var currentRunID: UUID?
 
@@ -1188,6 +1193,10 @@ public final class ConversationModel {
         defer { if reachedHost, !Task.isCancelled { applyOpen(.hostArrived) } }
         let snapshot: HostSnapshot
         // 列表已知對話目標時,找對話檔與讀主機狀態同時開始(#661);session 換了的話 `feed.read` 會丟掉這次結果重找。
+        if needsFreshAgents {
+            needsFreshAgents = false
+            await updates?.load()
+        }
         if liveSnapshot == nil, let knownTarget { feed.prefetchLocate(knownTarget) }
         if let liveSnapshot {
             snapshot = liveSnapshot
@@ -1281,8 +1290,12 @@ public final class ConversationModel {
     private func readSourceConversation(_ agent: Agent) async {
         clearSuggestion()
         guard let target = agent.transcriptTarget else {
-            // 已經讀過的留在畫面上。
-            if feed.boundKey == nil { phase = .sourceUnreadable }
+            // 沒有任何能力:來源現在不能用(沒開著)。其他情況是這段對話本來就不能讀,已經讀過的留在畫面上。
+            if agent.source?.capabilities.isEmpty == true {
+                await showSourceUnavailable(agent)
+            } else if feed.boundKey == nil {
+                phase = .sourceUnreadable
+            }
             return
         }
         waitingSince = nil
@@ -1292,6 +1305,25 @@ public final class ConversationModel {
         }
         await read(target)
         carryDraftToContinuedSession()
+    }
+
+    /// 來源不能用:停止追蹤(恢復後下一次讀取用新參照重開、游標接著讀),畫面上是已讀到的或快取的內容。
+    private func showSourceUnavailable(_ agent: Agent) async {
+        feed.stopFollowing()
+        if items.isEmpty { _ = await feed.showCachedWhileOffline(key: agent.conversationKey) }
+        isRefreshing = false
+        markSourceUnavailable()
+    }
+
+    private func markSourceUnavailable() {
+        guard let name = currentAgent?.source?.name else { return }
+        if items.isEmpty {
+            banner = nil
+            phase = .sourceUnreadable
+        } else {
+            banner = .sourceUnavailable(name)
+            phase = .ready
+        }
     }
 
     /// `/branch` 換了 session 而對話接得上:草稿改以新 session 存,重開聊天才找得回來(#1577)。
@@ -1477,6 +1509,8 @@ public final class ConversationModel {
             transcriptUpdateRequiredMessage = nil
             phase = .ready
         case .failed(let error):
+            // 主機不認得手上的參照(連線重建):列表的快照可能還是舊的,下一輪先重讀清單拿新參照。
+            if target.location == nil, error as? TranscriptReferenceFailure == .notLocated { needsFreshAgents = true }
             showReadFailure(error)
         }
         isRefreshing = false
@@ -1559,6 +1593,8 @@ public final class ConversationModel {
     /// 讀對話紀錄失敗時的畫面狀態(找不到檔案、不只一個、壓縮了:來源已放掉檔案)。
     private func showReadFailure(_ error: any Error) {
         switch error {
+        case HostServiceError.agentSourceUnavailable:
+            markSourceUnavailable()
         case TranscriptReadError.absent:
             // 新 session 在第一個 prompt 前可能還沒有檔案：可用的空聊天，下次輪詢再找(R-I09)。
             if isRefreshing { clearDisplay() }

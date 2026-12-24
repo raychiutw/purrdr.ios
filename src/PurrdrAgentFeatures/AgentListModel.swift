@@ -199,11 +199,14 @@ public final class AgentListModel {
     private func refreshPreviews(namedPanes: Set<String>) async {
         guard let transcripts, let snapshot else { return }
         let agents = snapshot.agents.filter { $0.transcriptTarget != nil }
+        // 讀過的預覽以對話鍵為準、不看讀不讀得到:來源暫時斷線時保留,恢復後依狀態變化重讀。
         let sessions = Dictionary(
-            agents.compactMap { agent in agent.transcriptTarget.map { (agent.paneID, $0.key) } },
+            snapshot.agents.compactMap { agent in agent.conversationKey.map { (agent.paneID, $0) } },
             uniquingKeysWith: { first, _ in first }
         )
         let statuses = Dictionary(agents.map { ($0.paneID, $0.status) }, uniquingKeysWith: { first, _ in first })
+        // 這一刻讀不了的忘掉讀取時的狀態,讀得到時重讀一次。
+        previewStatuses = previewStatuses.filter { statuses[$0.key] != nil }
         previewSessions = previewSessions.filter { sessions[$0.key] == $0.value }
         let keptPreviews = previews.filter { previewSessions[$0.key] != nil }
         if keptPreviews.count != previews.count { previews = keptPreviews }

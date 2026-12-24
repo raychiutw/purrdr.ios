@@ -323,6 +323,8 @@ public final class InMemoryDeviceTokenStore: DeviceTokenStore {
 
 /// HTTPS 連線方式(主機服務)的錯誤。函式庫的錯誤字串不給使用者看，一律換成這裡的情況。
 public enum HostServiceError: Error, Equatable, Sendable {
+    /// 這段對話的來源目前不能用(`agent_source_unavailable`):例如那個工具沒開著。帶主機的原始訊息。
+    case agentSourceUnavailable(message: String)
     /// 這支裝置沒有這台主機的裝置權杖(還沒配對，或權杖被刪了)。
     case notPaired
     /// 主機服務不認得這個裝置權杖(close code 4401)。

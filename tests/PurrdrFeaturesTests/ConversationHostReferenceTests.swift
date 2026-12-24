@@ -33,12 +33,20 @@ struct ConversationHostReferenceTests {
         /// 第一次預覽讀取讀不到的 key(主機那一組丟錯)。
         private var failingOnce: Set<String> = []
         func failOnce(_ key: String) { failingOnce = [key] }
+        /// 預覽回這段文字(`nil` 是沒有可讀訊息)。
+        private var previewText: String?
+        func preview(_ text: String) { previewText = text }
+        /// 之後的開啟都丟這個錯。
+        private var openError: (any Error & Sendable)?
+        func failOpen(_ error: (any Error & Sendable)?) { openError = error }
         func conversationPreviewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] {
             previewKeys.append(requests.map(\.key).sorted())
             let failing = failingOnce
             failingOnce = []
             return Dictionary(uniqueKeysWithValues: requests.map {
-                ($0.key, failing.contains($0.key) ? .failed : PreviewReading(version: nil, change: .whole, preview: nil))
+                ($0.key, failing.contains($0.key)
+                    ? .failed
+                    : PreviewReading(version: nil, change: .whole, preview: previewText.map { MessagePreview(text: $0, date: nil, isFromUser: false) }))
             })
         }
         private var continuation: AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.Continuation?
@@ -58,6 +66,8 @@ struct ConversationHostReferenceTests {
 
         func push(_ page: Page) { continuation?.yield(.init(streamId: "s", page: page)) }
 
+        func breakStream(_ error: any Error & Sendable) { continuation?.finish(throwing: error) }
+
         func locateTranscript(_ location: TranscriptLocation) async throws -> TranscriptFile {
             locateCount += 1
             return TranscriptFile(path: TranscriptFeedChannelTests.path, size: 1)
@@ -69,6 +79,7 @@ struct ConversationHostReferenceTests {
 
         func openConversation(_ location: ConversationLocation, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
             opened.append((location, cursor))
+            if let openError { throw openError }
             try accept(location)
             let (updates, newContinuation) = AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.makeStream()
             continuation = newContinuation
