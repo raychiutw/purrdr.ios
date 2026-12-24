@@ -11,10 +11,11 @@ struct SourceTerminalTests {
     static let fixture = "01-handshake-echo-release.stdout.ndjson"
 
     nonisolated static func agent(
-        session: String? = "s1", kind: String = "codex", capabilities: Set<ConversationCapability> = [.terminal]
+        session: String? = "s1", kind: String = "codex", capabilities: Set<ConversationCapability> = [.terminal],
+        cwd: String? = "/seeds"
     ) -> Agent {
         Agent(
-            paneID: "nimbus:1", workspaceID: nil, kind: kind, status: .idle,
+            paneID: "nimbus:1", workspaceID: nil, kind: kind, status: .idle, cwd: cwd,
             session: session.map { AgentSessionReference(kind: "id", value: $0) },
             source: ConversationSource(id: "nimbus", name: "Nimbus", capabilities: capabilities))
     }
@@ -195,9 +196,13 @@ struct SourceTerminalIdentityTests {
 
     @Test("比對首次開啟記下的 Agent", arguments: [
         Row(testDescription: "同一個 session", pinnedSession: "s1", current: Base.agent(), expected: .same),
-        Row(testDescription: "兩邊都沒有 session", pinnedSession: nil, current: Base.agent(session: nil), expected: .same),
+        Row(testDescription: "兩邊都沒有 session、種類與資料夾相同", pinnedSession: nil, current: Base.agent(session: nil), expected: .same),
+        Row(testDescription: "兩邊都沒有 session、資料夾不同", pinnedSession: nil, current: Base.agent(session: nil, cwd: "/beans"), expected: .replaced),
+        Row(testDescription: "兩邊都沒有 session、資料夾不見了", pinnedSession: nil, current: Base.agent(session: nil, cwd: nil), expected: .replaced),
+        Row(testDescription: "兩邊都沒有 session、種類不同", pinnedSession: nil, current: Base.agent(session: nil, kind: "claude"), expected: .replaced),
+        Row(testDescription: "session 相同、資料夾變了", pinnedSession: "s1", current: Base.agent(cwd: "/beans"), expected: .same),
         Row(testDescription: "換了 session", pinnedSession: "s1", current: Base.agent(session: "s2"), expected: .replaced),
-        Row(testDescription: "session 不見了", pinnedSession: "s1", current: Base.agent(session: nil), expected: .replaced),
+        Row(testDescription: "session 暫時不見:等它回來", pinnedSession: "s1", current: Base.agent(session: nil), expected: .unconfirmed),
         Row(testDescription: "沒看著的期間才出現 session:無法證明是同一個", pinnedSession: nil, current: Base.agent(), expected: .replaced),
         Row(testDescription: "換了種類", pinnedSession: "s1", current: Base.agent(kind: "claude"), expected: .replaced),
         Row(testDescription: "不在清單上", pinnedSession: "s1", current: nil, expected: .gone),
@@ -219,6 +224,54 @@ struct SourceTerminalIdentityTests {
         #expect(pin.verdict(Base.agent()) == .same)
         pin.adoptSession(from: Base.agent(session: "s2"))
         #expect(pin.verdict(Base.agent(session: "s2")) == .replaced)
+    }
+
+    struct Sequence_: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var first: Agent
+        var steps: [Agent]
+        var interactive: Bool
+        var banner: String?
+    }
+
+    nonisolated static let waiting = "Checking that this is still the same conversation. You can’t type until then."
+
+    @Test("連著時清單依序變化:能不能打字與說什麼", arguments: [
+        Sequence_(testDescription: "session 暫時不見:停止送出", first: Base.agent(), steps: [Base.agent(session: nil)],
+                  interactive: false, banner: waiting),
+        Sequence_(testDescription: "回來是同一個:恢復", first: Base.agent(), steps: [Base.agent(session: nil), Base.agent()],
+                  interactive: true, banner: nil),
+        Sequence_(testDescription: "回來是別的:換了", first: Base.agent(), steps: [Base.agent(session: nil), Base.agent(session: "s2")],
+                  interactive: false, banner: replaced),
+        Sequence_(testDescription: "沒有 session、資料夾換了:換了", first: Base.agent(session: nil),
+                  steps: [Base.agent(session: nil, cwd: "/beans")], interactive: false, banner: replaced),
+        Sequence_(testDescription: "出現 session 但資料夾也換了:換了", first: Base.agent(session: nil),
+                  steps: [Base.agent(cwd: "/beans")], interactive: false, banner: replaced),
+    ])
+    func sequence(_ row: Sequence_) async {
+        let (connection, model, _) = await Base.connected(agent: row.first)
+
+        for step in row.steps {
+            if step != row.first { await Base.stubAgent(step, on: connection) }
+            await model.agentDidChange(step)
+        }
+        model.press(.enter)
+
+        #expect(model.isInteractive == row.interactive)
+        #expect(model.bannerText == row.banner)
+    }
+
+    @Test("重新連線時 session 暫時不見:先不接,仍可再試")
+    func reconnectWaitsForTheSession() async {
+        let (connection, model, _) = await Base.connected(ending: .disconnected)
+        await connection.expectPaneTerminal(replaying: Base.fixture)
+        await Base.stubAgent(Base.agent(session: nil), on: connection)
+
+        model.reconnect()
+        await PaneTerminalModelTests.eventually { model.status == .disconnected }
+
+        #expect(model.canReconnect)
+        #expect(await connection.paneTerminalOpenings.count == 1)
     }
 
     @Test("重新連線前先比對最新快照:不是同一個就不接", arguments: [
@@ -304,6 +357,18 @@ struct SourceTerminalIdentityTests {
 
         #expect(model.bannerText == Self.replaced)
         #expect(!model.canReconnect)
+    }
+
+    @Test("畫面晚接上或重建:接上時補送目前的來源格數")
+    func lateRendererGetsTheGrid() async {
+        let (_, model, recorder) = await Base.connected()
+        await PaneTerminalModelTests.eventually { recorder.items.count >= 2 }
+        let first = recorder.items.first
+        let late = Base.Recorder()
+
+        model.attachSourceGrid { late.items.append(.grid($0)) }
+
+        #expect(late.items.first == first)
     }
 
     @Test("herdr 的 Pane 不讀快照比對")

@@ -48,7 +48,10 @@ struct ChatToolbarUsageTests {
     @Test("Pane 終端機右上有同一個用量環(#1500),只有從聊天進來的才有、登入 Shell 沒有")
     func paneTerminalShowsSameUsageRing() throws {
         let list = try SourceScan.file("AgentListView.swift")
-        #expect(list.contains("openChat: { closeTerminal() }, usageRing: usageRingData"), "終端機模式放聊天同一個用量環")
+        #expect(list.contains("usageRing: model.features.chat ? usageRingData : nil"), "終端機模式放聊天同一個用量環")
+        #expect(list.contains("openChat: model.features.chat ? { closeTerminal() } : nil"))
+        // 能力翻轉(來源關閉、重開)不能換掉終端機畫面:只有一個 PaneTerminalView。
+        #expect(list.matches("PaneTerminalView(").count == 1)
         let terminal = try SourceScan.file("PaneTerminalView.swift")
         #expect(terminal.contains("if let usageRing { UsageRingButton(data: usageRing) }"))
         let shell = try SourceScan.file("HostPickerViews.swift")

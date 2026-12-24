@@ -30,31 +30,38 @@ public protocol SourceSizedTerminal: AnyObject {
 }
 
 /// 首次打開來源終端機時記下的 Agent。主機的 pane id 是來源分頁格位的雜湊,同一格可以換成別的對話,
-/// 所以接回與繼續打字都要比對 session(沒有 session 就記「沒有」)。
+/// 所以接回與繼續打字都要比對 session;沒有 session 就記「沒有」,改比種類與工作資料夾(標題會自己變,不比)。
 public struct SourceAgentPin: Equatable, Sendable {
     public enum Verdict: Equatable, Sendable {
         case same, replaced, gone
         /// 來源沒開:清單上沒有終端機能力,無從判斷是不是同一個。
         case unavailable
+        /// 記下的 session 暫時不見:還不能判,期間不送出。
+        case unconfirmed
     }
 
     private let kind: String
+    private let cwd: String?
     private var session: AgentSessionReference?
 
     public init(_ agent: Agent) {
         kind = agent.kind
+        cwd = agent.cwd
         session = agent.session
     }
 
     public func verdict(_ agent: Agent?) -> Verdict {
         guard let agent else { return .gone }
         guard agent.source?.capabilities.contains(.terminal) == true else { return .unavailable }
-        return agent.kind == kind && agent.session == session ? .same : .replaced
+        guard agent.kind == kind else { return .replaced }
+        guard let session else { return agent.session == nil && agent.cwd == cwd ? .same : .replaced }
+        guard let current = agent.session else { return .unconfirmed }
+        return current == session ? .same : .replaced
     }
 
     /// 只在連著的時候呼叫:開啟時還沒有 session、看著它出現,是同一個對話;沒看著的期間出現的無法證明。
     public mutating func adoptSession(from agent: Agent?) {
-        guard session == nil, let agent, agent.kind == kind,
+        guard session == nil, let agent, agent.kind == kind, agent.cwd == cwd,
               agent.source?.capabilities.contains(.terminal) == true else { return }
         session = agent.session
     }

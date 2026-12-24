@@ -568,14 +568,10 @@ struct ConversationScreen: View {
     private var modes: some View {
         #if canImport(UIKit)
         if let terminal {
-            Group {
-                if model.features.chat {
-                    PaneTerminalView(model: terminal, openChat: { closeTerminal() }, usageRing: usageRingData)
-                } else {
-                    // 沒有對話可看也不能回答的來源,不給切回聊天。
-                    PaneTerminalView(model: terminal)
-                }
-            }
+            // 只有一個終端機畫面,能力翻轉(來源關閉、重開)不重建它;沒有對話可看也不能回答的來源不給切回聊天。
+            PaneTerminalView(
+                model: terminal, openChat: model.features.chat ? { closeTerminal() } : nil,
+                usageRing: model.features.chat ? usageRingData : nil)
             .modifier(SourceTerminalPrompt(model: model))
         } else {
             ConversationView(model: model)

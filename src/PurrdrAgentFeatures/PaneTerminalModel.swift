@@ -209,6 +209,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     public let sizing: TerminalSizing
     public func attachSourceGrid(_ renderer: @escaping (TerminalGrid) -> Void) {
         gridRenderer = renderer
+        // 晚接上(或畫面重建)的 view 沒看過之前的格數,一律補送。
+        if let appliedGrid { renderer(appliedGrid) }
     }
     private var gridRenderer: ((TerminalGrid) -> Void)?
     /// 上次交給畫面的來源格數。
@@ -227,6 +229,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private var generation = 0
     private var pin: SourceAgentPin?
     private var sourceVerdict: SourceAgentPin.Verdict?
+    /// session 暫時不見,還不能確認是同一個對話:期間不送出。
+    private var isAwaitingIdentity = false
     private let sourceUpdates: HostUpdates?
     /// 目前這條連線的 frame `seq` 斷號偵測(#897);每次連線重置。
     private var frameSequence = TerminalFrameSequence()
@@ -304,6 +308,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 橫幅說明。已連線時沒有(唯讀裝置說明只能看)。
     public var bannerText: String? {
         switch status {
+        case .connected where isAwaitingIdentity:
+            String(localized: "Checking that this is still the same conversation. You can’t type until then.")
         case .connected where isViewOnly && sizing == .sourceOwned:
             String(localized: "This device is paired read-only. You can watch this screen but not type.")
         case .connected where isViewOnly: String(localized: "This device is paired read-only. You can watch this pane but not type.")
@@ -338,7 +344,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 只有被拒或被接管時才提供接管——首次開啟與重新連線都不自動搶(行為規格 §6.3)。
     public var canTakeOver: Bool { status == .inUse || status == .takenOver }
     /// 按鍵列與貼上是否可用。唯讀裝置只能看。
-    public var isInteractive: Bool { status == .connected && !isViewOnly }
+    public var isInteractive: Bool { status == .connected && !isViewOnly && !isAwaitingIdentity }
     /// 這條連線是唯讀裝置的(HTTPS 以 observe 接上)。
     public private(set) var isViewOnly = false
     /// 主機認得重播(#902):歷史在本機 scrollback,單指滑動由模擬器原生捲動;alternate screen 的程式仍收滾輪。
@@ -472,6 +478,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
 
     private func settle(_ verdict: SourceAgentPin.Verdict) {
         sourceVerdict = verdict
+        isAwaitingIdentity = verdict == .unconfirmed
         switch verdict {
         case .replaced, .gone:
             releaseControl()
@@ -480,7 +487,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         case .same:
             // 之前不在清單上、現在回來了:改回「已結束」,給重新連線。
             if status == .unavailable(Self.refusal(for: .gone)) { status = .ended }
-        case .unavailable:
+        case .unavailable, .unconfirmed:
             break
         }
     }
@@ -504,9 +511,10 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         if pin == nil, let agent, agent.source?.capabilities.contains(.terminal) == true { pin = SourceAgentPin(agent) }
         let verdict = pin?.verdict(agent) ?? (agent == nil ? .gone : .unavailable)
         sourceVerdict = verdict
+        isAwaitingIdentity = false
         switch verdict {
         case .same: return true
-        case .unavailable: finish(.disconnected, generation: generation)
+        case .unavailable, .unconfirmed: finish(.disconnected, generation: generation)
         case .replaced, .gone: finish(.unavailable(Self.refusal(for: verdict)), generation: generation)
         }
         return false

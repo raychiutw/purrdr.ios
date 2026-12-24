@@ -3723,6 +3723,17 @@
         }
       }
     },
+    "Checking that this is still the same conversation. You can’t type until then." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在確認是不是同一段對話，確認前不能打字。"
+          }
+        }
+      }
+    },
     "Checking the token…" : {
       "extractionState" : "manual",
       "localizations" : {

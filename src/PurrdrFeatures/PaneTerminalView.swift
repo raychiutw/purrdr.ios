@@ -95,7 +95,6 @@ public struct TerminalSessionView: View {
                 }
             }
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
-            .task { await (model as? any SourceSizedTerminal)?.watchSourceAgent() }
             // confirmationDialog:anchor 原因:由導覽列的「關閉」按鈕(terminal.close)觸發,不是畫面內的 Button,掛在這個畫面上
             .confirmationDialog("Close this terminal?", isPresented: $confirmsClose, titleVisibility: .visible) {
                 Button("Close Terminal", role: .destructive) { model.closeSession() }
@@ -247,6 +246,10 @@ private struct TerminalLifecycle: ViewModifier {
                 case .active: if isOnScreen { model.resume() }
                 default: break
                 }
+            }
+            .task(id: scenePhase == .active) {
+                guard scenePhase == .active else { return }
+                await (model as? any SourceSizedTerminal)?.watchSourceAgent()
             }
             .onAppear {
                 isOnScreen = true
