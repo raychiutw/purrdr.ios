@@ -650,7 +650,8 @@ public final class ConversationModel {
     public var features: ConversationFeatures {
         ConversationFeatures(
             origin: origin, isReadOnly: isReadOnly,
-            supportsAttachments: composerAttachments.isAvailable)
+            supportsAttachments: composerAttachments.isAvailable,
+            hasSession: (boundSessionID ?? knownSessionID) != nil)
     }
     private let drafts: DraftStore
     private let delivery: PromptDelivery
@@ -1766,7 +1767,7 @@ public final class ConversationModel {
         case .stillWorking?, .failed?, .unconfirmed?, .forceQuitFailed?, .backgroundStillRunning?, .unreadable?, .requested?, .refused?:
             if agentStatus != .working {
                 stopPhase = nil
-            } else if stopPhase == .unconfirmed {
+            } else if stopPhase == .unconfirmed, features.herdrPane {
                 stopPhase = .stillWorking
             }
         case .stopped?:
@@ -2139,15 +2140,16 @@ public final class ConversationModel {
         case .needsAnswer?: setStopPhase(.needsAnswer)
         case nil:
             // 主機停(`agent_stop`)逾時:不知道主機做到哪;舊方式逾時就是還在工作。
-            setStopPhase(await client.hostAdvertises(.agentStop) == true ? .unconfirmed : .stillWorking)
+            let asksHost = features.herdrPane ? await client.hostAdvertises(.agentStop) == true : true
+            setStopPhase(asksHost ? .unconfirmed : .stillWorking)
         }
     }
 
     /// 停止中超過 `stopTimeout` 回 `nil`(當成仍在工作，不讓轉圈停在原地)。
     private func stopWithinTimeout(_ target: AgentStopTarget) async -> StopOutcome? {
-        let delivery = delivery, paneID = paneID, sleep = sleep, session = boundSessionID ?? knownSessionID
+        let delivery = delivery, paneID = paneID, sleep = sleep, session = boundSessionID ?? knownSessionID, herdr = features.herdrPane
         return await withTaskGroup(of: StopOutcome?.self) { group in
-            group.addTask { await delivery.stop(paneID: paneID, target: target, session: session) }
+            group.addTask { await delivery.stop(paneID: paneID, target: target, session: session, allowsKeyFallback: herdr) }
             group.addTask {
                 try? await sleep(Self.stopTimeout)
                 return nil

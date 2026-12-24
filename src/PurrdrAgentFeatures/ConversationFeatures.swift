@@ -52,7 +52,8 @@ public struct ConversationFeatures: Equatable, Sendable {
     /// - Parameters:
     ///   - origin: 這段對話從哪裡來;還不知道是 `nil`。
     ///   - supportsAttachments: 這台主機與這個畫面能不能附加檔案(有沒有上傳能力)。
-    public init(origin: ConversationOrigin?, isReadOnly: Bool = false, supportsAttachments: Bool = true) {
+    ///   - hasSession: 這段對話有沒有真正的 session id(不是快取鍵)。
+    public init(origin: ConversationOrigin?, isReadOnly: Bool = false, supportsAttachments: Bool = true, hasSession: Bool = false) {
         let herdr = origin == .herdr
         let capabilities: Set<ConversationCapability> = if case .source(let source)? = origin { source.capabilities } else { [] }
         // 還不知道從哪裡來:`herdr` 與能力都是空的。
@@ -67,7 +68,10 @@ public struct ConversationFeatures: Equatable, Sendable {
             terminal: herdr || capabilities.contains(.terminal),
             attachments: herdr && supportsAttachments,
             slash: herdr, usage: herdr, modelAndPermission: herdr,
-            forceQuit: stop, sendWhenDone: sends,
+            // 強制結束是送 ctrl+c 給 herdr 的 Pane;其他來源只有停止。
+            forceQuit: herdr && stop,
+            // 其他來源排隊時主機要比對 session,沒有 session 的對話排不進去。
+            sendWhenDone: herdr || (sends && hasSession),
             // 主機只接受 herdr 回報的工作資料夾。
             gitChanges: herdr)
     }

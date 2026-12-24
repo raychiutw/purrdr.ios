@@ -110,7 +110,7 @@ struct StopBar: View {
     @ViewBuilder
     private func action(_ phase: StopPhase) -> some View {
         switch phase {
-        case .stillWorking:
+        case .stillWorking where model.features.forceQuit:
             Button(role: .destructive) {
                 model.confirmsForceQuit = true
             } label: {
@@ -168,7 +168,7 @@ struct StopBar: View {
             }
             .stopBarButton()
             .accessibilityIdentifier("stopBar.retry")
-        case .stopping, .stopped, .requested, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
+        case .stopping, .stopped, .requested, .stillWorking, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
             EmptyView()
         }
     }

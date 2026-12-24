@@ -125,6 +125,52 @@ struct AgentSourceConversationTests {
         #expect(!setup.model.isShellMode)
     }
 
+    private static func working(_ report: AgentStopReport) async -> (model: ConversationModel, fake: FakeHostConnection) {
+        var agent = chat([.read, .send, .stop])
+        agent.status = .working
+        let page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        let setup = await model(agent, pages: [page])
+        await setup.fake.setAdvertisedFeatures([.agentStop])
+        await setup.fake.stub(.agentStop, report)
+        await setup.model.poll()
+        return (setup.model, setup.fake)
+    }
+
+    @Test("來源聊天按停止:已要求停止,不提供強制結束;Agent 停下後收起")
+    func stopRequested() async {
+        let setup = await Self.working(AgentStopReport(outcome: .accepted))
+        #expect(setup.model.canStop)
+        #expect(!setup.model.canForceQuit)
+
+        await setup.model.stop()
+
+        #expect(setup.model.stopPhase == .requested)
+        var agent = Self.chat([.read, .send, .stop])
+        agent.status = .working
+        await setup.fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
+        await setup.model.poll()
+        #expect(setup.model.stopPhase == .requested)
+        agent.status = .idle
+        await setup.fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
+        await setup.model.poll()
+        #expect(setup.model.stopPhase == nil)
+    }
+
+    @Test("來源聊天無法確認有沒有停:之後仍在工作也不改口說還在跑")
+    func stopUnconfirmed() async {
+        let setup = await Self.working(AgentStopReport(outcome: .notStopped))
+        await setup.model.stop()
+
+        var agent = Self.chat([.read, .send, .stop])
+        agent.status = .working
+        await setup.fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
+        await setup.model.poll()
+
+        #expect(setup.model.stopPhase == .unconfirmed)
+        #expect(await setup.fake.requests.allSatisfy { !$0.contains("send_keys") })
+    }
+
     private static func herdrPane(_ unready: HerdrUnreadiness?) -> HostSnapshot {
         var snapshot = HostSnapshot(
             version: "0.9.5",

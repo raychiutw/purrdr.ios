@@ -10,6 +10,7 @@ struct ConversationFeaturesTests {
         var testDescription: String
         var origin: ConversationOrigin?
         var readOnly = false
+        var hasSession = true
         var attachable = true
         var expected: ConversationFeatures
     }
@@ -44,13 +45,15 @@ struct ConversationFeaturesTests {
         Case(testDescription: "來源斷線(沒有能力)", origin: source([]), expected: entries()),
         Case(testDescription: "只能讀", origin: source([.read]), expected: entries()),
         Case(testDescription: "可送出", origin: source([.read, .send]), expected: entries(composer: true, sendWhenDone: true)),
-        Case(testDescription: "可停止", origin: source([.read, .stop]), expected: entries(stop: true, forceQuit: true)),
+        Case(testDescription: "可停止:沒有強制結束", origin: source([.read, .stop]), expected: entries(stop: true)),
         Case(testDescription: "有終端機", origin: source([.read, .terminal]), expected: entries(terminal: true)),
         Case(testDescription: "唯讀裝置沒有輸入列與停止", origin: source([.read, .send, .stop, .terminal]), readOnly: true,
              expected: entries(terminal: true, sendWhenDone: true)),
         Case(testDescription: "全部能力仍沒有附件、slash、用量、模型與權限模式、Git",
              origin: source([.read, .send, .answer, .stop, .terminal]),
-             expected: entries(composer: true, stop: true, terminal: true, forceQuit: true, sendWhenDone: true)),
+             expected: entries(composer: true, stop: true, terminal: true, sendWhenDone: true)),
+        Case(testDescription: "可送出但沒有 session:不能排「做完再送」", origin: source([.read, .send]), hasSession: false,
+             expected: entries(composer: true)),
     ]
 
     static func source(_ capabilities: Set<ConversationCapability>) -> ConversationOrigin {
@@ -59,7 +62,8 @@ struct ConversationFeaturesTests {
 
     @Test("入口組合", arguments: herdr + sources)
     func table(_ row: Case) {
-        let features = ConversationFeatures(origin: row.origin, isReadOnly: row.readOnly, supportsAttachments: row.attachable)
+        let features = ConversationFeatures(
+            origin: row.origin, isReadOnly: row.readOnly, supportsAttachments: row.attachable, hasSession: row.hasSession)
 
         #expect(features == row.expected)
     }
