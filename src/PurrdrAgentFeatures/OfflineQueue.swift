@@ -223,7 +223,7 @@ public final class OfflineQueue {
         case .delivered, .submittedCommand: return nil
         case .noResponse, .unconfirmed: return .mayHaveBeenSent
         case .notSent(.needsAnswer): return .needsAnswer
-        case .notSent(.rejected), .notSent(.sourceUnavailable), .notSent(.readOnlyDevice): return .notDelivered
+        case .notSent(.rejected), .notSent(.sourceUnavailable), .notSent(.actionRefused), .notSent(.readOnlyDevice): return .notDelivered
         case .notSent(.conversationChanged), .notSent(.agentGone): return .conversationChanged
         }
     }

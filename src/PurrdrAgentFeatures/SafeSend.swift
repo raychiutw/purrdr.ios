@@ -43,6 +43,8 @@ public struct SafeSend: Sendable {
         /// herdr 拒絕(原文)。
         case rejected(String)
         case sourceUnavailable
+        /// 對話來源拒絕或不支援:什麼都沒送出。
+        case actionRefused
         /// 這支裝置配對成唯讀。
         case readOnlyDevice
     }
@@ -72,6 +74,7 @@ public struct SafeSend: Sendable {
             case .needsAnswer: self = .notSent(.needsAnswer(agent))
             case .rejected(let message): self = .notSent(.rejected(message))
             case .sourceUnavailable: self = .notSent(.sourceUnavailable)
+            case .actionRefused: self = .notSent(.actionRefused)
             case .readOnlyDevice: self = .notSent(.readOnlyDevice)
             case .paneChanged: self = .notSent(.conversationChanged)
             }

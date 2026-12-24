@@ -737,8 +737,9 @@ public actor HTTPSHostConnection: HostConnection {
             .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported,
             .codexPaneTitleConfigNotFound, .codexPaneTitleConfigUnsafe, .codexPaneTitlePermissionDenied, .codexPaneTitleFailed: HostServiceError.unexpectedResponse
         case .agentSourceUnavailable: HostServiceError.agentSourceUnavailable(message: message.message)
-        case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch,
-            .agentActionUnsupported, .agentActionRefused, .agentRequestChanged: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
+        // 保留主機的碼:送出與停止據此知道主機什麼都沒做。
+        case .agentActionUnsupported, .agentActionRefused: HerdrError.herdr(code: message.code.rawValue, message: message.message)
+        case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch, .agentRequestChanged: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
 

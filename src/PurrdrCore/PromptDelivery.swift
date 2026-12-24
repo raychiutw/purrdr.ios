@@ -14,6 +14,8 @@ public enum PromptOutcome: Sendable, Equatable {
     case needsAnswer
     /// herdr 拒絕了請求，什麼都沒送出。訊息是 herdr 原文。
     case rejected(message: String)
+    /// 對話來源拒絕或不支援這個動作:什麼都沒送出。
+    case actionRefused
     /// 對話來源現在不能用(主機拒收,什麼都沒送出)。
     case sourceUnavailable
     /// 這支裝置配對成唯讀，主機服務拒絕寫入：什麼都沒送出。
@@ -30,6 +32,8 @@ public enum UnconfirmedReason: Sendable, Equatable {
     case mayBeInTerminal
     /// 已送進 Codex,但只能靠對話紀錄確認(R-P09)。
     case codexNoReceipt
+    /// 主機說可能寫進去了、但無法證明(其他來源的 `unproven`):先看聊天。
+    case unproven
     /// 主機服務在這則做完前重啟了(`request_interrupted`,#892):結果不明,先看聊天;再送要用新的送出識別碼。
     case hostRestarted
 }
@@ -109,6 +113,9 @@ public struct PromptDelivery: Sendable {
             return .paneChanged
         } catch HostServiceError.agentSourceUnavailable {
             return .sourceUnavailable
+        } catch is HostRequestOutcomeUnknown {
+            // 可能已寫入:不自動重送,手動重試也換新的識別碼(不是「連線中斷」)。
+            return .unconfirmed(.unproven)
         } catch {
             // 帶識別碼而主機沒有回覆:一律是「連線中斷」(不分 agent),重試可以沿用識別碼。
             if submission != nil, PromptResendSchedule.isResendable(error) { return .unconfirmed(.connectionLost) }
@@ -137,6 +144,8 @@ public struct PromptDelivery: Sendable {
             return .paneChanged
         } catch HostServiceError.agentSourceUnavailable {
             return .sourceUnavailable
+        } catch is HostRequestOutcomeUnknown {
+            return .unconfirmed(.unproven)
         } catch let error as HerdrError {
             if case .herdr = error { return outcome(of: error, agent: agent) }
             return .unconfirmed(.connectionLost)
@@ -166,6 +175,8 @@ public struct PromptDelivery: Sendable {
         case .herdr(code: "timeout", _), .herdr(code: "agent_prompt_stalled", _):
             // Codex 在共用 app server 下可能沒有輸入框狀態可看：只靠對話紀錄確認(R-P09)。
             return AgentCatalog.profile(forHerdrName: agent.kind).input.givesDeliveryReceipt ? .noResponse : .unconfirmed(.codexNoReceipt)
+        case .herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code):
+            return .actionRefused
         case .herdr(_, let message):
             return .rejected(message: message)
         case .noResponse, .malformedResponse, .deadlineExceeded:

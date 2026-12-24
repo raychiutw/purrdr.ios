@@ -2183,6 +2183,7 @@ public final class ConversationModel {
         case .needsAnswer: .needsAnswer
         case .rejected(let message): .rejected(message)
         case .sourceUnavailable: .sourceUnavailable
+        case .actionRefused: .actionRefused
         case .readOnlyDevice: .readOnlyDevice
         }
     }
@@ -2208,7 +2209,7 @@ public final class ConversationModel {
             if isRetry {
                 // 主機回覆的拒絕會記在這個識別碼上,下次重試換新的。
                 switch reason {
-                case .needsAnswer, .rejected, .sourceUnavailable, .readOnlyDevice:
+                case .needsAnswer, .rejected, .sourceUnavailable, .actionRefused, .readOnlyDevice:
                     if let index = echoes.firstIndex(where: { $0.id == id }) { echoes[index].idempotencyKey = nil }
                 case .agentGone: break
                 case .conversationChanged:
@@ -2815,6 +2816,8 @@ public enum SendNotice: Sendable, Equatable {
     case rejected(String)
     /// 對話來源現在不能用,什麼都沒送出。
     case sourceUnavailable
+    /// 對話來源拒絕了這則訊息(什麼都沒送出)。
+    case actionRefused
     /// agent 沒接住(停滯)。
     case noResponse
     /// 不知道有沒有送到。

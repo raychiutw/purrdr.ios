@@ -594,6 +594,8 @@ extension SendNotice {
         case .unconfirmed(.connectionLost): String(localized: "The connection dropped while sending. The message may have arrived; check the chat before sending again.")
         case .unconfirmed(.mayBeInTerminal): String(localized: "Couldn’t confirm delivery. The message may be stuck in the terminal.")
         case .unconfirmed(.codexNoReceipt): String(localized: "Sent to Codex, but Codex hasn’t confirmed it yet. Check the host before trying again.")
+        case .actionRefused: String(localized: "The app for this chat didn’t accept the message, so nothing was sent.")
+        case .unconfirmed(.unproven): String(localized: "Couldn’t confirm delivery. Check the chat before sending again.")
         case .unconfirmed(.hostRestarted): String(localized: "The host restarted before this message finished. Check the chat before sending again.")
         case .modelSwitchFailed: String(localized: "Couldn’t switch the model. This chat keeps using its current model.")
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
@@ -633,7 +635,7 @@ extension SendNotice {
         case .readOnlyDevice: "lock"
         case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonUnconfirmed, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
         case .offline, .resending: "wifi.slash"
-        case .rejected, .sourceUnavailable, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
+        case .rejected, .sourceUnavailable, .actionRefused, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
         case .attachOffline: "wifi.slash"
         case .fileTooLarge, .fileUnreadable: "doc"
