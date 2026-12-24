@@ -238,6 +238,21 @@ struct IdempotentSendFeatureTests {
         #expect(keys == [prompt.idempotencyKey])
     }
 
+    @Test(
+        "主機回覆過(含無法證明)的「可能已送出」放回輸入框、原文再送:換新的識別碼,不會只拿回舊結果",
+        arguments: [SafeSend.Result.unconfirmed(.unproven), .unconfirmed(.hostRestarted), .unconfirmed(.mayBeInTerminal), .noResponse])
+    func putBackAfterHostReplyUsesNewKey(_ outcome: SafeSend.Result) async throws {
+        let (connection, model, prompts) = try await Self.modelWithMaybeSentPutBack(texts: ["可能已送出"], step: nil, outcome: outcome)
+
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await model.send()
+
+        let keys = await connection.promptKeys
+        #expect(keys.count == 1)
+        #expect(keys.first != .some(prompts[0].idempotencyKey))
+    }
+
     @Test("放回後改過文字再送:換新的識別碼(內容不同,不能沿用)")
     func putBackThenEditedUsesNewKey() async throws {
         let deliveries = OfflineQueueTests.Deliveries()
@@ -268,10 +283,10 @@ struct IdempotentSendFeatureTests {
 
     /// 離線佇列裡一則「可能已送出」的訊息,放回輸入框後的聊天(管線多一個自訂步驟)。
     static func modelWithMaybeSentPutBack(
-        texts: [String], step: (any SendStep)?
+        texts: [String], step: (any SendStep)?, outcome: SafeSend.Result = .unconfirmed(.connectionLost)
     ) async throws -> (FakeHostConnection, ConversationModel, [OutgoingPrompt]) {
         let deliveries = OfflineQueueTests.Deliveries()
-        deliveries.outcome = .unconfirmed(.connectionLost)
+        deliveries.outcome = outcome
         let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { start }, deliver: deliveries.deliver)
         let connection = FakeHostConnection()
         let model = ConversationModel(

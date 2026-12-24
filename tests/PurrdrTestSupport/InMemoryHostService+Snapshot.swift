@@ -80,10 +80,26 @@ extension HostServiceProtocol.AgentsListResult {
             },
             agents: snapshot.agents.map { agent in
                 .init(
-                    paneId: agent.paneID, workspaceId: agent.workspaceID, tabId: agent.tabID ?? "", agent: agent.kind,
+                    paneId: agent.paneID, workspaceId: agent.workspaceID ?? "", tabId: agent.tabID ?? "", agent: agent.kind,
                     status: HostServiceProtocol.AgentStatus(rawValue: agent.status.rawValue) ?? .unknown,
                     title: agent.terminalTitle, titleIsDefault: agent.titleIsDefault, sessionTitle: agent.userTitle, cwd: agent.cwd,
-                    session: agent.session.map { .init(source: "herdr", agent: agent.kind, kind: $0.kind, value: $0.value) })
+                    session: agent.session.map { .init(source: "herdr", agent: agent.kind, kind: $0.kind, value: $0.value) },
+                    source: agent.source?.name, sourceName: agent.source?.name,
+                    capabilities: agent.source?.capabilities.compactMap { HostServiceProtocol.AgentCapability(rawValue: $0.rawValue) },
+                    conversation: agent.conversationReference)
+            },
+            agentSources: snapshot.agentSources.isEmpty ? nil : snapshot.agentSources.map { source in
+                let state: HostServiceProtocol.AgentSourceState = switch source.state {
+                case .available: .available
+                case .notRunning: .notRunning
+                case .reconnectRequired: .reconnectRequired
+                case .unsupportedVersion: .unsupportedVersion
+                case .unknown: .unrecognized
+                }
+                return .init(id: source.id, name: source.name, state: state)
+            },
+            herdrState: snapshot.herdrUnreadiness.flatMap { unreadiness in
+                [HostServiceProtocol.HerdrReadiness.notInstalled, .notRunning, .unknown].first { HerdrUnreadiness($0) == unreadiness }
             })
     }
 }

@@ -9,6 +9,11 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoAgentFiles = "-demoAgentFiles"
     case demoAntigravity = "-demoAntigravity"
     case demoCodexRequests = "-demoCodexRequests"
+    case demoAgentSources = "-demoAgentSources"
+    /// 同上,來源沒有啟動、需要重新連接、版本不支援(#1603)。
+    case demoAgentSourceNotRunning = "-demoAgentSourceNotRunning"
+    case demoAgentSourceReconnect = "-demoAgentSourceReconnect"
+    case demoAgentSourceUnsupported = "-demoAgentSourceUnsupported"
     case demoBackgroundAgents = "-demoBackgroundAgents"
     case demoBranch = "-demoBranch"
     case demoCompanions = "-demoCompanions"

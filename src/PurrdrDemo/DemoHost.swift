@@ -81,6 +81,8 @@ public actor DemoHost: HostChannel {
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
     private var appended: [String: [TranscriptMessage]] = [:]
     private var prompts = 0
+    /// Orca 的示範對話(#1605)收到訊息後在工作,停止後回到閒置。
+    private(set) var isOrcaWorking = false
     /// 大量輸出情境：寫出的時間(第一次定位 ledger 後才定)與是否已寫出。
     private var largeOutputAt: ContinuousClock.Instant?
     private var largeOutputWritten = false
@@ -105,6 +107,8 @@ public actor DemoHost: HostChannel {
     private var folders = DemoFolders()
 
     private let tailscaleCheck: TailscaleCheckObserver?
+    /// 其他來源(Orca)與它的狀態(#1601、#1603);`nil` 是沒設定。正式 Demo 一律是可用,UI 測試要開旗標,既有案例的列數才不變。
+    nonisolated let agentSource: HostServiceProtocol.AgentSourceState?
 
     /// Demo 主機的上傳資料夾(暫存目錄底下,Unix 後接 uid)。
     static let uploadFolder = "/var/folders/zz/demo/T/" + UploadedImages.folder + "-501"
@@ -130,8 +134,9 @@ public actor DemoHost: HostChannel {
         scenario: Scenario = .standard, tailscaleCheck: TailscaleCheckObserver? = nil,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
         sleep: @escaping Sleep = Sleeping.task,
-        previewColors: DemoPreviewColors? = nil
+        previewColors: DemoPreviewColors? = nil, agentSource: HostServiceProtocol.AgentSourceState? = nil
     ) {
+        self.agentSource = agentSource
         self.scenario = scenario
         self.previewColors = previewColors
         self.agentRequests = DemoAgentRequests(includesCodex: scenario == .codexRequests)
@@ -165,6 +170,7 @@ public actor DemoHost: HostChannel {
         appended = initial.appended
         state = initial.state
         prompts = 0
+        isOrcaWorking = false
         largeOutputAt = nil
         largeOutputWritten = false
         answers = DemoAnswers()
@@ -295,6 +301,7 @@ public actor DemoHost: HostChannel {
             sessions.append(DemoTranscripts.Session(
                 sessionID: Self.branchSessionID, cwd: ledger.cwd, paneID: ledger.paneID, messages: ledger.messages, metadata: ledger.metadata))
         }
+        if agentSource == .available { sessions.append(DemoTranscripts.orca) }
         return sessions.map { $0.appending(appended[$0.sessionID] ?? []) }
     }
 
@@ -454,6 +461,12 @@ public actor DemoHost: HostChannel {
         func result(_ outcome: HostServiceProtocol.AgentStopOutcome, agents: Int = 0, shells: Int = 0) -> HostServiceProtocol.AgentStopResult {
             .init(requestId: request.requestId, target: request.target, outcome: outcome, backgroundAgents: agents, backgroundShells: shells)
         }
+        // 其他來源的對話:只回「收下了」,停沒停看之後的狀態。
+        if request.paneId == DemoTranscripts.orca.paneID, agentSource == .available {
+            isOrcaWorking = false
+            await notifyAgentSourcesChanged()
+            return result(.accepted)
+        }
         let ledger = DemoTranscripts.ledger.paneID, weather = DemoTranscripts.weather.paneID
         guard request.paneId == ledger || request.paneId == weather else { return result(.unsupported) }
         if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
@@ -466,6 +479,28 @@ public actor DemoHost: HostChannel {
         backgroundAgentsStopped = true
         await notifyStatusChanges(from: before)
         return result(.stopped, shells: 1)
+    }
+
+    // MARK: - 其他來源的對話(#1605)
+
+    /// 對 Orca 的對話送訊息:接上使用者訊息與固定回覆,之後一直在工作,直到停止。來源不能用時回 `false`。
+    func promptOrca(_ text: String) async -> Bool {
+        guard agentSource == .available else { return false }
+        prompts += 1
+        appended[DemoTranscripts.orca.sessionID, default: []] += DemoTranscripts.orcaReply(to: text, number: prompts, at: Date())
+        // 「ask approval」停在等回答,不進入工作中。
+        let waits = await agentRequests.openSourceApproval(text: text, paneID: DemoTranscripts.orca.paneID)
+        isOrcaWorking = !waits
+        await notifyAgentSourcesChanged()
+        return true
+    }
+
+    /// 其他來源的對話有變動:像主機服務一樣送 `agent_sources.changed`,app 重讀清單。
+    func notifyAgentSourcesChanged() async {
+        let event = #"{"event":"agent_sources.changed","data":{}}"#
+        for bridge in bridges {
+            await bridge.session?.emit(Data((event + "\n").utf8))
+        }
     }
 
     // MARK: - 斷網情境

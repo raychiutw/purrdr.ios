@@ -53,7 +53,7 @@ package enum ChatUnread {
     package static func attentionCount(sources: [AgentListProjection.Source], visible: Set<ChatRoute>) -> Int {
         sources.reduce(0) { count, source in
             guard let snapshot = source.snapshot else { return count }
-            let byWorkspace = Dictionary(grouping: snapshot.agents, by: \.workspaceID)
+            let byWorkspace = Dictionary(grouping: snapshot.agents, by: \.placement)
             return count + byWorkspace.values.filter { agents in
                 let visibleHere = agents.contains { visible.contains(ChatRoute(host: source.host, paneID: $0.paneID)) }
                 return agents.contains { agent in

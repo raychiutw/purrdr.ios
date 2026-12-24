@@ -69,6 +69,12 @@ extension SendWhenDoneQueue {
         self.init(
             paneID: queue.paneId,
             items: queue.items.map { SendWhenDoneItem(id: $0.itemId, text: $0.text, expectedSession: $0.expectedSession) },
-            pause: queue.paused.map { _ in .sessionChanged })
+            pause: queue.paused.map { reason in
+                switch reason {
+                case .sessionChanged: .sessionChanged
+                case .unconfirmed: .unconfirmed
+                case .unrecognized: .other
+                }
+            })
     }
 }

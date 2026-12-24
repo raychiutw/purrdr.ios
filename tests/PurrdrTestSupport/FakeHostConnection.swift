@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Testing
 import PurrdrSSH
 
 /// 假的主機連線：型別化操作直接回 stub 的值或失敗，並記錄 app 送出的操作。上層功能的測試用它，就不必知道連線方式。
@@ -588,14 +589,21 @@ public actor FakeHostConnection: HostConnection {
         return stream
     }
 
+    /// 第 `index` 條 Agent 事件串流;還沒訂閱就等它出現(畫面可能在訂閱建立前就已經顯示在線)。
+    private func subscriptionHandle(_ index: Int) async -> SubscriptionHandle? {
+        if await pollUntil({ index < subscriptionHandles.count }) { return subscriptionHandles[index] }
+        Issue.record("沒有第 \(index) 條 Agent 事件訂閱")
+        return nil
+    }
+
     /// 對第 `index` 條 Agent 事件串流(從 0 起算)推一個事件。
-    public func send(_ event: HerdrEvent, toSubscription index: Int) {
-        subscriptionHandles[index].send(event)
+    public func send(_ event: HerdrEvent, toSubscription index: Int) async {
+        await subscriptionHandle(index)?.send(event)
     }
 
     /// 主機那端以 `error` 結束第 `index` 條 Agent 事件串流(例如 herdr 的 `events_lost`)。
-    public func finish(subscription index: Int, throwing error: any Error) {
-        subscriptionHandles[index].finish(error)
+    public func finish(subscription index: Int, throwing error: any Error) async {
+        await subscriptionHandle(index)?.finish(error)
     }
 
     private struct SubscriptionHandle: Sendable {
@@ -630,13 +638,14 @@ public actor FakeHostConnection: HostConnection {
     }
 
     /// 主機那端結束第 `index` 條 Agent 事件串流(斷線)。
-    public func finish(subscription index: Int) {
-        subscriptionHandles[index].finish(nil)
+    public func finish(subscription index: Int) async {
+        await subscriptionHandle(index)?.finish(nil)
     }
 
     /// 對第 `index` 條 Agent 事件串流(從 0 起算)送出 herdr 的一行事件(JSON);錯誤 envelope 讓串流以錯誤結束。
-    public func send(event: Data, toSubscription index: Int) {
-        for line in event.split(separator: 0x0A) { subscriptionHandles[index].sendLine(Data(line)) }
+    public func send(event: Data, toSubscription index: Int) async {
+        guard let handle = await subscriptionHandle(index) else { return }
+        for line in event.split(separator: 0x0A) { handle.sendLine(Data(line)) }
     }
 
     private var holdsTranscripts = false
@@ -675,7 +684,11 @@ public actor FakeHostConnection: HostConnection {
     }
 
     /// 對第 `index` 個追蹤(從 0 起算)推送一則事件;`.replaced` 之後追蹤結束(同主機連線的約定)。
-    public func send(_ event: TranscriptFollowEvent, toFollow index: Int) {
+    public func send(_ event: TranscriptFollowEvent, toFollow index: Int) async {
+        guard await pollUntil({ index < transcriptFollows.count }) else {
+            Issue.record("沒有第 \(index) 個對話紀錄追蹤")
+            return
+        }
         transcriptFollows[index].yield(event)
         if case .replaced = event { transcriptFollows[index].finish() }
     }

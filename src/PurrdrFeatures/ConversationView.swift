@@ -88,7 +88,7 @@ public struct ConversationView: View {
                 if phase == .active { model.scenePhaseChanged(isBackground: false) }
             }
             // Send When Done 佇列跟著主機的推送(#305);回到前景時重新讀回。
-            .task(id: scenePhase == .active) {
+            .task(id: scenePhase == .active && model.features.sendWhenDone) {
                 guard scenePhase == .active else { return }
                 await model.sendWhenDone?.run()
             }
@@ -491,6 +491,13 @@ public struct ConversationView: View {
                 manualCommand: model.integrationManualCommand
             )
             .padding(.horizontal, 16)
+        case .sourceUnreadable:
+            ContentUnavailableView {
+                Label("Chat History Isn’t Available", systemImage: "bubble.left.and.bubble.right")
+            } description: {
+                Text("Open \(model.sourceName ?? "") on your host to see this chat.")
+            }
+            .emptyStateLabels()
         case .unsupported:
             ContentUnavailableView {
                 Label("Chat History Isn’t Available", systemImage: "terminal")
@@ -559,6 +566,7 @@ extension ConversationModel.Banner {
     var text: LocalizedStringKey {
         switch self {
         case .offline: "Offline — showing the last loaded conversation."
+        case .sourceUnavailable(let name): "\(name) isn’t available right now. Showing what was already loaded."
         case .unreadable: "Couldn’t open this chat’s record on the host."
         case .readFailed: "Couldn’t update the conversation. Retrying…"
         case .refreshFailed: "Still can’t reach this chat. Try again in a moment."
@@ -571,6 +579,7 @@ extension ConversationModel.Banner {
     var symbol: String {
         switch self {
         case .offline: "wifi.slash"
+        case .sourceUnavailable: "bolt.horizontal.circle"
         case .unreadable: "lock"
         case .readFailed, .refreshFailed: "arrow.clockwise"
         case .ambiguous: "questionmark.folder"

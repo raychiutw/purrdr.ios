@@ -19,12 +19,13 @@ extension HTTPSHostConnection {
     private func readPreviews(_ requests: [PreviewRequest]) async throws -> [String: TranscriptPreviewBody] {
         var located: [(request: PreviewRequest, location: PreviewLocation)] = []
         for request in requests {
-            if let location = try await previewLocation(of: request.target) { located.append((request, location)) }
+            // 舊的 `transcript.previews` 只收路徑:不透明參照的對話沒有這種讀法。
+            if request.target.location != nil, let location = try await previewLocation(of: request.target) { located.append((request, location)) }
         }
         var bodies = Dictionary(requests.map { ($0.key, TranscriptPreviewBody(lines: [])) }, uniquingKeysWith: { first, _ in first })
         guard !located.isEmpty else { return bodies }
         let entries = located.map {
-            HostServiceProtocol.TranscriptPreviewEntry(key: $0.request.key, path: $0.location.path, knownVersion: $0.request.knownVersion?.value)
+            HostServiceProtocol.TranscriptPreviewEntry(key: $0.request.key, path: $0.location.conversation.transcriptPath, knownVersion: $0.request.knownVersion?.value)
         }
         let reply = try await withDeadline(HostCommandDeadline.transfer(bytes: entries.count * TranscriptCommand.previewBytes)) {
             try await self.send { .transcriptPreviews(.init(requestId: $0, entries: entries)) }
@@ -33,7 +34,7 @@ extension HTTPSHostConnection {
         let readKeys = Set(result.previews.map(\.key))
         for (request, _) in located where !readKeys.contains(request.key) {
             // 讀不到(換檔、刪除):下次重新定位。
-            previewLocations[request.target.location] = nil
+            if let location = request.target.location { previewLocations[location] = nil }
         }
         for preview in result.previews {
             guard let location = located.first(where: { $0.request.key == preview.key })?.location,
@@ -48,15 +49,22 @@ extension HTTPSHostConnection {
 
     /// 定位過的路徑;找不到或主機讀不了這種 agent 的對話紀錄時為 `nil`(不在預覽結果裡，同 SSH)。
     func previewLocation(of target: TranscriptTarget) async throws -> PreviewLocation? {
-        if let known = previewLocations[target.location] { return known }
-        let readsHeader = target.location.locator.readsHeader
+        var header: [String]?
         do {
-            let result = try await withDeadline(HostCommandDeadline.standard) {
-                try await self.locateResult(target.location.sessionReference, header: readsHeader)
+            let conversation = try await target.conversationLocation { request in
+                if let known = previewLocations[request], let path = known.conversation.transcriptPath {
+                    header = known.header
+                    return path
+                }
+                let readsHeader = request.locator.readsHeader
+                let result = try await withDeadline(HostCommandDeadline.standard) {
+                    try await self.locateResult(request.sessionReference, header: readsHeader)
+                }
+                header = readsHeader ? result.header ?? [] : nil
+                previewLocations[request] = PreviewLocation(conversation: .transcript(path: result.path), header: header)
+                return result.path
             }
-            let location = PreviewLocation(path: result.path, header: readsHeader ? result.header ?? [] : nil)
-            previewLocations[target.location] = location
-            return location
+            return PreviewLocation(conversation: conversation, header: header)
         } catch is TranscriptReadError {
             return nil
         } catch HostServiceError.unsupported {
@@ -128,6 +136,6 @@ extension HTTPSHostConnection {
 
 /// 列表預覽定位到的對話紀錄;`header` 只有要檢查 header 的格式(Codex)有。
 struct PreviewLocation: Sendable {
-    let path: String
+    let conversation: ConversationLocation
     let header: [String]?
 }

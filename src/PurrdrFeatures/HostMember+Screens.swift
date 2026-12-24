@@ -15,11 +15,12 @@ extension HostMember {
         HostScopedConversationCache(base: environment.conversationCache, scope: host.storedValue)
     }
 
-    /// 這個 Pane 的終端機 model(標題)。
-    package func terminal(paneID: String, title: String) -> PaneTerminalModel {
+    /// 這個 Pane 的終端機 model(標題;尺寸由誰決定)。
+    package func terminal(paneID: String, title: String, sizing: TerminalSizing) -> PaneTerminalModel {
         PaneTerminalModel(
-            client: terminals, paneID: paneID, title: title, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
-            systemFontSize: TerminalFontSize.footnotePoints, statusBarPreferences: UserDefaultsTerminalStatusBarPreferenceStore())
+            client: terminals, paneID: paneID, title: title, sizing: sizing, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
+            systemFontSize: TerminalFontSize.footnotePoints, statusBarPreferences: UserDefaultsTerminalStatusBarPreferenceStore(),
+            sourceUpdates: sizing == .sourceOwned ? list.updates : nil)
     }
 
     /// 這台主機的登入 Shell(標題是主機名稱;Demo 主機是回顯的 shell)。
@@ -81,8 +82,8 @@ extension HostMember {
         let host = host
         let model = ConversationModel(
             client: client, transcripts: transcripts, paneID: route.paneID, knownSessionID: sessionID,
-            // 列表已有這個 pane 的對話目標:找對話檔與讀主機狀態並行(#661)。
-            knownTarget: sessionID == nil ? nil : list.updates.snapshot?.agents.first { $0.paneID == route.paneID }?.transcriptTarget,
+            // 列表已有這個 pane 的 Agent:快取用它的對話鍵;找對話檔與讀主機狀態並行(#661)。
+            knownAgent: list.updates.snapshot?.agents.first { $0.paneID == route.paneID },
             cache: conversationCache, drafts: drafts,
             slashDiscovery: capabilities.slashDiscovery.value,
             haptics: environment.haptics(),

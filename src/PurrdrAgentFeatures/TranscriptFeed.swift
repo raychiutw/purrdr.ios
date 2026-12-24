@@ -62,7 +62,7 @@ package final class TranscriptFeed {
     private let cache: any ConversationCache
     private let chatKey: String
     /// 列表傳來的 session:快取只在與它相同時秒開或離線顯示(F5.3、#97)。
-    private let knownSessionID: String?
+    private let knownKey: ConversationKey?
     private let clock: ConversationClock
     private let timings: ChatOpenTimings
     /// 這一次讀取的限額(#656):每次讀取當下才問,網路換了就用新的。
@@ -90,25 +90,39 @@ package final class TranscriptFeed {
 
     // MARK: 狀態
 
-    /// 目前綁定的 session(herdr 回報的 id 或路徑)。
-    package private(set) var boundSessionID: String?
+    /// 目前綁定的對話(沒有 session 的來源是 pane)。
+    package private(set) var boundKey: ConversationKey?
+    /// 目前綁定的 session id(herdr 或來源回報的);沒有 session 的來源是 `nil`。
+    package var boundSessionID: String? { boundKey?.sessionID }
     /// 對話紀錄的方言:由綁定時的 Agent 設定檔決定,還沒綁定(例如只從快取還原)時沒有。
     package private(set) var dialect: TranscriptDialect?
-    /// 對話紀錄的路徑，以及開啟視窗前面還有沒有的標記(0 沒有、1 有;游標由主機產生、不進這裡)。
-    private var file: (path: String, windowStart: Int)? {
+    /// 讀的是哪一段對話，以及開啟視窗前面還有沒有的標記(0 沒有、1 有;游標由主機產生、不進這裡)。
+    private var file: (location: ConversationLocation, windowStart: Int)? {
         didSet {
-            guard let path = file?.path, path != oldValue?.path else { return }
+            guard let path = file?.location.transcriptPath, path != oldValue?.location.transcriptPath else { return }
             onPathChange?(path)
         }
     }
+    /// 綁定中那段對話的來源(herdr 是 `nil`),寫快取時帶著。
+    private var conversationSource: ConversationSource?
+    /// 讀到這個聊天的快取:交出它記住的來源(不論內容有沒有被採用)。
+    package var onCachedOrigin: (@MainActor (ConversationOrigin) -> Void)?
+    /// 開啟視窗的內容與它所屬的對話鍵綁成同一個值:換了對話(`bind`)之後手上的還是舊鍵的內容,只顯示、寫不進快取。
+    private struct Window {
+        let key: ConversationKey
+        var messages: [TranscriptMessage] = []
+        var segments: [(start: Int, count: Int)] = []
+        var metadata = TranscriptMetadata()
+    }
+    private var window: Window?
     /// 開啟視窗與之後追蹤到的訊息(會寫入快取);讀取與快取的真相(分段、修剪、寫快取、重整都以它為準)。
-    package private(set) var recent: [TranscriptMessage] = []
+    package var recent: [TranscriptMessage] { window?.messages ?? [] }
     /// `recent` 由哪幾段讀取組成(每段的 byte 起點與訊息數，依序、加總等於 `recent.count`)。修剪與寫快取都以整段為單位，
     /// 視窗起點因此是某一段的開頭，往上翻接得上、不缺訊息(#130)。
-    package private(set) var segments: [(start: Int, count: Int)] = []
+    package var segments: [(start: Int, count: Int)] { window?.segments ?? [] }
     /// 往上翻載入的舊訊息(不寫入快取)。
     package private(set) var olderMessages: [TranscriptMessage] = []
-    package private(set) var metadata = TranscriptMetadata()
+    package var metadata: TranscriptMetadata { window?.metadata ?? TranscriptMetadata() }
     package private(set) var progress = AgentProgress()
     package private(set) var older: ConversationModel.Older = .reachedStart
     /// 每次綁定新 session 遞增;晚到的舊 session 結果直接丟棄(R-B07)。
@@ -142,21 +156,21 @@ package final class TranscriptFeed {
     private var cacheNoted = false
 
     package init(
-        reader: TranscriptReader, cache: any ConversationCache, chatKey: String, knownSessionID: String?, clock: ConversationClock,
+        reader: TranscriptReader, cache: any ConversationCache, chatKey: String, knownKey: ConversationKey?, clock: ConversationClock,
         readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative }, pageLines: Int, timings: OperationTimingSink?
     ) {
         self.reader = reader
         self.cache = cache
         self.chatKey = chatKey
-        self.knownSessionID = knownSessionID
+        self.knownKey = knownKey
         self.clock = clock
         self.readLimits = readLimits
         self.pageLines = pageLines
         self.timings = ChatOpenTimings(sink: timings)
     }
 
-    /// 對話紀錄在主機上的路徑(還沒定位或找不到檔案時是 `nil`)。
-    package var path: String? { file?.path }
+    /// 對話紀錄在主機上的路徑(還沒定位、找不到檔案,或讀的是不透明參照時是 `nil`)。
+    package var path: String? { file?.location.transcriptPath }
     /// 目前持有的全部訊息(往上翻的舊頁加開啟視窗與之後追蹤到的)。
     package var messages: [TranscriptMessage] { olderMessages + recent }
 
@@ -171,19 +185,20 @@ package final class TranscriptFeed {
 
     package func bind(to target: TranscriptTarget) async -> Bool {
         var changed = false
-        if boundSessionID != target.sessionKey {
+        if boundKey != target.key {
             // F5.1 第 4 點。
-            if boundSessionID != nil { await cache.remove(chatKey: chatKey) }
+            if boundKey != nil { await cache.remove(chatKey: chatKey) }
             // 並行定位(#661)的結果屬於這個 session 時留著(第一次綁定就是這樣),別的 session 的丟掉。
-            if prefetchedLocate?.target.sessionKey != target.sessionKey { discardPrefetchedLocate() }
-            let previous = boundSessionID != nil ? messages : []
+            if prefetchedLocate?.target.key != target.key { discardPrefetchedLocate() }
+            let previous = boundKey != nil ? messages : []
             resetBinding(keepingDisplay: true)
             previousSessionMessages = previous
             continuesPreviousSession = false
-            boundSessionID = target.sessionKey
+            boundKey = target.key
             changed = true
         }
         dialect = target.dialect
+        conversationSource = target.conversationSource
         return changed
     }
 
@@ -197,7 +212,7 @@ package final class TranscriptFeed {
         stopFollowing()
         resetChannelCursors()
         generation += 1
-        boundSessionID = nil
+        boundKey = nil
         file = nil
         previousSessionMessages = []
         if keepingDisplay { return }
@@ -206,10 +221,8 @@ package final class TranscriptFeed {
 
     /// 清掉持有的內容(沒有新內容可換上時,例如新 session 還沒有對話紀錄)。
     package func clear() {
-        recent = []
-        segments = []
+        window = nil
         olderMessages = []
-        metadata = TranscriptMetadata()
         progress = AgentProgress()
         older = .reachedStart
         resetChannelCursors()
@@ -232,7 +245,8 @@ package final class TranscriptFeed {
     /// 列表已知對話目標時,不等主機狀態回來就先找對話檔(#661)。已經定位過就不送;上一輪沒用到的結果丟掉(可能過時)。
     /// 之後 `read` 的目標相同就沿用結果,不同(session 換了)就丟掉重找。
     package func prefetchLocate(_ target: TranscriptTarget) {
-        guard file == nil else { return }
+        // 不透明參照不用定位,沒有東西可以先做。
+        guard file == nil, target.location != nil else { return }
         discardPrefetchedLocate()
         let reader = reader
         let timings = timings
@@ -263,7 +277,7 @@ package final class TranscriptFeed {
     }
 
     private func saveCacheIfBound(to target: TranscriptTarget) async {
-        if boundSessionID == target.sessionKey { await saveCache() }
+        if boundKey == target.key { await saveCache() }
     }
 
     /// 這次讀取還是不是目前的(沒換 session、沒解除綁定)。
@@ -332,35 +346,35 @@ package final class TranscriptFeed {
     /// 斷線或串流結束後的下一次讀取以記憶體裡的游標重新開啟,主機游標失效時回 `reset` 快照整份換上。
     private func readViaChannel(_ target: TranscriptTarget, channel: any ConversationChannel, savesCache: Bool) async -> ReadResult {
         let generation = generation
-        var attemptedPath: String?
+        var attempted: ConversationLocation?
         do {
             if channelFollow == nil || file == nil {
-                let path = try await channelPath(for: target)
-                attemptedPath = path
+                let location = try await channelLocation(for: target)
+                attempted = location
                 guard isCurrent(generation) else { return .superseded }
                 let limits = readLimits()
                 let cursor = channelCursor
                 let stream = try await timings.timed("conversationOpen") {
                     try await channel.openConversation(
-                        path: path, limit: limits.openLines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil, cursor: cursor)
+                        location, limit: limits.openLines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil, cursor: cursor)
                 }
                 guard isCurrent(generation) else {
                     await channel.closeConversation(streamID: stream.streamID)
                     return .superseded
                 }
                 stopChannelFollow()
-                if file?.path != path { file = (path, 0) }
+                if file?.location != location { file = (location, 0) }
                 await applyChannelPage(stream.page, replacing: cursor == nil || stream.page.reset, generation: generation)
                 guard isCurrent(generation) else {
                     await channel.closeConversation(streamID: stream.streamID)
                     return .superseded
                 }
                 if stream.ended == nil { startChannelFollow(stream, channel: channel, generation: generation) }
-                try await backfillChannelUntilMessages(channel, path: path, generation: generation)
+                try await backfillChannelUntilMessages(channel, location: location, generation: generation)
             }
         } catch {
             guard isCurrent(generation) else { return .superseded }
-            let failure = TranscriptReferenceFailure.classify(error, attemptedPath: attemptedPath)
+            let failure = TranscriptReferenceFailure.classify(error, attempted: attempted)
             releaseFileIfGone(failure)
             if savesCache { await saveCacheIfBound(to: target) }
             return .failed(failure)
@@ -370,15 +384,18 @@ package final class TranscriptFeed {
         return .caughtUp
     }
 
-    /// 對話紀錄的路徑:已定位(含從快取還原)就沿用,否則向主機定位。
-    private func channelPath(for target: TranscriptTarget) async throws -> String {
-        if let path = file?.path { return path }
-        if let prefetched = prefetchedLocate, prefetched.target == target {
-            prefetchedLocate = nil
-            return try await prefetched.task.value.path
+    /// 這次要讀哪一段對話:路徑已定位(含從快取還原)就沿用,否則向主機定位。
+    private func channelLocation(for target: TranscriptTarget) async throws -> ConversationLocation {
+        try await target.conversationLocation { _ in
+            // 只沿用有路徑的;手上的不透明參照不是這個目標的位置。
+            if let path = file?.location.transcriptPath { return path }
+            if let prefetched = prefetchedLocate, prefetched.target == target {
+                prefetchedLocate = nil
+                return try await prefetched.task.value.path
+            }
+            discardPrefetchedLocate()
+            return try await Self.locateTranscript(target, reader: reader, timings: timings).path
         }
-        discardPrefetchedLocate()
-        return try await Self.locateTranscript(target, reader: reader, timings: timings).path
     }
 
     private func startChannelFollow(_ stream: ConversationStream, channel: any ConversationChannel, generation: Int) {
@@ -438,31 +455,36 @@ package final class TranscriptFeed {
         await applyGate.run {
             guard isCurrent(generation) else { return }
             let decoded = await TranscriptProcessing.decodeChannelPage(page, probe: onTranscriptWork)
-            guard isCurrent(generation) else { return }
+            guard isCurrent(generation), let key = boundKey else { return }
+            // 手上的內容屬於別的對話:這一頁只能整份換上。
+            let replacing = replacing || window?.key != key
+            var next = replacing ? Window(key: key, metadata: metadata) : window!
             var snapshotPage = page
             if replacing { snapshotPage.reset = true }
             if let cursor = page.cursor { channelCursor = cursor }
-            metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: metadata)
+            next.metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: next.metadata)
             progress = ConversationPageDecoding.progress(applying: snapshotPage, to: progress)
             if replacing {
                 resetEpoch &+= 1
-                recent = ConversationPageDecoding.merge(decoded, into: []).merged
+                next.messages = ConversationPageDecoding.merge(decoded, into: []).merged
                 // 快照還是空的(新 session 剛開始寫):留著舊內容等之後的內容來比對。
-                olderMessages = recent.isEmpty ? [] : historyContinued(by: recent)
+                olderMessages = next.messages.isEmpty ? [] : historyContinued(by: next.messages)
                 olderCursor = page.olderCursor
                 windowOlderCursor = page.olderCursor
                 let hasOlder = olderCursor != nil
-                segments = [(windowMarker(hasOlder: hasOlder), recent.count)]
+                next.segments = [(windowMarker(hasOlder: hasOlder), next.messages.count)]
+                window = next
                 file?.windowStart = windowMarker(hasOlder: hasOlder)
                 older = hasOlder ? .available : .reachedStart
                 emitRebuild()
                 return
             }
             let olderCount = olderMessages.count
-            let merge = ConversationPageDecoding.merge(decoded, into: olderMessages + recent)
+            let merge = ConversationPageDecoding.merge(decoded, into: olderMessages + next.messages)
             olderMessages = Array(merge.merged.prefix(olderCount))
-            recent = Array(merge.merged.dropFirst(olderCount))
-            if !merge.added.isEmpty { segments.append((windowMarker(hasOlder: true), merge.added.count)) }
+            next.messages = Array(merge.merged.dropFirst(olderCount))
+            if !merge.added.isEmpty { next.segments.append((windowMarker(hasOlder: true), merge.added.count)) }
+            window = next
             let dropped = trimScrollbackIfFollowing()
             if !previousSessionMessages.isEmpty, !recent.isEmpty {
                 olderMessages = historyContinued(by: recent)
@@ -503,7 +525,7 @@ package final class TranscriptFeed {
     }
 
     /// 開啟視窗沒有可讀訊息但前面還有:一頁一頁往前讀到有為止(#418 的通道版),有頁數上限。
-    private func backfillChannelUntilMessages(_ channel: any ConversationChannel, path: String, generation: Int) async throws {
+    private func backfillChannelUntilMessages(_ channel: any ConversationChannel, location: ConversationLocation, generation: Int) async throws {
         var pages = 0
         let epoch = resetEpoch
         let limits = readLimits()
@@ -515,7 +537,7 @@ package final class TranscriptFeed {
             let lines = min(pageLines << min(pages - 1, 4), max(pageLines, Self.maximumBackfillPageLines))
             let page = try await timings.timed("conversationOlder#\(pages)") {
                 try await channel.readOlderConversation(
-                    path: path, cursor: cursor, limit: lines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil)
+                    location, cursor: cursor, limit: lines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil)
             }
             guard isCurrent(generation), epoch == resetEpoch else { return }
             await prependChannelPage(page, generation: generation, epoch: epoch, intoWindow: true)
@@ -524,7 +546,7 @@ package final class TranscriptFeed {
 
     /// 往上翻一頁(`older_cursor`);沒有游標了就是到頂。失敗靜默,過期的頁丟掉。
     private func loadOlderViaChannel(_ channel: any ConversationChannel) async {
-        guard older == .available, let path = file?.path, var cursor = olderCursor else { return }
+        guard older == .available, let location = file?.location, var cursor = olderCursor else { return }
         let generation = generation
         let epoch = resetEpoch
         let maxBytes = readLimits().maxBytes
@@ -533,7 +555,7 @@ package final class TranscriptFeed {
         do {
             while true {
                 let page = try await channel.readOlderConversation(
-                    path: path, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
+                    location, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
                 guard isCurrent(generation), epoch == resetEpoch else { return }
                 // 整頁都是手上已有的訊息(`/branch` 後保留的舊訊息,游標是新快照的):直接讀下一頁,
                 // 翻一次一定看得到新內容或到頂(#1577)。
@@ -575,8 +597,8 @@ package final class TranscriptFeed {
             let olderPage = ConversationPageDecoding.merge(decoded, into: []).merged.filter { !known.contains($0.id) }
             let hasOlder = page.olderCursor != nil
             if intoWindow {
-                recent = olderPage + recent
-                segments.insert((windowMarker(hasOlder: hasOlder), olderPage.count), at: 0)
+                window?.messages.insert(contentsOf: olderPage, at: 0)
+                window?.segments.insert((windowMarker(hasOlder: hasOlder), olderPage.count), at: 0)
                 windowOlderCursor = page.olderCursor
             } else {
                 olderMessages = olderPage + olderMessages
@@ -593,7 +615,7 @@ package final class TranscriptFeed {
 
     /// 快取符合列表給的 session(沒給時只看解析器版本)。
     private func matchesKnownSession(_ cached: CachedConversation) -> Bool {
-        knownSessionID.map { cached.matches(sessionID: $0) } ?? (cached.parserVersion == CachedConversation.parserVersion)
+        knownKey.map { cached.matches(sessionID: $0.stamp) } ?? (cached.parserVersion == CachedConversation.parserVersion)
     }
 
     /// 快取符合列表給的 session 且值得還原。
@@ -623,26 +645,30 @@ package final class TranscriptFeed {
     }
 
     private func restore(_ cached: CachedConversation) {
-        boundSessionID = cached.sessionID
-        file = (cached.path, cached.windowStart)
-        recent = cached.messages
-        segments = [(cached.windowStart, cached.messages.count)]
-        metadata = cached.metadata
+        let key = ConversationKey(stamp: cached.sessionID)
+        boundKey = key
+        conversationSource = cached.source
+        file = cached.path.map { (.transcript(path: $0), cached.windowStart) }
+        window = Self.window(of: cached, key: key)
         // 聊天通道的往前游標不進快取:開啟拿到快照前不能往上翻。
         older = .reachedStart
         emitRebuild()
     }
 
-    /// 連不上主機:唯讀顯示同一 session 的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
+    private static func window(of cached: CachedConversation, key: ConversationKey) -> Window {
+        Window(key: key, messages: cached.messages, segments: [(cached.windowStart, cached.messages.count)], metadata: cached.metadata)
+    }
+
+    /// 連不上主機(或來源不能用):唯讀顯示同一段對話的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
     /// `display` 為 `false` 時只回傳快取(畫面上已有內容,只要最後更新時間);沒有可用的快取回 `nil`。
-    package func showCachedWhileOffline(display: Bool = true) async -> CachedConversation? {
-        guard let knownSessionID, let cached = await cache.load(chatKey: chatKey), cached.matches(sessionID: knownSessionID),
+    package func showCachedWhileOffline(display: Bool = true, key current: ConversationKey? = nil) async -> CachedConversation? {
+        let loaded = await cache.load(chatKey: chatKey)
+        noteCache(loaded)
+        guard let key = boundKey ?? current ?? knownKey, let cached = loaded, cached.matches(sessionID: key.stamp),
             Self.isWorthRestoring(cached)
         else { return nil }
         guard display else { return cached }
-        recent = cached.messages
-        segments = [(cached.windowStart, cached.messages.count)]
-        metadata = cached.metadata
+        window = Self.window(of: cached, key: key)
         emitRebuild()
         return cached
     }
@@ -654,6 +680,7 @@ package final class TranscriptFeed {
 
     /// 本機快取有沒有命中、命中後有沒有被採用(每個來源只記第一次)。
     private func noteCache(_ cached: CachedConversation?) {
+        if let cached { onCachedOrigin?(cached.source.map(ConversationOrigin.source) ?? .herdr) }
         guard timings.isEnabled, !cacheNoted else { return }
         cacheNoted = true
         guard let cached else { return timings.note("cache miss") }
@@ -694,7 +721,9 @@ package final class TranscriptFeed {
 
     /// 在主執行緒組出要存的內容(只做同步的整理;編碼與寫入在快取 actor)。
     package func cacheSnapshot() -> CachedConversation? {
-        guard let boundSessionID, let file else { return nil }
+        // 讀取位置可能已放掉(主機不認得參照、檔案不見):已讀到的內容照樣寫得進去。
+        // 存檔用內容自己的鍵;換了對話、新內容還沒到時手上是舊鍵的內容,不寫。
+        guard let window, window.key == boundKey, file != nil || !window.messages.isEmpty else { return nil }
         var count = 0
         var first = segments.count
         while first > 0, count + segments[first - 1].count <= CachedConversation.maxMessages {
@@ -717,10 +746,10 @@ package final class TranscriptFeed {
                 if Self.hasReadableMessage(in: recent[(recent.count - count)..<(recent.count - count + added)]) { break }
             }
         }
-        let windowStart = first < segments.count ? segments[first].start : file.windowStart
+        let windowStart = first < segments.count ? segments[first].start : file?.windowStart ?? 0
         return CachedConversation(
-            sessionID: boundSessionID, messages: Array(recent.suffix(count)), metadata: metadata, path: file.path,
-            cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now()
+            sessionID: window.key.stamp, messages: Array(recent.suffix(count)), metadata: metadata, path: file?.location.transcriptPath,
+            cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now(), source: conversationSource
         )
     }
 
@@ -767,10 +796,13 @@ package final class TranscriptFeed {
 
     // MARK: - 觀察範圍的測試入口(#593)
 
+    /// 有沒有一條還開著的追蹤串流(測試等串流收尾用,不靠時間)。
+    package var isFollowingForTesting: Bool { channelFollow != nil }
+
     package func touchForTesting(_ field: ConversationModel.ObservationIgnoredField, message: TranscriptMessage) {
         switch field {
         case .olderMessages: olderMessages = [message]
-        case .segments: segments = [(0, 1)]
+        case .segments: window?.segments = [(0, 1)]
         case .generation: generation += 1
         case .dialect: dialect = dialect == .claude ? .codex : .claude
         default: break
@@ -804,9 +836,14 @@ public enum TranscriptReferenceFailure: Error, Equatable {
     /// 主機不認得這個路徑:它不是這條連線定位過的(連線重建後主機端忘了)。放掉路徑重新定位即可。
     case notLocated
 
-    static func classify(_ error: any Error, attemptedPath: String?) -> any Error {
+    static func classify(_ error: any Error, attempted: ConversationLocation?) -> any Error {
         guard case TranscriptReadError.invalidReference = error else { return error }
-        guard let attemptedPath else { return TranscriptReferenceFailure.targetNotSafe }
-        return TranscriptReader.isValidPath(attemptedPath) ? TranscriptReferenceFailure.notLocated : TranscriptReferenceFailure.pathNotSafe
+        switch attempted {
+        case nil: return TranscriptReferenceFailure.targetNotSafe
+        // 主機不認得手上的參照(連線重建):放掉,下一次讀取用 Agent 列表給的新參照。
+        case .hostReference: return TranscriptReferenceFailure.notLocated
+        case .transcript(let path):
+            return TranscriptReader.isValidPath(path) ? TranscriptReferenceFailure.notLocated : TranscriptReferenceFailure.pathNotSafe
+        }
     }
 }

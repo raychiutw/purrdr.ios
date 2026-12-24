@@ -16,7 +16,9 @@ extension HTTPSHostConnection {
                 throw HostServiceError.herdrUnavailable(reason)
             }
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            await self.noteHerdr(nil, from: session)
+            // 有其他對話來源時 herdr 沒好不是錯誤:清單照回、附上 `herdr_state`(purrdr.host#ADR-0042)。
+            // 要不要先準備 herdr 由呼叫端看 `HostSnapshot.blockingHerdrUnreadiness`(`HerdrClient.snapshot()`)。
+            await self.noteHerdr(result.herdrState.flatMap(HerdrUnreadiness.init), from: session)
             await self.noteHerdrList(result.herdr, from: session)
             let version = await self.knownHerdrVersion ?? ""
             let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
@@ -241,6 +243,11 @@ extension HTTPSHostConnection {
                 idempotencyKey: submission?.idempotencyKey))
         }
         guard case .agentPromptResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        // 主機說可能寫進去了但無法證明(其他來源的對話):與「寫出後沒回覆」同一種結果,呼叫端不自動重送。
+        switch result.outcome {
+        case .unproven, .unrecognized: throw HostRequestOutcomeUnknown(cause: HostActionUnproven())
+        case .confirmed, .accepted, nil: break
+        }
         return PromptReply(
             writtenOnly: result.delivery == "written_to_pty", submitConfirmed: result.submitConfirmed, enterSent: result.enterSent)
     }
@@ -325,17 +332,24 @@ extension HTTPSHostConnection {
         let labels = Dictionary(result.workspaces.map { ($0.workspaceId, $0.label) }, uniquingKeysWith: { first, _ in first })
         // 主機服務沒回編號:以陣列順序(同 herdr)當編號,列表才排得出順序。
         var tabNumbers: [String: Int] = [:]
-        return HostSnapshot(
+        var snapshot = HostSnapshot(
             version: version,
             workspaces: result.workspaces.enumerated().map { index, workspace in
                 Workspace(id: workspace.workspaceId, number: index + 1, label: nonEmpty(workspace.label))
             },
             agents: result.agents.map { agent in
                 Agent(
-                    paneID: agent.paneId, workspaceID: agent.workspaceId, kind: agent.agent ?? "",
+                    paneID: agent.paneId, workspaceID: nonEmpty(agent.workspaceId), kind: agent.agent ?? "",
                     status: AgentStatus(rawValue: agent.status.rawValue) ?? .unknown,
                     terminalTitle: nonEmpty(agent.title), titleIsDefault: agent.titleIsDefault, userTitle: nonEmpty(agent.sessionTitle), workspaceLabel: nonEmpty(labels[agent.workspaceId]), cwd: nonEmpty(agent.cwd),
-                    session: agent.session.map { AgentSessionReference(kind: $0.kind, value: $0.value) }, tabID: nonEmpty(agent.tabId))
+                    session: agent.session.map { AgentSessionReference(kind: $0.kind, value: $0.value) }, tabID: nonEmpty(agent.tabId),
+                    conversationReference: nonEmpty(agent.conversation),
+                    source: agent.source.map { id in
+                        ConversationSource(
+                            id: id,
+                            name: nonEmpty(agent.sourceName) ?? id,
+                            capabilities: Set((agent.capabilities ?? []).compactMap { ConversationCapability(rawValue: $0.rawValue) }))
+                    })
             },
             // 0.17.0 起一律帶 tabs、panes、layouts;更舊的主機服務沒有,tabs、panes 留空、layouts 為 nil(與 SSH 的「沒回報」相同)。
             tabs: (result.tabs ?? []).map { tab in
@@ -358,6 +372,18 @@ extension HTTPSHostConnection {
                         })
                 }
             })
+        snapshot.herdrUnreadiness = result.herdrState.flatMap(HerdrUnreadiness.init)
+        snapshot.agentSources = (result.agentSources ?? []).map { source in
+            let state: AgentSourceStatus.State = switch source.state {
+            case .available: .available
+            case .notRunning: .notRunning
+            case .reconnectRequired: .reconnectRequired
+            case .unsupportedVersion: .unsupportedVersion
+            case .unrecognized: .unknown
+            }
+            return AgentSourceStatus(id: source.id, name: source.name, state: state)
+        }
+        return snapshot
     }
 }
 

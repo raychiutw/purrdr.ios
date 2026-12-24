@@ -10,6 +10,7 @@ package enum AppInterruptionID: Hashable, Sendable, Identifiable {
     case welcome
     case addAsConnectionMethod
     case deviceKeyLeftBehind
+    case pushedChatGone
     case hostServiceUpgrade(UUID)
 
     package var id: Self { self }
@@ -23,7 +24,7 @@ package enum AppInterruptionID: Hashable, Sendable, Identifiable {
 
     package var isRootPrompt: Bool {
         switch self {
-        case .welcome, .addAsConnectionMethod, .deviceKeyLeftBehind: true
+        case .welcome, .addAsConnectionMethod, .deviceKeyLeftBehind, .pushedChatGone: true
         default: false
         }
     }

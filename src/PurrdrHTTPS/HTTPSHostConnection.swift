@@ -618,7 +618,7 @@ public actor HTTPSHostConnection: HostConnection {
                 try await opened.request {
                     .hello(.init(
                         requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge,
-                        acceptsHerdrState: true, deviceName: deviceName))
+                        acceptsHerdrState: true, acceptsAgentSources: true, deviceName: deviceName))
                 }
             }
         } catch HerdrError.deadlineExceeded {
@@ -736,8 +736,11 @@ public actor HTTPSHostConnection: HostConnection {
         case .filesOutOfScope, .filesNotFound, .filesAlreadyExists, .filesVersionMismatch, .filesTooLarge, .filesNotUtf8,
             .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported,
             .codexPaneTitleConfigNotFound, .codexPaneTitleConfigUnsafe, .codexPaneTitlePermissionDenied, .codexPaneTitleFailed: HostServiceError.unexpectedResponse
-        case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch,
-            .agentSourceUnavailable, .agentActionUnsupported, .agentActionRefused, .agentRequestChanged: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
+        case .agentSourceUnavailable: HostServiceError.agentSourceUnavailable(message: message.message)
+        // 保留主機的碼:送出與停止據此知道主機什麼都沒做。
+        case .agentActionUnsupported, .agentActionRefused: HerdrError.herdr(code: message.code.rawValue, message: message.message)
+        case .agentRequestChanged: AgentRequestError.changed
+        case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
 

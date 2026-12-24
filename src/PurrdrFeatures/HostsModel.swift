@@ -491,7 +491,10 @@ public final class HostsModel {
             case .failed(let message): status = .offline(message: message, lastConnected: list?.updates.lastLoadedAt)
             case .herdrNotReady(let reason): status = .herdrNotReady(reason)
             case .loaded:
-                if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
+                // 只靠其他來源列得出清單時,herdr 的提醒照樣留在主機頁(#1580)。
+                if let reason = list?.snapshot?.herdrUnreadiness {
+                    status = .herdrNotReady(reason)
+                } else if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
                     status = .herdrTooOld(version: herdrVersion)
                 } else if let id, state(for: id).readOnly.isReadOnly {
                     status = .readOnly
@@ -508,7 +511,7 @@ public final class HostsModel {
             offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host ?? configuration?.hostService?.hostName, error: error)
         }
         return HostOverview(
-            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
+            sources: list?.updates.agentSources ?? [], offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
             // 這支裝置的唯讀只看 `HostState`,和 herdr 好不好無關(herdr 沒好時狀態不是 `.readOnly`,#1580)。
             isReadOnlyDevice: id.map { state(for: $0).readOnly.isReadOnly } ?? false, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
@@ -653,7 +656,7 @@ public final class HostsModel {
         let candidates = routes.compactMap { route -> ConversationPrefetcher.Candidate? in
             guard let agent = members[route.host]?.list.updates.snapshot?.agents.first(where: { $0.paneID == route.paneID }),
                   let target = agent.transcriptTarget else { return nil }
-            return ConversationPrefetcher.Candidate(route: route, target: target, signature: "\(target.sessionKey)|\(agent.status)")
+            return ConversationPrefetcher.Candidate(route: route, target: target, signature: "\(target.key.stamp)|\(agent.status)")
         }
         await prefetcher.prefetch(candidates)
     }
@@ -1410,6 +1413,11 @@ public final class HostsModel {
         return .chat(ChatRoute(host: .host(id), paneID: paneID))
     }
 
+    /// 點通知開出的聊天是不是已經不在主機上(讀一次新的清單);讀不到主機時不下結論。
+    package func conversationIsGone(_ route: ChatRoute) async -> Bool {
+        await member(for: route.host).list.updates.readNow()?.conversationIsGone(paneID: route.paneID) == true
+    }
+
     /// 通知配對對得上、而且還在列表上的主機。
     private func pairedHostID(of route: PushRoute, pairings: any PushPairingStore) -> UUID? {
         pairings.host(forKeyHash: route.keyHash).flatMap(UUID.init(uuidString:)).flatMap { id in
@@ -1734,7 +1742,14 @@ public final class HostsModel {
         let member = makeMemberConnections(host)
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
-        member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
+        member.list.updates.onSnapshot = { [weak queue, weak self] snapshot in
+            queue?.receive(snapshot)
+            // 通知要寫得出來源名稱(#1604):主機回報的來源交給 App Group 對應表。
+            if case .host(let id) = host {
+                let names = Dictionary(snapshot.agentSources.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+                self?.pushService?.updateSourceNames(names, forHost: id.uuidString)
+            }
+        }
         member.list.updates.onConnected = { [weak member, weak self] in
             member?.connectionEstablished()
             if case .host(let id) = host, let self {
@@ -2256,6 +2271,15 @@ public struct HostOverview: Equatable, Sendable {
         case herdrNotReady(HerdrUnreadiness)
     }
 
+    /// 主機上已設定的其他對話來源(herdr 以外)與狀態;沒設定是空陣列(#1603)。
+    package var sources: [AgentSourceStatus] = []
+    /// `sources` 是不是現在讀得到的狀態;連線中、離線時留著的是上次讀到的。
+    package var sourcesAreCurrent: Bool {
+        switch status {
+        case .demo, .online, .readOnly, .herdrTooOld, .herdrNotReady: true
+        case .connecting, .needsPairing, .needsReconfirmation, .offline: false
+        }
+    }
     /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
     package var offlineDiagnosis: ConnectionDiagnosis?
     public var host: HostSelection

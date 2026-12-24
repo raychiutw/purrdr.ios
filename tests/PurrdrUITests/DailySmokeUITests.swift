@@ -871,7 +871,7 @@ final class DailySmokeUITests: XCTestCase {
     /// 聊天空狀態、新增主機引導沒有 Demo 入口 → 帳號與設定的開關開啟再關閉(#741)。
     @MainActor
     func testWelcomeNoHostsGuideAndDemo() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome, .demoAgentSources])
         step("導覽頁:新增主機是主按鈕,Demo 是文字連結") {
             XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有歡迎頁")
             // 準備事項的主機包含 Windows(#26 已支援、#35)。
@@ -882,6 +882,65 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["welcome.addHost"].exists, "導覽頁沒有「Add Host」主按鈕")
             XCTAssertEqual(app.buttons["welcome.demo"].label, "Start Demo Mode")
             app.buttons["welcome.demo"].tap()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
+        }
+        step("其他來源的對話:列上寫明來源,長按沒有改名與關閉(#1601)") {
+            let row = app.element("spaces.tab.demo/orca:demo-1")
+            XCTAssertTrue(app.reveal(row), "沒有 Orca 那一列")
+            XCTAssertTrue(row.label.contains("Orca"), "VoiceOver 沒念到來源:\(row.label)")
+            row.press(forDuration: 1.2)
+            XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilExists(timeout: 5), "沒有釘選")
+            XCTAssertFalse(app.buttons["Rename Tab…"].exists || app.buttons["Close Tab…"].exists, "不該有改名與關閉 Tab")
+            // 點選單外面收起。
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        }
+        step("其他來源的對話:可以讀、送訊息與停止,沒有附件、終端機與用量(#1602、#1605)") {
+            app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
+            let reply = app.element("conversation.agent")
+            XCTAssertTrue(reply.waitUntilExists(timeout: 10), "沒有讀到對話")
+            XCTAssertFalse(app.element("conversation.more").exists, "沒有資料時不該有「⋯」")
+            XCTAssertFalse(app.element("composer.attach").exists, "不該有附件")
+            XCTAssertFalse(app.element("conversation.usage").exists, "不該有用量環")
+            XCTAssertFalse(app.element("terminal.open").exists, "不該有終端機")
+            let text = app.element("composer.text")
+            XCTAssertTrue(text.waitUntilExists(timeout: 5), "沒有輸入框")
+            text.tap()
+            text.typeEnglish("Add basil too.")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            let stop = app.element("composer.stop")
+            XCTAssertTrue(stop.waitUntilExists(timeout: 15), "送出後應該在工作、有停止鈕")
+            stop.tap()
+            XCTAssertTrue(stop.waitUntilGone(timeout: 15), "停止後停止鈕應該收起")
+            // 回答核准與提問(#1606):只有主機給的選項,沒有固定的「允許一次」「拒絕」;提問不能取消。
+            text.tap()
+            text.typeEnglish("ask approval")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            let allow = app.element("approval.option.0")
+            XCTAssertTrue(app.reveal(allow), "沒有核准卡")
+            XCTAssertFalse(app.element("approval.allowOnce").exists || app.element("approval.deny").exists, "不該有固定的按鈕")
+            allow.tap()
+            let basil = app.element("question.option.0")
+            XCTAssertTrue(app.reveal(basil), "沒有接著的提問")
+            XCTAssertFalse(app.element("question.cancel").exists || app.element("question.discuss").exists, "這種提問只能回答")
+            basil.tap()
+            XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 10), "答完沒有回到輸入列")
+            app.goBackOnePage()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
+        }
+        step("只有終端機的來源 Agent:直接開終端機,寬畫面可左右捲,沒有聊天可切(#1607)") {
+            app.element("spaces.tab.demo/orca:demo-2").tapWhenReady()
+            let screen = app.element("terminal.screen")
+            XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有直接打開終端機")
+            XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("HARVEST") == true }, "寬畫面右側的欄位沒畫出來")
+            XCTAssertFalse(app.element("chat.open").exists, "讀不了對話,不該能切到聊天")
+            let panner = app.scrollViews["terminal.panner"]
+            XCTAssertTrue(panner.exists, "寬畫面沒有可捲動的容器")
+            let left = screen.frame.minX
+            panner.swipeLeft()
+            XCTAssertTrue(UITestWait.until(timeout: 5) { screen.frame.minX < left }, "畫面沒有往左捲")
+            app.goBackOnePage()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
         step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {

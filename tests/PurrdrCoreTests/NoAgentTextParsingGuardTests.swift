@@ -50,6 +50,8 @@ struct NoAgentTextParsingGuardTests {
 
     /// 禁用名單。每條都是 #1404–#1412 已刪除、不能加回來的比對入口或 Agent 文字字面值。
     static let rules: [Rule] = [
+        // 對話來源(#1601):能做什麼只看主機給的能力,不以來源名稱分支。
+        Rule(pattern: #"(source|sourceName)\??(\.name)?\s*(==|!=)\s*"|case "[Oo]rca"|(==|!=)\s*"[Oo]rca""#, reason: "來源名稱只用來顯示,畫面與 model 不以名稱分支"),
         // 對話紀錄解析(#819、ADR-0024)
         Rule(pattern: #"\bClaudeTranscriptParser\b"#, reason: "Swift 對話紀錄解析器已刪,解析只在主機服務"),
         Rule(pattern: #"\bclaudeToolResultFiles\b"#, reason: "對話紀錄檔案路徑辨識歸主機"),

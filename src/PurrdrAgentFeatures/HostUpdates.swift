@@ -109,6 +109,8 @@ public final class HostUpdates {
 
     /// 最後一次成功讀到的主機快照。讀取失敗時保留。
     public private(set) var snapshot: HostSnapshot?
+    /// 最近一次讀到的其他對話來源狀態(herdr 沒好而丟錯時也更新,`snapshot` 不會)。
+    public private(set) var agentSources: [AgentSourceStatus] = []
 
     /// 即時更新(`run()`),由所有顯示這台主機的畫面與視窗共用：iPad 多視窗時只跑一份(#31)。
     @ObservationIgnored public private(set) lazy var liveUpdates = SharedRun { [weak self] in await self?.run() }
@@ -213,6 +215,16 @@ public final class HostUpdates {
         }
     }
 
+    /// 現在向主機讀一份快照;讀不到是 `nil`(手上的舊快照不能拿來判斷「現在有沒有」)。連線失敗的處理仍由即時更新負責。
+    public func readNow() async -> HostSnapshot? {
+        do {
+            try await refresh()
+        } catch {
+            return nil
+        }
+        return snapshot
+    }
+
     /// 即時更新，直到所在的 task 被取消(行為規格 §3.7)。
     ///
     /// - 以手上快照的 Agent pane 訂閱每個 pane 的狀態改變與全主機事件;還沒有任何快照(第一次連上)時才先讀一次得知 pane
@@ -239,15 +251,28 @@ public final class HostUpdates {
                 needsSnapshot = false
                 let panes = agentPaneIDs
                 let layout = subscribesToLayout
-                let subscription: AsyncThrowingStream<HerdrEvent, any Error>
+                // herdr 還沒好(只列得出其他來源)時沒有 herdr 事件可訂。
+                let subscribesToHerdr = snapshot?.herdrUnreadiness == nil
+                let subscribesToSources = await client.hostAdvertises(.agentSources) == true
+                var streams: [AsyncThrowingStream<HerdrEvent, any Error>] = []
                 do {
-                    subscription = try await client.subscribe(
-                        panes.map(EventSubscription.agentStatusChanged) + EventSubscription.hostWide + (layout ? EventSubscription.layout : []))
+                    if subscribesToHerdr {
+                        streams.append(try await client.subscribe(
+                            panes.map(EventSubscription.agentStatusChanged) + EventSubscription.hostWide + (layout ? EventSubscription.layout : [])))
+                    }
+                    // 來源變動要單獨一條訂閱,不能和 herdr 的事件混在一起。
+                    if subscribesToSources { streams.append(try await client.subscribe([EventSubscription(.agentSourcesChanged)])) }
                 } catch HostServiceError.herdrCapabilityMissing {
                     try await sleep(Self.pollingInterval)
                     needsSnapshot = true
                     continue
                 }
+                if streams.isEmpty {
+                    try await sleep(Self.pollingInterval)
+                    needsSnapshot = true
+                    continue
+                }
+                let subscription = Self.merged(streams)
                 subscriptionStarted = false
                 pendingNamedPanes = []
                 pendingNonLayoutEvent = false
@@ -268,9 +293,10 @@ public final class HostUpdates {
                     // 拖動分隔線時 layout.updated 每一步都送:讀完後先等最小間隔,期間的事件併成下一次(尾端)讀取。
                     if layoutOnly, !pendingNonLayoutEvent { try await layoutThrottle.wait(atMost: Self.layoutMinimumInterval) }
                     if subscriptionStarted { isSubscribed = true }
-                    if Set(agentPaneIDs) != Set(panes) || subscribesToLayout != layout { break }
+                    if Set(agentPaneIDs) != Set(panes) || subscribesToLayout != layout || (snapshot?.herdrUnreadiness == nil) != subscribesToHerdr { break }
                 }
                 resubscribeNow = Set(agentPaneIDs) != Set(panes) || subscribesToLayout != layout
+                    || (snapshot?.herdrUnreadiness == nil) != subscribesToHerdr
             } catch HerdrError.herdr(code: "events_lost", _) {
                 resubscribeNow = true
             } catch HerdrError.herdr(code: "pane_not_found", _) where !subscriptionStarted && !readBeforeSubscribing {
@@ -361,12 +387,23 @@ public final class HostUpdates {
     /// 最近一次讀不到的原因(退避時間依它決定)。
     @ObservationIgnored private var lastFailure: (any Error)?
 
-    private var agentPaneIDs: [String] { snapshot?.agents.map(\.paneID) ?? [] }
+    /// herdr 的 Agent 的 Pane:只有它們能訂 herdr 的狀態事件。
+    private var agentPaneIDs: [String] { snapshot?.agents.filter { $0.source == nil }.map(\.paneID) ?? [] }
 
     private func refresh(namedPanes: Set<String> = []) async throws {
         isReading = true
         defer { isReading = false }
-        let fresh = try await client.snapshot()
+        let fresh: HostSnapshot
+        do {
+            fresh = try await client.hostSnapshot()
+        } catch let error as HostServiceError {
+            // 主機整個回「herdr 沒好」只發生在沒有其他來源時。
+            if case .herdrUnavailable = error, !agentSources.isEmpty { agentSources = [] }
+            throw error
+        }
+        // 來源狀態在丟錯之前記下:herdr 沒好、來源也不可用時,主機頁仍要拿得到。
+        if agentSources != fresh.agentSources { agentSources = fresh.agentSources }
+        if let reason = fresh.blockingHerdrUnreadiness { throw HostServiceError.herdrUnavailable(reason) }
         if snapshot != fresh { snapshot = fresh }
         isRestarting = false
         lastFailure = nil
@@ -377,6 +414,24 @@ public final class HostUpdates {
         for reader in snapshotReaders.values { reader.yield(namedPanes) }
         onSnapshot?(fresh)
         if isNewConnection { onConnected?() }
+    }
+
+    /// 幾條訂閱併成一條;任一條結束或失敗,整條跟著結束(上層重新訂閱)。
+    private static func merged(_ streams: [AsyncThrowingStream<HerdrEvent, any Error>]) -> AsyncThrowingStream<HerdrEvent, any Error> {
+        if streams.count == 1 { return streams[0] }
+        let (merged, continuation) = AsyncThrowingStream<HerdrEvent, any Error>.makeStream()
+        let forwards = streams.map { stream in
+            Task {
+                do {
+                    for try await event in stream { continuation.yield(event) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+        continuation.onTermination = { _ in forwards.forEach { $0.cancel() } }
+        return merged
     }
 
     private static func isLayoutUpdated(_ event: HerdrEvent) -> Bool {

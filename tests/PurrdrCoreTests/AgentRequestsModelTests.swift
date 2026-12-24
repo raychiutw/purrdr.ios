@@ -76,6 +76,8 @@ struct AgentRequestsModelTests {
         }
 
         let reasonDelivered = Mutex<Bool?>(nil)
+        /// 其他來源的回答結果(`permission.answer.result` 的 `outcome`);設了就回它。
+        let receipt = Mutex<PermissionAnswerReceipt?>(nil)
         /// 畫面來源的請求:主機的期限到了(`permission.answer.result` 的 `timed_out`)。
         let timedOut = Mutex<Bool>(false)
 
@@ -83,7 +85,8 @@ struct AgentRequestsModelTests {
             answers.withLock { $0.append((agentRequestID, choice)) }
             if let hook = beforeAnswer.withLock({ $0 }) { await hook() }
             if let error = answerError.withLock({ $0 }) { throw error }
-            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 }, timedOut: timedOut.withLock { $0 })
+            if let receipt = receipt.withLock({ $0 }) { return receipt }
+            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 }, outcome: timedOut.withLock { $0 } ? .timedOut : nil)
         }
 
         func answerQuestion(

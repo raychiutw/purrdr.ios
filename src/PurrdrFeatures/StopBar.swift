@@ -90,7 +90,7 @@ struct StopBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: phase.title(agent: model.agentName))
                     .foregroundStyle(.palette(.ink))
-                if !isCompact, let detail = phase.detail {
+                if !isCompact, let detail = phase.detail(herdrPane: model.features.herdrPane) {
                     Text(verbatim: detail)
                         .foregroundStyle(.palette(.inkSecondary))
                 }
@@ -110,7 +110,7 @@ struct StopBar: View {
     @ViewBuilder
     private func action(_ phase: StopPhase) -> some View {
         switch phase {
-        case .stillWorking:
+        case .stillWorking where model.features.forceQuit:
             Button(role: .destructive) {
                 model.confirmsForceQuit = true
             } label: {
@@ -160,7 +160,7 @@ struct StopBar: View {
             }
             .stopBarButton()
             .accessibilityIdentifier("stopBar.retry")
-        case .unreadable:
+        case .unreadable, .refused:
             Button {
                 Task { await model.stop() }
             } label: {
@@ -168,7 +168,7 @@ struct StopBar: View {
             }
             .stopBarButton()
             .accessibilityIdentifier("stopBar.retry")
-        case .stopping, .stopped, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
+        case .stopping, .stopped, .requested, .stillWorking, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
             EmptyView()
         }
     }
@@ -253,7 +253,8 @@ extension StopPhase {
                 : String(localized: "Stopped, but background commands are still running")
         case .nothingRunning: String(localized: "Nothing to stop")
         case .backgroundStillRunning: String(localized: "Background subagents didn’t stop")
-        case .unreadable: String(localized: "Nothing was stopped")
+        case .unreadable, .refused: String(localized: "Nothing was stopped")
+        case .requested: String(localized: "Stop requested")
         }
     }
 
@@ -262,7 +263,7 @@ extension StopPhase {
         String(localized: "Background commands still running: \(count). Stop them on your host.")
     }
 
-    var detail: String? {
+    func detail(herdrPane: Bool) -> String? {
         switch self {
         case .stopping, .stopped: nil
         case .stillWorking: String(localized: "Stop was sent, but the agent didn’t stop.")
@@ -274,6 +275,12 @@ extension StopPhase {
         case .nothingRunning(let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
         case .backgroundStillRunning(let agents): String(localized: "Still running: \(agents). Try again, or check your host.")
         case .unreadable: String(localized: "The screen on your host couldn’t be read. Try again, or check your host.")
+        case .requested:
+            // 沒有 herdr Pane 的對話由它的來源停止,背景工作會一起停、排隊的訊息暫停。
+            herdrPane
+                ? String(localized: "Waiting for the agent to stop.")
+                : String(localized: "Waiting for the agent to stop. Background work may stop too, and queued messages are paused.")
+        case .refused: String(localized: "It can’t be stopped from here right now. Try again, or stop it on your host.")
         }
     }
 
@@ -284,16 +291,17 @@ extension StopPhase {
         case .failed, .forceQuitFailed: ErrorLabel.symbolName
         case .unconfirmed: "questionmark.circle.fill"
         case .stoppedWithRemaining, .nothingRunning: "info.circle.fill"
-        case .backgroundStillRunning, .unreadable: "exclamationmark.circle.fill"
+        case .requested: "hourglass"
+        case .backgroundStillRunning, .unreadable, .refused: "exclamationmark.circle.fill"
         }
     }
 
     var feedback: SensoryFeedback? {
         switch self {
-        case .stopping: nil
+        case .stopping, .requested: nil
         case .stopped: .success
         case .stillWorking, .unconfirmed, .needsAnswer, .stoppedWithRemaining, .nothingRunning, .backgroundStillRunning,
-             .unreadable: .warning
+             .unreadable, .refused: .warning
         case .failed, .forceQuitFailed: .error
         }
     }
