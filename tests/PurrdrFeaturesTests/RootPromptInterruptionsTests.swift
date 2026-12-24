@@ -24,7 +24,8 @@ struct RootPromptInterruptionsTests {
             confirmAddAsConnectionMethod: { recorder.calls.append("confirmAddAsConnectionMethod") },
             declineAddAsConnectionMethod: { recorder.calls.append("declineAddAsConnectionMethod") },
             copyLeftBehindCommand: { recorder.calls.append("copy:\($0)") },
-            dismissLeftBehind: { recorder.calls.append("dismissLeftBehind") })
+            dismissLeftBehind: { recorder.calls.append("dismissLeftBehind") },
+            dismissPushedChatGone: { recorder.calls.append("dismissPushedChatGone") })
     }
 
     static func show(

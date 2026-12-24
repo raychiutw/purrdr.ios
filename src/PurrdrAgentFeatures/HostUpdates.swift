@@ -215,6 +215,16 @@ public final class HostUpdates {
         }
     }
 
+    /// 現在向主機讀一份快照;讀不到是 `nil`(手上的舊快照不能拿來判斷「現在有沒有」)。連線失敗的處理仍由即時更新負責。
+    public func readNow() async -> HostSnapshot? {
+        do {
+            try await refresh()
+        } catch {
+            return nil
+        }
+        return snapshot
+    }
+
     /// 即時更新，直到所在的 task 被取消(行為規格 §3.7)。
     ///
     /// - 以手上快照的 Agent pane 訂閱每個 pane 的狀態改變與全主機事件;還沒有任何快照(第一次連上)時才先讀一次得知 pane

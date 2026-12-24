@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrNotificationContent
 
 /// 在某個 Pane 裡被 herdr 偵測到的 coding agent 程序(GLOSSARY「Agent」)。
 public struct Agent: Sendable, Equatable, Identifiable {
@@ -173,6 +174,18 @@ public struct HostSnapshot: Sendable, Equatable {
     public var blockingHerdrUnreadiness: HerdrUnreadiness? {
         guard agents.isEmpty, !agentSources.contains(where: { $0.state == .available }) else { return nil }
         return herdrUnreadiness
+    }
+
+    /// 能確定這台主機上已經沒有 `paneID` 的對話。只在主機還列其他來源時才算(只用 herdr 的主機維持原本的畫面)。
+    /// 來源的對話看它自己的來源可不可用;其他 pane 要 herdr 在跑、每個來源都可用(清單才完整)。
+    public func conversationIsGone(paneID: String) -> Bool {
+        guard !agentSources.isEmpty,
+              !agents.contains(where: { $0.paneID == paneID }), !panes.contains(where: { $0.id == paneID })
+        else { return false }
+        if let owner = PaneSources.owner(of: paneID, among: agentSources.map(\.id)) {
+            return agentSources.contains { $0.id == owner && $0.state == .available }
+        }
+        return herdrUnreadiness == nil && agentSources.allSatisfy { $0.state == .available }
     }
 
     /// 與 `agent` 同一個 Workspace 的 Agent(含自己);沒有 Workspace 的只有自己。

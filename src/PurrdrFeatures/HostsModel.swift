@@ -1413,6 +1413,11 @@ public final class HostsModel {
         return .chat(ChatRoute(host: .host(id), paneID: paneID))
     }
 
+    /// 點通知開出的聊天是不是已經不在主機上(讀一次新的清單);讀不到主機時不下結論。
+    package func conversationIsGone(_ route: ChatRoute) async -> Bool {
+        await member(for: route.host).list.updates.readNow()?.conversationIsGone(paneID: route.paneID) == true
+    }
+
     /// 通知配對對得上、而且還在列表上的主機。
     private func pairedHostID(of route: PushRoute, pairings: any PushPairingStore) -> UUID? {
         pairings.host(forKeyHash: route.keyHash).flatMap(UUID.init(uuidString:)).flatMap { id in
@@ -1737,7 +1742,14 @@ public final class HostsModel {
         let member = makeMemberConnections(host)
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
-        member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
+        member.list.updates.onSnapshot = { [weak queue, weak self] snapshot in
+            queue?.receive(snapshot)
+            // 通知要寫得出來源名稱(#1604):主機回報的來源交給 App Group 對應表。
+            if case .host(let id) = host {
+                let names = Dictionary(snapshot.agentSources.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+                self?.pushService?.updateSourceNames(names, forHost: id.uuidString)
+            }
+        }
         member.list.updates.onConnected = { [weak member, weak self] in
             member?.connectionEstablished()
             if case .host(let id) = host, let self {

@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrNotificationContent
 import PurrdrTestSupport
 import Testing
@@ -100,6 +100,39 @@ struct PushHostNamePublishingTests {
         #expect(sharing.saved == ["hash-studio": "Studio Mac"])
     }
 
+    private static func snapshot(sources: [String: String]) -> HostSnapshot {
+        var snapshot = HostSnapshot(version: "", agents: [], panes: [])
+        snapshot.agentSources = sources.map { AgentSourceStatus(id: $0.key, name: $0.value, state: .available) }
+        return snapshot
+    }
+
+    @Test("主機回報的來源名稱依配對寫進對應表,跨啟動保留,配對移除就清掉")
+    func publishesSourceNames() async throws {
+        pairings.setKeyHash("hash-studio", forHost: studio.id.uuidString)
+        let connection = FakeHostConnection()
+        await connection.stub(.snapshot, Self.snapshot(sources: ["nimbus": "Nimbus"]))
+        store.hosts = [studio]
+        let bridges = BridgesByAddress(["studio-mac": connection])
+        func model() -> HostsModel {
+            let service = PushSettingsModelTests.makeService(
+                backend: HTTPStub(), tokens: InMemoryTokenStore(), platform: FakePushPlatform(), store: pairings, hostNames: sharing)
+            let model = HostsModel(
+                store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), push: service, makeChannel: bridges.make)
+            model.load()
+            return model
+        }
+        let first = model()
+        await first.member(for: .host(studio.id)).list.updates.load()
+        #expect(sharing.savedSources == ["hash-studio": ["nimbus": "Nimbus"]])
+
+        // 重新啟動、還沒連上主機:上次寫的留著。
+        _ = model()
+        #expect(sharing.savedSources == ["hash-studio": ["nimbus": "Nimbus"]])
+
+        pairings.setKeyHash(nil, forHost: studio.id.uuidString)
+        #expect(sharing.savedSources.isEmpty)
+    }
+
     @Test("登出清掉所有分區後對應表是空的")
     func clearingPartitionsEmptiesMap() {
         pairings.setKeyHash("hash-studio", forHost: studio.id.uuidString)
@@ -119,6 +152,10 @@ final class RecordingHostNames: PushHostNameSharing, @unchecked Sendable {
     var saved: [String: String] { lock.withLock { names } }
     func save(_ names: [String: String]) { lock.withLock { self.names = names } }
     func load() -> [String: String] { saved }
+    private var sources: [String: [String: String]] = [:]
+    var savedSources: [String: [String: String]] { lock.withLock { sources } }
+    func saveSources(_ names: [String: [String: String]]) { lock.withLock { sources = names } }
+    func loadSources() -> [String: [String: String]] { savedSources }
 }
 
 final class QuietPushPlatform: PushPlatform {
