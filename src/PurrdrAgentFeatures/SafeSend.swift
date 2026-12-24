@@ -101,6 +101,10 @@ public struct SafeSend: Sendable {
         }
         let submission = destination.idempotencyKey.map { PromptSubmission(idempotencyKey: $0, onAccepted: onAccepted, onResend: onResend) }
         let outcome = await delivery.send(text, to: agent, expectedSession: destination.expectedSession, submission: submission)
+        // 對話來源在等回答時只回「拒絕」:重讀狀態,是在等回答就請使用者先回答。
+        if outcome == .actionRefused, case .success(let now) = await freshAgent(for: destination), now.status == .blocked {
+            return .notSent(.needsAnswer(now))
+        }
         return Result(outcome, agent: agent)
     }
 

@@ -90,7 +90,7 @@ struct StopBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: phase.title(agent: model.agentName))
                     .foregroundStyle(.palette(.ink))
-                if !isCompact, let detail = phase.detail {
+                if !isCompact, let detail = phase.detail(herdrPane: model.features.herdrPane) {
                     Text(verbatim: detail)
                         .foregroundStyle(.palette(.inkSecondary))
                 }
@@ -263,7 +263,7 @@ extension StopPhase {
         String(localized: "Background commands still running: \(count). Stop them on your host.")
     }
 
-    var detail: String? {
+    func detail(herdrPane: Bool) -> String? {
         switch self {
         case .stopping, .stopped: nil
         case .stillWorking: String(localized: "Stop was sent, but the agent didn’t stop.")
@@ -275,7 +275,11 @@ extension StopPhase {
         case .nothingRunning(let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
         case .backgroundStillRunning(let agents): String(localized: "Still running: \(agents). Try again, or check your host.")
         case .unreadable: String(localized: "The screen on your host couldn’t be read. Try again, or check your host.")
-        case .requested: String(localized: "Waiting for the agent to stop.")
+        case .requested:
+            // 沒有 herdr Pane 的對話由它的來源停止,背景工作會一起停、排隊的訊息暫停。
+            herdrPane
+                ? String(localized: "Waiting for the agent to stop.")
+                : String(localized: "Waiting for the agent to stop. Background work may stop too, and queued messages are paused first.")
         case .refused: String(localized: "It can’t be stopped from here right now. Try again, or stop it on your host.")
         }
     }

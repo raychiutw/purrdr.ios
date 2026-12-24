@@ -2019,7 +2019,8 @@ public final class ConversationModel {
         let prompt = UploadedImages.prompt(text: text, paths: echoes[index].imagePaths)
         // 主機沒回覆(連線中斷)才沿用識別碼:主機認得就回第一次的結果,Agent 不會收到兩次。
         // 其他失敗主機已經記下結果(含錯誤),沿用只會拿回同一個結果,要換新的。
-        if failure != .unconfirmed(.connectionLost) || echoes[index].idempotencyKey == nil {
+        let keepsKey = if case .unconfirmed(let reason) = failure { reason.hostDidNotReply } else { false }
+        if !keepsKey || echoes[index].idempotencyKey == nil {
             echoes[index].idempotencyKey = PromptSubmission.makeKey()
             echoes[index].expectedSession = boundSessionID ?? knownSessionID
         }

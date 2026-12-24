@@ -248,6 +248,28 @@ struct AgentSourceConversationTests {
         #expect(await fake.typedCalls.isEmpty)
     }
 
+    @Test(
+        "主機拒收送出:重讀到在等回答就請先回答,否則照實說沒收下;草稿都留著",
+        arguments: [(AgentStatus.blocked, SendNotice.needsAnswer), (.idle, .actionRefused), (.working, .actionRefused)])
+    func refusedSend(_ status: AgentStatus, _ notice: SendNotice) async {
+        let page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        var agent = Self.chat([.read, .send])
+        let setup = await Self.model(agent, pages: [page])
+        await setup.model.poll()
+        // 送出前的確認還沒在等;被拒後重讀到的才是現在的狀態。
+        await setup.fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
+        agent.status = status
+        await setup.fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
+        await setup.fake.stub(.agentPrompt, failure: HerdrError.herdr(code: "agent_action_refused", message: ""))
+        setup.model.draft = "hello"
+
+        await setup.model.send()
+
+        #expect(setup.model.notice == notice)
+        #expect(setup.model.draft == "hello")
+    }
+
     @Test("送出時主機回來源無法使用:用翻譯好的說明,不顯示主機原文")
     func sendRejectedBySource() async {
         let fake = FakeHostConnection()

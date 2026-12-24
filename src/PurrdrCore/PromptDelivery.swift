@@ -36,6 +36,10 @@ public enum UnconfirmedReason: Sendable, Equatable {
     case unproven
     /// 主機服務在這則做完前重啟了(`request_interrupted`,#892):結果不明,先看聊天;再送要用新的送出識別碼。
     case hostRestarted
+
+    /// 送出識別碼能不能沿用的唯一規則(#892):只有主機沒有回覆時才沿用,主機才認得出是同一則。
+    /// 回覆過的(含無法證明)主機已記下結果,沿用只會拿回舊結果、永遠送不出去。
+    public var hostDidNotReply: Bool { self == .connectionLost }
 }
 
 /// 中斷的結果(F6.7)。

@@ -24859,6 +24859,17 @@
         }
       }
     },
+    "Waiting for the agent to stop. Background work may stop too, and queued messages are paused first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待 Agent 停止。背景工作也可能一起停下,排隊中的訊息會先暫停。"
+          }
+        }
+      }
+    },
     "Waiting for your input" : {
       "extractionState" : "manual",
       "localizations" : {
