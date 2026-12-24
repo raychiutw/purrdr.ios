@@ -1804,6 +1804,8 @@ public final class ConversationModel {
             } else {
                 notice = .denyReasonNotSent
             }
+        case .unconfirmed:
+            notice = .denyReasonUnconfirmed
         case .ended, .timedOut:
             notice = .denyReasonEnded
         }
@@ -2743,6 +2745,8 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonHasSecret
     /// 拒絕理由沒有送出(連線問題等,重試有機會成功);文字留在輸入框(#976)。
     case denyReasonNotSent
+    /// 理由可能已送出、沒收到回覆。
+    case denyReasonUnconfirmed
     /// 送出時核准已經結束(別處先答了、逾時):理由沒有送出,文字留在輸入框,可改成一般訊息送(#976)。
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。

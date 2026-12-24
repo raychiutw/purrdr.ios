@@ -177,6 +177,20 @@ struct ConversationDenyReasonSendTests {
         #expect(f.requests.board.cards.first?.isAwaiting == true)
     }
 
+    @Test("理由送出後結果不明:理由放回輸入框,說無法確認而不是送出失敗")
+    func unknownOutcomeSaysUnconfirmed() async throws {
+        let f = try await Self.fixture()
+        defer { f.observing.cancel() }
+        f.host.answerError.withLock { $0 = HostRequestOutcomeUnknown(cause: HostServiceError.connectionLost) }
+        f.setup.model.draft = "改用 rg"
+
+        await f.setup.model.send()
+
+        #expect(f.setup.model.notice == .denyReasonUnconfirmed)
+        #expect(f.setup.model.draft == "改用 rg")
+        #expect(f.host.answers.withLock { $0.count } == 1)
+    }
+
     @Test("取消「當作拒絕理由」:這張卡改回一般送出;下一張核准卡再回到拒絕理由")
     func cancelSendsPlainThenNextCardIsDenyAgain() async throws {
         let f = try await Self.fixture()

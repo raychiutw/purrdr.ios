@@ -96,6 +96,8 @@ public enum AgentRequestResolution: Sendable, Equatable {
 public struct AgentRequestCard: Sendable, Equatable, Identifiable {
     public var request: HostServiceProtocol.AgentRequest
     public var resolution: AgentRequestResolution?
+    /// 這支裝置的回答結果不明(`.unconfirmed`),等主機最新的清單:仍在等就重新打開,不在了就收掉。
+    public fileprivate(set) var awaitsHostState = false
     public var id: String { request.agentRequestId }
 
     public init(request: HostServiceProtocol.AgentRequest, resolution: AgentRequestResolution? = nil) {
@@ -103,6 +105,8 @@ public struct AgentRequestCard: Sendable, Equatable, Identifiable {
         self.resolution = resolution
     }
     public var isAwaiting: Bool { resolution == nil }
+    /// 已經有定論:不在等,也不用再等主機的清單。
+    public var isSettled: Bool { !isAwaiting && !awaitsHostState }
     /// 卡片要不要出現在對話裡:還在等,或結束了但有結果要說明(`AgentRequestResolution.showsResult`)。
     public var isVisible: Bool { resolution?.showsResult ?? true }
 }
@@ -137,8 +141,14 @@ public struct AgentRequestBoard: Sendable, Equatable {
         switch update {
         case .snapshot(let pending):
             let pendingIDs = Set(pending.map(\.agentRequestId))
-            for index in cards.indices where cards[index].isAwaiting && !pendingIDs.contains(cards[index].id) {
-                cards[index].resolution = .gone
+            for index in cards.indices {
+                let isPending = pendingIDs.contains(cards[index].id)
+                if cards[index].awaitsHostState {
+                    cards[index].resolution = isPending ? nil : .answered
+                    cards[index].awaitsHostState = false
+                } else if cards[index].isAwaiting && !isPending {
+                    cards[index].resolution = .gone
+                }
             }
             for request in pending { open(request) }
         case .opened(let request):
@@ -157,6 +167,7 @@ public struct AgentRequestBoard: Sendable, Equatable {
                 }
             }
             cards[index].resolution = incoming
+            cards[index].awaitsHostState = false
         }
         trimResolved()
     }
@@ -171,6 +182,13 @@ public struct AgentRequestBoard: Sendable, Equatable {
     public mutating func markResolved(_ id: String, as resolution: AgentRequestResolution) {
         guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
         cards[index].resolution = resolution
+    }
+
+    /// 回答可能已寫出、沒收到回覆。主機的結束通知比這個早到時以主機為準。
+    public mutating func markOutcomeUnknown(_ id: String) {
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        cards[index].resolution = .unconfirmed
+        cards[index].awaitsHostState = true
     }
 
     public mutating func dismiss(_ id: String) {
@@ -188,7 +206,7 @@ public struct AgentRequestBoard: Sendable, Equatable {
             return
         }
         // 同一個 Pane 有新請求,舊的已結束卡就沒必要留著。
-        cards.removeAll { $0.request.paneId == request.paneId && !$0.isAwaiting }
+        cards.removeAll { $0.request.paneId == request.paneId && $0.isSettled }
         cards.append(AgentRequestCard(request: request, resolution: nil))
     }
 

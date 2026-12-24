@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Synchronization
 import Testing
 
-/// 清除授權這類會改變主機的請求:失敗時要分得出「沒寫出」和「已寫出、結果不明」。三種傳輸共用 `HostServiceSession`。
+/// 清除授權、回答核准與提問這類會改變主機的請求:失敗時要分得出「沒寫出」和「已寫出、結果不明」。三種傳輸共用 `HostServiceSession`。
 @Suite("請求有沒有寫出到主機")
 struct HostRequestOutcomeTests {
     private static let welcomeTimeout = Duration.seconds(901)
@@ -71,6 +71,64 @@ struct HostRequestOutcomeTests {
         #expect(error as? HostServiceError == .deviceTokenRevoked)
     }
 
+    /// 回答核准與提問走同一條判斷(#1648)。
+    enum Answer: CaseIterable, Sendable {
+        case permission, question
+    }
+
+    private static func answerError(_ answer: Answer, _ host: RevokeHost, deadlineFiresOnWrite: Bool = false) async -> (any Error)? {
+        let connection = connection(host, deadlineFiresOnRevoke: deadlineFiresOnWrite)
+        do {
+            switch answer {
+            case .permission: _ = try await connection.answerPermission(agentRequestID: "a", choice: .denyWithReason("改用 rg"))
+            case .question: _ = try await connection.answerQuestion(agentRequestID: "a", action: .cancel, answers: [], note: nil)
+            }
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    @Test("回答寫出後斷線:結果不明", arguments: Answer.allCases)
+    func answerDisconnectAfterWriting(answer: Answer) async {
+        let error = await Self.answerError(answer, RevokeHost(.disconnects))
+        #expect((error as? HostRequestOutcomeUnknown)?.cause as? HostServiceError == .connectionLost)
+    }
+
+    @Test("回答寫出後等回覆逾時:結果不明", arguments: Answer.allCases)
+    func answerTimeoutAfterWriting(answer: Answer) async {
+        let error = await Self.answerError(answer, RevokeHost(.silent), deadlineFiresOnWrite: true)
+        #expect((error as? HostRequestOutcomeUnknown)?.cause as? HerdrError == .deadlineExceeded)
+    }
+
+    @Test("回答還沒寫出就失敗:原錯誤照丟", arguments: Answer.allCases)
+    func answerDialFailure(answer: Answer) async {
+        let error = await Self.answerError(answer, RevokeHost(.dialFails(.unreachable)))
+        #expect(error as? HostServiceError == .unreachable)
+    }
+
+    @Test(
+        "主機明確回覆的錯誤照舊判讀",
+        arguments: [
+            (Answer.permission, "agent_request_unknown", AgentRequestError.gone),
+            (.permission, "agent_request_terminal_only", .terminalOnly),
+            (.permission, "invalid_message", .reasonRejected),
+            (.question, "agent_request_unknown", .gone),
+            (.question, "agent_request_terminal_only", .terminalOnly),
+        ])
+    func answerHostReply(answer: Answer, code: String, expected: AgentRequestError) async {
+        let error = await Self.answerError(answer, RevokeHost(.replies(#""type":"error","code":"\#(code)","message":"no""#)))
+        #expect(error as? AgentRequestError == expected)
+    }
+
+    @Test(
+        "主機回覆畫面已變、唯讀:照舊",
+        arguments: Answer.allCases, [("pane_changed", HostServiceError.paneChanged), ("read_only_device", .readOnlyDevice)])
+    func answerHostServiceReply(answer: Answer, reply: (code: String, expected: HostServiceError)) async {
+        let error = await Self.answerError(answer, RevokeHost(.replies(#""type":"error","code":"\#(reply.code)","message":"no""#)))
+        #expect(error as? HostServiceError == reply.expected)
+    }
+
     @Test("還排在佇列裡就放棄的請求,之後不會再寫出")
     func withdrawnRequestIsNeverWritten() async throws {
         let host = RevokeHost(.silent, holding: "devices.list")
@@ -95,7 +153,7 @@ struct HostRequestOutcomeTests {
     }
 }
 
-/// 握手照常回覆,`devices.revoke` 依腳本失敗。
+/// 握手照常回覆,會改變主機的請求依腳本失敗。
 private final class RevokeHost: WebSocketConnecting, WebSocketSession {
     enum Script: Sendable {
         case dialFails(HostServiceError)
@@ -140,7 +198,7 @@ private final class RevokeHost: WebSocketConnecting, WebSocketSession {
                 .replacingOccurrences(of: #""request_id":"r1""#, with: #""request_id":"\#(requestID)""#)
                 .replacingOccurrences(of: #""host_service_version":"0.1.0""#, with: #""host_service_version":"\#(FakeHostService.currentVersion)""#))))
         }
-        guard type == "devices.revoke" else { return }
+        guard ["devices.revoke", "permission.answer", "question.answer"].contains(type) else { return }
         await revokeReceived.open()
         switch script {
         case .sendFails(let error):

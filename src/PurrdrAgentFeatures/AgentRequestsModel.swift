@@ -26,6 +26,8 @@ public final class AgentRequestsModel {
         case timedOut
         /// 送出前主機比對發現畫面已經變了(`pane_changed`):這張請求過期,什麼都沒送;卡片保持開著,等主機送來新的請求。
         case screenChanged
+        /// 答案可能已經寫出、沒收到回覆(`HostRequestOutcomeUnknown`):不自動重送,等重連後主機的清單。
+        case unconfirmed
         case failed
     }
 
@@ -253,6 +255,9 @@ public final class AgentRequestsModel {
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
+        } catch let unknown as HostRequestOutcomeUnknown {
+            markOutcomeUnknown(card.id, cause: unknown.cause)
+            return .unconfirmed
         } catch {
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
@@ -312,10 +317,19 @@ public final class AgentRequestsModel {
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
+        } catch let unknown as HostRequestOutcomeUnknown {
+            markOutcomeUnknown(requestID, cause: unknown.cause)
+            return .unconfirmed(leftoverInput: false)
         } catch {
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
         }
+    }
+
+    /// 回答可能已寫出、沒收到回覆:卡片顯示無法確認,不自動重送;重新訂閱後依主機的清單更新。
+    private func markOutcomeUnknown(_ requestID: String, cause: any Error) {
+        board.markOutcomeUnknown(requestID)
+        if Self.isConnectionProblem(cause) { isOnline = false }
     }
 
     /// 答案或核准／拒絕真的送出了:卡片收掉,以觸覺與 VoiceOver 公告告訴使用者。同一個請求只確認一次
@@ -359,9 +373,9 @@ public final class AgentRequestsModel {
         return wasLive
     }
 
-    /// 草稿只留給還在等的提問;結束的、對帳後不見的都刪。
+    /// 草稿只留給還在等(含結果不明、等主機清單)的提問;結束的、對帳後不見的都刪。
     private func pruneDrafts() {
-        let awaitingIDs = Set(board.cards.filter(\.isAwaiting).map(\.id))
+        let awaitingIDs = Set(board.cards.filter { !$0.isSettled }.map(\.id))
         cardModels = cardModels.filter { awaitingIDs.contains($0.key) }
         guard let draftStore else { return }
         for requestID in draftStore.storedRequestIDs() where !awaitingIDs.contains(requestID) {
