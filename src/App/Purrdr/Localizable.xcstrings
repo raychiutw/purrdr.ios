@@ -130,6 +130,17 @@
         }
       }
     },
+    "%@ isn’t available right now. Showing what was already loaded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 目前無法使用。畫面上是先前讀到的內容。"
+          }
+        }
+      }
+    },
     "%@ isn’t set up on this device yet, so Purrdr skipped it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19090,6 +19101,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 不會再詢問，就會直接修改檔案、執行指令。只在你信任的資料夾使用。"
+          }
+        }
+      }
+    },
+    "The app for this chat isn’t available on your host right now. Open it there, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段聊天所用的工具在主機上目前無法使用。請在主機上打開它,再試一次。"
           }
         }
       }
