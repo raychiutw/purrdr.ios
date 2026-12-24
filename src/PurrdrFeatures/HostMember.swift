@@ -169,6 +169,9 @@ package final class HostMember {
     /// 最近一次連線建立後的一次性清理(主題參考檔 #1347、Codex 啟動器 #1484);測試等它做完。
     private(set) var connectionCleanups: Task<Void, Never>?
 
+    /// 最近一次推播裝置登記(#1604);測試等它做完。
+    private(set) var pushRegistration: Task<Void, Never>?
+
     /// 最近一次升級登記(#1488);測試等它做完。
     private(set) var activationRegistration: Task<Void, Never>?
     /// 已有進行中的登記就不再開新的。
@@ -193,10 +196,21 @@ package final class HostMember {
 
     /// 每次連線建立後呼叫:背景清除舊版 app 留下的東西;唯讀以這次連線讀到的為準並記下(只讀一次,各清理共用)。
     func connectionEstablished() {
+        registerForSourcePushes()
         let cleaners = capabilities.leftoverClearers
         guard !cleaners.isEmpty else { return }
         connectionCleanups = Task {
             await HostLeftoverCleanup.runAll(cleaners, isReadOnly: readOnlyProbe())
+        }
+    }
+
+    /// 有回報其他來源的主機:背景登記這支裝置的推播 id(#1604)。沒有來源、沒開通知或唯讀都不送。
+    private func registerForSourcePushes() {
+        guard !list.updates.agentSources.isEmpty, push.state == .on else { return }
+        let isReadOnly = readOnlyProbe()
+        pushRegistration = Task { [push] in
+            guard (try? await isReadOnly()) == false else { return }
+            await push.registerForSourcePushes()
         }
     }
 

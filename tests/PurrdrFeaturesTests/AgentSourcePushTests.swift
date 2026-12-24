@@ -22,16 +22,21 @@ struct AgentSourcePushTests {
     }
 
     nonisolated private static func snapshot(
-        agents: [Agent] = [], panes: [Pane] = [], sources: [AgentSourceStatus.State] = [.available]
+        agents: [Agent] = [], panes: [Pane] = [], sources: [AgentSourceStatus.State] = [.available],
+        herdrReady: Bool = true
     ) -> HostSnapshot {
         var snapshot = HostSnapshot(version: "", agents: agents, panes: panes)
-        snapshot.agentSources = sources.enumerated().map { AgentSourceStatus(id: "s\($0.offset)", name: "Nimbus", state: $0.element) }
+        snapshot.agentSources = sources.enumerated().map {
+            AgentSourceStatus(id: $0.offset == 0 ? "nimbus" : "cirrus", name: "Nimbus", state: $0.element)
+        }
+        if !herdrReady { snapshot.herdrUnreadiness = .notRunning }
         return snapshot
     }
 
     struct Rule: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let snapshot: HostSnapshot
+        var paneID = AgentSourcePushTests.paneID
         let isGone: Bool
     }
 
@@ -39,13 +44,18 @@ struct AgentSourcePushTests {
         Rule(testDescription: "來源可用、清單上沒有:不在了", snapshot: snapshot(agents: [chat("nimbus:other")]), isGone: true),
         Rule(testDescription: "清單上有這段對話", snapshot: snapshot(agents: [chat()]), isGone: false),
         Rule(testDescription: "Pane 還在(Agent 結束了)", snapshot: snapshot(panes: [Pane(id: paneID, workspaceID: "w1", tabID: "w1:t1")]), isGone: false),
-        Rule(testDescription: "有來源不能用:無從判斷", snapshot: snapshot(sources: [.available, .notRunning]), isGone: false),
+        Rule(testDescription: "自己的來源不能用:無從判斷", snapshot: snapshot(sources: [.notRunning]), isGone: false),
+        Rule(testDescription: "別的來源不能用:不影響", snapshot: snapshot(sources: [.available, .notRunning]), isGone: true),
+        Rule(testDescription: "herdr 沒在跑,來源的對話照樣能確定", snapshot: snapshot(herdrReady: false), isGone: true),
+        Rule(testDescription: "herdr 沒在跑,herdr 的 Pane 不下結論", snapshot: snapshot(herdrReady: false), paneID: "w1:p1", isGone: false),
+        Rule(testDescription: "herdr 在跑,herdr 的 Pane 不在清單上", snapshot: snapshot(), paneID: "w1:p1", isGone: true),
+        Rule(testDescription: "不屬於任何來源的 pane:有來源不能用就不下結論", snapshot: snapshot(sources: [.available, .notRunning]), paneID: "w1:p1", isGone: false),
         Rule(testDescription: "只用 herdr 的主機維持原本的畫面", snapshot: snapshot(sources: []), isGone: false),
     ]
 
     @Test("什麼時候能確定對話已經不在主機上", arguments: rules)
     func goneRule(_ rule: Rule) {
-        #expect(rule.snapshot.conversationIsGone(paneID: Self.paneID) == rule.isGone)
+        #expect(rule.snapshot.conversationIsGone(paneID: rule.paneID) == rule.isGone)
     }
 
     private static func setUp(
@@ -167,15 +177,41 @@ struct AgentSourcePushTests {
         #expect(center.presented == nil)
     }
 
-    @Test("通知文字只有主機、資料夾與 Agent,不解析 pane id、不帶對話內容")
-    func notificationText() {
-        let payload: [AnyHashable: Any] = [
-            "aps": ["alert": ["title": "claude", "subtitle": "Studio · seed", "loc-key": "%@ needs you.", "loc-args": ["claude"]]],
-            "pairing": "abc", "pane": Self.paneID, "status": "blocked",
-        ]
+    struct Notice: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        var title = "claude"
+        var subtitle = "Studio Mac Pro · seed"
+        var locKey = "An agent needs you."
+        var locArgs: [String]?
+        var pane: String = AgentSourcePushTests.paneID
+        var sources: [String: [String: String]] = ["abc": ["nimbus": "Nimbus"]]
+        let expected: PushNotificationEnrichment.Content
+    }
+
+    nonisolated private static func content(_ title: String, _ subtitle: String) -> PushNotificationEnrichment.Content {
+        PushNotificationEnrichment.Content(title: title, subtitle: subtitle)
+    }
+
+    nonisolated private static let notices: [Notice] = [
+        Notice(testDescription: "代號換成全名,副標題加來源", expected: content("Claude Code", "Studio… · Nimbus · seed")),
+        Notice(testDescription: "別名也換", title: "claude-code", subtitle: "seed", expected: content("Claude Code", "Studio… · Nimbus · seed")),
+        Notice(testDescription: "沒有 Agent:標題是資料夾,副標題只有主機", title: "seed", subtitle: "Studio Mac Pro",
+               expected: content("seed", "Studio… · Nimbus")),
+        Notice(testDescription: "副標題空白", title: "seed", subtitle: "", expected: content("seed", "Studio… · Nimbus")),
+        Notice(testDescription: "佇列暫停的標題是資料夾,不換", title: "claude", subtitle: "Studio Mac Pro", locKey: "Queue paused in %@.",
+               locArgs: ["claude"], expected: content("claude", "Studio… · Nimbus")),
+        Notice(testDescription: "herdr 的 Pane 原樣", pane: "w1:p1", expected: content("claude", "Studio Mac Pro · seed")),
+        Notice(testDescription: "查不到來源原樣", sources: [:], expected: content("claude", "Studio Mac Pro · seed")),
+        Notice(testDescription: "別組配對的來源不套用", sources: ["other": ["nimbus": "Nimbus"]], expected: content("claude", "Studio Mac Pro · seed")),
+    ]
+
+    @Test("來源推播看得出主機、來源與 Agent;herdr 通知不變", arguments: notices)
+    func notificationText(_ notice: Notice) {
+        var alert: [String: Any] = ["title": notice.title, "subtitle": notice.subtitle, "loc-key": notice.locKey]
+        alert["loc-args"] = notice.locArgs
+        let payload: [AnyHashable: Any] = ["aps": ["alert": alert], "pairing": "abc", "pane": notice.pane, "status": "blocked"]
         let content = PushNotificationEnrichment.enriched(
-            title: "claude", subtitle: "Studio · seed", userInfo: payload, hostNames: ["abc": "Studio"])
-        #expect(content.subtitle == "Studio · seed")
-        #expect(PushChatFields.agentBody(userInfo: payload, languages: ["en"]) == "Claude needs you.")
+            title: notice.title, subtitle: notice.subtitle, userInfo: payload, hostNames: ["abc": "Studio Mac Pro"], sourceNames: notice.sources)
+        #expect(content == notice.expected)
     }
 }

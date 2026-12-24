@@ -21,9 +21,13 @@ public enum PushNotificationEnrichment {
 
     /// payload + 對應表 → 通知內容。查不到(沒有 `pairing`、對應表沒有那一組、名稱是空的)就原樣回傳。
     public static func enriched(
-        title: String, subtitle: String, userInfo: [AnyHashable: Any], hostNames: [String: String]
+        title: String, subtitle: String, userInfo: [AnyHashable: Any], hostNames: [String: String],
+        sourceNames: [String: [String: String]] = [:]
     ) -> Content {
         let name = (userInfo["pairing"] as? String).flatMap { hostNames[$0] }?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let source = sourceName(userInfo: userInfo, sourceNames: sourceNames) {
+            return fromSource(source, title: title, subtitle: subtitle, userInfo: userInfo, hostName: name)
+        }
         // 新欄位版面(#1229):副標題「主機 · Workspace」,主機縮成 8 字。
         if let unified = PushChatFields.subtitle(current: subtitle, userInfo: userInfo) {
             return Content(title: title, subtitle: unified)
@@ -31,6 +35,37 @@ public enum PushNotificationEnrichment {
         guard subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let name, !name.isEmpty
         else { return Content(title: title, subtitle: subtitle) }
         return Content(title: title, subtitle: name)
+    }
+
+    private static func sourceName(userInfo: [AnyHashable: Any], sourceNames: [String: [String: String]]) -> String? {
+        guard let pairing = userInfo["pairing"] as? String, let pane = userInfo["pane"] as? String, let names = sourceNames[pairing],
+              let id = PaneSources.owner(of: pane, among: names.keys)
+        else { return nil }
+        return names[id]
+    }
+
+    /// 其他來源的推播(#1604):主機放的標題是 Agent 代號(沒有 Agent 時是資料夾)、副標題是「主機 · 資料夾」
+    /// (沒有 Agent 時只有主機,後台沒有主機名稱時只有資料夾)。代號換成全名,副標題改成「主機 · 來源 · 資料夾」。
+    /// 佇列暫停的標題是資料夾、參數是 Tab 名稱,不換標題。只用名稱,不帶對話內容。
+    private static func fromSource(
+        _ source: String, title: String, subtitle: String, userInfo: [AnyHashable: Any], hostName: String?
+    ) -> Content {
+        let alert = (userInfo["aps"] as? [AnyHashable: Any])?["alert"] as? [AnyHashable: Any]
+        let titleIsAgent = alert?["loc-args"] == nil || PushChatFields.agentArgument(userInfo) != nil
+        let current = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let localHost = hostName.flatMap { $0.isEmpty ? nil : $0 }
+        var host = localHost
+        var folder: String?
+        if let split = current.range(of: PushChatFields.separator) {
+            host = String(current[..<split.lowerBound])
+            folder = String(current[split.upperBound...])
+        } else if !current.isEmpty, current != localHost {
+            folder = current
+        }
+        let parts = [host.map(PushChatFields.hostName), source, folder].compactMap { $0 }
+        return Content(
+            title: titleIsAgent ? AgentNames.fullName(raw: title) ?? title : title,
+            subtitle: parts.joined(separator: PushChatFields.separator))
     }
 }
 
@@ -67,6 +102,9 @@ public enum PushHostNameMap {
 public protocol PushHostNameSharing: Sendable {
     func save(_ names: [String: String])
     func load() -> [String: String]
+    /// 「配對雜湊 → 來源 id → 來源顯示名稱」。
+    func saveSources(_ names: [String: [String: String]])
+    func loadSources() -> [String: [String: String]]
 }
 
 /// 存在 `UserDefaults` 套件(正式是 App Group)的對應表。
@@ -86,5 +124,15 @@ public struct UserDefaultsPushHostNames: PushHostNameSharing, @unchecked Sendabl
 
     public func load() -> [String: String] {
         defaults?.dictionary(forKey: Self.key) as? [String: String] ?? [:]
+    }
+
+    static let sourcesKey = "push.sourceNames"
+
+    public func saveSources(_ names: [String: [String: String]]) {
+        defaults?.set(names, forKey: Self.sourcesKey)
+    }
+
+    public func loadSources() -> [String: [String: String]] {
+        defaults?.dictionary(forKey: Self.sourcesKey) as? [String: [String: String]] ?? [:]
     }
 }
