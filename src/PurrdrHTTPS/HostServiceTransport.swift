@@ -104,9 +104,12 @@ extension HostServiceHTTPSending {
 public struct HostServiceHTTPResponse: Sendable, Equatable {
     public var status: Int
     public var body: Data
+    /// `Retry-After` 標頭的秒數(讀不懂或沒帶是 `nil`)。
+    public var retryAfterSeconds: Int?
 
-    public init(status: Int, body: Data) {
+    public init(status: Int, body: Data, retryAfterSeconds: Int? = nil) {
         self.status = status
         self.body = body
+        self.retryAfterSeconds = retryAfterSeconds
     }
 }

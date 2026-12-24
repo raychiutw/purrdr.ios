@@ -34,7 +34,7 @@ struct HTTPSConnectionAdditionTests {
             http = ApprovalHTTP(pairApproval: pairApproval, statuses: statuses)
             let connection = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
             let access = HostServiceAccess.ungated(
-                tokens: tokens, pairing: HostServicePairing(http: http), deviceName: "iPhone"
+                tokens: tokens, pairing: HostServicePairing.untimed(http: http), deviceName: "iPhone"
             ) { _, _ in connection }
             let gate = PollGate()
             self.gate = gate
@@ -58,7 +58,7 @@ struct HTTPSConnectionAdditionTests {
         let form = try #require(addition.httpsForm)
         Self.fill(form)
         let testing = Task { await form.test() }
-        await pollWhile(interval: .milliseconds(5)) { addition.phase != .waitingForApproval(verificationCode: "482913", expiresAt: nil) }
+        await pollWhile(interval: .milliseconds(5)) { !ConnectionAdditionTableTests.isWaiting(addition.phase) }
         return testing
     }
 
@@ -254,16 +254,20 @@ struct HTTPSConnectionAdditionTests {
         #expect(rig.store.hosts == [host])
     }
 
-    @Test("等核准時明確取消:流程結束、不存任何東西、其他組的權杖不變")
+    @Test("等核准時明確取消:流程結束、請主機作廢待核准的權杖(先前只是收起畫面不送)、不存任何東西、其他組的權杖不變")
     func cancelWhileWaitingEndsWithoutSaving() async throws {
         let rig = try await Rig(host: host, statuses: [Self.approved])
         let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
         let testing = try await waitForApproval(addition)
 
+        try #require(addition.httpsForm).screenClosed()
+        #expect(rig.http.revokeCount == 0)
         addition.cancel()
+        await pollWhile { rig.http.revokeCount < 1 }
         await rig.gate.open()
         await testing.value
 
+        #expect(rig.http.revokedTokens == ["token-new"])
         #expect(addition.phase == .cancelled)
         #expect(addition.save() == nil)
         #expect(rig.store.hosts == [host])
@@ -283,5 +287,38 @@ struct HTTPSConnectionAdditionTests {
 
         #expect(addition.phase == .cancelled)
         #expect(rig.model.connectionAdditions.inProgress(for: host.id) == nil)
+    }
+}
+
+/// 編輯既有的 HTTPS 連線時離開畫面:進行中的配對中止。
+@MainActor
+@Suite("編輯既有 HTTPS 連線:離開畫面")
+struct HostEditorLeavingWhilePairingTests {
+    @Test("配對請求還沒回來就離開:回應到了不揭露、不輪詢,拿到的權杖請主機作廢")
+    func leavingStopsPairing() async throws {
+        let gate = PollGate()
+        let http = ApprovalHTTP(
+            pairApproval: HostConnectionFlowApprovalTests.pending, statuses: [HostConnectionFlowApprovalTests.pending], gates: ["/v1/pair": gate])
+        let host = HostConfiguration(name: "Studio", hostService: HostServiceAddress("studio.tail1234.ts.net")!)
+        let store = MemoryHostStore()
+        store.hosts = [host]
+        let model = HostEditorModel(
+            store: store, editing: host,
+            hostService: .ungated(
+                tokens: InMemoryDeviceTokenStore(tokens: [host.id: "token-saved"]), pairing: HostServicePairing.untimed(http: http)
+            ) { _, _ in FailingHostConnection(error: HostServiceError.unreachable) },
+            makeChannel: ChannelFactory().make)
+        model.pairingCode = "K7QM-2XPA"
+        let testing = Task { await model.test() }
+        await pollWhile { !http.hasReceived("/v1/pair") }
+
+        model.screenClosed()
+        await gate.open()
+        await testing.value
+
+        #expect(http.arrivals == ["/v1/pair"])
+        await pollWhile { http.revokeCount < 1 }
+        #expect(http.revokedTokens == ["token-new"])
+        #expect(store.hosts == [host])
     }
 }

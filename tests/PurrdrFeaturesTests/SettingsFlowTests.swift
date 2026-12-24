@@ -43,7 +43,7 @@ struct SettingsFlowTests {
         flow.openHostService(of: Self.studioID)
 
         #expect(flow.path == [.host(.host(Self.studioID)), .hostService(Self.studioID)])
-        flow.finishCurrentPage()
+        flow.finish(.hostService(Self.studioID))
         #expect(flow.path == [.host(.host(Self.studioID))], "返回回到主機詳細頁,不是設定根頁")
     }
 
@@ -75,7 +75,7 @@ struct SettingsFlowTests {
         let flow = SettingsFlow()
         flow.path = [.host(.host(Self.studioID)), .hostService(Self.studioID)]
 
-        flow.finishCurrentPage()
+        flow.finish(.hostService(Self.studioID))
 
         #expect(flow.path == [.host(.host(Self.studioID))])
     }
@@ -97,7 +97,7 @@ struct SettingsFlowTests {
     @Test("沒有上一層時退回只是回根頁,不會崩")
     func finishingAtRootIsHarmless() {
         let flow = SettingsFlow()
-        flow.finishCurrentPage()
+        flow.finish(.hostService(Self.studioID))
         #expect(flow.path.isEmpty)
     }
 

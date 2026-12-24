@@ -127,6 +127,9 @@ public struct HostServiceAddress: Sendable, Hashable, Codable, CustomStringConve
     /// 新裝置查自己的核准狀態(`GET /v1/pair/status`,0.58.0 起)。
     public var pairStatusURL: URL { url.appending(path: "v1/pair/status") }
 
+    /// 新裝置揭露自己的亂數(`POST /v1/pair/reveal`)。
+    public var pairRevealURL: URL { url.appending(path: "v1/pair/reveal") }
+
     public var description: String { url.absoluteString }
 
     public init(from decoder: any Decoder) throws {
@@ -165,9 +168,9 @@ public struct HostServicePairingLink: Sendable, Equatable {
         guard let address = items.first(where: { $0.name == "address" })?.value.flatMap({ HostServiceAddress($0, policy: policy) }), !code.isEmpty
         else { throw .malformed }
         var pinned = address
-        // `tf` 有帶但不合規:整個連結視為格式錯誤,不退回系統 CA(不降級)。
-        if let text = items.first(where: { $0.name == "tf" })?.value {
-            guard let pin = TLSKeyFingerprint(base64URL: text) else { throw .malformed }
+        // `tf` 有帶但不合規(包含沒有值):整個連結視為格式錯誤,不退回系統 CA(不降級)。
+        if let field = items.first(where: { $0.name == "tf" }) {
+            guard let pin = field.value.flatMap({ TLSKeyFingerprint(base64URL: $0) }) else { throw .malformed }
             pinned.tlsPin = pin
         }
         self.init(address: pinned, pairingCode: code)
@@ -192,7 +195,7 @@ public struct PairedDevice: Sendable, Equatable {
     public var deviceToken: String
     /// 唯讀裝置的寫入類操作會被主機服務拒絕。
     public var readOnly: Bool
-    /// 新裝置核准(#904):剛配對的權杖是否還在等已核准的裝置確認。第一台裝置、舊版主機服務與走 SSH 配對的是 `.approved`。
+    /// 新裝置核准(#904):剛配對的權杖是否還在等已核准的裝置確認。走 SSH 配對的是 `.approved`。
     public var approval: DeviceApproval
 
     public init(deviceID: String, deviceToken: String, readOnly: Bool, approval: DeviceApproval = .approved) {
@@ -205,7 +208,8 @@ public struct PairedDevice: Sendable, Equatable {
 
 /// 這支裝置的權杖在主機上的核准狀態(purrdr.host#205;GLOSSARY「待核准裝置」)。
 public enum DeviceApproval: Sendable, Equatable {
-    /// 等已核准的裝置確認:`code` 是要顯示在這支裝置上的 6 位數驗證碼(核准的人在另一支裝置輸入它),`expiresAt` 是作廢時間(RFC 3339)。
+    /// 等核准:`code` 是這支裝置自己算出、要顯示的 6 位數驗證碼(核准的人在另一支裝置或主機終端機輸入它),`expiresAt` 是作廢時間(RFC 3339)。
+    /// 主機回報的狀態不帶碼(`nil`):主機給的驗證碼一律不用。
     case pending(code: String?, expiresAt: String?, approvalID: String? = nil)
     case approved
     /// 被已核准的裝置拒絕(猜錯驗證碼太多次也算):權杖已失效。
@@ -218,16 +222,29 @@ public enum DeviceApproval: Sendable, Equatable {
     /// 權杖已失效,要重新配對。
     public var isClosedWithoutApproval: Bool { self == .denied || self == .expired }
 
-    public init(_ approval: HostServiceProtocol.PairApproval?) {
-        guard let approval else { self = .approved; return }
+    public init(_ approval: HostServiceProtocol.PairApproval) {
         switch approval.status {
         // 不認得的新狀態當作還在等:不誤放行,主機的 10 分鐘作廢仍會讓它結束。
-        case .pending, .unrecognized: self = .pending(code: approval.verificationCode, expiresAt: approval.expiresAt, approvalID: approval.approvalId)
+        case .pending, .unrecognized: self = .pending(code: nil, expiresAt: approval.expiresAt, approvalID: approval.approvalId)
         case .approved: self = .approved
         case .denied: self = .denied
         case .expired: self = .expired
         }
     }
+}
+
+/// 新裝置配對停下來的原因。拿到的權杖一律丟棄,重新配對要由使用者的動作觸發。
+public enum HostPairingError: Error, Equatable, Sendable {
+    /// 位址算不出標準形式,不能用來配對(什麼都沒送出)。
+    case addressNotSupported
+    /// 主機服務沒有照這個版本需要的方式配對(太舊):不顯示主機給的驗證碼,請使用者更新主機服務。
+    case hostServiceOutdated
+    /// 主機的回應不符規則,配對作廢。
+    case stopped
+    /// 送出亂數後一直沒有得到主機的結果。
+    case timedOut
+    case denied
+    case expired
 }
 
 /// 存放裝置權杖,鍵是「主機 × 連線方式」(ADR-0034、#1268):每組 HTTPS／SSH 橋接／中繼連線各自配對、各自一把,
