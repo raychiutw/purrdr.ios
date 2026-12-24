@@ -184,40 +184,131 @@ final class RealHostService: @unchecked Sendable {
         Self.trace("shutdown 完成")
     }
 
-    /// 以主機的 `pair` 指令取一次性配對碼，再經 app 的 `HostServicePairing` 換裝置權杖(與真實配對流程相同)。
+    /// 配對用的對外位址。驗證碼綁定的是它;實際連線由 `LocalPairingHTTP` 送到本機的埠(相當於 `tailscale serve`)。
+    private static let publicAddress = HostServiceAddress("https://e2e.example.ts.net")!
+
+    /// 與使用者的真實配對流程相同:主機開 `pair --wait`、app 送配對碼、在主機的終端機輸入手機上的驗證碼核准。
+    /// 沒有承諾揭露的主機服務(`HostServicePairing` 判定為版本太舊)直接核准第一台裝置,或給自己的驗證碼;拿它的權杖測其餘功能。
     func pairDevice(readOnly: Bool = false) async throws -> PairedDevice {
-        let code = try await issuePairingCode(readOnly: readOnly)
-        Self.trace("pair:取得配對碼，換權杖")
-        let device = try await HostServicePairing().pair(address: address, pairingCode: code, deviceName: "E2E iPhone")
-        Self.trace("pair 完成")
-        return device
+        let screen = try PairingScreen(host: self, readOnly: readOnly)
+        do {
+            let code = try await screen.pairingCode()
+            Self.trace("pair:取得配對碼，換權杖")
+            let http = LocalPairingHTTP(port: port)
+            let pairing = HostServicePairing(http: http)
+            let device: PairedDevice
+            let verificationCode: String?
+            switch try await pairing.begin(address: Self.publicAddress, pairingCode: code, deviceName: "E2E iPhone") {
+            case .started(let started):
+                device = try await pairing.reveal(started)
+                if case .pending(let code, _, _) = device.approval { verificationCode = code } else { verificationCode = nil }
+            case .outdated(let outdated) where outdated.approval == .approved:
+                await screen.close()
+                Self.trace("pair 完成(主機直接核准)")
+                return outdated
+            case .outdated(let outdated):
+                device = outdated
+                verificationCode = http.hostVerificationCode
+            }
+            guard let verificationCode else { throw E2EError.noVerificationCode }
+            try screen.type(verificationCode)
+            let approved = await pollUntil(limit: .seconds(10), interval: .milliseconds(100)) {
+                (try? await pairing.approvalStatus(address: Self.publicAddress, deviceToken: device.deviceToken)) == .approved
+            }
+            guard approved else { throw E2EError.timeout("終端機核准") }
+            await screen.close()
+            Self.trace("pair 完成")
+            return device
+        } catch {
+            await screen.close()
+            throw error
+        }
     }
 
-    /// stdout 寫到檔案而非 pipe:不必邊跑邊讀，也不會因孫行程繼承 pipe 而等不到 EOF。
-    private func issuePairingCode(readOnly: Bool) async throws -> String {
-        guard let binaryPath = Self.binaryPath else { throw E2EError.noBinary }
-        let outputFile = root.appendingPathComponent("pair-\(UUID().uuidString.prefix(8)).out")
-        _ = FileManager.default.createFile(atPath: outputFile.path, contents: nil)
-        let output = try FileHandle(forWritingTo: outputFile)
-        defer { try? output.close() }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: binaryPath)
-        process.arguments = ["pair", "--address", "https://e2e.example.ts.net", "--state-dir", stateDirectory.path] + (readOnly ? ["--read-only"] : [])
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        Self.trace("pair 指令 pid \(process.processIdentifier)")
-        guard await Self.waitForExit(process, timeout: .seconds(10)) else {
-            await Self.stop(process, "pair 指令")
-            let partial = (try? String(contentsOf: outputFile, encoding: .utf8)) ?? ""
-            throw E2EError.timeout("pair 指令結束(輸出:\(partial))")
+    /// 主機的配對畫面(`pair --wait`)。輸出寫到檔案而非 pipe:不必邊跑邊讀，也不會因孫行程繼承 pipe 而等不到 EOF。
+    private final class PairingScreen {
+        private let process = Process()
+        private let input = Pipe()
+        private let outputFile: URL
+
+        init(host: RealHostService, readOnly: Bool) throws {
+            guard let binaryPath = RealHostService.binaryPath else { throw E2EError.noBinary }
+            outputFile = host.root.appendingPathComponent("pair-\(UUID().uuidString.prefix(8)).out")
+            _ = FileManager.default.createFile(atPath: outputFile.path, contents: nil)
+            let output = try FileHandle(forWritingTo: outputFile)
+            defer { try? output.close() }
+            process.executableURL = URL(fileURLWithPath: binaryPath)
+            process.arguments = ["pair", "--wait", "--address", RealHostService.publicAddress.url.absoluteString, "--state-dir", host.stateDirectory.path]
+                + (readOnly ? ["--read-only"] : [])
+            process.standardInput = input
+            process.standardOutput = output
+            process.standardError = output
+            try process.run()
+            RealHostService.trace("pair 指令 pid \(process.processIdentifier)")
         }
-        let text = (try? String(contentsOf: outputFile, encoding: .utf8)) ?? ""
-        guard let line = text.split(separator: "\n").first(where: { $0.contains("Pairing code:") }),
-              let code = line.split(separator: " ").dropFirst(2).first
-        else { throw E2EError.noPairingCode(text) }
-        return String(code)
+
+        private var text: String { (try? String(contentsOf: outputFile, encoding: .utf8)) ?? "" }
+
+        func pairingCode() async throws -> String {
+            var code: String?
+            let found = await pollUntil(limit: .seconds(10), interval: .milliseconds(50)) {
+                code = text.split(separator: "\n").first { $0.contains("Pairing code:") }?.split(separator: " ").dropFirst(2).first.map(String.init)
+                return code != nil
+            }
+            guard found, let code else { throw E2EError.noPairingCode(text) }
+            return code
+        }
+
+        func type(_ line: String) throws {
+            try input.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8))
+        }
+
+        /// 關掉輸入(畫面等使用者按 Enter 才結束),再確定行程結束。
+        func close() async {
+            try? input.fileHandleForWriting.close()
+            if await RealHostService.waitForExit(process, timeout: .seconds(2)) { return }
+            await RealHostService.stop(process, "pair 指令")
+        }
+    }
+
+    /// 把送往對外位址的配對請求交給本機的主機服務,並記下它回的驗證碼。
+    private final class LocalPairingHTTP: HostServiceHTTPSending, @unchecked Sendable {
+        private let port: Int
+        private let http = URLSessionHostServiceTransport()
+        private let lock = NSLock()
+        private var code: String?
+
+        init(port: Int) { self.port = port }
+
+        var hostVerificationCode: String? { lock.withLock { code } }
+
+        private func local(_ url: URL) -> URL {
+            var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+            parts.scheme = "http"
+            parts.host = "127.0.0.1"
+            parts.port = port
+            return parts.url!
+        }
+
+        func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
+            let response = try await http.post(local(url), bearerToken: bearerToken, body: body)
+            if let paired = try? JSONDecoder().decode(HostServiceProtocol.PairResponse.self, from: response.body) {
+                lock.withLock { code = paired.approval?.verificationCode }
+            }
+            return response
+        }
+
+        func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+            try await http.get(local(url), bearerToken: bearerToken)
+        }
+
+        func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+            try await post(url, bearerToken: bearerToken, body: body)
+        }
+
+        func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+            try await get(url, bearerToken: bearerToken)
+        }
     }
 
     /// 已配對的連線:與 app 以 HTTPS 主機連線的方式相同(只是位址是本機)。
@@ -300,12 +391,14 @@ final class RealHostService: @unchecked Sendable {
     enum E2EError: Error, CustomStringConvertible {
         case noBinary
         case noPairingCode(String)
+        case noVerificationCode
         case timeout(String)
 
         var description: String {
             switch self {
             case .noBinary: "PURRDR_HOST_SERVICE_BINARY 沒設定"
             case .noPairingCode(let output): "讀不到配對碼:\(output)"
+            case .noVerificationCode: "配對沒有驗證碼"
             case .timeout(let what): "等不到 \(what)"
             }
         }
