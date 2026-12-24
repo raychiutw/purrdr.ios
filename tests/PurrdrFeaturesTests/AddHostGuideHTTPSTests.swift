@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 @testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
@@ -56,6 +57,29 @@ struct AddHostGuideHTTPSTests {
         #expect(model.pairInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair --wait"])
         #expect(model.progress.total == 5)
         #expect(model.progress.position == 4)
+    }
+
+    @Test("等核准時按返回:那次申請只請主機作廢一次,不重新配對")
+    func goingBackWhileWaitingRevokesOnce() async throws {
+        let http = ApprovalHTTP(pairApproval: HostConnectionFlowApprovalTests.pending, statuses: [HostConnectionFlowApprovalTests.pending])
+        let access = HostServiceAccess.ungated(
+            tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing.untimed(http: http), deviceName: "iPhone") { _, _ in FakeHostConnection() }
+        let model = AddHostGuideModel(store: MemoryHostStore(), hostService: access, makeChannel: ChannelFactory().make)
+        Self.atInstall(model)
+        model.advance()
+        model.pairAddress = "studio.tail1234.ts.net"
+        model.pairingCode = "K7QM-2XPA"
+        model.advance()
+        let testing = Task { await model.testConnection() }
+        await pollWhile(interval: .milliseconds(5)) { !model.phase.isAwaitingApproval }
+
+        model.back()
+        testing.cancel()
+        await testing.value
+
+        await pollWhile { http.revokeCount < 1 }
+        #expect(http.revokedTokens == ["token-new"])
+        #expect(http.pairCount == 1)
     }
 
     @Test("配對頁:purrdr pair 找不到時，說明開新的終端機視窗或用安裝時印出的完整路徑")

@@ -30,7 +30,8 @@ struct HostEditorTestPageTests {
     func scanningOpensThePage() async throws {
         let (rig, addition, form, testing) = try await scanned(statuses: [HostConnectionFlowApprovalTests.pending])
         #expect(form.showsTestPage)
-        #expect(form.phase == .awaitingApproval(code: "482913"))
+        #expect(rig.http.code != nil && form.phase == .awaitingApproval(code: rig.http.code), "畫面上是 app 自己算的驗證碼")
+        #expect(rig.http.code != PairingHostSide.hostSentCode)
         addition.cancel()
         await rig.gate.open()
         await testing.value
@@ -46,8 +47,8 @@ struct HostEditorTestPageTests {
         #expect(form.phase == .editing)
     }
 
-    @Test("離開等待頁:停止等待、回到表單、欄位都在,再掃一次可以接著配對並完成")
-    func leavingKeepsTheFieldsAndAllowsScanningAgain() async throws {
+    @Test("離開等待頁:請主機作廢那次申請、回到表單、欄位都在,換新配對碼可以再配對並完成")
+    func leavingKeepsTheFieldsAndPairsAgainWithANewCode() async throws {
         let (rig, addition, form, first) = try await scanned(statuses: [Base.approved])
         form.leaveTestPage()
         #expect(!form.showsTestPage)
@@ -59,11 +60,14 @@ struct HostEditorTestPageTests {
         await rig.gate.open()
         await first.value
         #expect(form.phase == .editing, "離開後舊的等待結果不能再改畫面")
+        await pollWhile(interval: .milliseconds(5)) { rig.http.revokeCount == 0 }
+        #expect(rig.http.revokedTokens == ["token-new"])
 
-        #expect(form.applyScannedCode(Self.link))
+        #expect(form.applyScannedCode(Self.link.replacingOccurrences(of: "K7QM-2XPA", with: "N3WC-0DE1")))
         await form.scannerClosed()
         guard case .connected = form.phase else { Issue.record("沒有連上:\(form.phase)"); return }
         #expect(!form.showsTestPage, "核准後要自動離開等待頁")
+        #expect(rig.http.pairCount == 2)
         #expect(addition.save() != nil)
     }
 

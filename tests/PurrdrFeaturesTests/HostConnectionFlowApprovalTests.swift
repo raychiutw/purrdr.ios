@@ -365,6 +365,7 @@ extension HostConnectionFlowApprovalTests {
 
         await expectRevoked(["token-new"], http)
         #expect(failedText(flow) == HostErrorText.message(for: HostPairingError.stopped))
+        #expect(flow.failureNeedsNewCode, "主機收過的碼不能給「再試一次」")
         #expect(http.pairCount == 1)
     }
 

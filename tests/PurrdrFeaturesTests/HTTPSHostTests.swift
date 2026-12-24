@@ -31,7 +31,7 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
             if url.path() == "/v1/pair" { pairPins.append(tlsPin) }
             if let hostKey, let tlsPin, hostKey != tlsPin { throw HostServiceError.tlsKeyChanged }
         }
-        return try await post(url, bearerToken: bearerToken, body: body)
+        return try respond(url, bearerToken: bearerToken, body: body, tlsPin: tlsPin)
     }
 
     func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
@@ -45,12 +45,16 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
     }
 
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
+        try respond(url, bearerToken: bearerToken, body: body, tlsPin: nil)
+    }
+
+    private func respond(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) throws -> HostServiceHTTPResponse {
         // 本文有布林欄位(`device_approval`,#904):只留字串欄位給既有的斷言。
         let fields = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?.compactMapValues { $0 as? String }
         lock.withLock { recorded.append(Request(url: url, bearerToken: bearerToken, body: fields)) }
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
         if url.path() == "/v1/pair/reveal" || fields?["pairing_code"] == "K7QM-2XPA",
-            let response = host.respond(to: url, body: body, deviceToken: "token-paired") {
+            let response = host.respond(to: url, body: body, tlsPin: tlsPin, deviceToken: "token-paired") {
             return response
         }
         switch fields?["pairing_code"] {

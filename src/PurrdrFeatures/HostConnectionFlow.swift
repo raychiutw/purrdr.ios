@@ -150,8 +150,8 @@ package final class HostConnectionFlow {
     /// 這次流程中使用者確認過的 TLS 指紋,以及它屬於哪個位址(只對那個位址有效)。
     @ObservationIgnored private var acceptedTLSPin: (address: HostServiceAddress, pin: TLSKeyFingerprint)?
     @ObservationIgnored private var tested: (draft: HostConnectionDraft, operatingSystem: HostOperatingSystem?)?
-    /// 主機收過的配對碼(放棄或失敗之後不再送出)。
-    @ObservationIgnored private var spentCodes: Set<String> = []
+    /// 這次測試的配對碼主機已經收下:之後失敗又沒有可沿用的配對,就要拿新的碼。
+    @ObservationIgnored private var hostTookCode = false
     /// 這次流程中配對拿到的權杖(配對碼只能用一次，再測沿用)。
     @ObservationIgnored private var pairing: Pairing?
     package private(set) var approvalID: String?
@@ -326,6 +326,7 @@ package final class HostConnectionFlow {
         guard case .https(let typedAddress, let pairingCode) = draft.connection else { return }
         let address = pinningAcceptedTLS(typedAddress)
         let current = beginAttempt()
+        hostTookCode = false
         phase = .testing
         // 手動配對(沒有 QR 的指紋)第一次連線:憑證不被系統信任就先問使用者,確認前不送配對碼。
         if pairingCode != nil, pairing?.address != address {
@@ -393,7 +394,7 @@ package final class HostConnectionFlow {
             failureNeedsNewCode = switch error {
             case HostServiceError.pairingCodeInvalid, HostServiceError.pairingCodeExpired, HostServiceError.tlsKeyChanged: true
             case is HostPairingError: true
-            default: pairingCode.map { spentCodes.contains($0) && reusablePairing(address: address, code: $0) == nil } ?? false
+            default: hostTookCode && pairingCode.flatMap { reusablePairing(address: address, code: $0) } == nil
             }
             if case HostServiceError.tlsKeyChanged = error { acceptedTLSPin = nil }
         }
@@ -466,20 +467,18 @@ package final class HostConnectionFlow {
             return TestToken(deviceToken: pairing.device.deviceToken, readOnly: pairing.device.readOnly, approval: pairing.device.approval)
         }
         discardPendingPairing()
-        // 主機收過的配對碼不再送出:放棄或失敗之後要拿新的。
-        guard !spentCodes.contains(code) else { throw HostServiceError.pairingCodeExpired }
         let (service, deviceName, traffic) = (hostService.pairing, hostService.deviceName, recorder)
         let started = try await withTestDeadline { [self] in
             switch try await service.begin(address: address, pairingCode: code, deviceName: deviceName, traffic: traffic) {
             case .started(let started):
-                spentCodes.insert(code)
+                hostTookCode = true
                 guard !Task.isCancelled else {
                     retire(Pairing(address: address, code: code, device: started.device))
                     throw CancellationError()
                 }
                 return started
             case .outdated(let device):
-                spentCodes.insert(code)
+                hostTookCode = true
                 retire(Pairing(address: address, code: code, device: device))
                 throw HostPairingError.hostServiceOutdated
             }
