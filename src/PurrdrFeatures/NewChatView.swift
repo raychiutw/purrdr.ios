@@ -89,6 +89,7 @@ public struct NewChatView: View {
             // identifier 放在 `appGroupedList()` 之前:它疊的頂端淡模糊(#683)若在 identifier 之後,會被套上同一個 identifier,
             // UI 測試的 `newChat.page` 變成兩個,`firstMatch` 抓到 54pt 高的那條而不是捲動容器(`NewChatPageIdentifierTests`)。
             .accessibilityIdentifier("newChat.page")
+            .scrollDismissesKeyboard(.immediately) // 第一則訊息可以換行,鍵盤沒有「完成」:捲動就收起
             .onChange(of: model.integrationStatus) { _, status in
                 // 在這裡同意並裝好整合後,接著開始(不需重開 Agent,#828)。
                 if case .installed = status, model.integrationBlocked { start(confirmedPermission: lastConfirmedPermission) }

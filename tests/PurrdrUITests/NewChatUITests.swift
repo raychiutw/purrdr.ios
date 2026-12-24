@@ -90,15 +90,16 @@ final class NewChatUITests: XCTestCase {
         let sheet = app.element("newChat.page")
         let ledgerWorkspace = app.buttons["newChat.placement.w1"]
         XCTAssertTrue(app.scrollIntoView(ledgerWorkspace, search: .up, timeout: 10), "沒有列出開著的 Workspace ledger")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "捲動清單後鍵盤還蓋著下半頁")
         ledgerWorkspace.tap()
         XCTAssertTrue(app.descendants(matching: .any)["newChat.placement.footer"].firstMatch.waitUntilExists(timeout: 5), "選了既有 Workspace 沒有說明")
-        // 名稱收在「Names」裡:展開後沒有 Workspace 名稱欄,只有 Tab 名稱欄。
-        let names = app.buttons["Names"].firstMatch
-        XCTAssertTrue(app.scrollIntoView(names, search: .down, timeout: 5), "沒有「Names」")
+        // 選了既有 Workspace 只剩 Tab 名稱可填,收合列的標題就是「Tab Name」。
+        let names = app.buttons["Tab Name"].firstMatch
+        XCTAssertTrue(app.scrollIntoView(names, search: .down, timeout: 5), "沒有「Tab Name」")
         let tabName = app.textFields["newChat.tabName"]
         names.tap()
         // 列表是 lazy:展開後欄位在畫面外時不在 accessibility tree,往下捲到看得到。
-        XCTAssertTrue(app.scrollIntoView(tabName, search: .both, limit: 8, timeout: 10), "展開「Names」沒有出現 Tab 名稱欄")
+        XCTAssertTrue(app.scrollIntoView(tabName, search: .both, limit: 8, timeout: 10), "展開「Tab Name」沒有出現 Tab 名稱欄")
         XCTAssertFalse(app.textFields["newChat.workspaceName"].exists, "既有 Workspace 沒有 Workspace 名稱欄")
         XCTAssertTrue(tabName.waitUntilExists(timeout: 5), "既有 Workspace 沒有 Tab 名稱欄")
         app.scrollIntoView(start, search: .down)

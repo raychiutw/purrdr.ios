@@ -394,7 +394,7 @@ struct TableView: View {
     var cellProbe: (@MainActor (Int, CGRect) -> Void)?
     /// 框的寬度:表格至少撐滿框，更寬才在框內橫捲。
     @State private var frameWidth: CGFloat = 0
-    private static let frameSpace = "conversation.table"
+    private nonisolated static let frameSpace = "conversation.table"
 
     var body: some View {
         ScrollView(.horizontal) {
