@@ -43,6 +43,8 @@ enum SettingsRoute: Hashable {
     case hostService(UUID)
     /// 更新 herdr 頁(#1492):herdr 太舊時從主機頁「ADE」列進入;SSH 主機可由 Purrdr 更新,HTTPS 主機顯示主機上的指令。
     case herdrUpdate(UUID)
+    /// 一個對話來源的處理步驟頁(#1603):帶主機與主機給的來源識別碼。
+    case agentSource(HostSelection, String)
     /// 名稱與外觀頁(#855、#1272):主機名稱、圖示、主題色。
     case nameAndAppearance(UUID)
     /// 一般設定:即時動態的狀態與「重新顯示」(#987)。
@@ -61,12 +63,12 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
     var hostID: UUID? {
         switch self {
-        case .host(.host(let id)), .notifications(.host(let id)),
+        case .host(.host(let id)), .notifications(.host(let id)), .agentSource(.host(let id), _),
             .connectionMethods(let id), .connectionEdit(let id, _),
             .hostService(let id), .herdrUpdate(let id),
             .nameAndAppearance(let id):
             id
-        case .host(.demo), .notifications(.demo), .addHost, .importGuide, .relayImport, .importFailed,
+        case .host(.demo), .notifications(.demo), .agentSource(.demo, _), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInAndDevices,
             .liveActivity, .relayServices, .demoMode, .support, .about, .licenses:
             nil
@@ -76,7 +78,7 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機(範例主機也算);沒有主機的頁面是 `nil`。
     var hostSelection: HostSelection? {
         switch self {
-        case .host(let selection), .notifications(let selection):
+        case .host(let selection), .notifications(let selection), .agentSource(let selection, _):
             return selection
         default: return hostID.map { HostSelection.host($0) }
         }

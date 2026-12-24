@@ -26,7 +26,8 @@ extension HTTPSHostConnection: HerdrSetupHosting {
         do {
             let support = try await herdrSetupSupport()
             guard support.canSetUp else {
-                _ = try await readSnapshot()
+                // 有其他來源時清單照回,herdr 好不好要看欄位。
+                if let reason = try await readSnapshot().herdrUnreadiness { return HerdrSetupReport(.notReady(reason, .idle)) }
                 return HerdrSetupReport(.ready)
             }
             let (reply, session) = try await sendHerdrSetup { .herdrSetupStatus(.init(requestId: $0)) }

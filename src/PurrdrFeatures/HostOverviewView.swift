@@ -149,6 +149,8 @@ struct HostOverviewView: View {
                     HostADERow(value: value)
                 }
             }
+        case .source(let source):
+            AgentSourceRow(host: overview.host, source: source)
         case .connection:
             if let hostID { HostConnectionSection(hostID: hostID, overview: overview, hosts: hosts) }
         case .notifications:
@@ -225,11 +227,27 @@ extension MemberModel.Phase {
 
 /// 總頁上一列的標題與右側說明(或標題下的副標)。
 struct HostRowLabel: View {
-    let title: LocalizedStringKey
-    var detail: Text?
-    var subtitle: LocalizedStringKey?
+    private let title: Text
+    private let detail: Text?
+    private let subtitle: LocalizedStringKey?
     /// 需要處理(#1492):右側說明旁加系統的提示圖示。
-    var attention = false
+    private let attention: Bool
+
+    init(title: LocalizedStringKey, detail: Text? = nil, subtitle: LocalizedStringKey? = nil, attention: Bool = false) {
+        self.init(Text(title), detail: detail, subtitle: subtitle, attention: attention)
+    }
+
+    /// 主機給的名稱,不翻譯。
+    init(verbatim title: String, detail: Text?, attention: Bool) {
+        self.init(Text(verbatim: title), detail: detail, subtitle: nil, attention: attention)
+    }
+
+    private init(_ title: Text, detail: Text?, subtitle: LocalizedStringKey?, attention: Bool) {
+        self.title = title
+        self.detail = detail
+        self.subtitle = subtitle
+        self.attention = attention
+    }
 
     var body: some View {
         // 右側說明用系統的 `LabeledContent`(大字級自動換行);標題下的副標是上下兩行。
@@ -246,11 +264,11 @@ struct HostRowLabel: View {
                     }
                 }
             } label: {
-                Text(title)
+                title
             }
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                title
                 if let subtitle {
                     Text(subtitle)
                         .font(.footnote) // help:exempt 列的資料副標,非說明
