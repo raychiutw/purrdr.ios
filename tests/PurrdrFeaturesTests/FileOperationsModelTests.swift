@@ -252,6 +252,35 @@ struct FileOperationsModelTests {
         #expect(picker.canChoose)
     }
 
+    @Test("換目的地的途中不能確認:讀完、畫面換上之後才會移動")
+    func cannotConfirmWhileOpeningDestination() async throws {
+        let env = await Self.loaded()
+        let ops = try #require(env.model.fileOperations)
+        ops.beginTransfer(.move, names: ["notes.txt"])
+        let picker = try #require(ops.transfer?.picker)
+        await picker.load()
+
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let (arrived, arrive) = AsyncStream<Void>.makeStream()
+        env.files.setBeforeList {
+            arrive.finish()
+            for await _ in gate {}
+        }
+        let opening = Task { await picker.open("ledger") }
+        for await _ in arrived {}
+        #expect(picker.path == Self.home)
+        #expect(!picker.canChoose)
+        await ops.confirmTransfer()
+        #expect(env.operations.calls.isEmpty)
+        #expect(ops.transfer != nil)
+
+        release.finish()
+        await opening.value
+        env.files.setBeforeList(nil)
+        await ops.confirmTransfer()
+        #expect(env.operations.calls == [.move(paths: ["\(Self.home)/notes.txt"], destination: "\(Self.home)/ledger")])
+    }
+
     @Test("複製:逐項結果;同名被主機拒絕的列在失敗項目")
     func copyReportsFailures() async throws {
         let env = await Self.loaded()

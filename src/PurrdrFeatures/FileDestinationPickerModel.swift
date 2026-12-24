@@ -35,14 +35,11 @@ public final class FileDestinationPickerModel {
         path = start
     }
 
-    /// 可以把目前這一層當作目的地(列得出來的資料夾)。
+    /// 可以把目前這一層當作目的地:列得出來的資料夾,而且不是正在換到別的資料夾(目的地一定是畫面上的那個)。
     public var canChoose: Bool {
-        if case .folders = phase { return path != nil }
+        if case .folders = phase { return path != nil && !isLoading }
         return false
     }
-
-    /// 等進行中的讀取結束(剛點進一個資料夾就按確認時,目的地是點進去的那個)。
-    func settle() async { await reading.settle() }
 
     /// 路徑列:從允許的根目錄到目前的資料夾;範圍外的上層不列。
     public var breadcrumbs: [FolderBreadcrumb] {

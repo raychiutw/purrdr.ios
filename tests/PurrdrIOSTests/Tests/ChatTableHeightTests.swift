@@ -42,6 +42,8 @@ struct ChatTableHeightTests {
         let host = UIHostingController(
             rootView: TableView(table: table, cellProbe: { frames.cells[$0] = $1 }).frame(width: width).dynamicTypeSize(.xxxLarge))
         host.safeAreaRegions = []
+        // 聊天列記住的是還沒顯示時第一次量到的高度。
+        let first = host.sizeThatFits(in: CGSize(width: width, height: UIView.layoutFittingExpandedSize.height)).height
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1000, height: 900))
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -57,6 +59,7 @@ struct ChatTableHeightTests {
         let scroll = try #require(ChatBubbleLayoutTests.find(UIScrollView.self, in: window).first)
         let all = frames.cells.values.reduce(CGRect.null) { $0.union($1) }
         #expect(all.minY >= -0.5 && all.maxY <= scroll.bounds.height + 0.5, "直向被裁掉:內容 \(all.minY)...\(all.maxY),框高 \(scroll.bounds.height)")
+        #expect(abs(first - all.height) <= 1, "第一次量 \(first),實際需要 \(all.height)")
         #expect(all.minX >= -0.5 && all.maxX <= scroll.contentSize.width + 0.5, "橫向捲不到:內容 \(all.minX)...\(all.maxX),可捲 \(scroll.contentSize.width)")
         #expect(all.maxX >= width - 1, "表格沒有撐滿框:\(all.maxX)")
     }

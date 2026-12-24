@@ -559,8 +559,8 @@ struct FolderPickerView: View {
             }
             // 完成動作在右上 ✓(同有確認動作的畫面;tab bar 保留著,所以不放在底部工具列,會與 tab bar 重疊)。
             .toolbar {
-                ModalConfirmToolbar(title: "Use This Folder", identifier: "folderPicker.use", isEnabled: model.chosenPath != nil) {
-                    Task { if let path = await model.confirmedPath() { onChoose(path) } }
+                ModalConfirmToolbar(title: "Use This Folder", identifier: "folderPicker.use", isEnabled: model.confirmablePath != nil) {
+                    if let path = model.confirmablePath { onChoose(path) }
                 }
             }
             .task { await model.load() }
@@ -621,6 +621,7 @@ struct FolderPickerView: View {
                     .listRow()
                 }
                 .appGroupedList()
+                .id(listing.path) // 換資料夾時從頂端開始
                 .accessibilityIdentifier("folderPicker.list")
             }
         }

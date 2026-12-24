@@ -82,6 +82,9 @@ public actor HeldNewChatFolders: NewChatFolderBrowsing {
 
     public func hold() { isHolding = true }
 
+    /// 之後的請求照常回覆,已經停住的繼續停著(晚到的舊結果)。
+    public func letNewRequestsThrough() { isHolding = false }
+
     /// 等到有請求停住。
     public func waitUntilHeld() async {
         guard held.isEmpty else { return }

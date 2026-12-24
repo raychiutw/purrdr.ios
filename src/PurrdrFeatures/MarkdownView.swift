@@ -426,7 +426,11 @@ struct TableView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment(column))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.frameSpace)) } action: { cellProbe?(index, $0) }
+            .background {
+                if let cellProbe {
+                    Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.frameSpace)) } action: { cellProbe(index, $0) }
+                }
+            }
     }
 
     private func alignment(_ column: Int) -> Alignment {

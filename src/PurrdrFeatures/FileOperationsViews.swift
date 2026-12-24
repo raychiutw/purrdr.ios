@@ -291,7 +291,6 @@ private struct RenameSheet: View {
                                 .accessibilityIdentifier("files.rename.problem")
                         }
                     }
-            
                 }
                 .listRow()
             }
@@ -345,7 +344,6 @@ private struct NewFolderSheet: View {
                                 .accessibilityIdentifier("files.newFolder.problem")
                         }
                     }
-            
                 }
                 .listRow()
             }
@@ -422,11 +420,11 @@ private struct DestinationPickerSheet: View {
                             if folders.isEmpty { Text("There are no folders inside this one.") }
                         }
                     }
-            
                 }
                 .listRow()
             }
             .appGroupedList()
+            .id(picker.path) // 換資料夾時從頂端開始
             .safeAreaBar(edge: .top) {
                 FolderPathBar(
                     crumbs: picker.breadcrumbs, identifierPrefix: "files.destination", isLoading: picker.isLoading && picker.phase != .loading,

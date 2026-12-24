@@ -42,11 +42,8 @@ public final class FolderPickerModel {
         return nil
     }
 
-    /// ✓:等進行中的讀取結束再給出資料夾;打不開時為 `nil`(畫面顯示原因)。
-    public func confirmedPath() async -> String? {
-        await reading.settle()
-        return chosenPath
-    }
+    /// ✓ 可以選的資料夾:正在換到別的資料夾時沒有,讀完才有(選的一定是畫面上的那個)。
+    public var confirmablePath: String? { isLoading ? nil : chosenPath }
 
     /// 在根目錄(`/`、`C:\`)或還沒讀到時不能往上;打不開的資料夾可以往上離開。
     public var canGoUp: Bool { navigation.canGoUp }

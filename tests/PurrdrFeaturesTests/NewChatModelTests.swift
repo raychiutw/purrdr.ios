@@ -143,25 +143,47 @@ struct NewChatModelTests {
         #expect(picker.chosenPath == "/Users/demo/ledger")
     }
 
-    @Test("剛點進資料夾就按 ✓:等讀完,選的是點進去的那個,不是還留在畫面上的上一個")
-    func confirmingWhileOpeningChoosesTheNewFolder() async {
+    @Test("換資料夾的途中不能按 ✓,讀完才可以選")
+    func cannotConfirmWhileOpening() async {
         let base = ScriptedNewChatFolders()
         await base.expect("", Self.listing("/Users/demo", ["ledger"]))
         await base.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", []))
         let folders = HeldNewChatFolders(base)
         let picker = FolderPickerModel(folders: folders, start: nil)
         await picker.load()
+        #expect(picker.confirmablePath == "/Users/demo")
 
         await folders.hold()
         let opening = Task { await picker.open("ledger") }
         await folders.waitUntilHeld()
         #expect(picker.isLoading)
-        let confirming = Task { await picker.confirmedPath() }
-        await folders.release()
+        #expect(picker.confirmablePath == nil)
 
-        #expect(await confirming.value == "/Users/demo/ledger")
+        await folders.release()
         await opening.value
-        #expect(!picker.isLoading)
+        #expect(picker.confirmablePath == "/Users/demo/ledger")
+    }
+
+    @Test("連點兩個資料夾:晚到的舊結果不會蓋掉後來選的")
+    func lateResultIsDiscarded() async {
+        let base = ScriptedNewChatFolders()
+        await base.expect("", Self.listing("/Users/demo", ["ledger", "photos"]))
+        await base.expect("/Users/demo/photos", Self.listing("/Users/demo/photos", []))
+        await base.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", []))
+        let folders = HeldNewChatFolders(base)
+        let picker = FolderPickerModel(folders: folders, start: nil)
+        await picker.load()
+
+        await folders.hold()
+        let first = Task { await picker.open("ledger") }
+        await folders.waitUntilHeld()
+        await folders.letNewRequestsThrough()
+        await picker.open("photos")
+        #expect(picker.confirmablePath == "/Users/demo/photos")
+
+        await folders.release()
+        await first.value
+        #expect(picker.confirmablePath == "/Users/demo/photos")
     }
 
     @Test("打不開的資料夾:路徑列停在那裡,可以往上一層離開")
