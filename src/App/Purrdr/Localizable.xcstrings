@@ -5292,6 +5292,17 @@
         }
       }
     },
+    "Couldn’t confirm the answer. Check it in %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認回答有沒有生效，請到 %@ 查看。"
+          }
+        }
+      }
+    },
     "Couldn’t confirm the answer. Check the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8946,6 +8957,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果這是你的裝置，請重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "If you can’t see what will change here, check it in %@ before allowing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果這裡看不到要改的內容，請先到 %@ 看過再允許。"
           }
         }
       }
@@ -19402,13 +19424,13 @@
         }
       }
     },
-    "The app for this chat didn’t accept that, so nothing changed. You can answer it there." : {
+    "The app for this chat didn’t accept that, so nothing changed." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這段聊天的 App 沒有接受，所以什麼都沒變。可以到那裡回答。"
+            "value" : "這段聊天的 App 沒有接受，所以什麼都沒變。"
           }
         }
       }
@@ -23121,6 +23143,17 @@
         }
       }
     },
+    "Timed out. Check %@ to see what happened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時。請到 %@ 查看發生了什麼事。"
+          }
+        }
+      }
+    },
     "Timed out. Check the terminal to see what happened." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26644,6 +26677,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 登入時使用的帳號"
+          }
+        }
+      }
+    },
+    "the app for this chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段聊天的 App"
           }
         }
       }
