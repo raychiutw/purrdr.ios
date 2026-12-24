@@ -63,6 +63,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-uiTesting", [], { $0.isUITesting }),
         ("-demoCompanions", [], { $0.showsDemoCompanions }),
         ("-selectDemo", [], { $0.selectsDemo }),
+        ("-demoAgentSources", [], { $0.showsDemoAgentSources }),
         ("-demoOutdatedHostService", [], { $0.hostServiceIsOutdated }),
         ("-uiTestingNoHosts", [], { $0.hasNoHosts }),
         ("-seedDataUsage", [], { $0.seedsDataUsage }),
