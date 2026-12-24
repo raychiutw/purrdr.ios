@@ -248,6 +248,29 @@ struct AgentSourceConversationTests {
         #expect(await fake.typedCalls.isEmpty)
     }
 
+    @Test("還不知道是哪一種聊天時不回報在場;讀到是 herdr 的之後,下一輪就開始回報")
+    func presenceStartsOnceOriginIsKnown() async {
+        let fake = FakeHostConnection()
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [Agent(paneID: "w1:p1", workspaceID: "w1", kind: "claude", status: .idle)]))
+        await fake.stub(.reportPresence)
+        let model = ConversationModel(
+            client: HerdrClient(connection: fake), transcripts: TranscriptReader(connection: fake), paneID: "w1:p1",
+            knownSessionID: nil, cache: InMemoryConversationCache(), clock: TestClock().clock)
+        var waits: [Duration] = []
+
+        await model.reportPresence { duration in
+            try await MainActor.run {
+                waits.append(duration)
+                if waits.count == 2 { throw CancellationError() }
+            }
+            #expect(await fake.typedCalls.allSatisfy { !$0.hasPrefix("reportPresence") })
+            await model.poll()
+        }
+
+        #expect(waits == [.seconds(2), .seconds(30)])
+        #expect(await fake.typedCalls.filter { $0.hasPrefix("reportPresence w1:p1") }.count == 1)
+    }
+
     @Test(
         "主機拒收送出:重讀到在等回答就請先回答,否則照實說沒收下;草稿都留著",
         arguments: [(AgentStatus.blocked, SendNotice.needsAnswer), (.idle, .actionRefused), (.working, .actionRefused)])

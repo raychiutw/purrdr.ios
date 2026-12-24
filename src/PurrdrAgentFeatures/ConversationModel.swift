@@ -1749,8 +1749,13 @@ public final class ConversationModel {
     // MARK: - 在場回報
 
     /// 每 30 秒回報一次「手機正在看」(F5.13,ttl 45 秒),直到所在的 task 被取消。純裝飾，失敗不影響任何事。
+    /// 只回報 herdr 的 Pane;還不知道是哪一種聊天時(例如從推播冷啟動)先等,不送出。
     public func reportPresence(sleep: @escaping Sleep) async {
         while !Task.isCancelled {
+            guard isOriginKnown else {
+                do { try await sleep(.seconds(2)) } catch { return }
+                continue
+            }
             let nowMillis = UInt64(max(0, clock.now().timeIntervalSince1970 * 1000))
             guard features.herdrPane else { return }
             // herdr 忽略不大於上次的 seq(即使過了 TTL):以時鐘起算並保持單調(R-H22)。
