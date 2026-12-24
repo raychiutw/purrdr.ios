@@ -71,7 +71,10 @@ struct AgentSourceTests {
                 agentSources: [.init(id: "x", name: "X", state: .notRunning)], herdrState: .notInstalled))]
         }
 
-        await #expect(throws: HostServiceError.herdrUnavailable(.notInstalled)) { try await host.connection().readSnapshot() }
+        let client = HerdrClient(connection: host.connection())
+        await #expect(throws: HostServiceError.herdrUnavailable(.notInstalled)) { try await client.snapshot() }
+        // 要看來源狀態的呼叫端照主機回的拿。
+        #expect(try await client.hostSnapshot().agentSources == [AgentSourceStatus(id: "x", name: "X", state: .notRunning)])
     }
 
     private static func agent(

@@ -107,6 +107,17 @@
         }
       }
     },
+    "%@ is connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已連線。"
+          }
+        }
+      }
+    },
     "%@ is still waiting for you." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -126,6 +137,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 仍在工作"
+          }
+        }
+      }
+    },
+    "%@ isn’t running on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 %@ 沒有啟動。"
           }
         }
       }
@@ -182,6 +204,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 可能不是同一台主機，所以 Purrdr 不會使用它。"
+          }
+        }
+      }
+    },
+    "%@ needs to be connected again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 需要重新連接。"
           }
         }
       }
@@ -4995,6 +5028,17 @@
         }
       }
     },
+    "Copy the link that appears." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷貝畫面上出現的連結。"
+          }
+        }
+      }
+    },
     "Copy to Clipboard?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9082,6 +9126,17 @@
         }
       }
     },
+    "In the same window, paste this line, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在同一個視窗貼上這一行，然後按 Enter。"
+          }
+        }
+      }
+    },
     "Inserted /%@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10716,6 +10771,17 @@
         }
       }
     },
+    "Needs Reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要重新連接"
+          }
+        }
+      }
+    },
     "Needs You" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12223,6 +12289,39 @@
         }
       }
     },
+    "On that host, open %@ and connect it to Purrdr again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上打開 %@，重新把它接到 Purrdr。"
+          }
+        }
+      }
+    },
+    "On that host, open %@ and update it to the newest version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上打開 %@，更新到最新版本。"
+          }
+        }
+      }
+    },
+    "On that host, open %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上打開 %@。"
+          }
+        }
+      }
+    },
     "On that host, open PowerShell as an administrator (right-click it and choose Run as administrator)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12274,6 +12373,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台主機打開「系統設定」，進入「一般」，再進入「共享」，打開「遠端登入」。"
+          }
+        }
+      }
+    },
+    "On that host, open Terminal or PowerShell, paste this line, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上打開「終端機」或 PowerShell，貼上這一行，然後按 Enter。"
           }
         }
       }
@@ -13323,6 +13433,17 @@
         }
       }
     },
+    "Paste the link you copied, then press Enter. The link stays hidden while you paste." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上剛才拷貝的連結，然後按 Enter。貼上時看不到連結是正常的。"
+          }
+        }
+      }
+    },
     "Paste the new token here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14072,6 +14193,17 @@
         }
       }
     },
+    "Purrdr can’t reach this host right now, so this may be out of date." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 目前連不上這台主機，這裡顯示的可能不是最新狀態。"
+          }
+        }
+      }
+    },
     "Purrdr can’t safely change Antigravity’s settings on this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14134,6 +14266,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 還無法顯示這個聊天。這支裝置只能查看，請改用可以做變更的裝置來設定。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t tell how %@ is doing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 看不出 %@ 目前的狀態。"
           }
         }
       }
@@ -22373,6 +22516,17 @@
         }
       }
     },
+    "This page updates by itself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一頁會自己更新。"
+          }
+        }
+      }
+    },
     "This pairing code doesn’t work, or nobody can approve this device yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22611,6 +22765,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個權杖已過期或被關閉"
+          }
+        }
+      }
+    },
+    "This version of %@ doesn’t work with Purrdr yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個版本的 %@ 還不能搭配 Purrdr。"
           }
         }
       }
@@ -23700,6 +23865,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新頻道"
+          }
+        }
+      }
+    },
+    "Update Needed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要更新"
           }
         }
       }

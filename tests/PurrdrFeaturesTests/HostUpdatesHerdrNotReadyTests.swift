@@ -31,6 +31,22 @@ struct HostUpdatesHerdrNotReadyTests {
         #expect(connected == 1)
     }
 
+    @Test("主機回「herdr 沒好」的錯誤代表沒有其他來源:先前記下的來源清掉")
+    func errorReplyClearsSources() async {
+        let connection = FakeHostConnection()
+        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: RecordingSleeper().sleep)
+        var snapshot = HostSnapshot(version: "0.9.5", agents: [])
+        snapshot.agentSources = [AgentSourceStatus(id: "nimbus", name: "Nimbus", state: .notRunning)]
+        await connection.stub(.snapshot, snapshot)
+        await updates.load()
+        #expect(updates.agentSources == snapshot.agentSources)
+
+        await connection.stub(.snapshot, failure: HostServiceError.herdrUnavailable(.notRunning))
+        await updates.load()
+
+        #expect(updates.agentSources == [])
+    }
+
     @Test("「再試一次」不把它改回連線中(連線本來就在)")
     func retryKeepsTheState() async {
         let connection = FakeHostConnection()

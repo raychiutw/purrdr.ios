@@ -17,11 +17,8 @@ extension HTTPSHostConnection {
             }
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
             // 有其他對話來源時 herdr 沒好不是錯誤:清單照回、附上 `herdr_state`(purrdr.host#ADR-0042)。
-            let unreadiness = result.herdrState.flatMap(HerdrUnreadiness.init)
-            await self.noteHerdr(unreadiness, from: session)
-            if let unreadiness, result.agents.isEmpty, !(result.agentSources ?? []).contains(where: { $0.state == .available }) {
-                throw HostServiceError.herdrUnavailable(unreadiness)
-            }
+            // 要不要先準備 herdr 由呼叫端看 `HostSnapshot.blockingHerdrUnreadiness`(`HerdrClient.snapshot()`)。
+            await self.noteHerdr(result.herdrState.flatMap(HerdrUnreadiness.init), from: session)
             await self.noteHerdrList(result.herdr, from: session)
             let version = await self.knownHerdrVersion ?? ""
             let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
@@ -370,6 +367,16 @@ extension HTTPSHostConnection {
                 }
             })
         snapshot.herdrUnreadiness = result.herdrState.flatMap(HerdrUnreadiness.init)
+        snapshot.agentSources = (result.agentSources ?? []).map { source in
+            let state: AgentSourceStatus.State = switch source.state {
+            case .available: .available
+            case .notRunning: .notRunning
+            case .reconnectRequired: .reconnectRequired
+            case .unsupportedVersion: .unsupportedVersion
+            case .unrecognized: .unknown
+            }
+            return AgentSourceStatus(id: source.id, name: source.name, state: state)
+        }
         return snapshot
     }
 }
