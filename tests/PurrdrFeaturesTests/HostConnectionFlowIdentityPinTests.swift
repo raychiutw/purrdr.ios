@@ -6,10 +6,14 @@ import PurrdrTestSupport
 import Testing
 
 private struct PairOnlyHTTP: HostServiceHTTPSending {
+    let host = PairingHostSide()
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
-        HostServiceHTTPResponse(status: 200, body: Data(#"{"device_id":"d1","device_token":"token-new","read_only":false}"#.utf8))
+        guard let response = host.respond(to: url, body: body, deviceToken: "token-new") else { throw HostServiceError.unexpectedResponse }
+        return response
     }
-    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        try await post(url, bearerToken: bearerToken, body: nil)
+    }
 }
 
 /// HTTPS 主機身分釘選(purrdr.ios#903):第一次配對記下公鑰,之後不符擋下並走「主機身分變了」畫面。
@@ -26,12 +30,12 @@ struct HostConnectionFlowIdentityPinTests {
         }
         let service = await InMemoryHostService.serving(
             recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], hostIdentity: provider)
-        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: PairOnlyHTTP()), deviceName: "iPhone") { _, _ in
+        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing.untimed(http: PairOnlyHTTP()), deviceName: "iPhone") { _, _ in
             service.connection()
         }
         return HostConnectionFlow(
             store: store, existing: existing, credentials: HostCredentials(), hostService: access, makeChannel: ChannelFactory().make,
-            sleep: RecordingSleeper().sleep)
+            sleep: approvalPollsImmediately)
     }
 
     @Test("第一次配對:驗過簽章後記下公鑰指紋,儲存的主機帶著它")

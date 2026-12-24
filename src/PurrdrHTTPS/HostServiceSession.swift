@@ -590,6 +590,7 @@ extension HostServiceProtocol.ServerMessage {
             .transcriptWorkflowRunResult,
             .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
              .transcriptUnfollowResult, .paneSendTextResult, .agentPromptResult, .eventsSubscribeResult, .eventsUnsubscribeResult,
+             .agentLaunchOptionsResult, .agentStopResult, .herdrSetupResult, .herdrSetupStatusResult,
              .paneTerminalOpenResult, .fileStatResult, .fileReadResult, .errorMessage,
              .transcriptPreviewsResult,
              .transcriptSubagentResult,
@@ -713,6 +714,10 @@ extension HostServiceProtocol.ServerMessage {
         case .workspaceCloseResult(let message): message.requestId
         case .worktreeCreateResult(let message): message.requestId
         case .agentStartResult(let message): message.requestId
+        case .agentLaunchOptionsResult(let message): message.requestId
+        case .agentStopResult(let message): message.requestId
+        case .herdrSetupResult(let message): message.requestId
+        case .herdrSetupStatusResult(let message): message.requestId
         case .fileUploadStartResult(let message): message.requestId
         case .fileUploadChunkResult(let message): message.requestId
         case .folderUploadStartResult(let message): message.requestId

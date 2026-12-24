@@ -30,7 +30,7 @@ struct RelayPairingClientTests {
         return statuses
     }
 
-    @Test("待核准再核准:依序收到狀態,拿到裝置權杖;第一個加密訊息是種類 11 配對請求")
+    @Test("待核准再核准:依序收到狀態,拿到裝置權杖;加密訊息只有種類 11 配對請求與種類 13 揭露")
     func pendingThenApproved() async throws {
         let relay = FakePairingRelay(script: .statuses([
             .pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z"),
@@ -41,25 +41,30 @@ struct RelayPairingClientTests {
             client(relay).pair(
                 invitation: try invitation(for: relay), deviceName: "Ray 的 iPhone"))
 
+        let log = relay.log
+        let code = try #require(log.verificationCode)
+        // 顯示的驗證碼與主機照同一套規則算出的相同。
         #expect(statuses == [
-            .pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z"),
+            .pending(verificationCode: code, expiresAt: "2026-12-07T10:10:00Z"),
             .approved(deviceToken: "purrdr_dt_abc"),
         ])
-        let log = relay.log
         // 連線用 QR 的中繼網址、房間 id 與配對用 app 金鑰,不需要會員或權杖。
         #expect(log.urls.map(\.absoluteString) == ["wss://relay.example.test"])
         #expect(log.rooms == [Self.keyHash])
         #expect(log.appKeys == [Self.pairingAppKey])
-        #expect(log.plaintexts.count == 1)
+        #expect(log.plaintexts.map(\.first) == [11, 13])
         let request = try RelayPairingCodec.decodeRequest(try #require(log.plaintexts.first))
-        #expect(request == RelayPairingRequest(pairingCode: "K7QM-2XPA", deviceName: "Ray 的 iPhone", deviceApproval: true))
+        #expect(request.pairingCode == "K7QM-2XPA")
+        #expect(request.deviceName == "Ray 的 iPhone")
+        #expect(request.deviceApproval)
+        #expect(log.revealMatchesCommitment == true)
         // 結束狀態之後 app 主動關閉,中繼才會釋放名額。
         #expect(log.closedByApp == 1)
     }
 
     @Test("握手核對指紋通過後交出主機公鑰(核准後存成身分釘選,#1045);指紋不符時不交出")
     func hostPublicKeyHandedOverAfterFingerprintCheck() async throws {
-        let relay = FakePairingRelay(script: .statuses([.approved(deviceToken: "t")]))
+        let relay = FakePairingRelay(script: .statuses([.pending(verificationCode: "", expiresAt: "2026-12-07T10:10:00Z"), .approved(deviceToken: "t")]))
         let received = Mutex<[Data]>([])
 
         _ = try await collect(
@@ -170,22 +175,22 @@ struct RelayPairingClientTests {
 
     @Test("沒有登入也能配對:不需要會員,直接連線")
     func worksWithoutMember() async throws {
-        let relay = FakePairingRelay(script: .statuses([.approved(deviceToken: "purrdr_dt_abc", appKey: Self.pairingAppKey)]))
+        let relay = FakePairingRelay(script: .statuses([.pending(verificationCode: "", expiresAt: "2026-12-07T10:10:00Z"), .approved(deviceToken: "purrdr_dt_abc", appKey: Self.pairingAppKey)]))
 
         let statuses = try await collect(client(relay).pair(invitation: try invitation(for: relay), deviceName: "iPhone"))
 
-        #expect(statuses == [.approved(deviceToken: "purrdr_dt_abc", appKey: Self.pairingAppKey)])
+        #expect(statuses.last == .approved(deviceToken: "purrdr_dt_abc", appKey: Self.pairingAppKey))
         #expect(relay.log.connections == 1)
     }
 
     @Test("核准事件帶這台裝置的 app 金鑰:原樣交出,之後以它連線")
     func approvalCarriesTheAppKey() async throws {
         let appKey = String(repeating: "12", count: 32)
-        let relay = FakePairingRelay(script: .statuses([.approved(deviceToken: "purrdr_dt_abc", appKey: appKey)]))
+        let relay = FakePairingRelay(script: .statuses([.pending(verificationCode: "", expiresAt: "2026-12-07T10:10:00Z"), .approved(deviceToken: "purrdr_dt_abc", appKey: appKey)]))
 
         let statuses = try await collect(client(relay).pair(invitation: try invitation(for: relay), deviceName: "iPhone"))
 
-        #expect(statuses == [.approved(deviceToken: "purrdr_dt_abc", appKey: appKey)])
+        #expect(statuses.last == .approved(deviceToken: "purrdr_dt_abc", appKey: appKey))
     }
 
     @Test("QR 沒有中繼欄位:不連線,明確失敗")
@@ -214,7 +219,8 @@ struct RelayPairingClientTests {
             failure = error
         }
 
-        #expect(seen == [.pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z")])
+        let code = try #require(relay.log.verificationCode)
+        #expect(seen == [.pending(verificationCode: code, expiresAt: "2026-12-07T10:10:00Z")])
         #expect(failure as? RelayPairingError == .connectionLost)
         #expect(relay.log.connections == 1)
         #expect(relay.log.closedByApp == 1)

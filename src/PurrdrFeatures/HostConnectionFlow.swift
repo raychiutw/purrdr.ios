@@ -23,7 +23,7 @@ public enum HostConnectionPhase: Equatable {
     case tested(HostProbeReport)
     /// HTTPS 主機：配對(或用存著的權杖)後連上主機服務。
     case connected(HostServiceCheck)
-    /// HTTPS 主機:新裝置等已核准的裝置確認(#904)。`code` 是要給另一支裝置上的人看的 6 位數驗證碼。
+    /// HTTPS 主機:新裝置等已核准的裝置或主機終端機確認(#904)。`code` 是這支裝置自己算出、要輸入到那裡的 6 位數驗證碼。
     case awaitingApproval(code: String?)
     case failed(DisplayedError)
 
@@ -337,8 +337,8 @@ package final class HostConnectionFlow {
         let result: Result<HostServiceCheck, any Error>
         var identity: HostKeyFingerprint?
         do {
-            var pairedToken = try await withTestDeadline { try await self.deviceToken(address: address, pairingCode: pairingCode) }
-            // 新裝置核准(#904):權杖還在等已核准的裝置確認時,停在「等待核准」直到有結果;不受連線測試的期限限制。
+            guard var pairedToken = try await deviceToken(address: address, pairingCode: pairingCode, attempt: current) else { return }
+            // 新裝置核准(#904):權杖還在等已核准的裝置或主機終端機確認時,停在「等待核准」直到有結果;不受連線測試的期限限制。
             if case .pending(let code, _, _) = pairedToken.approval {
                 guard try await awaitApproval(address: address, deviceToken: pairedToken.deviceToken, code: code, attempt: current) else { return }
                 pairedToken.approval = .approved
@@ -390,7 +390,8 @@ package final class HostConnectionFlow {
             fail(error, connection: .https, host: address.hostName)
             failureNeedsNewCode = switch error {
             case HostServiceError.pairingCodeInvalid, HostServiceError.pairingCodeExpired, HostServiceError.tlsKeyChanged: true
-            default: false
+            case is HostPairingError: true
+            default: pairingCode.map { spentCodes.contains($0) && reusablePairing(address: address, code: $0) == nil } ?? false
             }
             if case HostServiceError.tlsKeyChanged = error { acceptedTLSPin = nil }
         }
@@ -444,7 +445,14 @@ package final class HostConnectionFlow {
         return false
     }
 
-    private func deviceToken(address: HostServiceAddress, pairingCode: String?) async throws -> TestToken {
+    /// 同一個位址與配對碼、主機已收下揭露且沒作廢的配對:再測試時沿用。
+    private func reusablePairing(address: HostServiceAddress, code: String) -> Pairing? {
+        guard let pairing, pairing.isRevealed, !pairing.isVoided, pairing.address == address, pairing.code == code else { return nil }
+        return pairing
+    }
+
+    /// 換了流程(取消或又按了一次)回 `nil`。
+    private func deviceToken(address: HostServiceAddress, pairingCode: String?, attempt current: Int) async throws -> TestToken? {
         guard let code = pairingCode else {
             // 只有位址沒變的那一組才沿用它存著的權杖:改了位址就必須重新配對,舊權杖不能送到新位址。
             guard let existing, !existing.needsReconfirmation(of: entryID), let entry = existingEntry, reusesToken(of: entry.connection, at: address),
@@ -452,15 +460,54 @@ package final class HostConnectionFlow {
             else { throw HostServiceError.notPaired }
             return TestToken(deviceToken: token, readOnly: nil)
         }
-        if let pairing, pairing.address == address, pairing.code == code {
+        if let pairing = reusablePairing(address: address, code: code) {
             return TestToken(deviceToken: pairing.device.deviceToken, readOnly: pairing.device.readOnly, approval: pairing.device.approval)
         }
-        let device = try await hostService.pairing.pair(
-            address: address, pairingCode: code, deviceName: hostService.deviceName, traffic: recorder)
+        discardPendingPairing()
+        // 主機收過的配對碼不再送出:放棄或失敗之後要拿新的。
+        guard !spentCodes.contains(code) else { throw HostServiceError.pairingCodeExpired }
+        let (service, deviceName, traffic) = (hostService.pairing, hostService.deviceName, recorder)
+        let started = try await withTestDeadline { [self] in
+            switch try await service.begin(address: address, pairingCode: code, deviceName: deviceName, traffic: traffic) {
+            case .started(let started):
+                spentCodes.insert(code)
+                guard !Task.isCancelled else {
+                    retire(Pairing(address: address, code: code, device: started.device))
+                    throw CancellationError()
+                }
+                return started
+            case .outdated(let device):
+                spentCodes.insert(code)
+                retire(Pairing(address: address, code: code, device: device))
+                throw HostPairingError.hostServiceOutdated
+            }
+        }
+        let begun = Pairing(address: address, code: code, device: started.device)
+        guard current == attempt else {
+            retire(begun)
+            return nil
+        }
         discardUnsavedPairing()
-        pairing = Pairing(address: address, code: code, device: device)
-        approvalID = device.approval.approvalID
+        pairing = begun
+        approvalID = started.approvalID
         if let id = approvalID { approvalIDs.insert(id) }
+        let device: PairedDevice
+        do { device = try await service.reveal(started, traffic: traffic) } catch {
+            guard current == attempt else { return nil }
+            switch error {
+            case HostPairingError.denied:
+                pairing = nil
+                throw DeviceApprovalFlowError.denied
+            case HostPairingError.expired:
+                pairing = nil
+                throw DeviceApprovalFlowError.expired
+            default:
+                discardUnsavedPairing()
+                throw error
+            }
+        }
+        guard current == attempt else { return nil }
+        pairing = Pairing(address: address, code: code, device: device, isRevealed: true)
         return TestToken(deviceToken: device.deviceToken, readOnly: device.readOnly, approval: device.approval)
     }
 
@@ -470,11 +517,10 @@ package final class HostConnectionFlow {
     private static let approvalPollLimit = 330
 
     /// 等這把權杖被核准。核准回 `true`;被取消或使用者換了流程回 `false`(不改畫面);拒絕、過期、權杖失效丟 `DeviceApprovalFlowError`。
-    /// 查詢暫時失敗(連不上、限流)不當成結果,繼續等。
+    /// 查詢暫時失敗(連不上、限流)不當成結果,繼續等。顯示的驗證碼從頭到尾是自己算的那一個,主機查詢時給的一律不看。
     private func awaitApproval(address: HostServiceAddress, deviceToken: String, code: String?, attempt current: Int) async throws -> Bool {
         phase = .awaitingApproval(code: code)
         hostService.approvalWaitStarted()
-        var shownCode = code
         for _ in 0..<Self.approvalPollLimit {
             do { try await sleep(Self.approvalPollInterval) } catch { return false }
             guard !Task.isCancelled, current == attempt else { return false }
@@ -482,7 +528,11 @@ package final class HostConnectionFlow {
             do {
                 status = try await hostService.pairing.approvalStatus(address: address, deviceToken: deviceToken, traffic: recorder)
             } catch {
-                if (error as? HostServiceError)?.requiresPairing == true { throw DeviceApprovalFlowError.revoked }
+                guard current == attempt else { return false }
+                if (error as? HostServiceError)?.requiresPairing == true {
+                    pairing?.isVoided = true
+                    throw DeviceApprovalFlowError.revoked
+                }
                 continue
             }
             guard current == attempt else { return false }
@@ -490,19 +540,20 @@ package final class HostConnectionFlow {
             case .approved:
                 if var pairing { pairing.device.approval = .approved; self.pairing = pairing }
                 return true
-            case .denied: throw DeviceApprovalFlowError.denied
-            case .expired: throw DeviceApprovalFlowError.expired
-            case .pending(let newCode, _, let newID):
+            case .denied:
+                pairing?.isVoided = true
+                throw DeviceApprovalFlowError.denied
+            case .expired:
+                pairing?.isVoided = true
+                throw DeviceApprovalFlowError.expired
+            case .pending(_, _, let newID):
                 if let newID {
                     approvalID = newID
                     approvalIDs.insert(newID)
                 }
-                if let newCode, newCode != shownCode {
-                    shownCode = newCode
-                    phase = .awaitingApproval(code: newCode)
-                }
             }
         }
+        discardPendingPairing()
         throw DeviceApprovalFlowError.expired
     }
 
@@ -510,17 +561,28 @@ package final class HostConnectionFlow {
     package func discardUnsavedPairing() {
         guard let pairing, !pairing.isSaved else { return }
         self.pairing = nil
-        // 還在等核准、或已被拒絕／過期的權杖,主機一律拒絕撤銷(只能查核准狀態):模組依 `isPendingApproval` 當成主機自己作廢(不是孤兒),
-        // 本機丟掉、請求留在主機上,10 分鐘後自行作廢。核准過的才真的請主機撤銷。
+        retire(pairing)
+    }
+
+    /// 放棄還沒核准的配對:請主機立刻作廢。已核准的留著,再測試時沿用。
+    private func discardPendingPairing() {
+        guard let pairing, pairing.device.approval != .approved else { return }
+        discardUnsavedPairing()
+    }
+
+    /// 還在等核准的權杖撤銷失敗也不提示:主機到期會自己作廢。主機已作廢(拒絕、過期、撤銷)的不必再送。
+    private func retire(_ pairing: Pairing) {
+        guard !pairing.isVoided, !pairing.device.approval.isClosedWithoutApproval else { return }
         connectionCredentials.retire(
             .discarded(
                 token: pairing.device.deviceToken, slot: ConnectionSlot(host: hostID, connection: entryID), via: .https(pairing.address),
                 attachments: .none, isPendingApproval: pairing.device.approval != .approved, reason: .unsavedPairing))
     }
 
-    /// 取消進行中的測試。
+    /// 取消進行中的測試;還沒核准的配對一併作廢。
     package func cancelTest() {
         attempt += 1
+        discardPendingPairing()
         phase = .editing
     }
 
@@ -753,6 +815,10 @@ package final class HostConnectionFlow {
         var address: HostServiceAddress
         var code: String
         var device: PairedDevice
+        /// 主機收下揭露的亂數了:可以顯示驗證碼、再測試時沿用。
+        var isRevealed = false
+        /// 主機已作廢這把權杖。
+        var isVoided = false
         /// 已存成主機的權杖(不再撤銷)。
         var isSaved = false
     }

@@ -73,7 +73,7 @@ struct SettingsFlowInterruptionTaskTests {
         flow.path = [.host(.host(Self.studioID)), .importGuide(URL(string: "purrdr://host?d=x")!)]
         #expect(center.hasTask)
 
-        flow.finishCurrentPage()
+        flow.finish(.importGuide(URL(string: "purrdr://host?d=x")!))
 
         #expect(!center.hasTask)
     }

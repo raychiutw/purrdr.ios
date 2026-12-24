@@ -303,7 +303,7 @@ extension HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         for (host, connection) in pairedConnections { try? tokens.setDeviceToken(UITestingHostServiceConnection.token, for: host, connection: connection) }
         let http = UITestingHostServiceHTTP()
-        let pairing = HostServicePairing(http: http)
+        let pairing = HostServicePairing(http: http).fixingDeviceNonce(UITestingHostServiceHTTP.deviceNonce)
         // 拆成獨立的具名變數:放在三元運算式裡,Xcode 27 的 iOS 編譯器會當掉(failed to produce diagnostic);
         // 編譯器修好後可還原成三元寫法。
         var relayFake: (@MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection)?
@@ -343,18 +343,30 @@ extension HostServiceAccess {
     }
 }
 
-/// UI 測試的配對與撤銷：照協定回應，不連網路。
+/// UI 測試的配對與撤銷：照協定回應，不連網路。配對一律先待核准;主機另外給的 `hostSentCode` 是假的,畫面不該出現它。
 private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
-    /// 待核准情境的配對碼(#904):配對後先是待核准並顯示驗證碼 `pendingApprovalCode`,查詢兩次後被核准。
+    /// 待核准情境的配對碼(#904):查詢兩次後才被核准;其他配對碼第一次查詢就核准。
     static let pendingApprovalPairingCode = "PEND-0001"
-    static let pendingApprovalCode = "482913"
+    static let hostSentCode = "482913"
+    /// 兩邊用固定亂數:app 算出的驗證碼才能寫進測試。
+    static let deviceNonce = PairingNonce(bytes: Data(repeating: 0x11, count: 32))!
+    static let hostNonce = PairingNonce(bytes: Data(repeating: 0x22, count: 32))!
     private let lock = NSLock()
     private var statusPolls = 0
-    private var waits = 0
+    private var slowPairings = 0
     private var isSlow = false
-    /// 這組配對碼的第一次等待永遠不核准(取消鈕才一定按得到),離開後重新等待才核准:由事件決定,不靠時間。
+    private var pollsUntilApproved = 1
+    /// 這組配對碼第一次配對永遠不核准(取消鈕才一定按得到),再配對一次才核准:由事件決定,不靠時間。
     static let slowApprovalPairingCode = "PEND-0002"
     static let ownCertificateHost = "203.0.113.5"
+
+    private static func pending(hostNonce: String?) -> HostServiceProtocol.PairApproval {
+        .init(status: .pending, verificationCode: hostSentCode, expiresAt: "2099-01-01T00:00:00Z", hostNonce: hostNonce)
+    }
+
+    private static func ok(_ value: some Encodable) throws -> HostServiceHTTPResponse {
+        HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(value))
+    }
 
     func presentedTLS(of url: URL) async -> TLSPresentation {
         guard url.host() == Self.ownCertificateHost, let key = TLSKeyFingerprint(digest: Data(repeating: 0x5A, count: 32)) else { return .trusted }
@@ -371,44 +383,36 @@ private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked
 
     func approvalWaitStarted() {
         lock.withLock {
-            waits += 1
             statusPolls = 0
         }
+    }
     }
 
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
         guard url.path() == "/v1/pair/status" else { throw HostServiceError.unexpectedResponse }
         let isApproved = lock.withLock {
             statusPolls += 1
-            return isSlow ? waits > 1 && statusPolls >= 3 : statusPolls >= 2
+            return !isSlow && statusPolls >= pollsUntilApproved
         }
-        let approval: HostServiceProtocol.PairApproval = isApproved
-            ? .init(status: .approved)
-            : .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z")
-        return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(approval))
+        return try Self.ok(isApproved ? .init(status: .approved) : Self.pending(hostNonce: nil))
     }
 
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
-        let code = body.flatMap { try? JSONDecoder().decode(HostServiceProtocol.PairRequest.self, from: $0) }?.pairingCode
-        switch code?.uppercased() {
-        case "K7QM-2XPA":
-            let paired = HostServiceProtocol.PairResponse(deviceId: "ui-testing", deviceToken: UITestingHostServiceConnection.token, readOnly: false)
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
-        case UITestingHostServiceConnection.readOnlyPairingCode:
-            let paired = HostServiceProtocol.PairResponse(
-                deviceId: "ui-testing-read-only", deviceToken: UITestingHostServiceConnection.readOnlyToken, readOnly: true)
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
-        case Self.pendingApprovalPairingCode, Self.slowApprovalPairingCode:
+        if url.path() == "/v1/pair/reveal" { return try Self.ok(Self.pending(hostNonce: nil)) }
+        let code = body.flatMap { try? JSONDecoder().decode(HostServiceProtocol.PairRequest.self, from: $0) }?.pairingCode.uppercased()
+        switch code {
+        case "K7QM-2XPA", Self.pendingApprovalPairingCode, Self.slowApprovalPairingCode, UITestingHostServiceConnection.readOnlyPairingCode:
+            let readOnly = code == UITestingHostServiceConnection.readOnlyPairingCode
             lock.withLock {
                 statusPolls = 0
-                waits = 0
-                isSlow = code?.uppercased() == Self.slowApprovalPairingCode
+                pollsUntilApproved = code == Self.pendingApprovalPairingCode || code == Self.slowApprovalPairingCode ? 2 : 1
+                if code == Self.slowApprovalPairingCode { slowPairings += 1 }
+                isSlow = code == Self.slowApprovalPairingCode && slowPairings == 1
             }
-            let paired = HostServiceProtocol.PairResponse(
-                deviceId: "ui-testing-pending", deviceToken: UITestingHostServiceConnection.token, readOnly: false,
-                approval: .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z"))
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
+            return try Self.ok(HostServiceProtocol.PairResponse(
+                deviceId: "ui-testing", deviceToken: readOnly ? UITestingHostServiceConnection.readOnlyToken : UITestingHostServiceConnection.token,
+                readOnly: readOnly, approval: Self.pending(hostNonce: Self.hostNonce.hex)))
         case "OLD0-CODE":
             return try Self.error(.pairingCodeExpired)
         default:

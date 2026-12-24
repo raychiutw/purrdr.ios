@@ -51,6 +51,7 @@ enum HostServiceInstallGuide {
             AddHostGuideInstruction(text: String(localized: "If it says the port is in use, paste the line it shows you.")),
             AddHostGuideInstruction(
                 text: String(localized: "Paste this line too. A QR code appears on that host."), command: HostServiceCommand.userPair),
+            leaveScreenOpen,
             AddHostGuideInstruction(
                 text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
         ]
@@ -78,6 +79,11 @@ enum HostServiceInstallGuide {
         }
     }
 
+    /// 配對指令一定帶著這一句:那個畫面關掉,驗證碼就沒地方輸入。
+    private static var leaveScreenOpen: AddHostGuideInstruction {
+        AddHostGuideInstruction(text: String(localized: "Leave that screen open until this device is connected."))
+    }
+
     static func listenPort(of address: HostServiceAddress) -> Int {
         address.port == 443 && address.tlsPin == nil ? HostServiceCommand.defaultListenPort : address.port
     }
@@ -86,6 +92,7 @@ enum HostServiceInstallGuide {
         [
             AddHostGuideInstruction(text: openTerminal(on: system)),
             AddHostGuideInstruction(text: pasteText(on: system), command: HostServiceCommand.userPair),
+            leaveScreenOpen,
         ]
     }
 
@@ -108,6 +115,7 @@ enum HostServiceInstallGuide {
             AddHostGuideInstruction(text: String(localized: "If that host asks to allow incoming connections, allow it.")),
             AddHostGuideInstruction(
                 text: String(localized: "Paste this line too. A QR code appears on that host."), command: HostServiceCommand.userPair),
+            leaveScreenOpen,
         ]
         if address.needsRouter {
             steps.append(

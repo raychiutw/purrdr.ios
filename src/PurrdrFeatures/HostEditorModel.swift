@@ -512,6 +512,7 @@ public final class HostEditorModel {
 
     public func screenClosed() {
         guard !keepsPairingWhenClosed else { return }
+        if connectionMethod == .https, phase == .testing || phase.isAwaitingApproval { cancelTest() }
         discardUnsavedPairing()
     }
 

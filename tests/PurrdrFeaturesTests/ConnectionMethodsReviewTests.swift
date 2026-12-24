@@ -14,10 +14,14 @@ struct NoNetworkHTTP: HostServiceHTTPSending {
 }
 
 struct PairingHTTP: HostServiceHTTPSending {
+    let host = PairingHostSide()
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
-        HostServiceHTTPResponse(status: 200, body: Data(#"{"device_id":"d1","device_token":"token-new","read_only":false}"#.utf8))
+        guard let response = host.respond(to: url, body: body, deviceToken: "token-new") else { throw HostServiceError.unexpectedResponse }
+        return response
     }
-    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        try await post(url, bearerToken: bearerToken, body: nil)
+    }
 }
 
 /// 連線方式頁審查修正(#1269):共用祕密、撤銷範圍、身分釘選、組別種類改變。
@@ -50,18 +54,18 @@ struct ConnectionMethodsReviewTests {
         }
         let service = await InMemoryHostService.serving(
             recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], hostIdentity: provider)
-        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing(http: PairingHTTP()), deviceName: "iPhone") { _, _ in
+        let access = HostServiceAccess.ungated(tokens: tokens, pairing: HostServicePairing.untimed(http: PairingHTTP()), deviceName: "iPhone") { _, _ in
             service.connection()
         }
         guard let connectionCredentials else {
             return HostConnectionFlow(
                 store: store, existing: host, credentials: HostCredentials(secrets: secrets), hostService: access,
-                target: target, makeChannel: ChannelFactory().make, sleep: RecordingSleeper().sleep)
+                target: target, makeChannel: ChannelFactory().make, sleep: approvalPollsImmediately)
         }
         let dependencies = HostConnectionDependencies(
             credentialLifecycle: connectionCredentials, hostService: access, sshCredentials: HostCredentials(secrets: secrets),
             makeChannel: ChannelFactory().make, leftoverClearers: HostLeftoverClearers.production)
-        return HostConnectionFlow(store: store, existing: host, dependencies: dependencies, target: target, sleep: RecordingSleeper().sleep)
+        return HostConnectionFlow(store: store, existing: host, dependencies: dependencies, target: target, sleep: approvalPollsImmediately)
     }
 
     func sshDraft() -> HostConnectionDraft {

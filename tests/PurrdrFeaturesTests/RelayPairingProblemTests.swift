@@ -46,6 +46,7 @@ struct RelayPairingProblemTests {
             (RelayPairingError.hostPublicKeyMissing, .hostCannotPairViaRelay),
             (RelayPairingError.hostPublicKeyInvalid, .somethingWentWrong),
             (RelayPairingError.connectionLost, .connectionLost),
+            (RelayPairingError.hostServiceOutdated, .hostServiceOutdated),
             (RelayPairingError.unexpectedMessage, .somethingWentWrong),
             (RelayConnectionError.deviceLimit, .deviceLimit),
             (RelayConnectionError.closed(code: 4429), .connectionLost),
@@ -67,7 +68,7 @@ struct RelayPairingProblemTests {
         let all: [RelayPairingProblem] = [
             .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .noApproverAvailable, .expired, .denied, .pairingUnavailable,
             .deviceLimit, .hostOffline, .hostBusy, .connectionLost, .appTooOld,
-            .pairingInvalid, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
+            .pairingInvalid, .qrLacksRelay, .hostCannotPairViaRelay, .hostServiceOutdated, .wrongHost, .approvalIncomplete,
             .saveFailed, .somethingWentWrong,
         ]
         #expect(Set(all.map(\.headline)).count == all.count)

@@ -43,6 +43,8 @@ package enum HostErrorText {
             bridgeMessage(error)
         case let error as RelayConnectionError:
             relayMessage(error)
+        case let error as HostPairingError:
+            pairingMessage(error)
         case let error as HostServiceError:
             hostServiceText(error, connection: connection)
         default:
@@ -191,6 +193,24 @@ package enum HostErrorText {
         }
     }
 
+    /// 配對停下來的說明:都要由使用者重新開始。
+    package static func pairingMessage(_ error: HostPairingError) -> String {
+        switch error {
+        case .addressNotSupported:
+            String(localized: "This address can’t be used to pair. On the host, run purrdr pair --wait and use the address it shows.")
+        case .hostServiceOutdated:
+            String(localized: "Purrdr on this host needs an update before you can pair. Update it on the host, then get a new pairing code.")
+        case .stopped:
+            String(localized: "Pairing stopped because the host didn’t answer the way it should. On the host, run purrdr pair --wait to get a new code.")
+        case .timedOut:
+            String(localized: "The host didn’t finish pairing in time. On the host, run purrdr pair --wait to get a new code.")
+        case .denied:
+            String(localized: "The request was declined")
+        case .expired:
+            String(localized: "Time ran out")
+        }
+    }
+
     /// HTTPS 連線方式(主機服務)的說明。權杖失效時引導重新配對。
     package static func hostServiceMessage(_ error: HostServiceError) -> String {
         switch error {
@@ -201,9 +221,9 @@ package enum HostErrorText {
         case .deviceTokenRevoked:
             String(localized: "This device was removed from the host. In Settings > Hosts, open this host to connect again.")
         case .pairingCodeInvalid:
-            String(localized: "This pairing code isn’t valid or was already used. On the host, run purrdr-host-service pair again for a new code.")
+            String(localized: "This pairing code doesn’t work, or nobody can approve this device yet. On the host, run purrdr pair --wait, leave that screen open, and use the new code.")
         case .pairingCodeExpired:
-            String(localized: "This pairing code expired. On the host, run purrdr-host-service pair again for a new code.")
+            String(localized: "This pairing code expired. On the host, run purrdr pair --wait, leave that screen open, and use the new code.")
         case .protocolVersionUnsupported(let supported) where supported.max().map({ $0 < HostServiceProtocol.version }) == true:
             String(localized: "The Purrdr host service on this host is older than this version of Purrdr. Update the host service on the host.")
         case .protocolVersionUnsupported(let supported) where supported.min().map({ $0 > HostServiceProtocol.version }) == true:
