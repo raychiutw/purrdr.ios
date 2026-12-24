@@ -104,6 +104,7 @@ struct PermissionApprovalCard: View {
     /// 這張請求不能在這裡答時的來源顯示名稱:只顯示內容與去哪裡答,不給動作。
     var answerElsewhere: String?
     @State private var sendingChoice: PermissionChoice?
+    @State private var showsFullText = false
     @State private var isTerminalOnly = false
     /// 「拒絕並說明」:說明欄展開與輸入的文字(#900);送出前的機密偵測與送出後的提示。
     @State private var isWritingReason = false
@@ -143,30 +144,38 @@ struct PermissionApprovalCard: View {
     @ViewBuilder
     private func details(_ permission: HostServiceProtocol.PermissionContent) -> some View {
         let preview = ApprovalText.preview(of: permission)
+        // 預覽被截短時,其他對話來源沒有別處能看全文:同一個框改成換行顯示完整內容。
+        let full = ApprovalText.fullText(of: permission, source: card.request.source)
         if !preview.isEmpty {
-            ScrollView(.horizontal) {
-                Text(verbatim: preview)
-                    .font(.purrdr(.codeBlock))
-                    .fixedSize()
-                    .textSelection(.enabled)
-                    .padding(8)
+            Group {
+                if showsFullText, let full {
+                    Text(verbatim: full)
+                        .font(.purrdr(.codeBlock))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding(8)
+                } else {
+                    ScrollView(.horizontal) {
+                        Text(verbatim: preview)
+                            .font(.purrdr(.codeBlock))
+                            .fixedSize()
+                            .textSelection(.enabled)
+                            .padding(8)
+                    }
+                }
             }
             .box(cornerRadius: 8)
             .accessibilityIdentifier("approval.input")
         }
-        // 預覽被截短時,其他對話來源沒有別處能看全文。
-        if let full = ApprovalText.fullText(of: permission, source: card.request.source) {
-            DisclosureGroup("Show Full Text") {
-                Text(verbatim: full)
-                    .font(.purrdr(.codeBlock))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding(8)
-                    .box(cornerRadius: 8)
-                    .accessibilityIdentifier("approval.fullText")
+        if full != nil {
+            Button(showsFullText ? LocalizedStringKey("Hide Full Text") : LocalizedStringKey("Show Full Text")) {
+                showsFullText.toggle()
             }
-            .font(.subheadline)
+            .font(.footnote)
+            .foregroundStyle(.palette(.accentText))
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("approval.fullText")
         }
         // Codex 的 shell 指令帶工作資料夾:讓人知道指令會在哪裡跑。
         if let folder = ApprovalText.workingFolder(of: permission) {
