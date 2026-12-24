@@ -150,7 +150,8 @@ struct HostAgentSourceGuideTests {
         let guide = AgentSourceGuide(AgentSourceStatus(id: "orca", name: "Orca", state: .reconnectRequired))
 
         #expect(guide.steps.map(\.text) == [
-            "On that host, open Terminal or PowerShell, paste this line, then press Enter.",
+            // Orca 自己的終端機一定有 `orca` 指令,一般終端機不一定有。
+            "On that host, open Orca. In Orca, open a new terminal, paste this line, then press Enter.",
             "Copy the link that appears.",
             "In the same window, paste this line, then press Enter.",
             "Paste the link you copied, then press Enter. The link stays hidden while you paste.",
