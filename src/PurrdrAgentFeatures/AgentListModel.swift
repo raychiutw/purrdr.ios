@@ -22,8 +22,8 @@ public final class AgentListModel {
     public func awayTurns(paneID: String, openedAt: Date, now: Date = Date()) async -> Int? {
         guard now.timeIntervalSince(openedAt) >= AwaySummary.threshold,
               let transcripts, let target = snapshot?.agents.first(where: { $0.paneID == paneID })?.transcriptTarget,
-              let file = try? await transcripts.locate(target),
-              let digest = try? await transcripts.awayDigest(path: file.path, since: openedAt, until: now) else { return nil }
+              let location = try? await transcripts.conversationLocation(of: target), let path = location.transcriptPath,
+              let digest = try? await transcripts.awayDigest(path: path, since: openedAt, until: now) else { return nil }
         return digest.turns > 0 ? digest.turns : nil
     }
     private let sleep: Sleep

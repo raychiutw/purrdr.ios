@@ -33,7 +33,8 @@ public struct ShellConversationConnection: ForwardingHostConnection, Conversatio
 
     // MARK: - ConversationChannel
 
-    public func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+    public func openConversation(_ location: ConversationLocation, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+        guard let path = location.transcriptPath else { throw FakeHostConnectionError.unsupported }
         let file = try Self.read(path)
         let page: HostServiceProtocol.ConversationPage
         if let consumed = Self.offset(of: cursor), consumed <= file.size, file.isLineBoundary(consumed) {
@@ -49,8 +50,9 @@ public struct ShellConversationConnection: ForwardingHostConnection, Conversatio
     public func closeConversation(streamID: String) async {}
 
     public func readOlderConversation(
-        path: String, cursor: String, limit: Int, maxBytes: Int?
+        _ location: ConversationLocation, cursor: String, limit: Int, maxBytes: Int?
     ) async throws -> HostServiceProtocol.ConversationPage {
+        guard let path = location.transcriptPath else { throw FakeHostConnectionError.unsupported }
         let file = try Self.read(path)
         guard let end = Self.offset(of: cursor), end <= file.size, file.isLineBoundary(end) else { throw TranscriptReadError.changed }
         let start = file.startOffset(keepingLast: limit, before: end)
@@ -96,7 +98,7 @@ public struct ShellConversationConnection: ForwardingHostConnection, Conversatio
         var readings: [String: PreviewReading] = [:]
         await routing?.notePreviewRead(keys: requests.map(\.key))
         for request in requests {
-            guard let located = try? await locateTranscript(request.target.location) else { continue }
+            guard let location = request.target.location, let located = try? await locateTranscript(location) else { continue }
             let file = try Self.read(located.path)
             let version = PreviewVersion("v\(file.size)")
             if request.knownVersion == version {

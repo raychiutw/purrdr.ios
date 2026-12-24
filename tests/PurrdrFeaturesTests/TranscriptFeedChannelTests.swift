@@ -84,7 +84,7 @@ struct TranscriptFeedChannelTests {
             continuation = nil
         }
 
-        func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+        func openConversation(_ location: ConversationLocation, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
             openedCursors.append(cursor)
             if holdsOpens { await withCheckedContinuation { heldOpens.append($0) } }
             if let openError { throw openError }
@@ -95,7 +95,7 @@ struct TranscriptFeedChannelTests {
 
         func closeConversation(streamID: String) async { closedStreams.append(streamID) }
 
-        func readOlderConversation(path: String, cursor: String, limit: Int, maxBytes: Int?) async throws -> Page {
+        func readOlderConversation(_ location: ConversationLocation, cursor: String, limit: Int, maxBytes: Int?) async throws -> Page {
             olderCursors.append(cursor)
             if holdsOlder { await withCheckedContinuation { heldOlder.append($0) } }
             return olderPages.isEmpty ? Page(reset: false, messages: []) : olderPages.removeFirst()

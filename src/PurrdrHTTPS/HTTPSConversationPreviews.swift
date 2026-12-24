@@ -21,12 +21,14 @@ extension HTTPSHostConnection: ConversationPreviewReading {
         var readings = Dictionary(requests.map { ($0.key, unreadable) }, uniquingKeysWith: { first, _ in first })
         guard !located.isEmpty else { return readings }
         let entries = located.map {
-            HostServiceProtocol.TranscriptPreviewEntry(key: $0.request.key, path: $0.location.path, knownVersion: $0.request.knownVersion?.value)
+            HostServiceProtocol.TranscriptPreviewEntry(
+                key: $0.request.key, path: $0.location.conversation.transcriptPath, conversation: $0.location.conversation.hostReference,
+                knownVersion: $0.request.knownVersion?.value)
         }
         let previews = try await readConversationPreviews(entries)
         let readKeys = Set(previews.map(\.key))
         for (request, _) in located where !readKeys.contains(request.key) {
-            previewLocations[request.target.location] = nil
+            if let location = request.target.location { previewLocations[location] = nil }
         }
         for preview in previews where readings[preview.key] != nil {
             readings[preview.key] = preview.reading

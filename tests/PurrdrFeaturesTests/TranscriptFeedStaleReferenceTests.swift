@@ -33,9 +33,9 @@ struct TranscriptFeedStaleReferenceTests {
             return TranscriptFile(path: TranscriptFeedChannelTests.path, size: 1)
         }
 
-        func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+        func openConversation(_ location: ConversationLocation, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
             opens += 1
-            guard located.contains(path) else { throw TranscriptReadError.invalidReference }
+            guard let path = location.transcriptPath, located.contains(path) else { throw TranscriptReadError.invalidReference }
             let (updates, newContinuation) = AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.makeStream()
             continuation = newContinuation
             return ConversationStream(
@@ -43,7 +43,7 @@ struct TranscriptFeedStaleReferenceTests {
         }
 
         func closeConversation(streamID: String) async {}
-        func readOlderConversation(path: String, cursor: String, limit: Int, maxBytes: Int?) async throws -> Page { Page(reset: false, messages: []) }
+        func readOlderConversation(_ location: ConversationLocation, cursor: String, limit: Int, maxBytes: Int?) async throws -> Page { Page(reset: false, messages: []) }
         func readConversationPreviews(_ entries: [HostServiceProtocol.TranscriptPreviewEntry]) async throws -> [HostServiceProtocol.ConversationPreview] { [] }
         func readConversationSubagent(
             path: String, callID: String, agentID: String?, knownChecksum: String?

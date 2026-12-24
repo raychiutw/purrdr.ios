@@ -42,17 +42,71 @@ public struct TranscriptLocation: Sendable, Equatable, Hashable {
     }
 }
 
-/// 要讀的對話紀錄：方言與位置。由 herdr 回報的 session 參照決定，**永不猜檔**(R-I02)。
+/// 讀哪一段對話:開啟、往前翻、續讀與列表預覽都只認這個型別。
+///
+/// 規則:畫面與 model 不看字串長相判斷是哪一種;需要主機檔案路徑的功能(subagent、workflow、完整工具輸出、
+/// 離開摘要、主機取檔的附檔資料夾)只讀 `transcriptPath`,沒有路徑就不提供。
+/// 不透明參照由主機發給一條連線、重連後換新的(purrdr.host#ADR-0042):app 不解析、不保存(不寫進本機快取),
+/// 也不當成聊天的身分——快取、釘選、靜音、未讀仍以 session 為身分。
+public enum ConversationLocation: Sendable, Hashable {
+    /// herdr 的對話紀錄:主機上的絕對 `.jsonl` 路徑。
+    case transcript(path: String)
+    /// 主機給的不透明對話參照(其他 Agent 來源)。
+    case hostReference(String)
+
+    public var transcriptPath: String? {
+        if case .transcript(let path) = self { path } else { nil }
+    }
+
+    public var hostReference: String? {
+        if case .hostReference(let reference) = self { reference } else { nil }
+    }
+
+    /// 可以交給主機:路徑要通過 `TranscriptReader.isValidPath`,參照只要不是空的。
+    package var isSafe: Bool {
+        switch self {
+        case .transcript(let path): TranscriptReader.isValidPath(path)
+        case .hostReference(let reference): !reference.isEmpty
+        }
+    }
+}
+
+/// 要讀的對話紀錄：方言與位置。由 herdr 回報的 session 參照或主機給的不透明參照決定，**永不猜檔**(R-I02)。
 public struct TranscriptTarget: Sendable, Equatable, Hashable {
+    /// 怎麼取得 `ConversationLocation`:herdr 的要先向主機定位;主機給了不透明參照的直接用。
+    public enum Source: Sendable, Equatable, Hashable {
+        case locate(TranscriptLocation)
+        case hostReference(String)
+    }
+
     public var dialect: TranscriptDialect
-    public var location: TranscriptLocation
+    public var source: Source
     /// 聊天的身分(R-I01):herdr 回報的 session 參照值(id 或路徑)。改變就是另一個聊天。
     public var sessionKey: String
 
     public init(dialect: TranscriptDialect, location: TranscriptLocation, sessionKey: String) {
         self.dialect = dialect
-        self.location = location
+        source = .locate(location)
         self.sessionKey = sessionKey
+    }
+
+    public init(dialect: TranscriptDialect, hostReference: String, sessionKey: String) {
+        self.dialect = dialect
+        source = .hostReference(hostReference)
+        self.sessionKey = sessionKey
+    }
+
+    /// 要向主機定位的位置(herdr);主機給了不透明參照時是 `nil`。
+    public var location: TranscriptLocation? {
+        if case .locate(let location) = source { location } else { nil }
+    }
+
+    /// 可以交給主機讀(不安全的 id、路徑或空參照不讀)。
+    package var isSafe: Bool {
+        switch source {
+        case .locate(let location): location.isSafe
+        case .hostReference(let reference): ConversationLocation.hostReference(reference).isSafe
+        }
     }
 }
 
@@ -61,8 +115,13 @@ extension Agent {
     ///
     /// - kind `id`:必須是安全字元(`^[A-Za-z0-9-]+$`),不符合就拒絕而不是引號化(R-I12)。
     /// - kind `path`:只有設定檔接受路徑參照的 Agent(agy),且必須是絕對、`.jsonl` 結尾、沒有 `..` 段與 NUL／CR／LF 的路徑(§4.0)。
+    /// - 有主機給的不透明參照(`conversationReference`)時直接用它,不定位檔案。
     public var transcriptTarget: TranscriptTarget? {
         guard let dialect = AgentCatalog.profile(forHerdrName: kind).transcript, let session else { return nil }
+        if let conversationReference {
+            guard ConversationLocation.hostReference(conversationReference).isSafe else { return nil }
+            return TranscriptTarget(dialect: dialect, hostReference: conversationReference, sessionKey: session.value)
+        }
         guard let location = dialect.location(kind: session.kind, value: session.value, cwd: cwd ?? ""), location.isSafe else { return nil }
         return TranscriptTarget(dialect: dialect, location: location, sessionKey: session.value)
     }

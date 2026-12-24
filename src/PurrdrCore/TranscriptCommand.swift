@@ -22,8 +22,7 @@ public enum TranscriptCommand {
 
         /// id 或路徑不安全時為 `nil`(不進 shell,R-I12)。
         package init?(_ request: PreviewRequest) {
-            let location = request.target.location
-            guard location.isSafe else { return nil }
+            guard let location = request.target.location, location.isSafe else { return nil }
             self.init(
                 key: request.key, type: location.locator.name, value: location.reference.value,
                 extra: location.locator.usesProjectFolder ? ClaudeTranscript.projectFolder(forCWD: location.cwd) : ""

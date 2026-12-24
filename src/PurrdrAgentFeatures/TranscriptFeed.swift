@@ -94,10 +94,10 @@ package final class TranscriptFeed {
     package private(set) var boundSessionID: String?
     /// 對話紀錄的方言:由綁定時的 Agent 設定檔決定,還沒綁定(例如只從快取還原)時沒有。
     package private(set) var dialect: TranscriptDialect?
-    /// 對話紀錄的路徑，以及開啟視窗前面還有沒有的標記(0 沒有、1 有;游標由主機產生、不進這裡)。
-    private var file: (path: String, windowStart: Int)? {
+    /// 讀的是哪一段對話，以及開啟視窗前面還有沒有的標記(0 沒有、1 有;游標由主機產生、不進這裡)。
+    private var file: (location: ConversationLocation, windowStart: Int)? {
         didSet {
-            guard let path = file?.path, path != oldValue?.path else { return }
+            guard let path = file?.location.transcriptPath, path != oldValue?.location.transcriptPath else { return }
             onPathChange?(path)
         }
     }
@@ -155,8 +155,8 @@ package final class TranscriptFeed {
         self.timings = ChatOpenTimings(sink: timings)
     }
 
-    /// 對話紀錄在主機上的路徑(還沒定位或找不到檔案時是 `nil`)。
-    package var path: String? { file?.path }
+    /// 對話紀錄在主機上的路徑(還沒定位、找不到檔案,或讀的是不透明參照時是 `nil`)。
+    package var path: String? { file?.location.transcriptPath }
     /// 目前持有的全部訊息(往上翻的舊頁加開啟視窗與之後追蹤到的)。
     package var messages: [TranscriptMessage] { olderMessages + recent }
 
@@ -232,7 +232,8 @@ package final class TranscriptFeed {
     /// 列表已知對話目標時,不等主機狀態回來就先找對話檔(#661)。已經定位過就不送;上一輪沒用到的結果丟掉(可能過時)。
     /// 之後 `read` 的目標相同就沿用結果,不同(session 換了)就丟掉重找。
     package func prefetchLocate(_ target: TranscriptTarget) {
-        guard file == nil else { return }
+        // 不透明參照不用定位,沒有東西可以先做。
+        guard file == nil, target.location != nil else { return }
         discardPrefetchedLocate()
         let reader = reader
         let timings = timings
@@ -332,35 +333,35 @@ package final class TranscriptFeed {
     /// 斷線或串流結束後的下一次讀取以記憶體裡的游標重新開啟,主機游標失效時回 `reset` 快照整份換上。
     private func readViaChannel(_ target: TranscriptTarget, channel: any ConversationChannel, savesCache: Bool) async -> ReadResult {
         let generation = generation
-        var attemptedPath: String?
+        var attempted: ConversationLocation?
         do {
             if channelFollow == nil || file == nil {
-                let path = try await channelPath(for: target)
-                attemptedPath = path
+                let location = try await channelLocation(for: target)
+                attempted = location
                 guard isCurrent(generation) else { return .superseded }
                 let limits = readLimits()
                 let cursor = channelCursor
                 let stream = try await timings.timed("conversationOpen") {
                     try await channel.openConversation(
-                        path: path, limit: limits.openLines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil, cursor: cursor)
+                        location, limit: limits.openLines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil, cursor: cursor)
                 }
                 guard isCurrent(generation) else {
                     await channel.closeConversation(streamID: stream.streamID)
                     return .superseded
                 }
                 stopChannelFollow()
-                if file?.path != path { file = (path, 0) }
+                if file?.location != location { file = (location, 0) }
                 await applyChannelPage(stream.page, replacing: cursor == nil || stream.page.reset, generation: generation)
                 guard isCurrent(generation) else {
                     await channel.closeConversation(streamID: stream.streamID)
                     return .superseded
                 }
                 if stream.ended == nil { startChannelFollow(stream, channel: channel, generation: generation) }
-                try await backfillChannelUntilMessages(channel, path: path, generation: generation)
+                try await backfillChannelUntilMessages(channel, location: location, generation: generation)
             }
         } catch {
             guard isCurrent(generation) else { return .superseded }
-            let failure = TranscriptReferenceFailure.classify(error, attemptedPath: attemptedPath)
+            let failure = TranscriptReferenceFailure.classify(error, attempted: attempted)
             releaseFileIfGone(failure)
             if savesCache { await saveCacheIfBound(to: target) }
             return .failed(failure)
@@ -370,15 +371,17 @@ package final class TranscriptFeed {
         return .caughtUp
     }
 
-    /// 對話紀錄的路徑:已定位(含從快取還原)就沿用,否則向主機定位。
-    private func channelPath(for target: TranscriptTarget) async throws -> String {
-        if let path = file?.path { return path }
+    /// 這次要讀哪一段對話:路徑已定位(含從快取還原)就沿用,否則向主機定位。
+    private func channelLocation(for target: TranscriptTarget) async throws -> ConversationLocation {
+        // 參照以 Agent 列表最新給的為準(重連後換新的),不沿用手上的。
+        if case .hostReference(let reference) = target.source { return .hostReference(reference) }
+        if let location = file?.location { return location }
         if let prefetched = prefetchedLocate, prefetched.target == target {
             prefetchedLocate = nil
-            return try await prefetched.task.value.path
+            return .transcript(path: try await prefetched.task.value.path)
         }
         discardPrefetchedLocate()
-        return try await Self.locateTranscript(target, reader: reader, timings: timings).path
+        return .transcript(path: try await Self.locateTranscript(target, reader: reader, timings: timings).path)
     }
 
     private func startChannelFollow(_ stream: ConversationStream, channel: any ConversationChannel, generation: Int) {
@@ -503,7 +506,7 @@ package final class TranscriptFeed {
     }
 
     /// 開啟視窗沒有可讀訊息但前面還有:一頁一頁往前讀到有為止(#418 的通道版),有頁數上限。
-    private func backfillChannelUntilMessages(_ channel: any ConversationChannel, path: String, generation: Int) async throws {
+    private func backfillChannelUntilMessages(_ channel: any ConversationChannel, location: ConversationLocation, generation: Int) async throws {
         var pages = 0
         let epoch = resetEpoch
         let limits = readLimits()
@@ -515,7 +518,7 @@ package final class TranscriptFeed {
             let lines = min(pageLines << min(pages - 1, 4), max(pageLines, Self.maximumBackfillPageLines))
             let page = try await timings.timed("conversationOlder#\(pages)") {
                 try await channel.readOlderConversation(
-                    path: path, cursor: cursor, limit: lines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil)
+                    location, cursor: cursor, limit: lines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil)
             }
             guard isCurrent(generation), epoch == resetEpoch else { return }
             await prependChannelPage(page, generation: generation, epoch: epoch, intoWindow: true)
@@ -524,7 +527,7 @@ package final class TranscriptFeed {
 
     /// 往上翻一頁(`older_cursor`);沒有游標了就是到頂。失敗靜默,過期的頁丟掉。
     private func loadOlderViaChannel(_ channel: any ConversationChannel) async {
-        guard older == .available, let path = file?.path, var cursor = olderCursor else { return }
+        guard older == .available, let location = file?.location, var cursor = olderCursor else { return }
         let generation = generation
         let epoch = resetEpoch
         let maxBytes = readLimits().maxBytes
@@ -533,7 +536,7 @@ package final class TranscriptFeed {
         do {
             while true {
                 let page = try await channel.readOlderConversation(
-                    path: path, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
+                    location, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
                 guard isCurrent(generation), epoch == resetEpoch else { return }
                 // 整頁都是手上已有的訊息(`/branch` 後保留的舊訊息,游標是新快照的):直接讀下一頁,
                 // 翻一次一定看得到新內容或到頂(#1577)。
@@ -624,7 +627,7 @@ package final class TranscriptFeed {
 
     private func restore(_ cached: CachedConversation) {
         boundSessionID = cached.sessionID
-        file = (cached.path, cached.windowStart)
+        file = cached.path.map { (.transcript(path: $0), cached.windowStart) }
         recent = cached.messages
         segments = [(cached.windowStart, cached.messages.count)]
         metadata = cached.metadata
@@ -719,7 +722,7 @@ package final class TranscriptFeed {
         }
         let windowStart = first < segments.count ? segments[first].start : file.windowStart
         return CachedConversation(
-            sessionID: boundSessionID, messages: Array(recent.suffix(count)), metadata: metadata, path: file.path,
+            sessionID: boundSessionID, messages: Array(recent.suffix(count)), metadata: metadata, path: file.location.transcriptPath,
             cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now()
         )
     }
@@ -767,6 +770,9 @@ package final class TranscriptFeed {
 
     // MARK: - 觀察範圍的測試入口(#593)
 
+    /// 有沒有一條還開著的追蹤串流(測試等串流收尾用,不靠時間)。
+    package var isFollowingForTesting: Bool { channelFollow != nil }
+
     package func touchForTesting(_ field: ConversationModel.ObservationIgnoredField, message: TranscriptMessage) {
         switch field {
         case .olderMessages: olderMessages = [message]
@@ -804,9 +810,14 @@ public enum TranscriptReferenceFailure: Error, Equatable {
     /// 主機不認得這個路徑:它不是這條連線定位過的(連線重建後主機端忘了)。放掉路徑重新定位即可。
     case notLocated
 
-    static func classify(_ error: any Error, attemptedPath: String?) -> any Error {
+    static func classify(_ error: any Error, attempted: ConversationLocation?) -> any Error {
         guard case TranscriptReadError.invalidReference = error else { return error }
-        guard let attemptedPath else { return TranscriptReferenceFailure.targetNotSafe }
-        return TranscriptReader.isValidPath(attemptedPath) ? TranscriptReferenceFailure.notLocated : TranscriptReferenceFailure.pathNotSafe
+        switch attempted {
+        case nil: return TranscriptReferenceFailure.targetNotSafe
+        // 主機不認得手上的參照(連線重建):放掉,下一次讀取用 Agent 列表給的新參照。
+        case .hostReference: return TranscriptReferenceFailure.notLocated
+        case .transcript(let path):
+            return TranscriptReader.isValidPath(path) ? TranscriptReferenceFailure.notLocated : TranscriptReferenceFailure.pathNotSafe
+        }
     }
 }
