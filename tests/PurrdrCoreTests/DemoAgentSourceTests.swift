@@ -48,4 +48,26 @@ struct DemoAgentSourceTests {
         #expect(chat.source?.capabilities == [])
         #expect(chat.conversationReference == nil)
     }
+
+    @Test("可用的來源對話能送出與停止:主機只回「收下」,停止後回到閒置")
+    func sendAndStop() async throws {
+        let connection = Self.connection(.available)
+        let chat = try #require(try await connection.readSnapshot().agents.first { $0.source != nil })
+        #expect(chat.source?.capabilities == [.read, .send, .stop])
+        let delivery = PromptDelivery(client: HerdrClient(connection: connection))
+
+        #expect(await delivery.send("Add basil.", to: chat) == .delivered)
+
+        let working = try #require(try await connection.readSnapshot().agents.first { $0.source != nil })
+        #expect(working.status == .working)
+        let reference = try #require(working.conversationReference)
+        let stream = try await connection.openConversation(.hostReference(reference), limit: 40, maxBytes: nil, cursor: nil)
+        #expect(stream.page.messages.count == 4)
+        await connection.closeConversation(streamID: stream.streamID)
+
+        #expect(await delivery.stop(paneID: chat.paneID, session: chat.session?.value, allowsKeyFallback: false) == .requested)
+
+        #expect(try await connection.readSnapshot().agents.first { $0.source != nil }?.status == .idle)
+        await connection.disconnect()
+    }
 }
