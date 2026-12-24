@@ -26,6 +26,8 @@ public struct Agent: Sendable, Equatable, Identifiable {
     public var session: AgentSessionReference?
     /// 所在的 Tab。
     public var tabID: String?
+    /// 主機給的不透明對話參照(其他 Agent 來源,`agents.list` 的 `conversation`);herdr 的 Agent 沒有。見 `ConversationLocation`。
+    public var conversationReference: String?
 
     /// session 的值：本機的釘選、靜音以它為 key。沒有 session 時為 `nil`。
     public var sessionID: String? { session?.value }
@@ -35,7 +37,8 @@ public struct Agent: Sendable, Equatable, Identifiable {
     public init(
         paneID: String, workspaceID: String, kind: String, status: AgentStatus,
         name: String? = nil, terminalTitle: String? = nil, titleIsDefault: Bool? = nil, userTitle: String? = nil, inputPending: Bool = false,
-        workspaceLabel: String? = nil, cwd: String? = nil, session: AgentSessionReference? = nil, tabID: String? = nil
+        workspaceLabel: String? = nil, cwd: String? = nil, session: AgentSessionReference? = nil, tabID: String? = nil,
+        conversationReference: String? = nil
     ) {
         self.paneID = paneID
         self.workspaceID = workspaceID
@@ -50,6 +53,7 @@ public struct Agent: Sendable, Equatable, Identifiable {
         self.cwd = cwd
         self.session = session
         self.tabID = tabID
+        self.conversationReference = conversationReference
     }
 }
 

@@ -117,7 +117,13 @@ public struct TranscriptReader: Sendable {
     /// - Throws: `.absent`(還沒有檔案)、`.unreadable`(權限)、`.ambiguous`(不只一個候選)、`.mismatch`(header 不符)、
     ///   `.invalidReference`(id 或路徑不安全，不執行任何指令)。
     public func locate(_ target: TranscriptTarget) async throws -> TranscriptFile {
-        try await locate(target.location)
+        guard let location = target.location else { throw TranscriptReadError.invalidReference }
+        return try await locate(location)
+    }
+
+    /// 這段對話要怎麼讀:有主機給的不透明參照就直接用,否則向主機定位對話紀錄路徑(錯誤同 `locate`)。
+    public func conversationLocation(of target: TranscriptTarget) async throws -> ConversationLocation {
+        try await target.conversationLocation { try await locate($0).path }
     }
 
     package func locate(_ location: TranscriptLocation) async throws -> TranscriptFile {
@@ -149,8 +155,8 @@ public struct TranscriptReader: Sendable {
 
     /// 開啟聊天:定位並讀以檔案大小為終點的最後 `lines` 行(`maxBytes` 的意義同 `window`)。SSH 一次往返;失敗丟 `TranscriptReadError`。
     public func open(_ target: TranscriptTarget, lines: Int, maxBytes: Int? = nil) async throws -> TranscriptOpening {
-        guard lines > 0, (maxBytes ?? 1) > 0 else { throw TranscriptReadError.invalidReference }
-        let opening = try await connection.openTranscript(target.location, lines: lines, maxBytes: maxBytes ?? 0)
+        guard lines > 0, (maxBytes ?? 1) > 0, let location = target.location else { throw TranscriptReadError.invalidReference }
+        let opening = try await connection.openTranscript(location, lines: lines, maxBytes: maxBytes ?? 0)
         guard Self.isValidPath(opening.file.path) else { throw TranscriptReadError.invalidReference }
         return opening
     }
@@ -350,7 +356,12 @@ public struct PreviewReading: Sendable, Equatable {
     /// 讀到的內容裡最後一則可讀訊息;沒變或新內容沒有可讀訊息時為 `nil`(沿用上次的預覽)。
     public var preview: MessagePreview?
 
-    package init(version: PreviewVersion?, change: Change, preview: MessagePreview?) {
+    /// 這次沒讀成(請求失敗),不是「這個聊天沒有可讀的對話紀錄」:呼叫端保留手上的預覽,下一次再讀。
+    package var isFailed = false
+    package static let failed = PreviewReading(version: nil, change: .whole, preview: nil, isFailed: true)
+
+    package init(version: PreviewVersion?, change: Change, preview: MessagePreview?, isFailed: Bool = false) {
+        self.isFailed = isFailed
         self.version = version
         self.change = change
         self.preview = preview
@@ -362,7 +373,7 @@ extension TranscriptReader {
     /// session id 或路徑不安全的請求略過。回傳 key → 讀取結果;沒有檔案、有歧義或 header 不符(Codex)的聊天不在結果裡。
     /// 連線沒有聊天通道時丟需要更新主機服務。
     public func previewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] {
-        guard requests.contains(where: { TranscriptCommand.PreviewEntry($0) != nil }) else { return [:] }
+        guard requests.contains(where: { $0.target.isSafe }) else { return [:] }
         return try await requireConversation().conversationPreviewReadings(of: requests)
     }
 }
