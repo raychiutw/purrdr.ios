@@ -113,21 +113,7 @@ struct FolderBrowserModelTests {
         #expect(root.path == "/Users/demo", "子層不改動上一層")
     }
 
-    @Test("骨架(#496):第一次列資料夾時是載入中,骨架列數取上次列過的項目數;列完記住新的數量")
-    func skeletonRowCountFollowsLastListing() async throws {
-        let store = InMemorySkeletonRowCountStore()
-        store.save(5, for: .files)
-        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(transport: Uploader()), hostName: "Studio Mac", skeletonRowCounts: store)
-        #expect(model.phase == .loading)
-        #expect(model.loadingRowCount == 5)
-
-        await model.load()
-        #expect(Self.listed(model).count == 2)
-        #expect(model.loadingRowCount == SkeletonLoading.rowCountRange.lowerBound)
-        #expect(store.load(.files) == 2)
-    }
-
-    @Test("骨架(#496):下拉重新整理已經列出的資料夾,讀取中仍顯示原本的列,不退回骨架")
+    @Test("下拉重新整理已經列出的資料夾,讀取中仍顯示原本的列,不退回載入中")
     func refreshKeepsContent() async throws {
         let tree = Self.tree()
         let model = Self.model(tree)

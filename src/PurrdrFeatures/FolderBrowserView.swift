@@ -123,12 +123,14 @@ struct FolderBrowserView: View {
         }
     }
 
-    /// 路徑麵包屑(#273):列表最上面、第一個區段的標頭,每段可點跳到那一層(退回已經 push 的那一層,或推入沒走過的那一層)。
+    /// 路徑列(#273,上一層與麵包屑):列表最上面、第一個區段的標頭,每段可點跳到那一層(退回已經 push 的那一層,或推入沒走過的那一層)。
     @ViewBuilder
     private var breadcrumbBar: some View {
         if !model.breadcrumbs.isEmpty {
-            FolderBreadcrumbBar(crumbs: model.breadcrumbs) { crumb in jump(to: crumb) }
-                .frame(height: 44)
+            FolderPathBar(
+                crumbs: model.breadcrumbs, identifierPrefix: "files",
+                goUp: model.breadcrumbs.dropLast().last.map { parent in { jump(to: parent) } }
+            ) { crumb in jump(to: crumb) }
                 .textCase(nil)
                 .listRowInsets(EdgeInsets())
         }
@@ -150,11 +152,10 @@ struct FolderBrowserView: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            // 第一次列這個資料夾:同形狀的列骨架,列數取上次的數量(#496)。
             List {
                 Group {
                     Section {
-                        FolderSkeletonRows(count: model.loadingRowCount, identifier: "files.loading")
+                        FolderLoadingRow(identifier: "files.loading")
                     } header: { breadcrumbBar }
             
                 }
@@ -470,8 +471,8 @@ struct FolderEntryLabel: View {
 /// 每段是以資料夾命名的按鈕(VoiceOver 可以逐層往上);最後一段是目前的資料夾，不能點。
 struct FolderBreadcrumbBar: View {
     let crumbs: [FolderBreadcrumb]
-    /// UI 測試的識別字開頭(檔案頁 `files.crumb.`、資料夾瀏覽 `folderPicker.crumb.`)。
-    var identifierPrefix = "files.crumb."
+    /// UI 測試的識別字開頭(由 `FolderPathBar` 給)。
+    let identifierPrefix: String
     let go: (FolderBreadcrumb) -> Void
 
     var body: some View {
@@ -502,36 +503,11 @@ struct FolderBreadcrumbBar: View {
                     }
                 }
                 .font(.subheadline)
-                .padding(.horizontal, 16)
             }
             .onChange(of: crumbs, initial: true) { _, crumbs in proxy.scrollTo(crumbs.count - 1, anchor: .trailing) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("files.breadcrumbs")
-    }
-}
-
-extension FolderEntry {
-    /// 列表骨架的佔位項目(`redacted` 畫成灰條)。
-    static func skeletonPlaceholder(_ index: Int) -> FolderEntry {
-        FolderEntry(name: "Folder name placeholder", kind: .folder, size: 1024, modified: nil)
-    }
-}
-
-/// 資料夾列骨架(#496):檔案頁與新增聊天的資料夾挑選共用,整區一個「載入中」。
-struct FolderSkeletonRows: View {
-    let count: Int
-    let identifier: String
-    var label: LocalizedStringKey = "Loading…"
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<count, id: \.self) { index in
-                FolderEntryRow<FolderRoute>(entry: .skeletonPlaceholder(index), route: nil)
-                    .padding(.vertical, 10)
-            }
-        }
-        .skeleton(identifier: identifier, label: label)
     }
 }
 

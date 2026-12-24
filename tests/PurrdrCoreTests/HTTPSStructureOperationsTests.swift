@@ -365,7 +365,7 @@ struct HTTPSStructureOperationsTests {
         let types = service.log.messages.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
             .compactMap { $0["type"] as? String }
         #expect(types.filter { $0 != "hello" } == ["workspace.create", "agent.start", "agent.prompt"])
-        #expect(try Self.sent(service, type: "agent.start")["name"] as? String == "garden-journal")
+        #expect(try Self.sent(service, type: "agent.start")["name"] as? String == "garden-journal-w1-p1")
         #expect(try Self.sent(service, type: "agent.prompt")["pane_id"] as? String == "w1:p1")
         #expect(started == NewChatStarted(workspace: CreatedWorkspace(workspaceID: "w1", rootPaneID: "w1:p1"), sentMessage: true))
     }

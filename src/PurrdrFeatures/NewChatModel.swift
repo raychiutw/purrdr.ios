@@ -20,16 +20,20 @@ public final class FolderPickerModel {
     /// 一開始要列的資料夾(`nil` = 家目錄)。
     public let startPath: String?
 
+    /// 正在讀別的資料夾:`state` 留著目前的內容,結果到了才換。
+    public var isLoading: Bool { reading.isLoading }
+
     private let folders: any NewChatFolderBrowsing
-    /// 正在讀或上次讀失敗的資料夾(重試讀它)。
-    private var requested: String?
+    private let reading = FolderReading()
+    /// 目前這一頁的資料夾:列出來的,或打不開的那個(重試讀它)。
+    private var location: String?
     /// 家目錄(從家目錄開始時第一次列出的資料夾):麵包屑以「~」代表。
     private var home: String?
 
     public init(folders: any NewChatFolderBrowsing, start: String?) {
         self.folders = folders
         startPath = start
-        requested = start
+        location = start
     }
 
     /// 「使用這個資料夾」的值：目前列出的資料夾;還沒讀到或讀失敗時為 `nil`。
@@ -38,14 +42,26 @@ public final class FolderPickerModel {
         return nil
     }
 
-    /// 在根目錄(`/`、`C:\`)或還沒讀到時不能往上。
+    /// ✓:等進行中的讀取結束再給出資料夾;打不開時為 `nil`(畫面顯示原因)。
+    public func confirmedPath() async -> String? {
+        await reading.settle()
+        return chosenPath
+    }
+
+    /// 在根目錄(`/`、`C:\`)或還沒讀到時不能往上;打不開的資料夾可以往上離開。
     public var canGoUp: Bool { navigation.canGoUp }
 
-    private var navigation: FolderNavigation { FolderNavigation(current: chosenPath) }
+    private var navigation: FolderNavigation { FolderNavigation(current: shownPath) }
 
-    /// 讀 `requested`(第一次或重試)。
+    /// 路徑列顯示的資料夾:第一次還在讀時沒有;主機的絕對路徑才能切段(`~/…` 要主機解析過)。
+    private var shownPath: String? {
+        if case .loading = state { return nil }
+        return location.flatMap { HostPathSyntax.isAbsolute($0) ? $0 : nil }
+    }
+
+    /// 讀目前這一頁(第一次或重試)。
     public func load() async {
-        await list(requested)
+        await list(location)
     }
 
     public func open(_ name: String) async {
@@ -59,7 +75,12 @@ public final class FolderPickerModel {
     }
 
     /// 路徑麵包屑(比照檔案頁，實機回報 2026-11-20)。
-    public var breadcrumbs: [FolderBreadcrumb] { FolderBreadcrumb.trail(to: chosenPath, home: home) }
+    public var breadcrumbs: [FolderBreadcrumb] { FolderBreadcrumb.trail(to: shownPath, home: home) }
+
+    /// 標題:目前資料夾的名稱(根目錄是路徑本身);還沒讀到時是 `nil`。
+    public var title: String? {
+        shownPath.map { HostPathSyntax.isRoot($0) ? $0 : (HostPathSyntax.lastComponent($0).map(String.init) ?? $0) }
+    }
 
     /// 點麵包屑的一段：打開那一層。
     public func go(to crumb: FolderBreadcrumb) async {
@@ -68,14 +89,17 @@ public final class FolderPickerModel {
     }
 
     private func list(_ path: String?) async {
-        requested = path
-        state = .loading
-        do {
-            let listing = try await folders.list(path)
-            if path == nil || path?.isEmpty == true, home == nil { home = listing.path }
-            state = .loaded(listing)
-        } catch {
-            state = .failed(DisplayedError(Self.message(for: error), error: error))
+        let folders = folders
+        await reading.read { try await folders.list(path) } apply: { [self] result in
+            switch result {
+            case .success(let listing):
+                if path == nil || path?.isEmpty == true, home == nil { home = listing.path }
+                location = listing.path
+                state = .loaded(listing)
+            case .failure(let error):
+                location = path
+                state = .failed(DisplayedError(Self.message(for: error), error: error))
+            }
         }
     }
 
@@ -321,11 +345,11 @@ public final class NewChatModel {
         }
     }
 
-    /// 續接時第一則訊息可以留空;全新的聊天一定要有。
+    /// 有地方可以開就能開始;第一則訊息都可以留空(進到聊天再打)。
     public var canStart: Bool {
         guard !isStarting, readOnlyReason == nil else { return false }
         if mode == .oldSession { return selectedSession != nil }
-        return (startsShell || !availableAgents.isEmpty) && (selectedWorkspace != nil || !trimmedFolder.isEmpty) && (startsShell || !trimmedMessage.isEmpty)
+        return (startsShell || !availableAgents.isEmpty) && (selectedWorkspace != nil || !trimmedFolder.isEmpty)
     }
 
     /// 讀整台主機最近、沒開著的 session(切到「舊的 session」時)。
@@ -499,7 +523,7 @@ public final class NewChatModel {
         defer { isStarting = false }
         do {
             let started = try await launcher.start(request)
-            // 續接時訊息可以留空:沒有訊息就沒有「沒送出的訊息」。
+            // 訊息可以留空:沒有訊息就沒有「沒送出的訊息」。
             if !startsShell, !started.sentMessage, !trimmedMessage.isEmpty { unsentMessage = trimmedMessage }
             return started.workspace
         } catch {
@@ -586,8 +610,10 @@ public final class NewChatModel {
             String(localized: "The agent quit before it was ready. Try again, or check the host’s terminal. It shows:\n\(Self.lastLines(of: screen))")
         case HerdrError.herdr(code: "demo_unsupported", _):
             String(localized: "The Demo host can’t start new chats. Add your own host to try this.")
+        case HerdrError.herdr(code: "agent_name_taken", _):
+            String(localized: "Another agent on the host is using the same name. Try again.")
         case HerdrError.herdr(_, let message):
-            message
+            String(localized: "Couldn’t start this on the host. It says:\n\(message)")
         case HerdrError.noResponse, HerdrError.malformedResponse, HerdrError.deadlineExceeded:
             String(localized: "Couldn’t reach your agents on this host. Make sure herdr is running there.")
         default:

@@ -42,7 +42,7 @@ extension HostMember {
         let files = capabilities.hostServiceConnection.value
         let model = FolderBrowserModel(
             listing: files.map { HostFilesFolderListing(files: $0) } ?? capabilities.folderListing.value ?? UnavailableFolderListing(),
-            folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts,
+            folders: folders, hostName: environment.roster.name(of: host),
             files: files, downloader: files.map { HostFileManagementDownloader(files: $0, directory: filesBrowseDirectory, usesHostChunkLimit: true) },
             operations: files, isReadOnly: { [state] in state.readOnly.isReadOnly },
             transferSetup: FileTransferSetup(

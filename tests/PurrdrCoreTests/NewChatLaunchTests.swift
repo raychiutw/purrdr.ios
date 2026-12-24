@@ -58,9 +58,9 @@ struct NewChatLaunchTests {
         #expect(executions.map(\.command) == [Self.bridge, Self.bridge])
         // 先解析資料夾(herdr 對不存在的資料夾會默默改用家目錄),以絕對路徑建立;focus:false 不搶桌機焦點。
         #expect(executions[0].stdinText == Self.createLine(cwd: "/Users/demo/ledger"))
-        // agent 名稱是資料夾名的 slug;herdr 等 60 秒;沒有 args。
+        // agent 名稱是資料夾名的 slug 加 pane 編號(同一個資料夾可以同時有好幾個聊天);herdr 等 60 秒;沒有 args。
         #expect(executions[1].stdinText ==
-            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"kind":"claude","name":"ledger","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
+            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"kind":"claude","name":"ledger-w4-p1","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
         #expect(executions.allSatisfy { !$0.stdinText.contains("bypassPermissions") && !$0.stdinText.contains("permission-mode") })
     }
 
@@ -93,7 +93,7 @@ struct NewChatLaunchTests {
         let executions = await host.executions
         #expect(executions[0].stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax Report 2026"))
         #expect(executions[1].stdinText ==
-            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--permission-mode","acceptEdits"],"kind":"claude","name":"tax-report-2026","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
+            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--permission-mode","acceptEdits"],"kind":"claude","name":"tax-report-2026-w4-p1","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
     }
 
     /// #400:herdr 的 Codex 整合與 Codex 共用 daemon 不相容(herdr#4649),Purrdr 啟動的 Codex 帶 `--no-daemon` 才回報得出 session。
@@ -113,7 +113,7 @@ struct NewChatLaunchTests {
         _ = try await Self.launcher(host).start(NewChatRequest(folder: "~/notes", agent: .codex, permissionMode: .bypassPermissions))
 
         #expect(await host.executions[1].stdinText ==
-            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--no-daemon"],"kind":"codex","name":"notes","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
+            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--no-daemon"],"kind":"codex","name":"notes-w4-p1","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
     }
 
     @Test("資料夾不存在：不建立 workspace")
@@ -409,6 +409,22 @@ struct NewChatLaunchTests {
             try await Self.launcher(host).start(NewChatRequest(folder: "~/ledger", agent: .claude))
         }
         #expect(await host.unmetExpectations.isEmpty)
+    }
+
+    @Test("同一個資料夾開兩個新的聊天:agent 名稱不同,herdr 不會以同名拒絕")
+    func sameFolderTwiceUsesDifferentNames() async throws {
+        let host = FakeHost()
+        let launcher = Self.launcher(host)
+        for id in ["w4", "wA"] {
+            await host.expect(Self.bridge, reply: Self.workspaceCreated(id))
+            await host.expect(Self.bridge, reply: Self.agentStarted(pane: "\(id):p1"))
+            _ = try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .claude))
+        }
+
+        let executions = await host.executions
+        try #require(executions.count == 4)
+        #expect(executions[1].stdinText.contains(#""name":"ledger-w4-p1""#))
+        #expect(executions[3].stdinText.contains(#""name":"ledger-wa-p1""#), "herdr 只收小寫")
     }
 
     @Test("重試：同一個資料夾沿用上次建立的 workspace,只重跑 agent.start;換資料夾先關掉上次的 workspace")

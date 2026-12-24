@@ -27,7 +27,6 @@ struct HostMemberEnvironment {
     var diagnosticEvents: @MainActor () -> DiagnosticEvents = { .discarding }
     var publicModelCatalog: (any PublicModelCatalogFetching)?
     var reviewPrompt: @MainActor () -> ReviewPrompt? = { nil }
-    var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     var usageDisplay = UsageDisplaySetting()
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
     /// 各主機的檔案管理開關、同意與「之後再說」(#1136)。

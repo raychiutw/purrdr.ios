@@ -16,14 +16,15 @@ final class NewChatUITests: XCTestCase {
         return app
     }
 
-    /// 瀏覽 Demo 家目錄 → ledger → 空的 reports(說明沒有子資料夾，不是錯誤)→ 點麵包屑、系統返回 → 再進去 → ✓ 使用這個資料夾:
+    /// 瀏覽 Demo 家目錄 → ledger → 空的 reports(說明沒有子資料夾，不是錯誤)→ 點路徑、點「上一層」 → 再進去 → ✓ 使用這個資料夾:
     /// 一次就回到新增聊天頁(不逐層彈回),資料夾顯示在「選擇其他資料夾…」那一列;再選既有 Workspace 開始 → 新增 Tab。
     @MainActor
     func testChooseFolderOnHostReturnsInOneStepThenStartInExistingWorkspaceAddsATab() {
         let app = openNewChat()
         let start = app.buttons["newChat.start"]
         app.scrollIntoView(start, search: .down)
-        XCTAssertFalse(start.isEnabled, "還沒選 Workspace 與訊息時不能開始")
+        XCTAssertFalse(start.isEnabled, "還沒選 Workspace 時不能開始")
+        let disabledStartWidth = start.frame.width
         let chooseFolder = app.buttons["newChat.chooseFolder"]
         XCTAssertTrue(app.scrollIntoView(chooseFolder, search: .both, limit: 8, timeout: 5), "沒有「選擇其他資料夾…」")
         XCTAssertFalse(app.textFields["newChat.folder"].exists, "主機服務夠新時主畫面不放資料夾欄")
@@ -40,10 +41,18 @@ final class NewChatUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5), "空資料夾沒有說明")
         XCTAssertFalse(app.descendants(matching: .any)["folderPicker.error"].firstMatch.exists, "空資料夾不是錯誤")
 
-        // 點麵包屑的上一段回到 ledger(沒有「上一層」按鈕)。
-        XCTAssertFalse(app.buttons["folderPicker.up"].exists)
+        // 點路徑的上一段回到 ledger;再進 reports,按「上一層」也回到 ledger(還在同一頁,不是離開瀏覽)。
         app.buttons["folderPicker.crumb.1"].tap()
         XCTAssertTrue(app.buttons["folderPicker.row.reports"].waitUntilExists(timeout: 5), "點麵包屑沒有回到 ledger")
+        app.buttons["folderPicker.row.reports"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5))
+        let up = app.buttons["folderPicker.up"]
+        XCTAssertTrue(up.isHittable, "沒有「上一層」")
+        XCTAssertEqual(up.label, "Up One Level")
+        XCTAssertGreaterThanOrEqual(up.frame.height, 44, "「上一層」可點範圍不足 44pt")
+        up.tap()
+        XCTAssertTrue(app.buttons["folderPicker.row.reports"].waitUntilExists(timeout: 5), "「上一層」沒有回到 ledger")
+        XCTAssertTrue(app.navigationBars["ledger"].exists, "標題不是目前的資料夾")
         XCTAssertFalse(app.textFields["folderPicker.path"].exists, "選資料夾只靠瀏覽點選,瀏覽頁不放輸入路徑欄")
         app.buttons["folderPicker.row.reports"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5), "點 reports 沒有進到空資料夾")
@@ -57,6 +66,10 @@ final class NewChatUITests: XCTestCase {
         let chosen = app.staticTexts["newChat.chosenFolder"]
         XCTAssertTrue(chosen.waitUntilExists(timeout: 5), "選過的資料夾沒有顯示在那一列")
         XCTAssertEqual(chosen.label, "/Users/demo/ledger/reports")
+        // 第一則訊息還沒打就能開始;按鈕大小和不能按的時候一樣。
+        app.scrollIntoView(start, search: .down)
+        XCTAssertTrue(start.isEnabled, "選好資料夾就該能開始,不必先打訊息")
+        XCTAssertEqual(start.frame.width, disabledStartWidth, accuracy: 1, "開始按鈕能不能按大小不同")
         let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
         app.scrollIntoView(message, search: .down)
         // 剛好捲進畫面的欄位會貼著底部,被 tab bar 上方的「Demo Mode · End Demo」膠囊蓋住:點下去點到膠囊、跳出結束 Demo 的確認,

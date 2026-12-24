@@ -458,11 +458,11 @@ public struct ConversationView: View {
             .emptyStateLabels()
         case .missingSession:
             ContentUnavailableView {
-                Label("Can’t Identify This Chat", systemImage: "questionmark.bubble")
+                Label(model.missingSessionCommand == nil ? "Can’t Identify This Chat" : "No Messages Yet", systemImage: "questionmark.bubble")
             } description: {
                 if let command = model.missingSessionCommand {
                     VStack(spacing: 12) {
-                        Text("This chat can’t be read. On the host, paste the command below to start a new chat.")
+                        Text("Its messages appear here after you send the first message. If you already sent one, paste the command below on the host to start a new chat.")
                         Text(verbatim: command)
                             .font(.purrdr(.command))
                             .textSelection(.enabled)

@@ -94,14 +94,14 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["files.host"].firstMatch.waitUntilExists(timeout: 10), "檔案沒有主機挑選鈕")
         XCTAssertTrue(app.buttons["files.host"].firstMatch.label.contains("Studio Mac"), "檔案不該沿用登入 Shell 的選擇")
 
-        // 檔案頁(#273,原型):資料夾是 push(#620):進兩層、左上「<」返回、麵包屑「~ › ledger」當快速跳層;右上「＋」上傳;沒有「上一層」按鈕。
+        // 檔案頁(#273,原型):資料夾是 push(#620):進兩層、左上「<」返回、麵包屑「~ › ledger」當快速跳層;右上「＋」上傳;路徑列左邊是「上一層」。
         // (Studio Mac 的通道也是 Demo 主機,資料夾相同。)
         let ledger = app.buttons["files.row.ledger"].firstMatch
         XCTAssertTrue(ledger.waitUntilExists(timeout: 10), "沒有列出家目錄")
         XCTAssertTrue(app.descendants(matching: .any)["files.row..zshrc"].firstMatch.exists, "隱藏檔沒有列出")
         XCTAssertEqual(app.topBarTitle("Files").label, "Files", "檔案頁的大標題不是 tab 名稱")
         XCTAssertEqual(app.buttons["files.upload"].firstMatch.label, "Upload File")
-        XCTAssertFalse(app.buttons["files.up"].exists, "不該再有「上一層」按鈕")
+        XCTAssertFalse(app.buttons["files.up"].firstMatch.isEnabled, "家目錄是第一層,「上一層」要停用")
         XCTAssertEqual(app.buttons["files.crumb.0"].firstMatch.label, "Home Folder")
 
         // 進兩層(#620):資料夾是 push,左上「<」回上一層,tab bar 保留,大標題是資料夾名稱。
@@ -118,8 +118,8 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["files.empty"].firstMatch.waitUntilExists(timeout: 10), "空資料夾沒有系統空狀態")
         XCTAssertTrue(app.navigationBars["reports"].exists, "第二層的大標題不是資料夾名稱")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.navigationBars["ledger"].waitUntilExists(timeout: 10), "返回沒有回到 ledger")
+        app.buttons["files.up"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["ledger"].waitUntilExists(timeout: 10), "「上一層」沒有回到 ledger")
         XCTAssertTrue(app.descendants(matching: .any)["files.row.export.csv"].firstMatch.exists)
 
         // 麵包屑當快速跳層:再進 reports,直接點「~」回到第一層。

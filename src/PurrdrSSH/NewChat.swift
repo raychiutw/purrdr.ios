@@ -105,7 +105,7 @@ public struct NewChatRequest: Sendable, Equatable {
         return arguments
     }
 
-    /// herdr 的 agent 名稱：workspace 名稱的 slug(桌機的 `herdr agent list` 看到同名,行為規格 F3.2)。
+    /// herdr 的 agent 名稱的前段：workspace 名稱的 slug(桌機的 `herdr agent list` 認得出是哪個資料夾,行為規格 F3.2;啟動時再接 pane 編號)。
     /// NFKD 後去掉組合符號、小寫、非英數合成 `-`、頭尾修剪;剩下空的用 `chat`,數字開頭的前面加 `chat-`。
     /// 結果一律符合 herdr 的規則：小寫字母開頭、只有小寫英數與 `-`、`_`,1 到 32 字(`maximumAgentNameLength`)。
     public static func agentName(for label: String) -> String {
@@ -267,7 +267,7 @@ public actor NewChatLauncher {
                 workspace = try await step(prefix, "createWorkspace") { try await client.createWorkspace(cwd: folder, label: request.label, tabLabel: request.tabLabel) }
                 pending = .workspace(folder: folder, workspace)
             }
-            name = NewChatRequest.agentName(for: request.label ?? Self.lastComponent(of: folder))
+            name = Self.agentName(for: request.label ?? Self.lastComponent(of: folder), paneID: workspace.rootPaneID)
         case .existingWorkspace(let id):
             // 工作目錄沿用 Workspace 的(herdr 回報的 cwd),不必在主機上解析。
             let tab: CreatedTab
@@ -279,7 +279,7 @@ public actor NewChatLauncher {
                 pending = .tab(tab)
             }
             workspace = CreatedWorkspace(workspaceID: tab.workspaceID, rootPaneID: tab.rootPaneID)
-            name = Self.agentName(forTab: tab, label: request.tabLabel, folder: request.folder)
+            name = Self.agentName(for: request.tabLabel ?? Self.lastComponent(of: request.folder), paneID: tab.rootPaneID)
         }
         if request.launchesShell {
             // Shell 沒有要啟動的 Agent:建好的 Workspace／Tab 就是成品,不留給 discardUnstarted 關掉。
@@ -337,16 +337,12 @@ public actor NewChatLauncher {
         }
     }
 
-    /// 既有 Workspace 的新 Tab:agent 名稱在 herdr 的活著的 agent 裡要唯一([a-z][a-z0-9_-]{0,31}),
-    /// 所以 Workspace 裡原本的 agent 可能已經用了資料夾名,這裡加上 Tab 編號(`t3`)。
-    /// herdr 的 Tab 編號到 10 以後是大寫字母(`w1:tA`),名稱不接受大寫，所以轉成小寫;加上編號後仍在 32 字內。
-    private static func agentName(forTab tab: CreatedTab, label: String?, folder: String) -> String {
-        let rawSuffix = tab.tabID.split(separator: ":").last.map { $0.lowercased() } ?? ""
-        let cleaned = String(rawSuffix.unicodeScalars.filter { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_") })
-        let suffix = String((cleaned.isEmpty ? "tab" : cleaned).prefix(8))
-        let base = NewChatRequest.trimmed(
-            NewChatRequest.agentName(for: label ?? lastComponent(of: folder)),
-            to: NewChatRequest.maximumAgentNameLength - 1 - suffix.count)
+    /// 啟動用的 agent 名稱:名稱的 slug 接 pane 編號(`ray`、`w5:p1` → `ray-w5-p1`)。
+    /// herdr 要求活著的 agent 名稱不重複,同一個資料夾可以同時有好幾個聊天(不同 Workspace 或 Tab),所以不論開在哪裡都用整個 pane 編號區別。
+    /// herdr 的編號到 10 以後是大寫字母(`wA:pG`),名稱只收小寫;加上編號後仍在 32 字內。
+    private static func agentName(for label: String, paneID: String) -> String {
+        let suffix = String(NewChatRequest.agentName(for: paneID).suffix(16))
+        let base = NewChatRequest.trimmed(NewChatRequest.agentName(for: label), to: NewChatRequest.maximumAgentNameLength - 1 - suffix.count)
         return "\(base)-\(suffix)"
     }
 

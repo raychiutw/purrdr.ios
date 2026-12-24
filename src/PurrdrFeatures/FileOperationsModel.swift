@@ -272,7 +272,8 @@ public final class FileOperationsModel {
     }
 
     public func confirmTransfer() async {
-        guard let transfer, let destination = transfer.picker.path, transferProblem == nil, !isWorking,
+        await transfer?.picker.settle()
+        guard let transfer, transfer.picker.canChoose, let destination = transfer.picker.path, transferProblem == nil, !isWorking,
             let paths = self.paths(for: transfer.names)
         else { return }
         self.transfer = nil

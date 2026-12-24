@@ -39,7 +39,7 @@ struct SkeletonLoadingTests {
         #expect(memory.load(.agentList) == nil)
         memory.save(4, for: .agentList)
         #expect(memory.load(.agentList) == 4)
-        #expect(memory.load(.files) == nil)
+        #expect(memory.load(.newChatSessions) == nil)
 
         let suite = "SkeletonLoadingTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
