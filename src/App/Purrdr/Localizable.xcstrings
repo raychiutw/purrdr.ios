@@ -7328,6 +7328,17 @@
         }
       }
     },
+    "Enter the port under Enter It Manually to see the steps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「手動輸入」填上 Port，就會看到步驟。"
+          }
+        }
+      }
+    },
     "Enter the new code here." : {
       "extractionState" : "manual",
       "localizations" : {

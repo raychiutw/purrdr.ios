@@ -719,8 +719,9 @@ public final class AddHostGuideModel {
     /// 沒有步驟可列時,放在步驟位置的說明。
     public var stepsHint: String? {
         guard pairInstructions.isEmpty else { return nil }
-        return addressSource == .typed("")
-            ? String(localized: "Enter the IP or URL under Enter It Manually to see the steps.")
+        if addressSource == .typed("") { return String(localized: "Enter the IP or URL under Enter It Manually to see the steps.") }
+        return portSource == .typed("") && !pairAddress.isEmpty
+            ? String(localized: "Enter the port under Enter It Manually to see the steps.")
             : String(localized: "Enter the address to see the steps.")
     }
 

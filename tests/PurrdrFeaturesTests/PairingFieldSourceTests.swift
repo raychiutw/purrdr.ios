@@ -137,4 +137,17 @@ struct PairingFieldSourceTests {
             #expect(form.port == "443")
         }
     }
+
+    @Test("只清空 Port:步驟位置請使用者填 Port,填回就看到步驟")
+    func clearedPortHint() async throws {
+        let model = try await Scope.atPair().model
+        model.pairingRoute = .ownAddress
+        model.pairAddress = "192.168.1.20"
+        model.pairPort = ""
+        #expect(model.pairInstructions.isEmpty)
+        #expect(model.stepsHint == "Enter the port under Enter It Manually to see the steps.")
+        model.pairPort = "47821"
+        #expect(model.stepsHint == nil)
+        #expect(!model.pairInstructions.isEmpty)
+    }
 }
