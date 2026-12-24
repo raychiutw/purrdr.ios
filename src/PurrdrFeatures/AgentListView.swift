@@ -501,7 +501,7 @@ struct ConversationScreen: View {
                 // 終端機模式的頂列由終端機畫面自己放(只有「聊天」與字級,#1193)。
                 if terminal == nil {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        if model.features.usage { usageRing }
+                        usageRing
                         terminalButton.iconMonochrome()
                         moreMenu.iconMonochrome()
                     }
@@ -574,8 +574,12 @@ struct ConversationScreen: View {
         var agentKind: String?
     }
 
+    /// 用量只有 herdr 的對話有。
+    @ViewBuilder
     private var usageRing: some View {
-        UsageRingButton(data: usageRingData)
+        if model.features.usage {
+            UsageRingButton(data: usageRingData)
+        }
     }
 
     private var usageRingData: UsageRingData {
