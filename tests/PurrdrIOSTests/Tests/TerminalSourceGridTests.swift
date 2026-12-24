@@ -52,6 +52,24 @@ struct TerminalSourceGridTests {
         #expect(panner.contentOffset == .zero)
     }
 
+    @Test("使用者自己平移後暫停跟隨,打字或貼上後恢復")
+    func panningPausesFollowing() throws {
+        let (_, screen) = makeScreen()
+        screen.sourceGrid = TerminalGrid(columns: 160, rows: 50)
+        let panner = try #require(screen.panner)
+
+        screen.scrollViewWillBeginDragging(panner)
+        screen.terminalView.feed(text: "\u{1B}[50;150Hx")
+        screen.terminalDisplayDidUpdate()
+
+        #expect(panner.contentOffset == .zero)
+
+        screen.userTyped()
+        screen.layoutIfNeeded()
+
+        #expect(panner.contentOffset.x > 0)
+    }
+
     @Test("手機持有尺寸:沒有外層捲動,視圖寬度跟著容器")
     func deviceOwnedUnchanged() {
         let (_, screen) = makeScreen()

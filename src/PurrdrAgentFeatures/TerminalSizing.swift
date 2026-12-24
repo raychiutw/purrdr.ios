@@ -1,3 +1,5 @@
+import PurrdrCore
+
 /// 終端機畫面的格數由誰決定(purrdr.host#ADR-0042)。
 public enum TerminalSizing: Sendable, Equatable {
     /// 手機持有:以手機的格數接上、跟著畫面改尺寸(herdr 的 Pane)。
@@ -23,4 +25,37 @@ public protocol SourceSizedTerminal: AnyObject {
     var sizing: TerminalSizing { get }
     /// 來源持有尺寸時,格數改變會在那批輸出交給畫面之前呼叫;要在 `attach` 之前登記。
     func attachSourceGrid(_ renderer: @escaping (TerminalGrid) -> Void)
+    /// 畫面在的期間跟著主機的 Agent 清單,確認打字的對象還是同一個 Agent。
+    func watchSourceAgent() async
+}
+
+/// 首次打開來源終端機時記下的 Agent。主機的 pane id 是來源分頁格位的雜湊,同一格可以換成別的對話,
+/// 所以接回與繼續打字都要比對 session(沒有 session 就記「沒有」)。
+public struct SourceAgentPin: Equatable, Sendable {
+    public enum Verdict: Equatable, Sendable {
+        case same, replaced, gone
+        /// 來源沒開:清單上沒有終端機能力,無從判斷是不是同一個。
+        case unavailable
+    }
+
+    private let kind: String
+    private var session: AgentSessionReference?
+
+    public init(_ agent: Agent) {
+        kind = agent.kind
+        session = agent.session
+    }
+
+    public func verdict(_ agent: Agent?) -> Verdict {
+        guard let agent else { return .gone }
+        guard agent.source?.capabilities.contains(.terminal) == true else { return .unavailable }
+        return agent.kind == kind && agent.session == session ? .same : .replaced
+    }
+
+    /// 只在連著的時候呼叫:開啟時還沒有 session、看著它出現,是同一個對話;沒看著的期間出現的無法證明。
+    public mutating func adoptSession(from agent: Agent?) {
+        guard session == nil, let agent, agent.kind == kind,
+              agent.source?.capabilities.contains(.terminal) == true else { return }
+        session = agent.session
+    }
 }

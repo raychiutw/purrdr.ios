@@ -47,7 +47,7 @@ struct WindowDetailContent: View {
     var body: some View {
         if let route, let title = hosts.agentList.terminalTitle(of: route) {
             // agent 以外的 pane(Spaces 的終端機列、版面圖的終端機方塊):開它的 Pane 終端機(#40)。
-            PaneTerminalScreen(model: hosts.member(for: route.host).terminal(paneID: route.paneID, title: title))
+            PaneTerminalScreen(model: hosts.member(for: route.host).terminal(paneID: route.paneID, title: title, sizing: .deviceOwned))
         } else if let route {
             ConversationScreen(
                 model: hosts.member(for: route.host).conversation(route, sessionID: hosts.agentList.sessionID(of: route)),
@@ -121,7 +121,7 @@ private struct PaneWindowContent: View {
             .onAppear { hosts.agentList.chatAppeared(route) }
             .onDisappear { hosts.agentList.chatDisappeared(route) }
         case .terminal:
-            PaneTerminalScreen(model: hosts.member(for: route.host).terminal(paneID: route.paneID, title: window.title))
+            PaneTerminalScreen(model: hosts.member(for: route.host).terminal(paneID: route.paneID, title: window.title, sizing: .deviceOwned))
         }
     }
 

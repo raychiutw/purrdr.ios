@@ -225,6 +225,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private var outbox: AsyncStream<Outgoing>.Continuation?
     /// 每開一條新連線加一;舊連線晚到的事件依此丟棄。
     private var generation = 0
+    private var pin: SourceAgentPin?
+    private var sourceVerdict: SourceAgentPin.Verdict?
+    private let sourceUpdates: HostUpdates?
     /// 目前這條連線的 frame `seq` 斷號偵測(#897);每次連線重置。
     private var frameSequence = TerminalFrameSequence()
     /// 是自己放開的(離開畫面)，回來時 `resume()` 才接回;連線中斷、被接管都不算。
@@ -264,8 +267,10 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
         systemFontSize: @escaping () -> Double = { TerminalFontSize.default },
         diagnosticEvents: DiagnosticEvents? = nil,
-        statusBarPreferences: any TerminalStatusBarPreferenceStore = InMemoryTerminalStatusBarPreferenceStore()
+        statusBarPreferences: any TerminalStatusBarPreferenceStore = InMemoryTerminalStatusBarPreferenceStore(),
+        sourceUpdates: HostUpdates? = nil
     ) {
+        self.sourceUpdates = sourceUpdates
         self.diagnosticEvents = diagnosticEvents
         self.statusBarPreferences = statusBarPreferences
         hidesCLIStatusBar = statusBarPreferences.hidesCLIStatusBar
@@ -280,6 +285,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     }
 
     // MARK: - 狀態
+
+    /// 來源持有尺寸時,有沒有接上主機清單(沒接上,換了對話不會停止輸入)。
+    package var watchesSourceAgent: Bool { sourceUpdates != nil }
 
     public var statusText: String {
         switch status {
@@ -318,7 +326,15 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         }
     }
 
-    public var canReconnect: Bool { status == .disconnected && !isSuspended }
+    /// 來源終端機結束後,只有最新清單上仍是同一個 Agent 才給重新連線。
+    public var canReconnect: Bool {
+        guard !isSuspended else { return false }
+        return switch status {
+        case .disconnected: true
+        case .ended, .unavailable: sizing == .sourceOwned && sourceVerdict == .same
+        default: false
+        }
+    }
     /// 只有被拒或被接管時才提供接管——首次開啟與重新連線都不自動搶(行為規格 §6.3)。
     public var canTakeOver: Bool { status == .inUse || status == .takenOver }
     /// 按鍵列與貼上是否可用。唯讀裝置只能看。
@@ -406,16 +422,94 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         heldFrames = nil
         clearPendingScrolls()
         generation += 1
-        outbox?.yield(.release)
-        outbox?.finish()
-        outbox = nil
-        releaseTask = connectTask
+        releaseControl()
         switch status {
         case .connecting, .connected:
             status = .disconnected
             isSuspended = true
         default: break
         }
+    }
+
+    /// 放開控制:這一代的事件不再理會,release 送完由 `released()` 等。
+    private func releaseControl() {
+        generation += 1
+        outbox?.yield(.release)
+        outbox?.finish()
+        outbox = nil
+        releaseTask = connectTask
+    }
+
+    // MARK: - 來源的同一個 Agent
+
+    public func watchSourceAgent() async {
+        guard sizing == .sourceOwned, let updates = sourceUpdates else { return }
+        async let _: Void = updates.liveUpdates.attach()
+        for await agent in updates.changes(for: paneID) { await agentDidChange(agent) }
+    }
+
+    /// 清單上這個 Pane 的 Agent 變了。清單可能比連線時讀到的舊,不符時以最新快照確認才動手。
+    package func agentDidChange(_ agent: Agent?) async {
+        guard sizing == .sourceOwned, pin != nil else { return }
+        if status == .connected { pin?.adoptSession(from: agent) }
+        if pin?.verdict(agent) == .same {
+            settle(.same)
+        } else {
+            await confirmSourceAgent()
+        }
+    }
+
+    private func confirmSourceAgent() async {
+        let agent: Agent?
+        do {
+            agent = try await client.currentAgent(paneID: paneID)
+        } catch {
+            return // 讀不到快照時不下結論。
+        }
+        guard let pin else { return }
+        settle(pin.verdict(agent))
+    }
+
+    private func settle(_ verdict: SourceAgentPin.Verdict) {
+        sourceVerdict = verdict
+        switch verdict {
+        case .replaced, .gone:
+            releaseControl()
+            isSuspended = false
+            status = .unavailable(Self.refusal(for: verdict))
+        case .same:
+            // 之前不在清單上、現在回來了:改回「已結束」,給重新連線。
+            if status == .unavailable(Self.refusal(for: .gone)) { status = .ended }
+        case .unavailable:
+            break
+        }
+    }
+
+    private static func refusal(for verdict: SourceAgentPin.Verdict) -> String {
+        verdict == .replaced
+            ? String(localized: "This tab now has a different conversation. Go back to the chat list and open it again.")
+            : String(localized: "This agent is no longer there. Go back to the chat list and open it again.")
+    }
+
+    /// 連線前讀最新快照:第一次記下這個 Agent,之後必須還是它。回傳要不要接上。
+    private func mayAttach(generation: Int) async -> Bool {
+        let agent: Agent?
+        do {
+            agent = try await client.currentAgent(paneID: paneID)
+        } catch {
+            finish(.disconnected, generation: generation)
+            return false
+        }
+        guard self.generation == generation else { return false }
+        if pin == nil, let agent, agent.source?.capabilities.contains(.terminal) == true { pin = SourceAgentPin(agent) }
+        let verdict = pin?.verdict(agent) ?? (agent == nil ? .gone : .unavailable)
+        sourceVerdict = verdict
+        switch verdict {
+        case .same: return true
+        case .unavailable: finish(.disconnected, generation: generation)
+        case .replaced, .gone: finish(.unavailable(Self.refusal(for: verdict)), generation: generation)
+        }
+        return false
     }
 
     private func connect(takeover: Bool) {
@@ -440,6 +534,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         releaseTask = nil
         connectTask = Task { [weak self] in
             await previousRelease?.value
+            if self?.sizing == .sourceOwned, await self?.mayAttach(generation: generation) != true { return }
             let connection: PaneTerminalConnection
             do {
                 connection = try await client.control(
@@ -503,6 +598,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             noteUnknown(reason)
             endedWithUnknownReason = reason == .unknown
             finish(Self.status(for: reason, sizing: sizing), generation: generation)
+            confirmAfterEnding()
         case .disconnected:
             finish(.disconnected, generation: generation)
         case .failed(let reason, _, let message):
@@ -511,7 +607,15 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
             bannerDetails = trimmed.isEmpty ? nil : trimmed
             finish(Self.failureStatus(for: reason), generation: generation)
+            confirmAfterEnding()
         }
+    }
+
+    /// 主機說終端機結束了:讀一次最新快照,仍是同一個 Agent 才給重新連線。
+    private func confirmAfterEnding() {
+        guard sizing == .sourceOwned, status != .disconnected else { return }
+        sourceVerdict = nil
+        Task { await confirmSourceAgent() }
     }
 
     /// 主機認不得的結束原因:只記類別,不記原文。
@@ -540,7 +644,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         case .takenOver: .takenOver
         case .alreadyAttached: .inUse
         case .notFound where sizing == .sourceOwned:
-            .unavailable(String(localized: "This agent is no longer there. Go back to the chat list and open it again."))
+            .unavailable(refusal(for: .gone))
         case .notFound: .unavailable(String(localized: "This pane no longer exists on the host."))
         case .exited: .ended
         // 原因不明(主機認不得):與自己放開的 detached 同樣可以重新連線,但畫面文字不同(`endedWithUnknownReason`)。

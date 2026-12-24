@@ -22923,6 +22923,17 @@
         }
       }
     },
+    "This tab now has a different conversation. Go back to the chat list and open it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個分頁現在是別的對話。請回到聊天列表重新開啟。"
+          }
+        }
+      }
+    },
     "This token can’t see a Cloudflare account" : {
       "extractionState" : "manual",
       "localizations" : {

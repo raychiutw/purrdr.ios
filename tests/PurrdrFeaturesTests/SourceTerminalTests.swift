@@ -10,6 +10,19 @@ import Testing
 struct SourceTerminalTests {
     static let fixture = "01-handshake-echo-release.stdout.ndjson"
 
+    nonisolated static func agent(
+        session: String? = "s1", kind: String = "codex", capabilities: Set<ConversationCapability> = [.terminal]
+    ) -> Agent {
+        Agent(
+            paneID: "nimbus:1", workspaceID: nil, kind: kind, status: .idle,
+            session: session.map { AgentSessionReference(kind: "id", value: $0) },
+            source: ConversationSource(id: "nimbus", name: "Nimbus", capabilities: capabilities))
+    }
+
+    static func stubAgent(_ agent: Agent?, on connection: FakeHostConnection) async {
+        await connection.stub(snapshot: HostSnapshot(version: "0.9.5", agents: agent.map { [$0] } ?? []))
+    }
+
     /// 畫面收到的東西,依送達順序:格數一定要在那批 bytes 之前。
     final class Recorder {
         enum Item: Equatable { case grid(TerminalGrid), output }
@@ -31,9 +44,10 @@ struct SourceTerminalTests {
 
     static func connected(
         _ sizing: TerminalSizing = .sourceOwned, readOnly: Bool = false, replay: FakeHostConnection.PaneTerminalReplayStub? = nil,
-        ending: PaneTerminalEvent? = nil
+        ending: PaneTerminalEvent? = nil, agent: Agent = agent(), later: [Agent?] = []
     ) async -> (FakeHostConnection, PaneTerminalModel, Recorder) {
         let connection = FakeHostConnection()
+        for next in [agent] + later { await stubAgent(next, on: connection) }
         await connection.expectPaneTerminal(replaying: fixture, readOnly: readOnly, replay: replay, ending: ending)
         let (model, recorder) = model(connection, sizing: sizing)
         model.viewDidResize(columns: 30, rows: 50)
@@ -153,12 +167,153 @@ struct SourceTerminalTests {
         let (connection, model, _) = await Self.connected(ending: .disconnected)
         #expect(model.bannerText == "The connection dropped. Reconnect when the app on your host is running again.")
         await connection.expectPaneTerminal(replaying: Self.fixture)
+        await Self.stubAgent(Self.agent(), on: connection)
 
         model.reconnect()
         await PaneTerminalModelTests.eventually { model.status == .connected }
 
         #expect(await connection.paneTerminalOpenings.map(\.target) == ["nimbus:1", "nimbus:1"])
         #expect(await connection.paneTerminalInputs.isEmpty)
+    }
+}
+
+/// 主機的 pane id 是來源分頁格位的雜湊,不是 Agent 身分:換了對話就不能接,也不能把字打進去(#1607)。
+@MainActor
+@Suite("來源終端機認的是同一個 Agent")
+struct SourceTerminalIdentityTests {
+    typealias Base = SourceTerminalTests
+
+    nonisolated static let replaced = "This tab now has a different conversation. Go back to the chat list and open it again."
+    nonisolated static let gone = "This agent is no longer there. Go back to the chat list and open it again."
+
+    struct Row: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var pinnedSession: String?
+        var current: Agent?
+        var expected: SourceAgentPin.Verdict
+    }
+
+    @Test("比對首次開啟記下的 Agent", arguments: [
+        Row(testDescription: "同一個 session", pinnedSession: "s1", current: Base.agent(), expected: .same),
+        Row(testDescription: "兩邊都沒有 session", pinnedSession: nil, current: Base.agent(session: nil), expected: .same),
+        Row(testDescription: "換了 session", pinnedSession: "s1", current: Base.agent(session: "s2"), expected: .replaced),
+        Row(testDescription: "session 不見了", pinnedSession: "s1", current: Base.agent(session: nil), expected: .replaced),
+        Row(testDescription: "沒看著的期間才出現 session:無法證明是同一個", pinnedSession: nil, current: Base.agent(), expected: .replaced),
+        Row(testDescription: "換了種類", pinnedSession: "s1", current: Base.agent(kind: "claude"), expected: .replaced),
+        Row(testDescription: "不在清單上", pinnedSession: "s1", current: nil, expected: .gone),
+        Row(testDescription: "來源沒開(沒有終端機能力):不判斷身分", pinnedSession: "s1",
+            current: Base.agent(session: nil, capabilities: []), expected: .unavailable),
+    ])
+    func verdict(_ row: Row) {
+        let pin = SourceAgentPin(Base.agent(session: row.pinnedSession))
+
+        #expect(pin.verdict(row.current) == row.expected)
+    }
+
+    @Test("連著的時候才出現的 session 是同一個對話的,記下來;之後換了才算別的")
+    func adoptsSessionWhileWatching() {
+        var pin = SourceAgentPin(Base.agent(session: nil))
+
+        pin.adoptSession(from: Base.agent(session: "s1"))
+
+        #expect(pin.verdict(Base.agent()) == .same)
+        pin.adoptSession(from: Base.agent(session: "s2"))
+        #expect(pin.verdict(Base.agent(session: "s2")) == .replaced)
+    }
+
+    @Test("重新連線前先比對最新快照:不是同一個就不接", arguments: [
+        ("別的對話", Optional(Base.agent(session: "s2")), replaced),
+        ("不在了", nil, gone),
+    ])
+    func reconnectRefusesOthers(_ name: String, current: Agent?, banner: String) async {
+        let (connection, model, _) = await Base.connected(ending: .disconnected)
+        await connection.expectPaneTerminal(replaying: Base.fixture)
+        await Base.stubAgent(current, on: connection)
+
+        model.reconnect()
+        await PaneTerminalModelTests.eventually { model.bannerText == banner }
+
+        #expect(model.bannerText == banner)
+        #expect(!model.canReconnect)
+        #expect(await connection.paneTerminalOpenings.count == 1)
+    }
+
+    @Test("連著時快照顯示換了對話:停止輸入並放開")
+    func replacedWhileConnected() async {
+        let (connection, model, _) = await Base.connected()
+
+        await Base.stubAgent(Base.agent(session: "s2"), on: connection)
+
+        await model.agentDidChange(Base.agent(session: "s2"))
+        model.press(.enter)
+        model.type(Data("x".utf8))
+        await model.released()
+
+        #expect(model.bannerText == Self.replaced)
+        #expect(!model.isInteractive)
+        #expect(!model.canReconnect)
+        #expect(await connection.paneTerminalInputs.isEmpty)
+        #expect(await connection.paneTerminalReleaseCount >= 1)
+    }
+
+    @Test("連著時來源暫時沒開、或首次還沒有 session 後來才有:不中斷", arguments: [
+        (Base.agent(), Base.agent(session: nil, capabilities: [])),
+        (Base.agent(session: nil), Base.agent()),
+    ])
+    func keepsConnected(first: Agent, later: Agent) async {
+        let (connection, model, _) = await Base.connected(agent: first)
+        await Base.stubAgent(later, on: connection)
+
+        await model.agentDidChange(later)
+
+        #expect(model.isInteractive)
+    }
+
+    @Test("主機回找不到或已結束:最新快照仍是同一個 Agent 才給重新連線", arguments: [
+        (TerminalCloseReason.notFound, Optional(Base.agent()), true),
+        (.exited, Base.agent(), true),
+        (.exited, Base.agent(session: "s2"), false),
+        (.notFound, nil, false),
+        (.notFound, Base.agent(capabilities: []), false),
+    ])
+    func reconnectAfterTheSourceRestarted(reason: TerminalCloseReason, current: Agent?, offered: Bool) async {
+        let (_, model, _) = await Base.connected(ending: .closed(reason), later: [current])
+
+        await PaneTerminalModelTests.eventually { model.canReconnect == offered && model.status != .connecting }
+
+        #expect(model.canReconnect == offered)
+    }
+
+    @Test("清單是舊的、最新快照仍是同一個:不動手")
+    func staleListValueIsConfirmed() async {
+        let (connection, model, _) = await Base.connected()
+        await Base.stubAgent(Base.agent(), on: connection)
+
+        await model.agentDidChange(Base.agent(session: nil))
+
+        #expect(model.isInteractive)
+        #expect(await connection.unmetStubs.isEmpty)
+    }
+
+    @Test("斷線期間才出現的 session 沒看著:接回時不認")
+    func sessionAppearingWhileDisconnectedIsNotAdopted() async {
+        let (connection, model, _) = await Base.connected(ending: .disconnected, agent: Base.agent(session: nil))
+        await Base.stubAgent(Base.agent(), on: connection)
+
+        await model.agentDidChange(Base.agent())
+
+        #expect(model.bannerText == Self.replaced)
+        #expect(!model.canReconnect)
+    }
+
+    @Test("herdr 的 Pane 不讀快照比對")
+    func deviceOwnedSkipsTheCheck() async {
+        let (connection, model, _) = await Base.connected(.deviceOwned)
+
+        await model.agentDidChange(nil)
+
+        #expect(model.isInteractive)
+        #expect(await connection.unmetStubs == ["session.snapshot"])
     }
 }
 

@@ -95,6 +95,7 @@ public struct TerminalSessionView: View {
                 }
             }
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
+            .task { await (model as? any SourceSizedTerminal)?.watchSourceAgent() }
             // confirmationDialog:anchor 原因:由導覽列的「關閉」按鈕(terminal.close)觸發,不是畫面內的 Button,掛在這個畫面上
             .confirmationDialog("Close this terminal?", isPresented: $confirmsClose, titleVisibility: .visible) {
                 Button("Close Terminal", role: .destructive) { model.closeSession() }
@@ -829,7 +830,8 @@ struct TerminalScreen: UIViewRepresentable {
             view?.setNeedsDisplay()
             handle?.focusChanged(focused)
         }
-        screen.textInput.onSend = { [model, weak view] input in
+        screen.textInput.onSend = { [model, weak view, weak screen] input in
+            screen?.userTyped()
             switch input {
             case .bytes(let bytes): model.type(bytes)
             case .key(let key, let modifiers, let applicationCursor): model.press(key, adding: modifiers, applicationCursor: applicationCursor)
@@ -1193,7 +1195,7 @@ final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
     /// 來源持有尺寸時包住終端機視圖的捲動容器:畫面比手機大時可上下左右移動。
     private(set) var panner: UIScrollView?
     /// 上次為它捲動過的游標位置;沒變就不動,使用者自己移開的畫面不被拉回去。
-    private var revealedCursor: CGRect?
+    private var cursorFollow = TerminalCursorFollow()
     private var viewport = TerminalKeyboardViewport()
     private var keyboardVisible = false
     private var keyboardObservers: [any NSObjectProtocol] = []
@@ -1259,16 +1261,26 @@ final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
     private func revealCursor(cell: CGSize) {
         guard let panner, !panner.isDragging, !panner.isDecelerating else { return }
         let cursor = terminalView.getTerminal().getCursorLocation()
-        let rect = CGRect(x: CGFloat(cursor.x) * cell.width, y: CGFloat(cursor.y) * cell.height, width: cell.width, height: cell.height)
         // 可視範圍變了(鍵盤升降、旋轉)也要重新讓游標露出。
-        let key = rect.offsetBy(dx: panner.bounds.width * 10_000, dy: (panner.bounds.height - obscuredBottom) * 10_000)
-        guard key != revealedCursor else { return }
-        revealedCursor = key
+        let target = TerminalCursorFollow.Target(
+            column: cursor.x, row: cursor.y, width: panner.bounds.width, height: panner.bounds.height - obscuredBottom)
+        guard cursorFollow.shouldReveal(target) else { return }
+        let rect = CGRect(x: CGFloat(cursor.x) * cell.width, y: CGFloat(cursor.y) * cell.height, width: cell.width, height: cell.height)
         panner.scrollRectToVisible(rect, animated: false)
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         placeTextInput()
+    }
+
+    /// 使用者自己平移:暫停跟著游標,直到下一次打字或貼上。
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        cursorFollow.userPanned()
+    }
+
+    func userTyped() {
+        cursorFollow.userTyped()
+        setNeedsLayout()
     }
 
     override func didMoveToWindow() {
