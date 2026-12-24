@@ -82,7 +82,7 @@ struct AddHostGuideNetworkScopeTests {
         rig.model.advance()
         #expect(rig.model.step == .publicSetup)
         let steps = rig.model.publicSetupInstructions
-        #expect(steps.compactMap(\.command) == ["purrdr https set home.example.com:8443 --listen-port 47821", "purrdr pair"])
+        #expect(steps.compactMap(\.command) == ["purrdr https set home.example.com:8443 --listen-port 47821", "purrdr pair --wait"])
         #expect(steps.contains { $0.text.contains("8443") && $0.text.contains("47821") })
         #expect(rig.model.applyScannedCode(Self.link("https://home.example.com:8443")))
         #expect(rig.model.step == .test)
@@ -102,7 +102,7 @@ struct AddHostGuideNetworkScopeTests {
         #expect(rig.model.pairAddress == "203.0.113.5")
         #expect(rig.model.pairPort == "47821")
         #expect(rig.model.pairingCode.isEmpty)
-        #expect(rig.model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+        #expect(rig.model.pairInstructions.compactMap(\.command) == ["purrdr pair --wait"])
         rig.model.pairingCode = "K7QM-2XPA"
         rig.model.advance()
         #expect(rig.model.step == .test)
@@ -170,7 +170,7 @@ struct AddHostGuideNetworkScopeTests {
     }
 
 
-    @Test("UI 測試替身的慢核准由事件決定:第一次等待不核准(取消才有得按),取消後重新等待就核准")
+    @Test("UI 測試替身的慢核准由事件決定:PEND-0002 永遠不核准(取消才有得按),換新配對碼就核准")
     func slowApprovalApprovesOnTheSecondWait() async throws {
         let polls = Mutex(0)
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
@@ -179,7 +179,7 @@ struct AddHostGuideNetworkScopeTests {
             store: MemoryHostStore(), hostService: access, makeChannel: ChannelFactory().make,
             sleep: { duration in
                 guard duration == HostConnectionFlow.approvalPollInterval else { return try await suspendUntilCancelled() }
-                // 第一次等待輪詢很多次仍是待核准;上限之後丟出,測試不會掛住。
+                // 輪詢很多次仍是待核准;上限之後丟出,測試不會掛住。
                 if polls.withLock({ $0 += 1; return $0 }) > 40 { throw CancellationError() }
             })
         let draft = HostConnectionDraft(
@@ -189,8 +189,9 @@ struct AddHostGuideNetworkScopeTests {
         #expect(polls.withLock { $0 } == 41)
         flow.cancelTest()
         polls.withLock { $0 = 0 }
-        await flow.test(draft)
-        guard case .connected = flow.phase else { Issue.record("第二次沒有核准:\(flow.phase)"); return }
+        await flow.test(HostConnectionDraft(
+            name: "Studio", connection: .https(HostServiceAddress("https://192.168.1.20:47821")!, pairingCode: "PEND-0001")))
+        guard case .connected = flow.phase else { Issue.record("換新配對碼沒有核准:\(flow.phase)"); return }
         #expect(polls.withLock { $0 } < 5)
     }
 
@@ -199,14 +200,14 @@ struct AddHostGuideNetworkScopeTests {
         let model = try await Self.atPair().model
         #expect(model.pairingRoute == .tailscale)
         #expect(model.showsPairingRoute)
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair --wait"])
         model.pairingRoute = .ownAddress
         #expect(model.pairInstructions.isEmpty)
         #expect(model.ownAddressProblem == nil)
         model.ownAddress = "192.168.1.20"
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair --wait"])
         model.ownAddress = "home.example.com"
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set home.example.com:47821 --listen-port 47821", "purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set home.example.com:47821 --listen-port 47821", "purrdr pair --wait"])
         model.ownAddress = "192.168.1.20"
         #expect(model.hasProgress)
         model.pairingRoute = .tailscale
@@ -244,7 +245,7 @@ struct AddHostGuideNetworkScopeTests {
         model.enterPublicPairing()
         #expect(model.step == .pair)
         #expect(!model.showsPairingRoute)
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair --wait"])
     }
 
     @Test("手動欄跟著上面填的位址與埠走;使用者在手動欄改過的那一欄不被蓋掉")
@@ -292,9 +293,9 @@ struct AddHostGuideNetworkScopeTests {
     }
 
     @Test("位址已經知道(待配對或掃到)就不問用哪一種,步驟依位址種類;改掉位址才再問", arguments: [
-        ("https://studio.tail1234.ts.net", ["purrdr tailscale set", "purrdr pair"]),
-        ("https://192.168.1.20:47821", ["purrdr pair"]),
-        ("https://home.example.com", ["purrdr pair"]),
+        ("https://studio.tail1234.ts.net", ["purrdr tailscale set", "purrdr pair --wait"]),
+        ("https://192.168.1.20:47821", ["purrdr pair --wait"]),
+        ("https://home.example.com", ["purrdr pair --wait"]),
     ])
     func knownAddressDoesNotAsk(address: String, commands: [String]) async throws {
         let host = HostConfiguration(name: "Studio", connection: .https(HostServiceAddress(address)!))
@@ -310,13 +311,13 @@ struct AddHostGuideNetworkScopeTests {
         let form = HostEditorModel(store: MemoryHostStore(), hostService: .ungated(), makeChannel: ChannelFactory().make)
         form.connectionMethod = .https
         #expect(form.showsPairingRoute)
-        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair"])
+        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair --wait"])
         form.pairingRoute = .ownAddress
         #expect(form.port == "47821")
         #expect(form.pairingInstructions.isEmpty)
         form.address = "203.0.113.5"
         #expect(!form.showsPairingRoute)
-        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr https set 203.0.113.5:47821 --listen-port 47821", "purrdr pair"])
+        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr https set 203.0.113.5:47821 --listen-port 47821", "purrdr pair --wait"])
         form.address = ""
         form.pairingRoute = .tailscale
         #expect(form.port == "443")
@@ -342,12 +343,12 @@ struct AddHostGuideNetworkScopeTests {
     func commandsFollowManualFields() async throws {
         let model = try await Self.atPair().model
         model.pairAddress = "192.168.1.20"
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair --wait"])
         let own = try await Self.atPair().model
         own.pairingRoute = .ownAddress
         own.ownAddress = "192.168.1.20"
         own.pairPort = "9001"
-        #expect(own.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:9001 --listen-port 9001", "purrdr pair"])
+        #expect(own.pairInstructions.compactMap(\.command) == ["purrdr https set 192.168.1.20:9001 --listen-port 9001", "purrdr pair --wait"])
     }
 
 }

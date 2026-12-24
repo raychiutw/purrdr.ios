@@ -191,12 +191,12 @@ struct PublicAddressTLSTests {
     }
 
     @Test("表單的主機步驟依位址種類:內部與外部都先設定位址,外部另要路由器,Tailscale 與還沒填才有 Tailscale 步驟", arguments: [
-        ("192.168.1.20", "47821", ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair"]),
-        ("studio.local", "443", ["purrdr https set studio.local:443 --listen-port 443", "purrdr pair"]),
-        ("203.0.113.5", "8443", ["purrdr https set 203.0.113.5:8443 --listen-port 47821", "purrdr pair"]),
-        ("home.example.com", "443", ["purrdr https set home.example.com:443 --listen-port 47821", "purrdr pair"]),
-        ("studio.tail1234.ts.net", "443", ["purrdr tailscale set", "purrdr pair"]),
-        ("", "443", ["purrdr tailscale set", "purrdr pair"]),
+        ("192.168.1.20", "47821", ["purrdr https set 192.168.1.20:47821 --listen-port 47821", "purrdr pair --wait"]),
+        ("studio.local", "443", ["purrdr https set studio.local:443 --listen-port 443", "purrdr pair --wait"]),
+        ("203.0.113.5", "8443", ["purrdr https set 203.0.113.5:8443 --listen-port 47821", "purrdr pair --wait"]),
+        ("home.example.com", "443", ["purrdr https set home.example.com:443 --listen-port 47821", "purrdr pair --wait"]),
+        ("studio.tail1234.ts.net", "443", ["purrdr tailscale set", "purrdr pair --wait"]),
+        ("", "443", ["purrdr tailscale set", "purrdr pair --wait"]),
     ])
     func formSteps(address: String, port: String, commands: [String]) {
         let form = emptyForm()
@@ -209,9 +209,9 @@ struct PublicAddressTLSTests {
     func formStepsAfterScanning() {
         let form = emptyForm()
         #expect(form.applyScannedCode(Scope.link("https://203.0.113.5:8443")))
-        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr pair"])
+        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr pair --wait"])
         #expect(form.applyScannedCode(Scope.link("https://192.168.1.20:9000")))
-        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr pair"])
+        #expect(form.pairingInstructions.compactMap(\.command) == ["purrdr pair --wait"])
         form.address = "203.0.113.5"
         #expect(form.pairingInstructions.compactMap(\.command).first == "purrdr https set 203.0.113.5:9000 --listen-port 9000")
     }

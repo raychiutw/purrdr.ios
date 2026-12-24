@@ -52,7 +52,8 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(waiting.waitUntilExists(timeout: 15), "配對後沒有顯示等待核准")
             let code = app.descendants(matching: .any)["deviceApproval.waiting.code"].firstMatch
             XCTAssertTrue(code.exists, "等待核准沒有顯示驗證碼")
-            XCTAssertEqual(code.label, "4 8 2 9 1 3", "驗證碼不是主機給的那組")
+            XCTAssertNotNil(code.label.range(of: #"^\d( \d){5}$"#, options: .regularExpression), "驗證碼不是 6 位數:\(code.label)")
+            XCTAssertNotEqual(code.label, "4 8 2 9 1 3", "顯示了主機給的驗證碼")
             XCTAssertFalse(app.buttons["guide.save"].exists, "還沒核准不能儲存")
             XCTAssertTrue(app.buttons["guide.save"].waitUntilExists(timeout: 30), "核准後沒有自動連上")
             XCTAssertFalse(waiting.exists, "核准後等待畫面應消失")
@@ -188,7 +189,7 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(code, search: .down, limit: 8, timeout: 5), "表單沒有配對碼欄位")
             code.tap()
             code.typeEnglish("PEND-0001")
-            app.dismissKeyboard()
+            app.buttons["hostEditor.keyboardDone"].tapWhenReady()
             let test = app.buttons["hostEditor.test"]
             XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 8, timeout: 5), "表單沒有測試連線")
             test.tap()

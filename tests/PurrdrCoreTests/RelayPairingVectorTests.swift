@@ -154,7 +154,7 @@ struct RelayPairingVectorTests {
         }
     }
 
-    @Test("配對狀態:每個案例解碼得到預期內容,再編碼回同樣的位元組")
+    @Test("配對狀態:每個案例解碼得到預期內容,再編碼回同樣的位元組;舊主機的待核准沒有主機亂數,它帶的驗證碼不解出來")
     func statusesDecodeAndEncode() throws {
         let cases = messages("pairing_status")
         #expect(cases.count >= 12)
@@ -164,14 +164,15 @@ struct RelayPairingVectorTests {
             let status = try RelayPairingCodec.decodeStatus(plaintext)
 
             #expect(Self.expected(name) == status, Comment(rawValue: name))
+            if case .pending = status { continue }
             #expect(RelayPairingCodec.encode(status) == plaintext, Comment(rawValue: name))
         }
     }
 
-    private static func expected(_ name: String) -> RelayPairingStatus? {
+    private static func expected(_ name: String) -> RelayPairingHostStatus? {
         switch name {
-        case "pending": .pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z")
-        case "pending_with_approval_id": .pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z", approvalID: "9f2c41d07ab3e655")
+        case "pending": .pending(hostNonce: nil, expiresAt: "2026-12-07T10:10:00Z")
+        case "pending_with_approval_id": .pending(hostNonce: nil, expiresAt: "2026-12-07T10:10:00Z", approvalID: "9f2c41d07ab3e655")
         case "approved": .approved(deviceToken: nil)
         case "approved_with_device_token": .approved(deviceToken: "purrdr_dt_0123456789abcdef")
         case "approved_with_device_token_and_app_key":

@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
@@ -74,5 +75,42 @@ struct SettingsFlowGuideLinkTests {
         other.activeGuide = model
         other.openExternalImport([.importGuide(Self.link)])
         #expect(other.path == [.importGuide(Self.link)])
+    }
+
+    enum Leaving: CaseIterable { case externalLink, closingTheSheet, replacingThePath }
+
+    @Test("等核准時離開引導(改開外部連結、關掉配對 sheet、換到別頁):請主機作廢待核准的權杖一次", arguments: Leaving.allCases)
+    func leavingWhileWaitingRevokes(leaving: Leaving) async throws {
+        let http = ApprovalHTTP(pairApproval: HostConnectionFlowApprovalTests.pending, statuses: [HostConnectionFlowApprovalTests.pending])
+        let model = AddHostGuideModel(
+            store: MemoryHostStore(),
+            dependencies: TestCredentialModule.wire(
+                hostService: .ungated(pairing: HostServicePairing.untimed(http: http)) { _, _ in FailingHostConnection(error: HostServiceError.unreachable) },
+                makeChannel: ChannelFactory().make, flowSleep: RecordingSleeper().sleep))
+        model.choose(.macOS)
+        model.choose(.https)
+        model.pairAddress = "studio.tail1234.ts.net"
+        model.pairingCode = "K7QM-2XPA"
+        let flow = SettingsFlow()
+        if leaving == .closingTheSheet { flow.pairingHost = UUID() } else { flow.path = [.addHost] }
+        flow.activeGuide = model
+        let testing = Task { await model.testConnection() }
+        await pollWhile(interval: .milliseconds(5)) { !model.phase.isAwaitingApproval }
+        #expect(http.revokeCount == 0)
+
+        switch leaving {
+        case .externalLink:
+            flow.openExternalImport([.importGuide(Self.link)])
+            #expect(http.revokeCount == 0)
+            flow.acceptExternalEntry()
+        case .closingTheSheet: flow.pairingHost = nil
+        case .replacingThePath: flow.path = [.account]
+        }
+
+        await pollWhile { http.revokeCount < 1 }
+        #expect(http.revokedTokens == ["token-new"])
+        #expect(!model.phase.isAwaitingApproval)
+        testing.cancel()
+        await testing.value
     }
 }

@@ -18,6 +18,9 @@ struct RevocationChannels {
         let host = credential.slot.host
         let pairing = environment.hostService.pairing
         let recorder = environment.traffic.recorder(for: host)
+        if credential.isPendingApproval {
+            return .attempt({ _ in try await pairing.discardPending(address: address, deviceToken: token, traffic: recorder) })
+        }
         let pushService = environment.pushService
         let pairingKeyHash = pushService?.pairingKeyHash(forHost: host.uuidString)
         guard credential.cleanup != nil, let pushService, let pairingKeyHash,
