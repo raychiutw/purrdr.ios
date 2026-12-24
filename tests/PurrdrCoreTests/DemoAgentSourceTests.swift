@@ -3,18 +3,29 @@ import PurrdrDemo
 import PurrdrHTTPS
 import Testing
 
-/// Demo 主機的其他來源對話(#1601):開了才有,列表讀得到、用參照打得開。
+/// Demo 主機的其他來源對話(#1601、#1603):指定狀態才有;可用時列得到、用參照打得開,不可用時只剩清單。
 @Suite("Demo 主機:其他對話來源")
 struct DemoAgentSourceTests {
-    @Test("預設沒有 Orca 對話,開了才多一段,並能用主機給的參照讀", arguments: [false, true])
-    func orcaChat(_ included: Bool) async throws {
-        let connection = HTTPSHostConnection(
-            transport: DemoHostServiceTransport(host: DemoHost(includesAgentSources: included)), deviceToken: { "demo-device-token" })
-        let snapshot = try await connection.readSnapshot()
-        let chat = snapshot.agents.first { $0.source != nil }
+    static func connection(_ state: HostServiceProtocol.AgentSourceState?) -> HTTPSHostConnection {
+        HTTPSHostConnection(
+            transport: DemoHostServiceTransport(host: DemoHost(agentSource: state)), deviceToken: { "demo-device-token" })
+    }
 
-        #expect((chat != nil) == included)
-        guard let chat else { return }
+    @Test("沒指定就沒有來源,也沒有它的對話")
+    func notConfigured() async throws {
+        let snapshot = try await Self.connection(nil).readSnapshot()
+
+        #expect(snapshot.agentSources == [])
+        #expect(!snapshot.agents.contains { $0.source != nil })
+    }
+
+    @Test("可用:狀態已連接,對話能用主機給的參照讀")
+    func available() async throws {
+        let connection = Self.connection(.available)
+        let snapshot = try await connection.readSnapshot()
+        let chat = try #require(snapshot.agents.first { $0.source != nil })
+
+        #expect(snapshot.agentSources == [AgentSourceStatus(id: "orca", name: "Orca", state: .available)])
         #expect(chat.source?.name == "Orca")
         #expect(chat.workspaceID == nil)
         let reference = try #require(chat.conversationReference)
@@ -22,5 +33,19 @@ struct DemoAgentSourceTests {
         #expect(stream.page.messages.count == 2)
         await connection.closeConversation(streamID: stream.streamID)
         await connection.disconnect()
+    }
+
+    @Test("不可用:對話留在清單上,狀態未知、沒有能力與參照", arguments: [
+        (HostServiceProtocol.AgentSourceState.notRunning, AgentSourceStatus.State.notRunning),
+        (.reconnectRequired, .reconnectRequired), (.unsupportedVersion, .unsupportedVersion),
+    ])
+    func unavailable(_ wire: HostServiceProtocol.AgentSourceState, _ state: AgentSourceStatus.State) async throws {
+        let snapshot = try await Self.connection(wire).readSnapshot()
+        let chat = try #require(snapshot.agents.first { $0.source != nil })
+
+        #expect(snapshot.agentSources == [AgentSourceStatus(id: "orca", name: "Orca", state: state)])
+        #expect(chat.status == .unknown)
+        #expect(chat.source?.capabilities == [])
+        #expect(chat.conversationReference == nil)
     }
 }

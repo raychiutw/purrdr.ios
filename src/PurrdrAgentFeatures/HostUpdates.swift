@@ -383,7 +383,14 @@ public final class HostUpdates {
     private func refresh(namedPanes: Set<String> = []) async throws {
         isReading = true
         defer { isReading = false }
-        let fresh = try await client.hostSnapshot()
+        let fresh: HostSnapshot
+        do {
+            fresh = try await client.hostSnapshot()
+        } catch let error as HostServiceError {
+            // 主機整個回「herdr 沒好」只發生在沒有其他來源時。
+            if case .herdrUnavailable = error, !agentSources.isEmpty { agentSources = [] }
+            throw error
+        }
         // 來源狀態在丟錯之前記下:herdr 沒好、來源也不可用時,主機頁仍要拿得到。
         if agentSources != fresh.agentSources { agentSources = fresh.agentSources }
         if let reason = fresh.blockingHerdrUnreadiness { throw HostServiceError.herdrUnavailable(reason) }

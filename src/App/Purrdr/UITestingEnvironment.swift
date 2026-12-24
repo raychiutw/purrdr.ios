@@ -34,7 +34,14 @@ enum UITestingEnvironment {
         let demo = DemoHost(
             scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer,
             previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark),
-            includesAgentSources: configuration.showsDemoAgentSources)
+            agentSource: configuration.demoAgentSource.map { source in
+                switch source {
+                case .connected: .available
+                case .notRunning: .notRunning
+                case .reconnectRequired: .reconnectRequired
+                case .unsupportedVersion: .unsupportedVersion
+                }
+            })
         let partition = MemberPartition()
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let usesFakeBackend = configuration.member.usesFakeBackend

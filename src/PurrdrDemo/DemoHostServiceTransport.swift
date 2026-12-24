@@ -122,7 +122,7 @@ actor DemoHostServiceSession: WebSocketSession {
         switch message {
         case .hello(let hello):
             reply(.welcome(Self.welcome(
-                for: hello, scenario: host.scenario, herdr: await host.protocolState.herdr, includesAgentSources: host.includesAgentSources)))
+                for: hello, scenario: host.scenario, herdr: await host.protocolState.herdr, includesAgentSources: host.agentSource != nil)))
         case .herdrSetup(let request):
             await host.updateProtocolState { $0.herdr.setUp() }
             let herdr = await host.protocolState.herdr
@@ -142,7 +142,7 @@ actor DemoHostServiceSession: WebSocketSession {
             await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
                 guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
                 var result = Self.agentsList(from: snapshot, requestID: request.requestId)
-                if host.includesAgentSources { Self.appendOrca(to: &result) }
+                if let state = host.agentSource { Self.appendOrca(to: &result, state: state) }
                 return .agentsListResult(result)
             }
         case .paneSendKeys(let request):
@@ -647,7 +647,7 @@ actor DemoHostServiceSession: WebSocketSession {
     /// 路徑對應的訊息:示範對話或唯讀的附屬對話(subagent、workflow 的 agent)。
     private func messages(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> [TranscriptMessage]? {
         if let session = sessions.first(where: { $0.path == path }) { return session.messages }
-        if path == DemoTranscripts.orca.path, host.includesAgentSources { return DemoTranscripts.orca.messages }
+        if path == DemoTranscripts.orca.path, host.agentSource == .available { return DemoTranscripts.orca.messages }
         return DemoTranscripts.sideFiles.first { $0.path == path }?.messages
     }
 
@@ -1362,14 +1362,16 @@ actor DemoHostServiceSession: WebSocketSession {
             layouts: decode("layouts", as: HostServiceProtocol.Layout.self), agents: agents)
     }
 
-    /// 多來源的示範:一段在 Orca 裡的對話(只能讀),沒有 herdr 的 Workspace 與 Tab。
-    private static func appendOrca(to result: inout HostServiceProtocol.AgentsListResult) {
+    /// 多來源的示範:一段在 Orca 裡的對話(只能讀),沒有 herdr 的 Workspace 與 Tab。來源不可用時對話留著,
+    /// 狀態未知、沒有能力與參照(purrdr.host#ADR-0042)。
+    private static func appendOrca(to result: inout HostServiceProtocol.AgentsListResult, state: HostServiceProtocol.AgentSourceState) {
+        let isAvailable = state == .available
         result.agents.append(.init(
-            paneId: DemoTranscripts.orca.paneID, workspaceId: "", tabId: "", agent: "claude", status: .idle, titleIsDefault: false,
+            paneId: DemoTranscripts.orca.paneID, workspaceId: "", tabId: "", agent: "claude", status: isAvailable ? .idle : .unknown, titleIsDefault: false,
             sessionTitle: "Tidy seed list", cwd: DemoTranscripts.orca.cwd,
             session: .init(source: "orca", agent: "claude", kind: "id", value: DemoTranscripts.orca.sessionID),
-            source: "orca", sourceName: "Orca", capabilities: [.read], conversation: DemoTranscripts.orcaReference))
-        result.agentSources = [.init(id: "orca", name: "Orca", state: .available)]
+            source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.read] : [], conversation: isAvailable ? DemoTranscripts.orcaReference : nil))
+        result.agentSources = [.init(id: "orca", name: "Orca", state: state)]
     }
 
     private static func session(from entry: [String: Any]) -> HostServiceProtocol.AgentSession? {
