@@ -47,8 +47,10 @@ jobs:
           xcodebuild -showComponent MetalToolchain
 
       # warning 當 error 寫在 Package.swift(只對 macOS 套用)。
+      # watchdog(#1468):卡死時在 job 逾時(30 分鐘)前每隔一段時間印出「已開始未結束」的測試名;
+      # 結束碼原樣傳回 swift test 的。
       - name: swift test
-        run: swift test
+        run: sh scripts/swift-test-watchdog.sh
 
   # 與 package job 平行(原本跟 swift test 串在同一個 job,是 CI 最慢的一段:4～5 分 + 5 分)。
   # import check 抓「沒宣告依賴卻 import」,例如 Features import Demo、上層功能 import PurrdrSSH(#89)。
@@ -258,6 +260,9 @@ jobs:
       - name: 匯出逾時重試的測試(#1372)
         run: sh scripts/tests/export-with-retry-test.sh
 
+      - name: swift test 卡死定位腳本的測試(#1468)
+        run: sh scripts/tests/unfinished-tests-test.sh
+
   # 升版本號(MARKETING_VERSION)時要同時寫版本說明:目前版本號在 CHANGELOG.md 要有對應的 "## <版本號>" 段落。
   # 發版時 GitHub Release 的「本版更新」就是取這一段(見 testflight-production.yml)。
   changelog:
@@ -273,7 +278,23 @@ jobs:
           version="$(scripts/marketing-version.sh HEAD)"
           scripts/changelog-section.sh "$version" > /dev/null
 
-  # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(見 AGENTS.md「常用指令」)。
+  # 發版 PR(MARKETING_VERSION 有變)的新版號不得小於 master 已出過的 beta 版本號(#1429):
+  # 正式版號接續 Beta 的遞增序列,否則打 tag 後 Beta 會往回跳。計算與 beta-version.sh 共用。
+  version-monotonic:
+    name: 版本號不小於已出過的 beta(#1429)
+    if: github.event_name == 'pull_request' && github.base_ref == 'master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: 新版號不小於 base 的 beta 版本號
+        run: scripts/beta-version.sh check-release "${{ github.event.pull_request.base.sha }}" HEAD
+
+  # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(何時跑哪一組見 scripts/ui-test.sh 檔頭)。
   app:
     name: App 編譯(xcodebuild build)
     runs-on: xcode-27

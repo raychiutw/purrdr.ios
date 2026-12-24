@@ -3,6 +3,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// 主機 tab 的單台主機總頁(#392):狀態、各區塊要不要出現。
@@ -235,6 +236,23 @@ struct HostOverviewTests {
         #expect(model.overview?.showsLoginShell == true)
     }
 
+    nonisolated static let herdrStates: [HostServiceProtocol.HerdrReadiness] = [.ready, .notInstalled, .notRunning, .unknown]
+
+    @Test("唯讀與否和 herdr 狀態無關:總覽一律帶出這支裝置的唯讀", arguments: herdrStates, [true, false])
+    func readOnlyFollowsHostStateInEveryHerdrState(_ herdr: HostServiceProtocol.HerdrReadiness, _ readOnly: Bool) async {
+        let service = InMemoryHostService(readOnly: readOnly, features: ["herdr_setup", "login_shell"]) { message in
+            guard case .agentsList(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
+            if herdr == .ready { return [.agentsListResult(.init(requestId: request.requestId, snapshot: HostSnapshot(version: "0.9.5", workspaces: [], agents: [])))] }
+            return [.errorMessage(.init(requestId: request.requestId, code: .herdrUnavailable, message: "x", herdrState: herdr))]
+        }
+        service.setHerdrState(herdr)
+        let model = Self.httpsModel(connection: service.connection())
+        await model.agentList.load()
+        await model.refreshOverviewFacts()
+
+        #expect(model.overview?.isReadOnlyDevice == readOnly)
+    }
+
     @Test("唯讀裝置配對的 HTTPS 主機:線上·唯讀")
     func readOnlyHTTPS() async {
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], readOnly: true)
@@ -284,6 +302,27 @@ struct HostOverviewTests {
         await model.agentList.load()
         #expect(model.overview?.status == .herdrTooOld(version: "0.9.3"))
     }
+
+    @Test("主機上更新 herdr 後:下一份清單就解除太舊,不用重新連線")
+    func herdrUpdatedWithoutReconnecting() async {
+        let version = Mutex("0.9.3")
+        let service = InMemoryHostService(herdrVersion: "0.9.3") { message in
+            guard case .agentsList(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
+            return [.agentsListResult(.init(
+                requestId: request.requestId, workspaces: [], agents: [],
+                herdr: .init(version: version.withLock { $0 }, protocol: 22, capabilities: [])))]
+        }
+        let model = Self.httpsModel(connection: service.connection())
+        await model.agentList.load()
+        #expect(model.overview?.status == .herdrTooOld(version: "0.9.3"))
+
+        version.withLock { $0 = "0.9.5" }
+        await model.agentList.load()
+
+        #expect(model.overview?.status == .online)
+        #expect(model.overview?.herdrVersion == "0.9.5")
+        #expect(service.openCount == 1)
+    }
 }
 
 
@@ -291,7 +330,7 @@ struct HostOverviewTests {
 struct HostHerdrLineTests {
     private func overview(herdrVersion: String?, address: String? = nil) -> HostOverview {
         HostOverview(
-            host: .host(UUID()), name: "Studio Mac", icon: .default, status: .online, connection: .relay, herdrVersion: herdrVersion,
+            host: .host(UUID()), name: "Studio Mac", icon: .default, status: .online, isReadOnlyDevice: false, connection: .relay, herdrVersion: herdrVersion,
             address: address, showsHostService: false, showsLoginShell: false,
             hasHostSettings: true, isSaved: true)
     }
@@ -308,5 +347,87 @@ struct HostHerdrLineTests {
         let view = try SourceScan.file("HostOverviewView.swift")
         #expect(!view.contains("transportLine"))
         #expect(!view.contains("connectionSummary"))
+    }
+}
+
+/// herdr 更新之後立刻重讀清單,不等訂閱期間的定期重讀(purrdr.host#472)。
+@MainActor
+@Suite("herdr 版本:更新之後重讀")
+struct HerdrVersionRereadTests {
+    /// `agents.list` 回目前的版本;事件訂閱照常接受。
+    private final class Host: Sendable {
+        let service: InMemoryHostService
+        let listed: Mutex<String>
+        let streams = Mutex<[String]>([])
+
+        init(listed version: String) {
+            let box = Mutex<Host?>(nil)
+            service = InMemoryHostService(herdrVersion: version) { message in
+                switch message {
+                case .agentsList(let request):
+                    let version = box.withLock { $0 }?.listed.withLock { $0 } ?? ""
+                    return [.agentsListResult(.init(
+                        requestId: request.requestId, workspaces: [], agents: [],
+                        herdr: .init(version: version, protocol: 22, capabilities: [])))]
+                case .eventsSubscribe(let request):
+                    box.withLock { $0 }?.streams.withLock { $0.append(request.streamId) }
+                    return [.eventsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId))]
+                default:
+                    return InMemoryHostService.rejectsUnhandled(message)
+                }
+            }
+            listed = Mutex(version)
+            box.withLock { $0 = self }
+        }
+    }
+
+    /// herdr 重啟時主機服務結束事件串流:app(帶錯誤碼時先重撥)重新訂閱並重讀,不需要定期重讀。
+    @Test("事件串流結束(herdr 重啟)就重訂並讀到新版本", arguments: [nil, HostServiceProtocol.ErrorCode.herdrUnavailable])
+    func endedSubscriptionRereads(code: HostServiceProtocol.ErrorCode?) async throws {
+        let host = Host(listed: "0.9.4")
+        let updates = HostUpdates(
+            client: HerdrClient(connection: host.service.connection()), sleep: { _ in },
+            resyncSleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        let task = Task { await updates.run() }
+        defer { task.cancel() }
+        #expect(await pollUntil { updates.isSubscribed })
+        #expect(updates.snapshot?.version == "0.9.4")
+        let stream = try #require(host.streams.withLock { $0.last })
+
+        host.listed.withLock { $0 = "0.9.5" }
+        host.service.push(.eventsEnded(.init(streamId: stream, code: code, message: code == nil ? nil : "herdr restarting")))
+
+        #expect(await pollUntil { updates.snapshot?.version == "0.9.5" })
+    }
+
+    @Test("Purrdr 更新完 herdr(主機頁或連線編輯)立刻重讀清單")
+    func editorRereadsAfterUpdate() async throws {
+        let host = Host(listed: "0.9.3")
+        let model = HostOverviewTests.httpsModel(connection: host.service.connection())
+        await model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.load()
+        #expect(model.overview(for: .host(HostOverviewTests.buildBox.id))?.status == .herdrTooOld(version: "0.9.3"))
+        let editor = model.screens.makeEditor(editing: model.hosts[0])
+
+        host.listed.withLock { $0 = "0.9.5" }
+        editor.herdrUpdated()
+
+        #expect(await pollUntil { model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.snapshot?.version == "0.9.5" })
+    }
+
+    @Test("herdr 太舊時下拉主機頁會重讀清單(使用者照畫面在主機上更新之後)")
+    func pullToRefreshRereadsOutdatedHerdr() async throws {
+        let host = Host(listed: "0.9.3")
+        let model = HostOverviewTests.httpsModel(connection: host.service.connection())
+        await model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.load()
+        let overview = try #require(model.overview(for: .host(HostOverviewTests.buildBox.id)))
+
+        host.listed.withLock { $0 = "0.9.5" }
+        await model.rereadIfHerdrOutdated(overview)
+
+        #expect(model.overview(for: overview.host)?.status != .herdrTooOld(version: "0.9.3"))
+        #expect(host.service.requests(of: "agents.list").count == 2)
+        // herdr 版本夠新時下拉不多讀一次。
+        await model.rereadIfHerdrOutdated(try #require(model.overview(for: overview.host)))
+        #expect(host.service.requests(of: "agents.list").count == 2)
     }
 }

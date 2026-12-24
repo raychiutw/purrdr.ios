@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import PurrdrNotificationContent
 import PurrdrCore
 import PurrdrFeatures
 import PurrdrTestSupport
@@ -32,13 +33,15 @@ struct PushSettingsModelTests {
 
     func service() -> PushService { pushService }
 
-    static func makeService(backend: HTTPStub, tokens: InMemoryTokenStore, platform: FakePushPlatform, store: InMemoryPushPairingStore) -> PushService {
+    static func makeService(backend: HTTPStub, tokens: InMemoryTokenStore, platform: FakePushPlatform, store: InMemoryPushPairingStore,
+        hostNames: (any PushHostNameSharing)? = nil
+    ) -> PushService {
         PushService(
             session: MemberSession(transport: URLSessionBackendTransport(baseURL: backend.baseURL, session: backend.urlSession), tokenStore: tokens),
             platform: platform, store: store, device: PushDeviceIdentity(id: Self.deviceID, name: "iPhone", model: .iPhone),
             configuration: PushConfiguration(
                 endpoint: URL(string: "https://backend.test/v1/push")!, environment: .production, pluginSource: "raychiutw/purrdr.host/host-plugin"),
-            isSignedIn: { true })
+            hostNames: hostNames, isSignedIn: { true })
     }
 
     func settings(languages: [String] = ["en"]) -> PushSettingsModel {

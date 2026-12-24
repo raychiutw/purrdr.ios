@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import PurrdrCore
+@testable import PurrdrDesign
 
 /// App 圖示(AppIcon.icon)的光學置中與主色那一對綠(#280,ADR-0011;定義見 DESIGN.md)。
 @Suite("App 圖示")
@@ -92,10 +93,11 @@ struct AppIconGeometryTests {
         #expect(assets.sorted() == ["1-paw.svg"], "資產 = \(assets)")
     }
 
-    @Test("貓掌淺色與深色外觀都是 #6DB19A(BrandColor.dark,#1376):SVG 填深色綠,深色外觀指定同一個綠")
+    @Test("貓掌淺色與深色外觀都是表格的 accent(#1376):SVG 填同一個綠,深色外觀也指定它")
     func pawUsesBrandDarkGreen() throws {
+        let green = Token.accent.shade.dark
         let fill = try #require(try Self.svg("1-paw.svg").firstMatch(of: /<g fill="(#[0-9A-Fa-f]{6})"/)).1
-        #expect(ThemeColor(hex: String(fill)) == BrandColor.dark, "SVG 填色 = \(fill)")
+        #expect(ThemeColor(hex: String(fill)) == ThemeColor(red: green.red, green: green.green, blue: green.blue), "SVG 填色 = \(fill)")
         let data = try Data(contentsOf: Self.iconFolder.appending(path: "icon.json"))
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let layers = (root["groups"] as? [[String: Any]] ?? []).flatMap { $0["layers"] as? [[String: Any]] ?? [] }
@@ -105,7 +107,7 @@ struct AppIconGeometryTests {
         let solid = try #require((dark["value"] as? [String: Any])?["solid"] as? String)
         let parts = solid.replacingOccurrences(of: "srgb:", with: "").split(separator: ",").compactMap { Double($0) }
         let components = try #require(parts.count == 4 ? parts : nil)
-        let expected = [BrandColor.dark.red, BrandColor.dark.green, BrandColor.dark.blue].map { Double($0) / 255 }
+        let expected = [green.red, green.green, green.blue].map { Double($0) / 255 }
         for (actual, want) in zip(components, expected) { #expect(abs(actual - want) < 0.001, "深色外觀的色 = \(solid)") }
     }
 }

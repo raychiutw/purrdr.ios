@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Synchronization
 import Testing
 
@@ -33,54 +34,42 @@ struct DeviceApprovalPairingTests {
 
     let address = HostServiceAddress("studio.tail1234.ts.net")!
 
-    @Test("配對時帶 device_approval: true;回應有待核准就帶回狀態與驗證碼")
+    static func paired(approval: String) -> HostServiceHTTPResponse {
+        json(#"{"device_id":"9f2c41d07ab3e655","device_token":"tok","read_only":false,"approval":\#(approval)}"#)
+    }
+
+    static let accepted = json(#"{"status":"pending","verification_code":"482913","expires_at":"2026-12-06T10:10:00Z"}"#)
+
+    @Test("配對時帶 device_approval 與承諾;回應待核准就揭露亂數,帶回 approval_id 與自己算的驗證碼")
     func pairDeclaresApprovalAndReturnsPending() async throws {
-        let http = RecordingHTTP([Self.json(#"{"device_id":"d1","device_token":"tok","read_only":false,"approval":{"status":"pending","verification_code":"482913","expires_at":"2026-12-06T10:10:00Z"}}"#)])
+        let http = RecordingHTTP([
+            Self.paired(approval: #"{"status":"pending","verification_code":"482913","expires_at":"2026-12-06T10:10:00Z","approval_id":"9f2c41d07ab3e655","host_nonce":"\#(PairingHostSide.hostNonce.hex)"}"#),
+            Self.accepted,
+        ])
 
-        let device = try await HostServicePairing(http: http).pair(address: address, pairingCode: "K7QM-2XPA", deviceName: "iPhone")
+        let device = try await HostServicePairing.untimed(http: http).pair(address: address, pairingCode: "K7QM-2XPA", deviceName: "iPhone")
 
-        let body = try #require(http.requests.first?.body)
+        #expect(http.requests.map(\.url.path) == ["/v1/pair", "/v1/pair/reveal"])
+        #expect(http.requests.map(\.token) == [nil, "tok"])
+        let body = try #require(http.requests[0].body)
         let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         #expect(sent["device_approval"] as? Bool == true)
-        #expect(device.approval == .pending(code: "482913", expiresAt: "2026-12-06T10:10:00Z"))
+        let host = PairingHostSide()
+        host.begin(url: http.requests[0].url, body: http.requests[0].body)
+        #expect(host.reveal(body: http.requests[1].body))
+        #expect(device.approval == .pending(code: host.verificationCode, expiresAt: "2026-12-06T10:10:00Z", approvalID: "9f2c41d07ab3e655"))
     }
 
-    @Test("待核准帶 approval_id(purrdr.host#369):配對回應與狀態查詢都帶回,用來認出自己的核准請求")
-    func pendingCarriesApprovalID() async throws {
-        let pairBody = #"{"device_id":"9f2c41d07ab3e655","device_token":"tok","read_only":false,"approval":{"status":"pending","verification_code":"482913","expires_at":"2026-12-05T09:40:00Z","approval_id":"9f2c41d07ab3e655"}}"#
-        let statusBody = #"{"status":"pending","verification_code":"482913","expires_at":"2026-12-05T09:40:00Z","approval_id":"9f2c41d07ab3e655"}"#
-        let http = RecordingHTTP([Self.json(pairBody), Self.json(statusBody)])
-        let pairing = HostServicePairing(http: http)
-
-        let device = try await pairing.pair(address: address, pairingCode: "K7QM-2XPA", deviceName: "iPhone")
-        let status = try await pairing.approvalStatus(address: address, deviceToken: "tok")
-
-        let expected = DeviceApproval.pending(code: "482913", expiresAt: "2026-12-05T09:40:00Z", approvalID: "9f2c41d07ab3e655")
-        #expect(device.approval == expected)
-        #expect(status == expected)
-        #expect(expected.approvalID == "9f2c41d07ab3e655")
-        #expect(DeviceApproval.pending(code: "482913", expiresAt: nil).approvalID == nil)
-    }
-
-    @Test("回應沒有 approval(第一台裝置或舊版主機服務)就是已核准")
-    func missingApprovalMeansApproved() async throws {
-        let http = RecordingHTTP([Self.json(#"{"device_id":"d1","device_token":"tok","read_only":false}"#)])
-
-        let device = try await HostServicePairing(http: http).pair(address: address, pairingCode: "K7QM-2XPA", deviceName: "iPhone")
-
-        #expect(device.approval == .approved)
-    }
-
-    @Test("查核准狀態:GET /v1/pair/status 帶裝置權杖;四種狀態都解得出來", arguments: [
+    @Test("查核准狀態:GET /v1/pair/status 帶裝置權杖;四種狀態都解得出來,主機給的驗證碼不帶回", arguments: [
         (#"{"status":"approved"}"#, DeviceApproval.approved),
         (#"{"status":"denied"}"#, .denied),
         (#"{"status":"expired"}"#, .expired),
-        (#"{"status":"pending","verification_code":"111222","expires_at":"2026-12-06T10:10:00Z"}"#, .pending(code: "111222", expiresAt: "2026-12-06T10:10:00Z")),
+        (#"{"status":"pending","verification_code":"111222","expires_at":"2026-12-06T10:10:00Z"}"#, .pending(code: nil, expiresAt: "2026-12-06T10:10:00Z")),
     ])
     func statusPolling(body: String, expected: DeviceApproval) async throws {
         let http = RecordingHTTP([Self.json(body)])
 
-        let state = try await HostServicePairing(http: http).approvalStatus(address: address, deviceToken: "tok")
+        let state = try await HostServicePairing.untimed(http: http).approvalStatus(address: address, deviceToken: "tok")
 
         #expect(state == expected)
         #expect(http.requests.first?.method == "GET")
@@ -93,7 +82,7 @@ struct DeviceApprovalPairingTests {
         let http = RecordingHTTP([Self.json(#"{"type":"error","code":"rate_limited","message":"slow down"}"#, status: 429)])
 
         await #expect(throws: (any Error).self) {
-            _ = try await HostServicePairing(http: http).approvalStatus(address: address, deviceToken: "tok")
+            _ = try await HostServicePairing.untimed(http: http).approvalStatus(address: address, deviceToken: "tok")
         }
     }
 }

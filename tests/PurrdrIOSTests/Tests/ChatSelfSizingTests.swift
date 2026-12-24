@@ -230,9 +230,11 @@ struct ChatSelfSizingTests {
         let before = rig.scroll.contentSize.height
         for line in Self.heavyLines(20, firstIndex: 500) { await Self.layoutTests.push(line, to: &mounted) }
         try await settle(rig)
-        let actual = Double(Self.distanceFromBottom(rig.scroll))
+        // 不用 `distanceFromBottom`(它無條件捨去成整數):值剛好落在整數邊界時,捨去會憑空多出 1pt 的差。
+        let scroll = rig.scroll
+        let actual = Double(scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom - scroll.contentOffset.y)
         let measured = rig.controller.measuredDistanceFromBottomForTesting
-        print("SIZING readingBurst before=\(Int(before)) after=\(Int(rig.scroll.contentSize.height)) actual=\(Int(actual)) measured=\(Int(measured))")
+        print("SIZING readingBurst before=\(Int(before)) after=\(Int(rig.scroll.contentSize.height)) actual=\(actual) measured=\(measured)")
         #expect(abs(measured - actual) <= 1, "決策者的離底距離 \(measured),實際 \(actual)")
     }
 
@@ -303,14 +305,13 @@ struct ChatSelfSizingTests {
         #expect(rig.controller.pinnedAnchorForTesting != nil, "補讀舊頁後應釘住閱讀錨(前提)")
 
         // 搜尋命中不是跟隨最新,套用內容時不會靠「候選為 nil」清掉釘住的錨,只有 perform 的接線能釋放它。
-        // 釋放後的內容套用會用新的畫面位置重新釘住,所以輪詢「曾經是 nil」,不看最終值。
+        // 釋放之後的內容套用會用新的畫面位置立刻重新釘住(同一段主執行緒內),輪詢 `pinnedAnchorForTesting`
+        // 抓不到那個 nil 的瞬間(間歇紅);所以改由測試端經觀察點自己數「釋放了一個釘住的錨」的次數,事件本身不會漏。
+        var releases = 0
+        rig.controller.onPinReleasedForTesting = { releases += 1 }
         let target = try #require(rig.mounted.model.items.dropLast(3).last?.id)
         rig.controller.reveal(rowID: target)
-        var wasReleased = false
-        for _ in 0..<100 {
-            if rig.controller.pinnedAnchorForTesting == nil { wasReleased = true; break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        let wasReleased = await pollUntil { releases > 0 }
         #expect(wasReleased, "程式化捲動後釘住的錨沒有釋放")
     }
 

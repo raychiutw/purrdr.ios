@@ -7,10 +7,22 @@ extension HTTPSHostConnection {
     public func readSnapshot() async throws -> HostSnapshot {
         try await withDeadline(HostCommandDeadline.standard) {
             let welcome = try await self.hostServiceInfo()
-            let reply = try await self.send(on: self.liveSession(), { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
+            let session = try await self.liveSession()
+            let reply: HostServiceProtocol.ServerMessage
+            do {
+                reply = try await self.send(on: session, { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
+            } catch HostServiceError.herdrUnavailable(let reason) {
+                await self.noteHerdr(reason, from: session)
+                throw HostServiceError.herdrUnavailable(reason)
+            }
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+            // 有其他對話來源時 herdr 沒好不是錯誤:清單照回、附上 `herdr_state`(purrdr.host#ADR-0042)。
+            // 要不要先準備 herdr 由呼叫端看 `HostSnapshot.blockingHerdrUnreadiness`(`HerdrClient.snapshot()`)。
+            await self.noteHerdr(result.herdrState.flatMap(HerdrUnreadiness.init), from: session)
+            await self.noteHerdrList(result.herdr, from: session)
+            let version = await self.knownHerdrVersion ?? ""
             let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
-            return Self.snapshot(from: result, version: welcome.herdr.version, shellActivityEnabled: shellActivityEnabled)
+            return Self.snapshot(from: result, version: version, shellActivityEnabled: shellActivityEnabled)
         }
     }
 
@@ -84,8 +96,15 @@ extension HTTPSHostConnection {
 
     // MARK: - herdr 的結構與 Agent 操作(#595 第二批)
 
+    /// herdr 版本(空字串是不知道)。還沒好、或版本不明且這次握手後還沒讀過清單時,讀一次 Agent 列表:沒好會丟出目前的原因,好了會帶回版本。
     public func herdrVersion() async throws -> String {
-        try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo().herdr.version }
+        try await withDeadline(HostCommandDeadline.standard) {
+            _ = try await self.hostServiceInfo()
+            let isReady = await self.herdrReadiness == nil
+            let needsVersion = await self.needsHerdrVersionRead
+            if !isReady || needsVersion { try await self.readHerdrVersionOnce() }
+            return await self.knownHerdrVersion ?? ""
+        }
     }
 
     public func listIntegrations() async throws -> [AgentIntegration] {
@@ -152,10 +171,11 @@ extension HTTPSHostConnection {
         // 0.19.0 以前的主機服務不認得 `args`:送出前說明要更新,不讓它回看不懂的錯誤。
         if !fields.args.isEmpty { try await requireHostService(.agentStartArguments) }
         let timeoutMs = Self.milliseconds(request.timeout)
+        if request.model != nil || request.effort != nil { try await requireAdvertised(.agentLaunchOptions) }
         let reply = try await perform(.agentStart, deadline: HerdrClient.startDeadline(timeout: request.timeout)) {
             .agentStart(.init(
                 requestId: $0, paneId: request.paneID, name: request.name, kind: request.kind, permissionMode: fields.mode,
-                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, timeoutMs: timeoutMs,
+                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, model: request.model, effort: request.effort, timeoutMs: timeoutMs,
                 idempotencyKey: request.idempotencyKey))
         }
         guard case .agentStartResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
@@ -175,6 +195,43 @@ extension HTTPSHostConnection {
         }
     }
 
+    public func listAllSessions() async throws -> HostSessionListing {
+        try await requireAdvertised(.sessionsListAll)
+        let reply = try await exchange(feature: "sessions.list") { .sessionsList(.init(requestId: $0)) }
+        guard case .sessionsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        let sessions = result.sessions.map { entry in
+            ResumableSession(
+                id: entry.id, modified: try? Date(entry.modified, strategy: .iso8601), summary: entry.summary.flatMap { $0.isEmpty ? nil : $0 },
+                agentKind: entry.agentKind?.rawValue, cwd: entry.cwd)
+        }
+        return HostSessionListing(sessions: sessions, runningUnknown: result.runningUnknown == true)
+    }
+
+    public func launchOptions(kind: String) async throws -> AgentLaunchOptions {
+        try await requireAdvertised(.agentLaunchOptions)
+        let reply = try await exchange(feature: "agent.launch_options") { .agentLaunchOptions(.init(requestId: $0, kind: kind)) }
+        guard case .agentLaunchOptionsResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        // 不認得的 support 值一律當不支援,不猜。
+        guard result.support == "supported" else { return .unsupported(kind: kind) }
+        return AgentLaunchOptions(
+            kind: result.kind,
+            models: result.models.map { model in
+                .init(
+                    value: model.value, display: model.display, defaultEffort: model.defaultEffort,
+                    efforts: model.effortOptions.map { .init(value: $0.value, display: $0.display, badge: $0.badge) })
+            },
+            defaultModel: result.defaultModel, resumeAllowsModel: result.resume.model, resumeAllowsEffort: result.resume.effort,
+            effortMayBeIgnored: result.effortMayBeIgnored)
+    }
+
+    /// 主機沒宣告 `feature`(`welcome.features`)就丟需要更新主機服務,不送出。
+    private func requireAdvertised(_ feature: HostServiceFeature) async throws {
+        let welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }
+        guard feature.isAdvertised(in: welcome.features) else {
+            throw HostServiceError.hostServiceUpdateRequired(feature, installedVersion: welcome.hostServiceVersion)
+        }
+    }
+
     public func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply {
         let expectedSession = await checkedExpectation(expecting).session
         let promptWait = wait.map { HostServiceProtocol.PromptWait(until: [.working, .blocked], timeoutMs: Self.milliseconds($0)) }
@@ -186,6 +243,11 @@ extension HTTPSHostConnection {
                 idempotencyKey: submission?.idempotencyKey))
         }
         guard case .agentPromptResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        // 主機說可能寫進去了但無法證明(其他來源的對話):與「寫出後沒回覆」同一種結果,呼叫端不自動重送。
+        switch result.outcome {
+        case .unproven, .unrecognized: throw HostRequestOutcomeUnknown(cause: HostActionUnproven())
+        case .confirmed, .accepted, nil: break
+        }
         return PromptReply(
             writtenOnly: result.delivery == "written_to_pty", submitConfirmed: result.submitConfirmed, enterSent: result.enterSent)
     }
@@ -270,17 +332,24 @@ extension HTTPSHostConnection {
         let labels = Dictionary(result.workspaces.map { ($0.workspaceId, $0.label) }, uniquingKeysWith: { first, _ in first })
         // 主機服務沒回編號:以陣列順序(同 herdr)當編號,列表才排得出順序。
         var tabNumbers: [String: Int] = [:]
-        return HostSnapshot(
+        var snapshot = HostSnapshot(
             version: version,
             workspaces: result.workspaces.enumerated().map { index, workspace in
                 Workspace(id: workspace.workspaceId, number: index + 1, label: nonEmpty(workspace.label))
             },
             agents: result.agents.map { agent in
                 Agent(
-                    paneID: agent.paneId, workspaceID: agent.workspaceId, kind: agent.agent ?? "",
+                    paneID: agent.paneId, workspaceID: nonEmpty(agent.workspaceId), kind: agent.agent ?? "",
                     status: AgentStatus(rawValue: agent.status.rawValue) ?? .unknown,
                     terminalTitle: nonEmpty(agent.title), titleIsDefault: agent.titleIsDefault, userTitle: nonEmpty(agent.sessionTitle), workspaceLabel: nonEmpty(labels[agent.workspaceId]), cwd: nonEmpty(agent.cwd),
-                    session: agent.session.map { AgentSessionReference(kind: $0.kind, value: $0.value) }, tabID: nonEmpty(agent.tabId))
+                    session: agent.session.map { AgentSessionReference(kind: $0.kind, value: $0.value) }, tabID: nonEmpty(agent.tabId),
+                    conversationReference: nonEmpty(agent.conversation),
+                    source: agent.source.map { id in
+                        ConversationSource(
+                            id: id,
+                            name: nonEmpty(agent.sourceName) ?? id,
+                            capabilities: Set((agent.capabilities ?? []).compactMap { ConversationCapability(rawValue: $0.rawValue) }))
+                    })
             },
             // 0.17.0 起一律帶 tabs、panes、layouts;更舊的主機服務沒有,tabs、panes 留空、layouts 為 nil(與 SSH 的「沒回報」相同)。
             tabs: (result.tabs ?? []).map { tab in
@@ -303,6 +372,18 @@ extension HTTPSHostConnection {
                         })
                 }
             })
+        snapshot.herdrUnreadiness = result.herdrState.flatMap(HerdrUnreadiness.init)
+        snapshot.agentSources = (result.agentSources ?? []).map { source in
+            let state: AgentSourceStatus.State = switch source.state {
+            case .available: .available
+            case .notRunning: .notRunning
+            case .reconnectRequired: .reconnectRequired
+            case .unsupportedVersion: .unsupportedVersion
+            case .unrecognized: .unknown
+            }
+            return AgentSourceStatus(id: source.id, name: source.name, state: state)
+        }
+        return snapshot
     }
 }
 

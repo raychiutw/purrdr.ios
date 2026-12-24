@@ -6,7 +6,7 @@ import PurrdrNotificationContent
 
 // 診斷事件(#688、spec #679):型別化的連線事件,只有兩個出口——
 // 系統 Console(固定文字公開、主機位址與動態內容私密)與可分享的診斷檔(只有類別、代碼、主機匿名序號)。
-// 事件可能從 NIO event loop 的回呼鏈上送來:`record` 只做擷取與排程,組字串、查序號、寫檔都在內部背景序列佇列(AGENTS.md #470)。
+// 事件可能從 NIO event loop 的回呼鏈上送來:`record` 只做擷取與排程,組字串、查序號、寫檔都在內部背景序列佇列(#470)。
 
 /// 連線為什麼結束(診斷代碼,與 SSH 的 `SSHDropReason` 一一對應;核心以外的模組不依賴 SSH)。
 public enum DiagnosticDropReason: String, Sendable, Equatable {

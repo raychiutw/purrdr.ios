@@ -1,6 +1,7 @@
 import PurrdrAgentFeatures
 import PurrdrCore
 import CoreGraphics
+import PurrdrDesign
 import QuickLook
 import SwiftUI
 
@@ -74,6 +75,7 @@ struct UserFileCardView: View {
     /// 解碼完成時加一,讓畫面重讀共用快取(縮圖不放在列內,#482)。
     @State private var decodeRevision = 0
     @State private var previewFile: URL?
+    @Environment(\.conversationPresenter) private var presenter
     /// 使用者送出的影片:第一格畫面(#937)。
     @State private var videoFrame: CGImage?
 
@@ -104,12 +106,12 @@ struct UserFileCardView: View {
                         if let note = display.note {
                             Text(note)
                                 .font(.caption)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityIdentifier("conversation.userFile.note")
                         } else if let sizeText = display.sizeText {
                             Text(sizeText)
                                 .font(.caption)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityIdentifier("conversation.userFile.size")
                         }
                     }
@@ -123,7 +125,7 @@ struct UserFileCardView: View {
                 }
                 .padding(8)
                 .frame(minHeight: 44)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+                .card(cornerRadius: 12)
                 .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
@@ -150,7 +152,13 @@ struct UserFileCardView: View {
             Image(decorative: videoFrame, scale: 1)
                 .resizable()
                 .scaledToFill()
-                .overlay { Image(systemName: "play.fill").foregroundStyle(.white).shadow(radius: 2) }
+                .overlay {
+                    // 畫面內容任意深淺,播放符號墊卡片底色的圓,兩種外觀都看得見。
+                    Image(systemName: "play.fill")
+                        .foregroundStyle(.palette(.ink))
+                        .padding(5)
+                        .surfaceMark(.mediaBadge, in: Circle())
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         } else if let thumbnail {
             Image(decorative: thumbnail.image, scale: 1)
@@ -160,7 +168,7 @@ struct UserFileCardView: View {
         } else {
             Image(systemName: display.symbol)
                 .font(.title2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityHidden(true)
         }
     }
@@ -197,6 +205,7 @@ struct UserFileCardView: View {
     private func open() {
         guard let loads = context.loads, display.canOpen else { return }
         let scope = context.scope()
-        Task { if let file = await loads.open(path, scope: scope) { previewFile = file } }
+        let presenter = presenter
+        Task { if let file = await loads.open(path, scope: scope) { PreviewDelivery.deliver(file, via: presenter) { previewFile = $0 } } }
     }
 }

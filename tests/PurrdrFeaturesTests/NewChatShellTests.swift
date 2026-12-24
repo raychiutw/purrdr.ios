@@ -50,7 +50,7 @@ struct NewChatShellTests {
         #expect(!model.canStart, "Shell 仍然需要資料夾")
     }
 
-    @Test("選 Shell 時沒有權限模式、不是續接、不讀續接清單")
+    @Test("選 Shell 時沒有權限模式、不是續接")
     func shellHidesAgentOnlyOptions() async {
         let model = Self.model(FakeHost())
         model.folder = "~/ledger"
@@ -60,8 +60,6 @@ struct NewChatShellTests {
         #expect(!model.supportsPermissionMode)
         #expect(model.permissionConfirmation == nil)
         #expect(!model.isResuming)
-        await model.refreshSessions()
-        #expect(model.sessions == .idle)
     }
 
     @Test("開始:只建立 Workspace(帶 Tab 名稱),不啟動 Agent、不送訊息")
@@ -97,22 +95,6 @@ struct NewChatShellTests {
         _ = await model.start()
 
         #expect(model.unsentMessage == nil)
-    }
-
-    @Test("讀續接清單途中切到 Shell:過期的結果不寫回")
-    func staleResumeListDoesNotOverwriteShell() async {
-        let service = NewChatResumeTests.hostService()
-        let model = NewChatResumeTests.model(service)
-        model.folder = "/Users/demo/ledger"
-        service.hold("sessions.list")
-
-        let refresh = Task { await model.refreshSessions() }
-        await pollWhile(interval: .milliseconds(5)) { service.requests(of: "sessions.list").isEmpty }
-        model.selection = .shell
-        service.releaseHeld()
-        await refresh.value
-
-        #expect(model.sessions == .idle)
     }
 
     @Test("在既有 Workspace 選 Shell:只建立 Tab,不啟動 Agent")

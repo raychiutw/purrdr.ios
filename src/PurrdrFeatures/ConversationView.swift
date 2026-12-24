@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import QuickLook
 import SwiftUI
 
@@ -87,7 +88,7 @@ public struct ConversationView: View {
                 if phase == .active { model.scenePhaseChanged(isBackground: false) }
             }
             // Send When Done 佇列跟著主機的推送(#305);回到前景時重新讀回。
-            .task(id: scenePhase == .active) {
+            .task(id: scenePhase == .active && model.features.sendWhenDone) {
                 guard scenePhase == .active else { return }
                 await model.sendWhenDone?.run()
             }
@@ -360,7 +361,7 @@ public struct ConversationView: View {
         case .reachedStart:
             Text("Beginning of conversation")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("conversation.beginning")
         case .available:
@@ -368,7 +369,7 @@ public struct ConversationView: View {
         case .scrollbackLimitReached:
             Text("Scroll down to the latest message to read earlier ones again.")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("conversation.scrollbackLimit")
         }
@@ -419,7 +420,7 @@ public struct ConversationView: View {
                 VStack(spacing: 8) {
                     Text("Can’t reach the host.")
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                     Button("Try Again") { model.retryOpen() }
                         .secondaryInlineButton(size: .compact)
                         .accessibilityIdentifier("conversation.open.retry")
@@ -466,7 +467,7 @@ public struct ConversationView: View {
                             .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .padding(10)
-                            .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+                            .card(cornerRadius: 12)
                             .accessibilityIdentifier("conversation.missingSession.command")
                         Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                             .secondaryInlineButton(size: .compact)
@@ -490,6 +491,13 @@ public struct ConversationView: View {
                 manualCommand: model.integrationManualCommand
             )
             .padding(.horizontal, 16)
+        case .sourceUnreadable:
+            ContentUnavailableView {
+                Label("Chat History Isn’t Available", systemImage: "bubble.left.and.bubble.right")
+            } description: {
+                Text("Open \(model.sourceName ?? "") on your host to see this chat.")
+            }
+            .emptyStateLabels()
         case .unsupported:
             ContentUnavailableView {
                 Label("Chat History Isn’t Available", systemImage: "terminal")
@@ -558,6 +566,7 @@ extension ConversationModel.Banner {
     var text: LocalizedStringKey {
         switch self {
         case .offline: "Offline — showing the last loaded conversation."
+        case .sourceUnavailable(let name): "\(name) isn’t available right now. Showing what was already loaded."
         case .unreadable: "Couldn’t open this chat’s record on the host."
         case .readFailed: "Couldn’t update the conversation. Retrying…"
         case .refreshFailed: "Still can’t reach this chat. Try again in a moment."
@@ -570,6 +579,7 @@ extension ConversationModel.Banner {
     var symbol: String {
         switch self {
         case .offline: "wifi.slash"
+        case .sourceUnavailable: "bolt.horizontal.circle"
         case .unreadable: "lock"
         case .readFailed, .refreshFailed: "arrow.clockwise"
         case .ambiguous: "questionmark.folder"
@@ -603,7 +613,8 @@ struct ConversationItemView: View {
             ToolRunView(run: run)
         case .skill(let skill):
             // skill 名稱用系統綠(實機回報 2026-11-20)。
-            CapsuleNote(text: Text("Loaded skill: \(Text(verbatim: skill.name).foregroundStyle(.tint))"), symbol: "book.closed")
+            let name = Text(verbatim: skill.name).foregroundStyle(.palette(.accentText))
+            CapsuleNote(text: Text("Loaded skill: \(name)"), symbol: "book.closed")
                 .accessibilityIdentifier("conversation.skill")
         case .note(let note):
             if let kind = note.interruption {
@@ -638,6 +649,7 @@ struct AgentMessageView: View {
     var turnHeader: AgentTurnHeader?
     @Environment(\.agentImages) private var context
     @Environment(\.markdownBlocks) private var markdownBlocks
+    @Environment(\.conversationPresenter) private var presenter
     /// 點了的主機路徑：開啟中或開不了時在訊息下方顯示狀態。
     @State private var openedPath: String?
     @State private var previewFile: URL?
@@ -692,14 +704,19 @@ struct AgentMessageView: View {
         openedPath = path
         guard let loads = context.loads else { return }
         let scope = context.scope()
+        // 載入是非同步的:完成時直接交給對話畫面呈現(`presenter`),不經這一列自己的 `@State`。
+        // 列在 UICollectionView 的 cell 裡,載入期間列可能被重排或重建,寫進已經失效的 `@State` 不會觸發呈現
+        // (`testAgentFiles` 間歇紅:點了路徑沒有出現預覽)。沒有 presenter(其他畫面)時才用本地狀態。
+        let presenter = presenter
         Task {
             if HostPathOpenStatus.isImage(path) {
                 await loads.load(path, scope: scope, userRequested: true)
                 guard case .loaded(let data, _) = loads.states[path] else { return }
-                viewer = ImageViewerItem(data: data, name: HostPathOpenStatus.name(of: path))
+                let item = ImageViewerItem(data: data, name: HostPathOpenStatus.name(of: path))
+                if let presenter { presenter.viewImage(item) } else { viewer = item }
             } else {
                 guard let file = await loads.open(path, scope: scope) else { return }
-                previewFile = file
+                PreviewDelivery.deliver(file, via: presenter) { previewFile = $0 }
             }
             if openedPath == path { openedPath = nil }
         }
@@ -728,7 +745,7 @@ struct AgentTurnHeaderView: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(.secondaryText)
+        .foregroundStyle(.palette(.inkSecondary))
         .accessibilityHidden(true)
         .accessibilityIdentifier("conversation.agent.header")
     }
@@ -781,38 +798,31 @@ struct HostPathOpenStatus: View {
 
     private func noteText(_ note: String) -> some View {
         Text(note)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("conversation.hostPath.note")
     }
 }
 
-extension View {
-    /// 使用者泡泡的底：系統次要填色、主要色文字(#240);大面積不用主色，agent 與使用者靠位置區分。
-    func userBubbleFill() -> some View {
-        foregroundStyle(.primary).background(.fill.secondary, in: RoundedRectangle(cornerRadius: 18))
-    }
-}
-
-/// 使用者泡泡：右對齊、中性填色(`userBubbleFill`)、左側至少留 44pt;agent 與使用者的區分不只靠顏色(位置)。
+/// 使用者泡泡：右對齊、App 綠(`chatBubble(.user)`)、左側至少留 44pt;agent 與使用者的區分不只靠顏色(位置)。
 struct UserBubbleView: View {
     let bubble: UserBubble
     @Environment(\.bubbleImages) private var context
     @Environment(\.inlineSlashNames) private var slashNames
 
-    /// 開頭的 skill／slash 指令用主色(#329),其餘照泡泡的文字色。
+    /// 開頭的 skill／slash 指令以粗體標示(#329、#1559),顏色照泡泡的文字色。
     static func highlighted(_ text: String, known: Set<String> = []) -> AttributedString {
         var attributed = AttributedString(text)
         for range in SlashToken.ranges(in: text, known: known) {
             if let start = AttributedString.Index(range.lowerBound, within: attributed),
                let end = AttributedString.Index(range.upperBound, within: attributed) {
-                attributed[start..<end].foregroundColor = Color.commandText
+                attributed[start..<end].inlinePresentationIntent = .stronglyEmphasized
             }
         }
         return attributed
     }
 
-    /// 要上色的指令範圍(UTF-16)。
+    /// 要標示的指令範圍(UTF-16)。
     static func commandRanges(in text: String, known: Set<String>) -> [NSRange] {
         SlashToken.ranges(in: text, known: known).map { NSRange($0, in: text) }
     }
@@ -838,32 +848,29 @@ struct UserBubbleView: View {
     }
 
     var body: some View {
-        HStack {
-            Spacer(minLength: 44)
-            VStack(alignment: .trailing, spacing: 4) {
-                if bubble.imageCount > 0 {
-                    // 主機路徑依檔名找手機上的副本;路徑數不足(例如只有圖片區塊)的部分顯示「Image」標籤。
-                    let known = bubble.imagePaths.map { context.localImage($0) }
-                    BubbleImagesView(
-                        images: known + Array(repeating: nil, count: max(0, bubble.imageCount - known.count)),
-                        hostPaths: bubble.imagePaths)
-                }
-                ForEach(bubble.filePaths, id: \.self) { UserFileCardView(path: $0) }
-                if !bubble.displayText.isEmpty {
-                    bubbleText
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .userBubbleFill()
-                        .messageMenu(plainText: MessagePlainText.make(user: bubble))
-                        .environment(\.agentMessageMarkdown, bubble.text)
-                }
-                if let date = bubble.date {
-                    Text(date, format: .dateTime.hour().minute())
-                        .font(.caption2)
-                        .foregroundStyle(.secondaryText)
-                }
+        VStack(alignment: .trailing, spacing: 4) {
+            if bubble.imageCount > 0 {
+                // 主機路徑依檔名找手機上的副本;路徑數不足(例如只有圖片區塊)的部分顯示「Image」標籤。
+                let known = bubble.imagePaths.map { context.localImage($0) }
+                BubbleImagesView(
+                    images: known + Array(repeating: nil, count: max(0, bubble.imageCount - known.count)),
+                    hostPaths: bubble.imagePaths)
+            }
+            ForEach(bubble.filePaths, id: \.self) { UserFileCardView(path: $0) }
+            if !bubble.displayText.isEmpty {
+                bubbleText
+                    .chatBubble(.user)
+                    .messageMenu(plainText: MessagePlainText.make(user: bubble))
+                    .environment(\.agentMessageMarkdown, bubble.text)
+                    .bubbleWidthLimit(.user)
+            }
+            if let date = bubble.date {
+                Text(date, format: .dateTime.hour().minute())
+                    .font(.caption2)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
         // VoiceOver:一則訊息一個元素(HIG 20.5,#35)。有圖片時圖片可點開，泡泡改成容器。
         // 合併後念「Your message.」+ 內容 + 時間(作者、內容、時間一次念完)。
         .accessibilityElement(children: hasAttachments ? .contain : .combine)
@@ -892,11 +899,12 @@ struct AwayDividerView: View {
                     Text(Self.text(summary))
                     Image(systemName: "chevron.down")
                         .imageScale(.small)
+                        .foregroundStyle(.palette(.accentText))
                         .rotationEffect(.degrees(isCollapsed ? -90 : 0))
                         .accessibilityHidden(true)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 line
             }
             .frame(minHeight: 44)
@@ -910,7 +918,7 @@ struct AwayDividerView: View {
     }
 
     private var line: some View {
-        Rectangle().fill(.separator).frame(height: 1)
+        Rectangle().fill(.palette(.separator)).frame(height: 1)
     }
 
     static func text(_ summary: AwaySummary) -> String {
@@ -940,7 +948,7 @@ struct CapsuleNote: View {
         Button { expanded.wrappedValue.toggle() } label: {
             Label { text } icon: { Image(systemName: symbol) }
                 .font(.footnote)
-                .foregroundStyle(Color.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .lineLimit(expanded.wrappedValue || dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(minHeight: 28)
@@ -951,22 +959,54 @@ struct CapsuleNote: View {
 }
 
 /// 工具串：預設收合成一行摘要;有失敗時摘要旁有紅點。展開後每個呼叫一列，有結果者可再展開看結果(最多 12 行)。
+/// 提問的題目與答案不收合,照紀錄順序直接顯示,把前後的步驟分成各自的收合卡(#1593)。
 struct ToolRunView: View {
     let run: ToolRun
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(run.segments) { segment in
+                switch segment {
+                case .steps(let id, let steps, let summary):
+                    ToolStepsCard(steps: steps, summary: summary, partID: id == ToolRun.wholeRunSegmentID ? nil : id, rowID: run.expansionID)
+                case .question(_, let result):
+                    QuestionResultLinesView(result: result)
+                        .modifier(ToolCardSurface())
+                }
+            }
+        }
+    }
+}
+
+/// 對話裡工具內容的卡片(泡泡外):收合的步驟與提問結果共用。
+private struct ToolCardSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .card(cornerRadius: 12)
+    }
+}
+
+private struct ToolStepsCard: View {
+    let steps: [ToolStep]
+    let summary: ToolRunSummary
     private let expansion: ExpansionState
 
     /// 展開狀態跟著列(時間軸),列被重用也不會收起;沒有注入時(其他畫面)用本地狀態。
     private var expanded: Binding<Bool> { expansion.binding }
 
-    init(run: ToolRun) {
-        self.run = run
-        expansion = ExpansionState(partID: nil, rowID: run.expansionID)
+    init(steps: [ToolStep], summary: ToolRunSummary, partID: String?, rowID: String) {
+        self.steps = steps
+        self.summary = summary
+        expansion = ExpansionState(partID: partID, rowID: rowID)
     }
 
     var body: some View {
         DisclosureGroup(isExpanded: expanded) {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(run.steps) { step in
+                ForEach(steps) { step in
                     ToolStepView(step: step)
                 }
             }
@@ -976,20 +1016,27 @@ struct ToolRunView: View {
                 // 「✓ Edited N files · N steps」(#271,原型):勾是裝飾，VoiceOver 只念文字。
                 Image(systemName: "checkmark")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
-                // `Color.secondaryText`(固定色):DisclosureGroup 的 label 是按鈕，階層式 `.secondary` 會變成淡化的 tint、對比不足(#35 audit)。
-                Text(run.summary.text(steps: run.steps.count))
+                // 固定色(色票):DisclosureGroup 的 label 是按鈕，階層式 `.secondary` 會變成淡化的 tint、對比不足(#35 audit)。
+                Text(summary.text(steps: steps.count))
                     .font(.subheadline)
-                    .foregroundStyle(Color.secondaryText)
-                if run.summary.failures > 0 {
+                    .foregroundStyle(.palette(.inkSecondary))
+                if summary.failures > 0 {
                     Circle()
-                        .fill(.red)
+                        .fill(.palette(.destructive))
                         .frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                 }
             }
         }
+        .modifier(ToolCardSurface())
+        // 整張收合卡(含內距)都能點開(#1560);展開後收合仍只在標頭,不搶內層步驟的點按。
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if !expanded.wrappedValue { withAnimation { expanded.wrappedValue = true } }
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conversation.toolRun")
     }
 }
@@ -1011,24 +1058,22 @@ struct ToolStepView: View {
             DisclosureGroup(isExpanded: expanded) {
                 Text(text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
                 Label("Thinking", systemImage: "brain")
                     .font(.subheadline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .keepsIconColor()
             }
         case .call(let call):
-            if let question = call.questionResult, question.outcome != .unknown {
-                QuestionResultLinesView(result: question)
-            } else if let result = call.result, !result.isEmpty {
+            if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
                             .font(.purrdr(.identifier))
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         // 摘錄被主機截斷時才有(舊主機沒有來源,維持摘錄);展開後才出現,按了才請求全文(#901)。
@@ -1050,17 +1095,17 @@ struct ToolStepView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(call.name)
                     .font(.subheadline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                 if !call.input.isEmpty {
                     Text(call.input)
                         .font(.purrdr(.identifier))
-                        .foregroundStyle(Color.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .lineLimit(1)
                 }
             }
         } icon: {
             Image(systemName: call.isError ? "exclamationmark.triangle" : call.category.symbol)
-                .foregroundStyle(call.isError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                .foregroundStyle(call.isError ? AnyShapeStyle(.palette(.destructive)) : AnyShapeStyle(.palette(.inkSecondary)))
         }
     }
 }

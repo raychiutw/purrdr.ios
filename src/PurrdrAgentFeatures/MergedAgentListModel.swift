@@ -68,6 +68,8 @@ public final class MergedAgentListModel {
         case failed(String)
         /// 所有主機都讀到了，沒有 Agent。
         case empty
+        /// 沒有任何列,因為有主機連上了但 herdr 還沒準備好(#1580):說明下一步。
+        case herdrNotReady(HostNotReady)
         case list
     }
 
@@ -432,6 +434,28 @@ public final class MergedAgentListModel {
         sources.contains { $0.list.snapshot?.terminalPanes.isEmpty == false }
     }
 
+    /// 連上了但 herdr 還沒準備好的主機(#1580)。
+    public struct HostNotReady: Equatable, Sendable {
+        public var host: HostSelection
+        public var name: String
+        public var reason: HerdrUnreadiness
+
+        package init(host: HostSelection, name: String, reason: HerdrUnreadiness) {
+            self.host = host
+            self.name = name
+            self.reason = reason
+        }
+    }
+
+    public var hostsNotReady: [HostNotReady] {
+        sources.compactMap { source in
+            if case .herdrNotReady(let reason) = source.list.phase {
+                return HostNotReady(host: source.host, name: source.name, reason: reason)
+            }
+            return nil
+        }
+    }
+
     public var content: Content {
         if isAwaitingFirstHost { return .noHosts }
         if hasAgents { return .list }
@@ -441,6 +465,7 @@ public final class MergedAgentListModel {
         // 有主機讀不到時留在列表，錯誤顯示在那台主機的一行(#221),不換成「沒有 Agent」說明。
         if !failures.isEmpty { return .list }
         if hasTerminals { return .list }
+        if let waiting = hostsNotReady.first { return .herdrNotReady(waiting) }
         return .empty
     }
 

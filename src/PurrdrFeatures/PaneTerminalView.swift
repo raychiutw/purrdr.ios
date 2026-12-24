@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 聊天與終端機互切的頂列按鈕(#919):聊天頂列是「終端機」、終端機畫面頂列是「聊天」。
@@ -127,7 +128,8 @@ public struct TerminalSessionView: View {
                 TerminalBanner(text: banner, model: model)
             }
             TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, colors: terminalColors,
-                           obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight))
+                           obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight),
+                           hiddenBottomRows: (model as? any StatusBarHosting)?.hiddenBottomRows ?? 0)
                 .padding(.horizontal, TerminalScreenLayout.horizontalInset)
             // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡(不蓋住最底列的游標)。
             if keyBarPlacement == .inLayout {
@@ -154,6 +156,22 @@ public struct TerminalSessionView: View {
             if let jumper = latestJumper, jumper.isAwayFromLatest {
                 JumpToLatestButton(identifier: "terminal.jumpToLatest") { jumper.jumpToLatest() }
                     .padding(.bottom, keyBarHeight)
+            }
+        }
+        // 已到最早的記錄(#1377):本機 scrollback 捲到最頂時,頂端浮一行說明(不可點,不擋捲動),讓使用者知道這是盡頭、不是壞掉。
+        .overlay(alignment: .top) {
+            if let earliest = model as? any EarliestHistoryReporting, earliest.reachedEarliestHistory {
+                Text("Reached the earliest saved history")
+                    .font(.footnote)
+                    .foregroundStyle(SwiftUI.Color(terminalColors.foreground))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    // 終端機貼著文字,玻璃會讓後面的字透出來(同按鍵列的考量,#921):用終端機自己的底色、略透明。
+                    .background(SwiftUI.Color(terminalColors.background).opacity(0.92), in: Capsule())
+                    .overlay(Capsule().strokeBorder(SwiftUI.Color(terminalColors.foreground).opacity(0.3), lineWidth: 1))
+                    .padding(.top, 8)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("terminal.earliestHistory")
             }
         }
         .background(SwiftUI.Color(terminalColors.background))
@@ -191,24 +209,18 @@ public struct TerminalSessionView: View {
 
 /// 終端機頂列的標題:從聊天進來(`isChatMode`)沒有標題與副標題(#1193;標題文字仍設給 VoiceOver),
 /// 否則是系統標題加連線狀態副標題(#621)。
-private struct TerminalNavigationTitle: ViewModifier {
+struct TerminalNavigationTitle: ViewModifier {
     let isChatMode: Bool
     let title: String
     let connectionText: String
 
-    @ViewBuilder
+    /// 不分支:來源關閉或重開時 `isChatMode` 會翻轉,分支會讓終端機畫面重建(#1607)。
     func body(content: Content) -> some View {
-        if isChatMode {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .hidesNavigationTitle()
-        } else {
-            content
-                .navigationTitle(title)
-                .navigationSubtitle(connectionText)
-                .navigationBarTitleDisplayMode(.inline)
-        }
+        content
+            .navigationTitle(title)
+            .navigationSubtitle(isChatMode ? "" : connectionText)
+            .navigationBarTitleDisplayMode(.inline)
+            .hidesNavigationTitle(when: isChatMode)
     }
 }
 
@@ -228,6 +240,10 @@ private struct TerminalLifecycle: ViewModifier {
                 case .active: if isOnScreen { model.resume() }
                 default: break
                 }
+            }
+            .task(id: scenePhase == .active) {
+                guard scenePhase == .active else { return }
+                await (model as? any SourceSizedTerminal)?.watchSourceAgent()
             }
             .onAppear {
                 isOnScreen = true
@@ -342,7 +358,7 @@ struct TerminalBanner: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card)
+        .background(.surfaceMark(.bar))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("terminal.banner")
     }
@@ -365,7 +381,7 @@ struct TerminalBanner: View {
     private var message: some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(.primary)
+            .foregroundStyle(.palette(.ink))
     }
 
     @ViewBuilder
@@ -397,12 +413,23 @@ struct FontSizeMenu: View {
                     get: { model.isDefaultFontSize },
                     set: { _ in model.resetFontSize() }))
             }
+            // 有可隱藏的 CLI 狀態列才有(舊主機、非 Claude Code 沒有):預設隱藏,存這支裝置(#1378)。
+            if let host = model as? any StatusBarHosting, host.offersHidingCLIStatusBar {
+                Section("Terminal Display") {
+                    Toggle("Hide Claude Code Status Bar", systemImage: "rectangle.bottomthird.inset.filled", isOn: Binding(
+                        get: { host.hidesCLIStatusBar },
+                        set: { host.setHidesCLIStatusBar($0) }))
+                        .accessibilityIdentifier("terminal.hideCLIStatusBar")
+                }
+            }
         } label: {
             // 文字「Aa」(#991):交給系統工具列決定字型與按鈕尺寸(不設 frame、不設 font),
             // 與同一組的電腦圖示、聊天鈕同一種系統按鈕外觀。VoiceOver 念 Text Size。
             Text(verbatim: "Aa")
                 .accessibilityLabel("Text Size")
         }
+        // 選單裡的勾選項用系統樣式:全 app 的開關樣式(`appContainer`)在選單裡的行為沒有保證。
+        .toggleStyle(.automatic)
         .accessibilityIdentifier("terminal.fontSize")
     }
 
@@ -481,7 +508,7 @@ struct TerminalKeyBar: View {
             }
         }
         // 不透明底(#921):後方終端機文字不透出;不用玻璃。
-        .background(AppSurface.groupedRow)
+        .background(.surfaceMark(.bar))
         .background {
             // iOS 27.0 SDK(SwiftUI 8.0.84)沒有 `reservedRegions`,同一版編譯器分不出 SDK,所以以 SwiftUI 模組版本判斷。
             #if !os(iOS) || canImport(SwiftUI, _version: 8.0.85)
@@ -603,7 +630,7 @@ struct BarKeyButton: View {
         .accessibilityAddTraits(isLocked ? .isSelected : [])
         .accessibilityIdentifier("terminal.key.\(key.id)")
         .onDisappear { stopRepeating() }
-        // 進背景不繼續連發(主執行緒更新規則,AGENTS.md #492)。
+        // 進背景不繼續連發(主執行緒更新規則,見 `ChatListViewController.scheduleStateReports` 的註解,#492)。
         .onChange(of: scenePhase) { _, phase in if phase != .active { stopRepeating() } }
     }
 
@@ -700,7 +727,7 @@ struct TerminalKeyButtonStyle: ButtonStyle {
         var body: some View {
             let appearance = TerminalKeyAppearance(isLocked: isLocked, isEnabled: isEnabled, isPressed: configuration.isPressed)
             configuration.label
-                .foregroundStyle(appearance.text == .primary ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
+                .foregroundStyle(appearance.text == .normal ? Color.palette(.ink) : .palette(.terminalKeyInkDimmed))
                 .background(fillStyle(appearance.fill), in: .capsule)
                 // 相鄰的鍵不黏在一起。
                 .padding(TerminalKeyBarLayout.keyOuterInset)
@@ -710,10 +737,10 @@ struct TerminalKeyButtonStyle: ButtonStyle {
         private func fillStyle(_ fill: TerminalKeyAppearance.Fill) -> AnyShapeStyle {
             switch fill {
             // 實心(不透明)填色:鍵面不受後方影響。
-            case .rest: AnyShapeStyle(AppSurface.terminalKey)
-            case .pressed: AnyShapeStyle(AppSurface.terminalKeyPressed)
-            case .locked: AnyShapeStyle(AppSurface.terminalKeyLocked)
-            case .lockedPressed: AnyShapeStyle(AppSurface.terminalKeyLockedPressed)
+            case .rest: AnyShapeStyle(.surfaceMark(.terminalKey))
+            case .pressed: AnyShapeStyle(.surfaceMark(.terminalKeyPressed))
+            case .locked: AnyShapeStyle(.surfaceMark(.terminalKeyLocked))
+            case .lockedPressed: AnyShapeStyle(.surfaceMark(.terminalKeyLockedPressed))
             }
         }
     }
@@ -769,6 +796,8 @@ struct TerminalScreen: UIViewRepresentable {
     let colors: TerminalColorScheme
     /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
     var obscuredBottom: Double = 0
+    /// 手機上略過的最底列數(#1378,隱藏 CLI 狀態列):只在顯示上藏,不改終端機的格數。
+    var hiddenBottomRows = 0
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -798,7 +827,8 @@ struct TerminalScreen: UIViewRepresentable {
             view?.setNeedsDisplay()
             handle?.focusChanged(focused)
         }
-        screen.textInput.onSend = { [model, weak view] input in
+        screen.textInput.onSend = { [model, weak view, weak screen] input in
+            screen?.userTyped()
             switch input {
             case .bytes(let bytes): model.type(bytes)
             case .key(let key, let modifiers, let applicationCursor): model.press(key, adding: modifiers, applicationCursor: applicationCursor)
@@ -850,6 +880,8 @@ struct TerminalScreen: UIViewRepresentable {
             let bottom = max(0, view.contentSize.height - view.bounds.height)
             view.setContentOffset(CGPoint(x: view.contentOffset.x, y: bottom), animated: true)
         }
+        // 來源持有尺寸:格數在那批輸出之前套到畫面(要在 attach 之前登記)。
+        (model as? any SourceSizedTerminal)?.attachSourceGrid { [weak screen] grid in screen?.sourceGrid = grid }
         model.attach { [weak view] bytes in
             guard let view else { return }
             view.feed(byteArray: ArraySlice(bytes))
@@ -862,6 +894,7 @@ struct TerminalScreen: UIViewRepresentable {
     func updateUIView(_ screen: TerminalScreenContainer, context: Context) {
         let view = screen.terminalView
         if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }
+        if screen.hiddenBottomRows != hiddenBottomRows { screen.hiddenBottomRows = hiddenBottomRows }
         // 本機捲動與遠端捲動隨連線與 alternate screen 切換(model 的 `usesRemoteScroll` 讀取會讓這裡跟著更新)。
         let scrollsLocally = !model.usesRemoteScroll
         if view.isScrollEnabled != scrollsLocally { view.isScrollEnabled = scrollsLocally }
@@ -870,6 +903,9 @@ struct TerminalScreen: UIViewRepresentable {
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {
             view.font = font
+            // 來源持有尺寸:字級變了格子大小跟著變,終端機視圖要重新排成同樣的欄列數。
+            screen.setNeedsLayout()
+            screen.layoutIfNeeded()
             screen.cursorMayHaveMoved()
         }
     }
@@ -881,7 +917,7 @@ struct TerminalScreen: UIViewRepresentable {
         view.installedPalette = palette
         view.nativeBackgroundColor = UIColor(scheme.background)
         view.nativeForegroundColor = UIColor(scheme.foreground)
-        view.caretColor = .systemGray
+        view.caretColor = .systemGray // palette:exempt 終端機游標屬終端機配色(使用者可選),不在色票範圍
         view.appliedColorSchemeID = scheme.id
     }
 
@@ -1069,9 +1105,14 @@ struct TerminalScreen: UIViewRepresentable {
 
         // MARK: TerminalViewDelegate
 
+        /// 模擬器自己產生的位元組(回答程式的查詢、滑鼠回報);按鍵走輸入元件,不經這裡。
         nonisolated func send(source: TerminalView, data: ArraySlice<UInt8>) {
             let bytes = Data(data)
-            MainActor.assumeIsolated { model.type(bytes) }
+            MainActor.assumeIsolated {
+                // 來源的終端機在電腦上已經有自己的畫面回答查詢,手機再回一次會變成多打的字。
+                guard (model as? any SourceSizedTerminal)?.sizing != .sourceOwned else { return }
+                model.type(bytes)
+            }
         }
 
         nonisolated func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
@@ -1100,6 +1141,11 @@ struct TerminalScreen: UIViewRepresentable {
                     contentHeight: source.contentSize.height, viewportHeight: source.bounds.height,
                     offsetY: source.contentOffset.y, cellHeight: source.bounds.height / CGFloat(max(source.getTerminal().rows, 1)))
                 reporter.setLocalScrollOffset(rows: rows)
+                // 已捲到本機 scrollback 最頂(#1377):沒有更早的記錄了。
+                (model as? any EarliestHistoryReporting)?.setReachedEarliestHistory(
+                    LocalScrollOffset.isAtEarliest(
+                        contentHeight: source.contentSize.height, viewportHeight: source.bounds.height,
+                        offsetY: source.contentOffset.y, cellHeight: source.bounds.height / CGFloat(max(source.getTerminal().rows, 1))))
             }
         }
         nonisolated func bell(source: TerminalView) {}
@@ -1110,7 +1156,7 @@ struct TerminalScreen: UIViewRepresentable {
 }
 
 /// 終端機畫面與疊在游標格子上的輸入元件、組字浮層。
-final class TerminalScreenContainer: UIView {
+final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
     let terminalView: PurrdrTerminalView
     let textInput = TerminalTextInputView(frame: .zero)
     let compositionOverlay = TerminalCompositionOverlay(frame: .zero)
@@ -1129,6 +1175,24 @@ final class TerminalScreenContainer: UIView {
     var obscuredBottom: Double = 0 {
         didSet { if obscuredBottom != oldValue { setNeedsLayout() } }
     }
+    /// 手機上略過的最底列數(#1378):那幾列整個移到容器底下裁掉,不改終端機視圖的高度與格數。
+    var hiddenBottomRows = 0 {
+        didSet { if hiddenBottomRows != oldValue { setNeedsLayout() } }
+    }
+    /// 來源持有尺寸時的欄列數(#1607);`nil` 是手機持有尺寸(終端機視圖跟著容器)。
+    var sourceGrid: TerminalGrid? {
+        didSet {
+            guard sourceGrid != oldValue, sourceGrid != nil else { return }
+            installPanner()
+            setNeedsLayout()
+            // 這批輸出接著就要餵進去,格數要先到位。
+            layoutSourceGrid()
+        }
+    }
+    /// 來源持有尺寸時包住終端機視圖的捲動容器:畫面比手機大時可上下左右移動。
+    private(set) var panner: UIScrollView?
+    /// 上次為它捲動過的游標位置;沒變就不動,使用者自己移開的畫面不被拉回去。
+    private var cursorFollow = TerminalCursorFollow()
     private var viewport = TerminalKeyboardViewport()
     private var keyboardVisible = false
     private var keyboardObservers: [any NSObjectProtocol] = []
@@ -1153,8 +1217,67 @@ final class TerminalScreenContainer: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        layoutSourceGrid()
         layoutTerminalAgainstKeyboard()
         placeTextInput()
+    }
+
+    private func installPanner() {
+        guard panner == nil else { return }
+        let panner = UIScrollView(frame: bounds)
+        panner.delegate = self
+        panner.contentInsetAdjustmentBehavior = .never
+        panner.accessibilityIdentifier = "terminal.panner"
+        insertSubview(panner, at: 0)
+        terminalView.autoresizingMask = []
+        // 本機歷史捲到頭時,讓外層接著捲。
+        terminalView.bounces = false
+        panner.addSubview(terminalView)
+        self.panner = panner
+    }
+
+    /// 終端機視圖排成來源的欄列數(SwiftTerm 由視圖大小算格數),超出容器的部分由外層捲動;游標保持看得到。
+    private func layoutSourceGrid() {
+        guard let sourceGrid, let panner, bounds.width > 0, bounds.height > 0 else { return }
+        panner.frame = bounds
+        // 畫面比手機小的地方接著終端機底色。
+        panner.backgroundColor = terminalView.nativeBackgroundColor
+        panner.contentInset.bottom = obscuredBottom
+        panner.verticalScrollIndicatorInsets.bottom = obscuredBottom
+        let terminal = terminalView.getTerminal()
+        let current = terminalView.getOptimalFrameSize()
+        let cell = CGSize(width: current.width / CGFloat(max(terminal.cols, 1)), height: current.height / CGFloat(max(terminal.rows, 1)))
+        // 多半點:浮點誤差不能讓 SwiftTerm 少算一欄一列。
+        let size = CGSize(width: cell.width * CGFloat(sourceGrid.columns) + 0.5, height: cell.height * CGFloat(sourceGrid.rows) + 0.5)
+        if terminalView.frame.size != size { terminalView.frame = CGRect(origin: .zero, size: size) }
+        terminalView.layoutIfNeeded()
+        if panner.contentSize != size { panner.contentSize = size }
+        revealCursor(cell: cell)
+    }
+
+    private func revealCursor(cell: CGSize) {
+        guard let panner, !panner.isDragging, !panner.isDecelerating else { return }
+        let cursor = terminalView.getTerminal().getCursorLocation()
+        // 可視範圍變了(鍵盤升降、旋轉)也要重新讓游標露出。
+        let target = TerminalCursorFollow.Target(
+            column: cursor.x, row: cursor.y, width: panner.bounds.width, height: panner.bounds.height - obscuredBottom)
+        guard cursorFollow.shouldReveal(target) else { return }
+        let rect = CGRect(x: CGFloat(cursor.x) * cell.width, y: CGFloat(cursor.y) * cell.height, width: cell.width, height: cell.height)
+        panner.scrollRectToVisible(rect, animated: false)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        placeTextInput()
+    }
+
+    /// 使用者自己平移:暫停跟著游標,直到下一次打字或貼上。
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        cursorFollow.userPanned()
+    }
+
+    func userTyped() {
+        cursorFollow.userTyped()
+        setNeedsLayout()
     }
 
     override func didMoveToWindow() {
@@ -1175,24 +1298,32 @@ final class TerminalScreenContainer: UIView {
 
     /// 終端機視圖的高度維持在鍵盤升起前;游標被鍵盤擋住就整個視圖上移(容器裁切)。
     private func layoutTerminalAgainstKeyboard() {
-        guard pinsAgainstKeyboard, bounds.width > 0, bounds.height > 0 else { return }
+        guard sourceGrid == nil, pinsAgainstKeyboard, bounds.width > 0, bounds.height > 0 else { return }
         let height = viewport.terminalHeight(
             container: .init(width: bounds.width, height: bounds.height), keyboardVisible: keyboardVisible)
         // 上移量取整到列高(#471):列高 = 終端機視圖高度 / 列數,頂列不被切半
         let rows = terminalView.getTerminal().rows
         let rowHeight = rows > 0 ? Double(height) / Double(rows) : nil
+        // 隱藏高度 = model 給的列數 × 列高(列數的 clamp 與一致性判斷都在 `TerminalBottomHiding`,畫面不自己算)。
+        let hiddenBottom = rowHeight.map { $0 * Double(hiddenBottomRows) } ?? 0
+        // 游標底緣用畫面上的列(游標所在列 + 1)× 列高,不用 `caretFrame`:後者在 iOS 是含 scrollback 的內容座標,
+        // 往上捲或有歷史時會偏離畫面,位移就隨捲動位置變(畫面跳動)。
+        let caretRow = terminalView.getTerminal().getCursorLocation().y
+        let caretBottom = rowHeight.map { Double(caretRow + 1) * $0 } ?? Double(terminalView.caretFrame.maxY)
         let offset = TerminalKeyboardViewport.offset(
-            caretBottom: terminalView.caretFrame.maxY,
+            caretBottom: caretBottom,
             visibleHeight: TerminalKeyboardViewport.visibleHeight(
                 containerHeight: bounds.height, obscuredBottom: obscuredBottom),
             terminalHeight: height,
-            rowHeight: rowHeight)
+            rowHeight: rowHeight,
+            hiddenBottom: hiddenBottom)
         let frame = CGRect(x: 0, y: offset, width: bounds.width, height: height)
         if terminalView.frame != frame { terminalView.frame = frame }
     }
 
     /// SwiftTerm 更新畫面(游標已移到新位置)後呼叫。
     func terminalDisplayDidUpdate() {
+        layoutSourceGrid()
         layoutTerminalAgainstKeyboard()
         placeTextInput()
     }
@@ -1216,7 +1347,8 @@ final class TerminalScreenContainer: UIView {
         cell.size.width = cellWidth
         textInput.frame = cell
         textInput.cellWidth = cellWidth
-        textInput.screenWidth = terminalView.frame.maxX
+        // 組字浮層排在看得到的寬度內(來源的畫面可能比手機寬)。
+        textInput.screenWidth = sourceGrid == nil ? terminalView.frame.maxX : bounds.width
         updateCompositionOverlay()
     }
 
@@ -1279,14 +1411,14 @@ final class PurrdrTerminalView: TerminalView {
         case .defaultInvertedColor:
             return isForeground ? nativeBackgroundColor : nativeForegroundColor
         case .trueColor(let red, let green, let blue):
-            return UIColor(red: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
+            return UIColor(red: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1) // palette:exempt 終端機程式輸出的顏色(true color、256 色),不在色票範圍
         case .ansi256(let code):
             if Int(code) < installedPalette.count {
                 let entry = installedPalette[Int(code)]
-                return UIColor(red: CGFloat(entry.red) / 65535, green: CGFloat(entry.green) / 65535, blue: CGFloat(entry.blue) / 65535, alpha: 1)
+                return UIColor(red: CGFloat(entry.red) / 65535, green: CGFloat(entry.green) / 65535, blue: CGFloat(entry.blue) / 65535, alpha: 1) // palette:exempt 終端機程式輸出的顏色(true color、256 色),不在色票範圍
             }
             guard let rgb = XtermPalette.color(code) else { return nativeForegroundColor }
-            return UIColor(red: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1)
+            return UIColor(red: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1) // palette:exempt 終端機程式輸出的顏色(true color、256 色),不在色票範圍
         }
     }
 

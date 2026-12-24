@@ -1,7 +1,8 @@
 #!/bin/sh
 # scripts/beta-version.sh 的測試(#1207):在暫存 repo 造出各種歷史。sh scripts/tests/beta-version-test.sh
 set -u
-script="$(cd "$(dirname "$0")/.." && pwd)/beta-version.sh"
+testdir="$(cd "$(dirname "$0")" && pwd)"
+script="$testdir/../beta-version.sh"
 fail=0
 pass() { printf 'ok   %s\n' "$1"; }
 bad() { printf 'FAIL %s\n' "$1"; fail=1; }
@@ -98,6 +99,25 @@ mutscript 's/if greater "\$versions" "\$computed"; then computed="\$versions"; f
 eq "mutation:只用 tag 算法(拿掉 max),不再是 0.60.0" "$(sh "$work/mut.sh")" "0.59.5"
 eq "對照:未改壞的實作是 0.60.0" "$(ver)" "0.60.0"
 
+# check-release(#1429):發版 PR 改了 MARKETING_VERSION 時,新版號不得小於 BASE 已出過的 beta 版本號。
+git checkout -q -B master; setproj 0.59.0 0.59.0; c k1; c k2; c k3   # tag v0.59.0 之後 master 的 beta 已是 0.59.x(專案版本仍 0.59.0)
+rbase="$(git rev-parse HEAD)"; issued="$(ver)"
+ip="${issued##*.}"; next="${issued%.*}.$((ip + 1))"
+cr() { sh "$script" check-release "$@"; }
+if greater_ok=$(sh "$script" greater "$issued" 0.59.2); then pass "對照:BASE 已出過的 beta($issued)大於 0.59.2"; else bad "對照 beta 應大於 0.59.2"; fi
+git checkout -q -b pr-same "$rbase"; c s1
+cr "$rbase" HEAD >/dev/null && pass "版號沒變就略過" || bad "版號沒變就略過"
+git checkout -q -b pr-low "$rbase"; setproj 0.59.2 0.59.2
+expect_fail "新版號 0.59.2 小於已出過的 beta 要擋" cr "$rbase" HEAD
+git checkout -q -b pr-edge "$rbase"; setproj "$issued" "$issued"
+cr "$rbase" HEAD >/dev/null && pass "新版號等於已出過的 beta 放行" || bad "新版號等於已出過的 beta 放行"
+git checkout -q -b pr-high "$rbase"; setproj "$next" "$next"
+cr "$rbase" HEAD >/dev/null && pass "新版號 beta+1 大於已出過的 beta 放行" || bad "新版號 beta+1 放行"
+git checkout -q -b pr-minor "$rbase"; setproj 0.60.0 0.60.0
+cr "$rbase" HEAD >/dev/null && pass "升 minor 放行" || bad "升 minor 放行"
+expect_fail "BASE 不存在報錯" cr nonexistent HEAD
+git checkout -q master
+
 # greater
 g() { sh "$script" greater "$@"; }
 g 0.59.0 0.58.7 && pass "0.59.0 > 0.58.7" || bad "0.59.0 > 0.58.7"
@@ -105,4 +125,12 @@ g 0.58.10 0.58.9 && pass "數字比較(10 > 9)" || bad "數字比較(10 > 9)"
 expect_fail "相等不算大於" g 0.58.1 0.58.1
 expect_fail "0.58.1 不大於 0.58.7" g 0.58.1 0.58.7
 expect_fail "格式不對報錯" g 0.58 0.57.0
+
+# check-release 的 mutation(用 mutation-helper 的 sed_mutation,沒改到東西會記 FAIL)
+. "$testdir/mutation-helper.sh"
+git checkout -q pr-low
+sed_mutation "check-release 拿掉小於的判斷" 's/if greater "\$issued" "\$new"; then/if false; then/' "$script" "$work/mut2.sh" \
+  && { if sh "$work/mut2.sh" check-release "$rbase" HEAD >/dev/null 2>&1; then pass "mutation:拿掉判斷後 0.59.2 被放行(守門測試因此轉紅)"; else bad "mutation 後仍擋下,測試恆真"; fi; }
+sed_mutation "check-release 改比專案版本而非已出過的 beta" 's/issued="\$(beta_version "\$rbase")"/issued="$before"/' "$script" "$work/mut3.sh" \
+  && { if sh "$work/mut3.sh" check-release "$rbase" HEAD >/dev/null 2>&1; then pass "mutation:不共用 beta 計算則放行低版號"; else bad "mutation 3 仍擋下"; fi; }
 exit "$fail"

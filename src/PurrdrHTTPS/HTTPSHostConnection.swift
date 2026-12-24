@@ -15,8 +15,10 @@ public actor HTTPSHostConnection: HostConnection {
     /// 流量計量(#353):WebSocket 收送的訊息位元組;建立後才接上也算。
     private let trafficSink: TrafficSink
     private let appVersion: String?
+    private let deviceName: String?
     /// 握手帶給主機服務的 app 版本(測試確認 SSH 橋接與 HTTPS 一樣有帶,#783)。
     package var handshakeAppVersion: String? { appVersion }
+    package var handshakeDeviceName: String? { deviceName }
     private let heartbeat: HostServiceHeartbeat
     private let quickHeartbeat: HostServiceHeartbeat
     /// 要求快速偵測斷線的次數(聊天畫面可見)。
@@ -25,6 +27,18 @@ public actor HTTPSHostConnection: HostConnection {
     private let sleep: Sleep
     private var session: HostServiceSession?
     private var welcome: HostServiceProtocol.Welcome?
+    /// herdr 還沒準備好的原因;`nil` 是可用。
+    private var herdrUnreadiness: HerdrUnreadiness?
+    /// 已知的 herdr 版本,只存在這裡;`nil` 是不知道。
+    private var herdrServerVersion: String?
+    /// 這次握手後已讀到過清單(herdr 變成沒好就重算):版本仍不知道時,`herdrVersion()` 不再為它讀清單。
+    private var hasListedHerdr = false
+    /// 寫入上面那些 herdr 狀態的那次握手的連線;別條連線晚到的回覆不寫。
+    private var handshakeSession: HostServiceSession?
+    /// 進行中的「讀清單取版本」,併發的 `herdrVersion()` 共用。
+    private var herdrVersionRead: Task<Void, any Error>?
+    /// 走到共用讀取的呼叫數(測試用它確認併發的呼叫都到了)。
+    private(set) var herdrVersionCallers = 0
     private var connecting: Task<HostServiceSession, any Error>?
     private var rejection: RejectedToken?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
@@ -71,19 +85,20 @@ public actor HTTPSHostConnection: HostConnection {
     public init(
         address: HostServiceAddress, deviceToken: @escaping @Sendable () async throws -> String?,
         transport: any WebSocketConnecting = URLSessionHostServiceTransport(), appVersion: String? = nil,
+        deviceName: String? = nil,
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
         traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
     ) {
         self.init(
             transport: WebSocketHostServiceTransport(address: address, connecting: transport), deviceToken: deviceToken,
-            appVersion: appVersion, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics)
+            appVersion: appVersion, deviceName: deviceName, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics)
     }
 
     /// 經任一傳輸 adapter 連主機服務(ADR-0018):HTTPS 或 SSH 橋接，上面的協定相同。
     /// - Parameter deviceToken: 撥號時才取;SSH 主機可在這裡先換權杖(`SSHHostServiceDeviceToken`)。`nil` 表示還沒配對。
     public init(
         transport: any HostServiceTransport, deviceToken: @escaping @Sendable () async throws -> String?, appVersion: String? = nil,
-        heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
+        deviceName: String? = nil, heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
         traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil,
         relayDiagnostics: RelayDiagnosticsContext? = nil, welcomeTimeout: Duration = HTTPSHostConnection.defaultWelcomeTimeout,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
@@ -99,6 +114,7 @@ public actor HTTPSHostConnection: HostConnection {
         self.deviceToken = deviceToken
         self.transport = MeteredHostServiceTransport(base: transport, sink: trafficSink)
         self.appVersion = appVersion
+        self.deviceName = deviceName
         self.heartbeat = heartbeat
         self.quickHeartbeat = quickHeartbeat
         self.sleep = sleep
@@ -140,6 +156,34 @@ public actor HTTPSHostConnection: HostConnection {
         _ = try await liveSession()
         guard let welcome else { throw HostServiceError.unexpectedResponse }
         return welcome
+    }
+
+    /// herdr 現在能不能用:握手是初值,之後由查詢結果更新(purrdr.host ADR-0040:變成 ready 後同一條連線直接可用)。
+    var herdrReadiness: HerdrUnreadiness? { herdrUnreadiness }
+
+    /// `session` 是帶回這則回覆的連線:不是目前這次握手的(晚到的舊回覆)就不寫狀態。
+    func noteHerdr(_ unreadiness: HerdrUnreadiness?, from session: HostServiceSession) {
+        guard handshakeSession === session else { return }
+        herdrUnreadiness = unreadiness
+        if unreadiness != nil { hasListedHerdr = false }
+    }
+
+    /// 握手是初值,之後由 `agents.list` 的回覆取代(purrdr.host#472:握手後才裝好或更新的 herdr 不必重連)。
+    var knownHerdrVersion: String? { herdrServerVersion }
+
+    /// 版本不知道、也還沒為它讀過清單。
+    var needsHerdrVersionRead: Bool { herdrServerVersion == nil && !hasListedHerdr }
+
+    func noteHerdrList(_ server: HostServiceProtocol.HerdrServer?, from session: HostServiceSession) {
+        guard handshakeSession === session else { return }
+        hasListedHerdr = true
+        noteHerdrServer(server)
+    }
+
+    /// 沒帶或空字串是這次沒問到(舊版主機服務也沒有):保留已知值。
+    func noteHerdrServer(_ server: HostServiceProtocol.HerdrServer?) {
+        guard let version = server?.version, !version.isEmpty else { return }
+        herdrServerVersion = version
     }
 
     /// 握手時主機服務回報的唯讀。
@@ -349,6 +393,7 @@ public actor HTTPSHostConnection: HostConnection {
         let dialing = connecting
         connecting = nil
         dialing?.cancel()
+        herdrVersionRead = nil
         // 主機服務在連線結束時停止這條連線的所有追蹤。
         transcriptFollows = [:]
         previewLocations = [:]
@@ -362,15 +407,66 @@ public actor HTTPSHostConnection: HostConnection {
         try await send(on: liveSession(), make)
     }
 
+    /// 會改變主機、而且呼叫端要分清做了沒有的請求(清除裝置授權、回答核准與提問、新裝置核准)。三種傳輸共用。
+    /// 沒寫出(撥號失敗、還排在佇列裡就逾時)與主機明確的拒絕照原錯誤丟;寫出後沒收到回覆丟 `HostRequestOutcomeUnknown`。
+    func sendConfirmingOutcome(
+        deadline: Duration, _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
+    ) async throws -> HostServiceProtocol.ServerMessage {
+        let reply = try await sendConfirmingOutcomeKeepingErrors(deadline: deadline, make)
+        if case .errorMessage(let message) = reply { throw Self.error(for: message) }
+        return reply
+    }
+
+    /// 同 `sendConfirmingOutcome`,主機服務的錯誤訊息原樣回傳(`.errorMessage`),由呼叫端依操作對應。
+    func sendConfirmingOutcomeKeepingErrors(
+        deadline: Duration, _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
+    ) async throws -> HostServiceProtocol.ServerMessage {
+        let mark = RequestWriteMark()
+        let reply: HostServiceProtocol.ServerMessage
+        do {
+            reply = try await withDeadline(deadline) {
+                let session = try await self.liveSession()
+                do {
+                    return try await session.request(make, mark: mark)
+                } catch {
+                    await self.noteEnding(error, of: session)
+                    throw error
+                }
+            }
+        } catch {
+            // 權杖被拒:主機不會執行這個請求。
+            if mark.withdraw() || (error as? HostServiceError)?.requiresPairing == true { throw error }
+            throw HostRequestOutcomeUnknown(cause: error)
+        }
+        return reply
+    }
+
     /// 送出請求，主機服務的錯誤訊息原樣回傳(`.errorMessage`),由呼叫端依操作對應成自己的錯誤。
     func sendKeepingErrors(_ make: @Sendable (String) -> HostServiceProtocol.ClientMessage) async throws -> HostServiceProtocol.ServerMessage {
+        try await sendKeepingSession(make).reply
+    }
+
+    /// 同 `sendKeepingErrors`,另外回傳帶回覆的連線(寫入握手狀態時用)。
+    func sendKeepingSession(
+        _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage
+    ) async throws -> (reply: HostServiceProtocol.ServerMessage, session: HostServiceSession) {
         let session = try await liveSession()
         do {
-            return try await session.request(make)
+            return (try await session.request(make), session)
         } catch {
             noteEnding(error, of: session)
             throw error
         }
+    }
+
+    /// 目前不知道版本時讀一次清單;併發的呼叫共用同一次讀取。
+    func readHerdrVersionOnce() async throws {
+        herdrVersionCallers += 1
+        if let herdrVersionRead { return try await herdrVersionRead.value }
+        let reading = Task { _ = try await self.readSnapshot() }
+        herdrVersionRead = reading
+        defer { if herdrVersionRead == reading { herdrVersionRead = nil } }
+        try await reading.value
     }
 
     /// 在這條連線送出請求(呼叫端先在連線上準備好，例如開好串流)。
@@ -514,13 +610,15 @@ public actor HTTPSHostConnection: HostConnection {
         if relayDiagnostics != nil { await opened.enableRequestDiagnostics() }
         await opened.start()
         let welcomeStart = clockNow()
-        let appVersion = appVersion
+        let (appVersion, deviceName) = (appVersion, deviceName)
         let challenge = HostIdentityVerifier.makeChallenge()
         let reply: HostServiceProtocol.ServerMessage
         do {
             reply = try await withDeadline(welcomeTimeout) {
                 try await opened.request {
-                    .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge))
+                    .hello(.init(
+                        requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge,
+                        acceptsHerdrState: true, acceptsAgentSources: true, deviceName: deviceName))
                 }
             }
         } catch HerdrError.deadlineExceeded {
@@ -543,6 +641,12 @@ public actor HTTPSHostConnection: HostConnection {
                 throw error
             }
             self.welcome = welcome
+            handshakeSession = opened
+            herdrUnreadiness = HerdrUnreadiness(welcome.herdrState)
+            // 握手時 herdr 沒好的話 `welcome.herdr` 是空值,不可當版本用。
+            herdrServerVersion = nil
+            hasListedHerdr = false
+            if herdrUnreadiness == nil { noteHerdrServer(welcome.herdr) }
             redialBackoff.noteWelcome()
             relayDiagnostics?.emit(RelayDiagnosticEvent("welcome_ok", value: (clockNow() - welcomeStart).milliseconds))
             return opened
@@ -569,7 +673,7 @@ public actor HTTPSHostConnection: HostConnection {
         case .deviceTokenInvalid: HostServiceError.deviceTokenInvalid
         case .deviceTokenRevoked: HostServiceError.deviceTokenRevoked
         case .protocolVersionUnsupported: HostServiceError.protocolVersionUnsupported(supported: message.supportedProtocolVersions ?? [])
-        case .herdrUnavailable: HostServiceError.herdrUnavailable
+        case .herdrUnavailable: HostServiceError.herdrUnavailable(HerdrUnreadiness(message.herdrState) ?? .undetermined)
         case .herdrCapabilityMissing: HostServiceError.herdrCapabilityMissing
         case .herdrError: HerdrError.herdr(code: message.herdrCode ?? "herdr_error", message: message.message)
         case .readOnlyDevice: HostServiceError.readOnlyDevice
@@ -614,6 +718,8 @@ public actor HTTPSHostConnection: HostConnection {
         case .codexLauncherExists, .codexLauncherUnsupported: HostServiceError.unexpectedResponse
         // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
         case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
+        case .valueNotOffered: HostServiceError.launchValueNotOffered
+        case .launchOptionsUnsupported: HostServiceError.launchOptionsUnsupported
         case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled
         // You Should Know(#783):`HostServiceYouShouldKnow` 直接用;其他操作收到就是看不懂。
         case .youShouldKnowInvalidStore: YouShouldKnowError.invalidStore
@@ -630,6 +736,10 @@ public actor HTTPSHostConnection: HostConnection {
         case .filesOutOfScope, .filesNotFound, .filesAlreadyExists, .filesVersionMismatch, .filesTooLarge, .filesNotUtf8,
             .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported,
             .codexPaneTitleConfigNotFound, .codexPaneTitleConfigUnsafe, .codexPaneTitlePermissionDenied, .codexPaneTitleFailed: HostServiceError.unexpectedResponse
+        case .agentSourceUnavailable: HostServiceError.agentSourceUnavailable(message: message.message)
+        // 保留主機的碼:送出與停止據此知道主機什麼都沒做。
+        case .agentActionUnsupported, .agentActionRefused: HerdrError.herdr(code: message.code.rawValue, message: message.message)
+        case .agentRequestChanged: AgentRequestError.changed
         case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }

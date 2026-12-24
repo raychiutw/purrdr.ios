@@ -92,8 +92,9 @@ extension StopPhase {
     /// 停止列結果符號的顏色(#220);結果文字一律主要色。
     public var tone: StatusTone {
         switch self {
-        case .stopping, .stopped: .accent
-        case .stillWorking, .unconfirmed, .needsAnswer: .attention
+        case .stopping, .stopped, .requested: .accent
+        case .stillWorking, .unconfirmed, .needsAnswer, .stoppedWithRemaining, .nothingRunning, .backgroundStillRunning,
+             .unreadable, .refused: .attention
         case .failed, .forceQuitFailed: .error
         }
     }

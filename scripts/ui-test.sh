@@ -4,7 +4,19 @@
 #   scripts/ui-test.sh -testPlan Daily
 #   scripts/ui-test.sh -testPlan Full
 #   scripts/ui-test.sh -only-testing:PurrdrUITests/ConversationUITests/testComposerAndKeyboard
-# 沒有帶 -testPlan 時預設 Daily。何時跑哪一組見 AGENTS.md「UI 測試分兩組」(只有改到畫面的票跑日常組;開發中只跑自己的類別)。環境變數:PURRDR_SIM_NAME(預設 iPhone 17)。
+# 沒有帶 -testPlan 時預設 Daily。環境變數:PURRDR_SIM_NAME(預設 iPhone 17)。
+#
+# 何時跑哪一組:
+#   - 開發中:只跑自己動到的類別(-only-testing:PurrdrUITests/<類別>)。
+#   - 改到畫面的票,回報前跑日常組(Daily)。改到畫面 = 下面指令有輸出:
+#       git diff --name-only origin/<整合分支>...HEAD | grep -E '^(src/PurrdrFeatures|src/App|src/PurrdrDemo|tests/PurrdrUITests)/|LaunchFlag'
+#     只改核心但行為會經 Demo 或假主機出現在畫面上的,也要跑。其餘的票不跑 UI 測試。
+#   - 整合分支:所有票做完時跑一次日常組與完整組(Full),有失敗就不往下走。
+#   - 發版前(往 master 的 PR):完整組一定跑且全綠;另在 iPad 目的地跑 IPad* 類別。
+#   - Audit(無障礙稽核)只有使用者指定時才跑。
+# 新功能的主流程串進 DailySmokeUITests 既有的連續操作(同旗標、同入口併成一次啟動);要放進日常組,
+# 同時登記在 Daily.xctestplan 的 selectedTests 與 Full.xctestplan 的 skippedTests。分支與規則用單元測試守。
+# 模擬器只用一台,不平行。
 # 重設內容(只動鍵盤偏好,不 erase 整台模擬器):
 #   - com.apple.keyboard.preferences:刪掉 HardwareKeyboardLastSeen、AutomaticMinimizationEnabled(typeKey 寫進去的),
 #     KeyboardsCurrentAndNext 改回英文
@@ -16,7 +28,7 @@ reset_keyboard=1
 args=()
 for a in "$@"; do
   case "$a" in
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '/^set -euo/q;2,$p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --no-reset-keyboard) reset_keyboard=0 ;;
     *) args+=("$a") ;;
   esac

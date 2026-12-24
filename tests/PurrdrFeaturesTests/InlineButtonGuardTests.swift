@@ -112,6 +112,7 @@ struct InlineButtonGuardTests {
         "ChangesView.swift": (2, "載入失敗的重試與送出審查意見是不同狀態"),
         "FolderBrowserView.swift": (2, "資料夾載入失敗的重試與不在允許範圍的「顯示允許的資料夾」是 switch 的不同分支"),
         "TextEditorView.swift": (2, "載入失敗的重試與只能下載的「下載」是 switch 的不同分支"),
+        "HostConnectionTestPage.swift": (3, "連線失敗的「再試一次」、配對碼失效的「重新掃描」與確認指紋的「信任」是 if／else 的互斥分支"),
         "NewChatView.swift": (2, "開始新聊天與資料夾載入失敗的重試是不同狀態"),
         "RelayPairingView.swift": (5, "掃描、確認是同一台、完成、再掃一次、改用 HTTPS 或 SSH 分屬不同階段(switch 的不同分支),同階段只有一顆"),
         "PaneTerminalView.swift": (2, "Take Over 與 Reconnect 是 if／else 的互斥分支"),
@@ -155,12 +156,12 @@ struct InlineButtonGuardTests {
     // MARK: - role: .destructive 一律破壞性樣式
 
     static let destructiveStyleMarkers = [
-        "destructiveListAction()", "destructiveInlineButton(", "destructiveSecondaryInlineButton(", "inlineButton(.destructive",
+        "destructiveListAction()",
     ]
 
     /// 檔名 → 原因:控制層自己畫的破壞性鈕。
     static let destructiveExceptions: [String: String] = [
-        "ComposerView.swift": "排隊中提示詞的「Delete」在輸入列上方,控制層,直接用 destructiveText",
+        "ComposerView.swift": "排隊中提示詞的「Delete」在輸入列上方,控制層,直接用色票 destructive",
         "StopBar.swift": "停止結果列的「Force Quit…」,控制層(#627),沿用系統 destructive",
     ]
 
@@ -177,7 +178,7 @@ struct InlineButtonGuardTests {
         let buttons = ListButtonScanner.contentButtons().filter { $0.isDestructive }
         #expect(buttons.count >= 8, "掃描器找不到破壞性 Button(掃描規則壞了?)")
         let violations = SourceScan.files(.features).flatMap { Self.unstyledDestructiveButtons(in: $0) }
-        #expect(violations.isEmpty, "破壞性按鈕要 .destructiveListAction()(清單列)或 destructiveInlineButton()／destructiveSecondaryInlineButton()(頁內按鈕):\n\(violations.joined(separator: "\n"))")
+        #expect(violations.isEmpty, "破壞性按鈕要 .destructiveListAction()(清單列):\n\(violations.joined(separator: "\n"))")
     }
 
     @Test("設定與帳號頁的破壞性入口(登出裝置、刪除會員、繼續刪除會員、移除主機、清除記錄)都在掃描範圍內")
@@ -210,10 +211,6 @@ struct InlineButtonGuardTests {
                     }
                     Button("Styled", role: .destructive, action: go)
                         .destructiveListAction()
-                    Button("Inline", role: .destructive, action: go)
-                        .destructiveInlineButton()
-                    Button("Soft", role: .destructive, action: go)
-                        .destructiveSecondaryInlineButton()
                     Menu {
                         Button("InMenu", role: .destructive, action: go)
                     } label: { Text("More") }

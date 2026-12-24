@@ -1,9 +1,10 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 清單裡的動作列顏色規則(#638、#639,spec #634)。原始碼守門,prior art:`ProminentFillUsageTests`。
 /// 一般動作列:SwiftUI 的 List 會把 Button 自動染成主色,要明確 `.listAction()`(文字主要色、圖示次要色)。
-/// 破壞性動作列:文字與圖示同一種紅,一律 `.destructiveListAction()`(`destructiveText`)。
+/// 破壞性動作列:文字與圖示同一種紅,一律 `.destructiveListAction()`(`destructive`)。
 /// 掃描器 `ListButtonScanner` 直接找 List／Section 內的 Button,新增的動作列會被自動發現,不用手動盤點。
 @Suite("清單動作列顏色用法")
 struct ListActionColorUsageTests {
@@ -53,7 +54,7 @@ struct ListActionColorUsageTests {
 
     // MARK: - 破壞性動作列(#639)
 
-    @Test("清單內的破壞性 Button 用 destructiveListAction:文字與圖示同為 destructiveText,不套 listAction、不寫死紅色")
+    @Test("清單內的破壞性 Button 用 destructiveListAction:文字與圖示同為 destructive,不套 listAction、不寫死紅色")
     func destructiveRowsUseDestructiveListAction() {
         let destructive = ListButtonScanner.listButtons().filter(\.isDestructive)
         #expect(destructive.count >= 5, "掃描器找不到清單內的破壞性 Button")
@@ -66,7 +67,7 @@ struct ListActionColorUsageTests {
                 violations.append("\(button.location) 破壞性按鈕不可套 .listAction()(文字與圖示會不同色)")
             }
             if let literal = Self.redLiterals.first(where: { button.text.contains($0) }) {
-                violations.append("\(button.location) 不要寫死 \(literal),紅色一律 destructiveText")
+                violations.append("\(button.location) 不要寫死 \(literal),紅色一律 destructive")
             }
         }
         #expect(violations.isEmpty, "\n\(violations.joined(separator: "\n"))")
@@ -80,12 +81,12 @@ struct ListActionColorUsageTests {
         #expect(violations.isEmpty, "計算屬性裡的破壞性 Button 要加 .destructiveListAction():\n\(violations.joined(separator: "\n"))")
     }
 
-    @Test("destructiveListAction 的實作:文字與圖示都是 destructiveText")
+    @Test("destructiveListAction 的實作:文字與圖示都是 destructive")
     func destructiveStyleColorsTitleAndIcon() throws {
         let file = try SourceScan.file("ListActionStyle.swift")
         let style = try #require(file.declaration("struct", "DestructiveListActionLabelStyle"))
-        #expect(style.contains("configuration.title.foregroundStyle(Color.destructiveText)"))
-        #expect(style.contains("configuration.icon.foregroundStyle(Color.destructiveText)"))
+        #expect(style.contains("configuration.title.foregroundStyle(.palette(.destructive))"))
+        #expect(style.contains("configuration.icon.foregroundStyle(.palette(.destructive))"))
     }
 
     // MARK: - 掃描器本身(mutation:規則被破壞時守門要轉紅)

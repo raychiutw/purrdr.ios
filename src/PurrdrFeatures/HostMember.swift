@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrSSH
+import SwiftUI
 
 /// 成員建立畫面 model 時用的清單與全 app 共用狀態(#564、#759):主機清單的事直接問名冊物件,
 /// 剩下的閉包只讀全 app 共用的設定;成員不持有 `HostsModel`,也不回頭問清單。
@@ -16,6 +17,8 @@ struct HostMemberEnvironment {
     /// 所有主機共用的對話快取存放處(成員加上主機身分才存取)。
     var conversationCache: any ConversationCache = InMemoryConversationCache()
     var haptics: @MainActor () -> any Haptics = { SilentHaptics() }
+    /// 送 VoiceOver 公告(#1593:回答送出後卡片收掉,要有等效通知);測試換成記錄用的替身。
+    var announce: @MainActor (AttributedString) -> Void = { AccessibilityNotification.Announcement($0).post() }
     var attachmentStore: any AttachmentStore = FileAttachmentStore.app()
     var trafficMeter: @MainActor () -> TrafficMeter? = { nil }
     /// 新增聊天／續接的步驟耗時(#635)。
@@ -96,6 +99,8 @@ package final class HostMember {
     let loginShellSlot = LoginShellSlot()
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
     var agentIntegration: AgentIntegrationModel?
+    /// 這台主機的 herdr 準備(#1580):新增主機引導與主機頁共用一份。
+    var herdrSetup: HerdrSetupModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(
@@ -119,7 +124,14 @@ package final class HostMember {
         sendWhenDoneHost = capabilities.sendWhenDone.value
         let requestHost: (any AgentRequestHosting)? = capabilities.agentRequestHost ?? capabilities.hostServiceConnection.value
         agentRequests = requestHost.map { AgentRequestsModel(
-                host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host))
+                host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host),
+                haptics: environment.haptics,
+                announceSent: { [announce = environment.announce] in
+                    // 高優先權:卡片收掉時的焦點移動不該打斷這句。
+                    var message = AttributedString(String(localized: "Reply sent"))
+                    message.accessibilitySpeechAnnouncementPriority = .high
+                    announce(message)
+                })
         }
         deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0, claims: approvalClaims) }
         let connection = capabilities.connection
@@ -152,10 +164,14 @@ package final class HostMember {
             downloadDirectory: AgentFileLoads.defaultDownloadDirectory.appending(path: hostID, directoryHint: .isDirectory))
         youShouldKnow = YouShouldKnowModel(
             host: capabilities.youShouldKnow.value ?? UnavailableYouShouldKnow(), hostID: hostID, consent: capabilities.consent)
+        list.updates.onAgentSourcesAppeared = { [weak self] in self?.registerForSourcePushes() }
     }
 
     /// 最近一次連線建立後的一次性清理(主題參考檔 #1347、Codex 啟動器 #1484);測試等它做完。
     private(set) var connectionCleanups: Task<Void, Never>?
+
+    /// 最近一次推播裝置登記(#1604);測試等它做完。
+    private(set) var pushRegistration: Task<Void, Never>?
 
     /// 最近一次升級登記(#1488);測試等它做完。
     private(set) var activationRegistration: Task<Void, Never>?
@@ -181,10 +197,21 @@ package final class HostMember {
 
     /// 每次連線建立後呼叫:背景清除舊版 app 留下的東西;唯讀以這次連線讀到的為準並記下(只讀一次,各清理共用)。
     func connectionEstablished() {
+        registerForSourcePushes()
         let cleaners = capabilities.leftoverClearers
         guard !cleaners.isEmpty else { return }
         connectionCleanups = Task {
             await HostLeftoverCleanup.runAll(cleaners, isReadOnly: readOnlyProbe())
+        }
+    }
+
+    /// 有回報其他來源的主機:背景登記這支裝置的推播 id(#1604)。沒有來源、沒開通知或唯讀都不送。
+    private func registerForSourcePushes() {
+        guard !list.updates.agentSources.isEmpty, push.state == .on else { return }
+        let isReadOnly = readOnlyProbe()
+        pushRegistration = Task { [push] in
+            guard (try? await isReadOnly()) == false else { return }
+            await push.registerForSourcePushes()
         }
     }
 

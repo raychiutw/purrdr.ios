@@ -65,40 +65,32 @@ public enum WorkspaceInitials {
     }
 }
 
-/// Agent 頭像的字母與底色:**唯一來源**(核心的 `AgentCatalog`、聊天列、即時動態與小工具都引用這裡)。
-/// 放在無依賴的 target,小工具 extension 才拿得到;只放 RGB 值,畫面層再轉成顏色。
-public struct AgentAvatarStyle: Equatable, Sendable {
-    public struct RGB: Equatable, Hashable, Sendable {
-        public var red: UInt8
-        public var green: UInt8
-        public var blue: UInt8
-        public init(_ red: UInt8, _ green: UInt8, _ blue: UInt8) {
-            self.red = red
-            self.green = green
-            self.blue = blue
-        }
-    }
+/// 頭像的色票槽位,對到 `avatar-1…6`。
+public enum AgentAvatarSlot: Int, CaseIterable, Sendable {
+    case slot1 = 1, slot2, slot3, slot4, slot5, slot6
+}
 
+/// Agent 頭像的字母與色票編號:**唯一來源**(核心的 `AgentCatalog`、聊天列、即時動態與小工具都引用這裡)。
+/// 放在無依賴的 target,小工具 extension 才拿得到;顏色在 `PurrdrDesign` 的表格,依 `paletteSlot` 取。
+public struct AgentAvatarStyle: Equatable, Sendable {
     /// 專屬字母;`nil` 時取顯示名稱的首字母(見 `resolveLetter`)。
     public var letter: String?
-    public var normal: RGB
-    /// 「增加對比」時的底色(更深)。
-    public var highContrast: RGB
+    /// 色票 `avatar-1…6` 的編號(#1558);小工具與即時動態用同一組。
+    public var paletteSlot: AgentAvatarSlot
 
-    public init(letter: String?, normal: RGB, highContrast: RGB) {
+    public init(letter: String?, paletteSlot: AgentAvatarSlot = .slot6) {
         self.letter = letter
-        self.normal = normal
-        self.highContrast = highContrast
+        self.paletteSlot = paletteSlot
     }
 
-    public static let claude = AgentAvatarStyle(letter: "C", normal: RGB(0x8A, 0x5A, 0x48), highContrast: RGB(0x6D, 0x47, 0x39))
-    public static let codex = AgentAvatarStyle(letter: "X", normal: RGB(0x6B, 0x62, 0x58), highContrast: RGB(0x55, 0x4E, 0x46))
-    public static let gemini = AgentAvatarStyle(letter: "G", normal: RGB(0x4A, 0x5F, 0x86), highContrast: RGB(0x3E, 0x50, 0x71))
-    public static let opencode = AgentAvatarStyle(letter: "O", normal: RGB(0x8A, 0x4F, 0x66), highContrast: RGB(0x6D, 0x3A, 0x4F))
-    public static let copilot = AgentAvatarStyle(letter: "P", normal: RGB(0x6A, 0x58, 0x84), highContrast: RGB(0x58, 0x49, 0x6E))
-    public static let antigravity = AgentAvatarStyle(letter: "A", normal: RGB(0x4A, 0x5F, 0x86), highContrast: RGB(0x3E, 0x50, 0x71))
+    public static let claude = AgentAvatarStyle(letter: "C", paletteSlot: .slot1)
+    public static let codex = AgentAvatarStyle(letter: "X", paletteSlot: .slot4)
+    public static let gemini = AgentAvatarStyle(letter: "G", paletteSlot: .slot2)
+    public static let opencode = AgentAvatarStyle(letter: "O", paletteSlot: .slot5)
+    public static let copilot = AgentAvatarStyle(letter: "P", paletteSlot: .slot3)
+    public static let antigravity = AgentAvatarStyle(letter: "A", paletteSlot: .slot2)
     /// 沒有專屬配色的種類:中性色。
-    public static let neutral = AgentAvatarStyle(letter: nil, normal: RGB(0x5A, 0x5A, 0x5F), highContrast: RGB(0x50, 0x50, 0x55))
+    public static let neutral = AgentAvatarStyle(letter: nil)
 
     /// 頭像字母的組法(唯一一份):專屬字母,沒有就取顯示名稱首字母大寫,再沒有是 `?`。
     public static func resolveLetter(_ letter: String?, displayName: String?) -> String {

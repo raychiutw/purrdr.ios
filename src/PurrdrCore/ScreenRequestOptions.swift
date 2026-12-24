@@ -13,4 +13,18 @@ extension HostServiceProtocol.PermissionContent {
         let denyOnce = options.first { $0.semantic == .deny && $0.persistent != true }?.index
         return options.filter { $0.index != allowOnce && $0.index != denyOnce }
     }
+
+    /// 固定的「允許一次」「拒絕」(含拒絕並說明)要不要出現。其他對話來源只收主機給的選項
+    /// (固定的回答會被主機拒絕),而且語意是 `other` 的選項(例如結束這一輪)不能畫成拒絕。
+    public func showsFixedDecisions(source: HostServiceProtocol.AgentRequestSource?) -> Bool { source != .agentSource }
+
+    /// 能附上理由的拒絕選項。
+    public var denyOptionTakingText: HostServiceProtocol.PermissionOption? {
+        options.first { $0.semantic == .deny && $0.acceptsText == true }
+    }
+
+    /// 能不能拒絕並附上理由;其他對話來源只能透過能附文字的拒絕選項。
+    public func takesDenyReason(source: HostServiceProtocol.AgentRequestSource?) -> Bool {
+        source != .agentSource || denyOptionTakingText != nil
+    }
 }

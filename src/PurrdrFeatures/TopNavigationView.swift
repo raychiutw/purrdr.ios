@@ -1,6 +1,7 @@
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrNotificationContent
+import PurrdrDesign
 import SwiftUI
 
 /// 一個視窗的頂層導覽(#37 故事 21、#31)。
@@ -219,8 +220,8 @@ public struct TopNavigationView: View {
             prefetchConversations: actions.prefetchConversations
         ) { route, sessionID in
             hosts.member(for: route.host).conversation(route, sessionID: sessionID)
-        } terminal: { route, title in
-            hosts.member(for: route.host).terminal(paneID: route.paneID, title: title)
+        } terminal: { route, title, sizing in
+            hosts.member(for: route.host).terminal(paneID: route.paneID, title: title, sizing: sizing)
         }
         // 新增聊天從右推入(#621):左上「<」離開;開好後先退回列表再開新聊天。
         // 窄視窗推進列表堆疊;寬視窗推進對話欄的堆疊(`WindowDetail`),所以這裡只在窄視窗開。
@@ -255,7 +256,7 @@ public struct TopNavigationView: View {
         RootTabs(
             navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge,
             generalSettings: generalSettings, endDemo: { endDemoMode() },
-            chats: chatsRoot.tint(ProminentFillStyle()))
+            chats: chatsRoot.tint(AccentTintStyle()))
     }
 
     /// 設定 tab 一般設定各頁用的 App 設定內容(外觀、App 鎖、歡迎頁、Demo 模式)。
@@ -297,23 +298,25 @@ private struct RootTabs<Chats: View>: View {
             .badge(badge.count)
             Tab("Files", systemImage: "folder.fill", value: TopLevelTab.files) {
                 FilesTab(hosts: hosts, addHost: { navigation.openAddHost() }, isSelected: navigation.tab == .files, reveal: $navigation.pendingFilesReveal)
-                    .tint(ProminentFillStyle())
+                    .tint(AccentTintStyle())
             }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {
                 TrafficTab(hosts: hosts)
-                    .tint(ProminentFillStyle())
+                    .tint(AccentTintStyle())
             }
             Tab("Settings", systemImage: "gearshape.fill", value: TopLevelTab.settings) {
                 SettingsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
-                    openAgentsHostID: $navigation.pendingAgentSettings,
+                    openAgentsHostID: $navigation.pendingAgentSettings, openHerdrHostID: $navigation.pendingHerdrSetup,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
                     settings: generalSettings, isSelected: navigation.tab == .settings, interruptions: navigation.interruptions)
-                    .tint(ProminentFillStyle())
+                    .tint(AccentTintStyle())
             }
         }
+        // 底部 tab 的選取色維持 App 綠(使用者 2026-12-23 決定先不動);各 tab 內容另設系統 tint。
+        .tint(AccentFillStyle())
         // Demo 模式(#741):浮動 tab 膠囊正上方獨立一顆「Demo 模式 · 結束 Demo」(系統 tab bar accessory),每個 tab 都在。
         .demoExitAccessory(isEnabled: hosts.isDemoMode) { confirmingEndDemo = true }
         // rootPresentation:exempt 使用者按退出膠囊叫出的確認,不是 app 主動跳出 test:testExitWithRealHostReturnsToChatsAndBringsHostsBack

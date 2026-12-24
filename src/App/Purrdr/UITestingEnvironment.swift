@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrDemo
+import PurrdrDesign
 import PurrdrFeatures
 import PurrdrHTTPS
 import PurrdrNotificationContent
@@ -30,7 +31,17 @@ enum UITestingEnvironment {
         // 「已停止」結果停久一點(#740):UI 查詢偶爾被卡住好幾秒,2 秒的預設會在測試看到前就收起。
         ConversationModel.stoppedResultDuration = .seconds(6)
         let tailscaleCheck = TailscaleCheckModel()
-        let demo = DemoHost(scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer)
+        let demo = DemoHost(
+            scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer,
+            previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark),
+            agentSource: configuration.demoAgentSource.map { source in
+                switch source {
+                case .connected: .available
+                case .notRunning: .notRunning
+                case .reconnectRequired: .reconnectRequired
+                case .unsupportedVersion: .unsupportedVersion
+                }
+            })
         let partition = MemberPartition()
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let usesFakeBackend = configuration.member.usesFakeBackend
@@ -60,7 +71,7 @@ enum UITestingEnvironment {
             format.scale = 1
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: 4032, height: 3024), format: format)
             let jpeg = renderer.jpegData(withCompressionQuality: 0.8) { context in
-                let colors = [UIColor.systemTeal.cgColor, UIColor.systemOrange.cgColor] as CFArray
+                let colors = [PaletteColor.accent.uiColor.cgColor, PaletteColor.statusNeedsYou.uiColor.cgColor] as CFArray
                 if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: nil) {
                     context.cgContext.drawLinearGradient(
                         gradient, start: .zero, end: CGPoint(x: 4032, y: 3024), options: [])
@@ -254,6 +265,11 @@ enum UITestingEnvironment {
         switch scan {
         case .cameraDenied: .simulatedCameraDenied
         case .camera: .camera
+        case .simulatedAtHome:
+            // 第二次掃描換一組配對碼:放棄過的碼不能再用。`PEND-0002` 永遠停在等待核准(取消鈕才按得到)。
+            .simulatedSequence(SimulatedScans(["PEND-0002", "PEND-0001", "PEND-0002"].map {
+                "purrdr://pair?address=https%3A%2F%2F192.168.1.20%3A47821&code=\($0)"
+            }))
         case .simulated:
             .simulated(
                 payload: relayMode

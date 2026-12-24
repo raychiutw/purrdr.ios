@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// HTTPS 對話閱讀(#59):`TranscriptReader` 經 HTTPS 主機連線讀對話紀錄，結果與 SSH 路線相同;
@@ -21,11 +22,15 @@ struct HTTPSTranscriptTests {
 
     /// 等到條件成立(推送與不等待的請求是非同步到達的)。
     private static func eventually(_ condition: () async throws -> Bool) async throws -> Bool {
-        for _ in 0..<100 {
-            if try await condition() { return true }
-            try await Task.sleep(for: .milliseconds(20))
+        var failure: (any Error)?
+        let met = await pollUntil {
+            do { return try await condition() } catch {
+                failure = error
+                return true
+            }
         }
-        return false
+        if let failure { throw failure }
+        return met
     }
 
     @Test("定位：只送 herdr 回報的 session,不送路徑;回傳主機服務找到的檔案與大小")
@@ -96,7 +101,7 @@ struct HTTPSTranscriptTests {
     @Test("視窗帶位元組上限：主機服務達最低版本(0.19.0)才送 max_bytes,更舊只限行數(#356)")
     func windowSendsMaxBytesOnlyWhenHostSupportsIt() async throws {
         let reply = #"{"type":"transcript.window.result","start":100,"end":130,"records":[{"length":20,"text":"{\"n\":1}"},{"length":8,"text":"{\"n\":2}"}]}"#
-        for (version, expected) in [("0.19.0", 65_536), ("0.18.0", nil)] as [(String, Int?)] {
+        for (version, expected) in [("0.29.1", 65_536), ("0.29.0", nil)] as [(String, Int?)] {
             let service = try await FakeHostService.start(.init(transcriptReplies: ["transcript.window": reply], hostServiceVersion: version))
             defer { Task { await service.stop() } }
 

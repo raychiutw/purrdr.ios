@@ -1,7 +1,7 @@
 import Foundation
 
 /// 程式碼上色的語意種類(#769);顏色由畫面層依深淺色與對比決定。
-public enum CodeTokenKind: Sendable, Equatable {
+public enum CodeTokenKind: CaseIterable, Sendable, Equatable {
     case keyword, string, comment, number, type, function, attribute, meta, literal, variable, builtIn
 }
 

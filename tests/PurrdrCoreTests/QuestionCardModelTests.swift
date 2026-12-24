@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import Synchronization
+import PurrdrTestSupport
 import Testing
 
 /// 提問卡的互動 model(#807):點選項、自行輸入、送出鎖、唯讀與離線、草稿隨改隨存。
@@ -28,9 +29,7 @@ struct QuestionCardModelTests {
     }
 
     private static func waitWhile(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<500 where condition() {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        await pollWhile { condition() }
     }
 
     /// 已訂閱、第一份清單已套用的 model。

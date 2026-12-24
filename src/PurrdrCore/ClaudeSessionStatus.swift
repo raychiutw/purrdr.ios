@@ -1,6 +1,6 @@
 import Foundation
 
-/// Claude Code 的 status line 為一個 session 回報的狀態(#388):context 用量、模型與思考強度。
+/// Claude Code 的 status line 為一個 session 回報的狀態(#388):context 用量、模型與推理強度。
 /// 主機上的包裝腳本每個 session 存一份 `sessions/<session_id>.json`,只取需要的欄位,其餘忽略。
 public struct ClaudeSessionStatus: Sendable, Equatable {
     public var sessionID: String
@@ -12,7 +12,7 @@ public struct ClaudeSessionStatus: Sendable, Equatable {
     public var contextWindowSize: Int?
     /// `model.id`(沒有時用 `display_name`)。
     public var model: String?
-    /// 思考強度(`effort`);Claude Code 沒回報時沒有。
+    /// 推理強度(`effort`);Claude Code 沒回報時沒有。
     public var effort: String?
     /// 權限模式(`cycle_mode`,Antigravity,#448);default 模式與 Claude Code 沒有這個欄位。
     public var cycleMode: String?

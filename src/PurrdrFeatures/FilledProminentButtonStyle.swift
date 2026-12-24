@@ -1,25 +1,26 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
 
 extension View {
-    /// 頁內實心按鈕的系統膠囊:填色與字色由呼叫端給(主色走 `ProminentFillStyle`,破壞性走紅色)。
+    /// 頁內實心按鈕的系統膠囊:填色與字色由呼叫端給(主色走 `accent`,破壞性走紅色)。
     func solidCapsuleButton(fill: AnyShapeStyle, onFill: AnyShapeStyle) -> some View {
         buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill)
     }
 
-    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色。
+    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是色票 `accent`、字是 `on-accent`。
     /// 內容區改用 `primaryInlineButton()`(`InlineButtonGuardTests`)。
     func filledProminentButtonStyle() -> some View {
         modifier(FilledProminentModifier())
     }
 }
 
-/// prominent 樣式的字預設是白色，深色模式白字對主色不到 4.5:1,所以字色改 `onProminentFill`。
+/// prominent 樣式的字預設是白色,改用色票 `on-accent`(淺色黑、深色白,#1557)。
 /// 停用時改用自畫的中性外觀(#726、#812):系統 prominent 的停用外觀在深色玻璃上會變黑底、字看不見,
-/// 所以停用是次要文字色加淡填色(`DisabledProminentButtonStyle`)。
+/// 所以停用是 `ink-secondary` 字加 `disabled-fill` 底(`DisabledProminentButtonStyle`)。
 private struct FilledProminentModifier: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -27,94 +28,37 @@ private struct FilledProminentModifier: ViewModifier {
         if !isEnabled {
             content.buttonStyle(DisabledProminentButtonStyle())
         } else {
-            content.buttonStyle(.borderedProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
+            content.buttonStyle(.borderedProminent).tint(.palette(.accent)).foregroundStyle(.palette(.onAccent))
         }
     }
 }
 
-/// 停用的填色按鈕(#812):中性淡填色加次要文字色、膠囊形;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
+/// 停用的填色按鈕(#812):`disabled-fill` 底加 `ink-secondary` 字、膠囊形;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
 struct DisabledProminentButtonStyle: ButtonStyle {
     /// 最小高度;頁內按鈕用它對齊啟用時的尺寸。
     var minHeight: CGFloat = 0
 
+    /// 用到停用外觀的填色按鈕都是膠囊(SwiftUI 讀不到 `buttonBorderShape`);圓形的用 `NeutralDisabledCircleButtonStyle`。
     func makeBody(configuration: Configuration) -> some View {
-        DisabledProminentButtonBody(configuration: configuration, minHeight: minHeight)
-    }
-}
-
-private struct DisabledProminentButtonBody: View {
-    let configuration: ButtonStyleConfiguration
-    let minHeight: CGFloat
-    @Environment(\.colorScheme) private var colorScheme
-
-    /// 用到停用外觀的填色按鈕都是膠囊;圓形的送出鍵不走停用(以不接受點擊表示)。
-    var body: some View {
         configuration.label
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
             .frame(minHeight: minHeight)
-            .background(DisabledProminentFill.color(in: colorScheme), in: Capsule())
+            .disabledControl(Capsule())
     }
 }
 
-/// 承載字的填色(ADR-0011):主色 `AccentColor`。
-struct ProminentFillStyle: ShapeStyle {
+/// 系統 tint(ADR-0011):控制項、文字、勾勾與圖示這些細的東西,色票 `accent-tint`(= `accent-text`,淺色深綠)。
+/// 大面積填色不吃它,用 `AccentFillStyle`。
+struct AccentTintStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        Color.accentColor
+        PaletteColor.accentText.color
     }
-}
-
-/// `ProminentFillStyle` 上的字與符號:`onAccent`。
-struct OnProminentFillStyle: ShapeStyle {
-    func resolve(in environment: EnvironmentValues) -> Color {
-        .onAccent
-    }
-}
-
-extension ShapeStyle where Self == ProminentFillStyle {
-    /// 承載字的填色:主色。
-    static var prominentFill: ProminentFillStyle { ProminentFillStyle() }
-}
-
-extension ShapeStyle where Self == OnProminentFillStyle {
-    /// `prominentFill` 上的字與符號。
-    static var onProminentFill: OnProminentFillStyle { OnProminentFillStyle() }
-}
-
-/// 淡主色底:主色加不透明度，上面的字與符號用 `.tint`。
-struct SoftAccentFillStyle: ShapeStyle {
-    /// 固定不透明度;`nil` 是淺色 12%、深色 16%(主機圖示的圓形底)。
-    var opacity: Double?
-
-    func resolve(in environment: EnvironmentValues) -> Color {
-        Color.accentColor.opacity(opacity ?? (environment.colorScheme == .dark ? 0.16 : 0.12))
-    }
-}
-
-extension ShapeStyle where Self == SoftAccentFillStyle {
-    /// 淡主色底(主機圖示的圓形底，不承載字)。
-    static var softAccentFill: SoftAccentFillStyle { SoftAccentFillStyle() }
-
-    /// 指定不透明度的淡主色底;承載字時不透明度要有對比測試。
-    static func softAccentFill(opacity: Double) -> SoftAccentFillStyle { SoftAccentFillStyle(opacity: opacity) }
 }
 
 extension Color {
     init(_ color: ThemeColor) {
         self.init(.sRGB, red: Double(color.red) / 255, green: Double(color.green) / 255, blue: Double(color.blue) / 255)
     }
-
-    /// app 的主色(emerald,ADR-0011):頂端的主機下拉與「+」用它,各 tab 一致。
-    static var appAccent: Color { .accentColor }
-
-    /// 承載文字的主色(跟著 tint;#329):AttributedString 的指令著色拿不到 `.tint` 樣式，用它取代直接寫 accentColor。
-    static var commandText: Color { .accentColor }
 }
-
-#if canImport(UIKit)
-extension UIColor {
-    /// app 的主色(ADR-0011),UIKit 版的 `Color.appAccent`。
-    static var appAccent: UIColor { UIColor(Color.accentColor) }
-}
-#endif

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 標題面板下半的權限模式選項(#380,取代 #306 的輸入列膠囊與選擇 sheet):勾選列直接展開,選定就切換(同 DESIGN.md「選擇控制」)。
@@ -37,17 +38,23 @@ struct PermissionModeSection: View {
             .disabled(!model.canSwitchPermissionMode)
             .accessibilityIdentifier("permissionMode.picker")
         } header: {
-            HStack(spacing: 6) {
-                Text("Permission Mode")
-                if model.isSwitchingPermissionMode {
-                    ProgressView().controlSize(.mini)
+            Group {
+                HStack(spacing: 6) {
+                    Text("Permission Mode")
+                    if model.isSwitchingPermissionMode {
+                        ProgressView().controlSize(.mini)
+                    }
                 }
             }
+            .sheetGlassText()
         } footer: { // help:exempt 停用原因
-            if let lock = model.permissionModeLock {
-                Text(lock.explanation(for: .permissionMode))
-                    .accessibilityIdentifier("permissionMode.lock")
+            Group {
+                if let lock = model.permissionModeLock {
+                    Text(lock.explanation(for: .permissionMode))
+                        .accessibilityIdentifier("permissionMode.lock")
+                }
             }
+            .sheetGlassText()
         }
         if let failure = model.controlSwitchFailure, failure.control == .permissionMode {
             Section {
@@ -73,6 +80,10 @@ extension ControlSwitchFailure {
         switch (control, kind) {
         case (.ultracode, .agentUnsupported), (.ultracode, .valueNotOffered):
             String(localized: "This chat can’t use Ultracode, so nothing was changed.")
+        case (_, .inputNotEmpty):
+            String(localized: "There’s unsent text in the input box on your host. Send or clear it there, then try again.")
+        case (_, .confirmNotSessionOnly):
+            String(localized: "This can’t be changed for just this chat right now, so nothing was changed. Change it in its terminal.")
         case (_, .working):
             String(localized: "The agent is working. Try again once it’s done.")
         case (_, .waitingForAnswer):
@@ -123,7 +134,7 @@ struct ApprovalPolicySection: View {
         Section {
             LabeledContent("Approval Policy") {
                 Text(verbatim: Self.displayName(of: policy))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("approvalPolicy.row")

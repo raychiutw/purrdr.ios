@@ -37,6 +37,32 @@ enum DemoTranscripts {
 
     static let sessions = [ledger, weather]
 
+    /// 其他對話來源(Orca)的示範對話(#1601):沒有 herdr 的 Pane 與 Tab,只能用主機給的參照讀。
+    static let orcaReference = "demo-orca-1"
+    static let orca = Session(
+        sessionID: "d3m0d3m0-0000-4000-8000-000000000009", cwd: "/Users/demo/garden", paneID: "orca:demo-1",
+        messages: [
+            user("d3m0-o-01", "2026-11-16T07:10:00.000Z", "Sort the seed list by sowing month and drop duplicates."),
+            assistantText("d3m0-o-02", "2026-11-16T07:11:00.000Z", "Done. The seed list is sorted by sowing month and two duplicate entries are gone."),
+        ])
+
+    /// 只有終端機的來源 Agent(讀不了對話):畫面照它自己的欄列數,比手機寬。
+    static let orcaTerminalPaneID = "orca:demo-2"
+    static let orcaTerminalSize = (columns: 132, rows: 30)
+    static let orcaTerminalScreen = [
+        "~/garden $ ./plan-beds.sh --all",
+        "",
+        "BED   CROP              SOW         TRANSPLANT  HARVEST     SPACING  NOTES",
+        "----  ----------------  ----------  ----------  ----------  -------  ------------------------------------------------",
+        "A1    Sweet basil       2026-03-02  2026-05-04  2026-07-10  25 cm    Keep the soil moist and pinch the flower buds.",
+        "A2    Cherry tomato     2026-02-16  2026-05-11  2026-07-20  50 cm    Stake early; water at the base, not the leaves.",
+        "B1    Snap pea          2026-03-09  -           2026-06-01  8 cm     Sow direct. Add netting before the vines lean.",
+        "B2    Butterhead salad  2026-03-23  2026-04-20  2026-06-08  30 cm    Sow again every three weeks for a steady supply.",
+        "",
+        "4 beds planned.",
+        "~/garden $ ",
+    ].joined(separator: "\r\n")
+
     // MARK: - 範例內容
 
     static let ledger = Session(
@@ -232,8 +258,18 @@ enum DemoTranscripts {
 
     // MARK: - 送出 prompt
 
+    /// Orca 的示範對話收到訊息後接上的兩則。
+    static func orcaReply(to prompt: String, number: Int, at date: Date) -> [TranscriptMessage] {
+        [
+            userPrompt("d3m0-o-\(number)-u", date, prompt),
+            assistantText("d3m0-o-\(number)-a", date.addingTimeInterval(2), "This is the demo host, so nothing actually ran. Press Stop to end this turn."),
+        ]
+    }
+
     /// Demo 的 agent 收到 prompt 時接在對話後面的兩則訊息：使用者那一則與固定的回覆。
-    static func reply(to prompt: String, number: Int, at date: Date) -> [TranscriptMessage] {
+    static func reply(
+        to prompt: String, number: Int, at date: Date, previewColors: DemoPreviewColors? = nil
+    ) -> [TranscriptMessage] {
         if prompt.hasPrefix("!") {
             // Shell `!` 指令(F5.9):輸入與輸出是連續兩則。
             let command = String(prompt.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -247,7 +283,7 @@ enum DemoTranscripts {
         if prompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "show preview" {
             return [
                 userPrompt("d3m0-p-\(number)-u", date, prompt),
-                assistantText("d3m0-p-\(number)-a", date.addingTimeInterval(2), previewReply),
+                assistantText("d3m0-p-\(number)-a", date.addingTimeInterval(2), previewReply(previewColors)),
             ]
         }
         return [
@@ -260,8 +296,12 @@ enum DemoTranscripts {
     }
 
     /// 「show preview」的回覆(#785):展示聊天的表格、上色、數學式、Mermaid 與 HTML 預覽。
-    /// Demo 不連網路,HTML 範例不引用任何外部資源。
-    static let previewReply = #"""
+    /// Demo 不連網路,HTML 範例不引用任何外部資源。品牌色由 composition root 注入(可攜的 Demo 不依賴 `PurrdrDesign`)。
+    static func previewReply(_ colors: DemoPreviewColors?) -> String {
+        let style = colors.map {
+            " b { color: \($0.light) } @media (prefers-color-scheme: dark) { b { color: \($0.dark) } }"
+        } ?? ""
+        return #"""
     Here is a sample of what a chat can show.
 
     | Column | Rows |
@@ -284,11 +324,12 @@ enum DemoTranscripts {
 
     ```html
     <!doctype html>
-    <style>body { font: 17px -apple-system; padding: 16px } b { color: \#(BrandColor.lightHex) } @media (prefers-color-scheme: dark) { b { color: \#(BrandColor.darkHex) } }</style>
+    <style>body { font: 17px -apple-system; padding: 16px }\#(style)</style>
     <h2>Export summary</h2>
     <p><b>128</b> rows exported.</p>
     ```
     """#
+    }
 
     /// 大量輸出(`-demoLargeOutputOnPrompt`,#130):agent 一口氣讀了 160 份記錄檔，一次寫出 321 則訊息
     /// (超過開啟視窗的 300 則)。最後一則是收尾的文字。
@@ -307,6 +348,16 @@ enum DemoTranscripts {
     }
 
     /// 工具步驟(`-demoToolBurst`,#489):agent 連續做 20 個 Read,每個步驟一則呼叫、一則結果。
+    /// 一次提問:呼叫與帶結構化結果的工具結果。
+    static func answeredQuestion(_ result: QuestionResult, id: String, at date: Date) -> [TranscriptMessage] {
+        [
+            call("\(id)-call", date, id: id, name: "AskUserQuestion", input: result.answers.first?.question ?? ""),
+            TranscriptMessage(
+                id: "\(id)-result", role: .user, date: date,
+                parts: [.toolResult(callID: id, text: "", isError: false, source: nil, question: result, delegation: nil)]),
+        ]
+    }
+
     static func toolBurst(at date: Date) -> [TranscriptMessage] {
         (1...20).flatMap { number in
             let id = "toolu_demo_burst_\(number)"

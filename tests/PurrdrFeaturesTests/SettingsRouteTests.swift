@@ -30,6 +30,7 @@ struct SettingsRouteTests {
             "hostService": .hostService(id),
             "nameAndAppearance": .nameAndAppearance(id),
             "herdrUpdate": .herdrUpdate(id),
+            "agentSource": .agentSource(.host(id), "nimbus"),
             "liveActivity": .liveActivity,
             "relayServices": .relayServices,
             "demoMode": .demoMode,
@@ -174,7 +175,7 @@ struct SettingsRouteTests {
 
         let flow = SettingsFlow()
         flow.path = [.host(host), .connectionMethods(Self.hostID), route]
-        flow.finishCurrentPage()
+        flow.finish(route)
         #expect(flow.path == [.host(host), .connectionMethods(Self.hostID)])
 
         // 那一組還在:不動。
@@ -183,6 +184,9 @@ struct SettingsRouteTests {
         #expect(flow.path.count == 3)
         // 那一組不在了:退回連線方式頁。
         flow.pruneMissingConnections(existing: [Self.hostID: []])
+        #expect(flow.path == [.host(host), .connectionMethods(Self.hostID)])
+        // 刪除連線時移除已先把這一頁退回,刪除按鈕接著說「做完了」:不再多退一層。
+        flow.finish(route)
         #expect(flow.path == [.host(host), .connectionMethods(Self.hostID)])
         // 主機不在了:整條退回。
         flow.path = [.host(host), .connectionMethods(Self.hostID), route]

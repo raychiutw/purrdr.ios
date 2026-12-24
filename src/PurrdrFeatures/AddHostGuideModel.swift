@@ -46,6 +46,10 @@ public final class AddHostGuideModel {
         case install
         /// HTTPS:配對(掃 QR code 或手動輸入)。
         case pair
+        case networkScope
+        case awayMethod
+        case publicAddress
+        case publicSetup
         case sshMethod
         /// 讓電腦接受連線。
         case enable
@@ -63,6 +67,8 @@ public final class AddHostGuideModel {
         case test
         /// 存好 SSH 主機後:檢查主機服務,沒裝或太舊就徵求同意代裝(ADR-0018、#778)。
         case hostService
+        /// 「還差一步」(#1580):主機連上了,herdr 還沒準備好。
+        case herdrSetup
         case finished
     }
 
@@ -157,6 +163,9 @@ public final class AddHostGuideModel {
         /// 原生 SSH 的密碼、匯入的私鑰(多行)。
         case password
         case privateKey
+        case publicAddress
+        /// 配對頁「自己的網域或 IP」。
+        case ownAddress
 
         /// return 鍵移到的下一欄;最後一欄或沒有 return 的欄位是 `nil`(收鍵盤，#312)。
         public var next: Field? {
@@ -165,7 +174,7 @@ public final class AddHostGuideModel {
             case .port: .username
             case .pairAddress: .pairPort
             case .pairPort: .pairingCode
-            case .username, .pairingCode, .password, .privateKey: nil
+            case .username, .pairingCode, .password, .privateKey, .publicAddress, .ownAddress: nil
             }
         }
     }
@@ -201,8 +210,31 @@ public final class AddHostGuideModel {
     public var address = ""
     public var port = "22"
     /// HTTPS:主機服務的位址(主機名稱)、Port 與配對碼。
-    public var pairAddress = ""
-    public var pairPort = "443"
+    /// 手動配對的位址與 Port。使用者沒改過就跟著「自己的網域或 IP」那一欄走(同一個來源),改過的那一欄留著使用者的內容。
+    public var pairAddress: String {
+        get { addressSource.value(or: followedOwnAddress.map { Self.field($0.host) } ?? "") }
+        set { addressSource.type(newValue, showing: pairAddress) }
+    }
+    public var pairPort: String {
+        get { portSource.value(or: String(automaticPairPort)) }
+        set { portSource.type(newValue, showing: pairPort) }
+    }
+    private var addressSource = PairingFieldSource.automatic
+    private var portSource = PairingFieldSource.automatic
+    /// 手動欄有使用者自己填的或掃到的位址(不含跟著上面那一欄帶入的)。
+    public var hasManualAddress: Bool { !addressSource.value(or: "").isEmpty }
+    private var followedOwnAddress: HostOwnAddress? {
+        pairingRoute == .ownAddress ? try? HostOwnAddress(ownAddress) : nil
+    }
+    private var automaticPairPort: Int {
+        if addressSource == .automatic, let port = followedOwnAddress?.port { return port }
+        return PairingFieldSource.defaultHTTPSPort(host: Self.hostName(pairAddress, policy: addressPolicy), route: pairingRoute)
+    }
+    private static func field(_ host: String) -> String { host.contains(":") ? "[\(host)]" : host }
+    private static func hostName(_ typed: String, policy: HostServiceAddress.Policy) -> String {
+        let typed = typed.trimmingCharacters(in: .whitespaces)
+        return HostServiceAddress(typed, policy: policy)?.hostName ?? typed
+    }
     /// 主機服務位址的規則(#696):Release 只收 https。預設跟著 app 入口設的 `HostServiceAddress.Policy.current`。
     public var addressPolicy: HostServiceAddress.Policy = .current
     /// 手動輸入的位址是 http 或本機位址、被規則擋下:畫面提示「位址要是 https」。
@@ -210,7 +242,17 @@ public final class AddHostGuideModel {
         HostServiceAddress.isRejected(pairAddress.trimmingCharacters(in: .whitespaces), by: addressPolicy)
     }
     public var pairingCode = ""
+    /// 配對頁的二選一;換來換去填過的內容都留著。
+    public var pairingRoute = HostPairingRoute.tailscale {
+        didSet { if pairingRoute != oldValue { resumeClearedFields() } }
+    }
+    /// 「自己的網域或 IP」那一欄。
+    public var ownAddress = "" {
+        didSet { if ownAddress != oldValue { resumeClearedFields() } }
+    }
     public var username = ""
+    public var publicAddress = ""
+    @ObservationIgnored private var scannedListenPort: Int?
     /// 儲存完成的主機。
     public private(set) var savedHost: HostConfiguration?
     /// 主機服務那一頁的檢查、同意、代裝(存好 SSH 主機且有接上安裝器時才有)。
@@ -273,10 +315,14 @@ public final class AddHostGuideModel {
                     store: store, dependencies: dependencies, isSignedIn: isSignedIn)
                 self.addressPolicy = addressPolicy
                 kind = .https
-                load(link.address)
-                pairingCode = link.pairingCode
-                step = .test
-                awaitsTestConfirmation = true
+                load(link)
+                scannedListenPort = HostServiceInstallGuide.listenPort(of: link.address)
+                if pairReach == .sameNetwork {
+                    step = .networkScope
+                } else {
+                    step = .test
+                    awaitsTestConfirmation = true
+                }
                 return
             }
             // 只認配對連結(QR code);主機分享連結已移除。
@@ -308,6 +354,7 @@ public final class AddHostGuideModel {
 
     package func attachRelaySetup(_ model: RelaySetupModel?) {
         relaySetup = model
+        if let system { model?.system = system }
     }
 
     /// 接上 Agent 啟用(#1487):存好主機(且主機服務就緒)後,對已啟用(偵測到並預設啟用)的 Agent 在背景送啟用,不多一頁、沒有同意畫面。沒接(Demo、測試)就直接完成。
@@ -317,10 +364,68 @@ public final class AddHostGuideModel {
         makeAgentIntegration = make
     }
 
+    private func load(_ link: HostServicePairingLink) {
+        load(link.address)
+        pairingCode = link.pairingCode
+    }
+
     private func load(_ address: HostServiceAddress) {
         loadedAddress = address
-        pairAddress = address.hostName
-        pairPort = String(address.port)
+        addressSource = .loaded(address.hostName)
+        portSource = .loaded(String(address.port))
+    }
+
+    // MARK: - 還差一步(#1580)
+
+    public private(set) var herdrSetup: HerdrSetupModel?
+    /// 主機上一個 Agent 都沒有:完成頁建議下一步。
+    public private(set) var suggestsAgent = false
+
+    @ObservationIgnored private var makeHerdrSetup: (@MainActor (HostConfiguration) -> HerdrSetupModel?)?
+
+    /// 接上協助準備 herdr。沒接(測試)就直接完成。
+    package func attachHerdrSetup(_ make: @escaping @MainActor (HostConfiguration) -> HerdrSetupModel?) {
+        makeHerdrSetup = make
+    }
+
+    /// 「還差一步」在前景且看得到時跑:herdr 本來就好就直接完成(不多一頁),裝好或啟動後自動往下。
+    public func runHerdrSetup() async {
+        guard step == .herdrSetup, let host = savedHost else { return }
+        if herdrSetup == nil {
+            guard let model = makeHerdrSetup?(host) else { return completeWithAgents() }
+            await model.refresh()
+            guard step == .herdrSetup else { return }
+            if case .ready(let suggests) = model.status {
+                suggestsAgent = suggests
+                return completeWithAgents()
+            }
+            herdrSetup = model
+        }
+        await herdrSetup?.run()
+        guard step == .herdrSetup, case .ready(let suggests)? = herdrSetup?.status else { return }
+        suggestsAgent = suggests
+        archivedPages.append(.herdrSetup)
+        completeWithAgents()
+    }
+
+    /// 「稍後再裝」:主機已經存好,直接完成;herdr 沒好時送啟用沒有用。
+    public func postponeHerdrSetup() {
+        guard step == .herdrSetup else { return }
+        archivedPages.append(.herdrSetup)
+        step = .finished
+    }
+
+    /// 中繼配對完成後:herdr 還沒好就留在引導(回傳 `true`)。
+    package func adoptRelayHost(_ host: HostConfiguration) async -> Bool {
+        guard let model = makeHerdrSetup?(host) else { return false }
+        await model.refresh()
+        guard case .notReady = model.status else { return false }
+        savedHost = host
+        archivedPages = history + [step]
+        history.removeAll()
+        herdrSetup = model
+        step = .herdrSetup
+        return true
     }
 
     // MARK: - 進度
@@ -331,7 +436,7 @@ public final class AddHostGuideModel {
     /// 儲存後到完成頁時,前面的頁照舊留著(完成頁沒有上一步,返回鈕隱藏)。
     public var pages: [Step] {
         switch step {
-        case .finished, .hostService: archivedPages + [step]
+        case .finished, .hostService, .herdrSetup: archivedPages + [step]
         default: history + [step]
         }
     }
@@ -344,7 +449,12 @@ public final class AddHostGuideModel {
         case (_, .native?): path = Self.nativePath
         default: path = Self.sshPath
         }
-        let current: Step = step == .keySetup ? .credential : step
+        let current: Step =
+            switch step {
+            case .keySetup: .credential
+            case .networkScope, .awayMethod, .publicAddress, .publicSetup: .pair
+            default: step
+            }
         return ((path.firstIndex(of: current) ?? path.count - 1) + 1, path.count)
     }
 
@@ -359,6 +469,7 @@ public final class AddHostGuideModel {
         case .location: false
         case .details: sshDraft != nil
         case .pair: httpsDraft != nil
+        case .publicAddress: (try? HostPublicAddress(publicAddress)) != nil
         case .credential:
             switch authentication {
             case .password?: !password.isEmpty
@@ -382,8 +493,14 @@ public final class AddHostGuideModel {
     }
 
     public func choose(_ system: HostOperatingSystem) {
-        self.system = system
+        correctSystem(system)
         push(.kind)
+    }
+
+    /// 改主機的系統但不換頁(安裝頁上的系統選擇)。
+    public func correctSystem(_ system: HostOperatingSystem) {
+        self.system = system
+        relaySetup?.system = system
     }
 
     /// 連線方式頁的建議:Mac 是 HTTPS(Tailscale SSH 要另裝開源版本),其他系統是 SSH。
@@ -579,94 +696,162 @@ public final class AddHostGuideModel {
     static let homebrewSite = URL(string: "https://brew.sh")!
     static let tailscaledOnMacOSWiki = URL(string: "https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS")!
     static let tailscaleSSHDoc = URL(string: "https://tailscale.com/kb/1193/tailscale-ssh")!
-    static let hostServiceReleases = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
-    static let hostServiceInstallOptions = URL(string: "https://raychiutw.github.io/purrdr/host-service/#install-options")!
 
-    /// 在電腦上裝主機服務:一行安裝指令。
-    public var installInstructions: [AddHostGuideInstruction] {
-        let isWindows = system == .windows
-        let command = isWindows
-            ? "irm \(Self.hostServiceReleases)install.ps1 | iex"
-            : "curl -fsSL \(Self.hostServiceReleases)install.sh | sh"
-        return [
-            AddHostGuideInstruction(
-                text: String(localized: "This line downloads the host service, makes the purrdr command available in new terminal windows, and turns on automatic updates. It doesn’t need administrator rights or sudo.")),
-            AddHostGuideInstruction(text: DeviceKeyOnboarding.pasteLineText(onWindows: isWindows), command: command),
-            AddHostGuideInstruction(
-                text: String(localized: "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue.")),
-            AddHostGuideInstruction(text: String(localized: "That host also needs herdr 0.9.5 or later.")),
-            AddHostGuideInstruction(
-                text: String(localized: "To use Tailscale, run purrdr tailscale set on that host. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. Then run purrdr pair to scan the QR code or type the address.")),
-            AddHostGuideInstruction(
-                text: String(localized: "Want to change a setting first? Open this section."),
-                details: installAdvancedInstructions(isWindows: isWindows),
-                detailsTitle: String(localized: "Advanced: Custom Settings")),
-        ]
-    }
-
-    /// 進階自訂設定:四個常用選項與各平台帶選項的寫法,內容與主機端官網 install-options 一致。
-    private func installAdvancedInstructions(isWindows: Bool) -> [AddHostGuideInstruction] {
-        let script = Self.hostServiceReleases + (isWindows ? "install.ps1" : "install.sh")
-        var steps = [
-            AddHostGuideInstruction(text: String(localized: "herdr session name."), command: "--session <name>"),
-            AddHostGuideInstruction(text: String(localized: "Turn automatic updates on."), command: "--auto-update"),
-            AddHostGuideInstruction(text: String(localized: "Turn automatic updates off."), command: "--no-auto-update"),
-            AddHostGuideInstruction(
-                text: String(localized: "Make the purrdr command available in new terminal windows."), command: "--path"),
-            AddHostGuideInstruction(
-                text: String(localized: "Don’t make the purrdr command available in new terminal windows."), command: "--no-path"),
-        ]
-        if isWindows {
-            steps += [
-                AddHostGuideInstruction(
-                    text: String(localized: "On Windows, irm | iex cannot take options. Use this form instead (example: herdr session work)."),
-                    command: "& ([scriptblock]::Create((irm \(script)))) --session work"),
-                AddHostGuideInstruction(
-                    text: String(localized: "Or set an environment variable first."),
-                    command: "$env:PURRDR_SESSION='work'; irm \(script) | iex"),
-            ]
-        } else {
-            steps += [
-                AddHostGuideInstruction(
-                    text: String(localized: "Pass options after sh -s -- (example: herdr session work)."),
-                    command: "curl -fsSL \(script) | sh -s -- --session work"),
-                AddHostGuideInstruction(
-                    text: String(localized: "Or put an environment variable before sh."),
-                    command: "curl -fsSL \(script) | PURRDR_SESSION=work sh -s --"),
-            ]
-        }
-        steps.append(
-            AddHostGuideInstruction(
-                text: String(localized: "To change the HTTPS port, run this on that host after installing."),
-                command: "purrdr tailscale set --https-port <port>"))
-        steps.append(
-            AddHostGuideInstruction(
-                text: String(localized: "See all install options on the website."),
-                link: Self.hostServiceInstallOptions, linkTitle: String(localized: "Install Options")))
-        return steps
-    }
-
-    /// 配對:讓電腦顯示 QR code。
+    /// 配對:讓電腦顯示 QR code。步驟規則只在 `HostServiceInstallGuide.pairingSteps`。
     public var pairInstructions: [AddHostGuideInstruction] {
-        [
-            AddHostGuideInstruction(
-                text: String(localized: "Paste this line too. A QR code appears on that host."), command: "purrdr pair"),
-            AddHostGuideInstruction(
-                text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
-        ]
+        if pairsWithPublicAddress { return HostServiceInstallGuide.qrCodeSteps(for: system) }
+        if let knownAddress {
+            return HostServiceInstallGuide.pairingSteps(for: system, address: knownAddress, loaded: knownAddress)
+        }
+        // 指令跟著實際要配對的位址(手動欄;沒改過時就是上面那一欄)。
+        return HostServiceInstallGuide.pairingSteps(
+            for: system, address: enteredHostServiceAddress, loaded: loadedAddress, route: pairingRoute)
+    }
+
+    /// 只有位址還不知道時才問用哪一種;掃到或存著的位址、走完外部位址那條路都不問。
+    public var showsPairingRoute: Bool { !pairsWithPublicAddress && knownAddress == nil }
+
+    /// 掃到或存著、還沒被改掉的位址。
+    private var knownAddress: HostServiceAddress? {
+        loadedAddress.flatMap { $0.url == enteredHostServiceAddress?.url ? $0 : nil }
+    }
+
+    /// 沒有步驟可列時,放在步驟位置的說明。
+    public var stepsHint: String? {
+        guard pairInstructions.isEmpty else { return nil }
+        if addressSource == .typed("") { return String(localized: "Enter the IP or URL under Enter It Manually to see the steps.") }
+        return portSource == .typed("") && !pairAddress.isEmpty
+            ? String(localized: "Enter the port under Enter It Manually to see the steps.")
+            : String(localized: "Enter the address to see the steps.")
+    }
+
+    private func resumeClearedFields() {
+        addressSource.resumeIfCleared()
+        portSource.resumeIfCleared()
+    }
+
+    public var ownAddressProblem: HostOwnAddress.Problem? {
+        guard !ownAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        do {
+            _ = try HostOwnAddress(ownAddress)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    /// 使用者填的位址只在同一個網路用:「你會在哪裡用」已經回答了。
+    private var answeredSameNetwork: Bool {
+        guard pairingRoute == .ownAddress, let own = try? HostOwnAddress(ownAddress) else { return false }
+        return !own.needsRouter
     }
 
     /// 掃到的 QR code:是配對連結就帶入位址與配對碼並直接測試連線;不是就不動。
     @discardableResult
     public func applyScannedCode(_ text: String) -> Bool {
-        guard step == .pair, let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
+        guard step == .pair || step == .publicSetup, let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
             let link = try? HostServicePairingLink(url: url, policy: addressPolicy)
         else { return false }
-        load(link.address)
-        pairingCode = link.pairingCode
-        push(.test)
+        load(link)
+        scannedListenPort = HostServiceInstallGuide.listenPort(of: link.address)
+        pushTest()
         return true
     }
+
+    // MARK: - 在外面也要用
+
+    public enum PublicAddressProblem: Equatable, Sendable {
+        case invalid
+        case sameNetwork
+        case tailscale
+
+        public var text: String {
+            switch self {
+            case .invalid:
+                String(localized: "Enter only an IP address or a domain name, like 203.0.113.5 or home.example.com.")
+            case .sameNetwork:
+                String(localized: "This address only works at home. Enter the public IP or domain name instead.")
+            case .tailscale:
+                String(localized: "This is a Tailscale address. Enter the public IP or domain name instead.")
+            }
+        }
+    }
+
+    public var publicAddressProblem: PublicAddressProblem? {
+        guard !publicAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        do {
+            _ = try HostPublicAddress(publicAddress)
+            return nil
+        } catch {
+            switch error {
+            case .invalid: return .invalid
+            case .sameNetwork: return .sameNetwork
+            case .tailscale: return .tailscale
+            }
+        }
+    }
+
+    public var publicSetupInstructions: [AddHostGuideInstruction] {
+        guard let address = try? HostPublicAddress(publicAddress) else { return [] }
+        return HostServiceInstallGuide.publicAddressSteps(for: system, address: address, listenPort: listenPort)
+    }
+
+    public func stayOnSameNetwork() { push(.test) }
+
+    private struct EnteredPairing {
+        var address: PairingFieldSource
+        var port: PairingFieldSource
+        var code: String
+        var loaded: HostServiceAddress?
+        var listenPort: Int?
+    }
+
+    @ObservationIgnored private var homePairing: EnteredPairing?
+
+    public func connectFromAnywhere() {
+        homePairing = EnteredPairing(
+            address: addressSource, port: portSource, code: pairingCode, loaded: loadedAddress, listenPort: scannedListenPort)
+        push(.awayMethod)
+    }
+
+    private func restoreHomePairing() {
+        guard let homePairing else { return }
+        addressSource = homePairing.address
+        portSource = homePairing.port
+        pairingCode = homePairing.code
+        loadedAddress = homePairing.loaded
+        scannedListenPort = homePairing.listenPort
+    }
+
+    public func usePublicAddress() {
+        // 前一頁填的已經是對外位址就帶過來,不再打一次。
+        if publicAddress.isEmpty, (try? HostPublicAddress(ownAddress)) != nil { publicAddress = ownAddress }
+        push(.publicAddress)
+    }
+
+    public func enterPublicPairing() {
+        guard let address = try? HostPublicAddress(publicAddress) else { return }
+        let port = address.port ?? listenPort
+        addressSource = .loaded(Self.field(address.host))
+        portSource = .loaded(String(port))
+        pairingCode = ""
+        push(.pair)
+    }
+
+    private var pairReach: HostReach? { enteredHostServiceAddress.flatMap { HostReach(host: $0.hostName) } }
+
+    private var pairsWithPublicAddress: Bool {
+        guard let address = try? HostPublicAddress(publicAddress), let target = enteredHostServiceAddress else { return false }
+        return target.hostName.trimmingCharacters(in: ["[", "]"]) == address.host
+    }
+
+    private var listenPort: Int {
+        if let scannedListenPort { return scannedListenPort }
+        guard let port = enteredHostServiceAddress?.port, port != 443 else { return HostServiceCommand.defaultListenPort }
+        return port
+    }
+
+    private func pushTest() { push(pairReach == .sameNetwork && !answeredSameNetwork ? .networkScope : .test) }
 
     /// 欄位旁「怎麼查」:在電腦上做的一步與可拷貝的指令。
     public func help(for field: Field) -> AddHostGuideInstruction? {
@@ -695,7 +880,7 @@ public final class AddHostGuideModel {
                     ? String(localized: "On that host, open PowerShell, paste this line, press Enter, and type the name that appears here.")
                     : String(localized: "On that host, open Terminal, paste this line, press Enter, and type the name that appears here."),
                 command: isWindows ? "$env:USERNAME" : "whoami")
-        case .port, .pairAddress, .pairPort, .pairingCode, .password, .privateKey:
+        case .port, .pairAddress, .pairPort, .pairingCode, .password, .privateKey, .publicAddress, .ownAddress:
             return nil
         }
     }
@@ -707,7 +892,10 @@ public final class AddHostGuideModel {
         guard canAdvance else { return }
         switch step {
         case .install: push(.pair)
-        case .pair: push(.test)
+        case .pair:
+            scannedListenPort = nil
+            pushTest()
+        case .publicAddress: push(.publicSetup)
         case .enable: push(sshMethod == .native ? .location : .details)
         case .details: push(sshMethod == .native ? .login : .test)
         case .credential, .keySetup: push(.test)
@@ -716,10 +904,25 @@ public final class AddHostGuideModel {
     }
 
     public func back() {
+        if history.isEmpty, step == .test {
+            flow.cancelTest()
+            flow.phase = .editing
+            awaitsTestConfirmation = true
+            return
+        }
         guard canGoBack, let previous = history.popLast() else { return }
         if step == .test { flow.cancelTest() }
         flow.phase = .editing
         step = previous
+        if previous == .publicSetup { restoreHomePairing() }
+    }
+
+    package var failureNeedsNewCode: Bool { flow.failureNeedsNewCode }
+
+    public func returnToPairing() {
+        flow.phase = .editing
+        while step != .pair, let previous = history.popLast() { step = previous }
+        step = .pair
     }
 
     /// 使用者已經在引導裡做了事(超過第一頁,或填了位址、配對碼、帳號、密碼、私鑰),還沒存好:
@@ -727,7 +930,7 @@ public final class AddHostGuideModel {
     public var hasProgress: Bool {
         guard savedHost == nil else { return false }
         if pages.count > 1 { return true }
-        let typed = [address, pairAddress, pairingCode, username, password, privateKey]
+        let typed = [address, pairAddress, pairingCode, username, password, privateKey, publicAddress, ownAddress]
         return typed.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
@@ -784,8 +987,17 @@ public final class AddHostGuideModel {
         return host
     }
 
-    /// 存好、主機服務就緒之後:有接 Agent 啟用就對已啟用的 Agent 背景送啟用(唯讀與失敗靜默,之後可在 Agent 頁或聊天「再試一次」),然後完成。
+    /// 存好、主機服務就緒之後:有接協助準備 herdr 就先看「還差一步」,否則直接完成。
     private func finishOrOfferIntegration() {
+        if makeHerdrSetup != nil {
+            step = .herdrSetup
+        } else {
+            completeWithAgents()
+        }
+    }
+
+    /// 有接 Agent 啟用就對已啟用的 Agent 背景送啟用(唯讀與失敗靜默,之後可在 Agent 頁或聊天「再試一次」),然後完成。
+    private func completeWithAgents() {
         if let host = savedHost, let offer = makeAgentIntegration?(host) {
             let agents = AgentIntegrationCatalog.installable.filter { offer.enabled().contains($0) }
             activationTask = Task {

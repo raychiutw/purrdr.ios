@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 @testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
@@ -53,35 +54,32 @@ struct AddHostGuideHTTPSTests {
         model.advance()
         #expect(model.step == .pair)
         #expect(model.pages == [.system, .kind, .install, .pair])
-        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr pair"])
+        #expect(model.pairInstructions.compactMap(\.command) == ["purrdr tailscale set", "purrdr pair --wait"])
         #expect(model.progress.total == 5)
         #expect(model.progress.position == 4)
     }
 
-    @Test("安裝說明:要用 Tailscale 時在主機上執行 purrdr tailscale set,接著 purrdr pair")
-    func installMentionsTailscaleSetThenPair() async throws {
-        let model = try await Self.rig().model
+    @Test("等核准時按返回:那次申請只請主機作廢一次,不重新配對")
+    func goingBackWhileWaitingRevokesOnce() async throws {
+        let http = ApprovalHTTP(pairApproval: HostConnectionFlowApprovalTests.pending, statuses: [HostConnectionFlowApprovalTests.pending])
+        let access = HostServiceAccess.ungated(
+            tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing.untimed(http: http), deviceName: "iPhone") { _, _ in FakeHostConnection() }
+        let model = AddHostGuideModel(store: MemoryHostStore(), hostService: access, makeChannel: ChannelFactory().make)
         Self.atInstall(model)
-        let tailscaleLine = try #require(
-            model.installInstructions.first { $0.text.contains("purrdr tailscale set") })
-        #expect(tailscaleLine.text.contains("purrdr pair"))
-    }
+        model.advance()
+        model.pairAddress = "studio.tail1234.ts.net"
+        model.pairingCode = "K7QM-2XPA"
+        model.advance()
+        let testing = Task { await model.testConnection() }
+        await pollWhile(interval: .milliseconds(5)) { !model.phase.isAwaitingApproval }
 
-    @Test("安裝說明不再要求先準備 Tailscale,也不提 MagicDNS 設定")
-    func installDoesNotRequireTailscalePreparation() async throws {
-        let model = try await Self.rig().model
-        Self.atInstall(model)
-        let texts = AddHostGuideInstallHelpTests.allTexts(model.installInstructions)
-        #expect(!texts.contains { $0.contains("MagicDNS") })
-        #expect(!texts.contains { $0.contains("install Tailscale and sign in") })
-    }
+        model.back()
+        testing.cancel()
+        await testing.value
 
-    @Test("安裝說明提醒主機要有 herdr 0.9.5 以上")
-    func installMentionsHerdrVersion() async throws {
-        let model = try await Self.rig().model
-        Self.atInstall(model)
-        let texts = model.installInstructions.map(\.text)
-        #expect(texts.contains { $0.contains("herdr") && $0.contains("0.9.5") })
+        await pollWhile { http.revokeCount < 1 }
+        #expect(http.revokedTokens == ["token-new"])
+        #expect(http.pairCount == 1)
     }
 
     @Test("配對頁:purrdr pair 找不到時，說明開新的終端機視窗或用安裝時印出的完整路徑")
@@ -89,21 +87,18 @@ struct AddHostGuideHTTPSTests {
         let model = try await Self.rig().model
         Self.atInstall(model)
         model.advance()
-        let notFound = model.pairInstructions.map(\.text).filter { $0.contains("purrdr pair") }
+        let notFound = model.pairInstructions.map(\.text).filter { $0.contains("purrdr pair isn’t") }
         #expect(notFound.contains { $0.contains("new terminal window") && $0.contains("full path") })
     }
 
-    @Test("安裝指令依系統:macOS／Linux 是 install.sh、Windows 是 install.ps1")
-    func installCommandDependsOnSystem() async throws {
-        let base = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
-        for system in [HostOperatingSystem.macOS, .linux] {
-            let model = try await Self.rig().model
-            Self.atInstall(model, system: system)
-            #expect(model.installInstructions.compactMap(\.command) == ["curl -fsSL \(base)install.sh | sh"])
-        }
-        let windows = try await Self.rig().model
-        Self.atInstall(windows, system: .windows)
-        #expect(windows.installInstructions.compactMap(\.command) == ["irm \(base)install.ps1 | iex"])
+    @Test("安裝頁改了主機系統:之後的配對步驟跟著換")
+    func correctingTheSystem() async throws {
+        let model = try await Self.rig().model
+        Self.atInstall(model)
+        model.correctSystem(.windows)
+        #expect(model.step == .install)
+        #expect(model.system == .windows)
+        #expect(model.pairInstructions == HostServiceInstallGuide.pairingSteps(for: .windows))
     }
 
     @Test("掃到配對 QR code:帶入位址與配對碼，直接測試連線;不是配對連結就不動")
@@ -180,6 +175,39 @@ struct AddHostGuideHTTPSTests {
         try await Task.sleep(for: .milliseconds(200))
         #expect(rig.http.requests.contains { $0.url.path() == "/v1/revoke" })
         #expect(rig.store.hosts.isEmpty)
+    }
+
+    @Test("配對碼不能用了:回到配對頁換新的碼,從一步步走來或從連結進來都一樣(#1632)")
+    func newCodeReturnsToPairing() async throws {
+        let walked = try await Self.rig()
+        Self.atInstall(walked.model)
+        walked.model.advance()
+        walked.model.pairAddress = "studio.tail1234.ts.net"
+        walked.model.pairingCode = "ZZZZ-ZZZZ"
+        walked.model.advance()
+        await walked.model.testConnection()
+        #expect(walked.model.failureNeedsNewCode)
+        walked.model.returnToPairing()
+        #expect(walked.model.step == .pair)
+        #expect(walked.model.phase == .editing)
+        #expect(walked.model.pages.last == .pair && walked.model.pages.first == .system)
+
+        let imported = try await Self.rig(
+            shortcut: .importLink(URL(string: "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net&code=ZZZZ-ZZZZ")!))
+        await imported.model.testConnection()
+        #expect(imported.model.failureNeedsNewCode)
+        imported.model.returnToPairing()
+        #expect(imported.model.pages == [.pair])
+        #expect(imported.model.applyScannedCode(Self.pairingURL.absoluteString))
+    }
+
+    @Test("從連結進來的測試頁按取消:停止並回到確認那一刻,不是按了沒反應(#1630)")
+    func cancelFromImportedLinkReturnsToConfirmation() async throws {
+        let rig = try await Self.rig(shortcut: .importLink(Self.pairingURL))
+        await rig.model.testConnection()
+        rig.model.back()
+        #expect(rig.model.phase == .editing)
+        #expect(rig.model.awaitsTestConfirmation)
     }
 
     // MARK: - 捷徑

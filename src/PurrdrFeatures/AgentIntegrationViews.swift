@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// Agent 設定的畫面零件(#828、#1487):聊天上方的 inline 卡片(動線 C)與新增聊天的卡片(動線 B)。
@@ -80,9 +81,7 @@ struct AgentIntegrationCard: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 16))
+        .guideCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(idPrefix)
     }
@@ -97,12 +96,11 @@ struct AgentIntegrationManualCommand: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Or paste this on the host:")
                 .font(.footnote) // help:exempt (c) 主機上的步驟
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             Text(verbatim: command)
                 .font(.purrdr(.command))
                 .textSelection(.enabled)
-                .padding(10)
-                .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+                .commandBox()
                 .accessibilityIdentifier("\(idPrefix).command")
             Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                 .secondaryInlineButton(size: .compact)

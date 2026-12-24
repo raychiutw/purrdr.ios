@@ -58,26 +58,21 @@ public enum AgentID: Hashable, Sendable {
     }()
 }
 
-/// 頭像的底色與字母(深淺色共用同一個底色，高對比時更深)。只放 RGB 值，畫面層再轉成顏色。
+/// 頭像的字母與色票編號(顏色由畫面層依編號取色票)。
 public struct AgentAvatar: Equatable, Sendable {
-    public typealias Color = ThemeColor
-
     /// 頭像字母;`nil` 時取顯示名稱的首字母。
     public let letter: String?
-    public let normal: Color
-    public let highContrast: Color
+    /// 色票 `avatar-1…6` 的編號。
+    public let paletteSlot: AgentAvatarSlot
 
-    public init(letter: String?, normal: Color, highContrast: Color) {
+    public init(letter: String?, paletteSlot: AgentAvatarSlot = .slot6) {
         self.letter = letter
-        self.normal = normal
-        self.highContrast = highContrast
+        self.paletteSlot = paletteSlot
     }
 
-    /// 由共用的色票(`AgentAvatarStyle`,小工具也用同一份)建立。
+    /// 由共用的 `AgentAvatarStyle`(小工具也用同一份)建立。
     public init(_ style: AgentAvatarStyle) {
-        self.init(
-            letter: style.letter, normal: Color(red: style.normal.red, green: style.normal.green, blue: style.normal.blue),
-            highContrast: Color(red: style.highContrast.red, green: style.highContrast.green, blue: style.highContrast.blue))
+        self.init(letter: style.letter, paletteSlot: style.paletteSlot)
     }
 
     /// 沒有專屬配色的種類:中性色。
@@ -142,6 +137,10 @@ public struct AgentProfile: Equatable, Sendable {
         self.screen = screen
         self.session = session
     }
+
+    /// 能在 app 內從模型目錄挑模型(模型目錄是 Claude Code 的,只有它)。看 Agent 種類,不看目前模型在不在目錄裡:
+    /// 目錄比主機舊時,仍列出目錄有的模型。實際切換能不能成由主機回報(`agent.controls.switch`)。
+    public var offersModelCatalog: Bool { id == .claude }
 }
 
 /// Agent 設定檔目錄:依種類回傳設定檔,認不得的種類回通用設定檔(照原文顯示、中性頭像)。
@@ -204,10 +203,6 @@ public enum AgentCatalog {
     /// 直接從 herdr 的字串取設定檔(轉換只在 `AgentID`)。
     public static func profile(forHerdrName name: String) -> AgentProfile {
         profile(for: AgentID(herdrName: name))
-    }
-
-    private static func color(_ red: UInt8, _ green: UInt8, _ blue: UInt8) -> AgentAvatar.Color {
-        AgentAvatar.Color(red: red, green: green, blue: blue)
     }
 
     private static func presentation(for id: AgentID) -> AgentPresentation {

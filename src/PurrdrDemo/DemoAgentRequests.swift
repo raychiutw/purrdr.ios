@@ -10,6 +10,7 @@ import PurrdrCore
 ///   (`source: screen`,沒有 hook 的 Pane,ADR-0037)。
 /// - `-demoCodexRequests` 情境(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡(選項一律空,帶工作資料夾);
 ///   答了之後接著開一張提問卡(`discuss_available` 為 false、選項附描述)。拒絕並附理由時,主機回報理由沒送到 Codex。
+/// - 在 Orca 的對話送出「ask approval」(#1606):其他來源的核准(主機給的選項),答了之後接著一題提問。
 /// 範例文字是自己寫的;狀態只在記憶體。
 actor DemoAgentRequests {
     /// 推給訂閱者的變化。
@@ -22,6 +23,9 @@ actor DemoAgentRequests {
     struct QuestionReply: Sendable, Equatable {
         var outcome: HostServiceProtocol.QuestionOutcome
         var actualAnswers: [HostServiceProtocol.QuestionActualAnswer]?
+        /// 提問所在的 Pane 與對話紀錄會記下的結果。
+        var paneID: String
+        var recorded: QuestionResult
     }
 
     private struct Entry {
@@ -33,6 +37,8 @@ actor DemoAgentRequests {
     static let codexPermissionRequestID = "demo-permission-codex"
     static let codexQuestionRequestID = "demo-question-codex"
     static let codexPaneID = "w3:p1"
+    static let sourcePermissionRequestID = "demo-source-permission"
+    static let sourceQuestionRequestID = "demo-source-question"
     private static let sessionID = "d3m0d3m0-0000-4000-8000-000000000001"
 
     private var entries: [Entry] = []
@@ -59,6 +65,23 @@ actor DemoAgentRequests {
 
     func unsubscribe(_ id: UUID) {
         subscribers.removeValue(forKey: id)?.finish()
+    }
+
+    /// 這個 Pane 有沒有還在等的請求(其他來源對話的狀態靠它)。
+    func isWaiting(paneID: String) -> Bool {
+        entries.contains { $0.request.paneId == paneID }
+    }
+
+    /// 其他來源的對話送出「ask approval」:開一張核准;其他文字回 `false`。
+    func openSourceApproval(text: String, paneID: String) -> Bool {
+        guard text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "ask approval" else { return false }
+        let request = HostServiceProtocol.AgentRequest(
+            agentRequestId: Self.sourcePermissionRequestID, kind: .permission, paneId: paneID, sessionId: "",
+            openedAt: Int(Date().timeIntervalSince1970), permission: Self.sourcePermission, source: .agentSource)
+        entries.removeAll { $0.request.paneId == paneID }
+        entries.append(Entry(request: request, isRace: false))
+        broadcast(.opened(request))
+        return true
     }
 
     /// 送出的 prompt 是觸發語就開一個提問;回傳是否開了。
@@ -119,6 +142,13 @@ actor DemoAgentRequests {
             entries.append(Entry(request: question, isRace: false))
             broadcast(.opened(question))
         }
+        if id == Self.sourcePermissionRequestID {
+            let question = HostServiceProtocol.AgentRequest(
+                agentRequestId: Self.sourceQuestionRequestID, kind: .question, paneId: paneID, sessionId: "",
+                openedAt: Int(Date().timeIntervalSince1970), question: Self.sourceQuestion, source: .agentSource)
+            entries.append(Entry(request: question, isRace: false))
+            broadcast(.opened(question))
+        }
         return paneID
     }
 
@@ -127,18 +157,32 @@ actor DemoAgentRequests {
         id == Self.codexPermissionRequestID || id == Self.codexQuestionRequestID
     }
 
-    func answerQuestion(id: String, action: HostServiceProtocol.QuestionAction) -> QuestionReply? {
+    func answerQuestion(
+        id: String, action: HostServiceProtocol.QuestionAction, answers: [HostServiceProtocol.QuestionAnswerItem]
+    ) -> QuestionReply? {
         guard let index = entries.firstIndex(where: { $0.request.agentRequestId == id && $0.request.kind == .question }) else { return nil }
         let entry = entries.remove(at: index)
         guard entry.isRace, action == .answer else {
             broadcast(.closed(id: id, outcome: .answered))
-            return QuestionReply(outcome: .adopted, actualAnswers: nil)
+            let questions = entry.request.question?.questions ?? []
+            let recorded: QuestionResult =
+                switch action {
+                case .answer:
+                    QuestionResult(outcome: .answered, answers: zip(questions, answers).map { question, answer in
+                        .init(question: question.question, selected: answer.selected ?? [], custom: answer.text)
+                    })
+                case .discuss: QuestionResult(outcome: .discuss)
+                default: QuestionResult(outcome: .declined)
+                }
+            return QuestionReply(outcome: .adopted, actualAnswers: nil, paneID: entry.request.paneId, recorded: recorded)
         }
         let actual = (entry.request.question?.questions ?? []).map {
             HostServiceProtocol.QuestionActualAnswer(question: $0.question, answer: Self.raceActualAnswer)
         }
         broadcast(.closed(id: id, outcome: .answeredOnTerminal))
-        return QuestionReply(outcome: .answeredElsewhere, actualAnswers: actual)
+        let recorded = QuestionResult(
+            outcome: .answered, answers: actual.map { .init(question: $0.question, selected: [$0.answer]) })
+        return QuestionReply(outcome: .answeredElsewhere, actualAnswers: actual, paneID: entry.request.paneId, recorded: recorded)
     }
 
     private func broadcast(_ event: Event) {
@@ -175,6 +219,24 @@ actor DemoAgentRequests {
                     .init(label: "Personal", description: "Everything else."),
                 ],
                 multiSelect: false, allowOther: false)
+        ],
+        discussAvailable: false)
+
+    /// 其他來源的核准:選項與語意照主機給的,「Stop」是結束這一輪、不是拒絕。
+    private static let sourcePermission = HostServiceProtocol.PermissionContent(
+        toolName: "Bash", toolInputJson: #"{"command":"npm run seed"}"#,
+        options: [
+            .init(index: 0, suggestionJson: "{}", label: "Allow", semantic: .allow),
+            .init(index: 1, suggestionJson: "{}", label: "Allow for this session", semantic: .allow, persistent: true),
+            .init(index: 2, suggestionJson: "{}", label: "Stop", semantic: .other, description: "Ends this turn."),
+        ],
+        preview: .init(state: .found, kind: .command, text: "npm run seed"))
+
+    private static let sourceQuestion = HostServiceProtocol.QuestionContent(
+        questions: [
+            .init(
+                question: "Which herb should be first?", header: "Herb",
+                options: [.init(label: "Basil"), .init(label: "Mint")], multiSelect: false, allowOther: false)
         ],
         discussAvailable: false)
 

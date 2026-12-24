@@ -159,6 +159,61 @@ struct ConversationControlSwitchTests {
         #expect(await ConversationSetup.paneReads(setup) == 0)
     }
 
+    private static func working(advertised: Bool?) async throws -> (setup: ConversationSetup.Setup, host: RoutingHost) {
+        let (setup, host) = try await Self.opened(reported: .claude(model: "claude-opus-5-5"))
+        await host.agentControlsStub.setAdvertisesSwitchWorking(advertised)
+        await setup.model.refreshControls()
+        await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "working"))
+        await setup.host.screenStateStub.set(.claude())
+        await setup.model.poll()
+        return (setup, host)
+    }
+
+    @Test("主機宣告工作中可切:Agent 工作中也能換模型,請求送到主機")
+    func switchesModelWhileWorking() async throws {
+        let (setup, host) = try await Self.working(advertised: true)
+        await host.setAgentControlsSwitch(.result(.result(.model, requested: "Sonnet 5.5", .switched, controls: .claude(model: "claude-sonnet-5-5"))))
+
+        #expect(setup.model.modelChoiceLock == nil)
+        await setup.model.chooseModel(try #require(ModelCatalog.builtIn.entry(id: "claude-sonnet-5-5")))
+
+        #expect(await host.agentControlSwitches.map(\.control) == [.model])
+    }
+
+    @Test("主機沒宣告(或還不知道):工作中維持停用,一個請求都不送", arguments: [false, nil] as [Bool?])
+    func keepsLockedWhileWorking(advertised: Bool?) async throws {
+        let (setup, host) = try await Self.working(advertised: advertised)
+
+        #expect(setup.model.modelChoiceLock == .working)
+        await setup.model.chooseModel(try #require(ModelCatalog.builtIn.entry(id: "claude-sonnet-5-5")))
+
+        #expect(await host.agentControlSwitches.isEmpty)
+    }
+
+    @Test("電腦輸入框有草稿(input_not_empty):有白話說明,可以再試一次")
+    func inputNotEmptyIsRetryable() async throws {
+        let (setup, host) = try await Self.opened(reported: .claude())
+        await host.setAgentControlsSwitch(.result(.result(.effort, requested: "high", .notApplied, reason: .inputNotEmpty, controls: .claude())))
+
+        await setup.model.chooseEffort(named: "high")
+
+        #expect(setup.model.controlSwitchFailure?.kind == .inputNotEmpty)
+        #expect(setup.model.controlSwitchFailure?.canRetry == true)
+        await setup.model.retryControlSwitch()
+        #expect(await host.agentControlSwitches.count == 2)
+    }
+
+    @Test("只能存成預設值(confirm_not_session_only):什麼都沒改,再試也一樣,所以不給再試一次")
+    func confirmNotSessionOnlyIsNotRetryable() async throws {
+        let (setup, host) = try await Self.opened(reported: .claude())
+        await host.setAgentControlsSwitch(.result(.result(.effort, requested: "max", .notApplied, reason: .confirmNotSessionOnly, controls: .claude())))
+
+        await setup.model.chooseEffort(named: "max")
+
+        #expect(setup.model.controlSwitchFailure?.kind == .confirmNotSessionOnly)
+        #expect(setup.model.controlSwitchFailure?.canRetry == false)
+    }
+
     @Test("Agent 在等使用者:切換停用、不送請求(原因是等你回覆)")
     func waitingForYouLocksBeforeSending() async throws {
         let (setup, host) = try await Self.opened()
@@ -207,7 +262,7 @@ struct ConversationControlSwitchTests {
     func everyFailureHasDistinctPlainText() {
         let kinds: [ControlSwitchFailure.Kind] = [
             .working, .waitingForAnswer, .agentUnsupported, .valueNotOffered, .screenUnreadable, .panelNotFound, .notReached,
-            .modeNotInCycle, .notApplied, .paneChanged, .readOnlyDevice, .hostServiceOutdated, .requestFailed,
+            .modeNotInCycle, .notApplied, .paneChanged, .readOnlyDevice, .hostServiceOutdated, .requestFailed, .inputNotEmpty, .confirmNotSessionOnly,
         ]
         let texts = kinds.map { ControlSwitchFailure(control: .permissionMode, target: "plan", kind: $0).text }
         #expect(texts.allSatisfy { !$0.isEmpty })

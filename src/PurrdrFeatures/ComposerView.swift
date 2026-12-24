@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 對話目前的可見高度(#196):`ConversationView` 從捲動量測寫入，只有輸入列讀。
@@ -71,7 +72,7 @@ struct ComposerBar: View {
     var body: some View {
         // 唯讀裝置(#60):沒有輸入框與送出鈕;說明只在頂部浮動橫幅出現一次(#348),輸入列不重複。
         // 這裡讀 `model.isReadOnly` 而不是橫幅:離線時橫幅是「離線」,但輸入列仍然不能送。
-        if !model.isReadOnly {
+        if model.features.composer {
             composer
                 .onChange(of: model.composerFocusRequest) { _, _ in
                     // 引用 Agent 的話後(#894):叫出鍵盤,使用者接著打字。
@@ -92,6 +93,11 @@ struct ComposerBar: View {
                     guard let insertion else { return }
                     AccessibilityNotification.Announcement(String(localized: "Inserted /\(insertion.name)")).post()
                 }
+        } else if model.showsStopBar {
+            // 能停不能送的對話(其他來源):只有停止。
+            StopBar(model: model, isCompact: false)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
         }
     }
 
@@ -104,8 +110,8 @@ struct ComposerBar: View {
             if model.isShellMode {
                 ShellModeHint()
             }
-            if model.sendsAsDenyReason {
-                DenyReasonHint { model.cancelDenyReason() }
+            if model.sendsAsDenyReason || model.holdsUnconfirmedDenyReason {
+                DenyReasonHint(isHeld: model.holdsUnconfirmedDenyReason) { model.cancelDenyReason() }
             }
             if let notice = model.notice {
                 SendNoticeView(notice: notice) { model.dismissNotice() }
@@ -223,16 +229,16 @@ struct ComposerBar: View {
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: Self.cardCornerRadius)
-                    .strokeBorder(.secondaryText, style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
-                    .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.secondaryText) }
-                    .background(.softAccentFill(opacity: 0.1), in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
+                    .strokeBorder(.palette(.inkSecondary), style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
+                    .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.palette(.inkSecondary)) }
+                    .background(.palette(.accentWash), in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
                     .allowsHitTesting(false)
             }
         }
         .overlay {
             // 聚焦時中性邊框(F6.1);主色只留給送出鈕(HIG CO-4,#236)。
             RoundedRectangle(cornerRadius: Self.cardCornerRadius)
-                .strokeBorder(isFocused ? AnyShapeStyle(.separator) : AnyShapeStyle(.clear), lineWidth: 1)
+                .strokeBorder(isFocused ? AnyShapeStyle(.palette(.separator)) : AnyShapeStyle(.clear), lineWidth: 1)
                 .allowsHitTesting(false)
         }
     }
@@ -316,7 +322,7 @@ struct ComposerBar: View {
             }
             if model.draft.isEmpty {
                 Text(verbatim: placeholder)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .padding(.horizontal, 13)
                     .padding(.vertical, 11)
                     .allowsHitTesting(false)
@@ -347,7 +353,7 @@ struct ComposerBar: View {
         var typed = AttributedString(draft)
         typed.foregroundColor = .clear
         var placeholder = AttributedString(hint)
-        placeholder.foregroundColor = .secondaryText
+        placeholder.foregroundColor = Color.palette(.inkSecondary)
         placeholder.font = .purrdr(.inlineCode(of: .body))
         return typed + placeholder
     }
@@ -393,12 +399,13 @@ struct ComposerSendButton: View {
             Group {
                 if model.isSending {
                     ProgressView()
-                        .tint(.white)
+                        .tint(.palette(.onAccent))
                 } else {
                     Image(systemName: "arrow.up")
                         .fontWeight(.semibold)
                 }
             }
+            .brandSolidLabel()
             .frame(width: 30, height: 30)
         })
         .buttonBorderShape(.circle)
@@ -416,36 +423,29 @@ struct ComposerSendButton: View {
         case .prominent, .sending:
             button.brandSolidButtonStyle()
         case .neutralDisabled:
-            button.buttonStyle(NeutralDisabledSendButtonStyle())
+            button.buttonStyle(NeutralDisabledCircleButtonStyle())
         }
     }
 }
 
-/// 送出鈕的中性停用樣式：`.fill.tertiary` 圓底、次要色箭頭，尺寸同 prominent 圓鈕。
-private struct NeutralDisabledSendButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.secondaryText)
-            .padding(7)
-            .background(.fill.tertiary, in: Circle())
-    }
-}
-
-/// 輸入框內的停止鈕(取代送出鈕,`ComposerActionMode.stop`):點一下送 Esc,長按開出選單,強制結束要再確認。
+/// 輸入框內的停止鈕(取代送出鈕,`ComposerActionMode.stop`):點一下停止目前回合(主機有 `agent_stop` 就由主機停,舊主機或不支援的 Agent 改送 Esc),長按開出選單,強制結束要再確認(只有 herdr 的 Pane 有)。
 /// 外觀與送出鈕同尺寸(44pt 觸控範圍)。
 struct ComposerStopButton: View {
     let model: ConversationModel
 
     var body: some View {
         Menu {
-            Button("Force Quit…", systemImage: "xmark.octagon", role: .destructive) {
-                model.confirmsForceQuit = true
+            if model.features.forceQuit {
+                Button("Force Quit…", systemImage: "xmark.octagon", role: .destructive) {
+                    model.confirmsForceQuit = true
+                }
+                .disabled(!model.canForceQuit)
+                .accessibilityIdentifier("composer.stop.forceQuit")
             }
-            .disabled(!model.canForceQuit)
-            .accessibilityIdentifier("composer.stop.forceQuit")
         } label: {
             Image(systemName: "stop.fill")
                 .fontWeight(.semibold)
+                .brandSolidLabel()
                 .frame(width: 30, height: 30)
         } primaryAction: {
             Task { await model.stop() }
@@ -455,54 +455,58 @@ struct ComposerStopButton: View {
         .buttonBorderShape(.circle)
         .frame(minWidth: 44, minHeight: 44)
         .accessibilityLabel(Text("Stop \(model.agentName)"))
-        .accessibilityHint(Text("Interrupts the agent’s current turn. Touch and hold for Force Quit."))
+        .accessibilityHint(model.features.forceQuit
+            ? Text("Interrupts the agent’s current turn. Touch and hold for Force Quit.")
+            : Text("Interrupts the agent’s current turn."))
         .accessibilityIdentifier("composer.stop")
     }
 }
 
-/// 輸入列的圓形次要鈕(加入、收起鍵盤):無陰影的中性填色圓;停用(例如送出中)時仍看得見,只是字色換成次要文字色。
-/// 不用系統 `.bordered` 的停用外觀,它在深色模式幾乎看不見。
+/// 停用的輸入列圓鈕(加入):中性填色圓(`controlFill`)、次要字色。不用系統 `.bordered` 的停用外觀,它在深色模式幾乎看不見。
 struct ComposerCircleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        ComposerCircleButtonBody(configuration: configuration)
+        configuration.label
+            .foregroundStyle(.palette(.inkSecondary))
+            .padding(7)
+            .disabledControl(Circle())
     }
 }
 
-private struct ComposerCircleButtonBody: View {
-    let configuration: ButtonStyleConfiguration
+/// 輸入列的圓形次要鈕:可按時是系統 `.bordered` 圓鈕(與模型膠囊同款),停用時換 `ComposerCircleButtonStyle`。
+private struct ComposerCircleButton: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
-    var body: some View {
-        configuration.label
-            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
-            .padding(7)
-            .background(.fill.tertiary, in: Circle())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.composerSecondaryButtonStyle().buttonBorderShape(.circle)
+        } else {
+            content.buttonStyle(ComposerCircleButtonStyle())
+        }
     }
 }
 
 extension View {
     /// 輸入列次要圓鈕(加入圖片、收起鍵盤):中性色、無陰影(紅色只給送出)。
     func composerSecondaryButtonStyle() -> some View {
-        buttonStyle(.bordered).tint(.primary)
+        buttonStyle(.bordered).tint(.palette(.ink))
     }
 
-    /// 輸入列的圓形次要鈕外觀(`ComposerCircleButtonStyle`)。
+    /// 輸入列的圓形次要鈕外觀(加入)。
     func composerCircleButtonStyle() -> some View {
-        buttonStyle(ComposerCircleButtonStyle())
+        modifier(ComposerCircleButton())
     }
 }
 
 // MARK: - 提示
 
-/// 輸入列上方的提示卡外觀(Shell 模式、核准理由共用):整寬、`.bar` 底、圓角 12。
+/// 輸入列上方的提示卡外觀(Shell 模式、核准理由共用):整寬、卡片底、圓角 12。
 private struct ComposerHintCard: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(AppSurface.card, in: RoundedRectangle(cornerRadius: 12))
+            .card(cornerRadius: 12)
     }
 }
 
@@ -514,7 +518,7 @@ private struct ComposerHintLabel: View {
     var body: some View {
         Label(text, systemImage: symbol)
             .font(.footnote)
-            .foregroundStyle(.primary)
+            .foregroundStyle(.palette(.ink))
             .keepsIconColor()
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -531,15 +535,21 @@ struct ShellModeHint: View {
 
 /// 核准等待中(#976):輸入列的文字會當拒絕理由送出;可以取消、改成一般訊息。
 struct DenyReasonHint: View {
+    /// 理由送出後結果不明,扣著等使用者決定。
+    var isHeld = false
     let cancel: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ComposerHintLabel(text: "Your message will deny this request and tell the agent why.", symbol: "hand.raised")
+            ComposerHintLabel(
+                text: isHeld
+                    ? "Your note may not have arrived. It won’t be sent as a message unless you choose to."
+                    : "Your message will deny this request and tell the agent why.",
+                symbol: "hand.raised")
             // 44pt 要放在按鈕的 label 裡(frame 在按鈕外面只撐版面,觸控目標與 accessibility 節點仍是文字那 16pt)。
             Button(action: cancel) { HitTarget("Send as a Normal Message") }
             .font(.footnote.weight(.semibold))
-            .listAction()
+            .foregroundStyle(.palette(.accentText))
             .accessibilityIdentifier("composer.denyReasonHint.cancel")
         }
         .modifier(ComposerHintCard())
@@ -564,12 +574,12 @@ struct SendNoticeView: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .accessibilityLabel(Text("Dismiss"))
             .accessibilityIdentifier("composer.notice.dismiss")
         }
         .padding(.leading, 12)
-        .background(AppSurface.card, in: RoundedRectangle(cornerRadius: 12))
+        .card(cornerRadius: 12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("composer.notice")
     }
@@ -583,18 +593,25 @@ extension SendNotice {
         case .superseded: String(localized: "This pane is running a different chat now. Your message wasn’t sent.")
         case .offline: String(localized: "Can’t reach the host. Your message wasn’t sent.")
         case .rejected(let message): String(localized: "Couldn’t send: \(message)")
+        case .sourceUnavailable: HostErrorText.hostServiceMessage(.agentSourceUnavailable(message: ""))
         case .noResponse: String(localized: "The agent didn’t pick up the message. It may be stuck on a prompt; check the terminal, then try again.")
         case .unconfirmed(.connectionLost): String(localized: "The connection dropped while sending. The message may have arrived; check the chat before sending again.")
         case .unconfirmed(.mayBeInTerminal): String(localized: "Couldn’t confirm delivery. The message may be stuck in the terminal.")
         case .unconfirmed(.codexNoReceipt): String(localized: "Sent to Codex, but Codex hasn’t confirmed it yet. Check the host before trying again.")
+        case .actionRefused: String(localized: "The app for this chat didn’t accept the message, so nothing was sent.")
+        case .unconfirmed(.unproven): String(localized: "Couldn’t confirm delivery. Check the chat before sending again.")
         case .unconfirmed(.hostRestarted): String(localized: "The host restarted before this message finished. Check the chat before sending again.")
         case .modelSwitchFailed: String(localized: "Couldn’t switch the model. This chat keeps using its current model.")
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
         case .denyReasonHasSecret: String(localized: "This note looks like it has a password or key. Remove it, then send again.")
         case .denyReasonNotSent: String(localized: "Couldn’t send your note. Check your connection, then try again.")
+        case .denyReasonUnconfirmedAtSource(let name): String(localized: "Couldn’t confirm the answer. Check it in \(name).")
+        case .denyReasonUnconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")
         case .denyReasonEnded: String(localized: "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like.")
         case .denyReasonTerminalOnly: String(localized: "Answer this in the terminal.")
         case .denyReasonScreenChanged: String(localized: "The screen changed. Look at the latest options.")
+        case .denyReasonRequestChanged: String(localized: "This request has changed. Look at the latest one.")
+        case .denyReasonRejected(let message): message
         case .resending: String(localized: "The connection dropped. Sending again…")
         case .denyReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent. It’s back in the box; send it as a normal message if you like.")
         case .denyReasonTooLong: String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
@@ -623,9 +640,9 @@ extension SendNotice {
         case .needsAnswer: "exclamationmark.circle"
         case .agentGone, .superseded: "xmark.bubble"
         case .readOnlyDevice: "lock"
-        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
+        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonUnconfirmed, .denyReasonUnconfirmedAtSource, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonRequestChanged, .denyReasonRejected, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
         case .offline, .resending: "wifi.slash"
-        case .rejected, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
+        case .rejected, .sourceUnavailable, .actionRefused, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
         case .attachOffline: "wifi.slash"
         case .fileTooLarge, .fileUnreadable: "doc"
@@ -648,23 +665,20 @@ struct EchoBubbleView: View {
     @Environment(\.bubbleImages) private var context
 
     var body: some View {
-        HStack {
-            Spacer(minLength: 44)
-            VStack(alignment: .trailing, spacing: 4) {
-                if !echo.imageFiles.isEmpty {
-                    BubbleImagesView(images: echo.imageFiles.map { context.localImage($0) })
-                }
-                if !echo.text.isEmpty {
-                    Text(echo.text)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .userBubbleFill()
-                        .accessibilityLabel(Text("Your message. \(echo.text)"))
-                }
-                status
+        VStack(alignment: .trailing, spacing: 4) {
+            if !echo.imageFiles.isEmpty {
+                BubbleImagesView(images: echo.imageFiles.map { context.localImage($0) })
             }
+            if !echo.text.isEmpty {
+                Text(echo.text)
+                    .textSelection(.enabled)
+                    .chatBubble(.user)
+                    .accessibilityLabel(Text("Your message. \(echo.text)"))
+                    .bubbleWidthLimit(.user)
+            }
+            status
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conversation.echo")
     }
@@ -675,22 +689,24 @@ struct EchoBubbleView: View {
         case .sending:
             Text("Sending…")
                 .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         case .sent:
             Text("Delivered")
                 .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         case .failed(let failure):
             HStack(spacing: 4) {
                 ErrorLabel(failure.text, area: "ComposerView", error: failure)
                     .font(.caption)
                 Button(action: retry) { HitTarget("Retry") }
                     .font(.caption.weight(.semibold))
+                    .foregroundStyle(.palette(.accentText))
                     .accessibilityIdentifier("conversation.echo.retry")
             }
             if echo.offersRedirect, let redirect {
                 Button(action: redirect) { HitTarget("Send to Current Chat") }
                     .font(.caption.weight(.semibold))
+                    .foregroundStyle(.palette(.accentText))
                     .accessibilityIdentifier("conversation.echo.redirect")
             }
         }
@@ -705,7 +721,7 @@ struct QueuedPromptBubbleView: View {
     let delete: () -> Void
 
     var body: some View {
-        PendingBubbleRow(text: prompt.text, isProblem: prompt.problem != nil, bubbleLabel: accessibilityLabel) {
+        PendingBubbleRow(text: prompt.text, bubbleLabel: accessibilityLabel) {
             status
         }
         .listContextMenu {
@@ -730,18 +746,20 @@ struct QueuedPromptBubbleView: View {
         if let problem = prompt.problem {
             HStack(spacing: 4) {
                 ErrorLabel(problem.text, area: "ComposerView", error: problem)
+                    .foregroundStyle(.palette(.destructive))
                     .accessibilityIdentifier("conversation.queued.problem")
                 Button(action: putBack) { HitTarget("Put Back") }
                     .fontWeight(.semibold)
                     .accessibilityIdentifier("conversation.queued.putBack")
                 Button(role: .destructive, action: delete) { HitTarget("Delete") }
-                    .foregroundStyle(.destructiveText)
+                    .foregroundStyle(.palette(.destructive))
                     .accessibilityIdentifier("conversation.queued.delete")
             }
+            .tint(.palette(.accentText))
         } else {
             HStack(spacing: 4) {
                 Label("Queued · Sends when reconnected", systemImage: "clock")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("conversation.queued.status")
                 Button(action: delete) { HitTarget("Cancel") }
@@ -1085,15 +1103,15 @@ final class KeyHandlingTextView: UITextView {
         let tokens = SlashToken.ranges(in: text, known: inlineSlashNames).map { NSRange($0, in: text) }
         var current: [NSRange] = []
         storage.enumerateAttribute(.foregroundColor, in: whole) { value, range, _ in
-            if let color = value as? UIColor, color == accentTint { current.append(range) }
+            if let color = value as? UIColor, color == commandTint { current.append(range) }
         }
         guard force || Self.merged(current) != Self.merged(tokens) else { return }
         storage.beginEditing()
-        storage.addAttribute(.foregroundColor, value: UIColor.label, range: whole)
-        for token in tokens { storage.addAttribute(.foregroundColor, value: accentTint, range: token) }
+        storage.addAttribute(.foregroundColor, value: PaletteColor.ink.uiColor, range: whole)
+        for token in tokens { storage.addAttribute(.foregroundColor, value: commandTint, range: token) }
         storage.endEditing()
         // 接著打的字照一般顏色，不延續指令的綠色。
-        typingAttributes[.foregroundColor] = UIColor.label
+        typingAttributes[.foregroundColor] = PaletteColor.ink.uiColor
     }
 
     /// 相鄰的範圍併成一段(屬性的連續區段會合併，比較前先對齊)。
@@ -1109,11 +1127,11 @@ final class KeyHandlingTextView: UITextView {
         return result
     }
 
-    /// 繼承來的主色(跟著 SwiftUI 的 tint):指令著色用它。
-    private var accentTint: UIColor { super.tintColor }
+    /// 指令著色:綠色文字 `accent-text`。
+    private var commandTint: UIColor { PaletteColor.accentText.uiColor }
 
     /// 輸入元件的 tint 是選取色(App 主色綠,#1366):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。
-    /// 指令著色仍用繼承來的主色(`accentTint`)。
+    /// 指令著色仍用繼承來的主色(`commandTint`)。
     /// getter 固定回傳 selectionTint:setter 照存給 super,但外部設定 tint 不會讓這個元件變色(刻意,#1366)。
     override var tintColor: UIColor! {
         get { UIColor.selectionTint }

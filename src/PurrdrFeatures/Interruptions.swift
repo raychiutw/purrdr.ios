@@ -1,6 +1,7 @@
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 package enum AppInterruptionID: Hashable, Sendable, Identifiable {
@@ -9,6 +10,7 @@ package enum AppInterruptionID: Hashable, Sendable, Identifiable {
     case welcome
     case addAsConnectionMethod
     case deviceKeyLeftBehind
+    case pushedChatGone
     case hostServiceUpgrade(UUID)
 
     package var id: Self { self }
@@ -22,7 +24,7 @@ package enum AppInterruptionID: Hashable, Sendable, Identifiable {
 
     package var isRootPrompt: Bool {
         switch self {
-        case .welcome, .addAsConnectionMethod, .deviceKeyLeftBehind: true
+        case .welcome, .addAsConnectionMethod, .deviceKeyLeftBehind, .pushedChatGone: true
         default: false
         }
     }
@@ -286,13 +288,15 @@ struct InterruptionTaskModifier: ViewModifier {
     private var task: InterruptionTask { presetTask ?? ownTask }
 
     func body(content: Content) -> some View {
+        // sheet 是新的容器:不沿用叫出它的地方(玻璃、清單)的底色規則(#1596)。
+        let sheet = content.appContainer(.sheet)
         if let center {
-            content
+            sheet
                 .modifier(InterruptionOutlet(center: center, host: task))
                 .onAppear { center.beginTask(task, hosting: true) }
                 .onDisappear { center.endTask(task) }
         } else {
-            content
+            sheet
         }
     }
 }
@@ -306,29 +310,29 @@ struct InterruptionWaitingCard: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "bell.badge")
                     .font(.title3)
-                    .foregroundStyle(Color.brandSolid)
+                    .foregroundStyle(.palette(.accentText))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Something Needs You")
                         .font(.headline)
                     Text(verbatim: card.summary)
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .lineLimit(3)
                     if card.count > 1 {
                         Text("\(card.count) waiting")
                             .font(.footnote)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.up")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppSurface.card, in: .rect(cornerRadius: 16))
+            .card(.rect(cornerRadius: 16))
             .contentShape(.rect(cornerRadius: 16))
         }
         .buttonStyle(.pressableCard(cornerRadius: 16))

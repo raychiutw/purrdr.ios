@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 被截斷的工具輸出要讀全文時,從對話取得讀取 model(`ConversationView` 注入;沒有注入的畫面沒有「讀取全文」)。
@@ -54,7 +55,7 @@ struct ToolOutputSheet: View {
                     ForEach(Array(model.chunks.enumerated()), id: \.offset) { _, chunk in
                         Text(verbatim: chunk)
                             .font(.purrdr(.identifier))
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -98,7 +99,7 @@ struct ToolOutputSheet: View {
                 }
                 Text(verbatim: Self.sizeText(loaded: model.loadedBytes, total: model.totalBytes))
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("conversation.toolOutput.loading")
@@ -107,7 +108,7 @@ struct ToolOutputSheet: View {
         case .limited:
             Text("Showing only the first part. The rest is too large to show here.")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("conversation.toolOutput.limited")
         case .failed(let problem):
             VStack(alignment: .leading, spacing: 8) {

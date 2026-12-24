@@ -30,7 +30,9 @@ final class IPadLayoutUITests: XCTestCase {
 
         row.tap()
 
-        XCTAssertTrue(app.element("conversation.user").waitUntilExists(timeout: 10), "對話沒有開在對話欄")
+        XCTAssertTrue(app.waitForConversationContent(), "對話沒有開在對話欄")
+        // 聊天開在最底,第一則使用者訊息可能在畫面外(列表是 lazy)。
+        XCTAssertTrue(app.scrollIntoView(app.element("conversation.user"), in: app.element("conversation.list"), search: .up, timeout: 10), "沒有使用者訊息")
         XCTAssertTrue(row.exists, "對話推走了列表(應該在列表旁)")
         XCTAssertLessThan(row.frame.maxX, app.element("conversation.user").frame.minX, "對話沒有在列表的右邊")
     }
@@ -44,7 +46,9 @@ final class IPadLayoutUITests: XCTestCase {
         let unselectedColor = try rowBackgroundColor(row, in: app)
 
         row.tap()
-        XCTAssertTrue(app.element("conversation.user").waitUntilExists(timeout: 10), "對話沒有開在對話欄")
+        XCTAssertTrue(app.waitForConversationContent(), "對話沒有開在對話欄")
+        // 聊天開在最底,第一則使用者訊息可能在畫面外(列表是 lazy)。
+        XCTAssertTrue(app.scrollIntoView(app.element("conversation.user"), in: app.element("conversation.list"), search: .up, timeout: 10), "沒有使用者訊息")
         let selectedColor = try rowBackgroundColor(row, in: app)
 
         let chroma = max(selectedColor.red, selectedColor.green, selectedColor.blue) - min(selectedColor.red, selectedColor.green, selectedColor.blue)

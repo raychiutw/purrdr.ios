@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 對話畫面右上角的「更多」選單(#381、#515):三段——用量與 Context、權限模式、模型與思考深度;
+/// 對話畫面右上角的「更多」選單(#381、#515):三段——用量與 Context、權限模式、模型與推理強度;
 /// 待辦、背景子 Agent(沒有資料時不列);Git 變更(終端機在頂列,#844;做完再送與顯示版面的入口已移除,#1193)。
 ///
 /// 項目、副標與停用原因由 `ConversationMoreMenuPlan` 決定,這裡只畫;點項目交給 `select`(開各自的 sheet 或畫面,
@@ -15,16 +15,19 @@ struct ConversationMoreMenu: View {
 
     var body: some View {
         let plan = ConversationMoreMenuPlan(model.moreMenuInput(usageSummary: usageSummary))
-        Menu {
-            // 內容只在計畫(項目、副標、停用)真的變了才重算:輪詢每次寫入同一個值也會讓這裡重新求值,
-            // 項目的動作閉包每次都是新的,SwiftUI 會當成內容改變而重建選單,開著的選單就收起或吃掉點擊。
-            ConversationMoreMenuItems(plan: plan, select: select)
-                .equatable()
-        } label: {
-            Label("More", systemImage: "ellipsis")
-                .labelStyle(.iconOnly)
+        // 一項都沒有(只能讀的來源聊天)就不放按鈕。
+        if !plan.groups.isEmpty {
+            Menu {
+                // 內容只在計畫(項目、副標、停用)真的變了才重算:輪詢每次寫入同一個值也會讓這裡重新求值,
+                // 項目的動作閉包每次都是新的,SwiftUI 會當成內容改變而重建選單,開著的選單就收起或吃掉點擊。
+                ConversationMoreMenuItems(plan: plan, select: select)
+                    .equatable()
+            } label: {
+                Label("More", systemImage: "ellipsis")
+                    .labelStyle(.iconOnly)
+            }
+            .accessibilityIdentifier("conversation.more")
         }
-        .accessibilityIdentifier("conversation.more")
     }
 }
 

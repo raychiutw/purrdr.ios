@@ -1,7 +1,7 @@
 /// 終端機按鍵列一顆鍵的外觀狀態(#241):停用變暗、按下有底、鎖定用中性填色。
 struct TerminalKeyAppearance: Equatable, Sendable {
-    /// 文字色：終端機強制深色，`primary` 即白字。
-    enum Text: Sendable { case primary, dimmed }
+    /// 文字色：終端機強制深色，`normal` 即白字。
+    enum Text: Sendable { case normal, dimmed }
     /// 鍵的底色，由淺到深(全部不透明)。
     enum Fill: Sendable { case rest, pressed, locked, lockedPressed }
 
@@ -9,7 +9,7 @@ struct TerminalKeyAppearance: Equatable, Sendable {
     let fill: Fill
 
     init(isLocked: Bool, isEnabled: Bool, isPressed: Bool) {
-        text = isEnabled ? .primary : .dimmed
+        text = isEnabled ? .normal : .dimmed
         let showsPress = isEnabled && isPressed
         switch (isLocked, showsPress) {
         case (true, true): fill = .lockedPressed

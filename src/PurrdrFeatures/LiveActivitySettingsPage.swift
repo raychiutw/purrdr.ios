@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 設定「即時動態」頁(#987):狀態一句話,加「重新顯示」;系統設定沒開時一步一句說明去哪裡打開。
@@ -36,7 +37,7 @@ struct LiveActivitySettingsPage: View {
                     }
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("Live Activity")
@@ -54,7 +55,7 @@ struct LiveActivitySettingsPage: View {
         Section {
             if selection.choices.isEmpty {
                 Text("No chats chosen yet. In the Chats tab, press and hold a chat, then tap “Show in Live Activity”.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("settings.liveActivity.empty")
             }
             ForEach(Array(selection.choices.enumerated()), id: \.element) { index, choice in
@@ -65,7 +66,7 @@ struct LiveActivitySettingsPage: View {
                         if !selection.isHostEligible(choice.host) {
                             Text("Turn on notifications for this host to show it.")
                                 .font(.footnote) // help:exempt 這一筆目前不會顯示的原因
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityIdentifier("settings.liveActivity.needsNotifications.\(index)")
                         }
                     }
@@ -77,7 +78,7 @@ struct LiveActivitySettingsPage: View {
                 }
                 .swipeActions(edge: .trailing) {
                     Button("Remove") { selection.remove(choice) }
-                        .tint(.red)
+                        .redSwipeAction()
                 }
             }
         } header: {
@@ -134,7 +135,7 @@ struct LiveActivityHintSection: View {
                     .font(.headline)
                 Text("It now shows only the chats you choose, up to 3. Press and hold a chat, then tap “Show in Live Activity”.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 Button("Got It") { selection.acknowledgeHint() }
                     .secondaryInlineButton()
                     .accessibilityIdentifier("liveActivity.hint.dismiss")

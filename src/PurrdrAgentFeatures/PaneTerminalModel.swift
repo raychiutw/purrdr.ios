@@ -8,7 +8,7 @@ import PurrdrCore
 /// herdr 不轉送終端機模式，模擬器自己編碼滑鼠或滾輪一定會錯)。
 @MainActor
 @Observable
-public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting, StatusBarHosting, TerminalTextSelecting {
+public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting, EarliestHistoryReporting, StatusBarHosting, TerminalTextSelecting, SourceSizedTerminal {
     public typealias Status = TerminalStatus
 
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
@@ -57,6 +57,23 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         isStatusBarExpanded.toggle()
     }
 
+    /// 隱藏 CLI 狀態列的開關(#1378):存這支裝置、預設隱藏。
+    public private(set) var hidesCLIStatusBar: Bool
+    @ObservationIgnored private let statusBarPreferences: any TerminalStatusBarPreferenceStore
+    public func setHidesCLIStatusBar(_ hides: Bool) {
+        hidesCLIStatusBar = hides
+        statusBarPreferences.hidesCLIStatusBar = hides
+    }
+    /// 主機有給可略過的列數(舊主機沒有)才提供開關。
+    public var offersHidingCLIStatusBar: Bool { statusBar?.bottomRows != nil && statusBar?.screenRows != nil }
+    /// 手機畫面最底要略過幾列(只在顯示上略過,送給主機的格數不變);規則在 `TerminalBottomHiding`。
+    public var hiddenBottomRows: Int {
+        TerminalBottomHiding.hiddenRows(
+            statusBar: statusBar, hides: hidesCLIStatusBar,
+            measured: measuredSize.map { .init(columns: $0.columns, rows: $0.rows) },
+            sent: sentSize.map { .init(columns: $0.columns, rows: $0.rows) })
+    }
+
     @ObservationIgnored private let unknownInterpretations = UnknownInterpretationReporter()
     /// 狀態列讀取的觸發與合併(收到終端機 frame 才讀;同時只有一個在途,期間的 frame 合併成一次尾端讀取)。
     private var statusBarReads = ReadCoalescer()
@@ -91,6 +108,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 收到終端機 frame(畫面可能變了):沒有讀取在途就開始讀,有就合併成一次尾端讀取;靜止的畫面不送任何請求。
     /// 換連線(世代改變)或離開畫面後不再讀。
     private func screenMayHaveChanged(generation: Int) {
+        // 狀態列只有 herdr 的 Pane 有。
+        guard sizing == .deviceOwned else { return }
         guard statusBarReads.eventArrived() else { return }
         statusBarTask = Task { [weak self] in
             while let self, self.generation == generation {
@@ -118,14 +137,26 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
 
     /// 畫面回報本機 scrollback 離最底幾列(#902):導覽列隱藏與「回到最新」依它。
     public func setLocalScrollOffset(rows: Int) {
-        guard isLocalScrollback else { return }
+        guard isLocalScrollback || sizing == .sourceOwned else { return }
         var next = chrome
         next.setLocalOffset(rows: rows)
         if next != chrome { chrome = next }
     }
 
+    /// 本機 scrollback 已捲到最頂(#1377):沒有更早的記錄了,畫面顯示提示。
+    /// 只有本機 scrollback 才有「最早」可言:重播被拒、逾時或舊主機退回逐列捲動時,不知道主機還有沒有更早的內容,不宣稱。
+    public var reachedEarliestHistory: Bool { earliestReported && isLocalScrollback && !usesRemoteScroll }
+    private var earliestReported = false
+    public func setReachedEarliestHistory(_ reached: Bool) {
+        guard earliestReported != reached else { return }
+        earliestReported = reached
+    }
+
     /// 「選取文字」的來源(#896):重播已畫進本機 scrollback 就取本機 buffer(含歷史),否則退回主機 `pane.read`。
-    public var textSource: TerminalTextSource { TerminalTextSource.resolve(replayRecognized: isLocalScrollback) }
+    /// 來源的終端機沒有 `pane.read` 可問,一律用本機緩衝。
+    public var textSource: TerminalTextSource {
+        TerminalTextSource.resolve(replayRecognized: isLocalScrollback || sizing == .sourceOwned)
+    }
 
     /// 退回主機讀畫面時要的行數(只含主機當下保存的最近內容)。
     package static let hostReadLines = 2_000
@@ -138,7 +169,10 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         replayRenderer = renderer
     }
 
-    public var scrollsPagesLocally: Bool { !usesRemoteScroll }
+    public var scrollsPagesLocally: Bool {
+        // 來源的終端機不收捲動訊息:alternate screen 的程式改收 Page 鍵(見 `scrollPage`)。
+        sizing == .sourceOwned ? !chrome.programHandlesScroll : !usesRemoteScroll
+    }
 
     /// 畫面登記「把本機捲到最底」的動作。
     public func attachLocalScroller(_ scroller: @escaping () -> Void) {
@@ -153,6 +187,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 不會再往上送;清掉排隊中的捲動;一則 `page_key` 往下捲回最底(列數見 `jumpToLatestMinimumLines`),按鈕與導覽列恢復。
     public func jumpToLatest() {
         let rows = chrome.rowsAwayFromLatest
+        earliestReported = false
         clearPendingScrolls()
         let wasLocal = !usesRemoteScroll
         noteInput()
@@ -171,6 +206,15 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     }
     public let paneID: String
     public let title: String
+    public let sizing: TerminalSizing
+    public func attachSourceGrid(_ renderer: @escaping (TerminalGrid) -> Void) {
+        gridRenderer = renderer
+        // 晚接上(或畫面重建)的 view 沒看過之前的格數,一律補送。
+        if let appliedGrid { renderer(appliedGrid) }
+    }
+    private var gridRenderer: ((TerminalGrid) -> Void)?
+    /// 上次交給畫面的來源格數。
+    private var appliedGrid: TerminalGrid?
 
     private let client: PaneTerminalClient
     private let resizeDebounce: Duration
@@ -178,9 +222,16 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private let sleep: Sleep
     private var size: (columns: Int, rows: Int)?
     private var sentSize: (columns: Int, rows: Int)?
+    /// 畫面量到的原始格數(沒被 `maxRows` 夾過):夾過就跟送給主機的不同,隱藏規則不成立。
+    private var measuredSize: (columns: Int, rows: Int)?
     private var outbox: AsyncStream<Outgoing>.Continuation?
     /// 每開一條新連線加一;舊連線晚到的事件依此丟棄。
     private var generation = 0
+    private var pin: SourceAgentPin?
+    private var sourceVerdict: SourceAgentPin.Verdict?
+    /// session 暫時不見,還不能確認是同一個對話:期間不送出。
+    private var isAwaitingIdentity = false
+    private let sourceUpdates: HostUpdates?
     /// 目前這條連線的 frame `seq` 斷號偵測(#897);每次連線重置。
     private var frameSequence = TerminalFrameSequence()
     /// 是自己放開的(離開畫面)，回來時 `resume()` 才接回;連線中斷、被接管都不算。
@@ -190,10 +241,12 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 最近一次放開控制要等的工作(`released()`)。
     private var releaseTask: Task<Void, Never>?
     private var resizeTask: Task<Void, Never>?
+    /// 有沒有排了去抖後的 resize(測試接縫)。
+    package var hasScheduledResize: Bool { resizeTask != nil }
     private var renderer: ((Data) -> Void)?
-    private var pending: [Data] = []
+    private var pending: [Output] = []
     /// 重播還沒畫出前到的 frame:重播(完整歷史加畫面)要先畫,frame 接在後面,否則重設會把 frame 洗掉(#902)。
-    private var heldFrames: [Data]?
+    private var heldFrames: [Output]?
     /// 待送的捲動:每列一筆，記下排入時間以便過期丟棄。
     private var pendingScrolls: [PendingScroll] = []
     private var scrollPump: Task<Void, Never>?
@@ -212,23 +265,33 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     }
 
     public init(
-        client: PaneTerminalClient, paneID: String, title: String, resizeDebounce: Duration = .milliseconds(250),
+        client: PaneTerminalClient, paneID: String, title: String, sizing: TerminalSizing = .deviceOwned,
+        resizeDebounce: Duration = .milliseconds(250),
         sleep: @escaping Sleep = Sleeping.task, now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
         systemFontSize: @escaping () -> Double = { TerminalFontSize.default },
-        diagnosticEvents: DiagnosticEvents? = nil
+        diagnosticEvents: DiagnosticEvents? = nil,
+        statusBarPreferences: any TerminalStatusBarPreferenceStore = InMemoryTerminalStatusBarPreferenceStore(),
+        sourceUpdates: HostUpdates? = nil
     ) {
+        self.sourceUpdates = sourceUpdates
         self.diagnosticEvents = diagnosticEvents
+        self.statusBarPreferences = statusBarPreferences
+        hidesCLIStatusBar = statusBarPreferences.hidesCLIStatusBar
         fontSizing = TerminalFontSizing(store: fontSizeStore, systemFontSize: systemFontSize)
         self.client = client
         self.paneID = paneID
         self.title = title
+        self.sizing = sizing
         self.resizeDebounce = resizeDebounce
         self.sleep = sleep
         self.now = now
     }
 
     // MARK: - 狀態
+
+    /// 來源持有尺寸時,有沒有接上主機清單(沒接上,換了對話不會停止輸入)。
+    package var watchesSourceAgent: Bool { sourceUpdates != nil }
 
     public var statusText: String {
         switch status {
@@ -245,29 +308,47 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 橫幅說明。已連線時沒有(唯讀裝置說明只能看)。
     public var bannerText: String? {
         switch status {
+        case .connected where isAwaitingIdentity:
+            String(localized: "Checking that this is still the same conversation. You can’t type until then.")
+        case .connected where isViewOnly && sizing == .sourceOwned:
+            String(localized: "This device is paired read-only. You can watch this screen but not type.")
         case .connected where isViewOnly: String(localized: "This device is paired read-only. You can watch this pane but not type.")
         case .waitingForSize, .connecting, .connected: nil
         // 自己放開、等 resume() 接回的空檔不是連線中斷:不顯示橫幅(回前景到接回之間不閃出「重新連線」)。
         case .disconnected where isSuspended: nil
+        case .disconnected where endedWithUnknownReason && sizing == .sourceOwned:
+            // 輸入結果不明時主機也是這樣結束:只提醒使用者看畫面,不重送。
+            String(localized: "The connection ended and the reason isn’t known. What you typed last may not have arrived, so check the screen after reconnecting.")
         case .disconnected where endedWithUnknownReason:
             String(localized: "The connection ended and the reason isn’t known. Reconnect to pick up where this pane is now.")
+        case .disconnected where sizing == .sourceOwned:
+            String(localized: "The connection dropped. Reconnect when the app on your host is running again.")
         case .disconnected: String(localized: "The connection dropped. Reconnect to pick up where this pane is now.")
         case .inUse: String(localized: "Someone is using this on the host. Tap Take Over to use it here.")
         case .takenOver: String(localized: "Another device took over this pane.")
+        case .ended where sizing == .sourceOwned: String(localized: "This agent’s terminal has closed.")
         case .ended: String(localized: "The program in this pane has exited.")
         case .unavailable(let reason): reason
         }
     }
 
-    public var canReconnect: Bool { status == .disconnected && !isSuspended }
+    /// 來源終端機結束後,只有最新清單上仍是同一個 Agent 才給重新連線。
+    public var canReconnect: Bool {
+        guard !isSuspended else { return false }
+        return switch status {
+        case .disconnected: true
+        case .ended, .unavailable: sizing == .sourceOwned && sourceVerdict == .same
+        default: false
+        }
+    }
     /// 只有被拒或被接管時才提供接管——首次開啟與重新連線都不自動搶(行為規格 §6.3)。
     public var canTakeOver: Bool { status == .inUse || status == .takenOver }
     /// 按鍵列與貼上是否可用。唯讀裝置只能看。
-    public var isInteractive: Bool { status == .connected && !isViewOnly }
+    public var isInteractive: Bool { status == .connected && !isViewOnly && !isAwaitingIdentity }
     /// 這條連線是唯讀裝置的(HTTPS 以 observe 接上)。
     public private(set) var isViewOnly = false
     /// 主機認得重播(#902):歷史在本機 scrollback,單指滑動由模擬器原生捲動;alternate screen 的程式仍收滾輪。
-    public var usesRemoteScroll: Bool { !isLocalScrollback || chrome.programHandlesScroll }
+    public var usesRemoteScroll: Bool { sizing == .deviceOwned && (!isLocalScrollback || chrome.programHandlesScroll) }
     public var hasRemoteScrollGesture: Bool { true }
     public var scrollbackLines: Int? { Self.scrollbackLines }
     public var seesProgramModes: Bool { false }
@@ -280,13 +361,15 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         self.renderer = renderer
         let buffered = pending
         pending = []
-        buffered.forEach(renderer)
+        buffered.forEach(deliver)
     }
 
     /// 畫面依字級與邊界算出的格數。第一次回報時才開連線;之後去抖再送給主機。
+    /// 來源持有尺寸時格數只用來開連線(主機不傳給來源),之後不再送。
     public func viewDidResize(columns: Int, rows: Int) {
-        guard columns > 0, rows > 0 else { return }
+        guard columns > 0, rows > 0, sizing == .deviceOwned || status == .waitingForSize else { return }
         let clamped = (columns: min(columns, Self.maxColumns), rows: min(rows, Self.maxRows))
+        measuredSize = (columns, rows)
         size = clamped
         if status == .waitingForSize {
             connect(takeover: false)
@@ -336,6 +419,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 回到畫面時由 `resume()` 重新套用。
     public func hangUp() {
         isStatusBarExpanded = false
+        earliestReported = false
         statusBarTask?.cancel()
         statusBarReads.reset()
         resizeTask?.cancel()
@@ -344,16 +428,96 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         heldFrames = nil
         clearPendingScrolls()
         generation += 1
-        outbox?.yield(.release)
-        outbox?.finish()
-        outbox = nil
-        releaseTask = connectTask
+        releaseControl()
         switch status {
         case .connecting, .connected:
             status = .disconnected
             isSuspended = true
         default: break
         }
+    }
+
+    /// 放開控制:這一代的事件不再理會,release 送完由 `released()` 等。
+    private func releaseControl() {
+        generation += 1
+        outbox?.yield(.release)
+        outbox?.finish()
+        outbox = nil
+        releaseTask = connectTask
+    }
+
+    // MARK: - 來源的同一個 Agent
+
+    public func watchSourceAgent() async {
+        guard sizing == .sourceOwned, let updates = sourceUpdates else { return }
+        async let _: Void = updates.liveUpdates.attach()
+        for await agent in updates.changes(for: paneID) { await agentDidChange(agent) }
+    }
+
+    /// 清單上這個 Pane 的 Agent 變了。清單可能比連線時讀到的舊,不符時以最新快照確認才動手。
+    package func agentDidChange(_ agent: Agent?) async {
+        guard sizing == .sourceOwned, pin != nil else { return }
+        if status == .connected { pin?.adoptSession(from: agent) }
+        if pin?.verdict(agent) == .same {
+            settle(.same)
+        } else {
+            await confirmSourceAgent()
+        }
+    }
+
+    private func confirmSourceAgent() async {
+        let agent: Agent?
+        do {
+            agent = try await client.currentAgent(paneID: paneID)
+        } catch {
+            return // 讀不到快照時不下結論。
+        }
+        guard let pin else { return }
+        settle(pin.verdict(agent))
+    }
+
+    private func settle(_ verdict: SourceAgentPin.Verdict) {
+        sourceVerdict = verdict
+        isAwaitingIdentity = verdict == .unconfirmed
+        switch verdict {
+        case .replaced, .gone:
+            releaseControl()
+            isSuspended = false
+            status = .unavailable(Self.refusal(for: verdict))
+        case .same:
+            // 之前不在清單上、現在回來了:改回「已結束」,給重新連線。
+            if status == .unavailable(Self.refusal(for: .gone)) { status = .ended }
+        case .unavailable, .unconfirmed:
+            break
+        }
+    }
+
+    private static func refusal(for verdict: SourceAgentPin.Verdict) -> String {
+        verdict == .replaced
+            ? String(localized: "This tab now has a different conversation. Go back to the chat list and open it again.")
+            : String(localized: "This agent is no longer there. Go back to the chat list and open it again.")
+    }
+
+    /// 連線前讀最新快照:第一次記下這個 Agent,之後必須還是它。回傳要不要接上。
+    private func mayAttach(generation: Int) async -> Bool {
+        let agent: Agent?
+        do {
+            agent = try await client.currentAgent(paneID: paneID)
+        } catch {
+            finish(.disconnected, generation: generation)
+            return false
+        }
+        guard self.generation == generation else { return false }
+        if pin == nil, let agent, agent.source?.capabilities.contains(.terminal) == true { pin = SourceAgentPin(agent) }
+        let verdict = pin?.verdict(agent) ?? (agent == nil ? .gone : .unavailable)
+        sourceVerdict = verdict
+        isAwaitingIdentity = false
+        switch verdict {
+        case .same: return true
+        case .unavailable, .unconfirmed: finish(.disconnected, generation: generation)
+        case .replaced, .gone: finish(.unavailable(Self.refusal(for: verdict)), generation: generation)
+        }
+        return false
     }
 
     private func connect(takeover: Bool) {
@@ -378,6 +542,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         releaseTask = nil
         connectTask = Task { [weak self] in
             await previousRelease?.value
+            if self?.sizing == .sourceOwned, await self?.mayAttach(generation: generation) != true { return }
             let connection: PaneTerminalConnection
             do {
                 connection = try await client.control(
@@ -391,6 +556,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
                 self.isViewOnly = connection.isViewOnly
                 // 主機認得重播:先擋住 frame,等重播畫出再放行(連線與重連都一樣)。
                 self.isLocalScrollback = false
+                self.earliestReported = false
                 self.heldFrames = connection.supportsReplay ? [] : nil
             }
             if connection.supportsReplay, let self, self.generation == generation {
@@ -435,11 +601,12 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
                 // 開啟期間尺寸變了：handshake 用的是舊格數，補送一次。
                 sendResizeIfNeeded()
             }
-            render(frame.bytes)
+            render(Output(grid: grid(columns: frame.columns, rows: frame.rows), bytes: frame.bytes))
         case .closed(let reason):
             noteUnknown(reason)
             endedWithUnknownReason = reason == .unknown
-            finish(Self.status(for: reason), generation: generation)
+            finish(Self.status(for: reason, sizing: sizing), generation: generation)
+            confirmAfterEnding()
         case .disconnected:
             finish(.disconnected, generation: generation)
         case .failed(let reason, _, let message):
@@ -448,7 +615,15 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
             bannerDetails = trimmed.isEmpty ? nil : trimmed
             finish(Self.failureStatus(for: reason), generation: generation)
+            confirmAfterEnding()
         }
+    }
+
+    /// 主機說終端機結束了:讀一次最新快照,仍是同一個 Agent 才給重新連線。
+    private func confirmAfterEnding() {
+        guard sizing == .sourceOwned, status != .disconnected else { return }
+        sourceVerdict = nil
+        Task { await confirmSourceAgent() }
     }
 
     /// 主機認不得的結束原因:只記類別,不記原文。
@@ -471,11 +646,13 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         #endif
     }
 
-    private static func status(for reason: TerminalCloseReason) -> Status {
+    private static func status(for reason: TerminalCloseReason, sizing: TerminalSizing) -> Status {
         switch reason {
         case .detached: .disconnected
         case .takenOver: .takenOver
         case .alreadyAttached: .inUse
+        case .notFound where sizing == .sourceOwned:
+            .unavailable(refusal(for: .gone))
         case .notFound: .unavailable(String(localized: "This pane no longer exists on the host."))
         case .exited: .ended
         // 原因不明(主機認不得):與自己放開的 detached 同樣可以重新連線,但畫面文字不同(`endedWithUnknownReason`)。
@@ -515,10 +692,12 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         replayDeadlineTask?.cancel()
         if let replay {
             isLocalScrollback = true
+            let grid = grid(columns: replay.columns, rows: replay.rows)
             if let replayRenderer {
+                apply(grid)
                 replayRenderer(replay)
             } else {
-                deliver(Self.replayReset + replay.bytes)
+                deliver(Output(grid: grid, bytes: Self.replayReset + replay.bytes))
             }
         }
         held.forEach(deliver)
@@ -535,23 +714,41 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         self.status = status
     }
 
-    private func render(_ bytes: Data) {
-        if heldFrames != nil {
-            heldFrames?.append(bytes)
-            return
-        }
-        deliver(bytes)
+    /// 一批輸出與它的來源格數(手機持有尺寸時沒有)。
+    private struct Output {
+        let grid: TerminalGrid?
+        let bytes: Data
     }
 
-    private func deliver(_ bytes: Data) {
-        if let renderer {
-            renderer(bytes)
+    private func grid(columns: Int, rows: Int) -> TerminalGrid? {
+        guard sizing == .sourceOwned, columns > 0, rows > 0 else { return nil }
+        return TerminalGrid(columns: min(columns, Self.maxColumns), rows: min(rows, Self.maxRows))
+    }
+
+    private func apply(_ grid: TerminalGrid?) {
+        guard let grid, grid != appliedGrid else { return }
+        appliedGrid = grid
+        gridRenderer?(grid)
+    }
+
+    private func render(_ output: Output) {
+        if heldFrames != nil {
+            heldFrames?.append(output)
             return
         }
-        pending.append(bytes)
-        var total = pending.reduce(0) { $0 + $1.count }
+        deliver(output)
+    }
+
+    private func deliver(_ output: Output) {
+        if let renderer {
+            apply(output.grid)
+            renderer(output.bytes)
+            return
+        }
+        pending.append(output)
+        var total = pending.reduce(0) { $0 + $1.bytes.count }
         while total > Self.maxPendingBytes, pending.count > 1 {
-            total -= pending.removeFirst().count
+            total -= pending.removeFirst().bytes.count
         }
     }
 
@@ -650,6 +847,10 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
 
     /// 實體鍵盤 Page Up／Down:一則 `page_key` 捲動，herdr 依 Pane 狀態捲主機 scrollback `rows` 列或送 Page 鍵給程式。
     public func scrollPage(_ direction: TerminalInput.ScrollDirection, rows: Int) {
+        if sizing == .sourceOwned {
+            press(direction == .up ? .pageUp : .pageDown)
+            return
+        }
         guard isInteractive, rows > 0, usesRemoteScroll else { return }
         chrome.scrolled(direction, rows: rows)  // 實體鍵盤翻頁也算離開最新(#922)
         outbox?.yield(.input(.scroll(direction, lines: rows, column: 0, row: 0, source: .pageKey)))

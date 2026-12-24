@@ -1,6 +1,7 @@
 import PhotosUI
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 import UniformTypeIdentifiers
 #if canImport(UIKit)
@@ -33,6 +34,9 @@ struct BubbleImageLayout: Equatable {
     static let cornerRadius: CGFloat = 16
 
     var isGrid: Bool { count > 1 }
+
+    /// 主機上的圖(載入前後)占的固定框:格子是方塊,單張是長邊方塊;與圖的尺寸無關,所以載入完不改列高。
+    var reservedSize: CGSize { size(forImage: .zero) }
 
     /// 一張圖的顯示大小:格子是方塊;單張長邊 220pt、依比例;尺寸未知是 220pt 方塊。
     func size(forImage size: CGSize) -> CGSize {
@@ -168,7 +172,7 @@ struct AttachmentStrip: View {
                 DisclosureGroup("About videos", isExpanded: $showsVideoNote) {
                     Text("Agents may not be able to watch videos.")
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .font(.footnote)
@@ -184,7 +188,7 @@ struct AttachmentStrip: View {
                     if model.isSending && attachment.uploadedPath == nil {
                         ProgressView()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
                 .accessibilityElement()
@@ -196,7 +200,8 @@ struct AttachmentStrip: View {
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, .black.opacity(0.6))
+                    // 多半落在縮圖外的輸入卡片上:用 ink 圓配底色符號,深淺色都分得出。
+                    .foregroundStyle(.surfaceMark(.base), .palette(.ink))
                     .font(.title3)
             }
             .buttonStyle(.borderless)
@@ -219,11 +224,11 @@ struct AttachmentStrip: View {
                 if let url = model.localImage(named: attachment.fileName.value) {
                     BubbleImageCache.image(at: url).resizable().scaledToFill()
                 } else {
-                    Image(systemName: "photo").foregroundStyle(.secondary)
+                    Image(systemName: "photo").foregroundStyle(.palette(.inkSecondary))
                 }
             }
             .frame(width: 64, height: 64)
-            .background(.fill.tertiary)
+            .surfaceMark(.well, in: Rectangle())
             .clipShape(RoundedRectangle(cornerRadius: 12))
         case .file:
             HStack(spacing: 8) {
@@ -235,12 +240,12 @@ struct AttachmentStrip: View {
                         .truncationMode(.middle)
                     Text(verbatim: Self.sizeAndDuration(attachment))
                         .font(.caption)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: 190, minHeight: 64, alignment: .leading)
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+            .box(cornerRadius: 12)
         }
     }
 
@@ -252,13 +257,19 @@ struct AttachmentStrip: View {
                 .resizable()
                 .scaledToFill()
                 .frame(width: 40, height: 40)
-                .overlay { Image(systemName: "play.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2) }
+                .overlay {
+                    Image(systemName: "play.fill")
+                        .font(.caption2)
+                        .foregroundStyle(PaletteColor.onFill.color)
+                        .padding(5)
+                        .background(PaletteColor.photoMark.color, in: Circle())
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 10))
         } else {
             Image(systemName: attachment.duration == nil ? "doc.fill" : "video.fill")
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.palette(.ink))
                 .frame(width: 40, height: 40)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 10))
+                .box(cornerRadius: 10)
         }
     }
 
@@ -431,7 +442,7 @@ struct AttachPanel: View {
                                     .accessibilityIdentifier("attach.selectedCount")
                             }
                             .font(.footnote)
-                            .foregroundStyle(.secondaryText)
+                            .sheetGlassText()
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing), count: Self.columns), spacing: Self.spacing) {
                                 ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                                     tile(photo, index: index)
@@ -499,24 +510,24 @@ struct AttachPanel: View {
         .task { await pager.tileAppeared(at: index) }
     }
 
-    /// 選取圈:未選是半透明深底加白邊與陰影(對任何照片 ≥ 3:1),已選是主色圓加編號。
+    /// 選取圈:未選是半透明中性深底加白邊與陰影(對任何照片 ≥ 3:1,`ControlFillTests`),已選是主色圓加編號。
     @ViewBuilder
     private func selectionMark(number: Int?) -> some View {
         if let number {
             Text(verbatim: "\(number)")
                 .font(.caption.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(.onProminentFill)
+                .foregroundStyle(.palette(.onAccent))
                 .frame(width: 24, height: 24)
-                .background(.prominentFill, in: .circle)
-                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                .shadow(color: .black.opacity(0.5), radius: 2)
+                .background(.palette(.accent), in: .circle)
+                .overlay(Circle().strokeBorder(PaletteColor.onFill.color, lineWidth: 2))
+                .shadow(radius: 2)
         } else {
             Circle()
-                .fill(.black.opacity(0.35))
-                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                .fill(PaletteColor.photoMark.color)
+                .overlay(Circle().strokeBorder(PaletteColor.onFill.color, lineWidth: 2))
                 .frame(width: 24, height: 24)
-                .shadow(color: .black.opacity(0.5), radius: 2)
+                .shadow(radius: 2)
         }
     }
 
@@ -531,7 +542,7 @@ struct AttachPanel: View {
                 Image(systemName: symbol)
                     .font(.title2)
                     .frame(maxWidth: .infinity, minHeight: actionTileHeight)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 16))
+                    .card(cornerRadius: 16)
                 Text(title)
                     .font(.caption)
                     .multilineTextAlignment(.center)
@@ -648,11 +659,12 @@ struct UploadProgressView: View {
                 Text(progress.fraction, format: .percent.precision(.fractionLength(0)))
                     .font(.caption)
                     .monospacedDigit()
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("Cancel", action: cancel)
                 .font(.footnote.weight(.semibold))
+                .tint(.palette(.accentText))
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityIdentifier("composer.upload.cancel")
         }
@@ -684,12 +696,13 @@ struct VideoPreparationView: View {
                     Text(fraction, format: .percent.precision(.fractionLength(0)))
                         .font(.caption)
                         .monospacedDigit()
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("Cancel", action: cancel)
                 .font(.footnote.weight(.semibold))
+                .tint(.palette(.accentText))
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityIdentifier("composer.videoPreparation.cancel")
         }

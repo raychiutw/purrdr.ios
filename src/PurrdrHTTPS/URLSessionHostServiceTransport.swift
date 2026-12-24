@@ -88,7 +88,8 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
         }
         guard let http = response as? HTTPURLResponse else { throw HostServiceError.unexpectedResponse }
         if http.statusCode == 502 { throw HostServiceError.hostServiceNotRunning }
-        return HostServiceHTTPResponse(status: http.statusCode, body: data)
+        return HostServiceHTTPResponse(
+            status: http.statusCode, body: data, retryAfterSeconds: http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) })
     }
 
     /// 連線層錯誤換成使用者看得懂的種類。MagicDNS 名稱(`*.ts.net`)只在 tailnet 內解析得到，

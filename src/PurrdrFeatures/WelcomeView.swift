@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 第一次開啟的歡迎頁(#34;HIG Onboarding、檢核 20.14):一頁、可以直接關掉，說明要準備什麼，
@@ -23,43 +24,47 @@ public struct WelcomeView: View {
     public var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text("Read, answer, and steer the coding agents that herdr runs on your host, and open a terminal into it, from your iPhone or iPad.")
-                        .font(.body)
-                        .accessibilityIdentifier("welcome.summary")
-                }
+                Group {
+                    Section {
+                        Text("Read, answer, and steer the coding agents that herdr runs on your host, and open a terminal into it, from your iPhone or iPad.")
+                            .font(.body)
+                            .accessibilityIdentifier("welcome.summary")
+                    }
 
-                Section {
-                    requirement(
-                        "A Host Running Your Agents", systemImage: "desktopcomputer", id: "host",
-                        detail: "A Mac, Linux, or Windows host with your agents running in herdr.")
-                    requirement(
-                        "SSH Access", systemImage: "lock.shield", id: "ssh",
-                        detail: "Tailscale needs no password or key. Otherwise, Purrdr makes a key on this iPhone or iPad for you to add to the host.")
-                    requirement(
-                        "Notifications Are Optional", systemImage: "bell.badge", id: "notifications",
-                        detail: "After you sign in, a small helper on your host tells you when an agent needs you. Chat and the terminal work without it.")
-                } header: {
-                    Text("What You Need")
-                        .foregroundStyle(.secondaryText)
-                }
+                    Section {
+                        requirement(
+                            "A Host Running Your Agents", systemImage: "desktopcomputer", id: "host",
+                            detail: "A Mac, Linux, or Windows host with your agents running in herdr.")
+                        requirement(
+                            "SSH Access", systemImage: "lock.shield", id: "ssh",
+                            detail: "Tailscale needs no password or key. Otherwise, Purrdr makes a key on this iPhone or iPad for you to add to the host.")
+                        requirement(
+                            "Notifications Are Optional", systemImage: "bell.badge", id: "notifications",
+                            detail: "After you sign in, a small helper on your host tells you when an agent needs you. Chat and the terminal work without it.")
+                    } header: {
+                        Text("What You Need")
+                            .foregroundStyle(.palette(.inkSecondary))
+                    }
 
-                Section {
-                    Button("Add Host", action: addHost)
-                        .primaryInlineButton()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("welcome.addHost")
-                    Button("Start Demo Mode", action: startDemo)
-                        .buttonStyle(.borderless)  // listAction:exempt 文字連結,不是動作列
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("welcome.demo")
-                }
+                    Section {
+                        Button("Add Host", action: addHost)
+                            .primaryInlineButton()
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("welcome.addHost")
+                        Button("Start Demo Mode", action: startDemo)
+                            .buttonStyle(.borderless)  // listAction:exempt 文字連結,不是動作列
+                        .foregroundStyle(.palette(.accentText))
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("welcome.demo")
+                    }
 
-                Section {
-                    Button("Rate Purrdr", systemImage: "star", action: rate)
-                        .listAction()
-                        .accessibilityIdentifier("welcome.rate")
+                    Section {
+                        Button("Rate Purrdr", systemImage: "star", action: rate)
+                            .listAction()
+                            .accessibilityIdentifier("welcome.rate")
+                    }
                 }
+                .listRow()
             }
             .appSheetList()
             .accessibilityIdentifier("sheet.welcome")
@@ -77,7 +82,7 @@ public struct WelcomeView: View {
                 Text(title)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         } icon: {
             Image(systemName: systemImage)

@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// 對真實主機服務的整合測試，以環境變數開啟(預設不跑;CI 不跑)。只做唯讀的 herdr 請求;
@@ -26,6 +27,11 @@ struct HTTPSRealHostIntegrationTests {
             environment: environment,
             pair: {
                 let paired = try await pairing.pair(address: address, pairingCode: environment["PURRDR_HTTPS_PAIRING_CODE"] ?? "", deviceName: "purrdr integration test")
+                if case .pending(let code?, _, _) = paired.approval { print("在主機的配對畫面輸入驗證碼 \(code)") }
+                await pollWhile(limit: .seconds(300), interval: .seconds(2)) {
+                    guard case .pending? = try? await pairing.approvalStatus(address: address, deviceToken: paired.deviceToken) else { return false }
+                    return true
+                }
                 return paired.deviceToken
             },
             revoke: { token in try? await pairing.revoke(address: address, deviceToken: token) }
@@ -41,7 +47,7 @@ struct HTTPSRealHostIntegrationTests {
                 print("主機服務 \(welcome.hostServiceVersion)、herdr \(version)、能力 \(welcome.herdr.capabilities)、\(snapshot.agents.count) 個 Agent")
                 #expect(HerdrVersion(version).map { $0 >= HerdrVersion(major: 0, minor: 9, patch: 4) } == true)
                 #expect(snapshot.version == version)
-                #expect(snapshot.agents.allSatisfy { !$0.paneID.isEmpty && !$0.workspaceID.isEmpty })
+                #expect(snapshot.agents.allSatisfy { !$0.paneID.isEmpty && ($0.source != nil || $0.workspaceID?.isEmpty == false) })
             } catch {
                 await connection.disconnect()
                 throw error

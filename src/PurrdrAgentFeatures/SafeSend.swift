@@ -42,6 +42,9 @@ public struct SafeSend: Sendable {
         case needsAnswer(Agent)
         /// herdr 拒絕(原文)。
         case rejected(String)
+        case sourceUnavailable
+        /// 對話來源拒絕或不支援:什麼都沒送出。
+        case actionRefused
         /// 這支裝置配對成唯讀。
         case readOnlyDevice
     }
@@ -70,6 +73,8 @@ public struct SafeSend: Sendable {
             case .unconfirmed(let reason): self = .unconfirmed(reason)
             case .needsAnswer: self = .notSent(.needsAnswer(agent))
             case .rejected(let message): self = .notSent(.rejected(message))
+            case .sourceUnavailable: self = .notSent(.sourceUnavailable)
+            case .actionRefused: self = .notSent(.actionRefused)
             case .readOnlyDevice: self = .notSent(.readOnlyDevice)
             case .paneChanged: self = .notSent(.conversationChanged)
             }
@@ -96,6 +101,10 @@ public struct SafeSend: Sendable {
         }
         let submission = destination.idempotencyKey.map { PromptSubmission(idempotencyKey: $0, onAccepted: onAccepted, onResend: onResend) }
         let outcome = await delivery.send(text, to: agent, expectedSession: destination.expectedSession, submission: submission)
+        // 對話來源在等回答時只回「拒絕」:重讀狀態,是在等回答就請使用者先回答。
+        if outcome == .actionRefused, case .success(let now) = await freshAgent(for: destination), now.status == .blocked {
+            return .notSent(.needsAnswer(now))
+        }
         return Result(outcome, agent: agent)
     }
 

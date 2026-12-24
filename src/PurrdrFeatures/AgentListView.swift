@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -44,7 +45,7 @@ public struct AgentListView: View {
     /// 建立某台主機上某個 Agent 的對話 model(列表看到的 session)。由 composition root 提供。
     private let makeConversation: @MainActor (ChatRoute, String?) -> ConversationModel
     /// 建立某台主機上某個 Pane 的終端機 model(標題)。由 composition root 提供。
-    private let makeTerminal: (@MainActor (ChatRoute, String) -> PaneTerminalModel)?
+    private let makeTerminal: (@MainActor (ChatRoute, String, TerminalSizing) -> PaneTerminalModel)?
     /// 列表顯示時預先把前幾個聊天的快取讀進記憶體層,點進去時第一幀就有內容。
     private let prefetchConversations: (@MainActor ([ChatRoute], Bool) async -> Void)?
     /// 所在視窗的導覽狀態(#31)。有的話：列是 split view 的選取(對話顯示在對話欄)、套用側欄的 workspace 篩選;
@@ -68,7 +69,7 @@ public struct AgentListView: View {
         pushesChats: Bool = false,
         prefetchConversations: (@MainActor ([ChatRoute], Bool) async -> Void)? = nil,
         conversation: @escaping @MainActor (_ route: ChatRoute, _ sessionID: String?) -> ConversationModel,
-        terminal: (@MainActor (_ route: ChatRoute, _ title: String) -> PaneTerminalModel)? = nil
+        terminal: (@MainActor (_ route: ChatRoute, _ title: String, _ sizing: TerminalSizing) -> PaneTerminalModel)? = nil
     ) {
         self.model = model
         self.makeConversation = conversation
@@ -175,12 +176,12 @@ public struct AgentListView: View {
     @ViewBuilder
     private func conversationScreen(_ route: ChatRoute) -> some View {
         if let title = model.terminalTitle(of: route), let makeTerminal {
-            PaneTerminalScreen(model: makeTerminal(route, title))
+            PaneTerminalScreen(model: makeTerminal(route, title, .deviceOwned))
         } else {
             ConversationScreen(
                 model: makeConversation(route, model.sessionID(of: route)),
                 makeTerminal: makeTerminal.map { make in
-                    { @MainActor paneID, title in make(ChatRoute(host: route.host, paneID: paneID), title) }
+                    { @MainActor paneID, title, sizing in make(ChatRoute(host: route.host, paneID: paneID), title, sizing) }
                 })
             .environment(\.usageHost, route.host)
             // 進入與離開對話各記一次開啟時間;開著時不算未讀(行為規格 F2.6)。
@@ -210,6 +211,7 @@ public struct AgentListView: View {
             .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.noHosts")
+            .scrollableEmptyState()
         case .offline:
             // 沒網路就直接說，不等連線逾時(#221);網路恢復後自動重連。
             ContentUnavailableView {
@@ -224,6 +226,7 @@ public struct AgentListView: View {
             .emptyStateLabels()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.offline")
+            .scrollableEmptyState()
         case .failed(let message):
             ContentUnavailableView {
                 Label("Can’t Load Agents", systemImage: "exclamationmark.triangle")
@@ -238,6 +241,7 @@ public struct AgentListView: View {
             .reportsErrorDisplay(
                 fingerprint: message.hashValue, descriptor: model.allFailedDescriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
                 area: "AgentList")
+            .scrollableEmptyState()
         case .empty:
             ContentUnavailableView(
                 "No Agents",
@@ -245,6 +249,9 @@ public struct AgentListView: View {
                 description: Text("Agents you start in herdr on your hosts appear here.")
             )
             .emptyStateLabels()
+            .scrollableEmptyState()
+        case .herdrNotReady(let waiting):
+            HerdrNotReadyEmptyState(waiting: waiting, window: window)
         case .list:
             list
         }
@@ -253,16 +260,19 @@ public struct AgentListView: View {
     /// 第一次載入、還沒有任何列：大標題、各主機的連線狀態與列表骨架(不整頁轉圈,#221)。
     private var loadingList: some View {
         List {
-            hostStatusRows
-            // 列數取上次列表的列數(#496);整區是一個「載入中」元素,VoiceOver 不逐列念。
-            Section {
-                VStack(spacing: 20) {
-                    ForEach(0..<model.loadingRowCount, id: \.self) { index in
-                        ChatRowView(content: .placeholder(index))
+            Group {
+                hostStatusRows
+                // 列數取上次列表的列數(#496);整區是一個「載入中」元素,VoiceOver 不逐列念。
+                Section {
+                    VStack(spacing: 20) {
+                        ForEach(0..<model.loadingRowCount, id: \.self) { index in
+                            ChatRowView(content: .placeholder(index))
+                        }
                     }
+                    .skeleton(identifier: "agentList.loading.skeleton")
                 }
-                .skeleton(identifier: "agentList.loading.skeleton")
             }
+            .listRow()
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -278,9 +288,28 @@ public struct AgentListView: View {
             Section {
                 Label("No internet connection. Showing agents from your last connection.", systemImage: "wifi.slash")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("agentList.offlineBanner")
+            }
+        }
+        let waiting = model.hostsNotReady
+        if !waiting.isEmpty {
+            Section {
+                ForEach(waiting, id: \.host) { waiting in
+                    Button {
+                        if case .host(let id) = waiting.host { window?.openHerdrSetup(of: id) }
+                    } label: {
+                        LabeledContent {
+                            Text(verbatim: waiting.reason.shortTitle).foregroundStyle(.palette(.inkSecondary))
+                        } label: {
+                            Text(verbatim: waiting.name)
+                        }
+                    }
+                    .listAction()
+                    .accessibilityLabel(Text(verbatim: "\(waiting.name), \(waiting.reason.connectedTitle)"))
+                    .accessibilityIdentifier("agentList.herdrNotReady.row")
+                }
             }
         }
         let statuses = model.hostStatuses(at: now)
@@ -304,15 +333,21 @@ public struct AgentListView: View {
             // 推入或選取看**視窗層級**的 size class(`pushesChats`):列表欄自己的環境值在 split view 的欄內可能是 compact(實測)。
             if window != nil && !pushesChats {
                 List(selection: sidebarSelection) {
-                    hostStatusRows
-                    listRows(sections)
+                    Group {
+                        hostStatusRows
+                        listRows(sections)
+                    }
+                    .listRow()
                 }
                 .environment(\.selectedChatRoute, window?.selectedChat)
                 .environment(\.usesSidebarSelection, true)
             } else {
                 List {
-                    hostStatusRows
-                    listRows(sections)
+                    Group {
+                        hostStatusRows
+                        listRows(sections)
+                    }
+                    .listRow()
                 }
             }
         }
@@ -374,7 +409,7 @@ public struct AgentListView: View {
                     description: Text("No agents on \(filtered.name)."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("agentList.filterEmpty")
-                    .listRowBackground(Color.clear)
+                    .clearRow()
                     .listRowSeparator(.hidden)
             }
         }
@@ -385,7 +420,7 @@ public struct AgentListView: View {
                 ForEach(failures, id: \.host) { failure in
                     Label(failure.text, systemImage: "wifi.exclamationmark")
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .keepsIconColor()
                         .accessibilityIdentifier("agentList.error.\(failure.host.storedValue)")
                         .reportsErrorDisplay(
@@ -417,8 +452,8 @@ public struct AgentListView: View {
 /// `route` 是這個聊天(用來比對視窗要開的終端機)。`initialMode` 是上次用的模式,`modeChanged` 在切換時通知呼叫端記下。
 struct ConversationScreen: View {
     @State private var model: ConversationModel
-    /// 同一台主機上某個 Pane 的終端機 model(pane id、標題)。
-    let makeTerminal: (@MainActor (String, String) -> PaneTerminalModel)?
+    /// 同一台主機上某個 Pane 的終端機 model(pane id、標題、尺寸由誰持有)。
+    let makeTerminal: (@MainActor (String, String, TerminalSizing) -> PaneTerminalModel)?
     let window: TopNavigationModel?
     let route: ChatRoute?
     @State private var terminal: PaneTerminalModel?
@@ -431,15 +466,16 @@ struct ConversationScreen: View {
     @State private var usageSection: UsageSectionModel?
     @State private var showsUsage = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與思考深度另用 `isChoosingModel`(畫面自己的 sheet 旗標,同輸入框的模型膠囊)。
+    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與推理強度另用 `isChoosingModel`(畫面自己的 sheet 旗標,同輸入框的模型膠囊)。
     @State private var menuSheet: ConversationMenuSheetKind?
     @State private var isChoosingModel = false
+    @State private var wantsTerminal = false
 
     /// 切換模式時通知呼叫端(記住每個聊天上次的模式,#1193)。
     let modeChanged: (@MainActor (ChatPaneMode) -> Void)?
 
     init(
-        model: @autoclosure () -> ConversationModel, makeTerminal: (@MainActor (String, String) -> PaneTerminalModel)?,
+        model: @autoclosure () -> ConversationModel, makeTerminal: (@MainActor (String, String, TerminalSizing) -> PaneTerminalModel)?,
         window: TopNavigationModel? = nil, route: ChatRoute? = nil,
         initialMode: ChatPaneMode = .chat, modeChanged: (@MainActor (ChatPaneMode) -> Void)? = nil
     ) {
@@ -449,9 +485,15 @@ struct ConversationScreen: View {
         self.window = window
         self.route = route
         self.modeChanged = modeChanged
-        // 上次停在終端機就直接以終端機模式開啟(不先閃一下聊天)。
-        if initialMode == .terminal, let makeTerminal {
-            _terminal = State(initialValue: makeTerminal(conversation.paneID, Self.terminalTitle(of: conversation)))
+        // 上次停在終端機、或這段對話只有終端機可看,就直接以終端機模式開啟(不先閃一下聊天)。
+        if initialMode == .terminal || conversation.features.opensInTerminal, let makeTerminal {
+            if conversation.features.terminal {
+                _terminal = State(initialValue: makeTerminal(
+                    conversation.paneID, Self.terminalTitle(of: conversation), conversation.features.terminalSizing))
+            } else {
+                // 還不知道有沒有終端機(快照沒到):知道了再開。
+                _wantsTerminal = State(initialValue: true)
+            }
         }
     }
 
@@ -477,7 +519,7 @@ struct ConversationScreen: View {
             .conversationPanelSheet(
                 isPresented: panelBinding(compact: true), model: model, usageSection: usageSection,
                 display: usageContext?.display.display ?? .used)
-            .onChange(of: window?.conversationPanelToggleCount) { showsUsage.toggle() }
+            .onChange(of: window?.conversationPanelToggleCount) { if model.features.usage { showsUsage.toggle() } }
             .sheet(item: $menuSheet) { ConversationMenuSheet(kind: $0, model: model).interruptionTask() }
             .sheet(isPresented: $isChoosingModel) {
                 ModelSheet(model: model)
@@ -496,6 +538,11 @@ struct ConversationScreen: View {
                 menuSheet = .backgroundAgents
             }
             .task(id: model.canOpenChanges) { await model.refreshGitMenu() }
+            .onChange(of: model.features.terminal) { _, available in
+                guard available, wantsTerminal else { return }
+                wantsTerminal = false
+                openTerminal()
+            }
             .navigationDestination(isPresented: Binding(get: { changes != nil }, set: { if !$0 { changes = nil } })) {
                 if let changes {
                     ChangesView(model: changes) { message in
@@ -504,6 +551,10 @@ struct ConversationScreen: View {
                         Task { await model.sendReview(message) }
                     }
                 }
+            }
+            // 快照到了才知道這段對話只有終端機可看(還原的視窗);這不是使用者的選擇,不記成上次模式。
+            .onChange(of: model.features.opensInTerminal) { _, only in
+                if only { openTerminal(remembers: false) }
             }
             .onChange(of: window?.openedTerminal, initial: true) { _, opened in
                 if let route, opened == route, terminal == nil { openTerminal() }
@@ -517,7 +568,11 @@ struct ConversationScreen: View {
     private var modes: some View {
         #if canImport(UIKit)
         if let terminal {
-            PaneTerminalView(model: terminal, openChat: { closeTerminal() }, usageRing: usageRingData)
+            // 只有一個終端機畫面,能力翻轉(來源關閉、重開)不重建它;沒有對話可看也不能回答的來源不給切回聊天。
+            PaneTerminalView(
+                model: terminal, openChat: model.features.chat ? { closeTerminal() } : nil,
+                usageRing: model.features.chat ? usageRingData : nil)
+            .modifier(SourceTerminalPrompt(model: model))
         } else {
             ConversationView(model: model)
         }
@@ -539,8 +594,12 @@ struct ConversationScreen: View {
         var agentKind: String?
     }
 
+    /// 用量只有 herdr 的對話有。
+    @ViewBuilder
     private var usageRing: some View {
-        UsageRingButton(data: usageRingData)
+        if model.features.usage {
+            UsageRingButton(data: usageRingData)
+        }
     }
 
     private var usageRingData: UsageRingData {
@@ -552,7 +611,7 @@ struct ConversationScreen: View {
     /// 頂列終端機按鈕(#844):只在能開終端機時顯示。
     @ViewBuilder
     private var terminalButton: some View {
-        if makeTerminal != nil {
+        if makeTerminal != nil, model.features.terminal {
             PaneSwitchButton(.terminal) { openTerminal() }
         }
     }
@@ -585,7 +644,7 @@ struct ConversationScreen: View {
 
     /// 聊天在畫面上才查方案用量,離開或進背景就停(沒有來源的 Agent 種類不查)。
     private func startUsage() {
-        guard scenePhase == .active else {
+        guard scenePhase == .active, model.features.usage else {
             usageSection?.disappeared()
             return
         }
@@ -613,12 +672,17 @@ struct ConversationScreen: View {
     }
 
     /// 切到終端機模式(頂列「終端機」鈕與 Command-Shift-T)。
-    private func openTerminal() {
+    private func openTerminal(remembers: Bool = true) {
         guard let makeTerminal, terminal == nil else { return }
+        guard model.features.terminal else {
+            // 快照還沒到時的「開終端機」先記著。
+            if !model.isOriginKnown { wantsTerminal = true }
+            return
+        }
         endEditing()  // 聊天輸入框的鍵盤先收起,終端機要點了才升起鍵盤(#918)。
-        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model))
+        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model), model.features.terminalSizing)
         if let window, let route, window.openedTerminal != route { window.openedTerminal = route }
-        modeChanged?(.terminal)
+        if remembers { modeChanged?(.terminal) }
     }
 
     private func endEditing() {
@@ -640,7 +704,7 @@ struct HostLoadStatusRow: View {
                 Text(verbatim: status.name)
                 Text(stateText)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("agentList.host.\(status.host.storedValue)")
@@ -698,7 +762,7 @@ struct AgentSectionHeader: View {
                 .monospacedDigit()
         }
         .textCase(nil)
-        .foregroundStyle(.secondaryText)
+        .foregroundStyle(.palette(.inkSecondary))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("agentList.section.\(group)")
     }
@@ -739,7 +803,7 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// iPad 選取列用中性灰底(`neutralSelection`),文字不換色(#238)。
+    /// 聊天列表的列底(#1558):選取列(iPad)換一個底,文字不換色(#238)。
     func selectionFill(for route: ChatRoute) -> some View {
         modifier(SelectionFillModifier(route: route))
     }
@@ -753,8 +817,8 @@ private struct SelectionFillModifier: ViewModifier {
     func body(content: Content) -> some View {
         let isSelected = selectedChatRoute == route
         content
-            .foregroundStyle(.primary)
-            .listRowBackground(isSelected ? Rectangle().fill(.neutralSelection) : nil)
+            .foregroundStyle(.palette(.ink))
+            .listRow(selected: isSelected)
     }
 }
 

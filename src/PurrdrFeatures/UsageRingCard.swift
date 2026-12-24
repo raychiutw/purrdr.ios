@@ -1,11 +1,12 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 用量圓環卡(#743、DESIGN.md「用量圓環卡」):全 app 唯一的用量格式,主機頁用量區與聊天面板共用;
 /// 聊天面板的 Context 也是它(#873,`init(context:)`)。
 ///
 /// 大圓環,中央是百分比與「已用」或「剩餘」(依設定);圓環下方是用量週期(或「Context」,粗體)與重置時間(或 token 數)。
-/// 顏色依已用比例:一般、70% 起橙、85% 起紅(`AccessibleColors.planUsage`),數字另寫在中央與 VoiceOver 句子,不只靠顏色。
+/// 顏色依已用比例:一般、70% 起橙、85% 起紅(色票 `usage-*`),數字另寫在中央與 VoiceOver 句子,不只靠顏色。
 /// 放在 List 的一列裡(列本身就是圓角卡片),圓環大小跟字級縮放、寬度有上限,iPad 寬視窗不拉成超寬;文字可折行、不截斷。
 struct UsageRingCard: View {
     private enum Source {
@@ -25,7 +26,7 @@ struct UsageRingCard: View {
             if case .plan(let content) = source, let title = content.row.group.title {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .multilineTextAlignment(.center)
             }
             ring
@@ -72,7 +73,7 @@ struct UsageRingCard: View {
     private func secondary(_ text: Text) -> some View {
         text
             .font(.subheadline)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .multilineTextAlignment(.center)
     }
 
@@ -98,7 +99,7 @@ struct UsageRingCard: View {
                 .minimumScaleFactor(0.5)
             Text(caption)
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -111,7 +112,7 @@ struct UsageRingCard: View {
 
     private var tint: AnyShapeStyle {
         switch source {
-        case .plan(let content): AnyShapeStyle(AccessibleColors.planUsage(content.row.level).color)
+        case .plan(let content): AnyShapeStyle(content.row.level.token.color)
         case .context(let content): content.level.tint
         }
     }
@@ -119,7 +120,7 @@ struct UsageRingCard: View {
     private var ring: some View {
         ZStack {
             Circle()
-                .stroke(AccessibleColors.usageTrack, lineWidth: lineWidth)
+                .stroke(.palette(.usageTrack), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(max(fraction, 0), 1))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))

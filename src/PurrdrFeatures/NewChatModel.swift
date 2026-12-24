@@ -32,21 +32,6 @@ public final class FolderPickerModel {
         requested = start
     }
 
-    private init(folders: any NewChatFolderBrowsing, start: String, home: String?) {
-        self.folders = folders
-        startPath = start
-        requested = start
-        self.home = home
-    }
-
-    /// 這個資料夾底下 `name` 的路徑(往下一層 push 用);名稱不合法時為 `nil`。
-    public func childPath(_ name: String) -> String? { navigation.child(name) }
-
-    /// 往下一層 push 的資料夾瀏覽:從 `path` 開始,家目錄沿用(麵包屑仍以「~」起頭)。
-    public func child(at path: String) -> FolderPickerModel {
-        FolderPickerModel(folders: folders, start: path, home: home)
-    }
-
     /// 「使用這個資料夾」的值：目前列出的資料夾;還沒讀到或讀失敗時為 `nil`。
     public var chosenPath: String? {
         if case .loaded(let listing) = state { return listing.path }
@@ -128,8 +113,23 @@ public final class NewChatModel {
     public var agent: AgentID = .claude {
         didSet {
             guard agent != oldValue else { return }
-            choice = .new
             permissionMode = .agentDefault
+            resetLaunchChoices()
+        }
+    }
+
+    /// 第一步:開新的聊天,或續接舊的 session(spec #1555)。
+    public enum Mode: Hashable, Sendable {
+        case newChat
+        case oldSession
+    }
+
+    public var mode: Mode = .newChat {
+        didSet {
+            guard mode != oldValue else { return }
+            failure = nil
+            if mode == .oldSession { startsShell = false }
+            resetLaunchChoices()
         }
     }
     /// 「要開什麼」:某個 Agent 或 Shell(#845)。
@@ -146,14 +146,16 @@ public final class NewChatModel {
         set {
             switch newValue {
             case .agent(let selected):
+                let wasShell = startsShell
                 startsShell = false
                 agent = selected
+                if wasShell { resetLaunchChoices() }
             case .shell:
                 guard !startsShell else { return }
+                mode = .newChat
                 startsShell = true
-                sessions = .idle
-                choice = .new
                 permissionMode = .agentDefault
+                resetLaunchChoices()
             }
         }
     }
@@ -172,29 +174,24 @@ public final class NewChatModel {
     /// 唯讀裝置不能新增聊天的說明(`loadAccess()` 讀到唯讀時才有)。
     public private(set) var readOnlyReason: String?
 
-    /// 清單的選擇(#309):只有一個勾號，第一列是全新的聊天，其餘是過去的 session。
-    public enum Choice: Hashable, Sendable {
-        case new
-        case resume(String)
-        /// 接續最近一次對話:列不出過去的對話時的退路(Antigravity)。
-        case continueLast
-    }
-
-    /// 這個資料夾過去的 session 清單狀態。
-    public enum SessionsState: Equatable {
-        /// 還沒有資料夾、這個 agent 不能續接，或還沒讀。
+    /// 舊的 session 清單的狀態(整台主機,不依資料夾)。
+    public enum OldSessionsState: Equatable {
         case idle
         case loading
-        /// 新到舊;空陣列表示沒有過去的 session(清單只有「新的聊天」)。
+        /// 新到舊;空陣列表示主機上沒有可續接的 session。
         case loaded([ResumableSession])
-        /// 主機服務版本不足:畫面附更新指令。
+        /// 主機服務沒宣告 `sessions_list_all`:畫面附更新指令,不退回逐資料夾查。
         case updateRequired(HostServiceUpdateCommands)
         case failed(DisplayedError)
     }
 
-    public var choice: Choice = .new
-    /// 這個 Agent 在這台主機能接續最近一次對話(`refreshSessions()` 判斷)。
-    public private(set) var canContinueLast = false
+    public private(set) var oldSessions: OldSessionsState = .idle
+    /// herdr 暫時讀不到開著的 session:清單裡可能含有正在跑的。
+    public private(set) var mayListRunningSessions = false
+    /// 舊的 session 路上選的那一個。
+    public var selectedSessionID: String? {
+        didSet { if selectedSessionID != oldValue { resetLaunchChoices() } }
+    }
 
     /// 放在哪裡(#537):新的 Workspace(預設)或既有的。
     public enum Placement: Hashable, Sendable {
@@ -202,20 +199,18 @@ public final class NewChatModel {
         case existing(String)
     }
 
-    public var placement: Placement = .newWorkspace {
-        didSet { if placement != oldValue { choice = .new } }
-    }
+    public var placement: Placement = .newWorkspace
 
     /// 這台主機目前開著的 Workspace(`loadWorkspaces()` 讀到的)。
     public private(set) var workspaces: [ExistingWorkspace] = []
     /// 這台主機能不能在既有 Workspace 新增 Tab(HTTPS 主機服務要 0.15.0 起才有 `tab.create`;`HostsModel.supportsNewChatInWorkspace` 判斷)。
     private let supportsExistingWorkspaces: Bool
-    public private(set) var sessions: SessionsState = .idle
+    private var workspacesLoaded = false
 
     private let launcher: NewChatLauncher
     private let folders: any NewChatFolderBrowsing
-    /// 讀過的續接支援(整個表單只問一次)。
-    private var resumeSupport: ResumeSupport?
+    /// 讀過的啟動選項(依 Agent 種類;只記有答案的,讀不到不記)。
+    private var launchOptionsCache: [AgentID: AgentLaunchOptions] = [:]
 
     /// 新增聊天選單要列的 Agent:只有這台主機啟用的(#477,`HostAgentSettings`)。
     public let availableAgents: [AgentID]
@@ -256,6 +251,11 @@ public final class NewChatModel {
         return workspaces.first { $0.id == id }
     }
 
+    /// 選過「其他資料夾」(資料夾瀏覽選定、或手動輸入)而且目前選的是新的 Workspace。
+    public var hasChosenOtherFolder: Bool {
+        placement == .newWorkspace && !folder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// 有東西可選時畫面才出現「放在哪裡」的選擇。
     public var canChooseExistingWorkspace: Bool { supportsExistingWorkspaces && !workspaces.isEmpty }
 
@@ -263,6 +263,7 @@ public final class NewChatModel {
     public func loadWorkspaces() async {
         guard supportsExistingWorkspaces else { return }
         workspaces = (try? await launcher.existingWorkspaces()) ?? []
+        workspacesLoaded = true
         if let id = preselectedWorkspaceID {
             preselectedWorkspaceID = nil
             selectWorkspace(id)
@@ -285,16 +286,25 @@ public final class NewChatModel {
     private var trimmedMessage: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// 選了續接(挑過去的對話,或接續最近一次)。
-    public var isResuming: Bool {
-        if startsShell { return false }
-        return switch choice {
-        case .new: false
-        case .resume, .continueLast: true
-        }
+    public var isResuming: Bool { mode == .oldSession }
+
+    /// 舊的 session 路上選中的 session(清單載入後才有)。
+    public var selectedSession: ResumableSession? {
+        guard mode == .oldSession, case .loaded(let sessions) = oldSessions else { return nil }
+        return sessions.first { $0.id == selectedSessionID }
+    }
+
+    /// 實際要開的 Agent:舊的 session 是那個 session 的 Agent,新的聊天是選的 Agent。
+    public var effectiveAgent: AgentID {
+        if mode == .oldSession, let kind = selectedSession?.agentKind { return AgentID(herdrName: kind) }
+        return agent
     }
 
     /// 只有 Claude Code 有權限模式。
-    public var supportsPermissionMode: Bool { !startsShell && AgentCatalog.profile(for: agent).session.permissionModeFlag != nil }
+    public var supportsPermissionMode: Bool {
+        if mode == .oldSession, selectedSession == nil { return false }
+        return !startsShell && AgentCatalog.profile(for: effectiveAgent).session.permissionModeFlag != nil
+    }
 
     /// 目前的權限模式開始前要不要先確認;每次都問,不記住。
     public var permissionConfirmation: ClaudePermissionMode.Confirmation? { supportsPermissionMode ? permissionMode.confirmation : nil }
@@ -313,94 +323,118 @@ public final class NewChatModel {
 
     /// 續接時第一則訊息可以留空;全新的聊天一定要有。
     public var canStart: Bool {
-        (startsShell || !availableAgents.isEmpty) && (selectedWorkspace != nil || !trimmedFolder.isEmpty) && (startsShell || isResuming || !trimmedMessage.isEmpty) && !isStarting && readOnlyReason == nil
+        guard !isStarting, readOnlyReason == nil else { return false }
+        if mode == .oldSession { return selectedSession != nil }
+        return (startsShell || !availableAgents.isEmpty) && (selectedWorkspace != nil || !trimmedFolder.isEmpty) && (startsShell || !trimmedMessage.isEmpty)
     }
 
-    /// 讀清單的條件變了(資料夾或 agent)就重讀;畫面以它當 `.task(id:)`。
-    public var sessionsKey: String { "\(startsShell ? "shell" : agent.canonicalName)|\(trimmedFolder)" }
-
-    /// 讀的途中資料夾、agent 或 Shell 選擇變了,結果就過期。
-    private func isCurrent(folder: String, agent: AgentID) -> Bool {
-        !startsShell && folder == trimmedFolder && agent == self.agent
-    }
-
-    /// 讀這個資料夾過去的 session(#309)。換了資料夾或 agent 時選擇回到「新的聊天」。
-    public func refreshSessions() async {
-        choice = .new
-        canContinueLast = false
-        guard !startsShell else {
-            sessions = .idle
-            return
-        }
-        let flagOnly = AgentCatalog.profile(for: agent).session
-        guard agent.supportsResume || flagOnly.continueFlag != nil, !trimmedFolder.isEmpty else {
-            sessions = .idle
-            return
-        }
-        if !agent.supportsResume {
-            await refreshFlagOnlyResume()
-            return
-        }
-        let folder = trimmedFolder
-        let agent = agent
-        let support: ResumeSupport
-        if let resumeSupport {
-            support = resumeSupport
-        } else {
-            do {
-                support = try await launcher.resumeSupport()
-            } catch is CancellationError {
-                return
-            } catch {
-                // 連不上不等於「需要主機服務」:說明原因、不記住,按「再試一次」或換資料夾時重讀。
-                guard isCurrent(folder: folder, agent: agent) else { return }
-                sessions = .failed(DisplayedError(Self.message(for: error), error: error))
-                return
-            }
-            // 只記住不會變的結果(能續接);版本太舊時使用者更新後要能立刻再讀到。
-            if support == .available { resumeSupport = support }
-        }
-        guard isCurrent(folder: folder, agent: agent) else { return }
-        switch support {
-        case .updateRequired(let installed):
-            sessions = .updateRequired(HostServiceUpdates.commands(installed: installed ?? "0.0.0"))
-        case .available:
-            sessions = .loading
-            do {
-                let found = try await launcher.resumableSessions(folder: folder, agent: agent)
-                // 讀的途中資料夾或 agent 又換了:丟掉這份舊結果。
-                guard isCurrent(folder: folder, agent: agent) else { return }
-                sessions = .loaded(found)
-            } catch is CancellationError {
-                return
-            } catch {
-                guard isCurrent(folder: folder, agent: agent) else { return }
-                sessions = .failed(DisplayedError(Self.message(for: error), error: error))
-            }
-        }
-    }
-
-    /// 列不出過去對話的 Agent(Antigravity):只問主機收不收啟動參數;收就提供「接續最近一次」,不收附更新指令。
-    private func refreshFlagOnlyResume() async {
-        let agent = agent
-        let folder = trimmedFolder
+    /// 讀整台主機最近、沒開著的 session(切到「舊的 session」時)。
+    public func loadOldSessions() async {
+        oldSessions = .loading
         do {
-            let support = try await launcher.startArgumentsSupport()
-            guard isCurrent(folder: folder, agent: agent) else { return }
-            switch support {
-            case .available:
-                canContinueLast = true
-                sessions = .loaded([])
+            switch try await launcher.allSessions() {
             case .updateRequired(let installed):
-                sessions = .updateRequired(HostServiceUpdates.commands(installed: installed ?? "0.0.0"))
+                oldSessions = .updateRequired(HostServiceUpdates.commands(installed: installed ?? "0.0.0"))
+            case .loaded(let listing):
+                // 只留能續接的 Agent、而且知道工作資料夾的(主機也不列讀不到資料夾的)。
+                // 也只列這台主機啟用的 Agent(同新的聊天的 Agent 選單,`availableAgents`)。
+                let resumable = listing.sessions.filter { session in
+                    guard session.cwd?.isEmpty == false, let kind = session.agentKind else { return false }
+                    let agent = AgentID(herdrName: kind)
+                    return agent.supportsResume && availableAgents.contains(agent)
+                }
+                mayListRunningSessions = listing.runningUnknown
+                oldSessions = .loaded(resumable)
+                if let selectedSessionID, !resumable.contains(where: { $0.id == selectedSessionID }) { self.selectedSessionID = nil }
             }
         } catch is CancellationError {
             return
         } catch {
-            guard isCurrent(folder: folder, agent: agent) else { return }
-            sessions = .failed(DisplayedError(Self.message(for: error), error: error))
+            oldSessions = .failed(DisplayedError(Self.message(for: error), error: error))
         }
     }
+
+    // MARK: 模型與推理強度(選填,清單與預設只來自主機)
+
+    /// 選的模型(`agent.launch_options` 的 `models[].value`);`nil` = 不指定。
+    public var selectedModel: String? {
+        didSet {
+            guard selectedModel != oldValue else { return }
+            // 推理強度只能是目前模型清單裡有的。
+            if let selectedEffort, !effortChoices.contains(where: { $0.value == selectedEffort }) { self.selectedEffort = nil }
+        }
+    }
+    /// 選的推理強度;`nil` = 不指定。
+    public var selectedEffort: String?
+
+    private func resetLaunchChoices() {
+        selectedModel = nil
+        selectedEffort = nil
+    }
+
+    /// 讀啟動選項的條件變了(Agent、Shell、舊的 session)就重讀;畫面以它當 `.task(id:)`。
+    public var launchOptionsKey: LaunchOptionsKey {
+        if startsShell { return .shell }
+        if mode == .oldSession { return .oldSession(agent: selectedSession?.agentKind.map { AgentID(herdrName: $0) }) }
+        return .newChat(agent: agent)
+    }
+
+    /// 要不要重讀啟動選項的依據(型別化,不拼字串)。
+    public enum LaunchOptionsKey: Hashable, Sendable {
+        case shell
+        case newChat(agent: AgentID)
+        case oldSession(agent: AgentID?)
+    }
+
+    /// 讀目前 Agent 的啟動選項(沒有 Agent 可問、Shell、還沒選 session 時不讀)。
+    public func loadLaunchOptions() async {
+        guard !startsShell, !(mode == .oldSession && selectedSession == nil) else { return }
+        let agent = effectiveAgent
+        guard launchOptionsCache[agent] == nil else { return }
+        guard let options = await launcher.launchOptions(for: agent) else { return }
+        launchOptionsCache[agent] = options
+    }
+
+    private var currentLaunchOptions: AgentLaunchOptions? {
+        guard !startsShell, !(mode == .oldSession && selectedSession == nil) else { return nil }
+        guard let options = launchOptionsCache[effectiveAgent], options.isSupported, !options.models.isEmpty else { return nil }
+        return options
+    }
+
+    /// 模型列:有清單才出現;續接時主機說帶模型不生效就不出現。
+    public var showsModelRow: Bool {
+        guard let options = currentLaunchOptions else { return false }
+        return mode == .newChat || options.resumeAllowsModel
+    }
+
+    public var modelChoices: [AgentLaunchOptions.Model] { showsModelRow ? currentLaunchOptions?.models ?? [] : [] }
+
+    /// 沒選模型時 Agent 會用的模型的顯示名稱;主機沒回報預設就是 `nil`(畫面只寫「預設」)。
+    public var defaultModelDisplay: String? {
+        currentLaunchOptions?.model(currentLaunchOptions?.defaultModel)?.display
+    }
+
+    /// 要列推理強度的那個模型:選的,沒選就是主機回報的預設模型(不知道預設就不猜)。
+    private var effortModel: AgentLaunchOptions.Model? {
+        guard let options = currentLaunchOptions else { return nil }
+        return options.model(selectedModel ?? options.defaultModel)
+    }
+
+    public var effortChoices: [AgentLaunchOptions.Effort] { showsEffortRow ? effortModel?.efforts ?? [] : [] }
+
+    /// 推理強度列:模型有推理強度選項才出現;續接時主機說帶推理強度不生效就不出現。
+    public var showsEffortRow: Bool {
+        guard let options = currentLaunchOptions, let model = effortModel, !model.efforts.isEmpty else { return false }
+        return mode == .newChat || options.resumeAllowsEffort
+    }
+
+    public var defaultEffortDisplay: String? {
+        guard let model = effortModel, let value = model.defaultEffort else { return nil }
+        return model.efforts.first { $0.value == value }?.display
+    }
+
+    /// 選的推理強度可能被主機環境設定蓋過(只有 Claude 會是 true)。
+    public var effortMayBeIgnored: Bool { currentLaunchOptions?.effortMayBeIgnored ?? false }
 
     /// 能不能在主機上瀏覽資料夾:SSH 一開始就可以;HTTPS 要主機服務 0.12.0 以上,`loadAccess()` 查過才開(之前與不夠新時要輸入完整路徑)。
     public private(set) var canBrowseFolders: Bool
@@ -430,6 +464,7 @@ public final class NewChatModel {
     /// 資料夾瀏覽按了「使用這個資料夾」。
     public func choose(_ path: String) {
         folder = path
+        placement = .newWorkspace
         failure = nil
     }
 
@@ -441,18 +476,23 @@ public final class NewChatModel {
         if !startsShell {
             guard await integrationIsReady() else { return nil }
         }
-        var resumeSession: String?
-        var continuesLast = false
-        switch choice {
-        case .new: break
-        case .resume(let id): resumeSession = id
-        case .continueLast: continuesLast = true
+        let request: NewChatRequest
+        if mode == .oldSession {
+            guard let session = selectedSession, let cwd = session.cwd else { return nil }
+            // 續接位置自動決定:資料夾有開著的 Workspace 就在裡面新增 Tab,否則開新的 Workspace。
+            if !workspacesLoaded { await loadWorkspaces() }
+            let open = supportsExistingWorkspaces ? workspaces.first { Self.sameFolder($0.folder, cwd) } : nil
+            request = NewChatRequest(
+                folder: cwd, agent: effectiveAgent, permissionMode: supportsPermissionMode ? permissionMode : .agentDefault,
+                message: trimmedMessage, resumeSession: session.id, model: showsModelRow ? selectedModel : nil,
+                effort: showsEffortRow ? selectedEffort : nil, target: open.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace)
+        } else {
+            request = NewChatRequest(
+                folder: trimmedFolder, label: selectedWorkspace == nil ? Self.optional(workspaceName) : nil, tabLabel: Self.optional(tabName), agent: agent,
+                permissionMode: supportsPermissionMode ? permissionMode : .agentDefault,
+                message: startsShell ? "" : trimmedMessage, model: showsModelRow ? selectedModel : nil, effort: showsEffortRow ? selectedEffort : nil,
+                target: selectedWorkspace.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace, launchesShell: startsShell)
         }
-        let request = NewChatRequest(
-            folder: trimmedFolder, label: selectedWorkspace == nil ? Self.optional(workspaceName) : nil, tabLabel: Self.optional(tabName), agent: agent,
-            permissionMode: supportsPermissionMode ? permissionMode : .agentDefault,
-            message: startsShell ? "" : trimmedMessage, resumeSession: resumeSession, continuesLastSession: continuesLast,
-            target: selectedWorkspace.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace, launchesShell: startsShell)
         isStarting = true
         failure = nil
         unsentMessage = nil
@@ -471,11 +511,12 @@ public final class NewChatModel {
     /// 啟動前的 Agent 設定(#828、#1487):沒設定好就直接送啟用(沒有同意畫面)、好了才往下;預設先擋住(不先啟動)。
     /// 讀不到整合狀態(主機服務太舊、連不上)或這種 Agent 沒有整合、這支裝置不能寫主機時不擋。
     private func integrationIsReady() async -> Bool {
-        guard let integration, AgentIntegrationCatalog.isInstallable(agent), integration.canInstall else {
+        guard let integration, AgentIntegrationCatalog.isInstallable(effectiveAgent), integration.canInstall else {
             integrationBlocked = false
             return true
         }
         await integration.refreshIfNeeded()
+        let agent = effectiveAgent
         if integration.needsInstall(agent) {
             await integration.enable(agent)
         }
@@ -489,21 +530,27 @@ public final class NewChatModel {
 
     /// 開始被整合擋住時的「再試一次」:再送一次啟用。好了之後畫面接著呼叫 `start`。
     public func installIntegration() async {
-        await integration?.enable(agent)
+        await integration?.enable(effectiveAgent)
     }
 
     /// 要不要顯示整合說明卡:開始被擋住、而且目前選的 Agent 仍需要處理(換了 Agent 或已裝好就收起來)。
     public var showsIntegrationNotice: Bool {
         guard integrationBlocked, let integration else { return false }
-        return integration.needsInstall(agent) || integration.status(for: agent) == .installing
+        return integration.needsInstall(effectiveAgent) || integration.status(for: effectiveAgent) == .installing
     }
 
     /// 這個 Agent 的整合狀態(沒有接整合時為 `nil`)。
-    public var integrationStatus: AgentIntegrationStatus? { integration?.status(for: agent) }
+    public var integrationStatus: AgentIntegrationStatus? { integration?.status(for: effectiveAgent) }
 
     /// 放棄新增聊天(取消或關掉畫面):主機上建了一半、agent 沒啟動的 Workspace 或 Tab 關掉，不留只有 shell 的 Tab。
     public func discardUnstarted() async {
         await launcher.discardUnstarted()
+    }
+
+    /// 兩個資料夾路徑是同一個(主機路徑規則,見 `HostPathSyntax.isSameFolder`);任一邊不知道就不算。
+    private static func sameFolder(_ lhs: String?, _ rhs: String) -> Bool {
+        guard let lhs else { return false }
+        return HostPathSyntax.isSameFolder(lhs, rhs)
     }
 
     private static func optional(_ text: String) -> String? {

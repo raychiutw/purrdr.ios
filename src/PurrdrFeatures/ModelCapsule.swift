@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 模型膠囊(#350、#382):輸入列展開時下方一列、附加鈕右邊。顯示目前的模型與 effort 加 `▾`(不被截斷，版面給理想寬度),
@@ -31,12 +32,12 @@ struct ModelCapsule: View {
                 }
                 Text(verbatim: title)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(isDimmed ? Color.secondaryText : Color.primary)
+                    .foregroundStyle(isDimmed ? Color.palette(.inkSecondary) : Color.palette(.ink))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
@@ -57,7 +58,7 @@ struct ModelCapsule: View {
     }
 }
 
-/// 模型選擇 sheet(#384,原型 Model):模型列(名稱、一行描述、勾選)、「投入程度」列與子頁。
+/// 模型選擇 sheet(#384,原型 Model):模型列(名稱、一行描述、勾選)、「推理強度」列與子頁。
 /// medium detent(可拉到 large),關閉在左上 xmark。Agent 忙、不能切換或主機服務太舊時只顯示目前模型與原因。
 struct ModelSheet: View {
     let model: ConversationModel
@@ -78,11 +79,11 @@ struct ModelSheet: View {
     }
 }
 
-/// 「投入程度」子頁的路由(列是系統 `NavigationLink`,spec #612、#627)。
+/// 「推理強度」子頁的路由(列是系統 `NavigationLink`,spec #612、#627)。
 struct ModelEffortRoute: Hashable {}
 
 extension View {
-    /// 「投入程度」子頁的導覽目的地:模型 sheet 與聊天面板的模型頁共用。
+    /// 「推理強度」子頁的導覽目的地:模型 sheet 與聊天面板的模型頁共用。
     func modelEffortDestination(_ model: ConversationModel) -> some View {
         navigationDestination(for: ModelEffortRoute.self) { _ in
             EffortPage(model: model)
@@ -97,40 +98,47 @@ struct ModelContentView: View {
 
     var body: some View {
         List {
-            if model.canChooseModel || model.isSwitchingModel {
-                Section {
-                    Picker(String(localized: "Model"), selection: selection) {
-                        ForEach(model.modelChoices) { entry in
-                            ModelRow(entry: entry)
-                                .tag(entry.id)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .disabled(model.isSwitchingModel)
-                    .accessibilityIdentifier("model.picker")
-                }
-                Section {
-                    NavigationLink(value: ModelEffortRoute()) {
-                        LabeledContent("Effort") {
-                            HStack {
-                                if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
-                                    CatalogBadgeView(badge: badge)
-                                }
-                                Text(verbatim: model.effortDisplayName ?? "")
+            Group {
+                if model.canChooseModel || model.isSwitchingModel {
+                    Section {
+                        Picker(String(localized: "Model"), selection: selection) {
+                            if let current = model.unlistedModel {
+                                ModelRow(entry: current)
+                                    .tag(current.id)
+                            }
+                            ForEach(model.modelChoices) { entry in
+                                ModelRow(entry: entry)
+                                    .tag(entry.id)
                             }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .disabled(model.isSwitchingModel)
+                        .accessibilityIdentifier("model.picker")
                     }
-                    .disabled(model.isSwitchingModel)
-                    .accessibilityIdentifier("model.effort")
+                    Section {
+                        NavigationLink(value: ModelEffortRoute()) {
+                            LabeledContent("Effort") {
+                                HStack {
+                                    if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
+                                        CatalogBadgeView(badge: badge)
+                                    }
+                                    Text(verbatim: model.effortDisplayName ?? "")
+                                }
+                            }
+                        }
+                        .disabled(model.isSwitchingModel)
+                        .accessibilityIdentifier("model.effort")
+                    }
+                    ultracodeSection
+                    failureSection
+                } else {
+                    currentOnly
+                    ultracodeSection
+                    failureSection
                 }
-                ultracodeSection
-                failureSection
-            } else {
-                currentOnly
-                ultracodeSection
-                failureSection
             }
+            .listRow()
         }
         .appSheetList()
     }
@@ -143,18 +151,21 @@ struct ModelContentView: View {
                 Text(verbatim: model.modelSummary ?? String(localized: "Model"))
                 Spacer()
                 Image(systemName: "checkmark")
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .accessibilityHidden(true)
             }
             .accessibilityIdentifier("model.current")
         } footer: {
-            if let lock = model.modelChoiceLock {
-                Text(lock.explanation(for: .model))
-                    .accessibilityIdentifier("model.lock")
-            } else if model.modelChoices.isEmpty {
-                Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
-                    .accessibilityIdentifier("model.lock")
+            Group {
+                if let lock = model.modelChoiceLock {
+                    Text(lock.explanation(for: .model))
+                        .accessibilityIdentifier("model.lock")
+                } else if model.agentLacksModelChoice {
+                    Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
+                        .accessibilityIdentifier("model.lock")
+                }
             }
+            .sheetGlassText()
         }
     }
 
@@ -169,13 +180,16 @@ struct ModelContentView: View {
                     .disabled(lock != nil || model.isSwitchingUltracode)
                     .accessibilityIdentifier("model.ultracode")
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Puts in extra effort on this chat only. Your usual settings stay the same.")
-                    if let lock {
-                        Text(lock.explanation(for: .ultracode))
-                            .accessibilityIdentifier("model.ultracode.lock")
+                Group {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Puts in extra effort on this chat only. Your usual settings stay the same.")
+                        if let lock {
+                            Text(lock.explanation(for: .ultracode))
+                                .accessibilityIdentifier("model.ultracode.lock")
+                        }
                     }
                 }
+                .sheetGlassText()
             }
         }
     }
@@ -212,7 +226,8 @@ struct ModelContentView: View {
     private var selection: Binding<String> {
         Binding(
             get: {
-                model.switchingModelName.flatMap { model.modelCatalog.catalog.entry(named: $0)?.id } ?? model.currentModelEntry?.id ?? ""
+                model.switchingModelName.flatMap { model.modelCatalog.catalog.entry(named: $0)?.id } ?? model.currentModelEntry?.id
+                    ?? model.unlistedModel?.id ?? ""
             },
             set: { id in
                 guard let entry = model.modelChoices.first(where: { $0.id == id }) else { return }
@@ -225,54 +240,60 @@ struct ModelContentView: View {
     }
 }
 
-/// 投入程度子頁:層級勾選列(中為推薦、最高有用量提醒)。點層級請主機切換(只用在這個 session),依主機回報的結果顯示。
+/// 推理強度子頁:層級勾選列(中為推薦、最高有用量提醒)。點層級請主機切換(只用在這個 session),依主機回報的結果顯示。
 private struct EffortPage: View {
     let model: ConversationModel
 
     var body: some View {
         List {
-            if !model.effortChoices.isEmpty {
-                Section {
-                    Picker(String(localized: "Effort"), selection: selection) {
-                        ForEach(model.effortChoices, id: \.self) { level in
-                            HStack(spacing: 8) {
-                                Text(verbatim: ConversationModel.effortName(of: level) ?? level)
-                                if let badge = model.effortOption(level)?.badge {
-                                    CatalogBadgeView(badge: badge)
-                                }
-                            }
-                            .tag(level.lowercased())
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .disabled(model.isSwitchingEffort)
-                    .accessibilityIdentifier("effort.picker")
-                } footer: {
-                    explanation
-                }
-                if let failure = model.controlSwitchFailure, failure.control == .effort {
+            Group {
+                if !model.effortChoices.isEmpty {
                     Section {
-                        ErrorLabel(failure.text, area: "ModelCapsule", error: failure.errorDescriptor)
-                            .font(.footnote) // help:exempt 錯誤訊息,非說明
-                            .accessibilityIdentifier("effort.failure")
-                        if failure.canRetry {
-                            Button("Try Again") {
-                                Task { await model.retryControlSwitch() }
+                        Picker(String(localized: "Effort"), selection: selection) {
+                            ForEach(model.effortChoices, id: \.self) { level in
+                                HStack(spacing: 8) {
+                                    Text(verbatim: ConversationModel.effortName(of: level) ?? level)
+                                    if let badge = model.effortOption(level)?.badge {
+                                        CatalogBadgeView(badge: badge)
+                                    }
+                                }
+                                .tag(level.lowercased())
                             }
-                            .listAction()
-                            .disabled(model.isSwitchingEffort)
-                            .accessibilityIdentifier("effort.retry")
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .disabled(model.isSwitchingEffort)
+                        .accessibilityIdentifier("effort.picker")
+                    } footer: {
+                        Group {
+                            explanation
+                        }
+                        .sheetGlassText()
+                    }
+                    if let failure = model.controlSwitchFailure, failure.control == .effort {
+                        Section {
+                            ErrorLabel(failure.text, area: "ModelCapsule", error: failure.errorDescriptor)
+                                .font(.footnote) // help:exempt 錯誤訊息,非說明
+                                .accessibilityIdentifier("effort.failure")
+                            if failure.canRetry {
+                                Button("Try Again") {
+                                    Task { await model.retryControlSwitch() }
+                                }
+                                .listAction()
+                                .disabled(model.isSwitchingEffort)
+                                .accessibilityIdentifier("effort.retry")
+                            }
                         }
                     }
-                }
-            } else {
-                Section {
-                    Text("The host didn’t report effort levels for this model.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("effort.noOptions")
+                } else {
+                    Section {
+                        Text("The host didn’t report effort levels for this model.")
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .accessibilityIdentifier("effort.noOptions")
+                    }
                 }
             }
+            .listRow()
         }
         .appSheetList()
         .navigationTitle("Effort")
@@ -312,7 +333,7 @@ private struct ModelRow: View {
                 if let detail {
                     Text(verbatim: detail)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             if let badge = entry.badge {
@@ -332,20 +353,20 @@ private struct CatalogBadgeView: View {
             if badge.variant == .warning {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.palette(.statusNeedsYou))
                         .accessibilityHidden(true)
                     Text(verbatim: ModelCatalogText.badge(badge.message))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.palette(.ink))
                 }
             } else {
                 Text(verbatim: ModelCatalogText.badge(badge.message))
-                    .foregroundStyle(Color.secondaryText)
+                    .foregroundStyle(Color.palette(.inkSecondary))
             }
         }
         .font(.caption2.weight(.semibold))
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .background(.fill.tertiary, in: Capsule())
+        .box(Capsule())
     }
 }
 
@@ -354,8 +375,8 @@ private struct CatalogBadgeView: View {
 enum ModelCatalogText {
     static func description(for entry: ModelCatalogEntry) -> String? {
         switch entry.id {
-        case "claude-opus-5-5": String(localized: "For complex work and everyday tasks")
-        case "claude-sonnet-5-5": String(localized: "Most efficient for simpler tasks")
+        case "claude-opus-5-6", "claude-opus-5-5": String(localized: "For complex work and everyday tasks")
+        case "claude-sonnet-5-6", "claude-sonnet-5-5": String(localized: "Most efficient for simpler tasks")
         case "claude-fable-5-2": String(localized: "For your toughest challenges")
         case "claude-haiku-5-5": String(localized: "Fastest for quick answers")
         default: entry.description

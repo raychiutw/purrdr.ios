@@ -161,7 +161,7 @@ struct AgentListLoadingTests {
         let model = MergedAgentListModel()
         model.update(sources: [Self.source(Self.lab, name: "Lab", connection: labService.connection(), clock: clock)], selected: Self.lab)
         await model.load()
-        labService.fail("agents.list", code: .herdrUnavailable)
+        labService.fail("agents.list", code: .herdrError)
         await model.load()
         #expect(model.failures.map(\.host) == [Self.lab])
 

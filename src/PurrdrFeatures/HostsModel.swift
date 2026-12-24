@@ -473,7 +473,8 @@ public final class HostsModel {
             configuration = nil
         }
         let list = agentList.list(for: selected)
-        let herdrVersion = list?.snapshot?.version
+        // 空字串是「不知道」(握手時 herdr 還沒好),不顯示。
+        let herdrVersion = list?.snapshot.flatMap { $0.version.isEmpty ? nil : $0.version }
         let id = configuration?.id
         let method = configuration?.connectionMethod
         let usesHostService = configuration.map(usesHostService(_:)) ?? false
@@ -488,8 +489,12 @@ public final class HostsModel {
             switch list?.phase ?? .loading {
             case .loading: status = .connecting
             case .failed(let message): status = .offline(message: message, lastConnected: list?.updates.lastLoadedAt)
+            case .herdrNotReady(let reason): status = .herdrNotReady(reason)
             case .loaded:
-                if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
+                // 只靠其他來源列得出清單時,herdr 的提醒照樣留在主機頁(#1580)。
+                if let reason = list?.snapshot?.herdrUnreadiness {
+                    status = .herdrNotReady(reason)
+                } else if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
                     status = .herdrTooOld(version: herdrVersion)
                 } else if let id, state(for: id).readOnly.isReadOnly {
                     status = .readOnly
@@ -503,10 +508,12 @@ public final class HostsModel {
         let pairedHostService = configuration != nil && isReady
         var offlineDiagnosis: ConnectionDiagnosis?
         if case .offline = status, let error = list?.failureError {
-            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
+            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host ?? configuration?.hostService?.hostName, error: error)
         }
         return HostOverview(
-            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
+            sources: list?.updates.agentSources ?? [], offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
+            // 這支裝置的唯讀只看 `HostState`,和 herdr 好不好無關(herdr 沒好時狀態不是 `.readOnly`,#1580)。
+            isReadOnlyDevice: id.map { state(for: $0).readOnly.isReadOnly } ?? false, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
@@ -590,6 +597,17 @@ public final class HostsModel {
         }
     }
 
+    /// 立刻重讀這台主機的清單(herdr 更新完之後版本在清單裡)。
+    package func rereadSnapshot(of hostID: UUID) async {
+        await agentList.list(for: .host(hostID))?.updates.load()
+    }
+
+    /// 下拉重新整理:herdr 太舊時重讀清單(使用者在主機上照指令更新之後,畫面請他下拉)。
+    package func rereadIfHerdrOutdated(_ overview: HostOverview) async {
+        guard overview.herdrNeedsUpdate, case .host(let id) = overview.host else { return }
+        await rereadSnapshot(of: id)
+    }
+
     /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案 tab 顯示空狀態。
     public var hasNoHostToShow: Bool { hosts.isEmpty && !isDemoMode }
 
@@ -638,7 +656,7 @@ public final class HostsModel {
         let candidates = routes.compactMap { route -> ConversationPrefetcher.Candidate? in
             guard let agent = members[route.host]?.list.updates.snapshot?.agents.first(where: { $0.paneID == route.paneID }),
                   let target = agent.transcriptTarget else { return nil }
-            return ConversationPrefetcher.Candidate(route: route, target: target, signature: "\(target.sessionKey)|\(agent.status)")
+            return ConversationPrefetcher.Candidate(route: route, target: target, signature: "\(target.key.stamp)|\(agent.status)")
         }
         await prefetcher.prefetch(candidates)
     }
@@ -1166,7 +1184,7 @@ public final class HostsModel {
     /// 所以測試端拿不到 `Retirement` 把手;「結算後才寫進 `deviceKeyLeftBehind`」這一步是 model 自己的。
     @ObservationIgnored package private(set) var removalSettlement: Task<Void, Never>?
 
-    /// 重新配對時配到不是同一台主機:剛拿到、不會存下的中繼權杖,經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
+    /// 配對到不是同一台主機或存檔失敗:剛拿到、不會存下的中繼權杖,經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
     /// 撤銷的意圖屬於擁有主機清單的這個 model,不寫在畫面組裝層。
     package func discardUnwantedRelayToken(host: UUID, connection: ConnectionID, address: RelayAddress, token: String, appKey: String) {
         connectionCredentials.retire(
@@ -1395,6 +1413,11 @@ public final class HostsModel {
         return .chat(ChatRoute(host: .host(id), paneID: paneID))
     }
 
+    /// 點通知開出的聊天是不是已經不在主機上(讀一次新的清單);讀不到主機時不下結論。
+    package func conversationIsGone(_ route: ChatRoute) async -> Bool {
+        await member(for: route.host).list.updates.readNow()?.conversationIsGone(paneID: route.paneID) == true
+    }
+
     /// 通知配對對得上、而且還在列表上的主機。
     private func pairedHostID(of route: PushRoute, pairings: any PushPairingStore) -> UUID? {
         pairings.host(forKeyHash: route.keyHash).flatMap(UUID.init(uuidString:)).flatMap { id in
@@ -1606,6 +1629,9 @@ public final class HostsModel {
         hostStates[id] ?? HostState()
     }
 
+    /// 這台已存主機的唯讀狀態(聊天與主機頁共用)。
+    package func readOnlyTracker(for id: UUID) -> ReadOnlyDeviceTracker { ensureState(for: id).readOnly }
+
     /// 取得(沒有就建立)這台已存主機的狀態。只在改狀態與建成員時呼叫,不在畫面計算裡。
     private func ensureState(for id: UUID) -> HostState {
         if let existing = hostStates[id] { return existing }
@@ -1716,7 +1742,14 @@ public final class HostsModel {
         let member = makeMemberConnections(host)
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
-        member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
+        member.list.updates.onSnapshot = { [weak queue, weak self] snapshot in
+            queue?.receive(snapshot)
+            // 通知要寫得出來源名稱(#1604):主機回報的來源交給 App Group 對應表。
+            if case .host(let id) = host {
+                let names = Dictionary(snapshot.agentSources.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+                self?.pushService?.updateSourceNames(names, forHost: id.uuidString)
+            }
+        }
         member.list.updates.onConnected = { [weak member, weak self] in
             member?.connectionEstablished()
             if case .host(let id) = host, let self {
@@ -1859,6 +1892,16 @@ public final class HostsModel {
     public func canRemoveConnection(_ connection: ConnectionID, of id: UUID) -> Bool {
         guard let host = hosts.first(where: { $0.id == id }) else { return false }
         return host.connections.count > 1 && host.connections.contains { $0.id == connection }
+    }
+
+    enum ConnectionRemoval: Equatable {
+        case connectionOnly
+        case wholeHost(HostDeletionRequest)
+    }
+
+    func connectionRemoval(of connection: ConnectionID, on id: UUID) -> ConnectionRemoval? {
+        guard let host = hosts.first(where: { $0.id == id }), host.connections.contains(where: { $0.id == connection }) else { return nil }
+        return canRemoveConnection(connection, of: id) ? .connectionOnly : .wholeHost(HostDeletionRequest(id: id, name: host.name))
     }
 
     /// 刪一組連線方式:最後一組不能刪。刪掉的那組的裝置權杖清掉並請主機撤銷(HTTPS 直接撤銷;SSH 組經臨時橋接、中繼組連同後台配對,
@@ -2080,7 +2123,10 @@ public final class HostsModel {
     private func commitLocalConnectionChange(_ updated: HostConfiguration) throws {
         // 連線中途改備援設定、順序:不打斷正在用的那條,引擎從現在用的那組接手(掉線後才從頭試)。
         let live = failovers[updated.id]?.engine.active ?? hosts.first(where: { $0.id == updated.id })?.currentConnectionID
-        let wasConnected = agentList.list(for: .host(updated.id))?.phase == .loaded
+        let wasConnected = switch agentList.list(for: .host(updated.id))?.phase {
+        case .loaded, .herdrNotReady: true
+        case .loading, .failed, nil: false
+        }
         try store.save(updated)
         replaceHost(updated)
         failovers[updated.id] = nil
@@ -2221,14 +2267,27 @@ public struct HostOverview: Equatable, Sendable {
         case needsReconfirmation
         /// herdr 低於 0.9.5。
         case herdrTooOld(version: String)
+        /// 連得上,但 herdr 還沒準備好(#1580):不是離線。
+        case herdrNotReady(HerdrUnreadiness)
     }
 
+    /// 主機上已設定的其他對話來源(herdr 以外)與狀態;沒設定是空陣列(#1603)。
+    package var sources: [AgentSourceStatus] = []
+    /// `sources` 是不是現在讀得到的狀態;連線中、離線時留著的是上次讀到的。
+    package var sourcesAreCurrent: Bool {
+        switch status {
+        case .demo, .online, .readOnly, .herdrTooOld, .herdrNotReady: true
+        case .connecting, .needsPairing, .needsReconfirmation, .offline: false
+        }
+    }
     /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
     package var offlineDiagnosis: ConnectionDiagnosis?
     public var host: HostSelection
     public var name: String
     public var icon: HostIcon
     public var status: Status
+    /// 這支裝置是唯讀。狀態可能是別的值(例如 herdr 還沒好),畫面一律讀這裡,不比 `status`。
+    package var isReadOnlyDevice: Bool
     /// 連線方式;範例主機是 `nil`。
     public var connection: HostConfiguration.ConnectionMethod?
     /// 主機上 herdr 回報的版本(讀到快照之後)。

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 主機頁上的「主機服務」導覽列(#855):右側顯示已安裝的版本,點進子頁。
@@ -50,18 +51,24 @@ struct HostServicePage: View {
                         PairedDevicesRows(model: devices)
                     } header: {
                         Text("Paired Devices")
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRow()
         }
         .appGroupedList()
+        .pairedDevicesClearingSheet(models.pairedDevices)
         .task {
             if removal == nil, let host = hosts.hosts.first(where: { $0.id == hostID }), let installer = hosts.hostServiceInstaller(for: host) {
                 removal = HostServiceRemovalModel(installer: installer)
             }
             await models.pairedDevices?.load()
+        }
+        // 清除授權時逾時或斷線後,主機又連得上就重讀清單,看實際清掉了沒有。
+        .onChange(of: hosts.overview(for: .host(hostID))?.status) { _, status in
+            guard status == .online || status == .readOnly else { return }
+            Task { await models.pairedDevices?.hostBecameReachable() }
         }
         // 安裝或更新的 sheet 關閉後重讀版本(裝好了就看得到新版本)。
         .onChange(of: flow.hostServiceInstallHost) { old, new in
@@ -81,7 +88,7 @@ struct HostServicePage: View {
                 if isReadOnly {
                     Text("Read-only devices can’t change this")
                         .font(.footnote) // help:exempt 唯讀裝置的停用原因
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("hosts.readOnly")
                 }
             } label: {
@@ -91,7 +98,7 @@ struct HostServicePage: View {
             // UI 測試以標籤文字「More Options」找展開鈕。
         } header: {
             Text("Maintenance")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -179,7 +186,7 @@ struct HostNameAndAppearancePage: View {
                     HostIconGrid(selection: iconBinding)
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRow()
         }
         .appGroupedList()
         .onDisappear {

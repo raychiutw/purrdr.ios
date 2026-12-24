@@ -7,7 +7,7 @@ import PurrdrTestSupport
 import Security
 import Testing
 
-/// 假的配對與撤銷 HTTPS 請求：配對碼 `K7QM-2XPA` 換得 `token-paired`,`OLD0-CODE` 過期;記錄每個請求。
+/// 假的配對與撤銷 HTTPS 請求：配對碼 `K7QM-2XPA` 換得待核准的 `token-paired`、第一次查狀態就核准,`OLD0-CODE` 過期;記錄每個 POST 請求。
 final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
     struct Request: Equatable {
         var url: URL
@@ -17,20 +17,47 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
 
     private let lock = NSLock()
     private var recorded: [Request] = []
+    let host = PairingHostSide()
 
     var requests: [Request] { lock.withLock { recorded } }
+    var presentation = TLSPresentation.trusted
+    var hostKey: TLSKeyFingerprint?
+    private(set) var pairPins: [TLSKeyFingerprint?] = []
 
-    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
+    func presentedTLS(of url: URL) async -> TLSPresentation { lock.withLock { presentation } }
+
+    func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try lock.withLock {
+            if url.path() == "/v1/pair" { pairPins.append(tlsPin) }
+            if let hostKey, let tlsPin, hostKey != tlsPin { throw HostServiceError.tlsKeyChanged }
+        }
+        return try respond(url, bearerToken: bearerToken, body: body, tlsPin: tlsPin)
+    }
+
+    func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await get(url, bearerToken: bearerToken)
+    }
+    var pairCount: Int { requests.count { $0.url.path() == "/v1/pair" } }
+
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        guard let response = host.respond(to: url, body: nil, deviceToken: "token-paired") else { throw HostServiceError.unexpectedResponse }
+        return response
+    }
 
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
+        try respond(url, bearerToken: bearerToken, body: body, tlsPin: nil)
+    }
+
+    private func respond(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) throws -> HostServiceHTTPResponse {
         // 本文有布林欄位(`device_approval`,#904):只留字串欄位給既有的斷言。
         let fields = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?.compactMapValues { $0 as? String }
         lock.withLock { recorded.append(Request(url: url, bearerToken: bearerToken, body: fields)) }
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
+        if url.path() == "/v1/pair/reveal" || fields?["pairing_code"] == "K7QM-2XPA",
+            let response = host.respond(to: url, body: body, tlsPin: tlsPin, deviceToken: "token-paired") {
+            return response
+        }
         switch fields?["pairing_code"] {
-        case "K7QM-2XPA":
-            return HostServiceHTTPResponse(
-                status: 200, body: Data(#"{"device_id":"d1","device_token":"token-paired","read_only":false}"#.utf8))
         case "OLD0-CODE":
             return HostServiceHTTPResponse(
                 status: 401, body: Data(#"{"type":"error","code":"pairing_code_expired","message":"pairing code expired"}"#.utf8))
@@ -50,7 +77,7 @@ final class HostServiceConnections {
 
     func access(tokens store: any DeviceTokenStore = InMemoryDeviceTokenStore(), http: FakeHostServiceHTTP = FakeHostServiceHTTP())
         -> HostServiceAccess {
-        HostServiceAccess.ungated(tokens: store, pairing: HostServicePairing(http: http), deviceName: "Ray 的 iPhone") { address, token in
+        HostServiceAccess.ungated(tokens: store, pairing: HostServicePairing.untimed(http: http), deviceName: "Ray 的 iPhone") { address, token in
             self.addresses.append(address)
             self.tokens.append(try? token.peek())
             return self.connections.isEmpty ? FakeHostConnection() : self.connections.removeFirst()
@@ -91,7 +118,8 @@ struct HTTPSHostEditorTests {
         #expect(check.agentCount == 3)
         #expect(check.readOnly == false)
         #expect(http.requests.first?.url.absoluteString == "https://studio.tail1234.ts.net/v1/pair")
-        #expect(http.requests.first?.body == ["pairing_code": "K7QM-2XPA", "device_name": "Ray 的 iPhone"])
+        let commitment = try #require(http.host.commitment)
+        #expect(http.requests.first?.body == ["pairing_code": "K7QM-2XPA", "device_name": "Ray 的 iPhone", "commitment": commitment])
         #expect(connections.addresses == [Self.address])
         #expect(connections.tokens == ["token-paired"])
         #expect(model.canSave)
@@ -114,7 +142,7 @@ struct HTTPSHostEditorTests {
         await model.test()
         await model.test()
 
-        #expect(http.requests.count == 1)
+        #expect(http.pairCount == 1)
         #expect(connections.tokens == ["token-paired", "token-paired"])
     }
 
@@ -243,7 +271,7 @@ struct HTTPSHostEditorTests {
 
         model.discardUnsavedPairing()
 
-        try await waitUntil { http.requests.count == 2 }
+        try await waitUntil { http.requests.last?.url.path() == "/v1/revoke" }
         #expect(http.requests.last == .init(url: Self.address.revokeURL, bearerToken: "token-paired", body: nil))
     }
 
@@ -471,7 +499,7 @@ struct HTTPSDeviceTokenRejectionTests {
         let hostOffline = HostErrorText.message(for: HostServiceError.unreachable)
 
         #expect(notOnTailnet == String(localized: "Tailscale is off on this device. Turn it on, then try again."))
-        #expect(hostOffline == String(localized: "The host didn’t answer. Make sure it’s awake and connected to Tailscale."))
+        #expect(hostOffline == String(localized: "The host didn’t answer. Make sure it’s awake. If you use Tailscale, make sure it’s on for both devices."))
     }
 
     @Test("協定版本不相容：說明要更新的是主機服務還是 Purrdr;herdr 太舊時說明更新 herdr")

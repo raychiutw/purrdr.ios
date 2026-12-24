@@ -23,6 +23,8 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoDeviceApprovalMany", .deviceApprovalMany),
         ("-demoDeviceApprovalLater", .deviceApprovalLater),
         ("-demoCodexRequests", .codexRequests),
+        ("-demoBackgroundAgents", .backgroundAgents), ("-demoBranch", .branch),
+        ("-demoHerdrMissing", .herdrMissing), ("-demoHerdrSetupFails", .herdrSetupFails),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。
@@ -61,6 +63,10 @@ struct LaunchConfigurationLegacyParityTests {
         ("-uiTesting", [], { $0.isUITesting }),
         ("-demoCompanions", [], { $0.showsDemoCompanions }),
         ("-selectDemo", [], { $0.selectsDemo }),
+        ("-demoAgentSources", [], { $0.demoAgentSource == .connected }),
+        ("-demoAgentSourceNotRunning", [], { $0.demoAgentSource == .notRunning }),
+        ("-demoAgentSourceReconnect", [], { $0.demoAgentSource == .reconnectRequired }),
+        ("-demoAgentSourceUnsupported", [], { $0.demoAgentSource == .unsupportedVersion }),
         ("-demoOutdatedHostService", [], { $0.hostServiceIsOutdated }),
         ("-uiTestingNoHosts", [], { $0.hasNoHosts }),
         ("-seedDataUsage", [], { $0.seedsDataUsage }),
@@ -104,6 +110,7 @@ struct LaunchConfigurationLegacyParityTests {
         for (flag, option) in seeds { #expect(parse([flag]).seededHosts == option, "\(flag)") }
         #expect(parse(seeds.map(\.0)).seededHosts == seeds.reduce(into: LaunchConfiguration.SeededHosts()) { $0.formUnion($1.1) })
         #expect(parse(["-uiTestingPairingScan"]).pairingScan == .simulated)
+        #expect(parse(["-uiTestingPairingScanAtHome"]).pairingScan == .simulatedAtHome)
         #expect(parse(["-uiTestingCameraDenied"]).pairingScan == .cameraDenied)
         #expect(parse(["-uiTestingPairingScan", "-uiTestingCameraDenied"]).pairingScan == .cameraDenied)
         #expect(parse(["-uiTestingRecentPhotos"]).recentPhotos == .few)
@@ -117,7 +124,7 @@ struct LaunchConfigurationLegacyParityTests {
             .union(Self.booleans.map(\.flag))
             .union([
                 "-seedHost", "-seedUnreachableHost", "-seedUnpairedHTTPSHost", "-seedPairedHTTPSHost", "-demoFailover",
-                "-uiTestingPairingScan", "-uiTestingCameraDenied", "-uiTestingRecentPhotos", "-uiTestingAnimations",
+                "-uiTestingPairingScan", "-uiTestingPairingScanAtHome", "-uiTestingCameraDenied", "-uiTestingRecentPhotos", "-uiTestingAnimations",
             ])
         let legacyAll = Set(LaunchFlag.allCases.map(\.rawValue))
         #expect(legacyAll.subtracting(covered).isEmpty, "\(legacyAll.subtracting(covered).sorted())")

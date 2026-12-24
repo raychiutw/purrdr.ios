@@ -29,6 +29,16 @@ extension View {
         self
         #endif
     }
+
+    /// 同上,但會在同一個畫面上切換:不分支,切換時內容不重建。
+    @ViewBuilder
+    func hidesNavigationTitle(when hidden: Bool) -> some View {
+        #if os(iOS)
+        toolbar(removing: hidden ? .title : nil)
+        #else
+        self
+        #endif
+    }
 }
 
 private struct HidesCollapsedTitle: ViewModifier {

@@ -47,11 +47,11 @@ struct WindowDetailContent: View {
     var body: some View {
         if let route, let title = hosts.agentList.terminalTitle(of: route) {
             // agent 以外的 pane(Spaces 的終端機列、版面圖的終端機方塊):開它的 Pane 終端機(#40)。
-            PaneTerminalScreen(model: hosts.member(for: route.host).terminal(paneID: route.paneID, title: title))
+            PaneTerminalScreen(model: hosts.member(for: route.host).terminal(paneID: route.paneID, title: title, sizing: .deviceOwned))
         } else if let route {
             ConversationScreen(
                 model: hosts.member(for: route.host).conversation(route, sessionID: hosts.agentList.sessionID(of: route)),
-                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1) }, window: navigation, route: route,
+                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1, sizing: $2) }, window: navigation, route: route,
                 // 上次用的模式(聊天或終端機,#1193);切換時即時記下。
                 initialMode: hosts.chatMode(for: route), modeChanged: { hosts.setChatMode($0, for: route) })
                 .environment(\.usageHost, route.host)
@@ -59,6 +59,7 @@ struct WindowDetailContent: View {
             ContentUnavailableView("Select a Chat", systemImage: "bubble.left.and.bubble.right")
                 .emptyStateLabels()
                 .accessibilityIdentifier("detail.empty")
+                .scrollableEmptyState()
         }
     }
 }
@@ -92,6 +93,7 @@ public struct PaneWindowView: View {
                 .emptyStateLabels()
                 .navigationTitle(window.title)
                 .hidesCollapsedTitle()
+                .scrollableEmptyState()
             }
             }
             .appNavigationBackground()
@@ -110,7 +112,7 @@ private struct PaneWindowContent: View {
         case .chat:
             ConversationScreen(
                 model: hosts.member(for: route.host).conversation(route, sessionID: window.sessionID),
-                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1) },
+                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1, sizing: $2) },
                 initialMode: hosts.chatMode(for: route), modeChanged: { hosts.setChatMode($0, for: route) })
             .environment(\.usageHost, route.host)
             // 「需要你」橫幅(#539):自己的聊天不算;點了在主視窗開那個聊天並帶到前面,沒有主視窗就開新的 Pane 視窗。
@@ -119,7 +121,7 @@ private struct PaneWindowContent: View {
             .onAppear { hosts.agentList.chatAppeared(route) }
             .onDisappear { hosts.agentList.chatDisappeared(route) }
         case .terminal:
-            PaneTerminalScreen(model: hosts.member(for: route.host).terminal(paneID: route.paneID, title: window.title))
+            PaneTerminalScreen(model: hosts.member(for: route.host).terminal(paneID: route.paneID, title: window.title, sizing: .deviceOwned))
         }
     }
 

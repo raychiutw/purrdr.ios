@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 提問卡(#807):題目與選項在對話列表裡隨訊息捲動;頁籤與動作固定在底部(`QuestionDock`),取代輸入框。
@@ -9,6 +10,10 @@ struct QuestionCard: View {
     let card: AgentRequestCard
     /// 只能到終端機回答時,卡片下方的 Agent 整合與 Claude Code hook 入口要用的聊天(沒有就不顯示入口)。
     var conversation: ConversationModel?
+    /// 這張請求不能在這裡答時的來源顯示名稱:只顯示題目與去哪裡答,不給動作。
+    var answerElsewhere: String?
+    /// 其他對話來源的顯示名稱;herdr 的聊天是 `nil`。
+    var sourceName: String?
 
     var body: some View {
         if let content = card.request.question {
@@ -17,7 +22,7 @@ struct QuestionCard: View {
                 if card.isAwaiting {
                     awaiting(content)
                 } else if let resolution = card.resolution {
-                    QuestionResolutionView(resolution: resolution)
+                    QuestionResolutionView(resolution: resolution, place: sourceName)
                 }
             }
         }
@@ -34,14 +39,21 @@ struct QuestionCard: View {
             let source = position.source
             Text("Waiting \(position.index) of \(position.total) · From session \(source)")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("question.queue")
         }
     }
 
     @ViewBuilder
     private func awaiting(_ content: HostServiceProtocol.QuestionContent) -> some View {
-        if content.terminalOnly == true || !requests.supportsQuestions {
+        if let answerElsewhere {
+            ForEach(content.questions.indices, id: \.self) { index in
+                Text(verbatim: content.questions[index].question)
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            AgentRequestNote(text: AnswerAtSourceHint.text(name: answerElsewhere), identifier: "question.answerAtSource")
+        } else if content.terminalOnly == true || !requests.supportsQuestions {
             QuestionTerminalOnlyView(content: content, conversation: conversation)
         } else if let model = requests.questionCardModel(forRequest: card.id) {
             QuestionStepView(model: model)
@@ -63,7 +75,7 @@ private struct QuestionTerminalOnlyView: View {
             }
             Text("Answer this in the terminal.")
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("question.terminalOnly")
             if let conversation {
                 TerminalAnswerIntegrationOffer(model: conversation)
@@ -75,13 +87,14 @@ private struct QuestionTerminalOnlyView: View {
 /// 提問結束後的結果:自己送出被採用、已在主機上回答(顯示實際答案)、沒送出或還沒確認。
 private struct QuestionResolutionView: View {
     let resolution: AgentRequestResolution
+    var place: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let text = Self.text(for: resolution) {
+            if let text = Self.text(for: resolution, at: place) {
                 Text(verbatim: text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
             if case .answeredElsewhere(let actual) = resolution {
@@ -96,14 +109,14 @@ private struct QuestionResolutionView: View {
     }
 
     /// 已回答的卡片直接收掉、沒有說明(`nil`);別處先答、逾時、不再等、無法確認才留著說明。
-    static func text(for resolution: AgentRequestResolution) -> String? {
+    static func text(for resolution: AgentRequestResolution, at place: String?) -> String? {
         switch resolution {
         case .answered, .answeredOnTerminal: nil
-        case .answeredElsewhere: String(localized: "Already answered on the host.")
-        case .timedOut: String(localized: "Timed out. Check the terminal to see what happened.")
+        case .answeredElsewhere, .permissionAnsweredElsewhere: String(localized: "Already answered on the host.")
+        case .timedOut: ApprovalResolutionText.timedOut(at: place)
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         // `.deniedReasonNotDelivered` 是權限專屬結果、提問卡不會出現;萬一出現也不說「答案已採用」。
-        case .unconfirmed, .deniedReasonNotDelivered: String(localized: "Couldn’t confirm the answer. Check the terminal.")
+        case .unconfirmed, .deniedReasonNotDelivered: ApprovalResolutionText.unconfirmed(at: place)
         }
     }
 }
@@ -156,7 +169,7 @@ private struct QuestionPageView: View {
         let position = String(localized: "Question \(index + 1) of \(total)")
         return Text(verbatim: "\(position) · \(kind)")
             .font(.footnote)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .accessibilityLabel(Text(verbatim: "\(position), \(kind)"))
     }
 
@@ -191,6 +204,7 @@ private struct QuestionPageView: View {
             }
         }
         .font(.footnote)
+        .foregroundStyle(.palette(.accentText))
         .padding(.leading, 14)
         if isExpanded {
             ScrollView(.horizontal) {
@@ -200,7 +214,7 @@ private struct QuestionPageView: View {
                     .textSelection(.enabled)
                     .padding(8)
             }
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
+            .box(cornerRadius: 8)
             .accessibilityIdentifier("question.preview.\(option)")
         }
     }
@@ -223,7 +237,7 @@ private struct QuestionPageView: View {
                 .lineLimit(2...8)
                 .inputFieldTint()
                 .padding(10)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+                .requestField()
                 .accessibilityIdentifier("question.customInput")
         }
     }
@@ -250,7 +264,7 @@ private struct QuestionOptionLabel: View {
                 if let detail, !detail.isEmpty {
                     Text(verbatim: detail)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -261,11 +275,11 @@ private struct QuestionOptionLabel: View {
                 .frame(width: RequestCardMetrics.accessorySize, height: RequestCardMetrics.accessorySize)
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(Color.primary)
+        .foregroundStyle(.palette(.ink))
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity, minHeight: RequestCardMetrics.optionHeight, alignment: .leading)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+        .box(cornerRadius: RequestCardMetrics.optionCornerRadius)
         .contentShape(.rect)
     }
 }
@@ -286,7 +300,7 @@ private struct QuestionReviewView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: question)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .multilineTextAlignment(.leading)
                     Text(verbatim: answer)
                         .multilineTextAlignment(.leading)
@@ -295,7 +309,7 @@ private struct QuestionReviewView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
+                .box(cornerRadius: RequestCardMetrics.optionCornerRadius)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: question))
                 .accessibilityValue(Text(verbatim: answer))
@@ -313,28 +327,32 @@ private struct QuestionReviewView: View {
 struct QuestionDock: View {
     let requests: AgentRequestsModel
     let card: AgentRequestCard
+    /// 嵌在卡片下方(快速回覆 sheet)時不鋪底部列的 `.bar` 背景與水平內距,跟著卡片排版。
+    var isEmbedded = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let model = requests.questionCardModel(forRequest: card.id), card.request.question?.terminalOnly != true {
-                QuestionDockContent(requests: requests, model: model, isLarge: dynamicTypeSize.isAccessibilitySize)
-            } else {
+                QuestionDockContent(requests: requests, card: card, model: model, isLarge: dynamicTypeSize.isAccessibilitySize)
+            } else if !isEmbedded {
+                // 嵌在卡片下方時,卡片本身(`QuestionTerminalOnlyView`)已經說明,不重複同一句。
                 Text("Answer this in the terminal.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, isEmbedded ? 0 : 16)
+        .padding(.vertical, isEmbedded ? 0 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.bar)
+        .background { if !isEmbedded { Rectangle().fill(.bar) } }
         .accessibilityIdentifier("question.dock")
     }
 }
 
 private struct QuestionDockContent: View {
     let requests: AgentRequestsModel
+    let card: AgentRequestCard
     let model: QuestionCardModel
     let isLarge: Bool
 
@@ -364,6 +382,12 @@ private struct QuestionDockContent: View {
             dockNote(String(localized: "The screen changed. Look at the latest options."))
         } else if model.failure == .sendFailed {
             dockNote(String(localized: "Couldn’t send. Your answers are kept. Try again."))
+        } else if model.failure == .requestChanged {
+            dockNote(String(localized: "This request has changed. Look at the latest one."))
+        } else if case .rejected(let message)? = model.failure {
+            dockNote(message)
+        } else if requests.isAnswerUnproven(card.id) {
+            dockNote(AnswerAtSourceHint.unprovenText)
         } else if session.isReview, !session.canSendAnswer {
             let numbers = session.unansweredNumbers.map(String.init).joined(separator: ", ")
             dockNote(String(localized: "Not answered yet: \(numbers)"))
@@ -373,7 +397,7 @@ private struct QuestionDockContent: View {
     private func dockNote(_ text: String) -> some View {
         Text(verbatim: text)
             .font(.footnote)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -406,11 +430,13 @@ private struct QuestionDockContent: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(minWidth: 44, minHeight: 44)
-            .background(session.step == step ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.fill.tertiary), in: Capsule())
+            .box(Capsule())
+            // 目前這一題加粗的主要文字色邊框:靠外形分辨,不只靠顏色。
+            .overlay { if session.step == step { Capsule().strokeBorder(.palette(.ink), lineWidth: 2) } }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.primary)
+        .foregroundStyle(.palette(.ink))
         .disabled(!model.canEdit)
         .accessibilityLabel(isReviewTab ? Text("Review") : Text("Question \(step + 1)"))
         .accessibilityValue(isAnswered ? Text("Answered") : Text(verbatim: ""))
@@ -435,11 +461,13 @@ private struct QuestionDockContent: View {
                 await model.discuss(note: nil)
             }
         }
-        dockButton(
-            model.offersDiscuss ? String(localized: "Cancel Question") : String(localized: "Skip"),
-            id: "cancel", isProminent: false, isEnabled: model.canSend
-        ) {
-            await model.cancel()
+        if model.offersCancel {
+            dockButton(
+                model.offersDiscuss ? String(localized: "Cancel Question") : String(localized: "Skip"),
+                id: "cancel", isProminent: false, isEnabled: model.canSend
+            ) {
+                await model.cancel()
+            }
         }
     }
 
@@ -470,7 +498,7 @@ private struct DockButtonStyle: ViewModifier {
         if isProminent {
             content.filledProminentButtonStyle()
         } else {
-            content.buttonStyle(.bordered).tint(Color.secondary)
+            content.buttonStyle(.bordered).tint(.palette(.inkSecondary))
         }
     }
 }
@@ -483,12 +511,15 @@ struct ConversationBottomBar: View {
     var body: some View {
         VStack(spacing: 6) {
             if let requests = model.agentRequests {
-                OtherAgentsWaitingRow(requests: requests, paneID: model.paneID, label: model.paneLabel)
+                OtherAgentsWaitingRow(
+                    requests: requests, paneID: model.paneID, label: model.paneLabel,
+                    answerElsewhere: { model.sourceNameWithoutAnswer(paneID: $0) }, sourceName: { model.sourceName(paneID: $0) })
             }
-            if let requests = model.agentRequests, requests.blocksMessageSending(paneID: model.paneID),
+            if let requests = model.agentRequests, !model.features.answerAtSource, requests.blocksMessageSending(paneID: model.paneID),
                 let card = requests.awaitingQuestionCard(forPane: model.paneID)
             {
                 QuestionDock(requests: requests, card: card)
+                    .id(card.id)
             } else {
                 ComposerBar(model: model, conversationHeight: conversationHeight)
             }
@@ -520,17 +551,17 @@ struct QuestionResultLinesView: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "questionmark.bubble")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 if !line.question.isEmpty {
                     Text(verbatim: line.question)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 Text(verbatim: line.text)
                     .font(.subheadline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
             }
             .fixedSize(horizontal: false, vertical: true)
         }

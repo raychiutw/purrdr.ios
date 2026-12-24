@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+@testable import PurrdrDesign
 import Testing
 
 @testable import PurrdrFeatures
@@ -135,24 +136,25 @@ struct ChatRowRedesignTests {
 
     // MARK: 狀態色
 
-    @Test("需要你的深橙狀態文字色:一般對比 ≥ 4.5:1、增加對比 ≥ 7:1")
+    @Test("需要你的深橙狀態文字色:對清單列底一般對比 ≥ 4.5:1、增加對比 ≥ 7:1")
     func needsYouColorReadable() {
-        AccessibleColorsTests.expectReadable(AccessibleColors.statusNeedsYou)
+        Self.expectReadableOnList(.statusNeedsYou)
     }
 
-    @Test("工作中的狀態文字就是主色:深色 ≥ 4.5:1、增加對比 ≥ 7:1(淺色一般外觀的綠是知情取捨,#1416)")
+    @Test("工作中的狀態文字是 status-working:淺色深一階的綠,對清單列底 ≥ 4.5:1、增加對比 ≥ 7:1(深色增加對比是主色高對比值)")
     func workingColorReadable() {
-        #expect(AccessibleColors.statusWorking.light == AccessibleColors.accent.light && AccessibleColors.statusWorking.dark == AccessibleColors.accent.dark)
-        AccessibleColorsTests.expectReadable(AccessibleColors.statusWorking, isBrandGreen: true)
+        Self.expectReadableOnList(.statusWorking)
+        #expect(Token.statusWorking.values.dark == Token.accent.values.dark)
     }
 
-    @Test("需要你的色值與設計稿 A2 一致(淺 #9A4A00、深 #FFB35C);主色本身不變")
-    func statusColorsMatchDesign() throws {
-        #expect(AccessibleColors.statusNeedsYou.light == ThemeColor(red: 0x9A, green: 0x4A, blue: 0x00))
-        #expect(AccessibleColors.statusNeedsYou.dark == ThemeColor(red: 0xFF, green: 0xB3, blue: 0x5C))
-        let accent = try AccentColorTests.accentColorAsset()
-        #expect(accent.light == BrandColor.light)
-        #expect(accent.dark == BrandColor.dark)
+    static func expectReadableOnList(_ token: Token) {
+        for isDark in [false, true] {
+            for highContrast in [false, true] {
+                let ratio = token.values.value(isDark: isDark, highContrast: highContrast)
+                    .contrastRatio(with: Token.surfaceList.values.value(isDark: isDark, highContrast: highContrast))
+                #expect(ratio >= (highContrast ? 7 : 4.5), "\(token.rawValue) 深色 \(isDark) 高對比 \(highContrast):\(ratio)")
+            }
+        }
     }
 
     // MARK: 篩選圖示

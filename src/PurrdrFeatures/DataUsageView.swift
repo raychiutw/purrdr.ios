@@ -2,6 +2,7 @@ import Accessibility
 import Charts
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 流量 tab 的入口:進頁面時才建立 model。
@@ -57,13 +58,16 @@ public struct DataUsageView: View {
                     footnote
                 }
             } else {
-                Section { chartCard }
-                hostsSection
-                Section {
-                    resetButton
-                } footer: {
-                    footnote
+                Group {
+                    Section { chartCard }
+                    hostsSection
+                    Section {
+                        resetButton
+                    } footer: {
+                        footnote
+                    }
                 }
+                .listRow()
             }
         }
         .appGroupedList()
@@ -142,7 +146,7 @@ public struct DataUsageView: View {
             ForEach(shown, id: \.self) { kind in
                 HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 3).fill(kind.color).frame(width: 10, height: 10).accessibilityHidden(true)
-                    Text(kind.title).font(.caption).foregroundStyle(.secondaryText)
+                    Text(kind.title).font(.caption).foregroundStyle(.palette(.inkSecondary))
                 }
             }
         }
@@ -159,7 +163,7 @@ public struct DataUsageView: View {
                 ForEach(bar.segments, id: \.kind) { segment in
                     if model.category != .total {
                         Text(verbatim: "\(segment.kind.title) \(DataUsageFormat.bytes(segment.bytes))")
-                            .font(.caption).foregroundStyle(.secondaryText)
+                            .font(.caption).foregroundStyle(.palette(.inkSecondary))
                     }
                 }
             }
@@ -168,7 +172,7 @@ public struct DataUsageView: View {
             .accessibilityIdentifier("dataUsage.selection")
         } else {
             Text("Tap a bar to see that day.")
-                .font(.caption).foregroundStyle(.secondaryText)
+                .font(.caption).foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -255,15 +259,15 @@ private struct SummaryTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondaryText)
+            Text(title).font(.caption).foregroundStyle(.palette(.inkSecondary))
             Text(DataUsageFormat.bytes(summary.total))
                 .font(.title.weight(.bold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
             Text("Cellular \(DataUsageFormat.bytes(summary.cellular))")
-                .font(.caption).foregroundStyle(.secondaryText).monospacedDigit()
+                .font(.caption).foregroundStyle(.palette(.inkSecondary)).monospacedDigit()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
-        .background(AppSurface.card, in: RoundedRectangle(cornerRadius: 20))
+        .card(RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -272,7 +276,7 @@ private struct SummaryTile: View {
 private extension View {
     /// List 裡不帶底與分隔線的列(摘要方塊、膠囊):內容自己負責底色。
     func plainRow() -> some View {
-        listRowBackground(Color.clear)
+        clearRow()
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
     }
@@ -290,7 +294,7 @@ private struct ChipButton: View {
             HStack(spacing: 4) {
                 Text(title).font(.subheadline).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold)).foregroundStyle(.secondaryText).accessibilityHidden(true)
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.palette(.inkSecondary)).accessibilityHidden(true)
             }
         }
         .secondaryInlineButton(size: .compact)
@@ -313,11 +317,11 @@ private struct HostUsageRow: View {
                 }
                 if row.cellular > 0 {
                     Text("Cellular \(DataUsageFormat.bytes(row.cellular))")
-                        .font(.caption).foregroundStyle(.secondaryText)
+                        .font(.caption).foregroundStyle(.palette(.inkSecondary))
                 }
             }
             Spacer(minLength: 8)
-            Text(DataUsageFormat.bytes(row.bytes.total)).foregroundStyle(.secondaryText).monospacedDigit()
+            Text(DataUsageFormat.bytes(row.bytes.total)).foregroundStyle(.palette(.inkSecondary)).monospacedDigit()
         }
     }
 }
@@ -331,22 +335,26 @@ private struct DataUsageOptionsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                switch sheet {
-                case .period:
-                    Picker("Period", selection: $model.period) {
-                        ForEach(DataUsagePeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                Group {
+                    switch sheet {
+                    case .period:
+                        Picker("Period", selection: $model.period) {
+                            ForEach(DataUsagePeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .accessibilityIdentifier("dataUsage.periodOptions")
+                    case .category:
+                        Picker("Category", selection: $model.category) {
+                            ForEach(DataUsageCategory.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .accessibilityIdentifier("dataUsage.categoryOptions")
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .accessibilityIdentifier("dataUsage.periodOptions")
-                case .category:
-                    Picker("Category", selection: $model.category) {
-                        ForEach(DataUsageCategory.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .accessibilityIdentifier("dataUsage.categoryOptions")
+            
                 }
+                .listRow()
             }
             .appGroupedList()
             .navigationTitle(sheet == .period ? Text("Period") : Text("Category"))
@@ -374,16 +382,16 @@ private struct DataUsageHostPage: View {
                     LabeledContent("Sent", value: DataUsageFormat.bytes(detail?.sent ?? 0))
                     LabeledContent("Cellular", value: DataUsageFormat.bytes(detail?.cellular ?? 0))
                 } header: {
-                    Text(model.period.hostsHeader).foregroundStyle(.secondaryText)
+                    Text(model.period.hostsHeader).foregroundStyle(.palette(.inkSecondary))
                 }
                 Section {
                     LabeledContent("Total", value: DataUsageFormat.bytes(detail?.thirtyDayTotal ?? 0))
                 } header: {
-                    Text("Last 30 Days").foregroundStyle(.secondaryText)
+                    Text("Last 30 Days").foregroundStyle(.palette(.inkSecondary))
                 }
             }
             // 列底色要套在列的容器上(套在 List 上不會傳給列):深色的卡片才會比頁面亮(#392)。
-            .listRowBackground(AppSurface.groupedRow)
+            .listRow()
         }
         .appGroupedList()
         .monospacedDigit()
@@ -414,7 +422,7 @@ private struct DataUsageChart: View {
             ForEach(labelDates, id: \.self) { date in
                 if let x = proxy.position(forX: date) {
                     Text(date, format: .dateTime.month(.defaultDigits).day())
-                        .font(.caption2).foregroundStyle(Color.secondaryText)
+                        .font(.caption2).foregroundStyle(Color.palette(.inkSecondary))
                         .fixedSize()
                         .position(x: frame.minX + x, y: frame.maxY + 12)
                         .accessibilityHidden(true)
@@ -462,7 +470,7 @@ private struct DataUsageChart: View {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
                 AxisValueLabel {
                     if let bytes = value.as(Double.self) {
-                        Text(DataUsageFormat.bytes(Int(bytes))).font(.caption2).foregroundStyle(Color.secondaryText)
+                        Text(DataUsageFormat.bytes(Int(bytes))).font(.caption2).foregroundStyle(Color.palette(.inkSecondary))
                     }
                 }
             }
@@ -574,19 +582,9 @@ extension DataUsageSegment.Kind {
 
     var color: Color {
         switch self {
-        case .total, .cellular, .received: Color.dataUsageCellular
-        case .wifi, .sent: AccessibleColors.dataUsageWifi.color
-        case .other: DataUsageColors.neutral
+        case .total, .cellular, .received: .palette(.dataUsageCellular)
+        case .wifi, .sent: .palette(.dataUsageWifi)
+        case .other: .palette(.dataUsageOther)
         }
     }
-}
-
-private enum DataUsageColors {
-    #if canImport(UIKit)
-    static let groupedBackground = AppSurface.groupedPage
-    static let neutral = Color(uiColor: .systemGray)
-    #else
-    static let groupedBackground = Color(nsColor: .windowBackgroundColor)
-    static let neutral = Color.gray
-    #endif
 }

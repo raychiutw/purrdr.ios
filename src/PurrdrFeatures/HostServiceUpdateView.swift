@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 主機服務的更新說明(#198、P12):主機服務頁「怎麼更新」就地展開的內容,0.5.0 起執行 `purrdr-host-service update`,
@@ -14,6 +15,7 @@ struct HostServiceUpdateView: View {
         Link(destination: PurrdrLinks.hostServiceGuide) {
             Label("Host Service Guide", systemImage: "book")
         }
+        .foregroundStyle(.palette(.accentText))
         .accessibilityIdentifier("hostServiceUpdate.guide")
         Button("Don’t Remind Me About This Version", action: dismissUpdate)
             .listAction()
@@ -59,7 +61,7 @@ struct HostServiceCommandRows: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: title)
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             Text(verbatim: command)
                 .font(.purrdr(.command))
                 .textSelection(.enabled)

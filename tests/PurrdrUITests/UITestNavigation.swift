@@ -231,11 +231,18 @@ extension XCUIApplication {
         }
         if isReachable() { return true }
         let scroller = container ?? self
+        // 鍵盤開著時改用慢速拖:快速滑動的起點落在可選取文字(例如指令框)上時不會捲動,慢速拖可以。
+        func scroll(up: Bool) {
+            guard keyboard.exists else { return up ? scroller.swipeUp() : scroller.swipeDown() }
+            let high = scroller.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            let low = scroller.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            (up ? low : high).press(forDuration: 0.05, thenDragTo: up ? high : low)
+        }
         if search != .up {
-            for _ in 0..<limit where !isReachable() { scroller.swipeUp() }
+            for _ in 0..<limit where !isReachable() { scroll(up: true) }
         }
         if search != .down {
-            for _ in 0..<limit where !isReachable() { scroller.swipeDown() }
+            for _ in 0..<limit where !isReachable() { scroll(up: false) }
         }
         return UITestWait.until(timeout: timeout, isReachable)
     }
@@ -287,11 +294,30 @@ extension XCUIApplication {
     func openConversation(paneID: String, host: String = "demo", file: StaticString = #filePath, line: UInt = #line) {
         let row = element(chatRowID(paneID, host: host))
         XCTAssertTrue(reveal(row), "沒有看到 \(host) 主機的 Agent \(paneID)", file: file, line: line)
-        row.tap()
+        tapUncovered(row, file: file, line: line)
         let block = buttons["layout.block.\(paneID)"]
         if block.waitUntilExists(timeout: 2) { block.tap() }
         // 推進聊天畫面的轉場中，標題列的按鈕已經存在但點不到：等標題列停下。
-        XCTAssertTrue(conversationBar.waitUntilExistsAndSettled(timeout: 15), "沒有開出聊天畫面", file: file, line: line)
+        XCTAssertTrue(waitForConversationScreen(), "沒有開出聊天畫面", file: file, line: line)
+    }
+
+    /// 對話內容載入完成:有 Agent 訊息、載入骨架不在。不拿使用者訊息當訊號——列表是 lazy、打開時停在最新,
+    /// 較早的列依內容高度可能在畫面外、不在 accessibility tree。
+    @MainActor
+    @discardableResult
+    func waitForConversationContent(timeout: TimeInterval = 10) -> Bool {
+        element("conversation.agent").waitUntilExists(timeout: timeout)
+            && element("conversation.loading").waitUntilGone(timeout: timeout)
+    }
+
+    /// 聊天畫面已出現:用量環在頂列、或(AX 字級時系統把它收進溢出選單)對話列表在畫面上。
+    /// 只看用量環會在最大字級下誤判沒開出聊天;列表的識別碼只有聊天畫面有,不會被聊天列表誤認。
+    @MainActor
+    func waitForConversationScreen(timeout: TimeInterval = 15) -> Bool {
+        let list = descendants(matching: .any)["conversation.list"].firstMatch
+        guard UITestWait.until(timeout: timeout, { conversationBar.exists || list.exists }) else { return false }
+        (conversationBar.exists ? conversationBar : list).waitUntilFrameStops()
+        return true
     }
 
     /// 以 UI 測試模式啟動並進入某個 Demo 主機 Agent 的聊天。
@@ -339,10 +365,13 @@ extension XCUIApplication {
     func dismissKeyboard(file: StaticString = #filePath, line: UInt = #line) {
         let keyboard = keyboards.firstMatch
         guard keyboard.exists else { return }
+        guard let height = blankTapHeight() else {
+            return XCTFail("找不到不會點到連結或按鈕的空白處來收鍵盤", file: file, line: line)
+        }
         var tapped = false
         let gone = UITestWait.until(timeout: 5) {
             if !tapped {
-                windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+                windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height)).tap()
                 tapped = true
             }
             return !keyboard.exists
@@ -350,6 +379,39 @@ extension XCUIApplication {
         XCTAssertTrue(gone, "鍵盤沒有收起", file: file, line: line)
         // 鍵盤收起後輸入列與對話還在動(捲回最新一列)：等版面停下再讓測試去點。
         _ = waitForSettledLayout([element("composer.text")], timeout: 3)
+    }
+
+    /// 收鍵盤要點的高度(視窗比例):避開可以點的元素(連結、按鈕)。點到訊息裡的連結(或緊鄰它,
+    /// 文字元件的可點範圍比外框大)會開 Safari,之後的長按落在切回 app 的途中而沒有作用;點到按鈕會
+    /// 觸發動作。位置連續兩次相同才算數。
+    @MainActor
+    private func blankTapHeight() -> CGFloat? {
+        var previous: [CGRect]?
+        var hitAreas: [CGRect] = []
+        _ = UITestWait.until(timeout: 3) {
+            hitAreas = tappableAreas()
+            defer { previous = hitAreas }
+            return hitAreas == previous
+        }
+        let window = windows.firstMatch.frame
+        return [0.25, 0.2, 0.3, 0.225, 0.275, 0.175, 0.325, 0.15, 0.35, 0.375, 0.4].first { fraction in
+            let point = CGPoint(x: window.midX, y: window.minY + window.height * fraction)
+            return !hitAreas.contains { $0.contains(point) }
+        }
+    }
+
+    /// 可點元素的範圍(含外擴):連結 24pt(文字元件的命中容許範圍)、啟用的按鈕 8pt。
+    @MainActor
+    private func tappableAreas() -> [CGRect] {
+        guard let root = try? snapshot() else { return [] }
+        var pending: [any XCUIElementSnapshot] = [root]
+        var areas: [CGRect] = []
+        while let node = pending.popLast() {
+            if node.elementType == .link { areas.append(node.frame.insetBy(dx: -24, dy: -24)) }
+            if node.elementType == .button, node.isEnabled { areas.append(node.frame.insetBy(dx: -8, dy: -8)) }
+            pending += node.children
+        }
+        return areas
     }
 
     /// 等這些元素的位置連續兩次取樣都不變(動畫、捲動停下)。
@@ -556,7 +618,7 @@ extension XCUIApplication {
             _ = UITestWait.until(timeout: 5) {
                 guard let tree = try? snapshot() else { return false }
                 var maxY: CGFloat?
-                func walk(_ node: any XCUIElementSnapshot) {
+                @MainActor func walk(_ node: any XCUIElementSnapshot) {
                     if node.elementType == .cell, node.frame.height > 0 { maxY = max(maxY ?? node.frame.maxY, node.frame.maxY) }
                     node.children.forEach(walk)
                 }

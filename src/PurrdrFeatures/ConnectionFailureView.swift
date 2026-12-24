@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 連線失敗的畫面(#898):有分段診斷時顯示 headline、每一段的狀態與一步一句的下一步;
@@ -43,7 +44,7 @@ struct ConnectionFailureView: View {
                         Spacer()
                         Image(systemName: "chevron.right")
                             .rotationEffect(.degrees(showsDetails ? 90 : 0))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
@@ -69,9 +70,9 @@ struct ConnectionFailureView: View {
             Text(segment.title)
         } icon: {
             switch segment.status {
-            case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) // iconColor:exempt 成功打勾
-            case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-            case .unknown: Image(systemName: "questionmark.circle").foregroundStyle(.secondary)
+            case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(.palette(.accentText)) // iconColor:exempt 成功打勾
+            case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(.palette(.destructive))
+            case .unknown: Image(systemName: "questionmark.circle").foregroundStyle(.palette(.inkSecondary))
             }
         }
         .font(.subheadline)

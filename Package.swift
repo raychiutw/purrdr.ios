@@ -3,6 +3,7 @@
 //   App → Features → AgentFeatures → Core
 //   App → Features → SSH → Core;App → Demo → SSH、HTTPS(Demo 走主機服務協定,#775)
 //   App → Features → HTTPS → Core
+//   Features、小工具 extension → PurrdrDesign(無依賴;色值與配色規則,#1594)
 // - 可攜核心(PurrdrCore、PurrdrSSH、PurrdrHTTPS、PurrdrDemo)不依賴任何 Apple 專屬 framework(ADR-0006),
 //   `PortableCoreImportTests` 把關(CI 的 Android 交叉編譯已拿掉，見 ADR-0006 的更新)。
 // - 上層功能(PurrdrAgentFeatures:Agent 列表、對話、Pane 終端機)只依賴核心的主機連線 HostConnection,
@@ -25,6 +26,7 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
         .library(name: "PurrdrNotificationContent", targets: ["PurrdrNotificationContent"]),
+        .library(name: "PurrdrDesign", targets: ["PurrdrDesign"]),
         .library(name: "PurrdrCore", targets: ["PurrdrCore"]),
         .library(name: "PurrdrSSH", targets: ["PurrdrSSH"]),
         .library(name: "PurrdrHTTPS", targets: ["PurrdrHTTPS"]),
@@ -41,7 +43,7 @@ let package = Package(
         // 終端機模擬器(MIT)。固定最新穩定版 1.19.0(1.20 是 prerelease;1.99.x 是 2.0 前的破壞性系列，暫不採用):
         // - 1.12 起帶 Metal shader:Xcode 27 要先裝 Metal Toolchain(`xcodebuild -downloadComponent MetalToolchain`);
         // - 1.19 起帶 build-tool plugin(SwiftTermBuildInfoPlugin):命令列 xcodebuild 要加 `-skipPackagePluginValidation`。
-        // 本機與 CI 的步驟見 AGENTS.md「常用指令」。
+        // 本機步驟見 README.md「開發」,CI 步驟見 .github/workflows/ci.yml。
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.19.0"),
         // 聊天內的數學式排版(#770;MIT,Core Text 原生,附帶約 6 MB 數學字型,使用者 2026-12-01 同意)。固定最新穩定版 1.7.3。
         .package(url: "https://github.com/mgriebling/SwiftMath.git", exact: "1.7.3"),
@@ -52,6 +54,13 @@ let package = Package(
         .target(
             name: "PurrdrNotificationContent",
             path: "src/PurrdrNotificationContent",
+            swiftSettings: strictSettings
+        ),
+        // 色值與配色規則的單一表格(#1594):不依賴任何東西,app 的畫面與小工具 extension 都用得到。
+        // 不是可攜核心的依賴:PurrdrCore、PurrdrDemo 等不得 import 它。
+        .target(
+            name: "PurrdrDesign",
+            path: "src/PurrdrDesign",
             swiftSettings: strictSettings
         ),
         // 可攜核心：主機連線、herdr client、領域型別。只用 Foundation 與 swift-nio／swift-nio-ssh／swift-crypto。
@@ -107,7 +116,7 @@ let package = Package(
         .target(
             name: "PurrdrFeatures",
             dependencies: [
-                "PurrdrAgentFeatures", "PurrdrCore", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS",
+                "PurrdrAgentFeatures", "PurrdrCore", "PurrdrDesign", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
                 .product(name: "SwiftMath", package: "SwiftMath"),
             ],
@@ -132,6 +141,8 @@ let package = Package(
                 "PurrdrCore", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS", "PurrdrDemo", "PurrdrAgentFeatures", "PurrdrTestSupport",
                 // 流量守門(#168)跑主題、用量的 model。
                 "PurrdrFeatures",
+                // app icon 的綠與品牌色比對。
+                "PurrdrDesign",
                 // 測試用 SSH 伺服器(swift-nio-ssh server 角色)與假的主機服務(WebSocket／HTTP)。
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),
@@ -146,7 +157,8 @@ let package = Package(
         .testTarget(
             name: "PurrdrFeaturesTests",
             dependencies: [
-                "PurrdrFeatures", "PurrdrAgentFeatures", "PurrdrCore", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS", "PurrdrTestSupport",
+                "PurrdrFeatures", "PurrdrDesign", "PurrdrAgentFeatures", "PurrdrCore", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS",
+                "PurrdrTestSupport",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             path: "tests/PurrdrFeaturesTests",

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 輸入卡片上方置中的工作中膠囊(原型 purrdr-screens 定案版:「● 工作中 0:42 [停止]」;實機回報 2026-11-20):
@@ -24,6 +25,7 @@ struct StopBar: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("stopBar")
             .forceQuitConfirmation(model: model)
+            .backgroundStopConfirmation(model: model)
             .sensoryFeedback(trigger: model.stopPhase) { _, phase in phase?.feedback }
             .onChange(of: model.stopPhase) { _, phase in
                 guard let phase, phase != .stopping else { return }
@@ -40,23 +42,25 @@ struct StopBar: View {
                 subagentCount: model.statusSummary.working?.runningBackgroundAgents ?? 0,
                 showSubagents: { model.showsBackgroundAgentsSheet = true }
             )
-        case .stopping?: stoppingButton
+        case .stopping?: stoppingRow
         case let phase?: result(phase)
         }
     }
 
     // MARK: - 停止中
 
-    private var stoppingButton: some View {
-        Button {} label: {
-            HStack(spacing: 6) {
-                ProgressView()
-                Text("Stopping…")
-            }
-            .font(.subheadline.weight(.semibold))
+    /// 停止中不能按,所以是一列狀態、不是停用的按鈕(停用外觀在深色玻璃上幾乎看不見);樣子同 `StopBarWorkingRow`。
+    private var stoppingRow: some View {
+        HStack(spacing: 6) {
+            ProgressView()
+            Text("Stopping…")
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .stopBarButton()
-        .disabled(true)
+        .font(.footnote)
+        .foregroundStyle(.palette(.ink))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Stopping…"))
         .accessibilityIdentifier("stopBar.stopping")
     }
@@ -85,10 +89,10 @@ struct StopBar: View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: phase.title(agent: model.agentName))
-                    .foregroundStyle(Color.primary)
-                if !isCompact, let detail = phase.detail {
+                    .foregroundStyle(.palette(.ink))
+                if !isCompact, let detail = phase.detail(herdrPane: model.features.herdrPane) {
                     Text(verbatim: detail)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         } icon: {
@@ -106,7 +110,7 @@ struct StopBar: View {
     @ViewBuilder
     private func action(_ phase: StopPhase) -> some View {
         switch phase {
-        case .stillWorking:
+        case .stillWorking where model.features.forceQuit:
             Button(role: .destructive) {
                 model.confirmsForceQuit = true
             } label: {
@@ -140,7 +144,31 @@ struct StopBar: View {
             .stopBarButton()
             .disabled(!model.canForceQuit)
             .accessibilityIdentifier("stopBar.forceQuitRetry")
-        case .stopping, .stopped, .needsAnswer:
+        case .stoppedWithRemaining(let agents, _) where agents > 0:
+            Button {
+                model.requestBackgroundStop()
+            } label: {
+                Text("Stop Subagents…")
+            }
+            .stopBarButton()
+            .accessibilityIdentifier("stopBar.stopBackground")
+        case .backgroundStillRunning:
+            Button {
+                Task { await model.retryBackgroundStop() }
+            } label: {
+                Text("Try Again")
+            }
+            .stopBarButton()
+            .accessibilityIdentifier("stopBar.retry")
+        case .unreadable, .refused:
+            Button {
+                Task { await model.stop() }
+            } label: {
+                Text("Try Again")
+            }
+            .stopBarButton()
+            .accessibilityIdentifier("stopBar.retry")
+        case .stopping, .stopped, .requested, .stillWorking, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
             EmptyView()
         }
     }
@@ -155,7 +183,7 @@ struct StopBar: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondaryText)
+        .foregroundStyle(.palette(.inkSecondary))
         .accessibilityLabel(Text("Close"))
         .accessibilityIdentifier("stopBar.dismiss")
     }
@@ -179,12 +207,33 @@ extension View {
 }
 
 extension View {
+    /// 只剩背景子代理在跑時,停之前先問(#1577)。背景指令主機停不掉,有的話一併說明。
+    func backgroundStopConfirmation(model: ConversationModel) -> some View {
+        let request = model.backgroundStopRequest
+        let isPresented = Binding(
+            get: { model.backgroundStopRequest != nil }, set: { if !$0 { model.cancelBackgroundStop() } })
+        let title = request?.agents == 1
+            ? String(localized: "Stop 1 background subagent?")
+            : String(localized: "Stop \(request?.agents ?? 0) background subagents?")
+        // confirmationDialog:anchor 由停止鈕觸發,對話框錨定在停止列
+        return self.confirmationDialog(Text(verbatim: title), isPresented: isPresented, titleVisibility: .visible) {
+            Button("Stop Subagents", role: .destructive) {
+                model.acceptBackgroundStop()
+            }
+            .accessibilityIdentifier("stopBar.stopBackground.confirm")
+        } message: {
+            if let shells = request?.shells, shells > 0 {
+                Text(verbatim: StopPhase.shellsKeepRunning(shells))
+            }
+        }
+    }
+
     /// 停止列的按鈕:系統 `.bordered` 膠囊(spec #612、#627)。中性的用主要文字色(送出維持輸入列唯一的主色主要動作),
     /// destructive 沿用系統角色的紅色;按壓回饋與停用外觀都由系統給。
     fileprivate func stopBarButton(isDestructive: Bool = false) -> some View {
         buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
-            .tint(isDestructive ? Color.destructiveText : Color.primary)
+            .tint(isDestructive ? Color.palette(.destructive) : .palette(.ink))
     }
 }
 
@@ -199,10 +248,22 @@ extension StopPhase {
         case .unconfirmed: String(localized: "Couldn’t confirm it stopped")
         case .needsAnswer: String(localized: "\(agent) needs you")
         case .forceQuitFailed: String(localized: "Couldn’t send Force Quit")
+        case .stoppedWithRemaining(let agents, _):
+            agents > 0 ? String(localized: "Stopped, but background subagents are still running")
+                : String(localized: "Stopped, but background commands are still running")
+        case .nothingRunning: String(localized: "Nothing to stop")
+        case .backgroundStillRunning: String(localized: "Background subagents didn’t stop")
+        case .unreadable, .refused: String(localized: "Nothing was stopped")
+        case .requested: String(localized: "Stop requested")
         }
     }
 
-    var detail: String? {
+    /// 背景指令主機停不掉,只能說有幾個。
+    static func shellsKeepRunning(_ count: Int) -> String {
+        String(localized: "Background commands still running: \(count). Stop them on your host.")
+    }
+
+    func detail(herdrPane: Bool) -> String? {
         switch self {
         case .stopping, .stopped: nil
         case .stillWorking: String(localized: "Stop was sent, but the agent didn’t stop.")
@@ -210,6 +271,16 @@ extension StopPhase {
         case .unconfirmed: String(localized: "Stop was sent, but the agent’s status couldn’t be read.")
         case .needsAnswer: String(localized: "Nothing was interrupted. Answer its question instead.")
         case .forceQuitFailed: String(localized: "Check the connection and try again.")
+        case .stoppedWithRemaining(_, let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
+        case .nothingRunning(let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
+        case .backgroundStillRunning(let agents): String(localized: "Still running: \(agents). Try again, or check your host.")
+        case .unreadable: String(localized: "The screen on your host couldn’t be read. Try again, or check your host.")
+        case .requested:
+            // 沒有 herdr Pane 的對話由它的來源停止,背景工作會一起停、排隊的訊息暫停。
+            herdrPane
+                ? String(localized: "Waiting for the agent to stop.")
+                : String(localized: "Waiting for the agent to stop. Background work may stop too, and queued messages are paused.")
+        case .refused: String(localized: "It can’t be stopped from here right now. Try again, or stop it on your host.")
         }
     }
 
@@ -219,14 +290,18 @@ extension StopPhase {
         case .stillWorking, .needsAnswer: "exclamationmark.circle.fill"
         case .failed, .forceQuitFailed: ErrorLabel.symbolName
         case .unconfirmed: "questionmark.circle.fill"
+        case .stoppedWithRemaining, .nothingRunning: "info.circle.fill"
+        case .requested: "hourglass"
+        case .backgroundStillRunning, .unreadable, .refused: "exclamationmark.circle.fill"
         }
     }
 
     var feedback: SensoryFeedback? {
         switch self {
-        case .stopping: nil
+        case .stopping, .requested: nil
         case .stopped: .success
-        case .stillWorking, .unconfirmed, .needsAnswer: .warning
+        case .stillWorking, .unconfirmed, .needsAnswer, .stoppedWithRemaining, .nothingRunning, .backgroundStillRunning,
+             .unreadable, .refused: .warning
         case .failed, .forceQuitFailed: .error
         }
     }
@@ -280,6 +355,6 @@ struct StopBarWorkingRow: View {
             }
         }
         .font(.footnote)
-        .foregroundStyle(Color.primary)
+        .foregroundStyle(.palette(.ink))
     }
 }

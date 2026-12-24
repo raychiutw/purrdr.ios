@@ -174,7 +174,7 @@ struct TypographyMetricsTests {
     /// 文字段在畫面上的高度(與 `MarkdownTextSegmentView.sizeThatFits` 相同)裡,第一行字頂之上與最後一行字底之下的留白。
     /// 字頂 = 基線 − ascender、字底 = 基線 − descender(該行實際字型),與 SwiftUI 區塊的外框對齊方式相同。
     private func segmentInkSpace(_ text: String, size: Size) -> (top: CGFloat, bottom: CGFloat) {
-        let view = MarkdownSegmentTextView(usingTextLayoutManager: true)
+        let view = MarkdownSegmentTextView(frame: .zero, textContainer: nil)
         view.configureForReading()
         // 實機是 3x;不在視窗裡時 displayScale 是 1,高度會進位到整點。
         view.traitOverrides.displayScale = 3
@@ -210,7 +210,7 @@ struct TypographyMetricsTests {
     }
 
     private func markdownLineHeights(_ text: String, size: Size) -> [CGFloat] {
-        let view = MarkdownSegmentTextView(usingTextLayoutManager: true)
+        let view = MarkdownSegmentTextView(frame: .zero, textContainer: nil)
         view.configureForReading()
         view.frame = CGRect(x: 0, y: 0, width: 240, height: 2000)
         let document = MarkdownTextDocument(blocks: Markdown.parse(text))

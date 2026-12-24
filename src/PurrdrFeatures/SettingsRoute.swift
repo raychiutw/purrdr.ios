@@ -43,6 +43,8 @@ enum SettingsRoute: Hashable {
     case hostService(UUID)
     /// 更新 herdr 頁(#1492):herdr 太舊時從主機頁「ADE」列進入;SSH 主機可由 Purrdr 更新,HTTPS 主機顯示主機上的指令。
     case herdrUpdate(UUID)
+    /// 一個對話來源的處理步驟頁(#1603):帶主機與主機給的來源識別碼。
+    case agentSource(HostSelection, String)
     /// 名稱與外觀頁(#855、#1272):主機名稱、圖示、主題色。
     case nameAndAppearance(UUID)
     /// 一般設定:即時動態的狀態與「重新顯示」(#987)。
@@ -61,12 +63,12 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
     var hostID: UUID? {
         switch self {
-        case .host(.host(let id)), .notifications(.host(let id)),
+        case .host(.host(let id)), .notifications(.host(let id)), .agentSource(.host(let id), _),
             .connectionMethods(let id), .connectionEdit(let id, _),
             .hostService(let id), .herdrUpdate(let id),
             .nameAndAppearance(let id):
             id
-        case .host(.demo), .notifications(.demo), .addHost, .importGuide, .relayImport, .importFailed,
+        case .host(.demo), .notifications(.demo), .agentSource(.demo, _), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInAndDevices,
             .liveActivity, .relayServices, .demoMode, .support, .about, .licenses:
             nil
@@ -76,7 +78,7 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機(範例主機也算);沒有主機的頁面是 `nil`。
     var hostSelection: HostSelection? {
         switch self {
-        case .host(let selection), .notifications(let selection):
+        case .host(let selection), .notifications(let selection), .agentSource(let selection, _):
             return selection
         default: return hostID.map { HostSelection.host($0) }
         }
@@ -129,7 +131,12 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
 @MainActor
 @Observable
 final class SettingsFlow {
-    var path: [SettingsRoute] = [] { didSet { syncInterruptionTasks() } }
+    var path: [SettingsRoute] = [] {
+        didSet {
+            syncInterruptionTasks()
+            cancelGuideIfClosed(wasOpen: Self.hasGuide(oldValue, pairingHost))
+        }
+    }
 
     /// 登入／加入的 sheet 開著(#1263、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回到原頁,path 不動。
     var isSignInPresented = false { didSet { syncInterruptionTasks() } }
@@ -214,7 +221,27 @@ final class SettingsFlow {
     func closeLoginShell() { loginShell = nil }
 
     /// 配對引導的 sheet 開著(任務型流程不佔設定堆疊,關閉就回到原頁,path 不動;sheet 內的步驟在它自己的堆疊裡);值是主機 id。
-    var pairingHost: UUID? { didSet { syncInterruptionTasks() } }
+    var pairingHost: UUID? {
+        didSet {
+            syncInterruptionTasks()
+            cancelGuideIfClosed(wasOpen: Self.hasGuide(path, oldValue))
+        }
+    }
+
+    private static func hasGuide(_ path: [SettingsRoute], _ pairingHost: UUID?) -> Bool {
+        pairingHost != nil || path.contains(where: \.isHostGuide)
+    }
+
+    /// 引導整個離開畫面(不論停在第幾頁)就是取消:停掉測試、作廢沒存的配對。已存好主機的不動。
+    private func cancelGuideIfClosed(wasOpen: Bool) {
+        guard wasOpen, !Self.hasGuide(path, pairingHost) else { return }
+        cancelActiveGuide()
+    }
+
+    private func cancelActiveGuide() {
+        guard let activeGuide, activeGuide.savedHost == nil else { return }
+        activeGuide.cancel()
+    }
 
     /// 外部導覽(深層連結、推播)要去別處時,先收起全螢幕的登入 Shell 與配對的 sheet(否則它們蓋在新畫面上,使用者看不到導覽結果)。
     func closeModals() {
@@ -250,6 +277,7 @@ final class SettingsFlow {
     func acceptExternalEntry() {
         guard let route = pendingExternalEntry else { return }
         pendingExternalEntry = nil
+        cancelActiveGuide()
         closeModals()
         path = route
     }
@@ -315,9 +343,10 @@ final class SettingsFlow {
         path = signedOut ? [.plus] : [.account, .plus]
     }
 
-    /// 存好或配對完成:退回上一層(從主機詳細頁進來就回到那台主機,#1145)。沒有上一層時什麼也不做。
-    func finishCurrentPage() {
-        if !path.isEmpty { path.removeLast() }
+    /// 這一頁做完(存好、刪除、配對完成):退回它的上一層(從主機詳細頁進來就回到那台主機,#1145)。這一頁已不在路徑上時什麼也不做。
+    func finish(_ page: SettingsRoute) {
+        guard let index = path.lastIndex(of: page) else { return }
+        path = Array(path.prefix(index))
     }
 
     /// 某組連線被移除(例如另一台裝置同步刪掉)時,把編輯那一組的頁退回(#1375)。`connections` 是每台主機目前還有的連線識別。

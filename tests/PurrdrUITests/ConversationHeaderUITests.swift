@@ -7,7 +7,7 @@ final class ConversationHeaderUITests: XCTestCase {
     }
 
     /// 工作中(#220):輸入卡片最上面有停止列，送出鈕照舊。
-    /// 點停止送 Esc:停止中按鈕念「Stopping…」且停用，停下後顯示「Stopped」,約 2 秒後停止列收起、工作中指示消失。
+    /// 點停止送 Esc:停止中顯示並念「Stopping…」(狀態列,不是按鈕),停下後顯示「Stopped」,約 2 秒後停止列收起、工作中指示消失。
     @MainActor
     func testWorkingAgentStopsFromStopBar() {
         let app = XCUIApplication.launchUITestingConversation(paneID: "w3:p1", viaLink: true)

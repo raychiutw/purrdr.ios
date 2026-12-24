@@ -1,15 +1,13 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
-/// 頁內按鈕的種類(spec #862、ADR-0025):主要與破壞性是實心,次要與破壞性次要是沒有底色的文字按鈕。
+/// 頁內按鈕的種類(spec #862、ADR-0025):主要是實心,次要是沒有底色的文字按鈕。
 enum InlineButtonKind: CaseIterable, Sendable {
-    case primary, secondary, destructive, destructiveSecondary
+    case primary, secondary
 
     /// 實心(系統 `.borderedProminent` 膠囊);否則是系統 `.borderless` 文字按鈕。
-    var hasFill: Bool { self == .primary || self == .destructive }
-
-    /// 破壞性樣式對應的 `ButtonRole`;呼叫端的 `Button(role:)` 要與它一致。
-    var role: ButtonRole? { self == .destructive || self == .destructiveSecondary ? .destructive : nil }
+    var hasFill: Bool { self == Self.primary }
 }
 
 /// 頁內按鈕的尺寸:標準 50pt、最小寬 200pt;小型約 34pt,只用在卡片與程式碼區塊內的小工具。
@@ -32,58 +30,13 @@ enum InlineButtonSpacing {
     static let textToPlain: CGFloat = 24
 }
 
-extension AccessibleColors {
-    /// 文字按鈕(次要)的主色字:`AccessibleColors.accent`,對各背景都 ≥ 4.5:1。
-    static let inlineButtonText = accent
-
-    /// 文字按鈕(警告)的紅字。
-    static let destructiveButtonText = ContrastPalette(
-        light: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15),
-        dark: ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82),
-        lightHighContrast: ThemeColor(red: 0x9C, green: 0x00, blue: 0x10),
-        darkHighContrast: ThemeColor(red: 0xFF, green: 0xB4, blue: 0xAE)
-    )
-
-    /// 破壞性按鈕的紅色實心底。
-    static let destructiveButtonFill = ContrastPalette(
-        light: ThemeColor(red: 0xD7, green: 0x00, blue: 0x15),
-        dark: ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82),
-        lightHighContrast: ThemeColor(red: 0x9C, green: 0x00, blue: 0x10),
-        darkHighContrast: ThemeColor(red: 0xFF, green: 0xB4, blue: 0xAE)
-    )
-
-    /// 紅色實心底上的字:淺色白字、深色黑字。
-    static let onDestructiveButtonFill = ContrastPalette(
-        light: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
-        dark: ThemeColor(red: 0x00, green: 0x00, blue: 0x00),
-        lightHighContrast: ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF),
-        darkHighContrast: ThemeColor(red: 0x00, green: 0x00, blue: 0x00)
-    )
-}
-
-extension ContrastPalette {
-    /// 依深淺色與增加對比取值。
-    func value(isDark: Bool, highContrast: Bool) -> ThemeColor {
-        switch (isDark, highContrast) {
-        case (false, false): light
-        case (true, false): dark
-        case (false, true): lightHighContrast
-        case (true, true): darkHighContrast
-        }
-    }
-}
-
-/// 頁內按鈕外觀的純規則(可單元測試)。
+/// 頁內按鈕外觀的純規則(可單元測試)。深淺色與增加對比由色票解析。
 enum InlineButtonAppearance {
     /// 文字按鈕的字色;實心回 `nil`。
-    static func textColor(kind: InlineButtonKind, isDark: Bool, highContrast: Bool) -> ThemeColor? {
+    static func textToken(kind: InlineButtonKind) -> PaletteColor? {
         switch kind {
-        case .primary, .destructive:
-            return nil
-        case .destructiveSecondary:
-            return AccessibleColors.destructiveButtonText.value(isDark: isDark, highContrast: highContrast)
-        case .secondary:
-            return AccessibleColors.inlineButtonText.value(isDark: isDark, highContrast: highContrast)
+        case .primary: nil
+        case .secondary: .accentText
         }
     }
 }
@@ -94,8 +47,6 @@ private struct InlineButtonModifier: ViewModifier {
     let kind: InlineButtonKind
     let size: InlineButtonSize
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         if kind.hasFill {
@@ -108,21 +59,14 @@ private struct InlineButtonModifier: ViewModifier {
     @ViewBuilder
     private func solid(_ content: Content) -> some View {
         if isEnabled {
-            let isDestructive = kind == .destructive
-            let fill: AnyShapeStyle = isDestructive
-                ? AnyShapeStyle(AccessibleColors.destructiveButtonFill.color) : AnyShapeStyle(ProminentFillStyle())
-            let onFill: AnyShapeStyle = isDestructive
-                ? AnyShapeStyle(AccessibleColors.onDestructiveButtonFill.color) : AnyShapeStyle(OnProminentFillStyle())
-            sized(content.solidCapsuleButton(fill: fill, onFill: onFill))
+            sized(content.solidCapsuleButton(fill: AnyShapeStyle(.palette(.accent)), onFill: AnyShapeStyle(.palette(.onAccent))))
         } else {
             sized(content.buttonStyle(DisabledProminentButtonStyle(minHeight: size.height)))
         }
     }
 
     private func text(_ content: Content) -> some View {
-        let resolved = InlineButtonAppearance.textColor(
-            kind: kind, isDark: colorScheme == .dark, highContrast: contrast == .increased)
-        let tint = resolved.map(Color.init) ?? Color.appAccent
+        let tint = (InlineButtonAppearance.textToken(kind: kind) ?? .accentText).color
         return sized(content.buttonStyle(.borderless).tint(tint))
     }
 
@@ -146,23 +90,18 @@ extension View {
     }
 
     /// 主要按鈕(主色實心);一頁最多一顆。
-    func primaryInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(.primary, size: size) }
+    func primaryInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(InlineButtonKind.primary, size: size) }
 
     /// 次要按鈕(主色文字,沒有底色)。
-    func secondaryInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(.secondary, size: size) }
+    func secondaryInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(InlineButtonKind.secondary, size: size) }
 
-    /// 破壞性按鈕(紅色實心),用在確認後真的會刪東西的動作;`Button` 要帶 `role: .destructive`。
-    func destructiveInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(.destructive, size: size) }
-
-    /// 破壞性次要按鈕(紅字,沒有底色),用在警告性質的次要動作(例如登出);`Button` 要帶 `role: .destructive`。
-    func destructiveSecondaryInlineButton(size: InlineButtonSize = .standard) -> some View { inlineButton(.destructiveSecondary, size: size) }
 }
 
 extension View {
     /// 底部動作列的次要按鈕:與主要膠囊同寬同高的系統 bordered 底色(沒有底色的文字鈕放在底部會被誤認成說明文字)。
     func barSecondaryButton() -> some View {
         buttonStyle(.bordered)
-            .tint(Color.appAccent)
+            .tint(.palette(.accentText))
             .controlSize(.large)
             .buttonSizing(.flexible)
             .frame(minWidth: InlineButtonSize.standard.minWidth)

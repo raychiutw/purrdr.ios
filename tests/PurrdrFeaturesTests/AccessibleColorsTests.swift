@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+@testable import PurrdrDesign
 @testable import PurrdrFeatures
 import Testing
 
@@ -31,13 +32,13 @@ struct AccessibleColorsTests {
 
     @Test("紅字按鈕文字:深淺色對主要、grouped、卡片與再內一層背景 ≥ 4.5:1,高對比 ≥ 7:1(#379)")
     func destructiveTextContrast() {
-        Self.expectReadable(AccessibleColors.destructiveText)
+        Self.expectReadable(Token.destructive.values)
     }
 
     @Test("未讀徽章:白字對徽章底色深淺色 ≥ 4.5:1,高對比 ≥ 7:1;系統紅(#FF3B30／#FF453A)不足所以不用(#639)")
     func unreadBadgeContrast() {
         let white = ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF)
-        let palette = AccessibleColors.unreadBadge
+        let palette = Token.badge.values
         for (name, background, minimum) in [
             ("淺色", palette.light, 4.5), ("深色", palette.dark, 4.5),
             ("淺色高對比", palette.lightHighContrast, 7), ("深色高對比", palette.darkHighContrast, 7),
@@ -50,34 +51,9 @@ struct AccessibleColorsTests {
         #expect(white.contrastRatio(with: ThemeColor(red: 0xFF, green: 0x45, blue: 0x3A)) < 4.5)
     }
 
-    @Test("次要文字淺色:自訂灰對實際背景 ≥ 4.5:1,增加對比 ≥ 7:1(系統 secondaryLabel 白底只有 3.4:1,所以淺色不用)")
-    func secondaryTextLightContrast() {
-        let pair = AccessibleColors.secondaryTextLight
-        for background in Self.lightSecondaryBackgrounds {
-            #expect(pair.normal.contrastRatio(with: background) >= 4.5, "淺色 \(pair.normal) 對 \(background)")
-        }
-        for background in Self.lightHighContrastBackgrounds {
-            #expect(pair.highContrast.contrastRatio(with: background) >= 7, "淺色高對比 \(pair.highContrast) 對 \(background)")
-        }
-        // 記下為什麼淺色不用系統色:secondaryLabel #3C3C43 α0.6 疊在白底約 #8A8A8E。
-        #expect(ThemeColor(red: 0x8A, green: 0x8A, blue: 0x8E).contrastRatio(with: Self.lightSecondaryBackgrounds[0]) < 4.5)
-    }
-
-    @Test("次要文字深色:系統 secondaryLabel(#EBEBF5 α0.6／增加對比 α0.7)疊在實際深色背景 ≥ 4.5:1,所以不另設自訂色")
-    func secondaryTextDarkSystemLabelIsReadable() {
-        let label = ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF5)
-        for (backgrounds, alpha) in [(Self.darkSecondaryBackgrounds, 0.6), (Self.darkHighContrastBackgrounds, 0.7)] {
-            for background in backgrounds {
-                let composed = SuggestionFillInContrastTests.composite(label, over: background, opacity: alpha)
-                let ratio = composed.contrastRatio(with: background)
-                #expect(ratio >= 4.5, "深色 secondaryLabel α\(alpha) 對 \(background) 只有 \(ratio)")
-            }
-        }
-    }
-
     /// `isBrandGreen`:主色綠(#1416,app icon 綠)淺色一般外觀對白底約 2.5:1,是使用者知情下的決定,不檢查淺色一般值;
     /// 其他保留色(紅、橙、灰)與主色的深色、增加對比照舊。
-    static func expectReadable(_ palette: ContrastPalette, isBrandGreen: Bool = false) {
+    static func expectReadable(_ palette: TokenValues, isBrandGreen: Bool = false) {
         let cases: [(String, ThemeColor, [ThemeColor], Double)] = [
             ("淺色", palette.light, isBrandGreen ? [] : Self.lightSecondaryBackgrounds, 4.5),
             ("深色", palette.dark, Self.darkSecondaryBackgrounds, 4.5),
@@ -100,7 +76,7 @@ struct AccentColorTests {
     static let black = ThemeColor(red: 0x00, green: 0x00, blue: 0x00)
 
     /// Asset Catalog `AccentColor` 的四種外觀(light／dark／各自高對比)。
-    static func accentColorAsset() throws -> ContrastPalette {
+    static func accentColorAsset() throws -> TokenValues {
         let url = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "src/App/Purrdr/Assets.xcassets/AccentColor.colorset/Contents.json")
@@ -119,7 +95,7 @@ struct AccentColorTests {
                 + (appearances.contains("contrast=high") ? "HighContrast" : "")
             accentByAppearance[name] = ThemeColor(red: try channel("red"), green: try channel("green"), blue: try channel("blue"))
         }
-        return ContrastPalette(
+        return TokenValues(
             light: try #require(accentByAppearance["light"]),
             dark: try #require(accentByAppearance["dark"]),
             lightHighContrast: try #require(accentByAppearance["lightHighContrast"]),
@@ -130,22 +106,15 @@ struct AccentColorTests {
     static let lightSurfaces = [white, ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7), ThemeColor(red: 0xEF, green: 0xEF, blue: 0xF0)]
     static let darkSurfaces = [black, ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E), ThemeColor(red: 0x2C, green: 0x2C, blue: 0x2E)]
 
-    @Test("AccentColor 四個值等於 BrandColor 推導的一對加增加對比")
-    func accentColorIsDerivedFromBrandColor() throws {
-        let accent = try Self.accentColorAsset()
-        #expect(accent.light == BrandColor.light)
-        #expect(accent.dark == BrandColor.dark)
-        #expect(accent.lightHighContrast == BrandColor.lightHighContrast)
-        #expect(accent.darkHighContrast == BrandColor.darkHighContrast)
-    }
-
-    /// 淺色(非增加對比)的主色是 app icon 綠 #6DB19A,對白底只有約 2.5:1,低於 4.5:1:使用者 2026-12-17 知情下的決定
+    /// 淺色(非增加對比)的主色是 app icon 綠,對白底只有約 2.5:1,低於 4.5:1:使用者 2026-12-17 知情下的決定
     /// (#1416,延續 2026-12-16 對 `brandSolid` 的決定),所以淺色一般外觀不在這裡斷言;只釘住它與深色同值,
     /// 增加對比的兩個值與其他保留色(紅、橙、灰)的對比斷言照舊。
     @Test("主色文字:深色對黑、#1C1C1E、#2C2C2E ≥ 4.5:1;增加對比 ≥ 7:1(淺色一般外觀是 app icon 綠,知情不檢查,#1416)")
     func accentTextContrast() {
-        let accent = AccessibleColors.accent
-        #expect(accent.light == accent.dark, "淺色與深色是同一個綠")
+        let accent = Token.accentText.values
+        for background in [AccentColorTests.white, ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7)] {
+            #expect(accent.light.contrastRatio(with: background) >= 4.5, "淺色 對 \(background)")
+        }
         for background in Self.darkSurfaces { #expect(accent.dark.contrastRatio(with: background) >= 4.5, "深色 對 \(background)") }
         let selectedRow = ThemeColor(red: 0x3A, green: 0x3A, blue: 0x3C)
         #expect(accent.dark.contrastRatio(with: selectedRow) >= 4.5, "深色 對選取列 \(selectedRow)")
@@ -155,17 +124,6 @@ struct AccentColorTests {
         for background in AccessibleColorsTests.darkHighContrastBackgrounds {
             #expect(accent.darkHighContrast.contrastRatio(with: background) >= 7, "深色高對比 對 \(background)")
         }
-    }
-
-    @Test("主色上的字色:淺色白、深色黑;深色 ≥ 4.5:1、增加對比 ≥ 7:1(淺色一般外觀白字對 app icon 綠約 2.5:1,知情決定,#1416)")
-    func onAccentContrast() {
-        let onAccent = AccessibleColors.onAccent
-        let accent = AccessibleColors.accent
-        #expect(onAccent.light == Self.white && onAccent.lightHighContrast == Self.white)
-        #expect(onAccent.dark == Self.black && onAccent.darkHighContrast == Self.black)
-        #expect(onAccent.dark.contrastRatio(with: accent.dark) >= 4.5)
-        #expect(onAccent.lightHighContrast.contrastRatio(with: accent.lightHighContrast) >= 7)
-        #expect(onAccent.darkHighContrast.contrastRatio(with: accent.darkHighContrast) >= 7)
     }
 }
 
@@ -181,36 +139,9 @@ struct SpacesColorsTests {
         #expect(letters == ["C", "X", "G", "O", "P", "K", "A"])
     }
 
-    @Test("Agent 種類頭像底色是低飽和多色(#242 方案 B),深淺色共用、高對比更深")
-    func avatarColorsAreMutedPalette() {
-        let expected: [(AgentID, String, String)] = [
-            (.claude, "#8A5A48", "#6D4739"), (.codex, "#6B6258", "#554E46"), (.gemini, "#4A5F86", "#3E5071"),
-            (.opencode, "#8A4F66", "#6D3A4F"), (.copilot, "#6A5884", "#58496E"), (.kimi, "#5A5A5F", "#505055"),
-            (.agy, "#4A5F86", "#3E5071"),
-        ]
-        for (kind, normal, highContrast) in expected {
-            let palette = AgentKindAvatarStyle(kind: kind).palette
-            #expect(palette.light == ThemeColor(hex: normal), "\(kind) 一般值")
-            #expect(palette.dark == ThemeColor(hex: normal), "\(kind) 深色值")
-            #expect(palette.lightHighContrast == ThemeColor(hex: highContrast), "\(kind) 高對比值")
-            #expect(palette.darkHighContrast == ThemeColor(hex: highContrast), "\(kind) 深色高對比值")
-            #expect(Self.white.contrastRatio(with: palette.lightHighContrast) > Self.white.contrastRatio(with: palette.light),
-                    "\(kind) 高對比沒有更深")
-        }
-    }
-
-    @Test("終端機頭像是深石墨")
-    func terminalAvatarColor() {
-        let palette = AgentKindAvatarStyle.terminalPalette
-        #expect(palette.light == ThemeColor(hex: "#46484E"))
-        #expect(palette.dark == ThemeColor(hex: "#46484E"))
-        #expect(palette.lightHighContrast == ThemeColor(hex: "#383A3F"))
-        #expect(palette.darkHighContrast == ThemeColor(hex: "#383A3F"))
-    }
-
     @Test("Agent 種類頭像的白色字母：底色深淺色 ≥ 4.5:1,高對比 ≥ 7:1")
     func avatarContrast() {
-        for (kind, palette) in ([AgentID.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy].map { ($0, AgentKindAvatarStyle(kind: $0).palette) } + [(AgentID.other("shell"), AgentKindAvatarStyle.terminalPalette)]) {
+        for (kind, palette) in ([AgentID.claude, .codex, .gemini, .opencode, .copilot, .kimi, .agy].map { ($0, AgentKindAvatarStyle(kind: $0).token.token.values) } + [(AgentID.other("shell"), AgentKindAvatarStyle.terminalToken.token.values)]) {
             for (name, color, minimum) in [
                 ("淺色", palette.light, 4.5), ("深色", palette.dark, 4.5),
                 ("淺色高對比", palette.lightHighContrast, 7.0), ("深色高對比", palette.darkHighContrast, 7.0),
@@ -237,7 +168,7 @@ struct PlanUsageColorsTests {
     @Test("三級:對軌道與卡片 ≥ 3:1(含淺色 grouped 軌道),高對比 ≥ 4.5:1")
     func levelContrast() {
         for level in [PlanUsageLevel.ample, .low, .depleted] {
-            let palette = AccessibleColors.planUsage(level)
+            let palette = level.token.token.values
             let lightBackgrounds = [Self.white, Self.whiteTrack, Self.groupedTrack]
             let cases: [(String, ThemeColor, [ThemeColor], Double)] = [
                 // 「充足」是主色綠:淺色一般外觀對白底約 2.5:1,知情取捨(#1416),不檢查。
@@ -254,33 +185,32 @@ struct PlanUsageColorsTests {
         }
     }
 
-    @Test("「充足」就是主色(#649):四個值等於 AccentColor Asset,不是另一種灰綠")
+    @Test("「充足」是 App 綠(#649):用量環是大面積的圖形,一般外觀沿用 App 綠,增加對比同系統 tint")
     func ampleIsAccent() throws {
-        let accent = try AccentColorTests.accentColorAsset()
-        let ample = AccessibleColors.planUsageAmple
-        #expect(ample.light == accent.light && ample.dark == accent.dark)
-        #expect(ample.lightHighContrast == accent.lightHighContrast && ample.darkHighContrast == accent.darkHighContrast)
+        let tint = try AccentColorTests.accentColorAsset()
+        let fill = Token.accent.values
+        let ample = Token.usageAmple.values
+        #expect(ample.light == fill.light && ample.dark == fill.dark)
+        #expect(ample.lightHighContrast == tint.lightHighContrast && ample.darkHighContrast == tint.darkHighContrast)
     }
 
-    /// 70% 級距深色優先用系統橙(#649):系統橙(約 #FF9230,增加對比約 #FFB340)對深色軌道與卡片底都 ≥ 3:1,所以深色用系統色
+    /// 70% 級距深色優先用系統橙(#649):系統橙對深色軌道與卡片底都 ≥ 3:1,所以深色用系統色
     /// (近似值在這裡驗對比;「解析出的就是實際 UIColor.systemOrange」在 tests/PurrdrIOSTests 的 `PlanUsageSystemColorTests`);
     /// 淺色系統橙對白底只有 2.2:1,不足,維持自訂色。85% 級距系統紅對深色軌道只有 2.8～3.0:1(淺色 2.6～3.0:1),不足,維持自訂色。
     @Test("70% 級距:深色(含增加對比)是系統橙,對軌道與卡片底 ≥ 3:1;淺色系統橙 < 3:1 所以自訂")
     func lowLevelUsesSystemOrangeInDark() {
-        let low = AccessibleColors.planUsageLow
-        #expect(low.dark == ThemeColor(hex: "#FF9230"))
-        #expect(low.darkHighContrast == ThemeColor(hex: "#FFB340"))
+        let low = Token.usageLow.values
         #expect(low.usesSystemInDark, "深色外觀交給系統橙")
         for background in Self.darkCards + Self.darkTracks {
             #expect(low.dark.contrastRatio(with: background) >= 3, "\(background)")
         }
         #expect(ThemeColor(red: 0xFF, green: 0x95, blue: 0x00).contrastRatio(with: Self.white) < 3, "淺色系統橙不足才用自訂")
-        #expect(!AccessibleColors.planUsageDepleted.usesSystemInDark)
+        #expect(!Token.usageDepleted.values.usesSystemInDark)
     }
 
     @Test("三級的顏色彼此不同(低飽和的綠、棕橘、紅)")
     func levelsAreDistinct() {
-        let palettes = [PlanUsageLevel.ample, .low, .depleted].map { AccessibleColors.planUsage($0) }
+        let palettes = [PlanUsageLevel.ample, .low, .depleted].map { $0.token.token.values }
         #expect(palettes[0].light.green > palettes[0].light.red, "正常不是綠色")
         #expect(palettes[1].light.red > palettes[1].light.green && palettes[1].light.green > palettes[1].light.blue, "偏高不是橘棕色")
         #expect(Int(palettes[2].light.red) > Int(palettes[2].light.green), "將用完不是紅色")
@@ -288,40 +218,7 @@ struct PlanUsageColorsTests {
     }
 }
 
-/// 流量圖配色:行動網路 = 系統綠、Wi-Fi = 具名圖表色(2026-12-18 使用者決定);Wi-Fi 對頁面 ≥ 3:1。
-@Suite("流量圖的配色")
-struct DataUsageColorsTests {
-    /// 長條實際出現的背景:grouped 頁(淺色 `#F2F2F7`、深色 base 純黑)與卡片(白、`#1C1C1E`、`#2C2C2E`),增加對比用系統的增強值。
-    static let light = [ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7)]
-    static let lightHighContrast = [ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0)]
-    static let dark = Array(AccessibleColorsTests.darkSecondaryBackgrounds.dropLast())
-    static let darkHighContrast = AccessibleColorsTests.darkHighContrastBackgrounds
-
-    @Test("Wi-Fi 淺色是原來的深綠(BrandColor.dataUsageWifi,使用者 2026-12-18 決定),深色與增加對比取主色的深色與高對比值")
-    func wifiIsTheNamedChartColor() {
-        let wifi = AccessibleColors.dataUsageWifi
-        #expect(wifi.light == BrandColor.dataUsageWifi)
-        #expect(wifi.dark == BrandColor.dark)
-        #expect(wifi.lightHighContrast == BrandColor.lightHighContrast && wifi.darkHighContrast == BrandColor.darkHighContrast)
-    }
-
-    @Test("Wi-Fi:深淺色與增加對比對頁面與卡片底 ≥ 3:1,且是綠色(行動網路是系統綠,不在此檢查)")
-    func wifiContrast() {
-        let wifi = AccessibleColors.dataUsageWifi
-        let cases: [(String, ThemeColor, [ThemeColor])] = [
-            ("淺色", wifi.light, Self.light), ("淺色高對比", wifi.lightHighContrast, Self.lightHighContrast),
-            ("深色", wifi.dark, Self.dark), ("深色高對比", wifi.darkHighContrast, Self.darkHighContrast),
-        ]
-        for (name, color, backgrounds) in cases {
-            for background in backgrounds {
-                #expect(color.contrastRatio(with: background) >= 3, "\(name) Wi-Fi \(color) 對 \(background)")
-            }
-            #expect(color.green > color.red && color.green >= color.blue, "\(name) 不是綠色")
-        }
-    }
-}
-
-/// 建議卡「填入」膠囊(#240):主色字放在主色淡疊的底上，底是卡片的 `.background`(淺色白、深色黑或 #1C1C1E)。
+/// 建議卡「填入」膠囊(#240):`accent-text` 字放在同色淡疊的底上，底是卡片的 `.background`(淺色白、深色黑或 #1C1C1E)。
 @Suite("建議卡的填入膠囊")
 struct SuggestionFillInContrastTests {
     static func composite(_ color: ThemeColor, over background: ThemeColor, opacity: Double) -> ThemeColor {
@@ -333,13 +230,13 @@ struct SuggestionFillInContrastTests {
             blue: channel(color.blue, background.blue))
     }
 
-    @Test("主色字對淡綠底：四值 ≥ 4.5:1")
+    @Test("綠色字對淡綠底：四值 ≥ 4.5:1")
     @MainActor func fillInTextContrast() throws {
-        let accent = AccessibleColors.accent
-        let opacity = PromptSuggestionView.fillInTintOpacity
+        let accent = Token.accentText.values
+        let opacity = Token.accentWash.opacity.light
         let darkCards = [ThemeColor(red: 0x00, green: 0x00, blue: 0x00), ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E)]
         let cases: [(String, ThemeColor, [ThemeColor])] = [
-            // 淺色一般外觀的主色綠對比低是知情取捨(#1416),只檢查增加對比。
+            ("淺色", accent.light, [AccentColorTests.white]),
             ("淺色高對比", accent.lightHighContrast, [AccentColorTests.white]),
             ("深色", accent.dark, darkCards), ("深色高對比", accent.darkHighContrast, darkCards),
         ]
@@ -352,66 +249,16 @@ struct SuggestionFillInContrastTests {
     }
 }
 
-/// 停用的填色按鈕的中性外觀(#812):字用次要文字色、底用淡填色,對各背景要看得清楚。
+/// 停用的填色按鈕的中性外觀(#812、#1561):字 `ink-secondary`、底 `disabled-fill`;底看不看得出由 `ControlFillTests` 守。
 @Suite("停用按鈕對比")
 struct DisabledProminentContrastTests {
-    private static func blend(_ top: ThemeColor, over bottom: ThemeColor, opacity: Double) -> ThemeColor {
-        func mix(_ a: UInt8, _ b: UInt8) -> UInt8 { UInt8((Double(a) * opacity + Double(b) * (1 - opacity)).rounded()) }
-        return ThemeColor(red: mix(top.red, bottom.red), green: mix(top.green, bottom.green), blue: mix(top.blue, bottom.blue))
-    }
-
-    /// 系統 `secondaryLabel` 深色約為 #EBEBF5 60%。
-    private static let darkSecondaryLabel = ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF5)
-
-    @Test("淺色:次要文字對停用底(疊在實際背景上) ≥ 4.5:1")
-    func lightDisabledTextReadable() {
-        let text = AccessibleColors.secondaryTextLight.normal
-        for background in AccessibleColorsTests.lightSecondaryBackgrounds {
-            let fill = Self.blend(DisabledProminentFill.base, over: background, opacity: DisabledProminentFill.lightOpacity)
-            #expect(text.contrastRatio(with: fill) >= 4.5, "淺色停用底 \(fill)(背景 \(background))")
-        }
-    }
-
-    @Test("深色:次要文字對停用底 ≥ 4.5:1(最亮的 elevated 背景 ≥ 4:1,secondaryLabel 為約值)")
-    func darkDisabledTextReadable() {
-        for (index, background) in AccessibleColorsTests.darkSecondaryBackgrounds.enumerated() {
-            let fill = Self.blend(DisabledProminentFill.base, over: background, opacity: DisabledProminentFill.darkOpacity)
-            let text = Self.blend(Self.darkSecondaryLabel, over: fill, opacity: 0.6)
-            let minimum = index < 3 ? 4.5 : 4.0
-            #expect(text.contrastRatio(with: fill) >= minimum, "深色停用底 \(fill)(背景 \(background))")
-        }
-    }
-
-    @Test("停用底的不透明度要看得出是一塊底(深色不是全透明,更不是黑)")
-    func fillIsVisibleButNotBlack() {
-        #expect(DisabledProminentFill.lightOpacity >= 0.06)
-        #expect(DisabledProminentFill.darkOpacity >= 0.06)
-        #expect(DisabledProminentFill.darkOpacity <= 0.12)
-    }
-}
-
-/// 頁內按鈕的實心對比(#849、#863);文字按鈕的字色對比在 `InlineButtonTextColorTests`。
-/// 主要按鈕(主色實心＋`onAccent`)的對比由 `AccentColorTests.onAccentContrast` 守門。
-@Suite("頁內按鈕對比")
-struct InlineButtonColorsTests {
-    static let lightBackgrounds = AccessibleColorsTests.lightSecondaryBackgrounds
-    static let lightHighContrastBackgrounds = AccessibleColorsTests.lightHighContrastBackgrounds
-    /// 深色的頁面、卡片與浮起層(#000000／#1C1C1E／#2C2C2E;增加對比 #000000／#242426／#363638)。
-    static let darkBackgrounds = Array(AccessibleColorsTests.darkSecondaryBackgrounds.prefix(3))
-    static let darkHighContrastBackgrounds = Array(AccessibleColorsTests.darkHighContrastBackgrounds.prefix(3))
-
-    @Test("破壞性按鈕:紅色實心的字(淺色白字、深色黑字)對底色 ≥ 4.5:1")
-    func destructiveSolidContrast() {
-        let fill = AccessibleColors.destructiveButtonFill
-        let text = AccessibleColors.onDestructiveButtonFill
-        #expect(fill.light == ThemeColor(red: 0xD7, green: 0x00, blue: 0x15))
-        #expect(fill.dark == ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82))
-        for (name, textColor, fillColor) in [
-            ("淺色", text.light, fill.light), ("深色", text.dark, fill.dark),
-            ("淺色高對比", text.lightHighContrast, fill.lightHighContrast), ("深色高對比", text.darkHighContrast, fill.darkHighContrast),
-        ] {
-            let ratio = textColor.contrastRatio(with: fillColor)
-            #expect(ratio >= 4.5, "\(name) \(textColor) 對 \(fillColor) 只有 \(ratio)")
+    @Test("停用字對停用底 ≥ 4.5:1,增加對比 ≥ 7:1(含深色 sheet)")
+    func disabledTextReadable() {
+        for (appearance, elevated) in PaletteTests.levels {
+            let ratio = PaletteTests.value(.inkSecondary, appearance, elevated: elevated)
+                .contrastRatio(with: PaletteTests.value(.disabledFill, appearance, elevated: elevated))
+            #expect(ratio >= (appearance.isHighContrast ? 7 : 4.5), "\(appearance) elevated=\(elevated) 只有 \(ratio)")
         }
     }
 }
+

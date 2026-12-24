@@ -1,4 +1,5 @@
 import ActivityKit
+import PurrdrDesign
 import PurrdrNotificationContent
 import SwiftUI
 import WidgetKit
@@ -16,17 +17,20 @@ struct AgentLiveActivity: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {
                     AgentCardView(content: context.state, maximumRows: LiveActivityRules.maximumRows)
+                        .environment(\.colorScheme, .dark)
                 }
             } compactLeading: {
                 Image(systemName: context.state.needsYou > 0 ? "exclamationmark.bubble.fill" : "ellipsis.circle.fill")
-                    .foregroundStyle(context.state.needsYou > 0 ? Color.orange : Color.blue)
+                    .foregroundStyle((context.state.needsYou > 0 ? PaletteColor.statusNeedsYou : .statusWorking).color)
+                    .environment(\.colorScheme, .dark)
                     .accessibilityHidden(true)
             } compactTrailing: {
                 Text(verbatim: "\(context.state.needsYou > 0 ? context.state.needsYou : context.state.rows.count)")
                     .accessibilityLabel(Text(context.state.needsYou > 0 ? "\(context.state.needsYou) need you" : "\(context.state.rows.count) working"))
             } minimal: {
                 Image(systemName: context.state.needsYou > 0 ? "exclamationmark.bubble.fill" : "ellipsis.circle.fill")
-                    .foregroundStyle(context.state.needsYou > 0 ? Color.orange : Color.blue)
+                    .foregroundStyle((context.state.needsYou > 0 ? PaletteColor.statusNeedsYou : .statusWorking).color)
+                    .environment(\.colorScheme, .dark)
                     .accessibilityLabel(Text(context.state.needsYou > 0 ? "\(context.state.needsYou) need you" : "Agents are working"))
             }
             .widgetURL(LiveActivityLink.overviewURL)

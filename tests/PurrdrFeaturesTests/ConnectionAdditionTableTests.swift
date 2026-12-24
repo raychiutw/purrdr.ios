@@ -132,7 +132,7 @@ struct ConnectionAdditionTableTests {
             let dials = DialLog()
             let connection = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
             let access = HostServiceAccess.ungated(
-                tokens: tokens, pairing: HostServicePairing(http: http), deviceName: "iPhone",
+                tokens: tokens, pairing: HostServicePairing.untimed(http: http), deviceName: "iPhone",
                 makeConnection: { address, _ in
                     dials.addresses.append(address)
                     return connection
@@ -265,6 +265,7 @@ struct ConnectionAdditionTableTests {
     ) async throws {
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: RelaySetupModelTests.accountID)
+        setup.finishInstall()
         let roomID = try #require(setup.setupCode?.roomID)
         setup.beginScanning()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))

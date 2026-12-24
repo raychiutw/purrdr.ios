@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 聊天列表一列的內容(diffable 的 identifier 是列 id,內容變了才重畫那一列)。
@@ -9,9 +10,9 @@ enum ChatListRowContent: Equatable {
     case entry(ConversationRow, turnHeader: AgentTurnHeader?)
     case pending(PendingItem)
     case notice(DisplayedError)
-    /// 「需要你」的列(#680):等待回答的卡片(`cardID`、`isAwaiting`)與已送達的回答紀錄(`answered`)。
-    /// 帶內容是為了卡片換了、結束或回答變了時,diffable 與列高快取知道這一列要重畫、重量。
-    case prompt(cardID: String?, isAwaiting: Bool, needsUpdate: Bool, answered: AnsweredPrompt?)
+    /// 「需要你」的列(#680):等待回答的卡片(`cardID`、`isAwaiting`)。
+    /// 帶內容是為了卡片換了或結束時,diffable 與列高快取知道這一列要重畫、重量。
+    case prompt(cardID: String?, isAwaiting: Bool, needsUpdate: Bool, sourceHint: String?)
     case working
 }
 
@@ -171,7 +172,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private let positioningBox = ChatPositioningBox()
     private var positioning: ChatPositioning {
         get { positioningBox.value }
-        set { positioningBox.value = newValue }
+        set {
+            let allowedOlderPage = positioningBox.value.allowsAutomaticOlderPage
+            positioningBox.value = newValue
+            // 開啟定位剛完成(不論哪條路徑:定位收斂、量到已在最底、使用者手勢):內容比畫面短時不會有任何
+            // 捲動來觸發檢查,這裡補一次(#473)。下一輪才檢查,讓這次定位與排版先做完。
+            if !allowedOlderPage, newValue.allowsAutomaticOlderPage { scheduleOlderPageCheck() }
+        }
     }
     /// app 在前景(scenePhase);不在前景時不下捲動指令,回前景補一次。
     private var isSceneActive = true
@@ -205,7 +212,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 測試用:捲動決策者目前記得的離底距離(決定「跳到最新」鈕)。
     var measuredDistanceFromBottomForTesting: Double { positioning.distanceFromBottom }
 
-    private var isUserDriven: Bool { collectionView.isDragging || collectionView.isDecelerating }
+    private var isUserDriven: Bool { userDrivenForTesting ?? (collectionView.isDragging || collectionView.isDecelerating) }
+
+    /// 測試用:模擬手指拖動或慣性中(window 測試沒有真的手指)。
+    var userDrivenForTesting: Bool?
+
 
     // MARK: - 生命週期
 
@@ -224,6 +235,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         view.addSubview(collectionView)
         layout.probe = sizingProbe
         layout.positioning = positioningBox
+        layout.isUserDriven = { [weak self] in self?.isUserDriven ?? false }
+        layout.isAnchorableItem = { [weak self] item in
+            guard let self, let id = dataSource.itemIdentifier(for: IndexPath(item: item, section: 0)) else { return false }
+            return ChatListRowPlan.isAnchorable(id)
+        }
         if let hitchRecorder {
             hitchMonitor = ChatHitchMonitor(
                 recorder: hitchRecorder, scrollView: collectionView, visibleCells: { [weak self] in self?.collectionView.visibleCells.count ?? 0 })
@@ -244,7 +260,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             // 列內容沒變、hosted view 自己變高(圖片載入、展開、非同步區塊)時,UIKit 不一定重新量測:
             // 回報 hosted view 的實際高度,與 cell 最後一次量到的高度不同就排一次重量(`scheduleRemeasure`)。
             cell.contentConfiguration = UIHostingConfiguration {
-                hosted.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak cell] height in
+                // 列自己是一個呈現根:明確宣告聊天容器,不靠外面的環境值。
+                hosted.appContainer(.chat).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak cell] height in
                     cell?.hostedHeightReported(height)
                 }
                 .environment(\.messageAccessibilityActions, MessageAccessibilityActions(actions: actions))
@@ -315,6 +332,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             await Task.yield()
             guard !Task.isCancelled, let self else { return }
             remeasureTask = nil
+            // 手指拖動、慣性中不重量:位移補償會與手勢互相打架(`DragDriftTracker`),停下來(`resumeRemeasureIfIdle`)再做。
             guard !isLeaving else { return }
             let ids = remeasureIDs
             remeasureIDs = []
@@ -322,13 +340,15 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         }
     }
 
-    /// 只讓這些列失效:量到的高度作廢、layout 以(舊的)估計高度重排,畫面上的 cell 重新自適應,
-    /// 位移補償照原本的規則(閱讀中補頂緣上方的列、跟隨最新貼底)。
+    /// hosted view 自己變高(或變矮)後:把剛量到的真實高度直接寫進高度記錄,layout 一次以真實高度重排,
+    /// 位移補償(跟隨最新貼底、閱讀中讓讀者看的列留在原位)全由 layout 負責(`invalidateForMeasuredHeights`)。
+    /// 不再作廢高度、讓畫面上的 cell 以估計高度先排一遍再自適應修正:那條路徑要兩輪排版才收斂,
+    /// 兩輪之間 cell 與 layout 的位置不一致(實測:圖片／PDF 卡片載入後,可見 cell 停在舊位置、與 layout 差上百 pt)。
     /// hosted view 回報的高度常是首次排版的暫態(開啟時一列列穩定下來):這裡再量一次,
-    /// 與 cell 目前的高度真的不同才失效;沒顯示的列不處理(顯示時本來就會量)。
+    /// 與 cell 目前的高度真的不同才處理;沒顯示的列不處理(顯示時本來就會量)。
     private func remeasureRows(_ ids: Set<String>) {
         guard collectionView != nil else { return }
-        var indexPaths: [IndexPath] = []
+        var anyChanged = false
         for id in ids {
             guard let indexPath = dataSource.indexPath(for: id), let cell = collectionView.cellForItem(at: indexPath) as? ChatListCell else {
                 continue
@@ -337,15 +357,12 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
                 CGSize(width: cell.bounds.width, height: UIView.layoutFittingCompressedSize.height),
                 withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
             guard abs(needed - cell.bounds.height) > 1 else { continue }
-            heightStore.invalidate([id])
-            indexPaths.append(indexPath)
+            heightStore.record(id: id, kind: cell.rowKind, height: Double(needed))
+            cell.lastFittedHeight = Double(needed)
+            anyChanged = true
         }
-        guard !indexPaths.isEmpty else { return }
-        // 跟隨最新時 layout 只信系統的判斷;這幾列是已確定高度不對,量到新高度一定要採用。
-        layout.forcedInvalidation.formUnion(indexPaths)
-        // 整份重排(與字級、寬度改變同一條已驗證的路徑):其他列的高度是量過的實際值,origin 一致;
-        // 只失效個別項目會讓 flow layout 的部分列用新高度、部分列用舊 origin(跟隨最新時實測列互相重疊)。
-        layout.invalidateLayout()
+        guard anyChanged else { return }
+        layout.invalidateForMeasuredHeights()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -522,7 +539,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hitchMonitor?.note(.reconfigure(count: reconfigureIDs.count))
         dataSource.apply(snapshot, animatingDifferences: false)
         collectionView.layoutIfNeeded()
-        trace("  apply rows=\(newContent.ids.count) anchor=\(anchor.map { String($0.rowID.suffix(6)) } ?? "nil") dist=\(Int(anchor?.distanceFromVisibleTop ?? -1)) y=\(Int(collectionView.contentOffset.y)) loading=\(isOlderPageLoading)")
+        trace("  apply rows=\(newContent.ids.count) anchor=\(anchor.map { String($0.rowID.suffix(6)) } ?? "nil") screenY=\(Int(anchor?.screenY ?? -1)) y=\(Int(collectionView.contentOffset.y)) loading=\(isOlderPageLoading)")
         positioning.receive(.contentApplied(anchorRowID: anchor?.rowID, hasContent: !newContent.ids.isEmpty))
         // 第一次有內容:先定位到最底再量測、判斷補讀舊頁(還停在頂端時會誤以為在讀最舊的內容而一路補讀)。
         if previous.ids.isEmpty, !newContent.ids.isEmpty { positionNow() }
@@ -605,7 +622,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var isOlderPageLoading: Bool { isLoadingOlder || model?.older == .loading }
 
     private func captureAnchor() -> ChatListScrollAnchor? {
-        ChatListScrollAnchor.capture(rows: visibleRowFrames(), visibleTop: visibleTop, visibleBottom: visibleTop + visibleHeight)
+        ChatListScrollAnchor.capture(
+            rows: visibleRowFrames(), visibleTop: visibleTop, visibleBottom: visibleTop + visibleHeight,
+            insetTop: Double(collectionView.adjustedContentInset.top))
     }
 
     /// 畫面上的列,加上緊接在畫面下方的 3 列(畫面上只有「更早」列時,錨退回下方最近的對話列)。
@@ -632,10 +651,19 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     /// 測試用:此刻會被選為閱讀錨的列(與套用內容時同一個規則)與它在畫面(列表框)上的 y。
     var readingAnchorForTesting: (id: String, screenY: Double)? {
-        captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
+        captureAnchor().map { (id: $0.rowID, screenY: $0.screenY) }
     }
 
-    /// 測試用:目前釘住的閱讀錨(程式化捲動後應為 nil)。
+    /// 測試用觀察點:程式化捲動釋放了「已釘住的錨」時呼叫。釋放後下一次內容套用會立刻重新釘住,
+    /// 輪詢 `pinnedAnchorForTesting` 抓不到那個 nil 的瞬間,所以由測試端自己數事件。
+    var onPinReleasedForTesting: (() -> Void)?
+
+    /// 測試用:還有舊頁時檢查過幾次要不要讀(含開啟定位前被擋下的)、真的開始讀了幾次,以及現在准不准自動補讀。
+    private(set) var olderPageChecksForTesting = 0
+    private(set) var olderPageLoadsForTesting = 0
+    var allowsAutomaticOlderPageForTesting: Bool { positioning.allowsAutomaticOlderPage }
+
+    /// 測試用:目前釘住的閱讀錨。
     var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
 
     /// 測試用:某一列目前在畫面上的 y。
@@ -649,9 +677,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         // 還原的位置只能在可捲範圍內:錨上方的列高暫時變小(補讀中的「更早」列)時,算出的位置會超出頂端,
         // 超出後畫面上沒有任何列,錨就量不到而被清掉(#1281)。
         let minOffset = -Double(collectionView.adjustedContentInset.top)
-        let rawTarget = anchor.targetOffset(newRowMinY: Double(frame.minY), insetTop: Double(collectionView.adjustedContentInset.top))
+        let rawTarget = anchor.targetOffset(newRowMinY: Double(frame.minY))
         let target = min(max(rawTarget, minOffset), max(minOffset, bottomTarget()))
-        trace("  restore row=\(anchor.rowID.suffix(6)) dist=\(Int(anchor.distanceFromVisibleTop)) minY=\(Int(frame.minY)) target=\(Int(target)) from=\(Int(collectionView.contentOffset.y)) rows=\(content.ids.count)")
+        trace("  restore row=\(anchor.rowID.suffix(6)) screenY=\(Int(anchor.screenY)) minY=\(Int(frame.minY)) target=\(Int(target)) from=\(Int(collectionView.contentOffset.y)) rows=\(content.ids.count)")
         if abs(target - collectionView.contentOffset.y) > 0.5 {
             hitchMonitor?.note(.offsetCorrection(points: target - collectionView.contentOffset.y))
             sizingProbe.noteProgrammaticOffset(points: target - collectionView.contentOffset.y)
@@ -715,6 +743,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         switch target {
         case .bottom, .row:
             // 程式化捲動(貼底、跳到最新、搜尋命中):釘住的閱讀錨作廢(#923)。
+            if anchorPin.anchor != nil { onPinReleasedForTesting?() }
             anchorPin.releaseForProgrammaticScroll()
         case .keepVisible, .topEdge:
             // `.topEdge` 只是上方 inset 改變後維持貼頂的維護動作,不是新的捲動目標:
@@ -830,7 +859,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         scheduleStateReports()
     }
 
-    /// 回報給 SwiftUI 的狀態(「跳到最新」鈕、可見高度)延後到這次更新與排版結束後,同一批只送一次(AGENTS.md 主執行緒更新規則)。
+    /// 回報給 SwiftUI 的狀態(「跳到最新」鈕、可見高度)延後到這次更新與排版結束後,同一批只送一次。
+    /// 主執行緒更新規則(#492,看門狗 0x8BADF00D 殺掉過):週期性更新與輪詢一律以 `scenePhase == .active` 為條件;
+    /// UIKit 橋接的 `updateUIView`／`layoutSubviews` 內不同步改 SwiftUI 狀態或焦點,延後到更新結束後、同一狀態合併成一次。
     private func scheduleStateReports() {
         guard !reportsScheduled else { return }
         reportsScheduled = true
@@ -856,22 +887,52 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     }
 
     #if DEBUG
-    /// 驗收用量測(UI 測試讀 `conversation.list` 的 value):閱讀中停下後基準列離可見頂端的最大位移,實際上下 inset 與列數(測試用來等內容真的接上,不靠固定秒數)。
+    /// 驗收用量測(UI 測試讀 `conversation.list` 的 value):閱讀中停下後基準列在螢幕上(與閱讀錨同一語意)的最大位移,實際上下 inset 與列數(測試用來等內容真的接上,不靠固定秒數)。
     private func trackReadingDrift() {
         guard tracksReadingDrift else { return }
         if isUserDriven || positioning.isPinnedToLatest {
             driftTracker.clear()
         } else if driftTracker.baselineRowID == nil {
-            if let top = readingAnchorRow() { driftTracker.setBaseline(rowID: top.id, distanceFromVisibleTop: top.minY - visibleTop) }
+            if let top = readingAnchorRow() { driftTracker.setBaseline(rowID: top.id, screenY: top.minY - Double(collectionView.contentOffset.y)) }
         } else if let rowID = driftTracker.baselineRowID, let indexPath = dataSource.indexPath(for: rowID),
                   let frame = layout.layoutAttributesForItem(at: indexPath)?.frame {
-            driftTracker.observe(distanceFromVisibleTop: frame.minY - visibleTop)
+            driftTracker.observe(screenY: Double(frame.minY - collectionView.contentOffset.y))
         }
         let drift = driftTracker.baselineRowID == nil ? "none" : String(format: "%.1f", driftTracker.maxDrift)
         let inset = collectionView.adjustedContentInset
         collectionView.accessibilityValue = String(
-            format: "drift=%@ jumps=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
-            inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, positioning.isPinnedToLatest ? 1 : 0)
+            format: "drift=%@ jumps=%d fires=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
+            dragGrowthFireCount, inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, positioning.isPinnedToLatest ? 1 : 0)
+    }
+    #endif
+
+    #if DEBUG
+    /// 驗收用(UI 測試以啟動參數 `-uiTestingGrowOffscreenRowsWhileDragging YES` 開啟,只在 `tracksReadingDrift` 時有效):
+    /// 手指拖動或慣性中,每移動 150pt 就讓讀者上方畫面外(沒有 cell)最近的 6 列各變高 100pt 並走量測後的重排,共 6 次,
+    /// 模擬「畫面外的列從估計值變成實測值」。UI 測試以 `jumps=`(讀者那列與手指不等速的次數)確認讀者那列沒有被推動。
+    private var dragGrowthLastOffset: CGFloat?
+    private(set) var dragGrowthFireCount = 0
+
+    private func growOffscreenRowsWhileDragging() {
+        guard tracksReadingDrift, UserDefaults.standard.bool(forKey: "uiTestingGrowOffscreenRowsWhileDragging"),
+              collectionView.isDragging || collectionView.isDecelerating, dragGrowthFireCount < 6 else { return }
+        let offset = collectionView.contentOffset.y
+        guard let last = dragGrowthLastOffset else { dragGrowthLastOffset = offset; return }
+        guard abs(offset - last) > 150 else { return }
+        dragGrowthLastOffset = offset
+        guard let anchor = readingAnchorRow(), let anchorPath = dataSource.indexPath(for: anchor.id) else { return }
+        let rows = (0..<anchorPath.item).reversed().compactMap { item -> String? in
+            let path = IndexPath(item: item, section: 0)
+            return collectionView.cellForItem(at: path) == nil ? dataSource.itemIdentifier(for: path) : nil
+        }.prefix(6)
+        guard !rows.isEmpty else { return }
+        dragGrowthFireCount += 1
+        for id in rows {
+            let kind = content.rows[id]?.kind ?? "entry"
+            // 用獨立的 kind 記錄,不去動同種列的平均(平均一變,所有沒量過的列估計都跟著變,位移會大到蓋掉這個實驗)。
+            heightStore.record(id: id, kind: "dragGrowth", height: heightStore.estimate(for: id, kind: kind) + 100)
+        }
+        layout.invalidateForMeasuredHeights()
     }
     #endif
 
@@ -898,9 +959,19 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         model?.isFollowingLatest = pinned
     }
 
+    private func scheduleOlderPageCheck() {
+        Task { [weak self] in
+            await Task.yield()
+            guard let self, hasAppliedContent, collectionView != nil else { return }
+            checkOlderPage()
+        }
+    }
+
     /// 距頂端 ≤ 1 個畫面高就讀上一頁;內容還不夠填滿畫面時不必等使用者拖動(有頁數上限,#473)。
     private func checkOlderPage() {
         guard let model, model.older == .available, !isLoadingOlder else { return }
+        olderPageChecksForTesting += 1
+        guard positioning.allowsAutomaticOlderPage else { return }
         let wants = ChatListOlderPageTrigger.wantsOlderPage(
             distanceFromTop: visibleTop,
             containerHeight: visibleHeight,
@@ -909,6 +980,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         guard wants else { return }
         if !userHasDragged { autoLoadedPages += 1 }
         isLoadingOlder = true
+        olderPageLoadsForTesting += 1
         hitchRecorder?.setOlderLoading(true)
         Task { [weak self] in
             await model.loadOlder()
@@ -931,6 +1003,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard hasAppliedContent else { return }
+        #if DEBUG
+        growOffscreenRowsWhileDragging()
+        #endif
         sampleDragDrift()
         if isUserDriven {
             note(positioning.receive(.userScrolled(distanceFromBottom: distanceFromBottom)))
@@ -1107,7 +1182,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     // MARK: - 下拉重新整理、鍵盤、點擊
 
-    private func refresh() {
+    /// 下拉重新整理(測試直接呼叫:沒有 app 宿主,控制項事件送不到)。
+    func refresh() {
         guard let model else {
             collectionView.refreshControl?.endRefreshing()
             return

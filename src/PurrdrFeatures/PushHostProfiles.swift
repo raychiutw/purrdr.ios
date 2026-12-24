@@ -1,10 +1,11 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 
-/// 主機圖示在後台的顏色:app 的主色(`BrandColor`);後台只存不解讀,其他裝置畫圖示時用它。
+/// 主機圖示在後台的顏色:app 的主色;後台只存不解讀,其他裝置畫圖示時用它。
 enum PushHostIconColor {
-    static let accent = BrandColor.lightHex
+    static let accent = BrandHex.light
 }
 
 extension HostIcon {

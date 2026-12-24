@@ -279,3 +279,90 @@ struct PaneTerminalLocalScrollTests {
         #expect(all.contains("fresh"))
     }
 }
+
+/// 「已到最早的記錄」(#1377):本機 scrollback 捲到最頂要有明確狀態;沒有本機 scrollback(重播被拒、逾時)時不能憑空宣稱。
+@MainActor
+@Suite("Pane 終端機:已到最早的記錄")
+struct PaneTerminalEarliestHistoryTests {
+    typealias Rig = PaneTerminalLocalScrollTests.Rig
+    typealias Base = PaneTerminalModelTests
+
+    @Test("捲到本機 scrollback 最頂:顯示已到最早;往下捲就消失")
+    func reachesEarliestAtTop() async {
+        let rig = Rig()
+        await rig.connect(replay: .content(PaneTerminalLocalScrollTests.replay))
+        await Base.eventually { rig.rendered.count >= 2 }
+
+        #expect(!rig.model.reachedEarliestHistory)
+        rig.model.setReachedEarliestHistory(true)
+        #expect(rig.model.reachedEarliestHistory)
+        rig.model.setReachedEarliestHistory(false)
+        #expect(!rig.model.reachedEarliestHistory)
+    }
+
+    @Test("回到最新(打字或按鈕)就不再是最早")
+    func jumpToLatestClearsIt() async {
+        let rig = Rig()
+        await rig.connect(replay: .content(PaneTerminalLocalScrollTests.replay))
+        await Base.eventually { rig.rendered.count >= 2 }
+
+        rig.model.setReachedEarliestHistory(true)
+        rig.model.jumpToLatest()
+        #expect(!rig.model.reachedEarliestHistory)
+    }
+
+    @Test("主機不認得重播:沒有本機 scrollback,不宣稱已到最早;維持逐列捲動")
+    func legacyHostNeverClaimsEarliest() async {
+        let rig = Rig()
+        await rig.connect(replay: nil)
+        await Base.eventually { rig.model.status == .connected }
+
+        rig.model.setReachedEarliestHistory(true)
+        #expect(!rig.model.reachedEarliestHistory)
+        #expect(rig.model.usesRemoteScroll)
+    }
+
+    @Test("重播逾時而退回逐列捲動:不宣稱已到最早,並記 replay_timeout")
+    func replayTimeoutNeverClaimsEarliest() async {
+        let rig = Rig(fires: { $0 == .zero || $0 == PaneTerminalModel.replayDeadline })
+        await rig.connect(replay: .hang)
+        await Base.eventually { !rig.recorded.events.withLock { $0 }.isEmpty }
+
+        rig.model.setReachedEarliestHistory(true)
+        #expect(!rig.model.reachedEarliestHistory)
+        #expect(rig.model.usesRemoteScroll)
+    }
+
+    @Test("重播失敗(主機拒絕):不宣稱已到最早,維持逐列捲動")
+    func replayRejectedNeverClaimsEarliest() async {
+        let rig = Rig()
+        await rig.connect(replay: .failure)
+        await Base.eventually { rig.model.status == .connected }
+        await Base.eventually { rig.recorded.events.withLock { !$0.isEmpty } }
+
+        rig.model.setReachedEarliestHistory(true)
+        #expect(!rig.model.reachedEarliestHistory)
+        #expect(rig.model.usesRemoteScroll)
+    }
+
+    @Test("重新連線(重播重來)清掉已到最早")
+    func reconnectResets() async {
+        let rig = Rig()
+        await rig.connect(replay: .content(PaneTerminalLocalScrollTests.replay))
+        await Base.eventually { rig.rendered.count >= 2 }
+        rig.model.setReachedEarliestHistory(true)
+
+        rig.model.hangUp()
+        #expect(!rig.model.reachedEarliestHistory)
+    }
+
+    @Test("位移換算:內容比畫面高且位移到頂才算最早;沒有歷史(內容與畫面一樣高)不算")
+    func offsetMath() {
+        // 30 列歷史 + 12 列畫面,每列 10pt:內容 420、可視 120。
+        #expect(LocalScrollOffset.isAtEarliest(contentHeight: 420, viewportHeight: 120, offsetY: 0, cellHeight: 10))
+        #expect(LocalScrollOffset.isAtEarliest(contentHeight: 420, viewportHeight: 120, offsetY: 4, cellHeight: 10))
+        #expect(!LocalScrollOffset.isAtEarliest(contentHeight: 420, viewportHeight: 120, offsetY: 30, cellHeight: 10))
+        #expect(!LocalScrollOffset.isAtEarliest(contentHeight: 120, viewportHeight: 120, offsetY: 0, cellHeight: 10), "沒有歷史")
+        #expect(!LocalScrollOffset.isAtEarliest(contentHeight: 420, viewportHeight: 120, offsetY: 0, cellHeight: 0))
+    }
+}

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 頂列用量環按鈕(#513、#617):和「⋯」放在同一個 `ToolbarItemGroup`,系統把它們合成一顆玻璃膠囊 [用量環｜⋯]。
@@ -48,7 +49,7 @@ struct UsageRingView: View {
                     .controlSize(.small)
                     .accessibilityIdentifier("conversation.usage.loading")
             } else {
-                Circle().stroke(.quaternary, lineWidth: lineWidth)
+                Circle().stroke(.palette(.usageTrackInk), lineWidth: lineWidth)
                 if let summary = state.summary {
                     Circle()
                         .trim(from: 0, to: summary.fraction)
@@ -78,24 +79,32 @@ struct UsageContentView: View {
     private var hostName: String { section?.hostName ?? "" }
 
     var body: some View {
-        Section("This Chat") {
+        Section {
             contextCard
+        } header: {
+            Text("This Chat").sheetGlassText()
         }
         Section {
             planContent
         } header: {
-            if section == nil { Text("Plan Usage") } else { Text("Plan Usage · \(hostName)") }
+            Group {
+                if section == nil { Text("Plan Usage") } else { Text("Plan Usage · \(hostName)") }
+            }
+            .sheetGlassText()
         } footer: {
-            if let captured = section?.lastCapturedAt {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Updated \(captured, format: .relative(presentation: .named))")
-                        .accessibilityIdentifier("usage.sheet.updated")
-                    if section?.isShowingLastKnownData == true {
-                        Text("Couldn’t refresh just now. Showing the last result.")
-                            .accessibilityIdentifier("usage.sheet.stale")
+            Group {
+                if let captured = section?.lastCapturedAt {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Updated \(captured, format: .relative(presentation: .named))")
+                            .accessibilityIdentifier("usage.sheet.updated")
+                        if section?.isShowingLastKnownData == true {
+                            Text("Couldn’t refresh just now. Showing the last result.")
+                                .accessibilityIdentifier("usage.sheet.stale")
+                        }
                     }
                 }
             }
+            .sheetGlassText()
         }
         allHostsEntry
     }
@@ -193,7 +202,7 @@ struct UsageContentView: View {
     private func note(_ text: Text, identifier: String) -> some View {
         text
             .font(.subheadline)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier(identifier)
     }

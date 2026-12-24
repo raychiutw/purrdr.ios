@@ -41,8 +41,15 @@ public struct HerdrClient: Sendable {
         await connection.endQuickDisconnectDetection()
     }
 
-    /// 讀主機目前的全量狀態(`session.snapshot`)。
+    /// 讀主機目前的全量狀態(`session.snapshot`),給要用到 herdr 的呼叫端:沒有任何東西可看而 herdr 沒好時丟 `herdrUnavailable`。
     public func snapshot() async throws -> HostSnapshot {
+        let snapshot = try await hostSnapshot()
+        if let reason = snapshot.blockingHerdrUnreadiness { throw HostServiceError.herdrUnavailable(reason) }
+        return snapshot
+    }
+
+    /// 同上,但照主機回的給:要看其他對話來源狀態的呼叫端用(herdr 沒好、來源也不可用時仍要拿得到狀態)。
+    public func hostSnapshot() async throws -> HostSnapshot {
         try await connection.readSnapshot()
     }
 
@@ -161,11 +168,11 @@ public struct HerdrClient: Sendable {
     @discardableResult
     public func startAgent(
         name: String, kind: String, paneID: String, arguments: [String], resumeSession: String? = nil, timeout: Duration,
-        idempotencyKey: String? = nil
+        idempotencyKey: String? = nil, model: String? = nil, effort: String? = nil
     ) async throws -> Bool {
         try await connection.startAgent(AgentStartRequest(
             name: name, kind: kind, paneID: paneID, arguments: arguments, resumeSession: resumeSession, timeout: timeout,
-            idempotencyKey: idempotencyKey))
+            idempotencyKey: idempotencyKey, model: model, effort: effort))
     }
 
     /// 我方期限 = herdr 的等待 + 60 秒。
@@ -181,6 +188,16 @@ public struct HerdrClient: Sendable {
     /// SSH 由連線層以腳本列出(#535);版本太舊的主機服務丟未知 method 錯誤，呼叫端先以主機服務版本判斷。
     public func listSessions(cwd: String, agent: String) async throws -> [ResumableSession] {
         try await connection.listSessions(cwd: cwd, agent: agent)
+    }
+
+    /// 整台主機最近、沒開著的 session(purrdr.host#412)。
+    public func listAllSessions() async throws -> HostSessionListing {
+        try await connection.listAllSessions()
+    }
+
+    /// 新增聊天可選的模型與推理強度(purrdr.host#413)。
+    public func launchOptions(kind: String) async throws -> AgentLaunchOptions {
+        try await connection.launchOptions(kind: kind)
     }
 
     // MARK: - 送出 prompt 與按鍵(行為規格 F6.5、§3.6)
@@ -199,6 +216,11 @@ public struct HerdrClient: Sendable {
     /// 主機認不認得送出識別碼(見 `HostConnection.supportsIdempotentSend()`)。
     public func supportsIdempotentSend() async -> Bool {
         await connection.supportsIdempotentSend()
+    }
+
+    /// 由主機判斷並停止(見 `HostConnection.stopAgent`)。
+    public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
+        try await connection.stopAgent(paneID: paneID, target: target, expecting: expecting)
     }
 
     /// 主機有沒有宣告某項能力(見 `HostConnection.hostAdvertises(_:)`)。
@@ -233,6 +255,8 @@ public struct HerdrClient: Sendable {
 public enum HerdrError: Error, Equatable {
     /// 主機服務在帶送出識別碼的請求做完前重啟(`request_interrupted`,#892);主機服務的錯誤以這個碼交給送出規則。
     public static let requestInterruptedCode = "request_interrupted"
+    /// 對話來源沒做的兩種(`agent_action_refused`、`agent_action_unsupported`):主機保證什麼都沒做。
+    public static let actionNotDoneCodes: Set<String> = ["agent_action_refused", "agent_action_unsupported"]
 
     /// herdr 回了錯誤 envelope。未知的碼保留 herdr 原文(行為規格 §3.8)。
     case herdr(code: String, message: String)

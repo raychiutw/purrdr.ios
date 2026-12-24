@@ -1,11 +1,12 @@
 #if os(iOS)
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 import Testing
 import UIKit
 @testable import PurrdrFeatures
 
-/// 終端機按鍵填色(`AppSurface.terminalKey*` 的實際系統色)與文字的對比(#921):深色與淺色都解析實際 UIColor,
+/// 終端機按鍵填色(表格的 `terminal-key*`,實際系統色)與文字的對比(#921):深色與淺色都解析實際 UIColor,
 /// 不寫死 hex;換成別的灰(例如 `systemGray`)會紅。
 @Suite
 @MainActor
@@ -25,8 +26,8 @@ struct TerminalKeyContrastTests {
     }
 
     private let fills: [(String, SwiftUI.Color)] = [
-        ("rest", AppSurface.terminalKey), ("pressed", AppSurface.terminalKeyPressed),
-        ("locked", AppSurface.terminalKeyLocked), ("lockedPressed", AppSurface.terminalKeyLockedPressed),
+        ("rest", Color(uiColor: .app(.terminalKey))), ("pressed", Color(uiColor: .app(.terminalKeyPressed))),
+        ("locked", Color(uiColor: .app(.terminalKeyLocked))), ("lockedPressed", Color(uiColor: .app(.terminalKeyLockedPressed))),
     ]
 
     @Test("主要文字(深色白、淺色黑)對每種按鍵底色 ≥ 4.5:1")
@@ -40,18 +41,18 @@ struct TerminalKeyContrastTests {
         }
     }
 
-    /// 把 `color` 以它自己的透明度疊在 `base` 上(次要文字在深色是帶透明度的 `secondaryLabel`)。
+    /// 把 `color` 以它自己的透明度疊在 `base` 上。
     private func composited(_ color: SwiftUI.Color, over base: ThemeColor, _ style: UIUserInterfaceStyle) -> ThemeColor {
         let c = rgba(color, style)
         func mix(_ v: CGFloat, _ under: UInt8) -> UInt8 { UInt8((v * c.a * 255 + Double(under) * (1 - c.a)).rounded()) }
         return ThemeColor(red: mix(c.r, base.red), green: mix(c.g, base.green), blue: mix(c.b, base.blue))
     }
 
-    @Test("停用鍵的次要文字(只出現在 rest 底;讀 `.secondaryText` 本身的值)≥ 4.5:1")
-    func secondaryTextContrast() {
+    @Test("停用鍵的字(只出現在 rest 底;讀 `terminal-key-ink-dimmed` 本身的值)≥ 4.5:1")
+    func dimmedTextContrast() {
         for style in [UIUserInterfaceStyle.dark, .light] {
-            let fill = resolved(AppSurface.terminalKey, style)
-            let text = composited(.secondaryText, over: fill, style)
+            let fill = resolved(Color(uiColor: .app(.terminalKey)), style)
+            let text = composited(PaletteColor.terminalKeyInkDimmed.color, over: fill, style)
             let ratio = text.contrastRatio(with: fill)
             #expect(ratio >= 4.5, "\(style.rawValue) 次要文字只有 \(ratio)")
         }

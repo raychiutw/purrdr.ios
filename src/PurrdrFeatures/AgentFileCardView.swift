@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
@@ -221,6 +222,44 @@ struct AgentFileOpenDisplay {
     }
 }
 
+/// 檔案卡片一列的內容(縮圖、檔名、副標與下載進度)。**高度只看字級,不看載入狀態**(ADR-0014 更新 2026-12-22):
+/// 列表在手指拖動時,畫面上的列顯示後才變高補償不了位移,所以卡片一出現就占好最終高度,
+/// 載入、下載、失敗、超過上限只換內容——副標一律保留兩行的高度,下載進度畫在列的底緣、不占高度。
+struct AgentFileRowLabel: View {
+    let card: AgentFileCard
+    let row: AgentFileRowDisplay
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AgentFileThumbnailView(card: card)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: card.file.name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(verbatim: row.subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .lineLimit(2, reservesSpace: true)
+                    .accessibilityIdentifier("conversation.agentFile.subtitle")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .overlay(alignment: .bottom) {
+            if let progress = row.progress {
+                ProgressView(value: progress)
+                    .accessibilityLabel(Text("Downloading \(card.file.name)"))
+                    .accessibilityIdentifier("conversation.agentFile.progress")
+            } else if row.isDownloading {
+                ProgressView()
+                    .accessibilityLabel(Text("Downloading \(card.file.name)"))
+                    .accessibilityIdentifier("conversation.agentFile.progress")
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 /// 檔案卡片：Agent 寫入或修改的檔案,緊湊單列(#465,設計稿第 30 組,更像 iOS 26 的附件列):
 /// 左 46×56 縮圖(PDF 首頁、圖片,或副檔名角標／類型圖示)、中間「檔名 + 動作 · 類型 · 大小」、右側「Load／Cancel」文字鈕、
 /// 下載中的進度條。內容層，不用玻璃。點整列下載到快取並以 QuickLook 預覽(#228);內容摘要、修改摘要與路徑在
@@ -231,6 +270,7 @@ struct AgentFileCardView: View {
     @Environment(\.usageHost) private var host
     @Environment(\.revealInFiles) private var revealInFiles
     @State private var previewFile: URL?
+    @Environment(\.conversationPresenter) private var presenter
     @State private var showsDetails = false
 
     /// 「在檔案中顯示」要推入的資料夾路徑鏈(#1142);不該顯示時是 `nil`。
@@ -249,31 +289,7 @@ struct AgentFileCardView: View {
         let row = rowDisplay
         HStack(spacing: 12) {
             Button(action: primaryAction) {
-                HStack(spacing: 12) {
-                    AgentFileThumbnailView(card: card)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: card.file.name)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Text(verbatim: row.subtitle)
-                            .font(.footnote)
-                            .foregroundStyle(.secondaryText)
-                            .lineLimit(2)
-                            .accessibilityIdentifier("conversation.agentFile.subtitle")
-                        if let progress = row.progress {
-                            ProgressView(value: progress)
-                                .accessibilityLabel(Text("Downloading \(card.file.name)"))
-                                .accessibilityIdentifier("conversation.agentFile.progress")
-                        } else if row.isDownloading {
-                            ProgressView()
-                                .accessibilityLabel(Text("Downloading \(card.file.name)"))
-                                .accessibilityIdentifier("conversation.agentFile.progress")
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .contentShape(Rectangle())
+                AgentFileRowLabel(card: card, row: row)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: display.accessibilityLabel))
@@ -287,7 +303,7 @@ struct AgentFileCardView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.tint)
+                .foregroundStyle(.palette(.accentText))
                 .accessibilityLabel(Self.actionLabel(row.action, name: card.file.name))
                 .accessibilityIdentifier(Self.actionIdentifier(row.action))
             }
@@ -295,7 +311,7 @@ struct AgentFileCardView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 18))
+        .card(cornerRadius: 18)
         .listContextMenu {
             Button("Details", systemImage: "info.circle") { showsDetails = true }
             if let host, let revealRoutes, let revealInFiles {
@@ -376,7 +392,8 @@ struct AgentFileCardView: View {
     private func open() {
         guard let loads = context.loads else { return }
         let scope = context.scope()
-        Task { if let file = await loads.open(card.file.path, scope: scope) { previewFile = file } }
+        let presenter = presenter
+        Task { if let file = await loads.open(card.file.path, scope: scope) { PreviewDelivery.deliver(file, via: presenter) { previewFile = $0 } } }
     }
 }
 
@@ -391,12 +408,12 @@ struct AgentFileDetailsSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(verbatim: card.file.path)
                         .font(.purrdr(.identifier))
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .textSelection(.enabled)
                         .accessibilityIdentifier("conversation.agentFile.path")
                     Text(verbatim: display.summary)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                     if !display.lines.isEmpty {
                         ScrollView(.horizontal) {
                             VStack(alignment: .leading, spacing: 0) {
@@ -415,7 +432,7 @@ struct AgentFileDetailsSheet: View {
                         .accessibilityIdentifier("conversation.agentFile.content")
                     }
                     if let note = display.truncationNote {
-                        Text(note).font(.caption).foregroundStyle(.secondaryText)
+                        Text(note).font(.caption).foregroundStyle(.palette(.inkSecondary))
                     }
                 }
                 .padding()
@@ -434,8 +451,8 @@ struct AgentFileDetailsSheet: View {
     /// 新增的行主要色加粗、刪除的行次要文字色加刪除線、未變的行次要文字色;不用紅綠承載文字(#240),`+`／`-` 符號保留。
     private static func style(of kind: AgentFileCardDisplay.Line.Kind) -> AnyShapeStyle {
         switch kind {
-        case .plain, .added: AnyShapeStyle(.primary)
-        case .removed, .context, .hunkHeader: AnyShapeStyle(.secondaryText)
+        case .plain, .added: AnyShapeStyle(.palette(.ink))
+        case .removed, .context, .hunkHeader: AnyShapeStyle(.palette(.inkSecondary))
         }
     }
 }
@@ -451,7 +468,7 @@ struct AgentFileCardHeader: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: display.symbol)
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(minWidth: 28)
                 .accessibilityHidden(true)
             Text(verbatim: card.file.name)
@@ -460,13 +477,13 @@ struct AgentFileCardHeader: View {
             if display.preview == .typeIcon, let byteCount = card.file.byteCount {
                 Text(Int64(byteCount).formatted(.byteCount(style: .file)))
                     .font(.caption)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("conversation.agentFile.size")
             }
             if let date = card.date {
                 Text(date, format: .dateTime.hour().minute())
                     .font(.caption2)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -495,11 +512,11 @@ struct AgentFileCardDetails: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: card.file.path)
                     .font(.purrdr(.identifier))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .textSelection(.enabled)
                 Text(verbatim: display.summary)
                     .font(.caption)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 4)
@@ -509,7 +526,7 @@ struct AgentFileCardDetails: View {
         } label: {
             Text("Details")
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(minHeight: 44, alignment: .leading)
                 .accessibilityIdentifier("\(identifier).disclosure")
         }

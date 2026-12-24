@@ -16,6 +16,8 @@
 		4D4D00000000000000000082 /* PurrdrNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4D4D00000000000000000084 /* PurrdrNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4D4D00000000000000000091 /* PurrdrNotificationContent in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D00000000000000000090 /* PurrdrNotificationContent */; };
 		4D4D000000000000000000A7 /* PurrdrNotificationContent in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D000000000000000000A8 /* PurrdrNotificationContent */; };
+		4D4D00000000000000000DE3 /* PurrdrDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D00000000000000000DE4 /* PurrdrDesign */; };
+		4D4D00000000000000000DE1 /* PurrdrDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D00000000000000000DE2 /* PurrdrDesign */; };
 		4D4D000000000000000000A9 /* PurrdrWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4D4D000000000000000000A1 /* PurrdrWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -133,6 +135,7 @@
 				4D4D00000000000000000055 /* PurrdrSSH in Frameworks */,
 				4D4D00000000000000000056 /* PurrdrAgentFeatures in Frameworks */,
 				4D4D00000000000000000091 /* PurrdrNotificationContent in Frameworks */,
+				4D4D00000000000000000DE3 /* PurrdrDesign in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -156,6 +159,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D4D000000000000000000A7 /* PurrdrNotificationContent in Frameworks */,
+				4D4D00000000000000000DE1 /* PurrdrDesign in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -213,6 +217,7 @@
 				4D4D00000000000000000045 /* PurrdrSSH */,
 				4D4D00000000000000000046 /* PurrdrAgentFeatures */,
 				4D4D00000000000000000090 /* PurrdrNotificationContent */,
+				4D4D00000000000000000DE4 /* PurrdrDesign */,
 			);
 			productName = Purrdr;
 			productReference = 4D4D00000000000000000006 /* Purrdr.app */;
@@ -282,6 +287,7 @@
 			name = PurrdrWidgets;
 			packageProductDependencies = (
 				4D4D000000000000000000A8 /* PurrdrNotificationContent */,
+				4D4D00000000000000000DE2 /* PurrdrDesign */,
 			);
 			productName = PurrdrWidgets;
 			productReference = 4D4D000000000000000000A1 /* PurrdrWidgets.appex */;
@@ -963,6 +969,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4D4D00000000000000000040 /* XCLocalSwiftPackageReference "../.." */;
 			productName = PurrdrNotificationContent;
+		};
+		4D4D00000000000000000DE2 /* PurrdrDesign */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4D4D00000000000000000040 /* XCLocalSwiftPackageReference "../.." */;
+			productName = PurrdrDesign;
+		};
+		4D4D00000000000000000DE4 /* PurrdrDesign */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4D4D00000000000000000040 /* XCLocalSwiftPackageReference "../.." */;
+			productName = PurrdrDesign;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

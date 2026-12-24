@@ -1,8 +1,9 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
-/// 「⋯」選單點開的 sheet(#515):權限模式、待辦、背景子 Agent。用量用 `ConversationUsageSheet`,模型與思考深度用 `ModelSheet`(同輸入框的模型膠囊)。
+/// 「⋯」選單點開的 sheet(#515):權限模式、待辦、背景子 Agent。用量用 `ConversationUsageSheet`,模型與推理強度用 `ModelSheet`(同輸入框的模型膠囊)。
 ///
 /// 每個 sheet 的**內容**是可單獨嵌入的 view(`…ContentView`,不含 NavigationStack、關閉鈕與 toolbar);
 /// sheet(`ConversationMenuSheet`)只是容器,聊天面板(#617)放同一批內容。
@@ -17,7 +18,7 @@ struct PermissionModeContentView: View {
     var onSwitched: (() -> Void)?
 
     var body: some View {
-        List { PermissionModeSections(model: model, onSwitched: onSwitched) }
+        List { PermissionModeSections(model: model, onSwitched: onSwitched).listRow() }
             .appSheetList()
     }
 }
@@ -41,7 +42,7 @@ struct TodosContentView: View {
     let progress: AgentProgress
 
     var body: some View {
-        List { TodoRows(progress: progress) }
+        List { TodoRows(progress: progress).listRow() }
             .appSheetList()
             .accessibilityIdentifier("status.todos")
     }
@@ -64,7 +65,7 @@ struct BackgroundAgentsContentView: View {
     let pane: ReportedAgentsPane
 
     var body: some View {
-        List { BackgroundAgentRows(model: model, pane: pane) }
+        List { BackgroundAgentRows(model: model, pane: pane).listRow() }
             .appSheetList()
             .accessibilityIdentifier("status.backgroundAgents")
     }
@@ -142,10 +143,12 @@ extension ConversationModel {
     ) -> ConversationMoreMenuPlan.Input {
         var input = ConversationMoreMenuPlan.Input()
         input.usageSummary = usageSummary
+        input.hasUsage = features.usage
+        input.hasGitChanges = features.gitChanges
         if supportsPermissionMode {
             input.hasPermissionMode = true
             input.permissionModeSubtitle = (switchingPermissionMode ?? permissionMode ?? .normal).displayName
-        } else if let policy = approvalPolicy {
+        } else if features.modelAndPermission, let policy = approvalPolicy {
             input.hasPermissionMode = true
             input.permissionModeSubtitle = ApprovalPolicySection.displayName(of: policy)
         }

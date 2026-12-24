@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 extension View {
@@ -49,21 +50,27 @@ struct SecretCheckSheet: View {
                     findingRow(finding)
                 }
             } header: {
-                Label {
-                    Text("Message May Contain a Secret")
-                        .accessibilityIdentifier("secretCheck.title")
-                } icon: {
-                    Image(systemName: "exclamationmark.shield.fill")
-                        .foregroundStyle(.orange)
-                        .accessibilityHidden(true)
+                Group {
+                    Label {
+                        Text("Message May Contain a Secret")
+                            .accessibilityIdentifier("secretCheck.title")
+                    } icon: {
+                        Image(systemName: "exclamationmark.shield.fill")
+                            .foregroundStyle(.palette(.statusNeedsYou))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.headline)
+                    .textCase(nil)
+                    .accessibilityAddTraits(.isHeader)
                 }
-                .font(.headline)
-                .textCase(nil)
-                .foregroundStyle(.primary)
-                .accessibilityAddTraits(.isHeader)
+                .sheetGlassText()
             } footer: {
-                Text("Checked only on this device. Nothing was sent anywhere.")
+                Group {
+                    Text("Checked only on this device. Nothing was sent anywhere.")
+                }
+                .sheetGlassText()
             }
+            .listRow()
         }
         .appSheetList()
         .safeAreaBar(edge: .bottom) {
@@ -83,21 +90,20 @@ struct SecretCheckSheet: View {
                 .secondaryInlineButton()
                 .accessibilityIdentifier("secretCheck.sendAnyway")
             }
-            .padding(.horizontal)
-            .padding(.bottom)
+            .bottomActionBar()
         }
     }
 
     private func findingRow(_ finding: SecretFinding) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "key.fill")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(width: 20)
                 .accessibilityHidden(true)
             Text(Self.name(of: finding.kind))
             Spacer()
             Text("Line \(finding.line)")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .monospacedDigit()
         }
         .accessibilityElement(children: .combine)

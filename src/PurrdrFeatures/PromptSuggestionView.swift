@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 輸入列上方的建議卡(#121、#123、#240、#382):Claude Code 回完一輪後輸入列裡的灰色「下一句」。
@@ -24,9 +25,6 @@ struct PromptSuggestionView: View {
         size.isAccessibilitySize && !isCompact ? nil : 1
     }
 
-    /// 「填入」膠囊的淡綠底：主色疊在卡片底上的不透明度(主色字對它 ≥ 4.5:1,`AccessibleColorsTests`)。
-    static let fillInTintOpacity = 0.1
-
     var body: some View {
         Button(action: accept) {
             // AX 字級的完整卡片：「填入」換到內容下方，內容才有整寬可換行(並排時被擠到截字,#249)。
@@ -37,10 +35,10 @@ struct PromptSuggestionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text("Fill In")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(.palette(.accentText))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(.softAccentFill(opacity: Self.fillInTintOpacity), in: Capsule())
+                    .background(.palette(.accentWash), in: Capsule())
             }
             // 一行的高度(也是觸控目標的 44pt)與讓位規則的估算一致。
             .frame(maxWidth: .infinity, minHeight: ComposerKeyboardLayout.compactHeight, alignment: .leading)
@@ -66,7 +64,7 @@ struct PromptSuggestionText: View {
     var body: some View {
         Text(verbatim: suggestion)
             .font(.subheadline)
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(.palette(.ink))
             .lineLimit(PromptSuggestionView.lineLimit(for: dynamicTypeSize, isCompact: isCompact))
             .multilineTextAlignment(.leading)
     }

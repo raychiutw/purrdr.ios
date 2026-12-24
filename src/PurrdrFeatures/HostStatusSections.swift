@@ -10,11 +10,11 @@ final class HostStatusModels {
 
     /// 移除主機只剩首頁最底的入口(#742),已配對裝置不再帶移除動作。
     init(
-        connection: any HostConnection, hostName: String = "", appEnvironment: AppEnvironment = .production,
+        connection: any HostConnection, readOnly: ReadOnlyDeviceTracker = ReadOnlyDeviceTracker(), hostName: String = "", appEnvironment: AppEnvironment = .production,
         possibleOrphan: @escaping @MainActor () -> Bool = { false }, acknowledgeOrphan: @escaping @MainActor () -> Void = {}
     ) {
         hostService = (connection as? any HostConnection & HostServiceManaging).map { HostServiceStatusModel(connection: $0, appEnvironment: appEnvironment) }
-        pairedDevices = (connection as? any PairedDevicesManaging).map { PairedDevicesModel(host: $0, hostName: hostName, possibleOrphan: possibleOrphan, acknowledgeOrphan: acknowledgeOrphan) }
+        pairedDevices = (connection as? any PairedDevicesManaging).map { PairedDevicesModel(host: $0, readOnly: readOnly, hostName: hostName, possibleOrphan: possibleOrphan, acknowledgeOrphan: acknowledgeOrphan) }
     }
 
     /// 下拉重新整理:兩個都重讀。

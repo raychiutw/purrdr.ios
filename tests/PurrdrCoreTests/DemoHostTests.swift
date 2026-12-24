@@ -262,6 +262,41 @@ struct DemoHostTests {
         #expect(rest.last == .closed(.detached))
     }
 
+    @Test("狀態列判讀:Claude Code 的 Pane 開著時回報底部列數與畫面列數(#1378);沒開、不是 Claude 就沒有")
+    func statusBarReportsBottomRows() async throws {
+        let host = DemoHost()
+        let closed = await host.paneScreenStateResult(requestID: "r", paneID: "w1:p1", want: [.statusBar])
+        #expect(closed.statusBar?.bottomRows == nil && closed.statusBar?.screenRows == nil, "終端機沒開,不知道畫面列數")
+
+        let connection = try await PaneTerminalClient(channel: host).control(target: "w1:p1", columns: 40, rows: 34)
+        let open = await host.paneScreenStateResult(requestID: "r", paneID: "w1:p1", want: [.statusBar])
+        #expect(open.statusBar?.bottomRows == 11)
+        #expect(open.statusBar?.screenRows == 34)
+        let codex = await host.paneScreenStateResult(requestID: "r", paneID: "w3:p1", want: [.statusBar])
+        #expect(codex.statusBar?.bottomRows == nil)
+        await connection.release()
+    }
+
+    @Test("Claude 的 Pane 底部有 CLI 區塊時,往上捲到頂仍看得到最早的輸出,CLI 區塊維持在畫面最底")
+    func paneTerminalWithBottomAreaScrollsToTop() async throws {
+        let connection = try await PaneTerminalClient(channel: DemoHost()).control(target: "w1:p1", columns: 60, rows: 40)
+        var events = connection.events.makeAsyncIterator()
+        _ = await events.next()
+        for _ in 0..<100 { try await connection.send(.scroll(.up, column: 0, row: 0)) }
+        try await connection.send(.resize(columns: 60, rows: 40))
+        var scrolled = ""
+        while case .frame(let frame) = await events.next() {
+            scrolled = String(decoding: frame.bytes, as: UTF8.self)
+            if frame.full { break }
+        }
+        #expect(scrolled.contains("python export.py"), "\(scrolled)")
+        #expect(scrolled.contains("↓ 4 more"))
+        // 每列不超過 44 字:手機畫面窄時折行會讓底部區塊多佔列、把畫面頂上去,回報的列數就不準。
+        #expect(DemoHost.demoBottomRows.allSatisfy { $0.count <= 44 })
+        #expect(DemoHost.demoBottomRows.count == 11)
+        await connection.release()
+    }
+
     @Test("Pane 終端機:Demo 的 Pane 有主機端 scrollback,捲動回看先前的輸出，輸入後回到底部")
     func paneTerminalScrollsHostScrollback() async throws {
         let connection = try await PaneTerminalClient(channel: DemoHost()).control(target: "w1:p1", columns: 40, rows: 12)
@@ -285,7 +320,8 @@ struct DemoHostTests {
 
         try await connection.send(bytes: Data("l".utf8))
         let typed = Self.text(await events.next())
-        #expect(typed.hasSuffix("demo@purrdr ledger % l"), "輸入把捲動歸位到底部:\(typed)")
+        // 整個畫面重畫:prompt 與輸入的字在 shell 區,最底接著 CLI 狀態列(Claude Code 的 Pane)。
+        #expect(typed.contains("demo@purrdr ledger % l"), "輸入把捲動歸位到底部:\(typed)")
 
         try await connection.send(.scroll(.down, column: 0, row: 0))
         try await connection.send(bytes: Data("s".utf8))

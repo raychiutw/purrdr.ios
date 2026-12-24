@@ -16,6 +16,7 @@ final class ConnectionAdditionUITests: XCTestCase {
         relay.tap()
         app.buttons["hostEditor.relay.continue"].tapWhenReady()
         app.buttons["account.relayBinding.use"].tapWhenReady()
+        app.buttons["relaySetup.installed"].tapWhenReady()
         let code = app.element("relaySetup.code")
         XCTAssertTrue(code.waitUntilExists(timeout: 10), "選了中繼服務沒有顯示設定碼\n\(app.debugDescription)")
         let setupCode = code.label
@@ -54,6 +55,24 @@ final class ConnectionAdditionUITests: XCTestCase {
         app.buttons["connections.edit.delete.confirm"].firstMatch.tapWhenReady()
         XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 10), "刪除後沒有退回連線方式頁")
         XCTAssertEqual(rows.count, 1, "刪除後連線方式頁應該只剩一組")
+
+        rows.firstMatch.swipeLeft()
+        app.buttons["Remove"].firstMatch.tapWhenReady()
+        let confirm = app.buttons["hosts.delete.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitUntilExists(timeout: 5), "左滑刪最後一組沒有問要不要移除主機\n\(app.debugDescription)")
+        XCTAssertTrue(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "only way to connect")).firstMatch.exists, "沒有說明主機也會移除")
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.exists { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap() }
+        XCTAssertTrue(confirm.waitUntilGone(timeout: 5), "取消後確認還在")
+        XCTAssertEqual(rows.count, 1, "取消後連線方式不該變")
+
+        rows.firstMatch.tap()
+        XCTAssertTrue(app.scrollIntoView(delete, search: .down, limit: 12, timeout: 5), "只剩一組時編輯頁沒有刪除")
+        delete.tap()
+        confirm.tapWhenReady()
+        XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 10), "移除後沒有回到設定首頁")
+        XCTAssertFalse(app.settingsHostRow("Failover Box").exists, "移除後主機還在")
     }
 
     @MainActor
@@ -76,6 +95,7 @@ final class ConnectionAdditionUITests: XCTestCase {
         relay.tap()
         app.buttons["hostEditor.relay.continue"].tapWhenReady()
         app.buttons["account.relayBinding.use"].tapWhenReady()
+        app.buttons["relaySetup.installed"].tapWhenReady()
         let code = app.element("relaySetup.code")
         XCTAssertTrue(code.waitUntilExists(timeout: 10), "選了中繼服務沒有顯示設定碼\n\(app.debugDescription)")
         let setupCode = code.label

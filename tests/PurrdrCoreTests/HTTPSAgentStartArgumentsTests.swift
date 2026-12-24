@@ -24,31 +24,9 @@ struct HTTPSAgentStartArgumentsTests {
             resumeSession: nil, timeout: .seconds(60))
     }
 
-    @Test("Antigravity 恢復對話:--conversation 與對話識別碼各占一個 args 元素")
-    func resumesAntigravityConversation() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0"))
-        defer { Task { await service.stop() } }
-
-        try await Self.start(NewChatRequest(folder: "/x", agent: .agy, resumeSession: Self.conversationID), on: service)
-
-        let message = try Self.sent(service)
-        #expect(message["args"] as? [String] == ["--conversation", Self.conversationID])
-        #expect(message["resume_session"] == nil)
-    }
-
-    @Test("Antigravity 接續最近一次:args 是 -c")
-    func continuesLastAntigravityConversation() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0"))
-        defer { Task { await service.stop() } }
-
-        try await Self.start(NewChatRequest(folder: "/x", agent: .agy, continuesLastSession: true), on: service)
-
-        #expect(try Self.sent(service)["args"] as? [String] == ["-c"])
-    }
-
     @Test("Claude:權限模式仍走 permission_mode,其餘參數放 args")
     func claudeKeepsPermissionModeField() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.29.1"))
         defer { Task { await service.stop() } }
 
         try await Self.client(to: service).startAgent(
@@ -61,7 +39,7 @@ struct HTTPSAgentStartArgumentsTests {
 
     @Test("Codex 的 --no-daemon 仍由主機服務自己加:不重複送")
     func codexNoDaemonIsNotSentAsArgument() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.29.1"))
         defer { Task { await service.stop() } }
 
         try await Self.start(NewChatRequest(folder: "/x", agent: .codex), on: service)
@@ -69,20 +47,21 @@ struct HTTPSAgentStartArgumentsTests {
         #expect(try Self.sent(service)["args"] == nil)
     }
 
-    @Test("主機服務 0.18.2 不收 args:不送出,回「需要更新主機服務」")
+    @Test("主機服務 0.29.0 不收 args:不送出,回「需要更新主機服務」")
     func olderHostServiceRequiresUpdate() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.18.2"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.29.0"))
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStartArguments, installedVersion: "0.18.2")) {
-            try await Self.start(NewChatRequest(folder: "/x", agent: .agy, continuesLastSession: true), on: service)
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStartArguments, installedVersion: "0.29.0")) {
+            try await Self.client(to: service).startAgent(
+                name: "ledger", kind: "agy", paneID: "w1:p1", arguments: ["--model", "x"], timeout: .seconds(60))
         }
         #expect(!service.log.messages.contains { $0.contains("agent.start") })
     }
 
     @Test("主機說對話不存在:錯誤是對話紀錄缺席,畫面說明恢復不了")
     func missingConversationIsExplained() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "transcript_absent"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.29.1", agentStartErrorCode: "transcript_absent"))
         defer { Task { await service.stop() } }
 
         await #expect(throws: TranscriptReadError.absent) {
@@ -92,13 +71,14 @@ struct HTTPSAgentStartArgumentsTests {
 
     @Test("主機拒絕參數與主機關閉略過權限:各有專屬錯誤,不是看不懂的回應")
     func hostRefusalsHaveOwnErrors() async throws {
-        let refused = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "agent_argument_not_allowed"))
+        let refused = try await FakeHostService.start(.init(hostServiceVersion: "0.29.1", agentStartErrorCode: "agent_argument_not_allowed"))
         defer { Task { await refused.stop() } }
         await #expect(throws: HostServiceError.agentArgumentNotAllowed) {
-            try await Self.start(NewChatRequest(folder: "/x", agent: .agy, continuesLastSession: true), on: refused)
+            try await Self.client(to: refused).startAgent(
+                name: "ledger", kind: "agy", paneID: "w1:p1", arguments: ["--model", "x"], timeout: .seconds(60))
         }
 
-        let disabled = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "bypass_permissions_disabled"))
+        let disabled = try await FakeHostService.start(.init(hostServiceVersion: "0.29.1", agentStartErrorCode: "bypass_permissions_disabled"))
         defer { Task { await disabled.stop() } }
         await #expect(throws: HostServiceError.bypassPermissionsDisabled) {
             try await Self.start(NewChatRequest(folder: "/x", agent: .claude, permissionMode: .bypassPermissions), on: disabled)
@@ -107,7 +87,7 @@ struct HTTPSAgentStartArgumentsTests {
 
     @Test("主機回 device_pending_approval:專屬錯誤,不是泛用 herdr 錯誤")
     func pendingApprovalHasDedicatedError() async throws {
-        let pending = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "device_pending_approval"))
+        let pending = try await FakeHostService.start(.init(hostServiceVersion: "0.29.1", agentStartErrorCode: "device_pending_approval"))
         defer { Task { await pending.stop() } }
         await #expect(throws: HostServiceError.devicePendingApproval) {
             try await Self.start(NewChatRequest(folder: "/x", agent: .claude), on: pending)

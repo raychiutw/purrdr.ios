@@ -26,15 +26,27 @@ struct HostProbeTests {
         #expect(await host.unmetExpectations.isEmpty)
     }
 
-    @Test("找不到 herdr(exit 127):回報未安裝，不再往下問")
-    func herdrNotInstalled() async {
+    @Test("找不到 herdr(exit 127):不是連線失敗,回報沒有版本,連上之後的「還差一步」處理")
+    func herdrNotInstalled() async throws {
         let host = FakeHost()
         await host.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Linux\n".utf8)))
         await host.expect(HerdrCommand.version(Self.herdr), reply: FakeReply(stderr: Data("sh: 1: herdr: not found\n".utf8), exitCode: 127))
 
-        await #expect(throws: HostProbeError.herdrNotInstalled) {
-            _ = try await HostProbe(channel: host, herdr: Self.herdr).run()
-        }
+        let report = try await HostProbe(channel: host, herdr: Self.herdr).run()
+
+        #expect(report == HostProbeReport(operatingSystem: .linux, herdrVersion: nil, usesCustomHerdrPath: false))
+    }
+
+    @Test("使用者填了 herdr 路徑卻找不到:回報是自訂路徑,說明才能提示路徑可能不對")
+    func herdrMissingAtCustomPath() async throws {
+        let herdr = HerdrInstallation(path: "/opt/herdr/bin/herdr")
+        let host = FakeHost()
+        await host.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Linux\n".utf8)))
+        await host.expect(HerdrCommand.version(herdr), reply: FakeReply(exitCode: 127))
+
+        let report = try await HostProbe(channel: host, herdr: herdr).run()
+
+        #expect(report.usesCustomHerdrPath)
     }
 
     @Test("安裝的 herdr 低於 0.9.5:回報版本，等使用者確認才更新")

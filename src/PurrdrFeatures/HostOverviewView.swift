@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrHTTPS
 import SwiftUI
 
@@ -23,8 +24,7 @@ struct HostOverviewView: View {
         return nil
     }
 
-    private var isReadOnly: Bool { overview.status == .readOnly }
-
+    private var isReadOnly: Bool { overview.isReadOnlyDevice }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -51,8 +51,8 @@ struct HostOverviewView: View {
                     sectionView(section)
                 }
             }
-            // 列底色要套在列的容器上(套在 List 上不會傳給列):深色的卡片才會比頁面亮(#392、設計稿第 15 組)。
-            .listRowBackground(AppSurface.groupedRow)
+            // 列底色要套在列的容器上(套在 List 上不會傳給列)。
+            .listRow()
         }
         .appGroupedList()
         .scrollDismissesKeyboard(.immediately)
@@ -61,6 +61,7 @@ struct HostOverviewView: View {
             // 下拉重新整理即重試(#1492):離線時重新連線。
             if case .offline = overview.status { retry() }
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
+            await hosts.rereadIfHerdrOutdated(overview)
             await hosts.refreshOverviewFacts(for: overview.host)
         }
         .task {
@@ -141,13 +142,15 @@ struct HostOverviewView: View {
         switch row {
         case .ade:
             if let value = overview.adeValue {
-                if overview.herdrNeedsUpdate, let hostID {
+                if overview.herdrNeedsUpdate || overview.needsHerdrSetup, let hostID {
                     NavigationLink(value: SettingsRoute.herdrUpdate(hostID)) { HostADERow(value: value, needsUpdate: true) }
                         .accessibilityIdentifier("hosts.ade.update")
                 } else {
                     HostADERow(value: value)
                 }
             }
+        case .source(let source):
+            AgentSourceRow(host: overview.host, source: source)
         case .connection:
             if let hostID { HostConnectionSection(hostID: hostID, overview: overview, hosts: hosts) }
         case .notifications:
@@ -173,14 +176,14 @@ struct HostOverviewView: View {
     private var loginShellRow: some View {
         if case .offline = overview.status {
             HostRowLabel(title: "Login Shell", subtitle: "Available once connected")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("hosts.tool.loginShell.unavailable")
         } else if isReadOnly {
             // 唯讀裝置進不了登入 Shell(#1110):入口留著,用白話說明為什麼不能點。
             HostRowLabel(title: "Login Shell", subtitle: "This device can only look, so it can’t open a terminal on this host.")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("hosts.tool.loginShell.readOnly")
@@ -202,27 +205,9 @@ struct HostOverviewView: View {
                 .destructiveListAction()
                 .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityIdentifier("hosts.delete")
-                .confirmationDialog(
-                    Text("Remove “\(flow.pendingDeletion?.name ?? "")” from This Device?"),
-                    isPresented: Binding { flow.pendingDeletion != nil } set: { if !$0 { flow.cancelDeletion() } },
-                    titleVisibility: .visible, presenting: flow.pendingDeletion
-                ) { request in
-                    Button("Remove Host", systemImage: "trash", role: .destructive) { confirmRemoval(request, false) }
-                        .accessibilityIdentifier("hosts.delete.confirm")
-                    // 系統確認對話框放不進勾選框:兩顆按鈕,預設(第一顆)不動主機(#885)。
-                    if hosts.offersHostServiceRemoval(for: request.id) {
-                        Button("Remove Host and Host Service", role: .destructive) { confirmRemoval(request, true) }
-                            .accessibilityIdentifier("hosts.delete.confirmWithService")
-                    }
-                    Button("Cancel", role: .cancel) { flow.cancelDeletion() }
-                } message: { request in
-                    if hosts.offersHostServiceRemoval(for: request.id) {
-                        // 連不上主機時主機服務會留著:刪除前先說明,刪除後頁面已離開、提示看不到(#885)。
-                        Text("This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.\nChoose “Remove Host and Host Service” to also remove the host service from the host. If the host can’t be reached, the host service stays on it.")
-                    } else {
-                        Text("This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.")
-                    }
-                }
+                .hostRemovalConfirmation(
+                    request: Binding { flow.pendingDeletion } set: { if $0 == nil { flow.cancelDeletion() } },
+                    hosts: hosts, confirm: confirmRemoval)
         }
     }
 
@@ -242,11 +227,27 @@ extension MemberModel.Phase {
 
 /// 總頁上一列的標題與右側說明(或標題下的副標)。
 struct HostRowLabel: View {
-    let title: LocalizedStringKey
-    var detail: Text?
-    var subtitle: LocalizedStringKey?
+    private let title: Text
+    private let detail: Text?
+    private let subtitle: LocalizedStringKey?
     /// 需要處理(#1492):右側說明旁加系統的提示圖示。
-    var attention = false
+    private let attention: Bool
+
+    init(title: LocalizedStringKey, detail: Text? = nil, subtitle: LocalizedStringKey? = nil, attention: Bool = false) {
+        self.init(Text(title), detail: detail, subtitle: subtitle, attention: attention)
+    }
+
+    /// 主機給的名稱,不翻譯。
+    init(verbatim title: String, detail: Text?, attention: Bool) {
+        self.init(Text(verbatim: title), detail: detail, subtitle: nil, attention: attention)
+    }
+
+    private init(_ title: Text, detail: Text?, subtitle: LocalizedStringKey?, attention: Bool) {
+        self.title = title
+        self.detail = detail
+        self.subtitle = subtitle
+        self.attention = attention
+    }
 
     var body: some View {
         // 右側說明用系統的 `LabeledContent`(大字級自動換行);標題下的副標是上下兩行。
@@ -254,24 +255,24 @@ struct HostRowLabel: View {
             LabeledContent {
                 HStack(spacing: 6) {
                     detail
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .multilineTextAlignment(.trailing)
                     if attention {
                         Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.palette(.statusNeedsYou))
                             .accessibilityLabel("Needs Attention")
                     }
                 }
             } label: {
-                Text(title)
+                title
             }
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                title
                 if let subtitle {
                     Text(subtitle)
                         .font(.footnote) // help:exempt 列的資料副標,非說明
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             // 列高交給 List 的標準列高(再疊 minHeight 44 會讓主機 tab 的列比設定 tab 高約 22pt,設計稿 Host 是標準列高)。
@@ -349,7 +350,13 @@ struct HostStatusIndicator: View {
         case .problem:
             Image(systemName: ErrorLabel.symbolName)
                 .font(.caption) // help:exempt 錯誤圖示,非說明
-                .foregroundStyle(.red)
+                .foregroundStyle(.palette(.destructive))
+                .accessibilityHidden(true)
+        case .todo:
+            // 待辦與「ADE」列同一個橘色提示(#1580)。
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.caption) // help:exempt 待辦圖示,非說明
+                .foregroundStyle(.palette(.statusNeedsYou))
                 .accessibilityHidden(true)
         }
     }
@@ -371,6 +378,7 @@ extension HostOverview {
         switch status {
         case .connecting, .online, .readOnly: herdrLine
         case .herdrTooOld(let version): herdrLine ?? "herdr \(version)"
+        case .herdrNotReady(let reason): reason.shortTitle
         case .demo, .offline, .needsPairing, .needsReconfirmation: nil
         }
     }

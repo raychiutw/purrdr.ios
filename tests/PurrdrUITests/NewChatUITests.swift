@@ -11,32 +11,26 @@ final class NewChatUITests: XCTestCase {
     private func openNewChat() -> XCUIApplication {
         let app = XCUIApplication.launchUITesting()
         app.openNewChat()
-        // 資料夾欄在列表下方(lazy,不在 accessibility tree),先往上捲才看得到。
         let sheet = app.element("newChat.page")
         XCTAssertTrue(sheet.waitUntilExists(timeout: 10), "沒有開出新增對話")
-        // 第一個欄位多了「放在哪裡」(#537):資料夾欄更靠下,往上拉到看得到為止。
-        for _ in 0..<4 where !app.textFields["newChat.folder"].exists { sheet.swipeUp() }
-        XCTAssertTrue(app.textFields["newChat.folder"].waitUntilExists(timeout: 5), "新增對話沒有資料夾欄")
         return app
     }
 
-    /// 瀏覽 Demo 家目錄 → ledger → 空的 reports(說明沒有子資料夾，不是錯誤)→ 上一層 → 再進去 → 使用這個資料夾 → 回到表單並填好。
+    /// 瀏覽 Demo 家目錄 → ledger → 空的 reports(說明沒有子資料夾，不是錯誤)→ 點麵包屑、系統返回 → 再進去 → ✓ 使用這個資料夾:
+    /// 一次就回到新增聊天頁(不逐層彈回),資料夾顯示在「選擇其他資料夾…」那一列;再選既有 Workspace 開始 → 新增 Tab。
     @MainActor
-    func testChooseFolderOnHostFillsFormThenStartInExistingWorkspaceAddsATab() {
+    func testChooseFolderOnHostReturnsInOneStepThenStartInExistingWorkspaceAddsATab() {
         let app = openNewChat()
         let start = app.buttons["newChat.start"]
         app.scrollIntoView(start, search: .down)
-        XCTAssertFalse(start.isEnabled, "資料夾空白時不能開始")
-        // 0.56.0 起 Agent 多了幾種、表單多了權限模式一組列:先選資料夾(資料夾欄在畫面上、沒有鍵盤),回到表單再打第一則訊息,
-        // 免得鍵盤蓋住資料夾區。
+        XCTAssertFalse(start.isEnabled, "還沒選 Workspace 與訊息時不能開始")
         let chooseFolder = app.buttons["newChat.chooseFolder"]
-        XCTAssertTrue(app.scrollIntoView(chooseFolder, search: .both, limit: 8, timeout: 5), "捲不到「在主機上選資料夾」")
+        XCTAssertTrue(app.scrollIntoView(chooseFolder, search: .both, limit: 8, timeout: 5), "沒有「選擇其他資料夾…」")
+        XCTAssertFalse(app.textFields["newChat.folder"].exists, "主機服務夠新時主畫面不放資料夾欄")
         chooseFolder.tap()
         let ledger = app.buttons["folderPicker.row.ledger"]
         XCTAssertTrue(ledger.waitUntilExists(timeout: 10), "資料夾瀏覽沒有列出家目錄的 ledger")
         XCTAssertTrue(app.buttons["folderPicker.row.notes"].exists)
-        // 資料夾瀏覽是 push:表單被推走,左上是系統返回。
-        XCTAssertFalse(app.textFields["newChat.folder"].exists, "資料夾瀏覽應該 push 在表單上")
         XCTAssertFalse(app.buttons["newChat.back"].exists, "資料夾瀏覽左上是系統返回,不是表單的確認返回")
 
         ledger.tap()
@@ -46,24 +40,23 @@ final class NewChatUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5), "空資料夾沒有說明")
         XCTAssertFalse(app.descendants(matching: .any)["folderPicker.error"].firstMatch.exists, "空資料夾不是錯誤")
 
-        // 比照檔案頁：點麵包屑的上一段回到 ledger(沒有「上一層」按鈕)。
+        // 點麵包屑的上一段回到 ledger(沒有「上一層」按鈕)。
         XCTAssertFalse(app.buttons["folderPicker.up"].exists)
         app.buttons["folderPicker.crumb.1"].tap()
         XCTAssertTrue(app.buttons["folderPicker.row.reports"].waitUntilExists(timeout: 5), "點麵包屑沒有回到 ledger")
-        // 系統返回也回到上一層(ledger → 家目錄 → ledger)。
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["folderPicker.row.ledger"].waitUntilExists(timeout: 5), "左上返回沒有回到家目錄")
-        ledger.tap()
-        XCTAssertTrue(app.buttons["folderPicker.row.reports"].waitUntilExists(timeout: 5))
+        XCTAssertFalse(app.textFields["folderPicker.path"].exists, "選資料夾只靠瀏覽點選,瀏覽頁不放輸入路徑欄")
         app.buttons["folderPicker.row.reports"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["folderPicker.empty"].firstMatch.waitUntilExists(timeout: 5), "點 reports 沒有進到空資料夾")
         app.buttons["folderPicker.use"].tap()
 
-        let folder = app.textFields["newChat.folder"]
-        XCTAssertTrue(app.element("newChat.page").waitUntilExists(timeout: 10), "沒有回到表單")
-        for _ in 0..<4 where !folder.exists { app.swipeUp() }
-        XCTAssertTrue(folder.waitUntilExists(timeout: 5), "表單沒有資料夾欄")
-        XCTAssertEqual(folder.value as? String, "/Users/demo/ledger/reports")
+        // 一次回到新增聊天頁:資料夾瀏覽整個不在了(不是退到上一層資料夾)。
+        XCTAssertTrue(app.element("newChat.page").waitUntilExists(timeout: 10), "沒有直接回到新增聊天頁")
+        XCTAssertFalse(app.buttons["folderPicker.use"].exists, "✓ 之後資料夾瀏覽還在")
+        XCTAssertFalse(app.buttons["folderPicker.row.ledger"].exists && app.buttons["folderPicker.row.reports"].exists, "✓ 之後還停在資料夾瀏覽的某一層")
+        XCTAssertTrue(app.scrollIntoView(chooseFolder, search: .both, limit: 8, timeout: 5))
+        let chosen = app.staticTexts["newChat.chosenFolder"]
+        XCTAssertTrue(chosen.waitUntilExists(timeout: 5), "選過的資料夾沒有顯示在那一列")
+        XCTAssertEqual(chosen.label, "/Users/demo/ledger/reports")
         let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
         app.scrollIntoView(message, search: .down)
         // 剛好捲進畫面的欄位會貼著底部,被 tab bar 上方的「Demo Mode · End Demo」膠囊蓋住:點下去點到膠囊、跳出結束 Demo 的確認,
@@ -80,20 +73,20 @@ final class NewChatUITests: XCTestCase {
         XCTAssertTrue(start.waitUntilExists(timeout: 5), "表單沒有「開始」")
         XCTAssertTrue(start.isEnabled)
 
-        // 既有 Workspace(#537):第一個欄位選 ledger 後資料夾欄消失(沿用它的資料夾)、Workspace 名稱欄消失;
-        // 訊息已填,開始 → Demo 在 ledger 新增 Tab 並啟動 agent,sheet 關閉,新 Tab 的 Agent 出現在列表。
+        // 選主機上開著的 Workspace ledger:沿用它的資料夾,Workspace 名稱欄消失;訊息已填,開始 → 在 ledger 新增 Tab 並啟動 agent。
         let sheet = app.element("newChat.page")
-        // 選項是勾選列(#313 同做法),以標籤找:Workspace 名稱加資料夾。
-        let ledgerWorkspace = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ledger'")).firstMatch
-        XCTAssertTrue(app.scrollIntoView(ledgerWorkspace, search: .up, timeout: 10), "沒有列出既有的 Workspace ledger")
-        XCTAssertTrue(app.buttons["New Workspace"].exists, "沒有「新的 Workspace」")
+        let ledgerWorkspace = app.buttons["newChat.placement.w1"]
+        XCTAssertTrue(app.scrollIntoView(ledgerWorkspace, search: .up, timeout: 10), "沒有列出開著的 Workspace ledger")
         ledgerWorkspace.tap()
-
         XCTAssertTrue(app.descendants(matching: .any)["newChat.placement.footer"].firstMatch.waitUntilExists(timeout: 5), "選了既有 Workspace 沒有說明")
-        XCTAssertTrue(UITestWait.until(timeout: 5) { !app.textFields["newChat.folder"].exists }, "選了既有 Workspace 不需要資料夾")
-        XCTAssertFalse(app.textFields["newChat.workspaceName"].exists, "既有 Workspace 沒有 Workspace 名稱欄")
+        // 名稱收在「Names」裡:展開後沒有 Workspace 名稱欄,只有 Tab 名稱欄。
+        let names = app.buttons["Names"].firstMatch
+        XCTAssertTrue(app.scrollIntoView(names, search: .down, timeout: 5), "沒有「Names」")
         let tabName = app.textFields["newChat.tabName"]
-        app.scrollIntoView(tabName, search: .down)
+        names.tap()
+        // 列表是 lazy:展開後欄位在畫面外時不在 accessibility tree,往下捲到看得到。
+        XCTAssertTrue(app.scrollIntoView(tabName, search: .both, limit: 8, timeout: 10), "展開「Names」沒有出現 Tab 名稱欄")
+        XCTAssertFalse(app.textFields["newChat.workspaceName"].exists, "既有 Workspace 沒有 Workspace 名稱欄")
         XCTAssertTrue(tabName.waitUntilExists(timeout: 5), "既有 Workspace 沒有 Tab 名稱欄")
         app.scrollIntoView(start, search: .down)
         XCTAssertTrue(start.isEnabled)
@@ -114,7 +107,7 @@ final class NewChatUITests: XCTestCase {
         shell.tap()
         XCTAssertFalse(app.textViews["newChat.message"].exists || app.textFields["newChat.message"].exists, "選 Shell 不該有第一則訊息")
 
-        let ledgerWorkspace = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ledger'")).firstMatch
+        let ledgerWorkspace = app.buttons["newChat.placement.w1"]
         XCTAssertTrue(app.scrollIntoView(ledgerWorkspace, search: .up, timeout: 10), "沒有列出既有的 Workspace ledger")
         ledgerWorkspace.tap()
         let start = app.buttons["newChat.start"]
@@ -124,5 +117,28 @@ final class NewChatUITests: XCTestCase {
 
         XCTAssertTrue(sheet.waitUntilGone(timeout: 15), "開始後新增聊天沒有收掉")
         XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有進到新 pane 的終端機")
+    }
+
+    /// 最大輔助字級(spec #1555 User Story 25):字級真的變大(模式列變高),兩條路的主要操作仍看得到、點得到、不被截斷。
+    @MainActor
+    func testTwoPathsStayUsableAtAccessibilityTextSize() {
+        let app = XCUIApplication.launchUITesting(contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        app.openNewChat()
+        XCTAssertTrue(app.element("newChat.page").waitUntilExists(timeout: 10), "沒有開出新增對話")
+        let oldSession = app.buttons["Old Session"].firstMatch
+        XCTAssertTrue(oldSession.waitUntilExists(timeout: 10), "沒有「舊的 session」選項")
+        // 先確認字級真的生效:預設字級的勾選列約 44pt,最大輔助字級文字會放大、列明顯變高。
+        XCTAssertGreaterThan(oldSession.frame.height, 60, "字級沒有變大,後面的斷言會恆真")
+
+        oldSession.tap()
+        XCTAssertTrue(app.element("newChat.sessions").waitUntilExists(timeout: 10), "舊的 session 沒有列出整台主機的清單")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'newChat.session.'")).firstMatch.waitUntilExists(timeout: 5), "清單沒有 session 列")
+
+        app.buttons["New Chat"].firstMatch.tap()
+        let chooseFolder = app.buttons["newChat.chooseFolder"]
+        XCTAssertTrue(app.scrollIntoView(chooseFolder, search: .both, limit: 12, timeout: 10), "最大字級下沒有「選擇其他資料夾…」")
+        chooseFolder.tap()
+        XCTAssertTrue(app.buttons["folderPicker.row.ledger"].waitUntilExists(timeout: 10), "最大字級下資料夾瀏覽沒有列出資料夾")
+        XCTAssertTrue(app.buttons["folderPicker.use"].isHittable, "最大字級下 ✓ 點不到")
     }
 }

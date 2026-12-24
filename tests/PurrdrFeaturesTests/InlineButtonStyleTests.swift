@@ -3,6 +3,7 @@ import PurrdrCore
 import SwiftUI
 @testable import PurrdrFeatures
 import Testing
+@testable import PurrdrDesign
 
 /// 共用頁內按鈕修飾的規格(#849、spec #862、#863):實心與文字兩種樣式,只用 iOS 內建按鈕樣式。
 @Suite("頁內按鈕樣式")
@@ -65,25 +66,15 @@ struct InlineButtonStyleTests {
         #expect(file.contains("hitOutset"))
     }
 
-    @Test("四種樣式都有:主要、次要、破壞性、破壞性次要")
+    @Test("兩種樣式:主要、次要(沒有呼叫端的紅色樣式已移除)")
     func kinds() {
-        #expect(InlineButtonKind.allCases == [.primary, .secondary, .destructive, .destructiveSecondary])
+        #expect(InlineButtonKind.allCases == [.primary, .secondary])
     }
 
-    @Test("實心只有主要與破壞性;次要與破壞性次要沒有底色")
-    func onlyPrimaryAndDestructiveHaveFill() {
+    @Test("實心只有主要")
+    func onlyPrimaryHasFill() {
         #expect(InlineButtonKind.primary.hasFill)
-        #expect(InlineButtonKind.destructive.hasFill)
         #expect(!InlineButtonKind.secondary.hasFill)
-        #expect(!InlineButtonKind.destructiveSecondary.hasFill)
-    }
-
-    @Test("破壞性樣式帶 destructive role,其餘沒有")
-    func destructiveKindsCarryDestructiveRole() {
-        #expect(InlineButtonKind.destructive.role == .destructive)
-        #expect(InlineButtonKind.destructiveSecondary.role == .destructive)
-        #expect(InlineButtonKind.primary.role == nil)
-        #expect(InlineButtonKind.secondary.role == nil)
     }
 
     @Test("文字按鈕用系統 .borderless,實心用系統 .borderedProminent 膠囊,不自訂外觀、不用 Liquid Glass")
@@ -91,6 +82,8 @@ struct InlineButtonStyleTests {
         let file = try SourceScan.file("InlineButtonStyle.swift")
         #expect(file.contains("buttonStyle(.borderless)"))
         #expect(file.contains("solidCapsuleButton("), "實心走共用的系統膠囊修飾")
+        #expect(file.contains(".palette(.accent)") && file.contains(".palette(.onAccent)"), "綠色實心鈕的底與字是色票的一對")
+        #expect(!file.contains("destructive"), "頁內按鈕沒有紅色樣式:破壞性入口是清單紅字列")
         let solid = try SourceScan.file("FilledProminentButtonStyle.swift")
         #expect(solid.contains("buttonStyle(.borderedProminent).buttonBorderShape(.capsule)"))
         #expect(!file.contains(".glass"))
@@ -119,65 +112,36 @@ struct InlineButtonStyleTests {
     }
 }
 
-/// 文字按鈕的字色(spec #862)。
+/// 文字按鈕的字色(spec #862、#1561):讀色票。
 @Suite("頁內按鈕字色")
 struct InlineButtonTextColorTests {
-    static let darkPageAndCards = [
-        ThemeColor(red: 0x00, green: 0x00, blue: 0x00), ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
-        ThemeColor(red: 0x2C, green: 0x2C, blue: 0x2E), ThemeColor(red: 0x3A, green: 0x3A, blue: 0x3C),
-    ]
-    static let lightPageAndCards = [
-        ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7),
-        ThemeColor(red: 0xEF, green: 0xEF, blue: 0xF0),
-    ]
+    /// 文字按鈕會放在上面的底(#1561 留言:清單列灰上 App 綠只有約 1.9:1)。
+    static let backgrounds: [Token] = [.surfaceList, .surfaceChat, .page]
 
-    @Test("次要用預設主色、警告用預設紅色")
-    func defaultColors() {
-        #expect(InlineButtonAppearance.textColor(kind: .secondary, isDark: false, highContrast: false)
-            == AccessibleColors.inlineButtonText.light)
-        #expect(InlineButtonAppearance.textColor(kind: .destructiveSecondary, isDark: true, highContrast: true)
-            == AccessibleColors.destructiveButtonText.darkHighContrast)
+    @Test("次要用 accent-text;實心沒有文字色")
+    func textTokens() {
+        #expect(InlineButtonAppearance.textToken(kind: .secondary) == .accentText)
+        #expect(InlineButtonAppearance.textToken(kind: .primary) == nil)
     }
 
-    @Test("實心沒有文字色(字色由實心規則決定)")
-    func solidHasNoTextColor() {
-        #expect(InlineButtonAppearance.textColor(kind: .primary, isDark: false, highContrast: false) == nil)
-        #expect(InlineButtonAppearance.textColor(kind: .destructive, isDark: true, highContrast: false) == nil)
-    }
-
-    @Test("文字按鈕字色 ≥ 4.5:1(含增加對比;主色淺色一般外觀是知情取捨,不檢查)")
-    func textColorsAreReadableOnAllBackgrounds() {
-        let accent = AccessibleColors.inlineButtonText
-        let red = AccessibleColors.destructiveButtonText
-        let cases: [(String, ThemeColor, [ThemeColor])] = [
-            // 主色淺色是 app icon 綠,對白底約 2.5:1:知情取捨(#1416),只檢查它的深色與增加對比。
-            ("主色深色", accent.dark, Self.darkPageAndCards),
-            ("主色淺色高對比", accent.lightHighContrast, AccessibleColorsTests.lightHighContrastBackgrounds),
-            ("主色深色高對比", accent.darkHighContrast, AccessibleColorsTests.darkHighContrastBackgrounds),
-            ("紅淺色", red.light, Self.lightPageAndCards),
-            ("紅深色", red.dark, Self.darkPageAndCards),
-            ("紅淺色高對比", red.lightHighContrast, AccessibleColorsTests.lightHighContrastBackgrounds),
-            ("紅深色高對比", red.darkHighContrast, AccessibleColorsTests.darkHighContrastBackgrounds),
-        ]
-        for (name, color, backgrounds) in cases {
-            for background in backgrounds {
-                let ratio = color.contrastRatio(with: background)
-                #expect(ratio >= 4.5, "\(name) \(color) 對 \(background) 只有 \(ratio)")
+    @Test("文字按鈕字色在清單列、聊天與頁面底 ≥ 4.5:1,增加對比 ≥ 7:1(含深色 sheet)")
+    func readable() throws {
+        let foreground = try #require(InlineButtonAppearance.textToken(kind: .secondary))
+        let token = foreground.token
+        for background in Self.backgrounds {
+            for (appearance, elevated) in PaletteTests.levels {
+                let ratio = PaletteTests.value(token, appearance, elevated: elevated)
+                    .contrastRatio(with: PaletteTests.value(background, appearance, elevated: elevated))
+                #expect(ratio >= (appearance.isHighContrast ? 7 : 4.5),
+                        "\(token.rawValue) 對 \(background.rawValue) \(appearance) elevated=\(elevated) 只有 \(ratio)")
             }
         }
     }
 
-    @Test("增加對比的新值:主色文字取自 AccentColor;紅淺色 #9C0010、深色 #FFB4AE,且都不同於一般值")
-    func highContrastValuesDifferFromNormal() {
-        let accent = AccessibleColors.inlineButtonText
-        let red = AccessibleColors.destructiveButtonText
-        #expect(accent.lightHighContrast == AccessibleColors.accent.lightHighContrast)
-        #expect(accent.darkHighContrast == AccessibleColors.accent.darkHighContrast)
-        #expect(red.lightHighContrast == ThemeColor(red: 0x9C, green: 0x00, blue: 0x10))
-        #expect(red.darkHighContrast == ThemeColor(red: 0xFF, green: 0xB4, blue: 0xAE))
-        for palette in [accent, red, AccessibleColors.destructiveButtonFill] {
-            #expect(palette.light != palette.lightHighContrast)
-            #expect(palette.dark != palette.darkHighContrast)
-        }
+    @Test("文字按鈕與底部次要按鈕的 tint 走色票")
+    func wiring() throws {
+        let file = try SourceScan.file("InlineButtonStyle.swift")
+        #expect(file.contains("InlineButtonAppearance.textToken(kind: kind)"))
+        #expect(file.contains(".tint(.palette(.accentText))"), "底部次要按鈕的字也是 accent-text")
     }
 }

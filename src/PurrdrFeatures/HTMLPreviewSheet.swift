@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 #if canImport(UIKit)
@@ -26,7 +27,7 @@ struct HTMLPreviewSheet: View {
             VStack(spacing: 0) {
                 Text("Only jsDelivr, cdnjs, unpkg and Google Fonts can be reached. They can still see your IP address and the paths requested.")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)

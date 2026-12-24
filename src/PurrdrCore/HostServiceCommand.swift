@@ -25,9 +25,29 @@ public enum HostServiceCommand {
     /// 一行安裝腳本(不詢問、`--json`、略過 Tailscale)。只有使用者同意之後才能執行(`HostServiceInstaller.install(consent:)`)。
     public static let install = "curl -fsSL \(installScriptURL) | sh -s -- --yes --json --no-tailscale"
 
-    package static let installScriptURL = "https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh"
-    package static let windowsInstallScriptURL = "https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1"
+    /// 安裝腳本的下載位置:`src/` 只有這一處寫網址(`InstallScriptURLGuardTests` 守門)。
+    private static let downloadURL = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
+    package static let installScriptURL = "\(downloadURL)install.sh"
+    package static let windowsInstallScriptURL = "\(downloadURL)install.ps1"
     package static let installArguments = "--yes --json --no-tailscale"
+
+    /// 給使用者在主機上貼的一行安裝指令(互動式,會顯示選單)。
+    public static func userInstall(on system: HostOperatingSystem) -> String {
+        system == .windows ? "irm \(windowsInstallScriptURL) | iex" : "curl -fsSL \(installScriptURL) | sh"
+    }
+    /// 裝好後給使用者在**新開的**終端機貼的指令(中繼的 `relay set` 在 `RelaySetupCode.hostCommand`)。
+    public static let userTailscaleSet = "purrdr tailscale set"
+    /// Linux 上 `tailscale serve` 要先讓自己的帳號能改設定(主機端設定失敗時的提示)。
+    public static let linuxTailscaleOperator = "sudo tailscale set --operator=$USER"
+    public static let userPair = "purrdr pair --wait"
+
+    package static let defaultListenPort = 47_821
+
+    package static func userAddressSet(_ address: HostOwnAddress, listenPort: Int) -> String {
+        let port = address.port ?? listenPort
+        let target = address.host.contains(":") ? "'[\(address.host)]:\(port)'" : "\(address.host):\(port)"
+        return "purrdr https set \(target) --listen-port \(listenPort)"
+    }
 
     package static let subcommands = ["bridge", "ssh-pair", "version", "uninstall"]
 

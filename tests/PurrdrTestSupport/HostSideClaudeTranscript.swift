@@ -325,7 +325,7 @@ public enum HostSideClaudeTranscript {
 
     private static let pastedContent: NSRegularExpression = {
         // swiftlint:disable:next force_try
-        try! NSRegularExpression(pattern: #"<pasted_content id="(\d+)">([\s\S]*?)</pasted_content id="\1">"#)
+        try! NSRegularExpression(pattern: #"<pasted_content id="([0-9A-Za-z]+)">([\s\S]*?)</pasted_content id="\1">"#)
     }()
 
     /// 行為規格 §4.1「使用者文字清理」。

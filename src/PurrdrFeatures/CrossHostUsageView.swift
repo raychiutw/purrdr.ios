@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 所有主機用量頁(ADR-0023):同一個帳號只列一次,不同帳號各自列出、不加總;email 只在這支裝置上、預設縮寫。
@@ -19,15 +20,18 @@ struct CrossHostUsageView: View {
 
     var body: some View {
         List {
-            displaySection
-            if model.accounts.isEmpty {
-                emptyState
-            } else {
-                ForEach(model.accounts) { account in
-                    accountSection(account)
+            Group {
+                displaySection
+                if model.accounts.isEmpty {
+                    emptyState
+                } else {
+                    ForEach(model.accounts) { account in
+                        accountSection(account)
+                    }
+                    emailSection
                 }
-                emailSection
             }
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("Usage")
@@ -67,7 +71,7 @@ struct CrossHostUsageView: View {
                     .accessibilityIdentifier("crossHostUsage.loading")
             } else {
                 Text(guide.message.text)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("crossHostUsage.empty")
             }
         }
@@ -92,7 +96,7 @@ struct CrossHostUsageView: View {
             }
         } header: {
             Text(verbatim: title(for: account))
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         } footer: { // help:exempt 資料狀態(更新時間、主機),非說明
             footer(for: account)
         }
@@ -124,7 +128,7 @@ struct CrossHostUsageView: View {
                 Text("Couldn’t refresh just now. Showing the last result.")
             }
         }
-        .foregroundStyle(.secondaryText)
+        .foregroundStyle(.palette(.inkSecondary))
     }
 
     private var emailSection: some View {

@@ -33,7 +33,8 @@ struct SystemSurfaceUsageTests {
 
     @Test("沒有寫死的底色色碼:系統背景值(#1C1C1E 等)與 AppSurface.dark* 都不在程式碼裡(0x 寫法、字串 #RRGGBB、三段 red/green/blue)")
     func noHardCodedSurfaceHex() {
-        let found = Self.features().flatMap(Self.hardCodedSurfaces(in:))
+        // 色票單一來源(#1557)要記下這些值做對比測試與非系統色 token;畫面仍不得寫。
+        let found = Self.features().filter { $0.name != "Palette.swift" }.flatMap(Self.hardCodedSurfaces(in:))
         #expect(found.isEmpty, "底色用系統語意色:\n\(SourceScan.report(found))")
     }
 
@@ -97,7 +98,7 @@ struct SystemSurfaceUsageTests {
 
     @Test("AppSurface 沒有自己的深色分支,tab 選取沒有自訂色")
     func noCustomDarkBranchOrTabSelection() throws {
-        let surface = try SourceScan.file("AppSurface.swift")
+        let surface = try SourceScan.file("AppContainers.swift")
         #expect(!surface.contains("*userInterfaceStyle*"), "AppSurface 直接對應系統語意色,不依深淺色分支")
         let tab = SourceScan.find(["*tabSelection*"], in: Self.features())
         #expect(tab.isEmpty, "tab 選取態交給系統以主色畫:\n\(SourceScan.report(tab))")

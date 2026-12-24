@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrHTTPS
 import SwiftUI
 
@@ -31,6 +32,8 @@ struct SettingsTab: View {
     @Binding var openAllUsage: Bool
     /// 要直接開某台主機的 Agent 頁(聊天用量面板的「開啟用量讀取」,#1267);開啟後清掉。
     @Binding var openAgentsHostID: UUID?
+    /// 要直接開某台主機的 herdr 頁(聊天列表的「完成設定」,#1580);開啟後清掉。
+    @Binding var openHerdrHostID: UUID?
     /// 要直接開某台主機的詳細頁(`purrdr://settings/host/<id>`);開啟後清掉。
     @Binding var openHostID: UUID?
     /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
@@ -53,7 +56,7 @@ struct SettingsTab: View {
     /// 但那不是剛開通,不能把 `purrdr://plus` 剛開的 Plus 頁收掉(訂閱管理入口在那裡,App Store 3.1.2)。
     @State private var plusTracker = PlusActivationTracker()
 
-    /// 新增主機引導完成、刪除主機後回到根頁;連線設定與配對完成改退回上一層(`flow.finishCurrentPage()`)。
+    /// 新增主機引導完成、刪除主機後回到根頁;連線設定與配對完成改退回上一層(`flow.finish(_:)`)。
     private func finish() {
         flow.path = []
     }
@@ -116,6 +119,8 @@ struct SettingsTab: View {
         .onChange(of: openAllUsage) { openPendingAllUsage() }
         .onAppear(perform: openPendingAgents)
         .onChange(of: openAgentsHostID) { openPendingAgents() }
+        .onAppear(perform: openPendingHerdr)
+        .onChange(of: openHerdrHostID) { openPendingHerdr() }
         .onAppear(perform: openPendingHost)
         .onChange(of: openHostID) { openPendingHost() }
         .onAppear(perform: openPendingAccount)
@@ -194,7 +199,8 @@ struct SettingsTab: View {
         if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
             NavigationStack {
                 HostServiceInstallScreen(
-                    installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
+                    installer: installer, system: hosts.hosts.first(where: { $0.id == id })?.operatingSystem,
+                    workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
                 ) {
                     close()
                 }
@@ -253,7 +259,8 @@ struct SettingsTab: View {
                     onSaved: { statusCache.invalidate($0.id) },
                     onFailure: { actionError = DisplayedError(error: $0) },
                     onEdit: { flow.path.append(.connectionEdit(id, $0)) },
-                    onPair: { flow.openPairing(of: id) }
+                    onPair: { flow.openPairing(of: id) },
+                    confirmHostRemoval: { confirmDeletion($0, removingHostService: $1) }
                 )
                 .appPageContentWidth()
                 .navigationTitle("Connection Methods")
@@ -263,7 +270,8 @@ struct SettingsTab: View {
                 ConnectionEditPage(
                     hosts: hosts, hostID: id, connectionID: connection,
                     onSaved: { statusCache.invalidate($0.id) },
-                    onFinished: { flow.finishCurrentPage() }
+                    onFinished: { flow.finish(.connectionEdit(id, connection)) },
+                    confirmHostRemoval: { confirmDeletion($0, removingHostService: $1) }
                 )
                 .appPageContentWidth()
             case .allUsage:
@@ -302,7 +310,7 @@ struct SettingsTab: View {
                     HostServicePage(
                         hosts: hosts, hostID: id, models: models, flow: flow,
                         settings: hosts.member(for: .host(id)).settings(),
-                        isReadOnly: hosts.overview(for: .host(id))?.status == .readOnly)
+                        isReadOnly: hosts.overview(for: .host(id))?.isReadOnlyDevice == true)
                         .navigationTitle("Host Service")
                         .hidesCollapsedTitle()
                 } else {
@@ -310,9 +318,13 @@ struct SettingsTab: View {
                 }
             case .herdrUpdate(let id):
                 if let host = hosts.hosts.first(where: { $0.id == id }), let overview = hosts.overview(for: .host(id)) {
-                    HerdrUpdatePage(hosts: hosts, host: host, overview: overview)
-                        .navigationTitle("Update herdr")
-                        .hidesCollapsedTitle()
+                    HerdrPage(hosts: hosts, host: host, overview: overview)
+                } else {
+                    SettingsPageUnavailable()
+                }
+            case .agentSource(let selection, let id):
+                if let overview = hosts.overview(for: selection), let source = overview.sources.first(where: { $0.id == id }) {
+                    AgentSourcePage(source: source, isCurrent: overview.sourcesAreCurrent)
                 } else {
                     SettingsPageUnavailable()
                 }
@@ -320,7 +332,7 @@ struct SettingsTab: View {
                 if let overview = hosts.overview(for: .host(id)) {
                     HostNameAndAppearancePage(
                         hosts: hosts, hostID: id, name: overview.name,
-                        close: { flow.path.removeLast() },
+                        close: { flow.finish(.nameAndAppearance(id)) },
                         onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
                         onSaved: { actionError = nil })
                         .navigationTitle("Name & Appearance")
@@ -363,6 +375,7 @@ struct SettingsTab: View {
                     description: Text("This link isn’t a Purrdr host, or it was made by a newer version of Purrdr."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("hosts.importFailed")
+                    .scrollableEmptyState()
             }
         }
         // 主機編輯器的「測試連線」也可能遇到 check mode。
@@ -425,6 +438,14 @@ struct SettingsTab: View {
         guard hosts.canOpenInSettings(id) else { return }
         closeModals()
         flow.openAgents(of: id)
+    }
+
+    private func openPendingHerdr() {
+        guard let id = openHerdrHostID else { return }
+        openHerdrHostID = nil
+        guard hosts.canOpenInSettings(id) else { return }
+        closeModals()
+        flow.path = [.host(.host(id)), .herdrUpdate(id)]
     }
 
     private func openPendingAccount() {
@@ -507,7 +528,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("settings.addHostRow")
                 } header: {
                     Text("Hosts")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 Section {
                     NavigationLink(value: SettingsRoute.allUsage) {
@@ -529,7 +550,7 @@ private struct SettingsRootView: View {
                     }
                 } header: {
                     Text("General")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 Section {
                     NavigationLink(value: SettingsRoute.support) {
@@ -542,7 +563,7 @@ private struct SettingsRootView: View {
                     .accessibilityIdentifier("settings.nav.about")
                 }
             }
-            .listRowBackground(AppSurface.groupedRow)
+            .listRow()
         }
         .appGroupedList()
         .accessibilityIdentifier("settings.root")
@@ -573,7 +594,7 @@ private struct SettingsRootView: View {
         }
         .emptyStateLabels()
         .accessibilityIdentifier("hosts.noHost")
-        .listRowBackground(Color.clear)
+        .clearRow()
     }
 }
 
@@ -629,7 +650,7 @@ private struct AccountCardRow: View {
                     .fontWeight(.semibold)
                 subtitle
                     .font(.footnote) // help:exempt 帳號列副標(身分資料),非說明
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             Spacer(minLength: 0)
         }
@@ -671,7 +692,7 @@ private struct SettingsHostRow: View {
                     HostStatusIndicator(overview: overview)
                     overview.titleText
                         .font(.footnote) // help:exempt 主機狀態文字,非說明
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         } icon: {
@@ -724,7 +745,7 @@ final class HostStatusCache {
         guard let connection = hosts.hostStatusConnection(for: id), let host = hosts.hosts.first(where: { $0.id == id }) else { return nil }
         let name = host.name
         let models = HostStatusModels(
-            connection: connection, hostName: name, appEnvironment: hosts.appEnvironment,
+            connection: connection, readOnly: hosts.readOnlyTracker(for: id), hostName: name, appEnvironment: hosts.appEnvironment,
             possibleOrphan: { [weak hosts] in hosts?.possibleOrphanDevices.contains(id) ?? false },
             acknowledgeOrphan: { [weak hosts] in hosts?.acknowledgePossibleOrphan(on: id) })
         cache[id] = models
@@ -741,6 +762,7 @@ struct SettingsPageUnavailable: View {
             description: Text("The host may have been removed. Go back to continue."))
             .emptyStateLabels()
             .accessibilityIdentifier("settings.pageUnavailable")
+            .scrollableEmptyState()
     }
 }
 

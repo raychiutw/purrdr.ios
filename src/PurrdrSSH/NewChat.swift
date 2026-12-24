@@ -71,8 +71,9 @@ public struct NewChatRequest: Sendable, Equatable {
     public var message: String
     /// 續接的 session id(#309);`nil` 是全新的聊天。續接時第一則訊息可以留空。
     public var resumeSession: String?
-    /// 接續最近一次對話(Antigravity 的 `-c`,#446);沒有這個旗標的種類忽略。
-    public var continuesLastSession: Bool
+    /// 啟動時選的模型與推理強度(purrdr.host#413,值來自主機的 `agent.launch_options`);`nil` = 不送,沿用 Agent 自己的預設。
+    public var model: String?
+    public var effort: String?
     /// 放在新的還是既有的 Workspace(#537)。
     public var target: NewChatTarget
     /// 只開 Shell:建立 Workspace 或 Tab 後不啟動 Agent(#845)。
@@ -80,13 +81,14 @@ public struct NewChatRequest: Sendable, Equatable {
 
     public init(
         folder: String, label: String? = nil, tabLabel: String? = nil, agent: AgentID, permissionMode: ClaudePermissionMode = .agentDefault, message: String = "",
-        resumeSession: String? = nil, continuesLastSession: Bool = false, target: NewChatTarget = .newWorkspace,
+        resumeSession: String? = nil, model: String? = nil, effort: String? = nil, target: NewChatTarget = .newWorkspace,
         launchesShell: Bool = false
     ) {
+        self.model = model
+        self.effort = effort
         self.launchesShell = launchesShell
         self.target = target
         self.resumeSession = resumeSession
-        self.continuesLastSession = continuesLastSession
         self.folder = folder
         self.label = label
         self.tabLabel = tabLabel
@@ -96,13 +98,10 @@ public struct NewChatRequest: Sendable, Equatable {
     }
 
     /// 交給 agent 的參數(`herdr agent start … -- <參數>`)。設定檔的啟動參數一律先帶(Codex 的 `--no-daemon`,#400);權限模式只給設定檔有旗標的種類(Claude Code),而且只在使用者選了的時候;
-    /// 恢復對話(`--conversation <id>`)與接續最近一次(`-c`)只給設定檔有旗標的種類(Antigravity,#446)。
     public var agentArguments: [String] {
         let session = AgentCatalog.profile(for: agent).session
         var arguments = session.launchArguments
         if let flag = session.permissionModeFlag, permissionMode != .agentDefault { arguments += [flag, permissionMode.rawValue] }
-        if let flag = session.resumeConversationFlag, let resumeSession { arguments += [flag, resumeSession] }
-        else if let flag = session.continueFlag, continuesLastSession { arguments += [flag] }
         return arguments
     }
 
@@ -140,10 +139,10 @@ public struct NewChatRequest: Sendable, Equatable {
     }
 }
 
-/// 這台主機能不能續接過去的 session(#309)。
-public enum ResumeSupport: Sendable, Equatable {
-    case available
-    /// 主機服務版本不足(`installed` 是它回報的版本)。
+/// 整台主機 session 清單的讀取結果。
+public enum AllSessionsOutcome: Sendable, Equatable {
+    case loaded(HostSessionListing)
+    /// 主機服務沒宣告 `sessions_list_all`(`installed` 是它回報的版本)。
     case updateRequired(installed: String?)
 }
 
@@ -212,25 +211,19 @@ public actor NewChatLauncher {
         (try? await client.isReadOnlyDevice()) == true
     }
 
-    /// 這台主機能不能續接(#309、#535):SSH 主機(沒有主機服務)由連線層以腳本列出並續接,所以一律可以;
-    /// 主機服務版本不足才不能,畫面據此說明並附更新指令。
-    /// 連不上主機時丟錯誤,呼叫端說明並讓使用者重試。
-    public func resumeSupport() async throws -> ResumeSupport {
-        let version = try await client.hostServiceVersion()
-        return HostServiceRequirement.isSatisfied(by: version) ? .available : .updateRequired(installed: version)
+    /// 整台主機最近、沒開著的 session(purrdr.host#412);主機沒宣告 `sessions_list_all` 時要請使用者更新主機服務,不退回逐資料夾查。
+    public func allSessions() async throws -> AllSessionsOutcome {
+        if await client.hostAdvertises(.sessionsListAll) == false {
+            return .updateRequired(installed: try await client.hostServiceVersion())
+        }
+        return .loaded(try await client.listAllSessions())
     }
 
-    /// 主機收不收啟動參數(Antigravity 恢復對話要用,#795):要主機服務 0.19.0 起,沒有主機服務(舊的 SSH 路徑)不退回、同樣說明要更新;連不上時丟錯誤。
-    public func startArgumentsSupport() async throws -> ResumeSupport {
-        let version = try await client.hostServiceVersion()
-        return HostServiceRequirement.isSatisfied(by: version) ? .available : .updateRequired(installed: version)
-    }
-
-    /// `folder` 過去的 session(新到舊;`~` 先在主機上解析)。只在 `resumeSupport() == .available` 時呼叫。
-    public func resumableSessions(folder: String, agent: AgentID) async throws -> [ResumableSession] {
-        guard let kind = AgentCatalog.profile(for: agent).session.resumeKind else { return [] }
-        let resolved = try await folders.resolve(folder)
-        return try await client.listSessions(cwd: resolved, agent: kind)
+    /// 這個 Agent 啟動時可選的模型與推理強度(purrdr.host#413)。主機沒宣告、取不到、或這個 Agent 不支援都是 `nil`(畫面不顯示選擇器)。
+    public func launchOptions(for agent: AgentID) async -> AgentLaunchOptions? {
+        guard await client.hostAdvertises(.agentLaunchOptions) != false else { return nil }
+        guard let options = try? await client.launchOptions(kind: agent.canonicalName) else { return nil }
+        return options.isSupported ? options : nil
     }
 
     /// 主機上目前開著的 Workspace(依主機順序)。
@@ -423,7 +416,8 @@ public actor NewChatLauncher {
                 ) {
                     try await client.startAgent(
                         name: name, kind: request.agent.canonicalName, paneID: workspace.rootPaneID,
-                        arguments: arguments, resumeSession: resume, timeout: Self.agentTimeout, idempotencyKey: key)
+                        arguments: arguments, resumeSession: resume, timeout: Self.agentTimeout, idempotencyKey: key,
+                        model: request.model, effort: request.effort)
                 }
                 return ready ? .ready : .launchPending
             } catch HerdrError.herdr(code: "agent_not_ready", _) {

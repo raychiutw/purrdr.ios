@@ -34,6 +34,11 @@ public protocol StatusBarHosting: AnyObject {
     var statusBar: ReportedStatusBar? { get }
     var isStatusBarExpanded: Bool { get }
     func toggleStatusBar()
+    /// 手機上隱藏 CLI 自己畫的狀態列(#1378):開關、有沒有可隱藏的內容、最底要略過幾列。
+    var hidesCLIStatusBar: Bool { get }
+    var offersHidingCLIStatusBar: Bool { get }
+    var hiddenBottomRows: Int { get }
+    func setHidesCLIStatusBar(_ hides: Bool)
 }
 
 /// 畫面往 model 回報「程式自己處理捲動」(alternate screen)的接口(#922);與 `LatestJumping`(model 給畫面的狀態與動作)方向相反,分開。
@@ -58,12 +63,32 @@ public protocol LocalScrollReporting: TerminalReplayRendering {
     var scrollsPagesLocally: Bool { get }
 }
 
+/// 「已到最早的記錄」(#1377):本機 scrollback 捲到最頂,再往上沒有更早的內容。只有 Pane 終端機;
+/// 主機保存的歷史有上限(只存開過終端機串流的 Pane、有記憶體預算),使用者要知道這是盡頭而不是壞掉。
+///
+/// 往上捲到一半就到頂,多半是主機只存了這麼多,不是手機截短(#1377 實測,主機服務 0.28.0-beta.88、herdr 0.9.5;本機 buffer 10,000 行完整保留):
+/// 主機靠 herdr 的畫面重畫差異補歷史,所以 (1) 沒開過終端機串流的 Pane 沒有歷史;(2) 兩次畫面更新之間捲過超過一個畫面的行補不回來;
+/// (3) 寬的 Pane 受每個 Pane 的記憶體預算限制;(4) Claude Code 這類全螢幕介面以重繪取代換行,本來就很少;(5) 主機服務重啟後歸零。
+/// 要改善得改主機端(purrdr.host),app 只照實顯示盡頭。
+@MainActor
+public protocol EarliestHistoryReporting: AnyObject {
+    /// 畫面回報本機 scrollback 是否已捲到最頂。
+    func setReachedEarliestHistory(_ reached: Bool)
+    var reachedEarliestHistory: Bool { get }
+}
+
 /// 本機 scrollback 離最底幾列(#902):捲動視圖的內容高度、可視高度、目前位移與每列高度換算。
 public enum LocalScrollOffset {
     public static func rowsAwayFromBottom(contentHeight: Double, viewportHeight: Double, offsetY: Double, cellHeight: Double) -> Int {
         guard cellHeight > 0 else { return 0 }
         let bottom = max(0, contentHeight - viewportHeight)
         return max(0, Int(((bottom - offsetY) / cellHeight).rounded()))
+    }
+
+    /// 捲到最頂了嗎(#1377):內容比可視高度高(有歷史可捲),而且位移已到頂(容許半格以內的誤差)。
+    public static func isAtEarliest(contentHeight: Double, viewportHeight: Double, offsetY: Double, cellHeight: Double) -> Bool {
+        guard cellHeight > 0, contentHeight - viewportHeight >= cellHeight / 2 else { return false }
+        return offsetY <= cellHeight / 2
     }
 }
 

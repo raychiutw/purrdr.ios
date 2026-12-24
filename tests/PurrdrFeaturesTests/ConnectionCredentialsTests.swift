@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 @testable import PurrdrFeatures
@@ -107,14 +108,22 @@ struct ConnectionCredentialsTests {
         #expect(https.revocations.isEmpty)
     }
 
-    @Test("還在等核准的 HTTPS 配對:主機自己作廢,不撤銷也不算孤兒")
-    func pendingApprovalExpiresOnHost() {
+    @Test("還在等核准的 HTTPS 配對:請主機作廢;主機拒絕或連不上就等它自己作廢,不算孤兒")
+    func pendingApprovalIsRevokedQuietly() async {
         let credentials = makeCredentials()
-        let retirement = credentials.retire(
+        let revoked = credentials.retire(
             .discarded(token: "pending", slot: httpsSlot, via: httpsVia, attachments: .none, isPendingApproval: true, reason: .unsavedPairing)
         ).first
-        #expect(retirement?.settledOutcome == .expiresOnHost)
-        #expect(https.revocations.isEmpty)
+        await executor.runAll()
+        #expect(revoked?.settledOutcome == .revoked)
+
+        https.behavior = .fail
+        let refused = credentials.retire(
+            .discarded(token: "pending-2", slot: httpsSlot, via: httpsVia, attachments: .none, isPendingApproval: true, reason: .unsavedPairing)
+        ).first
+        await executor.runAll()
+        #expect(refused?.settledOutcome == .expiresOnHost)
+        #expect(https.revocations.count == 2)
         #expect(credentials.orphans.hosts.isEmpty && credentials.orphans.removedHostCount == 0)
     }
 
@@ -165,6 +174,32 @@ struct ConnectionCredentialsTests {
         try store.setDeviceToken("gone", for: host, connection: httpsSlot.connection)
         credentials.retire(.hostRemoved(topology, secret: nil, cleanup: nil))
         #expect(executor.deadline(of: 1) == .seconds(20))
+    }
+
+    @Test("期限(正式的 TaskRetirementExecutor,注入 sleep):到了就取消卡住的撤銷、標孤兒")
+    func realExecutorCancelsWorkAtDeadline() async throws {
+        https.behavior = .hang
+        let (expiry, expire) = AsyncStream<Void>.makeStream()
+        let requested = Mutex<[Duration]>([])
+        let real = TaskRetirementExecutor(sleep: { duration in
+            requested.withLock { $0.append(duration) }
+            var iterator = expiry.makeAsyncIterator()
+            _ = await iterator.next()
+            try Task.checkCancellation()
+        })
+        try store.setDeviceToken("old", for: host, connection: httpsSlot.connection)
+        let credentials = ConnectionCredentials.assemble(
+            store: store, adapters: CredentialAdapters(https: https, ssh: ssh, relay: relay), executor: real, policy: .standard)
+        let retirement = try #require(credentials.retire(.discarded(
+            token: "old", slot: httpsSlot, via: httpsVia, attachments: .none, isPendingApproval: false, reason: .repaired)).first)
+        await pollWhile { !https.log.all.contains("revoke:old") }
+        #expect(retirement.settledOutcome == nil)
+
+        expire.yield()
+        #expect(await retirement.outcome == .orphaned(.deadlineExceeded))
+        await pollWhile { !https.log.all.contains("cancelled:old") }
+        #expect(requested.withLock { $0 } == [.seconds(10)])
+        #expect(credentials.orphans.hosts == [host])
     }
 
     @Test("結算後晚到的結果丟掉:不改結果、不重複標孤兒")

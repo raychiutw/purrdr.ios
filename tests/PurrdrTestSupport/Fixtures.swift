@@ -54,6 +54,10 @@ public enum Fixtures {
     public static func relayResumeVectors() -> Data { file("relay-resume/vectors.json") }
     /// 純中繼配對測試向量(purrdr.host 的 `fixtures/relay-pairing/vectors.json` 原樣複本,#1044;來源 commit 見 `Fixtures/README.md`)。
     public static func relayPairingVectors() -> Data { file("relay-pairing/vectors.json") }
+    /// 純中繼配對的驗證碼推導測試向量(purrdr.host 的 `fixtures/relay-pairing-code/vectors.json` 原樣複本)。
+    public static func relayPairingCodeVectors() -> Data { file("relay-pairing-code/vectors.json") }
+    /// HTTPS 配對的驗證碼推導測試向量(purrdr.host 的 `fixtures/https-pairing-code/vectors.json` 原樣複本)。
+    public static func httpsPairingCodeVectors() -> Data { file("https-pairing-code/vectors.json") }
 
     /// 錄製檔第一行的 JSON,經 `modify` 改動後再序列化成一行(結尾換行)。
     public static func modifiedLine(_ name: String, herdr version: String = defaultHerdrVersion, modify: (inout [String: Any]) -> Void) -> Data {

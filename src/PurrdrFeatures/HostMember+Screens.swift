@@ -15,11 +15,12 @@ extension HostMember {
         HostScopedConversationCache(base: environment.conversationCache, scope: host.storedValue)
     }
 
-    /// 這個 Pane 的終端機 model(標題)。
-    package func terminal(paneID: String, title: String) -> PaneTerminalModel {
+    /// 這個 Pane 的終端機 model(標題;尺寸由誰決定)。
+    package func terminal(paneID: String, title: String, sizing: TerminalSizing) -> PaneTerminalModel {
         PaneTerminalModel(
-            client: terminals, paneID: paneID, title: title, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
-            systemFontSize: TerminalFontSize.footnotePoints)
+            client: terminals, paneID: paneID, title: title, sizing: sizing, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
+            systemFontSize: TerminalFontSize.footnotePoints, statusBarPreferences: UserDefaultsTerminalStatusBarPreferenceStore(),
+            sourceUpdates: sizing == .sourceOwned ? list.updates : nil)
     }
 
     /// 這台主機的登入 Shell(標題是主機名稱;Demo 主機是回顯的 shell)。
@@ -81,8 +82,8 @@ extension HostMember {
         let host = host
         let model = ConversationModel(
             client: client, transcripts: transcripts, paneID: route.paneID, knownSessionID: sessionID,
-            // 列表已有這個 pane 的對話目標:找對話檔與讀主機狀態並行(#661)。
-            knownTarget: sessionID == nil ? nil : list.updates.snapshot?.agents.first { $0.paneID == route.paneID }?.transcriptTarget,
+            // 列表已有這個 pane 的 Agent:快取用它的對話鍵;找對話檔與讀主機狀態並行(#661)。
+            knownAgent: list.updates.snapshot?.agents.first { $0.paneID == route.paneID },
             cache: conversationCache, drafts: drafts,
             slashDiscovery: capabilities.slashDiscovery.value,
             haptics: environment.haptics(),
@@ -151,6 +152,25 @@ extension HostMember {
         guard case .host(let id) = host, environment.roster.isSaved(id) else { return nil }
         // You should know 走主機服務(#783);連線沒有的項目是 `nil`,畫面不顯示。
         return HostSettings(youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow)
+    }
+
+    /// 這台主機的 herdr 準備 model(#1580):每台主機只建一次;沒有主機服務連線時沒有。
+    package func herdrSetupModel() -> HerdrSetupModel? {
+        if let herdrSetup { return herdrSetup }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let savedSystem: HostOperatingSystem? = if case .host(let id) = host {
+            environment.roster.configuration(for: id)?.operatingSystem
+        } else { nil }
+        let detector = capabilities.agentDetector.value
+        let model = HerdrSetupModel(
+            host: connection, savedSystem: savedSystem,
+            installedAgents: { try? await detector?.installedAgents() },
+            reportUnknown: { [reporter = UnknownInterpretationReporter(), environment] kinds in
+                reporter.note(kinds: kinds, to: environment.diagnosticEvents())
+            })
+        model.onReady = { [weak self] in self?.list.updates.retryNow() }
+        herdrSetup = model
+        return model
     }
 
     /// 這台主機的 Agent 整合 model(#828):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。

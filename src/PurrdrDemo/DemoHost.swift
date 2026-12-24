@@ -16,6 +16,10 @@ public actor DemoHost: HostChannel {
     /// Demo 主機的情境(UI 測試以啟動旗標切換)。
     public enum Scenario: Sendable, Equatable {
         case standard
+        /// 主機沒有 herdr(#1580):按「幫我安裝」後安裝、啟動、就緒。
+        case herdrMissing
+        /// 同上,但第一次安裝失敗(下載不到),再試一次成功。
+        case herdrSetupFails
         /// Tailscale SSH check mode:第一個指令先要求重新驗證(經 `tailscaleCheck` 回報)。
         case tailscaleCheck(completesAfter: Duration?)
         /// 對話畫面定位對話紀錄的指令不回應(直到關閉):停在對話載入中(#114)。列表預覽、subagent 照常回應。
@@ -47,6 +51,10 @@ public actor DemoHost: HostChannel {
         case usageReadDelayed
         /// Antigravity 情境(#446):列表多一個 Antigravity Agent「garden」(w4:p1),畫面狀態列是 accept-edits · Gemini 4 Neon · medium。
         case antigravity
+        /// 停止(#1577):ledger「工作中」但只剩背景子代理在跑(另有一個背景指令);第一次停子代理沒停成,第二次停好。
+        case backgroundAgents
+        /// `/branch`(#1577):對 ledger 送出第一則訊息時換成分支的 session(分支沿用原訊息),並送 `pane.agent_detected`。
+        case branch
         /// 新裝置核准(#904):一支叫「示範 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
         case deviceApproval
         /// 新裝置核准(#1117):同時有兩支新裝置在等(「示範 iPad」「示範 iPhone」),給「拒絕一支、第二支按稍後」併在同一次啟動的 UI 測試。
@@ -67,15 +75,27 @@ public actor DemoHost: HostChannel {
 
     let scenario: Scenario
 
+    /// 預覽頁範例的品牌色(composition root 注入;`nil` 是不上色)。
+    private let previewColors: DemoPreviewColors?
+
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
     private var appended: [String: [TranscriptMessage]] = [:]
     private var prompts = 0
+    /// Orca 的示範對話(#1605)收到訊息後在工作,停止後回到閒置。
+    private(set) var isOrcaWorking = false
     /// 大量輸出情境：寫出的時間(第一次定位 ledger 後才定)與是否已寫出。
     private var largeOutputAt: ContinuousClock.Instant?
     private var largeOutputWritten = false
 
     /// 這次啟動中對 workspace 做過的改動(重新命名、關閉)。只在記憶體裡，重開 app 就回到原樣。
     private var state = DemoSnapshot.State()
+
+    /// 背景子代理情境:停過幾次子代理、是否已經停掉。
+    private var backgroundStopAttempts = 0
+    private var backgroundAgentsStopped = false
+    /// `/branch` 情境:ledger 已經換成分支的 session。
+    private var branched = false
+    private static let branchSessionID = "d3m0d3m0-0000-4000-8000-0000000000b1"
 
     /// 「需要你」情境的進度。
     private var answers = DemoAnswers()
@@ -87,6 +107,8 @@ public actor DemoHost: HostChannel {
     private var folders = DemoFolders()
 
     private let tailscaleCheck: TailscaleCheckObserver?
+    /// 其他來源(Orca)與它的狀態(#1601、#1603);`nil` 是沒設定。正式 Demo 一律是可用,UI 測試要開旗標,既有案例的列數才不變。
+    nonisolated let agentSource: HostServiceProtocol.AgentSourceState?
 
     /// Demo 主機的上傳資料夾(暫存目錄底下,Unix 後接 uid)。
     static let uploadFolder = "/var/folders/zz/demo/T/" + UploadedImages.folder + "-501"
@@ -111,9 +133,12 @@ public actor DemoHost: HostChannel {
     public init(
         scenario: Scenario = .standard, tailscaleCheck: TailscaleCheckObserver? = nil,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = Sleeping.task,
+        previewColors: DemoPreviewColors? = nil, agentSource: HostServiceProtocol.AgentSourceState? = nil
     ) {
+        self.agentSource = agentSource
         self.scenario = scenario
+        self.previewColors = previewColors
         self.agentRequests = DemoAgentRequests(includesCodex: scenario == .codexRequests)
         self.tailscaleCheck = tailscaleCheck
         self.now = now
@@ -123,6 +148,7 @@ public actor DemoHost: HostChannel {
         appended = initial.appended
         protocolState.activatedAgents = Self.initiallyActivated
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+        protocolState.herdr = DemoHerdr(scenario: scenario)
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -144,6 +170,7 @@ public actor DemoHost: HostChannel {
         appended = initial.appended
         state = initial.state
         prompts = 0
+        isOrcaWorking = false
         largeOutputAt = nil
         largeOutputWritten = false
         answers = DemoAnswers()
@@ -156,6 +183,7 @@ public actor DemoHost: HostChannel {
         protocolState = ProtocolState()
         protocolState.activatedAgents = Self.initiallyActivated
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+        protocolState.herdr = DemoHerdr(scenario: scenario)
     }
 
     /// 一開始這支裝置在主機上啟用的 Agent(#1487):與 app 預設啟用的 Claude Code、Codex 一致,所以聊天不會一開始就出現設定卡。
@@ -214,6 +242,7 @@ public actor DemoHost: HostChannel {
         var codexLauncherInstalled = false
         /// 這支裝置啟用的 Agent(`agent_activation.*`,purrdr.host#378;預設 Claude Code 與 Codex 已啟用,見 `initiallyActivated`)。
         var activatedAgents: Set<String> = []
+        var herdr = DemoHerdr(scenario: .standard)
         var youShouldKnow = DemoYouShouldKnowStore()
         /// 還在等核准的新裝置(`device_approvals.subscribe`;只有 `deviceApproval` 情境一開始有一筆)。
         var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []
@@ -266,7 +295,14 @@ public actor DemoHost: HostChannel {
         // 工具步驟從打開 ledger 的聊天起計時:列表預覽一啟動就會定位 ledger,不能從定位算起。
         writeLargeOutputIfDue(startsTimer: path == DemoTranscripts.ledger.path)
         if needsYouLaterFired, case .needsYouWithStatusBanner = scenario { throw TranscriptReadError.unreadable }
-        return transcripts.map { $0.appending(appended[$0.sessionID] ?? []) }
+        var sessions = transcripts
+        if branched {
+            let ledger = DemoTranscripts.ledger
+            sessions.append(DemoTranscripts.Session(
+                sessionID: Self.branchSessionID, cwd: ledger.cwd, paneID: ledger.paneID, messages: ledger.messages, metadata: ledger.metadata))
+        }
+        if agentSource == .available { sessions.append(DemoTranscripts.orca) }
+        return sessions.map { $0.appending(appended[$0.sessionID] ?? []) }
     }
 
     public func openPTY(_ request: PTYRequest) async throws -> any PTYSession {
@@ -343,6 +379,12 @@ public actor DemoHost: HostChannel {
         await notifyStatusChanges(from: before)
     }
 
+    /// 答掉的提問寫進示範對話(真的 Agent 會記下提問工具的呼叫與結果);沒有示範對話的 Pane 不寫。
+    func recordQuestion(_ result: QuestionResult, requestID: String, paneID: String) {
+        guard let session = DemoTranscripts.sessions.first(where: { $0.paneID == paneID }) else { return }
+        appended[session.sessionID, default: []] += DemoTranscripts.answeredQuestion(result, id: requestID, at: Date())
+    }
+
     /// 停下來，並像 herdr 一樣對訂閱送狀態事件(畫面靠事件更新快照)。
     private func finishStop(paneID: String) async {
         let before = currentStatuses()
@@ -354,6 +396,7 @@ public actor DemoHost: HostChannel {
     private func currentStatuses() -> [String: String] {
         var statuses = answers.statuses
         if needsYouLaterFired { statuses[Self.needsYouLaterPane] = "blocked" }
+        if scenario == .backgroundAgents, !backgroundAgentsStopped { statuses[DemoTranscripts.ledger.paneID] = "working" }
         return statuses
     }
 
@@ -399,6 +442,64 @@ public actor DemoHost: HostChannel {
             for bridge in bridges {
                 await bridge.session?.emit(Data((event + "\n").utf8))
             }
+        }
+    }
+
+    /// Pane 換了 session:像 herdr 一樣對訂閱送 `pane.agent_detected`。
+    private func notifyAgentDetected(paneID: String) async {
+        let workspace = paneID.split(separator: ":").first.map(String.init) ?? ""
+        let event = #"{"event":"pane.agent_detected","data":{"pane_id":"\#(paneID)","workspace_id":"\#(workspace)"}}"#
+        for bridge in bridges {
+            await bridge.session?.emit(Data((event + "\n").utf8))
+        }
+    }
+
+    // MARK: - 主機停止(#1577)
+
+    /// `agent.stop`:只有 Claude Code 由主機停(其他回 `unsupported`,app 照舊送 Esc)。
+    func agentStopResult(_ request: HostServiceProtocol.AgentStop) async -> HostServiceProtocol.AgentStopResult {
+        func result(_ outcome: HostServiceProtocol.AgentStopOutcome, agents: Int = 0, shells: Int = 0) -> HostServiceProtocol.AgentStopResult {
+            .init(requestId: request.requestId, target: request.target, outcome: outcome, backgroundAgents: agents, backgroundShells: shells)
+        }
+        // 其他來源的對話:只回「收下了」,停沒停看之後的狀態。
+        if request.paneId == DemoTranscripts.orca.paneID, agentSource == .available {
+            isOrcaWorking = false
+            await notifyAgentSourcesChanged()
+            return result(.accepted)
+        }
+        let ledger = DemoTranscripts.ledger.paneID, weather = DemoTranscripts.weather.paneID
+        guard request.paneId == ledger || request.paneId == weather else { return result(.unsupported) }
+        if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
+        guard scenario == .backgroundAgents, request.paneId == ledger else { return result(.nothingRunning) }
+        if backgroundAgentsStopped { return result(.nothingRunning, shells: 1) }
+        guard request.target == .background else { return result(.backgroundOnly, agents: 2, shells: 1) }
+        backgroundStopAttempts += 1
+        guard backgroundStopAttempts > 1 else { return result(.notStopped, agents: 2, shells: 1) }
+        let before = currentStatuses()
+        backgroundAgentsStopped = true
+        await notifyStatusChanges(from: before)
+        return result(.stopped, shells: 1)
+    }
+
+    // MARK: - 其他來源的對話(#1605)
+
+    /// 對 Orca 的對話送訊息:接上使用者訊息與固定回覆,之後一直在工作,直到停止。來源不能用時回 `false`。
+    func promptOrca(_ text: String) async -> Bool {
+        guard agentSource == .available else { return false }
+        prompts += 1
+        appended[DemoTranscripts.orca.sessionID, default: []] += DemoTranscripts.orcaReply(to: text, number: prompts, at: Date())
+        // 「ask approval」停在等回答,不進入工作中。
+        let waits = await agentRequests.openSourceApproval(text: text, paneID: DemoTranscripts.orca.paneID)
+        isOrcaWorking = !waits
+        await notifyAgentSourcesChanged()
+        return true
+    }
+
+    /// 其他來源的對話有變動:像主機服務一樣送 `agent_sources.changed`,app 重讀清單。
+    func notifyAgentSourcesChanged() async {
+        let event = #"{"event":"agent_sources.changed","data":{}}"#
+        for bridge in bridges {
+            await bridge.session?.emit(Data((event + "\n").utf8))
         }
     }
 
@@ -460,8 +561,19 @@ public actor DemoHost: HostChannel {
             answers.receivedPrompt(text, paneID: target)
             if let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
                 prompts += 1
-                let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date())
-                appended[session.sessionID, default: []] += reply
+                let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date(), previewColors: previewColors)
+                var sessionID = session.sessionID
+                if scenario == .branch, sessionID == DemoTranscripts.ledger.sessionID {
+                    // 分支沿用原本的訊息,新的訊息只寫進分支。
+                    if !branched {
+                        branched = true
+                        appended[Self.branchSessionID] = appended[sessionID] ?? []
+                        state.sessions[session.paneID] = Self.branchSessionID
+                        Task { [weak self] in await self?.notifyAgentDetected(paneID: session.paneID) }
+                    }
+                    sessionID = Self.branchSessionID
+                }
+                appended[sessionID, default: []] += reply
                 if scenario == .largeOutputOnPrompt, session.sessionID == DemoTranscripts.ledger.sessionID {
                     appended[session.sessionID, default: []] += DemoTranscripts.largeOutput(run: prompts, at: Date().addingTimeInterval(3))
                 }
@@ -504,8 +616,24 @@ public actor DemoHost: HostChannel {
                 .exit(code: 0),
             ])
         }
-        return DemoPaneSession(columns: control.columns, rows: control.rows)
+        // Claude Code 的 Pane 底部有 CLI 自己畫的狀態列(#1378):主機判讀時回報列數,畫面列數記在這裡。
+        // 畫面夠高(手機的終端機)才畫:很矮的畫面(測試用的小尺寸)沒有地方放。
+        let claudePane = Self.claudePaneKey(control.target)
+        let hasBottomArea = claudePane != nil && control.rows >= Self.minimumRowsForBottomArea
+        if let claudePane { claudePaneRows[claudePane] = hasBottomArea ? control.rows : nil }
+        return DemoPaneSession(columns: control.columns, rows: control.rows, statusRows: hasBottomArea ? Self.demoBottomRows : [])
     }
+
+    static let minimumRowsForBottomArea = 30
+    /// Demo 的 Claude Code Pane 有兩個識別(herdr 的 Pane 與終端機目標),對應到同一個鍵(單一來源)。
+    private static let claudePaneIDs: Set<String> = ["w1:p1", "term_demo01"]
+    private static func claudePaneKey(_ id: String) -> String? { claudePaneIDs.contains(id) ? "w1:p1" : nil }
+    /// 各 Claude Code Pane 目前的終端機列數(最近一次開啟),`pane.screen_state` 的 `screen_rows`。
+    private var claudePaneRows: [String: Int] = [:]
+    static let demoStatusBarLines = ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"]
+    /// 輸入框下面 CLI 畫到畫面底的所有列:狀態列、空行與背景 agents 窗格(同真實 Claude Code 畫面的形狀,共 11 列;每列不超過 44 字,窄畫面也不折行,列數才準)。
+    static let demoBottomRows = demoStatusBarLines + ["", "  ⏺ main", "  ◯ general-purpose  Import UI tests", "  ◯ general-purpose  Full test suite",
+        "  ◯ general-purpose  Export button test", "  ◯ general-purpose  ImportScreenUITests", "  ◯ general-purpose  Duplicate identifier", "  ↓ 4 more"]
 
     private func respond(to requestLine: Data) -> (line: Data, keepsOpen: Bool) {
         let before = currentStatuses()
@@ -534,9 +662,11 @@ public actor DemoHost: HostChannel {
             return Self.controls(requestID, agent: "codex", model: .unknown, effort: .unknown, mode: .unsupported, modeOptions: [], effortOptions: [])
         }
         let mode = answers.permissionModes[paneID] ?? .normal
+        // 切換送來的是目錄名稱;回報時照主機的格式給模型 id 與顯示名稱。
+        let switched = answers.switchedModels[paneID].map { ($0, ModelCatalog.builtIn.entry(named: $0)?.id ?? $0) }
         return Self.controls(
             requestID, agent: "claude",
-            model: .known(answers.switchedModels[paneID] ?? "claude-opus-5-5", display: answers.switchedModels[paneID] == nil ? "Opus 5.5" : nil, source: "transcript"),
+            model: .known(switched?.1 ?? "claude-opus-5-5", display: switched?.0 ?? "Opus 5.5", source: "transcript"),
             effort: .known(answers.switchedEfforts[paneID] ?? "medium", source: "transcript"),
             mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"],
             ultracode: .known(answers.switchedUltracode[paneID] ?? "off", source: "screen"))
@@ -565,15 +695,20 @@ public actor DemoHost: HostChannel {
             result.agentsPane = isClaude ? .init(state: .none) : .init(state: .unsupported)
         }
         if want.contains(.statusBar) {
-            result.statusBar = !isClaude ? .init(state: .unsupported)
-                : Self.demoStatusBar
+            var bar = Self.demoStatusBar
+            // 只有 Pane 終端機開著(知道畫面列數)才給底部列數,與真主機一致:判斷不出就沒有這兩欄。
+            if let key = Self.claudePaneKey(paneID), let rows = claudePaneRows[key] {
+                bar.bottomRows = Self.demoBottomRows.count
+                bar.screenRows = rows
+            }
+            result.statusBar = !isClaude ? .init(state: .unsupported) : bar
         }
         return result
     }
 
     private static let demoStatusBar = HostServiceProtocol.StatusBarReading(
         state: .found,
-        lines: ["Opus 4.7 · ledger · main", "5h 28% · 7d 12% · ctx 41% · $1.84", "⏵⏵ accept edits on (shift+tab to cycle)"],
+        lines: demoStatusBarLines,
         summary: "5h 28% · 7d 12% · ctx 41%")
 
     /// `agent.controls.switch`:Demo 直接改自己記的目前值並回報結果(結構化,不經按鍵與畫面)。
@@ -705,6 +840,10 @@ private actor DemoPaneSession: ExecSession {
     private var finished = false
     private var columns: Int
     private var rows: Int
+    /// 畫面最底 CLI 自己畫的狀態列(Claude Code);不進 scrollback、輸入不蓋到它。空的就是一般 shell。
+    private let statusRows: [String]
+    /// 給 shell 輸出用的列數(扣掉最底的狀態列)。
+    private var shellRows: Int { max(rows - statusRows.count, 1) }
     /// 主機端的畫面與 scrollback(最後一列是目前的 prompt 列)。
     private var lines: [String]
     /// 從底部往上捲了幾列(herdr 的 `offset_from_bottom`)。
@@ -715,15 +854,15 @@ private actor DemoPaneSession: ExecSession {
         + (1...60).map { "Exported row \($0) of 60" }
         + ["Wrote export/ledger-2026-11.csv"]
 
-    init(columns: Int, rows: Int) {
+    init(columns: Int, rows: Int, statusRows: [String] = []) {
         (output, continuation) = AsyncThrowingStream<ExecOutput, any Error>.makeStream()
         self.columns = columns
         self.rows = rows
+        self.statusRows = statusRows
         lines = Self.earlierOutput + [Self.prompt]
         seq = 1
-        let bottom = lines.suffix(rows).joined(separator: "\r\n")
         continuation.yield(.stdout(Self.frameLine(seq: 1, columns: columns, rows: rows, full: true,
-                                                  text: "\u{1B}[2J\u{1B}[H" + bottom)))
+                                                  text: Self.viewport(lines: lines, scrollOffset: 0, rows: rows, statusRows: statusRows))))
     }
 
     func write(_ data: Data) async throws {
@@ -749,8 +888,8 @@ private actor DemoPaneSession: ExecSession {
             let echo = render(bytes)
             guard !echo.isEmpty else { return }
             record(echo)
-            if scrollOffset > 0 {
-                // 跟 herdr 一樣：輸入把主機端 scrollback 捲回底部。
+            if scrollOffset > 0 || (!statusRows.isEmpty && echo.contains("\n")) {
+                // 跟 herdr 一樣：輸入把主機端 scrollback 捲回底部;有狀態列時換行會把它捲上去,整個畫面重畫。
                 scrollOffset = 0
                 emit(full: false, text: viewport())
             } else {
@@ -816,13 +955,22 @@ private actor DemoPaneSession: ExecSession {
         }
     }
 
-    private var maxScrollOffset: Int { max(0, lines.count - rows) }
+    private var maxScrollOffset: Int { max(0, lines.count - shellRows) }
 
     /// 依捲動位置重畫整個 viewport;在底部時游標停在 prompt 結尾。
     private func viewport() -> String {
+        Self.viewport(lines: lines, scrollOffset: scrollOffset, rows: rows, statusRows: statusRows)
+    }
+
+    private static func viewport(lines: [String], scrollOffset: Int, rows: Int, statusRows: [String]) -> String {
+        let shellRows = max(rows - statusRows.count, 1)
         let end = lines.count - scrollOffset
-        let start = max(0, end - rows)
-        return "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
+        let start = max(0, end - shellRows)
+        let shell = "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
+        guard !statusRows.isEmpty else { return shell }
+        // 狀態列畫在最底:先記游標(在 prompt 結尾),畫完還原,輸入照樣接在 prompt 後。
+        let padding = String(repeating: "\r\n", count: max(shellRows - (end - start), 0))
+        return shell + "\u{1B}7" + padding + "\r\n" + statusRows.joined(separator: "\r\n") + "\u{1B}8"
     }
 
     private static func run(_ command: String) -> String {
@@ -926,6 +1074,8 @@ enum DemoSnapshot {
         var closedTabs: Set<String> = []
         /// 依「需要你」情境改過的 Agent 狀態(pane id → 狀態)。
         var statuses: [String: String] = [:]
+        /// 換過 session 的 pane(pane id → session id,`/branch` 情境)。
+        var sessions: [String: String] = [:]
         /// Antigravity 情境:快照多一個 w4(garden)。
         var includesAntigravity = false
         /// 在既有 Workspace 新增的 Tab(#537)。
@@ -1119,6 +1269,10 @@ enum DemoSnapshot {
             snapshot[key] = (snapshot[key] as? [[String: Any]])?.map { item in
                 var item = item
                 if let pane = item["pane_id"] as? String, let status = state.statuses[pane] { item["agent_status"] = status }
+                if let pane = item["pane_id"] as? String, let session = state.sessions[pane], var value = item["agent_session"] as? [String: Any] {
+                    value["value"] = session
+                    item["agent_session"] = value
+                }
                 return item
             }
         }
