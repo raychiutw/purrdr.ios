@@ -209,24 +209,18 @@ public struct TerminalSessionView: View {
 
 /// 終端機頂列的標題:從聊天進來(`isChatMode`)沒有標題與副標題(#1193;標題文字仍設給 VoiceOver),
 /// 否則是系統標題加連線狀態副標題(#621)。
-private struct TerminalNavigationTitle: ViewModifier {
+struct TerminalNavigationTitle: ViewModifier {
     let isChatMode: Bool
     let title: String
     let connectionText: String
 
-    @ViewBuilder
+    /// 不分支:來源關閉或重開時 `isChatMode` 會翻轉,分支會讓終端機畫面重建(#1607)。
     func body(content: Content) -> some View {
-        if isChatMode {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .hidesNavigationTitle()
-        } else {
-            content
-                .navigationTitle(title)
-                .navigationSubtitle(connectionText)
-                .navigationBarTitleDisplayMode(.inline)
-        }
+        content
+            .navigationTitle(title)
+            .navigationSubtitle(isChatMode ? "" : connectionText)
+            .navigationBarTitleDisplayMode(.inline)
+            .hidesNavigationTitle(when: isChatMode)
     }
 }
 
