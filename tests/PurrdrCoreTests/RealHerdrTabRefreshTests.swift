@@ -70,6 +70,7 @@ struct RealHerdrTabRefreshTests {
         case .appDisconnect:
             await connection.disconnect()
             // 斷線後串流結束、退避重連;等重新訂閱好。
+            // 固定等待:本測試只在指定真 herdr 時跑;重連太快時看不到「未訂閱」的瞬間,沒有可等的訊號。
             try await Task.sleep(for: .milliseconds(300))
             try await Self.wait("\(label) 重連並重訂", timeout: .seconds(40)) { updates.isSubscribed }
         case .background, .foregroundRedial:
@@ -77,6 +78,7 @@ struct RealHerdrTabRefreshTests {
             await run.value
         case .herdrRestart:
             try await Self.restartHerdr(session)
+            // 固定等待:同上,外部 herdr 行程重啟沒有可等的訊號。
             try await Task.sleep(for: .milliseconds(500))
             try await Self.wait("\(label) 重連並重訂", timeout: .seconds(60)) { updates.isSubscribed }
         }
@@ -85,6 +87,7 @@ struct RealHerdrTabRefreshTests {
         defer { _ = try? Self.herdr(session, "tab", "close", tabID) }
 
         if disruption == .background || disruption == .foregroundRedial {
+            // 固定等待:斷言背景中「沒有」讀快照,只能給外部 herdr 的變化一段傳到的時間。
             try await Task.sleep(for: .milliseconds(500))
             #expect(!Self.listShows(tabID, model), "背景中不該讀快照")
             run = Task { await model.run() }

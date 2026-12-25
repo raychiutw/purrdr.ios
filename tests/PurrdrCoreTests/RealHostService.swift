@@ -360,7 +360,8 @@ final class RealHostService: @unchecked Sendable {
                 }
             }
             Task {
-                try? await Task.sleep(for: timeout)
+                // 逾時保護(不是等某件事);共用輪詢會補回行程卡住的時間。
+                _ = await pollUntil(limit: timeout) { false }
                 guard gate.claim() else { return }
                 trace("逾時:\(what)")
                 work.cancel()

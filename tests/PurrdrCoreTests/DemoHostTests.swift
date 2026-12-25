@@ -443,7 +443,7 @@ struct DemoHostTailscaleCheckTests {
 
     @Test("取消後其他功能的請求不再叫出驗證提示,直接回「已取消」(#831)")
     func cancelledCheckDoesNotPromptAgain() async throws {
-        let prompts = PromptLog()
+        let prompts = PromptLog(cancellingLaterPrompts: true)
         let host = DemoHost(scenario: .tailscaleCheck(completesAfter: nil), tailscaleCheck: prompts.observe)
 
         let pending = Task { try await HerdrClient(channel: host).snapshot() }
@@ -458,10 +458,7 @@ struct DemoHostTailscaleCheckTests {
             { await host.disconnect(); try await host.ensureReachable() },
         ]
         for request in requests {
-            let attempt = Task { try await request() }
-            try await Task.sleep(for: .milliseconds(300))
-            if let extra = prompts.prompts.dropFirst().compactMap({ $0 }).last { await extra.cancel() }
-            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await attempt.value }
+            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await request() }
         }
         #expect(prompts.urls == [DemoHost.tailscaleCheckURL, nil])
     }
@@ -493,13 +490,14 @@ struct DemoHostOfflineStartTests {
     func offlineCountsFromTranscriptLocate() async throws {
         let host = DemoHost(scenario: .goesOffline(after: .milliseconds(1)))
         _ = try await HerdrClient(channel: host).snapshot()
-        try await Task.sleep(for: .milliseconds(100))
         _ = try await HerdrClient(channel: host).snapshot()
+        #expect(await !host.offlineCountdownStarted, "定位對話紀錄之前不開始倒數")
 
         _ = try await DemoConversationReader(host: host).locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
-        try await Task.sleep(for: .milliseconds(100))
-
-        await #expect(throws: SSHConnectionError.timedOut) { _ = try await HerdrClient(channel: host).snapshot() }
+        #expect(await host.offlineCountdownStarted)
+        try await waitUntil(waitingFor: "斷網") {
+            do { _ = try await HerdrClient(channel: host).snapshot(); return false } catch SSHConnectionError.timedOut { return true }
+        }
     }
 }
 

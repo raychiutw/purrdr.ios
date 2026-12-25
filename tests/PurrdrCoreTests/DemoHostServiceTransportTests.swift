@@ -3,6 +3,7 @@ import Foundation
 import PurrdrCore
 @testable import PurrdrDemo
 import PurrdrHTTPS
+import Synchronization
 import Testing
 
 /// Demo 主機改成主機服務的傳輸 adapter(#775):走與真主機同一份協定，不連網。
@@ -204,14 +205,19 @@ struct DemoHostServiceTransportTests {
     /// 列表預覽也會定位 ledger(app 一啟動就做);計時要從打開聊天才開始,否則 UI 測試還沒捲上去、量好基準,工具步驟就先到了。
     @Test("工具步驟情境:只定位(列表預覽)不開始計時,打開聊天後才計時")
     func toolBurstTimerStartsWhenTheChatOpens() async throws {
-        let demo = DemoConversationReader(host: DemoHost(scenario: .toolBurst(after: .milliseconds(200))))
+        // 手動時鐘:只有下面兩次撥快會讓時間前進。
+        let clock = Mutex(ContinuousClock.now)
+        let demo = DemoConversationReader(host: DemoHost(
+            scenario: .toolBurst(after: .milliseconds(200)), now: { clock.withLock { $0 } },
+            sleep: { _ in }))
         let file = try await demo.locate(sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
-        try await Task.sleep(for: .milliseconds(400))
+        clock.withLock { $0 += .milliseconds(400) }  // 若定位就開始計時,這時已到期,開聊天的第一頁會多出工具步驟
 
         let stream = try await demo.open(path: file.path)
         var updates = stream.updates.makeAsyncIterator()
         #expect(ConversationPageDecoding.messages(in: stream.page).count == DemoTranscripts.ledger.messages.count + 300)
 
+        clock.withLock { $0 += .milliseconds(200) }  // 打開聊天起算的時間到了
         let update = try #require(try await updates.next())
         await demo.connection.closeConversation(streamID: stream.streamID)
         #expect(ConversationPageDecoding.messages(in: update.page).count == 40)
@@ -539,28 +545,18 @@ struct DemoHostServiceTransportTests {
             return service
         }
 
-        func call(_ message: [String: Any]) async throws -> [String: Any] {
+        func send(_ message: [String: Any]) async throws {
             try await session.send(String(decoding: try JSONSerialization.data(withJSONObject: message), as: UTF8.self))
+        }
+
+        func call(_ message: [String: Any]) async throws -> [String: Any] {
+            try await send(message)
             return try await next()
         }
 
         func next() async throws -> [String: Any] {
             guard case .text(let text) = try await session.receive() else { return [:] }
             return (try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]) ?? [:]
-        }
-
-        /// 期限內收到的下一則訊息的類型;沒有則 `nil`。
-        func nextTypeWithin(_ limit: Duration) async -> String? {
-            await withTaskGroup(of: String?.self) { group in
-                group.addTask { (try? await self.next())?["type"] as? String }
-                group.addTask {
-                    try? await Task.sleep(for: limit)
-                    return nil
-                }
-                let first = await group.next() ?? nil
-                group.cancelAll()
-                return first
-            }
         }
 
         func locate(_ sessionID: String) async throws -> (path: String, size: Int) {
@@ -680,15 +676,34 @@ struct DemoHostServiceTransportTests {
         let opened = try await service.call([
             "type": "conversation.open", "request_id": "r2", "stream_id": "s1", "path": file.path, "limit": 1000,
         ])
-        let closed = try await service.call(["type": "conversation.close", "request_id": "r3", "stream_id": "s1"])
+        _ = try await service.call([
+            "type": "conversation.open", "request_id": "r3", "stream_id": "sentinel", "path": file.path, "limit": 1000,
+        ])
+        let closed = try await service.call(["type": "conversation.close", "request_id": "r4", "stream_id": "s1"])
 
-        let prompted = try await service.call(["type": "agent.prompt", "request_id": "r4", "pane_id": "w1:p1", "text": "after close"])
-        let pushed = await service.nextTypeWithin(.milliseconds(800))
+        // 哨兵:另一條仍在追蹤的串流收到兩輪新訊息時,關掉的那條(比它早開始)若還在推送早就送到了。
+        var pushedStreams: [String] = []
+        var prompted: [String: Any] = [:]
+        for (requestID, text) in [("r5", "after close"), ("r6", "after close 2")] {
+            try await service.send(["type": "agent.prompt", "request_id": requestID, "pane_id": "w1:p1", "text": text])
+            var replied = false, updated = false
+            while !replied || !updated {
+                let message = try await service.next()
+                switch message["type"] as? String {
+                case "agent.prompt.result": prompted = message; replied = true
+                case "conversation.update":
+                    let stream = message["stream_id"] as? String ?? ""
+                    pushedStreams.append(stream)
+                    updated = updated || stream == "sentinel"
+                default: break
+                }
+            }
+        }
 
         #expect(opened["type"] as? String == "conversation.open.result")
         #expect(closed["type"] as? String == "conversation.close.result")
         #expect(prompted["type"] as? String == "agent.prompt.result")
-        #expect(pushed == nil)
+        #expect(!pushedStreams.contains("s1"), "\(pushedStreams)")
     }
 
     @Test("核准請求晚到的情境:宣告新裝置核准;第一次訂閱沒有請求,重新訂閱後才推一筆")

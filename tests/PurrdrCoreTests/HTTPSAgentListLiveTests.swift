@@ -12,6 +12,7 @@ struct HTTPSAgentListLiveTests {
     private static func model(for service: FakeHostService) -> AgentListModel {
         AgentListModel(
             client: HerdrClient(connection: HTTPSLiveUpdatesTests.connection(to: service)),
+            // 固定等待:把退避與定期重讀都壓短成 10 ms。model 有多個週期迴圈,立刻返回的替身會讓它們空轉。
             sleep: { _ in try await Task.sleep(for: .milliseconds(10)) })
     }
 

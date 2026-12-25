@@ -24,7 +24,6 @@ struct AgentRequestsModelTests {
         let actualAnswers: [HostServiceProtocol.QuestionActualAnswer]?
         let leftoverInput: Bool?
         let questionError: (any Error)?
-        let questionDelay: Duration?
         let beforeAnswer = Mutex<(@Sendable () async -> Void)?>(nil)
         /// 結果不明後重讀清單的回覆;`nil` 是讀不到。
         let reread = Mutex<[HostServiceProtocol.AgentRequest]?>(nil)
@@ -46,11 +45,10 @@ struct AgentRequestsModelTests {
         init(
             features: [String] = ["agent_requests", "agent_questions"], readOnly: Bool = false, subscribeError: (any Error)? = nil, answerError: (any Error)? = nil,
             questionOutcome: HostServiceProtocol.QuestionOutcome = .adopted, actualAnswers: [HostServiceProtocol.QuestionActualAnswer]? = nil,
-            leftoverInput: Bool? = nil, questionError: (any Error)? = nil, questionDelay: Duration? = nil,
+            leftoverInput: Bool? = nil, questionError: (any Error)? = nil,
             capabilitiesUnknown: Bool = false
         ) {
             self.capabilitiesUnknown = Mutex(capabilitiesUnknown)
-            self.questionDelay = questionDelay
             self.questionOutcome = questionOutcome
             self.actualAnswers = actualAnswers
             self.leftoverInput = leftoverInput
@@ -94,7 +92,6 @@ struct AgentRequestsModelTests {
             answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
         ) async throws -> HostServiceProtocol.QuestionAnswerResult {
             questionAnswers.withLock { $0.append(.init(id: agentRequestID, action: action, answers: answers, note: note)) }
-            if let questionDelay { try? await Task.sleep(for: questionDelay) }
             if let questionError { throw questionError }
             return .init(requestId: "r", agentRequestId: agentRequestID, outcome: questionOutcome, actualAnswers: actualAnswers, leftoverInput: leftoverInput)
         }
@@ -563,7 +560,9 @@ struct AgentRequestsModelTests {
 
         let outcome = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
         host.push(.closed(id: "q1", outcome: .answered))
-        try? await Task.sleep(for: .milliseconds(100))
+        // 哨兵:事件依序處理,排在後面的新提問出現代表結束通知已處理過。
+        host.push(.opened(Self.question("q2", pane: "w1:p7")))
+        try await waitUntil { model.card(forPane: "w1:p7") != nil }
 
         #expect(outcome == .answeredElsewhere(actual))
         #expect(model.card(forPane: "w1:p6")?.resolution == .answeredElsewhere(actual: actual))

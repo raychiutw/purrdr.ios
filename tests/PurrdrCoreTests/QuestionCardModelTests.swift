@@ -98,12 +98,13 @@ struct QuestionCardModelTests {
 
     @Test("送出中鎖住:同時按兩次只送一次")
     func sendingLocksAgainstDoubleSend() async throws {
-        let host = AgentRequestsModelTests.FakeAgentRequestHost(questionDelay: .milliseconds(150))
+        let host = AgentRequestsModelTests.FakeAgentRequestHost()
         let (model, card, observing) = try await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
         await card.tapOption(0)
 
-        let first = Task { await card.send() }
-        let second = Task { await card.send() }
+        // immediate:第一次送出跑到等主機回覆才讓出,第二次一定在它進行中按下。
+        let first = Task.immediate { await card.send() }
+        let second = Task.immediate { await card.send() }
         await first.value
         await second.value
 

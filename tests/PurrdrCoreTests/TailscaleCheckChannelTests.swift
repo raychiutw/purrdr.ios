@@ -85,7 +85,7 @@ struct TailscaleCheckChannelTests {
     func cancelledCheckDoesNotRedial() async throws {
         let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .hold) }) { _ in .reply() }
         defer { server.stop() }
-        let prompts = PromptLog()
+        let prompts = PromptLog(cancellingLaterPrompts: true)
         let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint, tailscaleCheck: prompts.observe)
 
         let pending = Task { try await channel.execute("x") }
@@ -100,10 +100,7 @@ struct TailscaleCheckChannelTests {
             { await channel.disconnect(); _ = try await channel.execute("w") },
         ]
         for request in requests {
-            let attempt = Task { try await request() }
-            try await Task.sleep(for: .milliseconds(500))
-            if let extra = prompts.prompts.dropFirst().compactMap({ $0 }).last { await extra.cancel() }
-            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await attempt.value }
+            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await request() }
         }
         try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
@@ -192,12 +189,19 @@ struct TailscaleCheckChannelTests {
 /// 記錄主機通道回報的 check mode 提示(`nil` = 收起)。
 final class PromptLog: Sendable {
     private let state = Mutex<[TailscaleCheckPrompt?]>([])
+    private let cancelsLaterPrompts: Bool
+
+    /// `cancellingLaterPrompts`:第一個之後的提示一出現就替使用者按取消(不該出現;出現了請求也會結束,由 `urls` 斷言抓到)。
+    init(cancellingLaterPrompts: Bool = false) { cancelsLaterPrompts = cancellingLaterPrompts }
 
     var prompts: [TailscaleCheckPrompt?] { state.withLock { $0 } }
     var urls: [URL?] { prompts.map { $0?.url } }
 
     var observe: TailscaleCheckObserver {
-        { prompt in self.state.withLock { $0.append(prompt) } }
+        { prompt in
+            let count = self.state.withLock { $0.append(prompt); return $0.compactMap({ $0 }).count }
+            if self.cancelsLaterPrompts, count > 1, let prompt { Task { await prompt.cancel() } }
+        }
     }
 
     /// 等到出現第一個提示。
