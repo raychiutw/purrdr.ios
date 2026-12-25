@@ -315,6 +315,9 @@ package final class TranscriptFeed {
         }
     }
 
+    /// 測試用(#1676):有內容因為離開中而扣著沒套用。「離開中不套用」的測試靠它確知訊息已經收到,不必固定等一段時間。
+    var isHoldingUpdatesForTesting: Bool { !leavingWaiters.isEmpty }
+
     /// 離開中就等到回來或被取消。
     private func waitWhileLeaving() async {
         guard isLeaving else { return }

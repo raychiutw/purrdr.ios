@@ -1579,6 +1579,8 @@ public final class ConversationModel {
 
     /// 還有列表在離開中(增量先不套用)。
     package var isListLeaving: Bool { !leavingAttachments.isEmpty }
+    /// 測試用(#1676):離開中收到、扣著沒套用的內容。
+    var isHoldingUpdatesForTesting: Bool { feed.isHoldingUpdatesForTesting }
 
     private func notifyLists(_ update: ConversationTimeline.Update) {
         for entry in listAttachments.values { entry.attachment?.onTimelineUpdate?(update) }

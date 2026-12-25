@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import SwiftUI
 import Testing
 import UIKit
@@ -48,8 +49,6 @@ struct AppLockPresenterTests {
         func updateUIView(_ uiView: UITextField, context: Context) {}
     }
 
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(100)) }
-
     @Test("遮罩出現:endEditing 與顯示鎖定視窗不在 updateUIView 同步執行，之後才套用一次")
     func coverIsAppliedAfterTheUpdate() async throws {
         let lock = AppLock(authenticator: NoopAuthenticator(), defaults: UserDefaults(suiteName: "presenter-\(UUID().uuidString)")!)
@@ -59,7 +58,7 @@ struct AppLockPresenterTests {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = UIHostingController(rootView: Root(content: content, lock: lock, field: field, created: created))
         window.makeKeyAndVisible()
-        try await settle()
+        #expect(await pollUntil(limit: Settling.limit) { window.layoutIfNeeded(); return field.window != nil })
         #expect(field.becomeFirstResponder())
         #expect(field.isFirstResponder)
 
@@ -68,7 +67,10 @@ struct AppLockPresenterTests {
         window.rootViewController?.view.layoutIfNeeded()
         #expect(field.isFirstResponder, "updateUIView 同步收起了鍵盤")
 
-        try await settle()
+        let applied = await pollUntil(limit: Settling.limit) { !field.isFirstResponder && created.value > 0 }
+        #expect(applied, "遮罩出現後到上限仍沒套用:焦點還在 \(field.isFirstResponder)、鎖定視窗建了 \(created.value) 次")
+        // 再過一個畫面:多排的套用(重複建視窗)也已經跑完。
+        await Settling.nextFrame()
         #expect(!field.isFirstResponder, "更新結束後應收起鍵盤")
         #expect(created.value == 1, "鎖定視窗只建一次")
     }

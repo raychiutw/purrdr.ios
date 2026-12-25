@@ -89,45 +89,25 @@ struct ChatSelfSizingTests {
         }
     }
 
-    struct Rig {
-        var mounted: ConversationLayoutTests.Mounted
-        let scroll: UICollectionView
-        let controller: ChatListViewController
-    }
+    typealias Rig = ChatListStage<ConversationLayoutTests.Mounted>
 
     func rig(lines: [String], paged: Bool = false, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> Rig {
         let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: category, sceneActive: true, paged: paged)
         try await Self.layoutTests.waitForFollow(mounted)
-        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
-        let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
-        return Rig(mounted: mounted, scroll: scroll, controller: controller)
+        let rig = try stage(mounted)
+        await rig.arrive("聊天內容") { !rig.rowIDs.isEmpty }
+        return rig
     }
 
-    /// 等排版靜下來:連續幾輪 contentSize 與 offset 都沒變。
-    func settle(_ rig: Rig, maxSeconds: Double = 6) async throws {
-        var stable = 0
-        var last = (rig.scroll.contentSize.height, rig.scroll.contentOffset.y)
-        let deadline = ContinuousClock.now + .seconds(maxSeconds)
-        while stable < 8, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(50))
-            rig.mounted.window.layoutIfNeeded()
-            let now = (rig.scroll.contentSize.height, rig.scroll.contentOffset.y)
-            stable = now == last ? stable + 1 : 0
-            last = now
-        }
+    func stage(_ mounted: ConversationLayoutTests.Mounted) throws -> Rig {
+        try #require(findStage(mounted), "列表還沒掛上")
     }
 
-    /// 模擬讀者用手指把列表拉到某個位置:照 UIScrollView 委派的順序呼叫(開始拖曳、結束拖曳),
-    /// 位移本身在沒有委派的情況下設定(測試裡 `isDragging` 不會是 true,`scrollViewDidScroll` 會被當成程式捲動)。
-    func scrollAsReader(_ rig: Rig, toY y: CGFloat) async throws {
-        rig.controller.scrollViewWillBeginDragging(rig.scroll)
-        let delegate = rig.scroll.delegate
-        rig.scroll.delegate = nil
-        rig.scroll.setContentOffset(CGPoint(x: 0, y: y), animated: false)
-        rig.mounted.window.layoutIfNeeded()
-        rig.scroll.delegate = delegate
-        rig.controller.scrollViewDidEndDragging(rig.scroll, willDecelerate: false)
-        try await settle(rig)
+    /// 列表還沒掛上時回 nil(不記失敗;給輪詢用)。
+    func findStage(_ mounted: ConversationLayoutTests.Mounted) -> Rig? {
+        guard let scroll = ConversationLayoutTests.findCollectionView(mounted.window),
+              let controller = DiagnosticRecorderIOSTests.controller(of: scroll) else { return nil }
+        return Rig(window: mounted.window, scroll: scroll, controller: controller, source: mounted)
     }
 
     func measure(_ rig: Rig, _ body: () async throws -> Void) async throws -> Result {
@@ -135,7 +115,7 @@ struct ChatSelfSizingTests {
         rig.controller.sizingProbe.reset()
         meter.start()
         try await body()
-        try await settle(rig)
+        await rig.settle()
         meter.stop()
         return Result(counts: rig.controller.sizingProbe.counts, longestGap: meter.longest, over33: meter.over33)
     }
@@ -154,10 +134,9 @@ struct ChatSelfSizingTests {
         let meter = GapMeter()
         meter.start()
         try await Self.layoutTests.waitForFollow(mounted)
-        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
-        let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
-        let rig = Rig(mounted: mounted, scroll: scroll, controller: controller)
-        try await settle(rig)
+        let rig = try stage(mounted)
+        let scroll = rig.scroll, controller = rig.controller
+        await rig.settle()
         meter.stop()
         let result = Result(counts: controller.sizingProbe.counts, longestGap: meter.longest, over33: meter.over33)
         print("SIZING opening \(result) distanceFromBottom=\(Self.distanceFromBottom(scroll)) following=\(controller.isFollowingLatest) contentHeight=\(Int(scroll.contentSize.height))")
@@ -169,9 +148,9 @@ struct ChatSelfSizingTests {
     func jumpToLatestFromTop() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(100), paged: true)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await settle(rig)
+        await rig.settle()
         // 先到頂端(讀者往上翻到很前面),再等排版靜下來。
-        try await scrollAsReader(rig, toY: -rig.scroll.adjustedContentInset.top)
+        await rig.scrollAsReader(toY: -rig.scroll.adjustedContentInset.top)
         print("SIZING readerAt offsetY=\(Int(rig.scroll.contentOffset.y)) distance=\(Self.distanceFromBottom(rig.scroll)) following=\(rig.controller.isFollowingLatest)")
         try #require(!rig.controller.isFollowingLatest, "讀者往上翻之後不該還在跟隨最新")
         let result = try await measure(rig) {
@@ -187,13 +166,14 @@ struct ChatSelfSizingTests {
     func followingAppends() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(100), paged: true)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await settle(rig)
+        await rig.settle()
         let extra = Self.heavyLines(20, firstIndex: 500)
         var mounted = rig.mounted
         let result = try await measure(rig) {
             for line in extra {
+                let count = rig.rowIDs.count
                 await Self.layoutTests.push(line, to: &mounted)
-                try await chatListPause(.milliseconds(120))
+                await rig.arrive("追加的列") { rig.rowIDs.count > count }
             }
         }
         print("SIZING followingAppends(20) \(result) distanceFromBottom=\(Self.distanceFromBottom(rig.scroll)) following=\(rig.controller.isFollowingLatest)")
@@ -207,11 +187,13 @@ struct ChatSelfSizingTests {
     func burstAppend() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(100), paged: true)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await settle(rig)
+        await rig.settle()
         let extra = Self.heavyLines(20, firstIndex: 500)
         var mounted = rig.mounted
+        let count = rig.rowIDs.count
         let result = try await measure(rig) {
             for line in extra { await Self.layoutTests.push(line, to: &mounted) }
+            await rig.arrive("一次湊進的列") { rig.rowIDs.count >= count + extra.count }
         }
         print("SIZING burstAppend(20) \(result) distanceFromBottom=\(Self.distanceFromBottom(rig.scroll)) following=\(rig.controller.isFollowingLatest)")
         // 修前:fits 54、列高改變 35、停在離最底 1179pt。
@@ -223,13 +205,14 @@ struct ChatSelfSizingTests {
     func readingBurstKeepsMeasuredDistanceFresh() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(100), paged: true)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await settle(rig)
-        try await scrollAsReader(rig, toY: rig.scroll.contentOffset.y - 1300)
+        await rig.settle()
+        await rig.scrollAsReader(toY: rig.scroll.contentOffset.y - 1300)
         try #require(!rig.controller.isFollowingLatest)
         var mounted = rig.mounted
         let before = rig.scroll.contentSize.height
+        let count = rig.rowIDs.count
         for line in Self.heavyLines(20, firstIndex: 500) { await Self.layoutTests.push(line, to: &mounted) }
-        try await settle(rig)
+        await rig.arrive("接上的列") { rig.rowIDs.count >= count + 20 }
         // 不用 `distanceFromBottom`(它無條件捨去成整數):值剛好落在整數邊界時,捨去會憑空多出 1pt 的差。
         let scroll = rig.scroll
         let actual = Double(scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom - scroll.contentOffset.y)
@@ -242,10 +225,12 @@ struct ChatSelfSizingTests {
     func loadingOlderPage() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await settle(rig)
-        try await scrollAsReader(rig, toY: -rig.scroll.adjustedContentInset.top)
+        await rig.settle()
+        await rig.scrollAsReader(toY: -rig.scroll.adjustedContentInset.top)
+        let ids = rig.rowIDs
         let result = try await measure(rig) {
             await rig.mounted.model.loadOlder()
+            await rig.arrive("舊頁併入") { rig.rowIDs != ids }
         }
         print("SIZING loadOlder \(result) contentHeight=\(Int(rig.scroll.contentSize.height)) older=\(rig.mounted.model.older)")
         // 修前:fits 96、列高改變 59。
@@ -256,36 +241,27 @@ struct ChatSelfSizingTests {
     private func olderPageDrift(startFraction: Double, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> (drift: Double, result: Result, anchor: String) {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true, category: category)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await settle(rig)
+        await rig.settle()
         let top = -rig.scroll.adjustedContentInset.top
         // 讀者停在離頂端不遠處(startFraction 個畫面高),然後補讀舊頁。
-        try await scrollAsReader(rig, toY: top + max(startFraction, 2) * rig.scroll.bounds.height)
+        await rig.scrollAsReader(toY: top + max(startFraction, 2) * rig.scroll.bounds.height)
         if startFraction < 1 {
             // 讀者已翻到最頂端、看得到「更早」列:不經委派移到頂端(委派會自動觸發補讀),再由測試補讀。
-            let delegate = rig.scroll.delegate
-            rig.scroll.delegate = nil
-            rig.scroll.setContentOffset(CGPoint(x: 0, y: top), animated: false)
-            rig.mounted.window.layoutIfNeeded()
-            rig.scroll.delegate = delegate
-            try await Task.sleep(for: .milliseconds(200))
+            rig.setOffsetWithoutDelegate(top)
+            await rig.settle()
         } else if startFraction < 2 {
-            try await scrollAsReader(rig, toY: top + startFraction * rig.scroll.bounds.height)
+            await rig.scrollAsReader(toY: top + startFraction * rig.scroll.bounds.height)
         }
         print("SIZING olderPre start=\(startFraction) older=\(rig.mounted.model.older) rows=\(rig.scroll.numberOfItems(inSection: 0)) offset=\(Int(rig.scroll.contentOffset.y)) visible=\(rig.scroll.indexPathsForVisibleItems.map(\.item).sorted()) olderY=\(rig.controller.screenY(ofRow: "older").map { Int($0) } ?? -1)")
         let before = try #require(rig.controller.readingAnchorForTesting)
         print("SIZING olderBefore start=\(startFraction) anchor=\(before.id) y=\(Int(before.screenY)) older=\(rig.mounted.model.older) rows=\(rig.scroll.numberOfItems(inSection: 0)) offset=\(Int(rig.scroll.contentOffset.y))")
-        var series: [Int] = []
-        var olderSeries: [Int] = []
         print("SIZING olderRowY before=\(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))")
+        let ids = rig.rowIDs
         let result = try await measure(rig) {
             await rig.mounted.model.loadOlder()
-            for _ in 0..<12 {
-                series.append(Int(rig.controller.screenY(ofRow: before.id) ?? -999_999))
-                olderSeries.append(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))
-                try await chatListPause(.milliseconds(100))
-            }
+            await rig.arrive("舊頁併入") { rig.rowIDs != ids }
         }
-        print("SIZING olderSeries \(series) olderRow=\(olderSeries) rowsAfter=\(rig.scroll.numberOfItems(inSection: 0))")
+        print("SIZING olderRowY after=\(Int(rig.controller.screenY(ofRow: "older") ?? -999_999)) rowsAfter=\(rig.scroll.numberOfItems(inSection: 0))")
         for line in rig.controller.targetLogForTesting { print("SIZING olderTargets start=\(startFraction) \(line)") }
         let after = try #require(rig.controller.screenY(ofRow: before.id), "錨點列在補讀後消失")
         let drift = after - before.screenY
@@ -297,11 +273,12 @@ struct ChatSelfSizingTests {
     func programmaticScrollReleasesPinnedAnchor() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await settle(rig)
+        await rig.settle()
         let top = -rig.scroll.adjustedContentInset.top
-        try await scrollAsReader(rig, toY: top + 2 * rig.scroll.bounds.height)
+        await rig.scrollAsReader(toY: top + 2 * rig.scroll.bounds.height)
+        let ids = rig.rowIDs
         await rig.mounted.model.loadOlder()
-        try await chatListPause(.milliseconds(300))
+        await rig.arrive("舊頁併入") { rig.rowIDs != ids }
         #expect(rig.controller.pinnedAnchorForTesting != nil, "補讀舊頁後應釘住閱讀錨(前提)")
 
         // 搜尋命中不是跟隨最新,套用內容時不會靠「候選為 nil」清掉釘住的錨,只有 perform 的接線能釋放它。
@@ -366,37 +343,42 @@ struct ChatSelfSizingTests {
         var samples = OpenSamples()
         var afterCache: Int?
         var scroll: UICollectionView?
-        var controller: ChatListViewController?
-        var released = false
-        let deadline = ContinuousClock.now + .seconds(hostDelaysPastTimeout ? 4 : 3)
-        while ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(2))
+        func sample() -> [String] {
             if scroll == nil { scroll = ConversationLayoutTests.findCollectionView(mounted.window) }
-            guard let list = scroll, list.numberOfItems(inSection: 0) > 0 else { continue }
+            guard let list = scroll, list.numberOfItems(inSection: 0) > 0 else { return [] }
             let distance = Self.distanceFromBottom(list)
             if samples.firstVisibleDistance == nil {
                 samples.firstVisibleDistance = distance
                 samples.firstVisibleOffset = Int(list.contentOffset.y)
-                if hostDelaysPastTimeout {
-                    // 主機還沒回(逾時用快取):等快取畫面穩定、量一次,再放行主機。
-                    try await Task.sleep(for: .milliseconds(600))
-                    mounted.window.layoutIfNeeded()
-                    afterCache = Self.distanceFromBottom(list)
-                    await mounted.connection.releaseTranscripts()
-                    released = true
-                    controller = DiagnosticRecorderIOSTests.controller(of: list)
-                    _ = controller
-                    continue
-                }
             } else {
                 samples.worstAfterFirst = max(samples.worstAfterFirst, abs(distance))
             }
-            if !hostDelaysPastTimeout || released, ContinuousClock.now > deadline - .seconds(1) { break }
+            return ["\(list.contentSize.height) \(list.contentOffset.y) \(list.numberOfItems(inSection: 0))"]
         }
-        let list = try #require(scroll, "列表一直沒有內容")
-        let ctl = try #require(DiagnosticRecorderIOSTests.controller(of: list))
-        let rig = Rig(mounted: mounted, scroll: list, controller: ctl)
-        try await settle(rig)
+        /// 每畫一個畫面取樣一次,直到列表有列、`ready` 成立且停穩。要驗「之後不再補位」,所以看 `quietFrames` 個畫面。
+        func observe(until ready: @escaping () -> Bool) async {
+            await Settling.wait(window: mounted.window, layout: false, stableFrames: Settling.quietFrames, pending: {
+                guard let current = findStage(mounted), !current.rowIDs.isEmpty, ready() else { return ["內容還沒到"] }
+                return current.controller.pendingWorkForTesting()
+            }, snapshot: sample)
+        }
+        if hostDelaysPastTimeout {
+            // 主機還沒回(逾時用快取):等快取畫面停穩、量一次,再放行主機。
+            await observe { true }
+            mounted.window.layoutIfNeeded()
+            afterCache = scroll.map(Self.distanceFromBottom)
+            await mounted.connection.releaseTranscripts()
+        }
+        var followOpened = false
+        let follow = Task { @MainActor in
+            await pollWhile { await mounted.connection.transcriptFollowOpenings.count != 1 }
+            followOpened = true
+        }
+        defer { follow.cancel() }
+        await observe { followOpened }
+        _ = try #require(scroll, "列表一直沒有內容")
+        let rig = try stage(mounted)
+        await rig.settle()
         return (rig, samples, afterCache)
     }
 

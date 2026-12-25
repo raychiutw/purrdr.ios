@@ -19,7 +19,7 @@ struct ChatScrollSweepTests {
         var contentSizeChanges = 0
         var largestCorrection: CGFloat = 0
         var milliseconds = 0.0
-        /// 每一步(不含固定等待)的 layout 耗時,毫秒。
+        /// 每一步(不含讓出主佇列)的 layout 耗時,毫秒。
         var stepMilliseconds: [Double] = []
     }
 
@@ -38,7 +38,8 @@ struct ChatScrollSweepTests {
             scroll.contentOffset.y = y
             window.layoutIfNeeded()
             let mid = ContinuousClock.now
-            try await Task.sleep(for: .milliseconds(4))
+            // 等下一個畫面:排到主佇列的工作(列高重量、狀態回報)跑完,不必等固定時間。
+            await Settling.nextFrame()
             let resume = ContinuousClock.now
             window.layoutIfNeeded()
             let after = ContinuousClock.now
@@ -58,7 +59,7 @@ struct ChatScrollSweepTests {
         return result
     }
 
-    @Test("內容已載入:來回捲動第二輪不再有位移補償或內容高度變動")
+    @Test("內容已載入:列高量過之後來回捲動不再有位移補償或內容高度變動")
     func secondSweepIsSmooth() async throws {
         var lines = ConversationLayoutTests.lines
         for index in 0..<120 {
@@ -70,10 +71,10 @@ struct ChatScrollSweepTests {
         let mounted = try await Self.layoutTests.open(window: lines)
         defer { mounted.chat.cancel() }
         try await Self.layoutTests.waitForFollow(mounted)
-        try await Task.sleep(for: .milliseconds(800))
+        let stage = try ChatSelfSizingTests().stage(mounted)
+        await stage.arrive("聊天內容") { !stage.rowIDs.isEmpty }
         let window = mounted.window
-        let scroll = try #require(ConversationLayoutTests.findCollectionView(window))
-        window.layoutIfNeeded()
+        let scroll = stage.scroll
 
         func liveBottom() -> CGFloat { scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom }
         let top = -scroll.adjustedContentInset.top
@@ -84,18 +85,20 @@ struct ChatScrollSweepTests {
             warmup = try await Self.sweep(scroll, window: window, positions: [y])
             y += 60
         }
+        // 三輪各驗不同的事,沒有重複:
+        // 一、上面的暖身(由頂往下):讓每一列都量過一次,不斷言。
+        // 二、由底往上:列高都量過之後,往上捲沒有位移補償、內容高度不變。
+        // 三、由上往下:同樣的要求,方向不同(往下捲的補償是另一條路徑)。
         let bottom = liveBottom()
         let up = stride(from: bottom, through: top, by: -60).map { $0 }
-        let down = Array(up.reversed())
         let second = try await Self.sweep(scroll, window: window, positions: up)
-        let third = try await Self.sweep(scroll, window: window, positions: down)
-        let fourth = try await Self.sweep(scroll, window: window, positions: up)
+        let third = try await Self.sweep(scroll, window: window, positions: Array(up.reversed()))
         let sorted = second.stepMilliseconds.sorted()
         print("SWEEPSTEP p50=\(sorted[sorted.count / 2]) p95=\(sorted[sorted.count * 95 / 100]) max=\(sorted.last!) over16=\(sorted.filter { $0 > 16 }.count) sum=\(sorted.reduce(0, +))")
-        print("SWEEP second=\(second) third=\(third) fourth=\(fourth) contentHeight=\(scroll.contentSize.height) lastWarm=\(warmup)")
+        print("SWEEP second=\(second) third=\(third) contentHeight=\(scroll.contentSize.height) lastWarm=\(warmup)")
         #expect(second.offsetCorrections == 0, "掃描位移補償 \(second.offsetCorrections) 次,最大 \(second.largestCorrection)pt")
         #expect(second.contentSizeChanges == 0, "第二輪內容高度變動 \(second.contentSizeChanges) 次")
-        #expect(third.offsetCorrections == 0 && third.contentSizeChanges == 0 && fourth.offsetCorrections == 0, "後續 \(third) \(fourth)")
+        #expect(third.offsetCorrections == 0 && third.contentSizeChanges == 0, "由上往下 \(third)")
     }
 }
 #endif
