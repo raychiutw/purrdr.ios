@@ -78,8 +78,10 @@ public final class RelayUsageModel {
         public var id: UUID
         public var hostName: String
         public var relayURL: String?
-        /// 這次讀到的用量;`nil` 是現在讀不到(例如主機離線),仍有先前的記錄可看。
+        /// 最近一次讀到的用量;`nil` 是還沒讀到(`isPending`)或現在讀不到(例如主機離線),仍有先前的記錄可看。
         public var usage: HostUsage?
+        /// 還在等這台主機回覆,不能說它離線。
+        public var isPending = false
         public var history: [DayUsage] = []
 
         /// 今天的收到與送出:這次讀到的,讀不到就用今天稍早記下的。
@@ -97,6 +99,8 @@ public final class RelayUsageModel {
     /// 進行中的讀取:多個頁面共用同一次,離開頁面(呼叫端被取消)不會中斷它。
     private var reading: Task<Void, Never>?
     private var noUsageHosts: Set<UUID> = []
+    private var usages: [UUID: HostUsage] = [:]
+    private var pending: Set<UUID> = []
     private let sources: @MainActor () -> [Source]
     private let now: @MainActor () -> Date
     private let log: RelayUsageLog?
@@ -142,30 +146,37 @@ public final class RelayUsageModel {
     private func read() async {
         defer { reading = nil }
         let sources = sources()
-        // 先丟掉已經不在的主機、換上目前的名稱,不等每台都讀完。
-        let previous = Dictionary(hostRows.map { ($0.id, $0.usage) }, uniquingKeysWith: { first, _ in first })
-        hostRows = rows(for: sources, usages: previous.compactMapValues { $0 })
-        var usages: [UUID: HostUsage] = [:]
+        pending = Set(sources.map(\.hostID))
+        refreshRows()
         for source in sources {
-            guard let status = try? await source.reader.relayStatus() else { continue }
-            guard let usage = status.usage else {
-                noUsageHosts.insert(source.hostID)
-                continue
-            }
-            noUsageHosts.remove(source.hostID)
-            log?.record(hostID: source.hostID.uuidString, usage: usage)
-            let today = RelayUsage.utcDateString(for: now())
-            let todayUsage = usage.date == today ? usage : RelayUsage(date: today, messagesReceived: 0, messagesSent: 0)
-            usages[source.hostID] = HostUsage(hostName: source.hostName, today: todayUsage, connectedApps: status.connectedApps)
+            usages[source.hostID] = await usage(from: source)
+            pending.remove(source.hostID)
+            refreshRows()
         }
-        hostRows = rows(for: sources, usages: usages)
     }
 
-    private func rows(for sources: [Source], usages: [UUID: HostUsage]) -> [HostRow] {
-        sources.compactMap { source in
+    /// 讀一台主機;連不上或舊版主機沒有用量欄位時是 `nil`。
+    private func usage(from source: Source) async -> HostUsage? {
+        guard let status = try? await source.reader.relayStatus() else { return nil }
+        guard let usage = status.usage else {
+            noUsageHosts.insert(source.hostID)
+            return nil
+        }
+        noUsageHosts.remove(source.hostID)
+        // 讀取途中主機被移除:不要把它的記錄寫回來。
+        guard sources().contains(where: { $0.hostID == source.hostID }) else { return nil }
+        log?.record(hostID: source.hostID.uuidString, usage: usage)
+        let today = RelayUsage.utcDateString(for: now())
+        let todayUsage = usage.date == today ? usage : RelayUsage(date: today, messagesReceived: 0, messagesSent: 0)
+        return HostUsage(hostName: source.hostName, today: todayUsage, connectedApps: status.connectedApps)
+    }
+
+    /// 依**目前**的主機清單重排(讀取途中移除、改名或進 Demo 模式都立刻反映)。
+    private func refreshRows() {
+        hostRows = sources().compactMap { source in
             let row = HostRow(
                 id: source.hostID, hostName: source.hostName, relayURL: source.relayURL, usage: usages[source.hostID],
-                history: history(for: source.hostID))
+                isPending: pending.contains(source.hostID), history: history(for: source.hostID))
             return row.usage != nil || row.history.contains { $0.usage != nil } ? row : nil
         }
     }

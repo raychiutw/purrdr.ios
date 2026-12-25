@@ -287,18 +287,60 @@ struct RelayUsageModelTests {
         #expect(await reader.reads == 1)
     }
 
-    @Test("主機改名或移除:重讀一開始就換上目前的清單")
+    @Test("還在等回覆的主機是讀取中,不是離線")
+    func waitingHostIsPendingNotOffline() async {
+        let log = Self.makeLog()
+        let reader = GatedReader()
+        let source = RelayUsageModel.Source(hostID: UUID(), hostName: "H", relayURL: Self.relayA, reader: reader)
+        log.record(hostID: source.hostID.uuidString, usage: RelayUsage(date: "2026-12-10", messagesReceived: 1, messagesSent: 1))
+        let model = makeLoggedModel([source], log: log)
+        let page = Task { await model.load() }
+        await reader.waitForRead()
+
+        #expect(model.hostRows.first?.isPending == true)
+
+        await reader.release()
+        await page.value
+        #expect(model.hostRows.first?.isPending == false)
+        #expect(model.hostRows.first?.usage != nil)
+    }
+
+    @Test("讀取途中再讀(進主機用量頁、下拉):等同一次,不重複問主機")
+    func overlappingLoadsShareOneRead() async {
+        let reader = GatedReader()
+        let model = makeModel([RelayUsageModel.Source(hostID: UUID(), hostName: "H", relayURL: Self.relayA, reader: reader)])
+        let first = Task { await model.load() }
+        await reader.waitForRead()
+        #expect(model.isLoading)
+        // 第二次在第一次進行中開始;放行由它自己之後的工作觸發,所以一定重疊。
+        let releasing = Task { await reader.release() }
+        await model.load()
+        await first.value
+        await releasing.value
+
+        #expect(await reader.reads == 1)
+    }
+
+    @Test("讀取途中主機改名、移除:用目前的清單,移除的不會再冒出來也不留記錄")
     func rowsFollowCurrentSources() async {
-        let removed = Self.source("移除的", relay: Self.relayA, status: Self.status(received: 1, sent: 1))
-        let sources = Mutable([removed])
-        let model = RelayUsageModel(sources: { sources.value }, now: { Self.now })
-        await model.load()
+        let log = Self.makeLog()
+        let reader = GatedReader()
+        let kept = Self.source("舊名", relay: Self.relayA, status: Self.status(received: 1, sent: 1))
+        let removed = RelayUsageModel.Source(hostID: UUID(), hostName: "移除的", relayURL: Self.relayA, reader: reader)
+        let sources = Mutable([kept, removed])
+        let model = RelayUsageModel(sources: { sources.value }, log: log, now: { Self.now })
+        let page = Task { await model.load() }
+        await reader.waitForRead()
 
-        sources.value = []
-        await model.load()
+        var renamed = kept
+        renamed.hostName = "新名"
+        sources.value = [renamed]
+        await reader.release()
+        await page.value
 
-        #expect(model.hostRows.isEmpty)
-        #expect(model.services.isEmpty)
+        #expect(model.hostRows.map(\.hostName) == ["新名"])
+        #expect(model.services.first?.hostNames == ["新名"])
+        #expect(log.days(for: removed.hostID.uuidString).isEmpty)
     }
 
     @Test("免費額度的重設時刻:下一個 UTC 午夜;剛好午夜時是再下一個")

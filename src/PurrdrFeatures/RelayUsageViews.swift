@@ -94,6 +94,8 @@ private struct RelayHostUsageRow: View {
                 Group {
                     if let usage = row.usage, let today = row.today {
                         Text("Today: \(today.total.formatted()) messages · Connected apps: \(usage.connectedApps)")
+                    } else if row.isPending {
+                        Text("Loading…")
                     } else {
                         Text("Offline")
                     }
@@ -147,9 +149,9 @@ struct RelayHostUsagePage: View {
                         Text("Messages").foregroundStyle(.palette(.inkSecondary))
                     }
                     Section {
-                        LabeledContent("Received") { count(row.today?.received) }
-                        LabeledContent("Sent") { count(row.today?.sent) }
-                        LabeledContent("Apps connected") { count(row.usage?.connectedApps) }
+                        LabeledContent("Received") { count(row.today?.received, isPending: row.isPending) }
+                        LabeledContent("Sent") { count(row.today?.sent, isPending: row.isPending) }
+                        LabeledContent("Apps connected") { count(row.usage?.connectedApps, isPending: row.isPending) }
                     } header: {
                         Text("Today").foregroundStyle(.palette(.inkSecondary))
                     } footer: { // help:exempt 數字的計算範圍
@@ -178,8 +180,11 @@ struct RelayHostUsagePage: View {
         .accessibilityIdentifier("relayUsage.page")
     }
 
-    /// 今天的一個數字;讀不到寫「沒有資料」,不寫 0。
-    private func count(_ value: Int?) -> Text { value.map { Text($0, format: .number) } ?? Text("No data") }
+    /// 今天的一個數字;還在讀寫「載入中」,讀不到寫「沒有資料」,都不寫 0。
+    private func count(_ value: Int?, isPending: Bool) -> Text {
+        if let value { return Text(value, format: .number) }
+        return isPending ? Text("Loading…") : Text("No data")
+    }
 
     @ViewBuilder
     private func chart(_ content: RelayUsageChartContent) -> some View {
