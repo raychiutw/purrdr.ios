@@ -39,15 +39,17 @@ final class NoTitlesUITests: XCTestCase {
         XCTAssertTrue(app.reveal(row), "沒有看到 w1:p1")
         row.tap()
         var seenTitle: [String] = []
-        let end = Date().addingTimeInterval(2.5)
-        repeat {
+        // 邊等轉場完成邊取樣。轉場完成的訊號:列表那一列離開畫面樹(UIKit 在轉場結束時才移除前一頁),
+        // 而且聊天的內容與用量環都已經出現(標題若由資料帶出,這時也到了)。
+        let settled = UITestWait.until(timeout: 15) {
+            let ring = app.buttons["conversation.usage"].firstMatch
+            guard ring.existsWithoutIdle else { return false }
             // 列表頁自己的「Chats」標題在轉場中仍可能短暫存在;只在聊天畫面的用量環出現後才算。
-            if app.buttons["conversation.usage"].firstMatch.existsWithoutIdle {
-                seenTitle += navigationTexts(app).filter { $0 != "Chats" }
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        } while Date() < end
-        XCTAssertTrue(app.buttons["conversation.usage"].firstMatch.waitUntilExists(timeout: 10), "沒有開出聊天畫面")
+            seenTitle += navigationTexts(app).filter { $0 != "Chats" }
+            return !row.existsWithoutIdle && app.element("conversation.agent").existsWithoutIdle
+        }
+        XCTAssertTrue(settled, "沒有開出聊天畫面")
+        XCTAssertEqual(navigationTexts(app), [], "轉場結束後頂端還有標題")
         XCTAssertEqual(seenTitle, [], "推入聊天時頂端閃出標題")
     }
 
@@ -71,12 +73,12 @@ final class NoTitlesUITests: XCTestCase {
         let list = app.collectionViews.firstMatch
         let firstRow = app.element("spaces.tab.demo/w1:t1")
         let topBefore = (try? firstRow.snapshot())?.frame.minY
-        for _ in 0..<4 { list.swipeUp() }
+        app.scrollUntil(in: list, maxDrags: 4, drag: { list.swipeUp() }, done: { !app.topBarTitle("Chats").exists })
         // 前提:列表真的捲動了(否則大標題本來就不會收合,斷言會恆真或恆假)。
         let topAfter = (try? firstRow.snapshot())?.frame.minY
         XCTAssertNotEqual(topBefore, topAfter, "列表沒有捲動,測試前提不成立")
         XCTAssertTrue(UITestWait.until(timeout: 5) { !app.topBarTitle("Chats").exists }, "往下捲後導覽列還留著標題:\(navigationTexts(app))")
-        for _ in 0..<8 { list.swipeDown() }
+        app.scrollUntil(in: list, maxDrags: 8, drag: { list.swipeDown() }, done: { app.topBarTitle("Chats").exists })
         XCTAssertTrue(app.topBarTitle("Chats").waitUntilExists(timeout: 5), "捲回最上面大標題沒有回來")
     }
 
@@ -89,9 +91,9 @@ final class NoTitlesUITests: XCTestCase {
         let title = app.navigationBars.staticTexts["New Chat"].firstMatch
         XCTAssertTrue(title.waitUntilExists(timeout: 10), "最上面沒有大標題")
         let page = app.collectionViews.firstMatch
-        for _ in 0..<4 { page.swipeUp() }
+        app.scrollUntil(in: page, maxDrags: 4, drag: { page.swipeUp() }, done: { !title.exists })
         XCTAssertTrue(UITestWait.until(timeout: 5) { !title.exists }, "往下捲後導覽列還留著標題:\(navigationTexts(app))")
-        for _ in 0..<8 { page.swipeDown() }
+        app.scrollUntil(in: page, maxDrags: 8, drag: { page.swipeDown() }, done: { title.exists })
         XCTAssertTrue(title.waitUntilExists(timeout: 5), "捲回最上面大標題沒有回來")
     }
 }

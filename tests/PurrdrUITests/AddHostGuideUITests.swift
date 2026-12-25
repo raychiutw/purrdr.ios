@@ -314,7 +314,7 @@ final class AddHostGuideUITests: XCTestCase {
         let use = app.buttons["account.relayBinding.use"]
         XCTAssertTrue(app.element("relaySetup.chooseService").waitUntilExists(timeout: 10))
         // 慢速滑動不帶慣性:快速滑完立刻點,點按只會停住捲動、不會觸發按鈕。
-        for _ in 0..<24 where !(use.exists && use.isHittable) { app.swipeUp(velocity: .slow) }
+        app.scrollUntil(drag: { app.swipeUp(velocity: .slow) }, done: { use.exists && use.isHittable })
         use.tap()
         let installed = app.buttons["relaySetup.installed"]
         XCTAssertTrue(app.element("relaySetup.install").waitUntilExists(timeout: 10), "沒有到安裝步驟\n\(app.debugDescription)")
@@ -338,7 +338,7 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertTrue(next.waitUntilExists(timeout: 5))
         let install = https.staticTexts[Self.unixInstall]
         XCTAssertTrue(https.scrollIntoView(install, limit: 12, timeout: 10), "找不到安裝指令\n\(https.debugDescription)")
-        for _ in 0..<24 where !(next.exists && next.isHittable) { https.swipeUp(velocity: .slow) }
+        https.scrollUntil(drag: { https.swipeUp(velocity: .slow) }, done: { next.exists && next.isHittable })
         XCTAssertFalse(install.isHittable, "面板沒有跟著內容捲:到得了按鈕時指令還在畫面上")
         next.tap()
         // 配對頁:第一步的指令看得完整(沒被面板擋住),掃描按鈕捲到最後才出現。
@@ -384,8 +384,8 @@ final class AddHostGuideUITests: XCTestCase {
         address.tap()
         address.typeEnglish("my-mac")
 
-        openLinkInBackground(app, link)
         let alert = app.alerts["Discard the Host You’re Adding?"]
+        openLinkInBackground(app, link, expecting: alert)
         XCTAssertTrue(alert.waitUntilExists(timeout: 10), "引導進行中收到連結沒有先問\n\(app.debugDescription)")
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'won’t be kept'")).firstMatch.exists, "沒有說明連結不會保留")
         alert.buttons["Keep Adding"].tap()
@@ -393,7 +393,7 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertEqual(app.textFields["guide.field.address"].value as? String, "my-mac", "選繼續新增後已填內容不見了")
         XCTAssertFalse(app.staticTexts["guide.target"].exists, "選繼續新增卻換成了匯入頁")
 
-        openLinkInBackground(app, link)
+        openLinkInBackground(app, link, expecting: alert)
         XCTAssertTrue(alert.waitUntilExists(timeout: 10), "第二次收到連結沒有再問")
         alert.buttons["Discard and Add That Host"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["guide.target"].waitUntilExists(timeout: 10), "選放棄後沒有進入匯入頁\n\(app.debugDescription)")
@@ -402,11 +402,13 @@ final class AddHostGuideUITests: XCTestCase {
 
     /// 以系統開連結(不重新啟動 app,畫面狀態保留);`XCUIApplication.open` 會重啟 app、丟掉進行中的引導。
     @MainActor
-    private func openLinkInBackground(_ app: XCUIApplication, _ url: URL) {
+    private func openLinkInBackground(_ app: XCUIApplication, _ url: URL, expecting expected: XCUIElement) {
         XCUIDevice.shared.system.open(url)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let confirm = springboard.alerts.buttons["Open"]
-        if confirm.waitForExistence(timeout: 5) { confirm.tap() }
+        // 系統的「Open」確認不一定出現:等它或 app 收到連結後的畫面其中一個。
+        _ = UITestWait.until(timeout: 10) { confirm.existsWithoutIdle || expected.existsWithoutIdle }
+        if confirm.exists { confirm.tap() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "app 沒有回到前景")
     }
 

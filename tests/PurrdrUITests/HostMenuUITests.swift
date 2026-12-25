@@ -356,26 +356,22 @@ extension XCUIElement {
         (control.exists ? control : self).tap()
     }
 
-    /// 點這個元素,直到 `result` 出現(#972):點擊可能落在控制項還 disabled、鍵盤正在收起或重繪之前,
-    /// 沒有任何反應也不報錯;以「結果出現」當訊號,沒出現就等它可點後再點一次(最多 `attempts` 次)。
+    /// 等控制項可用且位置停下後點一次開關,再等 `result` 出現(#972:控制項還 disabled、重繪中的點擊沒有反應)。
+    /// 沒出現回傳 `false`,不再點。
     @MainActor
-    func tapSwitchUntil(_ result: XCUIElement, attempts: Int = 3, perAttempt: TimeInterval = 6) -> Bool {
-        for _ in 0..<attempts {
-            _ = UITestWait.until(timeout: 5) { existsWithoutIdle && isEnabled }
-            tapSwitchControl()
-            if result.waitUntilExists(timeout: perAttempt) { return true }
-        }
-        return false
+    func tapSwitch(expecting result: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        guard wait(timeout: timeout, until: { $0.isEnabled }) else { return false }
+        waitUntilFrameStops()
+        tapSwitchControl()
+        return result.waitUntilExists(timeout: timeout)
     }
 
-    /// 同上,給一般按鈕:點下去直到 `result` 出現。
+    /// 同上,給一般按鈕。
     @MainActor
-    func tapUntil(_ result: XCUIElement, attempts: Int = 3, perAttempt: TimeInterval = 5) -> Bool {
-        for _ in 0..<attempts {
-            _ = UITestWait.until(timeout: 5) { existsWithoutIdle && isHittable }
-            tap()
-            if result.waitUntilExists(timeout: perAttempt) { return true }
-        }
-        return false
+    func tap(expecting result: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        guard wait(timeout: timeout, until: { $0.isEnabled && $0.isHittable }) else { return false }
+        waitUntilFrameStops()
+        tap()
+        return result.waitUntilExists(timeout: timeout)
     }
 }

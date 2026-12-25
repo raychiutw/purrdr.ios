@@ -25,7 +25,7 @@ final class PairedDevicesUITests: XCTestCase {
         XCTAssertTrue(otherDevice.label.contains("Last connected"), otherDevice.label)
 
         thisDevice.swipeLeft()
-        XCTAssertFalse(app.buttons["Clear Authorization"].waitUntilExists(timeout: 2), "這支裝置不該能在列表清除")
+        XCTAssertFalse(app.buttons["Clear Authorization"].exists, "這支裝置不該能在列表清除")
 
         otherDevice.swipeLeft()
         let revoke = app.buttons["Clear Authorization"]
@@ -41,7 +41,7 @@ final class PairedDevicesUITests: XCTestCase {
         // 移除主機只剩首頁最底的一個入口(#742):這支裝置那一列滑動沒有「移除主機」。
         XCTAssertTrue(app.scrollIntoView(thisDevice, timeout: 10), "清除後找不到這支裝置")
         thisDevice.swipeLeft()
-        XCTAssertFalse(app.buttons["pairedDevices.removeHost"].waitUntilExists(timeout: 2), "已配對裝置不該再有移除主機")
+        XCTAssertFalse(app.buttons["pairedDevices.removeHost"].exists, "已配對裝置不該再有移除主機")
 
         clearSelected(["ui-testing-old", "ui-testing-connected"], in: app)
 

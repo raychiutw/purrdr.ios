@@ -120,10 +120,7 @@ final class AddHostUITests: XCTestCase {
     /// 在引導較深的一頁時按系統返回,回到第一頁(選作業系統)。
     @MainActor
     private func returnToGuideStart(_ app: XCUIApplication) {
-        for _ in 0..<8 where !app.buttons["guide.option.macOS"].isHittable {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            _ = app.buttons["guide.option.macOS"].waitUntilHittable(timeout: 1)
-        }
+        app.popBack(to: app.buttons["guide.option.macOS"])
         XCTAssertTrue(app.buttons["guide.option.macOS"].isHittable, "沒有回到引導第一頁")
     }
 

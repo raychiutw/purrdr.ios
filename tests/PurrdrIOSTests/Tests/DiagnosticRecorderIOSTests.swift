@@ -39,6 +39,7 @@ struct DiagnosticRecorderIOSTests {
     }
 
     /// 卡住主執行緒(同步函式,async 環境不能直接 sleep)。
+    // fixedWait: 刻意卡住主執行緒,是被測的輸入(記錄器要量到卡幀),不是等待。
     static func blockMainThread(milliseconds: UInt32) { usleep(milliseconds * 1000) }
 
     static func longLines(_ count: Int) -> [String] {

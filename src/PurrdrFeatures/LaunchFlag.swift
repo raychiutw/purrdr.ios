@@ -35,7 +35,6 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoTailscaleCheck = "-demoTailscaleCheck"
     case demoToolBurst = "-demoToolBurst"
     case demoTranscriptPending = "-demoTranscriptPending"
-    case demoUsageReadDelayed = "-demoUsageReadDelayed"
     case seedDataUsage = "-seedDataUsage"
     case seedHost = "-seedHost"
     case seedPairedHTTPSHost = "-seedPairedHTTPSHost"

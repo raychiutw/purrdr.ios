@@ -59,7 +59,8 @@ final class AccountUITests: XCTestCase {
         // Plus 卡主按鈕開通,點了推入付費牆(#409)。
         XCTAssertTrue(app.scrollSheet("sheet.account", to: action, search: .both, timeout: 10), "帳號頁沒有開通按鈕")
         // 帳號頁少了通知列(#742)後頁面變短:捲回最上面再點,避免按鈕停在導覽列邊緣。
-        for _ in 0..<3 { app.element("sheet.account").swipeDown() }
+        let account = app.element("sheet.account")
+        app.scrollUntil(in: account, maxDrags: 3, drag: { account.swipeDown() }, done: { false })
         XCTAssertTrue(action.waitUntilHittable(timeout: 5), "開通按鈕點不到")
         action.tap()
         XCTAssertTrue(app.element("plus.benefits").waitUntilExists(timeout: 10), "沒有推入付費牆")

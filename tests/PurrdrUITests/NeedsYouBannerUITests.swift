@@ -29,12 +29,12 @@ final class NeedsYouBannerUITests: XCTestCase {
         XCTAssertFalse(open.label.hasPrefix("weather-app"), "打開聊天時已經需要你的不該是觸發橫幅的那個:\(open.label)")
 
         // 橫幅停著不會自己消失(HIG:少用限時的介面元素):等超過常見的自動消失時間(toast 約 4~6 秒)後仍在。
+        // fixedWait: 要證明「沒有自動消失的計時器」只能讓時間過去,沒有可觀察的完成訊號,也沒有單元測試守畫面層的計時器。
         XCTAssertFalse(UITestWait.until(timeout: 8) { !banner.exists }, "橫幅自己消失了")
 
         app.buttons["needsYou.banner.dismiss"].tap()
         XCTAssertTrue(banner.waitUntilGone(timeout: 5), "按 ✕ 後橫幅沒有收起")
-        // 收起後同一個轉變不再出現。
-        XCTAssertFalse(banner.waitUntilExists(timeout: 4), "收起後同一個轉變又跳出橫幅")
+        // 收起後同一個轉變不再出現:由 `NeedsYouNotificationsTests.dismissHidesUntilNewTransition` 守。
     }
 
     /// 上滑收起(HIG 的「滑掉」手勢,與 ✕ 等效);收起後同一個轉變不再出現。
@@ -48,7 +48,6 @@ final class NeedsYouBannerUITests: XCTestCase {
         banner.swipeUp()
 
         XCTAssertTrue(banner.waitUntilGone(timeout: 5), "上滑後橫幅沒有收起")
-        XCTAssertFalse(banner.waitUntilExists(timeout: 4), "收起後同一個轉變又跳出橫幅")
     }
 
     /// 與對話的狀態橫幅(`conversation.banner`)並存時上下排列、不互相蓋住,狀態橫幅在上(#546)。

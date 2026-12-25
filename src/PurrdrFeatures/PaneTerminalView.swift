@@ -930,6 +930,8 @@ struct TerminalScreen: UIViewRepresentable {
         let model: any TerminalSessionModel
         private var stepper = TerminalScrollStepper(rowHeight: TerminalTypography.cellHeight(fontSize: 13))
         private var lastTranslationY = 0.0
+        /// 手指最後一次移動的時刻(停住再放開不啟動慣性)。
+        private var lastMoveTimestamp: CFTimeInterval = 0
         private var momentum: TerminalScrollMomentum?
         private weak var momentumView: PurrdrTerminalView?
         private var momentumLocation = CGPoint.zero
@@ -1005,10 +1007,12 @@ struct TerminalScreen: UIViewRepresentable {
                 stopMomentum()
                 stepper = TerminalScrollStepper(rowHeight: TerminalTypography.cellHeight(fontSize: model.fontSize))
                 lastTranslationY = 0
+                lastMoveTimestamp = CACurrentMediaTime()
             case .changed:
                 let translationY = gesture.translation(in: view).y
                 let distance = translationY - lastTranslationY
                 lastTranslationY = translationY
+                if distance != 0 { lastMoveTimestamp = CACurrentMediaTime() }
                 scroll(in: view, distance: distance, speed: abs(gesture.velocity(in: view).y), at: gesture.location(in: view))
             case .ended:
                 startMomentum(in: view, releaseVelocity: gesture.velocity(in: view).y, at: gesture.location(in: view))
@@ -1042,7 +1046,8 @@ struct TerminalScreen: UIViewRepresentable {
 
         private func startMomentum(in view: PurrdrTerminalView, releaseVelocity: Double, at location: CGPoint) {
             stopMomentum()
-            guard let started = TerminalScrollMomentum(releaseVelocity: releaseVelocity) else { return }
+            let idle = (CACurrentMediaTime() - lastMoveTimestamp) * 1000
+            guard let started = TerminalScrollMomentum(releaseVelocity: releaseVelocity, millisecondsSinceLastMove: idle) else { return }
             momentum = started
             momentumView = view
             momentumLocation = location

@@ -17,6 +17,13 @@ enum UITestWait {
     /// app 無回應的時間最多補償這麼久(再久就是真的卡死,讓等待逾時失敗)。
     static let maxUnresponsiveCredit: TimeInterval = 90
 
+    /// 輪詢迴圈兩次取樣之間的間隔;只有這個檔的輪詢能用(`fileprivate`),不能拿來等固定秒數。
+    @MainActor
+    fileprivate static func pause(_ interval: TimeInterval) {
+        // fixedWait: 所有條件輪詢的唯一一處間隔;用 run loop 睡,讓主執行緒仍處理 XCTest 的事件。
+        RunLoop.current.run(until: Date().addingTimeInterval(interval))
+    }
+
     /// 先立刻檢查一次，不成立才每隔 `pollInterval` 再查，到 `timeout` 為止。回傳條件最後是否成立。
     ///
     /// `timeout` 算的是 app **有回應**的時間:Debug 版在剛開機的模擬器上第一次畫出某一頁時,主執行緒會被
@@ -31,8 +38,7 @@ enum UITestWait {
         var credit: TimeInterval = 0
         var interval = pollInterval
         while Date() < deadline {
-            // 用 run loop 睡，讓主執行緒仍處理 XCTest 的事件。
-            RunLoop.current.run(until: Date().addingTimeInterval(interval))
+            pause(interval)
             let started = Date()
             if condition() { return true }
             let took = Date().timeIntervalSince(started)
@@ -49,6 +55,19 @@ enum UITestWait {
 }
 
 extension XCUIElement {
+    /// 這個元素底下畫面樹的文字與位置;兩次相同代表內容沒有捲動或變化。取不到畫面樹回傳 `nil`。
+    @MainActor
+    var layoutSignature: [String]? {
+        guard let root = try? snapshot() else { return nil }
+        var result: [String] = []
+        var pending: [any XCUIElementSnapshot] = [root]
+        while let node = pending.popLast() {
+            result.append("\(node.label)|\(String(describing: node.value))|\(Int(node.frame.minX)),\(Int(node.frame.minY))")
+            pending += node.children
+        }
+        return result
+    }
+
     /// 輸入框是不是鍵盤焦點(輸入列沒有收起鍵盤鈕可以當聚焦的訊號,#382)。
     var hasKeyboardFocus: Bool { value(forKey: "hasKeyboardFocus") as? Bool == true }
 
@@ -75,7 +94,7 @@ extension XCUIElement {
         let deadline = Date().addingTimeInterval(1)
         var previous = frame
         while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.08))
+            UITestWait.pause(0.08)
             let current = frame
             if current == previous { return }
             previous = current
@@ -113,23 +132,18 @@ extension XCUIElement {
         tap()
     }
 
-    /// 把開關切到指定值(`"1"`／`"0"`):等開關出現、可點且位置穩定後,點開關本身(內層的 UISwitch),
-    /// 再等 value 真的改變;點完 value 沒變(轉場收尾、列在資料重整時被重建而吞掉這一點),
-    /// 以 value 為準再點,最多 `attempts` 次。已經是目標值就不點(不會把剛切好的又切回去)。
+    /// 把開關切到指定值(`"1"`／`"0"`):等開關出現、可點且位置穩定後,點一次開關本身(內層的 UISwitch),
+    /// 再等 value 改變;已經是目標值就不點。沒切成就回傳 `false`,不再點(重點一次會蓋住「點擊被吞掉」的問題)。
     /// 切換後版面重排、開關被捲出畫面(lazy 清單不在 accessibility tree)時,以 `reveal` 捲回來再讀 value。
     @MainActor
-    func setSwitch(to value: String, attempts: Int = 3, timeout: TimeInterval = 5, reveal: (() -> Bool)? = nil) -> Bool {
+    func setSwitch(to value: String, timeout: TimeInterval = 5, reveal: (() -> Bool)? = nil) -> Bool {
         guard waitUntilExistsAndSettled(timeout: timeout) else { return false }
-        for _ in 0..<attempts {
-            if !exists, let reveal { _ = reveal() }
-            guard exists else { return false }
-            if (self.value as? String) == value { return true }
-            _ = waitUntilHittable(timeout: timeout)
-            waitUntilFrameStops()
-            let inner = switches.firstMatch
-            (inner.exists ? inner : self).tap()
-            if waitForValue(value, timeout: 2) { return true }
-        }
+        if (self.value as? String) == value { return true }
+        guard wait(timeout: timeout, until: { $0.isEnabled && $0.isHittable }) else { return false }
+        waitUntilFrameStops()
+        let inner = switches.firstMatch
+        (inner.exists ? inner : self).tap()
+        if waitForValue(value, timeout: timeout) { return true }
         if !exists, let reveal { _ = reveal() }
         return exists && (self.value as? String) == value
     }
@@ -211,6 +225,38 @@ extension XCUIApplication {
         case both
     }
 
+    /// 唯一的「捲到出現」迴圈(#1683):拖一次、看一次。停止條件:`done` 成立;拖完畫面內容沒變(到底了,再拖也不會有,
+    /// 立刻回傳);`maxDrags` 只是內容一直在變(轉圈、串流)時的上限。回傳 `done()`,由呼叫端斷言並說明。
+    /// `container` 是拿來判斷「有沒有捲動」的範圍(預設整個 app)。
+    @MainActor
+    @discardableResult
+    func scrollUntil(in container: XCUIElement? = nil, maxDrags: Int = 40, drag: () -> Void, done: () -> Bool) -> Bool {
+        let scroller = container ?? self
+        var previous = scroller.layoutSignature
+        for _ in 0..<maxDrags {
+            if done() { return true }
+            drag()
+            let current = scroller.layoutSignature
+            // 取不到畫面樹(轉場中)不算到底。畫面沒變時,內容可能還在非同步更新:再等它變一次才算到底。
+            // fixedWait: 「已經到底」沒有任何完成訊號,只能以一段時間內畫面不變判定。
+            if current != nil, current == previous, !UITestWait.until(timeout: 3, { done() || scroller.layoutSignature != previous }) { break }
+            previous = current
+        }
+        return done()
+    }
+
+    /// 一層層返回到 `target` 出現(每一圈退一層,不是重做同一個操作):退完一層等導覽列換成上一層的內容再看。
+    @MainActor
+    func popBack(to target: XCUIElement, maxLevels: Int = 8) {
+        for _ in 0..<maxLevels {
+            if target.exists && target.isHittable { return }
+            let bar = navigationBars.firstMatch
+            let before = bar.layoutSignature
+            bar.buttons.element(boundBy: 0).tap()
+            _ = UITestWait.until(timeout: 5) { bar.layoutSignature != before || (target.existsWithoutIdle && target.isHittable) }
+        }
+    }
+
     /// 捲到元素出現、可點，且不在鍵盤底下。列表是 lazy,畫面外的列不在 accessibility tree,所以邊捲邊找。
     ///
     /// 先立刻檢查：已經看得到就不捲。`container` 是要滑動的捲動區(預設整個 app;帳號頁等 sheet 傳它的元素)。
@@ -239,10 +285,10 @@ extension XCUIApplication {
             (up ? low : high).press(forDuration: 0.05, thenDragTo: up ? high : low)
         }
         if search != .up {
-            for _ in 0..<limit where !isReachable() { scroll(up: true) }
+            scrollUntil(in: container, maxDrags: limit, drag: { scroll(up: true) }, done: isReachable)
         }
         if search != .down {
-            for _ in 0..<limit where !isReachable() { scroll(up: false) }
+            scrollUntil(in: container, maxDrags: limit, drag: { scroll(up: false) }, done: isReachable)
         }
         return UITestWait.until(timeout: timeout, isReachable)
     }
@@ -257,11 +303,11 @@ extension XCUIApplication {
         let panel = descendants(matching: .any)["guide.panel"].firstMatch
         // `guide.panel` 是面板裡的 ScrollView(#1204),玻璃本身比它上緣再往上一個內距(14pt):以玻璃上緣計算蓋住的範圍。
         let glassInset: CGFloat = 14
-        for _ in 0..<4 where panel.exists && row.frame.maxY > panel.frame.minY - glassInset - 8 {
+        scrollUntil(maxDrags: 4, drag: {
             let overlap = row.frame.maxY - (panel.frame.minY - glassInset) + 40
             let start = windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -overlap)))
-        }
+        }, done: { !panel.exists || row.frame.maxY <= panel.frame.minY - glassInset - 8 })
         XCTAssertFalse(panel.exists && row.frame.maxY > panel.frame.minY - glassInset, "「Enter It Manually」被底部面板蓋住:\(row.frame) \(panel.frame)", file: file, line: line)
         row.tap()
         // 欄位出現時還在展開動畫裡(實測第一次點到時只有 114×8、位置也不對,點下去沒有拿到焦點,`typeText` 失敗):
@@ -296,7 +342,10 @@ extension XCUIApplication {
         XCTAssertTrue(reveal(row), "沒有看到 \(host) 主機的 Agent \(paneID)", file: file, line: line)
         tapUncovered(row, file: file, line: line)
         let block = buttons["layout.block.\(paneID)"]
-        if block.waitUntilExists(timeout: 2) { block.tap() }
+        // Tab 有版面圖時先出現方塊,沒有就直接進聊天:等其中一個出現,不固定等版面圖。
+        let list = descendants(matching: .any)["conversation.list"].firstMatch
+        _ = UITestWait.until(timeout: 15) { block.existsWithoutIdle || conversationBar.existsWithoutIdle || list.existsWithoutIdle }
+        if block.exists { block.tap() }
         // 推進聊天畫面的轉場中，標題列的按鈕已經存在但點不到：等標題列停下。
         XCTAssertTrue(waitForConversationScreen(), "沒有開出聊天畫面", file: file, line: line)
     }
@@ -421,7 +470,7 @@ extension XCUIApplication {
         let deadline = Date().addingTimeInterval(timeout)
         var previous = elements.map(\.frame)
         while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            UITestWait.pause(0.2)
             let current = elements.map(\.frame)
             if current == previous { return true }
             previous = current
@@ -439,7 +488,7 @@ extension XCUIApplication {
         // 以 snapshot 一次取得位置(鍵盤收起中時 `frame` 會因找不到鍵盤而讓測試失敗);找不到就當這次取樣沒有鍵盤。
         var previous = (try? keyboard.snapshot())?.frame
         while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            UITestWait.pause(0.15)
             let current = (try? keyboard.snapshot())?.frame
             if current != nil, current == previous { return true }
             previous = current
@@ -451,16 +500,14 @@ extension XCUIApplication {
     @MainActor
     var conversationList: XCUIElement { collectionViews["conversation.list"] }
 
-    /// 點文字欄叫出鍵盤,以「欄位真的取得焦點」為準:剛推進頁面時欄位的轉場還沒停,第一下點擊可能落空
-    /// (只有那一下沒有焦點,鍵盤就不會出現);焦點沒到就再點,最多 3 次。
+    /// 點文字欄叫出鍵盤,以「欄位真的取得焦點」為準:剛推進頁面時欄位的轉場還沒停,點擊可能落空,
+    /// 所以等欄位可點且位置停下才點一次;焦點沒到就回傳 `false`。
     @MainActor
     func focusTextField(_ field: XCUIElement, timeout: TimeInterval = 5) -> Bool {
         guard field.waitUntilHittable(timeout: timeout) else { return false }
-        for _ in 0..<3 {
-            field.tap()
-            if field.wait(timeout: 2, until: { ($0.value(forKey: "hasKeyboardFocus") as? Bool) == true }) { return true }
-        }
-        return false
+        field.waitUntilFrameStops()
+        field.tap()
+        return field.wait(timeout: timeout) { ($0.value(forKey: "hasKeyboardFocus") as? Bool) == true }
     }
 
     /// 等鍵盤收起(自己按「完成」或 return 之後)。
@@ -570,7 +617,7 @@ extension XCUIApplication {
         let deadline = Date().addingTimeInterval(timeout)
         var previous = screenshot().pngRepresentation
         while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            UITestWait.pause(0.1)
             let current = screenshot().pngRepresentation
             if current == previous { return true }
             previous = current
@@ -651,7 +698,7 @@ extension XCUIApplication {
         let lowest = cells.allElementsBoundByIndex.max { $0.frame.maxY < $1.frame.maxY }
         XCTAssertTrue(lowest?.isHittable == true, "\(tab.rawValue) 捲到底後最後一列點不到(被蓋住或不在畫面內)", file: file, line: line)
         XCTAssertFalse(alerts.firstMatch.exists, "\(tab.rawValue) 檢查期間不該出現結束確認", file: file, line: line)
-        for _ in 0..<(swipes + 1) { swipeDown(velocity: .fast) }
+        scrollUntil(drag: { swipeDown(velocity: .fast) }, done: { false })
     }
 
     /// 點結束膠囊並在確認對話框按「End Demo Mode」(#741)。

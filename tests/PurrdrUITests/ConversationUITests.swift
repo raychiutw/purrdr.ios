@@ -231,10 +231,10 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(app.revealInConversation(summary), "找不到工具串摘要")
         // 上下版面的輸入列較高(#187),摘要可能在導覽列底下：一小段一小段往回捲，直到摘要在可見範圍上緣。
         let navigationBottom = app.navigationBars.firstMatch.frame.maxY
-        for _ in 0..<6 where !summary.isHittable || summary.frame.minY < navigationBottom + 8 {
+        app.scrollUntil(maxDrags: 6, drag: {
             window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
                 .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.26)))
-        }
+        }, done: { summary.isHittable && summary.frame.minY >= navigationBottom + 8 })
         summary.tap()
         XCTAssertTrue(app.staticTexts["Edit"].waitUntilExists(timeout: 5), "展開後沒有看到每個呼叫")
 
@@ -386,6 +386,8 @@ final class ConversationUITests: XCTestCase {
         let edited = app.element("conversation.agentFile.row", labelPrefix: "Edited file CSVExport.swift, Code")
         XCTAssertTrue(app.revealInConversation(edited), "沒有修改卡片")
         // 允許的根目錄要先讀到(卡片出現時背景讀取)才有這一項;選單在長按當下組出,所以先等一下。
+        // fixedWait: 根目錄讀到與否畫面上沒有任何可觀察的訊號(要有就得改 src/);沒讀到就長按,選單會缺這一項。
+        // 顯示規則由 `RevealInFilesRuleTests` 守,這裡守的是選單到檔案 tab 的接線,沒有別的測試守。
         Thread.sleep(forTimeInterval: 2)
         edited.press(forDuration: 1.0)
         let reveal = app.buttons["Show in Files"].firstMatch
@@ -649,7 +651,10 @@ final class ConversationUITests: XCTestCase {
     private func editMenuItem(_ label: String, in app: XCUIApplication) -> XCUIElement {
         let item = app.menuItems[label].firstMatch
         let nextPage = app.buttons["Next Page"].firstMatch
-        for _ in 0..<4 where !item.waitUntilExists(timeout: 1) && nextPage.exists {
+        // 每一圈翻一頁系統編輯選單(在找項目,不是重做);找到或沒有下一頁就停。
+        for _ in 0..<4 {
+            _ = UITestWait.until(timeout: 2) { item.existsWithoutIdle || nextPage.existsWithoutIdle }
+            if item.exists || !nextPage.exists { break }
             nextPage.tap()
         }
         return item

@@ -44,22 +44,22 @@ final class PaneTerminalUITests: XCTestCase {
             point(fromX).press(forDuration: hold, thenDragTo: point(toX), withVelocity: velocity, thenHoldForDuration: 0)
         }
         func rewind() {
-            for _ in 0..<3 { drag(window.width * 0.1, window.width * 0.6, velocity: .fast) }
+            // 拖到最前面(畫面不再變)為止。
+            app.scrollUntil(maxDrags: 3, drag: { drag(window.width * 0.1, window.width * 0.6, velocity: .fast) }, done: { false })
         }
 
         // 把某顆鍵捲進畫面(捲過頭就拉回;小幅拖避免慣性衝過頭)。
         let paste = app.buttons["terminal.key.paste"].firstMatch
         func bringIntoView(_ key: XCUIElement) {
             rewind()
-            var guardCount = 0
-            while !(key.isHittable && key.frame.midX < paste.frame.minX - 24) && guardCount < 12 {
+            func inView() -> Bool { key.isHittable && key.frame.midX < paste.frame.minX - 24 }
+            app.scrollUntil(maxDrags: 12, drag: {
                 if key.frame.midX > window.width / 2 {
                     drag(window.width * 0.45, window.width * 0.3, velocity: .default)
                 } else {
                     drag(window.width * 0.3, window.width * 0.45, velocity: .default)
                 }
-                guardCount += 1
-            }
+            }, done: inView)
             XCTAssertTrue(key.isHittable && key.frame.midX < paste.frame.minX - 24, "\(key.identifier) 鍵捲不進畫面")
         }
 
@@ -291,9 +291,7 @@ final class PaneTerminalUITests: XCTestCase {
         step("手指往下滑回看先前的輸出，點終端機升起鍵盤、打字後回到最新") {
             screen.expectValue(containing: "Wrote export/ledger-2026-11.csv")
             XCTAssertFalse((screen.value as? String)?.contains("python export.py") == true, "一開始就看得到最上面，測不出捲動")
-            for _ in 0..<16 where (screen.value as? String)?.contains("python export.py") != true {
-                screen.swipeDown()
-            }
+            app.scrollUntil(in: screen, maxDrags: 16, drag: { screen.swipeDown() }, done: { (screen.value as? String)?.contains("python export.py") == true })
             screen.expectValue(containing: "python export.py")
             // 回到最新(#922):離開最新才出現,與聊天同一顆鈕(identifier 不同、標籤相同);點了一次回到最新並消失。
             let latest = app.buttons["terminal.jumpToLatest"].firstMatch
@@ -302,13 +300,15 @@ final class PaneTerminalUITests: XCTestCase {
             latest.tap()
             screen.expectValue(containing: "Wrote export/ledger-2026-11.csv")
             XCTAssertTrue(UITestWait.until(timeout: 5) { !latest.exists }, "回到最新後按鈕沒有消失")
-            for _ in 0..<16 where (screen.value as? String)?.contains("python export.py") != true {
-                screen.swipeDown()
-            }
+            // 之後要點終端機升起鍵盤:慣性捲動中的點擊只會停住捲動,所以這裡用拖到底停住再放開的拖曳,沒有慣性。
+            // 停住再放開不該啟動慣性,所以第一下點擊就要升起鍵盤(#1683)。
+            app.scrollUntil(in: screen, maxDrags: 16, drag: {
+                screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(
+                    forDuration: 0.05, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)),
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+            }, done: { (screen.value as? String)?.contains("python export.py") == true })
             screen.expectValue(containing: "python export.py")
-            // 慣性捲動中點一下只停止(不升起鍵盤):剛滑完可能還在滑,那時再點一次。
             screen.tap()
-            if !app.waitForKeyboard(timeout: 3) { screen.tap() }
             XCTAssertTrue(app.waitForKeyboard(timeout: 5), "點終端機後沒有升起鍵盤")
             XCTAssertEqual(app.buttons["terminal.key.keyboard"].firstMatch.label, "Hide Keyboard")
             app.typeEnglish("l")
