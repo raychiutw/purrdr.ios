@@ -215,7 +215,7 @@ struct DemoHostServiceTransportTests {
 
         let stream = try await demo.open(path: file.path)
         var updates = stream.updates.makeAsyncIterator()
-        #expect(ConversationPageDecoding.messages(in: stream.page).count == DemoTranscripts.ledger.messages.count + 300)
+        try #require(ConversationPageDecoding.messages(in: stream.page).count == DemoTranscripts.ledger.messages.count + 300)
 
         clock.withLock { $0 += .milliseconds(200) }  // 打開聊天起算的時間到了
         let update = try #require(try await updates.next())
