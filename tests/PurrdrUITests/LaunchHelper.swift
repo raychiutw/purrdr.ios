@@ -448,10 +448,15 @@ extension XCUIApplication {
         card.tap()
     }
 
-    /// 收起對話的「⋯」選單:點導覽列中央(標題區,#515 起不是按鈕;點視窗中段會落在對話內容上,可能點到訊息裡的連結或卡片)。
+    /// 收起對話的「⋯」選單:點螢幕左緣的留白(選單從右上展開、蓋得到導覽列中央,點那裡會點到選單項目;
+    /// 點視窗中段會落在對話內容上)。
     @MainActor
-    func dismissConversationMenu() {
-        navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    func dismissConversationMenu(file: StaticString = #filePath, line: UInt = #line) {
+        windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+        let more = buttons["conversation.more"].firstMatch
+        let overflow = buttons["OverflowBarButtonItem"].firstMatch
+        XCTAssertTrue(UITestWait.until(timeout: 10) { (more.exists && more.isHittable) || (overflow.exists && overflow.isHittable) },
+                      "「更多」選單沒有收起", file: file, line: line)
     }
 
     /// 打開對話右上角的「更多」選單並回傳其中的項目(`changes.open`,#381;做完再送與顯示版面已移除,#1193;終端機在頂列,用 `openConversationTerminal`,#844)。
