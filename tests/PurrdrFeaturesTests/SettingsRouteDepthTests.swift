@@ -44,6 +44,7 @@ struct SettingsRouteDepthTests {
             ("agentSource", [.host(h), .agentSource(h, "nimbus")]),
             ("liveActivity", [.liveActivity]),
             ("relayServices", [.relayServices]),
+            ("relayUsage", [.relayServices, .relayUsage(id)]),
             ("demoMode", [.demoMode]),
             ("support", [.support]),
             ("about", [.about]),

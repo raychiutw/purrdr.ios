@@ -21,7 +21,7 @@ struct SettingsPolish1417Tests {
     func relayUsageLivesOnRelayServicesPage() throws {
         #expect(!(try SourceScan.file("HostOverviewView.swift").contains("HostRelayUsageRow")))
         #expect(SourceScan.files(.features).allSatisfy { !$0.contains("HostRelayUsageRow") })
-        #expect(try SourceScan.file("RelayBindingSection.swift").contains("RelayUsageSection(model: usage)"))
+        #expect(try SourceScan.file("RelayBindingSection.swift").contains("RelayUsageSections(model: usage)"))
     }
 
     @Test("ADE 欄位:連線中與線上才有,值是 herdr 版本;讀不到版本就沒有")

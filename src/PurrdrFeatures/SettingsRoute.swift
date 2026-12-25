@@ -51,6 +51,8 @@ enum SettingsRoute: Hashable {
     case liveActivity
     /// 一般設定:中繼服務(purrdr.host#329):部署、更新、移除;不需要登入。
     case relayServices
+    /// 一台主機的中繼用量(中繼服務頁的一列):長條圖、今天的數字、清除。
+    case relayUsage(UUID)
     /// 一般設定:Demo 模式(#853)。
     case demoMode
     /// 支援:歡迎頁、評分、聯絡、診斷(#853)。
@@ -66,7 +68,7 @@ enum SettingsRoute: Hashable {
         case .host(.host(let id)), .notifications(.host(let id)), .agentSource(.host(let id), _),
             .connectionMethods(let id), .connectionEdit(let id, _),
             .hostService(let id), .herdrUpdate(let id),
-            .nameAndAppearance(let id):
+            .nameAndAppearance(let id), .relayUsage(let id):
             id
         case .host(.demo), .notifications(.demo), .agentSource(.demo, _), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInAndDevices,

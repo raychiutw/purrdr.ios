@@ -262,25 +262,26 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.settingsHostRow("relay-mac.tail1234.ts.net").waitUntilExists(timeout: 10), "中繼配對的主機沒有出現在主機清單")
         }
 
-        step("中繼主機詳細頁沒有用量列;服務頁列出每日用量") {
+        step("中繼主機詳細頁沒有用量列;服務頁有額度,點主機看長條圖") {
             app.openHostDetail("relay-mac.tail1234.ts.net")
             XCTAssertFalse(app.element("hosts.relayUsage").exists, "中繼用量是整支手機的,不該在主機頁")
             XCTAssertTrue(app.element("hosts.ade").exists || app.scrollIntoView(app.element("hosts.ade"), timeout: 5), "主機頁沒有 ADE 列")
-            let today = Self.utcToday()
-            let todayLabel = NSPredicate(format: "label BEGINSWITH %@", "\(today), 1,200 received, 800 sent")
             app.openSettingsTab()
             let relayServices = app.buttons["settings.nav.relayServices"].firstMatch
             XCTAssertTrue(app.scrollIntoView(relayServices, timeout: 10) || relayServices.exists, "設定根頁沒有中繼服務")
             relayServices.tap()
-            XCTAssertTrue(app.element("account.relayUsage").waitUntilExists(timeout: 10), "中繼服務頁沒有今日用量區\n\(app.debugDescription)")
-            // 每台主機的今天、近 7 天與長條(原樣從主機頁搬來,#1417)。
-            let trend = app.element("account.relayUsage.trend")
-            XCTAssertTrue(app.scrollIntoView(trend, timeout: 10) || trend.exists, "中繼服務頁沒有今天與近 7 天的用量")
-            XCTAssertTrue(trend.label.contains("Today: about"), "用量概況沒有今天的估算:\(trend.label)")
-            let history = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "account.relayUsage.history.")).firstMatch
-            XCTAssertTrue(app.scrollIntoView(history, timeout: 10) || history.exists, "中繼服務頁沒有每日用量")
-            history.buttons.firstMatch.tap()
-            XCTAssertTrue(app.staticTexts.containing(todayLabel).firstMatch.waitUntilExists(timeout: 5), "中繼服務頁展開後沒有今天的每日列")
+            XCTAssertTrue(app.element("relayUsage.quota").waitUntilExists(timeout: 10), "中繼服務頁沒有今天的免費額度\n\(app.debugDescription)")
+            // 點主機看長條圖:一進來是每天平均,切 30 天仍在同一頁。
+            let host = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "relayUsage.host.")).firstMatch
+            XCTAssertTrue(app.scrollIntoView(host, timeout: 10) || host.exists, "中繼服務頁沒有主機的用量列")
+            host.tap()
+            let headline = app.element("relayUsage.headline")
+            XCTAssertTrue(headline.waitUntilExists(timeout: 10), "主機用量頁沒有長條圖的標題數字\n\(app.debugDescription)")
+            XCTAssertTrue(headline.label.contains("Daily Average") && headline.label.contains("2,000"), headline.label)
+            app.buttons["30 Days"].tap()
+            XCTAssertTrue(app.element("relayUsage.chart").exists, "切到 30 天後沒有長條圖")
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(app.element("relayUsage.quota").waitUntilExists(timeout: 10), "返回沒有回到中繼服務頁")
         }
 
         step("中繼配對被拒:說明原因與出口") {
@@ -349,13 +350,6 @@ final class AddHostGuideUITests: XCTestCase {
 
     private static let unixInstall = "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"
     private static let windowsInstall = "irm https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1 | iex"
-
-    private static func utcToday() -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        let parts = calendar.dateComponents([.year, .month, .day], from: Date())
-        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
-    }
 
     /// 中繼模式掃 QR 沒有相機權限(#1352):說明不叫人手動輸入,備案是「關閉」而不是到不了的「改手動輸入」。
     @MainActor

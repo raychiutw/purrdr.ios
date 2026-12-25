@@ -357,6 +357,12 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
+            case .relayUsage(let id):
+                if let host = hosts.hosts.first(where: { $0.id == id }) {
+                    RelayHostUsagePage(model: hosts.screens.relayUsage(), hostID: id, hostName: host.name)
+                } else {
+                    SettingsPageUnavailable()
+                }
             case .demoMode:
                 if let demo = settings.demo {
                     DemoModeSettingsPage(demo: demo)

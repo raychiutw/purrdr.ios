@@ -208,33 +208,37 @@ struct RelayUsageModelTests {
         #expect(model.hostRows.first?.history.first?.usage?.estimatedInboundMessages == 200)
     }
 
-    @Test("服務每日加總:同服務的主機各日相加,只含有資料的日子")
-    func serviceDailyTotals() async {
+    @Test("清除一台主機的記錄:只有那一台變成沒有資料,今天的數字與其他主機不變")
+    func clearHistoryOfOneHost() async {
         let log = Self.makeLog()
-        let first = Self.source("A1", relay: Self.relayA, status: Self.status(received: 1, sent: 2))
-        let second = Self.source("A2", relay: Self.relayA, status: Self.status(received: 10, sent: 20))
-        log.record(hostID: first.hostID.uuidString, usage: RelayUsage(date: "2026-12-11", messagesReceived: 100, messagesSent: 0))
-        log.record(hostID: second.hostID.uuidString, usage: RelayUsage(date: "2026-12-11", messagesReceived: 0, messagesSent: 5))
-        let model = makeLoggedModel([first, second], log: log)
-
+        let cleared = Self.source("A", relay: Self.relayA, status: Self.status(received: 1, sent: 1))
+        let kept = Self.source("B", relay: Self.relayA, status: Self.status(received: 2, sent: 2))
+        let model = makeLoggedModel([cleared, kept], log: log)
         await model.load()
 
-        let totals = model.services.first?.dailyTotals ?? []
-        #expect(totals.map(\.date) == [Self.today, "2026-12-11"])
-        #expect(totals.map(\.estimatedMessages) == [33, 105])
+        model.clearHistory(of: cleared.hostID)
+
+        #expect(model.hostRows.map(\.id) == [cleared.hostID, kept.hostID])
+        #expect(model.hostRows[0].history.allSatisfy { $0.usage == nil })
+        #expect(model.hostRows[0].usage.messagesReceived == 1)
+        #expect(model.hostRows[1].history.first?.usage?.estimatedInboundMessages == 4)
+        #expect(log.days(for: cleared.hostID.uuidString).isEmpty)
+        #expect(log.days(for: kept.hostID.uuidString).count == 1)
     }
 
-    @Test("清除歷史:每日序列變成沒有資料")
-    func clearHistoryEmptiesSeries() async {
-        let log = Self.makeLog()
-        let host = Self.source("H", relay: Self.relayA, status: Self.status(received: 1, sent: 1))
-        let model = makeLoggedModel([host], log: log)
-        await model.load()
+    @Test("免費額度的重設時刻:下一個 UTC 午夜;剛好午夜時是再下一個")
+    func quotaResetsAtNextUTCMidnight() {
+        // 2026-12-12T18:26:40Z → 2026-12-13T00:00:00Z
+        let midnight = Date(timeIntervalSince1970: 1_797_120_000)
+        #expect(makeModel([]).quotaResetDate == midnight)
+        #expect(RelayUsage.nextReset(after: midnight) == midnight.addingTimeInterval(86_400))
+    }
 
-        model.clearHistory()
-
-        #expect(model.hostRows.first?.history.allSatisfy { $0.usage == nil } == true)
-        #expect(model.services.first?.dailyTotals.isEmpty == true)
+    @Test("用掉的百分比:用過但很少不寫成 0", arguments: [(0, "0"), (1, "<"), (4_200, "0.2"), (1_000_000, "50")])
+    func usedPercentText(messages: Int, expected: String) {
+        let service = RelayUsageModel.ServiceUsage(relayURL: Self.relayA, hostNames: [], estimatedMessages: messages)
+        #expect(service.usedPercentText.hasPrefix(expected), "\(service.usedPercentText)")
+        #expect(service.usedPercentText.contains("%"))
     }
 
     final class Mutable<Value> {

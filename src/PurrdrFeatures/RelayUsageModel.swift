@@ -49,18 +49,16 @@ public final class RelayUsageModel {
         public var relayURL: String
         public var hostNames: [String]
         public var estimatedMessages: Int
-        /// 這支手機認得的主機每日加總(今天在前),只含至少有一台主機讀到的日子。
-        public var dailyTotals: [DailyTotal] = []
         public var id: String { relayURL }
-
-        public struct DailyTotal: Equatable, Identifiable, Sendable {
-            public var date: String
-            public var estimatedMessages: Int
-            public var id: String { date }
-        }
 
         /// 佔免費額度的比例(可超過 1)。
         public var fraction: Double { Double(estimatedMessages) / Double(RelayFreeTier.dailyInboundMessages) }
+
+        /// 用掉的百分比:一位小數、整數不帶小數;用過但不到 0.1% 寫「<0.1%」,不寫成 0。
+        public var usedPercentText: String {
+            func text(_ value: Double) -> String { value.formatted(.percent.precision(.fractionLength(0...1))) }
+            return fraction > 0 && fraction < 0.001 ? "<" + text(0.001) : text(fraction)
+        }
 
         public var level: Level {
             if estimatedMessages >= RelayFreeTier.dailyInboundMessages { return .exceeded }
@@ -99,12 +97,14 @@ public final class RelayUsageModel {
         self.now = now
     }
 
-    /// 清掉這支手機存的每日統計(中繼服務頁的「清除」)。
-    public func clearHistory() {
-        log?.removeAll()
-        hostRows = hostRows.map { HostRow(id: $0.id, usage: $0.usage, history: history(for: $0.id)) }
-        services = services.map { var service = $0; service.dailyTotals = []; return service }
+    /// 清掉這支手機存的一台主機的每日統計(主機用量頁的「清除」);其他主機不動。
+    public func clearHistory(of hostID: UUID) {
+        log?.removeHost(hostID.uuidString)
+        hostRows = hostRows.map { $0.id == hostID ? HostRow(id: $0.id, usage: $0.usage, history: history(for: $0.id)) : $0 }
     }
+
+    /// 免費額度下次重新計算的時刻(UTC 換日),畫面以手機的時區顯示。
+    public var quotaResetDate: Date { RelayUsage.nextReset(after: now()) }
 
     private func history(for hostID: UUID) -> [DayUsage] {
         guard let log else { return [] }
@@ -141,76 +141,78 @@ public final class RelayUsageModel {
         hostUsages = Dictionary(readings.map { ($0.source.hostID, $0.usage) }, uniquingKeysWith: { _, latest in latest })
         let rows = readings.map { HostRow(id: $0.source.hostID, usage: $0.usage, history: history(for: $0.source.hostID)) }
         hostRows = rows
-        services = Self.aggregate(zip(readings, rows).map { ($0.source.relayURL, $0.usage, $1.history) })
+        services = Self.aggregate(readings.map { ($0.source.relayURL, $0.usage) })
     }
 
-    private static func aggregate(_ readings: [(relayURL: String?, usage: HostUsage, history: [DayUsage])]) -> [ServiceUsage] {
+    private static func aggregate(_ readings: [(relayURL: String?, usage: HostUsage)]) -> [ServiceUsage] {
         var services: [ServiceUsage] = []
-        for (relayURL, usage, history) in readings {
+        for (relayURL, usage) in readings {
             guard let relayURL, RelayServiceURL.isValid(relayURL) else { continue }
             if let index = services.firstIndex(where: { RelayServiceURL.isSameService($0.relayURL, relayURL) }) {
                 services[index].hostNames.append(usage.hostName)
                 services[index].estimatedMessages += usage.today.estimatedInboundMessages
-                services[index].dailyTotals = merge(services[index].dailyTotals, history)
             } else {
                 services.append(
-                    ServiceUsage(
-                        relayURL: relayURL, hostNames: [usage.hostName], estimatedMessages: usage.today.estimatedInboundMessages,
-                        dailyTotals: merge([], history)))
+                    ServiceUsage(relayURL: relayURL, hostNames: [usage.hostName], estimatedMessages: usage.today.estimatedInboundMessages))
             }
         }
         return services
     }
-
-    private static func merge(_ totals: [ServiceUsage.DailyTotal], _ history: [DayUsage]) -> [ServiceUsage.DailyTotal] {
-        var byDate = Dictionary(totals.map { ($0.date, $0.estimatedMessages) }, uniquingKeysWith: { first, _ in first })
-        for day in history {
-            guard let usage = day.usage else { continue }
-            byDate[day.date, default: 0] += usage.estimatedInboundMessages
-        }
-        return byDate.map { ServiceUsage.DailyTotal(date: $0.key, estimatedMessages: $0.value) }.sorted { $0.date > $1.date }
-    }
 }
 
-public struct RelayUsageSummary: Equatable, Sendable {
-    public var history: [RelayUsageModel.DayUsage]
-
-    public static let recentDays = 7
-
-    public init(days: [RelayUsageDay], now: Date) {
-        let byDate = Dictionary(days.map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
-        history = RelayUsageLog.recentDates(now: now).map { RelayUsageModel.DayUsage(date: $0, usage: byDate[$0]) }
+/// 一台主機用量的長條圖內容(純值):期間內每天的收到與送出,加上標題數字(每天平均,或選到的那一天)。
+public struct RelayUsageChartContent: Equatable, Sendable {
+    public enum Period: Int, CaseIterable, Sendable {
+        case week = 7
+        case month = 30
     }
 
-    /// 已經排好的近 30 天(今天在前),給主機列用。
-    public init(history: [RelayUsageModel.DayUsage]) {
-        self.history = history
+    /// 收到與送出的則數。
+    public struct Counts: Equatable, Sendable {
+        public var received: Int
+        public var sent: Int
+        public var total: Int { received + sent }
     }
 
-    public var isEmpty: Bool { history.allSatisfy { $0.usage == nil } }
-
-    public var todayEstimate: Int? { history.first?.usage?.estimatedInboundMessages }
-
-    public var recentDaysWithData: [RelayUsageModel.DayUsage] { history.prefix(Self.recentDays).filter { $0.usage != nil } }
-
-    public struct Bar: Equatable, Identifiable, Sendable {
+    /// 一天;`counts` 為 `nil` 表示那天沒有讀到(不是 0)。
+    public struct Day: Equatable, Identifiable, Sendable {
+        /// UTC 日(`YYYY-MM-DD`)。
         public var date: String
-        public var estimate: Int?
+        public var counts: Counts?
         public var id: String { date }
     }
 
-    public var recentBars: [Bar] {
-        history.prefix(Self.recentDays).reversed().map { Bar(date: $0.date, estimate: $0.usage?.estimatedInboundMessages) }
+    /// 舊到新,今天在最後。
+    public let days: [Day]
+    /// 選到的那天;不在期間內就視為沒有選。
+    public let selected: Day?
+
+    /// - Parameter history: 近 30 天,今天在前(`RelayUsageModel.HostRow.history`)。
+    public init(history: [RelayUsageModel.DayUsage], period: Period, selectedDate: String? = nil) {
+        days = history.prefix(period.rawValue).reversed().map { day in
+            Day(date: day.date, counts: day.usage.map { Counts(received: $0.messagesReceived, sent: $0.messagesSent) })
+        }
+        selected = days.first { $0.date == selectedDate }
     }
 
-    public var recentDailyAverage: Int? {
-        let days = recentDaysWithData
-        guard let total = recentEstimate else { return nil }
-        return Int((Double(total) / Double(days.count)).rounded())
+    /// 每天平均,只算有讀到的日子;一天都沒有是 `nil`。總數是兩個方向各自四捨五入後相加,和圖例的數字對得起來。
+    public var dailyAverage: Counts? {
+        let read = days.compactMap(\.counts)
+        guard !read.isEmpty else { return nil }
+        func average(_ value: (Counts) -> Int) -> Int { Int((Double(read.reduce(0) { $0 + value($1) }) / Double(read.count)).rounded()) }
+        return Counts(received: average(\.received), sent: average(\.sent))
     }
 
-    public var recentEstimate: Int? {
-        let days = recentDaysWithData
-        return days.isEmpty ? nil : days.reduce(0) { $0 + ($1.usage?.estimatedInboundMessages ?? 0) }
+    /// 標題與圖例的數字:選到某天就是那天的(可能沒有資料),否則每天平均。
+    public var headline: Counts? { selected.map(\.counts) ?? dailyAverage }
+
+    /// 點一天:再點同一天取消。
+    public func selection(tapping date: String?) -> String? { date == selected?.date ? nil : date }
+
+    /// `YYYY-MM-DD` 換成這個日曆的同一天,圖表與標籤才不會因時區差一天。
+    public static func displayDate(_ date: String, calendar: Calendar = .current) -> Date? {
+        let parts = date.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 }
