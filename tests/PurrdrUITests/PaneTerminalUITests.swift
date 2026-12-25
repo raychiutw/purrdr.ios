@@ -301,8 +301,7 @@ final class PaneTerminalUITests: XCTestCase {
             screen.expectValue(containing: "Wrote export/ledger-2026-11.csv")
             XCTAssertTrue(UITestWait.until(timeout: 5) { !latest.exists }, "回到最新後按鈕沒有消失")
             // 之後要點終端機升起鍵盤:慣性捲動中的點擊只會停住捲動,所以這裡用拖到底停住再放開的拖曳,沒有慣性。
-            // 已知失敗(#1683,app 行為待修):即使沒有慣性,回看歷史後第一下點終端機也不會升起鍵盤、第二下才會;
-            // 舊寫法「沒升起就再點一次」把它蓋住了。這裡只點一次,修好 app 之前這一步會紅。
+            // 停住再放開不該啟動慣性,所以第一下點擊就要升起鍵盤(#1683)。
             app.scrollUntil(in: screen, maxDrags: 16, drag: {
                 screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(
                     forDuration: 0.05, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)),
