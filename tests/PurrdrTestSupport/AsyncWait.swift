@@ -93,7 +93,7 @@ public struct PollTimeoutError: Error, CustomStringConvertible {
 /// `condition` 為真的期間輪詢等待:一變成假就返回;超過 `limit` 丟 `PollTimeoutError`。
 ///
 /// 取代各測試自己寫的 `for … where … { try await Task.sleep }` 迴圈:輪詢只在這一處(#703)。
-/// 條件在呼叫端的隔離區(例如 `@MainActor` 測試)執行;所在的 task 被取消時立刻返回、不丟錯。
+/// 條件在呼叫端的隔離區(例如 `@MainActor` 測試)執行;條件還沒達成時所在的 task 被取消就丟 `CancellationError`。
 ///
 /// `limit` 只算「行程有在跑」的時間:CI 的 runner 整個被卡住時(曾一次停了近兩分鐘,所有輪詢同時錯過期限),
 /// 一次睡眠實際多出的時間超過容忍值就視為卡住,補回期限(與 UI 測試的 `UITestWait.until` 同一個做法);
@@ -104,7 +104,9 @@ public func pollWhile(
     _ condition: () async throws -> Bool
 ) async throws {
     let met = try await poll(limit: limit, interval: interval, isolation: isolation) { !(try await condition()) }
-    if !met, !Task.isCancelled { throw PollTimeoutError(what: what, limit: limit, fileID: fileID, line: line) }
+    guard !met else { return }
+    try Task.checkCancellation()  // 被取消:條件沒成立,不讓呼叫端帶著它往下跑。
+    throw PollTimeoutError(what: what, limit: limit, fileID: fileID, line: line)
 }
 
 /// 一直等到 `condition` 成立;規則同 `pollWhile`(逾時丟 `PollTimeoutError`)。各測試不要再自寫同名包裝。

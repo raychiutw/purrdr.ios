@@ -44,7 +44,7 @@ public final class SlashMenuModel {
     private var loadTask: Task<Void, Never>?
     private var backgroundTask: Task<Void, Never>?
     /// 進行中的背景重讀(測試用)。
-    package var backgroundReload: Task<Void, Never>? { backgroundTask }
+    package var backgroundReload: PendingWork? { backgroundTask.map(PendingWork.init) }
     /// 背景重讀的世代:取消或換新的之後,舊 task 結束時不清掉新的。
     private var backgroundGeneration = 0
     /// 清單的依據版本(`markStale()` 遞增)。

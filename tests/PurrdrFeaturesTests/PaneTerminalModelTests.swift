@@ -152,7 +152,7 @@ struct PaneTerminalModelTests {
         #expect(!model.isInteractive)
         #expect(model.bannerText == "This device is paired read-only. You can watch this pane but not type.")
         // 哨兵:resize 去抖跑完後放開控制;release 排在所有輸入之後,送完代表沒有別的輸入在路上。
-        await model.pendingResize?.value
+        await model.pendingResize?.wait()
         model.hangUp()
         await model.released()
         #expect(await connection.paneTerminalInputs.isEmpty)

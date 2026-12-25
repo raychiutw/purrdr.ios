@@ -172,7 +172,7 @@ struct PaneTerminalLeaveAndResumeTests {
         model.resume()
         model.viewDidResize(columns: 60, rows: 15)
         try await waitUntil { model.status == .connected }
-        await model.pendingResize?.value
+        await model.pendingResize?.wait()
         model.hangUp()
         await model.released()
 
@@ -193,12 +193,15 @@ struct PaneTerminalLeaveAndResumeTests {
 
         model.hangUp()
         model.resume()
-        // 哨兵:接回的工作排在前面,跑到第一個暫停點(若沒等舊連線,開連線的呼叫已排進假連線)。
+        // 讓接回的工作有機會跑到開連線(沒等舊連線時,開連線的呼叫會搶在放行之前);判斷靠下面的順序。
         await mainActorSentinel()
-        #expect(await connection.paneTerminalOpenings.count == 1, "舊連線的 release 還沒送完,不該先開新連線")
+        _ = await Task.detached { await connection.paneTerminalOpenings.count }.value
 
         await connection.releasePaneTerminalReleases()
+        try await waitUntil { await connection.paneTerminalOpenings.count == 2 }
+        // 第二筆是 release 送完、不是第二次開連線(release 本身可能被呼叫不只一次)。
+        let lifecycle = await connection.paneTerminalLifecycle
+        #expect(Array(lifecycle.prefix(2)) == ["open", "released"], "舊連線的 release 送完之前不該開新連線:\(lifecycle)")
         try await waitUntil { model.status == .connected }
-        #expect(await connection.paneTerminalOpenings.count == 2)
     }
 }

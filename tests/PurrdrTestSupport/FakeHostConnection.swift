@@ -721,8 +721,11 @@ public actor FakeHostConnection: HostConnection {
     /// Pane 終端機收到的 release 次數(結束、放開控制都算)。
     public private(set) var paneTerminalReleaseCount = 0
     func recordRelease() { paneTerminalReleaseCount += 1 }
+    /// 依發生順序的 `open` 與 `released`(release 送完,擋著的要放行後才算)。
+    public private(set) var paneTerminalLifecycle: [String] = []
 
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
+        paneTerminalLifecycle.append("open")
         paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover))
         guard !paneTerminalExpectations.isEmpty else { throw FakeHostConnectionError.unsupported }
         let expectation = paneTerminalExpectations.removeFirst()
@@ -739,6 +742,7 @@ public actor FakeHostConnection: HostConnection {
         let transport = FakePaneTerminalTransport(replayStub: expectation.replay, onReplayRequest: { await self.recordReplayRequest() }, onSend: { input in await self.record(input) }, onRelease: {
             await self.recordRelease()
             await self.waitWhileReleasesHeld()
+            await self.recordReleased()
             continuation.yield(.closed(.detached))
             continuation.finish()
         })
@@ -757,6 +761,8 @@ public actor FakeHostConnection: HostConnection {
         heldReleases = []
         waiting.forEach { $0.resume() }
     }
+
+    private func recordReleased() { paneTerminalLifecycle.append("released") }
 
     private func waitWhileReleasesHeld() async {
         guard holdsPaneTerminalReleases else { return }

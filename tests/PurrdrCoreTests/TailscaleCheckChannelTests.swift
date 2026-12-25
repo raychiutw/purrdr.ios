@@ -206,7 +206,7 @@ final class PromptLog: Sendable {
 
     /// 等到出現第一個提示。
     func firstPrompt() async throws -> TailscaleCheckPrompt {
-        _ = await pollUntil(interval: .milliseconds(20), isolation: nil) { prompts.compactMap({ $0 }).first != nil }
+        try await waitUntil(interval: .milliseconds(20)) { prompts.compactMap({ $0 }).first != nil }
         guard let prompt = prompts.compactMap({ $0 }).first else { throw PromptLogError.noPrompt }
         return prompt
     }

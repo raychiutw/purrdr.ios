@@ -492,7 +492,7 @@ public final class PlanUsageModel {
     }
 
     /// 進行中的查詢與定期重整(測試用)。
-    package var queryTask: Task<Void, Never>? { query }
+    package var queryTask: PendingWork? { query.map(PendingWork.init) }
     package var hasAutomaticRefresh: Bool { automaticRefresh != nil }
 
     /// 等進行中的查詢結束。

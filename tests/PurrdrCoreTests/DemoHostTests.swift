@@ -531,12 +531,6 @@ final class HeldSleeper: Sendable {
         }
     }
 
-    /// 等到有人要求等待，回傳要求的時間;逾時回 `nil`。
-    func waitForRequest(timeout: Duration = .seconds(30)) async -> Duration? {
-        _ = await pollUntil(limit: timeout, isolation: nil) { state.withLock { $0.requested } != nil }
-        return state.withLock { $0.requested }
-    }
-
     private func hold(_ duration: Duration) async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let resumesNow = state.withLock { state -> Bool in

@@ -216,7 +216,7 @@ struct PlanUsageModelTests {
         host.hold()
         let model = model()
         model.appeared()
-        #expect(await host.waitUntilHeld())
+        try await host.waitUntilHeld()
 
         // 兩次下拉都要在查詢還卡住時進來(晚於 release 就合法地開新查詢):immediate task 在 main actor 上
         // 同步跑到第一個暫停點,回來時兩次都已在等查詢。
@@ -236,12 +236,12 @@ struct PlanUsageModelTests {
         host.hold()
         let model = model()
         model.appeared()
-        #expect(await host.waitUntilHeld())
+        try await host.waitUntilHeld()
 
         let query = try #require(model.queryTask)
         model.disappeared()
         host.release()
-        await query.value
+        await query.wait()
 
         #expect(model.state == .loading)
     }
@@ -271,12 +271,12 @@ struct PlanUsageModelTests {
         host.hold()
         let model = model()
         model.appeared()
-        #expect(await host.waitUntilHeld())
+        try await host.waitUntilHeld()
 
         let query = try #require(model.queryTask)
         model.enteredBackground()
         host.release()
-        await query.value
+        await query.wait()
         #expect(model.state == .loading)
 
         model.disappeared()
@@ -508,8 +508,8 @@ final class FakePlanUsageHost: @unchecked Sendable {
     }
 
     /// 等到有讀取卡住。
-    func waitUntilHeld() async -> Bool {
-        await pollUntil { with { $0.waiting > 0 } }
+    func waitUntilHeld() async throws {
+        try await waitUntil { with { $0.waiting > 0 } }
     }
 
     private func read() async throws -> PlanUsage? {

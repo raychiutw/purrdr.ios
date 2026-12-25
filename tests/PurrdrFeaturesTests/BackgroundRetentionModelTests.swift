@@ -47,8 +47,10 @@ struct BackgroundRetentionModelTests {
         controller.didEnterBackground(isDeviceLocked: false)
         model.sceneDidEnterBackground(at: start)
         #expect(controller.isRetaining)
-        // 進背景當下不得有任何非同步動作(例如丟連線):排在 main actor 上的都先跑過,再問主機。
+        // 進背景當下不得有任何非同步動作(例如丟連線)。沒有可等的完成訊號(正確實作根本不開工作):
+        // 先走一趟同樣的路(main actor → 全域 → 假主機)再問,最後還會再斷言一次。
         await mainActorSentinel()
+        _ = await Task.detached { await linux.disconnectCount }.value
         #expect(await linux.disconnectCount == 0, "進背景當下就丟了連線")
         // 回前景的時刻取保留時間本身(剩餘 30 秒時是 25 秒):這一刻連線仍視為活著。
         let retention = BackgroundRetentionController.retentionSeconds(remaining: 30)

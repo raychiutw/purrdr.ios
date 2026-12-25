@@ -180,7 +180,7 @@ struct AgentSourceAnswerTests {
         host.beforeAnswer.withLock {
             $0 = {
                 host.push(.closed(id: "a", outcome: .answeredOnTerminal))
-                #expect(await pollUntil { await MainActor.run { model.board.cards.first?.resolution != nil } })
+                try await waitUntil { await MainActor.run { model.board.cards.first?.resolution != nil } }
             }
         }
 

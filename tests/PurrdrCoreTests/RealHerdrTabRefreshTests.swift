@@ -125,11 +125,9 @@ struct RealHerdrTabRefreshTests {
             "new-session", "-d", "-s", session, "-x", "200", "-y", "50",
             "env -u HERDR_ENV -u HERDR_SOCKET_PATH -u HERDR_PANE_ID herdr session attach \(session); sleep 3600",
         ])
-        let back = await pollUntil(limit: .seconds(15), interval: .milliseconds(200)) {
+        try await waitUntil(waitingFor: "herdr 重啟後回來", limit: .seconds(15), interval: .milliseconds(200)) {
             (try? run("/opt/homebrew/bin/herdr", ["--session", session, "tab", "list"]))?.isEmpty == false
         }
-        if back { return }
-        Issue.record("herdr 重啟後 15 秒內沒回來")
     }
 
     private static func run(_ executable: String, _ arguments: [String]) throws -> Data {

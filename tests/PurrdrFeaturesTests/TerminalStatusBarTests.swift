@@ -162,7 +162,7 @@ struct TerminalStatusBarCoalescingTests {
 
         await connection.releaseHeld()
         try await waitUntil { await connection.screenStateReads.count == 2 }
-        await model.statusBarReading?.value
+        await model.statusBarReading?.wait()
         try await waitUntil { model.statusBar != nil }
         #expect(model.statusBarReadCount == 2)
         #expect(await connection.screenStateReads.count == 2)
@@ -181,7 +181,7 @@ struct TerminalStatusBarCoalescingTests {
         model.hangUp()
         await connection.releaseHeld()
         try await waitUntil { await connection.screenStateReads.count == 1 }
-        await reading.value
+        await reading.wait()
 
         #expect(model.statusBar == nil)
         #expect(model.statusBarReadCount == 1)

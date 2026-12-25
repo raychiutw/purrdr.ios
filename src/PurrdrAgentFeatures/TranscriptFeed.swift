@@ -244,6 +244,9 @@ package final class TranscriptFeed {
 
     // MARK: - 讀取
 
+    /// 有沒有還沒被 `read` 用掉的先行定位。
+    package var hasPrefetchedLocate: Bool { prefetchedLocate != nil }
+
     /// 列表已知對話目標時,不等主機狀態回來就先找對話檔(#661)。已經定位過就不送;上一輪沒用到的結果丟掉(可能過時)。
     /// 之後 `read` 的目標相同就沿用結果,不同(session 換了)就丟掉重找。
     package func prefetchLocate(_ target: TranscriptTarget) {

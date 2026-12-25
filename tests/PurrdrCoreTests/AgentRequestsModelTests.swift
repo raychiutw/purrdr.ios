@@ -24,7 +24,7 @@ struct AgentRequestsModelTests {
         let actualAnswers: [HostServiceProtocol.QuestionActualAnswer]?
         let leftoverInput: Bool?
         let questionError: (any Error)?
-        let beforeAnswer = Mutex<(@Sendable () async -> Void)?>(nil)
+        let beforeAnswer = Mutex<(@Sendable () async throws -> Void)?>(nil)
         /// 結果不明後重讀清單的回覆;`nil` 是讀不到。
         let reread = Mutex<[HostServiceProtocol.AgentRequest]?>(nil)
         let rereads = Mutex<Int>(0)
@@ -81,7 +81,7 @@ struct AgentRequestsModelTests {
 
         func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append((agentRequestID, choice)) }
-            if let hook = beforeAnswer.withLock({ $0 }) { await hook() }
+            if let hook = beforeAnswer.withLock({ $0 }) { try await hook() }
             if let error = answerError.withLock({ $0 }) { throw error }
             if let receipt = receipt.withLock({ $0 }) { return receipt }
             return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 }, outcome: timedOut.withLock { $0 } ? .timedOut : nil)
@@ -382,7 +382,7 @@ struct AgentRequestsModelTests {
         host.beforeAnswer.withLock {
             $0 = { @Sendable in
                 host.push(.closed(id: "a", outcome: .answered))
-                #expect(await pollUntil { await model.board.cards.first?.resolution != nil })
+                try await waitUntil { await model.board.cards.first?.resolution != nil }
             }
         }
 

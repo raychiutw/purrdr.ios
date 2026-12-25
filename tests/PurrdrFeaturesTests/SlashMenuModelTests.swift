@@ -348,20 +348,20 @@ struct SlashMenuModelTests {
         await menu.load()
         try await waitUntil { await script.calls == 4 }
         #expect(await script.calls == 4, "首次一次加 2、5、15 秒三次重試")
-        await menu.backgroundReload?.value
+        await menu.backgroundReload?.wait()
         menu.refreshIfNeeded()
         #expect(menu.backgroundReload == nil, "預算用完,輪詢路徑不開背景重讀")
         #expect(await script.calls == 4, "輪詢路徑不得重開重試")
         menu.update(draft: "/")
         try await waitUntil { await script.calls == 8 }
         #expect(await script.calls == 8, "使用者打 / 再試一輪")
-        await menu.backgroundReload?.value
+        await menu.backgroundReload?.wait()
         menu.markStale()
         menu.refreshIfNeeded()
         try await waitUntil { await script.calls == 12 }
         #expect(await script.calls == 12, "依據改變重新有預算")
         menu.restartRetries()
-        await menu.backgroundReload?.value
+        await menu.backgroundReload?.wait()
         menu.refreshIfNeeded()
         try await waitUntil { await script.calls == 16 }
         #expect(await script.calls == 16, "聊天重新開始也還原預算")
@@ -407,7 +407,7 @@ struct SlashMenuModelTests {
         let reload = try #require(menu.backgroundReload)
         menu.cancelBackgroundReload()
         await gate.open()
-        await reload.value
+        await reload.wait()
         #expect(await script.calls == 2)
     }
 

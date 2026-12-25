@@ -13,12 +13,12 @@ struct ConversationReadableMessageTests {
 
     /// 依 `lines` 回應主機腳本的對話紀錄請求。
     static func answering(_ connection: FakeHostConnection, lines: [String]) async {
-        let offsets = lines.reduce(into: [0]) { $0.append($0.last! + $1.utf8.count + 1) }
-        let size = offsets.last!
+        let offsets = ConversationWorkingOpenTests.offsets(of: lines)
+        let size = offsets.last ?? 0
         await connection.serveTranscript(.init(
             locate: { _ in TranscriptFile(path: W.path, size: size) },
             window: { _, end, count, maxBytes in
-                let last = offsets.lastIndex { $0 <= end }!
+                let last = offsets.lastIndex { $0 <= end } ?? 0
                 var first = max(0, last - count)
                 while maxBytes > 0, first < last - 1, offsets[last] - offsets[first] > maxBytes { first += 1 }
                 return TranscriptChunk(start: offsets[first], end: offsets[last], lines: Array(lines[first..<last]))
@@ -127,7 +127,6 @@ struct ConversationReadableMessageTests {
         try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }  // 補讀在背景完成
         #expect(W.hasReadableMessage(model.items))
 
-        let before = try #require(model.cacheSnapshot()).messages.count
         var cursor = W.size
         for index in 300..<306 {
             let added = W.toolPair(index)
@@ -135,7 +134,10 @@ struct ConversationReadableMessageTests {
             try await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
             cursor = end
         }
-        try await waitUntil(waitingFor: "追加的工具步驟套用完") { (model.cacheSnapshot()?.messages.count ?? 0) >= before + 6 }
+        // 最後一組(index 305)進了快取就是整批追加套用完(每組一個追加,依序)。
+        try await waitUntil(waitingFor: "追加的工具步驟套用完") {
+            model.cacheSnapshot()?.messages.contains { $0.id.contains("0000000c0131") } == true
+        }
 
         #expect(W.hasReadableMessage(model.items), "追加工具步驟後補讀的訊息不見了")
     }

@@ -11,14 +11,13 @@ import Testing
 struct ActualSleepGuardTests {
     /// 路徑(相對於 tests/)→(出現次數, 留下的原因)。
     static let allowed: [String: (count: Int, reason: String)] = [
-        "PurrdrCoreTests/AsyncDefaultArgumentTests.swift": (3, "守門自己的範例字串與說明,不執行"),
         "PurrdrCoreTests/HTTPSAgentListLiveTests.swift": (1, "model 的多個週期迴圈壓短成 10 ms;立刻返回的替身會讓它們空轉"),
         "PurrdrCoreTests/HTTPSHostConnectionRaceTests.swift": (2, "模擬慢的送出、斷言後來的訊息沒有插隊;正確實作的結果與長短無關"),
         "PurrdrCoreTests/RealHerdrTabRefreshTests.swift": (3, "只在指定真 herdr 時跑;外部行程的變化沒有可等的訊號"),
         "PurrdrCoreTests/TrafficGuardTests.swift": (1, "真 socket 的靜止判定,沒有單一的完成訊號"),
         "PurrdrFeaturesTests/ConversationHostUpdatesTests.swift": (1, "假的輪詢間隔;立刻返回會空轉占住 main actor"),
         "PurrdrFeaturesTests/LiveActivityTrackerTests.swift": (1, "斷言沒有一直重算,需要一段觀察時間"),
-        "PurrdrTestSupport/AsyncWait.swift": (2, "共用輪詢的唯一一處與它的說明"),
+        "PurrdrTestSupport/AsyncWait.swift": (1, "共用輪詢的唯一一處"),
     ]
 
     /// PurrdrUITests 與 PurrdrIOSTests 的總數上限。
@@ -40,13 +39,74 @@ struct ActualSleepGuardTests {
 
     private static func isUnit(_ path: String) -> Bool { unitFolders.contains { path.hasPrefix($0) } }
 
+    /// 固定秒數等待的寫法(只看程式碼,註解與字串已去掉)。注入的假時鐘 `clock.sleep(x)` 不帶 `for:`／`until:`,不算。
+    private nonisolated(unsafe) static let sleepPattern =
+        /Task\.sleep|Thread\.sleep|usleep\(|asyncAfter\(|[cC]lock(\(\))?\.sleep\((for|until):|Clock\.(continuous|suspending)\.sleep/
+
+    /// 去掉 `//`、`/* */` 註解與字串內容(含多行與 `#` 原始字串;字串內插裡的程式碼一併略過)。
+    static func codeOnly(_ text: String) -> String {
+        let characters = Array(text.unicodeScalars)
+        var result = String.UnicodeScalarView()
+        var index = 0
+        func starts(_ token: String, at position: Int) -> Bool {
+            token.unicodeScalars.enumerated().allSatisfy { position + $0.offset < characters.count && characters[position + $0.offset] == $0.element }
+        }
+        while index < characters.count {
+            if starts("//", at: index) {
+                while index < characters.count, characters[index] != "\n" { index += 1 }
+            } else if starts("/*", at: index) {
+                var depth = 0
+                repeat {
+                    if starts("/*", at: index) { depth += 1; index += 2 }
+                    else if starts("*/", at: index) { depth -= 1; index += 2 }
+                    else { index += 1 }
+                } while depth > 0 && index < characters.count
+            } else if characters[index] == "#" || characters[index] == "\"" {
+                var hashes = 0
+                while index + hashes < characters.count, characters[index + hashes] == "#" { hashes += 1 }
+                guard index + hashes < characters.count, characters[index + hashes] == "\"" else {
+                    result.append(characters[index])
+                    index += 1
+                    continue
+                }
+                let quote = starts("\"\"\"", at: index + hashes) ? "\"\"\"" : "\""
+                let closing = quote + String(repeating: "#", count: hashes)
+                index += hashes + quote.count
+                while index < characters.count, !starts(closing, at: index) {
+                    index += hashes == 0 && characters[index] == "\\" ? 2 : 1
+                }
+                index += closing.count
+            } else {
+                result.append(characters[index])
+                index += 1
+            }
+        }
+        return String(result)
+    }
+
+    @Test("掃描規則:只算程式碼裡的固定等待")
+    func rule() {
+        let slept = "Task" + ".sleep(for: .seconds(1))"
+        let counted = [slept, "Thread" + ".sleep(forTimeInterval: 1)", "usle" + "ep(10)", "queue.asyncAf" + "ter(deadline: x) {}",
+                       "ContinuousClock().sle" + "ep(for: .seconds(1))", "clock.sle" + "ep(until: x)", "let a = \"x\"; " + slept]
+        for text in counted { #expect(Self.count(in: text) == 1, "應算一次:\(text)") }
+        let ignored = ["// " + slept, "/* " + slept + " */", "\"" + slept + "\"", "#\"a\"b " + slept + "\"#",
+                       "\"\"\"\n" + slept + "\n\"\"\"", "sleep: clock.sleep)", "try? await clock.sleep(.seconds(3))"]
+        for text in ignored { #expect(Self.count(in: text) == 0, "不該算:\(text)") }
+    }
+
+    private static func count(in text: String) -> Int {
+        // 快篩:沒有 sleep 或 asyncAfter 的檔不做去註解。
+        guard text.contains("sle" + "ep") || text.contains("asyncAf" + "ter") else { return 0 }
+        return codeOnly(text).matches(of: sleepPattern).count
+    }
+
     @Test("固定秒數等待只有登記過的那幾處;UI 與 iOS 測試不增加")
     func sleepCountDoesNotGrow() throws {
-        let tokens = ["Task" + "." + "sleep", "Thread" + "." + "sleep"]
         var unit: [String: Int] = [:]
         var others = 0
         for (path, text) in try Self.sources() {
-            let count = tokens.reduce(0) { $0 + text.components(separatedBy: $1).count - 1 }
+            let count = Self.count(in: text)
             guard count > 0 else { continue }
             if Self.isUnit(path) { unit[path] = count } else { others += count }
         }

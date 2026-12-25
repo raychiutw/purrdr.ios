@@ -15,7 +15,7 @@ struct DeviceApprovalsModelTests {
         /// 讀不到宣告的能力(`hostAdvertises` 回 `nil`):重連途中、連不上。
         let capabilitiesUnknown = Mutex<Bool>(false)
         let answerError = Mutex<(any Error)?>(nil)
-        let beforeAnswer = Mutex<(@Sendable () async -> Void)?>(nil)
+        let beforeAnswer = Mutex<(@Sendable () async throws -> Void)?>(nil)
         let reread = Mutex<[DeviceApprovalRequest]?>(nil)
         let rereads = Mutex<Int>(0)
         func pendingDeviceApprovals() async throws -> [DeviceApprovalRequest] {
@@ -42,7 +42,7 @@ struct DeviceApprovalsModelTests {
         }
         func answerDeviceApproval(id: String, approve: Bool, verificationCode: String?) async throws -> HostServiceProtocol.DeviceApprovalStatus {
             answers.withLock { $0.append((id, approve, verificationCode)) }
-            if let hook = beforeAnswer.withLock({ $0 }) { await hook() }
+            if let hook = beforeAnswer.withLock({ $0 }) { try await hook() }
             if let error = answerError.withLock({ $0 }) { throw error }
             return approve ? .approved : .denied
         }
@@ -470,7 +470,7 @@ struct DeviceApprovalsModelTests {
         host.beforeAnswer.withLock {
             $0 = { @Sendable in
                 host.push(.closed(id: "a", outcome: .approved))
-                #expect(await pollUntil { await model.pending.isEmpty })
+                try await waitUntil { await model.pending.isEmpty }
             }
         }
 

@@ -1237,6 +1237,9 @@ public final class ConversationModel {
         return updates.snapshot
     }
 
+    /// 輪詢有沒有先行送出定位(測試斷言「沒有」用)。
+    package var hasPrefetchedLocate: Bool { feed.hasPrefetchedLocate }
+
     /// 一次輪詢：快照(主機更新來源的，或自己讀)→ 綁定 session → 讀對話紀錄。
     public func poll() async {
         // 沒有新的列時也要記看不懂的核准種類(診斷)。
