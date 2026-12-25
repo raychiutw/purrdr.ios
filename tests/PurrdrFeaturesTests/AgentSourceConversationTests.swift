@@ -205,9 +205,9 @@ struct AgentSourceConversationTests {
         #expect(!requests[0].contains { $0.type == .agentSourcesChanged })
         #expect(requests[1] == [EventSubscription(.agentSourcesChanged)])
 
-        try await waitUntil { await setup.updates.isSubscribed }
+        try await waitUntil { setup.updates.isSubscribed }
         let reads = await setup.fake.typedCalls.filter { $0 == "readSnapshot" }.count
-        await setup.fake.send(.event(name: "agent_sources.changed", paneID: nil), toSubscription: 1)
+        try await setup.fake.send(.event(name: "agent_sources.changed", paneID: nil), toSubscription: 1)
         try await waitUntil { await setup.fake.typedCalls.filter { $0 == "readSnapshot" }.count > reads }
     }
 
@@ -217,7 +217,7 @@ struct AgentSourceConversationTests {
         defer { setup.task.cancel() }
 
         #expect(await setup.fake.subscribeRequests == [[EventSubscription(.agentSourcesChanged)]])
-        try await waitUntil { await setup.updates.isSubscribed }
+        try await waitUntil { setup.updates.isSubscribed }
         #expect(setup.updates.phase == .loaded)
     }
 
@@ -229,7 +229,7 @@ struct AgentSourceConversationTests {
         let setup = try await Self.run(snapshot, features: [], subscriptions: 1, expected: 2)
         defer { setup.task.cancel() }
         // 訂閱建立後才看紀錄:兩條訂閱是在同一步裡依序送出的。
-        try await waitUntil { await setup.updates.isSubscribed }
+        try await waitUntil { setup.updates.isSubscribed }
 
         #expect(await setup.fake.subscribeRequests == [[.agentStatusChanged(paneID: "w1:p1")] + EventSubscription.hostWide])
     }

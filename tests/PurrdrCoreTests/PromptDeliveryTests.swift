@@ -90,7 +90,7 @@ struct PromptDeliveryTests {
         // 28 秒期限在請求那一行寫出之後才到期:期限從通道開好起算,立刻到期會和寫入搶。
         let sleep: Sleep = { duration in
             guard duration == .seconds(28) else { return try await suspendUntilCancelled() }
-            _ = await host.waitForStdin(ofExecution: 0) { $0.stdinText.contains("\n") }
+            _ = try await host.waitForStdin(ofExecution: 0) { $0.stdinText.contains("\n") }
         }
         await host.expect(Self.bridge, reply: Self.silent)
         // 若有重送或補 Enter,這些預期會被吃掉。
@@ -101,7 +101,7 @@ struct PromptDeliveryTests {
 
         #expect(outcome == .unconfirmed(.connectionLost))
         // 通道在交出結果之後才關(背景),等它關好。
-        #expect(await host.waitUntilClosed(execution: 0))
+        #expect(try await host.waitUntilClosed(execution: 0))
         let executions = await host.executions
         #expect(executions.count == 1)
         #expect(executions.first?.stdinText.contains(#""method":"agent.prompt""#) == true)

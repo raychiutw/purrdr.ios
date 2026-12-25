@@ -111,9 +111,9 @@ struct SSHConnectionAdditionTests {
         let approvals = DeviceApprovalsModel(host: approvalHost, claims: model.connectionAdditions.approvalClaims(forHost: host.id))
         let watching = Task { await approvals.observe() }
         defer { watching.cancel() }
-        await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
+        try await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
         approvalHost.push(.snapshot([]))
-        await RelayPairingModelTests.waitUntil { approvals.isLive }
+        try await waitUntil { approvals.isLive }
         let addition = try #require(model.connectionAdditions.begin(method, on: host))
         let form = try #require(addition.sshForm)
         Self.fill(form)
@@ -122,11 +122,11 @@ struct SSHConnectionAdditionTests {
             form.password = "hunter2"
         }
         let testing = Task { await form.test() }
-        await pollWhile { addition.phase != .connecting }
+        try await pollWhile { addition.phase != .connecting }
         #expect(addition.phase == .connecting)
 
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
-        await pollWhile { approvals.pending.count != 1 }
+        try await pollWhile { approvals.pending.count != 1 }
 
         #expect(approvals.actionable.map(\.id) == ["ipad"])
         addition.cancel()

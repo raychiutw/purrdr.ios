@@ -106,7 +106,7 @@ struct FakeHostConnectionTypedStubTests {
         await connection.hold("pane.read")
 
         let read = Task { try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text) }
-        await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
+        try await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
         await connection.releaseHeld()
 
         #expect(try await read.value == "screen")
@@ -121,10 +121,10 @@ struct FakeHostConnectionTypedStubTests {
         var iterator = events.makeAsyncIterator()
         #expect(try await iterator.next() == .subscriptionStarted)
 
-        await connection.send(.event(name: "workspace_updated", paneID: nil), toSubscription: 0)
+        try await connection.send(.event(name: "workspace_updated", paneID: nil), toSubscription: 0)
         #expect(try await iterator.next() == .event(name: "workspace_updated", paneID: nil))
 
-        await connection.finish(subscription: 0, throwing: HerdrError.herdr(code: "events_lost", message: "lost"))
+        try await connection.finish(subscription: 0, throwing: HerdrError.herdr(code: "events_lost", message: "lost"))
         await #expect(throws: HerdrError.herdr(code: "events_lost", message: "lost")) { _ = try await iterator.next() }
 
         #expect(await connection.subscribeRequests.count == 1)

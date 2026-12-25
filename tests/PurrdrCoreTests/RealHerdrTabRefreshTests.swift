@@ -143,9 +143,6 @@ struct RealHerdrTabRefreshTests {
     }
 
     private static func wait(_ what: String, timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async throws {
-        guard await pollUntil(limit: timeout, interval: .milliseconds(50), condition) else {
-            Issue.record("等不到:\(what)")
-            throw CancellationError()
-        }
+        try await waitUntil(waitingFor: what, limit: timeout, interval: .milliseconds(50), condition)
     }
 }

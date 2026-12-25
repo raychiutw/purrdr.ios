@@ -30,11 +30,6 @@ struct YouShouldKnowPollingTests {
         func restore() async throws {}
     }
 
-    private func waitUntil(_ condition: () async -> Bool) async throws {
-        await pollWhile { !(await condition()) }
-        #expect(await condition())
-    }
-
     @Test("第二次讀帶上次讀到的版本;主機回沒變時註記照舊")
     func secondReadCarriesKnownVersion() async throws {
         let host = CountingHost()

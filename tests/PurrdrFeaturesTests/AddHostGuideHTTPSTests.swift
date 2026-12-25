@@ -71,13 +71,13 @@ struct AddHostGuideHTTPSTests {
         model.pairingCode = "K7QM-2XPA"
         model.advance()
         let testing = Task { await model.testConnection() }
-        await pollWhile(interval: .milliseconds(5)) { !model.phase.isAwaitingApproval }
+        try await pollWhile(interval: .milliseconds(5)) { !model.phase.isAwaitingApproval }
 
         model.back()
         testing.cancel()
         await testing.value
 
-        await pollWhile { http.revokeCount < 1 }
+        try await pollWhile { http.revokeCount < 1 }
         #expect(http.revokedTokens == ["token-new"])
         #expect(http.pairCount == 1)
     }

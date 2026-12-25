@@ -53,7 +53,7 @@ struct HostUpdatesTests {
     /// 之後對「沒有多餘請求」的斷言就是確定的，不靠等多久。`before` 是送哨兵前已有的請求數。
     static func barrier(_ connection: FakeHostConnection, before: Int, subscription: Int = 0) async throws {
         await connection.expect(.snapshot, wire: snapshot)
-        await connection.send(event: workspaceUpdated, toSubscription: subscription)
+        try await connection.send(event: workspaceUpdated, toSubscription: subscription)
         try await waitUntil { await connection.requests.count == before + 1 }
     }
 
@@ -88,9 +88,9 @@ struct HostUpdatesTests {
         #expect(subscribe.contains("tab.renamed"))
         #expect(subscribe.contains("workspace.renamed"))
 
-        await connection.send(event: Data(#"{"event":"tab_renamed","data":{"type":"tab_renamed","tab_id":"w1:tA","workspace_id":"w1","label":"tests"}}"#.utf8), toSubscription: 0)
+        try await connection.send(event: Data(#"{"event":"tab_renamed","data":{"type":"tab_renamed","tab_id":"w1:tA","workspace_id":"w1","label":"tests"}}"#.utf8), toSubscription: 0)
         try await waitUntil { await connection.requests.count == 4 }
-        await connection.send(event: Data(#"{"event":"workspace_renamed","data":{"type":"workspace_renamed","workspace_id":"w1","label":"Budget"}}"#.utf8), toSubscription: 0)
+        try await connection.send(event: Data(#"{"event":"workspace_renamed","data":{"type":"workspace_renamed","workspace_id":"w1","label":"Budget"}}"#.utf8), toSubscription: 0)
         try await waitUntil { await connection.requests.count == 5 }
         #expect(await Self.methods(connection).suffix(2) == ["session.snapshot", "session.snapshot"])
     }
@@ -106,9 +106,9 @@ struct HostUpdatesTests {
         defer { task.cancel() }
         try await waitUntil { await connection.requests.count == 3 }
 
-        await connection.send(event: Self.statusChanged(), toSubscription: 0)
+        try await connection.send(event: Self.statusChanged(), toSubscription: 0)
         try await waitUntil { await connection.requests.count == 4 }
-        await connection.send(event: Self.statusChanged("w1:pA"), toSubscription: 0)
+        try await connection.send(event: Self.statusChanged("w1:pA"), toSubscription: 0)
         try await waitUntil { await connection.requests.count == 5 }
         try await Self.barrier(connection, before: 5)
 
@@ -127,11 +127,11 @@ struct HostUpdatesTests {
         try await waitUntil { await connection.requests.count == 3 }
 
         await connection.hold("session.snapshot")
-        await connection.send(event: Self.statusChanged(), toSubscription: 0)
+        try await connection.send(event: Self.statusChanged(), toSubscription: 0)
         try await waitUntil { await connection.heldCount == 1 }
         let receivedBefore = updates.eventsReceived
         for paneID in ["w1:pA", "w1:p6", "w1:pB"] {
-            await connection.send(event: Self.statusChanged(paneID), toSubscription: 0)
+            try await connection.send(event: Self.statusChanged(paneID), toSubscription: 0)
         }
         try await waitUntil { await MainActor.run { updates.eventsReceived >= receivedBefore + 3 } }
         #expect(updates.hasQueuedResync)
@@ -154,10 +154,10 @@ struct HostUpdatesTests {
         try await waitUntil { await connection.requests.count == 3 }
 
         await connection.hold("session.snapshot")
-        await connection.send(event: Self.workspaceUpdated, toSubscription: 0)
+        try await connection.send(event: Self.workspaceUpdated, toSubscription: 0)
         try await waitUntil { await connection.heldCount == 1 }
         let receivedBefore = updates.eventsReceived
-        for _ in 0..<20 { await connection.send(event: Self.workspaceUpdated, toSubscription: 0) }
+        for _ in 0..<20 { try await connection.send(event: Self.workspaceUpdated, toSubscription: 0) }
         // 送出的事件要全部被處理完才放行:遲到的事件會在放行後多觸發一次讀取(#719)。
         try await waitUntil { await MainActor.run { updates.eventsReceived >= receivedBefore + 20 } }
         await connection.releaseHeld()
@@ -180,10 +180,10 @@ struct HostUpdatesTests {
         defer { task.cancel() }
         try await waitUntil { await connection.requests.count == 3 }
 
-        await connection.send(event: Self.layoutUpdated, toSubscription: 0)
+        try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
         try await waitUntil { await connection.requests.count == 4 }
         try await waitUntil { await sleeper.requested == [HostUpdates.layoutMinimumInterval] }
-        for _ in 0..<30 { await connection.send(event: Self.layoutUpdated, toSubscription: 0) }
+        for _ in 0..<30 { try await connection.send(event: Self.layoutUpdated, toSubscription: 0) }
         try await Task.sleep(for: .milliseconds(200))
 
         #expect(await connection.requests.count == 4, "限速期間讀了快照")
@@ -200,9 +200,9 @@ struct HostUpdatesTests {
         try await waitUntil { await connection.requests.count == 3 }
 
         await connection.hold("session.snapshot")
-        await connection.send(event: Self.layoutUpdated, toSubscription: 0)
+        try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
         try await waitUntil { await connection.heldCount == 1 }
-        for _ in 0..<5 { await connection.send(event: Self.layoutUpdated, toSubscription: 0) }
+        for _ in 0..<5 { try await connection.send(event: Self.layoutUpdated, toSubscription: 0) }
         try await waitUntil { await MainActor.run { updates.hasQueuedResync } }
         await connection.releaseHeld()
         try await waitUntil { await connection.requests.count == 5 }
@@ -220,9 +220,9 @@ struct HostUpdatesTests {
         let (_, task) = Self.start(connection, sleep: sleeper.sleep)
         defer { task.cancel() }
         try await waitUntil { await connection.requests.count == 3 }
-        await connection.send(event: Self.statusChanged(), toSubscription: 0)
+        try await connection.send(event: Self.statusChanged(), toSubscription: 0)
         try await waitUntil { await connection.requests.count == 4 }
-        await connection.send(event: Self.statusChanged("w1:pA"), toSubscription: 0)
+        try await connection.send(event: Self.statusChanged("w1:pA"), toSubscription: 0)
         try await waitUntil { await connection.requests.count == 5 }
         #expect(await sleeper.requested.isEmpty)
     }
@@ -237,11 +237,11 @@ struct HostUpdatesTests {
         let (_, task) = Self.start(connection, sleep: sleeper.sleep)
         defer { task.cancel() }
         try await waitUntil { await connection.requests.count == 3 }
-        await connection.send(event: Self.layoutUpdated, toSubscription: 0)
+        try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
         try await waitUntil { await connection.requests.count == 4 }
         try await waitUntil { await sleeper.requested == [HostUpdates.layoutMinimumInterval] }
 
-        await connection.send(event: Self.statusChanged(), toSubscription: 0)
+        try await connection.send(event: Self.statusChanged(), toSubscription: 0)
 
         try await waitUntil { await connection.requests.count == 5 }
     }
@@ -264,7 +264,7 @@ struct HostUpdatesTests {
         defer { task.cancel() }
         try await waitUntil { await connection.requests.count == 3 }
 
-        await connection.send(event: Self.eventsLost, toSubscription: 0)
+        try await connection.send(event: Self.eventsLost, toSubscription: 0)
 
         try await waitUntil { await connection.requests.count == 5 }
         try await Self.barrier(connection, before: 5, subscription: 1)
@@ -286,7 +286,7 @@ struct HostUpdatesTests {
         defer { task.cancel() }
         try await waitUntil { await connection.requests.count == 3 }
 
-        await connection.finish(subscription: 0)
+        try await connection.finish(subscription: 0)
 
         try await waitUntil { await connection.requests.count == 5 }
         try await Self.barrier(connection, before: 5, subscription: 1)
@@ -311,7 +311,7 @@ struct HostUpdatesTests {
         defer { task.cancel() }
         try await waitUntil { await connection.requests.count == 3 }
 
-        await connection.finish(subscription: 0)
+        try await connection.finish(subscription: 0)
 
         try await waitUntil { await connection.requests.count == 7 }
         #expect(await Self.methods(connection).suffix(4) == ["events.subscribe", "session.snapshot", "events.subscribe", "session.snapshot"])
@@ -392,9 +392,9 @@ struct HostUpdatesTests {
         #expect(current??.status != .blocked)
 
         // 第一個事件的快照沒變(不給),第二個變成 blocked。
-        await connection.send(event: Self.statusChanged(), toSubscription: 0)
+        try await connection.send(event: Self.statusChanged(), toSubscription: 0)
         try await waitUntil { await connection.requests.count == 4 }
-        await connection.send(event: Self.statusChanged(status: "blocked"), toSubscription: 0)
+        try await connection.send(event: Self.statusChanged(status: "blocked"), toSubscription: 0)
 
         let changed = await changes.next()
         #expect(changed??.status == .blocked)
@@ -481,7 +481,7 @@ struct HostUpdatesPeriodicResyncTests {
         ticks.fire()
         try await waitUntil { await connection.requests.count == 4 }
         await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
-        await connection.send(event: HostUpdatesTests.workspaceUpdated, toSubscription: 0)
+        try await connection.send(event: HostUpdatesTests.workspaceUpdated, toSubscription: 0)
         try await waitUntil { await connection.requests.count == 5 }
 
         #expect(!flag.isSet)
@@ -515,7 +515,7 @@ struct HostUpdatesPeriodicResyncTests {
         try await waitUntil { await MainActor.run { updates.isSubscribed } }
 
         await connection.hold("session.snapshot")
-        await connection.send(event: HostUpdatesTests.statusChanged(), toSubscription: 0)
+        try await connection.send(event: HostUpdatesTests.statusChanged(), toSubscription: 0)
         try await waitUntil { await connection.heldCount == 1 }
         ticks.fire()
         try await Task.sleep(for: .milliseconds(100))
@@ -544,7 +544,7 @@ struct HostUpdatesPeriodicResyncTests {
         await connection.releaseHeld()
         try await waitUntil { await connection.requests.count == 4 }
         await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
-        await connection.send(event: HostUpdatesTests.workspaceUpdated, toSubscription: 0)
+        try await connection.send(event: HostUpdatesTests.workspaceUpdated, toSubscription: 0)
         try await waitUntil { await connection.requests.count == 5 }
 
         #expect(await HostUpdatesTests.methods(connection).filter { $0 == "session.snapshot" }.count == 4)

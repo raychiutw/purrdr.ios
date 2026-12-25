@@ -72,17 +72,17 @@ enum ConversationSetup {
     /// 這個聊天有一張等待中、只能到終端機回答的提問(主機讀不懂畫面時送來的 `terminal_only`,或 hook 的選項太多)。
     /// 先輪詢一次(`kind` 的 Agent、狀態 blocked)。回傳的 task 持續訂閱請求,測試結束時取消。
     @discardableResult
-    static func openTerminalOnlyQuestion(_ setup: Setup, kind: String = "claude") async -> Task<Void, Never> {
+    static func openTerminalOnlyQuestion(_ setup: Setup, kind: String = "claude") async throws -> Task<Void, Never> {
         let host = ConversationDenyReasonSendTests.Host(features: ["agent_requests", "agent_questions", "screen_requests"])
         let requests = AgentRequestsModel(host: host)
         setup.model.agentRequests = requests
         let observing = Task { await requests.observe() }
-        await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
+        try await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
         let question = HostServiceProtocol.AgentRequest(
             agentRequestId: "q1", kind: .question, paneId: paneID, sessionId: "s", openedAt: 1,
             question: .init(questions: [.init(question: "Which?", options: [], multiSelect: false)], terminalOnly: true), source: .screen)
         host.push(.snapshot([question]))
-        await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
         await expectPoll(setup, kind: kind, screen: nil)
         await setup.model.poll()
         return observing

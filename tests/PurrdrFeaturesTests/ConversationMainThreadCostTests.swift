@@ -49,12 +49,12 @@ struct ConversationMainThreadCostTests {
         for index in 5_000..<(5_000 + pairs) {
             let added = W.toolPair(index)
             let end = cursor + added.reduce(0) { $0 + $1.utf8.count + 1 }
-            await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
+            try await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
             cursor = end
         }
         // 不靠固定睡眠:等到追蹤事件都套用(訊息數到齊;游標是主機給的不透明字串)再取快照。
         let lastID = Self.toolCallID(index: 5_000 + pairs - 1)
-        try await waitUntil { await Self.contains(model.cacheSnapshot(), toolCallID: lastID) }
+        try await waitUntil { Self.contains(model.cacheSnapshot(), toolCallID: lastID) }
         return (model, chat)
     }
 
@@ -81,12 +81,12 @@ struct ConversationMainThreadCostTests {
         for index in 400..<410 {
             let added = W.toolPair(index)
             let end = cursor + added.reduce(0) { $0 + $1.utf8.count + 1 }
-            await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
+            try await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
             cursor = end
         }
         // 等到 10 組都套用(訊息數到齊);節流時鐘是固定的 TestClock,所以第一次寫入後的追加一律只標記未寫入。
         let lastID = Self.toolCallID(index: 409)
-        try await waitUntil { await Self.contains(model.cacheSnapshot(), toolCallID: lastID) }
+        try await waitUntil { Self.contains(model.cacheSnapshot(), toolCallID: lastID) }
         #expect(await cache.saves <= savesAfterOpen + 1, "10 則追加不該各存一次")
         #expect(model.cacheIsDirty)
 

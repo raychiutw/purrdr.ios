@@ -1,3 +1,4 @@
+import PurrdrTestSupport
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
@@ -32,7 +33,7 @@ struct HTTPSAgentListLiveTests {
         service.update { $0.agentsReply = .statuses(["w1:p6": "blocked"]) }
         await service.dropConnections()
 
-        try await waitUntil { await Self.status(of: "w1:p6", in: model) == .blocked }
+        try await waitUntil { Self.status(of: "w1:p6", in: model) == .blocked }
         try await waitUntil { service.openStreams.count == 1 }
         #expect(model.phase == .loaded)
         #expect(service.log.connections == 2)
@@ -50,7 +51,7 @@ struct HTTPSAgentListLiveTests {
         service.update { $0.agentsReply = .statuses(["w1:p6": "blocked"]) }
         service.pushEvent("pane_agent_status_changed", paneID: "w1:p6")
 
-        try await waitUntil { await Self.status(of: "w1:p6", in: model) == .blocked }
+        try await waitUntil { Self.status(of: "w1:p6", in: model) == .blocked }
         #expect(service.log.connections == 1)
     }
 

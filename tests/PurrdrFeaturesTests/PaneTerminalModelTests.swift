@@ -51,11 +51,6 @@ struct PaneTerminalModelTests {
     /// 非同步對齊的等待上限(見 `asyncWaitLimit`)。
     static let timeout = asyncWaitLimit
 
-    /// 等非同步工作把狀態推到位。逾時就讓後面的 `#expect` 失敗。
-    static func eventually(_ condition: () async -> Bool) async {
-        _ = await pollUntil(limit: timeout) { await condition() }
-    }
-
     /// 以 SwiftTerm 的 headless 模擬器當畫面，驗證 frame 真的畫得出來。
     final class Screen: TerminalDelegate {
         lazy var terminal: Terminal = {
@@ -101,20 +96,20 @@ struct PaneTerminalModelTests {
     static func connected(
         _ host: FakeHost, debounce: Duration = .milliseconds(30),
         sleep: @escaping Sleep = RecordingSleeper().sleep
-    ) async -> PaneTerminalModel {
+    ) async throws -> PaneTerminalModel {
         await host.expect(control(), reply: FakeReply(keepsOpen: true))
         let model = makeModel(host, debounce: debounce, sleep: sleep)
         model.viewDidResize(columns: 40, rows: 12)
-        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        _ = try await host.waitForExecutions(1, timeout: Self.timeout)
         await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson")[0] + [0x0A]), toExecution: 0)
-        await eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         return model
     }
 
     // MARK: - 連線與畫面
 
     @Test("畫面回報格數前不開連線;回報後以該格數開 control(不帶 --takeover),錄製的 frame 畫進模擬器")
-    func connectsAfterSizeAndRendersFrames() async {
+    func connectsAfterSizeAndRendersFrames() async throws {
         let host = FakeHost()
         await host.expect(Self.control(), reply: FakeReply(keepsOpen: true))
         let model = Self.makeModel(host)
@@ -126,9 +121,9 @@ struct PaneTerminalModelTests {
         model.viewDidResize(columns: 40, rows: 12)
         #expect(model.status == .connecting)
         #expect(model.statusText == "Connecting…")
-        #expect(await host.waitForExecutions(1, timeout: Self.timeout) == 1)
+        #expect(try await host.waitForExecutions(1, timeout: Self.timeout) == 1)
         await Self.replay("01-handshake-echo-release.stdout.ndjson", on: host, finish: false)
-        await Self.eventually { screen.lines.contains("hello-world") }
+        try await waitUntil { screen.lines.contains("hello-world") }
 
         #expect(model.status == .connected)
         #expect(model.statusText == "Connected")
@@ -137,7 +132,7 @@ struct PaneTerminalModelTests {
     }
 
     @Test("唯讀裝置(HTTPS 以 observe 接上):畫面照常更新，但按鍵、貼上、捲動、resize 都不送，並說明只能看")
-    func readOnlyDeviceCanOnlyWatch() async {
+    func readOnlyDeviceCanOnlyWatch() async throws {
         let connection = FakeHostConnection()
         await connection.expectPaneTerminal(replaying: "01-handshake-echo-release.stdout.ndjson", readOnly: true)
         let model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "w1:p1", title: "Tidy up the CSV export",
@@ -146,7 +141,7 @@ struct PaneTerminalModelTests {
         model.attach { screen.feed($0) }
 
         model.viewDidResize(columns: 40, rows: 12)
-        await Self.eventually { screen.lines.contains("hello-world") }
+        try await waitUntil { screen.lines.contains("hello-world") }
         model.type(Data("x".utf8))
         model.press(.escape)
         model.paste("echo hi")
@@ -162,7 +157,7 @@ struct PaneTerminalModelTests {
     }
 
     @Test("中文、emoji 寬字元與組合字元畫在正確的格子")
-    func rendersWideCharacters() async {
+    func rendersWideCharacters() async throws {
         let host = FakeHost()
         await host.expect(Self.control(), reply: FakeReply(keepsOpen: true))
         let model = Self.makeModel(host)
@@ -170,10 +165,10 @@ struct PaneTerminalModelTests {
         model.attach { screen.feed($0) }
 
         model.viewDidResize(columns: 40, rows: 12)
-        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        _ = try await host.waitForExecutions(1, timeout: Self.timeout)
         await Self.replay("07-unicode-colors.stdout.ndjson", on: host, finish: false)
         // 「中文輸入」在第 6 個 frame、`echo pasted` 在第 8 個:等到後者，否則高負載時會比 frame 早檢查。
-        await Self.eventually { screen.lines[9] == "$ echo pasted" }
+        try await waitUntil { screen.lines[9] == "$ echo pasted" }
 
         // 寬字元各佔兩格、組合字元與基底同一格，後面的字沒有被擠歪。
         #expect(screen.lines[6] == "中文 🐱 é x")
@@ -182,15 +177,15 @@ struct PaneTerminalModelTests {
     }
 
     @Test("模擬器還沒接上前到達的 frame 先暫存，接上時依序補畫")
-    func buffersFramesUntilAttached() async {
+    func buffersFramesUntilAttached() async throws {
         let host = FakeHost()
         await host.expect(Self.control(), reply: FakeReply(keepsOpen: true))
         let model = Self.makeModel(host)
         model.viewDidResize(columns: 40, rows: 12)
-        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        _ = try await host.waitForExecutions(1, timeout: Self.timeout)
         // 整段回放(含結尾的 terminal.closed):事件依序處理，狀態變成中斷時，之前的 frame 一定都已暫存。
         await Self.replay("01-handshake-echo-release.stdout.ndjson", on: host)
-        await Self.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
         #expect(model.status == .disconnected)
 
         let screen = Screen()
@@ -202,23 +197,23 @@ struct PaneTerminalModelTests {
     // MARK: - 結束、被拒、接管、重新連線
 
     @Test("已有別的 client 在操作 → 顯示被佔用並提供「接管」;接管以 --takeover 重開")
-    func rejectedOffersTakeover() async {
+    func rejectedOffersTakeover() async throws {
         let host = FakeHost()
         await host.expect(Self.control(), reply: FakeReply(keepsOpen: true))
         await host.expect(Self.control(takeover: true), reply: FakeReply(keepsOpen: true))
         let model = Self.makeModel(host)
         model.viewDidResize(columns: 40, rows: 12)
-        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        _ = try await host.waitForExecutions(1, timeout: Self.timeout)
 
         await Self.replay("06-takeover-B.stdout.ndjson", on: host)
-        await Self.eventually { model.status == .inUse }
+        try await waitUntil { model.status == .inUse }
 
         #expect(model.status == .inUse)
         #expect(model.canTakeOver)
         #expect(!model.canReconnect)
 
         model.takeOver()
-        #expect(await host.waitForExecutions(2, timeout: Self.timeout) == 2)
+        #expect(try await host.waitForExecutions(2, timeout: Self.timeout) == 2)
         #expect(await host.executions.map(\.command) == [Self.control(), Self.control(takeover: true)])
         #expect(model.status == .connecting)
     }
@@ -240,45 +235,45 @@ struct PaneTerminalModelTests {
         (.detached, .disconnected),
         (.unknown, .disconnected),
     ])
-    func closeCodeDrivesStatus(reason: TerminalCloseReason, status: TerminalStatus) async {
+    func closeCodeDrivesStatus(reason: TerminalCloseReason, status: TerminalStatus) async throws {
         let model = await Self.modelEnding(with: .closed(reason))
-        await Self.eventually { model.status == status }
+        try await waitUntil { model.status == status }
         #expect(model.status == status)
     }
 
     @Test("failed 的 code:herdr 沒裝 → 白話說明;主機沒宣告 → 請更新主機服務;其餘 → 一般說明,都不秀 stderr")
-    func failedCodeDrivesMessage() async {
+    func failedCodeDrivesMessage() async throws {
         let missing = await Self.modelEnding(with: .failed(.herdrNotInstalled, exitCode: 127, message: "raw stderr"))
-        await Self.eventually { if case .unavailable = missing.status { true } else { false } }
+        try await waitUntil { if case .unavailable = missing.status { true } else { false } }
         #expect(missing.status == .unavailable(String(localized: "herdr isn’t installed on this host.")))
 
         let old = await Self.modelEnding(with: .failed(.hostUpdateRequired, exitCode: 127, message: "raw stderr"))
-        await Self.eventually { if case .unavailable = old.status { true } else { false } }
+        try await waitUntil { if case .unavailable = old.status { true } else { false } }
         #expect(old.status == .unavailable(String(localized: "Update the host service to see why this pane couldn’t open.")))
 
         let other = await Self.modelEnding(with: .failed(.unknown, exitCode: 3, message: "raw stderr"))
-        await Self.eventually { if case .unavailable = other.status { true } else { false } }
+        try await waitUntil { if case .unavailable = other.status { true } else { false } }
         #expect(other.status == .unavailable(String(localized: "Couldn’t open this Pane.")))
     }
 
     @Test("failed 的 stderr 不當主句,放進預設收起的詳細資訊;重新連線後清掉")
-    func failedKeepsHostMessageAsDetails() async {
+    func failedKeepsHostMessageAsDetails() async throws {
         let model = await Self.modelEnding(with: .failed(.unknown, exitCode: 3, message: "  herdr: cannot connect\n"))
-        await Self.eventually { if case .unavailable = model.status { true } else { false } }
+        try await waitUntil { if case .unavailable = model.status { true } else { false } }
         #expect(model.bannerText == String(localized: "Couldn’t open this Pane."))
         #expect(model.bannerDetails == "herdr: cannot connect")
 
         let empty = await Self.modelEnding(with: .failed(.unknown, exitCode: 3, message: " "))
-        await Self.eventually { if case .unavailable = empty.status { true } else { false } }
+        try await waitUntil { if case .unavailable = empty.status { true } else { false } }
         #expect(empty.bannerDetails == nil)
     }
 
     @Test("原因不明的結束:仍可重新連線,但文字與一般斷線不同")
-    func unknownCloseHasDistinctText() async {
+    func unknownCloseHasDistinctText() async throws {
         let unknown = await Self.modelEnding(with: .closed(.unknown))
-        await Self.eventually { unknown.status == .disconnected }
+        try await waitUntil { unknown.status == .disconnected }
         let detached = await Self.modelEnding(with: .closed(.detached))
-        await Self.eventually { detached.status == .disconnected }
+        try await waitUntil { detached.status == .disconnected }
 
         #expect(unknown.canReconnect)
         #expect(unknown.statusText == String(localized: "Connection Ended"))
@@ -288,25 +283,25 @@ struct PaneTerminalModelTests {
     }
 
     @Test("程式結束(exited):狀態是已結束,並放開控制(送出 release)")
-    func exitedReleasesControl() async {
+    func exitedReleasesControl() async throws {
         let connection = FakeHostConnection()
         await connection.expectPaneTerminal(replaying: "01-handshake-echo-release.stdout.ndjson", ending: .closed(.exited))
         let model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "w1:p1", title: "Tidy up the CSV export",
                                       resizeDebounce: .zero, sleep: { _ in })
         model.viewDidResize(columns: 40, rows: 12)
-        await Self.eventually { model.status == .ended }
-        await Self.eventually { await connection.paneTerminalReleaseCount >= 1 }
+        try await waitUntil { model.status == .ended }
+        try await waitUntil { await connection.paneTerminalReleaseCount >= 1 }
 
         #expect(model.status == .ended)
         #expect(await connection.paneTerminalReleaseCount >= 1)
     }
 
     @Test("unknown 記一筆診斷類別(只有類別)")
-    func unknownReasonIsRecorded() async {
+    func unknownReasonIsRecorded() async throws {
         let recorded = Mutex<[DiagnosticEvent]>([])
         let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
         let model = await Self.modelEnding(with: .closed(.unknown), events: events)
-        await Self.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
         await events.flush()
         let kinds = recorded.withLock { $0 }.compactMap { event -> String? in
             if case .interpretationUnknown(let kind, _) = event { kind } else { nil }
@@ -315,28 +310,28 @@ struct PaneTerminalModelTests {
     }
 
     @Test("被別人接管 → 可以再接管回來")
-    func takenOverOffersTakeover() async {
+    func takenOverOffersTakeover() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         await host.send(.stdout(Data(#"{"reason":"terminal attach taken over","type":"terminal.closed"}"#.utf8) + [0x0A]), toExecution: 0)
-        await Self.eventually { model.status == .takenOver }
+        try await waitUntil { model.status == .takenOver }
 
         #expect(model.status == .takenOver)
         #expect(model.canTakeOver)
     }
 
     @Test("沒有 terminal.closed 就 EOF → 連線中斷，可重新連線;重新連線不帶 --takeover、沿用目前格數")
-    func disconnectOffersReconnect() async {
+    func disconnectOffersReconnect() async throws {
         let host = FakeHost()
         await host.expect(Self.control(), reply: FakeReply(keepsOpen: true))
         await host.expect(Self.control(), reply: FakeReply(keepsOpen: true))
         let model = Self.makeModel(host)
         model.viewDidResize(columns: 40, rows: 12)
-        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        _ = try await host.waitForExecutions(1, timeout: Self.timeout)
 
         await Self.replay("12-sigkill-then-reattach.stdout.ndjson", on: host)
-        await Self.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
 
         #expect(model.status == .disconnected)
         #expect(model.statusText == "Connection Lost")
@@ -344,20 +339,20 @@ struct PaneTerminalModelTests {
         #expect(!model.canTakeOver)
 
         model.reconnect()
-        #expect(await host.waitForExecutions(2, timeout: Self.timeout) == 2)
+        #expect(try await host.waitForExecutions(2, timeout: Self.timeout) == 2)
         #expect(await host.executions.last?.command == Self.control())
     }
 
     @Test("Pane 裡的程式結束 → 已結束，不提供重新連線")
-    func exitedEnds() async {
+    func exitedEnds() async throws {
         let host = FakeHost()
         await host.expect(Self.control(), reply: FakeReply(keepsOpen: true))
         let model = Self.makeModel(host)
         model.viewDidResize(columns: 40, rows: 12)
-        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        _ = try await host.waitForExecutions(1, timeout: Self.timeout)
 
         await Self.replay("14-exited-control.stdout.ndjson", on: host)
-        await Self.eventually { model.status == .ended }
+        try await waitUntil { model.status == .ended }
 
         #expect(model.statusText == "Ended")
         #expect(!model.canReconnect)
@@ -365,52 +360,52 @@ struct PaneTerminalModelTests {
     }
 
     @Test("找不到 Pane 或 herdr 沒跑起來 → 說明原因，不提供重新連線(永遠不會成功)")
-    func notFoundIsUnavailable() async {
+    func notFoundIsUnavailable() async throws {
         let host = FakeHost()
         await host.expect(Self.control(), reply: FakeReply(keepsOpen: true))
         let model = Self.makeModel(host)
         model.viewDidResize(columns: 40, rows: 12)
-        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        _ = try await host.waitForExecutions(1, timeout: Self.timeout)
 
         await Self.replay("13-not-found-control.stdout.ndjson", on: host)
-        await Self.eventually { if case .unavailable = model.status { true } else { false } }
+        try await waitUntil { if case .unavailable = model.status { true } else { false } }
 
         #expect(model.status == .unavailable("This pane no longer exists on the host."))
         #expect(!model.canReconnect)
     }
 
     @Test("掛斷(離開畫面、進背景)送 release 並關閉 stdin;之後可重新連線，不自動重連")
-    func hangUpReleases() async {
+    func hangUpReleases() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         model.hangUp()
-        #expect(await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.closedStdin })
+        #expect(try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.closedStdin })
 
         #expect(await Self.sentLines(host).last == ["type": "terminal.release"])
         #expect(model.status == .disconnected)
         // 連線整個收掉後(通道關閉)仍然只有一次執行。
-        #expect(await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.closed })
+        #expect(try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.closed })
         #expect(await host.executions.count == 1)
     }
 
     // MARK: - 尺寸
 
     @Test("尺寸改變去抖後只送最後一次;0 格不送")
-    func resizeIsDebounced() async {
+    func resizeIsDebounced() async throws {
         let host = FakeHost()
         let gate = DebounceGate()
-        let model = await Self.connected(host, debounce: .milliseconds(120), sleep: gate.sleep)
+        let model = try await Self.connected(host, debounce: .milliseconds(120), sleep: gate.sleep)
 
         // 像鍵盤滑出的動畫：去抖時間到之前就來了新尺寸。
         model.viewDidResize(columns: 50, rows: 14)
         model.viewDidResize(columns: 0, rows: 14)
         model.viewDidResize(columns: 60, rows: 15)
         model.viewDidResize(columns: 70, rows: 16)
-        await Self.eventually { await gate.requested.count == 3 }
+        try await waitUntil { await gate.requested.count == 3 }
         // 去抖時間到：還在等的(沒被取消的)全部醒來。
         await gate.open()
-        #expect(await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.contains("terminal.resize") })
+        #expect(try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.contains("terminal.resize") })
 
         #expect(await Self.sentResizes(host) == [[70, 16]])
         #expect(await gate.requested == [.milliseconds(120), .milliseconds(120), .milliseconds(120)])
@@ -419,12 +414,12 @@ struct PaneTerminalModelTests {
     }
 
     @Test("格數限制在合理範圍(herdr 會接受 5000 欄並回很大的 frame)")
-    func resizeIsClamped() async {
+    func resizeIsClamped() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host, sleep: RecordingSleeper { _ in true }.sleep)
+        let model = try await Self.connected(host, sleep: RecordingSleeper { _ in true }.sleep)
 
         model.viewDidResize(columns: 5000, rows: 900)
-        #expect(await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.contains("terminal.resize") })
+        #expect(try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.contains("terminal.resize") })
 
         #expect(await Self.sentResizes(host) == [[500, 200]])
     }
@@ -432,22 +427,22 @@ struct PaneTerminalModelTests {
     // MARK: - 按鍵列與輸入
 
     @Test("鍵盤輸入照原樣送往遠端(含 Ctrl 組合鍵與 Esc)")
-    func typedInputGoesToHost() async {
+    func typedInputGoesToHost() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         model.type(Data("ls\r".utf8))
         model.type(Data([0x03]))
         model.press(.escape)
-        _ = await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.split(separator: "\n").count >= 3 }
+        _ = try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.split(separator: "\n").count >= 3 }
 
         #expect(await Self.sentInput(host) == Array("ls\r".utf8) + [0x03, 0x1B])
     }
 
     @Test("Ctrl 黏著：鎖定後下一顆鍵(按鍵列或軟體鍵盤)帶 Ctrl,送出後放開")
-    func stickyControl() async {
+    func stickyControl() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         model.toggle(.control)
         #expect(model.modifiers == .control)
@@ -457,46 +452,46 @@ struct PaneTerminalModelTests {
         model.press(.up)
         #expect(model.modifiers.isEmpty)
         model.press(.character("/"))
-        _ = await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.split(separator: "\n").count >= 3 }
+        _ = try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.split(separator: "\n").count >= 3 }
 
         #expect(await Self.sentInput(host) == [0x03] + Array("\u{1B}[1;5A".utf8) + [0x2F])
     }
 
     @Test("實體鍵盤的修飾鍵與黏著修飾鍵合併送出，送出後放開黏著鍵")
-    func hardwareModifiersMergeWithSticky() async {
+    func hardwareModifiersMergeWithSticky() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         model.press(.up, adding: .shift)
         model.toggle(.control)
         model.press(.left, adding: .alt)
         #expect(model.modifiers.isEmpty)
-        _ = await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.split(separator: "\n").count >= 2 }
+        _ = try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.split(separator: "\n").count >= 2 }
 
         #expect(await Self.sentInput(host) == Array("\u{1B}[1;2A\u{1B}[1;7D".utf8))
     }
 
     @Test("貼上一律包 bracketed paste 標記，一則送出")
-    func pasteIsBracketed() async {
+    func pasteIsBracketed() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         model.paste("echo pasted")
-        _ = await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { !$0.stdin.isEmpty }
+        _ = try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { !$0.stdin.isEmpty }
 
         #expect(await Self.sentInput(host) == Array("\u{1B}[200~echo pasted\u{1B}[201~".utf8))
         #expect(await Self.sentLines(host).count == 1)
     }
 
     @Test("太大的貼上不送(切塊會破壞 bracketed paste),並提示")
-    func oversizedPasteIsRejected() async {
+    func oversizedPasteIsRejected() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         model.paste(String(repeating: "x", count: 300 * 1024))
         // 輸入依序送出：之後的一顆鍵送到了，前面的貼上若有送一定排在它前面。
         model.press(.escape)
-        _ = await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { !$0.stdin.isEmpty }
+        _ = try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { !$0.stdin.isEmpty }
 
         #expect(await Self.sentLines(host).count == 1)
         #expect(await Self.sentInput(host) == [0x1B])
@@ -504,12 +499,12 @@ struct PaneTerminalModelTests {
     }
 
     @Test("單指滑動每滑過一列送一則 lines:1 的 terminal.scroll(由 herdr 決定捲動方式)")
-    func scrollSendsOneMessagePerRow() async {
+    func scrollSendsOneMessagePerRow() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         model.scroll(.up, rows: 3, column: 5, row: 4)
-        _ = await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.split(separator: "\n").count >= 3 }
+        _ = try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.split(separator: "\n").count >= 3 }
 
         let scrolls = await Self.sentLines(host)
         #expect(scrolls.count == 3)
@@ -527,24 +522,24 @@ struct PaneTerminalModelTests {
     }
 
     /// 捲動佇列用的 model:時鐘手動推進，每 33ms 的送出由 `flushScroll()` 手動觸發。
-    static func connectedForScroll(_ host: FakeHost, clock: ScrollClock) async -> PaneTerminalModel {
+    static func connectedForScroll(_ host: FakeHost, clock: ScrollClock) async throws -> PaneTerminalModel {
         await host.expect(control(), reply: FakeReply(keepsOpen: true))
         let model = PaneTerminalModel(client: PaneTerminalClient(channel: host), paneID: "w1:p1", title: "Tidy up the CSV export",
                                       resizeDebounce: .milliseconds(30), sleep: RecordingSleeper().sleep, now: { clock.now })
         model.viewDidResize(columns: 40, rows: 12)
-        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        _ = try await host.waitForExecutions(1, timeout: Self.timeout)
         await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson")[0] + [0x0A]), toExecution: 0)
-        await eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         return model
     }
 
     /// 同 `connectedForScroll(_:clock:)`,以 `FakeHostConnection` 回放握手與第一個 frame。
-    static func connectedForScroll(_ connection: FakeHostConnection, clock: ScrollClock) async -> PaneTerminalModel {
+    static func connectedForScroll(_ connection: FakeHostConnection, clock: ScrollClock) async throws -> PaneTerminalModel {
         await connection.expectPaneTerminal(replaying: "01-handshake-echo-release.stdout.ndjson")
         let model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "w1:p1", title: "Tidy up the CSV export",
                                       resizeDebounce: .milliseconds(30), sleep: RecordingSleeper().sleep, now: { clock.now })
         model.viewDidResize(columns: 40, rows: 12)
-        await eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         return model
     }
 
@@ -566,9 +561,9 @@ struct PaneTerminalModelTests {
     }
 
     /// 送一個 `~` 當終點,等它出現:之前排隊要送的捲動都已經送出(`FakeHostConnection` 版)。
-    static func waitForSentinel(_ connection: FakeHostConnection, _ model: PaneTerminalModel) async {
+    static func waitForSentinel(_ connection: FakeHostConnection, _ model: PaneTerminalModel) async throws {
         model.type(Data("~".utf8))
-        await eventually {
+        try await waitUntil {
             await connection.paneTerminalInputs.contains { input in
                 if case .bytes(let data) = input { return data.contains(0x7E) }
                 return false
@@ -577,9 +572,9 @@ struct PaneTerminalModelTests {
     }
 
     /// 送一個 `~` 當終點，等它出現:之前排隊要送的捲動都已經送出。
-    static func waitForSentinel(_ host: FakeHost, _ model: PaneTerminalModel) async {
+    static func waitForSentinel(_ host: FakeHost, _ model: PaneTerminalModel) async throws {
         model.type(Data("~".utf8))
-        await eventually { await sentInput(host).contains(0x7E) }
+        try await waitUntil { await sentInput(host).contains(0x7E) }
     }
 
     static func sentScrolls(_ host: FakeHost, direction: String) async -> [NSDictionary] {
@@ -587,70 +582,70 @@ struct PaneTerminalModelTests {
     }
 
     @Test("連續捲動合併，待送量不超過 12 列")
-    func scrollQueueCapsPendingAtTwelveRows() async {
+    func scrollQueueCapsPendingAtTwelveRows() async throws {
         let host = FakeHost()
         let clock = ScrollClock()
-        let model = await Self.connectedForScroll(host, clock: clock)
+        let model = try await Self.connectedForScroll(host, clock: clock)
 
         model.scroll(.up, rows: 30, column: 0, row: 0)
         for _ in 0..<6 { model.flushScroll() }
-        await Self.waitForSentinel(host, model)
+        try await Self.waitForSentinel(host, model)
 
         #expect(await Self.sentScrolls(host, direction: "up").count == 12)
     }
 
     @Test("每 33ms 最多送出 3 則捲動訊息")
-    func scrollQueueSendsAtMostThreePerTick() async {
+    func scrollQueueSendsAtMostThreePerTick() async throws {
         let host = FakeHost()
         let clock = ScrollClock()
-        let model = await Self.connectedForScroll(host, clock: clock)
+        let model = try await Self.connectedForScroll(host, clock: clock)
 
         model.scroll(.up, rows: 12, column: 0, row: 0)
-        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 3 }
+        try await waitUntil { await Self.sentScrolls(host, direction: "up").count >= 3 }
         #expect(await Self.sentScrolls(host, direction: "up").count == 3)
 
         model.flushScroll()
-        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 6 }
+        try await waitUntil { await Self.sentScrolls(host, direction: "up").count >= 6 }
         #expect(await Self.sentScrolls(host, direction: "up").count == 6)
     }
 
     @Test("佇列送空後 33ms 內再捲動也不立即送出:連續呼叫每拍最多送 3 列")
-    func scrollCooldownHoldsAfterQueueDrains() async {
+    func scrollCooldownHoldsAfterQueueDrains() async throws {
         let host = FakeHost()
         let clock = ScrollClock()
-        let model = await Self.connectedForScroll(host, clock: clock)
+        let model = try await Self.connectedForScroll(host, clock: clock)
 
         model.scroll(.up, rows: 1, column: 0, row: 0)
         model.scroll(.up, rows: 2, column: 0, row: 0)
         model.scroll(.up, rows: 3, column: 0, row: 0)
-        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 1 }
+        try await waitUntil { await Self.sentScrolls(host, direction: "up").count >= 1 }
         try? await Task.sleep(for: .milliseconds(50))
         #expect(await Self.sentScrolls(host, direction: "up").count == 1, "冷卻期內只有第一列送出")
 
         model.flushScroll()
-        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 4 }
+        try await waitUntil { await Self.sentScrolls(host, direction: "up").count >= 4 }
         #expect(await Self.sentScrolls(host, direction: "up").count == 4, "下一拍再送 3 列")
     }
 
     @Test("排隊超過 200ms 的捲動不再送出")
-    func scrollQueueDropsExpiredScrolls() async {
+    func scrollQueueDropsExpiredScrolls() async throws {
         let host = FakeHost()
         let clock = ScrollClock()
-        let model = await Self.connectedForScroll(host, clock: clock)
+        let model = try await Self.connectedForScroll(host, clock: clock)
 
         model.scroll(.up, rows: 9, column: 0, row: 0)
         clock.advance(.milliseconds(201))
         model.flushScroll()
-        await Self.waitForSentinel(host, model)
+        try await Self.waitForSentinel(host, model)
 
         #expect(await Self.sentScrolls(host, direction: "up").count == 3)
     }
 
     @Test("按鍵、貼上進來時，待送捲動被清空，按鍵立即送出", arguments: ["type", "press", "paste"])
-    func keyInputClearsPendingScrolls(input: String) async {
+    func keyInputClearsPendingScrolls(input: String) async throws {
         let host = FakeHost()
         let clock = ScrollClock()
-        let model = await Self.connectedForScroll(host, clock: clock)
+        let model = try await Self.connectedForScroll(host, clock: clock)
 
         model.scroll(.up, rows: 9, column: 0, row: 0)
         switch input {
@@ -660,17 +655,17 @@ struct PaneTerminalModelTests {
         }
         model.flushScroll()
         model.flushScroll()
-        await Self.waitForSentinel(host, model)
+        try await Self.waitForSentinel(host, model)
 
         #expect(await Self.sentScrolls(host, direction: "up").count == 3)
         #expect(!(await Self.sentInput(host)).isEmpty)
     }
 
     @Test("按鍵、貼上進來時輸入序號遞增(畫面據此停掉放手後的慣性,打字後不再被捲回去);捲動不算", arguments: ["type", "press", "paste"])
-    func keyInputAdvancesInputSerial(input: String) async {
+    func keyInputAdvancesInputSerial(input: String) async throws {
         let host = FakeHost()
         let clock = ScrollClock()
-        let model = await Self.connectedForScroll(host, clock: clock)
+        let model = try await Self.connectedForScroll(host, clock: clock)
 
         let before = model.inputSerial
         model.scroll(.up, rows: 2, column: 0, row: 0)
@@ -681,32 +676,32 @@ struct PaneTerminalModelTests {
         default: model.paste("echo hi")
         }
         #expect(model.inputSerial == before + 1)
-        await Self.waitForSentinel(host, model)
+        try await Self.waitForSentinel(host, model)
     }
 
     @Test("換方向時，反方向的待送量被清掉")
-    func scrollQueueDropsOppositeDirectionOnReversal() async {
+    func scrollQueueDropsOppositeDirectionOnReversal() async throws {
         let host = FakeHost()
         let clock = ScrollClock()
-        let model = await Self.connectedForScroll(host, clock: clock)
+        let model = try await Self.connectedForScroll(host, clock: clock)
 
         model.scroll(.up, rows: 9, column: 0, row: 0)
         model.scroll(.down, rows: 2, column: 0, row: 0)
         model.flushScroll()
-        await Self.waitForSentinel(host, model)
+        try await Self.waitForSentinel(host, model)
 
         #expect(await Self.sentScrolls(host, direction: "up").count == 3)
         #expect(await Self.sentScrolls(host, direction: "down").count == 2)
     }
 
     @Test("實體鍵盤 Page Up／Down 送一則 source:page_key 的 terminal.scroll(herdr 依 Pane 狀態捲主機 scrollback 或送 Page 鍵)")
-    func pageKeySendsPageKeyScroll() async {
+    func pageKeySendsPageKeyScroll() async throws {
         let host = FakeHost()
-        let model = await Self.connected(host)
+        let model = try await Self.connected(host)
 
         model.scrollPage(.up, rows: 12)
         model.scrollPage(.down, rows: 12)
-        _ = await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.components(separatedBy: "page_key").count > 2 }
+        _ = try await host.waitForStdin(ofExecution: 0, timeout: Self.timeout) { $0.stdinText.components(separatedBy: "page_key").count > 2 }
 
         let scrolls = await Self.sentLines(host).filter { $0["type"] as? String == "terminal.scroll" }
         #expect(scrolls == [

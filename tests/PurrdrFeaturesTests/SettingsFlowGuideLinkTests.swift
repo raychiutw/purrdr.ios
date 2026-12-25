@@ -95,7 +95,7 @@ struct SettingsFlowGuideLinkTests {
         if leaving == .closingTheSheet { flow.pairingHost = UUID() } else { flow.path = [.addHost] }
         flow.activeGuide = model
         let testing = Task { await model.testConnection() }
-        await pollWhile(interval: .milliseconds(5)) { !model.phase.isAwaitingApproval }
+        try await pollWhile(interval: .milliseconds(5)) { !model.phase.isAwaitingApproval }
         #expect(http.revokeCount == 0)
 
         switch leaving {
@@ -107,7 +107,7 @@ struct SettingsFlowGuideLinkTests {
         case .replacingThePath: flow.path = [.account]
         }
 
-        await pollWhile { http.revokeCount < 1 }
+        try await pollWhile { http.revokeCount < 1 }
         #expect(http.revokedTokens == ["token-new"])
         #expect(!model.phase.isAwaitingApproval)
         testing.cancel()

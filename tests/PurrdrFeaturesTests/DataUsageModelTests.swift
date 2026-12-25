@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import PurrdrTestSupport
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
@@ -251,7 +252,7 @@ struct DataUsageModelTests {
     }
 
     @Test("畫面開著時每 2 秒重讀一次(等待由注入的 sleep 決定),取消後停止")
-    func refreshesEveryTwoSecondsUntilCancelled() async {
+    func refreshesEveryTwoSecondsUntilCancelled() async throws {
         let sleeper = SteppingSleeper()
         let usage = DataUsageModel(
             meter: meter(), hosts: Self.options, currentHost: nil, now: { [clock] in clock.now }, calendar: calendar,
@@ -259,9 +260,9 @@ struct DataUsageModelTests {
         let task = Task { await usage.run() }
 
         await sleeper.advance()
-        await TestWaiting.until { usage.refreshCount == 1 }
+        try await waitUntil { usage.refreshCount == 1 }
         await sleeper.advance()
-        await TestWaiting.until { usage.refreshCount == 2 }
+        try await waitUntil { usage.refreshCount == 2 }
         #expect(await sleeper.requested.allSatisfy { $0 == .seconds(2) })
         #expect(usage.refreshCount == 2)
 

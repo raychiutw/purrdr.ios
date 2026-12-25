@@ -111,7 +111,7 @@ struct HostConnectionFlowHTTPSFailureTests {
         // 讀 Agent 列表被擋住之後期限才到(配對那一步不受影響)。
         let flow = flow(http: FakeHostServiceHTTP(), connections: connections) { duration in
             if duration == HostConnectionFlow.approvalPollInterval { return }
-            await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
+            try await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
         }
 
         await flow.test(Self.draft)

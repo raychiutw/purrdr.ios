@@ -102,7 +102,7 @@ struct ConversationHostUpdatesTests {
         defer { chat.cancel() }
         try await waitUntil { await MainActor.run { model.agentStatus == .idle } }
 
-        await connection.send(event: HostUpdatesTests.statusChanged(Self.paneID, status: "blocked"), toSubscription: 0)
+        try await connection.send(event: HostUpdatesTests.statusChanged(Self.paneID, status: "blocked"), toSubscription: 0)
 
         try await waitUntil { await MainActor.run { model.agentStatus == .blocked } }
         #expect(await Self.count("session.snapshot", in: connection) == 3)
@@ -120,7 +120,7 @@ struct ConversationHostUpdatesTests {
         let chat = Task { await model.run(sleep: ticks.sleep) }
         try await waitUntil { await MainActor.run { model.agentsPane != nil } }
 
-        await connection.send(event: HostUpdatesTests.statusChanged(Self.paneID, status: "idle"), toSubscription: 0)
+        try await connection.send(event: HostUpdatesTests.statusChanged(Self.paneID, status: "idle"), toSubscription: 0)
         try await waitUntil { await MainActor.run { model.agentStatus == .idle } }
         let readsWhenIdle = await Self.agentsPaneReads(connection)
         let ticksWhenIdle = await ticks.intervals.count
@@ -150,7 +150,7 @@ struct ConversationHostUpdatesTests {
         try await waitUntil { await MainActor.run { model.agentsPane != nil } }
 
         for status: (String, AgentStatus) in [("idle", .idle), ("working", .working), ("done", .done)] {
-            await connection.send(event: HostUpdatesTests.statusChanged(Self.paneID, status: status.0), toSubscription: 0)
+            try await connection.send(event: HostUpdatesTests.statusChanged(Self.paneID, status: status.0), toSubscription: 0)
             try await waitUntil { await MainActor.run { model.agentStatus == status.1 } }
         }
     }

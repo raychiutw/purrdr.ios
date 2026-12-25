@@ -138,7 +138,7 @@ struct IdempotentSendTests {
             switch duration {
             // 只有第一次的 28 秒期限到期,而且等寫入卡住之後才到。
             case .seconds(28) where expired.withLock({ state in defer { state = true }; return !state }):
-                await pollWhile { !(await stalled.gate.isStalled) }
+                try await pollWhile { !(await stalled.gate.isStalled) }
             // 第一次重送前的退避:這時卡住的寫入才放行。
             case .seconds(1):
                 receivedBeforeRelease.withLock { $0 = service.requests(of: "agent.prompt").count }

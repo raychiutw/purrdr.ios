@@ -192,7 +192,7 @@ struct HTTPSAgentRequestsTests {
         let model = AgentRequestsModel(host: connection)
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !model.isLive }
         #expect(model.isLive)
 
         let card = try #require(model.card(forPane: "w2:p1"))
@@ -237,7 +237,7 @@ struct HTTPSAgentRequestsTests {
         let model = AgentRequestsModel(host: connection)
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !model.isLive }
 
         let card = try #require(model.card(forPane: "w1:p1"))
         #expect(card.request.kind == .permission)
@@ -255,7 +255,7 @@ struct HTTPSAgentRequestsTests {
         let model = AgentRequestsModel(host: connection)
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !model.isLive }
 
         let card = try #require(model.awaitingQuestionCard(forPane: "w1:p1"))
         let content = try #require(card.request.question)

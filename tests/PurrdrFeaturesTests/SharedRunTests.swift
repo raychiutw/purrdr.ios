@@ -23,11 +23,6 @@ struct SharedRunTests {
         }
     }
 
-    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        await pollWhile { !condition() }
-        #expect(condition())
-    }
-
     @Test("一個視窗離開，另一個還在看：工作繼續;最後一個離開才取消")
     func workStopsWhenLastViewerLeaves() async throws {
         let work = Work()

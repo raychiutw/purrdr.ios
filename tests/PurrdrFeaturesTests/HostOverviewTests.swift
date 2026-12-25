@@ -390,14 +390,14 @@ struct HerdrVersionRereadTests {
             resyncSleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let task = Task { await updates.run() }
         defer { task.cancel() }
-        #expect(await pollUntil { updates.isSubscribed })
+        try await waitUntil { updates.isSubscribed }
         #expect(updates.snapshot?.version == "0.9.4")
         let stream = try #require(host.streams.withLock { $0.last })
 
         host.listed.withLock { $0 = "0.9.5" }
         host.service.push(.eventsEnded(.init(streamId: stream, code: code, message: code == nil ? nil : "herdr restarting")))
 
-        #expect(await pollUntil { updates.snapshot?.version == "0.9.5" })
+        try await waitUntil { updates.snapshot?.version == "0.9.5" }
     }
 
     @Test("Purrdr 更新完 herdr(主機頁或連線編輯)立刻重讀清單")
@@ -411,7 +411,7 @@ struct HerdrVersionRereadTests {
         host.listed.withLock { $0 = "0.9.5" }
         editor.herdrUpdated()
 
-        #expect(await pollUntil { model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.snapshot?.version == "0.9.5" })
+        try await waitUntil { model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.snapshot?.version == "0.9.5" }
     }
 
     @Test("herdr 太舊時下拉主機頁會重讀清單(使用者照畫面在主機上更新之後)")

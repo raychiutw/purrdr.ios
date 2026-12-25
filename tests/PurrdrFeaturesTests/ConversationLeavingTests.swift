@@ -21,10 +21,10 @@ struct ConversationLeavingTests {
         return (model, connection, chat)
     }
 
-    private func append(_ connection: FakeHostConnection, index: Int, from cursor: Int) async -> Int {
+    private func append(_ connection: FakeHostConnection, index: Int, from cursor: Int) async throws -> Int {
         let added = W.toolPair(index)
         let end = cursor + added.reduce(0) { $0 + $1.utf8.count + 1 }
-        await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
+        try await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
         return end
     }
 
@@ -36,12 +36,12 @@ struct ConversationLeavingTests {
 
         let list = model.attachList()
         list.setLeaving(true)
-        _ = await append(connection, index: 600, from: W.size)
+        _ = try await append(connection, index: 600, from: W.size)
         try await Task.sleep(for: .milliseconds(300))
         #expect(model.cacheSnapshot()?.messages.count == before, "離開中不該套用新內容")
 
         list.setLeaving(false)
-        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+        try await waitUntil { model.cacheSnapshot()?.messages.count ?? 0 > before }
     }
 
     @Test("離開中被取消(返回完成、run 結束)不會卡住")
@@ -49,7 +49,7 @@ struct ConversationLeavingTests {
         let (model, connection, chat) = try await openedModel()
         let list = model.attachList()
         list.setLeaving(true)
-        _ = await append(connection, index: 601, from: W.size)
+        _ = try await append(connection, index: 601, from: W.size)
         try await Task.sleep(for: .milliseconds(100))
         chat.cancel()
         await chat.value
@@ -61,8 +61,8 @@ struct ConversationLeavingTests {
         let (model, connection, chat) = try await openedModel()
         defer { chat.cancel() }
         let before = try #require(model.cacheSnapshot()).messages.count
-        _ = await append(connection, index: 602, from: W.size)
-        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+        _ = try await append(connection, index: 602, from: W.size)
+        try await waitUntil { model.cacheSnapshot()?.messages.count ?? 0 > before }
     }
 
     // MARK: - #1502 列表換新(聊天 ⇄ 終端機切換)
@@ -79,8 +79,8 @@ struct ConversationLeavingTests {
         let fresh = model.attachList()
         defer { withExtendedLifetime(fresh) {} }
 
-        _ = await append(connection, index: 603, from: W.size)
-        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+        _ = try await append(connection, index: 603, from: W.size)
+        try await waitUntil { model.cacheSnapshot()?.messages.count ?? 0 > before }
     }
 
     @Test("離開中的列表沒拆就被釋放:離開中一樣歸還")
@@ -93,8 +93,8 @@ struct ConversationLeavingTests {
             let old = model.attachList()
             old.setLeaving(true)
         }
-        _ = await append(connection, index: 604, from: W.size)
-        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+        _ = try await append(connection, index: 604, from: W.size)
+        try await waitUntil { model.cacheSnapshot()?.messages.count ?? 0 > before }
     }
 
     @Test("另一個列表仍在離開中:一個回來不算全部回來")
@@ -109,10 +109,10 @@ struct ConversationLeavingTests {
         second.setLeaving(true)
         second.setLeaving(false)
         #expect(model.isListLeaving, "first 還沒回來,仍算離開中")
-        _ = await append(connection, index: 605, from: W.size)
+        _ = try await append(connection, index: 605, from: W.size)
         first.setLeaving(false)
         #expect(!model.isListLeaving)
-        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
+        try await waitUntil { model.cacheSnapshot()?.messages.count ?? 0 > before }
     }
 
     @Test("舊列表晚到的拆除不會清掉新列表的時間軸接收者")
@@ -126,7 +126,7 @@ struct ConversationLeavingTests {
         fresh.onTimelineUpdate = { _ in received.count += 1 }
         old.detach()
 
-        _ = await append(connection, index: 606, from: W.size)
+        _ = try await append(connection, index: 606, from: W.size)
         try await waitUntil { await MainActor.run { received.count > 0 } }
         withExtendedLifetime(fresh) {}
     }
@@ -143,7 +143,7 @@ struct ConversationLeavingTests {
         left.onTimelineUpdate = { _ in left_.count += 1 }
         right.onTimelineUpdate = { _ in right_.count += 1 }
 
-        _ = await append(connection, index: 607, from: W.size)
+        _ = try await append(connection, index: 607, from: W.size)
         try await waitUntil { await MainActor.run { left_.count > 0 && right_.count > 0 } }
         withExtendedLifetime((left, right)) {}
     }

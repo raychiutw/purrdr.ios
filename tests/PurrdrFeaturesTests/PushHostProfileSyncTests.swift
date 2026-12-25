@@ -231,11 +231,11 @@ struct PushHostProfileSyncTests {
         #expect(backend.requests(to: path).isEmpty, "名稱與圖示都一樣,啟動不重送")
 
         try hosts.rename(studio.id, to: "Studio Pro")
-        await pollWhile(interval: .milliseconds(20)) { backend.requests(to: path).isEmpty }
+        try await pollWhile(interval: .milliseconds(20)) { backend.requests(to: path).isEmpty }
         #expect(backend.requests(to: path).last?.json?["name"] as? String == "Studio Pro")
 
         hosts.setIcon(.laptop, for: studio.id)
-        await pollWhile(interval: .milliseconds(20)) { backend.requests(to: path).count < 2 }
+        try await pollWhile(interval: .milliseconds(20)) { backend.requests(to: path).count < 2 }
         #expect((backend.requests(to: path).last?.json?["icon"] as? [String: String])?["symbol"] == "laptopcomputer")
     }
 }

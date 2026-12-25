@@ -23,12 +23,3 @@ actor SteppingSleeper {
         waiters.removeFirst().resume()
     }
 }
-
-/// 測試等待輔助。
-@MainActor
-enum TestWaiting {
-    /// 讓出主執行緒直到條件成立(背景 task 在推進)。
-    static func until(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<10_000 where !condition() { await Task.yield() }
-    }
-}

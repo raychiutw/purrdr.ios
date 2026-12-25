@@ -55,57 +55,53 @@ struct DeviceApprovalsModelTests {
         DeviceApprovalRequest(id: id, deviceName: name, isReadOnly: false, requestedAt: "2026-12-06T10:00:00Z", expiresAt: "2026-12-06T10:10:00Z")
     }
 
-    private static func waitWhile(_ condition: @MainActor () -> Bool) async {
-        await pollWhile(interval: .milliseconds(10)) { condition() }
-    }
-
-    private static func observe(_ model: DeviceApprovalsModel, host: FakeApprovalHost, pending: [DeviceApprovalRequest] = []) async -> Task<Void, Never> {
+    private static func observe(_ model: DeviceApprovalsModel, host: FakeApprovalHost, pending: [DeviceApprovalRequest] = []) async throws -> Task<Void, Never> {
         let task = Task { await model.observe() }
-        await waitWhile { host.subscriptions.withLock({ $0 }) == 0 && !model.isSettledWithoutSubscription }
+        try await pollWhile { host.subscriptions.withLock({ $0 }) == 0 && !model.isSettledWithoutSubscription }
         if host.subscriptions.withLock({ $0 }) > 0 {
             host.push(.snapshot(pending))
-            await waitWhile { !model.isLive }
+            try await pollWhile { !model.isLive }
         }
         return task
     }
 
     @Test("推來新裝置:出現在待核准清單,別處處理後消失")
-    func openedThenClosed() async {
+    func openedThenClosed() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
         #expect(model.pending.map(\.id) == ["a"])
 
         host.push(.opened(Self.request("b")))
-        await Self.waitWhile { model.pending.count < 2 }
+        try await pollWhile { model.pending.count < 2 }
         #expect(model.pending.map(\.id) == ["a", "b"])
 
         host.push(.closed(id: "a", outcome: .approved))
-        await Self.waitWhile { model.pending.count > 1 }
+        try await pollWhile { model.pending.count > 1 }
         #expect(model.pending.map(\.id) == ["b"])
     }
 
     @Test("同一筆重送(opened 兩次)只留一筆")
-    func duplicateOpenedIsDeduplicated() async {
+    func duplicateOpenedIsDeduplicated() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host)
+        let task = try await Self.observe(model, host: host)
         defer { task.cancel() }
 
         host.push(.opened(Self.request("a")))
         host.push(.opened(Self.request("a")))
         host.push(.opened(Self.request("z")))
-        await Self.waitWhile { model.pending.count < 2 }
+        try await pollWhile { model.pending.count < 2 }
 
         #expect(model.pending.map(\.id) == ["a", "z"])
     }
 
     @Test("核准:驗證碼不是 6 位數字就不送出")
-    func invalidCodeIsNotSent() async {
+    func invalidCodeIsNotSent() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
         for bad in ["", "12345", "1234567", "12a456", "１２３４５６"] {
@@ -116,10 +112,10 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("核准:送出驗證碼、成功後從清單拿掉")
-    func approveSendsCodeAndRemoves() async {
+    func approveSendsCodeAndRemoves() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
         #expect(await model.approve(id: "a", code: "482913") == .approved)
@@ -130,10 +126,10 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("拒絕:不需要驗證碼、成功後從清單拿掉")
-    func denyNeedsNoCode() async {
+    func denyNeedsNoCode() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
         #expect(await model.deny(id: "a") == .denied)
@@ -143,11 +139,11 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("驗證碼不符:請求仍留著,可再輸入")
-    func codeMismatchKeepsRequest() async {
+    func codeMismatchKeepsRequest() async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
         #expect(await model.approve(id: "a", code: "000000") == .codeMismatch)
@@ -155,11 +151,11 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("請求已結束:拿掉並回報 closed")
-    func closedRemovesRequest() async {
+    func closedRemovesRequest() async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = DeviceApprovalError.closed }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
         #expect(await model.deny(id: "a") == .closed)
@@ -167,10 +163,10 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("唯讀裝置:不訂閱、沒有可核准的請求、答了也不送出")
-    func readOnlyDeviceHasNoApprovalActions() async {
+    func readOnlyDeviceHasNoApprovalActions() async throws {
         let host = FakeApprovalHost(readOnly: true)
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host)
+        let task = try await Self.observe(model, host: host)
         defer { task.cancel() }
 
         #expect(model.availability == .readOnly)
@@ -181,10 +177,10 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("主機服務沒有 device_approval:不支援,不訂閱")
-    func unsupportedHost() async {
+    func unsupportedHost() async throws {
         let host = FakeApprovalHost(features: [])
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host)
+        let task = try await Self.observe(model, host: host)
         defer { task.cancel() }
 
         #expect(model.availability == .unsupported)
@@ -192,10 +188,10 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("驗證碼錯到被主機作廢:說明「輸入錯太多次」,請求拿掉")
-    func tooManyWrongCodesExplainsTurnedAway() async {
+    func tooManyWrongCodesExplainsTurnedAway() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a", name: "Ray 的 iPad")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a", name: "Ray 的 iPad")])
         defer { task.cancel() }
 
         host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
@@ -210,30 +206,30 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("主機先推 closed(denied):猜錯過的請求也說明輸入錯太多次")
-    func closedPushAfterMismatchExplains() async {
+    func closedPushAfterMismatchExplains() async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a", name: "Ray 的 iPad")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a", name: "Ray 的 iPad")])
         defer { task.cancel() }
         _ = await model.approve(id: "a", code: "000001")
 
         host.push(.closed(id: "a", outcome: .denied))
-        await Self.waitWhile { !model.pending.isEmpty }
+        try await pollWhile { !model.pending.isEmpty }
 
         #expect(model.endedNotice == .tooManyWrongCodes(deviceName: "Ray 的 iPad"))
     }
 
     @Test("沒猜錯過就被結束(別處先處理或作廢):說明「這個請求已經結束」;別的請求結束不打擾")
-    func closedWithoutMismatchExplainsAlreadyEnded() async {
+    func closedWithoutMismatchExplainsAlreadyEnded() async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = DeviceApprovalError.closed }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a"), Self.request("b")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a"), Self.request("b")])
         defer { task.cancel() }
 
         host.push(.closed(id: "b", outcome: .approved))
-        await Self.waitWhile { model.pending.count > 1 }
+        try await pollWhile { model.pending.count > 1 }
         #expect(model.endedNotice == nil)
 
         #expect(await model.deny(id: "a") == .closed)
@@ -269,11 +265,11 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("features 已讀到、唯讀還在 await:不能開核准畫面;讀到唯讀後仍不能")
-    func notificationTapWaitsForReadOnlyAnswer() async {
+    func notificationTapWaitsForReadOnlyAnswer() async throws {
         let host = SlowReadOnlyHost()
         let model = DeviceApprovalsModel(host: host)
         let task = Task { await model.observe() }
-        await Self.waitWhile { !host.started.withLock { $0 } }
+        try await pollWhile { !host.started.withLock { $0 } }
         #expect(model.advertised != nil)
         #expect(!model.canOpenFromNotification)
         host.release()
@@ -283,19 +279,19 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("已知支援後重連讀不到能力(nil):核准請求仍在、仍可答")
-    func knownCapabilitySurvivesAFailedReread() async {
+    func knownCapabilitySurvivesAFailedReread() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let first = await Self.observe(model, host: host, pending: [Self.request("a1")])
+        let first = try await Self.observe(model, host: host, pending: [Self.request("a1")])
         #expect(model.pending.map(\.id) == ["a1"])
         host.endSubscription()
         await first.value
 
         host.capabilitiesUnknown.withLock { $0 = true }
         let second = Task { await model.observe() }
-        await Self.waitWhile { host.subscriptions.withLock({ $0 }) < 2 }
+        try await pollWhile { host.subscriptions.withLock({ $0 }) < 2 }
         host.push(.snapshot([Self.request("a1")]))
-        await Self.waitWhile { !model.isLive }
+        try await pollWhile { !model.isLive }
 
         #expect(model.advertised == true)
         #expect(model.availability != .unsupported)
@@ -312,10 +308,10 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("離線(訂閱中斷)但已知非唯讀且支援:仍可開核准畫面(畫面自己說明離線)")
-    func notificationTapOpensWhileOffline() async {
+    func notificationTapOpensWhileOffline() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host)
+        let task = try await Self.observe(model, host: host)
         host.endSubscription()
         await task.value
         #expect(model.availability == .offline)
@@ -332,10 +328,10 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("唯讀判斷讀到、非唯讀、主機服務支援:可以開核准畫面")
-    func notificationTapOpensWhenKnownNotReadOnly() async {
+    func notificationTapOpensWhenKnownNotReadOnly() async throws {
         let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host)
+        let task = try await Self.observe(model, host: host)
         #expect(model.canOpenFromNotification)
         task.cancel()
     }
@@ -349,11 +345,11 @@ struct DeviceApprovalsModelTests {
     }
 
     /// 送出結果不明的一支 model:`a`、`b` 兩筆在等,答的是 `a`。
-    private static func unconfirmed(approve: Bool = true) async -> (DeviceApprovalsModel, FakeApprovalHost, Task<Void, Never>) {
+    private static func unconfirmed(approve: Bool = true) async throws -> (DeviceApprovalsModel, FakeApprovalHost, Task<Void, Never>) {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = unknownOutcome }
         let model = DeviceApprovalsModel(host: host)
-        let task = await observe(model, host: host, pending: [request("a"), request("b")])
+        let task = try await observe(model, host: host, pending: [request("a"), request("b")])
         _ = await answer(model, approve: approve)
         return (model, host, task)
     }
@@ -365,21 +361,21 @@ struct DeviceApprovalsModelTests {
 
     private static func reconnect(
         _ model: DeviceApprovalsModel, host: FakeApprovalHost, pending: [DeviceApprovalRequest]
-    ) async -> Task<Void, Never> {
+    ) async throws -> Task<Void, Never> {
         let subscriptions = host.subscriptions.withLock { $0 }
         let task = Task { await model.observe() }
-        await waitWhile { host.subscriptions.withLock({ $0 }) == subscriptions }
+        try await pollWhile { host.subscriptions.withLock({ $0 }) == subscriptions }
         host.push(.snapshot(pending))
-        await waitWhile { !model.isLive }
+        try await pollWhile { !model.isLive }
         return task
     }
 
     @Test("送出後沒收到回覆:說無法確認、請求留著、不自動重送", arguments: [true, false])
-    func unknownOutcomeIsUnconfirmed(approve: Bool) async {
+    func unknownOutcomeIsUnconfirmed(approve: Bool) async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = Self.unknownOutcome }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
         #expect(await Self.answer(model, approve: approve) == .unconfirmed)
@@ -389,11 +385,11 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("沒送出就失敗:照舊是失敗,不算無法確認", arguments: [true, false])
-    func unsentFailureStaysFailed(approve: Bool) async {
+    func unsentFailureStaysFailed(approve: Bool) async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = HostServiceError.unreachable }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
         #expect(await Self.answer(model, approve: approve) == .failed)
@@ -401,13 +397,13 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("結果不明後斷線:那一筆留在畫面上;重連後主機仍在等可以再輸入")
-    func unconfirmedRequestStaysWhileOffline() async {
-        let (model, host, task) = await Self.unconfirmed()
+    func unconfirmedRequestStaysWhileOffline() async throws {
+        let (model, host, task) = try await Self.unconfirmed()
         await Self.disconnect(model, host: host, task)
 
         #expect(model.actionable.map(\.id) == ["a"])
 
-        let again = await Self.reconnect(model, host: host, pending: [Self.request("a")])
+        let again = try await Self.reconnect(model, host: host, pending: [Self.request("a")])
         defer { again.cancel() }
         host.answerError.withLock { $0 = nil }
         #expect(model.actionable.map(\.id) == ["a"])
@@ -416,11 +412,11 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("結果不明,重連後主機已不在等:收掉")
-    func unconfirmedRequestHandledIsRemoved() async {
-        let (model, host, task) = await Self.unconfirmed()
+    func unconfirmedRequestHandledIsRemoved() async throws {
+        let (model, host, task) = try await Self.unconfirmed()
         await Self.disconnect(model, host: host, task)
 
-        let again = await Self.reconnect(model, host: host, pending: [])
+        let again = try await Self.reconnect(model, host: host, pending: [])
         defer { again.cancel() }
 
         #expect(model.actionable.isEmpty)
@@ -429,11 +425,11 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("送出途中就斷線:畫面留到結果出來")
-    func inFlightRequestStaysWhileOffline() async {
+    func inFlightRequestStaysWhileOffline() async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = Self.unknownOutcome }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         let whileSending = Mutex<[String]>([])
         host.beforeAnswer.withLock {
             $0 = { @Sendable in
@@ -450,8 +446,8 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("使用者收起核准畫面或再答一次:不明狀態解除", arguments: [true, false])
-    func unconfirmedIsClearedByDismissalOrRetry(answersAgain: Bool) async {
-        let (model, host, task) = await Self.unconfirmed()
+    func unconfirmedIsClearedByDismissalOrRetry(answersAgain: Bool) async throws {
+        let (model, host, task) = try await Self.unconfirmed()
         defer { task.cancel() }
 
         if answersAgain {
@@ -465,16 +461,16 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("主機的結束通知比斷線早到:不留下無法確認")
-    func closedBeforeFailureLeavesNothing() async {
+    func closedBeforeFailureLeavesNothing() async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = Self.unknownOutcome }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
         host.beforeAnswer.withLock {
             $0 = { @Sendable in
                 host.push(.closed(id: "a", outcome: .approved))
-                await Self.waitWhile { !model.pending.isEmpty }
+                #expect(await pollUntil { await model.pending.isEmpty })
             }
         }
 
@@ -484,12 +480,12 @@ struct DeviceApprovalsModelTests {
     }
 
     @Test("逾時但沒斷線:重讀一次清單,仍在等就可再輸入,不在就收掉", arguments: [true, false])
-    func timeoutRereadsOnce(stillPending: Bool) async {
+    func timeoutRereadsOnce(stillPending: Bool) async throws {
         let host = FakeApprovalHost()
         host.answerError.withLock { $0 = HostRequestOutcomeUnknown(cause: HerdrError.deadlineExceeded) }
         host.reread.withLock { $0 = stillPending ? [Self.request("a")] : [] }
         let model = DeviceApprovalsModel(host: host)
-        let task = await Self.observe(model, host: host, pending: [Self.request("a"), Self.request("b")])
+        let task = try await Self.observe(model, host: host, pending: [Self.request("a"), Self.request("b")])
         defer { task.cancel() }
 
         _ = await model.approve(id: "a", code: "482913")

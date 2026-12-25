@@ -10,13 +10,13 @@ struct FakeHostConnectionSubscriptionTests {
         await connection.expectSubscription()
         await connection.hold("events.subscribe")
         let subscribing = Task { try await connection.subscribeToEvents([]) }
-        #expect(await pollUntil { await !connection.requests.isEmpty })
+        try await waitUntil { await !connection.requests.isEmpty }
 
-        let finishing = Task { await connection.finish(subscription: 0, throwing: HostServiceError.unreachable) }
+        let finishing = Task { try await connection.finish(subscription: 0, throwing: HostServiceError.unreachable) }
         await connection.releaseHeld()
 
         let events = try await subscribing.value
-        await finishing.value
+        try await finishing.value
         await #expect(throws: HostServiceError.unreachable) { for try await _ in events {} }
     }
 }

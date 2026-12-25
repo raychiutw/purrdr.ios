@@ -353,7 +353,7 @@ struct HostMergeModelTests {
         try store.save(https)
         model.didSave(https)
 
-        try await waitUntil { await model.pendingMerge != nil }
+        try await waitUntil { model.pendingMerge != nil }
         #expect(model.pendingMerge?.keptID == known.id)
         #expect(model.pendingMerge?.addedID == https.id)
     }

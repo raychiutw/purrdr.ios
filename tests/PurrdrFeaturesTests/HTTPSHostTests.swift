@@ -478,7 +478,7 @@ struct HTTPSDeviceTokenRejectionTests {
         let model = AgentListModel(client: HerdrClient(connection: connection), sleep: { _ in })
 
         let run = Task { await model.run() }
-        try await waitUntil { await model.isWaitingForRetry }
+        try await waitUntil { model.isWaitingForRetry }
         try await Task.sleep(for: .milliseconds(200))
 
         #expect(await connection.attempts == 1)

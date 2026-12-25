@@ -348,9 +348,3 @@ extension FakeHost {
     }
 }
 
-/// 等到條件成立(上限 `asyncWaitLimit`;條件一成立就返回)。
-func waitUntil(_ condition: @Sendable () async -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-    if await pollUntil(interval: .milliseconds(10), isolation: nil, { await condition() }) { return }
-    Issue.record("等不到條件成立", sourceLocation: sourceLocation)
-    throw CancellationError()
-}

@@ -246,7 +246,7 @@ struct ConversationBranchTests {
         #expect(!Self.shows(model, "分支後的新訊息"))
 
         let event = Data(#"{"event":"pane.agent_detected","data":{"pane_id":"w1:p6","workspace_id":"w1"}}"#.utf8)
-        await connection.send(event: event, toSubscription: 0)
+        try await connection.send(event: event, toSubscription: 0)
 
         try await waitUntil { await MainActor.run { Self.shows(model, "分支後的新訊息") } }
     }

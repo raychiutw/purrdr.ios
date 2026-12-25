@@ -36,7 +36,7 @@ struct TailscaleCheckChannelTests {
         let result = try await pending.value
 
         #expect(result.stdout == "ok")
-        try await eventually { prompts.urls.count >= 2 }  // 清除提示經背景佇列(#470)
+        try await waitUntil { prompts.urls.count >= 2 }  // 清除提示經背景佇列(#470)
         #expect(prompts.urls == [Self.url, nil], "先顯示驗證網址，完成後收起")
         #expect(server.snapshot.connections == 1)
         #expect(server.snapshot.commands == ["x"])
@@ -56,7 +56,7 @@ struct TailscaleCheckChannelTests {
             })
 
         let pending = Task { try await channel.execute("x") }
-        try await eventually { calls.withLock { $0.total } >= 1 }
+        try await waitUntil { calls.withLock { $0.total } >= 1 }
         pending.cancel()
         #expect(calls.withLock { $0.onLoop } == 0)
         await channel.disconnect()
@@ -75,10 +75,10 @@ struct TailscaleCheckChannelTests {
         await prompt.cancel()
 
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { _ = try await pending.value }
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
         #expect(server.snapshot.commands.isEmpty)
-        try await eventually { server.snapshot.disconnections == 1 }
+        try await waitUntil { server.snapshot.disconnections == 1 }
     }
 
     @Test("取消後同一條通道的其他指令不再撥號、不再叫出驗證提示(#831)")
@@ -105,7 +105,7 @@ struct TailscaleCheckChannelTests {
             if let extra = prompts.prompts.dropFirst().compactMap({ $0 }).last { await extra.cancel() }
             await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await attempt.value }
         }
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
         #expect(server.snapshot.connections == 1)
         #expect(server.snapshot.commands.isEmpty)
@@ -113,7 +113,7 @@ struct TailscaleCheckChannelTests {
         // 使用者按「再試一次」:下一個指令才重新撥號、再叫出驗證。
         await channel.allowTailscaleCheckRetry()
         let retried = Task { try await channel.execute("again") }
-        try await eventually { prompts.prompts.compactMap { $0 }.count == 2 }
+        try await waitUntil { prompts.prompts.compactMap { $0 }.count == 2 }
         await prompts.prompts.compactMap { $0 }.last?.cancel()
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await retried.value }
         #expect(server.snapshot.connections == 2)
@@ -133,7 +133,7 @@ struct TailscaleCheckChannelTests {
         #expect(result.stdout == "ok")
         #expect(server.snapshot.connections == 2)
         #expect(server.snapshot.commands == ["x"])
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
         await channel.disconnect()
     }
@@ -149,7 +149,7 @@ struct TailscaleCheckChannelTests {
 
         await #expect(throws: SSHConnectionError.authenticationFailed) { _ = try await channel.execute("x") }
         #expect(server.snapshot.connections == 1)
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
     }
 
@@ -170,9 +170,9 @@ struct TailscaleCheckChannelTests {
 
         await #expect(throws: SSHConnectionError.tailscaleCheckTimedOut) { _ = try await pending.value }
         #expect(server.snapshot.connections == 1)
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
-        try await eventually { server.snapshot.disconnections == 1 }
+        try await waitUntil { server.snapshot.disconnections == 1 }
     }
 
     @Test("沒有 check mode 的一般登入：不回報任何提示")
@@ -187,12 +187,6 @@ struct TailscaleCheckChannelTests {
         #expect(prompts.urls.isEmpty)
         await channel.disconnect()
     }
-}
-
-/// 輪詢到條件成立(上限 `asyncWaitLimit`;條件一成立就返回)。
-func eventually(_ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-    await pollWhile(interval: .milliseconds(20)) { !condition() }
-    if !condition() { Issue.record("等不到條件成立", sourceLocation: sourceLocation) }
 }
 
 /// 記錄主機通道回報的 check mode 提示(`nil` = 收起)。

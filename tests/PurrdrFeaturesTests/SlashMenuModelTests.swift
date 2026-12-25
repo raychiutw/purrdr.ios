@@ -257,10 +257,6 @@ struct SlashMenuModelTests {
         func now() -> Date { clock }
     }
 
-    static func waitUntil(_ condition: @escaping () async -> Bool) async {
-        await pollWhile(interval: .milliseconds(10)) { !(await condition()) }
-    }
-
     static let partialCatalog = SlashCatalog(sections: catalog.sections, isComplete: false)
 
     @Test("預載:不用打 / 就載入清單,文中指令上色立刻有名稱(#469)")
@@ -273,14 +269,14 @@ struct SlashMenuModelTests {
     }
 
     @Test("沒讀到或不完整就退避重讀(2、5、15 秒),讀完整就停")
-    func retriesUntilComplete() async {
+    func retriesUntilComplete() async throws {
         let script = Script([nil, Self.partialCatalog, Self.catalog])
         let sleeper = RecordingSleeper(fires: { _ in true })
         let menu = SlashMenuModel(loader: { await script.next() }, sleep: sleeper.sleep, now: { Date() })
         menu.refreshIfNeeded()
         await menu.load()
-        await Self.waitUntil { await script.calls == 3 }
-        await Self.waitUntil { !menu.inlineNames.isEmpty }
+        try await waitUntil { await script.calls == 3 }
+        try await waitUntil { !menu.inlineNames.isEmpty }
         #expect(await script.calls == 3)
         #expect(await sleeper.requested == [.seconds(2), .seconds(5)])
         #expect(menu.inlineNames.contains("/mattpocock-skills:tdd"))
@@ -288,7 +284,7 @@ struct SlashMenuModelTests {
     }
 
     @Test("重讀失敗(沒讀到或變不完整)保留舊清單")
-    func failedRefreshKeepsOldCatalog() async {
+    func failedRefreshKeepsOldCatalog() async throws {
         let ticks = Ticks()
         let script = Script([Self.catalog, nil])
         let sleeper = RecordingSleeper(fires: { _ in false })
@@ -297,13 +293,13 @@ struct SlashMenuModelTests {
         await menu.load()
         ticks.advance(61)
         menu.refreshIfNeeded()
-        await Self.waitUntil { await script.calls == 2 }
+        try await waitUntil { await script.calls == 2 }
         #expect(await script.calls == 2)
         #expect(menu.inlineNames == ["/mattpocock-skills:implement", "/mattpocock-skills:tdd"])
     }
 
     @Test("超過 60 秒再觸發會背景重讀並換成新清單")
-    func staleRefreshReplaces() async {
+    func staleRefreshReplaces() async throws {
         let ticks = Ticks()
         let added = SlashCatalog(sections: Self.catalog.sections + [
             SlashSection(source: .plugin("new-kit"), commands: [SlashCommand(name: "new-kit:fresh", summary: "New")]),
@@ -315,12 +311,12 @@ struct SlashMenuModelTests {
         ticks.advance(61)
         menu.refreshIfNeeded()
         #expect(!menu.isLoading, "重讀在背景,不顯示載入中")
-        await Self.waitUntil { menu.inlineNames.contains("/new-kit:fresh") }
+        try await waitUntil { menu.inlineNames.contains("/new-kit:fresh") }
         #expect(menu.inlineNames.contains("/new-kit:fresh"))
     }
 
     @Test("載入中途標記過期(對話紀錄路徑才出現):這輪結束後立刻重讀,換成新結果(#472)")
-    func markStaleWhileLoadingRereads() async {
+    func markStaleWhileLoadingRereads() async throws {
         let gate = Gate()
         let added = SlashCatalog(sections: Self.catalog.sections + [
             SlashSection(source: .session, commands: [SlashCommand(name: "session-skill", summary: "S")]),
@@ -332,25 +328,25 @@ struct SlashMenuModelTests {
             return result
         })
         menu.refreshIfNeeded()
-        await Self.waitUntil { await script.calls == 1 }
+        try await waitUntil { await script.calls == 1 }
         #expect(menu.isLoading)
         menu.markStale()
         await gate.open()
         await menu.load()
-        await Self.waitUntil { await script.calls == 2 }
-        await Self.waitUntil { menu.inlineNames.contains("/session-skill") }
+        try await waitUntil { await script.calls == 2 }
+        try await waitUntil { menu.inlineNames.contains("/session-skill") }
         #expect(await script.calls == 2)
         #expect(menu.inlineNames.contains("/session-skill"))
     }
 
     @Test("重試預算用完就停:輪詢一直呼叫 refreshIfNeeded 也不重開,打 / 或依據改變才再試(#472)")
-    func retryBudgetStopsPollingLoop() async {
+    func retryBudgetStopsPollingLoop() async throws {
         let script = Script([nil])
         let sleeper = RecordingSleeper(fires: { _ in true })
         let menu = SlashMenuModel(loader: { await script.next() }, sleep: sleeper.sleep, now: { Date() })
         menu.refreshIfNeeded()
         await menu.load()
-        await Self.waitUntil { await script.calls == 4 }
+        try await waitUntil { await script.calls == 4 }
         #expect(await script.calls == 4, "首次一次加 2、5、15 秒三次重試")
         try? await Task.sleep(for: .milliseconds(100))
         for _ in 0..<5 {
@@ -359,22 +355,22 @@ struct SlashMenuModelTests {
         }
         #expect(await script.calls == 4, "輪詢路徑不得重開重試")
         menu.update(draft: "/")
-        await Self.waitUntil { await script.calls == 8 }
+        try await waitUntil { await script.calls == 8 }
         #expect(await script.calls == 8, "使用者打 / 再試一輪")
         try? await Task.sleep(for: .milliseconds(100))
         menu.markStale()
         menu.refreshIfNeeded()
-        await Self.waitUntil { await script.calls == 12 }
+        try await waitUntil { await script.calls == 12 }
         #expect(await script.calls == 12, "依據改變重新有預算")
         menu.restartRetries()
         try? await Task.sleep(for: .milliseconds(100))
         menu.refreshIfNeeded()
-        await Self.waitUntil { await script.calls == 16 }
+        try await waitUntil { await script.calls == 16 }
         #expect(await script.calls == 16, "聊天重新開始也還原預算")
     }
 
     @Test("背景重讀進行中依據改變:這輪結果不算最新,馬上用新依據再讀一次(#472)")
-    func markStaleDuringBackgroundReload() async {
+    func markStaleDuringBackgroundReload() async throws {
         let gate = Gate()
         let session = SlashCatalog(sections: Self.catalog.sections + [
             SlashSection(source: .session, commands: [SlashCommand(name: "session-skill", summary: "S")]),
@@ -389,16 +385,16 @@ struct SlashMenuModelTests {
         }, sleep: sleeper.sleep, now: { Date() })
         menu.refreshIfNeeded()
         await menu.load()
-        await Self.waitUntil { await script.calls == 2 }
+        try await waitUntil { await script.calls == 2 }
         menu.markStale()
         await gate.open()
-        await Self.waitUntil { menu.inlineNames.contains("/session-skill") }
+        try await waitUntil { menu.inlineNames.contains("/session-skill") }
         #expect(await script.calls == 3)
         #expect(menu.inlineNames.contains("/session-skill"))
     }
 
     @Test("聊天關掉就取消背景重讀,不再為看不到的畫面探索主機(#472)")
-    func cancelBackgroundReloadStopsRetries() async {
+    func cancelBackgroundReloadStopsRetries() async throws {
         let gate = Gate()
         let script = Script([Self.partialCatalog])
         let sleeper = RecordingSleeper(fires: { _ in true })
@@ -409,7 +405,7 @@ struct SlashMenuModelTests {
             return result
         }, sleep: sleeper.sleep, now: { Date() })
         menu.refreshIfNeeded()
-        await Self.waitUntil { await script.calls == 2 }
+        try await waitUntil { await script.calls == 2 }
         menu.cancelBackgroundReload()
         await gate.open()
         try? await Task.sleep(for: .milliseconds(150))
@@ -418,8 +414,16 @@ struct SlashMenuModelTests {
 
     actor Gate {
         private var opened = false
-        func open() { opened = true }
-        func wait() async { await pollWhile(interval: .milliseconds(5)) { !opened } }
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        func open() {
+            opened = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+        func wait() async {
+            guard !opened else { return }
+            await withCheckedContinuation { waiting.append($0) }
+        }
     }
 
     final class Ticks: @unchecked Sendable {

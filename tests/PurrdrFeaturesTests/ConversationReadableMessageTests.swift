@@ -131,7 +131,7 @@ struct ConversationReadableMessageTests {
         for index in 300..<306 {
             let added = W.toolPair(index)
             let end = cursor + added.reduce(0) { $0 + $1.utf8.count + 1 }
-            await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
+            try await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
             cursor = end
         }
         try await Task.sleep(for: .milliseconds(300))

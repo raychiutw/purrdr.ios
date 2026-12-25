@@ -30,9 +30,9 @@ struct IdempotentSendFeatureTests {
     }
 
     /// 等條件成立(讓出主執行緒給背景 task)。
-    static func eventually(_ condition: @MainActor () async -> Bool) async -> Bool {
-        await pollWhile { !(await condition()) }
-        return await condition()
+    static func eventually(_ condition: @MainActor () async -> Bool) async throws -> Bool {
+        try await waitUntil(condition)
+        return true
     }
 
     // MARK: - 聊天
@@ -47,7 +47,7 @@ struct IdempotentSendFeatureTests {
         model.draft = "hi"
 
         let sending = Task { await model.send() }
-        #expect(await Self.eventually { await connection.heldCount == 1 })
+        #expect(try await Self.eventually { await connection.heldCount == 1 })
         #expect(model.echoes.first?.state == .sent)
         await connection.releaseHeld()
         await sending.value
@@ -67,7 +67,7 @@ struct IdempotentSendFeatureTests {
         model.draft = "hi"
 
         let sending = Task { await model.send() }
-        #expect(await Self.eventually { await connection.heldCount == 1 })
+        #expect(try await Self.eventually { await connection.heldCount == 1 })
         #expect(model.echoes.first?.state == .sending)
         await connection.releaseHeld()
         await sending.value
@@ -422,7 +422,7 @@ struct IdempotentSendFeatureTests {
     // MARK: - 依序送出
 
     @Test("同一個對話依序送出:前一則送完,後一則才開始;不同對話不互等")
-    func laneSerializesPerPane() async {
+    func laneSerializesPerPane() async throws {
         let lane = SendLane()
         var log: [String] = []
         let gate = AsyncStream<Void>.makeStream()
@@ -434,7 +434,7 @@ struct IdempotentSendFeatureTests {
                 log.append("first end")
             }
         }
-        #expect(await Self.eventually { log == ["first start"] })
+        #expect(try await Self.eventually { log == ["first start"] })
         let second = Task { @MainActor in
             await lane.run(pane: "p1", attempt: SendAttempt(source: .submit, idempotencyKey: nil, text: "")) { log.append("second") }
         }
@@ -451,7 +451,7 @@ struct IdempotentSendFeatureTests {
     }
 
     @Test("離線佇列補送與聊天送出共用同一條依序送出的線")
-    func offlineQueueUsesLane() async {
+    func offlineQueueUsesLane() async throws {
         let lane = SendLane()
         var log: [String] = []
         let gate = AsyncStream<Void>.makeStream()
@@ -466,7 +466,7 @@ struct IdempotentSendFeatureTests {
                 for await _ in gate.stream { break }
             }
         }
-        #expect(await Self.eventually { log == ["聊天送出中"] })
+        #expect(try await Self.eventually { log == ["聊天送出中"] })
         let replay = Task { @MainActor in
             await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
                 Agent(paneID: Self.paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: "s-1"))

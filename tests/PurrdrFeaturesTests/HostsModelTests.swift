@@ -162,7 +162,7 @@ struct HostsModelTests {
         shell.viewDidResize(columns: 80, rows: 24)
         let files = model.member(for: model.selection).folderBrowser()
         await files.load()
-        #expect(await real.waitForPTYs(1) == 1)
+        #expect(try await real.waitForPTYs(1) == 1)
 
         #expect(shell.title == "Studio")
         #expect(files.hostName == "Studio")

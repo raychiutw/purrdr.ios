@@ -152,15 +152,15 @@ struct HostRequestOutcomeTests {
         await session.start()
         await session.enableRequestDiagnostics()
         let first = Task { try await session.request { .devicesList(.init(requestId: $0)) } }
-        #expect(await pollUntil { host.sent.contains("devices.list") })
+        try await waitUntil { host.sent.contains("devices.list") }
 
         let mark = RequestWriteMark()
         let revoke = Task { try await session.request({ .devicesRevoke(.init(requestId: $0, deviceId: "a")) }, mark: mark) }
-        #expect(await pollUntil { await session.timeoutSnapshot().pending == 2 })
+        try await waitUntil { await session.timeoutSnapshot().pending == 2 }
         #expect(mark.withdraw())
         await host.release.open()
         let last = Task { try await session.request { .devicesList(.init(requestId: $0)) } }
-        #expect(await pollUntil { host.sent.filter { $0 == "devices.list" }.count == 2 })
+        try await waitUntil { host.sent.filter { $0 == "devices.list" }.count == 2 }
 
         #expect(!host.sent.contains("devices.revoke"))
         for task in [first, revoke, last] { task.cancel() }
