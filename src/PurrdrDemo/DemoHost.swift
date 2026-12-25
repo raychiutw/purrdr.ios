@@ -47,8 +47,6 @@ public actor DemoHost: HostChannel {
         /// 「需要你」橫幅與對話狀態橫幅並存(#546):同 `needsYouLater`,而且 notes 變成需要你的同時,ledger 的對話紀錄變成讀不到(權限),
         /// 聊天頂部出現狀態橫幅(`conversation.banner`)。給「兩條橫幅上下排列、不互相蓋住」。
         case needsYouWithStatusBanner(after: Duration)
-        /// 聊天的用量(session 狀態檔)讀取延遲 `usageReadDelay` 才回應(#644):頂列用量環先轉圈、之後換成結果。其他讀取照常。
-        case usageReadDelayed
         /// Antigravity 情境(#446):列表多一個 Antigravity Agent「garden」(w4:p1),畫面狀態列是 accept-edits · Gemini 4 Neon · medium。
         case antigravity
         /// 停止(#1577):ledger「工作中」但只剩背景子代理在跑(另有一個背景指令);第一次停子代理沒停成,第二次停好。
@@ -65,9 +63,6 @@ public actor DemoHost: HostChannel {
     }
 
     /// check mode 情境的驗證網址(不存在的示範網址)。
-    /// `usageReadDelayed` 情境的延遲:夠 UI 測試斷言載入中,又在讀取期限(20 秒)之內回應。
-    public static let usageReadDelay: Duration = .seconds(6)
-
     public static let tailscaleCheckURL = URL(string: "https://login.tailscale.com/a/demo")!
 
     /// Demo 不建立 workspace、worktree、tab、split(行為規格 F3.1)。
@@ -269,12 +264,6 @@ public actor DemoHost: HostChannel {
     func countDeviceApprovalSubscription() -> Int {
         protocolState.deviceApprovalSubscriptions += 1
         return protocolState.deviceApprovalSubscriptions
-    }
-
-    /// 用量讀取延遲情境(#644):等 `usageReadDelay` 才回應;其他情境立刻回。
-    func waitForUsageReadIfDelayed() async {
-        guard scenario == .usageReadDelayed else { return }
-        try? await Task.sleep(for: Self.usageReadDelay)
     }
 
     /// 主機服務傳輸(#775)連線前的檢查:Tailscale check 驗證、斷網情境。

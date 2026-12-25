@@ -296,7 +296,6 @@ actor DemoHostServiceSession: WebSocketSession {
             await serve(request.requestId) { .agentStopResult(await host.agentStopResult(request)) }
         case .usageSessionContext(let request):
             await serve(request.requestId) {
-                await host.waitForUsageReadIfDelayed()
                 return .usageSessionContextResult(.init(requestId: request.requestId, sessions: []))
             }
         case .themeReferenceStatus(let request):

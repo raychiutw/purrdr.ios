@@ -114,7 +114,6 @@ extension LaunchConfiguration.DemoScenario {
         case .standard: .standard
         case .tailscaleCheck: .tailscaleCheck(completesAfter: nil)
         case .transcriptPending: .transcriptPending
-        case .usageReadDelayed: .usageReadDelayed
         case .deviceApproval: .deviceApproval
         case .deviceApprovalMany: .deviceApprovalMany
         case .deviceApprovalLater: .deviceApprovalLater(after: .seconds(1))
