@@ -125,6 +125,8 @@ public struct AgentRequestCard: Sendable, Equatable, Identifiable {
     public var resolution: AgentRequestResolution?
     /// 這支裝置的回答結果不明(`.unconfirmed`),等主機最新的清單:仍在等就重新打開,不在了就收掉。
     public fileprivate(set) var awaitsHostState = false
+    /// 還不知道結果時使用者就關掉說明:先藏起來,主機說仍在等才重新出現。
+    fileprivate var isHidden = false
     public var id: String { request.agentRequestId }
 
     public init(request: HostServiceProtocol.AgentRequest, resolution: AgentRequestResolution? = nil) {
@@ -135,7 +137,7 @@ public struct AgentRequestCard: Sendable, Equatable, Identifiable {
     /// 已經有定論:不在等,也不用再等主機的清單。
     public var isSettled: Bool { !isAwaiting && !awaitsHostState }
     /// 卡片要不要出現在對話裡:還在等,或結束了但有結果要說明(`AgentRequestResolution.showsResult`)。
-    public var isVisible: Bool { resolution?.showsResult ?? true }
+    public var isVisible: Bool { !isHidden && (resolution?.showsResult ?? true) }
 }
 
 /// 這支裝置能不能回答。
@@ -225,7 +227,10 @@ public struct AgentRequestBoard: Sendable, Equatable {
 
     /// 回答可能已寫出、沒收到回覆。主機的結束通知比這個早到時以主機為準。
     public mutating func markOutcomeUnknown(_ id: String) {
-        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+        // 主機已經說不再等,這時才知道這支裝置答過。
+        if cards[index].resolution == .gone { return markAnswerMissed(id) }
+        guard cards[index].isAwaiting else { return }
         cards[index].resolution = .unconfirmed
         cards[index].awaitsHostState = true
     }
@@ -239,6 +244,7 @@ public struct AgentRequestBoard: Sendable, Equatable {
             if pendingIDs.contains(id) {
                 cards[index].resolution = nil
                 cards[index].awaitsHostState = false
+                cards[index].isHidden = false
             } else {
                 cards[index].resolution = .answerMissed
                 settleUnknown(id)
@@ -251,11 +257,13 @@ public struct AgentRequestBoard: Sendable, Equatable {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
         cards[index].awaitsHostState = false
         let paneID = cards[index].request.paneId
-        if cards[(index + 1)...].contains(where: { $0.request.paneId == paneID }) { cards.remove(at: index) }
+        if cards[(index + 1)...].contains(where: { $0.request.paneId == paneID }) || cards[index].isHidden { cards.remove(at: index) }
     }
 
+    /// 使用者關掉說明(或看過了自動收掉)。
     public mutating func dismiss(_ id: String) {
-        cards.removeAll { $0.id == id }
+        guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+        if cards[index].awaitsHostState { cards[index].isHidden = true } else { cards.remove(at: index) }
     }
 
     /// 這個 Pane 最新、要顯示的一張卡(已回答而收掉的不算,但仍留在 `cards` 記住識別碼,晚到的事件不會讓它重新出現)。

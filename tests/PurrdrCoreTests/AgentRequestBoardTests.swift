@@ -167,17 +167,28 @@ struct AgentRequestBoardTests {
         #expect(board.card(forPane: "w1:p6")?.resolution == .deniedReasonNotDelivered)
     }
 
-    @Test("留著說明的卡關掉後,重複的結束通知與清單不讓它重新出現")
-    func dismissedResultStaysAway() {
+    @Test("主機先說不再等、之後才知道這支裝置的回答結果不明:說明來不及,不能悄悄收掉")
+    func goneBeforeUnknownOutcomeIsExplained() {
         var board = AgentRequestBoard()
         board.apply(.opened(Self.permission("a")))
-        board.apply(.closed(id: "a", outcome: .timedOut))
+        board.apply(.closed(id: "a", outcome: .gone))
+
+        board.markOutcomeUnknown("a")
+
+        #expect(board.card(forPane: "w1:p6")?.resolution == .answerMissed)
+    }
+
+    @Test("還不知道結果時就關掉說明:主機仍在等才重新出現", arguments: [true, false])
+    func dismissedUnknownOutcomeReturnsOnlyWhenPending(stillPending: Bool) {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.markOutcomeUnknown("a")
 
         board.dismiss("a")
-        board.apply(.closed(id: "a", outcome: .timedOut))
-        board.apply(.snapshot([]))
-
         #expect(board.card(forPane: "w1:p6") == nil)
+        board.reconcileUnknownOutcomes(pending: stillPending ? [Self.permission("a")] : [])
+
+        #expect(board.card(forPane: "w1:p6")?.isAwaiting == (stillPending ? true : nil))
     }
 
     @Test("不認得的請求結束通知忽略")

@@ -19,7 +19,7 @@ struct QuestionCard: View {
         if let content = card.request.question {
             AgentRequestCardFrame(
                 title: title, symbolName: "questionmark.circle.fill", identifier: "question.card",
-                dismiss: card.isSettled ? { requests.dismiss(card.id) } : nil
+                dismiss: card.isAwaiting ? nil : { requests.dismiss(card.id) }
             ) {
                 queueLabel
                 if card.isAwaiting {

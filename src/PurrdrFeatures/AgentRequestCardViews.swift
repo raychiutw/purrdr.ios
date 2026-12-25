@@ -64,10 +64,14 @@ private struct EndedCardExpiry: ViewModifier {
     let model: AgentRequestsModel
     let card: AgentRequestCard
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
+
+    /// VoiceOver 開著時由使用者自己關:念到之前就消失等於沒說。
+    private var expires: Bool { card.isSettled && scenePhase == .active && !isVoiceOverEnabled }
 
     func body(content: Content) -> some View {
-        content.task(id: card.isSettled && scenePhase == .active) {
-            guard card.isSettled, scenePhase == .active else { return }
+        content.task(id: expires) {
+            guard expires else { return }
             await model.dismissAfterShown(card.id)
         }
     }
@@ -163,7 +167,7 @@ struct PermissionApprovalCard: View {
         if let permission = card.request.permission {
             AgentRequestCardFrame(
                 title: title(permission), symbolName: "exclamationmark.circle.fill", identifier: "approval.card",
-                dismiss: card.isSettled ? { model.dismiss(card.id) } : nil
+                dismiss: card.isAwaiting ? nil : { model.dismiss(card.id) }
             ) {
                 details(permission)
                 if card.isAwaiting {
