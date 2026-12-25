@@ -43,7 +43,7 @@ public actor FakeHerdrSetupHost: HerdrSetupHosting {
     public func herdrSetupSupport() async throws -> HerdrSetupSupport { try support.get() }
 
     public func herdrSetupStatus() async throws -> HerdrSetupReport {
-        let result = statuses.count > 1 ? statuses.removeFirst() : statuses[0]
+        let result = statuses.count > 1 ? statuses.removeFirst() : statuses[0]  // index:exempt 狀態腳本至少一筆,removeFirst 只在多於一筆時
         await pause(.status)
         return try result.get()
     }
